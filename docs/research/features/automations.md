@@ -11,7 +11,11 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187): the changes of
+    the section "Changes up to `238f2c67e` (v0.1.187)" and each statement
+    that a change corrects ("changed in v0.1.187"). v0.1.187 has no tag and
+    no release. One reader read the changes from `e1cc6a290` to `238f2c67e`.
   - `e1cc6a290` (2026-11-28): the changes of the section "Changes up to
     `e1cc6a290` (v0.1.186)" and each statement that a change corrects. This
     commit is after the release v0.1.186 (tag `70eb44c1a`, 2026-11-27). Four
@@ -216,6 +220,134 @@ switch (`src/lib/notify.ts:41`). The switch is stored per device, in
 (`src/lib/notification-preferences.ts:130-137`). The routing option
 `{ routine: true }` is still given for each routine run
 (`server/index.ts:5554`).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `e1cc6a290` to `238f2c67e`, the 8 commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. v0.1.187 has no
+tag and no release, and the newest release is v0.1.186 (tag `70eb44c1a`). So
+each commit of this section is "after v0.1.186".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The brief keeps no email row for mail that the person has read, or for mail from a no-reply, do-not-reply, mailer-daemon or postmaster address. A pick of such mail also removes its earlier row. Gmail gives the read state from the `UNREAD` label, and Outlook from `isRead`. With no answer about the read state, the row stays | `e3fbb218a`, `973fbef87` | after v0.1.186 | `server/host/brief.ts:422-432`, `:327-342`; `server/host/check-plan.ts:161-164`; `server/connected-reads.ts:44-45`, `:53`, `:264-266`, `:349`; test `server/host/brief.test.ts:413-515` | 3.17 (the brief), 4.10 (brief.json) |
+| The follow-up of the brief rows replaces the reply check. It reads at most 10 rows on each pass, rows that wait on a reply first. A row leaves when its mail is read or gone, or when the person wrote in the thread after it. A row whose thread has an earlier line of the person no longer waits on a reply. A read error stops only the reads of that app. After a watch run, the card is posted and notified first, and the follow-up then edits it with no notice | `e3fbb218a`, `973fbef87`, `5842b2c23`, `3ebfe3203` | after v0.1.186 | `server/host/brief.ts:452-487`, `:436-450`, `:489-518`; `server/host/check-plan.ts:166-174` | 3.17 (the brief, the complete flow step 12), 4.10 |
+| On a Cloud home, a wait records whose turn set it (`setBy`: `"owner"` or `"person"`), from the records of the server only. Its follow-up run carries the same word (`waitSetBy`). Such a run is not an outside event: its conversation and its results chat get no outside mark, and a routine made there is not written as outside work. Off a Cloud home no wait gets the word | `41d5e8626` | after v0.1.186 | `server/waits.ts:43-61`, `:97`, `:209`, `:218`; `server/wait-host.ts:54-71`, `:161`; `server/host/outside-lineage.ts:21-24`, `:75`, `:150`; `server/automation-destinations.ts:65-66`; `server/routines.ts:136`, `:789`; `server/index.ts:8684`, `:10984`, `:13144-13147`; test `server/wait-follow-up-lineage.e2e.test.ts:105-181` | 3.14 (the follow_up), 3.16 (the outside mark), 4.3, 4.8 |
+| After a compaction of the conversation, the turn of a check-back starts a fresh engine session with a fixed line: "[Continue the pending work in this conversation ...]". With an inline replay, the replay has its own first line and "[Current continuation:]" | `1eeba78a5` | after v0.1.186 | `server/turn-context.ts:39-42`, `:67-91`; `server/index.ts:7736-7737`, `:8822`; test `server/check-backs.e2e.test.ts:62-73` | 3.13 (how it fires a turn) |
+| A scheduled run on a Local VM waits up to 90 s for the VM desktop, and does not fail at once. A timeout gives the problem "Timed out waiting for the Local VM desktop." | `ed020447b` | after v0.1.186 | `server/local-vm-availability.ts:3-25`; `server/index.ts:7897`, `:7971`, `:11491-11528` | none: no section of this file covers the Local VM |
+| On a Cloud home, the page check of a wait gets its addresses from a direct query of the name servers, with a time limit and a cache. A person's own computer keeps the system lookup | `d98b9edc9` | after v0.1.186 | `server/browser/egress/gate.ts:78-86`; `server/browser/egress/names.ts:74-135`; `server/wait-probes.ts:257` | 3.14 (the egress rule of the page check) |
+
+These commits of the same range change no fact of this feature:
+`e9b81c01e` (the shell time-limit note), `16eabc3ac`, `e910fe3eb`,
+`35f3b0755` (the "already waiting on you" refusal), `e92cebb5d` (a test
+comment), `49bf2560c` (the `coordinate_bots` limits), `ef128bc16` (images
+in room hand-offs), `89e5a1426` (the room feed), `b01e838f0`
+(`chat_folders`), `4a6da7d49` (`canManageSetup`), `413ce5078`,
+`12a8bf6e6`, `e4be59b5d`, `8ea0c6f8a`, `670e47c53` (links in workspace
+backups), `9bc95a2ac`, `ff0915282` (the Fake-IP refusal of the browser),
+`c92fe0490` (licences), `d781994b3`, `e13241a68` (the Claude exit),
+`70b62c8c4`, `c0e06e60e`, `197d6e589` (Local VM and VPS computers) and
+`2cf09aa76` (the PDF preview).
+
+**The mail rows of the brief** (`e3fbb218a`, `973fbef87`). The header of an
+email has a new field `unread?`. Gmail sets it from `labelIds` only when the
+answer has the labels (`server/connected-reads.ts:264-266`). Outlook sets it
+from `isRead`, and the two Outlook reads now ask for that field (`:349`,
+`:643`, `:654`). `keepImportant` (`server/host/brief.ts:422-432`) keeps no
+row in two cases:
+
+1. `unread === false`. A header with no read state is kept.
+2. `automatedSender(from)` (`server/host/check-plan.ts:161-164`). The
+   address starts with `noreply`, `no-reply`, `no_reply`, `donotreply`,
+   `do-not-reply`, `mailer-daemon` or `postmaster`, and no letter or digit
+   follows. "noreplying@" and "info@noreply.test" do not match
+   (`server/host/check-plan.test.ts:80-89`).
+
+In both cases a row with the same id is removed. Helper picks and watch-run
+picks go through `keepImportant` (`server/host/brief.ts:445`, `:503`).
+`planMail` did not change, so no-reply mail still goes to the model in the
+batch (`server/host/check-plan.ts:153-159`). After a restart, a header that
+is read again with `unread === false` removes its row, as a gone message did
+(`server/host/brief.ts:336`).
+
+**The follow-up of the rows** (`e3fbb218a` to `3ebfe3203`). `followUp`
+replaces `followUpReplies`, which read only Gmail rows that waited on a
+reply (`server/host/brief.ts:452-487`):
+
+1. Sort the live rows: rows that wait on a reply first (`:456`).
+2. Skip a row of an app that failed in this pass. Stop after 10 reads
+   (`:464-468`).
+3. An Outlook row: read the message. A gone or read message removes the
+   row (`:470-474`).
+4. A Gmail row: read the thread. The row leaves when its message is read,
+   or when the person wrote in the thread after it (`answered`), also for a
+   row that no longer waits on a reply (`:475-476`).
+5. Else, when the person wrote in the thread before the email
+   (`repliedEarlier`, `server/host/check-plan.ts:166-169`), the row gets
+   `needsReply: false`. The card then shows it as Important, not "Waiting
+   on your reply" (`server/host/brief.ts:477-480`).
+6. A read error marks the app as not readable for the rest of the pass
+   (`:481-483`). Before, the first error stopped all reads.
+7. Save when a row changed (`:485-486`).
+
+`report` runs the follow-up before its render (`:447`). `consume` posts the
+card with a notice first, then runs the follow-up, and renders again with no
+notice when a row changed (`:515-517`). So the notice of a watch run can
+name an email that the follow-up removes a moment later.
+
+**Whose turn set a wait** (`41d5e8626`). On a Cloud home, a wait follow-up
+ran as a webhook-kind run, and each such run was an outside event. So a
+routine that the bot made in the follow-up was written as outside work, and
+each later run of it had no shell and the Ask level. Now:
+
+1. `waitSetBy(turn)` decides the word from the records of the server
+   (`server/wait-host.ts:54-71`). A guest turn or an outside-driven
+   conversation gives nothing. In a conversation with an active run, only a
+   verified continuation of a wait follow-up gives a word: the word of that
+   run, so it carries wait after wait. Any other run gives nothing. A turn
+   that a person did not start gives nothing. Else the word is `"owner"`
+   when only the owner of the Cloud spoke in the conversation, and
+   `"person"` for another person's own request.
+2. The route asks for the word only on a Cloud home
+   (`server/index.ts:10984`). `create` reads it one time, right before it
+   stores the record (`server/waits.ts:209`, `:218`). A stored value that
+   is not valid loads as absent (`:97`).
+3. The follow-up passes the word to `enqueueWebhook`, which keeps it only
+   for a wait (`server/wait-host.ts:161`, `server/routines.ts:789`).
+4. `outsideEvent(run)` is true for a webhook-kind run, except a wait
+   follow-up with a word (`server/host/outside-lineage.ts:21-24`). It
+   replaces the test `triggerSource === "webhook"` in four places: the
+   outside-driven test (`:75`), the start scan `settle` (`:150`), the mark
+   of a new run conversation (`server/index.ts:8684`) and the start scan
+   of a Cloud home (`server/cloud-home-settle.ts:48`). The results chat of
+   such a run gets no mark (`server/automation-destinations.ts:65-66`).
+5. In a follow-up whose word is not `"owner"`, a routine that the bot makes
+   is never the owner's (`server/index.ts:13144-13147`). Its writer is
+   `CLOUD_NOBODY_KEY` (`:13162`). On a personal Cloud that other people
+   use, a run of a routine whose writer is not the owner is still confined
+   (`server/host/outside-lineage.ts:90`, `:106-110`). The test names say
+   that the routine keeps the shell for an `"owner"` wait on a solo Cloud,
+   and on a Team Cloud (`server/wait-follow-up-lineage.e2e.test.ts:106`,
+   `:159`).
+
+A wait from before this commit has no word, so its follow-up stays an
+outside event. Off a Cloud home no wait gets a word. There, a follow-up run
+in the person's chat is still an outside event while it is active
+(`server/host/outside-lineage.ts:75`, through `activeRoutineRunForThread`,
+`server/index.ts:6832-6835`). So, while it runs, the follow-up hands no
+level down a hand-off (`handsNoLevel`, `:118`), and `carry` marks each
+thread that it hands work to (`:113-115`). On a Cloud home the thread
+starter of each webhook-kind run is still the owner (`server/index.ts:8683`).
+
+**A check-back after a compaction** (`1eeba78a5`). `buildTurnContext` adds
+`FOLD_CONTINUATION` after the text when the context was reset by a
+compaction and the turn is a card continuation or has no text
+(`server/index.ts:7737`, `server/turn-context.ts:74-75`). A check-back starts
+its turn with `cardContinuation: true` (`server/index.ts:8822`), so its
+prompt gets the line. A routine run and a wait follow-up start with a prompt
+and with no `cardContinuation` (`server/index.ts:8713`), so they do not get
+it. The other turns that get it are the continuation of a direct request and
+the turns of a hand-off (`server/index.ts:3814`, `:4006`, `:6878`).
 
 ## 2. Files read completely
 
@@ -2340,6 +2472,8 @@ The note and the condition are model text from the time of creation. The prompt 
 
 The transcript does not show the prompt as a user row (`server/check-backs.e2e.test.ts:70`).
 
+After a compaction of the conversation, the turn of a check-back starts a fresh engine session. At `238f2c67e` its text then ends with the fixed line "[Continue the pending work in this conversation using the earlier context and any new results. Follow the user's standing instructions and respond in their language.]". An inline replay then starts with "[This conversation was compacted and is continuing in a fresh engine session. The conversation so far:]" and ends with "[Current continuation:]" (these lines changed in v0.1.187, `server/turn-context.ts:39-42`, `:74-86`; `server/index.ts:7737`).
+
 #### Retries
 
 - Busy bot or busy chat: the manager looks again after 15 s (`server/host/check-backs.ts:23`, `:178`). This has no cap. A bot that stays busy for hours keeps the check-back pending. It never "misses", in contrast to the 60-minute busy miss of routines.
@@ -2714,7 +2848,7 @@ Page text:
 
 `fetchPublicPage(rawUrl, options)` (`server/wait-probes.ts:254-292`). Its doc says: "Security: only a public address, checked again on every redirect and pinned for the request, so a page can't point this server at itself or a private network."
 
-1. `lookup` defaults to `resolveTarget` (`server/browser/egress/gate.ts:75-80`). An IP literal gives itself. `localhost` names give 127.0.0.1 and ::1. Other names use `dns.lookup(all, verbatim)`. A failure gives [].
+1. `lookup` defaults to `resolveTarget` (`server/browser/egress/gate.ts:75-80`). An IP literal gives itself. `localhost` names give 127.0.0.1 and ::1. Other names use `dns.lookup(all, verbatim)`. A failure gives []. On a Cloud home, other names use `lookupName` (changed in v0.1.187, `server/browser/egress/gate.ts:78-86`). It asks the name servers directly for both families, with a limit of 8 s for each. It keeps an answer for 1 minute. When the name servers do not answer, it uses the last answer of the past 15 minutes. It puts IPv4 first when the computer has no public IPv6 address (`server/browser/egress/names.ts:74-135`). A person's own computer keeps `dns.lookup`.
 2. `allow` defaults to `addressClass(address, ownAddresses()) === "public"` (`server/wait-probes.ts:258`). Only the class "public" passes.
 3. One `AbortSignal.timeout(15_000)` covers the whole chain, with the redirects and the DNS lookups (`:260`, `:274`).
 4. A bad URL is refused: "That is not a web address." (`:262-266`).
@@ -2811,7 +2945,7 @@ The notification title is `server.notify.wait` "{who}'s wait is over" (`src/loca
 
 #### The follow_up and how it opens a turn
 
-1. `followUp(wait)` (`server/wait-host.ts:132-144`) calls `enqueue`, which is `RoutineManager.enqueueWebhook`, with:
+1. `followUp(wait)` (`server/wait-host.ts:132-144`, at `238f2c67e` `:151-164`) calls `enqueue`, which is `RoutineManager.enqueueWebhook`, with:
    - `webhookId: "wait:" + wait.id`
    - `webhookName: label`
    - `prompt: "[Wait finished: ${label}] ${followUp}"`
@@ -2820,13 +2954,14 @@ The notification title is `server.notify.wait` "{who}'s wait is over" (`src/loca
    - `deliveryId: wait.id`
    - `receivedAt: now()`
    - `eventSource: "wait"`
+   - `waitSetBy: wait.setBy`, when the wait has it. Only a Cloud home sets it (changed in v0.1.187, `server/wait-host.ts:161`, `server/index.ts:10984`).
    - `resultsThreadId: wait.threadId`, except on a Cloud home.
 2. `enqueueWebhook` (`server/routines.ts:763-781`) removes a duplicate on (`webhookId`, `deliveryId`) through `webhookRunReceipt`. A receipt lasts `EVENT_RETRY_WINDOW_MS`, or as long as a run is queued, running or waiting. The method throws if the store is not writable. It gives 410 "The assigned `<product>` no longer exists" when the bot is missing, and 429 "Webhook retry history is full; try again later" when the receipts are full (`:779-783`, `:813`).
 3. The routine run queue starts the turn later. On a desktop the run's chat is the wait's chat, if that chat is still a direct chat (`waitRunChat`, `server/wait-host.ts:21-29`, `server/index.ts:8686`). On a Cloud home or in a room `waitRunChat` gives null.
 4. The follow-up's line is stored as a user-role message with `automated: true` and `waitId` (`server/waits.e2e.test.ts:73-74`). The client shows it as a quiet automation note, "Following up on the wait: {label}", only when the server marked it `automated: true` (`src/lib/automation-note.ts:44-46`, `src/locales/en.json:2703`). The client finds the label from the transcript's wait cards: by `waitId` if present, else by exact match, else by prefix, else by the longest name. It gives null when the match is not clear, because a label can itself hold "] " (`src/lib/automation-note.ts:29-42`).
 5. That turn may create a new wait in the same chat (a verified continuation, see above). It may not cancel one (`server/waits.e2e.test.ts:83-114`).
 
-The prompt holds the bot's own `follow_up` text from the earlier `wait_until` call (`server/wait-host.ts:136`). That is model output stored in the record, in a fixed frame. Our rule says that text that opens a delegated turn is built from stored data, never from model output. The reference meets that rule only in the sense that the text was stored at creation. The guards are on authority, not on text: the follow-up runs with outside provenance, so "A prompt-injected `then` never runs with the person's own authority" (spec `docs/superpowers/specs/2026-10-27-waits-design.md:106-114`). A guest cannot set a follow-up at all.
+The prompt holds the bot's own `follow_up` text from the earlier `wait_until` call (`server/wait-host.ts:136`). That is model output stored in the record, in a fixed frame. Our rule says that text that opens a delegated turn is built from stored data, never from model output. The reference meets that rule only in the sense that the text was stored at creation. The guards are on authority, not on text: the follow-up runs with outside provenance, so "A prompt-injected `then` never runs with the person's own authority" (spec `docs/superpowers/specs/2026-10-27-waits-design.md:106-114`). A guest cannot set a follow-up at all. On a Cloud home this is no longer true for a wait that a person set in a conversation that no outside work reached: its follow-up is not an outside event and gets no outside mark. On a Team Cloud it runs with the shell (changed in v0.1.187, `server/wait-host.ts:54-71`, `server/host/outside-lineage.ts:21-24`, `:87`, test `server/wait-follow-up-lineage.e2e.test.ts:159`). The word comes from the records of the turn, not from the text. A person's own turn that read an untrusted page or email still gives the word `"person"`. Off a Cloud home the follow-up stays an outside event while it runs.
 
 The follow-up is at most once. The record is removed and saved before `followUp` runs (`server/waits.ts:386-387`). The test makes sure of this order: the follow-up runs when the file already holds 0 records (`server/waits.test.ts:288-290`). If `enqueueWebhook` throws, or the process stops between the save and the enqueue, the follow-up is lost. Only a log line remains. The fired line is still posted.
 
@@ -3160,13 +3295,13 @@ The post comes before the receipt save (`server/webhooks.ts:746` then `:766`). A
 1. The durable mark is the flag `outside: true` on the task record of the bot for the thread. `mark` sets it one time, "for good: nothing clears it" (`:45-53`).
 2. `outsideDrivenThread(threadId)` (`:67-73`, through `server/cloud-sharing.ts:32-41`) is true when the thread, or a thread that handed it the work, meets one of these conditions:
    - it has the mark.
-   - it has an active run with `triggerSource === "webhook"`.
+   - it has an active run with `triggerSource === "webhook"`. At `238f2c67e` the test is `outsideEvent(run)`: a wait follow-up that carries `waitSetBy` is not an outside event (changed in v0.1.187, `server/host/outside-lineage.ts:21-24`, `:75`).
    - it contains a message with `webhookPost`.
 3. `handedFrom(nodeId)` (`:55-65`) walks parent and root links up to `MAX_HOPS = 32` (`:19`) and collects the source threads.
 4. `carry(from, to)` (`:108-110`) marks `to` when `from` is outside-driven or when outside work must stay in `from`. This is how the lineage follows hand-offs, wakes and scheduled work.
 5. `handsNoLevel(threadId)` (`:113`) is true for outside-driven or guest-driven work. Such work hands no permission level down a hand-off.
 6. `settle(runs, eventChat)` (`:142-154`) runs at every start.
-   - It marks the thread of each webhook run and its event chat. On a Cloud it always does this. Off a Cloud it skips runs with `eventSource === "wait"`, because the follow-up of a wait runs in the person's own chat (`:146-147`).
+   - It marks the thread of each webhook run and its event chat. On a Cloud it always does this. Off a Cloud it skips runs with `eventSource === "wait"`, because the follow-up of a wait runs in the person's own chat (`:146-147`). At `238f2c67e` it skips each run that is not an outside event, so on a Cloud it also skips a wait follow-up with `waitSetBy` (changed in v0.1.187, `:147-159`).
    - Then it marks each active hand-off node whose source chain is outside-driven.
    - So a restart does not lose the lineage.
 7. A thread post and a room post also make the thread outside-driven, because the line has `webhookPost: true` (`:71`, `server/host/webhook-room-deps.ts:76-86`).
@@ -3182,7 +3317,7 @@ The post comes before the receipt save (`server/webhooks.ts:746` then `:766`). A
 | `handsNoLevel`: no level down a hand-off | yes | yes | `:113` |
 | No webhook address in an outside-driven turn | yes | yes | `server/webhook-address.ts:22-23` |
 | The provenance line "information only" | yes | yes | `server/webhooks.ts:339-342` |
-| `settle` at start | yes (not for wait runs) | yes | `server/host/outside-lineage.ts:142-154` |
+| `settle` at start | yes (not for wait runs) | yes, except a wait follow-up with `waitSetBy` (changed in v0.1.187, `:147-159` at `238f2c67e`) | `server/host/outside-lineage.ts:142-154` |
 | Ask level, no shell | no | yes | `:75` |
 | `mayReach`: confined work reaches only confined threads | no | yes | `:98` |
 | `outsideWorkStaysHere` | no | yes | `:94-95` |
@@ -3307,7 +3442,7 @@ Transfer to the helper bot (`handOver`, `server/host/proactive.ts:219-238`). An 
 3. If one of them has a queued, running or waiting run, stop. The next minute tries again (`:225-226`).
 4. Move each one with `manager.update(id, { botId: bot.id })` (`:228-231`). The id stays, so the switch, the prompt, the cursors (keyed by routine id) and the daily run count stay.
 5. The newest watch on the bot (by `updatedAt`) is the one that stays on. Every other enabled watch is paused, never deleted (`:232-234`).
-6. `brief.moveTo(bot.id)`: the home of the brief becomes the bot's main chat, and `introducedOn` is cleared (`:235`, `server/host/brief.ts:605-612`).
+6. `brief.moveTo(bot.id)`: the home of the brief becomes the bot's main chat, and `introducedOn` is cleared (`:235`, `server/host/brief.ts:605-612`, at `238f2c67e` `:634-643`).
 7. Record each placed routine in `handed`, keep the last 50 (`MAX_HANDED`, `server/host/proactive.ts:39`), and save (`:236-237`).
 
 The order is: the routine first, the brief second, `watch.json` third. A restart between the steps runs them again at the next start (`server/host/proactive-mausbot.test.ts:149-164`). A routine that the person moves back to the Chief stays there (`:104-138`).
@@ -3335,7 +3470,7 @@ Constants of the checks:
 | `EMAIL_MAX_AGE_MS` | 24 h | `:9-19` |
 | `KEEP_MEETINGS_MS` | 7 days | `:9-19` |
 | `FIRST_MAIL_LOOK_BACK_MS` | 12 h | `:9-19` |
-| `READ_TIMEOUT_MS` | 60 s | `server/connected-reads.ts:403` |
+| `READ_TIMEOUT_MS` | 60 s | `server/connected-reads.ts:403` (at `238f2c67e` `:414`) |
 
 The pure rules are in `server/host/check-plan.ts`:
 
@@ -3414,10 +3549,12 @@ The fence works only on an engine whose every tool use reaches the server's answ
 
 The brief is one card a day in a fixed chat of the proactive bot. The server builds it with no model and edits it in place (`server/host/brief.ts:2-6`). It has no schedule of its own:
 
-- `report(found)` (`:428-444`) renders it after each check.
-- `consume(run, turnId)` (`:460-487`) renders it after a run answer.
-- `active(source, zone, language)` (`:489-511`) renders it on the first open of the local day, or after 3 h away (`AWAY_MS`).
-- `morning()` (`:513-532`) posts it at an optional morning time, on a personal Cloud with a first hour.
+- `report(found)` (`:428-444`, at `238f2c67e` `:436-450`) renders it after each check.
+- `consume(run, turnId)` (`:460-487`, at `238f2c67e` `:489-518`) renders it after a run answer.
+- `active(source, zone, language)` (`:489-511`, at `238f2c67e` `:520-542`) renders it on the first open of the local day, or after 3 h away (`AWAY_MS`).
+- `morning()` (`:513-532`, at `238f2c67e` `:544-563`) posts it at an optional morning time, on a personal Cloud with a first hour.
+
+The email rows follow the mail itself (changed in v0.1.187). A pick of mail that the person has read, or of mail from a no-reply, do-not-reply, mailer-daemon or postmaster address, keeps no row (`server/host/brief.ts:422-432`, `server/host/check-plan.ts:161-164`). On each check and after each watch run, `followUp` reads at most 10 rows. It removes a row whose mail is read or gone, or whose thread has a later line of the person. A row whose thread has an earlier line of the person no longer waits on a reply (`server/host/brief.ts:452-487`). The section "Changes up to `238f2c67e` (v0.1.187)" gives the steps.
 
 The 60 s timer of `server/host/proactive.ts:280-287` calls `brief.tick()` and `ensureWatch()`.
 
@@ -3429,7 +3566,7 @@ The prompt for a watch run is `watchPrompt` (`server/host/check-prompts.ts:53-77
 
 The failure texts (`:143-146`): "The watch's answer could not be read, so nothing was posted. Its emails and meetings wait for the next check." and "`<product>` restarted before this run's answer was read; its emails and meetings wait for the next check."
 
-Dismiss on the card: "Security invariant: only the owner or an admin dismisses, only on the brief card itself, and the press starts no turn." (`server/host/brief.ts:547-560`). The dismissal keeps the sender address for 14 days, and the next sort hears it.
+Dismiss on the card: "Security invariant: only the owner or an admin dismisses, only on the brief card itself, and the press starts no turn." (`server/host/brief.ts:547-560`, at `238f2c67e` `:578-591`). The dismissal keeps the sender address for 14 days, and the next sort hears it.
 
 #### One complete flow: new mail and a meeting, to a brief row and a prep card
 
@@ -3437,7 +3574,7 @@ Dismiss on the card: "Security invariant: only the owner or an admin dismisses, 
 2. The engine pushes `{id, hold: checkHold(runs, id, now)}` unless a check of the routine is in progress. It moves past the occurrence and clears `wakeAt` (`:1047-1054`).
 3. `runChecks` (`:1204-1255`) notes the routine revision and calls `checks.check(routine, {manual: false, hold})`. A throw sets the trouble "The checks could not run; they try again at the next check." (`:1212-1219`, `server/routine-lines.ts:8`).
 4. The proactive wrapper passes the call to `routine-checks.check` (`server/host/proactive.ts:177`).
-5. The checks release stale keys, read the calendar and the mail, and report reminders, clashes and today's meetings to the brief. A reminder card is posted at once with no model (`server/host/brief.ts:428-444`).
+5. The checks release stale keys, read the calendar and the mail, and report reminders, clashes and today's meetings to the brief. A reminder card is posted at once with no model (`server/host/brief.ts:428-444`, at `238f2c67e` `:436-450`).
 6. A meeting within 4 h and up to 20 new emails become items under the key `chk-<uuid>`. The prompt is `watchPrompt` (`server/host/routine-checks.ts:355-367`).
 7. The engine checks the routine again (`server/routines.ts:1220-1229`):
    - It releases the items and stops in these cases: the engine is closing, the checks were removed, the routine was disabled, or the manual run is no longer queued.
@@ -3446,10 +3583,10 @@ Dismiss on the card: "Security invariant: only the owner or an admin dismisses, 
 9. The engine emits the run and starts a tick (`:1251-1254`). The run waits for a busy bot, as described under pacing.
 10. The turn runs under the read-and-draft fence. The bot reads the records, can read Gmail and the calendar, and can write one draft per handed thread.
 11. The turn ends. `automationReports` calls `proactive.runSettled(run, turnId)` (`server/index.ts:5540`), and that calls `brief.consume` (`server/host/proactive.ts:279`).
-12. `consume` (`server/host/brief.ts:460-487`) reads the items from memory.
+12. `consume` (`server/host/brief.ts:460-487`, at `238f2c67e` `:489-518`) reads the items from memory.
     - No items (the server restarted): the run fails with the "restarted" text.
     - An answer it cannot parse: the run fails with the "could not be read" text.
-    - Else: each pick becomes an important row, and each prep becomes a "Prep: <title>" card, unless the same meeting was prepped within a day. Then `keep(key)` calls `commit`, so the cursors move only now. The brief renders and notifies.
+    - Else: each pick becomes an important row, and each prep becomes a "Prep: <title>" card, unless the same meeting was prepped within a day. Then `keep(key)` calls `commit`, so the cursors move only now. The brief renders and notifies. At `238f2c67e` a pick of read mail or of an automated sender gets no row. After the notice, `followUp` checks the rows and edits the card again with no notice (changed in v0.1.187, `server/host/brief.ts:503`, `:515-517`).
 13. On a failure, `rejectResult` calls `failRun` (`server/routines.ts:1310-1314`). The emit calls `checks.settled`, which releases the items (`:1487`, `server/host/routine-checks.ts:374-379`). The cursor did not move, so the next check reads the same mail. The next `checkHold` gives "backoff". The brief refreshes (`server/host/proactive.ts:179-182`).
 
 Run now on the watch (`server/routines.ts:1115-1119`, `:1243-1252`):
@@ -3462,10 +3599,10 @@ Validation errors of the engine (`server/routine-checks-engine.test.ts:425-430`)
 
 #### The border: app events and the broker
 
-- The connected-apps broker (`composio.configured`, `connectedServices`, `relayMcp`), connector scopes and the account inventory are outside this topic (`server/host/proactive.ts:57-61`). `server/connected-reads.ts` reads Calendar, Gmail and Outlook headers through the relay with no turn. "an answer of any other shape is an error, never an empty list" (`:1-4`). A signed-out error matches the `SIGNED_OUT` pattern (`:53-68`).
+- The connected-apps broker (`composio.configured`, `connectedServices`, `relayMcp`), connector scopes and the account inventory are outside this topic (`server/host/proactive.ts:57-61`). `server/connected-reads.ts` reads Calendar, Gmail and Outlook headers through the relay with no turn. "an answer of any other shape is an error, never an empty list" (`:1-4`). A signed-out error matches the `SIGNED_OUT` pattern (`:53-68`, at `238f2c67e` `:56-71`). At `238f2c67e` a mail header and a thread message also have `unread?` (`:44-45`, `:53`).
 - App events from connected apps share the run path of webhooks (`eventSource: "app"`, `server/provenance-label.ts:54`). The reader did not read them.
 - Helper models can sort the inbox with no turn (`server/host/inbox-triage.ts`). One failed decision fails the batch, and the batch waits for the next check (`:3-7`). `EXTRACT_TIMEOUT_MS = 6_000`, `AT_ONCE = 4` (`:17-18`).
-- The Cloud wake: `nextWakeAt()` returns the morning time minus 10 min (`server/host/brief.ts:534-542`), and `server/index.ts:15120` uses it. The product doc says that only the next on-time job wakes a Cloud (`docs/proactive-routines.md:126-128`). The engine test shows that a Cloud also wakes each hour (`CHECK_WAKE_MS`, `server/routine-checks-engine.test.ts:291-309`).
+- The Cloud wake: `nextWakeAt()` returns the morning time minus 10 min (`server/host/brief.ts:534-542`, at `238f2c67e` `:565-573`), and `server/index.ts:15120` uses it. The product doc says that only the next on-time job wakes a Cloud (`docs/proactive-routines.md:126-128`). The engine test shows that a Cloud also wakes each hour (`CHECK_WAKE_MS`, `server/routine-checks-engine.test.ts:291-309`).
 
 ### 3.18 Access, the approval level and turns that nobody watches
 
@@ -3646,6 +3783,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:198-258`. The ser
 | `manual` | boolean | started by a person | `server/routines.ts:1424-1446` |
 | `triggerSource` | `schedule` \| `manual` \| `webhook` \| `startup` \| `api` | how it started. "api" and "webhook" "Both run as nobody's work" | `packages/phone-protocol/src/routines.ts:65-66` |
 | `eventSource` | `"app"` \| `"wait"`, optional | the source of an outside event. `triggerSource` is then `"webhook"` | `packages/phone-protocol/src/routines.ts:215-216` |
+| `waitSetBy` | `"owner"` \| `"person"`, optional | only on a wait follow-up: whose own turn set the wait. With it, the run is not an outside event. Set by the server only (changed in v0.1.187) | `server/routines.ts:136`, `:789` at `238f2c67e` |
 | `webhookId`, `deliveryId` | string, optional | the outside event identity | `server/routines.ts:763-771` |
 | `threadId` | string, optional | the conversation of the run. A retried run keeps it | `server/routines.ts:1148-1155` |
 | `executionThreadId` | string, optional | the room task of a team-goal run | `packages/phone-protocol/src/routines.ts:198-258` |
@@ -4038,6 +4176,7 @@ Record fields (`WaitRecord`, `server/waits.ts:44-50`):
 | `condition` | tagged union, see below | What to check, and the state of the check |
 | `followUp?` | string, 2,000 chars or less, trimmed | The request to do after the wait fires. Model text (`server/routes/waits.ts:112-116`) |
 | `assignmentId?` | string | The handed-on assignment (coordinator node) that made it |
+| `setBy?` | `"owner"` \| `"person"` | Whose own turn set the wait, from the records of the server. Only a Cloud home sets it. A value that is not valid loads as absent. Absent: the follow-up is an outside event (changed in v0.1.187, `server/waits.ts:43-51`, `:97` at `238f2c67e`) |
 | `createdAt` | ms epoch | |
 | `expiresAt` | ms epoch | `createdAt + hours * 3,600,000` (`server/waits.ts:210`) |
 | `nextCheckAt` | ms epoch | The next probe time |
@@ -4056,7 +4195,7 @@ Condition (`server/waits.ts:35-42`, zod schema `:74-81`):
 | `process_running`, `process_gone` | `process` (name or pid) | none |
 | `bot_idle` | `botId`, `botName`, `sawBusy: boolean` | `sawBusy` becomes true when the target is seen busy |
 
-The input type `NewWait` (`:51-55`) also has `hours?` and `stillAllowed?()`. `stillAllowed` is never saved (`:53-54`).
+The input type `NewWait` (`:51-55`) also has `hours?` and `stillAllowed?()`. `stillAllowed` is never saved (`:53-54`). At `238f2c67e` it also has `setBy?()`, read one time right before the record is stored (changed in v0.1.187, `server/waits.ts:60-61`, `:209`).
 
 A probe changes `sawText` and `sawBusy` in memory. The next save writes them (`:415`, `:433`, `:378`). A reschedule sets `decided = true`, so each probed record causes a save in practice.
 
@@ -4245,7 +4384,7 @@ Path: `BRIEF_FILE = "brief.json"` (`server/host/brief.ts:50`). Schema (`:54-73`)
 | `introducedOn` | day, optional | cleared on a transfer, so the intro shows again |
 | `card` | `{day, botId, threadId, messageId, postedAt}`, optional | today's card |
 | `earlier` | card[], optional | 14 (`EARLIER_CARDS`) |
-| `important` | `{messageId, threadId, at, judgedAt, needsReply, app?}`[] | 60 (`MAX_ROWS`). Shown 7 days (`IMPORTANT_DAYS_MS`, `:37`). |
+| `important` | `{messageId, threadId, at, judgedAt, needsReply, app?}`[] | 60 (`MAX_ROWS`). Shown 7 days (`IMPORTANT_DAYS_MS`, `:37`). At `238f2c67e` the follow-up removes a row whose mail is read, and sets `needsReply` to false when the person wrote earlier in the thread (changed in v0.1.187, `:452-487`). |
 | `dismissed` | `{messageId, from (address), at}`[] | 60. Used 14 days (`DISMISSED_MS`). |
 | `preps` | `{key, at}`[] | 60 |
 | `notified` | string[], optional | 200 |
@@ -6066,6 +6205,13 @@ No reader ran a test. Each statement about a test comes from its source.
 - The rest of `e60bfef8a` after `server/routine-recovery.ts:82`.
 - If a routine can hold a value that the pause snapshot schema refuses (for example `durationMinutes` above 240). Then its Undo of a pause still sets the opposite of the action.
 - The line numbers of the other sections at `e1cc6a290`. This update corrected the lines of the changed files that the plan uses. The lead checked the citations of `server/index.ts` and `server/store.ts` that the plan uses, and corrected them in the plan file only.
+
+**The changes up to `238f2c67e`**
+
+- Nobody ran a test. Each statement about a test comes from its source. The end-to-end test `server/wait-follow-up-lineage.e2e.test.ts` was read only for its test names.
+- That off a Cloud home a running wait follow-up makes `carry` mark the threads that it hands work to. This comes from a read of `server/host/outside-lineage.ts:75`, `:113-118` and `server/index.ts:6832-6835`. No test covers it.
+- If a Team Cloud gives the follow-up of a `"person"` wait the level of that person or the level of the bot. The thread starter of the run is still the owner (`server/index.ts:8683`).
+- The ranges of `server/index.ts` that this update read: 6832-6835, 7705-7745, 7888-7905, 8670-8715, 8758-8759, 8822, 8875-8890, 9060-9069, 10980-10985, 11525-11528, 13125-13185, the diff hunks of the commits, and grep lines. Other changes of that file in the range were checked with a grep for automation names only.
 
 **Files of the border that nobody read**
 

@@ -6,6 +6,15 @@ group 3, parts 13 and 61 of [`../README.md`](../README.md). Step 12 of
 tool), `bot-core` (the settings and the Undo record) and `bot-desktop` (the
 window preferences and the cards).
 
+- **Reference commit:** two commits.
+  - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
+    `238f2c67e` (v0.1.187)" and each statement that a change corrects.
+    This commit is the version commit of v0.1.187, which has no tag and no
+    release. The newest release is v0.1.186 (tag `70eb44c1a`). One reader
+    read the changes from `96ff84455` to `238f2c67e` with `git show`.
+  - `96ff84455` (2026-11-26): all the other parts. Each other line number
+    is at this commit.
+
 Read on 2026-11-26 at commit `96ff84455` of the reference project. HEAD of
 the clone was that commit, so the readers read the working tree. All paths
 are in the reference project unless a line says "ours". The `enterprise/`
@@ -93,6 +102,139 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `96ff84455` to `238f2c67e`, the commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. "Tag" says if
+the commit is in the release v0.1.186
+(`git merge-base --is-ancestor <commit> 70eb44c1a`). No commit after
+`e1cc6a290` is in a release yet.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| In Simple mode a bot changes a setting and does not switch the app to Advanced mode. `find` and `get` add `inSimple: "set it as usual; never switch modes for it"` to a setting that a bot can set and that only Advanced mode shows. The help of `appearance.advanced` says to change it only when the person asks for Simple or Advanced mode by name | `9ec9245ac`, `c7117aa78`, `652d994f2` | in v0.1.186 | `server/app-settings/host.ts:94-95`; `server/app-settings/places.ts:10`, `:17-18`; `server/app-settings/registry.ts:168`; test `server/app-settings/host.test.ts:472-494` | 3.3 |
+| Four window preferences that Simple mode does not draw are refused while the window reports Simple mode: threads in the sidebar, the sidebar tools layout, pinned bots as circles, and pinned pages (unless the window frame is on). The refusal is a 409 before the write budget | `9ec9245ac`, `c7117aa78` | in v0.1.186 | `server/app-settings/registry-window.ts:12-14`, `:24-35`; `server/app-settings/registry.ts:160`, `:351`; test `server/app-settings/host.test.ts:496-516` | 3.4, 3.12 |
+| A place can carry a note that the path text says. The place "Move to My Cloud" says that it is the switch "Keep this computer's bots on this computer", that it shows only with a My Cloud, and that a bot never suggests Import backup on a team's Cloud | `20f37a581`, `58e849bcb` | in v0.1.186 | `server/app-settings/places.ts:12`; `shared/settings-places.ts:13`, `:79` | 5 |
+| The place "Room feed" is removed and the place "Suggested replies" is added. No setting entry reads either switch | `ea5500065`, `cc9130bad` | in v0.1.186 | `shared/settings-places.ts:106` | none |
+| `voice.baseUrl` writes only `{ tts: { baseUrl } }`. Settings shows and clears the voice server address in AI → Other services | `cc0bf24d8` | in v0.1.186 | `server/app-settings/registry.ts:267`; test `server/app-settings/host.test.ts:574-589` | 4 |
+| A bot cannot move a provider address to a new address while a key of that provider is saved. It can still clear the address | `2c0fccb6b` | after v0.1.186 | `server/app-settings/registry.ts:247-261`; test `server/app-settings/host.test.ts:519-545` | 3.6, 4, 8 (point 2), the problems table of section 8 |
+| On a server that several people share, the refusal of a setting that is kept for each bot says "not even a bot's own" and that the person changes it on each bot | `a023cb81d`, `2488c9b9f` | after v0.1.186 | `server/app-settings/host.ts:165`, `:286-301`; test `server/app-settings/host.test.ts:179-193` | 3.4 |
+| A save that ends with the decision models switched on lifts `provider: "off"`. Only an `app_settings` write of `ai.routing` can set `"off"`, because Settings has no control for it | `24879c660` | after v0.1.186 | `server/decider/index.ts:163`; `server/app-settings/registry-config.ts:51-59`; `server/routes/config.ts:208` | none (see the text below) |
+| The full tool list has two more core tools, `set_main_thread` and `chat_folders`, and `coordinate_bots` names its brief limits. `app_settings` is now the fourth largest tool, not the second | `c7cee3fc0` (in v0.1.186), `b01e838f0`, `49bf2560c` (after v0.1.186) | as named | `server/drivers/agents-tool-groups.ts:28-36`; `server/drivers/agents-catalog-goldens/full.tools-list.json:2566-2634` | 3.10, the problems table of section 8 |
+
+`869a1023c` added the setting `desktops.vpsIdle`, and `ac3889709` (both in
+v0.1.186) removed it again. The registry has no net change from them.
+
+The reader checked these commits and found no change to this feature:
+
+- Tool definitions and their goldens: `718d02334`, `893932678`,
+  `378cc5d8f`, `3529752e9`, `fe523aca3`, `8e4286fec`, `befe659b7`,
+  `8083472e1`, `f1b3664bb`, `67a32f672`, `ddf029569`, `b69cab10e`,
+  `8b2194805`, `5e1507f0e`, `d23997fc9`, `ba5a437fd`. The applied-card
+  lines of `src/components/ApprovalCard.tsx` moved by one
+  (`appliedChange` is at `:163-165`).
+- The bot patch route: `248379166`, `8f812a76f`, `f4bb2a7f1`, `a04eb5224`.
+  Its refusals reach the bot as before.
+- `server/config.ts`, `src/state/store.tsx` and `wire.ts` outside the
+  settings that the registry reads: `88a285945`, `4a62e5856`, `cb1d803f3`,
+  `cff193448`, `551141570`, `13a7a61be`, `d60905781`, `186505629`,
+  `835319212`, `f69dd4b78`, `625740715`, `9894cccea`, `7ed5130fd`,
+  `a63ca89f1`, `aa155b8c1`, `a6ef46949`, `33aa78d58`.
+- `c92fe0490` (after v0.1.186): `PUT /api/config` refuses a sign-in list
+  that adds people past the seats of a licence (`server/routes/config.ts`).
+  `people.signIn` is owner-only in `app_settings`, so a bot does not reach
+  this path.
+- Other features, after v0.1.186: `4a6da7d49` (a Chief changes shared
+  bots in its departments), `d04ff348b`, `fd927a612`, `e7d2fa536` (the
+  width of the thread panel), `ad1765ff2`, `3d4aa2d60` (the idle notice of
+  the browser), `999227133` (a test), `41d5e8626`, `d781994b3`,
+  `e13241a68`, `e975031fd`, `35f3b0755`, `e910fe3eb`, `16eabc3ac`,
+  `1eeba78a5`, `2cf09aa76`, `70b62c8c4`, `ed020447b`, `ef128bc16`,
+  `c0e06e60e`, `197d6e589`.
+- 54 commits that change only locale text, and the 90 commits that change
+  `server/index.ts`. A search of their `server/index.ts` changes for
+  `appSettings`, `routeBackedRegistry`, `createAppSettings`,
+  `undoAppliedChange` and `window-pref` finds none.
+
+**Simple mode** (`9ec9245ac`, `c7117aa78`). Before, the place text of a
+page that only Advanced mode shows said "app_settings set
+appearance.advanced true turns it on". So a bot could switch a person from
+Simple mode to Advanced mode to reach one setting. Now:
+
+1. The place text says "shown in Advanced mode; the switch is at the bottom
+   of Settings" (`server/app-settings/places.ts:10`).
+2. `find` and `get` add `inSimple` to a setting that is not owner-only and
+   whose place shows only in Advanced mode
+   (`server/app-settings/host.ts:94-95`). The bot sets it in either mode.
+3. A window preference that Simple mode does not draw is refused while the
+   window reports `appearance.advanced === false`
+   (`server/app-settings/registry-window.ts:12-14`). The text is "<label>
+   shows only in Advanced mode and this app is on Simple, so nothing
+   changed. Don't switch modes for it: tell the person in one line that it
+   shows in Advanced mode, which they turn on with the switch at the bottom
+   of Settings, then ask again." The refusal comes from `describe`, so the
+   write budget is not spent (`server/app-settings/registry.ts:160`,
+   `server/app-settings/host.ts:180-181`).
+4. Pinned pages are allowed in Simple mode when the window frame is on,
+   because the frame's bar shows them (`registry-window.ts:35`).
+
+**The guard of a provider address** (`2c0fccb6b`). The entries
+`providers.anthropic.url`, `providers.xai.url`, `providers.groq.url`,
+`providers.meta.url` and `providers.openaiCompat.url` get a `keySaved`
+check (`server/app-settings/registry.ts:257-261`). The write refuses a
+value when all three are true (`:250-253`):
+
+1. the value is not empty,
+2. the value is not the current address,
+3. `cfg().<section>.key` is set.
+
+The refusal is `personOnly("<label> (it decides where the saved key is
+sent)", "keys")`. It comes from `write`, so it is a 409 after the write
+budget is spent, and the single-write path does not give the write back
+(`server/app-settings/host.ts:134-135`). A key from an environment variable
+counts, because `loadConfig` copies those keys into `cfg`
+(`server/config.ts:716-747`).
+
+What the guard does not cover:
+
+- A bot can set a new address while no key is saved. The guard reads the
+  key only at the time of the write. For Anthropic, a key that the person
+  then types into the secure card goes to that address, because the key is
+  sent with `ANTHROPIC_BASE_URL` set to the saved address
+  (`server/anthropic-key-env.ts:5-7`). For the other four providers this
+  is not verified.
+- The Undo of a bot's clear writes the old address back through the same
+  `write` (`server/app-settings/host.ts:270`). With a key saved, the old
+  address is a new value that is not empty, so the Undo is refused. This is
+  read from the code. No test covers it.
+- An `engines` add of kind `openai-compat` still sends a saved key to the
+  `url` that the bot gives (`server/app-settings/registry.ts:300-302`,
+  `:318-320`).
+- `voice.baseUrl` gets no `keySaved` (`:267`). A search of `server/tts/`
+  finds `tts.baseUrl` read only by the Chatterbox provider.
+
+**The refusal on a shared server** (`a023cb81d`, `2488c9b9f`).
+`whyNotOwners` takes a third argument, `perBot`
+(`server/app-settings/host.ts:286-292`). `set` passes `entry.where ===
+"bot-settings"` (`:165`). That place covers `bots.approvalModes`,
+`bots.name`, `bots.color`, `bots.model`, `bots.tools`, `bots.settings`,
+`bots.picture` and `bots.skills`. For these entries the reason `shared` is
+"Several people share this server, so bots never change settings here, not
+even a bot's own." It adds "It is set for each bot on its own, so they
+change it on every bot they want it for." Other entries keep "Several
+people share this server, so bots never change its settings." `show_card`
+passes no `perBot` (`:225`).
+
+**The decision models set to "off"** (`24879c660`). The entry `ai.routing`
+accepts `"provider":"off"` (`server/app-settings/registry-config.ts:56`).
+Settings has no control for that value (commit message). Before this
+commit, the Settings switch and a new Workers AI key both left `"off"` in
+place, so the helper models stayed off. Now `deciderSavePatch` clears
+`provider` when the save ends with `enabled === true` and the save names
+no provider (`server/decider/index.ts:163`). A write of `ai.routing` goes
+through the same route (`server/routes/config.ts:208`), so a bot that
+sends `{"enabled": true}` also clears `"off"`.
 
 ## 2. Files read completely
 
@@ -242,7 +384,10 @@ and no `undo` action. Undo is the button on the card (section 3.7).
 1. **`find`** (`host.ts:235-241`): a search by words over the id, the
    label, the synonyms and the help (`registry.ts:349-362`). It returns up
    to 8 entries (`FIND_LIMIT`, `host.ts:21`) as JSON: `id`, `label`,
-   `tier`, `value`, `where`. With no match, it searches the places and says
+   `tier`, `value`, `where`. A setting that is not owner-only, and whose
+   place shows only in Advanced mode, also gets `inSimple: "set it as usual;
+   never switch modes for it"` (`host.ts:94-95` at `238f2c67e`, changed in
+   v0.1.187). With no match, it searches the places and says
    `No setting you can change matches "<words>". Where the person finds it
    in the app: <places>` (`host.test.ts:135`).
 2. **`places`** (`host.ts:242-246`): up to 6 places for the words
@@ -278,7 +423,12 @@ says "you may still read settings" (`host.ts:164`).
    reason (`host.ts:163-164`). The reason comes from `whyNotOwners`
    (`host.ts:284-298`):
    - `shared`: "Several people share this server, so bots never change its
-     settings."
+     settings." For a setting in the place `bot-settings` (approval mode,
+     name, colour, model, tools, other bot settings, picture, skills), the
+     text is "Several people share this server, so bots never change
+     settings here, not even a bot's own." It adds "It is set for each bot
+     on its own, so they change it on every bot they want it for."
+     (`host.ts:165`, `:286-292` at `238f2c67e`, changed in v0.1.187).
    - `service`: the server is set up as a shared or hosted server.
    - `guest`: "A guest writes in this conversation".
    - `someone-else`: asking again here does not work. The person must start
@@ -300,6 +450,9 @@ says "you may still read settings" (`host.ts:164`).
    in such a turn are not refused by this step. The owner check of step 4
    refuses a routine that the owner did not write.
 8. The `describe` function of the entry can refuse: 409 (`host.ts:179-180`).
+   A window preference that Simple mode does not draw is refused here while
+   the window reports Simple mode (section 3.12). This refusal spends no
+   write of the budget (changed in v0.1.186).
 9. Spend one write of the budget: 429 "This turn has already changed 10
    settings. Ask the user to send a new message before changing more."
    (`host.ts:99-104`, `:181-182`). The budget is 10 writes for each turn
@@ -416,6 +569,14 @@ the bot. The e2e test shows the key in the config of the new instance
 (`server/app-settings.e2e.test.ts:143-145`). The comment at
 `registry.ts:134-135` still says the server reads the key "at the moment
 the owner taps Change". That tap was removed on 2026-11-13 (spec `:5-6`).
+At `238f2c67e` this path is the same (`registry.ts:300-302`, `:318-320`).
+
+**A provider address with a saved key.** A bot cannot move the address of
+Anthropic, xAI, Groq, Meta or the OpenAI-compatible provider to a new
+address while a key of that provider is saved. It can clear the address
+(`registry.ts:247-261` at `238f2c67e`, changed in v0.1.187). The section
+"Changes up to `238f2c67e` (v0.1.187)" lists what this guard does not
+cover.
 
 ### 3.7 Undo
 
@@ -544,6 +705,12 @@ button of a theme card does not (it uses the same memory map).
   description is 1,074, the schema 1,258). That is about 3.2% of the full
   list of 68 tools (74,752 characters). Only `trigger` (5,609) is larger,
   and `coordinate_bots` has the same size (`full.tools-list.json:2479-2547`).
+  At `238f2c67e` the size of `app_settings` is the same, but the full list
+  has 70 tools and 76,703 characters, so it is about 3.1%. `trigger`
+  (5,609), `show_html` (2,455) and `coordinate_bots` (2,402) are larger
+  (`full.tools-list.json:2566-2634`, changed in v0.1.186 and v0.1.187). The update
+  counted with `json.dumps` and no spaces. That count gives 74,683 at
+  `96ff84455`, not 74,752, so the two methods differ by 69 characters.
 - The advertised schema drops the `maxLength` of `query` (200), `value`
   (4,000), `reason` (240), `theme` (120,000) and `path` (1,024). Only `id`
   keeps `maxLength: 80`. The proxy still checks all limits on a call
@@ -636,7 +803,17 @@ place colour and "open at login". On a page of another server it fails.
 
 A **way in** can be turned on by a bot, but only the person can turn it
 off: "turning it off can cut off the device the person is using now"
-(`registry-window.ts:11-14`, `host.test.ts:379-390`).
+(`registry-window.ts:11-14`, `host.test.ts:379-390`). At `238f2c67e` the
+lines are `registry-window.ts:17-20`.
+
+**Simple mode** (changed in v0.1.186). While the window reports
+`appearance.advanced === false`, four preferences are refused, because
+Simple mode does not draw them: `appearance.showThreads`,
+`appearance.toolsLayout`, `appearance.pinnedCircles` and
+`appearance.pinnedPages`. Pinned pages are allowed when the window frame is
+on (`registry-window.ts:12-14`, `:24-35` at `238f2c67e`). The refusal tells
+the bot not to switch modes. A window that never reported
+`appearance.advanced` gets no such refusal.
 
 ### 3.13 Limits
 
@@ -682,7 +859,7 @@ lists the tier `safe` (`registry.ts:153`).
 | Group | Ids (examples) | Tier | Written through |
 |---|---|---|---|
 | App (`registry.ts:166-245`) | `appearance.skin`, `general.language`, `bots.order`, `bots.pinned`, `bots.groups`, `threads.maxConcurrentPerBot`, `threads.eventLogRetentionDays`, `rooms.turnTimeoutMinutes`, `mcp.callTimeoutMinutes`, `bots.defaultModel` | safe | config, bot order, sidebar routes, window |
-| Providers (`:247-263`) | `providers.anthropic.url`, `providers.xai.url`, `providers.groq.url`, `providers.meta.url`, `providers.openaiCompat.url`, `providers.openaiCompat.model`, `voice.baseUrl` | safe | `PUT /api/config` |
+| Providers (`:247-263`) | `providers.anthropic.url`, `providers.xai.url`, `providers.groq.url`, `providers.meta.url`, `providers.openaiCompat.url`, `providers.openaiCompat.model`, `voice.baseUrl`. At `238f2c67e` (`:247-268`): a new address for one of the first five is refused while its key is saved, and `voice.baseUrl` writes only `{ tts: { baseUrl } }` (changed in v0.1.186 and v0.1.187) | safe | `PUT /api/config` |
 | Engines (`:282-320`) | `engines`: add `ollama`, `lmstudio`, `openai-compat` (with `keyFrom`), `bedrock`. `remove` is refused as owner-only text | safe | instances routes |
 | Bots (`registry-bots.ts:196-305`) | `bots.approvalModes`, `bots.name`, `bots.color`, `bots.model`, `bots.archived`, `sidebar.showHelper`, `bots.tools`, `bots.settings` (about 20 fields: title, description, instructions, computer, memory, voice, browser, connected apps and more) | safe | `PATCH /api/bots/:id` |
 | Pictures (`registry-pictures.ts`) | `bots.picture`, `profile.photo` | safe | bot patch, config |
@@ -780,7 +957,9 @@ two more things:
   makes that file "from Settings' own index and the English catalog"
   (`shared/settings-places.ts:1`, `scripts/gen-settings-places.ts`). So a
   place that the tool names is a page of the window. Only the first 12
-  lines of the file were read.
+  lines of the file were read. At `238f2c67e` the file has 114 lines, and
+  the update read all of them. A place can carry a `note` that the path
+  text says (`shared/settings-places.ts:13`, `:79`, changed in v0.1.186).
 
 The screenshot of the feature is `docs/screenshots/app-settings.png`.
 
@@ -850,6 +1029,9 @@ core runs in the desktop process and that we have no HTTP server.
    spec names this threat: a hijacked bot must not "point a provider at an
    attacker's URL" (spec `:33`). Reason: a known problem (a secret in the
    wrong place, 6 of 6 periods). The code does not do what the spec says.
+   At `238f2c67e` the reference refuses a new provider address while the
+   key of that provider is saved (`registry.ts:247-261`). An address set
+   before the key, and `keyFrom`, are still open (changed in v0.1.187).
 3. **A bot changes only its own bot settings, and never an approval
    level.** The reference lets a bot change any bot, or all bots, with the
    approval mode to Full access (`registry-bots.ts:12-17`, `:85-100`,
@@ -901,11 +1083,11 @@ core runs in the desktop process and that we have no HTTP server.
 
 | Problem | In the reference here | Where |
 |---|---|---|
-| A secret or an access right in the wrong place | Yes. A bot can change any bot, with approval mode to Full access. A saved key goes to an address that the bot gives. A provider address and a way in are safe. Writes run as admin. Keys themselves never pass through the bot | `registry-bots.ts:12-17`, `:196-212`, `registry.ts:133-138`, `:252-262`, `:313-315`, `:374`, `registry-window.ts:11-14` |
+| A secret or an access right in the wrong place | Yes. A bot can change any bot, with approval mode to Full access. A saved key goes to an address that the bot gives. A provider address and a way in are safe. Writes run as admin. Keys themselves never pass through the bot. At `238f2c67e` a provider address with a saved key is the person's to move, but an engine with `keyFrom` is not (changed in v0.1.187) | `registry-bots.ts:12-17`, `:196-212`, `registry.ts:133-138`, `:252-262`, `:313-315`, `:374`, `registry-window.ts:11-14` |
 | A file written over after a failed read | Guarded for the config. The save reads the file again and refuses an unreadable or invalid file (`config.ts:884-886`). A risk stays: a provider patch spreads the section from memory (`{ ...cfg().anthropic, url }`, `registry.ts:252-262`), and the save merges it over the file (`config.ts:892-902`). If memory and file differ, the fields of memory win. On the desktop, `desktop-prefs.json` that does not read becomes the defaults, and the next save writes the defaults over it (`electron/desktop-prefs.mjs:92-98`). A bot can start that save (window frame, rail) | as named |
 | The approval model changed | Yes. The rework of 2026-11-13 removed the planned card (spec `:5-12`). Every change applies at once at every level (`host.ts:146-149`, `host.test.ts:452`). This follows v0.1.99 and v0.1.115 ("Changes of a bot to itself stop asking", `changelog.md` section 6), and goes further: a bot changes other bots too | `host.ts:143-149`, `direct-apply.ts:1-5` |
 | State lost at a restart | Yes. The Undo records and the window values the server knows | `host.ts:88`, `routes/app-settings.ts:29` |
-| The size of the tool list of one turn | Yes. A core tool in all 33 profiles, 2,387 characters, 10 actions | `agents-tool-groups.ts:36`, `full.tools-list.json:2479-2547` |
+| The size of the tool list of one turn | Yes. A core tool in all 33 profiles, 2,387 characters, 10 actions. At `238f2c67e` the list has 70 tools (changed in v0.1.186 and v0.1.187) | `agents-tool-groups.ts:36`, `full.tools-list.json:2479-2547` (`:2566-2634` at `238f2c67e`) |
 
 ## 9. Not verified
 
@@ -932,5 +1114,22 @@ core runs in the desktop process and that we have no HTTP server.
 - `openMessageFile`: how it treats a link in a folder of the path.
 - If a settings card can carry `held`.
 - `scripts/gen-settings-places.ts` and the rest of
-  `shared/settings-places.ts` (lines 13-112) were not read.
+  `shared/settings-places.ts` (lines 13-112) were not read. The update read
+  `shared/settings-places.ts` completely at `238f2c67e`.
+  `scripts/gen-settings-places.ts` is still not read.
 - No test was run. All test facts come from reading the test files.
+- The update to `238f2c67e`: whether a provider key that is kept outside
+  `config.json` (the desktop secure store or the vault) shows in
+  `cfg().<section>.key`. If it does not, the guard of a provider address
+  does not see that key. A key from an environment variable is in `cfg`
+  (`server/config.ts:716-747`).
+- The update to `238f2c67e`: the refused Undo of a cleared provider
+  address is read from the code (`host.ts:270`, `registry.ts:252`). No test
+  covers it, and it was not run.
+- The update to `238f2c67e`: whether xAI, Groq, Meta and the
+  OpenAI-compatible provider send their saved key to the address in
+  `cfg().<section>.url`. For Anthropic it is read in
+  `server/anthropic-key-env.ts:5-7`.
+- The update to `238f2c67e`: whether the Chatterbox requests carry a key.
+  A search found `tts.baseUrl` only in `server/tts/chatterbox.ts` and
+  `server/tts/index.ts`.
