@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/engine-turn-lifecycle.md`](../research/features/engine-turn-lifecycle.md)
 (batch 11, reference commit `42f86aefd`, tag v0.1.184; updated on
-2026-11-28 to commit `e1cc6a290`, after the tag v0.1.186). The steps, the pull
+2026-11-28 to commit `e1cc6a290`, after the tag v0.1.186, and on
+2026-11-29 to commit `238f2c67e`, the version commit of v0.1.187). The steps, the pull
 requests and the order are in [`README.md`](README.md). The author decides
 each proposal. Then it becomes a decision, a pull request or a choice, and its
 text leaves this file. A path that starts with `crates/`, `docs/plan/`,
@@ -522,3 +523,86 @@ found at `42f86aefd`.
 | `server/drivers/claude.ts:1301` | `:1300` |
 | `server/drivers/claude.ts:756` | `:755` |
 | `server/drivers/claude.ts:939-951` | `:938-950` |
+
+## New proposals from the update to `238f2c67e` (v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`238f2c67e` (v0.1.187)". Each line of the reference here is at `238f2c67e`.
+No commit of these proposals is in a release yet (v0.1.187 has no tag). The
+main session gives these proposals their P-numbers.
+
+- **P858 (plan, steps 5, 9 and 12, `bot-engine`). One mount order of MCP
+  servers for every driver.** One function in `bot-engine` (for example
+  `mcp::mount_order`) gives the order for each driver: `agents`, the other
+  servers of our own (browser, data, email, device, computer), the
+  person's own servers, then the connector aggregations (composio and our
+  own apps). The order is data in that one place. The chat driver of step 5
+  and the ACP driver of step 9 call it. A tool budget gives `agents` its
+  whole list first and shares the rest in this order. A person's server
+  with the name of a mounted built-in is refused when the person saves it,
+  not skipped at turn time.
+  - **Problem in the reference:** the model picks the tools of the
+    connector aggregation for a call that the person's own server covers,
+    and the aggregation takes the rest of the tool budget. The reference
+    fixed this only for the ACP family and Muse Code
+    (`server/drivers/turn-mcp.ts:43-58`, commit `eb4538713`, issue #4119).
+    Claude still mounts composio first (`server/drivers/claude.ts:960`).
+    The chat API driver pushes composio (`server/drivers/chat-mcp-tools.ts:584-585`)
+    before the person's servers (`:604`). Pi puts composio first
+    (`server/drivers/pi-mcp-servers.ts:16`). The effect on the tool choice
+    of those three drivers is inferred from the commit text, not tested.
+    The release problem: "The size of the tool list of one turn" (v0.1.101,
+    v0.1.111, v0.1.120).
+  - Options:
+    - a. One order for all drivers (this proposal).
+    - b. Follow the reference: the new order only in the ACP driver.
+- **P859 (plan, step 5, `bot-engine::chat`, the MCP client of the chat
+  driver). The cancel rules and the log of a failed start.** Follows the
+  reference. The MCP client never sends `notifications/cancelled` for
+  `initialize`, because MCP does not allow a cancel of `initialize`. It
+  sends a cancel for any other request at its timeout, and for each
+  pending request when the session closes. A budget of 0 fails at once. A
+  failed start records its phase: the method, the request id, the two
+  budgets, the state of the pipe write, whether a matching response came,
+  the elapsed time and the cleanup result. The phase goes only to the log
+  line that skips the server. The event to the person and the model keeps
+  the short reason (`server/drivers/chat-mcp-tools.ts:206-219`,
+  `:270-321`, `:690`; `server/mcp-http.ts:264`; commits `0888baa43`,
+  `9f9a8cf95`, `891d7e383`).
+  - A shutdown that cannot be confirmed is "uncertain" only when a
+    `tools/call` was pending (`chat-mcp-tools.ts:209`). Our close returns a
+    typed result with that fact.
+- **P860 (plan, the context step that P247 adds after step 13 ("Gaps that have no step" of `docs/plan/README.md`), `bot-core`, with P593 and P594).
+  A continuation after a compaction.** Follows the reference. When a
+  compaction resets the context and the turn has no new message of the
+  person (a check-back or a card continuation), the runtime ends the turn
+  text with a fixed continuation line. An inline replay then has its own
+  first line and its own last line (`server/turn-context.ts:39-42`,
+  `:67-91`; `server/index.ts:7737`; commit `1eeba78a5`). The function that
+  builds the text returns `replayed`, and the runtime uses that value, not
+  a compare of two texts, to decide the replay images and the window of
+  the session start (`server/index.ts:7752`, `:7757`).
+  - The lines are constants and the history comes from the store, so the
+    rule of `AGENTS.md` for the text of a delegated turn holds.
+- **P861 (plan, with P601, which waits for a Claude adapter ("Gaps that have no step" of `docs/plan/README.md`)). An exit before the
+  result is a typed value.** The adapter reports `ExitStatus::Code(i32)` or
+  `ExitStatus::Signal(String)` in its typed error. The runtime decides a
+  resend from that value and from the protocol state (nothing streamed,
+  nothing answered), not from words.
+  - **Problem in the reference:** a signal exit has a null code on macOS
+    and Linux, so the rule "a signal kill (negative code) is never retried"
+    does not apply to it (`server/drivers/retry.ts:190-196`). Its verdict
+    comes from the stderr words in the message (`server/drivers/claude.ts:1608-1609`).
+    A signal after a stderr line with "timed out" or "503" counts as
+    transient. Inferred from the code. The test covers only a signal after
+    streamed text (`server/drivers/claude.test.ts:4152`). This is a
+    judgment call: no release problem names it.
+- **P862 (plan, step 12, `bot-engine`, the start of our MCP servers). The
+  start time of a server is data of its kind.** Follows the reference. The
+  `agents` server is required, so it gets at least 20 s to start, or the
+  longer time of the other built-ins. Each other command server gets its
+  own time (8 s on a desktop). A custom server cannot set its own time
+  (`server/drivers/chat-mcp-tools.ts:83`, `:98-100`;
+  `server/drivers/pi-mcp-servers.ts:49`; commits `696a3bfb6`, `87fdf2c5d`).
+  The reference had this time for every engine but Pi until those commits.
+  One function in our crate gives the time for every driver.

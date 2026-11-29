@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/acp-engine-details.md`](../research/features/acp-engine-details.md)
-(batch 11, reference commit `42f86aefd`). The steps, the pull requests and the
+(batch 11, reference commit `42f86aefd`; updated on 2026-11-29 to commit
+`238f2c67e`, the version commit of v0.1.187). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -276,3 +277,60 @@ the reference project. A short path such as `core.ts` is in
     the instance on purpose (`core.ts:333-343`; `custom.ts:18-34`). A
     bring-your-own agent often needs such a key. Keep the removal of the
     keys of the server.
+
+## New proposals from the update to `238f2c67e` (v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`238f2c67e` (v0.1.187)". It covers the commits from `42f86aefd` to
+`238f2c67e`. Each line of the reference here is at `238f2c67e`. No commit
+of these proposals is in a release yet (v0.1.187 has no tag). The main
+session gives these proposals their P-numbers.
+
+- **P863 (new facts for P614 and P470: the recovery step that P469 adds ("Gaps that have no step" of `docs/plan/README.md`)). The scope of
+  a usage limit is the provider of the failing model.** Follows the
+  reference. An adapter whose engine serves several providers returns
+  `LimitScope::Models(Vec<ModelId>)` with the known models of the provider
+  that hit the limit. The failing model comes from a structured field when
+  the engine gives one (the OpenCode log row has `providerID` and
+  `modelID`), and else from the session model. A limit with no known
+  provider, or a provider with no known model, is `LimitScope::Engine`
+  (`server/drivers/acp/opencode-go.ts:788-807`;
+  `server/drivers/acp/quiet-status.ts:96-99`, `:356-357`;
+  `server/drivers/acp/core.ts:1384`; commits `645566fe8`, `2624b5105`).
+  - A usage meter that covers only some models of an engine is a
+    capability flag of the adapter (for example
+    `usage_meter_covers_some_models`). The reference checks the driver name
+    `opencode` for this (`server/limit-resets.ts:166-173`). `AGENTS.md`
+    forbids a gate by a driver name, so we use the flag. P622 lists the
+    other name checks.
+  - The note "Also" of P614 is resolved: the user doc of the reference
+    now agrees with the code (`docs/opencode-go.md:72-76`).
+  - The reference finds a Go limit by a capital "Go" and a limit word in
+    English (`opencode-go.ts:782`). Where the engine gives a typed error
+    name (`GoUsageLimitError`), our adapter reads the name, and the words
+    are the fallback.
+- **P864 (new facts for P624 in "Gaps that have no step" of `docs/plan/README.md`; the Pi adapter if it comes, and
+  a Claude adapter, which P601 waits for). After a shell call that hit its time limit, every engine
+  tells the bot that the outcome is unknown.** The shell policy data of
+  P624 gets one more field: the text after a stopped command. It says that
+  a command that changes something outside the shell may have done its
+  work, and that the bot must check the real state before it runs the
+  command again. A whole-disk search does not get it
+  (`server/shell-timeout-hint.ts:9-11`, `:17-23`, commit `e9b81c01e`).
+  - **Problem in the reference:** only the Claude Code `Bash` tool gets
+    this text, through a `PostToolUseFailure` hook
+    (`server/shell-timeout-hint.ts:14`, `:26-29`; `server/index.ts:5427`).
+    A Pi command that its 120 s limit stops gets no such text
+    (`server/drivers/pi-mcp-extension.ts:92-93`). The commit text says
+    that the old note "reads as a failure and invites a second merge, push
+    or payment". So on Pi, a bot can still do the same work two times.
+    Inferred from the code, not tested. The release problem: "The same
+    work done or delivered two times, or lost" (v0.1.74, v0.1.83).
+- **P865 (new facts for P624 in "Gaps that have no step" of `docs/plan/README.md`; the Pi adapter if it comes). The agents server
+  of a Pi turn gets the start time of the other engines.** Follows the
+  reference: at least 20 s for the `agents` server, 8 s for each other
+  local command server, and no time from a custom server's config
+  (`server/drivers/pi-mcp-servers.ts:49`;
+  `server/drivers/pi-mcp-extension.ts:85`, `:107`; commits `696a3bfb6`,
+  `87fdf2c5d`). P862 of [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)
+  puts this time in one function for every driver.

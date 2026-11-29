@@ -35,6 +35,15 @@ overflow reset) were in no release tag on 2026-11-27. All three are in
 v0.1.186. Commit `b2e662007` (the byte budget for relayed MCP servers) is in
 v0.1.184.
 
+Updated on 2026-11-29 to commit `238f2c67e` (2026-11-29). That commit is the
+version commit of v0.1.187, which has no tag and no release. The newest
+release is v0.1.186 (tag `70eb44c1a`). The section "Changes up to
+`238f2c67e` (v0.1.187)" lists the changes of this feature from `e1cc6a290`
+to `238f2c67e`. The statements that those changes correct give the lines
+at `238f2c67e` and end with "(changed in v0.1.187)". The other line numbers
+stay at the commit that their section names. One subagent read the diffs of
+the range and the changed files at `238f2c67e`.
+
 **What this file adds to the done research files:**
 
 - [`queue-and-steer.md`](queue-and-steer.md) §3.12 has the steer of each
@@ -160,6 +169,107 @@ Changes in the same range that do not change a statement of this file:
 cards, see [`engines-and-accounts.md`](engines-and-accounts.md)), and
 `c2c82f1d8` (a size limit of `claude.ts`, no change of behaviour).
 
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `e1cc6a290` to `238f2c67e`, the commits of the table change this
+feature. One row (the Pi start time) has two commits from before
+`e1cc6a290` that the update to v0.1.186 did not list. Each line number in
+this section is at `238f2c67e`. No commit of the table is in a release
+yet, so "Tag" is "after v0.1.186" for each row.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A Claude CLI that a signal stops before its `result` now gives "claude exited SIGTERM before result" (the signal name), not "claude exited null before result". The second commit took back a change of the classification: `classifyError` still reads the same 300-character message. A signal exit is resent only when it ended before the turn, or when its stderr has a transient pattern and nothing streamed or answered | `e13241a68`, `d781994b3` (the Claude part) | after v0.1.186 | `server/drivers/claude.ts:1580`, `:1599`, `:1608-1609`, `:1708-1709`; `server/drivers/retry.ts:191-216`, `:222-226`; test `server/drivers/claude.test.ts:4152`; fake CLI `server/testing/fake-claude-cli.ts:989-995` | 3.1 point 10 |
+| The ACP family and Muse Code mount the person's own MCP servers before `composio` and our own apps. A server of the person with the name `composio` or own apps is skipped only when that bridge is on the turn. The rest of a tool budget now reaches the person's servers first. Claude, the chat API driver and Pi keep composio before the person's servers | `eb4538713` (issue #4119), `97da560c9` | after v0.1.186 | `server/drivers/turn-mcp.ts:33-39`, `:43-58`, `:76-90`; `server/drivers/muse-code.ts:548`; `server/drivers/claude.ts:960`; `server/drivers/chat-mcp-tools.ts:584-585`, `:604`; `server/drivers/pi-mcp-servers.ts:16`; tests `server/drivers/turn-mcp.test.ts:141`, `:147`, `:155`, `:161` | 3.7 (ACP points 1 and 2) |
+| The chat API MCP client never sends a cancel for `initialize`, sends one for any other request at its timeout, and cancels each pending request when it closes. A failed start records its phase (method, request id, budgets, pipe write, response, elapsed time, cleanup). The phase goes only to the server log line that skips the server. The person and the model keep the short reason. The remote MCP client also sends no cancel for `initialize` | `0888baa43`, `9f9a8cf95`, `891d7e383` | after v0.1.186 | `server/drivers/chat-mcp-tools.ts:161`, `:206-219`, `:270-321`, `:323-325`, `:690`, `:778-779`; `server/mcp-http.ts:264` | 3.7 (Chat API) |
+| After a compaction, a turn with no new message of the person (a check-back or a card continuation) gets the line "[Continue the pending work in this conversation using the earlier context and any new results. Follow the user's standing instructions and respond in their language.]". An inline replay then has its own first line and ends with "[Current continuation:]". A new field `replayed` decides the replay images | `1eeba78a5` | after v0.1.186 | `server/turn-context.ts:16`, `:39-42`, `:67-91`; `server/index.ts:7737`, `:7752`, `:7757`; `docs/verification/context-compaction.md:49-52` | 3.9 points 1 and 2 |
+| Pi gives the agents server the start time of the other engines (`agentsStartupMs()`, at least 20 s), and keeps 8 s for each other command server. Before, the agents server had 8 s, and under load the turn went on without `coordinate_bots` and `list_bots`. These commits are before `e1cc6a290`, and the update to v0.1.186 did not list them | `696a3bfb6`, `87fdf2c5d` | after v0.1.186 | `server/drivers/pi-mcp-servers.ts:49`; `server/drivers/pi-mcp-extension.ts:21`, `:85`, `:107`, `:230`, `:247`; `server/drivers/chat-mcp-tools.ts:83`, `:98-100` | 3.7 (Pi) |
+| The provider page tells the person how to archive old conversations of the app in the ChatGPT or Codex history one at a time. Codex session isolation applies only to new sessions with a separate Codex home, and the app has no bulk cleanup | `d6d8785aa` | after v0.1.186 | `apps/docs/content/docs/providers/troubleshooting.mdx:37-46` | 8.1 (row "The person's own engine config reaches the bots") |
+
+The subagent checked these commits of the range and found no change to a
+statement of this file: `b01e838f0` (the new agents tool `chat_folders`;
+the deferred bytes of the Claude agents list grow by 26 for each profile,
+and the test limits of 3.7 point 5 still hold), `70b62c8c4` (project
+skills for chat API bots on a Local VM, see [`skills.md`](skills.md)),
+`c92fe0490` (the licence of connected servers), `2cf09aa76` (the PDF
+preview), `ed020447b`, `c0e06e60e` and `197d6e589` (the Local VM and the
+VPS computer, see [`bot-box.md`](bot-box.md)), `ef128bc16` (images in room
+hand-offs), `4a6da7d49` (a Chief changes shared bots in its departments),
+`41d5e8626` (a routine made in the follow-up of a wait) and `d781994b3`
+(its Local VM and VPS parts).
+
+**A signal exit** (`e13241a68`, `d781994b3`).
+
+1. The `close` handler passes the exit code and the signal
+   (`server/drivers/claude.ts:1708-1709`).
+2. The error text uses the code, or the signal when the code is null
+   (`:1599`, `:1608`).
+3. `classifyError` gets the whole message as its text (`:1609`). It gives
+   `interrupted` only for a negative code (`server/drivers/retry.ts:196`).
+   On macOS and Linux a signal gives a null code, so a signal exit is
+   `terminal_exit` unless its stderr has a pattern. Windows was not
+   checked.
+4. `mayResendTurn` resends a transient failure only when nothing streamed
+   and nothing answered (`retry.ts:222-226`). The new test stops the fake
+   CLI with SIGTERM after one text delta. The turn ends
+   `exit_before_result`, and no `turn.retrying` comes
+   (`server/drivers/claude.test.ts:4152-4160`).
+5. The desktop shows the text as "Something went wrong. Try again."
+   (test `src/lib/plain-error.test.ts:31`).
+
+**The order of the MCP servers** (`eb4538713`, `97da560c9`). The commit
+text: "An engine reads a turn's MCP servers in mount order, so the model
+sees the connected-apps bridge's tools before the person's own configured
+servers and picks composio_* for calls a dedicated server ... covers."
+
+1. `agents`, `browser`, `data`, `email`, `device`, `computer`
+   (`server/drivers/turn-mcp.ts:33-39`).
+2. The person's servers (`:43-55`). A name that a built-in above has is
+   skipped. The name `composio` or own apps is skipped only when that
+   bridge is mounted (`:44-46`).
+3. `composio`, then our own apps, "the fallback when no dedicated server
+   covers a call" (`:56-58`).
+4. With a tool budget, `agents` keeps its whole list and the others share
+   the rest in this order (`withToolShares`, `:76-90`).
+
+**A failed start of a chat MCP server** (`0888baa43`, then `9f9a8cf95`
+and `891d7e383`). The first commit put the phase in the error text. The
+second moved it to the log, and the third put it on the existing skip
+line. At `238f2c67e`:
+
+1. `call` fails at once when its budget is 0 or less (`:279`).
+2. `cancel` sends `notifications/cancelled` only for a request that is not
+   `initialize` and whose write did not fail (`:288-292`). The comment: "MCP
+   cancellation excludes initialize, including when its wait times out or
+   the transport closes."
+3. A timeout cancels the request, then fails it (`:294`).
+4. `close` cancels and rejects each pending request (`:210-213`). The
+   shutdown is "uncertain" only when a `tools/call` was pending (`:209`).
+5. A startup failure sets `startupPhase` (`:317-318`) and throws the short
+   error. The warning "skipping MCP server ... for this turn: <reason>
+   (<phase>)" has the phase (`:690`). So does the warning for the
+   computer's tools (`:778-779`).
+
+**The continuation after a compaction** (`1eeba78a5`).
+
+1. The server sets `continuingAfterFold` when a compaction resets the
+   context and the turn is a card continuation or has no text
+   (`server/index.ts:7737`).
+2. With no resume, the turn text is the text of the turn (if any), then the
+   continuation line (`server/turn-context.ts:74-75`).
+3. An inline replay starts with "[This conversation was compacted and is
+   continuing in a fresh engine session. The conversation so far:]"
+   (`:39-40`, `:80`) and ends with "[Current continuation:]" (`:84`).
+4. `replayed` is true only for an inline replay (`:76`). The server uses
+   it for the replay images and the window of the session start
+   (`server/index.ts:7752`, `:7757`). Before, the server compared the turn
+   text with the text of the person, and the continuation line would make
+   them differ with no replay.
+5. The e2e test compacts a conversation, then waits for a check-back. Its
+   prompt has the summary, "[Check back:" and the continuation line, and
+   not "Now reply to the user's latest message"
+   (`server/check-backs.e2e.test.ts`).
+
 ## 2. Files read completely
 
 All paths are in the reference project at `42f86aefd`. "Ranges" means that
@@ -246,7 +356,7 @@ only those line ranges were read.
 
 | File | Lines |
 |---|---|
-| `server/drivers/turn-mcp.ts` and its test | 137, 143 |
+| `server/drivers/turn-mcp.ts` and its test | 137, 143. At `238f2c67e`: 142 (read again completely) |
 | `server/drivers/session-tool-budget.ts` and its test | 106, 199 |
 | `server/drivers/own-mcp-session-budget.ts` and its test | 88, 254 |
 | `server/drivers/own-mcp-http.ts` and its test | 88, 152 |
@@ -254,10 +364,10 @@ only those line ranges were read.
 | `server/drivers/agents-mcp-env.ts` and its test | 13, 13 |
 | `server/harness-mcp-token.ts`, `server/harness-mcp-proxy.ts` and its test | 4, 59, 219 |
 | `server/harness-mcp-request.ts` | 112 |
-| `server/turn-context.ts` and its test | 81, 228 |
+| `server/turn-context.ts` and its test | 81, 228. At `238f2c67e`: 91 (read again completely) |
 | `server/drivers/session-idle.ts` and its test | 281, 438 |
 | `server/routes/own-mcp-http.ts`, `server/routes/own-mcp-http-path.ts` | 128, 5 |
-| `server/drivers/pi-mcp-servers.ts` | 49 |
+| `server/drivers/pi-mcp-servers.ts` | 49. At `238f2c67e`: 52 (read again completely) |
 | Ranges: `server/index.ts` 1605-1790. `server/drivers/acp/core.ts` 185-230, 275-285, 880-1000, 1120-1180. `server/drivers/claude.ts` 955-1110. `server/drivers/codex.ts` 440-560. `server/drivers/pi.ts` 396-432. `server/drivers/openai-chat.ts` 505-530, 605-625, 885-895. `server/drivers/chat-mcp-tools.ts` 70-115, 540-640 | |
 
 **Group steering-engine-side**
@@ -287,6 +397,16 @@ only those line ranges were read.
 | `server/warm-summary.e2e.test.ts` | 171 |
 | `server/drivers/openai-chat.ts` | 996, all, in 5 ranges |
 | Ranges: `server/delta-context.e2e.test.ts` (1389) 1-40, 353-370, 520-612, 650-731, 836-984, 1095-1389. `server/index.ts` 7660-7800, 8270-8400. `server/runtime/capabilities.ts` 1-60. `server/contracts.ts` 295-312. `server/drivers/claude.ts` 885-950, 1095-1130, 1370-1380, 1625-1700. `server/drivers/codex.ts` 1240-1335. `server/drivers/acp/core.ts` 940-960, 1112-1200 | |
+
+**Read again at `238f2c67e`** (the update to v0.1.187). Read completely:
+`server/drivers/turn-mcp.ts` (142), `server/turn-context.ts` (91),
+`server/drivers/pi-mcp-servers.ts` (52), `server/shell-timeout-hint.ts`
+(29). Read as the commit diffs plus these lines only (not complete):
+`server/drivers/claude.ts` (1954) 912-930, 1585-1625;
+`server/drivers/retry.ts` (261) 180-238; `server/drivers/chat-mcp-tools.ts`
+(981) 70-110, 206-215; `server/drivers/pi-mcp-extension.ts` (766) no more
+lines; `server/mcp-http.ts` no more lines; `server/index.ts` (15210) the
+lines of the diffs only.
 
 ## 3. How it works
 
@@ -374,7 +494,10 @@ message that arrives during a turn into that turn before its next model call
     nothing answered. The limit is 2 tries (`server/drivers/retry.ts:6`,
     `:222-226`, `claude.ts:1609-1624`). A held result never relaunches: "A
     result is held, so the prompt already ran: never relaunch"
-    (`claude.ts:1593-1594`).
+    (`claude.ts:1593-1594`). The error text of an exit before the result
+    names the signal when the code is null: "claude exited SIGTERM before
+    result" (`server/drivers/claude.ts:1599`, `:1608` at `238f2c67e`,
+    commit `e13241a68`) (changed in v0.1.187).
 11. **Stop.** `stop()` sets `stopRequested` and closes the session. The
     reason: "taskkill is asynchronous on Windows: retire steering and
     approvals before the child submits more". Then it kills the tree
@@ -507,7 +630,12 @@ id (`server/drivers/codex.ts:10-11`).
    3. it closes the tools, 5 s per client or 15 s on Windows
       (`server/drivers/chat-mcp-tools.ts:211-221`). A close that cannot be
       confirmed fails the turn with "Tool processes could not be stopped;
-      their execution state is uncertain." (`openai-chat.ts:892-897`).
+      their execution state is uncertain." (`openai-chat.ts:892-897`). At
+      `238f2c67e` a close that cannot be confirmed counts as uncertain only
+      when a `tools/call` was pending. Before, any pending request counted.
+      The close also cancels each pending request first
+      (`chat-mcp-tools.ts:206-227`, commit `0888baa43`) (changed in
+      v0.1.187).
    4. it emits `chat.notice.unreadMessage` when the turn failed with a steer
       that the model did not read (`:899`).
    5. it writes a hand-off file for a continuable failure (`:905-916`).
@@ -763,11 +891,16 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
 
 **ACP** (`server/drivers/turn-mcp.ts`).
 
-1. **The built-ins.** They go in a fixed order: `agents`, `composio`, our
-   own apps, `browser`, `data`, `email`, `device`, `computer` (`:33-41`).
-2. **The person's servers.** They come after the built-ins. A name that a
-   built-in has is skipped (`:42-44`). A URL server always becomes a stdio
-   remote proxy (`:47`).
+1. **The built-ins.** They go in a fixed order: `agents`, `browser`,
+   `data`, `email`, `device`, `computer` (`turn-mcp.ts:33-39` at
+   `238f2c67e`). `composio` and our own apps come last, after the person's
+   servers (`:56-58`, commits `eb4538713`, `97da560c9`) (changed in
+   v0.1.187).
+2. **The person's servers.** They come after the built-ins above and before
+   `composio`. A name that a built-in above has is skipped. The name
+   `composio` or own apps is skipped only when that bridge is on the turn
+   (`:43-46` at `238f2c67e`) (changed in v0.1.187). A URL server always
+   becomes a stdio remote proxy (`:49`).
 3. **The count budget.** A tool count budget gives `agents` its whole list
    first and shares the rest (`:71-83`).
 4. **The byte budget.** One native CLI gets a byte budget for the whole
@@ -777,10 +910,24 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
 
 1. **Required servers.** Only the `agents` server and a Local VM are
    required. Any other built-in that fails is skipped, and the model is told
-   (`chat-mcp-tools.ts:561-566`, the v0.1.153 fix).
+   (`chat-mcp-tools.ts:561-566`, the v0.1.153 fix; `:594`, `:769` at
+   `238f2c67e`).
 2. **Start limits.** 8 s, 30 s on a Cloud, 20 s for a built-in on Windows,
-   and at least 20 s for `agents`. At most 32 servers (`:77-99`, `:593`).
+   and at least 20 s for `agents`. At most 32 servers (`:77-99`, `:593`;
+   `:77-100`, `:620` at `238f2c67e`).
 3. **Stop.** The tools close at the end of the turn (section 3.3).
+4. **Cancel and a failed start.** At `238f2c67e` the client never cancels
+   `initialize`, cancels any other request at its timeout, and cancels
+   each pending request when it closes (`:206-219`, `:288-294`). A failed
+   start writes its phase on the log line that skips the server (`:690`).
+   See "Changes up to `238f2c67e`" (changed in v0.1.187).
+
+**Pi** (`server/drivers/pi-mcp-servers.ts`). At `238f2c67e` the agents
+server gets `agentsStartupMs()` (at least 20 s), and each other command
+server keeps 8 s (`pi-mcp-servers.ts:49`;
+`server/drivers/pi-mcp-extension.ts:85`, `:107`, commits `696a3bfb6`,
+`87fdf2c5d`) (changed in v0.1.187). `composio` comes first in its list
+(`pi-mcp-servers.ts:16`).
 
 **Our own servers by URL** (`server/drivers/own-mcp-http.ts`).
 
@@ -1026,7 +1173,11 @@ This section has what the engine does with a steer.
 
 1. **The server decides.** The server, not the driver, decides between a
    resume and a rebuild (`server/resume-plan.ts:18-37`,
-   `server/turn-context.ts:61-81`).
+   `server/turn-context.ts:61-81`; `:67-91` at `238f2c67e`).
+   - After a compaction, a turn with no new message of the person ends
+     with a fixed line that tells the engine to continue the pending work
+     (`turn-context.ts:41-42`, `:74-75` at `238f2c67e`, commit `1eeba78a5`)
+     (changed in v0.1.187).
    - It sends `sessionReset: !resume`.
    - It sends a `resumeCursor` only on a resume.
    - It sends a `recoveryText` only with a cursor (`server/index.ts:7735-7746`,
@@ -1461,7 +1612,7 @@ driver, no runtime and no store yet.
 | Sign-in to an engine, and engine CLIs that change | v0.1.101, v0.1.153, v0.1.177, v0.1.178 | v0.1.101: Codex 0.160 shell policy, commit `6ba128a89` (`codex.ts:129-150`). v0.1.153: `claudeOAuthExpired` gives `auth_required` (`claude.ts:1487`, commit `e5a4e223f`). v0.1.177 and v0.1.178: a half-written `auth.json` is not a missing login (`codex-login.ts:70-71`), and the Claude snapshot keeps the last known auth (`claude.ts:1770`). Both drivers hold many facts pinned to a CLI version. Still open: an unknown Claude version counts as supporting every flag (`claude-cli-version.ts:36-38`). At `e1cc6a290`, repaired in v0.1.186: an older Claude CLI that keeps a stale system prompt now gets a new session when the bot's instructions change (`claude.ts:941-950`, commit `5638d70a4`). The rebuild check does not trust an unknown version (`:931`). Still open: the record of the prompt is in memory only (`:747`) |
 | The size of the tool list of one turn | v0.1.182 | Claude uses tool search and deferred tools, and has no open gap (`claude-tool-search.ts`, `agents-claude-defer.ts`). For one ACP CLI, a byte budget came in v0.1.182 (`09a4d73cb`) and v0.1.184 (`b2e662007`). Still open: over the budget there is only a log line (`session-tool-budget.ts:90-92`). The first session guesses the list of a relayed server. A server that is not relayed is not fitted |
 | One slow or stuck part blocks all the others | v0.1.153, v0.1.178 | The v0.1.153 fix is in the chat driver (`chat-mcp-tools.ts:561-566`, commit `84450939f`). Codex counts `failed` as settled and waits at most 30 s. The v0.1.178 fix drops a URL that answers 405 (`server/host/mcp-url-checks.ts:20-24`). Still open: the Codex launch slot is held during the MCP wait (`codex.ts:1351-1363`), so one slow server delays other launches by up to 30 s. A failed server makes the next Codex turn start cold (`:679`). At `e1cc6a290`, repaired after the tag v0.1.186 (`3ce9cc7bf`, issue #4386): a Claude process whose configured MCP server did not connect is closed after the turn, so the next turn connects the server again (`claude.ts:1293`, `:1375`). Before, the tools of that server stayed missing for each later turn of the warm process |
-| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred) |
+| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred). At `238f2c67e` the provider docs say that conversations of an older setup stay in the person's ChatGPT or Codex history, that isolation applies only to new sessions, and that the person archives them one at a time, with no bulk cleanup (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`, commit `d6d8785aa`) (changed in v0.1.187) |
 | Usage and cost numbers corrected | v0.1.178 | Fixed by commit `a9d483545`: a fork books only the growth over a stored base (`claude-keepwarm.ts:86-99`, `claude-cost-history.ts:71-92`). Still open: an aborted ping or summary books nothing, although its prompt was sent (`claude-keepwarm.ts:212-215`, `cache-keepwarm.ts:122`). A summary dropped as busy books nothing (`claude-warm-summary.ts:139`). With no matching base, the whole total is booked (`claude-cost-history.ts:44`) |
 
 Two repairs of this feature up to `e1cc6a290` fit no row of section 5 of

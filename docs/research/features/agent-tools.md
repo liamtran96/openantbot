@@ -12,6 +12,18 @@ unless a line says "ours". The `enterprise/` directory was not opened. Nine
 subagents read nine groups of files. The main session checked 14 key claims
 against the code (section 9 lists what is not checked).
 
+Updated on 2026-11-29 to commit `238f2c67e` (2026-11-29, the version commit
+of v0.1.187). v0.1.187 has no tag and no release. The newest release is
+v0.1.186 (tag `70eb44c1a`). This file had no update to v0.1.186, so the
+section "Changes up to `238f2c67e` (v0.1.187)" lists the changes of this
+feature from `eee23ebbe` to `238f2c67e`. This file is correct for those
+changes at `238f2c67e`. The other parts were read at `eee23ebbe`, and their
+line numbers are from that commit, unless a line gives `238f2c67e`. A
+corrected older fact has the mark "(changed in v0.1.187)", after the
+commits that changed it. The mark means that this update found the change. The "Tag" column of the new
+section gives the release of each commit. One subagent read the diffs of
+the range and the changed files, and checked the key lines against the code.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -40,7 +52,7 @@ product name. This file calls it "the helper bot".
 
 ## 1. In short
 
-The server of the reference project has about 78 tools of its own: list the
+The server of the reference project has about 83 tools of its own (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187): list the
 other bots, give work to a bot, post in a room, save a memory, set a
 trigger, and more. Each engine (Claude Code, Codex, an ACP agent, Pi, or the
 chat API driver) gets these tools as one MCP server with the name `agents`.
@@ -69,7 +81,7 @@ chat API driver) gets these tools as one MCP server with the name `agents`.
 - **The tool directory**: a different option, for the person's own MCP
   servers. A large server is listed as three tools: `search_tools`,
   `describe_tool` and `call_tool`.
-- **The golden test**: a test that starts the real proxy for 31 profiles and
+- **The golden test**: a test that starts the real proxy for 33 profiles (commit `07e6de9c6`) (changed in v0.1.187) and
   compares the bytes of `tools/list` with files in git.
 
 The main facts:
@@ -92,6 +104,129 @@ The main facts:
 5. `list_bots` lists the bots that this bot can reach, one line for each
    bot. `check_delegation` does not exist now. It was removed in v0.1.108,
    and `assignment_status` replaced it.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+This file had no update to v0.1.186, so this section starts at `eee23ebbe`.
+It lists the changes of this feature from `eee23ebbe` to `238f2c67e`. Each
+line number in this section is at `238f2c67e`. "Tag" is the first release
+tag that contains the commit (`git tag --contains`). "after v0.1.186" means
+that no release has the commit yet: v0.1.187 has no tag.
+
+**The tool list at `238f2c67e`.** Five tools are new and no tool was
+removed. The catalog has 83 tools: 76 in the goldens, plus
+`create_options_card`, `reset_cloud_computer` and the 5 meeting tools, which
+no golden profile lists. The fullest golden profile has 70 tools and 76,824
+bytes. The smallest (not a Chief, in a room) has 41 tools and 48,890 bytes.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| New tool `chat_folders { action: list \| create \| move, name?, emoji?, thread_id?, folder? }`. A bot lists its own sidebar folders with their threads, makes a folder, or moves one of its own threads into a folder or out of it. A name that exists gives back that folder. The route refuses a teammate's thread, a hidden thread, an unknown folder (404) and two folders with the same name (409). It is refused in a room | `b01e838f0`; golden `ba5a437fd` | after v0.1.186 | `server/drivers/agents-chat-folders-tool.ts:1-68` (definition `:53-68`); `server/drivers/agents-catalog.ts:262`, `:846`; `server/drivers/agents-tool-groups.ts:31`; `server/drivers/agents-call.ts:415`; `server/activity.ts:91`; `server/routes/internal-threads.ts:134-177` | 1, 3.3, 3.3.3, 3.7 |
+| New tool `set_main_thread { thread_id?, clear? }`. A bot sets or clears its own main thread, under the rule of the person's "Set as main thread". A wrong type is refused. The description now tells the bot to ask "Make this thread your main chat?" first. It is refused in a room | `c7cee3fc0`, `48f27f8f9`, `befe659b7`, `8e4286fec` | v0.1.182 | `server/drivers/agents-main-thread-tool.ts:1-38` (description `:27-29`); `agents-catalog.ts:261`, `:846` | 3.3, 3.7 |
+| Three new tools `board_add`, `board_list`, `board_update`: a room's work items, each on its own thread, which free bots of the room take. They are listed only when `OMB_TEAM_BOARD` is `"1"`. Since `c01144826` the board has no switch: the flag is on for each Team Cloud. `board_list` is read-only. A room turn on a Team Cloud gets one more prompt line about the board | `07e6de9c6`; `c01144826` | v0.1.181; v0.1.186 | `server/drivers/agents-board-tools.ts:1-75`; `agents-catalog.ts:885`; `server/drivers/agents-catalog-profile.ts:27-28`, `:62`; `server/agents-turn.ts:21`, `:48`; `server/index.ts:1804`; `server/agent-tool-policy.ts:19`; `server/drivers/agents-mcp-env.ts:9`; `server/system-prompt.ts:315` | 3.3, 3.6, 4, 3.12 |
+| `skill_manage` gets `all_bots` (put a skill on all of the person's bots). A Chief gets the action `teammates` with `changes` (1 to 40 of `{ bot_id, skill_name, on }`, all or none). For a bot that is not a Chief, the list removes the action, the field and its sentence. So one schema now differs by role | `b69cab10e`, `5e1507f0e`, `8b2194805`; `718d02334` | v0.1.181; after v0.1.186 | `agents-catalog.ts:119-121`, `:740-788`, `:904-907`; `agents-call.ts:906`, `:947` | 3.3, 3.3.3 |
+| `coordinate_bots` states its limits in the words: "up to 12000 characters" for `message`, 200 for `reason`, 1000 for `done_when`. So the advertised schema leaves those bounds out under the rule of 3.3.1. A test checks each word against the full schema. `rework` now covers a follow-up task too | `49bf2560c`; `378cc5d8f`, `893932678` | after v0.1.186 | `agents-catalog.ts:115-117`, `:186-193`; `server/drivers/agents-schema.test.ts`; `server/peer-roster.ts:401` | 3.3.1 |
+| Other tool texts: `list_models` says how to connect an engine; `message_person` says "never a bot"; `close_thread` takes no `thread_id` for this thread, and in a room it closes when the reply ends; `show_html` gets `uses` (data, state, then any connector entry); `publish_page` and `publish_app` words; `what_changed` measures its request in UTF-8 bytes | `16740ff11`; `f1b3664bb`; `ddf029569`; `fe523aca3`, `3529752e9`; `8083472e1`; `de03a7f64` | v0.1.181; v0.1.182; v0.1.182; v0.1.182, v0.1.184; v0.1.182; after v0.1.186 | `agents-catalog.ts:251-259`, `:303`; `server/drivers/agents-person-tools.ts:19`; `server/drivers/agents-app-tools.ts:18`; `agents-call.ts:435`; `server/drivers/agents-what-changed-tool.ts:16` | 3.3.3, 3.7 |
+| `list_bots` ends with a line that names the person's bots in their other places, which cannot be reached from here, also when no bot is reachable. While the bot link is on, the prompt roster lists up to 60 bots of both places | `a63ca89f1`; `83d18e3af`, `8dcad4941`, `81a078385` | v0.1.182; v0.1.182, v0.1.181, v0.1.181 | `agents-call.ts:360-362`; `server/index.ts:13011`; `peer-roster.ts:248`, `:291`, `:297`, `:326-327`, `:384` | 3.6 |
+| A Chief may change the profile, the default model and the skills of a bot in its departments that is shared with other people. Reach does not change, so `list_bots` does not show that bot. `list_team_setup` shows it | `4a6da7d49` | after v0.1.186 | `peer-roster.ts:85-90`; `server/index.ts:9063-9068`, `:9085`, `:9091`, `:11151`; `server/routes/internal-chief-team.ts:50` | 3.5, 3.6 |
+| In a room, the first answer to a person's message and each bot that it @mentions may list or write skills, one time each. This is in the record of the turn, not in the tool list | `ca790a6ae`, `0a758e63a`, `70fb6fa6d`, `1129e6e3e`, `b0399509e` | v0.1.186 | `server/agents-turn.ts:28`, `:98-135` | 4 |
+| A list budget for the Gemini profile (Gemini CLI and Antigravity engines): 56,000 bytes. The agents server fits `tools/list` under it before the tool limit cut. It keeps each name, each tool description and each required field, and an array keeps a type-only `items` | `68991787a`, `bd23c1d82`, `aaaaf18c8`; `08fc34c51`, `b66e84ee3` | v0.1.182; v0.1.186 | `server/tool-schema-profile.ts:30`, `:55`, `:240-264`, `:364-414`; `server/drivers/agents-mcp.ts:29`, `:52`; `agents-mcp-env.ts:11` | 3.3, 4 |
+| A session budget of 55,000 bytes for the native Antigravity CLI. Each server gets a share in `OMB_TOOL_SCHEMA_PROFILE` as `listShare:<bytes>`, by env or the header `x-omb-tool-share`. The agents server fits the listed tools into its share, least loss first. Six tools shrink last. No tool is removed. Since `b2e662007` the relayed servers (connected apps, the person's servers) share the same budget | `09a4d73cb`, `ee5744f12`; `b2e662007` | v0.1.182; v0.1.184 | `server/tool-list-budget.ts:1-9`, `:17`, `:20-30`, `:43-49`, `:170-188`, `:208-235`; `agents-mcp.ts:21-23`; `server/routes/own-mcp-http-path.ts:5`; `server/drivers/session-tool-budget.ts:1-8`, `:19`, `:22`; `server/drivers/own-mcp-http.ts:83-88` | 3.3, 3.9, 3.12 |
+| The native Antigravity CLI gets the server's own MCP servers (agents included) by URL, with no process to start | `7beafaa1f` | v0.1.181 | `server/drivers/antigravity.ts:216-218`; `own-mcp-http.ts:61-88` | 3.4.1 |
+| In the turns that `turn-mcp.ts` builds (the ACP family and Muse Code), the person's own MCP servers mount before `composio` and `own_apps`. The Claude, chat and Pi drivers keep `composio` first (`claude.ts:960`, `chat-mcp-tools.ts:584-585`, `pi-mcp-servers.ts:16`). A custom server with one of those names is skipped only when the built-in of that name is mounted | `eb4538713`; `97da560c9` | after v0.1.186 | `server/drivers/turn-mcp.ts:40-58` | 3.9 |
+| For a model that reads text only, each MCP server of an ACP turn gets `OMB_MCP_TEXT_ONLY=1`, the gate puts a note in place of an image, and the URL form is not used | `e60bfef8a`, `2ee617c61` | v0.1.186 | `turn-mcp.ts:118-131`; `server/mcp-gate.ts` | 3.4 |
+| The proxy splits stdin only on a newline. Before, `node:readline` also split at U+2028 and U+2029, so a call with such a character was lost until a timeout | `d0d95ebe9` | v0.1.182 | `server/drivers/agents-proxy.ts:14`, `:19-31`; `server/stdio-lines.ts:7` | 3.5, 3.11 |
+| On Pi, the agents server gets the agents start time (20 s or more), not 8 s | `696a3bfb6`, `87fdf2c5d` | after v0.1.186 | `server/drivers/pi-mcp-servers.ts:8`, `:49`; `server/drivers/chat-mcp-tools.ts:83`, `:98-100` | 3.4 |
+| The gate refuses more routes to a turn of work from the person's other place while commands are off: setup changes, later work, memory writes | `6bf967b03` | v0.1.181 | `server/index.ts:12725`; `server/bot-link/far-side.ts:44-52`, `:70-72` | 3.5 |
+| The bot box broker trims the values of a grant's headers, and answers 502 `unusable_credential` for a value Node cannot send. A guard wraps the handlers of the broker and of the harness gate | `88a285945` | v0.1.184 | `server/bot-box/broker.ts`; `server/bot-box/broker-headers.ts` | 2 |
+
+The readers checked these commits and found no change to a fact of this
+file. Each one has a line in the report of this update:
+
+- after `e1cc6a290`: `ef128bc16` (native images in room hand-offs),
+  `16eabc3ac`, `e910fe3eb`, `35f3b0755` (the crossed-request refusal of
+  `coordinate_bots`, part of bot-coordination), `41d5e8626` (the follow-up
+  of a wait), `e9b81c01e` (the Bash timeout note), `0888baa43`,
+  `9f9a8cf95`, `891d7e383` (start-up failures of the chat driver's MCP
+  client), `a8198ecfc`, `7af1a66f3`, `d98b9edc9`, `d781994b3` (bot box and
+  network gates).
+- from `eee23ebbe` to `e1cc6a290`: `e2b5e5f9e`, `b5a333128` (bot box),
+  `5638d70a4` (an import in `agents-bridge-switch.ts`), `2b5394ce2`,
+  `e375e704e`, `c887e11ab` (chat driver MCP start), `b0b8cdf0f` (box env),
+  `46f016125`, `5b53e9786`, `980229b87`, `5bbb92792`, `3074da592`,
+  `1e7a6f749` (`contracts.ts`), `34a6d3105`, `e428b1023`, `c95c60ec0`,
+  `322fa883c` (`system-prompt.ts`), `eea5751fc`, `cc9130bad`,
+  `f1787072e`, `0c352d702`, `5f3f5d141` (long lines of `server/index.ts`),
+  and the commits that change only tests or goldens: `05b5d3cf0`,
+  `d80359c78`, `05d5978b4`, `f5cd7ee42`, `9d7297ac1`, `6940da1a6`,
+  `ed0cfd442`, `83536594f`, `67a32f672`, `752d3f035`.
+
+**Why the two fits came** (`68991787a`, `09a4d73cb`). The Gemini CLI and the
+native Antigravity CLI show the model each MCP tool at the start. Past one
+byte budget for all tools of a session, they leave out the largest tools
+first, with no error. The comment names the upstream issue
+`google-antigravity/antigravity-cli#1530` (`server/tool-list-budget.ts:1-9`).
+The commit of `09a4d73cb` says: "A default Chief of Staff with agents,
+browser and data sent 86,285 bytes and lost 11 tools", and `coordinate_bots`
+was one of them. The reference has two fits:
+
+1. The Gemini profile (`tool-schema-profile.ts:30`). The engine name
+   chooses it (`:55`). The agents server fits the whole list under 56,000
+   bytes. The steps (`:389-396`):
+   1. remove the descriptions deep in each schema.
+   2. cut descriptions to 300 characters.
+   3. collapse deep fields into typed placeholders.
+   4. cut descriptions to 120 characters.
+   5. keep only the top-level fields, with 120 characters of text.
+   6. keep only the top-level fields, with no text.
+2. The session share (`tool-list-budget.ts:17`). The `initialize` answer of
+   the agent chooses it: `agentInfo.name` is "Antigravity ACP Server"
+   (`server/drivers/antigravity-acp.ts:789-797`). The 5-second preload
+   window of that CLI is in a comment at `:785-788`. The
+   session shares 55,000 bytes among its servers, and each server fits its
+   own list into its share (`:208-235`):
+   1. compact the schema (`server/advertised-schema.ts`).
+   2. remove the annotation keywords.
+   3. cut the parameter descriptions.
+   4. cut the tool descriptions to 120 characters, then to 40.
+   5. keep only the top-level fields, except for six protected tools:
+      `coordinate_bots`, `start_thread`, `show_html`, `trigger`,
+      `memory_update`, `attach_file` (`:43`).
+
+   A list that still does not fit makes one log line. A cache keeps 32
+   fitted lists (`:237-238`). The call is always checked against the full
+   schema.
+
+Both fits change `tools/list` only, and calls still use the full schema.
+The Gemini fit depends on the list alone, so the bytes of one role stay the
+same from turn to turn. The session share is different. It is computed at
+each `session/new` and `session/resume` from the lists that the relays of
+the session recorded, or from a reserve of at least 8,000 bytes for a relay
+with no record (`server/drivers/session-tool-budget.ts:66-89`;
+`server/drivers/own-mcp-session-budget.ts:35-48`). So on the native
+Antigravity CLI the share of the agents server, and the bytes of its list,
+can change between two sessions of one conversation. This occurs when the
+first session has no record and the next one has, or when the person's
+connected apps change. That is an exception to the rule of section 3.3.
+
+**Two texts that send a Chief to the wrong list** (`4a6da7d49`). Since
+this commit, a Chief may change the profile, the default model and the
+skills of a shared bot in its departments that `canReach` refuses
+(`peer-roster.ts:85-90`). The rule is `chiefPeerTargetRule`
+(`server/index.ts:9063-9068`), used for the profile (`:9085`), the model
+(`:9091`) and the teammates' skills (`:11151`). That bot is not in
+`list_bots`, because `list_bots` lists only bots that the sender can reach.
+But two texts still tell the model to take the id "from list_bots":
+`CHIEF_PROFILE_TARGET` (`agents-catalog.ts:119`) in the description of
+`propose_profile` (`:665`), and `changes[].bot_id` of `skill_manage`
+(`:778`). Only `list_team_setup` shows such a bot
+(`server/routes/internal-chief-team.ts:50`). The text of
+`reset_cloud_computer` also says "from list_bots" (`:231`, `:237`), and
+there it is correct: its route still uses `canManage`
+(`server/index.ts:9443`). Also, the comment on
+`CatalogProfile.board` still says "A Team Cloud with its board on"
+(`agents-catalog-profile.ts:27`), but the board has had no switch since
+`c01144826` (`server/index.ts:1804`).
 
 ## 2. Files read completely
 
@@ -249,6 +384,49 @@ read.
 `docs/comparison.md`, the three research files named above, and all 302
 lines of Rust in `crates/`.
 
+**Read again at `238f2c67e`** (the update to v0.1.187). The line counts
+above stay at `eee23ebbe`. These files changed, with their line counts at
+`238f2c67e` (at `eee23ebbe` in brackets). "Diff" means that the reader read
+the diffs of the range on the file, not the whole file.
+
+| File | Lines | How |
+|---|---|---|
+| `server/drivers/agents-mcp.ts` | 81 (75) | whole |
+| `server/drivers/agents-mcp-env.ts` | 13 (10) | whole |
+| `server/drivers/agents-proxy.ts` | 31 (33) | whole |
+| `server/agents-turn.ts` | 135 (101) | whole |
+| `server/tool-list-budget.ts` | 245 (new) | whole |
+| `server/tool-schema-profile.ts` | 414 (294) | whole |
+| `server/drivers/own-mcp-http.ts` | 88 (81) | whole |
+| `server/routes/own-mcp-http.ts` | 128 (127) | whole |
+| `server/drivers/agents-catalog.ts` | 914 (886) | lines 1-560 and 820-914 whole, 560-820 by search, all diffs |
+| `server/drivers/agents-chat-folders-tool.ts` | 68 (new) | whole, in its commit |
+| `server/drivers/agents-main-thread-tool.ts` | 38 (new) | whole, in its commits |
+| `server/drivers/agents-board-tools.ts` | 75 (new) | whole, in its commits |
+| `server/advertised-schema.ts` | 90 (new) | whole, in its commit |
+| `server/drivers/session-tool-budget.ts` | 106 (new) | lines 1-40 |
+| `server/routes/internal-threads.ts` | 218 (144) | lines 134-177, diff |
+| `server/drivers/agents-call.ts` | 1,000 (996) | diff |
+| `server/drivers/agents-catalog-profile.ts` | 72 (69) | diff |
+| `server/agent-tool-policy.ts` | 35 (34) | diff |
+| `server/peer-roster.ts` | 492 (437) | diff |
+| `server/drivers/chat-mcp-tools.ts` | 981 (953) | diff |
+| `server/drivers/turn-mcp.ts` | 142 (129) | diff, lines 30-58 and 118-131 |
+| `server/mcp-gate.ts` | 441 (428) | diff |
+| `server/drivers/pi-mcp-servers.ts` | 52 (49) | diff |
+| `server/bot-box/broker.ts` | 246 (231) | diff |
+| `server/system-prompt.ts` | 352 (341) | diff |
+| `server/contracts.ts` | 702 (680) | diff |
+| `server/activity.ts` | 363 (361) | diff |
+| `scripts/mcp-server.ts` | 1,403 (1,411) | diff |
+| `server/drivers/agents-call-cards.ts` | 91 (89) | diff |
+| `server/drivers/agents-catalog-wire.test.ts` | 508 (472) | diff |
+| `server/drivers/agents-proxy.test.ts` | 2,865 (2,856) | diff |
+| goldens: `full.tools-list.json`, `profiles.json`, `bridged.profiles.json`, `bridged.tools-list.json`, `antigravity-cli.tools-list.json` | 2,636 (2,549), 2,099 (1,909), 806 (758), 609 (609), 2,793 (new) | names, bytes and counts by script |
+| `server/index.ts` | 15,210 (15,258) | ranges 1588-1804, 7603, 8138, 8234, 9063-9091, 10014, 12725-12765, 12820-12828, 12969, 12994-13012 |
+| `server/bot-link/far-side.ts` | | lines 40-95 |
+| `server/drivers/antigravity-acp.ts` | | lines 780-800 |
+
 ## 3. How it works
 
 ### 3.1 Two MCP servers with the same tool name
@@ -261,7 +439,7 @@ The reference has two MCP servers. They share no code. Do not mix them up.
 | Code | `agentsMcp(env)`, `server/drivers/agents-mcp.ts:21-75`, JSON-RPC by hand | 1,411 lines, JSON-RPC by hand |
 | Server name, version | `<product>-agents`, `0.1.0` (`agents-mcp.ts:34-39`) | `<product>-mcp`, `1.1.0` (`mcp-server.ts:1279-1282`) |
 | Protocol version | the client's version, else `2024-11-05` | one of four, else `2025-11-25` (`:1270-1273`) |
-| Tools | 41 to 68 for each conversation (section 3.3) | a fixed list of 20 (`:153-471`) |
+| Tools | 41 to 70 for each conversation (section 3.3) (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187) | a fixed list of 20 (`:153-471`) |
 | Who it acts as | one bot, in one thread, in one turn | the person, on any bot |
 | Calls go to | `/api/internal/*` with the turn's bearer | the public API with a paired session token |
 
@@ -360,6 +538,14 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
    3. else, with `OMB_AGENTS_DEFER_TOOLS === "1"` (Claude with tool
       search), the tools get a defer mark (step 7).
    4. else the listed tools are all available tools.
+   5. (commit `09a4d73cb`) (changed in v0.1.187) the listed tools then go through
+      `toolsForShareProfile` (`server/drivers/agents-mcp.ts:21-23` at
+      `238f2c67e`). Only a native Antigravity CLI session gives the server
+      a share of a byte budget, and only then does the list change. See
+      "Changes up to `238f2c67e`".
+   6. (commit `68991787a`) (changed in v0.1.187) at `tools/list`, under the Gemini schema profile,
+      `fitToolListForBudget` fits the list under 56,000 bytes before the
+      cut of step 8 (`agents-mcp.ts:52` at `238f2c67e`).
 5. `availableTools(profile)` (`agents-catalog.ts:834-848`):
    1. `catalogTools(profile)` filters the catalog (step 6).
    2. `withoutToolsOff` removes the groups that the person turned off.
@@ -377,7 +563,8 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 | `create_options_card` | the bot is the Watcher bot (one fixed id) | `:859` |
 | `memory_update`, `memory_log` | memory is not off | `:860` |
 | `select_computer` | computer selection is on | `:861` |
-| `wait_until`, `list_waits`, `cancel_wait`, `check_back`, `burst`, `rename_thread` | not a room | `:822-823`, `:862` |
+| `wait_until`, `list_waits`, `cancel_wait`, `check_back`, `burst`, `rename_thread`, and (commits `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187) `set_main_thread` and `chat_folders` | not a room | `:822-823`, `:862`; at `238f2c67e` `:846`, `:885` |
+| (commits `07e6de9c6`, `c01144826`) (changed in v0.1.187) `board_add`, `board_list`, `board_update` | `OMB_TEAM_BOARD` is `"1"`, which since `c01144826` means a Team Cloud | `agents-catalog.ts:885`, `server/index.ts:1804` at `238f2c67e` |
 | `generate_image`, `edit_image` | image generation is on | `:863` |
 | `publish_app`, `check_app_hosting` | app hosting is on | `:863` |
 | 5 meeting tools and `reset_cloud_computer` | meetings is on | `:864` |
@@ -390,6 +577,7 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 | `research_search`, `research_endpoint`, `research_call` | X research and research are on | `:876-877` |
 | 7 Chief tools: `create_bot`, `list_team_setup`, `list_team_library`, `propose_team_setup`, `propose_bot_deletion`, `manage_room`, `retry_thread` | the bot is a Chief | `:814-816`, `:878-880` |
 | the fields `for_bot_id` and `browserProfile` of `propose_profile`, `propose_model`, `reset_cloud_computer` | the bot is a Chief (else the fields and their sentence are removed) | `:817-818`, `:880-884` |
+| (commit `718d02334`) (changed in v0.1.187) the action `teammates`, the field `changes` and their sentence in `skill_manage` | the bot is a Chief (else they are removed) | `agents-catalog.ts:904-907` at `238f2c67e` |
 | `list_unread_notifications`, `mark_notifications_read` | the bot is the helper bot (added last) | `:885` |
 | `vm_exec` | not a cloud home, and a local VM can run | `:836-846` |
 | any tool of a group in `OMB_TOOLS_OFF` | the group is not off | `agents-tool-groups.ts:40-48` |
@@ -468,14 +656,19 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 
 From the golden files (group 2):
 
-| Profile | Tools | Bytes of `tools/list` |
-|---|---|---|
-| default (a Chief) | 55 | 61,780 |
-| not a Chief | 48 | |
-| default in a room | 48 | |
-| not a Chief, in a room (smallest) | 41 | 48,580 |
-| fullest in the goldens | 68 | 74,796 |
-| all tools of the catalog | 78 | not pinned |
+| Profile | Tools | Bytes of `tools/list` | At `238f2c67e` (changed in v0.1.187) |
+|---|---|---|---|
+| default (a Chief) | 55 | 61,780 | 57 tools, 63,257 B |
+| not a Chief | 48 | | 50 tools, 54,709 B |
+| default in a room | 48 | | 48 tools, 57,438 B |
+| not a Chief, in a room (smallest) | 41 | 48,580 | 41 tools, 48,890 B |
+| fullest in the goldens | 68 | 74,796 | 70 tools, 76,824 B |
+| all tools of the catalog | 78 | not pinned | 83 tools, not pinned |
+
+At `238f2c67e` the goldens have 33 profiles (two new ones with the board
+tools) and a third golden for the native Antigravity CLI. A room keeps 48
+tools because `set_main_thread` and `chat_folders` are refused in a room
+(`07e6de9c6`, `c7cee3fc0`, `b01e838f0`; see "Changes up to `238f2c67e`").
 
 - The page `docs/agents-tool-bridge.md:3-4` says "27 to 39 tools, 43 to 57
   KB". That was true at v0.1.111. It is stale now.
@@ -489,7 +682,7 @@ From the golden files (group 2):
 | Claude Code | `--mcp-config` file, mode 0600, removed at the end of the turn, with `--strict-mcp-config` (`claude.ts:1007`, `:1102-1107`) | `mcp__agents__<tool>` |
 | Codex | `-c mcp_servers.agents.*` overrides. The env is passed by name only (`env_vars`), so the token is not in the process list (`codex-mcp-mount.ts:26-33`). `tool_timeout_sec=960` (`codex.ts:488`). Approval mode `approve` (`codex.ts:487`) | `<tool>` (no prefix) |
 | ACP engines | in `mcpServers` of `session/new`, `session/load` or `session/resume` (`acp/core.ts:897-899`, `:1137-1140`, `:1182`). Copilot gets a launcher file `--additional-mcp-config` | `agents__<tool>` |
-| Pi | a 0600 file in `OMB_MCP_CONFIG`, read by an extension (`pi.ts:398-426`, `pi-mcp-servers.ts:26`) | `agents_<tool>` |
+| Pi | a 0600 file in `OMB_MCP_CONFIG`, read by an extension (`pi.ts:398-426`, `pi-mcp-servers.ts:26`). (commits `696a3bfb6`, `87fdf2c5d`) (changed in v0.1.187) The server named `agents` gets `startupMs: agentsStartupMs()`, 20 s or more, not the 8 s of the other servers (`pi-mcp-servers.ts:49` at `238f2c67e`) | `agents_<tool>` |
 | Chat API driver | the harness is the MCP client and starts the proxy itself (`chat-mcp-tools.ts:555-556`) | `agents_<tool>` |
 
 The prefixes are in `agents-bridge.ts:68-70`.
@@ -544,7 +737,11 @@ pids limit" (`server/drivers/own-mcp-http.ts:1-8`).
 4. A `tools/list` needs no harness call, so it works with any token in the
    header. A `tools/call` goes to the harness gate, where the token is
    checked (section 3.5).
-5. The setting is off by default for Claude, Codex and most ACP engines. It
+5. (commit `7beafaa1f`) (changed in v0.1.187) The native Antigravity CLI gets the URL form with no
+   setting: its `initialize` names no MCP transport, but it takes `http`
+   servers (`server/drivers/antigravity.ts:216-218`,
+   `own-mcp-http.ts:61-88` at `238f2c67e`).
+   The setting is off by default for Claude, Codex and most ACP engines. It
    is always off in the bot box, "where their HTTP clients have not been
    checked" (`own-mcp-http.ts:17-20`).
 6. A tool selection on the bot keeps stdio, because the selection needs a
@@ -592,7 +789,8 @@ pids limit" (`server/drivers/own-mcp-http.ts:1-8`).
    (section 3.10). A thrown error becomes a text result with `isError`.
    The proxy never sends `structuredContent`.
 8. Calls of one turn are not in a queue. The proxy handles each line of
-   stdin in its own promise (`agents-proxy.ts:29`), so answers can come
+   stdin in its own promise (`agents-proxy.ts:29`; `:19-31` at
+   `238f2c67e`, where `readStdioLines` splits only on a newline (commit `d0d95ebe9`) (changed in v0.1.187)), so answers can come
    back in another order.
 
 **In the harness** (the gate of `/api/internal/`, `index.ts:12725-12785`):
@@ -605,7 +803,11 @@ pids limit" (`server/drivers/own-mcp-http.ts:1-8`).
    standing token) may call three routes only: `GET /api/internal/agents`,
    `GET /api/internal/assignment-status`, `POST
    /api/internal/coordinate-bots` (`:1617-1620`). Else 403.
-3. Other refusals for some kinds of turn: read-and-draft turns, Bot API
+3. (commit `6bf967b03`) (changed in v0.1.187) A turn of work from the person's other place while
+   commands are off is refused the routes that change setup or start
+   later work (`server/index.ts:12725`,
+   `server/bot-link/far-side.ts:44-52`, `:70-72` at `238f2c67e`).
+   Other refusals for some kinds of turn: read-and-draft turns, Bot API
    threads, guests (`:12737-12738`).
 4. The kind of the record must match the route family. All agents tools are
    kind `agents`. Else 403 "this internal capability cannot access that
@@ -698,8 +900,8 @@ it.
   most tools.
 - The annotations come from an exact list of reviewed read-only tools
   (`server/agent-tool-policy.ts:3-26`): "Names, prefixes or third-party
-  annotations alone must never grant read access" (`:1-2`). The list has 15
-  names, for example `list_bots`, `assignment_status`, `tool_result_read`.
+  annotations alone must never grant read access" (`:1-2`). The list has 16
+  names at `238f2c67e` (commit `07e6de9c6`) (changed in v0.1.187). It had 15 names, for example `list_bots`, `assignment_status`, `tool_result_read`.
 - It is in each profile, in the short list of the bridge, and always
   loaded on Claude.
 
@@ -744,6 +946,10 @@ Use coordinate_bots for concrete work or, with consult: true, for advice, then e
 ```
 
    With no rows: "No other bots you can reach yet."
+   (commit `a63ca89f1`) (changed in v0.1.187) Both texts end with a line that names the person's
+   bots in their other places, which cannot be reached from here, when the
+   route returns `elsewhere` (`agents-call.ts:360-362`,
+   `server/index.ts:13011` at `238f2c67e`).
 8. The chat shows the call as Team / "List bots"
    (`server/activity.ts:102`, `:224-231`).
 
@@ -762,6 +968,9 @@ Use coordinate_bots for concrete work or, with consult: true, for advice, then e
 - "One reachability rule: a bot is never told about a peer that
   coordinate_bots would refuse" (`index.ts:8136`).
 
+(commit `83d18e3af`) (changed in v0.1.187) While the bot link is on, the roster lists up to
+60 bots of both places, with names only past 20
+(`peer-roster.ts:326-327` at `238f2c67e`).
 The system prompt also has a roster of at most 12 peers
 (`PEER_ROSTER_MAX`, `peer-roster.ts:335`). `list_bots` has no such cap.
 
@@ -899,7 +1108,8 @@ show the real tool name, not `use_tool`, for threads that the switch marked
 (`agents-bridge-switch.ts:337-361`).
 
 **Why it stays off.** The bridge cuts the bytes of the list by 65.6% to
-72.9% (from 48,580-74,796 B to 16,444-20,240 B, goldens), and the count
+72.9% (from 48,580-74,796 B to 16,444-20,240 B, goldens; at `238f2c67e`
+48,890-76,824 B to 16,515-20,491 B (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187)), and the count
 from 41-68 to 16-20 tools. But a live eval of 6 cases gave 6 of 6 correct
 for both, $0.56 for the full list and $0.58 for the bridge
 (`agents-tool-bridge.md:25-39`). "A hidden tool costs one more model call,
@@ -919,7 +1129,14 @@ This section adds the parts of the server's own tools.
 2. **What counts.** Each tool in one request: the engine's own tools, the
    agents tools, the person's MCP servers and the directory tools. On the
    chat driver, `ask_user` takes one place (`chat-mcp-tools.ts:117`).
-3. **The agents server comes first.** `withToolShares` (`turn-mcp.ts:69-81`)
+3. **The agents server comes first.** Then the built-ins. In the turns
+   that `turn-mcp.ts` builds (the ACP family and Muse Code), the person's
+   own servers come next, and `composio` and `own_apps` last
+   (`turn-mcp.ts:30-58` at `238f2c67e`; commits `eb4538713`, `97da560c9`)
+   (changed in v0.1.187). The Claude driver (`claude.ts:960`), the chat
+   driver (`chat-mcp-tools.ts:584-585`, the person's servers at `:604`) and
+   Pi (`pi-mcp-servers.ts:16`) still put `composio` and `own_apps` before
+   the person's own servers at `238f2c67e`. `withToolShares` (`turn-mcp.ts:69-81`)
    and `layout` (`chat-mcp-tools.ts:681`) give the agents server its whole
    list first. The other servers share what is left. "The agents server
    keeps its whole list first; configured servers fit in what the built-ins
@@ -1057,7 +1274,8 @@ and when a conversation is deleted (`host/tool-results-sweep.ts`).
    tool error. If the harness is down, the connection error is a tool error
    (`agents-client.ts:33-37`). The saved large results, the learned limits
    and the tool budgets are lost too.
-7. **The proxy ends** when stdin closes, at once (`agents-proxy.ts:33`).
+7. **The proxy ends** when stdin closes, at once (`agents-proxy.ts:33`;
+   `:31` at `238f2c67e`, the close callback of `readStdioLines`).
    Calls in flight are lost. The test keeps stdin open "until the answer is
    read: on Windows a pipe write in flight dies with the proxy"
    (`agents-catalog-wire.test.ts:144`).
@@ -1065,7 +1283,7 @@ and when a conversation is deleted (`host/tool-results-sweep.ts`).
 ### 3.12 The golden test of the catalog
 
 1. `agents-catalog-wire.test.ts` starts the real proxy (`node` with the
-   source file) for 31 profiles. It sends `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+   source file) for 31 profiles (33 at `238f2c67e` (commit `07e6de9c6`) (changed in v0.1.187)). It sends `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
    on stdin. The env has `OMB_HARNESS_URL=http://127.0.0.1:9` and no
    `OMB_*` value from the developer's shell.
 2. It compares:
@@ -1093,7 +1311,8 @@ and when a conversation is deleted (`host/tool-results-sweep.ts`).
 5. `agents-bridge-wire.test.ts` does the same for the bridged list with
    `bridged.tools-list.json` and `bridged.profiles.json`.
 6. `agents-claude-defer.test.ts` holds the bytes that Claude sees before
-   the first tool search: for a default Chief 3,896 B whole and 1,331 B of
+   the first tool search: for a default Chief 3,896 B whole and 1,331 B
+   (1,386 B at `238f2c67e` (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187)) of
    deferred names, within 2%, and the whole part under 8,000 B (`:24-29`).
 
 ### 3.13 History, and the problems of the changelog
@@ -1145,7 +1364,8 @@ feature. The items of the v0.1.180 note that touch this feature are all in
 | `OMB_COMMS_TOKEN` | the bearer: "shared secret for the localhost-only internal endpoints" |
 | `OMB_EXTERNAL_RUNTIME` | `"1"`: a standing process, large results are cut, not saved |
 | `OMB_CHIEF_OF_STAFF`, helper bot flag | the role |
-| 15 feature flags | section 3.3 |
+| 15 feature flags, 16 with `OMB_TEAM_BOARD` (commit `07e6de9c6`) (changed in v0.1.187) | section 3.3 |
+| `OMB_TOOL_SCHEMA_PROFILE` (commits `68991787a`, `09a4d73cb`) (changed in v0.1.187) | `gemini`, `moonshot`, or `listShare:<bytes>`: how `tools/list` is fitted. It travels over the URL form too (`agents-mcp-env.ts:11` at `238f2c67e`) |
 | `OMB_TOOLS_OFF` | comma list of `meetings`, `data`, `pages`, `images`, `email`. Unknown names are ignored "so an older proxy never fails a turn" (`tool-groups.ts:29-33`) |
 | `OMB_AGENTS_TOOL_BRIDGE` | `"1"` or `"0"`, always written |
 | `OMB_AGENTS_DEFER_TOOLS` | `"1"` on Claude with tool search |
@@ -1155,7 +1375,7 @@ feature. The items of the v0.1.180 note that touch this feature are all in
 `skillBurger?`, `sharedComputers`, `voiceNotes`, `xResearch?`, `research?`,
 `cloudHome`, `memoryEnabled?`, `chief`, `botId`, `team?`, the helper bot
 flag, `computerSelection?`, `localVm?`, `room?`, `imageGeneration?`,
-`meetings?`, `appHosting?`, `toolsOff?`. "Presentation only: the server
+`meetings?`, `appHosting?`, `toolsOff?`, and `board?` (commit `07e6de9c6`) (changed in v0.1.187). "Presentation only: the server
 still authenticates and scopes every call" (`:5-6`). The `botId` is "Only
 for Watcher's own tool. Never written into a schema: a list that names its
 bot can't share a prompt cache with other bots." (`:23`).
@@ -1238,7 +1458,7 @@ The feature has little UI of its own.
 
 | Test | What it guarantees |
 |---|---|
-| `agents-catalog-wire.test.ts` | the bytes of 31 profiles, the size budget within 2%, one list for each role, flat schemas, no old names, the bundle equals the source |
+| `agents-catalog-wire.test.ts` | the bytes of 31 profiles (33 at `238f2c67e`), the size budget within 2%, one list for each role, flat schemas, no old names, the bundle equals the source |
 | `agents-bridge-wire.test.ts` | the same for the bridged list. The short list has 6 or more tools and less than half the count. The bytes are less than half. The bridge is on for exactly `"1"`. No schema compiler in the bundle |
 | `agents-bridge.test.ts` | the 16 hot tools, outbound tools never hidden, 12 to 17 hot tools a turn, the role changes only the hidden set, a non-Chief is not told that Chief tools exist, 400 tools give names of 1,200 characters or fewer, ranking cases, `use_tool` passes arguments unchanged |
 | `agents-bridge-gates.test.ts` | each mount with a tool selection starts the agents server with no bridge. The gate judges `use_tool` by the name inside it |
@@ -1353,7 +1573,7 @@ option b.
 
 | Problem | In the reference here | Our answer |
 |---|---|---|
-| The size of the tool list of one turn | 41 to 68 tools, 48 to 75 KB each turn. Answers: one list for each role, compact schemas, merged tools, Claude defer, tool groups, the bridge (off), byte budgets | points 6 and 7, P48 |
+| The size of the tool list of one turn | 41 to 68 tools, 48 to 75 KB each turn (41 to 70 tools, 48 to 77 KB at `238f2c67e` (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187)). Two CLIs dropped the largest tools with no refusal, and two fits answer it (see "Changes up to `238f2c67e`"). Answers: one list for each role, compact schemas, merged tools, Claude defer, tool groups, the bridge (off), byte budgets | points 6 and 7, P48 |
 | A secret or an access right in the wrong place | Fixed: the bearer is the authority, ids that disagree are refused, the token is out of argv and out of the Codex shell. Open: `tools/list` on the URL form with any token. `for_bot_id` shown to a non-Chief. List rows of linked and remote bots skip the audience filter (`index.ts:13023`). Some keys by thread id only remain: the Copilot config path `sha256(threadId)` (`copilot.ts:255`), the ACP session pool (`acp/core.ts:957`) | points 1, 2 and 3 |
 | "Busy" and races between bots | The broker socket by thread id only (v0.1.76), now bot and thread. `contracts.ts:127-128`: "threadIds may coincide across bots" | key each process resource by bot and thread from the start |
 | One slow or stuck part blocks the others | Calls are not in a queue. The URL form allows 16 in flight and fails the 17th at once. No timeout on a harness call. A 2 s wait for the timing receipt on each call. The settings reader of the bridge opens only regular files of 1 MB or less, "so a FIFO (which would hold the server's one thread)" never is (`agents-bridge-switch.ts:122-135`) | point 9 |
@@ -1367,6 +1587,22 @@ adds the remote teammates for each caller with no filter
 `linkedRoster.reaches` filters. See [`remote-bots.md`](remote-bots.md).
 
 ## 9. Not verified
+
+Added by the update to v0.1.187 (`238f2c67e`):
+
+- Whether a `session/resume` happens on each turn of the native
+  Antigravity CLI, which would make its agents share move between turns of
+  one conversation (see "Changes up to `238f2c67e`").
+- `server/drivers/session-tool-budget.ts` past line 40,
+  `server/drivers/own-mcp-session-budget.ts` and `server/tool-list-share.ts`.
+  How a relay records its list and how the next session sizes a share comes
+  from the message of `b2e662007`.
+- The internal routes of the board tools (`server/routes/board-tools.ts`) and
+  of `set_main_thread`.
+- The byte budget and the 5-second window of the native Antigravity CLI come
+  from commit messages and comments, not from a run.
+- No commit of the range changes `server/drivers/agents-bridge.ts` (git log),
+  so the short list of the bridge is taken as unchanged.
 
 - How the hidden ids of a linked or remote bot in `list_bots` are filtered
   on a Team Cloud. The route adds them with no caller argument
@@ -1391,6 +1627,8 @@ adds the remote teammates for each caller with no filter
   feature.
 - That `eee23ebbe` is the content of v0.1.179 comes from the title of the
   merge "release/v0.1.179". There is no tag.
+- (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187) At `238f2c67e` the baseline is 62,124 and the bytes are
+  63,257 (1.8 % apart, `agents-catalog-wire.test.ts:97`).
 - `BUDGET_BASELINE` (61,509 for the default) differs from the bytes in
   `profiles.json` (61,780). It is in the 2% band, so nobody moved it. No
   comment says why.
