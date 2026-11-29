@@ -7,7 +7,7 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.94"
 license = "Apache-2.0"
-repository = "https://github.com/liamtran96/opensomething"
+repository = "https://github.com/liamtran96/openantbot"
 publish = false
 
 [workspace.dependencies]

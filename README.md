@@ -1,4 +1,4 @@
-# opensomething
+# openantbot
 
 A local-first desktop application for running a team of AI bots, written in
 Rust.
@@ -19,7 +19,7 @@ crates/
   bot-protocol/       ids, runtime events, assignment and wire types; no I/O
   bot-core/           store, assignment runtime and memory
   bot-engine/         the Driver trait and its drivers
-  bot-cli/            the opensomething binary
+  bot-cli/            the openantbot binary
   bot-desktop/        the desktop window (Tauri); its web UI is in ui/
 apps/
   docs/               the docs web site (Next.js and Fumadocs)

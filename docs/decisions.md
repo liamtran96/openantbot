@@ -81,7 +81,7 @@ entry was written. Verify them before relying on them.
 - **Status:** Accepted
 - **What:** The workspace starts with `bot-protocol` (types, no I/O),
   `bot-core` (store, runtime and memory together), `bot-engine` (the `Driver`
-  trait and drivers) and `bot-cli` (the only binary, named `opensomething`).
+  trait and drivers) and `bot-cli` (the only binary, named `openantbot`).
   The planned later splits are in D8.
 - **Why:** A boundary drawn before the code exists is a guess, and moving code
   between crates costs more than splitting one crate later.
@@ -816,3 +816,18 @@ entry was written. Verify them before relying on them.
   third-party code that we do not review line by line, so the 200-line
   limit of `AGENTS.md` does not apply to it (the author chose this on
   2026-11-29).
+
+## D25. The product is named openantbot
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (the author).
+- **What:** the application, the binary of `bot-cli`, the window title, the
+  Tauri product name and the repository are named `openantbot`. The Tauri
+  identifier is `dev.openantbot.desktop`. The variable that sets another folder
+  for the reference project is `OPENANTBOT_REFERENCE`. The crate names
+  (`bot-protocol`, `bot-core`, ...) do not change.
+- **Why:** the author said: "change app name and repo to antbot", then
+  "it should be openantbot". The name matches the ant mascot (D23).
+- **Effect:** the Tauri identifier names the folder of the application's
+  data, so data that an older build wrote under `dev.opensomething.desktop`
+  is not read. No release has stored data yet.

@@ -1,6 +1,6 @@
 [package]
 name = "bot-desktop"
-description = "The opensomething desktop application."
+description = "The openantbot desktop application."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

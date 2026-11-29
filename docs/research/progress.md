@@ -51,7 +51,7 @@ The main session does these steps. Batch 2 used them on 2026-11-23.
    commit. Give the printed folder to each agent: from a worktree,
    `../OpenMausBot` is the wrong path.
    - `scripts/reference.sh <commit>` checks out a given commit.
-   - The variable `OPENSOMETHING_REFERENCE` sets another folder.
+   - The variable `OPENANTBOT_REFERENCE` sets another folder.
    - The script stops if the clone has local changes.
    - On Windows, run it in Git Bash.
 2. Write the commit in the prompt and in the row of each feature. Each
