@@ -43,6 +43,9 @@ entry was written. Verify them before relying on them.
   redistribution. Section 6 grants no trademark rights.
 - **Alternatives:** MIT for our own code (allowed, but one license for the
   whole repository is simpler and keeps the patent grant).
+- **Vendored MIT code:** the mascot engine is a copy of Open Bot Avatar
+  (MIT). `NOTICE` names its version, commit and copyright, and its LICENSE
+  file stays next to the copy (D24).
 - **References:**
   - Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
   - OpenMausBot `LICENSING.md`, `NOTICE` and `enterprise/LICENSE`
@@ -741,3 +744,64 @@ entry was written. Verify them before relying on them.
   - `packages/phone-protocol/src/object-bodies.ts:36-64`: the bull, bunny
     and cat bodies add ears or horns as more subpaths, the method that an
     ant can use.
+
+## D24. The mascot is drawn by the Open Bot Avatar engine, copied with a correct NOTICE
+
+- **Date:** 2026-11-29
+- **Status:** Accepted (the author: P725 option a and P727 option a of
+  [`plan/mascot.md`](plan/mascot.md)).
+- **What:**
+  - The ant is one engine definition: an outline in a 0..100 box, with the
+    head as its own subpath and the eyes on the head. The window draws it
+    with the engine: 3D volume, materials, 6 states, 2 moods, gaze and pointer
+    follow. It has no mouth (D23). We do not port the body generator, the 25 cursor
+    expressions or the festival renderer.
+  - The engine is a copy of Open Bot Avatar 0.4.0, commit
+    `323ce6ab8bc6b0bc9603a418ee3d91442e4996fc`,
+    https://github.com/DominikScholz/open-bot-avatar, Copyright (c) 2026
+    Dominik Scholz, MIT, in `crates/bot-desktop/ui/src/features/mascot/engine/`.
+    Its LICENSE file stays there. `NOTICE` names the version and the commit,
+    and "Adapted components" names the reference path
+    `packages/phone-protocol/src/open-bot-avatar/`.
+  - The copy keeps the changes of the reference (matte and metallic, the
+    ribbon palettes, no `<title>`), but not its smile. The list is in the
+    `README.md` of the copy. The copy has no comment
+    that names the reference.
+  - The copy has its own `tsconfig.json` with the settings of upstream. The
+    window's `tsconfig.json` refers to it as a project reference, so our
+    code keeps `noUncheckedIndexedAccess` and reads the engine through its
+    declarations.
+- **Why:**
+  - Better than the reference: the reference draws its bodies with three
+    renderers, and on the desktop the output of its generator draws one
+    body only (`src/components/Avatar.tsx:118-135`,
+    `packages/phone-protocol/src/object-bodies.ts:144-156`). An ant has many
+    parts. The engine takes up to 16 subpaths
+    (`open-bot-avatar/path.ts:19-25`) and puts the eyes on a chosen part
+    (`open-bot-avatar/volume.ts:635-642`). The generator puts the face on
+    the widest part, the gaster (`scripts/gen-mascot-bodies.ts:77-83`).
+    The release problem it avoids: "A feature added, then removed or
+    reversed". The ten shapes were drawn again for the engine in v0.1.178
+    ("Our own shapes are redrawn to match", `announcements/releases.json:401`),
+    and the shared face size became a size for each body in the same release.
+  - Better than the reference: the NOTICE of the reference names 0.3.0 for
+    0.4.0 code (`NOTICE:133-137`, `open-bot-avatar/README.md:3-5`). Ours
+    names the version of the copy. The release problem it avoids: "A
+    feature added, then removed or reversed". The engine changed in three
+    releases: 0.3.0 in v0.1.178, 0.4.0 in v0.1.180 ("drawn by Open Bot Avatar
+    0.4.0", `releases.json:309`) and matte and metallic in v0.1.182
+    (`releases.json:165`), and the NOTICE missed the second change.
+  - A copy, not the npm package: the npm package has no matte or metallic
+    material.
+- **Alternatives:** the generator path with the 25 expressions (it needs a
+  face search in the head, a new size floor and a new turn centre); the
+  engine with more eye shapes from the 25 expressions (new work, and the
+  license of their source is not known, P728); the npm package
+  `open-bot-avatar` 0.4.0.
+- **Open:** P727 asks for a test that checks that the `NOTICE` version is
+  the version of the copy. The window has no test runner yet, so the test
+  comes with the first one.
+- **Size:** the copy is about 6,700 lines in one pull request. It is
+  third-party code that we do not review line by line, so the 200-line
+  limit of `AGENTS.md` does not apply to it (the author chose this on
+  2026-11-29).

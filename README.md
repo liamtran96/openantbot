@@ -91,6 +91,10 @@ The design draws on [OpenMausBot](https://github.com/milind-soni/OpenMausBot)
 (Apache License 2.0). See [NOTICE](NOTICE). This project is independent and is
 not affiliated with OpenMausBot or xAI.
 
+The mascot engine is a copy of
+[Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar) 0.4.0 by
+Dominik Scholz (MIT License). See [NOTICE](NOTICE).
+
 ## License
 
 [Apache License 2.0](LICENSE).

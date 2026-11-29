@@ -16,10 +16,20 @@
     "skipLibCheck": true,
     "types": [
       "vite/client"
-    ]
+    ],
+    "allowImportingTsExtensions": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo"
   },
   "include": [
     "src",
     "vite.config.ts"
+  ],
+  "exclude": [
+    "src/features/mascot/engine"
+  ],
+  "references": [
+    {
+      "path": "./src/features/mascot/engine"
+    }
   ]
 }
