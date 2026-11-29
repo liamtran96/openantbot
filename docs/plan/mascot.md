@@ -10,15 +10,18 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 All other paths are in the reference project.
 
 - **The ant:** the author chose an ant as our mascot (decision D23 of
-  [`../decisions.md`](../decisions.md), 2026-11-28). P724, P725, P732 and
-  P733 are about the ant.
+  [`../decisions.md`](../decisions.md), 2026-11-28), one ant for all bots
+  with an enum body id (P724 option c, in D23, 2026-11-29). P732 and P733
+  are about the ant.
+- **Decided on 2026-11-29:** P725 option a and P727 option a are decision
+  D24: the engine draws the ant, and the engine is a copy with a correct
+  NOTICE in `crates/bot-desktop/ui/src/features/mascot/engine/`.
 - **Steps:** part 46 has no step. P726 adds a step for the mascot after step
   8 and the window steps. P710 of [`avatars.md`](avatars.md) also adds a step
-  for part 46. They can be one step with two parts (see P726). P727 and
-  P729 to P735 go to that step. P729 and P730 also go to steps 2 and 8. P728
+  for part 46. They can be one step with two parts (see P726). P729 to P735
+  go to that step. P729 and P730 also go to steps 2 and 8. P728
   is a gate before any port of the generator.
-- **State:** all open. Decide P724 and P725 first: they choose the body and
-  the renderer. Then P726 (the step) and P727 (the engine copy).
+- **State:** P726 and P728 to P735 are open. Decide P726 (the step) next.
 - **The main finding:** the reference draws its bodies with three
   renderers. On the desktop, the face data of its generator draws only the
   `cursor` body (`src/components/Avatar.tsx:118-135`,
@@ -28,7 +31,9 @@ All other paths are in the reference project.
   eyes on a chosen part (`open-bot-avatar/volume.ts:635-642`). The NOTICE of
   the reference names the wrong version of that engine (`NOTICE:133-137`).
 - **Ours today:** `crates/bot-desktop/ui/src/features/bots/BotAvatar.tsx`
-  shows a coloured initial. No crate has mascot code.
+  shows a coloured initial. The engine copy is in
+  `crates/bot-desktop/ui/src/features/mascot/engine/`, and nothing draws it
+  yet.
 
 ## Key facts that the proposals use
 
@@ -154,92 +159,6 @@ research file has the full notes.
 
 ## Proposals
 
-Decide P724 and P725 first.
-
-### P724. One ant, or ant variants (with D23)
-
-- Kind: a choice. D23 says that the mascot is an ant. This proposal chooses
-  its form.
-- **Problem in the reference:** the body set changed four times in three
-  months: ten bodies (2026-09-01); the "Living" body, added and removed in
-  one day (commit `eb6fad2c0`); 20 festival bodies (2026-10-21 and
-  2026-11-08); then 21 object bodies and the ten bodies drawn again for the
-  engine (v0.1.178, "Our own shapes are redrawn to match",
-  `announcements/releases.json:401`). Shield and Star moved from the object
-  list to the shapes (`object-bodies.ts:135-140`). The release problem: "A
-  feature added, then removed or reversed".
-- Options:
-  - (a) One ant for all bots. Bots differ by colour, face colour, material
-    and expression. The body picker goes away. This is the least art and
-    the least data. Before its catalog, the reference had one body for all
-    bots: "The mascot has one body"
-    (`docs/superpowers/specs/2026-08-31-mascot-shape-catalog-design.md:26`).
-  - (b) Ant variants in place of the ten shapes, for example a worker, a
-    soldier with a large head, and a queen. On the engine path, each
-    variant is one validated definition in a table, as `SHAPE_BODIES` is
-    (`object-bodies.ts:145-155`). On the generator path, each variant needs
-    a run of the solver. The ids are stored, so they must not change (spec
-    `:54-65`).
-  - (c) Start with (a), and keep the body id as an enum with one value,
-    `ant`, so that variants can come later with no change to the data
-    (recommended).
-- Why (c): one body first keeps the data small while we learn what a
-  person wants. An enum body id lets variants come later with no migration.
-- Crates: `bot-protocol` (the body id enum, P730), `bot-desktop/ui` (the
-  ant definition as data, or `bot-protocol` if a Rust part reads it).
-- When the author decides, D23 gets the chosen form.
-
-### P725. Decision: draw the ant with the engine, with its mouth (the step of P726)
-
-- Kind: a decision about the renderer. Better than the reference.
-- **Problem in the reference:** two face systems draw the same ten bodies in
-  two ways. The generator solves a face for nine bodies that the desktop
-  does not use (`Avatar.tsx:118-135`, `object-bodies.ts:144-156`). The two
-  definitions of one shape are different (`builders.ts:249-259` and
-  `object-bodies.ts:146-154`). The generated file still says that each body
-  wears the largest face that it holds (`mascot-bodies.ts:8-9`). The engine
-  bodies have 6 states and 2 moods, so most of the 39 mascot states look
-  the same on them (`ObjectAvatar.tsx:20-30`). The release problem: "A
-  feature added, then removed or reversed": v0.1.178 ("Our own shapes are
-  redrawn to match", `releases.json:401`), and the shared face size of the
-  spec was replaced by a size for each body in v0.1.178 (spec `:78-93`,
-  `gen-mascot-bodies.ts:58-66`).
-- Options:
-  - (a) The engine path: the head is its own subpath, the eyes are placed
-    by hand, with the 3D look and the materials. The gap: 2 eye shapes and
-    one mouth, not 25 expressions (recommended).
-  - (b) The generator path: 25 expressions. The face search must stay in
-    the head, the size floor changes, and the centre of the sphere moves
-    (`gen-mascot-bodies.ts:77-83`, `:450-458`, `CursorAvatar.tsx:54-55`).
-  - (c) The engine path, with more eye shapes from the 25 expressions. This
-    is new work in `eyes.ts` and `motion.ts`, and it needs P728 first.
-- Why (a): an ant has many parts. The engine takes 16 subpaths
-  (`path.ts:19-25`) and puts the eyes on a chosen part (`volume.ts:635-642`).
-  One renderer is less code than three.
-- Dependency: the smile of the engine is a local change of the reference
-  (`open-bot-avatar/README.md:15-32`). Option (a) with a mouth needs P727
-  option (a). With P727 option (b), we must write the mouth again.
-- Crate: `bot-desktop/ui/src/features/mascot/`.
-- Proposed text for `docs/decisions.md`:
-
-  > **The mascot is drawn by the Open Bot Avatar engine.** The ant is one
-  > engine definition: an outline in a 0..100 box, with the head as its own
-  > subpath and the eyes on the head. The window draws it with the engine
-  > (3D volume, materials, 6 states, 2 moods, gaze, pointer follow and a
-  > smile). We do not port the body generator, the 25 cursor expressions or
-  > the festival renderer. Why: the reference draws its bodies with three
-  > renderers, and on the desktop the output of its generator draws one
-  > body only. An ant has many parts, and the engine takes up to 16
-  > subpaths and puts the eyes on a chosen part. The generator puts the
-  > face on the gaster, the widest part. Alternatives: the generator path
-  > with the 25 expressions (it needs a face search in the head, a new size
-  > floor and a new turn centre), or the engine with more eye shapes from
-  > the 25 expressions (new work, and the license of their source is not
-  > known). The reference: `src/components/Avatar.tsx:118-135`,
-  > `packages/phone-protocol/src/object-bodies.ts:144-156`,
-  > `open-bot-avatar/volume.ts:635-642`, `open-bot-avatar/path.ts:19-25`,
-  > `scripts/gen-mascot-bodies.ts:77-83`.
-
 ### P726. A step for the mascot (after step 8 and the window steps)
 
 - Kind: a gap. Part 46 has no step.
@@ -257,7 +176,7 @@ Decide P724 and P725 first.
      initial today) shows the ant in the sidebar (36 px) and in the chat
      header (24 px).
 - Gates: P728 before a port of the generator, the builders or the 25
-  expressions. P727 before the copy of the engine.
+  expressions.
 - Options:
   - (a) One step for part 46 with two parts: the mascot (this proposal) and
     the pictures (P710 of [`avatars.md`](avatars.md)) (recommended).
@@ -268,62 +187,6 @@ Decide P724 and P725 first.
 - Reference: `server/store.ts:1265-1289`; `src/components/Avatar.tsx:251-310`;
   `DESIGN.md:194-195` (rows of 36 px, pinned tiles of 60 px).
 - Changelog problem: none. A gap, not a release problem.
-
-### P727. Decision: copy the engine with a correct NOTICE, and choose the form of the copy (with D2)
-
-- Kind: a decision, added to D2 of `docs/decisions.md`. Better than the
-  reference.
-- **Problem in the reference:** the NOTICE names version 0.3.0, but the code
-  is 0.4.0 (`NOTICE:133-137`, `open-bot-avatar/README.md:3-5`). The last
-  change to the NOTICE came with the commit that vendored 0.3.0. The update
-  commit `93348be49` did not change it. The local changes must be applied
-  again by hand at each update (`open-bot-avatar/README.md:37-38`). The
-  local changes carry a comment mark with the name of the reference
-  (`README.md:15-32`): the smile (`mouthMark`), the flat mouth on the fur
-  coat, the `matte` and `metallic` materials, the rainbow ribbon colours,
-  no `<title>` in the SVG, and comments in other words. The release
-  problem: "A feature added, then removed or reversed": the engine changed
-  in v0.1.178 (0.3.0 vendored), in v0.1.180 (0.4.0, "drawn by Open Bot
-  Avatar 0.4.0", `releases.json:309`) and in v0.1.182 (Matte and Metallic,
-  `releases.json:165`).
-- License facts: MIT, "Copyright (c) 2026 Dominik Scholz"
-  (`open-bot-avatar/LICENSE:3`). The notice must stay in all copies or
-  substantial portions (`LICENSE:12-13`). The NOTICE of the reference
-  credits the engine, with the wrong version. The root README credits it
-  with no version (`README.md:277`, `:555-558`).
-- What our `NOTICE` needs for a port:
-  1. the name "Open Bot Avatar" and its URL;
-  2. the version 0.4.0 and the commit `323ce6ab`;
-  3. the copyright line and the words "used under the MIT License";
-  4. the LICENSE file, copied next to the ported code;
-  5. a line in "Adapted components" that names
-     `packages/phone-protocol/src/open-bot-avatar/` (`AGENTS.md`).
-- Options:
-  - (a) Copy the source with its LICENSE into `bot-desktop/ui`, and keep our
-    changes as a list of patches that a test checks. This keeps the mouth
-    and the materials (recommended).
-  - (b) Use the npm package `open-bot-avatar` 0.4.0. We lose the mouth,
-    matte and metallic, and P725 option (a) then needs a mouth of our own.
-    Check the license of the npm package before we add it.
-- In both options: no comment marks or names of the reference in our code
-  (`AGENTS.md`). The `dom/` folder needs DOM types. The reference keeps it
-  out of its protocol type check (`packages/phone-protocol/tsconfig.json:19`)
-  and out of lint (`.oxlintrc.json:21`).
-- Why: a NOTICE that a test checks against one version file cannot go
-  stale. A list of patches makes an update a check, not a manual task.
-- Proposed text, added to D2 of `docs/decisions.md`:
-
-  > - **Vendored MIT code (Open Bot Avatar):** the mascot engine is a copy
-  >   of Open Bot Avatar 0.4.0, commit
-  >   `323ce6ab8bc6b0bc9603a418ee3d91442e4996fc`,
-  >   https://github.com/DominikScholz/open-bot-avatar, Copyright (c) 2026
-  >   Dominik Scholz, MIT. Its LICENSE file stays next to the copy.
-  >   `NOTICE` names the version and the commit, and "Adapted components"
-  >   names the reference path `packages/phone-protocol/src/open-bot-avatar/`.
-  >   Our changes to the copy are a list of patches. A test checks that the
-  >   NOTICE version is the version of the copy. The NOTICE of the
-  >   reference names 0.3.0 for 0.4.0 code (`NOTICE:133-137`), and we do not
-  >   copy that error.
 
 ### P728. Find the license of "Blob Studio" before a port of the generator, the builders or the 25 expressions (a gate before P726)
 
@@ -524,10 +387,8 @@ Decide P724 and P725 first.
 
 ## The problems of the reference in this feature
 
-- A feature added, then removed or reversed: P724 (the body set changed
-  four times), P725 (two face systems for one body set), P727 (the engine
-  changed in three releases), P730 (the face set and the object list
-  changed).
+- A feature added, then removed or reversed: P730 (the face set and the
+  object list changed). P724, P725 and P727 are decided (D23 and D24).
 - State lost at a restart or a crash: P729 (a look field that the export
   drops, and a save that changes memory first).
 - Tests that fail by chance, and a red main branch: P731 (the real clock

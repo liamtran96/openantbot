@@ -724,10 +724,21 @@ entry was written. Verify them before relying on them.
 ## D23. Our mascot is an ant
 
 - **Date:** 2026-11-28
-- **Status:** Accepted (the author). The form of the ant is open: one ant
-  for all bots, or ant variants ([P724](plan/mascot.md)).
-- **What:** the mascot of a bot is an ant. It has a head with the face, a
-  thorax, a thin waist, a large abdomen, six legs and two antennae.
+- **Status:** Accepted (the author). The form (P724 option c) was accepted
+  on 2026-11-29.
+- **What:** the mascot of a bot is an ant: a round head with the face and
+  two antennae with round tips, and no body. The author first described a
+  full ant (head, thorax, waist, abdomen, six legs). After the previews of
+  2026-11-29 the author said: "no need the body please". The face has the
+  two eyes and no mouth: the author said "no need the mouth". The style is
+  soft and round, like the 3D agents picture that the author showed.
+- **Form:** one ant for all bots. Bots differ by colour, face colour,
+  material and expression. The body id is an enum with one value, `ant`, so
+  ant variants can come later with no change to the stored data. Why: one
+  body keeps the art and the data small while we learn what a person wants.
+  The reference changed its body set four times in three months
+  (`announcements/releases.json:401`, commit `eb6fad2c0`,
+  `packages/phone-protocol/src/object-bodies.ts:135-140`).
 - **Why:** the author said: "for the mastcot I want to make it like an ant".
 - **Different from the reference:** the reference has ten body shapes of
   its own design, made by a generator, and more object and festival bodies.
