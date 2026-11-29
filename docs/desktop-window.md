@@ -64,6 +64,11 @@ All paths are in `crates/bot-desktop`.
   component that mounts it (`Mascot.tsx`).
 - `ui/src/features/mascot/engine/`: a copy of the Open Bot Avatar engine
   that draws the ant (decision D24).
+- `icons/`: the application icon, the ant head on a dark rounded square.
+  `icon.svg` is the source. After a change to it, run
+  `pnpm tauri icon ../icons/icon.svg -o <folder>` in `ui/` and copy the
+  desktop files that `tauri.conf.json` lists. Make the icons from the SVG:
+  a PNG made with Quick Look gets a white background.
 
 ## Not built
 
