@@ -3,14 +3,14 @@
 #
 # Puts the reference project in the folder next to the main checkout of this
 # repository, at the latest main of the original project or at [commit].
-# Set OPENSOMETHING_REFERENCE to use another folder.
+# Set OPENANTBOT_REFERENCE to use another folder.
 set -euo pipefail
 
 upstream_url=https://github.com/milind-soni/OpenMausBot.git
 script_dir=$(cd "$(dirname "$0")" && pwd)
 git_common_dir=$(git -C "$script_dir" rev-parse --path-format=absolute --git-common-dir)
 main_root=$(dirname "$git_common_dir")
-dir=${OPENSOMETHING_REFERENCE:-$(dirname "$main_root")/OpenMausBot}
+dir=${OPENANTBOT_REFERENCE:-$(dirname "$main_root")/OpenMausBot}
 
 if [ ! -d "$dir/.git" ]; then
   git clone --origin upstream "$upstream_url" "$dir"

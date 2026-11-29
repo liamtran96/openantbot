@@ -1,7 +1,7 @@
 # Orca Bots: what we can learn
 
 This file lists the parts of Orca's Bots feature that are useful for
-opensomething, and the parts that we must not copy. How the feature works is in
+openantbot, and the parts that we must not copy. How the feature works is in
 [`orca-bots-how-it-works.md`](orca-bots-how-it-works.md).
 
 - **Date:** 2026-11-21
@@ -32,7 +32,7 @@ Crate versions are the newest on crates.io on 2026-11-21, found with
 `cargo search`. Only the existence of each crate was checked; run
 `cargo deny check` before you add one.
 
-Orca and opensomething solve different problems. An Orca bot is a coordinator
+Orca and openantbot solve different problems. An Orca bot is a coordinator
 inside a coding IDE: it takes a request from Slack, Linear or GitHub, starts a
 coding agent in a git worktree and reports the pull request. Our bot is a
 general persona on an agent engine, and nothing of ours is hosted (decision

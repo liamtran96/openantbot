@@ -1,4 +1,4 @@
-# opensomething agent notes
+# openantbot agent notes
 
 A local-first server for running a team of AI bots, written in Rust. The
 layout and build order are in [`README.md`](README.md).

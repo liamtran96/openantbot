@@ -113,7 +113,7 @@ export function SettingsDialog({ isOpen, onOpenChange, botCount, backdrop, onBac
           <div {...stylex.props(styles.column)}>
             <header {...stylex.props(styles.header)}>
               <h2 {...stylex.props(styles.title)}>{page?.label}</h2>
-              {pageId === "computer" && <p {...stylex.props(styles.secondary)}>opensomething {version} · Updates with the app</p>}
+              {pageId === "computer" && <p {...stylex.props(styles.secondary)}>openantbot {version} · Updates with the app</p>}
             </header>
             {pageId === "computer" ? (
               <>

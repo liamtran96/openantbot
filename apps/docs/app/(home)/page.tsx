@@ -63,7 +63,7 @@ const questions = [
   },
   {
     question: "How much does it cost?",
-    answer: "opensomething is free and open source, under the Apache License 2.0. You pay your engine provider.",
+    answer: "openantbot is free and open source, under the Apache License 2.0. You pay your engine provider.",
   },
 ];
 
@@ -77,7 +77,7 @@ export default function HomePage() {
         <Link href={roadmapUrl} className="rounded-full border bg-fd-card px-3 py-1 text-sm text-fd-muted-foreground">
           The project is early. Read the roadmap
         </Link>
-        <h1 className="mt-8 text-5xl font-semibold tracking-tight md:text-7xl">Meet opensomething</h1>
+        <h1 className="mt-8 text-5xl font-semibold tracking-tight md:text-7xl">Meet openantbot</h1>
         <p className="mt-6 max-w-2xl text-lg text-fd-muted-foreground">
           A desktop application for a team of AI bots. The bots run on your computer, each one on the agent
           engine that you choose.
@@ -140,7 +140,7 @@ export default function HomePage() {
       </section>
 
       <section className="border-t py-16">
-        <h2 className="text-3xl font-semibold tracking-tight">Get opensomething</h2>
+        <h2 className="text-3xl font-semibold tracking-tight">Get openantbot</h2>
         <p className="mt-4 max-w-2xl text-fd-muted-foreground">
           The installers for Windows, macOS and Linux are on the releases page. You can also build the
           application from the source code.

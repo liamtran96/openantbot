@@ -42,7 +42,7 @@ review, CI failure triage, release notes and a daily briefing.
 ## 2. Tech stack
 
 Orca is TypeScript everywhere: the Electron main process is its backend, and
-the window is React. opensomething has a Rust backend and a TypeScript
+the window is React. openantbot has a Rust backend and a TypeScript
 desktop UI. The third column is what we use, or can use, for the same job.
 The table follows the style of [`comparison.md`](../comparison.md). Crate
 versions are the newest on crates.io on 2026-11-21; only the existence of
@@ -50,7 +50,7 @@ each crate was checked.
 
 **Backend.** Orca: TypeScript in the Electron main process. Us: Rust.
 
-| Layer | Orca (TypeScript) | opensomething (Rust) |
+| Layer | Orca (TypeScript) | openantbot (Rust) |
 |---|---|---|
 | Language | TypeScript 7 on Node 24 | Rust 1.94, edition 2024 |
 | Desktop shell | Electron 43, built with electron-vite 6 | Tauri 2; the core runs in the same process (D10) |
@@ -77,7 +77,7 @@ each crate was checked.
 **Desktop UI.** Both projects write it in TypeScript with React, so this part
 of Orca can be read as code in our own language.
 
-| Layer | Orca (TypeScript) | opensomething (TypeScript) |
+| Layer | Orca (TypeScript) | openantbot (TypeScript) |
 |---|---|---|
 | Framework | React 19 with the React Compiler | React 19 |
 | Build | Vite 8 through electron-vite | Vite 7 through the Tauri CLI |
@@ -94,7 +94,7 @@ of Orca can be read as code in our own language.
 
 **Parts that we do not have.**
 
-| Layer | Orca | opensomething |
+| Layer | Orca | openantbot |
 |---|---|---|
 | Mobile | Expo 58, React Native 0.88, end-to-end encryption with NaCl | Out of scope |
 | Cloud in the repository | A relay for the mobile app: Hono, a Cloudflare Worker, Postgres, Cloud Run | None (D10) |
@@ -310,7 +310,7 @@ step that is nearest. The window for each layer is TypeScript in
 `crates/bot-desktop/ui`; it calls the backend with Tauri `invoke` and shows
 what the backend's events report.
 
-| # | Layer | What Orca does | In opensomething |
+| # | Layer | What Orca does | In openantbot |
 |---|---|---|---|
 | 1 | A session host for one engine | Starts a session, sends a turn, resumes it, stops it | The `Driver` trait in `bot-engine` with `async` methods and an event stream (`tokio`, `futures`). Steps 3, 5 and 9 |
 | 2 | A bot as a folder plus a record | Generates the instruction file, seeds the persona and memory files, builds the preamble | A `Bot` struct with `serde` in `bot-protocol`; the folder and the preamble builder in `bot-core`; atomic writes with `tempfile`. Steps 6 and 15 |
