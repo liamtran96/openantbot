@@ -56,6 +56,8 @@ All paths are in `crates/bot-desktop`.
 - `ui/src/features/sidebar/`: the sidebar and the account menu.
 - `ui/src/features/chat/`: the header, the message list and the composer.
 - `ui/src/features/bots/`: the bot type and the avatar.
+- `ui/src/features/mascot/engine/`: a copy of the Open Bot Avatar engine
+  that will draw the ant mascot (decision D24). Nothing draws it yet.
 
 ## Not built
 

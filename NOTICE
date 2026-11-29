@@ -27,3 +27,13 @@ attaches to that path.
 - crates/bot-desktop/ui/src/features/settings/SettingsDialog.tsx adapts the
   layout of src/components/settings/SettingsWindow.tsx, SettingsNav.tsx and
   SettingsPageHeader.tsx, and of src/components/SettingsPrimitives.tsx.
+- crates/bot-desktop/ui/src/features/mascot/engine/ copies
+  packages/phone-protocol/src/open-bot-avatar/.
+
+Third-party code
+
+- crates/bot-desktop/ui/src/features/mascot/engine/ is Open Bot Avatar
+  0.4.0, commit 323ce6ab8bc6b0bc9603a418ee3d91442e4996fc,
+  https://github.com/DominikScholz/open-bot-avatar,
+  Copyright (c) 2026 Dominik Scholz, used under the MIT License. Its LICENSE
+  file is in that folder.
