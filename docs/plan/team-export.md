@@ -1,0 +1,196 @@
+# Plan: Team backups and export
+
+The proposals from the research file
+[`../research/features/team-export.md`](../research/features/team-export.md)
+(batch 15, reference commit `238f2c67e`, the version commit of v0.1.187).
+The steps, the pull requests and the order are in [`README.md`](README.md).
+The author decides each proposal. Then it becomes a decision, a pull request
+or a choice, and its text leaves this file. A path that starts with
+`crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
+`docs/comparison.md` is ours. All other paths are in the reference project.
+
+- **Steps:** none yet. The rows are in the group "no". P829 and P830 follow
+  rules that already apply to step 6 and to `AGENTS.md`. P826 extends P429,
+  and P835 adds facts to P411.
+- **State:** all open. Decide P827 (the export contract as a type) and P826
+  (one import rule) first.
+- **The main finding:** the reference keeps the export contract in comments
+  and in a schema that strips unknown fields, not in a type
+  (`server/package-export.ts:161`). An import is not one transaction
+  (`server/team-backup.ts:261-270`), and an imported bot runs at Full
+  (`packages/phone-protocol/src/approval-mode.ts:76`).
+
+## Proposals
+
+### P826 (plan, later with P429, `bot-core` module `import`). One import rule for every item and every path
+
+Each imported item (skill, routine, MCP server, connected app, grant) arrives
+off, and only a person action turns it on. An imported bot starts at Ask.
+This extends P429 from skills to all items and to the level.
+
+- **Problem in the reference:** an imported bot runs at Full access, and
+  four paths turn items on at once: the skill template route with
+  `enabled: true` (`server/routes/bot-skills.ts:44-47`), the CLI team file
+  (`server/headless/team-file.ts:229`), and skills from this computer with
+  no scan warning (`server/imported-skills.ts:351-354`). Duplicate takes the
+  settings of the New-bot template, which can be on
+  (`src/lib/bot-duplicate.ts:16-26`; P411). Commit `593fd1c5a` (v0.1.109) changed imported
+  bots from Ask to the Full default; the comment had said "every imported
+  bot starts on Ask". Release problems: "The approval model changed"
+  (changelog section 6, v0.1.109) and "The person's own engine config
+  reaches the bots" (`675fee6a4` then `4127e2990`, v0.1.113).
+- Options: (a) an imported bot starts at Ask, whatever P120 decides for a
+  new bot; (b) it follows P120. Conflict: option a differs from P120 when
+  P120 chooses Full. Recommendation: a.
+- New facts for P429: at `238f2c67e` the rule for skills from this computer
+  is `server/imported-skills.ts:351-354` (P429 cites `:303-308`). The bot
+  import that P429 cites at `server/index.ts:13409-13411` moved by a few
+  lines; recheck before the step.
+- Source: `server/package-import.ts:332-348`; `server/team-backup.ts:196-197`;
+  `packages/phone-protocol/src/approval-mode.ts:76`;
+  `docs/superpowers/plans/2026-08-31-00-control-plane-roadmap.md:51-53`;
+  record section 3.14.
+
+### P827 (decision, at the first export, `bot-protocol` module `package`). The export contract is a type
+
+The package type has no field for a credential, a transcript, a grant, an
+approval level, a model or a folder. A routine in a package has no on or off
+field. An import uses `deny_unknown_fields` semantics that report each
+dropped field to the person.
+
+- **Problem in the reference:** the contract depends on a schema that
+  strips unknown fields and on each exporter. The team exporter writes the
+  publisher's on or off state of routines (`server/package-export.ts:665`),
+  and a later step must force it off (`server/share.ts:272`). Two exporters
+  are dead code, one with no redaction (`createBotPackageExport`,
+  `server/package-export.ts:161-266`; `createLibraryPackageExport`, `:780`).
+  The format still carries `approval` and `seed.memory`
+  (`shared/package-format.ts:328-358`). Release problem: "A secret or an
+  access right in the wrong place" (v0.1.182: in a published template
+  "anything that looks like a key or token stops the publish").
+- Why: better than the reference. The compiler refuses a wrong export.
+
+### P828 (plan, only if we build a team backup, `bot-core` module `export`). A backup holds no access fields, or names them
+
+- **Problem in the reference:** the backup text says "account connections,
+  model settings and permissions are not included"
+  (`shared/team-backup.ts:13`), but the file carries `connectorTools` and
+  `toolScope` (`server/team-backup.ts:120-122`), and the import applies the
+  file's `toolScope`, `hidden` and `chiefOfStaff` (`:196-197`). A Chief
+  reaches the bots of its department, so a file gives an access right.
+  Release problem: the theme "A secret or an access right in the wrong
+  place" (6 of 6 periods). No release note names this case: partly a
+  judgment call.
+- Options: (a) no access fields in a backup; (b) the fields travel, the
+  import shows them, and a person confirms each one. Recommendation: a.
+- Note: record section 8 says the team backup itself should stay out of the
+  plan (the full workspace backup covers the move between own computers).
+
+### P829 (follows AGENTS.md, `bot-core` module `import`). An import is one transaction
+
+- **Problem in the reference:** each record is saved on its own, and a
+  compensating rollback deletes new records after an error
+  (`server/team-backup.ts:261-270`; `server/package-import.ts:506-518`). A
+  crash between two saves leaves part of a team. A rollback leaves a
+  picture from a package in the attachments store
+  (`server/index.ts:2697-2700`; `server/attachments.ts:629`). Release
+  problems, by theme: "The same work done or delivered two times, or lost"
+  (for example v0.1.108, "never append or rerun a queued send twice after
+  a crash") and "State lost at a restart or a crash" (for example
+  v0.1.165). No release note names the import case, so P829 is partly a
+  judgment call.
+- Why: our rule already says that a state change writes its rows and
+  events in one transaction. No new decision: a test that kills the import
+  at each step and finds no new row.
+
+### P830 (new facts for changelog section 7, step 6, `bot-core`). Four more files for the typed load and save
+
+- **Problem in the reference:** `<data>/share/templates.json`
+  (`server/share.ts:293-306`), `share/team-library.json`
+  (`server/team-templates.ts:44-51`, `:88`, `:113`), the skill choices of
+  each bot (`server/imported-skills.ts:80-90`, `:449`) and the index of
+  skills from this computer (`:63-72`, `:309-340`) count as empty after a
+  failed read, and the next save loses every other entry. Release problem:
+  "A file written over after a failed read" (v0.1.103, v0.1.107,
+  v0.1.151).
+- Why: follows our existing answer. Add these cases to its test.
+
+### P831 (plan, with P832 or templates, `bot-cli`). A CLI team file grants nothing by itself
+
+Only if we build a CLI team file. An approval level, Auto on this computer
+or a Chief scope from the file needs a flag on the command line. A skill
+from the file arrives off. `team export` writes with mode 0600 and refuses
+to write over a file without `--force`.
+
+- **Problem in the reference:** `team apply` sets the level for all
+  threads, `acknowledgeLocalAuto` and `acknowledgePeerScope` from the file
+  with no prompt (`server/headless/team-apply.ts:74-90`, `:282`), and its
+  skills are on (`server/headless/team-file.ts:229`). `team export` writes
+  the level and the folder with the default mode and writes over the file
+  (`team-apply.ts:433-447`, `:454`, `:484`). Release problems: "A secret or
+  an access right in the wrong place"; "A file written over after a failed
+  read" applies only in part (no read fails first). The theme has
+  examples in v0.1.178 ("Automations stay within the accounts each bot may
+  use") and v0.1.181, but no release note names the team file. Partly a
+  judgment call: it is the owner's own file.
+
+### P832 (decision, with the first export, `bot-desktop` and `bot-cli`). One shareable export from the start
+
+The template folder is the only shareable export. No "legacy" route. A
+test keeps the feature page equal to the code (P121).
+
+- **Problem in the reference:** it built a team package export, a library
+  export, a preset export and a backup export, then removed three in one
+  commit (`05948b876`, v0.1.166). Three documents and one UI text still
+  describe the removed paths (`docs/verification/team-backups.md:84-103`,
+  `docs/presets.md:93-97`, `src/locales/en.json:6640`). Release problem:
+  "A feature added, then removed or reversed".
+
+### P833 (choice, judgment call, with templates). Ask before a second import of the same file
+
+Keep "only adds". Store the digest of each imported file, and the window
+asks "You added this file on <date>. Add another copy?".
+
+- **Problem in the reference:** a second import adds a full second copy
+  with no question (`server/team-backup.test.ts:367-368`;
+  `server/package-import.test.ts:151-161`). No release problem names it:
+  a judgment call. The author can keep the reference.
+
+### P834 (choice, judgment call, with templates, `bot-core` redaction module). Side files get the same scrub
+
+- **Problem in the reference:** the scrub of names, email addresses, phone
+  numbers and home paths skips the side files of a skill
+  (`shared/publish-scrub.ts:235`). A download, a Team Cloud library and the
+  person's own repository keep them (`server/share.ts:277-283`). The
+  release problem (v0.1.182) is about keys, and keys in side files are
+  already refused (`shared/skill-files.ts:63-70`). So this is a judgment
+  call.
+
+### P835 (new facts for P411, `bot-desktop` and `bot-core`). Duplicate
+
+- The menu items are now `src/components/SidebarBotMenu.tsx:347` and
+  `:464-466`; the bot panel has Duplicate too
+  (`src/components/bot-panel/bot-actions.ts:31`).
+- No guard against a second request, unlike `newBot`
+  (`src/state/store.tsx:2483-2495` compared with `:2497-2517`).
+- Each copy is "<name> copy", with no unique name step
+  (`src/lib/bot-duplicate.ts:31`).
+- A team User sends `{}`, so the copy takes the template's restrictions,
+  not the source's (`:17`).
+
+## Corrections to earlier files (not proposals)
+
+- `docs/comparison.md:222`: a package is a JSON document, and a template is
+  a folder whose `bot.md` or `team.md` holds the package as YAML front
+  matter (`shared/package-format.ts:441-482`; `shared/share-folder.ts:1-6`).
+- `docs/research/features/bot-profile.md` 3.11: the new line numbers above.
+- `docs/research/features/onboarding.md`: the wiring is at
+  `server/index.ts:12224`; the result texts are at
+  `src/locales/en.json:3811-3812`; the file modes on Windows are 0600.
+- `docs/research/reference-features.md`: rows 164, 165, 166, 168 and 319 are
+  done in `features/team-export.md`. Rows 323 (`team-sharing.md`) and the
+  `team apply` and `team export` parts of 370 (`headless-cli.md`) are
+  mostly covered by the same file.
+- `docs/research/changelog.md` section 8 has "team import only adds" at
+  v0.1.25. The commit found here (`a6c2b7a31`) is first in v0.1.55. Check
+  which is correct.
