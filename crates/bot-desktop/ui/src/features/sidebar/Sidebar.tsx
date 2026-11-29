@@ -121,7 +121,7 @@ function BotRow({ bot, isSelected, onSelect, children }: BotRowProps) {
         onClick={() => onSelect(bot.id)}
         {...stylex.props(styles.botButton)}
       >
-        <BotAvatar bot={bot} size={36} />
+        <BotAvatar bot={bot} size={36} label="" />
         <span {...stylex.props(styles.text)}>
           <span {...stylex.props(styles.nameLine)}>
             <span {...stylex.props(styles.name)}>{bot.name}</span>

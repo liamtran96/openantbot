@@ -29,6 +29,15 @@ asked.
 - **How:** Prepare the branch and the code-to-type file. Wait until the
   author says the code is typed. Then review it against the file and run the
   checks. Report an error for the author to correct. Do not correct it.
+- **Exception: the mascot and the avatar (2026-11-29):** the agent writes
+  the code of the mascot and avatar feature (`docs/plan/mascot.md`,
+  `docs/plan/avatars.md`), with no code-to-type file. The rule above stays
+  for all other work.
+  - **Why:** the author said: "please first implement the mascot and the
+    avatar for our app i dont want to type it you do it for me". Asked how
+    far that goes, the author chose "Mascot and avatar only".
+  - **How:** explain each change while you build it, one small pull request
+    at a time.
 - **The order of the work (2026-11-23):** analyze a feature, then the author
   decides the proposals, then update `docs/plan/`, `docs/decisions.md` and
   `docs/code/`. Before the author types a step, check the code file against
