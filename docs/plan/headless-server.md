@@ -1,0 +1,353 @@
+# Plan: The server with no desktop
+
+The proposals from the research file
+[`../research/features/headless-server.md`](../research/features/headless-server.md)
+(batch 15, reference commit `238f2c67e`, the version commit of v0.1.187).
+The steps, the pull requests and the order are in [`README.md`](README.md).
+The author decides each proposal. Then it becomes a decision, a pull request
+or a choice, and its text leaves this file. A path that starts with
+`crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
+`docs/comparison.md` is ours. All other paths are in the reference project.
+
+- **Steps:** step 7 for P837 and P838. The rest waits on P836, a decision
+  of scope: the plan has no server with no desktop.
+- **State:** all open. Decide P836 first. P837 applies to step 7 whatever
+  P836 decides.
+- **The main finding:** only SIGINT and SIGTERM stop the reference server
+  cleanly (`server/index.ts:15209`). A self-hosted server trusts a loopback
+  caller as the owner (`server/request-auth.ts:117-120`), and the machine
+  roster was never built.
+
+## Order of importance
+
+1. P837 (step 7, PR 7.3): stop on every signal that ends the session.
+2. New facts for P87 and P90 (step 7): one shutdown state for a stop and a
+   fatal error.
+3. P836 (decision, D10 note): the scope of a server with no desktop.
+4. New facts for P668 and P660: the restart defect of `serve` and the
+   service that restarts after every exit.
+5. P838 (step 7 for the process exit): one exit status type.
+6. P839: a safe service file (only if `bot-cli` gets a service).
+7. P840: a saved sign-in that fails closed (with a CLI client).
+8. P843: a team file cannot grant what the window asks to confirm.
+9. P844: an export writes only inside its folder.
+10. P842: a CI step that runs again does not send again.
+11. P841: every wait of the CLI has a limit.
+12. P845: a stable id for each installation (judgment call).
+13. The other new facts: P661, P86, P99, P101, P94, P632, P514, P66, P68.
+
+## Proposals P836 to P845
+
+Each proposal that is better than the reference starts with "Problem in
+the reference". A proposal that answers no release problem says so: it is
+a judgment call, and the author can keep the reference.
+
+**P836 (decision, no step). Record the scope of a server with no desktop in
+D10.**
+
+- Kind: a decision of scope. It follows the reference where we build.
+- What: add a note to D10. A server with no desktop (`serve`, the service
+  files, the CLI client, the machine roster) is not in the plan. When a
+  decision adds it, the work starts from this file and from P839 to P845,
+  P668 and P101.
+- Why: the plan has no HTTP server (`docs/plan/README.md:407-408`), and
+  every verb of the CLI client needs one
+  (`server/headless/client.ts:67-123`). The machine roster of the
+  reference was never built (section 3.21).
+
+**P837 (step 7, PR 7.3, with P87). Stop on every signal that ends the
+session, and let a second signal make the stop short.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** only SIGINT and SIGTERM have a handler
+  (`server/index.ts:15209`). When the terminal of `serve` closes, SIGHUP
+  ends the server at once. No stop job runs. The deferred saves of the last
+  second are lost (`server/save-batch.ts:87-95`). The engines keep running
+  until the next start sweeps them. On Windows that sweep is off
+  (`server/engine-records.ts:1-10`). A second signal is ignored
+  (`server/graceful-shutdown.ts:21`). The release problems: "State lost at
+  a restart or a crash" (v0.1.74, v0.1.165) and "Process control on
+  Windows" (v0.1.140).
+- What:
+  1. `bot-cli`: handle SIGINT, SIGTERM and SIGHUP on Unix, and Ctrl+C,
+     Ctrl+Break and the console close on Windows (`tokio::signal`).
+  2. `bot-desktop`: run the same stop on the exit of the Tauri app and on
+     the end of the session of the system.
+  3. A second signal skips the waits for engines and goes straight to the
+     flush of the stores and the release of the lease.
+- Changes: PR 7.3 (the stop of the root), with P87.
+
+**P838 (step 7 for the process exit, later for the CLI). One exit status
+type with one meaning for each code.**
+
+- Kind: a judgment call. No release problem matches. The author can keep
+  the reference.
+- What the reference does: the server uses 0, 1, 70 and 75
+  (`server/restart.ts:2-5`). The CLI uses 0 to 8 and 130. Four numbers
+  have two meanings each (`server/headless/args.ts:6-23`):
+  - 4 is a time-out, and a missing sign-in.
+  - 5 is not reachable, and not allowed.
+  - 6 is a change, and a conflict.
+  - 7 is not found, and a missing host part.
+
+  A script cannot tell them apart.
+- What: one `enum ExitStatus` in `bot-core` with a fixed code for each
+  value, and a test that no two values share a code. The JSON error of the
+  CLI also carries a `kind` text.
+- Why: less to guess for a script, and the compiler refuses a code with no
+  meaning.
+
+**P839 (later, only if `bot-cli` gets a service, with P668). A service file
+that is safe to install as root.**
+
+- Kind: better than the reference.
+- **Problem in the reference:**
+  - The service runs with owner trust, because the unit sets no
+    `OMB_LOOPBACK_TRUST` and the default is `owner`
+    (`server/service-unit.ts:36-64`, `server/request-auth.ts:119`). Each
+    bot's shell on that machine is then the owner.
+  - The draft is written with mode 0644 and no atomic write into the data
+    folder (`server/service-cli.ts:90-92`). A bot can write to that folder.
+    The person then copies the draft into `/etc/systemd/system` as root
+    (`server/service-unit.ts:124`). This is an inference. The reference
+    writes the same kind of risk for its update request
+    (`server/server-update.ts:5-9`).
+  - Only `ExecStart` is quoted. Other values are raw, so a new line can
+    add a line to the unit (`server/service-unit.ts:23-26`, `:40-49`).
+  - Nothing tells the person that the unit points at a path that is gone
+    (section 3.9, step 11).
+  - The release problem: "A secret or an access right in the wrong place"
+    ("Web pages no longer get owner access", v0.1.113, and v0.1.181).
+- What:
+  1. One renderer for each file kind. It quotes every value, refuses a
+     line break and a NUL, and has golden tests.
+  2. It writes the draft with a temporary file, a rename and mode 0600, in
+     a folder that no bot can write.
+  3. The unit sets `service` trust, or the server refuses `owner` trust
+     when it finds a service manager.
+  4. A `service status` command reads the installed file back and says
+     when it is stale.
+  5. Under `sudo`, use `SUDO_USER` or refuse (`server/service-unit.ts:316-322`).
+- New fact for P668 (one restart policy): `Restart=always` and
+  `KeepAlive=true` also start the server again after exit 0, 1 and 2, and
+  the unit adds no start limit (section 3.10). If the defaults of systemd
+  and launchd end the loop is not verified (section 9, item 2).
+
+**P840 (later, with a CLI client). A saved sign-in goes only to a server that
+proves the same identity.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** the client compares the environment id of
+  the server before it sends a saved token. When that read fails, it sends
+  the token all the same (`server/headless/client.ts:116-117`). The helper
+  of the older commands refuses in the same case
+  (`server/headless/saved-servers.ts:172-191`). Another program that takes
+  the port and fails the read gets the token. Also, on Linux and Windows
+  the token is a file, and on Windows the file gets no owner-only mode
+  (`server/headless/saved-servers.ts:85`, `:162`). The release problem: "A
+  secret or an access right in the wrong place" (v0.1.113, v0.1.181).
+- What:
+  1. One rule for both paths, and it fails closed.
+  2. The token goes to the keychain of each system (the `keyring` crate:
+     Keychain, Credential Manager, Secret Service). A 0600 file is only a
+     fallback, and the CLI tells the person when it uses it.
+  3. A token file is written with a temporary file, no link following and
+     a rename.
+  4. `token create` revokes the new token when its file cannot be written
+     (`server/headless/token.ts:20-50`).
+
+**P841 (later, with a CLI client). Every wait of the CLI has a limit.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** `events` connects again for ever on any
+  error that is not 4xx (`server/headless/events.ts:89-122`). A stream of
+  `raw()` has no time limit (`server/headless/client.ts:139`). `computers
+  start` has no limit (`server/headless/fleet.ts:313-316`). Ctrl+C is not
+  caught during `login` (`server/headless/main.ts:222-229`). After a
+  restart of the server, `events` does not say that frames were lost. The
+  release problem: "A turn or a wait that does not end" (v0.1.123,
+  v0.1.186).
+- What: one HTTP client with a limit for each request and an idle limit
+  for a stream. `events` stops after a time with no answer and says so,
+  and it warns on `resumed: false`. Every verb that waits handles Ctrl+C
+  and SIGTERM.
+
+**P842 (later, with a CLI client). A CI step that runs again does not send
+again.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** with no `--send-id`, `send` and `run` make
+  a new random id at each call (`server/headless/context.ts:134`). A CI
+  step that runs again sends the message again, and `run` also opens a new
+  conversation each time (`server/headless/run.ts:173`). The server can
+  find a repeated send, but only by its id
+  (`server/index.ts:7105-7140`). The release problem: "The same work done
+  or delivered two times" (v0.1.108, v0.1.182).
+- What: in a script (no terminal), `run` and `send` need `--send-id`, or
+  make it from a key that the caller gives (for example the job name of
+  CI). The id also names the conversation, so a second run finds the
+  first.
+
+**P843 (later, with a team file). A team file cannot grant what the window
+asks a person to confirm.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** `team apply` sends `acknowledgeLocalAuto:
+  true` itself for a bot on Auto on this computer
+  (`server/headless/team-apply.ts:85-88`), and the server says that only
+  the warning dialog sends it (`server/routes/bot-patch.ts:589-590`).
+  Skills from the file are on by default (`server/headless/team-file.ts:229`),
+  and an import through the server lands off for a review
+  (`server/routes/bot-skills.ts:33`). `--prune` deletes with no rule for an
+  explicit server (`server/headless/team-apply.ts:316-331`). A shared team
+  file can so give a bot the real session of the person. The release
+  problem: "A secret or an access right in the wrong place" (v0.1.178,
+  "Automations stay within the accounts each bot may use", and v0.1.181).
+- What: each of the three needs its own flag on the command line
+  (for example `--allow-local-auto`, `--enable-skills`), and `--prune`
+  follows the rule of the other verbs that delete.
+
+**P844 (later, with `export`). An export writes only inside its folder.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** the CLI makes the names of file links
+  safe (`server/headless/export.ts:33-40`). But the folder name uses the
+  thread id, and a screen capture name uses the message id. Both come from
+  the server, with no check (`server/headless/export.ts:210`, `:247`). A hostile server
+  can then write outside the folder. A crash leaves files with no
+  manifest, so `--force` cannot remove them. The release problem is "A
+  secret or an access right in the wrong place". In v0.1.182, a saved file
+  step "can no longer write through a link out of the conversation's
+  folder".
+- What:
+  1. Check each id against `[A-Za-z0-9_-]+` before it goes in a path.
+  2. Create each file with `create_new` and no link following.
+  3. Write to a temporary folder, and rename it at the end.
+
+**P845 (later, if we list installations). Each installation gets a stable
+id that it keeps.**
+
+- Kind: a judgment call. No release problem matches. The reference built
+  no roster.
+- What the reference has: the Devices page merges rows by their name
+  (`src/lib/devices.ts:121-124`, `:258-280`). Two computers with one name
+  can merge, and a rename splits one computer into two rows. The plan
+  wanted a name from the host name (plan `:149`).
+- What: when we list installations, the data folder makes a random id at
+  its first start and keeps it. The roster keys rows by that id, and the
+  name is only a label. A row shows "online", "stale" or "unreachable" by
+  the time of its last answer, as the plan said (plan `:176`).
+
+## New facts for open proposals
+
+- **P668 (one restart policy, `desktop-shell.md`):** the files confirm
+  part of it, and it is wider. The service restarts after every exit, 0, 1
+  and 2 too, and the unit adds no start limit (section 3.10). If the
+  defaults of systemd and launchd end the loop is not verified (section 9,
+  item 2). The "Problem in the reference" line of P668 must keep that
+  limit. Also, `serveUntilStopped` passes no stop flag. So `serve`
+  starts the server again after a stop that took more than 10 s, or that
+  ended in a fatal error (section 3.8, `server/cli.ts:901`, `:779`, `:794`). A
+  Rust policy whose input type carries "a stop was asked" makes that case
+  impossible to write. Exit 132 (SIGILL) is missing from the crash codes
+  (`server/restart.ts:14`).
+- **P660 (how the core recovers):** the desktop supervisor ignores the
+  exit code, and `server/restart.ts` uses it. If we choose option b, one
+  typed policy serves the desktop and `bot-cli`.
+- **P87 (one shutdown):** a fatal error during the graceful stop takes the
+  fatal path and can exit before `finish` (section 3.7,
+  `server/crash-guard.ts:98`, `server/index.ts:15210`). Our stop needs one
+  state that the signal handler and the panic path share, with a reason
+  value. Also: the stop jobs start in order and then run together
+  (`server/graceful-shutdown.ts:29`), and the main HTTP server is not in
+  the list.
+- **P90 (catch a panic of a turn task):** the fatal path of the reference
+  flushes nothing from memory (`server/index.ts:15210`). Our panic outside
+  a turn should still flush the stores before the exit.
+- **P661 (a bounded start):** the data doctor of the reference runs before
+  the listener (`server/index.ts:669`, `:15075`), so the ready wait counts
+  it. `serve` accepts a ready answer only with the process id of its own
+  child (`server/cli.ts:270-275`).
+- **P86 (the lease):** when `serve` is killed alone, its child keeps the
+  lease and the port, and the next `serve` refuses (section 3.4, step 5).
+  The container launcher removes a lease of its own earlier run
+  (`server/server-launcher.ts:65-70`).
+- **P99 and P101 (loopback trust):** the generated service runs with
+  owner trust (section 3.10, step 4). The bot shell is found only from
+  environment markers (`server/headless/bot-shell.ts:8-12`), and the file
+  says that it is not a security boundary.
+- **P94 (updater rules):** the update of a server never asks for exit 75.
+  The host replaces the container, with a gap of 5 minutes and a cap of 2
+  hours (section 3.12).
+- **P632 (the terminal wizard):** `setup` has no form with no terminal.
+  It skips the "already running" check, so it ends in a raw lease error
+  (section 3.3, steps 2 and 4).
+- **P514 (the doctor):** the start doctor runs one time for each version.
+  The list of private files misses the `-wal` and `-shm` files of the
+  message database (section 3.20).
+- **P66 and P68 (process trees):** `serve` stops only its direct child
+  (`server/cli.ts:793-794`). The engines lead their own sessions and live
+  on after a SIGKILL of the server (`server/engine-records.ts:1-10`).
+
+## Proposed changes to `docs/plan/README.md` and `docs/decisions.md`
+
+, and the
+author decides. None of these files was changed.
+
+1. **`docs/plan/README.md:360`, the "Proposals:" line of step 7.** Add P837
+   (stop on SIGHUP, Ctrl+Break and the console close, and a second signal
+   makes the stop short). Reference: `server/index.ts:15209`,
+   `server/graceful-shutdown.ts:21`, `server/save-batch.ts:87-95`.
+2. **`docs/plan/README.md:360`, the same line.** Add P838 (one exit status
+   type) for the exit of the desktop process. Reference:
+   `server/restart.ts:2-5`, `server/headless/args.ts:6-23`.
+3. **`docs/decisions.md`, D10 (`:218-256`), after the line "A server that a
+   person hosts on a remote machine is not planned now" (`:231`).** Add P836:
+   a server with no desktop (`serve`, service files, CLI client, machine
+   roster) is not planned. When a decision adds it, the work starts from
+   `docs/research/features/headless-server.md`, P839 to P845, P668 and P101.
+   Reference: `server/headless/client.ts:67-123` (every verb needs an HTTP
+   server), `docs/superpowers/plans/2026-08-31-05-headless-harness.md:170-181`
+   (the roster that was never built).
+4. **`docs/plan/README.md:431-447`, the table "The problems of the
+   reference, and the proposals".**
+   - Row "State lost at a restart" (`:439`): add P837. Reference:
+     `server/index.ts:15209`.
+   - Row "Process control on Windows" (`:433`): add P837. Reference:
+     `server/engine-records.ts:1-10`.
+   - Row "A secret in the wrong place" (`:435`): add P839, P840, P843, P844.
+     References: `server/request-auth.ts:119`,
+     `server/headless/client.ts:116-117`,
+     `server/headless/team-apply.ts:85-88`,
+     `server/headless/export.ts:210`, `:247`.
+   - Row "A turn or a wait that does not end" (`:431`): add P841. Reference:
+     `server/headless/events.ts:89-122`.
+   - Row "The same work done two times, or lost" (`:432`): add P842.
+     Reference: `server/headless/context.ts:134`.
+5. **`docs/plan/README.md:449-458`, the paragraph of judgment calls.** Add
+   P838 (`server/headless/args.ts:6-23`) and P845 (`src/lib/devices.ts:121-124`).
+   Add P836 as a decision of scope.
+6. **`docs/plan/README.md:47-114`, the "Open proposals" table.** Add a row
+   for `headless-server.md`, with its proposals and the steps "7, D10,
+   later". Also add a sentence to `:41` for the reference commit
+   `238f2c67e`.
+7. **`docs/plan/README.md:412`, "Gaps that have no step".** Add: the server
+   with no desktop has no step. P839 to P845 wait for the decision of P836.
+
+Outside these two files (the main session writes them with the plan of this
+feature):
+
+- `docs/plan/desktop-shell.md`, P668: the new fact (restarts after exit 0, 1
+  and 2, and `serve` restarts after a stop). Keep "not verified" for the
+  defaults of systemd and launchd. Reference: `server/service-unit.ts:52-53`,
+  `:97-98`, `server/cli.ts:901`, `:779`, `:794`.
+- `docs/plan/desktop-shell.md`, P660 and P661, `docs/plan/composition-root.md`,
+  P86, P87, P90 and P94, `docs/plan/security-model.md`, P99 and P101,
+  `docs/plan/onboarding.md`, P632, `docs/plan/engines-and-accounts.md`,
+  P514, `docs/plan/engine-process-lifecycle.md`, P66 and P68: the new facts
+  of section 8.4 of the research file.
+- Corrections to earlier research files (the main session decides):
+  `engines-and-accounts.md:1200` (a 403 is exit 4 or 5),
+  `security-model.md` (`server/request-auth.ts:649-650`, `:755-756`,
+  `server/index.ts:758-769`, and the client rule `server/headless/client.ts:110-131`),
+  `bot-profile.md` (`server/index.ts:7721`, not `:7713`).
