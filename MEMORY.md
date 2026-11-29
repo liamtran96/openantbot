@@ -431,7 +431,7 @@ compare it with the reference before you report the change.
 - **How:** Read the reference first: the screenshots from the author, and
   `DESIGN.md`, `src/components/Sidebar*.tsx` and `src/components/settings/`
   of the reference project. Capture only the window with the title
-  `openantbot`. "Like the reference" means plain flat panes, a grey
+  `OpenAntBot`. "Like the reference" means plain flat panes, a grey
   sidebar and a white chat. "Just the layout" means no new controls.
 
 ### Do not use a browser to check the desktop UI (2026-11-20)
