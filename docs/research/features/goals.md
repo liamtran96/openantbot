@@ -15,6 +15,12 @@ and the decision types) and `bot-desktop` (the card and the composer).
   its release note exists now. The citations in that section and in each
   corrected statement are at `e1cc6a290`. All other parts and citations
   were read at `fcce0b6de`, and their line numbers can be old.
+- **Update of 2026-11-29:** this file is correct for the changes in the
+  section "Changes up to `238f2c67e` (v0.1.187)" at commit `238f2c67e`
+  (2026-11-29, the version commit of v0.1.187). v0.1.187 has no tag and no
+  release. The newest release is v0.1.186. The citations in that section,
+  and each citation with "at `238f2c67e`", are at `238f2c67e`. A statement
+  that this update corrected has the note "(changed in v0.1.187)".
 - **Method:** eight readers read eight groups of files, each completely or
   in recorded ranges. The lead then read the key code again (section 2.9).
 - **Names:** "the reference project" is the other project. Paths are
@@ -163,6 +169,96 @@ when its reply is malformed." (`announcements/releases.json:87`).
 3. The tests (`server/routes/bot-messages.test.ts:673-788`) cover plain
    sends only. No test sends `mode: "goal"` with `answer: "never"`.
 
+## Changes up to `238f2c67e` (v0.1.187)
+
+One reader read the commits from `e1cc6a290` to `238f2c67e` that change a
+file that this document cites (16 commits), and checked each line of
+`server/index.ts` that this file cites at `e1cc6a290`. Paths are in the
+reference project, and the lines are at `238f2c67e`. No commit of this
+range is in a release, so the Tag column says "after v0.1.186". No commit
+subject names a goal. The goal files did not change:
+`git diff e1cc6a290 238f2c67e` is empty for `server/group-goal-run.ts`,
+`server/host/goal-*.ts`, `server/host/one-on-one-goals.ts`,
+`packages/phone-protocol/src/group-goal-run.ts`,
+`server/routes/bot-messages.ts`, `server/routes/channels.ts`,
+`server/store.ts`, `src/components/GoalRunCard.tsx` and the goal tests.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A one-on-one goal step that starts a new engine session after a compaction gets the line "[Continue the pending work in this conversation ...]" after its lead prompt, and a replayed history starts with the preamble of a compacted conversation. Before, a replayed history began with the preamble of a bot switch, and the step text had no added line. Only the first turn after each compaction gets this. No goal test covers it | `1eeba78a5` | after v0.1.186 | `server/turn-context.ts:16`, `:39-42`, `:74-75`, `:80`, `:84`; `server/index.ts:7737`, `:8362`; `server/host/one-on-one-goals.ts:119-127`; `server/resume-plan.ts:20` | 3.8 (item 4) |
+| The composer has two new thread commands, `/compact` and `/context`. The slash-command type now has them next to `goal`. The parse of `/goal` did not change | `e975031fd` | after v0.1.186 | `src/lib/composer-commands.ts:3-6`, `:45-48`, `:50-53`, `:55-58` | 3.1 |
+| Lines of `server/index.ts` moved (15,217 to 15,210 lines). No goal code of the host changed | `197d6e589`, `70b62c8c4`, `ed020447b`, `d781994b3`, `ef128bc16`, `1eeba78a5`, `41d5e8626`, `4a6da7d49`, `c0e06e60e` | after v0.1.186 | `server/index.ts:4157`, `:4164-4187`, `:4208`, `:8787-8810`, `:9542-9546`, `:10457-10539` | 2.9, 3.8, 3.11, 8, 9 |
+| The room Stop of the composer moved by 2 lines | `e975031fd` | after v0.1.186 | `src/components/Composer.tsx:445-447` | 2.9, 5.2 |
+
+Checked, with no change of a goal fact:
+
+- `ef128bc16` gives the pictures of a card continuation and of a
+  coordination reminder to the engine of a room member as native images
+  (`server/index.ts:9639`, `:9977-9980`). A room goal step gives only
+  `systemInstructions` (`server/index.ts:10506`), with no card
+  continuation, so a goal step does not get this.
+- `16eabc3ac`, `e910fe3eb` and `35f3b0755` change the crossed-wait
+  refusal of `server/runtime-coordinator.ts`. A goal step is a root with
+  `goalRunId`, and these commits do not change how the runtime treats
+  `goalRunId`. The subject belongs to
+  [`assignment-runtime.md`](assignment-runtime.md).
+- `41d5e8626` adds `waitSetBy` to the run of a wait in
+  `server/routines.ts`. The lines of that file did not move. The subject
+  belongs to [`automations.md`](automations.md).
+- `4a6da7d49` lets a Chief of Staff change the shared bots of its
+  departments (`canManageSetup`, `server/index.ts:9068`).
+- `70b62c8c4` adds a skills index of a project on a Local VM to the prompt
+  of a room member turn (`server/index.ts:10037-10038`). A room goal step
+  uses that turn, but the goal text did not change.
+- `ed020447b` makes a scheduled direct turn wait for its Local VM
+  (`server/index.ts:7896-7898`). A one-on-one goal step is not a scheduled
+  turn.
+- `197d6e589`, `c0e06e60e` and `d781994b3` change the VPS computer proxy,
+  and `c92fe0490`, `b01e838f0` and `2cf09aa76` change
+  `src/locales/en.json` outside the goal texts.
+
+### A goal step after a compaction
+
+A **compaction** (the reference says *fold*) replaces the old part of a
+conversation with a summary. The next turn starts a new engine session.
+
+1. `resumePlan` sets `contextReset` when the conversation has a compaction
+   that the task did not apply yet (`server/resume-plan.ts:20`). The turn
+   then stores the compaction as applied (`server/index.ts:8362`), so only
+   the first turn after each compaction meets this condition. A compaction
+   can come before a goal (the new command `/compact`, then `/goal`) or
+   between two steps of a goal.
+2. `beginTurn` sets `continuingAfterFold` when `contextReset` is true and
+   the turn is a card continuation or has no text
+   (`server/index.ts:7737`).
+3. A one-on-one goal step calls `startTurn` with the lead prompt as its
+   text and `cardContinuation: true` (`server/host/one-on-one-goals.ts:119-127`).
+   For a card continuation, the user line of the turn is an unstored
+   message with that text (`server/index.ts:7562-7564`), and it goes into
+   the turn text (`:7722`).
+   So a goal step after a compaction meets this condition.
+4. `buildTurnContext` adds `FOLD_CONTINUATION` after the text: "[Continue
+   the pending work in this conversation using the earlier context and any
+   new results. Follow the user's standing instructions and respond in
+   their language.]" (`server/turn-context.ts:41-42`, `:74-75`).
+5. When the engine does not replay the history natively, the turn text
+   starts with `FOLD_PREAMBLE` and ends with "[Current continuation:]" and
+   the text (`:39-40`, `:76-87`). Before `1eeba78a5`, it started with the
+   preamble of a bot switch, "[You are joining this conversation
+   mid-thread (the user switched this bot over to you)...]" (`:34-35`).
+6. The line comes after the goal prompt, so the last instruction that the
+   lead reads is not the one that asks for the control envelope. The goal
+   prompt ends with the rules of the envelope
+   (`server/group-goal-run.ts:226-232`). Whether
+   this changes the count of replies with no envelope is not known (section
+   9).
+7. A room goal step does not go through `beginTurn`. It runs
+   `runClaimedGroupMemberTurn` (`server/index.ts:10493-10524`), so this
+   change does not apply to it.
+8. Tests: `server/turn-context.test.ts` and
+   `server/check-backs.e2e.test.ts` cover a check-back. No goal test covers
+   a compaction during a goal.
+
 ## 2. Files read completely
 
 ### 2.1 The loop and the wire types (reader goal-run-core)
@@ -281,10 +377,10 @@ The reader also read the commit messages and `git show --stat` of
 | One-on-one: `turnCount` goes up only after `startTurn` resolves | `server/host/one-on-one-goals.ts:146` | agrees |
 | One goal for each chat, refusal 409 | `server/host/one-on-one-goals.ts:171-173` | agrees |
 | The `finally` ends a card that is still working as `failed` | `server/host/one-on-one-goals.ts:202-207` | agrees |
-| Room step: after a lost claim race, a bot that is busy again gets a new wait with a new 30-minute timer. The step has no total deadline | `server/index.ts:10467-10527`, `:4154-4171`, `:9537-9541` | agrees. This is a new finding (section 8, P538) |
-| The room composer's Stop ends a room goal | `src/components/Composer.tsx:443-445`, `server/index.ts:4370-4391` | agrees |
+| Room step: after a lost claim race, a bot that is busy again gets a new wait with a new 30-minute timer. The step has no total deadline | `server/index.ts:10470-10538`, `:4164-4187`, `:9542-9546` at `238f2c67e` (changed in v0.1.187) | agrees. This is a new finding (section 8, P538) |
+| The room composer's Stop ends a room goal | `src/components/Composer.tsx:445-447` at `238f2c67e` (changed in v0.1.187), `server/index.ts:4370-4391` | agrees |
 | A restart rerun of a goal step is refused | `server/index.ts:3776-3778`, `:3790-3792` | agrees |
-| At start, each `working` card is closed. A routine run result wins | `server/store.ts:892-933`, `server/index.ts:8790-8813` at `e1cc6a290` | agrees |
+| At start, each `working` card is closed. A routine run result wins | `server/store.ts:892-933`, `server/index.ts:8787-8810` at `238f2c67e` (changed in v0.1.187) | agrees |
 | `finish` of a card runs once, and settles the routine run before the card | `server/host/goal-cards.ts:94-110` | agrees |
 | A room goal run never adds `turn.completed` cost to its routine run | `server/routines.ts:1262-1269`, `:1289` | agrees |
 | `finishGoalRun` saves with `saveLater`, not at once | `server/routines.ts:1335-1366`, `failRun` at `:1382-1385` | agrees |
@@ -302,7 +398,9 @@ The reader also read the commit messages and `git show --stat` of
    (`src/lib/composer-commands.ts:45-48`). The rest of the text is the goal.
 2. When the person picks `/goal` from the command menu, the composer stays
    empty and changes its mode to goal: "/goal only flips the composer's
-   mode" (`src/lib/composer-commands.ts:56-58`).
+   mode" (`src/lib/composer-commands.ts:55-58` at `238f2c67e`) (changed in v0.1.187). The
+   command menu now also has the thread commands `/compact` and `/context`
+   (`src/lib/composer-commands.ts:3-6` at `238f2c67e`, commit `e975031fd`) (changed in v0.1.187).
 3. A room uses the help text "Keep a team working until the goal is
    complete". A one-on-one chat uses "Keep this bot working until the goal
    is complete" (`src/locales/en.json:3090-3091`). The switch is "Finish
@@ -567,7 +665,11 @@ escaped tag ended the run `blocked`.
 3. `timed_out` gives the outcome `busy` with "<name> stayed busy for N
    minute(s)" (`:100-104`, `:112`).
 4. It opens a lead turn guard and calls `startTurn` with
-   `cardContinuation: true` and `goalRunId` (`:115-127`).
+   `cardContinuation: true` and `goalRunId` (`:115-127`). After a
+   compaction, the step text gets the line "[Continue the pending work in
+   this conversation ...]" after the lead prompt (`server/index.ts:7737`,
+   `server/turn-context.ts:74-75` at `238f2c67e`, commit `1eeba78a5`) (changed in v0.1.187).
+   See "A goal step after a compaction".
 5. If `startTurn` refuses with `thread_busy` or `thread_limit`, it waits
    250 ms and tries again, within the same deadline (`:131-137`). Commit
    `7eaaac9c7` (#3967) added this limit. Before, the retry had no deadline
@@ -580,25 +682,28 @@ escaped tag ended the run `blocked`.
 8. It waits for the turn to settle. The outcome is `stalled`, `settled` or
    `provider_failed`. The reply text is the lead's buffer (`:149-157`).
 
-**A room step** (`server/index.ts:10454-10536`):
+**A room step** (`server/index.ts:10457-10539` at `238f2c67e`) (changed in v0.1.187):
 
 1. `waitForGroupMemberBot` claims the member, or waits up to 30 minutes for
    it. The claim is "One synchronous step, so threads woken by the same
-   release cannot all read the member as free" (`:4142-4147`). A last check
-   "Close[s] the read→subscribe race" (`:4192`).
+   release cannot all read the member as free" (`:4157` at `238f2c67e`). A last check
+   "Close[s] the read→subscribe race" (`:4208` at `238f2c67e`) (changed in v0.1.187).
 2. While it waits, the card says "<name> is finishing another conversation.
-   This goal will continue when they are available." (`:10467-10470`,
-   `:4156`).
+   This goal will continue when they are available." (`:10471-10473`,
+   `:4172` at `238f2c67e`) (changed in v0.1.187).
 3. `timed_out` gives `busy` with "<name> stayed busy in another conversation
-   for N minute(s)" (`:10476-10484`).
+   for N minute(s)" (`:10478-10486` at `238f2c67e`) (changed in v0.1.187).
 4. `runGroupMemberTurn` runs the turn with `goalRunId`. `onClaimed` adds one
-   to `turnCount` (`:10490-10519`).
-5. "Busy here is a lost claim race, so retry in-step" (`:10526`). The loop
-   goes back to step 1. `waitForGroupMemberBot` claims the member at once
-   when it is free (`:4154-4155`). When the member is busy again, a new wait
-   starts with a new 30-minute timer (`:4184` at `e1cc6a290`). `runGroupMemberTurn` gives
-   `busy` when the bot is busy after the wait ("the last-line guard for a
-   1:1 that re-claimed the bot after the member wait settled", `:9537-9541`),
+   to `turnCount` (`:10493-10524`, `onClaimed` at `:10510-10519`, at
+   `238f2c67e`) (changed in v0.1.187).
+5. "Busy here is a lost claim race, so retry in-step" (`:10525-10526` at
+   `238f2c67e`). The loop goes back to step 1. `waitForGroupMemberBot`
+   claims the member at once when it is free (`:4170-4171` at `238f2c67e`).
+   When the member is busy again, a new wait starts with a new 30-minute
+   timer (`:4187` at `238f2c67e`). `runGroupMemberTurn` gives `busy` when
+   the bot is busy after the wait ("the last-line guard for a 1:1 that
+   re-claimed the bot after the member wait settled", `:9542-9546` at
+   `238f2c67e`) (changed in v0.1.187),
    and when the bot changed during the start (`:9711`, `:9727`, `:9742`,
    `:9757`). So the room step has no total deadline, unlike the one-on-one
    step (section 8, P538).
@@ -700,7 +805,7 @@ escaped tag ended the run `blocked`.
    (`server/store.ts:892-911`, `server/message-db.ts:472-480`).
 3. For a card of a routine run, the run's status wins. The comment says:
    "Separate durable stores: after a crash between the two writes, the
-   correlated RoutineRun's terminal state wins." (`server/index.ts:8790-8813` at `e1cc6a290`)
+   correlated RoutineRun's terminal state wins." (`server/index.ts:8787-8810` at `238f2c67e`) (changed in v0.1.187)
 4. Each other card gets `failed`, "<product> restarted before this goal
    finished." (`server/store.ts:900`, `:912-916`).
 5. The runtime runs a cut root again after a restart. For a goal step whose
@@ -896,7 +1001,8 @@ that path (`server/group-goal-wait-cap.e2e.test.ts:209-210`).
   `GoalRunRow`, which has Stop (`src/components/RichMessageRow.tsx:32-33`).
 - In a room, `GroupView` shows `<GoalRunCard message={m} />` with no Stop
   (`src/components/GroupView.tsx:264-267`). The Stop of the room composer
-  sends `interruptGroup` with the thread (`src/components/Composer.tsx:443-445`).
+  sends `interruptGroup` with the thread (`src/components/Composer.tsx:445-447`
+  at `238f2c67e`) (changed in v0.1.187).
   That is `POST /api/groups/:id/interrupt`, which ends the goal (section
   3.9). The pill "Stop <name>" is different: it holds the bot that speaks
   now, not the goal (`src/components/GroupView.tsx:583-596`).
@@ -1067,8 +1173,8 @@ Each point says what goes wrong in the reference, with the file and line.
   chat.**
   - Problem in the reference: in a room step, a lost claim race goes back to
     the wait. If the bot is busy again, a new 30-minute timer starts. The
-    loop has no count and no total deadline (`server/index.ts:10467-10527`,
-    `:4184` at `e1cc6a290`, `:9537-9541`). A bot that a one-on-one chat takes back again
+    loop has no count and no total deadline (`server/index.ts:10470-10538`,
+    `:4187`, `:9542-9546` at `238f2c67e`) (changed in v0.1.187). A bot that a one-on-one chat takes back again
     and again can keep the step waiting with no end. The tests do not cover
     this (section 9). The one-on-one step had the same fault. Commit `7eaaac9c7` (#3967) fixed it there only, because
     "the run could spin forever". This is "A turn or a wait that does not
@@ -1107,7 +1213,7 @@ Each point says what goes wrong in the reference, with the file and line.
     stores. The routine run is saved later (`saveLater`), after the card
     write (`server/host/goal-cards.ts:110`, `server/routines.ts:1350-1362`).
     The code needs a repair rule for a crash between the two writes
-    (`server/index.ts:8790` at `e1cc6a290`). This is "State lost at a restart or a crash"
+    (`server/index.ts:8787` at `238f2c67e`) (changed in v0.1.187). This is "State lost at a restart or a crash"
     (v0.1.24, v0.1.107, v0.1.165).
   - Ours: one SQLite transaction for the three rows (step 8 store).
 - **P542. The goal has its own cost, and an optional spend limit.**
@@ -1155,6 +1261,14 @@ envelope (P536).
 
 ## 9. Not verified
 
+- The update of 2026-11-29: no test of the reference was run. A
+  one-on-one goal step after a compaction was traced only in the code
+  (section "A goal step after a compaction"). No test shows the text that
+  the lead gets then, and whether the line after the goal prompt changes
+  how often the lead reply has no control envelope is not known. The lines
+  of `server/index.ts` that this file cites with no "at" commit were read
+  at `fcce0b6de` and were not checked again, except those that have "at
+  `238f2c67e`".
 - The update of 2026-11-28: no test of the reference was run. The reader
   read `server/group-goal-run.ts` at `e1cc6a290` in the ranges `:1-25` and
   `:190-447`, and the parser only through the diff (no change). What the
@@ -1162,7 +1276,8 @@ envelope (P536).
   checked.
 
 - Whether a lost claim race in a room step repeats many times in real use.
-  The code allows it (`server/index.ts:10526`, `:9537-9541`). No test makes
+  The code allows it (`server/index.ts:10525-10526`, `:9542-9546` at
+  `238f2c67e`) (changed in v0.1.187). No test makes
   it happen, so how often it happens is not known.
 - Whether a retried step after `timed_out` repeats work outside the chat.
   The loop retries with no check (`server/group-goal-run.ts:297`). No test

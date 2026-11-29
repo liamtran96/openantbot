@@ -18,6 +18,10 @@ rows of [`../reference-features.md`](../reference-features.md):
 The reference project was read at commit `96ff84455` (HEAD of the local
 clone, so the files were read directly). Five subagents read one group of
 files each. The lead checked the key claims against the code (section 2.3).
+The changes from `96ff84455` to `238f2c67e` (2026-11-29, the version commit
+of v0.1.187, which has no tag) were read for the update to v0.1.187. They
+are in "Changes up to `238f2c67e` (v0.1.187)", and the older sections are
+corrected where a fact changed.
 
 ## 1. In short
 
@@ -33,17 +37,24 @@ The special terms, one time each:
   (`server/chief-level.ts:17-25`).
 - **Department:** a name in the `section` field of a bot or a room. The
   list of names and their shared text is in `section-contexts.json`
-  (`server/section-context.ts:12-26`). General is the empty name `""`. The
-  code also calls a department a "section" and a "team".
+  (`server/section-context.ts:12-26`, `:13-29` at `238f2c67e`). General is
+  the empty name `""`. The code also calls a department a "section" and a
+  "team". The order of the list is the order of the departments in the
+  sidebar of each client (changed in v0.1.186).
 - **Managed departments:** `managedSections`, the other departments that a
   Chief is in charge of. Only the person sets them ("Also in charge of").
   At most 100 names of at most 60 characters (`server/store.ts:347-351`).
 - **Reach:** the right of one bot to talk to another bot. Any bot reaches
-  any visible bot with the same audience (`server/peer-roster.ts:124-128`).
+  any visible bot with the same audience (`server/peer-roster.ts:124-128`,
+  `:132-136` at `238f2c67e`).
 - **Authority:** the right of a Chief to supervise a bot: see its
   incidents, retry its threads, change its setup, close its threads. It
   follows departments, managed departments and ownership. Reach never
-  widens it (`server/peer-roster.ts:25-26, 70-81`).
+  widens it (`server/peer-roster.ts:25-26, 70-81`). A change of the setup of
+  a bot (its profile, its default model, its skills) no longer needs reach
+  for a real Chief: a third check, `canManageSetup`, also allows a bot that
+  is shared with different people when it is in a department of the Chief
+  (`server/peer-roster.ts:82-89` at `238f2c67e`) (changed in v0.1.187).
 - **Scope of a Chief:** the key that allows one Chief only. It is
   `owner:<email>` for a bot that a person owns, else
   `section:<department>` (`shared/bot-owner.ts:23-26`).
@@ -78,7 +89,10 @@ The special terms, one time each:
   calls it a group or a channel (`GroupRecord`, `server/store.ts:70`).
 - **View-only page:** a page, widget or app that a bot shows in a room. It
   cannot send a message, set the model context or call its server
-  (`shared/app-frame/document.ts:52-54`).
+  (`shared/app-frame/document.ts:52-54`, `:55-57` at `238f2c67e`). It also
+  cannot read its bot's data, keep state or call connected apps, which a
+  page outside a room can do when it declares them (changed in v0.1.182
+  and v0.1.184).
 - **Point:** the one action that a person can do on a room page: point at a
   part of it. The pick goes only to the bot that made the page.
 - **Works on:** the setting of a bot that says which computer its turns
@@ -97,6 +111,9 @@ What the reference does, in short:
    not limit who talks to whom. It still limits who may change whom. A
    Chief changes only the bots of its department, its managed departments,
    or, on a Team Cloud, its person's bots (`server/peer-roster.ts:25-81`).
+   For a change of setup, a real Chief may also change a bot that it does
+   not reach, when the bot is in its departments (`server/peer-roster.ts:82-89`
+   at `238f2c67e`) (changed in v0.1.187).
 2. **One Chief for each scope.** Crowning a Chief takes the crown from the
    other Chief of the scope and removes its grants. The rooms that the old
    Chief led follow the new Chief (`server/store.ts:1640-1658`
@@ -127,7 +144,7 @@ What the reference does, in short:
     were never built.** The file that the plan extended,
     `server/delegations.ts`, was deleted in `6f38b547e` (v0.1.108). The
     runtime now allows depth 4 for every bot
-    (`server/runtime-coordinator.ts:180`).
+    (`server/runtime-coordinator.ts:180`, `:191` at `238f2c67e`).
 
 ### What this file adds to earlier research
 
@@ -161,6 +178,132 @@ What the reference does, in short:
   `held` event of a computer wait.
 - All new: own home, places elsewhere, view-only room pages, Point, the
   computer of a room member turn, the lease and the seat pool.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+This file was read at `96ff84455` and was not updated for v0.1.186. So the
+readers read the changes from `96ff84455` to `238f2c67e`: the 14 commits of
+the 12 rows of the table, the other commits below, and the cumulative diff
+of each cited file. `96ff84455` is in the
+release v0.1.181 (`git describe --contains` gives `v0.1.181~2`). So most
+rows are in a release already. "Tag" gives the first tag that contains the
+commit (`git tag --contains <commit>`), or "after v0.1.186" when no tag
+contains it. v0.1.183 and v0.1.185 have no tag. Each line number in this
+section is at `238f2c67e`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A Chief may change the setup of a bot that is shared with different people, when the bot is in a department that the Chief is in charge of. Reach between the two bots stays closed. A third check, `canManageSetup`, now gates profile proposals, default-model proposals, teammate skills and the set-up catalog. It is true when `canManage` is true. Else it needs the real flag `chiefOfStaff`, a target that is not the Chief, not hidden and not a person's default bot, no owned Chief on either side, and `hasTeamAuthority`. `canManage` still gates retry, close and the reset of a cloud computer | `4a6da7d49` | after v0.1.186 | `server/peer-roster.ts:82-89`; `server/index.ts:9063-9070`; `server/routes/internal-chief-team.ts:50`; tests `server/peer-roster.test.ts:144`, `server/chief-shared-department-bot.e2e.test.ts:80` | 1, 2.3, 3.1, 6, 7, 8 (point 1) |
+| A Chief switches skills of its teammates in one call: `skill_manage` with action `teammates` and up to 40 changes. All apply or none. In a room the person always gets a card | `718d02334` | after v0.1.186 | `server/host/teammate-skills-host.ts:20`, `:89-117`, `:145-176`, `:214-238`; `server/index.ts:11151`, `:13406`; `server/drivers/agents-catalog.ts:120-121`, `:748`, `:773`, `:906` | 3.1, 4, and the text below |
+| On a Cloud, the follow-up of a wait that a person's own turn set is not an outside event any more. Its conversation is not marked as outside work, and it can hand down a delegated level. Off a Cloud nothing changes | `41d5e8626` | after v0.1.186 | `server/host/outside-lineage.ts:23-24`, `:73-78`, `:118`; `server/wait-host.ts:60-71`; `server/index.ts:10984` | 2.3, 3.6, 3.11 |
+| A bot page that declares `uses` can read its bot's data, keep state and call declared connector tools. A page in a room gets none of these. The document, the bridge and the server refuse them in a room | `fe523aca3`, `3529752e9` | v0.1.182, v0.1.184 | `shared/app-frame/document.ts:57`, `:76`, `:81-87`; `shared/app-frame/bridge.ts:185-190`, `:362-366`; `server/routes/chat-apps.ts:124-127`; `shared/app-frame/helper.ts:323-347` | 1, 3.15, 4, 8 (point 15) |
+| A new room is ready at once, with no setup form. The Chief absent line shows only in Advanced mode | `d60905781` | v0.1.182 | `src/components/GroupView.tsx:465`; `src/lib/room-panel.ts:54-60`; `src/components/room-feed/RoomFeedView.tsx:161`; `shared/new-room.ts:8-12`, `:21-32` | 3.5, 5 |
+| The server keeps one department order for all clients: `PUT /api/sidebar-sections/order` | `13a7a61be` | v0.1.186 | `server/routes/sidebar-sections.ts:45-59`; `server/section-context.ts:27-28`, `:113-124` | 1, 3.13, 4 |
+| The department menu has a new order and the item "Settings for all bots…". Move up and Move down show only on the phone layout | `f02e1e39d`, `8fad75e65` | v0.1.182, v0.1.186 | `src/components/SidebarTeamMenu.tsx:60-90`; `src/locales/en.json:2279`; `docs/approval-levels.md:121` | 5 |
+| With "This computer and My Cloud together" on, the bots of the other place first land in a department named after their place. The person can drag them into any department. Only the desktop keeps where they are, for each account | `7227e1367` | v0.1.186 | `electron/places-together.mjs:436-440`, `:571-575`; `src/components/SidebarTeamMenu.tsx:66-68` | 3.13, 5 |
+| The desktop keeps the last list of the bots of each own place. A place that it cannot read now is told as it was, with the time of that read. A place that is no longer listed is told for 7 days as `away`. `list_bots` and the roster of the system prompt name at most 12 bots of the other places | `a63ca89f1`, `20f37a581` | v0.1.182, v0.1.184 | `electron/two-places.mjs:20-22`, `:148-183`; `server/places-elsewhere.ts:21-28`, `:50`, `:139-171`; `server/index.ts:8155`, `:13011` | 3.14, 4, 5, 6 |
+| With the link of the two places on, each roster lists the bots of both places. A `coordinate_bots` name that a bot here and a bot of the other place both have is refused, with the ids of both | `83d18e3af` | v0.1.182 | `server/bot-link/both-places.ts:21-31`; `server/peer-roster.ts:297`, `:326-344`; `server/chief-of-staff.ts:53`, `:81-84` | 3.14 |
+| A name in a roster loses bidi controls and zero-width characters | `a63ca89f1` | v0.1.182 | `server/peer-roster.ts:289-292` | 8 (point 18) |
+| A Local VM that does not start, or a desktop that is not ready in 90 seconds, now gives a problem text. A room turn uses the same function | `ed020447b` | after v0.1.186 | `server/index.ts:9909`, `:11491-11528`; `server/local-vm-availability.ts:11-25` | 3.16 |
+
+The readers checked these commits and found no change to this feature:
+
+- `a023cb81d` and `2488c9b9f`: the words of a refused bot setting on a shared
+  server.
+- `b01e838f0` and `ba5a437fd`: the new tool `chat_folders`. It adds lines to
+  `server/drivers/agents-catalog.ts`, so the cited lines there moved.
+- `c92fe0490`: the licence and seats of a server install. It adds a branch
+  to `server/request-auth.ts`, so the cited lines there moved.
+- `16eabc3ac`, `e910fe3eb` and `35f3b0755`: the "already waiting on you"
+  refusal of the runtime. See [`assignment-runtime.md`](assignment-runtime.md).
+- `49bf2560c` (the limits of a hand-off brief), `378cc5d8f` (`rework`
+  covers follow-up work), `ef128bc16` (images in a room hand-off),
+  `1eeba78a5` (a fold continues in a fresh engine), `70b62c8c4` (project
+  skills on a Local VM), `2cf09aa76` (PDF preview), `d781994b3`,
+  `c0e06e60e` and `197d6e589` (the VPS computer and the bot box),
+  `6b7ca34a3` (`answer: "never"` on a plain send).
+
+**Who may change a shared bot** (`4a6da7d49`). Before, a Chief changed a bot
+only when `canManage` was true, and that needs reach. A bot that is shared
+with different people has another audience, so the Chief did not reach it.
+Three paths did not agree:
+
+1. `propose_team_setup` and `propose_bot_deletion` checked only the
+   department and `hidden` (`server/team-setup-requests.ts:202-203`,
+   `:229-230`). They could change such a bot.
+2. A profile proposal or a model proposal used `canManage`, so it was
+   refused.
+3. The set-up catalog did not list the bot.
+
+Now all three use the department rule. The refusal for a shared bot outside
+the Chief's departments is "that bot is not in a department this Chief
+manages" (`server/index.ts:9068`), because `departmentRefusal` gives null
+when reach is closed (`server/peer-roster.ts:92-95`). The Chief's roster in
+its prompt still lists only reachable bots (`server/chief-of-staff.ts:49-51`),
+so the Chief does not see a shared bot there.
+
+**Teammate skills** (`718d02334`). The flow:
+
+1. The Chief calls `skill_manage` with `action: "teammates"` and a list of
+   `{bot_id, skill_name, on}` (`server/drivers/agents-catalog.ts:748`,
+   `:769-784`). A bot without the Chief level does not see the action
+   (`:906`).
+2. `stage` refuses a bot without the Chief level with 403
+   (`server/host/teammate-skills-host.ts:146`).
+3. `checked` refuses the call with 400 for an empty list, more than 40
+   changes, a bad entry or a duplicate (`:92-104`). It collects a problem
+   for each unknown bot, for the Chief itself, for a refusal of
+   `chiefPeerTargetRule("skills")` and for a skill that cannot switch. One
+   problem refuses all with 422 "Nothing was changed. ..." (`:105-115`).
+4. In a room the person always gets a card. Elsewhere the change applies at
+   once when `appliesDirectly` says so (`:149-150`,
+   `server/index.ts:13406`).
+5. A record `teammate-skills/<requestId>.json` keeps the content hash of
+   each skill. The folder has mode 0700 and the file mode 0600 (`:48`,
+   `:55-58`).
+6. "Apply" on the card checks each target and each hash again (`:192-202`).
+   `turnAll` turns each skill. When one step fails, it turns back the
+   earlier steps (`:74-87`).
+7. Undo turns all back only while each skill is as it was applied. Else it
+   gives "Changed since, so it can't be undone here." (`:214-238`).
+
+**Edge case:** when a turn back also fails, the error lists the skills that
+"are still changed" (`server/host/teammate-skills-host.ts:79-82`). So a
+failed batch can leave a part of it applied, and no record stays for Undo
+(`:158-160`).
+
+**Moved lines.** Sections 1 to 9 give the lines of `96ff84455`. Where a
+fact changed, or the file was read again completely, the section also gives
+the line at `238f2c67e`. For the other cites, this table gives the line at
+`238f2c67e`. A diff of each file gave the map, and
+the text of each cited line is the same at both commits, except where the
+table says "changed". In those five ranges of `server/index.ts`, the change
+is:
+
+- `9053-9059`: `canManage` became `canManageSetup` (the first row of the
+  table above).
+- `1963-1974`: the resumable cards of a hand-off are found from
+  `createdAt`, not from `startedAt`.
+- `1993-1998`: `answerCardNode` no longer answers true for a queued node.
+- `8883-9047`: a deletion also stops the VPS desktop tunnel of the bot.
+- `8285`: the line of the named teammates also skips the places that the
+  link reaches (`botLink.reaches`).
+
+| File | Line at `96ff84455` → line at `238f2c67e` |
+|---|---|
+| `server/index.ts` | 750 → 753, 1246 → 1249, 1605 → 1608, 1786 → 1789, 1963-1974 → 1966-1977 (changed), 1993-1998 → 1996-2000 (changed), 3015-3020 → 3019-3024, 3036-3039 → 3040-3043, 3478 → 3482, 4072 → 4088, 5547 → 5563, 5547-5552 → 5563-5568, 8285 → 8287 (changed), 8883-9047 → 8892-9057 (changed), 8886 → 8895, 8958-8961 → 8967-8970, 8968-8973 → 8977-8982, 8976-8977 → 8985-8986, 8980-9001 → 8989-9010, 9003-9004 → 9012-9013, 9018-9019 → 9027-9028, 9053-9059 → 9063-9070 (changed), 9065-9069 → 3852-3857, 9131-9134 → 9129-9132, 9326-9331 → 9324-9329, 9390-9408 → 9388-9406, 9445 → 9443, 9467-9475 → 9465-9473, 9492-9519 → 9490-9517, 9545-9559 → 9543-9557, 9681-9776 → 9674-9769, 9777-9799 → 9770-9792, 9801-9809 → 9794-9802, 9801 → 9794, 9801-9929 → 9794-9922, 9838 → 9831, 9892 → 9885, 9894-9905 → 9887-9898, 9925-9929 → 9918-9922, 10238 → 10233, 10241 → 10236, 10441-10458 → 10437-10454, 11019-11036 → 11012-11029, 11025 → 11018, 11032 → 11025, 11033 → 11026, 11956 → 11943, 12585 → 12572, 12738 → 12725, 12755-12775 → 12742-12762, 13285-13289 → 13273-13277, 13293-13295 → 13281-13283, 13293-13309 → 13281-13297, 13299-13303 → 13287-13291, 13715-13721 → 13703-13709, 13915-13973 → 13903-13961, 13922 → 13910, 13974-13996 → 13962-13984, 13996-13998 → 13984-13986, 14272-14296 → 14260-14284 |
+| `server/store.ts` | 1328-1390 → 1326-1388, 1328-1462 → 1326-1460, 1331 → 1329, 1333 → 1331, 1343-1354 → 1341-1352, 1347 → 1345, 1373-1380 → 1371-1378, 1380 → 1378, 1418-1462 → 1416-1460, 1640-1658 → 1638-1656, 1646-1656 → 1644-1654, 1650-1654 → 1648-1652 |
+| `server/routes/bot-patch.ts` | 201-211 → 204-214, 497-499 → 515-517, 584-601 → 602-619, 600-601 → 618-619, 619-620 → 637-638, 633-635 → 651-653, 636-639 → 654-657, 640-656 → 658-674, 670-674 → 688-692, 742 → 768, 761-764 → 788-791 |
+| `server/drivers/agents-catalog.ts` | 350-373 → 356-379, 384-414 → 390-420, 415-421 → 421-427 |
+| `server/drivers/agents-call.ts` | 503-509 → 504-510, 512 → 513, 539-543 → 540-544 |
+| `server/routes/bot-messages.ts` | 188-190 → 205-207, 243 → 267, 725-728 → 752-755 |
+| `server/runtime-coordinator.ts` | 180 → 191, 198-205 → 209-216 |
+| `server/request-auth.ts` | 104-111 → 111-118, 111 → 118, 577-583 → 592-598, 745-749 → 765-769 |
+| `server/store.test.ts` | 2845-2918 → 2877-2950, 2858-2862 → 2890-2894, 2865-2868 → 2897-2900 |
+| `server/index.test.ts` | 4489-4534 → 4482-4527, 4489-4554 → 4482-4547, 4515-4534 → 4508-4527 |
+| `server/group-local-vm.e2e.test.ts` | 321 → 388, 890-902 → 957-969, 926-943 → 993-1010, 942 → 1009, 960-979 → 1027-1046, 1016 → 1083, 1143 → 1210, 1154-1187 → 1221-1254 |
+| `scripts/testing/room-pages-ui.e2e.test.ts` | 184-187 → 194-197, 188-199 → 198-209 |
+| `src/components/ApprovalCard.tsx` | 214-343 → 215-350, 215 → 216, 534-597 → 541-604 |
 
 ## 2. Files read completely
 
@@ -342,7 +485,7 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 
 | Claim | Checked at | Result |
 |---|---|---|
-| Reach is "same audience, not hidden, not self". Authority follows departments, managed departments and owners. `canManage = canReach && hasAuthority` | `server/peer-roster.ts:22-82, 119-128` | correct |
+| Reach is "same audience, not hidden, not self". Authority follows departments, managed departments and owners. `canManage = canReach && hasAuthority` | `server/peer-roster.ts:22-82, 119-128` (`:22-81`, `:127-136` at `238f2c67e`) | correct. At `238f2c67e` a change of setup uses `canManageSetup` (`:82-89`) (changed in v0.1.187) |
 | The Chief level: the Chief, or a default bot whose person is Owner or Admin. An unknown role fails closed | `server/chief-level.ts:5-25` | correct |
 | The Chief absent line compares `chiefScope(bot)` with `section:<room section>`, so an owned Chief never matches | `server/host/chief-rooms.ts:23-29`, `shared/bot-owner.ts:23-26` | correct |
 | A refused re-target of a room is logged and not tried again | `server/host/chief-rooms.ts:41-44` | correct |
@@ -352,12 +495,12 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 | The receipt is one slot on the Chief, and `apply` returns it again for the same request | `server/store.ts:169, 1331`, `server/team-setup-requests.ts:389-390, 509-511` | correct |
 | A new bot gets the workspace default level, the Chief's sharing and the Chief's apps | `server/store.ts:1343-1354` | correct |
 | `create_bot` adds to the turn counter only after `await submit` | `server/index.ts:13922, 13996-13998` | correct, so two calls at the same time can both pass the check |
-| The outside fence runs only when `cloudGuestDriven` is true, which is false off a Cloud | `server/index.ts:12738`, `server/host/outside-lineage.ts:76-77` | correct, but a read-and-draft routine run is fenced on every host by a second fence (`server/read-and-draft.ts:34-41, 162-164`). See 3.6 |
+| The outside fence runs only when `cloudGuestDriven` is true, which is false off a Cloud | `server/index.ts:12738`, `server/host/outside-lineage.ts:76-77` (`:12725`, `:81-82` at `238f2c67e`) | correct, but a read-and-draft routine run is fenced on every host by a second fence (`server/read-and-draft.ts:34-41, 162-164`). See 3.6 |
 | The delegated level is written on the teammate's thread. A room turn keeps it on the turn only | `server/host/delegated-level.ts:55-80` | correct |
-| A loopback request with no session is the owner on a self-hosted server. A shared server gives it service scopes only | `server/request-auth.ts:104-111, 745-749` | correct |
-| The runtime allows depth 4. No supervisor field exists | `server/runtime/types.ts:374-378`, `server/runtime-coordinator.ts:180`, grep for `maxConcurrentDelegations`, `reviewerBotId` | correct |
+| A loopback request with no session is the owner on a self-hosted server. A shared server gives it service scopes only | `server/request-auth.ts:104-111, 745-749` (`:111-118`, `:765-769` at `238f2c67e`) | correct |
+| The runtime allows depth 4. No supervisor field exists | `server/runtime/types.ts:374-378`, `server/runtime-coordinator.ts:180` (`:191` at `238f2c67e`), grep for `maxConcurrentDelegations`, `reviewerBotId` | correct |
 | A lease is dead when it expired or when its bot is not busy | `server/local-vm-lease.ts:17-20` | correct |
-| `ROOM_CAN` turns off messages, model context and server calls | `shared/app-frame/document.ts:52-54` | correct |
+| `ROOM_CAN` turns off messages, model context and server calls | `shared/app-frame/document.ts:52-54` (`:55-57` at `238f2c67e`) | correct |
 
 ## 3. How it works
 
@@ -365,16 +508,19 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 
 1. **Reach.** `canReach(from, target)` is true when the target is not the
    sender, is not hidden and has the same audience
-   (`server/peer-roster.ts:124-128`, `sameAudience` in
+   (`server/peer-roster.ts:124-128`, `:132-136` at `238f2c67e`, `sameAudience` in
    `server/bot-visibility.ts:121-128`).
 2. **A name resolves only among reachable bots,** in this order: the exact
    id, the start of an id of 8 characters or more, the exact name after
-   folding, then the loose name (`server/peer-roster.ts:161, 205-237`).
+   folding, then the loose name (`server/peer-roster.ts:161, 205-237`;
+   `:169`, `:213-245` at `238f2c67e`).
 3. **Errors of a name:** an id start that matches more than one bot is
-   "ambiguous" (`:221`). Two reachable bots with the same name are refused
-   (`:226-228`). A bot with another audience gives "X is shared with
-   different people ... ask Y, who looks after it" (`:134-143`). Else "No
-   bot with id or name ...", with up to 12 choices (`:242`).
+   "ambiguous" (`:221`, `:229` at `238f2c67e`). Two reachable bots with the
+   same name are refused (`:226-228`, `:234-236` at `238f2c67e`). A bot with
+   another audience gives "X is shared with different people ... ask Y, who
+   looks after it" (`:134-143`, `:142-151` at `238f2c67e`). Else "No bot
+   with id or name ...", with up to 12 choices (`:242`, `:250` at
+   `238f2c67e`).
 4. **Authority.** `hasAuthority(from, target)`
    (`server/peer-roster.ts:70-76`):
    - A Chief that a person owns has authority over the bots of that owner
@@ -384,17 +530,27 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
      or a Chief that has the department in its managed departments. A
      malformed saved value is no grant (`:29-37`).
 5. **`canManage` = reach and authority** (`:79-81`). These use it:
-   retry-thread (`server/index.ts:13715-13721`), profile and model
-   proposals (`:9053-9059`), closing a thread (`chiefTidies`,
+   retry-thread (`server/index.ts:13715-13721`, `:13703-13709` at
+   `238f2c67e`), closing a thread (`chiefTidies`,
    `server/chief-of-staff.ts:8-16`), the questions that a Chief may answer
    (`server/host/teammate-prompts.ts:84`), and the reset of a cloud
-   computer (`server/index.ts:9445`).
+   computer (`server/index.ts:9445`, `:9443` at `238f2c67e`). Profile and
+   model proposals used `canManage` at `96ff84455` (`:9053-9059`). At
+   `238f2c67e` they use `canManageSetup`, and so do teammate skills and the
+   set-up catalog (`server/index.ts:9063-9070`, `:11151`;
+   `server/routes/internal-chief-team.ts:50`) (changed in v0.1.187).
+   `canManageSetup` is `canManage`, or, for a bot with the real flag
+   `chiefOfStaff`, a target in its departments that is not itself, not
+   hidden, not a default bot and not an owned Chief, whatever its audience
+   (`server/peer-roster.ts:82-89` at `238f2c67e`). `propose_team_setup` and
+   `propose_bot_deletion` never checked reach
+   (`server/team-setup-requests.ts:202-203`, `:229-230`).
 6. **Refusal text:** "@X is in the D department, which C is not in charge
    of. Only the person can add a department, in C's bot settings,
    Permissions, "Also in charge of"." (`server/peer-roster.ts:59-63`).
 7. **Edge cases:**
    - A person's own default bot is never named to another bot
-     (`:190-193`).
+     (`:190-193`, `:198-201` at `238f2c67e`).
    - By the rule of step 4, an ordinary bot (not a Chief) has authority in
      its own department. Whether a route lets it use that was not checked
      (section 9).
@@ -479,9 +635,14 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
    - The Chief is the visible bot with `chiefOfStaff` whose scope is
      `section:<room section>`.
    - The line shows when no visible member has the Chief level.
-3. The window shows the line only when the room setup is not pending, the
-   client is not remote and the view is not "bare"
-   (`src/components/GroupView.tsx:822`).
+3. The window shows the line only when the client is not remote, the view
+   is not "bare" and the room is in Advanced mode
+   (`src/components/GroupView.tsx:465` at `238f2c67e`; `simpleRoomHeader` in
+   `src/lib/room-panel.ts:54-60`). The room feed shows it on the same terms
+   (`src/components/room-feed/RoomFeedView.tsx:161`). At `96ff84455` the
+   line showed also in Simple mode, when the room setup was not pending
+   (`src/components/GroupView.tsx:822`). A new room has no setup step now
+   (`d60905781`) (changed in v0.1.182).
 4. "Add {name}" sends `PATCH /api/groups/<id>` with the Chief added to
    `memberIds` (`src/components/RoomChiefAbsent.tsx:12-17`).
 5. **Edge case (gap):** a room has no owner, so its scope is always
@@ -573,8 +734,13 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
   busy. Only that thread is exempt (`:205-206`).
 - **Unattended turns.** The outside fence says that set-up and deletion
   "wait on a person's card" (`server/host/outside-fence.ts:5, 54-56`). It
-  runs only when `cloudGuestDriven` is true (`server/index.ts:12738`),
-  which is false off a Cloud (`server/host/outside-lineage.ts:76-77`). On a
+  runs only when `cloudGuestDriven` is true (`server/index.ts:12738`,
+  `:12725` at `238f2c67e`), which is false off a Cloud
+  (`server/host/outside-lineage.ts:76-77`, `:81-82` at `238f2c67e`). On a
+  Cloud, the follow-up of a wait that a person's own turn set is not an
+  outside event, so it is not fenced as one
+  (`server/host/outside-lineage.ts:23-24` at `238f2c67e`) (changed in
+  v0.1.187). On a
   local server a read-and-draft routine run is still fenced
   (`server/read-and-draft.ts:34-41`). Another unattended Chief turn, for
   example a routine with normal access, is not fenced from these routes.
@@ -707,7 +873,10 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
    1. On a hand-off, walk up `parentId`, at most 32 hops, to the nearest
       bot with the Chief level.
    2. Pass nothing when there is no Chief, the target is the sender or the
-      Chief, or the work came from outside.
+      Chief, or the work came from outside. On a Cloud, the follow-up of a
+      wait that a person's own turn set does not count as outside work
+      (`server/host/outside-lineage.ts:23-24`, `:118` at `238f2c67e`)
+      (changed in v0.1.187).
    3. Raise only. Cap by the engine of the recipient. The cap is a list of
       driver names (`server/auto-approve.ts:58`).
    4. **A thread:** write `{approvalMode, autoApprove: false,
@@ -774,15 +943,17 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 2. **Move a bot.** A drag in the sidebar, or "Move to department", sends
    `PATCH /api/bots/<id> {section}`:
    - The name is trimmed. Empty means General. More than 60 characters
-     gives 400 (`server/routes/bot-patch.ts:201-211`).
+     gives 400 (`server/routes/bot-patch.ts:201-211`, `:204-214` at
+     `238f2c67e`).
    - On a Team Cloud only an Admin may change it
-     (`server/request-auth.ts:577-583`).
+     (`server/request-auth.ts:577-583`, `:592-598` at `238f2c67e`).
    - A change of department is a "loosening". Through the local API with
-     no session, while a bot is busy, it gives 409 (`bot-patch.ts:640-656`).
+     no session, while a bot is busy, it gives 409 (`bot-patch.ts:640-656`,
+     `:658-674` at `238f2c67e`).
    - A Chief that moves takes the crown of the new scope (3.4).
    - `PUT /api/sidebar-sections` and `POST` refuse a move that gives a
-     department two Chiefs (409) (`server/routes/sidebar-sections.ts:54-97`).
-     `setBotsSection` has no busy check.
+     department two Chiefs (409) (`server/routes/sidebar-sections.ts:54-97`,
+     `:75-118` at `238f2c67e`). `setBotsSection` has no busy check.
 3. **Rename** (`server/store.ts:668-729`): 1 to 60 characters, no control
    characters, no merge of two departments. Refused while a member, a
    managing Chief or a room is busy. It writes the bots, rooms and grants
@@ -790,8 +961,8 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
    (`:687-698`). The grants of an empty department are removed first.
 4. **Delete** (`server/store.ts:731-760`): refused while there is work, or
    when General would get two Chiefs. Refused while a team computer is
-   assigned (`server/routes/sidebar-sections.ts:42`). The bots and rooms go
-   to General. The grants are removed.
+   assigned (`server/routes/sidebar-sections.ts:42`, `:63` at
+   `238f2c67e`). The bots and rooms go to General. The grants are removed.
 5. **Who a bot reports to** (Team Cloud):
    `PUT /api/bots/<id>/reports-to` for an Admin or the current owner, and
    `PUT /api/team/reports-to` for an Admin, up to 200 bots
@@ -800,11 +971,33 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
    (`server/bot-owners.ts:10-21`). When a member leaves, their bots have no
    owner, and a Chief that would be a second Chief loses the crown
    (`:43-70`).
+6. **Order** (changed in v0.1.186). The server keeps one order of the
+   departments, and each client shows it. `PUT /api/sidebar-sections/order
+   {sections, first?}` names only the departments that move. They take the
+   places that they hold together, in the new order, and the other
+   departments keep their places (`server/section-context.ts:113-124` at
+   `238f2c67e`). A hidden or unknown name gives 400 "unknown department:
+   X", so the list cannot probe the workspace
+   (`server/routes/sidebar-sections.ts:51-55` at `238f2c67e`). With
+   `first: true` a device offers the order that it showed before. The server
+   takes it only while nobody has set an order (`ordered`,
+   `server/section-context.ts:121-122` at `238f2c67e`). A change that moves
+   nothing writes nothing.
+7. **Place department** (changed in v0.1.186). With "This computer and My
+   Cloud together" on, the bots of the other place land first in a
+   department named after their place ("My Cloud" or "This computer"). The
+   person can drag them into any department. Only the desktop keeps where
+   they are, for each account, in `places-together.json`. Neither server
+   hears of it (`electron/places-together.mjs:436-440`, `:571-575` at
+   `238f2c67e`, read in ranges, and commit `7227e1367`). The menu of this
+   department has no Share (`src/components/SidebarTeamMenu.tsx:66-68` at
+   `238f2c67e`).
 
 ### 3.14 The home of a bot, and where another bot lives
 
 1. **Own home.** The server sends `own: true` only to its one owner
-   (`server/index.ts:12585`, `server/own-home.ts:27-31`). "Make <server> my
+   (`server/index.ts:12585`, `:12572` at `238f2c67e`;
+   `server/own-home.ts:27-31`). "Make <server> my
    home" moves the bots. A shared server refuses: "... has other people on
    it, so your bots stay here." (`server/own-home.e2e.test.ts:53`). After
    the move, `moved-from.json` exists, and a turn on this computer gives
@@ -814,28 +1007,64 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 2. **Places elsewhere.**
    1. The desktop reads each place at most one time in 10 minutes. It tells
       each place the names of the bots in the other places: at most 20
-      places and 500 bots for each place (`electron/two-places.mjs:16, 74-112`).
+      places and 500 bots for each place (`electron/two-places.mjs:16, 74-112`;
+      `:14-16`, `:148-183` at `238f2c67e`). At `238f2c67e` the desktop keeps
+      the last good read of each own place, for each signed-in account. A
+      place that it cannot read now is told as it was, with `seen` (the time
+      of that read). A place that is no longer listed is told for 7 days
+      with `away: true`. Each place is told again each hour. Nobody is told
+      until this computer first answers (`electron/two-places.mjs:20-22`,
+      `:107-116`, `:161-163`, `:208-209` at `238f2c67e`) (changed in
+      v0.1.182).
    2. `PUT /api/places/elsewhere` is for the owner only. Another caller
       gets 403. The body is at most 256 KiB, with a strict schema
       (`server/routes/places-elsewhere.ts:14-19`).
    3. The file `places-elsewhere.json` is written atomically, mode 0600
-      (`server/places-elsewhere.ts:16, 99`).
+      (`server/places-elsewhere.ts:16, 99`; `:17`, `:132` at `238f2c67e`).
    4. When `coordinate_bots` names a bot that is not here, the bot gets 403
       with "X lives on Y, not here. ... Make Y my home", or a hint when the
-      desktop never sent names (`:106-111`).
-   5. A bot here with the same name wins (`:69-70`). An archived bot here
-      gives "No bot" (`server/places-elsewhere.test.ts:68`).
+      desktop never sent names (`:106-111`; `:139-147` at `238f2c67e`). At
+      `238f2c67e` the text adds "the person's app last saw it there N hours
+      ago" when that read is older than 6 hours, and a place that the app
+      could not read lately gets the hint that the bot may live there
+      (`:50`, `:55-60`, `:145-146`). A place with `away` is named, but
+      nothing is offered there (`:92`) (changed in v0.1.182).
+   5. A bot here with the same name wins (`:69-70`; `:101-102` at
+      `238f2c67e`). An archived bot here gives "No bot"
+      (`server/places-elsewhere.test.ts:68`). At `238f2c67e` a request by
+      name that reached a bot here adds "another bot named X is on Y"
+      (`alsoNamed`, `server/places-elsewhere.ts:149-152`;
+      `server/index.ts:13486`) (changed in v0.1.182).
+   6. At `238f2c67e`, `list_bots` and the roster of the system prompt name
+      the bots of the other places, at most 12 in all. The roster of the
+      system prompt never names the bots of a team
+      (`server/places-elsewhere.ts:18`, `:157-171`; `server/index.ts:8155`,
+      `:13011`) (changed in v0.1.182).
+   7. With "This computer and My Cloud together" on, the two places are
+      linked. Each roster lists the bots of both places, at most 60 names
+      (`ROSTER_ALL_MAX`, `server/peer-roster.ts:326-344` at `238f2c67e`).
+      A `coordinate_bots` name that a bot here and a bot of the other place
+      both have is refused with 403: "A bot here and a bot of the person's
+      other place are both named "X", so nothing was sent: ... Send it
+      again with the id of the one the person meant". It lists at most 6 of
+      each, and a paused bot of the other place is no choice
+      (`server/bot-link/both-places.ts:9`, `:21-31`). An id is never
+      refused (`:23-24`). So with the link on, a bot here no longer wins
+      (`83d18e3af`) (changed in v0.1.182).
 3. **Stand-ins.** A linked place shows stand-in bots with a private `home`
    field, not sent on the wire (`server/store.ts:157, 174`
-   `server/host/bot-link-host.ts:69-78`).
+   `server/host/bot-link-host.ts:69-78`, `:71-80` at `238f2c67e`).
 4. **Lent computers follow handed-on work** only while the turn acts for
    the same person (`server/person-key.ts:58-62`).
 5. **Risk.** On a self-hosted server, a loopback request with no session
-   is the owner (`server/request-auth.ts:111`). So the shell of a bot can
-   write the names that go into the prompts of other bots
-   (`server/index.ts:11956, 8285`), and can raise a bot to Full access
-   (`docs/approval-levels.md:82-87`). A shared server gives such a request
-   only the service scopes (`server/request-auth.ts:745-749`).
+   is the owner (`server/request-auth.ts:111`, `:118` at `238f2c67e`). So
+   the shell of a bot can write the names that go into the prompts of other
+   bots (`server/index.ts:11956, 8285`; `:11943`, `:8287` at `238f2c67e`),
+   and can raise a bot to Full access (`docs/approval-levels.md:82-87`). At
+   `238f2c67e` these names also go into the roster of each system prompt
+   (`server/index.ts:8155`). A shared server gives such a request only the
+   service scopes (`server/request-auth.ts:745-749`, `:765-769` at
+   `238f2c67e`).
 
 ### 3.15 Pages in a room are view-only, and Point
 
@@ -844,19 +1073,36 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
    (`server/room-pages-point.e2e.test.ts:50-51`).
 2. The client gets `GET /api/threads/<thread>/messages/<id>/app`. 404 when
    the person cannot see the thread or the row has no app, 400 for a bad
-   `rev` (`server/routes/chat-apps.ts:53-61`). The answer is
-   `private, no-store` (`:84-85`).
+   `rev` (`server/routes/chat-apps.ts:53-61`, `:75-83` at `238f2c67e`). The
+   answer is `private, no-store` (`:84-85`, `:106-107` at `238f2c67e`).
 3. In a room the document gets `ROOM_CAN` and `room: true`
-   (`server/chat-apps.ts:228-236`, `shared/app-frame/document.ts:52-54, 100`).
+   (`server/chat-apps.ts:228-236`, `shared/app-frame/document.ts:52-54, 100`;
+   `:235-244`, `:57`, `:76-77`, `:114` at `238f2c67e`).
 4. **Three layers refuse**, with the text "In a room, pages, apps and
    widgets are view-only: they cannot send messages or tell a bot what
-   anyone sees." (`packages/phone-protocol/src/app.ts:185`):
+   anyone sees." (`packages/phone-protocol/src/app.ts:185`, `:222` at
+   `238f2c67e`):
    - the page script: `send` and `setContext` post nothing
-     (`shared/app-frame/helper.ts:293-306`)
+     (`shared/app-frame/helper.ts:293-306`, `:305-318` at `238f2c67e`)
    - the bridge: server calls, `ui/message` and `ui/update-model-context`
-     (`shared/app-frame/bridge.ts:273-274, 320, 334`)
-   - the server: 409 for rpc and context (`server/routes/chat-apps.ts:99`)
-     and for a widget message (`server/routes/bot-messages.ts:243`).
+     (`shared/app-frame/bridge.ts:273-274, 320, 334`; `:343-344`, `:411`,
+     `:425` at `238f2c67e`)
+   - the server: 409 for rpc and context (`server/routes/chat-apps.ts:99`,
+     `:124-127` at `238f2c67e`) and for a widget message
+     (`server/routes/bot-messages.ts:243`, `:267` at `238f2c67e`).
+   - At `238f2c67e` a bot page outside a room can declare `uses` in
+     `show_html`: `data` (read its bot's data), `state` (a small store of
+     the page) and connector tools. The document then gets `can.data`,
+     `can.state` or `can.connectors` (`shared/app-frame/document.ts:76`,
+     `:81-87`). A room page gets none of these, and each layer refuses
+     them: the document keeps `ROOM_CAN` (`:76`), the bridge answers "In a
+     room, a page cannot read its bot's data or keep state." or "In a room,
+     a page cannot call connected apps." (`shared/app-frame/bridge.ts:185-190`,
+     `:366`), and the server gives 409 with the same text
+     (`server/routes/chat-apps.ts:124-127`). The page script has
+     `data`, `state` and `connectors` objects of the page API in a room too,
+     but the bridge refuses each call (`shared/app-frame/helper.ts:323-347`)
+     (changed in v0.1.182 and v0.1.184).
 5. **Point.** `POST /api/groups/<id>/messages` with `pointed: [...]`. Only
    the bot that made the page gets a turn. The lead does not
    (`server/room-pages-point.e2e.test.ts:55-66`).
@@ -865,10 +1111,17 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
    gets the first receipt again. A queued pick whose bot goes on hold is
    reported, not lost (`:76-103`).
 7. **Limits:** 120 context updates in 60 seconds for each row
-   (`server/routes/chat-apps.ts:49, 107`). A page download is sent as
-   opaque bytes with the `sandbox` policy (`:62-77`).
+   (`server/routes/chat-apps.ts:49, 107`; `:70`, `:138` at `238f2c67e`). A
+   page download is sent as opaque bytes with the `sandbox` policy
+   (`:62-77`, `:84-99` at `238f2c67e`).
 
 ### 3.16 Which computer a room uses
+
+Each line of `server/index.ts` in this section is at `96ff84455`. At
+`238f2c67e` the cited lines from 9467 to 9559 are 2 lower, the cited
+lines from 9681 to 9929 are 7 lower, 10238 and 10241 are 5 lower, and
+10441 to 10458 are 4 lower. No cited range has a changed line, so the steps
+did not change, except step 6.
 
 1. `runGroupMemberTurn` always releases the member lock
    (`server/index.ts:9467-9475`).
@@ -888,7 +1141,14 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
    is `shared`, `bot:<sha256>` or `pool:<n>`. The lease claim is
    synchronous. A failed claim gives "this Local VM is already being used
    by another turn" (`:9894-9905`). The control is bound to the bot, the
-   thread, the generation and the target (`:9925-9929`).
+   thread, the generation and the target (`:9925-9929`). At `238f2c67e`
+   the room turn readies the VM with `readyLocalVmForTurn` (`:9909` at
+   `238f2c67e`). When the VM does not start, the turn fails with "The
+   container runtime could not start the Local VM. Check the runtime and
+   try again". When the desktop is not ready in 90 seconds, the problem is
+   "Timed out waiting for the Local VM desktop." (`server/index.ts:11519`,
+   `server/local-vm-availability.ts:11-25` at `238f2c67e`) (changed in
+   v0.1.187).
 7. **After the turn:** revoke the capability before the next member
    (`:10238`). Keep the lease only on `timed_out` or `stalled` (`:10241`).
    Release it in `finally` (`:10441-10458`).
@@ -955,8 +1215,9 @@ Decision `auto-approved`, `card-shown`, `user-approved`, `user-denied` or
 
 | File | Format |
 |---|---|
-| `section-contexts.json` | `{version: 1, sections, contexts: {name: {text, updatedAt}}, memoryKeys}`, mode 0600, atomic, text at most 24,000 bytes (`server/section-context.ts:12-26, 76-79`) |
-| `places-elsewhere.json` | `{v: 1, self, places: [{name, kind, bots}], at}`, mode 0600 (`server/places-elsewhere.ts:17-25`) |
+| `section-contexts.json` | `{version: 1, sections, contexts: {name: {text, updatedAt}}, memoryKeys}`, mode 0600, atomic, text at most 24,000 bytes (`server/section-context.ts:12-26, 76-79`). At `238f2c67e` it also has `ordered?: true`, and the order of `sections` is the order of the departments for each client (`:13-29`, `:80-83`) (changed in v0.1.186) |
+| `places-elsewhere.json` | `{v: 1, self, places: [{name, kind, bots}], at}`, mode 0600 (`server/places-elsewhere.ts:17-25`). At `238f2c67e` each place also has `seen?` and `away?: true`, at most 20 places and 500 bots of 1 to 80 characters (`:17-29`) (changed in v0.1.182) |
+| `teammate-skills/<requestId>.json` | `{chiefId, changes: [{botId, name, action, contentSha256}]}`, folder 0700, file 0600, until Undo or a denial (`server/host/teammate-skills-host.ts:37-41`, `:48`, `:55-59` at `238f2c67e`) (changed in v0.1.187) |
 | `moved-from.json` | `{computer, at, told}` (`server/own-home.test.ts:47`) |
 | `local-vm-stops/<sha256>.json` | `{stoppedAt}`, folder 0700, file 0600 (`server/local-vm-stop-reason.ts:7-15`) |
 | `delegations.json` | old, imported one time, renamed `*.migrated` |
@@ -966,7 +1227,11 @@ auto or mentions), `busyBotId` (cleared at load,
 `server/store.ts:430-432`). On the wire, `chiefAbsent: {botId, name} | null`.
 
 **App document:** `{v: 1, messageId, rev, srcdoc, csp, network, can, room?}`,
-computed, not stored (`shared/app-frame/document.ts:58-101`). A pick is
+computed, not stored (`shared/app-frame/document.ts:58-101`). At
+`238f2c67e`, `can` of a bot page outside a room can have `data`, `state` and
+`connectors`, from the `uses` that the page declared and that the page
+document stores (`shared/app-frame/document.ts:62-87`,
+`server/chat-apps.ts:92-95`) (changed in v0.1.182). A pick is
 `{appId, rev, tag, role, text, selector, html}` on the user message.
 
 **In memory only:**
@@ -985,9 +1250,11 @@ computed, not stored (`shared/app-frame/document.ts:58-101`). A pick is
 - The Chief card with a crown and a switch: "Chief of Staff", "One for
   {section}", "This is the primary contact for {section}. It can create and
   coordinate specialists in this department, then combine their work into
-  one answer." It is hidden on a team (`:63-111`, `en.json:3572-3580`).
+  one answer." It is hidden on a team (`:63-111`, `en.json:3572-3580`;
+  `en.json:3691-3699` at `238f2c67e`).
 - "Also in charge of", a checkbox for each department and **Save
-  departments** (`ManagedTeamsSettings.tsx:13-37`, `en.json:7416-7421`).
+  departments** (`ManagedTeamsSettings.tsx:13-37`, `en.json:7416-7421`;
+  `en.json:7581-7586` at `238f2c67e`).
 - "Approval level" with "Apply Full access to all threads" (`:113-137`).
 - "Sending on your behalf": "Ask every time" or "Send without asking"
   (`:165-200`).
@@ -996,12 +1263,13 @@ computed, not stored (`shared/app-frame/document.ts:58-101`). A pick is
 
 - The settled line: a check icon and "{name} set up the team: added @A;
   updated @B", or "{name} deleted @X", with **Undo** (not for a deletion)
-  and **Details** (`:214-343`, `en.json:1140-1157`).
+  and **Details** (`:214-343`, `en.json:1140-1157`; `:215-350`,
+  `en.json:1166-1183` at `238f2c67e`).
 - Undo errors: "Changed since, so it can't be undone here." or "Couldn't
   undo: {error}".
 - The review card (Cloud owner only): the title, the detail, "Waiting for
   your confirmation below", and the buttons "Cancel" (first focus) and
-  "Apply setup" or "Delete bot" (`:534-597`
+  "Apply setup" or "Delete bot" (`:534-597`, `:541-604` at `238f2c67e`
   `src/components/PendingApproval.tsx:121-125, 337-363`).
 - The title and detail are English text from the server. Only the buttons
   and states are translated (`ApprovalCard.i18n.test.ts:229-252`).
@@ -1010,8 +1278,10 @@ computed, not stored (`shared/app-frame/document.ts:58-101`). A pick is
 
 - The Chief absent line: "{name}, your Chief of Staff, isn't in this room,
   so work handed out here runs at each bot's own approval level." and
-  "Add {name}" (`en.json:5318-5319`, `RoomChiefAbsent.tsx:20-23`).
-- The notice after a new Chief (`en.json:353`).
+  "Add {name}" (`en.json:5318-5319`, `RoomChiefAbsent.tsx:20-23`;
+  `en.json:5446-5447` at `238f2c67e`). Only an Advanced room shows it (3.5)
+  (changed in v0.1.182).
+- The notice after a new Chief (`en.json:353`, `:369` at `238f2c67e`).
 - A room page row has **Full screen** and **Point**, no **Share**
   (`scripts/testing/room-pages-ui.e2e.test.ts:184-187`). An app button
   shows "Error -32000: ..." with the view-only text (`:188-199`).
@@ -1024,17 +1294,26 @@ Staff on Full access" (`server/host/delegated-level.ts:70`).
 
 **Places:** "Make <server> my home", a frozen screen that names the server,
 and the line "X lives on Y, so that mention didn't reach it: bots work
-together only within one place." (`server/places-elsewhere.ts:124`).
+together only within one place." (`server/places-elsewhere.ts:124`, `:185`
+at `238f2c67e`).
 
 **The sidebar** (`src/components/SidebarTeamMenu.tsx:56-78`): the
 department menu has "Add bots", "Mark all as read", "Pause department"
 (owner or Admin only), "Set for all bots in this department…", "Rename
-department", "Share", "Delete department". The bot menu has "Move to
+department", "Share", "Delete department". At `238f2c67e` the order is "Add
+bots", "Rename department", "Settings for all bots…", "Pause department",
+"Mark all as read", "Share", "Move up", "Move down", a separator and
+"Delete department" (`src/components/SidebarTeamMenu.tsx:60-90`,
+`en.json:2279`). "Move up" and "Move down" show only on the phone layout
+(`:71-73`). A place department (3.13, point 7) has no "Share" (`:66-68`).
+The bots of a department keep their place in the list while they work or
+wait (`src/components/Sidebar.departments.test.ts`) (changed in v0.1.182
+and v0.1.186). The bot menu has "Move to
 department" with "New department…" and "Remove from department". The
 delete text: "Its bots and group chats stay, with their conversations,
 outside any department. The department and its shared instructions are
 deleted. This cannot be undone." A Chief's delete offers "Archive instead"
-(`Sidebar.departments.test.ts:419-500`).
+(`Sidebar.departments.test.ts:419-500`, `:419-509` at `238f2c67e`).
 
 **Not in the UI:** a board (of the plan of 2026-08-31; the Team Board of
 [`team-board.md`](team-board.md) is separate), a list of delegated work, a
@@ -1052,7 +1331,7 @@ Cloud. Team Cloud is out of scope. The flow is in the report of the
 |---|---|
 | `server/chief-of-staff.test.ts` | the rules of `chiefTidies`, the roster cut at 40, the full Chief prompt, the owned Chief, `@everyone` only to a Chief |
 | `server/team-roster-prompt.test.ts` | the rules do not change when a bot joins. The roster is not in the process key. A warm process gets a note |
-| `server/peer-roster.test.ts` (ranges), `server/peer-roster-owners.test.ts` | reach across departments. Authority only through grants. Malformed grants. Refusal texts. An owned Chief |
+| `server/peer-roster.test.ts` (ranges), `server/peer-roster-owners.test.ts` | reach across departments. Authority only through grants. Malformed grants. Refusal texts. An owned Chief. At `238f2c67e` also: a Chief changes the setup of a shared bot in its departments, and the bots of the person's other places in the roster (`server/peer-roster.test.ts:144`, names only read) |
 | `server/host/chief-rooms.test.ts` | rooms follow the new Chief. A busy room is skipped. The absent line cases |
 | `server/host/delegated-level.test.ts` | each hop. A thread that a hand-off opened is never lowered. Outside work brings no level. Rooms. A cycle stops at 32 hops |
 | `server/chief-level-delegation.e2e.test.ts` | a Chief at Auto raises a teammate's thread. A Chief at Ask raises nothing |
@@ -1070,7 +1349,7 @@ Cloud. Team Cloud is out of scope. The flow is in the report of the
 | `server/full-access-workflows.e2e.test.ts` | one Full turn applies five kinds of change. New bots get the Chief's apps. A late token gets 401. A change out of scope is refused. The Chief's Full stays on Ada's thread. A restart runs the teammate one time |
 | `server/inherited-apps.test.ts`, `server/direct-apply.test.ts`, `server/host/teammate-prompts.test.ts`, `server/outbound-hold.test.ts` | copy only for the same owner. Apply at every level. "for certain" only at Full. 40 sends a day with no card |
 | `server/own-home.test.ts`, `server/own-home.e2e.test.ts` | owner rules. The move survives a kill. No routine runs two times. Lending |
-| `server/places-elsewhere.test.ts`, `server/places-elsewhere.e2e.test.ts` | the texts. Owner only. Names only. Kept across a restart. A shared server is never told |
+| `server/places-elsewhere.test.ts`, `server/places-elsewhere.e2e.test.ts` | the texts. Owner only. Names only. Kept across a restart. A shared server is never told. At `238f2c67e` also: a place that the app could not read lately, `away`, `list_bots` and the system-prompt roster, cleaned names (names only read) |
 | `server/person-key.test.ts` | lending to handed-on work only for the same person |
 | `server/room-pages-point.e2e.test.ts` | a pick goes only to the page's bot. 404, 400, 409. The same `sendId`. A queued pick on hold is reported |
 | `server/routes/chat-apps.test.ts` | no cache. Opaque download. 120 updates a minute. A room app is view-only to each viewer of the room. Rpc and context in a room give 409 |
@@ -1094,7 +1373,7 @@ Our crates have little of this now: `bot-protocol` has `BotId`, `ThreadId`,
 | Part | Reference | Ours |
 |---|---|---|
 | Department, Chief, managed departments, owner | `server/store.ts:154-175, 640-760, 1640-1658`, `shared/bot-owner.ts` | `bot-protocol`: a `DepartmentId` and the bot fields. `bot-core`: a team module with the store rows. Not built |
-| Reach and authority | `server/peer-roster.ts:22-136` | `bot-core`: two pure functions with typed refusals. Not built |
+| Reach and authority | `server/peer-roster.ts:22-136` (`:22-144` at `238f2c67e`, with `canManageSetup` at `:82-89`) | `bot-core`: two pure functions with typed refusals, and the rule for a change of setup (changed in v0.1.187). Not built |
 | The Chief level | `server/chief-level.ts:17-25` | `bot-core`: a role of the bot. Not built |
 | New department to the Chief | `server/department-grants.ts` | `bot-core`: in the same transaction as the new department (section 8, point 5) |
 | Team set-up request and deletion | `server/team-setup-requests.ts`, `server/store.ts:1328-1462` | `bot-core`: one request type, applied in one transaction with its receipt. `bot-engine`: the three Chief tools. Not built |
@@ -1111,7 +1390,11 @@ Our crates have little of this now: `bot-protocol` has `BotId`, `ThreadId`,
 
 1. **Keep reach and authority as two checks.** This follows the reference
    (`server/peer-roster.ts:25-26`). Reason: it is the end state after two
-   reversals, and it keeps "may talk" and "may change" apart.
+   reversals, and it keeps "may talk" and "may change" apart. At
+   `238f2c67e` the reference has a third check for a change of setup,
+   `canManageSetup`, which needs authority but not reach
+   (`server/peer-roster.ts:82-89`) (changed in v0.1.187). So "may change"
+   no longer needs "may talk" for a real Chief.
 2. **A department has an id, and its name is a field.** The reference
    finds a department by its name. So a rename writes all bots, rooms and
    grants again, is refused while busy, and needs a hand-written rollback
@@ -1120,7 +1403,8 @@ Our crates have little of this now: `bot-protocol` has `BotId`, `ThreadId`,
 3. **One Chief for each scope is a store constraint.** The reference checks
    it in five places with two answers: refuse (409) or take the crown
    (`server/routes/sidebar-sections.ts:54-97`
-   `server/routes/bot-patch.ts:761-764`, `server/store.ts:407-421`).
+   `server/routes/bot-patch.ts:761-764`, `server/store.ts:407-421`. The
+   first two are `:75-118` and `:788-791` at `238f2c67e`).
    Reason: a unique index makes two Chiefs impossible. One function
    decides "refuse or take the crown".
 4. **A Chief change is one transaction.** The reference saves the bot, then
@@ -1162,7 +1446,8 @@ Our crates have little of this now: `bot-protocol` has `BotId`, `ThreadId`,
     finish it.
 13. **The Chief's retry limit is in the runtime.** The reference has only
     the prompt line "Never retry the same thread more than twice"
-    (`server/chief-of-staff.ts:93`). Reason: the runtime owns work state,
+    (`server/chief-of-staff.ts:93`, `:101` at `238f2c67e`). Reason: the
+    runtime owns work state,
     and a prompt does not enforce a limit.
 14. **A typed scope for the Chief.** The scope is a string, and that string
     compare is why the Chief absent line misses an owned Chief
@@ -1171,7 +1456,12 @@ Our crates have little of this now: `bot-protocol` has `BotId`, `ThreadId`,
 15. **One view-only type for room pages.** The reference checks for a room
     in seven places (`helper.ts:294, 303`, `bridge.ts:274, 320, 334`
     `routes/chat-apps.ts:99`, `routes/bot-messages.ts:243`). Reason: a room
-    document with `message: true` cannot exist.
+    document with `message: true` cannot exist. At `238f2c67e` these are
+    `helper.ts:306, 315`, `bridge.ts:344, 411, 425`,
+    `routes/chat-apps.ts:124-127` and `routes/bot-messages.ts:267`. The page
+    `uses` (data, state, connector tools) add two more room checks: the
+    document (`shared/app-frame/document.ts:76`) and the bridge
+    (`shared/app-frame/bridge.ts:366`) (changed in v0.1.182).
 16. **A lease lives with the thread's open turn, and claims are runtime
     rows.** The reference ties a lease to bot busy and keeps claims in
     memory (`server/local-vm-lease.ts:18`, `server/index.ts:5547-5552`).
@@ -1184,7 +1474,12 @@ Our crates have little of this now: `bot-protocol` has `BotId`, `ThreadId`,
 18. **Names from another place are data.** Put the names in a typed list,
     and build the sentence from a fixed template
     (`server/places-elsewhere.ts:116-119`). Reason: the AGENTS.md rule that
-    text that opens a delegated turn is built from stored data.
+    text that opens a delegated turn is built from stored data. At
+    `238f2c67e` the sentence is built in `livesElsewhere`
+    (`server/places-elsewhere.ts:89-96`), and the names also go into the
+    roster of each system prompt (`:157-171`). `peerName` removed brackets
+    before, and now also removes bidi controls and zero-width characters
+    (`server/peer-roster.ts:289-292`) (changed in v0.1.182).
 19. **The engine cap is a capability.** The reference checks driver names
     (`server/auto-approve.ts:58`). Reason: the AGENTS.md rule.
 20. **Do not build the supervisor plan now.** The reference wrote it and
@@ -1251,8 +1546,7 @@ reference has here:**
 - The rule that a computer's sleep is not silence (v0.1.142, v0.1.178) was
   not found in the ranges read.
 - Not read: `retryThread` and `chiefForBot` (`server/incidents.ts`),
-  `personal-reach.ts`, `linked-roster.ts`, the route of
-  `/api/sidebar-sections` beyond its first 100 lines, `TeamDialog.tsx`,
+  `personal-reach.ts`, `linked-roster.ts`, `TeamDialog.tsx`,
   `Sidebar.tsx`, `TeamMapPage.tsx` (grep only), `readyLocalVmForTurn`,
   `mountHostComputer`, the Point frame script, `server/bot-link/link.ts`,
   `electron/own-home-main.mjs`, `server/move-freeze.ts`,
@@ -1262,3 +1556,16 @@ reference has here:**
   `docs/runtime-contract.md` give the reason.
 - Whether the release note of v0.1.152 names the removal of the `peers`
   list.
+- From the update to v0.1.187:
+  - Who may call `PUT /api/sidebar-sections/order`. The commit message of
+    `13a7a61be` says an admin. No check for the path was found in
+    `server/request-auth.ts` or in the route.
+  - `server/bot-link/link.ts` was read as a diff only, and
+    `electron/places-together.mjs` in ranges only.
+  - The tests `server/teammate-skills.e2e.test.ts`,
+    `server/host/teammate-skills-host.test.ts` and
+    `server/chief-shared-department-bot.e2e.test.ts` were read as diffs or
+    names only.
+  - Whether a Chief at Ask gets the teammate-skills card or the change at
+    once off a Cloud. `stage` follows `appliesDirectly`, which was not
+    read again at `238f2c67e`.

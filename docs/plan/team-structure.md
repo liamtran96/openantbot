@@ -241,3 +241,149 @@ the reference project.
 - **P182 (`threads.md`).** A Local VM lease stays alive while its bot is
   busy, not while its thread has a turn (`server/local-vm-lease.ts:18`).
 - **P219 (`bot-coordination.md`).** Add the team pull requests of P275.
+
+## New proposals from v0.1.187 (P822 to P825)
+
+The research file was read again at `238f2c67e` (2026-11-29, the version
+commit of v0.1.187, which has no tag). The changes are in "Changes up to
+`238f2c67e` (v0.1.187)" of
+[`../research/features/team-structure.md`](../research/features/team-structure.md).
+
+- **P822 (decision, step 14, changes P276). A change of setup needs
+  authority, not reach.** The reference now has three checks, not two
+  (`4a6da7d49`, after v0.1.186). `canReach` says who may talk to whom.
+  `canManage` (reach and authority) still gates a retry, the close of a
+  thread and the reset of a cloud computer. A new check, `canManageSetup`,
+  gates the profile proposals, the default-model proposals, teammate skills
+  and the set-up catalog (`server/peer-roster.ts:82-89`;
+  `server/index.ts:9063-9070`, `:11151`;
+  `server/routes/internal-chief-team.ts:50`). It is `canManage`, or, for a
+  bot with the real flag `chiefOfStaff`, a target in its departments that
+  is not itself, not hidden, not a default bot and not an owned Chief,
+  whatever its audience.
+  - Options:
+    - (a) Follow the reference: three pure functions in `bot-core`, each
+      with typed refusals. `propose_team_setup`, `propose_bot_deletion`,
+      the profile and model proposals and the skills of a teammate use the
+      third one.
+    - (b) Keep P276 as it is: every change needs reach and authority. Then
+      `propose_team_setup` must check reach too, because it never did
+      (`server/team-setup-requests.ts:202-203`, `:229-230`).
+    - (c) Follow (a), and also require that the audience of the target
+      includes the person behind the Chief's turn. The reach rule exists so
+      that the words of a bot do not reach people who cannot see it
+      (`server/peer-roster.ts:126`). A profile change can put new standing
+      instructions (`soul`) from the Chief's turn into a bot of another
+      audience. The route and the profile service check only
+      `canManageSetup`, not that person (`server/index.ts:13211-13239`,
+      `:9085`; `server/profile-requests.ts:279-284`). At Full access the
+      change applies at once (`server/index.ts:3041-3043`). In other modes a
+      card asks the person in the Chief's conversation. No release problem
+      names this risk. The bot-coordination plan found it (its pointer points
+      here).
+  - Why (a): it removes the disagreement that the reference fixed. Before
+    `4a6da7d49`, a set-up plan could change a shared bot in the Chief's
+    department, a profile proposal for the same bot was refused, and the
+    catalog did not list it. It also keeps "may talk" and "may change"
+    apart, which is the reason of P276. The change came after v0.1.186 and
+    is in no release yet, so no release problem names it.
+  - Gap to raise with (a): the roster of the Chief's prompt still lists
+    only bots that it reaches (`server/chief-of-staff.ts:49-51`). So the
+    Chief can change a bot that its roster does not name, and it learns of
+    the bot only from `list_team_setup`.
+  - Source: `server/peer-roster.ts:82-89`; `server/index.ts:9063-9070`;
+    `server/routes/internal-chief-team.ts:50`;
+    `server/team-setup-requests.ts:202-203`, `:229-230`;
+    `server/chief-of-staff.ts:49-51`.
+- **P823 (plan, step 14 and the skills step of P428, extends P275). A Chief
+  switches the skills of its teammates in one request.** Follow the
+  reference (`718d02334`, after v0.1.186): `skill_manage` with action
+  `teammates`, at most 40 changes of `{bot_id, skill_name, on}`, all or
+  none. Each target passes the setup rule of P822. In a room the person
+  always gets a card. Approval checks each skill again by its content hash,
+  and Undo works only while each skill is as it was applied
+  (`server/host/teammate-skills-host.ts:20`, `:89-117`, `:145-176`,
+  `:192-211`, `:214-238`; `server/drivers/agents-catalog.ts:120-121`,
+  `:769-784`, `:906`). Our version: one request row with its changes and
+  the hashes, applied in one transaction of the skill rows.
+  - **Problem in the reference:** the changes apply one at a time. When a
+    step fails, the earlier steps are turned back one at a time, and a
+    turn back can fail too. Then the error says that some skills "are still
+    changed". On the path that applies at once, the record for Undo is then
+    deleted, so the person has no Undo for them
+    (`server/host/teammate-skills-host.ts:74-87`, `:157-160`). The
+    record is a file beside the card, written before the change
+    (`:155`). The release problem: none; this is a judgment call.
+  - Why: better than the reference. One transaction cannot leave a part
+    of a batch applied, and the request row is its own Undo record.
+  - Source: `server/host/teammate-skills-host.ts:20`, `:74-87`, `:145-176`,
+    `:214-238`; `server/index.ts:11151`, `:13406`;
+    `server/drivers/agents-catalog.ts:769-784`.
+- **P824 (decision, step 14, with P273). The follow-up of a wait that a person set
+  is attended.** On a Cloud the reference now records whose turn set a
+  wait, from its own records only: "owner" when only the owner spoke in
+  the conversation, "person" for another person's own request, nothing for
+  a guest's turn, a routine run or outside work. The follow-up of a wait
+  with that record is not an outside event, so it is not confined and can
+  hand down a delegated level (`41d5e8626`, after v0.1.186, and
+  `server/wait-host.ts:60-71`; `server/host/outside-lineage.ts:23-24`,
+  `:118`). Off a Cloud the reference never fences these turns.
+  - Options:
+    - (a) Follow the reference: the wait row stores who set it, from the
+      stored origin of the turn, never from model output. Its follow-up
+      keeps that origin, so P273 lets it change the team like the turn that
+      set it.
+    - (b) Treat each wait follow-up as a turn with no person behind it, so
+      P273 fences it from set-up, create and delete.
+  - Why: P273 needs one answer for this case. With (b) a person who asks
+    "when the build ends, add a tester bot" gets a refusal. With (a) the
+    rule of `AGENTS.md` holds when the origin comes from stored data. The
+    release problem: "A secret or an access right in the wrong place"
+    (v0.1.20, v0.1.141).
+  - Source: `server/wait-host.ts:60-71`;
+    `server/host/outside-lineage.ts:23-24`, `:81-82`, `:118`;
+    `server/host/delegated-level.ts:46`.
+- **P825 (plan, step 14, with P278 and P701). One order of the departments,
+  kept by the core.** Follow the reference (`13a7a61be`, first tag
+  v0.1.186): each client shows one order. A reorder names only the
+  departments that move, and the others keep their places. A device may
+  offer its earlier order one time, and the core takes it only while
+  nobody has set an order. A hidden or unknown name gets the same refusal
+  (`server/routes/sidebar-sections.ts:45-59`;
+  `server/section-context.ts:27-28`, `:113-124`). Our version: with P278
+  the department is a row with an id, and the order is a position field of
+  that row, changed in one transaction.
+  - Why: follows the reference. Before, each device kept its own order in
+    `localStorage`, so the desktop and the phone showed different orders
+    (commit message of `13a7a61be`).
+  - Source: `server/routes/sidebar-sections.ts:45-59`;
+    `server/section-context.ts:27-28`, `:113-124`.
+
+## New facts from v0.1.187 for proposals that exist
+
+- **P276.** See P822: at `238f2c67e` the reference has a third check for a
+  change of setup (`server/peer-roster.ts:82-89`).
+- **P280.** The Chief absent line shows only in an Advanced room now
+  (`src/components/GroupView.tsx:465`; `src/lib/room-panel.ts:54-60`). The
+  gap of the owned Chief is still there
+  (`server/host/chief-rooms.ts:23-29`, unchanged).
+- **P286.** A bot page outside a room can now declare `uses`: data, state
+  and connector tools. A room page gets none of them, and the document,
+  the bridge and the server each refuse them in a room
+  (`shared/app-frame/document.ts:76`; `shared/app-frame/bridge.ts:185-190`,
+  `:366`; `server/routes/chat-apps.ts:124-127`). So the reference checks
+  for a room in more places than the seven of P286. A room turn that cannot
+  start its Local VM now fails with a problem text
+  (`server/index.ts:9909`, `:11519`).
+- **P287.** The names of the other places now also go into the roster of
+  each system prompt, at most 12 (`server/places-elsewhere.ts:157-171`;
+  `server/index.ts:8155`). `peerName` removes bidi controls and zero-width
+  characters (`server/peer-roster.ts:289-292`). With the link of the two
+  places on, a name in both places is refused
+  (`server/bot-link/both-places.ts:21-31`).
+- **Cites that moved.** Some cites of P272 to P287 are at `96ff84455` and
+  moved at `238f2c67e`: for example `server/runtime-coordinator.ts:180` is
+  `:191`, `server/host/outside-lineage.ts:76-77` is `:81-82`,
+  `server/request-auth.ts:111` is `:118`, and
+  `server/routes/sidebar-sections.ts:54-97` is `:75-118`. The table "Moved
+  lines" of the research file has the map.
