@@ -826,6 +826,10 @@ entry was written. Verify them before relying on them.
   identifier is `dev.openantbot.desktop`. The variable that sets another folder
   for the reference project is `OPENANTBOT_REFERENCE`. The crate names
   (`bot-protocol`, `bot-core`, ...) do not change.
+- **Display name:** people see `OpenAntBot`: the macOS Dock tooltip and the
+  installed app (Tauri `productName`), the window title, the page title and
+  the version line in Settings. The author chose it on 2026-11-29: "the tool
+  tip when hover should be open ant bot", then "OpenAntBot", everywhere.
 - **Why:** the author said: "change app name and repo to antbot", then
   "it should be openantbot". The name matches the ant mascot (D23).
 - **Effect:** the Tauri identifier names the folder of the application's
