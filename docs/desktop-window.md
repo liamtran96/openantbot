@@ -19,6 +19,10 @@ is mock data and most buttons do nothing yet.
   crown next to its name.
 - A bot row shows the avatar, the name, the time of the last activity and
   the last message. A bot with no messages shows "No messages".
+- The avatar is the ant mascot (decision D23) in the colour of the bot, with
+  the matte finish. It is a still picture. The sidebar shows it at 36 px and
+  the chat header at 24 px. It has no accessible name, because the bot's
+  name is next to it.
 - The **Bots** group and the **Tools** group each close and open with a
   click on their label.
 - The account button at the bottom opens a menu. Only **Settings** does
@@ -56,8 +60,10 @@ All paths are in `crates/bot-desktop`.
 - `ui/src/features/sidebar/`: the sidebar and the account menu.
 - `ui/src/features/chat/`: the header, the message list and the composer.
 - `ui/src/features/bots/`: the bot type and the avatar.
+- `ui/src/features/mascot/`: the ant definition (`ant.ts`) and the
+  component that mounts it (`Mascot.tsx`).
 - `ui/src/features/mascot/engine/`: a copy of the Open Bot Avatar engine
-  that will draw the ant mascot (decision D24). Nothing draws it yet.
+  that draws the ant (decision D24).
 
 ## Not built
 

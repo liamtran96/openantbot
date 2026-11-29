@@ -31,9 +31,9 @@ All other paths are in the reference project.
   eyes on a chosen part (`open-bot-avatar/volume.ts:635-642`). The NOTICE of
   the reference names the wrong version of that engine (`NOTICE:133-137`).
 - **Ours today:** `crates/bot-desktop/ui/src/features/bots/BotAvatar.tsx`
-  shows a coloured initial. The engine copy is in
-  `crates/bot-desktop/ui/src/features/mascot/engine/`, and nothing draws it
-  yet.
+  draws the ant head (`features/mascot/ant.ts`) with the engine, as a still
+  in the matte finish. The ant has no legs (D23), so P733 has nothing to
+  decide until a body comes back.
 
 ## Key facts that the proposals use
 

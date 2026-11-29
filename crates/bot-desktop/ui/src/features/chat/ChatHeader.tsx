@@ -29,7 +29,7 @@ export function ChatHeader({ bot, isSidebarOpen, onToggleSidebar }: ChatHeaderPr
         </button>
       </div>
       <button type="button" title="Open the bot panel" {...stylex.props(styles.pill, styles.identity)}>
-        <BotAvatar bot={bot} size={24} />
+        <BotAvatar bot={bot} size={24} label="" />
         <span {...stylex.props(styles.name)}>{bot.name}</span>
         <Pencil size={13} aria-hidden="true" {...stylex.props(styles.faint)} />
       </button>
