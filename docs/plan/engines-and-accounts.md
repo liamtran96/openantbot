@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/engines-and-accounts.md`](../research/features/engines-and-accounts.md)
 (batch 9, reference commit `140172d88`; updated on 2026-11-28 to commit
-`e1cc6a290`, after the tag v0.1.186). The steps, the pull requests and the
+`e1cc6a290`, after the tag v0.1.186, and on 2026-11-30 to commit
+`238f2c67e`, the version commit of v0.1.187). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -358,3 +359,81 @@ found at `140172d88`.
 | `server/drivers/codex-device-auth.ts:12-23` | `:12-23` (the texts changed, see P503 and section 3.8 of the research file) |
 | `server/drivers/device-auth.ts:144-147` | `:147-150` (the login exit now also gives a reason code) |
 | `server/drivers/device-auth.ts:373-386` | `:381-394` |
+
+## New proposals from the update to `238f2c67e` (v0.1.187)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `238f2c67e`.
+
+- **P894 (plan, step 3.2 `DriverError`, and each later CLI adapter). An
+  engine process that exits before its result gives a typed error with
+  its exit code or its signal.** Follows the reference (commits
+  `e13241a68`, `d781994b3`, after v0.1.186). The Claude driver passes
+  `code` and `signal` of the `close` event and writes "claude exited
+  <code or signal> before result", with the last 300 characters of stderr
+  (`server/drivers/claude.ts:1580`, `:1599`, `:1608`, `:1708-1709`).
+  Before, a signal exit said "exited null". In Rust, `ExitStatus::code()`
+  is `None` for a signal, and `ExitStatusExt::signal()` gives it on Unix.
+  A variant such as `ExitedBeforeResult { code: Option<i32>, signal:
+  Option<i32>, stderr_tail: String }` keeps both, and the message shows
+  the one that is set.
+  - The retry verdict reads the same text that the person sees
+    (`server/drivers/claude.ts:1609`). `e13241a68` changed it to read all
+    of stderr, and `d781994b3` put back the text in the same release.
+    With no pattern match the verdict is `terminal_exit`, and the turn is
+    sent again only when it ended before the turn started
+    (`server/drivers/retry.ts:195-206`, `:222-226`).
+  - Inferred, not tested: the comment "A signal kill (negative code) is
+    never retried" (`server/drivers/retry.ts:189-190`, `:197`) expects a
+    negative code, but Node gives `code === null` for a signal. The result
+    is the same (no resend) in most cases, because the signal name
+    matches no transient pattern. This holds only when the last 300
+    characters of stderr also match no pattern: a tail with "timed out" or
+    "429" is transient. Our type has no negative code, so a test can check
+    that a signal exit with an empty stderr is never sent again.
+  - Choice: the verdict reads the error text (the reference), or all of
+    stderr. The text keeps the verdict and the message the same. All of
+    stderr can find a pattern that the 300-character tail cuts off.
+- **P895 (plan, step 9 and the Codex adapter, with P504). Codex turns of
+  our server never write in the person's Codex history, from the first
+  Codex turn.** Follows the reference as it is now. Each turn runs in a
+  server-owned `CODEX_HOME`, and the chat entries (`sessions`,
+  `archived_sessions`, the SQLite files, `history.jsonl`,
+  `session_index.jsonl`) are never linked from the person's home
+  (`server/drivers/codex-shared-home.ts:1-5`, `:18-22`). A contract test
+  of the adapter checks that a turn adds no file under the person's
+  `sessions` folder. Our docs page of the Codex engine says where the
+  server keeps its Codex chats.
+  - Why this is a proposal: the reference added the isolation late, and it
+    cannot remove what came before. The docs page says that chats titled
+    "Context from <product>..." "may be from an older <product> setup",
+    that the isolation "applies to new sessions", and that there is "no
+    bulk cleanup tool". The person must check and archive each chat by
+    hand (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`,
+    commit `d6d8785aa`). The release note of v0.1.181 says: "Codex: group
+    chats no longer fill your Codex history." Inferred from these two
+    texts: older versions kept some server sessions in the person's own
+    Codex home. If we have the isolation in the first Codex adapter, no
+    such chat ever comes, and we need no archive guide.
+  - Judgment call: no row of section 5 of `changelog.md` names it. The
+    nearest row is "The person's own engine config reaches the bots"
+    (v0.1.104, v0.1.170, v0.1.175), which is the other direction.
+
+**Cited lines at `238f2c67e`.** The proposals above cite the reference
+at `140172d88` or `e1cc6a290`. The range to `238f2c67e` adds or removes
+lines above some cites. The code of each row is the same at the new line.
+A script mapped each line through the diff hunks, and the reader compared
+the text of each line at both commits.
+
+| Cite | Line at `238f2c67e` |
+|---|---|
+| `server/bot-box/plan.ts:204` (P502) | `:205` (commit `7af1a66f3` also stops the bind of `/opt` and `/var/lib` in whole, `:211-215`, `:242`; this does not change P502) |
+| `server/bot-box/plan.ts:255-265` (P502) | `:261-271` |
+| `server/bot-box/plan.ts:303-309` (P502) | `:309-315` |
+| `server/index.ts:9350` (P503; `:9358` at `e1cc6a290`) | `:9355` |
+| `server/index.ts:11892` (P503) | `:11889` (`:11897` at `e1cc6a290`; the table above does not name it) |
+| `server/index.ts:15115` (P503) | `:15072` (`:15079` at `e1cc6a290`; the table above does not name it) |
+| `server/index.ts:1356` (P782, at `e1cc6a290`) | `:1357` |
+| `server/request-auth.ts:349-350` (P783, at `e1cc6a290`) | `:356-357` |
+| `src/locales/en.json:4205-4206` (`:4223-4224` at `e1cc6a290`) | `:4251-4252` |
+| `src/components/settings/pages/PlacePages.tsx:133` | `:135` (still the only mount, and it passes `simple`) |

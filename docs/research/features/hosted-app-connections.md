@@ -10,9 +10,17 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-Read on 2026-11-26 at commit `96ff84455` of the reference project. The HEAD
-of the clone was `96ff84455`, so the readers read the files directly. All
-paths are in the reference project unless a line says "ours". The
+- **Reference commit:** two commits.
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
+    tag and no release): the changes of the section "Changes up to
+    `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
+    reader read the commits from `96ff84455` to `238f2c67e` that change the
+    files that this file cites.
+  - `96ff84455` (2026-11-26): all the other parts. Each other line number
+    is at that commit. The HEAD of the clone was `96ff84455`, so the readers
+    read the files directly.
+
+All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. Four subagents read four groups of
 files. The main session checked 14 key claims against the code, and all 14
 agree (section 9 lists what is not checked).
@@ -146,13 +154,77 @@ the server off and signs out. The entry stays.
 - At Full access, the approval function approves each call before the
   outbound check (`server/auto-approve.ts:112`). The per-bot sending rule
   is read only on the Composio path (`server/index.ts:14257`), so it does
-  not apply to these two servers.
+  not apply to these two servers. A bot page that calls a tool of these
+  servers does not meet the sending rule either
+  (`238f2c67e:server/connector-gate.ts:312`) (changed in v0.1.184).
 - An app view can run a tool with no card when the outside server marks the
   tool app-only and not destructive (`server/chat-apps-mcp.ts:326-329`).
 - A sign-in in progress is in memory only. A restart ends it, and the
   window shows "Sign-in didn't finish. Try again." (section 3.8).
 - Each method that changes the token store writes over the whole file
   after a failed read (`server/mcp-oauth-store.ts:63-104`, `:107-114`).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `96ff84455` to `238f2c67e`, the 10 rows of the table change this
+feature or a path that it uses. Each line number in this section is at
+`238f2c67e`. "Tag" gives the first release that has the commit (`git tag
+--contains`). "after v0.1.186" means that no release has the commit yet: it
+comes in v0.1.187. No file of the two connections changed:
+`server/postiz/`, `shared/postiz.ts`, `src/components/PostizCard.tsx`,
+`src/lib/hosted-mcp-apps.ts`, `src/components/McpServersPanel.tsx`,
+`server/mcp-oauth-store.ts` and `server/key-rejections.ts` are the same.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| On the ACP family and the Muse Code path, the person's MCP servers (the posting service and the hosted app too) mount before the Composio bridge. A tool budget gives its rest to them first | `eb4538713`; `97da560c9` | after v0.1.186 | `server/drivers/turn-mcp.ts:33-58` | 3.1 |
+| A bot page can call a declared tool of a person's MCP server, `"mcp:<server>:<tool>"`, outside a turn. A tool that the server marks `readOnlyHint` runs with no click. Any other tool runs at Full access after a click. On this path the gate reads neither the sending rule nor the name rule | `3529752e9` | v0.1.184 | `server/connector-gate.ts:293-322`, `:311-315`, `:312`; `server/chat-apps-mcp.ts:348-377` | 3.6 |
+| The name rule also reads the flat ACP form `mcp_<server>_<tool>`. For an ACP tool named `other`, it reads the name from a summary "Run mcp_…" | `45605c8f9`, `65780d818` | v0.1.186 | `packages/phone-protocol/src/outbound.ts:43`, `:70-78`, `:102-128`; `server/auto-approve.ts:106-107`, `:116` | 3.6 |
+| The tie of a saved "Always allow" can also be a server from the engine's own config, for Hermes only. A server in the config of the reference is tied as before | `b479b025f` | v0.1.182 | `server/provider-tool-allow.ts:12-21` | none |
+| The key of the posting service loses the white space around it when it is saved. MCP header values are trimmed on a save and on a read, and a save refuses a value that a header cannot carry | `88a285945` | v0.1.184 | `server/config.ts:40`, `:305`; `server/mcp-registry.ts:204-206`, `:395-396` | 3.2 |
+| The gate and the remote proxy fit the tool list of a person's server into its share of a byte budget for the session (Antigravity CLI) | `b2e662007` | v0.1.184 | `server/tool-list-share.ts:1-4`, `:49-68` | none |
+| The OAuth registration asks for a client secret when the server does not list `none` among its token methods | `e21999db2` | after v0.1.186 | `server/mcp-oauth.ts:151-154`, `:556` | none |
+| A server that signs in apps only by a client ID metadata document gets its own message | `4cc5abe9c` | v0.1.186 | `server/mcp-oauth.ts:544-546` | none |
+| The MCP client never cancels an `initialize` request | `0888baa43` | after v0.1.186 | `server/mcp-http.ts:264` | none |
+| The secret scan of the e2e test of the posting service ignores a file that is removed during the walk | `5ffcf2193` | after v0.1.186 | `server/postiz.e2e.test.ts:55-66` | none |
+
+The other commits that change a file that this file cites change it
+outside these two connections. The list is in the same section of
+[`connected-apps.md`](connected-apps.md). A check of the removed lines of
+`src/locales/en.json` found no string that section 5 quotes.
+
+**A post through a bot page** (`3529752e9`). The connector gate has two
+paths. For a Composio tool, a tool that is not read-only needs Full access,
+then the sending rule for a send by name, then a click
+(`server/connector-gate.ts:257-262`). For a tool of a person's MCP server:
+
+1. The tool must be in the bot's tool selection, and the server must be one
+   that the bot's turns mount (`server/connector-gate.ts:296-297`,
+   `server/chat-apps-mcp.ts:354-356`). A server that each person connects
+   alone, a server that is off and a server that needs a sign-in are
+   refused (`server/chat-apps-mcp.ts:352-353`).
+2. A tool that only the server's own view may call is refused
+   (`server/connector-gate.ts:309`).
+3. A tool with `readOnlyHint: true` runs at once (`:311`).
+4. Any other tool needs Full access and a click. The call passes `false`
+   for "this sends" (`:312`), so the gate does not read the sending rule
+   of the bot, and it does not call `isOutboundTool`.
+5. The core reads the bot again just before the call (`:316`).
+
+So a page that declared `"mcp:postiz:schedulePostTool"` posts at Full
+access after a click, also when the sending rule of the bot is "ask". For
+a Composio send, the same page is refused (`:202-204`). The gate shows no
+card in either case (`:6-7`).
+
+**The flat names** (`45605c8f9`). Some ACP engines give an MCP tool as
+`mcp_<server>_<tool>`, with single underscores. The rule takes the first
+word after `mcp_` as the server (`packages/phone-protocol/src/outbound.ts:73`).
+A server name with an underscore is then cut in the wrong place. A reader
+ran the function on 2026-11-30: `mcp__web_search__post_message` is
+outbound, but `mcp_web_search_post_message` is not, because the action then
+starts with the read verb `SEARCH`. For the two connections of this file,
+`mcp_postiz_schedulePostTool` is outbound and `mcp_whop_payouts_create` is
+not, as before.
 
 ## 2. Files read completely
 
@@ -252,7 +324,9 @@ Line counts at `96ff84455`.
 1. One MCP server entry with the name `postiz` (`shared/postiz.ts:4-5`).
    "It is one `postiz` MCP server entry, so the MCP gate, each bot's server
    selection and a Team Cloud's scopes treat it like any other"
-   (`server/postiz/service.ts:2-3`).
+   (`server/postiz/service.ts:2-3`). On the ACP family and the Muse Code
+   path, the person's servers mount before the Composio bridge
+   (`238f2c67e:server/drivers/turn-mcp.ts:43-58`) (changed in v0.1.187).
 2. The tools come from the posting service, not from the reference project:
    `integrationList`, `integrationSchema`, `schedulePostTool` (with `type`
    `draft`, `schedule` or `now`) and `postsListTool`
@@ -275,7 +349,9 @@ Line counts at `96ff84455`.
 
 1. The person opens the key form and types a key and an optional address.
    An empty address means the cloud service, `https://api.postiz.com`
-   (`shared/postiz.ts:8`, `server/postiz/connection.ts:19`).
+   (`shared/postiz.ts:8`, `server/postiz/connection.ts:19`). The config
+   save removes white space around the key
+   (`238f2c67e:server/config.ts:40`, `:305`) (changed in v0.1.184).
 2. The card first calls `POST /api/postiz/key-check {key, address?}`
    (`src/components/PostizCard.tsx:190`). The server:
    - refuses a body that is not JSON (415) or larger than 8,192 bytes
@@ -541,8 +617,14 @@ These are the steps for the two servers:
    - Then a saved grant can approve (`:116`).
 
 **What the name rule gives for the two servers.** The rule reads the tool
-name only (`outbound.ts:94-105`). It drops the server part and splits the
-rest at camel case and at each other character (`:66-78`). A token must be
+name (`outbound.ts:94-105`). For an ACP tool named `other`, it reads
+the name from a summary "Run mcp_…"
+(`238f2c67e:packages/phone-protocol/src/outbound.ts:102-117`) (changed in
+v0.1.186). It drops the server part and splits the rest at camel case and
+at each other character (`:66-78`). It also reads the flat form
+`mcp_<server>_<tool>`, and takes the first word after `mcp_` as the server
+(`238f2c67e:packages/phone-protocol/src/outbound.ts:70-78`) (changed in
+v0.1.186). A token must be
 in `SEND_VERBS` (`:14-35`), or a create verb must come with a noun of
 `SENT_NOUNS` (`:39-40`). Both lists have only singular words. The main
 session read the code and the subagent ran the function on the fake names:
@@ -601,6 +683,13 @@ with the bot, the server, the method and the tool name, and "its arguments
 never are" (`:344-348`). The posting service gets this catalog object
 (`server/index.ts:12209`). It is not verified whether either service has a
 view.
+
+**A third path: a bot page** (changed in v0.1.184). A bot page can call a
+declared tool of these servers through the connector gate. The server's
+`readOnlyHint` lets a tool run with no click. Any other tool needs Full
+access and a click, and the gate does not read the sending rule
+(`238f2c67e:server/connector-gate.ts:311-315`). The section "Changes up to
+`238f2c67e` (v0.1.187)" has the steps.
 
 **What the hosted app says itself.** "Consequential operations retain
 Whop's prepare/confirm protocol and idempotency requirements. This change
@@ -1142,3 +1231,15 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
   that use `whop-like-catalog.ts` were not read.
 - The live OAuth metadata of both services. The facts come from the fakes
   and from comments dated 2026-10-29.
+- From the update to v0.1.187:
+  - Whether the gate of a bot page sends the key of the posting service.
+    `openServer` reads the servers from `engineMcp`
+    (`238f2c67e:server/chat-apps-mcp.ts:355`,
+    `server/host/team-connections-host.ts:368-370`), and its source
+    `deps.botMcp` was not read. `customMcpServers` adds the key header
+    (`server/config.ts:1223`).
+  - Whether either live service lists `none` among its token methods. If
+    not, the registration of `e21999db2` asks for a client secret.
+  - The server takes the click of a page from the request
+    (`238f2c67e:server/routes/bot-page-rpc.ts:106`). A direct HTTP call by a
+    person with the "chat" level was not tested.
