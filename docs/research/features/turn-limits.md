@@ -707,7 +707,7 @@ Our state at this commit (ours):
   The count limit with a learned value came later (v0.1.126, v0.1.139,
   v0.1.145). `docs/custom-mcp-servers.md:403-404` says whole servers are
   listed "in the order they are set up". The code lists the smallest first
-  (`chat-mcp-tools.ts:531`).
+  (`chat-mcp-tools.ts:558` at `238f2c67e`).
 - **(3) One slow or stuck part blocks the others.** Yes. The release v0.1.136
   says: "A message you send isn't held up behind a long tool call." Its fix
   is the person-first stop. A tool call runs for 60 s, and a message from
@@ -717,7 +717,7 @@ Our state at this commit (ours):
   why: "No engine reads a steered message during a tool call". The chat
   driver is an example: it adds steered text only between rounds
   (`openai-chat.ts:207`, `:626`). One timed-out MCP server stops alone, and
-  the other tools still work (`chat-mcp-tools.ts:888-893`).
+  the other tools still work (`chat-mcp-tools.ts:916-921` at `238f2c67e`).
 
 ## 9. Not verified
 

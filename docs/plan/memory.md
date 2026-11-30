@@ -91,7 +91,7 @@ where a line says "ours". All other paths are in the reference project.
     (`server/side-jobs.ts:95-102`). Each error becomes "The capture call did
     not answer in time." and the batch is dropped
     (`server/memory-upkeep.ts:221-243`). The 60 s timer starts before the
-    wait for one of 3 slots (`server/job-slots.ts:87-89`). One worker serves
+    wait for one of 3 slots (`server/job-slots.ts:92-94`). One worker serves
     all bots (`server/memory-upkeep.ts:865-889`).
 - **P210 (step 15). Who sees what in a room.** A room turn recalls only notes
   from rooms with the same or a wider audience, and each read of a private

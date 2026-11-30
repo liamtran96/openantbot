@@ -92,7 +92,7 @@ The main findings of this file:
 2. **A bot import and a person import have different rules.** A person's
    GitHub import arrives off (`server/skills.ts:541-546`). A bot's
    `skill_manage import` becomes a create and applies at once
-   (`server/index.ts:13409-13411`). Section 3.6. At `238f2c67e` the prompt
+   (`server/index.ts:13407-13409` at `238f2c67e`). Section 3.6. At `238f2c67e` the prompt
    of the person's default bot says that "imports are local and arrive
    switched off until reviewed there" (`server/system-prompt.ts:84`, commit
    `e428b1023`). That is true for a person's import, not for a bot's
@@ -1024,7 +1024,7 @@ Copyright (c) 2025 Nous Research) (`:1-5`). The reference `NOTICE` credits it
 | The person, bot page | `POST /api/bots/:id/skills` (`server/routes/bot-skills.ts:72-85`) | The whole folder, scripts too | Off (`server/skills.ts:546`) |
 | The person, new-bot preview | `POST /api/bot-defaults/skills/preview` (`server/index.ts:14530-14549`) | `SKILL.md` only | Off |
 | The person, library | `POST /api/skills-library` (`server/routes/bot-skills.ts:156-174`) | Pasted `SKILL.md` text, no fetch | Off (`reviewState: "disabled"`) |
-| A bot | `skill_manage import` (`server/skill-request-card.ts:54-93`) | `SKILL.md` and `references/*.md` only. Scripts stay behind and are named in the gist | **On at once**, through the create path (`server/index.ts:13409-13411`) |
+| A bot | `skill_manage import` (`server/skill-request-card.ts:54-93`) | `SKILL.md` and `references/*.md` only. Scripts stay behind and are named in the gist | **On at once**, through the create path (`server/index.ts:13407-13409` at `238f2c67e`) |
 
 A bot import is redacted, because it goes through `stageSkillWrite`. A
 person's import is not redacted (`server/skill-folder.ts:136-153`). An import
@@ -1057,7 +1057,7 @@ These are a separate feature. Two facts matter here:
 1. A skill with no warning is **on for every bot** by default, also for a bot
    made later. A skill with a warning is off until a person turns it on for
    one bot, and that approval binds to the hash of its files
-   (`server/imported-skills.ts:303-308`).
+   (`server/imported-skills.ts:351-354` at `238f2c67e`).
 2. The copies are read-only (files 0400, scripts 0500). Any change, also an
    added file, takes the skill out of every turn until it is brought in again
    (`server/imported-skills.ts:128-191`, `:213-215`).
@@ -1556,9 +1556,9 @@ after step 12, and the review joins step 15.
 1. **One rule for every skill that comes in from outside.** A bot import, a
    person import and a skill from this computer arrive off until a person turns
    them on. **Reason:** a known problem. Today a bot import is on at once
-   (`server/index.ts:13409-13411`), a person import is off
+   (`server/index.ts:13407-13409` at `238f2c67e`), a person import is off
    (`server/skills.ts:546`), and a skill from this computer with no warning is
-   on for every bot (`server/imported-skills.ts:303-308`). Three rules for one
+   on for every bot (`server/imported-skills.ts:351-354` at `238f2c67e`). Three rules for one
    risk.
 2. **One budget for the whole skill index.** **Reason:** a known problem
    (changelog section 5, the size of the tool list). Each block has its own cap.

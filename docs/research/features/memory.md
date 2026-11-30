@@ -1183,7 +1183,7 @@ A failed read:
 2. The limits: 60 s for capture, organize, a contradiction call and the
    topic checks together, 180 s for the dream (`server/memory-upkeep.ts:21-35`).
    The timer starts before the wait for a slot. There are 3 background
-   slots for all bots (`server/job-slots.ts:87-89`). Under load, a call can
+   slots for all bots (`server/job-slots.ts:92-94`). Under load, a call can
    time out before it starts.
 3. A timeout aborts the call, and the abort kills the child process
    (`server/drivers/codex-background-text.ts:161-167`,
@@ -1575,7 +1575,7 @@ design of the reference.
    awaits each bot in turn (`server/memory-upkeep.ts:865-889`). One slow bot
    delays all others. A limit for each bot and one task for each bot answer
    the problem "one slow or stuck part blocks the others". The timer of a
-   call starts after the wait for a slot, not before (`server/job-slots.ts:87-89`).
+   call starts after the wait for a slot, not before (`server/job-slots.ts:92-94`).
 9. **Decisions and outcomes need evidence too.** Capture checks a quote only
    for preferences and facts (`server/memory-capture.ts:225-226`). A
    decision with no quote goes into `MEMORY.md`, which goes into every
