@@ -1,0 +1,1843 @@
+# The server with no desktop
+
+The record of how the reference project runs its bot server without the
+desktop app. It covers the `serve` command and what restarts the server
+when it stops. It covers the service files for systemd and launchd. It
+also covers the command line client that drives a running server from a
+script. It also records what the
+plan of the reference promised and did not build: a shared supervisor, a
+host adapter, a machine roster and `GET /api/machine`.
+
+- Reference: the reference project at commit `238f2c67e` (2026-11-29, the
+  version commit of v0.1.187, with no release yet). Each path below is
+  relative to its clone.
+- Rows of [`reference-features.md`](../reference-features.md):
+  - 169: `serve` and the supervisor of its processes.
+  - 170: the machine roster.
+  - 172: the service files for systemd and launchd.
+  - the two rows of `headless-cli.md`: the CLI, and the CLI checked.
+
+  These rows are in the group "no" (not in our plan). The author chose to analyze them on
+  2026-11-29.
+- Row 171 (the server listens on the loopback address and refuses another
+  `Host` header) is already covered. Sections 3.1 and 3.3 of
+  [`security-model.md`](security-model.md) record the bind, the `Host` and
+  `Origin` test and the 403 answers. This file does not analyze it again.
+- Step of [`../../plan/README.md`](../../plan/README.md): 7 for the start and
+  the stop of the server. No step for the rest.
+- Method: eight subagents read eight groups of files. The lead checked 31
+  key claims against the code at `238f2c67e`. All 31 agree. Section 9 lists
+  what is not verified.
+
+**What this file adds to earlier research, and what it corrects.**
+
+- [`desktop-shell.md`](desktop-shell.md) read the host adapter of the plan
+  of the reference (row 159). Its section 3.12 has 11 short points on
+  `serve`, the restart policy, the service unit and the saved servers of
+  the CLI. This file does not analyze the host adapter again. It gives each
+  of those 11 points in full, with the error paths and the tests. It adds a
+  defect that section 3.12 did not see. `serve` starts the server again
+  after a person stops it, when the stop takes more than 10 s (section 3.8).
+- [`composition-root.md`](composition-root.md) has the start order of the
+  server, graceful shutdown, the crash path and the data folder lease. This
+  file adds only what touches a server with no desktop. The 14 stop jobs
+  start in order. A fatal error during a stop skips the last saves. No
+  handler catches `SIGHUP`. composition-root.md cites `server/index.ts`
+  lines of an older commit. At `238f2c67e` graceful shutdown is
+  `server/index.ts:15134-15210`.
+- [`security-model.md`](security-model.md) has loopback trust, pairing and
+  the terminal sign-in card. Corrections:
+  - The owner token of the CLI opens only `/api/auth/pairing`
+    (`server/request-auth.ts:649-650`, `:755-756`). security-model.md cites
+    `:730-735`.
+  - The server reads that token from its standard input at
+    `server/index.ts:758-769`. security-model.md cites `:755-766`.
+  - security-model.md cites `server/headless/saved-servers.ts:176-191` for
+    the rule "a sign-in goes only to the exact address". That code is the
+    helper of the older commands (`pair`, `devices`). The rule of the CLI
+    client itself is `server/headless/client.ts:110-131`, and it differs
+    (section 3.13).
+- [`engines-and-accounts.md`](engines-and-accounts.md) has the `engine`
+  commands, the exit codes, the sign-in route and both doctors. Correction:
+  its line 1200 says that a 403 answer is exit 5. A 403 answer is exit 4
+  when the caller has no sign-in and is not in a bot's shell, else exit 5
+  (`server/headless/client.ts:187-188`).
+- [`bot-profile.md`](bot-profile.md) cites `server/index.ts:7713` for the
+  `/setup` gate. At `238f2c67e` the line is `:7721`.
+- New in this file, in no earlier research:
+  - the command table of the CLI, and the order that chooses the target
+    server.
+  - the bot-shell rule, access tokens and `connect`.
+  - `run`, `wait`, the tree stop, `export`, the team file and `team apply`.
+  - the container launcher and the server update button.
+  - the service files in full.
+  - the proof that the machine roster does not exist.
+
+## 1. In short
+
+The reference project is a desktop app first. Its bot server is a Node
+program, `server/index.ts`. The desktop app starts it as a child. The same
+server can also run with no desktop: on a server machine, in a container
+or in a terminal. This file is about that second way.
+
+Special terms, each explained one time:
+
+- **The CLI.** The command `openmausbot` (or `npx openmausbot`). One
+  program has two halves. The **classic commands** (`serve`, `start`,
+  `setup`, `pair`, `service`, ...) start and manage a server on this
+  computer (`server/cli.ts`). The **headless verbs** (`login`, `run`,
+  `wait`, `send`, `team apply`, ...) talk to a running server over HTTP
+  (`server/headless/`). "Headless" means "with no window".
+- **`serve`.** The classic command that starts the server as a child
+  process and waits until it answers. It prints how to reach the server,
+  and it stays in the foreground until the server ends
+  (`server/cli.ts:669-893`).
+- **`start`.** The guided form of `serve`. It asks the setup questions the
+  first time and then runs `serve` (`server/cli.ts:908-972`).
+- **Supervisor.** The program that starts the server again when it stops.
+  The plan of the reference wanted one shared supervisor,
+  `server/supervisor.ts`. It does not exist. Four programs do the job, each
+  in its own way (section 3.5).
+- **Restart policy.** The rule that says when a supervisor starts the
+  server again (`server/restart.ts:25-45`). Exit code 75 asks for a new
+  start at once. Exit code 70 and the crash signals start the server again
+  after a pause that grows.
+- **Service.** A program that the operating system starts at boot or at
+  login and starts again when it stops. On Linux the manager is
+  **systemd** and the file is a **unit**. On macOS the manager is
+  **launchd** and the file is a **plist**. `openmausbot service install`
+  writes one of these files and prints the commands to install it
+  (`server/service-cli.ts:59-101`).
+- **Loopback trust.** How much the server trusts a request from this
+  computer with no sign-in: `owner` or `service`
+  (`server/request-auth.ts:88-119`). security-model.md section 3.2 has the
+  rules.
+- **Bot shell.** A shell that an engine opens for a bot. The CLI finds out
+  that it runs in one from 7 environment markers. There it acts as the bot
+  and never uses the person's saved sign-in
+  (`server/headless/bot-shell.ts:8-12`).
+- **Job.** The work that one message starts: the turn of the bot, and each
+  hand-off to a teammate that the bot waits for. `run` waits until the job
+  ends (`server/job-view.ts:91-141`).
+- **Machine roster.** In the plan, a list of all installations of one
+  person, each "online", "stale" or "unreachable"
+  (`docs/superpowers/plans/2026-08-31-05-headless-harness.md:170-181`). It
+  was never built (section 3.21).
+
+What the reference does, in six points:
+
+1. **`serve` runs the server as a child.** It is not an import in the same
+   process. The CLI polls `/api/health` each 250 ms for at most 60 s, and
+   it accepts only an answer with the process id of its own child
+   (`server/cli.ts:270-275`, `:808-821`).
+2. **Four supervisors with two policies.** `serve` in a terminal, the
+   container launcher and the Cloud home use `server/restart.ts`. The
+   desktop app uses its own policy and ignores the exit code
+   (`electron/server-supervisor.mjs:73-82`). Under a service, the service
+   manager is a second layer above `serve`.
+3. **The service file is a draft.** `service install` writes the unit or
+   plist next to the data and prints the `sudo` or `launchctl` lines. It
+   runs none of them (`server/service-cli.ts:91-101`). The unit restarts the
+   server after every exit (`Restart=always`, `server/service-unit.ts:52`),
+   and it sets no loopback trust, so the server trusts each local program
+   as the owner (`server/request-auth.ts:119`).
+4. **The CLI client chooses a server in a fixed order.** A token file or
+   `OPENMAUSBOT_TOKEN` first, then `--url`, `--port`, `OPENMAUSBOT_URL` and
+   `OMB_PORT`, then the saved current server, then a probe of three local
+   ports (`server/headless/client.ts:52-123`). A saved sign-in goes only to
+   the address where it was made.
+5. **`run` waits for a whole job.** It sends one message with a send id.
+   Then it long-polls the job view of the server. It stops when the job
+   ends, when the job needs a person, or at the time limit (30 minutes by
+   default) (`server/headless/run.ts:87-129`, `server/headless/main.ts:203`).
+6. **What the plan promised and did not build.** `server/supervisor.ts`,
+   `server/host-adapter.ts`, `server/serve.ts`, `GET /api/machine`, the
+   machine roster, `build/openmausbot.service`,
+   `build/com.openmausbot.serve.plist` and `docs/headless.md` never existed
+   in any branch of the clone (`git log --all` is empty for each).
+
+For our plan: decision D10 makes the product a desktop app, and
+`docs/plan/README.md:407-408` says that no HTTP server is in the steps. So
+the CLI client and the service files have no place in the plan now. Three
+parts touch step 7:
+
+- the signals that stop the core.
+- one shutdown state for a stop and a fatal error.
+- the exit status with one meaning for each code.
+ Section 8 gives the proposals.
+
+## 2. Files read completely
+
+Eight subagents read these files. Each one wrote its report to
+`.research/<group>.md` in the worktree (not in git). The number after each
+file is its line count.
+
+### Group 1: the documents
+
+- `docs/superpowers/plans/2026-08-31-05-headless-harness.md` (220). Tasks 1
+  and 5 (the host adapter) are in desktop-shell.md and are not analyzed
+  again.
+- `docs/superpowers/plans/2026-08-31-00-control-plane-roadmap.md` (117)
+- `docs/headless-cli.md` (569), `docs/verification/headless-cli.md` (39)
+- `docs/cli-onboarding.md` (86), `docs/sentinel.md` (206)
+- `docs/verification/shared-workspace-trust.md` (133)
+- `apps/docs/content/docs/self-hosting/index.mdx` (67),
+  `apps/docs/content/docs/self-hosting/networking.mdx` (32)
+- `apps/docs/content/docs/getting-started/configuration.mdx` (99)
+
+### Group 2: the command entry, `serve` and `start`
+
+- `server/cli.ts` (1,052), `server/cli-usage.ts` (137),
+  `server/cli-program.ts` (34), `server/cli-invocation.ts` (15),
+  `server/cli-reach.ts` (100), `server/cli-prompts.ts` (193),
+  `server/config-cli.ts` (117), `server/cli-pairing.ts` (152),
+  `server/pair-cli.ts` (9), `server/lan-address.ts` (66),
+  `server/environment.ts` (153), `server/openmausbot.ts` (10),
+  `server/exit.ts` (17), `package.json` (182),
+  `scripts/build-npm-package.mjs` (166)
+- Tests: `server/cli.test.ts` (711), `server/cli-lifecycle.test.ts` (339),
+  `server/cli-stop.e2e.test.ts` (84), `server/cli-printed-commands.test.ts`
+  (74), `server/cli-program.test.ts` (37), `server/cli-invocation.test.ts`
+  (14), `server/cli-reach.test.ts` (63), `server/cli-prompts.test.ts` (282),
+  `server/cli-pair.test.ts` (205), `server/lan-address.test.ts` (69)
+
+### Group 3: `setup`
+
+- `server/cli-setup.ts` (332), `server/cli-setup.test.ts` (767)
+- `server/setup-mode.ts` (109), `server/setup-mode.test.ts` (224)
+- `server/cli-api-setup.ts` (124), `server/cli-api-setup.test.ts` (197)
+
+### Group 4: the supervisor, restart and shutdown
+
+- `server/restart.ts` (50), `server/restart.test.ts` (152)
+- `server/server-launcher.ts` (73), `server/graceful-shutdown.ts` (37),
+  `server/graceful-shutdown.test.ts` (52)
+- `server/container-init.ts` (58), `server/container-init.test.ts` (72),
+  `server/box-memory.ts` (39), `server/box-memory.test.ts` (45)
+- `server/data-dir.ts` (56), `server/data-dir.test.ts` (46),
+  `server/data-dir-entry-points.test.ts` (50), `server/data-dir-lease.ts`
+  (33), `server/data-dir-lease.test.ts` (180)
+- `server/fresh-start.ts` (42), `server/fresh-start.test.ts` (68),
+  `server/fresh-start.e2e.test.ts` (128), `server/start-failure-text.ts`
+  (18) and its test (46), `server/server-lines.ts` (59) and its test (23).
+  These four are not about the server lifecycle, in spite of their names.
+- `server/crash-guard.ts` (128), `server/crash-guard.test.ts` (148)
+- `server/server-update.ts` (245), `server/server-update.test.ts` (226),
+  `server/routes/update-check.ts` (63) and its test (84)
+- `server/save-batch.ts` (120), `electron/server-supervisor.mjs` (130)
+- `scripts/desktop-server-entry.mjs` (49), `scripts/bundle-server.mjs`
+  (183), `server/dev-server.ts` (4)
+
+### Group 5: the service files
+
+- `server/service-unit.ts` (322), `server/service-unit.test.ts` (148)
+- `server/service-cli.ts` (192), `server/service-cli.test.ts` (132)
+- `server/cli-service-trust.e2e.test.ts` (82)
+- `scripts/server-installer.test.ts` (734),
+  `scripts/smoke-packaged-server.mjs` (548)
+
+### Group 6: the CLI client (target, sign-in, tokens, output)
+
+- In `server/headless/`: `main.ts` (242), `main.test.ts` (88), `args.ts`
+  (274), `args.test.ts` (93), `commands.ts` (236), `context.ts` (141),
+  `client.ts` (216), `client.test.ts` (79), `saved-servers.ts` (191),
+  `saved-servers.test.ts` (103), `login.ts` (204), `login.e2e.test.ts`
+  (172), `token.ts` (74), `token.test.ts` (120), `connect.ts` (114),
+  `connect.test.ts` (109), `connect-existing-file.e2e.test.ts` (89),
+  `output.ts` (68), `prompt.ts` (39), `bot-shell.ts` (15)
+- `server/routes/cli-login.ts` (189) and its test (89),
+  `server/cli-login.e2e.test.ts` (94)
+- `server/control-client.ts` (126) and its test (171). This file gates the
+  tools that control a computer. It is not the CLI client.
+
+### Group 7: the CLI verbs that do work
+
+- In `server/headless/`: `run.ts` (243), `run.test.ts` (248),
+  `run-export.test.ts` (111), `events.ts` (126), `events.test.ts` (161),
+  `events-reconnect.test.ts` (74), `export.ts` (290), `export.test.ts`
+  (423), `send.test.ts` (71), `edit.test.ts` (105), `engine.ts` (143),
+  `engine.test.ts` (150), `team-file.ts` (272), `team-file.test.ts` (154),
+  `team-apply.ts` (493), `team-apply.test.ts` (366), `fleet.ts` (358)
+- `server/headless-cli.e2e.test.ts` (232)
+- `server/routes/jobs.ts` (161), `server/job-view.ts` (180),
+  `server/routes/bot-holds.ts` (58)
+
+### Group 8: the doctors, the stop line, and what was not built
+
+- `server/headless/host-doctor.ts` (323) and its test (195),
+  `server/headless/doctor.test.ts` (93)
+- `server/doctor/`: `types.ts` (73), `files.ts` (56), `command.ts` (34),
+  `run.ts` (172), `start.ts` (78), `backup.ts` (147), `run.test.ts` (123),
+  `start.test.ts` (95), `doctor.e2e.test.ts` (148), and the 18 files of
+  `checks/` (1,113 lines in total)
+- `server/routes/stop-line.ts` (20) and its test (47)
+- `server/machine-pressure.ts` (108) and its test (74)
+
+### Files read in ranges
+
+A very large file was read in ranges. The author's rule for these files:
+read each commit diff of the feature completely, then the changed functions
+and their callers. The table says which diffs were read.
+
+| File (lines) | Ranges read | Diffs of the feature |
+|---|---|---|
+| `server/index.ts` (15,210) | 284, 397, 516-524, 650-669, 718, 756-770, 946, 2418-2432, 2886-2925, 4655-4690, 7105-7140, 7580-7595, 7603, 7712-7730, 8165-8190, 8232-8250, 8739, 8762, 8805-8812, 9355, 11905-11916, 14410-14520, 15040-15210 | Read in full for this file: `acb1159dc` (the update button), `d4108c8b0` (the crash guard), `0bbe6142f` (the start doctor). Group 7 checked `git log` and found no behaviour commit of its verbs in `server/index.ts` |
+| `server/cli.ts` (1,052) | Read in full by group 2. Groups 3, 4 and 5 read ranges for their own topic | The lead read the `server/cli.ts` and `server/service-cli.ts` hunks of `0163e1782`: each adds `windowsHide: true` to one spawn |
+| `electron/main.mjs` (3,124) | 290-320, and grep hits near 1149-1200, 1566-1637, 2670-2672 | None read. desktop-shell.md covers this file |
+| `scripts/mcp-server.ts` (1,403) | 1-160, 380-470, 640-1403 | None read |
+| `docs/self-hosting.md` (2,076) | 1-100, 171-185, 296-414, 765-810, 910-1210, 1347-1368, 1829-1852, 1939-2076 | A document: no diff needed. The other parts are Docker, Podman, phone and model text |
+| `README.md` (562) | 93, 282-313, 326-363, 448-562 | A document |
+| `deploy/install.sh` (1,185) | 1-30, 45-46, 620-665, 790-880, 960-1030, 1140-1185 | Commit messages of `cb4e458b9` and `6ac21809b` only |
+| `server/request-auth.ts` | 100-122, 640-650, 755-756 | security-model.md covers this file |
+| `server/headless/args.ts` | read in full by group 6 | none needed |
+| `src/lib/devices.ts` (345) | 1-140, 246-311 | None read |
+| `electron/capabilities.cjs` (276) | 1-60, 127-265 | None read |
+| `server/routes/threads.ts`, `tasks.ts`, `bot-messages.ts`, `channels.ts`, `bots-create.ts`, `bot-patch.ts`, `bot-skills.ts`, `config.ts`, `status.ts` | the handler of each route that a CLI verb calls (ranges in `.research/g7-cli-work.md`) | None read |
+| `server/engine-records.ts` (283) | 1-40 | None read |
+| `apps/docs/content/docs/self-hosting/redundancy.mdx` (248) | 1-46, 205-248 | A document |
+
+Three commits of `setup` were checked with `git show --stat`.
+`6d103270c` touches only `server/cli-setup.ts` and its test.
+`312933621` touches `server/setup-mode.ts` and its test, and
+`server/setup-request.test.ts` (18 added lines). The lead read that hunk:
+a test that a Chief that sets itself up stays the Chief. It is about the
+`/setup` turn, not about a server with no desktop. `0163e1782` is the
+`windowsHide` change above. `server/openmausbot.ts` (10 lines) was read
+in full by the lead.
+
+## 3. How it works
+
+### 3.1 The command entry
+
+1. The npm package has one command, `openmausbot`. Its `cli.js` imports
+   `dist-server/openmausbot.js` (`scripts/build-npm-package.mjs:39-66`). The
+   root `package.json` has no `bin` key. Its script `omb` is the
+   `pnpm omb` form of a checkout (`package.json:34`,
+   `server/cli-invocation.ts:3-10`).
+2. `main(argv)` sends the arguments in this order
+   (`server/cli.ts:974-1052`):
+   1. `sentinel ...` to the health scanner (out of scope).
+   2. `config backups|restore` to `server/config-cli.ts`.
+   3. A headless verb to `server/headless/main.ts`, loaded only then
+      (`server/cli.ts:977`). `routeCli` decides which verbs are headless
+      (`server/cli-usage.ts:7-11`): bare `login`, `logout`, `status` and
+      `stop` are headless. `account login|logout|status`, and `login` with
+      `--email` or `--relay`, are classic.
+   4. Else the classic parser. A usage error prints the error and
+      "All commands and options: <prefix> --help", and exits 2
+      (`server/cli.ts:978-982`).
+3. The classic commands are `setup`, `start`, `serve`, `pair`, `sessions`
+   (alias `devices`), `status`, `login`, `logout`, `access`, `service`,
+   `browser`, `fleet`, `help` and `version` (`server/cli.ts:125`). No
+   arguments, or a first argument that is a flag, means `start`
+   (`server/cli.ts:128-129`).
+4. **There is no command that stops the server.** `stop` is not a classic
+   command. `openmausbot stop` is a headless verb that stops the turns of
+   bots (`server/headless/args.ts:92`). The server stops only on a signal to
+   `serve`, or through its service manager. `server/cli-stop.e2e.test.ts`
+   tests the stop of a bot's turn, not of the server.
+5. Before the classic switch, `main` writes `process.env.OMB_DATA_DIR`
+   (`server/cli.ts:983`). The data folder is `--data-dir`, else
+   `OMB_DATA_DIR`, else `~/.openmausbot` (`server/data-dir.ts:45-56`). The
+   port is `--port`, else `OMB_PORT`, else 8799 (`server/cli.ts:135`).
+
+### 3.2 `serve`: from the command to a server that answers
+
+`serveUntilStopped` (section 3.8) calls `runServe`
+(`server/cli.ts:669-893`) one time for each start.
+
+1. **Is a server there already?** When `/api/health` on the port answers
+   with `app: "openmausbot"`, `serve` prints "something already answers on
+   http://127.0.0.1:<port>; use <prefix> pair against it, or --port for a
+   second server" and exits 1 (`server/cli.ts:671-674`). This check looks
+   only at the port, not at the data folder. A server of the same data
+   folder on another port is found later, by the data folder lease of the
+   child.
+2. The public address is `--public-url`, else `OMB_PUBLIC_URL` when it is
+   valid. `--local` ignores `OMB_PUBLIC_URL` (`server/cli.ts:675`, `:716`).
+3. The remote ways in start their helpers: Tailscale, the tunnel, and Caddy
+   for `--domain`. Each failure exits 1 (`server/cli.ts:677-707`). These
+   are out of scope.
+4. **The server is a child process.** A bundled install runs
+   `node index.js`. A checkout runs `node --experimental-strip-types
+   index.ts` (`server/cli.ts:604-615`). `serve` does not use the bootstrap
+   `desktop-entry.mjs`, so it gets no compile cache and no heap size from
+   the memory limit. Only the container launcher has those (section 3.11).
+5. With no built UI next to the server, `serve` prints "note: no built UI
+   found next to the server; the API runs but browsers get no page" and
+   starts the server all the same (`server/cli.ts:709`).
+6. **The environment of the child** is the whole environment of `serve`,
+   plus `OMB_DATA_DIR`, `OMB_PORT`, `OMB_WEBHOOK_PORT` (the port plus 1
+   when not set), `OMB_STATIC_DIR`, `OMB_SKILLS_DIR`,
+   `OMB_ENVIRONMENT_LABEL` (from `--label`), `OMB_LAN` and `OMB_PUBLIC_URL`
+   (`server/cli.ts:710-729`).
+7. **The owner token under service trust.** When the loopback trust
+   resolves to `service`, `serve` makes 32 random bytes (43 characters in
+   base64url) (`server/cli.ts:718-719`). The environment gets only the flag
+   `OMB_CLI_OWNER_STDIN=1`. The token goes to the standard input of the
+   child, with a new line, and `serve` then closes that input
+   (`server/cli.ts:756-761`). The comment says why: every engine that the
+   server starts inherits its environment (`server/cli.ts:717`). The server
+   reads at most 256 characters, keeps one line that matches
+   `^[A-Za-z0-9_-]{43}$`, and deletes the flag
+   (`server/index.ts:758-769`). The token opens only GET and POST of
+   `/api/auth/pairing` (`server/request-auth.ts:649-650`, `:755-756`).
+8. `--lan` on a computer with no private address logs the refusal and
+   starts on loopback only. It does not exit (`server/cli.ts:726-729`).
+9. **A stop during the start.** SIGINT or SIGTERM before the spawn sets a
+   flag. `serve` then prints "Startup cancelled. No server was started;
+   your saved work is unchanged." and exits 130 (`server/cli.ts:733-736`,
+   `:766-769`).
+10. In the guided form (`start`), the child writes to
+    `<data>/logs/server-<ms>-<pid>.log`. The folder gets mode 0700, and the
+    file is opened with `wx` and mode 0600 (`server/cli.ts:739-745`). In
+    plain `serve` the child writes to the terminal of `serve`.
+11. **The spawn** (`server/cli.ts:756`): not detached, so the child stays
+    in the process group of `serve`. `windowsHide: true` keeps a console
+    window from opening on Windows (commit `0163e1782`).
+12. **The exit code of the child** (`server/cli.ts:776-780`): a spawn error
+    gives 1. A death by SIGTERM or SIGINT gives 0. A death by a crash
+    signal (SIGKILL, SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGFPE) gives 70.
+    Another signal gives 1. An exit code passes through.
+13. **The ready wait** (`server/cli.ts:808-821`). `serve` polls
+    `/api/health` each 250 ms. It accepts the answer only when `pid` equals
+    the process id of its child, so another program on the port does not
+    count (`server/cli.ts:270-275`). The limit is
+    `OMB_SERVE_READY_TIMEOUT_MS`: 60 s by default, from 5 s to 1 hour. A
+    bare number is milliseconds. A value that cannot be read keeps 60 s
+    with no warning (`server/headless/args.ts:266-274`).
+    - The child exits first: "OpenMausBot could not start." with the log
+      path, and the exit code of the child.
+    - The limit ends first: "OpenMausBot did not become ready within <time>."
+      Then `serve` stops the child and exits 1.
+14. **The banner** (`server/cli.ts:849-885`). `serve` prints the version
+    and the label of the server, the data folder, the browser engine line,
+    and how to reach the server.
+15. **The pairing code.** `serve` makes a code only in the guided form, or
+    when there is a remote way in (or service trust) and its standard
+    output is a terminal (`server/cli.ts:866-882`). Plain `serve` with no
+    way in prints the list of ways in and no code. Output to a pipe (a
+    service, CI) never gets a code. `--no-pair` turns the code off.
+    - The help text says that plain `serve` prints a code in a terminal
+      (`server/cli-usage.ts:72-74`). The code does not do that.
+    - The hint for no way in prints `<prefix> login`
+      (`server/cli-reach.ts:88-89`). That is the headless sign-in, not
+      `account login`. The test of printed commands does not parse
+      headless verbs, so this wrong hint passes
+      (`server/cli-printed-commands.test.ts:29`).
+16. `serve` then waits for the exit of its child and returns its code
+    (`server/cli.ts:886`). The process of `serve` lives exactly as long as
+    the server.
+
+### 3.3 `start` and `setup`
+
+`onboarding.md` sections 3.11 and 3.12 have the questions of the setup
+wizard. This section adds only what touches a server with no desktop.
+
+1. `start` and `setup` both go to `runOnboardingCommand`. `serve` never asks
+   a question (`server/cli.ts:985-989`).
+2. `setup` needs a terminal on both the input and the output. Else it
+   prints "Setup needs an interactive terminal. Run <prefix> setup in a
+   terminal, or start unattended with <prefix> serve." and exits 1
+   (`server/cli.ts:914-918`). **There are no flags for a setup with no
+   terminal.** A headless server is set up by `openmausbot engine set` and
+   `team apply` (section 3.19), or by a `config.json` that a person writes.
+3. `start` checks if this workspace runs already: the same port and the
+   same `environment-id` file as the descriptor of the server
+   (`server/cli.ts:278-286`). The comment says: "Never attach to another
+   workspace just because it listens on the requested port"
+   (`server/cli.ts:277`).
+   - It runs, with no access flag: "Your workspace is already running", the
+     browser opens, exit 0 (`server/cli.ts:925-928`).
+   - It runs, with `--local`, `--tunnel`, `--tailscale` or `--public-url`:
+     "This workspace is already running. Stop it before changing local or
+     remote access; the current connection was not changed." Exit 1
+     (`server/cli.ts:921-924`).
+4. `setup` skips that check (`server/cli.ts:920`). Against a running
+   server, the wizard fails at the data folder lease
+   (`server/cli-setup.ts:209-210`). That error is not a cancel, so
+   `runOnboardingCommand` throws it again (`server/cli.ts:968`). The entry
+   prints the message of the error and exits 1 (`server/openmausbot.ts:7-9`).
+   So the person sees a raw error, not the friendly text.
+5. `setup` starts no server. It prints "All set. Start with: <prefix>"
+   (`server/cli.ts:958-963`).
+6. `start` with no terminal and a complete setup runs as plain `serve`
+   (guided is false) (`server/cli.ts:965-966`).
+7. The only write of the wizard is one atomic save of `config.json` with
+   mode 0600 (`server/cli-setup.ts:321-322`, `server/config.ts:990`). The
+   phone choice is a second, separate write (`server/cli.ts:946-957`).
+8. The wizard holds the data folder lease while a person sits at a
+   question. A server cannot start on that folder during that time
+   (`server/cli-setup.ts:209-210`, `:330`).
+9. **There is no server-wide "setup mode".** `server/setup-mode.ts` is a
+   block of instructions for one turn. A chat message that starts with
+   `/setup` adds it. It gives no access right and ends with that turn
+   (`server/setup-mode.ts:1`). The gate is the `agentsMcp` capability flag,
+   not a driver name (`server/index.ts:7603`, `:7721`, `:8173-8175`).
+
+### 3.4 The stop of `serve`
+
+1. SIGINT or SIGTERM to `serve` calls `stop()` (`server/cli.ts:803-805`).
+   `stop()` runs one time. A second signal does nothing more
+   (`server/cli.ts:785`).
+2. `stop()` (`server/cli.ts:784-802`), in this order:
+   1. It disposes the account service of the tunnel.
+   2. It stops the tunnel, Caddy and the Tailscale share, one after the
+      other. Each error is ignored. **None of these three waits has a time
+      limit** (`server/cli.ts:789-793`).
+   3. When the child still runs, it sends SIGTERM. A timer sends SIGKILL
+      after 10,000 ms. It waits for the exit of the child.
+   4. It removes the socket of the tunnel.
+3. It signals only the direct child, never a process tree
+   (`server/cli.ts:793-794`). The server stops its engines itself
+   (section 3.6).
+4. In a terminal, Ctrl+C reaches both `serve` and the server, because they
+   are in one process group (inference from the spawn with no `detached`,
+   `server/cli.ts:756`).
+5. When `serve` is killed with SIGKILL alone, nothing tells the server. No
+   code in the server watches its parent. The server keeps the port and
+   the data folder lease. The next `serve` refuses the busy port
+   (section 3.2, step 1).
+
+### 3.5 Who starts the server again
+
+The plan wanted one supervisor, `server/supervisor.ts`, with `start`,
+`stop` and `status`, and no restart policy of its own: systemd was to do
+the restarts (`docs/superpowers/plans/2026-08-31-05-headless-harness.md:95-116`,
+`:191`). That file was never made. Four programs do its job:
+
+| How the server runs | What starts it again | Policy | Source |
+|---|---|---|---|
+| `serve` or `start` in a terminal | the CLI process itself, a loop around `runServe` | `server/restart.ts`, called with no stop flag | `server/cli.ts:895-905` |
+| a systemd or launchd service | the service manager runs `serve`, so two layers | systemd `Restart=always`, `RestartSec=3`, or launchd `KeepAlive`, above `server/restart.ts` | `server/service-unit.ts:52-53`, `:97-98` |
+| the container image | `tini` as process 1, then `server/server-launcher.ts`, then the server | `server/restart.ts`, with the stop flag | `server/server-launcher.ts:24-51` |
+| the desktop app | `electron/server-supervisor.mjs` | its own: 1, 2 and 4 s, then a dialog | `electron/server-supervisor.mjs:11-14`, `:73-82` |
+| `pnpm dev:server` | nothing | none | `server/dev-server.ts` |
+
+**The restart policy** (`server/restart.ts:2-45`):
+
+1. Exit 75 (`RESTART_EXIT_CODE`) asks for a new start. It starts again at
+   once, at most 5 times in a row (`MAX_RESTARTS`).
+2. A crash starts again after 1, 2, 5, 15 and 30 s
+   (`CRASH_BACKOFF_MS`), then the supervisor gives up with that code. A
+   crash is exit 70 (`CRASH_EXIT_CODE`), exit 134, 135, 136, 137 or 139,
+   or a death by SIGKILL, SIGABRT, SIGSEGV, SIGBUS, SIGILL or SIGFPE
+   (`server/restart.ts:13-17`). Exit 132 (SIGILL as an exit code) is not in
+   the list.
+3. A run of 60 s (`STABLE_RUN_MS`) sets both counts to zero. The two counts
+   are separate, so a mix of 75 and crashes can give up to 10 new starts
+   in a row.
+4. Any other exit (0, 1, 2, 130, a death by SIGTERM, SIGINT or SIGHUP)
+   ends the supervisor.
+5. When the caller passes `stopping = true`, the policy never starts the
+   server again (`server/restart.ts:31`).
+
+**What differs in the desktop supervisor** (`desktop-shell.md` has its
+detail): it ignores the exit code and the signal. Any exit of a child that
+was ready gets the same 3 tries at 1, 2 and 4 s (`electron/server-supervisor.mjs:73-82`).
+No file under `electron/` uses `server/restart.ts`.
+
+**Who asks for exit 75.** The server exits 75 only when `restartRequested`
+is set and the close was clean (`server/index.ts:15196`). Three places set
+it: a reload of a Cloud home (`server/index.ts:8739`), a restore of a Cloud
+home (`server/index.ts:11908`), and `POST /api/move/forget` on loopback
+after a move to the Cloud (`server/index.ts:9355`,
+`server/routes/move-freeze.ts:34-40`). The last one has no Cloud gate, so a
+desktop server can also exit 75 this way. No update flow exits 75.
+
+### 3.6 The stop inside the server
+
+composition-root.md section 3.10 has this flow. What this file adds:
+
+1. Only SIGINT and SIGTERM have a handler
+   (`server/index.ts:15209`). **No handler catches SIGHUP** (the terminal
+   closes), SIGQUIT, or SIGBREAK on Windows. Node then ends the process at
+   once: no stop job runs, nothing is flushed, and the lease file stays.
+   The next start finds the lease dead and takes it.
+2. A second signal is ignored (`server/graceful-shutdown.ts:21`).
+3. The 14 stop jobs start in array order, each through
+   `Promise.resolve().then(job)`, and run at the same time after their
+   first wait (`server/graceful-shutdown.ts:29`,
+   `server/index.ts:15134-15180`). The first job is synchronous and long.
+   A throw in it skips the rest of that job.
+4. All jobs race one limit of 8 s (`SHUTDOWN_DEADLINE_MS`,
+   `server/graceful-shutdown.ts:10`). The comment gives the reason for 8 s.
+   It is above the stop of the engines and browsers. It is below the 9.5 s
+   wait of the desktop and the 10 s stop of Docker (`:7-9`).
+5. Then `bus.flushWithin(1_000)` and `finish`: it closes the sessions,
+   writes the deferred saves, closes the message database, marks the
+   engine run clean, releases the lease and exits
+   (`server/index.ts:15182-15196`). The work in `finish` has no time limit
+   of its own.
+6. When the 8 s limit ends first, the jobs that still run continue during
+   `finish` (`server/index.ts:15181`). So the comment "Release only after
+   the concurrent cleanup jobs settle" is true only when they end in 8 s.
+7. A failed save of the sessions makes the exit code at least 1
+   (`server/index.ts:15187-15192`). A restart that was asked (75) then
+   becomes exit 1, and no supervisor starts exit 1 again.
+8. The main HTTP server is not in the list of stop jobs. It closes only
+   with the process.
+9. **The deferred saves** are written at exit only for exit 0 and 75
+   (`server/save-batch.ts:94-95`). Exit 1, exit 70, SIGKILL and Windows
+   `TerminateProcess` lose up to 1 s of them (`server/save-batch.ts:51-57`,
+   `:87-93`). The comment says that the desktop stops its server on Windows
+   with `TerminateProcess` (`server/save-batch.ts:91-92`).
+10. **The engines.** Each engine leads its own POSIX session, so nothing
+    signals it when the server dies. A clean stop stops them
+    (`registry.disposeAll()`, `server/index.ts:15165`) and marks the run
+    clean. A death leaves no clean mark. Then the next start of the same
+    data folder stops what that run left. It finds those processes by a
+    random run tag in the environment of each engine. This is off on Windows
+    (`server/engine-records.ts:1-10`).
+
+### 3.7 A fatal error during a stop
+
+1. The crash guard handles each error that nothing caught
+   (`server/crash-guard.ts:94-128`). An error inside a turn fails only that
+   turn. An error outside a turn that is not a closed connection is fatal.
+2. The fatal path is not the graceful stop. It marks the cut turns, races
+   `registry.disposeAll()` against 5 s, releases the lease and exits 70
+   (`server/index.ts:15210`). It flushes nothing from memory: the comment
+   lists "ledgers, journals, sessions, bus, registries". A timer of 20 s
+   (`FATAL_EXIT_DEADLINE_MS`) exits 70 in any case
+   (`server/crash-guard.ts:52`, `:116-119`).
+3. **The crash guard has its own `closing` flag and cannot see a graceful
+   stop that runs** (`server/crash-guard.ts:98`). A fatal error during the
+   8 s of a graceful stop takes the fatal path. It can exit 70 before
+   `finish` runs. Then:
+   - the sessions stay open, and people must sign in again.
+   - the engine run gets no clean mark, so the next start sweeps it.
+   - the deferred saves are lost.
+4. A throw inside a stop job does not start this, because
+   `Promise.allSettled` catches it. Only a timer or an event callback can
+   (inference from `server/graceful-shutdown.ts:29`).
+
+### 3.8 `serve` starts the server again after a person stops it
+
+This defect is new in this file. The lead checked each line.
+
+1. `serveUntilStopped` makes one restart policy and loops: it runs the
+   server, then calls `policy.again(code)` (`server/cli.ts:896-905`). It
+   passes no stop flag and no signal.
+2. The container launcher passes both: `policy.again(code, stopping,
+   signal)` (`server/server-launcher.ts:31`, `:38`).
+3. Case A, a slow stop. A person presses Ctrl+C, or systemd sends SIGTERM.
+   `stop()` sends SIGTERM to the child and SIGKILL after 10 s
+   (`server/cli.ts:792-797`). The graceful stop of the server can take
+   8 s, plus 1 s for the bus, plus the work of `finish` with no limit
+   (section 3.6). When the total is more than 10 s, the child dies by
+   SIGKILL. That maps to 70 (`server/cli.ts:779`). `policy.again(70)`
+   returns true, and `serve` starts the server again 1 s later.
+4. Case B, a fatal error during the stop. The server exits 70 (section
+   3.7). `serve` starts it again in the same way.
+5. In both cases the next run has `pair: false` and `open: false`
+   (`server/cli.ts:903`). The signal handlers of the first run were removed
+   in its `finally` (`server/cli.ts:890-891`), and the new run adds new
+   ones.
+6. Under systemd, the unit has `KillMode=mixed` and `TimeoutStopSec=30`
+   (`server/service-unit.ts:54-55`). What systemd does with a new child
+   that starts during its own stop is not verified (section 9).
+7. The tests of `serveUntilStopped` use a fake run that returns codes
+   (`server/restart.test.ts:33-51`, `:147`). No test stops it during a run.
+
+### 3.9 Install as a service
+
+1. `openmausbot service install [the options of serve]` and `service
+   uninstall` are the only service commands. There is no `status`,
+   `start`, `stop`, `restart` or `logs`. `service` with no action is a
+   usage error, exit 2 (`server/cli.ts:186-187`, `:217`).
+2. `servicePlan` chooses by the operating system
+   (`server/service-unit.ts:118-138`):
+   - Linux: the draft `<data>/openmausbot.service`, installed in
+     `/etc/systemd/system/openmausbot.service`. It is a system unit, not a
+     user unit, with `User=` the current user and
+     `WantedBy=multi-user.target`. It starts at boot.
+   - macOS: the draft `<data>/com.openmausbot.serve.plist`, installed in
+     `~/Library/LaunchAgents/`. It is a LaunchAgent in `gui/<uid>`, so it
+     starts at login, not at boot.
+   - Any other system: no plan. The CLI prints "services are written for
+     Linux (systemd) and macOS (launchd); on Windows, use Task Scheduler to
+     run `openmausbot serve` at startup" and exits 1
+     (`server/service-cli.ts:63-67`). FreeBSD gets the same text that names
+     Windows.
+3. **The arguments for `serve`** in the file: `--port` and `--data-dir`
+   always, then one of `--domain`, `--tunnel` or `--tailscale`, then
+   `--public-url`, `--lan`, `--relay` and `--label`. `--no-pair` and
+   `--local` are dropped (`server/service-cli.ts:45-57`).
+4. **Under npx**, npm can delete its cache. So the CLI puts a copy of this
+   exact version in `<data>/app/<version>` (folder mode 0700) with
+   `npm install`, and the file runs that copy. It also sets
+   `OMB_CLI_PREFIX="npx openmausbot"`. The `npm install` has no time limit
+   (`server/service-cli.ts:74-78`, `:105-126`). When the copy fails, the
+   CLI exits 1 before it writes anything.
+5. **The write.** The CLI makes the data folder with mode 0700, then writes
+   the draft with a plain `writeFileSync` and mode 0644. The write is not
+   atomic (`server/service-cli.ts:90-92`).
+6. **It runs nothing.** It prints the commands to install, and the person
+   runs them (`server/service-unit.ts:124-125`, `:133-134`):
+   - Linux: `sudo install -m 644 <draft> /etc/systemd/system/openmausbot.service`,
+     `sudo systemctl daemon-reload`, `sudo systemctl enable --now openmausbot`.
+     The reverse: `disable --now`, `rm`, `daemon-reload`.
+   - macOS: `mkdir -p ... && cp <draft> <installed>`, then
+     `launchctl bootstrap gui/$(id -u) <installed>`. The reverse:
+     `launchctl bootout gui/$(id -u)/com.openmausbot.serve`, then `rm`.
+   - No path in these strings is quoted for the shell.
+7. `service uninstall` only prints the reverse commands. The draft, the
+   `app/` copy and the logs stay (`server/service-cli.ts:68-72`).
+8. **Install two times.** The second install writes over the draft. On
+   Linux the printed hint to change options is `sudo systemctl
+   daemon-reload && sudo systemctl restart openmausbot`
+   (`server/service-cli.ts:100`). That hint does not copy the new draft to
+   `/etc`, so the restart runs the old unit. On macOS the hint is
+   `launchctl bootstrap` alone, with no `cp` and no `bootout`.
+9. **Under `sudo`** the CLI writes `User=root` and the home of root. It
+   does not read `SUDO_USER` (`server/service-unit.ts:316-322`,
+   `server/service-cli.ts:61`).
+10. **Logs.** Linux: the journal (`journalctl -u openmausbot -f`). macOS:
+    `<data>/logs/service.log` for both outputs, with no rotation
+    (`server/service-cli.ts:99`, `server/service-unit.ts:99-102`).
+11. **No check that the file is stale.** Nothing reads the installed unit
+    back. When Node or the package moves, the unit points at a path that
+    is gone, and nothing tells the person. The health scanner (`sentinel`)
+    has such a check for its own schedule (`server/service-unit.ts:292-314`).
+    Its document says why: "launchd and systemd fail quietly when a
+    path is gone" (`docs/sentinel.md:176-180`).
+12. The server never finds out that a service manager runs it: no code
+    reads `INVOCATION_ID`, `NOTIFY_SOCKET` or `XPC_SERVICE_NAME` (search of
+    `server/`).
+
+### 3.10 The restart layers under a service
+
+1. systemd `Restart=always` and launchd `KeepAlive=true` start the process
+   again after **every** exit (`server/service-unit.ts:52-53`, `:97-98`).
+   That includes:
+   - the last 75 or 70 of the restart policy of `serve`, after 5 crashes
+     or 5 restarts in a row.
+   - a start that `serve` refuses: exit 1 (for example a busy port), or
+     exit 2 (a bad option).
+   - a clean exit 0.
+2. The unit sets no `StartLimitBurst`, no `RestartPreventExitStatus` and no
+   `SuccessExitStatus`. The plist has no `ThrottleInterval` and no
+   `KeepAlive` dictionary. So the unit adds no limit of its own to a crash
+   loop or to a bad option. If the default start limit of systemd, or the
+   throttle of launchd, ends the loop is not verified (section 9, item 2).
+   P668 of `docs/plan/desktop-shell.md` said "a crash loop never ends" as an
+   inference. The code confirms only the part that is in the files, and it
+   is wider than P668 said: exits 0, 1 and 2 also start again.
+3. The plan of the reference wanted `Restart=on-failure`, `RestartSec=5`,
+   a separate user, `StateDirectory=openmausbot` and `ProtectSystem=strict`
+   (`docs/superpowers/plans/2026-08-31-05-headless-harness.md:191`). The
+   code has none of these hardening lines.
+4. **Loopback trust under a service.** The unit and the plist set no
+   `OMB_LOOPBACK_TRUST`. So the server falls back to "self-hosted default",
+   which is `owner` (`server/request-auth.ts:119`). Each program on that
+   computer, a bot's shell too, counts as the owner. The trust test sets
+   the variable by hand (`server/cli-service-trust.e2e.test.ts:37-81`).
+5. With `--domain`, the unit adds `AmbientCapabilities=CAP_NET_BIND_SERVICE`
+   so that Caddy can bind ports 80 and 443 (`server/service-unit.ts:57-61`).
+   An ambient capability passes to each child, so each bot process gets it
+   too (inference).
+
+### 3.11 The container launcher
+
+The container image starts `server/server-launcher.ts`. It is the only
+supervisor that is a separate program.
+
+1. As process 1 on Linux, it starts itself again under `/usr/bin/tini`, so
+   that `tini` reaps orphan processes (`server/container-init.ts:22-35`,
+   `server/server-launcher.ts:60-62`).
+2. It removes a lease file that its own earlier run left. It prints
+   "Removed <path>, left by this container's server (process <pid>) when it
+   stopped without closing." A failure prints a warning and the start
+   continues (`server/server-launcher.ts:65-70`).
+3. It gives the server a heap of 60 % of the memory limit of the
+   container, from 128 to 4,096 MiB (`server/box-memory.ts:30-39`). It also
+   gives it the compile cache in `<data>/cache/node-compile`
+   (`server/server-launcher.ts:14-22`).
+4. It passes SIGTERM and SIGINT to the child. A signal during a pause
+   between two starts ends the launcher with 0 at once
+   (`server/server-launcher.ts:31`). A second signal sends the same signal
+   again. It never sends SIGKILL and has no time limit: Docker's own stop
+   limit does that.
+5. A spawn error ends it with 1 and no new try
+   (`server/server-launcher.ts:36`).
+
+### 3.12 The server update button
+
+1. The server never installs an update. For a Docker install, it writes a
+   request file in a folder that the host gives it. A root script on the
+   host sees the file, runs `update.sh` and replaces the container
+   (`server/server-update.ts:1-3`). For any other install, the window only
+   shows a command to run.
+2. **The open risk is written in the code.** The folder belongs to the
+   user of the server. The comment says: "until the bots' sandbox is on for
+   self-hosted servers, a bot can leave the same file, and gets that same
+   update" (`server/server-update.ts:5-9`). The runner never reads the file, so
+   the bot can only start the same update that an admin can.
+3. The limits (`server/server-update.ts:23-29`):
+   - one request in 5 minutes.
+   - a request that the host does not take in 2 minutes is withdrawn.
+   - a run that says "running" for more than 2 hours counts as failed.
+   - the outcome shows for 1 hour.
+4. Requests go through one queue, so two presses cannot mix
+   (`server/server-update.ts:192`, `:239-243`). A request is not refused
+   while turns run (`server/server-update.ts:154`).
+5. The pending record `server-update.json` in the data folder is written
+   with a temporary file and a rename, mode 0600
+   (`server/server-update.ts:113-118`).
+
+### 3.13 The CLI client: which server, and which credential
+
+1. **The verbs.** `server/headless/args.ts:79-153` has a table of 41 verb
+   keys with their arguments and flags. Each verb also takes `--url`,
+   `--port`, `--token-file`, `--json`, `--quiet` and `--help`
+   (`server/headless/args.ts:38-45`). There is no `--token` flag on
+   purpose, because other programs can read a command line
+   (`server/headless/args.test.ts:38-39`, `docs/headless-cli.md:88-90`).
+2. **The token** comes first: `--token-file`, else `OPENMAUSBOT_TOKEN`
+   (`server/headless/client.ts:52-65`). An empty or unreadable file is a
+   usage error.
+3. **The target server**, in this exact order
+   (`server/headless/client.ts:67-108`):
+   1. A named server: `--url`, then `--port`, then `OPENMAUSBOT_URL`, then
+      `OMB_PORT`.
+   2. The saved current server, but only when nothing is named and no token
+      was given.
+   3. Else, a probe of `http://127.0.0.1` on ports 8799, 18799 and 28799,
+      one after the other, 2 s each. None answers: exit 5 "no OpenMausBot
+      server answered on 127.0.0.1 ports 8799, 18799, 28799".
+   4. A token with no named server is a usage error: "a token needs a named
+      server, so it is never sent while looking for one".
+4. **The saved sign-in** goes only to the saved current server, or to a
+   named server whose URL is the same string as the saved URL
+   (`server/headless/client.ts:110-111`). A server found by the probe never
+   gets a credential.
+5. Before it sends a saved sign-in, the client reads
+   `/.well-known/openmausbot/environment` and compares the environment id
+   (`server/headless/client.ts:114-120`):
+   - Another id: exit 4, "the server at <url> is not "<label>", the one you
+     signed in to". Another server can take the same port later.
+   - **The read fails: the token is sent all the same** (fail open,
+     `server/headless/client.ts:116-117`). The helper of the older commands
+     does the opposite: a failed read means no token
+     (`server/headless/saved-servers.ts:172-191`).
+6. The credential goes as `Authorization: Bearer <token>`, never in a URL
+   or a command line (`server/headless/client.ts:125-130`).
+7. **The bot shell** (`server/headless/bot-shell.ts:8-12`). When one of 7
+   environment markers is set, the CLI acts as the bot:
+   - it never uses the saved sign-in.
+   - `login`, `logout`, `use` and `servers` exit 5.
+   - a 403 answer is exit 5, not 4.
+   An explicit token still works. The file says that this is not a
+   security boundary (`server/headless/bot-shell.ts:2-3`). A bot with Full
+   access runs as the person (`docs/headless-cli.md:57-58`).
+8. **The HTTP layer.** The CLI imports `scripts/mcp-server.ts` and uses its
+   request and tool functions (`server/headless/client.ts:9-12`, `:113`,
+   `:124`, `:143`). So each request has the time limit of the MCP server:
+   30 s, or `OPENMAUSBOT_MCP_TIMEOUT_MS` from 1 to 120 s
+   (`scripts/mcp-server.ts:45-50`). `raw()` has 60 s, and a stream has no
+   limit (`server/headless/client.ts:137-142`). `login` and `connect` use
+   their own 15 s limit with `redirect: "error"`. **No request is tried
+   again, except the send of `run` (section 3.15).**
+9. **The error mapping** `explain` (`server/headless/client.ts:173-203`):
+   - 401: exit 4.
+   - 403: exit 4 when the caller has no sign-in and is not in a bot shell,
+     else exit 5.
+   - 404: exit 7 only when the text is "no such ...", else exit 1.
+   - 409: exit 6.
+   - A network failure: exit 5. An abort: exit 130. Anything else: exit 1.
+10. `validateBaseUrl` refuses plain `http` to a public host, a URL with a
+    user or a password, and a URL with a path (`scripts/mcp-server.ts:9-30`).
+    It runs when the module loads, so a bad `OPENMAUSBOT_URL` breaks every
+    verb (`server/headless/client.ts:28-36`).
+11. **Ctrl+C** is caught only for `run`, `wait` and `events`
+    (`server/headless/main.ts:222-229`). The 130 path of `login`
+    (`server/headless/login.ts:99`) never runs in the real process.
+
+### 3.14 Sign-in, tokens and `connect`
+
+security-model.md section 3.6 has the card and its server checks. This
+section adds the client side and the limits.
+
+1. **Which server to sign in to** (`server/headless/login.ts:42-61`): the
+   argument `SERVER`, then a named server, then the probe of the three
+   ports. The saved current server is not a choice here. A host with no
+   scheme gets `http` for a loopback name, else `https`.
+2. **The direct path.** On a loopback server that the desktop app does not
+   run, `login` makes a pairing code and uses it at once. No card shows,
+   and the session has the `admin` and `client` scopes
+   (`server/headless/login.ts:71-76`, `:125`). The gate is
+   `capabilities.selfUpdate !== "desktop-managed"`
+   (`server/headless/login.ts:18`). The test says why: "a command here is
+   that server's owner" (`server/headless/login.e2e.test.ts:161`).
+3. **The card path** (`server/headless/login.ts:78-111`):
+   1. The client makes a verifier of 32 random bytes and sends only its
+      SHA-256 hash: `POST /api/auth/cli-login {label, scope, verifierHash}`.
+   2. The server answers 201 with an id, a code such as `ABCD-EFGH`, an end
+      time and `intervalMs: 1000` (`server/routes/cli-login.ts:89-120`).
+   3. The client prints the code on stderr. For a remote server it opens
+      the page of the server in the browser.
+   4. It polls `POST /api/auth/cli-login/<id> {verifier}`. The pause is the
+      `intervalMs` of the server, kept from 500 to 5,000 ms. The limit is
+      the end time of the server, or 10 minutes.
+   5. 202: wait more. 200 with a token: done. `denied`: exit 5, "the
+      sign-in was denied in MausBot". The limit: exit 1, "nobody allowed
+      the sign-in within ten minutes".
+   6. One failed poll (a network error) ends the login at once, with no
+      new try.
+4. **The server side** (`server/routes/cli-login.ts`):
+   - The requests are only in memory (`:70`). Each lives 10 minutes. At
+     most 5 wait at one time, and 2 from one source. Above that: 429
+     (`:15-19`, `:99-103`).
+   - A wrong verifier gets the same 404 `{state: "gone"}` as an unknown id
+     (`:128-130`). The token goes out exactly one time.
+   - An allowed request that the terminal does not collect in 2 minutes has
+     its session revoked. This check runs only when the list is read or a
+     poll comes, not on a timer (`:72-83`). After a restart of the server,
+     an allowed request that was not collected leaves a session that
+     nobody holds.
+   - The flag `--scope all|chat` goes on the wire as `admin|client`
+     (`server/headless/login.ts:115-124`).
+5. **Where the sign-in is kept** (`server/headless/saved-servers.ts`):
+   - `servers.json` is in `$XDG_CONFIG_HOME/openmausbot`, else
+     `%APPDATA%\openmausbot` on Windows, else `~/.config/openmausbot`
+     (`:43-48`). macOS also uses `~/.config`, not `~/Library`. It holds no
+     token. It is written with a temporary file, mode 0600 and a rename
+     (`:83-86`).
+   - On macOS the token is in the Keychain, service `openmausbot-cli`. The
+     CLI runs `/usr/bin/security -i` and writes the command on its
+     standard input, so the token never shows in a process list. The call
+     has a 15 s limit (`:38-41`, `:50-51`, `:154`). When the Keychain write
+     fails, the CLI falls back to a file with no message (`:153-163`).
+   - Elsewhere the token is in `sessions/<name>`, mode 0600, in a folder
+     with mode 0700. The CLI removes the old file and then creates the new
+     one with `wx` (`:157-163`). That is not atomic: a crash between the
+     two loses the token. But `wx` refuses a link that another program put
+     there.
+   - On Windows, `chmod` is skipped (`:85`, `:162`). The file then has the
+     default access list of the profile folder.
+   - No lock protects `servers.json`. Two commands at one time can lose a
+     change (`:79-87`).
+   - The session lasts 30 days and renews while it is used
+     (`server/headless/main.ts:37-42`). The CLI never writes the new end
+     date to `servers.json` (`server/headless/saved-servers.ts:109-131`), so
+     `servers` shows the date of the login day. `whoami` reads the live
+     date.
+6. **Access tokens** (`server/headless/token.ts:20-74`): `token create NAME
+   --scope client|admin --expires 90d --out FILE` makes a pairing code and
+   uses it with the credential of the caller. `--expires` is from 1 hour to
+   3,650 days, 90 days by default, and the server can cut it. The file gets
+   mode 0600. When the write of the file fails after the server made the
+   token, that token stays live on the server. `token list` shows only
+   tokens. `token revoke ID` refuses the id of a device session.
+7. **`connect URL --code CODE --out FILE`** (`server/headless/connect.ts:64-114`):
+   it uses a pairing code to make a token file for another workspace. On
+   loopback with no code, it makes a code with no credential and uses it.
+   It refuses a file that exists before it spends the one-time code.
+   `--force` writes through a link. Output to `-`, `/dev/stdout` or a
+   terminal is refused (`:27-39`). It does not save the server in
+   `servers.json`.
+
+### 3.15 `run` and `wait`
+
+1. **`run TARGET TEXT`** (`server/headless/run.ts:165-223`):
+   1. It reads the message from the argument, `--message-file` or `-`
+      (standard input). Exactly one source.
+   2. With `--export DIR`, it checks the folder before it sends anything.
+   3. It opens a **new** conversation, unless `--task` or `--thread` names
+      one (`server/headless/run.ts:173`). (`send` uses the open
+      conversation.)
+   4. It reads `since` from the clock of the server: `GET
+      /api/threads/<id>/job` and its `now` (`server/headless/run.ts:177`).
+      So the clocks of the CLI and the server do not need to agree.
+   5. It sends with a send id: `--send-id`, else `cli-` and 12 random bytes
+      (`server/headless/context.ts:134`). It tries the send 3 times on 502,
+      503, 504, a network failure or a time-out, with a pause of 500 ms
+      times the try. The comment: "The same send id makes a retry land on
+      the first send, never beside it" (`server/headless/run.ts:182-190`).
+   6. `--wait none`: it prints the thread and how to wait, and exits 0.
+   7. Else it waits (step 2). Then, with `--export`, it exports. An export
+      failure makes exit 0 into 1.
+2. **The wait** (`server/headless/run.ts:87-129`):
+   1. The limit is `--timeout`: 30 minutes by default, from 1 s to 1 day
+      (`server/headless/main.ts:203`, `server/headless/args.ts:227-236`).
+   2. Each tool call waits at most 120 s. Inside it, each held read of the
+      server is at most 20 s, and the server holds a read for at most 25 s
+      (`server/headless/run.ts:11`, `:95`, `scripts/mcp-server.ts:764-789`,
+      `server/routes/jobs.ts:13`).
+   3. The next call passes the version of the job, so the server answers
+      only when the job changes.
+   4. A passing error (502, 503, 504, a network failure, a time-out) waits
+      1, 2, 4, 8, then 10 s and tries again. There is no count limit. The
+      `--timeout` limit ends it (`server/headless/run.ts:72-78`,
+      `:109-115`). A 4xx answer ends it at once.
+3. **What "done" means** (`server/job-view.ts:91-141`). A row of the job
+   counts when it is a root of this conversation, or when it has
+   `reply != "none"` and its parent has not ended and counts. So a teammate
+   that was given work with no reply wanted is never waited for. The state
+   is, in this order: `needs-input`, `failed`, `stalled`, `running`,
+   `idle` (no root since `since`), `completed`.
+4. **The exit code** (`server/headless/run.ts:58-66`): `completed` or
+   `idle` gives 0, `needs-input` 3, a time-out 4, anything else 1.
+   - A teammate that failed leaves the job `completed`. Only `--strict`
+     makes that exit 1.
+   - `run` gives 1 for `idle`: "no turn ran for the message: nobody took it
+     up" (`server/headless/run.ts:208-210`). `wait` gives 0 for `idle`.
+   - `--on-input exit|wait|stop` and `--on-timeout leave|stop` choose what
+     happens at 3 and 4. `stop` stops the whole tree
+     (`server/headless/run.ts:124-128`).
+5. **Ctrl+C** stops only the wait: "stopped waiting; the work keeps
+   running", exit 130, with the hint "wait again: openmausbot wait --thread
+   ID --since MS" (`server/headless/run.ts:161-163`). SIGTERM is not
+   caught.
+6. **The send on the server** is idempotent. The server serializes sends by
+   bot, thread and send id, and finds a send id that it has stored. The
+   same id with other text gets 409 (`server/index.ts:7105-7140`,
+   `server/routes/channels.ts:457-470`).
+7. **`wait TARGET [--for job|turn] [--since MS]`** (`server/headless/run.ts:225-243`)
+   attaches to work that runs. With no `--since`, the server uses its own
+   `now`, so only the work that is open now counts. Its JSON is the result
+   of the tool as it is, so it has no `ok` or `exitCode` field, unlike
+   `run --json`.
+
+### 3.16 `interrupt --tree`
+
+1. With no task, the CLI finds the open thread of the target.
+2. It reads the job (`before`), then calls the interrupt of the
+   conversation (`server/headless/run.ts:43-55`).
+3. It reads the job again with the old `since` (`after`).
+4. For each node of `after` in another thread: a node that the stop
+   cancelled and that worked before counts as stopped. A node that still
+   runs, waits or needs input gets one `POST .../interrupt` for its thread.
+   These calls run one after the other, and their errors are ignored
+   (`server/headless/run.ts:18-39`).
+
+### 3.17 `events`
+
+1. It reads the event stream of the server, `GET
+   /api/events?screens=off|on&since=CURSOR` (`server/headless/events.ts:89-122`).
+   A cursor is `STREAMID:SEQ`. The stream id changes at each restart of the
+   server (`server/index.ts:4660-4680`). event-bus-fold.md has the server
+   side.
+2. `--kind` and `--thread` filter the frames. `--job` adds the threads of
+   the nodes of the job. `--until-settled` reads the job again 300 ms after
+   each frame or ping, and ends when the job ends.
+3. A 4xx answer is final. **Any other failure connects again for ever**,
+   at 1, 2, 4, 8, then 10 s (`server/headless/events.ts:118-122`). There is
+   no count limit and no time limit.
+4. The first frame says `resumed: true` or `false`. The CLI only prints it.
+   After a restart of the server the old cursor is not valid, and the CLI
+   does not warn that frames were lost.
+
+### 3.18 `export`
+
+1. `export TARGET --out DIR` (and `run --export DIR`) writes the job of a
+   conversation to a folder (`server/headless/export.ts:141-260`).
+2. The folder must be new or empty, or `--force` is given. A path that is a
+   file is exit 2 (`server/headless/export.ts:66-77`).
+3. `--force` removes only the files that the old `manifest.json` names, and
+   only inside the folder (`server/headless/export.ts:94-113`).
+4. It reads the job with `since=0&full=1`, so all the work of the
+   conversation is in it, unless `--since` is given.
+5. For each thread: the last 2,000 messages, each cut at 50,000 characters,
+   as JSON and Markdown, with secrets removed.
+6. The files that a bot's reply links to: one request at a time, each with
+   the 60 s limit of `raw()`. A folder link gets one level of entries.
+7. The limits: 200 files, 100 screen captures and 500 MB by default
+   (`server/headless/export.ts:143-145`). The byte limit counts the bytes
+   while they stream. It does not trust `Content-Length`
+   (`server/headless/export.ts:117`).
+8. **Path safety of file names** (`server/headless/export.ts:33-40`):
+   - `/` and `\` become `_`.
+   - control and reserved characters go, and so do trailing dots and spaces.
+   - Windows device names get a `_` in front.
+   - a name is at most 120 bytes.
+
+   So `../../etc/passwd` becomes `.._.._etc_passwd`
+   (`server/headless/export.test.ts:360`).
+9. **Two names are not made safe.** The folder name uses the first 8
+   characters of the thread id (`server/headless/export.ts:210`), and the
+   name of a screen capture uses the message id
+   (`server/headless/export.ts:247`). Both come from the JSON of the
+   server. The routes of an honest server accept only `[\w-]+` ids, but the
+   CLI does not check. A hostile server could write outside the folder.
+10. Files get mode 0600. Folders get the default mode. Skipped items do not
+    change the exit code.
+11. A crash leaves files and no manifest. Then `--force` cannot remove
+    them.
+
+### 3.19 `team apply` and `team export`
+
+1. **The team file** is YAML, or JSON when the name ends in `.json`. A
+   strict schema with `version: 1` checks it, and each problem is exit 2
+   with its place (`server/headless/team-file.ts:18-80`, `:136`). Section 4
+   has the shape.
+2. **Checks** (`server/headless/team-file.ts:177-272`):
+   - names are compared trimmed and in lower case.
+   - `manages` needs `chief: true`, and a team has at most one Chief.
+   - `cwd` must be absolute in the rules of the server's system, and `~`
+     is refused.
+   - two skills with one name are refused.
+
+   A bot with no computer gets a warning: "nobody answers a headless run".
+3. **Keys** never go in the file. A key is `{env: NAME}` or `{file:
+   PATH}`. The text `«redacted N chars»` leaves that field unchanged on the
+   server.
+4. **The apply** (`server/headless/team-apply.ts:112-382`) runs the
+   reconcile two times: first as a plan with no writes, then to write. It
+   is not one transaction and takes no lock. The order: engines, sections
+   and briefs, checks of models and tools before any write, bots (POST and
+   PATCH), skills, Chiefs, rooms, then the removals.
+   - `--check` exits 6 when anything would change. A second apply prints
+     "No changes.".
+   - A removal needs both `--prune` and `prune: true` on the team.
+   - A busy bot is polled each 1 s, at most `--wait-idle` (2 minutes by
+     default).
+   - A skill change is DELETE then POST (`server/headless/team-apply.ts:261-262`).
+5. **Three grants that the desktop asks a person to confirm:**
+   - For a bot on Auto approval on this computer, the CLI sends
+     `acknowledgeLocalAuto: true` itself
+     (`server/headless/team-apply.ts:85-88`). The server comment says that
+     only the warning dialog of the desktop sends it
+     (`server/routes/bot-patch.ts:589-590`).
+   - A skill from the file is on by default
+     (`server/headless/team-file.ts:229`). An import through the server
+     lands off, "a person enables one after reading SKILL.md"
+     (`server/routes/bot-skills.ts:33`).
+   - `team apply --prune` deletes with no rule for an explicit server and
+     no confirmation (`server/headless/team-apply.ts:316-331`). The other
+     verbs that delete refuse a server that was only found by the port
+     probe, and need `--yes` in a script (`server/headless/fleet.ts:153-155`).
+6. A team file can read any local path into a soul and upload it
+   (`server/headless/team-file.ts:167-173`).
+7. **`team export --out FILE`** writes the keys as `{env: SET_ME}`, removes
+   secrets from souls, briefs and skills, and writes skills to
+   `skills/<bot>/<name>/SKILL.md`. It writes over the output file with no
+   question and with the default mode (`server/headless/team-apply.ts:400-493`).
+
+### 3.20 The doctors: what this file adds
+
+engines-and-accounts.md and store-and-data-format.md section 3.5 have both
+doctors. Additions:
+
+1. **The data doctor at start runs before the listener.** `doctorAtStart`
+   runs at the top level of `server/index.ts` (`:669`). The listener opens
+   at `:15075`. So a slow check delays the first answer of `/api/health`,
+   and the ready wait of `serve` counts that time.
+2. It runs one time for each version (`server/doctor/start.ts:58-61`).
+   Damage after the first start of a version waits for the next version or
+   for `doctor --data`.
+3. The checks that block a repair, in order (`server/doctor/run.ts:88-114`):
+   1. a blocking problem.
+   2. a missing data folder.
+   3. another owner of the folder (command form only).
+   4. a live lease.
+   5. a bad lease, or a lease of another machine.
+   6. a lease that cannot be taken. Each text ends with "Nothing
+   was changed."
+4. A live server shows as status "ok" in the lease check
+   (`server/doctor/checks/lease.ts:18-19`). Only the runner refuses the
+   repairs (`server/doctor/run.ts:102`).
+5. The data checks have no time limit and run one after the other
+   (`server/doctor/run.ts:83`).
+6. The list of private files has 8 entries (`server/doctor/checks/secret-modes.ts:10-12`).
+   It does not have `messages.db-wal`, `messages.db-shm` or the dated
+   copies `config.json.bak.*`. On Windows it checks nothing (`:22`).
+7. The manifest of a backup is written with a plain `writeFileSync`, not
+   atomic (`server/doctor/backup.ts:112`).
+8. `doctor --host` checks Linux only. On Windows and macOS it always fails
+   with exit 7 (`server/headless/host-doctor.ts:244-247`). Its clock check
+   sends a HEAD request to the vendor Cloud (`:292-303`). It also starts a
+   box probe through the connector, so it is not only a read
+   (`:2-3`, `:106`). Each command it runs has a 10 s limit
+   (`:267-273`).
+
+### 3.21 The machine roster and `GET /api/machine`: not built
+
+1. **The plan** (`docs/superpowers/plans/2026-08-31-05-headless-harness.md`):
+   - Task 4 (`:136-151`): `GET /api/machine` answers `{name, platform,
+     kind: "desktop"|"headless", capabilities, appVersion, since}`, with no
+     credential, no tunnel host name and no secret. `name` is the host
+     name, or `OMB_MACHINE_NAME`.
+   - Task 6 (`:170-181`): a pure function gives each machine `online` (a
+     good answer in the last 60 s), `stale` (older) or `unreachable` (never
+     answered). The list comes from the control plane of the Cloud, `GET
+     /v1/installations`. A headless row shows "unavailable", never "off".
+2. **The search** (group 8): `git grep` over `src/`, `server/` and
+   `electron/` finds 0 hits for `/api/machine`, `MachineRoster` and
+   "machine roster". The 156 hits of `machineId` are the hash of the lease
+   (`electron/data-dir-lease.mjs:162-207`) or the id of a Cloud machine.
+   `OMB_MACHINE_NAME` has no hit outside the plan.
+3. **What is nearest:**
+   - The Devices page model, `src/lib/devices.ts:283-311`. The window
+     builds it, not the server. It merges this place, the saved servers of
+     the app, lent computers, phones, signed-in sessions and SSH servers
+     into one list. Each `Device` has a status `online`, `offline`,
+     `attention` or `unknown` (`:7-73`). A session used in the last 5
+     minutes counts as online (`:115-116`). **There is no stable id. Two
+     rows merge by their name** (`:121-124`, `:258-280`).
+   - The server switcher of the desktop. desktop-shell.md section 3.6 has
+     it.
+   - `servers.json` of the CLI (section 3.14).
+   - `electron/capabilities.cjs:127-258` describes the abilities of this
+     desktop only, and blanks all of them for the page of a remote server
+     (`:216-232`). It is not a list of machines.
+   - `server/peer-roster.ts` lists bots of other servers, not machines
+     (remote-bots.md).
+4. The many workspaces of one Linux server (`server/fleet.ts`, a service
+   `openmausbot@<slug>` for each) are out of scope.
+
+### 3.22 What the documents promise and the code does not do
+
+| Promise | Document | Code |
+|---|---|---|
+| A headless daemon with one supervisor of the server, the companion, the webhook receiver and the tunnel | plan `:5`, `:95-116` | four separate supervisors (section 3.5) |
+| The unit has `Restart=on-failure` and hardening | plan `:191` | `Restart=always` and no hardening (section 3.10) |
+| Plain `serve` prints a pairing code in a terminal | `server/cli-usage.ts:72-74` | only with a way in (section 3.2, step 15) |
+| The sign-in file on Windows is "only you can read" | `docs/headless-cli.md:36-39` | `chmod` is skipped on Windows (section 3.14) |
+| `run` has a time limit | `docs/headless-cli.md:230` names no default | 30 minutes (`server/headless/main.ts:203`) |
+| The verification of the CLI | `docs/verification/headless-cli.md:4-39` | one end-to-end test. It does not cover `serve`, the service files, the doctors, `login` or Windows |
+
+## 4. The data
+
+### 4.1 Exit codes
+
+The server and the classic commands (`server/cli.ts`, `server/restart.ts`):
+
+| Code | Meaning | Source |
+|---|---|---|
+| 0 | success, or the server ended by SIGTERM or SIGINT | `server/cli.ts:779` |
+| 1 | a refusal or failure, a busy port, not ready in time, another signal | `server/cli.ts:673`, `:779`, `:820` |
+| 2 | a usage error | `server/cli.ts:981` |
+| 70 | a crash (`CRASH_EXIT_CODE`) | `server/restart.ts:5` |
+| 75 | the server asks for a new start (`RESTART_EXIT_CODE`) | `server/restart.ts:2` |
+| 130 | the start or the setup was cancelled | `server/cli.ts:768`, `:940`, `:970` |
+
+The headless verbs (`server/headless/args.ts:6-23`). **Four numbers have
+two meanings each:**
+
+| Code | Meaning |
+|---|---|
+| 0 | done |
+| 1 | failed or stopped |
+| 2 | usage |
+| 3 | needs you (a card or a question waits) |
+| 4 | timed out, **or** needs a sign-in |
+| 5 | not reachable, **or** not allowed |
+| 6 | the plan has changes (`--check`), **or** a conflict (409) |
+| 7 | not found, **or** the host misses something (`doctor --host`) |
+| 8 | the data folder has a problem left (`doctor --data`) |
+| 130 | Ctrl+C. The work keeps running |
+
+### 4.2 Environment variables
+
+| Variable | Read by | What it does |
+|---|---|---|
+| `OMB_DATA_DIR` | CLI, server | the data folder. Default `~/.openmausbot` |
+| `OMB_PORT` | CLI, server, client | the port. Default 8799 |
+| `OMB_WEBHOOK_PORT` | server | the webhook port. `serve` sets the port plus 1 |
+| `OMB_PUBLIC_URL` | `serve` | the public address. `--local` ignores it |
+| `OMB_LAN` | server | listen on private addresses too |
+| `OMB_SERVE_READY_TIMEOUT_MS` | `serve` | the ready wait. 60 s by default, 5 s to 1 hour |
+| `OMB_LOOPBACK_TRUST` | server | `owner` or `service`. The service file does not set it |
+| `OMB_CLI_OWNER_STDIN` | server | a flag: read the owner token from standard input |
+| `OMB_CLI_PREFIX` | CLI | how printed hints name the command, for example `npx openmausbot` |
+| `OPENMAUSBOT_URL` | client | the target server |
+| `OPENMAUSBOT_TOKEN` | client | the credential. Never sent while the client looks for a server |
+| `OPENMAUSBOT_MCP_TIMEOUT_MS` | client | the request limit, 1 to 120 s, 30 s by default |
+| `XDG_CONFIG_HOME`, `APPDATA` | client | where `servers.json` goes |
+| `OMB_SERVER_UPDATE_DIR` | server | the request folder of the update button. Default `/run/omb-update` |
+
+### 4.3 Files on disk
+
+| File | Shape | Mode and write |
+|---|---|---|
+| `~/.config/openmausbot/servers.json` | `{current?, servers: {<name>: {url, environmentId, label, sessionId, scopes[], expiresAt, store: "keychain"\|"file"}}}` (`server/headless/saved-servers.ts:11-24`) | 0600, temporary file and rename |
+| `~/.config/openmausbot/sessions/<name>` | the token and a new line | 0600 in a 0700 folder, remove then `wx`. Not on macOS (Keychain) |
+| `<data>/openmausbot.service` or `<data>/com.openmausbot.serve.plist` | the draft service file (section 4.4) | 0644, plain write |
+| `<data>/app/<version>/` | a copy of the package for a service run from npx | folder 0700 |
+| `<data>/logs/server-<ms>-<pid>.log` | the server output in the guided form | 0600 in a 0700 folder, `wx` |
+| `<data>/logs/service.log` | the server output under launchd | no rotation |
+| `<data>/server-update.json` | `{at, baseline, from}` (`server/server-update.ts:47-52`) | 0600, temporary file and rename |
+| `<request dir>/request` | one random UUID | 0600, `wx` |
+| `<data>/.openmausbot/openmausbot-server.lease` | `{version, pid, host, token, createdAt, machine}` (`apps/docs/content/docs/self-hosting/redundancy.mdx:213`) | composition-root.md section 3.12 |
+| `<data>/config.json`, key `cliStartup` | `{access: "local"\|"tunnel"\|"tailscale"\|"public-url", publicUrl?, phone?}` (`server/cli.ts:324-333`) | atomic, 0600 |
+
+### 4.4 The service files
+
+The systemd unit (`server/service-unit.ts:36-64`):
+
+```ini
+# Written by `openmausbot service install`. Re-run it to change the options.
+[Unit]
+Description=OpenMausBot (<label>)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=<current user>
+WorkingDirectory=<home>
+Environment=HOME=<home>
+Environment=OMB_DATA_DIR=<data>
+Environment="OMB_CLI_PREFIX=npx openmausbot"     # only for an npx copy
+ExecStart=<node> [--experimental-strip-types] <script> serve <args>
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=30
+AmbientCapabilities=CAP_NET_BIND_SERVICE          # only with --domain
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE        # only with --domain
+
+[Install]
+WantedBy=multi-user.target
+```
+
+- Only `ExecStart` is quoted, and only for spaces, `"` and `\`
+  (`server/service-unit.ts:23-26`). `Description`, `User`,
+  `WorkingDirectory` and `Environment` are written raw. A data folder with
+  a space breaks `Environment=`. A new line in `--label` can add a line to
+  the unit. The renderer of the health scanner in the same file already
+  refuses a line break and a NUL, and quotes `%` and `$`
+  (`server/service-unit.ts:210-218`).
+
+The launchd plist (`server/service-unit.ts:70-107`): `Label`
+`com.openmausbot.serve`, `ProgramArguments` (the same command),
+`EnvironmentVariables` (`HOME`, `OMB_DATA_DIR`, optional `OMB_CLI_PREFIX`,
+and a fixed `PATH` of `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`),
+`WorkingDirectory`, `RunAtLoad` true, `KeepAlive` true, and
+`StandardOutPath` and `StandardErrorPath` both `<data>/logs/service.log`.
+Each value is XML-escaped.
+
+### 4.5 The team file
+
+```yaml
+version: 1                      # required
+engines:                        # optional. A key is never written in the file
+  claude: { key: {env: NAME} | {file: PATH}, baseUrl?, everyClaudeBot?, install? }
+  openai | openrouter | xai | groq | mistral | cerebras | ...: { key: ... }
+  openaiCompatible: { key: ..., baseUrl: ... }       # baseUrl required
+defaults: <bot fields>          # merged under each bot. The bot's own fields win
+teams: [ { name, brief?: text | {file}, prune?: bool } ]
+bots:  [ { name, was?: old name, chief?: bool, manages?: [team names], <bot fields> } ]
+rooms: [ { name, team?, members: [bot names], brief?, responder?: everyone | mentions | <member> } ]
+# bot fields: team, title, description, soul (text or {file}), model ("INSTANCE/MODEL"),
+#   effort, approval (ask | edits | auto | full), computer (auto | off | browser | local | vm | cloud),
+#   cwd, browser, tools {allow, deny}, skills [ {file, enabled?} ]
+```
+
+Source: `server/headless/team-file.ts:18-80`. Each object is strict: an
+unknown field is refused. Limits: a team brief 24,000 bytes, a room brief
+12,000 characters, a skill 256 KiB (`:14-16`).
+
+### 4.6 The job view and the export manifest
+
+- `JobView` (`server/job-view.ts:40-56`): `{threadId, scope, since, now,
+  state, reason, version, conversation {kind, busy, activity?, queued},
+  roots[], nodes[], hidden, counts {queued, running, waiting, needsInput,
+  completed, failed, cancelled}, needsInput[{id, botId, botName, threadId,
+  question}]}`. `version` is the first 16 characters of a SHA-256 over the
+  state and the rows (`:152-155`). At most 500 nodes. Results are cut at
+  280 characters unless `full=1`. assignment-runtime.md section 5.1 has the
+  route.
+- `manifest.json` of an export (`server/headless/export.ts:252-256`):
+  `{ok, out, exportedAt, server, threadId, state, reason, root?,
+  transcripts[{threadId, label, file, messages, truncated?}],
+  files[{threadId, messageId, link, entry?, file, bytes}],
+  screens[{threadId, messageId, file, bytes}], skipped[{..., reason}],
+  bytes}`.
+- The export folder: `manifest.json`, `job.json`,
+  `transcripts/<slug>-<thread8>.json` and `.md`, `files/<slug>-<thread8>/...`,
+  `screens/<slug>-<thread8>/<NNN>-<messageId>.<ext>`.
+
+### 4.7 The JSON output of the CLI
+
+- With `--json`, standard output has exactly one JSON document. A failure
+  is `{ok: false, error, hint?, exitCode}`, also on standard output
+  (`server/headless/output.ts`, `docs/headless-cli.md:108-114`).
+- Progress goes to standard error as JSON lines, unless `--quiet`.
+- Every printed string goes through the redaction of secrets.
+- There is no version field and no shared shape for a success. `wait
+  --json` returns the tool result as it is, and `run --json` adds `ok`,
+  `exitCode` and `reply` (section 3.15).
+- `--dry-run` returns `{ok, dryRun, command, tool, arguments}`. `send
+  --dry-run` still reads from the server (`server/headless/commands.ts:9-13`,
+  `:134-140`).
+
+### 4.8 The doctor report
+
+`DoctorReport` (`server/doctor/types.ts:63-73`): `{dataDir, version, at,
+fix {asked, ran, why?}, checks: CheckResult[], backup, counts {checked,
+problems, fixed, blocking}}`. `doctor --data --json` adds `ok`
+(`server/doctor/command.ts:28`). A `Finding` has `status`, `summary`
+("Never a secret, never a file's contents"), and the flags `fixable`,
+`keepCopy` and `blocking` (`server/doctor/types.ts:22-36`). These flags can
+make combinations that mean nothing, for example `blocking` with `ok`.
+
+## 5. The UI
+
+The reference has no window for a server with no desktop. What a person
+sees is text in the terminal, and the existing pages of the web app.
+
+1. **The banner of `serve`** (`server/cli.ts:849-885`): `MausBot <version>
+   · server "<label>"`, then `data: <folder>`, the browser engine, the
+   ways in, and one of: a pairing code, the list of ways in, or "Get a
+   pairing code: <prefix> pair". In a terminal: "New code later
+   <prefix> pair" and "Stop with Ctrl+C".
+2. **The guided form** prints "Your bots and conversations are saved
+   automatically.", the log path, and "Keep this terminal open while using
+   your bots. Ctrl+C stops the server, not your saved work."
+3. **The texts of failure**: "something already answers on ...", "OpenMausBot
+   could not start.", "OpenMausBot did not become ready within ...",
+   "Startup cancelled. No server was started; your saved work is
+   unchanged.", "OpenMausBot stopped unexpectedly (<code>); starting it
+   again in <n> s…" (`server/restart.ts:48-50`).
+4. **A service with service trust** prints "This shared server takes no
+   pairing commands from this machine. Let people sign in with their email:
+   <prefix> access add you@example.com" (`server/cli.ts:883`).
+5. **The sign-in card** of the desktop app and of a signed-in browser:
+   "A terminal wants to control MausBot", with the same code as the
+   terminal (`docs/headless-cli.md:27-31`). security-model.md section 3.6
+   has the card.
+6. **The Devices page** of the web app uses `src/lib/devices.ts` (section
+   3.21). It is the nearest thing to a roster. Its components were not read
+   for this file.
+7. **The "Update server" button** uses `server/server-update.ts` (section
+   3.12). Its component was not read.
+8. The CLI prints human text by default, and `--json` gives the JSON of
+   section 4.7. The progress lines of `run` are `{event: "started" |
+   "job" | "reconnecting", ...}` on standard error.
+
+## 6. The tests
+
+| Test | What it proves | What it does not prove |
+|---|---|---|
+| `server/restart.test.ts` | 75 starts again at once, at most 5 times. A crash waits 1, 2, 5, 15, 30 s. 60 s of run time resets. `serveUntilStopped` loops with `pair: false` and gives up with the last code | `serveUntilStopped` during a stop: its run is a fake that returns codes (`:33-51`, `:147`) |
+| `server/crash-guard.test.ts` | the verdict table, an error inside a turn fails only the turn, the storm limit (10 in 60 s), the fatal path exits 70 once, the 20 s limit, a real `node` process | the real wiring to the graceful stop, and a fatal error during a graceful stop |
+| `server/graceful-shutdown.test.ts` | the jobs run, the 8 s limit, a second call does nothing | the real job list of `server/index.ts` |
+| `server/cli-lifecycle.test.ts` | the guided log file is opened before any change outside, a cancel gives 130, the "already running" paths | a stop that takes more than 10 s |
+| `server/cli.test.ts` | the parser, the refusals of flag pairs, the ready limit from the environment (`:703-704`), the onboarding paths | Windows |
+| `server/service-unit.test.ts` | the command, `Restart=always`, the capability lines only with `--domain`, a space in `ExecStart`, the plist label and log path, the XML escape, Windows has no plan | `RestartSec`, `KillMode`, `TimeoutStopSec`, the plist `PATH`, a space or a new line in other values, that systemd or launchd accepts the file |
+| `server/service-cli.test.ts` | the arguments for `serve`, the npx copy (a failed copy writes nothing), Windows exits 1 | install two times, the file modes, uninstall on macOS, that nothing runs |
+| `server/cli-service-trust.e2e.test.ts` | `serve` with `OMB_LOOPBACK_TRUST=service`: no pairing code, the loopback pairing route is 403, `pair` and `sessions` exit 1. Skipped on Windows (`:37`) | that a service file gives service trust. It does not: the file sets no trust |
+| `server/headless/saved-servers.test.ts` | the config folder for each system, the token in a fake Keychain and never in a command line, mode 0600, the exact-address rule refuses a look-alike host | the environment id check, the Keychain fallback, two writers, Windows |
+| `server/headless/login.e2e.test.ts` | the card flow with the same code in both places, the token never on stdout, the bot shell refuses, the direct path on a `serve` server with no card, chat scope refuses `stop --all` | a denial, the 10 minute limit, the browser path, a wrong verifier |
+| `server/headless/run.test.ts`, `run-export.test.ts` | the wait states, the exit codes, the reconnect on a passing error, the tree stop, export after a run | SIGTERM |
+| `server/headless/events-reconnect.test.ts` | a dropped stream connects again with the cursor | a limit on the tries (there is none) |
+| `server/headless/export.test.ts` | the layout, the byte limit while streaming, `safeName` against `../../etc/passwd`, `--force` removes only what the manifest names | a hostile server id in a folder name |
+| `server/headless/team-file.test.ts`, `team-apply.test.ts` | the schema, the checks, the plan, `--check` exit 6, a second apply has no changes, prune needs both flags | a failure between the plan and the write |
+| `server/headless-cli.e2e.test.ts` | the real CLI against a real server and a scripted engine: a Chief and two teammates, export, an exported team applied back with no changes, a rename by `was:`, a stuck teammate stopped by `--timeout 4s --on-timeout stop` with exit 4 (`:46-231`) | Windows, `serve` itself, the service files |
+| `server/doctor/*.test.ts`, `doctor.e2e.test.ts` | each check, the order that blocks a repair, the backup first | a slow database at start |
+| `scripts/server-installer.test.ts`, `scripts/smoke-packaged-server.mjs` | the packaged server starts and answers. The smoke sets service trust by hand (`:296-345`) | a real service manager |
+
+Windows: the trust test is skipped on Windows. The file mode tests of the
+CLI skip `win32`. No test starts `serve` on Windows.
+
+## 7. Ours compared
+
+### 7.1 What we have now
+
+- `bot-cli` is an echo loop of 23 lines (`crates/bot-cli/src/main.rs`). It
+  has no server, no command table and no service.
+- `bot-desktop` is the product (decision D10). The core runs in the
+  process of the desktop app or on `127.0.0.1`. A server on a remote
+  machine is not planned. D10 keeps it possible with its rules:
+  - settings come from the environment, flags or a file.
+  - all data is in one folder.
+  - a listener binds to `127.0.0.1` only.
+  - each web page and each other machine must sign in.
+- `docs/plan/README.md:407-408`: "An HTTP server is not in these steps."
+
+### 7.2 Where each part would go
+
+| Part | Reference files | Our crate and module | In the plan |
+|---|---|---|---|
+| The command table and the dispatcher | `server/cli.ts:125-228`, `:974-1052`, `server/cli-usage.ts` | `bot-cli`, `src/main.rs` and a `src/commands.rs` (with `clap`) | No. `bot-cli` keeps its echo loop until a server comes |
+| `serve`: start the core, wait until it answers | `server/cli.ts:669-893` | `bot-cli`, `src/serve.rs`. With P660 option a the core runs in the process, so there is no child and no ready poll | No |
+| The restart policy | `server/restart.ts` | `bot-cli`, `src/supervise.rs`, only with P660 option b or a service (P668) | No (P660, P668 decide) |
+| The stop of the core: signals, order, one limit | `server/index.ts:15134-15210`, `server/graceful-shutdown.ts` | the root: `bot-desktop/src/main.rs` in step 7 (P26), and a stop function in `bot-core` (for example `src/shutdown.rs`) that both roots call | **Yes, step 7** (P87, P837) |
+| A fatal error, and a panic in a turn | `server/crash-guard.ts`, `server/index.ts:15210` | `bot-core`, the turn runner of step 7 (P90) | **Yes, step 7** (P90, and the new facts for P87) |
+| The data folder lease | `server/data-dir-lease.ts`, `server/index.ts:659-661` | `bot-core`, the data folder module of step 6 (P86) | Yes, step 6 |
+| The exit status of the process | `server/restart.ts:2-5`, `server/headless/args.ts:6-23` | `bot-cli` and `bot-desktop`, one enum in `bot-core` (P838) | Step 7 for the desktop exit. Later for the CLI codes |
+| The service files | `server/service-unit.ts`, `server/service-cli.ts` | `bot-cli`, `src/service.rs` | No (P839 records the rules) |
+| The container launcher | `server/server-launcher.ts`, `server/container-init.ts`, `server/box-memory.ts` | none. No container image is planned | No |
+| The server update button | `server/server-update.ts` | none. The desktop updater is P94 | No |
+| The CLI client: target, sign-in, tokens | `server/headless/client.ts`, `login.ts`, `saved-servers.ts`, `token.ts`, `connect.ts` | `bot-cli`, `src/client/`. It needs an HTTP server and sessions first | No (P840) |
+| `run`, `wait`, `events`, `interrupt --tree` | `server/headless/run.ts`, `events.ts`, `server/job-view.ts`, `server/routes/jobs.ts` | the "awaited" rule is in `bot-core`, the runtime of step 13. A `JobView` wire type would go in `bot-protocol`. The verbs go in `bot-cli` | The rule: step 13. The verbs: no (P841, P842) |
+| `export` | `server/headless/export.ts` | `bot-cli`, `src/export.rs` | No (P844) |
+| The team file and `team apply` | `server/headless/team-file.ts`, `team-apply.ts` | `bot-cli`, `src/team.rs`. The schema types could go in `bot-protocol` | No (P843) |
+| The doctors | `server/doctor/`, `server/headless/host-doctor.ts` | `bot-core`, a later doctor module (P514) | Later (P514) |
+| The machine roster, `GET /api/machine` | not built. Nearest: `src/lib/devices.ts` | `bot-desktop/ui` and `bot-core` | No (P845) |
+| Loopback trust, the `Host` test (row 171) | `server/request-auth.ts` | see security-model.md | No (P99, P101) |
+
+### 7.3 Where we differ now
+
+1. The reference runs the server as a child of `serve` and of the desktop
+   app. Our D10 runs the core in the process of the desktop app. P660
+   decides if we keep that.
+2. The reference has two restart policies (`server/restart.ts` and
+   `electron/server-supervisor.mjs`). We have none yet. If we add one, one
+   policy is enough (P668).
+3. The reference stops on SIGINT and SIGTERM only. Our stop is not written
+   yet (P87).
+4. The reference CLI reuses four exit codes for two meanings each. Our CLI
+   has no exit codes yet.
+
+## 8. Where we can be better
+
+### 8.1 The problems of `changelog.md` section 5 in this feature
+
+| Problem | Found here | Where |
+|---|---|---|
+| A turn or a wait that does not end | Yes | `events` connects again for ever (`server/headless/events.ts:89-122`). The stops of the tunnel, Caddy and Tailscale in `stop()` have no limit (`server/cli.ts:789-793`). The container launcher waits for ever (`server/server-launcher.ts:31-44`). `npm install` for the service copy has no limit (`server/service-cli.ts:124-125`). The vendor login of `setup` has no limit (`server/cli-setup.ts:42-58`). A stream of `raw()` has no limit (`server/headless/client.ts:139`). `computers start` has no limit (`server/headless/fleet.ts:313-316`) |
+| Process control on Windows | Yes | No service on Windows (`server/service-cli.ts:63-67`). `serve` stops only the direct child (`server/cli.ts:793-794`). No handler for SIGBREAK or a console close (`server/index.ts:15209`). The sweep of old engines is off on Windows (`server/engine-records.ts:1-10`). `chmod` is skipped for the token files (`server/headless/saved-servers.ts:85`, `:162`). The desktop stops its server with `TerminateProcess`, so no stop job runs (`server/save-batch.ts:91-92`). `doctor --host` has no Windows check (`server/headless/host-doctor.ts:244-247`). The trust test is skipped on Windows |
+| State lost at a restart or a crash | Yes | `serve` starts the server again after a stop, and the SIGKILL loses the deferred saves (section 3.8). A fatal error during a stop skips `finish` (section 3.7). No SIGHUP handler (`server/index.ts:15209`). Pending sign-ins are only in memory (`server/routes/cli-login.ts:70`). The service draft and the token file are not written atomically. A failed session save turns 75 into 1 (`server/index.ts:15187-15192`) |
+| One slow or stuck part blocks all the others | Yes | The start doctor runs before the listener (`server/index.ts:669`, `:15075`). The steps of `stop()` and of the start of `serve` run one after the other. The port probe is one after the other, 2 s each. One busy bot blocks a whole `team apply` (`server/headless/team-apply.ts:335-344`). `export` downloads one file at a time |
+| The updater loops, sticks or breaks the window | No, for the server | The update button has a gap of 5 minutes, a 2 hour cap and one queue (`server/server-update.ts:23-29`, `:192`). The service manager restarts with no end, but that is a restart loop, not an update loop (section 3.10) |
+| A secret or an access right in the wrong place | Yes | A service runs with owner trust (`server/request-auth.ts:119`). The environment id check of the client fails open (`server/headless/client.ts:116-117`). The draft unit is 0644 in the data folder, which a bot can write. A person copies it to `/etc` as root (`server/service-cli.ts:90-92`, inference). Any bot can write the update request (`server/server-update.ts:5-9`). `team apply` sends `acknowledgeLocalAuto` and turns skills on (section 3.19). The child of `serve` gets the whole environment (`server/cli.ts:710`). Export folder names use raw server ids (`server/headless/export.ts:210`, `:247`) |
+| The same work done two times | Yes | `run` and `send` make a new random send id at each call (`server/headless/context.ts:134`). So a CI step that runs again sends again. `run` also opens a new conversation each time (`server/headless/run.ts:173`) |
+
+### 8.2 Should we add this feature to the plan?
+
+**No, not now.** Each part below has its reason.
+
+- The CLI client (sign-in, tokens, `run`, `wait`, `events`, `export`,
+  `team apply`) talks to a server over HTTP. Our plan has no HTTP server
+  (`docs/plan/README.md:407-408`, D10). Revisit when a decision adds one.
+- The service files and the container launcher serve a server on another
+  machine. D10 says that such a server is not planned now.
+- The machine roster was never built in the reference, so there is nothing
+  to follow. It needs a list of installations from a Cloud service (plan
+  `:178`), and we operate no service (D10).
+- **Three parts do touch step 7.** The desktop app is also a process that
+  starts and stops the core. The three parts are:
+  - the signals that stop it (P837).
+  - one shutdown state for a stop and a fatal error (new facts for P87 and
+    P90).
+  - one exit status type (P838).
+
+### 8.3 Proposals
+
+Each proposal that is better than the reference starts with "Problem in
+the reference". A proposal that answers no release problem says so: it is
+a judgment call, and the author can keep the reference. The main session
+gives the P-numbers.
+
+**P836 (decision, no step). Record the scope of a server with no desktop in
+D10.**
+
+- Kind: a decision of scope. It follows the reference where we build.
+- What: add a note to D10. A server with no desktop (`serve`, the service
+  files, the CLI client, the machine roster) is not in the plan. When a
+  decision adds it, the work starts from this file and from P839 to P845,
+  P668 and P101.
+- Why: the plan has no HTTP server (`docs/plan/README.md:407-408`), and
+  every verb of the CLI client needs one
+  (`server/headless/client.ts:67-123`). The machine roster of the
+  reference was never built (section 3.21).
+
+**P837 (step 7, PR 7.3, with P87). Stop on every signal that ends the
+session, and let a second signal make the stop short.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** only SIGINT and SIGTERM have a handler
+  (`server/index.ts:15209`). When the terminal of `serve` closes, SIGHUP
+  ends the server at once. No stop job runs. The deferred saves of the last
+  second are lost (`server/save-batch.ts:87-95`). The engines keep running
+  until the next start sweeps them. On Windows that sweep is off
+  (`server/engine-records.ts:1-10`). A second signal is ignored
+  (`server/graceful-shutdown.ts:21`). The release problems: "State lost at
+  a restart or a crash" (v0.1.74, v0.1.165) and "Process control on
+  Windows" (v0.1.140).
+- What:
+  1. `bot-cli`: handle SIGINT, SIGTERM and SIGHUP on Unix, and Ctrl+C,
+     Ctrl+Break and the console close on Windows (`tokio::signal`).
+  2. `bot-desktop`: run the same stop on the exit of the Tauri app and on
+     the end of the session of the system.
+  3. A second signal skips the waits for engines and goes straight to the
+     flush of the stores and the release of the lease.
+- Changes: PR 7.3 (the stop of the root), with P87.
+
+**P838 (step 7 for the process exit, later for the CLI). One exit status
+type with one meaning for each code.**
+
+- Kind: a judgment call. No release problem matches. The author can keep
+  the reference.
+- What the reference does: the server uses 0, 1, 70 and 75
+  (`server/restart.ts:2-5`). The CLI uses 0 to 8 and 130. Four numbers
+  have two meanings each (`server/headless/args.ts:6-23`):
+  - 4 is a time-out, and a missing sign-in.
+  - 5 is not reachable, and not allowed.
+  - 6 is a change, and a conflict.
+  - 7 is not found, and a missing host part.
+
+  A script cannot tell them apart.
+- What: one `enum ExitStatus` in `bot-core` with a fixed code for each
+  value, and a test that no two values share a code. The JSON error of the
+  CLI also carries a `kind` text.
+- Why: less to guess for a script, and the compiler refuses a code with no
+  meaning.
+
+**P839 (later, only if `bot-cli` gets a service, with P668). A service file
+that is safe to install as root.**
+
+- Kind: better than the reference.
+- **Problem in the reference:**
+  - The service runs with owner trust, because the unit sets no
+    `OMB_LOOPBACK_TRUST` and the default is `owner`
+    (`server/service-unit.ts:36-64`, `server/request-auth.ts:119`). Each
+    bot's shell on that machine is then the owner.
+  - The draft is written with mode 0644 and no atomic write into the data
+    folder (`server/service-cli.ts:90-92`). A bot can write to that folder.
+    The person then copies the draft into `/etc/systemd/system` as root
+    (`server/service-unit.ts:124`). This is an inference. The reference
+    writes the same kind of risk for its update request
+    (`server/server-update.ts:5-9`).
+  - Only `ExecStart` is quoted. Other values are raw, so a new line can
+    add a line to the unit (`server/service-unit.ts:23-26`, `:40-49`).
+  - Nothing tells the person that the unit points at a path that is gone
+    (section 3.9, step 11).
+  - The release problem: "A secret or an access right in the wrong place"
+    ("Web pages no longer get owner access", v0.1.113, and v0.1.181).
+- What:
+  1. One renderer for each file kind. It quotes every value, refuses a
+     line break and a NUL, and has golden tests.
+  2. It writes the draft with a temporary file, a rename and mode 0600, in
+     a folder that no bot can write.
+  3. The unit sets `service` trust, or the server refuses `owner` trust
+     when it finds a service manager.
+  4. A `service status` command reads the installed file back and says
+     when it is stale.
+  5. Under `sudo`, use `SUDO_USER` or refuse (`server/service-unit.ts:316-322`).
+- New fact for P668 (one restart policy): `Restart=always` and
+  `KeepAlive=true` also start the server again after exit 0, 1 and 2, and
+  the unit adds no start limit (section 3.10). If the defaults of systemd
+  and launchd end the loop is not verified (section 9, item 2).
+
+**P840 (later, with a CLI client). A saved sign-in goes only to a server that
+proves the same identity.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** the client compares the environment id of
+  the server before it sends a saved token. When that read fails, it sends
+  the token all the same (`server/headless/client.ts:116-117`). The helper
+  of the older commands refuses in the same case
+  (`server/headless/saved-servers.ts:172-191`). Another program that takes
+  the port and fails the read gets the token. Also, on Linux and Windows
+  the token is a file, and on Windows the file gets no owner-only mode
+  (`server/headless/saved-servers.ts:85`, `:162`). The release problem: "A
+  secret or an access right in the wrong place" (v0.1.113, v0.1.181).
+- What:
+  1. One rule for both paths, and it fails closed.
+  2. The token goes to the keychain of each system (the `keyring` crate:
+     Keychain, Credential Manager, Secret Service). A 0600 file is only a
+     fallback, and the CLI tells the person when it uses it.
+  3. A token file is written with a temporary file, no link following and
+     a rename.
+  4. `token create` revokes the new token when its file cannot be written
+     (`server/headless/token.ts:20-50`).
+
+**P841 (later, with a CLI client). Every wait of the CLI has a limit.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** `events` connects again for ever on any
+  error that is not 4xx (`server/headless/events.ts:89-122`). A stream of
+  `raw()` has no time limit (`server/headless/client.ts:139`). `computers
+  start` has no limit (`server/headless/fleet.ts:313-316`). Ctrl+C is not
+  caught during `login` (`server/headless/main.ts:222-229`). After a
+  restart of the server, `events` does not say that frames were lost. The
+  release problem: "A turn or a wait that does not end" (v0.1.123,
+  v0.1.186).
+- What: one HTTP client with a limit for each request and an idle limit
+  for a stream. `events` stops after a time with no answer and says so,
+  and it warns on `resumed: false`. Every verb that waits handles Ctrl+C
+  and SIGTERM.
+
+**P842 (later, with a CLI client). A CI step that runs again does not send
+again.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** with no `--send-id`, `send` and `run` make
+  a new random id at each call (`server/headless/context.ts:134`). A CI
+  step that runs again sends the message again, and `run` also opens a new
+  conversation each time (`server/headless/run.ts:173`). The server can
+  find a repeated send, but only by its id
+  (`server/index.ts:7105-7140`). The release problem: "The same work done
+  or delivered two times" (v0.1.108, v0.1.182).
+- What: in a script (no terminal), `run` and `send` need `--send-id`, or
+  make it from a key that the caller gives (for example the job name of
+  CI). The id also names the conversation, so a second run finds the
+  first.
+
+**P843 (later, with a team file). A team file cannot grant what the window
+asks a person to confirm.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** `team apply` sends `acknowledgeLocalAuto:
+  true` itself for a bot on Auto on this computer
+  (`server/headless/team-apply.ts:85-88`), and the server says that only
+  the warning dialog sends it (`server/routes/bot-patch.ts:589-590`).
+  Skills from the file are on by default (`server/headless/team-file.ts:229`),
+  and an import through the server lands off for a review
+  (`server/routes/bot-skills.ts:33`). `--prune` deletes with no rule for an
+  explicit server (`server/headless/team-apply.ts:316-331`). A shared team
+  file can so give a bot the real session of the person. The release
+  problem: "A secret or an access right in the wrong place" (v0.1.178,
+  "Automations stay within the accounts each bot may use", and v0.1.181).
+- What: each of the three needs its own flag on the command line
+  (for example `--allow-local-auto`, `--enable-skills`), and `--prune`
+  follows the rule of the other verbs that delete.
+
+**P844 (later, with `export`). An export writes only inside its folder.**
+
+- Kind: better than the reference.
+- **Problem in the reference:** the CLI makes the names of file links
+  safe (`server/headless/export.ts:33-40`). But the folder name uses the
+  thread id, and a screen capture name uses the message id. Both come from
+  the server, with no check (`server/headless/export.ts:210`, `:247`). A hostile server
+  can then write outside the folder. A crash leaves files with no
+  manifest, so `--force` cannot remove them. The release problem is "A
+  secret or an access right in the wrong place". In v0.1.182, a saved file
+  step "can no longer write through a link out of the conversation's
+  folder".
+- What:
+  1. Check each id against `[A-Za-z0-9_-]+` before it goes in a path.
+  2. Create each file with `create_new` and no link following.
+  3. Write to a temporary folder, and rename it at the end.
+
+**P845 (later, if we list installations). Each installation gets a stable
+id that it keeps.**
+
+- Kind: a judgment call. No release problem matches. The reference built
+  no roster.
+- What the reference has: the Devices page merges rows by their name
+  (`src/lib/devices.ts:121-124`, `:258-280`). Two computers with one name
+  can merge, and a rename splits one computer into two rows. The plan
+  wanted a name from the host name (plan `:149`).
+- What: when we list installations, the data folder makes a random id at
+  its first start and keeps it. The roster keys rows by that id, and the
+  name is only a label. A row shows "online", "stale" or "unreachable" by
+  the time of its last answer, as the plan said (plan `:176`).
+
+### 8.4 New facts for open proposals
+
+- **P668 (one restart policy, `desktop-shell.md`):** the files confirm
+  part of it, and it is wider. The service restarts after every exit, 0, 1
+  and 2 too, and the unit adds no start limit (section 3.10). If the
+  defaults of systemd and launchd end the loop is not verified (section 9,
+  item 2). The "Problem in the reference" line of P668 must keep that
+  limit. Also, `serveUntilStopped` passes no stop flag. So `serve`
+  starts the server again after a stop that took more than 10 s, or that
+  ended in a fatal error (section 3.8, `server/cli.ts:901`, `:779`, `:794`). A
+  Rust policy whose input type carries "a stop was asked" makes that case
+  impossible to write. Exit 132 (SIGILL) is missing from the crash codes
+  (`server/restart.ts:14`).
+- **P660 (how the core recovers):** the desktop supervisor ignores the
+  exit code, and `server/restart.ts` uses it. If we choose option b, one
+  typed policy serves the desktop and `bot-cli`.
+- **P87 (one shutdown):** a fatal error during the graceful stop takes the
+  fatal path and can exit before `finish` (section 3.7,
+  `server/crash-guard.ts:98`, `server/index.ts:15210`). Our stop needs one
+  state that the signal handler and the panic path share, with a reason
+  value. Also: the stop jobs start in order and then run together
+  (`server/graceful-shutdown.ts:29`), and the main HTTP server is not in
+  the list.
+- **P90 (catch a panic of a turn task):** the fatal path of the reference
+  flushes nothing from memory (`server/index.ts:15210`). Our panic outside
+  a turn should still flush the stores before the exit.
+- **P661 (a bounded start):** the data doctor of the reference runs before
+  the listener (`server/index.ts:669`, `:15075`), so the ready wait counts
+  it. `serve` accepts a ready answer only with the process id of its own
+  child (`server/cli.ts:270-275`).
+- **P86 (the lease):** when `serve` is killed alone, its child keeps the
+  lease and the port, and the next `serve` refuses (section 3.4, step 5).
+  The container launcher removes a lease of its own earlier run
+  (`server/server-launcher.ts:65-70`).
+- **P99 and P101 (loopback trust):** the generated service runs with
+  owner trust (section 3.10, step 4). The bot shell is found only from
+  environment markers (`server/headless/bot-shell.ts:8-12`), and the file
+  says that it is not a security boundary.
+- **P94 (updater rules):** the update of a server never asks for exit 75.
+  The host replaces the container, with a gap of 5 minutes and a cap of 2
+  hours (section 3.12).
+- **P632 (the terminal wizard):** `setup` has no form with no terminal.
+  It skips the "already running" check, so it ends in a raw lease error
+  (section 3.3, steps 2 and 4).
+- **P514 (the doctor):** the start doctor runs one time for each version.
+  The list of private files misses the `-wal` and `-shm` files of the
+  message database (section 3.20).
+- **P66 and P68 (process trees):** `serve` stops only its direct child
+  (`server/cli.ts:793-794`). The engines lead their own sessions and live
+  on after a SIGKILL of the server (`server/engine-records.ts:1-10`).
+
+## 9. Not verified
+
+Facts from outside the code (the behaviour of a system or a tool):
+
+1. What systemd does when `serve` starts a new server child during a stop
+   of the unit (section 3.8, step 6). `KillMode=mixed` and
+   `TimeoutStopSec=30` suggest that systemd kills the rest of the group at
+   30 s, but nobody ran it.
+2. The default start limits of systemd, the 10 s throttle and the exit
+   wait of launchd, and if launchd kills the process group by default.
+3. That the unit passes `systemd-analyze verify` and the plist passes
+   `plutil -lint`.
+4. That a new line in `--label` or in a path really adds a line to the
+   unit. This was read from the code, not run.
+5. That an ambient capability of the unit passes to each bot process
+   (section 3.10, step 5).
+6. The default `PATH` of a systemd service, and so if the server finds the
+   engine CLIs of the user under a service.
+7. How Node's `kill("SIGTERM")` acts on Windows in this code, and if the
+   stop jobs of the server run when `serve` stops it on Windows.
+8. That the child of `serve` stays on the port after `serve` gets SIGKILL
+   (section 3.4, step 5). This is an inference from the spawn with no
+   `detached` and the absence of a parent watch.
+9. How macOS treats a later read of a Keychain item that was made with no
+   `-T` access list.
+10. The access list of a token file on Windows, and `CON` as `--out`.
+
+Facts in the code that nobody read:
+
+11. The server side of the session renewal and the cap `OMB_SESSION_MAX_DAYS`
+    (`server/sessions.ts` was not read). The documents say 30 days that
+    renew, up to 180 days (`docs/headless-cli.md:36`, `:101-106`).
+12. If `/api/health` answers a caller from another machine with no session
+    (`server/request-auth.ts` was not read for this).
+13. How `server/index.ts` handles `EADDRINUSE` at the listen.
+14. If `enginesRead` in the listen callback has a time limit.
+15. The launcher of a Cloud home. Also, which code outside a Cloud home
+    makes the exit 75 behind the text "to finish installing a copy from the
+    desktop app" (`server/restart.ts:48-49`).
+16. The rerun of cut turns "4 at once, then one per 500 ms". It is in the
+    message of commit `d4108c8b0`, not checked in the code.
+17. If `GET /api/threads/:id/export` checks who may see the conversation.
+18. If the 60 s limit of `raw()` also cuts a long download of a body.
+19. If the skill list can give a name outside `[a-z0-9-]`, and if stored
+    message ids are always `[\w-]+`.
+20. The handlers that some verbs call: `instances/install`, `GET
+    /api/instances`, `/api/bot-defaults`, `/api/health/engines`,
+    `/api/auth/session`, `/.well-known/openmausbot/environment`, and the
+    first part of the send handler of a bot
+    (`server/routes/bot-messages.ts:216-375`).
+21. `handleToolCall` in `scripts/mcp-server.ts` in full, and if a tool call
+    tries again.
+22. `scripts/control-omb.ts` (the "explicit instance" rule of the client,
+    `server/headless/client.ts:95-97`).
+23. If the server enforces the licence key of the many workspaces of one
+    server (`enterprise/` was not opened, by the rule).
+24. The components of the Devices page and of the "Update server" button
+    (section 5).
+
+About the method:
+
+25. The lead checked the key claims of each group against the code (31
+    claims). The rows of the test table in section 6 come from the reports
+    of the readers. The lead did not read the test files again.
+26. No diff was read for `electron/main.mjs`, `scripts/mcp-server.ts`,
+    `deploy/install.sh` (only two commit messages), `src/lib/devices.ts`
+    and `electron/capabilities.cjs`. Their ranges were read at
+    `238f2c67e`, but a change of behaviour in another part of these files
+    can be missing.
+27. Line numbers of `server/index.ts` in earlier research files can be off
+    by some lines from those here, because they read older commits.
