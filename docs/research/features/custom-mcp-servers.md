@@ -16,17 +16,22 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 
 Read on 2026-11-25 at commit `96ff84455` of the reference project. Updated
 on 2026-11-28 to commit `e1cc6a290` (after the release v0.1.186, tag commit
-`70eb44c1a`). This file is correct at `e1cc6a290` for the changes that the
-section "Changes up to `e1cc6a290` (v0.1.186)" names. The other parts were
-read at `96ff84455`. A line number in a part that did not change is a line
-at `96ff84455`.
+`70eb44c1a`), and on 2026-11-30 to commit `238f2c67e` (the version commit of
+v0.1.187, which has no tag and no release). This file is correct at
+`e1cc6a290` for the changes that the section "Changes up to `e1cc6a290`
+(v0.1.186)" names, and at `238f2c67e` for the changes that the section
+"Changes up to `238f2c67e` (v0.1.187)" names. The other parts were read at
+`96ff84455`. A line number in a part that did not change is a line at
+`96ff84455`.
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. For the first read, ten subagents
 read ten groups of files, and the main session checked 25 key claims against
 the code. For the update, four subagents read four groups of changed files,
 and the main session checked 24 key claims (section 9 lists what is not
-checked).
+checked). For the update to `238f2c67e`, one reader read the six changed
+files of this feature and the diffs of the other commits that change a cited
+file.
 
 In quoted text from the reference project, `<product>` replaces the product
 name of the reference project.
@@ -83,7 +88,10 @@ its done file:
   (`:111`), and `696a3bfb6` adds `startupMs` (section "Changes up to
   `e1cc6a290`").
 - `chat-mcp-tools.ts` changed only after line 494 since `ed8cb7278`, so
-  `security-model.md` (`:144`) is still correct.
+  `security-model.md` (`:144`) is still correct. After `e1cc6a290`, commit
+  `0888baa43` changes lines 157 to 325, and each later line moves by 27 or
+  28 (changed in v0.1.187). Lines of `chat-mcp-tools.ts` that this file
+  gives "at `96ff84455`" are not changed here.
 
 ## 1. In short
 
@@ -193,6 +201,166 @@ them in place:
   the MCP servers of its own `config.yaml` (code comment,
   `server/drivers/acp/hermes-mcp-trust.ts:3-6`). Hermes's own code was not
   read (section 9).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+The range is `e1cc6a290..238f2c67e`. It has 61 commits, and each one is
+after the tag v0.1.186 (`70eb44c1a`). v0.1.187 has no tag and no release
+yet. Six commits change custom MCP servers. Each line number in this section
+is at `238f2c67e`. "After v0.1.186" means that no release has the commit
+yet. The numbers go on from the table of v0.1.186, so the plan can cite
+"change 18".
+
+| # | Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|---|
+| 18 | The sign-in asks to be a confidential client when the list `token_endpoint_auth_methods_supported` of the server leaves out `none`. It asks for `client_secret_basic`, or for `client_secret_post` when the list has only that. With no list, or with `none` in the list, it asks to be public, as before. Before, it always asked to be public. A server that accepts only a client secret then refused the code exchange, and the sign-in ended at "Needs sign-in" | `e21999db2` | after v0.1.186 | `server/mcp-oauth.ts:141-154`, `:556`, `:571-574`, `:813-814`; `server/mcp-oauth-discovery.ts:15-16`, `:209`, `:220`; tests `server/mcp-oauth.test.ts:357-377` | 3.7, 4.3, 8 |
+| 19 | The chat client sends `notifications/cancelled` when its time limit for a request ends, then it stops the server. Before, only Stop sent it. A close of the client also cancels each pending request first. No cancel goes for a request whose write failed or did not start | `0888baa43` | after v0.1.186 | `server/drivers/chat-mcp-tools.ts:206-213`, `:287-294`, `:301-307`; tests `server/drivers/chat-mcp-tools.test.ts:495-509`, `:798`, `:806-820` | 3.10, 8 |
+| 20 | Nothing cancels an `initialize` request. The chat client sends no cancel for it on Stop, on its time limit or on a close. The HTTP client of the remote proxy sends no cancel for it on an abort | `0888baa43` | after v0.1.186 | `server/drivers/chat-mcp-tools.ts:288-289`; `server/mcp-http.ts:264`; test `server/mcp-http.test.ts:14-32` | 3.5, 3.10 |
+| 21 | A failed start of a server in the chat driver: the person and the model get the same short reason as before. The one log line of the skip now ends with the start phase in brackets: the method, the request id, the two time budgets, the state of the pipe write, if a matching answer came, the time used and the result of the stop. A start call with no time left fails before it writes. `0888baa43` first put the phase in the text of the person, and the two later commits moved it to the log | `0888baa43`, `9f9a8cf95`, `891d7e383` | after v0.1.186 | `server/drivers/chat-mcp-tools.ts:160-161`, `:279`, `:309-319`, `:323-325`, `:687-692`, `:777-779`; tests `server/drivers/chat-mcp-tools.test.ts:495-509`, `:829-845` | 3.4 |
+| 22 | ACP engines and Muse Code mount the person's own servers before the `composio` and `own_apps` bridges. The bridges come last, as the fallback. A person's server with the name of a bridge is still left out when that bridge is in the turn, and mounts when it is not | `eb4538713`, `97da560c9` | after v0.1.186 | `server/drivers/turn-mcp.ts:40-58`; `server/tool-count-limit.ts:39-53`; tests `server/drivers/turn-mcp.test.ts:141-168` | 3.4 |
+
+The reader checked the other commits that change a cited file. They make
+no change to custom MCP servers:
+
+- `41d5e8626`, `1eeba78a5`, `70b62c8c4`, `ed020447b`, `ef128bc16`,
+  `4a6da7d49`, `c0e06e60e` and `197d6e589` change `server/index.ts`.
+- `d781994b3` and `e13241a68` change the exit text of Claude Code.
+- `c92fe0490` sends a licence to connected servers.
+- `413ce5078`, `12a8bf6e6`, `e4be59b5d` and `8ea0c6f8a` change the links
+  of the workspace backup. `mcp-oauth.json` stays out of the backup
+  (`server/workspace-backup-policy.ts:40`).
+- `fa94fa1f8` changes the page card of a chat.
+- `b01e838f0` adds the `chat_folders` tool, and `49bf2560c` changes the
+  `coordinate_bots` schema. `mcp_server` stays in `CORE_TOOLS`
+  (`server/drivers/agents-tool-groups.ts:36`).
+- `2cf09aa76` adds the PDF preview. No `en.json` key of MCP changed.
+
+The other commits of the range change no file of this feature.
+
+**The confidential registration** (`e21999db2`). The commit names a mail
+provider that lists only `client_secret_basic` and `client_secret_post`.
+
+1. Discovery reads `token_endpoint_auth_methods_supported` into
+   `tokenEndpointAuthMethods`. An empty list counts as no list
+   (`server/mcp-oauth-discovery.ts:209`, `:220`).
+2. `registrationAuthMethod` gives `none` when there is no list or the list
+   has `none`. Else it gives the method of a client secret: `basic`, or
+   `post` when the list has `post` and not `basic`
+   (`server/mcp-oauth.ts:141-154`).
+3. `register` sends that value as `token_endpoint_auth_method` (`:556`).
+4. When the answer has a client secret, the client uses the method that the
+   answer names, else the method of step 2 (`:572-574`). When the answer has
+   no secret, the client is public (`:571`). Then the code exchange fails as
+   before (`:799`).
+5. The sign-in record keeps the issued secret in `mcp-oauth.json`, and each
+   refresh sends it (`:813-814`, `:259-267`). This was already true for a
+   server that issued a secret with no request, for example Supabase.
+
+Two edges, derived and not run:
+
+- A list with none of `none`, `client_secret_basic` and
+  `client_secret_post`, for example only `private_key_jwt`, gives a
+  request for `client_secret_basic` (`:145-147`, `:153`). The reference
+  supports no other method.
+- More sign-ins now keep a client secret in clear text in
+  `mcp-oauth.json` (section 4.3, section 8 item 2).
+
+The lines of `server/mcp-oauth.ts` after line 147 moved by 6 from
+`e1cc6a290`: `begin` is `:577-623`, the `not-oauth` text `:581`, the two
+`no-registration` texts `:543-546`, `withMcpSignIn` `:851-867`.
+
+**The cancel rules of the chat client** (`0888baa43`). Each request has a
+`cancel` step (`server/drivers/chat-mcp-tools.ts:287-292`).
+
+1. `cancel` writes `notifications/cancelled` with the request id. It does
+   nothing for `initialize`. It does nothing when the write of the request
+   failed or did not start (`:288-289`). The comment says: "MCP
+   cancellation excludes initialize, including when its wait times out or
+   the transport closes."
+2. Stop: cancel, then the call fails "MCP operation cancelled" (`:293`).
+3. The time limit: cancel, then the call fails with the timeout text
+   (`:294`). This is new.
+4. Each failure that is not a kept refusal closes the client (`:310`,
+   `:313`). `close` cancels each pending request, then rejects it, then
+   stops the process tree (`:206-219`). This is new.
+5. A tool call that timed out therefore writes the cancel to the pipe before
+   the process tree stops (`:294`, `:313`, `:920`). For a URL server the
+   cancel goes to the local proxy. The proxy aborts its pending request
+   (`server/mcp-remote-proxy.ts:327-330`), and its HTTP client sends the
+   cancel to the remote server (`server/mcp-http.ts:261-264`). Nothing
+   waits for the server to read the cancel before the stop. Derived, not
+   run.
+6. An unconfirmed stop throws only when a `tools/call` was pending. Before,
+   any pending request counted (`:209`, `:222-226`). A failure of the stop
+   itself counts as "not stopped" (`:219`).
+
+**The start phase** (`0888baa43`, `9f9a8cf95`, `891d7e383`). The three
+commits came on one day. The state at `238f2c67e`:
+
+1. The start budget is measured with `performance.now`, and `remaining()`
+   never throws. A call with 0 ms left fails with "MCP startup timed out"
+   before it writes (`:279`, `:323-325`).
+2. When a start call fails, the client keeps the phase in the public field
+   `startupPhase` (`:160-161`, `:316-318`). The phase has no text of the
+   server.
+3. The error stays the short reason (`:319`). The person and the model see
+   `MCP server "X" was skipped for this turn: <reason>` (`:408-410`).
+4. `skip` adds ` (<phase>)` to its one log line (`:690`). The log line of
+   the host computer does the same (`:778-779`).
+
+**The mount order** (`eb4538713`, `97da560c9`). The commit says: "An engine
+reads a turn's MCP servers in mount order, so the model sees the
+connected-apps bridge's tools before the person's own configured servers
+and picks composio_* for calls a dedicated server (issue reporter's gitea)
+covers."
+
+1. `turnStdioMcpServers` adds `agents`, `browser`, `data`, `email`,
+   `device` and `computer` (`server/drivers/turn-mcp.ts:33-39`).
+2. Then it adds the person's servers (`:43-55`). A server is left out when
+   a built-in has its name, or it is named `composio` and the Composio
+   bridge is in the turn, or it is named `own_apps` and the own-apps bridge
+   is in the turn (`:44-46`).
+3. Then it adds `composio` and `own_apps` (`:57-58`).
+4. The tool budget gives each server with a known tool count its count
+   first (only `agents`). The rest is split evenly, and the first servers
+   in the order get the remainder (`server/tool-count-limit.ts:39-53`). A
+   test with a budget of 3 after `agents` gives `browser`, `data` and the
+   person's server 1 each, and `composio` 0
+   (`server/drivers/turn-mcp.test.ts:147-153`).
+5. `eb4538713` first left out each person's server named `composio` or
+   `own_apps`. `97da560c9` (the same day) brought back the rule of
+   `e1cc6a290`: such a server is left out only when its bridge is in the
+   turn (test `:155-159`).
+
+Only the ACP family and Muse Code use this function
+(`server/drivers/acp/core.ts:892`, `server/drivers/muse-code.ts:548`).
+Other engines still mount the bridges first:
+
+- Claude Code: `server/drivers/claude.ts:958-962`, the person's servers
+  after them (`:1005-1009`).
+- Codex: `server/drivers/codex.ts:484-485`, the person's servers from
+  `:500`.
+- Pi: `server/drivers/pi-mcp-servers.ts:16`, the person's servers at
+  `:38`.
+- The chat driver: the bridges are built-ins (`chat-mcp-tools.ts:584-585`),
+  and the layout lists built-ins first (`:695-696`).
+
+The name `composio` is reserved (`shared/mcp-name.ts:6`), and the parse of
+a stored entry refuses a reserved name (`server/mcp-registry.ts:319-324`,
+`:431-433`). So from `config.json` only `own_apps` can reach a turn as a
+person's server. The turn also gets servers from `teamConnections.turnMcp`
+and `lentMcp.mounts` (`server/index.ts:7791-7792`). This update did not
+check if those sources refuse a reserved name. Each engine treats a
+person's server named `own_apps` in a different way (derived from the code,
+not run):
+
+- ACP and Muse Code: left out when the own-apps bridge is in the turn.
+- Claude Code: left out, because the bridge took the name first
+  (`claude.ts:1006`).
+- Codex: both mount, because the bridge mounts as `<product>_own_apps`
+  (`codex.ts:485`, `:501`).
+- Pi: the person's server replaces the bridge, because both go into one
+  object under one name (`pi-mcp-servers.ts:16`, `:38`).
 
 ## 2. Files read completely
 
@@ -347,6 +515,20 @@ read.
 | `src/components/settings/pages/PlacePages.tsx`, `SettingsModal.connections.test.ts` | 209, 69 |
 | `src/components/McpAppsSwitch.tsx`, `src/lib/connect-link.ts` | 39, 18 |
 | Ranges: `DESIGN.md` (440) 1-73, 275-295, 327-390. `src/components/PluginsPanel.navigation.test.ts` 125-177, 495-545. `src/components/app/AppMessage.tsx` 225-245 | |
+
+**The update to `238f2c67e`.** Line counts at `238f2c67e`. Read
+completely: `server/mcp-oauth.ts` (867), `server/testing/fake-oauth-server.ts`
+(243), `server/drivers/chat-mcp-tools.ts` (981), `server/drivers/turn-mcp.ts`
+(142), `server/mcp-health.ts` (182), `shared/mcp-name.ts` (27). Ranges:
+`server/mcp-http.ts` (565) `:256-267` and the cited lines (the file changed
+only at `:264` since `96ff84455`); `server/mcp-oauth.test.ts` `:340-380`;
+`server/drivers/chat-mcp-tools.test.ts` `:490-510`, `:780-845`;
+`server/mcp-http.test.ts` `:10-35`; `server/drivers/turn-mcp.test.ts`
+`:141-170`; `server/drivers/claude.ts` `:950-1022`;
+`server/drivers/codex.ts` `:470-512`; `server/drivers/pi-mcp-servers.ts`
+`:8-52`; `server/tool-count-limit.ts` `:39-53`; `server/mcp-registry.ts`
+`:315-330`, `:431-435`; `server/mcp-remote-proxy.ts` `:322-336`. The diff of
+each commit of the range that changes a cited file, without `enterprise/`.
 
 ## 3. How it works
 
@@ -554,9 +736,9 @@ can call its tools through the shared app connection (change 17,
 |---|---|---|
 | Claude Code | A temporary `mcp.json` (0600) under the temp folder, given with `--mcp-config` and `--strict-mcp-config`. Removed when the turn settles. URL servers in the file directly, unless a gate is necessary. The project's `.mcp.json` servers merge last, never for a guest. After the tag v0.1.186 (change 5): when `system/init` lists a custom server as `failed`, the session closes after the turn, and the next turn starts a new process with `--resume`. Claude Code connects MCP servers only when its process starts | `server/drivers/claude.ts:1064-1086`, `:1103-1107`, `:842-849` (at `96ff84455`; `:999-1021` at `e1cc6a290`), `claude-project-mcp.ts:4-6`; retire: `claude.ts:1293`, `:1375` |
 | Codex | `-c mcp_servers.<m>.command/args/env_vars`. Only the env names are in argv. The values are in the env of the app-server. A URL server goes through the remote proxy with one private env record `OMB_REMOTE_MCP_CONFIG_<64 hex>`. That family of variables is kept out of the shell | `server/drivers/codex-mcp-mount.ts:26-33`, `codex.ts:453-463`, `:99`, `:524-535` |
-| ACP engines | `session/new` and `session/load` `mcpServers`, env as name and value pairs. Each URL server first becomes the remote proxy. Copilot and Cline get a 0600 file each, kept for each thread until the instance is disposed. Since v0.1.186 (change 12): after a model refuses an image, each server of the next turns gets `OMB_MCP_TEXT_ONLY=1`, and own servers stay on stdio. Since v0.1.182 (change 13): on Gemini CLI and Antigravity each command server goes behind the gate | `server/drivers/turn-mcp.ts:21-22`, `:40-50` (`:23-24`, `:42-52` at `e1cc6a290`), `:115-125`, `acp/copilot.ts:246-269`, `acp/cline.ts:193-223` |
+| ACP engines | `session/new` and `session/load` `mcpServers`, env as name and value pairs. Each URL server first becomes the remote proxy. Copilot and Cline get a 0600 file each, kept for each thread until the instance is disposed. Since v0.1.186 (change 12): after a model refuses an image, each server of the next turns gets `OMB_MCP_TEXT_ONLY=1`, and own servers stay on stdio. Since v0.1.182 (change 13): on Gemini CLI and Antigravity each command server goes behind the gate. After v0.1.186 (change 22): the person's servers mount before the `composio` and `own_apps` bridges, and the bridges come last. Before, the bridges came second, after `agents` (changed in v0.1.187). Muse Code uses the same function | `server/drivers/turn-mcp.ts:21-22`, `:40-50` (`:23-24`, `:42-52` at `e1cc6a290`; `:23-25`, `:40-58` at `238f2c67e`), `:115-125` (`:120-130` at `238f2c67e`), `acp/copilot.ts:246-269`, `acp/cline.ts:193-223` |
 | Pi | A 0600 file in `OMB_MCP_CONFIG`, removed when the turn settles. URL servers go through the proxy in directory form. A command server has 8 s to start. After the tag v0.1.186 (change 6), only the `agents` server gets 20 s, or 30 s on a Cloud | `server/drivers/pi.ts:397-431`, `pi-mcp-servers.ts:37-46` (`:38-49` at `e1cc6a290`), `pi-mcp-extension.ts:107` |
-| Chat driver | It is the MCP client itself. More than 32 servers throws. Each URL server goes through the proxy in directory form | `server/drivers/chat-mcp-tools.ts:562-567`, `:577-594` |
+| Chat driver | It is the MCP client itself. More than 32 servers throws. Each URL server goes through the proxy in directory form. After v0.1.186 (change 21): the log line of a server that did not start names the start phase, and the person and the model keep the short reason | `server/drivers/chat-mcp-tools.ts:562-567`, `:577-594` (`:604-620` at `238f2c67e`); `:687-692` at `238f2c67e` |
 
 Codex details (`server/drivers/codex-mcp-names.ts`, `codex-mcp-startup.ts`):
 
@@ -617,7 +799,10 @@ request to one remote server through `RemoteMcpClient` (`:167-178`).
       answer (`server/stdio-lines.ts:7-41`, `mcp-remote-proxy.ts:367-375`
       at `e1cc6a290`).
    2. `notifications/cancelled` aborts the pending request and is sent
-      upstream with the proxy's own id (`:324-328`).
+      upstream with the proxy's own id (`:324-328`). After v0.1.186 the
+      HTTP client sends no cancel for an `initialize` request
+      (`server/mcp-http.ts:264` at `238f2c67e`, change 20; changed in
+      v0.1.187).
    3. Deadline: 30 s for each method except `tools/call`. `tools/call` gets
       120 s in directory mode and **no deadline of its own** otherwise
       (`:338-340`, `:341-343` at `e1cc6a290`; still true). The comment
@@ -808,7 +993,13 @@ listeners and the refresh.
 4. The client is a pre-registered app from the config, or a new client.
    Dynamic client registration (RFC 7591) makes a new client for each
    sign-in, "because authorization servers prune idle clients"
-   (`:534-567`). No registration endpoint and no app: `no-registration`.
+   (`:534-567`). The registration asks to be a public client only when
+   the server allows it: when the server lists no
+   `token_endpoint_auth_methods_supported`, or lists `none`. Else it asks
+   for a client secret, `client_secret_basic` or `client_secret_post`
+   (`server/mcp-oauth.ts:150-154`, `:556` at `238f2c67e`, change 18;
+   changed in v0.1.187). Before, it always asked to be public. No
+   registration endpoint and no app: `no-registration`.
    Since v0.1.186 its text has two forms (`server/mcp-oauth.ts:537-541` at
    `e1cc6a290`, change 10). A server with `clientIdMetadataDocument` gets
    "This server signs in apps by a published app ID (a client ID metadata
@@ -1006,15 +1197,21 @@ The route (`server/routes/internal-mcp.ts`):
 3. Only the chat driver reads it (`server/drivers/openai-chat.ts:614`).
    Codex and Pi use 960 s for the `agents` server, and Claude Code
    and the ACP engines set none (`codex.ts:488`, `pi-mcp-extension.ts:84`).
-4. On a timeout, the chat client sends no `notifications/cancelled`. It sends
-   that only on Stop (`chat-mcp-tools.ts:275-280`). It kills the process
-   tree of the server: TERM, then KILL after 5 s, 15 s on Windows
-   (`:203-222`, `:287-289`). For a URL server, this kills the local proxy.
+4. On a timeout, the chat client now sends `notifications/cancelled`
+   before it stops the server (changed in v0.1.187, change 19). Before, it
+   sent the cancel only on Stop (`chat-mcp-tools.ts:275-280`; at
+   `238f2c67e` `:287-294`). It never sends one for `initialize` (`:288-289`
+   at `238f2c67e`). It kills the process tree of the server: TERM, then
+   KILL after 5 s, 15 s on Windows (`:203-222`, `:287-289`; `:206-229` at
+   `238f2c67e`). Nothing waits for the server to read the cancel before
+   the kill (derived, not run). For a URL server, this kills the local
+   proxy after it got the cancel.
 5. The bot sees `ok: false` with "MCP request timed out; execution outcome
    may be uncertain That was the MCP server "X". It is stopped for the rest
-   of this turn; your other tools still work." (`:85`, `:893`).
+   of this turn; your other tools still work." (`:85`, `:893`; `:921` at
+   `238f2c67e`).
 6. A timeout on a required server (`agents`) ends the whole turn
-   (`:884-887`). `mcp_server` is on that server, so a slow `mcp_server` call
+   (`:884-887`; `:912-915` at `238f2c67e`). `mcp_server` is on that server, so a slow `mcp_server` call
    in the chat driver ends the turn.
 7. A bot can change the setting with the `app_settings` tool. It is a
    writable setting of tier "safe" (`server/app-settings/registry.ts:234-238`).
@@ -1120,7 +1317,7 @@ Left out of workspace backups (`server/workspace-backup-policy.ts:40`).
       "url": "https://…",
       "state": "signed-in | needs-sign-in",
       "issuer": "…", "clientId": "…",
-      "clientSecret": "only a secret issued at registration",
+      "clientSecret": "only a secret issued at registration (asked for since v0.1.187)",
       "tokenAuth": "client_secret_post | client_secret_basic",
       "redirectUri": "…", "tokenEndpoint": "…", "revocationEndpoint": "…",
       "tokens": { "access": "…", "refresh": "…", "expiresAt": 0, "scope": "…" }
@@ -1362,6 +1559,10 @@ Points where our rules already differ:
 7. **Send `notifications/cancelled` on a timeout too.** The chat client sends
    it only on Stop, then kills the process (`chat-mcp-tools.ts:275-289`).
    Reason: a remote server keeps the work running after its proxy dies.
+   After v0.1.186 the reference does this: a timeout and a close send the
+   cancel, never for `initialize` (`chat-mcp-tools.ts:287-294`, `:206-213`
+   at `238f2c67e`, changes 19 and 20; changed in v0.1.187). The open part:
+   the kill follows the cancel at once (derived, not run).
 8. **One rule for a dead server on each engine.** v0.1.153 ("A turn carries
    on when one optional MCP server dies") is in the chat driver. Only Claude Code
    reports which server failed (`server/drivers/claude.ts:1439`,
@@ -1423,7 +1624,7 @@ Points where our rules already differ:
 | Problem | Here | Where |
 |---|---|---|
 | One slow or stuck part blocks the others | yes, partly fixed | v0.1.153 only in the chat driver. v0.1.178 with an in-memory `off` map. Codex start wait holds the launch slot (items 8, 9). **Repaired in the range:** "One saved key with a stray character can no longer take a Cloud down." (v0.1.184, change 15: the start check of URL servers crashed the server again at each start). "A server whose start check only timed out stays on, unless that happens three times in a row." (v0.1.186, change 1: one slow check no longer took a working server out of turns for 30 minutes). After the tag: a Claude Code session whose server did not connect is closed, so the server comes back on the next turn (change 5, no release yet) |
-| A turn or a wait that does not end | yes | the call timeout on one driver only. No `tools/call` deadline in the proxy. No SSE idle limit (items 5, 6). **Repaired in the range:** "Servers that can't sign in apps say why on the Sign in card." (v0.1.186, `announcements/releases.json:63`, changes 7 and 8: before, the bot waited until the person pressed "Not now"). A frame with U+2028 or U+2029 no longer loses its request, so the engine does not wait for its own timeout (v0.1.182, change 11, no line in the release note) |
+| A turn or a wait that does not end | yes | the call timeout on one driver only. No `tools/call` deadline in the proxy. No SSE idle limit (items 5, 6). **Repaired in the range:** "Servers that can't sign in apps say why on the Sign in card." (v0.1.186, `announcements/releases.json:63`, changes 7 and 8: before, the bot waited until the person pressed "Not now"). A frame with U+2028 or U+2029 no longer loses its request, so the engine does not wait for its own timeout (v0.1.182, change 11, no line in the release note). After v0.1.186: a timed-out call of the chat driver sends a cancel, so a remote server can stop the work (change 19, no release yet; changed in v0.1.187) |
 | The size of the tool list of one turn | yes, partly fixed (was "handled elsewhere") | the grant filters by name and does not cap. The cap is `OMB_TOOL_LIMIT` (`server/mcp-gate.ts:49`, `:410-412`; `:51`, `:417-419` at `e1cc6a290`). The probe caps at 100. **Repaired in the range:** "Gemini:" "the bot's tools fit the CLI's tool budget." (v0.1.182, change 13). Antigravity CLI: "connected apps no longer lose tools", and "Every tool's description is now shortened as needed so they all fit." (v0.1.184, change 14). **Still open:** the per-tool fit of change 13 leaves out a tool that is over 2,000 bytes at its shortest, with only a stderr line (`server/mcp-tool-schema.ts:116-120`) |
 | A secret or an access right in the wrong place | yes | clear-text tokens and values, the URL listing, literal secrets from a bot, the self-grant path, the loopback owner gap (items 2, 3, 4, 14, 15). **New in the range:** a page call runs a tool that the server marks `readOnlyHint: true` with no approval (change 17). A Hermes grant stays after an edit of its server (change 16). Tool lists of each bot stay on disk after the server goes (change 14) |
 | The person's own engine config reaches the bots | yes | the Codex home, the Claude switch, the import of clear-text secrets (item 10). Probably also the Hermes home, which the first read missed (section 3.11) |
@@ -1506,3 +1707,26 @@ Not verified in the update to `e1cc6a290`:
   that can't sign in apps say why on the Sign in card."
   (`announcements/releases.json:63`). This update does not change the
   changelog.
+
+Not verified in the update to `238f2c67e`:
+
+- That a server reads the cancel of a timed-out call before the kill of its
+  process tree. The write and the kill follow one another with no wait
+  (`server/drivers/chat-mcp-tools.ts:294`, `:313`). Derived, not run.
+- That the remote proxy sends the cancel upstream before the chat client
+  kills it (`server/mcp-remote-proxy.ts:327-330`, `server/mcp-http.ts:261-264`).
+  Derived, not run.
+- What a real server does with a registration that asks for
+  `client_secret_basic` when its list has neither `none`, `client_secret_basic`
+  nor `client_secret_post` (`server/mcp-oauth.ts:145-147`, `:153`). No test
+  covers this.
+- The four ways that the engines treat a person's server named `own_apps`
+  (section "Changes up to `238f2c67e`"). They are derived from the code, and
+  no test covers Claude Code, Codex or Pi.
+- That the model picks a tool of the person's server more often when it comes
+  first. Only the commit message of `eb4538713` says so.
+- No release note covers the six commits yet, because v0.1.187 has no
+  release.
+- Whether `teamConnections.turnMcp` and `lentMcp.mounts` refuse a reserved
+  name (`server/index.ts:7791-7792`). Only the path from `config.json` was
+  checked.

@@ -119,3 +119,67 @@ the reference project.
 
 Already a proposal, not numbered again: never show the last four characters
 of a key is P20 (`server/index.ts:11570`).
+
+## Proposals from the update to v0.1.187
+
+The update read the reference from `96ff84455` to `238f2c67e` (the version
+commit of v0.1.187, which has no tag and no release). No file of the two
+connections changed. The changes are in the paths that they use. The main
+session gives the P-numbers.
+
+- **P891 (decision, step 10 and the new step of P644 for bot pages, extends
+  P366). A tool call from outside a turn meets the same approval function
+  as a turn.** A post or a payment through a person's MCP server, from a bot
+  page, follows the sending rule and the money rule of P365, as the same
+  call in a turn and as a Composio send from the page do.
+  - **Problem in the reference:** the connector gate passes `false` for
+    "this sends" on the path of a person's MCP server
+    (`server/connector-gate.ts:312`). So a page that declared
+    `"mcp:postiz:schedulePostTool"` posts at Full access after a click,
+    also when the bot's sending rule is "ask". A Composio send from the same
+    page reads `isOutboundTool` and the sending rule, and is refused
+    (`:202-204`, `:259`). The release problem: "The approval model changed"
+    (v0.1.111, v0.1.144, v0.1.176).
+  - Why: better than the reference. One function for every path: the turn,
+    the app view and the bot page.
+  - Depends on P644 (`chat-apps-and-tables.md`): with its option b (bot
+    pages and MCP applications stay out), P891 waits. P645 already sends a
+    change of an MCP application through the one approval function.
+  - Source: `server/connector-gate.ts:197-206`, `:257-262`, `:293-322`;
+    `server/chat-apps-mcp.ts:348-377`; commit `3529752e9` (v0.1.184).
+- **P892 (plan, steps 9 and 10). The approval function gets the server and
+  the tool as two fields, never from a flat name.** The ACP driver knows
+  which server it mounted under which name. It gives the core the server and
+  the tool as two typed fields. A tool name that the driver cannot map to a
+  mounted server is a typed "unknown tool", and the core asks.
+  - **Problem in the reference:** some ACP engines give an MCP tool as
+    `mcp_<server>_<tool>` or as `other` with a text summary. The name rule
+    guesses the server from the first word after `mcp_`
+    (`packages/phone-protocol/src/outbound.ts:73`) and reads `other` from
+    the summary text (`:102-113`). A server name with an underscore is cut
+    in the wrong place. A reader ran the function on 2026-11-30:
+    `mcp__web_search__post_message` is outbound, but
+    `mcp_web_search_post_message` is not. These parses came as fixes in
+    v0.1.186 (commits `45605c8f9`, `65780d818`). The release problem: "The
+    approval model changed" (v0.1.176, v0.1.186).
+  - Why: better than the reference. A typed field cannot be split in the
+    wrong place.
+  - Source: `packages/phone-protocol/src/outbound.ts:64-88`, `:102-128`;
+    `server/auto-approve.ts:106-107`, `:116`.
+
+## New facts from the update to v0.1.187
+
+- **P365.** The name lists did not change. `payouts_create` is still not
+  outbound (`packages/phone-protocol/src/outbound.ts:14-40`). A bot page
+  adds one more path where the server's `readOnlyHint` decides
+  (`server/connector-gate.ts:311`). P890 of `connected-apps.md` is the same
+  choice for Composio tools.
+- **P368.** The key of the posting service and the MCP header values lose
+  the white space around them on a save. A save refuses a header value that
+  a header cannot carry (`server/config.ts:40`, `:305`;
+  `server/mcp-registry.ts:204-206`, `:395-396`). Follow the reference: a
+  bad character in a saved key fails one request, not the server
+  (v0.1.184).
+- **P887 of `connected-apps.md`.** The posting service and the hosted app
+  are person's servers, so the mount order of P887 puts them before the
+  Composio bridge (`server/drivers/turn-mcp.ts:43-58`).

@@ -224,3 +224,82 @@ the reference project.
   (`packages/phone-protocol/src/connector-scopes.ts:1-4`, `:99-110`). The
   five verb classes are only UI chips that select tools
   (`src/lib/connector-grants.ts:3-22`).
+
+## Proposals from the update to v0.1.187
+
+The update read the reference from `96ff84455` to `238f2c67e` (the version
+commit of v0.1.187, which has no tag and no release). The research file has
+the section "Changes up to `238f2c67e` (v0.1.187)". The main session gives
+the P-numbers.
+
+- **P889 (decision, the new step of P644 for bot pages, and step 16,
+  extends P257). A call outside a turn uses the one connector decision.**
+  Follow the reference for the behaviour: a bot page calls only the tools
+  that it declared, the core chooses the installation and the account, a
+  call that a turn would ask about is refused with its reason (no card), the
+  core reads the bot again just before the call, and a change is sent one
+  time only. Better: the decision is the pure function of P257 with one more
+  input, "outside a turn", where Ask becomes a typed refusal. The click is a
+  fact that the window gives to the core with the call, and the core keeps
+  it with the decision row.
+  - **Problem in the reference:** the checks of one connector call are now
+    written three times: in the relay when the call arrives, in its
+    `beforeSend`, and in the new gate (`server/index.ts:14163-14238`,
+    `:14265-14288`; `server/connector-gate.ts:211-222`, `:264-265`). The
+    copies already differ: on the path of a person's MCP server, the gate
+    does not read the send rule (`server/connector-gate.ts:312`), so a page
+    posts through such a server when the bot's rule is "ask" (P891 of
+    `hosted-app-connections.md`). The release problem: "A secret or an
+    access right in the wrong place" (v0.1.128, v0.1.178, v0.1.181).
+  - Why: better than the reference. One function cannot drift between the
+    turn path and the page path.
+  - Depends on P644 (`chat-apps-and-tables.md`): with its option b (bot
+    pages and MCP applications stay out), P889 waits, and P257 needs no
+    "outside a turn" input yet.
+  - Source: `server/connector-gate.ts:1-7`, `:197-291`, `:324-359`;
+    `server/host/connector-gate-host.ts:18-48`;
+    `server/routes/chat-apps.ts:145-160`;
+    `packages/phone-protocol/src/app.ts:44-54`; commit `3529752e9`
+    (v0.1.184).
+- **P887, also in `custom-mcp-servers.md` (decision, step 16). The person's own MCP servers come before the
+  Composio bridge in the tool list of a turn, for every engine.** Follow the
+  reference order of the ACP family: our own servers, then the person's
+  servers, then the bridge last as the fallback. When the tool budget is
+  short, the rest goes to the person's servers first. A person's server
+  with the name of the bridge is skipped only when the bridge is mounted.
+  - **Problem in the reference:** the model chose `composio_*` tools for a
+    call that the person's own server covers, because the engine lists
+    tools in mount order (issue #4119, commit `eb4538713`, v0.1.187). The
+    fix is only in `turnStdioMcpServers`
+    (`server/drivers/turn-mcp.ts:33-58`). The Claude driver still mounts
+    the bridge before the person's servers (`server/drivers/claude.ts:960`,
+    `:1005-1009`). So the order depends on the driver. The release problem:
+    "The size of the tool list of one turn" (v0.1.101, v0.1.182, v0.1.184).
+  - Why: one order in one function, chosen by capability flags, never by a
+    driver name (`AGENTS.md`).
+  - Goes with P443 (the tool selection of each bot, `tool-selection.md`).
+  - Source: `server/drivers/turn-mcp.ts:33-58`;
+    `server/drivers/turn-mcp.test.ts:141-168`;
+    `server/drivers/claude.ts:960`, `:1005-1009`.
+- **P890 (decision, the new step of P644 and step 16). The core decides
+  what is a read. An annotation of the outside service does not lower the
+  bar.** Option a: follow the reference. A tool that the Composio listing
+  marks `readOnlyHint` (and not `destructiveHint`) runs from a page at any
+  approval level and with no click. Option b: a tool counts as a read only
+  when our own rule (the read verbs and the known read slugs, as
+  `isReadOnlyTool` does) and the annotation both say so. Any other tool
+  needs Full access and a click.
+  - **Problem in the reference:** the outside service decides which tools
+    run with no click and below Full access
+    (`server/connector-gate.ts:257`, `server/composio.ts:623-626`). The host
+    reads the annotation from the shared installation for each call
+    (`server/host/connector-gate-host.ts:21`). A wrong mark on a write lets
+    a page run it with no click. The release problem: "A secret or an
+    access right in the wrong place" (v0.1.113, v0.1.178). This is in part
+    a judgment call: no release note names a wrong annotation.
+  - Why: our core owns the grants. The same choice applies to the person's
+    MCP servers (`server/connector-gate.ts:311`) and to the app view
+    (P365, `hosted-app-connections.md`).
+  - Source: `server/connector-gate.ts:257-262`, `:311-315`;
+    `server/composio.ts:518-520`, `:623-626`;
+    `packages/phone-protocol/src/outbound.ts:47-59`, `:93-97`.

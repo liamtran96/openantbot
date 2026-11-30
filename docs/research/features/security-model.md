@@ -8,9 +8,18 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read on 2026-11-24 at commit `ed8cb7278` by six subagents, one for each group
-of files. The main session checked the key claims of each group against the
-code (section 9 lists the checks). All paths are in the reference project
+Read at two commits:
+
+- `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no tag
+  and no release): the section "Changes up to `238f2c67e` (v0.1.187)" and
+  each statement that a change corrects. One reader read the commits from
+  `ed8cb7278` to `238f2c67e` on 2026-11-30.
+- `ed8cb7278` (2026-11-24): all the other parts. Each other line number is
+  at that commit.
+
+The first reading was done by six subagents, one for each group of files. The
+main session checked the key claims of each group against the code (section
+9 lists the checks). All paths are in the reference project
 unless a path starts with `crates/` or `docs/`. Nobody opened its
 `enterprise/` directory. No real key and no personal data is in this file.
 
@@ -90,6 +99,177 @@ The special terms, each one time:
   a secret.
 - **Safety floor.** An optional list of shell commands (for example "delete
   the home folder") that the server never approves automatically.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `ed8cb7278` to `238f2c67e`, the commits of the table change this
+feature. This file was not in the update to v0.1.186, so the range starts at
+the commit of the first reading. Each line number in this section is at
+`238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no tag
+and no release). "Tag" gives the first release that has the commit, or
+"after v0.1.186" for a commit after the tag `70eb44c1a`.
+
+`LICENSING.md` and `SECURITY.md` have no commit in this range. The list
+`SERVICE_ALLOW` still has 17 rules (`server/request-auth.ts:43-61`), and its
+open-risk text is the same (`:36-42`). Nobody opened a file under
+`enterprise/`. Commit `b2286fcc7` changes six files there, and they were not
+read. Commit `c92fe0490` changes no file there.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A licence can come from a file. The server reads `<data>/license.key`, `OMB_LICENSE_KEY` and its own copy `license.last-good`, and the licence issued last wins. A broken or missing file never removes the licence in force before its grace ends. The grace is 14 days. The server checks the file each minute and reads it each hour. `GET /api/license` gives the state to the owner or an admin | `b2286fcc7` | v0.1.186 | `server/enterprise.ts:49-52`, `:238-291`, `:342-367`, `:369-404`; `server/license-source.ts:13-41`, `:54-101`, `:125-173`; `server/routes/license.ts:48-60`; `server/index.ts:15004-15005` | 3.7, 4 |
+| A connected server receives its licence. The vendor connector writes `license.key` from inside the server container. A pause and the policy file of the owner do not stop that write. The connector reads the licence state with a digest of the licence, and the gate lets that read through `service` trust | `c92fe0490` | after v0.1.186 | `server/request-auth.ts:63-67`, `:760-764`; `server/license-proof.ts:6-15`; `server/enterprise.ts:412-419`; `server/routes/license.ts:25-28`, `:48-60`; `connector/src/customer-run.ts:148-175`, `:353-413`; `connector/src/licence.ts:10-13`, `:99-120` | 3.3, 3.4, 3.7 |
+| Soft seats. On a server that reads licence files, a change of the sign-in list that adds people past the seats of the licence gets 409 `seats_full`. A list of the same length or shorter always passes. A read-only licence card and a seat banner show to admins | `c92fe0490` | after v0.1.186 | `server/license-seats.ts:1-4`, `:36-59`; `server/routes/config.ts:180-181`; `server/routes/seats.ts:10-29`, `:36-42`; `src/lib/licence-state.ts:31-51`; `src/components/LicenceCard.tsx:60-100` | 3.7, 5 |
+| The test of the hosted grace makes the expiry relative to the load of the licence. It shows that hosted readiness stops when the grace ends while the server runs | `999227133` | after v0.1.186 | test `server/hosted-access.test.ts:330-340` | 6 |
+| An owner loopback request with the desktop token, from no browser page, gets the mark `desktopMain`. Only the move-back code uses it | `5f3f5d141` | v0.1.181 | `server/request-auth.ts:22-23`, `:771`; `server/move-back.ts:65-66` | 3.3 |
+| More routes for the `client` scope (members): `GET /api/instances`, the stop of a job, a suggested reply, an inbox line marked unread, the local apps and the board | `1b5e01402`; `95a52f147`; `cc9130bad`; `2cce85db6`; `cb72ca1c5`; `05384419c` | after v0.1.186; v0.1.180; v0.1.182; v0.1.182; v0.1.184; v0.1.181 | `server/request-auth.ts:357`, `:372`, `:377`, `:499`, `:520-522`, `:530-532` | 3.3 |
+| A turn of work from the far side of a bot link has its own capped level, no saved grant and never a card. Its Claude turn runs with the shell off, as a guest turn does | `980229b87`, `eea5751fc` | v0.1.181 | `server/index.ts:6439-6443`; `server/drivers/claude.ts` (`shellOff`) | 3.9 |
+| An unboxed bot process gets a git credential helper for github.com. The helper asks an owner-trust loopback route for the GitHub token of the person, with a secret made for that process. The secret ends when the process ends, or after 24 hours | `fbdd6d96f` | v0.1.180 | `server/procs.ts:424-425`, `:444`, `:454`; `server/github/git-credential.ts:1-6`, `:13-15`, `:28-36`, `:47-62` | 3.8 |
+| The bot box keeps only the sign-in of its own engine account, and any program in that box can read it. The box no longer binds all of `/opt` or `/var/lib` | `b5a333128`; `7af1a66f3` | v0.1.181; after v0.1.186 | `docs/bot-box.md:12-13`, `:185-192`; `server/bot-box/plan.ts:5-6`, `:211-215` | 3.8 |
+| The safety floor reads a substitution inside `${…}`, an array or double quotes, and an en dash before `-Recurse`. The list of section 3.9 is the same | `dfe3b0fee`, `c3967e541`; `591e782d0` | v0.1.186; v0.1.180 | `server/safety-floor.ts:107-127`, `:575-577` | none |
+| The outbound guard below Full also reads the summary of a request. Full still approves each request that is not a question | `65780d818` | v0.1.186 | `server/auto-approve.ts:106-107`, `:110-116` | none |
+| Hermes gets the level "Auto-accept edits". DeepSeek Harness counts as an engine with its own automatic review | `a27ef5809`; `579dd35b2` | v0.1.180; v0.1.182 | `packages/phone-protocol/src/approval-mode.ts:13-26`, `:41-46` | none |
+| A plain send can carry `answer: "never"`. Then it never answers a card, and it gets 409 `card_waiting` while a card waits | `6b7ca34a3` | after v0.1.186 | `server/routes/bot-messages.ts:172-186`, `:280`, `:304` | none |
+| A new bot can arrive by a move (`arriving`). Only the desktop main process or the owner of My Cloud may send it, else 403 | `a75692159` | v0.1.181 | `server/routes/bots-create.ts:66`, `:116-128` | none |
+| One Devices page lists each device: places, phones, phone apps and sessions. Remove still acts at once, with no confirmation. The text "Settings → Phone & devices" becomes "Settings → Devices" | `2774d87bb`, `7f3934bfb` | v0.1.181, v0.1.180 | `src/components/settings/pages/DevicesPage.tsx:199-228`; `server/request-auth.ts:167` | 5 |
+| A workspace backup checks that no login storage of an engine is in it, also under each top-level link of the data folder that the backup follows. The export now follows such a link | `670e47c53`, `e4be59b5d`, `12a8bf6e6`, `413ce5078`, `8ea0c6f8a` | after v0.1.186 | `server/workspace-backup.ts:175-189`, `:318-319`, `:397`, `:438`; `server/workspace-backup-policy.ts:110-156` | 3.8 |
+| The network gates of the box and the browser: a CONNECT that gets no answer ends in 502 after 20 s. A Cloud home asks the name servers itself. On a server or a Cloud, an address in `198.18.0.0/15` gets the refusal `fakeIp` with advice | `d98b9edc9`, `9bc95a2ac`, `ff0915282` | after v0.1.186 | `server/bot-box/egress-gate.ts:19-23`, `:112-124`; `server/browser/egress/gate.ts:78-85`, `:211-236`; `server/browser/egress/policy.ts:130-138` | none |
+
+These commits change a cited file, and the readers found no change to this
+feature: the other changes of the drivers (`server/drivers/claude.ts`,
+`server/drivers/acp/core.ts`, `server/drivers/codex.ts`,
+`server/drivers/chat-mcp-tools.ts`), of `server/routes/bot-patch.ts`, of
+`electron/main.mjs`, of `server/routes/status.ts` and of `server/cli.ts`.
+The broker socket of a Claude turn is still bound read-write into the box,
+and no code that copies the environment for a child changed. In the
+v0.1.187 range, `4a6da7d49` (a Chief of Staff can change shared bots in its
+departments), `a023cb81d` and `2488c9b9f` (the words of a refused bot
+setting on a shared server), `197d6e589` and `d781994b3` (the VPS computer
+of a boxed engine runs on the host, for a turn that mounted it), `e13241a68`,
+`e21999db2` and `5ffcf2193` change no part of this file.
+
+**The licence model** (`b2286fcc7`, `c92fe0490`). An enterprise licence is
+a key that the closed layer turns into features. Before, only
+`OMB_LICENSE_KEY` gave it.
+
+1. At start, `licensePlace` decides if the server reads licence files. A
+   desktop, a Cloud home and a hosted workspace do not: they read
+   `OMB_LICENSE_KEY` only (`server/license-source.ts:23-41`,
+   `server/index.ts:15004-15005`).
+2. The server reads each licence on offer: `license.key`, the environment
+   variable and `license.last-good`. The layer checks each one. The licence
+   issued last wins. On a tie the file wins, then the environment
+   (`server/enterprise.ts:238-266`).
+3. An accepted licence is copied to `license.last-good`, mode `0600`, by a
+   rename (`server/license-source.ts:88-101`, `server/enterprise.ts:278`).
+4. The file is opened with no link follow and no wait on a pipe, and at most
+   64 KiB is read (`server/license-source.ts:54-86`).
+5. A re-read never replaces the licence in force with an older one, and
+   never drops it for a broken or missing file, until its grace ends
+   (`server/enterprise.ts:281-287`).
+6. The grace is 14 days after the expiry. After it, the edition is `oss`
+   with a notice, also while the server runs (`server/enterprise.ts:49-52`,
+   `:342-367`).
+
+**The licence-state read through `service` trust** (`c92fe0490`). On a
+server with `service` trust, a session-less loopback caller reaches only
+`SERVICE_ALLOW`. The vendor connector runs on the same host and must read
+the licence state. So the gate has one more exception:
+
+1. A `GET /api/license` with the header `x-<product>-licence-proof` that
+   holds 64 hex characters goes to the route with the `client` scope and
+   `service` trust (`server/request-auth.ts:63-67`, `:760-764`). Other
+   methods, other paths, a forwarding header or a value that is not hex
+   still get 403 (test `server/request-auth.test.ts`, the test "passes the
+   <product> connector's licence-state read on a service-trust server").
+2. The proof is the SHA-256 of `omb-licence-state`, a new line and the
+   licence (`server/license-proof.ts:13-15`).
+3. The route compares the proof in constant time with the licence in force
+   and with each licence that the last read accepted
+   (`server/enterprise.ts:412-419`).
+4. A match gives six fields only: `valid`, `plan`, `seats`, `expiresAt`,
+   `graceDaysLeft` and `source`. It never gives the licence, the customer or
+   the features (`server/routes/license.ts:25-28`, `:58`). The owner or an
+   admin gets the full state (`:34-39`, `:57`).
+5. The code comment says: "Whoever can make it could read the licence's
+   claims anyway" (`server/license-proof.ts:11-12`). A bot shell that can
+   read `license.key` in the data folder can make the proof. It then gets
+   only the six fields.
+
+**The licence write of the connector** (`c92fe0490`). The signed config of
+the vendor can carry a licence. The connector writes it to `license.key`:
+
+1. It writes only text with the shape `omb1.` and two base64url parts
+   (`connector/src/customer-run.ts:373`).
+2. It first writes one audit line with a 12-character fingerprint. When
+   that line fails, it writes no licence (`connector/src/licence.ts:106-111`).
+3. The write runs inside the server container, as the server user, with
+   `umask 077` and `set -C`, to a temporary file and then a rename. A
+   `license.key` that is a folder or a link to a folder fails. A file that
+   changed in the last three minutes is left for the server to read first
+   (`connector/src/customer-run.ts:353-366`, `:400-413`).
+4. It never removes a licence, and it checks again each hour
+   (`connector/src/licence.ts:10-13`).
+5. "It is not a job: pausing remote management and the server's policy file
+   do not stop it." (`connector/src/customer-run.ts:367`). The docs page
+   says: "To refuse licences from <product>, stop the connector."
+
+**Soft seats** (`c92fe0490`). The seat count counts people, not devices:
+each address on the sign-in list, each session with an address, and one
+owner for devices paired by code (`server/routes/seats.ts:10-29`). A save of
+the sign-in list is refused only when it adds people and the new count is
+more than the seats (`server/license-seats.ts:49-59`). There is no limit
+without a licence, without `seats`, after the grace, or on a desktop or a
+Cloud home (`:36-38`). Nobody who is already in loses access. The refusal
+says: "This server's plan has {seats} seats, and {used} people can already
+sign in. Add seats from your <product> account, then invite again."
+(`server/user-errors.ts:20`).
+
+**The git credential of an unboxed bot** (`fbdd6d96f`). On this computer,
+with no bot box, each `bot` process gets a git credential helper for
+github.com after the helpers of the person
+(`server/procs.ts:424-425`). The helper asks
+`GIT_CREDENTIAL_PATH` on loopback with a 24-byte secret for that process.
+The route answers only an owner-trust loopback caller with a live secret,
+and gives `username=x-access-token` and the GitHub token of the owner
+(`server/github/git-credential.ts:47-62`). The secret ends when the process
+exits, or after 24 hours, and at most 2,000 secrets are kept (`:13-15`,
+`:28-36`, `server/procs.ts:444`, `:454`). The comment says: "An unboxed bot
+runs as the person and can read what their own gh holds anyway"
+(`server/github/git-credential.ts:5-6`). It is off on a Cloud and a team.
+
+**Login storage in a backup** (`670e47c53` to `413ce5078`). A backup
+refuses to start when the login storage of an engine (for example
+`CODEX_HOME`) is inside the files that it copies. Before, the check looked
+only inside the data folder. Now it also looks under each top-level link of
+the data folder that the backup follows, and at each such link that points
+into the login storage. A home-type field (`HOME`, `USERPROFILE` and the
+XDG and `LOCALAPPDATA` fields) counts only by its own path
+(`server/workspace-backup.ts:175-189`, `:318-319`). A backup never carries
+credentials (`:318`).
+
+**Files read for this section** (at `238f2c67e`). Read completely:
+`server/enterprise.ts` (465 lines), `server/license-source.ts` (173),
+`server/routes/license.ts` (66), `server/license-seats.ts` (59),
+`server/routes/seats.ts` (47), `server/license-proof.ts` (15),
+`connector/src/licence.ts` (121), `src/lib/licence-state.ts` (74),
+`src/components/LicenceCard.tsx` (100), `server/github/git-credential.ts`
+(63), `LICENSING.md` (49). Read through the net diff from `ed8cb7278` and
+the changed functions: `server/request-auth.ts`, `server/safety-floor.ts`,
+`server/auto-approve.ts`, `packages/phone-protocol/src/approval-mode.ts`,
+`server/credential-env.ts`, `server/procs.ts`, the routes `tasks.ts`,
+`bot-messages.ts`, `bots-create.ts`, `bot-patch.ts`, `config.ts` and
+`status.ts`, `server/cli.ts`, `server/headless/login.ts`,
+`electron/main.mjs`, `server/browser-sites.ts`, `src/main.tsx`,
+`src/lib/session.ts`, `docs/self-hosting.md`, `docs/approval-levels.md`
+and `docs/bot-box.md`. Read through the commit diff:
+`connector/src/customer-run.ts`, `adopted-home.ts`, `protocol.ts`, the
+docs page `self-hosting/connected-servers.mdx`, `server/workspace-backup.ts`,
+`server/workspace-backup-policy.ts`, the egress files and
+`server/bot-box/plan.ts`. Ranges: `server/index.ts` 6435-6462,
+15000-15010, and the lines of searches;
+`src/components/settings/pages/DevicesPage.tsx` 195-230;
+`server/host/question-routing.ts` 55-80.
 
 ## 2. Files read completely
 
@@ -310,8 +490,15 @@ server run from source with owner trust and `OMB_DEV_TRUST_LOCAL_BROWSER=1`
    3. The desktop app, a change on a public route, and no desktop header:
       403.
    4. `service` trust: the CLI pairing exception, else 403 for each route
-      that is not in `SERVICE_ALLOW`, else the `client` scope only.
-   5. All others: `owner`, with the scopes `admin` and `client`.
+      that is not in `SERVICE_ALLOW`, else the `client` scope only. Between
+      the CLI exception and the list, a `GET /api/license` with a licence
+      digest goes to its route with the `client` scope
+      (`server/request-auth.ts:760-764` at `238f2c67e`; changed in
+      v0.1.187).
+   5. All others: `owner`, with the scopes `admin` and `client`. A request
+      with the desktop token from no browser page also gets the mark
+      `desktopMain` (`server/request-auth.ts:771` at `238f2c67e`; changed
+      in v0.1.181).
 6. **Not loopback:** 403, with a reason: proxied, a foreign `Host` or a
    foreign `Origin` (`:745-751`).
 
@@ -337,7 +524,10 @@ browser stream (`mutatingPublicRoute`, `:630-653`).
 
 ### 3.4 The service routes
 
-`SERVICE_ALLOW` has 17 rules (`server/request-auth.ts:40-58`):
+`SERVICE_ALLOW` has 17 rules (`server/request-auth.ts:40-58`). At
+`238f2c67e` it still has the same 17 rules (`:43-61`), but one more request
+passes `service` trust outside it: the licence-state read of the vendor
+connector (section "Changes up to `238f2c67e`"; changed in v0.1.187).
 
 | Method | Path | Note in the code |
 |---|---|---|
@@ -501,10 +691,21 @@ check it.
    (`server/enterprise.ts:52`). `loadEnterpriseLayer` never throws. Any
    failure gives `oss` with a notice (`:122-155`). It runs before the server
    takes requests (`server/index.ts:15071-15072`). `GET /api/edition`
-   returns it (`server/routes/status.ts:110-114`). The open code asks only
+   returns it (`server/routes/status.ts:110-114`). The open code asks
    `entitled("admin")`: for hosted readiness, workspace access, shared Full
    access and the hosted Slack routes (`server/index.ts:748`, `:11945`,
-   `:12421`).
+   `:12421`). It also asks `entitled("billing")` for the billing prices
+   (`server/index.ts:1339`). That gate was already there at `ed8cb7278`, and
+   the first reading missed it.
+8. **The licence.** At `ed8cb7278` only `OMB_LICENSE_KEY` gave a licence.
+   A server install now also reads `<data>/license.key` and its own copy
+   `license.last-good`, reads them again while it runs, and keeps a licence
+   for 14 days of grace after it expires (`server/enterprise.ts:49-52`,
+   `:238-291`, `server/license-source.ts:23-41` at `238f2c67e`; changed in
+   v0.1.186). `GET /api/license` gives the state to the owner or an admin,
+   and six fields to the connector that shows a digest of an accepted
+   licence (`server/routes/license.ts:48-60`; changed in v0.1.187). The
+   section "Changes up to `238f2c67e`" has the flow.
 
 ### 3.8 Secrets: the credentials file and the Vault
 
@@ -616,12 +817,25 @@ person's own engine config reaches the bots".
 **What Full approves** (`server/auto-approve.ts:94-123`):
 
 1. A question (`AskUserQuestion`, `ask_user`) is never answered, at any
-   level (`:63-65`, `:108-110`).
+   level (`:63-65`, `:108-110`). One exception was already there at
+   `ed8cb7278` (since v0.1.136), and the first reading missed it: at Full, a
+   question in handed-on work that a person started gets the reply "Not
+   asked: at this level nobody is interrupted. Take the sensible default
+   yourself, …" and no card. It is an order to the bot to choose, not an
+   answer of the person. A question that only the person can answer, work
+   from an outside event and work in a private chat still get a card
+   (`server/host/question-routing.ts:60-69`, `server/index.ts:6444-6445` at
+   `238f2c67e`). The research files `approval-levels.md` and
+   `question-cards.md` cover it.
 2. At Full, each other request is approved, also a request to widen the
    sandbox and an outbound tool such as "send email" (`:111-112`, test
    `auto-approve.test.ts:36-41`, `:62-68`).
 3. A turn that a guest started is forced to Ask, and the saved grants of the
-   owner do not apply to it (`server/index.ts:6446-6459`).
+   owner do not apply to it (`server/index.ts:6446-6459`). A turn of the Bot
+   API is forced to Ask in the same way (`botApiThread`, already there at
+   `ed8cb7278`). A turn of work from the far side of a bot link has its own
+   capped level, no saved grant and never a card
+   (`server/index.ts:6439-6443` at `238f2c67e`; changed in v0.1.181).
 4. `request_credential` always opens a secret card for a value that the
    Vault does not have yet (`server/secret-requests.e2e.test.ts:161-168`).
 
@@ -742,6 +956,10 @@ Other changes to security rules, found in the git history:
 | A secret as a file | `.openmausbot-secrets/<thread>/<card>` | plain text, `0600`, 24 hours | `server/secret-vault.ts:111-149` |
 | Approval level | the bot record and the thread record | `ask`, `edits`, `auto`, `full`, `custom` | `packages/phone-protocol/src/approval-mode.ts:5` |
 | Edition | memory | `{edition: "oss" or "enterprise", features: [...]}` | `server/enterprise.ts:52` |
+| Licence (changed in v0.1.186) | `<data>/license.key`, written by a person or by the connector with `umask 077` | `omb1.` and two base64url parts, at most 64 KiB read | `server/license-source.ts:13`, `:21`, `:54-86`; `connector/src/customer-run.ts:373` (at `238f2c67e`) |
+| Last accepted licence (changed in v0.1.186) | `<data>/license.last-good` | the licence, `0600`, written by a rename | `server/license-source.ts:14`, `:88-101` (at `238f2c67e`) |
+| Licence in force and accepted digests (changed in v0.1.187) | memory | the source, the layer claims, the digest of each accepted licence | `server/enterprise.ts:70-75` (at `238f2c67e`) |
+| Git credential secrets (changed in v0.1.180) | memory | at most 2,000 secrets, each for one bot process, 24 hours at most | `server/github/git-credential.ts:13-18` (at `238f2c67e`) |
 
 **Wire shapes.**
 
@@ -801,7 +1019,20 @@ undoing gets Undo."
 
 **Devices** (`src/components/settings/pages/DevicesPage.tsx`,
 `src/components/PairedPhones.tsx`): a list of signed-in devices with
-"Remove". Remove has no confirmation and acts at once.
+"Remove". Remove has no confirmation and acts at once. At `238f2c67e` one
+Devices page lists each device: places, phones, phone apps and sessions.
+Remove of a phone removes its pairing and its app together. Remove still
+has no confirmation (`src/components/settings/pages/DevicesPage.tsx:210-221`;
+changed in v0.1.181).
+
+**The licence card** (`src/components/LicenceCard.tsx`,
+`src/lib/licence-state.ts`; changed in v0.1.187): only admins of a server
+that reads licence files see it, and only when the server has, or had, a
+licence, or the connector reads it (`licence-state.ts:31-44`). It is read
+only. It shows the plan and where the licence came from, the seats used, the
+expiry or the renewal, the grace left, and a command to paste a licence
+(`LicenceCard.tsx:60-81`). A seat banner shows on each Settings page while
+more people can sign in than the plan has seats (`:89-100`).
 
 **The Vault** (`src/components/VaultSettings.tsx`):
 
@@ -826,12 +1057,12 @@ then deleted." A card can offer "Use a saved one" with names only
 
 | Test file | What it guarantees |
 |---|---|
-| `server/request-auth.test.ts` | The loopback host and origin rules. Default deny of scopes. A dead credential never falls back to loopback. A proxy header is never loopback. A LAN peer is never the owner. A Unix socket is remote. Under `service`, each Slack-worker call passes and each admin call gets 403. The desktop capability is necessary for changes, and an empty token matches nothing. A browser is never the owner. |
+| `server/request-auth.test.ts` | The loopback host and origin rules. Default deny of scopes. A dead credential never falls back to loopback. A proxy header is never loopback. A LAN peer is never the owner. A Unix socket is remote. Under `service`, each Slack-worker call passes and each admin call gets 403. The desktop capability is necessary for changes, and an empty token matches nothing. A browser is never the owner. Under `service`, only `GET /api/license` with a 64-hex digest passes to the licence route, and a wrong method, path, value or a forwarding header gets 403 (changed in v0.1.187). |
 | `server/request-auth.e2e.test.ts` | On a real server, a browser gets 401 on reads and changes, and a program on loopback gets 200. |
 | `server/sessions.test.ts` | Only hashes on disk, mode `0600`. Codes are single use and expire. The lockout numbers. Expiry, renewal and the 180-day limit. Membership checks fail closed. An unclean restart drops account sessions. |
 | `server/routes/cli-login.test.ts`, `server/cli-login.e2e.test.ts` | No token at start. A wrong verifier looks like an unknown id. One collection only. An uncollected session is revoked. Non-admins cannot list or allow. A cross-site start gets 403. |
 | `server/tailnet-listener.test.ts` | Only Tailscale peers and the exact host. Configurations that are not valid are refused. |
-| `server/hosted-access.test.ts` | Hosted sign-in fails closed without the layer, during an outage and with a bad license. Pairing and email are off. A demoted member loses scopes. A revoked stream closes in 15 s. |
+| `server/hosted-access.test.ts` | Hosted sign-in fails closed without the layer, during an outage and with a bad license. Pairing and email are off. A demoted member loses scopes. A revoked stream closes in 15 s. Hosted readiness stops when the licence grace ends while the server runs (`:330-340` at `238f2c67e`). |
 | `server/vault-store.test.ts` | Mode `0600` on the key and the files. No plain text on disk. An unreadable Vault reads as empty. Grants are in the sealed file. |
 | `server/vault/mcp-keys.test.ts` | Only a granted item resolves. A pointer that a person typed into `config.json` reads nothing. A header value with a line break is refused. |
 | `server/routes/vault.test.ts` | No answer has a value. A member sees only their own secrets. |
@@ -1000,7 +1231,23 @@ the code at `ed8cb7278`:
 - The permission paths of the other engines: ACP, Codex, the chat engines
   and Pi.
 - Whether a bot can reach the broker socket from inside the bot box. The
-  mount is read-write, but nobody ran it.
+  mount is read-write, but nobody ran it. Partly answered at `238f2c67e`: the
+  test `server/bot-box/ask-socket.linux.test.ts` (69 lines, already there
+  at `ed8cb7278`) runs the permission proxy in a real box on Linux, and it
+  reaches the broker through the socket that the driver puts back
+  (`:1-3`). The commit text of `7af1a66f3` says the same. So a command in
+  the box can also reach the socket. No test of this reader ran.
+- From the update to v0.1.187: about 265 commits touch only the large files
+  `server/index.ts`, `src/locales/en.json`, `src/state/store.tsx`,
+  `src/App.tsx`, `DESIGN.md` or `README.md`. They were checked through the
+  net diff of the cited ranges, not one by one.
+- From the update to v0.1.187: the six files of `b2286fcc7` under
+  `enterprise/` were not read, so how the layer checks a licence is not
+  known. The connector tests, the licence tests of the server, the seat
+  tests and the locale texts of the licence card were not read.
+- From the update to v0.1.187: whether a bot shell outside the box can read
+  `license.key` was not tested. It is in the data folder, mode `0600`, and
+  the bot shell runs as the same user (section 3.8).
 - The texts of some refusals (`TEAM_LEFT_REFUSAL`, `TURN_ENDED_REFUSAL` and
   others), `internalBodyRefusal`, and whether code enforces the per-turn
   limits.

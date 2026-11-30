@@ -120,3 +120,77 @@ this file.
   names (`server/drivers/claude.ts:119`, `server/drivers/chat-mcp-tools.ts:143-144`,
   `server/engine-standalone.ts:624`, `server/credential-env.ts:57-60`). The default level and what Full
   never does are in P120.
+
+## Proposals from the changes up to `238f2c67e` (v0.1.187)
+
+The research file was read again from `ed8cb7278` to `238f2c67e` (the
+version commit of v0.1.187, which has no tag and no release). Each line
+number below is at `238f2c67e`. The main session gives the P-numbers.
+
+- **P893 (no step). Record the licence model of the reference in the list of
+  what we do not port.** Follow the reference in one point only: our product
+  has one edition, so no part of the licence model comes into the plan.
+  - What the reference added: licence files (`<data>/license.key` and its
+    own copy `license.last-good`), the licence issued last wins, a re-read
+    each hour and a stat each minute, and 14 days of grace
+    (`server/enterprise.ts:49-52`, `:238-291`;
+    `server/license-source.ts:13-41`, `:125-173`; commit `b2286fcc7`, in
+    v0.1.186).
+  - The vendor connector writes `license.key` from inside the server
+    container. "It is not a job: pausing remote management and the
+    server's policy file do not stop it."
+    (`connector/src/customer-run.ts:353-413`, `:367`; commit `c92fe0490`,
+    after v0.1.186).
+  - The connector reads the licence state through `service` trust with a
+    digest of the licence (`server/request-auth.ts:63-67`, `:760-764`;
+    `server/routes/license.ts:48-60`).
+  - Soft seats refuse only a save of the sign-in list that adds people past
+    the seats. Nobody who is already in loses access
+    (`server/license-seats.ts:49-59`, `server/routes/config.ts:180-181`).
+  - Kind: a note. No theme of `changelog.md` section 5 has this, and the
+    author can choose to keep it out of the plan without a note.
+  - Changes: P101 and its note in D10. When a server or an edition comes into
+    the plan, read the section "Changes up to `238f2c67e`" of the research
+    file first.
+
+### New facts for proposals that exist, from v0.1.187
+
+- **P95** (the threat model) gets two facts:
+  - On this computer with no bot box, each bot process gets a git credential
+    helper. It asks an owner-trust loopback route for the GitHub token of
+    the person, with a secret for that process that ends with it
+    (`server/procs.ts:424-425`, `:454`;
+    `server/github/git-credential.ts:1-6`, `:47-62`; commit `fbdd6d96f`, in
+    v0.1.180). So the threat model must name each credential that the core
+    gives to a child process, and how long it lives.
+    [`github-sign-in.md`](github-sign-in.md) has the proposals of this path.
+  - In the bot box, the sign-in of the running engine account is in the box,
+    and any program that the bot runs there can read it
+    (`docs/bot-box.md:185-192`; commit `b5a333128`, in v0.1.181). The box
+    no longer binds all of `/opt` and `/var/lib`, because on a self-hosted
+    host they held the files of other services
+    (`server/bot-box/plan.ts:5-6`, `:211-215`; commit `7af1a66f3`, after
+    v0.1.186).
+- **P96** (a permission channel that checks the caller): the test
+  `server/bot-box/ask-socket.linux.test.ts:1-3` (69 lines, already there at
+  `ed8cb7278`) proves that the permission proxy reaches the broker socket
+  from inside a real box on Linux. So a command in the box can reach it too.
+  The broker still checks no caller, and the Claude driver still binds the
+  socket read-write into the box. This makes the problem of P96 a tested
+  path, not only a reading of the code.
+- **P99** (a loopback address alone gives a bot nothing): the reference
+  added one more special case to the `service` branch of its gate, for the
+  licence-state read of the vendor connector
+  (`server/request-auth.ts:760-764`; commit `c92fe0490`). The proof is a
+  digest of a licence that sits in the data folder
+  (`server/license-proof.ts:11-15`). The open risk of the reference is
+  unchanged (`server/request-auth.ts:36-42`). Each new local program of
+  the reference adds one more exception to trust by address. With P99, a
+  local program carries its own capability, and the gate needs no list.
+- **P97 and P120** (what Full never does): the reference has a third answer
+  to a question at Full, already there at `ed8cb7278`. A question in
+  handed-on work gets the reply "Not asked: …", which tells the bot to
+  choose a default (`server/host/question-routing.ts:60-69`). The plan files
+  [`approval-levels.md`](approval-levels.md) and
+  [`question-cards.md`](question-cards.md) already have it. The research
+  file of this feature now says so in section 3.9.

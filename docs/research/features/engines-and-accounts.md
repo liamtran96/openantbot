@@ -13,6 +13,11 @@ signs them in and out, with one or more accounts for each engine.
   and their line numbers are from that commit, unless a line gives
   `e1cc6a290`. Four subagents read the diffs of the range, and the main
   session checked the key lines against the code.
+- Updated on 2026-11-30 to commit `238f2c67e` (2026-11-29, the version
+  commit of v0.1.187; v0.1.187 has no tag and no release). The section
+  "Changes up to `238f2c67e` (v0.1.187)" lists the changes of this feature
+  from `e1cc6a290` to `238f2c67e`. Its lines are at `238f2c67e`. One reader
+  read all 47 commits of the range that the other groups do not own.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -241,6 +246,60 @@ and `runAcpOneShot` sends `authenticate` when a method is picked
 one-shot with no key in the environment can still send `cursor_login`.
 Inferred: nobody checked when the reference project runs a memory one-shot
 for Cursor.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `e1cc6a290` to `238f2c67e`, the 4 commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. Each commit is
+after the tag v0.1.186 (`70eb44c1a`), and no release has it yet. "New fact"
+means that this file did not describe the part before, so no statement
+changed.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| When the Claude CLI exits before its result, the error names the exit code or, when there is no code, the signal: "claude exited SIGKILL before result: ...". Before, a signal exit said "claude exited null before result". The retry verdict reads the same text: the line and the last 300 characters of stderr. `e13241a68` changed the verdict to read all of stderr, and `d781994b3` put back the text | `e13241a68` (#6270), `d781994b3` | after v0.1.186 | `server/drivers/claude.ts:1580`, `:1599`, `:1608-1609`, `:1708-1709`; `server/drivers/retry.ts:191-206` | new fact (see the text below) |
+| The docs page of the providers says how to archive old "Context from <product>..." chats in ChatGPT or Codex. The Codex session isolation applies only to new sessions with a separate Codex home. It leaves the old history in place, and the reference project has no bulk cleanup tool. The person archives each chat by hand | `d6d8785aa` | after v0.1.186 | `apps/docs/content/docs/providers/troubleshooting.mdx:37-46` | 3.8 (new fact), 2 (the page has 50 lines now) |
+| The bot box binds only the browser folders under `/opt` (`/opt/<product>-browser`, `/opt/google/chrome`) and no `/var/lib`. Before, it bound `/opt` and `/var/lib` read-only in whole. The data-folder rule that section 8 cites does not change, but its lines move | `7af1a66f3` (#4011) | after v0.1.186 | `server/bot-box/plan.ts:211-215`, `:242`; the cites `:204`, `:255-265`, `:303-309`, `:408-412` are now `:205`, `:261-271`, `:309-315`, `:414-418` | 8 (point 3, line cites only), 9 |
+
+**The Claude exit before a result** (`e13241a68`, `d781994b3`).
+
+1. The `close` handler of the Claude child passes `code` and `signal` to
+   `finalizeClose` (`server/drivers/claude.ts:1708-1709`, `:1580`).
+2. A held result with no continuation grace gives the `runtime.error`
+   "claude exited <code or signal> before result" with the last 300
+   characters of stderr, and ends the turn with `exit_before_result`
+   (`:1599-1600`).
+3. A turn with no result builds the same text, and `classifyError` reads
+   it as its `stderr` (`:1608-1609`).
+4. `classifyError` reads the text against the terminal patterns, then the
+   HTTP status, then the transient patterns. With no match it gives
+   `terminal_exit` (`server/drivers/retry.ts:195-206`). A turn is sent
+   again only when it ended before the turn started, or when the verdict is
+   transient and nothing streamed or answered (`retry.ts:222-226`).
+
+Inferred, not tested: Node gives `code === null` for a signal exit. So the
+check `code < 0` ("A signal kill (negative code) is never retried",
+`retry.ts:189-190`, `:197`) does not see it. The signal name matches no
+pattern. So when the last 300 characters of stderr also match no pattern,
+the verdict is `terminal_exit`, and the turn is not sent again unless it
+ended before the turn started. A stderr tail with, for example, "timed
+out" or "429" still gives a transient verdict.
+
+Cited lines that move by `238f2c67e`. The code of each row is the same at
+the new line (a script mapped each line through the diff hunks, and the
+reader compared the text at both commits):
+
+| Cite in this file | Line at `238f2c67e` |
+|---|---|
+| `src/components/settings/pages/PlacePages.tsx:133` (sections 1 and 5.5) | `:135`, still the only mount of `EnginesSettings`, with `simple` |
+| `server/request-auth.ts:349-350` (table of v0.1.186) | `:356-357` |
+| `server/request-auth.ts:42-60`, `:535-542` (section 9) | `:43-61`, `:548-555` |
+| `server/routes/config.ts:496-517` (section 3.14) | `:499-520` |
+| `server/index.ts:802` (top list) | `:804` (`:803` at `e1cc6a290`) |
+| `server/bot-box/plan.ts:204`, `:255-265`, `:303-309`, `:408-412` (section 8) | `:205`, `:261-271`, `:309-315`, `:414-418` |
+
+The other 43 commits of the range change no part of this file. The report
+of the reader lists each one with one line.
 
 ## 2. Files read completely
 
@@ -502,7 +561,7 @@ Also grepped, not read as files: `src/locales/en.json` lines 6337-6392 (only the
 - server/provider-key-check.ts (135), server/key-hint.ts (37), server/default-model-selection.ts (106), shared/ai-ranking.ts (65), server/tested-ai.ts (346), server/engine-check.ts (65), server/setup-mode.ts (109), server/routes/config-engine-effect.ts (30), server/key-rejections.ts (47), server/routes/status.ts (253), server/instance-fleets.ts (87), server/anthropic-key-env.ts (8), server/model-catalog/presets.ts (241), server/model-catalog/catalog.ts (371), server/model-catalog/trim.ts (235), server/drivers/openai-compat.ts (456), server/drivers/openrouter-free.ts (152), server/agent-endpoint-models.ts (102), server/drivers/builtIn.ts (66).
 - src/lib/interface-mode.ts (78), src/lib/simple-only.ts (2), src/lib/prior-run.ts (10), src/lib/simple-mode-prompt.ts (47), src/lib/new-look.ts (105), src/components/SimpleModePrompt.tsx (103), src/components/keys/key-catalog.ts (296), src/components/keys/key-save.ts (68), src/components/keys/KeyRow.tsx (503).
 - Tests: server/provider-key-check.test.ts (256), server/provider-key-flow.test.ts (191), server/opencode-provider-keys.e2e.test.ts (162), server/default-model-selection.test.ts (392), server/onboarding-model-default.e2e.test.ts (243), server/setup-mode.test.ts (224), server/model-providers-docs.test.ts (223), server/routes/config-engine-effect.test.ts (160), server/model-catalog/presets.test.ts (114), server/key-hint.test.ts (35), src/lib/interface-mode.test.ts (101), src/components/SimpleModePrompt.test.ts (134).
-- Docs: apps/docs/content/docs/providers/index.mdx (96), model-providers.mdx (336), gateway.mdx (57), custom-acp.mdx (57), troubleshooting.mdx (39), meta.json (5).
+- Docs: apps/docs/content/docs/providers/index.mdx (96), model-providers.mdx (336), gateway.mdx (57), custom-acp.mdx (57), troubleshooting.mdx (39; 50 at `238f2c67e`, changed in v0.1.187), meta.json (5).
 - Read in ranges: server/credential-env.ts (106) 55-78, server/routes/config.ts (741) 1-250, 490-741, server/config.ts (1227) 1-40, 215-484, 640-1227, server/index.ts (15253) 770-780, 2469-2534, 2722-2737, 2788-2808, 7136-7143, 11674-11690 and one line 12220, server/routes/instances.ts (606) 186-258, 331-372, server/request-auth.test.ts 195-210, 600-621, 735-760, 783-788, src/components/AppNotices.tsx 340-365, src/locales/en.json lines 2145-2150, 4202-4213, 4308-4314, 8374-8391, 11491, docs/verification/onboarding.md (204) 1-80, docs/custom-engines.md (235) 50-64, 94-100, 140-176, 218-235.
 
 
@@ -1513,6 +1572,8 @@ The driver's sign-out for the own login or a device home closes the warm session
 #### The Codex shared home (`server/drivers/codex-shared-home.ts`)
 
 The server's Codex turns run in Codex homes that the server owns. A ChatGPT plan account signs in there, so its login never mixes with the person's. A turn on the person's own login links their login in. The other things the person set up for Codex (`config.toml`, skills, plugins, MCP sign-ins) are linked in from their home too. So a turn works like the person's own Codex. But the server's chats stay in its own home, because the Codex and ChatGPT apps list every session in the person's home as their history (`server/drivers/codex-shared-home.ts:1-5`).
+
+At `238f2c67e` (commit `d6d8785aa`, after v0.1.186) the docs page of the providers adds what this means for chats from before: the isolation applies only to new sessions with a separate Codex home. Older chats titled "Context from <product>..." stay in the ChatGPT or Codex history, and the reference project has no bulk cleanup tool. The page tells the person to check each chat, archive it one at a time in the app, and leave a chat whose origin is not clear (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`). The release note of v0.1.181 says: "Codex: group chats no longer fill your Codex history." (`changelog.md` section 8).
 
 The lists use the names that codex-cli 0.167.2 and 0.169.0 keep:
 
@@ -4582,17 +4643,22 @@ up to `e1cc6a290` (v0.1.186)" have the details.
    same place (`server/drivers/codex-account-home.ts:14-21`,
    `server/drivers/chatgpt-plan-auth.ts:110`). The lead checked the bot box:
    - In the box, the data folder is replaced by an empty folder, and only
-     the named folders come back (`server/bot-box/plan.ts:255-265`). An
+     the named folders come back (`server/bot-box/plan.ts:255-265`; at
+     `238f2c67e` `:261-271`). An
      engine home in the data folder comes back only as itself, by the
      variables of `PATH_ENV_NAMES` (`server/bot-box/plan.ts:204`,
-     `:303-309`). So the box hides the parent folder and its
+     `:303-309`; at `238f2c67e` `:205`, `:309-315`). So the box hides the parent folder and its
      `credentials.json`. An Antigravity turn gets back only its own profile
      through `GEMINI_HOME`. The profiles of the other accounts stay hidden.
    - The sign-in masks hide the sign-in files of other engines and other
      accounts in the server's `HOME`. They do not cover the data folder
      (`server/bot-box/sign-in-masks.ts:1-4`, `:33`, `:52-57`). This is the
      v0.1.181 change: "each bot reaches only its own AI account's sign-in".
-   - The box uses bubblewrap mounts (`server/bot-box/plan.ts:408-412`).
+   - The box uses bubblewrap mounts (`server/bot-box/plan.ts:408-412`; at
+     `238f2c67e` `:414-418`). Since `7af1a66f3` (after v0.1.186) the box
+     binds only the browser folders of `/opt` and no `/var/lib`
+     (`server/bot-box/plan.ts:211-215`, `:242`). This does not change the
+     data-folder rule above.
      With no box, a bot's shell runs as the same user as the server, and the
      whole data folder is in reach anyway (security model).
 
@@ -4754,3 +4820,10 @@ The problems of section 5 that the reference project has here:
     call sites of `withoutResultImages` were not read.
   - Nobody checked when the reference project runs a Cursor memory
     one-shot.
+- The update to `238f2c67e` (2026-11-30):
+  - `server/drivers/claude.ts` was read in the ranges 1575-1625,
+    1700-1712 and 1812-1830, and `server/drivers/retry.ts` in 185-240.
+  - That Node gives `code === null` for a signal exit of the Claude child,
+    so that `retry.ts:197` does not see it, is inferred and not tested.
+  - `server/bot-box/plan.ts` was read in the ranges 200-216, 235-272,
+    305-316 and 410-420.

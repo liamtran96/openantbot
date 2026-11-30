@@ -16,11 +16,19 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-Read on 2026-11-26 at commit `96ff84455` of the reference project. All paths
-are in the reference project unless a line says "ours". The `enterprise/`
-directory was not opened. Nine subagents read nine groups of files, about
-120 files in all. The main session checked 30 key claims against the code.
-Section 9 lists what is not checked.
+- **Reference commit:** two commits.
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
+    tag and no release): the changes of the section "Changes up to
+    `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
+    reader read the commits from `96ff84455` to `238f2c67e` that change the
+    files that this file cites.
+  - `96ff84455` (2026-11-26): all the other parts. Each other line number
+    is at that commit.
+
+All paths are in the reference project unless a line says "ours". The
+`enterprise/` directory was not opened. Nine subagents read nine groups of
+files, about 120 files in all. The main session checked 30 key claims
+against the code. Section 9 lists what is not checked.
 
 In quoted text from the reference project, `<product>` replaces the product
 name of the reference project. Environment variable names (`OMB_…`) and the
@@ -128,6 +136,120 @@ The design has three trust zones:
 2. The **server** holds the project key or the broker token, checks every
    call and writes every allow and deny to the decision log.
 3. **Composio** (or the broker in front of it) holds the provider tokens.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `96ff84455` to `238f2c67e`, the 11 rows of the table change this
+feature. Each line number in this section is at `238f2c67e`. "Tag" gives
+the first release that has the commit (`git tag --contains`). "after
+v0.1.186" means that no release has the commit yet: it comes in v0.1.187.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The ACP family and the Muse Code path mount the person's own MCP servers before `composio` and `own_apps`. So the engine lists the tools of a dedicated server first, and the rest of a tool budget goes to that server first. The Claude driver keeps the bridge before the person's servers | `eb4538713`; `97da560c9` | after v0.1.186 | `server/drivers/turn-mcp.ts:33-58`; test `server/drivers/turn-mcp.test.ts:134-168`; `server/drivers/claude.ts:960`, `:1005-1009` | 3.4 (point 6) |
+| A bot page can call the connector tools that it declares, outside a turn, through a new "connector gate". The gate runs the grant checks of the relay, chooses the installation and the account, and runs a change only at Full access after a click | `3529752e9` | v0.1.184 | `server/connector-gate.ts:1-7`, `:197-291`, `:324-359`; `server/host/connector-gate-host.ts:18-48`; `server/routes/chat-apps.ts:145-160`; `server/routes/bot-page-rpc.ts:101-115`; `packages/phone-protocol/src/app.ts:44-54` | 3.9, 4.4, and the text below |
+| The tool list of the grant picker marks a tool `readOnly` when its own annotations say `readOnlyHint` and not `destructiveHint` | `3529752e9` | v0.1.184 | `server/composio.ts:518-520`, `:623-626` | 3.10 (point 3) |
+| The bridge fits its tool list into its share of a byte budget for all MCP tools of a session, and records the list in a file for the next session. This is for the Antigravity CLI. No tool is removed | `b2e662007` | v0.1.184 | `server/connector-proxy.ts:270-274`; `server/tool-list-share.ts:10-13`, `:35-68` | 3.4 (point 7), 3.5 (point 3) |
+| The bridge reads a JSON-RPC frame that contains U+2028 or U+2029 as one line. A close of stdin still ends the process with code 0 | `d0d95ebe9` | v0.1.182 | `server/connector-proxy.ts:398-433` | none |
+| `gmail.create_draft` needs only `to` and `body`. For a reply, the bot gives `thread_id` and no subject, because "a subject on a reply starts a new thread and the draft leaves the conversation" | `829f09735` | after v0.1.186 | `server/connector-app-tools.ts:76-95`, `:119`, `:124` | 3.8 (table) |
+| The send rule by tool name also reads the flat ACP form `mcp_<server>_<tool>`. For an ACP tool named `other`, it reads the name from a summary "Run mcp_…" | `45605c8f9`, `65780d818` | v0.1.186 | `packages/phone-protocol/src/outbound.ts:43`, `:70-78`, `:94`, `:102-128`; `server/auto-approve.ts:106-107`, `:116` | 3.9 (point 11) |
+| A connector card can have `source: "github"`: the GitHub sign-in after a clone, a fetch or a push failed. The Apps page and the member page show a GitHub row | `2bc18664c`, `85b08241f`, `a679d29e2` | v0.1.181 | `packages/phone-protocol/src/connector-card.ts:2-9`; `src/components/ConnectorCard.tsx:24-26`; `src/components/PluginsPanel.tsx:748`, `:795-796`; `src/components/MemberApps.tsx:100` | 4.4, 5.2 |
+| The server reads of Gmail and Outlook keep the unread state of each message, for the brief | `e3fbb218a` | after v0.1.186 | `server/connected-reads.ts:44-45`, `:53`, `:263-266`, `:349`, `:643`, `:654` | 3.8 (point 6) |
+| A saved project key loses the white space around it when it is saved | `88a285945` | v0.1.184 | `server/config.ts:40`, `:345` | 3.1 (point 4) |
+| CI deploys the broker after each push to `main` and each nightly run | `09adc3db6` | v0.1.182 | `cloudflare/composio-broker/README.md:18-23` | none |
+
+The relay route did not change. Its text at `238f2c67e` is the same as at
+`96ff84455`, 12 lines higher (`server/index.ts:14132-14302`). The card
+routes are at `server/index.ts:14720-14779`, the mount at `:7786-7788` and
+the catch of a room turn at `:9654-9667`.
+
+The reader checked these commits and found no change to this feature. Each
+one changes a cited large file outside the connector code (`server/index.ts`,
+`server/config.ts`, `server/store.ts`, `server/request-auth.ts`,
+`server/routes/bot-patch.ts`, `server/routes/config.ts`,
+`electron/main.mjs`, `packages/phone-protocol/src/wire.ts` and others):
+`c92fe0490`, `1b5e01402`, `c01144826`, `ffcc35816`, `85e601a5f`,
+`1285b539e`, `0e11a1235`, `551141570`, `46f016125`, `cb72ca1c5`,
+`248379166`, `77d4299e6`, `fe523aca3`, `cc9130bad`, `ddf029569`,
+`ac54faf2d`, `c78830043`, `07490c70c`, `13a7a61be`, `4a62e5856`,
+`12c869ea5`, `2cce85db6`, `ac3889709`, `9894cccea`, `7e2e6863d`,
+`ea5500065`, `a63ca89f1`, `8f812a76f`, `cb1d803f3`, `f4bb2a7f1`,
+`e9f49a288`, `869a1023c`, `a04eb5224`, `7ed5130fd`, `c7cee3fc0`,
+`cc0bf24d8`, `cff193448`, `257794a69`. The commits `b66e84ee3`,
+`08fc34c51`, `68991787a` and `aaaaf18c8` change
+`server/tool-schema-profile.ts`, which belongs to the tool budget. The
+commits `e60bfef8a` and `09a4d73cb` change other parts of
+`server/drivers/turn-mcp.ts`.
+
+**The mount order** (`eb4538713`, issue #4119). At `96ff84455` the order
+was `agents`, `composio`, the own-apps server, `browser`, `data`, `email`,
+`device`, `computer`, then the person's servers. A person had a dedicated
+server (a Gitea server in the issue), but the model chose `composio_*`
+tools, because the engine lists the tools in mount order. When a provider
+refused a long tool list and the turn tried again with a budget, the
+connector pack also took the rest of the budget first. Now, in
+`turnStdioMcpServers`:
+
+1. The built-in servers mount first: `agents`, `browser`, `data`, `email`,
+   `device`, `computer` (`server/drivers/turn-mcp.ts:33-39`).
+2. The person's servers mount next (`:43-55`).
+3. `composio` and `own_apps` mount last, "the fallback when no dedicated
+   server covers a call" (`:56-58`).
+4. A person's server named `composio` or `own_apps` is skipped only when
+   the turn has that bridge (`:44-46`). This is the rule of `96ff84455`.
+   `eb4538713` skipped the two names always, and `97da560c9` put the old
+   rule back.
+
+The test gives a budget of the agents tools plus 3. `browser`, `data` and
+the person's server `notes` get 1 tool each, and `composio` gets 0
+(`server/drivers/turn-mcp.test.ts:147-153`). The Claude driver has its own
+mount code, and it still mounts the bridge (`server/drivers/claude.ts:960`)
+before the person's servers (`:1005-1009`).
+
+**The connector gate** (`3529752e9`). A bot page names connector tools in
+`show_html` `uses`, one by one, as `"gmail:GMAIL_FETCH_EMAILS"` or
+`"mcp:<server>:<tool>"`. It can name at most 8 apps or servers and 24 tools
+(`packages/phone-protocol/src/app.ts:44-46`). The page calls
+`<app>/connectors/call` and `<app>/connectors/list`. The chat apps research
+has the page side ([`chat-apps-and-tables.md`](chat-apps-and-tables.md)
+section 3.10). The comment of the gate gives its rule: "such a call is
+never allowed more than the bot's own turn would be"
+(`server/connector-gate.ts:1-7`). A call of a connected app goes through
+these steps:
+
+1. The route refuses a viewer who cannot chat with or edit the bot, a room,
+   and a confined conversation: the conversation of a guest or of a
+   read-and-draft run (`server/routes/chat-apps.ts:125-128`, `:145-152`).
+2. The tool must be declared by its exact name (`server/connector-gate.ts:329-332`).
+   The arguments are one object of at most 64 KiB (`:333-335`).
+3. Two rate limits apply: 30 calls each minute for each page, and 60 each
+   minute for each bot and app (`:338-341`, `app.ts:53-54`). One limit of
+   60 s holds for the checks and for the call (`:342-350`).
+4. The grant check is the check of the relay: apps on for the bot, a
+   configured mode, the bot's tool selection, the managed policy,
+   `connectorTools` and `connectorScopes` (`:211-222`). The server chooses
+   the installation: the shared one, or on a Team Cloud the person's own
+   for an app with the scope `person`
+   (`server/host/connector-gate-host.ts:25-46`).
+5. The server chooses the account: one that the bot may use, else the
+   newest active one (`server/connector-gate.ts:253-256`). The page never
+   names an account.
+6. A tool that the Composio listing marks read-only runs at once (`:257`).
+   Any other tool needs Full access, then the send rule of the bot for a
+   send by name, then a click in the page in the last moments (`:197-206`,
+   `:258-262`). The host bridge sets the click as `engaged` and drops a
+   value that the page sends. The server reads it from the request body
+   (`server/routes/bot-page-rpc.ts:106`).
+7. The server reads the bot again just before the call (`:264-265`). It
+   sends a change one time only. Only a read is sent again on a fresh
+   session (`:272-274`).
+8. The answer is cut to 512 KiB (`:129-154`, `app.ts:50`). Each call writes
+   one log line and one decision row with `source: "connector-scope"` and
+   `rule: "outside-turn:<app>"`, and never its arguments (`:179-194`).
+
+The gate shows no card. A call that a turn would ask about is refused with
+its reason (`:6-7`). The gate has no file upload and no "Send on your
+behalf?" card.
 
 ## 2. Files read completely
 
@@ -328,7 +450,8 @@ feature):
    "Composio project API keys start with ak_". A key that Composio refuses
    gives a 400, and nothing is saved (`server/composio-session.ts:195-197`,
    `server/routes/config.ts:405-416`). A blank key clears `apiKey` and
-   `sessionId`.
+   `sessionId`. The saved key loses the white space around it
+   (`238f2c67e:server/config.ts:40`, `:345`) (changed in v0.1.184).
 5. **The broker token on the desktop.** When the person has no own key, the
    Electron main process registers the installation with the broker
    (`electron/managed-composio.mjs:57-120`):
@@ -570,14 +693,21 @@ feature):
      (`server/composio.ts:224-241`, `server/connector-advertisement.ts:6-13`).
    - A bot with no grants causes no read of the slugs
      (`server/composio-service-slugs.test.ts:152-156`).
-6. **The order of servers** of a turn: `agents`, `composio`, the own-apps
-   server, `browser`, `data`, `email`, `device`, `computer`, then the
-   person's own servers. A name clash keeps the built-in
-   (`server/drivers/turn-mcp.ts:31-42`). The bridge always stays a stdio
-   process, also for engines that take URL servers (`:87-107`).
+6. **The order of servers** of a turn on the ACP family and the Muse Code
+   path: `agents`, `browser`, `data`, `email`, `device`, `computer`, then
+   the person's own servers, then `composio` and the own-apps server last
+   (`238f2c67e:server/drivers/turn-mcp.ts:33-58`) (changed in v0.1.187). At
+   `96ff84455` the bridge came second, after `agents`. A name clash keeps
+   the built-in (`server/drivers/turn-mcp.ts:31-42`). The Claude driver
+   still mounts the bridge before the person's servers
+   (`238f2c67e:server/drivers/claude.ts:960`, `:1005-1009`). The bridge
+   always stays a stdio process, also for engines that take URL servers
+   (`:87-107`).
 7. **The tool budget.** The bridge is one of the proxies that read their own
    share from `OMB_TOOL_LIMIT` (`server/drivers/turn-mcp.ts:65-79`). The
-   budget itself is in `agent-tools.md`.
+   budget itself is in `agent-tools.md`. The bridge also fits its list into
+   a share of a byte budget for the whole session, `OMB_TOOL_LIST_SHARE`
+   (`238f2c67e:server/connector-proxy.ts:270-274`) (changed in v0.1.184).
 8. **Errors.**
    - A room (group) turn catches an error of `appsIntegrations`. It appends
      "connected apps are unavailable — <error>" and does not start the turn
@@ -614,7 +744,8 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
       v0.1.177.
    4. Then, in order: the grants filter, two new parameters (`auth_config_id`
       and `find`) on `COMPOSIO_MANAGE_CONNECTIONS`, the named app tools, the
-      schema profile and the tool-count cap (`:238-273`).
+      schema profile, the tool-count cap (`:238-273`) and the session share
+      (`238f2c67e:server/connector-proxy.ts:273`) (changed in v0.1.184).
 4. **The grants filter** (`server/connector-advertisement.ts:96-111`):
    - `COMPOSIO_MANAGE_CONNECTIONS` is always listed, so a bot with no grants
      can still ask for a sign-in.
@@ -818,7 +949,7 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    | `gmail.search_emails` | `GMAIL_FETCH_EMAILS` | `user_id: "me"`, `max_results` 10, at most 50, no payload |
    | `gmail.read_email` | `GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID` | `format: "full"` |
    | `gmail.read_email_thread` | `GMAIL_FETCH_MESSAGE_BY_THREAD_ID` | |
-   | `gmail.create_draft` | `GMAIL_CREATE_EMAIL_DRAFT` | first address is `recipient_email`, the rest `extra_recipients` |
+   | `gmail.create_draft` | `GMAIL_CREATE_EMAIL_DRAFT` | first address is `recipient_email`, the rest `extra_recipients`. Needs only `to` and `body`. A reply gives `thread_id` and no subject (`238f2c67e:server/connector-app-tools.ts:79`, `:86-92`) (changed in v0.1.187) |
    | `gmail.list_drafts` | `GMAIL_LIST_DRAFTS` | 20, at most 100 |
    | `gmail.read_draft` | `GMAIL_GET_DRAFT` | |
    | `gmail.update_draft` | `GMAIL_UPDATE_DRAFT` | "Never create a replacement if this fails." |
@@ -849,11 +980,17 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    at 20 and halves down to 5 (`:466-470`). An answer of an unknown shape is
    an error, never an empty list (`:3-4`). With several accounts, Composio
    refuses a read that names none, so one read pins one account for all its
-   pages (`:424-428`, `:472-473`).
+   pages (`:424-428`, `:472-473`). A mail header also keeps `unread` when the
+   app says it (`238f2c67e:server/connected-reads.ts:44-45`, `:263-266`,
+   `:349`) (changed in v0.1.187).
 
 ### 3.9 The relay: the check of each call
 
 `POST /api/internal/connectors/mcp` (`server/index.ts:14144-14314`). The
+relay is no longer the only caller of these checks. The connector gate of a
+bot page runs the same grant checks outside a turn
+(`238f2c67e:server/connector-gate.ts:211-222`) (changed in v0.1.184). The
+section "Changes up to `238f2c67e` (v0.1.187)" describes it. The relay
 checks run in this order:
 
 1. The capability is of kind `connectors`, and its ids match the query
@@ -916,8 +1053,11 @@ checks run in this order:
       (`server/composio-files.ts:49-71`).
     - The bytes go only over HTTPS to `*.composio.dev`, AWS S3 or Cloudflare
       R2 hosts, with no user, password or port (`shared/composio-storage.ts:7-26`).
-11. **Sends.** `outboundCallsIn` finds the send tools. `outboundHold.hold`
-    decides between no card and the card (`server/index.ts:14224-14263`):
+11. **Sends.** `outboundCallsIn` finds the send tools. The name rule also
+    reads the flat ACP form `mcp_<server>_<tool>`
+    (`238f2c67e:packages/phone-protocol/src/outbound.ts:70-78`) (changed in
+    v0.1.186). `outboundHold.hold` decides between no card and the card
+    (`server/index.ts:14224-14263`):
     - `fullAccess` is true when the turn's level is "full", also a room
       turn at a Chief's level (`:14237-14240`).
     - at Full access, a bot with no send rule of its own sends with no card
@@ -983,7 +1123,10 @@ does not hold an Email app send at Full access.
    - The list comes from `GET /api/connectors/tools`, cached 60 s in the
      client (`:207-231`). The server hides the meta tools and
      `*_MANAGE_CONNECTIONS` and `*_WAIT_FOR_CONNECTIONS`, and cuts a
-     description to 240 characters (`server/composio.ts:608-622`).
+     description to 240 characters (`server/composio.ts:608-622`). An entry
+     has `readOnly: true` when the tool's annotations say `readOnlyHint` and
+     not `destructiveHint` (`238f2c67e:server/composio.ts:623-626`) (changed
+     in v0.1.184).
    - "All tools" stores `{tools: "*"}`. A list stores the names. Unticking the
      last tool removes the app from the record, which means no tools for it
      (`:292-310`).
@@ -1176,7 +1319,10 @@ default `https://backend.composio.dev/api/v3.1`), `OMB_COMPOSIO_TOOLKITS_API`,
   {slug, label, description, status: "required" | "authorizing" |
   "connected" | "failed", resumeKey, alias?, resumed?, stopped?, dismissed?,
   superseded?, error?, source?}` (`server/host/connector-cards.ts:76-82`,
-  `src/components/ConnectorCard.tsx:23-37`).
+  `src/components/ConnectorCard.tsx:23-37`). `source` is `"composio"`,
+  `"mcp"` or `"github"`, and a `"github"` card on a Team Cloud also has
+  `person` (`238f2c67e:packages/phone-protocol/src/connector-card.ts:2-9`)
+  (changed in v0.1.181).
 - The card request answer: `{messageIds, authConfigNote?, connectedNote?,
   nothingToSignIn?}` or `{error}` (`server/host/connector-cards.ts:24`).
 - The send card: `kind: "options"`, `card.title: "Send on your behalf?"`,
@@ -1186,6 +1332,9 @@ default `https://backend.composio.dev/api/v3.1`), `OMB_COMPOSIO_TOOLKITS_API`,
   "card-shown"`, `source: "connector-scope" | "outbound"`, `rule`
   (`connectorTools.<app>`, `scope:<app>:<reason>`, `full-access`, `allow`)
   (`server/index.ts:14157-14250`, `server/outbound-hold.ts:73-76`, `:113`).
+  A call of the connector gate has the rule `outside-turn:<app>` or
+  `outside-turn:mcp:<server>` (`238f2c67e:server/connector-gate.ts:191`)
+  (changed in v0.1.184).
 
 ### 4.5 Routes
 
@@ -1268,7 +1417,10 @@ Broker routes that the local server calls: `POST /v1/installations`,
 
 The card shows in a bot chat, in a group chat with the face of the bot that
 asked, and in the inbox (`src/components/ChatView.tsx:670`,
-`src/components/GroupView.tsx:250`, `src/components/inbox/InboxAnswer.tsx:59`).
+`src/components/GroupView.tsx:250`, `src/components/inbox/InboxAnswer.tsx:59`). A
+card with `source: "github"` shows the GitHub sign-in card in its place
+(`238f2c67e:src/components/ConnectorCard.tsx:24-26`) (changed in v0.1.181).
+That card is in [`github-sign-in.md`](github-sign-in.md).
 
 | State | What it shows |
 |---|---|
@@ -1586,3 +1738,19 @@ reference has here come after the list.
 - Whether the per-bot `toolScope` design
   (`docs/superpowers/specs/2026-09-30-per-bot-tool-scoping-design.md`)
   shipped as written. It is the border of the tool budget.
+- From the update to v0.1.187:
+  - Whether the Composio listing of each app marks its reads with
+    `readOnlyHint`. The connector gate runs a tool with no click only when
+    it does (`238f2c67e:server/connector-gate.ts:257`).
+  - The server takes the click of a page from the request
+    (`238f2c67e:server/routes/bot-page-rpc.ts:106`). A direct HTTP call by
+    a person with the "chat" level was not tested.
+  - Whether a check on the permission path trusts the server name
+    `composio` or `own_apps`. With no bridge, a person's server of that name
+    now mounts (`238f2c67e:server/drivers/turn-mcp.ts:44-46`), and the name
+    rule reads its tools as Composio tools
+    (`238f2c67e:packages/phone-protocol/src/outbound.ts:69`, `:71-72`).
+  - `gmail.update_draft` still lists `subject` as required
+    (`238f2c67e:server/connector-app-tools.ts:124`), but its text says to
+    keep the subject only when the draft has one (`:119`). The effect on a
+    reply draft with no subject was not tested.

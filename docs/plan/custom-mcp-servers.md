@@ -5,9 +5,13 @@ The proposals from the research file
 (batch 7, reference commit `96ff84455`). Updated on 2026-11-28 to the
 reference commit `e1cc6a290` (after the release v0.1.186): each proposal
 that a change of the reference affects has a line "Update (`e1cc6a290`)",
-and the new proposals are P755 to P764. The line numbers of a Source are at
-`96ff84455`, and the line at `e1cc6a290` follows in brackets where it
-moved. The steps, the pull requests and the order are in
+and the new proposals are P755 to P764. Updated on 2026-11-30 to the
+reference commit `238f2c67e` (the version commit of v0.1.187, which has no
+tag and no release): each proposal that a change affects has a line "Update
+(`238f2c67e`)", and the new proposals are P884 to P888. The line numbers of a
+Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
+where it moved. The `server/mcp-health.ts` lines are the same at
+`e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
 [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -82,6 +86,11 @@ the reference project.
   - Update (`e1cc6a290`): the problem is still in the reference. These
     files did not change. A related fix came in v0.1.184: a header value
     is trimmed, and a value that cannot be sent is refused on save (P758).
+  - Update (`238f2c67e`): the problem grows. After v0.1.186 a sign-in asks
+    for a client secret when the server allows no public client, and the
+    token store keeps that secret in clear text with the tokens
+    (`server/mcp-oauth.ts:556`, `:813`; research, change 18). P884 follows
+    this, so the store of P232 holds more client secrets.
 - **P233 (decision, steps 4 and 16). The MCP call timeout is a capability of
   the driver.** Each driver states if it takes a deadline for each MCP call.
   The remote proxy has a deadline for `tools/call`. A timeout sends
@@ -104,6 +113,16 @@ the reference project.
     `server/drivers/chat-mcp-tools.ts:275-289`.
   - Update (`e1cc6a290`): the problem is still in the reference. Only
     the line numbers moved.
+  - Update (`238f2c67e`): one part is now in the reference. After v0.1.186
+    the chat driver sends `notifications/cancelled` when its time limit
+    ends, then it stops the server. It never cancels `initialize`
+    (`server/drivers/chat-mcp-tools.ts:287-294`; research, changes 19 and
+    20). So "a timeout sends `notifications/cancelled`" follows the
+    reference now, and P885 has its rules. The other two parts stay better
+    than the reference: only the chat driver reads the setting
+    (`server/drivers/openai-chat.ts:613`), and the proxy sets no deadline
+    for `tools/call` outside directory mode
+    (`server/mcp-remote-proxy.ts:342`).
 - **P234 (plan, step 16). Split step 16 into pull requests.** Each one has 200
   lines or fewer and builds alone: the spec types, the name rule and the
   limits (`bot-protocol`); the tool scope parse and match (`bot-protocol`);
@@ -161,6 +180,10 @@ the reference project.
       (`server/drivers/antigravity-acp.ts:786-797`).
 
     P759 and P763 propose capabilities for two of them.
+  - Update (`238f2c67e`): no new key by driver kind. The schema profile by
+    driver kind is at `server/drivers/turn-mcp.ts:120-124`. The mount
+    order of the connected-apps bridges now differs from driver to driver,
+    in the code of each driver, with no flag (P887).
 - **P238 (plan, steps 9 and 16). The person's own Codex servers do not reach
   the bots.** A bot gets only the servers of our stored list. Link this to the
   proposal of `changelog.md` section 7.
@@ -213,6 +236,12 @@ the reference project.
       for 120 s, three times, before it is off. During that time it stays
       in the turns of each bot. The two shared slots are still in the
       reference (`server/mcp-health.ts:21`).
+  - Update (`238f2c67e`): the reason for P240 stays. Two changes after
+    v0.1.186 touch it. The chat driver keeps the short reason of a server
+    that did not start for the person and the model, and puts the start
+    phase on its log line (research, change 21; P886). ACP engines and Muse
+    Code mount the person's servers before the connected-apps bridges
+    (research, change 22; P887). `server/mcp-health.ts` did not change.
 - **P241 (plan, step 16). Keep the "off" state of a URL server on disk.** A
   URL that is not an MCP endpoint stays off after a restart until a check
   proves it.
@@ -248,6 +277,10 @@ the reference project.
     what a failed start of a sign-in does on the Sign in card, and it reads
     one more discovery field. The sign-in pull request must choose these
     rules too: P760 and P761.
+  - Update (`238f2c67e`): still a gap. After v0.1.186 the registration
+    asks for a client secret when the server allows no public client
+    (`server/mcp-oauth.ts:150-154`, `:556`). The sign-in pull request
+    takes this rule too: P884.
 - **P245 (gap, with P244). Stop cancels a sign-in.** A Sign in card does not
   open an address after the flow ended.
   - Why: in the reference, a sign-in can finish after Stop. The card keeps an
@@ -461,3 +494,132 @@ The main session gives these proposals their P-numbers. Each Source is at
   - Why: better than the reference. The person knows why the bot lost the
     tools.
   - Source: `server/mcp-health.ts:57-59`, `:96-101`.
+
+## Proposals from the update to `238f2c67e` (v0.1.187)
+
+The main session gives these proposals their P-numbers. Each Source is at
+`238f2c67e`. "Change n" is a row of the section "Changes up to
+`238f2c67e` (v0.1.187)" of the research file. No release has these
+changes yet.
+
+- **P884 (plan, with P244, the gap after step 16). The sign-in registers a
+  confidential client when the server allows no public client.** The
+  registration asks to be public when the server lists no
+  `token_endpoint_auth_methods_supported`, or lists `none`. Else it asks
+  for `client_secret_basic`, or for `client_secret_post` when the list has
+  only that. A client secret in the answer goes to the token store with
+  its method, and each refresh sends it. An answer with no secret gives a
+  public client.
+  - Why: follows the reference (after v0.1.186, change 18). Before, the
+    reference always asked to be public. A server that accepts only a
+    client secret took the registration and the consent, then refused the
+    code exchange, and the sign-in ended at "Needs sign-in".
+  - Source: `server/mcp-oauth.ts:141-154`, `:556`, `:571-574`, `:813-814`;
+    `server/mcp-oauth-discovery.ts:209`, `:220`; tests
+    `server/mcp-oauth.test.ts:357-377`.
+  - Option, a judgment call: when the list has none of the three methods
+    that we support (for example only `private_key_jwt`), the reference
+    still asks for `client_secret_basic` (`server/mcp-oauth.ts:145-147`,
+    `:153`). We can end the start with a typed final failure that names
+    the methods of the server, as P761 does for `no-registration`. No
+    release problem names this.
+  - Note: the secret is a key, so it goes to the store of P232, not to a
+    clear-text file.
+- **P885 (plan, step 16, the stdio client and the URL client pull requests,
+  with P233). The cancel rules of an MCP request.** Stop and the time limit
+  of a request send `notifications/cancelled` for that request, then the
+  call ends. A close of the client cancels each pending request before it
+  stops the server. Nothing cancels `initialize`. No cancel goes for a
+  request whose write failed or did not start. A stop that is not
+  confirmed makes the outcome uncertain only when a `tools/call` was
+  pending.
+  - Why: follows the reference (after v0.1.186, changes 19 and 20). The
+    code comment says: "MCP cancellation excludes initialize, including
+    when its wait times out or the transport closes." Before, a timeout
+    sent no cancel, so a remote server kept the work running after its
+    proxy stopped.
+  - Source: `server/drivers/chat-mcp-tools.ts:206-229`, `:287-294`,
+    `:301-307`; `server/mcp-http.ts:261-264`; tests
+    `server/drivers/chat-mcp-tools.test.ts:495-509`, `:798`, `:806-820`,
+    `server/mcp-http.test.ts:14-32`.
+  - What it changes: the cancel part of P233 follows the reference now.
+    P233 keeps the deadline as a driver capability and the `tools/call`
+    deadline of the proxy.
+  - Option, a judgment call: the reference writes the cancel and stops the
+    process tree at once (`:294`, `:313`). Our client can wait until the
+    cancel frame is written, with a short limit, before the stop. Nothing
+    shows that a server needs this, and no release problem names it.
+- **P886 (plan, step 16, with P240). A server that does not start: one short
+  reason for the person and the model, the start phase in the log.** The
+  start error is a typed refusal with a short reason. The person and the
+  model see the reason in one line. The log event of the skip has the
+  start phase as fields: the method, the request id, the start budget, the
+  budget of the request, the state of the pipe write, if a matching answer
+  came, the time used and the result of the stop. The phase holds no text
+  of the server and no key. A start call with no time left fails before it
+  writes.
+  - Why: follows the reference (after v0.1.186, change 21). The commit
+    `9f9a8cf95` says: "A server that fails to start is still named in one
+    plain line to the person and the model, with the reason it gave
+    before. The method, request id, budgets, pipe and cleanup state go to
+    the server log". `0888baa43` first put the phase in the text of the
+    person, and the next two commits took it back on the same day. No
+    secret in a log is our rule in `AGENTS.md`.
+  - Source: `server/drivers/chat-mcp-tools.ts:160-161`, `:279`,
+    `:309-319`, `:323-325`, `:408-410`, `:687-692`, `:777-779`; tests
+    `server/drivers/chat-mcp-tools.test.ts:495-509`, `:829-845`.
+- **P887 (decision, step 16, with P237 and P240). One mount order on each
+  engine: the person's servers before the connected-apps bridges.** One
+  function in `bot-engine` makes the ordered list of a turn's MCP servers
+  for each driver: our own required servers, the other built-ins, the
+  person's servers, then the connected-apps bridges. A driver changes only
+  the form of the list (a config file, arguments, an ACP list), never the
+  order. The tool budget of P763 shares in the same order.
+  - **Problem in the reference:** the model picked a `composio_*` tool for
+    a call that the person's own server covers, and the tool budget gave
+    its remainder to the bridge first (commit `eb4538713`, issue #4119;
+    `server/tool-count-limit.ts:39-53`). The fix is only in
+    `turnStdioMcpServers`, which the ACP engines and Muse Code use
+    (`server/drivers/turn-mcp.ts:40-58`). Claude Code, Codex, Pi and the
+    chat driver still mount the bridges first
+    (`server/drivers/claude.ts:958-962`, `server/drivers/codex.ts:484-485`,
+    `server/drivers/pi-mcp-servers.ts:16`,
+    `server/drivers/chat-mcp-tools.ts:584-585`).
+    - The budget part: Claude Code, Codex and Pi share no tool budget (a
+      search for `shareToolBudget` and `TOOL_LIMIT_ENV` in their drivers
+      finds nothing). So it stays open only in the chat driver, which gives
+      the built-ins, the bridges included, their room before the person's
+      servers (`server/drivers/chat-mcp-tools.ts:705-719`). The release
+      problem: "The size of the tool list of one turn" (v0.1.120: "41 of
+      its 49 tools were being skipped"; v0.1.182; v0.1.184).
+    - The order part, for Claude Code, Codex and Pi: only the commit
+      message says that the order changes which tool the model picks. So
+      that part is a judgment call.
+  - Why: better than the reference. One function sets the order, so no
+    engine keeps the old order.
+  - Source: as in the problem line; tests
+    `server/drivers/turn-mcp.test.ts:141-153`.
+- **P888 (plan, step 16, the name rule in `bot-protocol`). Each name of our
+  own servers is reserved.** The reserved names come from the one list of
+  our own servers, the connected-apps bridges included. So a new built-in
+  is reserved when it is added. The stored list refuses such a name with a
+  typed refusal. A stored entry with a reserved name is skipped with one
+  notice, as the reference does for each bad entry
+  (`server/config.ts:1216-1219`).
+  - **Problem in the reference:** `composio` is reserved, but `own_apps`
+    is not (`shared/mcp-name.ts:2-15`), so a person can save a server named
+    `own_apps` in `config.json`. Two other sources fill the servers of a
+    turn (`server/index.ts:7791-7792`), and this update did not check
+    their names. Each engine then treats it in a different way. The ACP
+    engines, Muse Code and Claude Code leave it out with no word when the
+    own-apps bridge is in the turn. Codex mounts both. Pi replaces the
+    bridge with it (`server/drivers/turn-mcp.ts:44-46`,
+    `server/drivers/claude.ts:1006`, `server/drivers/codex.ts:485`,
+    `:501`, `server/drivers/pi-mcp-servers.ts:16`, `:38`; derived, not
+    run). No theme of `changelog.md` section 5 names it, so this is a
+    judgment call.
+  - Why: better than the reference. A person's server is never dropped or
+    swapped with no word.
+  - Source: `shared/mcp-name.ts:2-15`; `server/mcp-registry.ts:319-324`,
+    `:431-433`; `shared/own-apps.ts` (from
+    `packages/phone-protocol/src/own-apps.ts:3`).
