@@ -15,6 +15,11 @@ this file. All paths below are in the reference project.
   lines are at `e1cc6a290`. The other lines of a proposal are at
   `eee23ebbe`. The new proposals are P794 to P797. The main session gives
   them their P-numbers.
+- **Update of 2026-11-29:** the research file was corrected for the
+  reference at `238f2c67e` (the version commit of v0.1.187, which has no
+  tag and no release). Each proposal that the changes touch has an "Update
+  (v0.1.187)" line. Its lines are at `238f2c67e`. The new proposals are
+  P818 and P819.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -66,6 +71,11 @@ this file. All paths below are in the reference project.
     since `c47a9d772` (after the tag) the ancestor refusal applies only to
     a reply of `resume` (`server/runtime/runtime.ts:238-243`). So the enum
     value carries the reply, for example `Ancestor { reply }`. See P795.
+  - Update (v0.1.187): the regular expressions are at
+    `server/runtime-coordinator.ts:342-345`. The crossed-wait refusal is
+    still free text, and it now has two texts
+    (`server/runtime-coordinator.ts:149-154`). So the enum value carries
+    the place of the request that waits. See P818.
 - **P166 (step 13). Stop follows the code.** Stop cancels the running
   children too, and our contract says so. One hand-off can also be stopped
   alone.
@@ -92,6 +102,10 @@ this file. All paths below are in the reference project.
   - Source: `server/runtime/runtime.ts:157` (all rows at the start),
     `:429-431` (all rows of a thread); `server/runtime-coordinator.ts:717`
     (`all({openSince})`).
+  - Update (v0.1.187): `all({openSince})` is at
+    `server/runtime-coordinator.ts:750`. The crossed-wait check is one
+    more read of all open rows, on each direct hand-off (`:781`,
+    `:736-738`). See P819.
 - **P169 (step 13). The pace of the tick counts only rows that can start,
   and a tick that fails waits longer.** In the reference three cases keep
   the pace at "busy" (4 ticks each second) for ever: a queued row that
@@ -191,6 +205,13 @@ this file. All paths below are in the reference project.
     refuses a `poll` ask back to the bot that delegated
     (`server/runtime-coordinator.ts:322-323`, `:775-782`), so through the
     tools the new path is mostly a one-way notice. The contract was not changed (`docs/runtime-contract.md:36`).
+  - Update (v0.1.187): the reply is computed at
+    `server/runtime-coordinator.ts:310-311`, and the crossed check is at
+    `:325-326` and `:777-791`. The crossed check now applies to one
+    conversation (commit `16eabc3ac`). A `poll` ask back to the bot that
+    delegated is still refused, with the new "in this conversation" text
+    (`:149-151`). So the function of this proposal gets the two addresses,
+    not only the two bots. See P818.
   - Judgment call: no theme of section 5 names this. The reference fixed
     it as issue #6539, after v0.1.186.
 - **P796 (step 13, with P171). The shell builds every port before the
@@ -258,3 +279,63 @@ this file. All paths below are in the reference project.
   never pruned. A test keeps one for 40 days
   (`server/runtime/types.ts:366-368`; `server/runtime/runtime.ts:859-861`;
   `server/runtime-coordinator.test.ts:1854`).
+
+## New proposals from v0.1.187 (P818 and P819)
+
+No commit of this range is in a release. The lines are at `238f2c67e`.
+
+- **P818 (step 14, with P165 and P795). Choice: the crossed wait applies to
+  one conversation, and its refusal is typed.** Bot B must not ask bot A
+  for work while A waits on an answer from B. Follow the reference: the
+  check refuses only in two cases. In the first case, the request that
+  waits is held in the conversation that B asks from. In the second case,
+  the new request goes to the conversation where A waits. A request from
+  another conversation of B goes through. Our version: the function of
+  P795 gets the two addresses and returns
+  `CrossedWait { request, place }`, where `place` is `Here` or `There`.
+  The coordinator builds the text for the model from the stored request
+  and this value.
+  - **Problem in the reference:** until commit `16eabc3ac` the check
+    matched the two bots, in all their conversations. A bot that waited on
+    a teammate blocked each request from that teammate, also from a chat
+    of another person. The fix needed three commits: the scope
+    (`16eabc3ac`), a text for the "here" case (`e910fe3eb`), and the
+    order when two requests match (`35f3b0755`). The refusal is still
+    free text, with five wordings in one expression
+    (`server/runtime-coordinator.ts:149-154`).
+  - Follow the reference in: the conditions of a candidate (the same two
+    bots, a reply that is not `none`, not room work, a parent that is
+    still open; `server/runtime-coordinator.ts:782`, `:785-786`), the two
+    cases (`:783-784`), a "here" match before a "there" match
+    (`:787-790`), and no check for a thread of the bot's own, for
+    `mode: "notify"` and for room work (`:325`). The text does not repeat
+    the words of the request that waits, because that request can come
+    from a private chat of another person (`:145-148`).
+  - Options:
+    - a. Follow the reference: the check for two bots in one
+      conversation.
+    - b. Option a, and the typed value `CrossedWait { request, place }`.
+      One function with P795.
+    - c. Option b, and a check of the full wait graph: follow the open
+      `resume` requests from the target, and refuse when the path comes
+      back to the conversation that asks. This also finds a circle of
+      three bots.
+  - Judgment call: the reference has no test with three bots
+    (`server/runtime-coordinator.test.ts:562-644`), and the research did
+    not verify that such a circle can occur
+    (`../research/features/assignment-runtime.md`, section 9). The tree
+    stall of 4 h ends a circle that the check does not find. The release
+    problem is "two bots no longer wait on each other forever"
+    (v0.1.141).
+  - Tests to port: `server/runtime-coordinator.test.ts:569`, `:581`,
+    `:589`, `:597`, `:612`, `:622`, `:633`;
+    `server/crossed-handoffs.e2e.test.ts:16`.
+- **P819 (step 14, with P168). Plan: the crossed-wait check reads an
+  index, not all open rows.** The store gets a read of the open requests
+  by the pair (assignee bot, requester bot). The check of P818 uses it.
+  - **Problem in the reference:** `waitingOn` reads all open rows on each
+    direct hand-off, and it reads the parent of each candidate one at a
+    time (`server/runtime-coordinator.ts:781`, `:785`, `:736-738`). This
+    is the fourth full read of P168.
+  - Why: a known problem of the reference ("the server could use all its
+    CPU re-checking the queue", v0.1.149).

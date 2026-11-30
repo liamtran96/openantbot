@@ -11,6 +11,13 @@ citations in that section and in each corrected statement are at
 `e1cc6a290`. All other parts and citations were read at `eee23ebbe`, and
 their line numbers can be old.
 
+**Update of 2026-11-29.** This file is correct for the changes in the
+section "Changes up to `238f2c67e` (v0.1.187)" at commit `238f2c67e`
+(2026-11-29, the version commit of v0.1.187). v0.1.187 has no tag and no
+release. The newest release is v0.1.186. The citations in that section, and
+each citation with "at `238f2c67e`", are at `238f2c67e`. A statement that
+this update corrected has the note "(changed in v0.1.187)".
+
 Rows of [`../reference-features.md`](../reference-features.md), group 3:
 `runtime-contract.md`; "Limits of the runtime: depth 4, 24 requests for each
 root, a 24-hour queue"; "Recovery after a restart: a cut turn of a teammate
@@ -158,7 +165,11 @@ input of a tool from the driver event `request.opened`, not from
    back to the bot that delegated still meets the crossed-wait check:
    `waitingOn` finds the open request of the ancestor and throws the
    `crossed()` text (`:322-323`, `:775-782`). Only `mode: "notify"` skips
-   that check (`:322`).
+   that check (`:322`). This `poll` ask is still refused at `238f2c67e`,
+   but `waitingOn` now matches a conversation, not the two bots, and the
+   refusal has a new text (`server/runtime-coordinator.ts:325-326`,
+   `:777-791`, `:149-151` at `238f2c67e`) (changed in v0.1.187). See "The
+   crossed wait is for one conversation".
 4. The refusal text did not change: "Cannot assign work back to an
    ancestor; results return automatically" (`runtime.ts:242`).
 5. The contract still says that Enqueue refuses work back to an ancestor,
@@ -179,6 +190,115 @@ input of a tool from the driver event `request.opened`, not from
    `run()` uses `handoffQuestion` (`:724`).
 3. The runtime itself did not change. The question that it parks is still
    clipped to 12,000 characters (`server/runtime/runtime.ts:606`).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+One reader read the commits from `e1cc6a290` to `238f2c67e` that change a
+file that this document cites, and read `server/runtime-coordinator.ts`
+(812 lines) completely. Paths are in the reference project, and the lines
+are at `238f2c67e`. No commit of this range is in a release, so the Tag
+column says "after v0.1.186". The runtime module did not change:
+`git diff e1cc6a290 238f2c67e -- server/runtime docs/runtime-contract.md
+server/coordinator.ts server/routes/jobs.ts server/job-view.ts
+server/handoff-ticks.ts` is empty. Only the coordinator changed.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The crossed-wait check applies to a conversation, not to the two bots. A bot can ask a teammate from another conversation while that teammate waits on it | `16eabc3ac` | after v0.1.186 | `server/runtime-coordinator.ts:145-148`, `:325-326`, `:777-791`; tests `server/runtime-coordinator.test.ts:569`, `:597`, `:612`; `server/crossed-handoffs.e2e.test.ts:16` | 3.4, 3.11, "The ancestor rule" |
+| The refusal has its own text when the request that waits is held in the conversation that the bot asks from | `e910fe3eb` | after v0.1.186 | `server/runtime-coordinator.ts:149-154`, `:326`, `:783`; test `server/runtime-coordinator.test.ts:581` | 3.4, 4.6 |
+| When two requests match, the one held in the conversation that the bot asks from is named first | `35f3b0755` | after v0.1.186 | `server/runtime-coordinator.ts:780`, `:787-790`; test `server/runtime-coordinator.test.ts:589` | 3.4 |
+| Lines of `server/runtime-coordinator.ts` moved by 3 after line 148 and by 7 after `waitingOn` | `16eabc3ac`, `e910fe3eb`, `35f3b0755` | after v0.1.186 | `server/runtime-coordinator.ts:171`, `:191`, `:310-313`, `:316-318`, `:342-345`, `:507-519`, `:727`, `:750` | 3.4, 3.6, 3.8, 8.1 |
+| Lines of `server/index.ts` moved (15,217 to 15,210 lines). No runtime code of the host changed | `197d6e589`, `70b62c8c4`, `ed020447b`, `d781994b3`, `ef128bc16`, `1eeba78a5`, `41d5e8626` | after v0.1.186 | `server/index.ts:1966`, `:1996-2000`, `:3848-3860`, `:3936`, `:4038-4046`, `:4931`, `:5035-5036`, `:9383`, `:9396` | 2.6, 3.5, 3.9, 8.1, 8.2, 9 |
+| `docs/verification/room-coordination.md` got 10 lines about pictures of a hand-off in a room (506 to 516 lines) | `ef128bc16` | after v0.1.186 | `docs/verification/room-coordination.md:174-188`, `:464-466`, `:475-481` | 3.12 (item 9), 9 |
+
+Checked, with no change of the runtime:
+
+- `41d5e8626` keeps the shell for a routine that a bot makes in the
+  follow-up of a person's own wait. A wait record gets the field `setBy`
+  (`server/waits.ts:44`, `:51`, `:209`), and the route passes it from the
+  host, never from the request body (`server/routes/waits.ts:183`, `:256`).
+  This commit does not change `server/runtime-coordinator.ts`. The subject
+  belongs to [`automations.md`](automations.md).
+- `e3fbb218a`, `973fbef87`, `5842b2c23` and `3ebfe3203` change
+  `server/host/brief.ts`. That file is the morning brief of the person (mail
+  rows). It is not the brief of an assignment.
+- `70b62c8c4` shows the skills of a project to an API bot on a Local VM
+  (`server/host/skills-library.ts`, `server/index.ts`).
+- `ef128bc16` gives a receiver in a room the pictures of a hand-off as
+  native input (`server/host/handoff-files.ts:327`). The citation
+  `server/host/handoff-files.ts:299-302` of section 3.13 is still correct.
+- `1eeba78a5` (context after a fold), `ed020447b` (a scheduled turn waits
+  for its Local VM), `4a6da7d49` (a Chief changes shared bots) and
+  `197d6e589`, `c0e06e60e`, `d781994b3` (the VPS computer proxy) change
+  `server/index.ts` only outside the code that this file cites.
+
+### The crossed wait is for one conversation
+
+The crossed wait is the check of the coordinator for two requests: bot B
+must not ask bot A for work while A waits on an answer from B. The release
+v0.1.141 added it ("two bots no longer wait on each other forever").
+
+1. Before: `waitingOn(botId, asker)` matched each open request that the
+   asker gave to the bot, in any conversation. So a bot that waited on a
+   teammate blocked each request from that teammate, from each of its
+   conversations, with "@X is already waiting on you".
+2. Now `waitingOn(bot, asker)` gets two addresses: `source`, where the bot
+   asks from, and `target`, where the new request goes
+   (`server/runtime-coordinator.ts:325`, `:779`).
+3. A stored request is a candidate when all of these are true (`:782`,
+   `:785-786`):
+   - its assignee is the bot that asks, and its requester is the bot that
+     gets the new request.
+   - its reply is not `none`, and it is not room work.
+   - its parent, the turn of the requester, is still open.
+4. A candidate matches in one of two cases:
+   - **here** (`:783`): the candidate is held in the conversation that the
+     bot asks from (`request.assignee.destination.threadId ===
+     bot.threadId`).
+   - **there** (`:784`): the requester waits in the conversation that the
+     new request goes to (`request.requester.threadId === asker.threadId`).
+5. A request from another conversation of the bot, to another conversation
+   of the asker, matches neither case, and it goes through. The comment
+   says: "each conversation answers its own" (`:145-148`).
+6. A "here" match returns at once. A "there" match is kept and returned
+   only when no "here" match exists (`:780`, `:787-790`). Before
+   `35f3b0755`, the first candidate in the row order won, and the refusal
+   could name the wrong request.
+7. The refusal has two texts (`:149-154`):
+   - **here:** "@X is already waiting on you: it handed you a request in
+     this conversation (assignment <id>), and you have not finished it yet.
+     … Answer that request here from what you know; once @X has your
+     answer, you can ask it again."
+   - **there:** the text from before. It says "that has not reached you
+     yet", "you are answering it in another conversation now" or "you have
+     not finished it yet", from the status of the stored request.
+8. The check still does not run for a thread of the bot's own (`own`), for
+   `mode: "notify"` and for room work (`:325`).
+9. A `poll` ask back to the bot that delegated is still refused. The
+   request of the ancestor is held in the conversation that the child asks
+   from, so it is a "here" match, and the child gets the new "in this
+   conversation" text.
+10. The check reads all open rows on each direct hand-off (`:781`,
+    `:736-738`). This did not change.
+11. The contract does not name the crossed wait. `docs/runtime-contract.md`
+    has no change in this range.
+12. Tests at `238f2c67e`, `server/runtime-coordinator.test.ts:562-644`:
+    - `:569`: a request from another conversation goes through, and the two
+      requests complete.
+    - `:581`: a refusal from the conversation that holds the request, with
+      the "here" text. Nothing is written.
+    - `:589`: the "here" request is named when an older request waits in
+      the target thread.
+    - `:597`: a refusal into the conversation that waits, with the "there"
+      text, and the same hand-off passes after the answer.
+    - `:612`: a consultation is refused the same way.
+    - `:622`: the hand-off passes after the person stopped the conversation
+      that waited.
+    - `:633`: a one-way notice, other teammates, rooms and the bot's own
+      requester pass.
+    - End to end: `server/crossed-handoffs.e2e.test.ts:16`. The Chief asks
+      the mail bot from its own chat while the mail bot waits on the Chief.
+      The two children end `completed` (`:59`).
 
 ## 2. Files read completely
 
@@ -287,7 +407,7 @@ code, except where the "Result" column gives a correction.
 | The brief goes into the envelope with `escapeEnvelope` only | `server/runtime/envelope.ts:140`, `:266-268` | Agrees. One reader said "not clipped". `admit` clips it to 12,000 characters (`runtime.ts:224`). Nothing redacts it |
 | `answeredElsewhere` reads `all({openSince})` with no other filter | `server/runtime-coordinator.ts:712-720` | Agrees |
 | The tick timer is 250 ms, 10 s or 1 h, and a kick is ignored while a tick runs or one is near | `server/handoff-ticks.ts:5`, `:44-50` | Agrees |
-| The pace is "busy" while the engines are not read or a parked node waits for its check | `server/index.ts:9386` at `e1cc6a290` | Agrees |
+| The pace is "busy" while the engines are not read or a parked node waits for its check | `server/index.ts:9383` at `238f2c67e` (changed in v0.1.187: the line moved) | Agrees |
 | The partial index `assignments_live` exists | `server/runtime/store.ts:136-140` | Agrees |
 | The contract refusal "no turn" is in the coordinator, not in the runtime | `server/runtime-coordinator.ts:25`, `:268` | Agrees |
 | v0.1.180 changes no file of the runtime | `git diff --stat eee23ebbe 5478065c4 -- server/runtime server/runtime-coordinator.ts server/coordinator.ts docs/runtime-contract.md server/handoff-ticks.ts` is empty | Agrees |
@@ -377,6 +497,11 @@ code, except where the "Result" column gives a correction.
    - a turn with no root: "The requesting turn has no root (no turn)" (`:25`, `:268`).
    - a hand-off limit of the host (pause, plan cap, usage cap) (`server/index.ts:3846`).
    - two bots that wait on each other, `crossed()` (`:137-143`, `:290-291`).
+     The check now applies to a conversation. It refuses only when the
+     request that waits is held in the conversation that the bot asks
+     from, or when the new request goes to the conversation that waits
+     (`server/runtime-coordinator.ts:325-326`, `:777-791` at `238f2c67e`)
+     (changed in v0.1.187).
    - a duplicate sibling, which returns the row that exists (`:281-283`).
 2. `runtime.enqueue` calls `admit` (`server/runtime/runtime.ts:218-272`). The
    checks run in this order:
@@ -412,7 +537,8 @@ code, except where the "Result" column gives a correction.
    `outcome: "duplicate"`, but no code returns it.
 4. The coordinator changes the refusal to text and throws it: a budget
    refusal gets its own wording, and a depth refusal becomes "Room handoff
-   depth limit reached" (`server/runtime-coordinator.ts:339-342` at `e1cc6a290`).
+   depth limit reached" (`server/runtime-coordinator.ts:342-345` at
+   `238f2c67e`) (changed in v0.1.187: the line moved).
 
 ### 3.5 The tick
 
@@ -433,7 +559,7 @@ code, except where the "Result" column gives a correction.
    (section 3.7).
 4. **Turn stall.** A running turn with no activity for `turnStallMs` fails
    with `stalled` (`:332-334`). The clock is monotonic. The product sets 24 h,
-   so the host watchdog (20 minutes, `server/index.ts:4928` at `e1cc6a290`) acts first.
+   so the host watchdog (20 minutes, `server/index.ts:4931` at `238f2c67e` (changed in v0.1.187: the line moved)) acts first.
 5. **Validate.** The host's `validate` runs for each open row. A text fails
    the row with `refused` (`:338-345`).
 6. **Tree stall.** A tree with no progress of its root for 4 h fails as a
@@ -495,8 +621,8 @@ waits in the queue, "parked" while only parked work is open, else "idle"
    4. a `NEEDS INPUT:` line, children only: `needs_input`. Since
       `d184bc6f9` (after the tag v0.1.186), the line is read from the full
       reply before the clip to 12,000 characters, and it comes as the field
-      `question` (`server/runtime-coordinator.ts:97-103`, `:724` at
-      `e1cc6a290`).
+      `question` (`server/runtime-coordinator.ts:97-103`, `:727` at
+      `238f2c67e`) (changed in v0.1.187: the line moved).
    5. an unanswered approval, children with a person origin: `needs_input`
       with "Default: Try again".
    6. not ok: `failed` with `stalled` or `provider_error`.
@@ -602,13 +728,14 @@ Some traffic from a requester to a child does not go through the runtime
 5. **The person stops one hand-off** (new in v0.1.180, merged before
    `eee23ebbe`). `POST /api/threads/:id/job/:assignmentId/stop` calls
    `coordinator.stopHandoff`, which calls `runtime.cancel(id, "stopped")`
-   (`server/routes/jobs.ts:78-90`, `server/runtime-coordinator.ts:504-516` at `e1cc6a290`).
+   (`server/routes/jobs.ts:78-90`, `server/runtime-coordinator.ts:507-519`
+   at `238f2c67e`) (changed in v0.1.187: the line moved).
    The requester hears it and goes on.
 6. **cancel** cascades down the tree, aborts running turns and writes
    `cancelled` with `stopped` (`runtime.ts:668-673`). The requester gets
    the report.
 7. The coordinator remembers for 24 h, in memory, that the person stopped
-   that work (`server/runtime-coordinator.ts:168` at `e1cc6a290`, `:498-516`). A guard keeps
+   that work (`server/runtime-coordinator.ts:171` at `238f2c67e` (changed in v0.1.187: the line moved), `:498-516`). A guard keeps
    a stop that the system made (a restart, a cut) from being recorded as the
    person's stop (`:462-495`).
 
@@ -648,7 +775,7 @@ uncertain, so nothing is done twice …" (`tree.ts:153`).
 Rows are the roots too. A person's cut turn runs again one time
 (`server/runtime-roots.e2e.test.ts:333-361`). The host's `outward` port
 blocks one case: "A person's cut root never reruns after a follow-up in its
-thread" (`server/index.ts:4035-4043` at `e1cc6a290`).
+thread" (`server/index.ts:4038-4046` at `238f2c67e`) (changed in v0.1.187: the line moved).
 
 At shutdown the host closes the runtime before it stops the engines, "so
 what the teardown fails stays cut for the next start" (`:15188-15189`). After
@@ -692,7 +819,10 @@ Four separate things carry this name or do this work:
    refuses only a reply of `resume` (`server/runtime/runtime.ts:238-243` at
    `e1cc6a290`).
 3. **The crossed wait** in the coordinator: two bots that wait on each other
-   (`server/runtime-coordinator.ts:137-143`).
+   (`server/runtime-coordinator.ts:137-143`). The guard now applies to one
+   conversation: a request from another conversation of the bot goes
+   through (`server/runtime-coordinator.ts:145-154`, `:777-791` at
+   `238f2c67e`) (changed in v0.1.187).
 4. **The shell repeat guard** of the host, for one command that fails the
    same way again and again in one turn: a chip at 5, 10 and 20 repeats, one
    steered note at 5, and a stop at 20 for unattended turns only
@@ -729,9 +859,9 @@ Four separate things carry this name or do this work:
 8. **One answer to the same request** (`:38`) is in the coordinator
    (`server/runtime-coordinator.ts:712-742`), not in the runtime.
 9. `docs/verification/room-coordination.md` is older still: it says 24
-   requests and 48 turns (`:465-471`), a question that expires after 30
-   minutes (`:470-471`), and that a person's own turn does not run again
-   (`:54-55`).
+   requests and 48 turns (`:475-481` at `238f2c67e`), a question that
+   expires after 30 minutes (`:480-481` at `238f2c67e`) (changed in v0.1.187: the line moved),
+   and that a person's own turn does not run again (`:54-55`).
 10. **The ancestor rule (since `c47a9d772`, after the tag v0.1.186).** The
     contract says that Enqueue refuses work back to an ancestor, with one
     exception, `ownThread` (`docs/runtime-contract.md:36` at `e1cc6a290`).
@@ -912,6 +1042,12 @@ resuming once; not resumed again. Some of its steps may already have taken
 effect." (`server/runtime/tree.ts:5`). The others are at `tree.ts:7`,
 `:150-162` and `runtime.ts:34-36`, `:56`. Our port must use other words
 (`AGENTS.md`, "Reference code and licensing").
+
+The coordinator writes the refusal of the crossed wait. It now has two
+texts, one for a request held in the conversation that the bot asks from
+and one for a request that waits in the target conversation
+(`server/runtime-coordinator.ts:149-154` at `238f2c67e`) (changed in
+v0.1.187).
 
 ## 5. The UI
 
@@ -1151,7 +1287,7 @@ P-numbers.
     reference returns a free-text `reason` (`types.ts:237-239`), a bare
     `false` from `answer` (`runtime.ts:687` at `e1cc6a290`), and a throw from `begin` on a
     repeated identifier (`:176-179` at `e1cc6a290`). The coordinator then matches the text
-    with a regular expression (`runtime-coordinator.ts:339-342` at `e1cc6a290`). The
+    with a regular expression (`runtime-coordinator.ts:342-345` at `238f2c67e` (changed in v0.1.187: the line moved)). The
     compiler can check an enum. It cannot check a regular expression.
 - **A2. The limits of the product are named settings.** Depth, requests,
   turns, wakes, the total, the failures in a row and the four clocks are one
@@ -1170,7 +1306,7 @@ P-numbers.
   - `newerWorkIn` reads all rows of a thread, ended rows too (`:440-442` at `e1cc6a290`).
     Use the index of the thread with `created_at >= boot`.
   - `answeredElsewhere` reads all rows open since a time
-    (`runtime-coordinator.ts:747` at `e1cc6a290`), a full scan.
+    (`runtime-coordinator.ts:750` at `238f2c67e` (changed in v0.1.187: the line moved)), a full scan.
   - Why: changelog section 5, the scans of ended work. The reference fixed
     it two times and three cases remain.
 - **A4. A tick that cannot stay busy for nothing.** `pace()` says "busy"
@@ -1178,7 +1314,7 @@ P-numbers.
   `:429-431` at `e1cc6a290`). A tick that throws, for example on one bad row, keeps the
   pace at "busy" (`server/handoff-ticks.ts:33-38`, `store.ts:190`). The set
   `parkedNodesToReconcile` can hold the pace at "busy"
-  (`server/index.ts:9386` at `e1cc6a290`, `:9399` at `e1cc6a290`). Each case gives 4 ticks each second.
+  (`server/index.ts:9383` at `238f2c67e`, `:9396` at `238f2c67e`) (changed in v0.1.187: the line moved). Each case gives 4 ticks each second.
   Each tick reads all open rows two times (`runtime.ts:330` at `e1cc6a290`, `:391` at `e1cc6a290`).
   Proposal: the pace counts only rows that can start, and a tick that fails
   backs off.
@@ -1189,11 +1325,11 @@ P-numbers.
   12,000 characters (`runtime.ts:689-690` at `e1cc6a290`). It stores and sends the brief
   with no redaction (`envelope.ts:140`), and the result also
   (`envelope.ts:183`). The host redacts only the result row of the chat
-  (`server/index.ts:3933` at `e1cc6a290`).
+  (`server/index.ts:3936` at `238f2c67e`) (changed in v0.1.187: the line moved).
   - Why: `AGENTS.md` says "Redact tokens and keys before text reaches
     disk".
 - **A6. One dedupe.** The coordinator and the runtime each check for a
-  duplicate sibling, with different keys (`runtime-coordinator.ts:313-315` at `e1cc6a290`,
+  duplicate sibling, with different keys (`runtime-coordinator.ts:316-318` at `238f2c67e` (changed in v0.1.187: the line moved),
   `runtime.ts:246-248` at `e1cc6a290`). We keep the one in the runtime.
   - Why: less code, and one rule.
 - **A7. A child's view that keeps `needs_input`.** `HandoffView` shows
@@ -1202,7 +1338,7 @@ P-numbers.
   (`:561`). Our view keeps the status of the runtime.
   - Why: a wrong state that the type can refuse.
 - **A8. The person's stop survives a restart.** The reference keeps it in
-  memory for 24 h (`runtime-coordinator.ts:168` at `e1cc6a290`). After a restart a stopped
+  memory for 24 h (`runtime-coordinator.ts:171` at `238f2c67e` (changed in v0.1.187: the line moved)). After a restart a stopped
   request can be given out again.
   - Why: changelog section 5, state lost at a restart.
 - **A9. Follow the code on Stop, and correct the contract.** Stop cancels
@@ -1242,7 +1378,7 @@ P-numbers.
   nothing.
 - **P133 (a time limit for a whole turn).** The product sets the runtime's
   turn stall to 24 h and leaves the stall to the host watchdog (20 min,
-  `server/index.ts:4928` at `e1cc6a290`). The host turn has no time limit of its own
+  `server/index.ts:4931` at `238f2c67e` (changed in v0.1.187: the line moved)). The host turn has no time limit of its own
   (`:3974-3998`).
 - **P138 (a limit for a question in the bot's own chat).** A parked root has
   no limit and is never pruned. A test keeps one for 40 days
@@ -1278,7 +1414,7 @@ thread (`server/runtime/runtime.ts:389-403`). The full record is
   `open()` can run inside the constructor of `RoutineManager`, while
   `server/index.ts` still builds the host objects. Commit `a15f6ab26`
   (after the tag v0.1.186) builds `ownThreads` before `createCoordinator`
-  for this reason (`server/index.ts:3845-3857`; test
+  for this reason (`server/index.ts:3848-3860` at `238f2c67e` (changed in v0.1.187: the line moved); test
   `server/coordinator-restart-report.e2e.test.ts:16`).
 - The update of 2026-11-28: the readers read the large files
   (`server/runtime/runtime.ts`, `server/runtime-coordinator.ts`,
@@ -1286,6 +1422,13 @@ thread (`server/runtime/runtime.ts:389-403`). The full record is
   Whether a pending settlement acts with `stopRequester` in other ways than
   the test `server/runtime/runtime.test.ts:1731` shows is not verified. No
   coordinator test sends a `poll` ask back to an ancestor.
+- The update of 2026-11-29: the reader read `server/index.ts` only through
+  the diff from `e1cc6a290` to `238f2c67e` and at the cited lines. Whether
+  three bots can wait in a circle through three conversations, now that
+  the crossed wait matches one conversation, is not verified. No test of
+  `server/runtime-coordinator.test.ts:562-644` has three bots. The line
+  numbers of the citations "at `eee23ebbe`" were not checked again, except
+  the ones that this update corrected.
 - What the host's `run` does when the turn throws. `run()` of the
   coordinator has no catch.
 - Whether the tree stall of 4 h can fail a request that waits for a shared
@@ -1302,7 +1445,7 @@ thread (`server/runtime/runtime.ts:389-403`). The full record is
 - The role of the deleted `server/aside-queue.ts`.
 - Whether the goal loop "Finish together" or `start_thread` is a path for a
   hand-off outside the runtime (`docs/verification/room-coordination.md:94-96`,
-  `:454-456`).
+  `:464-466` at `238f2c67e` (changed in v0.1.187: the line moved)).
 - The value of `FILE_MAX_BYTES` of the hand-off files, and the limits
   `maxConcurrentChildThreads` and `maxConcurrentBotThreads`.
 - The text behind the line keys of the host (`server.teammates.*`,

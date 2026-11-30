@@ -22,12 +22,18 @@ the reference project.
   [`assignment-runtime.md`](assignment-runtime.md) and
   [`bot-coordination.md`](bot-coordination.md)). The main session gives
   them their P-numbers.
+- **Update of 2026-11-29:** the research file was corrected for the
+  reference at `238f2c67e` (the version commit of v0.1.187, which has no
+  tag and no release). No goal file changed. The citations of P535 to P538,
+  P541 and of the main finding that point to moved code now have their
+  lines at `238f2c67e`. The new proposal is P821.
 - **The main finding:** a goal is a loop. A lead bot writes the next step
   in a text envelope, and a worker bot does the step. The loop goes on
   until the lead says "completed" or a limit stops it. All loop state is in
-  memory, so a restart ends every goal (`server/group-goal-run.ts:303-312`).
-  The loop copies the text of the lead straight into the prompt of the
-  worker (`server/group-goal-run.ts:229-244`).
+  memory, so a restart ends every goal (`server/group-goal-run.ts:310-320`
+  at `238f2c67e`). The loop copies the text of the lead straight into the
+  prompt of the worker (`server/group-goal-run.ts:236-251` at
+  `238f2c67e`).
 
 ## Proposals
 
@@ -36,7 +42,8 @@ the reference project.
   count, the assignment counts and the pending note. Each change writes the
   row and its event in one transaction.
   - **Problem in the reference:** a restart ends every goal, and the person
-    must send the goal again (`server/group-goal-run.ts:303-312`,
+    must send the goal again (`server/group-goal-run.ts:310-320` at
+    `238f2c67e`,
     `server/host/one-on-one-goals.ts:54`, `server/store.ts:892-933`). The
     release problem: "State lost at a restart or a crash" (v0.1.24,
     v0.1.165).
@@ -79,7 +86,8 @@ the reference project.
     has a reason: it is the second release that fixes the text envelope
     (v0.1.154, v0.1.186). A typed tool call removes the parse failure, but
     a model can still end a turn with no call, so P803 applies to both.
-    The envelope guards moved to `server/index.ts:6264-6308`.
+    The envelope guards moved to `server/index.ts:6264-6308` at
+    `e1cc6a290`, and to `:6259-6303` at `238f2c67e`.
 - **P537 (choice, decide first). The prompt of the worker comes from the
   stored decision row.** The loop writes the decision as a row first. The
   prompt is a fixed text built from that row, with the instruction quoted
@@ -87,8 +95,8 @@ the reference project.
   - **Problem in the reference:** the loop copies up to 2,000 characters of
     the model text of the lead straight into three prompts. They are the
     prompt of the worker, the next solo prompt and the note of a reassign
-    (`server/group-goal-run.ts:229-244`, `:383-394`, `:414-416`). Nothing
-    stores the decision first.
+    (`server/group-goal-run.ts:236-251`, `:401-413`, `:432-434` at
+    `238f2c67e`). Nothing stores the decision first.
   - Rule conflict: `AGENTS.md` says that text that opens a delegated turn
     is built from stored data, never from model output. To follow the
     reference, the author writes an exception to `AGENTS.md`.
@@ -97,12 +105,13 @@ the reference project.
   chat.** One step function for both, with one deadline made at the start
   of the step.
   - **Problem in the reference:** in a room step, a lost claim race goes
-    back to the wait (`server/index.ts:10523`), and the wait starts a new
-    30-minute timer (`:4171`, `server/group-goal-run.ts:8`). The loop has no
-    count and no total deadline. Commit `7eaaac9c7` corrected the same fault
-    only in the one-on-one step. No test covers the room case. The release
-    problem: "A turn or a wait that does not end" (v0.1.132, v0.1.151,
-    v0.1.153).- **P539 (plan). Two Rust types: what the model decides, and how a run
+    back to the wait (`server/index.ts:10525-10526` at `238f2c67e`), and
+    the wait starts a new 30-minute timer (`server/index.ts:4187` at
+    `238f2c67e`, `server/group-goal-run.ts:8`). The loop has no count and
+    no total deadline. Commit `7eaaac9c7` corrected the same fault only in
+    the one-on-one step. No test covers the room case. The release problem:
+    "A turn or a wait that does not end" (v0.1.132, v0.1.151, v0.1.153).
+- **P539 (plan). Two Rust types: what the model decides, and how a run
   ends.** `GoalDecision`: continue, completed, needs input, blocked.
   `GoalEnd`, with separate `TurnLimit` and `TimeLimit`. No `Paused` until a
   Resume exists (P535 option b).
@@ -135,7 +144,7 @@ the reference project.
     stores. The routine run is saved later, after the card write
     (`server/host/goal-cards.ts:110`, `server/routines.ts:1335-1366`). The
     code needs a repair rule for a crash between the two writes
-    (`server/index.ts:8777`). The release problem: "State lost at a restart
+    (`server/index.ts:8787` at `238f2c67e`). The release problem: "State lost at a restart
     or a crash" (v0.1.24, v0.1.107, v0.1.165).
 - **P542 (plan). The goal has its own cost, and an optional spend limit.**
   The goal row adds the usage of each step, and the card shows it. A limit
@@ -201,3 +210,29 @@ the reference project.
   - No release problem. The tests of the reference cover only plain sends
     (`server/routes/bot-messages.test.ts:673-788`), so our tests add the
     goal branch.
+
+## New proposals from v0.1.187 (P821)
+
+- **P821 (plan, with P803; the new goal step after step 15 and the context
+  step of P247). A goal step after a compaction keeps the goal prompt as
+  its last text.** Follow the reference in the rest: a one-on-one goal
+  step that starts a new engine session after a compaction gets the
+  history with the preamble of a compacted conversation, and it continues
+  the run (`server/turn-context.ts:39-42`, `:74-87`;
+  `server/index.ts:7737`; `server/host/one-on-one-goals.ts:119-127`; all
+  at `238f2c67e`, commit `1eeba78a5`, after v0.1.186). Our step puts the
+  line "continue the pending work" before the goal prompt, so that the
+  last instruction that the lead reads asks for its decision.
+  - **Problem in the reference:** after a compaction, the generic line
+    "[Continue the pending work in this conversation ...]" comes after the
+    goal prompt (`server/turn-context.ts:75` at `238f2c67e`). The goal
+    prompt ends with the rules of the control envelope
+    (`server/group-goal-run.ts:226-232` at `238f2c67e`), so this line
+    is now the last text that the lead reads. Only the first turn after
+    each compaction gets it (`server/resume-plan.ts:20`,
+    `server/index.ts:8362`). No goal test covers a
+    compaction during a goal. A lead reply with no valid envelope ends the
+    goal or uses a re-ask (P803). The release problem of the envelope is
+    in v0.1.154 and v0.1.186 (P536).
+  - Judgment call: no release names a goal step after a compaction. If
+    the author wants to keep the reference, the step follows it as it is.

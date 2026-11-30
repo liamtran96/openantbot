@@ -18,6 +18,11 @@ the reference project.
   `eee23ebbe`. The new proposals are P798 to P802 (P794 to P797 are in
   [`assignment-runtime.md`](assignment-runtime.md)). The main session gives
   them their P-numbers.
+- **Update of 2026-11-29:** the research file was corrected for the
+  reference at `238f2c67e` (the version commit of v0.1.187, which has no
+  tag and no release). Each proposal that the changes touch has an "Update
+  (v0.1.187)" line. Its lines are at `238f2c67e`. The new proposal is P820. A second
+  finding points to P822 of the team-structure plan.
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -101,6 +106,21 @@ the reference project.
     (`:322-323`). P795 in [`assignment-runtime.md`](assignment-runtime.md)
     puts both checks in one function. The advice of `ALREADY_COMPLETED`
     must name a field that the schema has, with the same words (P799).
+  - Update (v0.1.187): the value "crossed" is narrower. The reference
+    refuses only when the waiting request is held in the conversation that
+    asks now, or when the new request goes to the thread that the waiting
+    request came from. A bot can ask back from another of its
+    conversations, and each conversation answers its own request
+    (`server/runtime-coordinator.ts:779-791`, `:325-326`; commits
+    `16eabc3ac`, `e910fe3eb`, `35f3b0755`, after v0.1.186). The refusal has
+    two texts: "in this conversation … Answer that request here" when the
+    request is held here, else the old text (`:149-154`). Our typed value is
+    `Crossed { request, here: bool }`, and the text comes from it. The
+    narrower rule is safe because a sender ends its turn and holds no slot
+    while it waits (research section 1, point 2; `assignment_status`
+    refuses a wait in the same turn, `server/drivers/agents-call.ts:347-348`
+    at `238f2c67e`). A wait cycle inside one request is still the ancestor
+    rule (`:313`).
 - **P222 (step 14). The level of a Chief travels on the assignment only.**
   It is a field of the assignment row, used for the turns of that
   assignment. It is not written on the teammate's thread, and it does not
@@ -140,6 +160,18 @@ the reference project.
     and drops `request_key` and `label` with no word
     (`server/drivers/agents-proxy.test.ts:2520-2532`), so a model that sets
     a key thinks that it has one.
+  - Update (v0.1.187): the reference now states three bounds in words. The
+    descriptions of `message`, `reason` and `done_when` say "up to 12000",
+    "200" and "1000 characters" (`server/drivers/agents-catalog.ts:186-187`,
+    `:193`; commit `49bf2560c`, after v0.1.186), and a test checks each
+    number against the full schema (`server/drivers/agents-schema.test.ts:96`).
+    The advertised schema still drops the `maxLength`, because `leftOut`
+    removes a bound that the description states
+    (`server/drivers/agents-schema.ts:31-41`). So the reference chose words
+    over a declared bound to keep the tool list short (the theme "The size
+    of the tool list"). Our version keeps both: the bound in the schema and
+    the number in the description, from one constant. Unknown fields are
+    still dropped with no word.
 - **P226 (step 14). Where the work runs is a type in the receipt.** The
   standing thread, a new one-shot thread, a named thread, or "queued behind
   n".
@@ -335,3 +367,31 @@ the reference project.
   `specs/aside-injection-seams.md` says "built". The aside queue was removed
   on 2026-10-12 (`6f38b547e`), and the specification is old
   (`server/drivers/acp/capabilities.ts:20`).
+
+## New proposals from v0.1.187 (P820)
+
+- **P820 (plan, step 14, with P307). Pictures of a hand-off reach every
+  receiver turn as native images when its engine takes them.** Follow the
+  reference: a hand-off turn gets up to 5 pictures and 20 MB of its files
+  as images, beside the inbox copies, in a room thread as in a direct
+  thread. An engine without native image input reads the inbox paths only
+  (`server/host/handoff-files.ts:39-40`, `:305`, `:327`;
+  `server/turn-images.ts:184-186`; `server/index.ts:9639`, `:9977`; commit
+  `ef128bc16`, after v0.1.186). The gate is the capability
+  `nativeImageInput` of the engine, which a direct turn also reads
+  (`server/index.ts:7515`, `:9610`), never a driver name.
+  - Why, from the change: before it, a room turn got the counter `null`,
+    so a room member never saw a passed picture as an image, while a direct
+    turn did (`docs/verification/room-coordination.md:174-176`). One rule
+    for every placement is less code. This follows the reference. No theme
+    of section 5 names it.
+  - Our rooms have no step yet, so for step 14 this means: the image part
+    of P307 does not depend on where the work runs.
+- **Moved to `docs/plan/team-structure.md`, P822. Who may change the
+  setup of a bot that a Chief cannot reach.** Since `4a6da7d49` (after
+  v0.1.186), a Chief of Staff may change the profile, the default model and
+  the skills of a bot with a different audience in one of its departments
+  (`server/peer-roster.ts:82-89`, `server/index.ts:9063-9070`). This is one
+  decision with P822, so it gets one P-number
+  there. P822 also records the audience risk that this reader
+  found (option c).
