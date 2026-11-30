@@ -20,8 +20,8 @@ the reference project.
   confirms" model is still in the wire comment and the smoke test
   (`packages/phone-protocol/src/skill-request.ts:1-4`). The store is careful
   about integrity (`server/skills.ts:179-186`, `:462-491`), but a skill that
-  comes in from outside gets one of three rules (`server/index.ts:13409-13411`,
-  `server/skills.ts:546`, `server/imported-skills.ts:303-308`).
+  comes in from outside gets one of three rules (`server/index.ts:13407-13409`,
+  `server/skills.ts:546`, `server/imported-skills.ts:351-354`).
 
 ## Proposals
 
@@ -52,10 +52,10 @@ the reference project.
   turns it on. This rule is the same for a bot import, a person import and a
   skill from this computer.
   - **Problem in the reference:** One risk has three rules. A skill that a
-    bot imports is on at once (`server/index.ts:13409-13411`). A skill that
+    bot imports is on at once (`server/index.ts:13407-13409`). A skill that
     the person imports is off (`server/skills.ts:546`). A skill from this
     computer with no warning is on for each bot
-    (`server/imported-skills.ts:303-308`). The release problem: "The
+    (`server/imported-skills.ts:351-354`). The release problem: "The
     person's own engine config reaches the bots" (v0.1.104, v0.1.175).
   - Why: follows the reference for the bot's own changes. Better than the
     reference for a skill from outside: the reference has three rules for
@@ -66,7 +66,7 @@ the reference project.
     and tests must state the one rule.
   - Source: `server/direct-apply.ts:1-4`, `:17-20`;
     `server/index.ts:3037-3039`, `:10970-10978`, `:13409-13411`;
-    `server/skills.ts:546`; `server/imported-skills.ts:303-308`;
+    `server/skills.ts:546`; `server/imported-skills.ts:351-354`;
     `packages/phone-protocol/src/skill-request.ts:1-4`;
     `scripts/testing/skill-approval-ui-smoke.cjs:22-50`.
 - **P430 (decision, P428, `bot-core`). The store follows the reference, with

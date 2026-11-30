@@ -67,7 +67,7 @@ file.
       a tool call written as text
       (`server/drivers/openai-chat-protocol.ts:26-29`).
     - The refusal of bad arguments now names the tool and at most 8
-      problems (`server/drivers/chat-mcp-tools.ts:494-495`,
+      problems (`server/drivers/chat-mcp-tools.ts:521-522`,
       `server/mcp-schema-validator.ts:140-149`). With the typed tool
       result, this is a case such as `InvalidArguments { tool, problems }`,
       and the text for the model comes from one place (P50).
@@ -114,7 +114,7 @@ Update (v0.1.186) for these notes:
   `server/drivers/openai-chat-prompts.ts:3-11`. Two more texts for the
   model are in other files: the note to continue a cut reply, with the
   product name (`server/drivers/openai-chat-protocol.ts:22`), and the
-  refusal of bad arguments (`server/drivers/chat-mcp-tools.ts:494-495`).
+  refusal of bad arguments (`server/drivers/chat-mcp-tools.ts:521-522`).
 
 ## Proposals from the update to v0.1.186
 
@@ -131,7 +131,7 @@ The main session gives these their P-numbers.
     exactly went behind the directory tools, and the model saw only the
     search tools for it (`server/drivers/chat-mcp-tools.ts:676`,
     `:690-691` at `3aec210`). `2b5394ce2` repaired it in v0.1.186
-    (`chat-mcp-tools.ts:678`, `:692-693`). Theme of `changelog.md`
+    (`chat-mcp-tools.ts:705`, `:719-720` at `238f2c67e`). Theme of `changelog.md`
     section 5: "The size of the tool list of one turn".
   - Why: the edge "a server fits exactly" is the case that the reference
     got wrong, and one function with one test covers it.

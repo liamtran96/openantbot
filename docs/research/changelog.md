@@ -274,7 +274,7 @@ name v0.1.105 and v0.1.106.
 | v0.1.21 | 08-16 | VM ownership becomes "a renewable lease with an expiry rather than a flag" |
 | v0.1.22, v0.1.23 | 08-17 | The key of the connector service moves to the credential store of the operating system; one key replaces the old two-key connect flow |
 | v0.1.24 | 08-19 | A phone application; memory as plain text; a queue for a busy bot; delegations "survive a restart"; your own VPS as a computer; USB Android control; "the store announces its own writes"; a packaging bug "killed the server on launch" |
-| v0.1.25 | 08-20 | More platforms; team import only adds; Codex bots can talk to peers |
+| v0.1.25 | 08-20 | More platforms; Codex bots can talk to peers |
 | v0.1.27 | 08-20 | One more ACP engine; credentials encrypted at rest; an audit log; the license changes to Apache 2.0; a fix for an updater restart loop |
 | v0.1.29, v0.1.32 | 08-23 | Local models; a model catalogue with exact identifiers |
 | v0.1.30, v0.1.31, v0.1.33 to v0.1.45 | 08-23 to 09-01 | 15 drafts with no content |
@@ -284,7 +284,7 @@ name v0.1.105 and v0.1.106.
 | v0.1.51 | 09-04 | An official ACP runtime replaces one engine CLI; the team map; the Chief role |
 | v0.1.52, android-v1.1.0, android-v1.2.0 | 09-03, 09-04 | Steer a held message from the phone; call a bot from the phone |
 | v0.1.54 | 09-05 | Approval levels for each bot |
-| v0.1.55 | 09-05 | The `serve` command; "default-deny client scope"; search of past threads; the provider's own permission modes |
+| v0.1.55 | 09-05 | The `serve` command; "default-deny client scope"; search of past threads; the provider's own permission modes; a team import "preserve[s] existing bots and conversations" (`a6c2b7a31`) |
 | v0.1.56 | 09-05 | An npm package of the server |
 | v0.1.57 | 09-06 | "The bot is a folder": standing instructions in a file |
 | v0.1.58, v0.1.59 | 09-06 | An outside browser engine replaces the browser of the desktop shell; "ignore Codex output after turn settlement" |

@@ -43,9 +43,8 @@ This extends P429 from skills to all items and to the level.
   new bot; (b) it follows P120. Conflict: option a differs from P120 when
   P120 chooses Full. Recommendation: a.
 - New facts for P429: at `238f2c67e` the rule for skills from this computer
-  is `server/imported-skills.ts:351-354` (P429 cites `:303-308`). The bot
-  import that P429 cites at `server/index.ts:13409-13411` moved by a few
-  lines; recheck before the step.
+  is `server/imported-skills.ts:351-354`, and the bot import is
+  `server/index.ts:13407-13409`. P429 now cites both lines.
 - Source: `server/package-import.ts:332-348`; `server/team-backup.ts:196-197`;
   `packages/phone-protocol/src/approval-mode.ts:76`;
   `docs/superpowers/plans/2026-08-31-00-control-plane-roadmap.md:51-53`;
