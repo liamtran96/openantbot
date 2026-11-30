@@ -10,23 +10,32 @@ automations), not plan steps. The board has no step of
 13 (the assignment runtime) and step 14 (several bots). A port goes to
 `bot-core` (store, dispatcher) and `bot-engine` (the three tools).
 
-- **Reference commit:** `140172d88` (2026-11-26, version 0.1.182). Each line
-  number in this file is at that commit, unless a line says otherwise. The
-  board came in two commits: `05384419c` (2026-11-24) and `07e6de9c6`
-  (2026-11-25). Both are in the tags v0.1.181 and v0.1.182. Neither release
-  note has a line about the board.
+- **Reference commit:** two commits.
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, with no tag and
+    no release): the section "Changes up to `238f2c67e` (v0.1.187)" and each
+    statement marked "(changed in v0.1.187)". The main change, `c01144826`
+    (2026-11-27), is in the release v0.1.186 (tag `70eb44c1a`). The update to
+    v0.1.186 did not cover this file, so this update reads from `140172d88`.
+  - `140172d88` (2026-11-26, version 0.1.182): all the other parts. Each
+    other line number is at that commit. The board came in two commits:
+    `05384419c` (2026-11-24) and `07e6de9c6` (2026-11-25). Both are in the
+    tags v0.1.181 and v0.1.182. Neither release note has a line about the
+    board.
 - **Method:** six readers read six groups of files completely or in recorded
   ranges. Two verifiers tried to refute the key claims against the code. The
   server verifier confirmed 43 of 46 claims. The tools and UI verifier
   confirmed 29 claims, found 2 partly wrong and 1 mixed. The lead read the key
   code again (section 2.7). Where a reader and a verifier disagreed, this
-  file uses the code.
+  file uses the code. For v0.1.187, three readers read the commits from
+  `140172d88` to `238f2c67e` (section 2.8), and the lead checked the key
+  claims against the code (section 2.8).
 - **Scope:** the item, its store and its states, and the person routes. The
   bot tools and their routes, the dispatcher, the lease and the tries.
-  `later`, questions to a person, the restart and the switch. The tool list,
-  the UI, the tests and the history. Rooms, room turns, the runtime, unattended work and
-  the tool bridge are in other files. This file cites them and says how the
-  board uses each one.
+  `later`, questions to a person, the restart and the Team Cloud gate. The
+  tool list, the UI, the tests and the history. The switch of the board was
+  removed in `c01144826` (section 3.1). Rooms, room turns, the runtime,
+  unattended work and the tool bridge are in other files. This file cites
+  them and says how the board uses each one.
 - **Names:** "the reference project" is the other project. Paths are
   relative to its root. Quoted strings keep their text.
 
@@ -35,8 +44,10 @@ automations), not plan steps. The board has no step of
 The **Team Board** is a work layer over the rooms of a Team Cloud. A person
 or a bot puts work on the board. The server then gives each piece of work to
 a free bot of the room, and starts that bot's turn by itself. Nobody needs
-to send a message. The board is off by default. It works only on a Team
-Cloud, and only after an Owner or Admin turns it on.
+to send a message. The board works on each Team Cloud, with no switch, and
+nowhere else (changed in v0.1.187). People do not see the word "board": a
+bot splits work into room threads when a person asks, and each work thread
+shows one status (section "Changes up to `238f2c67e`").
 
 The special terms of this file:
 
@@ -103,9 +114,14 @@ The main facts:
    (`dispatcher.ts:85-92`, `:141`).
 9. There is no board page. A person sees an item only as its room thread,
    as "waiting on you", or as an inbox entry (`docs/team-board.md:11-13`).
+   At `238f2c67e` there is still no board page, but each work thread also
+   shows one status on its row of the room feed and under its title
+   (`src/lib/room-work.ts:24-47`) (changed in v0.1.187).
 10. The three tools add 2,055 bytes to each turn of an engine that lists all
-    tools. They are core tools: a person cannot turn them off for one bot
-    (`server/drivers/agents-tool-groups.ts:35`).
+    tools. At `238f2c67e` they add 1,992 bytes, on each turn of a Team Cloud
+    (`server/drivers/agents-catalog-goldens/profiles.json:1908-1909`)
+    (changed in v0.1.187). They are core tools: a person cannot turn them
+    off for one bot (`server/drivers/agents-tool-groups.ts:35`).
 
 What this file adds to earlier research:
 
@@ -125,6 +141,165 @@ What this file adds to earlier research:
   (section 3.7).
 - The part numbers "15, 18" of `reference-features.md:544` are not steps.
   There is no step 18 in our plan.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `140172d88` to `238f2c67e`, the commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. "Tag" says if
+the commit is in the release v0.1.186 (`git merge-base --is-ancestor <commit>
+70eb44c1a`). The main commit is `c01144826` (2026-11-27, #7719): "Team
+rooms: bots split work into threads when asked, and each work thread shows
+one status". The release note of v0.1.186 has no line about it
+(`announcements/releases.json` at `238f2c67e`), and neither has its row in
+section 8 of [`../changelog.md`](../changelog.md).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The switch `features.teamBoard` is gone. The board is on for each Team Cloud and off everywhere else. An old `config.json` with the key loads, and the key is dropped | `c01144826` | in | `server/board/wiring.ts:21-22`, `:49`; `server/index.ts:11374`; `server/config.ts:199-200`; tests `server/config.test.ts:60-63`, `server/cloud-team-board.e2e.test.ts:93-104` | 1, 3.1, 3.16, 7, 8 (point 15) |
+| Each bot of a Team Cloud whose engine has the agents integration gets the three tools, in rooms and in one-to-one chats. `GET /api/config` has no `teamBoard` key | `c01144826` | in | `server/index.ts:1804`, `:11616`; `server/agents-turn.ts:48`; `server/drivers/agents-catalog.ts:885`; test `server/cloud-team-board-dispatch.e2e.test.ts:84-91` | 3.1, 3.17 |
+| Each room turn of a Team Cloud (not a one-bot room) gets a new line, `ROOM_SPLIT_PROMPT`: split work with `board_add` only when a person asks, and show the work with `board_list` and `show_html` only when asked | `c01144826` | in | `server/system-prompt.ts:313-316`; `server/index.ts:9952`; tests `server/cloud-team-board-dispatch.e2e.test.ts:93-103`, `server/room-bot-close.e2e.test.ts:44` | 1, 3.5, 3.17 |
+| `board_add` from a thread that is already an item gets 409 | `c01144826` | in | `server/routes/board-tools.ts:108-109`; test `server/cloud-team-board-dispatch.e2e.test.ts:226-230` | 3.5, 6 |
+| The three tool descriptions are shorter. The schemas do not change. The tools add 1,992 bytes (was 2,055). A new test keeps the fullest Team Cloud list, with the board tools, under the list budget of Gemini | `c01144826` | in | `server/drivers/agents-board-tools.ts:20`, `:49`, `:61`; `server/drivers/agents-catalog-goldens/profiles.json:1908-1909`, `:1983-1984`; test `server/drivers/agents-catalog-wire.test.ts:299-306` | 1 (point 10), 3.17, 8 (point 14), 8.1 |
+| An `ask` keeps the name of the asked person on the item (`question.name`). `GET /api/board` also returns `you`, the person key of the caller | `c01144826` | in | `packages/phone-protocol/src/board.ts:22-23`, `:120-121`; `server/board/state.ts:155`; `server/board/store.ts:22`; `server/routes/board.ts:75`; `server/routes/board-tools.ts:205`; `server/host/team-messages.ts:215`, `:226`; tests `server/cloud-team-board.e2e.test.ts:95-97`, `server/cloud-team-board-dispatch.e2e.test.ts:143` | 3.11, 3.13, 4.1, 4.6 |
+| Each work thread shows one status on its row of the room feed and under its title: "Up next", "{name} working", "Needs you", "Needs {name}", "Done" or "Stopped". The client reads `GET /api/board?groupId=` and follows `board.item` frames, only on a Team Cloud | `c01144826` | in | `src/lib/room-work.ts:24-47`; `src/components/room-feed/use-room-work.ts:20-39`; `src/components/room-feed/RoomFeedRow.tsx:127-129`, `:155-157`; `src/components/room-feed/ThreadPanelHeading.tsx:76-84`; `src/components/ForkPanel.tsx:56`; `src/locales/en.json:12239-12246`; test `src/lib/room-work.test.ts:13-37` | 1 (point 9), 5 |
+| The "waiting" mark of a feed row is hidden when the item waits on another person. The sidebar list of room threads does not change | `c01144826` | in | `src/components/room-feed/RoomFeedView.tsx:47-48`; `server/board/wiring.ts:89-95`; `src/components/SidebarGroupThreadList.tsx:26` | 3.11, 5 |
+| An empty room feed on a Team Cloud says "Ask a bot to split big work into threads." | `c01144826` | in | `src/components/room-feed/RoomFeedView.tsx:90`, `:188`; `src/locales/en.json:12238` | 5 |
+| The client has no switch: no Board row in Settings → Features, no `useFeature("teamBoard")`, no `teamBoardEnabled`, and no strings for them | `c01144826` | in | `src/lib/use-feature.ts:6`; `src/components/settings/pages/FeaturesPage.tsx:49-51`; `src/lib/feature-flags.ts:4`, `:118-120`; `src/state/config-status.ts:172`; test `src/components/settings/SettingsWindow.test.ts:320-323` | 3.1, 5, 6 |
+| The names that people see: the sender of the brief is "Handoff", not "Board". The brief says "This piece of work is yours". A tool route off a Team Cloud says "Work items exist only on a Team Cloud." | `c01144826` | in | `src/locales/en.json:454-457`; `server/routes/board-tools.ts:237`; `docs/team-board.md:10`, `:13` | 3.1, 3.8, 4.7, 5 |
+| The launcher writes no switch. The two documents of the reference describe the board with no switch | `c01144826` | in | `scripts/launch-team-board.ts:31-33`; `docs/team-board.md:7-8`, `:33-40`; `docs/verification/team-board.md:14-15`, `:52-53` | 6 |
+| A board turn hands no skill shares to the bots that it names, because its trigger is a bot | `b0399509e` | in | `server/agents-turn.ts:117-121`; `server/index.ts:9599`, `:10738` | 3.8 |
+| A new core tool, `chat_folders`, adds one tool to the team profiles, so the counts of the cost table go up by one | `b01e838f0` | after v0.1.186 | `server/drivers/agents-catalog-goldens/profiles.json:1195-1196`, `:1908-1909` | 3.17 |
+
+The readers checked these commits and found no change to this feature:
+`7101f691a` (a keyboard shortcut for Start fresh in the chat of one bot,
+`src/locales/en.json:9389`), `7852a1ef5` (the thread panel remembers the
+last room thread), `d04ff348b` (the width of the thread panel), `89e5a1426`
+(a short feed starts at the top) and `01142da97` (the team map hides the
+bots of a place). The merge `585b7850d` brings only `c01144826` for the
+files of the board. Many other commits change the cited files for other
+features. For this feature, they only move lines. The reports of section
+2.8 list them.
+
+**The gate.** At `140172d88` the board was on when `deps.team &&
+deps.enabled()`, and `enabled` read `cfg.features?.teamBoard === true`. At
+`238f2c67e`, `TeamBoardDeps` has `team` ("A Team Cloud: the board exists
+only there.") and no `enabled` (`server/board/wiring.ts:21-22`). `on` is
+`() => deps.team` (`:49`), and the server gives `team: Boolean(CLOUD_TEAM)`
+(`server/index.ts:11374`). The tool list has `board: Boolean(CLOUD_TEAM)`
+(`server/index.ts:1804`). So on a Team Cloud no setting and no tool group
+turns the board off. The tools are still core tools
+(`server/drivers/agents-tool-groups.ts:35`). Two comments of the reference
+still name the switch (`server/drivers/agents-catalog-profile.ts:27`,
+`server/request-auth.ts:528-529`).
+
+**The split line.** It is a line of the system prompt, not a new tool
+(`server/system-prompt.ts:315-316`):
+
+> "When a person here asks you to split up or share out work, or hands you a
+> goal with clearly separate parts, put the parts on board_add: each gets its
+> own thread and a free bot of the room takes it. Otherwise just answer.
+> Never split a small request or a piece you were handed. When someone asks
+> to see the work or where it stands, call board_list and show it here with
+> show_html as one compact page grouped as Up next, <Bot> working, Needs
+> <name>, Done and Stopped; asked again, replace that page by its app_id.
+> Never show it unasked."
+
+1. The room member turn adds it when `integrations.agents &&
+   !readyGroup.dm && CLOUD_TEAM` (`server/index.ts:9952`).
+2. A one-to-one chat lists the board tools but does not get the line (test
+   `server/cloud-team-board-dispatch.e2e.test.ts:91-94`).
+3. A board turn is a room member turn, so it also gets the line, with
+   "Never split ... a piece you were handed".
+4. No code checks that a person asked for the split. Only the prompt says
+   it.
+5. The same room turn also gets one of two older texts about work between
+   bots (`server/index.ts:9950-9951`). One tells the bot to give work to a
+   named teammate with `coordinate_bots`. The other, `THREADS_PROMPT`, names
+   `burst`, which rooms refuse (`server/system-prompt.ts:309-310`,
+   `server/drivers/agents-catalog.ts:846`). Thus a room turn on a Team Cloud
+   has two ways to give out work, and no text says which one to use.
+6. The line names `show_html`, but it does not check if the person turned
+   off the Pages group of the bot (`server/drivers/agents-tool-groups.ts:15`).
+
+**The refusal inside an item.** `add()` starts with `if
+(deps.board.get(threadId)) return { status: 409, text: "This thread is
+already one piece of work: do it and finish with board_update instead of
+splitting it." }` (`server/routes/board-tools.ts:108-109`). The comment
+says: "a bot handed one cannot turn it into more billed turns".
+
+- `threadId` comes from the capability of the turn, not from the body
+  (`server/routes/board-tools.ts:240`).
+- The check finds an item in each state, also a settled one. It runs before
+  the room check.
+- It checks the thread, not the chain of work. A turn of the same bot in a
+  thread that is not an item can still add items.
+
+**The new tool descriptions** (`server/drivers/agents-board-tools.ts`):
+
+| Tool | Description at `238f2c67e` |
+|---|---|
+| `board_add` | "Split work into items, each on a new room thread; free bots of the room take the ready ones." (`:20`) |
+| `board_list` | "Your rooms' work items: state, holder, needs." (`:49`) |
+| `board_update` | "Settle the item you hold (default: this thread's): done or failed (text = result), ask a person (text = question), later (minutes; text = note) or release." (`:61`) |
+
+The commit message says that the descriptions were cut "so a Team Cloud's
+real fullest tool list, board tools included, fits Gemini's list budget".
+The test checks that `fitToolListForBudget` keeps each name of the fullest
+list (`server/drivers/agents-catalog-wire.test.ts:299-306`).
+
+**One status for each work thread.** `workStatus(item, viewer, botName)`
+(`src/lib/room-work.ts:24-47`) reads only the state, `holder.botId`,
+`question.person` and `question.name` of the item:
+
+| State of the item | Status (`src/locales/en.json`) |
+|---|---|
+| `waiting`, `ready` | "Up next" (`:12239`) |
+| `working` | "{name} working" (`:12241`), or "In progress" when the bot is not known (`:12240`) |
+| `needs_person`, asked person is the viewer or nobody | "Needs you" (`:12242`) |
+| `needs_person`, another person | "Needs {name}" (`:12243`), or "Needs an answer" with no name (`:12244`) |
+| `done` | "Done" (`:12245`) |
+| `failed` | "Stopped" (`:12246`) |
+| `cancelled` | no status |
+
+1. The feed row shows the status where "Closed" would be. It shows no
+   status on an archived row, and no `working` status while the thread has
+   a live turn (`src/components/room-feed/RoomFeedRow.tsx:127-128`,
+   `:155-157`). The status is also in the label for a screen reader
+   (`:129`).
+2. The heading of an open room thread shows "{room} · {status}" or "Closed
+   by ... · {status}" (`src/components/room-feed/ThreadPanelHeading.tsx:76-84`).
+   A one-bot room has no status (`src/components/ForkPanel.tsx:56`).
+3. The feed and the thread panel each load the list and each follow the
+   frames (`src/components/room-feed/RoomFeedView.tsx:89`,
+   `src/components/ForkPanel.tsx:56`). A load error is dropped with no sign
+   (`src/components/room-feed/use-room-work.ts:27`). A load answer replaces
+   the whole map (`:26`), so an answer older than a frame can hide that
+   frame.
+4. `waiting` and `ready` show the same "Up next". An item whose need failed,
+   or whose `forBotId` bot left the room, also shows "Up next" for ever.
+5. The reference document says: "People never see the word \"board\"" and
+   "There is no Board page and nothing to fill in" (`docs/team-board.md:10`,
+   `:13`). An end-to-end test checks that the feed has no "Board"
+   (`scripts/testing/work-status-ui.e2e.test.ts:191`).
+
+**What did not change.** The moves of the state machine, the limits, the
+store (a failed read still gives an empty board, `server/board/store.ts:37-49`),
+the host, the dispatcher (only a comment), the due timer, the lease, the
+tries, `later`, the free-bot check, and the person routes except `you`.
+The verification page of the reference still says "whose line from Board"
+in step 6 (`docs/verification/team-board.md:67`).
+
+**Lines that moved.** The other sections cite lines at `140172d88`. The
+most cited ones are at these lines at `238f2c67e`, with the same code:
+`server/index.ts:11371` → `:11374`, `:1802` → `:1804`, `:11619` →
+`:11616`, `:9468` → `:9473`, `:10695-10712` → `:10698-10715`.
+`server/board/wiring.ts` moves by −2 after line 24 (`:51` → `:49`,
+`:154-159` → `:152-157`). `server/routes/board-tools.ts` moves by +2 from
+line 108. `packages/phone-protocol/src/board.ts` has two new fields
+(`:38-63` → `:40-65`, `:65-84` → `:67-86`, `:126-131` → `:130-135`). The `server.board.*` lines of `src/locales/en.json`
+move by +8 (`:446-452` → `:454-460`). `server/board/state.ts`,
+`store.ts`, `dispatcher.ts`, `host.ts` and `server/routes/board.ts` keep
+their line numbers.
 
 ## 2. Files read completely
 
@@ -260,37 +435,115 @@ The lead read these lines again after the verifiers:
     is a room member turn. It writes a runtime root row and has the room
     turn timeout.
 
+### 2.8 The update to v0.1.187
+
+Three readers read the commits from `140172d88` to `238f2c67e`. Each read
+the full diff of each commit for its files.
+
+| Group | Report | Files |
+|---|---|---|
+| 1. Board server and gate | `.research/board-server.md` | the board folder, the person and tool routes, the wire types, the config, the board lines of `server/index.ts`, the launcher, the two documents |
+| 2. Tools and bot text | `.research/board-tools.md` | the tool file, the catalog, the tool groups, the turn host, the system prompt, team messages, the access rules, the goldens |
+| 3. UI | `.research/board-ui.md` | the room feed, the work status, the thread panel, the Features page, the feature flags, the config status, the team map, the strings |
+
+Read completely at `238f2c67e`: `server/board/wiring.ts` (191),
+`server/board/dispatcher.ts` (225), `server/board/state.ts` (195),
+`server/board/store.ts` (54), `server/routes/board.ts` (129),
+`server/routes/board-tools.ts` (263), `packages/phone-protocol/src/board.ts`
+(135), `scripts/launch-team-board.ts` (84), `docs/team-board.md` (154),
+`docs/verification/team-board.md` (73), `server/drivers/agents-board-tools.ts`
+(75), `server/agent-tool-policy.ts` (35), `server/drivers/agents-tool-groups.ts`
+(53), `server/agents-turn.ts` (135), `server/system-prompt.ts` (352),
+`src/lib/room-work.ts` (47), `src/components/room-feed/use-room-work.ts`
+(58), `src/components/room-feed/RoomFeedRow.tsx` (195),
+`src/components/room-feed/RoomFeedView.tsx` (215),
+`src/components/room-feed/ThreadPanelHeading.tsx` (94),
+`src/components/ForkPanel.tsx` (132),
+`src/components/settings/pages/FeaturesPage.tsx` (55),
+`src/lib/use-feature.ts` (17), `src/lib/feature-flags.ts` (120),
+`src/state/config-status.ts` (254), `src/components/TeamMapPage.tsx` (445).
+`server/board/host.ts` and `server/due-timer.ts` have no diff.
+
+Read in ranges (partial):
+
+- `server/index.ts` (15,210): the whole diff of `c01144826`, and 1795-1812,
+  3474-3504, 3829-3896, 4092-4151, 4318-4386, 4416-4441, 9465-10302 (as a
+  diff against `140172d88`), 10563-10873, 11374, 11616, 11882-11902,
+  12045-12055, 12712-12772, 13260-13270, 15065-15093. Each range was
+  compared with the same range at `140172d88`.
+- `server/config.ts` (1,227): 196-206, 229, 470, and its whole diff.
+- `server/store.ts` (2,254), `server/routes/config.ts` (744),
+  `server/bot-box/env.ts` (95), `scripts/ci-scope.mjs` (568): their whole
+  diffs in the range.
+- `server/drivers/agents-catalog.ts` (914): 640-668, 870-914, and the diffs.
+  `server/drivers/agents-call.ts` (1,000), `server/request-auth.ts` (781),
+  `server/host/team-messages.ts` (466): the diffs, and the lines that this
+  file cites.
+- The goldens: the entries of the team and room profiles.
+  `src/locales/en.json`: 454-460, 9389, 12237-12246.
+- Tests as evidence: the diffs of `c01144826`, and the lines that this file
+  cites.
+
+The lead checked these claims against the code at `238f2c67e`. All agree
+with the reports.
+
+- the gate: `server/board/wiring.ts:21-22`, `:49`, `server/index.ts:1804`,
+  `:11374`, `server/config.ts:199-200`, `server/config.test.ts:60-63`.
+- the split line and the refusal: `server/system-prompt.ts:313-316`,
+  `server/index.ts:9950-9952`, `:10738`,
+  `server/routes/board-tools.ts:108-109`, `:237`.
+- the wire: `packages/phone-protocol/src/board.ts:17-24`, `:118-122`, and
+  the moved ranges of that file.
+- the texts: `src/locales/en.json:454-460`, `:12238-12246`, and the three
+  tool descriptions.
+- the sizes of the goldens and of the deferred list.
+- the UI: `src/lib/room-work.ts:24-47`, `RoomFeedRow.tsx:127-129`,
+  `:155-157`, `ThreadPanelHeading.tsx:76-84`, `ForkPanel.tsx:56`,
+  `RoomFeedView.tsx:47-48`, `:89-90`, `:188`, `use-room-work.ts:20-27`.
+- the tests that this file cites in section 6.
+- the Tag of `c01144826` and `b0399509e`.
+
 ## 3. How it works
 
-### 3.1 The switch and the Team Cloud
+### 3.1 The Team Cloud gate (changed in v0.1.187)
 
-1. The switch is `features.teamBoard` in the `config.json` of the server.
-   The schema is `teamBoard: z.boolean().optional()`, "off unless true"
-   (`server/config.ts:229`).
-2. The board is on when `on = deps.team && deps.enabled()`
-   (`wiring.ts:51`). `team` is `Boolean(CLOUD_TEAM)`. `enabled` is
-   `cfg.features?.teamBoard === true`, read on each call
-   (`server/index.ts:11371`).
-3. The server reads `on()` in three places:
-   - the person routes, the tool routes, each pass of the dispatcher and each
-     store change (`wiring.ts:51`, `:102`, `dispatcher.ts:155`).
-   - the tool list of each turn: `board: Boolean(CLOUD_TEAM) &&
-     cfg.features?.teamBoard === true` (`server/index.ts:1802`).
-   - `GET /api/config`: `teamBoard: CLOUD_TEAM ? cfg.features?.teamBoard ===
-     true : undefined` (`server/index.ts:11619`).
-4. Only an admin scope can change the switch. `PATCH /api/config` is not in
-   the client list, so it needs `admin` (`server/request-auth.ts:456`,
-   `:535-543`).
-5. Off a Team Cloud, a PATCH of `teamBoard` is stored and has no effect. No
-   check other than the schema reads it.
-6. When the board is off, a person route falls through to the general 404
-   (`routes/board.ts:67`). A tool route answers 404 with "The board is off
-   here. Ask an Owner or Admin to turn on Board in Settings → Features."
-   (`routes/board-tools.ts:235`).
-7. A change of the switch acts at once, because each call reads it. A change
-   in the middle of a conversation changes the tool list of the next turn.
-   The design wants one list for the whole conversation, for the prompt cache
-   (`server/agents-turn.ts:1-4`).
+At `140172d88` a switch, `features.teamBoard`, turned the board on, and an
+Owner or Admin set it in Settings → Features. Commit `c01144826` (in
+v0.1.186) removed the switch. Each line number in this section is at
+`238f2c67e`.
+
+1. The board exists on each Team Cloud, and only there. No setting turns it
+   on or off. `on` is `() => deps.team` (`server/board/wiring.ts:49`), and
+   the server gives `team: Boolean(CLOUD_TEAM)` (`server/index.ts:11374`).
+   Thus `on()` does not change while the process runs.
+2. The server reads `on()` in the same places as before: the person routes
+   (`server/routes/board.ts:67`), the tool routes
+   (`server/routes/board-tools.ts:237`), each pass of the dispatcher and
+   `next()` (`server/board/dispatcher.ts:155`, `:171`, `:202`), each store
+   change (`wiring.ts:100`) and `addressedTo` (`wiring.ts:113`).
+3. The tool list of each turn has `board: Boolean(CLOUD_TEAM)`
+   (`server/index.ts:1804`). Each bot of a Team Cloud whose engine has the
+   agents integration gets the three tools, in rooms and in one-to-one chats
+   (test
+   `server/cloud-team-board-dispatch.e2e.test.ts:84-91`).
+4. `GET /api/config` has no `teamBoard` key (`server/index.ts:11616`).
+5. An old `config.json` with `features.teamBoard` loads, and the loader
+   drops the key. The comment of the schema says: "Not strict: a stale
+   client's unknown flag must be dropped, not fail the whole config."
+   (`server/config.ts:199`). A PATCH with the key answers 200 and keeps
+   nothing (`server/config.test.ts:60-63`,
+   `server/cloud-team-board.e2e.test.ts:99-102`).
+6. Off a Team Cloud, a person route falls through to the general 404
+   (`routes/board.ts:67`). A tool route answers 404 with "Work items exist
+   only on a Team Cloud." (`routes/board-tools.ts:237`).
+7. The board no longer changes the tool list in the middle of a
+   conversation. This agrees with the design of one list for the whole
+   conversation, for the prompt cache (`server/agents-turn.ts:1-4`).
+8. Thus a Team Cloud starts unattended turns, which cost money, with no
+   choice of an Owner or Admin. Two guards come before a bot makes an item:
+   the split line of each room turn and the refusal of a split inside an
+   item (section 3.5). A person can still make items with `POST
+   /api/board/items` (`server/routes/board.ts:77-97`).
 
 ### 3.2 The store
 
@@ -417,6 +670,17 @@ entries first. A save that fails in step 6 returns "Already added: ...", and
 the items made before it stay (`:160-163`). The `key` is not stored, so a
 retry of a call whose answer was lost makes a second set of items.
 
+**When a bot splits work (changed in v0.1.187).** At `238f2c67e` the route
+has a new first check, before step 1. A call from a thread that is already
+an item, in any state, gets 409 "This thread is already one piece of work:
+do it and finish with board_update instead of splitting it."
+(`server/routes/board-tools.ts:108-109`). The check uses the thread of the
+turn, not the chain of work. Each room turn of a Team Cloud also gets the
+split line: split work only when a person asks, and "Never split a small
+request or a piece you were handed" (`server/system-prompt.ts:315-316`,
+`server/index.ts:9952`). No code checks that a person asked. The section
+"Changes up to `238f2c67e`" has the full text.
+
 ### 3.6 A pass of the dispatcher
 
 When a pass runs:
@@ -507,7 +771,9 @@ The board uses the older rule, "busy as a flag of the bot".
 3. `startTurn` calls `startGroupTurn(groupId, text, ..., "chat", ...,
    { threadId, mentions: [botId], trigger: { kind: "bot", botId }, sender })`
    (`server/index.ts:11371`). The sender is "Board"
-   (`en.json:446`).
+   (`en.json:446`). At `238f2c67e` the sender is "Handoff", and the brief
+   says "This piece of work is yours" (`src/locales/en.json:454-455`)
+   (changed in v0.1.187).
 4. `startGroupTurn` appends the brief to the thread as a `role: "user"` line
    (`server/index.ts:10645-10656`). Each take and each wake adds one line.
 5. It finds who answers with `roomResponders` (`server/index.ts:10674`).
@@ -524,6 +790,10 @@ The board uses the older rule, "busy as a flag of the bot".
    turn timeout by progress (`:10084-10089`). The room research file has
    these limits ([`bot-coordination.md`](bot-coordination.md) sections 3.4
    and 3.7).
+8. A board turn has the trigger of a bot. So it hands no skill shares to
+   the bots that it names. It can still write its own skills
+   (`server/agents-turn.ts:117-121`, `server/index.ts:10738` at
+   `238f2c67e`) (changed in v0.1.187, `b0399509e`).
 
 The brief is a template filled with stored fields. Some of those fields are
 model output:
@@ -606,10 +876,18 @@ What the dispatcher does not know:
 3. The route first posts the question in the thread as the bot's line, and
    sends it to the inbox of that person (`wiring.ts:161-168`).
 4. Then it moves the item to `needs_person`. If that move fails, the question
-   is already sent, and the item stays `working`.
+   is already sent, and the item stays `working`. At `238f2c67e` the move
+   also keeps the name of the asked person, `question.name`
+   (`server/routes/board-tools.ts:205`, `server/board/state.ts:155`)
+   (changed in v0.1.187).
 5. The room thread shows "waiting on you" while the item is `needs_person`
    (`wiring.ts:91-99`). The sidebar shows it through
-   `src/lib/room-threads.ts:33-34`.
+   `src/lib/room-threads.ts:33-34`. At `238f2c67e` the server still marks
+   the thread for each viewer, but the room feed hides the mark when the
+   question is for another person
+   (`src/components/room-feed/RoomFeedView.tsx:47-48`). The sidebar list of
+   room threads still shows it (`src/components/SidebarGroupThreadList.tsx:26`)
+   (changed in v0.1.187).
 6. The bot is free again. It can take other items.
 7. A person's chat line in that thread goes to the holder. The server puts
    "@Bot " in front unless the line names the bot (`wiring.ts:114-120`). The
@@ -664,7 +942,9 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
 ### 3.13 A person changes or removes an item
 
 1. `GET /api/board[?groupId=]` returns each item that the caller can see,
-   all states, oldest first. It has no paging (`routes/board.ts:73-76`).
+   all states, oldest first. It has no paging (`routes/board.ts:73-76`). At
+   `238f2c67e` it also returns `you`, the person key of the caller
+   (`server/routes/board.ts:75`) (changed in v0.1.187).
 2. `PATCH /api/board/items/:threadId` (`routes/board.ts:98-123`) takes
    `move` (`cancel`, `reopen`, `release`, `done`), `title`, `labels`,
    `needs`, `forBotId` and `result`. The move comes first, then the fields,
@@ -742,7 +1022,8 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
    tool" (`server/drivers/agents-mcp.ts:60-64`). On the HTTP form, the
    `OMB_TEAM_BOARD` value comes in a request header
    (`server/routes/own-mcp-http.ts:22-31`). Thus the route's `on()` is the
-   real lock.
+   real lock. At `238f2c67e`, `on()` is only "a Team Cloud"
+   (`server/board/wiring.ts:49`) (changed in v0.1.187).
 5. A bot reaches only the items of its rooms (`routes/board-tools.ts:190-193`).
    It can add items, list items, and change labels of each item there.
 
@@ -760,6 +1041,11 @@ to `/api/internal/board/{add|list|update}` with the arguments of the model
 | `board_list` | "The board items of your rooms, with state, holder and needs." | `room?`, `state?` (the seven states) |
 | `board_update` | "Settle the board item you hold (default: this thread's): done or failed with text as the result, ask a person (text = question), later (look again in minutes; text = note) or release it." | `item?`, `move?` (5 moves), `text?` (≤ 2,000), `person?`, `minutes?` (1 to 1,440), `labels?` |
 
+At `238f2c67e` the three descriptions are shorter, and the schemas do not
+change. The section "Changes up to `238f2c67e`" has the new text
+(`server/drivers/agents-board-tools.ts:20`, `:49`, `:61`) (changed in
+v0.1.187).
+
 1. The proxy checks only the length, number and count limits of the schema
    (`server/drivers/agents-schema.ts:99-102`). It does not check `required`,
    `enum` or types. The route checks them with zod `.strict()` schemas
@@ -776,7 +1062,10 @@ to `/api/internal/board/{add|list|update}` with the arguments of the model
 5. The tools are listed when `profile.board` is true
    (`server/drivers/agents-catalog.ts:864`). That comes from `OMB_TEAM_BOARD`
    (`server/agents-turn.ts:48`, `agents-catalog-profile.ts:62`). They are in
-   rooms and in one-to-one chats, for a Chief and for each other bot.
+   rooms and in one-to-one chats, for a Chief and for each other bot. At
+   `238f2c67e`, `OMB_TEAM_BOARD` is "1" on each turn of a Team Cloud
+   (`server/index.ts:1804`, `server/drivers/agents-catalog.ts:885`)
+   (changed in v0.1.187).
 6. They are in `CORE_TOOLS` (`agents-tool-groups.ts:35`). The tool groups of
    a bot cannot remove them.
 7. They sit after `check_back`, in the middle of the catalog
@@ -796,6 +1085,16 @@ The cost on the tool list:
 | Claude, tools deferred | 1,721 deferred bytes | 1,794 deferred bytes (names only) | `agents-claude-defer.test.ts:30-31` |
 | Bridged engine | 19,171 bytes | 19,208 bytes, no new entry | `bridged.profiles.json:736` |
 
+At `238f2c67e` the board part is 1,992 bytes. The tool `chat_folders`
+(`b01e838f0`) adds one tool to the team profiles (changed in v0.1.187):
+
+| Engine form | Without the board | With the board | Source at `238f2c67e` |
+|---|---|---|---|
+| Each tool listed (team profile) | 66 tools, 72,953 bytes | 69 tools, 74,945 bytes | `profiles.json:1195-1196`, `:1908-1909` |
+| Each tool listed (room profile) | 48 tools, 57,438 bytes | 51 tools, 59,430 bytes | `profiles.json:1601-1602`, `:1983-1984` |
+| Claude, tools deferred | 1,747 deferred bytes | 1,820 deferred bytes | `agents-claude-defer.test.ts:30-31` |
+| Bridged engine | 19,200 bytes | 19,237 bytes | `bridged.profiles.json:469-470`, `:736-737` |
+
 ### 3.18 History
 
 1. `05384419c` (2026-11-24, merged as #7355): the items, `board.json`, the
@@ -813,7 +1112,11 @@ The cost on the tool list:
    page from that promise. The text now is "There is no Board page"
    (`docs/team-board.md:11-13`).
 4. No later commit changes the logic of the board. The release notes of
-   v0.1.181 and v0.1.182 do not name it.
+   v0.1.181 and v0.1.182 do not name it. At `238f2c67e` this is no longer
+   true: `c01144826` (2026-11-27, #7719, in v0.1.186) removes the switch,
+   adds the split line, refuses a split inside an item, keeps the name of
+   the asked person, and shows one status for each work thread (changed in
+   v0.1.187).
 
 **How it differs from the plan of 2026-08-31.**
 [`team-structure.md`](team-structure.md) section 3.12 analyzed that plan.
@@ -831,7 +1134,7 @@ None of it was built, and the board does not cite it.
 | Limit | 3 delegations at the same time | One active item for each bot. 200 open items for each room. |
 | Who starts the work | the bot that delegates | the server, as unattended work |
 | Data | `work-items.json` | `board.json`, the same file pattern |
-| UI | a board tab with columns | none |
+| UI | a board tab with columns | none. At `238f2c67e`, one status on each work thread (changed in v0.1.187) |
 | Where | each install | a Team Cloud only |
 
 What replaced the delegation plan was the job runtime of v0.1.108
@@ -857,7 +1160,7 @@ only exports this file again.
 | `forBotId` | string? | only this bot may take it |
 | `holder` | `{ botId, since }`? | set while `working` or `needs_person` |
 | `attempts` | number | "Times a bot took it since it was made or last reopened" |
-| `question` | `{ text, askedAt, person? }`? | while `needs_person` |
+| `question` | `{ text, askedAt, person? }`? | while `needs_person`. At `238f2c67e` it also has `name?`: "That person's name when they were asked, for showing whom the item waits on." (`packages/phone-protocol/src/board.ts:22-23`) (changed in v0.1.187) |
 | `later` | `{ at, note }`? | while set aside |
 | `laterCount` | number? | the times it was set aside |
 | `result` | string? | up to 2,000 characters, on a settled item |
@@ -926,7 +1229,13 @@ Kept only in memory, and lost at a restart:
 ### 4.6 The wire
 
 - `BoardItemCreateBody`, `BoardItemPatchBody`, `BoardListResponse`,
-  `BoardItemResponse` (`board.ts:93-122`).
+  `BoardItemResponse` (`board.ts:93-122`). At `238f2c67e`
+  `BoardListResponse` also has `you?`: "The caller's person key, as an
+  item's `question.person` names whoever was asked."
+  (`packages/phone-protocol/src/board.ts:120-121`) (changed in v0.1.187).
+- At `238f2c67e` a client reads the list and the frame: the room feed of a
+  Team Cloud (`src/components/room-feed/use-room-work.ts:20-39`) (changed
+  in v0.1.187).
 - The live frame `{ kind: "board.item", groupId, threadId, item | null }`
   (`board.ts:126-131`). `null` means removed. It goes only to people who see
   the thread (`wiring.ts:62`).
@@ -947,26 +1256,57 @@ From `src/locales/en.json:446-452`:
 | `server.board.tooManyLaters` | "Set aside {count} times without finishing, so it stopped." |
 | `server.board.askTitle` | "{bot} asks you about \"{title}\"" |
 
+At `238f2c67e` these lines are at `src/locales/en.json:454-460`. Three of
+them change (changed in v0.1.187):
+
+| Key | Text at `238f2c67e` |
+|---|---|
+| `server.board.sender` | "Handoff" |
+| `server.board.brief` | "@{bot} This piece of work is yours: \"{title}\". ..." (the rest is the same) |
+| `server.board.wake` | "@{bot} Back to \"{title}\": {note}\n\nFinish with board_update: done, failed, ask, later or release." |
+
+The new strings of the room feed are `room.feed.splitHint` and the eight
+`room.work.*` statuses (`src/locales/en.json:12238-12246`).
+
 ## 5. The UI
+
+The points below are at `140172d88`. Commit `c01144826` changed this
+section, and the part "The UI at `238f2c67e`" after the list gives the UI
+now.
 
 1. There is no board page, list, column view or panel. A search of `src/`,
    the apps, the packages and the desktop shell finds no client that calls
    `/api/board` or reads the `board.item` frame. The document says so: "There
-   is no Board page" (`docs/team-board.md:11`).
-2. **Settings → Features** has a "Board" row (`FeaturesPage.tsx:12`, `:53`).
-   The label is "Board" (`en.json:12132`). The line under it is "Track work
-   in group chats as items with a state, labels and what each one waits for"
-   (`en.json:12133`).
-   - The row shows only when `GET /api/config` has the key, which is only on a
-     Team Cloud (`FeaturesPage.tsx:19`, `:23`).
+   is no Board page" (`docs/team-board.md:11`). At `238f2c67e` there is
+   still no page, but the room feed calls `GET /api/board?groupId=` and
+   reads the `board.item` frames
+   (`src/components/room-feed/use-room-work.ts:25`, `:31`) (changed in
+   v0.1.187).
+2. **Settings → Features** had a "Board" row (`FeaturesPage.tsx:12`, `:53`).
+   The label was "Board" (`en.json:12132`). The line under it was "Track
+   work in group chats as items with a state, labels and what each one
+   waits for" (`en.json:12133`). At `238f2c67e` the row, its strings and
+   the `teamBoard` feature are gone. The page has three rows
+   (`src/components/settings/pages/FeaturesPage.tsx:49-51`), and `Feature`
+   is `"skillBurger" | "threadTabs" | "suggestedReplies"`
+   (`src/lib/use-feature.ts:6`). A server that still sends the key shows no
+   row (`src/components/settings/SettingsWindow.test.ts:320-323`) (changed
+   in v0.1.187).
+   - At `140172d88` the row showed only when `GET /api/config` had the
+     key, which was only on a Team Cloud (`FeaturesPage.tsx:19`, `:23`).
    - The Features page is only for an Owner or Admin
      (`SettingsWindow.test.ts:330-332`).
-   - The switch saves with `PATCH /api/config` (`FeaturesPage.tsx:29-30`).
-   - `useFeature("teamBoard")` gives the state of the row
-     (`FeaturesPage.tsx:18`, `use-feature.ts:11`). Nothing else in the client
-     reads the switch.
-3. The line under the switch does not say that the server will start bots by
-   itself, which costs money.
+   - At `140172d88` the switch saved with `PATCH /api/config`
+     (`FeaturesPage.tsx:29-30`).
+   - At `140172d88`, `useFeature("teamBoard")` gave the state of the row
+     (`FeaturesPage.tsx:18`, `use-feature.ts:11`). Nothing else in the
+     client read the switch. At `238f2c67e` nothing replaces it. The UI
+     reads only "is this a Team Cloud" (`config.team`,
+     `src/components/room-feed/use-room-work.ts:20`) (changed in v0.1.187).
+3. The line under the switch did not say that the server will start bots
+   by itself, which costs money. At `238f2c67e` there is no switch and no
+   line, and the board is on with no choice of a person (section 3.1)
+   (changed in v0.1.187).
 4. A person sees an item only in three places:
    - as an ordinary room thread, with the Board line in it.
    - as "waiting on you" on the room thread (`wiring.ts:91-99`.
@@ -974,9 +1314,41 @@ From `src/locales/en.json:446-452`:
      `src/components/SidebarGroupThreadList.tsx:26`).
    - as an inbox entry titled "{bot} asks you about \"{title}\""
      (`en.json:452`).
+
+   At `238f2c67e` a person also sees the status on the feed row, the
+   status in the heading of the open thread, the hint of an empty feed, and
+   a page that a bot draws with `show_html` when a person asks (changed in
+   v0.1.187).
 5. The state, `attempts`, the needs and the result are visible only through
-   the API. A failed item shows only in its thread.
+   the API. A failed item shows only in its thread. At `238f2c67e` the
+   state shows as one status, and a failed item shows "Stopped" on its row.
+   `attempts`, the needs, the result and the labels are still visible only
+   through the API (`src/lib/room-work.ts:24-47`) (changed in v0.1.187).
 6. The phone app's source is not in the clone (section 9).
+
+**The UI at `238f2c67e`.** The entry points to the board for a person:
+
+1. The status on the row of the room feed
+   (`src/components/room-feed/RoomFeedRow.tsx:155-157`).
+2. The status in the heading of the open room thread
+   (`src/components/room-feed/ThreadPanelHeading.tsx:76-84`).
+3. The hint of an empty room feed on a Team Cloud: "Ask a bot to split big
+   work into threads." (`src/components/room-feed/RoomFeedView.tsx:188`,
+   `src/locales/en.json:12238`).
+4. The room thread, with the "Handoff" line of the brief
+   (`src/locales/en.json:454`).
+5. The inbox entry "{bot} asks you about \"{title}\""
+   (`src/locales/en.json:460`).
+6. The "waiting" mark on the feed row and on the sidebar row of the thread
+   (section 3.11).
+7. When a person asks, a page that a bot draws with `show_html` from
+   `board_list` (`server/system-prompt.ts:316`). This is model output, not
+   a view of the client. An end-to-end test shows it
+   (`scripts/testing/work-status-ui.e2e.test.ts:218-234`).
+
+The feed exists only where `roomFeedEnabled` is true and the window is wide
+(`src/lib/room-feed.ts:12-13`). The section "Changes up to `238f2c67e`" has
+the table of statuses.
 
 ## 6. The tests
 
@@ -993,9 +1365,27 @@ From `src/locales/en.json:446-452`:
 | `server/drivers/agents-claude-defer.test.ts` | the board tools are deferred for Claude | 22-32 |
 | `src/components/settings/SettingsWindow.test.ts` | the Board row shows only on a Team Cloud, not for a member | 320-332 |
 
+At `238f2c67e` the tests of the switch test that there is no switch
+(changed in v0.1.187):
+
+| Test at `238f2c67e` | What it proves | Lines |
+|---|---|---|
+| `server/board/dispatcher.test.ts` | "looks at nothing off a Team Cloud", in place of the test of the switch | 186 |
+| `server/cloud-team-board.e2e.test.ts` | a board from the start with no switch, the key of each caller in `you`, and an old switch that is ignored. A personal Cloud has no board | 93-104, 198 |
+| `server/cloud-team-board-dispatch.e2e.test.ts` | the tools for each bot of a Team Cloud with no switch, the split line only in rooms, a name on an asked item, and 409 for `board_add` inside an item | 84-106, 143, 226-230 |
+| `server/config.test.ts` | an old `features.teamBoard` loads, and the key is dropped | 60-63 |
+| `server/drivers/agents-catalog-wire.test.ts` | the fullest Team Cloud list, with the board tools, fits the list budget of Gemini | 299-306 |
+| `src/lib/room-work.test.ts` | the status of each state | 13-37 |
+| `src/components/room-feed/use-room-work.dom.test.ts` | no load off a Team Cloud, frames of other rooms ignored, a new load after missed frames | 39-61 |
+| `src/components/settings/SettingsWindow.test.ts` | no Board row on a Team Cloud, also from an older server that still sends the key | 320-323 |
+| `scripts/testing/work-status-ui.e2e.test.ts` | the statuses in the real app, no word "Board" for people, a question for another person does not wait on the viewer | 191, 193, 206-210 |
+
 The manual check (`docs/verification/team-board.md:50-73`) has seven steps
 with a real model. The launcher (`scripts/launch-team-board.ts`) makes a
-temporary Team Cloud with the switch on.
+temporary Team Cloud with the switch on. At `238f2c67e` it sets no switch
+(`scripts/launch-team-board.ts:31-33`), and step 1 of the manual check asks
+a bot to "Split it up." (`docs/verification/team-board.md:52-53`) (changed
+in v0.1.187).
 
 No test covers:
 
@@ -1009,7 +1399,11 @@ No test covers:
 - a `board_add` sent two times, or the "Already added" path.
 - a change of labels only, a DELETE or `done` during a turn.
 - a bot that holds two active items after a person's reply.
-- a save of the Board switch in Settings.
+- a save of the Board switch in Settings. At `238f2c67e` there is no switch
+  to save (changed in v0.1.187).
+- at `238f2c67e`: a split from a thread that is not an item, by a bot that
+  holds an item. A load answer that comes after a newer frame in
+  `use-room-work.ts`.
 
 ## 7. Ours compared
 
@@ -1049,7 +1443,8 @@ The workspace has no SQLite and no async runtime yet.
 | Person routes | `server/routes/board.ts` | `bot-desktop` commands (no HTTP server, D10) | absent |
 | Bot tools | `server/drivers/agents-board-tools.ts`, `server/routes/board-tools.ts` | `bot-engine::tools` (step 12) | absent |
 | Room thread | `server/store.ts` rooms, `server/index.ts` room turns | `bot-core` rooms | no step (P286) |
-| Switch | `server/config.ts:229`, `server/index.ts:1802`, `:11619` | a setting in `bot-core::settings` | absent |
+| Switch | `server/config.ts:229`, `server/index.ts:1802`, `:11619`. At `238f2c67e` there is no switch: the gate is the Team Cloud (`server/board/wiring.ts:49`, `server/index.ts:1804`) (changed in v0.1.187) | a setting in `bot-core::settings`, or none (the plan of `../../plan/team-board.md` asks) | absent |
+| Work status | `src/lib/room-work.ts`, `src/components/room-feed/use-room-work.ts` (at `238f2c67e`) | `bot-desktop`, the room view | absent |
 
 **Where we differ on purpose.** We have no Team Cloud and no HTTP server
 (D10). A board for us would be local, for the rooms of one person's bots, and
@@ -1120,7 +1515,10 @@ point names are the releases of its theme in section 5 of
 
    We can give each of them a typed state that a person sees, and a deadline.
    Reason: "A turn or a wait that does not end" (v0.1.153: work waiting on you
-   "closes after three, instead of waiting forever").
+   "closes after three, instead of waiting forever"). At `238f2c67e` a person
+   sees a status, but the first two waits show "Up next", the same as an item
+   that a bot can take now (`src/lib/room-work.ts:27-29`). They still have
+   no end (changed in v0.1.187).
 7. **The model knows the limits.** No tool description names the 3 tries or
    the 20 `later` moves (`agents-board-tools.ts:18-74`). We can put the limits
    in the descriptions. Reason: less wasted work. This is a judgment call.
@@ -1180,15 +1578,37 @@ point names are the releases of its theme in section 5 of
     part of each tool after them (`agents-catalog.ts:655`). We can put them in
     a tool group, at the end of the list, and measure them in the golden test.
     Reason: "The size of the tool list of one turn" (v0.1.101, v0.1.111,
-    v0.1.120, v0.1.141).
+    v0.1.120, v0.1.141). At `238f2c67e` they add 1,992 bytes, on each turn of
+    a Team Cloud (`profiles.json:1908-1909`, `:1983-1984`). With no switch,
+    the board no longer changes the list in a conversation, so the reason of
+    the cache is gone. The reason of the size stays, and a person on a Team
+    Cloud cannot remove the tools at all (changed in v0.1.187).
 
 **The switch**
 
 15. **A setting, not a capability flag.** The reference project reads a
     config switch and the Team Cloud kind (`server/index.ts:1802`, `:11371`).
-    No driver capability is involved. We follow the reference with one
-    setting, read by the step that builds the board. We have no Team Cloud
-    (D10). Reason: D22.
+    At `238f2c67e` it reads only the Team Cloud kind
+    (`server/index.ts:1804`, `:11374`), so "We follow the reference with one
+    setting" is no longer true (changed in v0.1.187). The plan file asks
+    again if we keep a setting. No driver capability is involved. We have no
+    Team Cloud (D10). Reason: D22.
+
+**The split of work and the status (v0.1.187)**
+
+16. **The rule to split comes from data, not only from a prompt.** At
+    `238f2c67e` the rule "split only when a person asks" is a prompt line
+    (`server/system-prompt.ts:315-316`). The route checks only that the
+    calling thread is not an item (`server/routes/board-tools.ts:108-109`).
+    The server knows if a person started the turn (`server/index.ts:10738`),
+    but it does not use this for `board_add`. We can check the stored claim
+    and the trigger of the turn in the runtime, and refuse with a type. This
+    is a judgment call: no release names it.
+17. **The status comes from the stored row, not from a page of the model.**
+    The reference computes the status of a row from the item
+    (`src/lib/room-work.ts:24-47`), but it tells the bot to draw the view of
+    all work with `show_html` (`server/system-prompt.ts:316`). We can show
+    each view from the stored rows. This is a judgment call.
 
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
@@ -1196,9 +1616,9 @@ point names are the releases of its theme in section 5 of
 |---|---|
 | A turn or a wait that does not end | Present: a `ready` item no bot can take, a need that failed, a question with no answer, a lease kept by talk in the thread (sections 3.9, 3.11). Guarded: 3 tries, 20 `later` moves, 1,440 minutes at most. |
 | The same work done two times, or lost | Present: a retake after a crash or a lost lease redoes work. No idempotency for `board_add`. A thread with no item after a failed save. A question sent before the move. A result thrown away by `done`, `cancel` or DELETE during a turn. Guarded: two bots cannot take one item in one process. |
-| A feature added, then removed | Present in part: the promise of a Board page was dropped. No board code was reverted. The plan of 2026-08-31 was never built. |
+| A feature added, then removed | Present in part: the promise of a Board page was dropped. No board code was reverted. The plan of 2026-08-31 was never built. At `238f2c67e`: the switch came in v0.1.181 and `c01144826` removed it (in v0.1.186), with its Settings row and the name "Board" for people (changed in v0.1.187). |
 | "Busy" and races between bots | Present: "free" is a set of flags in memory. A person's reply makes a bot hold two active items. The lease guesses the end of a turn. Three lease fixes came inside #7411. |
-| The size of the tool list | Present: +3 core tools, +2,055 bytes for each turn. Guarded: deferred for Claude, hidden behind the bridge. |
+| The size of the tool list | Present: +3 core tools, +2,055 bytes for each turn. Guarded: deferred for Claude, hidden behind the bridge. At `238f2c67e`: +1,992 bytes on each turn of a Team Cloud, with no switch. Also guarded by a test of the list budget of Gemini (`server/drivers/agents-catalog-wire.test.ts:299-306`) (changed in v0.1.187). |
 | State lost at a restart | Present: the dispatcher's memory is lost, the thread maps are lost, and a cut take spends a try. Guarded: the items, tries and `later` times are in the file. |
 | A file written over after a failed read | Present: an unreadable or newer `board.json` becomes an empty board, then the next change erases it. |
 | Sign-in to an engine, engine CLIs that change | Present in part: a fix inside #7411 skips bots whose engine is refused or signed out (`modelReady`, `server/index.ts:11371`). Before it, the dispatcher could give an item to a bot that could not run it. |
@@ -1238,6 +1658,28 @@ No reader ran a test or a server.
   routes.
 - How an older client treats the unknown `board.item` frame.
 - `docs/research/changelog-check.md` section 6.
+
+**The update to v0.1.187**
+
+- Whether `show_html` works in a room thread. A comment says "rooms refuse
+  widgets, pages" (`server/agents-turn.ts:13`), but `show_html` is in the
+  golden of a room with the board, and the split line asks for it. The
+  handler of its card route was not read.
+- Whether each kind of engine with the agents integration gets the split
+  line. Only the path of a room member turn was read
+  (`server/index.ts:9952`).
+- Whether a room turn of a Team Cloud gets the text about `coordinate_bots`
+  and the split line at the same time in practice. The conditions were
+  read, not run.
+- The race between a load answer and a newer frame in
+  `src/components/room-feed/use-room-work.ts:26`, and the "waiting" mark of
+  the sidebar for a person who was not asked. Both were read in the code,
+  not run.
+- Whether the phone app shows the statuses. Its source is not in the clone.
+- Whether people meet the word "Handoff" with another sense in other
+  places.
+- The files of over 1,500 lines and four smaller files were read in ranges
+  (section 2.8). The numbers of the goldens were read, not computed again.
 
 **Our side**
 

@@ -9,8 +9,9 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
 the reference project.
 
-- **Steps:** 12, 13 and the rooms step of P286, which does not exist yet.
-- **State:** all open.
+- **Steps:** 12, 13 and the rooms step of P286, which does not exist yet. P814 also changes step 7, and P816 step 6.
+- **State:** all open. P806 to P817 come from the update to `238f2c67e`
+  (v0.1.187) and wait for their P-numbers.
 - **The main finding:** the board is a second record of work beside the
   runtime. `board.json` holds the claim, and the runtime holds the turn. The
   lease is the turn: a thread that is idle 20 s after the take counts as a
@@ -75,7 +76,10 @@ the reference project.
     (`dispatcher.ts:136-137`, `:178`), an item whose need failed
     (`server/board/state.ts:184-186`), and a question to a person with no
     answer (`state.ts:126`). The release problem: "A turn or a wait that
-    does not end" (v0.1.123, v0.1.151, v0.1.153).
+    does not end" (v0.1.123, v0.1.151, v0.1.153). At `238f2c67e` a status
+    shows for each work thread, but the first two waits show "Up next", the
+    same as an item that a bot can take now (`src/lib/room-work.ts:27-29`).
+    They still have no end (changed in v0.1.187). P812 adds to this.
 - **P490 (plan, with P484 c, D17). `board_add` and the create of a person
   take an id that the caller makes. The thread and the item are written in
   one transaction.**
@@ -108,7 +112,12 @@ the reference project.
     `:1954`), and they are in the middle of the catalog, so the switch
     changes the cached part of each tool after them
     (`server/drivers/agents-catalog.ts:655`). The release problem: "The
-    size of the tool list" (v0.1.101, v0.1.111, v0.1.120, v0.1.141).
+    size of the tool list" (v0.1.101, v0.1.111, v0.1.120, v0.1.141). At
+    `238f2c67e` they add 1,992 bytes, on each turn of a Team Cloud
+    (`profiles.json:1908-1909`, `:1983-1984`). The switch is gone, so the
+    board no longer changes the list in a conversation, and the reason of
+    the cache does not apply. The reason of the size stays, and a person on
+    a Team Cloud cannot remove the tools at all (changed in v0.1.187).
 - **P494 (plan, with P484 c). Read only open items, through an index, and
   give `board_list` in pages.** A judgment call: it answers the row "The
   runtime scans all ended work" of section 7 of `changelog.md`, not a
@@ -137,7 +146,11 @@ the reference project.
 - **P498 (note, follows the reference). The board switch is one setting,
   read by the code that builds the board.** It is not a capability flag of
   a driver (D22), and we have no Team Cloud (D10). Source:
-  `server/config.ts:229`; `server/index.ts:1802`, `:11371`.
+  `server/config.ts:229`; `server/index.ts:1802`, `:11371`. At `238f2c67e`
+  this no longer follows the reference: `c01144826` (in v0.1.186) removed
+  the switch, and the board is on for each Team Cloud
+  (`server/board/wiring.ts:49`, `server/index.ts:1804`) (changed in
+  v0.1.187). P806 asks the choice again.
 
 ## Other notes
 
@@ -150,3 +163,148 @@ the reference project.
   requests, 5 denials) apply to a board turn. The path of a room member
   (`server/index.ts:9460-10300`) has no `markUnattended` call. P486 and
   P489 depend on it.
+
+## Proposals of the update to v0.1.187
+
+The update to `238f2c67e` (v0.1.187) gives these proposals. The research
+file has the facts in its section "Changes up to `238f2c67e` (v0.1.187)".
+Each line of the reference here is at `238f2c67e`. The main session gives
+the P-numbers. Each proposal names the step that it changes. "The gap of
+the board" means that the Team Board has no step, and that it waits for the
+rooms step of P286 ([`README.md`](README.md), "Gaps that have no step").
+
+- **P806 (choice, the gap of the board, changes P498). Is the board on
+  with the rooms, or behind one setting that is off by default?**
+  - **Problem in the reference:** on a Team Cloud, the server starts bot
+    turns that cost money, and no person chose to turn the board on
+    (`server/board/wiring.ts:49`; `server/index.ts:1804`, `:11374`; the
+    take and the start, `server/board/dispatcher.ts:147-148`). The guards
+    are a prompt line and one route check. The release problem: "A feature
+    added, then removed or reversed" (section 6 of `changelog.md`). The
+    switch came in v0.1.181 and went in v0.1.186. No release names the cost
+    of a board turn that nobody asked for, so this part is a judgment call.
+  - Options:
+    - a. Follow the reference: the board is on wherever rooms are on.
+    - b. One setting, off by default, that the person turns on. Its text
+      says that bots then start turns that cost money.
+- **P807 (plan, step 13, with P484 c and P491). A turn that works on an item
+  cannot add items: a typed refusal of the runtime, from the stored
+  claim.**
+  - **Problem in the reference:** the route checks only that the calling
+    thread is not an item (`server/routes/board-tools.ts:108-109`). The
+    same bot, in a turn of another thread, can still add items while it
+    holds one. The comment of the check says why it exists: "a bot handed
+    one cannot turn it into more billed turns". A judgment call: no release
+    names this.
+  - We check the claim of the calling turn in the runtime, and refuse with
+    a type such as `ItemCannotSplit`. P497 gets the scenario.
+- **P808 (plan, step 13, with P807). Only a turn that a person started can
+  add items.**
+  - **Problem in the reference:** the rule "split only when a person asks"
+    is only a prompt line (`server/system-prompt.ts:315-316`). No code
+    checks it. The server knows if a person started a turn
+    (`server/index.ts:10738`) and uses it for skill shares
+    (`server/agents-turn.ts:117-121`), but not for `board_add`. A judgment
+    call: no release names this. It follows our rule that the runtime
+    returns typed refusals.
+  - The runtime stores the trigger of the root turn. `board_add` from a
+    turn whose root has no person gets a typed refusal.
+- **P809 (plan, step 12, with P220 and P448). One way to give out work in a
+  room, and each tool that a prompt names is in the tool list of the
+  turn.**
+  - **Problem in the reference:** a room turn of a Team Cloud gets the
+    split line for `board_add` and an older text for `coordinate_bots` or
+    for `burst` (`server/index.ts:9950-9952`). No text says which one to
+    use. Rooms refuse `burst` (`server/drivers/agents-catalog.ts:846`). The
+    split line names `show_html` when the person can have turned off the
+    Pages group (`server/drivers/agents-tool-groups.ts:15`). The release
+    problem: "A feature added, then removed or reversed", the row "Work
+    between bots" of section 6 of `changelog.md`.
+  - If we build a board (P484 c), `board_add` writes the same assignment
+    rows as `coordinate_bots`, and one text says when to use each. A test
+    checks that each tool name in the prompt is in the list of the turn.
+- **P810 (plan, step 12, with P493). The rule to split goes with the tool,
+  in its description.**
+  - **Problem in the reference:** each bot of a Team Cloud gets the board
+    tools (`server/index.ts:1804`), but only a room turn gets the rule
+    (`server/index.ts:9952`). So a one-to-one chat has `board_add` with no
+    rule (test `server/cloud-team-board-dispatch.e2e.test.ts:91-94`). A
+    judgment call: no release names this.
+- **P811 (plan, follows the reference, the gap of the board, `bot-desktop`). One
+  status for each work thread, from one pure function over the stored
+  row.** "Up next", "{bot} working", "Needs you", "Done" and "Stopped",
+  with no status for a cancelled item. Show it on the row of the thread and
+  in the heading of the open thread. Test the function with a table. Do not
+  show the word "board" to people, and put the strings in the English
+  catalog (P738). Source: `src/lib/room-work.ts:24-47`,
+  `src/components/room-feed/RoomFeedRow.tsx:155-157`,
+  `src/components/room-feed/ThreadPanelHeading.tsx:76-84`,
+  `src/lib/room-work.test.ts:13-37`, `docs/team-board.md:10`. With one
+  person (D10), we need no "Needs {name}" and no viewer key now.
+- **P812 (plan, with P489 and P811). Each kind of wait has its own status.**
+  - **Problem in the reference:** `waiting` and `ready` both show "Up
+    next" (`src/lib/room-work.ts:27-29`). An item whose need failed, or
+    whose `forBotId` bot left the room, shows "Up next" for ever, and the
+    person does not see that it is stuck. The release problem: "A turn or a
+    wait that does not end" (v0.1.123, v0.1.151, v0.1.153).
+  - We show "Waits on {title}" for a need that is not done, and a status
+    such as "Stuck" with the reason for a need that failed or a bot that
+    left.
+- **P813 (plan, the gap of the board). The view of all work comes from the stored
+  rows, not from a page that the model draws.**
+  - **Problem in the reference:** the split line tells the bot to draw the
+    view of the work with `show_html` from `board_list`
+    (`server/system-prompt.ts:316`). The page costs a turn, and it can be
+    wrong or old. A judgment call: no release names this.
+- **P814 (plan, step 7 for the pattern, the gap of the board for the use). One
+  source of work statuses for each room, from the event bus.** One
+  subscription that the list and the open thread share, with a snapshot
+  and then the events in order.
+  - **Problem in the reference:** the feed and the thread panel each load
+    the list and each follow the frames
+    (`src/components/room-feed/RoomFeedView.tsx:89`,
+    `src/components/ForkPanel.tsx:56`). A load error is dropped with no
+    sign (`src/components/room-feed/use-room-work.ts:27`). A load answer
+    replaces the whole map (`:26`), so an answer older than a frame can
+    hide that frame. A judgment call: no release names this.
+- **P815 (note, the gap of the board, with P701). "Waits on you" comes from one
+  function, the same in each list.**
+  - **Problem in the reference:** the room feed hides the mark when the
+    question is for another person
+    (`src/components/room-feed/RoomFeedView.tsx:47-48`), but the sidebar
+    list of room threads still shows it
+    (`src/components/SidebarGroupThreadList.tsx:26`,
+    `server/board/wiring.ts:89-95`). A judgment call: no release names
+    this. With one person (D10), each question is for the user, so this
+    waits for team mode (P351).
+- **P816 (plan, step 6, refines P22). A list of retired setting keys that
+  the loader drops, with a test.**
+  - **Problem in the reference:** none. The reference drops an old
+    `features.teamBoard` when it loads, with a test
+    (`server/config.ts:199`, `server/config.test.ts:60-63`). Our P22 keeps
+    each unknown key and writes it back, so a key that we retire stays in
+    the file for ever. A later version that uses the name again then reads
+    the old value. A judgment call: no release names this.
+  - We keep P22 for the keys of a newer version, and add a list of retired
+    keys that the loader drops.
+- **P817 (plan, follows the reference, step 12, with P493). A test of the
+  list budget for the fullest tool list.** The fullest list that we ship,
+  with each optional group on, fits the smallest list budget of the
+  engines that we support, and keeps each name. Source:
+  `server/drivers/agents-catalog-wire.test.ts:299-306`. The reference cut
+  the descriptions of the board tools to pass it
+  (`server/drivers/agents-board-tools.ts:20`, `:49`, `:61`). The release
+  problem that it guards: "The size of the tool list of one turn"
+  (v0.1.101, v0.1.111, v0.1.120, v0.1.141).
+
+Other facts for the open proposals:
+
+- P484: option a still stands. The reference now gives a room turn two
+  ways to give out work (P809). Option b can cite the shape of the
+  reference: one status on each work thread and no board view
+  (`src/lib/room-work.ts:24-47`, `docs/team-board.md:13`).
+- P496 is still true. The new descriptions name no limit
+  (`server/drivers/agents-board-tools.ts:17-75`).
+- The lines that P486, P487, P490, P491, P494 and P495 cite are at
+  `140172d88`. The research file gives the lines at `238f2c67e` in its
+  part "Lines that moved". The code of those lines does not change.
