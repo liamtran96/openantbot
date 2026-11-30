@@ -38,7 +38,7 @@ this file. The reasons for this order are in decision D14 of [`decisions.md`](..
 
 The research of batches 1 and 2 (`../research/features/`) and the release
 history (`../research/changelog.md`) gave 51 proposals, P1 to P51. Batch 3 (the driver contract) gave P52 to
-P64. Batch 4 (six features, reference `ed8cb7278`) gave P65 to P121. Batch 5 (six features, reference `ad27f0716`) gives P122 to P163. Batch 6 (group 3, reference `eee23ebbe`) gives P164 to P229. Batch 7 (reference `96ff84455`) gives P230 and after. Batch 8 (reference `83d18e3af`) gives P406 and after. Batch 9 (reference `140172d88`) gives P471 and after. Batch 10 (reference `fcce0b6de`) gives P515 and after. Batch 11 (reference `42f86aefd`) gives P559 and after. Batch 12 (reference `42f86aefd`) gives P626 and after. Batch 13 (reference `95f3c9f16`) gives P689 and after. Batch 14 (reference `e1cc6a290`) gives P710 and after. The update of 12 features to v0.1.186 (reference `e1cc6a290`) gives P748 to P805. Each
+P64. Batch 4 (six features, reference `ed8cb7278`) gave P65 to P121. Batch 5 (six features, reference `ad27f0716`) gives P122 to P163. Batch 6 (group 3, reference `eee23ebbe`) gives P164 to P229. Batch 7 (reference `96ff84455`) gives P230 and after. Batch 8 (reference `83d18e3af`) gives P406 and after. Batch 9 (reference `140172d88`) gives P471 and after. Batch 10 (reference `fcce0b6de`) gives P515 and after. Batch 11 (reference `42f86aefd`) gives P559 and after. Batch 12 (reference `42f86aefd`) gives P626 and after. Batch 13 (reference `95f3c9f16`) gives P689 and after. Batch 14 (reference `e1cc6a290`) gives P710 and after. The update of 12 features to v0.1.186 (reference `e1cc6a290`) gives P748 to P805. Batch 15 (reference `238f2c67e`, v0.1.187) gives P806 to P922: the update of 23 features to v0.1.187, and three new features (team backups and export, the server with no desktop, the workspace backup). Each
 proposal is in the plan file of its feature. Each step below links to its
 proposals. The author decides each one. Reply with the numbers, for example
 "accept P1, P2. P5 option a. Reject P9". Then the proposal becomes a
@@ -58,51 +58,51 @@ decision, a pull request or a choice, and its text leaves the feature file.
 | [`engine-process-lifecycle.md`](engine-process-lifecycle.md) | [`engine-process-lifecycle.md`](../research/features/engine-process-lifecycle.md) | P65 to P73 | 3, 9, 10 |
 | [`store-and-data-format.md`](store-and-data-format.md) | [`store-and-data-format.md`](../research/features/store-and-data-format.md) | P74 to P85 | 6, 8, 13 |
 | [`composition-root.md`](composition-root.md) | [`composition-root.md`](../research/features/composition-root.md) | P86 to P94, and new facts for P26 | 4, 6, 7, 15, later |
-| [`security-model.md`](security-model.md) | [`security-model.md`](../research/features/security-model.md) | P95 to P101 | 6, before 9, 10, 12 |
+| [`security-model.md`](security-model.md) | [`security-model.md`](../research/features/security-model.md) | P95 to P101; the update to v0.1.187: P893 | 6, before 9, 10, 12 |
 | [`acp-core.md`](acp-core.md) | [`acp-core.md`](../research/features/acp-core.md) | P102 to P109, and new facts for P6, P53, P54, P61, P63 | 8, 9, 10 |
 | [`approval-levels.md`](approval-levels.md) | [`approval-levels.md`](../research/features/approval-levels.md) | P110 to P121, and new facts for P42, P44 to P46, P49 | 3, 10, 12, 14 |
 | [`chat-ui.md`](chat-ui.md) | [`chat-ui.md`](../research/features/chat-ui.md) | P122 to P128, and new facts for P25, P27, P28, P34, P35, P36 | 5, 7, 8, gap |
 | [`turn-limits.md`](turn-limits.md) | [`turn-limits.md`](../research/features/turn-limits.md) | P129 to P134, and new facts for P33 | 2, 9, 13 |
 | [`question-cards.md`](question-cards.md) | [`question-cards.md`](../research/features/question-cards.md) | P135 to P138, and new facts for P42, P44, P45, P116, P118, P120, P121 | 9, 10, 13, 14 |
 | [`approval-cards.md`](approval-cards.md) | [`approval-cards.md`](../research/features/approval-cards.md) | P139 to P144, and new facts for P25, P44, P45, P121, P128 | 6, 10, 11 to 16 |
-| [`assignment-runtime.md`](assignment-runtime.md) | [`assignment-runtime.md`](../research/features/assignment-runtime.md) | P164 to P172, and new facts for P83, P85, P138; the update to v0.1.186: P794 to P797 | 13, 14 |
-| [`automations.md`](automations.md) | [`automations.md`](../research/features/automations.md) | P173 to P181; the update to v0.1.186: P748 to P754, P805 | 15, later |
-| [`threads.md`](threads.md) | [`threads.md`](../research/features/threads.md) | P182 to P193 | 8, 11, 12 |
-| [`agent-tools.md`](agent-tools.md) | [`agent-tools.md`](../research/features/agent-tools.md) | P194 to P203 | 12, D8 |
+| [`assignment-runtime.md`](assignment-runtime.md) | [`assignment-runtime.md`](../research/features/assignment-runtime.md) | P164 to P172, and new facts for P83, P85, P138; the update to v0.1.186: P794 to P797; the update to v0.1.187: P818, P819 | 13, 14 |
+| [`automations.md`](automations.md) | [`automations.md`](../research/features/automations.md) | P173 to P181; the update to v0.1.186: P748 to P754, P805; the update to v0.1.187: P896 to P898 | 15, later |
+| [`threads.md`](threads.md) | [`threads.md`](../research/features/threads.md) | P182 to P193; the update to v0.1.187: P906 to P914 | 8, 11, 12 |
+| [`agent-tools.md`](agent-tools.md) | [`agent-tools.md`](../research/features/agent-tools.md) | P194 to P203; the update to v0.1.187: P846 to P851 | 12, D8 |
 | [`memory.md`](memory.md) | [`memory.md`](../research/features/memory.md) | P204 to P217 | 15, D8 |
-| [`bot-coordination.md`](bot-coordination.md) | [`bot-coordination.md`](../research/features/bot-coordination.md) | P218 to P229, and new facts for P64, P120, P182; the update to v0.1.186: P798 to P802 | 2, 12, 14, gap |
-| [`custom-mcp-servers.md`](custom-mcp-servers.md) | [`custom-mcp-servers.md`](../research/features/custom-mcp-servers.md) | P230 to P245; the update to v0.1.186: P755 to P764 | 4, 9, 12, 16, D12, gap |
-| [`context.md`](context.md) | [`context.md`](../research/features/context.md) | P246 to P255 | 3, 5, 8, 13, D22, new step, later |
-| [`connected-apps.md`](connected-apps.md) | [`connected-apps.md`](../research/features/connected-apps.md) | P256 to P268, and new facts for P44, P232, P240 | 10, 16, D12, gap |
-| [`team-structure.md`](team-structure.md) | [`team-structure.md`](../research/features/team-structure.md) | P272 to P288, and new facts for P113, P120, P142, P164, P165, P182, P219, P222 | 14, D10, gap, not planned |
-| [`app-settings.md`](app-settings.md) | [`app-settings.md`](../research/features/app-settings.md) | P289 to P300 | 6, 7, 8, 10, 12, D8, D10 |
-| [`bot-attachments.md`](bot-attachments.md) | [`bot-attachments.md`](../research/features/bot-attachments.md) | P301 to P313, and new facts for P41, P194, P201, P203; the update to v0.1.186: P767 to P771 | 7, 8, 9, 12, 13, 14, D10, D17, gap |
-| [`notifications.md`](notifications.md) | [`notifications.md`](../research/features/notifications.md) | P314 to P325 | 10, 11, 12, 13, 15, D10, D17, D20, new step |
+| [`bot-coordination.md`](bot-coordination.md) | [`bot-coordination.md`](../research/features/bot-coordination.md) | P218 to P229, and new facts for P64, P120, P182; the update to v0.1.186: P798 to P802; the update to v0.1.187: P820, and a pointer to P822 | 2, 12, 14, gap |
+| [`custom-mcp-servers.md`](custom-mcp-servers.md) | [`custom-mcp-servers.md`](../research/features/custom-mcp-servers.md) | P230 to P245; the update to v0.1.186: P755 to P764; the update to v0.1.187: P884 to P888 | 4, 9, 12, 16, D12, gap |
+| [`context.md`](context.md) | [`context.md`](../research/features/context.md) | P246 to P255; the update to v0.1.187: P903 | 3, 5, 8, 13, D22, new step, later |
+| [`connected-apps.md`](connected-apps.md) | [`connected-apps.md`](../research/features/connected-apps.md) | P256 to P268, and new facts for P44, P232, P240; the update to v0.1.187: P887, P889, P890 | 10, 16, D12, gap |
+| [`team-structure.md`](team-structure.md) | [`team-structure.md`](../research/features/team-structure.md) | P272 to P288, and new facts for P113, P120, P142, P164, P165, P182, P219, P222; the update to v0.1.187: P822 to P825 | 14, D10, gap, not planned |
+| [`app-settings.md`](app-settings.md) | [`app-settings.md`](../research/features/app-settings.md) | P289 to P300; the update to v0.1.187: P899 to P901 | 6, 7, 8, 10, 12, D8, D10 |
+| [`bot-attachments.md`](bot-attachments.md) | [`bot-attachments.md`](../research/features/bot-attachments.md) | P301 to P313, and new facts for P41, P194, P201, P203; the update to v0.1.186: P767 to P771; the update to v0.1.187: P915 to P919 | 7, 8, 9, 12, 13, 14, D10, D17, gap |
+| [`notifications.md`](notifications.md) | [`notifications.md`](../research/features/notifications.md) | P314 to P325; the update to v0.1.187: P904, P905 | 10, 11, 12, 13, 15, D10, D17, D20, new step |
 | [`mentions.md`](mentions.md) | [`mentions.md`](../research/features/mentions.md) | P326 to P340, and new facts for P34, P218, P229 | 2, 14, D17, D18, gap, later |
 | [`bot-contact-cards.md`](bot-contact-cards.md) | [`bot-contact-cards.md`](../research/features/bot-contact-cards.md) | P341 to P350 | 10, 16, D12 |
 | [`chat-and-teams-site.md`](chat-and-teams-site.md) | [`chat-and-teams-site.md`](../research/features/chat-and-teams-site.md) | P351 to P364 | 8, 12, 13, 14, new steps, gap |
-| [`hosted-app-connections.md`](hosted-app-connections.md) | [`hosted-app-connections.md`](../research/features/hosted-app-connections.md) | P365 to P377 | 6, 10, 16, D12, gap |
+| [`hosted-app-connections.md`](hosted-app-connections.md) | [`hosted-app-connections.md`](../research/features/hosted-app-connections.md) | P365 to P377; the update to v0.1.187: P891, P892 | 6, 10, 16, D12, gap |
 | [`usage-and-budgets.md`](usage-and-budgets.md) | [`usage-and-budgets.md`](../research/features/usage-and-budgets.md) | P378 to P385, and new facts for P124, P251 | 2, 5, 8, new step, later |
 | [`safety-floor.md`](safety-floor.md) | [`safety-floor.md`](../research/features/safety-floor.md) | P386 to P393, and new facts for P46, P49, P97, P117; the update to v0.1.186: P765, P766 | 8, 9, 10, D10, later |
 | [`chat-widgets-and-proposals.md`](chat-widgets-and-proposals.md) | [`chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md) | P394 to P405 | 10, 11 to 15, new step, gap |
 | [`bot-profile.md`](bot-profile.md) | [`bot-profile.md`](../research/features/bot-profile.md) | P406 to P426, and new facts for P22, P76, P120, P289, P290, P404, P405 | 6, 8, D16, new step, later |
-| [`skills.md`](skills.md) | [`skills.md`](../research/features/skills.md) | P428 to P442, and new facts for P48, P61, P103, P112, P139 to P144, P194 to P203, P275 | 9, 10, 12, 15, new step, later |
+| [`skills.md`](skills.md) | [`skills.md`](../research/features/skills.md) | P428 to P442, and new facts for P48, P61, P103, P112, P139 to P144, P194 to P203, P275; the update to v0.1.187: P852 to P857 | 9, 10, 12, 15, new step, later |
 | [`tool-selection.md`](tool-selection.md) | [`tool-selection.md`](../research/features/tool-selection.md) | P443 to P452, and new facts for P202, P234, P237, P238, P243 | 9, 12, 16, new step, later |
 | [`recovery-and-pausing.md`](recovery-and-pausing.md) | [`recovery-and-pausing.md`](../research/features/recovery-and-pausing.md) | P453 to P470, and new facts for P55, P60, P165, P249; the update to v0.1.186: P789 to P793 | 3, 9, 13, 15, new step, gap |
 | [`github-sign-in.md`](github-sign-in.md) | [`github-sign-in.md`](../research/features/github-sign-in.md) | P471 to P483, and a correction of `acp-adapter.md` | 6, 9, 10, 16 |
-| [`team-board.md`](team-board.md) | [`team-board.md`](../research/features/team-board.md) | P484 to P498 | 12, 13, gap |
-| [`engines-and-accounts.md`](engines-and-accounts.md) | [`engines-and-accounts.md`](../research/features/engines-and-accounts.md) | P499 to P514, a correction of P88, and new facts for P41, P61, P68, P462; the update to v0.1.186: P781 to P788 | 3, 4, 6, 7, 9, D16, new step, later |
+| [`team-board.md`](team-board.md) | [`team-board.md`](../research/features/team-board.md) | P484 to P498; the update to v0.1.187: P806 to P817 | 12, 13, gap |
+| [`engines-and-accounts.md`](engines-and-accounts.md) | [`engines-and-accounts.md`](../research/features/engines-and-accounts.md) | P499 to P514, a correction of P88, and new facts for P41, P61, P68, P462; the update to v0.1.186: P781 to P788; the update to v0.1.187: P894, P895 | 3, 4, 6, 7, 9, D16, new step, later |
 | [`work-digests.md`](work-digests.md) | [`work-digests.md`](../research/features/work-digests.md) | P515 to P524 | after 8 and 12, gap |
 | [`session-search.md`](session-search.md) | [`session-search.md`](../research/features/session-search.md) | P525 to P534 | 8, 15, new step |
-| [`goals.md`](goals.md) | [`goals.md`](../research/features/goals.md) | P535 to P544; the update to v0.1.186: P803, P804 | 13, new step after 15, gap |
+| [`goals.md`](goals.md) | [`goals.md`](../research/features/goals.md) | P535 to P544; the update to v0.1.186: P803, P804; the update to v0.1.187: P821 | 13, new step after 15, gap |
 | [`environments-and-flags.md`](environments-and-flags.md) | [`environments-and-flags.md`](../research/features/environments-and-flags.md) | P545 to P558, and new facts for P22, P61, P76, P77, P504 | 6, D10, new step, gap |
 | [`vault-bitwarden.md`](vault-bitwarden.md) | [`vault-bitwarden.md`](../research/features/vault-bitwarden.md) | P559 to P575, and new facts for P19, P20, P22, P40, P232, P367, P480 | 6, 8, 9, new decision, new step after 16, later |
-| [`bot-box.md`](bot-box.md) | [`bot-box.md`](../research/features/bot-box.md) | P576 to P588, and new facts for P41, P61, P68, P70, P95, P103, P472 to P474, P504, P508 | 6, 9, D10, gap, later |
-| [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) | [`engine-turn-lifecycle.md`](../research/features/engine-turn-lifecycle.md) | P589 to P608, and new facts for P19, P34, P40, P57, P60, P63, P64, P65, P73, P197, P250, P251, P254, P461, P504; the update to v0.1.186: P778 to P780 | 5, 9, 12, 13, later |
-| [`acp-engine-details.md`](acp-engine-details.md) | [`acp-engine-details.md`](../research/features/acp-engine-details.md) | P609 to P625, and new facts for P19, P103, P113, P130, P470, P500, P503, P504, P507, P508 | 4, 6, 9, 10, later, gap |
+| [`bot-box.md`](bot-box.md) | [`bot-box.md`](../research/features/bot-box.md) | P576 to P588, and new facts for P41, P61, P68, P70, P95, P103, P472 to P474, P504, P508; the update to v0.1.187: P866 to P869 | 6, 9, D10, gap, later |
+| [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) | [`engine-turn-lifecycle.md`](../research/features/engine-turn-lifecycle.md) | P589 to P608, and new facts for P19, P34, P40, P57, P60, P63, P64, P65, P73, P197, P250, P251, P254, P461, P504; the update to v0.1.186: P778 to P780; the update to v0.1.187: P858 to P862 | 5, 9, 12, 13, later |
+| [`acp-engine-details.md`](acp-engine-details.md) | [`acp-engine-details.md`](../research/features/acp-engine-details.md) | P609 to P625, and new facts for P19, P103, P113, P130, P470, P500, P503, P504, P507, P508; the update to v0.1.187: P863 to P865 | 4, 6, 9, 10, later, gap |
 | [`onboarding.md`](onboarding.md) | [`onboarding.md`](../research/features/onboarding.md) | P626 to P635, and new facts for P19, P61, P232, P429, P508, P513 and `security-model.md` | 6, new step after 7, D10, gap |
-| [`helper-bot.md`](helper-bot.md) | [`helper-bot.md`](../research/features/helper-bot.md) | P636 to P643, and new facts for P209, P247, P251, P323, P381 | 3, 15, new step after 15, cap step, later |
-| [`chat-apps-and-tables.md`](chat-apps-and-tables.md) | [`chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md) | P644 to P659, and new facts for P33, P231, P233, P236, P240 to P242, P394, P400, P401, P403, P405, P443 to P445, P452, P576 | 10, 12, 16, new step, window step, D10, D12, D13 |
+| [`helper-bot.md`](helper-bot.md) | [`helper-bot.md`](../research/features/helper-bot.md) | P636 to P643, and new facts for P209, P247, P251, P323, P381; the update to v0.1.187: P902 | 3, 15, new step after 15, cap step, later |
+| [`chat-apps-and-tables.md`](chat-apps-and-tables.md) | [`chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md) | P644 to P659, and new facts for P33, P231, P233, P236, P240 to P242, P394, P400, P401, P403, P405, P443 to P445, P452, P576; the update to v0.1.187: P920 to P922 | 10, 12, 16, new step, window step, D10, D12, D13 |
 | [`desktop-shell.md`](desktop-shell.md) | [`desktop-shell.md`](../research/features/desktop-shell.md) | P660 to P668, and new facts for P41, P87, P90, P93, P94, P546 | 6, 7, 9, after 11, 15, D10, later |
 | [`remote-bots.md`](remote-bots.md) | [`remote-bots.md`](../research/features/remote-bots.md) | P669 to P679, and new facts for P356, P357 | 6, 13, 14, new decision, later |
 | [`bot-settings-ui.md`](bot-settings-ui.md) | [`bot-settings-ui.md`](../research/features/bot-settings-ui.md) | P680 to P688, and new facts for P76, P259, P406, P411, P412, P418, P420, P445, P513 | 6, 11, 16, accounts step, later |
@@ -111,6 +111,9 @@ decision, a pull request or a choice, and its text leaves the feature file.
 | [`avatars.md`](avatars.md) | [`avatars.md`](../research/features/avatars.md) | P710 to P723, and new facts for P19, P20, P301, P302, P304, P419 | 6, 8, new step after P301, new decisions, later |
 | [`mascot.md`](mascot.md) | [`mascot.md`](../research/features/mascot.md) | P726, P728 to P735, D23 (the ant, with P724) and D24 (the engine, P725 and P727), and new facts for P710, P716 | 2, 8, the step of P726, new decisions, later |
 | [`localization.md`](localization.md) | [`localization.md`](../research/features/localization.md) | P736 to P747 | 2 (PR 2.5), 6, the next window step, a later step, new decisions |
+| [`team-export.md`](team-export.md) | [`team-export.md`](../research/features/team-export.md) | P826 to P835 | later |
+| [`headless-server.md`](headless-server.md) | [`headless-server.md`](../research/features/headless-server.md) | P836 to P845 | 7, later |
+| [`workspace-backup.md`](workspace-backup.md) | [`workspace-backup.md`](../research/features/workspace-backup.md) | P870 to P883 | 6, 8, later |
 | this file | the plan itself and [`changelog.md`](../research/changelog.md) | P26, P41, P48 | 7, 9, 12 |
 
 - Decide P1 to P7 first, and P218 with them. They change the types of `bot-protocol`, and step
@@ -445,6 +448,14 @@ and the proposals that answer it.
 | The person's own engine config reaches the bots | P61, P103, P429, P432, P477, P504, P550, P601, P603, P619 |
 | The updater loops, sticks or breaks the window | P75, P94 |
 | One slow or stuck part blocks the others | P88, P92, P240, P304, P465, P492, P499, P517, P525, P527, P561, P562, P566, P579, P580, P606, P637, P652, P661, P779 |
+
+Batch 15 (P806 to P922) is not yet in this table or in the links of the
+steps. Each of these proposals names its step and its release problem in
+its plan file, in the line "Problem in the reference". They join the table
+and the steps when the author decides them. Decide first: P806 (the Team
+Board with no switch), P822 (who may change the setup of a bot), P826 and
+P827 (imports and the export contract), P836 (a server with no desktop) and
+P870 (the workspace backup as a step).
 
 A proposal in the table avoids a problem that the reference had in its
 releases. Its "Problem in the reference" line names the problem and the

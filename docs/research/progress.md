@@ -943,3 +943,94 @@ Each agent read only the commits from the commit of its research file to
     `announcements/releases.json`.
 - The worktrees are removed and the branches are kept.
 
+
+## Batch 15, started 2026-11-29
+
+The author said "start the next analyzing features". Groups 1, 2, 3 and
+"later" had no open core row. The author chose all four offers: the update
+to v0.1.187, the headless server theme, the export and backup theme, and the
+leftover corrections of the update to v0.1.186. During the work the author
+said: "for the incomming changelog we should cover all the things". So each
+commit from `e1cc6a290` to `238f2c67e` (93 commits) got an owner worktree,
+and each update agent listed the commits that change no research file. Only
+two commits had no owner: `e92cebb5d` (a test comment) and `a8198ecfc` (a
+code comment).
+
+The reference is at commit `238f2c67e` (2026-11-29). It was the version
+commit of v0.1.187 when the batch started, and it is the tag of the release
+v0.1.187, published the same day. This record adds the row of v0.1.187 to
+`changelog.md`. The update agents wrote "after v0.1.186" in the Tag column
+of their tables: each of those commits is in v0.1.187. The agents numbered
+their proposals TA1, TB1, ... or T1, T2, ..., and the main session gave the
+P-numbers P806 to P922.
+
+| # | Worktree | Research and plan files | Read from | Proposals | Pull requests |
+|---|---|---|---|---|---|
+| 1 | `update-team-board-187` | `team-board` | `140172d88` | P806 to P817 | #180 |
+| 2 | `update-work-between-bots-187` | `assignment-runtime`, `bot-coordination`, `goals`, `team-structure` | `e1cc6a290` (`team-structure` from `96ff84455`) | P818 to P825 | #181 |
+| 3 | `research-team-export` | [`team-export`](features/team-export.md) (new) | - | P826 to P835 | #182, plan #185 |
+| 4 | `research-headless-server` | [`headless-server`](features/headless-server.md) (new) | - | P836 to P845 | #183, plan #186 |
+| 5 | `update-tools-and-box-187` | `agent-tools`, `skills`, `engine-turn-lifecycle`, `acp-engine-details`, `bot-box` | `e1cc6a290` | P846 to P869 | #184 |
+| 6 | `research-workspace-backup` | [`workspace-backup`](features/workspace-backup.md) (new) | - | P870 to P883 | #187, plan #188 |
+| 7 | `update-mcp-187` | `custom-mcp-servers`, `connected-apps`, `hosted-app-connections`, `security-model`, `engines-and-accounts` | `e1cc6a290` (`connected-apps` from `96ff84455`, `security-model` from `ed8cb7278`) | P884 to P895 | #189 |
+| 8 | `update-brief-and-settings-187` | `automations`, `notifications`, `app-settings`, `helper-bot`, `context`, `environments-and-flags` | `e1cc6a290` | P896 to P905 | #190 |
+| 9 | `update-chat-window-187` | `threads`, `bot-attachments`, `chat-apps-and-tables` | `e1cc6a290` (`threads` from `eee23ebbe`) | P906 to P922 | #191 |
+
+- Row 1 was not in the first plan. The update to v0.1.186 did not read
+  `team-board`, and its commit `c01144826` (in v0.1.186) removed the switch
+  `features.teamBoard`. The leftover correction of section 3.1 became a
+  full update.
+- The quote of v0.1.154 in `changelog.md` stays: the release note of
+  v0.1.154 on GitHub still has "Saved secrets are masked once the message
+  is saved". The other leftover corrections of the update to v0.1.186 went
+  to the worktrees that own their files (rows 2, 7 and 8).
+- The plans of the agents estimated about 55 to 85M tokens together, much
+  more than the 16 to 26M of the main session. The author chose "Approve
+  all, read index.ts in ranges": a subagent reads each commit diff
+  completely, and reads the changed functions of `server/index.ts` and
+  other very large files in ranges, recorded as partial.
+- The 5-hour limit stopped all nine agents at 13:20 on 2026-11-29. The
+  author said "please stop 5 of them" (rows 3, 6, 7, 8 and 9 waited), then
+  "pelase just use opus 5.5 for all worktree". The main session quit each
+  agent and started it again with `claude --resume <session id> --model
+  claude-opus-5-5`. After the reset at 23:00, the author chose to resume
+  rows 1, 2, 4, 5 and 3, and said "after 5 worktree done please start all
+  the next one". A background job resumed rows 6 to 9 when the five were
+  done. Each agent resumed its workflow run, so a complete report in
+  `.research/` came from the cache.
+- The author said "auto accept request permission for me". The watcher
+  pressed Enter on the permission prompts of the agents.
+- A watcher counted an agent as finished when it was paused at the usage
+  limit, and when its computer slept. The watcher now waits for an agent
+  that is not paused, not at a limit and not waiting on a workflow.
+- Some agents numbered their proposals from 1 in each file, and two agents
+  suggested P-numbers that other rows had taken (P806 to P817). The main
+  session gave the numbers. When two plan files carry one proposal, it has
+  one number: P887 is in `custom-mcp-servers.md` and `connected-apps.md`,
+  and `bot-coordination.md` points to P822.
+- The main session checked three to five key claims of each pull request
+  at `238f2c67e`, and all agree with the code. Some of them:
+  1. `team-board`: the board is on for each Team Cloud, with no switch
+     (`server/board/wiring.ts:49`).
+  2. `assignment-runtime`: the crossed-wait check applies to one
+     conversation, and its refusal is an untyped `Error`
+     (`server/runtime-coordinator.ts:145-148`, `:326`).
+  3. `team-export`: an import sweeps new ids after an error, not one
+     transaction (`server/team-backup.ts:261-270`).
+  4. `headless-server`: only SIGINT and SIGTERM stop the server cleanly
+     (`server/index.ts:15209`), and a self-hosted server trusts a loopback
+     caller as the owner (`server/request-auth.ts:117-120`).
+  5. `bot-box`: off a Cloud home a network gate uses the system name
+     lookup (`server/browser/egress/gate.ts:82-84`).
+  6. `workspace-backup`: a compressed archive is refused
+     (`server/workspace-backup.ts:547-550`).
+  7. `automations`: the follow-up of a wait that a person set is that
+     person's work only on a Cloud home (`server/index.ts:10984`).
+  8. `threads`: a bot's pending room close is kept only in memory
+     (`server/room-thread-close.ts:10`).
+- The author chose "Merge all, then record PR" for #180 to #191. The worktrees are removed and the branches are kept.
+- A sweep of the main session found that 33 research files read before
+  `e1cc6a290` were not in the update to v0.1.186 and have commits that no
+  update read (2 to 159 commits each, without `server/index.ts`). The
+  oldest are the research files of batches 1 to 5. A catch-up batch waits
+  for the author.

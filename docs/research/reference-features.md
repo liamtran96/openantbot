@@ -117,6 +117,12 @@ wide first, and its base parts came late.
     reference: the features whose behaviour v0.1.186 changed. Each file
     has a section "Changes up to `e1cc6a290` (v0.1.186)". Their plan files
     got P748 to P804.
+16. Batch 15 of [`progress.md`](progress.md), on 2026-11-29 at `238f2c67e`
+    (the tag of v0.1.187), brought 23 research files up to v0.1.187 and
+    analyzed 12 rows of the group "no": team backups and export, the server
+    with no desktop, and the workspace backup. Their plan files got P806 to
+    P922. 33 older research files still miss commits from before
+    `e1cc6a290`; a catch-up batch waits for the author.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 
@@ -161,15 +167,15 @@ All 12 files were read completely (5,477 lines).
 | Search of past sessions | `2026-08-31-06-memory-review-loop.md` | built | 47 | later | `bot-core` | done: [`session-search.md`](features/session-search.md) |
 | The team map: who talks to whom | `2026-08-31-07-delegation-task-board.md` | built | 24 | later | `bot-desktop` | done: [`chat-and-teams-site.md`](features/chat-and-teams-site.md) |
 | The control-plane roadmap: the order of plans P1 to P7 and the global rules | `2026-08-31-00-control-plane-roadmap.md` | planned | 43 | no | not planned | open |
-| Rule: an imported skill, connector, routine or MCP server stays off until a person turns it on | `2026-08-31-00-control-plane-roadmap.md` | built | 44 | no | not planned | open |
-| The export contract: an export never has credentials, transcripts, memory or grants | `2026-08-31-00-control-plane-roadmap.md` | built | 44 | no | not planned | open |
-| The private team backup: your bots, with transcripts and memory, between your computers | `2026-08-31-00-control-plane-roadmap.md` | built | 44 | no | not planned | open |
+| Rule: an imported skill, connector, routine or MCP server stays off until a person turns it on | `2026-08-31-00-control-plane-roadmap.md` | built | 44 | no | not planned | done: [`team-export.md`](features/team-export.md) (batch 15) |
+| The export contract: an export never has credentials, transcripts, memory or grants | `2026-08-31-00-control-plane-roadmap.md` | built | 44 | no | not planned | done: [`team-export.md`](features/team-export.md) (batch 15) |
+| The private team backup: your bots, with transcripts and memory, between your computers | `2026-08-31-00-control-plane-roadmap.md` | built | 44 | no | not planned | done: [`team-export.md`](features/team-export.md) (batch 15) |
 | A test floor: the minimum number of tests | `2026-08-31-00-control-plane-roadmap.md` | built | 41 | no | not planned | open |
-| Export of one bot, and a clone of one bot | `2026-08-31-02-bot-profile.md` | not stated | 44, 45 | no | not planned | open |
-| `serve`: the server without the desktop shell, with a supervisor for its processes | `2026-08-31-05-headless-harness.md` | built (`serve`); the supervisor not stated | 33 | no | not planned | open |
-| The machine roster: the list of installations, online or not | `2026-08-31-05-headless-harness.md` | not stated | 34, 36 | no | not planned | open |
+| Export of one bot, and a clone of one bot | `2026-08-31-02-bot-profile.md` | not stated | 44, 45 | no | not planned | done: [`team-export.md`](features/team-export.md) (batch 15) |
+| `serve`: the server without the desktop shell, with a supervisor for its processes | `2026-08-31-05-headless-harness.md` | built (`serve`); the supervisor not stated | 33 | no | not planned | done: [`headless-server.md`](features/headless-server.md) (batch 15) |
+| The machine roster: the list of installations, online or not | `2026-08-31-05-headless-harness.md` | not stated | 34, 36 | no | not planned | done: [`headless-server.md`](features/headless-server.md) (batch 15) |
 | Rule: the server listens on the loopback address and refuses another Host header | `2026-08-31-05-headless-harness.md` | built | 6, 11 | no | not planned | open |
-| Service files for systemd and launchd | `2026-08-31-05-headless-harness.md` | not stated | 36 | no | not planned | open |
+| Service files for systemd and launchd | `2026-08-31-05-headless-harness.md` | not stated | 36 | no | not planned | done: [`headless-server.md`](features/headless-server.md) (batch 15) |
 
 ## Plans in `docs/superpowers/plans/`, files 13 to 24
 
@@ -316,14 +322,14 @@ says a different state.
 | Tailscale: discovery, "Your other computers", serve, keep this computer awake | `tailscale.md` | 53 | no | not planned | open |
 | Take control of the computer of a bot, and give it back | `take-control.md` | 54 | no | not planned | open |
 | The talk shortcut | `talk-shortcut.md` | 35 | no | not planned | open |
-| Team backups (the export is legacy, the import works), team templates, skills in a package, restore of archived bots | `team-backups.md` | 44 | no | not planned | open |
+| Team backups (the export is legacy, the import works), team templates, skills in a package, restore of archived bots | `team-backups.md` | 44 | no | not planned | done: [`team-export.md`](features/team-export.md) (batch 15) |
 | Access levels to a bot on a Team Cloud: none, view, chat, edit | `team-bot-access.md` | 51 | no | not planned | open |
 | A new bot is private until it is shared | `team-bot-access.md` | 51 | no | not planned | open |
 | Team cloud computers | `teams.md` | 54 | no | not planned | open |
 | Share a bot or a department as a template: a folder, GitHub, import | `team-sharing.md` | 44 | no | not planned | open |
 | Slack: a channel message is a shared conversation, a direct message is a private one | `team-slack.md` | 56 | no | not planned | open |
 | Recovery of a remote computer over SSH | `vps-recovery.md` | 54 | no | not planned | open |
-| A full backup of the workspace, encrypted, and its restore | `workspace-backups.md` | 44 | no | not planned | open |
+| A full backup of the workspace, encrypted, and its restore | `workspace-backups.md` | 44 | no | not planned | done: [`workspace-backup.md`](features/workspace-backup.md) (batch 15) |
 | Many installations on one server, with a fleet agent | `workspaces.md` | 36 | no | not planned | open |
 | The X card in the Apps page | `x-connector.md` | 49 | no | not planned | open |
 
@@ -367,7 +373,7 @@ a feature is marked. Each row has all the features of one page.
 | `decision-model.md` | The decision model: a small model that decides; its providers and key order; automatic routing in a room; fail-open; a log; inbox triage and extraction; the bot calls `decide` and `extract`; a live eval | 58 | no | not planned | open |
 | `desktop-library.md` | The organization library on the desktop: sync, download, an encrypted state file, clean-up at sign-out, install reports | 52 | no | not planned | open |
 | `files.md` | The Files page on the Cloud; copies of lent folders; "add a folder" and the share dialog; stop sharing; reads while the computer is away; writes that wait while away; pause and resume in the menu bar; a clone of a GitHub repository; download of the work of bots | 30, 36 | no | not planned | open |
-| `headless-cli.md` | The CLI: login, logout, servers; server targeting; connect and pair; access tokens; JSON output and exit codes; `doctor`; status, bots, channels, models; delete, pause and resume a bot; stop; threads; computers; messages and send; run and wait; interrupt a tree; export; events; engines; team apply and export; new bot, new channel, set model, edit; `mcp`; a CI recipe | 33 | no | not planned | open |
+| `headless-cli.md` | The CLI: login, logout, servers; server targeting; connect and pair; access tokens; JSON output and exit codes; `doctor`; status, bots, channels, models; delete, pause and resume a bot; stop; threads; computers; messages and send; run and wait; interrupt a tree; export; events; engines; team apply and export; new bot, new channel, set model, edit; `mcp`; a CI recipe | 33 | no | not planned | done: [`headless-server.md`](features/headless-server.md) (batch 15) |
 | `image-generation.md` | The `generate_image` tool; its settings; a limit for each reply and a daily cap; only a person can ask; `edit_image` with markup; providers and backup rules; a custom gateway | 59 | no | not planned | open |
 | `mcp-server.md` | The project as an MCP server over stdio, for other tools: run modes, a paired token for tools that change state, port discovery, the tools, caps | 33 | no | not planned | open |
 | `meeting-notes.md` | A meeting notes bot: it joins a meeting, shows a live card with "Leave meeting"; a "join my meetings" routine; a chain of speech-to-text services; limits | 35 | no | not planned | open |
@@ -415,7 +421,7 @@ describes a check of it. Each row has all the features of one record.
 | `first-hour.md` | The first hour of a new Cloud: a greeting, cards for mail and calendar, a first look | 25, 36 | later | `bot-desktop` | done: [`onboarding.md`](features/onboarding.md) |
 | `gmail-drafts.md` | The "sending on your behalf" policy; draft tools for mail | 10, 20 | later | `bot-protocol`, `bot-engine`, `bot-desktop` | done: [`connected-apps.md`](features/connected-apps.md) |
 | `inbox.md` | The Inbox: approvals, questions and messages to the person from all threads | 48 | later | `bot-desktop` | done: [`chat-and-teams-site.md`](features/chat-and-teams-site.md) |
-| `backup-responsiveness.md` | The workspace export runs in a worker thread | 44 | no | not planned | open |
+| `backup-responsiveness.md` | The workspace export runs in a worker thread | 44 | no | not planned | done: [`workspace-backup.md`](features/workspace-backup.md) (batch 15) |
 | `browser-live.md` | The live browser panel and "Take control"; browser profiles; the page size; the `request_sign_in` tool and its card; saved logins, the Vault and `fill_login`; a password manager integration; page dialogs; recovery after idle time | 31, 11 | no | not planned | open |
 | `browser-steps.md` | Page errors in the results of browser tools; a record of browser steps with screenshots, kept for 30 days | 31 | no | not planned | open |
 | `cloud-account.md` | An optional personal Cloud account with a device code, and the plan | 36 | no | not planned | open |
@@ -432,7 +438,7 @@ describes a check of it. Each row has all the features of one record.
 | `external-runtime.md` | External runtimes: an outside engine has a standing right to one thread | 33 | no | not planned | open |
 | `fleet.md` | The fleet CLI for many workspaces on one server | 36 | no | not planned | open |
 | `guarded-messages.md` | A guarded API for external messages; follow and stop one request; a policy for full access in a shared workspace | 6, 33 | no | not planned | open |
-| `headless-cli.md` | The CLI, checked | 33 | no | not planned | open |
+| `headless-cli.md` | The CLI, checked | 33 | no | not planned | done: [`headless-server.md`](features/headless-server.md) (batch 15) |
 | `hetzner-launch-2026-09-07.md` | Self-hosting on a rented server, checked from install to a real chat | 36 | no | not planned | open |
 | `hosted-slack-management.md`, `hosted-workspaces.md` | The Slack link of a hosted workspace; sign-in and revocation of a hosted workspace | 51, 56 | no | not planned | open |
 | `included-hosting.md` | Included hosting of applications: the tools `publish_app` and `check_app_hosting` | 37 | no | not planned | open |

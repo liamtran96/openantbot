@@ -125,6 +125,11 @@ pull request. Do not update a feature that the release does not change.
   features from the release note and from a `git diff` of the cited
   files, one worktree for each group of features, and each agent reads
   only the commits after the commit of its research file.
+- **Cover every commit (2026-11-29):** the author said "for the incomming
+  changelog we should cover all the things". Give each commit of the range
+  an owner worktree, not only the commits of the release note. Each agent
+  lists the commits that change no research file, so that the changelog
+  row and the batch record can name each one.
 
 ### A changelog row has all the key changes of its release (2026-11-23)
 
@@ -189,6 +194,13 @@ not answer from general knowledge.
   lines and to list the files that it read completely. Check the key
   findings of a subagent against the code. Do not report on a file from its
   outline or from a part of it.
+  - **Exception: very large files (2026-11-29).** For `server/index.ts`
+    and other very large files, a subagent reads each commit diff
+    completely and reads the changed functions and their callers in
+    ranges. It records those ranges as partial under "Files read
+    completely". The author chose this option ("Approve all, read
+    index.ts in ranges") when the agents' plans of batch 15 were about
+    three times the first estimate.
 - **How:**
   1. Find all the related code in the reference: the type, where the value
      is made, where it is stored and where it is read. Read the primary
@@ -419,6 +431,26 @@ The agent of an analysis worktree and all its readers use the model Opus
 - **How:** after `orca worktree create`, send `/model claude-opus-5-5` to
   the agent before its approval, and check its status line. Tell the agent
   to run each reader of its workflow on the same model.
+- **Again in batch 15 (2026-11-29):** the main session forgot the
+  `/model` step, the agents ran on another model and hit its usage limit,
+  and the author said "pelase just use opus 5.5 for all worktree". To move
+  a running agent: quit it with `/exit` ("Exit and stop tasks"), start it
+  again with `claude --resume <session id> --model claude-opus-5-5`, and
+  tell it to resume its workflow run with `resumeFromRunId`.
+
+### Accept the permission prompts of the agents (2026-11-29)
+
+When the author approves a batch of worktrees, the main session accepts the
+permission prompts of their agents, so that no agent waits for a person.
+
+- **Why:** the author said "auto accept request permission for me" in
+  batch 15.
+- **How:** the background watcher of step 4.5 of "How to run a batch"
+  reads each terminal every minute. When it shows a permission prompt, it
+  sends Enter (the "Yes" choice) and writes a line to its log. The watcher
+  does not count an agent as finished while it is paused, at a usage limit
+  or waiting on its workflow. This does not cover commits, pushes and pull
+  requests: ask for those, as `AGENTS.md` says.
 
 ### Look at the real window before you report a UI change (2026-11-20)
 
