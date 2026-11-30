@@ -17,6 +17,14 @@ steps that fit.
 
 - **Reference commit:** `42f86aefd` (2026-11-27, after the tag `v0.1.184`).
   Each line number in this file is at that commit.
+- **Updated on 2026-11-30 to commit `238f2c67e`** (2026-11-29, the version
+  commit of v0.1.187, with no tag and no release). This file is correct at
+  `238f2c67e` for the changes that the section "Changes up to `238f2c67e`
+  (v0.1.187)" names. That section starts at `42f86aefd`, because this file
+  got no update to v0.1.186, and it gives its line numbers at `238f2c67e`.
+  The other line numbers stay at `42f86aefd`. Two readers read the commits:
+  one for the chat apps, one for the file previews. The main session
+  checked the key facts against the code.
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -124,6 +132,64 @@ separate site. A tool such as Excalidraw can show its drawing in the chat. The d
 beyond the spec: folder pages, React pages, live folders, versions, data,
 state, connector calls from a page, rooms, Point and publishing. Section 3
 follows the code, and section 8 lists where the spec and the code differ.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `42f86aefd` to `238f2c67e`, four commits change this feature. Each one
+is after the tag of v0.1.186 (`70eb44c1a`). v0.1.187 has no tag and no
+release, so each commit is "after v0.1.186". `7101f691a` is in
+`e1cc6a290`, and the other three came after it. All line numbers in this
+section are at `238f2c67e`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| In a chat, the page card is no longer one button that opens the page whole. The preview takes no click and no key only while the settling cover is on it. After that, the person uses the page in the card. A new footer button, "Open page" or "Close page", opens and closes the page in the pane beside the chat. In a room, the card stays view-only: the preview stays `inert`, and a click anywhere on the card opens the page | `fa94fa1f8` | after v0.1.186 | `src/components/app/AppMessage.tsx:293-294`, `:361-367`; `src/components/app/AppChrome.tsx:83`, `:110-117`; `src/locales/en.json:8277-8278`; test `src/components/app/AppMessage.compact.test.ts:64-95` | 3.9, 5.2, 5.4 |
+| The remote connection of an MCP application no longer sends `notifications/cancelled` for an `initialize` that stops. The stdio connection of an MCP application still sends it | `0888baa43` | after v0.1.186 | `server/mcp-http.ts:264`; `server/mcp-app-connections.ts:108-113`, `:151-163` | 3.6 |
+| A PDF file preview opens beside the chat. It shows a blob with the fixed type `application/pdf` in an `<iframe>` with no `sandbox`, at most 25 MiB. Where the browser has no PDF viewer, the name saves a copy. The HTML preview now shares one loader and one status view with the PDF preview, with the same behaviour. The CSV preview reads its bytes through the new `readResponseBytes`, with the same 10 MiB limit | `2cf09aa76` | after v0.1.186 | `src/components/HtmlFilePreview.tsx:29-35`, `:152-154`, `:156-201`, `:233-257`; `src/components/TableFilePreview.tsx:11-42` | 3.14, 4 (the limits) |
+| A keyboard shortcut runs Start fresh: Cmd+Shift+K on a Mac, Ctrl+Shift+K elsewhere. The comment says that Electron 43 uses Cmd+Shift+R for a force reload. The Start fresh item of the more menu shows the hint | `7101f691a` | after v0.1.186 | `src/lib/start-fresh.ts:4-8`; `src/lib/keyboard-shortcuts.ts:99-104`; `src/components/ChatMoreMenu.tsx:137` | 3.13 |
+
+What a page card does in a chat now (`fa94fa1f8`):
+
+1. The card loads the page under the settling cover. The preview is
+   `inert` while the cover is on (`AppMessage.tsx:293-294`).
+2. The page says if it opens with a heading, or the wait ends (1.5 s, or
+   10 s when the page says it still draws). The cover goes.
+3. The page in the card now takes clicks and keys. A click in the card
+   opens no pane (`AppMessage.compact.test.ts:76-87`).
+4. The footer button opens the page in the pane beside the chat. It shows
+   only when the chat has a page pane, a document is there and Point is off
+   (`AppMessage.tsx:361`).
+
+A page in the card can now get engagement from a click, so it can also
+fill the message box (`ui/message`) and offer the citation button
+(`AppMessage.tsx:205-210`, `:394-401`). Before, these worked only in the
+pane. This is a reading of the code. No test of the commit checks it.
+
+The remote connection of an MCP application (`0888baa43`) goes through
+`RemoteMcpClient` (`server/mcp-app-connections.ts:151-163`). That client
+now adds its abort listener only for a method that is not `initialize`
+(`server/mcp-http.ts:264`). The same commit changes the MCP client of the
+chat runtime, which [`custom-mcp-servers.md`](custom-mcp-servers.md)
+covers: it now also sends `notifications/cancelled` on a timeout, and never
+for `initialize` (`server/drivers/chat-mcp-tools.ts:287-294`).
+
+These commits change a file that this file cites, but not this feature:
+
+- `c92fe0490` (licence seats on server installs) moves lines. The app
+  route rule for a `client` session is now at
+  `server/request-auth.ts:428-429`, and the lines of
+  `SettingsWindow.tsx` after line 13 move by +1.
+- `bc6fce695`, `ad06b4cd4` and `d39de20b8` (the zoom of an image preview),
+  `67f085195` and `34a6d3105` (long paths wrap in a chat bubble): see
+  [`bot-attachments.md`](bot-attachments.md).
+- `e428b1023` (the helper bot's prompt has a small map of the app) adds
+  lines to `server/system-prompt.ts`.
+- `87246500e` and `d10bf8b3b` (an index of attachment names): the cited
+  lines of `server/message-db.ts` hold the same text.
+- `9f9a8cf95` and `891d7e383` (the startup phase of an MCP server goes to
+  the server log) change only `server/drivers/chat-mcp-tools.ts`, which
+  this file read in ranges for the UI extension of `initialize`. The file
+  now has 981 lines.
 
 ## 2. Files read completely
 
@@ -644,7 +710,10 @@ The verifier opened the cited lines of each key claim. Its result:
    - a command server starts in the bot box when the box is on
      (`:49-55`, `mcp-app-connections-box.test.ts:34-70`).
    - stderr is drained and never kept, "may carry secrets" (`:63-64`).
-   - a cancel sends `notifications/cancelled` (`:108-112`). A cancel or a
+   - a cancel sends `notifications/cancelled` (`:108-112`). This stays
+     true for the stdio connection. The remote connection no longer sends
+     it for `initialize` (changed in v0.1.187, `0888baa43`;
+     `server/mcp-http.ts:264` at `238f2c67e`). A cancel or a
      JSON-RPC error keeps the connection. A lost transport closes it, and
      the next request opens a new one (`:292`).
 
@@ -755,6 +824,12 @@ The verifier opened the cited lines of each key claim. Its result:
    (`routes/chat-apps.ts:123-126`, `bot-messages-apps.test.ts:174-188`).
 6. A folder page's files token is the viewer's own and stops when the
    viewer can no longer see the room (`routes/chat-apps.test.ts:195-212`).
+7. The card in the window is a fifth layer (new in v0.1.187, `fa94fa1f8`;
+   line numbers at `238f2c67e`). In a room, the preview of the card stays
+   `inert` while a document is there, and one button over the whole card
+   opens the page (`AppMessage.tsx:294`, `:363-367`). The footer has no open
+   button in a room, because the room has no page pane
+   (`AppMessage.tsx:128`).
 
 ### 3.10 Page data, state and connectors (beyond the spec)
 
@@ -872,7 +947,9 @@ These are on the same row. This file records only how they touch it:
    `ShortcutHint.test.ts:9-21`). It is next to New bot (Advanced mode only),
    New thread, Find conversation and the Close button of Settings
    (`Sidebar.tsx:1168`, `ChatMoreMenu.tsx:102, 112`,
-   `SettingsWindow.tsx:156`).
+   `SettingsWindow.tsx:156`). It is also next to the Start fresh item of
+   the more menu (changed in v0.1.187, `7101f691a`;
+   `src/components/ChatMoreMenu.tsx:137` at `238f2c67e`).
 
 ### 3.14 Rich tables and file previews
 
@@ -923,6 +1000,18 @@ These are on the same row. This file records only how they touch it:
      writes a copy (mode 0600, at most 2 MiB) and opens it in the system
      browser with no sandbox (`:51-56, 128-136`,
      `electron/save-file.mjs:185, 198-213`).
+7. **A PDF file preview** (new at `238f2c67e`, `2cf09aa76`, after
+   v0.1.186; line numbers at `238f2c67e`):
+   - a name that ends with `.pdf`, in any case, opens the preview, in a
+     chip or in a link of a reply (`HtmlFilePreview.tsx:29-31`).
+   - the read stops above 25 MiB (`:154`).
+   - a `Blob` with the fixed type `application/pdf`, whatever type the
+     server sent, so a page named `.pdf` never runs as a page on the
+     origin of the app (`:152-154`).
+   - `<iframe src=blob:... referrerPolicy="no-referrer">` with no
+     `sandbox`. The HTML preview keeps `sandbox=""` (`:230`, `:255`).
+   - where the browser has no PDF viewer, the name saves a copy
+     (`:33-35`).
 
 ### 3.15 At a restart, and when a part fails
 
@@ -1071,6 +1160,7 @@ file is written when the content changes or one hour after `at` (`:130`).
 | Report | 900 KiB, 10 s | `mcp-app-observer.ts:11-12` |
 | Table file preview | 10 MiB, 100,000 rows, 200 columns, 500,000 cells | `table-data.ts:3-6` |
 | HTML file preview | 25 MiB | `HtmlFilePreview.tsx:159` |
+| PDF file preview (new in v0.1.187) | 25 MiB | `HtmlFilePreview.tsx:154` at `238f2c67e` |
 
 ## 5. The UI
 
@@ -1101,6 +1191,14 @@ file is written when the content changes or one hour after `at` (`:130`).
   with a heading (1.5 s, or 10 s when the page says it still draws). Then the
   title goes above it or not (`AppMessage.tsx:261-282`,
   `PageTools.tsx:324`).
+- How the card takes a click (changed in v0.1.187, `fa94fa1f8`; line
+  numbers at `238f2c67e`). At `42f86aefd`, a click anywhere on the card
+  opened the page whole. Now, in a chat, the preview takes no click only
+  while it is covered. After that, the person uses the page in the card,
+  and a footer button "Open page" or "Close page" opens and closes the page
+  in the pane. In a room, the card stays view-only, and a click anywhere on
+  it opens the page (`AppMessage.tsx:293-294`, `:361-367`,
+  `AppChrome.tsx:110-117`).
 - "About this app" opens a panel in the card. It shows:
   - "It runs in a locked frame: it cannot see the rest of the app, your
     other chats or your files.".
@@ -1136,7 +1234,9 @@ document or the row.
   (`AppMessage.tsx:237`).
 - Selected text in a frame gives a citation button, only when engaged, not
   in a room and when the person can write (`AppMessage.tsx:393-400`,
-  `app-frame-host.ts:231-238`).
+  `app-frame-host.ts:231-238`). In a chat, this now works in the card too,
+  because the card is no longer `inert` after it settles (changed in
+  v0.1.187, `fa94fa1f8`; `AppMessage.tsx:394-401` at `238f2c67e`).
 - The page tools: "v<n> of <count>", Earlier and Later, "Back to the
   latest" and an "Updated" badge for 2.5 s after a replace
   (`PageTools.tsx:39-55, 218-231`). "Open in new tab" stays off until the
@@ -1401,3 +1501,18 @@ and `http` hosts only for a loopback MCP server (`csp.ts:18, 93-96, 132`).
 - The release notes: the clone has no release text. The changelog page of
   its docs site reads them from GitHub
   (`apps/docs/content/docs/changelog/index.mdx:9-14`).
+
+Not verified in the update to `238f2c67e`:
+
+- That a page in the card of a chat can now fill the message box and offer
+  the citation button. This is a reading of `AppMessage.tsx:205-210`,
+  `:394-401` and the focus rule of `app-frame-host.ts`. No test checks it.
+- That a command server of an MCP application whose program is under
+  `/opt`, outside the browser folders, still runs in the bot box. The bot
+  box now binds only the browser folders under `/opt` (`7af1a66f3`;
+  `server/bot-box/plan.ts:215`, `:242`). It puts back the paths of the
+  arguments, but not the command path (`plan.ts:194-202`, `:363`).
+  `server/bot-box/box.ts` was not read.
+- The line ranges of `server/system-prompt.ts` and
+  `src/components/AttachmentPreview.tsx` in section 2 were not checked
+  again at `238f2c67e`.

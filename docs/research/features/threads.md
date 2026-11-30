@@ -17,6 +17,15 @@ what v0.1.180 and its two thread commits change. Nobody opened its
 `enterprise/` directory. The product name is replaced by `<product>` in
 strings and keys.
 
+**Updated on 2026-11-30 to commit `238f2c67e`** (2026-11-29, the version
+commit of v0.1.187, with no tag and no release). This file got no update
+to v0.1.186, so the section "Changes up to `238f2c67e` (v0.1.187)" starts
+at `eee23ebbe`. That section gives each commit its own release and its line
+numbers at `238f2c67e`. The other line numbers stay at `eee23ebbe`. One
+reader read the commits of this feature, and a second reader checked the
+commits on the shared files. The main session checked each row of the
+table against the code.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md`, `docs/comparison.md` or `docs/desktop-window.md` is
 ours, and so is `AGENTS.md`. Every other path is in the reference project,
@@ -85,7 +94,8 @@ The main facts:
   Only folders can be reordered.
 - **Bots manage threads too.** All three tools of the plan are built:
   `list_threads`, `start_thread` and `close_thread`, plus `rename_thread` and
-  `post_to_thread`.
+  `post_to_thread`. There is also `set_main_thread` (changed in v0.1.182)
+  and `chat_folders` (changed in v0.1.187).
 - **Two old designs were reversed and left traces.** "One conversation for
   each bot" left a per-bot "selected thread" on the server. "Busy as a flag
   of the bot" left a bot-level busy slot that rooms still use.
@@ -120,13 +130,84 @@ Special terms, explained one time:
   work." (`docs/verification/threads.md:90-95`).
 - **Archive**: hide a thread from the list. It deletes nothing.
 - **Close**: a bot marks a thread as done (`closedBy`). It deletes nothing and
-  stops nothing.
+  stops nothing. A room thread has its own close (`closedAt`, and `closedBy`
+  with `kind`), set by a person or by a bot in that thread. Any new line
+  reopens it (changed in v0.1.182).
 - **Standing work thread**: the one thread that a conversation keeps with a
   teammate for hand-offs (`server/host/work-thread.ts:5-19`).
 - **One-shot thread**: a thread that a bot opened for one hand-off
   (`openedBy.oneShot`, `packages/phone-protocol/src/task-provenance.ts:10-12`).
 - **Simple mode** and **Advanced mode**: the two levels of the desktop UI. Only
   Advanced mode shows the thread tree (`src/lib/thread-preferences.ts:64-67`).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+This section covers `eee23ebbe..238f2c67e`. Section 2.5 already covers
+`5fec92982` and `7090651c8`. All line numbers in this section are at
+`238f2c67e`. "Tag" is the first version that contains the commit
+(`git merge-base --is-ancestor`). v0.1.179, v0.1.183 and v0.1.185 have a
+version commit and no tag. So "v0.1.185" means "in the version commit
+`95f3c9f16`, first released in v0.1.186". "After v0.1.186" means after the
+tag `70eb44c1a`, in no release yet.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| New bot tool `set_main_thread`: a bot sets its main thread to one of its own open threads (by default, the thread of the turn), or clears the choice. One helper applies the same rule to the person's "Set as main thread" and to the bot. An automation run's thread or an archived thread gives 409. Rooms refuse the tool | `c7cee3fc0` | v0.1.182 | `server/routes/internal-threads.ts:112-133`; `server/main-thread.ts:35-39`; `server/routes/bot-patch.ts:249`; `server/drivers/agents-catalog.ts:846` | 1, 3.7, 3.21, 4.5 |
+| A room thread has its own close state (`closedAt`, and `closedBy` with `kind`, `id`, `name`). A member who may post closes or reopens it from the row menu. The server takes the name from the session | `ddf029569` | v0.1.182 | `packages/phone-protocol/src/room-threads.ts:7-11`; `server/routes/channels.ts:269`, `:277-279`, `:300` | 1, 3.21, 4.1 |
+| `close_thread` no longer needs `thread_id`. The default is the thread of the turn. In a room thread (not a DM) the close waits until the turn ends, so the bot's own reply does not reopen it. It has no busy check there. In a bot's own thread, a missing id still gives the 400 "you cannot close the thread you are speaking in" | `ddf029569` | v0.1.182 | `server/drivers/agents-call.ts:436`; `server/drivers/agents-catalog.ts:251-258`; `server/routes/internal-threads.ts:185-191`, `:198`; `server/room-thread-close.ts:10-26`; `server/drivers/agents-list-threads-tool.ts:38-42` | 3.21 |
+| A new line from a person, or a reply from a bot, reopens a closed room thread. A person's line also cancels a close that the answering bot asked for. Each room turn (not a DM) is told: "When the work in this thread is finished, close it with your final reply (close_thread with no thread_id)" | `ddf029569` | v0.1.182 | `server/room-thread-close.ts:28-42`; `server/system-prompt.ts:311-312`; `server/index.ts:9952` | 3.21 |
+| On a Team Cloud, a bot in a room splits work into room threads, one board item each, when a person asks. Each such thread shows one work status on its feed row and its heading. The Team Board switch is gone | `c01144826` | v0.1.185 | `server/system-prompt.ts:315-316`; `server/index.ts:9952`; `src/lib/room-work.ts:6-46` | 5.4 |
+| A bulk delete takes `scope: "closed"`. The server then deletes only the threads that are still closed and not pinned when the request comes, and refuses the others with the reason `not-closed`. The bot menu has "Delete closed conversations" | `725b56141`, `0411d4104` | v0.1.182 | `server/routes/bulk-delete.ts:3-19`; `server/routes/tasks.ts:234`; `server/routes/channels.ts:227`; `src/components/SidebarBotMenu.tsx:331`, `:423` | 3.5, 4.5, 5.3 |
+| The composer of a bot's thread takes `/archive` (at once, with Undo) and `/delete` (with a confirmation). Both refuse while the thread is busy. Then the window opens the main thread, or the newest open thread | `731f60d34` | v0.1.182 | `src/components/use-composer-thread-command.tsx:41-48`, `:67-72`; `src/lib/composer-commands.ts:50-53` | 5.3 |
+| The instant title skips the note `[From … · … · …]` that the server puts at the start of a delivered line. A line that is only the note leaves the thread untitled, so the next line can name it | `257794a69` | v0.1.182 | `server/thread-title.ts:10-14`; `server/store.ts:1008`, `:2204` | 3.8 |
+| The generated title is asked for in the language of the request, at most 48 characters | `22bd7149b` | v0.1.185 | `server/thread-title.ts:49` | 3.8 |
+| "Regenerate title" waits 30 s, and the automatic title 10 s. A failed regenerate logs its reason | `6af56ef65` | v0.1.185 | `server/thread-title-generate.ts:5-6`, `:21-22` | 3.8 |
+| A switch to a thread that the server no longer has (404) shows "That thread is no longer available", not the raw error | `186505629` | v0.1.182 | `src/state/store.tsx:2742`, `:2774` | 3.3 |
+| `list_threads` reads the hand-off state only for the threads of the page, in one pass. The states and their order do not change | `3f6b5a681` | v0.1.185 | `server/routes/internal-threads.ts:77-80`; `server/runtime-coordinator.ts:267-287` | 3.19 |
+| An Inbox row finds the newest message of its conversation without a load of the thread. The person sees no change | `07490c70c`, `ac54faf2d` | v0.1.185 | `server/thread-history.ts:37-39`; `server/host/place-inbox.ts:198` | none |
+| A direct hand-off to a bot in another thread leaves one quiet line "{bot} asked me: {title}" in the bot's main thread. The line opens the hand-off thread. New hand-offs from the same bot, with no line from the person between them, fold into it with a count. It marks nothing unread, sends no notification and is not model context. There is no line on a Team Cloud, or when the main thread that the person chose is archived | `f14966e7f`, `ec2f6b117`, `9894cccea` | v0.1.182 | `server/host/handed-line.ts:1-13`, `:52-83`; `server/index.ts:3860`, `:13590`; `server/bot-link/link.ts:523-528`; `packages/phone-protocol/src/wire.ts:588` | 3.7, 4.1 |
+| With Thread tabs on, the strip shows for every bot, also for a bot with one thread or none, so "+" is always there. An open thread with no row yet gets a "New thread" tab | `bedefaed4` | v0.1.182 | `src/components/HeaderThreadTabs.tsx:22-26`; `src/components/thread-tabs.ts:70-80` | 5.4 |
+| A tab is each thread that is still open, whoever opened it: not a routine run, not a burst thread, not archived, snoozed or closed. The main thread, the pinned threads and the open thread are tabs too. The Simple pill and Ctrl+Tab use the same set | `ec270fc6b` | v0.1.182 | `src/components/thread-tabs.ts:25-29` | 5.4 |
+| The tab labels change at once with the language | `f6be3c93d` | v0.1.182 | `src/components/HeaderThreadTabs.tsx:58` | none |
+| After a reload, the conversation that the page restores, and the main thread that it opens at launch, stay unread until the person opens a conversation. The automatic switch sends `seen=0`, and the server then does not mark the thread read or clear its notifications | `625740715`, `f69dd4b78`, `835319212` | v0.1.182 | `src/state/read-visible.ts:27-38`, `:93`; `server/routes/tasks.ts:253-257` | 3.3 |
+| A room shows a feed of its threads (first line, count of replies, last speakers) with the open thread beside it, for everyone. One request reads up to 500 room threads. The window opens again the last room thread that the viewer saw | `680499b67` (v0.1.181), `ea5500065`, `a84b7aaac` (v0.1.182), `7852a1ef5` (after v0.1.186) | v0.1.181 to after v0.1.186 | `server/routes/channels.ts:205`, `:343-346`; `server/room-feed-since.ts:1-5`; `src/lib/last-room-thread.ts` | 4.5, 5.4 |
+| The room feed puts a short list of threads at the top of the pane, not at the bottom under an empty block. A full feed still opens at its foot | `89e5a1426` | after v0.1.186 | `src/components/room-feed/RoomFeedView.tsx:135-148`, `:173` | 5.4 |
+| The thread panel beside the chat (a fork, or a room thread) keeps its own width beside the open Inbox, under the key `omb-thread-panel-width-beside-inbox`. It starts at the smaller of 400 px and the width without the Inbox, and follows a drag. Before, it stayed at 400 px, and a drag there changed the other width | `d04ff348b` | after v0.1.186 | `src/components/ForkPanel.tsx:19-21`, `:35-39`; `src/components/computer-panel-resize.ts:35-38` | 5.4 |
+| A change of the width key during a drag (the Inbox opens or closes) ends the drag. The drag then does not resize or save under the other key | `fd927a612`, `e7d2fa536` | after v0.1.186 | `src/components/computer-panel-resize.ts:42-46`, `:57-66` | 5.4 |
+| New bot tool `chat_folders`: a bot lists its own folders with their threads, creates a folder, or moves one of its own threads into a folder or out of it. A create with the name of a folder that exists (no case difference) gives that folder back with `existed: true`. A move by a name that two folders have gives 409. A teammate's or a room's thread is never moved (404). It cannot rename, delete or reorder a folder. Rooms refuse the tool | `b01e838f0` | after v0.1.186 | `server/routes/internal-threads.ts:134-177`; `server/drivers/agents-catalog.ts:846`; `src/locales/en.json:9781` | 1, 3.21, 4.5 |
+| A bot can now file the one-shot hand-off thread that it works in (the default `thread_id` of the move). A one-shot thread that is "filed in a folder" never closes or archives on its result, so such a thread stays open | `b01e838f0` | after v0.1.186 | `server/routes/internal-threads.ts:164`, `:175`; `server/host/finished-work.ts:9-17` | 3.12 |
+
+How a room thread closes (`ddf029569`):
+
+1. A bot in a room thread calls `close_thread` with no id. The route keeps
+   the close in a map in memory and answers "#T closes when this reply
+   ends. Any new message there opens it again"
+   (`server/room-thread-close.ts:10`, `:16-18`).
+2. When the turn ends, `settleRoomThreadClose` writes `closedAt` and
+   `closedBy`, if the thread is still open (`:20-26`).
+3. A person's line before that removes the close from the map (`:33`).
+4. Any later line from a person, or reply from a bot, clears `closedAt`
+   (`:30-37`).
+
+The other commits of `eee23ebbe..238f2c67e` on the files that this file
+cites change no fact of this file. The readers checked these:
+
+- After `e1cc6a290`: `16eabc3ac`, `e910fe3eb` and `35f3b0755` (a bot asks
+  back from another conversation while the asker waits). The refusal
+  "already waiting on you" now applies only in the conversation that holds
+  the request (`server/runtime-coordinator.ts:779-790`). Also `e92cebb5d`
+  (a test comment), `2cf09aa76` (the PDF preview), and `41d5e8626`,
+  `d781994b3`, `c92fe0490`, `49bf2560c`, `1eeba78a5`, `70b62c8c4`,
+  `ed020447b`, `ef128bc16`, `4a6da7d49`, `c0e06e60e` and `197d6e589`.
+- Before `e1cc6a290`: about 60 more commits for other features, for
+  example the sidebar and its "one list" of places, the per-bot Local VM
+  limit, the engine start when a conversation opens, and the Team Board
+  items. Section 9 says which of them were read only from their subject
+  and their changed lines.
+
+The line numbers of `server/index.ts` in the older sections moved. Most
+moved by 0 to 20 lines. For example, the call of `finishHandedThread`
+(section 3.12) is now at `:3945`, and the `start_thread` route at `:13835`.
 
 ## 2. Files read completely
 
@@ -415,7 +496,11 @@ Limits and edge cases:
 4. A per-bot counter drops an answer that a newer switch made stale
    (`store.tsx:2719-2731`).
 5. Errors: no such thread gives 404. The window clears `switchingTo` and
-   shows the error.
+   shows the notice "That thread is no longer available" (changed in
+   v0.1.182; `src/state/store.tsx:2742` at `238f2c67e`).
+6. A switch marks the thread read and clears its notifications, except an
+   automatic switch at launch, which sends `seen=0` (changed in v0.1.182;
+   `server/routes/tasks.ts:256-257` at `238f2c67e`).
 
 The selected thread is server state, one value for each bot, shared by all
 windows and phones of the person. This is a trace of "one conversation for
@@ -489,6 +574,10 @@ A rename is optimistic too, but a failure reloads all bots without messages
 
 Bulk delete (`POST /api/bots/:id/tasks/delete`) takes 1 to 500 ids. It answers
 with `deleted` and `refused` (`busy` or `not-found`). It sends one `bot` event.
+It also takes an optional `scope`: `all` (the default) or `closed`. With
+`closed`, a thread that is not closed or is pinned is refused as
+`not-closed` (changed in v0.1.182;
+`server/routes/bulk-delete.ts:3-19` at `238f2c67e`).
 
 Edge cases:
 
@@ -532,6 +621,8 @@ method reorders threads. Only folders can be reordered.
 ### 3.7 The main thread (checked: `server/main-thread.ts:29-45`)
 
 1. If the person chose a main thread and it is open, it is the main thread.
+   The bot can make the same choice with `set_main_thread` (changed in
+   v0.1.182).
 2. Else it is the oldest open thread that a person started (no `openedBy`).
 3. Else it is the oldest thread.
 4. `mainThreadToKeep` saves the result one time, as `mainThreadKept`, so that
@@ -543,6 +634,9 @@ What the main thread changes:
 
 - The bot opens to it when the thread list is hidden.
 - Routines that name no thread report to it.
+- A direct hand-off to the bot in another thread leaves one quiet line in
+  it that opens the hand-off thread (changed in v0.1.182;
+  `server/host/handed-line.ts:52-70` at `238f2c67e`).
 - It never counts as at capacity when the person sends to it (section 3.14).
 - It cannot be hidden or closed from a tab.
 
@@ -550,7 +644,10 @@ What the main thread changes:
 
 1. **Instant title.** The first non-empty message of a turn gives the title
    at once: its first line, cut to 48 characters with "…"
-   (`server/thread-title.ts:9-15`). This happens only while the title is
+   (`server/thread-title.ts:9-15`). The first line now comes after the
+   server's note `[From … · … · …]`, and a message that is only the note
+   gives no title (changed in v0.1.182;
+   `server/thread-title.ts:10-14` at `238f2c67e`). This happens only while the title is
    "New thread" or "New task" and `titleFromFirstMessage` is not set
    (`server/store.ts:2203-2213`).
 2. **Generated title.** For a thread that a person opened, the server then
@@ -562,7 +659,8 @@ What the main thread changes:
      the language of the request (`server/thread-title.ts:49`). A title
      that is made again has 30 s (`server/thread-title-generate.ts:6`).
    - It waits for one of 3 shared background slots, ahead of memory upkeep.
-   - It has 10 s once it has a slot. A timeout or an error gives nothing.
+   - It has 10 s once it has a slot, and a regenerate 30 s. A timeout or an
+     error gives nothing.
    - The answer must be 1 to 48 characters after clean-up.
    - It replaces the instant title only if the title did not change
      meanwhile (`server/store.ts:2215-2219`). A rename by the person wins.
@@ -655,6 +753,10 @@ Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`
 2. The standing work thread always closes.
 3. A one-shot thread closes only if it is not pinned, not in a folder, and no
    person wrote in it. Threads from `start_thread` never close this way.
+   With `chat_folders`, the receiving bot can now file the one-shot thread
+   that it works in, and that thread then stays open after its result
+   (changed in v0.1.187; `server/routes/internal-threads.ts:164`, `:175`,
+   `server/host/finished-work.ts:9-17` at `238f2c67e`).
 4. A closed one-shot thread is also archived, unless it is unread or a wait is
    armed on it.
 5. Close and archive are two separate writes with the same time.
@@ -847,7 +949,12 @@ What can still stay stuck:
    on another.
 3. The state of each row, first match wins: waiting-on-you, running,
    waiting-on-you (parked), queued, queued (a hand-off), closed, idle. So
-   "closed" shows only when nothing else applies.
+   "closed" shows only when nothing else applies. The code now has four
+   steps before idle: waiting-on-you (the card of the thread, or a
+   hand-off in it that waits for an answer), running, queued (the thread
+   queue or a live direct hand-off), closed. The result is the same
+   (changed in v0.1.185; `server/routes/internal-threads.ts:77-80` at
+   `238f2c67e`).
 4. Rows are newest first, 100 to a page.
 5. Archived threads stay in the list with ", archived: no longer in the
    person's sidebar".
@@ -893,7 +1000,12 @@ Edge cases:
 
 ### 3.21 The tool `close_thread` (checked: `server/routes/internal-threads.ts:111-143`)
 
-1. The caller names a thread id.
+1. The caller names a thread id. The id is now optional, and the default
+   is the thread of the turn. In a room thread (not a DM), that
+   is the only thread it can close. The close waits until the turn ends and
+   has no busy check (changed in v0.1.182;
+   `server/drivers/agents-call.ts:436`,
+   `server/routes/internal-threads.ts:185-191` at `238f2c67e`).
 2. Refusals:
    - not found or not shown: 404.
    - not the owner, not the opener, and not a Chief that may tidy: 403.
@@ -908,9 +1020,20 @@ Edge cases:
    `closedBy`. These are separate writes.
 5. Close stops nothing, cancels nothing, archives nothing and deletes
    nothing. The window moves a closed thread out of the short list.
-6. A new message from the person removes `closedBy`.
+6. A new message from the person removes `closedBy`. In a room thread, a
+   new line from a person or a reply from a bot reopens it (changed in
+   v0.1.182; `server/room-thread-close.ts:28-42` at
+   `238f2c67e`).
 
-The tool family has two more tools:
+The tool family has two more tools at `eee23ebbe`, and four at
+`238f2c67e` (changed in v0.1.182 and v0.1.187):
+
+- `set_main_thread` (v0.1.182): the bot sets or clears its own main thread,
+  under the rule of the person's choice
+  (`server/routes/internal-threads.ts:112-133` at `238f2c67e`).
+- `chat_folders` (after v0.1.186): the bot lists and creates its own
+  folders, and moves its own threads into them or out of them
+  (`server/routes/internal-threads.ts:134-177` at `238f2c67e`).
 
 - `rename_thread`: the bot renames only the thread it is in, cut to 80.
 - `post_to_thread`: a note into another open thread, at most 8,000
@@ -979,6 +1102,15 @@ this state.
 | `busy` | boolean | **never** | section 3.13 |
 | `turnStartedAt` | ms? | **never** | the start of the busy time |
 
+New fields after `eee23ebbe` (line numbers at `238f2c67e`):
+
+- A room thread has `closedAt`, and `closedBy` with `kind`, `id` and `name`
+  (changed in v0.1.182; `packages/phone-protocol/src/room-threads.ts:7-11`).
+- A message can have `askedBy`: the quiet line that records hand-offs to the
+  bot, with who asked, the count and up to 50 thread ids (changed in
+  v0.1.182; `packages/phone-protocol/src/wire.ts:588`,
+  `server/host/handed-line.ts:13`).
+
 The patch allow-list of the store is `TASK_PATCH_FIELDS`
 (`server/store.ts:114-118`). `threadId`, `createdAt`, `updatedAt`,
 `lastThreadOrderAt`, `openedBy`, `closedBy`, `busy` and `activity` cannot be
@@ -1032,7 +1164,7 @@ behind marker files (`store-and-data-format.md` section 3.6).
 | POST | `/api/bots/:id/tasks/:tid` | select (section 3.3) |
 | PATCH | `/api/bots/:id/tasks/:tid` | rename, folder, pin, snooze, archive, model, link (section 3.4) |
 | DELETE | `/api/bots/:id/tasks/:tid` | delete (section 3.5) |
-| POST | `/api/bots/:id/tasks/delete` | bulk delete, 1 to 500 ids, admin |
+| POST | `/api/bots/:id/tasks/delete` | bulk delete, 1 to 500 ids, optional `scope: "closed"` (changed in v0.1.182), admin |
 | POST | `/api/bots/:id/tasks/:tid/title` | regenerate the title |
 | POST, PATCH, DELETE | `/api/bots/:id/projects[/:pid]` | list folders, admin |
 | PATCH | `/api/bots/:id/projects/order` | folder order: each folder exactly once |
@@ -1040,6 +1172,10 @@ behind marker files (`store-and-data-format.md` section 3.6).
 | GET | `/api/threads/:tid/messages` | a page of a transcript, at most 200 |
 | DELETE | `/api/bots/:id/queue/:queueId` | cancel a queued message |
 | GET, POST | `/api/internal/threads[...]` | the thread tools |
+| POST | `/api/internal/main-thread` | `set_main_thread` (changed in v0.1.182) |
+| GET, POST | `/api/internal/folders`, `/api/internal/folders/move` | `chat_folders` (changed in v0.1.187) |
+| GET | `/api/groups/:id/threads/summary` | the room feed: the first line, the count of replies, the time of the last reply and the last 5 speakers of each room thread. A DM gives 404 (changed in v0.1.181; `server/routes/channels.ts:205` at `238f2c67e`) |
+| POST | `/api/groups/:id/read`, with `threadIds` | marks up to 500 room threads read in one request (changed in v0.1.182, `a84b7aaac`; `server/routes/channels.ts:124`, `:343-346` at `238f2c67e`) |
 
 The thread list has no server paging. Every write answers with the whole bot,
 all its thread records and 50 messages (`server/index.ts:3450-3453`).
@@ -1118,11 +1254,22 @@ Archive, snooze and delete are disabled while the thread works. Delete asks
 "Delete thread?" with "“{title}” and its conversation will be deleted. This
 cannot be undone." and checks the working state again.
 
+Since v0.1.182 (line numbers at `238f2c67e`): a room thread's row menu has
+"Close thread" and "Reopen thread" (`src/components/SidebarThreadRow.tsx:488`).
+The bot menu has "Delete closed conversations"
+(`src/components/SidebarBotMenu.tsx:331`, `:423`). The composer of a bot's
+thread takes `/archive` and `/delete`
+(`src/components/use-composer-thread-command.tsx:41-90`).
+
 ### 5.4 Other thread views
 
 - **Header tabs** (feature off by default): pinned first, then by order. Own
   threads that are not archived, snoozed or closed, plus pinned ones, plus the
-  open one. A pulsing dot for working. ✕ archives with Undo. "+" makes a blank
+  open one. Now a tab is each thread that is still open, whoever
+  opened it (not a routine run or a burst thread), plus the main thread.
+  The strip shows also for a bot with one thread or none (changed in
+  v0.1.182; `src/components/thread-tabs.ts:25-29`,
+  `src/components/HeaderThreadTabs.tsx:22-26` at `238f2c67e`). A pulsing dot for working. ✕ archives with Undo. "+" makes a blank
   chat. Double click or F2 renames.
 - **Simple pill**: "Bot · <title> ⌄" opens a list of thread chips.
 - **"All threads" picker** (`TaskPicker.tsx`): search, folder headings,
@@ -1132,6 +1279,24 @@ cannot be undone." and checks the working state again.
 - **`#Title` links**: a title in text becomes a link "Open #{title}". Two
   threads with one title give "Open #{title} on {name}".
 - **Notice**: "That thread is no longer here. Showing {name} instead."
+
+New views after `eee23ebbe` (line numbers at `238f2c67e`):
+
+- **Room feed** (changed in v0.1.181 and v0.1.182): a room shows its
+  threads as a feed, with the open thread beside it. Runs of closed threads
+  with nothing new fold into one row "N closed threads". A short feed starts
+  at the top of the pane, and a full feed opens at its foot (changed in
+  v0.1.187; `src/components/room-feed/RoomFeedView.tsx:135-148`, `:173`).
+  The window opens again the last room thread that the viewer saw (changed
+  in v0.1.187, `7852a1ef5`; `src/lib/last-room-thread.ts`).
+- **Work status on a room thread** (changed in v0.1.185, Team Cloud only):
+  a room thread that holds a board item shows one status on its feed row
+  and its heading: Up next, working, Needs you, Done or Stopped
+  (`src/lib/room-work.ts:6-46`).
+- **Thread panel width** (changed in v0.1.187): the thread panel beside the
+  chat keeps its own width beside the open Inbox, and a change of the width
+  key ends a drag (`src/components/ForkPanel.tsx:19-21`, `:35-39`;
+  `src/components/computer-panel-resize.ts:42-46`).
 
 ### 5.5 The queued state on screen
 
@@ -1379,3 +1544,22 @@ Not verified:
   `server.queued.groupTurn`.
 - About 20 sidebar test files were read by test names only.
 - The UI race of our chat pane was found by reading. It was not run.
+
+Not verified in the update to `238f2c67e`:
+
+- The reader read about 20 commits of `eee23ebbe..e1cc6a290` from their
+  full diff. It read the commits of the thread tabs, the unread marks, the
+  sidebar and the room feed from their stat and their changed lines, and
+  about 45 more from the subject and the stat only. One of those can still
+  change a small fact of this file that its subject does not show.
+- `3074da592` (an engine starts when a conversation opens) and
+  `05384419c`, `07e6de9c6` (Team Board items on room threads) were read from
+  the diff only, not from the files at `238f2c67e`.
+- The line numbers of `server/index.ts` in the older sections were checked
+  only for nine places. The other places were not checked.
+- The pending close of a bot in a room thread is kept only in memory
+  (`server/room-thread-close.ts:10`). What happens to it at a restart during
+  the turn was not tested. A reading of the code says that it is lost.
+- That a bot's move of its one-shot hand-off thread into a folder keeps the
+  thread open after its result. This is a reading of
+  `server/host/finished-work.ts:17`. No test checks it.

@@ -161,3 +161,142 @@ the reference project.
   of `../research/changelog.md` but not in the row of v0.1.151.
 - The fix of v0.1.161 that frees a turn whose engine process ended is only
   in `../research/changelog-check.md:524`.
+
+## New proposals from the update to `238f2c67e` (v0.1.187)
+
+The main session gives these proposals their P-numbers. Line numbers are at
+`238f2c67e`. The research is in the section "Changes up to `238f2c67e`
+(v0.1.187)" of
+[`../research/features/threads.md`](../research/features/threads.md),
+which covers `eee23ebbe..238f2c67e`.
+
+- **P906 (plan, step 12). A bot files its own threads: `chat_folders`.**
+  Follow the reference of after v0.1.186: a bot lists its folders with
+  their threads, creates a folder, and moves one of its own threads into a
+  folder or out of it. The default thread is the thread of the turn. A
+  teammate's or a room's thread is never moved. A bot cannot rename,
+  delete or reorder a folder. Rooms refuse the tool.
+  - Better than the reference: one name rule for the person and the bot,
+    and a "kept" mark that only a person sets.
+  - **Problem in the reference:** two rules for one folder name. The bot's
+    create gives back a folder that has the same name
+    (`server/routes/internal-threads.ts:156-157`). The person's create makes
+    a second folder with the same name (`server/routes/tasks.ts:153-163`,
+    `server/store.ts:1902-1912`). After that, a bot's move by that name
+    fails with 409 (`server/routes/internal-threads.ts:173`).
+  - **Problem in the reference:** a one-shot hand-off thread that is "filed
+    in a folder" never closes on its result
+    (`server/host/finished-work.ts:9-17`). That rule was for a thread that
+    the person kept. Now the receiving bot can file the thread that it
+    works in (`server/routes/internal-threads.ts:164`, `:175`), so a thread
+    that the person did not keep stays open in the sidebar.
+  - The release problem of both: none. This is a judgment call.
+  - Source: `server/routes/internal-threads.ts:134-177`;
+    `server/drivers/agents-catalog.ts:846`.
+- **P907 (plan, step 12). A bot sets its main thread: `set_main_thread`.**
+  Follow the reference of v0.1.182: the bot sets its main thread to one of
+  its own open threads, or clears the choice. One helper applies the same
+  rule to the person's choice and to the bot's choice, so the two cannot
+  drift. An automation run's thread or an archived thread gives a refusal
+  with the reason. Rooms refuse the tool. Follows the reference.
+  - Source: `server/main-thread.ts:35-39`; `server/routes/bot-patch.ts:249`;
+    `server/routes/internal-threads.ts:112-133`.
+- **P908 (plan, steps 11 and 12). A room thread can be closed.** Follow the
+  reference of v0.1.182: a member who may post closes or reopens a room
+  thread. A bot closes only the room thread that it speaks in, with
+  `close_thread` and no id, and the close takes effect when its turn ends.
+  Any new line from a person, or reply from a bot, reopens the thread. Each
+  room turn is told to close its thread when the work is finished.
+  - Better than the reference: write the pending close with the turn row,
+    one close type for every thread, and a clear refusal of a missing id
+    outside a room.
+  - **Problem in the reference:** the pending close of a bot is in a map in
+    memory (`server/room-thread-close.ts:10`). A restart during the turn
+    loses it, and the thread stays open. Our runtime writes the pending
+    close with the turn row, in one transaction (AGENTS.md). The release
+    problem: "State lost at a restart or a crash" of section 5 of
+    `docs/research/changelog.md` (6 of 6 periods).
+  - **Problem in the reference:** two close records with two shapes, `{
+    botId, name, at }` for a bot's thread and `closedAt` with `{ kind, id,
+    name }` for a room thread (`packages/phone-protocol/src/room-threads.ts:7-11`).
+    In a bot's own thread, `close_thread` with no id gives the 400 "you
+    cannot close the thread you are speaking in"
+    (`server/routes/internal-threads.ts:198`;
+    `server/drivers/agents-call.ts:436`). The release problem: none. This
+    is a judgment call.
+  - Source: `server/routes/channels.ts:269-300`;
+    `server/routes/internal-threads.ts:185-191`;
+    `server/room-thread-close.ts:16-42`; `server/system-prompt.ts:311-312`.
+- **P909 (plan, step 11). Delete the closed threads, and `/archive` and
+  `/delete` in the composer.** Follow the reference of v0.1.182: the bulk
+  delete takes `scope: "closed"`, and the server checks again for each
+  thread that it is still closed and not pinned, because the list in the
+  window can be old. The refusal is `not-closed`. The composer of a bot's
+  thread takes `/archive` (with Undo) and `/delete` (with a confirmation).
+  Both refuse while the thread is busy. Follows the reference.
+  - Source: `server/routes/bulk-delete.ts:3-19`;
+    `server/routes/tasks.ts:234`;
+    `src/components/use-composer-thread-command.tsx:41-90`.
+- **P910 (plan, step 11). The instant title skips our own note.** Follow the
+  reference of v0.1.182: the instant title skips the note at the start of
+  a delivered line that says who sent it. A line that is only the note
+  leaves the thread untitled. Our turn text is built from stored data
+  (AGENTS.md), so our note has a fixed shape, and the strip is exact.
+  Follows the reference.
+  - Source: `server/thread-title.ts:10-14`; `server/store.ts:1008`, `:2204`.
+- **P911 (plan, steps 11 and 14). A record line for a hand-off in the main
+  thread.** Follow the reference of v0.1.182: a direct hand-off to a bot in
+  another thread leaves one quiet line in the bot's main thread, which opens
+  the hand-off thread. New hand-offs from the same sender fold into it with
+  a count. The line marks nothing unread and is not model context.
+  - Better than the reference: write the line to the main thread that the
+    resolver gives at that time, and keep the id of the last record line on
+    the thread row.
+  - **Problem in the reference:** no line is written when the main thread
+    that the person chose is archived
+    (`server/host/handed-line.ts:72-78`). A one-shot thread closes on its
+    result, so the work can leave no sign in the bot's chat. The fold test
+    reads the whole active path of the main thread for each hand-off
+    (`handed-line.ts:57-59`). The release problem: none. This is a judgment
+    call.
+  - Source: `server/host/handed-line.ts:1-83`; `server/index.ts:3860`,
+    `:13590`.
+- **P912 (decision, step 11, refines P188). The read mark is apart from the
+  selection.** Under P188 our server keeps no selected thread. Add: the
+  window sends the "read" call only when the person opens a thread, never
+  for an automatic open at launch. This follows the intent of the reference
+  of v0.1.182, where an automatic switch sends `seen=0`.
+  - **Problem in the reference:** one request moves the selection and also
+    decides the read state, through a query flag
+    (`server/routes/tasks.ts:253-257`). A client that forgets the flag marks
+    unseen work as read. The release problem: none. This is a judgment
+    call.
+  - Source: `src/state/read-visible.ts:27-38`, `:93`;
+    `server/routes/tasks.ts:256-257`.
+- **P913 (plan, step 11). Thread tabs, the thread panel and the room feed.**
+  Follow the reference:
+  1. A tab is each thread that is still open, whoever opened it, plus the
+     main thread, the pinned threads and the open thread
+     (`src/components/thread-tabs.ts:25-29`).
+  2. The thread panel beside the chat keeps its own width beside the open
+     Inbox. A change of the width key ends a drag
+     (`src/components/ForkPanel.tsx:19-21`, `:35-39`;
+     `src/components/computer-panel-resize.ts:42-46`).
+  3. A short room feed starts at the top of the pane
+     (`src/components/room-feed/RoomFeedView.tsx:173`).
+  Follows the reference.
+- **P914 (plan, step 12). `list_threads` reads the state of a page in one
+  pass.** Follow the reference of v0.1.185: pick the rows of the page
+  first, then read the hand-off state of only those threads in one pass. In
+  our store this is one query with `thread_id IN (...)`. Follows the
+  reference.
+  - Source: `server/routes/internal-threads.ts:50-90`;
+    `server/runtime-coordinator.ts:267-287`.
+- **Addition to P193 (step 11).** The folder name is a second place that
+  counts UTF-16 units (`server/routes/internal-threads.ts:154`,
+  `server/routes/tasks.ts:153`). The store then cuts with `slice(0, 80)`
+  (`server/store.ts:1906`). The rule "one unit for the length" covers
+  folder names too.
+
+The most important: P908, because its pending close is state that a restart
+loses, and P906, because a bot now changes the sidebar of the person.
