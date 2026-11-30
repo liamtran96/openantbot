@@ -27,6 +27,8 @@ These changes come with the copy. Apply them again when you update it.
    tooltip covers the tooltip of the bot row.
 4. Comments in `motion.ts` and `effects.ts` that named an upstream pull
    request and a demo say "a reference animation".
+5. `BASE_YAW` in `motion.ts` is `0.3`, not `-0.3`, so the resting ant
+   faces right on screen, as the app icon does.
 
 The reference also adds a smile under the eyes. We do not copy it: our ant
 has no mouth (decision D23), as upstream.
