@@ -78,10 +78,12 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
       by default on the OpenAI-compatible driver
       (`server/drivers/openai-compat.ts:17-23`).
     - The skill burger waits for a slot with no limit, because a waiter
-      leaves the queue only on an abort (`server/job-slots.ts:47-53`).
+      leaves the queue only on an abort (`server/job-slots.ts:47-53`), or
+      when its `onWait` callback throws (`:63-68` at `238f2c67e`).
     - A title that gave up still holds its slot until the engine call ends
       (`server/thread-title-generate.ts:12-13`).
-    - The queue has 3 slots for all bots (`server/job-slots.ts:87-89`), so
+    - The queue has 3 slots for all bots (`server/job-slots.ts:92-94` at
+      `238f2c67e`), so
       three stuck calls stop the titles, memory and summaries of each bot.
     - Memory upkeep and skill review start their timer before the slot
       wait, so a full queue gives "did not answer in time" with no model
@@ -101,9 +103,10 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
     - c. Follow the reference.
   - If the author accepts it, extend the D8 item "Driver contract", or the
     decision of P209: a background call is a typed request with a required
-    deadline (`server/contracts.ts:608-620`, `server/job-slots.ts:47-74`).
-  - Source: `server/index.ts:2762`, `:11922`; `server/job-slots.ts:47-74`,
-    `:87-89`; `server/drivers/openai-chat.ts:257-272`, `:981`;
+    deadline (`server/contracts.ts:608-620`, `server/job-slots.ts:47-79` at
+    `238f2c67e`).
+  - Source: `server/index.ts:2762`, `:11922`; `server/job-slots.ts:47-79`,
+    `:92-94` (both at `238f2c67e`); `server/drivers/openai-chat.ts:257-272`, `:981`;
     `server/drivers/openai-compat.ts:17-23`;
     `server/thread-title-generate.ts:12-13`, `:24-30`;
     `server/memory-upkeep.ts:221-243`; `server/skill-review.ts:476-481`;
@@ -149,7 +152,8 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
     - The intro with four fixed asks (`:18`, `:39-51`), and a follow-up
       from a text table, never from a model
       (`server/helper-followup.ts:52-60`).
-    - The prompt paragraph (`server/system-prompt.ts:81-87`).
+    - The prompt paragraph (`server/system-prompt.ts:81-87`; at `238f2c67e`
+      `:81-90`, with the app map of P902).
     - Hide from the sidebar with `sidebarHidden`. A rename or a move shows
       it again (`packages/phone-protocol/src/default-bot.ts:38-48`).
   - Source: `server/default-bot.ts:98-139`; `server/store.ts:1269-1270`,
@@ -244,7 +248,7 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
   own trigger.
   - **Problem in the reference:** no code books these calls. The decider
     keeps only `inputTokens` in its own log
-    (`server/decider/index.ts:321-338`), and it imports only `monthKey`
+    (`server/decider/index.ts:323-340` at `238f2c67e`), and it imports only `monthKey`
     from the ledger (`server/decider/log.ts:7`). The extractor is built
     with no data folder, so it keeps nothing (`server/index.ts:785`). Paid
     OpenRouter and Gemini calls do not show in usage or budgets. The
@@ -252,7 +256,8 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
     v0.1.178).
   - Why: better than the reference. It is later, because the plan has no
     decide or extract tools.
-  - Source: `server/decider/index.ts:321-338`; `server/decider/log.ts:7`;
+  - Source: `server/decider/index.ts:323-340` (at `238f2c67e`);
+    `server/decider/log.ts:7`;
     `server/extractor/index.ts:1-4`; `server/index.ts:785`.
 - **P643 (choice, the step that adds `helperModel`). A bad value of the
   switch.** The reference reads a `"false"` or `0` that a person typed in
@@ -334,3 +339,36 @@ These go into the record pull request of batch 12, not into this plan.
 - `usage-and-budgets.md` asked if a failed side-job call books usage. It
   does on Claude and HTTP, and it does not on Codex and ACP (see P251
   above).
+
+## Proposals of the update to v0.1.187
+
+The update read the reference from `42f86aefd` to `238f2c67e` (v0.1.187).
+The main session gives the P-numbers.
+
+- **P902 (plan, the step of P638, `bot-core`). The prompt paragraph of the
+  helper bot says where to find the places of the app.** The reference
+  adds one fixed sentence for skill questions to the paragraph of the
+  helper bot. Choose what our paragraph carries.
+  - **Problem in the reference:** the persona says "You know the app", but
+    the prompt names only the places of the skills
+    (`server/system-prompt.ts:81`, `:84`). The commit message of
+    `e428b1023` says that a one-line skills question took 518 seconds and
+    37 tool calls before the sentence came. A "how do I" question about
+    another part of the app has no map. The settings tool already lists
+    each real place of the app (action `places`,
+    `server/app-settings/places.ts:37-39`). The release problem: none.
+    This is a judgment call.
+  - Why: one line that names the list of places covers each part of the
+    app. The list comes from stored data, not from a hand-written sentence.
+    The author can keep the reference.
+  - Options:
+    - a. Follow the reference: one fixed sentence for skill questions.
+    - b. One line that tells the helper bot to read the list of places
+      before it answers a "how do I" question.
+    - c. Both.
+  - Must keep: only a bot with the mark gets the line, and the line is in
+    the stable half of the prompt. The persona is not in the list of
+    volatile sections (`server/system-prompt.ts:49-50`, `:86-90`).
+  - Source: `server/system-prompt.ts:81-90`;
+    `server/app-settings/places.ts:37-39`; commits `e428b1023`,
+    `34a6d3105`.

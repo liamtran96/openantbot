@@ -4,9 +4,14 @@ The record of how the reference project stores and applies its feature
 switches, and how its desktop application keeps more than one data folder on
 one computer and switches between them.
 
-- Reference: the reference project at commit `fcce0b6de` (2026-11-26, 13
-  commits after the tag `v0.1.182`). Each path below is relative to its
-  clone.
+- Reference: the reference project, at two commits. Each path below is
+  relative to its clone.
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
+    tag and no release): the section "Changes up to `238f2c67e`
+    (v0.1.187)" and each statement that it corrects. The readers read the
+    changes from `fcce0b6de` to `238f2c67e` with `git show`.
+  - `fcce0b6de` (2026-11-26, 13 commits after the tag `v0.1.182`): all the
+    other parts.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "Local environments: more than one data folder on a computer, one active
@@ -75,14 +80,15 @@ Terms, explained one time:
 
 - **Feature flag (switch):** one key in the `features` object of the
   server's `config.json`. In the reference project there are 25 keys
-  (`server/config.ts:200-229`).
+  (`server/config.ts:200-229`). At `238f2c67e` there are 24: `teamBoard` is
+  gone (changed in v0.1.186).
 - **Gate function:** a small function that reads one key and gives the
   effective value. It holds the default. The style "on unless false" tests
   `!== false`. The style "off unless true" tests `=== true`
   (`server/config.ts:599-651`).
 - **Environment override:** a variable in the environment of the server
   process that wins over the key in the file, for example `OMB_PHONE_PUSH`
-  (`server/phone-push.ts:77-81`).
+  (`server/phone-push.ts:77-81`; `:78-82` at `238f2c67e`).
 - **Opt-out file:** `<data>/skill-state/<bot id>/library-opt-out.json`. It
   lists the shared library skills that one bot switched off
   (`server/skill-library.ts:306-311`).
@@ -134,8 +140,8 @@ What this file adds to the finished research:
 - [`chat-ui.md`](chat-ui.md) covers `showToolCalls` and records
   `src/lib/feature-flags.ts` at 99 lines (`chat-ui.md:192`). At `fcce0b6de`
   the file has 124 lines and 20 keys.
-- [`team-board.md`](team-board.md) covers the Board switch
-  (`team-board.md:267`). This file adds the general rule of the Features
+- [`team-board.md`](team-board.md) covers the Team Board, which lost its
+  switch in `c01144826` (changed in v0.1.186; `team-board.md` section 3.1). This file adds the general rule of the Features
   page: a row shows only when the server reports the key.
 - [`newer-config-unavailable.md`](newer-config-unavailable.md) cites the
   rename of `skillRecorder` (`newer-config-unavailable.md:167`). This file
@@ -148,6 +154,74 @@ What this file adds to the finished research:
 - `docs/comparison.md:251` cites `server/config.ts:219-248` for the flags.
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+This section covers the commits from `fcce0b6de` to `238f2c67e`. The file
+had no section for v0.1.186, so the readers read the whole range. Each line
+number in this section is at `238f2c67e`. "Tag" says if the commit is in the
+release v0.1.186 (`git merge-base --is-ancestor <commit> 70eb44c1a`).
+v0.1.187 has no tag and no release yet, so a later commit is "after
+v0.1.186".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The flag `features.teamBoard` is gone. The Team Board is on every Team Cloud, with no switch. An old `config.json` with the key loads, and the key is dropped. The schema has 24 keys, and the Features page has three rows | `c01144826` | in v0.1.186 | `server/config.ts:200-229`, `:470`; `server/index.ts:1804`; `src/components/settings/pages/FeaturesPage.tsx:9-12`, `:49-51`; `docs/team-board.md:7-8` | 1, 3.1, 3.8, 3.9, 4.1, 4.2, 5.1, 6.1, 8 (P553, P555) |
+| Phone push sends the push of a bot on its own Android channel. This adds no flag and no environment variable. `phonePushEnabled` moved one line down | `d16f38560`, `e9f9eb5d5`, `301bec8e2` | after v0.1.186 | `server/phone-push.ts:78-82` | 3.1, 3.3, 4.1 |
+| Lines moved, with no change of behaviour: the answer of `GET /api/config` and the client readers of the flags | `c01144826` | in v0.1.186 | `server/index.ts:11616`; `src/lib/feature-flags.ts:19-20`, `:88-89`, `:101-102`, `:118` | 3.1, 3.8 |
+
+The readers checked these commits, which change a file that this file
+cites, and found no change to the flags, the switch of environments, the
+registry, the lease or the opt-out file:
+
+- the skills and rooms: `c3227876e`, `78b28d3a3`, `b0399509e`, `1129e6e3e`,
+  `70fb6fa6d`, `0a758e63a`, `ca790a6ae`. The opt-out file and its routes do
+  not change.
+- the Claude driver: `c2c82f1d8`, `3ce9cc7bf`, `87f989740`, `af534cdca`,
+  `642968816`, `5638d70a4`, `c4a3e3165`, `d781994b3`, `e13241a68`. The
+  variable `OMB_CLAUDE_INHERIT_USER_CONFIG` is still read only as exactly
+  `1` (`server/drivers/claude.ts:142`).
+- the desktop bridge and the Cloud account: `1773dbeed`, `ffcc35816`,
+  `0e11a1235`, `01142da97`, `09becbbc1`, `551141570`, `7227e1367`,
+  `baa4c7b7a`, `cb72ca1c5`, `7eab53667`. `551141570` changes a line of
+  `electron/main.mjs` that reads `environmentsState` for the place inbox,
+  not the switch.
+- the rest: `1b5e01402` (members read instance capabilities), `e6eca8ac1`
+  (the browser proxy row), `4a62e5856` (the models of an added server),
+  `12c869ea5` (the folders that lending allows), `c92fe0490` (the licence of
+  a connected server; `PATCH /api/config` can now refuse a sign-in change
+  with 409 `seats_full`, `server/routes/config.ts:180-181`), and the release
+  notes `2a4a19ef4`, `6fa9e4dc7` and the documents `744bc625e`, `a6ef46949`,
+  `46f016125`, `b2286fcc7`.
+
+**The Team Board switch** (`c01144826`). Before, `features.teamBoard` was
+"off unless true" and existed only on a Team Cloud (section 3.1). Now:
+
+1. The schema drops the key from `features` and from the type
+   (`server/config.ts:200-229`, `:470`). The schema is not strict, so an old
+   file with the key loads, and the parse drops the key (the test "loads and
+   takes a retired features.teamBoard without keeping it" in
+   `server/config.test.ts`). A patch with the key changes nothing.
+2. The board is on whenever the server is a Team Cloud:
+   `board: Boolean(CLOUD_TEAM)` (`server/index.ts:1804`). Each room turn on a
+   Team Cloud gets one line that tells bots to split work with `board_add`
+   only when a person asks.
+3. The Features page has three rows: Skill Burger, Thread tabs, Suggested
+   replies (`src/components/settings/pages/FeaturesPage.tsx:9-12`, `:49-51`).
+   The client has no `teamBoardEnabled` and no `teamBoard` feature
+   (`src/lib/feature-flags.ts`, `src/lib/use-feature.ts`).
+4. The document says the same: "It is on every Team Cloud, with no switch"
+   (`docs/team-board.md:7-8`).
+
+This is the seventh flag that the reference removed or retired (section
+3.9). The key lived from before v0.1.182 to v0.1.186.
+
+**Phone push and its flag.** The three commits of the table add the channel
+of a bot on Android. [`notifications.md`](notifications.md) has the flow.
+For this file: the flag is still `features.phonePush`, on unless `false`,
+and `OMB_PHONE_PUSH` set to exactly `1` or `0` wins
+(`server/phone-push.ts:78-82`). There is still no row in the settings
+(`docs/phone-push.md:49-55`).
 
 ## 2. Files read completely
 
@@ -338,7 +412,8 @@ Each group read its files with all lines, or in the ranges given.
    `<data folder>/config.json` (`server/config.ts:394`). With
    `OMB_DATA_DIR` set, the file is in that folder (`docs/feature-flags.md:13-14`).
    So each data folder, and each named environment, has its own switches.
-2. The schema `featureConfigSchema` has 25 optional keys: 23 booleans, one
+2. The schema `featureConfigSchema` has 25 optional keys (24 at
+   `238f2c67e`, without `teamBoard`, changed in v0.1.186): 23 booleans, one
    enum (`shareLearnedSkills`: `off`, `ask`, `auto`) and one whole number
    (`skillReviewSteps`, 3 to 100) (`server/config.ts:200-229`).
 3. The schema is not strict on purpose: "a stale client's unknown flag must
@@ -367,7 +442,9 @@ Each group read its files with all lines, or in the ranges given.
      (`server/config.ts:603-615`).
    - `shareLearnedSkills` is `off` when the library is off, else the value,
      else `ask` (`server/skill-share.ts:32-35`).
-   - `teamBoard` exists only on a Team Cloud (`server/index.ts:11619`).
+   - `teamBoard` exists only on a Team Cloud (`server/index.ts:11619`). At
+     `238f2c67e` the key is gone, and the board is on every Team Cloud
+     with no switch (`server/index.ts:1804`, changed in v0.1.186).
 8. The Settings registry codes the default a second time
    (`server/app-settings/registry-config.ts:34-38`). For
    `shareLearnedSkills` the two disagree: the registry shows `off` for a
@@ -426,7 +503,7 @@ The full table of keys is in section 4.1.
    |---|---|---|---|
    | `agentsToolBridge` | `OMB_AGENTS_TOOL_BRIDGE` | exactly `1` or `0` | `server/agents-bridge-switch.ts:33-38` |
    | `acpPlanLines` | `OMB_ACP_PLAN_LINES` | exactly `1` or `0` | `server/drivers/acp/session-reports.ts:78-83` |
-   | `phonePush` | `OMB_PHONE_PUSH` | exactly `1` or `0` | `server/phone-push.ts:77-81` |
+   | `phonePush` | `OMB_PHONE_PUSH` | exactly `1` or `0` | `server/phone-push.ts:77-81` (`:78-82` at `238f2c67e`) |
    | `cloudComputerAutoReplace` | `OMB_CLOUD_COMPUTER_AUTO_REPLACE` | trimmed, lower case. On: `1`, `true`, `on`, `yes`. Off: `0`, `false`, `off`, `no` | `server/boat-recovery.ts:65-75` |
 
    Any other value falls through to the file.
@@ -641,10 +718,13 @@ The full table of keys is in section 4.1.
 | `routinesInConversation` | not traced | Dropped at parse (`server/config.test.ts:712-716`) |
 | Room feed switch | `680499b67`, before v0.1.181 | Removed in `ea5500065`, v0.1.182 ("Room feed for everyone: no switch"). The client still reads `roomFeed` for old homes (`src/lib/feature-flags.ts:115-120`) |
 | `sharedComputers` | `eb839b96c` "gate computer sharing behind a flag that defaults off" | Later gained the third state (section 3.6) |
+| `teamBoard` | not traced, before v0.1.182 | Removed in `c01144826`, v0.1.186: "The Team Board loses its switch". Dropped at parse (added in v0.1.187) |
 
 Tests show that the removed keys are dropped, not refused
 (`server/config.test.ts:245-259`, `:666`, `:712-716`). `DESIGN.md:60` still
-lists "room feed" among the switches. None of the 13 commits after v0.1.182
+lists "room feed" among the switches. `teamBoard` was removed in
+`c01144826`, v0.1.186: an old file loads, and the key is dropped (changed in
+v0.1.187, see its section). None of the 13 commits after v0.1.182
 changes a flag. `88a285945` changes `server/config.ts`, but only to trim saved
 provider keys.
 
@@ -1149,9 +1229,10 @@ The history of the code:
   its own, no dialog").
 
 `announcements/releases.json` covers only 0.1.153 (2026-11-11) to 0.1.182.
-Both mechanisms are older, so it has no note for them. No release after
-v0.1.182 exists yet. None of the 13 commits after the tag changes this
-feature.
+Both mechanisms are older, so it has no note for them. None of the 13
+commits from the tag `v0.1.182` to `fcce0b6de` changes this feature. At
+`238f2c67e` the newest release is v0.1.186, and no commit up to
+`238f2c67e` changes this part.
 
 ## 4. The data
 
@@ -1185,10 +1266,11 @@ changes the key.
 | `phonePush` | boolean | on | `phone-push.ts:74-81` | `OMB_PHONE_PUSH` | none |
 | `skillBurger` | boolean | on | `skill-burger/store.ts:24-26` | - | Features page |
 | `threadTabs` | boolean | off | `index.ts:11619` | - | Features page |
-| `teamBoard` | boolean | off, Team Cloud only | `index.ts:11371`, `:11619` | - | Features page |
+| `teamBoard` | boolean | off, Team Cloud only. Removed at `238f2c67e` (changed in v0.1.186) | `index.ts:11371`, `:11619` | - | Features page, removed at `238f2c67e` |
 | `suggestedReplies` | boolean | on | `index.ts:11619` | - | Features page |
 
-`docs/feature-flags.md` documents 18 of the 25 keys. It does not list
+`docs/feature-flags.md` documents 18 of the 25 keys (18 of 24 at
+`238f2c67e`, changed in v0.1.186). It does not list
 `cloudComputerAutoReplace`, `phonePush`, `skillBurger`, `threadTabs`,
 `teamBoard`, `suggestedReplies` and `llmThreadTitles`. The 16 documented
 boolean defaults match the gates.
@@ -1197,7 +1279,7 @@ boolean defaults match the gates.
 
 | File | Shape | Written by | On a failed read |
 |---|---|---|---|
-| `<data>/config.json`, key `features` | object, 25 optional keys | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
+| `<data>/config.json`, key `features` | object, 25 optional keys (24 at `238f2c67e`, changed in v0.1.186) | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
 | `<data>/config.json` (rename) | the same | `migrateLegacyFeatureFlags`: atomic, `0600`, no dated copy (`legacy-feature-flags.ts:22`) | returns with no write (`:15-18`, `:24-26`) |
 | `<data>/skill-state/<bot>/library-opt-out.json` | sorted array of skill names | `setLibrarySkillOptOut`: atomic, `0600` (`skill-library.ts:343-353`) | empty set, one warning. The next write replaces the file (`:323-353`) |
 
@@ -1285,11 +1367,13 @@ Error codes of the main process: `dev`, `busy`, `switch-failed`, `name`,
 ### 5.1 Settings → Features
 
 - One `SettingsGroup` with no label and four switches, in this order: Skill
-  Burger, Thread tabs, Suggested replies, Board
+  Burger, Thread tabs, Suggested replies, Board. At `238f2c67e` the Board row
+  is gone (`FeaturesPage.tsx:49-51`, changed in v0.1.186)
   (`src/components/settings/pages/FeaturesPage.tsx:46-56`).
 - A row shows only when the server reports its key as a boolean (`:19`,
   `:23`). So the server decides which switches show. The Board row shows
-  only on a Team Cloud. An empty group hides itself
+  only on a Team Cloud (no Board row at `238f2c67e`, changed in v0.1.186).
+  An empty group hides itself
   (`src/components/SettingsPrimitives.tsx:178`).
 - The page is for admin pages only: not a remote client, and not a team
   member who is not an admin (`src/components/settings/settings-index.ts:54`,
@@ -1445,10 +1529,12 @@ doesn't move your bots or conversations." (`AppPages.tsx:68-71`,
   every every-bot skill (`server/routes/bot-skills.test.ts:375-398`). No
   test writes over a damaged opt-out file.
 - Client: `src/lib/feature-flags.test.ts` fixes the client defaults. It does
-  not test `claudeUserMcp`, `claudeUserSkills`, `threadTabs`, `teamBoard`,
+  not test `claudeUserMcp`, `claudeUserSkills`, `threadTabs`, `teamBoard` (removed in v0.1.186),
   `skillBurger` or `roomFeedEnabled`.
 - The Features page: in Simple mode, no room feed row, the Skill Burger click
-  sends a patch, the Board row only when reported, no page for a team member
+  sends a patch, the Board row only when reported (at `238f2c67e`: no Board
+  row, also from an older server that reports the key, changed in v0.1.186),
+  no page for a team member
   who is not an admin (`src/components/settings/SettingsWindow.test.ts:284-334`).
 - No test covers: an unknown key on disk that stays through a save, one bad
   flag value that sends all flags to their defaults, and the `shareLearnedSkills`
@@ -1670,7 +1756,8 @@ The numbers P545 to P558 are the proposals of this file.
      files and again in the Settings registry. For `shareLearnedSkills` the
      Settings registry shows `off` (`server/app-settings/registry-config.ts:115`)
      while the runtime acts as `ask` (`server/skill-share.ts:34`). The
-     document lists 18 of 25 keys (`docs/feature-flags.md:44-61`).
+     document lists 18 of 25 keys (`docs/feature-flags.md:44-61`). At
+     `238f2c67e` the schema has 24 keys (changed in v0.1.186).
    - Judgment call: no release problem of section 5.
    - Ours: `bot-core` `settings.rs`, one struct with `serde` defaults. The
      settings UI and the runtime read the same value. A test lists every key.

@@ -25,9 +25,17 @@ The port goes to `bot-core` (the feed, the rules, the unread state),
 `bot-protocol` (the notification type and its events), `bot-engine` (the two
 tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
-The reference project is the local clone next to this repository, at commit
-`96ff84455` (2026-11-25). HEAD was at that commit, so the readers read the
-files directly. Nobody opened its `enterprise/` directory. In quoted strings,
+The reference project is the local clone next to this repository.
+
+- **Reference commit:** two commits.
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
+    tag and no release): the section "Changes up to `238f2c67e`
+    (v0.1.187)" and each statement that it corrects. The readers read the
+    changes from `96ff84455` to `238f2c67e` with `git show`.
+  - `96ff84455` (2026-11-25): all the other parts. HEAD was at that commit,
+    so the readers read the files directly.
+
+Nobody opened its `enterprise/` directory. In quoted strings,
 `<product>` replaces the product name and `<helper>` replaces the name of the
 helper bot.
 
@@ -132,6 +140,150 @@ Five facts that change our design:
    crash can lose it (`server/registry-save.ts:48-64`).
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+This section covers the commits from `96ff84455` to `238f2c67e`. The file
+had no section for v0.1.186, so the readers read the whole range. Each line
+number in this section is at `238f2c67e`. "Tag" says if the commit is in the
+release v0.1.186 (`git merge-base --is-ancestor <commit> 70eb44c1a`).
+v0.1.187 has no tag and no release yet, so a later commit is "after
+v0.1.186".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A `done` of a scheduled routine run has the field `routine: true`. The window shows it under a new per-device switch, "Scheduled report notifications", not under the finished switch. Until the person sets it, the new switch follows the finished switch. Only a run that its schedule started gets the mark | `4b2f021e6`, `81f2821c0` | in v0.1.186 | `packages/phone-protocol/src/notification.ts:56-58`; `server/notify.ts:57`, `:76`; `server/routine-occurrences.ts:29`; `server/index.ts:5557`, `:6751`; `src/lib/notify.ts:41`; `src/lib/notification-preferences.ts:7`, `:129-153`; `src/components/NotificationSettingsRows.tsx:20`, `:85-100`; `src/locales/en.json:2090-2092` | 3.10, 3.15, 4.1, 5.2 |
+| A page load restores the last conversation, and that conversation stays unread until the person opens or writes in a conversation. The switch that the page makes by itself at launch sends `seen=0`, and the server then does not read the thread or its feed rows | `625740715`, `f69dd4b78`, `835319212` | in v0.1.186 | `src/state/read-visible.ts:24-27`, `:33-41`, `:67-75`, `:93-98`, `:123`, `:155`; `server/routes/tasks.ts:256-257`; test `server/notification-read.e2e.test.ts:43-48` | 3.8, 3.12 |
+| A hand-off leaves one line in the main chat of the bot that gets the work. The line marks nothing unread and sends no notification. One commit made it mark the chat unread, and a commit of the same day took that back | `f14966e7f`, `ec2f6b117`, `fdded8053`, `9894cccea` | in v0.1.186 | `server/host/handed-line.ts:1-7`, `:52-70` | 3.6 (rule 3), 3.7 |
+| Phone push wakes a closed phone app for 4 kinds. It is on by default for each person who pairs a phone. Each phone gets at most 60 pushes an hour, and `done` stops at 40. A Team Cloud sends no Live Activity | `cff193448`, `f3476a5a6` | in v0.1.186 | `server/phone-push.ts:51-65`, `:78-82`; `packages/phone-protocol/src/phone-push.ts:41-42` | the text below (new) |
+| An Android phone can list the bots that have their own notification channel on it (`botChannels`, at most 200). A push for such a bot goes on the channel `bot_messages.<botId>`, so the person can give that bot its own sound. Only a server that sends through the control plane itself sets this. An iPhone registration with the field is refused | `d16f38560`, `e9f9eb5d5`, `301bec8e2` | after v0.1.186 | `server/phone-push.ts:89`, `:244`, `:317`, `:450`, `:487-490`; `packages/phone-protocol/src/phone-push.ts:33-36`, `:56`, `:69-71`; `cloudflare/control-plane/src/push.ts:70-71`, `:106`, `:202-206`, `:236` | the text below (new), 7 |
+| Lines moved, with no change of behaviour: the central `notify()`, the `tick` of the brief and the place where the helper tools are listed | many | in v0.1.186 | `server/index.ts:4915-4920`; `server/host/brief.ts:617-620`; `server/drivers/agents-catalog.ts:913` | 3.3, 3.5.1, 3.16, 8 (point 11) |
+
+The readers checked these commits, which change a file that this file
+cites, and found no change to this feature:
+
+- the brief: `3ebfe3203`, `5842b2c23`, `973fbef87`, `e3fbb218a`. `render`
+  still records the rows as notified also when it did not notify
+  (`server/host/brief.ts:380-385`), and the retry of `tick` still has
+  `notify: false` (`:619`). So the lost notification of section 3.5.1 stays.
+- the wait host: `41d5e8626` (a wait records who set it). The wait
+  notification does not change.
+- the parked hand-off: `8e2e3223c`, `830c25f10`, `d184bc6f9`. The Chief
+  notices: `d84b29142`, `579b341aa`, `e5b6e12df`, `1254fb66c`.
+- the Inbox: `2cce85db6`, `9ef5e4b6e`. The Inbox is not the feed. The table
+  `notification_log` and its lines do not change
+  (`server/message-db.ts:96-112`, `:274`, `:294-321`).
+- the runtime and the coordinator: `c47a9d772`, `827c728bf`, `14b421cdd`,
+  `dc668ab6c`, `35f3b0755`, `e910fe3eb`, `16eabc3ac`, `3f6b5a681`. The
+  reminder and the close of a parked hand-off stay at
+  `server/runtime-coordinator.ts:44-45`.
+- `186505629`: a link to a thread that the window does not know asks the
+  server. On a 404 the window shows the `thread-gone` notice of section
+  3.11.
+
+**The report switch** (`4b2f021e6`, `81f2821c0`).
+[`automations.md`](automations.md) and P754 of
+[`../../plan/automations.md`](../../plan/automations.md) have the routine
+side. For this feature:
+
+1. `buildNotification` sets `routine: true` only on a `done`
+   (`server/notify.ts:76`).
+2. The turn end and the automation reports pass the mark only for a run that
+   its schedule started (`isScheduledRun`, `server/routine-occurrences.ts:29`,
+   `server/index.ts:5557`, `:6751`). A webhook, an app event, a start-up run
+   and a manual run keep the finished switch.
+3. The feed row does not keep the mark. The insert has no column for it
+   (`server/message-db.ts:297`), and the type says that the field is absent
+   "from the saved feed" (`packages/phone-protocol/src/notification.ts:56-57`).
+   The mark acts only on the banner of the live frame.
+4. The banner reads the report switch for a `done` with the mark, else the
+   finished switch (`src/lib/notify.ts:41`).
+5. The row is second in the device rows. It is disabled until the browser
+   permission is `granted`. A permission that one row asks for reaches the
+   other rows at once (`src/components/NotificationSettingsRows.tsx:20`,
+   `:85-100`).
+
+**The restored conversation** (`625740715`, `f69dd4b78`, `835319212`).
+Before, a reload showed the last conversation again, and the window read it
+at the next `bot` frame or at focus, also when the person did not choose to
+look at it. Now:
+
+1. The first snapshot after a load puts the shown conversation in
+   `restoredUnread` when it is unread (`src/state/read-visible.ts:93-98`).
+2. When the page moves by itself at launch to the main thread of a bot, that
+   thread joins the set too (`:33-41`, `:67-70`).
+3. Read-while-visible skips each thread in the set (`:123`), and the bot
+   keeps its unread mark (`:155`).
+4. The set clears when the person opens or writes in a conversation
+   (`:72-75`).
+5. The switch of the launch sends `seen=0`. The server then does not run
+   `threadRead` and `readThreadNotifications` (`server/routes/tasks.ts:256-257`).
+   The comment says: "the page showed it by itself at launch; what waits
+   there for the person stays unseen until they open it."
+
+**Phone push** (the commits of the table, and `docs/phone-push.md`, 574
+lines). Before this section, this file left phone push out of scope. Phone
+push wakes a phone app that is closed, through Apple push (APNs) on an
+iPhone and Firebase Cloud Messaging (FCM) on Android. These words are
+explained one time:
+
+- **Push key:** the identifier of one paired phone, `companion:<id>` or
+  `session:<id>` (`server/phone-push.ts:47`).
+- **Relay:** the hosted service that sends to Apple or Google. A computer
+  reaches it with its installation credential. A Cloud home reaches it
+  through its Admin.
+
+How a push goes out:
+
+1. `broadcast` offers each `notify` frame to the phone push
+   (`server/index.ts:4692`).
+2. Only 4 kinds wake a closed app: `approval`, `question`, `sign-in` and
+   `done` (`packages/phone-protocol/src/phone-push.ts:41-42`). The other
+   kinds reach the phone only while it is connected.
+3. The audience is the same as the audience of the live stream
+   (`pushReaches`, `server/index.ts:4714-4717`). A phone that has a live
+   stream open gets no push (`live`, `server/index.ts:4587`).
+4. One push for each phone, kind and conversation in 10 s. A newer push
+   replaces an older one that waits (`server/phone-push.ts:51`).
+5. Limits for each phone: 60 pushes an hour. `done` and Live Activity
+   changes stop at 40, so approvals, questions and sign-ins keep the rest of
+   the hour (`server/phone-push.ts:53-57`). A push older than 10 minutes is
+   dropped (`:61`). Retries wait 5 s, 30 s and 120 s (`:63`).
+6. The title names the bot, never the room. The push never carries the body
+   of the notification (`server/phone-push.ts:131-138`, `:170-184`).
+7. A server keeps at most 50 phones in `push-devices.json`, mode `0600`
+   (`server/phone-push.ts:48`, `:226-229`).
+8. The switch is `features.phonePush`, on unless `false`. `OMB_PHONE_PUSH`
+   set to exactly `1` or `0` wins over the file (`server/phone-push.ts:78-82`).
+   There is no setting in the window (`docs/phone-push.md:49-55`).
+
+The channel of a bot on Android (after v0.1.186):
+
+1. An FCM registration can carry `botChannels`: the ids of the bots that
+   have their own channel on the phone, each one `^[\w-]{1,120}$`, at most
+   200 (`packages/phone-protocol/src/phone-push.ts:33-36`,
+   `server/phone-push.ts:85`, `:89`).
+2. The APNs object of the schema is strict and has no such field. So an
+   iPhone registration with `botChannels` gets 400 (`server/phone-push.ts:88`).
+3. The server keeps the list with the device, with no duplicates, only when
+   it is not empty (`server/phone-push.ts:317`).
+4. The answer lists `botChannels` for each FCM device, an empty list when it
+   has none (`server/phone-push.ts:244`). A phone sends its list only to a
+   computer that answers with the field, because an older computer refuses
+   an unknown field with 400 (`packages/phone-protocol/src/phone-push.ts:69-71`,
+   `server/routes/phone-push.ts:33`).
+5. The send has `botChannel: true` only when the device lists the bot and
+   the server sends through the control plane itself
+   (`server/phone-push.ts:450`, `:487-490`). A Cloud home sends through its
+   Admin and leaves it out.
+6. The control plane picks the channel (`cloudflare/control-plane/src/push.ts:202-206`):
+   `approval`, `question` and `sign-in` go to the channel of blocking asks,
+   the routine kinds go to the routine channel, and any other kind goes to
+   `bot_messages.<botId>` when `botChannel` is set, else to `bot_messages`.
+   `botChannel` takes only the value `true` (`:106`). APNs ignores it.
+
+`docs/phone-push.md:13-14` and `:468` still say "Android does not have push
+yet", but the code has the FCM path (section 7).
 
 ## 2. Files read completely
 
@@ -291,7 +443,7 @@ notification as it is (`server/host/place-inbox.ts:256-267`). The window
 does not read `bot.notifications` to filter (`src/state/store.tsx:290` only
 holds it).
 
-### 3.3 Send: the central `notify()` (checked: `server/index.ts:4897-4904`)
+### 3.3 Send: the central `notify()` (checked: `server/index.ts:4897-4904`; at `238f2c67e` it is `:4915-4920`, changed in v0.1.187)
 
 ```ts
 const QUIET_TURN_NEWS = new Set(["done", "turn-failed", "incident"]);
@@ -416,7 +568,7 @@ goes through `buildNotification`, so notifications off silences it.
    saves `brief.json` (`:384-385`). This step runs also when step 5 did not
    notify.
 7. Each minute, `tick` runs `render({create: false, notify: false})` when
-   `dirty` is set (`:587-588`).
+   `dirty` is set (`:587-588`; `:619` at `238f2c67e`, changed in v0.1.187).
 
 Edge case (a lost notification): a call with `notify: true` meets a busy
 chat or a running render. The retry from `tick` has `notify: false`. With
@@ -510,6 +662,7 @@ and 3.12 have the hold and the archive rule. The set and clear sites:
 | A wait posts | `unread: true` for each status, also for an expired wait | `server/wait-host.ts:127` |
 | A new brief card | `unread: true`. An edit in place does not set it | `server/host/brief.ts:398` |
 | A parked hand-off | the parent and the node | `server/host/ask-cards.ts:239-243` |
+| A hand-off line in the main chat of the bot that gets the work (added in v0.1.186) | nothing: "it marks nothing unread, buzzes nothing" | `server/host/handed-line.ts:3` at `238f2c67e` |
 | The person marks it unread | `PATCH /api/bots/:id {unread: true}`, with the hold | `server/routes/bot-patch.ts:746-748` |
 | Read-on-open | `unread: false` and the read cursor | `server/routes/bot-settings.ts:190-191` |
 
@@ -561,6 +714,9 @@ Edge cases:
   (`server/notification-read.e2e.test.ts:38-41`).
 - A switch to a thread (`POST /api/bots/:id/tasks/:threadId`) also reads it
   (`server/notification-read.e2e.test.ts:43-46`, `server/routes/tasks.ts:256`).
+  A switch with `seen=0`, which the window sends at launch, does not read the
+  thread or its feed rows (`server/routes/tasks.ts:256-257` at `238f2c67e`,
+  changed in v0.1.186).
   Rooms have the same reads (`server/routes/channels.ts:244`, `:342`, `:348`).
 - An unread row older than the newest 500 is not read by an open. The cap of
   section 3.4 deletes it anyway.
@@ -593,7 +749,9 @@ case is covered.
    banner (`src/lib/notify.ts:40-44`):
    1. No `Notification` API: no banner.
    2. A `done` while this device's "finished" switch is off: no banner. Other
-      kinds are never muted by it.
+      kinds are never muted by it. A `done` with `routine: true` reads the
+      switch "Scheduled report notifications" instead
+      (`src/lib/notify.ts:41` at `238f2c67e`, changed in v0.1.186).
    3. Not `spend`, the window has focus, and this exact thread is on the
       screen: no banner. Another thread on the screen: a banner.
    4. Permission not `granted`: no banner. The window never asks for
@@ -694,6 +852,11 @@ its main process. The header gives two reasons for Electron 43 (`:1-4`):
    {threadId: bot.threadId}` only when the bot flag `bot.unread` is set, and
    with no `reason` (`src/state/store.tsx:2544-2545`). The bot flag can come
    from another thread.
+7. A page load keeps the conversation that it restored unread until the
+   person opens or writes in a conversation (`restoredUnread`). Steps 1 and
+   2 skip it (`src/state/read-visible.ts:93-98`, `:123`, `:155` at
+   `238f2c67e`, changed in v0.1.186). At `238f2c67e`, steps 1 and 2 are at
+   `:126-156`, and step 4 at `:12`.
 
 The "mark unread" hold of the window is two maps in memory for each window
 (`markedUnread`, `reopened`, `src/state/read-visible.ts:16-18`). The server's
@@ -751,6 +914,7 @@ across reloads and windows" added the server copy.
 |---|---|---|---|---|
 | Notifications of one bot | bot settings, row "Notifications" | on | `bot.notifications` in `bots.json` | `src/components/bot-panel/SettingsPage.tsx:93-97`, `:220-227`, `server/store.ts:1288`, `:1345` |
 | Notifications on this device (banners of `done`) | app settings | on | `localStorage` `omb-finished-notifications` | `src/lib/notification-preferences.ts:6`, `:99-107` |
+| Scheduled report notifications (banners of a `done` with `routine: true`) (changed in v0.1.186) | app settings | follows the row above until set | `omb-report-notifications` | `src/lib/notification-preferences.ts:7`, `:129-153` at `238f2c67e` |
 | Notification sounds | app settings | on | `omb-notification-sounds` | `:4`, `:22-29` |
 | Notification feed (the bell and the tray) | app settings | **off** | `omb-notification-feed` | `:5`, `:74-81` |
 | Pin the tray | the tray | off | `omb-notification-tray-pinned` | `:7`, `:126-141` |
@@ -787,7 +951,7 @@ Who gets them:
    `server/chief-level.ts:30-32`).
 2. The catalog lists them last, only when the helper flag of the turn
    environment is `"1"` (`server/chief-level.ts:35-37`,
-   `server/drivers/agents-catalog.ts:885`). Both names are in `CORE_TOOLS`, so
+   `server/drivers/agents-catalog.ts:885`; `:913` at `238f2c67e`). Both names are in `CORE_TOOLS`, so
    a person cannot turn them off with the tool groups
    (`server/drivers/agents-tool-groups.ts:36`).
 3. The route refuses all other bots: "Only <helper> reads notifications in
@@ -853,7 +1017,7 @@ does not compile until it is classified (`:20-36`):
 
 ## 4. The data
 
-### 4.1 The notification (`packages/phone-protocol/src/notification.ts:39-63`)
+### 4.1 The notification (`packages/phone-protocol/src/notification.ts:39-63`; `:39-66` at `238f2c67e`, changed in v0.1.186)
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -864,6 +1028,7 @@ does not compile until it is classified (`:20-36`):
 | `avatarUrl` | string, optional | the bot picture |
 | `groupId` | string, optional | the room. The doc says it lets a window stack a room's banners together (`:49-51`). The window does not use it: its tag is the bot (`src/lib/notify.ts:31`) |
 | `forPerson` | string, optional | Team Cloud only: one person sees it (`:53-55`) |
+| `routine` | `true`, optional | on a `done` of a scheduled routine run. The feed row does not keep it (`:56-58`, `server/message-db.ts:297` at `238f2c67e`, changed in v0.1.186) |
 
 `NotificationLogEntry` adds `id` (a UUID), `at` (ms) and `read` (boolean).
 The live frame and `GET /api/notifications` carry the same entry (`:58-63`).
@@ -1026,6 +1191,7 @@ and the chat shows the divider "NEW" above the reply.
 | Row | Title | Subtitle |
 |---|---|---|
 | Device | "Notifications on this device" | "Show a notification here when a bot finishes, while this app is open. Approvals, questions and warnings always show." When blocked: "Notifications are blocked for this site. Allow them in your browser's site settings." |
+| Reports (changed in v0.1.186) | "Scheduled report notifications" | "Show a notification here when a routine finishes a scheduled run. To hear only about reports, turn the switch above off first, then turn this one on." (`src/locales/en.json:2090-2091` at `238f2c67e`) |
 | Sounds | "Notification sounds" | "Play this computer's alert sound when an agent finishes or needs you. Turn it off to keep the banners but lose the chime (handy on a call, where the agent is already talking to you)." |
 | Feed | "Notification feed" | "Show a bell on the right edge of the window that keeps the last 500 notifications from every bot, read or not." |
 | One bot | "Notifications" (bot settings, bell icon, bot colour) | none (`src/components/bot-panel/SettingsPage.tsx:220-227`) |
@@ -1151,6 +1317,7 @@ Where the documents of the reference disagree with its code:
 | `docs/verification/mausbot.md:30` | the helper marks only `done` and `delegation-settled` | also `wait` and `notice`. `brief` stays unread (`server/mausbot-notifications.ts:33-35`) |
 | `packages/phone-protocol/src/notification.ts:49-51` | `groupId` lets a window stack a room's banners | the window tags by bot only (`src/lib/notify.ts:31`) |
 | `docs/superpowers/specs/2026-10-27-waits-design.md:20` | an expiry is a "quiet message" | it sends no notification, but the thread becomes unread (`server/wait-host.ts:127`) |
+| `docs/phone-push.md:13-14`, `:468` (at `238f2c67e`) | "Android does not have push yet" | the server and the control plane have the FCM path, with a channel for each bot (`server/phone-push.ts:89`, `cloudflare/control-plane/src/push.ts:202-206`). Added in v0.1.187 |
 
 ## 8. Where we can be better
 
@@ -1208,7 +1375,7 @@ Where the documents of the reference disagree with its code:
     window stays old until it loads the list again.
 11. **The brief marks a row as notified only when it notified.** Else the
     retry with `notify: false` loses it (`server/host/brief.ts:383-384`,
-    `:586-589`). Reason: a lost notification. This belongs to the automations
+    `:586-589`; `:617-620` at `238f2c67e`). Reason: a lost notification. This belongs to the automations
     step.
 12. **A read from the window reports its failure.** The window drops errors
     of a read and shows the thread as read (`src/state/read-visible.ts:11`,

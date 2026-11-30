@@ -1,9 +1,18 @@
 # Context: compaction, summaries, rooms, rebuilt sessions and the engine switch
 
-The reference project is the local clone next to this repository, at commit
-`96ff84455` (2026-11-25). All paths in this file are relative to its root,
-unless a path starts with `crates/` or `docs/`, which are ours. Nobody opened
-its `enterprise/` directory.
+The reference project is the local clone next to this repository. All paths
+in this file are relative to its root, unless a path starts with `crates/` or
+`docs/`, which are ours. Nobody opened its `enterprise/` directory.
+
+- **Reference commit:** two commits.
+  - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
+    `238f2c67e` (v0.1.187)" and each statement that has the mark "(changed
+    in v0.1.187)". This commit is the version commit of v0.1.187, which has
+    no tag and no release. The newest release is v0.1.186 (tag
+    `70eb44c1a`, 2026-11-27). One agent read the changes from `96ff84455`
+    to `238f2c67e`, because this file had no section for v0.1.186.
+  - `96ff84455` (2026-11-25): all the other parts. Each other line number
+    is at that commit.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -108,6 +117,102 @@ the old one, for example after a switch to another engine.
   The new engine gets a replay of the thread.
 - **Backup engine:** the engine that takes a thread when its own engine is
   at a usage limit or is signed out.
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `96ff84455` to `238f2c67e`, the commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. "Tag" says if
+the commit is in the release v0.1.186 (`git merge-base --is-ancestor
+<commit> 70eb44c1a`). No release tag contains a commit marked "after
+v0.1.186". The core files of this feature did not change:
+`conversation-compaction.ts`, `compaction-summary.ts`, `context-budget.ts`,
+`warm-summary.ts`, `cache-keepwarm.ts`, `context-rebuild.ts`,
+`delta-context.ts`, `room-sessions.ts`, `room-context.ts`, `resume-plan.ts`,
+`resume-check.ts`, `fresh-start.ts`, `codex-compact.ts` and
+`chat-size-limit.ts`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Two slash commands. `/context` alone opens the context panel. `/compact` alone runs Compact context, or opens the panel when the conversation cannot compact now. A busy bot gives the toast "Stop this bot's turn first", and the text stays. Text after the command makes a normal message. Only in a 1:1 chat that exists. The panel button and the command use one rule, `canCompactConversation` | `e975031fd` | after v0.1.186 | `src/lib/composer-commands.ts:4`, `:51`; `src/components/use-composer-thread-command.tsx:11-18`, `:51-65`; `src/lib/context-warning.ts:6-8`; `src/components/Composer.tsx:308`, `:348`; `docs/verification/context-compaction.md:75-77` | 3.3, 5 |
+| A turn with no new person message that opens the new session after a fold (a check-back, a card continuation) gets its own preamble and the line "Continue the pending work in this conversation". Before, it got the switch preamble and "Now reply to the user's latest message" | `1eeba78a5` | after v0.1.186 | `server/turn-context.ts:16`, `:39-42`, `:74-84`; `server/index.ts:7737`; `docs/verification/context-compaction.md:49-52`; e2e `server/check-backs.e2e.test.ts:69-73` | 3.9, 8 |
+| Claude Code: a CLI that cannot refresh the prompt that a session recorded (below 2.1.267, or a version that is not known) rebuilds the turn in a new session when the stable system prompt changed. The record of the prompt is in memory | `5638d70a4`, `642968816`, `af534cdca` | in v0.1.186 | `server/drivers/claude.ts:747`, `:930-950`, `:1359`; `server/drivers/claude-cli-version.ts:11-12` | 3.9, 9 |
+| Claude Code: the 1M compaction point is the default also for a gateway name of the 1M model, after a "/" or a "." | `c4a3e3165`; `87f989740` joins the lines | in v0.1.186 | `server/drivers/claude.ts:184-194` | 3.1 |
+| Claude Code: a session whose configured MCP server did not connect is closed after the turn. The next turn starts a new process and resumes the same session. There is no rebuild | `3ce9cc7bf`, `c2c82f1d8` | after v0.1.186 | `server/drivers/claude.ts:734`, `:1293`, `:1375` | 3.9 |
+| Codex: when an edit of the instruction block would put the total of the instruction blocks of a thread above 85,000 characters, and the turn has recovery text, the driver starts a new session and rebuilds from the replay, with its own notice | `b683e4116`, `5b740a190` | in v0.1.186 | `server/drivers/codex-instructions.ts:35`, `:39`, `:104-108`; `server/drivers/codex.ts:395`, `:1323`, `:1331`; `server/resume-recovery.ts:48-50` | 3.9 |
+| Antigravity: a media part that Google cannot decode marks the session broken. The next turn starts a new session | `f44b41d31` | after v0.1.186 | `server/drivers/antigravity-turn-outcome.ts:48`, `:174-176`, `:192`, `:204-208` | 3.9 |
+| ACP: an image refusal by a text-only model marks the session and the resume cursor broken. The next turn does not load them and rebuilds from the recovery text | `e60bfef8a`, `98a3f8882` | in v0.1.186 | `server/drivers/acp/core.ts:1127`, `:1165-1174`, `:1353`; `server/mcp-text-only.ts:41-60` | 3.9 |
+| Sign-in resume: a person's own message that a sign-out stopped before the model saw it is sent again when the engine is signed in again, within 24 hours. The signed-out notice changes to "signed in again" | `a8e42cacf` | in v0.1.186 | `server/host/sign-in-resume.ts:18-23`, `:113`, `:119-134`, `:279-283`; `server/quota-switch.ts:94-96`, `:238-241`; `src/lib/transcript-derivations.ts:27` | 3.10, 3.12 |
+| A backup in the bot's list keeps its own reasoning level. At a take-over, a level that the backup no longer offers falls back to the default of the provider | `a04eb5224`, `fc83da25b` | in v0.1.186 | `server/host/limit-takeover.ts:207-208`, `:220-223`; `server/automatic-recovery.ts:23` | 3.10 |
+| OpenCode: a usage limit holds only the provider that hit it. A full meter of the Go subscription is a "model" hold, so other models of the same instance can take the thread | `645566fe8` | after v0.1.186 | `server/host/limit-takeover.ts:278-288`; `server/limit-resets.ts:166` | 3.10 |
+| Room context: the transcript line of a bot's own message has no reaction note now. The bot reads each reaction to its own lines one time, in its next turn in the room. The notes are in memory, at most 20 for each member | `c95c60ec0` | in v0.1.186 | `server/host/room-transcript.ts:59`, `:65-66`; `server/reactions.ts:77-81`, `:94` | 3.7, 3.12 |
+| Start fresh and Compact context are off while the app moves to another thread (`switchingTo`, client state only) | `5943a84af` | after v0.1.186 | `src/components/ComposerContextMenu.tsx:150`; `src/components/ChatMoreMenu.tsx:135`; `src/App.tsx:269` | 5 |
+| Start fresh from the keyboard: Cmd+Shift+K on a Mac, Ctrl+Shift+K on Windows. The menu rows show the keys | `7101f691a` | after v0.1.186 | `src/lib/start-fresh.ts:4-25`; `src/App.tsx:265-283`; `src/components/ChatMoreMenu.tsx:137` | 5 |
+
+These commits change no fact of this feature. Each one touches a file that
+this file cites, or is in the list of the update:
+`e13241a68` and `d781994b3` (a Claude exit by signal reads "SIGTERM"),
+`70b62c8c4` (project skills on a Local VM), `d6d8785aa` (a docs page about
+old Codex chats), `2cf09aa76` (a PDF preview), `fa94fa1f8` (a page card),
+`b01e838f0` (the `chat_folders` tool), `41d5e8626`, `ed020447b`,
+`ef128bc16`, `4a6da7d49`, `c0e06e60e` and `197d6e589` (other parts of
+`server/index.ts`), `c92fe0490` (licence, outside `enterprise/`),
+`6b7ca34a3` (a send that never answers a card), `cc9130bad` (suggested
+replies, a new side job), `9739b9b94` (publish a bot), `8e4286fec` (set as
+main thread), `ebae4ec24` (keyboard hints), `09becbbc1`, `0373dc018` (a
+gateway docs page), `d60905781`, `a84b7aaac`, `725b56141`, `ddf029569`
+(rooms and their threads), `f9218ff3a` (a smoke script), `dc57d2ec5`
+(tests) and `46f016125` (a sign-in outcome reason).
+
+**After a fold, an automated turn continues the work** (`1eeba78a5`). The
+server folds a long conversation, and the next turn starts a new engine
+session (`contextReset`, `server/index.ts:7712-7713`).
+
+1. When this turn is a card continuation, or has no text (a check-back), the
+   input gets `continuingAfterFold: true` (`server/index.ts:7737`).
+2. The text of the turn is its own text and then the line "[Continue the
+   pending work in this conversation using the earlier context and any new
+   results. Follow the user's standing instructions and respond in their
+   language.]". With no text, it is only that line
+   (`server/turn-context.ts:41-42`, `:75`).
+3. A replay starts with "[This conversation was compacted and is continuing
+   in a fresh engine session. The conversation so far:]", and ends with
+   "[Current continuation:]" (`server/turn-context.ts:39-40`, `:80`, `:84`).
+4. An engine that replays natively gets the continuation line with no
+   transcript (`:77`).
+5. `buildTurnContext` also returns `replayed`. The server uses it, not a
+   text compare, for the images of the replay and for the hand-off record
+   (`server/index.ts:7752`, `:7757`).
+
+**Four drivers now rebuild a session by themselves.** Each one starts a new
+engine session from the recovery text, as a failure "before accept"
+(section 3.9, point 8):
+
+1. Claude Code, when the stable system prompt changed and the CLI cannot
+   refresh it (`server/drivers/claude.ts:941-950`). The record is in memory
+   and lost at a restart. See P778 in
+   [`../../plan/engine-turn-lifecycle.md`](../../plan/engine-turn-lifecycle.md).
+2. Codex, when the instruction blocks would pass 85,000 characters
+   (`server/drivers/codex-instructions.ts:104-108`). It shows its own
+   notice: the superseded blocks "did not carry over"
+   (`server/resume-recovery.ts:48-50`).
+3. ACP, after an image refusal by a text-only model
+   (`server/drivers/acp/core.ts:1353`). See P780 and P793.
+4. Antigravity, after a media part that Google cannot decode
+   (`server/drivers/antigravity-turn-outcome.ts:192`). See P780.
+
+The new facts for P461 in
+[`../../plan/recovery-and-pausing.md`](../../plan/recovery-and-pausing.md)
+list these rebuilds too.
+
+**Sign-in resume and the backup engine** (`a8e42cacf`). The full record is
+in [`recovery-and-pausing.md`](recovery-and-pausing.md) and
+[`engines-and-accounts.md`](engines-and-accounts.md). For this feature:
+`turnFailed` gives the signed-out notice row to sign-in resume
+(`server/quota-switch.ts:238-241`). The driver marks a sign-out refusal
+before the prompt with `unsent: true`. Only such a message waits, and only
+when nothing ran after it and the thread model is the same
+(`server/host/sign-in-resume.ts:119-134`). The waits are in
+`sign-in-resume.json`, mode 0600 (`:113`, `:271`).
 
 ## 2. Files read completely
 
@@ -464,6 +569,28 @@ at `96ff84455`.
 - `threads.md:184` and `:330` name `src/components/SidebarPinnedThreadsPanel.tsx`.
   The file is deleted at `96ff84455`.
 
+### 2.5 Files read for the update to v0.1.187
+
+One agent read each commit diff of the section "Changes up to `238f2c67e`
+(v0.1.187)" completely, outside `enterprise/`. Its report is
+`.research/context.md` in the worktree. Git does not track it. Files at
+`238f2c67e`:
+
+| File | Lines | How |
+|---|---|---|
+| `docs/verification/context-compaction.md` | 466 | complete |
+| `server/host/sign-in-resume.ts` | 297 | complete |
+| `server/turn-context.ts` | 91 | complete |
+| `server/mcp-text-only.ts` | 60 | complete |
+| `server/resume-recovery.ts` | 50 | complete |
+| `src/lib/context-warning.ts` | 40 | complete |
+| `src/lib/start-fresh.ts` | 25 | complete |
+| `server/host/limit-takeover.ts` | 366 | ranges 20-35, 85-100, 125-240, 275-366 |
+| `server/quota-switch.ts` | 399 | range 80-280 |
+| `server/host/room-transcript.ts` | 79 | range 40-79 |
+| `src/components/use-composer-thread-command.tsx` | 105 | range 1-80 |
+| `server/drivers/claude.ts`, `acp/core.ts`, `codex.ts`, `server/index.ts`, `server/routes/bot-messages.ts` | 1954, 1538, 1577, 15210, 902 | ranges of the changed code, and searches |
+
 ## 3. How it works
 
 ### 3.1 Who compacts, and when
@@ -480,10 +607,12 @@ at `96ff84455`.
    (`server/host/conversation-compaction.ts:20-23`, `:32-33`).
 3. For Claude Code the engine's point comes from the CLI flag
    `--autocompact`. The value is clamped to 100,000-1,000,000 tokens. The
-   default is 200,000, or 1,000,000 for the 1M model. The variable
+   default is 200,000, or 1,000,000 for the 1M model, also when a gateway
+   names that model after a "/" or a "." (changed in v0.1.186). The variable
    `OMB_CLAUDE_AUTOCOMPACT` set to `off` or `auto` gives no number
-   (`server/drivers/claude.ts:183-194`). The flag is sent only if `--help`
-   lists it. A CLI that refuses it is remembered (`server/drivers/claude.ts:738-761`).
+   (`server/drivers/claude.ts:182-194` at `238f2c67e`). The flag is sent
+   only if `--help` lists it. A CLI that refuses it is remembered
+   (`server/drivers/claude.ts:652-675` at `238f2c67e`).
 4. When the engine does not compact, the server folds at a budget. The
    default budget is 0.8 of the window. A `compactAt` below 1 is a share of
    the window, and a value of 1 or more is a token count. The budget is never
@@ -532,9 +661,10 @@ at `96ff84455`.
 
 ### 3.3 Compact now
 
-1. The person clicks Compact now. The route is `POST /api/bots/:id/compact`
-   (`server/routes/bot-messages.ts:495`). It runs only the setup steps and
-   sends no turn (`server/index.ts:7682-7692`).
+1. The person clicks Compact now, or types `/compact` alone in the message
+   box (changed in v0.1.187). The route is `POST /api/bots/:id/compact`
+   (`server/routes/bot-messages.ts:514` at `238f2c67e`). It runs only the
+   setup steps and sends no turn (`server/index.ts:7682-7692`).
 2. The server asks the engine first, through `engineCompact`
    (`server/host/conversation-compaction.ts:121-126`). It first asks the
    resume plan if the next turn will resume this session
@@ -650,11 +780,11 @@ ping and summary, not 11.452 (`server/drivers/claude-warm-summary.test.ts:131-15
    Advanced mode, and again when a turn starts or ends
    (`src/components/ComposerContextMenu.tsx:95-141`).
 2. The route waits 5 seconds (`CONTEXT_BREAKDOWN_WAIT_MS`,
-   `server/routes/bot-messages.ts:171`).
+   `server/routes/bot-messages.ts:188` at `238f2c67e`).
 3. It answers `null` when the session is outdated: the thread was rewound,
    or a newer summary exists than the one the session applied. It checks
-   before and after the read (`server/routes/bot-messages.ts:513-526`,
-   `server/fresh-start.ts:37-42`).
+   before and after the read (`server/routes/bot-messages.ts:540-552` at
+   `238f2c67e`, `server/fresh-start.ts:37-42`).
 4. Claude Code answers a control request with the detail "summary". This
    makes no token-count call and adds no cost
    (`server/drivers/claude-context-usage.ts:1-3`, `:64`).
@@ -698,6 +828,10 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
 8. The text of each line is defended against forged notes. A leading "[" of a
    provenance note is defused, and webhook lines are quoted as JSON
    (`server/host/room-transcript.ts:60-67`).
+9. A line that the reading bot wrote itself has no reaction note. That bot
+   reads each reaction to its own lines one time, in its next turn in any
+   conversation of the room (`server/host/room-transcript.ts:59`,
+   `server/reactions.ts:77-81` at `238f2c67e`) (changed in v0.1.186).
 
 ### 3.8 Room sessions
 
@@ -748,7 +882,12 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
    floor (`server/replay-settings.ts:5`).
 5. The preamble says why the session is new. A switch gives "You are joining
    this conversation mid-thread". A rewind gives "The user rewound this
-   conversation" (`server/turn-context.ts:31-34`).
+   conversation" (`server/turn-context.ts:32-35` at `238f2c67e`). An
+   automated turn after a fold gives "This conversation was compacted and is
+   continuing in a fresh engine session", and its text ends with a line that
+   tells the engine to continue the pending work
+   (`server/turn-context.ts:39-42`, `:74-84` at `238f2c67e`) (changed in
+   v0.1.187).
 6. **Tool history.** It is off by default. `OMB_REPLAY_TOOL_HISTORY` set to 1
    or 0 overrides the setting. No UI sets it (`server/replay-settings.ts:6-18`).
    - When on, at most 20 lines of 120 characters go between the kept
@@ -785,7 +924,13 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
    - Codex: it rebuilds one time, only for a missing or archived thread or a
      provider mismatch (`server/drivers/codex.ts:1281-1293`).
    - ACP: the driver sets `before-accept` with no check
-     (`server/drivers/acp/core.ts:1177`).
+     (`server/drivers/acp/core.ts:1171` at `238f2c67e`).
+   - Four drivers also start a new session by themselves before the
+     prompt: Claude Code when the recorded system prompt changed and the CLI
+     cannot refresh it, Codex when its instruction blocks would pass 85,000
+     characters, ACP after an image refusal by a text-only model, and
+     Antigravity after a media part that Google cannot decode (changed in
+     v0.1.187). See "Changes up to `238f2c67e` (v0.1.187)".
 
 ### 3.10 The engine switch with a replay
 
@@ -810,22 +955,34 @@ unadvertised tax": "every switch rebuilds context from scratch"
    a hand-over (`server/turn-context.ts:31-32`).
 
 **Path B: the turn ran and then failed on a limit.** `quotaSwitch.turnFailed`
-handles it (`server/quota-switch.ts:214-272`, called at `server/index.ts:6662`).
+handles it (`server/quota-switch.ts:221-280` at `238f2c67e`, called at
+`server/index.ts:6662`). The lines of `server/quota-switch.ts` in this list
+are at `238f2c67e`: commit `a8e42cacf` moved them by 7.
 
-1. Only the person's own direct request moves (`server/quota-switch.ts:236-239`).
-2. The backup must not be known as limited (`:142`). Another sign-in of the
+1. Only the person's own direct request moves (`ownRequest`,
+   `server/quota-switch.ts:94-96`, used at `:245`).
+2. The backup must not be known as limited (`:149`). Another sign-in of the
    same subscription is not a backup, unless it bills for each use
    (`server/limit-failover.ts:17-30`).
-3. The probe of the backup has 30 seconds (`server/quota-switch.ts:122-129`).
+3. The probe of the backup has 30 seconds (`PROBE_TIMEOUT_MS`,
+   `server/quota-switch.ts:128-135`).
 4. The thread switches, then a notice row is written, then the message is
-   sent again. These are three separate writes (`server/quota-switch.ts:182-202`).
+   sent again. These are three separate writes (`server/quota-switch.ts:189-209`).
 5. In five cases the message is not sent again: part of it already ran, a
    card waits, the request still runs, the thread is busy, or a teammate's
    question waits
-   (`server/quota-switch.ts:189-196`).
-6. `OMB_QUOTA_SWITCH=0` turns this path off (`server/quota-switch.ts:85-87`).
+   (`server/quota-switch.ts:196-205`).
+6. `OMB_QUOTA_SWITCH=0` turns this path off (`server/quota-switch.ts:85-89`).
 7. The current code raises no new quota card. It only answers a card that an
    earlier version left (test `server/quota-switch.test.ts:89`).
+8. A sign-out writes its notice row first, and gives the row to sign-in
+   resume (`server/quota-switch.ts:238-241`). When the driver proved that
+   the model never saw the message (`unsent`), and no backup took it, the
+   message waits. When the engine is signed in again, within 24 hours, the
+   server sends the message again as Retry does, and the notice changes to
+   "signed in again" (`server/index.ts:6662`;
+   `server/host/sign-in-resume.ts:18`, `:119-134`, `:201-205`,
+   `:279-283`) (changed in v0.1.186).
 
 **Room turns** use `roomLimits.atStart` (`server/index.ts:9522-9523`).
 **Bot-to-bot turns** use `peer-limit-resend` (`server/index.ts:5002`).
@@ -834,9 +991,18 @@ handles it (`server/quota-switch.ts:214-272`, called at `server/index.ts:6662`).
 **The backup engine: how it is chosen, held and given back.**
 
 1. `weighBackups` uses only the backups that the person chose, in their
-   order (`server/host/limit-takeover.ts:198-220`). For a limit on one model
-   or its credits, it tries the default model of the same engine first
-   (`:217`).
+   order (`server/host/limit-takeover.ts:201-226` at `238f2c67e`). For a
+   limit on one model or its credits, it tries the default model of the
+   same engine first. When the person's list has that model, the entry of
+   the list goes first, with its reasoning level (`:220-223` at
+   `238f2c67e`) (changed in v0.1.186).
+   - Each backup keeps its own `effort` or `variant`. A level that the
+     backup no longer offers is dropped at the take-over, and the provider
+     default applies (`withOfferedReasoning`, `:207-208` at `238f2c67e`)
+     (changed in v0.1.186).
+   - OpenCode: a full meter of the Go subscription is a "model" hold, not
+     an "engine" hold, so another model of the same instance can take the
+     thread (`holdOn`, `:278-288` at `238f2c67e`) (changed in v0.1.187).
 2. A backup must be ready, not limited, not signed out, not on the same
    plan, and must have the tools and the approval level
    (`server/host/limit-takeover.ts:175-191`). The first usable backup wins
@@ -909,7 +1075,10 @@ This is in the driver for chat APIs. Nothing is stored.
 On disk: the resume cursors, the handed state, `appliedCompactionId`,
 `contextFloor` and `lastContextModel` (`server/store.ts:82-93`), the
 prompt-split receipts with mode 0600 (`server/drivers/prompt-split.ts:58-83`)
-and the Claude cost history (`server/drivers/claude.ts:1381-1386`).
+and the Claude cost history (`server/drivers/claude.ts:1381-1386`). The
+messages that wait for a sign-in and the signed-out notices are in
+`sign-in-resume.json`, mode 0600 (`server/host/sign-in-resume.ts:113`,
+`:271` at `238f2c67e`) (changed in v0.1.186).
 
 In memory only, lost at a restart:
 
@@ -921,7 +1090,11 @@ In memory only, lost at a restart:
   (`server/room-context.ts:33-34`, `server/host/room-sessions.ts:124-127`).
 - the pending delta hand-off (`server/delta-context.ts:213`).
 - the `limited`, `building` and `answering` sets of the quota switch
-  (`server/quota-switch.ts:107-111`).
+  (`server/quota-switch.ts:114-118` at `238f2c67e`).
+- the record of the system prompt of each Claude session
+  (`server/drivers/claude.ts:747` at `238f2c67e`), the text-only models
+  of ACP (`server/mcp-text-only.ts:41-56`) and the reaction notes of a room
+  (`server/reactions.ts:77-81`) (changed in v0.1.186).
 
 What happens next:
 
@@ -1030,6 +1203,16 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
 4. **Actions in the panel:** "Compact context" and "Start fresh" for a 1:1
    chat. Both are off while the bot is busy. "Compact context" is also off
    after a compaction until the next reading (`:157-165`).
+   - At `238f2c67e` both are also off while the app moves to another
+     thread (`switchingTo`), and "Compact context" is off when the
+     conversation has no messages or ends with a Start fresh divider
+     (`canCompactConversation`, `src/lib/context-warning.ts:6-8`;
+     `src/components/ComposerContextMenu.tsx:150`, `:158`). The Start fresh
+     row shows its keys (changed in v0.1.187).
+   - `/context` alone in the message box opens this panel, and `/compact`
+     alone runs "Compact context" (`src/lib/composer-commands.ts:51`;
+     `src/components/use-composer-thread-command.tsx:51-65`) (changed in
+     v0.1.187).
 5. **The header warning** in a 1:1 chat shows at 80% of a known window. It
    hides after a compaction until the next reply (`src/lib/context-warning.ts:4-26`).
    Its text is "Context {tokens} ({percent}% of {window})" with a "Compact
@@ -1051,7 +1234,11 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
    `src/lib/transcript-derivations.ts:36`).
 9. **Start fresh** is also in the "⋯" menu. It is off while busy, with no
    messages, or when the newest message is already a divider
-   (`src/components/ChatMoreMenu.tsx:125-132`).
+   (`src/components/ChatMoreMenu.tsx:125-132`). At `238f2c67e` it is also
+   off while the app moves to another thread, and Cmd+Shift+K (Ctrl+Shift+K
+   on Windows) runs it in the open chat with the same rules
+   (`src/components/ChatMoreMenu.tsx:132-138`; `src/lib/start-fresh.ts:4-25`;
+   `src/App.tsx:265-283`) (changed in v0.1.187).
 10. **Notices of a hand-over** are rows in the chat, for example "continuing
     on {name} after hitting the usage limit" (`server/quota-switch.ts:200`).
 11. **The docs site** does not describe any of this. `chat-and-teams.mdx` has
@@ -1119,7 +1306,9 @@ no context reading.
    preamble (`server/index.ts:8459-8461`, `server/turn-context.ts:31-32`).
    The model reads "the user rewound this conversation" when no rewind
    happened. An enum of reasons (switch, rewind, take-over, outside update)
-   makes a wrong text impossible.
+   makes a wrong text impossible. At `238f2c67e` the reference has a fifth
+   text, for an automated turn after a fold (`server/turn-context.ts:39-42`,
+   `:80`), and the rewind preamble is at `:32-33` (changed in v0.1.187).
 3. **Gate by capability, not by driver name.** `engineCompactionOn` checks
    `driverKind !== "claudeAgent"` (`server/index.ts:6963`). `quickModel`
    does the same (`server/side-jobs.ts:144`), and so do room sessions
@@ -1150,7 +1339,7 @@ no context reading.
    are redacted and URLs are cut (`server/context-rebuild.ts:37-71`).
 9. **A time limit on each wait.** The scheduler puts no limit on `deps.run`
    (`server/warm-summary.ts:143`). `await settled` in path B has none
-   (`server/quota-switch.ts:247`). A bad `<product>_ACP_PROMPT_IDLE_TIMEOUT_MS`
+   (`server/quota-switch.ts:247`, `:255` at `238f2c67e`). A bad `<product>_ACP_PROMPT_IDLE_TIMEOUT_MS`
    can make the idle limit 0 (`server/drivers/acp/quiet-status.ts:22`). Our
    wait type cannot exist without a limit and a reason (changelog section 7).
 10. **Close the room keep-warm gap.** The room-session record expires at the
@@ -1167,7 +1356,8 @@ no context reading.
     scratch (`server/branching.test.ts:229-278`). With handed state for each
     instance, A can resume and get only the unseen messages.
 13. **Classify ACP resume failures.** The ACP driver sets `before-accept`
-    with no check (`server/drivers/acp/core.ts:1177`). A rebuild after an
+    with no check (`server/drivers/acp/core.ts:1177`, `:1171` at
+    `238f2c67e`). A rebuild after an
     accepted prompt sends the work two times.
 14. **Remove dead code.** `RoomContextTracker.forget` and
     `RoomSessions.forget` have no caller (`server/room-context.ts:114`,
@@ -1202,7 +1392,11 @@ and `quickModel` at `:148`. The full record of the helper model is
 - Whether a strictResume thread with a cursor and no handed record can occur
   after a lost save (`server/resume-plan.ts:25-26`).
 - The Claude CLI version that turns on `strictResume`
-  (`server/drivers/claude.ts:1954-1957`). A fixture uses 2.1.270.
+  (`server/drivers/claude.ts:1954-1957`). A fixture uses 2.1.270. Answered
+  at `238f2c67e`: a checked, known version at or above 2.1.267, the floor of
+  `--system-prompt-snapshot` (`server/drivers/claude.ts:1893-1895`,
+  `server/drivers/claude-cli-version.ts:12`). The rule is the same at
+  `96ff84455`; only the floor moved to `claude-cli-version.ts`.
 - Whether path A also reaches `turnFailed`, and whether path B adds a second
   user row with the same text.
 - Whether a switch back to A sends the history into A's old session, so that
@@ -1216,3 +1410,10 @@ and `quickModel` at `:148`. The full record of the helper model is
 - No reader ran the tests.
 - The drift script does not find a range end, a citation on the next line,
   or a path under the reference's `docs/` and `scripts/` folders.
+- For the update to v0.1.187: whether a message that sign-in resume sends
+  again can also go to a backup engine in the same stretch. The resume waits
+  for `turnFailed` (`server/index.ts:6662` at `238f2c67e`), but nobody
+  traced the two paths together.
+- For the update to v0.1.187: the large files were read only in ranges
+  (section 2.5), and the drift tables of section 2.3 were not checked again
+  at `238f2c67e`.

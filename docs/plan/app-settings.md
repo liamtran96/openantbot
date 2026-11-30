@@ -45,7 +45,12 @@ the reference project.
   - **Problem in the reference:** A bot can set a provider address, or add
     an engine at its own address with a saved key. Both apply at once, so a
     hijacked bot can send the requests and the key to an attacker
-    (`server/app-settings/registry.ts:252-262`, `:295-297`, `:313-315`). It
+    (`server/app-settings/registry.ts:252-262`, `:295-297`, `:313-315`).
+    At `238f2c67e` a bot cannot move a provider address while the key of
+    that provider is saved, but it can set the address before the key is
+    saved, and an engine with `keyFrom` still takes any address
+    (`server/app-settings/registry.ts:247-261`, `:300-302`, `:318-320`;
+    changed in v0.1.187, see P899). It
     can also turn on Wi-Fi, the relay, Tailscale and computer sharing
     (`server/app-settings/registry-window.ts:17-20`, `:58-62`;
     `server/app-settings/registry-config.ts:154-156`). The release problem:
@@ -165,3 +170,71 @@ the reference project.
   `README.md`.** Steps 6, 7, 8, 10 and 12, and D8 and D10.
   - Why: section 7 of the research file maps each part to these steps.
   - Source: the research file, section 7.
+
+## Proposals of the update to v0.1.187
+
+The update read the reference from `96ff84455` to `238f2c67e` (v0.1.187).
+The main session gives the P-numbers.
+
+- **P899 (decision, step 12, with P290). A provider address and a saved
+  key.** The reference now refuses a new provider address from a bot while
+  the key of that provider is saved. Choose how far we go.
+  - **Problem in the reference:** the guard reads the key only at the
+    time of the write. A bot can set a new Anthropic address while no key
+    is saved. The key that the person then types into the secure card goes
+    to that address, because the Anthropic key is sent with
+    `ANTHROPIC_BASE_URL` set to the saved address
+    (`server/anthropic-key-env.ts:5-7`). For xAI, Groq, Meta and the
+    OpenAI-compatible provider this is not verified. An engine with
+    `keyFrom` still sends a saved key to any address that the bot gives
+    (`server/app-settings/registry.ts:250-253`, `:300-302`, `:318-320`).
+    Read from the code and not tested: the Undo of a bot's clear writes the
+    old address back through the same guard, so with a key saved the Undo
+    is refused (`server/app-settings/host.ts:270`). The release problem: "A
+    secret or an access right in the wrong place" (v0.1.77, v0.1.181).
+  - Why: the reference moved toward P290 in `2c0fccb6b`, but only part of
+    the way. P290 closes all three paths.
+  - Options:
+    - a. Keep P290: a provider address and an engine with `keyFrom` are
+      owner-only at all times.
+    - b. Follow the new rule of the reference (owner-only once a key is
+      saved), and also refuse a `keyFrom` engine.
+    - c. Follow the reference as it is.
+  - Source: `server/app-settings/registry.ts:247-261`;
+    `server/app-settings/host.test.ts:519-545`; commit `2c0fccb6b`.
+- **P900 (plan, step 7 and step 12, only if the author rejects P513, which
+  has one UI mode with no switch). A
+  bot never switches the UI mode to reach a setting.** The bot sets a
+  setting in either mode. The mode changes only when the person asks for
+  Simple or Advanced mode by name. A window preference that the current
+  mode does not draw is refused with a typed refusal, before the write
+  budget.
+  - Why: follows the reference (v0.1.186). Before, the place text told the
+    bot to switch the mode, so one question could move a person from
+    Simple mode to Advanced mode.
+  - Source: `server/app-settings/places.ts:10`, `:17-18`;
+    `server/app-settings/host.ts:94-95`;
+    `server/app-settings/registry.ts:168`;
+    `server/app-settings/registry-window.ts:12-14`, `:24-35`;
+    `server/app-settings/host.test.ts:469-517`.
+- **P901 (decision, step 12). A bot sets only values that Settings can
+  show and change back.** The schema of each setting entry allows only the
+  values that the Settings window has a control for.
+  - **Problem in the reference:** the entry `ai.routing` accepts
+    `"provider":"off"`, and Settings has no control for it. A bot that
+    saved `"off"` kept the decide and extract models off. The Settings
+    switch and a new key left `"off"` in place, until `24879c660` cleared
+    it on a save that switches them on
+    (`server/app-settings/registry-config.ts:56`;
+    `server/decider/index.ts:163`). The release problem: none. This is a
+    judgment call.
+  - Why: the person can see and undo in Settings each value that a bot
+    sets. The author can keep the reference.
+  - Options:
+    - a. The entry schemas allow only values with a Settings control (this
+      proposal).
+    - b. Follow the reference: allow the value, and clear it on a later
+      save that switches the feature on.
+  - Source: `server/app-settings/registry-config.ts:51-59`;
+    `server/decider/index.ts:134-136`, `:163`;
+    `server/routes/config.ts:208`; commit `24879c660`.

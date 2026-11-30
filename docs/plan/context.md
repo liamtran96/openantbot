@@ -122,3 +122,33 @@ the reference project.
   - Source: `server/host/room-sessions.ts:14`, `:233`;
     `server/room-context.ts:123-125`; `server/cache-keepwarm.ts:1-4`; the
     reference `NOTICE` line 39.
+
+## Proposals from the changes up to `238f2c67e` (v0.1.187)
+
+The update read the reference from `96ff84455` to `238f2c67e` (the version
+commit of v0.1.187, which has no tag). The changes are in the section
+"Changes up to `238f2c67e` (v0.1.187)" of the research file. Other plan
+files already have the proposals for the changes of the engines: the record
+of the Claude system prompt (P778), the broken ACP sessions (P780), the
+text-only models (P793), the retire after a failed MCP server (P779), the
+four rebuilds that a driver starts by itself (new facts for P461), and
+sign-in resume (P462). These need no new proposal here.
+
+- **P903 (plan, step of P247, extends P248). An automated turn after a
+  fold has its own reason and its own text.** Follows the reference. When
+  the server folds a conversation and the next turn has no new message of
+  the person (a check-back, or the continuation after a card), the reason
+  for the new session is "continue after a fold". The text that opens the
+  session says that the conversation was compacted and continues in a new
+  session. It ends with a line that tells the engine to continue the
+  pending work in the language of the person. A turn with a message of the
+  person keeps the reason that P248 gives it. An engine that replays the
+  thread by itself gets only the continuation line.
+  - Why: before the commit `1eeba78a5` (after the tag v0.1.186), such a turn
+    got "Now reply to the user's latest message" with no message of the
+    user. The e2e test shows the check-back after a fold
+    (`server/check-backs.e2e.test.ts:69-73`). With P248, this is one more
+    value of the enum, and the text comes from stored data (`AGENTS.md`).
+  - Source: `server/turn-context.ts:16`, `:39-42`, `:74-84`;
+    `server/index.ts:7712-7713`, `:7737`;
+    `docs/verification/context-compaction.md:49-52`.

@@ -186,3 +186,12 @@ the reference project.
 - The code history adds v0.1.165 (`c18fe85e5`, `fafedc516`) to "Process
   control on Windows". `MEMORY.md` says to change section 5 of
   `changelog.md` only for a new release, so this is a note for the author.
+- The update to v0.1.187 (reference `238f2c67e`) adds no proposal to this
+  file. New facts for the proposals above:
+  - P555: `features.teamBoard` was removed in `c01144826` (v0.1.186). The
+    reference has now removed six flags and retired one. An old file with
+    the key loads, and the key is dropped (`server/config.ts:200-229`).
+  - P553: the schema has 24 keys at `238f2c67e`, and the document still
+    lists 18 of them.
+  - P556: `phonePushEnabled` is now `server/phone-push.ts:78-82`. Phone
+    push added no flag and no variable.

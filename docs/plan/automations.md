@@ -363,3 +363,100 @@ below is at `e1cc6a290`. "In the tag" means in the release v0.1.186 (tag
 - `../comparison.md`, section 5: the ledger of the reference also has a
   mark file and leases (`server/routine-ledger.ts:66-69`,
   `server/routine-occurrences.ts:14-15`).
+
+## Proposals from the changes up to `238f2c67e` (v0.1.187)
+
+The main session gives these proposals their P-numbers. Each line number
+below is at `238f2c67e`. v0.1.187 has no tag and no release, so each commit
+below is after v0.1.186.
+
+- **P896 (step 15, with P175). Whose own turn set a wait, and the authority
+  of its follow-up.**
+  - **Problem in the reference:** on a person's own computer, the follow-up
+    of the person's own wait is outside work while it runs. When it hands
+    work to a teammate, `carry` marks the thread of the teammate for good
+    (`server/host/outside-lineage.ts:113-115`, "nothing clears it" at
+    `:54-58`). That thread then never hands a level down a hand-off
+    (`:118`). This comes from a read of the code. No test covers it.
+  - What the reference does after v0.1.186 (commit `41d5e8626`): on a Cloud
+    home, a wait records whose turn set it, `"owner"` or `"person"`, from
+    the records of the server only (`server/wait-host.ts:54-71`,
+    `server/waits.ts:43-51`, `:209`). The follow-up run carries the word
+    (`server/wait-host.ts:161`, `server/routines.ts:789`). With the word,
+    the run is not an outside event (`server/host/outside-lineage.ts:21-24`):
+    its conversation and its results chat get no outside mark, and a routine
+    made there is not written as outside work. A wait with no word stays an
+    outside event.
+  - Off a Cloud home no wait gets the word (`server/index.ts:10984`). So on
+    a person's own computer, a follow-up run in the person's chat is an
+    outside event while it is active (`server/host/outside-lineage.ts:75`).
+    While it runs, it hands no level down a hand-off (`:118`), and `carry`
+    marks for good each thread that it hands work to (`:113-115`). This
+    comes from a read of the code. No test covers it.
+  - The word comes from records, not from the text. A turn that a person
+    started and that read an untrusted page or email still gives
+    `"person"`, and its follow-up text is model text (P175).
+  - No theme of `changelog.md` section 5 has this problem, so this is a
+    judgment call.
+  - Option a: follow the reference on a person's computer. A wait
+    follow-up is outside work while it runs, and the wait row has no
+    `set_by`.
+  - Option b: follow the Cloud rule of the reference everywhere. The wait
+    row stores `set_by` from the stored origin of the turn (a person
+    started it, and the conversation has no outside mark), in the
+    transaction that writes the wait. A follow-up with `set_by` is that
+    person's work, and the outside mark does not follow it. With P175
+    option b, the follow-up text stays a quoted note.
+  - Test: compare `server/wait-follow-up-lineage.e2e.test.ts:105-181` with
+    the fake driver and the in-memory store: a person's wait, its follow-up,
+    a routine made in it, and a wait with no `set_by`.
+- **P897 (the part after step 16 for proactive routines, P180). The email
+  rows of the brief follow the mail.** Follow the reference after
+  v0.1.186 (commits `e3fbb218a`, `973fbef87`, `5842b2c23`, `3ebfe3203`):
+  - no row for mail that the person has read, or from a no-reply,
+    do-not-reply, mailer-daemon or postmaster address
+    (`server/host/brief.ts:422-432`, `server/host/check-plan.ts:161-164`);
+  - a header with no read state keeps its row. Gmail gives the state from
+    the `UNREAD` label, Outlook from `isRead`
+    (`server/connected-reads.ts:264-266`, `:349`);
+  - on each check and after each watch run, at most 10 reads, rows that wait
+    on a reply first. A read or gone message, or a later line of the person
+    in the thread, removes the row. An earlier line of the person makes the
+    row Important, not "Waiting on your reply". A read error stops only the
+    reads of that app (`server/host/brief.ts:452-487`).
+  - Two points are a choice. No theme of `changelog.md` section 5 has them,
+    so they are judgment calls:
+    - **Problem in the reference:** no-reply mail still goes to the model in
+      the batch of a watch run (`server/host/check-plan.ts:153-159`), and
+      only the row is refused afterwards (`server/host/brief.ts:426`). So
+      a run can use its 5 picks and its tokens on mail that can never show.
+      Option: drop automated senders in the plan of the batch, before the
+      model.
+    - **Problem in the reference:** after a watch run, the card is posted
+      with a notice before the follow-up runs (`server/host/brief.ts:515-517`).
+      So the notice can name an email that the person has already read,
+      and the row then leaves with no notice. Option: run the follow-up
+      before the render and the notice. It then costs up to 10 reads before
+      the notice.
+  - Test: compare `server/host/brief.test.ts:413-515` and
+    `server/host/check-plan.test.ts:80-97`.
+- **P898 (step 15, with the context part, P247). A check-back after a
+  compaction gets a fixed continuation line.** Follow the reference after
+  v0.1.186 (commit `1eeba78a5`).
+  - When a compaction reset the context, a card continuation or a turn with
+    no text starts a fresh engine session. Its text ends with the fixed line
+    "[Continue the pending work in this conversation using the earlier
+    context and any new results. Follow the user's standing instructions
+    and respond in their language.]", and an inline replay ends with
+    "[Current continuation:]", not "[Now reply to the user's latest
+    message:]" (`server/turn-context.ts:39-42`, `:74-86`;
+    `server/index.ts:7737`).
+  - A check-back starts its turn as a card continuation
+    (`server/index.ts:8822`), so it gets the line. A routine run and a wait
+    follow-up start with their prompt and get no line
+    (`server/index.ts:8713`).
+  - In our port the line is fixed text of `bot-core`, so the opening is
+    still built from stored data. The choice of the line is a capability
+    of the turn ("continues after a reset"), not of the engine.
+  - Test: compare `server/check-backs.e2e.test.ts:62-73` and
+    `server/turn-context.test.ts:37-47`.

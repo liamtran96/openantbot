@@ -119,3 +119,50 @@ the reference project.
   ported.
   - Why: the table links each problem to the proposals that answer it.
   - Source: `server/index.ts:12040`; `docs/research/changelog.md` section 5.
+
+## Proposals from the update to v0.1.187
+
+The research file has the section "Changes up to `238f2c67e` (v0.1.187)".
+The main session gives the P-numbers.
+
+- **P904 (plan, step 11 and the step of P314, changes P324). A conversation
+  that the window restores by itself stays unread.** Follow the reference
+  of v0.1.182 (commits `625740715`, `f69dd4b78`, `835319212`, in v0.1.186).
+  The read command of P324 takes a reason. A switch that the window makes
+  by itself at start sends the reason "shown by itself", and `bot-core` then
+  does not read the thread or its feed rows. The window keeps the restored
+  conversation unread until the person opens or writes in a conversation.
+  - Why: a reload or a start showed the last conversation again, and the
+    window read its replies, also when the person did not choose to look at
+    them. P324 has the read command, but no reason for a read that the
+    person did not ask for.
+  - The reference keeps the restored set in the memory of each page
+    (`restoredUnread`, `src/state/read-visible.ts:24-27`, `:93-98`). The
+    server skips the read for `seen=0` (`server/routes/tasks.ts:256-257`,
+    test `server/notification-read.e2e.test.ts:43-48`).
+  - Source: `src/state/read-visible.ts:33-41`, `:67-75`, `:123`, `:155`
+    (at `238f2c67e`).
+- **P905 (choice, no step: "Gaps that have no step" of
+  [`README.md`](README.md); the step of P314 if the author builds it). Phone
+  push.** The reference wakes a closed phone app for 4 kinds (`approval`,
+  `question`, `sign-in`, `done`) through a hosted relay (Apple push, and
+  Firebase on Android). It is on by default, with `features.phonePush` and
+  `OMB_PHONE_PUSH` as the kill switch for an operator. After v0.1.186 it
+  sends the push of a bot on its own Android channel when the phone lists
+  that bot. We have no phone app and no relay. The author chooses:
+  - a. No phone push now. Record it as a gap with no step. The notification
+    policy of P315 keeps a kind list that a later push can read.
+  - b. A later step after the step of P314: a module in `bot-core` that
+    offers each notification to the paired phones, with the limits of the
+    reference (one push for each phone, kind and conversation in 10 s; 60
+    an hour, `done` at most 40; nothing older than 10 minutes; no body,
+    only the bot name as the title). The flag and its variable use the one
+    parser of P556.
+  - Why: the reference has a full path with a hosted relay, and our plan
+    has no step and no phone app. The research file read it for the first
+    time in this update.
+  - Source: `packages/phone-protocol/src/phone-push.ts:41-42`;
+    `server/phone-push.ts:51-65`, `:78-82`, `:450`, `:487-490`;
+    `server/index.ts:4692`; `cloudflare/control-plane/src/push.ts:202-206`
+    (at `238f2c67e`). The document still says "Android does not have push
+    yet" (`docs/phone-push.md:13-14`).

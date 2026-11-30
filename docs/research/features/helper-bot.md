@@ -7,8 +7,15 @@ bot whose own engine cannot write them. The record also has every other
 model call that runs outside a turn, and the "helper models" of the
 `decide` and `extract` tools.
 
-- Reference: the reference project at commit `42f86aefd` (2026-11-27). It
-  includes the release v0.1.184. Each path below is relative to its clone.
+- Reference: two commits of the reference project. Each path below is
+  relative to its clone.
+  - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
+    `238f2c67e` (v0.1.187)" and each statement that a change corrects. This
+    commit is the version commit of v0.1.187, which has no tag and no
+    release. The newest release is v0.1.186 (tag `70eb44c1a`). One reader
+    read the changes from `42f86aefd` to `238f2c67e` with `git show`.
+  - `42f86aefd` (2026-11-27): all the other parts. It includes the release
+    v0.1.184. Each other line number is at this commit.
 - Rows of [`reference-features.md`](../reference-features.md): "The default
   helper bot: each installation has one, and it cannot be deleted" and "The
   helper model: one model for background calls, with a switch for each bot".
@@ -78,7 +85,7 @@ place or person without one is given one once. It can be renamed and
 recoloured, hidden from the sidebar, never deleted."
 (`packages/phone-protocol/src/default-bot.ts:4-5`). Its prompt tells it to
 know the app, to answer "how do I" questions, and to set up bots, apps and
-routines (`server/system-prompt.ts:81-87`). It also owns the routine "Keep
+routines (`server/system-prompt.ts:81-87`, `:81-90` at `238f2c67e`). It also owns the routine "Keep
 an eye on my day" and the daily brief (`server/host/proactive-owner.ts:1-3`).
 
 The helper bot is a normal bot record with a **mark**: the field
@@ -115,12 +122,116 @@ Other terms:
   usage ledger (`server/usage-ledger.ts:1`).
 - **Slot:** one of the places in the shared queue of background calls. At
   most 3 calls run at the same time across all bots
-  (`server/job-slots.ts:87-89`).
+  (`server/job-slots.ts:92-94` at `238f2c67e`).
 - **Quick model, light model, small model:** a cheaper model of the same
   engine. The reference uses each name for one case (section 3.16).
 - **Ledger file of the helper bot:** `default-bot.json` in the data folder.
   It records each place and member that had a helper bot, so that a deleted
   one is never made again (`server/default-bot.ts:11-13`).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `42f86aefd` to `238f2c67e`, the commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. "Tag" says if
+the commit is in the release v0.1.186
+(`git merge-base --is-ancestor <commit> 70eb44c1a`). Each commit of the
+table came after the tag, so none is in a release yet.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A waiter of the background queue also leaves the queue when its `onWait` callback throws. The waiter is removed and its call is rejected, so the queue stays usable. Each line of `server/job-slots.ts` after line 62 moved by 5 | `d78209fe6` | after v0.1.186 | `server/job-slots.ts:63-68`; test `server/job-slots.test.ts` (the new `it.each` at the top) | 1, 3.11, 4 (two rows), 8 (T2), and the line numbers of section 2 |
+| The prompt paragraph of the helper bot gets an app map for skill questions. Only a bot with the mark gets it | `e428b1023`, `34a6d3105` | after v0.1.186 | `server/system-prompt.ts:83-87` | 3.5 |
+| A save that ends with the decide and extract models switched on lifts `provider: "off"`, unless the save names a provider | `24879c660` | after v0.1.186 | `server/decider/index.ts:134-136`, `:155-157`, `:163` | 3.17 |
+| A Chief of Staff may change the setup of a bot shared with other people in a department that it is in charge of. This new rule never takes a bot with the mark | `4a6da7d49` | after v0.1.186 | `server/peer-roster.ts:85-89` | none (see the text below) |
+| The tip label of the helper key card moved. The text is the same | `a7d80a56c` | after v0.1.186 | `server/records-block.ts:86-87` | 3.17 (a line number) |
+
+The reader checked these commits and found no change to this feature. A
+`git diff --stat 42f86aefd 238f2c67e` over the core files of the feature
+shows changes only in `server/decider/index.ts` and
+`server/system-prompt.ts`. The core files of that diff are these:
+
+- `side-jobs.ts`, `default-bot.ts`, `chief-level.ts`, `helper-followup.ts`
+  and `chief-of-staff.ts`.
+- The title files, memory upkeep, skill review, setup suggestions,
+  compaction, the suggested reply and the quick model.
+- The one-shot drivers, `contracts.ts` and `usage-ledger.ts`.
+- The extractor, the helper tools and their card.
+- `store.ts`, `cloud-send-kinds.ts`, `bot-patch.ts` and the tool profile.
+- The UI files of section 5.
+
+The other commits of the range:
+
+- `c2c82f1d8`, `3ce9cc7bf`, `e13241a68`, `d781994b3`: `server/drivers/claude.ts`
+  outside the one-shot call. `generateText` is still at `:1939`.
+- `645566fe8`: `server/drivers/acp/core.ts`. `generateMemoryText` is still
+  at `:1431` and `:1484`.
+- `c47a9d772`, `d184bc6f9`, `16eabc3ac`, `e910fe3eb`, `35f3b0755`:
+  `server/runtime-coordinator.ts`. The status reply call moved to
+  `:691-693`, with no change of behaviour.
+- `6b7ca34a3`, `1b5e01402`, `718d02334`, `893932678`, `378cc5d8f`,
+  `49bf2560c`, `b01e838f0`, `ba5a437fd`: routes, catalog and goldens of other
+  features. The tools of the helper bot are still last
+  (`server/drivers/agents-catalog.ts:913`).
+- `0029b25d8`, `e975031fd`, `7852a1ef5`, `5943a84af`, `7101f691a`: UI
+  files of other features. The mention list still leaves out a hidden
+  helper bot (`src/components/Composer.tsx:364`).
+- `2c0fccb6b`, `2488c9b9f`, `a023cb81d`: the settings tool. See
+  [`app-settings.md`](app-settings.md).
+- `c92fe0490`, `d04ff348b`, `fd927a612`, `e7d2fa536`, `ad1765ff2`,
+  `3d4aa2d60`, `999227133`, `41d5e8626`, `1eeba78a5`, `2cf09aa76`,
+  `70b62c8c4`, `ed020447b`, `ef128bc16`, `c0e06e60e`, `197d6e589`,
+  `99ba60a52`, `a957f83cc`, `88c29487a`, `a15f6ab26`, `8e2e3223c`,
+  `e1cc6a290`, `0695b1fd8`, `e6eca8ac1`, `c3227876e`: other features. A
+  search of the `server/index.ts` changes of the whole range for
+  `sideJobs`, `helperSelection`, `generateThreadTitle`, `defaultBot`,
+  `ensureDefaultBot`, `backgroundTextSlots`, `usageCapGate.assertTurn`,
+  `decider`, `extractor`, `helperModel`, `proactiveOwner` and
+  `memberDefaultBot` finds none.
+
+**The queue and a failed `onWait`** (`d78209fe6`). `onWait` runs once when
+a job must wait for a slot. Before, a throw of `onWait` rejected the call
+but left its entry in the queue. The next job that ended gave its slot to
+that entry, and no job used the slot, so the queue had one slot less. This
+is read from the code at `42f86aefd` (`server/job-slots.ts:25-30`, `:63`).
+Now:
+
+1. The waiter goes into the queue (`server/job-slots.ts:51-52`).
+2. `onWait` runs in a `try` (`:63-64`).
+3. A throw removes the waiter and its abort listener with `unwait`, and
+   rejects the call with that error (`:65-68`).
+
+A waiter with no signal and an `onWait` that does not throw still waits
+with no limit. The lines after 62 moved by 5: `run` is at `:72-79`,
+`slotLimit` at `:86-90` and `backgroundTextSlots` (3 slots) at `:92-94`.
+
+**The app map in the prompt** (`e428b1023`). `botPersona` adds
+`MAUSBOT_APP_MAP` after the persona paragraph for a bot with the mark
+(`server/system-prompt.ts:84`, `:86-90`). The text is: "For skill
+questions: each bot's skills, and the shared Skills library every bot can
+be assigned from, live in that bot's settings under Skills — imports are
+local and arrive switched off until reviewed there." The comment says that
+without it the bot searched the app's bundles for UI text to answer a "how
+do I" question (`:83`). The commit message names 518 seconds and 37 tool
+calls for a one-line skills question. The sentence is in the persona, so it
+stays in the stable half of the prompt.
+
+**"off" for the decide and extract models** (`24879c660`). `helpersOn` is
+off while `provider === "off"` (`server/decider/accounts.ts:76-79`). Only
+the `ai.routing` entry of the settings tool can save `"off"`. Settings has
+no control for it. Before this commit, the Settings switch and a new key
+left `"off"` in place, so the models stayed off. Now `deciderSavePatch`
+clears `provider` when the save ends with `enabled === true` and the patch
+names no provider (`server/decider/index.ts:163`). A saved key sets
+`enabled` to true unless the save says `false` (`:155-157`), so a new key
+also clears `"off"`. A save with `enabled: false`, or a change of the jobs
+only, keeps `"off"`.
+
+**A Chief and the helper bot** (`4a6da7d49`). `canManageSetup` lets a
+Chief of Staff change the profile, model and skills of a bot that is
+shared with other people. The bot must be in a department of the Chief
+(`server/peer-roster.ts:85-89`). The new branch refuses a target with
+`defaultBot` (`:87`). The older rule `canManage` still decides first
+(`:86`). So a helper bot gains no new path for a change by a Chief.
 
 ## 2. Files read completely
 
@@ -145,7 +256,7 @@ that the group read only in parts, with the parts named in its report.
 | `server/host/member-own-bot.ts` | 53 |
 | `server/routes/bot-lifecycle.ts` | 68 |
 | `server/side-jobs.ts` | 331 |
-| `server/job-slots.ts` | 92 |
+| `server/job-slots.ts` | 92 (97 at `238f2c67e`) |
 | `server/routes/suggested-reply.ts` | 79 |
 | `server/suggested-reply/light-model.ts` | 60 |
 | `server/thread-title-generate.ts` | 46 |
@@ -244,7 +355,7 @@ Ranges: `src/components/Sidebar.tsx` (1,654) 440-450, 1085-1100;
 | `server/new-bot-defaults.test.ts` | 96 |
 | `src/lib/bot-duplicate.ts` | 44 |
 | `src/lib/bot-duplicate.test.ts` | 58 |
-| `server/job-slots.ts` | 92 |
+| `server/job-slots.ts` | 92 (97 at `238f2c67e`) |
 | `server/settled-file.ts` | 31 |
 
 Ranges: `server/config.ts` (1,227) 1-40, 395-425, 540-568, 690-775,
@@ -269,7 +380,7 @@ Ranges: `server/config.ts` (1,227) 1-40, 395-425, 540-568, 690-775,
 | `server/drivers/acp/background-text.test.ts` | 265 |
 | `server/saved-steps/dispatch.ts` | 303 |
 | `server/drivers/claude-background.ts` | 42 |
-| `server/job-slots.ts` | 92 |
+| `server/job-slots.ts` | 92 (97 at `238f2c67e`) |
 
 Ranges: `server/contracts.ts` 590-702; `server/drivers/claude.ts` (1,954)
 650-680, 1765-1860, 1925-1954; `server/drivers/codex.ts` (1,577) 270-320,
@@ -291,7 +402,7 @@ Ranges: `server/contracts.ts` 590-702; `server/drivers/claude.ts` (1,954)
 | `server/side-jobs.ts` | 331 |
 | `server/suggested-reply/light-model.ts` | 60 |
 | `shared/suggested-reply.ts` | 79 |
-| `server/job-slots.ts` | 92 |
+| `server/job-slots.ts` | 92 (97 at `238f2c67e`) |
 | `server/runtime/status-reply.ts` | 41 |
 | `shared/skill-burger/summary.ts` | 30 |
 | `shared/skill-burger/decisions.ts` | 81 |
@@ -321,7 +432,7 @@ Ranges: `server/memory-upkeep.ts` (976) 1-60, 215-260, 340-360, 440-470,
 | `server/testing/title-call.ts` | 6 |
 | `server/saved-steps/saved-steps.ts` | 139 |
 | `server/step-summary.ts` | 276 |
-| `server/job-slots.ts` | 92 |
+| `server/job-slots.ts` | 92 (97 at `238f2c67e`) |
 | `server/engine-check.ts` | 65 |
 
 Ranges: `server/index.ts` 3845, 5130-5215, 6953-6975, 7375-7405,
@@ -402,11 +513,11 @@ agrees with the reports.
 | The store refuses to delete a helper bot | `server/store.ts:1415-1419` |
 | The route refuses to delete a helper bot | `server/index.ts:8887` |
 | A new place's first bot is the helper bot and the Chief | `server/store.ts:2249-2253` |
-| The persona paragraph | `server/system-prompt.ts:81-87` |
+| The persona paragraph | `server/system-prompt.ts:81-87` (`:81-90` at `238f2c67e`) |
 | The Chief level and the two tool switches | `server/chief-level.ts:17-37` |
 | A title gets only a signal, no usage callback | `server/thread-title-generate.ts:20-45` |
 | The title gate has no usage-cap check | `server/index.ts:7381-7393` |
-| 3 background slots across all bots | `server/job-slots.ts:87-89` |
+| 3 background slots across all bots | `server/job-slots.ts:87-89` (`:92-94` at `238f2c67e`) |
 | Representative and skill-burger pass only `timeoutMs` | `server/index.ts:2762`, `:11922` |
 | Claude books usage before it checks `is_error` | `server/drivers/claude.ts:1832-1839` |
 | Codex books usage only when no error | `server/drivers/codex-background-text.ts:168-176` |
@@ -601,14 +712,19 @@ The one path that deletes a marked bot: a member leaves a Team Cloud.
 Prompt:
 
 1. `botPersona` adds one paragraph when the bot has the mark
-   (`server/system-prompt.ts:83-87`): "You are also this person's
+   (`server/system-prompt.ts:83-87`, `:86-90` at `238f2c67e`): "You are also this person's
    <HELPER>, their helper for everything in <PRODUCT>. You know the app:
    answer "how do I…" questions with the plain steps in the app. Help them
    set up new bots, apps and routines, and do it yourself with your tools
    when they ask. Asked what is going on, give a short overview of their
    bots, their routines and anything waiting on them. Asked what you can
    do, say so in two or three short sentences and offer a few example
-   asks." (`:81`).
+   asks." (`:81`). A bot with the mark also gets one sentence for skill
+   questions: "For skill questions: each bot's skills, and the shared Skills
+   library every bot can be assigned from, live in that bot's settings under
+   Skills — imports are local and arrive switched off until reviewed
+   there." (`server/system-prompt.ts:84`, `:86-90` at `238f2c67e`, changed in
+   v0.1.187).
 2. A helper bot with the powers of a Chief that is not the Chief gets one
    more line (`server/chief-of-staff.ts:77-91`). The place's helper bot is
    told that team incidents stay with the Chief, and that "Keeping an eye
@@ -822,7 +938,7 @@ check the engine kind. It checks the call.
 
 1. `backgroundTextSlots` lets at most 3 calls run at the same time, for
    all bots together. `OMB_BACKGROUND_TEXT_MAX` sets a value from 1 to 64
-   (`server/job-slots.ts:82-89`).
+   (`server/job-slots.ts:86-94` at `238f2c67e`).
 2. `compaction`, `representative` and `status-reply` never wait in the
    queue: a turn or a person waits on them (`server/side-jobs.ts:108-109`).
 3. `setup-suggestions`, `skill-burger` and `suggested-reply` are
@@ -831,11 +947,14 @@ check the engine kind. It checks the call.
    `server/job-slots.ts:51-52`). Thread titles are interactive too
    (`server/thread-title-generate.ts:44`).
 4. A waiting job leaves the queue only when its signal aborts
-   (`server/job-slots.ts:47-53`). A job with no signal waits with no limit.
+   (`server/job-slots.ts:47-53`), or when its `onWait` callback throws
+   (`:63-68` at `238f2c67e`, changed in v0.1.187). A job with no signal
+   waits with no limit.
 5. An urgent job starts over the limit. The queue polls `urgent()` each
    250 ms (`:54-62`). Only the warm summary uses it
    (`server/host/warm-summary-host.ts:204`).
-6. A slot is held until the job's promise settles (`server/job-slots.ts:67-74`).
+6. A slot is held until the job's promise settles (`server/job-slots.ts:72-79`
+   at `238f2c67e`).
    The queue has no timer of its own.
 7. The spend check of a side job runs inside the slot, after the wait
    (`server/side-jobs.ts:288-294`, `:169`).
@@ -1071,14 +1190,19 @@ These are the second meaning of "helper".
 5. **The switch.** `helpersOn`: off with `provider: "off"`. The included
    relay is on unless `enabled === false`. An own key is on only with
    `enabled === true` (`server/decider/accounts.ts:76-79`). Saving a key
-   switches them on (`server/decider/index.ts:134-135`).
+   switches them on (`server/decider/index.ts:134-135`). A save that ends
+   with `enabled === true` and names no provider also clears
+   `provider: "off"` (`server/decider/index.ts:155-157`, `:163` at
+   `238f2c67e`, changed in v0.1.187). Only the settings tool can save
+   `"off"`: Settings has no control for it.
 6. **Keys.** In `config.json` under `decider`, "write-only like every
    credential" (`server/decider/config.ts:14-26`). Settings gets only
    booleans back (`server/extractor/index.ts:134-144`). The engine's
    OpenRouter key goes only to OpenRouter's own address
    (`server/decider/accounts.ts:21-25`).
 7. **Cost.** Nothing books these calls in the usage ledger. The decider
-   writes a log row with `inputTokens` (`server/decider/index.ts:321-338`).
+   writes a log row with `inputTokens` (`server/decider/index.ts:321-338`,
+   `:323-340` at `238f2c67e`).
    The extractor writes no log row (`server/index.ts:785`). The decider
    imports only `monthKey` from the ledger (`server/decider/log.ts:7`).
 8. **Inbox triage.** For each new email, `extract` 6 s and `decide` 4 s,
@@ -1093,7 +1217,7 @@ These are the second meaning of "helper".
    now" is kept in `helper-suggestion.json` (0o600). Only an owner or admin
    can answer (`:60-92`). Never on a Cloud (`:69`). When a bot later reads
    the card, it is labelled as a genuine tip of the app
-   (`server/records-block.ts:47-48`).
+   (`server/records-block.ts:47-48`, `:86-87` at `238f2c67e`).
 
 ### 3.18 What this file adds to the files that are done
 
@@ -1158,7 +1282,7 @@ These are the second meaning of "helper".
 |---|---|---|
 | `helper.instanceId`, `helper.model` | the helper engine and model | `server/side-jobs.ts:17-40` |
 | `OMB_HELPER_INSTANCE`, `OMB_HELPER_MODEL` | win over the file. Empty instance turns the helper off | `:32-40` |
-| `OMB_BACKGROUND_TEXT_MAX` | slots, 1 to 64, default 3 | `server/job-slots.ts:82-89` |
+| `OMB_BACKGROUND_TEXT_MAX` | slots, 1 to 64, default 3 | `server/job-slots.ts:86-94` at `238f2c67e` |
 | `features.smartSetupChoices` | model-written setup choices, on by default | `docs/feature-flags.md:53` |
 | `features.suggestedReplies` | suggested replies, on by default | `server/index.ts:11624` |
 | `features.skillReview` | automatic skill review, off by default | `docs/feature-flags.md:47` |
@@ -1168,7 +1292,7 @@ These are the second meaning of "helper".
 
 | Limit | Value | Source |
 |---|---|---|
-| Background slots | 3 | `server/job-slots.ts:89` |
+| Background slots | 3 | `server/job-slots.ts:94` at `238f2c67e` |
 | Compaction summary | 20 s, 60,000 bytes in | `server/compaction-summary.ts:39`, `:65` |
 | Memory call, dream | 60 s, 180 s | `server/memory-upkeep.ts:27-29` |
 | Skill review | 3 min | `server/skill-review.ts:17` |
@@ -1305,7 +1429,7 @@ buttons (`:16`, `:39-40`).
 | The mark, the hide flag, the welcome flag | `packages/phone-protocol/src/default-bot.ts` | `bot-protocol`, the bot type (later) | nothing. `bot-protocol` has ids, messages and events only (`crates/bot-protocol/src/lib.rs`) |
 | Make once, adopt, the ledger | `server/default-bot.ts` | `bot-core`, a `helper_bot` module over the store | nothing |
 | Refusals of delete and archive | `server/default-bot.ts:20-31`, `server/store.ts:1415-1419` | `bot-core`, the store, as a typed refusal | nothing |
-| Prompt paragraph and tool switches | `server/system-prompt.ts:81-87`, `server/chief-level.ts` | `bot-core` builds the prompt from stored data. `bot-engine` lists the tools (step 12) | nothing |
+| Prompt paragraph and tool switches | `server/system-prompt.ts:81-87` (`:81-90` at `238f2c67e`), `server/chief-level.ts` | `bot-core` builds the prompt from stored data. `bot-engine` lists the tools (step 12) | nothing |
 | Welcome card, intro, menu | `src/components/MausBotWelcome.tsx`, `HelperIntro.tsx`, `SimpleHelperIntro.tsx`, `DefaultBotControls.tsx` | `bot-desktop` | nothing |
 | The resolver of side jobs | `server/side-jobs.ts` | `bot-core`, a `background` module that asks a trait object for a one-shot call (P209) | nothing |
 | One-shot call of an engine | `server/contracts.ts:600-668` and each driver | `bot-engine`, a capability of the `Driver` trait | the `Driver` trait is not typed yet (`crates/bot-engine/src/lib.rs` has one line) |
@@ -1379,8 +1503,8 @@ The proposals are in order of importance.
     blocks the others" (v0.1.114, v0.1.177).
   - Why: better than the reference. It extends P209 (the timer starts
     after the slot) and P254 (each wait has a limit) to all callers.
-  - Source: `server/index.ts:2762`, `:11922`; `server/job-slots.ts:47-74`,
-    `:87-89`; `server/drivers/openai-chat.ts:257-272`, `:981`;
+  - Source: `server/index.ts:2762`, `:11922`; `server/job-slots.ts:47-79`,
+    `:92-94` (both at `238f2c67e`); `server/drivers/openai-chat.ts:257-272`, `:981`;
     `server/thread-title-generate.ts:12-13`, `:24-30`.
 
 - **T3 (plan, new step after 15, `bot-core` and `bot-desktop`). A step for
@@ -1464,13 +1588,15 @@ The proposals are in order of importance.
   trigger "helper models".
   - **Problem in the reference:** No code books these calls. The decider
     keeps only `inputTokens` in its own log, and the extractor keeps
-    nothing (`server/decider/index.ts:321-338`, `server/index.ts:785`).
+    nothing (`server/decider/index.ts:321-338`, `:323-340` at `238f2c67e`;
+    `server/index.ts:785`).
     Paid OpenRouter and Gemini calls do not show in usage or budgets. The
     release problem: "Usage and cost numbers corrected" (v0.1.90,
     v0.1.178).
   - Why: better than the reference. It is later, because the plan has no
     decide or extract tools.
-  - Source: `server/decider/index.ts:321-338`; `server/decider/log.ts:7`;
+  - Source: `server/decider/index.ts:321-338` (`:323-340` at `238f2c67e`);
+    `server/decider/log.ts:7`;
     `server/extractor/index.ts:1-4`.
 
 ### New facts for open proposals
