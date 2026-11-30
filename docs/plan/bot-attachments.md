@@ -352,3 +352,100 @@ at `e1cc6a290`.
     `src/components/AttachmentPreview.tsx:447-448`, `:513`, `:568`,
     `:591-592`; tests `src/components/preview-zoom.test.ts`,
     `src/components/AttachmentPreview.test.ts:375`.
+
+## New proposals from the update to `238f2c67e` (v0.1.187)
+
+The main session gives these proposals their P-numbers. Line numbers are at
+`238f2c67e`. The research is in the section "Changes up to `238f2c67e`
+(v0.1.187)" of
+[`../research/features/bot-attachments.md`](../research/features/bot-attachments.md).
+
+- **P915 (plan, step 7, refines P310 and P770). A PDF opens in a preview.**
+  Follow the reference of after v0.1.186: a click on the name of a PDF, in
+  a chip or in a link of a reply, opens a preview beside the chat, or in a
+  dialog on a narrow window. The preview shows a blob with the fixed type
+  `application/pdf`, so a page named `.pdf` never runs on the origin of
+  the window. Where the web view has no PDF viewer
+  (`navigator.pdfViewerEnabled === false`), the name saves a copy. The
+  chip keeps its Download button.
+  - Better than the reference: stream the file to the viewer, and give a
+    Download button in the "too large" error.
+  - **Problem in the reference:** the preview reads the whole PDF into
+    memory, up to 25 MB (`src/components/HtmlFilePreview.tsx:154`). Over
+    25 MB the person gets "Preview is limited to 25 MB." with a Retry that
+    can never work (`:198`, `src/locales/en.json:1089`). The click on the
+    name no longer saves the file, so the person must find the small
+    Download icon beside it (`src/components/AttachmentPreview.tsx:909`).
+    The release problem: "Memory and the number of processes" of section 5
+    of `docs/research/changelog.md` (5 of 6 periods). With P306 (one read
+    path), our shell can give the viewer a URL of the custom protocol, with
+    no copy in memory.
+  - Open point for D10 (Tauri): the web view of each system decides
+    `pdfViewerEnabled`. Not verified for WebKitGTK on Linux.
+  - Source: `src/components/HtmlFilePreview.tsx:29-35`, `:76`, `:152-154`,
+    `:233-257`; `src/lib/file-preview.ts:11`; tests
+    `src/components/HtmlFilePreview.test.ts:79-100`,
+    `src/components/HtmlFilePreview.dom.test.ts:61-90`.
+- **P916 (plan, step 7, with P768). A PDF link outside the workspace opens
+  the preview.** Follow the reference: on the desktop app, a link in a
+  reply to a PDF outside the workspace opens the preview, which shows the
+  outside notice with its own "Show in folder" button. Before, the click
+  showed the file in its folder. Follows the reference.
+  - Source: `src/components/ChatMarkdown.tsx:369-371`, `:378-382`;
+    `src/components/OutsideWorkspacePreview.tsx:59`, `:85`.
+- **P917 (plan, step 14, refines P307). Pictures of a hand-off reach a room
+  turn too.** Follow the reference: up to 5 passed pictures, 20 MB
+  together, go to the receiver as native images, in a direct turn and in a
+  room turn. The capability flag `nativeImageInput` of the driver gates
+  them, not the name of the driver (AGENTS.md).
+  - Better than the reference: carry the images as typed data of the turn
+    (a list of attachment ids beside the text), and give an engine without
+    native images only the inbox path lines.
+  - **Problem in the reference:** the images ride as tags in the text. A tag
+    becomes an image only when it stands on its own line, so the text
+    layout decides the delivery. One missing blank line in the turn note
+    lost the images of a room hand-off (`server/index.ts:9975`;
+    `server/turn-images.ts:66-83`; test `server/turn-images.test.ts:72-80`).
+    An engine with no native images gets the raw tag
+    `<attached-image path="<store path>" ...>`, with the path of the store
+    and not of the inbox copy (`server/turn-images.ts:185`; test
+    `server/handoff-files.e2e.test.ts:173`). The release problem: "The same
+    work done or delivered two times, or lost" of section 5 of
+    `docs/research/changelog.md`, with "a hand-off whose file went missing
+    is still delivered" (v0.1.178).
+  - Source: `server/host/handoff-files.ts:38-40`, `:305-311`, `:327`;
+    `server/turn-images.ts:184-186`; `server/index.ts:9610`, `:9977-9978`.
+- **P918 (plan, step 7, the composer). A command keeps the files of the
+  draft.** Follow the reference: a composer command that acts on the
+  conversation and sends no message (`/compact`, `/context`) clears only
+  the text, and the files of the draft stay for the next message.
+  - Better than the reference: when a command clears the files of the draft
+    (`/archive`, `/delete`), the runtime also removes their uploads.
+  - **Problem in the reference:** `/archive` and `/delete` drop the files of
+    the draft from the composer, but send no
+    `DELETE /api/attachments/<name>` (`src/components/Composer.tsx:313`).
+    Only the remove button of one chip sends it
+    (`src/lib/composer-attachments.ts:724-729`). The stored files then stay
+    until a Clear in Settings, because the start-up sweep never removes a
+    stored file. This was already so at `e1cc6a290`. The release problem:
+    none. This is a judgment call.
+  - Source: `src/components/use-composer-thread-command.tsx:51-66`;
+    `src/components/Composer.tsx:312-313`, `:581-582`.
+- **P919 (plan, no step yet: the Local VM is not in `docs/plan/README.md`).
+  A turn waits for its computer.** Follow the reference: a scheduled turn
+  on the Local VM waits for the desktop of a container that runs, every
+  2 s, for at most 90 s. A stopped turn ends the wait. A desktop that can
+  never be probed ends it at once.
+  - Better than the reference: one wait for every source of a turn, with a
+    typed refusal when the time runs out.
+  - **Problem in the reference:** only a turn whose source is `schedule`
+    waits (`server/index.ts:7897`). A chat, manual, webhook or room turn
+    still fails at once with "the Local VM is not ready", so `vm_exec` and
+    `attach_file` from the VM fail for it (`server/index.ts:11505`). The
+    release problem: none. This is a judgment call.
+  - Source: `server/local-vm-availability.ts:3-25`;
+    `server/index.ts:7894-7902`, `:11503-11505`; test
+    `server/group-local-vm.e2e.test.ts:235-300`.
+
+The most important: P917, because it is the step 14 path of every hand-off
+with pictures, and then P915.

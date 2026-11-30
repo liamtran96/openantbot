@@ -412,3 +412,81 @@ Each fact goes to the plan file of its proposal when the author decides it.
    files of a folder page need a custom scheme or stay out.
 6. **D19 (P659, P405):** no change to the rule. Our feature page for chat
    apps says what the code does, not what the spec of the reference says.
+
+## New proposals from the update to `238f2c67e` (v0.1.187)
+
+The main session gives these proposals their P-numbers. Line numbers are at
+`238f2c67e`. The research is in the section "Changes up to `238f2c67e`
+(v0.1.187)" of
+[`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
+
+### P920 (plan, the new step of P644, `bot-desktop`, with P647). The page card of a chat is used in place.
+
+- **What:** follow the reference of after v0.1.186.
+  1. In a chat, the preview of the card takes no click and no key only
+     while the settling cover is on it.
+  2. After that, the person uses the page in the card.
+  3. One footer button, "Open page" or "Close page", opens and closes the
+     page in the pane beside the chat. It shows only when the chat has a
+     page pane, a document is there and Point is off.
+  4. In a room, the card stays view-only: the preview stays `inert`, and
+     one button over the whole card opens the page.
+- **Note for P647:** "view-only in a room" now has a fifth layer in the
+  window, the `inert` preview and the whole-card opener
+  (`AppMessage.tsx:294`, `:363-367`). P647 lists four layers.
+- **Note:** a page in the card can now get engagement from a click, so it
+  can fill the message box as a draft and offer the citation button
+  (`AppMessage.tsx:205-210`, `:394-401`). The draft rule of P647 covers
+  this. Not verified by a test of the reference.
+- **Reason:** follows the reference. No release problem.
+- **Source:** `src/components/app/AppMessage.tsx:128`, `:293-294`,
+  `:361-367`; `src/components/app/AppChrome.tsx:83`, `:110-117`;
+  `src/locales/en.json:8277-8278`; test
+  `src/components/app/AppMessage.compact.test.ts:64-95`.
+
+### P921 (plan, step 16, `bot-engine`, with P650 to P652). One MCP request function never cancels `initialize`.
+
+- **What:** each MCP client of ours (the stdio and the remote connection,
+  for tools and for MCP applications) uses one request function. It sends
+  `notifications/cancelled` on Stop, on a timeout and on close, for each
+  method except `initialize`. It sends no cancel for a request whose write
+  failed or was not tried.
+- **Problem in the reference:** the rule is in each client, and one client
+  still breaks it. Since `0888baa43`, the chat runtime client and the
+  remote client never cancel `initialize`
+  (`server/drivers/chat-mcp-tools.ts:287-291`; `server/mcp-http.ts:264`).
+  The stdio connection of an MCP application still sends the cancel for
+  an `initialize` that stops (`server/mcp-app-connections.ts:108-113`).
+  The comment of the reference says: "MCP cancellation excludes
+  initialize, including when its wait times out or the transport closes"
+  (`server/drivers/chat-mcp-tools.ts:288`).
+  The release problem: none. This is a judgment call.
+- **Reason:** one place for the rule, so a new client cannot break it.
+- **Source:** `server/drivers/chat-mcp-tools.ts:287-294`;
+  `server/mcp-http.ts:262-266`; `server/mcp-app-connections.ts:106-114`,
+  `:151-163`; tests `server/drivers/chat-mcp-tools.test.ts:778-822`,
+  `server/mcp-http.test.ts:13-33`.
+
+### P922 (plan, a window step after step 1, `bot-desktop`, refines P656). A PDF preview, and a hint for Start fresh.
+
+- **What:** follow the reference of after v0.1.186. Add two points to
+  P656:
+  1. The file previews get a PDF preview. A blob with the fixed type
+     `application/pdf` shows in a frame with no `sandbox`, at most 25 MiB.
+     The HTML preview keeps `sandbox=""`. The HTML and PDF previews share
+     one loader and one status view. The rules and the "Problem in the
+     reference" are in P920 of
+     [`bot-attachments.md`](bot-attachments.md).
+  2. The Start fresh item of the more menu shows its shortcut hint.
+     Cmd+Shift+K on a Mac, Ctrl+Shift+K elsewhere. The reference chose K
+     because Electron 43 uses Cmd+Shift+R for a force reload. Our window
+     is Tauri (D10), so the key must be checked against the web view of
+     each system.
+- **Reason:** follows the reference. No release problem.
+- **Source:** `src/components/HtmlFilePreview.tsx:29-35`, `:152-154`,
+  `:156-201`, `:230`, `:255`; `src/components/TableFilePreview.tsx:11-42`;
+  `src/lib/start-fresh.ts:4-8`; `src/lib/keyboard-shortcuts.ts:99-104`;
+  `src/components/ChatMoreMenu.tsx:137`.
+
+The most important: P920, because it changes the click model of every page
+card and adds a layer to the room rule of P647.
