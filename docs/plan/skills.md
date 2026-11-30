@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/skills.md`](../research/features/skills.md)
-(batch 8, reference commit `83d18e3af`). The steps, the pull requests and the
+(batch 8, reference commit `83d18e3af`; updated on 2026-11-29 to commit
+`238f2c67e`, the version commit of v0.1.187). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -275,3 +276,93 @@ the reference project.
 - `docs/research/changelog.md` stops at v0.1.180. The note of v0.1.181
   (2026-11-25) has the item "Skills on all your bots". `MEMORY.md` asks for
   its row in section 8. This is not a proposal.
+
+## New proposals from the update to `238f2c67e` (v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`238f2c67e` (v0.1.187)". It covers the commits from `83d18e3af` to
+`238f2c67e`. Each line of the reference here is at `238f2c67e`. The room
+rule (P854) is in v0.1.186. The other commits are in no release yet
+(v0.1.187 has no tag). The main session gives these proposals their
+P-numbers.
+
+- **P852 (plan, step 10, and P428 in "Gaps that have no step" of `docs/plan/README.md`, `bot-core`, new facts for P436). A Chief
+  turns the skills of several teammates on or off in one call.** Follows
+  the reference for the rule. The tool `skill_manage` gets the action
+  `teammates` with 1 to 40 changes `{ bot_id, skill_name, on }`, only for a
+  Chief. Each change passes the rules of a bot's own switch and the rule of
+  who a Chief manages (`server/host/teammate-skills-host.ts:90-117`;
+  `server/index.ts:9063-9070`; `server/peer-roster.ts:85-89`). In a room a
+  card always waits (`teammate-skills-host.ts:149-150`). Undo is refused
+  when a listed skill changed since, or when the Chief no longer manages a
+  listed bot (`:215-238`). When the switch state of a skill is in our
+  SQLite store (P430), our port writes all the switches, the receipt and
+  their event in one transaction, so "all or none" needs no steps that
+  turn back.
+  - **Problem in the reference:** the reference turns each skill in turn,
+    and when one fails it turns back the ones before. When a turn-back
+    fails too, some teammates stay changed and the error names them
+    (`teammate-skills-host.ts:74-87`). A crash between two steps leaves
+    some skills changed with the record on disk and no receipt card
+    (`:155-162`). Inferred from the code, not tested. The release problem:
+    "State lost at a restart or a crash" (v0.1.24, v0.1.74).
+  - New fact for P436: this is the first skill tool of the reference that
+    only a Chief has (`server/drivers/agents-catalog.ts:901-907`). The
+    all-bots path still has no Chief check.
+- **P853 (plan, P428 in "Gaps that have no step" of `docs/plan/README.md`, its later part, `bot-core`, `bot-desktop`, with P631).
+  The person removes a skill from this computer from one bot.** Follows
+  the reference. One row for each bot and name in our store says that the
+  skill is removed from that bot. The bot's index, its list and its native
+  copy then leave the skill out. Turning the skill on again deletes the
+  row. The copy for every bot is deleted only when the folder that it came
+  from exists on this computer and has no `SKILL.md` any more. The source
+  files are never touched (`server/imported-skills.ts:93-123`,
+  `:471-500`; `server/routes/bot-skills.ts:129-141`; commits `c3227876e`,
+  `78b28d3a3`).
+- **P854 (plan, P428 and P286 in "Gaps that have no step" of `docs/plan/README.md`, `bot-core`). Who may write
+  skills in a room.** Follows the reference (v0.1.186). On one message of
+  a person in a room, the first answer may list and write skills once, and
+  each bot that this answer @mentions may too, once. A bot that only a
+  later answer names may not. A turn that a bot started (a team board
+  turn) gives no shares. The right is taken when the turn dispatches and
+  given back when it never ran (`server/agents-turn.ts:98-135`;
+  `server/index.ts:9599`, `:10071`, `:10294`, `:10306`, `:10381`). The
+  runtime takes the facts from stored data: the message of the person and
+  the @mentions of the stored first answer. The right goes into the record
+  of the turn's capability, not into a value in memory
+  (`server/index.ts:10782`). This one difference is a judgment call: the
+  rule of `AGENTS.md` that the runtime owns all work state asks for it, and
+  no release problem names it.
+- **P855 (plan, P428 in "Gaps that have no step" of `docs/plan/README.md`, and the window step of `/name`, `bot-protocol`,
+  `bot-desktop`). One list of reserved command names.** The names of the
+  built-in commands (`goal`, `learn`, `setup`, `burst`, `fork`, `archive`,
+  `delete`, `compact`, `context`) are one list in `bot-protocol`. The
+  server and the desktop read the same list. A skill whose name is on the
+  list is refused when a bot or the person creates or imports it.
+  - **Problem in the reference:** the server reserves four names
+    (`shared/skill-command.ts:12`). The composer reserves more: it hides a
+    skill with the name of a built-in that it shows, and runs the built-in
+    for a whole `/compact`, `/context`, `/archive` or `/delete`
+    (`src/components/Composer.tsx:349`; `src/lib/composer-commands.ts:51`;
+    commit `e975031fd`). So a skill named `compact` is in the index, but
+    the person cannot pick it in the menu, and `/compact` alone does not run
+    it. This is a judgment call: no release problem names it.
+- **P856 (new facts for P429; no step of `docs/plan/README.md` names P429, so it stays with P428 in "Gaps that have no step" of `docs/plan/README.md`). The prompt of the default bot says that an
+  import arrives switched off.** The sentence is "imports are local and
+  arrive switched off until reviewed there" (`server/system-prompt.ts:84`,
+  commit `e428b1023`). A bot's `skill_manage import` applies at once
+  (`server/index.ts:13409-13411` at `83d18e3af`). So with the reference
+  rules the bot can tell the person a wrong fact about a skill that it
+  imported. With the one rule of P429, the sentence is true for every
+  import. Our prompt text for skills comes from the same rule, not from a
+  separate sentence.
+- **P857 (plan, P308 in "Gaps that have no step" of `docs/plan/README.md`; only if a Local VM comes). Project
+  skills on a VM.** Follows the reference. A chat API bot on a VM gets the
+  block of project skills with paths in the VM and the tool to read them
+  (`server/native-skills.ts:101-134`; `server/host/skills-library.ts:321-323`;
+  commit `70b62c8c4`). Our `skills_list` lists the same skills as the
+  index.
+  - **Problem in the reference:** the bot's `skills_list` passes
+    `includeVm = false` (`server/index.ts:13394`), so it does not list the
+    project skills that the index of the same turn shows. Read from the
+    code, not tested. This is a judgment call: no release problem names it.

@@ -14,6 +14,15 @@ the reference project.
   which has no step: P576 option b adds one after step 16.
 - **State:** all open. Decide P576 first. It refines D10, and it tells if
   P581 and P583 to P588 have a step at all.
+- **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
+  commit of v0.1.187, which has no tag and no release; the newest release
+  is v0.1.186, tag `70eb44c1a`). The reference added a part of P579: a
+  `CONNECT` of the box gate ends after 20 s, and a name lookup has limits
+  on a Cloud host. It removed `/opt` and `/var/lib` from the box, which is
+  a part of the problem of P588. It repaired no other "Problem in the
+  reference" of this file. New proposals: P866 to P869, at the end of this
+  file. A line number at `238f2c67e` says so. The other line numbers are
+  at `42f86aefd`.
 - **The main finding:** the box is a sandbox for each engine process:
   `bwrap` with its own mounts, a seccomp filter, no network of its own, an
   egress gate for the public internet and a credential broker that keeps
@@ -246,3 +255,121 @@ the reference project.
   same process token as the provider keys (`server/bot-box/box.ts:206`).
   Git uses the header form of the broker, so the token is not in the files
   of git (`server/github/git-env.ts:28-40`).
+
+## Update to `238f2c67e` (v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`238f2c67e` (v0.1.187)". Each line number in this part is at `238f2c67e`.
+P866 and P867 are the most important.
+
+### Proposals
+
+- **P866 (P576 b in "Gaps that have no step" of `docs/plan/README.md`, with the box; refines P588). The box binds a
+  fixed list of system paths that a test checks, and no whole folder that
+  other services of the host use.** The list names each path and why the
+  engine needs it. The test fails when a path is added without a reason.
+  Then the box does not show the files of other services on a
+  self-hosted host.
+  - **Problem in the reference:** from v0.1.122 to v0.1.186 every box
+    bound all of `/opt` and all of `/var/lib`, read-only. Both lines came
+    with the first commit of the box, `73d1a4383` (first tag v0.1.122). The
+    commit text of `7af1a66f3` says that on a self-hosted host `/opt`
+    holds the app folders and `.env` files of other services, and that a
+    real box listed 35 app folders under `/opt` and had `/var/lib`. A
+    boxed bot "could read whatever its user could". The test now checks that
+    `/opt/other-service/.env` and `/var/lib/docker/volumes/one/_data` are
+    not visible (`server/bot-box/plan.test.ts:68-76`). The fix lists two
+    browser folders (`server/bot-box/plan.ts:211-215`, `:242`). `/etc`
+    stays whole (`plan.ts:241`). The release problem: "A secret or an
+    access right in the wrong place". v0.1.187 has no release note yet, so
+    no release names it.
+  - Our design: a const list of mounts in the plan function of
+    `bot-engine`, each with a doc comment of its reason. The property test
+    of P588 also checks that no path outside the list and outside the
+    granted folders is visible.
+- **P867 (P579 in "Gaps that have no step" of `docs/plan/README.md`, with the broker; a gate of the desktop browser has
+  no step yet). Every name lookup of a gate has a time limit on every host,
+  and it does not run on the blocking thread pool.** One resolver for the
+  process asks the name servers directly, with a limit for each family, a
+  short cache and a stale answer while the name servers are silent. The
+  hosts file is read only after "no such record".
+  - **Problem in the reference:** the reference states that `dns.lookup`
+    runs on the four-thread pool that file writes share, so a slow name
+    server holds every thread and the event log backs up behind it
+    (`server/browser/egress/names.ts:1-4`). The fix applies only when a
+    Cloud variable is set (`server/browser/egress/gate.ts:84`,
+    `server/cloud-home.ts:56-58`). A self-hosted Linux server with
+    `OMB_BOT_BOX=1`, and the browser gate of the desktop, keep `dns.lookup`
+    with no limit. The plain HTTP path and an idle tunnel of the box gate
+    have no limit (`server/bot-box/egress-gate.ts:93-101`, `:120-126`).
+    The release problem: "One slow or stuck part blocks the others"
+    (v0.1.114, v0.1.153, v0.1.177).
+  - The reference keeps the system lookup on the person's computer on
+    purpose: it follows a VPN's name servers, split DNS and the hosts file
+    (`server/browser/egress/gate.ts:82-83`). So on the desktop the option
+    is a time limit around the system lookup, on its own small pool, not a
+    direct resolver. The author decides between the two for the desktop.
+  - Our design: in Rust, `tokio::net::lookup_host` also calls
+    `getaddrinfo` on the blocking pool of `tokio`. So the gate uses an
+    async resolver (`hickory-resolver`, as `docs/comparison.md:169` maps
+    it) with `tokio::time::timeout` for each family, and a named constant
+    for each limit. Check the license of the crate first (`AGENTS.md`).
+    The cache is one value for the process, given to each gate by
+    `bot-cli`.
+- **P868 (step 9, refines P577). The need of an engine for a proxy switch
+  is a capability flag of its driver, not a check of its name.** For
+  example, a flag that says the engine ignores `HTTPS_PROXY` unless a
+  runtime switch is set. The process runner then sets the switch.
+  - **Problem in the reference:** the box sets `NODE_USE_ENV_PROXY=1` only
+    when the `engine` string is `commandCodeAgent`
+    (`server/bot-box/box.ts:172`, test
+    `server/bot-box/box.test.ts:69-76`). Before `e2b5e5f9e`, the `fetch` of
+    that engine did not use the egress proxy in an isolated box. A new
+    engine with the same need fails in the box until someone adds its name.
+    This is the pattern of P582: it works outside the box and fails inside.
+    No release names it. `AGENTS.md` forbids a gate by a driver's name.
+- **P869 (P576 in "Gaps that have no step" of `docs/plan/README.md`, with the box). A helper that a boxed engine needs, but
+  that must reach a target the box cannot reach, is a host service behind
+  the harness gate. It starts through the same process runner, with the
+  allow list of environment variables.**
+  - **Problem in the reference:** with the box on, a bot whose computer is
+    a VPS could never use it. Its stdio proxy dials the VPS with SSH, and
+    in the box there are no routes. Every turn answered "Connection closed"
+    (commit text of `197d6e589`). The fix runs the proxy on the host with
+    `spawn` and `env: { ...process.env, ... }`
+    (`server/vps-computer-rpc.ts:170-173`), not through `spawnCli`. So the
+    helper has the full environment of the server, and none of the allow
+    list of the box. Four more commits on the same day fixed its queue,
+    cancel and time limits (`c0e06e60e`, `31997e2e8`, `535c41dab`,
+    `aa87f1018`), and `d781994b3` added a check that the turn mounted it
+    (`server/index.ts:12930`). This is a judgment call with the evidence of
+    P582: the feature worked outside the box and failed inside. No
+    release names it.
+  - Our design: the host service is a type in `bot-engine` with one queue
+    for each bot and named limits for start (30 s in the reference,
+    `server/vps-computer-rpc.ts:18`), idle (10 minutes, `:16`) and one
+    call (545 s, `:97`). The route checks the turn, as
+    `server/index.ts:12930` does.
+
+### New facts for open proposals
+
+- **P579.** At `238f2c67e` the box gate tries each checked address of a
+  `CONNECT` in turn and answers 502 after 20 s
+  (`server/bot-box/egress-gate.ts:23`, `:112-119`). The broker upstream
+  still has no time limit (`server/bot-box/broker.ts`, not changed since
+  `42f86aefd`). P867 is the DNS part.
+- **P581.** With the box on, a turn on a Local VM first makes the
+  container ready and can wait up to 90 s for its desktop
+  (`server/index.ts:7897`, `server/local-vm-availability.ts:3`,
+  `:16-24`). Only then does the mount throw 409 `bot_box`
+  (`server/local-vm-box.ts:21-28`, `server/index.ts:8018`). A typed
+  refusal at the start of the turn would give the same answer before this
+  work. We have no Local VM (P308), so this is a fact for later.
+- **P582.** One more case of "it works outside the box and fails inside":
+  the VPS computer, fixed in `197d6e589` (P869).
+- **P585.** At `238f2c67e` one cache of names serves all gates and all bots
+  of the process (`server/browser/egress/names.ts:134-135`). A refusal is
+  still only counted (`server/bot-box/egress-gate.ts:63-66`).
+- **P588.** The box no longer binds `/opt` and `/var/lib`
+  (`server/bot-box/plan.ts:211-215`, `:242`). `/etc` is still bound whole
+  (`plan.ts:241`). P866 is the general rule.

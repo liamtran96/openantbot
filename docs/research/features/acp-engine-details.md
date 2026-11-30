@@ -15,8 +15,15 @@ The rows are in [`../reference-features.md`](../reference-features.md):
 port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 (the ACP driver) and step 4 (the registry and its model lists).
 
-- **Reference commit:** `42f86aefd` (2026-11-27). It includes release
-  v0.1.184.
+- **Reference commit:** two commits.
+  - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
+    `238f2c67e` (v0.1.187)" and each statement that a change corrects.
+    That commit is the version commit of v0.1.187, which has no tag and no
+    release. The newest release is v0.1.186 (tag `70eb44c1a`). This file
+    had no section for v0.1.186, so one subagent read the changes from
+    `42f86aefd` to `238f2c67e` on the files that this file cites.
+  - `42f86aefd` (2026-11-27): all the other parts. It includes release
+    v0.1.184. Each other line number is at that commit.
 - **Method:** a workflow of eight subagents, one for each group of files.
   Each subagent read its files completely and gave a file and a line for
   each fact. The lead checked 34 key claims against the code. All 34 agree.
@@ -122,7 +129,9 @@ port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
    `VENICE_API_KEY`, passes.
 8. Three adapters narrow a usage limit to a list of models: OpenCode,
    Cline and Antigravity (`limitFacts`). The others hold the whole engine
-   (`core.ts:1384`).
+   (`core.ts:1384`). At `238f2c67e` OpenCode narrows any limit whose
+   provider it knows to the models of that provider, not only a Go limit
+   (`opencode-go.ts:788-807`) (changed in v0.1.187).
 9. Only OpenCode and Qwen have a status log. So the 2-minute stop of a turn
    that waits out a usage limit in silence works only for them
    (`server/drivers/acp/quiet-status.ts:348`). The other engines get the
@@ -155,6 +164,77 @@ port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
   reasoning levels, usage-limit scopes, the status log, the model manifest
   and issue 1688.
 
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `42f86aefd` to `238f2c67e`, the commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. "Tag" says if
+the commit is in a release (`git tag --contains`). No commit of the table
+is in v0.1.186, so each one is "after v0.1.186".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| An OpenCode usage limit holds only the models of the provider that hit it. The provider is the Go subscription when the refusal names Go (a capital "Go" and a limit word) or the failing model is a Go model, else the prefix of the failing model. The failing model comes from the OpenCode log row when the turn stopped in silence. A limit that names no provider, or a provider with no known model, still holds the whole engine. A full Go meter holds the Go models as a model hold, so the instance's other providers carry on. The user doc now says the same | `645566fe8` (#4878), `2624b5105` | after v0.1.186 | `server/drivers/acp/opencode-go.ts:782`, `:788-807`; `server/drivers/acp/quiet-status.ts:96-99`, `:356-357`; `server/drivers/acp/core.ts:244`, `:1384`; `server/limit-resets.ts:166-173`; `server/host/limit-takeover.ts:62`, `:281`; `docs/opencode-go.md:72-76` | 1 (point 8), 2.2 (checks 6 and 7), 3.7.1, 3.12, 4 (the scope of a usage limit), 6.3, 8.1 (P614) |
+| The hint after a Claude Code shell call that hit its time limit now says that the outcome is unknown: "if it changes anything outside this shell (a merge, a push, a deploy, a payment, a sent message, any API write) its outcome is UNKNOWN and it may already have taken effect. Check the real state first (read it back from the service) and run it again only if that shows it did not happen." A whole-disk `find /` does not get this sentence | `e9b81c01e` (#7979) | after v0.1.186 | `server/shell-timeout-hint.ts:9-11`, `:17-23`; tests `server/shell-timeout-hint.test.ts:20-32` | 2.1, 3.9.9 (point 3), 8.1 (P624) |
+| Pi gives the agents server the start time of the other engines (`agentsStartupMs()`: the larger of 20 s and the time of the other built-ins). Each other local command server keeps 8 s. A custom server cannot set its own time | `696a3bfb6`, `87fdf2c5d` | after v0.1.186 | `server/drivers/pi-mcp-servers.ts:49`; `server/drivers/pi-mcp-extension.ts:21`, `:85`, `:107`, `:230`, `:247`; `server/drivers/chat-mcp-tools.ts:83`, `:93-100` | 2.1, 3.9.9 |
+
+The subagent checked these commits of the range and found no change to a
+statement of this file:
+
+- `a1980a5fb`, `bd35f3e68`: the Claude usage reply lists a model's own
+  weekly limit, and the usage panel now reads it. The OpenCode Go meter of
+  section 3.7.4 is the same. Its lines moved: the URL is at
+  `server/plan-usage.ts:130` and the credential read at `:844`.
+- `f44b41d31`: an Antigravity session that Google cannot decode becomes
+  broken, and the next turn starts a new session. See
+  [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md).
+- `3ce9cc7bf`, `c2c82f1d8`, `e13241a68`, `d781994b3`: the Claude driver.
+  See [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md).
+- `e428b1023`, `34a6d3105`: one more sentence in the prompt of the default
+  bot, about skills. See [`skills.md`](skills.md). The shell text of the
+  system prompt moved to `server/system-prompt.ts:299-303`.
+- `718d02334`, `0695b1fd8`, `c3227876e`, `70b62c8c4`: skills.
+- `c92fe0490`: the licence of connected servers. It does not change the
+  empty values that the desktop writes for the OpenCode and DeepSeek keys
+  (`server/routes/config.ts`).
+- `1eeba78a5`, `b01e838f0`, `2cf09aa76`, `ed020447b`, `ef128bc16`,
+  `4a6da7d49`, `c0e06e60e`, `197d6e589`, `41d5e8626`, `99ba60a52`,
+  `a957f83cc`, `88c29487a`, `a15f6ab26`, `e6eca8ac1`, `d184bc6f9`,
+  `8e2e3223c`, `7101f691a`, `e1cc6a290`: other parts of `server/index.ts`
+  and the UI.
+
+**The scope of an OpenCode limit** (`645566fe8`, `2624b5105`).
+
+1. The quiet watch reads an OpenCode log row with `providerID` and
+   `modelID`, and keeps `<provider>/<model>` (`quiet-status.ts:96-99`). The
+   stop of a quiet usage limit carries it as `acpUsageLimitModel`
+   (`:356-357`).
+2. The core passes that model to `limitFacts`, before the session model
+   (`core.ts:1384`).
+3. `openCodeLimitFacts` (`opencode-go.ts:788-807`):
+   1. A free-model limit: as before, the model and the free models of its
+      provider (`:801-806`).
+   2. Else the provider is `opencode-go` when the text matches
+      `GO_NAMED_LIMIT` or the model starts with `opencode-go/`. Else it is
+      the prefix of the model (`:791-792`).
+   3. No provider: `{limit: "engine"}` (`:793`).
+   4. Else each known model of that provider, and for Go the paid models
+      of the price list (`:795-797`). With no model: `{limit: "engine"}`.
+      The comment: "the account is held rather than a wrong model guessed"
+      (`:798-799`).
+4. `GO_NAMED_LIMIT` is `GoUsageLimitError`, or a capital "Go" and, within
+   60 characters, "usage", "weekly", "monthly", "5-hour", "daily" or
+   "hourly" and "limit" (`:782`). The comment: "never a lowercase 'go to
+   ...'".
+5. The takeover asks `holdScope` when the clock blocks an engine
+   (`limit-takeover.ts:281`). `holdScope` answers `model` only when no
+   refusal holds the engine, the meter of the engine has the driver
+   `opencode`, and a model is named (`limit-resets.ts:166-173`). This is a
+   check of a driver name. Then the conversation moves to a model of the
+   same instance that is not held.
+6. The commit text: Zen's free-tier holds, the engine hold for a limit
+   with no known provider, and the hold isolation between OpenCode
+   instances do not change.
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -164,14 +244,14 @@ Paths are in the reference project. Each subagent wrote its notes to
 
 | Group | Files read completely (lines) | Read in ranges |
 |---|---|---|
-| `opencode-code` | `server/drivers/acp/opencode-go.ts` (855), `opencode-go.test.ts` (1849, in five ranges that cover all of it), `opencode-model-refresh.ts` (181), `opencode-probe.ts` (286), `opencode-typed-model.ts` (45), `opencode-release.ts` (48), `opencode-unreached.ts` (19), `opencode-background.ts` (53), `opencode-background.test.ts` (56), `opencode-cloud.test.ts` (140), `opencode-refresh.test.ts` (268), `opencode-price-holds.test.ts` (302), `opencode-acknowledged-holds.test.ts` (60), `shared/opencode-model-id.ts` (35) | `core.ts` (grep of hook points) |
+| `opencode-code` | `server/drivers/acp/opencode-go.ts` (855; 867 at `238f2c67e`, the diffs of `645566fe8` and `2624b5105` and lines 786-815 read again), `opencode-go.test.ts` (1849, in five ranges that cover all of it), `opencode-model-refresh.ts` (181), `opencode-probe.ts` (286), `opencode-typed-model.ts` (45), `opencode-release.ts` (48), `opencode-unreached.ts` (19), `opencode-background.ts` (53), `opencode-background.test.ts` (56), `opencode-cloud.test.ts` (140), `opencode-refresh.test.ts` (268), `opencode-price-holds.test.ts` (302), `opencode-acknowledged-holds.test.ts` (60), `shared/opencode-model-id.ts` (35) | `core.ts` (grep of hook points) |
 | `opencode-host` | `docs/superpowers/plans/2026-08-15-opencode-go-integration.md` (93), `docs/plans/opencode-go-integration.md` (312), `docs/opencode-go.md` (86), `docs/verification/opencode-variants.md` (112), `server/drivers/agents-tool-limit.ts` (4), `server/tool-count-limit.ts` (138), `server/key-hint.ts` (37), `src/components/model-picker-reasoning.ts` (62) | `server/config.ts` (40, 248-260, 340-352, 400-412, 730-742, 770-866, 886-900, 1060-1075, 1095-1135), `server/credential-env.ts` (75-112), `server/routes/config.ts` (110-120, 144-152, 530-670), `server/plan-usage.ts` (1-30, 114, 120-185, 236-275, 850-935, 967-969, 1025-1039), `server/index.ts` (1066-1072, 1370-1395, 1488-1536, 2550-2612, 2645-2655, 7532-7545, 8305-8320, 9592-9602, 9688-9698, 10412-10430, 11578-11590, 11640-11660), `server/contracts.ts` (60-90, 285-298), `server/member-turn.ts` (1-15), `server/routes/tasks.ts` (262-290, 375-380), `electron/workspace-credentials.mjs` (1-40), `electron/credential-patch.mjs` (1-30), `src/state/store.tsx` (210-220, 494-502, 1326-1362, 2125-2160, 2636-2660) |
 | `device-login-engines` | `server/drivers/acp/grok.ts` (659), `grok-sign-in.ts` (63), `grok-catalog.test.ts` (113), `grok-device-auth.test.ts` (229), `grok-sign-in.test.ts` (118), `grok-session.test.ts` (266), `kimi.ts` (587), `kimi-device-auth.test.ts` (258), `kimi-model-selection.test.ts` (86), `docs/verification/grok-steering.md` (126), `docs/verification/kimi-models.md` (31) | `core.ts` (105-150, 872-890, 1084-1102, 1196-1215, 1350-1358), `server/model-manifest/model-manifest.json` (90-140), `server/model-manifest/schema.ts` (1-40), `server/drivers/device-auth.ts` (the diff from `fcce0b6de`) |
 | `deepseek` | `server/drivers/acp/deepseek.ts` (431), `deepseek.test.ts` (598), `dsh-approval-plugin.ts` (140), `dsh-approval-plugin.test.ts` (214), `docs/superpowers/plans/2026-10-22-deepseek-harness-engine.md` (418), `server/deepseek-variants.e2e.test.ts` (94) | `core.ts` (hook points), `config-options.ts` (41-66), `server/engine-versions.ts` (1-45), `failure-words.ts` (1-60), `server/runtime/capabilities.ts` (1-45), `server/runtime/level.ts` (1-30), `packages/phone-protocol/src/approval-mode.ts` (15-55), `server/config.ts` (712-720, 776-782, 1078-1118), `server/credential-env.ts` (1-20, 77-115), `server/engine-homes/layout.ts` (50-66), `server/env-path.ts` (385-400), `src/components/EngineSetup.tsx` (545-556, 620-630), `src/components/keys/key-catalog.ts` (118-127) |
 | `cline-copilot-qwen` | `server/drivers/acp/cline.ts` (229), `cline-models.ts` (80), `cline.test.ts` (343), `copilot.ts` (282), `copilot.test.ts` (395), `qwen.ts` (242), `qwen-catalog.test.ts` (251), `qwen-approvals.test.ts` (25), `docs/verification/cline.md` (101), `docs/verification/copilot-engine.md` (97), `docs/verification/qwen-models.md` (53) | `core.ts` (105-125, 186-195, 205-222, grep hits), `server/env-path.ts` (217-219), `server/drivers/local-inject.ts` (71-77, 106-108, 132-138), `quiet-status.ts` (65-85) |
 | `custom-and-model-plumbing` | `server/drivers/acp/custom.ts` (55), `custom.test.ts` (129), `custom-model-catalog.ts` (310), `custom-model-catalog.test.ts` (289), `model-catalog.ts` (83), `model-catalog.test.ts` (70), `session-model-controls.ts` (187), `session-model-controls.test.ts` (150), `session-modes.ts` (76), `session-modes.test.ts` (107), `config-options.ts` (121), `config-options.test.ts` (48), `config-decode.ts` (13), `capabilities.ts` (23), `api-key-account.ts` (12), `driver-hooks.ts` (134), `docs/verification/custom-acp-models.md` (84), `docs/requirements/issue-1688-requirements.md` (18), `docs/design/issue-1688-design.md` (33), `server/model-context-window.ts` (17), `server/model-manifest/bundled.ts` (28), `server/model-manifest/schema.ts` (118) | `core.ts` (86-277, 305-372, 514-540, 582-590, 730-738, 922-940, 978-983, 994-1004, 1036-1042, 1064-1140, 1196-1290, 1322-1330, 1374-1390, 1418-1462), `server/context-budget.ts` (1-25), `server/contracts.ts` (540-566), `model-manifest.json` (24-40), `server/startup-model-catalog.ts` (grep), commit `ad3ed7608` |
 | `ui` | `src/components/EngineSetup.tsx` (842), `ModelPicker.tsx` (1017, in three ranges), `model-picker-reasoning.ts` (62), `CloudEngineSignIn.tsx` (240), `keys/key-catalog.ts` (296), `keys/KeyPanels.tsx` (242), `src/lib/model-choices.ts` (55), `src/lib/built-in-instances.ts` (8) | `src/state/config-status.ts` (1-40, 60-92, 190-200), `EngineSetup.test.ts` (254-310), `EngineSetup.refresh.test.ts` (73-92), `ModelPicker.test.ts` (107-290, 366-390), `CloudEngineSignIn.test.ts` (96-142), one fact each from `effort-levels.ts`, `engine-sign-in.ts`, `DeviceSignIn.tsx`, `engine-rail.ts`, `EngineLibrary.tsx`, `local-model-probe.ts` |
-| `pi-and-changelog` | `docs/verification/pi-shell-timeouts.md` (42), `server/shell-timeout-hint.ts` (22), `shell-timeout-hint.test.ts` (40), `server/drivers/pi-mcp-extension.ts` (762), `pi-catalog.ts` (46), `pi-model-id.ts` (5), `server/instance-fleets.ts` (87), `server/drivers/pi-agent-dir.ts` (144), `server/host/limit-takeover.ts` (360) | `server/config.ts` (186-200, 237-262, 300-312, 438-446, 650-679, 710-745, 1040-1227), `limit-takeover.test.ts` (11-35, 555-590), `quiet-status.ts` (1-60, 315-370), `quiet-watch.ts` (18-82), `server/drivers/engine-errors.ts` (13-18), `server/drivers/pi.ts` (66-85, 205-235), `server/automatic-recovery.ts` (34-43), `server/limit-failover.ts` (21-31), `server/workspace.ts` (16-18), `server/system-prompt.ts` (296-300) |
+| `pi-and-changelog` | `docs/verification/pi-shell-timeouts.md` (42), `server/shell-timeout-hint.ts` (22; 29 at `238f2c67e`, read again completely), `shell-timeout-hint.test.ts` (40; 54 at `238f2c67e`, read again completely), `server/drivers/pi-mcp-extension.ts` (762; 766 at `238f2c67e`, only the diff of `696a3bfb6` read again), `pi-catalog.ts` (46), `pi-model-id.ts` (5), `server/instance-fleets.ts` (87), `server/drivers/pi-agent-dir.ts` (144), `server/host/limit-takeover.ts` (360) | `server/config.ts` (186-200, 237-262, 300-312, 438-446, 650-679, 710-745, 1040-1227), `limit-takeover.test.ts` (11-35, 555-590), `quiet-status.ts` (1-60, 315-370), `quiet-watch.ts` (18-82), `server/drivers/engine-errors.ts` (13-18), `server/drivers/pi.ts` (66-85, 205-235), `server/automatic-recovery.ts` (34-43), `server/limit-failover.ts` (21-31), `server/workspace.ts` (16-18), `server/system-prompt.ts` (296-300) |
 
 Paths in the table without a folder are in `server/drivers/acp/`.
 
@@ -187,8 +267,8 @@ of its subagent.
 | 3 | OpenCode turns off the person's Claude instructions with one env var | `opencode-go.ts:715-718` |
 | 4 | OpenCode turns off project config only in folders that the app owns | `opencode-go.ts:721-722` |
 | 5 | The local-model inject writes `{ $schema }` over an `opencode.json` that does not parse | `opencode-go.ts:375-380`, `:416` |
-| 6 | A non-free limit on an `opencode-go/` model holds only the Go models | `opencode-go.ts:782-787` |
-| 7 | The user doc says a Go limit holds the whole account | `docs/opencode-go.md:72-74` |
+| 6 | A non-free limit on an `opencode-go/` model holds only the Go models. At `238f2c67e` a limit of any known provider holds only that provider's models (`opencode-go.ts:788-807`) (changed in v0.1.187) | `opencode-go.ts:782-787` |
+| 7 | The user doc says a Go limit holds the whole account. At `238f2c67e` the doc says a limit holds the provider it comes from (`docs/opencode-go.md:72-76`) (changed in v0.1.187) | `docs/opencode-go.md:72-74` |
 | 8 | The learned tool limit lives in memory, 500 entries at most | `server/tool-count-limit.ts:82-98` |
 | 9 | DeepSeek Harness is pinned to `0.2.2-rc.1` | `server/engine-versions.ts:37` |
 | 10 | The approval plugin needs `0.2.2-rc.2` | `deepseek.ts:316`, `:368` |
@@ -667,6 +747,11 @@ Edge cases:
      provider that the list offers. The paid models stay.
    - Another limit on an `opencode-go/` model holds all Go models.
    - Any other limit holds the engine.
+   - At `238f2c67e`: a limit that names Go, or comes from a Go model, holds
+     the Go models. A limit from another provider holds the known models
+     of that provider. Only a limit with no known provider holds the
+     engine (`opencode-go.ts:788-807`, commits `645566fe8`, `2624b5105`)
+     (changed in v0.1.187).
    The hold uses the model that the engine reported at the start of the
    turn, not the saved id (`opencode-acknowledged-holds.test.ts:43-53`).
    A sibling model is held only when its current price is confirmed free
@@ -680,7 +765,9 @@ Edge cases:
 6. **The others** hold the whole engine.
 
 Doc drift: `docs/opencode-go.md:72-74` says that a Go limit holds the whole
-account. The code holds only the Go models (`opencode-go.ts:782-787`).
+account. The code holds only the Go models (`opencode-go.ts:782-787`). At
+`238f2c67e` the doc and the code agree: "A limit holds the provider it
+comes from" (`docs/opencode-go.md:72-76`) (changed in v0.1.187).
 
 #### 3.7.2 Signed out or out of credit
 
@@ -912,10 +999,20 @@ that differ by engine:
 3. Claude Code is different: milliseconds, a 2-minute default and a 24-hour
    cap. There the app adds a hint after a timeout, through a
    `PostToolUseFailure` hook (`server/shell-timeout-hint.ts:3-22`;
-   `server/system-prompt.ts:296-300`).
-4. A running Pi keeps the extension that it loaded at start
+   `server/system-prompt.ts:296-300`). At `238f2c67e` the hint says first
+   that the outcome of a command that changes something outside the shell
+   is unknown, and that the bot must check the real state before it runs
+   the command again. A whole-disk `find /` does not get this sentence
+   (`server/shell-timeout-hint.ts:9-11`, `:17-23`; `server/system-prompt.ts:299-303`;
+   commit `e9b81c01e`) (changed in v0.1.187).
+4. At `238f2c67e` the Pi extension gives the agents server
+   `agentsStartupMs()` to start (at least 20 s). Each other local command
+   server keeps 8 s (`server/drivers/pi-mcp-servers.ts:49`;
+   `server/drivers/pi-mcp-extension.ts:85`, `:107`; commits `696a3bfb6`,
+   `87fdf2c5d`) (changed in v0.1.187).
+5. A running Pi keeps the extension that it loaded at start
    (`pi-shell-timeouts.md:40-42`).
-5. Pi turns run with their own `PI_CODING_AGENT_DIR`. Only `auth.json` (a
+6. Pi turns run with their own `PI_CODING_AGENT_DIR`. Only `auth.json` (a
    link), `models.json` (a copy) and nine settings keys come from the
    person's folder (`server/drivers/pi-agent-dir.ts:1-19`, `:115-144`,
    commit `4aba61196`, v0.1.175). This is the only allow list of the
@@ -991,6 +1088,7 @@ adds the ones that they do not name.
 | Local models offered | `src/components/local-model-probe.ts:23-26` |
 | The tiles of the Cloud page | `src/components/CloudEngineSignIn.tsx:19-48` |
 | The key row of an instance (by instance id) | `src/components/keys/key-catalog.ts:289-296` |
+| A full usage meter holds only some models when the meter's driver is `opencode` (at `238f2c67e`, commit `645566fe8`) (changed in v0.1.187) | `server/limit-resets.ts:166-173` |
 
 ## 4. The data
 
@@ -1053,7 +1151,10 @@ characters), `effort?` or `variant?`. A variant is not empty, has at most
 currentValue?}}`.
 
 **The scope of a usage limit** (`opencode-go.ts:782`; `server/contracts.ts:63-79`):
-`{limit: "engine" | "model", limitModels?: string[]}`. A refusal of a turn
+`{limit: "engine" | "model", limitModels?: string[]}`. At `238f2c67e` a
+quiet usage-limit stop of OpenCode also carries `acpUsageLimitModel`, the
+model that failed (`quiet-status.ts:357`; `core.ts:1384`) (changed in
+v0.1.187). A refusal of a turn
 has the scope `engine`, `model` or `credits`.
 
 **The discovery options, `AcpDiscoveryOptions`**
@@ -1305,7 +1406,7 @@ This section adds only what differs by engine, and how the window decides.
 - Copilot's login phrases against the real CLI
   (`docs/verification/copilot-engine.md:93-95`).
 - The 2-minute usage-limit stop for an engine with no status log.
-- That `docs/opencode-go.md` agrees with the Go limit scope.
+- That `docs/opencode-go.md` agrees with the Go limit scope. At `238f2c67e` the doc agrees with the code, but still no test compares them (changed in v0.1.187).
 - The DeepSeek keyless text against the real place of the key row.
 
 ## 7. Ours compared
@@ -1433,6 +1534,8 @@ follows the reference says so.
   - Also: `docs/opencode-go.md:72-74` says a Go limit holds the whole
     account, but the code holds only the Go models (`opencode-go.ts:782-787`).
     A test of the feature page against the code (P121, D19) would find it.
+    At `238f2c67e` the doc and the code agree again, after `645566fe8`
+    (`docs/opencode-go.md:72-76`) (changed in v0.1.187).
 - **P615 (plan, step 9, `bot-engine`, with P133). A driver states if it has a
   status log, and a test shows what each engine gets without one.**
   Follows the reference: the status log is an optional capability with a
@@ -1531,6 +1634,10 @@ follows the reference says so.
   (`pi-mcp-extension.ts:607-615`). A judgment call: one place for this
   policy, where the reference has two files with two methods (block before
   for Pi, a hint after for Claude Code, `server/shell-timeout-hint.ts:3-22`).
+  At `238f2c67e` the hint of Claude Code also says that the outcome of the
+  stopped command is unknown and must be checked before a second run
+  (`server/shell-timeout-hint.ts:9-11`, commit `e9b81c01e`) (changed in
+  v0.1.187).
 - **P625 (new facts for P508, step 9). A key that the person puts in a
   custom instance's own environment reaches that engine.** A judgment
   call: the reference deletes every listed provider key that is not in

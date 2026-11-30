@@ -8,6 +8,17 @@ self-check.
 
 - Reference: the reference project at commit `42f86aefd` (2026-11-27). It
   includes the release v0.1.184. Each path below is relative to its clone.
+- Updated on 2026-11-29 to commit `238f2c67e` (2026-11-29), the version
+  commit of v0.1.187. v0.1.187 has no tag and no release. The newest
+  release is v0.1.186 (tag `70eb44c1a`), and no commit of this update is
+  in it. This file had no section for v0.1.186, and the update to v0.1.186
+  did not read it, so this update read all commits from `42f86aefd` to
+  `238f2c67e` that change the files this file cites. The section "Changes
+  up to `238f2c67e` (v0.1.187)" lists the changes. This file is correct for
+  those changes at `238f2c67e`. The other parts were read at `42f86aefd`,
+  and their line numbers are from that commit, unless a line gives
+  `238f2c67e`. One reader read the diffs of the range completely, and the
+  changed files completely or in the ranges of section 2 (group `box`).
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -106,6 +117,145 @@ What the reference does not do:
   for the hosting Admin show it (`detect.ts:1-4`, `box.ts:329-330`,
   `boot.ts:41-44`).
 - The window of the person shows nothing about the box (section 5).
+
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `42f86aefd` to `238f2c67e`, the 15 commits of the table (two of them
+merges with no content of their own) change this feature. Each line number in this section is at `238f2c67e`. "Tag" says if
+the commit is in the release v0.1.186 (`git merge-base --is-ancestor
+<commit> 70eb44c1a`). No commit of the table is in it, so each row says
+"after v0.1.186". v0.1.187 has no tag yet.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The system mounts no longer bind all of `/opt` and all of `/var/lib`. Only two browser folders under `/opt` are bound, read-only and optional: the browser of the product and `/opt/google/chrome`. A code root under `/opt` (a server from the deb package) now gets its own read-only mount. The commit text says that a real box on a self-hosted host listed 35 folders of other services under `/opt`, and `/var/lib`. `/etc` stays whole | `7af1a66f3`; `a8198ecfc` (comment only); merge `bbf782db9` | after v0.1.186 | `server/bot-box/plan.ts:211-215`, `:242`, `:247`, `:363`; `docs/bot-box.md:12`; tests `server/bot-box/plan.test.ts:68-81` | 3.3; plan P866 |
+| On an isolated network, a spawn whose `engine` is `commandCodeAgent` gets `NODE_USE_ENV_PROXY=1`, so Node sends its own `fetch` through `HTTPS_PROXY`. A shared network gets no such variable. This is a gate by a driver name | `e2b5e5f9e`; merge `8f5a80c89` | after v0.1.186 | `server/bot-box/box.ts:172`; test `server/bot-box/box.test.ts:69-76` | 3.2, 7; plan P868 |
+| A name lookup of a gate has a time limit and a cache, but only when `cloudHomeConfigured()` is true. It asks the name servers directly, off the thread pool of the file writes. Other hosts keep `dns.lookup` with no limit | `d98b9edc9` | after v0.1.186 | `server/browser/egress/names.ts:1-135`; `server/browser/egress/gate.ts:78-85`; `server/cloud-home.ts:56-58`; tests `server/browser/egress/names.test.ts` (12 tests) | 3.5, 4, 8 (P579), 9 |
+| A `CONNECT` of the box gate tries each checked address in turn and ends in 502 after 20 s. Before, it made one connection with `autoSelectFamily` and a pinned lookup, with no limit | `d98b9edc9` | after v0.1.186 | `server/bot-box/egress-gate.ts:19-23`, `:112-119`; `server/browser/egress/gate.ts:203-273`; tests `server/bot-box/egress-gate.test.ts:90-121` | 3.5, 4, 8 (P579); plan P867 |
+| An address in `198.18.0.0/15` (also inside a NAT64 or 6to4 address) is refused as `fakeIp` on a server and a Cloud host, with a text that names Fake-IP DNS. Before, the reason was `reserved`. The box rules are `host: "cloud"`, so the box gate now sends `X-Omb-Blocked: fakeIp`. The connection stays refused | `ff0915282`, `9bc95a2ac` | after v0.1.186 | `server/browser/egress/policy.ts:14`, `:24`, `:33-35`, `:133-139`; `server/bot-box/egress-gate.ts:33`, `:110`; `electron/egress-addresses.mjs:50`; tests `server/browser/egress/policy.test.ts:130-134` | 3.5 |
+| With the box on, the VPS computer of a bot now works. Its stdio proxy runs on the host, outside the box, and the engine reaches it through the harness gate at `POST /api/internal/computer/mcp`. Before, every turn answered "Connection closed" | `197d6e589`, `c0e06e60e`, `31997e2e8`, `535c41dab`, `aa87f1018`, route guard in `d781994b3` | after v0.1.186 | `server/vps-computer-rpc.ts:1-224`; `server/index.ts:5817-5820`, `:12930`; `server/harness-budget.ts:13-15`; tests `server/vps-computer-rpc.test.ts:162-285` | 3.2, 3.6, 4; plan P869 |
+| A scheduled turn on a Local VM waits up to 90 s for the desktop of a running container. A timeout and a failed start now give a problem text. The refusal of the Local VM under the box (`server/local-vm-box.ts`) did not change | `ed020447b` | after v0.1.186 | `server/local-vm-availability.ts:1-25`; `server/index.ts:7896-7898`, `:7971`, `:11491` | 3.15, 8 (section 5 problems) |
+
+These commits change a file that this file cites, but not the box:
+`3ce9cc7bf` and `c2c82f1d8` (the Claude driver closes a session after the
+turn when a configured MCP server did not connect, so the next turn starts
+a new process, `server/drivers/claude.ts:734`, `:1293`, `:1375`; boxed or
+not, and the facts of section 3.8 stay true), `d93d653f0`
+(`deleteAttachments` unlinks only files directly in the uploads folder,
+and only these lose their box copies, `server/attachments.ts:229-236`;
+section 3.12 stays true), `e13241a68` (a Claude exit by a signal names the
+signal), `645566fe8` and
+`2624b5105` (OpenCode usage limits), `aea459a1b` (an upload name that is a
+path is refused), `670e47c53`, `8ea0c6f8a`, `e4be59b5d`, `12a8bf6e6` and
+`413ce5078` (the workspace backup follows top-level links; the `box`
+folder stays excluded, `server/workspace-backup.ts:47-48`), `0888baa43`,
+`891d7e383` and `9f9a8cf95` (the startup log of chat MCP servers; the boxed
+spawn of a configured stdio server is unchanged at
+`server/drivers/chat-mcp-tools.ts:172`), `ad1765ff2` and `3d4aa2d60`
+(only the text of the idle-close note of the browser), and locale commits
+that add no text about the box. The line of `startBotBoxAtBoot` is now
+`server/index.ts:723`, and the boxed spawn of the Claude driver is now
+`server/drivers/claude.ts:1229`.
+
+**The name lookup of the gates** (`d98b9edc9`). The comment of the new
+file names the problem: `dns.lookup` runs on the four-thread pool that
+file writes share, so a slow name server holds every thread and the event
+log backs up (`server/browser/egress/names.ts:1-6`). The flow of one
+lookup on a Cloud home:
+
+1. `resolveTarget` returns an address literal as it is, and loopback for
+   `localhost` names (`server/browser/egress/gate.ts:78-81`). Else it calls
+   `lookupName` when `cloudHomeConfigured()` is true (`:84`). That is true
+   when any of `OMB_CLOUD_ROLE`, `OMB_CLOUD_MACHINE_ID`,
+   `OMB_CLOUD_ADMIN_URL` or `OMB_CLOUD_BOOTSTRAP_SECRET` is set
+   (`server/cloud-home.ts:20`, `:56-58`).
+2. The name is made lower case without a final dot (`names.ts:119`). An
+   answer of the last 60 s is used again (`:81`, `:121-122`). Calls for the
+   same name at the same time share one question (`:123-127`).
+3. The lookup asks for IPv6 and IPv4 records at the same time, from the
+   name servers directly, with a `Resolver` of 2 s and 2 tries (`:51`,
+   `:100`). Each family waits at most 8 s (`:82`, `:100`).
+4. Addresses found: IPv6 first only when the machine has a routable IPv6
+   address (`:60-70`, `:102`). The answer is kept, at most 2,048 names
+   (`:82`, `:86-90`).
+5. Both families said "no such record": the system lookup runs, with the
+   same 8 s limit, so the hosts file still works (`:104-108`).
+6. The name servers did not answer: a new `Resolver` is made for the next
+   call (`:112`). An answer of the last 15 minutes is used, and the counter
+   `stale` goes up (`:81`, `:113-114`). Else the result is empty, and the
+   box gate answers 502 "The name could not be resolved."
+   (`server/bot-box/egress-gate.ts:90`, `:111`).
+
+One lookup serves all gates of the process (`names.ts:134-135`). So a name
+that one bot asked for is in the cache for every other bot. The policy
+checks the addresses again on each call (`names.ts:5-6`). The bot box is
+also on for `OMB_BOT_BOX=1` on any Linux host (section 3.1). Such a host
+with no Cloud variable keeps `dns.lookup` with no limit.
+
+**The connect of the box gate** (`d98b9edc9`). `connectChecked`
+(`server/browser/egress/gate.ts:224-273`) puts the two families in turn
+(`:213-222`), starts one attempt every 250 ms, goes to the next address at
+once after a quick failure, and keeps the first socket that connects. With
+`giveUpMs` above 0 it stops all attempts at that time (`:231-236`). The
+box gate passes 20 s (`egress-gate.ts:23`, `:115`) and answers 502 on a
+failure (`:116-118`). The SOCKS gate of the browser calls it with no limit
+(`gate.ts:368`, `:397`). The plain HTTP path of the box gate keeps the
+pinned lookup and has no connect limit (`egress-gate.ts:93-101`). An open
+tunnel has no idle limit (`:120-126`).
+
+**The VPS computer of a boxed bot** (`197d6e589` and the four commits after
+it). The commit text says that the stdio proxy of the engine dials the VPS
+with SSH, and in the box it has no routes and only the public-only egress
+gate. The flow at `238f2c67e`:
+
+1. `mountBotVps` gives a boxed engine `vpsComputerTools` in place of the
+   stdio proxy (`server/index.ts:5817-5820`). That is the harness MCP proxy
+   `computer` with `OMB_HARNESS_URL` and the harness token of the turn
+   (`server/vps-computer-rpc.ts:51-66`). It also keeps the SSH alias and
+   the container of the bot, and drops a child that points at another
+   container (`:57-59`).
+2. The engine calls `POST /api/internal/computer/mcp` through the harness
+   gate. A turn with no `boxId` goes to `vpsComputerTurn` only when the
+   claim of its thread has `vps` and the same generation. Else it gets 403
+   "this turn has no cloud computer" (`server/index.ts:12930`).
+3. Only `tools/list` and `tools/call` pass. A bot with no target gets 403
+   (`vps-computer-rpc.ts:88-92`).
+4. Each call of a bot waits in one queue for the earlier calls
+   (`:103-104`, `:129`). It starts or uses the child, then a `tools/call`
+   asks the control gate with the takes since its arrival (`:106-111`). A
+   person who holds the desktop gets a tool error with the control refusal
+   (`:109`).
+5. The limit of one call is `COMPUTER_PROXY_TIMEOUT_MS - 5_000`, 545 s
+   (`:97`, `server/harness-budget.ts:13-15`). At the limit the child is
+   stopped (`:115-121`). A call with no answer also stops the child, so the
+   next call starts a new one (`:124-125`). The queue slot stays until the
+   child answers, after the response went back (test `:225-233`).
+6. The child is `spawn(process.execPath, [vpsContainerMcp, sshAlias,
+   container])` with `env: { ...process.env, ... }` (`:170-173`). It is
+   not started through `spawnCli`, so it is not boxed and has the full
+   environment of the server. It must finish its handshake in 30 s
+   (`:18`, `:160-167`), and it stops after 10 minutes with no call (`:16`,
+   `:180-184`). One child serves each bot (`:38-39`).
+
+The test `server/vps-computer-rpc.test.ts:162-285` has 12 cases: the mount,
+the order of calls, a held desktop, a take while a call waits, a turn that
+ended, an unconfirmed result, the deadline, a start that fails, a bot with
+no VPS, a new container, and a child that stops.
+
+**The Local VM under the box** (`ed020447b`). `server/local-vm-box.ts` did
+not change since `42f86aefd`. It throws 409 `bot_box` when the mount is
+made (`server/local-vm-box.ts:21-28`). A search of `server/index.ts` for
+`botBox`, `bot_box` and `LOCAL_VM_IN_BOX`, and of `server/` for
+`boxOn|botBox\.enabled\(\)` (tests left out), found no earlier check. No
+other user of `botBox.enabled()` refuses the Local VM, and
+`server/agents-turn.ts` has no box check. The
+mount calls are at `server/index.ts:7989`, `:8018` and `:9918`. In the path
+of `:8018`, the claim runs `readyLocalVmForTurn` first (`:7897`), which can
+start the container and wait up to 90 s for its desktop
+(`server/local-vm-availability.ts:3`, `:16-24`). So with the box on, the
+409 comes after this work, not at once. This was the same at `42f86aefd`.
+Since `ed020447b`, a scheduled turn also waits for a running container in
+this path (`index.ts:7897`, `:7971`, `:11505`).
 
 ## 2. Files read completely
 
@@ -229,6 +379,32 @@ All paths are in the reference clone at `42f86aefd`.
   `server/container-computer.test.ts` 309-377. `server/cloud-secrets.ts`
   lines 5-27.
 
+### Group `box` of the update to `238f2c67e`
+
+All lines at `238f2c67e`. One reader read each commit diff of the section
+"Changes up to `238f2c67e` (v0.1.187)" completely, and these files:
+
+- Completely: `server/bot-box/plan.ts` (442, was 436),
+  `server/bot-box/box.ts` (412, was 411), `server/bot-box/egress-gate.ts`
+  (140, was 133), `server/browser/egress/policy.ts` (165, was 163),
+  `server/browser/egress/gate.ts` (437), `server/browser/egress/names.ts`
+  (135, new), `server/vps-computer-rpc.ts` (224, new),
+  `server/local-vm-box.ts` (29, no change),
+  `server/local-vm-availability.ts` (62).
+- Ranges: `server/harness-budget.ts` 1-18. `server/cloud-home.ts` 1-80. `server/vps-computer-rpc.test.ts` 160-286
+  (of 286). `server/bot-box/plan.test.ts` 66-82 (of 417).
+  `server/bot-box/box.test.ts` 69-80 (of 322).
+  `server/bot-box/egress-gate.test.ts`: the test names (171 lines).
+  `server/browser/egress/policy.test.ts` 130-134. `server/index.ts`
+  716-723, 5634, 5810-5820, 7840-7915, 7962-8025, 11491-11530, 12772,
+  12926-12935. `server/attachments.ts` 185-240. `server/workspace-backup.ts`
+  20-70. `server/drivers/claude.ts`: the lines with `perm-`, `0o600`,
+  `spawnCli(`, `OMB_CLAUDE_INHERIT_USER_CONFIG` and `customMcpFailed`.
+  `server/drivers/chat-mcp-tools.ts` 167-172. `server/bot-box/detect.ts`
+  25-40. `docs/bot-box.md`: the diff of line 12.
+- There is no folder `server/egress/`. The egress code is in
+  `server/browser/egress/`.
+
 ### Checked by the main session
 
 The main session read these lines again at `42f86aefd` and found them as
@@ -340,7 +516,9 @@ All engine processes start through `spawnCli` (`server/procs.ts:407-475`).
    10. With its own network: set `HTTPS_PROXY`, `HTTP_PROXY` and their
        lower-case forms to `http://127.0.0.1:3128`. Set `NO_PROXY` and
        `no_proxy` to `127.0.0.1,localhost,::1,[::1]` (`:169-174`). The
-       bracketed form is for Node.
+       bracketed form is for Node. At `238f2c67e` a spawn whose `engine`
+       is `commandCodeAgent` also gets `NODE_USE_ENV_PROXY=1`
+       (`box.ts:172`, at `238f2c67e`) (changed in v0.1.187).
    11. Add the bridges and the relay (`:175-177`, section 3.7).
    12. Swap the keys for a broker token (`:178`, `:194-210`, section 3.8).
        The broker mints a token with no grant, rewrites the environment to
@@ -386,7 +564,12 @@ starts as owner `bot`, and every spawn with an explicit `box`. The
 (`chat-mcp-tools.ts:169`). Not boxed: npm installs
 (`engine-install.ts:237`), `execCli`, the `--version` read of Pi
 (`pi.ts:905-908`), the bot's browser except on a Team Cloud
-(`index.ts:2357`), and every spawn on macOS and Windows.
+(`index.ts:2357`), and every spawn on macOS and Windows. At `238f2c67e`,
+with the box on, the stdio proxy of a VPS computer also runs on the host,
+not boxed, with the full environment of the server
+(`server/vps-computer-rpc.ts:170-173`, at `238f2c67e`). The engine in the
+box reaches it through the harness gate (section "Changes up to
+`238f2c67e`") (changed in v0.1.187).
 
 A driver states its needs as data in each spawn:
 `box: { rw, ro, net, allowEnv, botThreads, relay, configured, engine }`
@@ -407,8 +590,16 @@ tests. The order:
    to `usr/*`; the whole `/etc`; `/opt` and `/var/lib` if present; the two
    CPU list files `/sys/devices/system/cpu/possible` and `online`
    (`:228-238`). Nothing else of `/sys`. Without `possible`, a TCMalloc
-   program stops with exit 134 (`plan.test.ts:158-172`).
-2. The code roots, read-only (`:239-243`).
+   program stops with exit 134 (`plan.test.ts:158-172`). At `238f2c67e`
+   the box no longer binds `/opt` or `/var/lib`. It binds only the two
+   folders of `BROWSER_ROOTS`: the browser folder of the product under
+   `/opt`, and `/opt/google/chrome`, read-only and optional (`plan.ts:211-215`, `:242`,
+   at `238f2c67e`) (changed in v0.1.187).
+2. The code roots, read-only (`:239-243`). A code root under `/usr`,
+   `/etc`, `/opt` or `/var/lib` was skipped. At `238f2c67e` only a code root under
+   `/usr`, `/etc` or a browser root is skipped, so a server installed
+   under `/opt` gets its own mount (`plan.ts:247`, at `238f2c67e`)
+   (changed in v0.1.187).
 3. `--proc /proc`, `--dev /dev`, and a `tmpfs` on `/tmp`, `/var/tmp` and
    `/run` (`:244-247`).
 4. HOME, read-write, when the request has no home of its own (`:256-257`).
@@ -539,20 +730,31 @@ An HTTP proxy on `<data folder>/box/egress.sock` (`egress-gate.ts:1-4`,
 3. The gate resolves the name itself with `dns.lookup` on the server
    (`server/browser/egress/gate.ts:75-80`). `localhost` and `*.localhost`
    become loopback. No address: 502 "The name could not be resolved."
-   (`egress-gate.ts:65`, `:86`, `:107`).
+   (`egress-gate.ts:65`, `:86`, `:107`). At `238f2c67e`, on a host where a
+   Cloud variable is set, the gate asks the name servers directly, with
+   8 s for each family, a cache of 60 s and a stale answer of up to 15
+   minutes (`server/browser/egress/names.ts`, `gate.ts:84`, at
+   `238f2c67e`). Other hosts keep `dns.lookup` (changed in v0.1.187).
 4. Every address must pass (`policy.ts:118-128`). The rules
    (`egress-gate.ts:28-34`) let only public addresses through, on any port.
    Loopback and the server's own interfaces are refused as `omb`. Private
    ranges are refused as `local-network`. Metadata, link-local and reserved
    addresses are refused with their names (`policy.ts:136-147`,
-   `electron/egress-addresses.mjs:19-31`, `:84-97`).
+   `electron/egress-addresses.mjs:19-31`, `:84-97`). At `238f2c67e` an
+   address in `198.18.0.0/15`, also inside a NAT64 or 6to4 address, is
+   refused as `fakeIp`, not as `reserved` (`policy.ts:133-135`, at
+   `238f2c67e`) (changed in v0.1.187).
 5. A refusal is 403. For `CONNECT` it has the header `X-Omb-Blocked:
    <reason>` (`egress-gate.ts:85`, `:106`). The gate counts refusals. No
    production caller passes `onRefusal`, so a refusal is not logged by
    target (`box.ts:291`).
 6. The connection uses only the checked addresses (a pinned lookup,
    `egress-gate.ts:70-71`, `:91`, `:108`). This stops DNS rebinding. The test
-   `egress-gate.test.ts:72-76` proves it.
+   `egress-gate.test.ts:72-76` proves it. At `238f2c67e` a `CONNECT` no
+   longer uses the pinned lookup. It tries each checked address with
+   `connectChecked` and answers 502 after 20 s (`egress-gate.ts:23`,
+   `:112-119`, at `238f2c67e`). Plain HTTP keeps the pinned lookup
+   (`:93-95`) (changed in v0.1.187).
 7. Hop-by-hop headers and `proxy-authorization` are dropped (`:38`, `:88`).
 8. A thrown error gives 502 `gate_error` and the gate keeps serving
    (`broker-headers.ts:40-55`).
@@ -561,7 +763,11 @@ Limits: no host list, no port limit, no time limit on DNS, on the connect or
 on an idle tunnel, no byte or connection limit, and no identity of the bot.
 One socket serves all boxes (`box.ts:287-292`). Node runs `dns.lookup` on a
 small thread pool (a Node fact, not verified here), so slow names from bots
-could slow other work of the server.
+could slow other work of the server. At `238f2c67e` the reference states
+this problem itself (`server/browser/egress/names.ts:1-4`). DNS has a limit
+on a Cloud host only, and a `CONNECT` has a limit of 20 s. Plain HTTP, an
+idle tunnel and DNS on a host with `OMB_BOT_BOX=1` and no Cloud variable
+still have no limit (changed in v0.1.187).
 
 Other user: the mail service of the server uses `boxRefusal` to refuse a
 private mail server: "My Cloud can only reach mail servers on the public
@@ -589,6 +795,11 @@ bridged to a loopback port with the same number as the server's port, so
 
 Limits: no rate, body or time limit. The list of hop-by-hop headers does
 not have `proxy-authorization` (`:39`).
+
+At `238f2c67e` a boxed engine also reaches its VPS computer through this
+gate: `POST /api/internal/computer/mcp` with no `boxId` goes to the proxy
+on the host (`server/index.ts:12930`, at `238f2c67e`) (changed in
+v0.1.187).
 
 The push guard (`git-push-guard.ts`) did not change since `fcce0b6de`. New
 facts beyond [`github-sign-in.md`](github-sign-in.md): it accepts object
@@ -1050,7 +1261,14 @@ The limits that apply to a boxed bot are outside the box:
   409 and code `bot_box`: "The Local VM needs the Docker socket, which the
   bot box does not expose" (`server/local-vm-box.ts:11-12`, `:21-29`). The
   reason: the Docker socket "would be root-equivalent" (`:1-3`). It is all
-  or nothing for the server.
+  or nothing for the server. Correction at `238f2c67e`: the refusal comes
+  when the mount is made, not at once. In the claimed path the turn first
+  makes the container ready and can wait up to 90 s for its desktop
+  (`server/index.ts:7897`, `:8018`, at `238f2c67e`). This was so at
+  `42f86aefd` too. Since `ed020447b` a scheduled turn also waits in this
+  path (changed in v0.1.187). Search: `git grep -n -E
+  "boxOn|botBox\.enabled\(\)" 238f2c67e -- server ':(exclude)*.test.ts'`
+  finds no check of the Local VM before the mount.
 
 ### 3.16 What this file adds to the files that are done
 
@@ -1132,6 +1350,16 @@ The backup of the workspace skips the live sockets and the filter
   2 minutes for a settings test.
 - Broker for MCP headers: 10,000 remembered conversations
   (`broker-mcp.ts:19-22`).
+- At `238f2c67e` (changed in v0.1.187):
+  - Box gate: 20 s for a `CONNECT`, 250 ms between attempts
+    (`egress-gate.ts:23`, `server/browser/egress/gate.ts:224`).
+  - Name lookup on a Cloud host: 2 s and 2 tries for each question, 8 s
+    for each family, 60 s fresh, 15 minutes stale, 2,048 names
+    (`server/browser/egress/names.ts:51`, `:81-82`).
+  - VPS proxy on the host: 545 s for one call, 30 s to start, 10 minutes
+    idle (`server/vps-computer-rpc.ts:16-18`, `:97`).
+  - Local VM desktop: 90 s wait, a poll each 2 s
+    (`server/local-vm-availability.ts:3-4`).
 
 ### Environment variables a person sets
 
@@ -1276,6 +1504,9 @@ Points where the reference and our rules differ:
 - The reference states the needs of a driver with the driver's name
   (`layout.ts:57-68`, `claude-keepwarm.ts:126`). Our rule gates engine
   behaviour by capability flags, never by a driver's name (`AGENTS.md`).
+  At `238f2c67e` the box adds one more such gate: `NODE_USE_ENV_PROXY` for
+  `commandCodeAgent` only (`box.ts:172`, at `238f2c67e`) (changed in
+  v0.1.187).
 - The reference keeps the switches of the box in environment variables
   only (`detect.ts:33-38`). Decision D10 says settings come from variables,
   flags or a settings file, so this is allowed. The reference itself
@@ -1336,6 +1567,11 @@ ordered by importance.
     connect or a tunnel (`egress-gate.ts:63-69`, `:108`). A stuck MCP server
     holds the turn until the engine gives up. Theme "One slow or stuck part
     blocks all the others" (v0.1.114, v0.1.153, v0.1.177).
+  - At `238f2c67e` the reference added a part of this: a `CONNECT` ends in
+    502 after 20 s, and DNS has limits on a Cloud host
+    (`egress-gate.ts:23`, `:112-119`, `server/browser/egress/names.ts`).
+    The broker upstream, plain HTTP, an idle tunnel and DNS on other hosts
+    still have no limit (changed in v0.1.187). See P867 of the plan.
 - **P580 (plan, step 6, with P480). A header value is a type that a saved
   key must pass when it is saved and when it is read.** The send path then
   cannot fail on a bad byte.
@@ -1515,7 +1751,11 @@ ordered by importance.
   The box sets no limit and adds helper processes (section 3.13).
 - **One slow or stuck part blocks all the others** (v0.1.177). The box
   refuses Docker at once, so a stuck Docker cannot hold a boxed turn
-  (`local-vm-box.ts:21-29`). The probe of `bwrap` is a `spawnSync` of up to
+  (`local-vm-box.ts:21-29`). Correction at `238f2c67e`: the refusal comes
+  at the mount, after the turn reads the container status and can wait for
+  the desktop (`server/index.ts:7897`, `:8018`, at `238f2c67e`), so a
+  stuck Docker can hold a boxed turn until those calls end (changed in
+  v0.1.187). The probe of `bwrap` is a `spawnSync` of up to
   5 s that the boot awaits (`detect.ts:50-61`, `index.ts:722`). The broker
   and the gates have no time limits (P579). One bad key stopped the whole
   server until v0.1.184 (P580). The stuck-Docker fix of v0.1.177 (commit
@@ -1542,7 +1782,18 @@ ordered by importance.
   3 MB for each box, plus one socat for each bridge" is stated
   (`docs/bot-box.md:59`).
 - Whether slow DNS answers from bots slow the whole server through Node's
-  thread pool (`gate.ts:79`).
+  thread pool (`gate.ts:79`). At `238f2c67e` the reference states that
+  they do, and fixes it on a Cloud host only
+  (`server/browser/egress/names.ts:1-4`) (changed in v0.1.187).
+- At `238f2c67e`: whether a bot browser installed under `/opt` at a path
+  other than the two of `BROWSER_ROOTS`, or a program that reads
+  `/var/lib`, still works in the box (`plan.ts:215`, `:242`).
+- At `238f2c67e`: whether a Cloud home or a Team Cloud has a container
+  runtime, so that the Local VM path of section 3.15 can run there at all.
+  A self-hosted Linux server with `OMB_BOT_BOX=1` and Docker can run it.
+- At `238f2c67e`: whether the VPS proxy child on the host needs the full
+  environment of the server, or only `PATH` and its SSH settings
+  (`server/vps-computer-rpc.ts:173`).
 - Whether a Pi turn loses its saved keys, because the turn spawn passes no
   `allowEnv` (`pi.ts:428`).
 - Whether Codex reads the person's `AGENTS.md` in the cases where

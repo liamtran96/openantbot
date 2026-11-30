@@ -2,7 +2,7 @@
 
 The proposals from the research file
 [`../research/features/agent-tools.md`](../research/features/agent-tools.md)
-(batch 6, reference commit `eee23ebbe`). The steps, the pull requests and the
+(batch 6, reference commit `eee23ebbe`; updated to `238f2c67e`, v0.1.187). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `docs/plan/`, `docs/research/`,
@@ -127,3 +127,140 @@ the reference project.
 `../comparison.md:108` says that the proxy calls the server "with a token for
 the turn". Since v0.1.96 the token is the same for each bot, thread and set
 of grants. Only the record behind it is for one turn (`server/index.ts:1649-1651`).
+
+## Proposals from the changes up to `238f2c67e` (v0.1.187)
+
+The main session gives these proposals their P-numbers. Each line number
+below is at `238f2c67e`. The research file had no update to v0.1.186, so
+these proposals come from the changes from `eee23ebbe` to `238f2c67e`
+(section "Changes up to `238f2c67e` (v0.1.187)" of the research file).
+
+- **P846 (step 12, refines P199 and P48, and adds to D8). A byte budget for
+  the tool list as a capability of the driver, and one fit.** When an engine
+  has a byte budget for all the MCP tools of a session, the driver says so
+  as a capability (for example `tool_list_budget_bytes: Option<u32>`). Our
+  MCP server then fits `tools/list` under it, least loss first: annotation
+  keywords, parameter descriptions, tool descriptions to 120 characters,
+  then to 40, then nested fields. No tool is removed. Names and required
+  fields do not change. A short list of protected tools (`list_bots`,
+  `coordinate_bots` when we have it) shrinks last. Each call is still
+  checked against the full schema. A list that cannot fit gives one log
+  line with the bytes over.
+  - **Problem in the reference:** the Gemini CLI and the native Antigravity
+    CLI leave out the largest tools of a session with no error, and the
+    bot does not know that `coordinate_bots` is gone
+    (`server/tool-list-budget.ts:1-9`). The message of `09a4d73cb` says:
+    "A default Chief of Staff with agents, browser and data sent 86,285
+    bytes and lost 11 tools". This is the problem "The size of the tool
+    list of one turn" of `changelog.md` section 5, in v0.1.182 and again in
+    v0.1.184.
+  - Why better than the reference: the reference has two fits for one
+    problem. `fitToolListForBudget` serves the Gemini profile, 56,000 bytes
+    (`server/tool-schema-profile.ts:30`, `:364-414`), and
+    `fitToolListToShare` serves a session share, 55,000 bytes
+    (`server/tool-list-budget.ts:17`, `:208-235`). It chooses the first by
+    the engine name (`server/tool-schema-profile.ts:55`) and the second by
+    the `agentInfo.name` of the agent
+    (`server/drivers/antigravity-acp.ts:789-797`). `AGENTS.md` gates engine
+    behaviour on capability flags, never on a driver name. What fails for
+    the bot: the session budget turns on only when `agentInfo.name` is
+    exactly "Antigravity ACP Server" (`server/drivers/antigravity-acp.ts:790`).
+    A CLI that changes that name, or another CLI with the same limit, gets
+    no fit, and its tools drop with no error again, as before v0.1.182. Also,
+    the share of the agents server comes from the lists that the other
+    servers recorded in an earlier session
+    (`server/drivers/session-tool-budget.ts:66-89`), so the bytes of one
+    role can change between two sessions of one conversation. That breaks
+    the rule of P196. Our fit uses only the list of our server and the
+    budget of the driver. One capability and one function are also less
+    code.
+  - Options:
+    - a) follow the reference: a profile chosen by the engine name, and a
+      share chosen by the name of the agent.
+    - b) one capability and one fit (recommended).
+  - Source: `server/drivers/agents-mcp.ts:21-23`, `:52`;
+    `server/tool-list-budget.ts:43`, `:170-188`;
+    `server/drivers/session-tool-budget.ts:1-8`.
+- **P847 (step 12, refines P198 and P196). The text of a tool names the
+  tool that lists its targets, and a test checks it.** A field that takes a
+  bot id says which tool lists the bots that the field accepts. When the
+  set of bots that a route accepts is not the set that `list_bots` gives,
+  the text names the other tool. A test reads each "from `<tool>`" in the
+  catalog and checks that the named tool lists the same set as the route
+  rule.
+  - **Problem in the reference:** since `4a6da7d49` a Chief may change the
+    profile, the model and the skills of a shared bot in its departments
+    that `canReach` refuses (`server/peer-roster.ts:85-90`;
+    `server/index.ts:9068`, `:9085`, `:9091`, `:11151`). `list_bots` does
+    not show that bot. But two texts send the model to `list_bots` for it:
+    `CHIEF_PROFILE_TARGET` in `propose_profile`
+    (`server/drivers/agents-catalog.ts:119`, `:665`) and
+    `changes[].bot_id` of `skill_manage` (`:778`). Only `list_team_setup`
+    shows it (`server/routes/internal-chief-team.ts:50`). The text of
+    `reset_cloud_computer` says the same and is correct, because its route
+    still uses `canManage` (`server/index.ts:9443`).
+    The release problem: none yet (the commit is after v0.1.186). This is a
+    judgment call.
+  - Also follow the reference for `list_bots`: when the person has bots in
+    another place that this server cannot reach, the text ends with one
+    line that names them, also when no bot is reachable
+    (`server/drivers/agents-call.ts:360-362`; `server/index.ts:13011`;
+    commit `a63ca89f1`, v0.1.182). So "no such bot" is never the answer
+    for a bot that lives elsewhere.
+- **P848 (step 12, refines P197). Two more checks in the golden test.**
+  Follow the reference.
+  1. A bound that `tools/list` leaves out because the words state it is
+     checked: the words of the field must contain the number of the full
+     schema. The reference added this for `coordinate_bots`
+     (`server/drivers/agents-schema.test.ts`, commit `49bf2560c`;
+     `server/drivers/agents-catalog.ts:115-117`, `:186-193`).
+  2. When P846 gives a driver a budget, the test pins the fitted list of the
+     default Chief (names and schemas, not the words) and fails when that
+     list does not fit. The reference has a golden for the native
+     Antigravity CLI and a test of the budget
+     (`server/drivers/agents-catalog-goldens/antigravity-cli.tools-list.json`,
+     commit `09a4d73cb`).
+  - Why: the problem "The size of the tool list of one turn" of
+    `changelog.md` section 5 (v0.1.182, v0.1.184).
+- **P849 (step 16). The order of the MCP servers of a turn.** The agents
+  server first, then our other built-in servers, then the person's own
+  servers, and the servers that gather many apps (Composio, D12) last.
+  When a tool limit gives each server a share, the person's own servers get
+  the rest before the gathering servers. A server of the person with the
+  name of a built-in is skipped only when that built-in is mounted.
+  - Why: follows the reference. An engine reads the tools in mount order,
+    so the model picked the Composio tool when the person's own server
+    covered the call (`server/drivers/turn-mcp.ts:40-58`; commits
+    `eb4538713`, `97da560c9`, after v0.1.186). The reference changed only
+    the ACP family and Muse Code. Its Claude, chat and Pi drivers still
+    mount Composio first (`server/drivers/claude.ts:960`,
+    `server/drivers/chat-mcp-tools.ts:584-585`,
+    `server/drivers/pi-mcp-servers.ts:16`). Our order is the same for every
+    driver, as P858 of `engine-turn-lifecycle.md` also proposes. The problem "The size of the
+    tool list of one turn": the share of a limit goes to the server that the
+    person chose.
+- **P850 (step 12). Split the stdio frames of the MCP server only on a
+  newline, with a test for U+2028.** Our reader of JSON-RPC lines splits
+  on `b'\n'` only. A test sends a `tools/call` whose argument holds U+2028
+  and U+2029 and gets one answer.
+  - Why: follows the reference. `node:readline` also ended a line at
+    U+2028 and U+2029, which JSON leaves unescaped in a string. The call
+    was cut in two, the proxy dropped it, and the engine waited for its
+    timeout (`server/stdio-lines.ts:7`;
+    `server/drivers/agents-proxy.ts:19-31`; commit `d0d95ebe9`, v0.1.182).
+    The problem "A turn or a wait that does not end". In Rust,
+    `BufRead::lines` already splits on `\n` only, so the cost is the test.
+- **P851 (step 12, with P194). A separate tool process gets a start
+  budget of its own, and a turn without the tools says so.** If our
+  agents server runs as a separate process (P194, a local socket or pipe),
+  its start budget is a named constant of at least 20 s, longer than the
+  budget of other servers. When it does not start, the turn gets a typed
+  refusal or a visible notice. It does not run on with no `list_bots`.
+  - **Problem in the reference:** on Pi the agents server had the 8 s of
+    every server, and under load "the turn went on without coordinate_bots
+    and list_bots" (commit `696a3bfb6`). The fix is now at
+    `server/drivers/pi-mcp-servers.ts:49`. The other engines use
+    `agentsStartupMs()`, 20 s (`server/drivers/chat-mcp-tools.ts:83`,
+    `:98-100`). The fix is after v0.1.186, so no release note names it
+    yet. This is a judgment call. With an in-process server (P194 for the
+    ACP driver) this proposal has no work.

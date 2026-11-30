@@ -17,6 +17,16 @@ Rows of [`../reference-features.md`](../reference-features.md), group
   (`2026-09-05-bot-folder-and-self-setup-design.md`).
 - "`skills/`": the seven built-in skills.
 
+Updated on 2026-11-29 to commit `238f2c67e` (2026-11-29). That commit is the
+version commit of v0.1.187, which has no tag and no release. The newest
+release is v0.1.186 (tag `70eb44c1a`). This file had no section for
+v0.1.186, so one subagent read the changes from `83d18e3af` to
+`238f2c67e` on the files that this file cites. The section "Changes up to
+`238f2c67e` (v0.1.187)" lists them, with the release of each commit. A
+statement that a change corrects gives the line at `238f2c67e` and ends
+with "(changed in v0.1.187)". The Tag column of the section gives the
+release of each commit. All other line numbers stay at `83d18e3af`.
+
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
 paths are in the reference project. Nobody opened the `enterprise/`
@@ -82,7 +92,11 @@ The main findings of this file:
 2. **A bot import and a person import have different rules.** A person's
    GitHub import arrives off (`server/skills.ts:541-546`). A bot's
    `skill_manage import` becomes a create and applies at once
-   (`server/index.ts:13409-13411`). Section 3.6.
+   (`server/index.ts:13409-13411`). Section 3.6. At `238f2c67e` the prompt
+   of the person's default bot says that "imports are local and arrive
+   switched off until reviewed there" (`server/system-prompt.ts:84`, commit
+   `e428b1023`). That is true for a person's import, not for a bot's
+   `skill_manage import` (changed in v0.1.187).
 3. **Any bot can change the skills of all bots of its person.** The note says
    "by asking your Chief". The code has no Chief check
    (`server/drivers/agents-catalog.ts:812`, `:816-818`), and a test has a
@@ -125,11 +139,18 @@ The main findings of this file:
 - **Skill from this computer:** a skill that the person brought in from
   another AI tool on the same computer. One read-only copy serves every bot
   (`server/imported-skills.ts:1-10`). The import flow is a separate feature.
+  At `238f2c67e` the person can remove it from one bot, and can remove the
+  copy for every bot when its source folder is gone
+  (`server/imported-skills.ts:471-500`, commit `c3227876e`) (changed in
+  v0.1.187).
 - **Native skill:** a skill that the engine loads by itself from the
   person's folders, for example `~/.codex/skills`
   (`server/native-skills.ts:86-93`).
 - **Project skill:** a skill in the work folder of a turn, in `.agents/skills`,
   `agents/skills` or `.claude/skills` (`server/native-skills.ts:95`).
+  At `238f2c67e` a chat API bot on a Local VM also gets them, by their
+  path in the VM (`server/native-skills.ts:120-134`, commit `70b62c8c4`)
+  (changed in v0.1.187).
 - **Library skill:** a skill in the shared library
   `<data>/skills-library/` (`server/skill-library.ts:221-239`).
 - **All-bots skill:** a skill in the store of one person under
@@ -176,6 +197,152 @@ The main findings of this file:
 No contradiction with these files was found. Their line numbers are at older
 commits. This file cites only lines at `83d18e3af`.
 
+## Changes up to `238f2c67e` (v0.1.187)
+
+From `83d18e3af` to `238f2c67e`, the commits of the table change this
+feature. Each line number in this section is at `238f2c67e`. "Tag" is the
+first release that has the commit (`git tag --contains`), or "after
+v0.1.186" when no release has it.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| In a room, the first answer to a person's message may list and write skills once, and each bot that this answer @mentions may too, once, on its first turn. A bot that only a later answer names is refused. The first answer hands these shares only when a person started the room turn, and also when its own engine cannot write skills. It takes the claim only when its turn dispatches, and gives it back when the turn never ran | `ca790a6ae`, `0a758e63a`, `70fb6fa6d`, `1129e6e3e`, `f916e13b2`, `b0399509e`; test `4bcbbcc1a` | v0.1.186 | `server/agents-turn.ts:98-135`; `server/index.ts:9599`, `:10071`, `:10294`, `:10306`, `:10381`, `:10738`, `:10782`, `:13387`, `:13400`; test `server/room-mention-skills.e2e.test.ts:10` | 3.4 |
+| A My Cloud bot that is open in place on this computer gets no skill commands in the `/` menu and no `/learn` | `09becbbc1` | v0.1.186 | `src/components/Composer.tsx:320-321` | 3.8 |
+| A Chief of Staff can turn named skills on or off for up to 40 teammate skills in one call (`skill_manage` action `teammates`). All apply or none. Outside a room they apply at once when the Chief's own skill changes do, with one receipt and one Undo. In a room a card always waits. Undo is refused when a listed skill changed or the Chief no longer manages a listed teammate. A Chief may manage a bot of its departments whatever the bot's audience | `718d02334`, `d23997fc9`, `ec0620460`, `a2b415fb2`, `0695b1fd8`; `4a6da7d49` | after v0.1.186 | `server/host/teammate-skills-host.ts:1-241`; `server/drivers/agents-catalog.ts:120-121`, `:901-907`; `server/index.ts:9063-9070`, `:9270`, `:11151`, `:11172`, `:13406`; `server/peer-roster.ts:85-89`; `src/components/ApprovalCard.tsx:230`; test `server/teammate-skills.e2e.test.ts:10` | 3.4, 3.7, 4.1, 5 |
+| The person can remove a skill from this computer from one bot. When its source folder is gone, Remove deletes the app's copy for every bot. A removed skill leaves the bot's index and list, and a native copy of the same name stays off for that bot. Turning it on again clears the removal | `c3227876e`, `78b28d3a3` | after v0.1.186 | `server/imported-skills.ts:32`, `:108-123`, `:378`, `:400`, `:409`, `:450-453`, `:471-500`; `server/routes/bot-skills.ts:129-141`; `server/native-skill-choices.ts:40`; `server/skill-switch.ts:48`; `src/components/bot-settings/SkillsSection.tsx:372-386`, `:564`, `:577` | 1.1, 3.3, 4.1, 5 |
+| A chat API bot on a Local VM sees the skills of its project in the index, by their path in the VM, and reads them with `vm_exec`. The Skills page lists them when the bot works on the Local VM. The bot's own `skills_list` does not list them | `70b62c8c4` (#5999) | after v0.1.186 | `server/index.ts:2774`, `:8281-8282`, `:10037-10038`, `:13394`; `server/host/skills-library.ts:103-110`, `:200-211`, `:321-323`; `server/native-skills.ts:23-30`, `:101-117`, `:120-134`; `server/container-computer.ts:67`; test `server/openai-compat-vm.e2e.test.ts:205` | 1.1, 3.2, 3.3 |
+| The composer has two more conversation commands, `/compact` and `/context`. The `/` menu hides a skill whose name is the id of a built-in command that the menu shows (before, only `fork`). A whole `/compact`, `/context`, `/archive` or `/delete` runs the built-in, not a skill of that name | `e975031fd` | after v0.1.186 | `src/components/Composer.tsx:348-351`; `src/lib/composer-commands.ts:4`, `:51`; `src/components/use-composer-thread-command.tsx:11-18`, `:51-65`; `shared/skill-command.ts:12` | 3.8, 5 |
+| The prompt of the person's default bot has one more sentence: "For skill questions: each bot's skills, and the shared Skills library every bot can be assigned from, live in that bot's settings under Skills — imports are local and arrive switched off until reviewed there." | `e428b1023`, `34a6d3105` | after v0.1.186 | `server/system-prompt.ts:84`, `:87` | 1 (finding 2), 3.6 |
+| A bot's shell can reach one more route on a shared server. A loopback request to `GET /api/license` with a 64-hex licence-proof header passes the request gate with "service" trust. The route answers six fields of licence state only when the proof matches a licence that the server accepted, and otherwise 403. It never gives the licence itself. This is not a skills change, but it changes what a bot's shell can reach | `c92fe0490` | after v0.1.186 | `server/request-auth.ts:63-68`, `:760-764`; `server/routes/license.ts:51`, `:57-59` | 8 (the problems table, the row "A secret or an access right in the wrong place") |
+
+The subagent checked these commits of the range and found no change to a
+statement of this file, except line numbers:
+
+- `5638d70a4`, `642968816`, `af534cdca`, `c4a3e3165`, `87f989740` (all
+  v0.1.186): the Claude driver. `5638d70a4` moves the table of flag
+  versions to `server/drivers/claude-cli-version.ts:8-20`, and
+  `claudeCliSupports` (an unknown version counts as supported) to `:36-38`.
+  At `238f2c67e` the isolation variable is at `server/drivers/claude.ts:142`,
+  the flags of an isolated turn at `:915-926`, and
+  `cwd = turn.cwd ?? homedir()` at `:968`.
+- `c01144826` (v0.1.186): team rooms split work into threads. The skill
+  lines of its diff are only the config type.
+- `8e5fe0310` (v0.1.186): a test follows the rule that an import arrives
+  switched off.
+- `9f5d35cf4` (after v0.1.186): the Skill Burger card rests for 7 days
+  after 3 closes. See [`chat-ui.md`](chat-ui.md).
+- `b01e838f0`, `49bf2560c`, `378cc5d8f`, `893932678` (after v0.1.186): other
+  agents tools. The text of `skills_list` and `skill_manage` did not change
+  in them.
+- The other commits of the range change other parts of `server/index.ts`,
+  `server/request-auth.ts`, `server/config.ts`, `src/state/store.tsx` and
+  the composer. The report of the subagent lists each one.
+
+**Skill shares in a room** (the series from `ca790a6ae` to `b0399509e`).
+
+1. Before, in a room only the first bot that answered a person's message
+   could list or write skills. A bot that this answer asked to save a skill
+   refused (text of `ca790a6ae`).
+2. `roomSkillsTurn` gives three answers (`server/agents-turn.ts:117-121`):
+   - `writes`: the turn may write and its engine has the agents tools.
+   - `hands`: the turn is the first answer (hop 0) and a person started the
+     room turn. A team board turn starts with a bot trigger, so it hands
+     nothing.
+   - `claims`: `writes` or `hands`.
+3. `allowed` is "skill authoring is on, and the turn is not a card
+   continuation" (`server/index.ts:9599`).
+4. The claim is taken when the turn dispatches (`:10071`). It is given back
+   on `dispatch_failed`, `provider_failed` or a parked turn (`:10294`,
+   `:10306`).
+5. The first answer hands a share to each bot that it @mentions before
+   they run, and the unused shares are withdrawn after them (`:10381`;
+   `agents-turn.ts:125-128`).
+6. The claim is a local object for each person message (`:10782`) and for
+   each room goal (`:10550`). It is in memory only.
+7. A refused call gets 403: "In a room, only the first bot answering a
+   person's message, and a bot it @mentions in that answer, can list or
+   write skills." (`agents-turn.ts:99-101`; `server/index.ts:13387`,
+   `:13400`).
+
+**A Chief switches the skills of teammates** (`718d02334` and its fixes).
+
+1. The call: `skill_manage` with `action: "teammates"` and
+   `changes: [{ bot_id, skill_name, on }]`, 1 to 40 items. Only a Chief sees
+   the action and the field (`server/drivers/agents-catalog.ts:120-121`,
+   `:901-907`). A non-Chief gets 403 (`teammate-skills-host.ts:146`).
+2. Each change must name a bot that exists and is not the Chief, pass
+   `chiefPeerTargetRule("skills")` (`server/index.ts:9063-9070`), and pass
+   the rules of a bot's own switch (`skillSwitchTarget`,
+   `server/skill-switch.ts:38-67`). A skill from this computer cannot be
+   turned on, and a shared skill cannot change. One problem refuses all,
+   with 422 "Nothing was changed." and the list of problems
+   (`teammate-skills-host.ts:90-117`).
+3. The peer rule uses `canManageSetup` (`4a6da7d49`): what `canManage`
+   allows, plus, for a Chief, a bot of one of its departments that is not
+   hidden and not a default bot, whatever its audience
+   (`server/peer-roster.ts:85-89`).
+4. In a room a card always waits: "words a teammate posted there must not
+   change bots' skills by themselves" (`teammate-skills-host.ts:149-150`).
+   Else the changes apply at once when `appliesDirectly` says so, with one
+   receipt and one decision row `auto-approved` (`:156-165`).
+5. `turnAll` turns each step. When one fails, it turns back the steps
+   already turned. A write that throws becomes an error. When a step cannot
+   be turned back, the error names it (`:62-87`).
+6. The record `teammate-skills/<requestId>.json` keeps the Chief and, for
+   each change, the digest of the kind and the full `SKILL.md` (`:37-59`).
+   It stays until Undo or Deny.
+7. Approve: the reviewed hash must match the preview (409), the record must
+   belong to the Chief (422), and each skill must still match its digest
+   and the peer rule (`:179-212`).
+8. Undo: refused with 403 when the Chief no longer manages a listed bot,
+   and with 409 when any listed skill moved on since: gone, shared, another
+   on or off state, or another `SKILL.md` (`:215-238`).
+9. The receipt's Details shows one line for each teammate
+   (`src/components/ApprovalCard.tsx:230`).
+
+**Remove a skill from this computer** (`c3227876e`, `78b28d3a3`).
+
+1. `DELETE /api/bots/<id>/skills/<name>` takes `scope=bot` (the default)
+   or `scope=all-bots` for an imported skill (`server/routes/bot-skills.ts:129-141`).
+2. `scope=bot` writes the name to
+   `skill-state/<botId>/imported-skills-removed.json`, a separate file "so a
+   version that does not know it never rewrites the removal away"
+   (`server/imported-skills.ts:31-32`, `:471-476`).
+3. `scope=all-bots` deletes the app's copy and its index entry only when
+   the source folder no longer has a `SKILL.md`. It never touches the
+   source files (`:479-500`).
+4. The source counts as gone only when the root folder that it was read
+   from exists on this computer and its `SKILL.md` is missing. A
+   permission error does not count (`:108-123`). Before `78b28d3a3`, on a
+   workspace moved to a Cloud, every imported skill read as gone.
+5. The Skills settings show Remove for an imported skill, with a confirm
+   text. When the source is gone, the line under the skill says so, and
+   Remove clears the copy for every bot
+   (`src/components/bot-settings/SkillsSection.tsx:372-386`, `:564`, `:577`).
+
+**Project skills on a Local VM** (`70b62c8c4`).
+
+1. A turn with no private work folder gets `vmProjectIndex`
+   (`server/index.ts:8281-8282`). It is not empty only on a Local VM turn
+   that is not a Cloud home, not guest-confined, not link-limited and not
+   confined, with `OMB_LOCAL_VM=1` on the agents server. A room member
+   turn has the same rule (`:10037-10038`).
+2. It has only the block "Skills in this project", with no own, library
+   or imported skills (`server/host/skills-library.ts:321-323`).
+3. The engine needs no file tools when the bot's tool scope allows
+   `agents/vm_exec` (`skills-library.ts:200-203`).
+4. The project must be inside the VM workspace folder, which must be
+   inside the data folder and not a link to another place. The walk up
+   stops at the workspace folder (`server/native-skills.ts:23-30`,
+   `:101-117`).
+5. Each path becomes a path in the VM under `/home/cua/workspace`, and the
+   guidance says to read it "with vm_exec on your Local VM"
+   (`native-skills.ts:120-134`; `server/container-computer.ts:67`).
+6. The Skills page lists these skills for a bot that works on the Local VM
+   (`server/index.ts:2774`). The bot's `skills_list` route passes
+   `includeVm = false` (`:13394`), so it does not list them. Read from the
+   code, not tested.
+
 ## 2. Files read completely
 
 Line counts at `83d18e3af`. A file read in ranges is marked.
@@ -197,9 +364,9 @@ Line counts at `83d18e3af`. A file read in ranges is marked.
 | `shared/written-skill.test.ts` | 42 |
 | `shared/skill-fit.ts` | 50 |
 | `shared/skill-fit.test.ts` | 33 |
-| `server/skill-switch.ts` | 99 |
+| `server/skill-switch.ts` | 99. At `238f2c67e`: 104 (read again completely) |
 | `server/skill-switch.test.ts` | 71 |
-| `server/native-skill-choices.ts` | 64 |
+| `server/native-skill-choices.ts` | 64. At `238f2c67e`: 64 (the diff of `c3227876e` read) |
 | `server/native-skill-choices.test.ts` | 105 |
 | `server/skill-link-registry.ts` | 30 |
 | `server/skill-task-links.ts` | 41 |
@@ -211,7 +378,7 @@ Line counts at `83d18e3af`. A file read in ranges is marked.
 |---|---|
 | `server/skill-library.ts` | 612 |
 | `server/skill-library.test.ts` | 179 |
-| `server/host/skills-library.ts` | 486 (in two ranges, all lines) |
+| `server/host/skills-library.ts` | 486 (in two ranges, all lines). At `238f2c67e`: 499 (the diff of `70b62c8c4` and lines 120-125, 318-335 read; not complete) |
 | `server/skills-library.test.ts` | 261 |
 | `server/skills-library-api.test.ts` | 104 |
 | `server/skills-library-config.e2e.test.ts` | 27 |
@@ -227,7 +394,7 @@ Line counts at `83d18e3af`. A file read in ranges is marked.
 | `server/host/skill-switch-host.ts` | 242 |
 | `server/host/skill-switch-host.test.ts` | 134 |
 | `server/cloud-team-skills-all-bots.e2e.test.ts` | 84 |
-| `server/routes/bot-skills.ts` | 210 |
+| `server/routes/bot-skills.ts` | 210. At `238f2c67e`: 223 (read again completely) |
 | `server/direct-apply.ts` | 32 |
 
 **Group C. Learning and the approval card**
@@ -272,7 +439,7 @@ Line counts at `83d18e3af`. A file read in ranges is marked.
 | `server/share-skill-files.test.ts` | 107 |
 | `server/skill-fetch.ts` | 484 |
 | `server/skill-fetch.test.ts` | 668 (in two ranges, all lines) |
-| `server/imported-skills.ts` | 570 (in two ranges, all lines) |
+| `server/imported-skills.ts` | 570 (in two ranges, all lines). At `238f2c67e`: 653 (the diffs of `c3227876e`, `78b28d3a3` and lines 97-123 read; not complete) |
 | `server/imported-skills.test.ts` | 260 |
 | `shared/skill-import.ts` | 56 |
 | `src/lib/skill-import.ts` | 34 |
@@ -284,7 +451,7 @@ Line counts at `83d18e3af`. A file read in ranges is marked.
 
 | File | Lines |
 |---|---|
-| `server/native-skills.ts` | 149 |
+| `server/native-skills.ts` | 149. At `238f2c67e`: 159 (the diff of `70b62c8c4` and lines 1-60, 95-140 read; not complete) |
 | `server/native-skills.test.ts` | 349 |
 | `server/drivers/antigravity-skills.ts` | 92 |
 | `server/drivers/antigravity-skills.test.ts` | 119 |
@@ -303,12 +470,12 @@ Line counts at `83d18e3af`. A file read in ranges is marked.
 | `src/components/SkillsSection.tsx` | 423 |
 | `src/components/SkillsSection.test.ts` | 64 |
 | `src/components/SkillsSection.behavior.test.ts` | 165 |
-| `src/components/bot-settings/SkillsSection.tsx` | 623 |
+| `src/components/bot-settings/SkillsSection.tsx` | 623. At `238f2c67e`: 641 (only the diff of `c3227876e` read; not complete) |
 | `src/components/bot-settings/SkillsSection.test.ts` | 36 |
 | `src/components/bot-settings/OrgSkillsCard.tsx` | 99 |
 | `src/components/bot-settings/WriteCommandCard.tsx` | 120 |
 | `src/components/bot-settings/BotEditorContext.tsx` | 11 |
-| `src/lib/composer-commands.ts` | 68 |
+| `src/lib/composer-commands.ts` | 68. At `238f2c67e`: 67 (read again completely) |
 | `src/lib/composer-commands.test.ts` | 139 |
 | `scripts/testing/skill-approval-preview.tsx` | 22 |
 | `scripts/testing/skill-approval-ui-smoke.cjs` | 102 |
@@ -349,6 +516,15 @@ Line counts at `83d18e3af`. A file read in ranges is marked.
 
 Other files were opened for a few lines of context. Each reader lists them
 in its notes. They are not part of the record.
+
+**Read at `238f2c67e`** (the update to v0.1.187). Read completely: new
+`server/host/teammate-skills-host.ts` (241), `server/agents-turn.ts` (135),
+`src/components/use-composer-thread-command.tsx` (105, lines 1-39 from the
+diff), `src/lib/context-warning.ts` (40), `server/routes/bot-skills.ts`
+(223). Read as the commit diffs plus these lines only (not complete):
+`server/index.ts` (15210) 8278-8283, 9063-9078, 9596-9602, 10068-10072,
+10378-10392, 10775-10784; `src/components/Composer.tsx` 318-324, 330-352;
+`server/drivers/agents-catalog.ts` 895-912; `server/peer-roster.ts` 85-93.
 
 ## 3. How it works
 
@@ -481,7 +657,10 @@ Only an update reads the manifest again just before its swap
 
 1. Only an engine with a private work folder and file tools gets an index.
    The prompt part is `{ id: "skills", label: "Skills index" }`
-   (`server/index.ts:8272`).
+   (`server/index.ts:8272`). At `238f2c67e` a chat API bot on a Local VM
+   with no private work folder gets the block of project skills only, with
+   paths in the VM (`server/index.ts:8281-8282`; `server/host/skills-library.ts:321-323`,
+   commit `70b62c8c4`) (changed in v0.1.187).
 2. `skills` is not in `VOLATILE_SECTIONS`, so the index is in the stable,
    cached half of the system prompt (`server/system-prompt.ts:49-50`). The
    built-in skills are in the volatile part `skill-instructions`
@@ -623,12 +802,19 @@ engine from reading the folder.
 2. `skill_manage` has `action` (create, update, import, enable, disable,
    delete), `skill_name`, `skill_md`, `references` (at most 8, each
    `references/<topic>.md`, up to 32 KB), `gist`, `base_revision`, `source`
-   and `all_bots`.
+   and `all_bots`. At `238f2c67e` a Chief also has the action `teammates`
+   and the field `changes` (1 to 40 items `{ bot_id, skill_name, on }`).
+   Other bots do not see them (`server/drivers/agents-catalog.ts:120-121`,
+   `:901-907`, commit `718d02334`) (changed in v0.1.187).
 3. Its description says "Never change a skill unless the person explicitly
    asked for that named skill" and "It applies at once, with an Undo where
    possible" (`:118-119`, `:738`).
 4. No argument names another bot. The server takes the bot from the turn's
-   token (`server/index.ts:12716-12720`).
+   token (`server/index.ts:12716-12720`). At `238f2c67e` the `teammates`
+   action of a Chief names other bots in `changes[].bot_id`. The server
+   still takes the Chief from the token and checks each target with
+   `chiefPeerTargetRule("skills")` (`server/index.ts:9063-9070`, `:13406`)
+   (changed in v0.1.187).
 5. Both tools are left out when skill authoring is off
    (`server/drivers/agents-catalog.ts:868-870`). Skill authoring is on by
    default (`server/config.ts:599-601`).
@@ -644,7 +830,11 @@ engine from reading the folder.
 **`skill_manage` create or update** (`server/index.ts:13400-13466`)
 
 1. Refused (403) when skill authoring is off in Settings or for this turn, or
-   when the thread is not the bot's own (`:13401-13406`).
+   when the thread is not the bot's own (`:13401-13406`). In a room, a turn
+   may write skills only when it is the first answer to a person's message
+   or a bot that this answer @mentions. Else the 403 says so
+   (`server/agents-turn.ts:98-121`; `server/index.ts:13387`, `:13400` at
+   `238f2c67e`, commits `ca790a6ae` to `b0399509e`) (changed in v0.1.187).
 2. The all-bots path and the switch path come first (section 3.7, and
    [`approval-cards.md`](approval-cards.md) for the switch).
 3. An import is fetched and turned into a create (section 3.6).
@@ -871,6 +1061,12 @@ These are a separate feature. Two facts matter here:
 2. The copies are read-only (files 0400, scripts 0500). Any change, also an
    added file, takes the skill out of every turn until it is brought in again
    (`server/imported-skills.ts:128-191`, `:213-215`).
+3. At `238f2c67e` the person can remove such a skill from one bot. The
+   removal is kept in its own file for that bot, and the skill leaves that
+   bot's index and list. The copy for every bot is deleted only when its
+   source folder is gone (`server/imported-skills.ts:471-500`;
+   `server/routes/bot-skills.ts:129-141`, commits `c3227876e`, `78b28d3a3`)
+   (changed in v0.1.187).
 
 ### 3.7 One skill on many bots
 
@@ -1003,7 +1199,14 @@ search of the whole repository finds them only in that plan. The nearest UI is
 
 1. `/name` at the start of a message runs a skill that is on
    (`shared/skill-command.ts:20-28`). `goal`, `learn`, `setup` and `burst` are
-   built-in commands and win (`:12`).
+   built-in commands and win (`:12`). At `238f2c67e` the composer also has
+   `/archive`, `/delete`, `/compact` and `/context` in a bot conversation.
+   The `/` menu hides a skill with the id of a built-in that it shows. A
+   whole `/compact` (or `/context`, `/archive`, `/delete`) with nothing
+   after it runs the built-in, not a skill of that name. The server list is
+   still the four names above (`src/components/Composer.tsx:348-351`;
+   `src/lib/composer-commands.ts:51`, commit `e975031fd`) (changed in
+   v0.1.187).
 2. `/name` in the middle of a message counts only if a person typed it. The
    start counts only from the person's own line or the owner's routine
    (`:98-107`). Text in code is ignored (`:38-82`).
@@ -1014,6 +1217,9 @@ search of the whole repository finds them only in that plan. The nearest UI is
    cannot run a skill in the middle of a message
    (`server/skill-commands.e2e.test.ts:50-84`).
 5. A group room shows no skill commands (`src/components/Composer.tsx:318`).
+   At `238f2c67e` a My Cloud bot open in place on this computer also shows
+   none, and no `/learn` (`src/components/Composer.tsx:320-321`, commit
+   `09becbbc1`) (changed in v0.1.187).
 
 ### 3.9 The built-in skills
 
@@ -1098,6 +1304,8 @@ Facts of note:
 | `skills-for-all-bots/<scope>/index.json`, `store.json`, `skills/` | The all-bots store of one person | Library format | `server/skills-for-all-bots.ts:65-67`, `:87` |
 | `skills-for-all-bots/requests/<requestId>.json` | The files a card showed, for apply and Undo | 0600 | `server/host/skills-for-all-bots-host.ts:38-55` |
 | `skill-switch/<requestId>.sha256` | The full-text hash that a switch card binds to | 0600 | `server/host/skill-switch-host.ts:50-54` |
+| `teammate-skills/<requestId>.json` | At `238f2c67e`: the Chief and the digest of each teammate skill change, kept until Undo or Deny (changed in v0.1.187) | Atomic, 0600, folder 0700 | `server/host/teammate-skills-host.ts:37-59` |
+| `skill-state/<botId>/imported-skills-removed.json` | At `238f2c67e`: `{ removed: [names] }`, skills from this computer removed from this bot (changed in v0.1.187) | Atomic, 0600, folder 0700 | `server/imported-skills.ts:31-32`, `:93-104` |
 | `skill-review.json` | Review counters, at most 500 | Atomic, 0600 | `server/skill-review.ts:390-401` |
 | `claude-user-skills/.claude/skills` | A link to `~/.claude/skills` (opt-in) | A link, removed when off | `server/turn-settings.ts:15-39`, `:98-124` |
 | `skills/<id>/` (user) | User copies of the built-in format | Read each turn | `server/index.ts:1396` |
@@ -1202,7 +1410,12 @@ also the Skills tab of the bot panel, `src/components/bot-panel/pages.tsx:240-36
    the origin: "All bots", "this computer", "AI", "project", "library" or
    "private" (`:516-521`).
 2. The switch is hidden for a project skill. Remove is hidden for skills from
-   this computer, native skills and project skills (`:527`, `:547`).
+   this computer, native skills and project skills (`:527`, `:547`). At
+   `238f2c67e` Remove shows for a skill from this computer too, with a
+   confirm text. A skill whose source folder is gone shows "Its source
+   folder no longer exists." and its Remove clears the copy for every bot
+   (`src/components/bot-settings/SkillsSection.tsx:372-386`, `:564`, `:577`,
+   commit `c3227876e`) (changed in v0.1.187).
 3. **Turning on a skill that is off opens a review dialog** with the full
    `SKILL.md`. Only "Enable reviewed skill" sends the change (`:154-191`). A
    test proves it (`src/components/SkillsSection.behavior.test.ts:113-126`).
@@ -1433,7 +1646,7 @@ after step 12, and the review joins step 15.
 | Problem | In this feature | Where |
 |---|---|---|
 | The size of the tool list of one turn | Partly. Each index block has a cap. The total has no cap. Native skills have no cap on our side. The Claude comment names 407 tools without isolation (`server/drivers/claude.ts:977`) | 3.2, 3.3 |
-| A secret or an access right in the wrong place | Yes. The scanner has no secret pattern. A person import is not redacted. The review transcript is not redacted in `skill-review.ts` and can go to the helper model (`server/side-jobs.ts:323-326`). Any bot can change all bots. On a self-hosted server, a bot's shell has owner trust by default (`server/request-auth.ts:112`). Handled: learned and shared text is redacted, the token stays on the API host, team scope is the owner | 3.4, 3.6, 3.7 |
+| A secret or an access right in the wrong place | Yes. The scanner has no secret pattern. A person import is not redacted. The review transcript is not redacted in `skill-review.ts` and can go to the helper model (`server/side-jobs.ts:323-326`). Any bot can change all bots. On a self-hosted server, a bot's shell has owner trust by default (`server/request-auth.ts:112`). On a shared server, a bot's shell can also read the licence state at `GET /api/license` when it sends a proof of a licence that the server accepted (`server/request-auth.ts:760-764` and `server/routes/license.ts:57-59` at `238f2c67e`) (changed in v0.1.187). Handled: learned and shared text is redacted, the token stays on the API host, team scope is the owner | 3.4, 3.6, 3.7 |
 | The person's own engine config reaches the bots | Yes for Codex, by design. Claude is kept apart by flags, with an escape variable, a version gap and the home-folder case | 3.3 |
 | The approval model changed | Yes. A skill change applies at once at every level. The old staged model is still in the wire comment, the smoke test and the waiting card. The v0.1.71 note "remove the Teach a skill recorder for now" and the v0.1.72 note "skill authoring on by default" show the same path | 3.4, 3.7 |
 | The same work done two times, or lost | Mostly handled: replay guard, one review for each bot, duplicate names refused, a card answered two times. Gaps: the migration crash, the all-bots remove-then-install, a review result lost at a restart, two first deploys of `deploy.mjs` | 3.4, 3.5, 3.7, 3.9 |
