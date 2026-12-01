@@ -1034,3 +1034,85 @@ P-numbers P806 to P922.
   update read (2 to 159 commits each, without `server/index.ts`). The
   oldest are the research files of batches 1 to 5. A catch-up batch waits
   for the author.
+
+## Batch 16, started 2026-11-30
+
+The author said "start the next analyzing features". No core row was open.
+The main session offered the update to the newest reference, the catch-up
+of the 33 older research files, both, or a wait for v0.1.188. The author
+chose the update.
+
+The reference is at commit `fa1a92378` (2026-11-30), upstream main. It is
+112 commits (not merges) after the tag v0.1.187 (`238f2c67e`). v0.1.188 has
+no tag and no release, so `changelog.md` gets no row in this batch. Each
+agent read only `238f2c67e..fa1a92378` and described the net
+`git diff 238f2c67e fa1a92378`, so a change and its revert (the splash
+wording) are not recorded. A research file that was read at an older
+commit names that commit in its new section and says that the commits
+between it and `238f2c67e` are not read yet: they belong to the catch-up.
+
+The main session gave each commit to exactly one worktree. It mapped the
+changed files of each commit to the research files that cite them, and
+left out the files that more than six research files cite (such as
+`server/index.ts` and `src/locales/en.json`). Each research file was in
+one worktree only. Six Orca worktrees ran at the same time, started with
+`--model claude-opus-5-5`. The agents numbered their proposals UA1 to UF6,
+and the main session gave the P-numbers.
+
+| # | Worktree | Research and plan files | Commits | Proposals | Pull request |
+|---|---|---|---|---|---|
+| 1 | `update-memory-188` | `memory`, `session-search`, `work-digests` | 8 | P923 to P925 | #195 |
+| 2 | `update-chat-window-188` | `chat-ui`, `skills`, `bot-attachments`, `notifications`, `automations`, `avatars`, `look-and-design` | 19 | P926 to P936 | #196 |
+| 3 | `update-rooms-and-team-188` | `mentions`, `bot-coordination`, `threads`, `team-structure`, `team-board`, `connected-apps`, `remote-bots`, `agent-tools` | 13 | P937 to P958 | #197 |
+| 4 | `update-engines-188` | `engines-and-accounts`, `acp-engine-details`, `acp-core`, `driver-contract`, `chat-driver-tool-calls`, `chat-streaming`, `recovery-and-pausing`, `turn-limits`, `approval-levels` | 18 | P959 to P969 | #198 |
+| 5 | `update-safety-and-vault-188` | `safety-floor`, `security-model`, `vault-bitwarden`, `bot-box`, `file-modes-atomic-writes-redaction`, `approval-cards` | 18 | P970 to P979 | #199 |
+| 6 | `update-desktop-and-cli-188` | `desktop-shell`, `headless-server`, `onboarding`, `environments-and-flags`, `localization` | 36 (22 change only locales) | P980 to P991 | #200 |
+
+- The main session estimated 40M to 60M tokens. The agents estimated
+  12M to 21M together. The six agents finished in 13 to 26 minutes, and
+  the status line showed 30% of the weekly limit left at the end.
+- The permission prompts of the agents were not accepted by the main
+  session: the permission of batch 15 was for that batch only. No agent
+  stopped on one.
+- The main session checked two to four key claims of each pull request at
+  `fa1a92378`, and all agree with the code. Some of them:
+  1. `memory`: the journal has a 32 MiB cap and keeps 500 rows of each bot
+     (`server/memory-journal.ts:49-50`).
+  2. `bot-attachments`: "opens files" is a list of 9 driver kinds
+     (`server/workspace.ts:16-18`).
+  3. `team-structure`: a card that changes a bot checks the edit level on
+     the bot that sent the card, the Chief
+     (`server/host/bot-access-gate.ts:95-99`, `:133`).
+  4. `engines-and-accounts`: the "unconfirmed" mark of a model list is a
+     `WeakSet` (`server/startup-model-catalog.ts:84`), and
+     `mergeLocalInject` returns a new object
+     (`server/drivers/local-inject.ts:418`), so the mark is lost.
+  5. `bot-box`: a grant with only a host reaches each path of the host
+     (`server/bot-box/broker.ts:119-125`).
+  6. `headless-server`: `run --export` with `--wait none` is refused
+     before anything is sent (`server/headless/run.ts:173`).
+- Decide first: P923 (how long `memory_changes` keeps rows), P930 ("opens
+  files" as a capability flag), P951 (who may approve a card that changes
+  a bot), P963 (the "unconfirmed" mark as a field), P972 (an MCP tool name
+  parsed once) and P977 (a grant's upstream as a path prefix).
+- The bot link (`server/bot-link/`) has no plan step. P957 and P958 are in
+  `docs/plan/remote-bots.md` with a note, and wait for the author.
+- Not corrected yet, from the reports of the agents (files outside the
+  batch, or owned by another worktree):
+  - `approval-levels.md` lines 428 and 436 and P118 need the effect of
+    `64bdbcdf4` (the MCP tool name past a server name with underscores).
+  - `github-sign-in.md`: `setGithubToken` now refuses to write over an
+    unreadable Vault.
+  - `headless-server`, `engines-and-accounts`, `store-and-data-format` and
+    `composition-root`: the list of secret modes now has 12 names, and the
+    behaviour of `OMB_LAN` changed.
+  - `onboarding.md` (its citation of `analytics.ts:208-210`),
+    `approval-cards.md` and `app-settings.md` cite lines that `3ed8c1b0c`
+    moved.
+  - `goals`: `@all` or a department tag now makes the first member the
+    goal lead. `chat-turns.md` section 9 says a room speaker stays that
+    the new sweep can remove.
+  - `changelog.md` can record the three bot-box fixes and the Vault fix of
+    the problem "A file written over after a failed read" when v0.1.188 is
+    released.
+- The worktrees are removed and the branches are kept.
