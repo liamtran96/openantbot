@@ -42,7 +42,9 @@ claims against the code (section 2.3).
     out of date. `electron-builder.yml:48-49` ships `src/locales/*.json`
     into the app, and `electron/native-text.cjs:4` reads them at run time.
   - [`app-settings.md`](app-settings.md) line 145 gives `en.json` as 12,062
-    lines. At this commit it has 12,347 lines and 12,345 keys.
+    lines. At this commit it has 12,347 lines and 12,345 keys. At
+    `fa1a92378` it has 12,385 lines and 12,383 keys (changed after
+    v0.1.187).
 
 ## 1. In short
 
@@ -87,8 +89,12 @@ does not have shows in English.
 The main facts:
 
 1. English is always complete. The other packs are 33 % to 100 % complete.
-   Only `pt-br` is complete, and no check keeps it complete since
-   2026-11-06 (4.5, 3.11).
+   Only `pt-br` is complete. The check script does not need it, but two
+   tests fail when `pt-br` does not have a key
+   (`src/lib/i18n.test.ts:139-143`,
+   `electron/native-text.node-test.mjs:114-122`) (corrected after
+   v0.1.187: the earlier read said that no check keeps it complete; see
+   "Changes up to `fa1a92378`") (4.5, 3.11).
 2. The person's language pick stays on their own computer. The server has a
    separate default (`config.language`), and it learns each person's
    language from the presence pings (3.3, 3.4).
@@ -101,6 +107,139 @@ The main facts:
 5. A change to an English text that has recorded translations fails the
    check in CI until each translation is drafted again, accepted or removed
    (3.5).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `e1cc6a290`. The commits from `e1cc6a290` to
+`238f2c67e` (the tag v0.1.187) are not read yet.
+
+From `238f2c67e` to `fa1a92378` (2026-11-30), 22 commits change this
+feature. Each line number in this section is at `fa1a92378`. No commit of
+the table is in a release: v0.1.188 has no tag and no release yet. Eighteen
+commits are on one translator branch, `locales-italian-fill-gaps`: the 13
+Italian commits and `f52bfa90b`, `269532581`, `328e8c8ba`, `3a4aa0f02` and
+`9e814edeb`. The merge `85ae3fc52` (2026-11-29, #7322, "Locales: fill the
+remaining Italian catalog gaps, and localize task titles in the inbox and
+pinned threads") brings them into main. Their dates are 2026-11-24 to
+2026-11-28, but none of them is in the tag (`git merge-base
+--is-ancestor`). `d419e3a99`, `51d39f70b` and `c4c54c94c` come in the merge
+`8eb147a79` (#7983), and `c92a7e29a` in the merge `0535b1a84` (#7335).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The status line of the startup screen of the shell is a catalog key, `native.splash.openingWorkspace`. Before, it was the fixed English "Opening your workspace…". `en`, `it` and `pt-br` have the key. `zh` and `zh-tw` do not have it, so they show the English | `f52bfa90b`, `269532581`, `328e8c8ba`, `3a4aa0f02`, `9e814edeb`, `51d39f70b` | after v0.1.187 | `electron/startup-screen.mjs:19`, `:116`; `electron/main.mjs:2805-2806`; `src/locales/en.json:10058`; `src/locales/it.json:10025`; `src/locales/pt-br.json:9983` | 3.10, 4.2, 4.5 |
+| The English text is "Opening your installation…", not "workspace", because a test bans "workspace" in each English value except three keys. The key name keeps "Workspace". Evidence: `51d39f70b` reverts a change back to "workspace" (`d419e3a99`, no net change): "The repo's words test requires "installation" in English copy" | `269532581`, `51d39f70b` | after v0.1.187 | `src/locales/words.test.ts:9`, `:11-16` | 6.1 |
+| A test reads each `t("…")` and `nativeT("…")` of `electron/` and fails when English has no value for the key. So the shell cannot read a key that the catalog does not have. Evidence: `328e8c8ba` removed the splash key from `en.json`, and `3a4aa0f02` put it back: "source guards failed after the key was dropped from en.json on merge" | `328e8c8ba`, `3a4aa0f02` | after v0.1.187 | `src/locales/sent-keys.test.ts:32-39`, `:41-47` | 6.1 |
+| Two keys that no code reads are removed: `chat.sentMidTurnHint` (from `en` and the 15 packs) and `composer.followUp.steerHint` (from `en`, `it`, `ja`, `pt-br`, `zh` and `zh-tw`), with their 20 hashes. The commit changes 17 files: the 16 packs and `source-hashes.json` | `c92a7e29a` (merge `0535b1a84`, #7335) | after v0.1.187 | `src/locales/*.json`; `src/locales/source-hashes.json` (script) | 4.2, 4.4, 4.5 |
+| `pt-br` gets the new English key `phone.code.appRefusesAddress` (English from `7479711c3`, another feature). `pt-br` has each of the 12,383 English keys | `c4c54c94c` | after v0.1.187 | `src/locales/pt-br.json:4823` | 1, 4.5 |
+| Keys with a translation and no recorded hash: `it` 427, `pt-br` 8, `de` 4. At `238f2c67e` each translated key had a hash. Two merges of main into the translator branch dropped hashes that the branch had recorded: `3ab4092e4` dropped the hash of the splash key that `9e814edeb` added, and `2fd0b602f` took the hash file of main and dropped the 422 `it` hashes that `dfc21c807` added. The check passes a key with no hash, so these keys have no stale guard until the next release records them | `9e814edeb`, `dfc21c807` (merges `3ab4092e4`, `2fd0b602f`) | after v0.1.187 | `src/locales/source-hashes.json` (script); `scripts/generate-locale.mjs:103-105`, `:116-117` | 3.5, 4.4 |
+| The Italian pack goes from 11,922 keys (96.3 %) to 12,349 keys (99.7 %): 429 keys added and 2 removed. 34 English keys are missing: the 26 `settings.licence.*` keys and `serverError.seats.full` (missing at `238f2c67e` too), and 7 keys that English added after the tag. Five of the 429 come from other commits: `notifications.clearAll` and `.cleared` (`8b02e5d87`), `native.splash.openingWorkspace` (the splash commits), and `botIdentity.material.matte` and `.metallic` (the branch merge `b9058d9c0`) | `223066a19`, `7ed008f28`, `62bd926f9`, `f58a57028`, `b97821c7c`, `b694ccd2c`, `2dc6905a3`, `983f3f773`, `dfc21c807` (group C) | after v0.1.187 | `src/locales/it.json` (script); `src/locales/en.json:1338`, `:5670` | 4.5 |
+| `it` has all 497 `server.*` keys (the board brief and wake lines are new) and all 382 `native.*` keys | `b97821c7c`, `dfc21c807` (group C) | after v0.1.187 | `src/locales/it.json:454` (script) | 3.7, 4.5 |
+| The finished and pinned lists of the inbox show the catalog word for the two factory titles ("New thread", "Shared chat"), in the row and in its label. Before, they showed the stored English title | `027401486` (group C) | after v0.1.187 | `src/components/inbox/FinishedThreads.tsx:78-79`, `:87`; `src/components/inbox/PinnedThreads.tsx:46-47`, `:57`; `src/lib/task-title.ts:5-8` | 3.9, 5.2 |
+| The server title "New task" has no catalog word. So an untitled room thread (and a bot thread from one load path) stays English in those lists until the title job renames it | `027401486` (group C, a gap) | after v0.1.187 | `src/lib/task-title.ts:7`; `server/thread-title.ts:6`; `server/store.ts:446`, `:478`, `:809`, `:951`, `:987`, `:999`, `:2195` | 3.9 |
+| Bad machine translations of the quit, open and reload items of the menu, the tray and the context menu are corrected: "Smettetela." ("Stop it!") becomes "Esci" or "Chiudi", and "Reload" becomes "Ricarica" | `92101c276`, `d3393532c` (group C) | after v0.1.187 | `src/locales/it.json:9957`, `:9965`, `:9982`, `:10028-10029`; `electron/menu.mjs:43`, `:128`, `:141`; `electron/system-tray.mjs:19-21`; `electron/context-menu.mjs:197` | 3.10 |
+| Small Italian wording changes: `task.untitledChat` gets a capital letter, `model.scope.bot` is shorter, `engineSetup.device.enableNote` agrees with its English of today | `027401486`, `e9404faa3`, `dfc21c807` (group C) | after v0.1.187 | `src/locales/it.json:3484`, `:3661`, `:6393`; `src/components/ModelPicker.tsx:689` | 4.5 |
+| The Italian name of the role "Chief of Staff" is "assistente principale" in 33 values. The Italian table of the first hour still says "capo di gabinetto". Three values have an error of article or capital letter. The commit also corrects `onboarding.meet.title` ("Condividi su Facebook {app}" becomes "Conosci {app}") | `f52bfa90b` | after v0.1.187 | `src/locales/it.json:2396`, `:2887`, `:3252`, `:4711`, `:8131`; `server/host/first-hour-words.ts:152`, `:156` | 3.8 |
+
+Group C read the 13 Italian commits. Its report is the source of the rows
+marked "group C". Group D checked three of its claims at `fa1a92378`, and
+all three agree with the code: the 427 keys with no hash and the check that
+passes them, the two titles of `localizedTaskTitle`, and the role name in
+the first-hour table.
+
+**The splash line.** Seven commits change this one line, and the net
+change is small: the line is a catalog key with "installation". A script
+that parses the JSON on each side of `328e8c8ba` finds one key removed.
+The other lines of its diff (about 7,300 in `zh`, `zh-tw` and `pt-br`)
+only change the order of the keys, and the net diff from `238f2c67e` to
+`fa1a92378` has no change of order.
+
+The shell gives its own lookup to the screen: `createStartupScreen({ …, t:
+nativeT, lang: nativeText.intlTag() })` (`electron/main.mjs:2805-2806`).
+The screen shows `${attribute(t("native.splash.openingWorkspace"))}`
+(`electron/startup-screen.mjs:19`). A later call of `status(text)` replaces
+the line (`:116-117`). The test of the screen checks the
+`lang` attribute and the Close label in `pt-br`, but not the status line
+(`electron/startup-tray.node-test.mjs:158-161`). The startup screen is also
+part of the desktop shell feature. This section records only its words.
+
+**The tests keep `pt-br` complete (a correction of the earlier read).**
+Section 1 and 3.11 said that no check keeps `pt-br` complete since
+2026-11-06. That is wrong. Two tests fail when `pt-br` does not have a key:
+
+- `activePackComplete()` must be true for `pt-br`
+  (`src/lib/i18n.test.ts:139-143`). It is true only when the pack has each
+  English key (`src/lib/i18n.ts:102-104`).
+- "the shipped catalog: English reads every native key, and pt-br has them
+  all" (`electron/native-text.node-test.mjs:114-122`).
+
+The two tests have no change from `238f2c67e` to `fa1a92378`. The message
+of `9e814edeb` says that they failed when `pt-br` did not have the splash
+key. So each new English key needs its `pt-br` value before the tests pass:
+`c4c54c94c` adds the `pt-br` value of a new English key about four hours
+after `7479711c3` added the English (an ancestor of it).
+The check script still passes a missing key (3.5).
+
+**The counts at `fa1a92378`** (script output). The script parses each pack
+and `source-hashes.json` at `fa1a92378`. `en.json` has 12,383 keys in
+12,385 lines (12,375 keys at `238f2c67e`), 382 `native.*` keys, 237
+`serverError.*` keys and 497 `server.*` keys. No pack has a key that
+English does not have, a placeholder that differs, a hash of a key that the
+pack does not have, or a stale hash.
+
+| Pack | Keys | Cover % | Missing | Same as English | Hashes | No hash |
+|---|---|---|---|---|---|---|
+| `de` | 4,573 | 36.9 | 7,810 | 121 | 4,569 | 4 |
+| `es` | 6,758 | 54.6 | 5,625 | 155 | 6,758 | 0 |
+| `fr` | 4,169 | 33.7 | 8,214 | 86 | 4,169 | 0 |
+| `hi` | 4,021 | 32.5 | 8,362 | 40 | 4,021 | 0 |
+| `it` | 12,349 | 99.7 | 34 | 265 | 11,922 | 427 |
+| `ja` | 8,293 | 67.0 | 4,090 | 100 | 8,293 | 0 |
+| `ko` | 7,985 | 64.5 | 4,398 | 86 | 7,985 | 0 |
+| `pl` | 7,454 | 60.2 | 4,929 | 133 | 7,454 | 0 |
+| `pt-br` | 12,383 | 100.0 | 0 | 254 | 12,375 | 8 |
+| `ru` | 7,508 | 60.6 | 4,875 | 96 | 7,508 | 0 |
+| `tr` | 6,253 | 50.5 | 6,130 | 102 | 6,253 | 0 |
+| `uk` | 4,438 | 35.8 | 7,945 | 39 | 4,438 | 0 |
+| `vi` | 6,434 | 52.0 | 5,949 | 110 | 6,434 | 0 |
+| `zh` | 12,256 | 99.0 | 127 | 125 | 12,256 | 0 |
+| `zh-tw` | 10,584 | 85.5 | 1,799 | 103 | 10,584 | 0 |
+
+From `238f2c67e` to `fa1a92378`, only `it`, `pt-br` and `en` change much.
+The other packs change by one to four keys (`c92a7e29a`, `8b02e5d87`, and
+the four `automations.*` keys of `de` from another feature). The other
+differences from section 4.5 (for example `zh` 12,253 to 12,256) come from
+commits before `238f2c67e`, which are not read yet.
+
+**The Italian role name.** `f52bfa90b` changed the Italian name of "Chief
+of Staff" by hand, from "Capo di gabinetto", "Capo di Stato Maggiore" or
+"capo dello staff" to "assistente principale" (`src/locales/it.json:2396`
+`sidebar.bot.chiefOfStaff`, `:2887` `chat.chiefOfStaff`). Three values have
+slips: "compreso il Assistente principale" (`:3252`), "Proponibile dal
+assistente principale" (`:4711`) and "Il tuo Assistente principale"
+(`:8131`). The Italian glossary of the draft tool has no term for the role
+(`scripts/generate-locale.mjs:402-409`). The Italian greeting of the first
+hour still says "il tuo capo di gabinetto"
+(`server/host/first-hour-words.ts:152`, `:156`), and that file has no
+change after the tag.
+
+**The shell words.** Before `92101c276` (2026-11-28), the Italian quit item
+was "Smettetela." ("Stop it!"). It came in `24f339c37` (2026-11-21, first
+tag v0.1.177). Now the menu says "Esci" (`it.json:9965`,
+`electron/menu.mjs:128`) and the tray says "Chiudi OpenMausBot"
+(`it.json:10029`, `electron/system-tray.mjs:21`) for the same action. No
+test compares them.
+
+**What the readers read for this update.** Group D read the net diff of
+`electron/startup-screen.mjs` and each diff of its nine commits, and read
+in ranges at `fa1a92378`: `electron/startup-screen.mjs:1-19`, `:114-118`;
+`electron/main.mjs:2800-2815`; `src/locales/words.test.ts:1-52`;
+`src/locales/sent-keys.test.ts:1-48`; `electron/native-text.node-test.mjs:112-124`;
+`src/lib/i18n.test.ts:139-152`; `electron/startup-tray.node-test.mjs:150-161`.
+A script compared all 16 packs and `source-hashes.json` by key at
+`238f2c67e` and `fa1a92378`, and before and after `328e8c8ba`. Group C read
+the net diff of `src/locales/it.json`, the two inbox lists and
+`src/lib/task-title.ts`.
 
 ## 2. Files read completely
 
@@ -316,7 +455,9 @@ count a pack as a full read.
      (`src/lib/i18n.test.ts:195-198`).
 9. `activePackComplete()` is true only when the active pack is not English
    and has each English key (`src/lib/i18n.ts:102-104`). Only the subtitle of
-   the language setting uses it (5.1).
+   the language setting uses it (5.1). A test needs it to be true for
+   `pt-br` (`src/lib/i18n.test.ts:139-143`), so that test fails when
+   `pt-br` does not have an English key (corrected after v0.1.187).
 10. `intlLocale()` gives the app language to `Intl` for dates and numbers. It
     keeps the system region only when the system speaks the same language
     (`en` with a system `en-GB` gives `en-GB`) (`src/lib/i18n.ts:77-87`).
@@ -424,7 +565,9 @@ count a pack as a full read.
      (`:55-57`).
 3. It passes:
    - a missing key, because the window shows English (`:248`).
-   - a translated key with no recorded hash (`:103-105`).
+   - a translated key with no recorded hash (`:103-105`). At `fa1a92378`,
+     439 keys of `it`, `pt-br` and `de` have no hash (changed after
+     v0.1.187).
    - a hash of a removed key (`:111-112`).
 4. It prints the percent translated for each pack (`:258`). Any thrown error
    gives exit code 1. Success gives 0 (`:573-580`).
@@ -541,7 +684,7 @@ count a pack as a full read.
 
 ### 3.7 Write a server line
 
-1. A server line is a key under `server.` in `en.json`. 497 of the 12,345
+1. A server line is a key under `server.` in `en.json`. 497 of the 12,345 (497 of the 12,383 at `fa1a92378`, changed after v0.1.187)
    keys are server lines. `ServerLineKey` is the type of these keys, so a
    wrong key fails to compile (`server/server-lines.ts:9`).
 2. `serverLine(language, key, params)` reads `byLanguage(packs,
@@ -620,6 +763,10 @@ count a pack as a full read.
    - The role name "Chief of Staff" is "Chief of Staff" in the German table
      (`first-hour-words.ts:74`) and "Stabschef" in the German pack. It is
      "幕僚长" in the Chinese table (`:254`) and "总协调机器人" in the pack.
+   - It is "capo di gabinetto" in the Italian table
+     (`first-hour-words.ts:152`, `:156`) and "assistente principale" in the
+     Italian pack (`src/locales/it.json:2396`), since `f52bfa90b` changed
+     the pack (changed after v0.1.187).
    - `brief-cards.ts` writes a table text and a pack key for the same card
      (`server/host/brief-cards.ts:205`, `:229`). Which one the client shows
      is not verified.
@@ -642,6 +789,12 @@ count a pack as a full read.
    language". In the code, the conversation's language is the language of
    the request text, not the language that `conversationLanguage` gives.
 4. The fallback title `"New task"` is fixed English (`server/thread-title.ts:6`).
+   The window turns two other factory titles into catalog words:
+   `localizedTaskTitle` maps "Shared chat" to `task.sharedChat` and "New
+   thread" to `task.untitledChat` (`src/lib/task-title.ts:5-8`). It does not
+   map "New task". Since `027401486`, the finished and pinned lists of the
+   inbox call it too (`src/components/inbox/FinishedThreads.tsx:78`,
+   `src/components/inbox/PinnedThreads.tsx:46`) (changed after v0.1.187).
 5. The test checks the instruction for the three sources with Chinese input
    (`server/thread-title.test.ts:116-130`).
 
@@ -682,6 +835,17 @@ count a pack as a full read.
    packs (`electron/lend-automatically.node-test.mjs:678-689`). Nine
    languages show the English "Used your Chrome" because their pack does not
    have that key.
+10. The status line of the startup screen is the catalog key
+    `native.splash.openingWorkspace`, "Opening your installation…"
+    (`electron/startup-screen.mjs:19`, `src/locales/en.json:10058`). The
+    shell gives its lookup to the screen (`electron/main.mjs:2805-2806`).
+    `zh` and `zh-tw` do not have the key, so they show English. Before, the
+    line was the fixed English "Opening your workspace…" (changed after
+    v0.1.187, `f52bfa90b` and the splash commits).
+11. Italian has all 382 `native.*` keys. `92101c276` replaced the machine
+    translation "Smettetela." ("Stop it!") of the quit items with "Esci"
+    (menu) and "Chiudi OpenMausBot" (tray) (`src/locales/it.json:9965`,
+    `:10029`) (changed after v0.1.187).
 
 ### 3.11 The history: languages and keys added and removed
 
@@ -700,8 +864,11 @@ count a pack as a full read.
    - `b561a8fca` (2026-11-06), "Every language follows the same locale rule:
      missing strings fall back to English", removed it (5 files, 257 lines
      deleted). The guide now says that pt-BR "may lag behind English"
-     (`docs/localization-pt-br.md:357-362`). `pt-br` is still complete by
-     practice.
+     (`docs/localization-pt-br.md:357-362`). `pt-br` is still complete,
+     and two tests keep it complete (`src/lib/i18n.test.ts:139-143`,
+     `electron/native-text.node-test.mjs:114-122`). So the gate of the
+     check script went, but the gate of the tests stays (corrected after
+     v0.1.187).
 4. Large key removals from `en.json`:
    - `32ddea795` (10-21): 159 keys of `cloudMove.*`, added in `00552b202`
      (09-29), three weeks before.
@@ -728,6 +895,8 @@ count a pack as a full read.
 - `src/locales/en.json`: one flat JSON object of 12,345 string keys in 12,347
   lines. 228 namespaces (the part before the first dot). The largest:
   `settings` 894, `chat` 723, `server` 497, `routines` 410, `native` 381.
+  At `fa1a92378`: 12,383 keys in 12,385 lines, and `native` 382 (changed
+  after v0.1.187).
 - The keys are not sorted, and a namespace is not in one block. 94
   namespaces are in more than one run (`settings` in 48 runs). The order is
   the order of insertion.
@@ -761,6 +930,12 @@ owner can write it in their own turn. Another person or a guest gets 403
 - Translated keys with no hash yet: `pt-br` 5, `vi` 181.
 - `zh` has 10 hashes for keys that `zh.json` does not have, for example
   `modelgoOffer.addKey`. `--check` ignores them.
+- At `238f2c67e` (the release v0.1.187) each translated key has a hash, and
+  no pack has a hash for a key that it does not have. At `fa1a92378`, keys
+  with no hash: `it` 427, `pt-br` 8, `de` 4. Two merges of main into the
+  Italian branch dropped hashes that the branch had recorded (changed after
+  v0.1.187). The table of "Changes up to `fa1a92378`" has the hash counts
+  of each pack.
 - Sample: `de` `voice.liveCall.title` has the hash of "Live call voice".
 
 ### 4.5 Coverage of each pack (script output)
@@ -789,7 +964,13 @@ missing from all 15 packs.
 
 - Most partial packs do not have the same 356 `native.*` keys and 229
   `serverError.*` keys. So the menus of the shell and the error texts are
-  English in 11 languages.
+  English in 11 languages. At `fa1a92378` these 11 packs have 25 of the
+  382 `native.*` keys (381 at `238f2c67e`), and `it` has all 382 (changed
+  after v0.1.187). They have 7 of the 237 `serverError.*` keys, the same
+  at `238f2c67e`.
+- The table above is at `e1cc6a290`. The table at `fa1a92378` is in
+  "Changes up to `fa1a92378`". There, `it` has 12,349 keys (99.7 %, 34
+  missing) and `pt-br` 12,383 (changed after v0.1.187).
 - German has all 497 `server.*` keys, because a test needs them (6.2). `vi`
   has 285 of the 497.
 - The values equal to English are mostly brand names, codes and texts with
@@ -854,7 +1035,10 @@ missing from all 15 packs.
 
 - `<html lang>` and `<html dir>` (3.2).
 - Dates and numbers use the app language through `intlLocale()` (3.2).
-- The shell menus, trays, window title, badge and update prompts (3.10).
+- The shell menus, trays, window title, badge and update prompts (3.10),
+  and the status line of the startup screen (changed after v0.1.187).
+- The finished and pinned lists of the inbox show "New thread" and "Shared
+  chat" as catalog words (3.9, changed after v0.1.187).
 - The activity-log window of lending gets `locale: nativeText.intlTag`
   (`electron/main.mjs:1477-1479`).
 - Server lines in a chat, in notifications and in push titles (3.7).
@@ -873,14 +1057,14 @@ gives 20 tags: 16 packs and the 4 aliases.
 | `vocabulary.test.ts` | A table of retired product names, each with its replacement (`:11-28`). The vendor name of one cloud is allowed only next to "own key" (`:31-37`). Each pack keeps the brand verbatim and has no old name (`:116-125`). Source files, parsed with the TypeScript AST, have no retired name (`:75-87`, `:127-138`). The docs site too (`:140-152`). Ten "copy names a control" checks (`:180-183`) | English, all packs, en and pt-br |
 | `everyday-words.test.ts` | Internal words (engine, instance, server, workspace, VPS, Local VM) are banned on 15 groups of everyday screens (`:7-37`, `:70-80`). Placeholders and code are removed first (`:105`). The count left for each pending word is in an `it.todo` title, so it reports and never fails (`:136-139`) | English |
 | `welcome-words.test.ts` | The same idea for `onboarding.*` and `cloudWelcome.*`. Exact words of the welcome (`:17-23`) | English |
-| `words.test.ts` | No "Organisation" or "workspace" (`:11-16`), with three allowed "workspace" keys (`:9`). 17 named files have none of about 50 phrases (`:39-45`). No em dash in onboarding (`:47-52`) | English |
+| `words.test.ts` | No "Organisation" or "workspace" (`:11-16`), with three allowed "workspace" keys (`:9`). It made the splash line say "installation" (`51d39f70b`, changed after v0.1.187). 17 named files have none of about 50 phrases (`:39-45`). No em dash in onboarding (`:47-52`) | English |
 | `departments.test.ts` | "team" banned, "department" needed (`:18-24`) | English |
 | `settings-words.test.ts` | Each pack has each key that Settings shows (`:40-43`) | all files |
 | `mcp-sign-in-path.test.ts` | The path "Apps → MCP servers" uses each pack's own labels (`:11-21`) | all files |
 | `trial-days.test.ts` | Each pack has the `.one` and `.many` pair, the old key is gone, `.one` has no `{days}` (`:9-32`) | all packs |
 | `credential-store-words.test.ts` | `connectors.stale` is in each pack and does not say "Mac" (`:5-12`) | all packs |
 | `command-words.test.ts` | `burstDesc` is translated where `goalDesc` is. The burst card is complete in `zh` and `zh-tw` (`:19-35`) | all files |
-| `sent-keys.test.ts` | Keys that server, shared or shell code sends exist in English, and the shell never shows a raw key. A floor of 100 calls stops an empty scan (`:32-47`) | English |
+| `sent-keys.test.ts` | Keys that server, shared or shell code sends exist in English, and the shell never shows a raw key. A floor of 100 calls stops an empty scan (`:32-47`). It failed when `328e8c8ba` removed a key that the shell still read (`3a4aa0f02`, changed after v0.1.187) | English |
 | `native-keys.test.ts` | `native.*` keys in both directions, and the shell alias table equals the window table (`:19-40`) | all packs |
 | `data-keys.test.ts` | No `data.*` key that no code reads (`:19-26`) | English |
 | `screen-words.test.ts` | The final-action and secret-field words cover each shipped language (`:7-12`) | the list |
@@ -913,7 +1097,7 @@ and `packages/phone-protocol/src` with the TypeScript AST (`:21`):
 
 | Test | What it proves |
 |---|---|
-| `src/lib/i18n.test.ts` | The resolve order, the aliases, the last load wins, a failed load gives English and tries again, one JSON file for each picker language (`:108-115`), `tFromServer` |
+| `src/lib/i18n.test.ts` | The resolve order, the aliases, the last load wins, a failed load gives English and tries again, one JSON file for each picker language (`:108-115`), `tFromServer`. `activePackComplete()` is true for `pt-br`, so `pt-br` must have each English key (`:139-143`) (corrected after v0.1.187) |
 | `src/lib/language-preference.test.ts` | The precedence, the move from `localStorage` into the desktop app, no server call |
 | `src/lib/locale-memo.test.ts` | A memo component draws again after a language change |
 | `server/host/person-languages.test.ts` | Own pick beats the setting (`:19-31`). Different picks give English (`:33-49`). Private and shared threads (`:51-61`). A restart keeps the data (`:63-72`). A damaged file starts fresh (`:74-81`). `forPlace` order (`:84-93`) |
@@ -923,7 +1107,7 @@ and `packages/phone-protocol/src` with the TypeScript AST (`:21`):
 | `src/lib/server-word-contracts.test.ts` | Coded lines render the same text on both sides (3.8) |
 | `server/host/first-hour-words.test.ts` | A list of 15 tags, copied by hand (`:5-10`), and no line equal to English (`:17-20`) |
 | `server/host/brief-words.test.ts` | Some `en` and `pt-br` values equal the packs. No language coverage check |
-| `electron/native-text.node-test.mjs` | Path safety (`:30-41`), the order of languages, the fallback, `Intl.ListFormat` (`:101-112`) |
+| `electron/native-text.node-test.mjs` | Path safety (`:30-41`), the order of languages, the fallback, `Intl.ListFormat` (`:101-112`). English and `pt-br` have each `native.*` key (`:114-122`) (corrected after v0.1.187) |
 | Seven `src/components/*.i18n.test.ts` and `src/lib/chat-copy.i18n.test.ts` | Words are looked up at draw time, not when the module loads. Exact German, pt-BR, Japanese and Chinese texts. Wire values, bot choices and user names stay untranslated (`OptionCard.i18n.test.ts:57-69`, `:84-90`, `Sidebar.i18n.test.ts:61-72`). Some keys exist in each pack. A missing key gives English (`PluginsPanel.i18n.test.ts:62-63`). `setLocale` returns the locale that it used (`chat-copy.i18n.test.ts:40-45`) |
 
 No test scans all components for hard-coded English. Each component test
@@ -949,7 +1133,7 @@ decision covers it.
 
 | Part | The reference | Ours now | Where it goes |
 |---|---|---|---|
-| English catalog | `src/locales/en.json`, flat, 12,345 keys | None | `crates/bot-desktop/ui/src/locales/en.json`, or a folder that the window, the shell and `bot-core` all read (T3) |
+| English catalog | `src/locales/en.json`, flat, 12,345 keys (12,383 at `fa1a92378`, changed after v0.1.187) | None | `crates/bot-desktop/ui/src/locales/en.json`, or a folder that the window, the shell and `bot-core` all read (T3) |
 | Lookup in the window | `src/lib/i18n.ts`, `src/locales/index.ts` | None | `crates/bot-desktop/ui/src/i18n/` (React and TypeScript, D13) |
 | Draw again after a change | `src/lib/use-active-locale.ts`, `src/lib/locale-memo.ts` | None | the same folder |
 | Language setting | `src/lib/language-preference.ts`, `src/components/AppSettingsRows.tsx:207-231`, `server/app-settings/registry.ts:173-177` | None | the settings of step 6 in `bot-core` (`settings.rs`), and the settings screen in `bot-desktop` (T4) |
@@ -1152,7 +1336,7 @@ path check of the reference.**
 | A secret or an access right in the wrong place | The draft tool uses the developer's own `claude` CLI sign-in. It reads no key. It sends only English UI texts. The child gets the whole environment (`scripts/generate-locale.mjs:461-469`). The model settings entry `general.language` is writable only by the owner in their own turn (`server/app-settings/host.ts:165`) | T7 |
 | Tests that fail by chance, and a red main branch | The check blocks a merge (`ci.yml:101-102`) and a push that touches `src/locales/` (`scripts/pre-push-check.mjs:29`). The ratchet fails a pull request that changes released English. The release step can record a stale hash and make the bump pull request red (`scripts/generate-locale.mjs:386-392`). Two tests depend on the ICU data of Node, one on a fixed temporary file name (6.4) | T6 |
 | A file written over after a failed read | The draft tool refuses a damaged pack and throws on a parse error (`:146-152`, `:543-544`). Its writes are atomic (`:186-210`). A missing hash file reads as empty and turns the check off (`:164`). A damaged `person-languages.json` is written over by the next ping (`server/host/person-languages.ts:37-48`) | T5, T6 |
-| A feature added, then removed or reversed | No language was removed. The pt-br completeness gate lived 15 days (`a87de3f96`, `b561a8fca`). `cloudMove.*` lived three weeks (159 keys). `tr` came "100%" and is 50.6 % now (3.11) | T12 |
+| A feature added, then removed or reversed | No language was removed. The pt-br completeness gate of the check script lived 15 days (`a87de3f96`, `b561a8fca`), but two tests still keep `pt-br` complete (corrected after v0.1.187). `cloudMove.*` lived three weeks (159 keys). `tr` came "100%" and is 50.6 % now (3.11). | T12 |
 
 v0.1.186, "Titles: written in the conversation's language": the prompt asks
 for the language of the request text (`server/thread-title.ts:49`, commit
@@ -1190,3 +1374,10 @@ for the language of the request text (`server/thread-title.ts:49`, commit
 - The history: only commits with a net deletion over 60 lines and one search
   for each namespace were read. 2,311 commits touch `en.json`.
 - The ICU build of Node in CI.
+- After v0.1.187: that an untitled room thread really shows "New task" in
+  the pinned or finished list. The code path is read, the app was not run.
+- After v0.1.187: that the two `pt-br` tests failed when the splash key was
+  missing. Only the message of `9e814edeb` says so. The tests were not run.
+- After v0.1.187: the quality of the Italian, other than the slips that
+  "Changes up to `fa1a92378`" lists. The values of `zh`, `zh-tw` and
+  `pt-br` were compared by key only.

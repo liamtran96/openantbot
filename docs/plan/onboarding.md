@@ -279,3 +279,10 @@ Each fact goes to the plan file of its proposal when the author decides it.
   personal Cloud, the phone step of the wizard and the move from the other
   product are not planned. If the move comes, `NOTICE` gets the MIT credit
   of P633.
+
+## Proposals of the update after v0.1.187
+
+The update to `fa1a92378` (after v0.1.187) gives no new proposal for this
+feature. No commit from `238f2c67e` to `fa1a92378` changes it (research
+file, section "Changes up to `fa1a92378` (after v0.1.187)"). The commits
+from `42f86aefd` to `238f2c67e` are not read yet for this file.

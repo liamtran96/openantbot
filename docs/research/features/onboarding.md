@@ -12,6 +12,8 @@ these parts:
 
 - Reference: the reference project at commit `42f86aefd` (2026-11-27). It
   includes the release v0.1.184. Each path below is relative to its clone.
+  The section "Changes up to `fa1a92378` (after v0.1.187)" reads only the
+  commits from `238f2c67e` to `fa1a92378`.
 - Rows of [`reference-features.md`](../reference-features.md):
   - Four rows of `onboarding.md` (parts 19, 25, 36 and 44 of
     [`README.md`](../README.md)):
@@ -155,6 +157,24 @@ Terms, each explained one time:
   (`server/data-dir-lease.ts:1-11`).
 - **Quick tunnel:** a temporary public HTTPS address that `cloudflared` makes
   for a local port, with no Cloudflare account.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `42f86aefd`. The 139 commits (not merges) from
+`42f86aefd` to `238f2c67e` (the tag v0.1.187) are not read yet for this
+file. This section reads only the commits from `238f2c67e` to `fa1a92378`
+(2026-11-30, upstream `main`, not in a release yet). Each line number in
+this section is at `fa1a92378`.
+
+No commit of this range changes this feature.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| None. The pairing block that the phone step of the wizard prints now checks the link against the rule of the phone app. The wizard's routes give an HTTPS address, or `http://<MagicDNS name>:<port>` when `tailscale serve` cannot front the server. The phone app accepts both, so the wizard prints the same text as before. [`headless-server.md`](headless-server.md) has the change | `7479711c3` | after v0.1.187 | `server/cli.ts:335-347`, `:746-751`; `server/cli-pairing.ts:52`; `server/tailscale.ts:123-135`; `electron/tailnet.mjs:88-91`; `packages/phone-protocol/src/pairing-code.ts:123`, `:126` | none |
+
+The rule accepts a plain `http:` name only when it ends in `.ts.net`
+(`packages/phone-protocol/src/pairing-code.ts:126`). That each MagicDNS
+name ends in `.ts.net` is not verified.
 
 ## 2. Files read completely
 

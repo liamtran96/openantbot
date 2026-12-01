@@ -4,8 +4,12 @@ The record of how the reference project stores and applies its feature
 switches, and how its desktop application keeps more than one data folder on
 one computer and switches between them.
 
-- Reference: the reference project, at two commits. Each path below is
+- Reference: the reference project, at three commits. Each path below is
   relative to its clone.
+  - `fa1a92378` (2026-11-30, upstream main, after the tag v0.1.187): the
+    section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
+    marked "(changed after v0.1.187)". The reader read the commits from
+    `238f2c67e` to `fa1a92378` that the main session gave to this file.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
     tag and no release): the section "Changes up to `238f2c67e`
     (v0.1.187)" and each statement that it corrects. The readers read the
@@ -223,6 +227,63 @@ and `OMB_PHONE_PUSH` set to exactly `1` or `0` wins
 (`server/phone-push.ts:78-82`). There is still no row in the settings
 (`docs/phone-push.md:49-55`).
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This section covers the commits from `238f2c67e` (the tag v0.1.187) to
+`fa1a92378` (2026-11-30, upstream main) that the main session gave to this
+file. The parts read at `fcce0b6de` have their range to `238f2c67e` in the
+section above, so no commit before `238f2c67e` is left unread for this file.
+Each line number in this section is at `fa1a92378`. v0.1.188 has no tag
+and no release, so no commit of the table is in a release.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| With an own server as home, the places menu and the Server menu have no "This computer" item. The local profiles and the saved entries stay | `1b683831a` | after v0.1.187 | `electron/environments.cjs:79`, `:86`; `electron/menu.mjs:87`, `:106`; `electron/main.mjs:1515`, `:2689`; `electron/own-home-main.mjs:235`; test `electron/environments.node-test.mjs:116-121` | 5.4, 5.5 |
+
+The other commits of the group change no flag, no environment variable of
+a flag, and nothing of the registry, the switch, the lease or the opt-out
+file:
+
+- `82b9c9d86` and `1daf178d9`: main posts the mutation token to the server
+  child again when it is ready (`electron/main.mjs:1174-1181`).
+  [`desktop-shell.md`](desktop-shell.md) has it.
+- `d1f469ec8` and `2d8c4bc59`: an acknowledged handover of the token, and
+  its exact revert. No net change.
+- `3ed8c1b0c`: the analytics of the desktop app. The switch "Usage
+  analytics" is in `desktop-prefs.json`, not in `features`. A build that is
+  not packaged, `OMB_SMOKE_TEST=1` or `CI` silences it
+  (`electron/launch-analytics.mjs:38-40`). This is not a flag of
+  `config.json`. [`desktop-shell.md`](desktop-shell.md) has it.
+- `d9611c890`: Electron `^43.8.13` and Undici `8.13.1` (`package.json:146`,
+  `:169`).
+- `ebc528c07`: the release notes card of 0.1.187. Its lines name no flag
+  and no environment.
+
+**"This computer" under an own home** (`1b683831a`). An **own home** is a
+server of the person (not My Cloud) that the person chose as the home of
+the bots. After the move away, the local workspace is frozen. Before this
+commit, a choice of "This computer" in the menu landed back on the server
+(commit message).
+
+1. `ownHome.origin()` gives the origin of the chosen server only when the
+   move away is done (`electron/own-home-main.mjs:235`).
+2. Main gives `localPlace: !(ownHome?.origin())` to the application menu
+   (`electron/main.mjs:1515`) and to the places menu (`:2689`).
+3. With `localPlace` false, the radio item `workspace-local` ("This
+   computer") is not in the places menu (`electron/environments.cjs:86`),
+   and the Server menu has no "This computer" item
+   (`electron/menu.mjs:106`). The default of `localPlace` is `true`
+   (`electron/environments.cjs:79`, `electron/menu.mjs:87`).
+4. The local profiles and the saved entries stay in the list. The test
+   checks that the active saved server is the checked item
+   (`electron/environments.node-test.mjs:116-121`).
+5. When My Cloud is home, the menu was already a different list with no
+   "This computer" (`electron/environments.cjs:83`, `:106-109`).
+   This commit adds the same rule for an own home, in the other list.
+6. The rail of places does not change in this range. It gets
+   `home: homeWindow.cloudOrigin() ?? ownHome?.origin() ?? null`
+   (`electron/main.mjs:2599`).
+
 ## 2. Files read completely
 
 Each group read its files with all lines, or in the ranges given.
@@ -403,6 +464,24 @@ Each group read its files with all lines, or in the ranges given.
 | `electron/cua-launch.test.mjs` | - | 275-298 |
 | `electron/data-dir-lease-windows.node-test.mjs` | - | 1-37 and the test titles |
 | git | - | the log of `electron/data-dir-lease.mjs`, with `git describe --contains` for each Windows and pid fix |
+
+### Group `update-after-187`
+
+One reader read `git show` of each of the eight commits of the group and
+`git diff 238f2c67e fa1a92378` of each changed file. Line counts are at
+`fa1a92378`. [`desktop-shell.md`](desktop-shell.md) section 2.1 lists all
+the files of the group. For this file:
+
+| File | Lines | Read |
+|---|---|---|
+| `electron/environments.cjs` | 508 | 76-115, and the diff of the range |
+| `electron/menu.mjs` | 153 | the diff of the range |
+| `electron/environments.node-test.mjs` | 497 | the diff of the range |
+| `electron/main.mjs` | 3,123 | the diff of the range, and 1515, 2580, 2599, 2689 |
+| `electron/own-home-main.mjs` | - | 115-135, 225-245 |
+| `electron/own-home-main.d.mts` | 67 | 40-67 |
+| `electron/launch-analytics.mjs` | 113 | all |
+| `package.json` | 182 | the diff of the range |
 
 ## 3. How it works
 
@@ -1457,7 +1536,9 @@ doesn't move your bots or conversations." (`AppPages.tsx:68-71`,
 - The active row shows "Current" and no buttons (`:105`). With "This
   computer" active, no row says "Current", and the group has no row to go
   back to it. The way back is the places list or the menu
-  (`electron/environments.cjs:86`).
+  (`electron/environments.cjs:86`). With an own server as home, the menu
+  has no "This computer" item (`electron/environments.cjs:86` at
+  `fa1a92378`, changed after v0.1.187).
 - Switch: a confirm "Switch to {name}? The app restarts on that environment.
   Running turns stop." (`:108`, `en.json:18`). A result with `ok: false`
   shows "Couldn't switch environments. Try again." (`:110`, `en.json:19`).
@@ -1480,9 +1561,11 @@ doesn't move your bots or conversations." (`AppPages.tsx:68-71`,
 ### 5.5 The menu and the native dialogs
 
 - The server menu has a radio item "This computer", then the local profiles,
-  then each saved entry. A local entry shows its folder as the sublabel. On
-  Windows and Linux the status joins the label, because those menus show no
-  sublabel (`electron/environments.cjs:76-104`, `:239`).
+  then each saved entry. With an own server as home, the item "This
+  computer" is not there (`electron/environments.cjs:86`,
+  `electron/menu.mjs:106` at `fa1a92378`, changed after v0.1.187). A local
+  entry shows its folder as the sublabel. On Windows and Linux the status
+  joins the label, because those menus show no sublabel (`electron/environments.cjs:76-104`, `:239`).
 - When My Cloud is home, local entries are not in the menu (`:111`).
 - Native dialogs: "Could not switch environments" (`en.json:9997-9998`).
   "The environment's folder is missing" (`:10054-10055`). "The environment
@@ -1866,3 +1949,5 @@ The numbers P545 to P558 are the proposals of this file.
   profile commits.
 - The full decision tree of a lease acquire across hosts and containers.
   This file gives only what the switch needs (section 3.18).
+- After v0.1.187: how the rail of places shows "This computer" under an own
+  home. The commit `1b683831a` changes only the two menus.
