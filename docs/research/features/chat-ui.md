@@ -87,6 +87,45 @@ Special terms, explained one time:
 - **Headless-browser driver**: a test script that opens the real window in a
   Chrome without a screen and clicks it.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `ad27f0716` (2026-11-24). That commit is older
+than `238f2c67e` (v0.1.187). The 1,085 commits from `ad27f0716` to
+`238f2c67e` are not read for this file yet.
+
+This file owns the Skill Burger (see section 1 of
+[`skills.md`](skills.md)). From `238f2c67e` to `fa1a92378`, 11 commits
+change the Skill Burger. All are fixes to the server part. None changes the
+card in the window. Line numbers are at `fa1a92378`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| When the person removes a case of a decide step, the steps of a decide step nested in that case are removed too | `656dd9dda` | after v0.1.187 | `server/skill-burger/edit.ts:58-66` | none: new fact, recorded here |
+| A shell step on a cloud computer follows a detached command with `exec_status` (`wait_seconds` 20) until it ends. An unknown exit code, a lost status or a changed process id fails the step. A timeout says "the cloud command may still be running" | `6f08f16f8` | after v0.1.187 | `server/skill-burger/executors.ts:172-210`, `server/skill-burger/runner.ts:310-312` | none: new fact, recorded here |
+| Input renames are applied in one pass from a map, so a swap of two names works. Two inputs with the same final name are refused | `742edb655` | after v0.1.187 | `shared/skill-burger/draft-view.ts:126-143`, `:159-169` | none: new fact, recorded here |
+| The `replies` output of a delegate step is keyed by the saved part, not by the current bot name. A later step that reads a reply still works after the teammate changes | `7ca9c0207` | after v0.1.187 | `server/skill-burger/runner.ts:430` | none: new fact, recorded here |
+| A rename that makes a step field longer than its limit gets an error that names the renames and the field | `967883b92` | after v0.1.187 | `shared/skill-burger/draft-view.ts:178-188` | none: new fact, recorded here |
+| Browser `check`, `close` and `tabs` (other than action `list`) are steps, not observations. A saved workflow repeats them | `eb0333a47` | after v0.1.187 | `shared/skill-burger/layers.ts:94-95`, `:317` | 3.16 (line numbers only) |
+| Two delegate calls are grouped into one step only when both are consult calls or both are work calls | `5c376a7ae` | after v0.1.187 | `shared/skill-burger/layers.ts:510-520` | 3.16 (line numbers only) |
+| When the person skips every part of a delegate step, the step ends `skipped` and the run continues | `ebc4b33d6` | after v0.1.187 | `server/skill-burger/runner.ts:296-303` | none: new fact, recorded here |
+| A recorded delegate message that equals an earlier result is saved as a reference to that result. A replay sends the current result | `937b688ab` | after v0.1.187 | `shared/skill-burger/draft.ts:307-311` | none: new fact, recorded here |
+| One function, `browserLook`, decides what a browser observation is, for the layers and for the "looked" check | `ef57a409e` | after v0.1.187 | `shared/skill-burger/layers.ts:95`, `:317`, `:448` | none: new fact, recorded here |
+| The file step refuses a name that is not an ordinary file: a Windows device name such as `NUL`, or `name:stream`. It uses `unsafeFileNameProblem` of the skill folder (see [`skills.md`](skills.md)) | `74120337c` | after v0.1.187 | `server/skill-burger/executors.ts:12`, `:17`, `:30-32`, `server/skill-folder.ts:24-29` | none: new fact, recorded here |
+
+The lines in 3.16 and in section 2 for `shared/skill-burger/layers.ts`
+were read at `ad27f0716`, when the file had 506 lines. At `238f2c67e` it has
+561 lines and `burgerWorthy` is at `:561`. That move is in the unread gap.
+After v0.1.187, `eb0333a47` and `5c376a7ae` add 2 lines, so `burgerWorthy`
+is at `:563`.
+
+The commit `c6e6a5b1a` changes the text that a turn gets for an attached
+file (see [`bot-attachments.md`](bot-attachments.md), section "Changes up to
+`fa1a92378`"). This file does not describe that text, so this file has no
+change for it.
+
+The report of the skills group (`.research/skills.md`, not tracked) has the
+notes for each Skill Burger commit.
+
 ## 2. Files read completely
 
 Line counts at `ad27f0716`.
@@ -718,15 +757,20 @@ lines):
 
 - `ChatView` mounts `SkillBurgerSlot` in the dock (`ChatView.tsx:1169`).
 - The card shows when the run since the last ask has two layers or more,
-  and one of them is not a read (`shared/skill-burger/layers.ts:502-506`).
+  and one of them is not a read (`shared/skill-burger/layers.ts:559-563`
+  at `fa1a92378`. It was `:556-561` at `238f2c67e`. The move from `:502-506`
+  to `:561` is in the unread gap. The 2 lines after v0.1.187 are changed
+  after v0.1.187).
 - It fetches the summary and the draft only when the run is finished: not
   busy and no layer running (`SkillBurgerSlot.tsx:42-62`).
 - "Add Skill Burger" sends `POST /api/skill-burgers`. Undo sends `DELETE
   /api/skill-burgers/<name>?sha256=<sha>` (`SkillBurger.tsx:108-132`).
 - The saved state is a module map in the window. A reload forgets it
   (`src/lib/skill-burger.ts:148-153`).
-- The server part is 18 files in `server/skill-burger/` and 13 in
-  `shared/skill-burger/`. A saved burger is a skill folder with `SKILL.md`
+- The server part is 47 files in `server/skill-burger/` and 14 in
+  `shared/skill-burger/` at `fa1a92378`, tests included. At `238f2c67e` it
+  was 39 and 14. The 8 new files are tests (changed after v0.1.187). The
+  move from 18 and 13 is in the unread gap. A saved burger is a skill folder with `SKILL.md`
   and `workflow.json`.
 
 **The Inspector** (`src/components/InspectorPanel.tsx`):

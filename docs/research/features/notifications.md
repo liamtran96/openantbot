@@ -27,7 +27,11 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
+  - `fa1a92378` (2026-11-30, upstream main, after v0.1.187): the section
+    "Changes up to `fa1a92378` (after v0.1.187)" and each statement marked
+    "(changed after v0.1.187)". The readers read the changes from
+    `238f2c67e` to `fa1a92378` with `git show` and `git diff`.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
     tag and no release): the section "Changes up to `238f2c67e`
     (v0.1.187)" and each statement that it corrects. The readers read the
@@ -285,6 +289,100 @@ The channel of a bot on Android (after v0.1.186):
 `docs/phone-push.md:13-14` and `:468` still say "Android does not have push
 yet", but the code has the FCM path (section 7).
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Before this update, the readers read this file at `238f2c67e` (the section
+above). So no commit between an older commit and `238f2c67e` is left
+unread. This section covers the commits from `238f2c67e` to `fa1a92378`
+(2026-11-30, upstream main). Each line number in this section is at
+`fa1a92378`. v0.1.188 has no tag and no release yet, so each commit is
+"after v0.1.187". `8b02e5d87` and `8fdc6d018` have the date 2026-11-25, but
+they are not in `238f2c67e`: they came in with the merge `39d6d6219` (pull
+request #7486). The readers used `git diff 238f2c67e fa1a92378` for each
+file. The net diff of these files has only the two commits, except
+`src/locales/en.json`, whose net diff also has keys of other features.
+`8b02e5d87` also adds the two new keys to 11 other locale files and to
+`src/locales/source-hashes.json`. That is the localization feature, not
+this file.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A new button "Clear all" (an icon only) clears the tray. A toast "Notifications cleared" with "Undo" shows for 6 s. The window sends the clear to the server only when the toast ends, when the tray closes, or before a second clear. "Undo" sends nothing | `8b02e5d87`, `8fdc6d018` | after v0.1.187 | `src/components/NotificationsPanel.tsx:123-134`, `:167-181`, `:196-204`, `:251`; `src/components/UndoToast.tsx:7`; `src/locales/en.json:2097-2098` | 4.7, 5.1 |
+| A new route `POST /api/notifications/clear?before=<ms>` clears the rows of the caller's list with `at` lower than `before`, or all of them with no `before`. A `before` that is not a number gets 400. The route sends no frame. A `client` session can call it | `8b02e5d87` | after v0.1.187 | `server/routes/notifications.ts:45-57`, `:68-75`; `server/request-auth.ts:320-324` | 3.9, 4.6 |
+| A clear deletes the rows when the list has no reader. On a Team Cloud with a session, it adds the person to a new JSON column `cleared_by`, and the list of that person no longer shows the row. When the server forgets a person, it removes the person from `cleared_by` too | `8b02e5d87` | after v0.1.187 | `server/message-db.ts:112`, `:316-320`, `:325`, `:326`; `server/index.ts:953`, `:1134`; `server/host/room-reads.ts:86-87` | 3.4, 4.3 |
+| The window has a new feed action `notificationsCleared` with an optional `before`. It keeps only the rows with `at` equal to or higher than `before` | `8b02e5d87`, `8fdc6d018` | after v0.1.187 | `src/state/notification-feed.ts:11`, `:14`, `:41-44` | 3.10, 5.1 |
+| The cutoff is the newest `at` of the tray plus 1 ms, a server time, not the clock of the window. The window and the server clear up to the same cutoff | `8fdc6d018` | after v0.1.187 | `src/components/NotificationsPanel.tsx:170-173` | 5.1 |
+| New tests: the route, the store and the reducer | `8b02e5d87` | after v0.1.187 | `server/routes/notifications.test.ts:74-84`, `:134-144`; `src/state/store.test.ts:3337-3346` | 6 |
+
+**Clear all (flow)** (`src/components/NotificationsPanel.tsx:167-181`):
+
+1. The person clicks the trash icon. Its label and title are "Clear all"
+   (`:196-204`). With an empty tray it does nothing (`:169`).
+2. The window first sends a clear that still waits from an earlier click
+   (`commitClear`, `:170`).
+3. The cutoff `before` is the highest `at` of all rows in the tray, plus 1
+   (`:171`). `at` is the time of the server (`server/message-db.ts:307`).
+4. The window keeps `before` in a ref and removes the rows from the tray at
+   once (`:172-173`).
+5. The toast "Notifications cleared" shows with "Undo" (`:174-180`). It
+   stays for 6,000 ms (`src/components/UndoToast.tsx:7`, `:14`).
+6. "Undo" forgets the waiting cutoff and puts the old rows back with
+   `notificationsHydrated`. That action merges, so a row that came during
+   the toast stays (`src/state/notification-feed.ts:25-30`).
+7. When the toast ends, the window sends `POST
+   /api/notifications/clear?before=<cutoff>` (`:131-133`). The same occurs
+   when the tray unmounts (`:134`), so a close of the tray or another side
+   panel that closes it ends the Undo.
+8. On an error the window loads the list again
+   (`postNotificationRead`, `:106-119`). The rows then come back.
+
+**The route** (`server/routes/notifications.ts:68-75`):
+
+1. It reads `before` from the query. No `before` is `Infinity` (`:69-70`).
+2. A value that is not a finite number gets 400 with the plain text
+   `{error: "before must be a time in milliseconds"}` (`:71`). The 404 of
+   "mark one" uses `userError` (`:78`), but this 400 does not.
+3. It takes the caller's own list (`visible(listing)`: at most 500 rows,
+   with the same filters as the list) and keeps the rows with `at <
+   before` (`:72`).
+4. It calls `clear(ids, reader)` and answers `{ok: true}` (`:73-74`). It
+   sends no frame. Read-on-open sends `notifications.read` (`:18-25`), but a
+   clear does not. So another window of the same person shows the rows
+   until it loads the list again.
+
+**The store** (`server/message-db.ts:325`):
+
+- With no reader, `clearNotificationLog` runs `DELETE FROM notification_log`
+  for the ids. The rows are gone for each window and each device of that
+  server.
+- With a reader, it appends the person to `cleared_by` once. The row stays.
+  `recentNotificationLog` then skips each row whose `cleared_by` has the
+  reader (`:316-320`).
+- The reader is set only on a Team Cloud and only for a caller of kind
+  `session` (`server/index.ts:1134`). On any other server, and for a caller
+  that is not a session on a Team Cloud, a clear deletes the rows.
+- The cap of 500 did not change (`:299-301`). On a Team Cloud the rows that
+  a person cleared still count in the 500 of the table, so the list of that
+  person can hold fewer than 500 rows.
+- `forgetNotificationReader` now removes the person from `read_by` and from
+  `cleared_by` (`:326`). On a Team Cloud the room reads call it when they
+  forget a person (`server/index.ts:953`, `server/host/room-reads.ts:86-87`).
+
+**Who can call it.** The route is in `CLIENT_ALLOW`
+(`server/request-auth.ts:324`), so it needs the scope `client`, not
+`admin` (`:549-556`). Off a Team Cloud, a caller with only the scope
+`client` deletes rows that the owner sees too.
+
+**Points from a read of the code, with no test:**
+
+- The window sends the clear only from the toast timer or the cleanup of the
+  tray (`:131-134`). A reload or a close of the window in the 6 s of the
+  toast may not run that cleanup. Then the clear is lost and the rows come
+  back at the next load (section 9).
+- "Clear all" clears all rows of the tray, also when the bot filter shows
+  one bot. It reads `state.notifications` (`:168`), not the filtered list
+  `visible` (`:140`).
+
 ## 2. Files read completely
 
 Seven readers each read one group of files. Each reader wrote its report to
@@ -517,6 +615,10 @@ The live stream (`broadcast`, `server/index.ts:4667-4684`):
    the person to the JSON list `read_by` instead (out of scope).
 7. To delete a thread is one transaction that also deletes its feed rows
    (`:653-666`, `server/store.ts:2236`).
+8. "Clear all" (`clearNotificationLog`, `:325` at `fa1a92378`) deletes the
+   rows when the list has no reader. On a Team Cloud it adds the person to
+   the JSON list `cleared_by`, and `recentNotificationLog` hides those rows
+   from that person (`:316-320` at `fa1a92378`) (changed after v0.1.187).
 
 ### 3.5 The makers
 
@@ -731,6 +833,7 @@ Edge cases:
 | `GET /api/notifications` | 200 `{notifications: [...]}`, the caller's list, newest first. No paging | `:52-54` |
 | `POST /api/notifications/read-all` | Marks the caller's unread rows. 200 `{ok: true}`. **No frame** | `:57-60` |
 | `POST /api/notifications/:id/read` | 404 `serverError.notification.missing` when the id is not in the caller's list, also for a row past the 500 window. Else marks it, 200. **No frame** | `:62-66` |
+| `POST /api/notifications/clear?before=<ms>` | Clears the rows of the caller's list with `at < before`, or all with no `before`. 400 with plain text when `before` is not a number. 200 `{ok: true}`. **No frame** (changed after v0.1.187) | `:68-75` at `fa1a92378` |
 
 The caller's list (`notificationListedFor`, `:28-41`): `spend` only for the
 owner or an admin, a row only when the caller can see its thread, and on a
@@ -1072,6 +1175,7 @@ of `done` (`:218`).
 | `avatar_url` | TEXT | |
 | `read` | INTEGER NOT NULL DEFAULT 0 | |
 | `for_person`, `read_by` | TEXT | added later by a migration, for the Team Cloud (`:111-112`). `read_by` is a JSON list and is never sent to a window |
+| `cleared_by` | TEXT | added by the same migration, for the Team Cloud: a JSON list of the people who cleared the row (`:112` at `fa1a92378`) (changed after v0.1.187) |
 
 Limit: the newest 500 rows (`NOTIFICATION_LOG_LIMIT`, `:274`), for all bots
 and people together.
@@ -1107,6 +1211,7 @@ The exact `notify` frame is pinned in
 | `GET /api/notifications` | none | `{notifications}` |
 | `POST /api/notifications/read-all` | none | `{ok: true}` |
 | `POST /api/notifications/:id/read` | none | `{ok: true}`, or 404 |
+| `POST /api/notifications/clear?before=<ms>` | none | `{ok: true}`, or 400 (changed after v0.1.187) |
 | `POST /api/bots/:id/read` | `{threadId?, reason?}` | `{bot}` |
 | `POST /api/groups/:id/read` | none | the room |
 | `PATCH /api/bots/:id` | `{unread: true}` | marks one thread unread, with the hold (`server/routes/bot-patch.ts:746-748`) |
@@ -1123,6 +1228,7 @@ The exact `notify` frame is pinned in
 | Feed rows | 500, unread included | `server/message-db.ts:274`, `:299-301` |
 | Window list | 500 | `src/state/notification-feed.ts:3` |
 | Bell count shown | "99+" past 99 | `src/components/NotificationsPanel.tsx:84-87` |
+| Undo of "Clear all" | 6,000 ms, then the clear goes to the server (changed after v0.1.187) | `src/components/UndoToast.tsx:7` at `fa1a92378` |
 | Badge | 0..999 | `electron/main.mjs:1405-1410` |
 | Desktop banner title and body | 1,024 characters | `electron/desktop-notifications.mjs:7` |
 | A waiting click in the desktop app | 2 minutes, one click | `electron/desktop-notifications.mjs:8-10`, `:32` |
@@ -1153,7 +1259,10 @@ The exact `notify` frame is pinned in
 - The tray is 300 px wide. On a narrow screen it lies over the chat on the
   right (`:157`).
 - The header: "Notifications", then "· {count} unread" in the accent colour,
-  then "Mark all read", a pin and a close button (`:160-188`).
+  then "Mark all read", a trash icon "Clear all", a pin and a close button
+  (`:188-227` at `fa1a92378`) (changed after v0.1.187). "Clear all" empties
+  the tray, shows "Notifications cleared" with "Undo" for 6 s, and then
+  sends the clear to the server (section "Changes up to `fa1a92378`").
 - A filter "All bots" and each bot that has rows, sorted by name. If the
   chosen bot has no rows now, the filter goes back to all with no message
   (`:124-127`, `:190-201`). The filter is not stored.
@@ -1249,7 +1358,7 @@ rows keep their place, and unread and work show as marks
 | `server/notification-routing.e2e.test.ts` (630) | One `done` for a person's turn, and the bot becomes unread. A room turn marks the room, not the bot. A sign-in in a room points to the room thread. A tagged reply gives one `mention`, not `done`. A consult between bots sends nothing for the consulted bot, and one `done` from the asker. A hand-off sends only the lead's `done`. A capped employee sends a `notice`. A thread that a bot opened is unread with no notification, until the person writes there. A question of a peer points to the work thread (`:187-629`). It starts with the plain turn so that "a gate that suppressed everything would pass every quiet case" (`:15`) |
 | `server/notification-read.e2e.test.ts` (51) | An open reads that thread's rows and sends one `notifications.read` with exactly those ids. A second open sends none. A thread switch also reads |
 | `server/client-notifications.e2e.test.ts` (111) | Team Cloud: each person's list and reads. Out of scope except that 404 refuses an id that is not in the list |
-| `server/routes/notifications.test.ts` (129), `notifications-admin.test.ts` (91) | Routes act only on the caller's list. `spend` is for admins only |
+| `server/routes/notifications.test.ts` (129; 153 at `fa1a92378`), `notifications-admin.test.ts` (91) | Routes act only on the caller's list. `spend` is for admins only. A clear acts on the caller's list, with or without `before`, and refuses `before=soon`. A clear deletes the rows, and on a team hides them from that person alone (`:74-84`, `:134-144` at `fa1a92378`, changed after v0.1.187) |
 | `server/held-unread.test.ts` (50), `held-unread.e2e.test.ts` (114) | The hold survives a restart. A patch of `unread` clears it. Only a reply ends it. A second window never sees unread without its hold. "seen" does not read a held thread, "open" does |
 | `server/archived-unread.test.ts` (68), `patch-bot-unread.test.ts` (89) | An archived thread does not light the bot. "Mark unread" on a bot marks one thread, never a routine run |
 | `server/mausbot-notifications.test.ts` (145), `drivers/agents-mausbot-tools.test.ts` (27) | 40 shown of 55, "15 older unread are not shown". Every kind has a lean. Only fyi kinds are marked. Bad id lists are refused. Only the helper on a personal install. 403 for another bot. The listed schema drops `maxItems` |
@@ -1272,6 +1381,9 @@ No test covers these:
 - a feed write that fails.
 - a restart while a "done" is held.
 - `server/host/goal-cards.ts` (no test file).
+- the Undo of "Clear all", the cutoff of the window, and a close of the tray
+  in the 6 s of the toast (`NotificationsPanel.test.ts` did not change in
+  `8b02e5d87`).
 
 ## 7. Ours compared
 
@@ -1440,6 +1552,14 @@ Where the documents of the reference disagree with its code:
 - The Tauri side: which API of Tauri 2 sets the dock count and the Windows
   overlay, and how `tauri-plugin-notification` gives the click back. Nobody
   read their documents for this file.
+- After v0.1.187: whether a reload or a close of the window in the 6 s of
+  the "Clear all" toast sends the clear. The window sends it only from the
+  toast timer and from the cleanup of the tray
+  (`src/components/NotificationsPanel.tsx:131-134` at `fa1a92378`). Nobody
+  ran the app or found a test for it.
+- After v0.1.187: which callers on a Team Cloud are not of kind `session`.
+  For such a caller, a clear deletes the rows for all people
+  (`server/index.ts:1134`, `server/message-db.ts:325` at `fa1a92378`).
 - That `WaitManager` saves its decision before it posts
   (`docs/superpowers/plans/2026-10-27-waits.md:7` says so.
   `server/waits.ts` is in [`automations.md`](automations.md), not read

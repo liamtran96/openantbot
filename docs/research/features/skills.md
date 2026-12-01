@@ -27,6 +27,12 @@ statement that a change corrects gives the line at `238f2c67e` and ends
 with "(changed in v0.1.187)". The Tag column of the section gives the
 release of each commit. All other line numbers stay at `83d18e3af`.
 
+Updated on 2026-11-30 to commit `fa1a92378` (2026-11-30, after v0.1.187,
+no tag). The section "Changes up to `fa1a92378` (after v0.1.187)" lists
+the commits of batch 16 that touch the cited files. Only `74120337c`
+changes a cited file (`server/skill-folder.ts`), and it does not change a
+rule of this feature.
+
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
 paths are in the reference project. Nobody opened the `enterprise/`
@@ -342,6 +348,62 @@ statement of this file, except line numbers:
    (`server/index.ts:2774`). The bot's `skills_list` route passes
    `includeVm = false` (`:13394`), so it does not list them. Read from the
    code, not tested.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `238f2c67e` (the section above). Its other
+line numbers are at `83d18e3af`, and the section above covers the commits
+from `83d18e3af` to `238f2c67e`. This section covers the 11 commits of
+batch 16 that touch the Skill Burger and `server/skill-folder.ts`. Each
+line number in this section is at `fa1a92378` (2026-11-30). No tag
+contains these commits (`git tag --contains`), so the Tag column says
+"after v0.1.187".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The rule for one name of a path part moved into an exported function, `unsafeFileNameProblem`: no empty name, `.` or `..`, no control or `<>:"\|?*\` character, no dot or space at the end, no Windows device name, and at most 255 bytes. `skillFilePathProblem` calls it, so an import of a skill folder keeps the same rules. The Skill Burger file step now uses the same function (see [`chat-ui.md`](chat-ui.md)) | `74120337c` | after v0.1.187 | `server/skill-folder.ts:19-21`, `:24-29`, `:32-40`; `server/skill-burger/executors.ts:12`, `:17`, `:30-32`; test `server/skill-burger/executors.test.ts:65-79` | 3.1 (line numbers only) |
+
+The other 10 commits of the list change only the Skill Burger. This file
+does not cover it. [`chat-ui.md`](chat-ui.md) does (section 1 of this
+file). These commits change no statement of this file:
+`656dd9dda`, `6f08f16f8`, `742edb655`, `7ca9c0207`, `967883b92`,
+`eb0333a47`, `5c376a7ae`, `ebc4b33d6`, `937b688ab` and `ef57a409e`. The
+report of this update (`.research/skills.md`) gives one line for each.
+
+**The name rule of a skill folder** (`74120337c`).
+
+1. Before, `skillFilePathProblem` held the name checks inline. At
+   `fa1a92378` it calls `unsafeFileNameProblem(part)` for each part and
+   returns `"name"` when it fails (`server/skill-folder.ts:34-35`). Then
+   it checks `hidden`, `generated` and `deep` as before (`:36-39`).
+2. The checks did not change. The device name pattern is
+   `con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]`, with or without an
+   extension (`:21`). The rule applies on each system, not only on
+   Windows.
+3. The Skill Burger file step had only the check "inside this
+   conversation's folder". Now each part of its path must also pass
+   `unsafeFileNameProblem`, else the error is "a saved step's file name
+   must be one the folders store as an ordinary file"
+   (`server/skill-burger/executors.ts:17`, `:30-32`). The comment of the
+   reference gives the reason: `NUL` opens a device and stores nothing,
+   and `report.txt:notes` writes an NTFS alternate stream, and the step
+   reported both as written (`:30-31`).
+
+**Lines that moved.** `74120337c` adds 6 lines at line 24 of
+`server/skill-folder.ts` (272 to 278 lines). The file did not change from
+`83d18e3af` to `238f2c67e`. So each citation of this file after line 23
+moves by 6 at `fa1a92378`:
+
+| Cited at `83d18e3af` | At `fa1a92378` | What |
+|---|---|---|
+| `:51-98` | `:57-104` | `planSkillFolder` |
+| `:129-133` | `:135-139` | `scanSkillFolder` |
+| `:136-153` | `:142-159` | `prepareSkillFolder` |
+| `:170-197` | `:176-203` | `writeSkillFolder` |
+| `:217-220` | `:223-226` | the open risk: a file that a run adds is not in the hash |
+| `:221-258` | `:227-264` | `skillFolderDigest` |
+
+`:14` (the limits of an imported folder) does not move.
 
 ## 2. Files read completely
 

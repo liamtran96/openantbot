@@ -17,6 +17,9 @@ the reference project.
   path" point of P310. It repaired no other "Problem in the reference" of
   this file. New proposals: P767 to P771. A line number at `e1cc6a290` says
   so. The other line numbers are at `96ff84455`.
+- **Updated on 2026-11-30 to reference commit `fa1a92378`** (after
+  v0.1.187, with no tag and no release). New proposals: P929 to P932, at the
+  end of this file. The main session gives their P-numbers.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -449,3 +452,93 @@ The main session gives these proposals their P-numbers. Line numbers are at
 
 The most important: P917, because it is the step 14 path of every hand-off
 with pictures, and then P915.
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The main session gives these proposals their P-numbers. Line numbers are at
+`fa1a92378`. The research is in the section "Changes up to `fa1a92378`
+(after v0.1.187)" of
+[`../research/features/bot-attachments.md`](../research/features/bot-attachments.md).
+
+- **P929 (plan, step 5, with P301). A bot that cannot open files gets the
+  text of an uploaded zip or text file.** Follow the reference of after
+  v0.1.187. The engine of a turn can have no file tools, or the turn can be
+  confined. Then the runtime adds the contents of each uploaded file after
+  its tag. The contents are JSON. A `.txt`, `.md`, `.csv`, `.tsv` or
+  `.json` upload gives its text. A `.zip` gives its file list with the text
+  of its small UTF-8 members. The caps are 64 KB for one turn, 16 KB for
+  one member and 1 MB of the zip directory. The newest file spends the
+  64 KB first. A zip lists its first 200 records, and a folder counts but
+  is not listed. Each `<` in the JSON is escaped, so the text of a file
+  cannot close the envelope or make a tag. Only a file of the store, with a store name, is read. Our chat API
+  driver of step 5 is such an engine, so step 5 needs this when the
+  attachment store (P301) comes.
+  - Better than the reference: give the contents as typed parts of the
+    turn (an attachment id and its contents beside the text), not as text
+    after a tag that a regular expression finds.
+  - **Problem in the reference:** the gate reads only a tag whose path is
+    directly in the store (`server/attachment-contents.ts:96`). A file that
+    the desktop app sends by its disk path gets no contents (`0029b25d8`,
+    `src/lib/composer-attachments.ts:804-815`, not changed in the range).
+    A hand-off file in an inbox gets no contents too
+    (`server/host/handoff-files.ts:309-310`). An API-only bot then gets
+    only a path that it cannot open. `c6e6a5b1a` repaired this problem
+    for an upload ("the bot said it couldn't read the archive"). The release problem:
+    none in section 5 of `docs/research/changelog.md` yet, because the fix
+    is after v0.1.187. This is a judgment call, and it depends on the
+    choice of P310 ("no disk path").
+  - Source: `server/attachment-contents.ts:9-21`, `:27-104`, `:112-124`;
+    `server/zip-archive.ts:41-107`, `:139-188`; `server/index.ts:8295`,
+    `:8303`, `:8315`, `:10161`, `:7168`; tests
+    `server/attachment-contents.test.ts:28-128`.
+- **P930 (decision, step 5. It refines the rule of step 3 and P609). "Opens
+  files" is a capability flag of the driver.** The runtime decides who
+  gets the contents of P929 from a flag such as `opens_files` in
+  `Capabilities`, not from the name of the driver. Step 3 says that the
+  `Capabilities` struct comes with the first step that reads a flag. P929
+  makes step 5 that step.
+  - **Problem in the reference:** `supportsWorkspaceFiles` is a list of 9
+    driver names (`server/workspace.ts:16-18`). A new API-only driver that
+    is not on the list counts as a driver that opens files. Its bot then
+    gets the bare tag again, the problem of `c6e6a5b1a`. `AGENTS.md`
+    forbids engine behaviour that a driver name gates. The release problem:
+    none. The rule of `AGENTS.md` drives this proposal. P609 raises the
+    same problem for the ACP engines.
+  - Source: `server/workspace.ts:16-18`; `server/index.ts:7168`, `:7784`,
+    `:8295`, `:9972`.
+- **P931 (plan, step 8, with P301). Each read of a file fills its buffer.**
+  Follow the reference of after v0.1.187 (`587c4beb6`). A read of the
+  metadata of a zip loops until the buffer is full or the file ends. An
+  end of file before that is "truncated". In Rust, `read_exact` does
+  this. Use it, or a loop, for each read of the store, also for the
+  synchronous reads of P929.
+  - **Problem in the reference:** the fix covers only the async reader
+    (`server/zip-archive.ts:29-38`). The synchronous readers of the new
+    contents feature still use one `readSync` for each buffer, and a short
+    read is "truncated" (`:144`, `:147`, `:171`, `:174`, `:178`). The text
+    reader can return a short text with no `truncated` flag
+    (`server/attachment-contents.ts:40-45`). How often a local
+    `readSync` returns short is not known
+    (`docs/verification/zip-short-reads.md:27-28`). The release problem:
+    none. This is a judgment call.
+  - Source: `server/zip-archive.ts:29-38`, `:117`, `:124`, `:194`, `:199`;
+    tests `server/zip-short-reads.test.ts:43-68`,
+    `server/zip-short-reads.e2e.test.ts:10-54`.
+- **P932 (plan, no step: the Bot API has no step, with P688). A caller from
+  outside never names a stored file.** Follow the reference. A message
+  from the Bot API cannot carry a tag that loads a stored file. Such a tag
+  loads an image, the frames of a video, or now the contents of a zip or
+  text file.
+  - Better than the reference: a message from outside has no attachment
+    ids, so there is nothing to defuse in its text.
+  - **Problem in the reference:** the guard is a text replace of the tag
+    names (`server/bot-api.ts:277-279`). Until `c6e6a5b1a` it defused only
+    `<attached-image`. Each new kind of tag must be added to the regular
+    expression, or a caller can name a stored upload. The release problem:
+    "A secret or an access right in the wrong place" of section 5 of
+    `docs/research/changelog.md` (6 of 6 periods).
+  - Source: `server/bot-api.ts:275-279`, `:288`, `:296`;
+    `server/bot-api-host.ts:171`; test `server/bot-api.test.ts:177-187`.
+
+The most important: P930, because it applies the rule of `AGENTS.md` to the
+first engine of step 5, and then P929.

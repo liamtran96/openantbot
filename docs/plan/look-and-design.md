@@ -298,3 +298,50 @@ Decide P689 and P690 first.
 | A file written over after a failed read | Yes. `history.json`, `theme.json`, `profiles.json`, `account-places.json`, the banner record, `environments.json` | P664 |
 | State lost at a restart or a crash | Yes. The three writes of a look change (`store.ts:178-184`). The card Undo (`host.ts:88`). The window preferences on the server (`server/routes/app-settings.ts:29`). The blank New thread chat (`new-chat.ts:5`). The start place after one failed open (`start-place.mjs:25-26`). The remembered panel is global, not for each bot | P691, P291, P296, P699, P700 |
 | The updater loops, sticks or breaks the window | No. The blank window of v0.1.137 came from a removed preload function, not from a skin or a theme (`03065106b`) | none |
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The research of this update is the section "Changes up to `fa1a92378`
+(after v0.1.187)" of
+[`look-and-design.md`](../research/features/look-and-design.md). The main
+session gives the P-numbers.
+
+### P933. Check the start of an SVG theme file in one forward pass, with a time test (the theme step)
+
+- Kind: follows the reference. The reference fixed a stall after
+  v0.1.187, and we copy the fixed form.
+- Step: the theme step after step 8 and the `app_settings` tool
+  ([`README.md`](README.md), with P692, P694 and P695).
+- What the reference does now:
+  - `svgDocument(head)` walks the first 4,096 characters of the file one
+    time: spaces, an optional `<?xml ...>`, any number of
+    `<!-- ... -->`, an optional `<!doctype svg ...>`, then `<svg` with a
+    space or `>` after it (`server/themes/store.ts:51-80`). A comment with
+    no end gives "not an SVG" at once (`:67-72`).
+  - `pictureKind` and the SVG case of `looksLike` both call it
+    (`:92-93`, `:111-114`).
+  - The test sends `<!--` and 26 copies of `--><!--`. It expects null from
+    `pictureKind` and a refusal from `addAsset`, each in less than 500 ms.
+    It also expects a file with a prolog, a comment and a doctype before
+    `<svg>` to pass (`server/themes/store.test.ts:59-72`).
+- Problem that the reference had (until `d5b7dcf74`, after v0.1.187): a
+  regular expression with a repeated lazy group tried again and again on
+  an open comment. The comment of the fix says it "retries until the
+  server stalls" (`store.ts:51`). The commit message gives 3,503 ms for
+  186 bytes. The input came from a bot (`server/themes/tool.ts:246`) or
+  from the import route, which takes a theme file from any source
+  (`server/themes/routes.ts:81-85`, `store.ts:306-317`, `:312`). This is the
+  release problem "One slow or stuck part blocks all the others" of
+  section 5 of [`changelog.md`](../research/changelog.md). No release note
+  names this case yet, because v0.1.188 has no release.
+- What we do: in the theme module of `bot-core`, check the start of an SVG
+  file with one loop over the bytes, as the reference does. Do not add a
+  regular expression for this check. Add the same two tests: the stall
+  input with a time limit, and the accepted prolog, comment and doctype.
+- Crates: `bot-core` (the theme store). No new dependency.
+
+## The problems of `changelog.md` section 5 in this update
+
+| Problem | In this update | Proposal |
+|---|---|---|
+| One slow or stuck part blocks all the others | Yes. The old SVG check could stall the server on 186 bytes (`server/themes/store.ts:51`, fixed in `d5b7dcf74`) | P933 |

@@ -535,3 +535,62 @@ Decide P710 first.
 - Judgment calls, with no release problem: P711 (option b), P715, P716,
   P717, P718, P719. The author can keep the reference for them.
 - Follows the reference: P710, P712, P720. P723 is a question.
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The research of this update is the section "Changes up to `fa1a92378`
+(after v0.1.187)" of [`avatars.md`](../research/features/avatars.md). The
+main session gives the P-numbers.
+
+### P928. A theme hook for the state of a bot picture (the step of P710)
+
+- Kind: a choice. Option (a) follows the reference. Option (b) is better
+  than the reference, as a judgment call.
+- Step: the avatar step of P710 (group "later", after P301). If the theme
+  step comes first, the hook goes with the picture face in that step.
+- What the reference does now (`156db35c3`, after v0.1.187):
+  - The `<span>` of a bot picture has `data-bot-state`, with the `state`
+    prop of `BotAvatar`, or `idle` when no state is given
+    (`src/components/Avatar.tsx:289`). The test checks `working`,
+    `thinking` and `idle` (`src/components/Avatar.test.ts:134-141`).
+  - The value is the mood that the mascot would show. Many callers give a
+    fixed `"happy"` (`src/components/ThreadChip.tsx:48`,
+    `src/components/room-panel/RoomPanel.tsx:33`). The sidebar gives
+    `stateForBot` (`src/components/Sidebar.tsx:737`), which also guesses
+    from the words of the name: "code" or "developer" gives `working`
+    (`src/lib/mascot.ts:174-176`).
+  - Only the picture face has the attribute. The gradient mascot has none
+    (`Avatar.tsx:187-190`), and an object mascot has `data-object-state`
+    (`src/components/ObjectAvatar.tsx:101`).
+  - The theme guide does not name it (`shared/theme.ts:220`).
+- **Problem in the reference (for option b):** a theme that marks
+  `[data-bot-state="working"]` shows an idle bot as working when its name
+  has "code" (`src/lib/mascot.ts:174-176`). On a thread chip the value is
+  always `happy`, so the theme never sees a working bot there
+  (`ThreadChip.tsx:48`). A mascot face has no such attribute, so the theme
+  sees nothing there. A bot that makes a
+  theme cannot learn the hook, because the guide does not list it. No
+  release problem of section 5 of
+  [`changelog.md`](../research/changelog.md) matches this. It is a
+  judgment call, and the author can keep the reference.
+- Options:
+  - (a) Follow the reference: the picture face of `BotAvatar` gets
+    `data-bot-state` with the mood that the caller gives, or `idle`.
+  - (b) A work-state hook: each face of a bot (picture and mascot) gets one
+    attribute with a small closed set of values that come from the bot
+    record, such as `idle`, `working`, `failed` and `unread`, not from the
+    words of its name. The reference already reads these three signals
+    first: a failed step, busy and unread (`src/lib/mascot.ts:166-168`). The theme guide lists it with the other face hooks.
+    The mascot mood stays a separate attribute, if the mascot step keeps
+    it.
+- Why (b): the value is an enum in `bot-protocol`, so a theme gets the
+  same answer on each face, and the compiler refuses a value outside the
+  set.
+- Crates: `bot-desktop` (the avatar component and the theme guide text),
+  `bot-protocol` (the state enum, for option b). The mascot plan
+  ([`mascot.md`](mascot.md)) owns the moods.
+
+## The problems of the reference in this update
+
+- Judgment calls, with no release problem: P928 (option b). The author can
+  keep the reference.

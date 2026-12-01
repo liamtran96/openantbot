@@ -460,3 +460,73 @@ below is after v0.1.186.
     of the turn ("continues after a reset"), not of the engine.
   - Test: compare `server/check-backs.e2e.test.ts:62-73` and
     `server/turn-context.test.ts:37-47`.
+
+## Proposals from the changes up to `fa1a92378` (after v0.1.187)
+
+The research file has the section "Changes up to `fa1a92378` (after
+v0.1.187)". Each line number below is at `fa1a92378`. v0.1.188 has no tag
+and no release yet. The main session gives the P-numbers.
+
+- **P926 (plan, step 15). "Pause all" and "Resume all" on the Automations
+  page.** Follow the reference after v0.1.187 (commit `e27a81dbe`) for the
+  behaviour that the person sees:
+  - the button shows in the list view only, when two or more listed
+    automations have a switch (`src/components/TriggersPage.tsx:82`,
+    `:199-202`).
+  - "Pause all" turns off each listed automation that is on, with no
+    question, and shows "Paused {count} automations." with "Undo" for 6 s
+    (`:210-218`, `src/components/UndoToast.tsx:7`).
+  - "Resume all" and "Undo" turn back on only the automations that "Pause
+    all" turned off and that are still off (`:205-209`). A click on the
+    switch of a row makes that automation the person's again (`:160`,
+    `:222`).
+  - each switch waits while it writes (`src/components/automations/app-actions.ts:8-9`,
+    `src/components/TriggersPage.tsx:160`).
+  - **Problem in the reference:** the set of "Pause all" is only in the
+    `sessionStorage` of one window
+    (`src/components/automations/paused-by-all.ts:3-19`). Another window,
+    another device or a new session of the browser cannot "Resume all", and
+    nothing shows which automations "Pause all" turned off. The theme is
+    "State lost at a restart or a crash" of `changelog.md` section 5.
+  - **Problem in the reference:** the window writes one PATCH for each
+    automation and stops at the first refusal
+    (`src/components/automations/app-actions.ts:36-48`). There is no
+    transaction, so a refusal partway leaves the list half paused. This is
+    a judgment call: no theme of section 5 has it.
+  - **Problem in the reference:** only the switch of a row removes an id
+    from the set (`src/components/TriggersPage.tsx:160`, `:222`). The
+    "Pause" and "Resume" button of the panel does not
+    (`src/components/automations/AutomationPanel.tsx:153`). So "Resume all"
+    can turn on an automation that the person paused by hand in the panel.
+    This comes from a read of the code. No test covers it. This is a
+    judgment call.
+  - Option a: follow the reference. The window loops over the single
+    commands and keeps the set in its own storage.
+  - Option b: one command of `bot-core`, `SetEnabled { ids, enabled }`,
+    writes each row and its event in one transaction, and returns a typed
+    refusal for each id that it cannot change. The store keeps for each
+    automation who paused it ("Pause all" with its batch id, or the person).
+    Each single switch, in the row, the panel or the chat card, clears
+    that mark. "Resume all" then works from any window.
+  - Test: compare `src/components/automations/automations.test.ts:277-456`,
+    with the fake driver and the in-memory store: a pause of three, an
+    "Undo", one already off that stays off, a switch by hand in between, a
+    refusal partway, and one set for each list.
+- **P927 (plan, step 15). A refused delete keeps the panel open.** Follow
+  the reference after v0.1.187 (commit `e27a81dbe`) for a webhook and an
+  app automation. A refused delete of these gives `false`, so the panel
+  stays open with the refusal (`src/components/automations/actions.ts:61-65`,
+  `src/components/automations/app-actions.ts:57-65`,
+  `src/components/automations/AutomationPanel.tsx:155`). Before, the panel
+  closed and hid the refusal.
+  - **Problem in the reference:** a schedule delete still dispatches
+    `deleteRoutine` and gives `true` at once
+    (`src/components/automations/actions.ts:56-59`). So the panel closes
+    before the server answers, and a refusal shows only as a global notice
+    (research section 5.4, Delete flow, item 6). No theme of
+    `changelog.md` section 5 has this problem, so this is a judgment call.
+  - Option a: follow the reference. Only a webhook and an app automation
+    wait for the answer, and a schedule delete stays fire-and-forget.
+  - Option b: the delete command of each kind returns a typed refusal, and
+    the window closes the panel only on success.
+  - Test: compare `src/components/automations/app-actions.test.ts:67-80`.
