@@ -461,6 +461,12 @@ The reader also read the commit messages and `git show --stat` of
    2. A requested lead must be an active member, else 409 (`:10599-10604`).
    3. The lead is: the requested lead, else the first goal member that the
       text @mentions, else `selectGroupGoalCoordinator` (`:10681-10684`).
+      At `fa1a92378` the mentions also read `@all` as `@everyone` and
+      `@<department name>` as each member of that department
+      (`server/store.ts:217` and after, commits `24fe68460` and
+      `158da34ee`). So `@all` makes the first goal member the lead, and a
+      department tag makes the first mentioned member the lead
+      (`server/index.ts:10673-10675`) (changed after v0.1.187).
       That function uses the room's default responder if it is active, then
       the first Chief of Staff, then the first active member
       (`server/group-goal-run.ts:171-183`).

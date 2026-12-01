@@ -962,7 +962,12 @@ Not verified:
   turn may end the new turn. Not tested.
 - The release after a room timeout tries again each 1 s with no limit while
   `goalTurns.hasUnboundDiscarded` is true (`server/index.ts:10287-10290`).
-  If that never changes, the room keeps its speaker.
+  If that never changes, the room keeps its speaker. At `fa1a92378` a sweep
+  drops a speaker when 10 s have passed since it started and its thread has no
+  engine process, no live or settling turn, no queued work and no busy bot
+  (`server/host/room-speaker.ts:9-10`, `:27-38`, commit `b239a0fc6`). The
+  sweep does not read `hasUnboundDiscarded`, so it can remove this speaker
+  (changed after v0.1.187; inferred from the code, not tested).
 - `server/independent-threads-api.test.ts`, `server/parallel-threads.e2e.test.ts`,
   `server/surface.test.ts`, and the test files of `server/saved-steps/`
   other than the three in section 2.

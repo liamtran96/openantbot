@@ -1097,22 +1097,24 @@ and the main session gave the P-numbers.
   parsed once) and P977 (a grant's upstream as a path prefix).
 - The bot link (`server/bot-link/`) has no plan step. P957 and P958 are in
   `docs/plan/remote-bots.md` with a note, and wait for the author.
-- Not corrected yet, from the reports of the agents (files outside the
-  batch, or owned by another worktree):
-  - `approval-levels.md` lines 428 and 436 and P118 need the effect of
-    `64bdbcdf4` (the MCP tool name past a server name with underscores).
-  - `github-sign-in.md`: `setGithubToken` now refuses to write over an
-    unreadable Vault.
-  - `headless-server`, `engines-and-accounts`, `store-and-data-format` and
-    `composition-root`: the list of secret modes now has 12 names, and the
-    behaviour of `OMB_LAN` changed.
-  - `onboarding.md` (its citation of `analytics.ts:208-210`),
-    `approval-cards.md` and `app-settings.md` cite lines that `3ed8c1b0c`
-    moved.
-  - `goals`: `@all` or a department tag now makes the first member the
-    goal lead. `chat-turns.md` section 9 says a room speaker stays that
-    the new sweep can remove.
-  - `changelog.md` can record the three bot-box fixes and the Vault fix of
-    the problem "A file written over after a failed read" when v0.1.188 is
-    released.
+- Corrected after the batch, from the reports of the agents (files outside
+  the batch, or owned by another worktree), each checked at `fa1a92378`:
+  - `github-sign-in.md`: `setGithubToken` refuses to write over an
+    unreadable Vault, and the paste of a token removes the own gh folder
+    first.
+  - `headless-server.md` and `engines-and-accounts.md`: the doctor check
+    `secret-modes` has 12 private files.
+  - `composition-root.md`: with `OMB_LAN=1` the main listener covers the
+    tailnet IPv4 addresses.
+  - `onboarding.md`: the lines of the email gate that `3ed8c1b0c` moved.
+  - `goals.md`: `@all` or a department tag chooses the goal lead.
+  - `chat-turns.md` section 9: the new sweep can remove a room speaker.
+- No change needed: `approval-levels.md` already has the effect of
+  `64bdbcdf4` (section 3.4, rule 1). `approval-cards.md` and
+  `app-settings.md` cite the moved files only in their records of what was
+  read at their read commit.
+- Not done yet: `changelog.md` can record the three bot-box fixes and the
+  Vault fix of the problem "A file written over after a failed read" when
+  v0.1.188 is released.
+- The author merged #195 to #201.
 - The worktrees are removed and the branches are kept.
