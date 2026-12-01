@@ -15,14 +15,21 @@ the reference project.
 - **State:** all open. Decide P576 first. It refines D10, and it tells if
   P581 and P583 to P588 have a step at all.
 - **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
-  commit of v0.1.187, which has no tag and no release; the newest release
-  is v0.1.186, tag `70eb44c1a`). The reference added a part of P579: a
+  commit of v0.1.187. When this update ran, it had no tag and no release,
+  and the newest release was v0.1.186, tag `70eb44c1a`. It is now the tag
+  of the release v0.1.187, changed after v0.1.187). The reference added a part of P579: a
   `CONNECT` of the box gate ends after 20 s, and a name lookup has limits
   on a Cloud host. It removed `/opt` and `/var/lib` from the box, which is
   a part of the problem of P588. It repaired no other "Problem in the
   reference" of this file. New proposals: P866 to P869, at the end of this
   file. A line number at `238f2c67e` says so. The other line numbers are
   at `42f86aefd`.
+- **Updated on 2026-11-30 to reference commit `fa1a92378`** (the upstream
+  main, 112 commits after the tag v0.1.187, `238f2c67e`; v0.1.188 has no
+  tag and no release). The reference fixed the x32 part of P587. It
+  also kept a broker grant inside the path of its upstream, and gave the
+  filter file `0600` in all cases. New proposals: P977 and P978, at the end
+  of this file. A line number at `fa1a92378` says so.
 - **The main finding:** the box is a sandbox for each engine process:
   `bwrap` with its own mounts, a seccomp filter, no network of its own, an
   egress gate for the public internet and a credential broker that keeps
@@ -373,3 +380,103 @@ P866 and P867 are the most important.
 - **P588.** The box no longer binds `/opt` and `/var/lib`
   (`server/bot-box/plan.ts:211-215`, `:242`). `/etc` is still bound whole
   (`plan.ts:241`). P866 is the general rule.
+
+## Update to `fa1a92378` (after v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`fa1a92378` (after v0.1.187)". Each line number in this part is at
+`fa1a92378` (2026-11-30, the upstream main, 112 commits after the tag
+v0.1.187). v0.1.188 has no tag and no release, so no release note names
+these fixes yet. Three commits change the box: `57837c9aa` (the path of a
+broker grant), `a1b649aea` (the x32 numbers in the filter) and `ae8c7cbde`
+(the mode of the filter file). The reference fixed the x32 part of P587.
+The main session gives the P-numbers of P977 and P978.
+
+### Proposals
+
+- **P977 (the box step of P576 b in "Gaps that have no step" of
+  `docs/plan/README.md`, with the broker of P579). The upstream of a grant is a typed prefix, and the broker
+  joins the client path segment by segment.** The broker refuses a `.` or
+  `..` segment, raw or in a `%2e` form, and a `%2f` in a segment, before it
+  makes the URL. It does not resolve such a path and check it after. Each
+  default grant names the path prefix of its API, not only a host.
+  - **Problem in the reference:** until `57837c9aa`, a client path with
+    `..` or `%2e%2e` left the path of the grant. A grant to
+    `https://api.example/v1` reached `https://api.example/organization/admins`
+    with the real key (commit text of `57837c9aa`). The fix resolves the
+    path and then checks the prefix (`server/bot-box/broker.ts:119-125`).
+    But the default grants of `anthropic`, `anthropic-token`, `gemini` and
+    `google` name only a host, so they still reach each path of that host
+    with the real key (`server/bot-box/broker-env.ts:23-27`, test
+    `server/bot-box/broker.test.ts:169-170`). A refused path is also not
+    in the count of refusals (`server/bot-box/broker.ts:165`, `:178-179`).
+    The release problem: "A secret or an access right in the wrong place"
+    (v0.1.92, v0.1.101, v0.1.181). No release names this case yet. The
+    part "each default grant names its API prefix" is a judgment call:
+    no release names a key that reached another API path of its host.
+  - The GitHub grant answers by itself with `serve` and does not use
+    `upstreamUrl` (`server/bot-box/broker.ts:174-177`). Its own checks are
+    in `server/bot-box/broker-github.ts`, which this update did not read.
+  - Options:
+    - a. Follow the reference: resolve the path, then refuse a path that
+      leaves the prefix. Grants with only a host stay.
+    - b. Option a, and refuse each dot segment before the URL is made, and
+      give each default grant its API prefix.
+  - Our design for b: a `GrantUpstream` type in `bot-engine` with the
+    scheme, the host and the prefix as a list of segments. A constructor
+    returns a typed error for a bad segment. A refused path is a typed
+    refusal that the broker counts and logs. The `url` crate follows the
+    WHATWG URL standard as the Node parser does, so a set of the path can
+    resolve dot segments in the same way. That is not verified here.
+- **P978 (the box step of P576 b, refines P587 and P586). The filter reaches
+  each box from memory, not from a file that the server opens again for
+  each spawn.** The server builds the filter bytes one time at start and
+  writes them into a new pipe for each spawn. Then `bwrap` reads that
+  descriptor. No file on disk holds the filter.
+  - **Problem in the reference:** until `ae8c7cbde`, an old `seccomp.bpf`
+    kept its looser mode, because `writeFileSync` sets the mode only when
+    it makes the file (commit text of `ae8c7cbde`). The fix writes a new
+    file with mode `0600` and renames it (`server/bot-box/box.ts:239`,
+    `server/atomic.ts:57-67`). But each boxed spawn still opens the path
+    again with no check of the content (`server/bot-box/box.ts:184`). The
+    commit text says that "a writer to the data folder could substitute a
+    filter that allows everything". So a process that can write
+    `<data folder>/box` after the start changes the filter of each later
+    box. This is a judgment call. No release names it, and the box folder
+    has mode `0700` (`server/bot-box/box.ts:293`).
+  - Our design: the program is small. With 34 calls it has 42
+    instructions of 8 bytes (`server/bot-box/seccomp.ts:33-53`), so one
+    write to a pipe holds it. Rust has `std::io::pipe` in the standard
+    library (check the Rust version of the workspace first). The spawn
+    passes the read end as the filter descriptor and closes the write end.
+    A test reads the descriptor of a fake spawn and compares the bytes, as
+    `server/bot-box/box.test.ts:115` does.
+
+### New facts for open proposals
+
+- **P587.** At `fa1a92378` the filter stops each call number at or above
+  the x32 bit `0x40000000` with `KILL_PROCESS`, before the deny list
+  (`server/bot-box/seccomp.ts:11-12`, `:41-51`, test
+  `server/bot-box/seccomp.test.ts:17-26`). This is the x32 part of P587.
+  Still open:
+  - There is no table for aarch64. The filter is on only on Linux x86-64
+    (`server/bot-box/seccomp.ts:67-70`).
+  - The jump of the x32 guard is the number of denied calls plus 2, in one
+    byte (`server/bot-box/seccomp.ts:51`, `:60`). More than 253 calls
+    overflow, and nothing checks it. Our builder returns a typed error for
+    a jump that does not fit.
+  - The commit text says that libseccomp stops the same x32 range. A
+    maintained crate can give this. Check its license first (`AGENTS.md`).
+- **P586.** `ae8c7cbde` is the same pattern as P586: the mode goes on a
+  new file before the rename, never on an old file after it
+  (`server/atomic.ts:61-62`). P978 removes the file of the filter.
+- **P583.** The self-check still tests one denied call, `add_key`. It tests
+  no x32 number and does not read the mode of the filter file
+  (`server/bot-box/box-probe.ts`, no commit from `42f86aefd` to
+  `fa1a92378`). Our
+  self-check runs one x32 call in a real box.
+- **P585.** A path that leaves its grant gets 502 `bad_upstream`, and the
+  broker does not count it (`server/bot-box/broker.ts:165`, `:178-179`).
+  The log of refusals of P585 also lists these.
+- **P578.** No change. `57837c9aa` limits where a grant goes, not how long
+  it lives. `revokeThread` did not change (`server/bot-box/broker.ts:243-246`).

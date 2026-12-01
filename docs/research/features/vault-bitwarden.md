@@ -7,8 +7,13 @@ it has no step of [`../../plan/README.md`](../../plan/README.md) yet. A port
 goes to `bot-core` (the provider trait, the lookup rules and the stored
 credentials) and to a crate that does I/O for the two providers (section 7).
 
-- **Reference commit:** `42f86aefd` (2026-11-27). It includes the release
-  v0.1.184. Each line number in this file is at that commit.
+- **Reference commit:** two commits.
+  - `fa1a92378` (2026-11-30, 112 commits after the tag v0.1.187, with no
+    tag and no release): the section "Changes up to `fa1a92378` (after
+    v0.1.187)" and each statement marked "(changed after v0.1.187)". The
+    commits from `42f86aefd` to `238f2c67e` (v0.1.187) are not read yet.
+  - `42f86aefd` (2026-11-27): all the other parts. It includes the release
+    v0.1.184. Each other line number is at that commit.
 - **Method:** five readers read five groups of files, each completely or in
   recorded ranges. The lead then read the key code again (section 2.6).
 - **Names:** "the reference project" is the other project. Paths are
@@ -107,7 +112,9 @@ What the feature does, in five points:
 1. An admin connects an account in Settings → Vault. The server checks the
    credentials against Bitwarden before it keeps them.
 2. The server lists the items of the account. Logins with a website join
-   the login list. Notes and custom fields join the secret list.
+   the login list. Notes and custom fields join the secret list. A login
+   with a password and no web address joins the secret list too (changed
+   after v0.1.187).
 3. The prompt of each bot lists the secret names it may use, and says that
    a `bw://` or `bws://` reference also works as a label.
 4. A bot calls `request_credential` with a name or a reference. The server
@@ -129,6 +136,127 @@ Two facts shape the design:
   `server/host/bitwarden-vault.ts:3-4`, `:335`, `:344`). The account's own
   collections are the only border. 1Password has grants for each vault and
   each item. Bitwarden has none.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `42f86aefd` (2026-11-27), which is older than the tag
+v0.1.187 (`238f2c67e`). The commits from `42f86aefd` to `238f2c67e` are not
+read yet. In that range, `git log` finds commits only in these cited files:
+`announcements/releases.json`, `scripts/ci-scope.mjs`, `server/index.ts`,
+`server/request-auth.ts`, `server/system-prompt.ts`,
+`server/workspace-backup.ts` and `src/locales/en.json`. No other cited file
+has a commit in that range. So the lines of the other files are still
+correct at `238f2c67e`.
+
+From `238f2c67e` to `fa1a92378` (2026-11-30), four commits change this
+feature. Each line number in this section is at `fa1a92378`. The release
+v0.1.188 has no tag yet. The author dates of the four commits are from
+2026-11-24 to 2026-11-29, but no commit is in v0.1.187 (`git merge-base
+--is-ancestor <commit> 238f2c67e` fails). Two merges brought them to `main` on 2026-11-29:
+`8eb147a79` (#7983) brought `b0862bccf` and `ea748dc1c`, and `839369a08`
+(#7980) brought `82cfc6526` and `62da583f1`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A Bitwarden login with a password but no `http`/`https` address (no URI, or only an address such as `androidapp://`) makes no login place. It is now in the secret list, and its name reads its password. Before, such a login with no custom field was in no list. One with a custom field was already listed by its main field (test `:19-20`, `:46`). The item count of the status now counts it | `b0862bccf` (#7305) | after v0.1.187 | `server/host/bitwarden-vault.ts:176-177`, `:196`, `:230`, `:248`, `:254-260`, `:264`, `:359`, `:363-367`; tests `server/host/bitwarden-vault.test.ts:37`, `:45-46`, `:49-70` | 1, 3.5, 3.6, 3.8, 3.12, 4.2, 6, 8.1 |
+| A bare name of such a login reads its password: `valueOf` with no field gives the login password when the item has no main custom field | `b0862bccf` | after v0.1.187 | `server/host/bitwarden-vault.ts:140-145`; test `server/host/bitwarden-vault.test.ts:66-68` | 3.6, 8.2 (P559) |
+| Two such logins with one name: the name reads the password of the first, but `bw://Deploy/password` still reads nothing | `b0862bccf` | after v0.1.187 | test `server/host/bitwarden-vault.test.ts:99-102`; `server/host/bitwarden-vault.ts:377` | 3.6, 3.8, 6, 8.2 (P570) |
+| The password fallback of the row above is only for an item with no main custom field. An item with a main field reads only that field, as at `238f2c67e`. When the field is gone or empty in Bitwarden since the listing, the read gives nothing. The bot gets "<name> is no longer in Bitwarden, or has no value there.", and the item is not marked used. `ea748dc1c` came 44 minutes after `b0862bccf` and keeps the old result. The net diff has the guard and a new test | `ea748dc1c` | after v0.1.187 | `server/host/bitwarden-vault.ts:142`; test `server/host/bitwarden-vault.test.ts:106-121` | 3.6 |
+| The Vault store remembers a file that it could not open: `logins.json.enc`, or `member-secrets.json.enc` when only that file fails. While that stands, each write throws before it writes, and names the file. The bytes on disk stay | `82cfc6526`, `62da583f1` | after v0.1.187 | `server/vault-store.ts:195-196`, `:223`, `:233`, `:255`, `:262-267`; test `server/vault-store.test.ts:75-85` | 2.6, 3.10, 8.1, 8.3 |
+| A read that fails is not cached. The next call reads the file again, so a key that is put back works with no restart. The warning text is now "nothing is written over it until it is repaired" | `62da583f1` (net with `82cfc6526`) | after v0.1.187 | `server/vault-store.ts:221-246`, `:234`, `:256`; test `server/vault-store.test.ts:88-91` | 3.10 |
+| `markUsed` of the store returns with no write while a file cannot be opened, so a login fill or a hand-off does not fail | `62da583f1` | after v0.1.187 | `server/vault-store.ts:361-364`; test `server/vault-store.test.ts:86-87` | 3.10 |
+
+No other commit of the range changes a file of this feature. A grep of the
+net diff of the other cited files that changed (`docs/team-cloud.md`,
+`server/request-auth.ts`, `server/zip-archive.ts`, `server/index.ts`,
+`src/locales/en.json`, `announcements/releases.json`) finds no line with
+"bitwarden", "vault", "logins" or "bw://".
+
+**A login with no web address.** `load` puts each login with a password
+and no site into the set `unplaced` (`server/host/bitwarden-vault.ts:254-260`).
+`listedSecrets` keeps an entry that is a listed secret or in that set
+(`:363-367`). The status count and `items()` use it (`:196`, `:359`). So:
+
+1. The name of such a login is in the list of linked secrets. The bot
+   prompt names it, because `secretNamesFor` reads the linked secrets
+   (`server/bot-logins.ts:128-131`).
+2. `request_credential` with that name hands the login password to the bot
+   with no card. Every bot may use it (`bots: "all"`,
+   `server/host/bitwarden-vault.ts:348`).
+3. A login with no password (for example a passkey only) stays out of
+   every list (`:252`, test `server/host/bitwarden-vault.test.ts:69`).
+4. A login with a web address and no custom field is still only a login
+   place. Its bare name finds nothing (test `:99-100`, "GitHub").
+
+**The window of a stale field.** The entry of an item names its main field
+at the listing. The read fetches the item again (`:396-397`). The list
+loads again only after 10 minutes (`:16`, `:214`). `bw sync` runs each 60 s
+(`:18`, `:328-332`), but it does not change the entries. So the window is up
+to 10 minutes. The comment of the test says "once a minute"
+(`server/host/bitwarden-vault.test.ts:107-108`).
+
+**A failed read, then a write, now.** The store keeps the name of the file
+that it could not open (`server/vault-store.ts:195-196`):
+
+1. Each read with no cache clears the mark first (`:223`).
+2. A logins file that fails sets the mark to `logins.json.enc` (`:233`).
+   A missing key is a failure too (`:226-228`).
+3. A members file that fails sets the mark only when no mark is set yet
+   (`:255`).
+4. With the mark set, the read returns the data but does not cache it, and
+   `version` does not change (`:241-245`).
+5. `write` throws "The saved logins file (<file>) exists but could not be
+   opened, so nothing was written over it. Restore it, or move it aside,
+   then try again." (`:265-267`). The throw comes before `key(true)`
+   (`:272`), so a missing key no longer makes a new key.
+6. `markUsed` returns at once (`:363-364`).
+7. The warning is logged once for each process. `unreadableWarned` is never
+   reset (`:194`, `:235`, `:257`).
+
+What a person sees:
+
+- A Bitwarden connect runs the full check first: sign-in, unlock, sync and
+  list (`server/bot-logins.ts:224`,
+  `server/host/bitwarden-vault.ts:241-244`). Then the save throws, and the
+  route answers 400 with the text of the store
+  (`server/bot-logins.ts:225`, `server/routes/logins.ts:181-182`). The tool
+  stays signed in to the new account.
+- A Secrets Manager connect reads the catalog, then `save` throws, and the
+  catalog is not published (`server/host/bitwarden-secrets.ts:125-132`,
+  `server/routes/logins.ts:84-85`).
+- A Bitwarden disconnect clears the stored credentials first
+  (`server/bot-logins.ts:230`). That throws, so the tool is not signed out.
+  The route has no catch (`server/routes/logins.ts:177`), so the request
+  handler answers 500 with the text (`server/index.ts:14977-14982`). The
+  Secrets Manager disconnect is the same (`server/bot-logins.ts:245`,
+  `server/routes/logins.ts:80`).
+- A new login from Settings also gets 500 (`server/routes/logins.ts:230`).
+- A failed reconnect leaves the memory of the vault provider filled from
+  the new account: the item list, the account e-mail and `refreshedAt`
+  (`server/host/bitwarden-vault.ts:262-265`, `:307`). Nothing shows while
+  the file is unreadable, because `credentials()` is null (`:193`, `:352`).
+  When the key is put back with no restart, `credentials()` gives the old
+  account again. Then the status, the list and the bot prompt can show the
+  names of the new account for up to 10 minutes (`:16`, `:214`). Before
+  `62da583f1`, a repair needed a restart, which cleared this memory. This
+  is read from the code, not from a test.
+- The status of the vault provider still says "not connected" with no
+  error, because `bitwardenCredentials()` reads the empty data
+  (`server/host/bitwarden-vault.ts:191-193`). No route tells the person
+  that the Vault file could not be opened.
+- Masking reads the store on each scrub
+  (`server/vault-store.ts:655-657`, `:589-590`). While the file stays
+  unreadable, each scrub reads and decrypts the file again (`:241-242`).
+
+**Lines that moved.** The older sections give lines at `42f86aefd`. In
+`server/host/bitwarden-vault.ts`, `:142-147` is now `:147-152`, `:164` is
+`:169`, `:184-186` is `:191-193`, `:207` is `:214`, `:252` is `:265`,
+`:256` is `:269`, `:258-259` is `:271-272`, `:275-293` is `:288-306`,
+`:335` and `:344` are `:348` and `:357`, `:358` is `:377`, `:360` is `:379`
+and `:401` is `:420`. Lines `1-139` do not move. In `server/vault-store.ts`,
+`:206-217` is now `:208-219`, `:219-240` is `:221-246`, `:228-233` is
+`:231-237`, `:513-521` is `:527-535`, `:575-585` is `:589-599`, `:591-593`
+is `:605-607` and `:629-639` is `:643-653`. Lines `1-194` do not move.
 
 ## 2. Files read completely
 
@@ -229,7 +357,7 @@ The lead read these lines again at `42f86aefd`:
 | `refreshedAt` changes only on success. `fresh` refreshes when the list is older than 10 minutes | `server/host/bitwarden-vault.ts:205-208`, `:250-259` |
 | A refresh at start is not awaited | `server/host/bitwarden-vault.ts:392-403` |
 | The vault file keeps the server, the API key and the master password | `server/vault-store.ts:70-80` |
-| An unreadable vault file reads as empty. The setter writes the whole file | `server/vault-store.ts:219-240`, `:513-521` |
+| An unreadable vault file reads as empty. The setter writes the whole file (changed after v0.1.187: the write now refuses, `server/vault-store.ts:262-267` at `fa1a92378`) | `server/vault-store.ts:219-240`, `:513-521` |
 | Masking: 4 characters at least, 500 values at most, a code for 5 minutes | `server/vault-store.ts:588-593`, `:630-639` |
 | The pinned version, five pins, the 10-minute download, the 60 s call, the 32 MiB output | `server/host/bitwarden-cli.ts:14-29` |
 | A file at the install path counts as installed | `server/host/bitwarden-cli.ts:57-58` |
@@ -449,7 +577,10 @@ the session and tries one more time (`:310-311`).
    5. The main field: none for a secure note with text, else the first
       hidden field, else the first custom field (`:127-129`).
    6. Each login with a password becomes one login place for each site of
-      its URIs, with `exactHost: false` (`:243-248`).
+      its URIs, with `exactHost: false` (`:243-248`). A login with a
+      password and no `http`/`https` URI makes no place. It goes into the
+      set `unplaced` and is listed as a secret (changed after v0.1.187,
+      `:254-260`, `:363-367` at `fa1a92378`).
    7. Sort, store, set `refreshedAt`, clear the error (`:250-253`).
 4. On error: with a candidate, throw. Else keep the old list and store the
    error (`:255-260`). `refreshedAt` does not change, so the next `fresh()`
@@ -459,6 +590,9 @@ the session and tries one more time (`:310-311`).
 
 A secret is "listed" when it is a secure note with text, or an item with a
 main field (`:136-137`). A login with no custom field is only a login place.
+(Changed after v0.1.187: a login with a password, no site and no custom
+field is listed too, and its name reads its password, `server/host/bitwarden-vault.ts:140-145`,
+`:363-367` at `fa1a92378`.)
 
 `bw sync` runs before a value read at most once each 60 s (`:17-18`,
 `:315-319`). Two reads at the same moment can both run it, because no
@@ -483,7 +617,11 @@ promise is shared there.
    6. Else a custom field by name, with no case (`:363-364`).
 3. `read(itemId, field)` (`:367-380`) runs `bw get item <id>` after a sync
    (`:321-330`), then `valueOf` (`:139-150`):
-   - no field: the note text, or the main custom field.
+   - no field: the note text, or the main custom field. For a login with no
+     main field, the login password (changed after v0.1.187, `:140-145` at
+     `fa1a92378`). Only a login with no web address reaches this case,
+     because only it is listed with no main field. An item with a main
+     field never falls back to the password (`:142` at `fa1a92378`).
    - `password`, `username`, `notes`: the built-in value.
    - `totp`: the current 6-digit code made from the key. The key itself is
      not returned on this path.
@@ -733,26 +871,40 @@ never written to a file by this code. They are read at use
 (`server/vault/providers.ts:1-2`).
 
 **A failed read, then a write.** This is the problem "A file written over
-after a failed read" (section 8.1).
+after a failed read" (section 8.1). At `42f86aefd` the store wrote over the
+file. After v0.1.187 it refuses the write. The lines of the changed steps
+are at `fa1a92378`. The section "Changes up to `fa1a92378`" has the detail.
 
-1. The store reads the file one time and keeps a cache
-   (`server/vault-store.ts:219-240`).
+1. The store reads the file and keeps a cache only when the read succeeds.
+   A read that fails is not cached, so the next call reads the file again
+   (changed after v0.1.187, `server/vault-store.ts:221-246`).
 2. A missing or bad key, a damaged file or a field that fails the schema
-   gives an empty file and the warning "the saved logins file could not be
-   opened; it will be replaced on the next save" (`:228-233`).
-3. `setBitwardenCredentials` writes the whole file from that empty cache
-   with only its own field (`:518-521`). The old logins, saved secrets, the
-   1Password token, the grants, the MCP key grants and the GitHub tokens
-   are gone. Nothing is set aside.
+   gives empty data and the warning "the saved logins file could not be
+   opened; nothing is written over it until it is repaired" (changed after
+   v0.1.187, `:226-237`). The store keeps the name of the file that failed
+   (`:195-196`, `:233`, `:255`).
+3. While that stands, `setBitwardenCredentials` and each other write throw
+   before they write. The bytes on disk stay (changed after v0.1.187,
+   `:262-267`). At `42f86aefd` the setter wrote the whole file from the
+   empty cache with only its own field (`:518-521` at `42f86aefd`). Then
+   the old logins, saved secrets, the 1Password token, the grants, the MCP
+   key grants and the GitHub tokens were gone.
 4. The Bitwarden trap: after the failed read, `bitwardenCredentials()` is
-   null (`:513-516`), so the vault provider shows "not connected" with no
-   error (`server/host/bitwarden-vault.ts:184-186`). The admin connects
-   again, and that connect is the write that erases the rest of the Vault.
-5. A missing `logins-key` beside an existing file has the same result: the
-   write makes a new key (`vault-store.ts:206-217`).
+   null (`:513-516` at `42f86aefd`), so the vault provider shows "not
+   connected" with no error (`server/host/bitwarden-vault.ts:184-186` at
+   `42f86aefd`). The admin connects again. That connect now runs the full
+   check against Bitwarden and then fails at the save with 400 and the text
+   of the store (changed after v0.1.187, `server/bot-logins.ts:224-225`,
+   `server/routes/logins.ts:181-182`). At `42f86aefd` it was the write that
+   erased the rest of the Vault.
+5. A missing `logins-key` beside an existing file: the read fails, and the
+   write refuses before `key(true)` can make a new key (changed after
+   v0.1.187, `server/vault-store.ts:226-228`, `:265-272`). At `42f86aefd`
+   the write made a new key (`:206-217` at `42f86aefd`).
 
 The Secrets Manager provider writes no file itself. Its `save` goes
-through the same store, so the same problem applies to it.
+through the same store, so the same refusal applies to it (changed after
+v0.1.187).
 
 ### 3.11 Disconnect
 
@@ -1048,7 +1200,7 @@ projects bots need." (`en.json:11801`).
 | Test | What it fixes | Lines |
 |---|---|---|
 | `server/host/bitwarden-cli.test.ts` | the version and the URL, four platforms, no pin for Windows on Arm, the install path and mode, no second download, a flipped byte and a zip with no tool fail and leave nothing, the trust variables pass and a server variable does not, the password only in the environment, code 127 | `:20-89` |
-| `server/host/bitwarden-vault.test.ts` | the command order of a connect, no secret in an argument, no value in `items()`, a look-alike host gets no login, reads by name and by `bw://`, the built-in field wins, null for a shared name, a re-unlock after the session ends, one sync in a minute, the error texts, a lost server keeps the list, logout before a switch, disconnect | `:35-154` |
+| `server/host/bitwarden-vault.test.ts` | the command order of a connect, no secret in an argument, no value in `items()`, a look-alike host gets no login, reads by name and by `bw://`, the built-in field wins, null for a shared `bw://` name (changed after v0.1.187: a bare name that two logins with no web address share reads the first, `:99-102` at `fa1a92378`), a re-unlock after the session ends, one sync in a minute, the error texts, a lost server keeps the list, logout before a switch, disconnect | `:35-154` |
 | `server/bot-logins.test.ts` | linked names after the Vault names, a secret of another bot reads nothing, punctuation folds to spaces, the linked id form, `hold` gets the value, the reference clause only with an item for the bot | `:114-148` |
 | `server/host/bitwarden-secrets.test.ts` | token parse (ten bad forms), HKDF, a changed byte or key fails, cloud and self-hosted addresses, connect, login fill, reads by name and `bws://`, a revoked token or changed seed saves nothing, one new sign-in after a bearer ends, 429 keeps the list, stale reads dropped, 404 halves, 1001 secrets, a failed save keeps the old connection, admin scope, a member sees nothing | `:50-414` |
 | `src/components/VaultSettings.test.ts` | the connect form, the address field only for self-hosted, two password inputs, the POST body, the master password gone after save, "From Bitwarden · All bots", no buttons on a Bitwarden login, Disconnect sends DELETE, no row when the server has no status | `:269-318` |
@@ -1128,8 +1280,8 @@ it is a judgment call.
 | A secret or an access right in the wrong place: credentials in process arguments (v0.1.19) | **No.** Each secret goes in the environment of `bw`, never in its arguments. A test checks it | `server/host/bitwarden-cli.ts:95`, `:111`; `server/host/bitwarden-vault.ts:286`, `:289`, `:307`; `bitwarden-vault.test.ts:40`, `:105` |
 | The same, secrets "over a pipe, not the environment" (v0.1.92) | **Partly.** `bw` reads its secrets from its environment by design. The server keeps its own environment out | `bitwarden-cli.ts:109-112` |
 | The same, streamed text masked only after the save (v0.1.154) | **Border.** Each linked value is registered before the hand-off. The stream itself is in `chat-ui.md` and `approval-cards.md` | `server/bot-logins.ts:145`, `:154`, `:161` |
-| The same, access rights | **Yes.** Every item is for every bot. A reference reaches a Login's password and code. A `bws://` reference skips the site check | sections 3.6, 3.7, 3.13 |
-| A file written over after a failed read (v0.1.103, v0.1.151) | **Yes**, in the Vault store. Both providers save through it. The reconnect is the trap | `server/vault-store.ts:228-233`, `:518-521` |
+| The same, access rights | **Yes.** Every item is for every bot. A reference reaches a Login's password and code. A `bws://` reference skips the site check. After v0.1.187, the bare name of a login with no web address also gives its password | sections 3.6, 3.7, 3.13, and the section "Changes up to `fa1a92378`" |
+| A file written over after a failed read (v0.1.103, v0.1.151) | **No longer** (changed after v0.1.187). At `42f86aefd`, yes: the reconnect wrote over the Vault. At `fa1a92378`, each write refuses while a file cannot be opened. The provider still shows "not connected" with no reason | `server/vault-store.ts:228-233`, `:518-521` at `42f86aefd`; `server/vault-store.ts:262-267`, `server/host/bitwarden-vault.ts:191-193` at `fa1a92378` |
 | One slow or stuck part blocks all the others (v0.1.114, v0.1.153, v0.1.177, v0.1.178) | **Yes**, on a tool call, a login fill and turn start. Not at start or in the prompt | section 3.14 |
 | A turn or a wait that does not end (v0.1.123) | **Partly.** The client has no time limit. The server has 60 s for each call but no deadline for the whole operation | `src/lib/logins.ts:29-51`; `bitwarden-cli.ts:105` |
 | Sign-in to an engine, and engine CLIs that change (v0.1.101, v0.1.182) | **Partly.** The version is pinned and checked. The error mapping reads English text, and nothing tests against the real tool | `bitwarden-cli.ts:14`, `:80`; `bitwarden-vault.ts:72-85` |
@@ -1359,11 +1511,14 @@ license rule of `AGENTS.md`, and it corrects `docs/comparison.md:183`.
   the whole account. An option for us: offer the machine-account token
   first, which Bitwarden limits to chosen projects, and keep a master
   password only in the keychain.
-- **P22, P232 and P367 (no write after a failed read):** the Vault store has
-  the same problem (`server/vault-store.ts:228-233`, `:518-521`). The
-  Bitwarden trap: after the failed read, the vault provider shows "not
-  connected" with no error, and the reconnect erases the rest of the Vault
-  (section 3.10).
+- **P22, P232 and P367 (no write after a failed read):** at `42f86aefd`
+  the Vault store had the same problem (`server/vault-store.ts:228-233`,
+  `:518-521`). The reconnect erased the rest of the Vault (section 3.10).
+  After v0.1.187 the store refuses each write while a file cannot be
+  opened (changed after v0.1.187, `server/vault-store.ts:262-267` at
+  `fa1a92378`). What stays: the refusal is an untyped `Error`, the provider
+  shows "not connected" with no reason, and a disconnect gets 500 (the
+  section "Changes up to `fa1a92378`").
 - **P20 and P480 (the `Secret` type):** the access token, the seed, the
   bearer, the organization key, the master password and the session key
   need it (`server/host/bitwarden-secrets-api.ts:11`, `:93`;
@@ -1404,6 +1559,13 @@ license rule of `AGENTS.md`, and it corrects `docs/comparison.md:183`.
   restarts a warm engine process (`server/system-prompt.ts:40-50`).
 - Whether the end-to-end fixture runs on Windows: its fake `bw.exe` is a
   script with a shebang (`scripts/testing/cloud-send-fixture.ts:158-165`).
+- After v0.1.187: the cost of a read and decrypt of the Vault file on
+  each scrub while the file is unreadable was not measured
+  (`server/vault-store.ts:241-242`, `:655-657` at `fa1a92378`).
+- After v0.1.187: the other callers of a Vault write (the sign-in card,
+  the saved-secret card, the 1Password and GitHub setters) were not traced.
+  Each one now gets the throw of `server/vault-store.ts:265-267` while a
+  file cannot be opened. How each one answers was not read.
 - The pinned digests were not checked against the release on GitHub. The
   doc says only the macOS arm64 one was checked against a download
   (`docs/bitwarden.md:110`).

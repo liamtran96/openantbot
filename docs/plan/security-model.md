@@ -114,7 +114,11 @@ this file.
 - **P19 and P22** also apply to each later secret store. The Vault of the
   reference keeps its key as a plain file beside it. An unreadable Vault
   reads as empty, and the next save replaces it (`server/vault-store.ts:206-233`,
-  `:255-266`). A key from a paired phone now goes into `config.json` as
+  `:255-266`). At `fa1a92378` the Vault store refuses each write while it
+  cannot open its file, and reads the file again on the next call
+  (`server/vault-store.ts:242`, `:265-267`, commits `82cfc6526` and
+  `62da583f1`, changed after v0.1.187). The email store still replaces its
+  file (`server/email/store.ts:80-105`). A key from a paired phone now goes into `config.json` as
   plain text (`server/routes/config.ts:574-575`).
 - **P61:** three more places copy the environment and remove only some
   names (`server/drivers/claude.ts:119`, `server/drivers/chat-mcp-tools.ts:143-144`,
@@ -194,3 +198,37 @@ number below is at `238f2c67e`. The main session gives the P-numbers.
   [`approval-levels.md`](approval-levels.md) and
   [`question-cards.md`](question-cards.md) already have it. The research
   file of this feature now says so in section 3.9.
+
+## Update to `fa1a92378` (after v0.1.187)
+
+One reader read the research file again from `238f2c67e` (the tag
+v0.1.187) to `fa1a92378` (2026-11-30, after v0.1.187). `fa1a92378` has no
+tag and no release. The reader read only the commits that the main session
+gave to this file. Each line number below
+is at `fa1a92378`. This update has no new proposal. The new proposal of
+this group, P979, is in
+[`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md).
+
+### New facts for proposals that exist
+
+- **P101** (what we do not port, with the tailnet listener): the reference
+  has a new case with `OMB_LAN=1`. Then its tailnet share opens no own
+  listener on a tailnet IPv4 address of this computer. The main listener on
+  `0.0.0.0` takes those peers (`server/tailnet-listener.ts:149-178`;
+  `server/index.ts:773`; commit `83e3a7848`). There, the 421 check of the
+  `Host` and the Tailscale-range check of the tailnet listener do not apply
+  (`server/tailnet-listener.ts:110-117`, `:130-135`). Only the LAN rule
+  applies: both ends of the connection must be private
+  (`server/lan-address.ts:47-49`, `:55-57`). The request gate still needs a
+  session for a caller that is not loopback
+  (`server/request-auth.ts:735-781`). When a server comes into the plan,
+  read the section "Changes up to `fa1a92378`" of the research file with
+  sections 3.1 and 3.6.
+- **P19, P22 and P95** (the key of a secret store): the doctor of the
+  reference now repairs the Vault key `logins-key` and the two sealed Vault
+  files. It sets `0600` again when others can read them
+  (`server/doctor/checks/secret-modes.ts:13`; commit `9439adb87`). It does
+  this only on the first start of each version
+  (`server/doctor/start.ts:57-62`). The key is still a plain file beside
+  the Vault, and a bot shell runs as the same user. So point 1 of P95 does
+  not change, and the reason of P19 for the keychain stays.

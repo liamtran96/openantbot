@@ -257,11 +257,14 @@ the reference project.
   reads both files gets the full account. An option for us: offer the
   machine-account token first, which Bitwarden limits to chosen projects,
   and keep a master password only in the keychain.
-- **P22, P232 and P367 (no write after a failed read):** the Vault store
-  has the same problem (`server/vault-store.ts:228-233`, `:518-521`). The
-  Bitwarden trap: after the failed read, the vault provider shows "not
-  connected" with no error (`server/host/bitwarden-vault.ts:184-186`), and
-  a reconnect erases the rest of the Vault.
+- **P22, P232 and P367 (no write after a failed read):** at `42f86aefd`
+  the Vault store had the same problem (`server/vault-store.ts:228-233`,
+  `:518-521`). The Bitwarden trap: after the failed read, the vault
+  provider shows "not connected" with no error
+  (`server/host/bitwarden-vault.ts:184-186`), and a reconnect erased the
+  rest of the Vault. After v0.1.187 the store refuses the write, and the
+  reconnect fails with 400 (changed after v0.1.187, see "Update to
+  `fa1a92378`" below).
 - **P20 and P480 (the `Secret` type):** the access token, the seed, the
   bearer, the organization key, the master password and the session key
   need it (`server/host/bitwarden-secrets-api.ts:11`, `:93`,
@@ -270,3 +273,135 @@ the reference project.
   a model for it. It builds the environment from nothing, and a fake
   records each secret in an argument (`server/host/bitwarden-cli.ts:109-112`,
   `server/testing/fake-bw.ts:25`).
+
+## Update to `fa1a92378` (after v0.1.187)
+
+From the section "Changes up to `fa1a92378` (after v0.1.187)" of
+[`../research/features/vault-bitwarden.md`](../research/features/vault-bitwarden.md).
+Four commits after the tag v0.1.187 change this feature: `b0862bccf`,
+`ea748dc1c`, `82cfc6526` and `62da583f1`. Each line in this section is at
+`fa1a92378`. The proposals have the temporary numbers P973, P974, ... The
+main session gives the P-numbers.
+
+The feature has no step of [`README.md`](README.md) yet. "Step" below
+names the step that the proposal changes, or the new step after step 16
+that the header of this file names.
+
+### New proposals
+
+- **P973 (plan, the new step after step 16). Choose how a login with no web
+  address is used.** A Bitwarden login with a password and no `http` or
+  `https` address cannot be filled on a site. This changes the rule of
+  P559, which gives a Login's password only to `fill_login`.
+  - **Problem in the reference:** after `b0862bccf` such a login is listed
+    as a secret. Its name is in the bot prompt, and `request_credential`
+    gives its password to any bot by name, with no card
+    (`server/host/bitwarden-vault.ts:140-145`, `:254-260`, `:348`,
+    `:363-367`, `server/bot-logins.ts:128-131`, test
+    `server/host/bitwarden-vault.test.ts:49-70`). An Android app login or
+    a door code with no address is an example in the test. The release
+    problem: "A secret or an access right in the wrong place" (v0.1.178,
+    v0.1.181), the same as P559.
+  - Options:
+    - a. Follow the reference. List it as a secret, and give its password
+      by name. This is an exception to P559.
+    - b. List it with its name as "a login with no site". Give nothing
+      until a person makes it a secret for chosen bots (the grant of
+      P560).
+    - c. Do not list it. This is the reference before `b0862bccf` for a
+      login with no custom field: a vault of such logins showed 0 items
+      (test title "never a bare 0", `:49`). A login with a custom field was
+      already listed by its main field (test `:19-20`, `:46`).
+  - Take from the reference in each option: the status count counts each
+    listed item (`server/host/bitwarden-vault.ts:196`).
+  - Where: `bot-core::vault`, the lookup.
+- **P974 (plan, the new step after step 16). Follow the reference: a
+  bare-name read reads only the field that the list named.** When that
+  field is gone or empty since the list, the read is a typed "gone"
+  refusal, and the item is not marked used. The read never falls back to
+  the login password.
+  - Source: `server/host/bitwarden-vault.ts:142`, test
+    `server/host/bitwarden-vault.test.ts:106-121`,
+    `server/vault/providers.ts:82-87` (the text "<name> is no longer in
+    <label>, or has no value there.").
+  - The refusal is typed because `AGENTS.md` says that the runtime returns
+    typed refusals. The reference throws an `Error`.
+  - Fact for the tests: the list can be up to 10 minutes old
+    (`server/host/bitwarden-vault.ts:16`, `:214`). The comment of the
+    reference test says "once a minute" (`:107-108` of the test). That is
+    the `bw sync` time (`:18`), which does not change the list.
+  - Where: `bot-core::vault`, the lookup.
+- **P975 (plan, step 6, with the failed-read rule of P22). Show the
+  unreadable Vault, and refuse with a type.** When the Vault file cannot be
+  opened, the store keeps a typed state with the name of the file. The
+  Vault page and each provider row show that state and how to repair it.
+  A save returns a typed refusal. A connect checks the store before it
+  runs the `bw` sign-in.
+  - **Problem in the reference:** after v0.1.187 the store refuses each
+    write while a file cannot be opened (`server/vault-store.ts:262-267`).
+    The overwrite is gone. But the person still cannot see the cause:
+    1. The vault provider shows "not connected" with no error
+       (`server/host/bitwarden-vault.ts:191-193`). Only the server log has
+       the warning, one time for each process (`server/vault-store.ts:194`,
+       `:234-235`).
+    2. A reconnect runs the full sign-in, unlock, sync and list first
+       (`server/bot-logins.ts:224`, `server/host/bitwarden-vault.ts:241-244`).
+       Then the save fails with 400 (`server/bot-logins.ts:225`,
+       `server/routes/logins.ts:181-182`). The tool stays signed in to the
+       new account. The memory of the provider keeps the list and the
+       e-mail of the new account (`server/host/bitwarden-vault.ts:262-265`,
+       `:307`). When the key is put back with no restart, the old account
+       can show the names of the new account for up to 10 minutes
+       (`:16`, `:214`). This is read from the code, not from a test.
+    3. A disconnect clears the stored credentials first, and that throws
+       (`server/bot-logins.ts:230`). The tool is not signed out, and the
+       answer is 500 (`server/routes/logins.ts:177`,
+       `server/index.ts:14977-14982`).
+    The release problem: "A file written over after a failed read"
+    (v0.1.103, v0.1.151). The reference fixed the overwrite. The part that
+    a person sees is a judgment call: no release names it.
+  - Options for a disconnect while the Vault is unreadable:
+    - a. Refuse with the typed reason, and change nothing.
+    - b. Sign the tool out and drop the session in memory. Keep the file.
+  - Where: `bot-core::vault` (the store and the refusal), `bot-desktop`
+    (the Vault page).
+- **P976 (plan, step 6). Do not read the unreadable file again on each
+  call.** Keep the failed state until the Vault file or its key changes
+  (size and modified time), or until a person asks to try again.
+  - Judgment call: no release names it.
+  - Reason: a failed read is not cached (`server/vault-store.ts:241-242`).
+    Masking reads the store on each scrub (`:589-590`, `:655-657`). So
+    while the file stays unreadable, each scrub reads and decrypts the
+    file again. The cost was not measured. The reference does this so
+    that a key put back works with no restart (`:241` comment, test
+    `server/vault-store.test.ts:88-91`). The option of P976 keeps that.
+  - Where: `bot-core::vault`, with the redaction of step 6.
+
+### New facts for the proposals that exist
+
+- **P559:** a bare name now reaches a Login's password too, for a login
+  with no web address and no custom field (P973). Before `b0862bccf`, only
+  a `bw://` reference reached the password of such a login.
+- **P560:** the logins with no web address are also for every bot
+  (`server/host/bitwarden-vault.ts:348`).
+- **P570:** a name and a reference now give two answers for one shared
+  name. The bare name "Deploy" reads the password of the first of two
+  logins, but `bw://Deploy/password` reads nothing (test
+  `server/host/bitwarden-vault.test.ts:99-102`,
+  `server/host/bitwarden-vault.ts:377`).
+- **P22, P232 and P367:** the reference now does what P22 asks for the
+  write: no write after a failed read (`82cfc6526`, `62da583f1`,
+  `server/vault-store.ts:262-267`). So for the Vault store, our rule
+  follows the reference. P975 and P976 are what can still be better. The
+  email store of the reference still has the old pattern: a failed read
+  is cached as empty, and the next write replaces the file
+  (`server/email/store.ts:80-105`).
+- **Lines that moved** (from `42f86aefd` to `fa1a92378`), for the
+  citations of this file:
+  - `server/host/bitwarden-vault.ts`: `:142-147` is now `:147-152`, `:184-186`
+    is `:191-193`, `:207` is `:214`, `:252` is `:265`, `:256` is `:269`,
+    `:258-259` is `:271-272`, `:275-293` is `:288-306`, `:335` and `:344`
+    are `:348` and `:357`, `:358` is `:377` and `:360` is `:379`.
+  - `server/vault-store.ts`: `:206-217` is now `:208-219`, `:228-233` is
+    `:231-237`, `:518-521` is `:532-535`, `:591-593` is `:605-607` and
+    `:635-636` is `:649-650`.

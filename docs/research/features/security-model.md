@@ -8,8 +8,12 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at two commits:
+Read at three commits:
 
+- `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release): the
+  section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
+  marked "(changed after v0.1.187)". One reader read the commits from
+  `238f2c67e` to `fa1a92378` that the main session gave to this file.
 - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no tag
   and no release): the section "Changes up to `238f2c67e` (v0.1.187)" and
   each statement that a change corrects. One reader read the commits from
@@ -270,6 +274,94 @@ docs page `self-hosting/connected-servers.mdx`, `server/workspace-backup.ts`,
 15000-15010, and the lines of searches;
 `src/components/settings/pages/DevicesPage.tsx` 195-230;
 `server/host/question-routing.ts` 55-80.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+The newest section before this one reads this file up to `238f2c67e`, the
+tag v0.1.187. So this file is complete up to the tag. This section reads
+the commits from `238f2c67e` to `fa1a92378` (2026-11-30) that the main
+session gave to this file. Each line number in this section is at
+`fa1a92378`. No commit of the table is in the tag `238f2c67e`, and v0.1.188
+has no tag and no release. `83e3a7848` has the date 2026-11-24, but it came
+into `main` after the tag, through the merge `224b7f1a7`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| With `OMB_LAN=1` the main listener holds `0.0.0.0` on the same port. Then the tailnet share opens no listener of its own on a tailnet IPv4 address of this computer: the main listener takes those peers. The share counts that address as "listening" and gives its origin. A tailnet IPv6 address still gets its own listener | `83e3a7848` | after v0.1.187 | `server/tailnet-listener.ts:77-78`, `:92-93`, `:149-178`, `:209`, `:212`; `server/index.ts:773`; tests `server/tailnet-lan.test.ts:43-103` | 3.6, 6, 9 |
+| The doctor check "Private files" also makes the Vault key `logins-key`, the two sealed Vault files and `mcp-oauth.json` private again when others can read them. It does this on the first start of each version | `9439adb87` | after v0.1.187 | `server/doctor/checks/secret-modes.ts:10-16`; `server/doctor/start.ts:57-62`; test `server/doctor/checks/secret-modes.test.ts:27-35` | 3.8, 4, 9 |
+| The Vault store keeps a file that it could not open. While it cannot open the file, each write throws and names the file, and the bytes on disk stay as they are. A failed read is not cached, so a key that a person puts back works with no restart. A use (`markUsed`) does nothing in that state. The feature is in `vault-bitwarden.md` | `82cfc6526`, `62da583f1` | after v0.1.187 | `server/vault-store.ts:233-235`, `:242`, `:255`, `:265-267`, `:364`; test `server/vault-store.test.ts:75-93` | 3.8, 6, 8 |
+| A question tool behind an MCP server name that holds `_` is now seen by the question guard. Before, a Full turn approved `mcp__my_agent__ask_user` with no card. The tool name now drops the shortest `mcp__<server>__` prefix. A server name that holds `__` still hides the tool. The feature is in `approval-cards.md` | `64bdbcdf4` | after v0.1.187 | `server/auto-approve.ts:73-75`, `:113-115`; test `server/auto-approve.test.ts:231-234` | 3.9 |
+| Three fixes of the bot box. A broker grant stays inside the path of its upstream: a `..` path that leaves it gets 502 `bad_upstream`. The seccomp filter kills each call number at or above the x32 bit. The filter file is written new at mode `0600`. The feature is in `bot-box.md` | `57837c9aa`, `a1b649aea`, `ae8c7cbde` | after v0.1.187 | `server/bot-box/broker.ts:119-125`, `:178-179`; `server/bot-box/seccomp.ts:41-51`; `server/bot-box/box.ts:239` | none (see `bot-box.md`) |
+
+Commits with no change to this feature:
+
+- `1f80c92e6` (2026-11-28) changes only the test of an occupied port. The
+  other listener now holds `127.0.0.1` itself, because "Windows lets a
+  specific address bind beside a wildcard on the same port"
+  (`server/tailnet-lan.test.ts:82-83`).
+- `d666b3ba5` (2026-11-29) only indents the new doctor test.
+- `3d1da6641` and `4a8afd810` (2026-11-28) gave the test of the hosted grace
+  more time (22 s, then 30 s). `0f84b3f0e` (2026-11-29) puts the test back
+  "as it is on main". The net diff of `server/hosted-access.test.ts` from
+  `238f2c67e` to `fa1a92378` is empty, and the test is still at `:330-340`.
+
+**The tailnet IPv4 address on the LAN listener** (`83e3a7848`). The server
+gives the share the live address of its main listener
+(`server/index.ts:773`). The share starts in the callback of the main
+`listen`, so that address exists (`server/index.ts:15065-15066`). At each
+change of the share, `bind` does these steps
+(`server/tailnet-listener.ts:149-178`):
+
+1. If the main listener is on the same port and holds `0.0.0.0`, it is a
+   "wildcard". Then `bind` reads the network interfaces of this computer
+   (`:150-152`).
+2. An address that the share wants is "covered" in two cases (`:154-156`).
+   It equals the address of the main listener. Or the main listener is a
+   wildcard, and the address is IPv4 and on an interface of this computer.
+3. The share closes its own listener on each covered address, and opens no
+   listener there (`:157-162`, `:165`).
+4. The list `listening` is the covered addresses and the own listeners
+   (`:93`). The allowed `Host` names, the error, the origin and the state
+   use that list (`:173-176`, `:209`, `:212`).
+
+So a covered address has the rules of the main listener, not the rules of
+the tailnet listener:
+
+- The own listener of the share answers 421 to a `Host` that is not this
+  computer's tailnet name or address (`:110-117`). Only an own listener
+  has that check (`:130-131`). The main listener has no such check. The
+  test sends a request with the tailnet `Host` to a covered address, and
+  the handler of the main listener answers it
+  (`server/tailnet-lan.test.ts:54`).
+- The own listener drops a peer that is not in the Tailscale range and not
+  an address of the share (`:63-66`, `:135`). The main listener with
+  `OMB_LAN=1` drops a connection only when one end is not private
+  (`server/lan-address.ts:47-49`, `:55-57`). A private address includes
+  `100.64.0.0/10`, the range of Tailscale (`electron/server-address.mjs:38`).
+- The request gate does not change. A caller that is not loopback must
+  sign in, or it gets 403 (`server/request-auth.ts:735-781`).
+
+The main listener with `OMB_LAN=1` held `0.0.0.0` before this commit too
+(`server/lan-address.ts:53-58`). Before this commit, the share tried its own
+listener on the tailnet IPv4 address. There are two cases:
+
+1. Where that own listener could not bind beside `0.0.0.0`, the share
+   reported an error and no origin. A tailnet IPv4 peer then reached the
+   main listener on the LAN rules.
+2. Where it could bind, the own listener probably took that peer, with the
+   421 check and the Tailscale-range check.
+
+Section 9 says which platforms fall in each case. After this commit, the
+share opens no own listener on that address on any platform. So the 421
+check and the Tailscale-range check do not apply there. The share also
+reports the address as listening. The public address of the server uses
+the tailnet origin when no custom domain and no `OMB_PUBLIC_URL` is set,
+before the LAN address (`server/index.ts:796`). So on such a server, a
+pairing link can now use the tailnet name, not the LAN address
+("The origin a pairing link uses", `server/tailnet-listener.ts:205`). An address that is not on this computer is not
+reported, also with a wildcard (`server/tailnet-lan.test.ts:94-103`). A
+port that another listener holds still gives the error `EADDRINUSE` and no
+origin (`:81-92`).
 
 ## 2. Files read completely
 
@@ -667,7 +759,12 @@ Tailscale addresses, drops each peer outside the Tailscale range, and
 answers 421 to a wrong `Host` (`:62-66`, `:104-113`, `:131`). Commit
 `f4d0ecc05` made the address rule stricter (section 3.10). `apply()` does not
 check its configuration itself (`:185-189`). Only `receive()` and `start()`
-check it.
+check it. At `fa1a92378`, with `OMB_LAN=1`, a tailnet IPv4 address of this
+computer has no listener of its own. The main listener takes its peers, with
+the LAN rule and with no 421 check (`server/tailnet-listener.ts:149-178`,
+`:110-117`; changed after v0.1.187). The section "Changes up to `fa1a92378`"
+has the flow. A tailnet IPv6 address still binds its own listener
+(`server/tailnet-lan.test.ts:68-79`).
 
 ### 3.7 Hosted sign-in fails closed, and the edition seam
 
@@ -735,13 +832,22 @@ sections 3.8 and 3.9. This section adds only the new facts.
 2. The key is 32 random bytes in hex, in the file `logins-key`, mode `0600`,
    in the same data folder. It is plain text (`:206-217`). So each reader of
    the data folder can open the Vault. A bot shell runs as the same user.
+   At `fa1a92378` the doctor sets `0600` again on the key and the two
+   sealed files when others can read them. It does this on the first start
+   of each version
+   (`server/doctor/checks/secret-modes.ts:13`, `server/doctor/start.ts:57-62`;
+   changed after v0.1.187). The key is still plain text beside the Vault.
 3. The cipher is AES-256-GCM with the SHA-256 of the key, a random 12-byte
    nonce, and the format nonce, cipher text, tag (`server/browser-sites.ts:56-72`).
 4. There is no lock and no unlock.
 5. **An unreadable Vault is replaced.** A missing or wrong key, or data that
    does not parse, gives one warning and an empty Vault: "it will be replaced
    on the next save" (`server/vault-store.ts:228-233`). The next write
-   replaces the file with no backup (`:255-266`).
+   replaces the file with no backup (`:255-266`). At `fa1a92378` the store
+   keeps the file instead. The warning says "nothing is written over it
+   until it is repaired" (`server/vault-store.ts:234`). Each write throws
+   while the store cannot open the file (`:265-267`). The next read tries
+   the file again (`:242`) (changed after v0.1.187).
 6. **The grant is in the sealed file.** The right of an MCP server to read
    an item (`mcpKeys`) is in the encrypted file, not in `config.json`
    (`:83-85`). So a `vault:` pointer that a person or a program writes into
@@ -826,7 +932,12 @@ person's own engine config reaches the bots".
    from an outside event and work in a private chat still get a card
    (`server/host/question-routing.ts:60-69`, `server/index.ts:6444-6445` at
    `238f2c67e`). The research files `approval-levels.md` and
-   `question-cards.md` cover it.
+   `question-cards.md` cover it. Before `64bdbcdf4`, the guard missed a
+   question behind an MCP server name that holds `_`: Full approved
+   `mcp__my_agent__ask_user` with no card. At `fa1a92378` the guard sees it
+   (`server/auto-approve.ts:73-75`, `:113-115`, test
+   `server/auto-approve.test.ts:231-234`). A server name that holds `__`
+   still hides the tool (changed after v0.1.187).
 2. At Full, each other request is approved, also a request to widen the
    sandbox and an outbound tool such as "send email" (`:111-112`, test
    `auto-approve.test.ts:36-41`, `:62-68`).
@@ -949,7 +1060,7 @@ Other changes to security rules, found in the git history:
 | Provider keys (desktop) | `<userData>/credentials.bin` | encrypted by `safeStorage` | `electron/main.mjs:364`, `:385-397` |
 | Provider keys (server, CLI, phone) | `config.json` | plain text, `0600` on Unix | `SECURITY.md:35-40`, `server/routes/config.ts:574-575` |
 | Vault | `<data>/logins.json.enc`, `member-secrets.json.enc` | AES-256-GCM | `server/vault-store.ts:18-22`, `:70-94` |
-| Vault key | `<data>/logins-key` | plain hex, `0600` | `server/vault-store.ts:206-217` |
+| Vault key | `<data>/logins-key` | plain hex, `0600`. The doctor repairs the mode (changed after v0.1.187) | `server/vault-store.ts:206-217`; `server/doctor/checks/secret-modes.ts:13` (at `fa1a92378`) |
 | MCP key from a card | `config.json` `mcpServers.*.env`, `.headers`, `.oauth.clientSecret` | `vault:<uuid>` | `server/vault/mcp-keys.ts:11-12` |
 | MCP grants | inside the Vault (`mcpKeys`) | item ids for each server | `server/vault-store.ts:83-85` |
 | A secret reference | memory, one hour, one use | `secret-ref:<32 hex>` | `server/secret-vault.ts:20`, `:103-109` |
@@ -1062,8 +1173,9 @@ then deleted." A card can offer "Use a saved one" with names only
 | `server/sessions.test.ts` | Only hashes on disk, mode `0600`. Codes are single use and expire. The lockout numbers. Expiry, renewal and the 180-day limit. Membership checks fail closed. An unclean restart drops account sessions. |
 | `server/routes/cli-login.test.ts`, `server/cli-login.e2e.test.ts` | No token at start. A wrong verifier looks like an unknown id. One collection only. An uncollected session is revoked. Non-admins cannot list or allow. A cross-site start gets 403. |
 | `server/tailnet-listener.test.ts` | Only Tailscale peers and the exact host. Configurations that are not valid are refused. |
+| `server/tailnet-lan.test.ts` (new after v0.1.187) | With the main listener on `0.0.0.0`, the share opens no own listener on a tailnet IPv4 address and reports it as listening. IPv6 still binds alone and answers 421 to a wrong `Host`. A port that another listener holds gives `EADDRINUSE`. An address that is not on this computer is not reported (`:43-103` at `fa1a92378`). |
 | `server/hosted-access.test.ts` | Hosted sign-in fails closed without the layer, during an outage and with a bad license. Pairing and email are off. A demoted member loses scopes. A revoked stream closes in 15 s. Hosted readiness stops when the licence grace ends while the server runs (`:330-340` at `238f2c67e`). |
-| `server/vault-store.test.ts` | Mode `0600` on the key and the files. No plain text on disk. An unreadable Vault reads as empty. Grants are in the sealed file. |
+| `server/vault-store.test.ts` | Mode `0600` on the key and the files. No plain text on disk. An unreadable Vault reads as empty. Grants are in the sealed file. A save over a file that the store could not open throws, and the file stays (`:75-93` at `fa1a92378`, changed after v0.1.187). |
 | `server/vault/mcp-keys.test.ts` | Only a granted item resolves. A pointer that a person typed into `config.json` reads nothing. A header value with a line break is refused. |
 | `server/routes/vault.test.ts` | No answer has a value. A member sees only their own secrets. |
 | `server/secret-requests.e2e.test.ts` | Two canary secrets do not appear in any other file, in any answer, in any tool result or in the log. |
@@ -1144,6 +1256,11 @@ Each point has a reason.
    is the changelog problem "A file written over after a failed read", and
    P22 answers it for settings. Use the same type for the secret store.
    Reason: a known problem, and a wrong state that the compiler refuses.
+   At `fa1a92378` the reference refuses the write instead
+   (`server/vault-store.ts:265-267`). So the problem is closed for the
+   Vault, and the type stays the better answer. The email store still
+   replaces its file after a failed read (`server/email/store.ts:80-105`)
+   (changed after v0.1.187).
 7. **One check of the encryption back end.** `credentials.bin` does not check
    Linux `basic_text`, and two other stores do (`electron/main.mjs:390` and
    `:797`). One function for "is the OS store safe" is less code, and no
@@ -1222,7 +1339,17 @@ the code at `ed8cb7278`:
 - Whether the three places that remove only control-plane names give
   provider keys to their children.
 - The content and the mode of `mcp-oauth.json`. Only its path was seen
-  (`server/index.ts:1356`).
+  (`server/index.ts:1356`). Partly answered at `fa1a92378`: the path is at
+  `server/index.ts:1359`, the store writes the file with mode `0600`
+  (`server/mcp-oauth-store.ts:118`), and the doctor makes it private again
+  (`server/doctor/checks/secret-modes.ts:15`; changed after v0.1.187). The
+  words "plaintext OAuth tokens" come only from a comment (`:14`). This
+  reader did not read the content.
+- From the update after v0.1.187: on which platforms the own tailnet
+  listener on an IPv4 address failed beside a main listener on `0.0.0.0`
+  before `83e3a7848`. The only evidence is the comment of the test
+  (`server/tailnet-lan.test.ts:82`): Windows lets the two bind together.
+  No test of this reader ran.
 - How the product tools (`propose_profile`, `create_trigger`,
   `skill_manage`, `coordinate_bots`) decide between a card and a receipt.
   This file uses their end-to-end tests only.
