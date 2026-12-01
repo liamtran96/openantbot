@@ -12,7 +12,9 @@ Read on 2026-11-23, at commit 3aec210 of the reference project. Updated on
 `e1cc6a290` for the changes that that section names. A statement that
 this update corrected starts with "Update (v0.1.186)", and its line
 numbers are at `e1cc6a290`. All other parts were read at `3aec210`, and
-their line numbers are at `3aec210`. All paths are in the reference
+their line numbers are at `3aec210`. The section "Changes up to
+`fa1a92378` (after v0.1.187)" checks the commits from `238f2c67e`
+(v0.1.187) to `fa1a92378` (2026-11-30). All paths are in the reference
 project unless a line says "ours". The `enterprise/` directory was not
 opened.
 
@@ -146,6 +148,27 @@ statement of the release note.
 | The same work done or delivered two times, or lost | "A reply cut at the output limit is continued and shown as one message, instead of failing." Before, the person got the cut reply and then an error. Also: "A stream the provider cuts is retried, also after earlier tool steps." Before, a cut after a tool round failed the whole turn. The rule "never send again after a delta" stays, so a reply is not shown two times (`b0b545aa3`) | `9a8c5667c`, `a91ee14e1`, `b0b545aa3`; `chat.ts:715`, `:747-750` |
 | A secret or an access right in the wrong place | A configured credential that the output limit cuts in two is not shown in halves. In the same release, `459da558f` carried the hold across every request, and the last characters of one message went into the next message ("Let me check the logs" lost its "s"). `f909454a2` repaired that before the tag | `fc8f55f96`, `f909454a2`; `chat.ts:665-668` |
 | "Busy" and races between bots | "Two conversations switching the same model's route at once no longer fail." | `f0bcf6840`; `chat.ts:463`, `:471` |
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `e1cc6a290`. The commits from `e1cc6a290` to
+`238f2c67e` (v0.1.187) are not read yet for this file. This section checks
+four commits from `238f2c67e` to `fa1a92378` (2026-11-30) that change a
+file of this feature. None of them changes the stream, the retry or the
+events of this feature. `server/drivers/openai-chat.ts` has no net change
+in this range.
+
+- `ad13c289b` and `541eab5b3` change the Chinese detector of
+  `announcesAction` (`server/drivers/chat-announcement.ts:5-17`). It
+  decides only if the driver sends a nudge after a reply with no tool call
+  (`chat.ts:764`). That is the tool loop: see
+  [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md), "Changes up to
+  `fa1a92378`".
+- `712b7a455` and `7d44583f8` fail an ACP turn whose reply ends on
+  tool-call markup (`server/drivers/acp/turn-state.ts:139-148`, `:158-166`).
+  The chat driver does not use this check. Its own hold of text for a tool
+  call written as text (section 3.7) does not change. See
+  [`acp-core.md`](acp-core.md), "Changes up to `fa1a92378`".
 
 ## 2. Files read completely
 

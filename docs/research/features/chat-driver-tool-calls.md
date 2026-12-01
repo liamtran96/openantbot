@@ -7,7 +7,10 @@ lists the changes of this feature. This file is correct at `e1cc6a290` for
 the changes that that section names. A statement that this update
 corrected starts with "Update (v0.1.186)", and its line numbers are at
 `e1cc6a290`. All other parts were read at `3aec210`, and their line
-numbers are at `3aec210`. This file is
+numbers are at `3aec210`. The section "Changes up to `fa1a92378` (after
+v0.1.187)" reads the commits from `238f2c67e` (v0.1.187) to `fa1a92378`
+(2026-11-30) that change a file of this feature, and its line numbers are
+at `fa1a92378`. This file is
 for the feature row "Tool calls for the chat API drivers, with approvals,
 deny and interrupt" of [`reference-features.md`](../reference-features.md) (parts 9 and 10 of
 [`README.md`](../README.md)). All paths are in the reference project unless a
@@ -126,6 +129,67 @@ statement of the release note.
 | One slow or stuck part blocks all the others | "A server whose start check only timed out stays on, unless that happens three times in a row." Before, one slow check removed the server from the turns of the bot for 30 minutes | `e375e704e`, `c887e11ab`; `server/mcp-health.ts:81-86` |
 | The size of the tool list of one turn | The stand-in of the host computer was counted two times, so a server that fitted exactly went behind the directory tools | `2b5394ce2`; `mcp.ts:678`, `:692-693` |
 | The same work done or delivered two times, or lost | A cut stream after a tool round failed the whole turn. Now the request is sent again, and the tool does not run again. A repeated `request.opened` no longer makes a second card and a second notification | `a91ee14e1`, `b0b545aa3`, `e68308207`; `chat.ts:715`, `index.ts:6437` |
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `e1cc6a290`. The commits from `e1cc6a290` to
+`238f2c67e` (v0.1.187) are not read yet for this file. This section reads
+the net diff from `238f2c67e` to `fa1a92378` (2026-11-30). v0.1.188 has no
+tag and no release, so each commit below is "after v0.1.187"
+(`git merge-base --is-ancestor <commit> 238f2c67e` is false). Lines are at
+`fa1a92378`. Only `chat-announcement.ts` and its test change. The chat
+driver (`chat.ts`), `proto.ts`, `mcp.ts`, `approval.ts`,
+`server/drivers/retry.ts`, `server/drivers/openai-compat.ts` and
+`server/drivers/chat-text-tool-calls.ts` have no net change in this range.
+The caller of the detector does not change: the driver nudges only when
+the flag `nudgeAnnouncedAction` is on and the turn has tools, and the limits
+of section 3.10 stay (`chat.ts:764-775`).
+
+Two commits change the Chinese detector of `announcesAction`
+(`server/drivers/chat-announcement.ts:5-17`). The detector runs only when
+the reply has a Han character or a full-width `？` (`:34`). Section 3.10
+does not describe this detector. It came in a commit before `238f2c67e`
+that is not read. At `fa1a92378` it does these steps:
+
+1. It takes the last paragraph (the text after the last blank line). A
+   paragraph of more than 400 characters is not an announcement (`:6-7`).
+2. If a line of the paragraph starts with `>` (a quote), the reply is not
+   an announcement (`:8`).
+3. It joins the lines of the paragraph, and it replaces each quoted text in
+   `“”`, `「」`, `『』` or `""` with `…` (`:9`).
+4. It takes the last sentence: the text after the last `。` or `！`
+   (`:10`).
+5. The sentence must start with "I will", "I first", "I now", "let me" and
+   similar words, with an optional "OK," or "next," before them (`:11`).
+6. The words after that must start with an action verb (open, read, check,
+   run, create, and so on), or with "put ... into ..." (`:15`). A verb
+   followed by a mark of a finished action (`了`, `过`, `完`) is a report,
+   not an announcement (`:16`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The detector reads the last sentence of the last paragraph, not the whole paragraph. So "The last reply only gave the plan. I will now check the project files." is an announcement | `ad13c289b` | after v0.1.187 | `server/drivers/chat-announcement.ts:10`; test `server/drivers/openai-chat-announcement.test.ts:31-32` | 3.10 |
+| Quoted text (`“”`, `「」`, `『』`, `""`) becomes `…` before the split into sentences, so a sentence inside a quote is not read as the last sentence | `ad13c289b` | after v0.1.187 | `chat-announcement.ts:9`; tests `openai-chat-announcement.test.ts:32`, `:54` | 3.10 |
+| A paragraph with a quoted line (`>`) is not an announcement. `ad13c289b` checked only the last line. `541eab5b3` checks each line of the paragraph | `ad13c289b`, `541eab5b3` | after v0.1.187 | `chat-announcement.ts:8`; tests `openai-chat-announcement.test.ts:23`, `:53`, `:61` | 3.10 |
+| The lines of a paragraph are joined before the check, so an announcement that the model wrapped on two lines is found | `541eab5b3` | after v0.1.187 | `chat-announcement.ts:9`; test `openai-chat-announcement.test.ts:22` | 3.10 |
+| More openings: "I go" (`我去`), and "I switch to X, first" (`我切到X，先`) | `ad13c289b` | after v0.1.187 | `chat-announcement.ts:11`; tests `openai-chat-announcement.test.ts:33-34` | 3.10 |
+| A lead-in "following X," (`按X，`) before the verb is skipped | `ad13c289b` | after v0.1.187 | `chat-announcement.ts:13`; tests `openai-chat-announcement.test.ts:30`, `:51` | 3.10 |
+| More action verbs: "have a look" (`看看`), "confirm" (`确认`), and "put ... count" (`把...清点`) | `ad13c289b` | after v0.1.187 | `chat-announcement.ts:15`; tests `openai-chat-announcement.test.ts:30`, `:33-34` | 3.10 |
+| A sentence "I now confirm: ... already / complete / no need" (`确认：...已/完毕/无需`) is a final report, not an announcement. "Confirm" is also an action verb now (`:15`) | `541eab5b3` | after v0.1.187 | `chat-announcement.ts:14`; test `openai-chat-announcement.test.ts:62` | 3.10 |
+
+What a wrong answer of the detector does: a missed announcement ends the
+turn with `ok: true` and no tool run. A false announcement sends one more
+request with the nudge text, and a second one with no new tool call fails
+the turn with `incomplete_action` (`chat.ts:764-775`). The two commits
+repair missed announcements (rows 1, 4, 5, 6, 7) and false announcements
+(rows 2, 3, 8). The tests at `fa1a92378` have 18 Chinese replies that are
+announcements (`openai-chat-announcement.test.ts:20-41`) and 21 that are
+not (`:43-67`).
+
+The commits `712b7a455` and `7d44583f8` of the same range change only the
+ACP driver. They are in [`acp-core.md`](acp-core.md). The chat driver does
+not use `endsOnToolCallMarkup` (`git grep` at `fa1a92378` finds one caller,
+`server/drivers/acp/turn-state.ts:159`).
 
 ## 2. Files read completely
 

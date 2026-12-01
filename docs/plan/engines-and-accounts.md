@@ -3,8 +3,9 @@
 The proposals from the research file
 [`../research/features/engines-and-accounts.md`](../research/features/engines-and-accounts.md)
 (batch 9, reference commit `140172d88`; updated on 2026-11-28 to commit
-`e1cc6a290`, after the tag v0.1.186, and on 2026-11-30 to commit
-`238f2c67e`, the version commit of v0.1.187). The steps, the pull requests and the
+`e1cc6a290`, after the tag v0.1.186, on 2026-11-30 to commit
+`238f2c67e`, the version commit of v0.1.187, and on 2026-11-30 to commit
+`fa1a92378`, after v0.1.187). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -437,3 +438,120 @@ the text of each line at both commits.
 | `server/request-auth.ts:349-350` (P783, at `e1cc6a290`) | `:356-357` |
 | `src/locales/en.json:4205-4206` (`:4223-4224` at `e1cc6a290`) | `:4251-4252` |
 | `src/components/settings/pages/PlacePages.tsx:133` | `:135` (still the only mount, and it passes `simple`) |
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `fa1a92378`, unless a line gives `238f2c67e`.
+
+- **P964 (plan, step 9, with P68 and P478). Each engine CLI starts through
+  our one process runner, and the runner never starts a command
+  interpreter.** Follows the reference as it is now: the Muse Code driver
+  gives its CLI and its arguments to the shared launcher
+  (`server/drivers/muse-code.ts:287-293`, commit `83d9c9c67`). On Windows
+  the launcher resolves an npm `.cmd` shim to `node <script>`, an `.exe`
+  target or a Node shebang target, and never uses a shell
+  (`server/env-path.ts:240-243`, `:380-420`, `:446-458`).
+  - **Problem in the reference:** up to v0.1.187 the Muse Code driver ran
+    `cmd.exe /d /c <cli> <args>` on Windows
+    (`238f2c67e:server/drivers/muse-code.ts:287-290`). The engine's own
+    arguments (model ids, prompts, paths that the model chose) went on a
+    command line that the shell reads, so a `&` in one of them started a
+    second command (commit message of `83d9c9c67`). The release problems:
+    "Process control on Windows" (v0.1.129: ".cmd wrappers" did not
+    start) and "A secret or an access right in the wrong place".
+  - **Why Rust needs its own rule:** the reference keeps an unknown shim
+    as the `.cmd` file (`server/env-path.ts:242-243`, `:453`). In Node
+    that file then does not start, because Node refuses to start a `.cmd`
+    with no shell (CVE-2024-27980, `server/env-path.ts:240`). In Rust the
+    same file starts through the shell: `std::process::Command` gives a
+    `.bat` file to `CreateProcessW`, which runs it as `cmd.exe /c`. Rust
+    escapes the arguments by `cmd.exe` rules, and gives an error at spawn
+    for a character that it cannot escape. The docs also say that the set
+    of such characters can change between releases, and that this
+    behaviour "should not be relied upon" (the `std::process` docs, "Batch
+    file special handling", Rust 1.94.1). The reference names the same
+    fact for its browser tool (`server/browser/chrome/wrapper.ts:3`). So
+    our runner resolves a shim as the reference does, and refuses a `.cmd`
+    or `.bat` that it cannot resolve with a typed error. It never gives a
+    batch file to `Command::new`.
+  - A test on Windows starts a fake npm shim with an argument that holds
+    `&`, and checks that the target gets the argument as one value. A
+    lint or a test checks that no engine code builds a `cmd.exe /c` or a
+    `sh -c` line.
+- **P963 (plan, step 9, with P786). A model list carries its own
+  "confirmed" mark as a field, saved with it.** The type of a read result
+  is `ModelList { models, confirmed: bool }`, or an enum `Confirmed` and
+  `StandIn`. Each copy or merge keeps the field, because it is part of the
+  value. The saved file has the field.
+  - **Problem in the reference:** the mark is a `WeakSet` of list objects,
+    and the save looks the object up by identity
+    (`server/startup-model-catalog.ts:84-89`, `:124`). A copy loses the
+    mark. Commit `b86489f07` marked the partial list and returned a copy,
+    and `e4a8ebbca` corrected that one place
+    (`server/drivers/acp/opencode-go.ts:272-274`). But the OpenCode driver
+    gives the list through `mergeLocalInject`, which returns a new object
+    outside vitest (`opencode-go.ts:799-800`;
+    `server/drivers/local-inject.ts:416`, `:418`), and the ACP core saves
+    that object (`server/drivers/acp/model-catalog.ts:38-53`). So the
+    merged list is saved as confirmed, and the next start in 6 hours does
+    not read it again (`server/startup-model-catalog.ts:14`, `:155`).
+    Inferred, not tested: the test runs under vitest, where
+    `mergeLocalInject` returns the same object
+    (`server/drivers/acp/opencode-go.test.ts:820-847`).
+  - Judgment call: no row of section 5 of `changelog.md` names it. The
+    same kind of problem came in v0.1.186: a Cursor fallback list was kept
+    as confirmed for 6 hours (commit `30a835bb3`, see P786).
+  - P963 of [`acp-engine-details.md`](acp-engine-details.md) is the same
+    proposal, with the rule for a partial read. It has one number in both
+    files.
+- **P965 (new facts for P507, step 9). The failover record follows a fresh
+  usage read by a capability flag, not by the driver name.** Commit
+  `58a080607` ends the wait of a conversation that moved to its backup
+  when a fresh usage read shows that the limit ended early
+  (`server/limit-resets.ts:272-277`; `server/limit-failover.ts:143-154`).
+  The composition root connects this only when
+  `registry.get(engine)?.driverKind === "codex"` (`server/index.ts:8633`).
+  The clock releases a hold for every usage meter except the Antigravity
+  one (`server/limit-resets.ts:25-26`, `:272`), so another meter engine,
+  such as OpenCode (`:174`), keeps the old wait. In our design the driver
+  gives a flag such as `usage_read_ends_hold`, and the runtime uses only
+  the flag. This answers no release problem directly. It is the rule of
+  `AGENTS.md`, as P507 is. The group of
+  [`recovery-and-pausing.md`](recovery-and-pausing.md) owns the failover
+  itself, in P967 of that plan file.
+- **P962 (new facts for P18, step 9). A file outside the data folder that
+  holds a key is written private too, and its mode is set again on each
+  start of the engine.** Follows the reference as it is now: Droid,
+  Hermes and OpenCode write the provider key into their own config file
+  with mode 0600, and `chmod` an existing file (commit `9d238a0a2`;
+  `server/drivers/acp/droid.ts:46-53`;
+  `server/drivers/acp/hermes.ts:86-93`;
+  `server/drivers/acp/opencode-go.ts:456-461`). P18 covers only the data
+  folder.
+  - **Problem in the reference:** up to v0.1.187 these files had the
+    default mode. Now the mode is set only when the driver writes. Droid
+    writes only for a new custom model or an entry with no id
+    (`droid.ts:80-97`), and Hermes only when the text changes
+    (`hermes.ts:88`). So a file that an older version wrote with the same
+    entry keeps its old mode. The files are in the person's home
+    (`droid.ts:66-68`, `hermes.ts:76-78`, `opencode-go.ts:412-414`), so
+    the `secret-modes` check of the data doctor does not see them. The
+    release problem: "A secret or an access right in the wrong place".
+  - P962 of [`acp-engine-details.md`](acp-engine-details.md) is the same
+    proposal, with the detail of each engine. It has one number in both
+    files.
+- **P966 (plan, step 7, with P507). An engine with no shell and no files of
+  its own says so in its settings, from its capability flags.** Follows
+  the reference: the "More servers" part of the OpenAI-compatible key row
+  says "Bots on this engine have no terminal and no files of their own. To
+  keep them while using a gateway, add it as a Claude or Codex custom
+  endpoint instead." (`src/components/OpenAiCompatServers.tsx:139`;
+  `src/locales/en.json:7731`; commits `f834ec389`, `4224ae1f1`). The
+  reference shows the line by where it is on the page. Ours shows it when
+  the driver has no shell flag, so the chat driver of step 5 gets it with
+  no check by name. The flag part answers no release problem. It is the
+  rule of `AGENTS.md`, as P507 is. The text uses one term: "files of their own", not
+  "workspace files". The docs page of the reference still says "workspace
+  files" (`apps/docs/content/docs/providers/gateway.mdx:15`), so our docs
+  page uses the same term as the window.

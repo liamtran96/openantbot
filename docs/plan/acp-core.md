@@ -2,7 +2,7 @@
 
 The proposals from the research file
 [`../research/features/acp-core.md`](../research/features/acp-core.md)
-(batch 4, reference commit `ed8cb7278`). The steps, the pull requests and the
+(batch 4, reference commit `ed8cb7278`, and P968 at `fa1a92378`). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -125,3 +125,65 @@ this file.
   reference use real timers and sleeps (`server/drivers/acp/acp.test.ts:2278`).
 - "Engine behaviour by a capability flag, not a driver name" for the
   approval levels is in P113.
+
+## Proposals from the update to `fa1a92378` (after v0.1.187)
+
+The main session gives these their P-numbers. The source is the section
+"Changes up to `fa1a92378` (after v0.1.187)" of
+[`../research/features/acp-core.md`](../research/features/acp-core.md).
+These commits of the reference are after v0.1.187 and are in no release
+yet.
+
+- **P968 (step 9). A reply that ends on tool-call markup fails the turn.**
+  Follow the reference. At the end of an ACP turn with `end_turn`, the
+  core checks the text that it did not send yet. When that text ends on
+  `</parameter>`, `</invoke>`, `<tool_call>` or an open `<parameter` with
+  no `>`, outside an open code fence, and no tool ran in the turn, the core
+  sends the text, then ends the turn as failed. The failure is a variant
+  of our typed turn end, `ToolCallFragment`, with a notice that names the
+  engine. Its place in the order: after the person's stop and the error
+  body of a provider, before an empty turn.
+  - Kind: follow the reference.
+  - Why: before `7d44583f8`, a model that wrote its tool call as text
+    ended the turn with `ok: true`, and nothing was done. The person saw a
+    success.
+  - Tests: port the table of the reference as fixtures. It has four tails
+    that fail and the replies that must stay a success: plain JSON,
+    `Promise<Parameter>`, `Promise<parameter>`, "a <Parameter> element", an
+    announcement, a running or an ended tool, and an open fence
+    (`server/drivers/acp/turn-state.test.ts:118-161`). The three type
+    names came with `712b7a455`, the same day: the first check compared
+    without case and failed a correct reply that ended on a type name.
+  - Open choice for the author: the reference turns the check off when one
+    tool ended in the turn (`server/drivers/acp/turn-state.ts:158`), and it
+    does not list `</tool_call>` (`:139`). Option a: the same as the
+    reference. Option b: check the words after the last tool, and add
+    `</tool_call>`. Option b is a judgment call. No release problem of
+    `changelog.md` section 5 names it, and the reference has no test for
+    these two cases.
+  - Source: `server/drivers/acp/turn-state.ts:139-148`, `:155-170`,
+    `server/chat-notices.ts:94`, `server/drivers/acp/core.ts:505-507`.
+  - Changes: step 9 (the end of a turn in `bot-engine::acp`). It is one
+    more reason of a failed turn for P7 of
+    [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md) (step 2).
+  - P968 of [`driver-contract.md`](driver-contract.md) is the same
+    proposal, seen from the contract: an enum variant of the turn end and
+    its retry rule. It has one number in both files.
+
+New facts at `fa1a92378` for proposals that exist. Other groups of this
+update own these commits. See "Changes up to `fa1a92378`" of the research
+file.
+
+- **P103:** OpenCode, Droid and Hermes now write their config file with
+  the key of a local model server in mode 0600 (`9d238a0a2`,
+  `server/drivers/acp/opencode-go.ts:458-460`, `droid.ts:47-52`,
+  `hermes.ts:88-93`). Kimi and the xAI CLI still set no mode (`kimi.ts:456`,
+  `:458`, `grok.ts:251`). The problem of P103 stays: the files are still
+  the config files of the person.
+- **P107:** two more adapters now set the approval mode on each session
+  and fail the turn when the engine rejects it: Kimi (`kimi.ts:589-599`)
+  and Mistral Vibe (`mistral-vibe.ts:206-221`). They do not read back the
+  mode that the engine applied. Mistral Vibe 3.1.2 answers success for a
+  mode that it does not offer, so the adapter first checks the list of
+  offered modes (`mistral-vibe.ts:208-213`). That is a reason for P107: a
+  success answer alone does not confirm the mode.

@@ -115,3 +115,45 @@ when that step is split into pull requests.
 |---|---|---|---|
 | P61 | 9 | An engine process gets only the environment keys on an allow-list. Today an unknown secret reaches the engine | research 8.11, `acp/core.ts:333-346` (`:339-350` at `ed8cb7278`) |
 | P63 | 9 | The fake engine reads one typed script file, not about 100 environment variables, and does not route by the words of a prompt. With P41 | research 8.13, `fake-claude-cli.ts:2-102`, `:506-540` |
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The main session gives these proposals their P-numbers. The lines are at
+`fa1a92378`.
+
+- **P968 (plan, step 9, `bot-engine`, the ACP core, with D20 and P129). A
+  reply that ends on a tool call that no tool ran fails the turn, with a
+  typed reason.**
+  - Follows the reference: when an ACP turn ends with `end_turn`, the
+    person did not stop it, no tool started or ended, and the reply text
+    ends on tool-call markup (`</parameter>`, `</invoke>`, `<tool_call>` or
+    an open `<parameter`), the turn fails. The reply text stays, and the
+    person gets one notice: "{provider}'s reply ended on a tool call it
+    never ran, so the turn was not completed." A cut-off example in an open
+    code fence does not count (`server/drivers/acp/turn-state.ts:139-148`,
+    `:158-159`, `:166`; commits `7d44583f8`, `712b7a455`). The check is in
+    the shared ACP core, for every ACP engine, with no driver name.
+  - Ours: the ACP core of step 9 ends such a turn with `turn.completed`
+    `failed` and a `runtime.error` with the code `engine_failed`. The
+    reason is an enum variant, for example `ToolCallAsText`, not the string
+    `tool_call_fragment`. The fake ACP CLI of step 9 has a script for it,
+    and its test also checks that a turn that ran a tool is not changed.
+  - **Problem in the reference:** the retry rules are a list of stop
+    reason strings (`NOT_RETRIED_STOPS`, `server/routine-recovery.ts:80`).
+    A new stop reason that nobody adds to the list falls to the default
+    rule, one more start (`:124`). So `tool_call_fragment` probably gets a
+    retry that nobody chose. Inferred: no test covers it. A retry cannot
+    repeat work here, because the check needs a turn in which no tool
+    started or ended (`server/drivers/acp/turn-state.ts:158`). The release
+    problem: none. This is a judgment call.
+  - Why the typed reason: D20 has one `outcome` enum, so `ok: false` with a
+    free string is not our form. The runtime decides a retry from the
+    type (P129), and the compiler makes each new reason choose its retry
+    rule.
+  - Open: the reference probably gives such a turn one automatic retry,
+    because `tool_call_fragment` is not in `NOT_RETRIED_STOPS`
+    (`server/routine-recovery.ts:80`, `:124`). That is inferred. Decide if
+    our runtime retries it.
+  - P968 of [`acp-core.md`](acp-core.md) is the same proposal, with the
+    order of the checks and the test table. It has one number in both
+    files.

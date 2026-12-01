@@ -2,7 +2,9 @@
 
 The proposals from the research file
 [`../research/features/approval-levels.md`](../research/features/approval-levels.md)
-(batch 4, reference commit `ed8cb7278`). The steps, the pull requests and the
+(batch 4, reference commit `ed8cb7278`; updated on 2026-11-30 with the
+commits from `238f2c67e` to `fa1a92378`, and the commits from `ed8cb7278`
+to `238f2c67e` are not read). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -149,3 +151,81 @@ this file.
   (`packages/phone-protocol/src/wire.ts:649-666`).
 - **P49:** the floor already reads Windows commands, but only its tests use
   that reader (`server/safety-floor.ts:650-676`, `server/safety-floor-gate.ts:37-39`).
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`fa1a92378` (after v0.1.187)". That section covers only the commits from
+`238f2c67e` to `fa1a92378`. The commits from `ed8cb7278` to `238f2c67e` are
+not read yet. Each line of the reference here is at `fa1a92378`. No commit
+of these proposals is in a release yet (v0.1.188 has no tag). The main
+session gives these proposals their P-numbers.
+
+- **P959 (step 10, with P113 and P609 of
+  [`acp-engine-details.md`](acp-engine-details.md)). Each level maps to an
+  explicit mode of the engine, by its exact id, and the driver sets it on
+  each session and each turn.** Follows the reference after these
+  commits, and makes its rule one rule for all adapters.
+  - **Problem in the reference:** three engines ran Ask in a mode that
+    does not ask, because the driver trusted the engine's own default or
+    its reported mode:
+    - Kimi ran the `default_permission_mode` of its `config.toml` ("yolo"
+      or "auto" run shell commands with no request), and reported
+      `default` (`server/drivers/acp/kimi.ts:585-588`).
+    - Mistral Vibe opened each session in "accept-edits", which writes
+      files with no request (`server/drivers/acp/mistral-vibe.ts:202-205`).
+    - Qwen Code 0.24+ with no flag started in `auto`, where its
+      classifier allows actions with no request
+      (`server/drivers/acp/qwen.ts:199-202`).
+    - The shared list of mode aliases also chose a custom Vibe agent
+      named `default` before `ask` (commit `fc42144d7`;
+      `mistral-vibe.ts:203-204`). Kimi and Hermes still use that list
+      (`server/drivers/acp/session-modes.ts:13-21`; `kimi.ts:590`;
+      `server/drivers/acp/hermes.ts:464`).
+    - The release problem: "The approval model changed" (section 6 of
+      `changelog.md`: v0.1.16, v0.1.54, v0.1.55, v0.1.74, v0.1.99,
+      v0.1.115). These cases came after v0.1.187.
+  - The rule: the mode of each level is data of the adapter, as an argv
+    flag list or a session mode id. No level is "send nothing". A mode is
+    matched by its exact id, never by a shared alias list. When the engine
+    reports a mode that it does not run, the adapter sends the mode on
+    each turn (as Kimi and Vibe do), not only when the reported one
+    differs (as Hermes does, `hermes.ts:470-472`).
+  - A test for each adapter checks the argv or the mode call of each
+    level, as `server/drivers/acp/approval-matrix.test.ts:35-43` and
+    `kimi-approval-mode.test.ts:59-66` do.
+- **P960 (step 10). A mode call that the engine refuses is a typed refusal
+  before the prompt. Choose what "no such method" does.**
+  - Follows the reference for a refusal: any error but -32601 fails the
+    turn before the prompt (`kimi.ts:594-598`;
+    `mistral-vibe.ts:214-219`). In our design the runtime gets a typed
+    refusal, not a thrown text (`AGENTS.md`).
+  - **Problem in the reference:** with the error -32601 (the engine has no
+    `session/set_mode`), the turn goes on in the engine's own mode
+    (`kimi.ts:597`; `mistral-vibe.ts:218`). On an engine that runs the
+    mode of its config file, that is the same silent "yolo" that the
+    commits fixed. The release problem: "The approval model changed"
+    (v0.1.55, v0.1.74).
+  - Options:
+    1. Follow the reference: -32601 lets the turn go on.
+    2. Better, a judgment call: at a level below Full, -32601 is a typed
+       refusal ("this engine cannot set its asking mode"), unless the
+       adapter states that the engine has no mode in a config file. An old
+       engine then stops working at Ask until the person updates it.
+- **P961 (step 10). Full on an engine that cannot enter its asking mode.
+  Judgment call.**
+  - **Problem in the reference:** at Full, a Vibe whose `ask` agent is off
+    keeps its own agent (`mistral-vibe.ts:209-211`, commit `bd97a0fbd`).
+    That agent can be "auto-approve", which runs commands with no request.
+    Then the safety floor does not see them. The shared mode list says why
+    Full uses an asking mode: "A native don't-ask mode would run never-list
+    commands without asking" (`session-modes.ts:17-18`). The safety floor
+    is off by default (research section 3.12), so this matters only when
+    the person turned the floor on. The release problem: "The approval
+    model changed" (v0.1.55, v0.1.74).
+  - Options:
+    1. Follow the reference: Full keeps the engine's own mode.
+    2. When the safety floor is on, Full on such an engine is a typed
+       refusal that names the setting to change. When it is off, follow
+       the reference.
+    3. Always a typed refusal.

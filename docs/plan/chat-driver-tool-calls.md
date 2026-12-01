@@ -12,7 +12,7 @@ file.
 - **Reference checked at:** `e1cc6a290` (after release v0.1.186) for the
   changes that the research file lists in "Changes up to `e1cc6a290`
   (v0.1.186)". A line "Update (v0.1.186)" in a proposal says what the
-  reference does now.
+  reference does now. P969 is at `fa1a92378` (after v0.1.187).
 
 ## Proposals
 
@@ -137,4 +137,42 @@ The main session gives these their P-numbers.
     got wrong, and one function with one test covers it.
   - Source: `chat-driver-tool-calls.md` 3.3. Test
     `server/drivers/chat-host-computer.test.ts:149-157`.
+  - Changes: P33, step 12.
+
+## Proposals from the update to `fa1a92378` (after v0.1.187)
+
+The main session gives these their P-numbers. The source is the section
+"Changes up to `fa1a92378` (after v0.1.187)" of
+[`../research/features/chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md).
+These commits of the reference are after v0.1.187 and are in no release
+yet.
+
+- **P969 (step 12, through gap P33). The announcement detector is one pure
+  function with the test table of the reference.** When a chat driver
+  gets the tool loop (P33), port `announcesAction`: an English part and a
+  Chinese part, with their rules as the reference has them at
+  `fa1a92378`. A capability flag of the driver turns the nudge on, as
+  `nudgeAnnouncedAction` does in the reference. The number of nudges is
+  the limit that `turn-limits.md` already notes for P33 (3 nudges). Port
+  the test file of the reference as a table of fixtures: each case is a
+  reply and the answer `true` or `false`.
+  - Kind: follow the reference.
+  - Why: the detector decides if a turn that called no tool is a final
+    reply or a promise to act. A missed promise ends the turn as a
+    success with nothing done. A false promise sends one more request,
+    and a second one fails the turn (`server/drivers/openai-chat.ts:764-775`).
+    The reference repaired the detector three times in a short time:
+    `36070c08d` (a curly apostrophe, v0.1.186), `ad13c289b` and
+    `541eab5b3` (Chinese replies on two lines, quotes, the last sentence,
+    a finished "confirm"). Each repair added test cases
+    (`server/drivers/openai-chat-announcement.test.ts:20-67`). With the
+    same table, our port gets these repairs at the start.
+  - Note: a detector by patterns of words in each language is the design
+    of the reference. Another design, for example a check that the turn
+    called a tool after it said "I will", would be a judgment call. No
+    theme of `changelog.md` section 5 names this problem.
+  - Source: `server/drivers/chat-announcement.ts:1-46`,
+    `server/drivers/openai-chat.ts:127`, `:764-775`. The flag is on for
+    the generic service and three providers (`server/drivers/openai-compat.ts:403`,
+    `cerebras.ts:90`, `greenference.ts:111`, `modelgo.ts:105`).
   - Changes: P33, step 12.

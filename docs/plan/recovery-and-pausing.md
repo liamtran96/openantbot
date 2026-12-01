@@ -513,3 +513,53 @@ found at `83d18e3af`.
 | `server/host/chief-notices.ts:181-192` | `:224-235` |
 | `server/host/limit-takeover.ts:193-197` | `:196-200` |
 | `server/host/chief-notices.ts:269-278` | `:312-321` |
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The main session gives these proposals their P-numbers. The lines are at
+`fa1a92378`.
+
+- **P967 (plan, new step "Recovery and pausing" of P469, `bot-core`, with
+  P456, P790 and P470). A move points to its hold, and an early end of the
+  hold frees each move in the same transaction.**
+  - Follows the reference: when a usage read shows that a hold is over
+    before its named reset, the conversations that moved because of that
+    hold go back at their next turn (commit `58a080607`,
+    `server/limit-resets.ts:272-278`, `server/limit-failover.ts:141-154`).
+  - Ours: a row of the moves table (P456) keeps the id of the hold that
+    caused it. When the runtime ends a hold early, it changes the hold and
+    each move row with that id in one transaction. A driver capability
+    (P470) says that the usage meter of the engine holds the engine. The
+    runtime reads only that flag, never the name of a driver.
+  - **Problem in the reference:** the server frees the moves only for a
+    Codex engine (`server/index.ts:8633`), although the clock ends the
+    hold early for each engine whose meter holds it, Claude and OpenCode
+    too (`server/limit-resets.ts:22`, `:25-26`, `:272`). So a Claude
+    conversation stays on its backup until the old reset, although fresh
+    usage shows that Claude has room again. A move finds its hold by
+    time: the two times must be within 60 s (`HOLD_MATCH_MS`,
+    `server/limit-failover.ts:73-74`, `:148`). A move at the start of a
+    turn keeps the reset of the clock, which can be a later usage window
+    (`server/host/limit-takeover.ts:284-287`,
+    `server/limit-resets.ts:143-148`), so that move does not match. That
+    last point is inferred: no test covers it. The two files are saved in
+    two writes (`server/limit-failover.ts:152`,
+    `server/limit-resets.ts:280`). The release problem: section 6 row "A
+    bot at a usage limit" of `../research/changelog.md` (the conversation
+    stays on its backup longer than it must).
+  - Options:
+    - a. Follow the reference: free the moves early only for an engine
+      whose driver has the flag, and set the flag only on the Codex
+      adapter.
+    - b. Free the moves early for each engine whose meter holds it (the
+      flag on each such adapter). Better, a judgment call. The cost: Claude
+      can still refuse on a limit that its usage windows do not show, and
+      that refusal holds the engine again (`server/limit-resets.ts:55-58`).
+      Then the conversation goes back to Claude, is refused, and moves to
+      the backup again. The person sees "back on Claude" and then a new
+      limit notice. This can be the reason why the reference frees the
+      moves early only for Codex. Inferred: the commit text gives no
+      reason.
+  - P965 of [`engines-and-accounts.md`](engines-and-accounts.md) gives the
+    same gate by driver name as new facts for P507. That plan file points
+    here for the failover itself.

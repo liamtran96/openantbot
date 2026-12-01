@@ -18,6 +18,12 @@ signs them in and out, with one or more accounts for each engine.
   "Changes up to `238f2c67e` (v0.1.187)" lists the changes of this feature
   from `e1cc6a290` to `238f2c67e`. Its lines are at `238f2c67e`. One reader
   read all 47 commits of the range that the other groups do not own.
+- Updated on 2026-11-30 to commit `fa1a92378` (2026-11-30, after
+  v0.1.187; v0.1.188 has no tag and no release). The section "Changes up to
+  `fa1a92378` (after v0.1.187)" lists the changes of this feature from
+  `238f2c67e` to `fa1a92378`. Its lines are at `fa1a92378`. One reader read
+  the 3 commits that this group owns and 4 commits of other groups, only
+  for this feature.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -300,6 +306,123 @@ reader compared the text at both commits):
 
 The other 43 commits of the range change no part of this file. The report
 of the reader lists each one with one line.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Before this section, this file was read at `140172d88`, and the two
+sections above bring it to `238f2c67e`. So no commit up to `238f2c67e` is
+left unread for this feature.
+
+From `238f2c67e` to `fa1a92378` (2026-11-30), the 7 commits of the table
+change this feature. v0.1.188 has no tag and no release yet. Each line
+number in this section is at `fa1a92378`. "New fact" means that this file
+did not describe the part before, so no statement changed. Other update
+groups own `e4a8ebbca`, `b86489f07`, `9d238a0a2` and `58a080607`. This
+section gives them only as far as they change engines, accounts, keys and
+model lists.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Muse Code starts through the shared launcher on each platform. Before, on Windows the driver ran `cmd.exe /d /c <cli> <args>`, so the engine's own arguments (model ids, prompts, paths) went on a command line that the shell reads, and a `&` in one of them started a second command (`238f2c67e:server/drivers/muse-code.ts:287-290`). Now `spawnCli(config.cli, args, ...)` resolves an npm `.cmd` shim to the Node entry that it names, with no shell. A spawn failure still names `config.cli` | `83d9c9c67` | after v0.1.187 | `server/drivers/muse-code.ts:287-293`, `:323`; `server/procs.ts:408-414`; `server/env-path.ts:240-243`, `:380-420`, `:446-458` | new fact (see the text below) |
+| The "More servers" part of the OpenAI-compatible key row has one more line under its subtitle: "Bots on this engine have no terminal and no files of their own. To keep them while using a gateway, add it as a Claude or Codex custom endpoint instead." The line shows always, also with no added server. `f834ec389` said "no terminal or workspace files", and `4224ae1f1` replaced the retired term "workspace files" on the same day. The net diff has only the second text | `f834ec389`, `4224ae1f1` | after v0.1.187 | `src/components/OpenAiCompatServers.tsx:139`; `src/locales/en.json:7731`; mount `src/components/keys/KeysPage.tsx:34`; test `src/components/OpenAiCompatServers.test.ts:61-65` | 5.6 (new fact), 3.15 (the docs page keeps the old words, see the text below) |
+| OpenCode keeps the Go models that a partial model list dropped, while a Go login is on file. OpenCode 2's shared background service can answer before its catalog refetch reaches the Go provider. When the new list has no `opencode-go/` model, the login (`OPENCODE_AUTH_CONTENT` or `auth.json`) has an `opencode-go` entry with a key or a token, and the last good list had Go models, the driver adds those models to the new list. It marks the merged copy "unconfirmed", so that the next start reads the list again. `b86489f07` marked the partial list, not the copy that it returns, and `e4a8ebbca` corrected this | `b86489f07`, `e4a8ebbca` | after v0.1.187 | `server/drivers/acp/opencode-go.ts:241-257`, `:259-276`, `:318-319`, `:472-483`; `server/startup-model-catalog.ts:84-89`, `:124`; test `server/drivers/acp/opencode-go.test.ts:820-847` | new fact (see [`acp-engine-details.md`](acp-engine-details.md), and the text below) |
+| The engine config files that hold a provider key are written with mode 0600, and an existing file gets `chmod 0600` after the write: the Factory `settings.json` of Droid (a custom model with its `apiKey`), the Hermes `config.yaml` (a provider entry with its key) and the OpenCode `opencode.json` (a provider entry with its `apiKey`). Before, each write used the default mode | `9d238a0a2` | after v0.1.187 | `server/drivers/acp/droid.ts:46-53`, `:84`, `:97`; `server/drivers/acp/hermes.ts:86-93`; `server/drivers/acp/opencode-go.ts:456-461` | 3.14 (new fact, see the text below) |
+| When a fresh usage read shows that a Codex limit ended before the reset that its refusal named, the conversations that moved to their backup for that same reset (within 60 s) go back to Codex at their next turn. Before, the clock removed the hold, but the failover record still waited for the old reset time. The server connects the two only for an engine whose driver kind is `codex`. Every usage meter except the Antigravity one holds its engine, so another meter engine, such as OpenCode, keeps the old wait (`server/limit-resets.ts:25-26`, `:174`) | `58a080607` | after v0.1.187 | `server/limit-resets.ts:95`, `:272-277`; `server/limit-failover.ts:74`, `:143-154`; `server/index.ts:8633` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
+
+**The Muse Code launch** (`83d9c9c67`).
+
+1. `startHost` builds the environment and calls `spawnCli(config.cli, args,
+   ...)` with the bot box options (`server/drivers/muse-code.ts:287-293`).
+   The model list host runs `serve --disable-shell --disable-write
+   --no-session-log` as the server's own process, and a turn host runs as
+   the bot (`:334`, `:563`).
+2. `spawnCli` calls `resolveCli`, which calls `resolveCliSpawn`
+   (`server/procs.ts:408-414`, `:34-35`).
+3. On Windows, `resolveWord` finds the file on the PATH. A `.cmd` or `.bat`
+   file goes to `parseCmdShim`. An npm shim becomes `node <script>`, an
+   `.exe` target runs as it is, and a Node shebang target becomes `node
+   <file>`. An unknown shim stays the `.cmd` file and does not go through
+   a shell (`server/env-path.ts:240-243`, `:380-420`, `:446-458`). Node
+   refuses to start a `.cmd` with no shell (CVE-2024-27980,
+   `server/env-path.ts:240`), so an unknown shim fails to start.
+   The commit message says that the failure names `config.cli`. The code
+   does this when the child reports an `error` event
+   (`server/drivers/muse-code.ts:295`, `:323`). The call of `spawnCli` is
+   before the `try` of `startHost` (`:293`, `:299`), and `spawnCli` throws
+   a synchronous error again (`server/procs.ts:439-445`). So a refusal
+   that Node throws at once does not go through `:323`. Not tested.
+4. Read for this commit: `spawnCli` starts the child with `detached: true`
+   off Windows, so on POSIX it has its own process group
+   (`server/procs.ts:434-435`). This answers a part of the `procs.ts`
+   point of section 9.
+
+The commit message says that this was "the only surviving cmd.exe command
+line in production code". A search of `server/` at `fa1a92378` finds one
+more: the shell step of the skill executors runs `cmd.exe /d /s /c
+<script>` on Windows, as `/bin/sh -c` on POSIX
+(`server/skill-burger/executors.ts:109-113`). That step runs a script on
+purpose, so it is not the same case. It was not read further.
+
+**The hint of the OpenAI-compatible servers** (`f834ec389`, `4224ae1f1`).
+The docs page of the gateway still uses the old words: "It does not give
+the bot a terminal or workspace files"
+(`apps/docs/content/docs/providers/gateway.mdx:15`). No file of
+`apps/docs/content/docs/providers/` changed in this range. So the quotes of
+sections 3.14 and 3.15 are still correct.
+
+**The "unconfirmed" mark of the OpenCode list** (`b86489f07`,
+`e4a8ebbca`). Inferred, not tested.
+
+1. The mark is a `WeakSet` of list objects. `writeStartupModelCache` saves
+   `checkedAt: 0` only for the same object that was marked, else the time
+   now (`server/startup-model-catalog.ts:84-89`, `:124`). A saved list with
+   `checkedAt` younger than 6 hours, from the same build, is used at the
+   next start with no new read (`:14`, `:155`).
+2. `withHeldGoModels` marks the merged list (`opencode-go.ts:272-274`).
+3. But the driver gives the list to the ACP core through
+   `mergeLocalInject(catalog, environment)` (`opencode-go.ts:799-800`).
+   Outside vitest, that function always returns a new object
+   (`server/drivers/local-inject.ts:416`, `:418`).
+4. The ACP core saves the object that it got
+   (`server/drivers/acp/model-catalog.ts:38-53`; the start path saves
+   `catalog.models`, the same object, `server/drivers/acp/core.ts:357-362`).
+   This object has no mark, so the merged list is saved as confirmed.
+5. The test calls `discoverOpenCodeModels` and `writeStartupModelCache`
+   directly, under vitest, so it does not see this path
+   (`server/drivers/acp/opencode-go.test.ts:820-847`).
+
+So the Go models stay in the list, but the next start in the 6 hours does
+not read the list again. A failed read returns a copy of the last good list
+(`opencode-go.ts:314-317`), and a copy also loses the mark. This is the
+same kind of problem as the Cursor fix of v0.1.186 in the table above (a
+fallback list kept as confirmed for 6 hours, `30a835bb3`).
+
+**The 0600 config files** (`9d238a0a2`). The mode is set only when the
+driver writes:
+
+- Droid writes the file only when its custom model is new, or when the
+  matching entry has no id (`server/drivers/acp/droid.ts:80-97`).
+- Hermes writes only when the text changes (`server/drivers/acp/hermes.ts:88`).
+- OpenCode writes on each call (`server/drivers/acp/opencode-go.ts:458-461`).
+
+So a Droid or Hermes file that an older version wrote, and that already
+holds the same entry, keeps its old mode. The files are in the person's
+home (`~/.factory`, `HERMES_HOME` or the Hermes home, the OpenCode config
+folder) (`droid.ts:66-68`, `hermes.ts:76-78`, `opencode-go.ts:412-414`),
+not in the data folder. So the data doctor check `secret-modes` (section
+3.5) does not look at them.
+
+Cited lines that move by `fa1a92378`. The code of each row is the same at
+the new line:
+
+| Cite in this file | Line at `fa1a92378` |
+|---|---|
+| `server/drivers/acp/opencode-go.ts:782-806` (table of v0.1.186, at `e1cc6a290`) | `:827-851` |
+| `server/limit-resets.ts:163-173` (table of v0.1.186, at `e1cc6a290`) | `:165-175` |
+
+Other cites of `server/index.ts` and `src/locales/en.json` can move by
+`fa1a92378` through the commits of other groups. They were not mapped
+again.
 
 ## 2. Files read completely
 
@@ -4827,3 +4950,12 @@ The problems of section 5 that the reference project has here:
     so that `retry.ts:197` does not see it, is inferred and not tested.
   - `server/bot-box/plan.ts` was read in the ranges 200-216, 235-272,
     305-316 and 410-420.
+- The update to `fa1a92378` (2026-11-30):
+  - `server/drivers/acp/opencode-go.ts` was read in the ranges 236-345,
+    400-490, 705-725, 790-815 and 870-900. `droid.ts` was read in 1-100
+    and `hermes.ts` in 1-96. `server/index.ts` was read only at line 8633.
+  - That the "unconfirmed" mark of a merged OpenCode list is lost through
+    `mergeLocalInject` is inferred from the code, and not tested.
+  - The test files `server/limit-failover.test.ts` and
+    `server/limit-resets.test.ts` of `58a080607` were not read. The group
+    of `recovery-and-pausing.md` owns them.

@@ -2,8 +2,10 @@
 
 Read on 2026-11-23 for step 3 of [`../../plan/README.md`](../../plan/README.md)
 (the `Driver` trait, capability flags and a fake driver, crate `bot-engine`).
-The reference project was at commit `d6660e2`. All paths are in the
-reference project. Nobody opened its `enterprise/` directory.
+The reference project was at commit `d6660e2`. The section "Changes up to
+`fa1a92378` (after v0.1.187)" is at commit `fa1a92378` (2026-11-30). All
+paths are in the reference project. Nobody opened its `enterprise/`
+directory.
 
 This file replaces the short note from before batch 1. It keeps sections 1
 and 5 of that note (the three layers, and how the server uses the contract),
@@ -93,6 +95,25 @@ Terms used in this file:
 6. No contract test runs against all drivers. The fake driver returns the
    same turn id, `"fake-turn"`, for each turn and emits no event
    (`fake-driver.ts:79`).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `d6660e2` before. The commits from `d6660e2` to
+`238f2c67e` are not read yet. This section reads the net
+`git diff 238f2c67e fa1a92378`. All lines are at `fa1a92378`. The types and
+methods of the contract did not change: `server/contracts.ts`,
+`server/runtime/capabilities.ts`, `server/drivers/acp/capabilities.ts` and
+`server/drivers/acp/core.ts` have no diff in this range. Two commits of
+another worktree change drivers, but not the contract. `83d9c9c67` starts
+Muse Code through the shared launcher `spawnCli`, not through `cmd.exe /d
+/c` on Windows (`server/drivers/muse-code.ts:293`). `9d238a0a2` writes the
+engine config files of Droid, Hermes and OpenCode Go with mode 0600, and
+sets the mode again on a file that exists
+(`server/drivers/acp/opencode-go.ts:456-461`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The ACP core has a new stop reason, `tool_call_fragment`. A turn that ends with `end_turn` gets it when all of these are true: the person did not stop it, the reply is not only an error body, no tool runs or ended in the turn, and the reply text ends on tool-call markup. The markup is `</parameter>`, `</invoke>` or `<tool_call>` in lower case, or an open `<parameter` with an optional `name=`. An odd count of code fences means a cut-off example, so the check does not apply. The turn ends `ok: false` with the notice "{provider}'s reply ended on a tool call it never ran, so the turn was not completed." The reply text still shows. The check comes before `empty_turn` and `ended_after_tools`. No other server file names the stop reason. Commits of another worktree | `7d44583f8`, `712b7a455` | after v0.1.187 | `server/drivers/acp/turn-state.ts:139-148`, `:155-170`; `server/chat-notices.ts:94`; `src/locales/en.json:10317`; test `server/drivers/acp/turn-state.test.ts:128-129` | 3.8 |
 
 ## 2. Files read completely
 
@@ -446,9 +467,11 @@ ACP core has one `settle` (`acp/core.ts:558-579`). It does these steps:
 The stop reasons of the ACP core (group B, table F12) are:
 
 - `ok: true`: `null` and `"cancelled"`
-- `ok: false`: `"empty_turn"`, `"ended_after_tools"`, `"exit_before_result"`,
-  `"spawn_error"`, `"stop_failed"`, `"auth_required"`, `"setup_required"`,
-  `"rpc_error"`, `"quota"`, and the agent's own reason.
+- `ok: false`: `"tool_call_fragment"` (changed after v0.1.187, see the
+  section "Changes up to `fa1a92378`"), `"empty_turn"`,
+  `"ended_after_tools"`, `"exit_before_result"`, `"spawn_error"`,
+  `"stop_failed"`, `"auth_required"`, `"setup_required"`, `"rpc_error"`,
+  `"quota"`, and the agent's own reason.
 
 Five more emit sites are outside `settle` (`acp/core.ts:940-943`, `:965-973`,
 `:1318-1319`, `:1426-1427`, `:1449-1451`). The retry after `LiveSwitchRefused`
