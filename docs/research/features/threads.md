@@ -18,13 +18,18 @@ what v0.1.180 and its two thread commits change. Nobody opened its
 strings and keys.
 
 **Updated on 2026-11-30 to commit `238f2c67e`** (2026-11-29, the version
-commit of v0.1.187, with no tag and no release). This file got no update
+commit of v0.1.187, and the tag of the release v0.1.187, published the same
+day (changed after v0.1.187)). This file got no update
 to v0.1.186, so the section "Changes up to `238f2c67e` (v0.1.187)" starts
 at `eee23ebbe`. That section gives each commit its own release and its line
 numbers at `238f2c67e`. The other line numbers stay at `eee23ebbe`. One
 reader read the commits of this feature, and a second reader checked the
 commits on the shared files. The main session checked each row of the
 table against the code.
+
+**Updated on 2026-11-30 to commit `fa1a92378`** (after v0.1.187). The
+section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
+marked "(changed after v0.1.187)" are at that commit.
 
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md`, `docs/comparison.md` or `docs/desktop-window.md` is
@@ -208,6 +213,21 @@ cites change no fact of this file. The readers checked these:
 The line numbers of `server/index.ts` in the older sections moved. Most
 moved by 0 to 20 lines. For example, the call of `finishHandedThread`
 (section 3.12) is now at `:3945`, and the `start_thread` route at `:13835`.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This section covers `238f2c67e..fa1a92378` for the commits of one group:
+`b239a0fc6`, `a5e917ba1` and `49b9ec2b5`. All line numbers in this
+section are at `fa1a92378` (2026-11-30). No release has these commits yet,
+so the Tag column says "after v0.1.187". This file was read before at
+`238f2c67e` (the tag v0.1.187), so no commit before it is open.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A room thread that a gone turn held busy is freed. A sweep, each 15 s and before each drain of the queued sends, removes a speaker entry that no engine, live turn, settling turn, queued operation or busy bot holds, 10 s after the claim. Then the queued messages of the room start. The full account is in [`bot-coordination.md`](bot-coordination.md), section "Changes up to `fa1a92378`" | `b239a0fc6`, `a5e917ba1` | after v0.1.187 | `server/host/room-speaker.ts:10`, `:27-38`; `server/index.ts:3477-3486`, `:7020`, `:15009` | 3.18, 8.1 |
+
+`49b9ec2b5` (the "Connected apps" part of the system prompt of a room
+member turn) changes no fact of this file.
 
 ## 2. Files read completely
 
@@ -939,6 +959,15 @@ What can still stay stuck:
 - A tool command that keeps using CPU is never stopped.
 - If a driver never sends `turn.completed`, the memory gate keeps its place.
   This was not verified.
+- A room thread is held by the speaker entry of its member turn, not by the
+  thread slot. Before `b239a0fc6`, an entry that a gone turn left kept the
+  room busy, and each queued room message waited. Since then a sweep frees
+  it 10 s after the claim when nothing live holds it
+  (`server/host/room-speaker.ts:10`, `:30-35`; `server/index.ts:15009` at
+  `fa1a92378`) (changed after v0.1.187). An entry whose turn started and
+  never sent its end may still keep itself: for a room thread the live-turn
+  check reads the speaker map (`server/index.ts:4892`,
+  `server/live-turns.ts:26-28` at `fa1a92378`). This is an inference.
 
 ### 3.19 The tool `list_threads` (checked: `server/routes/internal-threads.ts:42-91`)
 
@@ -1512,7 +1541,7 @@ Where the documents of the reference disagree with its code:
 | "Busy" as a flag of the bot (reversed) | `legacyActivities` and `bot.busy` stay (`server/store.ts:1601-1636`) | point 2 |
 | Memory and the number of processes | 3 to 16 from memory, 16 and a memory gate on a Cloud, the limit plus one for the main thread, the default frozen by the first save | points 5, 6 and 7 |
 | State lost at a restart | busy loads idle, the queue survives, a running direct turn is dropped with no notice, `requestPending` is never read at start | point 3, and a restart rule for chat threads in step 8 |
-| A turn or a wait that does not end | the v0.1.151 fix frees a thread that nothing holds. A turn parked on a person and the memory gate have no deadline | the slot is freed by the same step that writes the turn end (P27, P37) |
+| A turn or a wait that does not end | the v0.1.151 fix frees a thread that nothing holds. A turn parked on a person and the memory gate have no deadline. After v0.1.187 a sweep frees a room thread that a gone turn held (`server/host/room-speaker.ts:27-38` at `fa1a92378`) (changed after v0.1.187) | the slot is freed by the same step that writes the turn end (P27, P37) |
 | The same work done or delivered two times, or lost | a dispatching queue row never runs again. A queued message whose start throws is dropped | point 8 |
 
 ## 9. Not verified

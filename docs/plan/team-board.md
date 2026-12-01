@@ -308,3 +308,70 @@ Other facts for the open proposals:
 - The lines that P486, P487, P490, P491, P494 and P495 cite are at
   `140172d88`. The research file gives the lines at `238f2c67e` in its
   part "Lines that moved". The code of those lines does not change.
+
+## New proposals after v0.1.187 (P953 and P954)
+
+The update read the reference from `238f2c67e` (the tag v0.1.187) to
+`fa1a92378` (2026-11-30). The research file has the section "Changes up to
+`fa1a92378` (after v0.1.187)". Each line of the reference here is at
+`fa1a92378`. The main session gives the P-numbers. "The gap of the board"
+means that the Team Board has no step ([`README.md`](README.md), "Gaps that
+have no step").
+
+- **P953 (plan, the gap of the board, no step yet, see "Gaps that have no step" of `README.md`, follows the reference, with P484 c).
+  The bot that holds an item can withdraw its own question.** Follow the
+  reference (`8b5e98b60`, after v0.1.187): from "waits on a person", the
+  holder may `resume` (back to work, it keeps the item) or `release` (back
+  to ready). Each is a typed move of the runtime, checked against the
+  stored claim. Another bot gets a typed refusal. The brief and the wake
+  line name the moves from the same list as the tool schema.
+  - Why: follows the reference. A bot that finds the answer itself no
+    longer leaves the item waiting on a person with no end
+    (`server/board/state.ts:126-127`, `:170-177`;
+    `server/routes/board-tools.ts:223`, `:231`;
+    `server/drivers/agents-board-tools.ts:61`, `:67`; test
+    `server/board/state.test.ts:97-109`).
+  - Gap to raise: in the reference the brief and the wake line still name
+    only five moves (`src/locales/en.json:455`, `:457`), and the answer to
+    `ask` says "end your turn now" (`server/routes/board-tools.ts:206`). So
+    the model learns of `resume` only from the tool description. A
+    judgment call: no release names this.
+- **P954 (plan, the gap of the board, no step yet, see "Gaps that have no step" of `README.md`, with P953 and P489). A withdrawn
+  question is closed where it was asked.** When the holder withdraws a
+  question, the inbox entry of the asked person closes, with a line that
+  says that the bot no longer needs the answer. An answer that comes later
+  reaches the bot as a note of the item.
+  - **Problem in the reference:** the ask puts the question in the inbox of
+    the person (`server/host/team-messages.ts:224`). The board code does not
+    change the inbox. An inbox entry of this kind closes only when the
+    person answers it, marks it done, or writes in the thread
+    (`server/host/person-inbox.ts:241-252`). So after a withdrawal the
+    person still sees the question. An answer from the inbox lands in the
+    thread as a relay line, starts no turn, and moves the item only while
+    the item waits on a person (`server/board/wiring.ts:103-108`). So a
+    late answer reaches no bot. A judgment call: no release names this.
+    The nearest problem is "The same work done two times, or lost"
+    (section 5 of `changelog.md`).
+
+## New facts after v0.1.187 for proposals that exist
+
+- **P491.** The holder check by bot id now also allows `resume` and
+  `release` from a question (`server/board/state.ts:111`, `:126-127`).
+  A holder can name `item` and withdraw from a turn of another thread.
+  Then the item works with no turn in its thread, and after the lease of
+  20 s `reconcile` releases it or fails it after the last try
+  (`server/board/dispatcher.ts:14`, `:79-82`, `:104-111`). But the tool
+  told the bot "Carry on and settle it." (`server/routes/board-tools.ts:231`).
+  This is one more case for the check of the calling turn of P491.
+- **P489.** A question to a person still has no deadline. The withdrawal
+  of the holder is the only new way out of it (`server/board/state.ts:126-127`).
+- **P493 and P817.** The board part of a tool list is now 2,040 bytes, not
+  1,992: the description of `board_update` grows by 39 bytes and its enum
+  by 9 (`server/drivers/agents-catalog-goldens/profiles.json:1908-1909`,
+  `:1983-1984`). Whether the budget test of the fullest Team Cloud list
+  still passes was not run.
+- **P496.** The description of `board_update` still names no limit
+  (`server/drivers/agents-board-tools.ts:61`).
+- **Cites that moved.** `server/routes/board-tools.ts` moves by +1 after
+  line 222 and by +2 after line 228. For example the labels call of P491
+  (`:224` at `140172d88`, `:226` at `238f2c67e`) is `:227`.

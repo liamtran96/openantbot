@@ -16,14 +16,17 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** two commits.
-  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
-    tag and no release): the changes of the section "Changes up to
+- **Reference commit:** three commits.
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, and the tag of
+    the release v0.1.187 (changed after v0.1.187)): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
     reader read the commits from `96ff84455` to `238f2c67e` that change the
     files that this file cites.
   - `96ff84455` (2026-11-26): all the other parts. Each other line number
     is at that commit.
+  - `fa1a92378` (2026-11-30, after v0.1.187): the section "Changes up to
+    `fa1a92378` (after v0.1.187)" and each statement marked "(changed after
+    v0.1.187)".
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. Nine subagents read nine groups of
@@ -250,6 +253,39 @@ these steps:
 The gate shows no card. A call that a turn would ask about is refused with
 its reason (`:6-7`). The gate has no file upload and no "Send on your
 behalf?" card.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+From `238f2c67e` (the tag v0.1.187) to `fa1a92378` (2026-11-30), the row of
+the table changes this feature. Each line number in this section is at
+`fa1a92378`. No release has the commit yet, so the Tag column says "after
+v0.1.187". The commit `49b9ec2b5` has the date 2026-11-24, but `238f2c67e`
+does not contain it (`git merge-base --is-ancestor`). It came into the main
+branch with the merge `224b7f1a7`, after the tag. This file was read
+before at `238f2c67e`, so no commit before it is open.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The system prompt of a room member turn gets the part "Connected apps" when the bridge is mounted: `composioSystemPrompt` of the bot's `connectorTools`, then `describeConnectorScopes` of its `connectorScopes`. Before, only a direct turn and the prompt preview had this part, so a room member got the bridge tools with no instructions and no scope sentence | `49b9ec2b5` | after v0.1.187 | `server/index.ts:10012`, `:8239`, `:2929`; `server/system-prompt.ts:265`; `packages/phone-protocol/src/connector-scopes.ts:138`; test `server/connected-app-tools.e2e.test.ts:194-230` | 3.4 (point 9) |
+
+The reader checked `b239a0fc6` and `a5e917ba1` (a sweep removes a room
+speaker entry that no live turn holds) and found no change to this
+feature. [`bot-coordination.md`](bot-coordination.md) has them.
+
+**The room part.** The room member turn builds its own list of prompt
+parts, `roomSystem` (`server/index.ts:10004`). The new part reads the bot
+record `readyBot` (`:10012`), which the turn reads again after the bridge
+is mounted (`:9644-9646`, `:9664`). A direct turn reads `liveBot ?? bot`
+(`:8239`). The prompt preview reads `bot` and has its own condition: the
+engine capability `composioMcp`, `bot.composio !== false` and a configured
+mode (`:2929`). The two turns read `integrations.composio`, so the part is
+there only when the bridge is mounted. The new test makes a room with one
+bot that has Gmail at "read". It checks that the system prompt has
+"gmail.search_emails", "This bot may use only these connected apps: gmail
+(read only)" and "COMPOSIO_SEARCH_TOOLS"
+(`server/connected-app-tools.e2e.test.ts:206`, `:221-223`). The relay
+checks each call against the grants, with or without this part
+(section 3.9).
 
 ## 2. Files read completely
 
@@ -715,7 +751,10 @@ feature):
    - A direct turn has no local catch at that line (`:7786-7788`).
 9. **The prompt part** "Connected apps" is `composioSystemPrompt(connectorTools)`
    plus `describeConnectorScopes(connectorScopes)`, only when the bridge is
-   mounted (`server/index.ts:8249`). An example of the scope sentence: " This
+   mounted (`server/index.ts:8249`). A room member turn gets the same part
+   since `49b9ec2b5`. Before, it had the bridge and no part
+   (`fa1a92378:server/index.ts:10012`, direct turn `:8239`) (changed after
+   v0.1.187). An example of the scope sentence: " This
    bot may use only these connected apps: gmail (read only), slack (read and
    write). Do not try others, and do not write to a read-only one."
    (`packages/phone-protocol/src/connector-scopes.ts:136-149`).
@@ -1701,6 +1740,11 @@ reference has here come after the list.
 
 ## 9. Not verified
 
+- The update of 2026-11-30 (`fa1a92378`): `server/index.ts` was read only
+  in the changed ranges (2920-2932, 8225-8240, 9640-9682, 9990-10025), and
+  the new test only in its diff (`server/connected-app-tools.e2e.test.ts`
+  194-230). Whether the preview (`:2929`) and a room turn can show a
+  different part for one bot was not checked. The test was not run.
 - Where the error of `appsIntegrations` in a direct turn goes. Line
   `server/index.ts:7786-7788` has no local catch, and the caller was not
   traced.

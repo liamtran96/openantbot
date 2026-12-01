@@ -264,3 +264,53 @@ these proposals come from the changes from `eee23ebbe` to `238f2c67e`
     `:98-100`). The fix is after v0.1.186, so no release note names it
     yet. This is a judgment call. With an in-process server (P194 for the
     ACP driver) this proposal has no work.
+
+## New proposals after v0.1.187 (P955 and P956)
+
+The update read the reference from `238f2c67e` (the tag v0.1.187) to
+`fa1a92378` (2026-11-30). The research file has the section "Changes up to
+`fa1a92378` (after v0.1.187)". Each line of the reference here is at
+`fa1a92378`. The main session gives the P-numbers.
+
+- **P955 (step 12, with P950 of `team-structure.md` and P847). The set-up
+  catalog marks a bot that is not covered, and the tool text names the
+  mark.** Follow the reference for the answer of `list_team_setup`: a bot
+  that some people who see the Chief cannot see has only `id`, `section`,
+  `chiefOfStaff` and `restricted: true`, with no name, title or model
+  (`server/routes/internal-chief-team.ts:51-53`). In our version the
+  description of the tool also says that a restricted bot is listed by id
+  only and that each change to it waits for the person.
+  - **Problem in the reference:** only the `scope` text of the answer
+    explains `restricted` (`server/routes/internal-chief-team.ts:56`). The
+    tool description does not change (`server/drivers/agents-catalog.ts:381-383`),
+    and the texts of `propose_profile` and `skill_manage` still send the
+    model to `list_bots` for the id (`server/drivers/agents-catalog.ts:119`;
+    `server/host/teammate-skills-host.ts:107`). A judgment call: no
+    release names this. With one person each bot is covered, so this
+    matters only with team mode (P351).
+- **P956 (step 12, refines P197). The golden file of the tool list keeps
+  the bytes of each tool, and the bytes of a role are computed.** The
+  golden test writes one line for each tool (its name, bytes and hash) and
+  computes the total of each role from those lines. A change of one tool
+  then changes one line of the golden file.
+  - **Problem in the reference:** the golden file keeps the total bytes and
+    one hash for each whole profile
+    (`server/drivers/agents-catalog-goldens/profiles.json:1908-1909`,
+    `:1983-1984`). So one change of `board_update` (`8b5e98b60`) needed two
+    more commits that made the file again after each merge of main
+    (`49e2e90b2`, `75743e657`), each on a new base. A judgment call: no
+    release names this. The nearest problem is "Tests that fail by chance,
+    and a red main branch" (section 5 of `changelog.md`).
+  - Options:
+    - (a) Follow the reference: one total and one hash for each role
+      (P197 as it is).
+    - (b) This proposal: one line for each tool, and the totals computed.
+
+## New facts after v0.1.187 for proposals that exist
+
+- **P197 and P848.** No tool is new or removed at `fa1a92378`. Only the two
+  board profiles change, by 48 bytes each (74,993 and 59,478 bytes,
+  `server/drivers/agents-catalog-goldens/profiles.json:1909`, `:1984`).
+- **P847.** The answer of `list_team_setup` is now a second place where
+  the words that the model reads depend on the role and the audience
+  (`server/routes/internal-chief-team.ts:51-56`).

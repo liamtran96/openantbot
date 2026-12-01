@@ -303,3 +303,39 @@ the P-numbers.
   - Source: `server/connector-gate.ts:257-262`, `:311-315`;
     `server/composio.ts:518-520`, `:623-626`;
     `packages/phone-protocol/src/outbound.ts:47-59`, `:93-97`.
+
+## Proposals after v0.1.187 (P948 and P949)
+
+The update read the reference from `238f2c67e` (the tag v0.1.187) to
+`fa1a92378` (2026-11-30). The research file has the section "Changes up to
+`fa1a92378` (after v0.1.187)". The main session gives the P-numbers.
+
+- **P948 (step 16, with P257). A room member turn gets the "Connected
+  apps" part of the system prompt.** Follow the reference: when the bridge
+  is mounted for a room member turn, its system prompt has the
+  instructions of the connected apps and the scope sentence of the bot,
+  as a direct turn has. The part reads the bot record that the turn reads
+  again after the mount (`server/index.ts:10012`, `:9664`; commit
+  `49b9ec2b5`, after v0.1.187). Test it as the reference does: a room bot
+  with one app at "read" gets "This bot may use only these connected
+  apps: gmail (read only)" (`server/connected-app-tools.e2e.test.ts:221-223`).
+  Follows the reference.
+- **P949 (step 16, with P948). One function builds the prompt parts of a
+  turn for each placement.** The direct turn, the room member turn and the
+  prompt preview take the same parts from one function. The placement
+  (direct, room, preview) is an input, and a part that does not apply to a
+  placement says so in that function.
+  - **Problem in the reference:** the reference has three copies of the
+    list of parts. The room copy did not have "Connected apps" until
+    `49b9ec2b5`, so a room member had the bridge tools with no
+    instructions and no scope sentence. The three copies read different
+    records and conditions: `liveBot ?? bot` in a direct turn
+    (`server/index.ts:8239`), `readyBot` in a room turn (`:10012`), and in
+    the preview the engine capability and the settings, not the mounted
+    bridge (`:2929`). The relay checks each call against the grants
+    (research section 3.9), so the missing part gave no wider access. This
+    is a judgment call: no release problem of section 5 of
+    `changelog.md` names it.
+  - Source: `server/index.ts:2929`, `:8239`, `:10004-10030`;
+    `server/system-prompt.ts:265`;
+    `packages/phone-protocol/src/connector-scopes.ts:138`.
