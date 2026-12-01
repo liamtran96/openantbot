@@ -103,6 +103,92 @@ What the reference project does, in short:
    2026-11-22 and 2026-11-23 (for example `96f821d2e`, `b01badcaa`,
    `92b01d117`, `50b5b46a8`).
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Each line number in this section is at `fa1a92378` (2026-11-30, upstream
+main), unless it names `238f2c67e`. This file was read before at
+`42f86aefd`. The commits from `42f86aefd` to `238f2c67e` are not read yet.
+v0.1.188 has no tag and no release, so the Tag of each row is "after
+v0.1.187".
+
+Two of the rows are not about the remote teammate. They are about the bot
+link: the link between the person's own computer and the person's Cloud
+(`server/bot-link/`). This file says that the bot link is not in this
+feature (see "What this file adds to earlier research"). No research file
+of ours covers the bot link. The rows of `own-home.md` for it in
+[`reference-features.md`](../reference-features.md) are "not planned". The
+lead assigned the two bot-link commits to this file, so the rows are here
+and change none of sections 3 to 8. The third row is from a commit that is
+not in the list of this file. A `git diff` of the files that this file
+cites found it.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The bot link saves the acknowledgments ("done" frames) of one received batch with one write, not one write for each. A run of "done" frames is saved before the next frame of another type is taken, after a frame that throws, and before `receive` returns. At `238f2c67e`, each new acknowledgment wrote and synced the whole `bot-link.json` | `bfd445a68`, `5c0ae8e24` | after v0.1.187 | `server/bot-link/ack-batch.ts:1-2`, `:8-30`; `server/bot-link/link.ts:539`, `:576-579`, `:964`; `server/atomic.ts:53-67`; tests `server/bot-link/link-ack-persistence.test.ts:72-86`, `:117-145` | none of 3 to 8 (the bot link, see "What this file adds to earlier research") |
+| When a save fails, the batch tries again at once, at most one time for each acknowledgment that changed work. It stops at the first save that works. Each failure is logged as "bot link: done failed (...)". `receive` does not throw, so the exchange still gets its answer. This behaviour without a retry was already there at `238f2c67e` (`link.ts:964-970` at that commit) | `bfd445a68`, `5c0ae8e24` | after v0.1.187 | `server/bot-link/ack-batch.ts:10-18`; `server/routes/bot-link.ts:211`, `:219`; tests `server/bot-link/link-ack-persistence.test.ts:147-209` | none of 3 to 8 (the bot link) |
+| The Bot API also defuses a caller's `<attached-file` tag, not only `<attached-image`. A caller can upload no file, so a stored upload's contents never reach the confined turn. The function is now `withoutAttachmentTags` | `c6e6a5b1a` | after v0.1.187 | `server/bot-api.ts:275-279`, `:282-291`, `:295-297`; `server/bot-api-host.ts:15`, `:171`; test `server/bot-api.test.ts:177-187` | 3 (the receiving side: what the prompt of a call has) |
+
+**The batch, step by step** (`server/bot-link/ack-batch.ts:8-30`):
+
+1. `receive(peer, frames)` gives each frame to `receiveFrames`, with
+   `take` and `save` (`server/bot-link/link.ts:964`).
+2. For each frame, a frame that does not parse, or that is not "done",
+   first flushes the count (`ack-batch.ts:22`).
+3. A "done" frame for work of this peer that is done and has no `ackedAt`
+   sets `ackedAt` in memory and adds 1 to the count
+   (`link.ts:576-579`, `ack-batch.ts:11`). A second "done" for the same
+   work, or one for work of another peer, adds nothing (test
+   `link-ack-persistence.test.ts:88-102`, `:178-195`).
+4. A flush calls `save()` up to "count" times and stops at the first
+   success (`ack-batch.ts:12-18`). `save()` writes the whole state with a
+   temporary file, an fsync and a rename (`link.ts:206`,
+   `server/atomic.ts:53-67`).
+5. The `finally` block flushes at the end, also when a later frame throws
+   (`ack-batch.ts:29`, test `:229-238`).
+
+So 1, 100 or 500 acknowledgments in one batch give one write, one fsync and
+one rename (test `:72-86`). One exchange carries at most 500 frames
+(`link.ts:973`). The second commit only moves `receiveFrames` to its own
+file. `link.ts` had 999 lines at `238f2c67e`, and a test of the reference
+fails for a new file over 1,000 lines
+(`scripts/testing/file-size-ratchet.test.ts:1-5`).
+
+**A crash, or a save that fails.** What is lost and what crosses again:
+
+1. The Cloud calls `link.receive` before it answers the exchange
+   (`server/routes/bot-link.ts:211`, `:219`). The computer drops its own
+   sent frames only after an answer (`server/bot-link/dial.ts:217`). It
+   takes the frames of the Cloud and then moves its `ack` forward
+   (`dial.ts:227-228`). The outbox of each side is in memory only
+   (`link.ts:207`, `:223-228`).
+2. A crash during a batch, before the last flush: the other side gets no
+   answer or no `ack`. On the next session each side empties its outbox
+   (`link.ts:912`) and sends again each result that is done and has no
+   `ackedAt` (`link.ts:916`). With one save for each acknowledgment, only
+   the results after the crash point went again. Now each result of the
+   batch goes again.
+3. A requester that gets a result with no waiting entry sends "done"
+   again and settles nothing (`link.ts:550-557`). So the result is not
+   given to the bot two times. It crosses the link again, and the working
+   side offers its returned files again (`link.ts:447`, `:449-461`).
+4. All save attempts fail: the batch logs and returns. The exchange gets
+   its answer, and the requester drops its "done". `ackedAt` is only in
+   memory. Nothing tries again. The next save of any other change writes
+   it (test `:147-163`, `:178-195`). A crash before that gives step 2 for
+   these results. The working side keeps a result with no `ackedAt` for 30
+   days, not 7 (`link.ts:43`, `:45`, `:598`).
+5. When the disk fails for each attempt, a batch of N new acknowledgments
+   writes the whole state N times, in one synchronous loop
+   (`ack-batch.ts:15-17`, test `:178-195`).
+
+The readers checked these commits: `bfd445a68` and `5c0ae8e24` (the two
+rows of the bot link). They change nothing of the remote teammate. Other
+commits change files that this file cites, for other features, and only
+move lines: `8b02e5d87` adds one line at `server/request-auth.ts:324` (a
+route to clear notifications). The changes of `server/index.ts` and
+`src/locales/en.json` from `238f2c67e` to `fa1a92378` have no line about
+remote teammates or the Bot API.
+
 ## 2. Files read completely
 
 Four readers read these files. The main session checked the key findings
@@ -905,3 +991,11 @@ The problems of section 5 that the reference has here:
 - Whether `DATA_DIR` itself has a strict mode, and what mode 0600 means on
   Windows (the tests skip `win32`).
 - No test of the reference project was run.
+- After v0.1.187: what a requester does with a result that comes again
+  after the requester itself restarted. Its waiting entries are in memory
+  (`server/bot-link/link.ts:191`), and how the runtime asks again after a
+  restart was not read.
+- After v0.1.187: whether the returned files of a result that crosses
+  again are still on the working side. `deps.files.carried` was not read.
+- After v0.1.187: the commits from `42f86aefd` to `238f2c67e` were not read
+  for this file.

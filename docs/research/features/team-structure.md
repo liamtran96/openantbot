@@ -19,9 +19,12 @@ The reference project was read at commit `96ff84455` (HEAD of the local
 clone, so the files were read directly). Five subagents read one group of
 files each. The lead checked the key claims against the code (section 2.3).
 The changes from `96ff84455` to `238f2c67e` (2026-11-29, the version commit
-of v0.1.187, which has no tag) were read for the update to v0.1.187. They
+of v0.1.187, and later the same day its tag, changed after v0.1.187) were read for the update to v0.1.187. They
 are in "Changes up to `238f2c67e` (v0.1.187)", and the older sections are
-corrected where a fact changed.
+corrected where a fact changed. The changes from `238f2c67e` to `fa1a92378`
+(2026-11-30, upstream main) are in "Changes up to `fa1a92378` (after
+v0.1.187)". A fact that they changed has the mark "(changed after
+v0.1.187)".
 
 ## 1. In short
 
@@ -73,7 +76,10 @@ The special terms, one time each:
 - **Review card:** the card "Apply setup for N bots?" or "Delete @X?". The
   reference shows it only in a Cloud turn that the owner did not drive. On
   a local server, the change applies at once and a settled line with Undo
-  shows in its place (`server/direct-apply.ts:1-5`).
+  shows in its place (`server/direct-apply.ts:1-5`). At `fa1a92378` the
+  card also shows for a change to a bot that some people who see the Chief
+  cannot see (`setupChangeCovered`, `server/peer-roster.ts:91-97`)
+  (changed after v0.1.187).
 - **Full access:** the most open approval level. It is the default of each
   new bot and thread. The store keeps no field for it
   (`server/full-access-default.e2e.test.ts:60-64`).
@@ -128,7 +134,10 @@ What the reference does, in short:
 5. **On a local server a change applies at once, at every level.** The
    person gets one settled line with Undo. A deletion has no Undo. The
    review card waits only in a Cloud turn that the owner did not drive
-   (`server/direct-apply.ts:1-5`, `server/index.ts:3036-3039`).
+   (`server/direct-apply.ts:1-5`, `server/index.ts:3036-3039`). At
+   `fa1a92378` it also waits, at every level, for a change to a bot that
+   some people who see the Chief cannot see (`server/index.ts:9059`,
+   `server/team-setup-requests.ts:307-312`) (changed after v0.1.187).
 6. **A new bot starts at Full access** and gets a copy of the Chief's
    connected-app grants, also when the Chief is at Ask
    (`server/store.ts:1343-1354`).
@@ -257,7 +266,9 @@ so the Chief does not see a shared bot there.
    problem refuses all with 422 "Nothing was changed. ..." (`:105-115`).
 4. In a room the person always gets a card. Elsewhere the change applies at
    once when `appliesDirectly` says so (`:149-150`,
-   `server/index.ts:13406`).
+   `server/index.ts:13406`). At `fa1a92378` a target that is not covered
+   also gives the card (`server/host/teammate-skills-host.ts:151-152`)
+   (changed after v0.1.187).
 5. A record `teammate-skills/<requestId>.json` keeps the content hash of
    each skill. The folder has mode 0700 and the file mode 0600 (`:48`,
    `:55-58`).
@@ -304,6 +315,109 @@ is:
 | `server/group-local-vm.e2e.test.ts` | 321 → 388, 890-902 → 957-969, 926-943 → 993-1010, 942 → 1009, 960-979 → 1027-1046, 1016 → 1083, 1143 → 1210, 1154-1187 → 1221-1254 |
 | `scripts/testing/room-pages-ui.e2e.test.ts` | 184-187 → 194-197, 188-199 → 198-209 |
 | `src/components/ApprovalCard.tsx` | 214-343 → 215-350, 215 → 216, 534-597 → 541-604 |
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Each line number in this section is at `fa1a92378` (2026-11-30, upstream
+main). This file was read before at `238f2c67e` (the tag v0.1.187). The
+next version, v0.1.188, has no tag and no release. So the Tag column says
+"after v0.1.187" for each row.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A Chief's change of setup to another bot applies with no card only when each person who can see the Chief can also see the target bot. The new check is `setupChangeCovered`. Else the person gets the usual card, also at Full access. The profile and the default-model proposals use it through `setupAppliesDirectly` | `e8925985e` | after v0.1.187 | `server/peer-roster.ts:91-97`; `server/bot-visibility.ts:130-137`; `server/index.ts:9059`, `:9072`, `:9078`; tests `server/peer-roster.test.ts:174-202`, `server/chief-shared-department-bot.e2e.test.ts:59-93` | 1 (point 5), 3.6, 3.9 |
+| A team set-up applies with no card only when each `update` target and the deletion target is covered. A `create` is not checked. The apply at once checks the same rule again, so a target whose audience became smaller gives 409 | `e8925985e` | after v0.1.187 | `server/team-setup-requests.ts:181`, `:298-312`; tests `server/team-setup-requests.test.ts:455-472` | 3.6, 3.8, 3.9 |
+| The skills of teammates go on a card when one target is not covered, as in a room | `e8925985e` | after v0.1.187 | `server/host/teammate-skills-host.ts:151-152`; tests `server/host/teammate-skills-host.test.ts:192-207` | the text "Teammate skills" of the v0.1.187 section |
+| The set-up catalog (`list_team_setup`) lists a bot that is not covered as `{ id, section, chiefOfStaff, restricted: true }`, with no name, title or model. Its `scope` text says why | `e8925985e` | after v0.1.187 | `server/routes/internal-chief-team.ts:51-53`, `:56`; tests `server/routes/internal-chief-team.test.ts:125-152`, `server/chief-shared-department-bot.e2e.test.ts:76-80` | 3.6, 4 |
+| The Team Cloud document states the rule | `e8925985e` | after v0.1.187 | `docs/team-cloud.md:740-743` | 3.9 |
+| A department is now an address in a room: `@<department>` reaches each visible member of it. The unnamed department has the tag "General" in each language. A department has no tag when its name is the name of a visible member, or when it has only hidden bots | `158da34ee` | after v0.1.187 | `shared/department-mention.ts:8`, `:12-25`, `:27-45`; `server/store.ts:227`; tests `shared/department-mention.test.ts:13-43`, `server/comms.test.ts:79-91` | 3.6 |
+| The @ list of a room shows a row for each department only when the room has two or more departments | `158da34ee` | after v0.1.187 | `src/lib/mentions.ts:35-40`; `src/components/Composer.tsx:360` | the UI of departments |
+| A department with the name "all" or "everyone", or a longer name that starts with one of them, takes that tag from `@everyone` in a room | `24fe68460` | after v0.1.187 | `shared/everyone-mention.ts:9-14`; `server/store.ts:224` | 3.6 |
+
+The reader of the mentions found the last three rows (see
+[`mentions.md`](mentions.md), section "Changes up to `fa1a92378`"). The
+rename of a department checks the length, the control characters and a
+free name. It checks no reserved word (`server/store.ts:658-663`). P943 of
+[`../../plan/mentions.md`](../../plan/mentions.md) proposes to reserve
+"all" and "everyone" as department names too.
+
+The commits `8b5e98b60`, `49e2e90b2` and `75743e657` change no fact of this
+file. They are the Team Board and its goldens (see
+[`team-board.md`](team-board.md)). `44dcad9ed` and `a6d353f66` change only
+the chips of the composer (see [`mentions.md`](mentions.md)).
+
+**Who must see the target bot.** The commit message says: "a person using
+the Chief cannot get a bot they cannot see changed unseen". The rule
+(`server/peer-roster.ts:91-97`):
+
+1. A missing bot on either side gives false, so the card shows.
+2. The Chief itself is always covered.
+3. Else `audienceWithin(chief.visibility, target.visibility)` decides
+   (`server/bot-visibility.ts:130-137`):
+   - It is true when everyone sees the target, or when only admins see
+     the Chief.
+   - It is false when everyone sees the Chief, or when only admins see
+     the target.
+   - Else each person of the Chief's list must be in the target's list,
+     directly or through a domain entry such as `@example.test`.
+
+The rule compares the audience of the Chief with the audience of the
+target. It does not read the person who drives the turn. Where it applies:
+
+| Path | Where the rule is | Without cover |
+|---|---|---|
+| Profile proposal | `setupAppliesDirectly` (`server/index.ts:9059`, `:9072`) | card |
+| Default-model proposal | the same (`:9078`) | card |
+| Team set-up, `update` and deletion | `grant` (`server/team-setup-requests.ts:307-312`) | card |
+| Teammate skills | `stage` (`server/host/teammate-skills-host.ts:151-152`) | card |
+| Team set-up, `create` | not checked (`team-setup-requests.ts:309`) | applies |
+| `list_team_setup` | `server/routes/internal-chief-team.ts:51-53` | `restricted: true`, no name |
+
+Edge cases and gaps:
+
+- **Who answers the card.** The answer check does not read the target
+  bot. On a Team Cloud, `cardAnswerRefusal` asks
+  `botAccess.cardRefusal`, and `setupCardRefusal` checks only the edit
+  level on the bot of the card line, which is the Chief
+  (`server/index.ts:1050-1064`; `server/host/bot-access-gate.ts:95-99`,
+  `:129-134`). Then the person who started the conversation, the person
+  who sent the request, or an admin may answer. The resolve paths of the
+  profile, model, team set-up and teammate skills services have no
+  visibility check (`server/profile-requests.ts:435`,
+  `server/model-requests.ts:271`, `server/team-setup-requests.ts:499`,
+  `server/host/teammate-skills-host.ts:181-214`). So a person who cannot
+  see the target can approve its change on the card.
+- **The card names the target.** `list_team_setup` hides the name, title
+  and model of a bot that is not covered. But the profile card says
+  "Update @{name}'s profile?" and "Whose profile: @{name}", and shows the
+  values before the change (`server/profile-requests.ts:192-197`). The
+  teammate skills card lists the bot names (`teammate-skills-host.ts:114`,
+  `:125`). Who can see the card in the Chief's conversation was not read.
+- **A stale comment.** The comment of `server/direct-apply.ts:1-4` still
+  says that the one exception to "applies at once" is a Cloud home turn
+  that its owner did not drive.
+- **The Chief can still target the bot.** A restricted entry keeps its
+  `id` and `section`, so the Chief can still propose a change by id. The
+  tool description of `list_team_setup` does not name `restricted`
+  (`server/drivers/agents-catalog.ts:381-383`). Only the `scope` text of
+  the answer explains it.
+- `appliesDirectly` does not change: a Cloud guest's turn or a
+  conversation that is not the bot's own gives the card, else "full-access"
+  or "level" (`server/index.ts:3041-3043`).
+
+**Lines that moved.** `server/index.ts` moves by −12 after line 3510, by
+−11 after line 7034 and by −10 after line 15022 (for example
+`:9063-9070` → `:9052-9059`, `:11151` → `:11140`, `:13406` → `:13395`,
+`:10984` → `:10973`, `:9909` → `:9898`, `:8155` → `:8144`, `:13011` →
+`:13000`). `server/peer-roster.ts` moves by +8 after line 90
+(`:92-95` → `:100-103`, `:126` → `:134`, `:289-292` → `:297-300`, `:297` →
+`:305`, `:326-344` → `:334-352`). `server/team-setup-requests.ts` moves by
++4 after line 310 (`:310-373` → `:314-377`, `:402-405` → `:406-409`,
+`:495-518` → `:499-522`). `server/host/teammate-skills-host.ts` moves by +1
+after line 13 and by +2 after line 150 (`:20` → `:21`, `:74-87` →
+`:75-88`, `:89-117` → `:90-118`, `:145-176` → `:146-178`, `:192-202` →
+`:194-204`, `:214-238` → `:216-240`). `server/routes/internal-chief-team.ts:50`
+keeps its number, and the map of each bot is at `:51-53`.
 
 ## 2. Files read completely
 
@@ -491,7 +605,7 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 | A refused re-target of a room is logged and not tried again | `server/host/chief-rooms.ts:41-44` | correct |
 | `setChiefOfStaff` changes the objects in memory, then saves | `server/store.ts:1640-1658` | correct |
 | A new department reaches a Chief in a microtask, with a queue in memory | `server/department-grants.ts:19-57` | correct |
-| Set-up applies at once unless the turn is a Cloud guest's or the conversation is not the bot's own | `server/direct-apply.ts:17-20`, `server/index.ts:3036-3039` | correct |
+| Set-up applies at once unless the turn is a Cloud guest's or the conversation is not the bot's own | `server/direct-apply.ts:17-20`, `server/index.ts:3036-3039` | correct. At `fa1a92378` also not for a target that is not covered (`server/peer-roster.ts:91-97`) (changed after v0.1.187) |
 | The receipt is one slot on the Chief, and `apply` returns it again for the same request | `server/store.ts:169, 1331`, `server/team-setup-requests.ts:389-390, 509-511` | correct |
 | A new bot gets the workspace default level, the Chief's sharing and the Chief's apps | `server/store.ts:1343-1354` | correct |
 | `create_bot` adds to the turn counter only after `await submit` | `server/index.ts:13922, 13996-13998` | correct, so two calls at the same time can both pass the check |
@@ -662,7 +776,11 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 4. The body must parse strictly, else 400 "Invalid team setup request". The
    thread must belong to the Chief, else 403 (`:13285-13289`).
 5. `submit` asks `appliesDirectly` (section 3.9). On a local server the
-   answer is "full-access" or "level".
+   answer is "full-access" or "level". At `fa1a92378` `submit` and
+   `submitDeletion` ask `grant` first: each `update` target and the
+   deletion target must be covered by `setupChangeCovered`, else the card
+   shows (`server/team-setup-requests.ts:298-312`) (changed after
+   v0.1.187).
 6. **`prepare`** (`server/team-setup-requests.ts`):
    1. It parses the plan with its limits (`:37-44, 237-238`).
    2. The bot must have the Chief level and must not be hidden (`:133-137`).
@@ -810,6 +928,11 @@ Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 1. **The rule.** `appliesDirectly` gives null (the owner confirms) only for
    a Cloud turn that a guest drove, or a conversation that is not the
    bot's own (`server/index.ts:3036-3039`, `server/direct-apply.ts:17-20`).
+   At `fa1a92378` a change of setup to a bot that is not covered by
+   `setupChangeCovered` also gives the card, at Full access too
+   (`server/peer-roster.ts:91-97`; `server/index.ts:9059`;
+   `server/team-setup-requests.ts:181`, `:307-312`;
+   `server/host/teammate-skills-host.ts:151-152`) (changed after v0.1.187).
 2. **The card** (`server/team-setup-requests.ts:310-373`): the title "Apply
    setup for N bot(s)?" or "Delete @X?", the options "Apply setup" or
    "Delete bot", and "Cancel". The detail has the values before and after,
@@ -1568,4 +1691,15 @@ reference has here:**
     names only.
   - Whether a Chief at Ask gets the teammate-skills card or the change at
     once off a Cloud. `stage` follows `appliesDirectly`, which was not
-    read again at `238f2c67e`.
+    read again at `238f2c67e`. Checked after v0.1.187: `appliesDirectly`
+    is the same at `fa1a92378` (`server/index.ts:3041-3043`). Off a Cloud
+    it gives "level" at Ask, so the change applies at once when each
+    target is covered (changed after v0.1.187).
+- After v0.1.187 (`fa1a92378`):
+  - Who can see a card in the conversation of a Chief on a Team Cloud,
+    so who can read the name of a restricted bot on it.
+  - The visibility that a bot gets from a `create` of a team set-up. The
+    set-up fields have no `visibility` (`shared/team-setup.ts`).
+  - `server/index.ts`, `server/peer-roster.ts` and
+    `server/team-setup-requests.ts` were read in the changed ranges only.
+  - The tests of the reference were not run.

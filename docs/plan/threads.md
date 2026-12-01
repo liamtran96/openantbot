@@ -300,3 +300,17 @@ which covers `eee23ebbe..238f2c67e`.
 
 The most important: P908, because its pending close is state that a restart
 loses, and P906, because a bot now changes the sidebar of the person.
+
+## New facts after v0.1.187
+
+The update read `238f2c67e..fa1a92378` for the room speaker commits. The
+research file has the section "Changes up to `fa1a92378` (after
+v0.1.187)".
+
+- **Addition to P184 (step 11).** A room thread is held by a speaker entry
+  in memory, not by the thread slot. After v0.1.187 a sweep frees an entry
+  that a gone turn left, 10 s after the claim
+  (`server/host/room-speaker.ts:10`, `:27-38`; `server/index.ts:15009`;
+  commits `b239a0fc6`, `a5e917ba1`). This is a fifth source of busy for
+  P184 to replace. P946 in [`bot-coordination.md`](bot-coordination.md)
+  proposes that a room member turn takes the same slot.

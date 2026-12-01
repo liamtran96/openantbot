@@ -395,3 +395,57 @@ the reference project.
   decision with P822, so it gets one P-number
   there. P822 also records the audience risk that this reader
   found (option c).
+
+## New proposals after v0.1.187 (P946 and P947)
+
+The update read the reference from `238f2c67e` (the tag v0.1.187) to
+`fa1a92378` (2026-11-30). The research file has the section "Changes up to
+`fa1a92378` (after v0.1.187)". The main session gives the P-numbers.
+
+- **P946 (step 14, with P182 (room side), P184 and P27). A room member
+  turn holds its room thread with the one slot, and the step that writes
+  the turn end frees it.** Option a: follow the reference. A map in memory
+  holds a speaker entry for each room thread, and a sweep removes an entry
+  that nothing live holds: each 15 s and before each drain of the queued
+  sends, 10 s after the claim (`server/host/room-speaker.ts:10`, `:27-38`;
+  `server/index.ts:7020`, `:15009`; commits `b239a0fc6`, `a5e917ba1`,
+  after v0.1.187). Option b: a room member turn takes the slot of P184 for
+  its room thread. The runner frees the slot in the same step that stores
+  the turn end (P27), so no second record of "who speaks" exists that can
+  stay behind. A watchdog stays as a last check, as the fix of v0.1.151
+  did for a bot thread, and it writes a typed turn end with an event, not
+  only a log line.
+  - **Problem in the reference:** "When a turn ends on a path that never
+    clears it, groupThreadIsWorking keeps the room busy forever, so every
+    queued room node waits behind a turn that is gone" (the commit text
+    of `b239a0fc6`). The repair is a sweep, not a fix of the path. The
+    sweep does not free an entry while the bot is busy in any
+    conversation, and this includes the bot-level slot that the room claim
+    itself sets (`server/host/room-speaker.ts:30`, `server/index.ts:3480`,
+    `:9759`). For a room thread its live-turn check reads
+    the speaker map itself, so an entry whose turn never sent its end may
+    keep itself (`server/index.ts:4892`, `server/live-turns.ts:26-28`;
+    an inference, not tested). The person sees no line when an entry is
+    dropped: only a log line (`server/index.ts:3484`). The release
+    problem: "A turn or a wait that does not end", as in v0.1.151 ("marked
+    busy with nothing running, and Stop couldn't clear it"), and "'Busy'
+    and races between bots" (v0.1.81, v0.1.180).
+  - Why: P182 already asks for one busy owner in rooms. The reference now
+    has five pieces for it: the member lock, the stored `busyBotId`,
+    `groupSpeakers`, the bot-level slot and the sweep that repairs them.
+  - Source: `server/host/room-speaker.ts:27-38`, `:82-87`;
+    `server/index.ts:3477-3488`, `:9762-9763`, `:15009`.
+- **P947 (step 14, with P27). When a slot is freed, each queue that waits
+  on it gets one event.** Follow the reference in what a freed room thread
+  does: it starts the queued room messages and the queued sends
+  (`server/index.ts:7020`, `:15009`). Better: the runner publishes one
+  "slot freed" fact for the bot and thread, and each queue listens to it.
+  No caller must name each queue.
+  - **Problem in the reference:** the first version of the sweep woke only
+    the queued sends. The queued room messages kept waiting until some
+    other drain ran. `a5e917ba1` added the second drain one day later: "a
+    freed room may also hold channel messages" (`server/index.ts:7020`).
+    The two drains are separate functions with their own guards
+    (`server/index.ts:7010-7018`, `:10817-10825`). The release problem: "A
+    turn or a wait that does not end" (v0.1.151).
+  - Source: `server/index.ts:7010-7020`, `:10817-10828`, `:15009`.

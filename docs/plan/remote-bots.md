@@ -320,3 +320,93 @@ Each fact goes to the plan file of its proposal when the author decides it. The 
    `server/host/remote-teammate-handoff.ts`, `server/remote-teammates.ts`,
    `server/bot-api-host.ts:248-335`, `server/index.ts:9365-9368`.
 2. No other decision changes. D17 already supports P678.
+
+## Proposals from the changes after v0.1.187
+
+From the section "Changes up to `fa1a92378` (after v0.1.187)" of the
+research file. The two proposals are about the bot link: the link between
+the person's own computer and the person's Cloud (`server/bot-link/`). It
+is not the remote teammate of P669, and no research file of ours covers it
+(the `own-home.md` rows of `docs/research/reference-features.md` are "not
+planned"). They wait until the author gives the bot link a step. Until
+then they have no step, and the main session adds them to the list
+"Gaps that have no step" of `docs/plan/README.md`. The numbers P957 and P958 are temporary. The main
+session gives the P-numbers.
+
+### P957. One store write for the acknowledgments of one received batch (gap, then step 8 pattern)
+
+- **Follows the reference.** The reference saves a run of "done" frames
+  with one write, before the next frame of another type is taken, and
+  before `receive` returns (`server/bot-link/ack-batch.ts:8-30`,
+  `server/bot-link/link.ts:964`). At `238f2c67e` it wrote and synced the
+  whole `bot-link.json` for each acknowledgment (`ack-batch.ts:1-2`).
+- **Reason:** one exchange can carry 500 frames (`link.ts:973`). One fsync
+  for each frame makes a large batch slow (`server/atomic.ts:64`).
+- **Options:**
+  - (a) Our bot link, when it has a step, sets the acknowledgments of one
+    received batch in one SQLite transaction (step 8 store). The
+    transaction commits before the side acts on a later frame of the batch
+    and before it answers the exchange. This is the order of the reference
+    and of the rule "write the row and its event in one transaction before
+    anything acts on it" (`AGENTS.md`). Recommended.
+  - (b) One write for each acknowledgment, as at `238f2c67e`.
+- **Tests to copy** (`server/bot-link/link-ack-persistence.test.ts:72-145`):
+  - one write for 1, 100 and 500 acknowledgments
+  - no write for an empty batch, or for an acknowledgment that changes
+    nothing
+  - the first time of an acknowledgment is kept
+  - the acknowledgments before another frame are saved before that frame
+    acts.
+- **Change to `docs/plan/README.md`:** none now. Add P957 to "Gaps that have
+  no step". When the bot link gets a step, link P957 from it.
+
+### P958. A failed acknowledgment write fails the exchange (gap)
+
+- **Problem in the reference:** when each save attempt fails, `receive`
+  logs and returns (`server/bot-link/ack-batch.ts:15-17`). The Cloud then
+  answers the exchange (`server/routes/bot-link.ts:211`, `:219`), and the
+  computer moves its `ack` forward (`server/bot-link/dial.ts:227-228`). So
+  the requester drops its "done", and the working side has `ackedAt` only
+  in memory (`link.ts:578`). Nothing tries the write again. Only the next
+  save of another change writes it
+  (`server/bot-link/link-ack-persistence.test.ts:147-163`, `:178-195`). A
+  restart before that sends each of those results again (`link.ts:916`)
+  with its returned files (`link.ts:447`, `:449-461`). The requester does
+  not give the result to the bot two times (`link.ts:550-557`), so the cost
+  is the frames and the files that cross again. Also, a disk that fails
+  each time makes a batch of N acknowledgments write the whole state N
+  times in one synchronous loop (`ack-batch.ts:15-17`).
+- **Section 5 theme:** none. A judgment call: the author can keep the
+  reference. Nothing is lost, and no bot sees a result two times, because
+  a result that comes again settles nothing (`link.ts:557`). The cost is
+  only frames and files that cross again, and the loop of writes on a
+  failed disk. The nearest theme, for context only, is "The same work done
+  or delivered two times, or lost" ("send each teammate result once",
+  v0.1.83; "a result the store couldn't save is kept and retried.",
+  v0.1.186).
+- **Reason:** the exchange is the only thing that tells the other side to
+  forget a frame. When the write fails, the other side keeps the frame and
+  sends it again with the next exchange, so the state on disk and the state
+  of the other side agree. There is one attempt for each batch, not one
+  for each frame.
+- **Options:**
+  - (a) A failed write of the batch transaction (P957) makes `receive`
+    return a typed refusal. Recommended. There is one mechanism for each
+    direction:
+    - On the Cloud, the exchange answers with an error. The computer then
+      keeps its outbox and tries again with its backoff
+      (`server/bot-link/dial.ts:217` runs only after a good answer).
+    - On the computer, `ack` does not move forward
+      (`server/bot-link/dial.ts:228`), so the Cloud sends the batch again.
+    - The other side then sends the whole batch again, not only its "done"
+      frames. A second arrival is safe for each frame type: `hello` saves
+      only a change (`link.ts:546`), a second `handoff` starts nothing
+      (`link.ts:476-480`), `result` and `done` do nothing the second time
+      (`link.ts:557`, `:578`), and `bye` finds no peer (`link.ts:540`).
+      `cancel` on work that is not done calls `cancelDirect` again
+      (`link.ts:586`). The reference already sends a `cancel` again at each
+      new session (`link.ts:915`), but the effect of a second
+      `cancelDirect` was not read.
+  - (b) Follow the reference: log, answer, and let a later save write it.
+- **Change to `docs/plan/README.md`:** none now. Add P958 to "Gaps that have
+  no step" and to the list of judgment calls when the author decides it.

@@ -387,3 +387,107 @@ commit of v0.1.187, which has no tag). The changes are in "Changes up to
   `server/request-auth.ts:111` is `:118`, and
   `server/routes/sidebar-sections.ts:54-97` is `:75-118`. The table "Moved
   lines" of the research file has the map.
+
+## New proposals after v0.1.187 (P950 to P952)
+
+The update read the reference from `238f2c67e` (the tag v0.1.187) to
+`fa1a92378` (2026-11-30). The research file has the section "Changes up to
+`fa1a92378` (after v0.1.187)". Each line of the reference here is at
+`fa1a92378`. The main session gives the P-numbers. With one person, each
+bot has the same audience, so these proposals matter only with team mode
+(P351).
+
+- **P950 (plan, step 14, follows the reference, with P822). A change of
+  setup to a bot that fewer people see waits for the person.** Follow the
+  reference (`e8925985e`, after v0.1.187). One pure function in `bot-core`,
+  `setup_change_covered(chief, target)`: true for the Chief itself, false
+  for a missing bot, else true only when each person who sees the Chief
+  also sees the target. A profile proposal, a default-model proposal, an
+  `update` or a deletion of a team set-up, and the skills of a teammate
+  apply at once only when each target is covered. Else the person gets the
+  card, at each level, Full access too. The apply at once checks the rule
+  again, from the stored rows. The set-up catalog lists a target that is
+  not covered by its id and department only, with a flag `restricted`.
+  - Why: follows the reference. Without it, a person who drives the Chief
+    can change a bot that the person cannot see, with no card (commit
+    message of `e8925985e`). The change came after v0.1.187, so no release
+    note names it.
+  - Source: `server/peer-roster.ts:91-97`; `server/bot-visibility.ts:130-137`;
+    `server/index.ts:9059`, `:9072`, `:9078`;
+    `server/team-setup-requests.ts:181`, `:298-312`;
+    `server/host/teammate-skills-host.ts:151-152`;
+    `server/routes/internal-chief-team.ts:51-53`, `:56`; tests
+    `server/peer-roster.test.ts:174-202`,
+    `server/team-setup-requests.test.ts:455-472`.
+- **P951 (plan, step 14, with P950 and P142). The card of a change to a
+  bot that is not covered goes to a person who sees that bot.** The answer
+  "Apply" is accepted only from a person who can see each target bot. For
+  any other person, the card shows the target by its department only, as
+  `list_team_setup` does, and the card says who can approve it.
+  - **Problem in the reference:** the card does not check the target. On a
+    Team Cloud the answer check reads only the edit level on the bot of the
+    card line, which is the Chief (`server/host/bot-access-gate.ts:95-99`,
+    `:129-134`; `server/index.ts:1050-1064`). Each card line comes from the
+    Chief, or from no bot in the Chief's own conversation
+    (`server/index.ts:13221`, `:13250`, `:13269`;
+    `server/host/teammate-skills-host.ts:135`). The resolve paths have no
+    visibility check (`server/profile-requests.ts:435`,
+    `server/model-requests.ts:271`, `server/team-setup-requests.ts:499`,
+    `server/host/teammate-skills-host.ts:181-214`). So the person who
+    started the Chief's conversation can approve a change to a bot that
+    this person cannot see. The profile card also names the target and
+    shows its old values ("Update @{name}'s profile?",
+    `server/profile-requests.ts:192-197`), while `list_team_setup` hides
+    them (`server/routes/internal-chief-team.ts:51-53`). The release
+    problem: "A secret or an access right in the wrong place" (section 5
+    of `changelog.md`: v0.1.19, v0.1.92, v0.1.101, v0.1.113, v0.1.128,
+    v0.1.154, v0.1.178, v0.1.181, v0.1.182). No release names this case:
+    it came after v0.1.187. Who can see the card was not verified, so the
+    part about the name is a judgment call.
+  - Options:
+    - (a) Follow the reference: the card goes to the person of the Chief's
+      conversation, and that person approves.
+    - (b) This proposal: only a person who sees each target approves.
+- **P952 (plan, step 10, refines P112, with P950). Each exception to "a
+  change applies at once" is one input of the one decision function.**
+  The rule of P950 is an input of `decide` (P112), not a check at each
+  call site.
+  - **Problem in the reference:** the rule "applies at once" is in
+    `appliesDirectly` (`server/index.ts:3041-3043`), and the new exception
+    is added at three other places: `setupAppliesDirectly`
+    (`server/index.ts:9059`), `grant` (`server/team-setup-requests.ts:307-312`)
+    and `stage` (`server/host/teammate-skills-host.ts:151-152`). The
+    comment that lists the exceptions still names only the Cloud guest
+    turn (`server/direct-apply.ts:1-4`). No path that forgets the check was
+    found: the other two users of plain `appliesDirectly` for skills change
+    the caller's own skills or the bots of the person who drives the turn
+    (`server/index.ts:13395`;
+    `server/host/skills-for-all-bots-host.ts:1-6`, `:186-187`; `server/host/skill-switch-host.ts:127`). So this is
+    a judgment call. The nearest problem is "The approval model changed"
+    (sections 5 and 6 of `changelog.md`), the same as P112.
+
+## New facts after v0.1.187 for proposals that exist
+
+- **P822.** Option (c) is now in part what the reference does
+  (`e8925985e`). The reference does not refuse: it shows the card. It does
+  not compare the target with the person behind the turn. It compares the
+  audience of the target with the audience of the Chief
+  (`server/peer-roster.ts:91-97`). A covered target still changes at once
+  at Full access. P950 follows this, and P951 keeps the part of option (c)
+  that the reference does not do.
+- **P823.** The skills of teammates go on a card when one target is not
+  covered, also at Full access
+  (`server/host/teammate-skills-host.ts:151-152`). The cites of P823 move:
+  `:20` → `:21`, `:89-117` → `:90-118`, `:145-176` → `:146-178`,
+  `:192-211` → `:194-213`, `:214-238` → `:216-240`, `:74-87` → `:75-88`,
+  `:157-160` → `:159-162`.
+- **P276.** The reference now has four checks for a change of setup: reach
+  (`canReach`), `canManage`, `canManageSetup` (`server/peer-roster.ts:82-89`)
+  and, for a change with no card, `setupChangeCovered` (`:91-97`).
+- **P142 (`approval-cards.md`).** A team set-up that changes or deletes a
+  bot that is not covered now shows its card at Full access too
+  (`server/team-setup-requests.ts:301-312`).
+- **Cites that moved.** P822 cites `server/index.ts:9063-9070`, which is
+  `:9052-9059` at `fa1a92378`. `server/peer-roster.ts` moves by +8 after
+  line 90 (for example `:126` → `:134`). `server/team-setup-requests.ts:202-203`
+  and `:229-230` do not move.

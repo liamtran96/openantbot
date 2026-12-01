@@ -88,6 +88,82 @@ Terms used in this file:
   name, or a teammate on a shared workspace (Team Cloud).
 - **Chip**: the coloured span that the window draws over a tag.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Each line number in this section is at `fa1a92378` (2026-11-30). This file
+was read before at `96ff84455`. The commits from `96ff84455` to `238f2c67e`
+(v0.1.187) are not read yet. v0.1.188 has no tag and no release, so the
+Tag of each row is "after v0.1.187". The rows give the net change of
+`git diff 238f2c67e fa1a92378`. Four commits change this feature. The main
+commit is `158da34ee` (#7861): a room line can tag a department.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| New shared file for the department tag. The unnamed department is "General". A department is taggable when it has a visible member. A department whose name is the name of a visible member (any case) has no tag. A department of only hidden bots has no tag | `158da34ee` | after v0.1.187 | `shared/department-mention.ts:1-2`, `:8`, `:12-25`; tests `shared/department-mention.test.ts:13-25`, `:30` | 3.1, 3.2 |
+| `@<department>` reaches each member of the department, once each, in member order. The longest known name (a department or a bot) wins, so "@Design Lead" is the bot, not the Design department. "@Designers" is no tag. The boundary and the end rule are the shared ones | `158da34ee` | after v0.1.187 | `shared/department-mention.ts:27-45`; tests `shared/department-mention.test.ts:27-43` | 3.2 |
+| Who answers a room line: `@everyone` (or `@all`) first, then the named bots with no ambiguous name, then the members of each tagged department. The list has no repeats, and the named bots come first. A department tag counts as a tag, so the lead and the decision model do not answer | `158da34ee` | after v0.1.187 | `server/store.ts:217-239`, `:224-228`; `server/index.ts:10667`, `:10686` (partial read); tests `server/comms.test.ts:79-91` | 3.7, 3.8 |
+| The window's copy of the rule has the same change | `158da34ee` | after v0.1.187 | `src/lib/group-routing.ts:59-75`; test `src/lib/group-routing.test.ts:53-62` | 3.1, 5.5 |
+| The @ list of a room has a row for each department, after `everyone` and before the members. The rows come only when the room has two or more departments. Kind label "Department", description "{count} bots in this department". A department row stores no pick | `158da34ee` | after v0.1.187 | `src/lib/mentions.ts:35-40`; `src/components/Composer.tsx:360`; `src/components/MentionMenu.tsx:47`, `:77`; `src/locales/en.json:3206-3208`; `src/lib/mention-picks.ts:12-13`; test `src/lib/mentions.test.ts:48-56` | 3.5, 5.1 |
+| A department name is drawn as a chip with no colour, in the message box and in room messages, not in a one-to-one chat | `158da34ee` | after v0.1.187 | `src/components/Composer.tsx:830`; `src/components/RoomTextMessage.tsx:113`; `src/lib/mentions.ts:90` | 5.2, 5.3 |
+| New shared file for `@everyone` and `@all`. `EVERYONE_TAGS = ["everyone", "all"]`. The case match is `toLowerCase`. A bot or department whose name is the tag, or a longer name that starts with it ("All Hands"), takes the tag | `24fe68460` | after v0.1.187 | `shared/everyone-mention.ts:1`, `:4`, `:6-15`, `:17-22`; tests `shared/everyone-mention.test.ts:5-31` | 3.2, 3.8, 3.17 |
+| The server, the window copy and the chips read `@all` as `@everyone`. The server and the window copy give way to the names of visible members and departments | `24fe68460` | after v0.1.187 | `server/store.ts:224`; `src/lib/group-routing.ts:66`; `src/lib/mentions.ts:80`; tests `server/comms.test.ts:99-105`, `src/lib/group-routing.test.ts:82-88`, `src/lib/mentions.test.ts:62-65` | 3.2, 3.8, 5.3 |
+| On the team map `@all` is a second `@everyone` tag. So it goes to the Chief alone. A bot named "All" takes it | `24fe68460` | after v0.1.187 | `src/lib/map-composer.ts:38`, `:62-76`; test `src/lib/map-composer.test.ts:34-39` | 3.8, 5.6 |
+| A teammate's name that starts with "all" ("All Hands") keeps its person chip. Before, the chip check passed only bot names | `a6d353f66` | after v0.1.187 | `src/lib/mentions.ts:80`; test `src/lib/mentions.test.ts:124-129` | 5.3 |
+| The viewer's own profile name that starts with "all" keeps its "you" chip | `44dcad9ed` | after v0.1.187 | `src/lib/mentions.ts:80`; test `src/lib/mentions.test.ts:130-134` | 5.3 |
+
+The merge `b2016eced` (#7861) brings `158da34ee`. The merge `67ab5d09c`
+changes no line of `src/components/Composer.tsx` that this section cites.
+No commit of the range changes `docs/verification/mentions.md`.
+
+**What did not change, and now differs from the new rule.**
+
+1. **Holds read only bot names.** The intake gives holds the bots that the
+   line names by name (`server/index.ts:4255`), not the members of a tagged
+   department. So "stop @Research" holds nobody. Then `roomResponders`
+   routes the line to each member of Research (`server/store.ts:227`), and
+   each one starts a turn with the text "stop @Research". No check at the
+   room intake drops a line that is only a stop
+   (`server/routes/channels.ts:508`; `server/index.ts:10666-10671`). The
+   typed stop of `server/host/person-stop.ts:69-71` runs only on the send
+   to one bot (`server/index.ts:7094`, `:7149`). This is inferred from the
+   code. No test covers it.
+2. **A held member of a tagged department is skipped.** A department tag
+   does not release it, and the round writes the held note
+   (`server/index.ts:10668-10671`).
+3. **Holds keep their own `@everyone` and `@all` check.** It uses
+   `toLocaleLowerCase` and gives way to no name
+   (`server/room-holds.ts:71-83`). For it, `holdAll` holds every member
+   (`:116-119`). So "stop @All Hands" holds every member, but the routing
+   reads the bot "All Hands" (`server/comms.test.ts:103-104`).
+4. **The server does not give way to person names.** The chip check gives
+   way to a teammate and to the viewer (`src/lib/mentions.ts:80`). The
+   server check uses only the names of members and departments
+   (`server/store.ts:224`). The room path does not remove person tags.
+   Only the one-to-one path calls `withoutPersonTags`
+   (`server/index.ts:8137`). So on a Team Cloud with a teammate "All
+   Hands", "@All Hands please" shows a person chip, and every bot of the
+   room answers. The window copy agrees with the server
+   (`src/lib/group-routing.ts:66`). This is inferred from the code.
+5. **One department: no row and no chip, but a route.** `departmentChoices`
+   gives nothing for a room with one department (`src/lib/mentions.ts:39`).
+   `departmentMentions` has no such limit
+   (`shared/department-mention.ts:29-31`). So in a room where each bot has
+   no department, "@General" reaches each member, with no chip. This is
+   inferred from the code. A test shows the route of "@General" in a room
+   of three departments (`server/comms.test.ts:89`).
+6. **"General" is English.** The tag of the unnamed department is always
+   "General" (`shared/department-mention.ts:8`). The German window calls
+   that department "Allgemein" (`src/locales/de.json:3306`). "@Allgemein"
+   reaches nobody.
+7. **Hops.** A bot reply with `@all` or a department tag now wakes members
+   (`server/index.ts:10370`). A member that spoke earlier in the round
+   wakes again only for its own name (`:10368-10373`). So for it a
+   department tag acts like `@everyone`.
+8. **The goal lead.** In a goal, the first bot that the line tags is the
+   lead (`server/index.ts:10673`). With `@all` or a department tag, that is
+   the first member of the list.
+9. **The @ list has no `all` row.** Only `everyone` (`src/components/Composer.tsx:360`).
+
 ## 2. Files read completely
 
 Five readers read the files, one for each group. Each wrote its report to
@@ -261,16 +337,21 @@ The lead read these lines at `96ff84455`. Each claim holds.
    read the raw text). The person parse and
    `@devs` mask fences and code spans (`shared/person-mention.ts:68-87`). The
    picker also treats an indented line as code (`shared/skill-command.ts:70-82`).
-8. **Two lower-case functions.** The `@everyone` check uses
-   `toLocaleLowerCase` (`server/store.ts:229`). The bot match uses
-   `toLowerCase` (`room-mentions.ts:30`).
+8. **Two lower-case functions.** The `@everyone` check of the routing now
+   uses `toLowerCase`, as the bot match does (`shared/everyone-mention.ts:7`;
+   `room-mentions.ts:30`). Only the holds keep `toLocaleLowerCase`
+   (`server/room-holds.ts:78`) (changed after v0.1.187).
 
-`@everyone` has its own check in each place that reads it. The rule is the
-same: a boundary before `@`, the 8 letters "everyone" in any case, and no
-continuation after them (`server/store.ts:224-234`,
-`src/lib/group-routing.ts:65-75`, `src/lib/mentions.ts:71-72`).
+The server, the window copy of the room rule and the chips read
+`@everyone` and `@all` with one shared file (`shared/everyone-mention.ts:1`;
+`server/store.ts:224`; `src/lib/group-routing.ts:66`;
+`src/lib/mentions.ts:80`). The rule: a boundary before `@`, "everyone" or
+"all" in any case, and no continuation after it. A bot or department with
+that name, or with a longer name that starts with it, takes the tag
+(`shared/everyone-mention.ts:11-15`). The holds keep their own check
+(`server/room-holds.ts:71-83`) (changed after v0.1.187).
 `@everyone調査`, `user@everyone` and `/@everyone` are not `@everyone`
-(`server/comms.test.ts:64-98`).
+(`server/comms.test.ts:107-113`).
 
 ### 3.3 Bots with the same name
 
@@ -348,8 +429,11 @@ name (`room-mentions.ts:33`). Nothing makes a bot name unique (section 3.17).
    code, or the query has more than 24 characters, another `@` or a new line
    (`src/lib/mentions.ts:17-25`; `src/lib/mentions.test.ts:27-31`).
 2. **The rows** (`src/components/Composer.tsx:345-356`):
-   - In a room: `everyone` first, but not in a bot-to-bot channel. Then each
-     member in room order. Hidden members are not removed (`:350`).
+   - In a room: `everyone` first, but not in a bot-to-bot channel. Then a
+     row for each department, when the room has two or more departments
+     (`src/components/Composer.tsx:360`; `src/lib/mentions.ts:35-40`)
+     (changed after v0.1.187). Then each member in room order. Hidden
+     members are not removed (`src/components/Composer.tsx:361`).
    - In a one-to-one chat: every other bot that is not hidden and not hidden
      from the sidebar (`:353`).
    - Then the teammates (people), then `@devs`.
@@ -411,10 +495,13 @@ mention parts:
 1. **Pointed pages first.** When the person pointed at parts of a member's
    page, the page's bot answers, then the bots that the text names
    (`server/room-pointed.ts:43-47`).
-2. **`@everyone`** anywhere in the line: every member that is not hidden, in
-   member order (`server/store.ts:224-234`).
+2. **`@everyone`** or **`@all`** anywhere in the line: every member that is
+   not hidden, in member order (`server/store.ts:224`) (changed after
+   v0.1.187).
 3. **Named bots**, after the picks resolve ties, in the order of the text.
-   An ambiguous name is dropped (`:235-237`).
+   An ambiguous name is dropped (`server/store.ts:225-226`). Then the members of each
+   tagged department, with no repeats (`server/store.ts:227`) (changed
+   after v0.1.187).
 4. **Auto room and a quote.** In an Auto room, a reply to a bot's message
    makes that bot the lead (`server/index.ts:10616`). In other rooms a
    quote does not choose (correction above).
@@ -450,16 +537,23 @@ follow the member list. With named bots they follow the text
 
 | Place | What `@everyone` does | Lines |
 |---|---|---|
-| A person's room line | Every member that is not hidden answers. It wins over tags and over an ambiguous name | `server/store.ts:224-234`; `src/lib/group-routing.test.ts:92` |
+| A person's room line | Every member that is not hidden answers. It wins over tags and over an ambiguous name. `@all` does the same (changed after v0.1.187) | `server/store.ts:224`; `src/lib/group-routing.test.ts:111`; `server/comms.test.ts:99-105` |
 | A bot's reply in a room | Wakes only the members that did not speak yet in the round | `server/index.ts:10384-10388`; `server/room-roots.e2e.test.ts:608-625` |
 | A one-to-one chat | Not a tag. The picker has no `everyone` row. No chip | `src/components/Composer.tsx:349`; `docs/verification/mentions.md:25`, `:161-165` |
 | A bot-to-bot channel | Not offered. The responder is always `mentions` | `server/store.ts:195` |
 | The decision model | Its answer `__everyone__` at 0.6 or more makes every member answer | `server/decider/room-routing.ts:7`, `:98`; `server/index.ts:10779` |
-| The team map | Goes to the Chief alone. The Chief decides who it concerns. A pure stop line goes to every tagged bot | `src/lib/map-composer.ts:64-75`; `server/chief-of-staff.ts:26-28` |
+| The team map | Goes to the Chief alone. The Chief decides who it concerns. A pure stop line goes to every tagged bot. `@all` does the same (changed after v0.1.187) | `src/lib/map-composer.ts:38`, `:62-76`; `server/chief-of-staff.ts:26-28` |
 | Voice in a room call | "Everyone, …" becomes `@everyone …` | `src/lib/group-call.ts:24-28` |
 | Holds | `@everyone` and `@all` hold or release every member | `server/room-holds.ts:71-84`, `:103-113` |
 
-`@all` works only for holds. Routing does not read it (`server/store.ts:224-234`).
+`@all` is a second form of `@everyone` in a person's room line, in a bot's
+reply, on the team map and in the holds (`shared/everyone-mention.ts:4`;
+`server/store.ts:224`; `server/index.ts:10370`;
+`src/lib/map-composer.ts:38`; `server/room-holds.ts:71-83`). In a
+bot-to-bot channel a typed `@all` also routes, because the channel reads
+the line with `roomResponders` and the kind `mentions`. Voice does not
+make `@all`, and the decision model does not answer it. The @ list has no
+`all` row (`src/components/Composer.tsx:360`) (changed after v0.1.187).
 
 ### 3.9 Mentions in a bot's reply: hops (`server/index.ts:10356-10412`)
 
@@ -668,8 +762,11 @@ All of these come from stored records, not from model output. The hop brief
 2. The profile patch needs a name that is not empty, has one line and has at
    most 100 characters (`server/bot-profile.ts:42-47`).
 3. No rule makes a name unique, and no name is reserved. So:
-   - A bot named "everyone" can never be reached in a room, because the
-     `@everyone` check comes first (`server/store.ts:224-234`).
+   - A bot named "everyone" or "all" takes that tag in its room. Then
+     `@everyone` (or `@all`) reaches only that bot, and no tag reaches every
+     member (`shared/everyone-mention.ts:14`;
+     `shared/everyone-mention.test.ts:18-23`) (changed after v0.1.187).
+     A department with that name does the same.
    - A bot named "you" loses each tie to the owner
      (`shared/person-mention.ts:18-24`).
    - A bot named "devs" takes the bug-report tag (`shared/devs-mention.ts:18-24`).
@@ -744,7 +841,7 @@ changes the answer (`docs/verification/mentions.md:190-191`).
   | Bot | its avatar, animated only when highlighted | "Agent" | its title, or "Chief of Staff" for an untitled Chief |
   | `everyone` | the people icon | "Group chat" | "1 bot in this chat", "{count} bots in this chat" (hidden members not counted) |
   | Person | the face of the person | "Person" | none |
-  | Department (map only) | the people icon | "Department" | "{count} bots in this department" |
+  | Department (the map, and a room with two or more departments, changed after v0.1.187) | the people icon | "Department" | "{count} bots in this department" |
   | `everyone` on the team map | the people icon | "Group chat" | "The only bot here", "All {count} bots" |
   | `@devs` | a bug icon | "Developers" | "Report a bug to <product>" |
 
@@ -797,7 +894,8 @@ changes the answer (`docs/verification/mentions.md:190-191`).
   does not change it (`src/lib/mentions.ts:60-70`).
 - A renamed, deleted or hidden bot shows as plain text in old lines
   (`src/components/MentionText.test.ts:26-30`; `docs/verification/mentions.md:190-191`).
-- `@everyone` is drawn only in rooms (`src/lib/mentions.ts:71`).
+- `@everyone` and `@all` are drawn only in rooms (`src/lib/mentions.ts:80`).
+  A department name is drawn too, with no colour (changed after v0.1.187).
 
 ### 5.4 Colours (`src/styles.css:19-42`, `src/lib/mascot.ts:51-64`)
 
@@ -968,8 +1066,9 @@ raise each improvement").
    the harm is small there. We can refuse a pick that is not a bot the sender
    can reach, with a typed refusal. **Reason:** the problem "an access right
    in the wrong place". The check is at one place, not in each caller.
-4. **Refuse reserved bot names.** A bot named "everyone" can never be
-   reached in a room, "you" loses each tie, and "devs" takes the bug tag
+4. **Refuse reserved bot names.** A bot named "everyone" or "all" takes
+   that tag, so the room loses its tag for every member (changed after
+   v0.1.187). "you" loses each tie, and "devs" takes the bug tag
    (section 3.17). We can refuse `everyone`, `all` and `you` as bot names at
    create and rename. **Reason:** a wrong state that the code then refuses,
    and less special code in the parse.
@@ -992,8 +1091,10 @@ raise each improvement").
    shared file to stop.
 7. **One rule for code and for case.** The bot parse reads tags in code. The
    person parse and the picker do not. The picker also treats indented lines
-   as code (section 3.2, item 7). `@everyone` uses `toLocaleLowerCase`, the
-   rest uses `toLowerCase` (`server/store.ts:229`, `shared/room-mentions.ts:30`).
+   as code (section 3.2, item 7). The holds' `@everyone` check uses
+   `toLocaleLowerCase`, the rest uses `toLowerCase`
+   (`server/room-holds.ts:78`, `shared/everyone-mention.ts:7`,
+   `shared/room-mentions.ts:30`) (changed after v0.1.187).
    In Rust, `str::to_lowercase` does not depend on a locale. **Reason:**
    less code, and a tag in a code sample does not start a turn.
 8. **Never skip a mentioned bot with no way back.** A bot that is busy at
@@ -1082,8 +1183,9 @@ same `dir` and `unicode-bidi: plaintext`.
   (`src/lib/mention-picks.ts:5-6`). Nobody ran it.
 - That the remark plugin never sees code text. The plugin skips the code
   nodes (`src/lib/mentions.ts:103`). The remark parse was not read.
-- The effect of `toLocaleLowerCase` on `@everyone` under a Turkish locale
-  (`server/store.ts:229`).
+- The effect of `toLocaleLowerCase` on `@everyone` under a Turkish locale.
+  After v0.1.187 only the holds use it (`server/room-holds.ts:78`)
+  (changed after v0.1.187).
 - A bot name that has `@` in it: the scan goes on from the next character
   (`shared/room-mentions.ts:28`).
 - Whether every way to make a bot goes through the name rules of the

@@ -13,8 +13,8 @@ subagents read nine groups of files. The main session checked 14 key claims
 against the code (section 9 lists what is not checked).
 
 Updated on 2026-11-29 to commit `238f2c67e` (2026-11-29, the version commit
-of v0.1.187). v0.1.187 has no tag and no release. The newest release is
-v0.1.186 (tag `70eb44c1a`). This file had no update to v0.1.186, so the
+of v0.1.187). The same day, `238f2c67e` became the tag of the release
+v0.1.187 (changed after v0.1.187). This file had no update to v0.1.186, so the
 section "Changes up to `238f2c67e` (v0.1.187)" lists the changes of this
 feature from `eee23ebbe` to `238f2c67e`. This file is correct for those
 changes at `238f2c67e`. The other parts were read at `eee23ebbe`, and their
@@ -23,6 +23,10 @@ corrected older fact has the mark "(changed in v0.1.187)", after the
 commits that changed it. The mark means that this update found the change. The "Tag" column of the new
 section gives the release of each commit. One subagent read the diffs of
 the range and the changed files, and checked the key lines against the code.
+
+The changes from `238f2c67e` to `fa1a92378` (2026-11-30, upstream main) are
+in "Changes up to `fa1a92378` (after v0.1.187)". A fact that they changed
+has the mark "(changed after v0.1.187)".
 
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
@@ -111,7 +115,8 @@ This file had no update to v0.1.186, so this section starts at `eee23ebbe`.
 It lists the changes of this feature from `eee23ebbe` to `238f2c67e`. Each
 line number in this section is at `238f2c67e`. "Tag" is the first release
 tag that contains the commit (`git tag --contains`). "after v0.1.186" means
-that no release has the commit yet: v0.1.187 has no tag.
+that the commit is in v0.1.187: its tag came later the same day (changed
+after v0.1.187).
 
 **The tool list at `238f2c67e`.** Five tools are new and no tool was
 removed. The catalog has 83 tools: 76 in the goldens, plus
@@ -220,13 +225,58 @@ But two texts still tell the model to take the id "from list_bots":
 `CHIEF_PROFILE_TARGET` (`agents-catalog.ts:119`) in the description of
 `propose_profile` (`:665`), and `changes[].bot_id` of `skill_manage`
 (`:778`). Only `list_team_setup` shows such a bot
-(`server/routes/internal-chief-team.ts:50`). The text of
+(`server/routes/internal-chief-team.ts:50`). At `fa1a92378` it shows only
+the id, the department and `restricted: true` when some people who see the
+Chief cannot see the bot (`server/routes/internal-chief-team.ts:51-53`)
+(changed after v0.1.187). The text of
 `reset_cloud_computer` also says "from list_bots" (`:231`, `:237`), and
 there it is correct: its route still uses `canManage`
 (`server/index.ts:9443`). Also, the comment on
 `CatalogProfile.board` still says "A Team Cloud with its board on"
 (`agents-catalog-profile.ts:27`), but the board has had no switch since
 `c01144826` (`server/index.ts:1804`).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Each line number in this section is at `fa1a92378` (2026-11-30, upstream
+main). This file was read before at `238f2c67e` (the tag v0.1.187). The
+next version, v0.1.188, has no tag and no release. So the Tag column says
+"after v0.1.187" for each row.
+
+**The tool list at `fa1a92378`.** No tool is new and no tool is removed. The
+catalog still has 83 tools, and the goldens still have 33 profiles. The
+fullest golden profile is still `skills+shared+voice+x+team+images+hosting`,
+with 70 tools and 76,824 bytes. Only the two profiles with the board change
+(`server/drivers/agents-catalog-goldens/profiles.json:1908-1909`,
+`:1983-1984`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| `board_update` takes a sixth move, `resume`: the bot that holds an item withdraws its own question and keeps the item. `release` from a question is also open to the holder now. The description adds "resume a question you no longer need". The route answers "Your question is withdrawn and the item is yours again. Carry on and settle it." | `8b5e98b60` | after v0.1.187 | `server/drivers/agents-board-tools.ts:61`, `:67`; `server/routes/board-tools.ts:223`, `:231`; `server/board/state.ts:126-127` | 3.3 (the board row of the v0.1.187 table) |
+| The two board profiles grow by 48 bytes each: 74,945 → 74,993 and 59,430 → 59,478. The change is 39 bytes of description and 9 bytes for `,"resume"` in the enum. The two goldens commits only apply this change again after two merges of main | `8b5e98b60`; `49e2e90b2`, `75743e657` | after v0.1.187 | `server/drivers/agents-catalog-goldens/profiles.json:1908-1909`, `:1983-1984` | 3.12 |
+| `list_team_setup` lists a bot that some people who see the Chief cannot see as `{ id, section, chiefOfStaff, restricted: true }`, with no name, title or model. The `scope` text of the answer says that a change to such a bot "always waits for the person's approval". The tool description does not change | `e8925985e` | after v0.1.187 | `server/routes/internal-chief-team.ts:51-53`, `:56`; `server/drivers/agents-call.ts:498-499`; `server/drivers/agents-catalog.ts:381-383` | 3.5, and the text "Two texts that send a Chief to the wrong list" |
+| For such a bot, `propose_profile`, the default-model proposal, `skill_manage` with `teammates`, `propose_team_setup` (an `update`) and `propose_bot_deletion` give a pending card, also at Full access. Before, they applied at once when `appliesDirectly` allowed it | `e8925985e` | after v0.1.187 | `server/peer-roster.ts:91-97`; `server/index.ts:9059`, `:9072`, `:9078`; `server/team-setup-requests.ts:298-312`; `server/host/teammate-skills-host.ts:151-152` | 3.5 |
+
+No other commit of this group changes this file. The details of the board
+move are in [`team-board.md`](team-board.md), and the rule of the Chief is
+in [`team-structure.md`](team-structure.md).
+
+**What the model reads.** The words of the tools do not say which bot is
+restricted or why. The model learns it only from the answer of
+`list_team_setup`: the entry has `restricted: true`, and the `scope` text
+explains it. A restricted entry has no `modelSelection`, so a Chief that
+proposes a new default model for it does not see the old one. The texts of
+`CHIEF_PROFILE_TARGET` and `skill_manage` still tell the model to take the
+id "from list_bots", which does not list such a bot (see "Two texts that
+send a Chief to the wrong list").
+
+**Lines that moved.** `server/peer-roster.ts` moves by +8 after line 90
+(`:248` → `:256`, `:291` → `:299`, `:297` → `:305`, `:326-327` →
+`:334-335`, `:384` → `:392`, `:401` → `:409`). `server/index.ts` moves by
+−11 between lines 7035 and 15022 (`:9063-9068` → `:9052-9057`, `:9085` →
+`:9074`, `:9091` → `:9080`, `:9443` → `:9432`, `:11151` → `:11140`,
+`:12725` → `:12714`, `:13011` → `:13000`). `:1804` does not move.
+`server/routes/internal-chief-team.ts:50` keeps its number.
 
 ## 2. Files read completely
 
@@ -1636,3 +1686,6 @@ Added by the update to v0.1.187 (`238f2c67e`):
   file lists were read.
 - The tests `turn-call-signals.test.ts`, `mcp-remote-proxy.test.ts` and
   `connector-proxy.test.ts` were found by a search, not read.
+- After v0.1.187 (`fa1a92378`): the goldens were not made again. The 48
+  bytes were computed from the text of the change (39 + 9) and agree with
+  `profiles.json`. The tests of the reference were not run.

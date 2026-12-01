@@ -21,10 +21,15 @@ their line numbers can be old.
 
 **Update of 2026-11-29.** This file is correct for the changes in the
 section "Changes up to `238f2c67e` (v0.1.187)" at commit `238f2c67e`
-(2026-11-29), the version commit of v0.1.187. v0.1.187 has no tag and no
-release, and the newest release is v0.1.186. The citations in that section
+(2026-11-29), the version commit of v0.1.187. It is also the tag of the
+release v0.1.187, published the same day (changed after v0.1.187). The citations in that section
 and in each statement marked "(changed in v0.1.187)" are at `238f2c67e`.
 The citations of the update of 2026-11-28 stay at `e1cc6a290`.
+
+**Update of 2026-11-30.** The section "Changes up to `fa1a92378` (after
+v0.1.187)" and each statement marked "(changed after v0.1.187)" are at
+commit `fa1a92378` (2026-11-30). v0.1.187 is the tag `238f2c67e`. The
+commits of that section are in no release yet.
 
 ## 1. In short
 
@@ -301,6 +306,90 @@ passed." Whether the wake of a sender with the results of its teammates
 takes this path was not verified. This file does not describe compaction. The full account is in the
 research of context and automations.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+One reader read the commits of this group from `238f2c67e` (the tag
+v0.1.187) to `fa1a92378` (2026-11-30). Paths are in the reference project,
+and the line numbers in this section are at `fa1a92378`. No release has
+these commits yet, so the Tag column says "after v0.1.187". The reader read
+the net change with `git diff 238f2c67e fa1a92378`, and read
+`server/index.ts` only in the changed ranges. This file was read before at
+`238f2c67e` (the tag v0.1.187), so no commit before it is open.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The speaker entries of a room move to a new module, `server/host/room-speaker.ts`. `groupThreadIsWorking` and `activeGroupSpeaker` call it, with the same rules as before: a thread works while it has a speaker or a queued operation that is not cancelled, and the speaker of the room is the speaker of its main thread, else of one of its room threads | `b239a0fc6` | after v0.1.187 | `server/host/room-speaker.ts:2-7`, `:70-87`; `server/index.ts:22`, `:3476-3488` | 3.4, 4.5 |
+| A sweep drops a speaker entry that no live turn holds. It keeps the entry while the thread has an engine process, a live turn, a settling turn or a queued operation, while the bot is busy, or for 10 s after the claim. Else it removes the entry, marks the thread unread, sets `busyBotId` to the speaker that is left (or none), and writes a warning to the log | `b239a0fc6` | after v0.1.187 | `server/host/room-speaker.ts:10`, `:27-38`, `:89-103`; `server/index.ts:3477-3486`; test `server/host/room-speaker.test.ts:24-52`, `:97-115` | 3.4, 3.5, 4.5, 8 (point 7), 8.1 |
+| The sweep runs before each drain of the queued sends, and each 15 s. When it drops an entry, it also drains the queued room messages, so a freed room starts its next message | `b239a0fc6`, `a5e917ba1` | after v0.1.187 | `server/index.ts:7020`, `:15009`, `:10826-10828` | 3.5, 8.1 |
+| The order of responders of a room line: `@everyone` or `@all` (unless a member or a department has that name), then the named bots, then the members of each tagged department, with no repeats. A department tag counts as a tag, so the lead and the decision model do not answer | `158da34ee`, `24fe68460` | after v0.1.187 | `server/store.ts:217-239`, `:224-228`; `server/index.ts:10667`, `:10686` | 3.3 |
+| A bot reply with `@all` or a department tag wakes members in a hop. A member that spoke earlier wakes again only for its own name | `158da34ee`, `24fe68460` | after v0.1.187 | `server/index.ts:10368-10373` | 3.3 |
+| The holds did not change. They read only bot names and keep their own `@everyone`/`@all` check. So "stop @Research" holds no bot. It is an inference that the line then starts a turn for each member of Research. "stop @All Hands" holds every member | none | after v0.1.187 | `server/index.ts:4255`; `server/room-holds.ts:71-83`, `:116-119` | 3.6 |
+| A Chief's change of setup to a bot that some people who see the Chief cannot see waits on the card, also at Full access. `list_team_setup` does not show the name, title and model of that bot | `e8925985e` | after v0.1.187 | `server/peer-roster.ts:91-97`; `server/index.ts:9059`; `server/routes/internal-chief-team.ts:51-53` | 3.19 |
+
+The reader of the mentions found rows 4 to 6, and the reader of the team
+structure found row 7. The facts are in [`mentions.md`](mentions.md) and
+[`team-structure.md`](team-structure.md), sections "Changes up to
+`fa1a92378`". P941 of [`../../plan/mentions.md`](../../plan/mentions.md)
+proposes that the holds read the same tags as the route.
+
+`49b9ec2b5` (the "Connected apps" part of the system prompt of a room
+member turn) changes no fact of this file. The research of connected apps
+has it ([`connected-apps.md`](connected-apps.md), section "Changes up to
+`fa1a92378`").
+
+### The stale speaker
+
+The commit text of `b239a0fc6` gives the problem: "When a turn ends on a
+path that never clears it, groupThreadIsWorking keeps the room busy
+forever, so every queued room node waits behind a turn that is gone." It
+does not name the path.
+
+1. The claim of a member turn sets the entry with `since: Date.now()`
+   (`server/index.ts:9762-9763`). This is the only place that sets an
+   entry, so each entry has `since`. The rule "no `since`: keep"
+   (`server/host/room-speaker.ts:31`) then never applies. This is an
+   inference from the one set site.
+2. `forgetStaleSpeakers` reads each entry (`:29-36`). It keeps the entry
+   when one of these holds it (`:30-31`):
+   1. An engine process of the thread (`runningTurnEngines`).
+   2. A live turn (`liveTurns.running`).
+   3. A turn that ended and still settles (`settlingTurns`).
+   4. A queued operation of the room on that thread that is not cancelled.
+   5. The bot is busy (`store.bot(botId)?.busy`), in any of its
+      conversations.
+   6. Less than `ROOM_SPEAKER_GRACE_MS`, 10 s, since the claim (`:10`).
+      The comment says: "Long enough for setup to reach the engine, short
+      enough that a dead turn does not strand the room."
+3. Else the sweep removes the entry, then calls `forget`
+   (`:33-35`). The server's `forget` marks the thread unread for the
+   speaker that is left, sets the room's stored `busyBotId` to that
+   speaker or to null, and logs "rooms: dropped a stale speaker (<name>) on
+   <thread>" (`server/index.ts:3481-3485`). It does not change the bot's
+   activity, the member lock or the hand-off row. The room shows no line.
+4. An entry on a thread that no room owns is removed with no `forget`
+   (`server/host/room-speaker.ts:99-102`; test
+   `server/host/room-speaker.test.ts:109-115`).
+5. The sweep runs at the start of each `drainQueuedSendsNow`. When it
+   dropped an entry, that drain also wakes the queue of room messages
+   (`server/index.ts:7020`). A timer runs it each 15 s and then wakes both
+   queues (`:15009`). The first version (`b239a0fc6`) woke only the queued
+   sends. `a5e917ba1`, one day later, added the room messages: "a freed
+   room may also hold channel messages".
+6. The live-turn check reads the speaker map itself for a room thread.
+   `LiveTurns.running` gives a turn id only when the thread is busy
+   (`server/live-turns.ts:26-28`), and for a thread with no owner bot,
+   busy is `groupSpeakers.has(threadId)` (`server/index.ts:4892`). So an
+   entry whose turn sent `turn.started` and never sent its
+   `turn.completed` keeps itself. The sweep frees an entry whose turn never
+   started, or whose turn ended and left the entry. This is an inference
+   from the two lines. No test covers it.
+7. The older path of a stalled turn still drops a room speaker by itself
+   (`server/index.ts:4981-4987`).
+
+The tests of the module use fakes, not the server
+(`server/host/room-speaker.test.ts:24-115`). No end-to-end test of the
+commits makes a turn end with its entry left.
+
 ## 2. Files read completely
 
 Nine groups. The full lists with line counts are in the reports in
@@ -363,6 +452,11 @@ Two named starting files do not exist at `eee23ebbe`: `server/comms.ts`
   report.
 - `docs/approval-levels.md` 20-83, 140-300, 345-462.
   `docs/verification/chat-turns.md` 178-225.
+- The update of 2026-11-30, at `fa1a92378`: `server/host/room-speaker.ts`
+  (105 lines), `server/host/room-speaker.test.ts` (116) and
+  `server/live-turns.ts` (30) read completely. `server/index.ts` (15,200
+  lines) in ranges: 3462-3500, 4972-4992, 7005-7030, 9640-9682, 9755-9766,
+  9990-10046, 10810-10850, 15009.
 
 ### 2.3 Claims that the lead checked against the code
 
@@ -568,7 +662,12 @@ The room has three busy values. `busyBotId` is one for each room and is
 stored. `groupSpeakers` is one for each thread and is in memory.
 `groupTurnOperations` holds the rounds. `busyThreadIds` marks every thread
 of a room busy when `busyBotId` is set (`server/store.ts:1066-1068`). The
-stored value is reset at start (`server/store.ts:430-432`).
+stored value is reset at start (`server/store.ts:430-432`). Since
+`b239a0fc6`, a sweep removes a `groupSpeakers` entry that no engine, live
+turn, settling turn, queued operation or busy bot holds, 10 s after the
+claim, and sets `busyBotId` again from the speakers that are left
+(`server/host/room-speaker.ts:10`, `:30-35`; `server/index.ts:3481-3485`,
+`:15009` at `fa1a92378`) (changed after v0.1.187).
 
 ### 3.5 The queue of messages in a room
 
@@ -1204,7 +1303,12 @@ the choice between `notAsked` and "the requester decides".
   Chief is in charge of. The bot must not be hidden, not a person's own bot
   and not the Chief itself, and neither bot may be a Chief that a person
   owns on a Team Cloud. `list_team_setup` lists such bots
-  (`server/routes/internal-chief-team.ts:50`). Reach does not change: the
+  (`server/routes/internal-chief-team.ts:50`). When some people who see the
+  Chief cannot see the bot, the list gives only `{ id, section,
+  chiefOfStaff, restricted: true }`, and each change of setup to that bot
+  waits on the card (`server/routes/internal-chief-team.ts:51-53`,
+  `server/peer-roster.ts:91-97` at `fa1a92378`) (changed after v0.1.187).
+  Reach does not change: the
   Chief still cannot give work to that bot (`canReach`, `:134-136`)
   (changed in v0.1.187).
 - Onboarding allows only a bot whose engine has `capabilities.agentsMcp`
@@ -1790,6 +1894,10 @@ or a known problem of the reference.
    `busyBotId`, `groupSpeakers` and the bot-level slot
    (`server/index.ts:9542-9557` at `238f2c67e`, changed in v0.1.187; `server/store.ts:1066-1068`). See the threads
    proposal for the thread slot. Reason: "Busy" and races between bots.
+   Since `b239a0fc6` a fifth piece repairs them: a sweep each 15 s that
+   removes a speaker entry that nothing live holds
+   (`server/host/room-speaker.ts:27-38`, `server/index.ts:15009` at
+   `fa1a92378`) (changed after v0.1.187).
 8. **Never drop a message.** A round that finds a speaker still stopping
    posts a notice and drops the message (`server/index.ts:10751-10762` at `238f2c67e`, changed in v0.1.187).
    Queue it instead. Reason: work lost.
@@ -1838,7 +1946,7 @@ or a known problem of the reference.
 | A feature added, then removed or reversed | Yes. Three designs, 17 leftovers (section 3.25). Also the aside queue (`6f38b547e`) and the bot-to-bot dm channels | `server/index.ts:15080`, `server/host/leftover-peer-cards.ts:6` |
 | The same work delivered two times, or lost | Mostly fixed: dedup of identical calls, one report for each child, the result row check, one rerun. Still open: a peer steer has no key, an openai-chat aside is lost on failure, a round is dropped while a speaker stops, a crash after a steer leaves no row, queued room lines are at most once. **Repaired in v0.1.186:** "A Chief that retries its own failed request is woken with the result." Before, the retry was a turn in the teammate's thread, and the result never came back to the Chief. Now it is a new request from the Chief's turn | `server/runtime-coordinator.ts:280-283`, `server/index.ts:3907`, `:10758-10769`, `server/drivers/openai-chat.ts:903`; at `e1cc6a290`: `server/host/chief-notices.ts:147-161` |
 | "Busy" and races between bots | Fixed for crossed hand-offs (two bots) and the member lock. Open: four busy sources, no check of a three-bot cycle beyond the ancestor rule, the 1641 rule changed two times. Since `c47a9d772` (after the tag v0.1.186) the ancestor rule refuses only a reply of `resume`. Since v0.1.187 the crossed check refuses only when the waiting request is held in the conversation that asks now, or when the new request goes to the thread that the waiting request came from. A bot can ask back a bot that waits on it from another of its conversations (`server/runtime-coordinator.ts:779-791` at `238f2c67e`, changed in v0.1.187). **Repaired in v0.1.186:** "Retrying a busy teammate's thread now waits in that thread's queue instead of failing." Before, the route answered 409 and the Chief reported the hand-off as failed. Now an idle thread whose bot is busy elsewhere waits in the steer queue | `server/runtime-coordinator.ts:137-143`, `server/room-member-lock.ts`, `server/index.ts:3713-3721`; at `e1cc6a290`: `server/host/chief-notices.ts:167-173` |
-| A turn or a wait that does not end | The room timeout went through three fixes (v0.1.135, v0.1.136, v0.1.178). A wait on the person still holds the room clock. `away` work has no clock. A busy member is waited for 30 minutes | `server/room-turn-timeout.ts:149-165`, `server/coordinator.ts:170` |
+| A turn or a wait that does not end | The room timeout went through three fixes (v0.1.135, v0.1.136, v0.1.178). A wait on the person still holds the room clock. `away` work has no clock. A busy member is waited for 30 minutes. After v0.1.187 (`b239a0fc6`, `a5e917ba1`): a speaker entry that a turn left behind held the room busy for ever, and each queued room message waited. A sweep can now remove it after 10 s and wakes both queues. An entry that a live-turn record or the bot-level slot still holds stays (changed after v0.1.187) | `server/room-turn-timeout.ts:149-165`, `server/coordinator.ts:170`; at `fa1a92378`: `server/host/room-speaker.ts:10`, `:30-31`, `server/index.ts:7020`, `:15009` |
 | A secret or an access right in the wrong place | The Chief's level stays on the thread. The status row can carry result words. The UI trusts a text note. The engine cap is by name | `server/host/delegated-level.ts:64`, `server/host/handoff-status.ts:50-53`, `src/lib/peer-message.ts:26-39` |
 | State lost at a restart or a crash | The stop memory, refused routine hand-offs, room levels, the post budget and the question chips are in memory | section 4.5 |
 | Tests that fail by chance | Comments admit races. Some tests sleep 2 to 11 s to prove nothing happens | `server/long-running-chief.e2e.test.ts:275` |
@@ -1852,6 +1960,24 @@ the typed stop of a bot's own chat, and no caller in a room was found
 
 ## 9. Not verified
 
+- The update of 2026-11-30 (`fa1a92378`):
+  - which path ends a room turn and leaves its speaker entry. The commit
+    text of `b239a0fc6` does not name one.
+  - whether a room thread has no owner bot in `store.botByThread`. The
+    statement that a speaker whose `turn.completed` never comes keeps
+    itself alive depends on it (`server/index.ts:4892`,
+    `server/live-turns.ts:26-28`).
+  - what happens to the bot's activity, the member lock and the hand-off
+    row of a dropped speaker. The `forget` of the server changes none of
+    them (`server/index.ts:3481-3485`). Another path that changes them
+    later was not looked for.
+  - that each entry has `since`. This is an inference from the one place
+    that sets an entry (`server/index.ts:9762-9763`).
+  - whether the path that leaves an entry also leaves the bot activity at
+    "working". The room claim sets it (`server/index.ts:9759`), and
+    `bot.busy` includes the bot-level slot, so the sweep then keeps the
+    entry (`server/host/room-speaker.ts:30`). This is an inference.
+  - No test of the reference was run.
 - The update of 2026-11-29: `server/index.ts` and
   `server/runtime-coordinator.ts` were read in ranges and through the diffs.
   These are not verified:
@@ -1862,6 +1988,16 @@ the typed stop of a bot's own chat, and no caller in a room was found
     profile service (`server/profile-requests.ts:279-284`) check only
     `canManageSetup`. No check of the person was found there. The answer of
     the person's card was not read.
+    After v0.1.187, `e8925985e` answers a part of this. A change of setup
+    to a bot waits on the card at every level when some people who see
+    the Chief cannot see the bot (`server/peer-roster.ts:91-97`;
+    `server/index.ts:9059`, `:9072`, `:9078` at `fa1a92378`). The rule
+    compares the audience of the Chief with the audience of the bot. It
+    does not read the person behind the turn. The answer of the card
+    checks only the edit level on the Chief
+    (`server/host/bot-access-gate.ts:95-99`, `:129-134`). See
+    [`team-structure.md`](team-structure.md), section "Changes up to
+    `fa1a92378`".
   - the other `server/index.ts` line numbers that this file cites at
     `eee23ebbe`. Only the citations at `e1cc6a290` were moved.
   - the citations at `eee23ebbe` into `server/peer-roster.ts` (8 lines

@@ -10,9 +10,12 @@ automations), not plan steps. The board has no step of
 13 (the assignment runtime) and step 14 (several bots). A port goes to
 `bot-core` (store, dispatcher) and `bot-engine` (the three tools).
 
-- **Reference commit:** two commits.
-  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, with no tag and
-    no release): the section "Changes up to `238f2c67e` (v0.1.187)" and each
+- **Reference commit:** three commits.
+  - `fa1a92378` (2026-11-30, upstream main, after v0.1.187): the section
+    "Changes up to `fa1a92378` (after v0.1.187)" and each statement marked
+    "(changed after v0.1.187)".
+  - `238f2c67e` (2026-11-29, the version commit of v0.1.187, and later the same
+    day its tag (changed after v0.1.187)): the section "Changes up to `238f2c67e` (v0.1.187)" and each
     statement marked "(changed in v0.1.187)". The main change, `c01144826`
     (2026-11-27), is in the release v0.1.186 (tag `70eb44c1a`). The update to
     v0.1.186 did not cover this file, so this update reads from `140172d88`.
@@ -120,7 +123,9 @@ The main facts:
 10. The three tools add 2,055 bytes to each turn of an engine that lists all
     tools. At `238f2c67e` they add 1,992 bytes, on each turn of a Team Cloud
     (`server/drivers/agents-catalog-goldens/profiles.json:1908-1909`)
-    (changed in v0.1.187). They are core tools: a person cannot turn them
+    (changed in v0.1.187). At `fa1a92378` they add 2,040 bytes, because
+    `board_update` has the move `resume` (`profiles.json:1908-1909`)
+    (changed after v0.1.187). They are core tools: a person cannot turn them
     off for one bot (`server/drivers/agents-tool-groups.ts:35`).
 
 What this file adds to earlier research:
@@ -300,6 +305,103 @@ line 108. `packages/phone-protocol/src/board.ts` has two new fields
 move by +8 (`:446-452` → `:454-460`). `server/board/state.ts`,
 `store.ts`, `dispatcher.ts`, `host.ts` and `server/routes/board.ts` keep
 their line numbers.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Each line number in this section is at `fa1a92378` (2026-11-30, upstream
+main). This file was read before at `238f2c67e` (the tag v0.1.187). The
+next version, v0.1.188, has no tag and no release. So the Tag column says
+"after v0.1.187" for each row.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The bot that holds an item can withdraw its own question. From `needs_person`, the holder may `resume` (back to `working`, and it keeps the item) or `release` (back to `ready`). Before, only the dispatcher could resume, and only a person or the dispatcher could release. Another bot still gets 409 `board_bad_move` | `8b5e98b60` | after v0.1.187 | `server/board/state.ts:126-127`, `:170-177`; tests `server/board/state.test.ts:39-40`, `:97-109` | 1, 3.3, 3.11 |
+| `board_update` takes the move `resume`. Its answer is "Your question is withdrawn and the item is yours again. Carry on and settle it." The two 400 texts list `resume` | `8b5e98b60` | after v0.1.187 | `server/routes/board-tools.ts:198`, `:223`, `:226`, `:231`; header comment `:6`, `:8` | 3.12 |
+| The description of `board_update` adds "resume a question you no longer need", and the `move` enum has six values. Each of the two board profiles grows by 48 bytes: 39 bytes of description and 9 bytes for `,"resume"`. The board part of a list is now 2,040 bytes (was 1,992) | `8b5e98b60`; goldens `49e2e90b2`, `75743e657` | after v0.1.187 | `server/drivers/agents-board-tools.ts:61`, `:67`; `server/drivers/agents-catalog-goldens/profiles.json:1908-1909`, `:1983-1984` | 1 (point 10), 3.17, 8 (point 14), 8.1 |
+| The reference document names the two new moves of the holder | `8b5e98b60` | after v0.1.187 | `docs/team-board.md:71-72`, `:74-75`, `:125-127` | 3.3, 3.12 |
+
+The commit `e8925985e` (a Chief's change to a bot that fewer people see)
+changes no fact of this file. It is in
+[`team-structure.md`](team-structure.md) and
+[`agent-tools.md`](agent-tools.md). The two goldens commits `49e2e90b2` and
+`75743e657` only follow `8b5e98b60` (see "The goldens" below).
+
+**Withdraw a question.** The commit message has only its title. The flow:
+
+1. The holder calls `board_update` with `move: "resume"` or
+   `move: "release"`. The item is `item` from the body, or the item of the
+   thread of the turn (`server/routes/board-tools.ts:191`). The item must be
+   in a room of the bot, else 404 (`:192-195`).
+2. The state machine checks the move (`server/board/state.ts:126-127`):
+   - `resume` needs `needs_person`, and the dispatcher or the holder.
+   - `release` from `needs_person` needs a person, the dispatcher or the
+     holder.
+   - The holder check uses only the bot id (`state.ts:111`).
+3. `resume` removes the question and the `later`. It keeps the holder and
+   sets `holder.since` to now (`state.ts:170-173`). `release` removes the
+   holder, the question and the `later` (`:174-177`). Neither move changes
+   `attempts`.
+4. Each board change runs `showWaiting`, so the thread loses its mark
+   "waiting on you" (`server/board/wiring.ts:90-97`).
+
+Edge cases:
+
+- **The question stays in the inbox.** The ask put the question in the
+  inbox of the person (`server/host/team-messages.ts:224`). The board code
+  does not change the inbox: in `server/board/` and
+  `server/routes/board-tools.ts` the word "inbox" is only in comments. An
+  answer from the inbox lands in the thread as a relay line and starts no
+  turn (`server/board/wiring.ts:103`). The board moves the item from that
+  line only while the item is `needs_person` (`:107-108`). So an answer
+  that comes after a withdrawal reaches the thread, but no turn and no move
+  follow. Whether the inbox closes the entry in another way is not
+  verified.
+- **A withdrawal from another thread.** The holder can name `item` in a
+  turn of another thread. Then the item is `working` and its own thread has
+  no turn. After the lease of 20,000 ms (`server/board/dispatcher.ts:14`),
+  `reconcile` counts the turn as lost. It releases the item, or fails it
+  after the last try (`dispatcher.ts:79-82`, `:104-111`). But the tool
+  told the bot "Carry on and settle it."
+- **No free check.** A holder `resume` does not check if the bot is free.
+  The bot can hold another active item already, the same as step 7 of
+  section 3.11.
+- **Old texts.** The brief and the wake line still name only done, failed,
+  ask, later and release (`src/locales/en.json:455`, `:457`). The answer to
+  `ask` still says "end your turn now" (`server/routes/board-tools.ts:206`).
+  So the model learns of `resume` only from the tool description.
+
+**The goldens.** At `238f2c67e` the two board profiles had 74,945 and
+59,430 bytes. At `fa1a92378` they have 74,993 and 59,478 bytes
+(`profiles.json:1909`, `:1984`). The profiles without the board do not
+change (72,953 and 57,438 bytes). So the board part is 2,040 bytes in both.
+The three commits each add 48 bytes to both profiles, on three different
+bases:
+
+| Commit | Team profile | Room profile |
+|---|---|---|
+| `8b5e98b60` (its parent is `e1cc6a290`) | 74,360 → 74,408 | 59,460 → 59,508 |
+| `49e2e90b2` (after the merge `df75d0dbe`) | 74,975 → 75,023 | 59,460 → 59,508 |
+| `75743e657` (after the merge `66311b4f5`) | 74,945 → 74,993 | 59,430 → 59,478 |
+
+The branch of these commits merged main two times. The bases moved because
+of commits of main that are already in v0.1.187, for example `49bf2560c`
+(the limits of a hand-off brief, −30 bytes in both profiles). No other
+commit from `238f2c67e` to `fa1a92378` changes `profiles.json`. So the net
+change is only the change of `board_update`. The pull request #7980
+(`839369a08`) brought the three commits to main after the tag.
+
+**Lines that moved.** `server/routes/board-tools.ts` moves by +1 after line
+222 and by +2 after line 228 (`:226` → `:227`, `:237` → `:239`, `:240` →
+`:242`). `docs/team-board.md` moves by +1 after line 70 and by +2 after
+line 125. `server/board/state.ts`, `wiring.ts`, `dispatcher.ts`, `host.ts`,
+`store.ts` and `server/routes/board.ts` keep their line numbers.
+`server/index.ts` moves by −11 between lines 7035 and 15022, because of
+other commits (`:11374` → `:11363`, `:9952` → `:9941`, `:9950-9951` →
+`:9939-9940`, `:11616` → `:11605`, `:9473` → `:9462`, `:10698-10715` →
+`:10687-10704`, `:9599` → `:9588`, `:10738` → `:10727`). `:1804` does not
+move. `src/locales/en.json` moves by +7 after line 10310, because of other
+commits (`:12238-12246` → `:12245-12253`). The `server.board.*` lines
+(`:454-460`) do not move.
 
 ## 2. Files read completely
 
@@ -592,9 +694,9 @@ now." (`state.ts:140`).
 | `ask` | `working` | `needs_person` | holder bot | Keeps the holder. Sets the question (1 to 2,000 characters). Clears later. | `:123`, `:150-156` |
 | `later` | `working` | `working` | holder bot | Needs a note and a time ahead. Refused at `laterCount` 20. `laterCount` + 1. | `:124`, `:157-165` |
 | `wake` | `working` with a later | `working` | dispatcher | Clears later. Holder time = now. No try counted. | `:125`, `:166-169` |
-| `resume` | `needs_person` | `working` | dispatcher | Clears question and later. Holder time = now. Can set a new later. | `:126`, `:170-173` |
+| `resume` | `needs_person` | `working` | dispatcher; at `fa1a92378` also the holder bot (changed after v0.1.187) | Clears question and later. Holder time = now. Can set a new later. | `:126`, `:170-173` |
 | `release` | `working` | `ready` | dispatcher, holder bot | Clears holder, question and later. Keeps `attempts` and `forBotId`. | `:127`, `:174-177` |
-| `release` | `needs_person` | `ready` | person, dispatcher | the same | `:127` |
+| `release` | `needs_person` | `ready` | person, dispatcher; at `fa1a92378` also the holder bot (changed after v0.1.187) | the same | `:127` |
 | `cancel` | each open state | `cancelled` | person, or the bot that made it | settles | `:128` |
 | `reopen` | each settled state | `waiting` or `ready` | person | Clears holder, question, result, later and `laterCount`. `attempts` = 0. | `:129`, `:178-181` |
 
@@ -899,7 +1001,9 @@ What the dispatcher does not know:
    holder when it is free.
 9. An item that waits on a person has no time limit. The state machine lets
    the dispatcher release it, but the dispatcher never does
-   (`state.ts:127`).
+   (`state.ts:127`). At `fa1a92378` the holder bot can withdraw the
+   question with `resume` or `release` (`state.ts:126-127`). Nothing else
+   ends the wait (changed after v0.1.187).
 
 Step 7 does not check `botFree` or `holdsActive`. The bot can then hold two
 active items. `dispatcher.test.ts:238-249` shows this state.
@@ -918,7 +1022,10 @@ active items. `dispatcher.test.ts:238-249` shows this state.
 4. The answers: "Marked done; items waiting on it are ready now. End your turn
    with a short summary.", "Marked failed. End your turn with one line on
    why.", "Handed back; another free bot of the room may take it. End your
-   turn."
+   turn." At `fa1a92378` the move `resume` answers "Your question is
+   withdrawn and the item is yours again. Carry on and settle it.", and the
+   labels call is at `:227` (`server/routes/board-tools.ts:223`, `:231`)
+   (changed after v0.1.187).
 5. A call with only `labels` replaces all labels of the item. It has no
    holder check and no state check (`:224`, `host.ts:115`). Any bot of the
    room can change the labels of any item of the room.
@@ -1039,12 +1146,14 @@ to `/api/internal/board/{add|list|update}` with the arguments of the model
 |---|---|---|
 | `board_add` | "Add work items to a room's board, each on a new thread; the server gives ready ones to free bots of the room." | `room?`, `items` (at most 15) of `{ key, title (≤ 120), brief?, needs?, labels?, for? }` |
 | `board_list` | "The board items of your rooms, with state, holder and needs." | `room?`, `state?` (the seven states) |
-| `board_update` | "Settle the board item you hold (default: this thread's): done or failed with text as the result, ask a person (text = question), later (look again in minutes; text = note) or release it." | `item?`, `move?` (5 moves), `text?` (≤ 2,000), `person?`, `minutes?` (1 to 1,440), `labels?` |
+| `board_update` | "Settle the board item you hold (default: this thread's): done or failed with text as the result, ask a person (text = question), later (look again in minutes; text = note) or release it." | `item?`, `move?` (5 moves; 6 with `resume` at `fa1a92378`, changed after v0.1.187), `text?` (≤ 2,000), `person?`, `minutes?` (1 to 1,440), `labels?` |
 
 At `238f2c67e` the three descriptions are shorter, and the schemas do not
 change. The section "Changes up to `238f2c67e`" has the new text
 (`server/drivers/agents-board-tools.ts:20`, `:49`, `:61`) (changed in
-v0.1.187).
+v0.1.187). At `fa1a92378` the description of `board_update` ends with
+"later (minutes; text = note), resume a question you no longer need, or
+release." (`:61`, `:67`) (changed after v0.1.187).
 
 1. The proxy checks only the length, number and count limits of the schema
    (`server/drivers/agents-schema.ts:99-102`). It does not check `required`,
@@ -1094,6 +1203,10 @@ At `238f2c67e` the board part is 1,992 bytes. The tool `chat_folders`
 | Each tool listed (room profile) | 48 tools, 57,438 bytes | 51 tools, 59,430 bytes | `profiles.json:1601-1602`, `:1983-1984` |
 | Claude, tools deferred | 1,747 deferred bytes | 1,820 deferred bytes | `agents-claude-defer.test.ts:30-31` |
 | Bridged engine | 19,200 bytes | 19,237 bytes | `bridged.profiles.json:469-470`, `:736-737` |
+
+At `fa1a92378` the two board profiles have 74,993 and 59,478 bytes, and the
+board part is 2,040 bytes (`profiles.json:1908-1909`, `:1983-1984`). The
+other rows do not change (changed after v0.1.187).
 
 ### 3.18 History
 
@@ -1579,7 +1692,8 @@ point names are the releases of its theme in section 5 of
     a tool group, at the end of the list, and measure them in the golden test.
     Reason: "The size of the tool list of one turn" (v0.1.101, v0.1.111,
     v0.1.120, v0.1.141). At `238f2c67e` they add 1,992 bytes, on each turn of
-    a Team Cloud (`profiles.json:1908-1909`, `:1983-1984`). With no switch,
+    a Team Cloud (`profiles.json:1908-1909`, `:1983-1984`). At `fa1a92378`
+    they add 2,040 bytes (changed after v0.1.187). With no switch,
     the board no longer changes the list in a conversation, so the reason of
     the cache is gone. The reason of the size stays, and a person on a Team
     Cloud cannot remove the tools at all (changed in v0.1.187).
@@ -1618,7 +1732,7 @@ point names are the releases of its theme in section 5 of
 | The same work done two times, or lost | Present: a retake after a crash or a lost lease redoes work. No idempotency for `board_add`. A thread with no item after a failed save. A question sent before the move. A result thrown away by `done`, `cancel` or DELETE during a turn. Guarded: two bots cannot take one item in one process. |
 | A feature added, then removed | Present in part: the promise of a Board page was dropped. No board code was reverted. The plan of 2026-08-31 was never built. At `238f2c67e`: the switch came in v0.1.181 and `c01144826` removed it (in v0.1.186), with its Settings row and the name "Board" for people (changed in v0.1.187). |
 | "Busy" and races between bots | Present: "free" is a set of flags in memory. A person's reply makes a bot hold two active items. The lease guesses the end of a turn. Three lease fixes came inside #7411. |
-| The size of the tool list | Present: +3 core tools, +2,055 bytes for each turn. Guarded: deferred for Claude, hidden behind the bridge. At `238f2c67e`: +1,992 bytes on each turn of a Team Cloud, with no switch. Also guarded by a test of the list budget of Gemini (`server/drivers/agents-catalog-wire.test.ts:299-306`) (changed in v0.1.187). |
+| The size of the tool list | Present: +3 core tools, +2,055 bytes for each turn. Guarded: deferred for Claude, hidden behind the bridge. At `238f2c67e`: +1,992 bytes on each turn of a Team Cloud, with no switch. At `fa1a92378`: +2,040 bytes (changed after v0.1.187). Also guarded by a test of the list budget of Gemini (`server/drivers/agents-catalog-wire.test.ts:299-306`) (changed in v0.1.187). |
 | State lost at a restart | Present: the dispatcher's memory is lost, the thread maps are lost, and a cut take spends a try. Guarded: the items, tries and `later` times are in the file. |
 | A file written over after a failed read | Present: an unreadable or newer `board.json` becomes an empty board, then the next change erases it. |
 | Sign-in to an engine, engine CLIs that change | Present in part: a fix inside #7411 skips bots whose engine is refused or signed out (`modelReady`, `server/index.ts:11371`). Before it, the dispatcher could give an item to a bot that could not run it. |
@@ -1680,6 +1794,14 @@ No reader ran a test or a server.
   places.
 - The files of over 1,500 lines and four smaller files were read in ranges
   (section 2.8). The numbers of the goldens were read, not computed again.
+- After v0.1.187 (`fa1a92378`):
+  - Whether the inbox entry of a withdrawn question closes in some way.
+    The board code does not touch the inbox. The inbox module was not
+    read.
+  - The case of a `resume` from another thread, which the lease then
+    releases, was read in the code, not run.
+  - The tests of the reference were not run. The 48 bytes were computed
+    from the text of the change (39 + 9) and agree with the goldens.
 
 **Our side**
 
