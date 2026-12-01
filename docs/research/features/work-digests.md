@@ -137,6 +137,71 @@ Built: the digest, the Claude hooks, command receipts and replay by bytes.
 Not built: typed turns with an output schema, the launch budget, metrics and
 the benchmark driver (section 3.9).
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `fcce0b6de`. The commits from `fcce0b6de` to
+`238f2c67e` are not read yet for this file. For `server/checkpoints.ts`
+there are none: `git log fcce0b6de..238f2c67e` on it is empty, and it has
+923 lines at both commits.
+
+From `238f2c67e` (the tag v0.1.187) to `fa1a92378` (2026-11-30, the main
+branch of the reference, with no tag and no release), one commit changes
+this feature. Each line number in this section is at `fa1a92378`. "Tag" is
+"after v0.1.187", because no release has this commit yet. The net change
+from `238f2c67e` to `fa1a92378` is the same as this commit.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The checkpoint deletes the `tmp_pack_*` files that a stopped `git gc` or repack leaves in `.git/objects/pack`, when they are older than 10 minutes. It runs at the start of each snapshot and of each collection, in the queue of the folder. It never throws | `d0d33734e` | after v0.1.187 | `server/checkpoints.ts:114-117`, `:744-758`, `:768`, `:819` | 3.2, 4.2, 4.4 |
+| A new test: a temp file of 11 minutes ago is deleted, a new temp file and a real pack keep their content, and the next snapshot holds the edit | `d0d33734e` | after v0.1.187 | `server/checkpoints.test.ts:528-549` | 6 |
+
+**Why.** The comment of the constant says that `git gc --prune` never
+removes these files. They are not loose objects, so they never make a
+collection due (`server/checkpoints.ts:114-116`). The age of 10 minutes is
+"Longer than one git call" (`:114`). One git call has a limit of 120 s
+(`:113`).
+
+**The sweep** (`sweepStalePackTemps`, `:744-758`):
+
+1. It reads `<shadow>/.git/objects/pack`. When the folder is missing, it
+   returns with no error (`:749`).
+2. It looks only at names that start with `tmp_pack_` (`:751`). It never
+   touches a real `pack-*` file.
+3. It keeps a file that changed less than 10 minutes ago, because a git can
+   still write it (`:754`). It deletes an older file with `rmSync` and
+   `force` (`:755`).
+4. It ignores an error on one file (`:756`). So it never throws into the
+   turn (`:745`).
+5. It uses only file system calls and adds no git call.
+
+Both calls are in the queue of the folder: the snapshot at `:816-819`,
+and `collectObsolete` (`:763-798`) through `releaseCollection`
+(`:701-706`). A collection that tries again runs the sweep two times,
+which does no harm (`:776-781`). `prime`, `release` and the diff do not
+call it. The commit changes no sentence of this file except the cell of
+section 4.4. Section 3.2, item 6 ("`snapshot` never throws") stays true.
+
+**Lines that moved.** The line numbers in the other sections of this file
+are at `fcce0b6de`, which is the same as `238f2c67e` for
+`server/checkpoints.ts`. Lines up to `:113` do not move. Later lines move
+by 4 to 22:
+
+| Old | New |
+|---|---|
+| `:131-141` | `:135-145` |
+| `:160-187` | `:164-191` |
+| `:263-276` | `:267-280` |
+| `:279-282`, `:354-377` | `:283-286`, `:358-381` |
+| `:439-476` | `:443-480` |
+| `:714-741` | `:718-742` |
+| `:786-823` | `:807-844` |
+| `:882-923` | `:904-945` |
+| `:905` | `:927` |
+
+At `fa1a92378`, `server/checkpoints.ts` has 945 lines and
+`server/checkpoints.test.ts` has 737. Section 2 keeps the count at
+`fcce0b6de`.
+
 ## 2. Files read completely
 
 Line counts are the lengths of the files. "Ranges" means that only those
@@ -274,6 +339,9 @@ set-up and the delete of a bot call it (`:2344`, `:8391`, `:8999`,
 6. `snapshot` never throws. A git timeout turns checkpoints off for that
    folder. Three failures in a row turn them off for the bot
    (`server/checkpoints.ts:786-823`, `:131-141`).
+7. At the start of each snapshot, in the queue of the folder, the sweep
+   deletes old `tmp_pack_*` files. It never throws (changed after
+   v0.1.187, `server/checkpoints.ts:744-758`, `:819` at `fa1a92378`).
 
 ### 3.3 The digest of a direct turn (`scheduleTurnDigest`)
 
@@ -593,6 +661,7 @@ that difference: it never says "0 files changed"
 | Digests re-sent after a compaction | 2 | messages | `server/index.ts:5389` |
 | File diff | 3,000 | ms | `server/index.ts:5492` |
 | One git call | 120 | s | `server/checkpoints.ts:113` |
+| Age of a `tmp_pack_*` file before the sweep deletes it (changed after v0.1.187) | 10 | min | `server/checkpoints.ts:117` at `fa1a92378` |
 | Hook helper | 4,000 | ms | `server/hooks/omb-hook.ts:9` |
 | Hook input | 1 | MiB | `omb-hook.ts:10` |
 | Late result window | 60 | s | `server/host/late-tool-results.ts:4` |
@@ -627,7 +696,7 @@ other limits count UTF-8 bytes.
 
 | Path | Content | Mode | Removed |
 |---|---|---|---|
-| `<data>/checkpoints/<bot>/<16 hex of sha256(folder)>/` | The shadow git repository | `0700` | Garbage collection only (`server/checkpoints.ts:714-741`) |
+| `<data>/checkpoints/<bot>/<16 hex of sha256(folder)>/` | The shadow git repository | `0700` | Garbage collection (`server/checkpoints.ts:714-741`). Also, each snapshot and each collection delete `tmp_pack_*` files older than 10 minutes (changed after v0.1.187, `:744-758`, `:768`, `:819` at `fa1a92378`) |
 | `<data>/tool-results/<thread>/<sha256(key)>.txt` | One full tool result, redacted | `0600` | Cloud home with the sweep on, else never |
 | `<data>/hook-tokens/<24 hex>/token` | The hook bearer | `0600` | No removal found in `server/drivers/claude.ts`. Left out of backups (`server/workspace-backup-policy.ts:65-66`) |
 

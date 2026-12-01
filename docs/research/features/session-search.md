@@ -111,6 +111,16 @@ Terms:
 - **Active path**: the branch of a conversation that the person sees now. A
   message on another branch is "off the active path".
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `fcce0b6de`. The commits from `fcce0b6de` to
+`238f2c67e` are not read yet for this file. From `238f2c67e` (v0.1.187) to
+`fa1a92378` (2026-11-30, with no tag and no release), no commit changes a
+fact of this file. `4ce12fe88` changes only the search of department memory
+on a Team Cloud (`server/team-memory.ts:316-331`), which this file does not
+describe, and the results stay the same. [`memory.md`](memory.md) has the
+details.
+
 ## 2. Files read completely
 
 All paths are in the reference project unless the group is `ours`.

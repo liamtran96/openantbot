@@ -10,7 +10,8 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 where a line says "ours". All other paths are in the reference project.
 
 - **Steps:** 15, and D8.
-- **State:** all open.
+- **State:** all open. P923 and P924 come from the update to `fa1a92378`
+  (after v0.1.187) and wait for their P-numbers.
 - **The main finding:** memory is plain Markdown files with dated entries,
   a load budget and an Undo for each change. The typed entries and the
   memory proposals of the plans of 2026-08-31 were never built for the
@@ -63,7 +64,9 @@ where a line says "ours". All other paths are in the reference project.
     after the file write, so a crash loses it
     (`server/memory-journal.ts:162-178`). The journal file has no limit, and
     only its last 8 MiB and 500 rows are read, so older rows cannot be undone
-    (`:220`, `:237`).
+    (`:220`, `:237`). At `fa1a92378` the file has a limit: past 32 MiB it is
+    cut to its last 8 MiB (`server/memory-journal.ts:49`, `:163-197`)
+    (changed after v0.1.187). P923 asks how long our table keeps rows.
 - **P207 (step 15). Every write path refuses after a failed read, and every
   save has a hash.** The memory module uses the type of step 6: a save takes
   a value that only a successful load can make. The window always sends the
@@ -153,3 +156,63 @@ where a line says "ours". All other paths are in the reference project.
   behind an approval (2026-09-25), replaced by apply, Undo and Remove
   (2026-09-26); and the stop at the size limit, replaced by the archive
   (`ea361ac39`, 2026-10-03).
+
+## Proposals of the update after v0.1.187
+
+The update to `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no
+release) gives these proposals. The research file has the facts in its
+section "Changes up to `fa1a92378` (after v0.1.187)". Each line of the
+reference here is at `fa1a92378`. The main session gives the P-numbers.
+Each proposal names the step that it changes.
+
+- **P923 (choice, step 15, changes P206). How long does the
+  `memory_changes` table keep rows?**
+  - The reference: since `5671f2734`, the journal file of each bot has a
+    cap of 32 MiB. Past the cap, the server keeps only the last 8 MiB, the
+    read window. It cuts the file after each write, after an adoption and
+    after a move (`server/memory-journal.ts:48-49`, `:163-197`, `:207`,
+    `:248`; `server/memory-move.ts:60-63`). Undo finds only the newest 500
+    rows (`server/memory-journal.ts:396`). So the cut drops no row that
+    Undo can find. The reference first gave the cap a setting, then made it
+    a constant (`19ba44862`). P206 gives no limit to the table.
+  - Options:
+    - a. Follow the reference: keep the newest 500 rows of each bot, the
+      window of Undo. The insert transaction deletes the older rows. P206
+      then removes "older rows cannot be undone" from its problem, because
+      we keep the same window.
+    - b. Keep each row, and clear the earlier text (`before`) of the rows
+      past a limit that the author picks, in the insert transaction. Those
+      rows cannot be undone, but the history stays. A judgment call: no
+      release names the size of the journal.
+    - c. No limit: the table grows with each change. A judgment call: say
+      why that is acceptable for a local app.
+  - For each option: the limit is a constant, not a setting. It applies
+    after an import and after a move too. A failed delete rolls back with
+    the row, so a failed cut never stays hidden. In the reference, a failed
+    cut returns `false`, and nothing logs it
+    (`server/memory-journal.ts:191-195`). Test it with the in-memory store.
+- **P924 (plan, step 15, with P212). The evidence check looks at each place
+  of the quote.** A quote of a preference or a fact counts when one place
+  of it is in a sentence that is not a question and has no hypothetical
+  word. A quote with a question mark in it, or a quote of fewer than 3
+  characters, is refused. Tests: a question and then a statement pass, two
+  questions fail, two hypothetical sentences fail, and the words of the bot
+  fail. The dream fact check uses the same function.
+  - Why: follows the reference. Before `e07bb9c21` it checked only the
+    first place, and a person who asked and then stated a fact gave no
+    capture (`server/memory-capture.ts:205-223`; callers
+    `server/memory-upkeep.ts:476-477`, `server/memory-fact-checks.ts:14-15`;
+    tests `server/memory-capture-calls.test.ts:261-289`,
+    `server/memory-fact-checks.test.ts:38-46`,
+    `server/memory-evidence-repeat.e2e.test.ts:10-60`).
+  - Not verified: the list of hypothetical words is English only
+    (`server/memory-capture.ts:207`). A comma does not end a sentence
+    (`:205`), so "Imagine X, and X." fails. This comes from the code, and
+    no test checks it.
+
+A note for step 15, not a proposal: `4ce12fe88` makes the search of
+department memory filter, sort and cut the stored notes before it copies
+them (`server/team-memory.ts:316-331`). Team memory is out of scope (D10).
+Our search of memory can do the same: cut the list before it builds the
+result values, and test the cap and the order of equal times
+(`server/team-memory-search-cost.test.ts:31-55`).
