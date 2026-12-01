@@ -38,7 +38,7 @@ this file. The reasons for this order are in decision D14 of [`decisions.md`](..
 
 The research of batches 1 and 2 (`../research/features/`) and the release
 history (`../research/changelog.md`) gave 51 proposals, P1 to P51. Batch 3 (the driver contract) gave P52 to
-P64. Batch 4 (six features, reference `ed8cb7278`) gave P65 to P121. Batch 5 (six features, reference `ad27f0716`) gives P122 to P163. Batch 6 (group 3, reference `eee23ebbe`) gives P164 to P229. Batch 7 (reference `96ff84455`) gives P230 and after. Batch 8 (reference `83d18e3af`) gives P406 and after. Batch 9 (reference `140172d88`) gives P471 and after. Batch 10 (reference `fcce0b6de`) gives P515 and after. Batch 11 (reference `42f86aefd`) gives P559 and after. Batch 12 (reference `42f86aefd`) gives P626 and after. Batch 13 (reference `95f3c9f16`) gives P689 and after. Batch 14 (reference `e1cc6a290`) gives P710 and after. The update of 12 features to v0.1.186 (reference `e1cc6a290`) gives P748 to P805. Batch 15 (reference `238f2c67e`, v0.1.187) gives P806 to P922: the update of 23 features to v0.1.187, and three new features (team backups and export, the server with no desktop, the workspace backup). Each
+P64. Batch 4 (six features, reference `ed8cb7278`) gave P65 to P121. Batch 5 (six features, reference `ad27f0716`) gives P122 to P163. Batch 6 (group 3, reference `eee23ebbe`) gives P164 to P229. Batch 7 (reference `96ff84455`) gives P230 and after. Batch 8 (reference `83d18e3af`) gives P406 and after. Batch 9 (reference `140172d88`) gives P471 and after. Batch 10 (reference `fcce0b6de`) gives P515 and after. Batch 11 (reference `42f86aefd`) gives P559 and after. Batch 12 (reference `42f86aefd`) gives P626 and after. Batch 13 (reference `95f3c9f16`) gives P689 and after. Batch 14 (reference `e1cc6a290`) gives P710 and after. The update of 12 features to v0.1.186 (reference `e1cc6a290`) gives P748 to P805. Batch 15 (reference `238f2c67e`, v0.1.187) gives P806 to P922: the update of 23 features to v0.1.187, and three new features (team backups and export, the server with no desktop, the workspace backup). Batch 16 (reference `fa1a92378`, 112 commits after v0.1.187) gives P923 to P991: the update of 38 features after v0.1.187. Each
 proposal is in the plan file of its feature. Each step below links to its
 proposals. The author decides each one. Reply with the numbers, for example
 "accept P1, P2. P5 option a. Reject P9". Then the proposal becomes a
@@ -449,8 +449,8 @@ and the proposals that answer it.
 | The updater loops, sticks or breaks the window | P75, P94 |
 | One slow or stuck part blocks the others | P88, P92, P240, P304, P465, P492, P499, P517, P525, P527, P561, P562, P566, P579, P580, P606, P637, P652, P661, P779 |
 
-Batch 15 (P806 to P922) is not yet in this table or in the links of the
-steps. Each of these proposals names its step and its release problem in
+Batch 15 (P806 to P922) and batch 16 (P923 to P991) are not yet in this
+table or in the links of the steps. Each of these proposals names its step and its release problem in
 its plan file, in the line "Problem in the reference". They join the table
 and the steps when the author decides them. Decide first: P806 (the Team
 Board with no switch), P822 (who may change the setup of a bot), P826 and

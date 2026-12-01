@@ -123,6 +123,11 @@ wide first, and its base parts came late.
     with no desktop, and the workspace backup. Their plan files got P806 to
     P922. 33 older research files still miss commits from before
     `e1cc6a290`; a catch-up batch waits for the author.
+17. Batch 16 of [`progress.md`](progress.md), on 2026-11-30 at `fa1a92378`
+    (upstream main, 112 commits after the tag v0.1.187, no release),
+    brought 38 research files up to that commit. Each commit has one owner
+    worktree. Their plan files got P923 to P991. The catch-up of the 33
+    older research files still waits for the author.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 
