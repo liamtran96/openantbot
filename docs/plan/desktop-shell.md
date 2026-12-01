@@ -313,3 +313,87 @@ Each fact goes to the plan file of its proposal when the author decides it.
 2. Only if P663 is accepted: a new decision for the name of the link scheme,
    because of the naming rule of `AGENTS.md`. Reference:
    `electron/main.mjs:2851`, `electron-builder.yml:5-7`.
+
+## Proposals from the changes up to `fa1a92378` (after v0.1.187)
+
+The main session gives these proposals their P-numbers. Each line number
+below is at `fa1a92378`. v0.1.188 has no tag and no release, so no commit
+below is in a release. The research file has the section "Changes up to
+`fa1a92378` (after v0.1.187)".
+
+- **P980 (step 7, PR 7.3 and PR 7.4, with P660 and P665). The window gets
+  its rights from the core with no message that can be lost.**
+  - Kind: follows the result of the reference, by D10.
+  - **Problem in the reference:** main posts the mutation token to the
+    server child at `spawn` (`electron/main.mjs:1154`). The child adds its
+    listener only when its module has loaded (`server/index.ts:1472-1475`).
+    So the token could be lost, and after an update the window showed the
+    pairing screen for its own local server (message of `82b9c9d86`). The
+    fix posts the token again when the child is ready
+    (`electron/main.mjs:1174-1181`). No test covers it. An acknowledged
+    handover came in `d1f469ec8` and went out in `2d8c4bc59`, and the
+    reference keeps it open as a "possible follow-up". The fix is in no
+    release yet, so no row of `changelog.md` names it. It is near "The
+    updater loops, sticks or breaks the window" (a blank window after an
+    update, v0.1.137). This is a judgment call.
+  - What: under D10 the core is built in the process of the window before
+    the window gets its first command. There is no token to send and no
+    listener to wait for. PR 7.4 adds a test: the first command of the
+    window after the start succeeds, with the fake driver.
+  - If the core ever runs in a separate process (P668, or a server of
+    `bot-cli`): option a follows the reference (post again when ready).
+    Option b, better than the reference: the child answers each token, and
+    the parent waits for the answer with a time limit, as `d1f469ec8` did
+    (5 s, the outcome `owner-auth-unavailable`).
+- **P981 (step 6, with P664). No write after a failed read, also from a task
+  that no person starts.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a read error of `desktop-prefs.json`
+    gives the defaults (`electron/desktop-prefs.mjs:97-101`), so a saved
+    `analytics: false` reads as no choice for that launch. At each launch
+    main sends the stage `started` (`electron/main.mjs:2804`). With no
+    saved choice and a last version of 0.1.113 or later, the launch may
+    send (`electron/launch-analytics.mjs:47-52`). It then asks for the
+    install id (`:83-85`, `:110`), and `analyticsId()` saves the defaults
+    and a new id over the file (`electron/desktop-prefs.mjs:127-134`). So
+    a read error of one moment, such as a locked file, loses the choices of
+    the file for good, with no person action. The local page can set the
+    opt-out again from its own storage (`src/lib/analytics.ts:64-73`), but
+    the launch stages before it loads still go out. Before `3ed8c1b0c`, a
+    write at start after a failed read came only from the sync of the
+    product-updates answer with a signed-in Cloud account
+    (`electron/desktop-prefs.mjs:267-270`, `electron/updates-consent.mjs:156-160`).
+    This comes from a read of the code. The test of a broken read uses a
+    write that fails too (`electron/desktop-prefs.node-test.mjs:46-50`).
+    The release problem: "A file written over after a failed read"
+    (v0.1.103, v0.1.107, v0.1.151).
+  - What: the rule of P664 covers each write, also a value made on first
+    use. Such a value is made only after a successful load, or when the
+    file does not exist. A test: a file that does not parse, then the call
+    that makes the value, then the file has the same bytes.
+- **P982 (later, only if the author adds usage analytics). Count use only
+  with the rules of the reference.**
+  - Kind: follows the reference. Our plan has no analytics (the row
+    `analytics.md` of `docs/research/reference-features.md` is "not
+    planned").
+  - The rules (`3ed8c1b0c`):
+    1. A build that is not packaged, a smoke test and CI send nothing, and
+       each page reads the switch as off (`electron/launch-analytics.mjs:38-40`,
+       `electron/desktop-prefs.mjs:226-233`).
+    2. One random id for each install, made on first use, never the id of
+       another feature. A switch off deletes it, and a switch on makes a new
+       one (`electron/desktop-prefs.mjs:117-134`).
+    3. Only the page of this computer gets the id
+       (`electron/desktop-prefs.mjs:234-238`, `electron/preload.cjs:848-849`).
+    4. A day counts only while a window is visible and not minimized, and
+       at most once for each local day (`electron/desktop-active.mjs:20-41`).
+  - **Problem in the reference:** no page of the desktop app sent an event,
+    because posthog-js 1.415 drops a user agent with `bot/`, and the user
+    agent of the app has `OpenMausBot/<version>` (`src/lib/analytics.ts:106-108`).
+    The same filter was the only thing that kept the development runs
+    silent (message of `3ed8c1b0c`). The fix adds a test with the real
+    library and the real user agent
+    (`src/lib/analytics.desktop-wire.test.ts:88-133`). No theme of
+    `changelog.md` section 5 has this problem, so this is a judgment call.
+  - What: if analytics comes, the silence of test runs is its own rule
+    with its own test, and a test sends through the real library.

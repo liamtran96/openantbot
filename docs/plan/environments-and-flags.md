@@ -195,3 +195,32 @@ the reference project.
     lists 18 of them.
   - P556: `phonePushEnabled` is now `server/phone-push.ts:78-82`. Phone
     push added no flag and no variable.
+
+## Proposals from the changes up to `fa1a92378` (after v0.1.187)
+
+The main session gives these proposals their P-numbers. Each line number
+below is at `fa1a92378`. v0.1.188 has no tag and no release, so no commit
+below is in a release.
+
+- **P983 (the environments step, which does not exist yet, with P547 and
+  P551). One list of the places that can be opened, for each menu and the
+  rail.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** after the move to an own server, the
+    places menu and the Server menu still offered "This computer", and a
+    choice of it landed back on the server (message of `1b683831a`). The
+    fix adds a `localPlace` option to each of the two menus
+    (`electron/environments.cjs:79`, `:86`, `electron/menu.mjs:87`, `:106`),
+    and main passes it in two places (`electron/main.mjs:1515`, `:2689`).
+    The rail of places computes its own list from its own inputs
+    (`electron/main.mjs:2599`). My Cloud as home uses a third list
+    (`electron/environments.cjs:83`, `:109`). So the rule "this computer is
+    no place under a home" lives in several places, and the fix came for
+    two of them only. No theme of `changelog.md` section 5 has this
+    problem, so this is a judgment call.
+  - What: `bot-desktop` has one function that gives the places that can be
+    opened now, from the saved list and the state of the home. Each menu
+    and the rail read it. A test: with a home on another server, the list
+    has no local place.
+  - Condition: our plan has no remote server under D10, so this applies
+    only if the places of the reference come into our plan.

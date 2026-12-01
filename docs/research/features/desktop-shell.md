@@ -6,8 +6,14 @@ shell restarts a crashed server, connects to a saved server and opens a chat
 from a link. It also covers Linux, and what a computer with no desktop
 session cannot do.
 
-- Reference: the reference project at commit `42f86aefd` (2026-11-27). It
-  includes the release v0.1.184. Each path below is relative to its clone.
+- Reference: the reference project, at two commits. Each path below is
+  relative to its clone.
+  - `fa1a92378` (2026-11-30, upstream main, after the tag v0.1.187): the
+    section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
+    marked "(changed after v0.1.187)". The commits from `42f86aefd` to
+    `238f2c67e` (the tag v0.1.187) are not read yet.
+  - `42f86aefd` (2026-11-27): all the other parts. It includes the release
+    v0.1.184.
 - Row of [`reference-features.md`](../reference-features.md): the desktop
   shell (`startup-tray.md`, `desktop-server-connection.md`,
   `desktop-server-recovery.md`, `desktop-chat-links.md`, `linux-desktop.md`
@@ -17,7 +23,9 @@ session cannot do.
   and the stop of the server touch step 7.
 - Method: eight subagents (Opus 5.5) read eight groups of files completely.
   The lead checked 27 key claims against the code at `42f86aefd`. All 27
-  agree. Section 9 lists what is not verified.
+  agree. Section 9 lists what is not verified. For the update after
+  v0.1.187, one reader read the diffs of its eight commits and the files of
+  section 2.1.
 
 **What this file adds to earlier research.**
 
@@ -112,6 +120,184 @@ Our desktop is Tauri 2 (`crates/bot-desktop`), not Electron. Under decision
 D10 our core runs in the same process as the window. So we have no server
 child, no supervisor and no port search. Section 7 names the Tauri part for
 each reference part.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `42f86aefd` (2026-11-27). The commits from
+`42f86aefd` to `238f2c67e` (the tag v0.1.187) are not read yet. This
+section covers only the commits from `238f2c67e` to `fa1a92378`
+(2026-11-30, upstream main) that the main session gave to this file. Each
+line number in this section is at `fa1a92378`. v0.1.188 has no tag and no
+release, so no commit of the table is in a release.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Main posts the mutation token to the server child a second time, when the boot probe says `ready` and the child is still the current one. The post at `spawn` stays. The post helper moved to its own module | `82b9c9d86`, `1daf178d9` (merge `d9dbc58ed`, #7935) | after v0.1.187 | `electron/main.mjs:30`, `:1076-1078`, `:1154`, `:1174-1181`; `electron/desktop-mutation-token.mjs:1-11`; `server/index.ts:1443-1455`, `:1472-1475` | 3.2 |
+| An acknowledged handover of the token came in and went out again. The net diff has none of its lines | `d1f469ec8`, `2d8c4bc59` | after v0.1.187 | none at `fa1a92378` | none |
+| With an own server as home, the places menu and the Server menu have no "This computer" item. Saved servers and the local profiles stay | `1b683831a` | after v0.1.187 | `electron/environments.cjs:79`, `:86`; `electron/menu.mjs:87`, `:106`; `electron/main.mjs:1515`, `:2689`; `electron/own-home-main.mjs:235`; test `electron/environments.node-test.mjs:116-121` | 3.4 (point 10) |
+| The pages of the desktop app send their analytics events. Before, the analytics library dropped each event, because the user agent of the app has the crawler mark `bot/` | `3ed8c1b0c` (#8049) | after v0.1.187 | `src/lib/analytics.ts:13-14`, `:105-108`, `:141-143`, `:207-211`; test `src/lib/analytics.desktop-wire.test.ts:88-133` | none: new to this file |
+| One random analytics id for each install, kept in `desktop-prefs.json`. Only the page of this computer gets it. A switch off deletes it, and a switch on makes a new one | `3ed8c1b0c` | after v0.1.187 | `electron/desktop-prefs.mjs:66-70`, `:117-140`, `:234-238`; `electron/preload.cjs:848-849`; `electron/bridge-contract.json:123`; `src/lib/analytics.ts:131-139`; tests `electron/desktop-prefs.node-test.mjs:185-232` | 3.9 (point 8), 4, 6 |
+| A development build, a smoke test and a CI run send nothing. Each page of the window then reads the switch as off | `3ed8c1b0c` | after v0.1.187 | `electron/launch-analytics.mjs:36-40`, `:47-48`; `electron/desktop-prefs.mjs:226-233`; `electron/main.mjs:2930`; tests `electron/launch-analytics.node-test.mjs:77-82`, `electron/desktop-prefs.node-test.mjs:233-241` | none: new to this file |
+| Main sends `app_active` at most once for each local day and install, only while a window is in view. A window in the tray or minimized is not in view | `3ed8c1b0c` | after v0.1.187 | `electron/desktop-active.mjs:6`, `:20-38`, `:41`, `:48-58`; `electron/main.mjs:26`, `:507`; tests `electron/desktop-active.node-test.mjs:23-117` | none: new to this file |
+| Each `desktop_launch` stage goes under the install id, with `telemetry: "launch"` and `launch_id`. With no id, no stage is sent | `3ed8c1b0c` | after v0.1.187 | `electron/launch-analytics.mjs:68-97`, `:110`; tests `electron/launch-analytics.node-test.mjs:17-37`, `:63-76` | none: new to this file |
+| Electron `^43.8.13` (was `^43.5.0`) and Undici `8.13.1` (was `8.11.2`). The lock file has Electron 43.8.13 (was 43.7.9) | `d9611c890` (merge `f5fead0e6`, #7582) | after v0.1.187 | `package.json:146`, `:169`; `pnpm-lock.yaml:3466`, `:5343` | none: section 3.4 says "Electron 43", which is still true |
+
+`ebc528c07` (the release notes card of 0.1.187) changes no fact of this
+file. It adds the card of 0.1.187 to `announcements/releases.json` and
+removes the card of 0.1.155. Two of its desktop lines describe commits
+before `238f2c67e` that this file has not read: "**Ctrl+, opens Settings**
+on Windows and Linux." and "**A server you added by hand reopens at
+launch,** even when you're signed out of Cloud."
+
+Other files cite the same code:
+
+- [`security-model.md`](security-model.md) has the owner token, and
+  [`composition-root.md`](composition-root.md) has the start of the server.
+  The two token commits change the start flow only.
+- [`onboarding.md`](onboarding.md) and
+  [`approval-cards.md`](approval-cards.md) cite lines and line counts of
+  `src/lib/analytics.ts` and `electron/launch-analytics.mjs`. Those moved
+  (233 and 113 lines at `fa1a92378`).
+- [`app-settings.md`](app-settings.md) has the write of the defaults after
+  a failed read of `desktop-prefs.json`. The analytics id adds one more
+  write that no person starts (below).
+
+**The token post at ready** (`82b9c9d86`, `1daf178d9`). The **mutation
+token** is the capability that lets the window of the desktop change state
+on its local server (`security-model.md` has it).
+
+1. At the `spawn` event of the child, main posts the token over the private
+   message port (`electron/main.mjs:1154`).
+2. The server child adds its listener only when its module has loaded
+   (`server/index.ts:1472-1475`). So the first post can come before a
+   listener exists, and the token is lost.
+3. Then the window sees the local server as not signed in, and shows the
+   pairing screen. The commit message says that this happened "after an
+   update".
+4. Now main posts the token again when the boot probe says `ready` and the
+   child is the current one (`electron/main.mjs:1174-1181`).
+5. The server applies a token each time that it gets one
+   (`server/index.ts:1443-1455`), so the second post is safe. A token that
+   is not 43 base64url characters throws. A companion token that is not 43
+   characters is ignored.
+6. The post helper is now `postDesktopMutationToken`
+   (`electron/desktop-mutation-token.mjs:1-11`). The reason: a test keeps
+   `electron/main.mjs` at 3,124 lines or less
+   (`scripts/testing/file-size-ratchet.test.ts:21`). `electron/main.mjs` is
+   3,123 lines at `fa1a92378`.
+7. No test of the commit covers the second post.
+
+**The pair with no net change** (`d1f469ec8`, `2d8c4bc59`). The first
+commit made the handover acknowledged. Main posted the token and waited up
+to 5 s for an `openmausbot:desktop-mutation-token-accepted` message. With no
+answer the start failed with the outcome `owner-auth-unavailable`. The
+server required both tokens. The second commit removes all of it: its
+changed lines are the first commit's lines, reversed. Its message says:
+"main fixed the same desktop-token race with #7935", and "#7857 stays open
+as a possible follow-up (an acknowledged token handover)."
+
+**This computer under an own home** (`1b683831a`). An **own home** is a
+server of the person (not My Cloud) that the person chose as the home of
+the bots. After the move, the local workspace is frozen, so a choice of
+"This computer" landed back on the server (commit message).
+
+1. `ownHome.origin()` gives the origin of the chosen server only after the
+   move away is done (`electron/own-home-main.mjs:235`).
+2. Main passes `localPlace: !(ownHome?.origin())` to the Server menu of the
+   application menu (`electron/main.mjs:1515`) and to the places menu
+   (`:2689`).
+3. With `localPlace` false, the radio item "This computer" is not in the
+   list (`electron/environments.cjs:86`, `electron/menu.mjs:106`). The
+   default is `true` (`electron/environments.cjs:79`, `electron/menu.mjs:87`).
+4. The local profiles and the saved servers stay. The test checks that the
+   saved server is the checked item
+   (`electron/environments.node-test.mjs:116-121`).
+5. The rail of places does not change in this range. It gets
+   `home: homeWindow.cloudOrigin() ?? ownHome?.origin() ?? null`
+   (`electron/main.mjs:2599`).
+
+**Usage analytics of the desktop app** (`3ed8c1b0c`). The reference counts
+use with PostHog. The switch is Settings → General → Usage analytics
+(`docs/analytics.md:28`), kept in `desktop-prefs.json`
+(`electron/desktop-prefs.mjs:1-3`, `:83`). No research file of ours
+covers analytics (the row `analytics.md` of
+[`../reference-features.md`](../reference-features.md) is "not planned").
+This file records the parts that are in the desktop shell.
+
+1. **The pages.** posthog-js 1.415 sends nothing from a user agent with a
+   crawler mark, and the user agent of the app has `OpenMausBot/<version>`
+   (`src/lib/analytics.ts:106-107`). So no page of the desktop app sent an
+   event before this commit. Only the launch events of main came. Now the
+   filter is off on a page that has the bridge `window.ogb`
+   (`:13-14`, `:108`). The library then adds `$browser_type`, which is
+   "bot" for the app, and `beforeSend` deletes it (`:207-211`). `platform`
+   comes from the bridge, not from the user agent (`:141-143`).
+2. **Silenced runs.** `analyticsSilenced` is true for a build that is not
+   packaged, for `OMB_SMOKE_TEST=1` and for `CI`
+   (`electron/launch-analytics.mjs:38-40`). Main then sends nothing
+   (`:48`), and the IPC `desktop-analytics:read` tells each page `false`
+   (`electron/desktop-prefs.mjs:228-233`, `electron/main.mjs:2930`). The
+   commit message says that the crawler filter was, by accident, the only
+   thing that kept these runs silent before.
+3. **One id for each install.** `analyticsId()` makes 24 random bytes as
+   base64url on first use and saves them (`electron/desktop-prefs.mjs:127-134`).
+   It is not `installId`, the id of the product-updates question
+   (`:148-155`). With `analytics: false` it gives `null` and makes nothing
+   (`:129`). `setAnalytics(false)` deletes the id and the active day
+   (`:118-121`). The parse drops both when the file says `analytics: false`
+   (`:66-70`).
+4. **Who gets the id.** The sync IPC `desktop-analytics:id` answers only the
+   page of this computer, and not in a silenced run (`:234-238`). The
+   preload adds `desktopAnalytics.id` only for the local page
+   (`electron/preload.cjs:848-849`). The page registers the id as
+   `distinct_id` and `$device_id` (`src/lib/analytics.ts:136-139`), so each
+   port of the local page counts as one install. A server page keeps its
+   own id. The bridge contract has the new path
+   (`electron/bridge-contract.json:123`): 259 paths, was 258.
+5. **The daily event of main.** `app_active` goes out at most once for each
+   local day (`YYYY-MM-DD`) and install
+   (`electron/desktop-active.mjs:20-38`):
+   1. A check runs when a window shows, restores or is ready to show, when
+      a window gets focus, and each 10 minutes (`:6`, `:54-56`).
+   2. A check does nothing while no window is visible and not minimized
+      (`:24`, `:41`). So a start at login with no window, or a window in the
+      tray, counts no day (test `electron/desktop-active.node-test.mjs:53-66`).
+   3. With no id (switch off or a silenced run) it does nothing (`:25-26`).
+   4. The day is saved only when PostHog took the event, so a failed send
+      is tried again at the next check (`:31-35`). A switch that went off
+      during the send saves no day (`:33`).
+   5. The event has only `app_version`, `platform: "desktop"`,
+      `surface: "main"` and the operating system (`:30`), and
+      `$process_person_profile: false`
+      (`electron/launch-analytics.mjs:61`).
+6. **The launch stages.** Each `desktop_launch` stage now goes under the
+   install id, marked `telemetry: "launch"`, with `launch_id`, a random id
+   of the launch that is kept nowhere (`electron/launch-analytics.mjs:68-92`).
+   A launch that may not send asks for no id, so none is made (`:96-97`).
+7. **One more write with no person** (inference from the code, no test).
+   1. A read error of `desktop-prefs.json` gives the defaults
+      (`electron/desktop-prefs.mjs:97-101`). So a saved `analytics: false`
+      reads as no choice for that launch. This was so before the commit,
+      and the launch stages then went out.
+   2. At each launch main sends the stage `started`
+      (`electron/main.mjs:2804`). With no saved choice, and a last version
+      of 0.1.113 or later, the launch may send
+      (`electron/launch-analytics.mjs:47-52`). It then asks for the id
+      (`:83-85`, `:110`).
+   3. `analyticsId()` saves the defaults and a new id over the file
+      (`electron/desktop-prefs.mjs:130-132`). This is new: it makes a
+      read error that lasted one moment (for example a locked file) a
+      lost choice for good.
+   4. Before the commit, a write at start after a failed read came only
+      from the sync of the product-updates answer, with a signed-in Cloud
+      account that has an answer (`electron/desktop-prefs.mjs:267-270`,
+      `electron/updates-consent.mjs:83`, `:156-160`).
+   5. The local page can put the opt-out back. When the switch reads as no
+      choice and the storage of the page on that port has the opt-out, the
+      page sets the switch off (`src/lib/analytics.ts:64-73`, `:76`). The
+      launch stages before the page loads still go out.
+   6. The test of a broken read uses a write that fails too
+      (`electron/desktop-prefs.node-test.mjs:46-50`).
 
 ## 2. Files read completely
 
@@ -308,7 +494,7 @@ was read in ranges, and all ranges together cover the file.
 | `server/service-unit.ts` | 322 |
 | `server/service-cli.ts` | 192 |
 
-**Read in part only.** `server/index.ts` (lines 748, 1405, 1468-1480,
+**Read in part only (at `42f86aefd`).** `server/index.ts` (lines 748, 1405, 1468-1480,
 5955-6030, 11951, 12149, 12524-12526, and search hits), `README.md`
 (325-338, 378-420, 463-470, 493-542), `electron/approval-trusted-mode.cjs`
 (330-384), `electron/capabilities.cjs` (15-32), `src/styles.css`
@@ -316,6 +502,33 @@ was read in ranges, and all ranges together cover the file.
 `src/lib/copy-text.ts` (1-80), `electron/cloud-rail.node-test.mjs`
 (170-192, 350-375), `.github/workflows/release.yml` (426-600),
 `src/locales/en.json` (the keys that this file quotes).
+
+### 2.1 The update after v0.1.187 (to `fa1a92378`)
+
+One reader read `git show` of each of the eight commits and
+`git diff 238f2c67e fa1a92378` of each changed file. Line counts are at
+`fa1a92378`.
+
+| File | Lines | Ranges |
+|---|---|---|
+| `electron/desktop-active.mjs` | 58 | all (new) |
+| `electron/desktop-active.node-test.mjs` | 117 | all (new) |
+| `electron/launch-analytics.mjs` | 113 | all |
+| `electron/desktop-prefs.mjs` | 272 | all |
+| `src/lib/analytics.ts` | 233 | all |
+| `src/lib/analytics.desktop-wire.test.ts` | 133 | all (new) |
+| `electron/desktop-mutation-token.mjs` | 11 | all (new) |
+| `electron/main.mjs` | 3,123 | the diff of the range, and 144-150, 1076-1078, 1154, 1174-1181, 1515, 2580, 2599, 2689, 2804, 2930 |
+| `server/index.ts` | - | 1440-1480 |
+| `electron/own-home-main.mjs` | - | 115-135, 225-245 |
+| `electron/own-home-main.d.mts` | 67 | 40-67 |
+| `electron/environments.cjs` | 508 | 76-115 |
+| `electron/preload-contract.node-test.mjs` | - | 1-40 |
+| `electron/desktop-prefs.node-test.mjs` | 532 | the diff, 28-57, and the test names |
+| `electron/launch-analytics.node-test.mjs` | 100 | the diff, and the test names |
+| `electron/menu.mjs`, `electron/environments.node-test.mjs`, `electron/preload.cjs`, `electron/bridge-contract.json`, `docs/analytics.md`, `apps/docs/content/docs/security/analytics.mdx`, `package.json`, `pnpm-lock.yaml`, `announcements/releases.json` | - | the diff of the range |
+| the 12 files of `d1f469ec8` and `2d8c4bc59` | - | the diff of each commit, and the net diff of the range |
+| `scripts/testing/file-size-ratchet.test.ts` | - | 21 |
 
 ## 3. How it works
 
@@ -387,6 +600,9 @@ the edge cases, read at `42f86aefd`.
    port is tried (`electron/main.mjs:1183-1188`, `:1201`).
 6. If each port answered as "foreign-owner", the error page says that the
    ports are taken (`electron/main.mjs:1208`, `electron/error-pages.mjs:23-34`).
+7. When the probe says `ready`, main posts the mutation token to the child
+   again, after the post at `spawn` (`electron/main.mjs:1174-1181` at
+   `fa1a92378`, changed after v0.1.187).
 
 The worst case (inference from the constants). Each try costs at most its
 probe time and the 9.5 s stop wait. A child that does not stop in 9.5 s ends
@@ -470,7 +686,9 @@ only at the end.
    display size (`electron/window-state.cjs:40-84`).
 10. **The menu.** Electron 43 gives English labels to role menus, so
     `electron/menu.mjs:7-66` writes each role menu out with translated
-    labels. A Server menu lists the places (`:87-150`). On Windows the quit
+    labels. A Server menu lists the places (`:87-150`). With an own server
+    as home, it has no "This computer" item (`electron/menu.mjs:106` at
+    `fa1a92378`, changed after v0.1.187). On Windows the quit
     item says "Exit" or "Quit", by the Open at Login setting (`:10`, `:143`).
 
 ### 3.5 Recovery of the bundled server
@@ -618,7 +836,8 @@ environments-and-flags.md has the full flow. New facts:
    not embed the local origin or a saved origin
    (`electron/main.mjs:1995-2020`).
 8. The bridge stays compatible for two releases. `electron/bridge-contract.json`
-   keeps 258 paths of releases 0.1.135 and 0.1.136, and
+   keeps 258 paths of releases 0.1.135 and 0.1.136 (259 at `fa1a92378`, with
+   `desktopAnalytics.id`, changed after v0.1.187), and
    `electron/preload-contract.node-test.mjs:29-40` checks them.
 
 ### 3.10 Chat links
@@ -805,6 +1024,7 @@ Edge cases:
 | Server descriptor | `GET /.well-known/openmausbot/environment` | probed before a save and before an open | `electron/saved-server.mjs:7-38`, `electron/server-probe.mjs:94-145` |
 | Chat link | the URL | `openmausbot://thread/<id>?bot=<owner>`, `openmausbot://bot/<owner>`, `openmausbot://app/la_<16>` | `src/lib/thread-refs.ts:125-207`, `electron/app-link.mjs:5-7` |
 | Owner token | memory only | 32 random bytes for each launch, sent as the header `X-OpenMausBot-Desktop-Owner` | `electron/main.mjs:295`, `electron/server-session.mjs:11-48` |
+| Analytics id and day (changed after v0.1.187) | `<userData>/desktop-prefs.json` | `analyticsId`: 24 random bytes as base64url, `activeDay`: `YYYY-MM-DD`. Both are absent while `analytics` is `false` | `electron/desktop-prefs.mjs:35-36`, `:66-70`, `:117-140` at `fa1a92378` |
 | Computer grant | memory of the server only | `{type: "openmausbot:local-computer", connection}` | `server/desktop-computer.ts:10`, `:28-41` |
 | CLI saved servers | `<config>/openmausbot/servers.json`, `sessions/<name>` | mode 0600, folder 0700 | `server/headless/saved-servers.ts:43-87`, `:157-163` |
 
@@ -988,7 +1208,8 @@ releases the lock one time), `window-all-closed` (issue #2028),
 `boot-head-start`, `main-compile-cache`, `startup-cache-eviction`,
 `environments` (corrupt file gives an empty list, the code is never saved),
 `environment-switch`, `server-address`, `server-probe`, `server-status`,
-`preload-contract` (258 paths of two releases), `chat-link`, `app-link`,
+`preload-contract` (258 paths of two releases, 259 at `fa1a92378`, changed
+after v0.1.187), `chat-link`, `app-link`,
 `use-external-chat-links`, `thread-refs`, `ThreadRefs`, `SidebarThreadRow`
 (the exact copied link for a bot row and a room row, `:591-619`),
 `linux-gpu`, `shell-path`, `env-path`, `elevated-install`,
@@ -1264,5 +1485,13 @@ service).**
   `electron/always-on-home.mjs`, `electron/open-at-login.mjs`,
   `electron/app-frame-guard.mjs`, `server/cli-usage.ts`, `server/config.ts`,
   `docs/self-hosting.md`, `docs/deploy-vps.md`, `docs/headless-cli.md`.
+- After v0.1.187: whether the second post of the mutation token closes
+  the race in each case. No test covers it, and the acknowledged handover
+  (#7857 of the reference) is still open.
+- After v0.1.187: the overwrite of an unreadable `desktop-prefs.json` by
+  the analytics id comes from a read of the code. No test covers it, and
+  nobody ran it.
+- After v0.1.187: how the rail of places shows "This computer" under an own
+  home. The commit `1b683831a` does not change the rail.
 - Row 135 of `reference-features.md` says "not stated" for the host adapter.
   It was not built. The grant over the private port takes its place.

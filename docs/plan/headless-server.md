@@ -351,3 +351,49 @@ feature):
   `security-model.md` (`server/request-auth.ts:649-650`, `:755-756`,
   `server/index.ts:758-769`, and the client rule `server/headless/client.ts:110-131`),
   `bot-profile.md` (`server/index.ts:7721`, not `:7713`).
+
+## Proposals of the update after v0.1.187
+
+The update to `fa1a92378` (after v0.1.187, not in a release yet) gives
+these proposals. The research file has the facts in its section "Changes up
+to `fa1a92378` (after v0.1.187)". Each line of the reference here is at
+`fa1a92378`. The main session gives the P-numbers. The steps are those of
+[`README.md`](README.md). Both proposals have no step: they wait for the
+decision of P836.
+
+- **P984 (later, with a CLI client, with P841). A flag pair that cannot
+  work is refused before the CLI sends anything.**
+  - Kind: follow the reference.
+  - The reference: `run --export DIR --wait none` is a usage error, exit 2,
+    before the folder check and before any request: "--export needs --wait
+    job or --wait turn" (`server/headless/run.ts:172-173`, test
+    `server/headless/run.test.ts:110-117`). Before `4facb41d2`, `run`
+    sent the message, exited 0 and exported nothing, although the help
+    says that the job is written "once it ends"
+    (`server/headless/main.ts:94`).
+  - What: in `bot-cli`, the wait mode and the export folder are one
+    argument type, so that the export exists only with a wait that ends
+    (for example `Wait::Job { export }`, `Wait::Turn { export }`,
+    `Wait::None`). The parser refuses the pair with exit 2 (P838).
+- **P985 (later, only if a phone pairs with a server, with P836). The rule
+  that says which link the phone app accepts is one function in
+  `bot-protocol`, and each part that shows a phone QR uses it.**
+  - Kind: follow the reference.
+  - The reference: until `7479711c3`, the server judged a phone link by the
+    wider rule of the desktop app. It showed a phone QR for plain http to
+    a Tailscale address, a bare machine name or a `.home.arpa` name, and
+    the phone app refused it with "That's not a MausBot code" (the commit
+    message). Now `phoneAppAcceptsLink` in the shared phone package is the
+    rule (`packages/phone-protocol/src/pairing-code.ts:111-135`). The
+    terminal block keeps the QR for the camera and names `serve --lan` or
+    `serve --tailscale` (`server/cli-pairing.ts:52`, `:56`, `:59-62`). The
+    desktop dialogs show no QR and the text `phone.code.appRefusesAddress`
+    (`src/components/ServerPairingCard.tsx:76-85`, `:218-220`;
+    `src/components/devices/PairCodePanel.tsx:183`, `:197-201`).
+  - What: a pure function in `bot-protocol` (no I/O, as `AGENTS.md`
+    says), with the same accepted hosts. The CLI and the desktop call it
+    before they show a phone QR. A test lists the same addresses as
+    `src/components/ServerPairingCard.test.ts:120-131`.
+  - Not verified: the phone app's own check (`serverTransportAllowed` of
+    phone-core) is not in the clone. Only the comment at
+    `packages/phone-protocol/src/pairing-code.ts:113-115` names it.

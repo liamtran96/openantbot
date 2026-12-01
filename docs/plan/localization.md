@@ -40,7 +40,13 @@ paths are in the reference project.
   (12,345 keys, 12,347 lines), and 15 partial packs. Their coverage:
   `pt-br` 100 %, `zh` 99.3, `it` 96.5, `zh-tw` 85.7, `ja` 67.2, `ko` 64.7,
   `ru` 60.8, `pl` 60.4, `es` 54.7, `vi` 52.1, `tr` 50.6, `de` 37.0, `uk`
-  36.0, `fr` 33.8, `hi` 32.6 (section 4.5 of the research file).
+  36.0, `fr` 33.8, `hi` 32.6 (section 4.5 of the research file). At
+  `fa1a92378`: 12,383 keys in 12,385 lines, `pt-br` 100 %, `it` 99.7,
+  `zh` 99.0, `zh-tw` 85.5, `ja` 67.0, `ko` 64.5, `ru` 60.6, `pl` 60.2, `es`
+  54.6, `vi` 52.0, `tr` 50.5, `de` 36.9, `uk` 35.8, `fr` 33.7, `hi` 32.5
+  ("Changes up to `fa1a92378`" of the research file). Only the change of
+  `it`, `pt-br` and English is after v0.1.187. The other changes come from
+  commits before `238f2c67e` that are not read yet.
 - A word falls back to English one key at a time: `activePack[key] ??
   en[key]` (`src/lib/i18n.ts:108`); `byLanguage(packs, language)[key] ??
   ENGLISH[key] ?? key` (`server/server-lines.ts:23`); the pack, then
@@ -502,12 +508,18 @@ Decide P736 first.
 ### P747. A rule of completeness for each shipped language (part 2 of P738)
 
 - Kind: a choice.
-- What the reference does: all packs can be partial since `b561a8fca`
-  (2026-11-06, "Every language follows the same locale rule: missing
-  strings fall back to English"). That commit removed
+- What the reference does: the check script lets all packs be partial
+  since `b561a8fca` (2026-11-06, "Every language follows the same locale
+  rule: missing strings fall back to English"). That commit removed
   `scripts/complete-locales.json`, which `a87de3f96` (2026-10-22, "pnpm
   i18n:check keeps the pt-BR pack complete") had added. The guide now says
   that pt-BR "may lag behind English" (`docs/localization-pt-br.md:357-362`).
+  But two tests still keep `pt-br` complete: `activePackComplete()` must be
+  true for `pt-br` (`src/lib/i18n.test.ts:139-143`), and `pt-br` must have
+  each `native.*` key (`electron/native-text.node-test.mjs:114-122`). The
+  message of `9e814edeb` (2026-11-28) says that these tests failed when
+  `pt-br` did not have the splash key. So `pt-br` is a complete pack by a
+  test, and the other 14 packs are partial (corrected after v0.1.187).
   A test makes only the `server.` keys of German complete
   (`src/locales/server-lines.test.ts:560-566`). For a partial pack, the
   Settings row says "Only part of the interface is translated so far.
@@ -521,9 +533,16 @@ Decide P736 first.
   2026-10-22 to 2026-11-06). By date, it came in the period v0.1.112 to
   v0.1.129 and went in the period after v0.1.141. The research did not
   check the exact releases.
+  The gate of the check script went, but the gate of the two tests stays
+  for `pt-br` (corrected after v0.1.187).
 - Options:
   - (a) Follow the reference: partial packs and the English fallback for
-    each key. This is cheap. The Settings row tells the person.
+    each key, and a test that keeps one pack (`pt-br`) complete. This is
+    cheap. The Settings row tells the person. The complete pack needs a
+    `pt-br` value for each new English key before the tests pass: after
+    v0.1.187, `c4c54c94c` added the `pt-br` value of a new English key
+    about four hours after `7479711c3` added it (corrected after
+    v0.1.187).
   - (b) Ship a language only when the keys of the shipped screens are
     complete, with a test for each shipped pack. A new screen needs its
     words in each shipped language before the merge.
@@ -531,7 +550,9 @@ Decide P736 first.
     (for example Settings and errors), as the reference does for some
     screens (`src/locales/settings-words.test.ts:40-43`).
 - Recommendation: (a) or (c). Option (b) costs a translation in each pull
-  request.
+  request for each shipped language. The reference pays that cost for one
+  language, `pt-br`, so the cost of (b) grows with the number of shipped
+  languages, not from zero (corrected after v0.1.187).
 - What it changes: the check of P741, and the rule to add a language.
 
 ## The problems of the reference in this feature
@@ -540,10 +561,173 @@ Decide P736 first.
   file).
 - Tests that fail by chance, and a red main branch: P741 (the hashes
   recorded at the release make the bump pull request fail).
-- A feature added, then removed or reversed: P747 (the pt-br gate, 15
-  days).
+- A feature added, then removed or reversed: P747 (the pt-br gate of
+  the check script, 15 days. Two tests still keep `pt-br` complete,
+  corrected after v0.1.187).
 - A defect with no release theme: P739 (an empty language makes the server
   write English).
 - Judgment calls, with no release problem: P736, P737, P738 (the one alias
   table), P742, P743, P744, P745, P746. The author can keep the reference
   for them.
+
+## Proposals from the update after v0.1.187
+
+The update read the reference from `238f2c67e` (v0.1.187) to `fa1a92378`
+(2026-11-30). The research file was read at `e1cc6a290`, and the commits
+from `e1cc6a290` to `238f2c67e` are not read yet. The proposals are
+numbered P986, P987, ... The main session gives the P-numbers. Localization
+has no step in [`README.md`](README.md): each proposal names the part of
+P738 that it changes (part 1 is the English catalog and `t()` with the next
+window step; part 2 is the later step for the packs, the setting, the
+server lines and the check). P986, P988 and P989 come from group C (the
+Italian commits). P987 adds to P746. P990 and P991 come from group D.
+
+### P986. A key with a translation and no hash fails the check, and the hash goes in with the translation (part 2 of P738, changes P741)
+
+- Kind: a choice. Better than the reference, as a judgment call. No theme
+  of section 5 of [`../research/changelog.md`](../research/changelog.md)
+  names a lost hash.
+- What the reference does: the check passes a translated key with no
+  recorded hash: "A translated key without a recorded hash is current until
+  the release records one" (`scripts/generate-locale.mjs:103-105`).
+  `isStale` needs a recorded hash (`:116-117`). The hashes go in at the
+  release (`.github/workflows/prepare-release.yml:113`).
+- **Problem in the reference:** at `fa1a92378`, 439 translated keys have
+  no hash: `it` 427, `pt-br` 8, `de` 4 (script over
+  `src/locales/source-hashes.json`). The Italian branch had recorded 422 of
+  the `it` hashes (`dfc21c807`) and the `pt-br` hash of the splash key
+  (`9e814edeb`). Two merges of main into the branch took the hash file of
+  main and dropped them (`3ab4092e4`, `2fd0b602f`). No check saw it. Until
+  the next release, a change to the English of these 439 keys does not
+  fail the check, so the translation can go stale with no signal.
+- Options:
+  - (a) Follow the reference.
+  - (b) The change that adds a translation also adds its hash (P741), and
+    the check fails on a translated key with no hash (recommended).
+  - (c) (b), and one hash file for each language, so that a merge conflict
+    is small.
+- Why (b): with P741 the hash goes in with the translation. A missing hash
+  is then always an error, and a merge that drops hashes fails at once.
+- What it changes: the check of P741 (a script in `scripts/` or a test in
+  `bot-desktop/ui`).
+
+### P987. One place maps each factory title to a catalog word (part 1 of P738, adds to P746)
+
+- Kind: a choice. Adds evidence to P746. A judgment call: no release theme.
+- What the reference does: `localizedTaskTitle` maps "Shared chat" to
+  `task.sharedChat` and "New thread" to `task.untitledChat`
+  (`src/lib/task-title.ts:5-8`). Each list must call it: `027401486` added
+  the call to the finished and pinned lists of the inbox
+  (`src/components/inbox/FinishedThreads.tsx:78`,
+  `src/components/inbox/PinnedThreads.tsx:46`). Two components test "New
+  thread" again before they call it (`src/components/ChatHeadPill.tsx:52`,
+  `src/components/ThreadSwitcherPill.tsx:35`).
+- **Problem in the reference:** the server stores the English title "New
+  task" for an untitled room thread and, at load, for some bot threads
+  (`server/thread-title.ts:6`, `server/store.ts:446`, `:478`, `:809`,
+  `:951`, `:987`). The helper does not map it. So an Italian person sees
+  "New task" in English in those lists until the title job renames the
+  thread (`server/store.ts:999`, `:2195`). Not run in the app.
+- Options:
+  - (a) Follow the reference.
+  - (b) The server stores no title for an untitled thread (an empty value
+    or a typed "untitled" state), and the window shows the catalog word
+    (recommended, with option (b) of P746).
+  - (c) Keep a stored English title, with one helper that maps each factory
+    title, and a test that lists them.
+- Why (b): the server sends data, not display text (P736). A list cannot
+  forget to translate a title that is not text.
+- What it changes: P746, and the thread type of `bot-protocol` when titles
+  come.
+
+### P988. A glossary of role names for each shipped language, with a test (part 2 of P738, changes P737 and P742)
+
+- Kind: a choice. Better than the reference, as a judgment call. No
+  release theme names it.
+- What the reference does: `f52bfa90b` changed the Italian name of "Chief
+  of Staff" by hand in 33 values, to "assistente principale"
+  (`src/locales/it.json:2396`, `:2887`). The Italian glossary of the draft
+  tool has no term for the role (`scripts/generate-locale.mjs:402-409`).
+- **Problem in the reference:** the change missed places and made errors.
+  The Italian greeting of the first hour still says "il tuo capo di
+  gabinetto" (`server/host/first-hour-words.ts:152`, `:156`). Three values
+  have an error of article or capital letter (`src/locales/it.json:3252`,
+  `:4711`, `:8131`). A new draft can bring back an old term, because the
+  glossary does not have the role.
+- Options:
+  - (a) Follow the reference.
+  - (b) A small glossary file for each shipped language (role names and
+    product terms). The draft tool reads it, and a test checks that each
+    pack value that translates an English term uses the glossary term.
+  - (c) (b), and no word table in code (P737), so that the test reads only
+    the packs (recommended).
+- What it changes: the draft tool of P742, the word tables of P737, and a
+  test in `bot-desktop/ui`.
+
+### P989. One label for one action in the shell, and a review of the shell words of a shipped language (part 2 of P738, changes P745 and P747)
+
+- Kind: a choice. Better than the reference, as a judgment call.
+- What the reference does: in Italian, the quit item of the menu is "Esci"
+  (`src/locales/it.json:9965`, `electron/menu.mjs:128`) and the quit item
+  of the tray is "Chiudi OpenMausBot" (`it.json:10029`,
+  `electron/system-tray.mjs:21`). They are two keys.
+- **Problem in the reference:** before `92101c276` (2026-11-28), the
+  Italian quit items were the machine translation "Smettetela." ("Stop
+  it!"). It came in `24f339c37` (2026-11-21, first tag v0.1.177) and stayed
+  for seven days. No test and no review found it. A person sees the shell
+  words at each start.
+- Options:
+  - (a) Follow the reference.
+  - (b) One key for one action where the English uses the same verb.
+  - (c) A person reviews the shell keys (`native.*`) of a language before
+    the language ships.
+- Recommendation: (b) for the keys, and (c) as a rule of P747.
+- What it changes: the shell catalog of P745 and the rule of P747.
+
+### P990. Follow the reference: a test that each key that the shell reads is in the English catalog (part 2 of P738, adds to P744 and P745)
+
+- Kind: a choice. Follows the reference.
+- What the reference does: `src/locales/sent-keys.test.ts` reads each
+  `t("…")` and `nativeT("…")` call in `electron/` and fails when English
+  has no value for the key (`:41-47`). It also reads the keys that
+  `server/`, `shared/` and `electron/` send (`:32-39`). After v0.1.187,
+  `328e8c8ba` removed `native.splash.openingWorkspace` from `en.json`
+  while `electron/startup-screen.mjs:19` still read it. The test failed,
+  and `3a4aa0f02` put the key back ("source guards failed after the key
+  was dropped from en.json on merge").
+- Why: a key that the shell reads and the catalog does not have shows as
+  the raw key in a menu or a dialog. With P745 (option b), our shell reads
+  the catalog at build time, so the same check can be a build error or a
+  test in `bot-desktop`.
+- Options:
+  - (a) Follow the reference: a test that scans the shell source
+    (recommended).
+  - (b) Typed keys in Rust (for example an enum generated from the
+    catalog), so that a missing key does not compile.
+- What it changes: a test in `bot-desktop` with P745, and the vocabulary
+  tests of P744.
+
+### P991. Put fixed text of the shell in the catalog, so that the word tests read it (part 2 of P738, adds to P744 and P745)
+
+- Kind: a choice. Follows the reference.
+- What the reference does: the status line of the startup screen was the
+  fixed English "Opening your workspace…" in `electron/startup-screen.mjs`.
+  The word test that bans "workspace" reads only the English catalog
+  (`src/locales/words.test.ts:11-16`), and its list of fixed phrases does
+  not have this line (`:19-37`). `f52bfa90b` moved the line into the
+  catalog (`electron/startup-screen.mjs:19`). Then the test made the text
+  "Opening your installation…" (`src/locales/en.json:10058`), and
+  `51d39f70b` reverted a change back to "workspace": "The repo's words
+  test requires "installation" in English copy". Seven commits in four
+  days changed this one line.
+- Why: a word rule protects only the text that it reads. Text in the
+  catalog is under the rule, and it can be translated. The key name
+  `native.splash.openingWorkspace` keeps the old word, so a key name can
+  drift from its text. No test checks that.
+- Options:
+  - (a) Follow the reference: shell text in the catalog, with the word
+    tests on the catalog (recommended).
+  - (b) (a), and a test that the shell source has no fixed English text
+    for a person.
+- What it changes: the shell catalog of P745 and the vocabulary tests of
+  P744.

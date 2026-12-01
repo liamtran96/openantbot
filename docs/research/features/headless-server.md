@@ -10,7 +10,10 @@ host adapter, a machine roster and `GET /api/machine`.
 
 - Reference: the reference project at commit `238f2c67e` (2026-11-29, the
   version commit of v0.1.187, with no release yet). Each path below is
-  relative to its clone.
+  relative to its clone. The section "Changes up to `fa1a92378` (after
+  v0.1.187)" adds the commits up to `fa1a92378` (2026-11-30, upstream
+  `main`, not in a release yet). The lines of that section are at
+  `fa1a92378`.
 - Rows of [`reference-features.md`](../reference-features.md):
   - 169: `serve` and the supervisor of its processes.
   - 170: the machine roster.
@@ -165,6 +168,77 @@ parts touch step 7:
 - one shutdown state for a stop and a fatal error.
 - the exit status with one meaning for each code.
  Section 8 gives the proposals.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+From `238f2c67e` (the tag v0.1.187) to `fa1a92378` (2026-11-30, upstream
+`main`), the commits of the table change this feature. This file was read
+at `238f2c67e`, so no commit before the tag is missing. Each line number in
+this section is at `fa1a92378`. No commit of the table is in a release yet:
+v0.1.188 has no tag. The table gives the net change
+(`git diff 238f2c67e fa1a92378`). For each commit, the net diff of its files
+is the same as the commit, with one exception. The base text of `67fe88bcc`
+is older ("get a new one with openmausbot connect"). Its merge keeps the
+text of `238f2c67e`, so only the plural changes.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The terminal pairing block checks the link against the rule of the phone app. The app refuses, for example, plain http to a Tailscale address in 100.64/10, a bare machine name, a `.home.arpa` name or a public name (`src/components/ServerPairingCard.test.ts:122-125`). For such a link the QR stays, because a phone camera opens it in the browser. The phone line says "scan with your camera to open it in the browser". Two new lines say "The MausBot app can't connect to <host>. It needs HTTPS, a home Wi-Fi address or a .ts.net name:" and name `<prefix> serve --lan` and `<prefix> serve --tailscale`. `pair`, `serve` and the phone step of the wizard print this block | `7479711c3`, test `750541796` | after v0.1.187 | `server/cli-pairing.ts:5`, `:52`, `:56`, `:59-62`; caller `server/cli.ts:350-361`; test `server/cli.test.ts:132-141` | 3.2 (step 15), 5 (point 1), 6 |
+| The rule of the phone app is a new function of the shared phone package, `phoneAppAcceptsLink`. It accepts each `https:` link. Over plain `http:` it accepts only `localhost`, `*.local`, `*.ts.net`, the IPv4 ranges 127/8, 10/8, 169.254/16, 172.16/12 and 192.168/16, `::1`, and the IPv6 ranges fe80::/10, fec0::/10 and fc00::/7. A link that does not parse is refused. The rule of the desktop app (`isPrivateHost`) stays wider. It also accepts 100.64/10, `*.home.arpa` and a bare machine name | `7479711c3` | after v0.1.187 | `packages/phone-protocol/src/pairing-code.ts:111-135`; `electron/server-address.mjs:32-44`; `apps/docs/content/docs/self-hosting/networking.mdx:26` | 3.2 (step 15), 5 |
+| The desktop app uses the same rule. Before, the dialog showed a phone QR for each link with no check. In the dialog "Pair a phone" and in Settings → Devices → Add a phone, a link that the phone app refuses gets no QR. The dialog shows the typed code and the text `phone.code.appRefusesAddress`: "The {app} app can't connect to {host}. It needs an HTTPS address, a home Wi-Fi address like 192.168.1.20, or a Tailscale name ending in .ts.net. Open this page at one of those, then make a new code." The subtitle and the same-Wi-Fi note are hidden then. A code for another computer does not change | `7479711c3`, test `750541796` | after v0.1.187 | `src/components/ServerPairingCard.tsx:76-85`, `:218-220`, `:232-234`, `:242`, `:256`; `src/components/devices/PairCodePanel.tsx:183`, `:193`, `:195`, `:197-201`; `src/locales/en.json:5175`; test `src/components/ServerPairingCard.test.ts:120-131` | 5 (point 6) |
+| `run --export DIR --wait none` is a usage error (exit 2): "--export needs --wait job or --wait turn", with the hint "run openmausbot help run". The check comes before the folder check and before any request. Before, `run` checked the folder, sent the message, exited 0 and exported nothing, although the help says that `--export` writes the job "once it ends" (`server/headless/main.ts:94`) | `4facb41d2`, test `f231f54fe` | after v0.1.187 | `server/headless/run.ts:3`, `:172-174`; `server/headless/args.ts:9`, `:36`; test `server/headless/run.test.ts:110-117` | 3.15 (steps 1.2 and 1.6), 6 |
+| The headless `doctor` says "expires in 1 day", not "1 days", when a saved session has one day left. The rest of the warning does not change: "sign in again with openmausbot login (a script: openmausbot token create)" | `67fe88bcc` | after v0.1.187 | `server/headless/commands.ts:44-47` | 3.20 (a new fact, point 9) |
+| `computers sleep BOT` for a bot with a VPS computer now stops a container that this server made, also when it fails the usable check: no image, an image that does not match, a network that is not private, mounts, or security that is not hardened. A container that this server did not make still gets 409. A container that does not run still gets 409 "The VPS container is not running". Before, the stop also called `assertUsableContainer`, so such a container could not be stopped. The same change applies to the idle stop of the server, and the commit also logs a failed idle stop and retries the start-up recovery of idle timers. Those parts are in no research file (see below) | `cc323f76d` | after v0.1.187 | `server/vps-computer.ts:764-772`, `:992-1004`; the route `server/index.ts:14892`, `:14919-14920`; the verb `server/headless/fleet.ts:71`, `:312-313`, `:348-352`; test `server/vps-computer.test.ts:1111` | none: this file does not describe `computers sleep`. A new fact for section 3 |
+
+**Lines that moved.** The commits above move lines that older sections of
+this file cite at `238f2c67e`. The facts do not change.
+
+- `server/headless/run.ts`: each line after `:171` moves down by 2.
+  `:165-223` is `:165-225`. `:173` is `:175`. `:177` is `:179`.
+  `:182-190` is `:184-192`. `:208-210` is `:210-212`. `:225-243` is
+  `:227-245`. The lines before `:172` do not move.
+- `server/headless/commands.ts`: each line after `:45` moves down by 1.
+  `:134-140` (section 4.7) is `:135-141`.
+
+**The phone step of the wizard.** It prints the same pairing block. Its
+three routes give an HTTPS address, or, when `tailscale serve` cannot
+front the server, `http://<MagicDNS name>:<port>`
+(`server/cli.ts:746-751`, `server/tailscale.ts:123-135`,
+`electron/tailnet.mjs:88-91`). The phone app accepts both
+(`packages/phone-protocol/src/pairing-code.ts:123`, `:126`). So the new
+lines do not show there when the name ends in `.ts.net`.
+[`onboarding.md`](onboarding.md) owns the wizard.
+
+**An Android invite skips the check.** When the phone is Android and an
+invite link exists, the block shows the invite QR and does not call the new
+rule (`server/cli-pairing.ts:51-52`). The test covers only the path without
+an invite (`server/cli.test.ts:132-141`). Whether the Android app refuses
+the same addresses is not in the clone.
+
+**Other features of these commits.**
+
+- [`security-model.md`](security-model.md) owns pairing in general. Its
+  section 9 lists `ServerPairingCard.tsx` as not read. This file records
+  the desktop part of `7479711c3` only because it applies the same rule as
+  the terminal.
+- [`localization.md`](localization.md) owns `src/locales/en.json`. The
+  commit adds one string, `phone.code.appRefusesAddress` (`:5175`).
+- [`engines-and-accounts.md`](engines-and-accounts.md) owns both doctors
+  (section 3.20). `67fe88bcc` changes one warning of the headless
+  `doctor`.
+- VPS desktops (a remote SSH server as the computer of a bot) have no
+  research file. The rows `byo-vps.md` and `vps-recovery.md` of
+  [`reference-features.md`](../reference-features.md) are open.
+  [`bot-box.md`](bot-box.md) reads only `server/vps-computer-rpc.ts`.
+  `cc323f76d` also does these things:
+  1. A failed idle stop writes a warning with the bot, the SSH alias, the
+     retry delay and the error (`server/host/vps-idle.ts:84-91`).
+  2. At start, the recovery of idle timers logs `inventory.problem` when the
+     VPS list is not available. When the VPS is not reachable, it tries
+     again 5 times, after 30, 60, 120, 240 and 480 s
+     (`server/host/vps-idle.ts:20-21`, `:113-147`). `recover()` and
+     `cancelAll()` cancel a retry that waits (`:149-157`). Tests
+     `server/host/vps-idle.test.ts:83-200`.
 
 ## 2. Files read completely
 
@@ -420,6 +494,9 @@ in full by the lead.
     service, CI) never gets a code. `--no-pair` turns the code off.
     - The help text says that plain `serve` prints a code in a terminal
       (`server/cli-usage.ts:72-74`). The code does not do that.
+    - For a link that the phone app refuses, the block keeps the QR for
+      the camera and says what the app needs (section "Changes up to
+      `fa1a92378`") (changed after v0.1.187).
     - The hint for no way in prints `<prefix> login`
       (`server/cli-reach.ts:88-89`). That is the headless sign-in, not
       `account login`. The test of printed commands does not parse
@@ -944,6 +1021,10 @@ section adds the client side and the limits.
    1. It reads the message from the argument, `--message-file` or `-`
       (standard input). Exactly one source.
    2. With `--export DIR`, it checks the folder before it sends anything.
+      `--export` with `--wait none` is a usage error (exit 2) before the
+      folder check and before any request: "--export needs --wait job or
+      --wait turn" (`server/headless/run.ts:172-173` at `fa1a92378`)
+      (changed after v0.1.187).
    3. It opens a **new** conversation, unless `--task` or `--thread` names
       one (`server/headless/run.ts:173`). (`send` uses the open
       conversation.)
@@ -956,6 +1037,7 @@ section adds the client side and the limits.
       times the try. The comment: "The same send id makes a retry land on
       the first send, never beside it" (`server/headless/run.ts:182-190`).
    6. `--wait none`: it prints the thread and how to wait, and exits 0.
+      With `--export`, step 2 refuses it first (changed after v0.1.187).
    7. Else it waits (step 2). Then, with `--export`, it exports. An export
       failure makes exit 0 into 1.
 2. **The wait** (`server/headless/run.ts:87-129`):
@@ -1151,6 +1233,11 @@ doctors. Additions:
    box probe through the connector, so it is not only a read
    (`:2-3`, `:106`). Each command it runs has a 10 s limit
    (`:267-273`).
+9. The headless `doctor` warns when a saved session ends in less than 14
+   days: "this session expires in N days: sign in again with openmausbot
+   login (a script: openmausbot token create)". For one day it says "1
+   day" (`server/headless/commands.ts:44-47` at `fa1a92378`) (changed
+   after v0.1.187).
 
 ### 3.21 The machine roster and `GET /api/machine`: not built
 
@@ -1401,7 +1488,8 @@ sees is text in the terminal, and the existing pages of the web app.
    has the card.
 6. **The Devices page** of the web app uses `src/lib/devices.ts` (section
    3.21). It is the nearest thing to a roster. Its components were not read
-   for this file.
+   for this file. Only the change of its phone QR was read (section
+   "Changes up to `fa1a92378`") (changed after v0.1.187).
 7. **The "Update server" button** uses `server/server-update.ts` (section
    3.12). Its component was not read.
 8. The CLI prints human text by default, and `--json` gives the JSON of
@@ -1841,3 +1929,19 @@ About the method:
     can be missing.
 27. Line numbers of `server/index.ts` in earlier research files can be off
     by some lines from those here, because they read older commits.
+
+From the update to `fa1a92378`:
+
+28. That the phone app makes the same check as `phoneAppAcceptsLink`. The
+    only source is the comment at
+    `packages/phone-protocol/src/pairing-code.ts:113-115`, which names
+    `serverTransportAllowed` of phone-core. That code is not in the clone.
+    The claim that iOS treats 100.64/10 as public comes from the same
+    comment.
+29. Whether the Android app refuses the same addresses. An Android invite
+    skips the new check (`server/cli-pairing.ts:51-52`).
+30. That each MagicDNS name ends in `.ts.net`. The wizard's fallback
+    address over Tailscale is accepted by the phone app only then
+    (`packages/phone-protocol/src/pairing-code.ts:126`).
+31. The desktop pair dialogs were read only in the lines that
+    `7479711c3` changes, not completely. No test of the reference was run.
