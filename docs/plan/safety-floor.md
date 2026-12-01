@@ -17,6 +17,11 @@ folder.
   a shell line (P765). It repaired no "Problem in the reference" of this file.
   A line number at `e1cc6a290` says so. The other line numbers are at
   `96ff84455`.
+- **Updated on 2026-11-30 to reference commit `fa1a92378`** (after v0.1.187,
+  tag commit `238f2c67e`). The reference reads three more forms of a
+  prefix or a wrapper (P970, P971). It repaired no "Problem in the reference"
+  of this file. A line number at `fa1a92378` says so. The commits from
+  `e1cc6a290` to `238f2c67e` are not read yet.
 - **The main finding:** the safety floor is a fixed list of shell commands
   that the server never allows by itself. It changes only an automatic
   allow, it is off by default, and it does nothing on a Windows server. The
@@ -210,3 +215,58 @@ The main session gives these proposals their P-numbers. Line numbers are at
     same day. A test row would show such a hole at once.
   - Source: `safety-floor.ts:128-144`, `:295-301`;
     `safety-floor.test.ts:151-158`, `:624-635`.
+
+## Update to `fa1a92378` (after v0.1.187)
+
+The research file has the facts in its section "Changes up to `fa1a92378`
+(after v0.1.187)". Each line of the reference here is at `fa1a92378`. The
+main session gives the P-numbers.
+
+- **P970 (plan, step 10, `bot-core`, `approval/floor.rs`; with P765). Our
+  floor reads past a lone `-` and each `=` operand of `env`, and past a
+  leading `--` of `eval`.** Follow the reference:
+  1. After the options of `env`, skip one lone `-`. GNU env reads it as
+     `-i` (`safety-floor.ts:363`, `:463`).
+  2. Then skip each word that holds `=`, whatever its name. GNU env sets
+     each such operand. A shell-style assignment before the command keeps
+     its own, narrower rule (`safety-floor.ts:363`, `:371`, `:412`, `:464`).
+  3. Before `eval` joins its words into a new line, drop one leading `--`
+     (`safety-floor.ts:640`).
+  4. In Rust, `loneDash` and `assigns` are fields of the prefix table, as
+     in the reference (`safety-floor.ts:359`). Only `env` sets them.
+  - Why: up to v0.1.187, `env - rm -rf /`, `env 'X-Y=1' rm -rf /etc` and
+    `eval -- 'rm -rf /'` read as clear, so an automatic allow could run
+    them (`9729f2734`, `4d501e86e`, `ae78c3d7f`, after the tag). This
+    follows the reference. Plan table row: "The approval model changed".
+  - Open question for the author: `sudo` has no `assigns`
+    (`safety-floor.ts:361`), so `sudo 'X-Y=1' rm -rf /etc` reads as clear.
+    A run of the floor shows this. Whether `sudo` sets such a word and
+    runs the command after it is not verified. Check `sudo` before step 10,
+    and add it to P970 only if it does.
+  - Source: `safety-floor.ts:356-364`, `:463-464`, `:640`.
+- **P971 (plan, step 10, the tests of `approval/floor.rs`; with P766). Port
+  the new rows of the reference, and add three rows that it does not
+  pin.** Port the seven blocked rows (`safety-floor.test.ts:112-116`,
+  `:144-145`) and the three allowed rows (`:393-394`, `:398`). Add
+  `env -u FOO - rm -rf /` (blocks), `command eval -- 'rm -rf /'` (blocks)
+  and `env -i -- X-Y=1 rm -rf /etc` (blocks).
+  - Why: the ported rows follow the reference. The three added rows are a
+    judgment call. The code of the reference blocks each of them (a run of
+    `floorReading` at `fa1a92378`). But no test pins these three forms: a
+    lone `-` after an option that takes a value, `eval --` after a prefix,
+    and an `=` operand after `--`. Plan table row: "The approval model changed".
+  - Source: `safety-floor.ts:463-464`, `:640`; `safety-floor.test.ts:112-116`,
+    `:144-145`, `:393-394`, `:398`.
+
+**New facts for proposals that exist:**
+
+- **P49 and P97:** not repaired at `fa1a92378`. Each example of P49 still
+  reads as clear, and the gate is still off on Windows
+  (`safety-floor-gate.ts:36-39`, no diff from `238f2c67e`). The cited lines
+  of `safety-floor.ts` moved again. At `fa1a92378`, `:358-371` is
+  `:359-372`, `:534-536` is `:537-539`, `:568` is `:571`, `:590` is `:593`,
+  `:612` is `:615`, `:629` is `:632`, and `:646-653` is `:649-656`. `:1-3`
+  and `:156-162` did not move. In `safety-floor.test.ts`, `:582` is now
+  `:592` and `:587` is `:597`. `:19-23` did not move.
+- **P388:** not repaired. `drivers/permission-command.ts` has no diff from
+  `238f2c67e` to `fa1a92378`.

@@ -9,6 +9,11 @@ this file.
 
 - **Steps:** 6, 7, 10, 11 to 15, 16.
 - **State:** all open.
+- **Updated on 2026-11-30 to reference commit `fa1a92378`** (after v0.1.187,
+  tag commit `238f2c67e`). One commit changes how the server reads the name
+  of an MCP tool (P972). The commits from `ad27f0716` to `238f2c67e` are not
+  read yet. A line number at `fa1a92378` says so. The other line numbers
+  are at `ad27f0716`.
 - **The main finding:** the engine owns the wait, not the server. The open
   request lives in the memory of the driver, and the first answer deletes it
   (`server/drivers/claude.ts:499-500`, `:571-577`). A restart does not close
@@ -118,3 +123,44 @@ this file.
   `announcements/releases.json` did not find this text, and commit
   `b82764109` keeps a 15-minute fail-safe for permission cards. A check of
   the row can correct it.
+
+## Update to `fa1a92378` (after v0.1.187)
+
+The research file has the facts in its section "Changes up to `fa1a92378`
+(after v0.1.187)". Each line of the reference here is at `fa1a92378`. The
+main session gives the P-numbers.
+
+- **P972 (plan, step 10, `bot-protocol` and `bot-core`, the decision
+  function). The engine request carries the MCP server and the tool as two
+  fields, and each rule reads those fields.** The driver reads
+  `mcp__<server>__<tool>` one time, into a typed tool reference. The
+  question guard, the web search rule and the "Always allow" key then
+  compare the tool field. No rule reads the raw name with its own pattern.
+  - **Problem in the reference:** the decision reads the bare name with a
+    pattern, and the "Always allow" key reads it with a second parser. Up
+    to v0.1.187 the pattern removed nothing when the server name had `_`.
+    So a Full turn allowed `mcp__my_agent__ask_user` with no card. Approve
+    for me showed a card for a web search that the mode promises to allow
+    (`64bdbcdf4`, after the tag; `server/auto-approve.ts:70-74`,
+    `:113`, `:117`, `:123`). At `fa1a92378` a server name with `__` still
+    hides the tool: `mcp__a__b__ask_user` gives `b__ask_user`, and the
+    question guard does not see it. The spoken label of a live approval
+    keeps the old pattern (`packages/phone-protocol/src/live-approval.ts:63`).
+    The release problem: "The approval model changed" (section 5 of
+    `../research/changelog.md`, `:167`, `:186`).
+  - Why: better than the reference. One parser gives one answer, so the
+    question guard and the grants cannot disagree about which tool a
+    request names. Whether an engine allows `__` in a server name is not
+    verified. If no engine allows it, the open hole is only a risk, and the
+    gain is one parser in place of three.
+  - Source: `server/auto-approve.ts:65`, `:68`, `:70-74`, `:113-125`;
+    `server/provider-tool-allow.ts:29-34`;
+    `packages/phone-protocol/src/live-approval.ts:63`; tests
+    `server/auto-approve.test.ts:223-235`.
+
+**New facts for proposals that exist:**
+
+- **P140 (decision).** No change. `packages/phone-protocol/src/outbound.ts`
+  and `server/provider-tool-allow.ts` have no diff from `238f2c67e` to
+  `fa1a92378`. The outbound check still comes before each saved grant
+  (`server/auto-approve.ts:119`).

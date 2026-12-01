@@ -19,6 +19,13 @@ line number that is at `e1cc6a290` says so. One reader read the commits of
 the range that touch the floor and the decision log. The main session checked
 the key facts against the code.
 
+**Updated on 2026-11-30 to commit `fa1a92378`** (after the release v0.1.187,
+tag commit `238f2c67e`). The section "Changes up to `fa1a92378` (after
+v0.1.187)" names three commits that change the floor. Each statement that
+they make wrong has the mark "(changed after v0.1.187)". A line number at
+`fa1a92378` says so. The commits from `e1cc6a290` to `238f2c67e` are not
+read yet.
+
 This file adds to [`approval-levels.md`](approval-levels.md) (sections 3.12
 and 3.13) and [`approval-cards.md`](approval-cards.md). It does not repeat
 them. The approval levels and the cards are out of scope.
@@ -153,6 +160,72 @@ Still the same at `e1cc6a290` (the reader ran each line again on copies of
   (`drivers/permission-command.ts:78-81`). `ls \` and a newline and then
   `rm -rf ~` still reads as clear.
 - The gate is still off on a Windows server (`safety-floor-gate.ts:36-39`).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `e1cc6a290`, which is older than the tag
+`238f2c67e`. The commits from `e1cc6a290` to `238f2c67e` are not read yet.
+A `git log` of that range lists no commit for `safety-floor.ts`,
+`safety-floor-gate.ts`, `decision-log.ts`, `drivers/permission-command.ts`
+or `auto-approve.ts`. The other cited files were not checked.
+
+From `238f2c67e` to `fa1a92378`, three commits change the floor. Each line
+number in this section is at `fa1a92378`. No tag and no release has them
+yet. Each commit is dated 2026-11-24. Two merges of 2026-11-28 bring them:
+`784c8adae` (pull request #7368, the two `env` commits) and `4c9fb7801`
+(pull request #7367, the `eval` commit). The net `git diff 238f2c67e fa1a92378` of
+`safety-floor.ts` and its test is exactly these three commits.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| After the options of `env`, a lone `-` is one more option (GNU env reads it as `-i`). The floor skips it and reads the command after it. Before, the `-` was the command word, so `env - rm -rf /` read as clear. Now it is `delete-root`. A new field `loneDash` of the prefix table carries the rule, and only `env` sets it | `9729f2734` | after v0.1.187 | `safety-floor.ts:356-359`, `:363`, `:463`; tests `safety-floor.test.ts:112-114`, `:393` | 3.2, 6 |
+| After the options of `env` (and after a lone `-`), the floor skips each word that holds `=`, whatever its name. GNU env sets each such operand. Before, only a shell-style name (`ASSIGNMENT`, `:371`) was skipped, so `env 'X-Y=1' rm -rf /etc` read as clear. Now it is `delete-system-directory`. A new field `assigns` carries the rule, and only `env` sets it | `4d501e86e` | after v0.1.187 | `safety-floor.ts:358-359`, `:363`, `:464`; tests `safety-floor.test.ts:115-116`, `:394` | 3.2, 6 |
+| `eval` drops one leading `--` before it joins its words into a new line. Before, the `--` became the command word, so `eval -- 'rm -rf /'` read as clear. Now it is `delete-root`. `eval -- echo rm -rf /` stays clear | `ae78c3d7f` | after v0.1.187 | `safety-floor.ts:640`; tests `safety-floor.test.ts:144-145`, `:398` | 3.2, 6 |
+
+The commit text of each change gives the reason: "GNU env reads a lone -
+after its options as -i", "GNU env sets each operand that holds "=" before
+the command, whatever the name", and "Bash's eval takes -- before the text
+it runs".
+
+**Runs of the floor.** Node 25.4.0 ran `floorReading` from copies of
+`safety-floor.ts` at `238f2c67e` and at `fa1a92378`, for the platform
+`linux`.
+
+1. Each blocked test row above was clear at `238f2c67e`. Each one blocks
+   at `fa1a92378`.
+2. The three rules also apply through other prefixes and options.
+   `env -u FOO - rm -rf /`, `env -- - rm -rf /` and
+   `env -i -- X-Y=1 rm -rf /etc` block. `command eval -- 'rm -rf /'` and
+   `builtin eval -- 'rm -rf /'` block too.
+3. These stay clear: `env 'X-Y=1' ls -la /`, `eval -- echo rm -rf /`,
+   `eval -- -- rm -rf /` and `eval -x 'rm -rf /'`.
+4. `sudo 'X-Y=1' rm -rf /etc` stays clear. Only `env` has `assigns`
+   (`safety-floor.ts:361`, `:363`). So a word with `=` and a name that is
+   not shell-style is the command word after `sudo`. Whether `sudo` sets
+   such a word and runs the command after it is not verified.
+
+**A commit that this file cites, with no change to the floor.**
+`64bdbcdf4` (2026-11-28, after v0.1.187) changes `auto-approve.ts`. It reads
+the bare name of an MCP tool past a server name that has `_`
+([`approval-cards.md`](approval-cards.md), section "Changes up to
+`fa1a92378`"). It does not change the floor or the decision log. The
+outbound check that section 9 cites at `:116` (at `e1cc6a290`) is at
+`auto-approve.ts:119` at `fa1a92378`.
+
+**What did not change.** `safety-floor-gate.ts`, `decision-log.ts`,
+`drivers/permission-command.ts` and `drivers/openai-chat-safety-floor.test.ts`
+have no diff from `238f2c67e` to `fa1a92378`. The "More gaps" of section 3.1
+are not part of these commits. Lines of `safety-floor.ts` after `:357` moved
+by 1 (the comment of the prefix table has one more line). Lines after
+`:462` moved by 3.
+
+**Not verified in this update:**
+
+- That GNU env reads a lone `-` as `-i`, and that it sets an operand with
+  `=` and any name. BSD env on macOS was not checked. This is the claim of
+  the two commits. Nobody ran `env`.
+- That bash `eval` takes `--` before its text. Nobody ran bash.
+- The test suite of the reference was not run. Only the runs above.
 
 ## 2. Files read completely
 
@@ -376,12 +449,18 @@ in lower case, without `.exe`, `.com`, `.cmd` or `.bat` (`:361-363`).
   gives `{read: false}` (`:365-368`, `:440-442`).
 - A long option that is only the start of a name, for example `sudo --us`,
   gives `{read: false}` (`:421-422`).
+- After the options of `env`, a lone `-` is skipped, and then each word
+  that holds `=`, whatever its name (`safety-floor.ts:463-464` at
+  `fa1a92378`). Before, `env - rm -rf /` and `env 'X-Y=1' rm -rf /etc` read
+  as clear (changed after v0.1.187).
 
 **Wrappers that it reads again:**
 
 - `sh bash zsh dash ksh ash fish` with `-c` (also `-ec`, `-xc`) (`:355`,
   `:452-466`).
-- `eval`, with its words joined by a space (`:621`).
+- `eval`, with its words joined by a space (`:621`). One leading `--` is
+  dropped first (`safety-floor.ts:640` at `fa1a92378`) (changed after
+  v0.1.187).
 - `pwsh -c` or `powershell -Command` off Windows: the line after the flag is
   read two times, as POSIX and then as PowerShell (`:593-599`).
 - On a Windows host: `cmd /c` or `/k`, and `powershell` or `pwsh -Command`
@@ -902,6 +981,9 @@ skip the mode check on Windows (`admin-activity.test.ts:192`).
   at least 40 Windows rows (`:643-650`). A Windows row must block on Windows
   and must not block on macOS or Linux (`:13-17`, `:660-664`).
 - The new dash rows (`:223-227`, `:488`).
+- New at `fa1a92378`: seven blocked rows for `env -`, an `env` operand
+  with `=` and `eval --` (`safety-floor.test.ts:112-116`, `:144-145`), and
+  three allowed rows (`:393-394`, `:398`) (changed after v0.1.187).
 - The "not clear" rows: an arithmetic `<<` is read as a heredoc that never
   ends, so `(( x << 1 ))` is unreadable. The test calls this a "KNOWN
   LIMITATION" (`:614-624`). `env -S` with a variable, a short long option,

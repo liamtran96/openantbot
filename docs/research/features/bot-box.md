@@ -9,9 +9,9 @@ self-check.
 - Reference: the reference project at commit `42f86aefd` (2026-11-27). It
   includes the release v0.1.184. Each path below is relative to its clone.
 - Updated on 2026-11-29 to commit `238f2c67e` (2026-11-29), the version
-  commit of v0.1.187. v0.1.187 has no tag and no release. The newest
-  release is v0.1.186 (tag `70eb44c1a`), and no commit of this update is
-  in it. This file had no section for v0.1.186, and the update to v0.1.186
+  commit of v0.1.187. It is now the tag of the release v0.1.187 (changed
+  after v0.1.187). When this update ran, the newest release was v0.1.186
+  (tag `70eb44c1a`), and no commit of this update is in it. This file had no section for v0.1.186, and the update to v0.1.186
   did not read it, so this update read all commits from `42f86aefd` to
   `238f2c67e` that change the files this file cites. The section "Changes
   up to `238f2c67e` (v0.1.187)" lists the changes. This file is correct for
@@ -19,6 +19,13 @@ self-check.
   and their line numbers are from that commit, unless a line gives
   `238f2c67e`. One reader read the diffs of the range completely, and the
   changed files completely or in the ranges of section 2 (group `box`).
+- Updated on 2026-11-30 to commit `fa1a92378` (2026-11-30, the upstream
+  main), 112 commits after the tag v0.1.187 (`238f2c67e`). v0.1.188 has no
+  tag and no release. Three commits of that range change this feature. The
+  section "Changes up to `fa1a92378` (after v0.1.187)" lists them, and each
+  statement marked "(changed after v0.1.187)" is at `fa1a92378`. One reader
+  read the three diffs and the changed files (section 2, group `box` of the
+  update to `fa1a92378`).
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -100,6 +107,9 @@ The parts:
 7. The **system-call filter** (`server/bot-box/seccomp.ts`). A **seccomp**
    filter is a small program that the kernel runs on each system call. The
    reference refuses 34 system calls with the error `EPERM`, on x86-64 only.
+   It stops a process that uses an x32 call number
+   (`server/bot-box/seccomp.ts:41-44`, at `fa1a92378`) (changed after
+   v0.1.187).
 8. The **sign-in masks** (`server/bot-box/sign-in-masks.ts`). In the
    server's HOME, a box keeps only the sign-in file of its own engine
    account. Every other sign-in file is covered by an empty read-only file.
@@ -124,7 +134,8 @@ From `42f86aefd` to `238f2c67e`, the 15 commits of the table (two of them
 merges with no content of their own) change this feature. Each line number in this section is at `238f2c67e`. "Tag" says if
 the commit is in the release v0.1.186 (`git merge-base --is-ancestor
 <commit> 70eb44c1a`). No commit of the table is in it, so each row says
-"after v0.1.186". v0.1.187 has no tag yet.
+"after v0.1.186". `238f2c67e` is now the tag v0.1.187 (changed after
+v0.1.187).
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
@@ -256,6 +267,134 @@ start the container and wait up to 90 s for its desktop
 409 comes after this work, not at once. This was the same at `42f86aefd`.
 Since `ed020447b`, a scheduled turn also waits for a running container in
 this path (`index.ts:7897`, `:7971`, `:11505`).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `238f2c67e` before, so it is complete up to the tag
+v0.1.187. This update reads the commits from `238f2c67e` to `fa1a92378`
+(2026-11-30, the upstream main). v0.1.188 has no tag and no release. Each
+line number in this section is at `fa1a92378`.
+
+Three commits change this feature. Their author dates are 2026-11-28, but
+none of them is an ancestor of the tag `238f2c67e` (`git merge-base
+--is-ancestor <commit> 238f2c67e` fails). Three merges of 2026-11-29 add
+them to the main line. The net diff of `server/bot-box/` from `238f2c67e`
+to `fa1a92378` has only the changes of these three commits: six files, 67
+lines added and 11 removed.
+
+These commits change a file that this file cites, but not the box:
+`f928e86e2` and `19ba44862` (the memory journal). The first adds
+`OMB_MEMORY_JOURNAL_MAX_BYTES` to the server-only names of
+`server/bot-box/env.test.ts`, and the second removes it again. The net
+diff of `env.test.ts` is empty, and section 3.4 stays true. The other
+files outside `server/bot-box/` that the section "Changes up to
+`238f2c67e`" cites did not change from `238f2c67e` to `fa1a92378`
+(`git diff --stat`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The broker refuses a client path that leaves the path of the grant. The URL parser resolves `..` and `%2e%2e` when the broker sets the path. Before, a grant to `https://api.example/v1` reached `https://api.example/organization/admins` with the real key. Now the resolved path must be the grant path or below it. Else the broker answers 502 `bad_upstream` | `57837c9aa`; merge `48780f887` (#7905) | after v0.1.187 | `server/bot-box/broker.ts:116-129` (the check at `:125`), `:178-179`; test `server/bot-box/broker.test.ts:164-170` | 3.8, 6, 8 (P585, problems of section 5), 9 |
+| The system-call filter kills each call number at or above the x32 bit (`0x40000000`). Before, the x32 number of a denied call, such as `mount` as `0x400000a5`, matched no deny entry and was allowed | `a1b649aea`; merge `36aca4b1c` (#7899) | after v0.1.187 | `server/bot-box/seccomp.ts:11-12`, `:16`, `:41-51`, `:79`; tests `server/bot-box/seccomp.test.ts:17-26`, `:28-44` | 1, 3.10, 3.11, 6, 8 (P587), 9 |
+| The filter file `seccomp.bpf` is written with `writeFileAtomic` and mode `0600`. Before, `writeFileSync` set the mode only when it made a new file, so an old file kept a looser mode | `ae8c7cbde`; merge `b614b2692` (#7900) | after v0.1.187 | `server/bot-box/box.ts:232-241`, `:299`; `server/atomic.ts:53-67`; test `server/bot-box/box.test.ts:128-139` | 3.1, 4, 6, 8 (P586) |
+
+Line moves, to map the older line numbers of this file to `fa1a92378`:
+
+- `server/bot-box/broker.ts`: 246 lines at `238f2c67e`, 253 at
+  `fa1a92378`. Lines up to 118 do not move. Each line after 119 moves by 7.
+  The file did not change from `42f86aefd` to `238f2c67e`.
+- `server/bot-box/seccomp.ts`: 74 lines at `238f2c67e`, 84 at `fa1a92378`.
+  Lines up to 10 do not move. The older line numbers of section 3.10 are
+  corrected in place.
+- `server/bot-box/box.ts`: 411 lines at `42f86aefd`, 412 at `238f2c67e`,
+  416 at `fa1a92378`. Most `box.ts` lines of this file are at `42f86aefd`.
+  From `42f86aefd` to `fa1a92378`: lines 9 to 171 move by 1, lines 172 to
+  233 move by 2, line 234 is replaced by four lines, and each line after
+  234 moves by 5. For example, `:294` is now `:299`, and `:311` is now
+  `:316`.
+
+**The path of a grant** (`57837c9aa`). The commit text says that a grant
+"was fixed per host, not per upstream, while its comment says otherwise".
+The comment of the grant says "Upstream base URL; the client's path is
+appended" (`broker.ts:24`). The flow of `upstreamUrl` at `fa1a92378`:
+
+1. Read the upstream of the grant with the URL parser. A bad URL returns `null`
+   (`broker.ts:118`).
+2. Remove the trailing slashes of its path. This is `base` (`:119`).
+3. With no client path, use the upstream as it is (`:120`). An MCP server
+   at `/mcp` is not one at `/mcp/` (`:113-115`).
+4. With a client path, set the path to `base` and the client path. The URL
+   parser resolves `.`, `..` and their `%2e` forms (`:121-124`).
+5. When the result is not `base` and does not start with `base/`, return
+   `null` (`:125`). The request handler then answers 502
+   `{"error":"bad_upstream"}` (`:178-179`).
+6. Add the client query to the query of the upstream (`:127`).
+
+Limits of the fix:
+
+- The check is a prefix check, not a list of permitted paths. A grant that
+  names only a host still reaches every path of that host (test
+  `broker.test.ts:169-170`). The default upstreams of `anthropic`,
+  `anthropic-token`, `gemini` and `google` name only a host. The default
+  upstream of `openai` is `https://api.openai.com/v1`
+  (`server/bot-box/broker-env.ts:23-27`). So the fix changes the OpenAI
+  grant and each MCP grant, whose upstream is the URL of the server
+  (`server/bot-box/broker-mcp.ts:49`).
+- `%2f` in a client path stays one literal segment. The commit text says
+  so. The test does not check it.
+- A grant with `serve` (the GitHub grant) answers before `upstreamUrl`
+  (`broker.ts:174-177`). This fix does not touch it.
+- The helper `refuse` does not add to `stats.refused` (`broker.ts:165`).
+  So a refused path is not in the count of the report.
+- The commit text says that its author also checked the function
+  directly, because the broker tests skip where unix sockets do not work.
+
+**The x32 numbers** (`a1b649aea`). The x32 ABI is a Linux mode that runs
+programs with 32-bit pointers on x86-64. Its call numbers are the x86-64
+numbers with the bit `0x40000000` set (`seccomp.ts:11`, test
+`seccomp.test.ts:19`). The architecture word is the same, so the first
+check of the filter passes them. The flow of the filter at
+`fa1a92378`:
+
+1. Load the architecture word. Another architecture: `KILL_PROCESS`
+   (`seccomp.ts:35-38`).
+2. Load the call number (`:39`).
+3. A number at or above `0x40000000`: `KILL_PROCESS` (`:41-44`, `:49-51`).
+   This is true for each x32 call, also for a call that is allowed as a
+   plain number (test `seccomp.test.ts:24`).
+4. One of the 34 denied numbers: `EPERM` (`:46`, `:48`).
+5. Else: allow (`:47`).
+
+- The commit text says that `bwrap --unshare-user` gives `CAP_SYS_ADMIN`
+  in the new user namespace. So the mount calls are the range that must
+  not pass. It also says that libseccomp kills the same range. This file
+  did not check libseccomp.
+- The program has 4, then 1, then one for each denied call, then 3
+  instructions. The jump of the guard is the number of denied calls plus 2
+  (`:51`). It is one byte (`:60`). So more than 253 denied calls would
+  overflow. Nothing checks it.
+- The filter is still on only on Linux x86-64 (`:67-70`). The self-check
+  still tests one call, `add_key`, and no x32 number
+  (`server/bot-box/box-probe.ts`, no commit from `42f86aefd` to
+  `fa1a92378`).
+- A program built for x32 now stops in the box (`KILL_PROCESS`), and gets
+  no error code. No test runs such a program.
+
+**The mode of the filter file** (`ae8c7cbde`). The commit text says that an
+old `seccomp.bpf` with a looser mode can come "by an earlier run under
+another umask, a restore, or a shared data folder". It adds: "The box
+re-opens that path on every spawn with no integrity check, so a writer to
+the data folder could substitute a filter that allows everything."
+
+1. `start` makes `<data folder>/box` with mode `0700` (`box.ts:293`).
+2. `writeSeccompFile` calls `writeFileAtomic(file, seccompBytes(), {
+   mode: 0o600 })` (`box.ts:239`).
+3. `writeFileAtomic` opens a new temporary file with the mode, writes it,
+   calls `fsync`, closes it and renames it over the target
+   (`server/atomic.ts:57-67`).
+4. Each boxed spawn still opens the path again with `openSync(seccomp,
+   "r")` (`box.ts:184`). There is still no check of the content. A process
+   that can write the box folder after the start can still change the
+   filter. The fix stops only the case of an old file with a loose mode.
 
 ## 2. Files read completely
 
@@ -405,6 +544,22 @@ All lines at `238f2c67e`. One reader read each commit diff of the section
 - There is no folder `server/egress/`. The egress code is in
   `server/browser/egress/`.
 
+### Group `box` of the update to `fa1a92378`
+
+All lines at `fa1a92378`. One reader read the three commit diffs
+(`57837c9aa`, `a1b649aea`, `ae8c7cbde`) completely, the net diff of
+`server/bot-box/` from `238f2c67e`, and these files:
+
+- Completely: `server/bot-box/seccomp.ts` (84, was 74),
+  `server/bot-box/seccomp.test.ts` (52), `server/bot-box/broker.ts` (253,
+  was 246).
+- Ranges: `server/bot-box/box.ts` 1-12, 150-190, 225-245, 280-320, and the
+  lines with `seccompFile` or `openSync` (of 416).
+  `server/bot-box/box.test.ts` 1-12, 105-142 (of 335).
+  `server/bot-box/broker.test.ts` 150-172 (of 172). `server/atomic.ts` 1-80
+  (of 142). `server/bot-box/broker-env.ts` the lines with `https://`.
+  `server/bot-box/broker-mcp.ts` the lines with `upstream`.
+
 ### Checked by the main session
 
 The main session read these lines again at `42f86aefd` and found them as
@@ -467,7 +622,10 @@ the readers said:
       The gates that opened before stay open. Then the boot of the server
       fails, because `index.ts:722` has no `try`.
    4. Write the seccomp filter to `<data folder>/box/seccomp.bpf` with mode
-      `0600`, on Linux x86-64 only (`:231-236`, `:294`).
+      `0600`, on Linux x86-64 only (`:231-236`, `:294`). At `fa1a92378` it
+      writes a new file and renames it over the old one, so an old file
+      with a looser mode gets `0600` too (`box.ts:239`, at `fa1a92378`)
+      (changed after v0.1.187).
    5. Make three bridges: egress at port 3128, harness at the port of the
       server, broker at port 18080 (`:295-299`, constants `:29`, `:33`).
    6. Make the `BoxRunner` with the code roots, the folders of the engines
@@ -919,7 +1077,12 @@ A request through the broker (`broker.ts:157-213`):
    (`authorization`, `x-api-key`, `x-goog-api-key`, `proxy-authorization`,
    `cookie`, `x-omb-broker`) and sets the grant headers (`:62`, `:68-72`,
    `:183`). The upstream host is fixed. The client path is added to it
-   (`:116-122`).
+   (`:116-122`). At `fa1a92378` the resolved path must be the path of the
+   grant or below it. A `..` or `%2e%2e` path that leaves it gets 502
+   `bad_upstream` (`broker.ts:125`, `:178-179`, at `fa1a92378`). Before,
+   a grant reached any path of its host. A grant that names only a host,
+   such as the default `anthropic` grant, still does (changed after
+   v0.1.187).
 5. A saved header that Node cannot send (a control character, a character
    outside Latin-1): 502 `unusable_credential`. The body names the grant and
    the header, never the value (`:173-181`, `broker-headers.ts:30-37`). A
@@ -1040,25 +1203,39 @@ server's own processes, which run outside the box. Three fixes of v0.1.152:
 
 ### 3.10 The system-call filter
 
+At `fa1a92378` the file has 84 lines. The line numbers of this section
+are at `fa1a92378` where a point says so (changed after v0.1.187).
+
 1. `seccomp.ts` makes a classic BPF program in TypeScript, with no native
    module (`:1-8`).
 2. It loads the architecture word. A process of another architecture is
-   stopped (`KILL_PROCESS`), not refused (`:33-36`).
+   stopped (`KILL_PROCESS`), not refused (`:33-36`; `:35-38` at
+   `fa1a92378`).
 3. It compares the call number with 34 numbers (`:19-26`, `:37-40`): the
    mount family (with the new mount API), kernel modules, kexec, reboot,
    swap, `bpf`, `perf_event_open`, `userfaultfd`, the kernel keyring,
    `open_by_handle_at`, `setns`, `acct`, clock setting, `iopl`, `ioperm`,
    `quotactl` and `lookup_dcookie`. A match returns `EPERM`. Else the call
-   is allowed (`:41-42`). So it is a deny list.
+   is allowed (`:41-42`). So it is a deny list. At `fa1a92378` a number at
+   or above the x32 bit is stopped first (`KILL_PROCESS`), before the deny
+   list (`:41-51`, at `fa1a92378`). So it is a deny list and a kill of the
+   x32 range (changed after v0.1.187).
 4. `unshare`, `clone3`, `ptrace`, `socket` and `connect` stay allowed on
    purpose (`seccomp.test.ts:11-12`). `io_uring_setup` is not in the list.
-5. The program does not check the x32 bit of the call number (`:33-42`).
-   Whether the kernels of the Cloud allow x32 is not verified.
-6. The filter is on only on Linux x86-64 (`:59-61`). On arm64 Linux the box
-   runs with no filter, and the log says "unsupported here" (`box.ts:311`).
-7. The jump distance is one byte (`:51`). A list of more than 255 calls
-   would overflow. Nothing checks it.
-8. `simulate` runs the program as the kernel does, for the tests (`:64-74`).
+5. The program did not check the x32 bit of the call number (`:33-42`).
+   At `fa1a92378` it does: each number at or above `0x40000000` is stopped
+   (`seccomp.ts:11-12`, `:41-44`, at `fa1a92378`). Whether the kernels of
+   the Cloud allow x32 no longer changes what the filter lets through
+   (changed after v0.1.187).
+6. The filter is on only on Linux x86-64 (`:59-61`; `:67-70` at
+   `fa1a92378`). On arm64 Linux the box runs with no filter, and the log
+   says "unsupported here" (`box.ts:311`).
+7. The jump distance is one byte (`:51`; `:60` at `fa1a92378`). A list of
+   more than 255 calls would overflow. At `fa1a92378` the jump of the x32
+   guard is the number of calls plus 2 (`:51`, at `fa1a92378`), so the
+   limit is 253 calls (changed after v0.1.187). Nothing checks it.
+8. `simulate` runs the program as the kernel does, for the tests (`:64-74`;
+   `:73-84` at `fa1a92378`, with the new `jge` step at `:79`).
 
 ### 3.11 The self-check
 
@@ -1108,7 +1285,9 @@ not permitted" (with the filter), and six broker checks
   limit of 60 s. Then all results are lost (`box-probe.ts:71-102`,
   `:161-191`, `self-check.ts:156`).
 - The filter check tests one call of 34, with `python3`. Without `python3`
-  in the box the check fails (`box-probe.ts:173-179`).
+  in the box the check fails (`box-probe.ts:173-179`). At `fa1a92378` it
+  still tests no x32 number, and no check reads the mode of the filter
+  file (`box-probe.ts` did not change).
 - A process is told apart by its process id and its start time
   (`box-probe.ts:52-65`).
 
@@ -1328,7 +1507,7 @@ The limits that apply to a boxed bot are outside the box:
 | Box folder | `<data folder>/box/` | `0700` (`box.ts:288`) |
 | Gate sockets | `<data folder>/box/egress.sock`, `harness.sock`, `broker.sock` | No `chmod`. The folder protects them |
 | Relay sockets | `<data folder>/box/relay-<12 hex>.sock` | No `chmod` (`relay.ts:37`) |
-| Filter | `<data folder>/box/seccomp.bpf` | `0600` (`box.ts:231-236`) |
+| Filter | `<data folder>/box/seccomp.bpf` | `0600` (`box.ts:231-236`). At `fa1a92378` a new file with `0600` is renamed over the old one, so an old looser mode does not stay (`box.ts:239`, at `fa1a92378`) (changed after v0.1.187) |
 | Self-check fixture | `<data folder>/box/check-<8 hex>/` | `0700`, deleted after the run |
 | Uploads for a box | `<data folder>/box-uploads/<bot>/<thread>/` | Folder `0700`, files are hard links of `0600` uploads |
 | Permission socket | `<data folder>/perm-<tag>.sock`, or `/tmp/omb-perm-<16 hex>.sock` | `0600` after `listen` |
@@ -1431,6 +1610,7 @@ and the plan skip on Windows. All `*.linux.test.ts` files skip where
 | `detect.test.ts:8-30` | On by default on a Cloud home, off elsewhere. `OMB_BOT_BOX` decides either way. macOS gives `not-linux`. No `bwrap` gives `no-bwrap`. A failed probe gives `userns-refused` |
 | `box.test.ts:38-55` | The spawn runs under `bwrap`. The environment keeps only allowed names and gets the proxy names. Denied and unknown names are gone |
 | `box.test.ts:139-148` | Off: `wrap` returns `null`, one log line, no box folder |
+| `box.test.ts:128-139` (at `fa1a92378`) | An old filter file with mode `0644` gets `0600` and the new content. Skips on Windows and where the filter is not supported (changed after v0.1.187) |
 | `box.test.ts:152-191` | On: three sockets. A key becomes `omb_t0_` and 48 hex. A raw key of a CLI with no base URL stays and is named. `release()` ends the token |
 | `box.test.ts:245-276` | A `bot` spawn is boxed. A spawn of the server and `box: false` are not |
 | `plan.test.ts:46-66` | A turn sees its own folders and the code, and nothing else of the data folder |
@@ -1453,12 +1633,14 @@ and the plan skip on Windows. All `*.linux.test.ts` files skip where
 | `sign-in-masks.linux.test.ts:40-83` | In a real box: a masked file is empty and cannot be written or renamed. The own file can be written in place |
 | `tool-caches.test.ts`, `tool-caches.linux.test.ts` | The cache variables, the tag file, and that the plan does not change |
 | `broker.test.ts:69-165` | The real key is added, client credentials are dropped, the event stream passes, wrong, revoked and expired tokens are refused |
+| `broker.test.ts:164-170` (at `fa1a92378`) | `upstreamUrl` refuses `/../..` and `/%2e%2e/%2e%2e` below `/v1`, and keeps `/models`, `/` and any path of a grant with only a host (changed after v0.1.187) |
 | `broker-env.test.ts:8-59` | The rewrite of the keys and base URLs, two keys behind one base URL |
 | `broker-headers.test.ts:33-167` | A bad saved key fails one request, ten times, and the server keeps serving. A server with bad keys on disk starts |
 | `broker-mcp.test.ts:32-142` | URL server headers move to the broker. stdio servers keep their environment. A token stays across turns while the headers stay |
 | `broker-mcp-refusal.test.ts:58-157` | The 401 of a tool call becomes a tool error in words. Other 401s pass |
 | `broker-probe.test.ts:30-65` | The settings test goes through the broker and ends its grant |
 | `seccomp.test.ts:8-36` | Each denied call gives `EPERM`. Common calls pass. Another architecture is stopped |
+| `seccomp.test.ts:17-26`, `:28-44` (at `fa1a92378`) | The x32 number of five denied calls, and of call 0, is stopped. The packed program has the `jge` guard (changed after v0.1.187) |
 | `self-check.linux.test.ts:26-52` | All checks pass in a real box. Each mutation fails its checks (but see the `share-net` row, section 3.11) |
 | `bridge.test.ts`, `relay.test.ts` | The bridge script, the Node bridge, the relay limits |
 | `ask-socket.linux.test.ts:50-64` | A question reaches the person from a real box through the permission socket |
@@ -1634,11 +1816,19 @@ ordered by importance.
     short time (`claude.ts:441-446`), worst for the fallback in `/tmp`. Any
     process in the box can take a relay connection and get the OAuth code
     (`relay.ts:24-29`, `:46`).
+  - At `fa1a92378` the reference fixed the same pattern for the filter
+    file: the mode goes on a new file before the rename, not on an old file
+    (`box.ts:239`, `server/atomic.ts:61-62`, at `fa1a92378`, commit
+    `ae8c7cbde`) (changed after v0.1.187).
 - **P587 (later, with the box). The filter checks the x32 bit, has a table
   for aarch64, and comes from a maintained crate,** with a simulator test as
   `seccomp.ts:64-74` has. Check the license of the crate first (`AGENTS.md`).
   - Kind: a judgment call. The filter does not check the x32 bit
     (`seccomp.ts:33-42`) and is off on arm64 (`:59-61`).
+  - At `fa1a92378` the reference added the x32 part: a number at or above
+    the x32 bit is stopped (`seccomp.ts:41-44`, at `fa1a92378`, commit
+    `a1b649aea`). The aarch64 table, the crate and a check of the jump
+    length are still open (changed after v0.1.187). See P978 of the plan.
 - **P588 (later, with the box). The plan has `--clearenv` with explicit
   variables, a short list of `/etc` files, and a property test.** The
   property: no path of the data folder is visible unless a line grants it.
@@ -1740,6 +1930,13 @@ ordered by importance.
   - Still open: old MCP tokens not revoked (P578), the token not revoked on a
     failed spawn (P578), and Team Cloud sign-in files writable by each bot
     (`box.linux.test.ts:62-66`).
+  - A broker grant reached each path of its upstream host with the real
+    key, through `..` or `%2e%2e`, until `57837c9aa` (after v0.1.187). Now
+    the path must stay below the path of the grant (`broker.ts:125`, at
+    `fa1a92378`). A grant that names only a host still reaches each path
+    of that host (changed after v0.1.187). See P977 of the plan.
+  - The x32 numbers of the denied system calls passed the filter until
+    `a1b649aea` (after v0.1.187).
 - **The person's own engine config reaches the bots** (v0.1.104,
   v0.1.170, v0.1.175). The box does not stop it: it is off on the desktop,
   and it masks sign-in files, not instruction files (`layout.ts:57-68`).
@@ -1777,7 +1974,17 @@ ordered by importance.
 - Whether the harness and egress checks also fail under `share-net`. A
   shared network has no bridges (`box.ts:175`), so they probably do. The
   main session did not run the test.
-- Whether the kernels of the Cloud hosts allow the x32 ABI.
+- Whether the kernels of the Cloud hosts allow the x32 ABI. At `fa1a92378`
+  this does not change what the filter lets through, because the filter
+  stops each x32 number (`seccomp.ts:41-44`, at `fa1a92378`) (changed
+  after v0.1.187).
+- At `fa1a92378`: whether `%2f` in a client path stays one literal segment
+  of the upstream path. The commit text of `57837c9aa` says so, and no test
+  checks it.
+- At `fa1a92378`: what an x32 program in the box sees when the filter stops
+  it. The kernel behaviour of `KILL_PROCESS` was not checked here.
+- At `fa1a92378`: the statement of the commit text of `a1b649aea` that
+  libseccomp stops the same x32 range.
 - The memory cost of a Node bridge against `socat`. Only "about 5 ms and
   3 MB for each box, plus one socat for each bridge" is stated
   (`docs/bot-box.md:59`).

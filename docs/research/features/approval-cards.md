@@ -7,9 +7,14 @@ with Undo, the record of an approval result, old cards that close, a narrow
 inspector" of [`../reference-features.md`](../reference-features.md). It is
 for step 10 of [`../../plan/README.md`](../../plan/README.md).
 
-- **Reference commit:** `ad27f0716`. Each line number in this file is at
-  that commit. The earlier files of step 10 used `ed8cb7278`, so some of
-  their line numbers are different.
+- **Reference commit:** two commits.
+  - `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release):
+    the section "Changes up to `fa1a92378` (after v0.1.187)". A line
+    number at `fa1a92378` says so. The commits from `ad27f0716` to the tag
+    `238f2c67e` are not read yet.
+  - `ad27f0716`: all the other parts. Each other line number is at that
+    commit. The earlier files of step 10 used `ed8cb7278`, so some of their
+    line numbers are different.
 - **Method:** eight subagents read eight groups of files. Each subagent read
   its files completely, or in recorded ranges, and listed them (section 2).
   The main session checked 24 key claims against the code (section 2.2).
@@ -141,6 +146,62 @@ The main findings:
    buffer keeps it (`server/harness/public-reply.ts:1-3`,
    `server/index.ts:6308-6310`). The window masks shapes only. The inspector
    shows the raw live events until it reloads from disk.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `ad27f0716` (2026-11-24), which is older than
+the tag `238f2c67e`. The 1,085 commits from `ad27f0716` to `238f2c67e` are
+not read yet. One of them, `65780d818`, changes `server/auto-approve.ts`
+(the outbound check also reads a `Run mcp_…` summary, see
+[`safety-floor.md`](safety-floor.md)). So each citation of
+`auto-approve.ts` outside this section is at `ad27f0716`, and its line can
+be different now.
+
+From `238f2c67e` to `fa1a92378`, one commit changes this feature. Each line
+number in this section is at `fa1a92378`. No tag and no release has it yet.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The server reads the bare name of an MCP tool past a server name that has `_`. `bareToolName` removes `mcp__<server>__` with a non-greedy pattern, `/^mcp__.+?__/`. Before, the pattern `/^mcp__[^_]+__/` removed nothing when the server name had `_`. Two rules of `autoVerdict` read the bare name: the question guard, which comes before Full, and the web search of Approve for me. So, before, a Full turn answered `mcp__my_agent__ask_user` with no card, and Approve for me showed a card for `mcp__brave_search__web_search`. Now `autoVerdict` gives the first no automatic answer at any level (source `no-grant`). It allows the second in the mode `auto` (source `web-search`) | `64bdbcdf4` (2026-11-28) | after v0.1.187 | `server/auto-approve.ts:65`, `:68`, `:70-74`, `:113`, `:117`, `:123`; tests `server/auto-approve.test.ts:223-235` | 3.1 |
+
+Details:
+
+1. The commit text says: "Real MCP server names do: this repo's own
+   fixtures use mcp__claude_ai_Gmail__send_message."
+2. The order of `autoVerdict` did not change. The question guard is first
+   (`auto-approve.ts:113-115`), then Full (`:117`). The web search rule
+   applies only in the mode `auto` (`:123-125`).
+3. The question tool of the server itself is on the MCP server `ogb`, with
+   the name `ask_user` (`server/permission-proxy.ts:13`, and
+   [`question-cards.md`](question-cards.md), section 3.2). Its server name
+   has no `_`, so the old pattern already read it. The change matters for a
+   question tool or a web search tool of another MCP server.
+4. A server name that holds `__` still hides the tool. The pattern stops at
+   the first `__`, so `mcp__a__b__ask_user` gives the bare name
+   `b__ask_user`, and the question guard does not see it. Node ran both
+   patterns on such names. Whether an engine allows `__` in a server name
+   is not verified.
+5. The phone protocol keeps the old pattern for the spoken label of a live
+   approval (`packages/phone-protocol/src/live-approval.ts:63`). The commit
+   text says that this is left "for its own change", because it "only
+   degrades a spoken label".
+6. The "Always allow" key of section 3.7 does not use `bareToolName`. It
+   splits the name at each `__` and takes the first part as the server
+   (`server/provider-tool-allow.ts:29-34`). So it read a server name with
+   `_` correctly before this commit too. The two readings agree: the
+   server name ends at the first `__`.
+
+These files that this research cites have no diff from `238f2c67e` to
+`fa1a92378`: `server/request-card.ts`,
+`server/always-allow.ts`, `server/provider-tool-allow.ts`,
+`server/command-allowlist.ts`, `server/direct-apply.ts`,
+`server/routes/undo.ts`, `server/host/secret-cards.ts`,
+`server/routes/secret-cards.ts`, `server/drivers/claude.ts`,
+`server/drivers/acp/core.ts`, `packages/phone-protocol/src/wire.ts`,
+`packages/phone-protocol/src/outbound.ts`,
+`packages/phone-protocol/src/live-approval.ts`,
+`src/components/PendingApproval.tsx` and `src/components/ApprovalCard.tsx`.
+`server/index.ts` and the other cited files were not checked.
 
 ## 2. Files read completely
 

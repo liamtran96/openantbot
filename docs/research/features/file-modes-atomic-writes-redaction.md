@@ -6,10 +6,19 @@ the reference project is
 parts 4 (the store and the data folder) and 11 (security) of
 [`../README.md`](../README.md).
 
-The reference project is the local clone at `../OpenMausBot`, commit
-`3aec210054cdbafec0701100796335f0de1a5b8e`. All paths in this file are
-relative to its root, unless a path starts with `crates/` or `docs/`, which
-are ours. Nobody opened its `enterprise/` directory.
+The reference project is the local clone at `../OpenMausBot`. This file is
+read at two commits:
+
+- `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release): the
+  section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
+  marked "(changed after v0.1.187)". The commits from `3aec210` to
+  `238f2c67e` (the tag v0.1.187) are not read yet.
+- `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
+  other line number is at that commit.
+
+All paths in this file are relative to the root of the reference, unless a
+path starts with `crates/` or `docs/`, which are ours. Nobody opened its
+`enterprise/` directory.
 
 ## 1. In short
 
@@ -60,6 +69,74 @@ Terms used in this file:
   password. The server knows it by value and replaces it with `••••••`.
 - **Event log:** the file `events/<threadId>.ndjson` that keeps each engine
   event of a thread, one JSON object on each line ([`driver-contract.md`](driver-contract.md), section 3).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `3aec210`. That commit is older than the tag
+v0.1.187 (`238f2c67e`), and the commits from `3aec210` to `238f2c67e` are
+not read yet. Only `server/doctor/checks/secret-modes.ts` was checked in
+that range: it has no diff from `3aec210` to `238f2c67e`. This section
+reads the commits from `238f2c67e` to `fa1a92378` (2026-11-30) that change
+this feature. Each line number in this section is at `fa1a92378`. "Tag" is
+"after v0.1.187" for each commit: no commit of the table is in the tag
+`238f2c67e`, and v0.1.188 has no tag and no release.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The doctor check "Private files" looks at 12 files, not 8. The four new names are the Vault key `logins-key`, the two sealed Vault files `logins.json.enc` and `member-secrets.json.enc`, and `mcp-oauth.json`. The commit text says that a `0644` key restored beside its sealed file was never made private | `9439adb87` | after v0.1.187 | `server/doctor/checks/secret-modes.ts:10-16`; `server/vault-store.ts:18-22`; `server/index.ts:1359` | 3.4, 5 |
+| A new test makes the four files `0644`, and expects the state "problem", then "fixed", then mode `0600` for each file | `9439adb87` | after v0.1.187 | test `server/doctor/checks/secret-modes.test.ts:27-35` | 6 |
+| The Vault store does not write over a sealed file that it could not open. Each write throws while that state stands, and the next read tries the file again. The email store still caches an empty read and replaces its file at the next write (`server/email/store.ts:80-105`). The feature is in `vault-bitwarden.md` | `82cfc6526`, `62da583f1` | after v0.1.187 | `server/vault-store.ts:217`, `:242`, `:265-267`, `:274-275`; test `server/vault-store.test.ts:75-93` | 4 |
+| The seccomp filter file `<data folder>/box/seccomp.bpf` is written with `writeFileAtomic` at mode `0600`. Before, an old file kept a looser mode. It is the same kind of repair as the `chmodSync` of `messages.db`. The feature is in `bot-box.md` | `ae8c7cbde` | after v0.1.187 | `server/bot-box/box.ts:239`; `server/atomic.ts:57-67` | 3.4 |
+
+`d666b3ba5` (2026-11-29) only indents the new test
+(`server/doctor/checks/secret-modes.test.ts:27`). It changes no behaviour.
+
+**The list of private files.** At `fa1a92378` the list `SECRET_FILES` has
+these 12 names (`server/doctor/checks/secret-modes.ts:10-16`):
+
+1. `config.json`, `sessions.json`, `bots.json`, `groups.json`,
+   `messages.db`, `webhooks.json`, `tunnel-account.json`,
+   `browser-engine-key` (as before).
+2. `logins-key`, `logins.json.enc`, `member-secrets.json.enc`. The comment
+   says: "its key unseals every saved login, secret and TOTP seed, and the
+   two blobs are those secrets" (`:12`).
+3. `mcp-oauth.json`. The comment says: "Plaintext OAuth tokens for the MCP
+   servers a person signed in to" (`:14`). The server makes this file in the
+   data folder (`server/index.ts:1359`) and writes it with `mode: 0o600`
+   (`server/mcp-oauth-store.ts:118`).
+
+The list holds literal strings. Only the test imports the names of the
+three Vault files from `server/vault-store.ts`
+(`server/doctor/checks/secret-modes.test.ts:6`, `:29`). The commit text
+says that this import keeps the list in step with the Vault. The check
+itself does not use the import, so a new name in the Vault changes only the
+test.
+
+**When the repair runs.** The commit text says that "the fix path already
+runs at every start with fix:true". The code runs the doctor with
+`fix: true` only on the first start of each version
+(`server/doctor/start.ts:1-2`, `:57-62`). The doctor keeps the last version
+in `doctor-state.json` (`:13`). So a file that a person makes `0644` after
+the first start of a version stays `0644` until the next version starts.
+The person can also run `openmausbot doctor --data --fix`, which repairs
+"only while no server uses the folder" (`server/doctor/command.ts:1-2`).
+
+**What the list still does not have.** The data folder has more key files
+and sealed files that the list does not name: `email-key` and
+`email.json.enc` (`server/email/store.ts:12-13`, in the data folder:
+`server/index.ts:731`), `webhook-key`
+(`server/webhooks.ts:216`, beside the webhook file, `:423`), and
+`license.key` (`server/license-source.ts:13`). The OAuth tokens of each
+member of a team are in `mcp-oauth/<person>.json`
+(`server/team-connections.ts:346`), in a subfolder that the check does not
+read. The check still does not look at folders, the SQLite side files or
+the event logs.
+
+**The line numbers of the check.** Four lines came in at `:12-15`, so each
+later line moved by 4. At `fa1a92378`: "Not checked on Windows." is at
+`:26`, the bit test `& 0o077` at `:32`, the text "Only the server's user
+can read them." at `:35`, the problem and its text at `:36-37`, and the fix
+at `:42-43`. The file has 48 lines (was 44).
 
 ## 2. Files read completely
 
@@ -268,10 +345,19 @@ the Cloud start (`server/cloud-home-start.ts:387`).
 - At each open, `messages.db`, `runtime.db` and `bursts.db` get
   `chmodSync(file, 0o600)` (`server/message-db.ts:45`,
   `server/runtime/store.ts:231`, `server/burst/store.ts:76`).
+- At `fa1a92378` the bot box writes its seccomp filter
+  `<data folder>/box/seccomp.bpf` as a new file at `0600` when the box turns
+  on (`server/bot-box/box.ts:239`, called at `:299`). The helper gives the temporary
+  file its mode before the rename (`server/atomic.ts:62`), so an old file
+  with a looser mode does not stay (changed after v0.1.187).
 - The doctor check "Private files" (`server/doctor/checks/secret-modes.ts`)
   looks at eight files: `config.json`, `sessions.json`, `bots.json`,
   `groups.json`, `messages.db`, `webhooks.json`, `tunnel-account.json`,
-  `browser-engine-key` (`:10-12`).
+  `browser-engine-key` (`:10-12`). At `fa1a92378` it looks at 12 files: also
+  `logins-key`, `logins.json.enc`, `member-secrets.json.enc` and
+  `mcp-oauth.json` (`server/doctor/checks/secret-modes.ts:10-16`; changed
+  after v0.1.187). The doctor runs it with the fix only on the first start
+  of each version (`server/doctor/start.ts:57-62`).
   1. On Windows it answers "Not checked on Windows." (`:22`).
   2. It finds each file that has a group or other bit (`& 0o077`, `:28`).
   3. With none, it answers "Only the server's user can read them." (`:31`).
@@ -629,6 +715,11 @@ of `BRIEF_MAX` characters or less (`server/runtime/runtime.ts:639`).
   with `JSON.stringify`. The wrappers are local to one file, for example
   `VaultStore.write` (21 calls, `server/vault-store.ts:252`) and `writeJson`
   in the workspace backup (20 calls, `server/workspace-backup.ts:162`).
+- **A sealed store after a failed read.** At `fa1a92378` the Vault store
+  refuses each write while it cannot open its file, and keeps the bytes on
+  disk (`server/vault-store.ts:265-267`). The email store still caches an
+  empty read and replaces its file at the next write
+  (`server/email/store.ts:80-105`) (changed after v0.1.187).
 - **Stores with secrets.** All use `0o600`. Three are encrypted:
   `logins.json.enc` and `member-secrets.json.enc` of the Vault
   (`server/vault-store.ts:259-260`) and `email.json.enc`
@@ -664,7 +755,9 @@ The feature has little UI.
 - **Doctor, "Private files":** the texts "Not checked on Windows.", "Only
   the server's user can read them." and "Others can read <file> (0<mode>)."
   with a fix that makes the file owner-only
-  (`server/doctor/checks/secret-modes.ts:22`, `:31-33`).
+  (`server/doctor/checks/secret-modes.ts:22`, `:31-33`). At `fa1a92378` the
+  texts are the same, at `:26`, `:35-37`, and the line "looks at" names 12
+  files (`:24`; changed after v0.1.187).
 - **A redacted secret in the chat:** the window shows `«redacted N chars»`
   in place of the secret. While a reply streams, the last word is held back
   until a space arrives (`src/state/live-reply.ts:181-185`).
@@ -739,6 +832,10 @@ URL and JSON form, ignores values shorter than 8 characters, and drops the
 
 No test checks that a streamed delta, a log line or an HTTP error body is
 redacted. No test checks the mode of a file on Windows.
+
+`server/doctor/checks/secret-modes.test.ts:27-35`: the doctor makes the
+Vault key, the two sealed Vault files and `mcp-oauth.json` private again
+when they are `0644` (changed after v0.1.187).
 
 ## 7. Ours compared
 
