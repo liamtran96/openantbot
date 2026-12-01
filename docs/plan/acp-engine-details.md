@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/acp-engine-details.md`](../research/features/acp-engine-details.md)
 (batch 11, reference commit `42f86aefd`; updated on 2026-11-29 to commit
-`238f2c67e`, the version commit of v0.1.187). The steps, the pull requests and the
+`238f2c67e`, the version commit of v0.1.187, and on 2026-11-30 to commit
+`fa1a92378`). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -334,3 +335,71 @@ session gives these proposals their P-numbers.
   `server/drivers/pi-mcp-extension.ts:85`, `:107`; commits `696a3bfb6`,
   `87fdf2c5d`). P862 of [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)
   puts this time in one function for every driver.
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`fa1a92378` (after v0.1.187)". It covers the commits from `238f2c67e` to
+`fa1a92378`. Each line of the reference here is at `fa1a92378`. No commit
+of these proposals is in a release yet (v0.1.188 has no tag). The main
+session gives these proposals their P-numbers. P959 to P961 are in
+[`approval-levels.md`](approval-levels.md): the approval mode of each
+level is data of the adapter record of P609.
+
+- **P962 (new facts for P618, P103 and P19, step 9). Each engine config
+  file that holds a key is written in one atomic step with mode 0600, by
+  every adapter.** Write a temporary file with mode 0600 in the same
+  folder, then rename it over the old file.
+  - **Problem in the reference:** commit `9d238a0a2` gives mode 0600 to the
+    files of three adapters only: Droid, Hermes and OpenCode
+    (`server/drivers/acp/droid.ts:46-53`; `hermes.ts:86-93`;
+    `opencode-go.ts:456-461`). Kimi and the steering engine still write the key of a
+    local host into `config.toml` with no file mode (`kimi.ts:434`, `:456`,
+    `:458`; `grok.ts:247`, `:251`).
+    The three fixed writes put the new text first, then call `chmod`, and
+    ignore a `chmod` error. So a file that exists with a wider mode holds
+    the key in that mode until the `chmod` runs, or for good when it
+    fails. The release problem: "A secret or an access right in the wrong
+    place" (v0.1.19, v0.1.92, v0.1.101).
+  - Better: one helper of `bot-engine` for each such write, and a test
+    that each adapter that writes a key uses it. With P103 (an engine home
+    that the app owns), the person's own files are not written at all.
+  - Follows the reference, and is already in P618: never write over a
+    file that does not parse. Droid throws (`droid.ts:70-74`). OpenCode
+    still writes `{ $schema }` over it (`opencode-go.ts:415-420`).
+  - P962 of [`engines-and-accounts.md`](engines-and-accounts.md) is the
+    same proposal, for files outside the data folder. It has one number
+    in both files.
+- **P963 (new facts for P611, steps 4 and 9). "Unconfirmed" is a field of
+  the model list that the adapter returns, not a mark on the object.
+  After a partial read, keep the models of a provider whose login is on
+  file.**
+  - Follows the reference for the rule: an OpenCode read with no Go model
+    keeps the Go models of the last good list while a Go login is on file,
+    and the list is read again at the next start
+    (`opencode-go.ts:241-276`, `:318-323`; commits `b86489f07`,
+    `e4a8ebbca`). In our design the adapter returns
+    `ModelList { models, state: Confirmed | Unconfirmed { reason } }`, and
+    the reason `PartialRead` joins `Failed`, `SignedOut` and `TimedOut`.
+  - **Problem in the reference:** the startup cache knows an unconfirmed
+    list only by object identity, in a `WeakSet`
+    (`server/startup-model-catalog.ts:84-88`, `:124`). Commit `e4a8ebbca`
+    fixed one case where a copy lost the mark. From the code, not run:
+    `resolveModels` passes the list through `mergeLocalInject`, which
+    makes a new object outside a test (`opencode-go.ts:800`;
+    `server/drivers/local-inject.ts:414-418`). So the mark can still miss
+    the cache. A later start then skips the engine read while the saved
+    time is less than 6 hours old (`core.ts:356-362`;
+    `server/startup-model-catalog.ts:154-155`), and the merged list can
+    stand, the result that the text of `e4a8ebbca` says it prevents. The
+    3-hour refresh timer of OpenCode can read sooner. The test writes
+    the cache directly, so it does not see this
+    (`opencode-go.test.ts:836-837`). The copy also loses its prices
+    (`opencode-go.ts:58`, `:841`, `:848`).
+  - Judgment call: no theme of section 5 of `changelog.md` names this
+    exactly. The nearest is "Sign-in to an engine, and engine CLIs that
+    change" (v0.1.177, v0.1.178), which P611 already answers: OpenCode 2
+    answers from a shared service before its own refresh is done.
+  - P963 of [`engines-and-accounts.md`](engines-and-accounts.md) is the
+    same proposal, seen from the startup cache. It has one number in both
+    files.

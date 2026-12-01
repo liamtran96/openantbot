@@ -2,7 +2,9 @@
 
 Read on 2026-11-24 for step 9 of [`../../plan/README.md`](../../plan/README.md)
 (crate `bot-engine`, module `acp`: a generic core, a fake ACP CLI for tests,
-then one adapter). The reference project was at commit `ed8cb7278`. All paths
+then one adapter). The reference project was at commit `ed8cb7278`. The
+section "Changes up to `fa1a92378` (after v0.1.187)" reads the commits
+from `238f2c67e` (v0.1.187) to `fa1a92378`, with lines at `fa1a92378`. All paths
 are in the reference project unless a line says "ours". Nobody opened its
 `enterprise/` directory. Process start and stop (the kill of a process tree,
 SIGTERM) is in the feature engine-process-lifecycle. This file records only
@@ -85,7 +87,11 @@ Terms used in this file:
 4. For a model on a local model server, six adapters write the key of that
    server as plain text into the config file of the person. Five of them set
    no file mode (`opencode-go.ts:416`, `droid.ts:88`, `grok.ts:250`,
-   `kimi.ts:455`, `hermes.ts:84`). Qwen sets 0600. But when its
+   `kimi.ts:455`, `hermes.ts:84`). Qwen sets 0600. At `fa1a92378`, OpenCode,
+   Droid and Hermes also write 0600 (`opencode-go.ts:458-460`,
+   `droid.ts:49-51`, `hermes.ts:89-91`, commit `9d238a0a2`). Only Kimi and
+   the xAI CLI still set no mode (`kimi.ts:456`, `:458`, `grok.ts:251`)
+   (changed after v0.1.187). But when its
    `settings.json` does not parse, Qwen starts from `{}` and writes that
    back, so the settings of the person are lost (`qwen.ts:109-114`, `:146`).
 5. Each wait on the engine has a limit, except the prompt. The prompt has an
@@ -98,6 +104,79 @@ Terms used in this file:
 7. The fake CLI is 1954 lines with about 60 modes and about 100 env knobs.
    It keeps its waiting prompt and its open permission in global slots, not
    one for each session (`fake-acp-cli.ts:573-589`).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `ed8cb7278`. The commits from `ed8cb7278` to
+`238f2c67e` (v0.1.187) are not read yet for this file. This section reads
+the net diff of two commits from `238f2c67e` to `fa1a92378` (2026-11-30).
+v0.1.188 has no tag and no release, so each commit is "after v0.1.187"
+(`git merge-base --is-ancestor <commit> 238f2c67e` is false). Lines are at
+`fa1a92378`. `server/drivers/acp/core.ts` has no net change in this range.
+
+**A reply that ends on tool-call markup.** Some models write a tool call as
+text in the reply and run no tool. Before `7d44583f8`, such a turn ended
+with `ok: true`, and nothing was done. Now `endTurn` fails it:
+
+1. `endsOnToolCallMarkup(text)` (`turn-state.ts:144-148`) removes the white
+   space at the end of the text. It is true when the text ends with
+   `</parameter>`, `</invoke>` or `<tool_call>` (`:139`), or with an open
+   `<parameter` or `<parameter name=...` that has no `>` (`:147`).
+2. It is false when the text has an odd number of ```` ``` ```` marks: a
+   fenced example that the model did not close is a sample, not a call
+   (`:146`).
+3. `endTurn` makes the check only when all these are true (`:158-159`):
+   the engine answered `end_turn` with no other stop reason, the person did
+   not stop the turn, the text is not an error body of a provider, no tool
+   runs now (`runningTools` is empty), and no tool ended in this turn
+   (`endedToolIds` is empty).
+4. The check reads the text that is not sent yet (`current.state.text`).
+   The core sends that text, and empties it, at a tool call, a permission
+   request, an image, a plan step and a steer (`core.ts:570`, `:721`,
+   `:752`, `:781`, `:1300`). So the check reads only the words after the
+   last of these.
+5. The text is still sent to the chat (`turn-state.ts:160`). Then the turn
+   ends with `ok: false`, `stopReason: "tool_call_fragment"` and the error
+   of the notice `chat.notice.acpToolCallFragment` (`:166`). The core sends
+   that error as `runtime.error`, then `turn.completed` (`core.ts:505-507`).
+6. The order of the outcomes of `endTurn` is now: the person's stop
+   (`turn-state.ts:161`), an error body (`:162-165`), `tool_call_fragment`
+   (`:166`), `empty_turn` (`:167`), `ended_after_tools` (`:168`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A turn whose reply ends on tool-call markup, with no tool run in the turn, fails with `stopReason: "tool_call_fragment"`. The reply text still shows | `7d44583f8` | after v0.1.187 | `server/drivers/acp/turn-state.ts:139-148`, `:158-159`, `:166`; tests `server/drivers/acp/turn-state.test.ts:118-133`, `:146-161` | 3.8, 6 |
+| A new notice: "{provider}'s reply ended on a tool call it never ran, so the turn was not completed." Only `en.json` and `pt-br.json` have the key. The other locales (for example `de.json`, `fr.json`, `ja.json`) do not | `7d44583f8` | after v0.1.187 | `server/chat-notices.ts:94`; `src/locales/en.json:10317`; `src/locales/pt-br.json:10240` | 3.8, 5 |
+| The tags are compared with their case, and an open `<parameter` counts only while it has no `>`. So "It returns a Promise<Parameter>" and "Wrap it in a <Parameter> element" stay replies. In `7d44583f8` the three tags were compared without case on the last 64 characters, and the pattern for `<parameter` was without case and also matched a closed `<parameter ...>` | `712b7a455` | after v0.1.187 | `turn-state.ts:141-147`; test `turn-state.test.ts:140-144` | 3.8, 6 |
+| The test helper `turnWith` sets `runningTools` and `endedToolIds`. New tests: one block of four tails that fail, and five blocks of replies that stay a success (plain JSON, three type names or closed tags, an announcement, a running or an ended tool, an open fence) | `7d44583f8`, `712b7a455` | after v0.1.187 | `turn-state.test.ts:10`, `:15-16`, `:118-162` | 6 |
+
+**Commits that other groups own.** Five more commits of the range change
+statements of this file about the adapters. Other groups of this update
+own them and read them completely. This file read only their net diff of
+the adapter files, for the statements below. The changes in place have the
+mark "(changed after v0.1.187)".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| OpenCode, Droid and Hermes write their config file that holds the key of a local model server with mode 0600, and set the mode again on a file that exists. Kimi and the xAI CLI still set no mode | `9d238a0a2` | after v0.1.187 | `server/drivers/acp/opencode-go.ts:458-460`, `droid.ts:47-52`, `hermes.ts:88-93`; no mode: `kimi.ts:456`, `:458`, `grok.ts:251` | 1 (point 4), 4.4, 8 (point 2), the problems table |
+| Mistral Vibe sends `session/set_mode` with the exact id `ask` on each session. When the session does not offer `ask`, the turn fails before the prompt, except at the level `full`. A rejection other than "method not found" (`-32601`) fails the turn | `bae9eba4f`, `fc42144d7`, `bd97a0fbd` | after v0.1.187 | `server/drivers/acp/mistral-vibe.ts:206-221` | 3.15, 8 (point 8), 9 |
+| Kimi sends `session/set_mode` on each session, to the advertised mode for the level, or `default`. A rejection other than `-32601` fails the turn | `fdfc74268`, `6a5acb610` | after v0.1.187 | `server/drivers/acp/kimi.ts:589-599` | 3.15, 8 (point 8) |
+| Qwen at the level Ask sends `--approval-mode default`. Before, it sent no flag | `889dfa9ae` | after v0.1.187 | `server/drivers/acp/qwen.ts:203-207` | 3.15 |
+
+The OpenCode commits `b86489f07` and `e4a8ebbca` change how a partial model
+catalog merges (`opencode-go.ts:238-280`). They do not change the key of
+its caches (`opencode-go.ts:56-63`), so section 8 point 14 stays.
+
+**Limits of the check, from the code.** No test covers these.
+
+- The check is off for the whole turn when one tool ended in it
+  (`turn-state.ts:158`). A turn that runs one tool, then writes its next
+  call as text, still ends with `ok: true`.
+- `</tool_call>` is not in the list (`:139`). A reply that ends on a whole
+  `<tool_call>{...}</tool_call>` block does not match (a copy of the
+  code of `:139-148` in Node gave `false`).
+- The check reads the raw text. The text that the chat gets has leaked
+  harness messages removed first (`core.ts:1005-1012`).
 
 ## 2. Files read completely
 
@@ -544,6 +623,10 @@ the person. Section 8 lists what each adapter does about it.
 8. `endTurn` (`turn-state.ts:128-140`) turns an `end_turn` into:
    - `"cancelled"` when the person stopped the turn.
    - an error when the reply is only an error body of a provider.
+   - `tool_call_fragment` when the reply ends on tool-call markup and no
+     tool ran in the turn. The text still shows. This comes after the two
+     outcomes above and before `empty_turn` (`turn-state.ts:158-166` at
+     `fa1a92378`) (changed after v0.1.187).
    - `empty_turn` when nothing came.
    - `ended_after_tools` when reasoning came after the last tool and no
      reply came.
@@ -761,6 +844,8 @@ Failure messages never show the output of the CLI. The tests plant
 |---|---|---|
 | Cursor | argv `--force` (full) or `--auto-review` (auto) | no |
 | Gemini, Qwen | argv `--yolo` or `--approval-mode ...` | no |
+| Qwen at `fa1a92378` | Ask sends `--approval-mode default`. Before, Ask sent no flag (`qwen.ts:203-207`, `889dfa9ae`) (changed after v0.1.187) | no |
+| Kimi at `fa1a92378` | `session/set_mode` on each session, to a mode that asks (`kimi.ts:589-599`, `fdfc74268`, `6a5acb610`) (changed after v0.1.187) | the turn fails when the engine rejects the mode, except "method not found" |
 | the xAI CLI | argv `--permission-mode` with four modes | no |
 | Devin | `set_config_option mode` | yes, the turn fails when it does not stick |
 | Antigravity | `set_config_option mode` | yes |
@@ -768,6 +853,7 @@ Failure messages never show the output of the CLI. The tests plant
 | Droid, Command Code | `session/set_mode` each turn | no |
 | OpenCode | env `OPENCODE_PERMISSION` | not applicable |
 | DeepSeek, OMP, Mistral Vibe, custom | nothing | not applicable |
+| Mistral Vibe at `fa1a92378` | `session/set_mode ask` on each session, by the exact id `ask` (`mistral-vibe.ts:206-221`, `bae9eba4f`, `fc42144d7`, `bd97a0fbd`) (changed after v0.1.187) | the turn fails when `ask` is not offered (except at `full`) or the engine rejects it, except "method not found" |
 
 The approval matrix test runs 7 adapters with full, auto and ask on one
 thread (`approval-matrix.test.ts:35-124`).
@@ -888,12 +974,12 @@ thread (`approval-matrix.test.ts:35-124`).
 
 | Adapter | Reads | Writes |
 |---|---|---|
-| OpenCode | `auth.json`, `~/.config/opencode/*` (folder rule), its log | `opencode.json` (local inject, API key, no mode) |
+| OpenCode | `auth.json`, `~/.config/opencode/*` (folder rule), its log | `opencode.json` (local inject, API key, no mode. 0600 at `fa1a92378`, `9d238a0a2`, changed after v0.1.187) |
 | Qwen | `~/.qwen/settings.json`, debug log | `settings.json` (API key in `env`, mode 0600). A file that does not parse becomes `{}` |
-| Droid | `~/.factory/settings.json`, auth files | `settings.json` `customModels` with `apiKey`, no mode |
+| Droid | `~/.factory/settings.json`, auth files | `settings.json` `customModels` with `apiKey`, no mode. 0600 at `fa1a92378` (`9d238a0a2`, changed after v0.1.187) |
 | the xAI CLI | `config.toml`, `.grok/config.toml` from the folder up to `/` | `config.toml`: `follow_up_behavior` each turn (atomic, 0600), local inject block with `api_key` (no mode) |
 | Kimi | token files, `config.toml` | `config.toml` provider with `api_key`, no mode. Sign-out deletes the token files |
-| Hermes | `~/.hermes/.env`, `config.yaml` | `config.yaml` provider with `api_key`, no mode |
+| Hermes | `~/.hermes/.env`, `config.yaml` | `config.yaml` provider with `api_key`, no mode. 0600 at `fa1a92378` (`9d238a0a2`, changed after v0.1.187) |
 | Cline | `providers.json` | none. It copies the saved key into `CLINE_API_KEY` (`cline.ts:129`) |
 | Mistral Vibe | `whoami_cache.json`, keychain | sign-out deletes them and edits `.env` (0600) |
 | Copilot | `~/.copilot` | deletes its own discovery sessions |
@@ -1054,7 +1140,9 @@ section 5.
    "A secret in the wrong place" and "A file written over after a failed
    read". For a local model server, six adapters write a plain API key into
    the config of the person. Five set no file mode (`opencode-go.ts:416`,
-   `droid.ts:88`, `grok.ts:250`, `kimi.ts:455`, `hermes.ts:84`). Qwen keeps
+   `droid.ts:88`, `grok.ts:250`, `kimi.ts:455`, `hermes.ts:84`). At
+   `fa1a92378` only two set no mode: Kimi and the xAI CLI (`kimi.ts:456`,
+   `grok.ts:251`, commit `9d238a0a2`) (changed after v0.1.187). Qwen keeps
    `{}` when the file does not parse and then writes it (`qwen.ts:109-114`,
    `:146`). With a home folder of the app (point 1),
    an adapter writes only into that folder, with mode 0600.
@@ -1101,7 +1189,10 @@ section 5.
 8. **The approval mode is confirmed from the reply, for each adapter.**
    Reason: problem "The approval model changed". Devin and Antigravity check
    the echoed value and fail the turn when it does not stick. Kiro, Droid
-   and Command Code do not check it (section 3.15). A person's own default
+   and Command Code do not check it (section 3.15). At `fa1a92378`, Kimi
+   and Mistral Vibe fail the turn when the engine rejects the mode
+   (`kimi.ts:597-598`, `mistral-vibe.ts:210-219`) (changed after
+   v0.1.187). A person's own default
    mode "must never skip the app's approvals" (`command-code.ts:26`).
 9. **Answer each request of the engine, also between turns.** Reason:
    problem "A turn or a wait that does not end". The reference project does
@@ -1133,7 +1224,7 @@ section 5.
 | Sign-in to an engine, and engine CLIs that change | yes | Each adapter reads the private storage of its CLI. Comments name many exact CLI versions. No minimum version at a turn (`version-probe.ts:20-31` not called). Fixes: `cliVersion` finds a wrong program, a temporary sign-in failure is not "signed out" (`grok-signals.ts:55-59`), the updater checks `initialize` before a switch |
 | "Busy" and races between bots | yes | A cancel timeout kills the turns of other threads on the process (`core.ts:438-447`). Awaits between the busy checks (`core.ts:868`, `:973`). OpenCode caches by CLI path. Fixes: the folder rule (`host.ts:145-148`), routing by session id, a hold of 6 s after a stop (`index.ts:4968`) |
 | The person's own engine config reaches the bots | yes | The deny-list env and the HOME of the person (`core.ts:339-354`, `engine-homes.ts:1-3`). Cline copies the saved key of the person (`cline.ts:129`). OpenCode reads the global config of the person (`opencode-go.ts:543-584`) |
-| A secret or an access right in the wrong place | yes | Plain keys of a local model server in the config of the person, no mode (`opencode-go.ts:416`, `droid.ts:88`, `grok.ts:250`, `kimi.ts:455`, `hermes.ts:84`). Full tool payloads in the native log. Fixes: the stderr tail masks, the env hash in the contract key, failure messages never show CLI output |
+| A secret or an access right in the wrong place | yes | Plain keys of a local model server in the config of the person, no mode (`opencode-go.ts:416`, `droid.ts:88`, `grok.ts:250`, `kimi.ts:455`, `hermes.ts:84`). At `fa1a92378` only Kimi and the xAI CLI (`9d238a0a2`) (changed after v0.1.187). Full tool payloads in the native log. Fixes: the stderr tail masks, the env hash in the contract key, failure messages never show CLI output |
 | A file written over after a failed read | yes | Qwen keeps `{}` after a parse error and writes it, on the local model path (`qwen.ts:109-114`, `:146`) |
 | State lost at a restart or a crash | partly | `brokenSessions`, `sessionAllows` and the OpenCode fork map are in memory only |
 | One slow or stuck part blocks the others | partly | One stop on a shared process ends the turns of other threads |
@@ -1154,7 +1245,8 @@ section 5.
   long a learned tool limit lasts (`tool-count-limit.ts`).
 - Whether the config file that holds `opencodeGo.apiKey` is encrypted.
 - How Mistral Vibe gets the approval level. Its header names `mode`, but the
-  adapter sets nothing.
+  adapter sets nothing. At `fa1a92378` it sends `session/set_mode ask` on
+  each session (`mistral-vibe.ts:206-221`) (changed after v0.1.187).
 - Whether a change of the approval level of Qwen starts a new process
   (approvals are on argv, so it is probable).
 - The default time limits of the device sign-in controller

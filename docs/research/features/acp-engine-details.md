@@ -15,7 +15,10 @@ The rows are in [`../reference-features.md`](../reference-features.md):
 port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 (the ACP driver) and step 4 (the registry and its model lists).
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
+  - `fa1a92378` (2026-11-30): the changes of the section "Changes up to
+    `fa1a92378` (after v0.1.187)" and each statement that a change
+    corrects. v0.1.188 has no tag and no release.
   - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects.
     That commit is the version commit of v0.1.187, which has no tag and no
@@ -110,7 +113,10 @@ port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
    a reason: `failed`, `signedOut` or `timedOut`. It counts as signed out
    only when the engine's own error classifier says so
    (`server/drivers/acp/model-catalog.ts:48-51`;
-   `server/drivers/acp/custom-model-catalog.ts:72-77`).
+   `server/drivers/acp/custom-model-catalog.ts:72-77`). At `fa1a92378` an
+   OpenCode read with no Go model keeps the Go models of the last good list
+   while a Go login is on file, and marks the list unconfirmed
+   (`opencode-go.ts:259-276`) (changed after v0.1.187).
 4. Three selection channels exist. Twelve adapters set `selectModel`, and
    so use `session/set_config_option`, mostly with the config id `model`. The app checks
    that the engine confirms the switch before it sends the prompt, and
@@ -235,6 +241,118 @@ statement of this file:
    with no known provider, and the hold isolation between OpenCode
    instances do not change.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `238f2c67e` before, so no commit between that read
+and this section is missing. From `238f2c67e` to `fa1a92378` (2026-11-30),
+the commits of the table change this feature. Each line number in this
+section is at `fa1a92378`. No tag contains these commits: v0.1.188 has no
+tag and no release. So each one is "after v0.1.187".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Kimi sends `session/set_mode` on each session and each turn, before the prompt. The mode is the advertised mode for the level (`default`, `ask` or `normal`), else `default`. The reason: kimi-code 2.4.1 runs the `default_permission_mode` of its `config.toml` ("yolo" or "auto" run shell commands with no permission request), but it reports `default`. Only the error -32601 (no `session/set_mode`) lets the turn continue. Each other refusal fails the turn before the prompt | `fdfc74268`, `6a5acb610` | after v0.1.187 | `server/drivers/acp/kimi.ts:585-600`; `server/drivers/acp/session-modes.ts:13-21`; tests `server/drivers/acp/kimi-approval-mode.test.ts:59-95` | 3.9.3 |
+| Mistral Vibe sends `session/set_mode` with the exact id `ask` on each session and each turn, at each level. The reason: vibe-acp 3.1.2 opens each session in the `default_agent` of its `config.toml`, which is "accept-edits" when not set, and writes files with no permission request. Vibe does not use the shared mode aliases, because a custom Vibe agent named `default` can have any policy. When Vibe advertises modes and `ask` is not one of them, a Full turn keeps Vibe's own agent, and each other level fails the turn before the prompt. Only the error -32601 lets the turn continue | `bae9eba4f`, `fc42144d7`, `bd97a0fbd` | after v0.1.187 | `server/drivers/acp/mistral-vibe.ts:202-221`; tests `server/drivers/acp/mistral-vibe-approval-mode.test.ts:58-125` | 3.1 (Mistral Vibe has no column), new text here. The level table is in [`approval-levels.md`](approval-levels.md) 3.8 |
+| Qwen at Ask, and with no level, passes `--approval-mode default`. The reason: Qwen Code 0.24 and later, with no flag and no `tools.approvalMode` setting, starts in `auto`, and its classifier then allows actions with no request | `889dfa9ae` | after v0.1.187 | `server/drivers/acp/qwen.ts:199-208`; tests `server/drivers/acp/approval-matrix.test.ts:38`, `qwen-approvals.test.ts:8-9`, `qwen-catalog.test.ts:247` | 3.9.7 |
+| An OpenCode model list read that has no `opencode-go/` model keeps the Go models of the last good list while a Go login is on file. The read is then marked unconfirmed, so that the next start reads the list again. The reason: the shared background service of OpenCode 2 can answer before its refresh of the list reaches the Go provider | `b86489f07`, `e4a8ebbca` | after v0.1.187 | `server/drivers/acp/opencode-go.ts:241-276`, `:318-323`; test `server/drivers/acp/opencode-go.test.ts:820-847` | 1 (point 3), 3.3.3 (OpenCode, item 3) |
+| The local-model inject of Droid, Hermes and OpenCode writes the engine config file with mode 0600, and calls `chmod` 0600 on a file that exists. Each of these files holds the key of the local host | `9d238a0a2` | after v0.1.187 | `server/drivers/acp/droid.ts:46-53`, `:84`, `:97`; `server/drivers/acp/hermes.ts:86-93`; `server/drivers/acp/opencode-go.ts:456-461` | 4.4 |
+
+These commits of the range change no statement of this file:
+
+- `83d9c9c67`: the Muse Code driver starts its CLI through the shared
+  launcher, not `cmd.exe /c`. This file does not describe Muse Code.
+- `712b7a455`, `7d44583f8`: the shared ACP turn state reads tool-call markup
+  in the reply text. This file does not describe that markup. See
+  [`acp-core.md`](acp-core.md).
+
+**The mode call of Kimi and Mistral Vibe** (`kimi.ts:589-600`,
+`mistral-vibe.ts:206-221`, `core.ts:1215-1240`).
+
+1. The core calls the adapter's `configureSession` on each turn, after
+   `session/new` or `session/load` and after the model switch, before
+   `session/prompt` (`core.ts:1215-1240`).
+2. Kimi chooses the mode with `selectAdvertisedMode`. For each level but
+   Edits, the aliases are `default`, `ask` and `normal`
+   (`session-modes.ts:13-21`). With no advertised modes, the mode is
+   `default` (`kimi.ts:590`).
+3. Mistral Vibe always asks for `ask` (`mistral-vibe.ts:207`). It checks
+   the advertised list first, because "vibe-acp 3.1.2 answers
+   session/set_mode for a mode it does not offer (`disabled_agents`) with
+   success and keeps its own" (`:208`).
+4. The adapter sends `session/set_mode`. The error -32601 means that the
+   engine has no such method, and the turn goes on in the engine's own
+   mode. Any other error fails the turn before the prompt, with the text
+   "Kimi rejected mode ..." or "Mistral Vibe rejected mode ..."
+   (`kimi.ts:597-598`; `mistral-vibe.ts:218-219`).
+5. Neither adapter sets `sessionScopedApproval`. So a failed mode call does
+   not close the session as `approval-unconfirmed` (`core.ts:1216`,
+   `:1391-1392`). Hermes, which sets it, sends `session/set_mode` only when
+   the reported mode differs (`hermes.ts:450`, `:470-472`). Kimi and Vibe
+   send it each time, because the reported mode is not true.
+6. A one-shot turn passes no advertised modes. So Kimi sends `default` and
+   Vibe sends `ask` with no check (`core.ts:1459-1470`).
+
+**The partial OpenCode list** (`opencode-go.ts:241-276`, `:318-323`).
+
+1. `storedGoLogin` is true when `OPENCODE_AUTH_CONTENT` or an `auth.json`
+   has an `opencode-go` entry with a `key`, `access` or `refresh`
+   (`:241-257`).
+2. After a read that gives a list, and when a last good list exists for the
+   CLI path, `withHeldGoModels` runs (`:318-319`). It keeps the list when
+   no Go login is on file, or when the list has a Go model (`:267-268`).
+3. Else it adds the Go models of the last good list that the new list does
+   not have. It marks the merged list unconfirmed, and returns it
+   (`:269-275`). The merged list becomes the last good list (`:323`).
+4. The mark is a `WeakSet` entry for that object
+   (`server/startup-model-catalog.ts:84-88`). The startup cache writes
+   `checkedAt: 0` only for an object in the set (`:124`). Commit
+   `e4a8ebbca` moved the mark from the partial list to the merged copy,
+   because "The startup cache checks the exact catalog object it is
+   handed".
+5. Open risk, from the code, not run: `resolveModels` returns
+   `mergeLocalInject(catalog, environment)` (`opencode-go.ts:800`).
+   Outside a test, `mergeLocalInject` makes a new object
+   (`server/drivers/local-inject.ts:414-418`). The instance list stores and
+   writes that new object (`server/drivers/acp/model-catalog.ts:38`, `:43`,
+   `:53`), and it is not in the set. So the startup cache can get the time
+   of the read, not 0. OpenCode opens its list through
+   `openStartupModelCatalog` (`core.ts:356-362`), and a later start skips
+   the engine read while the saved time is less than 6 hours old for the
+   same build (`server/startup-model-catalog.ts:154-155`). So the merged
+   list can stand, which is the result that the text of `e4a8ebbca` says
+   it prevents: "the partial-plus-held list could still stand for hours".
+   The 3-hour refresh timer of OpenCode can read sooner
+   (`opencode-model-refresh.ts`, not read again). The test writes the
+   cache from the result of `discoverOpenCodeModels` directly, so it does
+   not see this (`opencode-go.test.ts:836-837`).
+6. Also from the code, not run: the merged copy has no entry in the price
+   map `catalogPrices` (`opencode-go.ts:58`, `:273`). So for that list,
+   `openCodeLimitFacts` finds no paid Go models and no free models from
+   prices (`:841`, `:848`), and `isFreeOpenCodeModel` falls back to the
+   name pattern (`:85-90`).
+
+**The config files with a key** (`9d238a0a2`).
+
+1. Droid puts a custom model with its `apiKey` into `~/.factory/settings.json`
+   (`droid.ts:88-97`). Hermes puts a provider block with its `api_key` into
+   `config.yaml` (`hermes.ts:39-50`, `:85`). OpenCode puts the provider
+   `apiKey` into `opencode.json` (`opencode-go.ts:440`).
+2. Each write passes `mode: 0o600`, then calls `chmodSync(path, 0o600)` and
+   ignores its error. The comment: "the mode applies only when the write
+   creates it, so an existing file is chmodded too" (`droid.ts:46-53`;
+   `hermes.ts:86-93`; `opencode-go.ts:456-461`).
+3. The write and the `chmod` are two steps. A file that exists with a wider
+   mode holds the new key in that mode until the `chmod` runs.
+4. Droid does not write over a `settings.json` that does not parse: it
+   throws (`droid.ts:70-74`). OpenCode still writes `{ $schema }` and its
+   provider over an `opencode.json` that does not parse
+   (`opencode-go.ts:415-420`).
+5. The commit does not change Kimi or the steering engine. Kimi writes `api_key`
+   into `config.toml` with no file mode (`kimi.ts:434`, `:456`, `:458`).
+   The steering engine also writes `api_key` into its `config.toml` with no file
+   mode (`grok.ts:247`, `:251`). Only its staged write sets 0600
+   (`grok.ts:408`).
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -309,6 +427,24 @@ by name), `server/member-turn.ts:4-14` (the 409 for a variant),
 Cline, Copilot and Qwen files of this feature. So the lines that
 `acp-core.md` and `engines-and-accounts.md` cite in them still hold. The
 files that changed are in section 9.2.
+
+### 2.4 The read of the update to `fa1a92378`
+
+One subagent (group `acp-engines`) read each diff of its commits
+completely. Its notes are in `.research/acp-engines.md`.
+
+- Read completely at `fa1a92378`: `server/drivers/acp/mistral-vibe.ts`
+  (227), `mistral-vibe-approval-mode.test.ts` (126), `kimi.ts` (605),
+  `kimi-approval-mode.test.ts` (96), `qwen.ts` (244),
+  `qwen-approvals.test.ts` (25), `approval-matrix.test.ts` (125),
+  `session-modes.ts` (76), `droid.ts` (223), `hermes.ts` (487),
+  `opencode-go.ts` (912).
+- Read in ranges: `opencode-go.test.ts` (818-848), `qwen-catalog.test.ts`
+  (the diff only), `core.ts` (150-160, 255-272, 1160-1250, 1380-1400,
+  1450-1475), `server/startup-model-catalog.ts` (80-160),
+  `server/drivers/acp/model-catalog.ts` (1-90),
+  `server/drivers/local-inject.ts` (409-443), `docs/approval-levels.md`
+  (1-120, 380-430, and a search of the rest).
 
 ## 3. How it works
 
@@ -542,7 +678,10 @@ and two survey loops.
       `:240-241`).
    2. The session list wins. The verbose data joins it by id (`:266-272`).
    3. With neither, use the last good list for that CLI path, else an
-      empty list (`:276-279`).
+      empty list (`:276-279`). At `fa1a92378`, a list with no Go model
+      also gets the Go models of the last good list while a Go login is on
+      file, and is marked unconfirmed (`opencode-go.ts:318-319`,
+      `:259-276`) (changed after v0.1.187).
    4. Each half gets one retry, because two processes in a new home can
       race to make the database (`:256-261`).
    5. The probe runs in a git folder that the app owns, because OpenCode
@@ -929,6 +1068,10 @@ that differ by engine:
   against `default_model`, not `-m`" (`:462-487`).
 - Kimi 0.36+ refuses `openai_legacy` as a wire protocol (`kimi.ts:438`).
 - Images are off (no `images` flag).
+- At `fa1a92378` the adapter sends `session/set_mode` before each prompt,
+  with `default` for each level, because kimi-code 2.4.1 runs the mode of
+  its `config.toml` but reports `default`. A refusal other than -32601
+  fails the turn (`kimi.ts:585-600`) (changed after v0.1.187).
 
 #### 3.9.4 The steering engine
 
@@ -967,7 +1110,9 @@ that differ by engine:
 - Approval levels map to flags of the CLI: Edits to
   `--approval-mode auto-edit`, Auto to `--approval-mode auto` (an LLM
   reviewer), and `fullAuto` to `--yolo`, even at Ask (`qwen.ts:199-206`;
-  `qwen-approvals.test.ts:13`).
+  `qwen-approvals.test.ts:13`). At `fa1a92378` Ask, and no level, pass
+  `--approval-mode default`, because Qwen Code 0.24+ with no flag starts in
+  `auto` (`qwen.ts:199-208`) (changed after v0.1.187).
 - To use a local model, the adapter writes a row and the host key into the
   person's `~/.qwen/settings.json` (`qwen.ts:92-150`).
 - The settings path ignores `QWEN_HOME`, but the log path uses it
@@ -1231,7 +1376,9 @@ others. The custom engine has no entry. An instance has
 | `DATA_DIR/providers/opencode/live-models.json` | the app | The Venice list. Atomic, errors ignored (`opencode-model-refresh.ts:41-74`) |
 | `DATA_DIR/providers/opencode/discovery/` | the app | A git folder for probes, with a ledger of probe sessions (`opencode-probe.ts:84-158`) |
 | `DATA_DIR/engines/dsh/approval-preset.mjs` and two patch files | the app | Atomic, only when changed (`deepseek.ts:319-335`) |
-| `~/.config/opencode/opencode.json` | the person | A local model. No file mode. A file that does not parse is lost (`opencode-go.ts:361-418`) |
+| `~/.config/opencode/opencode.json` | the person | A local model, with its API key. Mode 0600 at `fa1a92378`, and a `chmod` of a file that exists (`opencode-go.ts:456-461`) (changed after v0.1.187). A file that does not parse is lost (`opencode-go.ts:361-418`) |
+| `~/.factory/settings.json` (Droid) | the person | A local model, with its API key. Mode 0600 and a `chmod` at `fa1a92378` (`droid.ts:46-53`). A file that does not parse stops the write (`droid.ts:70-74`) (changed after v0.1.187) |
+| `<HERMES_HOME>/config.yaml` | the person | A local host, with its API key. Mode 0600 and a `chmod` at `fa1a92378` (`hermes.ts:86-93`) (changed after v0.1.187) |
 | `~/.<steering>/config.toml` | the person | A local model, with its API key. No file mode (`grok.ts:187-253`) |
 | `~/.kimi-code/config.toml` | the person | A local model, with its API key. No file mode (`kimi.ts:402-460`) |
 | `~/.qwen/settings.json` | the person | A local model and the host key. Mode 0600. A file that does not parse is lost (`qwen.ts:92-150`) |

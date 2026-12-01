@@ -9,6 +9,8 @@ Read on 2026-11-24 at commit `ad27f0716` of the reference project. All paths
 are in the reference project unless a line says "ours". The `enterprise/`
 directory was not opened. Four subagents read four groups of files, and the
 main session checked the key lines (section 9 lists what is not checked).
+The section "Changes up to `fa1a92378` (after v0.1.187)" is at commit
+`fa1a92378` (2026-11-30).
 
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
@@ -107,6 +109,20 @@ What the reference limits now:
    are cut to fit. A server of the person that does not fit goes behind three
    **directory tools** (a tool search). An ACP engine learns its limit from a
    refusal and tries the turn again one time.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `ad27f0716` before. Two lines of section 8 cite
+`238f2c67e`, but the commits from `ad27f0716` to `238f2c67e` are not read
+yet. This section reads the net `git diff 238f2c67e fa1a92378`. All lines
+are at `fa1a92378`. No limit of this file changed: `openai-chat.ts`,
+`openai-chat-protocol.ts`, `chat-mcp-tools.ts`, `host/loop-guard.ts` and
+`turn-continuation.ts` have no diff in this range. One change alters when
+the limit of 3 announcement nudges counts (section 3.3, item 3).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The chat driver finds more Chinese announcements, so a reply in Chinese that says what it will do and calls no tool gets a nudge more often. The check reads only the last sentence of the last paragraph. It joins wrapped lines, and it replaces quoted text before it reads. A last paragraph with a quoted line (`>`) is not an announcement. More openings ("我去", "切换到 X，先") and more verbs ("看看", "确认") count. A confirmation that says the work is already done ("确认：… 已 …") is not an announcement. The limit of 3 nudges and its stop did not change. Commits of another worktree | `ad13c289b`, `541eab5b3` | after v0.1.187 | `server/drivers/chat-announcement.ts:5-17`; `server/drivers/openai-chat.ts:41`; tests `server/drivers/openai-chat-announcement.test.ts:20-41`, `:43-65` | 3.3 (item 3) |
 
 ## 2. Files read completely
 

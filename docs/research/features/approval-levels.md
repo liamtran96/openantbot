@@ -7,7 +7,10 @@ of [`../reference-features.md`](../reference-features.md), part 10. It is for
 step 10 of [`../../plan/README.md`](../../plan/README.md).
 
 - **Reference commit:** `ed8cb7278`. Each line number in this file is at
-  that commit, unless the text names another commit.
+  that commit, unless the text names another commit. The section "Changes
+  up to `fa1a92378` (after v0.1.187)" and each statement that it corrects
+  are at `fa1a92378` (2026-11-30). The commits from `ed8cb7278` to
+  `238f2c67e` are not read yet.
 - **Method:** ten subagents read ten groups of files. Each subagent read its
   files completely and listed them (section 2). The main session checked the
   key claims against the code (section 2, "Checks of the main session").
@@ -112,6 +115,82 @@ The main facts:
 6. Which engine offers which level is decided **by the name of the driver**,
    not by a capability flag (`approval-mode.ts:22-26`, `:41-45`). This is
    against our rule in `AGENTS.md`.
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `ed8cb7278` before. The commits from `ed8cb7278` to
+`238f2c67e` (v0.1.187) are not read yet. This section covers only the
+commits from `238f2c67e` to `fa1a92378` (2026-11-30), and each line number
+in it is at `fa1a92378`. No tag contains these commits: v0.1.188 has no tag
+and no release. So each one is "after v0.1.187". The last two rows come
+from commits of other update groups, and this file names them only for
+what they change here.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Kimi gets its own row. At each level it sends `session/set_mode` with its `default` mode on each session and each turn, before the prompt. Without it, kimi-code runs the `default_permission_mode` of its `config.toml`, where "yolo" and "auto" run shell commands with no request, and still reports `default`. A refusal other than -32601 (no such method) fails the turn before the prompt | `fdfc74268`, `6a5acb610` | after v0.1.187 | `server/drivers/acp/kimi.ts:585-600`; `server/drivers/acp/session-modes.ts:13-21`; tests `server/drivers/acp/kimi-approval-mode.test.ts:59-95`; `docs/approval-levels.md:406` | 3.8 (the table) |
+| Mistral Vibe gets a row. At each level it sends `session/set_mode` with the exact id `ask` on each session and each turn. Without it, Vibe runs the `default_agent` of its `config.toml`: "accept-edits" when not set, which writes files with no request, or "auto-approve", which also runs shell commands. When Vibe advertises modes with no `ask`, Full keeps Vibe's own agent and each other level fails the turn. A refusal other than -32601 fails the turn | `bae9eba4f`, `fc42144d7`, `bd97a0fbd` | after v0.1.187 | `server/drivers/acp/mistral-vibe.ts:202-221`; tests `server/drivers/acp/mistral-vibe-approval-mode.test.ts:58-125`; `docs/approval-levels.md:407` | 3.8 (the table) |
+| Qwen at Ask, and with no level, passes `--approval-mode default`. Without it, Qwen Code 0.24+ starts in `auto`, where its classifier allows actions with no request | `889dfa9ae` | after v0.1.187 | `server/drivers/acp/qwen.ts:199-208`; tests `server/drivers/acp/approval-matrix.test.ts:38`, `qwen-approvals.test.ts:8-9`; `docs/approval-levels.md:401` | 3.8 (the table) |
+| The feature page of the reference splits the row "Kimi, custom ACP agents" into a Kimi row, a Mistral Vibe row and a "Custom ACP agents" row | `bae9eba4f`, `6a5acb610` | after v0.1.187 | `docs/approval-levels.md:406-408` | 3.8 |
+| The bare name of a tool drops an MCP prefix whose server name has `_` too (`mcp__.+?__`, not `mcp__[^_]+__`). Before, a request such as `mcp__claude_ai_Gmail__send_message` kept its prefix, so the guard of `ask_user` and the web-search allowance did not see the tool | `64bdbcdf4` (another group) | after v0.1.187 | `server/auto-approve.ts:70-75`, `:113`, `:123` | 3.4 (rules 1 and 6) |
+| The safety floor reads the command after `env -`, skips each `env` operand that holds `=` (also a name such as `X-Y=1`), and reads what `eval --` runs | `9729f2734`, `4d501e86e`, `ae78c3d7f` (another group) | after v0.1.187 | `server/safety-floor.ts:357-363`, `:463-464`, `:640`; tests `server/safety-floor.test.ts:112-116`, `:144-145`, `:393-398` | 3.12 (point 3) |
+
+A `git diff --stat` from `238f2c67e` to `fa1a92378` shows no change in
+`packages/phone-protocol/src/approval-mode.ts`, `server/host/live-approval.ts`,
+`server/routes/bot-patch.ts`, `server/permission-proxy.ts`,
+`server/decision-log.ts`, `server/drivers/codex-approval-config.ts`,
+`server/drivers/claude.ts`, `server/drivers/codex.ts`,
+`server/runtime/level.ts`, `server/runtime/capabilities.ts`,
+`server/drivers/acp/core.ts`, `session-modes.ts` and `driver-hooks.ts`.
+
+**How Kimi and Mistral Vibe set their mode** (`kimi.ts:589-600`,
+`mistral-vibe.ts:206-221`, `core.ts:1215-1240`).
+
+1. The core calls `configureSession` on each turn, after `session/new` or
+   `session/load`, before `session/prompt` (`core.ts:1215-1240`).
+2. Kimi maps the level through the shared aliases. Ask, Auto, Full and
+   Custom all try `default`, `ask`, then `normal`
+   (`session-modes.ts:13-21`). With no advertised modes, Kimi sends
+   `default` (`kimi.ts:590`). The comment of the shared list says why Full
+   also uses an asking mode: each request still reaches the server, which
+   allows it unless the safety floor holds it. "A native don't-ask mode
+   would run never-list commands without asking" (`session-modes.ts:17-18`).
+3. Mistral Vibe sends `ask` by its exact id (`mistral-vibe.ts:207`). The
+   comment: "a custom Vibe agent named "default" can have any policy"
+   (`:204`). Commit `fc42144d7` made this change. Before it, the shared
+   aliases chose `default` first.
+4. Vibe checks the advertised list first, because vibe-acp 3.1.2 accepts
+   `session/set_mode` for a mode that it does not offer and keeps its own
+   (`:208`). With no `ask` in the list, a Full turn returns with no mode
+   call (`:210-211`, commit `bd97a0fbd`), and each other level throws "Mistral
+   Vibe does not offer its "ask" mode; enable the "ask" agent in Vibe's
+   config.toml" (`:212`).
+5. The error -32601 (the engine has no `session/set_mode`) lets the turn go
+   on in the engine's own mode. Each other error fails the turn before the
+   prompt (`kimi.ts:597-598`; `mistral-vibe.ts:218-219`). Commit
+   `6a5acb610` removed the old exception for -32602 (no such mode) from
+   Kimi.
+6. Kimi and Vibe do not set `sessionScopedApproval`. So a failed mode call
+   fails the turn but does not close the session as
+   `approval-unconfirmed` (`core.ts:1216`, `:1391-1392`).
+7. Open risk, from the code: at Full, a Vibe with its `ask` agent off runs
+   its own agent, for example "auto-approve" (`mistral-vibe.ts:210-211`).
+   Then Vibe runs commands with no request, and the safety floor does not
+   see them. This is against the rule of `session-modes.ts:17-18`. The
+   floor is off by default (section 3.12), so this matters only when a
+   person turned the floor on.
+
+**Read for this section.** One subagent (group `acp-engines`) read each
+diff of its commits completely, and these files at `fa1a92378`:
+`server/drivers/acp/mistral-vibe.ts` (227), `mistral-vibe-approval-mode.test.ts`
+(126), `kimi.ts` (605), `kimi-approval-mode.test.ts` (96), `qwen.ts` (244),
+`qwen-approvals.test.ts` (25), `approval-matrix.test.ts` (125),
+`session-modes.ts` (76) and `hermes.ts` (487), all completely. In ranges:
+`core.ts` (150-160, 255-272, 1160-1250, 1380-1400, 1450-1475),
+`server/auto-approve.ts` (60-130) and `docs/approval-levels.md` (1-120,
+380-430). For the last two rows it read only the diffs of
+`server/auto-approve.ts`, `server/safety-floor.ts` and
+`server/safety-floor.test.ts`.
 
 ## 2. Files read completely
 
@@ -426,7 +505,9 @@ The server gets `request.opened` and decides: allow at once, or show a card.
 (`auto-approve.ts:94-123`). Its rules, in order:
 
 1. `AskUserQuestion` or `ask_user` (also with an `mcp__x__` prefix): always a
-   person, also at Full (`:63-65`, `:108`).
+   person, also at Full (`:63-65`, `:108`). At `fa1a92378` the prefix can
+   have `_` in its server name (`auto-approve.ts:73-74`, commit
+   `64bdbcdf4`) (changed after v0.1.187).
 2. `full`: allow each other request, a sandbox widening too (`:112`).
 3. `requiresExplicitApproval` (the engine asks to widen its own sandbox, for
    example Bash with `dangerouslyDisableSandbox`): a card (`:113`).
@@ -627,14 +708,16 @@ own tool calls, which is the chat API driver (`contracts.ts:134-136`, see
 |---|---|---|---|---|---|
 | Claude CLI (`claude.ts:953-957`) | `--permission-mode default` and the prompt tool | `acceptEdits` | `auto`. The card says if the reviewer is active (`:1228-1232`) | `bypassPermissions`, no prompt tool | not offered |
 | Codex (`codex-approval-config.ts:58-85`) | `approvalPolicy: on-request`, reviewer `user`, sandbox `workspace-write` | not offered. Mapped to Ask if sent (`:56-57`) | as Ask, reviewer `auto_review` | `never`, reviewer `user`, `danger-full-access` | the profile and policy of the Codex config of the person (`codex.ts:1182`, `codex-approval-config.ts:100-155`) |
-| Qwen (`acp/qwen.ts:201-206`) | no flag | `--approval-mode auto-edit` | `--approval-mode auto` | `--yolo` | not offered |
+| Qwen (`acp/qwen.ts:201-206`) | no flag. At `fa1a92378`: `--approval-mode default` (`qwen.ts:203-208`) (changed after v0.1.187) | `--approval-mode auto-edit` | `--approval-mode auto` | `--yolo` | not offered |
 | Gemini (`qwen-approvals.test.ts:18-24`) | none | `--approval-mode auto_edit` | none (stays Ask) | `--yolo` | not offered |
 | Cursor (`acp/cursor.ts:495-500`) | none | not offered | `--auto-review` | `--force` | not offered |
 | `acp/grok.ts:543-547` | `--permission-mode default` | `acceptEdits` | `auto` | `bypassPermissions` | not offered |
 | Cline (`acp/cline.ts:116-119`) | `--auto-approve false` at each level. The server answers | | | | |
 | OpenCode (`approval-matrix.test.ts:88-93`) | env `OPENCODE_PERMISSION`, outside folders "ask" | same | same | all "allow" | not offered |
 | Droid (`approval-matrix.test.ts:106-111`) | `session/set_mode normal` | | `normal` | `auto-high` | not offered |
-| Kimi, Hermes, a custom ACP engine | no flags. Each request is a card | | | | |
+| Hermes, a custom ACP engine | no flags. Each request is a card | | | | |
+| Kimi (`acp/kimi.ts:589-600` at `fa1a92378`) | `session/set_mode default` on each turn. Each request is a card (changed after v0.1.187) | not offered | as Ask | as Ask, the server allows each request | not offered |
+| Mistral Vibe (`acp/mistral-vibe.ts:206-221` at `fa1a92378`) | `session/set_mode ask` on each turn (changed after v0.1.187) | not offered | as Ask | as Ask. With no `ask` agent, Vibe's own agent | not offered |
 | Pi (`pi.ts:414`, `:448`) | `approvalMode` in its 0600 `mcp.json`. The extension gates tools | same | same | custom MCP tools not gated | not offered |
 
 More facts:
@@ -804,7 +887,9 @@ address is not safe for this, because "a bot's shell could curl it"
      `&&`, subshells, `$( )` and back quotes (`:91-338`).
    - It skips `sudo`, `env`, `timeout`, `nohup` and other prefixes
      (`:342-449`). It reads `sh -c`, `bash -c`, `eval` and `pwsh -c` again,
-     to a depth of 4 (`:357`, `:579-616`).
+     to a depth of 4 (`:357`, `:579-616`). At `fa1a92378` it also skips
+     `env -` and each `env` operand with `=`, and reads `eval --`
+     (`safety-floor.ts:363`, `:463-464`, `:640`) (changed after v0.1.187).
    - `rm -r` checks each target (`:469-494`). `dd of=<disk>`, `mkfs`,
      `diskutil erase*` and Windows forms are also checked (`:569-676`).
    - **Security invariant:** a line that it cannot read to its end is
@@ -1432,6 +1517,16 @@ Each point names a problem of the reference, with the line, and a reason.
 
 ## 9. Not verified
 
+- From the update to `fa1a92378`: the row "Hermes, a custom ACP engine" of
+  section 3.8 can be old. At `fa1a92378` Hermes sets
+  `sessionScopedApproval` and sends `session/set_mode` when its mode
+  differs (`server/drivers/acp/hermes.ts:450`, `:462-473`). The commits
+  between `ed8cb7278` and `238f2c67e` that made this are not read.
+- From the update to `fa1a92378`: the feature page of the reference names
+  Kimi among the agents whose requests the app answers, and names Mistral
+  Vibe in no list of "Changing the level while the bot works"
+  (`docs/approval-levels.md:98-116`). Whether a level change reaches Vibe
+  in the middle of a turn was not checked.
 - Whether a bot's shell has the credentials to call `PATCH /api/bots/:id`
   on the loopback address, and so whether a bot can raise itself to Full
   (`bot-patch.ts:538-539`). The auth of the local API was not read.

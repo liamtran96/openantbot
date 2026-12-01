@@ -17,6 +17,11 @@ The record of three parts of the reference project:
   and their line numbers are from that commit, unless a line gives
   `e1cc6a290`. Four subagents read the diffs of the range, and the main
   session checked the key lines against the code.
+- Updated on 2026-11-30 to commit `fa1a92378` (2026-11-30). The version
+  v0.1.188 has no tag and no release. The section "Changes up to
+  `fa1a92378` (after v0.1.187)" lists the changes of this feature from
+  `238f2c67e` (v0.1.187) to `fa1a92378`. Its lines are at `fa1a92378`. The
+  commits from `e1cc6a290` to `238f2c67e` are not read yet.
 - Rows of [`reference-features.md`](../reference-features.md), group "later":
   - "Backup models for each bot (up to 5); a backup engine for all bots;
     take-over when a usage limit is reached; recovery from a refused sign-in"
@@ -147,6 +152,26 @@ changes how a person pauses a bot: the pause items of the menus only moved
 | Work with the reply `none` or `poll` may go back to an ancestor bot. Only `resume` is refused | `c47a9d772` (#6539) | after | `server/runtime-coordinator.ts:307-310` | new fact |
 | A scheduler pass writes its wait marks once, not once for each run | `2d156d909` (#4260) | after | `server/routines.ts:1019-1020`, `:1200` | new fact |
 | The server builds `ownThreads` before the coordinator, so a restart report can name the thread | `a15f6ab26` (#7777) | after | `server/index.ts:3845-3857` | new fact |
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `e1cc6a290` before (the other parts at `83d18e3af`).
+The commits from `e1cc6a290` to `238f2c67e` are not read yet. This section
+reads the net `git diff 238f2c67e fa1a92378` of the files that the commits
+of the table change. All lines are at `fa1a92378`. The pause did not
+change: `server/host/bot-holds.ts`, `server/routes/bot-holds.ts`,
+`server/routines.ts` and `server/host/limit-takeover.ts` have no diff in
+this range. `server/quota-switch.ts`, `server/limit-notices.ts`,
+`server/incidents.ts`, `server/host/chief-notices.ts` and
+`server/routine-recovery.ts` have no diff either.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A usage read that shows that a Codex refusal is over before its named reset now also moves the reset of the waiting conversations. The clock calls `onHoldReleased(engine, heldUntil)` with the time of the hold that it drops. `recoverHold` sets `resetsAt` to now on each move row off that engine whose `resetsAt` is within `HOLD_MATCH_MS` (60 s) of that time. So the conversation goes back to its own engine at its next turn, with the usual line "X's limit has reset". A row of a sign-out, a row that only the meter held (`meter`) and a row with no reset time do not change. Before, the conversation stayed on the backup until the old reset time | `58a080607` | after v0.1.187 | `server/limit-resets.ts:94-95`, `:272-278`; `server/limit-failover.ts:73-74`, `:141-154`, `:125-139`; `server/index.ts:8632-8633`, `:7455`; tests `server/limit-failover.test.ts:127-153`, `server/limit-resets.test.ts:729-742` | 3.6 |
+| The clock calls `onHoldReleased` for each engine whose meter holds the engine: Claude, Codex, OpenCode and the other drivers of `REPORTED_DRIVERS` except Antigravity. The server passes the call to `recoverHold` only when the driver kind of the instance is `codex`. A conversation that moved off another engine still waits for the old reset, although fresh usage ended the hold. This test is by the name of a driver | `58a080607` | after v0.1.187 | `server/limit-resets.ts:22`, `:25-26`, `:272`; `server/index.ts:8633` | 3.6, 7, 8 |
+| The two files do not change in one write. `recoverHold` saves `limit-failovers.json` in the callback (`:152`). The clock saves `limit-holds.json` after its loop (`:280`). If the server stops between the two writes, the hold stays after a restart, and `restore` still waits while `blockedUntil` holds the engine | `58a080607` | after v0.1.187 | `server/limit-failover.ts:152`, `:131-133`; `server/limit-resets.ts:276-280`, `:381-395` | 3.6, 8 (point 3) |
+| A turn that cannot open files (no workspace, a confined guest or a limited link) gets the text of its attached text files and zips in its turn text, within a size budget. The rebuild text `recoveryText` gets the same contents, so a session that the next turn rebuilds keeps them. Commit of another worktree | `c6e6a5b1a` | after v0.1.187 | `server/index.ts:8295`, `:8315`; `server/attachment-contents.ts:8-21` | 3.9 |
+| An ACP turn whose reply ends on tool-call markup (`</parameter>`, `</invoke>`, `<tool_call>` or an open `<parameter`) and that ran no tool now fails with the stop reason `tool_call_fragment` and the notice "{provider}'s reply ended on a tool call it never ran, so the turn was not completed." Before, it settled ok. So it can now become a `failed` incident (section 3.11, item 1). The stop reason is not in `NOT_RETRIED_STOPS`, so the last rule of `classifyRoutineFailure` probably gives one automatic retry. That is inferred: no test covers it. Commits of another worktree | `7d44583f8`, `712b7a455` | after v0.1.187 | `server/drivers/acp/turn-state.ts:139-148`, `:158-159`, `:166`; `server/chat-notices.ts:94`; `server/routine-recovery.ts:80`, `:124` | 3.11 |
 
 ## 2. Files read completely
 
@@ -780,7 +805,12 @@ Going back (`server/limit-failover.ts`):
 4. Before the next turn of the thread, `restore` (`:123-137`) does this:
    - it forgets the row if the thread is gone or a person changed the model.
    - it waits until the reset, or 1 hour after the move when no time is
-     known (`UNKNOWN_RESET_WAIT_MS`, `:72`).
+     known (`UNKNOWN_RESET_WAIT_MS`, `:72`). At `fa1a92378` a usage read
+     that ends a Codex hold early sets that reset to the time of the read,
+     so the wait ends then. This applies only to a move whose reset is
+     within 60 s of the time of the refusal (`server/limit-failover.ts:148`,
+     `:141-154`, `server/index.ts:8633`, commit `58a080607`) (changed after
+     v0.1.187).
    - it stays on the backup while the engine is held or still signed out.
    - otherwise it switches back and writes "recovery: X's limit has reset,
      so this conversation is back on X."
@@ -1852,3 +1882,21 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
   - The router texts of Grok that also say "subscription", "billing",
     "quota" or "usage limit": `classifyError` can still read them as a quota
     (`server/drivers/retry.ts:54`, `:69-70`).
+- The update to `fa1a92378` (2026-11-30):
+  - Which reset each move row keeps. A move at the start of a turn keeps
+    `resetAt` of the clock (`server/host/limit-takeover.ts:284-287`). That
+    is the later usage window when the meter still holds the engine past
+    the refusal (`server/limit-resets.ts:143-148`). Then `recoverHold`
+    compares the time of the refusal with a later time, and the row does
+    not change. The moves of the quota switch were not traced.
+  - The failure text that `classifyRoutineFailure` gets for a
+    `tool_call_fragment` turn, and so whether the turn gets one automatic
+    retry (`server/routine-recovery.ts:124`).
+  - Whether the incident of item 1 of section 3.11 is still made from
+    `index.ts:6647-6653` (lines of `83d18e3af`). This update did not read
+    that range at `fa1a92378`.
+  - Whether a move waits for the old reset after "Try again now" or after
+    a turn that works on the engine. Neither `release`
+    (`server/limit-resets.ts:297-304`) nor the end of a working turn
+    (`:225`) calls `onHoldReleased`. The route of "Try again now" was not
+    traced.
