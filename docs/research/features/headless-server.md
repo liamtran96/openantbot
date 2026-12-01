@@ -1222,7 +1222,7 @@ doctors. Additions:
    repairs (`server/doctor/run.ts:102`).
 5. The data checks have no time limit and run one after the other
    (`server/doctor/run.ts:83`).
-6. The list of private files has 8 entries (`server/doctor/checks/secret-modes.ts:10-12`).
+6. The list of private files has 12 entries: the 8 older ones, the three files of the Vault (`logins-key`, `logins.json.enc`, `member-secrets.json.enc`) and `mcp-oauth.json` (`server/doctor/checks/secret-modes.ts:10-16` at `fa1a92378`, commit `9439adb87`) (changed after v0.1.187).
    It does not have `messages.db-wal`, `messages.db-shm` or the dated
    copies `config.json.bak.*`. On Windows it checks nothing (`:22`).
 7. The manifest of a backup is written with a plain `writeFileSync`, not
