@@ -97,6 +97,64 @@ The main facts:
    picture should be shown as it is, with no eyes or mouth painted over it".
    The first release after it, v0.1.48, had only the ten mascot bodies.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `e1cc6a290`. The 93 commits from `e1cc6a290` to
+`238f2c67e` (v0.1.187) are not read yet for this feature. The files of this
+update (`src/components/Avatar.tsx`, `Avatar.test.ts` and
+`src/lib/avatar-marks.ts`) have no change in that gap
+(`git diff --stat e1cc6a290 238f2c67e`).
+
+From `238f2c67e` to `fa1a92378` (2026-11-30, upstream `main`), one commit
+changes this feature. Each line number in this section is at `fa1a92378`.
+v0.1.188 has no tag and no release yet, so the Tag column says
+"after v0.1.187". The commit came to `main` in the merge `224b7f1a7`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A bot picture now says the state of the bot to a theme. The `<span>` around the picture gets `data-bot-state`, with the `state` that the caller gives, or `idle` when the caller gives none | `156db35c3` | after v0.1.187 | `src/components/Avatar.tsx:289`; test `src/components/Avatar.test.ts:134-141` | 3.6, 6 |
+
+**What the value is.** The attribute holds the `state` prop of `BotAvatar`
+and nothing more (`Avatar.tsx:289`). It is the state that the mascot would
+show, not a field of the bot record:
+
+1. Many callers give a fixed `"happy"`, for example a thread chip
+   (`src/components/ThreadChip.tsx:48`, `:59`) and the room panel
+   (`src/components/room-panel/RoomPanel.tsx:33`). In those places the
+   attribute is always `happy`.
+2. The sidebar row and the pinned tiles give `stateForBot(...)`
+   (`src/components/Sidebar.tsx:737`, `src/components/SidebarTiles.tsx:86`).
+3. `stateForBot` picks a mood (`src/lib/mascot.ts:160-200`). A pinned
+   expression wins (`:161-162`). Then a failed step gives `alerting`
+   (`:166`), a busy bot gives `working` (`:167`), and unread messages give
+   `notifying` (`:168`). After that, words in the name, the title or the
+   description decide. For example, "code" or "developer" gives `working`
+   (`:174-176`). So an idle bot with the name "Code helper" has
+   `data-bot-state="working"`.
+
+**Where the attribute is.** Only the picture face has it. The gradient
+mascot `<span>` has only the `data-avatar` marks (`Avatar.tsx:187-190`). An
+object mascot has a different attribute, `data-object-state`
+(`src/components/ObjectAvatar.tsx:101`). Nothing in the window code reads
+`data-bot-state` (`git grep` at `fa1a92378`). The theme guide does not name
+it: its face line names only `data-avatar` and `data-avatar-kind`
+(`shared/theme.ts:220`). A theme that a bot makes thus learns about the
+attribute only if the bot finds it in the page.
+
+The mascot feature ([`mascot.md`](mascot.md)) owns `stateForBot` and the
+mascot faces. This section records the change only for the picture.
+
+The commit `d5b7dcf74` (the SVG check of theme files) does not change this
+feature. An avatar address never takes an SVG (section 1, point 1), and the
+avatar code does not use `pictureKind`. [`look-and-design.md`](look-and-design.md)
+records that commit.
+
+**Lines that moved.** Section 3.6 cites `Avatar.tsx` at `e1cc6a290`. Those
+lines did not change before `238f2c67e`. At `fa1a92378` each cited line of
+`Avatar.tsx` from 289 on is one line lower. For example, `:298` is `:299`,
+`:294` is `:295`, and `:251-310` is `:251-311`. The cited lines of
+`Avatar.test.ts` from 134 on are nine lines lower.
+
 ## 2. Files read completely
 
 All paths are in the reference project. No reader opened a file in its
@@ -448,7 +506,9 @@ Edge cases:
   `initials`) and `data-avatar-kind` (`bot` or `person`), so that a theme
   can style faces (`src/lib/avatar-marks.ts:1-7`). On a bot picture the
   marks are on the `<span>`. On a person's picture they are on the `<img>`
-  (`Avatar.tsx:288`, `:331`).
+  (`Avatar.tsx:288`, `:331`). The `<span>` of a bot picture also has
+  `data-bot-state`, the `state` of the caller or `idle`
+  (`Avatar.tsx:289` at `fa1a92378`) (changed after v0.1.187).
 - The engine SVG of a mascot has no `<title>`, so a hover shows the row's
   tooltip ("Open Juniper"), not the body name ("Mug")
   (`shared/avatar-tooltip.test.ts:7-12`;
@@ -829,7 +889,7 @@ same limit of 10 × 1024 × 1024 bytes in two ways
 | `server/avatar-image.test.ts:47-117` | The request of each provider: endpoint, model, size, quality, format. Each key goes only to its provider. A blank custom key sends no header |
 | `server/avatar-image.test.ts:119-164` | The status has no key. A custom provider needs a URL and a model. Bad URLs give 409 with no network call. A missing key is never taken from another provider |
 | `server/avatar-image.test.ts:166-289` | Each error path of 3.5: no data, bad base64, SVG, HTML, GIF, URL only, bad JSON, HTTP errors with no body, redirects, network errors, size limits, time-outs, stream errors |
-| `src/components/Avatar.test.ts` | The picture or mascot choice. Zoom and focus in the markup. Marks. The two outcomes of `resolveBotAvatarOutcome` (static markup, so no real `onError`) |
+| `src/components/Avatar.test.ts` | The picture or mascot choice. Zoom and focus in the markup. Marks. The two outcomes of `resolveBotAvatarOutcome` (static markup, so no real `onError`). The `data-bot-state` of a picture: `working`, `thinking`, and `idle` with no state (`:134-141` at `fa1a92378`) (changed after v0.1.187) |
 | `src/components/BotIdentityAvatars.test.ts` | Callers pass the picture through. A deleted bot gives the mascot |
 | `src/components/BotProfileAvatarCard.test.ts` | The card markup: body buttons, the framing text and "150%", which rows show for which crop |
 | `server/package-import.test.ts:64-81`, `:151` | An imported bot gets a stored picture. Two imports give two files |

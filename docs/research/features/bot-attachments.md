@@ -34,6 +34,12 @@ read the commits of this feature, and a second reader checked the commits
 on the shared files. The main session checked the key facts against the
 code.
 
+**Updated on 2026-11-30 to commit `fa1a92378`** (upstream main, after
+v0.1.187, with no tag and no release). This file is correct at `fa1a92378`
+for the changes that the section "Changes up to `fa1a92378` (after
+v0.1.187)" names. That section gives its line numbers at `fa1a92378`. One
+reader read the three commits of this feature and their net diff.
+
 In names from the reference project, `<product>` replaces the product name:
 the partial file prefix `.<product>-upload-` and the response headers
 `x-<product>-kept-original`, `x-<product>-media` and `x-<product>-folder`.
@@ -216,6 +222,91 @@ not change this feature. They only move cited lines: `41d5e8626`,
 `70b62c8c4`, `4a6da7d49`, `c0e06e60e` and `197d6e589`. `2cf09aa76` is the
 only commit of the range that changes `src/lib/file-preview.ts`.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read before at `238f2c67e` (the tag of v0.1.187). This
+section covers the commits from `238f2c67e` to `fa1a92378` (2026-11-30,
+upstream main) that change this feature. v0.1.188 has no tag and no
+release, so each commit is "after v0.1.187". All line numbers in this
+section are at `fa1a92378`.
+
+Three commits change this feature. The main commit is `c6e6a5b1a` (merged
+as `858ce0c1b`, "bots without a shell can read uploaded zips and text
+files"). Its message says: "An API-only engine ([the xAI driver], openai-compat and the
+rest), or a confined guest turn, got an uploaded zip only as
+`<attached-file path=… />`, with no tool to open it, so the bot said it
+couldn't read the archive."
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A turn whose engine cannot open files gets an envelope `<attachment-contents>{JSON}</attachment-contents>` after each `<attached-file>` tag that the server can read. The server adds it to the text of a direct turn, to its recovery text, to the text of a room turn and to a steer. An engine that opens files gets the text unchanged | `c6e6a5b1a` | after v0.1.187 | `server/attachment-contents.ts:106-124`; `server/index.ts:7168`, `:8295`, `:8303`, `:8315`, `:10161` | 3.8, 3.11 |
+| "Cannot open files" is `!worksInWorkspace \|\| guestConfined \|\| linkLimited` on a direct turn, and the same with the room flags on a room turn. `worksInWorkspace` is `supportsWorkspaceFiles(driverKind)`, a list of 9 driver names. A steer uses `!supportsWorkspaceFiles(driverKind) \|\| guestDrivenTurns.has(threadId)`, with no link limit | `c6e6a5b1a` | after v0.1.187 | `server/index.ts:7168`, `:7465`, `:7499`, `:7595`, `:7784`, `:8295`, `:9518`, `:9550`, `:9972`, `:10161`; `server/workspace.ts:16-18` | 3.8 |
+| The server reads a file only when all of these are true: the extension has a reader (`.zip`, `.txt`, `.md`, `.csv`, `.tsv`, `.json`), the name is a lowercase UUID name that the store writes, the file is directly in the store folder, `lstat` shows a regular file, and the turn budget is not empty. Any error gives no envelope | `c6e6a5b1a` | after v0.1.187 | `server/attachment-contents.ts:20`, `:84-104` | 3.8 |
+| The caps: 64 KB for all envelopes of one turn, the first 200 records of a zip directory (a folder counts but is not listed), 1 MB of the zip directory, 16 KB for one zip member (compressed and uncompressed), 32 bytes of budget for each listed name. The newest tag spends the budget first | `c6e6a5b1a` | after v0.1.187 | `server/attachment-contents.ts:9-17`, `:68-78`, `:116` | 3.8 |
+| A text upload gives `{text}`, or `{text, truncated: true}` when it is cut at the budget. A file that is not UTF-8 or that has a NUL byte gives `{error: "This file is not UTF-8 text."}`. A text upload has no cap of its own, only the turn budget | `c6e6a5b1a` | after v0.1.187 | `server/attachment-contents.ts:27-49` | 3.8 |
+| A zip gives `{files: [{path, bytes, text?}], unlisted?}`. Folders are not listed. A member gets `text` only when it is a plain member (not encrypted, not ZIP64, deflate or stored) within the caps, and its bytes are UTF-8 with no NUL. A zip whose directory cannot be read gives `{error: "The archive's file list couldn't be read."}` | `c6e6a5b1a` | after v0.1.187 | `server/attachment-contents.ts:51-82`; `server/zip-archive.ts:74-107` | 3.8 |
+| Each envelope also has `note`: "The server read this attachment for you because you cannot open files here. Text is included only for small UTF-8 text files." The JSON has each `<` as `<`, so the text of a file cannot close the envelope or make a tag. The box rewrite runs after the envelope and does not change it | `c6e6a5b1a` | after v0.1.187 | `server/attachment-contents.ts:21`, `:99-100`; test `server/attachment-contents.test.ts:110-127` | 3.8, 3.11 |
+| `zip-archive.ts` has two new synchronous readers for archives that nobody checked: `listZipSync` (the first records and the total count) and `readZipMemberSync` (one member, inflated to at most its declared size, which must match). They mark a member that they cannot read plainly as `member: null` and do not refuse the archive. `readZipDirectory` still refuses such an archive | `c6e6a5b1a` | after v0.1.187 | `server/zip-archive.ts:41-45`, `:47-71`, `:110-137`, `:139-155`, `:167-188` | 3.8 |
+| A Bot API message now has its `<attached-file` tags defused, as its `<attached-image` tags were. The function `withoutAttachedImages` is now `withoutAttachmentTags`. The comment says that a caller can upload nothing, so a caller's tag must never name a stored file | `c6e6a5b1a` | after v0.1.187 | `server/bot-api.ts:275-279`, `:288`, `:296`; `server/bot-api-host.ts:171`; test `server/bot-api.test.ts:177-187` | 3.8 |
+| The four metadata reads of the async zip reader (the end record, the central directory, the local header and the member name) now loop until the buffer is full or the file ends. Before, one short read was "truncated". The XMind upload of `POST /api/files` uses this reader | `587c4beb6` | after v0.1.187 | `server/zip-archive.ts:29-38`, `:117`, `:124`, `:194`, `:199`; `server/routes/threads.ts:465-466`; tests `server/zip-short-reads.test.ts:43-68`, `server/zip-short-reads.e2e.test.ts:10-54`; `docs/verification/zip-short-reads.md:1-29` | 5.8 |
+| The test fixture `buildZip` can set the general-purpose flags (bit 0 is "encrypted") in both headers. The tests of the envelope came first, red (7 failed, 4 passed) | `324af8346` | after v0.1.187 | `server/testing/zip-fixture.ts:12-13`, `:30`, `:42`; `server/attachment-contents.test.ts:28-128` | 6 |
+
+The defuse of the Bot API tags also touches the bot-settings-ui feature
+(the Bot API key, P688). Its research file is not changed here.
+
+How the server adds the contents to a turn (`c6e6a5b1a`):
+
+1. The turn is built as before. The text has one
+   `<attached-file path="<store path>" name="..." />` tag for each file of
+   the person (section 3.8).
+2. If the engine can open files, and the turn is not confined or link
+   limited, the text goes on unchanged
+   (`server/attachment-contents.ts:113`).
+3. Otherwise `withAttachmentContents` finds each tag with a regular
+   expression. The tag does not have to be on its own line
+   (`server/attachment-contents.ts:19`, `:114`). It decodes the path
+   attribute (`src/lib/composer-attachments.ts:514-525`).
+4. It reads the tags from the last to the first, so the latest message
+   spends the 64 KB first (`server/attachment-contents.ts:116`).
+5. For each tag that passes the gate, it adds a blank line and the
+   envelope after the tag (`:100`, `:117-123`).
+6. Then `attachmentsForBox` changes the paths of the tags for the bot box.
+   It does not read the JSON of the envelope (`server/index.ts:8303`;
+   test `server/attachment-contents.test.ts:124-127`).
+
+What gets no envelope:
+
+- A PDF, an Office file and any other type with no reader
+  (`server/attachment-contents.ts:84-91`; test `:68-77`).
+- A tag whose path is not directly in the store, or whose name is not a
+  UUID name of the store (test `:68-77`). So a file that the desktop app
+  sends by its disk path (`0029b25d8`, section 5.8) gets no envelope. An
+  API-only engine gets only that path, and it has no tool to open it.
+- A hand-off file that landed in an inbox. Its line is a plain path, not a
+  tag (`server/host/handoff-files.ts:309-310`). A hand-off file that did
+  not land keeps a tag with the store path (`:310`), so it can get an
+  envelope.
+
+Each name that the store makes passes the name gate:
+
+- a random UUID (`server/attachments.ts:512`).
+- an `uploadId` that the server checks as a UUID and lower-cases
+  (`server/attachments.ts:49`, `:133-140`).
+- the version-8 UUID of a content name (`server/bot-attachment.ts:95-103`).
+
+The synchronous readers do not have the fix of `587c4beb6`. Each of their
+reads is one `readSync`, and a short read is "truncated"
+(`server/zip-archive.ts:144`, `:147`, `:171`, `:174`, `:178`). The text
+reader also reads with one `readSync`, and a short read gives a short text
+with no `truncated` flag (`server/attachment-contents.ts:40-45`). A
+`readSync` on a local file is not known to return short often. The
+verification page of `587c4beb6` says the same: "not a measurement of how
+frequently a particular local or network filesystem returns short reads"
+(`docs/verification/zip-short-reads.md:27-28`).
+
+The other commits from `238f2c67e` to `fa1a92378` do not change this
+feature. Some of them change `server/index.ts` and move its cited lines.
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -357,6 +448,33 @@ only commit of the range that changes `src/lib/file-preview.ts`.
 | The kept set of Clear: avatars, profile, banner, routines, calendar calls, parked files. No drafts | `server/index.ts:11958` |
 | `DELETE /api/attachments/<name>`: owner only (404), 409 when a message uses it | `server/routes/threads.ts:476-484` |
 | The composer keeps a disk path when the typed upload refuses the file | `src/lib/composer-attachments.ts:389-398`, `:427-438`, `:826-841` |
+
+### 2.4 Read for the update after v0.1.187
+
+One reader read the net diff from `238f2c67e` to `fa1a92378` of each file
+below, and the full text of each commit. Line numbers are at `fa1a92378`.
+
+| File | Lines | Read |
+|---|---|---|
+| `server/attachment-contents.ts` | 124 | Completely (new file) |
+| `server/zip-archive.ts` | 279 | Completely |
+| `server/testing/zip-fixture.ts` | 61 | Completely |
+| `server/testing/short-zip-reads.mjs` | 22 | Completely (new file) |
+| `server/zip-short-reads.test.ts` | 68 | Completely (new file) |
+| `server/zip-short-reads.e2e.test.ts` | 54 | Completely (new file) |
+| `server/attachment-contents.test.ts` | 128 | Completely (new file) |
+| `docs/verification/zip-short-reads.md` | 29 | Completely (new file) |
+| `server/bot-api.ts` | 297 | 255-297, and the diff |
+| `server/bot-api-host.ts` | 403 | The diff (15, 171) |
+| `server/bot-api.test.ts` | 212 | The diff (6-7, 170-187, 200) |
+| `server/index.ts` | 15,200 | 278, 1005-1030, 1702, 2745, 7160-7172, 7465, 7498-7499, 7595, 7784, 8295-8315, 9517-9518, 9550, 9972, 10161 |
+| `server/workspace.ts` | not counted | 10-24 |
+| `server/attachments.ts` | not counted | 21, 49, 128-140, 485-512 (grep) |
+| `server/bot-attachment.ts` | not counted | 88-110 |
+| `server/host/handoff-files.ts` | not counted | 290-315 |
+| `server/routes/threads.ts` | not counted | 430-466 |
+| `src/lib/composer-attachments.ts` | not counted | 505-525 |
+| `docs/verification/README.md` | not counted | The diff (247-249) |
 
 ## 3. How it works
 
@@ -750,6 +868,10 @@ pattern (`server/cloud-send-chats.ts:411-413`), so this is a second guard.
    (`src/lib/composer-attachments.ts:467-481`). The path is the absolute
    stored path. Only a tag that stands alone on its line counts
    (`server/turn-images.ts:37-38`, `:66-83`).
+   For a turn that cannot open files, the server adds the text of an
+   uploaded zip or text file after its `<attached-file>` tag. That tag does
+   not have to be alone on its line (changed after v0.1.187, `c6e6a5b1a`,
+   section "Changes up to `fa1a92378`").
 2. **A bot line** carries `attachments[]`: `{kind: "image", path, mime,
    name?, source?, fromTool?}`, `{kind: "file", path, mime, name, source?}`
    or `{kind: "audio", path, mime, durationMs?, text?}`
@@ -1011,6 +1133,10 @@ The bot box hides the data folder, and so the store too. Before a turn,
    with `COPYFILE_FICLONE`, then renames it into place. A target that exists
    stays: "Uploads never change under their name."
 3. It changes the path in the tag. Any error keeps the old tag.
+   For a turn that cannot open files, the contents envelope is added
+   before this rewrite, and the rewrite does not change the envelope
+   (changed after v0.1.187, `c6e6a5b1a`;
+   `server/attachment-contents.test.ts:124-126` at `fa1a92378`).
 4. That folder is mounted read-only into each box of that conversation only
    (`server/box-attachments.test.ts:98-128`). The box is Linux only
    (bubblewrap).
@@ -1397,6 +1523,15 @@ New tests at `e1cc6a290` (line numbers at `e1cc6a290`):
 | `server/attachment-originals.test.ts:74`, `:84` | 20 uploads at once stay within the total. A failed copy does not stop the next one | `5e4bd5f2f` |
 | `src/lib/intake-files.test.ts:278-333` | Files over the limits go by their place on the desktop app's own server, and keep the old limits elsewhere | `0029b25d8` |
 
+New tests after v0.1.187 (line numbers at `fa1a92378`):
+
+| Test | What it holds | Commit |
+|---|---|---|
+| `server/attachment-contents.test.ts:28-128` | A zip gives its text members right after its tag. A turn that opens files is unchanged. A text upload is cut at 64 KB on a whole UTF-8 character. The newest tag spends the budget first. A PDF, a file outside the store and a name the store never writes get nothing. A large, encrypted, binary, Latin-1 or "bomb" member is listed with no text. 250 entries give 200 listed and `unlisted: 50`. A file that is not a zip gives the error. Forged tags in a member make no image and no tag, and the box rewrite keeps the envelope | `324af8346`, `c6e6a5b1a` |
+| `server/bot-api.test.ts:177-187` | A file tag in a Bot API message, plain or for the owner, never gets the contents of a stored upload | `c6e6a5b1a` |
+| `server/zip-short-reads.test.ts:43-68` | A short read at each of the four metadata reads, and reads of at most 7 bytes for stored and deflated members, still extract the file. An end of file after a short read is "truncated", after at most two reads | `587c4beb6` |
+| `server/zip-short-reads.e2e.test.ts:10-54` | An XMind upload over `POST /api/files`, with reads of at most 7 bytes, gives 201 and the Markdown outline. A cut archive gives 400 "not a readable XMind file". No temporary import folder stays | `587c4beb6` |
+
 The verification record `docs/verification/evidence/bot-attach-file/README.md`
 says "Limits: 25 MB (images 10 MB), 10 attachments per turn" (`:64-66`).
 The code now has 100 MB (`packages/phone-protocol/src/upload-limits.ts:4`).
@@ -1596,3 +1731,25 @@ Not verified in the update to `238f2c67e`:
   same wait for the Local VM. Only the code path was read.
 - The line numbers of the older sections were not moved to `238f2c67e`.
   Most of them stay at `96ff84455` or `e1cc6a290`, as their sections say.
+
+Not verified in the update to `fa1a92378`:
+
+- Whether `dispatchContext.turnText` holds only the new message or also
+  older messages of the conversation. The doc comment speaks of "the
+  replayed conversation" (`server/attachment-contents.ts:110`). If it holds
+  older messages, each turn reads their files again.
+- Whether a hand-off file for an API-only receiver lands in an inbox, and
+  so gets a plain path line and no envelope
+  (`server/host/handoff-files.ts:303`, `:309-310`). The value of `root`
+  for such a receiver was not read.
+- Whether a steer into a link-limited turn of an engine that opens files
+  should get the envelope. The steer condition has no link limit
+  (`server/index.ts:7168`), and the turn condition has it (`:8295`). The
+  reason was not found.
+- How often `readSync` returns short on a local or network file system.
+  The synchronous readers do not loop (`server/zip-archive.ts:144`,
+  `:147`, `:171`, `:174`, `:178`; `server/attachment-contents.ts:40`).
+- What a model does with the envelope. No test runs a model.
+- `server/xmind.ts` was not read. Only its call from `POST /api/files`
+  (`server/routes/threads.ts:465-466`) and the e2e test were read.
+- The test suites of the reference were not run.

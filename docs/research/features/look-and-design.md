@@ -105,6 +105,64 @@ place can have a colour and a banner picture.
 - **Bidi**: bidirectional text, a mix of left-to-right and right-to-left
   scripts.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `95f3c9f16`. The 231 commits from `95f3c9f16` to
+`238f2c67e` (v0.1.187) are not read yet for this feature. The theme files of
+this update (`server/themes/store.ts`, `server/themes/store.test.ts` and
+`shared/theme.ts`) have no change in that gap
+(`git diff --stat 95f3c9f16 238f2c67e`).
+
+From `238f2c67e` to `fa1a92378` (2026-11-30, upstream `main`), two commits
+change this feature. Each line number in this section is at `fa1a92378`.
+v0.1.188 has no tag and no release yet, so the Tag column says
+"after v0.1.187". The commit `d5b7dcf74` is dated 2026-11-24, but it came
+to `main` only in the merge `0b42f0c1c` (2026-11-28, #7393), after the tag.
+The commit `156db35c3` came in the merge `224b7f1a7`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The SVG check of a theme file is one forward pass, not a regular expression. The old expression could try again and again on an open `<!--` with no end, and the server stalled. By a reading of the code, it accepts the same documents: an optional `<?xml ...>`, any number of comments, an optional `<!doctype svg ...>`, then `<svg` | `d5b7dcf74` | after v0.1.187 | `server/themes/store.ts:51-80`, `:92-93`, `:111-114`; test `server/themes/store.test.ts:59-72` | 4.3, 6 |
+| A bot picture has a new theme hook, `data-bot-state`, with the state that its caller gives. The theme guide does not name it | `156db35c3` | after v0.1.187 | `src/components/Avatar.tsx:289`; `shared/theme.ts:220` | 3.4 (point 6) |
+
+**The stall.** The commit message says that 26 repeats of a comment, 186
+bytes, kept `pictureKind` busy for 3,503 ms. The comment in the code says:
+"One forward pass. A nested match over an unclosed `<!--` retries until the
+server stalls." (`store.ts:51`). The new test makes the input
+`<!--` followed by 26 copies of `--><!--`. It expects `pictureKind` to give
+null and `addAsset` to refuse, each in less than 500 ms. It also expects an
+SVG with a prolog, a comment and a doctype to be accepted
+(`store.test.ts:59-72`). The check runs in the request of three callers:
+
+1. `addAsset` refuses a file whose first bytes do not match its name
+   (`store.ts:252`). The `app_settings` tool calls it when a bot adds a
+   picture to a theme (`server/themes/tool.ts:246`).
+2. `importTheme` calls `addAsset` for each file of an imported theme
+   (`store.ts:306-317`). `POST /api/themes/import` calls it with the body of
+   the request (`server/themes/routes.ts:81-85`). So one theme file from
+   another person could stall the server before this fix.
+3. The tool reads the first 4,096 bytes of a file that the bot picks and
+   calls `pictureKind` on them (`tool.ts:38-42`).
+
+One small change has no effect: the byte order mark in the SVG case of
+`looksLike` is now the escape `﻿`, not the raw character
+(`store.ts:112`).
+
+**The new face hook.** [`avatars.md`](avatars.md) records the
+`data-bot-state` attribute. For this feature, it is one more stable hook
+that a theme can select, on the picture face only (`Avatar.tsx:289`). The
+list of hooks in the theme guide still names only `data-avatar` and
+`data-avatar-kind` for faces (`shared/theme.ts:220`). The value is often a
+fixed mood, such as `happy`, and not the work state of the bot. The mascot
+feature ([`mascot.md`](mascot.md)) owns the moods.
+
+**Lines that moved.** Section 2 and the sections after it cite
+`server/themes/store.ts` at `95f3c9f16`, where it had 302 lines. Those
+lines did not change before `238f2c67e`. At `fa1a92378` the file has 333
+lines. Each cited line from 51 on is 31 lines lower now, for example
+`store.ts:176-184` is `:207-215` and `:261-265` is `:292-296`. The cited
+lines of `store.test.ts` from 59 on are 15 lines lower.
+
 ## 2. Files read completely
 
 The paths are in the reference project. The count is the number of lines.
@@ -408,7 +466,9 @@ The window check is the guard (`shared/theme.ts:188-189`).
 6. The checks limit only loads. They do not limit selectors or properties. A
    theme can hide, move or relabel any element. The theme guide lists
    `[data-look="approval-card"]` and `[data-look="ask-card"]` as stable hooks
-   (`shared/theme.ts:231-232`).
+   (`shared/theme.ts:231-232`). A bot picture now also has
+   `data-bot-state`, which the guide does not list (`Avatar.tsx:289`,
+   `shared/theme.ts:220` at `fa1a92378`) (changed after v0.1.187).
 
 ### 3.5 Wear a theme in the window
 
@@ -922,7 +982,9 @@ Limits (`shared/theme.ts:13-19`): 10 MB for each file, 40 MB for each theme,
 `^[a-z0-9][a-z0-9_-]{0,79}\.(png|jpe?g|webp|gif|avif|svg|woff2?|ttf|otf)$`,
 and its first bytes must match the extension (`shared/theme.ts:21-22`,
 `server/themes/store.ts:66-86`). An SVG is checked only by its opening tag
-(`store.ts:80-83`).
+(`store.ts:80-83`). The check of the opening tag is now one forward pass,
+`svgDocument`, not a regular expression (`server/themes/store.ts:51-80`,
+used at `:93` and `:113`, at `fa1a92378`) (changed after v0.1.187).
 
 ### 4.4 One entry of the look history
 
@@ -1081,7 +1143,7 @@ The guard for `<Select>` allows `ml-` and `mr-` but not `ms-` and `me-`
 | `src/locales/vocabulary.test.ts`, `everyday-words.test.ts`, `words.test.ts`, `welcome-words.test.ts` | Retired and internal words, "Organization", no em dash in the welcome, copy names a control as its label |
 | `scripts/testing/file-size-ratchet.test.ts` | A listed file over 1,000 lines can only shrink. Cap 2,000 lines |
 | `src/lib/menu-keys.test.ts`, `MenuMotion.test.ts`, `mascot-motion.test.ts` | Type-ahead, a closing menu stays 200 ms inert, or closes at once with reduced motion, a mascot holds still at strength 0 |
-| `shared/theme.test.ts`, `server/themes/store.test.ts`, `routes.test.ts`, `tool.test.ts` | The schema, CSS with no internet, paths and links refused, history and `undo_theme`, HEIC refused, a forged attachment tag cannot open `config.json`, the serve headers |
+| `shared/theme.test.ts`, `server/themes/store.test.ts`, `routes.test.ts`, `tool.test.ts` | The schema, CSS with no internet, paths and links refused, history and `undo_theme`, HEIC refused, a forged attachment tag cannot open `config.json`, the serve headers. An open comment does not stall the SVG check, in less than 500 ms (`server/themes/store.test.ts:59-72` at `fa1a92378`) (changed after v0.1.187) |
 | `server/themes.tool.e2e.test.ts`, `server/themes.ui.e2e.test.ts` | A real server: a bot writes a theme, the reset key clears the server theme (`:67-69`), `?safe-look` keeps the server state (`:71-77`), the chat backdrop stops under reduced motion (`:139-142`) |
 | `src/lib/theme/theme-css.dom.test.ts`, `theme-css.chromium.test.ts` | Loads are removed from the parsed rules, in real Chromium no request leaves (`:81-84`) |
 | `src/lib/theme/runtime.dom.test.ts`, `palette.test.ts`, `hooks.test.ts` | The merge order, the light and dark blocks, the veil over a picture |

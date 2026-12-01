@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/skills.md`](../research/features/skills.md)
 (batch 8, reference commit `83d18e3af`; updated on 2026-11-29 to commit
-`238f2c67e`, the version commit of v0.1.187). The steps, the pull requests and the
+`238f2c67e`, the version commit of v0.1.187; updated on 2026-11-30 to commit
+`fa1a92378`, after v0.1.187). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -366,3 +367,32 @@ P-numbers.
     `includeVm = false` (`server/index.ts:13394`), so it does not list the
     project skills that the index of the same turn shows. Read from the
     code, not tested. This is a judgment call: no release problem names it.
+
+## New proposals from the update to `fa1a92378` (after v0.1.187)
+
+The research file has the changes in its section "Changes up to
+`fa1a92378` (after v0.1.187)". Each line of the reference here is at
+`fa1a92378` (2026-11-30). No release has these commits yet. The main
+session gives these proposals their P-numbers.
+
+- **P936 (plan, P428 in "Gaps that have no step" of `docs/plan/README.md`,
+  with P430, `bot-core`). One file-name type for each write of a name
+  that a bot or a model gives.** Follows the reference for the rule. A
+  name part is refused when it is empty, `.` or `..`, has a control
+  character or one of `<>:"|?*\`, ends in a dot or a space, is a Windows
+  device name (with or without an extension), or is longer than 255 bytes
+  (`server/skill-folder.ts:19-21`, `:24-29`). The reference now uses this
+  one function for the import of a skill folder (`:35`) and for the file
+  step of a saved Skill Burger (`server/skill-burger/executors.ts:30-32`,
+  commit `74120337c`). In our port the check is the only constructor of a
+  `FileName` type in `bot-core`. A function that writes a file inside a
+  skill folder, or any other folder of a bot, takes a path of `FileName`
+  parts. So the compiler refuses a write that skips the check.
+  - **Problem in the reference:** each writer must remember to call the
+    function. Before `74120337c`, the file step of a Skill Burger checked
+    only that the path was inside the conversation's folder. A step that
+    wrote `NUL` stored nothing, and a step that wrote `report.txt:notes`
+    put the bytes in an NTFS alternate stream. The step reported both as
+    written (`server/skill-burger/executors.ts:30-31`; test
+    `server/skill-burger/executors.test.ts:65-79`). This is a judgment
+    call: no release problem names it.

@@ -166,3 +166,69 @@ The main session gives the P-numbers.
     `server/index.ts:4692`; `cloudflare/control-plane/src/push.ts:202-206`
     (at `238f2c67e`). The document still says "Android does not have push
     yet" (`docs/phone-push.md:13-14`).
+
+## Proposals from the changes up to `fa1a92378` (after v0.1.187)
+
+The research file has the section "Changes up to `fa1a92378` (after
+v0.1.187)". Each line number below is at `fa1a92378`. v0.1.188 has no tag
+and no release yet. The main session gives the P-numbers.
+
+- **P934 (plan, the step of P314, with P316). "Clear all" of the feed.**
+  Follow the reference after v0.1.187 (commits `8b02e5d87`, `8fdc6d018`).
+  - What the reference does: a button "Clear all" in the tray sends
+    `POST /api/notifications/clear?before=<ms>`. The server clears the rows
+    of the caller's own list with `at < before`, or all of them with no
+    `before` (`server/routes/notifications.ts:68-75`). With one owner it
+    deletes the rows. On a Team Cloud it hides them from that person only,
+    with the JSON column `cleared_by` (`server/message-db.ts:112`,
+    `:316-320`, `:325`). The cutoff is the newest `at` of the tray plus 1,
+    a time of the server, so a row that comes later stays
+    (`src/components/NotificationsPanel.tsx:171`).
+  - Our port: a command `ClearFeed { before }` in `bot-core` that takes
+    the caller's list, and `bot-protocol` gets the command and its event.
+    The cutoff is a time of the store, never the clock of the window.
+  - **Problem in the reference:** a clear sends no frame
+    (`server/routes/notifications.ts:68-75`), but read-on-open does
+    (`:18-25`). So another window of the same person shows the cleared rows
+    until it loads the list again. No theme of `changelog.md` section 5 has
+    this problem, so this is a judgment call.
+  - Option a: follow the reference. The clear has no event.
+  - Option b: the clear writes its rows and the event `FeedCleared {
+    before }` in one transaction (our rule in `AGENTS.md`, as P316 does for
+    the insert), and each window of that person removes the rows.
+  - Two smaller points, each a judgment call:
+    - "Clear all" clears all rows of the tray, also when the bot filter
+      shows one bot (`src/components/NotificationsPanel.tsx:168`, not the
+      filtered `visible` of `:140`). Option: follow the reference, or clear
+      only the rows of the bot shown.
+    - A bad `before` gets 400 with a plain string
+      (`server/routes/notifications.ts:71`), not a `userError` as the 404 of
+      `:78`. Our command returns a typed refusal.
+  - Test: compare `server/routes/notifications.test.ts:74-84`, `:134-144`
+    and `src/state/store.test.ts:3337-3346`, with the fake driver and the
+    in-memory store: a clear with and without `before`, a clear of one
+    person on a team, and a row that comes after the cutoff.
+- **P935 (plan, the step of P314, with P934). The Undo of "Clear all".**
+  - What the reference does: the window removes the rows at once, shows
+    "Notifications cleared" with "Undo" for 6,000 ms
+    (`src/components/UndoToast.tsx:7`), and sends the clear only when the
+    toast ends, when the tray unmounts, or before a second clear
+    (`src/components/NotificationsPanel.tsx:123-134`, `:170`). "Undo" only
+    forgets the waiting cutoff and puts the rows back in the window
+    (`:176-179`). The server never sees a clear that was undone.
+  - **Problem in the reference:** the clear waits only in the memory of the
+    window. A reload or a close of the window in the 6 s may not run the
+    cleanup of the tray (`src/components/NotificationsPanel.tsx:131-134`),
+    so the clear is lost and the rows come back at the next load. This
+    comes from a read of the code. No test covers it. The theme is "The
+    same work done or delivered two times, or lost" of `changelog.md`
+    section 5: here a clear of the person is lost.
+  - Option a: follow the reference. The window holds the clear for 6 s.
+  - Option b: `bot-core` clears at once and keeps a mark (the time of the
+    clear for each person), and "Undo" is a second command `RestoreFeed {
+    before }` that removes the mark. Each command writes its rows and its
+    event in one transaction. The cap of P316 then deletes rows that are
+    cleared and read first. This costs one more command and one more
+    column.
+  - Source: `src/components/NotificationsPanel.tsx:123-134`, `:167-181`;
+    `src/state/notification-feed.ts:25-30`, `:41-44`.

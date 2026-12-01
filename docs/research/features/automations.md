@@ -11,7 +11,11 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - `fa1a92378` (2026-11-30, upstream main, after v0.1.187): the section
+    "Changes up to `fa1a92378` (after v0.1.187)" and each statement marked
+    "(changed after v0.1.187)". One reader read the changes from
+    `238f2c67e` to `fa1a92378`.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187): the changes of
     the section "Changes up to `238f2c67e` (v0.1.187)" and each statement
     that a change corrects ("changed in v0.1.187"). v0.1.187 has no tag and
@@ -348,6 +352,91 @@ prompt gets the line. A routine run and a wait follow-up start with a prompt
 and with no `cardContinuation` (`server/index.ts:8713`), so they do not get
 it. The other turns that get it are the continuation of a direct request and
 the turns of a hand-off (`server/index.ts:3814`, `:4006`, `:6878`).
+
+## Changes up to `fa1a92378` (after v0.1.187)
+
+Before this update, the reader read this file at `238f2c67e` (the section
+above). So no commit between an older commit and `238f2c67e` is left
+unread. This section covers the commits from `238f2c67e` to `fa1a92378`
+(2026-11-30, upstream main). Each line number in this section is at
+`fa1a92378`. v0.1.188 has no tag and no release yet, so the commit is
+"after v0.1.187". It came in with the merge `39c0a4307` (pull request
+#8144). The net diff of each cited file from `238f2c67e` to `fa1a92378`
+has only this commit for this feature. The net diff of
+`src/locales/de.json` also removes a key of another feature
+(`chat.sentMidTurnHint`, from `c92a7e29a`). The commit also adds the four
+new keys to `de.json` and `pt-br.json`. That is the localization feature,
+not this file.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The list view of the Automations page has a new button "Pause all". It turns off each automation of the list shown that is on, with no question, and shows the toast "Paused {count} automations." with "Undo" for 6 s. Then the button is "Resume all", which turns back on only the automations that "Pause all" turned off and that are still off | `e27a81dbe` | after v0.1.187 | `src/components/TriggersPage.tsx:82`, `:106-111`, `:186`, `:191-226`; `src/components/UndoToast.tsx:7`; `src/locales/en.json:5670-5673`; `src/locales/de.json:4571-4574` | 5.1, 5.4 |
+| The button shows only in the list view, and only when two or more automations of the list have a switch (each state except "done") | `e27a81dbe` | after v0.1.187 | `src/components/TriggersPage.tsx:82`, `:199-202` | 5.1 |
+| The window writes each change with the PATCH of one automation, one after the other, and stops at the first refusal. There is no route for many automations and no transaction. A refusal partway leaves the first ones paused, shows the refusal below the list, and the toast counts only the paused ones | `e27a81dbe` | after v0.1.187 | `src/components/automations/app-actions.ts:36-48`; `src/components/automations/actions.ts:34-43`; `src/components/TriggersPage.tsx:166`, `:210-218` | 5.4 |
+| The ids that "Pause all" turned off are kept in `sessionStorage`, one set for each list (the department and the bot filter). The set lasts while the window is open. A click on the switch of a row removes that id from the set | `e27a81dbe` | after v0.1.187 | `src/components/automations/paused-by-all.ts:3`, `:5-19`, `:21-35`; `src/components/TriggersPage.tsx:82`, `:160`, `:222` | 5.1 |
+| While "Pause all" or "Resume all" writes, each switch of the list and the button are disabled | `e27a81dbe` | after v0.1.187 | `src/components/automations/app-actions.ts:8-9`; `src/components/TriggersPage.tsx:107`, `:160` | 5.1, 5.4 |
+| The panel of an automation uses the actions of the list, so the list and the panel show one latest refusal. While a panel is open, the list hides its own refusal lines | `e27a81dbe` | after v0.1.187 | `src/components/automations/AutomationPanel.tsx:20-28`, `:36-37`; `src/components/TriggersPage.tsx:158`, `:166`, `:176` | 5.1, 5.4 |
+| A refused delete of a webhook or of an app automation keeps the panel open with the refusal. Before, `remove` gave `true` after a refusal, and the panel closed | `e27a81dbe` | after v0.1.187 | `src/components/automations/actions.ts:54-69`; `src/components/automations/app-actions.ts:57-65`; `src/components/automations/AutomationPanel.tsx:155` | 5.4 |
+| New tests: 8 for "Pause all" in the page, and a new file with 4 tests for the refusals | `e27a81dbe` | after v0.1.187 | `src/components/automations/automations.test.ts:277-456`; `src/components/automations/app-actions.test.ts:52-99` | 6.5 |
+
+**Pause all (flow)** (`usePauseAll`, `src/components/TriggersPage.tsx:191-226`):
+
+1. The page calls `usePauseAll` with the list shown in the list view, or
+   with an empty list in the calendar view. The key of the list is the JSON
+   of the department and the bot filter (`:82`).
+2. `switchable` is each listed automation whose state is not "done"
+   (`:199`). With fewer than two, the button does not show (`:202`).
+3. The button says "Resume all" when some automation of the set is off.
+   Else it says "Pause all" when some automation is on (`:200-202`).
+4. "Pause all" calls `setAllEnabled(toPause, false)` (`:211`). It does not
+   ask the person (test `src/components/automations/automations.test.ts:298-316`).
+5. `setAllEnabled` writes one automation at a time: `PATCH
+   /api/routines/{id}` `{enabled}`, `PATCH /api/webhooks/{id}` `{enabled,
+   verificationPending: false}`, or the app trigger route
+   (`src/components/automations/app-actions.ts:38-48`,
+   `src/components/automations/actions.ts:34-43`). It stops at the first
+   refusal and gives the ids that it changed.
+6. When it changed none, no toast shows (`:212`), but a refusal still shows below the list (`src/components/automations/app-actions.ts:23`, `src/components/TriggersPage.tsx:166`). Else the page keeps
+   the ids in the set of the list (`:213`) and shows the toast "Paused 1
+   automation." or "Paused {count} automations." with "Undo" (`:214-217`).
+7. "Undo" and "Resume all" call `resume` (`:205-209`). It takes only the
+   ids that are still off and not "done", turns them on, and keeps in the
+   set only the ids that it could not turn on.
+
+**The set of "Pause all"** (`src/components/automations/paused-by-all.ts`):
+
+- The key is `<product>.automations.paused-by-all.<list>` in
+  `sessionStorage` (`:3`). An empty set removes the key (`:16-17`).
+- Each list has its own set (`:21-22`). A "Pause all" of the department
+  "Dev" is not resumed from the department "Social" or from "all" (test
+  `src/components/automations/automations.test.ts:371-390`).
+- The set stays when the person leaves the page and comes back in the same
+  window (test `:355-369`). Another window, another device or a new session
+  of the browser has no set, so it offers "Pause all", not "Resume all".
+- A click on the switch of a row removes that id from the set
+  (`src/components/TriggersPage.tsx:160`, `:222`). The doc comment says:
+  "One the person switches by hand is theirs again." (`:192`).
+
+**Refusals.** `attempt` now gives `true` or `false`
+(`src/components/automations/actions.ts:23-32`,
+`src/components/automations/app-actions.ts:17-25`). A new action of one
+automation clears an older refusal of "Pause all" (`handOn`,
+`app-actions.ts:26-30`). The tests of
+`src/components/automations/app-actions.test.ts:52-99` pin which refusal
+shows after which action.
+
+**Points from a read of the code, with no test:**
+
+- The "Pause" and "Resume" button of the panel calls `actions.toggle`
+  (`src/components/automations/AutomationPanel.tsx:153`), not
+  `setAll.forget`. Only the switch of a row calls it
+  (`src/components/TriggersPage.tsx:160`). So when the person resumes and
+  then pauses an automation again from the panel, its id stays in the set,
+  and "Resume all" turns it on again. This is against the doc comment at
+  `:191-193` (section 9).
+- A refusal partway leaves the list half paused. No step undoes the
+  automations that it already paused, but they are in the set, so "Resume
+  all" and "Undo" can turn them back on (`:210-218`).
 
 ## 2. Files read completely
 
@@ -4430,6 +4519,7 @@ While an editor is open, the page subscribes to all bots (`editorBots`, :52-53).
 - The h1 "Automations" (`data-tour="automations-page"`, key `automations.title`).
 - A department select "All departments" / … / "General". It shows only when more than one department exists (:66-67). A chosen department that is no longer valid resets to "all" (:68-73).
 - A bot select "All bots". It shows in list view only, and only when the list has 9 or more items (`FILTER_FROM = 9`, :30) and more than one bot owns items (:76).
+- A button "Pause all" or "Resume all", in list view only, when two or more listed automations have a switch (TriggersPage.tsx:106-111 at `fa1a92378`) (changed after v0.1.187).
 - The view group "Show as" with "List" and "Calendar" (`aria-pressed`). "List" is pressed by default (src/components/RoutineCalendarPage.simple.test.ts:127-134).
 - The "New" button. It opens the New box with empty text (:111).
 
@@ -4439,7 +4529,7 @@ The header has no "Day", "Week", "History", "Run logs", "All", "Schedules" or "W
 1. `LimitWarnings` (:119).
 2. The unreadable alert, when `routinesUnreadable` is set (:120). Section 5.3 gives the text.
 3. The empty state, or the rows in `<ul aria-label="Automations">` (:121-155).
-4. A page-level error, when the error does not belong to a listed row (:157).
+4. A page-level error, when the error does not belong to a listed row (:157). It is hidden while a panel is open (TriggersPage.tsx:166 at `fa1a92378`) (changed after v0.1.187).
 5. `RoutineWakeBar` (:158).
 
 **Each row** is `<li data-automation={id} data-automation-status={state}>` (:129-155). It holds:
@@ -4449,8 +4539,8 @@ The header has no "Day", "Week", "History", "Run logs", "All", "Schedules" or "W
 - for `needs-you`: "Needs you: {reason}" and a `FixButton`. Else `statusLine(automation)`.
 - the newest unseen problem run, as a red line `{when} {mark} {text}` (:133-147).
 - a `noStartStreak` warning (:148).
-- an inline `role="alert"` error, when the action error key ends with `:{id}` (:149).
-- a `Switch` with aria "Turn “{name}” on or off". The switch is hidden when the state is "done". It is disabled while `busy === toggle:{id}` (:151).
+- an inline `role="alert"` error, when the action error key ends with `:{id}` (:149). It is hidden while a panel is open (TriggersPage.tsx:158 at `fa1a92378`) (changed after v0.1.187).
+- a `Switch` with aria "Turn “{name}” on or off". The switch is hidden when the state is "done". It is disabled while `busy === toggle:{id}` (:151), and also while "Pause all" or "Resume all" writes (`busy === "toggle:all"`, TriggersPage.tsx:160 at `fa1a92378`) (changed after v0.1.187).
 
 A click on a name opens `AutomationPanel` with `{id, kind: "schedule"}` (src/components/RoutineCalendarPage.simple.test.ts:152-155).
 
@@ -4842,7 +4932,7 @@ The store side effects are in src/state/store.tsx:2260-2293. The reducer does no
 6. A test checks: two clicks send exactly one POST. The dialog follows the run it started, not a newer run. A refused request (409) shows its error, not the previous success (scripts/testing/routine-run-feedback-ui.e2e.test.ts:28-59).
 
 **Pause and resume (flow).**
-1. The row switch, the panel "Pause"/"Resume" and the chat card all call `toggle` (actions.ts:33-41).
+1. The row switch, the panel "Pause"/"Resume" and the chat card all call `toggle` (actions.ts:33-41; `toggle` calls `setEnabled`, actions.ts:34-45 at `fa1a92378`). "Pause all" and "Resume all" call `setEnabled` for each listed automation, one after the other (app-actions.ts:36-48 at `fa1a92378`) (changed after v0.1.187).
 2. A schedule sends `PATCH /api/routines/{id}` `{enabled: !enabled}`. The answer is dispatched as `routinePatched`.
 3. A webhook sends `PATCH /api/webhooks/{id}` `{enabled: !enabled, verificationPending: false}`. The answer is dispatched as `webhookPatched`.
 4. While it is busy, the switch is disabled.
@@ -4852,16 +4942,16 @@ The store side effects are in src/state/store.tsx:2260-2293. The reducer does no
 
 **Edit.** "Edit" opens the editor of the kind (section 5.2). The chat card opens the editor lazily in a portal on `document.body`, not inside the transcript (src/components/TriggerCard.tsx:15-18, :90-98).
 
-**Delete (flow).** No undo exists on the page, the panel or the drawer.
+**Delete (flow).** No undo of a delete exists on the page, the panel or the drawer.
 1. The panel asks `window.confirm`, key `automations.deleteConfirm`: "Delete this automation? “{sentence}”" (AutomationPanel.tsx:152). The drawer asks key `routines.event.deleteConfirm`: "Delete “{title}”?" (RoutineCalendarPage.tsx:1264).
 2. A schedule dispatches `deleteRoutine`, which sends `DELETE /api/routines/{id}` without a wait for the result (store.tsx:2267-2268).
-3. A webhook sends `DELETE /api/webhooks/{id}`, dispatches `webhookDeleted` and removes the local credential (actions.ts:47-60).
+3. A webhook sends `DELETE /api/webhooks/{id}`, dispatches `webhookDeleted` and removes the local credential (actions.ts:47-60). A refused delete keeps the panel open with the refusal: `remove` gives `false` (actions.ts:54-69, AutomationPanel.tsx:155 at `fa1a92378`). Before, it gave `true` and the panel closed (changed after v0.1.187).
 4. The row goes away only when the server sends the frame `routine.deleted` (store.tsx:3103-3104, :971-972).
 5. The panel closes (`onDeleted`).
 6. An error of a fire-and-forget action goes to `showError`, a global notice, not to the row.
 7. A call sends `DELETE /api/calendar-calls/{id}` with no try/catch. An API error becomes an unhandled rejection (RoutineCalendarPage.tsx:1265-1267).
 
-The only undo strings are `automations.card.undo` "Undo" and `automations.card.undoing` "Undoing…" (en.json:5704-5705). The chat card uses them (section 5.6).
+The chat card uses the undo strings `automations.card.undo` "Undo" and `automations.card.undoing` "Undoing…" (en.json:5704-5705, section 5.6). After v0.1.187 the page also has an "Undo" toast for "Pause all", with the shared key `common.undo` (src/components/UndoToast.tsx:25, src/components/TriggersPage.tsx:186 at `fa1a92378`). So these are no longer the only undo strings of automations (changed after v0.1.187).
 
 **Cancel a run.** `cancelRun` sends `POST /api/routine-runs/{id}/cancel` and dispatches `routineRunPatched` (actions.ts:87-91). The doc says: "Stops a run that waits on the person, for when the question it waits on was settled somewhere else." The drawer shows "Cancel run" for queued, running and waiting runs (RoutineCalendarPage.tsx:1358). The fix button "Answer" has a "Cancel run" button beside it (`data-automation-cancel-run`, parts.tsx:41-45).
 
@@ -5790,8 +5880,9 @@ The UI tests use happy-dom or a static render with a mocked store, `api`, copy a
 | src/components/RoutineCalendarPage.dialogs.test.ts (151) | `PausedList` hands its dialog to `useModalDialog` (:61-78). `EventDetails` is an `<aside>`, not a dialog (:87-92). A goal run reads `run.groupId`, not the routine's (:107-116). The editor overlay is `bg-black/65` without blur (:128-136). A missing room disables Save, in en and pt-br (:138-150). |
 | src/components/RoutineCalendarPage.ime.test.ts (96) | In `QuickComposer`, Enter during IME composition (`isComposing: true` or `keyCode: 229`) does not call the API and keeps the text "周报 huiyi" (:68-85). A plain Enter posts once to `/api/calendar-calls` (:87-95). |
 | src/components/automations/NewAutomation.ime.test.ts (75) | Enter during composition does not dispatch (:57-66). Enter after the commit dispatches `{type:"send", botId, text:"每天早上九点总结邮件", threadId}` and closes once (:68-74). |
-| src/components/automations/automations.test.ts (528) | The New box default bot, send and "Set it up yourself" (:67-99). The panel keeps an unread failure older than the 5 recent runs, marks it seen once (:101-143). Outside "More", the webhook panel text never says webhook, endpoint, payload, fired or trigger (:132-133). "Copy address" never rotates, and only a 404 old address leads to `POST /rotate` (:168-196). The list switch round trip and the refused re-enable "The assigned bot no longer exists" (:198-275). Department and bot filters (:277-360). Webhook recent calls (:363-383). "Keep `<product>` open so it can receive." only off a cloud (:385-394). Calendar needs-you marks and the department filter (:396-456). The masked secret (:458-488). "Answer" and "Cancel run" for a waiting run (:490-527). |
+| src/components/automations/automations.test.ts (528; 709 at `fa1a92378`, with 8 tests of "Pause all" at :277-456, changed after v0.1.187) | The New box default bot, send and "Set it up yourself" (:67-99). The panel keeps an unread failure older than the 5 recent runs, marks it seen once (:101-143). Outside "More", the webhook panel text never says webhook, endpoint, payload, fired or trigger (:132-133). "Copy address" never rotates, and only a 404 old address leads to `POST /rotate` (:168-196). The list switch round trip and the refused re-enable "The assigned bot no longer exists" (:198-275). Department and bot filters (:277-360). Webhook recent calls (:363-383). "Keep `<product>` open so it can receive." only off a cloud (:385-394). Calendar needs-you marks and the department filter (:396-456). The masked secret (:458-488). "Answer" and "Cancel run" for a waiting run (:490-527). |
 | src/components/automations/app-events.test.ts (159) | Border only: the app kind in "Set it up yourself" and the app-trigger routes. |
+| src/components/automations/app-actions.test.ts (100, new at `fa1a92378`) | Which refusal shows after which action: an app action replaces a refusal of a schedule switch, a confirmed webhook delete or a refused "Copy address" replaces a refusal of "Pause all", and a confirmed delete of a schedule drops an old refusal (:52-99) (changed after v0.1.187). |
 | src/components/routines/CalendarEventCard.test.ts (56) | `cardLayout` 30 min compact, 60 roomy, 15 tiny (:31-35). A 30-minute interval card is one line, with the hover title "Daily GitHub commit-streak check · 11:31… · Hazel · Every 6 hr" (:37-46). Call cards (:48-55). |
 | src/components/routines/cron-editor.test.ts (74) | Presets open in their saved zone (:12-18). An arbitrary expression is kept as the same object, and "00 09   L * *" is kept exactly (:20-29). Monthly last-day previews across a DST change, and yearly Feb 29 with a first run in 2028 (:31-39). Invalid expression, impossible date and invalid zone give an error and no runs (:41-54). " UTC " still previews (:56-65). The paused preview text (:67-73). |
 | src/components/routines/ResultsDestination.test.ts (84) | Off-team options, run threads hidden, an unknown id shown as "Thread unavailable" and not swapped for another thread (:17-38). Team options "Just me" and "Shared chat" (:40-49). `resultsOfPlace` cases: the Automations page gives "just-me" (:59-68). `RoutineAudience` texts (:70-82). |
@@ -6212,6 +6303,13 @@ No reader ran a test. Each statement about a test comes from its source.
 - That off a Cloud home a running wait follow-up makes `carry` mark the threads that it hands work to. This comes from a read of `server/host/outside-lineage.ts:75`, `:113-118` and `server/index.ts:6832-6835`. No test covers it.
 - If a Team Cloud gives the follow-up of a `"person"` wait the level of that person or the level of the bot. The thread starter of the run is still the owner (`server/index.ts:8683`).
 - The ranges of `server/index.ts` that this update read: 6832-6835, 7705-7745, 7888-7905, 8670-8715, 8758-8759, 8822, 8875-8890, 9060-9069, 10980-10985, 11525-11528, 13125-13185, the diff hunks of the commits, and grep lines. Other changes of that file in the range were checked with a grep for automation names only.
+
+**The changes up to `fa1a92378`**
+
+- Nobody ran a test or the app. Each statement about a test comes from its source.
+- That the "Pause" and "Resume" button of the panel and the chat card leave the id in the set of "Pause all", so that "Resume all" can turn on an automation that the person paused by hand from the panel. This comes from a read of `src/components/automations/AutomationPanel.tsx:153` and `src/components/TriggersPage.tsx:160`, `:222`. No test covers it.
+- How the server answers a "Pause all" of automations that the person may not change on a Team Cloud. The window stops at the first refusal (`src/components/automations/app-actions.ts:36-48`). The routes were not read again.
+- `src/locales/pt-br.json`, which the commit also changes, was not read.
 
 **Files of the border that nobody read**
 
