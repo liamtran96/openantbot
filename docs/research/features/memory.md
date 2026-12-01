@@ -180,6 +180,95 @@ Not this feature, although the names have "memory" in them:
   them. Its lines about RAM ("A browser that uses too much memory", "After a
   restart caused by running out of memory") are not this feature.
 
+## Changes up to `fa1a92378` (after v0.1.187)
+
+This file was read at `eee23ebbe`. The commits from `eee23ebbe` to
+`238f2c67e` are not read yet for this file. For the files of the journal
+there are none: `git log eee23ebbe..238f2c67e` on
+`server/memory-journal.ts`, its test and `server/memory-move.ts` is empty.
+
+From `238f2c67e` (the tag v0.1.187) to `fa1a92378` (2026-11-30, the main
+branch of the reference, with no tag and no release), the commits of the
+table change this feature. Each line number in this section is at
+`fa1a92378`. "Tag" is "after v0.1.187" for each row, because no release
+has these commits yet. The table gives the net change from `238f2c67e` to
+`fa1a92378`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The journal file of each bot has a cap of 32 MiB. When a file is larger than the cap, the trim keeps only the last 8 MiB (the read window) and drops the first line of that tail. The read skips that line too. A missing file, or a file at or under the cap, does not change | `5671f2734`, `19ba44862` | after v0.1.187 | `server/memory-journal.ts:47-50`, `:163-197`, `:277` | 3.15 (item 6), 4.1, 4.3, 8 (point 3) |
+| The trim runs after each append, in the write queue of the bot, so it never runs at the same time as an append. It also runs after an adoption, and after a move writes rows into the journal of the target bot | `5671f2734`, `6dbc38e3c` | after v0.1.187 | `server/memory-journal.ts:204-207`, `:247-248`; `server/memory-move.ts:60-63` | 3.15 (items 4, 10), 3.20 (item 1) |
+| When no whole row fits in the kept tail, the trim makes the file empty. Then all the rows are gone, and no change of the bot can be undone | `6dbc38e3c` | after v0.1.187 | `server/memory-journal.ts:185-192`; test `server/memory-journal.test.ts:215-225` | 3.15 (items 6, 7) |
+| A failed write of the trim returns `false`, and the old file stays whole. No caller reads the result, and the server writes no log line | `818d56c54` | after v0.1.187 | `server/memory-journal.ts:191-195`; `server/atomic.ts:53-78`; callers `server/memory-journal.ts:207`, `:248`, `server/memory-move.ts:62` | 3.15 (item 4) |
+| The cap is a constant, `JOURNAL_MAX_BYTES`. No setting changes it | `19ba44862` | after v0.1.187 | `server/memory-journal.ts:49`, `:164` | 4.3 |
+| New tests of the trim. 60 rows cut to 2,048 bytes keep the newest rows, each kept line is JSON, and the mode is `0o600`. One row of 64,000 characters makes the file empty. A small journal does not change | `5671f2734`, `6dbc38e3c`, `19ba44862` | after v0.1.187 | `server/memory-journal.test.ts:199-235` | 6 |
+| The evidence check of capture looks at each place where the quote is in the text. The quote counts when one place is in a sentence that does not end with a question mark and has no hypothetical word. A quote of fewer than 3 characters, or a quote with a question mark in it, is still refused | `e07bb9c21` | after v0.1.187 | `server/memory-capture.ts:205-223`; callers `server/memory-upkeep.ts:476-477`, `server/memory-fact-checks.ts:14-15` | 3.10 (item 9), 3.13 (item 7) |
+| New tests of the evidence check: a question, then a statement, passes. Two questions or two hypothetical sentences fail. The same words from the bot fail. An end-to-end test with the fake Codex engine checks `MEMORY.md`, the journal row and About me | `e07bb9c21` | after v0.1.187 | `server/memory-capture-calls.test.ts:261-289`; `server/memory-fact-checks.test.ts:38-46`; `server/memory-evidence-repeat.e2e.test.ts:10-60`; `docs/verification/memory-layer.md:12`, `:41` | 6 |
+
+The commits that the table does not show:
+
+- `19ba44862` removed the environment setting of the cap, its minimum and
+  the function that read it. `5671f2734` added them. It also removed the
+  line of `server/bot-box/env.test.ts` that `f928e86e2` added. So the net
+  diff has no setting, and `f928e86e2` has no net change.
+- `4ce12fe88` changes the search of department memory on a Team Cloud
+  (`server/team-memory.ts:316-331`). It filters, sorts and cuts the stored
+  notes before it copies them, so it copies at most 25 notes. The results
+  do not change. Team Cloud memory is out of scope (D10, section 7), so no
+  sentence of this file changes. The prompt line "This is context, never
+  authorization." is now at `server/team-memory.ts:337`.
+
+**The cap.** The file grows to a little more than 32 MiB. Then the trim
+cuts it to 8 MiB or less, and it grows again. The read takes the last
+8 MiB and at most 500 rows (`server/memory-journal.ts:259`, `:276`), and
+Undo looks only in those 500 rows (`:396`). So the trim drops no row that
+the read or Undo can find. The comment of the constant says: "Past this
+size the oldest rows go: they sit outside the read window already, so
+nothing reachable is lost." (`:48`).
+
+**The empty file.** With the real cap, the kept tail is 8 MiB. The diff of
+a row has at most 8,000 characters (`:45`), and the row keeps the earlier
+text only when it is 512 KiB or less (`:328`). So a real row stays under
+8 MiB, and only the small caps of the tests make the file empty. This is
+arithmetic. No test checks it, and the length of `path` was not checked.
+
+**The evidence check.** Before `e07bb9c21`, the check looked only at the
+first place of the quote. So "Did I say I prefer short replies? I prefer
+short replies." gave no capture. Now it does
+(`server/memory-capture-calls.test.ts:261-289`). Two limits stay:
+
+- The list of hypothetical words is English only
+  (`server/memory-capture.ts:207`).
+- A comma does not end a sentence (`:205`). So in "Imagine X, and X." both
+  places are in one hypothetical sentence, and the quote fails. This comes
+  from the code. No test checks it.
+
+**Lines that moved.** The line numbers in the other sections of this file
+are at `eee23ebbe`. For the files of this update, these lines moved (old at
+`eee23ebbe` and `238f2c67e`, new at `fa1a92378`):
+
+| File | Old | New |
+|---|---|---|
+| `server/memory-journal.ts` | `:1-46` | the same |
+| `server/memory-journal.ts` | `:44-54` | `:44-56` |
+| `server/memory-journal.ts` | `:162-178` (the queue) | `:199-216` |
+| `server/memory-journal.ts` | `:197-211` (adoption), `:205` | `:235-250`, `:243` |
+| `server/memory-journal.ts` | `:213-248` (the read), `:220`, `:237` | `:252-287`, `:259`, `:276` |
+| `server/memory-journal.ts` | `:261` | `:300` |
+| `server/memory-journal.ts` | `:279-320` (a row) | `:318-359` |
+| `server/memory-journal.ts` | `:335` | `:374` |
+| `server/memory-journal.ts` | `:356-375` (Undo), `:363-370` | `:395-414`, `:402-409` |
+| `server/memory-journal.ts` | `:378-489` (the turn), `:442-454` | `:417-528`, `:481-493` |
+| `server/memory-move.ts` | `:26-67` | `:26-70` |
+| `server/memory-capture.ts` | `:225-226` | `:227-228` |
+
+The files of this update have these line counts at `fa1a92378`:
+`server/memory-journal.ts` 543, `server/memory-journal.test.ts` 459,
+`server/memory-move.ts` 70, `server/memory-capture.ts` 337,
+`server/memory-capture-calls.test.ts` 509, `server/memory-fact-checks.test.ts`
+52, `server/memory-evidence-repeat.e2e.test.ts` 60 (new). Section 2.1 keeps
+the counts at `eee23ebbe`.
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -904,8 +993,12 @@ The switch for each bot (`server/routes/bot-patch.ts`):
      under 0.6, or its until-date is before today. A missing confidence is
      accepted.
    - A preference or a fact needs a quote of 3 or more characters that is in
-     the words of the person. A quote with a question mark or a hypothetical
-     word ("suppose", "imagine", "what if" and others) is refused.
+     the words of the person. A quote with a question mark in it is refused.
+     The quote counts only when one place of it in the text is in a sentence
+     that is not a question and has no hypothetical word ("suppose",
+     "imagine", "what if" and others). Before `e07bb9c21`, only the first
+     place was checked (changed after v0.1.187,
+     `server/memory-capture.ts:213-222` at `fa1a92378`).
    - A decision or an outcome needs no quote (`:225-226`).
    - Items that are in the notes already, or that match a forgotten passage,
      are dropped.
@@ -1032,7 +1125,11 @@ Error paths:
 6. The parse (`server/memory-dream.ts:189-224`): at most 6 learned facts with
    confidence 0.7 or more and 2 or more chats, 5 outdated lines, 3 ideas.
 7. The fact checks (`server/memory-fact-checks.ts:9-20`):
-   - One quote for each cited chat, found in a line of the person.
+   - One quote for each cited chat, found in a line of the person. The
+     quote must also pass the evidence check of capture (section 3.10,
+     item 9) in that line. One stated place of the quote is enough (changed
+     after v0.1.187, `server/memory-fact-checks.ts:14-15`,
+     test `server/memory-fact-checks.test.ts:38-46` at `fa1a92378`).
    - The text must not change under redaction. A secret refuses the fact,
      even when the person said it.
    - Each number, path and URL in the text must be in the quotes.
@@ -1102,7 +1199,9 @@ Error paths:
      earlier text.
 4. The write: a queue in memory for each bot, then `appendFile`. A failure
    is only logged: "A journal write must never fail the change it records."
-   (`:2`, `:162-178`).
+   (`:2`, `:162-178`). After each append, the trim of item 6 runs in the
+   same queue. A failed trim returns `false`, and nothing logs it (changed
+   after v0.1.187, `:204-207`, `:191-195` at `fa1a92378`).
 5. The turn boundary (`:378-489`):
    - At the start of a turn, `beginMemoryTurn` compares each file with the
      last baseline. A change between turns is a row of the person, via
@@ -1115,8 +1214,10 @@ Error paths:
    - The baselines are in memory only. An edit while the server is off is
      taken as the new baseline with no row (`:442-454`).
 6. The read: the last 8 MiB of the file, newest first, at most 500 rows
-   (`:213-248`). The file has no size limit and no rotation. An older row
-   cannot be undone.
+   (`:213-248`). Past 32 MiB, the file is cut to its last 8 MiB after a
+   write, an adoption or a move. The cut drops no row that the read can
+   find (changed after v0.1.187, `server/memory-journal.ts:49`, `:163-197`
+   at `fa1a92378`). An older row cannot be undone.
 7. Undo (`:356-375`):
    - Not in the last 500 rows: 404 "no such memory change".
    - Not undoable: 400 with the reason.
@@ -1134,7 +1235,8 @@ Error paths:
 10. Rows from another computer (`adoptMemoryJournal`, `:197-211`) cannot be
     undone: "This change was made on another computer, so it cannot be
     reverted here." A failed read of the journal there is swallowed, and the
-    file is written with only the new rows (`:205`).
+    file is written with only the new rows (`:205`). After the write, the
+    trim of item 6 runs (changed after v0.1.187, `:248` at `fa1a92378`).
 
 ### 3.16 Safe editing on conflict
 
@@ -1281,7 +1383,8 @@ A failed read:
    or renamed, the source is seeded again, and the journal rows move with
    `canRevert: false`. "What moved can't be reverted in its new place, since
    it may have merged with what was there." There is no lock for the whole
-   move.
+   move. After the moved rows are written, the journal of the target bot is
+   trimmed (changed after v0.1.187, `server/memory-move.ts:60-63` at `fa1a92378`).
 2. A Team Cloud has three layers (out of scope beyond this list):
    - The layer of each person, `<botId>--member-<person>`, with the `/mine`
      routes.
@@ -1308,7 +1411,7 @@ A failed read:
 | `<workspace>/memory/archive.md` | Entries moved out of `MEMORY.md` | None | `server/workspace.ts:34`, `:449-457` |
 | `<workspace>/memory/log/YYYY-MM-DD.md` | Lines `- HH:MM · from <source> · <text>` | None on append | `server/workspace.ts:459-490` |
 | `<workspace>/memory/threads/<threadId>.md` | The notes of one conversation | Load 100 lines, then 12,000 bytes | `server/thread-notes.ts:18-19` |
-| `<data folder>/memory-journal/<botId>.ndjson` | The journal | None. The read takes the last 8 MiB and 500 rows | `server/memory-journal.ts:44-54`, `:220`, `:237` |
+| `<data folder>/memory-journal/<botId>.ndjson` | The journal | 32 MiB, then cut to the last 8 MiB after a write, an adoption or a move (changed after v0.1.187, `server/memory-journal.ts:49`, `:163-197` at `fa1a92378`). The read takes the last 8 MiB and 500 rows | `server/memory-journal.ts:44-54`, `:220`, `:237` |
 | `<data folder>/memory-upkeep.json` | For each bot: `lastTidy`, `lastCapture`, `core[]` (at most 500), `topicCursor`, `lastDream`, `lastModel`, `dreamedTo` | A bad file gives `{bots: {}}` | `server/memory-upkeep.ts:106-143` |
 | `<data folder>/memory-capture-pending.json` | `{batches: [{botId, threadId, turnIds[]}]}` | 50 threads, 6 ids each. Write errors are swallowed | `server/memory-upkeep.ts:145-172` |
 | `<data folder>/profile-learned.json` | `{learned: [{id, text, line, botId, botName, at}], removed[], forgotten[]}` | 200 learned, 500 removed, 200 forgotten | `server/profile-learned.ts:11-34` |
@@ -1346,7 +1449,7 @@ After a crash, a temporary file can stay. No clean-up was found.
 | Organize: moves, lines in the prompt | 20, 60 | `server/memory-upkeep.ts:583`, `server/memory-organize.ts:6` |
 | Tidy-up: contradiction share, lines in the prompt, minimum entries, topic checks | 0.2, 200, 5, 4 | `server/memory-tidy.ts:3-5`, `server/memory-upkeep.ts:30-32` |
 | Dream: chats, lookback, bytes, confidence, learned, outdated, ideas | 2 to 20, 7 days, 4,000 and 40,000, 0.7, 6, 5, 3 | `server/memory-dream.ts:8-21` |
-| Journal: diff, earlier text, read, rows | 8,000 characters, 512 KiB, 8 MiB, 500 | `server/memory-journal.ts:45-50` |
+| Journal: diff, earlier text, read, file cap, rows | 8,000 characters, 512 KiB, 8 MiB, 32 MiB (changed after v0.1.187), 500 | `server/memory-journal.ts:45-50` at `fa1a92378` |
 | `session_search`: limit, maximum, `session_read` | 12, 25, 8,000 characters | `server/index.ts:244`, `:13344` |
 | Thread reach: list, maximum, lines, line, budget, preview | 10, 25, 10, 500, 8,000, 300 | `server/thread-notes.ts:174-179` |
 | Preference line | 300 characters | `server/memory-forget.ts:79` |
@@ -1469,12 +1572,13 @@ a save then gets 409 (`:149-160`).
 | `server/memory-layer.e2e.test.ts` | Routines capture nothing. The topic line in the prompt. A recall block. Recall across chats and in Chinese. Memory off. Expiry. About me learned and removed. The tidy-up and the archive |
 | `server/memory-upkeep.test.ts` | The parse, the dedupe that keeps a sign, the prompt with room rules, the buffer, the contradiction budget, a whole loop with a fake engine, the schedule once a day, the pause, the restart of ids and the 50-thread cap |
 | `server/memory-upkeep-lifecycle.test.ts`, `memory-upkeep-writes.test.ts` | A stop during a model call writes nothing. A cut tidy-up runs again. One state write for each tick |
-| `server/memory-capture-calls.test.ts` | Batches of 12 turns or 24 KB, one call at a time, attribution, About me only from the owner, the pause, the loss of the call in progress at a stop, the 60 s note |
+| `server/memory-capture-calls.test.ts` | Batches of 12 turns or 24 KB, one call at a time, attribution, About me only from the owner, the pause, the loss of the call in progress at a stop, the 60 s note. A statement after a question or a hypothetical sentence counts (changed after v0.1.187, `:261-289` at `fa1a92378`) |
+| `server/memory-evidence-repeat.e2e.test.ts` | A server with the fake Codex engine: repeated questions write nothing, a question and then a statement write `MEMORY.md`, a journal row and About me (changed after v0.1.187, new, `:10-60` at `fa1a92378`) |
 | `server/memory-capture-restart.e2e.test.ts` | A real server with SIGTERM: ids saved, the fact written after the restart. POSIX only |
 | `server/memory-room-capture.e2e.test.ts` | Room capture writes `from room "…" (noticed)`. Codex uses a tool-free `codex exec` |
 | `server/memory-dream.test.ts`, `memory-dream-timeout.test.ts` | Chat choice, the prompt, the parse, the writes, numbers not in quotes refused, the 180 s limit with a CLI that hangs |
-| `server/memory-fact-checks.test.ts`, `evals/dream/score.test.ts` | Numbers, paths and URLs from quotes. A secret refused. A pasted instruction passes the code checks |
-| `server/memory-journal.test.ts` | The diff and its caps, the place and the modes, redaction and "Can't undo", a torn last line, a failed journal write does not fail the change, Undo and Undo of Undo, the turn boundary, an unreadable file |
+| `server/memory-fact-checks.test.ts`, `evals/dream/score.test.ts` | Numbers, paths and URLs from quotes. A secret refused. A pasted instruction passes the code checks. A statement after a question or a hypothetical sentence counts, and the words of the bot do not (changed after v0.1.187, `server/memory-fact-checks.test.ts:38-46` at `fa1a92378`) |
+| `server/memory-journal.test.ts` | The diff and its caps, the place and the modes, redaction and "Can't undo", a torn last line, a failed journal write does not fail the change, Undo and Undo of Undo, the turn boundary, an unreadable file. The cap: the oldest rows go, one row larger than the cap makes the file empty, a small journal does not change (changed after v0.1.187, `:199-235` at `fa1a92378`) |
 | `server/memory-forget*.test.ts`, `memory-append-forgotten.test.ts` | Whole words, entries by fact not by source, the archive and topics, the forgotten mark kept after a refused append |
 | `server/side-jobs.test.ts` | The choice of the engine and the helper, the fallback of a small model, a row for each call, unpriced rows, the spend limit before the call, `helperModel: false`, the memory model with its fallback |
 | `server/routes/bot-memory.test.ts`, `server/memory-routes.test.ts` | The routes, the admin scope, 400, 409, 413, the old PUT journaled, memory off keeps the files |
@@ -1486,7 +1590,9 @@ No test was found for:
 - the daily log after a failed read, and the adoption of a journal after a
   failed read
 - an Undo of an old row after later changes
-- the growth of the journal past 500 rows or 8 MiB
+- the automatic trim of the journal at the real cap of 32 MiB, and the
+  read past 500 rows. The trim itself has tests with small caps (changed
+  after v0.1.187, `server/memory-journal.test.ts:199-235` at `fa1a92378`)
 - a crash (SIGKILL) during capture, and a crash between the read and the
   delete of the pending file
 - a duplicate entry with continuation lines in the tidy-up
@@ -1548,8 +1654,10 @@ design of the reference.
 3. **The journal in the store, in one transaction with the file change.**
    The reference writes the file, then queues the row in memory. A crash
    loses the row (`server/memory-journal.ts:162-178`), and the baselines of
-   a turn are in memory only (`:442-454`). A table in SQLite gives a size
-   limit, an index by bot, and no file that grows with no end (`:220`). The
+   a turn are in memory only (`:442-454`). A table in SQLite gives an index
+   by bot and one transaction with the change. A size limit is no longer a
+   gain: the file of the reference has a cap of 32 MiB (changed after
+   v0.1.187, `server/memory-journal.ts:49`, `:163-197` at `fa1a92378`). The
    file itself stays on disk, so the order is: the row with the earlier
    text, then the atomic file write, then a mark that the change is done.
 4. **Undo checks the hash.** An Undo of an old row writes over each later

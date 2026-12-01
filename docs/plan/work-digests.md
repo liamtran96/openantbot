@@ -12,7 +12,8 @@ the reference project.
 - **Steps:** none yet. The digest needs the store (step 8) and the tool rows
   (step 12). The file list needs checkpoints, which we do not plan. The
   hooks need a Claude adapter, and step 9 is an ACP adapter.
-- **State:** all open.
+- **State:** all open. P925 comes from the update to `fa1a92378` (after
+  v0.1.187) and waits for its P-number.
 - **The main finding:** a digest is a short record of what a turn did: its
   tools, its files and its memory changes. The reference builds it after
   the turn ends, from four maps in memory, and removes the maps first. A
@@ -124,3 +125,24 @@ says what the code does:
 - `scripts/bundle-server.mjs:53-54` names a `Stop` hook.
 - `docs/verification/digests.md:55` says 600,000 ms. The code has one day
   (`server/system-prompt.ts:296`).
+
+## Proposals of the update after v0.1.187
+
+The update to `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no
+release) gives this proposal. The research file has the facts in its
+section "Changes up to `fa1a92378` (after v0.1.187)". Each line of the
+reference here is at `fa1a92378`. The main session gives the P-number.
+
+- **P925 (plan, only with checkpoints, next to P517, P521 and P524). Delete
+  the temp pack files that a stopped repack leaves.** Before each snapshot
+  and each collection, in the queue of the folder, delete the
+  `objects/pack/tmp_pack_*` files that are older than one git call can
+  last. The sweep never throws. Tests: an old temp file goes, a new temp
+  file and a real pack stay, and the next snapshot holds the edit.
+  - Why: follows the reference. `git gc --prune` never removes these
+    files, so they stay on disk (`server/checkpoints.ts:114-117`,
+    `:744-758`, `:768`, `:819`; test `server/checkpoints.test.ts:528-549`).
+    No step of [`README.md`](README.md) builds checkpoints, so no step
+    changes now.
+  - Not verified: whether each git version names its temp files
+    `tmp_pack_*`. Other temp names are not swept.
