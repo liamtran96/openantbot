@@ -46,6 +46,11 @@ the reference project.
   - Why: our rule in `AGENTS.md`: the text of a turn comes from stored data.
   - Source: `server/index.ts:8136-8148`, `:8285`;
     `server/contracts.ts:179-180`.
+  - **Note (v0.1.190):** the part is now at `server/index.ts:8270` (at
+    `54a74441f`). For a turn of depth 0 outside a room it ends with one
+    more fixed sentence about a tagged teammate's answer
+    (`server/tagged-answer.ts:25`). It is still built from stored records.
+    See P1137.
 - **P329 (decision). A pick that the sender cannot reach is refused.** It
   gets a typed refusal, at one place.
   - **Problem in the reference:** The access gate does not read the
@@ -108,6 +113,10 @@ the reference project.
     none answers).
   - Source: `server/index.ts:9544-9559`, `:10760-10769`;
     `server/room-roots.e2e.test.ts:569-586`.
+  - **Note (v0.1.190):** the last check is now `roomTurnBlocked`
+    (`server/index.ts:9524-9530` at `54a74441f`). It also skips a bot whose
+    other room threads fill its thread limit. The skip with no way back
+    stays, so the proposal stands. See P1138.
 - **P336 (gap, the step of rooms). The holds: a credit and one
   transaction.** When we port the holds, add the MIT credit "Hermes Agent's
   desktop group chat" to our `NOTICE`. Write a held skip in one transaction.
@@ -288,3 +297,53 @@ rooms" is the gap "Mentions in rooms have no step yet" of
   - P334: in a goal, the first bot that the line tags is the lead
     (`server/index.ts:10673`). With `@all` or a department tag, that is
     the first member.
+    - **Note (v0.1.190):** the line is `server/index.ts:10666` at
+      `54a74441f`. A bot named by its name comes first, also when a
+      department tag comes first in the line (`server/store.ts:226-227`).
+      With `@all` or `@everyone`, the room's lead and the Chief of Staff
+      are skipped. P1139 in [`goals.md`](goals.md) raises it.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The update read `fa1a92378..54a74441f`. The research file has the facts in
+its section "Changes up to `54a74441f` (v0.1.190)". Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+
+- **P1137 (plan, step 14, with P328 and P326). A tagged teammate's answer
+  shows under its own name.** Follow the reference of v0.1.190: in a
+  person's one-to-one chat, when the bot asks a teammate that the person
+  tagged with `consult`, and the work is done, the chat gets the redacted
+  answer as a row in the teammate's name, with the id of the person's
+  request and the files that came back. Each other hand-off keeps the
+  teammate row. The prompt part of tags gets one fixed sentence: do not
+  repeat the answer. Regenerate skips the teammate's row.
+  - Better than the reference: the tags of the request come from the
+    stored request, and one length limit applies to both rows.
+  - **Problem in the reference:** the host finds the tagged bots again from
+    the text of the request when the result comes
+    (`taggedTeammates(parent.text, …)`, `server/index.ts:3917`), with the
+    names and the reach of that moment. A rename or a change of reach
+    between the send and the result changes the row. The window draws the
+    chips from the text in the same way (P326). The release problem: none.
+    This is a judgment call. It is the same fault as P326: two readers of
+    one tag at two times.
+  - **Problem in the reference:** the tagged answer has no length limit
+    (`server/tagged-answer.ts:19`), but the teammate row cuts the answer
+    to 2,000 characters (`server/index.ts:3926`). A long answer fills the
+    chat in one case and not in the other. The release problem: none.
+    This is a judgment call.
+  - Ours: the request row keeps the resolved tags (P326). The result reads
+    them from that row. One limit for the answer text of both rows.
+  - Source: `server/tagged-answer.ts:11-25`; `server/index.ts:3915-3932`,
+    `:8270`; `src/lib/turn-tail.ts:30-45`;
+    `server/direct-coordination.e2e.test.ts:163-180`.
+- **P1138 (gap, no step yet, see "Gaps that have no step" of `README.md`:
+  the step of rooms, new facts for P334 and P335). A busy member in a
+  room.** Follow the reference of v0.1.190: a room turn waits for its bot
+  only when the bot is busy in the same room thread, busy in a one-to-one
+  thread, or at its thread limit with its other room threads. The claim
+  stays one synchronous step. The texts of the wait and of the skip did not
+  change. P1135 of [`threads.md`](threads.md) has the limit that counts every
+  running thread.
+  - Source: `server/index.ts:4150-4160`, `:9524-9530`;
+    `server/room-member-lock.ts:18-22`.

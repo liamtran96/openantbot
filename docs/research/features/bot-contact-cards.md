@@ -37,7 +37,10 @@ name of the reference project.
   tools
   (section 3.6).
 - The Composio connector service is out of scope. The `connected-apps`
-  research covers it.
+  research covers it. At `54a74441f` a ninth hosted card, "Composio
+  Connect", connects the person's own Composio account as one MCP server
+  (`src/lib/hosted-mcp-apps.ts:107-116`). It is a sign-in card, not a
+  contact card (changed in v0.1.190).
 
 **Corrections to earlier files and to the brief:**
 
@@ -93,7 +96,8 @@ Terms:
 
 The main facts:
 
-1. A contact card is one row in one table (`src/lib/hosted-mcp-apps.ts:29-107`).
+1. A contact card is one row in one table (`src/lib/hosted-mcp-apps.ts:29-107`,
+   `:29-117` at `54a74441f`).
    The card adds no server code. It uses the normal custom MCP server path.
 2. A sign-in card adds a server with no key, then runs the OAuth sign-in.
    This is the same flow as the Whop card.
@@ -109,6 +113,41 @@ The main facts:
 7. **Gap:** the bot's "Sending on your behalf" rule is not applied to these
    tools. At Full access, a call or a purchase goes out with no question,
    even when the bot's rule is `ask`. The card texts say the opposite.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+Each line number in this section is at `54a74441f` (2026-12-01, the tag
+v0.1.190), unless it names another commit. This file was read at
+`96ff84455`. This update reads only `fa1a92378..54a74441f`. The commits
+from `96ff84455` to `fa1a92378` are not read yet: they belong to the
+catch-up batch. So a line number of the older sections can be stale for a
+reason that is not in this range. The version commits of 0.1.188 and
+0.1.189 have no tag and no release, so the Tag column says "v0.1.190".
+
+The four contact cards (AgentMail, AgentPhone, Vapi, Telnyx) do not
+change. Their rows, their texts and the rule "a key card saves the server
+off" are the same.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A ninth hosted card, "Composio Connect" (`https://connect.composio.dev/mcp`), with no `key`, so a browser sign-in card. A test checks that its id is not a reserved MCP name, while `composio` (the built-in bridge) is reserved | `b8ccb0d30` | v0.1.190 | `src/lib/hosted-mcp-apps.ts:107-116`; test `src/lib/hosted-mcp-apps.test.ts:62-68` | "What this file adds", 1, 3.1 |
+| The key cards are still exactly `vapi` and `telnyx` | - | - | test `src/lib/hosted-mcp-apps.test.ts:57-59` | none |
+| The OAuth block of a custom MCP server no longer needs a client ID. A block with only scopes is accepted, and the sign-in sends the typed scopes on each path. The contact cards save no `oauth` block, so their sign-in does not change: with no typed scopes it uses the scopes that the server advertises | `88bd43fbc`, `8f0a3e130`, `77c60ec6e` | v0.1.190 | `server/mcp-registry.ts:256-257`, `:290-296`; `server/mcp-oauth.ts:582-584`; `src/components/McpServersPanel.tsx:282` | 3.2 (no change of the flow) |
+| A "Send on your behalf?" card in a room turn now sets "waiting on you" only for its own room thread. This is the program's own hold, which section 3.6 compares with the contact card tools. The rule lines do not change | `8c0b3a33d` | v0.1.190 | `server/outbound-hold.ts:78`, `:87`; rule `:54`, `:111` | 3.6 (the comparison only) |
+| A new voice key (Cartesia) gets a key hint and a Keys row. The Keys page still has no row and no `last4` hint for the Vapi or Telnyx key | `2bfb07681` | v0.1.190 | `server/key-hint.ts:17-32`; `src/components/keys/key-catalog.ts:50-53` | 3.5 (line numbers only) |
+| Zoho CRM tools now count as "lead" in the outcome kinds. `EMAIL_APPS` still has only `AGENTMAIL`, so a tool of a second AgentMail server (`agentmail-2`) still counts as a message, not an email | `2cb0f0217` | v0.1.190 | `shared/today-outcomes.ts:30-32` | 3.9 (no change of the claim) |
+
+**Lines that moved, from the values of this file.**
+
+- `src/lib/hosted-mcp-apps.ts` has 170 lines, and its test 78. After the
+  new row each line is +10: `hostedMcpApp` `:117-128` → `:129-140`,
+  `hostedConnections` `:142-150` → `:152-161`. The test lines are +1:
+  `:56-59` → `:57-60`, `:20-27` → `:21-28`, `:44` → `:45`.
+- `server/mcp-registry.ts` has 603 lines. The listing (`listMcpServers`)
+  is at `:509-530`, and `headerKeys` at `:519`. The older sections cite
+  `:495-503` and `:500`. Those numbers were already stale at `fa1a92378`.
+- `server/key-hint.ts` has 38 lines, `src/components/keys/key-catalog.ts`
+  303, `electron/credential-patch.mjs` 98, `server/outbound-hold.ts` 118.
 
 ## 2. Files read completely
 
@@ -198,7 +237,8 @@ The main session also read these lines to check the key claims:
 
 ### 3.1 The card table
 
-1. One table, `HOSTED_MCP_APPS`, defines all eight hosted cards
+1. One table, `HOSTED_MCP_APPS`, defines all eight hosted cards (nine at
+   `54a74441f`, `:29-117`, changed in v0.1.190)
    (`src/lib/hosted-mcp-apps.ts:29-107`). Its comment names the card,
    Connect, Disconnect, Bot access, the row in the MCP list, search, the
    Connected filter and the count. They "all derive from this table"

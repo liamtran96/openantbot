@@ -24,7 +24,9 @@ are in "Changes up to `238f2c67e` (v0.1.187)", and the older sections are
 corrected where a fact changed. The changes from `238f2c67e` to `fa1a92378`
 (2026-11-30, upstream main) are in "Changes up to `fa1a92378` (after
 v0.1.187)". A fact that they changed has the mark "(changed after
-v0.1.187)".
+v0.1.187)". The changes from `fa1a92378` to `54a74441f` (2026-12-01, the
+tag v0.1.190) are in "Changes up to `54a74441f` (v0.1.190)". A fact that
+they changed has the mark "(changed in v0.1.190)".
 
 ## 1. In short
 
@@ -418,6 +420,110 @@ after line 13 and by +2 after line 150 (`:20` → `:21`, `:74-87` →
 `:75-88`, `:89-117` → `:90-118`, `:145-176` → `:146-178`, `:192-202` →
 `:194-204`, `:214-238` → `:216-240`). `server/routes/internal-chief-team.ts:50`
 keeps its number, and the map of each bot is at `:51-53`.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+Each line number in this section is at `54a74441f` (2026-12-01, the tag
+v0.1.190), unless it names another commit. This file was read before at
+`fa1a92378`. The version commits of 0.1.188 (`a81454074`) and 0.1.189
+(`65a5e2070`) have no tag and no release. So the Tag column says
+"v0.1.190" for each row. `announcements/releases.json` has no entry after
+0.1.187, so no release note names these changes.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| One bot can run room turns in several room threads at the same time. The member lock keeps a set of room threads for each bot. The room activity is kept for each room thread. A room turn waits only when the bot works in the same room thread, works in a one-to-one chat or a task, or holds its thread limit of other room threads | `8c0b3a33d`, `97b8a29b3` | v0.1.190 | `server/room-member-lock.ts:2`, `:7`, `:18-22`, `:24-41`; `server/room-activities.ts:1-43`; `server/store.ts:271`, `:1591-1598`, `:1620-1633`; `server/index.ts:4150-4153`, `:4170`, `:9525-9536`, `:9738`; `server/bot-thread-limits.ts:21-25`; tests `server/room-member-lock.test.ts`, `server/room-parallel-threads.e2e.test.ts:12` | 3.16 (step 2), 4, 8 |
+| A one-to-one turn still waits while the bot has a room turn in any thread: "the bot is already working in a channel — wait for it to finish" | `8c0b3a33d` | v0.1.190 | `server/index.ts:7485-7486` | 3.16 |
+| A Stop of the bot, a change of its model or level, a member's own bot and the emergency downgrade of approvals now stop each room turn of the bot, not only one. Each path cancels the operations of each room thread, interrupts all turns together, then closes the open approvals of each thread | `8c0b3a33d`, `ab78593e2` | v0.1.190 | `server/routes/bot-lifecycle.ts:48-57`; `server/host/member-own-bot.ts:28-38`; `server/routes/bot-patch.ts:708-715`; `server/index.ts:8599`, `:8612-8619` | 3.16 |
+| An ask card, an approval card or a "Send on your behalf?" card in a room turn sets "waiting on you" only for its own room thread. The answer sets "working" again only when that thread waited | `8c0b3a33d` | v0.1.190 | `server/index.ts:6561`, `:6580`; `server/outbound-hold.ts:78`, `:87` | 3.16 |
+| The "target is busy" check of a team set-up with a source thread counts a room turn of the target in each other thread | `8c0b3a33d` | v0.1.190 | `server/index.ts:9085-9090` | 3.8 |
+| A bot can keep its own Local VM desktop on through the idle timer: `localVm.keepDesktopRunning` on the bot. The idle stop reads it. The desktop still counts toward `localVm.maxInstances`, and a deletion of the bot clears the setting | `bf5351f81`, `58fc2e23e` | v0.1.190 | `server/local-vm-settings.ts:44-46`; `server/routes/bot-patch.ts:480-490`; `server/index.ts:6173`, `:6178`; `packages/phone-protocol/src/wire.ts:356`; `docs/self-hosting.md:1389-1391`; test `server/routes/bot-patch.test.ts:347-359` | 3.16 (limits) |
+| A change of a bot's default model by a team set-up or by a default-model proposal also clears `newThreadModel`, the model that new threads of the bot start on | `26032f807` | v0.1.190 | `server/store.ts:1351`, `:1401` | 3.6 |
+
+**Room threads at once, step by step.** The check is `roomTurnBlocked`
+(`server/index.ts:4151-4153`). The comment says: "One bot's turns in
+different room threads run at once, within the same per-bot thread limit
+as its own chats" (`:4150`).
+
+1. The bot is busy for room thread T when a room activity runs in T, or a
+   room activity runs with no thread (`""`), or a one-to-one or task thread
+   of the bot is busy (`server/store.ts:1629-1632`,
+   `server/room-activities.ts:36-38`).
+2. Else the bot is blocked when the number of its other room threads
+   reaches `maxConcurrentBotThreads`. The count joins the threads of the
+   member lock and the threads with a busy room activity
+   (`server/index.ts:4152`). The limit is 1 on Starter
+   (`server/bot-thread-limits.ts:22`), else the saved number or the default
+   by memory (`:21-25`).
+3. A blocked member waits with "{bot} is finishing another conversation."
+   (`server/index.ts:4170`). The claim stays synchronous
+   (`claimGroupMemberBot`, `:4156-4160`). Now it protects the count of the
+   limit, not one thread for each bot.
+4. The last guard, after the awaits, uses the same check and keeps its
+   text "{bot} is busy in another conversation — skipped this round"
+   (`:9525-9536`). Its comment now names "a room thread that filled its
+   thread limit" (`:9525`).
+5. The bot-level `busy` and `activity` are still there. They are true when
+   any room thread or any task is busy (`server/store.ts:1620-1626`). So
+   the bot card still shows one "busy".
+
+**Edge cases and gaps.**
+
+- **The limit is not the same in both ways.** A room turn counts only the
+  other room threads against the limit, but each busy one-to-one thread
+  blocks each room turn (`server/index.ts:4152`, `server/store.ts:1631`).
+  A one-to-one turn waits for each room turn (`server/index.ts:7485-7486`).
+- **A thread id that a caller leaves out.** `setActivity` has the default
+  `threadId = ""` (`server/store.ts:1591`). An activity with no thread
+  blocks each room thread of the bot (`server/room-activities.ts:36-38`).
+- **A Local VM bot in two room threads.** In the modes `shared` and
+  `per-bot`, each room thread of one bot gets the same Local VM target
+  (`server/index.ts:6150-6153`). The room claim of the lease does not wait.
+  It throws "this Local VM is already being used by another turn" when
+  another thread holds a live lease (`server/index.ts:9879-9880`,
+  `server/local-vm-lease.ts:28-30`). `roomTurnBlocked` does not read the
+  lease. So the second room turn of a VM bot fails where it waited before.
+  This is from the code. No test of the reference runs it. In the mode
+  `pool`, each thread gets its own seat (`server/index.ts:6152`).
+- **A lease and the bot-level busy.** A lease is dead when its bot is not
+  busy (`server/local-vm-lease.ts:18`, `server/index.ts:5554`). The
+  bot-level busy is now true while any room thread runs. So a lease that
+  one room thread holds stays alive while another room thread of the bot
+  works.
+- **The board.** `botFree` still reads the bot-level `busy` and each room
+  turn of the bot (`server/index.ts:11353`). So the board waits for a bot
+  that a room can now use in a second thread (see
+  [`team-board.md`](team-board.md)).
+- **`keepDesktopRunning`.** The setting works only where a bot has its own
+  target: the idle timer reads it through `target.botId`
+  (`server/index.ts:6173`, `:6178`), and the docs name only the mode
+  `per-bot` (`docs/self-hosting.md:1389`). The bot patch checks only the
+  shape of the value (`server/routes/bot-patch.ts:480-490`). It has no
+  admin check of its own. Who may send the patch is not verified.
+
+The reader of the room turns found the first five rows (`.research`
+report "room-parallel-and-live"). The commits `af71d3169` (timers that run
+only while there is work) and `9801af3dc`, `5e5b016bb` (UI) change no fact
+of this file. They move lines and change file sizes only.
+
+**Lines that moved and new file sizes.**
+
+- `server/index.ts`, from `fa1a92378`: `:9059` → `:9054`, `:9072` →
+  `:9067`, `:9078` → `:9073`, `:1050-1064` → `:1051-1065`, `:3041-3043`
+  → `:3043-3045`, `:13221` → `:13212`, `:13250` → `:13241`, `:13269` →
+  `:13260`, `:13395` → `:13386`.
+- `server/store.ts`, from `fa1a92378`: `:658-663` → `:659-664`. `:224` and
+  `:227` keep their numbers.
+- `server/room-member-lock.ts` has 60 lines (58 at `96ff84455`). The new
+  file `server/room-activities.ts` has 43 lines.
+- `server/bot-moves.ts` has 341 lines and `server/bot-moves.test.ts` 482
+  (314 and 444 at `96ff84455`). `server/chat-apps.ts` has 672 lines. The
+  range 200-250 of section 2 does not move.
+- `server/local-vm-settings.ts` has 77 lines (66 at `96ff84455`).
+- `apps/docs/content/docs/features/chat-and-teams.mdx` has 143 lines (137
+  at `96ff84455`). A new section of six lines starts at line 13. So
+  `chat-and-teams.mdx:55` and `:75-80` are now `:61` and `:81-86`.
+- `src/components/room-feed/RoomFeedView.tsx:161` is now `:162`.
 
 ## 2. Files read completely
 
@@ -1251,7 +1357,12 @@ did not change, except step 6.
 2. **Before the claim:** refuse during a backup, restore or move. Skip a
    held member. Find the level one time (`:9492-9519`). One turn for each
    bot across chats and rooms: a busy bot gets "{bot} is busy in another
-   conversation — skipped this round" (`:9545-9559`).
+   conversation — skipped this round" (`:9545-9559`). At `54a74441f` one
+   bot can run room turns in several room threads, up to its thread limit.
+   The same room thread, a busy one-to-one chat or a full limit still
+   blocks it (`roomTurnBlocked`, `server/index.ts:4151-4153`, `:9525-9536`
+   at `54a74441f`). A second room turn of a bot on a shared or per-bot
+   Local VM now fails at the lease (step 6) (changed in v0.1.190).
 3. **Check again** after the awaits: the bot, the room, the membership, the
    settings, the provider, the cloud computer, busy (`:9681-9776`).
 4. **Claim:** set `busyBotId` and the speaker, start the turn with the
@@ -1288,7 +1399,7 @@ did not change, except step 6.
 | Lease | 30 minutes | `server/index.ts:5547` |
 | Seat affinity | 30 minutes | `server/local-vm-seat-pool.ts:6` |
 | `maxInstances` | 1 to 8, default 2 | `server/local-vm-settings.ts:14-36` |
-| `idleTimeoutMinutes` | 5 to 1,440, default 480 | same |
+| `idleTimeoutMinutes` | 5 to 1,440, default 480 | same. At `54a74441f` a bot with `localVm.keepDesktopRunning` is not stopped at idle (`server/local-vm-settings.ts:44-46`, `server/index.ts:6173`) (changed in v0.1.190) |
 | Lazy claim attempts | 3 | `server/auto-vm-claims.ts:44` |
 | Stall | 20 minutes with no activity | `server/group-local-vm.e2e.test.ts:942` |
 
@@ -1616,7 +1727,7 @@ reference has here:**
 
 | Problem | Here | Evidence |
 |---|---|---|
-| "Busy" and races between bots | yes | the `create_bot` counter after an await (`server/index.ts:13996-13998`). `undo` has no lock. A lease lives on bot busy (`server/local-vm-lease.ts:18`). Many guards exist: busy refusals for rename and delete (`server/store.ts:677-679, 734-736`), checks again after each await (`server/index.ts:9681-9776`) |
+| "Busy" and races between bots | yes | the `create_bot` counter after an await (`server/index.ts:13996-13998`). `undo` has no lock. A lease lives on bot busy (`server/local-vm-lease.ts:18`). Many guards exist: busy refusals for rename and delete (`server/store.ts:677-679, 734-736`), checks again after each await (`server/index.ts:9681-9776`). At `54a74441f` the busy state of a room turn is kept for each room thread, but the member lock, the room activities, the bot-level `busy` and `groupTurnsForBot` must agree, and the board reads only the bot-level `busy` (`server/room-member-lock.ts:7`, `server/room-activities.ts:7`, `server/store.ts:1625`, `server/index.ts:4422-4431`, `:11353`) (changed in v0.1.190) |
 | The same work two times or lost | handled, one edge | the receipt (`server/store.ts:1331`). The one slot for each Chief (3.10). A new department grant in memory (`server/department-grants.ts:21`). A cancelled deletion after a computer was deleted |
 | State lost at a restart | partly | pending cards and receipts are stored. Send holds, leases, claims, the member lock and the grant queue are in memory only |
 | A secret or an access right in the wrong place | yes | the delegated level stays on the thread (`server/host/delegated-level.ts:64`). New bots at Full with the Chief's apps (`server/store.ts:1343-1354`). Loopback is the owner (`server/request-auth.ts:111`). An unattended Chief turn on a local server is not fenced from set-up (3.6, from the code, not run) |
@@ -1703,3 +1814,12 @@ reference has here:**
   - `server/index.ts`, `server/peer-roster.ts` and
     `server/team-setup-requests.ts` were read in the changed ranges only.
   - The tests of the reference were not run.
+- In v0.1.190 (`54a74441f`):
+  - A second room turn of a bot on a shared or per-bot Local VM fails at
+    the lease. This is from the code (`server/index.ts:9879-9880`). No
+    test of the reference runs two room threads of one VM bot.
+  - Who may set `localVm.keepDesktopRunning` on a bot. The route checks
+    only the shape of the value (`server/routes/bot-patch.ts:480-490`).
+  - `server/index.ts` and `server/store.ts` were read in the changed
+    ranges only. The test `server/room-parallel-threads.e2e.test.ts` was
+    read by its name and its first lines, and not run.

@@ -59,10 +59,14 @@ the reference project.
   - Why: after one turn reports a cache count, a later turn with none adds
     0 cached input to the bot total (the test expects 1010). The group total
     keeps it unknown, and the page promises "not treated as zero"
-    (`chat-and-teams.mdx:31`). Keep-warm rows change the turn count.
+    (`chat-and-teams.mdx:37` at `54a74441f`). Keep-warm rows change the turn count.
   - Source: `server/store.ts:1817-1821`; `server/store.test.ts:900-912`;
     `server/group-thread-usage.ts:16-18`; `server/index.ts:5128-5141`,
     `:6696`; `server/usage-ledger.ts:123`.
+  - **Note (v0.1.190):** the reference corrected one more usage number on
+    screen: 999,500 tokens showed "1000k" and now show "1M"
+    (`src/lib/usage.ts:33` at `54a74441f`; commit `cfbd362e4`). The thread
+    picker still has its own formatter. See P1143.
 - **P355 (plan, new step after 11). Reactions.** One command updates the
   reaction, cancels the old queued answer and queues the new one in one
   transaction. A table keyed by message and person enforces one reaction for
@@ -77,7 +81,7 @@ the reference project.
 - **P356 (plan, step 14 with step 13). Enforce the rework limit for every
   teammate.** Store the count with the assignment.
   - Why: the page says that the app refuses more than four reworks
-    (`chat-and-teams.mdx:119`). A local checker gets no limit ("no round
+    (`chat-and-teams.mdx:125` at `54a74441f`). A local checker gets no limit ("no round
     limit, the worker decides when to stop"), and the remote count is in
     memory.
   - Source: `server/host/remote-teammate-handoff.ts:36-38`, `:85`;
@@ -143,3 +147,62 @@ the reference project.
   `mail_triage`.
   - Why: review and search.
   - Source: `server/host/handoff-inbox.ts`; `server/host/inbox-triage.ts`.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The update read `fa1a92378..54a74441f`. The research file has the facts in
+its section "Changes up to `54a74441f` (v0.1.190)". Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+The commits `96ff84455..fa1a92378` are not read for this feature yet. They
+belong to the catch-up batch.
+
+- **P1143 (plan, step 8 with P354, the usage figure in `bot-desktop`). One
+  token formatter.** Follow the reference of v0.1.190 for the rule: round
+  first, then choose "k" or "M", so 999,500 tokens show "1M"
+  (`src/lib/usage.ts:29-35`).
+  - Better than the reference: one formatter for every token count, with a
+    test at each edge of a unit.
+  - **Problem in the reference:** the chip, the context line and the group
+    badge use `formatTokens` (`src/lib/usage.ts:29-35`). The thread picker
+    uses `formatTaskTokens`, with tenths of a thousand
+    (`src/lib/usage.ts:38-50`; `src/components/TaskPicker.tsx:57`, `:206`).
+    So the two formatters round one number in two ways: 150,400 gives
+    "150k" and "150.4k". The person reads token counts in two forms in one
+    window. This is read from the code, and no test compares the two. The first formatter printed
+    "1000k" until v0.1.190 (commit `cfbd362e4`). The release problem:
+    "Usage and cost numbers corrected" (v0.1.90, v0.1.170, v0.1.178).
+  - Ours: one function in the window formats a token count. Its tests
+    cover 999, 999,499, 999,500 and 999,999,500.
+- **P1144 (plan, the step of bot pages of P644 in
+  [`chat-apps-and-tables.md`](chat-apps-and-tables.md), option a). A pinned
+  page: rename, remove and add change only the stored list.** Follow the
+  reference of v0.1.190: a bot's page in a one-to-one chat can be pinned to
+  the sidebar in Advanced mode, up to 6 pages, on this device only
+  (`apps/docs/content/docs/features/chat-and-teams.mdx:13-17`;
+  `src/lib/web-panels.ts:19`). A pin can be renamed, with a name of 1 to 40
+  characters (`src/components/PinnedPanelsSettings.tsx:36-41`;
+  `src/lib/web-panels.ts:20`).
+  - Better than the reference: each change reads the stored list and
+    changes one id.
+  - **Problem in the reference:** Rename reads the stored list again and
+    changes only one name (`src/components/PinnedPanelsSettings.tsx:39`).
+    The store says that each edit must start from that read
+    (`src/lib/web-panel-preferences.ts:73`). Add
+    (`PinnedPanelsSettings.tsx:28`) and Remove
+    (`PinnedPanelsSettings.tsx:54`) still write the list that is on screen. The list on screen follows the
+    edits of other windows through a storage event. So a pin that another
+    window added just before, with no storage event yet, can be lost when
+    the person removes or adds a pin here. This is read from the code, and
+    no test covers it.
+    The release problem: none. This is a judgment call.
+  - Ours: one update function takes an id and a change, reads the stored
+    list and writes it. Add, rename and remove use it.
+- **P1145 (plan, the chat view in `bot-desktop`). The actions menu of a
+  message stays above the composer.** Follow the reference of v0.1.190: the
+  menu takes the top of the docked composer as its floor, with 8 px of
+  margin (`src/components/MessageActions.tsx:37-45`). The menu opens upward
+  when it would cross that floor and there is room above (`:47-49`,
+  `:199-207`). Follows the reference.
+
+The most important: P1143, because token counts have two forms in one
+window, and P1144, because a pin can be lost with no message.

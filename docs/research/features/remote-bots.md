@@ -189,6 +189,57 @@ route to clear notifications). The changes of `server/index.ts` and
 `src/locales/en.json` from `238f2c67e` to `fa1a92378` have no line about
 remote teammates or the Bot API.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+Each line number in this section is at `54a74441f` (2026-12-01, the tag
+v0.1.190), unless it names another commit. This file was read before at
+`42f86aefd`, and the section above read `238f2c67e..fa1a92378`. The
+commits from `42f86aefd` to `238f2c67e` are still not read: they belong
+to the catch-up batch. The version commits of 0.1.188 and 0.1.189 have no
+tag and no release, so the Tag column says "v0.1.190".
+
+No file of the remote teammate changed: `server/host/remote-teammate-handoff.ts`,
+`server/remote-teammates.ts`, `server/routes/remote-teammates.ts`,
+`server/bot-api.ts`, `server/bot-api-host.ts`, `server/bot-api-fence.ts`,
+`src/components/RemoteTeammatesSettings.tsx`, `BotApiCard.tsx`,
+`docs/bot-api.md` and their tests have no net diff from `fa1a92378` to
+`54a74441f`. The changes below come from shared files.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A thread that a Bot API call opened gets its title only from the bot's own model, never from the title model of the server (`threadTitles.model`). The same rule holds for a Cloud guest thread and a thread of the bot link. The title also checks the usage cap of the bot | `0897f8978` (see [`threads.md`](threads.md)) | v0.1.190 | `server/index.ts:7383-7393`, `:7390`, `:7392` | 3.8 (what a confined turn can use) |
+| A new hook path, `POST /hooks/<wh_id>/github`, reads the body before it checks the caller (an HMAC over the body). The Bot API door still runs first (`:115`), so the receiver of a remote teammate does not change | `08f12726e`, `8d1ef0d69` | v0.1.190 | `server/webhook-ingress.ts:104-115`, `:119-150`, `:9` | 3.8 (line numbers only) |
+| A stop of a requester now ends the request first, then each assignment that it handed on, down the tree. The detail texts do not change: "Stopped by user", "Stopped with the request it was for". They are now named constants | `72a70d1e1`, `1fc1e3602` (see [`assignment-runtime.md`](assignment-runtime.md)) | v0.1.190 | `server/runtime/runtime.ts:711`, `:720-733`, `:798-804`; `server/runtime/types.ts:64-73` | 3.6 (order of a stop only) |
+| A backup also leaves out `boat-sign-in.json`. `remote-teammates.json` is still left out, and `remote-teammate-work.json` is still in the backup | `2576853d6` | v0.1.190 | `server/workspace-backup-policy.ts:48-50`; test `server/workspace-backup-policy.test.ts:95-96` | 4.1, 4.2 (line numbers only) |
+
+**What the title rule means for a remote teammate.** On the receiving
+server, a call of a remote teammate runs as a confined Bot API turn
+(section 3.8). Before `54a74441f`, its thread title used the bot's model
+only. At `54a74441f` the server can have a separate title model
+(`cfg.threadTitles?.model`), but `confined` is true for a Bot API thread
+(`botApiThread(bot.threadId)`, `server/index.ts:7390`). So the text of
+the remote caller never goes to the title model of the server. This
+keeps the rule "a confined turn uses only its own engine".
+
+**Lines that moved.**
+
+- `server/webhook-ingress.ts` has 254 lines (238 before). The door is at
+  `:104-115`. `MAX_WEBHOOK_BODY_BYTES` is still `:9`.
+- `server/workspace-backup-policy.ts`, from `fa1a92378`: the comment and
+  the rule for `remote-teammates.json` `:41-42` → `:49-50`, the function
+  `:37` → `:43`, its end `:58` → `:66`. The test lines `:84-85` →
+  `:95-96`.
+- `server/runtime/runtime.ts`, from `fa1a92378`: "turns never overlap"
+  `:405` → `:404`, the stall comment `:656` → `:655`.
+  `server/runtime/types.ts:382` (`stallMs`) → `:394`.
+- `shared/settings-places.ts` has 115 lines. `:61` does not move.
+- `src/components/settings/settings-index.ts:221` → `:222`.
+  `PlacePages.tsx:172` does not move.
+
+The other commits of the range change no fact of this file. A Cloud
+home now proxies a goals route (`server/places/place-proxy.ts:68`). That
+is the Cloud home, not a remote teammate.
+
 ## 2. Files read completely
 
 Four readers read these files. The main session checked the key findings
@@ -594,6 +645,9 @@ retained]" (`server/index.ts:9434`, `remote-teammate-handoff.ts:270-275`).
 
 The other server serves the Bot API on its webhook receiver port, not on
 its app port (`server/index.ts:9365-9368`, `server/webhook-ingress.ts:98-110`).
+At `54a74441f` the door is `server/webhook-ingress.ts:104-115`. It still
+runs before the match of a hook path, so the new GitHub hook path does not
+reach the Bot API (changed in v0.1.190).
 
 1. Checks, in this order (`server/bot-api-host.ts:263-318`):
    1. The API is off, or the bot does not exist: 403 "The Bot API is off for

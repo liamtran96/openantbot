@@ -491,3 +491,103 @@ bot has the same audience, so these proposals matter only with team mode
   `:9052-9059` at `fa1a92378`. `server/peer-roster.ts` moves by +8 after
   line 90 (for example `:126` → `:134`). `server/team-setup-requests.ts:202-203`
   and `:229-230` do not move.
+
+## New proposals from v0.1.190 (P1158 to P1162)
+
+The update read the reference from `fa1a92378` to `54a74441f` (2026-12-01,
+the tag v0.1.190). The research file has the section "Changes up to
+`54a74441f` (v0.1.190)". Each line of the reference here is at
+`54a74441f`. The labels P1158 to P1162 are temporary. The main session gives
+the P-numbers. The limit of room threads of one bot is P1135 of
+[`threads.md`](threads.md). These proposals add only the parts of the
+team: the Local VM, Stop and the set-up.
+
+- **P1158 (plan, step 14, with P286 and P1135 of `threads.md`). A second
+  room turn of a bot on one Local VM waits for the computer.** A room turn
+  that needs a computer that another thread of the same bot holds waits in
+  the room queue with a typed reason "the computer is in use". It does not
+  start and then fail.
+  - **Problem in the reference:** the room check `roomTurnBlocked` reads
+    the room threads, the one-to-one threads and the thread limit, but not
+    the Local VM lease (`server/index.ts:4151-4153`). In the modes `shared`
+    and `per-bot`, each room thread of one bot gets the same computer
+    (`server/index.ts:6150-6153`). So a second room turn of that bot
+    starts, and its claim throws "this Local VM is already being used by
+    another turn" (`server/index.ts:9879-9880`,
+    `server/local-vm-lease.ts:28-30`). Before v0.1.190 the same turn waited
+    for the bot. The person sees a failed turn in a room where nobody did
+    a wrong thing. The release problem: "Busy" and races between bots
+    (v0.1.21, v0.1.81, v0.1.180). This is from the code: no test of the
+    reference runs two room threads of one VM bot.
+  - Ours: the runtime reads the computer claim as one more resource of the
+    turn (P286 makes the claim a runtime row). The room scheduler skips a
+    turn whose computer is held, the same as a full thread limit.
+  - Source: `server/index.ts:4151-4153`, `:6150-6153`, `:9876-9880`;
+    `server/local-vm-lease.ts:15-31`.
+- **P1159 (plan, step 14, follows the reference). Stop, a change of model
+  or level, and the emergency downgrade stop each room turn of the bot.**
+  Follow the reference of v0.1.190: each of these paths cancels the work
+  of each room thread of the bot, interrupts all its turns together, then
+  closes the open approvals of each thread. A card in a room turn
+  ("Ask", approval, "Send on your behalf?") sets "waiting on you" only on
+  its own room thread, and its answer sets "working" again only when that
+  thread waited.
+  - Why: follows the reference. With several room threads, a Stop that
+    ends only one turn leaves the others running.
+  - Source: `server/routes/bot-lifecycle.ts:48-57`;
+    `server/host/member-own-bot.ts:28-38`;
+    `server/routes/bot-patch.ts:708-715`; `server/index.ts:8599`,
+    `:8612-8619`, `:6561`, `:6580`; `server/outbound-hold.ts:78`, `:87`.
+- **P1160 (plan, step 14, better than the reference). The thread of a busy
+  state is a required value.** The store function that sets the activity
+  of a bot takes a thread id with no default. A state for the whole bot is
+  a separate, named value.
+  - **Problem in the reference:** `setActivity` has the default
+    `threadId = ""` (`server/store.ts:1591`), and an activity with no
+    thread blocks each room thread of the bot
+    (`server/room-activities.ts:36-38`). A caller that forgets the thread
+    makes the bot busy in every room. The commit of v0.1.190 had to change
+    each caller (`server/outbound-hold.ts:78`, `:87`,
+    `server/index.ts:6561`, `:6580`). The release problem: "Busy" and races
+    between bots ("not whole-bot busy", v0.1.81) and section 6, row "Busy
+    as a flag of the bot".
+  - Ours: `ActivityScope::Thread(ThreadId)` or `ActivityScope::Bot`. The
+    compiler refuses a call with no scope.
+  - Source: `server/store.ts:1591-1598`, `:1620-1633`;
+    `server/room-activities.ts:1-43`.
+- **P1161 (plan, step 14, follows the reference). A bot can keep its own
+  Local VM desktop on.** Follow the reference of v0.1.190: a bot setting
+  `localVm.keepDesktopRunning`. The idle stop does not stop that bot's
+  desktop. The desktop still counts toward `localVm.maxInstances`. A
+  deletion of the bot clears the setting.
+  - Why: follows the reference. A bot with long work on its desktop does
+    not lose it after the idle time.
+  - Open: the route checks only the shape of the value
+    (`server/routes/bot-patch.ts:480-490`). Who may set it is not verified.
+    Our step must give it the same level check as the other computer
+    settings of a bot.
+  - Source: `server/local-vm-settings.ts:44-46`; `server/index.ts:6173`,
+    `:6178`; `docs/self-hosting.md:1389-1391`; test
+    `server/routes/bot-patch.test.ts:347-359`.
+- **P1162 (plan, step 14, follows the reference). A new default model
+  clears the model of new threads.** Follow the reference of v0.1.190: a
+  team set-up or a default-model proposal that changes the default model
+  of a bot also clears `newThreadModel`. So the next new thread starts on
+  the new default.
+  - Why: follows the reference. Without it, the Chief changes the model,
+    and each new thread still starts on the old one.
+  - Source: `server/store.ts:1351`, `:1401`.
+
+## New facts from v0.1.190 for proposals that exist
+
+- **P286.** Note (v0.1.190): the lease gap is larger now. The bot-level
+  busy is true while any room thread of the bot runs
+  (`server/store.ts:1625`), so a lease that one room thread holds stays
+  alive while another room thread works. And a second room turn of a VM
+  bot fails at the lease (P1158).
+- **P182 (`threads.md`).** Note (v0.1.190): "while its bot is busy" now
+  means "while any room thread or task of the bot is busy"
+  (`server/store.ts:1620-1626`).
+- **Cites that moved.** `server/index.ts:9059` → `:9054`, `:9072` →
+  `:9067`, `:9078` → `:9073`, `:3041-3043` → `:3043-3045`, `:13395` →
+  `:13386`. `server/store.ts:658-663` → `:659-664`.

@@ -110,3 +110,61 @@ the reference project.
     A moved address leaves an old server that is no longer a card.
   - Source: `src/lib/hosted-mcp-apps.ts:53-82`, `:117-128`;
     `scripts/verify-bot-contact-cards.ts:10`; `scripts/verify-whop.ts:10-11`.
+
+## Proposals from v0.1.190 (P1167 to P1169)
+
+From the section "Changes up to `54a74441f` (v0.1.190)" of the research
+file. The four contact cards did not change. Each line of the reference
+here is at `54a74441f`. The labels P1167 to P1169 are temporary. The main
+session gives the P-numbers.
+
+- **P1167 (plan, step 16, better than the reference, with P244). The OAuth
+  setting of an MCP server is one of two kinds.** `Registered { client_id,
+  secret, redirect, scopes }` or `Dynamic { scopes }`. The window and the
+  team check match on the kind, not on a field that is present or absent.
+  - **Problem in the reference:** the client ID became optional, and its
+    absence now changes the meaning of the secret, the return address and
+    the scopes (`server/mcp-registry.ts:256-257`, `:290-296`). The first
+    commit (`8f0a3e130`) let any OAuth block skip the team check that
+    keeps a personal key private. A second commit (`77c60ec6e`) had to add
+    the client ID to that check (`src/components/McpServersPanel.tsx:282`).
+    Between them, a personal key of a member could become a key of the
+    team. The release problem: "A secret or an access right in the wrong
+    place" (v0.1.113, v0.1.128, v0.1.181).
+  - Ours: a Rust enum in `bot-protocol`. The team check takes the enum, so
+    a new field cannot skip it.
+  - Source: `server/mcp-registry.ts:256-257`, `:290-296`, `:310-312`;
+    `server/mcp-oauth.ts:582-584`; `src/components/McpServersPanel.tsx:282`.
+- **P1168 (plan, step 16, better than the reference, a judgment call). The
+  card table checks the reserved names when it is built.** No card id is
+  a reserved MCP name. A test over the table fails when one is.
+  - **Problem in the reference:** the list of reserved names is apart from
+    the card table, and only one test of one card links them
+    (`src/lib/hosted-mcp-apps.test.ts:62-68`). A new card with a reserved
+    id (for example `composio`) would take the name of a built-in bridge.
+    No release names this. It is a judgment call.
+  - Ours: the test loops over each row of `bot-protocol::mcp::hosted` and
+    each reserved name.
+  - Source: `src/lib/hosted-mcp-apps.ts:29-117`;
+    `src/lib/hosted-mcp-apps.test.ts:62-68`.
+- **P1169 (plan, step 16, follows the reference). The card of the person's
+  own Composio account.** Follow the reference of v0.1.190: a ninth
+  hosted card, "Composio Connect" (`https://connect.composio.dev/mcp`),
+  a sign-in card with a neutral glyph. It is not a contact card. Its id
+  `composio-connect` is not the reserved `composio` of the built-in bridge.
+  - Why: follows the reference. The person connects an own Composio
+    account as one MCP server, apart from the bridge.
+  - Open: our plan has no Composio bridge yet (`connected-apps.md`). The
+    author decides if the card table of step 16 takes this row.
+  - Source: `src/lib/hosted-mcp-apps.ts:107-116`;
+    `src/lib/hosted-mcp-apps.test.ts:62-68`.
+
+## New facts from v0.1.190 for proposals that exist
+
+- **The main finding.** Note (v0.1.190): the table is now
+  `src/lib/hosted-mcp-apps.ts:29-117`, with nine cards. The four contact
+  cards do not change.
+- **P350.** Note (v0.1.190): `hostedMcpApp` moved from `:117-128` to
+  `:129-140`. The proposal does not change.
+- **P244 (OAuth).** The client ID is now optional in the reference. See
+  P1167.

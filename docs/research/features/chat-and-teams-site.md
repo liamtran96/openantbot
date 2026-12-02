@@ -2,7 +2,8 @@
 
 Feature row of [`../reference-features.md`](../reference-features.md): "Docs
 site: `features/chat-and-teams.mdx`" (document of the reference:
-`apps/docs/content/docs/features/chat-and-teams.mdx`, 137 lines). Steps 8,
+`apps/docs/content/docs/features/chat-and-teams.mdx`, 143 lines at
+`54a74441f`, 137 lines at `96ff84455`). Steps 8,
 11, 12 and 14 of [`../../plan/README.md`](../../plan/README.md), and new
 steps that section 8 proposes. Crates: `bot-protocol`, `bot-core`,
 `bot-engine`, `bot-desktop`.
@@ -14,6 +15,14 @@ directory was not opened. Seven subagents read seven groups of files. The
 main session checked the key lines (section 2.3) and resolved the conflicts
 between the reports.
 
+**Updated on 2026-12-01 to commit `54a74441f`** (the tag v0.1.190), for
+the range `fa1a92378..54a74441f` only. The section "Changes up to
+`54a74441f` (v0.1.190)" and each statement marked "(changed in v0.1.190)"
+are at that commit. The range `96ff84455..fa1a92378` (1,036 commits) is
+not read for this file yet. It belongs to the catch-up batch. So every
+other line number in this file is at `96ff84455` and can be old. The mdx
+line numbers are at `54a74441f`.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference has two template bots, a writer and a checker.
 This file names them by their role.
@@ -23,24 +32,25 @@ This file names them by their role.
 | Feature of the page (mdx lines) | Covered by | Gap analyzed here | Reference code | Step |
 |---|---|---|---|---|
 | Bots and threads, queue and steer (7-11) | [`threads.md`](threads.md), [`queue-and-steer.md`](queue-and-steer.md) | none | `server/routes/tasks.ts`, `server/steer-queue.ts` | 11 |
-| Reactions (13-21) | none. [`question-cards.md`](question-cards.md):410 and [`approval-cards.md`](approval-cards.md):505 name a reaction on a card. [`harness-upgrades.md`](harness-upgrades.md):428 keeps a reaction on edit | all | `server/reactions.ts`, `server/routes/reactions.ts`, `server/person-replies.ts`, `server/replies.ts`, `src/components/Reactions.tsx` | new step after 11 (T4) |
-| Token usage (23-33) | [`chat-ui.md`](chat-ui.md) §3.15 and P124 (the usage menu row, `addTaskUsage`) | the cache rule, the ledger, the two totals that disagree | `server/usage-ledger.ts`, `server/store.ts:1805-1840`, `src/lib/usage.ts`, `src/lib/chat-usage-summary.ts`, `src/components/ChatMoreMenu.tsx` | 8 with P124 (T5) |
-| Groups and group timeouts (35-39) | [`bot-coordination.md`](bot-coordination.md) §3.7, [`turn-limits.md`](turn-limits.md) | only the checks of changelog problems | `server/room-turn-timeout.ts` | gap of rooms (P224, P229) |
-| Group token usage (41-45) | none | all | `server/group-thread-usage.ts`, `src/components/GroupUsageChip.tsx` | gap of rooms (T11) |
-| Departments, rename, delete, membership (47-71) | `team-structure` (runs now, other worktree) | border only | not read here | theirs |
-| Who a bot reports to, a Chief for each person (73-80) | `team-structure` and `mentions` (run now) | border only: what the inbox and the map use | not read here | theirs |
-| The team map (80, and the menus of 59, 63) | none. [`bot-coordination.md`](bot-coordination.md):233 names the hand-off lines | all | `src/components/TeamMapPage.tsx`, `src/components/TeamCanvas.tsx`, `src/lib/team-map.ts`, `server/index.ts:14300-14420` | new step after 14 (T10) |
-| The team inbox and "answering is replying" (82-91) | none. [`question-cards.md`](question-cards.md):775-795 lists the files only | all | `server/host/person-inbox.ts`, `server/host/team-messages.ts`, `server/host/relayed-turn.ts` | gap: team mode (T1) |
-| Everyone has an Inbox, inbox at a glance, the count (93-97) | none | all | `server/host/place-inbox.ts`, `server/host/person-waits.ts`, `server/routes/inbox.ts`, `src/components/inbox/`, `src/state/inbox.ts` | new step after 15 (T3) |
-| An assistant answers simple facts (99) | none | all | `server/host/representative.ts`, `server/host/person-calendar.ts` | gap: team mode (T1) |
-| People in the sidebar (101) | none | all | `src/components/SidebarPeople.tsx`, `server/routes/team-owners.ts`, `server/team-presence.ts` | gap: team mode (T1) |
-| A message rate limit (103) | none. [`agent-tools.md`](agent-tools.md) names `message_person` | all | `server/host/team-messages.ts:39`, `server/host/place-inbox.ts:32` | 12 (T8) |
-| Delegation, direct delegation (107-109) | [`bot-coordination.md`](bot-coordination.md) (":559 "Sent to {bot} directly") | none | `server/coordinator.ts` | 14 |
-| A second opinion on a different model (111-115) | [`threads.md`](threads.md) §3.20 (`start_thread`, `model_selection`, `report_back`) | `list_models`, `own-threads.ts`, the refusals, the result lines | `server/host/own-threads.ts`, `server/routes/internal-models.ts`, `server/host/engine-hints.ts` | 12 (T7) |
-| Edits that a second bot checks (117-121) | none | all | `src/lib/ready-bots.ts`, `server/checker-model.ts`, `server/host/remote-teammate-handoff.ts`, `server/host/check-work.ts` | 14 (T6) |
-| The Chief makes specialists (123-131) | `team-structure` (runs now) | border only | not read here | theirs |
-| Rewind and branches (133) | [`harness-upgrades.md`](harness-upgrades.md) (the whole rewind path) | none | not read again | see that file |
-| Memory and shared working folders (135-137) | [`memory.md`](memory.md), [`threads.md`](threads.md) §3.10 (a thread's folder) | the group folder, the folder a hand-off shares, the guest's private folder | `server/bot-cwd.ts`, `server/room-cwd.ts`, `server/room-folder.ts`, `server/store.ts:1840-1905` | 11 (P192). Rooms: gap |
+| Keep a chat page close (13-17) (changed in v0.1.190) | [`chat-apps-and-tables.md`](chat-apps-and-tables.md):881 ("Pin to sidebar") | none. Section "Changes up to `54a74441f`", item 1 | `src/components/PinnedPanelsSettings.tsx`, `src/lib/web-panels.ts`, `src/lib/web-panel-preferences.ts` | see that file |
+| Reactions (19-27) | none. [`question-cards.md`](question-cards.md):410 and [`approval-cards.md`](approval-cards.md):505 name a reaction on a card. [`harness-upgrades.md`](harness-upgrades.md):428 keeps a reaction on edit | all | `server/reactions.ts`, `server/routes/reactions.ts`, `server/person-replies.ts`, `server/replies.ts`, `src/components/Reactions.tsx` | new step after 11 (T4) |
+| Token usage (29-39) | [`chat-ui.md`](chat-ui.md) §3.15 and P124 (the usage menu row, `addTaskUsage`) | the cache rule, the ledger, the two totals that disagree | `server/usage-ledger.ts`, `server/store.ts:1805-1840`, `src/lib/usage.ts`, `src/lib/chat-usage-summary.ts`, `src/components/ChatMoreMenu.tsx` | 8 with P124 (T5) |
+| Groups and group timeouts (41-45) | [`bot-coordination.md`](bot-coordination.md) §3.7, [`turn-limits.md`](turn-limits.md) | only the checks of changelog problems | `server/room-turn-timeout.ts` | gap of rooms (P224, P229) |
+| Group token usage (47-51) | none | all | `server/group-thread-usage.ts`, `src/components/GroupUsageChip.tsx` | gap of rooms (T11) |
+| Departments, rename, delete, membership (53-77) | `team-structure` (runs now, other worktree) | border only | not read here | theirs |
+| Who a bot reports to, a Chief for each person (79-86) | `team-structure` and `mentions` (run now) | border only: what the inbox and the map use | not read here | theirs |
+| The team map (86, and the menus of 65, 69) | none. [`bot-coordination.md`](bot-coordination.md):233 names the hand-off lines | all | `src/components/TeamMapPage.tsx`, `src/components/TeamCanvas.tsx`, `src/lib/team-map.ts`, `server/index.ts:14300-14420` | new step after 14 (T10) |
+| The team inbox and "answering is replying" (88-97) | none. [`question-cards.md`](question-cards.md):775-795 lists the files only | all | `server/host/person-inbox.ts`, `server/host/team-messages.ts`, `server/host/relayed-turn.ts` | gap: team mode (T1) |
+| Everyone has an Inbox, inbox at a glance, the count (99-103) | none | all | `server/host/place-inbox.ts`, `server/host/person-waits.ts`, `server/routes/inbox.ts`, `src/components/inbox/`, `src/state/inbox.ts` | new step after 15 (T3) |
+| An assistant answers simple facts (105) | none | all | `server/host/representative.ts`, `server/host/person-calendar.ts` | gap: team mode (T1) |
+| People in the sidebar (107) | none | all | `src/components/SidebarPeople.tsx`, `server/routes/team-owners.ts`, `server/team-presence.ts` | gap: team mode (T1) |
+| A message rate limit (109) | none. [`agent-tools.md`](agent-tools.md) names `message_person` | all | `server/host/team-messages.ts:39`, `server/host/place-inbox.ts:32` | 12 (T8) |
+| Delegation, direct delegation (113-115) | [`bot-coordination.md`](bot-coordination.md) (":559 "Sent to {bot} directly") | none | `server/coordinator.ts` | 14 |
+| A second opinion on a different model (117-121) | [`threads.md`](threads.md) §3.20 (`start_thread`, `model_selection`, `report_back`) | `list_models`, `own-threads.ts`, the refusals, the result lines | `server/host/own-threads.ts`, `server/routes/internal-models.ts`, `server/host/engine-hints.ts` | 12 (T7) |
+| Edits that a second bot checks (123-127) | none | all | `src/lib/ready-bots.ts`, `server/checker-model.ts`, `server/host/remote-teammate-handoff.ts`, `server/host/check-work.ts` | 14 (T6) |
+| The Chief makes specialists (129-137) | `team-structure` (runs now) | border only | not read here | theirs |
+| Rewind and branches (139) | [`harness-upgrades.md`](harness-upgrades.md) (the whole rewind path) | none | not read again | see that file |
+| Memory and shared working folders (141-143) | [`memory.md`](memory.md), [`threads.md`](threads.md) §3.10 (a thread's folder) | the group folder, the folder a hand-off shares, the guest's private folder | `server/bot-cwd.ts`, `server/room-cwd.ts`, `server/room-folder.ts`, `server/store.ts:1840-1905` | 11 (P192). Rooms: gap |
 
 What this file adds to the earlier files, one point for each:
 
@@ -68,6 +78,141 @@ What this file adds to the earlier files, one point for each:
 Out of scope: paid plans and billing, and the phone application. The wire
 types in `packages/phone-protocol/src/` were read because the server and the
 desktop share them.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers `fa1a92378..54a74441f` only. All line numbers in this
+section are at `54a74441f`. Each commit here is first in the tag v0.1.190
+(`git tag --contains`). v0.1.188 and v0.1.189 have no tag, and
+`announcements/releases.json` has no note for v0.1.190 at this commit. Each
+item gives the net change of `git diff fa1a92378 54a74441f`.
+
+This file was read at `96ff84455`. The range `96ff84455..fa1a92378` (1,036
+commits) is not read for this file yet. It belongs to the catch-up batch.
+So the lines of `server/index.ts`, `server/store.ts`,
+`packages/phone-protocol/src/wire.ts`, `src/locales/en.json`,
+`server/runtime/*.ts`, `src/App.tsx`, `src/components/Sidebar.tsx` and
+`src/components/inbox/InboxPanel.tsx` in the other sections are at
+`96ff84455`. They can be old. This update corrected only the lines and
+claims that the range changed.
+
+1. **A new part of the page: "Keep a chat page close".** The page has six
+   new lines after line 12, so it has 143 lines, and each mdx line from 13
+   on moves by 6 (`apps/docs/content/docs/features/chat-and-teams.mdx:13-17`).
+   This file now gives the mdx lines at `54a74441f`. The part says:
+   1. In Advanced mode, "Pin to sidebar" on a bot's page in a one-to-one
+      chat keeps the page in the sidebar. It shows the latest version. The
+      pin stays on this device. It does not publish the page or change
+      access (`:15`).
+   2. Settings → Appearance → Pinned panels renames or removes a pin.
+      "Unpin" on the page removes it. "Up to six pages can be pinned."
+      (`:17`; `MAX_WEB_PANELS = 6`, `src/lib/web-panels.ts:19`).
+
+   The code of the rename is new. Each row has a "Rename" button
+   (`src/components/PinnedPanelsSettings.tsx:50-53`). It opens the dialog
+   "Rename panel" with one field (`:60-71`). A name that is empty or longer
+   than 40 characters shows "Give the panel a name of up to {max}
+   characters." and keeps the old name (`:36-38`, `:70`;
+   `MAX_WEB_PANEL_NAME = 40`, `src/lib/web-panels.ts:20`). Enter saves,
+   except during an IME composition (`PinnedPanelsSettings.tsx:68`). The
+   save reads the stored list again and changes only the name of that id
+   (`PinnedPanelsSettings.tsx:39`; `src/lib/web-panel-preferences.ts:73-74`).
+   Add (`PinnedPanelsSettings.tsx:28`) and Remove
+   (`PinnedPanelsSettings.tsx:54`) still write the list that is on screen.
+   That list follows the edits of other windows through a storage event. The list stays in the
+   `localStorage` key `omb-web-panels` of this device
+   (`web-panel-preferences.ts:5`). [`chat-apps-and-tables.md`](chat-apps-and-tables.md)
+   owns the pinned pages. Commits: `9801af3dc`, `7cc6ec66c`. Sections: the
+   table "What this file adds", 2.1. Problems of `changelog.md` section 5:
+   none by name.
+2. **A token count just under a million shows "1M".** `formatTokens` now
+   rounds before it chooses the unit. So 999,500 to 999,999 tokens show
+   "1M", not "1000k" (`src/lib/usage.ts:29-35`, the rule at `:33`; test
+   `src/lib/usage.test.ts:32`). The usage chip uses it (`usageChip`,
+   `src/lib/usage.ts:133-138`). The thread picker uses another formatter,
+   `formatTaskTokens`, with tenths of a thousand (`src/lib/usage.ts:38-50`;
+   `src/components/TaskPicker.tsx:57`, `:206`). So the two formatters round
+   one number in two ways: 150,400 gives "150k" and "150.4k". The two
+   places show different sums, so this is a difference of form. It is read
+   from the code, and no test compares the two. The file has 144 lines. Commits:
+   `cfbd362e4`, `583bce57d`. Section: 3.3. Problem of section 5: "Usage and
+   cost numbers corrected" (a fix of the display).
+3. **One bot runs room turns in several room threads at once.** The member
+   lock keeps a set of room threads for each bot, and `claim` no longer
+   refuses (`server/room-member-lock.ts:2`, `:7`, `:18-22`). A member turn
+   waits only when its bot is busy in the same room thread, busy in a
+   one-to-one thread, or at its thread limit with its other room threads
+   (`server/index.ts:4150-4153`; `server/store.ts:1627-1631`). The limit is
+   1 on a host with one thread for each bot (`server/bot-thread-limits.ts:22`). The file
+   `server/room-member-lock.ts` has 60 lines. The stall registry did not
+   change: it keeps one handler for each thread id
+   (`server/room-turn-timeout.ts:225-242`). One room thread stays serial,
+   so the claim of section 3.12 (item 6) still holds. Its support changed.
+   Commits: `8c0b3a33d`, `97b8a29b3`. Sections: 3.12, 8.2. Problems of
+   section 5: "Busy" and races between bots (one more step from a slot of
+   the bot to a slot of the thread), and "One slow or stuck part blocks all
+   the others" (a long room turn no longer holds its bot in every other
+   room thread). Section 6, row "Busy as a flag of the bot". The full
+   rules are in [`threads.md`](threads.md) and
+   [`bot-coordination.md`](bot-coordination.md).
+4. **The actions menu of a message opens above the composer.** The menu now
+   uses the top of the docked composer of the chat as its floor, with a
+   margin of 8 px (`src/components/MessageActions.tsx:37`, `:40-45`). It
+   opens upward when it would cross that floor and there is room above
+   (`:47-49`). This applies to the menu of the "more" button and to the
+   menu at a pointer (`:199`, `:201`, `:207`). Before, a row just above the
+   composer opened its menu under the composer. The hover, focus and
+   450 ms touch press did not change (`:36`, `:108-144`). Commit:
+   `9c9678710`. Section: 5. Problems of section 5: none.
+5. **Tools fold in the icon column.** In the icon column of the sidebar, a
+   chevron above the Tools icons folds them, with the label "Expand Tools"
+   or "Collapse Tools" (`src/components/SidebarFooter.tsx:55-74`, `:91`).
+   While Tools is folded, the Team map icon and the other Tools icons are
+   hidden (`src/components/SidebarFooterNav.tsx:211`;
+   `SidebarFooter.tsx:88-92`). A red dot on the chevron shows that an
+   automation needs the person (`SidebarFooter.tsx:85`, `:91`). The phone
+   button, the update indicator and the profile menu stay
+   (`:95-98`). Commits: `26a42f505`, `6c8b344c9`. Section: 3.8. Problems of
+   section 5: none.
+6. **Presence can go over a WebSocket.** A window can now get its events
+   over a WebSocket at `/api/events`, and presence frames go through the
+   writer of each stream (`server/routes/event-feed.ts:7-10`, `:13`;
+   `server/host/team-presence-host.ts:66-71`). The socket needs a cookie
+   session from the same origin, else 403 (`event-feed.ts:31-34`). The
+   rule of a private chat did not change (`team-presence-host.ts:5-7`,
+   `:52-64`). Commit: `087b3a950`. Section: 3.10. Problems of section 5:
+   none.
+7. **A queued message that was put first keeps its place after a
+   restart.** The queue stores the flags `first` and `aheadOfOthers` with
+   the row (`server/steer-queue.ts:62`, `:155-160`). The restore and a live
+   send place an item with one function (`:67-72`, `:74-94`, `:161`). A row
+   from an older build has no time. It now gets the time 0, so an item that
+   is put first later stays behind it (`:88-90`). A queued reaction answer uses this queue (section 3.2).
+   Commits: `c639a6fa2`, `ee822b57e`. Sections: 3.2, 8.2. Problem of
+   section 5: "State lost at a restart or a crash" (fixed for the order of
+   the queue). [`queue-and-steer.md`](queue-and-steer.md) owns the queue.
+8. **The inbox panel and the inbox card share one clock.** They read the
+   time from `useSharedClock`, every 30 s and every 60 s, not from a timer
+   of their own (`src/components/inbox/InboxPanel.tsx:40`;
+   `src/components/inbox/InboxCard.tsx:66`). Nothing changes for the
+   person. Commit: `2f8dffd9b`. Section: 5. Problems of section 5: none.
+
+Checked, with no change of a fact of this file:
+
+- `server/host/own-threads.ts` got `startsOn` after line 73 (commit
+  `580ed23e2`). The lines that section 3.9 cites (`:36-73`) did not move.
+  [`threads.md`](threads.md) has the change (its P1134).
+- `server/thread-aware-bots.e2e.test.ts` changed one assertion at `:387`
+  (commit `26032f807`). The cited lines did not move.
+- `server/runtime-coordinator.ts`: the map still draws each state that is
+  not "queued" as "running" (`:595`). The reminder after 24 h and the end
+  after 72 h are at `:44-45`.
+- `src/components/TaskPicker.tsx` changed at `:490` (commit `e09ce784a`).
+  `src/components/chat-bubble.ts:64-66` did not change (commit
+  `66ab76ebb` changed `:104-113`). `src/components/RoomTextMessage.tsx`
+  changed at `:63`. The smiley is at `:136`, and it was at `:135` at
+  `fa1a92378`.
+- This file does not cite `server/waits.ts`.
 
 ## 1. In short
 
@@ -156,7 +301,8 @@ files. Line counts are from `wc -l` at `96ff84455`.
 | Second opinion, checks, folders | `server/host/own-threads.ts` (93), `server/routes/internal-models.ts` (158), `server/routes/internal-models.test.ts` (160), `shared/engine-sign-in.ts` (14), `server/host/engine-hints.ts` (120), `server/local-models-once.ts` (106), `server/host/spawn-level.ts` (50), `server/start-thread-routing.e2e.test.ts` (69), `server/checker-model.ts` (16), `server/checker-model.test.ts` (27), `server/checked-handoff.e2e.test.ts` (123), `src/lib/ready-bots.ts` (426), `server/host/remote-teammate-handoff.ts` (278), `server/host/check-work.ts` (360), `server/host/self-threads.ts` (12), `server/host/self-threads.test.ts` (14), `server/self-threads.e2e.test.ts` (59), `server/thread-model.ts` (32), `server/room-cwd.ts` (8), `server/room-cwd.test.ts` (22), `server/bot-cwd.ts` (62), `server/bot-cwd.test.ts` (134), `shared/thread-folder.ts` (6), `server/room-folder.ts` (9), `server/task-cwd-api.test.ts` (83), `src/components/Sidebar.working-folder.test.ts` (93), `server/room-turn-timeout.ts` (247), `server/room-member-lock.ts` (58) |
 
 Each subagent also read the docs page,
-`apps/docs/content/docs/features/chat-and-teams.mdx` (137).
+`apps/docs/content/docs/features/chat-and-teams.mdx` (137 at `96ff84455`,
+143 at `54a74441f`).
 
 ### 2.2 Read in ranges, or by test names only
 
@@ -321,7 +467,7 @@ in memory only (`server/reactions.ts:83-84`).
    (`:131-134`). A withdraw removes only an item that still waits in the
    queue (`server/person-replies.ts:105-114`). An answer that started stays
    (`server/reaction-delivery-lifetime.test.ts:74-82`). The docs say "taking
-   the reaction back before the bot gets to it" (mdx:17). That holds.
+   the reaction back before the bot gets to it" (mdx:23). That holds.
 7. Race: the person clears or replaces the reaction while the answer is
    being queued. After a "queued" delivery, `react` reads the stored
    reaction again. If it changed, the server withdraws this answer and
@@ -359,7 +505,8 @@ Limits: the reply excerpt is 900 characters in the reaction prompt
 (`server/replies.ts:7`) and 220 in a transcript replay (`:199`). A 👍 never
 names the thread (`server/index.ts:7523`). Queued answers of one person
 join into one turn with the person's other queued lines
-(`server/steer-queue.ts:206`, `:260-266`).
+(`server/steer-queue.ts:206`, `:260-266`; `:221`, `:275-281` at
+`54a74441f`).
 
 ### 3.3 Token usage: the bot chip and the group badge
 
@@ -403,13 +550,16 @@ join into one turn with the person's other queued lines
      gives null. The figures come from files, so they survive a restart.
 7. The bot chip (`src/lib/chat-usage-summary.ts`, `src/lib/usage.ts`):
    - Short text: the cost when known, else "X uncached" when the cache split
-     is known, else "X input" (`usage.ts:132-137`).
+     is known, else "X input" (`usage.ts:133-138` at `54a74441f`). A count
+     shows in thousands ("k") below the rounded value of 1,000k, else in
+     millions ("M"). So 999,500 tokens show "1M", not "1000k"
+     (`usage.ts:29-35` at `54a74441f`) (changed in v0.1.190).
    - Tooltip: turns, the split or "X input (cached + uncached)", the last
      message, the context fill, a nudge at 80 %, keep-warm, and the cost with
      a caption (`chat-usage-summary.ts:12-22`).
    - It sits in the ⋯ menu of the chat as the trailing text of a "Usage"
      row, with a `title` tooltip (`src/components/ChatMoreMenu.tsx:157-163`).
-     The docs say "the usage chip in a bot's chat header" (mdx:25).
+     The docs say "the usage chip in a bot's chat header" (mdx:31).
 8. The group badge is a focusable pill in the room header in Advanced mode,
    with `title` and `aria-label` (`src/components/GroupUsageChip.tsx:25-30`,
    `src/components/RoomHeader.tsx:263`). In Simple mode it is a row of the
@@ -498,7 +648,7 @@ This is for a Team Cloud only (`server/host/person-inbox.ts:132`).
    else the person's newest own chat, else a new "Inbox" task (`:157-188`).
    Crowning another Chief moves the inbox (`:201-204`). The reference's own
    design doc says that the app no longer offers a personal Chief
-   (`docs/team-cloud.md:916-918`). The page still describes one (mdx:78, 84).
+   (`docs/team-cloud.md:916-918`). The page still describes one (mdx:84, 90).
 2. **What arrives** (`server/host/team-messages.ts:240-284`,
    `person-inbox.ts:396-417`):
    - `message_person` (section 3.6);
@@ -540,7 +690,7 @@ This is for a Team Cloud only (`server/host/person-inbox.ts:132`).
    - To a room: a relay line under the asking bot's name. It starts no turn,
      unless a board item waits on the person (`person-inbox.ts:362-364`,
      `server/board/wiring.ts:105-109`). The docs say that the bot carries on
-     (mdx:91).
+     (mdx:97).
    - To a teammate (an answer to an @tag): a new line in the teammate's
      inbox (`person-inbox.ts:372-378`).
    - Errors: the person left 410, the origin is gone 410, no inbox 409,
@@ -652,7 +802,7 @@ for `to` (`:37`, `:46`).
 9. Correcting it: a Reply on the line still works and adds a second answer
    (`person-inbox.ts:474-476`). "Tell Cleo, actually…" through the Chief
    does not find the line, because `waitingFrom` skips answered items
-   (`:478-481`). So "replying corrects it" (mdx:99) holds for Reply and
+   (`:478-481`). So "replying corrects it" (mdx:105) holds for Reply and
    reactions only.
 10. A calendar read error becomes "no busy times", and the prompt then says
     "not connected" (`representative.ts:80`, `:148`).
@@ -660,7 +810,10 @@ for `to` (`:37`, `:46`).
 ### 3.8 The team map
 
 1. The person opens "Team map" from the sidebar tools in Advanced mode
-   (`src/components/SidebarFooterNav.tsx:166-175`). Departments come from
+   (`src/components/SidebarFooterNav.tsx:166-175`). In the icon column of
+   the sidebar, the Team map icon is hidden while the person folds Tools
+   (`SidebarFooterNav.tsx:211`; `src/components/SidebarFooter.tsx:55-74`,
+   `:88-92`, at `54a74441f`) (changed in v0.1.190). Departments come from
    three sources, General first: the sidebar sections, the room sections and
    the bot sections (`src/components/TeamMapPage.tsx:291-295`,
    `src/lib/team-map.ts:47-64`). Archived bots are not drawn (`:290`).
@@ -678,7 +831,7 @@ for `to` (`:37`, `:46`).
    connected (`team-map.ts:66-106`). A failed poll shows an alert and keeps
    the last snapshot (`TeamMapPage.tsx:316-318`).
 4. The runtime maps every state that is not "queued" to "running"
-   (`server/runtime-coordinator.ts:560-561`). So a hand-off that waits for
+   (`server/runtime-coordinator.ts:560-561`, `:595` at `54a74441f`). So a hand-off that waits for
    the person shows as an animated "Running" line. The client type has a
    `reason` field that the server never sends (`team-map.ts:15`).
 5. **A card** shows the name, a crown for a Chief, the title, a status dot
@@ -705,7 +858,7 @@ for `to` (`:37`, `:46`).
     stop, which goes to every bot (`src/lib/map-composer.ts:64-81`).
 
 What the map does not do at `96ff84455`: show people, show "who reports to
-whom", or let you drag a bot onto a person. The page says it does (mdx:80).
+whom", or let you drag a bot onto a person. The page says it does (mdx:86).
 The view was added in `b0a59c7bd` (2026-10-23) and removed in `103f1c82d`
 (2026-11-11): "The Team map's … 'See who looks after what' … are gone; the
 routes stay."
@@ -775,7 +928,7 @@ Edge cases:
 - From a room, only `report_back` is refused (`server/index.ts:13880`).
   `model_selection` without `report_back` opens a thread
   (`:13882-13883`). The docs say "these threads can't be opened from a group
-  chat" (mdx:115).
+  chat" (mdx:121).
 - When both the picked engine and the bot's own engine are signed out, the
   check returns null, the thread opens and its turn fails by itself
   (`server/thread-model.ts:28-31`).
@@ -799,7 +952,10 @@ Edge cases:
 6. Presence: each team session's event stream counts its person as here.
    Each window posts `{tab, threadId}` on change and every 60 s
    (`src/state/team-presence.ts:94-119`). A private chat is sent as "no
-   conversation" (`server/host/team-presence-host.ts:59-71`). A person is
+   conversation" (`server/host/team-presence-host.ts:59-71`; `:5-7`,
+   `:52-64` at `54a74441f`). Since v0.1.190 a stream can be the event
+   stream or a WebSocket at `/api/events` (`server/routes/event-feed.ts:7-10`,
+   `:31-34` at `54a74441f`) (changed in v0.1.190). A person is
    away 45 s after the last stream closed (`server/team-presence.ts:7`).
    Presence is in memory only (`docs/team-cloud.md:1031-1032`).
 
@@ -833,7 +989,7 @@ Edge cases:
    reworks to a teammate on another server (`server/host/remote-teammate-handoff.ts:36-38`,
    `:146`). Its count is in memory for 6 hours, so a restart resets it
    (`:39`, `:85`). The page says that the app refuses more than four reworks
-   (mdx:119).
+   (mdx:125).
 6. With no Checker teammate, the writer opens `start_thread` with
    `report_back` on another provider's model (`ready-bots.ts:193`), as in
    section 3.9.
@@ -870,8 +1026,13 @@ Here are only the checks against changelog problems.
 6. The stall registry keeps one handler for each thread id, and a new
    `register` replaces the old one (`room-turn-timeout.ts:228-233`). This is
    correct while one member turn runs at a time on one room thread. Room jobs
-   run one at a time (`server/room-queue.ts:48`, `:55`). A bot is held by one
-   room thread at a time (`server/room-member-lock.ts:18-22`). Parallel room
+   run one at a time (`server/room-queue.ts:48`, `:55`). Since v0.1.190 one
+   bot can hold several room threads at once, up to its thread limit
+   (`server/room-member-lock.ts:2`, `:7`, `:18-22`;
+   `server/index.ts:4150-4153`, at `54a74441f`). A room thread stays
+   serial: a member turn waits while its bot is busy in the same room
+   thread (`server/store.ts:1627-1631` at `54a74441f`). So each thread id
+   still has one handler (changed in v0.1.190). Parallel room
    jobs are on by default (`server/host/room-jobs.ts:21-22`), but they run in
    lane threads with their own ids (`server/host/room-access.test.ts:20-21`).
 7. The general watchdog ends a room member's wait through the registry
@@ -913,7 +1074,7 @@ Here are only the checks against changelog problems.
    admin in Advanced mode only (`src/components/Sidebar.working-folder.test.ts:57-92`).
 
 The page says: "Cloud workspaces use a stable default so generated files
-remain discoverable across threads" (mdx:137). The readers found a folder
+remain discoverable across threads" (mdx:143). The readers found a folder
 for each thread only. Section 9 lists this.
 
 ### 3.14 The waiting count, and waits that do not end
@@ -928,7 +1089,7 @@ for each thread only. Section 9 lists this.
 | Your face under People | open asks only (`openAsks`) | `src/components/SidebarPeople.tsx:76`, `person-inbox.ts:262-268` |
 | The app icon and tab title | for each bot, `max(unread ? 1 : 0, openAsks)`, + unread rooms. 999 at most on the desktop | `src/App.tsx:121-123`, `src/lib/bot-unread.ts:17-19`, `electron/window-state.cjs:86-89` |
 
-   The page says that the same number goes to the icon and the tab (mdx:97).
+   The page says that the same number goes to the icon and the tab (mdx:103).
    All counts drop when a card settles anywhere, because each one reads the
    card rows again.
 2. Three limits end a wait, in three modules:
@@ -1006,13 +1167,14 @@ for each thread only. Section 9 lists this.
 
 - **Reactions.** A smiley in a bot bubble's action row, shown on hover,
   focus or a touch press of 450 ms (`src/components/MessageActions.tsx:34`,
-  `:93-118`), opens a toolbar of six labelled buttons. Arrow keys, Home, End
+  `:93-118`; `:36`, `:108-144` at `54a74441f`), opens a toolbar of six labelled buttons. Arrow keys, Home, End
   and Escape work (`src/components/Reactions.tsx:66-161`). Chips under the
   message: one for each emoji, with a count and the names. A viewer who may
   not write sees labels, not buttons (`:171-210`). The client updates at once,
   and the newest tap wins (`:32-62`). The person's answer line draws no
   bubble (`src/components/chat-bubble.ts:64-66`). In a room, the smiley shows
-  only on a signed bot line (`src/components/RoomTextMessage.tsx:134`). An
+  only on a signed bot line (`src/components/RoomTextMessage.tsx:134`, `:136`
+  at `54a74441f`). An
   answered card says "· by reaction" (`src/components/ApprovalCard.tsx:468-469`).
 - **Usage.** The bot figure is the trailing text of the "Usage" row of the
   chat's ⋯ menu, with a native `title` tooltip
@@ -1169,7 +1331,7 @@ proposals.
    the live event "must never be summed" (`runtime-events.ts:67-69`), but
    `server/index.ts:6696` uses it as the total.
 8. **One waiting count, computed in `bot-core`.** Reason: five surfaces count
-   five ways (section 3.14), and the page promises one number (mdx:97).
+   five ways (section 3.14), and the page promises one number (mdx:103).
 9. **One limit type for a wait.** Reason: three limits in three modules
    (section 3.14, item 2). This extends P224.
 10. **Store the limits and the dedupe.** The hourly limits, the assistant
@@ -1183,7 +1345,7 @@ proposals.
       here (`person-inbox.ts:484-486`).
 11. **Enforce the rework limit for every teammate, and store the count with
     the assignment.** Reason: the page promises a refusal after four reworks
-    (mdx:119). The code has one only for a teammate on another server, in
+    (mdx:125). The code has one only for a teammate on another server, in
     memory (`remote-teammate-handoff.ts:36-38`, `:85`). A local checker loop
     has no end (`server/checked-handoff.e2e.test.ts:107-123`).
 12. **The check loop is runtime state, not prompt text.** Reason: the
@@ -1196,7 +1358,7 @@ proposals.
     A stored field follows our rule on stored data. This extends P186.
 14. **One rule for a room.** Refuse `model_selection` from a room too, or say
     in the docs that only `report_back` is refused. Reason: the code refuses
-    only `report_back` (`server/index.ts:13880`). The page says both (mdx:115).
+    only `report_back` (`server/index.ts:13880`). The page says both (mdx:121).
 15. **The list and the refusal come from one typed function.** `list_models`
     and `start_thread` share one check so that their words are equal
     (`server/host/own-threads.ts:1-2`, `:40`). An enum of reasons
@@ -1248,20 +1410,20 @@ proposals.
 
 ### 8.1 The page and the code disagree
 
-| Page says (mdx line) | Code at `96ff84455` | Where |
+| Page says (mdx line at `54a74441f`) | Code at `96ff84455` | Where |
 |---|---|---|
-| "the usage chip in a bot's chat header" (25) | a row of the chat's ⋯ menu | `src/components/ChatMoreMenu.tsx:157-163` |
-| "A missing cache count is not treated as zero" (31) | true for the group badge and the client sum, false for the bot thread total | `server/store.ts:1817-1821` |
-| group cost "sums only reported costs" (45) | the badge sums estimates too, under "Reported costs". The word "reported" can mean "present" | `server/group-thread-usage.ts:18`, `en.json:6858` |
-| the Team map's "Who reports to whom" and drag onto a person (80) | removed | commit `103f1c82d` (2026-11-11) |
-| three tabs: Needs you, For your info, Done (95) | one list and a Done section. The server still computes `tab` | commit `bef6fd7c4` (2026-11-02), `InboxPanel.dom.test.ts:55-58`, `person-inbox.ts:255-258` |
-| the answer goes back "to the bot that asked, which carries on" (91) | in a room, a relay line that starts no turn | `person-inbox.ts:362-364`, `server/board/wiring.ts:105` |
-| "replying corrects it" (99) | through Reply and 👍 only, not through the Chief | `person-inbox.ts:478-481` |
-| "your own Chief of Staff" (78, 84) | the app no longer offers one. The code still prefers one | `docs/team-cloud.md:916-918`, `person-inbox.ts:154` |
-| "These threads can't be opened from a group chat" (115) | only `report_back` is refused | `server/index.ts:13880` |
-| "a thread opened this way can't open more of its own" (115) | a person's line in it lifts the rule | `thread-aware-bots.e2e.test.ts:354-358` |
-| "the app refuses more than four reworks" (119) | only to a teammate on another server | `remote-teammate-handoff.ts:36-38`, `checked-handoff.e2e.test.ts:107` |
-| the same count on the app icon and the tab (97) | five rules | section 3.14 |
+| "the usage chip in a bot's chat header" (31) | a row of the chat's ⋯ menu | `src/components/ChatMoreMenu.tsx:157-163` |
+| "A missing cache count is not treated as zero" (37) | true for the group badge and the client sum, false for the bot thread total | `server/store.ts:1817-1821` |
+| group cost "sums only reported costs" (51) | the badge sums estimates too, under "Reported costs". The word "reported" can mean "present" | `server/group-thread-usage.ts:18`, `en.json:6858` |
+| the Team map's "Who reports to whom" and drag onto a person (86) | removed | commit `103f1c82d` (2026-11-11) |
+| three tabs: Needs you, For your info, Done (101) | one list and a Done section. The server still computes `tab` | commit `bef6fd7c4` (2026-11-02), `InboxPanel.dom.test.ts:55-58`, `person-inbox.ts:255-258` |
+| the answer goes back "to the bot that asked, which carries on" (97) | in a room, a relay line that starts no turn | `person-inbox.ts:362-364`, `server/board/wiring.ts:105` |
+| "replying corrects it" (105) | through Reply and 👍 only, not through the Chief | `person-inbox.ts:478-481` |
+| "your own Chief of Staff" (84, 90) | the app no longer offers one. The code still prefers one | `docs/team-cloud.md:916-918`, `person-inbox.ts:154` |
+| "These threads can't be opened from a group chat" (121) | only `report_back` is refused | `server/index.ts:13880` |
+| "a thread opened this way can't open more of its own" (121) | a person's line in it lifts the rule | `thread-aware-bots.e2e.test.ts:354-358` |
+| "the app refuses more than four reworks" (125) | only to a teammate on another server | `remote-teammate-handoff.ts:36-38`, `checked-handoff.e2e.test.ts:107` |
+| the same count on the app icon and the tab (103) | five rules | section 3.14 |
 
 The reference's own `docs/team-cloud.md:1019-1020` also says that
 `message_person` does not exist off a team. The code and an e2e test show
@@ -1273,10 +1435,10 @@ that it does (`team-messages.ts:333-338`, `server/cloud-team-people.e2e.test.ts:
 |---|---|---|
 | A turn or a wait that does not end | Fixed for the room turn: progress, sleep, the tool limit. Waits hold the clock with no limit (P224). Three wait limits in three modules. A local checker loop has no limit | `room-turn-timeout.ts:9-12`, `:51-59`, `:149-164`, section 3.14, `checked-handoff.e2e.test.ts:107-123` |
 | The same work done two times, or lost | Fixed for reactions (sendId, tombstones, the queueing race `6f18a3752`) and for one decision for each card (`answeredIn`, a second `/respond` refused). Still present: the @mention after a restart, the line and the item in two stores, a reply error with no message | `reactions.ts:30-32`, `:139-146`, `place-inbox.e2e.test.ts:126-128`, `team-messages.ts:259-263`, `:286-294`, `person-inbox.ts:305`, `:316` |
-| "Busy" and races between bots | Fixed: busy is the state of the thread, a relayed answer to a busy thread is queued, a late assistant answer is dropped. The room stall registry is safe while one member turn runs on one room thread (section 3.12). Present: the sender is the last writer | `server/index.ts:7060`, `relayed-turn.ts:25-29`, `person-inbox.ts:339-341`, `team-messages.ts:122-126` |
+| "Busy" and races between bots | Fixed: busy is the state of the thread, a relayed answer to a busy thread is queued, a late assistant answer is dropped. The room stall registry is safe while one member turn runs on one room thread (section 3.12). Since v0.1.190 one bot runs room turns in several room threads at once, and each room thread stays serial. Present: the sender is the last writer | `server/index.ts:7060`, `relayed-turn.ts:25-29`, `person-inbox.ts:339-341`, `team-messages.ts:122-126` |
 | Usage and cost numbers | Fixed: the turn's own cost for Claude (v0.1.90), cache reads in ACP input (v0.1.92), cached input for chat API models (v0.1.170), keep-warm at its own cost (v0.1.178). Present: the cache rule of the thread total, NaN as 0, estimates under "Reported", keep-warm rows in the group turns, the live event as the total | `claude-cost-history.ts:40-46`, `acp/prompt-usage.ts:13-19`, `openai-chat.ts:130-136`, `claude-keepwarm.ts:85-99`, section 3.3 |
 | A file written over after a failed read | Present: both inbox files start empty after a bad read, and the next save writes over them | `person-inbox.ts:134-147`, `place-inbox.ts:98-113` |
-| State lost at a restart | Present: section 4.4. Fixed: queued reaction answers, inbox items, Check before done | `steer-queue.ts:140`, `check-work.ts:129-146` |
+| State lost at a restart | Present: section 4.4. Fixed: queued reaction answers, inbox items, Check before done. Since v0.1.190 a queued answer that was put first keeps its place after a restart | `steer-queue.ts:140` (`:160` at `54a74441f`), `check-work.ts:129-146` |
 | A feature added, then removed | The three inbox tabs (`3ff877878` 2026-10-28, removed `bef6fd7c4` 2026-11-02). "Who reports to whom" (`b0a59c7bd`, removed `103f1c82d`). A finished hand-off filed an inbox line (v0.1.153), then stopped. The inbox in the thread picker (v0.1.79), replaced by one inbox for each person (v0.1.130). Reactions in rooms (2026-08-13), taken out of the hover bar (2026-08-30), back as answers (2026-10-21), from git log | `place-inbox.ts:4-5`, `:100-101`, `docs/verification/sidebar-attention.md:3-4` |
 | A secret or an access right in the wrong place | Fixed. Only busy times leave the calendar. The assistant leaves out notes of restricted bots. Pictures go to members only. Presence never names a private chat. The map sends ids only. A hand-off never shares the data folder | `person-calendar.ts:3`, `:17-27`, `person-inbox.ts:278`, `team-owners.ts:99-114`, `team-presence-host.ts:5-7`, `server/index.ts:14333`, `bot-cwd.ts:38-54` |
 | Sign-in to an engine | Fixed for a second opinion: no fall back to the bot's own model when a model cannot run | `server/thread-model.ts:28-31`, `own-threads.ts:44-49` |
@@ -1292,7 +1454,12 @@ and the teammate, and its window of 6 hours counts from the last rework
 
 ## 9. Not verified
 
-- The "Cloud stable default" folder (mdx:137). The readers found a folder
+- The update of 2026-12-01: no test of the reference was run. The two
+  token formatters (item 2 of "Changes up to `54a74441f`") and the write of
+  a pinned page list from the list on screen (item 1) were read in the
+  code only. The commits `96ff84455..fa1a92378` were not read for this
+  file.
+- The "Cloud stable default" folder (mdx:143). The readers found a folder
   for each thread only (`server/store.ts:1853-1900`). Which threads
   `unpinTaskCwd` clears on a Cloud is decided in `server/cloud-owner.ts`,
   which nobody read. `pinTaskCwd({none: true})` has no caller outside tests.
@@ -1323,7 +1490,7 @@ and the teammate, and its window of 6 hours counts from the last rework
   folder under the test runner (`server/config.ts:679` not followed).
 - Six test files were read by their test names only (section 2.2).
 - The notification "on your computer and your phone" for each line
-  (mdx:84) was not traced. The phone is out of scope.
+  (mdx:90) was not traced. The phone is out of scope.
 - `shared/person-mention.ts` (the tag rules), the routing of "reports to"
   and the department routes belong to the `team-structure` and `mentions`
   research, and were not read here.

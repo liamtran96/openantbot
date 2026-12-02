@@ -9,6 +9,12 @@ this file.
 
 - **Steps:** 9, 10, 13, 14.
 - **State:** all open.
+- **Update of 2026-12-01:** the research file has the section "Changes up
+  to `54a74441f` (v0.1.190)". The commits from `ad27f0716` to `fa1a92378`
+  are not read yet. They belong to the catch-up batch. A proposal that the
+  changes touch has a "Note (v0.1.190)" line, with lines at `54a74441f`.
+  The new proposals are P1155 and P1156. The main session gives them their
+  P-numbers.
 - **The main finding:** the reference makes a question from the same event
   as an approval. Only `requestType` and `questions[]` are different
   (`server/index.ts:6433-6436`). Only the answer of the person settles a
@@ -128,3 +134,49 @@ this file.
   - Source: `docs/runtime-contract.md:40`, `:122`, `docs/team-cloud.md:949`,
     `src/lib/card-answer.ts:1`, `server/drivers/openai-chat.test.ts:516`,
     `docs/verification/question-cards.md:81`.
+  - **Note (v0.1.190):** the stale comment of the test is at
+    `server/drivers/openai-chat.test.ts:545` (at `54a74441f`), with the
+    same words.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The update read `fa1a92378..54a74441f`. The research file has the facts in
+its section "Changes up to `54a74441f` (v0.1.190)". Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+
+- **P1155 (step 10, with P135 and P137). The core masks every text of a
+  card with the known secret values before the card event leaves the
+  driver layer.** Each driver gives the core the secret values of its
+  engine: the API key, the secret values of the environment of each
+  integration and the values of custom request headers. The core masks the
+  question, the header, each label and each description of a question
+  card, and the text of an approval card, with these values and with the
+  secret shapes. Only then does the event go to the window and the store.
+  One test runs for each driver.
+  - **Problem in the reference:** only the chat engine masks a question
+    with the values of its engine, through `redactAskQuestions`
+    (`server/drivers/openai-chat.ts:767-768`;
+    `server/drivers/openai-chat-protocol.ts:219-230`; commit `80d569e28`).
+    It came only after the custom request headers (`62f14341f`) put new
+    secret values into reach. No other driver calls it (a grep finds no
+    other caller). The store redacts the secret shapes of a card when it
+    saves the row (`server/message-redaction.ts:53-66`), but it does not
+    know the values of the engine, so a key with no known shape stays. The
+    release problem: "A secret or an access right in the wrong place"
+    (for example v0.1.154, where streamed text was masked only "once the
+    message is saved").
+  - Why: one place of redaction, as our rule in `AGENTS.md` asks: redact
+    tokens and keys before text reaches disk.
+- **P1156 (step 10, with P1135 of [`threads.md`](threads.md)). A card in a
+  room turn waits on the person in its room thread only.** Follow the
+  reference: an open question or approval card of a room turn sets
+  "waiting-on-you" only for its room thread, and only when the bot has a
+  busy room turn there. The answer sets "working" again only for a room
+  thread that waited (`server/index.ts:6561`, `:6580`). The "Send on your
+  behalf?" card of a room turn does the same
+  (`server/outbound-hold.ts:78`, `:87`). A card in a bot's own thread
+  still sets the activity of that thread (`server/index.ts:6560`). In our
+  core the state "waits on the person" belongs to the thread, not to the
+  bot.
+  - Why: the release problem "'Busy' and races between bots" (v0.1.81,
+    "not whole-bot busy"). This follows the reference.

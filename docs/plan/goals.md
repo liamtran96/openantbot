@@ -50,6 +50,10 @@ the reference project.
   - Rule conflict: `AGENTS.md` says that the runtime in `bot-core` owns all
     work state. In the reference a room goal run routes its steps outside
     the runtime (`docs/runtime-contract.md:22`, `:49`).
+  - **Note (v0.1.190):** the reference still has no goal table. Its new list
+    of the goals of a thread reads the JSON of the card messages
+    (`server/message-db-goals.ts:4-10` at `54a74441f`). With the goal row of
+    this proposal, that list is a plain read of the row. See P1140.
   - Options:
     - a. The goal row is in the runtime, and a restart ends it `failed`, as
       the reference does.
@@ -111,6 +115,13 @@ the reference project.
     no total deadline. Commit `7eaaac9c7` corrected the same fault only in
     the one-on-one step. No test covers the room case. The release problem:
     "A turn or a wait that does not end" (v0.1.132, v0.1.151, v0.1.153).
+  - **Note (v0.1.190):** the loop is now at `server/index.ts:10508-10509`
+    and the 30-minute timer at `:4185` (at `54a74441f`). One bot now runs
+    room turns in several room threads at once, up to its thread limit
+    (`server/index.ts:4150-4153`). So a "busy" result in a room step now
+    also comes when the other room threads of the bot fill its limit, not
+    only after a lost claim race. The loop still has no count and no total
+    deadline, so the proposal stands.
 - **P539 (plan). Two Rust types: what the model decides, and how a run
   ends.** `GoalDecision`: continue, completed, needs input, blocked.
   `GoalEnd`, with separate `TurnLimit` and `TimeLimit`. No `Paused` until a
@@ -172,6 +183,13 @@ the reference project.
     (`src/state/store.tsx:1279`, `:1285`, `:1301`). The card can say
     `working` after the goal ended, until a reload.
   - Judgment call: no release names this.
+  - **Note (v0.1.190):** the new goal bar keeps the live frames of the goal
+    cards of the open thread by id, also for a card that is not loaded,
+    when the transcript has more history
+    (`src/components/ThreadGoals.tsx:53-57`, `:90-95` at `54a74441f`). So
+    the bar is correct in that case. Whether the transcript row still drops
+    the patch was not checked. The proposal stands for the card in the
+    transcript. See P1141.
 
 ## New proposals from v0.1.186 (P803 and P804)
 
@@ -236,3 +254,121 @@ the reference project.
     in v0.1.154 and v0.1.186 (P536).
   - Judgment call: no release names a goal step after a compaction. If
     the author wants to keep the reference, the step follows it as it is.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The update read `fa1a92378..54a74441f`. The research file has the facts in
+its section "Changes up to `54a74441f` (v0.1.190)". Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+
+- **P1139 (gap, no step yet, see "Gaps that have no step" of `README.md`:
+  the rooms step of P286, with P334 of [`mentions.md`](mentions.md)). A tag
+  that reaches many bots does not choose the lead of a goal.** The
+  reference chooses the lead of a room goal in this order: the lead that
+  the person picked, else the first bot that the goal line tags, else the
+  room rule (`server/index.ts:10585`, `:10666-10669`). The room rule is the
+  room's default lead, else the first Chief of Staff, else the first member
+  (`server/group-goal-run.ts:179-190`). We follow the picked lead, a tag of
+  one bot by its name and the room rule.
+  - Better than the reference: `@all`, `@everyone` and a department tag do
+    not skip the room rule.
+  - **Problem in the reference:** the tag check returns every member for
+    `@all` or `@everyone` (`server/store.ts:224`). So the lead is the first
+    member in room order, and the room's default lead and the Chief of
+    Staff are skipped. A department tag makes the first member of that
+    department the lead, also when the department has a Chief of Staff
+    (`server/store.ts:227`; `shared/department-mention.ts:29-45`). A person
+    who writes "@all ship the release" expects all bots to work on it. The
+    person does not expect the first bot of the list to lead. No test
+    covers a goal that starts with one of these tags. The release problem:
+    none. This is a judgment call.
+  - Options:
+    - a. Follow the reference: the first bot that the tag gives leads.
+    - b. Only a tag of one bot by its name chooses the lead. `@all` and
+      `@everyone` use the room rule. A department tag uses the room rule
+      inside that department. The room's lead leads if it is a member of
+      the department. Else the department's Chief of Staff leads. Else its
+      first member leads.
+  - Ours with option b: the goal command gets the resolved tags as a typed
+    list (P326 of [`mentions.md`](mentions.md)). One function chooses the
+    lead from that list and the room, and a test covers each tag kind.
+- **P1140 (plan, the goal step after step 15, with P535). The list of the
+  goals of a thread.** Follow the reference of v0.1.190: a read of the goals
+  of one thread, newest start first, 50 by default and 200 at most, with a
+  cursor that is the id of a goal of that thread
+  (`server/routes/threads.ts:154-167`; `server/host/message-pages.ts:5`,
+  `:11-16`; `server/message-db-goals.ts:12-26`). The read checks that the
+  viewer can see the thread before it reads anything
+  (`server/routes/threads.ts:158-160`). We have
+  no HTTP (D10), so this is a command of the desktop core with the same
+  checks, typed refusals and limits.
+  - Better than the reference: the list reads the goal row of P535, not the
+    JSON of the card messages.
+  - **Problem in the reference:** there is no goal record. The list orders
+    the card messages by a field of their JSON. It needs an index on a JSON
+    expression and forces it with `INDEXED BY`
+    (`server/message-db-goals.ts:4-10`). The start-up repair finds the
+    running goals by the JSON of each card too (`:29-34`). Each new view of
+    goals needs one more JSON index. The release problem: none. This is a
+    judgment call. It is the same cause as P535: the goal has no row.
+  - Ours: the goal row has the thread, the start time and the status, with
+    one index on (thread, start time). The list and the start-up repair
+    read that row.
+- **P1141 (plan, the goal card in `bot-desktop`, with P544 and P690 of
+  [`look-and-design.md`](look-and-design.md)). The goal bar and the Goals
+  panel.** Follow the reference of v0.1.190:
+  1. The header of a chat and of a room shows the newest goal: its status
+     icon, its text, "<status> · <turns>" in a polite live region, and its
+     detail (`src/components/GoalRunCard.tsx:66-87`;
+     `src/components/ChatView.tsx:1047`; `src/components/GroupView.tsx:495`).
+  2. A "Goals" button opens a panel with each goal, its start and end, a
+     jump to its message and a dismiss (`src/components/ThreadGoals.tsx:190-282`).
+  3. A goal that is not `working` can be dismissed. The dismissed ids are
+     kept for each viewer and thread, and the messages do not change
+     (`:119`, `:126-137`).
+  4. The bar keeps live card changes by id (`:53-57`, `:90-95`).
+  5. The bar shows only in Advanced mode. P690 decides if we have two
+     modes. If we have one mode, the bar is in it.
+  - Better than the reference: an error of the read shows.
+  - **Problem in the reference:** when no goal is known, the bar draws
+    nothing, also after a failed read (`src/components/ThreadGoals.tsx:173`,
+    `:76-85`). The panel shows "Couldn't load earlier goals." only when it
+    is open (`:273-276`), and the person cannot open it with no bar. So
+    the person cannot tell "this chat has no goal" from "the app could not
+    read the goals". The release problem: none. This is a judgment call.
+  - Ours: the goal list comes from the core (P1140). A failed read is a
+    typed refusal, and the window shows it.
+- **P1142 (plan, the goal card in `bot-desktop`, with P1141). A jump to a
+  goal does not change the conversation.** Follow the
+  reference of v0.1.190 for the jump: load the transcript until the goal
+  message is there, then focus it (`src/components/ThreadGoals.tsx:139-170`).
+  For a viewer who may only read, the reference shows a goal of another
+  version in the panel, with "This goal message is from another version of
+  the conversation." (`:159`, `:245-248`).
+  - Better than the reference: each viewer gets that read-only view. A
+    switch of the version is a separate, explicit action.
+  - **Problem in the reference:** in a one-to-one chat, "Jump to message"
+    on a goal of another version switches the version on the server, with
+    no question, for a viewer who may write
+    (`src/components/ThreadGoals.tsx:158-166`). The route sets the active
+    leaf and marks the thread `rewound`
+    (`server/routes/bot-messages.ts:621-623`). The next turn of the bot
+    then does not resume its engine session, and it works from that
+    version (`server/resume-plan.ts:22`, `:35`;
+    `server/index.ts:7698-7699`, `:8344`). A person who wanted only to look
+    at an old goal changes what the bot continues from. The release
+    problem: none. This is a judgment call.
+  - **Problem in the reference:** the jump reads every older page between
+    the loaded part and the goal, in two passes at most
+    (`src/lib/focus-message.ts:24-36`; `src/components/ThreadGoals.tsx:149-157`).
+    The server can already give a window around one message
+    (`server/routes/threads.ts:177-182`). For an old goal in a long chat,
+    the window loads all those messages first. The release problem: none.
+    This is a judgment call.
+  - Ours: the jump reads one window around the goal message. A goal of
+    another version opens read-only, with a button "Switch to this
+    version". Only that button changes the active version.
+
+The most important: P1142, because a look at an old goal can change what
+the bot works from, and P1139, because one tag silently removes the room's
+choice of lead.

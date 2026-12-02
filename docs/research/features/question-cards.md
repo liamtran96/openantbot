@@ -6,7 +6,10 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
 [`../../plan/README.md`](../../plan/README.md).
 
 - **Reference commit:** `ad27f0716`. Each line number in this file is at
-  that commit.
+  that commit, except in the section "Changes up to `54a74441f`
+  (v0.1.190)" and in each statement marked "(changed in v0.1.190)". Those
+  are at `54a74441f`, the tag v0.1.190 (2026-12-01). The commits between
+  `ad27f0716` and `fa1a92378` are not read yet.
 - **Method:** six subagents read six groups of files (protocol and data,
   host routing, drivers, server wiring, UI, documents). Each one read its
   files completely or in recorded ranges. A seventh subagent checked about
@@ -86,6 +89,71 @@ The main rules of the reference:
    root waits with no limit.
 4. After a turn ends or the server restarts, the card stays open. An answer
    then becomes a late answer: a new message to the bot.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+Seven readers read the commits from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01), and one writer checked the key lines at
+`54a74441f`. Paths are in the reference project, and the lines in this
+section are at `54a74441f`. Each change is the net
+`git diff fa1a92378 54a74441f`, so a change and its revert are not
+recorded. Each commit of the range is first in the tag v0.1.190.
+`changelog.md` has no row for v0.1.190 yet.
+
+This file was read at `ad27f0716`. The commits from `ad27f0716` to
+`fa1a92378` are not read yet. They belong to the catch-up batch. So a
+statement of the other sections can be old for a reason that this section
+does not name.
+
+1. **A card in a room turn waits on the person in its room thread only.**
+   At `fa1a92378` an unanswered question or approval card in a room turn
+   set "waiting-on-you" on the whole bot when the bot was busy
+   (`server/index.ts:6556` at `fa1a92378`). Now it sets it only for that
+   room thread, and only when the bot has a busy room turn there
+   (`server/index.ts:6561`). The answer sets "working" again only for a
+   room thread that waited (`:6580`). The "Send on your behalf?" card of a
+   room turn does the same (`server/outbound-hold.ts:78`, `:87`). A card
+   in a bot's own thread still sets the activity of that thread (`:6560`).
+   Commit `8c0b3a33d`, the room turns of one bot in several room threads
+   at once ([`bot-coordination.md`](bot-coordination.md)). Problems of
+   section 5: "'Busy' and races between bots".
+2. **The chat engine masks the known secrets in a question before the card
+   goes out.** On an OpenAI-compatible engine, the driver now passes each
+   `ask_user` question through `redactAskQuestions` before
+   `approval.question`. It masks the question, the header, each label and
+   each description (`server/drivers/openai-chat.ts:767-768`;
+   `server/drivers/openai-chat-protocol.ts:219-230`). The mask uses the
+   API key of the engine, the secret values of the environment of each
+   integration, the values of the new custom request headers, and the
+   secret shapes of `redactSecretsInText` (`openai-chat.ts:479`). Before,
+   the question went to the event with no mask. The store also redacts the
+   secret shapes of a question card when it saves the row
+   (`server/message-redaction.ts:53-66`), but it does not know the values
+   of the engine. The other drivers do not mask the questions with the
+   values of their engine. Test
+   `server/drivers/openai-compat.test.ts` ("masks secret custom header
+   values in ask_user question events without altering answer handling").
+   Commit `80d569e28`, with the custom headers of `62f14341f`. Problems of
+   section 5: "A secret or an access right in the wrong place" (for
+   example v0.1.154, where streamed text was masked only "once the message
+   is saved").
+3. **Lines that moved, with no change of a question.** At `54a74441f`
+   `server/drivers/pi-mcp-extension.ts` has 799 lines. The `ask_user` tool
+   of Pi is at `:552-600`: its schema at `:555-569`, the refusal of
+   `multiSelect` at `:572-575`, and the loop that asks one question after
+   the other at `:581-592`. The stale comment about a question timeout in
+   `server/drivers/openai-chat.test.ts` (point 11 of section 8) is at
+   `:545`. These are read at `54a74441f`. They are not the old line plus a
+   count, because the file changed between `ad27f0716` and `fa1a92378`
+   too. Commits `e5843ea27`, `ec39f5a5f` (Pi), `09800c87c`, `a4d0bd238`
+   (tests).
+
+Checked, with no change of a question card: the ACP driver now builds the
+card text of an approval from merged tool details, and it keeps the text
+of a question from the tool call itself (`server/drivers/acp/core.ts:592`).
+`705d21f49` removes a wait whose card cannot be written. That is the card
+of a wait, not a question card ([`assignment-runtime.md`](assignment-runtime.md)).
+`server/host/ask-cards.ts` has no change in the range.
 
 ## 2. Files read completely
 
@@ -250,7 +318,9 @@ found them as the reports said:
    answer is not a decision" (`:4782-4783`).
 10. If the card is not answered yet, three things happen
     (`index.ts:6566-6580`):
-    - the activity becomes `waiting-on-you`.
+    - the activity becomes `waiting-on-you`. In a room turn, since
+      v0.1.190 only for that room thread (`server/index.ts:6561` at
+      `54a74441f`) (changed in v0.1.190).
     - A chip "Waiting on your answer in @X" goes to the conversation that
       handed the work on.
     - A notification of kind `question` goes out.
@@ -294,7 +364,8 @@ Details that matter for the port:
   `:1094-1098`).
 - **Pi** asks each question as a separate card, one after the other
   (`pi-mcp-extension.ts:553-566`). Its own schema has no `multiSelect`
-  (`:533-547`).
+  (`:533-547`). At `54a74441f` the loop is at `:581-592` and the schema at
+  `:555-569` (changed in v0.1.190: the lines moved).
 - **Chat** handles `ask_user` before the permission gate. The comment says
   "Full would auto-run an unanswered ask, Ask would show Allow/Deny"
   (`openai-chat.ts:813`). A null answer becomes the tool text "The person
@@ -620,7 +691,7 @@ and 2-4 options, and these leave room for an engine that allows more.
   `questions` 1 to 6, each with `question`, `header`, `multiSelect`,
   `options` (at most 12, `{label, description}`). No `custom`.
 - Pi: its own schema with `questions[]` and no `multiSelect`
-  (`pi-mcp-extension.ts:533-547`).
+  (`pi-mcp-extension.ts:533-547`; `:555-569` at `54a74441f`).
 
 ### 4.2 The card
 
@@ -926,7 +997,8 @@ Where the reference breaks our rules in `AGENTS.md`:
     "waits however long they take" (`docs/team-cloud.md:949`). The code
     closes handed-on work after 72 hours. Two comments are stale:
     `src/lib/card-answer.ts:1` and `server/drivers/openai-chat.test.ts:516`
-    still talk of a question timeout.
+    still talk of a question timeout. The comment of the test is at `:545`
+    at `54a74441f`, with the same words.
     - Why: the same problem as P121.
 
 ### The problems of `changelog.md` that the reference has here

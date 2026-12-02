@@ -21,6 +21,15 @@ and the decision types) and `bot-desktop` (the card and the composer).
   release. The newest release is v0.1.186. The citations in that section,
   and each citation with "at `238f2c67e`", are at `238f2c67e`. A statement
   that this update corrected has the note "(changed in v0.1.187)".
+- **Update of 2026-12-01:** this file is correct for the changes in the
+  section "Changes up to `54a74441f` (v0.1.190)" at commit `54a74441f`
+  (the tag v0.1.190). The citations in that section, and each citation
+  with "at `54a74441f`", are at `54a74441f`. A statement that this update
+  corrected has the note "(changed in v0.1.190)". The range
+  `238f2c67e..fa1a92378` had no worktree for this file in batch 16. This
+  update checked it: no goal file changed there (`git diff --stat`), and
+  its one goal fact, the lead of a goal with `@all` or a department tag,
+  is item 1 of the new section.
 - **Method:** eight readers read eight groups of files, each completely or
   in recorded ranges. The lead then read the key code again (section 2.9).
 - **Names:** "the reference project" is the other project. Paths are
@@ -259,6 +268,128 @@ conversation with a summary. The next turn starts a new engine session.
    `server/check-backs.e2e.test.ts` cover a check-back. No goal test covers
    a compaction during a goal.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+One reader read the goal commits of `fa1a92378..54a74441f` and the
+leftover of batch 16. The lead checked the key lines again. Paths are in
+the reference project, and the lines are at `54a74441f`. Each commit here
+is first in the tag v0.1.190. v0.1.188 and v0.1.189 have no tag. Each item
+gives the net change.
+
+1. **The lead of a room goal with `@all`, `@everyone` or a department
+   tag.** The lead is the requested lead, else the first entry of
+   `roomResponders(text, goalMembers, { kind: "mentions" }, …)`, else
+   `selectGroupGoalCoordinator` (`server/index.ts:10666-10669`).
+   `roomResponders` gives every available member for `@everyone` or `@all`
+   (`server/store.ts:224`). Else it gives the bots named by their names,
+   then the members of each tagged department in member order
+   (`server/store.ts:225-227`; `shared/department-mention.ts:29-45`). So:
+   1. With `@everyone` or `@all`, the lead is the first goal member in room
+      order. The room's default lead and the first Chief of Staff are
+      skipped (`server/group-goal-run.ts:179-190`).
+   2. With a department tag and no bot named by its name, the lead is the
+      first member of the first tagged department.
+   3. A bot named by its name comes first, also when the department tag
+      comes first in the line.
+   4. No test covers a goal that starts with one of these tags.
+
+   `@everyone` already did this at `238f2c67e`
+   (`server/store.ts:224-233` at `238f2c67e`), so the old item 3 of
+   section 3.3 was not complete before. `@all` came with `24fe68460`, and
+   the department tag with `158da34ee`. Both commits are in
+   `238f2c67e..fa1a92378`. Their first tag is v0.1.190. Section: 3.3.
+   Problems of `changelog.md` section 5: none by name. It is a rule of who
+   leads.
+2. **A goal list for each thread.** New route
+   `GET /api/threads/:threadId/goals` (`server/routes/threads.ts:154-167`):
+   1. It sets `cache-control: private, no-store` (`:157`). It gives 404 "no
+      such conversation" before any read, when the viewer cannot see the
+      thread or the thread is not a bot thread or a room thread
+      (`:158-160`). A test shows 404 for another member and for a team
+      admin on a private conversation
+      (`server/routes/threads-page-leaf.test.ts:208-226`).
+   2. `limit`: 50 by default, 400 "limit must be a positive whole number"
+      for 0 or a value that is not a whole number, at most 200
+      (`server/routes/threads.ts:162-163`; `server/host/message-pages.ts:5`,
+      `:11-16`). `before`: the id of a goal card of this thread, else 404
+      "no such goal" (`server/routes/threads.ts:164-165`).
+   3. The answer is `{ messages, nextBefore }`. The order is the newest
+      `goalRun.startedAt` (or `at`) first (`server/message-db-goals.ts:4-6`,
+      `:12-26`).
+   4. A new partial index `messages_thread_goals` on the thread and the
+      start time of a `goal.run` row serves it. The query forces it with
+      `INDEXED BY`. The old index `messages_goal_run` moved to the same
+      file (`server/message-db-goals.ts:5`, `:8-10`). A test reads the
+      goals of a thread with 2,400 other rows and never reads the
+      transcript (`server/routes/threads-page-leaf.test.ts:172-206`).
+   5. The route of a bot that lives in the person's Cloud goes to that
+      place, as `/messages` does (`server/places/place-proxy.ts:68`).
+
+   Commit: `05540c4eb`. Sections: 4.1, 5.2. Problem of section 5: "A secret
+   or an access right in the wrong place" is not added: the route checks
+   the viewer before it reads.
+3. **The goal bar and the "Goals" panel.** In Advanced mode only, the
+   header of a one-to-one chat and of a room shows a goal bar
+   (`src/components/ChatView.tsx:1047`; `src/components/GroupView.tsx:495`):
+   1. It reads the goals of the loaded transcript. When the transcript has
+      more history, it reads `goals?limit=1` at once, and every page when
+      the panel is open (`src/components/ThreadGoals.tsx:44-102`). It keeps
+      the live `message` and `message.patch` frames of goal cards of the
+      thread by id (`:53-57`, `:90-95`).
+   2. It pins the newest goal: the status icon, the goal, "<status> ·
+      <turns>" in an `aria-live="polite"` line, and the detail
+      (`PinnedGoalSummary`, `src/components/GoalRunCard.tsx:77-87`). The
+      card and the bar share one display function (`goalRunDisplay`,
+      `:66-75`). The spinner stops under reduced motion (`:50`).
+   3. A goal that is not `working` can be dismissed. The dismissed ids are
+      in `localStorage` under `omb.dismissedGoals:[viewer, threadId]`, so
+      they are kept for each viewer, thread and device
+      (`src/components/ThreadGoals.tsx:119`, `:126-137`). The messages do
+      not change.
+   4. The panel lists each goal with its status, turns, start and end, a
+      "Jump to message" button and a dismiss button. An error gives
+      "Couldn't load earlier goals." with Try again.
+   5. A jump loads older pages until the goal message is loaded, up to two
+      passes, then focuses it (`:139-170`; `src/lib/focus-message.ts:10-35`).
+      In a one-to-one chat, a goal on another version of the chat switches
+      the version for a viewer who may write: the window calls
+      `POST /api/bots/:id/active-branch` (`src/components/ThreadGoals.tsx:158-166`).
+      That route saves the active leaf of the thread on the server and sets
+      `rewound: true` on the thread (`server/routes/bot-messages.ts:621-623`;
+      `server/store.ts:1216-1224`). The next turn of the bot then does not
+      resume its engine session, and it works from that version
+      (`server/resume-plan.ts:22`, `:35`; `server/index.ts:7698-7699`,
+      `:8344`). The window asks nothing first. A viewer who may only read sees the
+      card in the panel with "This goal message is from another version
+      of the conversation." (`src/components/ThreadGoals.tsx:159`, `:247`).
+   6. The bar draws nothing until a goal is known. A failed read with no
+      goal shows nothing (`:173`).
+   7. 15 new texts `chat.goals.*` (`src/locales/en.json:2965-2979`).
+
+   Commits: `05540c4eb`, `c8c4fd3e9`, and one hunk of `556b87855` (the
+   Advanced gate of the one-to-one chat). Sections: 5.1, 5.2, 5.3, 5.4, 7.
+   Problem of section 5: the jump loop now also stops when a page does not
+   move the cursor, and it can be aborted (`src/lib/focus-message.ts:26-35`).
+   This guards "A turn or a wait that does not end" in the window. Section
+   6, row "The UI mode": one more view that only Advanced mode has.
+4. **A room goal step and the thread limit.** One bot can now run room
+   turns in several room threads at once, up to its thread limit
+   (`server/index.ts:4150-4153`). The wait of a room goal step and its
+   texts did not change. "Busy here is a lost claim race, so retry
+   in-step" (`server/index.ts:10508`) now also covers a bot whose other
+   room threads fill its limit. Commits: `8c0b3a33d`, `97b8a29b3`. Section:
+   3.8.
+5. **Line numbers and sizes that moved.** No goal rule changed.
+   - `src/components/GoalRunCard.tsx` has 146 lines. The card is
+     `:89-137`.
+   - `src/components/RichMessageRow.tsx` has 77 lines. The `GoalRunRow`
+     branch is at `:35-36`.
+   - `server/host/peer-limit-resend.ts` has 229 lines. The `goalRunId`
+     check is at `:106` (commit `e496e74cf`).
+   - `server/spend-cap-api.test.ts` has 308 lines.
+     `apps/docs/content/docs/features/automation.mdx` has 139 lines. Its
+     goal sentences did not change.
+
 ## 2. Files read completely
 
 ### 2.1 The loop and the wire types (reader goal-run-core)
@@ -463,7 +594,16 @@ The reader also read the commit messages and `git show --stat` of
       text @mentions, else `selectGroupGoalCoordinator` (`:10681-10684`).
       That function uses the room's default responder if it is active, then
       the first Chief of Staff, then the first active member
-      (`server/group-goal-run.ts:171-183`).
+      (`server/group-goal-run.ts:171-183`). Correction (changed in
+      v0.1.190): "the first goal member that the text @mentions" is not
+      complete. With `@everyone` or `@all`, the lead is the first goal
+      member in room order, and the default responder and the Chief of
+      Staff are skipped. With a department tag and no bot named by its
+      name, the lead is the first member of that department. A bot named
+      by its name comes first in any position (`server/index.ts:10666-10669`;
+      `server/store.ts:224-227`; `server/group-goal-run.ts:179-190` at
+      `54a74441f`). `@everyone` did this before v0.1.190 too. See the
+      section "Changes up to `54a74441f`", item 1.
    4. In goal mode, page picks and automatic routing are off
       (`:10606-10607`, `:10674`, `:10693`).
    5. It posts the card at once, before the room queue runs
@@ -697,7 +837,9 @@ escaped tag ended the run `blocked`.
    to `turnCount` (`:10493-10524`, `onClaimed` at `:10510-10519`, at
    `238f2c67e`) (changed in v0.1.187).
 5. "Busy here is a lost claim race, so retry in-step" (`:10525-10526` at
-   `238f2c67e`). The loop goes back to step 1. `waitForGroupMemberBot`
+   `238f2c67e`, `:10508` at `54a74441f`). Since v0.1.190 "busy" here also
+   means that the other room threads of the bot fill its thread limit
+   (`server/index.ts:4150-4153` at `54a74441f`). The loop goes back to step 1. `waitForGroupMemberBot`
    claims the member at once when it is free (`:4170-4171` at `238f2c67e`).
    When the member is busy again, a new wait starts with a new 30-minute
    timer (`:4187` at `238f2c67e`). `runGroupMemberTurn` gives `busy` when
@@ -718,7 +860,7 @@ escaped tag ended the run `blocked`.
 2. The runtime never parks a goal step on a person's card. The goal loop
    decides (`server/index.ts:1957-1966`).
 3. A goal step does not go to the backup engine of the peer resend module
-   (`server/host/peer-limit-resend.ts:101`). It also gets no computer
+   (`server/host/peer-limit-resend.ts:101`, `:106` at `54a74441f`). It also gets no computer
    selection (`server/index.ts:7645`).
 4. When the automatic engine fallback runs for a goal step, the first root
    ends, and the backup begins a new root (`server/index.ts:8456-8461`).
@@ -878,7 +1020,10 @@ The card is the field `goalRun` of a message with `kind: "goal.run"`
 in the SQLite table `messages(thread_id, id, at, role, kind, text, json)`
 (`server/message-db.ts:52-61`). A partial index helps the start-up scan:
 `messages_goal_run ON messages(at) WHERE kind = 'goal.run'` (`:71-72`).
-There is no goal table.
+There is no goal table. Since v0.1.190 the index is in
+`server/message-db-goals.ts:10`, and a second partial index
+`messages_thread_goals` serves the goal list of a thread (`:9`, at
+`54a74441f`).
 
 A person's line that started a goal has `channelMode: "goal"`
 (`packages/phone-protocol/src/wire.ts:552-553`).
@@ -972,7 +1117,9 @@ that path (`server/group-goal-wait-cap.e2e.test.ts:209-210`).
 
 ### 5.1 The card: `GoalRunCard`
 
-`src/components/GoalRunCard.tsx:59-110`:
+`src/components/GoalRunCard.tsx:59-110` (`:89-137` at `54a74441f`; in
+v0.1.190 items 2, 5 and 6 are in `goalRunDisplay`, `:66-75`, which the
+goal bar shares):
 
 1. With no `goalRun` payload, the card shows the message text, cut to 280
    characters (`:60-68`).
@@ -998,7 +1145,8 @@ that path (`server/group-goal-wait-cap.e2e.test.ts:209-210`).
 ### 5.2 Where the card shows
 
 - In a one-on-one chat, `RichMessageRow` gives each `goal.run` row to
-  `GoalRunRow`, which has Stop (`src/components/RichMessageRow.tsx:32-33`).
+  `GoalRunRow`, which has Stop (`src/components/RichMessageRow.tsx:32-33`,
+  `:35-36` at `54a74441f`).
 - In a room, `GroupView` shows `<GoalRunCard message={m} />` with no Stop
   (`src/components/GroupView.tsx:264-267`). The Stop of the room composer
   sends `interruptGroup` with the thread (`src/components/Composer.tsx:445-447`
@@ -1011,6 +1159,12 @@ that path (`server/group-goal-wait-cap.e2e.test.ts:209-210`).
   English detail, not the text code.
 - While a card is the newest row, the chat offers no suggested reply
   (`shared/suggested-reply.ts:30-34`, `:59`).
+- In Advanced mode, a goal bar under the header of a one-to-one chat or a
+  room pins the newest goal, and a "Goals" panel lists every goal of the
+  thread, with a dismiss and a jump to the card (changed in v0.1.190;
+  `src/components/ThreadGoals.tsx`; `src/components/ChatView.tsx:1047`;
+  `src/components/GroupView.tsx:495` at `54a74441f`). Simple mode has only
+  the card in the transcript.
 
 ### 5.3 Live changes
 
@@ -1019,7 +1173,11 @@ that path (`server/group-goal-wait-cap.e2e.test.ts:209-210`).
    (`src/state/store.tsx:3055-3057`, `:1285`, `:1301`).
 2. A patch for a row that is not loaded, or for a room task that is not
    open, is dropped. The row is correct again only after the transcript
-   loads again (`:1279`, `:1285`, `:1301`).
+   loads again (`:1279`, `:1285`, `:1301`). Since v0.1.190 the goal bar
+   keeps such a patch for the open thread by id when the transcript has
+   more history (`src/components/ThreadGoals.tsx:53-57`, `:90-95` at
+   `54a74441f`). Whether the transcript row still drops it was not checked
+   (section 9).
 3. The card has no timer. It says `working` until a patch comes.
 
 ### 5.4 Texts
@@ -1037,6 +1195,11 @@ that path (`server/group-goal-wait-cap.e2e.test.ts:209-210`).
 
 All are in `src/locales/en.json:457-472`, `:10112`, `:10143-10154`. No text
 of the goal UI is about cost or a budget.
+
+Since v0.1.190 the goal bar and the panel have 15 texts `chat.goals.*`,
+for example "No goals in this conversation.", "Couldn't load earlier
+goals." and "This goal message is from another version of the
+conversation." (`src/locales/en.json:2965-2979` at `54a74441f`).
 
 ## 6. The tests
 
@@ -1094,6 +1257,7 @@ We have no goal code. The crates have only the first types of step 2
 | `packages/phone-protocol/src/group-goal-run.ts` | `bot-protocol`, a `goal` module | our status can be a Rust enum with one type for the decision and one for the end (P539) |
 | `server/routes/bot-messages.ts:245-258`, `server/routes/channels.ts:416-443` | no HTTP (D10). A command of the desktop core | the same checks go into the core |
 | `src/components/GoalRunCard.tsx`, `src/lib/composer-commands.ts` | `bot-desktop` | none yet |
+| `src/components/ThreadGoals.tsx`, `GET /api/threads/:threadId/goals` (changed in v0.1.190) | `bot-desktop`, `bot-core` | none yet |
 | `server/routines.ts:1335-1366` (`finishGoalRun`) | `bot-core` routines (step 15) | the reference saves the routine run later, not with the card (P541) |
 | `server/store.ts:892-933` (start-up repair) | `bot-core` start-up | the reference fails each goal at a restart (P535) |
 

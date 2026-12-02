@@ -12,6 +12,10 @@ or a choice, and its text leaves this file. A path that starts with
 - **Steps:** none yet. The rows are in the group "no". P829 and P830 follow
   rules that already apply to step 6 and to `AGENTS.md`. P826 extends P429,
   and P835 adds facts to P411.
+- **Update of 2026-12-01:** the research file has the section "Changes up
+  to `54a74441f` (v0.1.190)". A proposal that the changes touch has a
+  "Note (v0.1.190)" line, with lines at `54a74441f`. The new proposal is
+  P1157. The main session gives it its P-number.
 - **State:** all open. Decide P827 (the export contract as a type) and P826
   (one import rule) first.
 - **The main finding:** the reference keeps the export contract in comments
@@ -49,6 +53,15 @@ This extends P429 from skills to all items and to the level.
   `packages/phone-protocol/src/approval-mode.ts:76`;
   `docs/superpowers/plans/2026-08-31-00-control-plane-roadmap.md:51-53`;
   record section 3.14.
+- **Note (v0.1.190):** the skill template route is at
+  `server/routes/bot-skills.ts:54-57` (at `54a74441f`). A new path, the
+  skill folder from this computer, arrives off, but only because
+  `installSkill` has the default `enabled: false`
+  (`server/routes/bot-skills.ts:98`; `server/skills.ts:546`). Each path
+  still decides the start state on its own. So our rule gets one input
+  value, for example `Trust`, that each import path must give, and one
+  test with a table of every import path and its start state. The record
+  of section 3.14 is that table. See P1157.
 
 ### P827 (decision, at the first export, `bot-protocol` module `package`). The export contract is a type
 
@@ -84,6 +97,11 @@ dropped field to the person.
   import shows them, and a person confirms each one. Recommendation: a.
 - Note: record section 8 says the team backup itself should stay out of the
   plan (the full workspace backup covers the move between own computers).
+- **Note (v0.1.190):** a backup now keeps the title mode of each
+  conversation (`titleMode`, `shared/team-backup.ts:50`;
+  `server/team-backup.ts:63`, `:208`, `:251` at `54a74441f`). It is not an
+  access field, so this proposal does not change. If we build a backup, it
+  keeps the title mode, so a title that the person wrote stays manual.
 
 ### P829 (follows AGENTS.md, `bot-core` module `import`). An import is one transaction
 
@@ -176,6 +194,44 @@ asks "You added this file on <date>. Add another copy?".
   (`src/lib/bot-duplicate.ts:31`).
 - A team User sends `{}`, so the copy takes the template's restrictions,
   not the source's (`:17`).
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The update read `fa1a92378..54a74441f`. The research file has the facts in
+its section "Changes up to `54a74441f` (v0.1.190)". Each line of the
+reference here is at `54a74441f`. The main session gives the P-number.
+
+### P1157 (plan, with P826 and P429, `bot-desktop` and `bot-core` module `import`). A skill folder from this computer: the window sends the contents, and the skill arrives off
+
+Follow the reference. The desktop shell reads the folder that the person
+picks and sends its files as contents, `{files: [{path, base64,
+executable}]}`. The server never reads a path that the window gives. It
+checks the encoding, the limits (200 files, 16 MiB, 2 MiB for each file, a
+depth of 8) and each path, skips and reports a path that leaves the
+folder, keeps binary side files and scripts, and gives a scan warning for a
+script. The skill arrives off.
+
+- Source: `server/routes/bot-skills.ts:20-28`, `:84-102`;
+  `electron/skill-folder-plan.mjs:2`; `electron/folder-pickers.mjs:18`;
+  `shared/skill-import.ts:58-65`;
+  `src/components/bot-settings/SkillsSection.tsx:331`; tests
+  `server/routes/bot-skills.test.ts:144-187`; commits `8675e2cf7`,
+  `3f1d7f2ce`.
+- **Problem in the reference:** the folder path arrives off only because
+  `installSkill` has the default `enabled: false` (`server/skills.ts:546`).
+  In the same file the skill template route turns a skill on at once
+  (`server/routes/bot-skills.ts:54-57`). Nothing ties a new path to the
+  rule. The release problem: "A secret or an access right in the wrong
+  place". The new path keeps the rule, so this is partly a judgment call.
+- Better than the reference: the start state comes from the `Trust` input
+  of the note on P826, not from the default of `installSkill`. The picker
+  problems are a typed enum that the window words in the language of the
+  person, as in the reference.
+- Why: a request that carries a path would let any client of the server
+  read a folder of the computer. The reference refuses it (test
+  `server/routes/bot-skills.test.ts:176-187`). The release problem: "A
+  secret or an access right in the wrong place". This follows the
+  reference.
 
 ## Corrections to earlier files (not proposals)
 

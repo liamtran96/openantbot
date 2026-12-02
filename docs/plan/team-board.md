@@ -375,3 +375,66 @@ have no step").
 - **Cites that moved.** `server/routes/board-tools.ts` moves by +1 after
   line 222 and by +2 after line 228. For example the labels call of P491
   (`:224` at `140172d88`, `:226` at `238f2c67e`) is `:227`.
+
+## New proposals from v0.1.190 (P1163 and P1164)
+
+The update read the reference from `fa1a92378` to `54a74441f` (2026-12-01,
+the tag v0.1.190). No file of the board changed. The research file has the
+section "Changes up to `54a74441f` (v0.1.190)". Each line of the reference
+here is at `54a74441f`. The labels P1163 and P1164 are temporary. The main
+session gives the P-numbers.
+
+- **P1163 (plan, the gap of the board, no step yet, with P1135 of
+  `threads.md`). An active item counts as one running thread of its bot.**
+  The board and the rooms read one table of running work. A bot is free
+  for an item when it holds no active item and its running threads are
+  under its thread limit. A `working` item counts as one of those threads,
+  so a room cannot take the last place of a bot that works on an item.
+  - **Problem in the reference:** the rooms and the board use two rules
+    for one bot. A room turn waits only for the same room thread, a busy
+    one-to-one chat or a full thread limit
+    (`roomTurnBlocked`, `server/index.ts:4151-4153`). The board needs a bot
+    with no busy thread and no room turn in any room (`botFree`,
+    `server/index.ts:11353`), and an item does not count against the room
+    limit. So a bot that holds a `working` item can start room turns in
+    other threads at the same time, and an item waits for a bot that a
+    room can still use. The release problem: "Busy" and races between bots
+    ("not whole-bot busy", v0.1.81; the main conversation "never waits
+    behind the bot's other threads", v0.1.180).
+  - Ours: one function `free_for(bot, kind)` in `bot-core` over the
+    running-turn table of P184. The board and the room scheduler call it.
+  - Source: `server/index.ts:4151-4153`, `:4422-4433`, `:11353`;
+    `server/store.ts:1625`; `server/board/dispatcher.ts:67-68`.
+- **P1164 (plan, the gap of the board, with point 14 of section 8 of the
+  research file). The golden test of the tool list keeps the size of each
+  tool.** The golden file records the bytes of each tool, and the budget
+  test sums them. A longer description changes one number, and the diff
+  names the tool that grew.
+  - **Problem in the reference:** the budget test keeps one measured
+    total for each profile, with a band of 2%
+    (`server/drivers/agents-bridge-wire.test.ts:84-125`). One longer
+    description (`publish_page`, 42 bytes) changed each profile of both
+    goldens and about 30 numbers of the test
+    (`server/drivers/agents-catalog-goldens/profiles.json:1195-1196`,
+    `:1908-1909`; `bf04fad26`). The goldens show only totals and a hash, so
+    a reviewer cannot see which tool grew. The release problem: "The size
+    of the tool list of one turn" (v0.1.101, v0.1.120, v0.1.182,
+    v0.1.184).
+  - Ours: a test in `bot-engine` writes `tool name → bytes` for each
+    profile. The board part (2,040 bytes at `54a74441f`) is then the sum
+    of the three board tools, not a difference of two totals.
+  - Source: `server/drivers/agents-bridge-wire.test.ts:84-125`;
+    `server/drivers/agents-catalog-goldens/profiles.json:1195-1196`,
+    `:1601-1602`, `:1908-1909`, `:1983-1984`.
+
+## New facts from v0.1.190 for proposals that exist
+
+- **The golden sizes.** Each profile is 42 bytes larger at `54a74441f`
+  (`publish_page`). A proposal that cites 74,993 or 59,478 bytes now reads
+  75,035 and 59,520. The board part is still 2,040 bytes.
+- **The switch.** Settings → Features has five rows at `54a74441f`, and
+  still no Board row (`src/components/settings/pages/FeaturesPage.tsx:54-58`).
+  A proposal about the removed `features.teamBoard` switch does not change.
+- **Cites that moved.** `server/index.ts:11363` (`botFree`) → `:11353`.
+  `activeGroupTurnForBot` is at `:4433`, on `groupTurnsForBot`
+  (`:4422-4431`).
