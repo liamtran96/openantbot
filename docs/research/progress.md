@@ -1241,4 +1241,5 @@ session gave the P-numbers.
     section 6: the "tools left out" work (reverted by `5e834000d`), the
     WebSocket feed as the only transport (`087b3a950` to `ac8d1760c`) and
     the Codex notice on Windows (`9a8edf9b2`, removed by `19250eabb`).
+- The worktrees are removed and the branches are kept.
 - The catch-up of the 33 older research files still waits for the author.
