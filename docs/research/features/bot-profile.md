@@ -19,8 +19,15 @@ No step of [`../../plan/README.md`](../../plan/README.md) has this feature.
 Section 7 proposes a new step after step 16, "The bot profile", in four
 pull-request groups. The main session gives the step its number. The `/setup` part and the presets come after it.
 
-- **Reference commit:** `83d18e3af`. Each line number in this file is at
-  that commit. The earlier file
+- **Reference commit:** two commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement that is marked "(changed in
+    v0.1.190)" or "at `54a74441f`". The update read only the commits from
+    `fa1a92378` to `54a74441f`. The commits from `83d18e3af` to
+    `fa1a92378` are not read yet: they belong to the catch-up batch.
+  - `83d18e3af`: all the other parts. Each other line number is at
+    that commit.
+- **Earlier file:** the earlier file
   [`chat-widgets-and-proposals.md`](chat-widgets-and-proposals.md) read
   `96ff84455`. Some of its `server/index.ts` lines moved: `undoAppliedChange`
   is now at `server/index.ts:9276`, not `:9283`.
@@ -127,6 +134,95 @@ The special terms:
   three tabs. Advanced mode shows a dialog with 15 sections
   (`src/components/BotSettingsDialog.tsx:182-190`).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `83d18e3af`, which is older than `238f2c67e`. The
+commits from `83d18e3af` to `fa1a92378` are not read yet. They belong to
+the catch-up batch. The files that this section cites have the same line
+counts at `83d18e3af` and at `fa1a92378`: `SoulField.tsx`, `DetailsTab.tsx`,
+`server/bot-profile.ts`, `pages.tsx`, `SettingsPage.tsx` and
+`BotSettingsDialog.simple.test.ts`.
+
+This update read the commits from `fa1a92378` to `54a74441f`. `54a74441f`
+is the tag v0.1.190, and the release came on 2026-12-01. The update ran on
+2026-12-01. Two readers read the commits of the range that touch this
+feature, and the main session checked the key lines against the code. Each
+line number in this section is at `54a74441f`. The section gives the net
+change of the range.
+
+1. **A large editor for the standing instructions** (`a241b4022`,
+   `8eaea76e2`, `bff1358c8`, `3c8578cd4`). The release note lists "a large
+   editor for a bot's standing instructions" under Advanced mode.
+   - In Advanced mode the label row of the soul field has a button "Open
+     large" (`src/components/SoulField.tsx:32`, `:109-113`;
+     `src/locales/en.json:8014`). In Simple mode the button and the editor
+     do not show (`:109`, `:140`).
+   - The button opens a modal dialog in a `Layer`, with `role="dialog"` and
+     `aria-modal="true"` (`:140-149`, `:156-185`). The dialog is up to
+     760 px high and `max-w-3xl` wide (`:174`). Its title is the label of
+     the field (`:73`, `:176`).
+   - The small and the large text box share one draft and one `change`
+     function (`:28`, `:51-55`, `:74-85`). So an edit in the large view is
+     the same edit as in the field. An edit over the limit is not saved,
+     and the byte count says "not saved" (`:49-55`, `:86-90`; test
+     `src/components/SoulField.large.dom.test.ts:80-89`).
+   - Focus goes to the large text box when the dialog opens (`:165`).
+     Escape closes only the large dialog (`:164`). Done closes it (`:180`).
+     A mouse press on the scrim closes it (`:167`).
+   - The large text box uses monospace, or the Simple font when the field
+     gets `simple` (`:144`). The bot panel passes `simple`
+     (`src/components/bot-panel/SettingsPage.tsx:112-118`).
+   - The over-limit ring and count use the `danger` token, not `red-500`
+     (`:78`, `:87`).
+   - Callers: the Soul section of the dialog
+     (`src/components/bot-settings/SoulSection.tsx:15`) and the bot panel
+     (`SettingsPage.tsx:112`).
+   - Tests: `src/components/SoulField.large.dom.test.ts:49-91`, three
+     cases. The test sets `useAdvancedMode` to `true` (`:11`).
+   - The drift box (`SOUL.md` changed on disk) shows only above the small
+     field (`:116-132`). The large dialog covers the page and has no such
+     box. This is read from the code. It was not run.
+   - Section 5 problems: none fixed. The button adds one more control that
+     only Advanced mode shows, which is near "A feature added, then
+     removed or reversed" (the UI mode).
+2. **The Reasoning row of the Details tab changes only the thread**
+   (`26032f807`). The release note says: "**Picking a model in a thread
+   changes only that thread.**" The row no longer sets the default of the
+   bot for an owner or an admin
+   (`src/components/bot-panel/DetailsTab.tsx:72-78`). Item 4 of section
+   5.4 is wrong now. The full change of the picker is in
+   [`bot-settings-ui.md`](bot-settings-ui.md), the section "Changes up to
+   `54a74441f`".
+3. **The profile patch has a new field `voicePlaybackRate`**
+   (`133797902`). The release note says: "**Choose a playback speed**
+   (0.75× to 2×)". The field is in `BOT_PROFILE_PATCH_FIELDS` and in the
+   schema (`server/bot-profile.ts:39`, `:84`). A `null` clears it (`:152`).
+   The lines of `parseBotProfilePatch` moved (item 6).
+4. **Border features of this range.** "**Import a skill from a folder** on
+   this computer." (`8675e2cf7`) belongs to [`skills.md`](skills.md). The
+   help line of "Generate with AI" when no image provider is usable
+   (`a1da4f24f`, `src/components/AvatarImageGenerator.tsx:46-53`) belongs
+   to [`avatars.md`](avatars.md). The prompt index of skills now lists up
+   to 100 skills in 32,000 bytes (`server/skills.ts:42-43`). The cap of 30
+   skills for a preset does not change (`shared/package-format.ts`).
+   `propose_profile` has no net change
+   (`server/drivers/agents-catalog-goldens/full.tools-list.json:2218`).
+5. **Line counts at `54a74441f`.** `src/components/SoulField.tsx` has 185
+   lines (124 before). `src/components/bot-panel/DetailsTab.tsx` has 95
+   (106). `server/bot-profile.ts` has 154 (149).
+   `src/components/bot-panel/pages.tsx` has 458 (474).
+   `src/components/BotSettingsDialog.simple.test.ts` has 1,618 (1,609).
+6. **Lines that moved.** The older sections give these lines at
+   `54a74441f` where they cite them:
+   - `src/components/SoulField.tsx:38` is `:45`. `:44-48` is `:51-55`.
+     `:106` is `:78`, and `:118-119` is `:87-88`. `:84-99` is `:116-131`.
+   - `server/bot-profile.ts:42-149` is `:44-154`. `:115-123` is
+     `:124-127`. `:145-147` is `:149-151`.
+   - `BotSettingsDialog.simple.test.ts:826-833` is `:809-816`.
+
+Section 5 problems of the range, in short: none fixed or added for the
+profile. Item 1 adds one more control that only Advanced mode shows.
+
 ## 2. Files read completely
 
 ### 2.1 By group
@@ -156,7 +252,7 @@ with `git show`: `c433a60ae`, `5d69ece95`, `50362a940`, `b09fcb083`,
 
 | File | Lines |
 |---|---|
-| `server/bot-profile.ts` | 149 |
+| `server/bot-profile.ts` | 149 (154 at `54a74441f`, the diff of the range) |
 | `server/bot-profile.test.ts` | 200 |
 | `shared/bot-profile.ts` | 23 |
 | `server/profile-versions.ts` | 174 |
@@ -236,7 +332,7 @@ Ranges: `src/state/store.tsx` 1722-1732, 2490-2560.
 | `src/components/BotSettingsDialog.caption.test.ts` | 47 |
 | `src/components/BotSettingsDialog.escape.test.ts` | 73 |
 | `src/components/BotSettingsDialog.library.test.ts` | 48 |
-| `src/components/BotSettingsDialog.simple.test.ts` | 1,609 (in four ranges) |
+| `src/components/BotSettingsDialog.simple.test.ts` | 1,609 (in four ranges; 1,618 at `54a74441f`) |
 | `src/components/bot-settings/sections.ts` | 77 |
 | `src/components/bot-settings/sections.test.ts` | 51 |
 | `src/components/bot-settings/BotEditorContext.tsx` | 11 |
@@ -265,7 +361,7 @@ Ranges: `src/state/store.tsx` 470-491, 1365-1395, 1526-1560, 2805-2880.
 
 | File | Lines |
 |---|---|
-| `src/components/SoulField.tsx` | 124 |
+| `src/components/SoulField.tsx` | 124 (185 at `54a74441f`, read completely) |
 | `src/components/bot-panel/SoulChanges.tsx` | 39 |
 | `src/components/bot-panel/SoulChanges.dom.test.ts` | 66 |
 | `src/components/bot-panel/SettingsPage.tsx` | 288 |
@@ -273,8 +369,8 @@ Ranges: `src/state/store.tsx` 470-491, 1365-1395, 1526-1560, 2805-2880.
 | `src/components/bot-panel/PanelShell.dom.test.ts` | 442 |
 | `src/components/bot-panel/page-registry.ts` | 94 |
 | `src/components/bot-panel/page-registry.test.ts` | 54 |
-| `src/components/bot-panel/pages.tsx` | 474 |
-| `src/components/bot-panel/DetailsTab.tsx` | 106 |
+| `src/components/bot-panel/pages.tsx` | 474 (458 at `54a74441f`) |
+| `src/components/bot-panel/DetailsTab.tsx` | 106 (95 at `54a74441f`) |
 | `src/components/bot-panel/DetailsTab.test.ts` | 40 |
 | `src/components/bot-panel/bot-actions.ts` | 102 |
 | `server/bot-overview.ts` | 312 |
@@ -326,18 +422,22 @@ reports, except where the table says so.
    and the title (`shared/bot-profile.ts:13-23`). A name is quoted on one
    line in prompts, so a new line could add text to the prompt.
 3. One parser, `parseBotProfilePatch`, has two modes
-   (`server/bot-profile.ts:42-149`):
+   (`server/bot-profile.ts:42-149`, `:44-154` at `54a74441f`):
    - Strict, for paired devices and for proposals: an unknown key gives
-     "unsupported profile field: X" (`:115-123`). Tests show that strict
+     "unsupported profile field: X" (`:115-123`, `:124-127` at
+     `54a74441f`). Tests show that strict
      mode refuses `autoApprove`, `approvalMode`, `cwd`, `composio` and
      `chiefOfStaff` (`server/bot-profile.test.ts:6-23`).
    - Lenient, for the PATCH of the desktop: unknown keys are dropped.
-   - `avatarUrl` of `""` or `null` clears the picture (`:145-147`).
+   - `avatarUrl` of `""` or `null` clears the picture (`:145-147`,
+     `:149-151` at `54a74441f`). (Changed in v0.1.190: a `null`
+     `voicePlaybackRate` clears the playback speed in the same way, `:152`.)
 4. The window sets only `maxLength`. The description shows a counter above
    3,000 characters (`src/components/bot-settings/IdentitySection.tsx:104-108`).
    An over-limit soul is not sent. It stays in the text box with a red ring
    and a byte counter (`src/lib/soul.ts:12-14`,
-   `src/components/SoulField.tsx:44-48`, `:106`, `:118-119`).
+   `src/components/SoulField.tsx:44-48`, `:106`, `:118-119`; at
+   `54a74441f` `:51-55`, `:78`, `:87-88`, with the `danger` token).
 
 ### 3.2 A person changes the profile
 
@@ -487,7 +587,7 @@ The desktop has two routes.
      `soulDrift`.
 6. Edge cases:
    - A file over the limit throws in `readSoulDrift`. `SoulField` drops
-     that error (`src/components/SoulField.tsx:38`). The person sees no
+     that error (`src/components/SoulField.tsx:38`, `:45` at `54a74441f`). The person sees no
      drift box and no error. The editor still opens, because `soulDrift`
      is set (`src/components/bot-panel/SettingsPage.tsx:100`).
    - After a power loss, an empty `SOUL.md` shows as drift. "Use the file"
@@ -828,9 +928,12 @@ Routes of this feature:
   random-name buttons (`IdentitySection.tsx:50-57`).
 - **Soul:** `SoulField`, with the byte counter and the drift box (amber,
   with the file text, "Use the file" and "Keep saved")
-  (`src/components/SoulField.tsx:84-99`). A long description can move into
+  (`src/components/SoulField.tsx:84-99`, `:116-131` at `54a74441f`). A long description can move into
   the soul with "Move instructions into SOUL.md"
-  (`BotSettingsDialog.simple.test.ts:826-833`).
+  (`BotSettingsDialog.simple.test.ts:826-833`, `:809-816` at
+  `54a74441f`). (Changed in v0.1.190: in Advanced mode the field also has
+  "Open large", a large editor of the same text. See the section "Changes
+  up to `54a74441f`", item 1.)
 - **Prompt preview:** "Prompt preview · N bytes ≈ M tokens". Each part is a
   `<details>` with its label, its bytes, its full text and the note of the
   server (`PromptPreview.tsx:6-60`). The window does no redaction.
@@ -874,6 +977,8 @@ Routes of this feature:
 4. The Details tab: model and Reasoning for this conversation. A Reasoning
    choice also becomes the default of the bot, for an owner or admin, when
    it does not need the level to go to Ask (`DetailsTab.tsx:56-65`).
+   (Changed in v0.1.190: a Reasoning choice changes only the conversation,
+   `DetailsTab.tsx:72-78` at `54a74441f`.)
 5. The simple panel changed four times: four tabs (`0a46eb449`), two tabs
    (`61fd23221`), three tabs with a gear (`d8ad64820`), then memory, skills
    and folder moved to Details (`dd5496d61`).
@@ -1068,7 +1173,8 @@ author decides (T1).
 10. **Show an over-limit `SOUL.md` as an error.**
     - Why: `readSoulDrift` throws, `SoulField` drops the error, and the
       person sees no drift box and no error
-      (`server/bot-folder.ts:49-51`, `src/components/SoulField.tsx:38`).
+      (`server/bot-folder.ts:49-51`, `src/components/SoulField.tsx:38`,
+      `:45` at `54a74441f`).
 11. **Capability flags, not a driver name.** The panel tests
     `antigravityAgent` (`SettingsPage.tsx:62-63`). Our rule is a capability
     flag such as "the engine runs Auto as Ask".
@@ -1132,3 +1238,18 @@ release note does not name the profile, the soul or the history.
   `src/lib/create-configured-bot.ts` and `src/lib/new-bot.ts` were not read.
 - The organization side of presets is in `enterprise/` and was not read, by
   rule.
+- The update to `54a74441f`: the commits from `83d18e3af` to `fa1a92378`.
+  They belong to the catch-up batch.
+- The update to `54a74441f`: whether the large soul editor hides a drift
+  of `SOUL.md` in a running app. The code shows the drift box only above
+  the small field (`src/components/SoulField.tsx:116-132`, `:140-149`).
+- The update to `54a74441f`: whether the bot panel ever shows in Advanced
+  mode. The panel passes `simple` to the soul field, and "Open large"
+  shows only in Advanced mode (`SettingsPage.tsx:112-118`,
+  `SoulField.tsx:109`).
+- The update to `54a74441f`: whether `133797902` (the playback speed)
+  changes other claims of this file. Only its diff of
+  `server/bot-profile.ts` was read.
+- The update to `54a74441f`: why `91a845e9d` made the catalog goldens
+  without the text for the `"owner"` visibility of `publish_page`
+  (`full.tools-list.json:719`, `:741-747`).

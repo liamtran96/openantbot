@@ -62,6 +62,13 @@ the reference project.
     `:313-315`; `server/app-settings/registry-window.ts:11-14`;
     `server/app-settings/registry-config.ts:154-156`;
     `server/app-settings.e2e.test.ts:141-148`.
+  - **Changed by v0.1.190:** the cites moved. At `54a74441f` they are
+    `server/app-settings/registry.ts:252-266`, `:305-307`, `:323-325`,
+    `server/app-settings/registry-window.ts:15-18`, `:56-61` and
+    `server/app-settings/registry-config.ts:160-162`. A new safe entry,
+    `desktops.browserIdleTimeout`, lets a bot keep each used browser open
+    until the app quits (`registry-config.ts:146-151`). P1085 asks if that
+    value is the person's.
 - **P291 (decision, a note for steps 8 and 10). The Undo record is stored
   with its card in one transaction.** For a key or an address, store a
   reference, not the value.
@@ -202,6 +209,10 @@ The main session gives the P-numbers.
     - c. Follow the reference as it is.
   - Source: `server/app-settings/registry.ts:247-261`;
     `server/app-settings/host.test.ts:519-545`; commit `2c0fccb6b`.
+  - **Changed by v0.1.190:** only the lines moved. At `54a74441f` the guard
+    is `server/app-settings/registry.ts:252-266` (the refusal at `:257`),
+    the `keyFrom` paths are `:305-307` and `:323-325`, and the test is
+    `server/app-settings/host.test.ts:548-574`.
 - **P900 (plan, step 7 and step 12, only if the author rejects P513, which
   has one UI mode with no switch). A
   bot never switches the UI mode to reach a setting.** The bot sets a
@@ -217,6 +228,13 @@ The main session gives the P-numbers.
     `server/app-settings/registry.ts:168`;
     `server/app-settings/registry-window.ts:12-14`, `:24-35`;
     `server/app-settings/host.test.ts:469-517`.
+  - **Changed by v0.1.190:** the last sentence follows a rule that the
+    reference removed. Simple mode no longer refuses the four layout
+    preferences. It saves them, and the card says "(shows in Advanced
+    mode)" (`server/app-settings/registry-window.ts:10-33`,
+    `server/app-settings/host.test.ts:469-546`). The first part of P900
+    (never switch the mode to reach a setting) stays. P1084 gives the
+    options for the last sentence.
 - **P901 (decision, step 12). A bot sets only values that Settings can
   show and change back.** The schema of each setting entry allows only the
   values that the Settings window has a control for.
@@ -238,3 +256,124 @@ The main session gives the P-numbers.
   - Source: `server/app-settings/registry-config.ts:51-59`;
     `server/decider/index.ts:134-136`, `:163`;
     `server/routes/config.ts:208`; commit `24879c660`.
+  - **Changed by v0.1.190:** the decider lines moved to
+    `server/decider/index.ts:136-138` and `:165`. The proposal stays open,
+    and the range adds three new cases:
+    - `appearance.composerOrder` has no row in Settings on purpose. Only a
+      bot can show it or set it back (`server/app-settings/registry.ts:173`,
+      `DESIGN.md:64-67`). The place text names "Settings → Appearance →
+      Chat" (`shared/settings-places.ts:102`). In Simple mode the row of
+      `appearance.usageIndicator` is not there either
+      (`src/components/settings/pages/AppPages.tsx:179`). So the reference
+      now goes the other way on purpose. With option a, these two
+      preferences need a row, or they are not bot settings.
+    - `desktops.browserIdleTimeout` accepts 0 on every host
+      (`server/app-settings/registry-config.ts:148`). On a Cloud home
+      Settings has no Never (`src/components/BrowserSettingsRows.tsx:104`),
+      and the server reads 0 as 3 minutes
+      (`server/browser-lifecycle-cleanup.ts:386`). The card of the bot
+      still says "Keep unused built-in browsers open"
+      (`registry-config.ts:150`). Option a refuses that value on a Cloud
+      home.
+    - The schema of `ai.routing` accepts the new `jobs.turnEffort`, but the
+      `allowed` text does not name it (`registry-config.ts:55-56`,
+      `server/decider/config.ts:68`). P1086 is about that text.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The update read the reference from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01). The main session gives the P-numbers. The labels
+P1084 to P1087 are temporary.
+
+- **P1084 (decision, step 7 and step 12, replaces the last sentence of
+  P900, only if the author rejects P513). A window preference that the
+  current mode does not draw.** Choose what a bot's change of such a
+  preference does.
+  - **Problem in the reference:** the rule changed two times in two
+    releases. v0.1.186 refused the four layout preferences in Simple mode,
+    and v0.1.190 saves them again
+    (`server/app-settings/registry-window.ts:10-33`). Now the person sees
+    no change after the bot says "Done", and one write of the budget is
+    spent. The layout appears later, when the person turns on Advanced
+    mode. Only the card line says "(shows in Advanced mode)"
+    (`registry-window.ts:12`, `server/app-settings/host.test.ts:523-537`).
+    The release problem: "A feature added, then removed or reversed"
+    (v0.1.186, v0.1.190).
+  - What the reference does now: `appearance.showThreads` is saved with no
+    added text, and Simple mode lists the threads under each bot row
+    (`registry-window.ts:22-23`). In Simple mode the window reports that
+    preference as the person's saved choice, so Undo puts Simple mode back
+    as it was (`src/lib/window-prefs.ts:48`,
+    `src/lib/thread-preferences.ts:27-35`). The other three are saved, and
+    the card says where they show. Pinned pages get no added text while
+    the window frame is on (`registry-window.ts:30-33`).
+  - Options:
+    - a. Refuse with a typed refusal, before the write budget (P900 as
+      written, the reference of v0.1.186 to v0.1.189).
+    - b. Follow the reference: save, and say on the card where it shows.
+    - c. Save, say on the card where it shows, and give back the write of
+      the budget.
+  - Recommendation: b. It keeps "Simple mode stays Simple", and the card
+    and Undo tell the person what changed. With P513 (one mode) the
+    question does not exist.
+  - Why: the reference reversed this rule in one release, so the author
+    chooses it once for us.
+  - Source: `server/app-settings/registry-window.ts:10-33`;
+    `server/app-settings/host.test.ts:496-546`; commits `04eeb54b6`,
+    `9ec9245ac`, `c7117aa78`.
+- **P1085 (decision, step 12, with P290). A bot cannot choose "never close"
+  for unused browsers.** A bot can set the idle time from 1 to 60
+  minutes. The value 0 (never) is the person's, in Settings.
+  - **Problem in the reference:** `desktops.browserIdleTimeout` is a safe
+    entry, so a bot can set 0 with one call
+    (`server/app-settings/registry-config.ts:146-151`). On a desktop, 0
+    keeps each used bot browser open until the app quits. The Settings
+    hint says it "keeps using this computer's memory"
+    (`src/locales/en.json:11817`). The release problem: "Memory and the
+    number of processes" (v0.1.190, where Never came).
+  - Options:
+    - a. 0 is refused for a bot with a typed refusal that names the place
+      in Settings. 1 to 60 and null stay safe.
+    - b. Follow the reference: 0 is safe, with Undo.
+  - Why: better than the reference. A process that never stops is the
+    person's choice, as the hint of the reference says. The author can keep
+    the reference.
+  - Source: `server/app-settings/registry-config.ts:146-151`;
+    `server/browser-lifecycle-cleanup.ts:379-387`;
+    `src/components/BrowserSettingsRows.tsx:104`;
+    `server/app-settings/host.test.ts:728`.
+- **P1086 (plan, step 12). The `allowed` text of a setting comes from its
+  type.** The text that tells the bot the allowed values is made from the
+  Rust type of the setting, and a test checks that each field is named.
+  - **Problem in the reference:** the schema of `ai.routing` accepts the
+    new `jobs.turnEffort`, but the `allowed` text names only `roomRouting`
+    and `inboxTriage` (`server/app-settings/registry-config.ts:55-56`,
+    `server/decider/config.ts:68`). The bot is told less than it may do,
+    and the hand-written text falls behind each new field. The release
+    problem: none. This is a judgment call.
+  - Options:
+    - a. Make the text from the type (a derive, or a function over the
+      enum of fields).
+    - b. Follow the reference: hand-written text.
+  - Why: the text and the check cannot differ. The author can keep the
+    reference.
+  - Source: `server/app-settings/registry-config.ts:51-59`; commit
+    `7344b99cd`.
+- **P1087 (plan, step 7 and step 12, later with the window preferences of
+  P292). Two window preferences: usage beside the model, and the order of
+  the message box buttons.** Follows the reference.
+  - What the reference does: `appearance.usageIndicator` is `"bars"` or
+    `"ring"`. `appearance.composerOrder` is a list of `stop`, `context`,
+    `mic`, `call` and `send`, each once. A list that names a button two
+    times gets 400 (`packages/phone-protocol/src/app-settings.ts:50-51`,
+    `server/app-settings/registry.ts:171-175`,
+    `server/app-settings/host.test.ts:508-521`). Both have a place that
+    Simple mode lists, so a bot sets them in either mode. Usage has a row
+    in Advanced mode only (`src/components/settings/pages/AppPages.tsx:179`).
+    The order has no row (`DESIGN.md:64-67`).
+  - What we do: the same two values, as typed preferences of the window,
+    when the window preferences come.
+  - Why: follows the reference. P901 option a conflicts with the order,
+    which has no row. If the author takes P901 option a, the order needs a
+    row in Settings first.
+  - Source: as above; commits `556b87855`, `7bb9e0552`.

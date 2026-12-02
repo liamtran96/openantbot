@@ -25,13 +25,20 @@ It also adds to two other done files:
 - [`engines-and-accounts.md`](engines-and-accounts.md) does not have the
   picker side of a signed-out engine (3.8). It also does not say that the
   rail keeps an absent engine only for the current selection
-  (`src/lib/engine-rail.ts:7-11`).
+  (`src/lib/engine-rail.ts:7-11`, `:12-17` at `54a74441f`).
 
 Memory, skills, routines, permissions, usage and access have their own
 files. For each of them this file gives only the dialog part (the UI, the
 states and the save path) and links the file.
 
-## 1. In short
+- **Reference commit:** two commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement that is marked "(changed in
+    v0.1.190)" or "at `54a74441f`". The update read only the commits from
+    `fa1a92378` to `54a74441f`. The commits from `42f86aefd` to
+    `fa1a92378` are not read yet: they belong to the catch-up batch.
+  - `42f86aefd` (2026-11-27, after the tag v0.1.184): all the other parts.
+    Each other line number is at this commit.
 
 The person changes a bot in one of two views. The **settings dialog** is a
 side panel with sections (identity, soul, model, permissions, memory and
@@ -62,6 +69,11 @@ approval level, the person must confirm a reset to **Ask** (the bot asks
 before each action). **Custom** is an approval level that only the packaged
 desktop app can leave.
 
+(Changed in v0.1.190: the picker has no scope buttons now. A pick in a
+thread changes only that thread. A pick with no thread, in the Model
+section, changes the default model of the bot. See the section "Changes up
+to `54a74441f`", item 1.)
+
 The model picker has a **rail**: a list of engine instances on its left
 side. A **signed-out** engine (installed, but with no sign-in) stays on the
 rail with a sign-in card and hides its cloud models. Its local models stay.
@@ -79,6 +91,197 @@ Special terms of this file:
   value means "all connected apps".
 - **Engine instance**: one configured engine with one sign-in, for example
   one Claude account.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `42f86aefd` (2026-11-27), which is older than the
+tag `238f2c67e`. The commits from `42f86aefd` to `fa1a92378` are not read
+yet. They belong to the catch-up batch. For the files that this section
+cites, a `git diff --stat` of that span shows changes only in
+`server/index.ts`, `server/store.ts` and
+`src/components/bot-settings/SkillsSection.tsx`. So a line of those three
+files can move for reasons that this update did not read.
+
+This update read the commits from `fa1a92378` to `54a74441f`. `54a74441f`
+is the tag v0.1.190, and the release came on 2026-12-01. The update ran on
+2026-12-01. Two readers read the commits of the range that touch this
+feature, and the main session checked the key lines against the code. Each
+line number in this section is at `54a74441f`. The section gives the net
+change of the range. A change and its revert inside the range are not
+recorded.
+
+1. **A pick in a thread changes only that thread** (`26032f807`,
+   `580ed23e2`). The release note says: "**Picking a model in a thread
+   changes only that thread.** Your other threads keep theirs, and new
+   threads start on the model you picked last. Change the bot's own model
+   from its settings."
+   - The picker sends `updateBotDefault = !threadId`
+     (`src/components/ModelPicker.tsx:453`). The reset of a variant does
+     the same (`:478`). This is true for each person and in both modes.
+   - The scope buttons "Only this thread" and "Thread + bot default" are
+     gone, and so is the `scope` state. The rule "a pick in the Simple list
+     writes the bot default for an owner or an admin" is gone too.
+   - With no thread (the Model section of the dialog), a pick still writes
+     the bot default (`:453`).
+   - The Reasoning row of the Details tab changes only the thread now
+     (`src/components/bot-panel/DetailsTab.tsx:72-78`).
+   - The busy menu has no scope line. It has 19 lines
+     (`src/components/ModelPickerBusyMenu.tsx:5-18`).
+   - The notice "N threads use their own model" after a change of the bot
+     default is gone from the picker. It stays only in the Model section
+     (`src/components/bot-settings/ModelSection.tsx:36`).
+   - The row "Use <bot>'s model" stays (`ModelPicker.tsx:431-447`). The
+     Simple list names the current row "<name>'s model"
+     (`src/lib/simple-model-menu.ts:154`).
+   - The confirm step for Ask is the same. It is at `ModelPicker.tsx:454-461`
+     and `:951-967`.
+   - The server refusals are the same in substance, at
+     `server/index.ts:2618-2648`. But the bot scope now comes only from a
+     pick with no thread, or from the desktop channel
+     (`server/index.ts:3389-3390`). So the 409 for the bot scope during a
+     group turn (`:2626-2631`) no longer blocks a pick in a thread.
+   - The verification text of the reference now gives this rule: "A pick
+     in a thread changes only that thread, and the next new thread starts
+     on it; the bot's own model, used by groups, changes from its settings."
+     (`docs/verification/bot-continuity.md:32-33`).
+   - Section 5 problem: "A feature added, then removed or reversed". The
+     scope buttons got layout fixes on 2026-11-25 (`23469da11`) and on
+     2026-11-30 (`6e7c59a5e`, `23c39f0ed`). They left on 2026-12-01. The
+     default scope that depended on the UI mode is gone.
+2. **A new bot field: `newThreadModel`** (`26032f807`, `580ed23e2`).
+   - The doc comment says: "A new thread starts on this, not
+     modelSelection: its owner's latest pick in a thread, until they pick
+     the bot's model." (`packages/phone-protocol/src/wire.ts:304`).
+   - `switchTaskModel` takes a new argument `picked`. It saves
+     `newThreadModel` in the same `saveBots` write as the thread
+     (`server/store.ts:2046-2064`, `:2057-2058`). A pick of the bot model
+     clears it.
+   - The HTTP route passes `picked` only for an owner or an admin, and on a
+     Cloud home only for the session of the Cloud owner
+     (`server/routes/tasks.ts:287`, `:416-419`). The desktop channel always
+     passes `true` (`server/index.ts:3389-3390`).
+   - A change of the bot model clears it (`server/store.ts:1351`, `:1401`,
+     `:1456`). The rename of an engine carries it to the new id (`:1673`).
+     The retirement of an engine clears it (`:1719`).
+   - A new thread from `POST /api/bots/:id/tasks` starts on it while its
+     engine can run (`server/host/own-threads.ts:74-80`). The thread starts
+     at Ask when the level of the bot does not carry to that engine
+     (`server/routes/tasks.ts:221-224`).
+   - The blank new chat shows `newThreadModel ?? modelSelection`
+     (`src/state/new-chat.ts:37`). It makes the thread with the bot id and
+     the project id only (`:70`).
+   - The Model section shows: "New threads start on {model}, the model last
+     picked in a thread. Picking a model here changes that too."
+     (`src/components/bot-settings/ModelSection.tsx:37-42`,
+     `src/locales/en.json:3685`).
+   - Tests: `server/thread-only-model-pick.e2e.test.ts:37`, `:64`, `:90`,
+     `:99`, `:111` and `server/store.test.ts:587`.
+   - Section 5 problems: "State lost at a restart or a crash": no new loss,
+     because the value is in the same write. "Sign-in to an engine, and
+     engine CLIs that change": the server skips a pick whose engine cannot
+     run (`server/host/own-threads.ts:77`), but the blank chat does not
+     (`src/state/new-chat.ts:37`). This is read from the code, and it was
+     not run.
+3. **A large editor for the standing instructions** (`a241b4022`,
+   `8eaea76e2`, `bff1358c8`, `3c8578cd4`). The release note lists "a large
+   editor for a bot's standing instructions" under Advanced mode. The soul
+   field has an "Open large" button in Advanced mode only
+   (`src/components/SoulField.tsx:109-113`, `:140`). The details are in
+   [`bot-profile.md`](bot-profile.md), the section "Changes up to
+   `54a74441f`", because that file has the soul field.
+4. **The switch "Learn facts into About me"** (`d132b09a6`, `d0186928b`).
+   The release note lists "turn off learning facts into About me" under
+   Advanced mode.
+   - The Memory section shows it under Memory upkeep, only while upkeep is
+     on, and only in Advanced mode
+     (`src/components/bot-settings/MemorySection.tsx:117`, `:362`,
+     `:535-543`).
+   - The switch sends `{ memoryLearnAboutMe }` through the patch queue
+     (`src/state/bot-patch-queue.ts:49`). The route accepts only `true` or
+     `false` (test `server/routes/bot-patch.test.ts:668`).
+   - The text: "Learn facts into About me" and "Add lasting facts this bot
+     notices about you to About me, where every bot reads them. Off, this
+     bot still keeps its own notes and tidies them."
+     (`src/locales/en.json:1785-1786`).
+   - A bot can change the field with `app_settings`
+     (`server/app-settings/registry-bots.ts:48`).
+5. **The Voice section has a call service and a playback speed**
+   (`7c2b58ca9`, `269228826`, `133797902`). The release note says:
+   "**Advanced mode:** give a bot its own call service (GPT-Live or Fish
+   Audio), and choose how much of the chat a call starts with." and
+   "**Choose a playback speed** (0.75× to 2×) for Read aloud, spoken
+   replies, voice notes and Take turns."
+   - The card "Live call voice" has a call service picker (the workspace
+     service, GPT-Live or Fish Audio), a Fish agent id field and the voice
+     picker (`src/components/bot-settings/VoiceSection.tsx:37-70`).
+   - The service picker shows to an owner or an admin, in Advanced mode or
+     when the bot already has a service of its own (`:27-28`). The comment
+     says: "Simple mode still shows a choice already made, so it can be
+     undone there."
+   - The card shows for a saved bot when the service picker or the voice
+     picker shows (`:37`). The provider is the bot's own service first
+     (`:29-30`).
+   - The server lets only an owner or an admin change `liveOverride`. Else
+     it answers 403 "Only a workspace admin can change a bot's Live
+     provider." (`server/routes/bot-patch.ts:337-342`).
+   - The row "Playback speed" shows in Advanced mode, or when the bot
+     already has a speed (`src/components/VoiceSettings.tsx:611-620`).
+   - A Live call start sends the waiting patches of the bot first
+     (`src/components/CallView.tsx:212`).
+6. **The Access section has "Keep this bot's desktop always running"**
+   (`bf5351f81`, `58fc2e23e`). The release note lists "keep a bot's own
+   Local VM desktop running" under Advanced mode.
+   - The switch is on the Works on card
+     (`src/components/bot-settings/AccessSection.tsx:691`). It shows only in
+     Advanced mode, for a saved bot, with the per-bot VM mode and with
+     `computer === "vm"`
+     (`src/components/bot-settings/KeepDesktopRunning.tsx:15`).
+   - The text: "Keep this bot's desktop always running" and "Its Local VM
+     never stops when idle, so it keeps using this computer's memory. It
+     still counts toward the per-bot desktop limit."
+     (`src/locales/en.json:4937-4938`).
+   - The route takes `localVm` as an object or null
+     (`server/routes/bot-patch.ts:480-489`).
+   - Section 5 problem: "Memory and the number of processes". The switch is
+     off by default.
+7. **GLM setup in the picker** (`1f9de187b`, `c871e6b2d`). An owner or an
+   admin in Advanced mode sees a GLM setup button in the rail until a GLM
+   provider exists (`src/components/ModelPicker.tsx:508`,
+   `src/components/ModelPickerFull.tsx:175-176`). The rail keeps a
+   signed-in GLM instance with no models (`src/lib/engine-rail.ts:12-17`).
+8. **Lines that moved.** The older sections give these lines at
+   `54a74441f` where they cite them:
+   - `src/components/ModelPicker.tsx` has 972 lines, not 1,017. The
+     citations of section 3.8 are at `42f86aefd`. They are not mapped
+     again.
+   - `server/store.ts:2049-2066` is now `:2046-2064`.
+     `server/index.ts:2615-2645` is now `:2618-2648`, and `:3383-3391` is
+     `:3388-3396`. `server/routes/tasks.ts:408-411` is now `:416-419`, and
+     `:280-282` is `:288-290`. Part of these moves comes from the span that
+     is not read yet.
+   - `src/state/bot-patch-queue.ts` has 338 lines, not 333. Each line after
+     154 moves by 5. For example `:160` is `:165`, and `:315-333` is
+     `:320-338`.
+   - `server/routes/bot-patch.ts` has 839 lines. `:35` is `:36`, `:159` is
+     `:166`, `:178` is `:185`, `:345-351` is `:358-364`, `:449-457` is
+     `:466-474`, `:762-768` is `:791-797` and `:794-796` is `:823-825`.
+   - `src/components/bot-settings/AccessSection.tsx:59` is `:60`, and
+     `:144` to `:621` is `:145` to `:622`.
+     `src/components/bot-settings/MemorySection.tsx:256` is `:259`, and
+     `:264-268` is `:267-270`.
+   - `src/lib/engine-rail.ts:7-11` is now `:12-17`.
+
+Section 5 problems of the range, in short: "A feature added, then removed
+or reversed" (item 1), "Sign-in to an engine, and engine CLIs that change"
+(item 2) and "Memory and the number of processes" (item 6). The new
+Advanced-only controls (items 3 to 7) add more places where the UI mode
+decides what the person sees.
+
+The readers checked these commits and found no change to a claim of this
+file: `b14f59343` (an OpenAI-compatible server behind a tunnel can count
+as local), `9da6c699e` (the text when Computer sharing is off),
+`8c0b3a33d` (room activity for each room thread) and `e09ce784a` (an unpin
+no longer sends a title).
 
 ## 2. Files read completely
 
@@ -195,11 +398,11 @@ Ranges: `src/components/avatar-editing.tsx` 20-32, 134-200;
 
 | File | Lines |
 |---|---|
-| `src/components/ModelPicker.tsx` | 1,017 (in three ranges: 1-350, 350-700, 700-1017) |
+| `src/components/ModelPicker.tsx` | 1,017 (in three ranges: 1-350, 350-700, 700-1017). At `54a74441f` it has 972 lines, partial: 420-480 |
 | `src/components/ModelPickerFull.tsx` | 211 |
 | `src/components/ModelPickerTrigger.tsx` | 60 |
 | `src/components/ModelPicker.interaction.test.ts` | 304 |
-| `src/components/ModelPickerBusyMenu.tsx` | 25 |
+| `src/components/ModelPickerBusyMenu.tsx` | 25 (19 at `54a74441f`, read completely) |
 | `src/components/local-model-probe.ts` | 26 |
 | `src/lib/model-picker-pane.ts` | 44 |
 | `shared/thread-model.ts` | 29 |
@@ -211,6 +414,29 @@ Ranges: `server/index.ts` 2544-2665, 3225-3405; `server/store.ts` 112,
 `server/workspace.ts` 125-160; `src/lib/ai-switch.ts` 170-200;
 `packages/phone-protocol/src/approval-mode.ts` 33-39, 88-98;
 `src/components/EngineSetup.tsx` 23-34.
+
+**The update to `54a74441f`** (line counts at `54a74441f`):
+
+| File | Lines |
+|---|---|
+| `src/components/SoulField.tsx` | 185 |
+| `src/components/ModelPickerBusyMenu.tsx` | 19 |
+| `src/components/bot-panel/AdvancedSettingsRow.tsx` | 22 |
+| `src/lib/simple-only.ts` | 2 |
+| `src/components/SoulField.large.dom.test.ts` | partial: 1-95 |
+| `src/components/ModelPicker.tsx` | 972, partial: 420-480 and the diffs of the range |
+| `src/components/bot-settings/MemorySection.tsx` | 752, partial: 110-120, 252-275, 355-365, 490-545 |
+
+Ranges: `src/components/ModelPickerFull.tsx` 100-182;
+`src/components/bot-settings/ModelSection.tsx` 25-45;
+`src/components/bot-panel/DetailsTab.tsx` 50-80;
+`src/components/bot-panel/SettingsPage.tsx` 100-125;
+`src/components/BotSettingsDialog.tsx` 50-80, 140-150, 176-200;
+`src/state/new-chat.ts` 1-72; `server/routes/tasks.ts` 215-230, 280-292,
+410-422; `server/store.ts` 2044-2066; `server/host/own-threads.ts` 60-82;
+`server/index.ts` 2618-2658, 2862-2885, 3376-3396;
+`src/lib/engine-rail.ts` 1-30; `docs/verification/bot-continuity.md`
+28-40. The diffs of the range were read without `enterprise/`.
 
 ### 2.5 Read before, in other research files
 
@@ -238,10 +464,10 @@ Ranges: `server/index.ts` 2544-2665, 3225-3405; `server/store.ts` 112,
 | A member cannot put `settings.toolScope` in a create | `server/request-auth.ts:605-609` | agrees. `toolScope` is in no member field list |
 | An absent scope allows every tool | `packages/phone-protocol/src/tool-scope.ts:72-75` | agrees |
 | Duplicate has no guard against a double click and no rollback | `src/state/store.tsx:2483-2517` | agrees. `newBot` has the guard at `:2485` |
-| The scope starts at "thread". Simple writes the bot default for an owner or an admin | `src/components/ModelPicker.tsx:230`, `:429`, `:469` | agrees |
-| `switchTaskModel` saves before it changes memory | `server/store.ts:2049-2066` | agrees |
+| The scope starts at "thread". Simple writes the bot default for an owner or an admin | `src/components/ModelPicker.tsx:230`, `:429`, `:469` | agrees at `42f86aefd`. Changed in v0.1.190: both parts are gone. A pick sends `updateBotDefault = !threadId` (`ModelPicker.tsx:453` at `54a74441f`) |
+| `switchTaskModel` saves before it changes memory | `server/store.ts:2049-2066` | agrees. At `54a74441f` the lines are `:2046-2064`, and the same write also holds `newThreadModel` (`:2057-2059`) |
 | The first "off" of one app writes all other connected apps | `src/lib/bot-app-access.ts:28-32` | agrees |
-| The HTTP model switch has no `try` around the save | `server/routes/tasks.ts:408-411` | agrees |
+| The HTTP model switch has no `try` around the save | `server/routes/tasks.ts:408-411` | agrees. Still true at `54a74441f`, at `:416-419` |
 
 ## 3. How it works
 
@@ -353,7 +579,11 @@ The other sections use the queue of 3.1:
   providers `fish` and `elevenlabs` (`:22-24`).
 - **Soul** (`SoulSection.tsx`): the soul field, the reply style and the
   status of a chief-of-staff proposal (`:10-17`). The reply style is
-  `default` or `conversational` (`ReplyStyleField.tsx:6-9`).
+  `default` or `conversational` (`ReplyStyleField.tsx:6-9`). (Changed in
+  v0.1.190: in Advanced mode the soul field has an "Open large" button. It
+  opens a large editor of the same text, `src/components/SoulField.tsx:109-113`,
+  `:140-185` at `54a74441f`. See [`bot-profile.md`](bot-profile.md), the
+  section "Changes up to `54a74441f`".)
 - **Check before done** (`CheckWorkSetting.tsx`): `checkWork: {}`,
   `{ checker }` or `null` (`:18-19`, `:25`). The checker is "its own thread
   on another AI" or another visible bot (`:15`, `:21-33`).
@@ -369,7 +599,7 @@ The dialog part of the sections of other files:
 
 | Section | What the dialog does | File |
 |---|---|---|
-| Memory | `patch({ memoryEnabled })` (`BotSettingsDialog.tsx:138`). Upkeep on/off by `updateBot` (`MemorySection.tsx:256`). A config change by `PATCH /api/config` (`:264-268`). The server refuses a change with 409 while a turn runs (`server/routes/bot-patch.ts:345-351`) | [`memory.md`](memory.md) |
+| Memory | `patch({ memoryEnabled })` (`BotSettingsDialog.tsx:138`). Upkeep on/off by `updateBot` (`MemorySection.tsx:256`, `:259` at `54a74441f`). A config change by `PATCH /api/config` (`:264-268`, `:267-270` at `54a74441f`). The server refuses a change with 409 while a turn runs (`server/routes/bot-patch.ts:345-351`). (Changed in v0.1.190: the switch "Learn facts into About me" sends `{ memoryLearnAboutMe }` by `updateBot`. It shows under Memory upkeep, only while upkeep is on and only in Advanced mode, `MemorySection.tsx:117`, `:362`, `:535-543` at `54a74441f`. The 409 lines at `bot-patch.ts:345-351` now hold other fields. The new place of that check is not verified.) | [`memory.md`](memory.md) |
 | Skills | Direct requests to the skill routes, not the queue (`SkillsSection.tsx:75`, `:109-110`, `:139-148`, `:162`, `:180`, `:199`, `:377`) | [`skills.md`](skills.md) |
 | Routines | A list with a switch for each routine. The switch dispatches `updateRoutine` (`RoutinesSection.tsx:14-23`) | [`automations.md`](automations.md) |
 | Access | The working folder by its own `PATCH` (`AccessSection.tsx:59`). The other fields by `patch` (`:144` to `:621`). It holds the Bot API card, the phone apps and the VPS server | [`team-structure.md`](team-structure.md), [`connected-apps.md`](connected-apps.md), [`tool-selection.md`](tool-selection.md) |
@@ -517,25 +747,37 @@ keeps that engine. What the PATCH checks for a model was not read.
 
 ### 3.7 The scope of a model change
 
+(Changed in v0.1.190: items 1 to 4 are gone. The picker has no `scope`
+state and no scope buttons. A pick sends `updateBotDefault = !threadId`
+for each person and in both modes (`src/components/ModelPicker.tsx:453` at
+`54a74441f`). Items 5 to 7 stay true, with new lines. The section "Changes
+up to `54a74441f`", items 1 and 2, gives the new rule.)
+
 1. The picker keeps `scope` in component state. It starts at "thread" on
-   each mount (`src/components/ModelPicker.tsx:230`).
+   each mount (`src/components/ModelPicker.tsx:230`). (Changed in
+   v0.1.190: gone.)
 2. The scope buttons show only in the full pane, for a thread, to an owner
    or an admin (`:682-697`). The labels are "Only this thread" and
-   "Thread + bot default" (`src/locales/en.json:3651-3655`).
+   "Thread + bot default" (`src/locales/en.json:3651-3655`). (Changed in
+   v0.1.190: gone, with their strings in each locale.)
 3. A pick sends `updateBotDefault` by this rule (`:469`):
    - with no thread (the Model section of the dialog): always the bot
      default
    - in the Simple list, for an owner or an admin: always the bot default
    - in the full pane: the value of the scope buttons.
+
+   (Changed in v0.1.190: only the first rule stays. A pick in a thread
+   changes only that thread, `ModelPicker.tsx:453` at `54a74441f`.)
 4. The full pane opened from the Simple list sets the scope to "bot" for an
    owner or an admin (`:427-432`). In Advanced the full pane starts at
-   "thread".
+   "thread". (Changed in v0.1.190: gone.)
 5. A guest changes only the thread. The picker treats each person as a
    guest until the owner check loads (`:233-234`). The server also refuses
    `updateBotDefault` from a person who is not an owner or an admin
-   (`server/routes/tasks.ts:280-282`).
+   (`server/routes/tasks.ts:280-282`, `:288-290` at `54a74441f`).
 6. Before the dispatch, the picker checks each target (the thread, and the
-   bot when the scope is the bot). It asks for Ask when the new driver
+   bot when the scope is the bot). At `54a74441f` the bot is a target only
+   for a pick with no thread (`ModelPicker.tsx:454-461`). It asks for Ask when the new driver
    cannot keep the current level, or when the level is Custom and the driver
    changes (`src/components/ModelPicker.tsx:470-473`;
    `packages/phone-protocol/src/approval-mode.ts:33-39`). Then a confirm
@@ -546,7 +788,11 @@ keeps that engine. What the PATCH checks for a model was not read.
    `resetApprovalToAsk: true` (`:1008-1010`). A switch that needs no Ask
    keeps the level.
 
-The server (`server/index.ts:2615-2645`) refuses:
+The server (`server/index.ts:2615-2645`, `:2618-2648` at `54a74441f`)
+refuses the cases below. (Changed in v0.1.190: the refusals are the same.
+But the bot scope now comes only from a pick with no thread, or from the
+desktop channel. So the 409 for the bot scope during a group turn no
+longer blocks a pick in a thread.)
 
 - with 409, while an approval grant is pending (`:2617`)
 - with 409 `botBusy`, a new engine or model while the thread is busy. A
@@ -560,7 +806,10 @@ The server (`server/index.ts:2615-2645`) refuses:
 - with 409, a reset to Ask while the thread or a group turn of the bot runs
   (`:2640-2643`).
 
-The store (`server/store.ts:2049-2066`):
+The store (`server/store.ts:2049-2066`, `:2046-2064` at `54a74441f`).
+(Changed in v0.1.190: item 1 is now "a pick in a thread" and item 2 is "a
+pick with no thread". A pick in a thread by an owner or an admin also sets
+`newThreadModel` in the same write, `:2057-2059` at `54a74441f`.)
 
 1. "Only this thread": the thread keeps its own model. When the model is
    the same as the bot model, the thread keeps no model and follows the bot
@@ -573,8 +822,10 @@ The store (`server/store.ts:2049-2066`):
 3. The store calls `saveBots` first and changes memory after it
    (`:2062-2065`). So a failed disk write leaves the thread and the bot
    default as they were. The desktop channel answers "The model switch could
-   not be saved. No settings were changed." (`server/index.ts:3383-3391`).
-   The HTTP route has no `try` here (`server/routes/tasks.ts:408-411`). The
+   not be saved. No settings were changed." (`server/index.ts:3383-3391`,
+   `:3388-3396` at `54a74441f`).
+   The HTTP route has no `try` here (`server/routes/tasks.ts:408-411`,
+   `:416-419` at `54a74441f`). The
    state is safe, but the error goes to the generic handler.
 
 The client changes only the task in its local state, not the bot default
@@ -586,7 +837,11 @@ the saved model differs (`:2120-2138`).
 After a change of the bot default, the picker shows a notice when some
 threads keep their own model (`src/components/ModelPicker.tsx:985-994`;
 `shared/thread-model.ts:17-22`). The row "Use <bot>'s model" moves a thread
-back to the bot model (`src/components/ModelPicker.tsx:449-462`).
+back to the bot model (`src/components/ModelPicker.tsx:449-462`). (Changed
+in v0.1.190: the notice is gone from the picker. It stays only as
+`ThreadModelsLine` in the Model section,
+`src/components/bot-settings/ModelSection.tsx:36` at `54a74441f`. The row
+"Use <bot>'s model" stays, at `ModelPicker.tsx:431-447`.)
 
 ### 3.8 The model picker for a signed-out or an absent engine
 
@@ -615,7 +870,8 @@ back to the bot model (`src/components/ModelPicker.tsx:449-462`).
    engine can still run a local model
    (`src/components/ModelPicker.interaction.test.ts:270-282`).
 6. An engine with an absent CLI stays on the rail only when it is the
-   instance of the current selection (`src/lib/engine-rail.ts:7-11`). Then
+   instance of the current selection (`src/lib/engine-rail.ts:7-11`, `:12-17`
+   at `54a74441f`, which also keeps a signed-in GLM instance with no models). Then
    it shows its install card and no local entry
    (`src/components/ModelPicker.interaction.test.ts:181-189`). Otherwise it
    is not on the rail, and the picker points to the settings
@@ -631,7 +887,9 @@ back to the bot model (`src/components/ModelPicker.tsx:449-462`).
    required") only in Simple (`src/components/ModelPicker.tsx:569-580`).
 10. While the bot is busy, the menu shows only the effort row and the text
     "Stop this thread's turn before changing its model"
-    (`src/components/ModelPickerBusyMenu.tsx:5-24`).
+    (`src/components/ModelPickerBusyMenu.tsx:5-24`). (Changed in v0.1.190:
+    the menu has no scope line. The file has 19 lines, and the text is at
+    `:16`.)
 
 The rules of `engine-rail.ts` and of a signed-out account are in
 [`engines-and-accounts.md`](engines-and-accounts.md).
@@ -785,7 +1043,15 @@ The mode changes what the person sees and what a click does:
   (`src/components/ModelPicker.tsx:230`, `:429`, `:469`). The verification
   text says that the header "starts at Only this thread"
   (`docs/verification/bot-continuity.md:32`). That is true only in
-  Advanced.
+  Advanced. (Changed in v0.1.190: a pick is the same in both modes, and
+  the verification text now agrees with the code,
+  `bot-continuity.md:32-33` at `54a74441f`.)
+- (New in v0.1.190.) These controls show only in Advanced mode: the switch
+  "Learn facts into About me" (`MemorySection.tsx:117`, `:362`), the
+  "Open large" button of the soul field (`SoulField.tsx:109`, `:140`) and
+  the GLM setup in the picker (`ModelPicker.tsx:508`). All lines are at
+  `54a74441f`. A value set in Advanced stays in force in Simple, where its
+  control is hidden.
 
 ## 4. The data
 
@@ -798,6 +1064,8 @@ The bot record fields that this feature writes (all through
 | `color`, `mascotBody`, `mascotExpression`, `mascotBodyColor`, `mascotFaceColor`, `mascotMaterial` | Look values, or `null` | Look editor |
 | `avatarUrl`, `avatarCrop`, `avatarZoom`, `avatarFocusX`, `avatarFocusY` | Attachment address, `mascot`/`circle`/`rounded`/`square`, numbers | Look editor |
 | `replyStyle` | `default`, `conversational` | Soul |
+| `newThreadModel` (new in v0.1.190) | A model selection, or absent | Not by the PATCH. A pick in a thread by an owner or an admin, in the same write as the thread (`server/store.ts:2057-2059` at `54a74441f`). A change of the bot model clears it |
+| `memoryLearnAboutMe` (new in v0.1.190) | Boolean. On unless `false` | Memory, Advanced mode only (`MemorySection.tsx:362` at `54a74441f`) |
 | `notifications`, `liveVoice` | Boolean, voice id | Voice |
 | `visibility` | `everyone`, `admins`, or a list of people | Visibility |
 | `checkWork` | `{}`, `{ checker }` or `null` | Model |
@@ -825,6 +1093,7 @@ Other stores:
   (`omb-computer-panel-view:<botId>`, `src/lib/computer-panel-view.ts:16-43`).
 - These are in memory only: the patch queue, the scope of the picker, the
   draft, the panel link, the preview cache and the library answer.
+  (Changed in v0.1.190: the scope of the picker is gone.)
 
 The wire type of the library is `BotLibrary { pages, apps, files }`, with at
 most 200 items in each group (`shared/bot-library.ts:3-23`).
@@ -855,7 +1124,11 @@ section adds the visible text and the states that this research read.
   The look editor is `role="dialog"` with the name "Edit avatar"
   (`AvatarEditorCard.tsx:107-113`). The Where page is a `role="radiogroup"`
   (`ComputerTab.tsx:101-115`). The scope buttons are a group with the name
-  "Apply model changes to" (`src/locales/en.json:3651`).
+  "Apply model changes to" (`src/locales/en.json:3651`). (Changed in
+  v0.1.190: the group is gone.) The large soul editor is
+  `role="dialog"` with `aria-modal="true"`, named by its title. Its text
+  box is described by the byte count (`SoulField.tsx:143-146`, `:171-173`
+  at `54a74441f`).
 - **Model picker.** Simple is 324 px wide and Advanced is 420 px
   (`src/components/ModelPicker.tsx:198-200`). Escape goes back in steps:
   the query, the local pane, the Simple list, then close (`:555-566`). The
@@ -890,7 +1163,8 @@ The verification texts have drift:
 - `docs/verification/bot-settings.md` "The Simple panel" lists six tabs.
   The code has three.
 - `docs/verification/bot-continuity.md:32` gives the default scope of
-  Advanced only.
+  Advanced only. (Changed in v0.1.190: the text now agrees with the code,
+  `bot-continuity.md:32-33` at `54a74441f`.)
 
 ## 7. Ours compared
 
@@ -903,7 +1177,7 @@ Our crates are stubs. The rows give the plan step that will hold each part.
 | `bots.json` after a failed read | `server/store.ts:297-303`, `:2250-2252` | P76 of [`store-and-data-format.md`](../../plan/store-and-data-format.md), steps 6 and 8 |
 | New bot and the template | `src/lib/new-bot.ts`, `server/routes/bots-create.ts` | P406 and P420 of [`bot-profile.md`](../../plan/bot-profile.md), a new step after 16 |
 | Duplicate | `src/state/store.tsx:2497-2517`, `src/lib/bot-duplicate.ts` | P411 of `bot-profile.md`. The member copy: P445 of `tool-selection.md` |
-| Model scope | `src/components/ModelPicker.tsx`, `server/store.ts:2049-2066`, `server/index.ts:2615-2645` | Step 11 (threads, `bot-core` and `bot-desktop`). No proposal yet |
+| Model scope | `src/components/ModelPicker.tsx`, `server/store.ts:2049-2066`, `server/index.ts:2615-2645` (at `54a74441f`: `ModelPicker.tsx:453`, `store.ts:2046-2064`, `index.ts:2618-2648`, and the new field `newThreadModel`) | Step 11 (threads, `bot-core` and `bot-desktop`). P680 and P681 of [`bot-settings-ui.md`](../../plan/bot-settings-ui.md) |
 | Reset to Ask on a switch | `packages/phone-protocol/src/approval-mode.ts:33-39` | Step 10 (approvals) |
 | Signed-out engine in the picker | `src/components/ModelPicker.tsx:510-895`, `src/lib/engine-rail.ts` | P499 to P502 of [`engines-and-accounts.md`](../../plan/engines-and-accounts.md). The `SignedOut` refusal of `bot-engine` (P500) |
 | App scope switch | `src/lib/bot-app-access.ts` | P258 and P259 of [`connected-apps.md`](../../plan/connected-apps.md), step 16 |
@@ -917,7 +1191,9 @@ Our crates are stubs. The rows give the plan step that will hold each part.
    and only the thread in Advanced (`src/components/ModelPicker.tsx:230`,
    `:429`, `:469`). Its own verification text gives only one default
    (`docs/verification/bot-continuity.md:32`). The reason: a person who
-   moves between views cannot know what a click does.
+   moves between views cannot know what a click does. (Changed in
+   v0.1.190: the reference fixed this. A pick in a thread changes only that
+   thread in both views, `ModelPicker.tsx:453` at `54a74441f`.)
 2. **Follow the reference for the save order of a model switch.** The
    thread, the bot default and the reset to Ask go in one write, before
    memory changes (`server/store.ts:2049-2066`). The reason: this is our
@@ -957,9 +1233,9 @@ Our crates are stubs. The rows give the plan step that will hold each part.
 
 | Problem | Here | Lines |
 |---|---|---|
-| A feature added, then removed or reversed | Yes. The UI mode: Simple by default (v0.1.94), Simple only (v0.1.151), Advanced back (v0.1.152), "Simple mode stays Simple." (v0.1.182). Both paths stay in the menu, the dialog and the picker, and the default scope of a model change depends on the mode. The role popup of New bot was removed on 2026-10-27 | `src/lib/simple-only.ts:1-2`; `src/components/SidebarBotMenu.tsx:58`; `src/components/ModelPicker.tsx:230`, `:429`, `:469`; commit `a9d725204` |
+| A feature added, then removed or reversed | Yes. The UI mode: Simple by default (v0.1.94), Simple only (v0.1.151), Advanced back (v0.1.152), "Simple mode stays Simple." (v0.1.182). Both paths stay in the menu, the dialog and the picker, and the default scope of a model change depends on the mode. The role popup of New bot was removed on 2026-10-27. (Changed in v0.1.190: the scope buttons got layout fixes on 2026-11-25 and 2026-11-30, then left on 2026-12-01. A pick no longer depends on the mode. New Advanced-only controls came: the About me switch, the large soul editor and the GLM setup) | `src/lib/simple-only.ts:1-2`; `src/components/SidebarBotMenu.tsx:58`; `src/components/ModelPicker.tsx:230`, `:429`, `:469` (at `42f86aefd`; at `54a74441f` `:453`, `:508`); commits `a9d725204`, `23469da11`, `6e7c59a5e`, `23c39f0ed`, `26032f807` |
 | A file written over after a failed read | Yes. A failed read of `bots.json` gives no bots, and the seed at start writes over the file. A create has no guard either. A dialog save of an existing bot gets 404 and writes nothing. `bot-api.json` has a guard. P76 already answers this | `server/store.ts:297-303`, `:1251`, `:1312`, `:2250-2252`; `server/bot-api.ts:262` |
-| State lost at a restart | Partly. A bot field shows before it is saved. The reference fixed this for threads (v0.1.115) and rooms (v0.1.120), not for bots. Edits that wait in the queue, the draft of Templates → Add, the scope of the picker, and the UI mode when storage fails | `src/state/bot-patch-queue.ts:160`, `:315-333`; `src/lib/bot-creation-draft.ts:19-32`; `src/lib/interface-mode.ts:65-72` |
+| State lost at a restart | Partly. A bot field shows before it is saved. The reference fixed this for threads (v0.1.115) and rooms (v0.1.120), not for bots. Edits that wait in the queue, the draft of Templates → Add, the scope of the picker, and the UI mode when storage fails. (Changed in v0.1.190: the scope of the picker is gone. `newThreadModel` is saved in the same write as the pick) | `src/state/bot-patch-queue.ts:160`, `:315-333`; `src/lib/bot-creation-draft.ts:19-32`; `src/lib/interface-mode.ts:65-72` |
 | A secret or an access right in the wrong place | Partly. A copy gets no secret, and the Bot API key is a hash outside the bot record. But a team User's copy loses the tool scope (P445), and the app switch fixes a list of apps | `src/lib/bot-duplicate.ts:17`; `server/bot-api.ts:28`; `src/lib/bot-app-access.ts:28-32` |
 | Sign-in to an engine | Answered in the picker: the signed-out engine stays, with a sign-in card and its local models. A Duplicate keeps a signed-out engine with no check | `src/components/ModelPicker.tsx:510-895`; `src/lib/bot-duplicate.ts:36` |
 
@@ -982,9 +1258,31 @@ Our crates are stubs. The rows give the plan step that will hold each part.
   says that the paths grant nothing.
 - The error handler of the HTTP model switch
   (`server/routes/tasks.ts:409`).
-- `SoulField`, `VoiceSettings`, `RoutineList`, `RoutineEditor`,
+- `VoiceSettings`, `RoutineList`, `RoutineEditor`,
   `SidebarThreadRow`, `NewBotName.tsx` and the mascot pickers: callers, not
-  read.
+  read. (`SoulField` was read completely at `54a74441f`, 185 lines.)
+- The update to `54a74441f`: the commits from `42f86aefd` to `fa1a92378`.
+  They belong to the catch-up batch.
+- The update to `54a74441f`: whether the blank chat shows a model that the
+  new thread does not use. The blank chat shows
+  `newThreadModel ?? modelSelection` (`src/state/new-chat.ts:37`). The
+  server skips a remembered pick whose engine cannot run
+  (`server/host/own-threads.ts:77`). The path is read from the code, and it
+  was not run. What makes `modelGivesWay` give way was not read.
+- The update to `54a74441f`: the server checks of `memoryLearnAboutMe` at
+  capture and at the dream. Only the commit message of `d132b09a6` names
+  them.
+- The update to `54a74441f`: the net change of `server/routes/bot-patch.ts`
+  in the range. `:345-351` no longer holds the 409 for a running turn. A
+  busy check is at `:360`. The 409 for the bot scope during a group turn
+  can now be for each room thread (`8c0b3a33d`).
+- The update to `54a74441f`: whether the bot panel ever shows in Advanced
+  mode. The panel passes `simple` to the soul field, and the large editor
+  shows only in Advanced mode (`SettingsPage.tsx:112-118`,
+  `SoulField.tsx:32`, `:109`).
+- The update to `54a74441f`: the citations of section 3.8 in
+  `ModelPicker.tsx` (972 lines now) are not mapped again.
+- The update to `54a74441f`: the locale files other than `en.json`.
 - `BotSettingsDialog.simple.test.ts` beyond the ranges of bot-profile.md,
   and the DOM tests of `Conversations`, `HeavyBotRow` and `Keeps`.
 - These open points of bot-profile.md section 9 are out of scope, and they

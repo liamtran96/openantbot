@@ -183,6 +183,10 @@ the reference project.
   - Source: `server/bot-folder.ts:1-2`, `:26-61`;
     `server/index.ts:14551-14608`; `server/store.ts:328`, `:1318`;
     `src/components/SoulField.tsx:38`.
+  - **Changed by v0.1.190:** the proposal stays right. The editor drops the
+    error at `src/components/SoulField.tsx:45` now. The soul field also has
+    a large editor in Advanced mode, and that editor has no drift box
+    (P1093).
 - **P416 (plan, the new step group 1, `bot-protocol`). The profile limits
   and the one-line rule.** Name 100, title 200, description 4,000 and voice
   200 characters. Soul 24,000 UTF-8 bytes. A name or a title has no control
@@ -290,6 +294,48 @@ the reference project.
   `SOUL.md` is a mirror".** Add the two fixes of P415.
   - Why: follows the reference, with the two fixes of P415.
   - Source: `server/bot-folder.ts:1-2`.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The update read the reference from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01). The research file was read at `83d18e3af`. The
+commits from `83d18e3af` to `fa1a92378` are not read yet: they belong to
+the catch-up batch. The main session gives the P-numbers. The labels P1093
+and P1094 are temporary. The range makes no older proposal of this file
+wrong. P415 gets new lines.
+
+- **P1093 (plan, the new step group 4, `bot-desktop`). Each size of the
+  soul editor shows the drift of `SOUL.md`.** One soul editor component
+  has the drift state in its own header. The small field and the large
+  view show the same box, with "Use the file" and "Keep saved".
+  - **Problem in the reference:** the drift box shows only above the small
+    field (`src/components/SoulField.tsx:116-132`). The large dialog covers
+    the page, and it has no drift box (`:140-149`, `:167`). A person who
+    edits in the large view does not see that `SOUL.md` changed on disk.
+    This is read from
+    the code, and it was not run. The release problem: none. It is near "A
+    file written over after a failed read", but here the read succeeded.
+    This is a judgment call, and the author can keep the reference.
+  - Why: the person sees the drift wherever the person edits the soul.
+  - Source: `src/components/SoulField.tsx:116-149`; commits `a241b4022`,
+    `8eaea76e2`.
+- **P1094 (plan, the new step group 4, `bot-desktop`). A large editor for
+  the standing instructions.** Follows the reference.
+  - What the reference does: an "Open large" button opens a modal editor
+    of the soul (`src/components/SoulField.tsx:109-113`, `:140-185`). The
+    release note lists "a large editor for a bot's standing instructions".
+    The small and the large text box share one draft
+    (`:28`, `:51-55`, `:74-85`). An edit over 24,000 bytes is not saved,
+    and the count says "not saved" (`:49-55`;
+    `src/components/SoulField.large.dom.test.ts:80-89`). Escape closes only
+    the editor (`:164`). Focus goes to the text box on open (`:165`), and
+    back to the button on close (test
+    `src/components/SoulField.large.dom.test.ts:61`, `:77`). The button shows only in
+    Advanced mode (`:32`, `:109`, `:140`).
+  - What we do: the same editor. With P513 (one view) it shows in our only
+    view, not only in Advanced mode.
+  - Why: follows the reference. A soul of 24,000 bytes is hard to edit in
+    a small box.
 
 ## The problems of the reference
 

@@ -26,6 +26,12 @@ this file. All paths below are in the reference project.
   - Option b: webhooks leave step 15.
   - Source: `server/webhook-ingress.ts:9`; `server/index.ts:9362-9374` (at
     `e1cc6a290` `:9363-9375`).
+  - **Changed by v0.1.190:** the receiver has a second door for signed
+    GitHub deliveries. It reads up to 256 KiB of the body before it
+    authenticates, and it needs the secret itself, not only its hash, to
+    check the signature (`server/webhook-ingress.ts:120`, `:133-140`;
+    `server/webhooks.ts:625-634` at `54a74441f`). The choice of the
+    receiver must cover that door. P1060 asks where the secret is kept.
 - **P174 (decision, step 15). The records of automations go in the SQLite
   store of step 8, with one transaction for each change.** A unique key
   `(routine_id, due_at)` replaces the ledger file and its leases. A foreign
@@ -60,6 +66,15 @@ this file. All paths below are in the reference project.
     `server/webhooks.ts:746`,
     `:766`, `:812`, `:819`; `server/waits.ts:386-387`;
     `server/host/check-backs.ts:153`.
+  - **Changed by v0.1.190:** the reference repaired one of the six places.
+    A fired wait now keeps its record until its follow-up starts, and a
+    refused start is tried again 5 times (`server/waits.ts:424-430`,
+    `:487-514` at `54a74441f`, commit `32b5127e9`). The source
+    `server/waits.ts:386-387` is out of date. Two new places of the same
+    kind are in the range: a wait and its card are two writes
+    (`server/waits.ts:235-253`, P1064), and the pin of a run conversation is
+    a second save after `createTask` (`server/index.ts:8677`, P1059). This
+    proposal stays needed.
 - **P175 (question for the author). Is model text that the store kept
   "stored data"?** `AGENTS.md` says that text that opens a delegated turn
   is built from stored data, never from model output. Four openings of the
@@ -101,6 +116,11 @@ this file. All paths below are in the reference project.
     (`server/routines.ts:1123-1125`, `:1136`;
     `server/routine-bounds.ts:90-95`; commit `681bc6f50`, in the tag). P748
     ports this hold, and this proposal gives it its deadline.
+  - **Changed by v0.1.190:** the end of a wait whose chat stays busy still
+    has no deadline. The post is at `server/waits.ts:421-423` and the busy
+    check at `server/wait-host.ts:141` (at `54a74441f`). Only the start of
+    the follow-up is now bounded, to 5 tries 60 s apart
+    (`server/waits.ts:27-29`, `:496`). This proposal stays needed.
 - **P178 (step 15). One newtype for each bounded field.**
   - Why: the reference checks one field with two ranges. The run limit is 5
     to 240 minutes in the bot tool and 5 to 1,440 in the service. The note
@@ -460,6 +480,10 @@ below is after v0.1.186.
     of the turn ("continues after a reset"), not of the engine.
   - Test: compare `server/check-backs.e2e.test.ts:62-73` and
     `server/turn-context.test.ts:37-47`.
+  - **Changed by v0.1.190:** the check-back start is now at
+    `server/index.ts:8806`, and it also passes `ownRoot: true` (commit
+    `3ffcd56eb`). The continuation line does not change. P1071 ports the
+    root.
 
 ## Proposals from the changes up to `fa1a92378` (after v0.1.187)
 
@@ -530,3 +554,286 @@ and no release yet. The main session gives the P-numbers.
   - Option b: the delete command of each kind returns a typed refusal, and
     the window closes the panel only on success.
   - Test: compare `src/components/automations/app-actions.test.ts:67-80`.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The research file has the section "Changes up to `54a74441f` (v0.1.190)".
+Each line number below is at `54a74441f`, the tag v0.1.190 (released on
+2026-12-01). The main session gives the P-numbers. The release also has the
+"Pause all" commit `e27a81dbe`, so P926 and P927 now follow a released
+behaviour.
+
+- **P1059 (step 15). A routine keeps the computer of the chat where it was
+  made, and the run conversation gets its pin in one transaction.**
+  - **Problem in the reference:** the host makes the run conversation
+    (`store.createTask`, a save of the bot record at `server/store.ts:2134`)
+    and then writes its pin in a second save (`server/index.ts:8677`,
+    `server/store.ts:2010-2020`). A stop between the two saves leaves a run
+    conversation with no pin. A retry keeps the run's `threadId`, so the
+    turns of the run then work on the Works on setting, not on the computer
+    that the routine shows. This comes from a read of the code. No test
+    covers it. The theme is "State lost at a restart or a crash" of
+    `changelog.md` section 5. The problem came in v0.1.190 (commit
+    `4184d865e`).
+  - What the reference does (commits `4184d865e` to `12dc85702`):
+    - a routine has an optional `computer`: `local`, `vm`, `cloud` or
+      `browser` (`packages/phone-protocol/src/routines.ts:144-146`, `:198`).
+      Only a bot routine that does not run on the cloud desktop keeps it
+      (`server/routine-computer.ts:7-10`).
+    - the confirm of a create card keeps the computer that the person chose
+      for that chat, not an Auto pick, and only for the chat's own bot
+      (`server/routine-requests.ts:1389-1392`,
+      `server/routine-computer.ts:20-23`).
+    - an update with no value keeps it, and `null` clears it
+      (`server/routines.ts:628`, `:653`).
+    - a run copies it when the run is made
+      (`server/routine-run-definition.ts:27`, `:41`). A run that starts a
+      new conversation pins it there. A run that continues a conversation
+      keeps the pin of that conversation (`server/index.ts:8491-8499`,
+      `:8677`).
+    - for a bot on its team's computer, only `cloud` is accepted
+      (`server/routine-computer.ts:12-18`, `server/routines.ts:568`, `:631`).
+  - In our port the runtime writes the run conversation, its pin and their
+    event in one transaction, as `AGENTS.md` asks. The kept computer is a
+    column of the routine row and of the run row.
+  - Test: the fake driver and the in-memory store. A routine with
+    `computer: vm`, a run now, the new conversation has the pin, and a
+    restart before the turn keeps it. Compare
+    `server/routine-computer.test.ts:103`, `:120`.
+- **P1060 (decision, step 15, with P173 and P19). Where the port keeps a
+  webhook secret that it must use again.** The author decides.
+  - What the reference does: the store keeps a hash of the secret for the
+    bearer door, and a sealed copy (AES-256-GCM) for Copy address. The key
+    of the seal is the file `webhook-key` beside `webhooks.json`
+    (`server/webhooks.ts:443`). Since v0.1.190 the GitHub door unseals the
+    copy at each call, because an HMAC check needs the secret itself
+    (`server/webhooks.ts:630-633`, commit `08f12726e`). So the GitHub door
+    is a second reason to keep a secret that the server can read again.
+  - Our rule: `AGENTS.md` says "Never log or persist secrets." P19 puts the
+    API key in the keychain of the system only.
+  - Option a: keep the webhook secret in the keychain, keyed by the
+    endpoint id, as P19 does for an API key. The store keeps only the hash.
+    The GitHub door and Copy address read the keychain.
+  - Option b: follow the reference. A sealed copy in the store and a key
+    file with mode 0600. This needs a recorded exception to the rule of
+    `AGENTS.md`.
+  - Option c: no signed GitHub door and no Copy address. The store keeps
+    only the hash. GitHub cannot send a bearer header, so a GitHub sender
+    must put the secret in the URL.
+  - Why: the theme "A secret or an access right in the wrong place" of
+    `changelog.md` section 5. The GitHub door keeps the secret out of the
+    URL (`server/webhook-address.ts:40`), so options a and b answer that
+    theme better than option c.
+- **P1061 (step 15, after P1060). A signed door for GitHub deliveries.**
+  Follows the reference (commits `08f12726e`, `8d1ef0d69`):
+  - the path `/hooks/<id>/github` (`server/webhook-ingress.ts:120`).
+  - `X-GitHub-Delivery` and `X-GitHub-Event` are required, and they alone
+    give the delivery id and the event name (`:121-125`, `:135`).
+  - HMAC-SHA256 over the raw bytes, before any decode, with a compare in
+    constant time (`server/webhooks.ts:625-634`).
+  - then the same admission as the bearer door: pause, event types,
+    deduplication, queue limit and rate limit (`server/webhook-ingress.ts:147`,
+    `:155-160`).
+  - the address for a bot has `githubUrl` with no secret in it, and a note
+    that says not to add `/github` to an address that has the secret
+    (`server/webhook-address.ts:40`, `:42`).
+  - a 400 or a 413 is recorded only after the call is authenticated
+    (`server/webhook-ingress.ts:166-168`).
+  - a secret that the server cannot read fails closed with a reason that
+    tells the person to replace the address (`server/webhooks.ts:793`).
+  - Why: a GitHub retry is a duplicate by its own delivery id, also when
+    another header changes (`server/webhook-ingress.ts:124`). This answers
+    "The same work done or delivered two times, or lost" for GitHub.
+  - Test: compare `server/webhook-github.test.ts:59`, `:75`, `:96`, `:104`,
+    `:129`, `:183`, `:202`.
+- **P1062 (step 15, with P174). A refused start of a wait follow-up is tried
+  again with the decided result.** Follows the reference (commits
+  `32b5127e9`, `8bd999ca7`):
+  - the post loop starts the follow-up before it removes the wait
+    (`server/waits.ts:424-430`).
+  - a refused start is tried again 5 times, 60 s apart, and the retry state
+    is on the row (`followUpTries`, `followUpRetryAt`,
+    `server/waits.ts:27-29`, `:59-61`, `:487-501`).
+  - the retry does not ask the condition again. The decided ending stays
+    (test `server/waits.test.ts:640`).
+  - after the last try, a "stopped" line with its own key
+    `waitFollowUpLost` says that the work did not run
+    (`server/waits.ts:503-514`, `server/wait-notice-text.ts:16-19`).
+  - Why: the theme "The same work done or delivered two times, or lost" of
+    `changelog.md` section 5. Before v0.1.190, a refused start or a stop
+    between the save and the start lost the follow-up. In our port the
+    follow-up run and the removal of the wait are one transaction (P174),
+    so a stop cannot lose it. The retry is still needed for a refusal.
+- **P1063 (step 15, with P1062). The line of a follow-up that never started is
+  a stored ending.**
+  - **Problem in the reference:** when the post of the "work did not run"
+    line throws, `followUpLost` only logs it (`server/waits.ts:506-510`)
+    and removes the wait anyway (`:511`). Then the person reads only "done"
+    and never learns that the work did not run. The theme is "The same work
+    done or delivered two times, or lost" of `changelog.md` section 5
+    (v0.1.74, v0.1.108, v0.1.186 among others). The problem came in
+    v0.1.190 (commit `32b5127e9`).
+  - In our port the last failed try writes a new ending `FollowUpLost` on
+    the wait row with its event, in one transaction. The normal post step
+    posts it, and it removes the row in the same transaction as the post.
+    A failed post keeps the row for the next pass.
+  - Test: a fake driver that refuses the start 5 times, and a store whose
+    first append of the line fails. The line must appear on the next pass.
+- **P1064 (step 15, with P174). A wait and its card are written in one
+  transaction.**
+  - **Problem in the reference:** `create` saves the wait
+    (`server/waits.ts:235`), then writes the card (`:239`), then saves the
+    card id (`:252`). Since v0.1.190 a throw from the card takes the wait
+    out again (`:240-249`, commit `705d21f49`). But a stop between the save
+    and the removal, or a failed removal, still leaves a wait with no card
+    (`:244-249`). The person cannot cancel that wait, and the model may ask
+    again, so two waits fire. The theme is "The same work done or
+    delivered two times, or lost" of `changelog.md` section 5.
+  - In our port the wait row, the card message and their events are one
+    transaction. A refusal leaves nothing.
+  - Test: compare `server/waits.test.ts:289`, `:300`, with a store that
+    fails the write of the card.
+- **P1065 (step 15). One function gives the computer of a run, for the turn,
+  the start check and the keep-awake check.**
+  - **Problem in the reference:** two functions must agree on the computer
+    of a run: `turnSurfacePlan` for the turns (`server/index.ts:5928-5940`)
+    and `runCloudComputerOwner` for the start check
+    (`server/routine-computer.ts:41-46`). In this range they did not agree
+    for a time: after `4184d865e`, a run that keeps the Local VM waited for
+    the bot's cloud computer, and `3833a7416` repaired it.
+  - What the reference does: the start check of a run waits for the bot's
+    cloud computer only when the run uses it. The order is the pin of the
+    conversation that the run continues, then the kept computer, then the
+    Works on setting (`server/routine-computer.ts:38-46`,
+    `server/index.ts:5605-5610`, commits `3833a7416`, `b40a7bff8`). The
+    turn path (`turnSurfacePlan`, `server/index.ts:5928-5940`) and the gate
+    path (`runCloudComputerOwner`) are two functions that must agree.
+  - In our port one function of `bot-core` gives the computer of a run, and
+    the turn, the start check and the keep-awake check call it.
+  - Judgment call. The nearest theme is "A turn or a wait that does not
+    end": in the range, `4184d865e` made a run that keeps the Local VM wait
+    for the cloud computer, and `3833a7416` repaired it. One function
+    avoids a second such mismatch. The author can keep the reference.
+- **P1066 (step 15). "Runs on" shows the computer that the turns use.**
+  - **Problem in the reference:** the refusal for a bot on its team's
+    computer runs only at a create, at an edit that sets a computer and at
+    a change of bot (`server/routines.ts:568`, `:631`). A routine saved
+    before its bot joined a team computer keeps its computer. Each turn
+    ignores it and uses the team computer (`server/index.ts:5929`,
+    `:5939`). The details still show the kept computer, for example "The
+    bot's private desktop" (`src/lib/routine-display.ts:75`). The person
+    reads one computer, and the bot works on another. This comes from a
+    read of the code. No test covers the label.
+  - Judgment call: no theme of `changelog.md` section 5 has this problem.
+    The author can keep the reference.
+  - In our port the details take the computer from the function of P1065.
+    A stale kept computer shows as "not used: this bot works on its team's
+    computer".
+  - Test: a routine with `computer: vm`, then the bot joins a team
+    computer. The view gives the team computer and the note, and the turn
+    uses the team computer.
+- **P1067 (step 15). A computer that the routine cannot keep is refused, not
+  dropped.**
+  - **Problem in the reference:** a `computer` on a room goal or on a cloud
+    run is dropped with no message (`server/routine-computer.ts:8`,
+    `server/routine-input.ts:96`). A bot that asks for `vm` on a cloud run
+    gets a saved routine with no computer and no word about it. The
+    refusals that exist are English text in a plain `Error`
+    (`server/routine-input.ts:95`, `server/routine-computer.ts:13`).
+  - Judgment call: no theme of `changelog.md` section 5 has this problem.
+  - In our port the runtime returns a typed refusal, for example
+    `RoutineRefusal::ComputerNotKept { reason }` with the reasons
+    `RoomGoal`, `CloudRun`, `TeamComputer` and `Unknown`. The UI writes the
+    words. The editor still clears the value before a cloud save, as the
+    reference does (`src/components/RoutineCalendarPage.tsx:499`).
+- **P1068 (step 15, with P1062). The follow-up starts before the "fired" line
+  and its notification.**
+  - **Problem in the reference:** the "fired" line and its `wait`
+    notification go out first (`server/waits.ts:422`,
+    `server/wait-host.ts:148`). The start of the follow-up comes after it
+    (`server/waits.ts:425-426`). When the start is refused, the person
+    reads "done", and about 4 minutes later "the work did not run".
+  - Judgment call. The nearest theme is "The same work done or delivered
+    two times, or lost". The author can keep the reference.
+  - In our port one transaction queues the follow-up run, writes the
+    "fired" line, removes the wait and writes their events. A refusal
+    (a paused bot, a usage cap) keeps the wait with its decided result, as
+    P1062 says, and no "fired" line goes out until the start is done.
+- **P1069 (step 15, after P1061). Refuse an unknown endpoint before the body of
+  a GitHub call is read.**
+  - **Problem in the reference:** the GitHub door reads up to 256 KiB
+    before it checks that the endpoint exists
+    (`server/webhook-ingress.ts:135-136`, and the look-up at
+    `server/webhooks.ts:628-629`). Any sender can make the server read that
+    much on any `wh_` path. The bearer door does not have this problem,
+    because it authorizes before it reads (`server/webhook-ingress.ts:147`,
+    `:152`).
+  - Judgment call: no theme of `changelog.md` section 5 has this problem.
+  - In our port the receiver looks up the endpoint and checks that its
+    secret is available before it reads the body. Then it reads the body
+    and checks the signature.
+- **P1070 (step 15, after P1061). Count the refused GitHub signatures, apart
+  from the history.**
+  - **Problem in the reference:** a GitHub call with a wrong signature
+    records nothing (`server/webhook-ingress.ts:148`). So a webhook with a
+    wrong secret in GitHub leaves no trace on the Automations page. The
+    person sees the failure only in the list of deliveries of GitHub. The
+    reference chose this so that a sender with no secret cannot push
+    accepted attempts out of the history (`server/webhook-github.test.ts:155`,
+    `:183`).
+  - Judgment call: no theme of `changelog.md` section 5 has this problem.
+    The author can keep the reference.
+  - In our port one counter row for each endpoint keeps the count, the
+    time of the first and the last refusal and the last delivery id. It is
+    separate from the history and never pushes an attempt out. The page
+    shows "N refused signatures since <time>".
+- **P1071 (step 15, with step 13). A check-back turn is its own root.**
+  Follows the reference (commit `3ffcd56eb`). The check-back start passes
+  `ownRoot: true`, and the turn begins its own coordinator root with the
+  stored origin of the check-back (`server/index.ts:7629-7634`, `:8806`).
+  So the turn can give work to a teammate with `coordinate_bots`.
+  - In our port the start of a check-back makes a root assignment of the
+    runtime, with the stored origin as its owner (P898 gives its line).
+  - Test: compare `server/check-backs.e2e.test.ts:79-81`.
+- **P1072 (step 15). The end of a wait is an event, for every way it ends.**
+  - What the reference does (commit `1fc1e3602`): the host callback `ended`
+    runs after a cancel, a removal for a deleted bot, a posted ending and a
+    lost follow-up (`server/waits.ts:309`, `:327`, `:432`, `:513`). The
+    close of a hand-off thread looks again then
+    (`server/index.ts:8806`). The release note says: "**A conversation a
+    bot opened for one hand-off** also closes when that work fails or is
+    stopped."
+  - **Problem in the reference:** the callback does not run when the tick
+    drops a wait whose bot or chat is gone (`server/waits.ts:364-368`). So
+    the close of a hand-off thread does not look again at that time. This
+    comes from a read of the code. No test covers it.
+  - Judgment call: no theme of `changelog.md` section 5 has this problem.
+  - In our port the removal of a wait row writes a `wait.ended` event in
+    the same transaction, also for the drop of a gone chat. The close of a
+    hand-off thread reads the event.
+- **P1073 (step 15, the window). The caption of a run's line is a
+  boundary.** Follows the reference (commit `66ab76ebb`): the name, the
+  time, the state word and "See run" in one chip, a rule line after it, and
+  a run row that never joins the row above it
+  (`src/components/RoutineRunCard.tsx:152-171`,
+  `src/components/chat-bubble.ts:110`, `:137`). The release note says:
+  "**Routine replies start with a clear header**". This is for our
+  TypeScript desktop. `MEMORY.md` forbids a coloured line on the left edge
+  of a component, and this caption has none.
+  - Test: compare `src/components/ChatView.automation.test.ts:130`.
+- **P1074 (step 15, with step 16). The page of routines explains the tools
+  and the approvals of a routine.** Follows the docs page of the reference
+  (`apps/docs/content/docs/features/automation.mdx:31-59`, commit
+  `44cf678d4`) once our tool selection and approval levels exist. The text
+  that is true for one engine only, such as `ToolSearch` and `CronCreate`,
+  goes behind a capability flag of the driver, not the engine name
+  (`AGENTS.md`).
+- **P1075 (the part after step 16, with P180). The Gmail draft of a
+  read-and-draft run shows as a card.** Follows the reference (commit
+  `778262b8f`). The fence of the run still allows only
+  `GMAIL_CREATE_EMAIL_DRAFT` (`server/index.ts:14204`,
+  `server/read-and-draft.ts:48`). After the relay saves the draft, the
+  card shows in the run's own conversation (`server/index.ts:14271`,
+  `server/email-draft-card.ts:120-125`). The card itself belongs to the
+  plan of the connected apps. This proposal only says that the run of a
+  proactive routine uses it.
