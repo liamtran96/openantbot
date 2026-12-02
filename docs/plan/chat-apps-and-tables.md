@@ -490,3 +490,158 @@ The main session gives these proposals their P-numbers. Line numbers are at
 
 The most important: P920, because it changes the click model of every page
 card and adds a layer to the room rule of P647.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Line numbers are at
+`54a74441f`. The research is in the section "Changes up to `54a74441f`
+(v0.1.190)" of
+[`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
+Our plan has no step that publishes a page. So P1101 to P1103 apply only if
+the author puts publishing in scope with P644.
+
+### P1101 (decision, with P644). Publishing a page: one record type, and the visibility is required.
+
+- **What:** if publishing is in scope, a published page is one record with
+  a typed visibility, `Public` or `Owner`. The Share command and the
+  publish tool must give the visibility. No absent value with a default.
+  Owner-only comes first, because it needs no outside service.
+- **Problem in the reference:**
+  1. An absent `visibility` means two things. The server keeps the stored
+     value (`server/pages/publisher.ts:150`). The window sent the field only
+     for `owner`, so "Anyone with the link" on an owner page published it
+     again as owner-only. `e4a51ac47` fixed the window in the same release
+     (`src/components/app/app-api.ts:126-129`).
+  2. The tool `publish_page` takes `visibility` with no description, and
+     its text still says "Publish a page you made to a public link"
+     (`server/drivers/agents-pages-tools.ts:20`, `:29`). The model is not
+     told what `owner` does.
+  3. The two kinds live in two files, `published-pages.json` and
+     `owner-pages.json` (`server/pages/store.ts:95-137`). The reason is a
+     safe rollback to an older release. We have no older release to protect.
+- **Follow the reference for the access model of an owner page:** only the
+  owner opens it (`server/routes/published-pages.ts:116-118`). Another
+  caller gets the same 404 as for a page that does not exist. The system
+  browser gets a one-time code of two minutes, and the code becomes a
+  cookie for the path of that page only (`server/pages/owner-links.ts:24-32`,
+  `:206-222`). The page runs in an opaque origin with its own CSP
+  (`:34-43`). Each answer has `cache-control: private, no-store`
+  (`:94-95`).
+- **Reason:** a typed field removes the wrong default. A described field
+  tells the model what it chooses.
+- **Problems table rows:** "A secret or an access right in the wrong
+  place".
+
+### P1102 (plan, the new step of P644, `bot-core`). A page record has an owning bot, and each change by id checks it.
+
+- **What:** publish and unpublish by a page id check that the bot of the
+  call owns the record. A refusal is typed. The files are saved only after
+  the check.
+- **Problem in the reference:** publish with a `page_id` finds the record
+  by the id only (`server/pages/publisher.ts:117`, `:149`). For an owner
+  page the server saves the new files before any other check (`:167`). An
+  unpublish by `page_id` also has no check of the bot
+  (`server/routes/published-pages.ts:72-73`, `publisher.ts:332-335`). Only
+  the unpublish by path checks the bot (`:336-347`). So a bot that knows
+  another bot's page id can replace or remove that page. The page id is in
+  the card and the link. Public pages had the same rule before v0.1.190.
+- **Reason:** "a secret or an access right in the wrong place". On a server
+  with more than one person, one bot can change the page of another.
+
+### P1103 (plan, the new step of P644, `bot-core`). Page records in the store, written with their event in one transaction.
+
+- **What:** the page records go in our store, not in a JSON file. A switch
+  from public to owner writes the new record and removes the old one in one
+  transaction. A failed read gives a typed error, and no write follows.
+- **Problem in the reference:**
+  1. A read error, bad JSON or another version of `owner-pages.json` gives
+     an empty list (`server/pages/store.ts:40-49`). The next publish writes
+     the whole list over the file (`:51-54`). All owner records are then
+     lost. Their folders stay on disk, and no link serves them.
+  2. The server forgets the public record before it writes the owner record
+     (`server/pages/publisher.ts:186`, `:190`). A crash between the two
+     leaves owner files with no record.
+- **Reason:** "a file written over after a failed read" and "state lost at
+  a restart or a crash". Our rule in `AGENTS.md`: the row and its event in
+  one transaction. `changelog.md` section 7 gives the typed load for step 6.
+
+### P1104 (plan, the new step of P644, `bot-desktop`). Point takes a text selection, with a limit on the total text.
+
+- **What:** follow the reference for the highlight:
+  1. A pick can carry a range: UTF-16 offsets in the text of the element,
+     and a hash of the selected text (`shared/app-frame/point.ts:36-41`,
+     `:249-253`). The host checks the range: three integer keys, start
+     below end, at most 2,000 units (`:83-90`).
+  2. A selection becomes a highlight when the pointer lifts, or on Enter
+     (`:449-453`, `:477`). No extra button.
+  3. A pick counts only while the frame shows the version of the card
+     (`src/components/app/AppMessage.tsx:194`,
+     `src/components/app/PageTools.tsx:167-168`, `:185-188`).
+  4. The server builds the prompt line from the checked range and puts the
+     selected text inside the records block. The note of the person stays
+     outside it (`server/pointed.ts:12-24`, `:47-58`).
+- **Problem in the reference:**
+  1. The limits are 1,000 code points of text for each pick and 100 picks
+     for each message (`point.ts:25`, `:30`). So one message can carry about
+     100,000 characters of page text. We add a limit for the total text of
+     one message, and a typed refusal past it.
+  2. The highlight listens only to `mouseup` (`point.ts:451`). A touch
+     selection may never become a highlight (not verified). We use pointer
+     events, which cover mouse, pen and touch.
+- **Reason:** "the size of the tool list" is a theme of prompt size. A
+  message must not grow without a limit. Item 3 fixes a race in the
+  reference, and we take it from the first version.
+- **Problems table rows:** "'Busy' and races between bots" (item 3 follows
+  the fix).
+
+### P1105 (plan, step 16, `bot-engine`, with P921). The remote MCP client keeps a legacy SSE endpoint on the origin of the server.
+
+- **What:** follow the reference. Our remote MCP client refuses an
+  `endpoint` event that names another origin. It fails the open with a
+  typed error.
+- **Fact from the reference:** each POST to the endpoint carries the
+  configured headers of the server. An endpoint on another origin would get
+  them (`server/mcp-http.ts:387-391`, comment at `:388-389`, `eb5eabc5f`).
+  The app connections use the same client
+  (`server/mcp-app-connections.ts:151-163`).
+- **Reason:** follows the reference. It fixes "a secret or an access right
+  in the wrong place". P921 puts the request rules of our MCP clients in one
+  function. This check belongs in the same module.
+
+### P1106 (judgment call, our build). No generated bundle with a hash that changes with the build machine.
+
+- **What:** a generated file that a test compares is built in the build, or
+  the build is reproducible and CI checks it. We check in no bundle whose
+  bytes depend on the machine that built it.
+- **Problem in the reference:** four commits of one release only built
+  `shared/app-frame/app-host.html` again (`1f228ab60`, `1f6f9703c`,
+  `51519a4aa`, `4fff71001`), and two other commits did the same. No source
+  of the bundle changed. Only the hash on line 1 and the short names
+  changed. The phone tests compare that hash
+  (`scripts/build-app-host.ts:1-2`, `:53`).
+- **Why a judgment call:** we have no phone host page now. The rule matters
+  when we check in a generated file.
+- **Problems table row:** "Tests that fail by chance, and a red main
+  branch".
+
+### Older proposals that the range changes
+
+- **P656:** the table code moved. Search, sort, CSV export and the formula
+  escape are now in `src/lib/table-helpers.ts:41-64`. The escape is the
+  app's own `csvCell`, not Papa Parse (`:53-64`). The file limits are at
+  `table-helpers.ts:1` and `src/lib/table-data.ts:15-17`. The rules stay
+  the same, so P656 stays right. Its source lines `table-data.ts:3-6`
+  and `:77-82` are now at these places (changed in v0.1.190).
+- **P920:** the citation button for selected page text does not show
+  while Point is on (`src/components/app/AppMessage.tsx:398`). The footer
+  button lines are now `:296` and `:365-369` (changed in v0.1.190).
+- **P659:** `html.tooLarge` is now at `src/locales/en.json:157` (changed
+  in v0.1.190). The point stays right.
+- **New fact for P657 and P658:** the live folder timer of 5 s now runs
+  only while the server watches a live page
+  (`server/chat-apps.ts:553-562`, `:631`). It stops for good at `close()`
+  (`:663-666`). We take this rule: no timer runs with no work.
+
+The most important: P1102 and P1103, because they are access and data-loss
+problems that the reference carries into a new feature. P1101 comes first in
+time, because P644 decides if publishing is in scope at all.

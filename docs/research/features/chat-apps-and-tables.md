@@ -25,6 +25,14 @@ steps that fit.
   The other line numbers stay at `42f86aefd`. Two readers read the commits:
   one for the chat apps, one for the file previews. The main session
   checked the key facts against the code.
+- **Updated on 2026-12-01 to commit `54a74441f`** (the tag of the release
+  v0.1.190). This file is correct at `54a74441f` for the changes that the
+  section "Changes up to `54a74441f` (v0.1.190)" names. That section gives
+  its line numbers at `54a74441f`. The commits from `238f2c67e` to
+  `fa1a92378` change no file of this feature (that section says how this
+  was checked). The other line numbers stay at the commit that their
+  section names. An older line that the range moved or made wrong has a
+  mark "(changed in v0.1.190, ...)".
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -191,6 +199,318 @@ These commits change a file that this file cites, but not this feature:
   this file read in ranges for the UI extension of `initialize`. The file
   now has 981 lines.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`, which ends at the tag
+of the release v0.1.190 (2026-12-01). Each line number in this section is at
+`54a74441f`. It gives the net change of the range, so a change and its
+revert are not in it.
+
+This file was last updated at `238f2c67e`. The update to `fa1a92378` did not
+read it. A `git log 238f2c67e..fa1a92378` gives no commit on these files of
+the feature:
+
+- `packages/phone-protocol/src/app.ts`, `shared/app-frame/` and
+  `src/components/app/`.
+- `server/chat-apps.ts`, `server/chat-apps-mcp.ts`, `server/mcp-app-*.ts`,
+  `server/routes/chat-apps.ts` and `server/routes/bot-page-rpc.ts`.
+- `server/drivers/agents-app-tools.ts`, `server/tool-summary.ts` and
+  `src/components/ToolActivity.tsx`.
+- the table and preview files, `src/components/settings/`,
+  `ShortcutHint.tsx`, `McpAppsSwitch.tsx` and `src/lib/hosted-mcp-apps.ts`.
+- `server/drivers/chat-mcp-tools.ts` and `server/mcp-registry.ts`.
+
+The other cited files were not checked over that gap, for example
+`server/index.ts`, `src/locales/en.json`, `server/store.ts` and
+`server/message-db.ts`.
+
+Two readers read the commits of this feature: one for the owner-only pages,
+one for Point. A third reader found the change of the table files. The
+writer of this update checked the key facts against the code at `54a74441f`.
+
+### The changes
+
+1. **A published page can be "Only you"** (`135d80979`, `8128be149`,
+   `6e2969fd6`, `e4a51ac47`). The release note says: "Published pages can
+   be "Only you": they stay on your server and open only for you."
+   1. The wire type `PublishedPageVisibility` is `"public"` or `"owner"`.
+      An absent value means public, so an older page reads as public
+      (`packages/phone-protocol/src/published-page.ts:1-3`, `:16-17`).
+   2. The tool `publish_page` gets `visibility` with the enum `public`,
+      `owner` and no description. Its text still says "Publish a page you
+      made to a public link anyone with it can open"
+      (`server/drivers/agents-pages-tools.ts:20`, `:29`).
+   3. The Share button of a page card posts
+      `POST .../messages/<id>/app/publish` with `{rev?, visibility?}`. Any
+      other key gives 400 (`server/routes/published-pages.ts:43-45`,
+      `:130-131`). The window now sends `visibility` each time, `public`
+      too (`src/components/app/app-api.ts:124-130`). Before `e4a51ac47` it
+      sent only `owner`. The server keeps the stored visibility when the
+      field is absent (`server/pages/publisher.ts:150`). So "Anyone with
+      the link" on an owner page published it again as owner-only.
+   4. Two record files: `published-pages.json` for public pages and
+      `owner-pages.json` for owner pages. An older release never opens the
+      second file, so a rollback cannot publish an owner page to the public
+      service (`server/pages/store.ts:95-137`).
+   5. The files of an owner page are in `<DATA_DIR>/owner-pages/<pageId>/`,
+      folders 0700 and files 0600 (`server/pages/owner-files.ts:12`). A save
+      writes a new staging folder, needs an `index.html`, and then swaps the
+      folders with a `.old` backup. The next save repairs a save that
+      stopped between the two renames (`owner-files.ts:21-52`). A read takes
+      only a regular file inside the page folder, so no link and no `..`
+      (`:55-65`).
+   6. An owner publish (`server/pages/publisher.ts:162-203`):
+      1. The page id is the old id, or 16 random bytes as hex (`:51`,
+         `:163`).
+      2. The link is `<origin>/api/published-pages/<id>/` (`:154`). The
+         origin is the public URL of the server, else
+         `http://127.0.0.1:<PORT>` (`server/index.ts:11922`).
+      3. A turn that stopped changes nothing (`publisher.ts:164-165`).
+      4. The server saves the files first. A failed save gives 500 "The
+         page couldn't be saved on this server. ..." (`:166-170`).
+      5. A public page becomes owner-only only after its public copy is
+         gone. Any failure other than `gone` removes the saved files and
+         gives "The page could not be made owner-only: ..." (`:171-187`).
+      6. The server writes the record in `owner-pages.json` (`:190-192`).
+         No call goes to the pages service, so the plan limit of pages does
+         not apply (`:197`).
+   7. Owner to public: the owner id "means nothing to the pages Worker", so
+      the page gets a new public link. After the upload, the server removes
+      the owner files and record and draws each old card again
+      (`publisher.ts:214-216`, `:243-251`).
+   8. An unpublish of an owner page removes its folder, with no network
+      call. A folder with no record is removed too (`publisher.ts:264-273`).
+   9. **Who can open an owner page** (`server/pages/owner-links.ts`,
+      `server/routes/published-pages.ts:103-124`):
+      1. Only owner-trust loopback (the desktop app) or a session with the
+         admin scope. A member, a guest or a bot shell with service trust
+         gets 404 "Not found.", as for a page that does not exist
+         (`published-pages.ts:116-118`, `server/request-auth.ts:74-78`).
+      2. The stable link serves the page itself. A path with no last `/`
+         gets 308 (`owner-links.ts:120-122`).
+      3. An HTML file starts with `<!DOCTYPE html><base
+         href="/api/owner-page-files/<token>/...">`, so its relative
+         addresses load from a token folder (`:136-139`). The token is 32
+         random bytes, one for each page and viewer. It lives one day after
+         its last use. At most 2,000 tokens exist, and the oldest goes first
+         (`:29-31`, `:78`, `:81-93`).
+      4. The token folder answers only GET and HEAD. Else it gives 405
+         "Read only." (`:163-166`). A token folder opened as a page goes
+         back to the stable link with 303 (`:172-176`). Only the opaque
+         origin `null` of the sandbox may read a file across origins
+         (`:188-199`).
+      5. A grant works only while the page is still owner-only and the
+         session that asked is still signed in (`:79-80`,
+         `published-pages.ts:119-121`). So "public", an unpublish or a sign
+         out ends each grant.
+      6. The system browser that the desktop app opens has no session. The
+         desktop asks `POST /api/published-pages/<id>/open` for a one-time
+         link with the query `omb_page_code`
+         (`published-pages.ts:115`, `:122`, `owner-links.ts:26`). The code
+         is spent on its first use, lives two minutes, and at most 200
+         exist (`:30`, `:32`, `:206-209`). It becomes the cookie
+         `omb_owner_page`: HttpOnly, SameSite=Lax, a path of this page
+         only, one day, Secure on https (`:24`, `:211-222`).
+      7. A request with that cookie gets its answer before the sign-in gate
+         (`server/index.ts:12414`, `owner-links.ts:224-229`).
+      8. The page has its own CSP. It is the CSP of a bot page, plus the
+         origin of the server. `base-uri` is only the token folder prefix.
+         The sandbox is `allow-scripts allow-forms allow-modals
+         allow-downloads allow-top-navigation-by-user-activation`, with no
+         same origin (`owner-links.ts:34-43`).
+      9. Each answer has `cache-control: private, no-store`, `nosniff` and
+         `referrer-policy: no-referrer` (`:94-95`, `:129-134`).
+      10. Grants, codes and tokens are in memory only (`:75-76`). A restart
+          ends each open copy.
+   10. On the desktop, `openExternalLink` changes a link whose path is
+       exactly `/api/published-pages/<id>/` into a one-time link. It keeps
+       the old link when the call fails or the answer has another origin or
+       path (`src/lib/app-links.ts:45-72`). So the card, the page tools, a
+       reply and the Published apps page all get it.
+   11. The window: the chat card shows a lock and an "Only you" pill
+       (`src/components/PublishedPageCard.tsx:39-45`). The page tools show
+       a chip "Only you" or "Anyone with the link" before the first Share
+       (`src/components/app/PageTools.tsx:256-261`). After the Share, the
+       chip is in the link row, and a press publishes again with the other
+       value (`:311-317`). A switch gives a new link, so the line "Updated
+       at the same link" does not show (`:72-77`). The texts are at
+       `src/locales/en.json:8351-8355`. The Published apps list marks an
+       owner page "Only you" (`server/host/published-apps.ts:135`,
+       `en.json:7479`).
+   - Problems of section 5:
+     - "A secret or an access right in the wrong place": it adds an access
+       path, with the guards of item 9. `8128be149` and `6e2969fd6` removed
+       a reusable token from the address bar in the same release. The
+       folder token stays in the `<base>` of the page, so a script of the
+       page can read it.
+     - "A file written over after a failed read": `owner-pages.json` uses
+       the same reader as `published-pages.json`. A read error, bad JSON or
+       another version gives an empty list (`server/pages/store.ts:40-49`).
+       The next owner publish writes the whole list over the file
+       (`:51-54`). The folders of the lost records stay on disk, and no
+       link serves them.
+     - "State lost at a restart or a crash": the server forgets the public
+       record before it writes the owner record
+       (`publisher.ts:186`, `:190`). A crash between them leaves owner files
+       with no record. An unpublish by the page id still removes them
+       (`:266`).
+     - "A feature added, then removed or reversed": none in the net. A
+       wrong default between the window and the server came and went in the
+       release (`e4a51ac47`).
+     - "The size of the tool list": the description of `publish_page` got
+       shorter by a few words, and `visibility` has no description
+       (`server/drivers/agents-pages-tools.ts:20`, `:29`).
+     - Also: publish and unpublish with a `page_id` find the record by the
+       id only, with no check of the bot (`publisher.ts:117`, `:149`,
+       `:351-353`). For an owner page the server saves the files before any
+       other check (`:167`). Public pages had the same rule before this range.
+
+2. **Point takes a text selection as a highlight** (`9275a9751`,
+   `c2367fd86`, `87d83115c`). The release note says: "Point at a page:
+   select text to highlight it and add a note." In the method names below,
+   `<app>` replaces the product name.
+   1. A pick can carry `range {start, end, fingerprint}`: UTF-16 offsets
+      into the text of the element, and an FNV-1a hash of the selected
+      text (`shared/app-frame/point.ts:36-41`, `:249-253`). `isPointRange`
+      takes exactly three integer keys, `0 <= start < end <= 1,000,000` and
+      at most 2,000 units (`:83-90`).
+   2. The limits: 1,000 code points of selected text, and 100 picks for
+      each message, up from 30 (`point.ts:23-34`). A pick past 100 is
+      refused, and Point stops (`src/lib/pointed-chips.ts:46`,
+      `PageTools.tsx:170-171`).
+   3. Five Point messages now: `<app>/point`, `<app>/pointed`,
+      `<app>/point-ended`, the new `<app>/point-selection` with the state
+      `none`, `ready` or `too-long`, and `<app>/highlight-selection`.
+      `<app>/marks` takes a selector or `{selector, range}` (`point.ts:3-8`,
+      `:16-21`). The host reads them only from the frame's own window
+      (`:104-107`). For a range pick, a selector over 300 units or with a
+      control character drops the whole pick (`:120-131`).
+   4. In the page, the element of a selection is the common parent of the
+      range. When its selector is missing, too long or finds another
+      element, the element is `body` (`point.ts:381-390`). A selection
+      that is too long gives `too-long` (`:398-401`).
+   5. A selection becomes a highlight when the mouse button goes up, or on
+      Enter (`point.ts:449-453`, `:477`). The page then clears its
+      selection (`:418-426`). The capture handlers now only stop the
+      pointer events, so the browser can select text in Point mode
+      (`:454-461`). A click with a selection picks nothing (`:465-468`).
+   6. A text mark uses the CSS Custom Highlight API in the system colours
+      `Mark` and `MarkText` (`point.ts:337-340`). Without that API, the
+      script paints at most 64 boxes for each mark, and its comment calls
+      this a "shortcut" (`:308-309`). A mark finds its element again and
+      draws nothing when the text at the offsets changed (`:254-326`).
+   7. Point counts only when the frame on screen shows the version of the
+      card: `pointReady = arrived && current?.rev === rev`
+      (`src/components/app/AppMessage.tsx:194`). The Point button is off
+      while it is false (`PageTools.tsx:252`). The hook drops a pick and
+      sends empty marks while it is false (`:167-168`, `:185-188`).
+   8. Two highlights in one element are two chips. Two element picks of one
+      selector are one chip (`src/lib/pointed-chips.ts:35-40`). A highlight
+      chip shows a highlighter icon. The chip list scrolls after 8 rem
+      (`src/components/app/PointedChips.tsx:18`, `:21`, `:25`).
+   9. The hint while Point is on: "Click a part of the page, or select
+      text, to point at it. Press Esc to stop.", or "This selection is too
+      long. Select a shorter passage." (`PageTools.tsx:342`,
+      `en.json:8364-8365`). The old text is now only the tooltip of the
+      Point button (`PageTools.tsx:252`, `en.json:8363`).
+   10. The citation button for selected page text does not show while Point
+       is on (`AppMessage.tsx:398`).
+   11. The server takes `range`. A range pick needs clean text of 1 to
+       1,000 code points. An element pick keeps 400 characters
+       (`server/pointed.ts:12-24`). The prompt line of a range pick is
+       `N. <tag> role R; selected text: T; selector: S; text offsets: a–b;
+       version V`, inside the records block. The notes of the person stay
+       outside it (`server/pointed.ts:47-58`).
+   12. Tests: `shared/app-frame/point.test.ts:173` (a highlight as the
+       pointer lifts), `server/routes/bot-messages-apps.test.ts:339`,
+       `src/components/app/PageTools.test.ts:160`, and a new browser test
+       `scripts/testing/page-point-highlight-ui.e2e.test.ts`. The browser
+       test runs only with the pinned browser or `OMB_UI_E2E=1`
+       (`:15-17`).
+   - Problems of section 5:
+     - "Busy" and races: item 7 fixes a race. A pick or a mark from a frame
+       that still shows another version no longer counts.
+     - "A feature added, then removed or reversed": `9275a9751` added a
+       "Highlight selection" button, a count row and "Clear all".
+       `c2367fd86` removed them two days later. The net has none of them.
+       The page script still handles `<app>/highlight-selection`, but the
+       window no longer sends it (`point.ts:484`).
+     - "Tests that fail by chance": the new browser test drags the mouse
+       and waits up to 10 to 30 s. The run skips it when the browser is not
+       there.
+     - Prompt size: 100 picks of 1,000 code points each can put about
+       100,000 characters of page text in one message
+       (`point.ts:25`, `:30`).
+     - The highlight runs only on `mouseup` (`point.ts:451`). A touch
+       selection may give no `mouseup` (section 9).
+
+3. **The live folder timer runs only while a live page exists**
+   (`af71d3169`). The 5-second timer starts once after a start, to list the
+   live rows. It starts again when the server watches a new live row. It stops after a pass
+   that leaves no live row (`server/chat-apps.ts:551-562`, `:569`, `:631`,
+   `:635`). `close()` stops it for good (`:663-666`). The limits stay: 5 s,
+   50 rows, a retry after 60 s (`:495-498`).
+   - Problems of section 5: "Memory and the number of processes": it fixes
+     a timer that ran on a quiet server.
+
+4. **The table helpers move, and the CSV export has its own escape**
+   (`2f8dffd9b`). All table code except `parseTableFile` moves to
+   `src/lib/table-helpers.ts`. So the first load of the app does not load
+   Papa Parse. `tableCsv` no longer calls `Papa.unparse`. Its own `csvCell`
+   puts `'` before a cell that looks like a formula, with the same pattern.
+   It quotes a cell with `"`, `,`, CR or LF (`table-helpers.ts:53-64`).
+   Search and sort are at `:41-51`. The file limits stay in
+   `src/lib/table-data.ts:15-17`, and the 10 MiB limit is at
+   `table-helpers.ts:1`.
+   - Problems of section 5: none.
+
+5. **The row of a Gmail draft comes first** (`778262b8f`). A message with
+   `emailDraft` has the row kind `widget`, and `RichMessageRow` draws
+   `EmailDraftCard` before all other cards, view-only in a room
+   (`src/components/RichMessageRow.tsx:17`, `:27-28`). The card itself is
+   not in this file.
+   - Problems of section 5: none here.
+
+6. **A legacy SSE endpoint must be on the origin of the server**
+   (`eb5eabc5f`). `RemoteMcpClient` refuses an `endpoint` event on another
+   origin with "invalid endpoint event". Before, each later POST went there
+   with the configured headers of the server (`server/mcp-http.ts:387-391`).
+   The remote connection of an MCP application uses this client, so the fix
+   covers it (`server/mcp-app-connections.ts:151-163`).
+   - Problems of section 5: it fixes "A secret or an access right in the
+     wrong place".
+
+### Commits that change a cited file, but not this feature
+
+- `88bd43fbc`, `8f0a3e130` (the sign-in of an MCP server): `appsFor` is now
+  at `server/mcp-registry.ts:437-439`. The file has 603 lines.
+- `b8ccb0d30` (a "Composio Connect" card): `src/lib/hosted-mcp-apps.ts` has
+  170 lines.
+- `2f8dffd9b` and `6638665dc` (a "promotions" row):
+  `src/components/settings/settings-index.ts` gets two lines. The scores
+  are now at `:293-303`, and the search of other places at `:307-346`.
+- `b9bc3f6b4` (SQLite limits): the SQLite settings of the messages are at
+  `server/message-db.ts:51`, now with `busy_timeout = 5000`. `synchronous
+  = NORMAL` stays. `05540c4eb` moves `workingGoalRunMessages` out, so
+  `liveAppRows` is at `:673-675`.
+- `d92aa550c` and `05f3a389a` (`server/drivers/chat-mcp-tools.ts`): the
+  cancel rule of `0888baa43` is now at `:293-300`. `d92aa550c` also moves
+  `startCheckTimeout` from `server/host/mcp-servers-host.ts` to
+  `server/mcp-start-time.ts`.
+- `server/request-auth.ts` (`4fbe7f544`, `778262b8f`), `server/store.ts`,
+  `server/routes/threads.ts`, `server/drivers/codex.ts`,
+  `server/system-prompt.ts` and `src/components/Sidebar.tsx` change for
+  other features. The shortcut hint of New bot is now at
+  `src/components/Sidebar.tsx:1167`.
+- `1f228ab60`, `1f6f9703c`, `51519a4aa`, `4fff71001`, `2b5e4c66d` and
+  `bf5351f81` build `shared/app-frame/app-host.html` again. Only the hash
+  on line 1 and the short names in the bundle change. No source of the
+  bundle changed. The phone tests compare that hash. Six commits of one
+  release changed the file ("Tests that fail by chance").
+- `1c472d59b` adds a "1 point" label that `c2367fd86` removes with the
+  count row. `42287c2cb` and its revert `658ee0755` change nothing in the
+  net.
+
 ## 2. Files read completely
 
 All paths are in the reference project. "spec" is
@@ -308,7 +628,7 @@ Ranges: `src/locales/en.json` 7405-7409, 8136-8164, 8203-8246, 9922-9929.
 | `src/components/TableFilePreview.tsx` | 100 |
 | `src/components/HtmlFilePreview.tsx`, `.test.ts`, `.dom.test.ts` | 197, 102, 59 |
 | `src/components/RichMessageRow.tsx` | 74 |
-| `src/lib/table-data.ts`, `src/lib/table-fit.ts`, `src/lib/table-file.worker.ts` | 82, 31, 6 |
+| `src/lib/table-data.ts`, `src/lib/table-fit.ts`, `src/lib/table-file.worker.ts` | 82, 31, 6 (`table-data.ts` has 36 at `54a74441f`, and the new `src/lib/table-helpers.ts` has 64) |
 | `scripts/verify-rich-tables.ts` | 51 |
 | `scripts/testing/check-rich-tables.mjs` | 107 |
 | `scripts/testing/rich-table-composer-ui.e2e.test.ts` | 105 |
@@ -327,6 +647,15 @@ Ranges: `src/lib/copy-text.ts` (156) 3-9, 63, 74-143.
 `server/host/message-pages.ts` 8, 20-34. `server/routes/threads.ts` 190-215.
 `server/tool-summary.test.ts` 15-66. `electron/save-file.mjs` 185, 190-229.
 `src/locales/en.json` 116-174, 1033-1045, 1082, 1324-1329, 11427-11453.
+
+Line counts at `54a74441f` (changed in v0.1.190): `server/chat-apps.ts` 672,
+`server/chat-apps.test.ts` 932, `server/routes/bot-messages-apps.test.ts`
+419, `shared/app-frame/point.ts` 487, `src/components/app/AppMessage.tsx`
+410, `PageTools.tsx` 409, `PageTools.test.ts` 389, `PointedChips.tsx` 56,
+`app-api.ts` 146, `src/lib/hosted-mcp-apps.ts` 170, its test 78,
+`src/components/RichMessageRow.tsx` 77, `server/mcp-registry.ts` 603 and
+`server/drivers/chat-mcp-tools.ts` 991. `src/lib/table-data.ts` has 36
+lines, and the new `src/lib/table-helpers.ts` has 64.
 
 ### 2.2 Checks of the verifier and the main session
 
@@ -531,7 +860,7 @@ The verifier opened the cited lines of each key claim. Its result:
 ### 3.4 The window shows the frame
 
 1. `RichMessageRow` draws `AppMessage` for a message of kind `app`
-   (`src/components/RichMessageRow.tsx:34-35`). A row with no valid payload
+   (`src/components/RichMessageRow.tsx:34-35`, now `:37-38`, changed in v0.1.190). A row with no valid payload
    shows its text (`AppMessage.tsx:82-86`).
 2. Only the newest 20 app rows of a conversation mount by themselves. An
    older row shows "Open app" (`app-pool.ts:10`, `AppMessage.tsx:59-70`,
@@ -574,7 +903,8 @@ The verifier opened the cited lines of each key claim. Its result:
    ends would keep its slot, but the bridge ends each teardown after 1 s
    (`app-pool.ts:68-72`, `app-frame-host.test.ts:275-288`). There is no load
    time limit and no fetch time limit for a document (section 9). The
-   full-screen frame is mounted outside the pool (`PageTools.tsx:369-372`).
+   full-screen frame is mounted outside the pool (`PageTools.tsx:369-372`,
+   now `:401-404`, changed in v0.1.190).
 
 ### 3.5 The bridge: the handshake and the methods
 
@@ -628,7 +958,9 @@ The verifier opened the cited lines of each key claim. Its result:
    (`<app>/notifications/selection`, at most 12,001 characters), the page
    heading (`<app>/notifications/heading`) and the Point messages
    (`helper.ts:44-51`, `point.ts:15-18`). The host reads them only from the
-   frame's own window (`app-frame-host.ts:222`, `point.ts:76-79`).
+   frame's own window (`app-frame-host.ts:222`, `point.ts:76-79`). (changed in v0.1.190:
+   Point now has five messages, `point.ts:16-21`, and the window check is at
+   `point.ts:104-107`. See the section "Changes up to `54a74441f`", item 2.)
 8. Phones use the same bridge in a host page, `app-host.html`, which is a
    built bundle with a SHA-256 on its first line. The iOS and Android code
    checks that each message comes from the main frame of that page
@@ -713,7 +1045,9 @@ The verifier opened the cited lines of each key claim. Its result:
    - a cancel sends `notifications/cancelled` (`:108-112`). This stays
      true for the stdio connection. The remote connection no longer sends
      it for `initialize` (changed in v0.1.187, `0888baa43`;
-     `server/mcp-http.ts:264` at `238f2c67e`). A cancel or a
+     `server/mcp-http.ts:264` at `238f2c67e`). The remote connection also
+     refuses a legacy SSE endpoint on another origin (changed in v0.1.190,
+     `eb5eabc5f`, `server/mcp-http.ts:387-391` at `54a74441f`). A cancel or a
      JSON-RPC error keeps the connection. A lost transport closes it, and
      the next request opens a new one (`:292`).
 
@@ -829,7 +1163,8 @@ The verifier opened the cited lines of each key claim. Its result:
    `inert` while a document is there, and one button over the whole card
    opens the page (`AppMessage.tsx:294`, `:363-367`). The footer has no open
    button in a room, because the room has no page pane
-   (`AppMessage.tsx:128`).
+   (`AppMessage.tsx:128`). At `54a74441f` the lines are `:296` and `:365-369`
+   (changed in v0.1.190), and `:128` stays.
 
 ### 3.10 Page data, state and connectors (beyond the spec)
 
@@ -869,20 +1204,31 @@ These are on the same row. This file records only how they touch it:
   folder changes. The server checks every 5 s, watches the 50 newest live
   rows, retries a failed read after 60 s and waits during a backup. After a
   restart it lists the live rows again from SQLite (`chat-apps.ts:495-498,
-  550-614`, `server/message-db.ts:682-685`).
+  550-614`, `server/message-db.ts:682-685`). (changed in v0.1.190, `af71d3169`:
+  the 5 s timer now runs only while the server watches a live row, and it
+  stops when none is left. At `54a74441f` the live block is at
+  `chat-apps.ts:547-635`, and `liveAppRows` is at `message-db.ts:673-675`.
+  See the section "Changes up to `54a74441f`", item 3.)
 - **Download:** `GET .../app/download` gives the HTML as
   `application/octet-stream` with `content-security-policy: sandbox`,
   `nosniff` and `no-store`. "a bot's page is untrusted HTML; it leaves only
   as opaque bytes to save, never to render." A folder page with files gives
   409 (`routes/chat-apps.ts:84-98`).
-- **Publish:** `POST .../app/publish {rev}` makes a static copy at
-  `https://<pageId>.<app>.page/`. The published copy has no CSP
-  (`document.ts:50-53`, `chat-pages.e2e.test.ts:124-139`).
+- **Publish:** `POST .../app/publish {rev, visibility?}` (changed in v0.1.190,
+  see the section "Changes up to `54a74441f`", item 1). With `public`, it makes a static copy at
+  `https://<pageId>.<app>.page/`. The public copy has no CSP
+  (`document.ts:50-53`, `chat-pages.e2e.test.ts:124-139`). With `owner`,
+  the copy stays on this server at `/api/published-pages/<id>/`, and only
+  the owner can open it. That copy has its own CSP
+  (`server/pages/owner-links.ts:34-43` at `54a74441f`).
 - **Save as app**, **Pin to sidebar** (Advanced mode, stored in
   `localStorage` `omb-web-panels`), **Full screen** and **Point** (the
   person picks parts of the page, and each part becomes a chip for the next
   message) (`SaveAsApp.tsx`, `PageTools.tsx:132-201, 330-377`,
-  `point.ts:1-29`).
+  `point.ts:1-29`). (changed in v0.1.190: Point also takes a text selection as a
+  highlight, up to 100 picks for each message. At `54a74441f` the lines are
+  `PageTools.tsx:139-208`, `:362-409` and `point.ts:1-34`. See the section "Changes up to `54a74441f`",
+  item 2.)
 - **Open page:** when the person types while a page is open in the large
   view, the prompt names that page and its version (`server/open-page.ts:22-30`).
 
@@ -894,7 +1240,8 @@ These are on the same row. This file records only how they touch it:
    the input in a `<pre>` of at most 13 rem and the output in a `<pre>` of
    at most 16 rem. All text is React text, so it is escaped
    (`ToolActivity.tsx:44-55`). The footer says "Shortened, automatically
-   redacted preview. Review before sharing." (`en.json:1044`).
+   redacted preview. Review before sharing." (`en.json:1044`, `:1063` at
+   `54a74441f`).
 3. The server cuts the output of a plain activity step to 1,000 characters
    in pages and live frames, and marks it `clipped`
    (`server/host/message-pages.ts:8, 24-33`).
@@ -922,7 +1269,7 @@ These are on the same row. This file records only how they touch it:
    `SettingsPrimitives.tsx`. The field has focus when Settings opens. `/`
    (when not typing) or Cmd/Ctrl+F gives it focus again
    (`SettingsWindow.tsx:119-133`).
-2. Scores (`settings-index.ts:291-301`):
+2. Scores (`settings-index.ts:291-301`, `:293-303` at `54a74441f`):
 
    | Match | Score |
    |---|---|
@@ -935,7 +1282,7 @@ These are on the same row. This file records only how they touch it:
    | A synonym prefix, or a substring of more than 3 characters | 40 |
 3. The search covers Advanced rows also in Simple mode and marks them
    "Advanced". Rows of another place come back as "elsewhere"
-   (`settings-index.ts:305-344`).
+   (`settings-index.ts:305-344`, `:307-346` at `54a74441f`).
 4. At most 8 hits here, 8 key hits and 8 hits elsewhere. No hit gives
    "Nothing matches “<query>”" and a Help Center link
    (`SettingsNav.tsx:261-292`).
@@ -946,7 +1293,7 @@ These are on the same row. This file records only how they touch it:
    in `<kbd aria-hidden="true">` (`ShortcutHint.tsx:3-12`,
    `ShortcutHint.test.ts:9-21`). It is next to New bot (Advanced mode only),
    New thread, Find conversation and the Close button of Settings
-   (`Sidebar.tsx:1168`, `ChatMoreMenu.tsx:102, 112`,
+   (`Sidebar.tsx:1168`, `:1167` at `54a74441f`, `ChatMoreMenu.tsx:102, 112`,
    `SettingsWindow.tsx:156`). It is also next to the Start fresh item of
    the more menu (changed in v0.1.187, `7101f691a`;
    `src/components/ChatMoreMenu.tsx:137` at `238f2c67e`).
@@ -960,10 +1307,11 @@ These are on the same row. This file records only how they touch it:
 2. **The view** (`RichTable.tsx`):
    - up to 8 rows: no search box and no count. More: a search box and
      "<shown> of <total> rows · <n> columns" (`:48, 100-105`).
-   - search: a substring in any cell, without case (`table-data.ts:66-67`).
+   - search: a substring in any cell, without case (`table-data.ts:66-67`,
+     now `src/lib/table-helpers.ts:41-43`, changed in v0.1.190).
    - sort by a header click: ascending, descending, off. Empty cells go
      last. Numbers sort as numbers (`RichTable.tsx:92`,
-     `table-data.ts:68-73`).
+     `table-data.ts:68-73`, now `table-helpers.ts:44-50`).
    - more than 80 visible rows are virtualized, with a height of 400 px
      (`RichTable.tsx:157, 189`).
    - fit to width only when the minimum widths fit (`table-fit.ts:26-31`).
@@ -978,7 +1326,9 @@ These are on the same row. This file records only how they touch it:
 4. **Formula cells:** a cell that starts with `=`, `+`, `-`, `@`, a tab or
    a carriage return gets a `'` in front, except a plain number such as
    `-12.50`. The header row too (`table-data.ts:77-82`,
-   `table-data.test.ts:28-38`).
+   `table-data.test.ts:28-38`). (changed in v0.1.190, `2f8dffd9b`: the app's own
+   `csvCell` adds the `'` and the quotes, not Papa Parse.
+   `src/lib/table-helpers.ts:53-64` at `54a74441f`.)
 5. **A CSV or TSV file preview** (`TableFilePreview.tsx`):
    - only for a file of a message (`RichTable.test.ts:43-49`).
    - the read stops above 10 MiB, and the text must be valid UTF-8
@@ -987,7 +1337,8 @@ These are on the same row. This file records only how they touch it:
      500,000 cells gives "too large". A NUL byte or a parse error gives
      "format". Rows of different lengths give "columns". An error shows a
      message and Retry. The file is never cut silently (`table-data.ts:3-6,
-     16-32`, `TableFilePreview.tsx:80-97`).
+     16-32`, `TableFilePreview.tsx:80-97`). (changed in v0.1.190: the
+     limits are now at `table-helpers.ts:1` and `table-data.ts:15-17`.)
 6. **An HTML file preview** (`HtmlFilePreview.tsx`):
    - `<iframe sandbox="" referrerPolicy="no-referrer" srcDoc>`: no
      scripts, no forms, no popups, no navigation (`:196`).
@@ -1025,7 +1376,7 @@ These are on the same row. This file records only how they touch it:
 | Rate counters (20 each hour, 60 and 120 each minute) | Lost. Memory only | `chat-apps.ts:411-460`, `routes/chat-apps.ts:70-71` |
 | App connections, tool list cache, page cache, probe throttle | Lost. Opened again on the next use | `chat-apps-mcp.ts:149-150, 410-411, 470-471` |
 | Folder page tokens | Lost. A new document fetch makes a new token | `page-files.ts:91` |
-| Live folder watches | Listed again from SQLite | `chat-apps.ts:565-570` |
+| Live folder watches | Listed again from SQLite | `chat-apps.ts:565-570`, now `:577-582` (changed in v0.1.190) |
 | Window caches (heights, headings, documents) | Lost at a window reload | `AppMessage.tsx:25-51` |
 | What the page keeps in the frame | Nothing: storage and cookies fail in the sandbox | `smoke-app-frames.mjs:304-306` |
 
@@ -1081,7 +1432,8 @@ large to store", `unavailable` "<name> did not send this app's page".
 
 A user line sent from a frame has `fromApp {messageId, title}`
 (`app.ts:151-154`). A user line with picks has `pointed: [{appId, label}]`
-(`:156-161`).
+(`:156-161`). (changed in v0.1.190: the send body of a pick can also carry
+`range {start, end, fingerprint}`, `server/pointed.ts:20` at `54a74441f`.)
 
 ### 4.2 The frame document (`AppDocument`, `app.ts:199-219`)
 
@@ -1158,7 +1510,7 @@ file is written when the content changes or one hour after `at` (`:130`).
 | App connections | 6, 5 min idle, 30 s to open | `mcp-app-connections.ts:15-16`, `mcp-http.ts:41` |
 | MCP call time | 120 s `tools/call`, 30 s others | `chat-apps-mcp.ts:25-26` |
 | Report | 900 KiB, 10 s | `mcp-app-observer.ts:11-12` |
-| Table file preview | 10 MiB, 100,000 rows, 200 columns, 500,000 cells | `table-data.ts:3-6` |
+| Table file preview | 10 MiB, 100,000 rows, 200 columns, 500,000 cells | `table-data.ts:3-6`, now `table-helpers.ts:1` and `table-data.ts:15-17` |
 | HTML file preview | 25 MiB | `HtmlFilePreview.tsx:159` |
 | PDF file preview (new in v0.1.187) | 25 MiB | `HtmlFilePreview.tsx:154` at `238f2c67e` |
 
@@ -1168,11 +1520,11 @@ file is written when the content changes or one hour after `at` (`:130`).
 
 | Component | What it draws | Where |
 |---|---|---|
-| `RichMessageRow` | Chooses the row: settings card, helper key, burst, goal run, app, widget. "Sent from <title>" under a user line | `RichMessageRow.tsx:23-74` |
+| `RichMessageRow` | Chooses the row: settings card, helper key, burst, goal run, app, widget. Since v0.1.190 a Gmail draft card comes first. "Sent from <title>" under a user line | `RichMessageRow.tsx:23-74`, now `:24-77` |
 | `AppMessage` | The app row: fetch, pool slot, frame, header, strips, page tools | `AppMessage.tsx:94-407` |
 | `AppFrame` | Mounts one frame and connects the bridge to the server | `AppFrame.tsx:56-131` |
 | `AppChrome` | Header, page footer, info panel, warning strip, "Done" line, placeholder | `AppChrome.tsx` |
-| `PageTools` | Versions, Point, Share, Save to device, Open in new tab, Full screen, Pin | `PageTools.tsx:218-312` |
+| `PageTools` | Versions, Point, the chip "Only you" or "Anyone with the link" (new in v0.1.190), Share, Save to device, Open in new tab, Full screen, Pin | `PageTools.tsx:218-312`, now `:237-344` |
 | `PointedChips` | Chips above the message box for picked parts, with a note | `PointedChips.tsx` |
 | `McpAppsSwitch` | "Show its apps in chat" in the MCP settings | `McpAppsSwitch.tsx` |
 | `RichTable`, `MarkdownTable`, `TableFilePreview`, `HtmlFilePreview` | Tables and previews | section 3.14 |
@@ -1184,7 +1536,7 @@ file is written when the content changes or one hour after `at` (`:130`).
   (`AppMessage.tsx:21-22`).
 - The header is outside the frame: the title, the origin "Page made by
   <bot>" or "App from <server>", "About this app" and "Reload app"
-  (`AppChrome.tsx:24-72`, `en.json:8136-8148`). The frame cannot draw over
+  (`AppChrome.tsx:24-72`, `en.json:8136-8148`, `:8273-8285` at `54a74441f`). The frame cannot draw over
   it (spec:454-463).
 - In the chat, a page shows as a compact card with a preview of 296 px, a
   fade and a footer. The preview is covered until the page says if it opens
@@ -1236,16 +1588,26 @@ document or the row.
   in a room and when the person can write (`AppMessage.tsx:393-400`,
   `app-frame-host.ts:231-238`). In a chat, this now works in the card too,
   because the card is no longer `inert` after it settles (changed in
-  v0.1.187, `fa94fa1f8`; `AppMessage.tsx:394-401` at `238f2c67e`).
+  v0.1.187, `fa94fa1f8`; `AppMessage.tsx:394-401` at `238f2c67e`). The
+  button does not show while Point is on (changed in v0.1.190,
+  `AppMessage.tsx:398` at `54a74441f`).
 - The page tools: "v<n> of <count>", Earlier and Later, "Back to the
   latest" and an "Updated" badge for 2.5 s after a replace
   (`PageTools.tsx:39-55, 218-231`). "Open in new tab" stays off until the
   page is shared (`:254-257`). Full screen uses a dialog or the page pane.
-  Escape stops Point first, then closes (`:330-377`).
+  Escape stops Point first, then closes (`:330-377`). (changed in v0.1.190: these
+  are now `PageTools.tsx:39-55`, `:237-250`, `:279-282` and `:362-409`.
+  Before the first Share, the toolbar has the chip "Only you" or "Anyone
+  with the link", `:256-261`. On the desktop, "Open in new tab" opens an
+  owner page through a one-time link, `src/lib/app-links.ts:45-72`.)
 - Point: "Click the part of the page you want changed. Press Esc to stop."
   A pick counts only from the frame's own window and only while Point is
   on, so a page cannot fill the message box by itself
-  (`PageTools.tsx:132-160`).
+  (`PageTools.tsx:132-160`). (changed in v0.1.190: that text is now only the
+  tooltip of the Point button. The hint reads "Click a part of the page, or
+  select text, to point at it. Press Esc to stop." A pick counts also only
+  while the frame shows the version of the card. The lines are
+  `PageTools.tsx:139-182`, `:252`, `:342`. See the section "Changes up to `54a74441f`", item 2.)
 - `McpAppsSwitch` is hidden when the listing has no boolean `apps`. It is
   hidden while it is on for a server that was not seen to offer an app, and
   shown while it is off, so that the person can turn it on again. It sends
@@ -1268,11 +1630,13 @@ security rules and says "Every rule below is a test." (spec:19, 542-580).
 | `src/components/app/app-frame-host.test.ts` | Exact sandbox, no `allow`, no-referrer. Answers only its own frame. Engagement cases, with a frame that focuses itself |
 | `src/components/app/app-pool.test.ts` | 3 live frames. The fourth waits for the teardown. Eviction order |
 | `src/components/app/AppMessage.test.ts`, `.compact.test.ts` | States, strips, the page draft, rooms, a replace, `request-teardown`, sign-in, no Allow button |
-| `src/components/app/PageTools.test.ts` | Versions, Point, Share and Unpublish, Pin, full screen |
-| `server/chat-apps.test.ts` | Limits, secret removal, store full, versions, folders, live pages, context fences, message rate |
+| `src/components/app/PageTools.test.ts` | Versions, Point, Share and Unpublish, Pin, full screen. Since v0.1.190: highlights with notes, and `visibility` on each Share (`:160`, `:228`) |
+| `shared/app-frame/point.test.ts` (added in v0.1.190 to this table) | A selection becomes one range pick when the pointer lifts, only while Point is on, and a plain click still picks the element (`:173`) |
+| `scripts/testing/page-point-highlight-ui.e2e.test.ts` (new in v0.1.190) | In a real browser: a drag makes a highlight chip, the CSS highlight and a numbered mark, a note, then an element pick. It runs only with the pinned browser or `OMB_UI_E2E=1` (`:15-17`) |
+| `server/chat-apps.test.ts` | Limits, secret removal, store full, versions, folders, live pages, context fences, message rate. Since v0.1.190: the live folder timer stops with no live page and starts again for a new one |
 | `server/routes/chat-apps.test.ts` | Document route refusals, download headers, rooms, per-viewer files token, rpc refusals, `confirmed` ignored |
 | `server/routes/bot-page-rpc.test.ts` | Only one `SELECT` on the bot's own data. Row and byte caps. State caps. Visibility |
-| `server/routes/bot-messages-apps.test.ts` | `appMessage` shape, rate, room 409, `fromApp` on start, steer and queue, context one time, Point records |
+| `server/routes/bot-messages-apps.test.ts` | `appMessage` shape, rate, room 409, `fromApp` on start, steer and queue, context one time, Point records. Since v0.1.190: the selected text and its range in the records, and the note outside them (`:339`) |
 | `server/chat-apps-mcp.test.ts` | Row from a report, rooms, "rule 17" refusals, the approval rule at "ask" and Full, `done`, rpc refusals, 60 each minute, probes, keys never logged |
 | `server/mcp-app-observer.test.ts` | Report size steps, the gate and proxy hide app-only tools, the retry without the extension, one report only, a dead harness only logged |
 | `server/mcp-app-connections-box.test.ts` | App connections start in the bot box and cannot see the data folder |
@@ -1310,7 +1674,7 @@ the reference would go.
 | Model context and `fromApp` on the send path | `server/chat-apps.ts:321-443` | `bot-core`, the send path of step 8 and 11 | after 12 |
 | The approval rule for an app's change | `server/chat-apps-mcp.ts:331-337` | `bot-core`, the one approval function of step 10 | 10, 16 |
 | MCP catalog, observer, app connections | `server/mcp-app-catalog.ts`, `mcp-app-observer.ts`, `mcp-app-connections.ts` | `bot-engine`, the MCP proxy of decision D12 | 16 |
-| Switch "Show its apps in chat" | `src/components/McpAppsSwitch.tsx`, `server/mcp-registry.ts:30-31, 426-429` | `bot-core` settings, `bot-desktop/ui/src/features/settings` | 16 |
+| Switch "Show its apps in chat" | `src/components/McpAppsSwitch.tsx`, `server/mcp-registry.ts:30-31, 426-429` (`:437-439` at `54a74441f`) | `bot-core` settings, `bot-desktop/ui/src/features/settings` | 16 |
 | Rich table, CSV preview, HTML preview | `src/components/RichTable.tsx`, `src/lib/table-data.ts`, `TableFilePreview.tsx`, `HtmlFilePreview.tsx` | `bot-desktop/ui/src/features/chat/` (TypeScript only) | after 1 |
 | Tool details | `src/components/ToolActivity.tsx`, `server/tool-summary.ts` | `bot-desktop/ui/src/features/chat/`, and the preview in `bot-core` with the redaction of step 6 | 5, 6 |
 | Settings search, shortcut hints | `src/components/settings/settings-index.ts`, `ShortcutHint.tsx` | `bot-desktop/ui/src/features/settings` | after 1 |
@@ -1401,7 +1765,7 @@ Each point has a reason. The author decides each one in
    app of another server.
 8. **`fsync` for the page files.** AppDocs writes a temporary file and
    renames it, with no `fsync` (`app-docs.ts:96-98`). SQLite runs with
-   `synchronous = NORMAL` (`message-db.ts:49-50`). After a power cut, the
+   `synchronous = NORMAL` (`message-db.ts:49-50`, `:51` at `54a74441f`). After a power cut, the
    row can name a document that is empty or missing. The window then shows
    "This app's page is not stored on this computer." Reason: "state lost at
    a restart or a crash". This is a judgment call: the reference shows no
@@ -1423,7 +1787,7 @@ Each point has a reason. The author decides each one in
     reach its server on this computer yet." is still in the route, but the
     server always sets `mcpRpc` (`routes/chat-apps.ts:167`,
     `index.ts:11946`). The text `html.tooLarge` still says "(2 MB)" and no
-    code uses it (`en.json:155`). The test server still says that a change
+    code uses it (`en.json:155`, `:157` at `54a74441f`). The test server still says that a change
     "needs the person's Allow" (`fake-stdio-app-server.ts:10-11, 41-42`).
     Reason: less code to read. A judgment call.
 12. **Keep the design document true.** The spec contradicts itself and the
@@ -1456,6 +1820,32 @@ Each point has a reason. The author decides each one in
 | The approval model changed | Yes: the Allow bar came and went in eight days | `ffb5c9aa0` |
 | The size of the tool list | No longer: `update_html` left the list | `a96950e01` |
 
+What v0.1.190 adds to this table (the section "Changes up to
+`54a74441f`" has the detail):
+
+- A secret or an access right in the wrong place: the owner-only page is a
+  new access path, with its guards. A publish or an unpublish by a
+  `page_id` does not check the bot
+  (`server/pages/publisher.ts:117`, `:351-353`). The remote MCP connection
+  now refuses a legacy SSE endpoint on another origin
+  (`server/mcp-http.ts:387-391`).
+- A file written over after a failed read: yes, new. An unreadable
+  `owner-pages.json` loads as empty, and the next owner publish writes over
+  it (`server/pages/store.ts:40-54`).
+- State lost at a restart or a crash: a crash between `forgetPublic` and
+  the owner record leaves files with no record
+  (`server/pages/publisher.ts:186-192`).
+- A feature added, then removed: the "Highlight selection" button, the
+  count row and "Clear all" of Point came and went in the release
+  (`c2367fd86`).
+- "Busy" and races: Point no longer takes a pick from a frame that shows
+  another version (`src/components/app/AppMessage.tsx:194`).
+- Memory and the number of processes: the live folder timer stops with no
+  live page (`server/chat-apps.ts:631`).
+- Tests that fail by chance: six commits built the phone host page again
+  with only a new hash (`shared/app-frame/app-host.html:1`), and the new
+  browser test of Point waits up to 30 s.
+
 "Web pages no longer get owner access" (v0.1.113): the release text is not
 in the clone. The commit `a5f9183bc` ("Harden local access", 2026-10-15) is
 in v0.1.113 and in no earlier tag. Its message says that browser pages no
@@ -1479,7 +1869,11 @@ and `http` hosts only for a loopback MCP server (`csp.ts:18, 93-96, 132`).
 - The native checks on iOS and Android. Only the comments in
   `host-page.ts:32-34` were read.
 - The `'` prefix of escaped CSV cells comes from Papa Parse. Its code was
-  not read. The tests show the result (`table-data.test.ts:28-38`).
+  not read. The tests show the result (`table-data.test.ts:28-38`). (Wrong
+  since v0.1.190: the app's own `csvCell` adds it,
+  `src/lib/table-helpers.ts:53-64`. If Papa Parse also quoted a cell with a
+  space at its start or end is not verified, so the new export can quote
+  fewer cells.)
 - If the stored tool output of a step is redacted before it is stored. The
   route returns it as it is (`server/routes/threads.ts:197-199`).
 - `server/redact.ts`, `server/mcp-gate.ts`, `server/mcp-remote-proxy.ts`
@@ -1494,7 +1888,9 @@ and `http` hosts only for a loopback MCP server (`csp.ts:18, 93-96, 132`).
   (`server/drivers/codex-app-approval.ts`, `codex.ts` was read only at
   725-750 and 840-850).
 - The publish route, the host of `*.<app>.page` and the headers of a
-  published page.
+  published page. (Since v0.1.190 the owner-only page is read: its route,
+  its headers and its CSP are in the section "Changes up to `54a74441f`".
+  The public host is still not read.)
 - `scripts/build-app-host.ts`, which builds `app-host.html`.
 - Section 7, points 2 and 3: the CSP of our window in a `srcdoc` frame, and
   the frame in WebKit. Nothing was run.
@@ -1516,3 +1912,24 @@ Not verified in the update to `238f2c67e`:
 - The line ranges of `server/system-prompt.ts` and
   `src/components/AttachmentPreview.tsx` in section 2 were not checked
   again at `238f2c67e`.
+
+Not verified in the update to `54a74441f`:
+
+- That the net change of `shared/app-frame/app-host.html` is only the hash
+  and new short names. No source of the bundle changed in the range, but
+  the reader did not check each changed word.
+- What the sign-in gate answers to a request with no sign-in for an owner
+  page link. The route gives 404 "Not found." to a signed-in caller who is
+  not the owner (`server/routes/published-pages.ts:117-118`).
+- If a live owner page reloads its open copies. The text of the bot for an
+  owner page does not say so (`server/pages/publisher.ts:199`, against
+  `:257`). `server/pages/publisher.ts` was read in the range 55-357, and
+  `refreshLive` for owner pages was not read.
+- That a touch selection never becomes a highlight. The page listens only
+  to `mouseup` (`shared/app-frame/point.ts:451`). Nothing was run.
+- That the click after a drag never picks the element. It depends on the
+  order of `click` and the `setTimeout(0)` that clears the selection
+  (`point.ts:452`, `:468`).
+- `shared/app-frame/point.ts` was read in the ranges 1-140, 249-342 and
+  370-487. `PageTools.tsx`, `AppMessage.tsx` and `server/pages/store.ts`
+  were read in ranges.

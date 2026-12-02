@@ -13,6 +13,15 @@ directory was not opened. Six subagents read the files. The main session
 checked the key facts against the code (section 9 lists what it did not
 check).
 
+**Updated on 2026-12-01 to commit `54a74441f`** (the tag of the release
+v0.1.190). This file is correct at `54a74441f` for the changes that the
+section "Changes up to `54a74441f` (v0.1.190)" names. That section gives its
+line numbers at `54a74441f`. The section "Changes up to `fa1a92378` (after
+v0.1.187)" covers only the Skill Burger. The other line numbers stay at
+`ad27f0716`, except a line marked "(v0.1.190)". The commits from
+`ad27f0716` to `fa1a92378` that do not change the Skill Burger are not read
+yet.
+
 This file adds to three earlier files, which read the reference at `3aec210`:
 
 - [`event-bus-fold.md`](event-bus-fold.md), sections 3.13 to 3.16 and 5. This
@@ -52,7 +61,9 @@ problems that this file finds are in that swap. Two kinds are frequent:
 Special terms, explained one time:
 
 - **Live frame**: one message from the server to the window on the event
-  stream (SSE). A `runtime` frame carries one runtime event.
+  stream (SSE). A `runtime` frame carries one runtime event. (v0.1.190: a
+  direct web browser gets the frames on a WebSocket. See item 12 of the
+  section "Changes up to `54a74441f`".)
 - **Delta** (`content.delta`): a small piece of new reply text. The window
   adds it to the live text.
 - **Item**: one message of the bot inside a turn. A turn with tools can have
@@ -110,13 +121,14 @@ card in the window. Line numbers are at `fa1a92378`.
 | When the person skips every part of a delegate step, the step ends `skipped` and the run continues | `ebc4b33d6` | after v0.1.187 | `server/skill-burger/runner.ts:296-303` | none: new fact, recorded here |
 | A recorded delegate message that equals an earlier result is saved as a reference to that result. A replay sends the current result | `937b688ab` | after v0.1.187 | `shared/skill-burger/draft.ts:307-311` | none: new fact, recorded here |
 | One function, `browserLook`, decides what a browser observation is, for the layers and for the "looked" check | `ef57a409e` | after v0.1.187 | `shared/skill-burger/layers.ts:95`, `:317`, `:448` | none: new fact, recorded here |
-| The file step refuses a name that is not an ordinary file: a Windows device name such as `NUL`, or `name:stream`. It uses `unsafeFileNameProblem` of the skill folder (see [`skills.md`](skills.md)) | `74120337c` | after v0.1.187 | `server/skill-burger/executors.ts:12`, `:17`, `:30-32`, `server/skill-folder.ts:24-29` | none: new fact, recorded here |
+| The file step refuses a name that is not an ordinary file: a Windows device name such as `NUL`, or `name:stream`. It uses `unsafeFileNameProblem` of the skill folder (see [`skills.md`](skills.md)) | `74120337c` | after v0.1.187 | `server/skill-burger/executors.ts:12`, `:17`, `:30-32`, `server/skill-folder.ts:24-29` (v0.1.190: `8675e2cf7` moves the function to `electron/skill-folder-plan.mjs:12-15`, and `server/skill-folder.ts:13` exports it again) | none: new fact, recorded here |
 
 The lines in 3.16 and in section 2 for `shared/skill-burger/layers.ts`
 were read at `ad27f0716`, when the file had 506 lines. At `238f2c67e` it has
 561 lines and `burgerWorthy` is at `:561`. That move is in the unread gap.
 After v0.1.187, `eb0333a47` and `5c376a7ae` add 2 lines, so `burgerWorthy`
-is at `:563`.
+is at `:563`. (v0.1.190: `8f69903bb` adds 1 line, so `burgerWorthy` is at
+`:564`. See item 11 of the section "Changes up to `54a74441f`".)
 
 The commit `c6e6a5b1a` changes the text that a turn gets for an attached
 file (see [`bot-attachments.md`](bot-attachments.md), section "Changes up to
@@ -125,6 +137,268 @@ change for it.
 
 The report of the skills group (`.research/skills.md`, not tracked) has the
 notes for each Skill Burger commit.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`, the release v0.1.190
+(tag `54a74441f`). It gives the net change of the range: a change and its
+revert in the range are not recorded. Line numbers in this section are at
+`54a74441f`.
+
+The readers of this file read it at `ad27f0716`, which is older than
+`238f2c67e`. The section above read only the Skill Burger commits from
+`238f2c67e` to `fa1a92378`. The other commits from `ad27f0716` to `fa1a92378` are not read
+for this file yet. They belong to the catch-up batch.
+
+Two readers read the commits of the chat window and the composer. Three
+other readers sent their findings for this file. These lines of the release
+note are about this file:
+
+- "`/new` in a bot chat opens a fresh conversation" and "`/new <text>`
+  starts it with that message".
+- "Plan usage as bars or one ring".
+- "Ask a bot to reorder the message box's buttons".
+- "The browser panel keeps the page's shape as it resizes, with its toolbar
+  below".
+- "Tag a teammate in a bot's chat, and its answer shows there under its own
+  name".
+
+### The changes
+
+1. **A tagged teammate's answer shows in the chat under its own name**
+   (`8f69903bb`, `b1dff201a`, `4a86e7375`).
+   - The person tags a teammate in a bot's 1:1 chat, and the bot asks that
+     teammate with a consult hand-off. When the hand-off ends, the server
+     writes a `kind: "text"` row with `from` set to the teammate. Before, it
+     wrote a folded `kind: "activity"` row (`server/tagged-answer.ts:11-22`,
+     `server/index.ts:3911-3932`).
+   - All these conditions must be true, else the old activity row stays
+     (`server/tagged-answer.ts:18-19`, `server/index.ts:3917`):
+     - The parent hand-off is not in a room, and it is not a nested
+       hand-off.
+     - The teammate is not the asker.
+     - The mode is `consult`, and the status is `completed`.
+     - The stored text of the person tagged the teammate.
+   - The server redacts the text and does not cut it
+     (`server/tagged-answer.ts:19`).
+     The old activity row cuts its output at 2,000 characters
+     (`server/index.ts:3926-3927`).
+   - A prompt line tells the bot that the answer already shows, and asks it
+     not to repeat it (`server/tagged-answer.ts:24-25`).
+   - The window draws the name label of the teammate above a bot row from
+     another bot. The bot of the chat gets no label (`teammateNamed`,
+     `src/components/RoomClusterLabel.tsx:70-74`). `ChatView` uses it at
+     `src/components/ChatView.tsx:689-707`.
+   - Problems of section 5: "The same work done two times" is less likely.
+     But only a prompt line asks the bot not to repeat the answer. "A secret
+     in the wrong place": the server redacts the new row as it redacts the
+     old row. The full feature belongs to `mentions.md` and
+     `bot-coordination.md` (other worktrees).
+2. **Regenerate is only on this bot's own last answer** (`4a86e7375`,
+   `ae4502ee3`, `0ece86286`).
+   - `regenerateTarget` walks back from the end. It returns the last bot
+     text row that has no `from`, or whose `from.botId` is this bot. It
+     skips a teammate's text row. After it skips one, a line of the person
+     stops the walk with no target. Thus the request that a teammate
+     answered has no Regenerate (`src/lib/turn-tail.ts:31-43`).
+   - `ChatView` uses it for the Regenerate row (`ChatView.tsx:783-786`).
+     `0ece86286` changes only the comment.
+   - Problems of section 5: none.
+3. **The chat view stays under its size limit** (`2bfef922c`, `101cb9e27`,
+   `ae4502ee3`).
+   - A test caps `src/components/ChatView.tsx` at 1,180 lines
+     (`scripts/testing/file-size-ratchet.test.ts:31`). `8f69903bb` left the
+     file at 1,186 lines, and `4a86e7375` at 1,191 lines. These commits move
+     the name label and the Regenerate rule out of the file. The file has
+     1,180 lines at the tag.
+   - `101cb9e27` changes the label from a component back to a plain
+     function. A wrapper component adds a new element above each bubble,
+     and React then mounts each bubble again.
+   - Problems of section 5: "Flaky tests and a red main": these commits fix
+     a size test that the feature commits broke.
+4. **An unpaired display math fence shows as text** (`741345468`).
+   - `normalizeMathDelimiters` counts the `$$` fences after its rewrites.
+     When the count is odd, it escapes the last fence
+     (`src/components/ChatMarkdown.tsx:566-571`). Before, the math parser
+     took the rest of the message as one math block, and a parse error
+     painted all of it red.
+   - The function protects code before the count, so a fence in code does not count
+     (`ChatMarkdown.tsx:551-560`).
+   - This is the release-note line "an unfinished math block no longer turns
+     the rest of a reply red".
+   - Problems of section 5: none.
+5. **A long tool name no longer stops the status line** (`0cc72e480`).
+   - `toolService` finds the outside service in an MCP tool name with
+     `/^mcp__([^_]+)__(.+)$/` (`src/lib/friendly-activity.ts:27`). The old
+     pattern had a nested group. A long name that starts with `mcp__` and
+     has no second `__` made the pattern try again and again, and the "Now"
+     card stopped painting (commit message).
+   - Simple mode uses the service in its phrase "Working in {service}"
+     (`friendly-activity.ts:99-100`).
+   - Problems of section 5: "One slow or stuck part blocks all the others":
+     fixed. One pattern on the draw path froze the window.
+6. **A token count of 999,500 or more shows "1M", not "1000k"**
+   (`cfbd362e4`). `formatTokens` rounds first, then picks the unit
+   (`src/lib/usage.ts:32-34`).
+   - Problems of section 5: "Usage and cost numbers corrected": a display
+     fix.
+7. **`/new` opens a fresh conversation** (`e7d05507d`, `b59f722bc`,
+   `646196e21`, `c4d55f773`).
+   1. `/new` at the start of the text, in any case, is the command. The text
+      after it is the first message (`src/lib/composer-commands.ts:50-59`).
+   2. The `/` menu shows `/new` only in a started bot thread: not a room,
+      not the blank new chat, and with one or more visible messages
+      (`src/components/use-composer-thread-command.tsx:11-13`,
+      `src/components/Composer.tsx:308`).
+   3. A bare `/new` clears the box and its files. In a started bot thread,
+      it also opens the blank new chat. In a blank thread or a room, it only
+      clears the box (`use-composer-thread-command.tsx:58-63`,
+      `Composer.tsx:313`).
+   4. `/new <text>` in a room is an ordinary room message
+      (`use-composer-thread-command.tsx:43-44`).
+   5. `/new <text>` in a bot chat goes through the normal send. The text
+      after `/new` is the message, and the files of the draft go with it
+      (`Composer.tsx:595`). In a started thread, the window opens the blank
+      chat and sends the message to it (`Composer.tsx:599`, `:628-631`).
+      The send drops the reply target of the old thread
+      (`Composer.tsx:608-609`).
+   6. A failed first send of a blank chat now goes back to the conversation
+      that it made, not to the blank chat. When the blank chat makes its
+      conversation, the window records the send id and the new thread id
+      (`src/state/new-chat.ts:112-114`, `src/lib/drafts.ts:424-429`). On a
+      failure, the window puts the words back in the draft of that
+      conversation. If the person already typed there, the failure goes to
+      the outbox beside the typed text (`drafts.ts:431-454`).
+   7. The record of step 6 is a map in the memory of the window
+      (`drafts.ts:424`). A successful send leaves its entry in the map.
+   - The blank chat starts on the last model that the person picked in a
+     thread, when that model can run (`src/state/new-chat.ts:37`,
+     `26032f807` and `580ed23e2`, owned by another worktree).
+   - Problems of section 5: "The same work done two times, or lost": fixed
+     for a failed first message. "State lost at a restart": added, because
+     the map of step 7 is lost at a reload.
+8. **A bot can show the plan usage as one ring, and reorder the composer
+   buttons** (`556b87855`).
+   1. The window preference `appearance.usageIndicator` is `"bars"` (the
+      default) or `"ring"`
+      (`packages/phone-protocol/src/app-settings-ids.ts:55`). The window
+      keeps it in `localStorage["omb-usage-indicator"]`
+      (`src/lib/composer-layout.ts:11`, `:43-50`).
+   2. With `"ring"`, the usage beside the model is one ring. A click on the
+      ring opens Settings > Spending and does not open the model menu
+      (`src/components/EngineUsage.tsx:233-234`, `:252-256`).
+   3. Settings > Appearance has a "Usage" select only in Advanced mode
+      (`src/components/AppearanceSelectRows.tsx:72-91`).
+   4. The window preference `appearance.composerOrder` is a list of `stop`,
+      `context`, `mic`, `call` and `send`, each one time at most
+      (`app-settings-ids.ts:54`). A bad list reads as the usual order
+      (`composer-layout.ts:53-62`).
+   5. Only a bot changes the order, through `app_settings`. Settings has no
+      row for it (`server/app-settings/registry.ts:173-175`).
+   6. The window applies the order with the CSS `order` property. The DOM
+      order of the buttons does not change (`composer-layout.ts:68-74`,
+      `src/styles.css:4020-4024`, `Composer.tsx:943`).
+   7. `DESIGN.md` now names these two looks as an exception to "No new
+      settings" (`DESIGN.md:64-67`).
+   - `9ec742870` added quota rings to the Advanced chat header, and
+     `556b87855` removed them in the same release. The net change is none.
+   - The goals bar of the chat now shows only in Advanced mode
+     (`ChatView.tsx:1047`). That bar belongs to `goals.md`.
+   - Problems of section 5: "A feature added, then removed": the header
+     rings lived for one day.
+9. **The person can close the dictation warning** (`ef1152cc3`). The warning
+   that dictation is off has a close button
+   (`src/components/Composer.tsx:730-731`,
+   `src/components/DismissWarning.tsx:7-13`,
+   `src/lib/use-composer-dictation.ts:102`). The microphone note of a call
+   has the same button. A closed note stays hidden until the text of the note
+   changes (`src/components/CallView.tsx:852`). No research file
+   cited these files, so this file records the change.
+   - Problems of section 5: none.
+10. **The status line uses one shared clock** (`2f8dffd9b`).
+    - The parts "last output {count} min ago" and "nothing new for {count}
+      min" read `useSharedClock(15_000)`
+      (`src/components/TurnPresence.tsx:63-73`). The shared clock keeps one
+      interval for all its users and does not tick while the window is
+      hidden (`src/lib/shared-clock.ts:20-56`).
+    - The Skill Burger card now loads only when the chat shows it
+      (`src/components/lazy-views.tsx:14`, `ChatView.tsx:66`).
+    - Problems of section 5: "Memory and the number of processes": fewer
+      timers. The window does less work while it is hidden.
+11. **The Skill Burger reads a tagged answer as a teammate reply**
+    (`8f69903bb`). `repliesIn` takes each `phase: "result"` row, of any
+    kind, as the reply of a delegate step. The text comes from
+    `message.text` when the row has no tool output
+    (`shared/skill-burger/layers.ts:491-496`). A test shows that a run with
+    a text row gives the same layers as a run with the old activity row
+    (`shared/skill-burger/delegation.test.ts:53-59`). `burgerWorthy` moves
+    to `layers.ts:564`.
+    - Problems of section 5: none.
+12. **A web browser gets the live frames on a WebSocket** (`087b3a950`,
+    `0b5948099` and later commits of the range).
+    - A direct web browser opens a WebSocket first. The desktop app, a relay
+      link and a page on a loopback address keep the event stream (SSE)
+      (`src/lib/websocket-events.ts:3-9`, `src/lib/live-events.ts:190`).
+    - The socket must send `hello` in 3,000 ms (`live-events.ts:253`,
+      `:368`, `:376-386`). When a socket never sends it, the window uses the
+      event stream for good. It does this at once when no socket worked
+      before, else after three misses in a row (`live-events.ts:236-251`).
+    - Each frame still goes to `tapLiveFrame` before the store
+      (`live-events.ts:158-168`, `:440`). The live reply and the status line
+      do not change.
+    - `0b5948099` forced a pairing page in a direct browser. The range
+      reverts it, so this file does not record it.
+    - Problems of section 5: "One slow or stuck part blocks all the others":
+      a socket that does not answer does not stop the feed. The full
+      feature belongs to `event-bus-fold.md` and `chat-streaming.md`.
+13. **The latest call choice wins** (`7de9e2640`). Before a new call
+    starts, the window cancels each Live call start of another bot that
+    still waits (`src/components/CallView.tsx:200-205`). A Live start that
+    waits for its conversation then does not open a call after the person
+    started a call with another bot.
+    - Problems of section 5: "'Busy' and races between bots": fixed for two
+      call starts.
+14. **The browser panel keeps the shape of the page** (`b79d4e988`,
+    `1b1df7079`).
+    - `fitBrowserPage` picks a page shape from the panel width: 9:16 below
+      560 px, 1:1 from 560 px to 879 px, and 16:9 from 880 px. It fits the
+      largest such box in the space (`src/components/browser/page-size.ts:3-8`,
+      `src/components/BrowserPanel.tsx:403-404`).
+    - The notices are above the page, and the toolbar is below it
+      (`BrowserPanel.tsx:400-402`, `:445`). Its menus open upward and
+      scroll. Their height is the room above the first menu button
+      (`BrowserPanel.tsx:113-129`).
+    - No research file cited the browser panel, so this file records it.
+    - Problems of section 5: none.
+
+### Commits that change no research file
+
+- `4c98d6944`: a path in the reference's own `docs/verification/mentions.md:26`.
+- `0ece86286`: a comment only (item 2).
+- `133797902` (owned by another worktree) adds a voice speed. In this file
+  it moves only lines: `ChatView.tsx` gives each bubble its `playbackRate`
+  (`ChatView.tsx:811-812`).
+
+### Line numbers that this range moves
+
+The older sections now give the line at `54a74441f` where this range moved
+a cited line. Each such line says "(v0.1.190)". The files are these:
+
+- `src/components/TurnPresence.tsx`: -9 lines after line 82 of
+  `ad27f0716` (the file did not change in the gap).
+- `server/steer-queue.ts`: +15 lines after line 61 (no change in the gap).
+- `src/lib/usage.ts`: +1 line after line 31 (no change in the gap).
+- `src/lib/spoken-reply-stream.ts`: +2 lines before line 49 (no change in
+  the gap).
+- `src/components/ChatMarkdown.tsx`: +11 lines after line 565 of
+  `ad27f0716`. The gap moved it by +5, and this range by +6.
+- `src/styles.css`, `server/store.ts`, `src/App.tsx`, `DESIGN.md` and
+  `src/lib/live-events.ts`: the gap moved part, and this range moved part.
+- `src/components/ChatView.tsx` has 1,180 lines before and after this range,
+  and no line moves in this range. Its citations in this file are at
+  `ad27f0716`. The gap moved them, so the catch-up batch corrects them. The
+  same is true for `src/state/store.tsx` and most of
+  `src/components/Composer.tsx`.
 
 ## 2. Files read completely
 
@@ -144,7 +418,7 @@ Line counts at `ad27f0716`.
 | `src/lib/markdown-stream-blocks.ts` | 226 |
 | `src/lib/markdown-stream-pieces.ts` | 86 |
 | `src/components/CodeBlock.tsx` | 329 |
-| `src/lib/live-events.ts` | 413 |
+| `src/lib/live-events.ts` | 413 (504 in v0.1.190) |
 | `packages/phone-protocol/src/runtime-events.ts` | 213 |
 
 ### Group 2: the live step on the server
@@ -178,7 +452,7 @@ Line counts at `ad27f0716`.
 | `src/state/turn-status.ts` | 123 |
 | `src/state/turn-status.test.ts` | 112 |
 | `src/components/WorkingIndicator.tsx` | 32 |
-| `src/lib/turn-tail.ts` | 29 |
+| `src/lib/turn-tail.ts` | 29 (43 in v0.1.190) |
 | `src/lib/activity-runs.ts` | 190 |
 | `src/lib/now-steps.ts` | 92 |
 | `src/lib/live-activity.ts` | 209 |
@@ -198,7 +472,7 @@ Line counts at `ad27f0716`.
 
 | File | Lines |
 |---|---|
-| `src/components/ChatView.tsx` | 1,201 |
+| `src/components/ChatView.tsx` | 1,201 (1,180 in v0.1.190) |
 | `docs/verification/chat-ui.md` | 337 |
 | `docs/verification/evidence/chat-ui/chat-ui.png` | image, 1280×577 |
 | `src/lib/use-media-query.ts` | 32 |
@@ -227,7 +501,7 @@ Line counts at `ad27f0716`.
 | `scripts/testing/control-omb-ui.ts` | 525 |
 | `scripts/testing/control-omb-ui.e2e.test.ts` | 392 |
 | `scripts/testing/bot-tools-ui.e2e.test.ts` | 240 |
-| `scripts/testing/threads-preview.tsx` | 34 |
+| `scripts/testing/threads-preview.tsx` | 34 (35 in v0.1.190) |
 | `src/lib/feature-flags.ts` | 99 |
 | `src/lib/feature-flags.test.ts` | 100 |
 | `src/components/skill-burger/SkillBurgerSlot.tsx` | 93 |
@@ -271,8 +545,11 @@ Line counts at `ad27f0716`.
 
 1. The window parses each SSE message. It drops `ping` and `hello`. It gives
    each other frame to `tapLiveFrame`, then to the app store
-   (`src/lib/live-events.ts:293-297`, `:352-355`).
-2. `tapLiveFrame` (`live-events.ts:134-144`):
+   (`src/lib/live-events.ts:293-297`, `:352-355`). (v0.1.190: a direct web
+   browser reads a WebSocket first, with the event stream as the fallback.
+   The parse is at `live-events.ts:365-376`, and the tap at `:440`. See item
+   12 of the section "Changes up to `54a74441f`".)
+2. `tapLiveFrame` (`live-events.ts:134-144`, at `:158-168` in v0.1.190):
    - A `runtime` frame goes to `noteTurnEvent` (the status line), then to
      `noteLiveReplyEvent` (the live reply), then to `recordRuntimeEvent`.
    - A `message` frame of a bot text goes to `noteLiveReplyMessage`.
@@ -389,7 +666,7 @@ Line counts at `ad27f0716`.
 1. `ChatMarkdown` reads `StreamingReplyContext`. `ChatView` sets it only
    around a `live:` row (`ChatView.tsx:738`).
 2. While the text streams, `markdownParts` cuts it into blocks
-   (`ChatMarkdown.tsx:877-890`). It parses each finished block one time and
+   (`ChatMarkdown.tsx:877-890`, `:888-901` in v0.1.190). It parses each finished block one time and
    keeps the result by its text. It parses only the last block again.
 3. `splitMarkdownBlocks` (`markdown-stream-blocks.ts:29-95`) cuts at a blank
    line only when the next line does not continue the block. It never cuts in
@@ -402,9 +679,10 @@ Line counts at `ad27f0716`.
 5. `drawStreamPieces` (`markdown-stream-pieces.ts:70-86`) joins the parsed
    pieces into one list or one table. If a piece has an unexpected shape, it
    returns null, and the caller parses the whole block
-   (`ChatMarkdown.tsx:947-950`).
+   (`ChatMarkdown.tsx:947-950`, `:958-961` in v0.1.190).
 6. An open code fence as the last block is drawn as `<CodeBlock open>` with
-   the key `pre-0` (`ChatMarkdown.tsx:659-667`, `:959`). That key is the key
+   the key `pre-0` (`ChatMarkdown.tsx:659-667`, `:959`. In v0.1.190:
+   `:670-678`, `:970`). That key is the key
    that the parser gives the `pre` element. Thus the element stays the same
    when the fence closes. This is new since `3aec210`.
 7. An open code block (`CodeBlock.tsx:164-329`):
@@ -412,26 +690,35 @@ Line counts at `ad27f0716`.
      characters or fewer, near the screen (`:164`, `:206-207`).
    - In Advanced mode, its action row is invisible and inert (`:283`). In
      Simple mode, it has no action plate (`:260`).
-   - Mermaid draws only from a closed fence (`ChatMarkdown.tsx:677-679`).
+   - Mermaid draws only from a closed fence (`ChatMarkdown.tsx:677-679`, `:688-690` in
+     v0.1.190).
 8. Fade: while the text streams, the root has `data-streaming`. Each new
    top-level block fades in over 600 ms, one time, only when the person
-   allows motion (`ChatMarkdown.tsx:956`, `styles.css:1340-1354`). This is new
-   since `3aec210`. There is no caret.
-9. A streaming reply loads no files and no pictures (`ChatMarkdown.tsx:952-953`).
+   allows motion (`ChatMarkdown.tsx:956`, `styles.css:1340-1354`. In v0.1.190:
+   `ChatMarkdown.tsx:967`, `styles.css:1354-1365`). This is new since
+   `3aec210`. There is no caret.
+9. A streaming reply loads no files and no pictures (`ChatMarkdown.tsx:952-953`,
+   `:963-964` in v0.1.190).
 10. Code blocks on a phone and on touch screens:
     - The `touch` variant is `(hover: none), (pointer: coarse)`
-      (`styles.css:11-15`). A comment says that each hover-only control must
-      also show on touch, and `touch-actions.test.ts` checks it (`:8-10`).
+      (`styles.css:11-15`, `:18-22` in v0.1.190). A comment says that each
+      hover-only control must also show on touch, and `touch-actions.test.ts`
+      checks it (`:8-10`, `:13-17` in v0.1.190).
     - Simple mode: the action plate is always visible on touch. Its buttons
       grow from 28 px to 44 px (`CodeBlock.tsx:174`, `:185`).
     - Advanced mode: below 40 rem or on touch, the actions take a full row
-      and wrap. Each button is at least 44×44 px (`styles.css:1361-1380`).
+      and wrap. Each button is at least 44×44 px (`styles.css:1361-1380`,
+      `:1372-1385` in v0.1.190).
     - The "Copy" word shows only on a small screen or on touch
       (`CodeBlock.tsx:319-322`).
     - Code scrolls sideways unless the person turns on wrap
       (`CodeBlock.tsx:246-254`).
     - The phone layout of the chat starts at `(max-width: 767.98px)`
       (`src/lib/use-media-query.ts:32`).
+11. (v0.1.190) An unpaired display math fence (`$$`) shows as text. The
+    window escapes the last fence when the count is odd
+    (`ChatMarkdown.tsx:566-571`). See item 4 of the section "Changes up to
+    `54a74441f`".
 
 ### 3.7 The live step of a tool call (server)
 
@@ -525,7 +812,7 @@ Edge cases:
 4. `ChatView` sets `busySince = bot.turnStartedAt ?? Date.now()` while busy,
    in an effect (`ChatView.tsx:899-902`).
    - The first render after busy starts has no `since`. That frame shows
-     "Working" with no timer (`TurnPresence.tsx:193`).
+     "Working" with no timer (`TurnPresence.tsx:193`, `:184` in v0.1.190).
    - With no server stamp, the window clock is the start. That fallback
      starts again at each change of thread.
 5. `WorkingTimer` writes `formatElapsed(Date.now() - since)` into its own
@@ -537,7 +824,8 @@ Edge cases:
    for a room (`thinking-timer-ui.e2e.test.ts:144-207`, `:209-277`).
 8. The timer has no stopped state. It disappears with the status line.
 9. Simple mode does not show the timer. It puts it in the tooltip of the
-   status line, and computes the tooltip only at a render (`TurnPresence.tsx:225`).
+   status line, and computes the tooltip only at a render (`TurnPresence.tsx:225`,
+   `:216` in v0.1.190).
 
 ### 3.10 When the status line shows and hides
 
@@ -554,7 +842,8 @@ Edge cases:
    the middle of a turn does not hide the line.
 4. When a bot text arrives while the line shows, the window keeps the
    presence for 520 ms in an "answer" phase, with no status text
-   (`ChatView.tsx:876-885`, `TurnPresence.tsx:130`, `:146-150`).
+   (`ChatView.tsx:876-885`, `TurnPresence.tsx:130`, `:146-150`. In v0.1.190:
+   `TurnPresence.tsx:121`, `:137-141`).
 5. `presenceVisible = waiting || popping || teammatesWorking`
    (`ChatView.tsx:887`). "Teammates working" shows in Simple mode while the
    bot waits for other bots (`:886`).
@@ -562,9 +851,16 @@ Edge cases:
    (`useHasLiveReply`, `:888-889`).
 7. Advanced mode draws "Working · timer · phrase · size · quiet or silence"
    (`TurnPresence.tsx:190-221`). Simple mode draws the avatar and one friendly
-   phrase (`:179-189`, `friendly-activity.ts:42-53`).
+   phrase (`:179-189`, `friendly-activity.ts:42-53`). (v0.1.190: the
+   `TurnPresence.tsx` lines are `:181-212` and `:170-180`. `friendly-activity.ts`
+   grew in the gap. `friendlyNowPhrases` is at `:94-112`, and the tool name
+   pattern at `:27` no longer freezes the line. See item 5 of the section
+   "Changes up to `54a74441f`".)
 8. Phrases change each 4 to 6 seconds (`live-activity.ts:207-209`). The quiet
    and silence parts render again each 15 s (`TurnPresence.tsx:62-82`).
+   (v0.1.190: they read one shared clock that does not tick while the window
+   is hidden, `TurnPresence.tsx:63-73`. See item 10 of the section "Changes
+   up to `54a74441f`".)
 9. "nothing new for {count} min" shows after 2 minutes with no frame
    (`now-steps.ts:83-92`).
 10. The phrase order is: the live step, then the first sentence of a notice
@@ -581,7 +877,8 @@ Edge cases:
 3. The tail shows only for a `command` step (`NowCard.tsx:54`).
 4. The card exists only when it has steps or tail lines (`NowCard.tsx:69`).
    The status line is then a toggle button (`TurnPresence.tsx:157-158`,
-   `:233-247`). Escape folds it (`:162-174`).
+   `:233-247`). Escape folds it (`:162-174`). (v0.1.190: `:148-149`,
+   `:224-238`, `:153-165`.)
 5. "Open activity" opens the Activity panel on the turn. A remote client
    does not get it (`NowCard.tsx:55-60`).
 6. The card disappears with the status line.
@@ -650,7 +947,7 @@ then a refill of the composer.
       message in a shared chat (`:382-383`).
    2. It removes the item from the memory queue. It marks the table row
       `cancelled` with empty text and keeps its `send_id`
-      (`steer-queue.ts:286-298`, `message-db.ts:335-348`).
+      (`steer-queue.ts:286-298`, `:301-313` in v0.1.190, `message-db.ts:335-348`).
    3. If the item is not there, it answers 404 "no such queued message"
       (`:384-386`).
    4. It opens again a widget whose press made this queued message (`:387`).
@@ -667,11 +964,13 @@ then a refill of the composer.
 Error paths and edge cases:
 
 - **A drain starts the message first.** The drain removes the entry from the
-  memory map before it runs (`steer-queue.ts:203-212`). The DELETE then gets
+  memory map before it runs (`steer-queue.ts:203-212`, `:218-227` in
+  v0.1.190). The DELETE then gets
   404, and the window shows the error. The window does not give the words back, and the
   message runs one time.
 - **A steer holds the queue.** The edit gets 404. If the steer fails, the
-  server puts the items back (`steer-queue.ts:301-317`).
+  server puts the items back (`steer-queue.ts:301-317`, `:316-332` in
+  v0.1.190).
 - **The answer of the DELETE is lost.** The server cancelled the message,
   but the window never runs the refill. The words are lost (from the code at
   `store.tsx:2292-2298`, not run).
@@ -691,20 +990,21 @@ Error paths and edge cases:
 2. On `turn.completed`, the server takes `event.usage` or the last report
    (`index.ts:6678-6679`, `:6709`). For a 1:1 bot it calls
    `store.addTaskUsage` (`index.ts:6712-6718`).
-3. `addTaskUsage` (`server/store.ts:1805-1842`):
-   - A NaN or a negative value becomes 0 (`:1816`).
+3. `addTaskUsage` (`server/store.ts:1805-1842`, `:1801-1838` in v0.1.190):
+   - A NaN or a negative value becomes 0 (`:1816`, `:1812` in v0.1.190).
    - It adds input, output and one turn. `cachedInput` is never more than
      the input.
    - The cost stays `null` until a turn reports one.
    - It writes `lastTurn` again each turn.
-   - It saves "later", then emits a `bot` change at once (`:1839-1840`). The
+   - It saves "later", then emits a `bot` change at once (`:1839-1840`,
+     `:1835-1836` in v0.1.190). The
      code says that a crash loses the usage of the last turn
      (`server/registry-save.ts:54-55`).
 4. The ledger and the digest get the same numbers and the model
    (`index.ts:6727-6756`). Rooms book the ledger only (`:6784-6800`).
 5. The window shows the usage as the "Usage" row of the chat menu
    (`ChatMoreMenu.tsx:157-164`). The row text is the cost, or the uncached
-   input, or the input (`usage.ts:132-137`). The tooltip comes from
+   input, or the input (`usage.ts:132-137`, `:133-138` in v0.1.190). The tooltip comes from
    `chat-usage-summary.ts:6-24`. It has these lines: turns, the token split, the last message, the context,
    the context warning at 80 %, the cache keep-warm line and the cost.
 6. The row is not there when the thread has no usage or 0 turns
@@ -715,13 +1015,18 @@ Error paths and edge cases:
 Edge cases:
 
 - A turn with no usage report still adds a turn and prints "Last message: 0
-  input … · 0 output" (`server/store.ts:1816`, `:1829-1834`, `usage.ts:126-130`). A missing report
+  input … · 0 output" (`server/store.ts:1816`, `:1829-1834`, `usage.ts:126-130`.
+  In v0.1.190: `server/store.ts:1812`, `:1826-1830`, `usage.ts:127-131`). A missing report
   looks like a real zero.
 - The cost of the last turn is stored (`lastTurn.costUsd`) but never shown.
   Its test is named "says what the last message alone cost"
   (`usage.test.ts:180-184`).
 - `EngineUsage.tsx` is a different feature: the limit bars of the plan of an
-  engine (5-hour and weekly), not the tokens of a turn.
+  engine (5-hour and weekly), not the tokens of a turn. (v0.1.190: a bot can
+  show the bars as one ring that opens Settings > Spending. See item 8 of
+  the section "Changes up to `54a74441f`".)
+- (v0.1.190) `formatTokens` rounds before it picks the unit, so 999,500
+  tokens show "1M" (`usage.ts:32-34`).
 
 ### 3.16 The parts recorded only
 
@@ -756,11 +1061,13 @@ lines):
 **The Skill Burger card** (`src/components/skill-burger/`):
 
 - `ChatView` mounts `SkillBurgerSlot` in the dock (`ChatView.tsx:1169`).
+  (v0.1.190: the slot loads only when the chat shows it,
+  `src/components/lazy-views.tsx:14`.)
 - The card shows when the run since the last ask has two layers or more,
   and one of them is not a read (`shared/skill-burger/layers.ts:559-563`
   at `fa1a92378`. It was `:556-561` at `238f2c67e`. The move from `:502-506`
   to `:561` is in the unread gap. The 2 lines after v0.1.187 are changed
-  after v0.1.187).
+  after v0.1.187. In v0.1.190 the rule is at `:560-564`).
 - It fetches the summary and the draft only when the run is finished: not
   busy and no layer running (`SkillBurgerSlot.tsx:42-62`).
 - "Add Skill Burger" sends `POST /api/skill-burgers`. Undo sends `DELETE
@@ -865,7 +1172,7 @@ interface TurnProgressFields {   // :24-42
 - On disk: the `chat_followups` table (`message-db.ts:328-332`). The status
   is `pending`, `dispatching`, `cancelled` or `interrupted`.
 - Sent to the window: `{queueId, text, reason?, why?, sender?}`
-  (`steer-queue.ts:94-97`).
+  (`steer-queue.ts:94-97`, `:109-112` in v0.1.190).
 - In the window: `pendingQueued` for each thread, and `consumedQueueIds`, 64
   ids at most (`store.tsx:568-569`, `queue-receipts.ts:5`).
 
@@ -880,7 +1187,8 @@ interface TaskUsage {            // store.tsx:266-274
 }
 ```
 
-Stored for each task in `bots.json`, saved "later" (`server/store.ts:1839`).
+Stored for each task in `bots.json`, saved "later" (`server/store.ts:1839`,
+`:1835` in v0.1.190).
 
 ### 4.7 The Inspector
 
@@ -909,14 +1217,14 @@ Stored for each task in `bots.json`, saved "later" (`server/store.ts:1839`).
 | `Bubble` | reads its live words with `useLiveRow` | `:301` |
 | `ChatMarkdown` | draws Markdown, block by block while streaming | `ChatMarkdown.tsx:855-964` |
 | `CodeBlock` | a code block, open or closed | `CodeBlock.tsx:164-329` |
-| `TurnPresence` | the status line and the toggle of the "Now" card | `TurnPresence.tsx:89-256` |
+| `TurnPresence` | the status line and the toggle of the "Now" card | `TurnPresence.tsx:89-256` (`:80-247` in v0.1.190) |
 | `WorkingTimer` | the timer, one update each second | `WorkingIndicator.tsx:21-31` |
 | `NowCard` | the card under the status line | `NowCard.tsx:16-43` |
 | `TurnNarrationRun` | the "Worked for" chip | `TurnNarrationRun.tsx:18-42` |
 | `ComposerQueuedMessages` | the queued rows above the composer | `ComposerQueuedMessages.tsx:49-173` |
 | `ChatMoreMenu` | the Usage row and the Inspector item | `ChatMoreMenu.tsx:157-180` |
 | `SkillBurgerSlot`, `SkillBurger` | the Skill Burger card in the dock | `ChatView.tsx:1169` |
-| `InspectorPanel`, `RunLog` | the Inspector side panel | `App.tsx:482` |
+| `InspectorPanel`, `RunLog` | the Inspector side panel | `App.tsx:482` (`:531` in v0.1.190. The gap moved it to `:538`, and v0.1.190 by -7) |
 
 The order in the chat view (`ChatView.tsx`):
 
@@ -1043,6 +1351,14 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
   the Simple menu.
 - No new settings (`:54-56`).
 - `DESIGN.md` has no rule for a caret, Stop, the busy line or the queue.
+- (v0.1.190) The lines of `DESIGN.md` at `54a74441f` are: the fade `:320-321`,
+  no loop `:328`, the mascot `:330-333`, `tabular-nums` `:157-158`, rich
+  content `:281-283`, touch targets `:195-196`, "…" `:361-362`, Advanced
+  `:391`, and no new settings `:56-63`. The gap moved them, and v0.1.190
+  added 4 lines at `:64-67`. Those lines make an exception to "No new
+  settings": a bot can change two looks in either mode when the person asks.
+  The looks are the usage beside the model (bars or one ring) and the order
+  of the composer end buttons. The order has no row in Settings.
 
 ### 5.6 The document of the reference does not agree with the code
 
@@ -1233,7 +1549,7 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
    Ours: a streaming redactor in `bot-core` holds the last word and holds an
    open `BEGIN … PRIVATE KEY` block until its END line. The voice path of the
    reference already holds such a block (`src/lib/spoken-reply-stream.ts:13-16`,
-   `:49-54`). Reason: we do not copy problem (1), and one copy of the rule is
+   `:49-54`, `:51-56` in v0.1.190). Reason: we do not copy problem (1), and one copy of the rule is
    less code than three (driver, window, voice).
 2. **One `is_terminal()` function on the event type.** `live-reply.ts:78-80`
    and `bus.ts:45-50` count a terminal `runtime.error` as an end.
@@ -1288,10 +1604,12 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
     point 1 already refuses an edit of an item that runs.
 11. **Usage written with its turn end in one transaction.** The reference
     emits the usage at once and saves it later. A crash loses it
-    (`server/store.ts:1839-1840`, `registry-save.ts:54-55`). Reason: the
+    (`server/store.ts:1839-1840`, `:1835-1836` in v0.1.190,
+    `registry-save.ts:54-55`). Reason: the
     `AGENTS.md` rule, row and event in one transaction. Also:
     `last_turn: Option<TurnUsage>` with optional counts, so a turn with no
-    report does not print "0 input" (`server/store.ts:1816`, `:1829-1834`). Show the cost of the
+    report does not print "0 input" (`server/store.ts:1816`, `:1829-1834`.
+    In v0.1.190: `:1812`, `:1826-1830`). Show the cost of the
     last turn, which the reference stores and never shows.
 12. **Keep live progress frames out of any replay, or say that they are in
     it.** The type comment of the reference says "nothing stores it", but
@@ -1299,7 +1617,8 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
     `index.ts:4676`). Reason: a document that agrees with the code.
 13. **Redact the live events of the Inspector, and put it in Advanced.** The
     Events tab shows raw live JSON, also deltas (`InspectorPanel.tsx:106-113`,
-    `:263-267`). It is in the Simple menu, against `DESIGN.md:359-360`.
+    `:263-267`). It is in the Simple menu, against `DESIGN.md:359-360`
+    (`:391` in v0.1.190).
     Reason: problem (1), and the design rule of the reference.
 14. **First a simple Markdown stream.** Parse the whole text one time for
     each painted frame, and draw an open fence as plain code with inert
@@ -1339,6 +1658,12 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
 | The same work done two times, or lost | **Yes, lost.** An edit whose DELETE answer is lost loses the words. An edit loses the reply target and the mentions | `store.tsx:2292-2298`, `store.tsx:568` |
 | Usage and cost numbers corrected | **Yes.** A turn with no report counts as 0. The last turn's cost is never shown. A crash loses the last turn's usage | `server/store.ts:1816`, `:1829-1834`, `usage.test.ts:180-184`, `registry-save.ts:54-55` |
 | "Busy" and races between bots | **Partly.** A turn end does not compare `turnId`, so one end drops each open item of the thread | `live-reply.ts:112-114` |
+| (v0.1.190) "Busy" and races between bots | **Fixed for calls.** A new call start cancels the waiting Live start of another bot | `src/components/CallView.tsx:200-205` |
+| (v0.1.190) One slow or stuck part blocks all the others | **Fixed.** A tool name pattern with a nested group froze the status line on a long name | `src/lib/friendly-activity.ts:27`, commit `0cc72e480` |
+| (v0.1.190) Flaky tests and a red main | **Fixed.** Two feature commits put `ChatView.tsx` over its 1,180-line cap. Three later commits moved code out | `scripts/testing/file-size-ratchet.test.ts:31`, commits `2bfef922c`, `101cb9e27`, `ae4502ee3` |
+| (v0.1.190) A feature added, then removed | **Yes.** `9ec742870` added quota rings to the chat header, and `556b87855` removed them in the same release | commits `9ec742870`, `556b87855` |
+| (v0.1.190) State lost at a restart | **Added.** The window keeps the conversation that a blank chat made only in memory. A failure after a reload goes back to the blank chat (not run) | `src/lib/drafts.ts:424-438` |
+| (v0.1.190) Memory and the number of processes | **Better.** The status line parts read one shared clock that stops while the window is hidden | `src/components/TurnPresence.tsx:63-73`, `src/lib/shared-clock.ts:20-56` |
 
 ## 9. Not verified
 
@@ -1372,6 +1697,29 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
   3.6 are the CSS of the window for narrow and touch screens.
 - The Inspector of approvals. The subagent did not find one. The feature
   `approval-cards` owns it.
+- (v0.1.190) The window can learn of a failed `/new` first message after a
+  reload. The failure then goes back to the blank chat, not to the
+  conversation that the send made. This comes from the code (`src/lib/drafts.ts:424`, a map in
+  memory). Nobody ran it.
+- (v0.1.190) While a reply streams, an opening `$$` with no closing fence
+  yet shows as text until the closing fence arrives
+  (`ChatMarkdown.tsx:566-571` runs at each render). Nobody ran it.
+- (v0.1.190) That the end buttons of the composer are direct children of
+  `[data-composer-actions]` in each layout. The CSS `order` rules work only
+  on direct children (`src/styles.css:4020-4024`). The call button carries
+  `data-call-root` (`src/components/CallView.tsx:272`). Nobody traced each
+  wrapper.
+- (v0.1.190) That the remote browser page takes the shape of the fitted box
+  (9:16, 1:1 or 16:9). The stream tells the remote browser the size of its
+  parent element (`src/components/browser/StreamSurface.tsx:331-358`).
+  Nobody checked that the parent is the fitted box.
+- (v0.1.190) Whether the old thread's restored request text
+  (`Composer.tsx:598`) can replace the text of a `/new` prompt.
+- (v0.1.190) The ChatView, `store.tsx` and most Composer lines of this file
+  are at `ad27f0716`. The gap moved many of them. This update did not
+  check them one by one. Two found by the readers: `useMediaQuery(PHONE_LAYOUT)`
+  is at `ChatView.tsx:738` (5.4 says `:759`), and the Skill Burger mount is
+  at `ChatView.tsx:1148` (3.16 and 5.1 say `:1169`).
 - The main session checked these facts against the code: 3.2 to 3.5, 3.8,
   3.9, 3.10 steps 1 to 3, 3.13 step 4, 3.14 steps 2 and 5, 3.15 step 3,
   3.16 (Skill Burger rule and commit, usage row, Inspector frames), the CSS

@@ -7,6 +7,11 @@ a bot makes, right-to-left text and the rail of places. Group "later", crate
 Eight readers read the files of eight groups. The lead checked the key
 findings against the code.
 
+**Updated on 2026-12-01 to commit `54a74441f`** (the tag of v0.1.190). This
+file is correct at `54a74441f` for the changes that the section "Changes up
+to `54a74441f` (v0.1.190)" names. That section gives its line numbers at
+`54a74441f`. The other parts stay at the commit that their section names.
+
 Borders with the files that are done. This file adds only what they do not
 have:
 
@@ -163,6 +168,131 @@ lines. Each cited line from 51 on is 31 lines lower now, for example
 `store.ts:176-184` is `:207-215` and `:261-265` is `:292-296`. The cited
 lines of `store.test.ts` from 59 on are 15 lines lower.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`. The commit
+`54a74441f` (2026-12-01) is the tag of the release v0.1.190. Each line
+number in this section is at `54a74441f`. The section describes the net
+change of the range (`git diff fa1a92378 54a74441f`). The 231 commits from
+`95f3c9f16` to `238f2c67e` are still not read for this feature. They belong
+to the catch-up batch. The range `238f2c67e..fa1a92378` is in the section
+"Changes up to `fa1a92378`".
+
+The release note of v0.1.190 has these lines for this feature:
+
+- "**Ask a bot to change a layout setting** from either mode. It changes
+  just that setting, and Simple mode stays Simple."
+- "**Plan usage as bars or one ring** (Settings › Appearance in Advanced
+  mode, or ask a bot)."
+- "**Faster start-up and less background work:** rarely used screens load
+  when opened, timers pause while the window is hidden, and stream
+  keep-alives share one timer."
+
+The changes:
+
+1. **The theme file has a second validator for the window.** The theme
+   constants, the types and the URL checks moved out of `shared/theme.ts`
+   into a new file with no zod, `shared/theme-tokens.ts` (262 lines). The
+   aim is a smaller first load of `main.tsx` and `rail.tsx`
+   (`shared/theme-tokens.ts:1-2`). `shared/theme.ts` imports them back and
+   exports them again (`shared/theme.ts:6-47`). The rules did not change.
+   - `ThemeFile` is now a written interface, not the zod type
+     (`shared/theme-tokens.ts:53`). The zod schema stays for the server
+     (`shared/theme.ts:58-73`).
+   - A new function `parseThemeFile` repeats the zod schema by hand. It
+     gives null for any problem (`shared/theme-tokens.ts:213-262`). The
+     colour and font rules are `:148-151` and `:167-173`.
+   - The window now checks the cached theme and the theme of the server
+     with `parseThemeFile`, not with zod (`src/lib/theme/runtime.ts:3`,
+     `:118`, `:131`).
+   - One test compares the two validators on 2 valid and 12 invalid inputs
+     (`shared/theme.test.ts:82-110`).
+   - Commit `2f8dffd9b`. Problems of section 5: it fixes none of them. The two
+     validators can drift. If they do, the window drops a theme that the
+     server accepted, with no message (`runtime.ts:131-132`). No release
+     names this risk.
+2. **A bot can change an Advanced-only layout setting while the window is
+   in Simple mode.** At `fa1a92378` the server refused such a change: "…
+   shows only in Advanced mode and this app is on Simple, so nothing
+   changed". That refusal is gone. The server now saves the change. The
+   card adds "(shows in Advanced mode)" for the sidebar tools layout, the
+   pinned circles and the pinned pages. The pinned pages show in Simple
+   mode while the window frame is on (`server/app-settings/registry-window.ts:10-12`,
+   `:24-27`, `:30-33`). The window stays in Simple mode.
+   - Commit `04eeb54b6`. Problems of section 5: "A feature added, then
+     removed or reversed" (the range removes the refusal). "The approval
+     model changed", in a small way: the server applies a change that it
+     refused before, with Undo on its card.
+3. **"Threads in the sidebar" now applies in Simple mode too.** Simple mode
+   lists the threads under each bot row when the person turned threads on
+   with an explicit `"1"`. An unset value reads as off in Simple mode
+   (`src/lib/thread-preferences.ts:27-35`,
+   `src/lib/thread-fold-preferences.ts:58-60`,
+   `src/components/SidebarThreadLabels.tsx:34-39`). The window reports the
+   value that Simple mode shows (`src/lib/window-prefs.ts:48`). The help
+   text of the setting says the same (`registry-window.ts:22`).
+   - Commit `04eeb54b6`. Problems of section 5: none.
+4. **Two new window preferences: the usage indicator and the order of the
+   composer buttons.**
+   - `appearance.usageIndicator` is `"bars"` (the default) or `"ring"`.
+     The window keeps it in `localStorage["omb-usage-indicator"]`
+     (`src/lib/composer-layout.ts:11`). Settings, Appearance has a "Usage"
+     select in Advanced mode only
+     (`src/components/settings/pages/AppPages.tsx:179`,
+     `src/components/AppearanceSelectRows.tsx:72-91`).
+   - The window keeps `appearance.composerOrder` in
+     `localStorage["omb-composer-order"]` (`composer-layout.ts:12`). It has
+     no row in Settings. Only a bot changes it.
+   - Both go through the window preferences, as the mode does
+     (`src/lib/window-prefs.ts:51-52`).
+   - Commit `556b87855`. [`chat-ui.md`](chat-ui.md) records the composer
+     side. Problems of section 5: none.
+5. **Fewer timers in the window.** A new shared clock keeps one timer for
+   each interval for all components. It does not tick while the page is
+   hidden, and it ticks at once when the page shows again
+   (`src/lib/shared-clock.ts:20-56`). The sidebar row, the status line, the
+   Inbox and the update row use it. Rarely used screens load only when they
+   open (`src/components/lazy-views.tsx:4-15`). One `MutationObserver`
+   replaces a poll of 1 second that looked for other open dialogs before a
+   notice shows (`src/components/notice-dialogs.ts:15-18`, `:27-64`).
+   - Commits `2f8dffd9b`, `16e795aa4`. Problems of section 5: fixes a part
+     of "Memory and the number of processes". The release note says
+     "timers pause while the window is hidden".
+6. **Firefox scrollbars.** Firefox does not take `scrollbar-color` from
+   `:root`. Each element with a Tailwind overflow class now gets a thin
+   thumb in `--color-scrollbar` in Firefox only. The gate is
+   `@supports (-moz-appearance: none)`, so Chromium never sees the rule
+   (`src/styles.css:2316-2329`). In Chromium, `scrollbar-color` on an
+   element turns off its `::-webkit-scrollbar` rules and drops the track
+   margins of `.glass-scroller` (comment `:2321-2323`). An element that
+   hides its scrollbar by a Tailwind class keeps `scrollbar-width: none`
+   (`:2330-2333`). The range had an ungated step and a removed Settings
+   rule. Neither is in the net change.
+   - Commits `9f4e86eca`, `51cae5d5a`, `a786dcfe5`, `29fc0f92f`. Problems
+     of section 5: none. Our web views are not Gecko, so this does not
+     apply to us.
+7. **Line moves and small facts.**
+   - `src/styles.css` now starts with 8 lines of Tailwind `@source` rules
+     (`src/styles.css:1-8`, commits `daa5d2e32`, `8e6564f32`). The range
+     also added the Firefox block at `:2316-2333` and the composer order at
+     `:4018-4024`. The file has 4,024 lines.
+   - Thai is a new language pack. It is left-to-right, so the chrome stays
+     left-to-right (`src/locales/index.ts:23`, `:50`, `:81`, commit
+     `a68ebe741`).
+   - `src/locales/vocabulary.test.ts` lets two Boat sign-in files name the
+     vendor (`:61-62`, commits `f443b899a`, `fc5944c51`). The file has 203
+     lines.
+   - `scripts/testing/file-size-ratchet.test.ts` changed only its pinned
+     line counts (`:18-47`).
+
+This update marks older text that the range changed with "(changed in
+v0.1.190)". It updates the cited lines of `shared/theme.ts` in place,
+because that file did not change from `95f3c9f16` to `fa1a92378`. It does
+not update the cited lines of
+`src/styles.css`, `src/App.tsx`, `src/components/AppNotices.tsx`,
+`src/components/ComputerPanel.tsx` and `src/state/new-chat.ts`. These files changed in the unread gap too, so a shift from
+`fa1a92378` does not give their line at `54a74441f` (section 9).
+
 ## 2. Files read completely
 
 The paths are in the reference project. The count is the number of lines.
@@ -193,7 +323,8 @@ The paths are in the reference project. The count is the number of lines.
 `src/components/bot-panel/side-panel.ts` (80).
 
 **Themes on the server (group C):** `apps/docs/content/docs/features/themes.mdx`
-(54), `shared/theme.ts` (283), `shared/theme.test.ts` (80),
+(54), `shared/theme.ts` (283; 199 at `54a74441f`, with the new
+`shared/theme-tokens.ts` of 262 lines), `shared/theme.test.ts` (80),
 `server/themes/store.ts` (302), `server/themes/store.test.ts` (141),
 `server/themes/history.ts` (65), `server/themes/routes.ts` (130),
 `server/themes/routes.test.ts` (115), `server/themes/tool.ts` (265),
@@ -334,8 +465,8 @@ search). Each range is in the report of its reader.
 9. Layout numbers (`DESIGN.md:193-234`, `src/lib/use-media-query.ts:16-32`):
    - The sidebar is 280 px in both modes. A person can drag it from 240 to
      480 px, and the chat keeps at least 320 px
-     (`src/lib/sidebar-preferences.ts:171-175`). Simple and Advanced keep
-     separate widths (`:12-13`).
+     (`src/lib/sidebar-preferences.ts:170-174` at `54a74441f`). Simple and
+     Advanced keep separate widths (`:11-12` at `54a74441f`).
    - A side panel is 320 px in Simple mode and `min(420px, 42vw)` in Advanced
      mode (`src/components/bot-panel/side-panel.ts:12`).
    - The sidebar stays open beside a side panel while the chat keeps 440 px:
@@ -411,8 +542,9 @@ This is the path of `set_theme`.
    who asked, in their own conversation…" (`server/app-settings/host.ts:206-207`).
    On a server of the person, the person is "owner". On a Team Cloud, it is
    the person who asked (`server/index.ts:12226`).
-3. The theme passes the zod schema of `shared/theme.ts:59-74`, and
-   `themeCssProblem` checks the CSS (`shared/theme.ts:191-202`). A refusal is
+3. The theme passes the zod schema of `shared/theme.ts:58-73`, and
+   `themeCssProblem` checks the CSS (`shared/theme.ts:107-118`) (lines at
+   `54a74441f`, changed in v0.1.190). A refusal is
    a 400 with a sentence that a bot can act on.
 4. The write spends one of the 10 writes of the turn
    (`server/app-settings/host.ts:19`, `:100-106`). Over the budget: 429.
@@ -437,18 +569,20 @@ This is the path of `set_theme`.
 ### 3.4 The checks on theme CSS
 
 The checks run in two places. The server check is an early answer in words.
-The window check is the guard (`shared/theme.ts:188-189`).
+The window check is the guard (`shared/theme.ts:103-106`).
 
-1. The server refuses (`shared/theme.ts:191-202`):
+1. The server refuses (`shared/theme.ts:107-118`):
    - `@import`,
    - a backslash outside a quoted string,
    - `image-set()`, `image()` and `src()`,
    - a `url()` that it cannot read,
    - a `url()` whose target is not `data:`, `#id` or
      `/api/theme-assets/<theme>/<file>` without `..`
-     (`shared/theme.ts:122-126`).
+     (`shared/theme-tokens.ts:104-106`).
 2. A colour value may not contain `url`, `image`, `src` or `attr`
-   (`shared/theme.ts:52-54`).
+   (`shared/theme.ts:49-53`; the window check of v0.1.190 has the same
+   rule at `shared/theme-tokens.ts:150`, `:167-173`). The lines of this
+   section are at `54a74441f` (changed in v0.1.190).
 3. The window puts the CSS into one adopted stylesheet after the app styles
    (`src/lib/theme/theme-css.ts:74-78`). It calls `replaceSync(css)` and then
    walks the parsed rules from last to first (`:43-64`, `:80-81`):
@@ -466,9 +600,10 @@ The window check is the guard (`shared/theme.ts:188-189`).
 6. The checks limit only loads. They do not limit selectors or properties. A
    theme can hide, move or relabel any element. The theme guide lists
    `[data-look="approval-card"]` and `[data-look="ask-card"]` as stable hooks
-   (`shared/theme.ts:231-232`). A bot picture now also has
-   `data-bot-state`, which the guide does not list (`Avatar.tsx:289`,
-   `shared/theme.ts:220` at `fa1a92378`) (changed after v0.1.187).
+   (`shared/theme.ts:147-148`). A bot picture now also has
+   `data-bot-state`, which the guide does not list (`Avatar.tsx:289` at
+   `fa1a92378`, `shared/theme.ts:136` at `54a74441f`) (changed after
+   v0.1.187).
 
 ### 3.5 Wear a theme in the window
 
@@ -489,11 +624,16 @@ The window check is the guard (`shared/theme.ts:188-189`).
 5. The runtime sets `data-theme=<id>` and applies the CSS (`runtime.ts:96-97`).
 6. It caches the theme in `localStorage["omb-theme"]` (`runtime.ts:10`,
    `:105-113`). At the next start the cache paints before the server
-   answers. A cache that fails the schema gives no theme (`:115-123`).
+   answers. A cache that fails the check gives no theme (`:115-123`).
+   Since v0.1.190 the check is the hand validator `parseThemeFile`, not
+   the zod schema (`runtime.ts:118`, `shared/theme-tokens.ts:213-262`).
 7. `loadTheme()` asks `GET /api/themes/active`. An error keeps what is
-   painted. An answer whose theme fails the schema of the client takes the
-   theme off and clears the cache (`runtime.ts:125-135`). Thus a schema
-   change between versions drops the theme of the person with no message.
+   painted. An answer whose theme fails the check of the window takes the
+   theme off and clears the cache (`runtime.ts:126-135`, `:131-132` at
+   `54a74441f`). Thus a schema change between versions drops the theme of
+   the person with no message. Since v0.1.190 a drift between the two
+   validators can do the same (changed in v0.1.190, see the section
+   "Changes up to `54a74441f`").
 8. A picture background stays readable through a veil of `--color-app`. The
    veil keeps main text at 4.5:1 over a black or white pixel in the default
    skins (`palette.test.ts:24-35`).
@@ -525,7 +665,7 @@ The window check is the guard (`shared/theme.ts:188-189`).
 
 1. Each change of the look adds one entry to `history.json`: the look before
    and after, and a snapshot of each theme file that it wrote over. The file
-   keeps the last 30 entries (`shared/theme.ts:94`,
+   keeps the last 30 entries (`shared/theme-tokens.ts:82` at `54a74441f`,
    `server/themes/history.ts:15-33`, `:46-51`).
 2. A snapshot keeps the names of pictures and fonts, not their bytes
    (`history.ts:18-20`). A restore brings back `theme.json` but not a deleted
@@ -618,9 +758,14 @@ The window check is the guard (`shared/theme.ts:188-189`).
    reported that preference (`server/routes/app-settings.ts:43-48`). The
    push goes to every admin window, so a bot switches the mode of each open
    window at once.
-6. In Simple mode the server refuses bot changes to settings that only
-   Advanced mode has (threads, tool layout, pinned circles, pinned pages)
-   (`server/app-settings/registry-window.ts:10-14`).
+6. In Simple mode a bot can change the settings that only Advanced mode
+   shows (tool layout, pinned circles, pinned pages). The server saves the
+   change, the card adds "(shows in Advanced mode)", and the window stays
+   in Simple mode (`server/app-settings/registry-window.ts:10-12`,
+   `:24-27`, `:30-33` at `54a74441f`). "Threads in the sidebar" now
+   applies in Simple mode too. Before v0.1.190 the server refused these
+   changes in Simple mode (`registry-window.ts:10-14` at `95f3c9f16`)
+   (changed in v0.1.190, see the section "Changes up to `54a74441f`").
 7. Settings search in Simple mode can show an Advanced section, marked, with
    no switch (`src/components/settings/AdvancedSection.tsx:25-31`).
 8. A paired remote client keeps the Advanced controls in Simple mode
@@ -731,10 +876,14 @@ The window check is the guard (`shared/theme.ts:188-189`).
 
 1. **Threads tree:** only Advanced mode shows the threads as a tree under the
    bot row. Simple mode may unfold them on a click of a small chevron, never
-   on hover (`DESIGN.md:387-391`). The order and the limits are in
+   on hover (`DESIGN.md:387-391`). Since v0.1.190, Simple mode lists the
+   threads under each bot row when the person turned threads on
+   (`src/lib/thread-fold-preferences.ts:58-60`,
+   `src/components/SidebarThreadLabels.tsx:34-39` at `54a74441f`) (changed
+   in v0.1.190). The order and the limits are in
    [`threads.md`](threads.md). "Show all N threads" is remembered for each bot
    in `openmausbot.sidebarShowAllThreads.v1`, for 100 bots at most
-   (`src/lib/sidebar-preferences.ts:461-507`). The open state of the tree and
+   (`src/lib/sidebar-preferences.ts:461-506` at `54a74441f`). The open state of the tree and
    of folders is in memory only (`src/lib/search-disclosure.ts:3`, `:30-55`).
 2. **Floating chat header:** the header is a glass bar over the transcript.
    It never hides or shrinks on scroll. Advanced mode has a blurred band.
@@ -935,10 +1084,12 @@ The window check is the guard (`shared/theme.ts:188-189`).
 | `omb-advanced-mode` | `localStorage` | `"1"` Advanced, `"0"` Simple | `src/lib/interface-mode.ts:7` |
 | `omb-new-look`, `omb-advanced-back` | `localStorage` | migration marks of v0.1.151 and v0.1.152 | `src/lib/new-look.ts:13`, `:21` |
 | `omb-side-panel-open` | `localStorage` | `computer` or `inspector` | `src/hooks/use-remembered-side-panel.ts:7` |
-| `openmausbot.sidebarShowAllThreads.v1` | `localStorage` | bot ids, 100 at most | `src/lib/sidebar-preferences.ts:461-507` |
-| `openmausbot.pinnedCircleOrder.v1` | `localStorage` | the order of pinned bot tiles | `sidebar-preferences.ts:20`, `:302-303` |
+| `openmausbot.sidebarShowAllThreads.v1` | `localStorage` | bot ids, 100 at most | `src/lib/sidebar-preferences.ts:461-506` at `54a74441f` |
+| `openmausbot.pinnedCircleOrder.v1` | `localStorage` | the order of pinned bot tiles | `sidebar-preferences.ts:19`, `:301-302` at `54a74441f` |
 | `openmausbot.lastBotSection.v1` | `localStorage` | the last section of bot settings | `src/lib/last-bot-section.ts:3-39` |
-| Sidebar width | `localStorage`, one key for each mode | an integer from 240 to 480 | `sidebar-preferences.ts:12-13`, `:171-195` |
+| Sidebar width | `localStorage`, one key for each mode | an integer from 240 to 480 | `sidebar-preferences.ts:11-12`, `:170-194` at `54a74441f` |
+| `omb-usage-indicator` (new in v0.1.190) | `localStorage` | `"ring"`; no key means bars | `src/lib/composer-layout.ts:11` at `54a74441f` |
+| `omb-composer-order` (new in v0.1.190) | `localStorage` | a JSON list of composer buttons | `src/lib/composer-layout.ts:12` at `54a74441f` |
 
 The font and the chat width are attributes on `<html>` (`data-font`,
 `data-chat-width`) from settings of the window (`src/styles.css:221-247`,
@@ -964,23 +1115,25 @@ The font and the chat width are attributes on `<html>` (`data-font`,
 
 ### 4.3 The theme file
 
-`shared/theme.ts:59-74`, a strict zod schema:
+`shared/theme.ts:58-73` at `54a74441f`, a strict zod schema. Since
+v0.1.190 the window checks the same shape with the hand validator
+`parseThemeFile` (`shared/theme-tokens.ts:213-262`) (changed in v0.1.190):
 
 | Field | Rule |
 |---|---|
 | `name` | 60 characters at most |
 | `skin` | a built-in skin id, optional |
 | `canvas`, `accent` | hex colours |
-| `colors` | up to 31 roles of `THEME_COLOR_ROLES`. A value may not contain `url`, `image`, `src` or `attr` (`:52-54`) |
+| `colors` | up to 31 roles of `THEME_COLOR_ROLES`. A value may not contain `url`, `image`, `src` or `attr` (`:49-53` at `54a74441f`) |
 | `light`, `dark` | the same colour fields for one mode |
 | `font` | a list of font names |
 | `css` | 100,000 characters at most |
 
-Limits (`shared/theme.ts:13-19`): 10 MB for each file, 40 MB for each theme,
+Limits (`shared/theme-tokens.ts:10-16` at `54a74441f`): 10 MB for each file, 40 MB for each theme,
 40 files for each theme, 50 themes for each person. A theme id matches
 `^[a-z0-9][a-z0-9-]{0,47}$`. A file name matches
 `^[a-z0-9][a-z0-9_-]{0,79}\.(png|jpe?g|webp|gif|avif|svg|woff2?|ttf|otf)$`,
-and its first bytes must match the extension (`shared/theme.ts:21-22`,
+and its first bytes must match the extension (`shared/theme-tokens.ts:18-19` at `54a74441f`,
 `server/themes/store.ts:66-86`). An SVG is checked only by its opening tag
 (`store.ts:80-83`). The check of the opening tag is now one forward pass,
 `svgDocument`, not a regular expression (`server/themes/store.ts:51-80`,
@@ -1047,7 +1200,10 @@ values, so the app is never without style (`src/styles.css:84-104`).
   custom theme (`src/components/SkinPicker.tsx:93`).
 - The "Theme" row: System, Light, Dark (`src/components/ThemeRow.tsx:32`).
 - Selects for the font and the chat width
-  (`src/components/AppearanceSelectRows.tsx`).
+  (`src/components/AppearanceSelectRows.tsx`). Since v0.1.190 also a
+  "Usage" select (bars or one ring), in Advanced mode only
+  (`AppearanceSelectRows.tsx:72-91`,
+  `src/components/settings/pages/AppPages.tsx:179` at `54a74441f`).
 - "Your themes": a list with Edit, Use or Stop using, an editor with Name,
   Background, Accent, Custom CSS, Duplicate, Export, Delete, Cancel and Save,
   Import and New theme, "Recent changes" with Restore, "Reset look"
@@ -1166,7 +1322,7 @@ D13). Its layout follows decision D16. All data in it is mock data today.
 | Topic | The reference | Ours now | Where it goes |
 |---|---|---|---|
 | Three places | Sidebar, chat, bot panel. No new places, header buttons or badges (`DESIGN.md:39-72`) | Sidebar, chat and a Settings dialog (D16). No bot panel yet | `bot-desktop`, `ui/src/features/` |
-| Sidebar width | 280 px, 240 to 480 by drag, one width for each mode (`DESIGN.md:195`, `sidebar-preferences.ts:171-175`) | 320 px, fixed (`features/sidebar/Sidebar.tsx:150`, D16) | `features/sidebar/Sidebar.tsx` |
+| Sidebar width | 280 px, 240 to 480 by drag, one width for each mode (`DESIGN.md:195`, `sidebar-preferences.ts:170-174` at `54a74441f`) | 320 px, fixed (`features/sidebar/Sidebar.tsx:150`, D16) | `features/sidebar/Sidebar.tsx` |
 | Colour tokens | 13 skins as `[data-skin]` blocks of custom properties, `system` follows the OS (`src/styles.css`, `src/lib/skins.ts:32-40`) | One Astryx theme (`themes/brand.ts`, built to `themes/built/`) and five backdrops, each with a fixed colour mode (`features/backdrop/backdrops.ts`, `docs/backgrounds.md`). The choice is React state, not stored (`app/App.tsx:18`) | `ui/src/themes/`, `features/backdrop/` |
 | Contrast check | A script in CI for each skin (`scripts/check-skin-contrast.mjs`) | None | a test in `ui/` |
 | Themes from a bot | Stored for each person, CSS checked in two places, a history of 30 looks | None. `docs/plan/app-settings.md` keeps themes for later | `bot-core` (the store and the history), `bot-desktop` (the runtime), `bot-engine` (the tool) |
@@ -1210,9 +1366,9 @@ reference" starts with the problem it avoids.
 **T1. Theme CSS cannot reach the cards that ask the person (better than the
 reference, before any theme step).**
 - Problem in the reference: a theme may restyle any element. The checks
-  block only loads (`shared/theme.ts:191-202`). The theme guide gives
-  `[data-look="approval-card"]` and `[data-look="ask-card"]` as stable hooks
-  (`shared/theme.ts:231-232`). The theme change needs no approval, because
+  block only loads (`shared/theme.ts:107-118` at `54a74441f`). The theme
+  guide gives `[data-look="approval-card"]` and `[data-look="ask-card"]` as
+  stable hooks (`shared/theme.ts:147-148` at `54a74441f`). The theme change needs no approval, because
   its tier is "safe" (`server/themes/tool.ts:77`,
   `server/app-settings/host.ts:144-150`). So a bot that a prompt injection
   controls can hide the Deny button of an approval card, or relabel it with
@@ -1384,7 +1540,7 @@ lacks).**
 | Problem | In this feature | Proposal |
 |---|---|---|
 | A feature added, then removed or reversed | Yes. The UI mode (v0.1.94, v0.1.151, v0.1.152) lost eight settings (`src/lib/new-look.ts:17-18`, `:53`). The Today page (v0.1.120 to v0.1.123) left the route `/api/today` (`server/index.ts:12035`). The quote chip lasted one release (v0.1.111 to v0.1.112) | T2 |
-| A secret or an access right in the wrong place | Yes, found by reading the code. Theme CSS can hide or relabel approval cards (`shared/theme.ts:191-202`, `:232`). Remote loads are blocked in two places. CSS may still request theme files of this server from attribute selectors, and nobody checked if a bot can see those requests | T1 |
+| A secret or an access right in the wrong place | Yes, found by reading the code. Theme CSS can hide or relabel approval cards (`shared/theme.ts:107-118`, `:148` at `54a74441f`). Remote loads are blocked in two places. CSS may still request theme files of this server from attribute selectors, and nobody checked if a bot can see those requests | T1 |
 | A file written over after a failed read | Yes. `history.json`, `theme.json`, `profiles.json`, `account-places.json`, the banner record, `environments.json` | P664 |
 | State lost at a restart or a crash | Yes. The three writes of a look change (`store.ts:178-184`). The card Undo (`host.ts:88`). The window preferences on the server (`server/routes/app-settings.ts:29`). The blank New thread chat (`new-chat.ts:5`). The start place after one failed open (`start-place.mjs:25-26`). The remembered panel is global, not per bot | T3, P291, P296, T11 |
 | The updater loops, sticks or breaks the window | No. The blank window of v0.1.137 came from a removed preload function, not from a skin or a theme (`03065106b`) | none |
@@ -1424,3 +1580,19 @@ lacks).**
 - The order of `/api/search` results on the server.
 - No test of the reference was run. Each fact comes from reading the source
   at commit `95f3c9f16`.
+
+Not verified in the update to `54a74441f`:
+
+- The cited lines of `src/styles.css`, `src/App.tsx`,
+  `src/components/AppNotices.tsx`, `src/components/ComputerPanel.tsx` and
+  `src/state/new-chat.ts` at `54a74441f`. They were read at `95f3c9f16`,
+  and these files changed in the unread gap to `238f2c67e` too. The range
+  `fa1a92378..54a74441f` added 8 lines at the top of `src/styles.css` and
+  18 lines at `:2316-2333`.
+- If `parseThemeFile` and the zod schema agree on each input. The test has
+  14 inputs only (`shared/theme.test.ts:82-110`).
+- How Thai text breaks lines in the chat. The font rules for scripts were
+  not read again.
+- If a window in Simple mode that a bot switched to circles or a toolbar
+  shows anything new. The card says "(shows in Advanced mode)", and the
+  render path of Simple mode was not traced for these two settings.

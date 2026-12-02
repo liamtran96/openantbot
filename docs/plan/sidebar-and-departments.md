@@ -16,10 +16,14 @@ the reference project.
   step of P314 (notifications).
 - **State:** all open. Decide P701 first: it gives the steps. Decide P708
   (the name) before the department part.
+- **The update to v0.1.190** (reference commit `54a74441f`): P1097 to P1100
+  go with P701 part 1. P1099 also waits for P690. The older proposals stay
+  right. Their line numbers are at `54a74441f` where the range moved
+  them.
 - **The main finding:** one drag of a bot to another department sends two
   writes, and the first one waits 400 ms in memory
   (`src/components/SidebarBotDrag.tsx:84-85`,
-  `src/state/bot-patch-queue.ts:160`). The saves of the bot order have no
+  `src/state/bot-patch-queue.ts:165`, lines at v0.1.190). The saves of the bot order have no
   queue and no version check, so the last write wins
   (`server/routes/bot-order.ts:35`). The reference fixed the same race for
   rooms and departments, but not for bots.
@@ -50,10 +54,10 @@ Decide P701 first.
 - Why: the order and the department are work state. They belong to the
   store, not to the window. Departments need the id of P278 and the Chief
   rule of P279.
-- Reference: `server/store.ts:1938-1950` (the bot and room order in the
+- Reference: `server/store.ts:1936-1948` (the bot and room order in the
   store); `server/section-context.ts:14-29` (the department list file);
-  `server/store.ts:656-761`, `:1540-1597` (department changes);
-  `src/components/Sidebar.tsx:698-919` (the bot row);
+  `server/store.ts:648-753`, `:1532-1589` (department changes);
+  `src/components/Sidebar.tsx:697-918` (the bot row) (lines at v0.1.190);
   `src/components/SidebarBotDrag.tsx:1-243` (the drag).
 - Ours today: `crates/bot-desktop/ui/src/features/sidebar/Sidebar.tsx`
   (385 lines: search, the Inbox row, one Chief, a "Bots" group, a "Tools"
@@ -71,7 +75,7 @@ Decide P701 first.
   crash in the 400 ms loses the department
   (`src/components/SidebarBotDrag.tsx:84-85`;
   `src/components/bot-sections.ts:25-45`; `src/state/store.tsx:2809-2812`;
-  `src/state/bot-patch-queue.ts:160`). The release problems: "The same work
+  `src/state/bot-patch-queue.ts:165`, lines at v0.1.190). The release problems: "The same work
   done two times, or lost" and "State lost at a restart or a crash". The
   reference fixed the same problem for threads ("Thread changes are saved
   before they're shown", v0.1.115), not for a bot move.
@@ -100,7 +104,7 @@ Decide P701 first.
   the last write wins for two windows or two people
   (`server/routes/bot-order.ts:22-39`, `:35`). The store also changes the
   bot list in memory before it saves, so a failed save leaves memory and
-  disk different, with no event (`server/store.ts:1940-1945`). The release
+  disk different, with no event (`server/store.ts:1938-1943`, lines at v0.1.190). The release
   problem: "Busy and races between bots". The reference fixed the race for
   rooms in v0.1.155 ("Room order: save one at a time, never restore an old
   order", `0e4a0ccbe`, `src/components/SidebarRoomDrag.tsx:13-41`) and for
@@ -117,7 +121,7 @@ Decide P701 first.
   - (c) Follow the reference for bots (no queue). Not recommended.
 - Why: one rule for the three orders (bots, rooms, departments). A save
   first, then the change in memory, as `reorderGroups` does
-  (`server/store.ts:1947-1950`).
+  (`server/store.ts:1945-1948`, lines at v0.1.190).
 - Decision text if option a: "The bot, room and department orders are store
   state with a revision. A stale order change gets a typed refusal."
   Reference: `src/components/bot-sections.ts:36-99`,
@@ -131,18 +135,18 @@ Decide P701 first.
   and P76.
 - **Problem in the reference:** the collapsed list and the two section
   orders are in browser storage, keyed by the name (`section:<name>`)
-  (`src/lib/sidebar-preferences.ts:15-17`; `src/lib/sidebar-layout.ts:18`,
+  (`src/lib/sidebar-preferences.ts:14-16`, lines at v0.1.190; `src/lib/sidebar-layout.ts:18`,
   `:53-55`). Bad JSON or one bad item makes a list empty, and the next click
   writes a list built from empty over the old one
-  (`src/lib/sidebar-preferences.ts:385-394`;
-  `src/components/SidebarSections.tsx:45-47`, `:82-87`). A list keeps 100
+  (`src/lib/sidebar-preferences.ts:382-393`;
+  `src/components/SidebarSections.tsx:46-48`, `:87-92`, lines at v0.1.190). A list keeps 100
   items and a new collapsed id goes at the end, so the 101st collapse shows
-  on the screen but is not saved (`src/lib/sidebar-preferences.ts:415`,
-  `:435-437`). A rename rewrites the ids
-  (`src/components/SidebarSections.tsx:88-95`), but a delete does not, so a
+  on the screen but is not saved (`src/lib/sidebar-preferences.ts:414`,
+  `:434-436`). A rename rewrites the ids
+  (`src/components/SidebarSections.tsx:93-100`, lines at v0.1.190), but a delete does not, so a
   new department with the old name comes back collapsed and in the old
   place. The lists have no `storage` listener, so two windows write over
-  each other (`src/lib/sidebar-preferences.ts:424-459`). The return of a
+  each other (`src/lib/sidebar-preferences.ts:423-458`, lines at v0.1.190). The return of a
   collapsed department and the lost 101st entry come from the code; no test
   runs them. The release problem: "A file written over after a failed read"
   (v0.1.103, v0.1.107, v0.1.151).
@@ -208,7 +212,7 @@ Decide P701 first.
   behaviours: busy bots first, and the Unread list. The code and its tests
   stay: `activeBotsFirst`, `unreadBotsApart`, `withUnreadSection`,
   `nextUnreadHold`, `useUnreadHold` (no caller), and the float logic of
-  `savedPlacement` (`src/components/Sidebar.tsx:1095-1099`;
+  `savedPlacement` (`src/components/Sidebar.tsx:1094-1098`, lines at v0.1.190;
   `src/lib/sidebar-layout.ts:147-230`; `src/lib/sidebar-bot-drop.ts:57-71`;
   `src/components/unread-notice.ts:40`;
   `src/lib/sidebar-layout.test.ts:333-465`). The hook `useBotActions` has
@@ -226,7 +230,7 @@ Decide P701 first.
     removed it.
 - Decision text if option a: "Rows keep their place. Unread, work and a
   wait show as marks, never as a move. We port only the end state of a
-  reversal." Reference: `src/components/Sidebar.tsx:1095-1099`.
+  reversal." Reference: `src/components/Sidebar.tsx:1094-1098` (lines at v0.1.190).
 - Why: less code, and no tests for behaviour that the app does not show.
 
 ### P708. One name in code, wire and text: `department` (a decision before P701 part 2)
@@ -240,9 +244,9 @@ Decide P701 first.
   `:97`, `:117`). The text says "department". A test still uses the old
   text "A team with that name already exists"
   (`server/routes/sidebar-sections.test.ts:28`), which no code produces
-  (`server/store.ts:673`). The two delete texts say two things: "move to
+  (`server/store.ts:665`, lines at v0.1.190). The two delete texts say two things: "move to
   General" and "outside any department"
-  (`src/components/Sidebar.tsx:1531-1533`). The release problem: "A feature
+  (`src/components/Sidebar.tsx:1528-1530`, lines at v0.1.190). The release problem: "A feature
   added, then removed or reversed" (v0.1.125, v0.1.128).
 - Options:
   - (a) `department` everywhere, with "General" for no department
@@ -254,7 +258,7 @@ Decide P701 first.
 - Why: a reader and the compiler see one concept.
 - Also for D16: add the departments and their headings to the list of
   sidebar parts. D16 names only "the chief bot, the 'Bots' group"
-  (`src/components/Sidebar.tsx:1104-1110`).
+  (`src/components/Sidebar.tsx:1103-1109`, lines at v0.1.190).
 
 ### P709. Follow the reference for the UI of rows, menus, drag and confirmations (P701)
 
@@ -278,14 +282,198 @@ Decide P701 first.
     `src/components/SidebarSectionHeader.tsx:249-292`);
   - Cancel has the focus first, and the archive check runs at confirm time
     (`docs/verification/sidebar.md:10-17`;
-    `src/components/Sidebar.tsx:444-449`, `:1032-1040`);
+    `src/components/Sidebar.tsx:442-447`, `:1030-1038`, lines at v0.1.190);
   - notification sounds as the `silent` flag of the notice of the operating
     system, one switch for each device (`src/lib/notify.ts:53`;
     `src/lib/notification-preferences.ts:4`, `:27`).
 - Options: (a) follow the reference (recommended). (b) our own design.
 - Why: these are the end state after several fixes, and tests show them.
 
+## The update to v0.1.190
+
+The research of this update is the section "Changes up to `54a74441f`
+(v0.1.190)" of
+[`sidebar-and-departments.md`](../research/features/sidebar-and-departments.md).
+The labels P1097 to P1100 are labels of batch 17. The main session gives the
+P-numbers. The range makes no older proposal wrong. P702, P704, P707 and
+P709 get new facts below.
+
+### P1097. A row that needs the person is never behind a limit of a thread list (P701 part 1, step 11)
+
+- Kind: a choice. Option (a) follows the reference. Option (b) is better
+  than the reference, as a judgment call.
+- Step: step 11 (tasks: a bot has more than one thread), with the bot rows
+  of P701 part 1. The short list of threads is also in the plan of
+  [`threads.md`](threads.md).
+- What the reference does now (`1445045b3`, `ed672494b`, `22100ed51`,
+  `ff74968b8`, v0.1.190):
+  - The short list of the threads of a bot in no folder has a limit. It
+    is 10 ordinary open threads when the bot has more than 10, else 6
+    (`src/components/Sidebar.tsx:519-521`,
+    `src/components/SidebarThreadRow.tsx:173`, `:198`).
+  - When the list has more than 10 rows, it shows 10 rows and the button
+    "Show N more" (`SidebarThreadRow.tsx:134`, `:148-161`). The 10 rows
+    are the current thread, then the pinned threads, then the others in
+    list order (`:146-149`).
+  - "Show all N threads", bulk select and a search show every row
+    (`src/components/Sidebar.tsx:627`).
+- **Problem in the reference:** (for option b) a thread that is unread,
+  works or waits on the person can be behind "Show N more". The sort ranks
+  only the current thread and the pinned threads
+  (`src/components/SidebarThreadRow.tsx:146`). The test has 13 unread
+  threads and shows only 10 of them
+  (`src/components/Sidebar.pinned-show-all.dom.test.ts:29-35`, `:118-129`).
+  The short list of the same file keeps such a row past its own limit
+  (`demandsAttention`, `SidebarThreadRow.tsx:103-104`, `:198`), and then
+  the disclosure cuts it. No release problem of section 5 of
+  [`changelog.md`](../research/changelog.md) names this case. It is a
+  judgment call, and the author can keep the reference.
+- Options:
+  - (a) Follow the reference: 10 rows, current and pinned first, then
+    "Show N more".
+  - (b) One pure function in `bot-core` gives the rows of a thread list.
+    A row that needs the person always shows, past each limit. Such a row
+    waits on the person, works, waits on a teammate, is in the queue or
+    is unread.
+    The limits have names in one module.
+- Why (b): the person sees each thread that needs an action without a
+  click. One function with tests replaces three limits in two files.
+- Crates: `bot-core` (the function of option b), `bot-desktop` (the
+  list).
+
+### P1098. The last visible line of each thread comes with the thread list (step 11, with step 8)
+
+- Kind: a choice. Option (a) follows the reference. Option (b) is better
+  than the reference, as a judgment call.
+- Step: step 11 for the row. Option (b) also adds a field to the thread
+  table of the store of step 8.
+- What the reference does now (`d32b70fb6`, `5aebc6688`, `468e92941`,
+  `209e2620d`, v0.1.190):
+  - In Advanced mode a thread row shows the last visible line of the
+    thread under its title. Simple mode shows no line and reads nothing
+    (`src/components/SidebarConversationRow.tsx:11-23`).
+  - Each row on the screen reads
+    `GET /api/threads/<id>/messages?limit=8`
+    (`src/components/bot-panel/Conversations.tsx:18`, `:45`, `:133`).
+  - At most 4 reads run at the same time, each one stops after 15 s, and
+    the reads wait while the window is hidden (`:90-95`, `:109`). A cache
+    keeps 200 results (`:19`, `:50`).
+- **Problem in the reference:** (for option b) each row on the screen
+  makes one request for 8 messages to show one line
+  (`Conversations.tsx:18`, `:45`). A failed read leaves the line blank,
+  and the row does not ask again until it leaves the screen and comes
+  back (`:120`, `:144`). The panel and the sidebar keep two copies of one
+  preview (`:61`, `:82`). The reference avoids the release problem "One
+  slow or stuck part blocks all the others". It has a limit of 4 reads
+  and a stop after 15 s. So this is a judgment call, and the author can keep
+  the reference.
+- Options:
+  - (a) Follow the reference: the window reads the last messages of each
+    row on the screen, with the limits above.
+  - (b) The store keeps the last visible line of each thread. The message
+    write changes it in the same transaction, and the thread list carries
+    it. The window makes no extra request.
+  - (c) No preview line.
+- Why (b): no request for each row, no blank line after a failed read,
+  and one copy. A change of branch also changes the line in the same
+  write.
+- Crates: `bot-core` (the field and the write of option b),
+  `bot-protocol` (the field on the wire), `bot-desktop` (the row).
+
+### P1099. The "Recent conversations" block (P701 part 1, after P690)
+
+- Kind: a choice. Option (a) follows the reference. Option (b) is better
+  than the reference, as a judgment call.
+- Step: the bot rows of P701 part 1. The block shows only in Advanced
+  mode, so it waits for P690 (one UI mode or two) of
+  [`look-and-design.md`](look-and-design.md).
+- What the reference does now (`defe7413a`, `b83e14bc2`, `209e2620d`,
+  `156d556bf`, v0.1.190):
+  - A block above the sections lists the 6 newest conversations of all
+    bots and rooms. It shows in Advanced mode, with no search and not in
+    the column of avatars (`src/components/Sidebar.tsx:1353`,
+    `src/components/SidebarRecentConversations.tsx:27-39`).
+  - A row shows the title and the name of the owner, and a click opens
+    that thread (`SidebarRecentConversations.tsx:49-58`). A row is current
+    only when the chat view shows it (`Sidebar.tsx:1353`).
+  - The block folds, and its open state is not saved
+    (`SidebarRecentConversations.tsx:26`).
+- **Problem in the reference:** (for option b) the window builds the list
+  again on each change of the bots or the rooms. It reads each task of each
+  bot and room (`SidebarRecentConversations.tsx:27-39`). It repeats the rules of
+  the sidebar about which bot shows: hidden, place, welcomed and hidden
+  for this person (`:29`). No release problem of section 5 names this. It
+  is a judgment call, and the author can keep the reference.
+- Options:
+  - (a) Follow the reference: the window builds the 6 rows from the lists
+    that it has.
+  - (b) The store answers "the 6 newest threads that this person can see"
+    with one query. The rule of what shows stays in one place.
+  - (c) No block.
+- Why (b): one rule of what a person sees, and one query in place of a
+  pass over all tasks on each change.
+- The block does not move a bot row, so it does not change P707. See the
+  new facts for P707.
+- Crates: `bot-core` (the query of option b), `bot-desktop` (the block).
+
+### P1100. Follow the reference for the pinned area height, the Tools fold and one open circle (P701 part 1)
+
+- Kind: a choice. Follows the reference.
+- Step: the window parts of P701 part 1. The saved height goes with the
+  window settings of step 6, as P704 says for the collapsed state.
+- What:
+  - The area of pinned circles can change its height with a separator. A
+    drag or ArrowUp and ArrowDown (16 px) change it. It is at least 64 px
+    and it leaves 96 px for the list (`41efb8663`,
+    `src/components/SidebarPinnedArea.tsx:5-6`, `:37-49`, `:56-79`).
+  - In the column of avatars, a chevron folds the Tools icons. The phone
+    button and the update indicator stay. A red dot shows when an
+    automation needs the person (`26a42f505`, `6c8b344c9`,
+    `src/components/SidebarFooter.tsx:55-74`, `:88-99`). Tools keeps its
+    collapsed flag there and during a search
+    (`src/components/SidebarSections.tsx:82-88`).
+  - Only one circle shows its threads at a time. During a search the
+    first circle with a match opens, and a jump to a thread opens its
+    circle (`0e3d92dcd`, `dbbbb830f`,
+    `src/components/PinnedCircleThreads.tsx:341-373`).
+- Options: (a) follow the reference (recommended). (b) our own design.
+- Why: these are small parts of the window, and tests show them
+  (`src/components/SidebarPinnedArea.dom.test.ts:42`, `:57`,
+  `src/components/PinnedCircleThreads.dom.test.ts:46`, `:57`). The first
+  fold of Tools hid two buttons, and the same release put them back. We
+  port the end state.
+- Add a Home key and an End key to the separator. The reference has
+  neither (`SidebarPinnedArea.tsx:75-79`). This is a small judgment call.
+
 ## New facts for open proposals
+
+From the update to v0.1.190 (`54a74441f`):
+
+- **P702**: the 400 ms wait of the patch queue is now at
+  `src/state/bot-patch-queue.ts:165`. The rule does not change.
+- **P704**:
+  - The new height of the pinned area has the same faults as the
+    collapsed list. It is a key of each device,
+    `<product>.sidebarPinnedHeight`, with no `storage` listener, and the
+    code drops storage errors
+    (`src/components/SidebarPinnedArea.tsx:4`, `:9-18`). Option (a) of
+    P704 can keep it with the other window settings of step 6.
+  - Tools now keeps its collapsed flag in the column of avatars and
+    during a search (`src/components/SidebarSections.tsx:82-88`).
+  - `parseStringList` no longer uses zod. It checks the same rule by hand:
+    1 to 240 characters, no copies, at most 100
+    (`src/lib/sidebar-preferences.ts:382-393`). A bad list still loads as
+    empty.
+- **P707**: v0.1.190 brings back a list in the order of the newest
+  message, but as a separate block in Advanced mode
+  (`src/components/Sidebar.tsx:1353`,
+  `src/components/SidebarRecentConversations.tsx:34-38`). The bot rows
+  still keep their place (`src/components/Sidebar.tsx:1094-1098`). So
+  option (a) of P707 stays right. P1099 decides the block.
+- **P709**: P1100 adds the pinned area height, the Tools fold and one open
+  circle to the parts that follow the reference.
+
+From the research of batch 13 (`95f3c9f16`):
 
 - **P682** ([`bot-settings-ui.md`](bot-settings-ui.md)): a drag across lists
   also sends a second write, the order, apart from the patch queue
@@ -295,7 +483,7 @@ Decide P701 first.
   See P705.
 - **P278** ([`team-structure.md`](team-structure.md)): a department delete
   emits a `bot` event for each bot of the store, not only the moved ones,
-  and the window also applies the HTTP answer (`server/store.ts:757-759`;
+  and the window also applies the HTTP answer (`server/store.ts:749-751`, lines at v0.1.190;
   `src/state/store.tsx:917-922`). The collapsed state is keyed by the name
   (P704).
 - **P76** ([`store-and-data-format.md`](store-and-data-format.md)):
@@ -304,7 +492,7 @@ Decide P701 first.
   (`server/host/person-bot-order.ts:16-31`). It exists on a Team Cloud only
   (`server/index.ts:953`), so it is out of scope while P351 keeps one
   person. The browser lists of P704 have the same fault
-  (`src/lib/sidebar-preferences.ts:385-394`).
+  (`src/lib/sidebar-preferences.ts:382-393`, lines at v0.1.190).
 - **P321** ([`notifications.md`](notifications.md)): each open window shows
   its own notice and plays the sound for one `notify` frame
   (`src/state/store.tsx:3083`). A tag replaces a notice only within one
@@ -320,4 +508,5 @@ Decide P701 first.
 | State lost at a restart or a crash | P702 |
 | A file written over after a failed read | P704 |
 | "Busy" and races between bots | P703 |
-| No release problem: a judgment call | P706 |
+| No release problem: a judgment call | P706, P1097 (option b), P1098 (option b), P1099 (option b) |
+| A feature added, then removed or reversed (v0.1.190: a recency list returns as a separate block, and the fold of Tools hid two buttons before the same release put them back) | P707 (new facts), P1099, P1100 |

@@ -5,12 +5,19 @@ and a second Enter steers it into the running turn". Document of the
 reference: `docs/specs/steer-vs-queue.md`. Parts 1 and 23 of
 [`../README.md`](../README.md).
 
-Read on 2026-11-23. All paths are in the reference project
-(`../OpenMausBot`) unless a line says "ours". The `enterprise/` directory was
+Read on 2026-11-23, at commit `3aec210` of the reference project (the
+lengths of section 2 agree with that commit, and batches 1 and 2 read it).
+All paths are in the reference project (`../OpenMausBot`) unless a line
+says "ours". The `enterprise/` directory was
 not opened. This file adds to
 [`../turn-flow-comparison.md`](../turn-flow-comparison.md) (section 4) and
 [`driver-contract.md`](driver-contract.md) (section 5, "Steer"). It
 does not repeat them.
+
+This file is correct at `54a74441f` (v0.1.190, 2026-12-01) only for the
+changes that the section "Changes up to `54a74441f` (v0.1.190)" names. The
+commits from `3aec210` to `fa1a92378` are not read yet for this file. They
+belong to the catch-up batch. A line number with no commit is at `3aec210`.
 
 ## 1. In short
 
@@ -54,6 +61,143 @@ or remembers a detail, while the turn runs. Without steer, the person must
 wait or stop the turn and lose its work. The code comment says: "the queue
 survives Stop: stop-then-steer is the feature" (`server/steer-queue.ts:1`).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the commits from `fa1a92378` to `54a74441f`
+(2026-12-01). `54a74441f` is the tag of the release v0.1.190. Lines are at
+`54a74441f`. Each change is the net `git diff fa1a92378 54a74441f`, so a
+change and its revert are not recorded. The rest of this file reads
+`3aec210`. The commits from `3aec210` to `fa1a92378` are not read yet for this file. They
+belong to the catch-up batch. A statement that this range changes has the
+mark "(changed in v0.1.190)" in its section.
+
+1. **The order of the queue stays the same after a restart.** Commits
+   `c639a6fa2` and `ee822b57e`. The release note says: "A message you queue
+   first stays first after a restart".
+   - The queue row now keeps two hints in its JSON payload: `first` and
+     `aheadOfOthers` (`server/steer-queue.ts:61-62`, `:155-160`). The table
+     has no new column.
+   - One function puts an item in the memory queue, for a live send and for
+     a restore (`insertQueuedItem`, `server/steer-queue.ts:67-72`, called at
+     `:82` and `:161`).
+   - The rule of `insertQueuedItem`: an item with no `first` goes at the
+     end. An item with `first` goes in front of the first item that is one
+     of these (`:68-69`):
+     1. A teammate ask (`peerAsk`).
+     2. Unattended work.
+     3. An item queued later (`queuedAt` is larger).
+     4. When `aheadOfOthers` names a person, an item of another sender.
+     If no item agrees, it goes at the end.
+   - A restore reads the rows in `rowid` order
+     (`server/message-db.ts:353`). A row from an older build has no hints,
+     so it keeps its `rowid` place.
+   - A row with no `queuedAt` now gets the time 0, not the time of the
+     restore (`server/steer-queue.ts:88-90`). Before, the time changed at each
+     restart, and a later `first` item went in front of the older row.
+   - New tests: `server/steer-queue.test.ts:298`, `:313`, `:327`, `:344`. The
+     tests at `:327` and `:344` give different orders for a row with no
+     hints. The rule above gives both orders. At `:327` the older row is a
+     teammate ask, so the `first` item goes in front of it. At `:344` the
+     older row is a plain line of the person with the time 0, so the `first`
+     item stays behind it.
+   - Problem of `changelog.md` section 5: "State lost at a restart or a
+     crash". This change repairs it for the order of the 1:1 queue.
+   - Sections that it changes: 3.6, 4.3, 6 and 8 (point 4).
+
+2. **Person first does not queue an uncertain steer again.** Commits
+   `86e0a270f` and `257a42ac6`. The release note says: "a steer that may
+   already have landed isn't sent twice".
+   - After a steer on arrival, the server registers a person-first wait. Now
+     the wait gets the `requeue` function only for a `steered` result. An
+     `indeterminate` result gets a wait with no `requeue`
+     (`server/index.ts:7210`). The comment on that line says: "An
+     indeterminate steer may already be in the turn: watched, never queued
+     again."
+   - Person first still watches that message. When a tool call runs
+     60,000 ms and the message has no answer, it still stops the turn. It
+     calls `requeue` only for a wait that has one
+     (`server/host/person-first.ts:98-104`).
+   - So an uncertain steer that did not reach the engine is lost after this
+     stop. Its user row stays with `steered: true`
+     (`server/index.ts:7196-7206`). No notice tells the person. This is an
+     inference from the code. The new end-to-end test checks only that the
+     words do not run two times (`server/person-first.e2e.test.ts:76`).
+   - `257a42ac6` changes only that test file. A fixture that does not start
+     no longer leaves the patched `fetch` for the next test.
+   - Problems of section 5:
+     - "The same work done two times or lost": it repairs the second run of
+       an uncertain steer. It adds a case where the words are lost.
+     - "Flaky tests and a red main": `257a42ac6`.
+   - Sections that it changes: 3.4, 4.2 and 6.
+
+3. **Pi refuses a steer until the engine accepts the prompt of the
+   turn.** Commit `54588180f`. No release line names it.
+   - The driver sets `promptAccepted` when Pi answers the `prompt` command
+     (`server/drivers/pi.ts:442`, `:872`). Before that, `steer` gives
+     `refused` (`:538`). So the server keeps the words in the queue for the
+     next turn.
+   - The commit message says why: a steer that came before the prompt
+     started its own run in Pi. Pi then refused the prompt with "Agent is
+     already processing", and the queued turn was lost.
+   - Test: "refuses a steer that arrives before the turn's own prompt is
+     accepted" (`server/drivers/pi.test.ts:1524`).
+   - Problem of section 5: "The same work done two times or lost". This
+     change repairs a lost turn.
+   - Sections that it changes: 3.12 and 4.4.
+
+4. **A Stop of a room turn names its room thread.** Commit `8c0b3a33d`.
+   The main facts are in `chat-turns.md`, point 1 of its section "Changes up
+   to `54a74441f`".
+   - One bot can now run room turns in several room threads at once. The
+     Stop route gives the thread to `activeGroupTurnForBot`
+     (`server/routes/bot-messages.ts:874`). This function takes the room turn
+     of that thread first, else the first room turn of the bot
+     (`server/index.ts:4432-4433`).
+   - The drain of the 1:1 queue gives the thread to the same function
+     (`server/index.ts:7047`, the `isBlocked` argument). For a 1:1
+     thread there is no room turn of that thread, so the result is the same
+     as before.
+   - Problem of section 5: "Busy and races between bots".
+   - Section that it changes: 3.9.
+
+5. **The message database waits for a lock.** Commit `b9bc3f6b4`.
+   - `messages.db` now opens with `busy_timeout = 5000`,
+     `journal_size_limit` and `temp_store = MEMORY`
+     (`server/message-db.ts:51`). A write to `chat_followups` that finds a
+     lock waits up to 5,000 ms, and does not fail at once.
+   - `DatabaseSync` is synchronous. So a lock wait can also stop the other
+     work of the server for that time. This is an inference. Nobody
+     measured it.
+   - Problem of section 5: "One slow or stuck part blocks all the others".
+   - Section that it changes: 4.3.
+
+6. **Lengths of files.** Section 2 shows the length at `54a74441f` beside
+   the old length of each file that this range changed. Some of those
+   files changed also between `3aec210` and `fa1a92378`.
+
+Other commits of this range change a file that this file cites, but no
+statement of this file:
+
+- `e7d05507d`, `b59f722bc`, `646196e21` and `c4d55f773` add the command
+  `/new` to the composer (`src/components/Composer.tsx:580-631`). The
+  facts belong to `chat-ui.md`.
+- `556b87855` gives the end buttons of the composer an order
+  (`data-composer-end`, `data-composer-send`,
+  `src/components/ComposerSendButton.tsx:36`). `ef1152cc3` lets the person
+  close the warning about dictation.
+- `8eacd701e` keeps the full gap before a boundary caption
+  (`src/components/chat-bubble.ts:110`).
+- `2f8dffd9b` moves the import of `SEND_KEYS` in `src/lib/send-key.ts`.
+- `7c2ed6857` and `02451863a` keep the screenshots of the own computer and
+  browser tools out of the reply (`server/drivers/acp/turn-state.ts`).
+- `b9bc3f6b4` and `5f976c5bf` move the goal indexes and
+  `workingGoalRunMessages` out of `server/message-db.ts`.
+- `9801af3dc` adds six lines to
+  `apps/docs/content/docs/features/chat-and-teams.mdx` after line 12. Line
+  11 stays the same.
+- `05f3a389a` changes how the chat API driver builds its requests. The
+  asides still go in between rounds (`server/drivers/openai-chat.ts:567-572`).
+
 ## 2. Files read completely
 
 Five subagents read the files in groups. I checked the key findings against
@@ -61,14 +205,14 @@ the code myself (the lines in section 3 marked "checked").
 
 Server, decision and queue:
 `server/admission.ts` (163), `server/admission-golden.test.ts` (146),
-`server/steer-queue.ts` (325), `server/steer-queue.test.ts` (1083),
+`server/steer-queue.ts` (325, 340 at `54a74441f`), `server/steer-queue.test.ts` (1083, 1152 at `54a74441f`),
 `server/queue-dispatch-failure.test.ts` (63), `server/channel-queue.ts`
 (225), `server/channel-queue.test.ts` (320), `server/room-queue.ts` (56),
 `server/room-queue.test.ts` (80), `server/room-queue.e2e.test.ts` (210),
 `server/room-steer-addressee.ts` (19), its two tests (35, 57),
 `server/host/queued-reason.ts` (34) and its test (37),
 `server/host/person-first.ts` (178) and its test (167),
-`server/person-first.e2e.test.ts` (68), `server/person-stops.ts` (70) and its
+`server/person-first.e2e.test.ts` (68, 128 at `54a74441f`), `server/person-stops.ts` (70) and its
 test (135), `server/host/person-stop.ts` (94), `server/host/idle-threads.ts`
 (50), `server/live-turns.ts` (30), `server/live-call-record.ts` (56),
 `server/drain-coalescing-golden.test.ts` (279), `server/steer-e2e.test.ts`
@@ -76,27 +220,27 @@ test (135), `server/host/person-stop.ts` (94), `server/host/idle-threads.ts`
 (37), `server/message-text.ts` (6).
 
 Server, routes and storage:
-`server/routes/bot-messages.ts` (872) and its test (809),
+`server/routes/bot-messages.ts` (872, 902 at `54a74441f`) and its test (809),
 `server/chat-followups.test.ts` (223), `server/chat-followups-restart.test.ts`
-(251), `server/message-db.ts` (999).
+(251), `server/message-db.ts` (999, 991 at `54a74441f`).
 
 Drivers:
 `server/drivers/acp/steer.ts` (190), `steer.test.ts` (161),
 `devin-steer.test.ts` (149), `grok-steer.test.ts` (200),
 `hermes-steer.test.ts` (248), `opencode-steer.test.ts` (132),
-`grok-follow-up.ts` (113) and its test (60), `turn-state.ts` (138),
+`grok-follow-up.ts` (113) and its test (60), `turn-state.ts` (138, 179 at `54a74441f`),
 `capabilities.ts` (23), `custom.ts` (55), `grok.ts` (652), `hermes.ts` (465),
 `devin.ts` (140), `kiro.ts` (130), `opencode-go.ts` (855), `rpc-error.ts`
 (46), all in `server/drivers/acp/`; `server/drivers/codex-questions.ts` (58),
 `server/drivers/codex-process.ts` (132).
 
 UI:
-`src/components/Composer.tsx` (987), `ComposerQueuedMessages.tsx` (173) and
+`src/components/Composer.tsx` (987, 997 at `54a74441f`), `ComposerQueuedMessages.tsx` (173) and
 its test (280), `ComposerSendButton.tsx` (79), `SharedQueueLine.tsx` (90) and
 its test (63), `RoomQueueList.tsx` (40), `composer-simple.ts` (87),
 `Composer.room-steer.test.ts` (87), `GroupView.queue.test.ts` (70),
 `Composer.advanced.test.ts` (248), `Composer.ime.test.ts` (121),
-`chat-bubble.ts` (139), `ChatView.user-bubble.test.ts` (86),
+`chat-bubble.ts` (139, 140 at `54a74441f`), `ChatView.user-bubble.test.ts` (86),
 `ChatErrorBanner.tsx` (47), `bot-access/RoomComposer.tsx` (12), all in
 `src/components/`; `src/state/queue-receipts.ts` (68) and its test (28),
 `held-tails.ts` (92), `tail-review.test.ts` (139), `optimistic-send.ts` (54),
@@ -110,7 +254,7 @@ Documents:
 `docs/verification/chat-turns.md` (340), `docs/verification/chat-ui.md`
 (359), `docs/verification/claude-tool-lifecycle.md` (144),
 `docs/verification/grok-steering.md` (126),
-`apps/docs/content/docs/features/chat-and-teams.mdx` (137).
+`apps/docs/content/docs/features/chat-and-teams.mdx` (137, 143 at `54a74441f`).
 
 Large files read in ranges are listed in section 9.
 
@@ -198,7 +342,8 @@ tool call returns. `server/host/person-first.ts` watches this:
 
 1. After a steer or a queue of the person's own message (not a room, a
    routine, a teammate or an app), the server registers a wait
-   (`index.ts:7233`, `:7250`).
+   (`index.ts:7233`, `:7250`. At `54a74441f`: `server/index.ts:7210`,
+   `:7227`).
 2. If the oldest running tool call has run for `PERSON_FIRST_MS = 60_000` ms
    and the message is not answered, the server stops the turn
    (`person-first.ts:12`, `:98-126`). Override: `OMB_PERSON_FIRST_MS`.
@@ -208,35 +353,43 @@ tool call returns. `server/host/person-first.ts` watches this:
    an answer (`:128-133`).
 5. The steered message goes back into the queue at the front, as the same
    transcript row (`rowId`), with a note for the model that says why the
-   turn stopped (`index.ts:7233`).
+   turn stopped (`index.ts:7233`). (Changed in v0.1.190: this is true only
+   for a `steered` result. Person first watches an `indeterminate` steer and can
+   still stop the turn, but it never goes back into the queue
+   (`server/index.ts:7210`, `server/host/person-first.ts:98-104` at
+   `54a74441f`). See point 2 of the section "Changes up to `54a74441f`".)
 
 A queued message that the person chose (`queue`, `restart`) never triggers
 this (`index.ts:7194-7195`).
 
-### 3.5 The drain (checked: `steer-queue.ts:179-257`)
+### 3.5 The drain (checked: `steer-queue.ts:179-257`, `:194-272` at `54a74441f`)
 
 1. The server calls `drainQueuedSends()` on each `turn.completed`, also a
    failed one, and from about 20 other places: Stop, a provider reload, a
    room turn end, the start-up (`index.ts:7031-7036`). One drain runs at a
    time. A nested call runs again after it (`:7040-7048`).
 2. For each thread queue: if the bot or the task is gone, all rows become
-   `cancelled` (`steer-queue.ts:197-202`).
+   `cancelled` (`steer-queue.ts:197-202`, `:212-217` at `54a74441f`).
 3. If the bot is busy, or the thread is blocked (capacity, a room turn,
-   coordination), the queue waits (`:203`, `index.ts:7070-7071`).
-4. The server takes one coalesced group from the head (`:206`). See 3.6.
+   coordination), the queue waits (`:203`, `index.ts:7070-7071`. At
+   `54a74441f`: `steer-queue.ts:218`).
+4. The server takes one coalesced group from the head (`:206`, `:221` at
+   `54a74441f`). See 3.6.
 5. The rows of the group become `dispatching`. The group leaves the memory
-   queue before the turn starts (`:208-212`).
+   queue before the turn starts (`:208-212`, `:223-227` at `54a74441f`).
 6. Each item becomes its own user row with `queueId`. An item with `rowId`
-   uses its existing row (`:213-233`).
-7. The prompts are joined with a blank line (`:237`). The server starts one
+   uses its existing row (`:213-233`, `:228-248` at `54a74441f`).
+7. The prompts are joined with a blank line (`:237`, `:252` at
+   `54a74441f`). The server starts one
    turn with the last row as the user message (`index.ts:7049-7056`).
 8. The turn ends: the rows are deleted. The start fails: the rows become
-   `interrupted` and never run again (`:252-255`).
+   `interrupted` and never run again (`:252-255`, `:267-270` at
+   `54a74441f`).
 9. A paused bot, a move or a provider change refuses the start. The server
    appends "queued message could not start — <reason>" and deletes the row
    (`index.ts:7056-7066`).
 
-### 3.6 Coalesce rules (checked: `admission.ts:20-49`, `steer-queue.ts:260-266`)
+### 3.6 Coalesce rules (checked: `admission.ts:20-49`, `steer-queue.ts:260-266`, `:275-281` at `54a74441f`)
 
 - The first item always drains. The next item joins when its sender identity
   is the same and the gap to the previous item is 0 to 120,000 ms
@@ -252,7 +405,10 @@ this (`index.ts:7194-7195`).
 Order: first in, first out, with one exception. A person's own message on a
 busy 1:1 thread goes in front of teammate work and unattended work
 (`first`), and in a shared chat in front of other people (`aheadOfOthers`)
-(`steer-queue.ts:141-146`, `index.ts:7248`).
+(`steer-queue.ts:141-146`, `index.ts:7248`). (Changed in v0.1.190: one
+function makes this order for a live send and for a restore, so the order
+stays after a restart (`server/steer-queue.ts:67-72`, `:82`, `:161` at
+`54a74441f`). See point 1 of the section "Changes up to `54a74441f`".)
 
 ### 3.7 Steer a queued message (checked: `routes/bot-messages.ts:389-467`)
 
@@ -260,7 +416,8 @@ busy 1:1 thread goes in front of teammate work and unattended work
 button and the second Enter both call it.
 
 1. The server takes the **whole** queue of the thread out of memory, for any
-   item id (`holdSteeredQueue`, `steer-queue.ts:301-307`). The rows stay
+   item id (`holdSteeredQueue`, `steer-queue.ts:301-307`, `:316-322` at
+   `54a74441f`). The rows stay
    `pending`. A drain at the same time cannot take them.
 2. In a shared chat, a person cannot steer the messages of another person:
    403 `waits_its_turn` (`:398-402`).
@@ -303,6 +460,11 @@ also runs them again as a new turn. See section 8, point 3.
   started next (`routes/bot-messages.ts:813-825`, `src/lib/stop-turn.ts:1-4`).
 - "Stop and send" (the UI for an engine that cannot steer) sends only the
   Stop. The drain then runs the queue (`Composer.tsx:438-440`).
+- (Changed in v0.1.190) A bot can run room turns in several room threads
+  at once. A Stop that names a room thread stops the room turn of that
+  thread (`server/routes/bot-messages.ts:874`, `server/index.ts:4432-4433`
+  at `54a74441f`). See point 4 of the section "Changes up to
+  `54a74441f`".
 
 ### 3.10 Restart recovery (`index.ts:15095-15149`)
 
@@ -363,7 +525,7 @@ process.
 |---|---|---|---|---|
 | Claude CLI (`claude.ts:1849-1868`, checked) | One stream-json line on stdin: `{ type: "user", message, uuid }`. Pictures as image blocks (`steerImages: true`) | The stdin write succeeds | No turn, the turn closes, the write fails, a picture cannot be read | Never |
 | Codex (`codex.ts:705-721`, checked) | JSON-RPC `turn/steer` with `threadId`, `input`, `expectedTurnId`; 10 s timeout | The request resolves | No turn, Stop asked, process gone, any RPC error | Timeout, or the turn settled during the call |
-| Pi (`pi.ts:572-588`, checked) | Frame `{ type: "steer", id, message }`; 20 s timeout for the answer | `success: true` | No turn, a synchronous write error, `success: false` | Timeout, process exit, async stdin error |
+| Pi (`pi.ts:572-588`, checked. `:537-553` at `54a74441f`) | Frame `{ type: "steer", id, message }`; 20 s timeout for the answer | `success: true` | No turn, a synchronous write error, `success: false`. (Changed in v0.1.190: also before Pi accepts the prompt of the turn, `pi.ts:538`) | Timeout, process exit, async stdin error |
 | Muse Code (`muse-code.ts:727-738`) | SDK command `turn/steer` with `expectedTurnId` | The command resolves | No turn, an `MspError` | Any other error |
 | Chat API (`openai-chat.ts:969-974`, checked) | Nothing. The text goes into an in-memory list `asides` of the turn | Always, while the turn takes rounds | No turn, or the turn has stopped taking rounds (`ending`) | Never |
 | ACP, command (Hermes, custom with `steer: true`) | A second `session/prompt` with `/steer <text>` | The agent's answer line accepts it | Empty text, turn not open, command not offered, the answer refuses, an RPC error while open | The prompt ends before a verdict, or the turn's own prompt is answered first |
@@ -408,7 +570,8 @@ Details that matter for our design:
 - `SteerQueueReason = "capacity" | "group-turn"` (`:924`).
 - `BotQueuedMessages` (`:926-928`): a map from thread id to a list of
   `{ queueId, text, reason?, why?, sender? }`. The server never sends the
-  prompt or the reply context in it (`steer-queue.ts:88-98`).
+  prompt or the reply context in it (`steer-queue.ts:88-98`, `:103-113` at
+  `54a74441f`).
 - Event frame `{ kind: "bot.queued", queues: BotQueuedMessages }` (`:960`). It
   is a full snapshot of all threads on each change, not a delta.
 - On a stored message: `steered?: boolean` ("user messages sent INTO a
@@ -430,9 +593,9 @@ Details that matter for our design:
 | `reason`, `blockedBy` | no | Why it waits: `capacity`, `group-turn`, `images` |
 | `sender`, `trigger`, `origin`, `peerAsk`, `unattended`, `relay`, `fromApp` | no | Who sent it and how it is billed |
 | `via`, `callId` | no | A spoken line of a call |
-| `rowId` | no | The transcript row of a steered message that person-first put back |
+| `rowId` | no | The transcript row of a steered message that person-first put back. (Changed in v0.1.190: only a `steered` result, never an `indeterminate` one, `server/index.ts:7210`) |
 
-### 4.3 The table (checked: `message-db.ts:78-87`, `:199-237`, `:327-363`)
+### 4.3 The table (checked: `message-db.ts:78-87`, `:199-237`, `:327-363`. At `54a74441f`: `:80-89`, `:230-239`, `:329-359`)
 
 ```sql
 CREATE TABLE IF NOT EXISTS chat_followups (
@@ -448,7 +611,9 @@ CREATE INDEX IF NOT EXISTS chat_followups_receipt
   ON chat_followups(kind, owner_id, thread_id, send_id);
 ```
 
-- The table is in `messages.db` of the data folder, in WAL mode.
+- The table is in `messages.db` of the data folder, in WAL mode. (Changed
+  in v0.1.190: the database also has `busy_timeout = 5000`, so a write
+  waits up to 5 s for a lock, `server/message-db.ts:51` at `54a74441f`.)
 - Each write sets `PRAGMA synchronous = FULL` and runs in `BEGIN IMMEDIATE`,
   so the row is on disk before the server answers (`:228-237`).
 - The server writes the row first, then changes memory. If the write fails,
@@ -467,6 +632,13 @@ CREATE INDEX IF NOT EXISTS chat_followups_receipt
 
 - The table has no position column. A restart reads `ORDER BY rowid`, so an
   item that was put in front (`first`) can lose its place (not tested).
+  (Changed in v0.1.190: the table still has no position column. The payload
+  keeps the hints `first` and `aheadOfOthers`, and a restore puts each item
+  in place with the same function as a live send
+  (`server/steer-queue.ts:61-94`, `:155-161` at `54a74441f`). Tests cover it
+  (`server/steer-queue.test.ts:298-365`). A row from an older build has no
+  hints and keeps its `rowid` place. See point 1 of the section "Changes up
+  to `54a74441f`".)
 - Deleting a thread deletes its rows, `cancelled` rows included
   (`message-db.ts:653-665`).
 
@@ -479,7 +651,7 @@ CREATE INDEX IF NOT EXISTS chat_followups_receipt
 | Room coalesce cap | 30 items | `server/admission.ts:23` |
 | Person first | 60,000 ms, minimum 500, recheck 10,000 ms | `server/host/person-first.ts:12-14`, `:72` |
 | Codex steer timeout | 10,000 ms | `server/drivers/codex.ts:709` |
-| Pi steer timeout | 20,000 ms | `server/drivers/pi.ts:577` |
+| Pi steer timeout | 20,000 ms | `server/drivers/pi.ts:577` (`:542` at `54a74441f`) |
 | ACP request steer timeout | 15,000 ms | `server/drivers/acp/core.ts:275` |
 | Claude held result | 2,000 ms grace, 30,000 ms silence | `server/drivers/claude.ts:396`, `:400` |
 | Codex Stop grace | 750 ms, then kill | `server/drivers/codex.ts:653` |
@@ -615,7 +787,12 @@ What the reference guarantees, by area. The line numbers are the test start.
   is not in the transcript until the drain (`:500`); two notes drain as one
   turn `"first note\n\nsecond note"` (`:561`); a cancelled message does not
   drain (`:608`); the queue drains after a Stop (`:993`); the row stays
-  `dispatching` until its own turn ends (`:918`).
+  `dispatching` until its own turn ends (`:918`). (New in v0.1.190, lines
+  at `54a74441f`. A `first` item stays in front of an unattended report
+  after a restore (`:298`). The asker's own addition stays in front of
+  another person's line (`:313`). Rows with no hints keep their `rowid`
+  order (`:327`). A row with no time stays in front of a later `first`
+  item across restarts (`:344`).)
 - **Durability** (`chat-followups.test.ts`, `chat-followups-restart.test.ts`):
   a failed write changes nothing in memory (`:149`); a failed dispatch is
   never run again (`:170`); a `dispatching` row is never restored (`:189`);
@@ -629,7 +806,10 @@ What the reference guarantees, by area. The line numbers are the test start.
 - **Person first** (`host/person-first.test.ts`): a tool call that ran 9 min
   is stopped at once (`:54`); a young one gets the rest of its minute (`:66`);
   text before the read does not count (`:94`); a wait on the person is never
-  stopped (`:116`).
+  stopped (`:116`). (New in v0.1.190: person first never queues an
+  `indeterminate` steer again, `server/person-first.e2e.test.ts:76` at
+  `54a74441f`. Pi refuses a steer before its prompt is accepted,
+  `server/drivers/pi.test.ts:1524`.)
 - **End to end, POSIX only** (`steer-e2e.test.ts`): a plain message during a
   Claude CLI turn is steered with one reply (`:162`); `queue` runs as its own
   turn (`:203`); `restart` stops and runs next (`:236`); a steer that the CLI
@@ -653,8 +833,8 @@ What the reference guarantees, by area. The line numbers are the test start.
   texts are equal (`:1910`), and no chip shows when the drain arrives before
   the send answer (`:1938`).
 
-Not tested: the order of a `first` item after a restart; a crash during a
-queue steer; the `steered`-but-ended case of the queue steer route; the room
+Not tested: the order of a `first` item after a restart (changed in
+v0.1.190: tested now, see above); a crash during a queue steer; the `steered`-but-ended case of the queue steer route; the room
 queue after a UI reload; the `chat_followups` rows in `message-db.test.ts:161`
 (its title names them, but no assertion reads them).
 
@@ -709,7 +889,12 @@ question real.
    it once, never queue it. Reason: a known problem of the reference.
 4. **Store a position.** The table has no order column, so a restart loses
    the "person first" order (`ORDER BY rowid`). An integer position column
-   fixes it. Reason: a known problem of the reference.
+   fixes it. Reason: a known problem of the reference. (Changed in
+   v0.1.190: the reference repaired the order with hints in the payload and
+   one insert function (`server/steer-queue.ts:61-94` at `54a74441f`). It
+   needed two commits, and a row with no time gets the time 0. A position
+   column is still less code. The reason is now "a problem that the
+   reference had", not a problem that it has.)
 5. **Say what `steered` means for each driver.** In the reference, `steered`
    means "accepted" for Codex and Pi, "written to stdin" for the Claude CLI,
    "parked in memory" for the chat API, and "sent" for the ACP prompt
@@ -814,5 +999,23 @@ Where the documents disagree with the code:
    The room drain takes a group of up to 30.
 10. `apps/docs/content/docs/features/chat-and-teams.mdx:11` has one sentence
     on the feature. `DESIGN.md` has no part about the queue, steer or Stop.
+
+Not verified for the range `fa1a92378..54a74441f`:
+
+- Whether an `indeterminate` steer that person first stops ever gets an
+  answer. The code gives no `requeue` and no notice
+  (`server/index.ts:7210`, `server/host/person-first.ts:98-104`). The test
+  checks only that the words do not run two times.
+- Whether other drivers can take a steer before the engine accepts the
+  prompt of the turn, as Pi did before `54588180f`. Only the Pi driver was
+  read for this.
+- Whether a lock wait of up to 5 s in `messages.db` stops the other work of
+  the server. Nobody measured it.
+- What `/new <text>` sends as `followUp` when the old thread is busy. The
+  composer computes the choice for the old thread
+  (`src/components/Composer.tsx:546`, `:580`) and sends to a new thread
+  (`:599`).
+- The lines of the other driver files in 3.12 and 4.4 are at `3aec210`.
+  This batch did not move them, except for Pi.
 11. Locale: `composer.followUp.steerHint` is "Interrupt what {name} is
     doing", but a steer does not interrupt. No use of it was found.

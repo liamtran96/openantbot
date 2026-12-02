@@ -1,7 +1,10 @@
 # The sidebar rows and departments
 
 The reference project at commit `95f3c9f16` (2026-11-27, after the tag
-v0.1.184). This record covers two rows of
+v0.1.184). The parts that the range `fa1a92378..54a74441f` changes are
+correct at `54a74441f` (v0.1.190, 2026-12-01). See the section "Changes up
+to `54a74441f` (v0.1.190)". The commits from `95f3c9f16` to `fa1a92378`
+are not read yet. This record covers two rows of
 [`reference-features.md`](../reference-features.md):
 
 - "The sidebar: confirmations, mark all as read, notification sounds"
@@ -89,7 +92,9 @@ device.
 
 Rows never move by themselves. Unread, work and a wait on the person show
 as marks on the row, not as a move to the top. This is the result of a
-reversal in v0.1.182. The old code is still in the files (8.2).
+reversal in v0.1.182. The old code is still in the files (8.2). Since
+v0.1.190, Advanced mode also has a separate "Recent conversations" list,
+in the order of the newest message (changed in v0.1.190, see the section "Changes up to `54a74441f`").
 
 **Mark all as read** exists for one bot, for one department and for one
 folder. Each one is a loop in the window that sends one read request for
@@ -100,6 +105,266 @@ operating system notice.
 The **confirmations** of the sidebar are dialogs with Cancel focused first:
 archive a bot, delete a bot, delete a department, delete a group chat and
 delete all conversations of a bot.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section records the range `fa1a92378..54a74441f`. The commit
+`54a74441f` (2026-12-01) is the tag of the release v0.1.190. Each line
+number in this section is at `54a74441f`. The section describes the net
+change of the range (`git diff fa1a92378 54a74441f`), not each commit.
+
+The readers of this file read it before at `95f3c9f16` (2026-11-27). That commit is
+older than `238f2c67e` (v0.1.187). The 250 commits from `95f3c9f16` to
+`fa1a92378` (not merges, without `enterprise/`) are not read for this
+file yet. They belong to the catch-up batch. In that gap, three cited
+files changed: `server/app-settings/registry.ts`, `server/store.ts` and
+`src/components/Sidebar.tsx` (24 lines added, 29 removed). This update
+corrects the line numbers that moved in those files, because the text at
+each line is the same. It does not record what the commits of the gap
+changed.
+
+The release note of v0.1.190 has these lines for this file:
+
+- Under "Advanced mode:": "a "Recent conversations" list at the top of
+  the sidebar, and each thread's latest line under its title;"
+- Under "Advanced mode:": "fold the Tools icons; resize the pinned
+  circles, and only one circle's threads open at a time;"
+- "A bot's long thread list shows ten threads, with "Show N more"."
+
+### The changes
+
+1. **A "Recent conversations" block in Advanced mode** (`defe7413a`,
+   `b83e14bc2`, `209e2620d`, `156d556bf`).
+   1. The block shows only in Advanced mode, with no search, and not in
+      the column of avatars. It is below the unsectioned Chief and above
+      the sections (`src/components/Sidebar.tsx:1353`).
+   2. It lists the 6 newest conversations of all bots and rooms in the
+      sidebar lists. The order is `lastThreadOrderAt`, else
+      `threadRecency` (`src/components/SidebarRecentConversations.tsx:34-38`).
+   3. It leaves out hidden bots, place bots, the bot that the app welcomes
+      now and bots hidden from the sidebar for this person (`:29`). It
+      also leaves out routine-run threads and archived threads (`:28`,
+      `:31`, `:35`). The rooms get only the last two filters (`:32-35`).
+   4. A row shows the title, or "Untitled chat", and the name of the
+      owner. A click opens that thread, and on a phone it closes the
+      sidebar (`:51-57`, `Sidebar.tsx:1353`).
+   5. A row is current only when the chat view shows it. While the person
+      writes a new chat for the selected bot, no row is current
+      (`Sidebar.tsx:1353`). For a room, the current thread is the room
+      thread in the fork panel (`SidebarRecentConversations.tsx:25`,
+      `:50`).
+   6. A chevron folds the block. The open state is React state, open by
+      default, and it is not saved (`:26`, `:44-48`). With no entry, the
+      block is not drawn (`:40`).
+   7. The rows use `text-start`, so they align right in right-to-left
+      text (`:14`).
+
+   Problems of section 5: "A feature added, then removed or reversed".
+   v0.1.182 took the order by recency out of the bot rows (3.1). This
+   block brings a list in recency order back, as a separate list, in
+   Advanced mode only. The bot rows still keep their place.
+
+2. **A preview line under each thread row in Advanced mode** (`d32b70fb6`,
+   `5aebc6688`, `468e92941`, `209e2620d`).
+   1. A thread row of a bot's thread list is now a
+      `SidebarConversationRow` (`src/components/Sidebar.tsx:515`). In
+      Advanced mode it shows a second line: the last visible line of the
+      thread. In Simple mode it draws the plain row and reads nothing
+      (`src/components/SidebarConversationRow.tsx:11-23`).
+   2. A row with no title, or with the title "New thread", shows the
+      preview as its title (`src/components/SidebarThreadRow.tsx:318`,
+      `:344`).
+   3. The row reads `GET /api/threads/<id>/messages?limit=8` only when it
+      is on the screen (`src/components/bot-panel/Conversations.tsx:18`,
+      `:45`, `:133`). The open thread uses the messages that the window
+      has (`:145`).
+   4. The key of a read is the thread id, its recency and its transcript
+      generation (`:26`). A new message or a change of branch makes a new
+      read. A thread that works in the background bumps its generation
+      (`src/state/store.tsx:873`).
+   5. One cache in the module keeps at most 200 results, and it drops the
+      oldest (`Conversations.tsx:19`, `:50`). The bot panel keeps its own
+      map of the previews that it shows (`:59-83`).
+   6. At most 4 sidebar reads run at the same time (`:95`). Each one
+      stops after 15 s (`:109`). While the window is hidden, the reads
+      wait for the next `visibilitychange` (`:90-93`).
+   7. A failed read shows no preview, and the code drops the error (`:120`).
+      The row asks again only when its key changes, or when it leaves the
+      screen and comes back (`:144`).
+
+   Problems of section 5:
+   - "One slow or stuck part blocks all the others": the reference
+     prevents it here. The limit of 4 reads and the 15 s stop bound the
+     work (`:95`, `:109`).
+   - "Memory and the number of processes": the cache has a limit of 200
+     (`:19`). Simple mode makes no read.
+   - "The same work done two times, or lost": the panel and the sidebar
+     keep two copies of one preview (`:61`, `:82`). They share one
+     request (`:28-56`).
+
+3. **A bot's long list of threads that are in no folder shows ten rows,
+   with "Show N more"** (`1445045b3`, `ed672494b`, `22100ed51`,
+   `ff74968b8`).
+   1. `UngroupedThreadList` draws the threads of a bot that are in no
+      folder (`src/components/SidebarThreadRow.tsx:136-164`,
+      `src/components/Sidebar.tsx:627`).
+   2. The short list keeps 10 ordinary open threads when the bot has more
+      than 10 such threads, else 6 (`Sidebar.tsx:519-521`,
+      `SidebarThreadRow.tsx:173`, `:198`). Threads in folders keep the
+      limit of 6.
+   3. When the list has more than 10 rows, it shows 10 rows and a button
+      "Show N more" or "Show less" below them
+      (`SidebarThreadRow.tsx:134`, `:148-161`).
+   4. Then the list sorts the 10 rows: the current thread first, then the
+      pinned threads, then the others in list order (`:146-149`). The
+      sort does not rank a row that works, waits or is unread. The test
+      has 13 unread threads, and it shows 10 and "Show 3 more"
+      (`src/components/Sidebar.pinned-show-all.dom.test.ts:29-35`,
+      `:118-129`).
+   5. "Show all N threads" of the bot, bulk select and a search turn the
+      disclosure off (`Sidebar.tsx:627`). The open state is React state
+      only (`SidebarThreadRow.tsx:144-145`).
+
+   Problems of section 5: "A feature added, then removed or reversed".
+   The short list now has three limits (6 in folders, 6 or 10 for the
+   other threads, and 10 rows on the screen). The change adds a risk: a
+   row that needs the person can be behind "Show N more". The short list
+   keeps such a row past its limit (`demandsAttention`, `:103-104`,
+   `:198`), but the disclosure then cuts the list at 10 rows. The thread
+   list is the subject of [`threads.md`](threads.md) 3.6, and another
+   update owns that file.
+
+4. **The area of pinned circles can change its height** (`41efb8663`).
+   1. The area of pinned bots at the top is now `SidebarPinnedArea`
+      (`src/components/Sidebar.tsx:1306-1321`). It can change its height
+      only when pinned bots show as circles, not in the column of avatars
+      and not on a phone (`:1307`). Else it keeps the old limit,
+      `min(40vh, 280px)` (`src/components/SidebarPinnedArea.tsx:21`).
+   2. A separator below the area has the label "Pinned". A drag with the
+      primary button changes the height. The window saves the height when
+      the drag ends (`:56-74`). ArrowUp and ArrowDown change the height by
+      16 px and save it at once (`:75-79`). There is no Home key or End
+      key.
+   3. The height is at least 64 px. It leaves 96 px for the list below
+      it (`:5-6`, `:37-41`, `:47-49`). A `ResizeObserver` measures again
+      when the window changes (`:43-45`).
+   4. The browser storage of each device keeps the height under
+      `<product>.sidebarPinnedHeight` (`:4`, `:9-18`). A missing or bad
+      value gives the old limit (`:12`, `:55`). Storage errors are
+      dropped (`:13`, `:17`). There is no `storage` listener, so the last
+      window to write wins, as in 3.7.
+
+   Problems of section 5: none.
+
+5. **Only one circle shows its threads at a time** (`0e3d92dcd`,
+   `dbbbb830f`). No reader report of this batch has these two commits.
+   This update read their net diff.
+   1. Before, each circle had its own open state. Now `PinnedBotRoster`
+      keeps one open id for all circles (`openId`,
+      `src/components/PinnedCircleThreads.tsx:341`). A click on a
+      chevron opens that circle and closes the open one (`:373`).
+   2. The thread panel shows below the row of circles that has the open
+      circle (`:278`, `:288`).
+   3. During a search, the first circle with a matching thread opens. A
+      choice of the person during the search wins, and the choice clears
+      when the search changes (`:342-344`, `:370-372`).
+   4. A jump to a thread opens the circle of that bot (`:347-350`).
+   5. The toggle is one stable function, so a circle with the same props
+      skips its render (`:274-275`, `:345-346`).
+   6. The open state is React state only. A restart closes all circles.
+      Two tests show the behaviour
+      (`src/components/PinnedCircleThreads.dom.test.ts:46`, `:57`).
+
+   Problems of section 5: none.
+
+6. **Tools folds in the column of avatars** (`26a42f505`, `6c8b344c9`).
+   1. In the column of avatars, the footer has a chevron that folds the
+      Tools icons (`src/components/SidebarFooter.tsx:55-74`, `:91-92`).
+      A folded Tools button shows a red dot when an automation needs the
+      person (`:71`, `:91`).
+   2. The phone button and the update indicator stay when Tools is
+      folded (`:93-99`). The first version hid them, and `6c8b344c9` put
+      them back.
+   3. The Tools section (`builtin:tools`) keeps its collapsed flag in the
+      column of avatars and during a search. Every other section is
+      still open there (`src/components/SidebarSections.tsx:82-86`).
+   4. A toggle of Tools works also when the layout is not interactive
+      (`:87-88`). The sidebar now always passes `onToggleTools`
+      (`src/components/Sidebar.tsx:1482`).
+   5. The wide sidebar and the column of avatars share one flag. It is
+      the same entry of `<product>.sidebarCollapsedSections.v1`.
+
+   Problems of section 5: "A feature added, then removed or reversed".
+   The first version hid two buttons, and `6c8b344c9` in the same
+   release put them back.
+
+7. **The window checks the local lists of the sidebar without zod**
+   (`2f8dffd9b`). `parseStringList` now checks by hand an array of
+   strings of 1 to 240 characters. It removes the copies and keeps 100
+   (`src/lib/sidebar-preferences.ts:382-393`). The rule is the same as
+   before. Each line of the file from line 3 is one line higher. The
+   update of [`look-and-design.md`](look-and-design.md) records the
+   commit. Problems of section 5: none.
+
+### Commits of the range that change no fact of this file
+
+- `939630d02`: three tests now render in Advanced mode, because the
+  controls that they test show only there
+  (`src/components/Sidebar.recent-conversations.dom.test.ts:34-35`).
+  Problems of section 5: "Tests that fail by chance, and a red main
+  branch".
+- `506a70307`: four preview pages for developers mark the sponsor card as
+  seen, so that the card does not cover the foot of the sidebar
+  (`scripts/testing/sidebar-groups-preview.tsx`). Problems of section 5:
+  "Tests that fail by chance, and a red main branch".
+- `abd418910`: the test of the relative clock of a thread row now follows
+  the shared clock of `2f8dffd9b`. Its assertions do not change
+  (`src/components/SidebarThreadRow.relative-now.test.ts:49-60`).
+
+Other commits of the range change the cited files, but other files
+record them. This file gets only their line moves:
+
+- `e09ce784a` (thread titles): the unpin of a room thread no longer sends
+  the title (`src/components/SidebarBotActivity.tsx:123-128`). The
+  updates of [`chat-turns.md`](chat-turns.md) and
+  [`threads.md`](threads.md) own the title rules.
+- `04eeb54b6` (layout settings from a bot): Simple mode now lists the
+  threads under each bot row when the person turned threads on
+  (`src/lib/window-prefs.ts:48`). This file does not say that Simple
+  mode never shows threads. [`look-and-design.md`](look-and-design.md)
+  records the commit.
+- `556b87855`, `d132b09a6`, `7c2b58ca9` and the commits of the titles and
+  room activities in `server/store.ts`: only the line numbers of this file
+  move.
+
+### Lines that moved
+
+The older sections now give the lines at `54a74441f`. Each corrected
+block has the mark "lines at v0.1.190". A move of "-2" means that the
+line number at `54a74441f` is the old number minus 2. The text at each
+new line is the same as the text at the old line.
+
+| File (lines then, now) | Cited lines at `95f3c9f16` | Move |
+|---|---|---|
+| `src/components/Sidebar.tsx` (1654, 1651) | 152-520 | -2 |
+| | 522-626 | 0 |
+| | 629-1030 | -1 |
+| | 1032-1092 | -2 |
+| | 1094-1307 | -1 |
+| | 1313-1357 | -5 |
+| | 1358-1433 | -4 |
+| | 1434 to the end | -3 |
+| `src/components/SidebarSections.tsx` (155, 160) | 45-81 | +1 |
+| | 82 to the end | +5 |
+| `src/lib/sidebar-preferences.ts` (511, 510) | 3 to the end | -1 |
+| `server/store.ts` (2254, 2251) | 296-1597 (the cited parts) | -8 |
+| | 1938-1950 | -2 |
+| `server/app-settings/registry.ts` (402, 412) | 178-182, 386 | 183-187, 396 |
+| `src/state/bot-patch-queue.ts` (333, 338) | 160 | 165 |
+| `src/lib/window-prefs.ts` (125, 128) | no line cited | none |
+
+The cited lines of `src/state/store.tsx`, `server/routes/channels.ts` and
+`packages/phone-protocol/src/wire.ts` hold the same text at `54a74441f`.
 
 ## 2. Files read completely
 
@@ -112,19 +377,19 @@ ranges given.
 | Group | Files (lines) |
 |---|---|
 | Documents | `docs/verification/sidebar.md` (133), `docs/verification/teams.md` (160), `docs/verification/sidebar-attention.md` (49), `docs/verification/team-access.md` (47), `apps/docs/content/docs/features/bots-and-tasks.mdx` (73), `src/lib/new-bot.ts` (107), `src/lib/default-bot.ts` (165) |
-| The sidebar | `src/components/Sidebar.tsx` (1654, in four ranges that cover all lines) |
+| The sidebar | `src/components/Sidebar.tsx` (1654, in four ranges that cover all lines, 1651 at v0.1.190) |
 | Rows and menus | `src/components/SidebarBotMenu.tsx` (484), `src/components/SidebarTeamMenu.tsx` (90), `src/components/SidebarRowMarkers.tsx` (68), `src/components/SidebarBotActivity.tsx` (286), `src/components/SidebarPopoverMenu.tsx` (492), `src/components/bot-panel/bot-actions.ts` (102) |
-| Departments, window | `src/components/SidebarSections.tsx` (155), `src/components/SidebarSectionHeader.tsx` (292), `src/components/SidebarSectionPicker.tsx` (123), `src/components/bot-sections.ts` (104), `src/lib/sidebar-layout.ts` (360), `src/lib/sidebar-fold.ts` (56), `src/lib/one-list.ts` (149), `src/components/one-list-sidebar.ts` (108), `src/components/sidebar-state.ts` (37), `src/lib/sidebar-preferences.ts` (511) |
+| Departments, window | `src/components/SidebarSections.tsx` (155, 160 at v0.1.190), `src/components/SidebarSectionHeader.tsx` (292), `src/components/SidebarSectionPicker.tsx` (123), `src/components/bot-sections.ts` (104), `src/lib/sidebar-layout.ts` (360), `src/lib/sidebar-fold.ts` (56), `src/lib/one-list.ts` (149), `src/components/one-list-sidebar.ts` (108), `src/components/sidebar-state.ts` (37), `src/lib/sidebar-preferences.ts` (511, 510 at v0.1.190) |
 | Drag and order | `src/components/SidebarBotDrag.tsx` (243), `src/lib/sidebar-bot-drop.ts` (93), `src/components/SidebarRoomDrag.tsx` (163), `src/lib/sidebar-room-drop.ts` (28), `src/lib/sidebar-shortcut-order.ts` (30), `shared/bot-order.ts` (39), `server/routes/bot-order.ts` (41), `server/routes/group-order.ts` (35), `server/host/person-bot-order.ts` (69) |
 | Departments, server | `server/section-context.ts` (187), `server/department-grants.ts` (58), `server/routes/sidebar-sections.ts` (121), `server/routes/teams.ts` (238), `server/bot-folder.ts` (87) |
-| Read marks and sounds | `src/lib/notify.ts` (66), `src/lib/notification-preferences.ts` (171), `src/components/NotificationSettingsRows.tsx` (126), `src/lib/window-prefs.ts` (125), `src/lib/window-pref-changes.ts` (17), `src/lib/bot-unread.ts` (34), `src/lib/folder-read.ts` (77), `src/state/bot-read.ts` (18), `shared/bot-read.ts` (3), `src/state/read-visible.ts` (173), `src/state/inbox.ts` (167), `server/routes/inbox.ts` (46), `server/held-unread.ts` (14), `src/components/unread-notice.ts` (48) |
+| Read marks and sounds | `src/lib/notify.ts` (66), `src/lib/notification-preferences.ts` (171), `src/components/NotificationSettingsRows.tsx` (126), `src/lib/window-prefs.ts` (125, 128 at v0.1.190), `src/lib/window-pref-changes.ts` (17), `src/lib/bot-unread.ts` (34), `src/lib/folder-read.ts` (77), `src/state/bot-read.ts` (18), `shared/bot-read.ts` (3), `src/state/read-visible.ts` (173), `src/state/inbox.ts` (167), `server/routes/inbox.ts` (46), `server/held-unread.ts` (14), `src/components/unread-notice.ts` (48) |
 | Tests | `src/components/Sidebar.departments.test.ts` (524), `src/components/Sidebar.bot-reorder.dom.test.ts` (148), `src/components/SidebarTeamMenu.test.ts` (110), `src/components/SidebarBotRead.test.ts` (241), `src/components/SidebarSections.test.ts` (72), `src/components/SidebarSectionHeader.test.ts` (238), `src/components/SidebarSectionHeader.naming.dom.test.ts` (78), `src/lib/sidebar-layout.test.ts` (473), `src/lib/sidebar-bot-drop.test.ts` (91), `server/host/person-bot-order.test.ts` (43), `server/routes/sidebar-sections.test.ts` (30), `src/lib/notify.test.ts` (277), `src/lib/notification-preferences.test.ts` (226), `server/routes/inbox.test.ts` (100) |
 
 ### 2.2 Read in ranges
 
 | File (lines) | Ranges |
 |---|---|
-| `server/store.ts` (2254) | 1-9, 120-140, 154-157, 180-186, 270-320, 400-428, 545-552, 640-800, 834-842, 1530-1600, 1915-1965, 2006-2030 |
+| `server/store.ts` (2254, 2251 at v0.1.190, ranges at `95f3c9f16`) | 1-9, 120-140, 154-157, 180-186, 270-320, 400-428, 545-552, 640-800, 834-842, 1530-1600, 1915-1965, 2006-2030 |
 | `server/index.ts` (15,217) | 196, 631, 952-953, 1250-1295, 4035-4048, 4435-4490, 4695-4715, 11955, 11985, 12035-12037 |
 | `src/state/store.tsx` (3258) | 14, 585-600, 718, 885-960, 1060-1075, 1108-1135, 1805, 2478-2560, 2805-2820, 2945-2960, 3000-3100, 3156 |
 | `server/peer-roster.ts` (484) | 1-160, 298-415 |
@@ -145,24 +410,24 @@ was read by grep only (section 6).
 
 | Claim | Lines | Result |
 |---|---|---|
-| Rows never move for unread or work: `floats` is always false, and the Unread list is off | `src/components/Sidebar.tsx:1095-1099`; `src/lib/sidebar-layout.ts:198-224` | Agrees |
+| Rows never move for unread or work: `floats` is always false, and the Unread list is off | `src/components/Sidebar.tsx:1094-1098`; `src/lib/sidebar-layout.ts:198-224` (lines at v0.1.190) | Agrees |
 | A role that is not known yet allows a bot drag. The department order waits for a known role | `src/components/bot-sections.ts:10-12`, `:48-52` | Agrees |
 | A bot order save has no queue and rolls back to the order from before this move | `src/components/bot-sections.ts:36-45` | Agrees |
 | A department order save has a queue, a 10 s limit and an undo that checks for a newer move | `src/components/bot-sections.ts:66-99` | Agrees |
 | A cross-list drag sends two writes: the department, then the order | `src/components/SidebarBotDrag.tsx:84-85` | Agrees |
-| `reorderBots` changes memory before the save. `reorderGroups` saves first | `server/store.ts:1938-1950` | Agrees |
+| `reorderBots` changes memory before the save. `reorderGroups` saves first | `server/store.ts:1936-1948` (lines at v0.1.190) | Agrees |
 | A broken `bot-orders.json` loads as empty, and the next save writes over it. A failed save only logs | `server/host/person-bot-order.ts:16-31` | Agrees |
 | A broken `section-contexts.json` refuses each write and reads as no departments | `server/section-context.ts:53-78` | Agrees |
 | The first offer of a department order applies only while `ordered` is not set | `server/section-context.ts:117-124` | Agrees |
-| A broken local list loads as empty, and a list keeps at most 100 items | `src/lib/sidebar-preferences.ts:383-422`, `:435-437` | Agrees |
+| A broken local list loads as empty, and a list keeps at most 100 items | `src/lib/sidebar-preferences.ts:382-421`, `:434-436` (lines at v0.1.190) | Agrees |
 | The read sender drops `updatedAt` and every error | `src/state/read-visible.ts:10-13` | Agrees |
 | The dot skips routine runs and archived threads. "Mark all as read" does not | `src/lib/bot-unread.ts:6-9`; `src/lib/folder-read.ts:9-14` | Agrees |
 | The department "Mark all as read" has no in-flight ref, only `disabled` | `src/components/SidebarTeamMenu.tsx:15-35`; `src/lib/folder-read.ts:54-77` | Agrees |
-| A department delete emits a `bot` event for every bot of the store | `server/store.ts:738-760` | Agrees |
+| A department delete emits a `bot` event for every bot of the store | `server/store.ts:730-752` (lines at v0.1.190) | Agrees |
 | `GET /api/sidebar-sections` has no visibility filter in the route | `server/routes/sidebar-sections.ts:42-44` | Agrees, but see section 9 |
 | `useBotActions` has no caller outside a test | grep of `src/` | Agrees |
 | `useUnreadHold` has no caller | grep of `src/` | Agrees |
-| The per-bot peers list is gone. The store deletes the old fields at load | `server/peer-roster.ts:124-128`; `server/store.ts:422-427`; commit `5819d22d6` (v0.1.152) | Agrees |
+| The per-bot peers list is gone. The store deletes the old fields at load | `server/peer-roster.ts:124-128`; `server/store.ts:414-419`, lines at v0.1.190; commit `5819d22d6` (v0.1.152) | Agrees |
 
 ### 2.4 Changes since the commits of the earlier research
 
@@ -205,7 +470,7 @@ The release history of the base parts, from `git tag --contains`:
       welcomes now are left out (`:119-120`).
    2. Pinned bots go to "Pinned" (`:121-123`).
    3. One Chief with no department goes above all sections. On a phone it
-      is a large tile (`src/components/Sidebar.tsx:1351-1357`).
+      is a large tile (`src/components/Sidebar.tsx:1346-1352`) (lines at v0.1.190).
    4. Then the Chiefs of departments, the bots in departments, and the bots
       in no department (`src/lib/sidebar-layout.ts:125-133`).
 2. Each list keeps the server order. The test says: "The server owns this
@@ -215,20 +480,25 @@ The release history of the base parts, from `git tag --contains`:
    while the app is in use: unread, work and a wait on the person show as
    marks on the row, never as a move to the top or into an Unread list. Only
    a pin, a drag, Alt+Up/Down or a move to a department moves a row."
-   (`src/components/Sidebar.tsx:1095-1096`). The code passes
-   `floats = () => false` and `unreadApart = false` (`:1097-1099`). So
+   (`src/components/Sidebar.tsx:1094-1095`). The code passes
+   `floats = () => false` and `unreadApart = false` (`:1096-1098`) (lines at v0.1.190). So
    `activeBotsFirst` changes nothing, and `unreadBotsApart` returns an empty
-   Unread list (`src/lib/sidebar-layout.ts:201-202`, `:214-224`).
+   Unread list (`src/lib/sidebar-layout.ts:201-202`, `:214-224`). The
+   "Recent conversations" block of v0.1.190 is a separate list in the
+   order of the newest message. It does not move a bot row (changed in
+   v0.1.190, see the section "Changes up to `54a74441f`").
 4. The sections show in this natural order: Pinned (only with pins), Group
    chats, Bot threads, Bots, then each department
-   (`src/components/Sidebar.tsx:1104-1110`). The saved order of this device
+   (`src/components/Sidebar.tsx:1103-1109`) (lines at v0.1.190). In Advanced mode, with
+   no search and not in the column of avatars, the "Recent conversations"
+   block shows above the sections (`:1353`) (changed in v0.1.190, see the section "Changes up to `54a74441f`"). The saved order of this device
    can change it (3.7). The department order of the server fills the places
    of the departments (3.3).
 5. A department exists in the list when the server lists it, or when a shown
    bot or room names it (`sectionsInUse`, `src/lib/sidebar-layout.ts:157-162`).
 6. Inside a section, the rows are: the drop slot (Bots only), the Chiefs of
    the department, its group chats, then its bots
-   (`src/components/Sidebar.tsx:1426-1447`).
+   (`src/components/Sidebar.tsx:1422-1444`) (lines at v0.1.190).
 7. ⌘1 to ⌘9 and ⌘⇧[ / ⌘⇧] use the rows as drawn on screen, read from the
    page, not `state.bots`. A bot in a collapsed department is not in that
    list (`src/lib/sidebar-shortcut-order.ts:1-30`).
@@ -250,7 +520,7 @@ The bot order:
      "unknown bot: <id>". A hidden bot gets the same answer as a missing
      one, so the ids cannot probe the fleet.
 5. The store reorders the list in place, saves `bots.json`, then emits
-   `bots.order` (`server/store.ts:1940-1945`). The list changes before the
+   `bots.order` (`server/store.ts:1938-1943`) (lines at v0.1.190). The list changes before the
    save. If the save throws, memory has the new order, the disk has the old
    one, and no event goes out.
 6. The server sends `{kind: "bots.order", botIds}` with every bot id to each
@@ -273,7 +543,7 @@ The error paths and the limits of the bot order:
   two people (`server/routes/bot-order.ts:35`).
 - A bot can also reorder the fleet. The app setting `bots.order` ("Bot
   order") takes 1 to 100 ids and calls the same route
-  (`server/app-settings/registry.ts:178-182`, `:386`).
+  (`server/app-settings/registry.ts:183-187`, `:396`) (lines at v0.1.190).
 - On a Team Cloud, a User who is not an admin has an own order in
   `bot-orders.json`. An Owner or an Admin sets the team order
   (`server/host/person-bot-order.ts:1-2`, `:56`;
@@ -289,7 +559,7 @@ The room order has a queue and a safe rollback:
 3. It shows the new order at once, then chains
    `PUT /api/groups/order {groupIds}` after the save before it (`:25-27`).
 4. The store saves a copy first, then changes the live list, then emits
-   `groups.order` (`server/store.ts:1947-1950`). The comment says "saved
+   `groups.order` (`server/store.ts:1945-1948`) (lines at v0.1.190). The comment says "saved
    before the live list changes".
 5. The last save of a batch can end with a failure. Then the window puts
    back the confirmed order of the rooms that the batch moved. It shows the
@@ -304,14 +574,14 @@ The room order has a queue and a safe rollback:
 2. On mount, a person who is owner or admin offers the order that this
    device showed before. It sends `PUT /api/sidebar-sections/order
    {sections, first: true}` one time for each mount, when there are 2 or
-   more departments (`src/components/SidebarSections.tsx:56-64`;
+   more departments (`src/components/SidebarSections.tsx:57-65`, lines at v0.1.190;
    `src/components/bot-sections.ts:62-65`). Errors are dropped on purpose,
    for an older server.
 3. The server takes a `first` offer only while the flag `ordered` is not
    set (`server/section-context.ts:121`). The first device to update keeps
    its departments where they were (`src/components/SidebarSections.test.ts:48`).
 4. A move of a heading calls `saveDepartmentOrder`
-   (`src/components/SidebarSections.tsx:107`;
+   (`src/components/SidebarSections.tsx:112`, lines at v0.1.190;
    `src/components/bot-sections.ts:73-88`):
    1. Stop if nothing moved.
    2. Keep `before` and take a request number.
@@ -324,7 +594,7 @@ The room order has a queue and a safe rollback:
    non-empty array of distinct department names" or "unknown department:
    <name>" (`server/routes/sidebar-sections.ts:48-57`). It saves with
    `ordered: true` and emits `sections` (`server/section-context.ts:122`;
-   `server/store.ts:657`).
+   `server/store.ts:649`, lines at v0.1.190).
 6. After a failure, `undoMove` runs only if no newer move was made
    (`src/components/bot-sections.ts:89-99`):
    - A 4xx changed nothing, so the order from before comes back.
@@ -338,9 +608,9 @@ The room order has a queue and a safe rollback:
 
 1. A drag is on when the sections are interactive or the sidebar is the
    column of avatars, never on a phone
-   (`src/components/Sidebar.tsx:1103`). Sections are not interactive while
+   (`src/components/Sidebar.tsx:1102`, lines at v0.1.190). Sections are not interactive while
    a search query is set (`src/lib/sidebar-layout.ts:92-94`). The room drag
-   is also off during a search (`src/components/Sidebar.tsx:1078`).
+   is also off during a search (`src/components/Sidebar.tsx:1076`, lines at v0.1.190).
 2. The person must be owner or admin, or the role is not known yet
    (`useMayMoveBots`, `src/components/bot-sections.ts:10-12`;
    `src/components/SidebarBotDrag.tsx:57`, `:177`).
@@ -404,7 +674,7 @@ Alt+Up and Alt+Down:
 5. On commit, a blank name gives the default name. Each visible bot that
    this server owns gets `updateBot {section: name}`
    (`src/components/SidebarBotDrag.tsx:154-157`). The department comes into
-   being when a bot save names it (`server/store.ts:658-665`).
+   being when a bot save names it (`server/store.ts:650-657`, lines at v0.1.190).
 6. On cancel, the bots go back and nothing is saved (`:237`). Another drag
    over a heading that is being named is refused
    (`src/components/Sidebar.departments.test.ts:248-252`).
@@ -413,7 +683,7 @@ Alt+Up and Alt+Down:
    {name}`, then sets the list from the answer
    (`src/components/bot-sections.ts:101-104`). A failure shows the error
    (`src/components/SidebarBotDrag.tsx:160-162`). Advanced mode keeps a
-   rename dialog (`src/components/Sidebar.tsx:1524`).
+   rename dialog (`src/components/Sidebar.tsx:1521`, lines at v0.1.190).
 8. The server rules of rename (1 to 60 characters, no control characters,
    no merge, refused while a member is busy) are in
    [`team-structure.md`](team-structure.md) 3.13.
@@ -422,36 +692,36 @@ Alt+Up and Alt+Down:
 
 1. The menu opens from the "⋯" of a heading in Simple mode, or a right
    click in Advanced mode. A remote client and a department that cannot be
-   changed get no menu (`src/components/Sidebar.tsx:1407-1415`, `:1359`).
+   changed get no menu (`src/components/Sidebar.tsx:1403-1411`, `:1355`, lines at v0.1.190).
 2. The items are in 5.3.
-3. Delete opens a confirmation (`src/components/Sidebar.tsx:1531-1543`):
+3. Delete opens a confirmation (`src/components/Sidebar.tsx:1528-1540`, lines at v0.1.190):
    1. A ref stops a second confirm while one runs. Cancel is ignored while
-      it runs (`:1534-1536`).
+      it runs (`:1531-1533`).
    2. It sends `DELETE /api/sidebar-sections?section=<name>`
-      (`:1539`).
+      (`:1536`).
    3. The server refuses 409 when a team computer is assigned
       (`server/routes/sidebar-sections.ts:63`). The store refuses during
       active work, and when General would get two Chiefs
-      (`server/store.ts:735-744`).
+      (`server/store.ts:727-736`, lines at v0.1.190).
    4. The store moves the bots and rooms of the department to General. It
       removes the name from the grants of each Chief. It saves the bots, the
-      rooms and the list file, and rolls back on an error (`:738-754`).
+      rooms and the list file, and rolls back on an error (`:730-746`).
    5. It emits a `bot` event for every bot of the store, not only the moved
       ones, then a `group` event for each moved room, then `sections`
-      (`:757-759`).
+      (`:749-751`).
    6. The window gets the answer `{sections}` and dispatches
       `sectionDeleted`. This clears `section` on each bot and room of that
       name (`src/state/store.tsx:917-922`). The frames of step 5 then set
       the same state again.
    7. On an error, the message shows in the notice of the sidebar
-      (`src/components/Sidebar.tsx:1541`).
+      (`src/components/Sidebar.tsx:1538`, lines at v0.1.190).
 4. A delete does not clear the collapsed state or the saved place of the
    department on this device (3.7).
 
 ### 3.7 Collapse and the order of this device
 
 1. Three lists are in the browser storage of each device
-   (`src/lib/sidebar-preferences.ts:15-17`): the collapsed sections, the
+   (`src/lib/sidebar-preferences.ts:14-16`, lines at v0.1.190): the collapsed sections, the
    section order of Advanced mode and the section order of Simple mode.
    Their keys are `<product>.sidebarCollapsedSections.v1`,
    `<product>.sidebarSectionOrder.v1` and
@@ -459,24 +729,27 @@ Alt+Up and Alt+Down:
 2. A department in these lists is `section:<name>`
    (`src/lib/sidebar-layout.ts:18`, `:53-55`). The id is the name.
 3. The hook reads the three lists one time at mount
-   (`src/components/SidebarSections.tsx:45-47`).
+   (`src/components/SidebarSections.tsx:46-48`, lines at v0.1.190).
 4. A click on a heading flips its id and saves the whole list at once
-   (`:82-87`). A collapse is off during a search and in the column of
-   avatars (`src/lib/sidebar-layout.ts:92-103`).
-5. A rename rewrites the old id in all three lists (`:88-95`). A delete
+   (`:87-92`). A collapse is off during a search and in the column of
+   avatars (`src/lib/sidebar-layout.ts:92-103`). Tools is the exception:
+   it keeps its collapsed flag in the column of avatars and during a
+   search, and a click there flips it (`SidebarSections.tsx:82-88`)
+   (changed in v0.1.190, see the section "Changes up to `54a74441f`").
+5. A rename rewrites the old id in all three lists (`:93-100`). A delete
    does not. A new department with the old name comes back collapsed and in
    the old place.
 6. A list holds strings of 1 to 240 characters, at most 100
-   (`src/lib/sidebar-preferences.ts:383-422`). These are the error paths:
-   - Bad JSON or one bad item makes the whole list empty (`:385-394`). The
+   (`src/lib/sidebar-preferences.ts:382-421`, lines at v0.1.190). These are the error paths:
+   - Bad JSON or one bad item makes the whole list empty (`:382-393`). The
      next click saves a list built from empty. This writes over the old
      list.
-   - A new collapsed id goes at the end (`:435-437`), and a save keeps the
-     first 100 (`:415`). With 100 ids stored, a new collapse shows on
+   - A new collapsed id goes at the end (`:434-436`), and a save keeps the
+     first 100 (`:414`). With 100 ids stored, a new collapse shows on
      screen but is not saved. After a restart the department is open
      again.
-   - Storage errors are swallowed (`:416-420`).
-   - These lists have no `storage` listener (`:424-459`). Each window keeps
+   - Storage errors are swallowed (`:415-419`).
+   - These lists have no `storage` listener (`:423-458`). Each window keeps
      its own copy from mount and saves its whole list. The last window to
      write wins.
 7. `mergeSectionOrder` keeps the saved place of a section that does not
@@ -588,19 +861,19 @@ The folder of one bot:
 1. **Archive a bot.** `requestArchive` checks `currentArchivableBot` before
    it shows the dialog, and again at confirm. The comment says: "A
    confirmation may span live fleet updates; never authorize from its
-   snapshot." (`src/components/Sidebar.tsx:444-449`, `:1032-1040`). The
+   snapshot." (`src/components/Sidebar.tsx:442-447`, `:1030-1038`, lines at v0.1.190). The
    check refuses the last active bot, a Chief and the default bot. After
    the archive, a notice with Undo shows for 5,000 ms
-   (`:1025-1029`, `:1627-1651`).
+   (`:1024-1028`, `:1624-1648`).
 2. **Delete a bot.** The menu sets the dialog with no check
-   (`:1493`). Confirm dispatches `deleteBot` (`:1507`). For a Chief, the
+   (`:1490`). Confirm dispatches `deleteBot` (`:1504`). For a Chief, the
    dialog offers "Archive instead", which sends `PATCH /api/bots/<id>
    {hidden: true, chiefOfStaff: false}`
    (`src/components/Sidebar.departments.test.ts:502-512`).
 3. **Delete a department** (3.6).
 4. **Delete a group chat.** Confirm reads the room from live state, because
    "it may have been removed while the dialog was open"
-   (`src/components/Sidebar.tsx:1565-1577`).
+   (`src/components/Sidebar.tsx:1562-1574`, lines at v0.1.190).
 5. **Delete all conversations of a bot.** The More menu has the item only
    with two or more threads. The dialog says "Delete all conversations
    (3)?" with the count (`src/components/SidebarBotRead.test.ts:183-195`).
@@ -647,7 +920,7 @@ list in v0.1.152 (section 2.4).
 | Type | Fields | Lines |
 |---|---|---|
 | Bot (the parts of this feature) | `section?: string` ("Optional labeled divider used to organize this bot in the sidebar"); `chiefOfStaff?`; `managedSections?`; `pinned?`; `unread?`; `tasks[].unread`; `tasks[].heldUnread` | `packages/phone-protocol/src/wire.ts:349-356` |
-| Room | `section?: string`; `dm?` | `server/store.ts:792`, `:834-838` |
+| Room | `section?: string`; `dm?` | `server/store.ts:784`, `:826-830` (lines at v0.1.190) |
 | `BotLists` | a map from department name to bot ids. The key `""` is the bots in no department | `src/lib/sidebar-bot-drop.test.ts:5-9` |
 | `BotDrop` | `{kind: "row", botId, place: "before" \| "after" \| "group"}` or `{kind: "end", list}` | `src/lib/sidebar-bot-drop.ts:4-12` |
 | `BotMove` | `{kind: "move", section, order}` or `{kind: "group", botIds}` | `:14-18` |
@@ -660,8 +933,8 @@ list in v0.1.152 (section 2.4).
 
 | File | Shape | After a failed read | Lines |
 |---|---|---|---|
-| `bots.json` | the bots, in the fleet order, each with `section` | loads as no bots. P76 has the overwrite | `server/store.ts:296-303` |
-| `groups.json` | the rooms, in the room order | loads as no rooms. P76 | `server/store.ts:304-308` |
+| `bots.json` | the bots, in the fleet order, each with `section` | loads as no bots. P76 has the overwrite | `server/store.ts:288-295` (lines at v0.1.190) |
+| `groups.json` | the rooms, in the room order | loads as no rooms. P76 | `server/store.ts:296-300` (lines at v0.1.190) |
 | `section-contexts.json` | `{version: 1, sections, contexts, memoryKeys, ordered?}`, mode 0600, atomic | a write refuses with `serverError.department.readFailed`. A read gives no departments | `server/section-context.ts:14`, `:21-29`, `:53-83` |
 | `bot-orders.json` (Team Cloud only) | `{version: 1, orders: {personKey: botIds}}`, mode 0600, atomic | loads as empty. The next save writes over the orders of every person. A failed save only logs | `server/host/person-bot-order.ts:12-31` |
 
@@ -672,10 +945,11 @@ of each bot and room. The department of a bot is not in the list file.
 
 | Key | Value | Default | Lines |
 |---|---|---|---|
-| `<product>.sidebarCollapsedSections.v1` | JSON list of section ids | empty | `src/lib/sidebar-preferences.ts:15` |
-| `<product>.sidebarSectionOrder.v1` | JSON list of section ids (Advanced) | natural order | `:16` |
-| `<product>.sidebarSectionOrder.simple.v1` | JSON list of section ids (Simple) | Pinned, Bots, Group chats, Bot threads first | `:17`; `src/lib/sidebar-layout.ts:270-281` |
-| `<product>.sidebarDensity` | `"avatars"` for the column, else comfortable | comfortable | `src/lib/sidebar-preferences.ts:10`, `:22-35` |
+| `<product>.sidebarCollapsedSections.v1` | JSON list of section ids | empty | `src/lib/sidebar-preferences.ts:14` (lines at v0.1.190) |
+| `<product>.sidebarSectionOrder.v1` | JSON list of section ids (Advanced) | natural order | `:15` |
+| `<product>.sidebarSectionOrder.simple.v1` | JSON list of section ids (Simple) | Pinned, Bots, Group chats, Bot threads first | `:16`; `src/lib/sidebar-layout.ts:270-281` |
+| `<product>.sidebarDensity` | `"avatars"` for the column, else comfortable | comfortable | `src/lib/sidebar-preferences.ts:9`, `:21-34` |
+| `<product>.sidebarPinnedHeight` (new in v0.1.190) | the height in px of the area of pinned circles | none: the old limit `min(40vh, 280px)` | `src/components/SidebarPinnedArea.tsx:4`, `:9-18`, `:21` |
 | `omb-notification-sounds` | `"0"` or `"1"` | on | `src/lib/notification-preferences.ts:4`, `:27` |
 
 ### 4.4 State in memory only (lost at a restart)
@@ -683,7 +957,7 @@ of each bot and room. The department of a bot is not in the list file.
 - The drag state and a department that is still being named
   (`src/components/SidebarBotDrag.tsx:54-56`).
 - The open state of a bot's thread list (`src/lib/search-disclosure.ts:3`)
-  and the collapsed folders inside a bot (`src/components/Sidebar.tsx:462`).
+  and the collapsed folders inside a bot (`src/components/Sidebar.tsx:460`, lines at v0.1.190).
 - The batch state of the room order (`src/components/SidebarRoomDrag.tsx:16`).
 - The queue and the request number of the department order
   (`src/components/bot-sections.ts:66-69`).
@@ -691,6 +965,16 @@ of each bot and room. The department of a bot is not in the list file.
   (`server/department-grants.ts:21`, `:35`). See P278.
 - The per-person "mark as unread" holds of the window
   (`src/state/read-visible.ts:15-27`).
+- New in v0.1.190 (see the section "Changes up to `54a74441f`"):
+  - the cache of 200 thread previews, the queue of the sidebar reads and
+    the map of the previews of the bot panel
+    (`src/components/bot-panel/Conversations.tsx:19-23`, `:61`, `:85-87`).
+  - the open state of the "Recent conversations" block
+    (`src/components/SidebarRecentConversations.tsx:26`).
+  - the open state of "Show N more" of a bot's thread list
+    (`src/components/SidebarThreadRow.tsx:144`).
+  - the one circle that shows its threads
+    (`src/components/PinnedCircleThreads.tsx:341-342`).
 
 ### 4.5 HTTP routes of this feature
 
@@ -715,7 +999,7 @@ list (`server/index.ts:4446-4452`, `:4484-4485`).
 ### 5.1 A bot row
 
 - Avatar size: 44 by default, 36 in a Simple row, 32 when the thread list
-  shows (`src/components/Sidebar.tsx:715`).
+  shows (`src/components/Sidebar.tsx:714`, lines at v0.1.190).
 - The marks (`src/components/SidebarRowMarkers.tsx:17-52`):
   - working: a green dot, "Working".
   - failed: a red dot, "Ran into a problem".
@@ -727,12 +1011,15 @@ list (`server/index.ts:4446-4452`, `:4484-4485`).
   - On a desktop the dot sits where the "⋯" button shows, and fades on
     hover. On a touch screen both show.
 - A Chief has a crown. A live call has a phone icon. A pinned bot has a pin
-  icon (`src/components/Sidebar.tsx:760-778`).
+  icon (`src/components/Sidebar.tsx:759-777`, lines at v0.1.190).
 - The second line, in order: the waiting text, "waiting on teammate",
   "Queued", the last line of a failed turn, the place line, else the
-  preview. A working bot shows its current step (`:829-832`).
+  preview. A working bot shows its current step (`:828-831`).
 - A bot being deleted shows a spinner and "Deleting the bot and any desktop
-  it owns…", and no hover actions (`:822-826`, `:897`).
+  it owns…", and no hover actions (`:821-825`, `:896`).
+- A thread row under a bot has a second line in Advanced mode: the last
+  visible line of the thread. A row with no title shows that line as its
+  title (changed in v0.1.190, see the section "Changes up to `54a74441f`").
 - A bot that turns unread plays a motion of its avatar for 8,400 ms
   (`src/components/unread-notice.ts:10-26`). There is no sound in the row.
 
@@ -778,14 +1065,14 @@ when the bot has a department.
   department", "Mark all as read", "Share", a separator, "Delete department"
   in red. "Move up" and "Move down" show only on a phone (`:94`).
 - An empty department has an "Add bots" button. With members it says "Add
-  or remove bots" (`src/components/Sidebar.tsx:1448-1452`).
+  or remove bots" (`src/components/Sidebar.tsx:1445-1449`, lines at v0.1.190).
 - The delete dialog: title "Delete {name} department?", button "Delete
   department". Advanced text: "Bots and group chats move to General with
   their conversations intact. The department and its shared instructions
   are deleted. This cannot be undone." Simple text: "Its bots and group
   chats stay, with their conversations, outside any department. The
   department and its shared instructions are deleted. This cannot be
-  undone." (`src/components/Sidebar.tsx:1531-1543`).
+  undone." (`src/components/Sidebar.tsx:1528-1540`, lines at v0.1.190).
 
 ### 5.4 The drag
 
@@ -826,6 +1113,11 @@ need the notice permission.
 | `server/routes/inbox.test.ts` (100) | The Inbox read-all of a Team Cloud, which is idempotent. Not the sidebar |
 | `scripts/testing/team-lifecycle-ui.e2e.test.ts` (359, by grep only) | A rename keeps the collapsed list and the section order in browser storage (`:90-106`). The delete confirm: focus, Cancel, Escape, and a confirm that removes the department and its shared instructions (`:178-251`) |
 | `src/lib/sidebar-preferences.test.ts` (names only) | The collapsed list and the orders round-trip. Bad storage is ignored. Arrays are capped. Blocked storage is tolerated (`:100-149`) |
+| `src/components/Sidebar.conversation-preview.dom.test.ts` (new in v0.1.190, names only) | Same titles show their preview lines. A branch change reads the preview again. At most 4 sidebar reads, and a hidden row drops its read. The panel shares the sidebar request. A failed read does not run again on a render. No read while the window is hidden. The panel keeps each preview past the cache of 200 (`:61-224`) |
+| `src/components/Sidebar.recent-conversations.dom.test.ts` (new in v0.1.190, names only) | The list shows work of all departments and opens the exact conversation, on a desktop and on a phone (`:63`). The room thread in the fork panel is current, and no row is current while the person writes a new chat (`:106`) |
+| `src/components/Sidebar.pinned-show-all.dom.test.ts` (names and `:29-35`, `:118-140`) | Ten ungrouped threads before "Show all". 13 unread threads show 10 rows and "Show 3 more". "Show all", a search and bulk select show every row |
+| `src/components/SidebarPinnedArea.dom.test.ts` (new in v0.1.190, names only) | A drag changes the height and the window keeps it. The area leaves room for the list and follows a smaller window (`:42`, `:57`) |
+| `src/components/PinnedCircleThreads.dom.test.ts` (new in v0.1.190, names only) | One circle at a time shows its threads, in one row or across rows. A search opens one match, and a jump to a thread opens its circle (`:46`, `:57`) |
 
 No test in the files read covers these:
 
@@ -850,15 +1142,15 @@ department, no position and no unread field.
 
 | Part | The reference | Ours |
 |---|---|---|
-| The rows and the marks | `src/components/Sidebar.tsx:698-919`, `SidebarRowMarkers.tsx`, `SidebarBotActivity.tsx` | `bot-desktop/ui/features/sidebar`. The marks need the thread state of step 11 and the unread state of P314 |
-| The bot order | `server/routes/bot-order.ts`, `server/store.ts:1938-1945`, `src/components/bot-sections.ts:36-45` | `bot-core`: a position column of the bot table in the store of step 8. No step yet (T1) |
-| Departments | `server/section-context.ts`, `server/routes/sidebar-sections.ts`, `server/store.ts:656-761`, `:1540-1597` | `bot-core`: a department table with an id (P278), a department id on the bot and the room. No step yet (T1) |
+| The rows and the marks | `src/components/Sidebar.tsx:697-918` (lines at v0.1.190), `SidebarRowMarkers.tsx`, `SidebarBotActivity.tsx` | `bot-desktop/ui/features/sidebar`. The marks need the thread state of step 11 and the unread state of P314 |
+| The bot order | `server/routes/bot-order.ts`, `server/store.ts:1936-1943` (lines at v0.1.190), `src/components/bot-sections.ts:36-45` | `bot-core`: a position column of the bot table in the store of step 8. No step yet (T1) |
+| Departments | `server/section-context.ts`, `server/routes/sidebar-sections.ts`, `server/store.ts:648-753`, `:1532-1589` (lines at v0.1.190) | `bot-core`: a department table with an id (P278), a department id on the bot and the room. No step yet (T1) |
 | The department order | `server/section-context.ts:117-124`, `src/components/bot-sections.ts:66-99` | a position column of the department table (T1) |
 | Drag and the name field | `src/components/SidebarBotDrag.tsx`, `src/lib/sidebar-bot-drop.ts`, `SidebarSectionHeader.tsx` | `bot-desktop/ui/features/sidebar`. The plan logic of a drop is pure, so it can move to `bot-core` as one function with tests |
-| Collapse | `src/lib/sidebar-preferences.ts:15-17`, `SidebarSections.tsx` | `bot-desktop`, a setting of the window (T4) |
+| Collapse | `src/lib/sidebar-preferences.ts:14-16` (lines at v0.1.190), `SidebarSections.tsx` | `bot-desktop`, a setting of the window (T4) |
 | Mark all as read | `src/lib/folder-read.ts`, `SidebarBotMenu.tsx:91-111`, `SidebarTeamMenu.tsx:15-35` | `bot-core`: one read command (T5, T6, P324) |
 | Notification sound | `src/lib/notify.ts:53`, `notification-preferences.ts` | `bot-desktop`, the Rust banner of P321 |
-| The confirmations | `src/components/Sidebar.tsx:1032-1057`, `:1507-1577` | `bot-desktop`, the Astryx `Dialog` (D16) |
+| The confirmations | `src/components/Sidebar.tsx:1030-1055`, `:1504-1574` (lines at v0.1.190) | `bot-desktop`, the Astryx `Dialog` (D16) |
 | The per-person order of a Team Cloud | `server/host/person-bot-order.ts` | not planned while P351 keeps one person |
 
 ## 8. Where we can be better
@@ -879,7 +1171,7 @@ department, no position and no unread field.
 - Why: the order and the department are work state, so they belong to the
   store, not to the window. Departments need the id of P278 and the Chief
   rule of P279, which are in step 14.
-- Source: `server/store.ts:1938-1950`; `server/section-context.ts:14-29`.
+- Source: `server/store.ts:1936-1948`, lines at v0.1.190; `server/section-context.ts:14-29`.
 
 **T2. A move to a department and a new position are one command and one
 transaction.**
@@ -889,7 +1181,7 @@ transaction.**
   400 ms in memory. The order goes in a separate `PUT /api/bots/order`. One
   can fail while the other succeeds, and a crash in the 400 ms loses the
   department (`src/components/SidebarBotDrag.tsx:84-85`;
-  `src/components/bot-sections.ts:25-45`; `src/state/bot-patch-queue.ts:160`).
+  `src/components/bot-sections.ts:25-45`; `src/state/bot-patch-queue.ts:165`, lines at v0.1.190).
   The release problems: "The same work done two times, or lost" and "State
   lost at a restart or a crash". The reference fixed the same problem for
   threads: "Thread changes are saved before they're shown" (v0.1.115).
@@ -927,8 +1219,8 @@ of the window settings never leads to a write.**
   next click writes over it. A list keeps 100 items, so the 101st collapse
   is not saved. A deleted department keeps its entries, so a new department
   with the same name comes back collapsed. Two windows write over each
-  other (`src/lib/sidebar-preferences.ts:383-437`;
-  `src/components/SidebarSections.tsx:45-47`, `:82-95`). The return of a
+  other (`src/lib/sidebar-preferences.ts:382-436`;
+  `src/components/SidebarSections.tsx:46-48`, `:87-100`, lines at v0.1.190). The return of a
   collapsed department and the lost 101st entry come from the code. No
   test runs them. The release problem: "A file written over after a failed
   read" (v0.1.103, v0.1.107, v0.1.151).
@@ -974,7 +1266,7 @@ read up to that message, not up to the newest one.
   stay:
   `activeBotsFirst`, `unreadBotsApart`, `withUnreadSection`, `nextUnreadHold`,
   `useUnreadHold` (no caller), and the float logic of `savedPlacement`
-  (`src/components/Sidebar.tsx:1097-1099`;
+  (`src/components/Sidebar.tsx:1096-1098`, lines at v0.1.190;
   `src/lib/sidebar-layout.ts:147-230`; `src/lib/sidebar-bot-drop.ts:57-71`;
   `src/components/unread-notice.ts:40`). The hook `useBotActions` has no
   caller (`src/components/bot-panel/bot-actions.ts:14`). The release
@@ -993,7 +1285,7 @@ read up to that message, not up to the newest one.
   old text "A team with that name already exists"
   (`server/routes/sidebar-sections.test.ts:28`). The two delete texts say
   two things: "move to General" and "outside any department"
-  (`src/components/Sidebar.tsx:1532`). The release problem: "A feature
+  (`src/components/Sidebar.tsx:1529`, lines at v0.1.190). The release problem: "A feature
   added, then removed or reversed" (v0.1.125, v0.1.128).
 - Why: a reader and the compiler see one concept.
 - Source: as above.
@@ -1015,11 +1307,11 @@ confirmations.** These parts follow the reference:
 
 | Problem | Here | Lines |
 |---|---|---|
-| A feature added, then removed or reversed | Yes. Sections with shared instructions (v0.1.46) became departments (v0.1.125). Reach by section ended in v0.1.128 ("folders, not walls"), and the per-bot peers list in v0.1.152. Busy-first rows and the Unread list ended in v0.1.182, but their code stays. The department order moved from each device to the server after v0.1.184, with a one-time offer of the old order | `src/components/Sidebar.tsx:1095-1099`; `src/lib/sidebar-layout.ts:147-230`; `src/components/SidebarSections.tsx:56-64`; `server/section-context.ts:117-124` |
-| The same work done two times, or lost | Yes. Two writes for one drag. A read marks a reply that the person did not see. Two windows each show a notice and play the sound. A department delete emits a `bot` event for every bot, and the window also applies the HTTP answer | `src/components/SidebarBotDrag.tsx:84-85`; `server/index.ts:4039-4042`; `src/state/store.tsx:3083`; `server/store.ts:757` |
-| State lost at a restart or a crash | Partly. The bot order changes memory before the save. The department of a dragged bot waits up to 400 ms. A collapse past 100 entries is not saved. The grant of a new department waits in memory (P278) | `server/store.ts:1941-1942`; `src/state/bot-patch-queue.ts:160`; `src/lib/sidebar-preferences.ts:415`, `:436` |
-| A file written over after a failed read | Yes. The local lists of the window. `bot-orders.json` on a Team Cloud. `bots.json` and `groups.json` (P76). `section-contexts.json` is guarded: a write refuses | `src/lib/sidebar-preferences.ts:385-394`; `server/host/person-bot-order.ts:16-31`; `server/section-context.ts:74-77` |
-| "Busy" and races between bots | Yes. The bot order has no queue and an unsafe rollback. No order has a version. The local lists have no listener for other windows. A drag uses the lists of the last render. A rename and a delete are refused while a member is busy | `src/components/bot-sections.ts:36-45`; `src/lib/sidebar-preferences.ts:424-459`; `server/store.ts:674-679`, `:735-737` |
+| A feature added, then removed or reversed | Yes. Sections with shared instructions (v0.1.46) became departments (v0.1.125). Reach by section ended in v0.1.128 ("folders, not walls"), and the per-bot peers list in v0.1.152. Busy-first rows and the Unread list ended in v0.1.182, but their code stays. The department order moved from each device to the server after v0.1.184, with a one-time offer of the old order. v0.1.190 brings back a list in the order of the newest message, as a separate block in Advanced mode. The fold of Tools first hid two buttons, and the same release put them back (changed in v0.1.190) | `src/components/Sidebar.tsx:1094-1098`; `src/lib/sidebar-layout.ts:147-230`; `src/components/SidebarSections.tsx:57-65`; `server/section-context.ts:117-124` (lines at v0.1.190) |
+| The same work done two times, or lost | Yes. Two writes for one drag. A read marks a reply that the person did not see. Two windows each show a notice and play the sound. A department delete emits a `bot` event for every bot, and the window also applies the HTTP answer | `src/components/SidebarBotDrag.tsx:84-85`; `server/index.ts:4039-4042`; `src/state/store.tsx:3083`; `server/store.ts:749` (lines at v0.1.190) |
+| State lost at a restart or a crash | Partly. The bot order changes memory before the save. The department of a dragged bot waits up to 400 ms. A collapse past 100 entries is not saved. The grant of a new department waits in memory (P278) | `server/store.ts:1939-1940`; `src/state/bot-patch-queue.ts:165`; `src/lib/sidebar-preferences.ts:414`, `:435` (lines at v0.1.190) |
+| A file written over after a failed read | Yes. The local lists of the window. `bot-orders.json` on a Team Cloud. `bots.json` and `groups.json` (P76). `section-contexts.json` is guarded: a write refuses | `src/lib/sidebar-preferences.ts:382-393`, lines at v0.1.190; `server/host/person-bot-order.ts:16-31`; `server/section-context.ts:74-77` |
+| "Busy" and races between bots | Yes. The bot order has no queue and an unsafe rollback. No order has a version. The local lists have no listener for other windows. A drag uses the lists of the last render. A rename and a delete are refused while a member is busy | `src/components/bot-sections.ts:36-45`; `src/lib/sidebar-preferences.ts:423-458`; `server/store.ts:666-671`, `:727-729` (lines at v0.1.190) |
 
 ## 9. Not verified
 
@@ -1041,7 +1333,7 @@ confirmations.** These parts follow the reference:
   `docs/team-cloud.md:694-695` (no face).
 - `apps/docs/content/docs/features/chat-and-teams.mdx:55` still names a
   per-bot list and "Let it talk to every bot". The code removed that list
-  in v0.1.152 (`server/store.ts:422-427`). The page was not checked for a
+  in v0.1.152 (`server/store.ts:414-419`, lines at v0.1.190). The page was not checked for a
   newer edit.
 - The check of `docs/verification/sidebar.md` seeds twelve unread threads
   (`:30`) and reports 14 (`:53`). The file does not explain this.
@@ -1053,3 +1345,16 @@ confirmations.** These parts follow the reference:
   `src/components/one-list-sidebar.ts`) was read for its effect on
   departments only. The places rail belongs to the feature
   "look-and-design".
+- From v0.1.190 (see the section "Changes up to `54a74441f`"):
+  - No test has a working row or a row that waits on the person past the
+    tenth place of a bot's ungrouped threads. The code does not rank
+    such a row (`src/components/SidebarThreadRow.tsx:146`). The test
+    shows only unread rows behind "Show 3 more"
+    (`src/components/Sidebar.pinned-show-all.dom.test.ts:29-35`, `:125`).
+  - No reader report has `0e3d92dcd` and `dbbbb830f` (one open circle).
+    This update read only their net diff and the test names, not the
+    whole of `src/components/PinnedCircleThreads.tsx`.
+  - `209e2620d` deletes 8 screenshots under `screenshots/issue-6929/`.
+    Nobody opened them.
+  - The commits from `95f3c9f16` to `fa1a92378` are not read. This update
+    corrected only the line numbers that they moved.

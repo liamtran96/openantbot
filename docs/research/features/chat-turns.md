@@ -10,6 +10,11 @@ Read at commit 3aec210 (2026-11-23) of the reference project. All paths are
 in the reference project unless a line says "ours". Nobody opened the
 `enterprise/` directory.
 
+This file is correct at `54a74441f` (v0.1.190, 2026-12-01) only for the
+changes that the section "Changes up to `54a74441f` (v0.1.190)" names. The
+commits from `3aec210` to `fa1a92378` are not read yet for this file. They
+belong to the catch-up batch. A line number with no commit is at `3aec210`.
+
 This file adds to these files and does not repeat them:
 
 - [`../turn-flow-comparison.md`](../turn-flow-comparison.md) has the happy
@@ -23,7 +28,8 @@ This file adds to these files and does not repeat them:
 - [`driver-contract.md`](driver-contract.md) has the driver methods.
 
 The two files above read the same commit, 3aec210. Their line numbers
-agree with this file.
+agree with this file, except in the parts that the section "Changes up to
+`54a74441f`" changes.
 
 ## 1. In short
 
@@ -81,6 +87,190 @@ Special terms, explained one time:
 - **Saved steps**: a recording of desktop actions that the server can play
   again without the engine (3.7).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the commits from `fa1a92378` to `54a74441f`
+(2026-12-01). `54a74441f` is the tag of the release v0.1.190. Lines are at
+`54a74441f`. Each change is the net `git diff fa1a92378 54a74441f`, so a
+change and its revert are not recorded. This file was read at `3aec210`. The
+commits from `3aec210` to `fa1a92378` are not read yet for this file. They
+belong to the catch-up batch. A statement that this range changes has the
+mark "(changed in v0.1.190)" in its section.
+
+1. **One bot runs room turns in several room threads at the same time.**
+   Commits `8c0b3a33d` and `97b8a29b3`. The release note says: "A bot can
+   work in several room threads at once, within its thread limit."
+   - The room member lock keeps a set of room threads for each bot
+     (`server/room-member-lock.ts:2`, `:7`). `claim` always adds the thread
+     (`:18-22`). `release` frees one thread of one bot (`:24-30`).
+     `releaseThread` frees one thread for all bots (`:32-41`).
+   - The caller holds the limit. `roomTurnBlocked` blocks a member turn in
+     two cases (`server/index.ts:4151-4153`):
+     1. The bot is busy in this room thread, or in one of its own 1:1
+        threads (`store.busyForRoomThread`, `server/store.ts:1629-1632`).
+     2. The bot holds other room threads, and their number is at the thread
+        limit of the bot or more (`maxConcurrentBotThreads`,
+        `server/bot-thread-limits.ts:21-24`).
+   - The comment says that room turns run "within the same per-bot thread
+     limit as its own chats" (`server/index.ts:4150`). The code does not
+     add the 1:1 threads to that number. Instead, one busy 1:1 thread
+     blocks all room turns of the bot (`server/store.ts:1631`).
+   - The store keeps one room activity for each room thread
+     (`server/room-activities.ts:1`, `:6-43`). `store.setActivity` takes
+     the room thread (`server/store.ts:1591-1598`). `bot.busy` is true when
+     one room thread or one task of the bot is busy
+     (`server/store.ts:1625`).
+   - The last check before a member turn is now `roomTurnBlocked`
+     (`server/index.ts:9738`), not `bot.busy`. The skip text stays: "{bot}
+     became busy in another conversation — skipped this round" (`:9743`).
+   - The wait text of the server is "{bot} is finishing another
+     conversation." (`server/index.ts:4170`). The wait still ends after
+     `GROUP_GOAL_WAIT_MAX_MS`, 30 min by default (`:4185`,
+     `server/group-goal-run.ts:8`).
+   - A Stop finds the room turn of the named thread first. A Stop with no
+     thread takes the first room turn of the bot that the server finds
+     (`activeGroupTurnForBot`, `server/index.ts:4421-4433`). The Stop route
+     calls it at `server/routes/bot-messages.ts:873-885`.
+   - The test "runs threads side by side, stops one thread alone, and runs
+     one bot in several threads at once" replaces the old test
+     (`server/room-parallel-threads.e2e.test.ts:12`). The commit deletes the
+     lock test that gave a freed bot to exactly one waiting thread.
+   - Problems of `changelog.md` section 5:
+     - "Busy and races between bots": a new state for each room thread.
+     - "One slow or stuck part blocks all the others": this commit repairs
+       it for rooms. One long room thread does not hold the other room
+       threads of the bot.
+     - "Memory and the number of processes": more engine turns can run at
+       once, within the thread limit.
+   - Sections that it changes: 3.10, 4.3, 6, 8 (point 7) and 9.
+
+2. **A decision model can choose the reasoning level of a turn ("Auto
+   effort").** Commit `10e9fe26a`, with the follow-up `7344b99cd`. The
+   release note says: "'Reasoning effort per message' (off by default)
+   lets your decision model pick how hard the AI thinks on bots set to Auto
+   effort."
+   - The setup of `beginTurn` asks for a level after the compaction and the
+     context steps, before it builds the prompt (`server/index.ts:7679`).
+   - It asks only for the turn of a person. It does not ask for a peer ask
+     or for a turn on the faster model. The route must name no level
+     (`:7679`).
+   - The selection must name no level and no variant. The model must offer
+     levels (`server/decider/turn-effort.ts:33-36`, `:63-67`). Helpers must
+     be on, and the job `turnEffort` must be on. This job is the only job
+     that is off when the setting is absent (`server/decider/index.ts:77-85`).
+   - The question has four parts (`turn-effort.ts:38-43`). They are the
+     message text (at most 8,000 characters), the number of attachments,
+     the tool use of the previous turn, and the levels. The code removes the attachment tags,
+     so a local path does not go to the decision model (`:17-21`).
+   - Limits: 1,500 ms (`:7`). The top probability must be 0.8 or more
+     (`:8`, `:56`). An error, a timeout or a level that the model does not
+     offer gives no level. The turn then sends no level, as before (`:56-60`,
+     `:69`).
+   - The call at `server/index.ts:7679` gives no abort signal. After the
+     answer, the server checks the claim again, and a Stop gives
+     `DirectTurnSetupCancelled("turn stopped during effort selection")`. So
+     a Stop can wait up to 1.5 s before the setup ends.
+   - The chosen level goes to `resumePlan` (`server/index.ts:7697`). The
+     server builds a Codex thread again, and does not resume it, when the
+     thread holds a level and the turn has none
+     (`server/resume-plan.ts:28-31`). The settings text says "on Claude a
+     new level restarts its session" (`src/locales/en.json:4444`).
+   - Two moves change no behaviour. `checkedDirectRoute` now gives the 409
+     for a level or a variant that the engine does not offer
+     (`server/turn-route.ts:136-145`, called at `server/index.ts:7539`).
+     `spokenTurn` keeps the spoken words out of the log line
+     (`server/turn-log.ts:14-17`, called at `server/index.ts:7522`).
+   - Problems of section 5:
+     - "A turn or a wait that does not end": the wait has a limit of 1.5 s.
+     - "One slow or stuck part blocks all the others": a reply can start
+       1.5 s later.
+     - "Engine sign-in and CLI changes": a new level for each message can
+       restart a warm session.
+     - "A secret or an access right in the wrong place": the text of the
+       person goes to the decision model, but the local paths do not.
+   - Sections that it changes: 3.3 and 3.4.
+
+3. **The clock line goes to the end of a Codex message.** Commit
+   `c5be420bb`.
+   - `withTrailingTurnClock` moves a leading clock line to the end of the
+     text (`server/turn-clock.ts:50-59`). The Codex driver uses it for the
+     text of `turn/start` (`server/drivers/codex.ts:1329`). Other engines
+     keep the clock first (`server/turn-clock.ts:45-48`).
+   - The comment says that Codex names a ChatGPT-account session from the
+     first line of its first user message (`server/turn-clock.ts:50-52`).
+   - Problem of section 5: "Engine sign-in and CLI changes" (a rule of the
+     vendor sets the order).
+   - Section that it changes: 3.3.
+
+4. **The end of a turn feeds the automatic title of the thread.** Commits
+   `0897f8978` and `e09ce784a`. The title rules belong to `threads.md`.
+   - The text fold gives the first reply text of the turn to the title
+     module (`server/index.ts:6337`, `server/host/thread-titles.ts:76-80`).
+   - At `turn.completed`, the fold gives the outcome. A success is
+     `event.ok` and not stopped (`server/index.ts:6637`). A failed or
+     stopped turn gives no reply to the title (`thread-titles.ts:34`).
+   - The end of a room operation also ends the title wait
+     (`server/index.ts:4108`).
+   - The pending title attempts are a map in memory
+     (`thread-titles.ts:17-23`). A restart loses them. A first title also
+     starts after 30 s with no turn end (`:4`, `:64`).
+   - Problems of section 5:
+     - "The same work done two times or lost": a failed turn no longer
+       gives a title.
+     - "State lost at a restart or a crash": the pending titles.
+     - "A turn or a wait that does not end": the title wait has a limit of
+       30 s.
+   - Sections that it changes: 3.6 and 4.3.
+
+5. **A working thread can hide in a long thread list of the sidebar.**
+   Commits `1445045b3`, `ed672494b`, `22100ed51` and `ff74968b8`. The list
+   belongs to `threads.md` and `sidebar-and-departments.md`.
+   - When a bot has more than 10 threads in no folder, the list shows 10
+     rows and a button "Show N more"
+     (`src/components/SidebarThreadRow.tsx:134-164`,
+     `src/components/Sidebar.tsx:519-521`, `:627`).
+   - The 10 rows put the open thread first, then the pinned threads, then
+     the other threads in list order (`SidebarThreadRow.tsx:146-149`). The
+     sort does not look at a working row. So a working row after the 10th
+     place is behind "Show N more".
+   - Problem of section 5: "A feature added then removed or reversed": the
+     rule "a working row always shows" now has an exception.
+   - Section that it changes: 5.1.
+
+6. **A tagged teammate answers in the chat under its own name.** Commits
+   `8f69903bb` and `b1dff201a`. The main facts belong to `chat-ui.md`,
+   `mentions.md` and `bot-coordination.md`.
+   - For this file: the prompt part "Mentions" gets one more line
+     (`server/index.ts:8270`). The turn must not be a delegated turn
+     (`commsDepth === 0`), and it must not be in a room. The line tells the
+     bot that the answer shows in the chat, so the bot must not repeat it
+     (`server/tagged-answer.ts:25`).
+   - Problem of section 5: "The same work done two times or lost". Only a
+     prompt line stops a second copy of the answer.
+   - Section that it changes: 3.3.
+
+7. **Lengths of files.** Section 2 shows the length at `54a74441f` beside
+   the old length of each file that this range changed. Some of those
+   files changed also between `3aec210` and `fa1a92378`.
+
+The batch 16 note said that "the new sweep" can remove the room speaker of
+section 9. The code at `54a74441f` does not agree. Section 9 gives the
+reason.
+
+Other commits of this range change a file that section 2 lists, but no
+statement of this file:
+
+- `a68ebe741` adds Thai words for a final action and for a secret field to
+  `server/saved-steps/screen-words.ts`. The rule of section 3.7 stays.
+- `26032f807` takes one help line out of the busy model menu
+  (`src/components/ModelPickerBusyMenu.tsx`, 19 lines). The text of
+  section 5.3 stays.
+- `26032f807` and `580ed23e2` give a new thread the model of the last pick
+  (`server/routes/tasks.ts:221-225`). This is a fact for `threads.md`.
+- `d32b70fb6` and `2f8dffd9b` change `SidebarThreadRow.tsx` (previews, a
+  shared clock). The order of section 5.1 stays, at
+  `SidebarThreadRow.tsx:230-245`.
+
 ## 2. Files read completely
 
 Eight subagents read the files in groups, one subagent for each group. I
@@ -94,7 +284,7 @@ listed in section 9.
 | `server/direct-send.ts` | 31 |
 | `server/live-turns.ts` | 30 |
 | `server/internal-turns.ts` | 15 |
-| `server/turn-route.ts` | 131 |
+| `server/turn-route.ts` | 131 (145 at `54a74441f`) |
 | `server/turn-route.test.ts` | 228 |
 | `server/turn-settings.ts` | 141 |
 | `server/turn-settings.test.ts` | 103 |
@@ -132,7 +322,7 @@ listed in section 9.
 | `server/saved-steps/resolve.ts` | 159 |
 | `server/saved-steps/rules.ts` | 320 |
 | `server/saved-steps/saved-steps.ts` | 139 |
-| `server/saved-steps/screen-words.ts` | 129 |
+| `server/saved-steps/screen-words.ts` | 129 (133 at `54a74441f`) |
 | `server/saved-steps/store.ts` | 106 |
 | `server/saved-steps/dispatch.test.ts` | 827 |
 | `server/saved-steps/saved-steps.test.ts` | 459 |
@@ -155,12 +345,12 @@ listed in section 9.
 | `server/turn-outcome.test.ts` | 181 |
 | `server/turn-watchdog.ts` | 281 |
 | `server/turn-watchdog.test.ts` | 743 |
-| `server/turn-clock.ts` | 48 |
-| `server/turn-clock.test.ts` | 78 |
+| `server/turn-clock.ts` | 48 (59 at `54a74441f`) |
+| `server/turn-clock.test.ts` | 78 (96 at `54a74441f`) |
 | `server/turn-clock.e2e.test.ts` | 84 |
 | `server/turn-continuation.ts` | 88 |
 | `server/turn-continuation.test.ts` | 123 |
-| `server/turn-log.ts` | 17 |
+| `server/turn-log.ts` | 17 (22 at `54a74441f`) |
 | `server/turn-log.test.ts` | 19 |
 | `server/cancelled-turn.e2e.test.ts` | 134 |
 | `server/claude-turn-failures.e2e.test.ts` | 189 |
@@ -178,18 +368,18 @@ listed in section 9.
 | `server/task-record.ts` | 47 |
 | `server/store-forks.ts` | 64 |
 | `server/group-task-state.ts` | 61 |
-| `server/routes/tasks.ts` | 450 |
-| `server/tasks.test.ts` | 440 |
-| `server/independent-task-store.test.ts` | 674 |
+| `server/routes/tasks.ts` | 450 (464 at `54a74441f`) |
+| `server/tasks.test.ts` | 440 (444 at `54a74441f`) |
+| `server/independent-task-store.test.ts` | 674 (693 at `54a74441f`) |
 | `server/routes/fork-request.ts` | 6 |
 | `server/routes/bulk-delete.ts` | 14 |
-| `server/thread-title.ts` | 91 |
-| `server/thread-title-generate.ts` | 34 |
+| `server/thread-title.ts` | 91 (106 at `54a74441f`) |
+| `server/thread-title-generate.ts` | 34 (38 at `54a74441f`) |
 | `server/thread-presence.ts` | 61 |
 | `server/main-thread.ts` | 31 |
 | `server/registry-save.ts` | 76 |
-| `packages/phone-protocol/src/task-provenance.ts` | 33 |
-| `shared/wire.ts` | 1 |
+| `packages/phone-protocol/src/task-provenance.ts` | 33 (39 at `54a74441f`) |
+| `shared/wire.ts` | 1 (12 at `54a74441f`) |
 | `docs/verification/chat-turns.md` | 340 |
 | `docs/verification/chat-ui.md` | 359 |
 | `docs/runtime-contract.md` | 143 |
@@ -210,9 +400,9 @@ listed in section 9.
 | `server/member-turn.test.ts` | 33 |
 | `server/agents-turn.ts` | 100 |
 | `server/agents-turn.test.ts` | 140 |
-| `server/room-member-lock.ts` | 58 |
-| `server/room-member-lock.test.ts` | 67 |
-| `server/room-parallel-threads.e2e.test.ts` | 104 |
+| `server/room-member-lock.ts` | 58 (60 at `54a74441f`) |
+| `server/room-member-lock.test.ts` | 67 (56 at `54a74441f`) |
+| `server/room-parallel-threads.e2e.test.ts` | 104 (106 at `54a74441f`) |
 | `server/room-chat-wait.e2e.test.ts` | 246 |
 | `server/room-reply.ts` | 42 |
 | `server/host/room-transcript.ts` | 78 |
@@ -239,18 +429,18 @@ listed in section 9.
 
 | File | Lines |
 |---|---|
-| `src/components/TaskPicker.tsx` | 494 |
+| `src/components/TaskPicker.tsx` | 494 (493 at `54a74441f`) |
 | `src/components/TaskPicker.test.ts` | 125 |
 | `src/components/TaskPicker.visibility.test.ts` | 171 |
-| `src/components/SidebarThreadRow.tsx` | 420 |
-| `src/components/SidebarThreadRow.test.ts` | 760 |
+| `src/components/SidebarThreadRow.tsx` | 420 (507 at `54a74441f`) |
+| `src/components/SidebarThreadRow.test.ts` | 760 (870 at `54a74441f`) |
 | `src/components/SidebarActiveThreads.tsx` | 44 |
 | `src/components/ThreadConcurrencySettings.tsx` | 44 |
 | `src/components/ThreadConcurrencySettings.test.ts` | 34 |
-| `src/components/ModelPickerBusyMenu.tsx` | 25 |
+| `src/components/ModelPickerBusyMenu.tsx` | 25 (19 at `54a74441f`) |
 | `src/lib/stop-turn.ts` | 106 |
 | `src/lib/stop-turn.test.ts` | 93 |
-| `src/lib/turn-tail.ts` | 29 |
+| `src/lib/turn-tail.ts` | 29 (43 at `54a74441f`) |
 | `src/lib/turn-tail.test.ts` | 68 |
 | `src/state/new-task-once.ts` | 26 |
 | `src/state/new-task-once.test.ts` | 69 |
@@ -266,8 +456,8 @@ listed in section 9.
 
 ### Large files, read in ranges
 
-`server/index.ts` has 15,276 lines. The subagents read these ranges
-completely:
+`server/index.ts` has 15,276 lines (15,157 at `54a74441f`). The subagents
+read these ranges completely:
 
 - 815-835, 1476-1492, 1640-1660, 1820-1900, 2020-2049, 2160-2360
 - 3048-3062, 3466-3512, 3705-3716, 3780-3790, 4000-4010, 4048-4431
@@ -279,9 +469,9 @@ completely:
 
 Other ranges:
 
-- `server/store.ts` (2,265 lines): 25-335, 422-432, 505-562, 630-760,
+- `server/store.ts` (2,265 lines, 2,251 at `54a74441f`): 25-335, 422-432, 505-562, 630-760,
   832-862, 945-1200, 1600-1720, 1785-1852, 1974-2265.
-- `server/routes/bot-messages.ts` (872 lines): 170-374 and 795-872.
+- `server/routes/bot-messages.ts` (872 lines, 902 at `54a74441f`): 170-374 and 795-872.
 - `packages/phone-protocol/src/wire.ts` (1,000 lines): 69, 80-200, 300-312,
   390-433, 439-572, 605-650, 800-868.
 - `server/config.ts`: 40-70, 262-290, 575-595, 888-905.
@@ -292,7 +482,7 @@ Other ranges:
 - `server/drivers/chat-mcp-tools.ts`: 77, 85, 148-175, 255-330.
   `server/mcp-bridge.ts`: 220-245, 350-362, 455-490.
 - `packages/phone-protocol/src/place-view.ts`: 1-60.
-- `src/state/store.tsx` (3,285 lines): 165-305, 720-780, 1730-1750,
+- `src/state/store.tsx` (3,285 lines, 3,258 at `54a74441f`): 165-305, 720-780, 1730-1750,
   2030-2100, 2725-2745, 3135-3215.
 - `src/components/ChatView.tsx`: 820-830, 864-872, 1010-1035, 1126-1133.
   `src/components/Composer.tsx`: 405-460. `src/lib/live-events.ts`: 120-150.
@@ -420,6 +610,17 @@ The detached block prepares the turn (`server/index.ts:7681-8325`):
    "an adapter may emit the whole turn before it resolves" (`:8319`).
 7. A known usage limit or a sign-out throws before any send (`:8324-8325`).
 
+Changed in v0.1.190 (see the section "Changes up to `54a74441f`", points 2,
+3 and 6). Lines are at `54a74441f`:
+
+- After the compaction, the setup can wait up to 1.5 s for a decision model
+  that chooses the reasoning level. It checks the claim again after that
+  wait (`server/index.ts:7679`).
+- The Codex driver puts the clock line at the end of the text
+  (`server/drivers/codex.ts:1329`, `server/turn-clock.ts:50-59`).
+- The prompt part "Mentions" can tell the bot that the answer of a tagged
+  teammate shows in the chat (`server/index.ts:8270`).
+
 Then it calls the engine through five wrappers (`server/index.ts:8326-8355`).
 From the outside to the inside:
 
@@ -467,6 +668,10 @@ After a successful call (`server/index.ts:8356-8396`):
 5. The fallback stores the refused model in
    `DATA_DIR/refused-quick-models.json`. The router does not choose that
    model again, also after a restart (`:63-72`, `:177-187`).
+6. (changed in v0.1.190) A turn on the faster model gets no level from the
+   decision model (`server/index.ts:7679` at `54a74441f`). The 409 for a
+   level or a variant that the engine does not offer is now in
+   `checkedDirectRoute` (`server/turn-route.ts:136-145`).
 
 ### 3.5 When the engine call fails
 
@@ -511,6 +716,10 @@ Normal end (`server/index.ts:5018-5034` and `:6643-6838`):
    only if this generation is still current (`:6692-6713`).
 7. A separate subscriber drains the queue on each `turn.completed`
    (`:7033-7036`).
+8. (changed in v0.1.190) The text fold gives the first reply of the turn to
+   the automatic title. At the end, the fold gives the outcome: a success
+   is `event.ok` and not stopped (`server/index.ts:6337`, `:6637` at
+   `54a74441f`). See point 4 of the section "Changes up to `54a74441f`".
 
 Other ends:
 
@@ -631,10 +840,20 @@ renamed playlist cannot read other files (`:16-22`).
    member turn, one after another (`server/index.ts:10806-10844`).
 2. A bot that is busy in another conversation waits. A chip says "{bot} is
    finishing another conversation — will reply here when free". The wait
-   ends after 30 min (`server/index.ts:4176`).
+   ends after 30 min (`server/index.ts:4176`). (Changed in v0.1.190: a bot
+   that works in another room thread does not wait, up to its thread limit.
+   It still waits for its own busy 1:1 thread, for a turn in the same room
+   thread, and at its thread limit, `server/index.ts:4151-4153` at
+   `54a74441f`.)
 3. A member turn checks `bot.busy`. The comment says "One turn per bot
    across 1:1 and rooms" (`server/index.ts:9562`). So in a room, the unit of
-   busy is the bot.
+   busy is the bot. (Changed in v0.1.190: the check is now
+   `roomTurnBlocked` (`server/index.ts:9738` at `54a74441f`), and the
+   comment is gone. The unit of busy is the pair of the bot and the room
+   thread, with a room activity for each room thread
+   (`server/room-activities.ts:1`). A busy 1:1 thread still blocks all room
+   turns of the bot (`server/store.ts:1629-1632`). See point 1 of the
+   section "Changes up to `54a74441f`".)
 4. The text that opens a member turn is the last 30 stored messages of the
    room plus a tail that the server writes (`server/host/room-transcript.ts:35-75`,
    `server/index.ts:10004-10005`). Earlier replies of bots are quoted.
@@ -695,7 +914,9 @@ All of these are lost on a restart:
 | Retired turn identifiers | at most 4,096 | `turn-dispatch-guard.ts:23-43` |
 | The watchdog | thread | `server/turn-watchdog.ts:122` |
 | `TurnStops` | thread, one entry | `server/turn-outcome.ts:23-57` |
-| `groupSpeakers`, `roomMemberLock` | thread, bot | `server/index.ts:3472-3478` |
+| `groupSpeakers`, `roomMemberLock` | thread, bot. (Changed in v0.1.190: `roomMemberLock` keeps a set of room threads for each bot, `server/room-member-lock.ts:7`) | `server/index.ts:3472-3478` |
+| `RoomActivities` (new in v0.1.190) | bot, room thread | `server/room-activities.ts:6-43`, `server/store.ts:1591-1598` |
+| The pending automatic titles (new in v0.1.190) | thread | `server/host/thread-titles.ts:17-23` |
 
 ### 4.4 The claim (`server/index.ts:1824-1829`)
 
@@ -728,7 +949,12 @@ is not the live turn, the server answers
   for a working thread, "Working · {timer}" in the panel. The rows are in
   this order: waiting on you, working, waiting on a teammate, queued,
   unread, active, idle (`:198-213`). A working row always shows, also past
-  the limit of 6 rows (`:99-100`).
+  the limit of 6 rows (`:99-100`). (Changed in v0.1.190: a bot with more
+  than 10 threads in no folder shows 10 of them and "Show N more". A
+  working row after the 10th place is behind that button
+  (`src/components/SidebarThreadRow.tsx:134-164` at `54a74441f`). The
+  attention order is at `:230-245`, and the "always shows" rule at
+  `:103-104`.)
 - While a thread works, these actions are off: Archive, Snooze, Refresh
   permissions and Delete (`:404-415`). Bulk select refuses a running row
   with "Running threads cannot be selected".
@@ -779,7 +1005,7 @@ with the title "Wait for the current turn to finish" (`:116`).
 | `server/person-stop.e2e.test.ts` | Stop gives one quiet row and no failure row. The queued message runs next. A second Stop gives `already-stopped` (`:63-84`) |
 | `server/cancelled-turn.e2e.test.ts` | An abort that nobody asked for gives one failure row and keeps the text that came before it (`:85-98`) |
 | `server/tasks.test.ts`, `server/independent-task-store.test.ts` | Engine sessions of two tasks stay apart (`tasks.test.ts:61`). `busy`, `activity` and `turnStartedAt` are never saved (`independent-task-store.test.ts:322`). A patch cannot set `busy` (`:295`) |
-| `server/room-parallel-threads.e2e.test.ts` | One bot in three room threads answers in one thread at a time. Two bots in two threads run side by side (`:46-96`) |
+| `server/room-parallel-threads.e2e.test.ts` | One bot in three room threads answers in one thread at a time. Two bots in two threads run side by side (`:46-96`). (Changed in v0.1.190: the test now runs one bot in several room threads at once, and stops one thread alone, `:12` at `54a74441f`) |
 | `server/room-turn-timeout.test.ts` | The limit measures time with no progress, and stops while a person decides (`:42`, `:112`) |
 | `src/lib/stop-turn.test.ts` | A second press within 999 ms sends nothing (`:37`). Each thread has its own Stop (`:75`) |
 | `server/saved-steps/dispatch.test.ts` | A replay emits the events in this order: `turn.started`, the steps, the reply, `turn.completed` (`:223`). A failed step falls back to the engine under the same turn identifier (`:369`) |
@@ -894,7 +1120,12 @@ Where we differ:
    for a chat and the bot for a room turn, with a lock per bot to fill the
    gap (`server/index.ts:9562`, `server/room-member-lock.ts:1`). If we
    choose the thread now, step 14 must not add a second unit. Reason: less
-   code.
+   code. (Changed in v0.1.190: the reference moved toward this point. The
+   unit of a room turn is now the bot and the room thread
+   (`server/room-member-lock.ts:2`, `:7` at `54a74441f`). It still has two
+   rules: the room limit counts only the other room threads, and one busy
+   1:1 thread blocks all room turns (`server/index.ts:4151-4153`). The point
+   stands.)
 8. **A Stop with no turn identifier is not accepted.** In the reference a
    Stop that names no turn stops whatever runs, "as older clients expect"
    (`server/person-stops.ts:51-55`). After a reload this can stop a queued
@@ -961,22 +1192,47 @@ Not verified:
   turn on the thread (`server/index.ts:10144`). A late event of an earlier
   turn may end the new turn. Not tested.
 - The release after a room timeout tries again each 1 s with no limit while
-  `goalTurns.hasUnboundDiscarded` is true (`server/index.ts:10287-10290`).
-  If that never changes, the room keeps its speaker. At `fa1a92378` a sweep
-  drops a speaker when 10 s have passed since it started and its thread has no
-  engine process, no live or settling turn, no queued work and no busy bot
-  (`server/host/room-speaker.ts:9-10`, `:27-38`, commit `b239a0fc6`). The
-  sweep does not read `hasUnboundDiscarded`, so it can remove this speaker
-  (changed after v0.1.187; inferred from the code, not tested).
+  `goalTurns.hasUnboundDiscarded` is true (`server/index.ts:10287-10290`, and
+  `:10247-10250` at `54a74441f`). If that never changes, the room keeps its
+  speaker. (Checked again at `54a74441f`, an inference from the code with no
+  test.) A sweep of stale speakers exists now
+  (`server/host/room-speaker.ts:27-37`, from `b239a0fc6`, a commit of the
+  catch-up range that this file read only for this point). It runs each
+  15 s and on each drain of the queue (`server/index.ts:14966`, `:7026`).
+  It does not remove this speaker:
+  1. The sweep keeps a speaker while its bot is busy
+     (`server/host/room-speaker.ts:30`). The check is for the whole bot
+     (`server/index.ts:3482`).
+  2. In the timeout path, the room activity of the thread stays `working`
+     until the release runs (`server/index.ts:10259-10262`). So the bot
+     stays busy, and the sweep keeps the speaker.
+  3. Since `8c0b3a33d` (v0.1.190), a stale speaker in one room thread also
+     stays while the same bot works in another room thread or in a 1:1
+     thread (`server/store.ts:1625`).
 - `server/independent-threads-api.test.ts`, `server/parallel-threads.e2e.test.ts`,
   `server/surface.test.ts`, and the test files of `server/saved-steps/`
   other than the three in section 2.
 - `docs/plans/2026-09-09-independent-threads.md`. The header of
   `docs/plans/2026-09-02-bot-concurrency.md:6-9` (checked) says that this
   file replaces the decision for direct conversations. Room turns still use
-  one lane for each bot. Decision D8 of our project cites the older plan.
+  one lane for each bot. (Changed in v0.1.190: one bot runs room turns in
+  several room threads at once, within its thread limit. See point 1 of the
+  section "Changes up to `54a74441f`".) Decision D8 of our project cites
+  the older plan.
 - Where the server computes `queued` and `waitingForTeammates` for the
   window, and which frame carries them.
 - Credit for `NOTICE` if we port them: `server/room-reply.ts:1-3` and
   `server/room-holds.ts:1-4` say that they follow the desktop group chat of
   Hermes Agent (MIT).
+
+Not verified for the range `fa1a92378..54a74441f`:
+
+- That a new level restarts a Claude session. Only the settings text says
+  it (`src/locales/en.json:4444`). The Claude driver was not read.
+- Whether the job `turnEffort` can use the included relay of a Cloud. The
+  account choice depends on `relaySeam` (`server/decider/index.ts:58-63`),
+  which was not read.
+- The follow-up `7344b99cd` (the switch in Settings) was read only through
+  the report of the reader, not by a full diff.
+- The end-to-end test `server/turn-effort.e2e.test.ts` was read only in
+  part.

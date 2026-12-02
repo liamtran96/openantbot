@@ -40,6 +40,11 @@ for the changes that the section "Changes up to `fa1a92378` (after
 v0.1.187)" names. That section gives its line numbers at `fa1a92378`. One
 reader read the three commits of this feature and their net diff.
 
+**Updated on 2026-12-01 to commit `54a74441f`** (the tag of v0.1.190). This
+file is correct at `54a74441f` for the changes that the section "Changes up
+to `54a74441f` (v0.1.190)" names. That section gives its line numbers at
+`54a74441f`. Two readers read the commits of the range and their net diff.
+
 In names from the reference project, `<product>` replaces the product name:
 the partial file prefix `.<product>-upload-` and the response headers
 `x-<product>-kept-original`, `x-<product>-media` and `x-<product>-folder`.
@@ -130,7 +135,8 @@ The main facts:
    adds the chat line at once, during the turn
    (`server/index.ts:13041-13047`).
 2. A turn can attach 10 files. An image can be 10 MB, any other file
-   100 MB (`server/index.ts:1603`, `server/bot-attachment.ts:180-184`).
+   100 MB (`server/index.ts:1603`, `server/bot-attachment.ts:180-184`;
+   `:195-199` at `54a74441f`).
 3. The store holds 512 MB. It never removes a file to make room. A full
    store gives 507 (`server/attachments.ts:25-37`).
 4. The start-up sweep never removes a stored file. A file that no message
@@ -296,8 +302,10 @@ Each name that the store makes passes the name gate:
 
 The synchronous readers do not have the fix of `587c4beb6`. Each of their
 reads is one `readSync`, and a short read is "truncated"
-(`server/zip-archive.ts:144`, `:147`, `:171`, `:174`, `:178`). The text
-reader also reads with one `readSync`, and a short read gives a short text
+(`server/zip-archive.ts:144`, `:147`, `:171`, `:174`, `:178`). In v0.1.190
+the ZIP readers got the fix (`fillBufferSync`, `server/zip-archive.ts:39-49`
+at `54a74441f`) (changed in v0.1.190, see the section "Changes up to
+`54a74441f`"). The text reader also reads with one `readSync`, and a short read gives a short text
 with no `truncated` flag (`server/attachment-contents.ts:40-45`). A
 `readSync` on a local file is not known to return short often. The
 verification page of `587c4beb6` says the same: "not a measurement of how
@@ -306,6 +314,118 @@ frequently a particular local or network filesystem returns short reads"
 
 The other commits from `238f2c67e` to `fa1a92378` do not change this
 feature. Some of them change `server/index.ts` and move its cited lines.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`. The commit
+`54a74441f` (2026-12-01) is the tag of the release v0.1.190. Each line
+number in this section is at `54a74441f`. The section describes the net
+change of the range (`git diff fa1a92378 54a74441f`).
+
+The release note of v0.1.190 has these lines for this feature:
+
+- "**OpenAI-compatible bots:** npx and uvx MCP servers that start slowly
+  work, uploaded ZIPs and text files can be read, and background jobs use
+  the bot's own model." The ZIP part is commit `cfe0dc167`. The text part
+  is not in this range.
+- "**Bots can save drafts** in your Drafts folder, and attach files from
+  their working folder to emails and drafts."
+- "**Choose a playback speed** (0.75× to 2×) for Read aloud, spoken
+  replies, voice notes and Take turns."
+
+The changes:
+
+1. **The synchronous ZIP readers now fill each buffer.** A new function
+   `fillBufferSync` calls `readSync` until the buffer is full. It gives
+   false only when a read returns 0 bytes, which is a real end of file
+   (`server/zip-archive.ts:39-49`). It is the twin of the async
+   `fillBuffer` (`:29-37`). `listZipSync` uses it for the end record and
+   the central directory (`:156`, `:159`). `readZipMemberSync` uses it for
+   the local header, the member name and the member data (`:183`, `:186`,
+   `:190`). The error texts did not change.
+   - A test makes each `readSync` stop after 3 bytes. The list and the
+     member read still work. A member whose declared size the file does not
+     hold is still refused (`server/zip-short-reads-sync.test.ts:40-61`).
+   - The text reader of the contents envelope did not change. It still
+     reads with one `readSync`, and a short read gives a short text with no
+     `truncated` flag (`server/attachment-contents.ts:39-45`).
+   - Commit `cfe0dc167`. Problems of section 5: none of the list. It fixes
+     a false "truncated" on a short read, for the ZIP part only.
+2. **A bot can send its own file by email.** The path rule of
+   `saveBotAttachment` moved into a private function `openBotFile`
+   (`server/bot-attachment.ts:168-177`). The rule is the same: the roots
+   (the VM workspace first), the files saved this turn, the inbox and the
+   files of this conversation. A new function `readBotFile` uses the same
+   rule and reads the whole file into a `Buffer` (`:179-187`). The email
+   tools `EMAIL_SEND_MESSAGE` and `EMAIL_SAVE_DRAFT` call it
+   (`server/index.ts:12949`, `server/email/host.ts:102-117`).
+   - The open has the store limit of 100 MB for each file
+     (`server/bot-attachment.ts:117`). The email code adds the sizes after
+     each read, and it refuses more than 25 MB together
+     (`server/email/host.ts:111-113`, `server/email/client.ts:416-417`).
+     So one file of up to 100 MB is in memory before that check.
+   - `readBotFile` has no check of the type. `saveBotAttachment` keeps its
+     checks: the MIME from the name, 10 MB for an image, 415 for an
+     unknown type, 100 MB for a file (`server/bot-attachment.ts:189-199`).
+   - Commit `d265ee46c`. Problems of section 5: none is fixed. It adds a
+     small case of "Memory and the number of processes": a file is read
+     whole before the total check.
+3. **The bot learns when the hand-off record could not be saved.** `save()`
+   of the hand-off ledger now returns whether the atomic write of
+   `<data>/handoff-files.json` worked (`server/host/handoff-files.ts:140-155`).
+   The send path keeps the result (`:442`). When it is false, the tool
+   answer adds: "The record of these files could not be saved, so their
+   inbox notice may not appear after a restart and the day's limit may not
+   remember them." (`:448`). The files still go, and nothing goes back.
+   - The other callers of `save()` still ignore the result: a returned file
+     (`attached`, `:248`), the receive and the clean-up paths (`:232`,
+     `:257`, `:347`, `:356`, `:468`). There a failed save is only logged
+     (`:150-153`).
+   - Test: a folder in place of the ledger makes the rename fail. The
+     answer has "Passed report.pdf to @Ben" and "could not be saved"
+     (`server/host/handoff-files.test.ts:625-646`).
+   - Commit `1660e8d5c`. Problems of section 5: "State lost at a restart or
+     a crash". The reference now tells the bot about the risk. It does not
+     retry and does not undo the send.
+4. **`/new` and the files of the draft.** `/new` opens a new conversation
+   from a started bot thread.
+   - A bare `/new` clears the text and the files of the draft
+     (`src/components/use-composer-thread-command.tsx:58-63`,
+     `src/components/Composer.tsx:313`). It sends no
+     `DELETE /api/attachments/<name>`, as `/archive` and `/delete` do not.
+   - `/new <text>` goes through the normal send. The files of the draft go
+     with the text to the new conversation as `<attached-file …/>` lines
+     (`Composer.tsx:582`, `:595`, `:599`).
+   - When the first message of a new conversation fails, its text and
+     files go back to the draft of the conversation that the server made,
+     not to the closed blank chat (`src/lib/drafts.ts:424-441`,
+     `src/state/new-chat.ts:112-114`).
+   - Commits `e7d05507d`, `b59f722bc`, `646196e21`, `c4d55f773`.
+     [`chat-ui.md`](chat-ui.md) records the command. Problems of section 5:
+     "The same work done or delivered two times, or lost". A failed first
+     message no longer goes to a blank chat that is closed.
+5. **A voice note plays at the speed of its bot.** `VoiceNoteBubble` takes
+   a `playbackRate` and sets it on the `<audio>` element, with
+   `preservesPitch` (`src/components/VoiceNoteBubble.tsx:28`, `:32`,
+   `:49`). In a room, the rate is the rate of the bot that speaks, else the
+   rate of the app, else 1 (`src/components/RoomTextMessage.tsx:220`).
+   - Commit `133797902`. Problems of section 5: none.
+6. **Line moves.**
+   - `server/bot-attachment.ts` has 299 lines. Each line from 168 on is
+     15 lines lower than at `fa1a92378`. For example, `deliveredCopy` is at
+     `:223` and `attachForTurn` at `:272`.
+   - `server/zip-archive.ts` has 291 lines. Each line from 39 on is 12
+     lines lower. For example, `readZipDirectory` is at `:122-149`.
+   - `server/host/handoff-files.ts` has 479 lines. Lines from 142 on are 2
+     lines lower, and lines from 442 on are 5 lines lower.
+   - `src/components/ChatMarkdown.tsx`: the delivered copy of a link is at
+     `:720-728` (6 lines lower).
+   - `server/routes/threads.ts`: lines from 150 on are 15 lines lower. The
+     XMind upload is at `:480-481`.
+   - `src/components/use-composer-thread-command.tsx`: `/context` and
+     `/compact` are at `:65-80`.
+
+Older text that this range changed is marked "(changed in v0.1.190)".
 
 ## 2. Files read completely
 
@@ -549,8 +669,9 @@ The edge cases:
   returns (`server/bot-attachment.ts:276-277`). If `attached` throws, the
   `finally` block removes the stored file, and the chat line stays with a
   missing file. `attached` only logs its own save errors
-  (`server/host/handoff-files.ts:148-150`), so this path is not likely. It
-  was not tested.
+  (`server/host/handoff-files.ts:148-150`; `:248`, `:150-153` at
+  `54a74441f`, where `save()` now returns a result that `attached`
+  ignores), so this path is not likely. It was not tested.
 - **The label of an image** in the answer is the `name`, or the last part of
   the path split on `/` or `\` (`server/index.ts:13056-13059`).
 - **A VPS desktop gets no guest mapping.** Only a Local VM is a "vm" here
@@ -565,7 +686,10 @@ The edge cases:
 ### 3.2 Where `attach_file` looks for the file
 
 `saveBotAttachment` (`server/bot-attachment.ts:168-203`) and `openSource`
-(`:111-127`) try the places in this order:
+(`:111-127`) try the places in this order. At `54a74441f` the path rule is
+in `openBotFile` (`:168-177`), and `saveBotAttachment` is at `:189-218`.
+`readBotFile` (`:179-187`) uses the same rule for an email attachment
+(changed in v0.1.190):
 
 1. **A guest path.** `/home/cua/workspace/...` or a `file://` URL of it maps
    to the host folder of the Local VM. The function refuses a relative path,
@@ -606,12 +730,12 @@ The checks of `openMessageFile` (`server/message-file.ts:384-453`):
 Then `saveBotAttachment`:
 
 1. The MIME comes from the file name, not from the bytes
-   (`server/bot-attachment.ts:177`).
+   (`server/bot-attachment.ts:177`; `:192` at `54a74441f`).
 2. The display name keeps only the last part of the requested name. `\`
    becomes `/` first: "Directory parts are dropped, never trusted."
    (`:53-58`).
 3. Image over 10 MB: 413. Unknown type: 415. Other file over 100 MB: 413
-   (`:180-184`).
+   (`:180-184`; `:195-199` at `54a74441f`).
 4. An image is read whole into memory and saved with `saveImage`. Another
    file streams into `saveFile` (`:190-197`).
 5. The attachment record is `{kind: "image" | "file", path, mime, name,
@@ -630,7 +754,7 @@ Then `saveBotAttachment`:
   `supportsWorkspaceFiles(driverKind)` on the coordinated path
   (`server/index.ts:1804`, `:8139`, `:9608`).
 - A VM turn never gets it: "A VM turn's tools never wrote to the host"
-  (`server/bot-attachment.ts:174`).
+  (`server/bot-attachment.ts:174`; `:175` at `54a74441f`).
 - `openFileSavedSince` (`server/message-file.ts:455-488`):
   1. The path must be absolute and not UNC.
   2. Any part of the realpath that starts with `.`, or a path inside the
@@ -760,7 +884,11 @@ A bot passes files to a teammate with `coordinate_bots` and `files` (at most
    fails (`undo`). A withheld result withholds the files.
 4. **State.** `<data>/handoff-files.json`, written atomically with mode
    `0600`. Batches older than 30 days, or after 2,000, go with their inbox
-   copies (`:119-151`). A failed save is only logged (`:148-150`).
+   copies (`:119-151`). A failed save is only logged (`:148-150`). Since
+   v0.1.190 the send of `coordinate_bots` tells the bot when the save
+   failed, and the files still go. The other paths only log it
+   (`server/host/handoff-files.ts:140-155`, `:442`, `:448` at
+   `54a74441f`) (changed in v0.1.190).
 5. **Delete.** When a thread or a bot goes, its inbox copies go. The stored
    files stay (`:450-469`).
 
@@ -1262,7 +1390,11 @@ id, shows an inert chip "unavailable" (`src/components/AttachmentPreview.tsx:896
    there.
 3. **Voice notes** (`src/components/VoiceNoteBubble.tsx`): play directly from
    `/api/attachments/<name>` for mp3 or wav. No playback during a Live
-   call. A seek slider. The transcript is behind a toggle.
+   call. A seek slider. The transcript is behind a toggle. Since v0.1.190
+   a voice note plays at the speed of its bot, else of the app, with the
+   pitch kept (`VoiceNoteBubble.tsx:28`, `:49`,
+   `src/components/RoomTextMessage.tsx:220` at `54a74441f`) (changed in
+   v0.1.190).
 
 ### 5.4 Images and the lightbox
 
@@ -1391,7 +1523,7 @@ id, shows an inert chip "unavailable" (`src/components/AttachmentPreview.tsx:896
 - A link whose file name equals the name of exactly one file that the bot
   attached points to that copy. The match is by name only, not by folder
   (`src/components/AttachmentGallery.tsx:100-123`,
-  `src/components/ChatMarkdown.tsx:714-722`).
+  `src/components/ChatMarkdown.tsx:714-722`; `:720-728` at `54a74441f`).
 - New at `e1cc6a290` (in the tag): in a conversation with a bot of a
   personal Cloud shown on this computer, a local link offers no "Show in
   folder" and no reveal menu (`01142da97`;
@@ -1471,7 +1603,10 @@ file. It does not read it.
   files. `/compact` and `/context` clear only the text, so the files of the
   draft stay. `/archive` and `/delete` also clear the files of the draft
   (changed in v0.1.187, `e975031fd`; `src/components/Composer.tsx:312-313`,
-  `:581-582` at `238f2c67e`).
+  `:581-582` at `238f2c67e`). A bare `/new` also clears the files of the
+  draft. `/new <text>` sends them with the text to the new conversation
+  (changed in v0.1.190, `src/components/use-composer-thread-command.tsx:58-63`,
+  `src/components/Composer.tsx:313`, `:595` at `54a74441f`).
 - **The notice** lists image limits first, then unsupported files, then
   failures (`src/lib/attach-notice.ts:18-37`). It says "Choose a supported
   image, document, or audio file", but the composer also takes video,
@@ -1749,7 +1884,24 @@ Not verified in the update to `fa1a92378`:
 - How often `readSync` returns short on a local or network file system.
   The synchronous readers do not loop (`server/zip-archive.ts:144`,
   `:147`, `:171`, `:174`, `:178`; `server/attachment-contents.ts:40`).
+  At `54a74441f` the ZIP readers loop. The text reader still does not
+  (`server/attachment-contents.ts:40`) (changed in v0.1.190).
 - What a model does with the envelope. No test runs a model.
 - `server/xmind.ts` was not read. Only its call from `POST /api/files`
   (`server/routes/threads.ts:465-466`) and the e2e test were read.
 - The test suites of the reference were not run.
+
+Not verified in the update to `54a74441f`:
+
+- What the email code does with the MIME of `readBotFile` for a type that
+  `attach_file` refuses. Only `server/email/host.ts:102-117` and
+  `server/email/client.ts:414-435` were read.
+- If the email tools can send a file of another conversation of the same
+  bot. The rule is the one of `attach_file`, and the caller passes the
+  thread of the turn (`server/index.ts:12949`).
+- Why the text reader of the contents envelope did not get the loop of
+  `cfe0dc167` (`server/attachment-contents.ts:40`).
+- The cited lines of the older sections of `server/bot-attachment.ts` and
+  `server/host/handoff-files.ts` were read at `96ff84455` or
+  `e1cc6a290`. Only the lines that this section names were checked at
+  `54a74441f`.

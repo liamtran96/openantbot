@@ -9,6 +9,11 @@ this file.
 
 - **Steps:** 5, 7, 8, later.
 - **State:** all open.
+- **Updated on 2026-12-02 to reference commit `54a74441f`** (v0.1.190).
+  New proposals: P1114 to P1123, at the end of this file. P122, P124 and
+  P125 have new facts. P1114 and P1115 go to step 14, P1116 and P1118 to step 7,
+  and P1119 to step 11. P1117, P1120, P1121, P1122 and P1123 go to later window
+  steps.
 - **The main finding:** the reference sends each `content.delta` to the
   window with no masking. The window masks the text only when it draws it
   (`server/harness/public-reply.ts:1-3`, `src/state/live-reply.ts:183-185`).
@@ -136,3 +141,272 @@ this file.
   - Source: `src/components/Composer.tsx:451-470`,
     `server/request-auth.ts:54`, `:374-375`, `:422-423`,
     `src/state/store.tsx:568`, `:2292-2298`, `server/steer-queue.ts:20-48`.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research of this update is the section "Changes up to `54a74441f`
+(v0.1.190)" of [`chat-ui.md`](../research/features/chat-ui.md). The labels
+P1114 to P1123 are temporary. The main session gives the P-numbers. Line
+numbers are at `54a74441f`. All paths are in the reference project, except a
+path that starts with `crates/` or `docs/`.
+
+### P1114. A tagged teammate's answer is a stored row with a typed author (step 14, with P327)
+
+- Kind: a choice. Better than the reference.
+- Step: step 14 ([`README.md`](README.md)), with the mentions proposals of
+  [`mentions.md`](mentions.md) and the hand-offs of
+  [`bot-coordination.md`](bot-coordination.md).
+- What the reference does now (`8f69903bb`, `b1dff201a`, `4a86e7375`):
+  - The person tags a teammate in the 1:1 chat of a bot. The bot asks the
+    teammate with a consult hand-off. When it completes, the server writes
+    a text row with `from` set to the teammate
+    (`server/tagged-answer.ts:11-22`, `server/index.ts:3911-3932`).
+  - The server writes this row only for a completed consult outside a
+    room, not nested, from a tagged teammate. Else the old folded activity
+    row stays (`server/tagged-answer.ts:18-19`).
+  - The window shows the name of the teammate above the row
+    (`src/components/RoomClusterLabel.tsx:70-74`).
+- **Problem in the reference:** only a prompt line asks the bot of the chat
+  not to repeat the answer (`server/tagged-answer.ts:24-25`). A bot that
+  ignores the line repeats the answer. This is "The same work done two
+  times" of section 5 of [`changelog.md`](../research/changelog.md).
+- **Problem in the reference:** the author of a row is an optional `from`
+  field. A row with no `from` is the bot of the chat
+  (`src/lib/turn-tail.ts:39`). A row that loses `from` shows as an answer of
+  the wrong bot. This is a judgment call.
+- Options:
+  - (a) Follow the reference: a prompt line and an optional `from`.
+  - (b) A message has `author: Author` (`Person`, `Bot(BotId)`). The runtime
+    writes the answer row and its event in one transaction when the
+    hand-off completes. The next turn of the bot of the chat gets a context
+    part that names the answer as "already in the chat". That part comes
+    from the stored row, not from model output (recommended).
+- Why (b): the type makes a wrong author impossible. The `AGENTS.md` rule
+  says that text that opens a delegated turn comes from stored data.
+- Test: a scenario with the fake driver and the in-memory store. The tagged
+  consult completes, the row has the author of the teammate, and a room
+  hand-off still writes the folded row.
+- Crates: `bot-protocol` (`Author`), `bot-core` (the row), `bot-desktop`
+  (the label).
+
+### P1115. Regenerate is only on the last answer of this bot (step 14, window)
+
+- Kind: a choice. Follows the reference.
+- Step: the window part of step 14, after P1114.
+- What the reference does now (`4a86e7375`, `ae4502ee3`):
+  `regenerateTarget` walks back from the end. It returns the last text row
+  of this bot. It skips a row of a teammate. After a skip, a line of the
+  person stops the walk with no target (`src/lib/turn-tail.ts:31-43`).
+- What we do: one pure function on the stored rows, with the typed author of
+  P1114. A unit test covers these cases: no teammate, a teammate answer last,
+  and a teammate answer that is the only answer to a request.
+- Crate: `bot-desktop` (`ui/src/`).
+
+### P1116. The chat view is in parts from the start (step 7, PR 7.5, and later window steps)
+
+- Kind: a choice. Better than the reference. A judgment call, near "Flaky
+  tests and a red main" of section 5 of
+  [`changelog.md`](../research/changelog.md).
+- Step: PR 7.5 and each later step that adds to the chat pane.
+- What the reference does now: a test caps
+  `src/components/ChatView.tsx` at 1,180 lines
+  (`scripts/testing/file-size-ratchet.test.ts:31`).
+- **Problem in the reference:** two feature commits put the file over the
+  cap (`8f69903bb`, `4a86e7375`). Three more commits moved code out to make
+  the test pass (`2bfef922c`, `101cb9e27`, `ae4502ee3`). One of them changed
+  a wrapper component back to a function, because the wrapper made React
+  mount each bubble again (`101cb9e27`).
+- What we do: `ChatPane.tsx` only puts the parts together. The rows, the
+  name label, the turn tail and the status line are separate files from
+  their first PR. A new part goes into a new file. We add no size test.
+- Why: the 200-line limit of a pull request already keeps each change small.
+  A split by part needs no later move.
+- Crate: `bot-desktop` (`ui/src/features/chat/`).
+
+### P1117. An unpaired `$$` fence shows as text (the step that renders math)
+
+- Kind: a choice. Follows the reference.
+- Step: the step that renders the Markdown of a bot (P697 of
+  [`look-and-design.md`](look-and-design.md)), when it adds math. Also P125
+  of this file.
+- What the reference does now (`741345468`): after its rewrites,
+  `normalizeMathDelimiters` counts the `$$` fences outside code. When the
+  count is odd, it escapes the last fence
+  (`src/components/ChatMarkdown.tsx:551-560`, `:566-571`).
+- Problem that the reference fixed: before, the math parser took the rest of
+  the message as one math block. A parse error then painted all of it red.
+- What we do: the same rule, and a test with an odd fence, a fence in code
+  and two closed blocks. A reply that streams shows an open fence as text
+  until its closing fence arrives. Our streaming test (P125) checks that
+  the text does not jump.
+- Crate: `bot-desktop` (`ui/src/`).
+
+### P1118. The core gives the service of a tool call as a field (step 7, with the live step)
+
+- Kind: a choice. Better than the reference.
+- Step: the PR that adds the live step of a tool call (P122 and the step
+  proposals of [`event-bus-fold.md`](event-bus-fold.md)).
+- What the reference does now (`0cc72e480`): the window finds the outside
+  service in an MCP tool name with `/^mcp__([^_]+)__(.+)$/`
+  (`src/lib/friendly-activity.ts:27`). Simple mode shows "Working in
+  {service}" (`friendly-activity.ts:99-100`).
+- **Problem in the reference:** the old pattern had a nested group. A long
+  name with no second `__` made the pattern try again and again on the draw
+  path, and the "Now" card stopped (commit `0cc72e480`). The fix changed one
+  pattern. The window still parses tool names each time it draws. This is
+  "One slow or stuck part blocks all the others" of section 5 of
+  [`changelog.md`](../research/changelog.md).
+- What we do: `bot-core` splits the tool name one time, when it makes the
+  step. The step carries `service: Option<String>`. The window parses no
+  tool name. The split uses `split_once("__")`, or the `regex` crate, which
+  runs in linear time.
+- Test: a unit test with a name of 100,000 characters that starts with
+  `mcp__`.
+- Crates: `bot-protocol` (the field), `bot-core` (the split).
+
+### P1119. `/new` starts a thread and its first message in one command (step 11)
+
+- Kind: a choice. Better than the reference.
+- Step: step 11 ([`README.md`](README.md)), with the thread proposals of
+  [`threads.md`](threads.md).
+- What the reference does now (`e7d05507d`, `b59f722bc`, `646196e21`,
+  `c4d55f773`):
+  - `/new` at the start of the text is the command. The text after it is
+    the first message (`src/lib/composer-commands.ts:50-59`).
+  - The `/` menu shows `/new` only in a started bot thread
+    (`src/components/use-composer-thread-command.tsx:11-13`).
+  - `/new <text>` opens the blank chat and sends the text there. The files
+    of the draft go with it (`src/components/Composer.tsx:595`, `:599`,
+    `:628-631`).
+  - When the first send fails, the window puts the text back in the draft
+    of the conversation that the send made (`src/lib/drafts.ts:424-454`).
+- **Problem in the reference:** the link from a send to its new
+  conversation is a map in the memory of the window (`src/lib/drafts.ts:424`).
+  A reload loses it, and a failure then goes back to the blank chat. A
+  successful send leaves its entry in the map
+  (`src/lib/drafts.ts:431-434`). This is "State lost at a restart or a
+  crash" of section 5 of [`changelog.md`](../research/changelog.md). Nobody
+  ran it.
+- Options:
+  - (a) Follow the reference.
+  - (b) One runtime command, `StartThread { bot_id, first_message,
+    send_id }`. It writes the thread, the message and their events in one
+    transaction. It returns the thread id, or a typed refusal. The window
+    keeps no map, and a failure goes to the draft of that thread
+    (recommended).
+- Why (b): the store knows the thread of each send, also after a restart.
+  The `send_id` makes a retry safe.
+- Crates: `bot-core` (the command), `bot-desktop` (the composer).
+
+### P1120. No hidden layout settings: the composer order and the usage ring (a later window step)
+
+- Kind: a choice. Better than the reference.
+- Step: the theme step after step 8 and the `app_settings` tool (with P692
+  of [`look-and-design.md`](look-and-design.md)).
+- What the reference does now (`556b87855`):
+  - `appearance.usageIndicator` is `"bars"` or `"ring"`, and
+    `appearance.composerOrder` is a list of the end buttons of the composer
+    (`packages/phone-protocol/src/app-settings-ids.ts:54-55`).
+  - The window keeps both in `localStorage`
+    (`src/lib/composer-layout.ts:11-12`).
+  - A bot changes the order. Settings has no row for it
+    (`server/app-settings/registry.ts:173-175`).
+  - The CSS `order` property moves the buttons on the screen. The DOM order
+    does not change (`src/styles.css:4020-4024`).
+- **Problem in the reference:** the Tab key and a screen reader follow the
+  DOM order, so they do not agree with what the person sees. This is a
+  judgment call.
+- **Problem in the reference:** the person cannot see or undo the order
+  without a bot. The preference is only in one browser profile, so a
+  change of a bot does not reach the other devices of the person. This is
+  "State lost at a restart or a crash" of section 5 of
+  [`changelog.md`](../research/changelog.md), for a new browser profile.
+- Options:
+  - (a) Do not build these two settings now (recommended until a person
+    asks for them).
+  - (b) Build them better: the core stores them with the other settings of
+    the person. The window renders the buttons in the stored order. Each one
+    has a row in Settings.
+- Crates: `bot-core` (the settings), `bot-desktop` (the composer).
+
+### P1121. One call at a time: the latest choice wins (the call step, no step yet)
+
+- Kind: a choice. Follows the reference.
+- Step: the step that adds voice calls. It has no step yet. Add it to "Gaps
+  that have no step" of [`README.md`](README.md) when the author accepts
+  it.
+- What the reference does now (`7de9e2640`): before a new call starts, the
+  window cancels each Live call start of another bot that still waits
+  (`src/components/CallView.tsx:200-205`).
+- Problem that the reference fixed: a slow call start of one bot opened a
+  call after the person started a call with another bot. This is "'Busy'
+  and races between bots" of section 5 of
+  [`changelog.md`](../research/changelog.md).
+- What we do: the window keeps one call slot. Each start gets a number, and
+  a start whose number is old does nothing when it ends.
+- Crate: `bot-desktop` (`ui/src/`).
+
+### P1122. The browser panel keeps the shape of the page (the browser step, no step yet)
+
+- Kind: a choice. Follows the reference.
+- Step: the step that adds the browser panel. It has no step yet.
+- What the reference does now (`b79d4e988`, `1b1df7079`):
+  - `fitBrowserPage` picks 9:16 below 560 px, 1:1 below 880 px, else 16:9,
+    and fits the largest such box (`src/components/browser/page-size.ts:3-8`).
+  - The notices are above the page, and the toolbar is below it
+    (`src/components/BrowserPanel.tsx:400-404`, `:445`).
+- What we do: the same rule as one pure function, with a unit test at
+  559, 560, 879 and 880 px. Not verified: that the remote page takes the
+  shape of the fitted box (see section 9 of the research file).
+- Crate: `bot-desktop` (`ui/src/`).
+
+### P1123. The person can close a warning, and it shows again when its text changes (the first window warning)
+
+- Kind: a choice. Follows the reference.
+- Step: the first window step that shows a warning in the composer or a
+  call.
+- What the reference does now (`ef1152cc3`): the warning that dictation is
+  off has a close button (`src/components/DismissWarning.tsx:7-13`). The
+  window keeps the text that the person closed. A note with new text shows
+  again (`src/components/CallView.tsx:852`).
+- What we do: one close button component. The window keeps the closed text,
+  not a flag, so a new problem always shows.
+- Crate: `bot-desktop` (`ui/src/`).
+
+### No proposal in this file
+
+- The WebSocket feed of a web browser (`087b3a950`,
+  `src/lib/live-events.ts:236-253`) belongs to
+  [`event-bus-fold.md`](event-bus-fold.md). Our window gets Tauri events
+  (D10), so it has no such choice.
+- The shared clock of the status line (`2f8dffd9b`) is P1125 of
+  [`look-and-design.md`](look-and-design.md).
+
+## New facts of v0.1.190 for older proposals
+
+- **P124 (steps 5 and 8).** The lines are now `server/store.ts:1812`,
+  `:1826-1836`, and `src/lib/usage.ts:127-131`. `formatTokens` now rounds
+  before it picks the unit, so 999,500 shows "1M", not "1000k"
+  (`src/lib/usage.ts:32-34`, `cfbd362e4`). Our format function rounds
+  first too, with a test at 999,499 and 999,500.
+- **P125 (step 7, PR 7.5).** A simple parse also needs the rule of P1117 for
+  an unpaired `$$` fence, when we add math.
+- **P122 (step 7, PR 7.5).** The quiet and silence parts of the status line
+  now read one shared clock that stops while the window is hidden
+  (`src/components/TurnPresence.tsx:63-73`). See P1125 of
+  [`look-and-design.md`](look-and-design.md). No other part of P122
+  changes.
+- No older proposal of this file is wrong after v0.1.190.
+
+## The problems of `changelog.md` section 5 in the update to `54a74441f`
+
+| Problem | In this update | Proposal |
+|---|---|---|
+| The same work done two times or lost | Only a prompt line stops a repeated teammate answer (`server/tagged-answer.ts:24-25`). A failed first `/new` message goes back to the right draft (`src/lib/drafts.ts:424-454`) | P1114, P1119 |
+| State lost at a restart or a crash | The link of a `/new` send to its thread is in window memory (`src/lib/drafts.ts:424`). Layout settings are in one browser (`src/lib/composer-layout.ts:11-12`) | P1119, P1120 |
+| One slow or stuck part blocks all the others | A tool name pattern froze the "Now" card (`src/lib/friendly-activity.ts:27`, fixed in `0cc72e480`) | P1118 |
+| Flaky tests and a red main | Two feature commits broke the size test of `ChatView.tsx` (`scripts/testing/file-size-ratchet.test.ts:31`) | P1116 |
+| "Busy" and races between bots | Two call starts raced (`src/components/CallView.tsx:200-205`, fixed in `7de9e2640`) | P1121 |
+| Usage and cost numbers corrected | 999,500 tokens showed "1000k" (`src/lib/usage.ts:32-34`, fixed in `cfbd362e4`) | P124 (new fact) |
+| A feature added, then removed or reversed | Quota rings in the chat header lived for one day (`9ec742870`, `556b87855`) | P1120 (option a) |
+| None (a judgment call) | The Tab order does not follow the visual order of the composer buttons (`src/styles.css:4020-4024`) | P1120 |

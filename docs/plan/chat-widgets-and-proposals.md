@@ -135,3 +135,24 @@ the reference project.
 The credential request has none of these problems in the files of this
 batch. A value never goes through a widget or the transcript, and a newer
 request supersedes an older one.
+
+## The update to `54a74441f` (v0.1.190)
+
+The range `fa1a92378..54a74441f` changes one cited file of this feature,
+`src/components/RichMessageRow.tsx`. The research is in the section
+"Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
+The range gives no new proposal. No older proposal becomes wrong.
+
+- **New fact for P395:** a Gmail draft card now takes the widget slot of
+  the chat. `RichMessageRow` draws `EmailDraftCard` before all other cards,
+  view-only in a room (`src/components/RichMessageRow.tsx:17`, `:27-28`).
+  Its route `POST /api/email-draft` has its own check. It answers 404 in
+  three cases: the caller cannot see the conversation, the conversation is
+  a room, or the caller may not chat with the bot
+  (`server/email-draft-card.ts:311-312`, `:328-329`). So one more place
+  decides who may act on a card. A widget press still has no such check.
+  This supports P395: one function decides every answer.
+- **Line moves for P394 and P402:** `RichMessageRow` is now at
+  `src/components/RichMessageRow.tsx:24-42`, and `MessageBoundary` at
+  `:26` (changed in v0.1.190).

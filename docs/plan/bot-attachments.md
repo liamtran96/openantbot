@@ -20,6 +20,9 @@ the reference project.
 - **Updated on 2026-11-30 to reference commit `fa1a92378`** (after
   v0.1.187, with no tag and no release). New proposals: P929 to P932, at the
   end of this file. The main session gives their P-numbers.
+- **Updated on 2026-12-01 to reference commit `54a74441f`** (v0.1.190).
+  New proposals: P1128 and P1129, at the end of this file. The reference
+  repaired the ZIP part of the problem of P931, not its text part.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -524,6 +527,13 @@ The main session gives these proposals their P-numbers. Line numbers are at
   - Source: `server/zip-archive.ts:29-38`, `:117`, `:124`, `:194`, `:199`;
     tests `server/zip-short-reads.test.ts:43-68`,
     `server/zip-short-reads.e2e.test.ts:10-54`.
+  - Changed in v0.1.190 (`cfe0dc167`): the synchronous ZIP readers now
+    loop too (`fillBufferSync`, `server/zip-archive.ts:39-49`, used at
+    `:156`, `:159`, `:183`, `:186`, `:190` at `54a74441f`). The text
+    reader still reads with one `readSync`
+    (`server/attachment-contents.ts:39-45` at `54a74441f`). So the
+    "Problem in the reference" of P931 is now true only for the text
+    reader. The proposal stays as it is.
 - **P932 (plan, no step: the Bot API has no step, with P688). A caller from
   outside never names a stored file.** Follow the reference. A message
   from the Bot API cannot carry a tag that loads a stored file. Such a tag
@@ -542,3 +552,90 @@ The main session gives these proposals their P-numbers. Line numbers are at
 
 The most important: P930, because it applies the rule of `AGENTS.md` to the
 first engine of step 5, and then P929.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research of this update is the section "Changes up to `54a74441f`
+(v0.1.190)" of [`bot-attachments.md`](../research/features/bot-attachments.md).
+The labels P1128 and P1129 are temporary. The main session gives the
+P-numbers. Line numbers are at `54a74441f`.
+
+### P1128. An email file follows the rule of `attach_file`, with the size check before the read (P268, with P303)
+
+- Kind: a choice. Option (a) follows the reference. Option (b) is better
+  than the reference.
+- Step: the Email app has no step ([P268](connected-apps.md)). The rule of
+  the path is the rule of `attach_file` (P303, step 8).
+- What the reference does now (`d265ee46c`, in v0.1.190):
+  - The path rule of `attach_file` is one private function,
+    `openBotFile` (`server/bot-attachment.ts:168-177`). It looks in the
+    roots (the VM workspace first), the files saved this turn, the inbox
+    and the files of this conversation.
+  - A new function `readBotFile` uses the same rule and reads the whole
+    file into memory (`:179-187`). The email tools call it for each path
+    (`server/email/host.ts:102-117`).
+  - The email code adds the size after each read and refuses more than
+    25 MB together (`server/email/host.ts:112-113`,
+    `server/email/client.ts:417`).
+- **Problem in the reference:** `readBotFile` reads the whole file before
+  any size check (`server/bot-attachment.ts:183`). The open allows a file
+  of up to 100 MB (`:117`,
+  `packages/phone-protocol/src/upload-limits.ts:4`). The email code
+  checks the total after each read (`server/email/host.ts:112-113`). So
+  one file of 100 MB is in memory before the 25 MB total refuses it. `saveBotAttachment` checks the size from the
+  open file before it copies (`server/bot-attachment.ts:195`, `:199`). The
+  release problem: "Memory and the number of processes" of section 5 of
+  [`changelog.md`](../research/changelog.md).
+- Options:
+  - (a) Follow the reference: one path rule for `attach_file` and for an
+    email file, then read the file and add its size.
+  - (b) Do (a), but check the size of the open file against the rest
+    of the 25 MB before the read. Refuse the call with a typed refusal
+    that names the file and the limit (recommended).
+- Why (b): the size is known from the open file, so the read is not
+  necessary to refuse it. One path rule keeps the bot from sending a file
+  that `attach_file` does not let it send.
+- Crate: `bot-core` (the path rule and the size check, as pure functions
+  with tests).
+
+### P1129. The hand-off record and the send are one transaction (the step of P307, step 14)
+
+- Kind: a plan. Better than the reference.
+- Step: 14, with [P307](#proposals) (files in a hand-off).
+- What the reference does now (`1660e8d5c`, in v0.1.190):
+  - `save()` of the hand-off ledger returns whether the atomic write of
+    `<data>/handoff-files.json` worked
+    (`server/host/handoff-files.ts:140-155`).
+  - The send of `coordinate_bots` keeps the result (`:442`). When the
+    write failed, the tool answer says: "The record of these files could
+    not be saved, so their inbox notice may not appear after a restart and
+    the day's limit may not remember them." (`:448`). The files still go.
+  - Test: `server/host/handoff-files.test.ts:625-646`.
+- **Problem in the reference:** the files go to the inbox of the other bot
+  before the record is safe. Nothing goes back when the write fails
+  (`server/host/handoff-files.ts:442-448`). After a restart, the inbox
+  notice and the day's limit forget these files. The other callers of
+  `save()` ignore the result and only log it (`:150-153`). The release
+  problem: "State lost at a restart or a crash" of section 5 of
+  [`changelog.md`](../research/changelog.md).
+- What we do: the runtime writes the hand-off rows and their event in one
+  store transaction. The rows are the batch, its files and the count of
+  the day. Only
+  after the commit does it copy the files to the inbox. A failed commit
+  is a typed refusal, and no file goes. A failed copy after the commit
+  marks the batch as not delivered in a second transaction. This is the
+  rule of `AGENTS.md`: "Every state change in the runtime writes the row
+  and its event in one transaction before anything acts on it."
+- Why: the reference can only tell the bot about the risk. With one
+  transaction, the half state does not occur.
+- Crates: `bot-core` (the rows and the transaction), `bot-engine` (the
+  answer of the tool).
+
+## The problems of the reference in the update to `54a74441f`
+
+- Memory and the number of processes: P1128 (a file is read whole before
+  the size check).
+- State lost at a restart or a crash: P1129 (the files go before the record
+  is safe).
+- Repaired in part: the problem of P931 (the ZIP readers loop now, the
+  text reader does not).
