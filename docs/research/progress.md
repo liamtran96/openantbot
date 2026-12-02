@@ -1118,3 +1118,128 @@ and the main session gave the P-numbers.
   v0.1.188 is released.
 - The author merged #195 to #201.
 - The worktrees are removed and the branches are kept.
+
+## Batch 17, started 2026-12-01
+
+The author said "start new analyzing features". No core row was open, and
+the reference had published v0.1.190 that day. The main session offered the
+update to v0.1.190, the catch-up of the 33 older research files, both, or
+the update to upstream main. The author chose the update to v0.1.190, with
+all worktrees at the same time. After the nine worktrees were made, the
+author said "keep all the worktrees but just start 5 of them to analyze".
+The other four started on 2026-12-02, when the author said "start the
+remaining worktree".
+
+The reference is at commit `54a74441f`, the tag v0.1.190 (2026-12-01). It
+is 370 commits (not merges) after `fa1a92378`, where batch 16 stopped. Five
+of them change only `enterprise/` and are not read, so 365 commits have an
+owner. v0.1.188 and v0.1.189 have release merges and no tag and no release.
+The five commits after the tag (Skill Burger desktop replay and others) are
+not read. Each agent described the net `git diff fa1a92378 54a74441f`, so a
+change and its revert in the range are not recorded.
+
+The main session mapped the changed files of each commit to the research
+files that cite them, and left out the files that more than six research
+files cite. It grouped the 67 research files that the range changes into
+nine worktrees by theme, and gave each commit to the worktree with most of
+its research files. 83 commits cited no research file; the main session
+gave them by path (Boat sign-in to the engines, published pages and email
+drafts to the tools, locale-only and size-only commits of `server/index.ts`
+to the desktop). 209 commits change files that research files of more than
+one worktree cite. So each worktree also had an "also read" list: the
+commits that other worktrees own and that change files its research files
+cite, of which it read only those files. Each research file was in one
+worktree only. The leftovers of batch 16 went to the worktree that owns
+each file. The agents numbered their proposals VA1 to VI9, and the main
+session gave the P-numbers.
+
+| # | Worktree | Research and plan files | Owned commits | Proposals | Pull request |
+|---|---|---|---|---|---|
+| 1 | `update-memory-and-helpers-190` | `memory`, `session-search`, `context`, `helper-bot`, `tool-selection`, `usage-and-budgets` (`work-digests` not changed) | 20 | P1170 to P1179 | #208 |
+| 2 | `update-chat-window-190` | `chat-ui`, `chat-turns`, `chat-apps-and-tables`, `chat-widgets-and-proposals`, `bot-attachments`, `queue-and-steer`, `look-and-design`, `avatars`, `sidebar-and-departments` (`mascot` not changed) | 60 | P1097 to P1129 | #206 |
+| 3 | `update-rooms-and-team-190` | `mentions`, `threads`, `bot-coordination`, `team-structure`, `team-board`, `goals`, `assignment-runtime`, `bot-contact-cards`, `remote-bots`, `chat-and-teams-site`, `team-export`, `question-cards` | 42 | P1130 to P1169 | #207 |
+| 4 | `update-acp-engines-190` | `acp-core`, `acp-adapter`, `acp-engine-details`, `driver-contract`, `engine-process-lifecycle`, `engine-turn-lifecycle` | 39 | P1197 to P1225 | #210 |
+| 5 | `update-chat-engines-and-accounts-190` | `engines-and-accounts`, `chat-streaming`, `chat-driver-tool-calls`, `harness-upgrades` (new plan file), `recovery-and-pausing`, `turn-limits`, `github-sign-in` | 34 | P992 to P1028 | #203 |
+| 6 | `update-tools-and-apps-190` | `agent-tools`, `skills`, `custom-mcp-servers`, `connected-apps`, `hosted-app-connections` | 47 | P1029 to P1058 | #204 |
+| 7 | `update-safety-190` | `security-model`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `bot-box`, `vault-bitwarden`, `approval-cards`, `approval-levels`, `newer-config-unavailable` (`safety-floor` not changed) | 23 | P1180 to P1196 | #209 |
+| 8 | `update-automations-and-settings-190` | `automations`, `notifications`, `app-settings`, `bot-settings-ui`, `bot-profile`, `environments-and-flags` | 50 | P1059 to P1096 | #205 |
+| 9 | `update-desktop-and-store-190` | `desktop-shell`, `headless-server`, `onboarding`, `localization`, `store-and-data-format`, `composition-root`, `event-bus-fold`, `workspace-backup` | 50 | P1226 to P1234 | #211 |
+
+- The main session estimated 50M to 85M tokens for the nine. The five that
+  started first estimated 31M to 51M together, and the author chose
+  "Approve as proposed". The last four estimated about 33M to 55M. The
+  first five ran for about 11.5 hours by their clocks, and the computer
+  slept for part of that time. They used the weekly limit down to 1%, and the last four started
+  after its reset.
+- `server/pages/` (the "Only you" published pages) is in `agent-tools.md`
+  next to `publish_page`. The row "Published apps" (`published-apps.md`)
+  stays open; the report of row 6 says what its full research needs. Boat
+  sign-in is a new part of `engines-and-accounts.md`.
+- The batch 16 note that `chat-turns.md` section 9 is wrong was not
+  correct, and #202 had applied it. `forgetStaleSpeakers` keeps a speaker
+  while its bot is busy (`server/host/room-speaker.ts:30`), and the room
+  activity stays `working` until the release runs. Section 9 now gives
+  these reasons, and P1108 proposes the fix. The merge of `main` into
+  #203, #206 and #211 kept the text of batch 17 where #202 changed the same
+  lines, and kept the gh-folder fact of #202 in `github-sign-in.md`.
+- The Skill tool did not list `anthropic-skills:asd-ste100` in the
+  worktrees. The agents read its `SKILL.md` or put its rules in the brief
+  of each writer.
+- The agent of row 6 asked to edit a cached tool result under
+  `~/.claude/projects`. The author chose to decline it, and the agent was
+  told to work on copies in `.research/`. The agent then added a note to
+  `MEMORY.md`; the main session removed it, because only the main session
+  changes that file.
+- The terminal of an agent shows only its last screen. Each agent wrote
+  its final report to `.research/final-report.md` when the main session
+  asked. The watcher took an agent with an open workflow panel, or one
+  that waited on a background agent, as finished; it now reads those
+  screens as busy.
+- The main session checked two to four key claims of each pull request at
+  `54a74441f`, and all agree with the code. Some of them:
+  1. `engines-and-accounts`: with Boat sign-in off, the callback answers
+     404 (`server/boat-sign-in-host.ts:93`, `:98`).
+  2. `agent-tools`: the publish result is the only text that tells the
+     bot a page is owner-only (`server/pages/publisher.ts:196-197`).
+  3. `automations`: the GitHub door reads the body before authentication,
+     and a bad signature records no attempt
+     (`server/webhook-ingress.ts:136`, `:148`).
+  4. `assignment-runtime`: a stop with no cause counts as the person's
+     Stop (`server/runtime-coordinator.ts:501`).
+  5. `helper-bot`: `threadTitles.model` is used before the helper check
+     (`server/side-jobs.ts:317-323`).
+  6. `security-model`: the config route refuses the Boat sign-in mark as a
+     key (`server/routes/config.ts:295`).
+  7. `acp-engine-details`: Antigravity restarts its engine when the tools
+     of a conversation change (`server/drivers/antigravity.ts:204`,
+     `server/drivers/acp/core.ts:422-423`).
+  8. `headless-server`: the event socket needs a cookie session, a
+     same-origin Origin header and a live session
+     (`server/routes/event-feed.ts:31-33`).
+- Decide first: P992 (no provider token in the start environment), P1060
+  (where a webhook secret that must be used again is kept), P1102 (each
+  change to a page record checks the owning bot), P1146 (the cause of a
+  stop as a typed value), P1178 (no background text to another engine when
+  the helper model is off), P1180 (a store that cannot read its file
+  refuses writes), P1197 (policy facts of an ACP card from the request
+  alone) and P1226 (one PATH rule for the service).
+- P1040 (row 6) and P1008 (row 5) both come from the Codex home that is
+  not linked (`9a8edf9b2`, `19250eabb`). Decide them together.
+- Not corrected yet, from the reports of the agents:
+  - Each report lists changes for files that other worktrees own. Most of
+    them were in the "also read" list of the owner, but the main session
+    did not compare each one. A follow-up pull request compares them, as
+    #202 did for batch 16.
+  - `connected-apps.md` sections 3.8 and 3.9 do not have the Gmail draft
+    card (`778262b8f`, `POST /api/email-draft`). Row 8 owned and read the
+    commit; row 6 owns the file.
+  - A failed read of the browser cookie jar gives `[]`, and the next
+    snapshot writes over the jar (`server/browser/chrome/cookie-jar.ts:85-114`).
+    It is a case of "A file written over after a failed read" in
+    `changelog.md` section 5, with no release text yet.
+  - Changes added and reversed inside the range are not in `changelog.md`
+    section 6: the "tools left out" work (reverted by `5e834000d`), the
+    WebSocket feed as the only transport (`087b3a950` to `ac8d1760c`) and
+    the Codex notice on Windows (`9a8edf9b2`, removed by `19250eabb`).
+- The worktrees are removed and the branches are kept.
+- The catch-up of the 33 older research files still waits for the author.

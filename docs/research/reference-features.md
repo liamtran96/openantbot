@@ -128,6 +128,12 @@ wide first, and its base parts came late.
     brought 38 research files up to that commit. Each commit has one owner
     worktree. Their plan files got P923 to P991. The catch-up of the 33
     older research files still waits for the author.
+18. Batch 17 of [`progress.md`](progress.md), on 2026-12-01 at `54a74441f`
+    (the tag v0.1.190, 365 commits after `fa1a92378`), brought 67 research
+    files up to that tag. Each commit has one owner worktree. Their plan
+    files got P992 to P1234. Two new verification records got rows ("Rows
+    added on 2026-12-02"). The catch-up of the 33 older research files
+    still waits for the author.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 
@@ -595,6 +601,17 @@ No document went out. The main session read each one completely at
 | A gateway (OmniRoute, LiteLLM): as a chat API server, a bot gets the tools of the project and no terminal; as a Claude custom endpoint, it keeps the native tools; keep models with no native tool calls away from bots that use tools | docs site: `providers/gateway.mdx` | built | 9 | later | `bot-engine` | done: [`engines-and-accounts.md`](features/engines-and-accounts.md) |
 | Lend this computer to your own server: one switch, "Let its bots use this computer"; only a conversation that the person started can use it; folders and a terminal only when chosen | docs site: `computers/lend-to-your-server.mdx` | built | 54 | no | not planned | open |
 | Idle reclaim on a Cloud: past 70% of the volume, remove the rebuildable installs of conversations idle 3 days or more, down to 60%; the bot gets one line about it; `OMB_IDLE_RECLAIM`, off by default | `idle-reclaim.md` | built | 36 | no | not planned | open |
+
+## Rows added on 2026-12-02
+
+Two documents came into the reference between `fa1a92378` and `54a74441f`
+(v0.1.190). No document went out. The agents of batch 17 read each one
+completely at `54a74441f`.
+
+| Feature | Document | State | Part | Group | Ours | Research |
+|---|---|---|---|---|---|---|
+| Automatic thread titles: the first title is the person's opening line; when the first turn settles with an answer, the title uses the request and the answer; a failed turn, a turn with no answer or a turn past 30 s keeps the request; `threadTitles.model` and `threadTitles.followUp`; a manual rename stays | `verification/thread-titles.md` | built | 12 | 3 | `bot-core` | done: [`threads.md`](features/threads.md) |
+| Live updates over a WebSocket for a direct browser on `/api/events`, with the event stream as the fallback; a hello within 3 s, reconnect with backoff from the last cursor; the desktop and the phone relay keep their transports | `verification/websocket-browser.md` | built | 6 | later | `bot-cli` | done: [`event-bus-fold.md`](features/event-bus-fold.md), [`headless-server.md`](features/headless-server.md) |
 
 ## Conflicts between documents
 
