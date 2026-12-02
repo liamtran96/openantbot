@@ -153,6 +153,15 @@ the reference project.
     `server/connector-discovery-fallback.ts:1-10`;
     `server/connector-tools-list.ts:1-97`;
     `server/composio-inventory-cache.ts:1-2`.
+  - New facts from v0.1.192 (`fed50f025`, `71e14fadd`): the last good list
+    has a limit. It holds at most 128 backends and drops the oldest. It
+    holds at most 16 pages of one backend. Past 16 pages, the first pages
+    stay and a later page is not kept, because each walk starts at the
+    first page (`b73c43d5e:server/connector-tools-list.ts:37-44`, `:94-95`,
+    test `b73c43d5e:server/connector-tools-list.test.ts:234-259`). Follow
+    the reference. With one project key (D12) we probably have one
+    backend, so the limit of 128 backends can have little use for us. This
+    is an inference about our port, not a fact of the reference.
 - **P264 (plan, step 16, extends P234). Split the Composio part.** Pull
   requests of 200 lines or fewer: the wire types and the grant type
   (`bot-protocol`); the decision function (`bot-core`); the Session client
@@ -167,7 +176,7 @@ the reference project.
   names the accounts that the bot may use, by id.
   - **Problem in the reference:** After an account refusal, the hint lists
     each account of the app in the installation and says "an alias or an id"
-    (`server/index.ts:14303`; `server/connector-account-hint.ts:53-64`). A
+    (`server/index.ts:14313`; `server/connector-account-hint.ts:53-64`). A
     bot with an account limit is refused an alias and each other account, so
     it retries a call that the check refuses again
     (`packages/phone-protocol/src/connector-scopes.ts:107`). The release
@@ -469,3 +478,73 @@ No older proposal is now wrong or not needed. P260 and P268 get new facts
   - Source: `server/email/client.ts:469-473`, `:484-497`;
     `server/email/tools.ts:39`; `server/email/README.md:5`;
     `server/email/drafts-attachments.test.ts:34-41`.
+
+## New proposals from the update to `b73c43d5e` (v0.1.192)
+
+The update read the reference from `54a74441f` (the tag v0.1.190) to
+`b73c43d5e` (the tag of the release v0.1.192). The research file has the
+section "Changes up to `b73c43d5e` (v0.1.192)". The main session gives the
+P-numbers.
+
+No older proposal is now wrong or not needed. P263 gets new facts (see its
+text above). The Problem line of P265 cited `server/index.ts:14303`. The
+account hint is at `:14313` at `96ff84455`, and this update corrects it.
+
+- **P1243 (plan, step 16, extends P261). The account plan uses the user of
+  the Session that makes the link.** Follow the local server of the
+  reference: it takes the user id from the Session, lists the accounts of
+  that user, plans, and links with the same Session
+  (`server/composio.ts:857-876` at `b73c43d5e`). After an auth-config
+  error it links once more with a fresh Session and does not list or plan
+  again (`:880-885`). A new Session keeps the same Composio user (research
+  section 3.2), so the user still agrees. Better: the Session value
+  carries its user id, and the list, the plan and the link take that one
+  value. A read of the stored record gives a new value and never changes
+  a value that another step holds.
+  - **Problem in the reference:** the broker reads the acting user from an
+    installation record that the Session read changes in place
+    (`b73c43d5e:cloudflare/composio-broker/src/index.ts:404-406`,
+    `:417-419`). So the order of two reads decides whose accounts the plan
+    checks. `09cc1bf48` ran the two reads at the same time
+    (`09cc1bf48:cloudflare/composio-broker/src/index.ts:712-715`). During
+    an adopt, the plan then checked the labels and the cap of 10 against
+    the former user of the installation. It could delete that user's
+    accounts that are not active and have the same label, with
+    `revoke_on_delete=true` (`b73c43d5e:cloudflare/composio-broker/src/index.ts:724-727`).
+    `b3c00671d` put the order back on the same day
+    (`b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`). No tag
+    has the fault, but CI deploys the broker after each push to `main`
+    (`cloudflare/composio-broker/README.md:18-23`). The release problem:
+    "A secret or an access right in the wrong place" (v0.1.131, "Bind MCP
+    sessions to the current acting user"), and "A feature added, then
+    removed or reversed". No release note names this fault, so it is in
+    part a judgment call.
+  - Why: the broker is out of our scope (D12). But our Session client
+    (P261, step 16) has the same three steps: list, plan and link. One
+    value cannot get out of step.
+  - Source: `server/composio.ts:857-876`;
+    `cloudflare/composio-broker/src/index.ts:354-362`, `:397-427`,
+    `:703-727`; `cloudflare/composio-broker/src/common.ts:14-16`;
+    `cloudflare/composio-broker/src/sharing.ts:62-89`; all at
+    `b73c43d5e`. Commits `09cc1bf48` and `b3c00671d` (v0.1.192).
+
+**Lines that moved.** Each citation of this file is at the commit of its
+section. At `b73c43d5e`:
+
+- `server/index.ts` at `96ff84455`: the relay `:14144-14314` is
+  `:14108-14278` (36 lower, so `:14175-14300` is `:14139-14264` and
+  `:14313` is `:14277`). The card routes `:14773-14832` are
+  `:14662-14721`. `:1897-1898` is `:1898-1899`, `:11344-11354` is
+  `:11312-11322`, and `:9661-9674` is `:9633-9646`. P240 cites the same
+  catch as `:9654-9667` at `238f2c67e`.
+- `server/index.ts` at `238f2c67e` (P889): `:14163-14238` is
+  `:14139-14214`, and `:14265-14288` is `:14241-14264`.
+- `server/index.ts` at `fa1a92378` (P948, P949): `:2929` is `:2927`,
+  `:8239` is `:8229`, `:9664` is `:9654`, `:10004-10030` is
+  `:9994-10020` and `:10012` is `:10002`.
+- `server/index.ts` at `54a74441f` (P1054 to P1056): `:10930-10936` is
+  `:10926-10932`, `:12949` is `:12945`, and `:14221-14225` is
+  `:14217-14221`.
+- `server/connector-tools-list.ts:1-97` is `:1-105`.
+- `cloudflare/composio-broker/src/index.ts`: `:715-721` is `:716-722`.
+

@@ -3,7 +3,7 @@
 The proposals from the research file
 [`../research/features/agent-tools.md`](../research/features/agent-tools.md)
 (batch 6, reference commit `eee23ebbe`; updated to `238f2c67e`, v0.1.187, to
-`fa1a92378`, and to `54a74441f`, v0.1.190). The steps, the pull requests and the
+`fa1a92378`, to `54a74441f`, v0.1.190, and to `b73c43d5e`, v0.1.192). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `docs/plan/`, `docs/research/`,
@@ -562,3 +562,69 @@ No older proposal is wrong or not needed after this range.
 - **P849 and P851.** `server/drivers/chat-mcp-tools.ts` changed in the
   range. Its cited lines move: `:83` → `:86`, `:98-100` → `:101-103`,
   `:584-585` → `:590-591`.
+
+## New proposals from the update to `b73c43d5e` (v0.1.192)
+
+The research file has the section "Changes up to `b73c43d5e` (v0.1.192)".
+It covers the range `54a74441f..b73c43d5e`. Each line of the reference
+here is at `b73c43d5e` (2026-12-02, the merge of the release branch
+v0.1.192). No release note of v0.1.192 was read:
+`announcements/releases.json` stops at 0.1.187. The setting itself is P1240
+of [`team-structure.md`](team-structure.md).
+
+- **P1241 (step 12, refines P196). A person setting that only refuses an
+  action does not change the tool list.** When the setting of P1240 is
+  `off`, the Chief's `skill_manage` keeps the action `teammates`. The call
+  gets the typed refusal of P1240, with the text that the bot can pass on.
+  The main finding of this file holds: the list is not a permission, and
+  the server checks each call.
+  - **Problem in the reference:** the setting `off` takes the action
+    `teammates` and the field `changes` out of the Chief's `skill_manage`
+    at the next turn (`server/agents-turn.ts:55`;
+    `server/drivers/agents-catalog.ts:908-909`). The reference's own rule
+    says that a tool that changes between two turns of one conversation
+    "would re-bill the whole conversation at the uncached price"
+    (`server/agents-turn.ts:1-4`). So each change of the setting makes
+    each Chief conversation pay the uncached price one time. The route
+    refuses the call anyway (`server/host/teammate-skills-host.ts:152-153`),
+    so the smaller list (388 bytes,
+    `server/drivers/agents-catalog-goldens/profiles.json:2100`) adds no
+    safety. Read from the code, not measured. The release problem: none
+    exactly. The nearest is "The size of the tool list of one turn" (one
+    tool list for each role, "$0.228 → $0.065", v0.1.141). This is a
+    judgment call.
+  - Why: the list stays the same byte for byte while the person changes
+    the setting, and the refusal tells the bot why.
+  - Options:
+    - (a) Keep the action, refuse at the call, as above.
+    - (b) Follow the reference: the flag `OMB_TEAMMATE_SKILLS` takes the
+      action out when the setting is `off`.
+  - Source: `server/agents-turn.ts:1-4`, `:10`, `:55`;
+    `server/drivers/agents-catalog-profile.ts:23-24`, `:62`;
+    `server/drivers/agents-catalog.ts:901-911`;
+    `server/drivers/agents-catalog-wire.test.ts:393-405`.
+
+## New facts at `b73c43d5e` for proposals that exist
+
+No older proposal is wrong or not needed after this range.
+
+- **P196.** The reference adds one more fact of the host to the list:
+  `OMB_TEAMMATE_SKILLS` (`server/agents-turn.ts:55`). It travels over the
+  URL form and into the bot box (`server/drivers/agents-mcp-env.ts:9`;
+  `server/bot-box/env.ts:29`). P1241 is the other option. The cite
+  `server/drivers/agents-catalog-profile.ts:23` ("Never written into a
+  schema") is now `:25`.
+- **P197, P848 and P956.** The goldens add one profile,
+  `skills+teammates-off`, at the end of each file
+  (`server/drivers/agents-catalog-goldens/profiles.json:2099-2163`,
+  `bridged.profiles.json:806-829`). No other profile changed. A new test
+  checks that the profile keeps each Chief tool, and that its
+  `skill_manage` is the one of a bot that is not a Chief
+  (`server/drivers/agents-catalog-wire.test.ts:393-405`). The baseline
+  cites move: `agents-catalog-wire.test.ts:97` → `:99`,
+  `agents-bridge-wire.test.ts:92` → `:93`.
+- **P955.** `server/host/teammate-skills-host.ts:107` (at `fa1a92378`) is
+  `:111`.
+- **The pages proposals of v0.1.190.** `server/index.ts:11922` is
+  `:11918`. Each line of `server/index.ts` after 1407 at `54a74441f` is 4
+  lower at `b73c43d5e`.

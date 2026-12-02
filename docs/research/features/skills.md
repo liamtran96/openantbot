@@ -44,6 +44,14 @@ each statement that ends with "(changed in v0.1.190)" are at `54a74441f`.
 The table "Lines that moved" of that section gives the new lines of the
 other citations in these files.
 
+Updated on 2026-12-03 to commit `b73c43d5e`, the merge of the release
+branch v0.1.192 (2026-12-02). The section "Changes up to `b73c43d5e`
+(v0.1.192)" lists the net change from `54a74441f`: a server setting for
+the skills of teammates, and a cap on a log map in `server/skills.ts`. Its
+table "Lines that moved" gives the new lines of the citations of the files
+that the range changed. A fact that the range changed has the mark
+"(changed in v0.1.192)".
+
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
 paths are in the reference project. Nobody opened the `enterprise/`
@@ -304,7 +312,11 @@ statement of this file, except line numbers:
 4. In a room a card always waits: "words a teammate posted there must not
    change bots' skills by themselves" (`teammate-skills-host.ts:149-150`).
    Else the changes apply at once when `appliesDirectly` says so, with one
-   receipt and one decision row `auto-approved` (`:156-165`).
+   receipt and one decision row `auto-approved` (`:156-165`). At
+   `b73c43d5e` the server setting `teammateSkills` comes first: `off`
+   refuses the call, and `ask` always gives the card
+   (`teammate-skills-host.ts:152-159` at `b73c43d5e`) (changed in
+   v0.1.192).
 5. `turnAll` turns each step. When one fails, it turns back the steps
    already turned. A write that throws becomes an error. When a step cannot
    be turned back, the error names it (`:62-87`).
@@ -729,6 +741,114 @@ Each line was found by its text.
 `src/components/Composer.tsx:348-351`, `src/lib/feature-flags.ts:37-48`
 and `server/container-computer.ts:67` did not move.
 
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section covers the range `54a74441f..b73c43d5e`. `b73c43d5e`
+(2026-12-02) is the merge of the release branch v0.1.192, and
+`git tag --contains` gives v0.1.192 for each commit below. No tag v0.1.191
+exists. `announcements/releases.json` at `b73c43d5e` stops at 0.1.187, so
+this section quotes no release note. One reader read the teammate skills
+part of `801c1ff7f`, the commit `e9ab2c9a7` and the `server/skills.ts`
+part of `fed50f025`. Each line of this section is at `b73c43d5e`.
+
+1. **A server setting for the skills of teammates.** Commit `801c1ff7f`.
+   The key `teammateSkills` of `config.json` has three values
+   (`server/config-switches.ts:8-10`):
+   - `apply` (the default): the old rules.
+   - `ask`: each `skill_manage` call with the action `teammates` waits on
+     the card, at each approval level, Full access too
+     (`server/host/teammate-skills-host.ts:156-159`).
+   - `off`: the call is refused with 403 "Changing other bots' skills is
+     turned off on this server. Nothing was changed; the person can change
+     a bot's skills in that bot's settings."
+     (`teammate-skills-host.ts:152-153`; `server/config-switches.ts:17`).
+     The Chief's `skill_manage` then has no action `teammates` and no
+     field `changes` (`server/drivers/agents-catalog.ts:901-909`).
+   The server reads the file at each call, so a change works with no
+   restart (`server/config-switches-live.ts:6`, `:9`). The steps, the
+   edge cases and the moved lines of the host are in "Changes up to
+   `b73c43d5e`" of [`team-structure.md`](team-structure.md). The tool list
+   part is in the same section of [`agent-tools.md`](agent-tools.md).
+2. **The setting does not cover the skills on all bots.** Read from the
+   code, at `b73c43d5e`.
+   1. The route of `skill_manage` sends only the action `teammates` to the
+      teammate skills host. The path for all bots runs next, on the same
+      line (`server/index.ts:13382`).
+   2. That path has no check of the setting
+      (`server/host/skills-for-all-bots-host.ts:185-194`). Outside a room
+      it applies at once when `appliesDirectly` allows it (`:193-194`),
+      and a new copy is on (section 3.7, "Skills on all your bots", item
+      5).
+   3. So with `off`, any bot can still put a new skill, on, onto each bot
+      of the person, or change or delete a skill that is on all bots. The
+      text of the refusal says "Changing other bots' skills is turned off
+      on this server" (`server/config-switches.ts:17`). The help text of
+      the setting names only "turn its teammates' skills on or off"
+      (`server/app-settings/registry-config.ts:106`).
+   4. Problems of `changelog.md` section 5: **repeats** "The approval
+      model changed". The person's choice of `ask` or `off` works on one
+      of two paths that change the skills of other bots. No release text
+      yet (v0.1.192).
+3. **A bot can change the setting.** The settings tool has the entry
+   `bots.teammateSkills` (`server/app-settings/registry-config.ts:104-111`).
+   It is a `section`, so its tier is `safe`
+   (`server/app-settings/registry.ts:47-48`). A bot sets a safe entry at
+   once, with Undo, in the owner's own conversation
+   (`server/app-settings/host.ts:158-189`). So a Chief can set `apply`, and
+   then its next teammate change applies at once. This works only where a
+   turn can be the owner's own: on this computer or a self-hosted server.
+   On a Team Cloud or a hosted workspace the tool refuses each write
+   (`:67-68`, `:164-165`). Read from the code. No
+   test runs the two calls one after the other.
+4. **A bad stored value gives `apply`.** A value that is not one of the
+   three gives `apply` with one log line (`server/config-switches.ts:37-43`).
+   A `config.json` that is not valid JSON gives the defaults
+   (`server/config.ts:662-678`). So a mistake in the file makes the
+   setting the least strict value.
+5. **The log of omitted skills is bounded.** Commit `fed50f025`. The map
+   that keeps the last omission notice of each bot holds at most 512 bots
+   (`server/skills.ts:44`). A new bot past 512 drops the oldest entry
+   (`:1287`). Before, the map had no cap. The notice itself did not change
+   (`:1284-1291`). Problems of section 5: none.
+6. **Problems of `changelog.md` section 5.** Items 2 and 3 repeat "The
+   approval model changed". Item 4 is close to "A file written over after
+   a failed read": a file that the server cannot read changes what the
+   server does. Here it does not write the file again.
+
+**Lines that moved.** These citations of the body are at the commit that
+the body names. This table gives them at `b73c43d5e`. Each line was found
+by its text.
+
+| File | Cited | At `b73c43d5e` | What |
+|---|---|---|---|
+| `server/host/teammate-skills-host.ts` | `:146` (at `238f2c67e`) | `:151` | A non-Chief gets 403 |
+| `server/host/teammate-skills-host.ts` | `:90-117` | `:95-122` | `checked` |
+| `server/host/teammate-skills-host.ts` | `:149-150` | `:156-159` | The room rule, now with the setting |
+| `server/host/teammate-skills-host.ts` | `:156-165` | `:165-174` | The changes apply, one receipt, `auto-approved` |
+| `server/host/teammate-skills-host.ts` | `:62-87` | `:67-92` | `turnOne`, `turnAll` |
+| `server/host/teammate-skills-host.ts` | `:37-59` | `:42-64` | The record |
+| `server/host/teammate-skills-host.ts` | `:179-212` | `:188-221` | Approve |
+| `server/host/teammate-skills-host.ts` | `:215-238` | `:224-247` | Undo |
+| `server/host/teammate-skills-host.ts` | `:1-241` | `:1-250` | The whole file |
+| `server/drivers/agents-catalog.ts` | `:901-907` | `:901-907`, used at `:909` and `:911` | The non-Chief form of `skill_manage` is now the function `withoutTeammates` |
+| `server/agents-turn.ts` | `:98-135`, `:98-121` | `:101-138`, `:101-124` | The room skills rules |
+| `server/agents-turn.ts` | `:99-101` | `:102-104` | `roomSkillsRefusal` |
+| `server/agents-turn.ts` | `:117-121` | `:120-124` | `roomSkillsTurn` |
+| `server/agents-turn.ts` | `:125-128` | `:128-131` | `handRoomSkills` |
+| `server/app-settings/registry-config.ts` | `:115` | `:132` | The default `off` of the department share in the registry |
+| `server/skill-burger/executors.ts` | `:17`, `:30-32`, `:30-31` | `:19`, `:32-34`, `:32-33` | The file name rule of a saved step |
+| `server/request-auth.ts` | `:93-94`, `:111` (at `83d18e3af`) | `:100-101`, `:118` | "service" trust |
+| `server/request-auth.ts` | `:737-739` (at `83d18e3af`) | `:755-757` | The owner token for `/respond` |
+
+- `server/index.ts`: each line after 1407 at `54a74441f` is 4 lower at
+  `b73c43d5e` (`0e546223d`). Lines up to 1401 do not move. The citations
+  of `server/index.ts` in this file are at older commits. They were not
+  found again.
+- `server/skills.ts` and `server/config.ts` changed one line in place
+  each time. No line moved.
+- The table of `server/request-auth.ts` gives `b73c43d5e` for citations
+  at `83d18e3af`. The lines moved before `54a74441f` too.
+
 ## 2. Files read completely
 
 Line counts at `83d18e3af`. A file read in ranges is marked.
@@ -934,6 +1054,20 @@ these lines only (not complete): `server/skill-folder.ts` (194) 1-20,
 `src/components/use-composer-thread-command.tsx` (119) 8-86;
 `src/components/Composer.tsx` 305-312, 344-352, 578-600;
 `shared/skill-command.ts` 10-30; `shared/skill-import.ts` (65) 54-65.
+
+**Read again at `b73c43d5e`** (the update to v0.1.192). The diff of each
+owned commit (`801c1ff7f`, its teammate skills part, `e9ab2c9a7`, and the
+`server/skills.ts` part of `fed50f025`) was read whole. These files were
+read at `b73c43d5e`: `server/host/teammate-skills-host.ts` (250) whole;
+`server/config-switches.ts` (54) and `server/config-switches-live.ts` (10)
+whole; `server/skills.ts` (1379) 40-46, 1280-1292;
+`server/host/skills-for-all-bots-host.ts` 1-20, 185-200;
+`server/app-settings/registry-config.ts` (233) 1-40, 95-132;
+`server/app-settings/host.ts` 1-5, 156-200; `server/config.ts` (1192)
+655-734; `server/index.ts` (15,153) 13370-13392 and the diff of the range;
+`server/agents-turn.ts` (138) 1-70, 96-138;
+`server/skill-burger/executors.ts` (289) the diff and lines 17-34;
+`server/request-auth.ts` (786) the cited lines, found by search.
 
 ## 3. How it works
 
@@ -2179,3 +2313,15 @@ after step 12, and the review joins step 15.
   collects only the `SKILL.md` text.
 - `server/testing/fake-github.ts`, `server/testing/fake-netlify.ts` and
   `evals/skill-bench/` were not read.
+- From the update to v0.1.192 (`b73c43d5e`):
+  - A Chief that sets `bots.teammateSkills` to `apply` and then changes
+    the skills of teammates in one turn. Read from the code, not run.
+  - Whether a person who sets `off` expects the path for all bots to stop
+    too. The help text names only the switch of teammates' skills
+    (`server/app-settings/registry-config.ts:106`).
+  - The release note of v0.1.192. `announcements/releases.json` at
+    `b73c43d5e` stops at 0.1.187.
+  - The window row of the setting (Advanced mode only, from the commit
+    message) was not read.
+  - The citations of `server/index.ts` at commits older than `54a74441f`
+    were not found again.

@@ -5,7 +5,8 @@ The proposals from the research file
 (batch 8, reference commit `83d18e3af`; updated on 2026-11-29 to commit
 `238f2c67e`, the version commit of v0.1.187; updated on 2026-11-30 to commit
 `fa1a92378`, after v0.1.187; updated on 2026-12-01 to commit `54a74441f`,
-the tag of v0.1.190). The steps, the pull requests and the
+the tag of v0.1.190; updated on 2026-12-03 to commit `b73c43d5e`, the merge
+of the release branch v0.1.192). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -582,3 +583,69 @@ The proposals that answer a release problem come first.
   - Source: `skills/animated-avatar/manifest.json:1-18`;
     `skills/animated-avatar/SKILL.md:1-20`;
     `server/skill-library.ts:116-128`.
+
+## New proposals from the update to `b73c43d5e` (v0.1.192)
+
+The research file has the changes in its section "Changes up to
+`b73c43d5e` (v0.1.192)". It covers the range `54a74441f..b73c43d5e`. Each
+line of the reference here is at `b73c43d5e` (2026-12-02, the merge of the
+release branch v0.1.192). No release note of v0.1.192 was read:
+`announcements/releases.json` stops at 0.1.187. The three-mode
+setting itself (P1240) is in [`team-structure.md`](team-structure.md),
+beside P823.
+
+- **P1237 (plan, with P436 and P852, later, `bot-core`). One person setting
+  covers each path by which a bot changes the skills of other bots.** The
+  setting of P1240 (`apply`, `ask`, `off`) gates the switch of teammates'
+  skills and also a write of a skill for all bots: create, import, update
+  and delete with `all_bots`. In our port both paths call one check in
+  `bot-core` before they apply, and both give the same typed refusal.
+  - **Problem in the reference:** the person sets `teammateSkills` to
+    `off` or `ask`, but a bot can still put a new skill, on, onto each bot
+    of the person, at once. The route sends only the action `teammates`
+    to the host that reads the setting. The path for all bots runs next
+    and does not read it (`server/index.ts:13382`;
+    `server/host/skills-for-all-bots-host.ts:185-194`). The refusal of
+    `off` says "Changing other bots' skills is turned off on this server"
+    (`server/config-switches.ts:17`). The release problem: "The approval
+    model changed" (section 6: "Changes of a bot to itself stop asking",
+    v0.1.99, v0.1.115). The person's choice works on one of two paths. No
+    release text yet (v0.1.192). Read from the code, not run.
+  - Why: better than the reference. The person makes one choice, and it
+    holds for each change of another bot's skills.
+  - Options:
+    - (a) One setting for both paths, as above.
+    - (b) Follow the reference: the setting gates only the switch of
+      teammates' skills, and P436 decides who may write skills for all
+      bots.
+  - Source: `server/index.ts:13382`;
+    `server/host/skills-for-all-bots-host.ts:65-71`, `:185-194`;
+    `server/config-switches.ts:8-17`;
+    `server/app-settings/registry-config.ts:106`.
+
+## New facts at `b73c43d5e` for proposals that exist
+
+- **P852.** The reference added the server setting `teammateSkills`
+  (commit `801c1ff7f`). With `ask`, each change of teammates' skills waits
+  on the card at each approval level. With `off`, the call is refused and
+  the action is not in the Chief's tool list
+  (`server/host/teammate-skills-host.ts:152-159`;
+  `server/drivers/agents-catalog.ts:901-911`). P1240 of
+  [`team-structure.md`](team-structure.md) proposes to follow it. The cites
+  of P852 move: `teammate-skills-host.ts:90-117` → `:95-122`, `:149-150` →
+  `:156-159`, `:215-238` → `:224-247`, `:74-87` → `:79-92`, `:155-162` →
+  `:164-171`. `server/drivers/agents-catalog.ts:901-907` is now the
+  function `withoutTeammates`, which a Chief also gets when the setting is
+  `off` (`:908-909`).
+- **P436.** The setting of P852 does not cover the path for all bots
+  (P1237). So in the reference a Chief, or any bot, still writes a skill for
+  all bots with no card where `appliesDirectly` allows it
+  (`server/host/skills-for-all-bots-host.ts:193-194`).
+- **P936 (the file name rule of `74120337c`).** Its cites of
+  `server/skill-burger/executors.ts` move by +2 (`9c1c3062a`):
+  `:30-32` → `:32-34`, `:30-31` → `:32-33`.
+- **P854.** `server/agents-turn.ts:98-135` →
+  `:101-138`.
+- The cap of 512 bots on the log of omitted index skills
+  (`server/skills.ts:44`, `:1287`, commit `fed50f025`) changes no
+  proposal.

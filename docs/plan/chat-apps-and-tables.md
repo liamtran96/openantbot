@@ -645,3 +645,23 @@ the author puts publishing in scope with P644.
 The most important: P1102 and P1103, because they are access and data-loss
 problems that the reference carries into a new feature. P1101 comes first in
 time, because P644 decides if publishing is in scope at all.
+
+## Older proposals that the update to `b73c43d5e` (v0.1.192) changes
+
+The research is in the section "Changes up to `b73c43d5e` (v0.1.192)" of
+[`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
+Line numbers here are at `b73c43d5e`. No source file of the feature
+changed, and this update has no new proposal.
+
+- **P657 (`fsync` for page files):** the fact stays right. The write of a
+  page file is a temporary file and a rename with no `fsync`
+  (`server/app-docs.ts:100-102`, was `:96-98`). SQLite still runs with
+  `synchronous = NORMAL` (`server/message-db.ts:51`). That line now also
+  sets `PRAGMA cache_size = -16384`.
+- **A new fact for the new step of P644 (the page store):** the store
+  keeps the manifest and the data of 64 pages in memory. It removes the
+  page that it used last a long time ago (`server/app-docs.ts:55`,
+  `:106-126`, commit `09cc1bf48`). This is safe
+  because a document id is the hash of its content (`:150`). A sweep
+  removes the entry of a removed page (`:191-192`). A port can take this
+  cache as the reference has it. It is not a proposal.

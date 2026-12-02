@@ -503,3 +503,66 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
 The most important: P1133, because a hand-off thread now closes in more
 cases and the rule depends on the order of writes, and P1130, because a
 pending title is state that a restart loses and a wait with no limit.
+
+## New proposals from the update to `b73c43d5e` (v0.1.192)
+
+The update read `54a74441f..b73c43d5e` for the commits that put limits on
+server caches (`fed50f025`, `71e14fadd`) and for the cited files of the
+other commits. The research file has the facts in its section "Changes up
+to `b73c43d5e` (v0.1.192)". Its item 3 gives the new places of the
+cited lines of `server/index.ts`. Each line from 1408 on is 4 lower. This
+is also true for the section "New proposals from the update to
+`54a74441f`" above. Each line of the reference here is at
+`b73c43d5e`.
+
+- **P1242 (plan, steps 11 and 13, `bot-core`). A map in memory is a cache
+  or it is state. Only a cache has a size limit.**
+  - **Problem in the reference:** commit `fed50f025` (in v0.1.192) puts
+    the same "remove the oldest" code on maps of two kinds.
+    - Some maps are caches. A removed entry costs only one more read: the
+      image count of a transcript
+      (`server/drivers/claude-transcript-images.ts:115-117`) and the
+      metadata of a page (`server/app-docs.ts:121`).
+    - Other maps hold a decision. The room post budget keeps a refusal.
+      Its comment says: "losing a refusal would let a ring re-form one
+      call later" (`server/index.ts:13753`). When 1,000 other rooms have a
+      newer post, the budget of the room goes, and its refusal goes with
+      it (`:13751`, `:13756`, `:13761`).
+    - The set of routine runs that the owner started removes the oldest
+      of 2,000 runs (`server/index.ts:700`, `:14353`). A manual run that
+      still works after 2,000 newer runs then counts as a run that the
+      owner did not start (`server/host/cloud-lending-turns.ts:68`). The
+      lent computer then refuses it as "not-owner"
+      (`server/cloud-lending.ts:119-120`, `:123`).
+    - The release problem: this is a judgment call. The loss of a decision
+      when a map is full answers no release problem. The limits themselves
+      came for "Memory and the number of processes" of section 5 of
+      [`changelog.md`](../research/changelog.md). The release v0.1.192
+      says: "**The server keeps less in memory** (its caches are now
+      bounded) and reuses database statements."
+  - What we do:
+    1. `bot-core` has one small cache type with a size limit. It removes
+       the entry that it used last a long time ago. A test checks that a
+       removed entry gives the same answer after one more read.
+    2. A value that decides (a refusal, a grant, the mark of who started a
+       run) is state. It goes into the store with the work that it belongs
+       to, or into a map whose entry leaves only when that work ends. No
+       size limit removes it.
+    3. Each map of the runtime says its kind in its type, so a review sees
+       which maps can lose an entry.
+  - Options:
+    - (a) Follow the reference: each map gets its own limit code when it
+      grows too large.
+    - (b) Do 1 to 3 (recommended).
+  - Why (b): a cache that forgets costs time, and state that forgets
+    changes what the bot may do. Step 11 already has state in memory of
+    this kind: the pending title attempts
+    (`server/host/thread-titles.ts:16-23`, P1130) and the room speakers
+    (P184).
+  - The maps of the examples belong to other features:
+    [`bot-coordination.md`](bot-coordination.md) (the room post budget)
+    and [`automations.md`](automations.md) (the routine runs).
+  - Crate: `bot-core`.
+
+The most important: P1242 (a judgment call), because a full map can remove
+a refusal that keeps bots from a loop of posts.

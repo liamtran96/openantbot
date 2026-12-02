@@ -37,6 +37,11 @@ that the range changed has the mark "(changed in v0.1.190)", with the old
 value "at `fa1a92378`". v0.1.188 and v0.1.189 have no tag, so each commit of
 the range is in v0.1.190.
 
+The changes from `54a74441f` to `b73c43d5e` (2026-12-02, the merge of the
+release branch v0.1.192) are in "Changes up to `b73c43d5e` (v0.1.192)":
+the flag `OMB_TEAMMATE_SKILLS` and its golden profile. A fact that the
+range changed has the mark "(changed in v0.1.192)".
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -531,6 +536,103 @@ lines), `458856dc8`, `eb65d5d8c` (the Local VM text input),
   `fa1a92378` and `54a74441f` they are `:216`, `:217`, `:218-219` and
   `:972`.
 
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section covers the range `54a74441f..b73c43d5e`. `b73c43d5e`
+(2026-12-02) is the merge of the release branch v0.1.192. Each commit
+below is first in v0.1.192 (`git tag --contains`). No tag v0.1.191 exists.
+`announcements/releases.json` at `b73c43d5e` stops at 0.1.187, so no
+release note names these changes. One reader read the teammate skills
+part of `801c1ff7f` whole, and the diff of `server/index.ts` of the range.
+Each line here is at `b73c43d5e`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A new flag `OMB_TEAMMATE_SKILLS`. It is `"0"` when the server setting `teammateSkills` is `off`, else `"1"`. With `"0"`, a Chief's `skill_manage` loses the action `teammates`, the field `changes` and their sentence. The other Chief tools stay | `801c1ff7f` | v0.1.192 | `server/agents-turn.ts:20-23`, `:55`; `server/drivers/agents-catalog-profile.ts:23-24`, `:62`; `server/drivers/agents-catalog.ts:901-911`; `server/index.ts:1802-1803` | 3.3, 4 |
+| The URL form and the bot box carry the new flag | `801c1ff7f` | v0.1.192 | `server/drivers/agents-mcp-env.ts:9`; `server/bot-box/env.ts:29` | 3.4.1 |
+| A new golden profile `skills+teammates-off`: 65,722 bytes and 59 tools in `profiles.json`, 18,360 bytes and 18 tools in `bridged.profiles.json`. No other profile changed | `801c1ff7f` | v0.1.192 | `server/drivers/agents-catalog-goldens/profiles.json:2099-2163`; `bridged.profiles.json:806-829`; `server/drivers/agents-catalog-wire.test.ts:76-77`, `:132`, `:236`, `:393-405`; `server/drivers/agents-bridge-wire.test.ts:78`, `:126` | 3.12 |
+
+1. **How the flag is made.**
+   1. `agentsIntegration` puts the setting into the facts of the host at
+      the start of each turn: `teammateSkills: liveTeammateSkillsMode()`
+      (`server/index.ts:1802-1803`).
+   2. `agentsServerEnv` writes `OMB_TEAMMATE_SKILLS: flag(host.teammateSkills
+      !== "off")` (`server/agents-turn.ts:55`). So `apply` and `ask` both
+      give `"1"`. `ask` does not change the tool list.
+   3. `catalogProfileFromEnv` reads `env.OMB_TEAMMATE_SKILLS !== "0"`
+      (`server/drivers/agents-catalog-profile.ts:62`). An absent flag
+      means on, as for workflows, memory and the local VM.
+   4. The catalog now has one function, `withoutTeammates`, for the
+      `skill_manage` of a bot that may not change teammates. It removes
+      the field `changes`, the enum value `teammates` and the sentence
+      `CHIEF_SKILLS_TARGET` (`server/drivers/agents-catalog.ts:901-907`).
+      A Chief with the flag `"0"` gets it (`:908-909`). A bot that is not
+      a Chief gets it as before (`:911`).
+2. **What the bytes show.** The profile `skills` has 66,110 bytes and 59
+   tools. `skills+teammates-off` has 65,722 bytes and the same 59 tools,
+   388 bytes less (`profiles.json:2099-2100`). Its `skill_manage` is the
+   same JSON as the one of `skills+non-chief`, and each other tool is the
+   same as for a Chief (`server/drivers/agents-catalog-wire.test.ts:393-405`).
+   In the bridged list the two profiles have the same 18,360 bytes,
+   because `skill_manage` is not in the short list
+   (`bridged.profiles.json:806-807`). There the change shows only through
+   `find_tool`.
+3. **The cache of the prompt.** The comment of `server/agents-turn.ts:1-4`
+   says that a tool that changes between two turns of one conversation
+   "would re-bill the whole conversation at the uncached price". The
+   comment of `AgentsConversation` says: "A settings change may change
+   them" (`:10`). So a change to
+   or from `off` changes the schema of the Chief's `skill_manage`, and
+   each Chief conversation pays the uncached price one time at its next
+   turn. Read from the code. Nobody measured it.
+4. **A turn and the setting.** The flag is fixed for the turn. The route
+   reads the setting again at each call (`server/index.ts:11126`). So the
+   list can show `teammates` while the route refuses it, and the reverse.
+   The comment of `agentsIntegration` covers this: "Only advertises the
+   tools; the routes behind them refuse regardless." (`:1801`). The host
+   rules are in [`team-structure.md`](team-structure.md).
+5. **A Skill Burger replay mints a turn bearer.** Commit `9c1c3062a`,
+   which another reader owns. The record of a turn bearer has a new
+   optional field `replay?: true`. The comment says: "minted by the server
+   for a Skill Burger replay of this turn's computer: the gate count and
+   journals leave it out" (`server/index.ts:1588`). Only the field was
+   read for this file.
+6. **Problems of `changelog.md` section 5.** "The size of the tool list of
+   one turn": the flag makes the list smaller by 388 bytes. Item 3 is a
+   cost of the switch. No release text yet (v0.1.192).
+
+**Lines that moved.** Each line was found by its text at `b73c43d5e`.
+
+- `server/agents-turn.ts` (135 → 138): +1 after line 7, +1 at line 20
+  (the comment of `host`), +1 after line 52. So, from `54a74441f` (the
+  same at `238f2c67e`): `:21` → `:23`, `:24-32` → `:26-34`, `:28` →
+  `:30`, `:36-60` → `:38-63`, `:48` → `:50`. `:1-4` does not move.
+- `server/drivers/agents-catalog-profile.ts` (72 → 75): +2 after line 22,
+  +1 after line 59. So `:23` → `:25`, `:27` → `:29`, `:27-28` → `:29-30`,
+  `:62` → `:65`. At `b73c43d5e` the interface is `:7-48` and
+  `catalogProfileFromEnv` is `:51-75`. The body cites `:7-44` and `:46-69`
+  at `eee23ebbe`.
+- `server/drivers/agents-catalog.ts` (914 → 917): lines up to 900 do not
+  move, so `:885` stays. `ROLE_TOOLS` `:901` → `:908`. The strip of a
+  non-Chief `skill_manage`, `:904-907` at `238f2c67e` and `54a74441f`, is
+  now `withoutTeammates` at `:901-907`. `:913-914` → `:916-917`.
+- `server/drivers/agents-mcp-env.ts` (13 lines): line 9 changed in place.
+  No line moved.
+- `server/request-auth.ts` (785 → 786): +1 after line 523 (`66687f49f`).
+  So `:552-559` → `:553-560`. `:76-78` and `:320` do not move.
+- `server/drivers/agents-catalog-wire.test.ts` (508 → 526): `:97` →
+  `:99`. `server/drivers/agents-bridge-wire.test.ts` (408 → 410): `:92` →
+  `:93`.
+- `profiles.json` (2,099 → 2,164) and `bridged.profiles.json` (806 → 830):
+  only the new profile is added at the end. No line moved.
+- `server/index.ts` (15,157 → 15,153): lines 1402 to 1407 at `54a74441f`
+  became two lines (`0e546223d`). Each line after 1407 is 4 lower. The
+  citations at `54a74441f` in this file move: `:1806` → `:1802`,
+  `:9047-9052` → `:9043-9048`, `:9069` → `:9065`, `:9075` → `:9071`,
+  `:9426` → `:9422`, `:11130` → `:11126`, `:11922` → `:11918`, `:12705` →
+  `:12701`, `:12752` → `:12748`, `:12991` → `:12987`. The citations at
+  older commits were not found again.
+
 ## 2. Files read completely
 
 Line counts are at `eee23ebbe`. "Ranges" means that only those lines were
@@ -755,6 +857,22 @@ stay at their commits. Line counts at `54a74441f`, with the count at
 | `server/index.ts` | 15,157 (15,200) | single lines found by search (section "Changes up to `54a74441f`") |
 | all diffs of the owned commits (not `enterprise/`) | | whole |
 
+**Read again at `b73c43d5e`** (the update to v0.1.192). Line counts at
+`b73c43d5e`, with the count at `54a74441f` in brackets.
+
+| File | Lines | How |
+|---|---|---|
+| `server/agents-turn.ts` | 138 (135) | lines 1-70, 96-138, and the diff |
+| `server/drivers/agents-catalog-profile.ts` | 75 (72) | lines 15-30, 55-75, and the diff |
+| `server/drivers/agents-catalog.ts` | 917 (914) | lines 880-917, and the diff |
+| `server/drivers/agents-mcp-env.ts` | 13 (13) | lines 5-13 |
+| `server/bot-box/env.ts` | 95 (95) | diff |
+| goldens: `profiles.json`, `bridged.profiles.json` | 2,164 (2,099), 830 (806) | names, bytes and counts of each profile by script, and the diff |
+| `server/drivers/agents-catalog-wire.test.ts`, `agents-bridge-wire.test.ts` | 526 (508), 410 (408) | diff |
+| `server/request-auth.ts` | 786 (785) | diff, and the cited lines found by search |
+| `server/index.ts` | 15,153 (15,157) | diff of the range, lines 1574-1610, 1795-1807 |
+| the diff of `801c1ff7f` (its teammate skills part) and of `e9ab2c9a7` | | whole |
+
 ## 3. How it works
 
 ### 3.1 Two MCP servers with the same tool name
@@ -858,7 +976,9 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 3. The proxy reads the env one time when it starts:
    `catalogProfileFromEnv(env)` (`agents-catalog-profile.ts:46-69`).
    "Everything is off unless the harness says \"1\"". Three flags are on
-   unless `"0"`: workflows, memory and the local VM.
+   unless `"0"`: workflows, memory and the local VM. At `b73c43d5e` a
+   fourth, `OMB_TEAMMATE_SKILLS`, is on unless `"0"`
+   (`agents-catalog-profile.ts:62` at `b73c43d5e`) (changed in v0.1.192).
 4. `agentsToolList(env)` (`agents-mcp.ts:14-19`):
    1. `available = availableTools(profile)`.
    2. with the bridge on (`OMB_AGENTS_TOOL_BRIDGE === "1"`), the listed
@@ -906,6 +1026,7 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 | 7 Chief tools: `create_bot`, `list_team_setup`, `list_team_library`, `propose_team_setup`, `propose_bot_deletion`, `manage_room`, `retry_thread` | the bot is a Chief | `:814-816`, `:878-880` |
 | the fields `for_bot_id` and `browserProfile` of `propose_profile`, `propose_model`, `reset_cloud_computer` | the bot is a Chief (else the fields and their sentence are removed) | `:817-818`, `:880-884` |
 | (commit `718d02334`) (changed in v0.1.187) the action `teammates`, the field `changes` and their sentence in `skill_manage` | the bot is a Chief (else they are removed) | `agents-catalog.ts:904-907` at `238f2c67e` |
+| (commit `801c1ff7f`) (changed in v0.1.192) the same action, field and sentence for a Chief | `OMB_TEAMMATE_SKILLS` is not `"0"` (the server setting `teammateSkills` is not `off`) | `agents-catalog.ts:901-911` at `b73c43d5e` |
 | `list_unread_notifications`, `mark_notifications_read` | the bot is the helper bot (added last) | `:885` |
 | `vm_exec` | not a cloud home, and a local VM can run | `:836-846` |
 | any tool of a group in `OMB_TOOLS_OFF` | the group is not off | `agents-tool-groups.ts:40-48` |
@@ -1890,6 +2011,7 @@ reaches them (`server/request-auth.ts:320`, `:552-559`).
 | `OMB_CHIEF_OF_STAFF`, helper bot flag | the role |
 | 15 feature flags, 16 with `OMB_TEAM_BOARD` (commit `07e6de9c6`) (changed in v0.1.187) | section 3.3 |
 | `OMB_TOOL_SCHEMA_PROFILE` (commits `68991787a`, `09a4d73cb`) (changed in v0.1.187) | `gemini`, `moonshot`, or `listShare:<bytes>`: how `tools/list` is fitted. It travels over the URL form too (`agents-mcp-env.ts:11` at `238f2c67e`) |
+| `OMB_TEAMMATE_SKILLS` (commit `801c1ff7f`) (changed in v0.1.192) | `"0"` when the server setting `teammateSkills` is `off`, else `"1"`. It travels over the URL form and into the bot box (`agents-turn.ts:55`, `agents-mcp-env.ts:9`, `server/bot-box/env.ts:29` at `b73c43d5e`) |
 | `OMB_TOOLS_OFF` | comma list of `meetings`, `data`, `pages`, `images`, `email`. Unknown names are ignored "so an older proxy never fails a turn" (`tool-groups.ts:29-33`) |
 | `OMB_AGENTS_TOOL_BRIDGE` | `"1"` or `"0"`, always written |
 | `OMB_AGENTS_DEFER_TOOLS` | `"1"` on Claude with tool search |
@@ -2225,3 +2347,13 @@ Added by the update to v0.1.187 (`238f2c67e`):
 - After v0.1.187 (`fa1a92378`): the goldens were not made again. The 48
   bytes were computed from the text of the change (39 + 9) and agree with
   `profiles.json`. The tests of the reference were not run.
+- From the update to v0.1.192 (`b73c43d5e`):
+  - The cost of the uncached turn after a change of the setting
+    `teammateSkills`. Read from the comment of `server/agents-turn.ts:1-4`,
+    not measured.
+  - The tests of the reference were not run. The golden bytes were read
+    from the files.
+  - The Skill Burger replay bearer (`server/index.ts:1588`) was read as
+    one field only. Another reader owns `9c1c3062a`.
+  - The citations of `server/index.ts` at commits older than `54a74441f`
+    were not found again.

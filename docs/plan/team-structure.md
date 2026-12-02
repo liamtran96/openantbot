@@ -591,3 +591,127 @@ team: the Local VM, Stop and the set-up.
 - **Cites that moved.** `server/index.ts:9059` → `:9054`, `:9072` →
   `:9067`, `:9078` → `:9073`, `:3041-3043` → `:3043-3045`, `:13395` →
   `:13386`. `server/store.ts:658-663` → `:659-664`.
+
+## New proposals from the update to `b73c43d5e` (v0.1.192)
+
+The update read the reference from `54a74441f` to `b73c43d5e` (2026-12-02,
+the merge of the release branch v0.1.192). The research file has the
+section "Changes up to `b73c43d5e` (v0.1.192)". Each line of the reference
+here is at `b73c43d5e`. No release note of v0.1.192 was read:
+`announcements/releases.json` stops at 0.1.187.
+ P1240 follows the
+reference. P1238 and P1239 are better than the reference and come first.
+
+- **P1238 (decision, step 14 with P822 and P823, and step 10). A setting
+  that limits what a bot may do is the person's only.** No bot tool writes
+  the setting of P1240, or any other setting that limits the authority of a
+  bot. The settings tool of a bot can read it and can name the place where
+  the person changes it. In our port the entry has the tier "person only",
+  and the write path refuses it with a typed refusal.
+  - **Problem in the reference:** the person sets `teammateSkills` to
+    `ask` so that the Chief asks before it changes teammates' skills. The
+    Chief can set it back to `apply` with its own tool `app_settings`. The
+    entry `bots.teammateSkills` is a `section`, so its tier is `safe`
+    (`server/app-settings/registry-config.ts:104-111`;
+    `server/app-settings/registry.ts:47-48`). A safe write applies at
+    once, with Undo, in the owner's own conversation
+    (`server/app-settings/host.ts:158-189`). This is on this computer or a
+    self-hosted server only: on a Team Cloud or a hosted workspace no turn
+    is the owner's own, and the tool refuses the write (`:67-68`,
+    `:164-165`). The Chief keeps `app_settings`
+    when the setting is `off`
+    (`server/drivers/agents-catalog-goldens/profiles.json:2161`). The next
+    call of `skill_manage` reads the new value. Read from the code. The
+    test `server/app-settings/host.test.ts` sets the value from a bot turn,
+    but no test runs the two calls one after the other. The release
+    problem: "The approval model changed" (section 6: "Changes of a bot to
+    itself stop asking", v0.1.99, v0.1.115) and "A secret or an access
+    right in the wrong place" ("Web pages no longer get owner access",
+    v0.1.113). No release text yet (v0.1.192).
+  - Why: better than the reference. A guard that the guarded bot can lift
+    does not guard. The Undo card shows the change, but only after it
+    applied.
+  - Options:
+    - (a) Person only, as above.
+    - (b) A bot may make the setting stricter (`apply` to `ask`, `ask` to
+      `off`), and only the person makes it less strict.
+    - (c) Follow the reference: a safe entry that applies at once with
+      Undo.
+  - Source: `server/app-settings/registry-config.ts:26-34`, `:104-111`;
+    `server/app-settings/registry.ts:47-67`;
+    `server/app-settings/host.ts:1-3`, `:158-189`.
+- **P1239 (plan, step 6 with P1180, `bot-core`). A guard value that cannot be
+  read gives the strictest mode, not the default.** When the stored value
+  of the setting of P1240 is not one of the three, or the settings file
+  cannot be read, our port uses `ask` and shows one notice to the person.
+  In Rust the value is an enum. The load gives a typed error, and the
+  caller chooses `ask` for this one setting.
+  - **Problem in the reference:** the stored value is read "leniently". A
+    value such as `asks` or `true` gives `apply`, the least strict mode,
+    with one log line (`server/config-switches.ts:4-5`, `:37-43`). A
+    `config.json` that is not valid JSON is ignored, and each setting gets
+    its default (`server/config.ts:662-678`). So a person who chose `off`
+    gets `apply` after a typing error, and only the log says so. The
+    release problem: none exactly. The nearest theme is "A file written
+    over after a failed read" (v0.1.103, v0.1.151, v0.1.190): a file that
+    the server cannot read changes what the server does. This is a
+    judgment call.
+  - Why: better than the reference for a guard. A setting that only
+    widens what a bot may do keeps the default of the reference.
+  - Source: `server/config-switches.ts:1-5`, `:8-10`, `:37-43`;
+    `server/config-switches-live.ts:1-10`; `server/config.ts:662-678`,
+    `:724-734`.
+- **P1240 (plan, step 14 with P823, `bot-core`, `bot-engine`). A person
+  setting for the changes of teammates' skills: `apply`, `ask` or `off`.**
+  Follow the reference of v0.1.192 (`801c1ff7f`):
+  - `apply` is the default and keeps the rules of P823.
+  - `ask` puts each change on the card, at each approval level, Full
+    access too.
+  - `off` refuses each change with a typed refusal whose text the bot
+    can pass on. The Chief's tool then has no action `teammates`.
+  - The value is read at each call, so a change works from the next call
+    with no restart. The tool list follows it at the start of each turn.
+  - In our port the value is an enum in the settings of step 6. The tool
+    list reads it as a capability of the turn (`AGENTS.md`). The card and
+    the refusal come from the same check in `bot-core`.
+  - Why: follows the reference. A server with many bots can keep each
+    change of another bot's skills for the person.
+  - Open, from the reference: a card that was shown before a change to
+    `off` can still be approved, and an applied change can still be
+    undone (`server/host/teammate-skills-host.ts:188-221`, `:224-247`).
+    This is the person's own action. P1237 of [`skills.md`](skills.md)
+    extends the setting to the path for all bots.
+  - Source: `server/config-switches.ts:8-25`, `:37-43`;
+    `server/config-switches-live.ts:6`, `:9`;
+    `server/host/teammate-skills-host.ts:34-35`, `:150-159`;
+    `server/agents-turn.ts:55`; `server/drivers/agents-catalog.ts:901-911`;
+    `server/index.ts:1802-1803`, `:11126`, `:11564`;
+    tests `server/host/teammate-skills-host.test.ts:283-312`,
+    `server/teammate-skills.e2e.test.ts:79-94`.
+
+## New facts at `b73c43d5e` for proposals that exist
+
+- **P823.** The server setting of P1240 comes before the rules of P823:
+  `off` refuses, and `ask` always gives the card
+  (`server/host/teammate-skills-host.ts:152-159`). The cites of P823 move:
+  `teammate-skills-host.ts:20` → `:23`, `:74-87` → `:79-92`, `:89-117` →
+  `:94-122`, `:145-176` → `:150-185`, `:155` → `:164`, `:157-160` →
+  `:166-169`, `:192-211` → `:201-220`, `:214-238` → `:223-247` (from
+  `238f2c67e`). `server/index.ts:11151` and `:13406` (at `238f2c67e`) are
+  `:11126` and `:13382`. `server/drivers/agents-catalog.ts:906` is now
+  `:905`, inside the function `withoutTeammates` (`:901-907`), which a
+  non-Chief gets at `:911` and a Chief with the setting `off` at `:909`.
+  `:120-121` and `:769-784` do not move.
+- **P822, P823 and the cover rule.** The cites at `fa1a92378` move:
+  `server/host/teammate-skills-host.ts:151-152` → `:158-159`, `:181-214` →
+  `:188-221`, `:135` → `:139`.
+- **P1158 to P1161.** `server/index.ts` lines after 1407 at `54a74441f`
+  are 4 lower at `b73c43d5e`: `:4151-4153` → `:4147-4149`, `:6150-6153`
+  → `:6146-6149`, `:6173` → `:6169`, `:6178` → `:6174`, `:6561` →
+  `:6557`, `:6580` → `:6576`, `:8599` → `:8595`, `:8612-8619` →
+  `:8608-8615`, `:9876-9880` → `:9872-9876`. The cites of "New facts from
+  v0.1.190" move too: `:9054` → `:9050`, `:9067` → `:9063`, `:9073` →
+  `:9069`, `:13386` → `:13382`, `:3043-3045` → `:3039-3041`.
+- **P274.** Its cites of `server/request-auth.ts` at
+  `96ff84455` are at `b73c43d5e`: `:111` → `:118`, `:112` → `:119`,
+  `:745-749` → `:770-774`.
