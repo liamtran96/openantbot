@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/agent-tools.md`](../research/features/agent-tools.md)
-(batch 6, reference commit `eee23ebbe`; updated to `238f2c67e`, v0.1.187). The steps, the pull requests and the
+(batch 6, reference commit `eee23ebbe`; updated to `238f2c67e`, v0.1.187, to
+`fa1a92378`, and to `54a74441f`, v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `docs/plan/`, `docs/research/`,
@@ -314,3 +315,250 @@ The update read the reference from `238f2c67e` (the tag v0.1.187) to
 - **P847.** The answer of `list_team_setup` is now a second place where
   the words that the model reads depend on the role and the audience
   (`server/routes/internal-chief-team.ts:51-56`).
+
+## New proposals of v0.1.190 (P1029 to P1039)
+
+The update read the reference from `fa1a92378` to `54a74441f` (2026-12-01,
+the tag of the release v0.1.190). The research file has the section
+"Changes up to `54a74441f` (v0.1.190)" and the new section 3.14. Each line
+of the reference here is at `54a74441f`. The main session gives the
+P-numbers.
+
+Some proposals use the code of a fix that the reference merged and then
+reverted in the range (#7853, #4940). The fix is not in v0.1.190, so the
+problem is still in the code at `54a74441f`.
+
+- **P1029 (step 12, refines P846). Our fit chooses which tools a session
+  leaves out, and the turn names them.** When a driver capability says
+  that the engine drops tools past a byte limit, our fit does not leave
+  the choice to the engine. It keeps a fixed set of tools that it never
+  leaves out: `list_bots`, `coordinate_bots` and `assignment_status` when
+  we have them, and `tool_result_read` (P200). Then it keeps the protected
+  tools of P846, and then the rest by size. When a tool is left out, the
+  turn gets one line that names it and says how to get it back (turn off a
+  server that the bot does not need). The capability carries the measured
+  limit of the engine, never the name of the agent.
+  - **Problem in the reference:** on the native Antigravity CLI a session
+    that is over its 55,000 bytes at its shortest cut keeps each tool at
+    its shortest (`server/tool-list-budget.ts:8-9`, `:227-239`). Then the
+    CLI leaves out its largest tools with no error. The six protected tools
+    are only made smaller (`:43`), and `list_bots`, `assignment_status` and
+    `tool_result_read` are not among them. The bot is not told: only a
+    server log line says "the engine leaves out its largest tools first"
+    (`server/drivers/session-tool-budget.ts:90-92`). So a bot can lose the
+    tool that reaches its team and not know it. The reference made the fix
+    (`a7adf58a4`: a never-drop set; `63292208c`: the line "[Tools left
+    out]") and reverted it before the tag (`5e834000d`: "its own
+    tool-budget and coordination tests fail in CI"). This is the problem
+    "The size of the tool list of one turn" of `changelog.md` section 5:
+    v0.1.182 and v0.1.184, and again in the range of v0.1.190.
+  - Options:
+    - a) follow the reference: shrink the protected tools, and let the
+      engine drop the rest.
+    - b) this proposal (recommended).
+  - The numbers of the reverted fix are a useful reference: a budget of
+    55,000 bytes, and one tool kept up to 56,608 bytes on the CLI 1.5.17
+    (`server/tool-list-budget.ts:1-9`).
+- **P1030 (step 12, refines P846). A server says that it takes a share of the
+  byte budget, as data.** Each MCP server that we start has a typed field
+  in its launch record that says if it fits its list into a share. The
+  budget code reads that field. A test checks that each server we ship has
+  it.
+  - **Problem in the reference:** the budget code finds the servers that
+    take a share by a regular expression over the path of their script
+    (`server/drivers/session-tool-budget.ts:24`, used at `:75`). A server
+    that is not in the expression is "other": 8,000 bytes are set aside for
+    it, but its list goes to the CLI with no fit (`:93`). The Local VM and
+    VPS computer bridges were "other" until `3fa9bc914`. Their list (about
+    112 KB, from the commit message) made the CLI drop the largest tools of
+    the session. This is "The size of the tool list of one turn": the fix
+    of v0.1.184 (`b2e662007`, the relayed servers) did not cover them, and
+    v0.1.190 fixed them: "fits the tool budget with a Local VM or VPS".
+  - Options:
+    - a) follow the reference: a list of script names.
+    - b) a typed field on each server (recommended).
+- **P1031 (step 12, refines P846 and P197). One schema normaliser for each
+  engine capability, on each list that we send.** A driver capability
+  names the subset of JSON Schema that the engine accepts (for example:
+  each array needs `items`; no `$ref`; no `x-*` keys). One function
+  converts each tool schema to that subset before any fit, for our own
+  list and for each relayed server. A tool that cannot be converted is
+  left out with a notice that the person sees. It is never sent half
+  valid. The golden test of P197 has one case for each capability.
+  - **Problem in the reference:** the rule "Gemini needs `items` on each
+    array" is in two places, and each was fixed alone. The Gemini profile
+    has `withArrayItems` and `geminiSafeSchema`
+    (`server/tool-schema-profile.ts:277`, `:348-353`). The session share
+    path has its own `withArrayItems` (`server/tool-list-budget.ts:98-111`,
+    `:155-161`). The own list under the Gemini profile goes through
+    `fitToolListForBudget` (`server/tool-schema-profile.ts:389`), which
+    runs neither. A tool with a bare `{"type":"array"}` made Gemini refuse
+    the whole request (messages of `8ad9b18ed` and `dcb1fdc11`). A schema
+    that the engine cannot convert is dropped by the engine with no log
+    line (`server/tool-schema-profile.ts:352`). This is "The size of the
+    tool list of one turn" (the gemini profile in v0.1.182, `items` on a
+    collapsed array in v0.1.186, the rest in v0.1.190: "**Gemini and
+    Antigravity** keep MCP tools with unusual schemas") and "Sign-in to an
+    engine, and engine CLIs that change".
+- **P1032 (step 12, with P197). Each value of an enum has words, and a field
+  that chooses who sees data keeps its words in each fit.** Each value of
+  an enum in our catalog has a few words in its field description. A
+  field whose value decides who can see the data (for example a public or
+  a private page) is on a list of fields that a fit never shortens. The
+  golden test checks that each enum value is named in the words.
+  - **Problem in the reference:** `publish_page` got
+    `visibility: { enum: ["public", "owner"] }` with no description
+    (`server/drivers/agents-pages-tools.ts:29`). Its tool text still says
+    "Publish a page you made to a public link anyone with it can open"
+    (`:19-20`). So when the person says "only for me", no text tells the
+    bot to send `"owner"`. The words came out to fit the catalog budget:
+    the commit `3ac08d25b` is "the owner-only choice in fewer words, inside
+    the catalog budget", the fourth change of one sentence in three days.
+    The bot learns the meaning only after a publish, from its result
+    (`server/pages/publisher.ts:196-197`). This is "The size of the tool
+    list of one turn", in v0.1.190. The cost for us is a few bytes for each
+    enum.
+- **P1033 (the step of bot pages, P644 option a). A page belongs to one bot,
+  and an id of another bot gets a typed refusal.** The record of a page
+  names its bot. An update, a change of visibility or an unpublish by
+  `page_id` from another bot gets a typed refusal with no side effect. An
+  id that this server has no record of is refused. It is never taken down
+  as "a page of another device". The person's own card actions stay
+  allowed.
+  - **Problem in the reference:** `publish` and `unpublish` read the record
+    by its id only (`server/pages/publisher.ts:117`, `:149`, `:352`), and a
+    new record keeps the old `botId` (`:190`, `:243`). So a bot that has
+    the `page_id` of another bot's page can publish over it or unpublish
+    it. With `visibility: "owner"` it takes the other bot's public page
+    down and puts its own files in its place (`:174-192`). With an unknown
+    id, the server takes down a public page that it has no record of
+    (`:172-177`). The first part was there before the range; the range
+    adds the switch and the unknown id (`135d80979`, `12f369f2a`). No
+    release names this. It is a judgment call near the theme "A secret or
+    an access right in the wrong place".
+  - No step of `README.md` covers published pages. This proposal waits for
+    P644 option a (`chat-apps-and-tables.md`), as the bot link waited in
+    batch 16.
+- **P1034 (step 6, and the step of bot pages). The store of pages never
+  writes over a file that it could not read.** Follow our answer of
+  `changelog.md` section 7: a save takes a value that only a successful
+  load can make. A file that cannot be read gives a typed error, and the
+  file is set aside, not written over.
+  - **Problem in the reference:** the store reads a file that it cannot
+    read or parse as an empty list (`server/pages/store.ts:40-48`). The
+    next publish saves the whole list (`:51-54`), so it writes over the
+    file with one record. Each other page then has no record. The page
+    "Published apps" and the bot library no longer list it, because they
+    read the store (`server/host/published-apps.ts:132`;
+    `server/index.ts:11922`). A live page is no longer published again. An
+    owner page answers 404, because its link checks the record
+    (`server/pages/service.ts:41`). A public page stays on the web. Its
+    card and `unpublish_page` with its `page_id` can still take it down
+    (`server/pages/publisher.ts:274-279`, `:352-353`). This is "A file written over after a failed read" (v0.1.103,
+    v0.1.107, v0.1.151). The v0.1.190 note fixes the same problem in
+    another store: "Saved logins are never written over when their file
+    can't be opened". The store of pages does not do the same.
+- **P1035 (the step of bot pages). The files of a page go in by a staged
+  swap, and one function at start-up puts right a stopped swap.** Follow
+  the reference for the swap (a staging folder, then two renames, and the
+  old folder back on a failure). Add one function at start-up that finds
+  each `.old` and `.tmp` folder of the pages and restores or removes it.
+  - **Problem in the reference:** a save that stops between its two
+    renames leaves the page under `<id>.old`. Only the next save of the same
+    page moves it back (`server/pages/owner-files.ts:35`). Until then the
+    link answers 404, but `owner-pages.json` still lists the page
+    (`owner-files.ts:55-73`). No check runs at start-up. Before `19967f1d1`
+    (v0.1.190) the old folder was deleted before the new one was in place.
+    This is "A file written over after a failed read" (v0.1.103, v0.1.107,
+    v0.1.151), in its write form: v0.1.190 fixed the write form
+    (`19967f1d1`), but not the stopped swap. It is also "State lost at a
+    restart or a crash".
+- **P1036 (step 12 and step 14, refines P200). A hand-off result is read to
+  its end by its assignment id.** The runtime keeps the whole result of a
+  hand-off, or keeps a `truncated` flag and the full length. The text of
+  `assignment_status` says "(first part, N of M characters)". The large
+  result reader of P200 reads the rest by the assignment id.
+  - **Problem in the reference:** `assignment_status` shows at most the
+    first 2,000 characters of a teammate's result, marked "(first part)",
+    and gives no way to read on (`server/drivers/agents-call.ts:81`,
+    `:103`). The runtime keeps at most 12,000 characters
+    (`server/runtime/runtime.ts:54`). So a bot can give a part of a long
+    report as the whole. The reference made the fix (`7073221ea`,
+    `da551afba`) and reverted it before the tag (`5e834000d`). No release
+    names this case, because the fix never reached a release. It is a
+    judgment call inside the problem "The same work done or delivered two
+    times, or lost".
+- **P1037 (step 12). A blank optional argument means "not given", in one
+  place.** Each optional field of a tool says in the catalog if a blank
+  value means "not given". One function applies it before the choice of
+  the member tool, before the approval and before the bound check.
+  - **Problem in the reference:** a strict engine that fills each optional
+    field sends `show_html` with `app_id: ""` for a new page. A blank
+    counts as given (`packages/phone-protocol/src/agents-tool-names.ts:8`,
+    `:27`), so the call becomes `update_html` and is refused: "app_id: is
+    required, the id show_html returned."
+    (`packages/phone-protocol/src/app.ts:475-476`). The same occurs for
+    `show_widget` (`server/drivers/agents-call-cards.ts:68-70`). The list
+    of blank keys is in a second file and does not have `app_id`
+    (`server/drivers/agents-blank-arguments.ts:10-16`). The fix (#4940) was
+    dropped from the release because a bundled HTML file needs a rebuild
+    (`658ee0755`). No release names this. It is a judgment call.
+- **P1038 (decision, with P644). If bots publish pages, only the owner form,
+  on our own server.** Follow the "owner" mode of the reference: the files
+  stay in the data folder, our local server serves them only to the
+  person, in a sandbox, and a one-time code lets an outside browser in to
+  one page. The grants stay in memory, as in the reference, and the UI says
+  that a restart closes the open copies. No public form.
+  - Why: follows the reference for the owner mode
+    (`server/pages/owner-links.ts:1-11`, `:158-231`;
+    `server/pages/owner-files.ts:21-52`). A public page needs a pages
+    service that someone operates (`server/pages/client.ts`). D10 says "We
+    operate no service and hold no data". So the owner form is the only
+    one that fits our product.
+  - Options:
+    - a) owner pages only (recommended).
+    - b) also public pages, on a service that the person chooses (a new
+      decision, against D10 as it is).
+- **P1039 (the step of bot pages, with P1038). The link of a page is made when
+  it is shown.** The record keeps the page id. The window builds the link
+  from the address of the server at that time.
+  - **Problem in the reference:** the link of an owner page is fixed with
+    the address of the server when the page is published
+    (`server/pages/publisher.ts:154`). With no public address, it is
+    `http://127.0.0.1:<PORT>` (`server/index.ts:11922`). After a change of
+    the address or of the port, the old cards keep a link that does not
+    open. Not checked in a running app. No release names this. It is a
+    judgment call.
+
+## New facts at `54a74441f` for proposals that exist
+
+No older proposal is wrong or not needed after this range.
+
+- **P846.** The range adds the Local VM and VPS computer bridges to the
+  servers that take a share (`server/drivers/session-tool-budget.ts:24`,
+  commit `3fa9bc914`). Lines that moved: `server/tool-list-budget.ts`
+  `:170-188` → `:189-207` and `:208-235` → `:227-254`. The budget still
+  turns on only for the `agentInfo.name` "Antigravity ACP Server"
+  (`server/drivers/antigravity-acp.ts:790`). Antigravity now starts a new
+  process when its MCP servers change (`server/drivers/antigravity.ts:202-204`).
+  P1029, P1030 and P1031 refine P846.
+- **P199 and P202.** The bridge now also turns on for an OpenAI-compatible
+  server marked `local: true` (`server/agents-bridge-switch.ts:40-47`,
+  commit `b14f59343`). The gate is still the driver kind
+  `"openai-compat"` (`:46`), one more case for P199.
+- **P200.** P1036 extends it to a hand-off result.
+- **P197 and P956.** The goldens of all profiles but one grow by 42 bytes
+  for one field (`publish_page`, `visibility`). The catalog baseline did
+  not move (62,124 for `default`,
+  `server/drivers/agents-catalog-wire.test.ts:97`). The bridged baseline
+  of `default` moved by hand from 18,076 to 18,602
+  (`server/drivers/agents-bridge-wire.test.ts:92`), much more than the
+  growth, so it now hides 269 bytes of future growth. This supports P956:
+  totals computed from the lines of each tool.
+- **P955.** The v0.1.190 note now names the change: "A Chief of Staff's
+  setup change to a bot that fewer people can see waits on a card for
+  you." It names the change, not the problem of P955 (the tool text). So
+  P955 stays a judgment call.
+- **P849 and P851.** `server/drivers/chat-mcp-tools.ts` changed in the
+  range. Its cited lines move: `:83` → `:86`, `:98-100` → `:101-103`,
+  `:584-585` → `:590-591`.

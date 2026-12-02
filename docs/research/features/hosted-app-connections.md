@@ -10,7 +10,11 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the changes of the section
+    "Changes up to `54a74441f` (v0.1.190)" and each statement that a change
+    corrects. Three readers read the commits from `fa1a92378` to
+    `54a74441f` that change the files that this file cites.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187, which has no
     tag and no release): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
@@ -91,7 +95,8 @@ of a team.
   `https://mcp.whop.com/mcp` (`src/lib/hosted-mcp-apps.ts:30-38`). It has a
   browser sign-in and no key.
 - **Hosted app table:** a list of eight hosted MCP apps in the window code
-  (`src/lib/hosted-mcp-apps.ts:27-107`). Each row gives an address, a name,
+  (`src/lib/hosted-mcp-apps.ts:27-107`). Since v0.1.190 it has nine rows
+  (`:27-117` at `54a74441f`; changed in v0.1.190). Each row gives an address, a name,
   an icon, a text and, for some apps, a key field. The cards, the search,
   the "Connected" filter and the count all come from this table
   (`:27-28`).
@@ -118,7 +123,10 @@ of a team.
   access** is the level that asks for nothing. See `approval-levels.md`.
 - **Composio:** an outside service that gives many connected apps through
   one MCP endpoint (decision D12). Its path in the reference project has
-  its own send card.
+  its own send card. Since v0.1.190 a second path exists: **Composio
+  Connect**, a hosted app card for the person's own Composio account. It is
+  an ordinary custom MCP server, so it does not use that send card (section
+  "Changes up to `54a74441f` (v0.1.190)"; changed in v0.1.190).
 - **Gate, PKCE, dynamic client registration, loopback listener:** see
   `custom-mcp-servers.md` section 1. In short: the gate filters and checks
   each MCP call. PKCE is a one-time secret that ties the sign-in to the
@@ -226,6 +234,127 @@ starts with the read verb `SEARCH`. For the two connections of this file,
 `mcp_postiz_schedulePostTool` is outbound and `mcp_whop_payouts_create` is
 not, as before.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+The range is `fa1a92378..54a74441f`. `54a74441f` is the tag v0.1.190, the
+first release after v0.1.187. Three readers read the commits of the range
+that change a file that this file cites, and the writer checked each line
+below at `54a74441f`. The list gives the net change of each file. Each line
+number in this section is at `54a74441f`.
+
+This file was at `238f2c67e` before this update. No update read
+`238f2c67e..fa1a92378` for this file. A `git diff --stat 238f2c67e
+fa1a92378` of the files of the two connections and of the shared paths
+(`outbound.ts`, `connector-gate.ts`, `chat-apps-mcp.ts`,
+`mcp-oauth-store.ts`, `mcp-http.ts`, `provider-tool-allow.ts`) shows one
+change only: `64bdbcdf4` in `server/auto-approve.ts`. It reads an MCP tool
+name past a server name with underscores, so the ask-a-person guard comes
+before Full access for such a server too. Release note: "**Full access
+never answers a question tool for you,** even when the MCP server's name
+has underscores." The lines that section 3.6 cites (`:112`, `:114`) are at
+`96ff84455`, so they stay. At `54a74441f`, Full access approves at `:117`
+and the outbound guard is at `:119`. `server/index.ts` and `en.json` were
+not compared for that gap.
+
+The files of the two connections did not change in the range:
+`server/postiz/`, `shared/postiz.ts`, `src/components/PostizCard.tsx`,
+`server/mcp-oauth-store.ts`, `server/key-rejections.ts`,
+`packages/phone-protocol/src/outbound.ts`, `server/connector-gate.ts` and
+`server/chat-apps-mcp.ts` are the same.
+
+1. **A new hosted app: Composio Connect** (`b8ccb0d30`). The hosted app
+   table has a ninth row (`src/lib/hosted-mcp-apps.ts:107-116`):
+   - `id` `composio-connect`, `label` "Composio Connect", `url`
+     `https://connect.composio.dev/mcp`.
+   - No `key` field, so the card uses the browser sign-in, as the hosted
+     app of section 3.5 does (`:15-17`).
+   - The icon is the glyph `Blocks`, because "Composio publishes no logo
+     licence we have checked" (`:111-112`).
+   - The description: "Your own Composio account over one MCP connection:
+     the apps already authorized there, without signing in to each one
+     again." (`en.json:54`).
+   - The notice: "Sign in with Composio. One connection carries every app
+     authorized in your Composio account, so choose which bots can reach it
+     under Bot access. It is separate from Connected apps: <product>'s own
+     Composio key and its per-app controls do not apply here."
+     (`en.json:55`).
+
+   No server code changed. Connect, Disconnect, recognition by address and
+   "Connected" are the generic code of section 3.5 (`hostedMcpApp`
+   `:129-138`, `hostedServerName` `:141-146`, `hostedConnections`
+   `:152-160`). The name `composio-connect` is not reserved: only
+   `composio` is (`shared/mcp-name.ts:2-15`, test
+   `src/lib/hosted-mcp-apps.test.ts:62-68`).
+
+   What follows from the code (derived, not run):
+   - Each tool of each app in the person's Composio account reaches each bot
+     whose selection is "every enabled MCP server", as for the hosted app
+     (`en.json:30`).
+   - A call takes the path of a custom MCP server (section 3.6). So at Full
+     access, the default level, a send of mail through this card gets no
+     "Send on your behalf?" hold and no per-bot sending rule. The hold has
+     the same callers as before: the Composio bridge
+     (`server/index.ts:14225`, `:14261`) and the meeting routes
+     (`server/meetings/routes.ts:101`, `:104`). The same send through
+     Connected apps meets the hold.
+   - Below Full access, the name rule of section 3.6 decides. The live tool
+     names of this server were not checked.
+   - Release note: "**Composio Connect:** sign in to your Composio account
+     from Apps, and bots get the apps already authorized there over one
+     connection."
+   - Problems of changelog section 5: it adds a case of "A secret or an
+     access right in the wrong place" (one sign-in carries every app of an
+     account, and the sending rule does not apply). It also gives two paths
+     to the same apps with two sets of rules. Section 6 has such pairs
+     ("A feature added, then removed or reversed").
+2. **The old SSE transport keeps the endpoint on the origin of the server**
+   (`eb5eabc5f`). The client refuses an `endpoint` event with another
+   origin, so the headers, `Authorization` too, no longer go to an address
+   that the server names (`server/mcp-http.ts:387-394`). Section 3.7 and
+   section 8 item 13 are corrected. Both connections use `http`, so they
+   did not have this problem. The POST still follows an HTTP redirect
+   (`:312`).
+   - Release note: "**MCP:** legacy SSE servers can't redirect requests to
+     another address, and sign-in uses the scopes you typed."
+   - Problem of changelog section 5: it fixes one case of "A secret or an
+     access right in the wrong place".
+
+The other commits that change a cited file make no change to the two
+connections:
+
+- `8f0a3e130`, `77c60ec6e`, `88bd43fbc` and `f62d19747` change the
+  `oauth` block of a server and its editor (`custom-mcp-servers.md`
+  changes 24 and 25). A hosted card adds no `oauth` block
+  (`src/components/McpServersPanel.tsx:406`), so its sign-in still asks for
+  the scopes of discovery.
+- `2bfb07681` adds a Cartesia key, and `2576853d6` and `bb562342a` add the
+  Boat sign-in. They change `electron/credential-patch.mjs`,
+  `electron/diagnostics.mjs`, `electron/workspace-credentials.mjs`,
+  `server/credential-env.ts` and `src/components/keys/key-catalog.ts`. The
+  Postiz parts did not change.
+- `1f3eaef82` and `32a789012` change two rows of `docs/analytics.md`.
+
+**Lines that moved, with no change of behaviour** (the old lines are at
+`96ff84455`, the new lines at `54a74441f`):
+
+- `src/lib/hosted-mcp-apps.ts`: each line after `:106` moves by 10.
+  `hostedMcpApp` `:117-128` is `:127-138`, `hostedServerName` `:130-136`
+  is `:140-146`, `hostedConnections` `:140-150` is `:150-160`, and
+  `ownMcpServer` `:152-155` is `:162-165`. The lines `:8-25`, `:27-28` and
+  `:30-38` did not move.
+- `server/mcp-http.ts`: the SSE `endpoint` code `:383-387` is `:384-397`,
+  and the POST of the SSE transport `:421-425` is `:425-430`.
+- `electron/diagnostics.mjs`: `OMB_POSTIZ_API_KEY` `:37` is `:38`, and the
+  mask `KEY_VALUE_PAIR` `:66-67` is `:67-68`.
+- `electron/credential-patch.mjs`: `PHONE_KEY_CREDENTIALS` `:35-46` is
+  `:36-47`.
+- `electron/workspace-credentials.mjs`: `postizApiKey` `:29` is `:30`, and
+  the migration log `:61`, `:70` is `:62`, `:71`.
+- `src/components/keys/key-catalog.ts`: the Postiz row `:182-185` is
+  `:192-195`.
+- `docs/analytics.md`: the row of `api_key_saved` `:146` is `:152`. Part of
+  this move came before the range.
+
 ## 2. Files read completely
 
 Line counts at `96ff84455`.
@@ -316,6 +445,21 @@ Line counts at `96ff84455`.
 | `src/assets/whop/LICENSE.txt` (201) | 1-5, for the license name: Apache-2.0 |
 
 `src/assets/whop/logo.png` was not opened.
+
+**The update to `54a74441f`.** Line counts at `54a74441f`. Read
+completely: `src/lib/hosted-mcp-apps.ts` (170). Ranges:
+`src/lib/hosted-mcp-apps.test.ts` (78) `:55-78`; `server/mcp-http.ts` (569)
+`:62-76`, `:305-330`, `:368-478`; `shared/mcp-name.ts` `:1-16`;
+`server/auto-approve.ts` `:105-125`; `server/connector-gate.ts`
+`:307-316`; `server/meetings/routes.ts` (grep of `outbound`);
+`src/components/McpServersPanel.tsx` (813) `:403-409`;
+`electron/diagnostics.mjs` (376) `:36-38`, `:66-72`;
+`electron/credential-patch.mjs` (98) `:36-38`;
+`electron/workspace-credentials.mjs` (83) (grep);
+`src/components/keys/key-catalog.ts` (303) (grep); `docs/analytics.md`
+(213) (grep); `src/locales/en.json` `:54-55`. A grep of `server/` for the
+callers of `outboundHold`. The net diff `fa1a92378..54a74441f` of each
+changed file, without `enterprise/`.
 
 ## 3. How it works
 
@@ -527,7 +671,11 @@ Line counts at `96ff84455`.
 **The record** (`src/lib/hosted-mcp-apps.ts:8-25`, row `:30-38`): `id`
 `whop`, `label` "Whop", `url` `https://mcp.whop.com/mcp`, an image icon, a
 description key, a notice key and search words. The row has no `key` field,
-so the card uses the browser sign-in (`:15-17`).
+so the card uses the browser sign-in (`:15-17`). Since v0.1.190 a second
+row of this kind is "Composio Connect" (`:107-116` at `54a74441f`). The
+steps below apply to it too. The line numbers below are at `96ff84455`. At
+`54a74441f` each line of `hosted-mcp-apps.ts` after `:106` has a number
+that is 10 larger (section "Changes up to `54a74441f` (v0.1.190)").
 
 **Recognition by address** (`hostedMcpApp`, `:117-128`):
 
@@ -757,11 +905,15 @@ credential store. Normal <product> approval modes are unchanged."
   the name must contain `api_key`, `secret`, `token`, `password` or
   `authorization` (`:66-67`). No code was found that writes those lines to
   the log.
-- **The old SSE transport sends the header to a new address.** The `endpoint`
+- **The old SSE transport sends the header to a new address** (at
+  `238f2c67e`; changed in v0.1.190). The `endpoint`
   event of an SSE server is resolved against the server address, with no
   check of the origin (`server/mcp-http.ts:383-387`). Each later POST sends
   all headers, `Authorization` too, to that address (`:421-425`). This is
-  for `type: "sse"` only. Both connections use `http`.
+  for `type: "sse"` only. Both connections use `http`. Since v0.1.190 the
+  client refuses an endpoint with another origin
+  (`server/mcp-http.ts:387-394` at `54a74441f`, commit `eb5eabc5f`). An
+  HTTP redirect of a POST is still followed (`:312`).
 
 ### 3.8 Expiry, refusal and a restart
 
@@ -1156,17 +1308,28 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
     check sends a key to a private address (`service.ts:120-125`).
 13. **The SSE endpoint must have the same origin.** Reason: a header can go
     to a new address (`server/mcp-http.ts:383-387`). This adds to P239.
+    Since v0.1.190 the reference does this (`server/mcp-http.ts:390` at
+    `54a74441f`, commit `eb5eabc5f`), so this item now follows the
+    reference. The redirect of a POST (`:312`) is still open.
 14. **No test switch in shipped code.** `OMB_POSTIZ_CLOUD_URL` accepts each
     https host (`connection.ts:39-50`). Reason: a variable in the
     environment can send the sign-in to another host. A test can inject the
     address through the constructor.
+15. **One rule for each send, on each path to an app.** Since v0.1.190 the
+    Composio Connect card gives the apps of a person's Composio account
+    through a custom MCP server. At Full access a send through it gets no
+    "Send on your behalf?" hold and no per-bot sending rule, but the same
+    send through Connected apps does (`server/index.ts:14225`, `:14261` at
+    `54a74441f`). Reason: "A secret or an access right in the wrong place".
+    Items 1 and 2 and the one approval function of changelog section 7
+    cover it.
 
 **Problems of changelog section 5 that the reference has here:**
 
 | Problem | Here | Where |
 |---|---|---|
-| A secret or an access right in the wrong place | yes | the key in clear text with no desktop, `last4`, a log line, the diagnostics mask, the SSE endpoint, a new connection for all bots (items 9-13) |
-| The approval model changed | yes | the name rule misses money actions, the sending rule only on Composio, the app view path (items 1-3) |
+| A secret or an access right in the wrong place | yes | the key in clear text with no desktop, `last4`, a log line, the diagnostics mask, the SSE endpoint, a new connection for all bots (items 9-13). **Repaired in v0.1.190:** "legacy SSE servers can't redirect requests to another address" (item 13). **New in v0.1.190:** Composio Connect gives each app of an account to a custom MCP server, with no sending rule (item 15) |
+| The approval model changed | yes | the name rule misses money actions, the sending rule only on Composio, the app view path (items 1-3). Since v0.1.190 a second Composio path exists without the send card (item 15) |
 | Sign-in to an outside service, and services that change | yes, partly handled | OAuth refresh and `needs-sign-in` work. Only a check finds a refused key. The addresses are pinned by date and version (sections 3.4, 3.8) |
 | A file written over after a failed read | yes | the token store, five methods (item 4). `config.json` refuses an invalid file (`server/config.ts:885`). The desktop migration writes nothing on a parse error (`workspace-credentials.mjs:58-72`) |
 | State lost at a restart | yes | a sign-in in progress, the rejection mark, the retry timer of a write (items 6-8) |
@@ -1243,3 +1406,13 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
   - The server takes the click of a page from the request
     (`238f2c67e:server/routes/bot-page-rpc.ts:106`). A direct HTTP call by a
     person with the "chat" level was not tested.
+- From the update to v0.1.190:
+  - Whether `https://connect.composio.dev/mcp` offers dynamic client
+    registration. No test signs in to it.
+  - The tool names of Composio Connect, and so which of its sends the name
+    rule of section 3.6 holds below Full access.
+  - That a send through Composio Connect at Full access gets no hold. It is
+    derived from the callers of `outboundHold` and was not run.
+  - `64bdbcdf4` (before `fa1a92378`, in v0.1.190) was not read by this
+    update. `server/index.ts` and `en.json` were not compared from
+    `238f2c67e` to `fa1a92378`.

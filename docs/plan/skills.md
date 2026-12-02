@@ -4,7 +4,8 @@ The proposals from the research file
 [`../research/features/skills.md`](../research/features/skills.md)
 (batch 8, reference commit `83d18e3af`; updated on 2026-11-29 to commit
 `238f2c67e`, the version commit of v0.1.187; updated on 2026-11-30 to commit
-`fa1a92378`, after v0.1.187). The steps, the pull requests and the
+`fa1a92378`, after v0.1.187; updated on 2026-12-01 to commit `54a74441f`,
+the tag of v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -120,6 +121,14 @@ the reference project.
     `server/host/skills-library.ts:310-321`; `shared/skill-md.ts:9`;
     `server/system-prompt.ts:49-50` (the index is not in the list of
     volatile sections).
+  - **Changed in v0.1.190 (commit `5c56058b7`):** the numbers of this
+    proposal are now wrong. At `54a74441f` each block has a cap of 100
+    skills and 32,000 bytes (`server/skills.ts:42-43`). The block of skills
+    from this computer and the block of project skills use the same caps
+    (`server/imported-skills.ts:542-557`). So three blocks can reach about
+    96,000 bytes, plus the Skill Burger block. The release note does not
+    name this change. The proposal is still needed, and its case is
+    stronger: one commit made each cap 8 times larger, with no total cap.
 - **P432 (plan, step 9, `bot-engine`, new facts for P61 and P103). No skill
   of the person reaches a bot unless the person turns it on.** For Claude,
   follow the reference: the isolation flags and the opt-in
@@ -145,6 +154,12 @@ the reference project.
     `server/drivers/codex-shared-home.ts:1-5`, `:15`;
     `server/drivers/claude.ts:976-981`, `:1003`;
     `server/turn-settings.ts:15-39`.
+  - **New fact from v0.1.190** (commits `9a8edf9b2`, `19250eabb`): see
+    P1040. When the person's Codex login cannot be linked into the Codex
+    home of the application, the turn keeps the person's own Codex home.
+    The code now names a case: "A Windows file link refused without
+    Developer Mode is unlinked." (`server/drivers/codex-shared-home.ts:142`,
+    `:158-163`). The fallback is older than v0.1.190.
 - **P433 (plan, step 12, `bot-engine`, new facts for P194 to P203).
   `skills_list` and `skill_manage` in the tool list of step 12.** Use the
   arguments and the gate of the reference. With no query, `skills_list`
@@ -175,6 +190,16 @@ the reference project.
   - Source: `shared/skill-md.ts:125-142`; `server/skill-folder.ts:136-153`,
     `:217-220`; `shared/redact.ts:96-98`;
     `server/imported-skills.ts:128-191`.
+  - **New fact from v0.1.190** (commit `8675e2cf7`): the person can import
+    a skill from a folder on this computer. It is one more person import
+    with no secret check and no redaction
+    (`server/routes/bot-skills.ts:84-101`; `server/skill-folder.ts:58-75`
+    at `54a74441f`). A hidden file such as `.env` is skipped as `hidden`
+    (`electron/skill-folder-plan.mjs:22`), but a file such as
+    `config/credentials.json` comes in. The release problem "A secret or
+    an access right in the wrong place" repeats in v0.1.190. At
+    `54a74441f` the cited lines of `server/skill-folder.ts` are `:58-75`
+    (`prepareSkillFolder`) and `:139-142` (the open risk).
 - **P435 (plan, step 15 or P428, `bot-core`). The automatic review is a side
   job, off by default.** Follow the reference: count the tool steps, with a
   threshold of 10 (3 to 100). One review for each bot at a time, at most 3
@@ -227,6 +252,11 @@ the reference project.
     review dialog shows only the `SKILL.md` text.
   - Source: `src/components/PendingApproval.tsx:168`, `:273-283`;
     `src/components/bot-settings/SkillsSection.tsx:286-292`.
+  - **New fact from v0.1.190** (commit `8675e2cf7`): at `54a74441f` the
+    review dialog is at `src/components/bot-settings/SkillsSection.tsx:290-296`,
+    and it still shows only `SKILL.md`. A folder from this computer can
+    bring scripts and other files, which the dialog does not show. The case
+    for this proposal is stronger.
 - **P438 (plan, P428, `bot-core`). `/name` and `/learn` follow the
   reference.** In the middle of a message, only words that a person typed
   run a skill. Code is ignored. `/learn` opens a turn with a fixed text and
@@ -250,6 +280,12 @@ the reference project.
   - Why: follows the reference. The research file lists these rules under
     "Keep as the reference does".
   - Source: `server/skill-fetch.ts:12-15`, `:96-119`, `:262-267`, `:402`.
+    At `54a74441f`: `:12-16`, `:101-124`, `:268-273`, `:411`.
+  - **Changed in v0.1.190** (commits `5c56058b7`, `00f7fd3a4`,
+    `2c78b86e6`, `d1b5fbf84`): the budget is 320 API requests and 100
+    skills (`server/skill-fetch.ts:15`, `:311-313`). A large import keeps
+    the skills that came in whole (`:452-459`). P1041 adds a rule to this
+    proposal.
 - **P441 (plan, later, `bot-core`). The built-in skills.** A switch for each
   bot, trigger words matched on word boundaries, and a start that skips a
   broken skill. A port of `posts.html` carries its MIT (MiniMock) and ISC
@@ -348,6 +384,14 @@ P-numbers.
     commit `e975031fd`). So a skill named `compact` is in the index, but
     the person cannot pick it in the menu, and `/compact` alone does not run
     it. This is a judgment call: no release problem names it.
+  - **Changed in v0.1.190** (commits `e7d05507d`, `b59f722bc`): add `new`
+    to the list. Unlike the four whole-text commands, `/new` takes text
+    after it, so the composer takes each typed `/new` and `/new <text>`
+    in a bot conversation (`src/lib/composer-commands.ts:4`, `:50-54`;
+    `src/components/use-composer-thread-command.tsx:44-45`). The server
+    list is still four names (`shared/skill-command.ts:12`). So a skill
+    named `new` is in the index, and the person cannot run it by a typed
+    command. The case for one list is stronger.
 - **P856 (new facts for P429; no step of `docs/plan/README.md` names P429, so it stays with P428 in "Gaps that have no step" of `docs/plan/README.md`). The prompt of the default bot says that an
   import arrives switched off.** The sentence is "imports are local and
   arrive switched off until reviewed there" (`server/system-prompt.ts:84`,
@@ -396,3 +440,145 @@ session gives these proposals their P-numbers.
     written (`server/skill-burger/executors.ts:30-31`; test
     `server/skill-burger/executors.test.ts:65-79`). This is a judgment
     call: no release problem names it.
+  - **Changed in v0.1.190** (commit `8675e2cf7`): the cited lines moved.
+    The rule is now in `electron/skill-folder-plan.mjs`, so that the
+    desktop main process uses it too: `unsafeFileNameProblem` at
+    `:6-8`, `:12-15`, and its call at `:21`. `server/skill-folder.ts:13`
+    exports it again. The proposal is still needed.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". It covers the range `fa1a92378..54a74441f`.
+Each line of the reference here is at `54a74441f`, the tag of v0.1.190
+(2026-12-01). The main session gives these proposals their P-numbers.
+The proposals that answer a release problem come first.
+
+- **P1040 (plan, step 9 with P432, `bot-engine`, new facts for P61 and
+  P103). A driver that cannot keep the person's engine setup apart refuses
+  the turn, or tells the person once.** When the Codex driver cannot use
+  its own Codex home, the turn stops with a typed refusal
+  (`AGENTS.md`). The person can allow, one time, that the turn uses their
+  own Codex home. The window shows that choice, not only the log.
+  - **Problem in the reference:** when the person's Codex login cannot be
+    linked into the Codex home of the application, the turn runs in the
+    person's own Codex home. Their `AGENTS.md`, their skills and their
+    chat history then reach the bot. Only the log says so
+    (`server/drivers/codex-shared-home.ts:152`, `:158-163`). The code
+    names the case: "A Windows file link refused without Developer Mode is
+    unlinked." (`:142`). The driver does not use the returned placement
+    (`server/drivers/codex.ts:435`). Commit `19250eabb` moved the notice
+    from the chat to the log, because it came again at each start. The
+    fallback itself is older than v0.1.190. The release problem: "The
+    person's own engine config reaches the bots" (v0.1.104, v0.1.170,
+    v0.1.175). The v0.1.175 rule "Codex bots no longer load your own
+    `AGENTS.md`" does not hold in this case.
+  - Why: better than the reference. P432 asks for a switch for the
+    person's Codex skills. This proposal closes the fallback that skips
+    that switch.
+  - Source: `server/drivers/codex-shared-home.ts:1-5`, `:24`, `:141-169`;
+    `server/drivers/codex.ts:435`; commits `9a8edf9b2`, `19250eabb`.
+- **P1041 (plan, later with P440, `bot-core`). An import that stops early
+  keeps what came in and names what it left out.** Our GitHub import
+  returns a typed result: the skills that came in, and a count with a
+  reason for the skills that it left out (the skill cap, the request
+  budget, the download or byte budget, or a GitHub rate limit). The window
+  shows that line. A GitHub rate limit also keeps the skills that came in
+  whole before it.
+  - **Problem in the reference:** a large import now keeps the skills
+    that came in whole, but it does not say that it stopped. The route
+    returns only the installed skills and the install errors, so a cut
+    import looks complete (`server/skill-fetch.ts:355`, `:452-459`;
+    `server/routes/bot-skills.ts:107-112`; commit `2c78b86e6`). A GitHub
+    rate limit is not a budget error (`server/skill-fetch.ts:254-259`).
+    During the search it ends the search with fewer skills and no message
+    (`:362-364`, `:380-382`). During a download it loses each skill of the
+    import (`:456-457`), except for a direct link to one `SKILL.md`
+    (`:475-480`). This was true before v0.1.190. Read from the code, not
+    run. The release problem:
+    "The same work done two times, or lost" (for example v0.1.178, "a
+    hand-off whose file went missing is still delivered"). The fit is
+    partial: the skills that are left out stay in GitHub.
+  - Why: better than the reference. The person learns which part of a
+    collection did not come in.
+  - Source: `server/skill-fetch.ts:13-15`, `:18-19`, `:311-313`,
+    `:352-355`, `:452-459`; `server/routes/bot-skills.ts:107-112`; test
+    `server/skill-fetch.test.ts:380-389`.
+- **P1042 (plan, with P440 (the import of a skill) and the window of P428, later,
+  `bot-core`, `bot-desktop`). The import of a folder on this computer
+  follows the reference, with one way to open a file on each system.**
+  Follow the reference for the rules: a picker that only the local window
+  can open, the plan and the limits of a GitHub import, a check of each
+  file after the open, an upload of relative paths only, and the same
+  checks again on the server. The skill arrives off. The errors are codes
+  that the window words (`electron/folder-pickers.mjs:18-27`;
+  `electron/skill-folder-import.mjs:36-83`;
+  `server/routes/bot-skills.ts:84-101`; `shared/skill-import.ts:62-65`).
+  Our port opens each file relative to a held handle of its folder, with
+  no link followed, in one code path for each system. A test runs it on
+  macOS, Linux and Windows. A crate such as `cap-std` can do this (its
+  license to check with `cargo deny`).
+  - **Problem in the reference:** the code opens a file in three ways. On
+    macOS it uses the raw number `0x20000000`, because Node does not have
+    the flag. On Linux it reads `/proc/self/fd`. Where Node has no
+    `O_NOFOLLOW`, it uses no flag, and only the real path, device and
+    inode checks guard the open (`electron/skill-folder-import.mjs:8-11`,
+    `:16`). Which system has no flag was not verified. The release
+    problem: none; this is a judgment call. The nearest theme is
+    "Process control on Windows", which is about behaviour that differs
+    on one system.
+  - Why: follows the reference for the flow. Better than the reference
+    for the open: one path on each system is easier to test.
+  - Source: `electron/skill-folder-import.mjs:7-33`, `:36-83`;
+    `electron/skill-folder-plan.mjs:2`, `:32-79`;
+    `server/routes/bot-skills.ts:20-29`, `:84-101`.
+- **P1043 (plan, the window of P428, later, `bot-desktop`). The result of an
+  import stays with the bot that it was for.** When the person selects
+  another bot during an import, the window keeps the result. It shows the
+  result when the person comes back to that bot, or it shows a notice that
+  names the bot.
+  - **Problem in the reference:** when the person selects another bot,
+    the window drops the result and the error. The server import does not
+    stop, so the skill arrives (off) on the first bot, and the person does
+    not see that it came or why it failed
+    (`src/components/bot-settings/SkillsSection.tsx:336-343`, `:360`,
+    `:370`; commit `ce651c0c4`). The skill is off, so the bot is not
+    changed. The release problem: none; this is a judgment call.
+  - Why: better than the reference. The person sees the result of each
+    import.
+  - Source: `src/components/bot-settings/SkillsSection.tsx:328-377`; test
+    `src/components/bot-settings/skill-import.dom.test.ts`.
+- **P1044 (plan, the library of P428, later, `bot-desktop`). A pick of many
+  files names each file that it left out.** Follow the reference: each
+  chosen file is one paste import, and nothing is fetched. Our window names
+  each file that it did not send, with the reason ("not a text file"), and
+  each file that the server refused.
+  - **Problem in the reference:** a file with another extension is dropped
+    with no message (`src/lib/skill-files.ts:5-7`). Only three failures
+    are named, then "…" (`src/components/SkillsSection.tsx:239`). The
+    release problem: none; this is a judgment call.
+  - Why: follows the reference for the import. Better than the reference
+    for the message.
+  - Source: `src/lib/skill-files.ts:1-7`;
+    `src/components/SkillsSection.tsx:187-196`, `:217-247`, `:405-417`;
+    `server/routes/bot-skills.ts:199-217`.
+- **P1045 (plan, with P441, later, `bot-core`, new facts for P441). A
+  built-in skill names the tools that it needs.** The manifest of a
+  built-in skill lists the tools that it needs. The server leaves the skill
+  out of a turn that does not have them (a capability flag, `AGENTS.md`).
+  The text of a skill names a capability, not a vendor model.
+  - **Problem in the reference:** the new skill `animated-avatar` needs
+    `generate_image` but declares no capability, so a bot with no image
+    tool also gets the whole text when a trigger term matches
+    (`skills/animated-avatar/manifest.json:6-17`). The text names a vendor
+    model: "GIF generation requires an OpenAI GPT-Image-2.6 model
+    (Sunburst or Flare)" (`skills/animated-avatar/SKILL.md:20`). The
+    server does not check this, so the text goes out of date when the
+    model list changes. The trigger terms are English only
+    (`manifest.json:7-16`). Commit `2f1c8275d`, not in the release note.
+    The release problem: none; this is a judgment call.
+  - Why: better than the reference. A bot gets only the skills that it can
+    use.
+  - Source: `skills/animated-avatar/manifest.json:1-18`;
+    `skills/animated-avatar/SKILL.md:1-20`;
+    `server/skill-library.ts:116-128`.
