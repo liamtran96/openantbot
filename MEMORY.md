@@ -131,6 +131,27 @@ pull request. Do not update a feature that the release does not change.
   lists the commits that change no research file, so that the changelog
   row and the batch record can name each one.
 
+### A batch reads the backend core, not the UI (2026-12-02)
+
+A batch reads the backend of the reference project: `server/`, the broker
+under `cloudflare/composio-broker/` and `relay/`, and `shared/` when a
+server file imports a changed type. It does not read `src/`, `electron/`,
+locales or styles, and it changes only the backend sections of a research
+or plan file.
+
+- **Why:** the author saw the plan of batch 18 for all of v0.1.192, then
+  said "just focus on the backend plan again focus on core dont care about
+  much about ui". Asked if this is for batch 18 only, the author said "for
+  all future batches".
+- **How:**
+  - Choose the commits by their backend files. A commit that changes only
+    the UI gets one line in the batch record and no reader, so the rule
+    "Cover every commit" above still holds.
+  - A commit that changes both gets a reader for its backend part, and one
+    line about its UI part.
+  - Batch 18 in [`docs/research/progress.md`](docs/research/progress.md)
+    is the first batch that used this rule.
+
 ### A changelog row has all the key changes of its release (2026-11-23)
 
 When you write or check a row of the release history, read the whole note
