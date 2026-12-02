@@ -27,7 +27,12 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement marked "(changed in
+    v0.1.190)". The readers read the commits from `fa1a92378` to
+    `54a74441f` with `git show` and `git diff`. No commit before
+    `fa1a92378` is left unread for this file.
   - `fa1a92378` (2026-11-30, upstream main, after v0.1.187): the section
     "Changes up to `fa1a92378` (after v0.1.187)" and each statement marked
     "(changed after v0.1.187)". The readers read the changes from
@@ -144,6 +149,127 @@ Five facts that change our design:
    crash can lose it (`server/registry-save.ts:48-64`).
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the commits from `fa1a92378` to `54a74441f`, the tag
+v0.1.190. The reference project published the release on 2026-12-01
+(`gh release view v0.1.190`). This file was already read up to
+`fa1a92378`, so no older commit is left unread. Each line number in this
+section is at `54a74441f`. The readers used `git show` for each commit and
+`git diff fa1a92378 54a74441f` for each changed file. The commits of the
+section "Changes up to `fa1a92378`" are in this release too. v0.1.188 and
+v0.1.189 have no tag.
+
+The changes:
+
+1. **A phone can mute single bots** (`38cefc094`). The release note has
+   no line for it.
+   - A registration `PUT /api/push/device` can carry `mutedBots`: bot ids,
+     each one `PUSH_ID`, at most 200
+     (`packages/phone-protocol/src/phone-push.ts:33`, `:38-39`, `:60-62`).
+     The APNs object and the FCM object both take it
+     (`server/phone-push.ts:87`, `:90-91`).
+   - The server stores the list with the device, with no duplicates, only
+     when the list is not empty (`server/phone-push.ts:102`, `:321`).
+   - `offer` skips a device whose `mutedBots` has the bot of the push
+     (`server/phone-push.ts:378`). Only that phone gets no push. The other
+     phones of the same person still get it (`docs/phone-push.md:366-369`).
+   - The type and the document say that Live Activity and
+     ongoing-notification updates still go for a muted bot
+     (`packages/phone-protocol/src/phone-push.ts:60-61`,
+     `docs/phone-push.md:367-368`). The readers did not read that path
+     (section 9).
+   - The answer always lists `mutedBots`, an empty list when it has none,
+     on both platforms (`server/phone-push.ts:247`). A phone sends its list
+     only to a computer that answers with the field
+     (`packages/phone-protocol/src/phone-push.ts:78-80`).
+   - Section 5: no theme. It adds the risk of point 2.
+2. **A registration without a field resets that choice.** The record of a
+   device is replaced at each registration. An absent `mutedBots` clears
+   the mutes (`server/phone-push.ts:321`). The same is true for an absent
+   `kinds`, which gives all four kinds again (`:319`), and for an absent
+   `botChannels` (`:320`). The test "sends no push for a bot muted on that
+   phone" in `server/phone-push.test.ts` checks the clear. So a phone app
+   that leaves out a field turns on again the alerts that the person turned
+   off. Section 5: no theme. This is a judgment call.
+3. **A mute drops the pushes that wait** (`b02bf13a5`).
+   - `register` deletes at once each waiting job of this phone whose bot is
+     now muted (`server/phone-push.ts:327`). So an unmute before the retry
+     does not send the old push.
+   - `attempt` gives `"dropped"` for a job whose bot is now muted
+     (`server/phone-push.ts:446`).
+   - When the relay answers "unknown device", the server registers the
+     phone again. Then it reads the device again before it sends. A device
+     that is gone gives `"gone"`. A bot that the person muted in the
+     meantime gives `"dropped"` (`server/phone-push.ts:461-469`). Before,
+     the send used the device record from before the `await`.
+   - Section 5: it fixes a race of "Busy" and races between bots (a stale
+     record after an `await`). It answers "The same work done or delivered
+     two times, or lost": an old push is not delivered after a mute.
+4. **The body limit of `PUT /api/push/device` is 32 KB**, not 16 KB
+   (`server/routes/phone-push.ts:31`). The reason is two full lists of 200
+   UUIDs plus the longest FCM token
+   (`packages/phone-protocol/src/phone-push.ts:35-36`). The 400 for a bad
+   body stays at `:33`.
+5. **The push rate limit of the control plane takes all its windows in one
+   statement** (`e0aea1b31`). `takeLimits` runs one `INSERT ... SELECT ...
+   WHERE NOT EXISTS` with `ON CONFLICT DO UPDATE`. It gives `true` only when
+   each window took one (`cloudflare/control-plane/src/push.ts:360-396`).
+   Before, it read the windows and then wrote them, so two requests at the
+   same time could both pass the read. The commit also keeps the parsed
+   APNs config in module memory while its variables stay the same
+   (`push.ts:128-134`). The release note has no line for the control
+   plane. Section 5: it fixes a race of "Busy" and races between bots.
+6. **A wait whose follow-up never started gets a second notice**
+   (`32b5127e9`, `8bd999ca7`). [`automations.md`](automations.md) has the
+   retry of the follow-up. For this file:
+   1. A wait fires. The host posts the "fired" notice, marks the thread
+      unread and sends the `wait` notification
+      (`server/wait-host.ts:145-148`, `server/waits.ts:422`).
+   2. The server tries to start the follow-up up to 5 times, 60 s apart
+      (`server/waits.ts:29`, `:425-428`).
+   3. After the fifth failure, `followUpLost` posts a notice with the
+      status `"stopped"` (`server/waits.ts:503-507`). The text is "{label}:
+      its follow-up could not be started, so the work did not run."
+      (`src/locales/en.json:10729`).
+   4. The host marks the thread unread (`server/wait-host.ts:146`). It
+      sends no notification, because only `"fired"` notifies (`:148`).
+   - The status `"stopped"` is not new. At `fa1a92378` it was already the
+     status of a `bot_idle` wait whose bot is gone (`server/waits.ts:49`,
+     `:404`). The comment says that the new notice reuses it because the
+     host posts one notice for each wait id and status (`:503-504`).
+   - So the person gets a banner for "done", and about 4 minutes later
+     only an unread mark that says the work did not run. The kind `wait`
+     is not one of the four kinds of phone push
+     (`packages/phone-protocol/src/phone-push.ts:44`), so a closed phone
+     app does not get either of them.
+   - Section 5: the retry answers "The same work done or delivered two
+     times, or lost". The silent second notice keeps a part of that
+     problem for the person.
+7. **A bot's Gmail draft shows as a card** (`778262b8f`). The release note
+   says: "**A bot's Gmail draft shows as a card** you can edit, save or open
+   in Gmail." The card is stored with `appendMessage` or `patchMessage`
+   (`server/email-draft-card.ts:120-125`). The file has no `notify` call and
+   sets no unread mark. So the card makes no notification. The feature of
+   connected apps has the card.
+8. **"Clear all" is in a release now.** The commits of the section
+   "Changes up to `fa1a92378`" ship in v0.1.190. The release note says:
+   "**Notifications:** "Clear all" empties the feed, with Undo."
+9. **Lines that moved, with no change of behaviour.** The section
+   "Changes up to `238f2c67e`" keeps its own lines. At `54a74441f` they are:
+   - `server/phone-push.ts`: `phonePushEnabled` `:79-83`, the
+     `botChannels` schema `:86`, the APNs and FCM objects `:90`, `:91`, the
+     answer `:247`, the store of the list `:320`, the `botChannel` of the
+     send `:457`, `viaInstallation` `:498-503`.
+   - `packages/phone-protocol/src/phone-push.ts`: the `botChannels` limit
+     `:35-37`, the kinds of push `:44`.
+   - `cloudflare/control-plane/src/push.ts`: the channel names `:70-72`,
+     `botChannel` `:107`, `pushChannel` `:255-259`, its call `:289`.
+   - `docs/phone-push.md` has 582 lines. "Android does not have push yet"
+     is now at `:13-14` and `:476`. The same document says at `:366` that
+     a mute works "on both platforms". So the document still contradicts
+     itself.
 
 ## Changes up to `238f2c67e` (v0.1.187)
 
@@ -269,6 +395,9 @@ The channel of a bot on Android (after v0.1.186):
    `server/phone-push.ts:85`, `:89`).
 2. The APNs object of the schema is strict and has no such field. So an
    iPhone registration with `botChannels` gets 400 (`server/phone-push.ts:88`).
+   This stays true for `botChannels`. The APNs object now takes
+   `mutedBots` (`server/phone-push.ts:90` at `54a74441f`, changed in
+   v0.1.190).
 3. The server keeps the list with the device, with no duplicates, only when
    it is not empty (`server/phone-push.ts:317`).
 4. The answer lists `botChannels` for each FCM device, an empty list when it
@@ -296,7 +425,8 @@ above). So no commit between an older commit and `238f2c67e` is left
 unread. This section covers the commits from `238f2c67e` to `fa1a92378`
 (2026-11-30, upstream main). Each line number in this section is at
 `fa1a92378`. v0.1.188 has no tag and no release yet, so each commit is
-"after v0.1.187". `8b02e5d87` and `8fdc6d018` have the date 2026-11-25, but
+"after v0.1.187". (Changed in v0.1.190: these commits ship in the release
+v0.1.190. v0.1.188 and v0.1.189 have no tag.) `8b02e5d87` and `8fdc6d018` have the date 2026-11-25, but
 they are not in `238f2c67e`: they came in with the merge `39d6d6219` (pull
 request #7486). The readers used `git diff 238f2c67e fa1a92378` for each
 file. The net diff of these files has only the two commits, except
@@ -457,6 +587,25 @@ The lead read these lines at `96ff84455`. All agree with the reports.
 this file cites. Each change replaces lines in place, so no cited line moved.
 One change touches this feature: a room shown as a feed no longer marks its
 thread read on select (`src/state/store.tsx:1047`, `:2546`, from #7419).
+
+### 2.5 Read for the update to v0.1.190
+
+Line counts are at `54a74441f`. "Diff" means the net diff of
+`fa1a92378..54a74441f` of that file.
+
+| File (lines) | Read |
+|---|---|
+| `server/phone-push.ts` | partial: 1-110, 240-250, 290-345, 370-382, 440-505, and the diff |
+| `server/routes/phone-push.ts` | partial: 18-36, 60-66, and the diff |
+| `packages/phone-protocol/src/phone-push.ts` | partial: 30-82, and the diff |
+| `docs/phone-push.md` (582) | partial: 10-16, 66-75, 355-375, 470-480 (a grep), and the diff |
+| `server/phone-push.test.ts`, `server/routes/phone-push.test.ts` | the diffs of `38cefc094` and `b02bf13a5` |
+| `server/wait-host.ts` (189) | partial: 129-170. No change in the range |
+| `server/waits.ts` | partial: 25-61, 340-350, 400-433, 487-515, and the diff |
+| `cloudflare/control-plane/src/push.ts` | partial: 70-73, 105-108, 126-134, 253-260, 287-290, 358-398 |
+| `server/email-draft-card.ts` (362) | the diff, and a grep for `notif` and `unread` |
+| `src/locales/en.json` | the key `chat.notice.waitFollowUpLost` (`:10729`) |
+| The release note of v0.1.190 | all |
 
 ## 3. How it works
 
@@ -637,7 +786,7 @@ goes through `buildNotification`, so notifications off silences it.
 | Routine deferred | the target is busy | `routine-deferred`, "{routine}: target busy for N minutes" | | yes | `server/index.ts:8748-8754` |
 | Automation report | a run reports | `question` or `done` | Not for a recovered line | yes | `server/automation-reports.ts:260`, `:338` |
 | Incident | a run fails and no Chief takes it | `incident` | Section 3.6. Muting, the hourly budget and the retry record are in memory | yes | `server/host/chief-notices.ts:142-158`, `:175-227`, `:234-279` |
-| Wait | a wait fires | `wait`, "{who}'s wait is over" | Posted once for each wait id and status. Only `fired` notifies. An expired wait marks the thread unread with no notification. A busy thread holds the post | yes | `server/wait-host.ts:119-131` |
+| Wait | a wait fires | `wait`, "{who}'s wait is over" | Posted once for each wait id and status. Only `fired` notifies. An expired wait marks the thread unread with no notification. A busy thread holds the post. A follow-up that never started posts a second notice, `stopped`, with an unread mark and no notification (changed in v0.1.190, `server/waits.ts:503-507`, `server/wait-host.ts:146`, `:148` at `54a74441f`) | yes | `server/wait-host.ts:119-131` (`:138-150` at `54a74441f`) |
 | Outbound hold | a bot wants to send outside | `approval` | The card times out after 9 minutes | yes | `server/outbound-hold.ts:13`, `:82` |
 | Computer ask | a bot needs the person's computer | `approval` | An open ask is used again. No new card for 10 minutes after "Not now". At most 50 open | yes | `server/computer-asks.ts:152-167`, `:252-254` |
 | Your-computer consent | a bot wants the person's own screen | `approval` | At most one ask for each claim | yes | `server/your-computer-consent.ts:108-110`, `:158-163` |
@@ -761,7 +910,7 @@ and 3.12 have the hold and the archive rule. The set and clear sites:
 | A coordination report | a failed root, or a parent that does not poll | `server/index.ts:3891-3925` |
 | A routine run needs review | the source thread. A new run thread starts read | `server/index.ts:8568-8577` |
 | A webhook post | the "Updates" thread | `server/index.ts:9343-9347` |
-| A wait posts | `unread: true` for each status, also for an expired wait | `server/wait-host.ts:127` |
+| A wait posts | `unread: true` for each status, also for an expired wait, and for the `stopped` notice of a lost follow-up (changed in v0.1.190) | `server/wait-host.ts:127` (`:146` at `54a74441f`) |
 | A new brief card | `unread: true`. An edit in place does not set it | `server/host/brief.ts:398` |
 | A parked hand-off | the parent and the node | `server/host/ask-cards.ts:239-243` |
 | A hand-off line in the main chat of the bot that gets the work (added in v0.1.186) | nothing: "it marks nothing unread, buzzes nothing" | `server/host/handed-line.ts:3` at `238f2c67e` |
@@ -1429,7 +1578,7 @@ Where the documents of the reference disagree with its code:
 | `docs/verification/mausbot.md:30` | the helper marks only `done` and `delegation-settled` | also `wait` and `notice`. `brief` stays unread (`server/mausbot-notifications.ts:33-35`) |
 | `packages/phone-protocol/src/notification.ts:49-51` | `groupId` lets a window stack a room's banners | the window tags by bot only (`src/lib/notify.ts:31`) |
 | `docs/superpowers/specs/2026-10-27-waits-design.md:20` | an expiry is a "quiet message" | it sends no notification, but the thread becomes unread (`server/wait-host.ts:127`) |
-| `docs/phone-push.md:13-14`, `:468` (at `238f2c67e`) | "Android does not have push yet" | the server and the control plane have the FCM path, with a channel for each bot (`server/phone-push.ts:89`, `cloudflare/control-plane/src/push.ts:202-206`). Added in v0.1.187 |
+| `docs/phone-push.md:13-14`, `:468` (at `238f2c67e`; `:13-14`, `:476` at `54a74441f`) | "Android does not have push yet" | the server and the control plane have the FCM path, with a channel for each bot (`server/phone-push.ts:89`, `cloudflare/control-plane/src/push.ts:202-206`). Added in v0.1.187. At `54a74441f` the same document says that a mute works "on both platforms" (`docs/phone-push.md:366`, changed in v0.1.190) |
 
 ## 8. Where we can be better
 
@@ -1513,10 +1662,10 @@ Where the documents of the reference disagree with its code:
 
 | Problem | In the reference here | Lines |
 |---|---|---|
-| The same work done two times, or lost | Fixed several times: "one "done" when a job is really finished" (v0.1.139, `3fd3b547c`), "Results coming back from a teammate no longer send you a second notification." (v0.1.141, `d48dfc959`), a duplicate ask gave a second card and notification (v0.1.180, `e68308207`). Still open: unread rows deleted by the cap, a failed feed write, the brief retry, a held "done" at a restart | `server/message-db.ts:299-314`, `server/host/brief.ts:383-384`, `server/done-notice.ts:15` |
+| The same work done two times, or lost | Fixed several times: "one "done" when a job is really finished" (v0.1.139, `3fd3b547c`), "Results coming back from a teammate no longer send you a second notification." (v0.1.141, `d48dfc959`), a duplicate ask gave a second card and notification (v0.1.180, `e68308207`). Still open: unread rows deleted by the cap, a failed feed write, the brief retry, a held "done" at a restart. In v0.1.190: a mute drops the waiting pushes of that bot. A wait whose follow-up never started says so only with an unread mark, after a "done" banner | `server/message-db.ts:299-314`, `server/host/brief.ts:383-384`, `server/done-notice.ts:15`; at `54a74441f`: `server/phone-push.ts:327`, `server/wait-host.ts:146`, `:148` |
 | State lost at a restart | The turn-end unread mark, the "done" hold, the quiet sets, the ask guard, the incident ledger. Kept: the feed, `heldUnread` (added `1ff606ed7`, 2026-11-22), the limit notices, the brief keys | section 3.17 |
 | One slow or stuck part blocks the others | The brief holds one `rendering` flag while it reads up to 12 emails with no time limit in its file, so later renders only set `dirty`. The list load of the window is a separate part and does not block the chat. A stuck read of one thread blocks later reads of that thread only | `server/host/brief.ts:333-356`, `src/state/store.tsx:2971-2974`, `:3008-3017` |
-| "Busy" and races between bots or windows | Two windows: "mark one" and "mark all" send no frame. An old list answer can put rows back to unread for a time. The window's own hold is per window. Two opens of one thread can send the same frame twice, with no harm to the data | `server/routes/notifications.ts:57-66`, `src/state/notification-feed.ts:24-28`, `src/state/read-visible.ts:16` |
+| "Busy" and races between bots or windows | Two windows: "mark one" and "mark all" send no frame. An old list answer can put rows back to unread for a time. The window's own hold is per window. Two opens of one thread can send the same frame twice, with no harm to the data. Fixed in v0.1.190: a phone push read a stale device after an `await`, and the push rate limit read and then wrote its windows | `server/routes/notifications.ts:57-66`, `src/state/notification-feed.ts:24-28`, `src/state/read-visible.ts:16`; at `54a74441f`: `server/phone-push.ts:461-469`, `cloudflare/control-plane/src/push.ts:360-396` |
 | A feature added, then removed or reversed | A Today page (v0.1.120, `93b4f40dc`), replaced by the brief (v0.1.123, `b7fe18b04`), with its routes still wired. The Windows badge changed from a small app icon to a red dot (#5885). Banners moved from the page to the main process. Per-person reads came later as a migration (`read_by`). `reason` came later on the read route | `server/index.ts:12040`, `electron/unread-badge.node-test.mjs:35-40`, `server/message-db.ts:111-112` |
 | A secret or an access right in the wrong place | The helper's tools first refused only on a Team Cloud, then on any shared workspace (v0.1.137, `a52829ea9`). The failure notices are redacted (`server/index.ts:7933`, `:8490`). The text of a wait notification is not redacted, only the stored parameters (`server/wait-host.ts:126-129`). Whether it can hold a secret is not verified | as given |
 
@@ -1564,3 +1713,17 @@ Where the documents of the reference disagree with its code:
   (`docs/superpowers/plans/2026-10-27-waits.md:7` says so.
   `server/waits.ts` is in [`automations.md`](automations.md), not read
   again here).
+- After v0.1.190: that Live Activity and ongoing-notification updates still
+  go for a muted bot. Only the type and the document say so
+  (`packages/phone-protocol/src/phone-push.ts:60-61`,
+  `docs/phone-push.md:367-368`). Nobody read the Live Activity path.
+- After v0.1.190: that the new SQL of `takeLimits` keeps "all or none" in
+  each case, for example a row with an old window and a full count
+  (`cloudflare/control-plane/src/push.ts:360-396`). The readers read the
+  SQL, but did not run the tests.
+- After v0.1.190: the other batches of `e0aea1b31` in the control plane
+  (the check-in and the host lookup of `relay.ts`, `tunnel-capacity.ts`,
+  `otp-rate-limit.ts`). They were read only with a grep.
+- After v0.1.190: whether the phone app of the reference always sends
+  `mutedBots`, `kinds` and `botChannels` at each registration. The phone
+  app is not in this repository.

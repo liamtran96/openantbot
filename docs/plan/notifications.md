@@ -166,6 +166,15 @@ The main session gives the P-numbers.
     `server/index.ts:4692`; `cloudflare/control-plane/src/push.ts:202-206`
     (at `238f2c67e`). The document still says "Android does not have push
     yet" (`docs/phone-push.md:13-14`).
+  - **Changed by v0.1.190:** the choice stays open, but option b is not
+    complete. A phone can now mute single bots, and the server sends that
+    phone no alert push for them (`server/phone-push.ts:378`, `:446`; see
+    P1076 and P1077). The sources moved: `server/phone-push.ts:450` is now
+    `:457`, `:487-490` is now `:498-503`, `:78-82` is now `:79-83`, and
+    `cloudflare/control-plane/src/push.ts:202-206` is now `:255-259` (at
+    `54a74441f`). The document still says "Android does not have push yet"
+    (`docs/phone-push.md:13-14`, `:476`), and it also says that a mute works
+    "on both platforms" (`:366`).
 
 ## Proposals from the changes up to `fa1a92378` (after v0.1.187)
 
@@ -232,3 +241,95 @@ and no release yet. The main session gives the P-numbers.
     column.
   - Source: `src/components/NotificationsPanel.tsx:123-134`, `:167-181`;
     `src/state/notification-feed.ts:25-30`, `:41-44`.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The research file has the section "Changes up to `54a74441f` (v0.1.190)".
+Each line number below is at `54a74441f`. The commits of the section
+"Changes up to `fa1a92378`" ship in this release too, so P934 and P935
+now follow released behaviour. The main session gives the P-numbers.
+
+- **P1078 (plan, the step of P314, with P319). A wait whose follow-up never
+  started tells the person with a notification.**
+  - **Problem in the reference:** a wait fires. The person gets the `wait`
+    notification and its banner (`server/wait-host.ts:148`). Then the
+    follow-up does not start in 5 tries, 60 s apart (`server/waits.ts:29`,
+    `:425-428`). The server posts "{label}: its follow-up could not be
+    started, so the work did not run." (`server/waits.ts:503-507`,
+    `src/locales/en.json:10729`). That notice only marks the thread unread
+    (`server/wait-host.ts:146`). It sends no notification, because only
+    `"fired"` notifies (`:148`). So the person saw "done" on a banner, and
+    sees the failure only when they open the thread. A closed phone app
+    gets neither, because `wait` is not a kind of phone push
+    (`packages/phone-protocol/src/phone-push.ts:44`). The nearest theme of
+    `changelog.md` section 5 is "The same work done or delivered two times,
+    or lost" (the follow-up retry came in v0.1.190). No release note names
+    the silent notice, so this is a judgment call.
+  - What the reference does: it posts one notice for each wait id and
+    status. The lost follow-up reuses the status `"stopped"`, so it gets
+    its own notice (`server/waits.ts:503-504`). The key of P319 (wait id,
+    status) keeps this working.
+  - Options:
+    - a. Follow the reference. The second notice marks the thread unread
+      and sends nothing.
+    - b. The policy of P315 sends a notification for a `stopped` notice
+      that comes after a `fired` notice of the same wait. Its body is the
+      text of the notice. It uses the key (wait id, `stopped`) of P319.
+    - c. Start the follow-up before the "fired" notice, so that the person
+      gets one notice with the real result. The automations plan may hold
+      this option for step 15 (the readers of this release raised it for
+      that file). With c, b is needed only for a follow-up that fails
+      later.
+  - Why: the person acts on the banner. A banner that says "done" for work
+    that did not run, with no banner for the correction, misleads the
+    person.
+- **P1076 (choice, for P905 option b). A phone registration that leaves out
+  a field keeps the stored choice.**
+  - **Problem in the reference:** each registration replaces the record of
+    the device. An absent `mutedBots` clears the mutes
+    (`server/phone-push.ts:321`). An absent `kinds` turns on all four kinds
+    again (`:319`). An absent `botChannels` clears the channels of the bots
+    (`:320`). The test "sends no push for a bot muted on that phone" in
+    `server/phone-push.test.ts` checks the clear. So a phone app version
+    or a code path that leaves out a field turns on again the alerts that
+    the person turned off. No theme of `changelog.md` section 5 names this,
+    so this is a judgment call.
+  - Options:
+    - a. Follow the reference: the registration is a full replacement.
+    - b. Each choice of the phone is its own command, for example
+      `SetPhoneMutes { phone, bots }`, apart from `RegisterPhone`. An absent
+      field changes nothing. The command writes the set and its event in
+      one transaction.
+  - Why: a person who mutes a bot expects it to stay muted until they
+    change it.
+- **P1077 (plan, for P905 option b). Mute single bots for each paired
+  phone.** Follows the reference (`38cefc094`, `b02bf13a5`).
+  - What the reference does: a phone sends `mutedBots`, at most 200 bot
+    ids (`packages/phone-protocol/src/phone-push.ts:38-39`, `:60-62`). The
+    server sends that phone no alert push for those bots
+    (`server/phone-push.ts:378`). Other phones of the same person still get
+    it. A mute drops the waiting pushes of the bot at once (`:327`). Each
+    attempt checks the mute again (`:446`). After a new registration with
+    the relay, which is an `await`, the server reads the device again
+    before it sends (`:461-469`).
+  - Our port: a set of muted bot ids for each paired phone, in the store
+    of `bot-core`. The mute command deletes the waiting pushes of those
+    bots in the same transaction. The attempt reads the device and its
+    mutes from the store right before each send, also after each `await`.
+  - Why: the re-read fixes a race of "Busy" and races between bots in
+    v0.1.190. Before, a phone that the person removed, or a bot that the
+    person muted, during the `await` still got the push. The drop at mute
+    answers "The same work done or delivered two times, or lost": an old
+    push does not arrive after a mute.
+- **P1079 (plan, for P905 option b, only if we run our own relay). The push
+  rate limit takes all its windows in one transaction, or none.** Follows
+  the reference (`e0aea1b31`).
+  - What the reference does: `takeLimits` takes one from each window in one
+    SQL statement, with `WHERE NOT EXISTS` (a full window) and `ON CONFLICT
+    DO UPDATE`. It gives `true` only when each window took one
+    (`cloudflare/control-plane/src/push.ts:360-396`). Before, it read the
+    windows and then wrote them, so two requests at the same time could
+    both pass the read.
+  - Our port: the same check and write in one SQLite transaction.
+  - Why: it fixes a race of "Busy" and races between bots. With a hosted
+    relay of another party, this proposal is not needed.

@@ -4,8 +4,13 @@ The record of how the reference project stores and applies its feature
 switches, and how its desktop application keeps more than one data folder on
 one computer and switches between them.
 
-- Reference: the reference project, at three commits. Each path below is
+- Reference: the reference project, at four commits. Each path below is
   relative to its clone.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement marked "(changed in
+    v0.1.190)". The readers read the commits from `fa1a92378` to
+    `54a74441f` that change a flag, the Features page or a file that this
+    file cites. No commit before `fa1a92378` is left unread for this file.
   - `fa1a92378` (2026-11-30, upstream main, after the tag v0.1.187): the
     section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
     marked "(changed after v0.1.187)". The reader read the commits from
@@ -51,8 +56,10 @@ one computer and switches between them.
   - `electron/main.mjs:1113`, `:1555-1557`, `:1573-1577`, `:1596`, `:1616`,
     `:1868-1887`, `:1902-1906`, `:2961-2985`
   - `src/components/ConnectedWorkspacesSettings.tsx:96`, `:110`
-  - `src/components/settings/pages/FeaturesPage.tsx:19-23`
-  - `src/lib/feature-flags.ts:21`, `:89`, `:102`, `:106-108`
+  - `src/components/settings/pages/FeaturesPage.tsx:19-23` (`:21-25` at
+    `54a74441f`)
+  - `src/lib/feature-flags.ts:21`, `:89`, `:102`, `:106-108` (`:20`, `:89`,
+    `:102`, `:110-114` at `54a74441f`)
   - `electron/local-profiles.mjs:45-64`, `:82-87`, `:152-173`, `:235-253`
   - `electron/data-dir-lease.mjs:322-338`, `:386-395`, `:469-478`, `:487-493`, `:719-723`, `:737-751`
 - Two reports disagreed, and the lead decided with the code:
@@ -85,14 +92,16 @@ Terms, explained one time:
 - **Feature flag (switch):** one key in the `features` object of the
   server's `config.json`. In the reference project there are 25 keys
   (`server/config.ts:200-229`). At `238f2c67e` there are 24: `teamBoard` is
-  gone (changed in v0.1.186).
+  gone (changed in v0.1.186). At `54a74441f` there are 25 again:
+  `promotions` is new (`server/config.ts:184-213`, changed in v0.1.190).
 - **Gate function:** a small function that reads one key and gives the
   effective value. It holds the default. The style "on unless false" tests
   `!== false`. The style "off unless true" tests `=== true`
   (`server/config.ts:599-651`).
 - **Environment override:** a variable in the environment of the server
   process that wins over the key in the file, for example `OMB_PHONE_PUSH`
-  (`server/phone-push.ts:77-81`; `:78-82` at `238f2c67e`).
+  (`server/phone-push.ts:77-81`; `:78-82` at `238f2c67e`; `:79-83` at
+  `54a74441f`).
 - **Opt-out file:** `<data>/skill-state/<bot id>/library-opt-out.json`. It
   lists the shared library skills that one bot switched off
   (`server/skill-library.ts:306-311`).
@@ -159,6 +168,137 @@ What this file adds to the finished research:
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the commits from `fa1a92378` to `54a74441f`, the tag
+v0.1.190. The reference project published the release on 2026-12-01
+(`gh release view v0.1.190`). This file was already read up to
+`fa1a92378`, so no older commit is left unread. Each line number in this
+section is at `54a74441f`. The readers used `git show` for each commit and
+`git diff fa1a92378 54a74441f` for each changed file. The commits of the
+section "Changes up to `fa1a92378`" are in this release too. v0.1.188 and
+v0.1.189 have no tag.
+
+The changes:
+
+1. **A new flag `features.promotions`** (`6638665dc`). The release note
+   says: "**"Promotional messages"** can be turned off in Features."
+   - The schema has the key, a boolean (`server/config.ts:213`). The
+     schema has 25 keys again: 16 in the object and 9 in `.extend`
+     (`server/config.ts:184-213`). 23 keys are booleans, as before, with
+     `promotions` in the place of `teamBoard`.
+   - It is "on unless false". The server has no gate function. The answer
+     of `GET /api/config` gives `promotions: cfg.features?.promotions !==
+     false` (`server/index.ts:11595`). The client reads it with
+     `promotionsEnabled`, also `!== false`
+     (`src/lib/feature-flags.ts:105-108`). It has no environment variable.
+   - The Features page has a row "Promotional messages" / "Show upgrade
+     offers and sponsored messages."
+     (`src/components/settings/pages/FeaturesPage.tsx:15`, `:58`,
+     `src/locales/en.json:12366-12367`). The settings search has the entry
+     `promotions` with the words "ads", "offers", "upgrade messages" and
+     "sponsor" (`src/components/settings/settings-index.ts:269`,
+     `shared/settings-places.ts:107`).
+   - Only the window acts on it. The server sends the same content as
+     before. When the flag is off, `AppNotices` hides the Cloud intro, its
+     buy offer and the plan slides of What's new. It hides the Teams
+     "start" slide and popup. It also hides the sponsor cards, a model
+     offer card, and the Product Hunt and star notices
+     (`src/components/AppNotices.tsx:83`,
+     `:149`, `:162`, `:176`, `:195`, `:257`, `:264`, `:277`, `:297`,
+     `:299`, `:306`).
+   - It keeps product news, tips, release notes and account notices
+     (`docs/announcements.md:37`). The same document still says "No in-app
+     switch governs these cards" (`docs/announcements.md:243`).
+     `docs/feature-flags.md` does not list the key. It did not change in
+     the range.
+   - Test: `src/components/settings/SettingsWindow.test.ts:339-346`.
+   - Section 5: no theme. In "A feature added, then removed or reversed",
+     the commit also hid a credit offer that `32a789012` removed in the
+     same range.
+2. **The Skills library has a switch on the Features page, in Advanced
+   mode only** (`b0dc175c1`, `58fc2e23e`, `4ac7fd738`, `32c7393b3`). The
+   release note lists it under "**Advanced mode:**": "the Skills library
+   switch;".
+   - The row is "Skills library" / "Show the Skills section in Settings,
+     where you can browse, import and assign skills to bots"
+     (`FeaturesPage.tsx:14`, `:57`, `src/locales/en.json:12370-12371`).
+   - It shows only when `ctx.advanced` is true. The comment says that the
+     Skills section is on the Bots page, "which only Advanced lists"
+     (`FeaturesPage.tsx:49-50`, `:57`).
+   - No key is new. The switch sends `PATCH /api/config` with `{ features:
+     { skillsLibrary: <bool> } }` (`FeaturesPage.tsx:31`). The server always
+     reports the key (`server/index.ts:11585`). The client gate stays "off
+     unless true" (`src/lib/feature-flags.ts:75-77`).
+   - `src/lib/use-feature.ts:6` adds `skillsLibrary` to the type
+     `Feature`, and `:12` adds its reader.
+   - Test: `src/components/settings/SettingsWindow.test.ts:320-337`.
+   - The sweep of the library still runs only at start, when the flag is
+     on (`server/index.ts:2816-2831`). The sweep moves the skills of each
+     bot into the library and adds them to the list of assigned skills of
+     the bot (`server/skills-library-migration.ts:167-190`). The person can
+     now turn the flag on from the window. Then the sweep waits for the
+     next start. What a turn does in that time is not verified (section
+     9).
+   - Section 5: no theme. This is a new switch for an old flag.
+3. **The Features page has up to five rows**, in this order: Skill Burger,
+   Thread tabs, Suggested replies, Skills library (Advanced only) and
+   Promotional messages (`FeaturesPage.tsx:54-58`).
+   - The page is still in Simple mode. The Skills library row is not.
+   - `DESIGN.md:60-62` says that the page is there "so Simple mode can turn
+     off one feature at a time without switching to Advanced".
+   - `DESIGN.md:64-67` adds a second exception to "No new settings": two
+     looks that a bot changes (`app_settings`).
+   - Rows for the title of a thread came and went in the same range
+     (`0897f8978`, `4ac7fd738`, `32c7393b3`). The net change has no title
+     row. Section 5: "A feature added, then removed or reversed".
+4. **The type of `features` comes from the schema.** `AppConfig` now takes
+   `features` from `z.output<typeof appConfigSchema>`
+   (`server/config.ts:389`, from `0897f8978`). So the hand-kept second
+   list of the keys is gone. Section 5: no theme.
+5. **A new switch outside `features`: `decider.jobs.turnEffort`**
+   (`7344b99cd`). The release note says: ""Reasoning effort per message"
+   (off by default) lets your decision model pick how hard the AI thinks on
+   bots set to Auto effort."
+   - The key is in `config.json` under `decider.jobs`
+     (`server/decider/config.ts:68`, `:92`).
+   - Each other job is "on unless false". This job is "off unless true"
+     (`server/decider/index.ts:77-81`). The answer lists it only when it is
+     on (`:121-122`).
+   - The row "Reasoning effort per message" is in Helpers. It is disabled
+     when Helpers is off or the account is the included one
+     (`src/components/DecisionModelSettings.tsx:439-449`,
+     `src/locales/en.json:4443-4444`).
+   - Auto effort came in the same range (`10e9fe26a`). There it was on
+     whenever Helpers was on and an account was there. This commit put it
+     behind the switch.
+   - This file covers only `features`, so this is a note. Section 5: it
+     answers "A turn or a wait that does not end" in part. The decision
+     waits up to 1,500 ms before a reply (`server/decider/turn-effort.ts:7`),
+     and now only when the person chooses it. "A feature added, then
+     removed or reversed": on for each person, then off by default, in the
+     same range.
+6. **Phone push adds no flag and no variable.** A phone can now mute
+   single bots. [`notifications.md`](notifications.md) has it.
+   `phonePushEnabled` is at `server/phone-push.ts:79-83`.
+7. **Lines that moved, with no change of behaviour.** The older sections
+   keep their own lines. At `54a74441f`:
+   - `server/config.ts`: the schema `:184-213`, the gate functions
+     `:563-615`.
+   - `server/index.ts`: the `features` of the answer `:11581-11597`.
+   - `src/lib/feature-flags.ts` (125 lines): `skillAuthoringEnabled`
+     `:19-21`, `suggestedRepliesEnabled` `:110-114`, `roomFeedEnabled`
+     `:120-125`.
+   - `FeaturesPage.tsx` (62 lines): the known check `:21`, `:25`, the save
+     `:26-38`, the error `:34`, the disabled switch `:42-43`, the page
+     `:48-62`.
+   - `src/components/BrowserSettingsRows.tsx` (192 lines):
+     `BuiltInBrowserRow` `:36-72`. The new browser idle row writes
+     `browserEngine.idleTimeoutMinutes`, not a flag.
+   - `src/components/settings/SettingsWindow.test.ts`: the block "Settings
+     → Features" `:284-362`.
+   - `src/lib/config-status-frame.ts` has 62 lines.
+
 ## Changes up to `238f2c67e` (v0.1.187)
 
 This section covers the commits from `fcce0b6de` to `238f2c67e`. The file
@@ -170,7 +310,7 @@ v0.1.186".
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
-| The flag `features.teamBoard` is gone. The Team Board is on every Team Cloud, with no switch. An old `config.json` with the key loads, and the key is dropped. The schema has 24 keys, and the Features page has three rows | `c01144826` | in v0.1.186 | `server/config.ts:200-229`, `:470`; `server/index.ts:1804`; `src/components/settings/pages/FeaturesPage.tsx:9-12`, `:49-51`; `docs/team-board.md:7-8` | 1, 3.1, 3.8, 3.9, 4.1, 4.2, 5.1, 6.1, 8 (P553, P555) |
+| The flag `features.teamBoard` is gone. The Team Board is on every Team Cloud, with no switch. An old `config.json` with the key loads, and the key is dropped. The schema has 24 keys, and the Features page has three rows (changed in v0.1.190: 25 keys and up to five rows) | `c01144826` | in v0.1.186 | `server/config.ts:200-229`, `:470`; `server/index.ts:1804`; `src/components/settings/pages/FeaturesPage.tsx:9-12`, `:49-51`; `docs/team-board.md:7-8` | 1, 3.1, 3.8, 3.9, 4.1, 4.2, 5.1, 6.1, 8 (P553, P555) |
 | Phone push sends the push of a bot on its own Android channel. This adds no flag and no environment variable. `phonePushEnabled` moved one line down | `d16f38560`, `e9f9eb5d5`, `301bec8e2` | after v0.1.186 | `server/phone-push.ts:78-82` | 3.1, 3.3, 4.1 |
 | Lines moved, with no change of behaviour: the answer of `GET /api/config` and the client readers of the flags | `c01144826` | in v0.1.186 | `server/index.ts:11616`; `src/lib/feature-flags.ts:19-20`, `:88-89`, `:101-102`, `:118` | 3.1, 3.8 |
 
@@ -212,7 +352,9 @@ registry, the lease or the opt-out file:
    only when a person asks.
 3. The Features page has three rows: Skill Burger, Thread tabs, Suggested
    replies (`src/components/settings/pages/FeaturesPage.tsx:9-12`, `:49-51`).
-   The client has no `teamBoardEnabled` and no `teamBoard` feature
+   (Changed in v0.1.190: up to five rows, with Skills library in Advanced
+   mode only and Promotional messages, `FeaturesPage.tsx:54-58` at
+   `54a74441f`.) The client has no `teamBoardEnabled` and no `teamBoard` feature
    (`src/lib/feature-flags.ts`, `src/lib/use-feature.ts`).
 4. The document says the same: "It is on every Team Cloud, with no switch"
    (`docs/team-board.md:7-8`).
@@ -234,7 +376,8 @@ This section covers the commits from `238f2c67e` (the tag v0.1.187) to
 file. The parts read at `fcce0b6de` have their range to `238f2c67e` in the
 section above, so no commit before `238f2c67e` is left unread for this file.
 Each line number in this section is at `fa1a92378`. v0.1.188 has no tag
-and no release, so no commit of the table is in a release.
+and no release, so no commit of the table is in a release. (Changed in
+v0.1.190: these commits ship in the release v0.1.190.)
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
@@ -483,6 +626,37 @@ the files of the group. For this file:
 | `electron/launch-analytics.mjs` | 113 | all |
 | `package.json` | 182 | the diff of the range |
 
+### Group `update-190`
+
+The readers read `git show` of each commit of the range that touches a
+flag, the Features page or a cited file, and `git diff fa1a92378
+54a74441f` of each changed file. Line counts are at `54a74441f`.
+
+| File | Lines | Read |
+|---|---|---|
+| `src/components/settings/pages/FeaturesPage.tsx` | 62 | all |
+| `src/lib/use-feature.ts` | 19 | all |
+| `src/lib/feature-flags.ts` | 125 | 1-5, 18-21, 70-125, and a grep for `!== false` |
+| `server/config.ts` | - | 180-215, 360-392, 560-620 (a grep for `cfg.features`) |
+| `server/index.ts` | - | 2814-2832, 11578-11598 |
+| `server/skills-library-migration.ts` | - | 150-200 |
+| `src/components/AppNotices.tsx` | - | a grep for `promotion`, and 260-266 |
+| `src/components/settings/settings-index.ts` | - | 265-272 |
+| `shared/settings-places.ts` | - | 104-109 |
+| `src/components/settings/SettingsWindow.test.ts` | 362 | 284-286, 318-348, 360-362 |
+| `server/decider/index.ts` | - | 74-86, 119-123 |
+| `server/decider/config.ts` | - | 64-70, 90-93 |
+| `server/decider/turn-effort.ts` | - | 5-8 |
+| `src/components/DecisionModelSettings.tsx` | - | 438-450 |
+| `server/phone-push.ts` | - | 76-92 |
+| `docs/announcements.md` | - | 35-39, 241-246, and the diff |
+| `docs/feature-flags.md` | 123 | 40-62, a grep for `promot`, `skillsLibrary` and `skillReviewSteps`. No change in the range |
+| `DESIGN.md` | - | 56-68 |
+| `src/components/BrowserSettingsRows.tsx` | 192 | the line count and the function bounds |
+| `src/lib/config-status-frame.ts` | 62 | the line count |
+| `src/locales/en.json` | - | 4443-4444, 12362-12371, 12403 |
+| The release note of v0.1.190 | - | all |
+
 ## 3. How it works
 
 ### 3.1 Where a flag lives, and its default
@@ -494,19 +668,27 @@ the files of the group. For this file:
 2. The schema `featureConfigSchema` has 25 optional keys (24 at
    `238f2c67e`, without `teamBoard`, changed in v0.1.186): 23 booleans, one
    enum (`shareLearnedSkills`: `off`, `ask`, `auto`) and one whole number
-   (`skillReviewSteps`, 3 to 100) (`server/config.ts:200-229`).
+   (`skillReviewSteps`, 3 to 100) (`server/config.ts:200-229`). At
+   `54a74441f` it has 25 keys again, with `promotions` in the place of
+   `teamBoard`, and still 23 booleans (`server/config.ts:184-213`, changed
+   in v0.1.190).
 3. The schema is not strict on purpose: "a stale client's unknown flag must
    be dropped, not fail the whole config" (`server/config.ts:199`). An
    unknown key is removed from the parsed value. It stays in the file
    (section 3.4).
 4. The TypeScript type is a second list of the same 25 keys, kept by hand
-   (`server/config.ts:470`).
+   (`server/config.ts:470`). (Changed in v0.1.190: `AppConfig` takes
+   `features` from the schema, so the second list is gone,
+   `server/config.ts:389` at `54a74441f`.)
 5. The default is not in the schema. Each key is read by a gate function
    with one of two styles (`server/config.ts:599-651`):
    - "on unless false" (`!== false`): `skillAuthoring`, `browser`,
      `autoRecall`, `smartSetupChoices`, `parallelRoomJobs`, `savedSteps`,
      `cloudComputerAutoReplace`, `phonePush`, `skillBurger`,
-     `suggestedReplies`.
+     `suggestedReplies`. At `54a74441f` also `promotions`, which has no
+     server gate function: the answer of `GET /api/config` and the client
+     test `!== false` (`server/index.ts:11595`,
+     `src/lib/feature-flags.ts:105-108`, changed in v0.1.190).
    - "off unless true" (`=== true`): all other booleans.
 6. The gates are in about ten files: `server/config.ts:599-651`,
    `server/skill-library.ts:16-18`, `server/turn-settings.ts:8-10`,
@@ -569,7 +751,9 @@ The full table of keys is in section 4.1.
 7. Some effects happen only at start: the sweep of the skills library runs
    only if the flag is on at start (`server/index.ts:2810-2825`), and the
    Chrome launcher starts only if the browser flag is on
-   (`server/index.ts:15122`).
+   (`server/index.ts:15122`). (Changed in v0.1.190: the person can turn
+   the library on from Settings → Features in Advanced mode. The sweep then
+   waits for the next start, `server/index.ts:2816-2831` at `54a74441f`.)
 
 ### 3.3 Environment overrides
 
@@ -582,7 +766,7 @@ The full table of keys is in section 4.1.
    |---|---|---|---|
    | `agentsToolBridge` | `OMB_AGENTS_TOOL_BRIDGE` | exactly `1` or `0` | `server/agents-bridge-switch.ts:33-38` |
    | `acpPlanLines` | `OMB_ACP_PLAN_LINES` | exactly `1` or `0` | `server/drivers/acp/session-reports.ts:78-83` |
-   | `phonePush` | `OMB_PHONE_PUSH` | exactly `1` or `0` | `server/phone-push.ts:77-81` (`:78-82` at `238f2c67e`) |
+   | `phonePush` | `OMB_PHONE_PUSH` | exactly `1` or `0` | `server/phone-push.ts:77-81` (`:78-82` at `238f2c67e`, `:79-83` at `54a74441f`) |
    | `cloudComputerAutoReplace` | `OMB_CLOUD_COMPUTER_AUTO_REPLACE` | trimmed, lower case. On: `1`, `true`, `on`, `yes`. Off: `0`, `false`, `off`, `no` | `server/boat-recovery.ts:65-75` |
 
    Any other value falls through to the file.
@@ -763,7 +947,8 @@ The full table of keys is in section 4.1.
 1. The client reads `GET /api/config` at start. `features` is one field of
    the answer (`src/state/store.tsx:2861-2867`).
 2. The server sends the effective value of each switch, not the stored value
-   (`server/index.ts:11605-11621`). So the client cannot tell "missing,
+   (`server/index.ts:11605-11621`; `:11581-11597` at `54a74441f`). So the
+   client cannot tell "missing,
    default on" from "set to true".
 3. Six keys are not in the answer: `smartSetupChoices`, `acpPlanLines`,
    `agentsToolBridge`, `cloudComputerAutoReplace`, `phonePush`,
@@ -779,12 +964,15 @@ The full table of keys is in section 4.1.
    (`src/state/store.tsx:2976-2997`). A later event raises a version, so a
    retried read cannot write over a newer event (`:3018`, `:2921-2925`).
 7. The client keeps the flags only in memory. Each reader is a pure function
-   (`src/lib/feature-flags.ts:19-124`).
+   (`src/lib/feature-flags.ts:19-124`; `:19-125` at `54a74441f`).
 8. The client default for a boolean is "off", because the server sends the
    effective value. Three keys default on in the client: `skillAuthoring`,
    `savedSteps`, `skillBurger` (`src/lib/feature-flags.ts:21`, `:89`,
    `:102`). So a newer client on an older server hides a feature that the
-   server does not know, except these three.
+   server does not know, except these three. (Changed in v0.1.190:
+   `promotions` is a fourth key that defaults on in the client,
+   `src/lib/feature-flags.ts:107` at `54a74441f`. So a newer window on an
+   older server shows the promotional messages.)
 
 ### 3.9 The history of the flags
 
@@ -798,6 +986,7 @@ The full table of keys is in section 4.1.
 | Room feed switch | `680499b67`, before v0.1.181 | Removed in `ea5500065`, v0.1.182 ("Room feed for everyone: no switch"). The client still reads `roomFeed` for old homes (`src/lib/feature-flags.ts:115-120`) |
 | `sharedComputers` | `eb839b96c` "gate computer sharing behind a flag that defaults off" | Later gained the third state (section 3.6) |
 | `teamBoard` | not traced, before v0.1.182 | Removed in `c01144826`, v0.1.186: "The Team Board loses its switch". Dropped at parse (added in v0.1.187) |
+| `promotions` | `6638665dc`, v0.1.190 (changed in v0.1.190) | - |
 
 Tests show that the removed keys are dropped, not refused
 (`server/config.test.ts:245-259`, `:666`, `:712-716`). `DESIGN.md:60` still
@@ -1333,7 +1522,7 @@ changes the key.
 | `llmThreadTitles` | boolean | retired | none | - | none |
 | `smartSetupChoices` | boolean | on | `setup-suggestions.ts:423` | - | none |
 | `autoRecall` | boolean | on | `config.ts:617-619` | - | none |
-| `skillsLibrary` | boolean | off | `skill-library.ts:16-18` | - | none |
+| `skillsLibrary` | boolean | off | `skill-library.ts:16-18` | - | none. Features page, Advanced mode only, at `54a74441f` (`FeaturesPage.tsx:57`, changed in v0.1.190) |
 | `shareLearnedSkills` | `off`/`ask`/`auto` | `ask` with the library, else `off` | `skill-share.ts:32-35` | - | Early features |
 | `roomMemoryCapture` | boolean | off | `config.ts:621-623` | - | Memory section of one bot |
 | `parallelRoomJobs` | boolean | on | `host/room-jobs.ts:21-23` | - | none |
@@ -1347,18 +1536,22 @@ changes the key.
 | `threadTabs` | boolean | off | `index.ts:11619` | - | Features page |
 | `teamBoard` | boolean | off, Team Cloud only. Removed at `238f2c67e` (changed in v0.1.186) | `index.ts:11371`, `:11619` | - | Features page, removed at `238f2c67e` |
 | `suggestedReplies` | boolean | on | `index.ts:11619` | - | Features page |
+| `promotions` (changed in v0.1.190) | boolean | on | no server gate. `index.ts:11595` and `src/lib/feature-flags.ts:105-108` at `54a74441f` | - | Features page |
 
 `docs/feature-flags.md` documents 18 of the 25 keys (18 of 24 at
 `238f2c67e`, changed in v0.1.186). It does not list
 `cloudComputerAutoReplace`, `phonePush`, `skillBurger`, `threadTabs`,
 `teamBoard`, `suggestedReplies` and `llmThreadTitles`. The 16 documented
-boolean defaults match the gates.
+boolean defaults match the gates. (Changed in v0.1.190: it documents 18 of
+the 25 keys of `54a74441f`. `promotions` takes the place of `teamBoard` in
+the list of keys that it does not document. `docs/announcements.md:37`
+names `features.promotions`.)
 
 ### 4.2 The files of the flags
 
 | File | Shape | Written by | On a failed read |
 |---|---|---|---|
-| `<data>/config.json`, key `features` | object, 25 optional keys (24 at `238f2c67e`, changed in v0.1.186) | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
+| `<data>/config.json`, key `features` | object, 25 optional keys (24 at `238f2c67e`, changed in v0.1.186; 25 with `promotions` at `54a74441f`, changed in v0.1.190) | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
 | `<data>/config.json` (rename) | the same | `migrateLegacyFeatureFlags`: atomic, `0600`, no dated copy (`legacy-feature-flags.ts:22`) | returns with no write (`:15-18`, `:24-26`) |
 | `<data>/skill-state/<bot>/library-opt-out.json` | sorted array of skill names | `setLibrarySkillOptOut`: atomic, `0600` (`skill-library.ts:343-353`) | empty set, one warning. The next write replaces the file (`:323-353`) |
 
@@ -1448,27 +1641,40 @@ Error codes of the main process: `dev`, `busy`, `switch-failed`, `name`,
 - One `SettingsGroup` with no label and four switches, in this order: Skill
   Burger, Thread tabs, Suggested replies, Board. At `238f2c67e` the Board row
   is gone (`FeaturesPage.tsx:49-51`, changed in v0.1.186)
-  (`src/components/settings/pages/FeaturesPage.tsx:46-56`).
+  (`src/components/settings/pages/FeaturesPage.tsx:46-56`). At `54a74441f`
+  the group has up to five switches: Skill Burger, Thread tabs, Suggested
+  replies, Skills library and Promotional messages
+  (`FeaturesPage.tsx:48-62`, changed in v0.1.190).
 - A row shows only when the server reports its key as a boolean (`:19`,
-  `:23`). So the server decides which switches show. The Board row shows
-  only on a Team Cloud (no Board row at `238f2c67e`, changed in v0.1.186).
-  An empty group hides itself
+  `:23`; `:21`, `:25` at `54a74441f`). So the server decides which
+  switches show. The Board row shows only on a Team Cloud (no Board row at
+  `238f2c67e`, changed in v0.1.186). At `54a74441f` the window also hides
+  the Skills library row outside Advanced mode (`FeaturesPage.tsx:57`,
+  changed in v0.1.190). An empty group hides itself
   (`src/components/SettingsPrimitives.tsx:178`).
 - The page is for admin pages only: not a remote client, and not a team
   member who is not an admin (`src/components/settings/settings-index.ts:54`,
-  `:89-90`). It is in Simple mode too.
+  `:89-90`). It is in Simple mode too. (Changed in v0.1.190: the Skills
+  library row is not in Simple mode.)
 - Text (`src/locales/en.json:12103-12134`): "Features". "Skill Burger" /
   "Save a bot's run as steps you can run again". "Thread tabs" / "Show a
   bot's threads as tabs above the chat"; "Suggested replies" / it "uses a
-  little of your plan or API credit"; "Board".
+  little of your plan or API credit"; "Board". (Changed in v0.1.190:
+  "Promotional messages" / "Show upgrade offers and sponsored messages."
+  and "Skills library" / "Show the Skills section in Settings, where you
+  can browse, import and assign skills to bots",
+  `src/locales/en.json:12366-12367`, `:12370-12371` at `54a74441f`.)
 - Save: a `saving` guard, `PATCH`, then the answer replaces the store config
-  (`FeaturesPage.tsx:24-36`). While it saves, the switch is disabled with a
-  wait cursor and 50 % opacity (`:40-41`).
+  (`FeaturesPage.tsx:24-36`; `:26-38` at `54a74441f`). While it saves, the
+  switch is disabled with a wait cursor and 50 % opacity (`:40-41`;
+  `:42-43` at `54a74441f`).
 - Error: always "Couldn't save that. Check your connection and try again."
-  The server message is not shown (`:32`, `en.json:12134`).
+  The server message is not shown (`:32`, `en.json:12134`; `:34`,
+  `en.json:12403` at `54a74441f`).
 - `DESIGN.md:56-63` allows no new toggles except this page, and only when
   "its off state is clean: the feature is hidden whole, and nothing the
-  person made is lost".
+  person made is lost". (Changed in v0.1.190: `DESIGN.md:64-67` adds a
+  second exception, two looks that a bot changes.)
 
 ### 5.2 Early features (the Bots page)
 
@@ -1619,6 +1825,10 @@ doesn't move your bots or conversations." (`AppPages.tsx:68-71`,
   row, also from an older server that reports the key, changed in v0.1.186),
   no page for a team member
   who is not an admin (`src/components/settings/SettingsWindow.test.ts:284-334`).
+  At `54a74441f` the block is `:284-362`. It adds two tests (changed in
+  v0.1.190): the Skills library row shows only in Advanced mode, starts off,
+  and its click sends the patch (`:320-337`). The Promotional messages
+  switch sends the opposite value (`:339-346`).
 - No test covers: an unknown key on disk that stays through a save, one bad
   flag value that sends all flags to their defaults, and the `shareLearnedSkills`
   default of the Settings registry.
@@ -1907,9 +2117,9 @@ The numbers P545 to P558 are the proposals of this file.
 |---|---|---|
 | Process control on Windows (lease after a reused pid, v0.1.83, v0.1.138) | Yes, in the lease that the switch moves | Section 3.18. Also: a switch stops the server with a kill on Windows, and a kill writes no deferred save (`store-and-data-format.md:459-463`, `electron/main.mjs:346`) |
 | State lost at a restart or a crash | Yes | A failed rollback "left no lease and no server until a relaunch" (`0b2c12707`, v0.1.145). The active identifier and the running folder can differ after a background swap or a newer click (`electron/main.mjs:270-271`, `:1616`). No `fsync` in the registry write (`electron/environments-file.mjs:29-31`). One bad flag value sends all flags to their defaults at start (`server/config.ts:699-714`). Against: the active identifier is saved last, so a crash in a switch keeps the old folder (`electron/environment-switch.mjs:76-82`) |
-| A turn or a wait that does not end | Yes | The switch has no overall limit (section 3.12). The wait of a profile switch has no limit (`electron/local-profiles.mjs:152-165`) |
+| A turn or a wait that does not end | Yes | The switch has no overall limit (section 3.12). The wait of a profile switch has no limit (`electron/local-profiles.mjs:152-165`). In v0.1.190 the decision of Auto effort, which waits up to 1,500 ms before a reply, is off unless the person chooses it (`server/decider/turn-effort.ts:7`, `server/decider/index.ts:77-81` at `54a74441f`) |
 | A file written over after a failed read | Yes, three files | `environments.json` (`electron/environments-file.mjs:21-23`, `electron/main.mjs:1523-1524`), `profiles.json` (`electron/local-profiles.mjs:45-52`, `:82-87`) and `library-opt-out.json` (`server/skill-library.ts:343-353`). Against: `config.json` (`server/config.ts:885`), `environment-id` (`server/environment.ts:33-43`), the rename (`server/legacy-feature-flags.ts:15-18`), `seed` with `wx` (`electron/clean-workspace.mjs:86-87`) |
-| A feature added, then removed or reversed | Yes | Five flags removed, one retired, the room feed switch removed one release after it came (section 3.9). The "never say workspace" rule reversed, a second local mechanism, a dialog added and removed the next day, a startup screen that became an automatic fallback, spec items not built (section 3.19) |
+| A feature added, then removed or reversed | Yes | Five flags removed, one retired, the room feed switch removed one release after it came (section 3.9). The "never say workspace" rule reversed, a second local mechanism, a dialog added and removed the next day, a startup screen that became an automatic fallback, spec items not built (section 3.19). In v0.1.190: title rows on the Features page added and removed in the same range, and Auto effort on for each person, then off by default (`10e9fe26a`, `7344b99cd`; `server/decider/index.ts:77-81` at `54a74441f`) |
 | The person's own engine config reaches the bots | Partly | Off by default and switched by the person: `claudeUserMcp`, `claudeUserSkills` (`server/config.ts:649-651`, `server/turn-settings.ts:8-10`). `OMB_CLAUDE_INHERIT_USER_CONFIG=1` adds the whole Claude setup and cannot be switched off from the file (`server/drivers/claude.ts:139-156`). Every environment's server gets all of the desktop's `process.env` (`electron/main.mjs:1113`). The default Claude account uses the person's `~/.claude`, which is outside the data folder (`engines-and-accounts.md:1177`). So the claim "API keys are isolated per environment" (`docs/plans/local-environments.md:29-31`) is true only for named accounts and saved keys |
 
 ## 9. Not verified
@@ -1951,3 +2161,15 @@ The numbers P545 to P558 are the proposals of this file.
   This file gives only what the switch needs (section 3.18).
 - After v0.1.187: how the rail of places shows "This computer" under an own
   home. The commit `1b683831a` changes only the two menus.
+- After v0.1.190: what a turn does while the Skills library is on and the
+  start sweep has not run yet (`server/index.ts:2816-2831`,
+  `server/skills-library-migration.ts:167-190`). For example, whether a bot
+  then loses its own skills until the next start.
+- After v0.1.190: whether a bot can turn on `decider.jobs.turnEffort`
+  through its settings tool, and what the card then says. The app-settings
+  research has that tool.
+- After v0.1.190: whether a save of a new Helpers key keeps `turnEffort`
+  off. Only the code was read (`server/decider/index.ts:159`), no test.
+- After v0.1.190: the full diff of `src/components/AppNotices.tsx`. Only
+  the lines with `promotions` and `:260-266` were read.
+- After v0.1.190: the locale packs other than English for the new rows.

@@ -148,6 +148,19 @@ the reference project.
     `ask` (`server/skill-share.ts:34`). The document lists 18 of the 25 keys
     (`docs/feature-flags.md:44-61`).
   - Judgment call: no release names this.
+  - **Changed by v0.1.190:** part of the problem is gone in the reference.
+    `AppConfig` now takes `features` from the schema, so the second type
+    list no longer exists (`server/config.ts:389`, commit `0897f8978`). The
+    schema has 25 keys again, with the new `promotions`
+    (`server/config.ts:184-213`). `docs/feature-flags.md` still lists 18
+    of them, and not `promotions`. The defaults stay in many places:
+    `promotions` has no server gate and is read inline
+    (`server/index.ts:11595`, `src/lib/feature-flags.ts:105-108`). The
+    window now also hides one known key by mode: the Skills library row
+    shows only in Advanced mode
+    (`src/components/settings/pages/FeaturesPage.tsx:57`). So "the server
+    decides which switches show" is no longer the whole rule. See P1081. The
+    proposal stays needed for the defaults.
 - **P554 (plan, step 6, new facts for P22 and P77). A bad flag value
   refuses with its key, and does not reset all flags.** `load` gives a
   typed error that names the key. The desktop shows it and offers a dated
@@ -176,6 +189,9 @@ the reference project.
     nothing (`server/phone-push.ts:77-81`). The document says "exactly 1 or
     0" for all (`docs/feature-flags.md:97-108`).
   - Judgment call: no release names this.
+  - **Changed by v0.1.190:** the claim stays true. `phonePushEnabled` is
+    now at `server/phone-push.ts:79-83`. The mute of single bots on a phone
+    adds no flag and no variable.
 
 ## Notes
 
@@ -224,3 +240,84 @@ below is in a release.
     has no local place.
   - Condition: our plan has no remote server under D10, so this applies
     only if the places of the reference come into our plan.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each line number
+below is at `54a74441f`. The commits of the section "Changes up to
+`fa1a92378`" ship in this release too, so P983 now answers a released
+fix.
+
+- **P1080 (plan, step 6). A flag change applies its start effects at once,
+  or the row says that it applies after a restart.**
+  - **Problem in the reference:** the person can now turn on the Skills
+    library from Settings → Features
+    (`src/components/settings/pages/FeaturesPage.tsx:57`). The sweep of the
+    library runs only at start, and only when the flag is on
+    (`server/index.ts:2816-2831`). The sweep moves the skills of each bot
+    into the library and adds them to the list of assigned skills of the
+    bot (`server/skills-library-migration.ts:167-190`). So after the
+    switch, the library runs without the sweep until the next start. The
+    row does not say so. What a turn does in that time is not verified.
+    The nearest theme of `changelog.md` section 5 is "State lost at a
+    restart or a crash", but no release names this. It is a judgment call.
+  - Options:
+    - a. Follow the reference: the sweep runs only at start.
+    - b. The flag change in `bot-core` runs its start effects in the same
+      transaction as the config write, and writes the event of each change.
+    - c. A flag with a start effect has a typed mark `applies_after_restart`,
+      and the row says "Applies after a restart".
+  - Why: a switch in the window must do what it says when the person
+    presses it.
+- **P1081 (plan, step 6, new facts for P553 and P513). A switch of the
+  Features page shows in each mode while its value is not the default.**
+  - **Problem in the reference:** the Skills library row shows only in
+    Advanced mode, also when the library is on
+    (`src/components/settings/pages/FeaturesPage.tsx:49-50`, `:57`). The
+    design rule says that the page is there "so Simple mode can turn off
+    one feature at a time without switching to Advanced"
+    (`DESIGN.md:60-62`). So a person in Simple mode who has the library on
+    cannot see it or turn it off there. No theme of `changelog.md` section
+    5 names this, so this is a judgment call.
+  - What the reference does: the window hides the row by mode. The comment
+    says that the Skills section is on the Bots page, "which only Advanced
+    lists" (`FeaturesPage.tsx:49`).
+  - Options:
+    - a. Follow the reference: the row is in Advanced mode only.
+    - b. The row shows in each mode when its value is not the default
+      (here: on). With the one mode of P513, this rule is not needed.
+  - Why: a person must always be able to undo a choice from the place
+    where the choice shows its effect.
+- **P1082 (plan, step 6, a choice). A flag for promotional messages.**
+  - What the reference does: `features.promotions`, on unless `false`
+    (`server/config.ts:213`, `server/index.ts:11595`,
+    `src/lib/feature-flags.ts:105-108`). A row "Promotional messages" on the
+    Features page (`FeaturesPage.tsx:58`). When it is off, the window hides
+    the offers and the sponsored cards, and keeps product news and release
+    notes (`src/components/AppNotices.tsx:83`, `docs/announcements.md:37`).
+    The server sends the same content as before.
+  - What we do: we show no offers and no sponsored cards.
+  - Options:
+    - a. Not needed now. Record that we have no promotional content.
+    - b. Follows the reference. If offers come later, add the key to the
+      `Features` struct of P553, on unless `false`. When it is off, hide
+      the whole feature (`DESIGN.md:62-63`).
+  - Why: a key with nothing behind it is noise in the settings.
+- **P1083 (plan, step 6, with P553). A switch that adds a wait before each
+  reply is off unless the person chooses it.** Follows the reference
+  (`7344b99cd`).
+  - What the reference does: `decider.jobs.turnEffort` is a job of the
+    decision model, outside `features` (`server/decider/config.ts:68`,
+    `:92`). Each other job is on unless `false`. This job is on only when
+    `true` (`server/decider/index.ts:77-81`). The row "Reasoning effort
+    per message" is in Helpers, Advanced mode
+    (`src/components/DecisionModelSettings.tsx:439-449`). The text says it
+    "can add up to a second and a half before a reply starts"
+    (`src/locales/en.json:4444`, `server/decider/turn-effort.ts:7`).
+  - Our port: the default sits with the key in the settings type, as P553
+    does for `features`, not in a test of the job name. A test lists the
+    default of each job.
+  - Why: it answers "A turn or a wait that does not end" in part. The
+    reference first turned Auto effort on for each person with Helpers
+    (`10e9fe26a`), and then put it behind this switch in the same range.
+    That is "A feature added, then removed or reversed".

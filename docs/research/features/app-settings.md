@@ -6,7 +6,13 @@ group 3, parts 13 and 61 of [`../README.md`](../README.md). Step 12 of
 tool), `bot-core` (the settings and the Undo record) and `bot-desktop` (the
 window preferences and the cards).
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the changes of the section
+    "Changes up to `54a74441f` (v0.1.190)" and each statement that is
+    marked "(changed in v0.1.190)" or "at `54a74441f`". Two readers read
+    the commits from `fa1a92378` to `54a74441f`. From `238f2c67e` to
+    `fa1a92378` no commit changes the behaviour of this feature. Some
+    commits of that span move lines, and this update corrects them.
   - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects.
     This commit is the version commit of v0.1.187, which has no tag and no
@@ -65,8 +71,9 @@ The special terms of this file:
 - **Registry**: the list of all setting entries that the tool can reach
   (`createSettingsRegistry`, `registry.ts:149-347`).
 - **Tier**: the policy of one entry. There are three tiers
-  (`packages/phone-protocol/src/app-settings.ts:5`). The file calls the tier
-  "the whole policy" (`:1`).
+  (`packages/phone-protocol/src/app-settings.ts:5`, at `54a74441f`
+  `packages/phone-protocol/src/app-settings-ids.ts:4`). The file calls the
+  tier "the whole policy" (`app-settings.ts:1`).
   - `safe`: a `set` applies at once, with Undo.
   - `secret`: a key. A `set` never takes a value. It opens the secure card.
   - `owner-only`: the bot can read it. A `set` is refused with one line that
@@ -88,13 +95,16 @@ The special terms of this file:
 - **Settings card**: a different card. It puts the real control of the
   Settings window in the chat, for example the switch "Your other
   computers". The person works it. The bot never sees what it shows
-  (`packages/phone-protocol/src/app-settings.ts:25-29`).
+  (`packages/phone-protocol/src/app-settings.ts:25-29`, at `54a74441f`
+  `packages/phone-protocol/src/app-settings-ids.ts:26-30`).
 - **Window preference**: a setting that lives in the window (its
   localStorage) or in the desktop shell, not in the config file of the
   server. Examples: the skin, the font, "open at login". The server reaches
-  it through an event to the window (`app-settings.ts:54-55`, `:89-93`).
+  it through an event to the window (`app-settings.ts:54-55`, `:89-93`, at
+  `54a74441f` `:35-36`, `:72-76`).
 - **Way in**: a route from another device to this computer: Wi-Fi, the
-  relay or Tailscale (`server/app-settings/registry-window.ts:11-14`).
+  relay or Tailscale (`server/app-settings/registry-window.ts:11-14`,
+  `:15-18` at `54a74441f`).
 
 History: the release v0.1.158 (2026-11-14) added "Bots change settings, with
 Undo" ([`../changelog.md`](../changelog.md), row v0.1.158). The design spec
@@ -103,18 +113,184 @@ tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This update read the commits from `fa1a92378` to `54a74441f`. `54a74441f`
+is the tag v0.1.190, and the release came on 2026-12-01. The update ran on
+2026-12-01. Two readers read the commits of the range that touch this
+feature, and the main session checked the key lines against the code. Each
+line number in this section is at `54a74441f`. The section gives the net
+change of the range. A change and its revert inside the range are not
+recorded. From `238f2c67e` to `fa1a92378` no commit changes the behaviour
+of this feature. That span moves lines in `electron/desktop-prefs.mjs`,
+`electron/preload.cjs` (`3ed8c1b0c`) and `server/index.ts`. Item 9 gives
+the corrected lines.
+
+1. **Simple mode no longer refuses four window preferences** (`04eeb54b6`).
+   The release note says: "**Ask a bot to change a layout setting** from
+   either mode. It changes just that setting, and Simple mode stays
+   Simple."
+   - The helper `inAdvanced` replaces the refusal. While the window reports
+     `appearance.advanced === false`, it adds " (shows in Advanced mode)"
+     to the line of the card (`server/app-settings/registry-window.ts:10-12`).
+   - `appearance.showThreads` is saved with no added text. Its help now says
+     that Simple mode lists the threads under each bot row (`:22-23`).
+   - `appearance.toolsLayout` and `appearance.pinnedCircles` are saved, and
+     the card line ends with " (shows in Advanced mode)" (`:24-27`).
+   - `appearance.pinnedPages` is saved. The added text is left out while
+     `appearance.windowFrame` is true, because the bar of the frame shows
+     the pages (`:30-33`).
+   - Each of these changes is a normal `set`: status 200, one write of the
+     budget, an applied card and Undo. The `refusal` hook of `windowPref`
+     stays (`server/app-settings/registry.ts:160`). Only the way-in helper
+     uses it now (`registry-window.ts:15-18`).
+   - Tests: `server/app-settings/host.test.ts:496-506`, `:523-537`,
+     `:539-545`.
+   - Section 5 problem: "A feature added, then removed or reversed". The
+     refusal came in v0.1.186 (`9ec9245ac`, `c7117aa78`) and leaves in
+     v0.1.190.
+2. **In Simple mode the window reports `appearance.showThreads` as the
+   person's own choice** (`04eeb54b6`). The read is
+   `readAdvancedMode() ? showThreads() : threadsChosenOn()`
+   (`src/lib/window-prefs.ts:48`). `threadsChosenOn` is true only for a
+   saved "1" (`src/lib/thread-preferences.ts:27-35`). So the Undo of a
+   bot's change puts Simple mode back as it was (`host.test.ts:496-506`).
+   While that choice is on, Simple mode unfolds the threads of every bot row
+   (`src/lib/thread-fold-preferences.ts:58-67`). The chevron of a bot row
+   then becomes New thread (`src/components/SidebarThreadLabels.tsx:34-42`).
+   No new key is stored.
+3. **Two new window preferences** (`556b87855`, `7bb9e0552`). The release
+   note says: "**Plan usage as bars or one ring** (Settings › Appearance in
+   Advanced mode, or ask a bot)." and "**Ask a bot to reorder the message
+   box's buttons.**"
+   - `appearance.usageIndicator` is `"bars"` or `"ring"`
+     (`packages/phone-protocol/src/app-settings.ts:50`). Its entry is
+     `server/app-settings/registry.ts:171-172`. Settings has a row for it in
+     Appearance, in Advanced mode only
+     (`src/components/settings/pages/AppPages.tsx:179`).
+   - `appearance.composerOrder` is a list of the buttons `stop`, `context`,
+     `mic`, `call` and `send`, each once
+     (`packages/phone-protocol/src/app-settings.ts:51`,
+     `packages/phone-protocol/src/app-settings-ids.ts:54`). Its entry is
+     `registry.ts:173-175`. The help says: "There is no row for it in
+     Settings: only a bot changes it, when the person asks." A list that
+     names a button two times, or a button that does not exist, gets 400
+     (`host.test.ts:517-521`).
+   - Both entries have the place `tool-calls`, "Settings → Appearance →
+     Chat" (`shared/settings-places.ts:102`). That place has no `advanced`
+     mark, so `find` and `get` give them no `inSimple` hint. Both change in
+     Simple mode with status 200 (`host.test.ts:508-515`).
+   - `DESIGN.md:64-67` adds a second exception to the rule "No new
+     settings": "A second, by the owner's call: two looks a bot changes when
+     the person asks (`app_settings`), in either mode."
+   - The window reads and writes them through `src/lib/composer-layout.ts`
+     (`src/lib/window-prefs.ts:51-52`). That file was not read.
+   - So the window keeps 28 preferences now
+     (`packages/phone-protocol/src/app-settings.ts:37-66`). 8 entries are
+     in `registry.ts` and 20 are in `registry-window.ts`.
+4. **The ids and the wire types move to a new file** (`2f8dffd9b`).
+   `packages/phone-protocol/src/app-settings-ids.ts` (55 lines) has the
+   tier type (`:4`), `AppSettingRequest` (`:6-13`), the card ids (`:21`) and
+   the security rule of the settings card (`:26-30`), with no zod.
+   `app-settings.ts` imports and exports them again (`:4-31`). Nothing else
+   changes.
+5. **A new setting: `desktops.browserIdleTimeout`** (`13e5d88af`,
+   `58fc2e23e`). The release note says, under Advanced mode: "browser idle
+   time from 3 to 60 minutes, or Never on a desktop".
+   - The value is an integer from 0 to 60, or null. 0 keeps unused browsers
+     open, and null puts the default back. The place is `browser` and the
+     tier is safe (`server/app-settings/registry-config.ts:146-151`).
+   - The help says "a Cloud home keeps its own default" (`:147`). On a Cloud
+     home the server reads a saved 0 as 3 minutes
+     (`server/browser-lifecycle-cleanup.ts:386`), and Settings offers no
+     Never (`src/components/BrowserSettingsRows.tsx:104`). The card of a
+     bot's 0 still says "Keep unused built-in browsers open"
+     (`registry-config.ts:150`).
+   - Test: -1 and 61 get 400, 0 gets 200, and Undo writes
+     `idleTimeoutMinutes: null` (`host.test.ts:728`).
+   - Section 5 problem: "Memory and the number of processes". Never keeps
+     each used bot browser open until the app quits
+     (`src/locales/en.json:11817`), and a bot can choose it.
+6. **`bots.settings` has one more field, `memoryLearnAboutMe`**
+   (`d132b09a6`). Its label is "learning facts into About me"
+   (`server/app-settings/registry-bots.ts:48`). So a bot can turn off this
+   learning for a bot. The new bot fields `localVm`, `voicePlaybackRate`
+   and `liveOverride` are not in the strict field list
+   (`registry-bots.ts:14-16`, `:36-58`). A bot cannot set them with this
+   tool. No entry reads the new `tts.playbackRate` either.
+7. **`ai.routing` accepts the new job `turnEffort`** (`7344b99cd`). The
+   release note says: "\"Reasoning effort per message\" (off by default)
+   lets your decision model pick how hard the AI thinks on bots set to Auto
+   effort."
+   - The schema of the entry is the decider config with no key fields
+     (`server/app-settings/registry-config.ts:55`). That config now has
+     `jobs.turnEffort` (`server/decider/config.ts:68`). So a bot can write
+     it.
+   - The `allowed` text names only `"jobs"?:{"roomRouting"?,"inboxTriage"?}`
+     (`registry-config.ts:56`). The bot is not told about the new job. This
+     is read from the code, and no test covers it.
+   - The line that lifts `provider: "off"` moves from
+     `server/decider/index.ts:163` to `:165`.
+8. **A new place, `promotions`** ("Settings → Features → Promotional
+   messages", `shared/settings-places.ts:107`). It comes from `6638665dc`.
+   No setting entry reads it.
+9. **Lines that moved.** These citations of the older sections are
+   corrected in place, with "at `54a74441f`":
+   - `server/app-settings/registry.ts`: each line after 170 moves by 5. For
+     example, `:247-261` is now `:252-266`, `:267` is `:272`, `:300-302` is
+     `:305-307`, `:318-320` is `:323-325` and `:351` is `:356`.
+   - `server/app-settings/registry-window.ts`: the way-in helper `:17-20`
+     (at `238f2c67e`) is now `:15-18`.
+   - `server/app-settings/registry-config.ts`: the list ends at `:214`, not
+     `:208`. `computer.sharing` (`:154-156`) is now `:160-162`.
+   - `server/app-settings/host.test.ts`: the Simple-mode block is
+     `:469-546`, the provider address block is `:548-574`, the test of
+     `voice.baseUrl` is `:603-618`, the way-in test (`:379-390` at
+     `96ff84455`) is `:396-407` and the batch test of the budget
+     (`:599-627` at `96ff84455`) is `:751-779`.
+   - `packages/phone-protocol/src/app-settings.ts` and its new ids file: see
+     item 4. The window preferences are `app-settings.ts:37-66`, and the
+     limits of a pinned page are `:33`, `:49`.
+   - `src/lib/window-prefs.ts`: the setters are at `:41-102`,
+     `applyWindowPref` is at `:103-107` (was `:100-104`) and the report is
+     at `:109-126` (was `:106-123`).
+   - `electron/desktop-prefs.mjs`: `createDesktopPrefs` is at `:98`. The
+     cited block `:88-99` is now `:96-107`, and `:92-98` is now `:100-106`.
+   - `electron/preload.cjs`: the gated setters are at `:180-183` (the place
+     colour), `:231-232` (`rail.setHidden`), `:258-262` (`windowFrame`) and
+     `:469-472` (`openAtLogin`).
+   - `server/index.ts`: the internal gate is at `:12690-12751`, the
+     composition root at `:12197`, the Undo route at `:12147`,
+     `undoAppliedChange` at `:9264-9313` and the dispatch of the internal
+     routes at `:14066-14068`.
+
+Section 5 problems of the range, in short: "A feature added, then removed
+or reversed" (item 1) and "Memory and the number of processes" (item 5).
+
+The readers checked these commits and found no change to a claim of this
+file: `9cafdaa69` (tests), `7cc6ec66c` (Enter during text input in the
+rename of a pinned panel), `8938a95b1` (an open room thread stays open
+when the window gets focus), `310b28c47` (one line height),
+`b0dc175c1`, `0897f8978`, `32c7393b3`, `4ac7fd738` (the Features page),
+`1f3eaef82`, `32a789012` (desktop notices), `580ed23e2` (new threads),
+`f2aae4a25` (the browser egress), `bf5351f81`, `133797902`, `7c2b58ca9`,
+`269228826` (bot fields that the tool cannot set), `0cf1372a5` and
+`2bfb07681` (`tts.baseUrl` is still read only by Chatterbox,
+`server/tts/index.ts:58`, `:78`, `:99`, `:117`, `:164-165`, `:231-240`).
+
 ## Changes up to `238f2c67e` (v0.1.187)
 
 From `96ff84455` to `238f2c67e`, the commits of the table change this
 feature. Each line number in this section is at `238f2c67e`. "Tag" says if
 the commit is in the release v0.1.186
 (`git merge-base --is-ancestor <commit> 70eb44c1a`). No commit after
-`e1cc6a290` is in a release yet.
+`e1cc6a290` is in a release yet. Item 9 of the section "Changes up to
+`54a74441f` (v0.1.190)" gives where the moved lines are at `54a74441f`.
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
 | In Simple mode a bot changes a setting and does not switch the app to Advanced mode. `find` and `get` add `inSimple: "set it as usual; never switch modes for it"` to a setting that a bot can set and that only Advanced mode shows. The help of `appearance.advanced` says to change it only when the person asks for Simple or Advanced mode by name | `9ec9245ac`, `c7117aa78`, `652d994f2` | in v0.1.186 | `server/app-settings/host.ts:94-95`; `server/app-settings/places.ts:10`, `:17-18`; `server/app-settings/registry.ts:168`; test `server/app-settings/host.test.ts:472-494` | 3.3 |
-| Four window preferences that Simple mode does not draw are refused while the window reports Simple mode: threads in the sidebar, the sidebar tools layout, pinned bots as circles, and pinned pages (unless the window frame is on). The refusal is a 409 before the write budget | `9ec9245ac`, `c7117aa78` | in v0.1.186 | `server/app-settings/registry-window.ts:12-14`, `:24-35`; `server/app-settings/registry.ts:160`, `:351`; test `server/app-settings/host.test.ts:496-516` | 3.4, 3.12 |
+| Four window preferences that Simple mode does not draw are refused while the window reports Simple mode: threads in the sidebar, the sidebar tools layout, pinned bots as circles, and pinned pages (unless the window frame is on). The refusal is a 409 before the write budget. (Changed in v0.1.190: the four preferences are saved, and the card says "(shows in Advanced mode)". See the section "Changes up to `54a74441f`", item 1.) | `9ec9245ac`, `c7117aa78` | in v0.1.186 | `server/app-settings/registry-window.ts:12-14`, `:24-35`; `server/app-settings/registry.ts:160`, `:351`; test `server/app-settings/host.test.ts:496-516` | 3.4, 3.12 |
 | A place can carry a note that the path text says. The place "Move to My Cloud" says that it is the switch "Keep this computer's bots on this computer", that it shows only with a My Cloud, and that a bot never suggests Import backup on a team's Cloud | `20f37a581`, `58e849bcb` | in v0.1.186 | `server/app-settings/places.ts:12`; `shared/settings-places.ts:13`, `:79` | 5 |
 | The place "Room feed" is removed and the place "Suggested replies" is added. No setting entry reads either switch | `ea5500065`, `cc9130bad` | in v0.1.186 | `shared/settings-places.ts:106` | none |
 | `voice.baseUrl` writes only `{ tts: { baseUrl } }`. Settings shows and clears the voice server address in AI → Other services | `cc0bf24d8` | in v0.1.186 | `server/app-settings/registry.ts:267`; test `server/app-settings/host.test.ts:574-589` | 4 |
@@ -175,9 +351,14 @@ Simple mode to Advanced mode to reach one setting. Now:
    shows in Advanced mode, which they turn on with the switch at the bottom
    of Settings, then ask again." The refusal comes from `describe`, so the
    write budget is not spent (`server/app-settings/registry.ts:160`,
-   `server/app-settings/host.ts:180-181`).
+   `server/app-settings/host.ts:180-181`). (Changed in v0.1.190: this
+   refusal and its text are gone. The preference is saved, and the card
+   says "(shows in Advanced mode)", `registry-window.ts:10-12` at
+   `54a74441f`.)
 4. Pinned pages are allowed in Simple mode when the window frame is on,
-   because the frame's bar shows them (`registry-window.ts:35`).
+   because the frame's bar shows them (`registry-window.ts:35`). (Changed
+   in v0.1.190: pinned pages are always saved. The frame only leaves out
+   the added text, `registry-window.ts:30-33` at `54a74441f`.)
 
 **The guard of a provider address** (`2c0fccb6b`). The entries
 `providers.anthropic.url`, `providers.xai.url`, `providers.groq.url`,
@@ -306,13 +487,42 @@ of `electron/talk-main.mjs`, `open-at-login.mjs`, `place-look.mjs`,
 `src/lib/window-prefs.test.ts` (57). The screenshot
 `docs/screenshots/app-settings.png` is named only.
 
+**The update to `54a74441f`** (line counts at `54a74441f`):
+
+- Read completely: `server/app-settings/registry-window.ts` (65, was 60),
+  `packages/phone-protocol/src/app-settings.ts` (79, was 96),
+  `server/app-settings/places.ts` (39), `shared/settings-places.ts` (115).
+- Read in part: `packages/phone-protocol/src/app-settings-ids.ts` (55, new)
+  1-31, 54-55. `server/app-settings/registry.ts` (412, was 402) 1-5,
+  150-180, 245-360. `server/app-settings/registry-config.ts` (216, was 210)
+  45-62, 140-163. `server/app-settings/registry-bots.ts` (308, was 307)
+  12-17, 34-60. `server/app-settings/host.test.ts` (983, was 831) 396-407,
+  469-574, 603-618, 728-779. `src/lib/window-prefs.ts` (128, was 125)
+  1-60, 100-128. `src/lib/window-prefs.test.ts` (68, was 57) by its diff.
+  `src/lib/thread-preferences.ts` (81) 26-36, 70-81.
+  `src/lib/thread-fold-preferences.ts` (68) 55-68.
+  `src/components/SidebarThreadLabels.tsx` (219) 34-46.
+  `src/components/settings/pages/AppPages.tsx` 175-180.
+  `server/decider/index.ts` (415) 74-90, 115-170.
+  `server/decider/config.ts` 65-70, 89-93.
+  `server/browser-lifecycle-cleanup.ts` 378-388.
+  `src/components/BrowserSettingsRows.tsx` (192) 74-107. `DESIGN.md` (452)
+  56-71.
+- The batch-16 leftover: `electron/desktop-prefs.mjs` (275, was 237)
+  10-20, 96-108. `electron/preload.cjs` (872, was 820) 176-183, 224-232,
+  253-262, 459-472. `server/index.ts` (15157, was 15258) at the lines of
+  item 9 of the section "Changes up to `54a74441f`". The preload ranges
+  of group D are at `96ff84455` and are not mapped one by one.
+
 **Checked by the main session:** `host.ts:18-21`, `:86-104`, `:116-149`,
 `:160-172`, `:259-277`. `registry.ts:114-122`, `:130-161`, `:247-263`,
 `:311-346`, `:365-386`. `registry-bots.ts:10-17`, `:84-100`, `:196-212`.
 `registry-window.ts:9-14`. `agents-tool-groups.ts:26-37`.
-`routes/app-settings.ts:28-49`. `electron/desktop-prefs.mjs:88-99`.
+`routes/app-settings.ts:28-49`. `electron/desktop-prefs.mjs:88-99`
+(`:96-107` at `54a74441f`).
 `src/lib/window-prefs.ts:100-104`. `ApprovalCard.tsx:162-165`.
-`server/config.ts:884-904`. `server/index.ts:9280-9332`, `:12178-12184`.
+`server/config.ts:884-904`. `server/index.ts:9280-9332`, `:12178-12184`
+(`:9261-9313`, `:12144-12150` at `54a74441f`).
 The spec `:5-12`. From the tests: `host.test.ts:452-456`, `:479-487`,
 `app-settings.e2e.test.ts:141-148`. `shared/settings-places.ts:1-12`.
 
@@ -332,11 +542,11 @@ The spec `:5-12`. From the tests: `host.test.ts:452-456`, `:479-487`,
 | Places | `server/app-settings/places.ts` | Search in the index of the Settings window |
 | Settings cards | `server/app-settings/cards.ts`, `src/components/SettingsCard.tsx` | `show_card` |
 | Window preferences | `server/routes/app-settings.ts:23-51`, `src/lib/window-prefs.ts` | The server side and the window side |
-| Undo | `server/routes/undo.ts`, `server/index.ts:9283-9332`, `host.ts:259-277` | The Undo button |
+| Undo | `server/routes/undo.ts`, `server/index.ts:9283-9332` (`:9264-9313` at `54a74441f`), `host.ts:259-277` | The Undo button |
 | Applied card UI | `src/components/ApprovalCard.tsx:162-164`, `:270-341` | The one-line card with Undo |
 
 All parts are made in one long line of the composition root
-(`server/index.ts:12231`). The registry is `routeBackedRegistry` with the
+(`server/index.ts:12231`, `:12197` at `54a74441f`). The registry is `routeBackedRegistry` with the
 route handlers that the Settings window uses: config, bot order, bot patch,
 sidebar sections, instances, starter awake and skills. The host gets
 `turnOwner` and `ownerRefusal` from `phones`, `guestDriven`, `automated`,
@@ -353,9 +563,11 @@ sidebar sections, instances, starter awake and skills. The host gets
    (`agents-call.ts:964`, `agents-client.ts:42`). The body has no bot id
    and no thread id.
 4. The internal gate finds the capability of the token. No capability:
-   401 `unauthorized` (`server/index.ts:12726-12729`). The capability holds
+   401 `unauthorized` (`server/index.ts:12726-12729`, `:12693-12696` at
+   `54a74441f`). The capability holds
    the bot, the thread, the generation (the turn), the depth and the grants.
-5. The gate applies the fences (`index.ts:12737-12738`):
+5. The gate applies the fences (`index.ts:12737-12738`, `:12704-12705` at
+   `54a74441f`):
    - A turn that "came in from outside" (guest-driven): the route is not on
      the allow list of `server/host/outside-fence.ts`. The gate refuses it
      with "This work came in from outside, so it can't do that here.
@@ -364,11 +576,12 @@ sidebar sections, instances, starter awake and skills. The host gets
      refused.
 6. The gate refuses a query or body that names another bot or thread:
    "the internal capability belongs to a different bot"
-   (`index.ts:12759-12769`).
+   (`index.ts:12759-12769`, `:12726-12736` at `54a74441f`).
 7. After the body is read, a turn that ended gets `TURN_ENDED_REFUSAL`
-   (`index.ts:12770-12779`).
+   (`index.ts:12770-12779`, `:12737-12746` at `54a74441f`).
 8. The route calls `appSettings.handle(body, internalCapability)`
-   (`index.ts:14098-14100`). The whole capability is the `turn` of the host.
+   (`index.ts:14098-14100`, `:14066-14068` at `54a74441f`). The whole
+   capability is the `turn` of the host.
    So the bot, the thread and the turn come from the token, never from the
    arguments.
 9. The proxy returns `{ text }` on success, or `{ text: error, isError:
@@ -387,7 +600,11 @@ and no `undo` action. Undo is the button on the card (section 3.7).
    `tier`, `value`, `where`. A setting that is not owner-only, and whose
    place shows only in Advanced mode, also gets `inSimple: "set it as usual;
    never switch modes for it"` (`host.ts:94-95` at `238f2c67e`, changed in
-   v0.1.187). With no match, it searches the places and says
+   v0.1.187). The two window preferences of v0.1.190,
+   `appearance.usageIndicator` and `appearance.composerOrder`, have the
+   place `tool-calls`, which Simple mode lists. So they get no `inSimple`
+   (`registry.ts:171-175`, `shared/settings-places.ts:102` at
+   `54a74441f`). With no match, it searches the places and says
    `No setting you can change matches "<words>". Where the person finds it
    in the app: <places>` (`host.test.ts:135`).
 2. **`places`** (`host.ts:242-246`): up to 6 places for the words
@@ -450,9 +667,11 @@ says "you may still read settings" (`host.ts:164`).
    in such a turn are not refused by this step. The owner check of step 4
    refuses a routine that the owner did not write.
 8. The `describe` function of the entry can refuse: 409 (`host.ts:179-180`).
-   A window preference that Simple mode does not draw is refused here while
-   the window reports Simple mode (section 3.12). This refusal spends no
-   write of the budget (changed in v0.1.186).
+   This refusal spends no write of the budget. At `54a74441f` only a way in
+   that a bot turns off is refused here (`registry-window.ts:15-18`). From
+   v0.1.186 to v0.1.189, a window preference that Simple mode does not draw
+   was refused here too. (Changed in v0.1.190: that refusal is gone, see
+   section 3.12.)
 9. Spend one write of the budget: 429 "This turn has already changed 10
    settings. Ask the user to send a new message before changing more."
    (`host.ts:99-104`, `:181-182`). The budget is 10 writes for each turn
@@ -515,7 +734,7 @@ functions. It imports only the text `UNDO_STALE` (`host.ts:8`).
    the conversation." (`host.ts:150-154`).
 
 The value in the card is display text only, "never a key"
-(`app-settings.ts:7`). A test checks that a key is in no reply, message or
+(`app-settings.ts:7`, `app-settings-ids.ts:6` at `54a74441f`). A test checks that a key is in no reply, message or
 decision row (`host.test.ts:335`, `:361-362`).
 
 ### 3.6 A secret: the secure card
@@ -528,7 +747,8 @@ decision row (`host.test.ts:335`, `:361-362`).
 2. Spend one write of the budget (429 if none is left).
 3. Call `deps.requestCredential(bot, threadId, { credentialId, reason })`.
    This is the same function as the tool `request_credential`
-   (`server/index.ts:12231`, `server/host/secret-cards.ts:531-576`). See
+   (`server/index.ts:12231`, `:12197` at `54a74441f`,
+   `server/host/secret-cards.ts:531-576`). See
    [`write-only-secrets.md`](write-only-secrets.md). For this path:
    - The secret entries are made from `CREDENTIAL_TARGETS`, with the id
      `keys.<credentialId>` (`registry.ts:265-272`). The spec counts 19
@@ -586,13 +806,14 @@ The button calls `POST /api/threads/:id/undo` with `{ requestId }`
 1. No `requestId`: 400 "requestId is required".
 2. The route checks the right to tap the button with
    `cardAnswerRefusal(auth, threadId, requestId, "allow")`: the same check
-   as an answer to that card (`index.ts:12181`). Refusal: 403.
+   as an answer to that card (`index.ts:12181`, `:12147` at `54a74441f`).
+   Refusal: 403.
 3. `undoAppliedChange` finds the message with that `requestId`. None: 404
    "this change is no longer in the conversation"
-   (`index.ts:9286`). The bot comes from the conversation, "never from the
+   (`index.ts:9286`, `:9267` at `54a74441f`). The bot comes from the conversation, "never from the
    card payload" (`:9287`).
 4. A card with `appSettingRequest` goes to `appSettings.undo`
-   (`index.ts:9321`), which does these steps (`host.ts:259-277`):
+   (`index.ts:9321`, `:9302` at `54a74441f`), which does these steps (`host.ts:259-277`):
    1. The card is already undone: `already_undone`.
    2. No Undo record in memory, or the card is not "allow": 409 "This
       change can't be undone here." (`:265-266`).
@@ -607,10 +828,11 @@ The button calls `POST /api/threads/:id/undo` with `{ requestId }`
    6. Success: remove the record, and patch the card with `undone: true`
       (`:274-275`).
 5. Not claimed: 409 "Only a change that applied on its own can be undone
-   here." (`index.ts:9322`).
-6. Stale: the reply has the code `changed-since` (`index.ts:9324`).
+   here." (`index.ts:9322`, `:9303` at `54a74441f`).
+6. Stale: the reply has the code `changed-since` (`index.ts:9324`, `:9305`
+   at `54a74441f`).
 7. Success: a decision row `decision: "user-undone", source: "user"`
-   (`index.ts:9329`), and 200 `{ ok: true, undone: true }`.
+   (`index.ts:9329`, `:9310` at `54a74441f`), and 200 `{ ok: true, undone: true }`.
 
 Edge cases:
 
@@ -642,7 +864,7 @@ Edge cases:
 `host.ts:216-231`, `server/app-settings/cards.ts`:
 
 1. Only two cards exist: `other-computers` and `ai-sign-in`
-   (`app-settings.ts:22`). Another id: 404 "No settings card X. Cards:
+   (`app-settings.ts:22`, `app-settings-ids.ts:21` at `54a74441f`). Another id: 404 "No settings card X. Cards:
    other-computers, ai-sign-in." The test tries `__proto__` and
    `constructor` too (`cards.test.ts:49-57`).
 2. The bot must exist, and the turn must be the owner's own: 403 "A
@@ -661,7 +883,8 @@ Edge cases:
    you cannot, and you never see what the card shows."
 
 The security rule: "what the control shows (code, link, address) is read
-by the window and never stored or sent to a bot" (`app-settings.ts:25-26`).
+by the window and never stored or sent to a bot" (`app-settings.ts:25-26`,
+`app-settings-ids.ts:26-27` at `54a74441f`).
 A test checks that the reply, the row and the transcript of the engine have
 no address, link or pairing code (`cards.test.ts:91-98`). The replay of the
 row to the engine is a fixed block of records of the app
@@ -765,11 +988,13 @@ the send key, the sounds, bubbles, threads, the tools layout, pinned
 circles and pages, the computers rail, the window frame, the sidebar
 colour, follow-up, notifications, analytics, "open at login", the talk
 shortcut, product emails, and the ways in (Wi-Fi, relay, Tailscale, keep
-awake).
+awake). (Changed in v0.1.190: there are 28. The two new ones are usage
+beside the model and the order of the message box buttons,
+`app-settings.ts:37-66` at `54a74441f`.)
 
 1. The window reports the values that it can read with `PUT
    /api/window-prefs` `{ values }`, 200 ms after a change
-   (`src/lib/window-prefs.ts:106-123`). Only the owner or an admin may
+   (`src/lib/window-prefs.ts:106-123`, `:117-126` at `54a74441f`). Only the owner or an admin may
    report: else 403 "Only the owner's window reports its preferences."
    (`server/routes/app-settings.ts:32`). Unknown ids and bad values are
    dropped (`:35-37`).
@@ -785,7 +1010,8 @@ awake).
       `{ kind: "window-pref", id, value }` to admin windows, and returns
       success.
 4. The window checks the value against the same schema and calls the
-   setter of that preference (`window-prefs.ts:100-104`). A bad value, a
+   setter of that preference (`window-prefs.ts:100-104`, `:103-107` at
+   `54a74441f`). A bad value, a
    refused bridge call or an error is ignored with no message. Then the
    window reports again.
 
@@ -797,29 +1023,42 @@ again.
 
 On the desktop, the preload gates some setters with "a local page or a
 click of the person" (`electron/preload.cjs:178-181`, `:226-227`,
-`:253-257`, `:459-462`). The event of a bot has no click. On the app's own
+`:253-257`, `:459-462`, at `54a74441f` `:180-183`, `:231-232`, `:258-262`,
+`:469-472`). The event of a bot has no click. On the app's own
 page the gate passes, so the bot can change the window frame, the rail, the
 place colour and "open at login". On a page of another server it fails.
 
 A **way in** can be turned on by a bot, but only the person can turn it
 off: "turning it off can cut off the device the person is using now"
 (`registry-window.ts:11-14`, `host.test.ts:379-390`). At `238f2c67e` the
-lines are `registry-window.ts:17-20`.
+lines are `registry-window.ts:17-20`. At `54a74441f` they are
+`registry-window.ts:15-18` and `host.test.ts:396-407`.
 
-**Simple mode** (changed in v0.1.186). While the window reports
-`appearance.advanced === false`, four preferences are refused, because
-Simple mode does not draw them: `appearance.showThreads`,
-`appearance.toolsLayout`, `appearance.pinnedCircles` and
-`appearance.pinnedPages`. Pinned pages are allowed when the window frame is
-on (`registry-window.ts:12-14`, `:24-35` at `238f2c67e`). The refusal tells
-the bot not to switch modes. A window that never reported
-`appearance.advanced` gets no such refusal.
+**Simple mode** (changed in v0.1.186, and again in v0.1.190). From
+v0.1.186 to v0.1.189, while the window reported
+`appearance.advanced === false`, four preferences were refused, because
+Simple mode did not draw them (`registry-window.ts:12-14`, `:24-35` at
+`238f2c67e`). At `54a74441f` a bot sets each of them in either mode, and
+the mode does not change:
+
+1. `appearance.showThreads` is saved with no added text. Simple mode now
+   lists the threads under each bot row while the person's saved choice is
+   on (`registry-window.ts:22-23`, `src/lib/thread-fold-preferences.ts:58-67`).
+   In Simple mode the window reports this preference as that saved choice
+   (`src/lib/window-prefs.ts:48`, `src/lib/thread-preferences.ts:27-35`).
+   So Undo puts Simple mode back as it was.
+2. `appearance.toolsLayout`, `appearance.pinnedCircles` and
+   `appearance.pinnedPages` are saved, and the card line ends with
+   " (shows in Advanced mode)" (`registry-window.ts:10-12`, `:24-33`).
+   Pinned pages get no added text while the window frame is on (`:32`).
+3. A window that never reported `appearance.advanced` gets no added text,
+   because the check is `read("appearance.advanced") === false` (`:12`).
 
 ### 3.13 Limits
 
 | Limit | Value | Source |
 |---|---|---|
-| Writes for each turn | 10 (a `set`, a secret card, a `show_card`, a theme write. A batch counts as 1) | `host.ts:19`, `host.test.ts:599-627` |
+| Writes for each turn | 10 (a `set`, a secret card, a `show_card`, a theme write. A batch counts as 1) | `host.ts:19`, `host.test.ts:599-627` (`:751-779` at `54a74441f`) |
 | Turns kept in the budget map | 200 | `host.ts:103` |
 | `find` results | 8 | `host.ts:21` |
 | `places` results | 6 | `places.ts:20` |
@@ -829,7 +1068,9 @@ the bot not to switch modes. A window that never reported
 | Bot instructions (`soul`) | 4,000 characters | `registry-bots.ts:39` |
 | Picture file | 5 MB, PNG, JPEG, GIF, WebP | `picture-file.ts:11-12` |
 | Theme file | 10 MB | `tool.test.ts:272-273` |
-| Pinned web pages | 6, http(s) only, 2,048 characters | `app-settings.ts:52`, `:68` |
+| Pinned web pages | 6, http(s) only, 2,048 characters | `app-settings.ts:52`, `:68` (`:33`, `:49` at `54a74441f`) |
+| Message box buttons in `appearance.composerOrder` | 5, each once (changed in v0.1.190) | `app-settings.ts:51` at `54a74441f` |
+| `desktops.browserIdleTimeout` | 0 (never) to 60 minutes, or null (changed in v0.1.190) | `registry-config.ts:148` at `54a74441f` |
 | Engine models | 64 | `registry.ts:138` |
 | Provider address | http(s), 2,048 characters, or empty | `registry.ts:101` |
 
@@ -858,13 +1099,13 @@ lists the tier `safe` (`registry.ts:153`).
 
 | Group | Ids (examples) | Tier | Written through |
 |---|---|---|---|
-| App (`registry.ts:166-245`) | `appearance.skin`, `general.language`, `bots.order`, `bots.pinned`, `bots.groups`, `threads.maxConcurrentPerBot`, `threads.eventLogRetentionDays`, `rooms.turnTimeoutMinutes`, `mcp.callTimeoutMinutes`, `bots.defaultModel` | safe | config, bot order, sidebar routes, window |
+| App (`registry.ts:166-245`, `:166-250` at `54a74441f`) | `appearance.skin`, `appearance.usageIndicator` and `appearance.composerOrder` (both new in v0.1.190), `general.language`, `bots.order`, `bots.pinned`, `bots.groups`, `threads.maxConcurrentPerBot`, `threads.eventLogRetentionDays`, `rooms.turnTimeoutMinutes`, `mcp.callTimeoutMinutes`, `bots.defaultModel` | safe | config, bot order, sidebar routes, window |
 | Providers (`:247-263`) | `providers.anthropic.url`, `providers.xai.url`, `providers.groq.url`, `providers.meta.url`, `providers.openaiCompat.url`, `providers.openaiCompat.model`, `voice.baseUrl`. At `238f2c67e` (`:247-268`): a new address for one of the first five is refused while its key is saved, and `voice.baseUrl` writes only `{ tts: { baseUrl } }` (changed in v0.1.186 and v0.1.187) | safe | `PUT /api/config` |
 | Engines (`:282-320`) | `engines`: add `ollama`, `lmstudio`, `openai-compat` (with `keyFrom`), `bedrock`. `remove` is refused as owner-only text | safe | instances routes |
 | Bots (`registry-bots.ts:196-305`) | `bots.approvalModes`, `bots.name`, `bots.color`, `bots.model`, `bots.archived`, `sidebar.showHelper`, `bots.tools`, `bots.settings` (about 20 fields: title, description, instructions, computer, memory, voice, browser, connected apps and more) | safe | `PATCH /api/bots/:id` |
 | Pictures (`registry-pictures.ts`) | `bots.picture`, `profile.photo` | safe | bot patch, config |
-| Config (`registry-config.ts:45-208`) | `ai.backupModel`, `ai.routing`, `ai.images`, `profile.name`, `profile.email`, `profile.aboutMe`, `bots.everyBotRules`, `bots.newBotTemplate`, `bots.keepWarm`, `bots.skillAuthoring`, `threads.eventLogMaxBytes`, `desktops.browserProxy`, `desktops.privateDesktop`, `computer.sharing`, `desktops.browserProfiles`, `bots.awake`, `skills.library`, `bots.skills` (about 25) | safe | `PUT /api/config` and other routes |
-| Window (`registry-window.ts`) | 20 preferences, with `remote.wifi`, `remote.relay`, `remote.tailscale` (on only) | safe | window event |
+| Config (`registry-config.ts:45-208`, `:45-214` at `54a74441f`) | `desktops.browserIdleTimeout` (new in v0.1.190), `ai.backupModel`, `ai.routing`, `ai.images`, `profile.name`, `profile.email`, `profile.aboutMe`, `bots.everyBotRules`, `bots.newBotTemplate`, `bots.keepWarm`, `bots.skillAuthoring`, `threads.eventLogMaxBytes`, `desktops.browserProxy`, `desktops.privateDesktop`, `computer.sharing`, `desktops.browserProfiles`, `bots.awake`, `skills.library`, `bots.skills` (about 25) | safe | `PUT /api/config` and other routes |
+| Window (`registry-window.ts`) | 20 preferences, with `remote.wifi`, `remote.relay`, `remote.tailscale` (on only). Still 20 at `54a74441f`: the two new window preferences are in the App group | safe | window event |
 | Secret (`registry.ts:265-272`) | `keys.<credentialId>` | secret | secure card |
 | Owner (`registry.ts:322-344`) | `cloud.account`, `vault.logins`, `data.backups`, `phone.pairing`, `computer.lending`, `data.keepHere`, `appearance.sidebarPicture`, `account.organization`, `people.signIn`, `remote.domain`, `remote.httpsAddress` | owner-only | none |
 
@@ -878,7 +1119,7 @@ the two. The file does not compare the target with the bot that calls
 change any bot, or all bots at once. The tests show a bot that renames
 another bot and sets another bot to Full access (`host.test.ts:455-487`).
 
-**The applied card on the wire** (`app-settings.ts:7-18`, `wire.ts:635-688`):
+**The applied card on the wire** (`app-settings.ts:7-18`, `app-settings-ids.ts:6-17` at `54a74441f`, `wire.ts:635-688`):
 
 ```ts
 AppSettingRequest = { settingId, label, before?, after, tier };   // display values only, never a key
@@ -1001,12 +1242,12 @@ core runs in the desktop process and that we have no HTTP server.
 | Reference | What it does | Ours (crate, module) |
 |---|---|---|
 | `agents-app-settings-tool.ts`, `agents-call.ts:963-967` | The schema and the proxy branch | `bot-engine`, the tool module of step 12 (`tools/app_settings.rs`) |
-| `index.ts:12723-12784`, `:14098-14100` | Bot, thread and turn from the token | `bot-core`, the turn record of P194 |
+| `index.ts:12723-12784`, `:14098-14100` (`:12690-12751`, `:14066-14068` at `54a74441f`) | Bot, thread and turn from the token | `bot-core`, the turn record of P194 |
 | `host.ts` | Guards, budget, apply, card, Undo | `bot-core`, `settings/tool.rs` (new). The runtime owns the Undo record |
 | `registry*.ts` | The entries and the tiers | `bot-core`, `settings/registry.rs` (new), over `settings.rs` of step 6 |
 | `registry.ts:365-402` | Writes through the HTTP routes of the window, as admin | `bot-core`: the same functions that the Tauri commands of step 7.6 call |
 | `secret-cards.ts:531-576` | The secure card | `bot-core` and `bot-desktop`, step 7.6 and [`../../plan/write-only-secrets.md`](../../plan/write-only-secrets.md) |
-| `routes/undo.ts`, `index.ts:9283-9332` | Undo | `bot-core`, the card answer path of step 10 |
+| `routes/undo.ts`, `index.ts:9283-9332` (`:9264-9313` at `54a74441f`) | Undo | `bot-core`, the card answer path of step 10 |
 | `routes/app-settings.ts:23-51`, `window-prefs.ts` | Window preferences | `bot-desktop`: a Tauri event to the window and an answer back |
 | `ApprovalCard.tsx:270-341` | The applied line | `bot-desktop/ui/src/features/chat` |
 | `SettingsCard.tsx` | The settings card | `bot-desktop/ui/src/features/chat`, later |
@@ -1043,7 +1284,8 @@ core runs in the desktop process and that we have no HTTP server.
 4. **Opening a way in is owner-only too.** The reference lets a bot turn on
    Wi-Fi, the relay and Tailscale, and `computer.sharing` (a lent folder
    "can be used to reach a shell") (`registry-window.ts:11-14`,
-   `registry-config.ts:154-156`). The spec says a hijacked bot must not
+   `registry-config.ts:154-156`, at `54a74441f` `registry-window.ts:15-18`
+   and `registry-config.ts:160-162`). The spec says a hijacked bot must not
    "open the computer to the network" (spec `:33`). Reason: a known
    problem, and the code does not do what the spec says.
 5. **One write path with a typed caller, not admin HTTP.** The reference
@@ -1084,14 +1326,17 @@ core runs in the desktop process and that we have no HTTP server.
 | Problem | In the reference here | Where |
 |---|---|---|
 | A secret or an access right in the wrong place | Yes. A bot can change any bot, with approval mode to Full access. A saved key goes to an address that the bot gives. A provider address and a way in are safe. Writes run as admin. Keys themselves never pass through the bot. At `238f2c67e` a provider address with a saved key is the person's to move, but an engine with `keyFrom` is not (changed in v0.1.187) | `registry-bots.ts:12-17`, `:196-212`, `registry.ts:133-138`, `:252-262`, `:313-315`, `:374`, `registry-window.ts:11-14` |
-| A file written over after a failed read | Guarded for the config. The save reads the file again and refuses an unreadable or invalid file (`config.ts:884-886`). A risk stays: a provider patch spreads the section from memory (`{ ...cfg().anthropic, url }`, `registry.ts:252-262`), and the save merges it over the file (`config.ts:892-902`). If memory and file differ, the fields of memory win. On the desktop, `desktop-prefs.json` that does not read becomes the defaults, and the next save writes the defaults over it (`electron/desktop-prefs.mjs:92-98`). A bot can start that save (window frame, rail) | as named |
+| A file written over after a failed read | Guarded for the config. The save reads the file again and refuses an unreadable or invalid file (`config.ts:884-886`). A risk stays: a provider patch spreads the section from memory (`{ ...cfg().anthropic, url }`, `registry.ts:252-262`), and the save merges it over the file (`config.ts:892-902`). If memory and file differ, the fields of memory win. On the desktop, `desktop-prefs.json` that does not read becomes the defaults, and the next save writes the defaults over it (`electron/desktop-prefs.mjs:92-98`, `:100-106` at `54a74441f`). A bot can start that save (window frame, rail) | as named |
 | The approval model changed | Yes. The rework of 2026-11-13 removed the planned card (spec `:5-12`). Every change applies at once at every level (`host.ts:146-149`, `host.test.ts:452`). This follows v0.1.99 and v0.1.115 ("Changes of a bot to itself stop asking", `changelog.md` section 6), and goes further: a bot changes other bots too | `host.ts:143-149`, `direct-apply.ts:1-5` |
 | State lost at a restart | Yes. The Undo records and the window values the server knows | `host.ts:88`, `routes/app-settings.ts:29` |
 | The size of the tool list of one turn | Yes. A core tool in all 33 profiles, 2,387 characters, 10 actions. At `238f2c67e` the list has 70 tools (changed in v0.1.186 and v0.1.187) | `agents-tool-groups.ts:36`, `full.tools-list.json:2479-2547` (`:2566-2634` at `238f2c67e`) |
+| A feature added, then removed or reversed | Yes (changed in v0.1.190). The refusal of four window preferences in Simple mode came in v0.1.186 and left in v0.1.190. Now a bot saves them, and the card says "(shows in Advanced mode)" | `registry-window.ts:10-33` at `54a74441f` |
+| Memory and the number of processes | Yes (changed in v0.1.190). A bot can set `desktops.browserIdleTimeout` to 0. On a desktop that keeps each used bot browser open until the app quits | `registry-config.ts:146-151` at `54a74441f`, `src/locales/en.json:11817` |
 
 ## 9. Not verified
 
-- How `cardAnswerRefusal` decides who may tap Undo (`index.ts:12181`). The
+- How `cardAnswerRefusal` decides who may tap Undo (`index.ts:12181`,
+  `:12147` at `54a74441f`). The
   function body was not read.
 - What the bot patch route (`PATCH /api/bots/:id`) checks, and if it
   refuses some fields from a loopback caller while a bot works (the spec
@@ -1133,3 +1378,23 @@ core runs in the desktop process and that we have no HTTP server.
 - The update to `238f2c67e`: whether the Chatterbox requests carry a key.
   A search found `tts.baseUrl` only in `server/tts/chatterbox.ts` and
   `server/tts/index.ts`.
+- The update to `54a74441f`: `src/lib/composer-layout.ts` was not read. So
+  where the window keeps `appearance.usageIndicator` and
+  `appearance.composerOrder`, and how it draws them, is not known.
+- The update to `54a74441f`: whether a bot can switch on `jobs.turnEffort`
+  through `ai.routing`, and what the card then says. The schema allows it
+  (`registry-config.ts:55`, `server/decider/config.ts:68`). No test covers
+  it, and it was not run.
+- The update to `54a74441f`: whether a save of a new decider key keeps
+  `turnEffort` off. The merge `{ ...current?.jobs, roomRouting: true,
+  ...patch.jobs }` looks like it does (`server/decider/index.ts:159`). No
+  test was read.
+- The update to `54a74441f`: the ranges of `electron/preload.cjs` in group
+  D were read at `96ff84455`. Only the four gated setters of section 3.12
+  are mapped to `54a74441f`.
+- The update to `54a74441f`: a person in Simple mode does not find the row
+  of usage beside the model or of the message box order at the place that
+  the tool names ("Settings → Appearance → Chat"). Usage has a row there
+  only in Advanced mode (`src/components/settings/pages/AppPages.tsx:179`),
+  and the order has no row. This is read from the code. The window was not
+  run.

@@ -11,7 +11,13 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190, released on 2026-12-01): the
+    section "Changes up to `54a74441f` (v0.1.190)" and each statement marked
+    "(changed in v0.1.190)". Two readers read the changes from `fa1a92378`
+    to `54a74441f`, and the lead checked their key claims against the code.
+    The file was already read up to `fa1a92378`, so no commit before it is
+    left for the catch-up batch.
   - `fa1a92378` (2026-11-30, upstream main, after v0.1.187): the section
     "Changes up to `fa1a92378` (after v0.1.187)" and each statement marked
     "(changed after v0.1.187)". One reader read the changes from
@@ -129,6 +135,367 @@ What this file adds to earlier research:
 - [`approval-cards.md`](approval-cards.md) (P121) found that a change of a
   routine by a bot applies with no card. This file confirms it at
   `eee23ebbe` and adds the Undo of that change and its limits.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+Before this update, the reader read this file at `fa1a92378` (the section
+"Changes up to `fa1a92378`" below). So no commit before `fa1a92378` is left
+unread, and this file has no catch-up gap. This section covers the commits
+from `fa1a92378` to `54a74441f`. `54a74441f` is the tag v0.1.190, the merge
+of the release branch (2026-12-01). The release v0.1.190 was published on
+2026-12-01. Each line number in this section is at `54a74441f`. Two readers
+read the commits of this feature, and the lead checked their key claims. The
+writer checked the key lines of each change in the code again.
+
+The release v0.1.190 also has the commit `e27a81dbe`. So the changes of the
+section "Changes up to `fa1a92378`" are now in a release. The release note
+says: "**Pause all / Resume all** for the automations shown, with Undo."
+
+The changes:
+
+1. **A routine keeps the computer of the chat where it was made.** Commits
+   `4184d865e`, `3833a7416`, `b40a7bff8`, `f7b85d0e6`, `eaa24611b` and
+   `12dc85702`. The release note says: "**A routine made in a chat runs on
+   that chat's computer;** you can change it in the routine's editor."
+   - A routine has a new optional field `computer`. Its values are
+     `"local"`, `"vm"`, `"cloud"` and `"browser"`
+     (`packages/phone-protocol/src/routines.ts:144-146`, `:198`). A run
+     copies it when the run is made (`server/routine-run-definition.ts:27`,
+     `:41`, `packages/phone-protocol/src/routines.ts:230`).
+   - Only a routine with `target: "bot"` whose `runOn` is not `"cloud"`
+     keeps a computer. A room goal or a cloud run drops the value with no
+     message (`server/routine-computer.ts:7-10`, `server/routine-input.ts:96`,
+     `:117`). An unknown value gets the English error "Choose a computer for
+     this routine". It is a plain `Error`, not a coded error
+     (`server/routine-input.ts:95`).
+   - An update with no `computer` keeps the stored value. `null` clears it,
+     and the runs then follow the bot's Works on setting again
+     (`packages/phone-protocol/src/routines.ts:295-296`,
+     `server/routines.ts:628`, `:653`). The load keeps a known value and
+     drops an unknown value (`server/routine-load.ts:118`, `:139`).
+   - The confirm of a create card keeps the computer that the person chose
+     for that chat (`chosenPin`, `surfaceSource: "user"`). A place that a
+     turn picked by itself (Auto) is not kept. A routine for another bot
+     (`forBot`) keeps no computer (`server/routine-requests.ts:1389-1392`,
+     `server/routine-computer.ts:20-23`, `server/index.ts:8861`).
+   - A bot on its team's computer works there on each turn, so its routine
+     can keep only `"cloud"`. A create, an update that sets a computer and
+     an update that changes the bot refuse another value. The English error
+     is "This bot works on its team's cloud computer, so its routines can't
+     keep another computer. Clear the computer, or take the bot off the team
+     computer first." (`server/routine-computer.ts:12-18`,
+     `server/routines.ts:568`, `:631`). A routine saved before its bot
+     joined a team computer keeps its value and can still be edited (test
+     `server/routine-computer.test.ts:150`). The chat of such a bot gives no
+     computer to a card (`server/index.ts:8861`).
+   - A move of a routine to another bot does not drop the kept computer.
+     Only the refusal above applies (`server/routines.ts:631`).
+   - Sections: 3.10.8, 4.2, 4.3. Problem of `changelog.md` section 5: "State
+     lost at a restart or a crash". A queued run keeps its computer after a
+     restart, because the run row has it (`server/routine-load.ts:139`). This
+     adds no problem.
+2. **A run that starts a new conversation pins it to the kept computer.**
+   Commits `4184d865e` and `b40a7bff8`.
+   - After `createTask`, the host writes the pin
+     `{ surface: computer, surfaceSource: "user" }` on the new task
+     (`server/index.ts:8675-8677`, `server/routine-computer.ts:25-29`).
+     `createTask` saves the bot record (`server/store.ts:2134`), and
+     `patchTask` saves it again (`:2010-2020`).
+   - A run that continues a conversation does not use the kept computer. It
+     keeps the pin of that conversation. The host function that finds this
+     conversation is now `runConversation` (`server/index.ts:8491-8499`,
+     wired as `joinConversation` at `:8680`). Its rule did not change.
+   - Sections: 3.4 (step 12 of the dispatch), 3.11.1. Problem of
+     `changelog.md` section 5: "State lost at a restart or a crash". From a
+     read of the code: a stop between the two saves leaves a run
+     conversation with no pin. A retry keeps the run's `threadId`, so its
+     turns then use the Works on setting. No test covers it.
+3. **The start check of a run waits only for the cloud computer that the
+   run uses.** Commits `3833a7416` and `b40a7bff8`.
+   - The run gate asks `computerOf(run)`, which is
+     `runCloudComputerOwner(run, runCloudDeps, run.threadId || runConversation(run))`
+     (`server/index.ts:5610`).
+   - The order is:
+     1. A run that continues a conversation uses the pin of that
+        conversation.
+     2. Else the kept computer of the run decides.
+     3. Else the Works on setting of the bot decides
+        (`server/routine-computer.ts:38-46`).
+   - `turnProvider` and `turnSurfacePlan` take a new argument `pinned`. It
+     comes before the pin of the task (`server/index.ts:5928-5940`). A bot on
+     its team's computer always gets the cloud computer (`:5939`).
+   - The keep-awake check of the cloud computer uses the same function
+     (`server/index.ts:5607`).
+   - Sections: 3.4 (step 10 of the dispatch, and item 7 of the wake).
+     Problem of `changelog.md` section 5: `4184d865e` made a run that keeps
+     the Local VM wait for the bot's cloud computer. `3833a7416` repaired it
+     in the same range. So the net range adds no case of "A turn or a wait
+     that does not end".
+4. **The editor and the details show the kept computer.** Commits
+   `4184d865e`, `2fd45d46b`, `3833a7416` and `b40a7bff8`.
+   - A "Computer" select follows the two "Runs on" buttons. It shows for a
+     bot routine that runs on this computer, and not in the draft of a new
+     bot (`src/components/RoutineCalendarPage.tsx:841`,
+     `src/components/routines/RoutineComputerChoice.tsx:9-24`). The first
+     option is "The bot's Works on setting" (value `null`). On a Cloud home
+     the VM option shows only when it is the stored value (`:20`). Save
+     sends `computer: null` when `runOn` is "cloud"
+     (`src/components/RoutineCalendarPage.tsx:499`).
+   - The help text is "A run that starts a new conversation works on this
+     computer; one that continues a conversation keeps that conversation's
+     computer. A routine this bot makes in a chat keeps the computer you
+     chose for that chat." (`src/locales/en.json:5980`).
+   - The details "Runs on" show the kept computer before the Works on
+     setting, with the hint "Set for this routine: a run that starts a new
+     conversation uses it, one that continues a conversation keeps that
+     conversation's computer. Change it in Edit."
+     (`src/lib/routine-display.ts:68-78`, `src/locales/en.json:5977`,
+     `src/components/RoutineCalendarPage.tsx:1281`). A kept `"vm"` always
+     reads "The bot's private desktop" (`src/lib/routine-display.ts:63`).
+   - The draft of a new bot drops the field
+     (`src/lib/bot-creation-draft.ts:97`).
+   - From a read of the code: a routine saved before its bot joined a team
+     computer still shows its kept computer in "Runs on"
+     (`src/lib/routine-display.ts:75`). Each turn of the bot uses the team
+     computer (`server/index.ts:5929`, `:5939`). No test covers this label.
+   - Section 5.2. The text of the hint changed in three commits of the
+     range. The quotes above are the final text.
+5. **The caption above a run's line is a chip with a rule line.** Commit
+   `66ab76ebb`. The release note says: "**Routine replies start with a
+   clear header,** and the Dictation-is-off warning can be dismissed."
+   - The name, the time, the state word and "See run" are in one chip
+     (`ui-chip`, `bg-panel`, a border). A thin rule line follows the chip
+     (`src/components/RoutineRunCard.tsx:154-171`). The text is 12 px
+     (`:154`).
+   - The border has the warning colour for "partly done" or "needs you",
+     the danger colour for "didn't finish", and else the hairline colour
+     (`:152`).
+   - The name has `dir="auto"` and a `title` (`:157`). "See run" has a focus
+     outline and no transition when the person asks for reduced motion
+     (`:165`).
+   - A row with `automation` starts a new group (`breakBefore`,
+     `src/components/chat-bubble.ts:137`), so it never tucks under the row
+     above it (`:110`). Test `src/components/ChatView.automation.test.ts:130`.
+   - Sections: 3.12.6, 5.6. No problem of `changelog.md` section 5.
+6. **The docs page explains the tools and approvals of a routine.** Commit
+   `44cf678d4` adds the section "Claude Code routines that use custom MCP
+   tools" (`apps/docs/content/docs/features/automation.mdx:31-59`). The
+   page says:
+   - The tool scope (`toolScope`) of the bot decides which tools the engine
+     can find and call. With "Only allow listed tools", keep `native:*` and
+     add the exact selector, such as `mcp:notes:find_note` (`:33-37`).
+   - The product turns on the engine's `ToolSearch` by default and respects
+     `ENABLE_TOOL_SEARCH=false` (`:39-45`).
+   - "Always allow" saves an approval (`alwaysAllow`) for the exact provider
+     instance, MCP tool and server configuration. "If Claude Code denies the
+     call before it asks, that saved approval cannot answer it." (`:47-54`).
+   - The chat tool is `trigger` with `action: "create"` and
+     `when: "schedule"`. The product turns off the engine's `CronCreate` in
+     its managed turns (`:56-59`).
+   - These are claims of the docs page. The writer did not check them in
+     the code. Section 5.7. No problem of `changelog.md` section 5.
+7. **A webhook can take signed GitHub deliveries.** Commits `08f12726e`
+   and `8d1ef0d69`. The release note says: "**Automations can take GitHub
+   webhooks directly,** signed with the automation's secret."
+   - Each endpoint has a second door, `POST /hooks/<endpointId>/github`.
+     The second part of the path is a door name when it is the literal
+     `github` (`server/webhook-ingress.ts:116`, `:120`).
+   - On this door the event name comes only from `X-GitHub-Event`, and the
+     delivery id comes only from `X-GitHub-Delivery`. The server trims both
+     (`:121-125`).
+   - The steps of the GitHub door:
+     1. The door needs the delivery id, the event name and a signature of
+        the form `sha256=<64 hex>` (`:134-135`). Else the secret stays
+        empty, and `authorize` fails.
+     2. The door reads the body as bytes before it authenticates the call
+        (`:136`). The body limit stays 256 KiB (`:9`, `:44-46`).
+     3. `githubSecret` finds the trigger and unseals the kept secret. It
+        computes HMAC-SHA256 over the raw bytes and compares with
+        `timingSafeEqual` (`server/webhooks.ts:625-634`). It gives
+        `{ secret }`, `{ unavailable: true }` or `null` (`:626`). The doc
+        comment says: "The kept secret leaves this method only after
+        GitHub's signature authenticates the raw request bytes." (`:625`).
+     4. The same `authorize` and `receive` as on the bearer door run next
+        (`server/webhook-ingress.ts:147`, `:155-160`). So the pause, the
+        event types, the deduplication, the queue limit and the rate limit
+        do not change (test `server/webhook-github.test.ts:104`).
+   - The GitHub door never uses a bearer header or a secret in the URL
+     (`server/webhook-ingress.ts:133-146`).
+   - `readRawBytes` gives the body as a `Buffer`
+     (`server/webhook-ingress.ts:36-55`), and `readRawBody` is a text
+     wrapper (`:31-34`). The signature is checked before the UTF-8 decode
+     (test `server/webhook-github.test.ts:96`).
+   - A secret that the server cannot unseal fails closed with 401 (test
+     `server/webhook-github.test.ts:129`).
+   - Sections: 3.15, 6.4. Problems of `changelog.md` section 5:
+     - "The same work done or delivered two times, or lost": a GitHub retry
+       is a duplicate by `X-GitHub-Delivery` alone, also when another header
+       changes (`server/webhook-ingress.ts:124`, test
+       `server/webhook-github.test.ts:59`). This fixes one path for GitHub.
+     - "A secret or an access right in the wrong place": the GitHub address
+       has no secret in it (`server/webhook-address.ts:40`,
+       `apps/docs/content/docs/features/automation.mdx:117`). The server
+       keeps a sealed copy of the secret and unseals it at each GitHub call
+       (`server/webhooks.ts:443`, `:630`).
+     - Judgment call, a new risk: a sender with no secret can make the
+       server read up to 256 KiB on any `wh_` path. The door reads the body
+       before `githubSecret` looks for the endpoint
+       (`server/webhook-ingress.ts:135-136`, `server/webhooks.ts:628-629`).
+8. **A refused webhook call records less.** Commit `8d1ef0d69`.
+   - A GitHub call that fails the signature check records no attempt
+     (`server/webhook-ingress.ts:148`). Only a refused bearer call, or a
+     GitHub call whose secret the server cannot unseal, calls
+     `recordUnauthorized`.
+   - A 400 or a 413 is recorded only after the call is authenticated
+     (`authenticated`, `:126`, `:151`, `:166-168`). So a bad body from a
+     sender with no secret does not write `webhooks.json` and does not push
+     accepted attempts out of the history (test
+     `server/webhook-github.test.ts:183`).
+   - For a secret that the server cannot unseal, the reason is "Replace
+     this automation's address and update GitHub's Secret; the saved secret
+     cannot be recovered." (`server/webhooks.ts:793`). The burst rule still
+     folds many calls into one attempt (`:794-803`).
+   - An authenticated call with a body that does not parse records the
+     GitHub delivery id (test `server/webhook-github.test.ts:190`).
+   - Section 3.15. Judgment call, a gap for the person: a GitHub delivery
+     with a wrong secret leaves no trace on the Automations page. The
+     person sees it only in GitHub's list of deliveries.
+9. **The address for a bot has a GitHub address.** Commits `08f12726e` and
+   `8d1ef0d69`.
+   - `webhookAddress` adds `githubUrl`, which is `<endpoint>/github`
+     (`server/webhook-address.ts:17`, `:40`).
+   - The note ends with: "For GitHub, use githubUrl as Payload URL,
+     application/json as Content type, and bearer as Secret. Do not append
+     /github to url or Copy address; those may contain the secret. Obtain
+     bearer separately from this private tool result. Select the requested
+     GitHub events; put action and branch conditions in the automation's
+     instructions." (`:42`).
+   - The docs page tells the person to try the event catalog of the
+     connected apps first, and to use a repository webhook only when the
+     catalog does not have the event. It says: "Action and branch
+     conditions in instructions are checked by the bot after a run starts."
+     and "External event content is untrusted; it does not grant the bot
+     extra permissions." (`apps/docs/content/docs/features/automation.mdx:89-125`,
+     `:122`, `:125`).
+   - Section 3.15. The problem is in change 7.
+10. **A fired wait keeps its record until its follow-up starts.** Commits
+    `32b5127e9` and `8bd999ca7`. The release note has no line for them.
+    - The post loop (`server/waits.ts:416-433`) does these steps for each
+      record with an ending:
+      1. It skips a record whose next retry is not due
+         (`followUpRetryAt`, `:420`).
+      2. It posts the ending. False or a throw keeps the record
+         (`:421-423`).
+      3. For a "fired" ending with a follow-up, it starts the follow-up
+         (`:425-428`).
+      4. It removes the record with `commit`, settles the card and calls
+         `ended` (`:430-432`).
+    - A throw from the start adds 1 to `followUpTries`. Below 5 tries, the
+      record gets `followUpRetryAt = now + 60 s`, the file is saved, and the
+      record stays (`:487-501`). The constants are `FOLLOW_UP_RETRY_MS` and
+      `FOLLOW_UP_TRIES` (`:27-29`). Both fields are in the file schema
+      (`:59-61`, `:113-114`), so a restart keeps them. The retry does not
+      ask the condition again (test `server/waits.test.ts:640`). The due
+      timer uses `followUpRetryAt` for such a record (`:347`).
+    - After the fifth failure, `followUpLost` posts a "stopped" notice:
+      "{label}: its follow-up could not be started, so the work did not
+      run." Then it removes the record and settles the card as "expired"
+      (`server/waits.ts:503-514`, `server/chat-notices.ts:154`, test
+      `server/waits.test.ts:663`). The notice key is
+      `chat.notice.waitFollowUpLost`. `waitNoticeText` gives it when the
+      record has `followUpTries` (`server/wait-notice-text.ts:16-19`, test
+      `server/wait-notice-text.test.ts:44`). Before, a stopped `bot_idle`
+      wait got the key `chat.notice.waitBotGone`.
+    - A stop after the start and before the save starts the follow-up again
+      after the restart. `enqueueWebhook` gives the existing run for the
+      same `wait:<id>` and delivery id while its receipt lasts
+      (`server/wait-host.ts:151-158`, `server/routines.ts:780-781`).
+    - The "fired" line and its notification go out before the start
+      (`server/waits.ts:422`, `server/wait-host.ts:148`). So the person can
+      read "done" and, about 4 minutes later, "the work did not run". The
+      "stopped" line marks the chat unread and sends no notification
+      (`server/wait-host.ts:146`, `:148`).
+    - When the post of the "stopped" line throws, `followUpLost` only logs
+      it and removes the record (`server/waits.ts:506-511`).
+    - Section 3.14. Problems of `changelog.md` section 5:
+      - "The same work done or delivered two times, or lost": this fixes the
+        lost follow-up of a refused start, and of a stop between the save
+        and the start.
+      - "A turn or a wait that does not end": the retry ends after 5 tries
+        (`server/waits.ts:29`, `:496`). Still present: a fired wait whose
+        chat stays busy has no deadline (`:421-423`,
+        `server/wait-host.ts:141`).
+11. **A wait whose card cannot be written is taken out again.** Commit
+    `705d21f49`.
+    - `create` saves the wait (`server/waits.ts:235`). A throw from
+      `showCard` removes the wait with a second `commit` and throws the card
+      error again (`:236-250`). Before, the wait stayed with no card, the
+      model saw a failed call and asked again, and two waits fired.
+    - When the second commit also fails, the server logs "could not take
+      the wait back out", and a wait with no card stays (`:244-249`). A
+      failed save of the card id is still only logged (`:251-253`).
+    - Tests `server/waits.test.ts:289`, `:300`. Section 3.14. Problem of
+      `changelog.md` section 5: "The same work done or delivered two times,
+      or lost". This fixes two waits for one request. It is still two
+      writes.
+12. **The end of a wait tells the host.** Commit `1fc1e3602`. The release
+    note says: "**A conversation a bot opened for one hand-off** also closes
+    when that work fails or is stopped. One you wrote in stays open."
+    - The new host callback `ended(wait)` runs after `cancel`
+      (`server/waits.ts:309`), after `removeForBot` for each wait (`:327`),
+      after a posted ending (`:432`) and after a lost follow-up (`:513`). It
+      runs inside `safely`, with a copy of the record (`:516-519`). The doc
+      comment says: "The wait left the list: it was posted, cancelled, or
+      its bot went. Whatever it held may go on." (`:85`).
+    - It does not run when the tick drops a record whose bot or chat is
+      gone (`:364-368`). It does not run while a follow-up waits for a retry
+      (`:427`).
+    - The composition root wires it to `handedClose.look(wait.botId)`
+      (`server/index.ts:8806`). Test
+      `server/handed-waits.e2e.test.ts:103`. The close of a hand-off thread
+      belongs to another feature.
+    - Section 3.14. No problem of `changelog.md` section 5.
+13. **A check-back turn is its own root.** Commit `3ffcd56eb`.
+    - `beginTurn`, which `startTurn` wraps, has a new option `ownRoot`
+      (`server/index.ts:7440`). A
+      card continuation begins a coordinator root when it has `goalRunId`
+      or `ownRoot` (`:7629-7634`). The check-back start passes
+      `ownRoot: true` (`:8806`).
+    - So the turn of a check-back can give work to a teammate with
+      `coordinate_bots`. The commit message says that before, the call was
+      refused with "The requesting turn has no root". Test
+      `server/check-backs.e2e.test.ts:79-81`.
+    - Section 3.13. No problem of `changelog.md` section 5.
+14. **The Gmail draft of a read-and-draft run shows as a card.** Commit
+    `778262b8f`, of the connected apps. The release note says: "**A bot's
+    Gmail draft shows as a card** you can edit, save or open in Gmail."
+    - The fence of a read-and-draft run lets `GMAIL_CREATE_EMAIL_DRAFT`
+      pass (`server/index.ts:14204`, `server/read-and-draft.ts:48`). The
+      range did not change `server/read-and-draft.ts`.
+    - After a 200 answer of the relay, `showDraftAnswer` adds a card
+      message, or updates the card of the same draft, in the conversation
+      of the turn (`internalCapability.threadId`, `server/index.ts:14271`,
+      `server/email-draft-card.ts:120-125`, `:156-176`). So the draft of a
+      run shows as an editable card in the run's own conversation, not in
+      the results chat. The card sends no notification.
+    - Section 3.17. No problem of `changelog.md` section 5.
+15. **Line moves with no change of behaviour.** Commit `af71d3169` arms the
+    sweep of unattended turns only while a turn is tracked
+    (`server/host/unattended-turns.ts:97-118`, `:149`). The rule "time
+    that waits does not count" is now at `:140-150` (`:145`). The same
+    commit arms the lapse sweep of bot moves only while a bot has a lapsing
+    hold (`server/bot-moves.ts:129-151`). At `54a74441f`, `cancelWaits` is
+    at `server/bot-moves.ts:122`, `hold` at `:217`, `release` at `:245` and
+    `moved` at `:263`.
+
+These commits of the range change no fact of this feature: `2fd45d46b` (a
+text that later commits changed again), `f32ac83a5` (a test argument),
+`eaa24611b` (the refusal moved to `server/routine-computer.ts:16-18`, the
+same behaviour), `42878d4d1` (a test name), `4a86e7375` (a test of
+Regenerate, `src/components/ChatView.automation.test.ts:157`),
+`087b3a950` (the room frame), `5e834000d` and `da551afba` (a change and its
+revert, net empty) and `97b8a29b3` (room activity for each thread in the
+outbound hold).
 
 ## Changes up to `e1cc6a290` (v0.1.186)
 
@@ -910,7 +1277,7 @@ code, except where the last column says otherwise.
 | `waits.json` loads as empty after a failed read, and the next save writes over it | `server/waits.ts:169-179`, `:459-463` | Correct |
 | Limits of waits: 10 for each bot, 50 in all, 1 for each assignment. Tick 5 s, page 60 s, up to 15 minutes | `server/waits.ts:24-25` | Correct |
 | The page check: 15 s, 2 MiB, 3 redirects | `server/wait-probes.ts:176-178` | Correct |
-| A wait record is removed and saved before its follow-up runs | `server/waits.ts:380-390` | Correct |
+| A wait record is removed and saved before its follow-up runs | `server/waits.ts:380-390` | Correct at `eee23ebbe`. Changed in v0.1.190: the follow-up starts first, and the record is removed after it (`server/waits.ts:424-430` at `54a74441f`) |
 | The follow-up opens with the text of the model, stored at `wait_until` | `server/wait-host.ts:132-144` | Correct |
 | The wait tick drops a wait whose bot or chat is gone, with no check for an empty store of bots | `server/waits.ts:325-334`, `server/wait-host.ts:114` | Correct. After a corrupt `bots.json`, the seed makes a default bot before the clean-up runs, so the clean-up deletes the automations of each other bot (`server/index.ts:2808`, `:9356`, `server/tested-ai.ts:316-319`). Section 8, point 3. No test shows it |
 | `check-backs.json` loads as empty after a failed read | `server/host/check-backs.ts:87-97` | Correct |
@@ -921,7 +1288,7 @@ code, except where the last column says otherwise.
 | With no instructions, a task in the payload becomes an "AUTHENTICATED WEBHOOK TASK" block | `server/webhooks.ts:352-357` | Correct |
 | A post to a chat or a room happens before its receipt is saved | `server/webhooks.ts:746-766`, `:805-822` | Correct |
 | Receipts of outside events: 7 days, 20,000 at most | `server/routine-event-receipts.ts:1-34` | Correct |
-| The webhook body limit is 256 KiB. The delivery identifier comes only from four headers | `server/webhook-ingress.ts:9`, `:77-84` | Correct |
+| The webhook body limit is 256 KiB. The delivery identifier comes only from four headers | `server/webhook-ingress.ts:9`, `:77-84` | Correct. Changed in v0.1.190: on the GitHub door the delivery identifier comes only from `X-GitHub-Delivery` (`server/webhook-ingress.ts:124` at `54a74441f`) |
 | Off a Cloud, only `cloudGuestDriven` is false. The outside mark and `handsNoLevel` apply on each server | `server/host/outside-lineage.ts:45-53`, `:76-78`, `:108-113` | Correct. One reader wrote "applies only on the Cloud": that is too strong |
 | A change by a bot applies at once, with no card | `server/routine-requests.ts:1008-1009` | Correct |
 | The tool accepts a run limit of 5 to 240 minutes, the service 5 to 1,440 | `server/drivers/agents-call-triggers.ts:237-241`, `server/routine-requests.ts:216-222` | Correct: a defect of the reference |
@@ -935,6 +1302,51 @@ code, except where the last column says otherwise.
 | The client shows "Needs you" after 2 failures in a row. No state means "switched off" | `src/lib/automations.ts:268-284` | Correct |
 | `routine-holds.json` reads as `{}` after a failed read | `server/host/routine-holds-host.ts:40-46` | Correct |
 | The three commits after `eee23ebbe` change no file of automations. The v0.1.180 note has the three items of section 3.18 | `git diff --name-only eee23ebbe 5478065c4`, `gh release view v0.1.180` | Correct |
+
+### 2.15 Files read for the changes up to `54a74441f` (v0.1.190)
+
+The readers and the writer read these files at `54a74441f`. The line count
+is at that commit. They also read the whole diff of each commit of the
+range, without `enterprise/` and without the locale files other than
+`en.json`.
+
+- server/routine-computer.ts (46, new)
+- server/routine-computer.test.ts (211, new, through the diffs)
+- src/components/routines/RoutineComputerChoice.tsx (24, new)
+- server/routine-run-definition.ts (43)
+- server/webhook-github.test.ts (234, new)
+- server/webhook-address.ts (53, partial: 10-50)
+- server/webhook-ingress.ts (254, partial: 9, 28-56, 83-99, 104-175, 176-247 by function heads)
+- server/webhooks.ts (952, partial: 331-362, 440-445, 576-640, 680-690, 788-806)
+- server/waits.ts (542, partial: 24-30, 56-62, 78-115, 222-256, 300-380, 395-440, 480-520)
+- server/waits.test.ts (686, partial: the test names and the added tests)
+- server/wait-notice-text.ts (28, partial: 12-24)
+- server/wait-notice-text.test.ts (53, partial: the added test)
+- server/wait-host.ts (189, partial: 129-170)
+- server/routines.ts (1553, partial: 86, 201, 242, 566-569, 626-654, 773-814)
+- server/routine-input.ts (119, partial: 93-118)
+- server/routine-load.ts (192, partial: 116-148)
+- server/routine-requests.ts (1467, partial: 118-121, 1386-1400)
+- server/host/cloud-computer-run-gate.ts (158, partial: 18-30, 60-70, 112-122)
+- server/index.ts (15157, partial: 5603-5611, 5925-5941, 7399-7440, 7627-7635, 8489-8500, 8654-8681, 8806, 8859-8862, 14112-14120, 14204, 14230-14280)
+- server/store.ts (partial: 2004-2022, 2128-2139)
+- server/registry-save.ts (partial: 59-66)
+- server/email-draft-card.ts (362, partial: 40-180)
+- server/read-and-draft.ts (partial: 30-50)
+- server/host/unattended-turns.ts (176, partial: 94-175)
+- server/bot-moves.ts (341, partial: 104-151, 217-269, 330-336)
+- server/check-backs.e2e.test.ts (118, partial: 1-4, 76-84)
+- server/handed-waits.e2e.test.ts (145, partial: the test names)
+- src/lib/routine-display.ts (85, partial: 58-80)
+- src/lib/bot-creation-draft.ts (partial: 95-98)
+- src/components/RoutineCalendarPage.tsx (1485, partial: 349, 499, 826-842, 1281)
+- src/components/RoutineRunCard.tsx (174, partial: 140-174)
+- src/components/chat-bubble.ts (140, partial: 106-112, 135-139)
+- src/components/ChatView.automation.test.ts (204, partial: the test names)
+- packages/phone-protocol/src/routines.ts (partial: 144-147, 197-199, 229-231, 295-297)
+- apps/docs/content/docs/features/automation.mdx (139, partial: 29-139)
+- src/locales/en.json (partial: 5975-5981, 10729)
+- server/chat-notices.ts (partial: 154)
 
 ## 3. How it works
 
@@ -1318,9 +1730,9 @@ The timer has no fixed period. Its contract: "Runs `run` when `next()` says work
     7. If `!ledger.ready(run)`, continue. If `ledger.startedElsewhere(run)`, cancel the run with the line `routines.server.duplicate` (`:1143`).
     8. A paused bot: a non-manual run of a bot that the person paused is cancelled quietly. Else it fails with the paused text (`:1144`).
     9. Usage cap: a manual run fails, other runs are cancelled (`:1144`).
-    10. The run gate, for non-manual runs only. `gate.hold(run)` gives `true` while the cloud computer wakes, or a reason string when it cannot start. A reason goes to `wakeRetry`, which keeps the run queued for a new try or fails it (`:1144`).
+    10. The run gate, for non-manual runs only. `gate.hold(run)` gives `true` while the cloud computer wakes, or a reason string when it cannot start. A reason goes to `wakeRetry`, which keeps the run queued for a new try or fails it (`:1144`). The gate waits for a cloud computer only when the run uses it: the pin of the conversation that the run continues, else the kept computer of the run, else the Works on setting (changed in v0.1.190, `server/routine-computer.ts:38-46`, `server/index.ts:5610` at `54a74441f`).
     11. The title is the routine name, cut to fit 80 chars, with the suffix ` · <Mon D, h:mm AM>` (`:1145-1147`).
-    12. The conversation is the run's `threadId`, or `joinConversation(run)`, or a new task from `createGoalTask` or `createTask`. No task fails the run: "Could not create a room task for this goal" or "Could not create a task for this run" (`:1148-1161`).
+    12. The conversation is the run's `threadId`, or `joinConversation(run)`, or a new task from `createGoalTask` or `createTask`. No task fails the run: "Could not create a room task for this goal" or "Could not create a task for this run" (`:1148-1161`). The host function behind `joinConversation` is now named `runConversation`, with the same rule. A new task of a run whose routine keeps a computer gets that computer as its pin, in a second save after `createTask` (changed in v0.1.190, `server/index.ts:8491-8499`, `:8675-8680` at `54a74441f`).
     13. Mark the run `running` with `threadId` and `startedAt`. Start the work clock. Stop the busy clock. Call `save()` at once. If the save fails, set the run back to `queued` and throw (`:1162-1163`).
     14. If no prompt exists, fail: "The routine was deleted before it could start" (`:1166-1170`).
     15. Start the turn: `startGoal`, or `startTurn(botId, threadId, startPrompt(...), runOn ?? "maus", triggerSource, onDispatchError, run.id)` (`:1172-1193`). A throw goes to `failThread(threadId, message, dispatchRefusal(error))` (`:1195-1197`).
@@ -1373,7 +1785,7 @@ All parts come from stored data. Only the continuity block holds text that a mod
 4. The setting is `<userData>/routine-wake.json`, `{ "keepAwake": bool }`. It is on by default (`electron/routine-wake.mjs:16-25`).
 5. A plain check never keeps the desktop awake. Only a meeting-prep `wakeAt` does (`server/routine-due.ts:17-18`, `server/routine-due.test.ts:47-53`).
 6. Cloud home: `nextDueAt()` and `hasActiveRuns()` feed its sleep check (`server/routines.ts:461-462`). The checks wake it at least each hour (`CHECK_WAKE_MS = 60 * 60_000`, `server/routine-due.ts:16-26`). A run that waits for a person does not keep it awake: "their answer wakes the home" (`server/routine-due.ts:35-37`).
-7. The cloud computer of a run: the run gate waits for it (`server/routine-run-gate.ts:1-3`). A plain "did not wake" is tried again at +5, +12 and +20 min after the scheduled time (`WAKE_RETRY_AFTER_MS`, `server/routine-wake-retry.ts:30`). A try is queued only if `at + WAKE_TRY_MS <= until`, so it must start at least 5 min before the next occurrence (`WAKE_TRY_MS`, `:34`, `:66-79`). The last limit is 12 h for a schedule with no next occurrence (`WAKE_RETRY_LAST_MS`, `:37`). The run row stays queued with `retryAt` and `wakeRetryUntil`, so a restart keeps it (`server/routine-wake-retry.ts:1-11`).
+7. The cloud computer of a run: the run gate waits for it (`server/routine-run-gate.ts:1-3`). The owner of that computer comes from the pin of the conversation that the run continues, else from the kept computer of the run, else from the Works on setting (changed in v0.1.190, `server/routine-computer.ts:38-46`, `server/host/cloud-computer-run-gate.ts:115-120` at `54a74441f`). A plain "did not wake" is tried again at +5, +12 and +20 min after the scheduled time (`WAKE_RETRY_AFTER_MS`, `server/routine-wake-retry.ts:30`). A try is queued only if `at + WAKE_TRY_MS <= until`, so it must start at least 5 min before the next occurrence (`WAKE_TRY_MS`, `:34`, `:66-79`). The last limit is 12 h for a schedule with no next occurrence (`WAKE_RETRY_LAST_MS`, `:37`). The run row stays queued with `retryAt` and `wakeRetryUntil`, so a restart keeps it (`server/routine-wake-retry.ts:1-11`).
 
 ### 3.5 The ledger of occurrences
 
@@ -2009,7 +2421,7 @@ Notes on the checks:
 8. An expired card gets 409 "This routine request expired before it was confirmed. Ask for a fresh proposal." (`:1283-1290`). An expired card is never decided again, even when the clock moves back (test `server/routine-requests.test.ts:1595-1628`).
 9. Deny sets `answered: "deny"` (`:1291-1294`).
 10. Run `revalidateOperation` and `validateTarget` again (`:1295-1299`).
-11. Call `apply`, then `settleApplied` (`:1300-1301`).
+11. Call `apply`, then `settleApplied` (`:1300-1301`). The apply of a create card for the chat's own bot adds the computer that the person chose for that chat (changed in v0.1.190, `server/routine-requests.ts:1389-1392` at `54a74441f`).
 12. An error sets `held` on the card (redacted, 500 characters). A terminal error also sets `expired: true, options: []` (`:1302-1315`).
 
 `settleApplied` sets `answered: "allow"`, `appliedAt` and `resultId`. If the patch fails it returns 409 "This routine confirmation card is no longer available". Then it forgets the receipt (`:1318-1337`). A receipt of another conversation gets 403 "This committed routine request belongs to another conversation" (`:1343-1376`).
@@ -2072,7 +2484,7 @@ The text "(here in this chat)" is wrong for a routine made outside the bot's mai
 
 Each run works in a hidden conversation of its own. This applies to a schedule, a Run now, a startup run, a webhook, an app event and a wait follow-up (`server/automation-reports.ts:1-6`, `docs/verification/automation-reports.md:3-5`).
 
-1. The run conversation is a new task of the bot. The server sets `routineRunId: run.id, unread: false` on it at its first "running" update, before any transcript exists (`server/index.ts:8564-8572`).
+1. The run conversation is a new task of the bot. The server sets `routineRunId: run.id, unread: false` on it at its first "running" update, before any transcript exists (`server/index.ts:8564-8572`). When the routine keeps a computer, the new task gets it as its pin (changed in v0.1.190, `server/index.ts:8677` at `54a74441f`).
 2. The engine session is new. A launch has no `--resume`, and the prompt holds no earlier transcript (`server/routine-results.e2e.test.ts:47-49`).
 3. The run task takes the bot's approval mode. The test shows `autoApprove: false` and `approvalMode: "ask"` for a bot at Ask (`:64-71`).
 4. The event stream announces the hidden task, but a `bot` frame never carries `messages`. A run does not change the selected chat (`bot.threadId` stays the main chat) (`server/routine-run-broadcast.e2e.test.ts:115-149`).
@@ -2320,10 +2732,10 @@ The client card (`src/components/RoutineRunCard.tsx`):
 
 #### 3.12.6 The report line in the chat
 
-- A report is the bot's own message with a caption: the automation name, `· <time of scheduledFor>`, a state word and a "See run" button (`src/components/RoutineRunCard.tsx:144-170`, `src/components/ChatView.automation.test.ts:116-128`).
+- A report is the bot's own message with a caption: the automation name, `· <time of scheduledFor>`, a state word and a "See run" button (`src/components/RoutineRunCard.tsx:144-170`, `src/components/ChatView.automation.test.ts:116-128`). Since v0.1.190 these parts sit in one chip, with a rule line after it (changed in v0.1.190, `src/components/RoutineRunCard.tsx:144-174` at `54a74441f`).
 - The state words are "needs you", "didn't finish" and "partly done" (`src/locales/en.json:2681-2683`).
-- "See run" switches to the run conversation. It is hidden when the run's task is gone (`ChatView.automation.test.ts:130-138`). Its aria label is "See the run behind this {name} message".
-- A report has no Regenerate, because it "would branch the chat away" (`:140-145`).
+- "See run" switches to the run conversation. It is hidden when the run's task is gone (`ChatView.automation.test.ts:130-138`, at `54a74441f` `:147-155`). Its aria label is "See the run behind this {name} message".
+- A report has no Regenerate, because it "would branch the chat away" (`:140-145`, at `54a74441f` `:167-172`).
 - The client removes "needs you" when the copied card is answered, or when the person wrote after the question line. A named sign-in line keeps "needs you" until the server clears `needsYou` (`:147-167`).
 - In advanced mode, the "Chat activity" menu has the switches "Routine updates" and "Tool activity" and a button "Open run history". Lines that need the person stay visible when routine updates are hidden (`:78-114`).
 - In a run conversation, a banner button "Back to results" returns to the source. It is left out when the recorded destination was deleted (`src/components/RoutineResultsNavigation.test.ts:136-176`).
@@ -2542,13 +2954,13 @@ The due timer is `startDueTimer` with `retryMs: BUSY_RETRY_MS` (`server/host/che
 3. On success it closes the record with the line `started` and `startedAt: at` (`:167`).
 4. On error, see "Retries" below.
 
-The composition root (`server/index.ts:8813`) wires the manager:
+The composition root (`server/index.ts:8813`, at `54a74441f` `:8806`) wires the manager:
 
 - `dataDir: DATA_DIR`.
 - `alive: directChatOf`. This is true when the bot's connector thread exists and is not a group (`server/index.ts:10989`). If a thread becomes a room or the person deletes it, the record drops with no message.
 - `busy: threadBusy`. This is true when the bot's task on that thread is busy, or a direct turn dispatch claim is held for the thread (`server/index.ts:2179-2181`).
 - `line: writeCheckBackLine(store, ..., threadLanguage(threadId))`.
-- `start: startTurn(botId, prompt, { threadId, cardContinuation: true, origin: record.origin })`. The turn runs in the same thread, with the stored origin (the person who asked), as a "card continuation" turn. The prompt is the turn's text.
+- `start: startTurn(botId, prompt, { threadId, cardContinuation: true, origin: record.origin })`. The turn runs in the same thread, with the stored origin (the person who asked), as a "card continuation" turn. The prompt is the turn's text. Since v0.1.190 the start also passes `ownRoot: true`, so the turn begins its own coordinator root and can give work to a teammate with `coordinate_bots` (changed in v0.1.190, `server/index.ts:7629-7634`, `:8806` at `54a74441f`).
 - `paused: error.code in [BOT_HELD_CODE, BOT_PAUSED_CODE]`.
 
 The prompt is `checkBackPrompt(record, startAt)` (`server/host/check-backs.ts:65-71`). The exact text is:
@@ -2855,7 +3267,7 @@ The route reads the assignment and the continuation flag before the body. The do
     8. A condition that holds now gives `{state:"already", text: "${describe} already. Nothing was set up: tell the person now."}` (`:197`). For `url_missing` the first check can never hold, because `sawText` starts false (`:415-416`).
     9. `limitRefusal` again (`:198-199`). This closes the race in which other waits were made during the awaited probe.
     10. The record: `id = randomUUID()`, `expiresAt = now + (hours ?? 24) * 3_600_000`, `nextCheckAt = now + interval(kind, 0)`, `errors = 0` (`:200-213`). `create` does not clamp `hours`. Only the route and the tool schema clamp it.
-    11. `commit(push)` (`:214`). If `followUp` is set, `showCard` adds the card and another commit stores its message id. A failure of that second store is only logged (`:215-220`).
+    11. `commit(push)` (`:214`). If `followUp` is set, `showCard` adds the card and another commit stores its message id. A failure of that second store is only logged (`:215-220`). A throw from `showCard` removes the wait again and throws the card error. When that removal also fails, a wait with no card stays (changed in v0.1.190, `server/waits.ts:235-253` at `54a74441f`).
     12. The manager returns a note (`:221-225`):
         - A page that it cannot read now: "The page could not be read just now (${error}); checks go on every minute and slow down while it keeps failing."
         - A `url_missing` page that does not say the text now: "The page does not say “${text}” now, as a plain check reads it (without running its scripts), so this fires only once it says it and then stops. It may be gone already, or shown only by the page's scripts: tell the person."
@@ -2974,7 +3386,7 @@ The browser's policy `refusalFor` (owner allow-lists, a local-network switch, `s
 
 #### The poll
 
-1. `start()` (`server/waits.ts:306-316`) arms `startDueTimer`. `next()` is the earliest `nextCheckAt` or `expiresAt` over the records, or `now` for a record with an `ending`, so the post is tried again. `retryMs` is `WAIT_TICK_MS` (5 s).
+1. `start()` (`server/waits.ts:306-316`) arms `startDueTimer`. `next()` is the earliest `nextCheckAt` or `expiresAt` over the records, or `now` for a record with an `ending`, so the post is tried again. A record that waits for a retry of its follow-up uses `followUpRetryAt` (changed in v0.1.190, `server/waits.ts:347` at `54a74441f`). `retryMs` is `WAIT_TICK_MS` (5 s).
 2. The due timer runs once at start (`server/due-timer.ts:95`). One shared interval of 60 s (`DUE_CLOCK_MS`) checks the wall clock, because Node timers stop while macOS sleeps. A timer is armed only for work due within 60 s (`:18-21`, `:72`, `:90`).
 3. `tick()` (`server/waits.ts:324-350`) has a re-entry guard, `running` (`:325`).
 4. The tick drops every record whose `sourceAlive(botId, threadId)` is false, and saves directly, not through `commit` (`:328-332`). `sourceAlive` is "the bot exists AND the thread is a direct chat of that bot" (`server/wait-host.ts:114`). There is no line and no card update.
@@ -3005,7 +3417,9 @@ The post loop in `settle` (`server/waits.ts:380-389`) calls `post(wait, ending)`
 2. If the ending is "fired" and `followUp` is set, call `followUp(wait)`.
 3. If a card exists, settle it as "fired" or "expired". A "stopped" ending settles the card as "expired" (`:388`).
 
-The removal is saved before `followUp` runs (`:386-387`). `safely` wraps the callbacks, and only logs errors (`:439-441`).
+The removal is saved before `followUp` runs (`:386-387`).
+
+Changed in v0.1.190 (`server/waits.ts:416-433`, `:487-514` at `54a74441f`): the order is now post, start the follow-up, then remove and save. A refused start keeps the record with its decided ending and tries again each 60 s, 5 times in all. Then a "stopped" line says that the work did not run, and the record goes. After each removal the manager calls the host callback `ended`. See "Changes up to `54a74441f`", change 10. `safely` wraps the callbacks, and only logs errors (`:439-441`).
 
 `post(wait, notice)` in the host (`server/wait-host.ts:119-131`):
 
@@ -3028,7 +3442,7 @@ The fired detail (`firedDetail`, `server/waits.ts:112-123`):
 | `process_gone` | `${process} stopped.` |
 | `bot_idle` | `${botName} finished.` |
 
-`waitNoticeText` (`server/wait-notice-text.ts`) gives translation codes. Fired gives `chat.notice.waitDone.<Key>`, with the keys `urlContains, urlMissing, fileExists, fileMissing, fileChanged, processRunning, processGone, botIdle` (`:4-7`, `:17-23`). Expired gives `chat.notice.waitExpiredOne` (1 hour) or `chat.notice.waitExpiredMany` with `{label, hours}` (`:11-14`). Stopped gives `chat.notice.waitBotGone` `{label, botName}` only for `bot_idle` (`:16`). The English `text` is stored too.
+`waitNoticeText` (`server/wait-notice-text.ts`) gives translation codes. Fired gives `chat.notice.waitDone.<Key>`, with the keys `urlContains, urlMissing, fileExists, fileMissing, fileChanged, processRunning, processGone, botIdle` (`:4-7`, `:17-23`). Expired gives `chat.notice.waitExpiredOne` (1 hour) or `chat.notice.waitExpiredMany` with `{label, hours}` (`:11-14`). Stopped gives `chat.notice.waitBotGone` `{label, botName}` only for `bot_idle` (`:16`). A stopped notice of a wait with `followUpTries` gives `chat.notice.waitFollowUpLost` `{label}` first (changed in v0.1.190, `server/wait-notice-text.ts:16-19` at `54a74441f`). The English `text` is stored too.
 
 The notification title is `server.notify.wait` "{who}'s wait is over" (`src/locales/en.json:342`, `server/notify.ts:49`).
 
@@ -3052,7 +3466,7 @@ The notification title is `server.notify.wait` "{who}'s wait is over" (`src/loca
 
 The prompt holds the bot's own `follow_up` text from the earlier `wait_until` call (`server/wait-host.ts:136`). That is model output stored in the record, in a fixed frame. Our rule says that text that opens a delegated turn is built from stored data, never from model output. The reference meets that rule only in the sense that the text was stored at creation. The guards are on authority, not on text: the follow-up runs with outside provenance, so "A prompt-injected `then` never runs with the person's own authority" (spec `docs/superpowers/specs/2026-10-27-waits-design.md:106-114`). A guest cannot set a follow-up at all. On a Cloud home this is no longer true for a wait that a person set in a conversation that no outside work reached: its follow-up is not an outside event and gets no outside mark. On a Team Cloud it runs with the shell (changed in v0.1.187, `server/wait-host.ts:54-71`, `server/host/outside-lineage.ts:21-24`, `:87`, test `server/wait-follow-up-lineage.e2e.test.ts:159`). The word comes from the records of the turn, not from the text. A person's own turn that read an untrusted page or email still gives the word `"person"`. Off a Cloud home the follow-up stays an outside event while it runs.
 
-The follow-up is at most once. The record is removed and saved before `followUp` runs (`server/waits.ts:386-387`). The test makes sure of this order: the follow-up runs when the file already holds 0 records (`server/waits.test.ts:288-290`). If `enqueueWebhook` throws, or the process stops between the save and the enqueue, the follow-up is lost. Only a log line remains. The fired line is still posted.
+The follow-up is at most once. The record is removed and saved before `followUp` runs (`server/waits.ts:386-387`). The test makes sure of this order: the follow-up runs when the file already holds 0 records (`server/waits.test.ts:288-290`). If `enqueueWebhook` throws, or the process stops between the save and the enqueue, the follow-up is lost. Only a log line remains. The fired line is still posted. Changed in v0.1.190: the record stays until the follow-up starts. A throw is tried again 5 times, 60 s apart. A stop before the save starts the follow-up again, and `enqueueWebhook` gives the existing run for the same delivery id (`server/waits.ts:424-430`, `:487-501`, `server/routines.ts:780-781` at `54a74441f`). The follow-up is lost only when the 5 tries fail, and a "stopped" line then says so (`server/waits.ts:503-514`).
 
 #### The card
 
@@ -3076,7 +3490,7 @@ Client card states (`src/components/ApprovalCard.tsx:55-60`, `src/locales/en.jso
 
 - By the model: `cancel_wait {id}`, see "The list route and the cancel route" above.
 - By the person: the card's Cancel goes through the thread undo route (`POST /api/threads/:id/undo {requestId}`) to `cancelWaitFromCard` (`server/index.ts:9307`, `server/wait-host.ts:99-108`). It calls `waits.cancel(waitId, botId)`. If that stops a wait, it returns true, and the card gets `settled: "cancelled"` and `undone: true`. If nothing was open, it settles the card as "expired" and returns false. The route then gives 409 `{error: "This wait has already ended.", errorKey: "serverError.wait.alreadyEnded"}` (`server/waits.e2e.test.ts:72`).
-- `WaitManager.cancel(id, botId)` (`server/waits.ts:270-276`) finds the record by id and bot id, so a bot cannot cancel another bot's wait. It removes the record with `commit` and settles the card as "cancelled". It returns null when it finds nothing.
+- `WaitManager.cancel(id, botId)` (`server/waits.ts:270-276`) finds the record by id and bot id, so a bot cannot cancel another bot's wait. It removes the record with `commit` and settles the card as "cancelled". It returns null when it finds nothing. It then calls the host callback `ended` (changed in v0.1.190, `server/waits.ts:304-311` at `54a74441f`).
 - `cancel` also removes a record whose ending is decided but not yet posted. The line and the follow-up are then lost.
 
 #### Restart
@@ -3088,7 +3502,7 @@ Client card states (`src/components/ApprovalCard.tsx:55-60`, `src/locales/en.jso
 
 #### Moves and deletes
 
-- Bot deleted: `tieAutomationsToBots` (`server/bot-automations.ts:21-40`, wired at `server/index.ts:9356`) calls `removeForBot` on `bot.deleted`. At start it also removes the waits of owners that are no longer in the store, but only when at least one bot is loaded, "so an unreadable bots.json never reads as \"every bot was deleted\"" (`:31-37`). A failed save is logged: "the next start removes it" (`:22-24`). `removeForBot` (`server/waits.ts:288-293`) posts no notice and settles no card.
+- Bot deleted: `tieAutomationsToBots` (`server/bot-automations.ts:21-40`, wired at `server/index.ts:9356`) calls `removeForBot` on `bot.deleted`. At start it also removes the waits of owners that are no longer in the store, but only when at least one bot is loaded, "so an unreadable bots.json never reads as \"every bot was deleted\"" (`:31-37`). A failed save is logged: "the next start removes it" (`:22-24`). `removeForBot` (`server/waits.ts:288-293`) posts no notice and settles no card. It calls `ended` for each wait (changed in v0.1.190, `server/waits.ts:323-329` at `54a74441f`).
 - The tick also drops records whose bot is gone (`server/waits.ts:328`, `server/wait-host.ts:114`). That path has no "no bots loaded" guard.
 - The `bot_idle` target deleted: the wait ends as "stopped" with a line (`server/waits.ts:368`).
 - Chat deleted, or no longer a direct chat of the bot: the next tick drops the wait with no message, no post and no card update (`server/waits.test.ts:454-460`).
@@ -3175,7 +3589,7 @@ The stored record is `storedWebhookSchema` (`server/webhooks.ts:136-164`). Secti
 6. Give to a bot. `server/webhook-address.ts` gives the address in a tool result only.
    - `addressRefusal` (`:21-26`) checks in this order. A guest-driven turn gets "Only the Cloud's owner gets an automation's address. Tell the person to ask from their own conversation." An outside-driven turn gets "A run that an outside event started never gets an automation's address. If it is needed, the person can ask in their own chat." The owner bot, or a Chief of Staff that `canManage` the owner, gets the address. Any other bot gets "Only <owner name>, which owns this automation, or a Chief of Staff gets its address."
    - `webhookAddress` (`:29-43`) calls `currentSecret(id, true)`. With no kept secret it returns `{ unavailable: "This automation's address was made before <product> kept addresses, and an app already sends to it, so it can't be shown again. Ask the person to use Copy address on the automation's card, or Replace address there for a new one." }`.
-   - Else it returns `{ url, endpoint, bearer, note }`. The note (`:41`) says: "Paste url into the setup of the app that sends to this automation, and nowhere else: never repeat it in chat, notes, files or messages to other bots. An app that can't take the full address sends to endpoint with the header \"Authorization: Bearer <bearer>\"." For a loopback address it adds " This address is on this computer, so only apps running on it can reach it."
+   - Else it returns `{ url, endpoint, bearer, note }`. The note (`:41`) says: "Paste url into the setup of the app that sends to this automation, and nowhere else: never repeat it in chat, notes, files or messages to other bots. An app that can't take the full address sends to endpoint with the header \"Authorization: Bearer <bearer>\"." For a loopback address it adds " This address is on this computer, so only apps running on it can reach it." Since v0.1.190 the result also has `githubUrl`, which is `<endpoint>/github`, and the note ends with the GitHub setup: "For GitHub, use githubUrl as Payload URL, application/json as Content type, and bearer as Secret. Do not append /github to url or Copy address; those may contain the secret." (changed in v0.1.190, `server/webhook-address.ts:17`, `:40`, `:42` at `54a74441f`).
    - The header comment says transcripts and logs mask the address (`shared/redact.ts`) (`:1-3`).
 
 #### Lifecycle of the record
@@ -3210,14 +3624,14 @@ The handler `createWebhookIngressHandler(manager, claimRequest?, door?)` (`:98-1
 4. The path must match `^/hooks/(wh_[A-Za-z0-9_-]+)(?:/([^/]+))?$`. Else the answer is 404 "Unknown webhook endpoint" (`:110-111`).
 5. The method must be POST. Else the answer is 405 "Webhooks accept POST requests" (`:112`).
 6. `claimRequest()` takes a hold and releases it in `finally` (`:114-116`, `:155`). In the tests this is the workspace backup gate. During a backup a delivery gets 503, and the server records and queues nothing (`server/webhook-ingress.test.ts:54-69`).
-7. The secret comes from the path part, or from the header `Authorization: Bearer <s>` (case-insensitive), or from the header `x-<product>-secret` (`server/webhook-ingress.ts:71-75`). The path form wins (`:119`). A decode error is ignored (`:117-121`).
-8. `manager.authorize` runs before the server reads the body. The comment says: "Reject bad capability URLs before buffering or parsing attacker input" (`:122`). A failure calls `recordUnauthorized` and answers 401 "Invalid webhook URL or secret" (`:123-130`).
-9. Read the body. The limit is `MAX_WEBHOOK_BODY_BYTES = 256 * 1024` (`:9`). `readRawBody` counts bytes while it streams and throws 413 "Webhook body is too large". Any other read error gives 400 "Could not read webhook body" (`:31-49`). The content type is lower case without parameters, `"text/plain"` by default (`:131-133`).
+7. The secret comes from the path part, or from the header `Authorization: Bearer <s>` (case-insensitive), or from the header `x-<product>-secret` (`server/webhook-ingress.ts:71-75`). The path form wins (`:119`). A decode error is ignored (`:117-121`). Since v0.1.190 a second path part that is the literal `github` is a door name, not a secret. That door takes no bearer header and no URL secret. It takes the secret only from a valid `X-Hub-Signature-256` (changed in v0.1.190, `server/webhook-ingress.ts:120`, `:133-146` at `54a74441f`).
+8. `manager.authorize` runs before the server reads the body. The comment says: "Reject bad capability URLs before buffering or parsing attacker input" (`:122`). A failure calls `recordUnauthorized` and answers 401 "Invalid webhook URL or secret" (`:123-130`). Changed in v0.1.190: the comment is gone. The bearer door still authorizes before it reads the body. The GitHub door reads up to 256 KiB before it authenticates, and a refused signature records no attempt (`server/webhook-ingress.ts:135-136`, `:147-149` at `54a74441f`).
+9. Read the body. The limit is `MAX_WEBHOOK_BODY_BYTES = 256 * 1024` (`:9`). `readRawBody` counts bytes while it streams and throws 413 "Webhook body is too large". Any other read error gives 400 "Could not read webhook body" (`:31-49`). Since v0.1.190 the reader is `readRawBytes`, which gives a `Buffer`, and `readRawBody` is a text wrapper of it (changed in v0.1.190, `server/webhook-ingress.ts:31-55` at `54a74441f`). The content type is lower case without parameters, `"text/plain"` by default (`:131-133`).
 10. Parse the payload (`parsePayload`, `:51-64`). An empty body is `{}`. `application/json` or `+json` is parsed, and bad JSON gives 400 "Invalid JSON webhook body". `application/x-www-form-urlencoded` becomes an object of parameters. Any other type stays a raw string.
 11. `manager.receive(...)` gives 202 `{ accepted: true, ...result }` (`:134-141`).
-12. Errors: the status comes from the error, else 500. The handler records 400 and 413 as rejected attempts. `receive` records the other statuses. The reply is `{ error: message }` (`:142-153`).
+12. Errors: the status comes from the error, else 500. The handler records 400 and 413 as rejected attempts. Since v0.1.190 it records them only after the call is authenticated (changed in v0.1.190, `server/webhook-ingress.ts:126`, `:151`, `:166-168` at `54a74441f`). `receive` records the other statuses. The reply is `{ error: message }` (`:142-153`).
 
-Every reply has `content-type: application/json`, `cache-control: no-store` and `x-content-type-options: nosniff` (`:22-29`). The secret is a bearer capability only. The reader searched these files for `hub-signature` and `hmac` and found no check of a body signature.
+Every reply has `content-type: application/json`, `cache-control: no-store` and `x-content-type-options: nosniff` (`:22-29`). The secret is a bearer capability only. The reader searched these files for `hub-signature` and `hmac` and found no check of a body signature. Changed in v0.1.190: the GitHub door checks an HMAC-SHA256 signature of the raw body with the kept secret (`server/webhooks.ts:625-634`, `server/webhook-ingress.ts:133-140` at `54a74441f`).
 
 `receive` (`server/webhooks.ts:625-640`):
 
@@ -3251,13 +3665,13 @@ Rate limits and caps (`:96-107`):
 | `RESTORE_WINDOW_MS` | 7 days | Undo window of a deleted webhook. Not a delivery window. |
 | `MAX_DELETED` | 50 | Deleted webhooks kept for Undo. |
 
-Wrong-secret calls have no rate limit. `recordUnauthorized` (`:778-792`) keeps one rolling "rejected" 401 attempt per 15-minute burst, with the reason "Invalid webhook URL or secret (N requests)". It replaces the last attempt in place and emits, but it does not save. The comment says "saved with the next real change" (`:778`). A test sends 2,100 wrong-secret calls. The file keeps the same inode and mtime, and the real attempts stay (`server/webhook-ingress.test.ts:243-291`).
+Wrong-secret calls have no rate limit. `recordUnauthorized` (`:778-792`) keeps one rolling "rejected" 401 attempt per 15-minute burst, with the reason "Invalid webhook URL or secret (N requests)". It replaces the last attempt in place and emits, but it does not save. The comment says "saved with the next real change" (`:778`). Since v0.1.190 the method is at `server/webhooks.ts:790-804`. It has a second reason for a GitHub call whose kept secret the server cannot unseal: "Replace this automation's address and update GitHub's Secret; the saved secret cannot be recovered." (changed in v0.1.190, `:793` at `54a74441f`). A test sends 2,100 wrong-secret calls. The file keeps the same inode and mtime, and the real attempts stay (`server/webhook-ingress.test.ts:243-291`).
 
 #### Delivery identifiers and the two layers of deduplication
 
-The delivery id comes only from headers. The first header that is present wins: `idempotency-key`, `x-webhook-id`, `x-github-delivery`, `webhook-id` (`server/webhook-ingress.ts:77-84`). A payload field `id` is not used. Two posts with the same body `id` and no header both run (`server/webhook-ingress.test.ts:161-172`). Without a header id, `admit` makes a random UUID (`server/webhooks.ts:727`), so a retry runs again.
+The delivery id comes only from headers. The first header that is present wins: `idempotency-key`, `x-webhook-id`, `x-github-delivery`, `webhook-id` (`server/webhook-ingress.ts:77-84`). A payload field `id` is not used. This chain is for the bearer door only. The GitHub door takes the id only from `X-GitHub-Delivery` (changed in v0.1.190, `server/webhook-ingress.ts:124` at `54a74441f`). Two posts with the same body `id` and no header both run (`server/webhook-ingress.test.ts:161-172`). Without a header id, `admit` makes a random UUID (`server/webhooks.ts:727`), so a retry runs again.
 
-The event name comes from the first of `x-github-event`, `x-webhook-event`, `x-event-type`, `ce-type` (`server/webhook-ingress.ts:86-93`).
+The event name comes from the first of `x-github-event`, `x-webhook-event`, `x-event-type`, `ce-type` (`server/webhook-ingress.ts:86-93`). The GitHub door takes it only from `X-GitHub-Event` (changed in v0.1.190, `server/webhook-ingress.ts:123` at `54a74441f`).
 
 Layer 1, the manager (`server/webhooks.ts:695-711`):
 
@@ -3628,7 +4042,7 @@ A queued check run waits for a busy bot. The deferral notice is skipped for a ru
 2. The system prompt keeps only the parts user-profile, files, composio, routine-execution, automation-reply and webhook. The tools are only agents, composio and hooks (`server/read-and-draft.ts:24-29`, applied at `server/index.ts:8234`).
 3. Allowed routes: GET session-search, GET session-read, GET and POST tool-result, POST hook, POST connectors/mcp (`server/read-and-draft.ts:35-42`).
 4. Connector calls (`:82-97`): the discovery tools pass. Each inner call must be a read of Gmail, Outlook or Google Calendar, or an allowed draft. The comment says: "A read verb does not make a tool safe here: a read on another app can take a URL and carry the run's text to it." (`:46-47`).
-5. The only draft tool is `GMAIL_CREATE_EMAIL_DRAFT` (`:48`). A draft with cc, bcc, extra recipients or recipients is refused (`:50`, `:76`). `mayDraft(key, threadId, to)` allows one draft per handed thread, to that thread's sender (`server/host/routine-checks.ts:383-387`). `drafted` records the thread "so a retry of the run never writes it twice" (`server/read-and-draft.ts:167-183`).
+5. The only draft tool is `GMAIL_CREATE_EMAIL_DRAFT` (`:48`). A draft with cc, bcc, extra recipients or recipients is refused (`:50`, `:76`). `mayDraft(key, threadId, to)` allows one draft per handed thread, to that thread's sender (`server/host/routine-checks.ts:383-387`). `drafted` records the thread "so a retry of the run never writes it twice" (`server/read-and-draft.ts:167-183`). Since v0.1.190 a draft that the relay saves shows as an editable card in the conversation of the run (changed in v0.1.190, `server/index.ts:14271`, `server/email-draft-card.ts:156-176` at `54a74441f`).
 6. The answers of the reads come back as records of "a connected app (Gmail or Google Calendar)" (`:99-129`).
 7. Every request of the turn is refused with "This work reads and drafts only: `<product>` refused this. Do not try another way." (`:31`). The activity line is "Refused (reads and drafts only): …". The decision log gets "auto-denied" with the rule "read-and-draft". If no one takes the answer, the turn is interrupted (`:143-160`).
 
@@ -3725,7 +4139,7 @@ Validation errors of the engine (`server/routine-checks-engine.test.ts:425-430`)
 
 | Limit | Default | Setting |
 |---|---|---|
-| Work time | 4 hours. Time that waits does not count (`server/host/unattended-turns.ts:117-126`) | `OMB_UNATTENDED_TURN_MAX_MS` |
+| Work time | 4 hours. Time that waits does not count (`server/host/unattended-turns.ts:117-126`, at `54a74441f` `:140-150`) | `OMB_UNATTENDED_TURN_MAX_MS` |
 | Model requests | 400 | `OMB_UNATTENDED_TURN_MAX_REQUESTS` |
 | Denied requests | 5 | `OMB_UNATTENDED_TURN_MAX_DENIALS` |
 | The same command fails the same way | 20 times | `OMB_LOOP_GUARD*` |
@@ -3848,6 +4262,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:144-196`. The ser
 | `heldFor` | `plan_cancelled` \| `no_engine` \| `no_connections`, optional | paused by the system after the owner left. Any manual on or off clears it | `packages/phone-protocol/src/routines.ts:80-83`, `server/routines.ts:652` |
 | `attachments` | max 50 of `{ id, kind, name, path, size }`, optional | files given to each run. Not for a room goal or a cloud run | `server/routine-attachments.ts:6-30`, `server/routine-input.ts:67-72` |
 | `sourceThreadId` | string, optional | the chat where it was made. Set only from a confirmed chat card | `server/routines.ts:576-577` |
+| `computer` | `"local"` \| `"vm"` \| `"cloud"` \| `"browser"`, optional | the computer that its runs use, before the bot's Works on setting. Only a bot routine that does not run on the cloud desktop keeps it. A chat card keeps the computer that the person chose for the chat. `null` in an update clears it. For a bot on its team's computer, only `"cloud"` is accepted. It is not dropped when the bot changes (changed in v0.1.190) | `packages/phone-protocol/src/routines.ts:145`, `:198`, `server/routine-computer.ts:7-18`, `server/routines.ts:568`, `:628`, `:631` at `54a74441f` |
 | `resultsThreadId` | string, optional | where the results go. Dropped when the bot changes | `server/routine-run-definition.ts:6-23`, `server/routines.ts:642` |
 | `installedPackage` | `{ installId, key, parts }`, optional | the stamp of an installed package | `server/routines.ts:88`, `:94-98`, `server/routine-load.ts:20-32` |
 | `nextRunAt` | ms \| `null` | the cursor: the next due time. `null` when off or ended | `server/routines.ts:569`, `:635-637`, `:1390-1402` |
@@ -3855,7 +4270,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:144-196`. The ser
 | `updatedAt` | ms | the definition revision. It always rises: `max(now, updatedAt + 1)`. It is the optimistic revision of the cards. A skip does not change it | `server/routines.ts:649-650`, `server/routines.test.ts:150` |
 
 - Settled disagreement on `runOn`: the scheduler-tests report lists `"box"` as a third value. The stored type is `"maus" | "cloud"` (`packages/phone-protocol/src/routines.ts:45`). `run_on: "box"` is a word of the bot's tool. A test proves the tool refuses it without an account (`server/routine-cron.e2e.test.ts:99-105`). The user page says that a stored `runOn: "cloud"` still means the cloud computer and is not migrated (`docs/routine-schedules.md:107-112`).
-- A run copies the definition when it is made: name, prompt, duration, run limit, attachments, target, `groupId`, `botId`, `runOn`, `access`, `deliver` and `sameConversation` (`server/routine-run-definition.ts:25-41`). Later edits do not change a queued or running run (`server/routines.test.ts:2771-2836`).
+- A run copies the definition when it is made: name, prompt, duration, run limit, attachments, target, `groupId`, `botId`, `runOn`, `access`, `deliver` and `sameConversation` (`server/routine-run-definition.ts:25-41`). Since v0.1.190 it also copies `computer` (changed in v0.1.190, `server/routine-run-definition.ts:27`, `:41` at `54a74441f`). Later edits do not change a queued or running run (`server/routines.test.ts:2771-2836`).
 
 ### 4.3 The run record
 
@@ -3867,6 +4282,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:198-258`. The ser
 | `routineId` | string | the routine. For a webhook run it is the webhook id | `server/routines.test.ts:2966-2993` |
 | `routineName`, `prompt`, `durationMinutes`, `timeoutMinutes`, `attachments` | copied | the definition at the time the run was made | `server/routine-run-definition.ts:25-41` |
 | `target`, `goalStatus`, `botId`, `groupId`, `runOn` | copied | the target. `goalStatus` is for a room goal only | `server/routine-load.ts:123-145` |
+| `computer` | copied, optional | the kept computer of the routine when the run was made. A run that starts a new conversation pins it there. The load drops an unknown value (changed in v0.1.190) | `packages/phone-protocol/src/routines.ts:230`, `server/routine-load.ts:139`, `server/index.ts:8677` at `54a74441f` |
 | `scheduledFor` | ms | the occurrence time. For a webhook run it is the receive time | `server/routines.ts:785-790` |
 | `status` | `RoutineRunStatus` | see the next table | `packages/phone-protocol/src/routines.ts:93-100` |
 | `manual` | boolean | started by a person | `server/routines.ts:1424-1446` |
@@ -4353,7 +4769,7 @@ Stored webhook (`storedWebhookSchema`, `:136-164`):
 | `maxPendingRuns` | integer 1 to 50, optional, `.catch(undefined)` | default 3. A hand-edited bad value falls back to the default (`:157`). |
 | `sameConversation` | boolean, optional, `.catch(undefined)` | each run continues the previous run's conversation |
 | `secretHash` | 64 hex characters | SHA-256 of the secret (`:160`, `:204-206`) |
-| `sealedSecret` | string, optional | base64 of nonce, ciphertext and tag (`:435-440`). "Never in a public trigger or a workspace backup; absent for a webhook made before it was kept" (`:161-163`). |
+| `sealedSecret` | string, optional | base64 of nonce, ciphertext and tag (`:435-440`). "Never in a public trigger or a workspace backup; absent for a webhook made before it was kept" (`:161-163`). Since v0.1.190 the GitHub door unseals it at each call to check the signature. Without it, the GitHub door refuses each call (changed in v0.1.190, `server/webhooks.ts:630-631` at `54a74441f`). |
 
 An older field `durationMinutes` is dropped on load (`server/webhooks.test.ts:189-198`).
 
@@ -4734,11 +5150,11 @@ The interval anchor (src/lib/routine-calendar.ts):
 - Room goal: "Where it runs" select ("Just the bot, in its own chat" plus the rooms). A missing room shows a disabled "Room no longer exists. Choose another." Then "Choose the lead" with a `BotPicker`, or the warning "This group has no active members...". The lead defaults to the preferred id, then the group's `defaultResponder`, then the chief-of-staff bot, then the first member (`preferredRoomLead`, :132-139). A DM group cannot run a goal (`roomCanRunGoal`, :121-130).
 - With no bots: a "Create your first bot" button. It dispatches `newBot` and closes (:940-943).
 
-**Runs on** (:828-843). A bot task has two buttons: "Bot’s current setup" and "Cloud desktop". The hint of the first button is "Keeps its model and configured computer, including a self-hosted VPS." This hint is hard-coded English and not localized (:838). "Cloud desktop" is disabled unless `cloudReady` is true and no attachments exist (:839). `cloudReady` (:358) means: a cloud desktop is configured and each chosen bot's engine instance is cloud-capable and "available". A room goal always runs on the bot's own setup. The stored `runOn` default is `existingRoutine.runOn ?? defaultRunOn ?? "<product>"` (:348). The value "cloud" is the cloud desktop (out of scope).
+**Runs on** (:828-843). A bot task has two buttons: "Bot’s current setup" and "Cloud desktop". The hint of the first button is "Keeps its model and configured computer, including a self-hosted VPS." This hint is hard-coded English and not localized (:838). "Cloud desktop" is disabled unless `cloudReady` is true and no attachments exist (:839). `cloudReady` (:358) means: a cloud desktop is configured and each chosen bot's engine instance is cloud-capable and "available". A room goal always runs on the bot's own setup. The stored `runOn` default is `existingRoutine.runOn ?? defaultRunOn ?? "<product>"` (:348). The value "cloud" is the cloud desktop (out of scope). Changed in v0.1.190: a "Computer" select follows the two buttons, for a bot routine on this computer and not in the draft of a new bot. Its first option, "The bot's Works on setting", clears the kept computer (`src/components/RoutineCalendarPage.tsx:838-841`, `src/components/routines/RoutineComputerChoice.tsx:9-24` at `54a74441f`).
 
 **Attachments** (:805-827). The editor keeps up to 20 attachments after a pick (:455). A pick while `runOn` is "cloud" switches back to the bot's own setup (:456). A room goal shows "Use the group’s shared context" and cannot carry attachments. `toContextAttachments` (:266-274) drops `paste` and `citation` attachments and keeps `{id, kind, name, path, size}`.
 
-**Model.** The reports do not show a model field in the editor. The public docs say that a routine can have its own model only through the API field `modelSelection`. The model must keep the bot's permission level, else the routine falls back to the bot's model. `null` resets it (apps/docs/content/docs/features/automation.mdx:39-41).
+**Model.** The reports do not show a model field in the editor. The public docs say that a routine can have its own model only through the API field `modelSelection`. The model must keep the bot's permission level, else the routine falls back to the bot's model. `null` resets it (apps/docs/content/docs/features/automation.mdx:39-41, at `54a74441f` `:69-71`).
 
 **Duration.** `durationMinutes` is the calendar block length. The default is 30. For a routine, the editor never changes it. The duration select is for calls only (RoutineCalendarPage.tsx:589-595). For calls it is 5 to 240 in steps of 5.
 
@@ -4782,6 +5198,7 @@ The save button is disabled while it saves, while attachments load, or while the
 | `runOnStartup` | bool, for a repeating schedule only |
 | `attachments` | up to 20. `[]` for a room goal. |
 | `resultsThreadId` | bot task only. `null` = main thread, "just-me", a thread id, or `undefined` = keep current. |
+| `computer` | bot task only. The chosen computer, or `null` for the Works on setting. Always `null` when `runOn` is "cloud" (changed in v0.1.190, `src/components/RoutineCalendarPage.tsx:499` at `54a74441f`) |
 
 The `enabled` rule (:490): the editor sends `undefined` (keep as is) for an existing routine that is enabled, or that is not yet done (`isDone(routine, savedAt)`). Else it sends `true`. So an edit turns a finished paused routine on again. An edit leaves a paused live routine paused (src/components/RoutineCalendarPage.simple.test.ts:365-379).
 
@@ -5147,7 +5564,7 @@ The chat has five automation objects. A run works in its own execution thread. O
 
 Run status labels with a retry (src/lib/routine-display.ts:21-25, en.json:5530-5535): "Retried after the AI stalled · {status}", "Retried after {app} restarted · {status}", "Retried after a rate limit · …", "Retried after a temporary error · …", "Ran after the usage limit reset · …", "Retried after a failure · …".
 
-**The caption above a run's line** (`AutomationCaption`, RoutineRunCard.tsx:145-170). A run writes its result into the chat as a bot line with `automation` metadata. The wire type is `AutomationLine` (packages/phone-protocol/src/routine-run.ts:30-49): `routineId, runId, name, trigger, executionThreadId, scheduledFor, needsYou?, failed?, partial?, recovered?, copyOf?`. The trigger can be a run trigger, "app" or "wait". The comment says: "A Bot API call starts a turn, never a run".
+**The caption above a run's line** (`AutomationCaption`, RoutineRunCard.tsx:145-170, at `54a74441f` `:145-174`, where the parts sit in one chip with a rule line after it, changed in v0.1.190). A run writes its result into the chat as a bot line with `automation` metadata. The wire type is `AutomationLine` (packages/phone-protocol/src/routine-run.ts:30-49): `routineId, runId, name, trigger, executionThreadId, scheduledFor, needsYou?, failed?, partial?, recovered?, copyOf?`. The trigger can be a run trigger, "app" or "wait". The comment says: "A Bot API call starts a turn, never a run".
 - The caption (`data-automation-caption=<runId>`) shows a Zap icon, the automation name and "· {time}". Then key `chat.automation.partial` "· partly done", key `chat.automation.failed` "· didn't finish" or key `chat.automation.needsYou` "· needs you". A button key `chat.automation.openRun` "See run" shows if the execution thread exists. Its aria is key `chat.automation.openRunFor`: "See the run behind this {name} message".
 - "needs you" shows (`asking`, :149-150) when `line.needsYou` is set and one of these is true:
   - the message has a live card.
@@ -5289,6 +5706,8 @@ The test expects the status word "Working" (:199, :221, :251-252, :272). The cod
 13. Usage limit: if the limit resets within 12 hours, the run starts once more a minute after the reset. The exception is a repeating routine whose next run comes no later than one interval after the reset: it fails with the usage-limit notice. Run now, one-time and limit-reset routines still restart. A backup AI is used at once (:43-45).
 14. Webhooks (:51-67) use the same queued task executor. A dedicated receiver listens on `127.0.0.1:8800` by default and exposes only health and the secret hook routes. Bearer auth is preferred. A capability URL is also available. A bot that creates a webhook gets the private address in the tool result. This happens only in a conversation that the person drives. It never happens in a run that a webhook or an app event started (:59-61). Transcripts, step details and logs mask it. The page hides the secret until **Show**. **Replace address** makes a new one and the old one stops working. The desktop receiver listens only locally. Proxy only the receiver, never the main port (:63-67).
 15. The callout: "Local routines and webhook deliveries are not hosted jobs. Closing the desktop app stops the local executor and receiver." (:69-71).
+
+Changed in v0.1.190: at `54a74441f` the page has 139 lines. A new section "Claude Code routines that use custom MCP tools" is at `:31-59`, and a new section "GitHub events" is at `:89-125` (see "Changes up to `54a74441f`", changes 6 and 9). The lines of the items above moved: item 10 is at `:61-63`, item 11 at `:65-67`, item 12 at `:69-71`, item 13 at `:73-75`, the webhooks of item 14 at `:81-135` and the callout of item 15 at `:137-139`.
 
 ## 6. The tests
 
@@ -5597,7 +6016,7 @@ Gaps in the check-back tests:
 
 #### Waits
 
-`server/waits.test.ts` (591 lines). The harness (`:19-91`) has a real file in a temp dir, a fake clock with T0 = 1_800_000_000_000, and fake stamp, page and process probes with in-flight counters and a gate. It has a `sourceAlive` switch, a `post` that returns `postOk`, and `reload()`, which builds the manager again from the file (a restart).
+`server/waits.test.ts` (591 lines). The harness (`:19-91`) has a real file in a temp dir, a fake clock with T0 = 1_800_000_000_000, and fake stamp, page and process probes with in-flight counters and a gate. It has a `sourceAlive` switch, a `post` that returns `postOk`, and `reload()`, which builds the manager again from the file (a restart). At `54a74441f` the file has 686 lines (changed in v0.1.190). New tests: "stores no wait when its card could not be written, so a failed call leaves nothing behind" (`:289`), "reports the card's own error when taking the wait back out also fails" (`:300`), "keeps the fired result and retries it without asking the condition again" (`:640`) and "says the work did not run, in a notice of its own, once the retries are spent" (`:663`). The test of one firing now expects 1 record in the file when the follow-up starts, not 0.
 
 - A continuation that is revoked while the URL probe runs (ended, a new generation, another run, page met or not), through the real route: 403 notPerson. Nothing is stored, no file is written and no card shows (`:94-125`).
 - An already-met condition with `follow_up` for an allowed request: 200 "Carry out follow_up now in this turn: Run tests.". Nothing is stored, no file, no card (`:127-142`).
@@ -5666,7 +6085,7 @@ Gaps in the check-back tests:
 
 - For each of the 8 kinds, the code and params rebuild through `chatNotice` the exact English fired line "the build: done. <detail>" (`:8-25`).
 - Expiry after 1 hour and after 24 hours rebuilds "Stopped waiting for the build after N hour(s)." (`:27-34`).
-- Stopped for `bot_idle` gives `chat.notice.waitBotGone` and rebuilds "Stopped waiting for the build: Scout no longer exists.". Other kinds give no code (`:36-42`).
+- Stopped for `bot_idle` gives `chat.notice.waitBotGone` and rebuilds "Stopped waiting for the build: Scout no longer exists.". Other kinds give no code (`:36-42`). At `54a74441f` the file has 53 lines. A new test gives `chat.notice.waitFollowUpLost` to a fired wait whose follow-up never started, also when it waited on a bot (changed in v0.1.190, `:44`).
 
 `server/routes/waits.test.ts` (295 lines), with a fake manager:
 
@@ -5796,6 +6215,21 @@ The tests use five styles. Each one is a pattern to port:
 | 2,100 wrong-secret calls do not write the file (same inode and mtime) and do not evict real attempts. | `:243-291` |
 | Public base URL and Unix socket rules. | `:295-342` |
 
+New in v0.1.190: `server/webhook-github.test.ts` (234 lines at `54a74441f`).
+
+| Guarantee | Reference |
+|---|---|
+| A signed body is accepted with no URL secret. A GitHub retry is a duplicate by its delivery id, also when `idempotency-key` changes. A valid bearer header with a bad signature gets 401 and records no attempt. | `:59`, `:75` |
+| A changed body or an unknown endpoint is refused before the JSON is parsed. | `:81` |
+| The GitHub delivery and event headers are required. | `:89` |
+| The signature is checked over the bytes before the UTF-8 decode, and the body limit stays. | `:96` |
+| Pause, event selection and queue admission stay the same. | `:104` |
+| After a restart the kept secret and the receipts still work. After a rotation the old signature is refused. | `:116` |
+| A secret that cannot be unsealed fails closed. | `:129` |
+| A legacy secret, a missing key file or a corrupt seal gives one attempt with the reason to replace the address, "20 requests", and no write of the file. The bearer door still accepts the secret. | `:202` |
+| An oversized or malformed body from a sender with no valid signature does not write the file and does not push accepted history out. | `:155`, `:183` |
+| An authenticated parse failure records the GitHub delivery id. | `:190` |
+
 #### Deduplication and restart
 
 | Test | Guarantee | Reference |
@@ -5907,7 +6341,7 @@ The UI tests use happy-dom or a static render with a mocked store, `api`, copy a
 |---|---|
 | src/components/RoutineRunCard.test.ts (157) | Date of the scheduled occurrence, "Completed", "Show report", "Blocked" goal, "Deferred: target busy", a teammate wait never shows "Review", truncation with "…", text fallback, no "Open run" without a thread (:31-156). |
 | src/components/TriggerCard.test.ts (188) | "Set up: …" and "First run …" (:71-80). The line after a run (:82-90). "Needs you: It's waiting for your answer." (:92-95). Pause and the refused resume text (:97-113). Done with no switch (:115-121). Undo route (:123-126). The webhook card never shows `whsec_`, `wh_abc` or the word "webhook" (:133-139). Undone and gone states (:148-168). Wait card Cancel and its errors (:171-188). |
-| src/components/ChatView.automation.test.ts (177) | The Advanced "Chat activity" menu (:78-114). The caption and "See run" (:116-138). No Regenerate on a report (:140-145). When "needs you" stops (:147-167). A copied card gets the caption (:169-176). |
+| src/components/ChatView.automation.test.ts (177) | The Advanced "Chat activity" menu (:78-114). The caption and "See run" (:116-138). No Regenerate on a report (:140-145). When "needs you" stops (:147-167). A copied card gets the caption (:169-176). At `54a74441f` the file has 204 lines. A new test checks the chip and the rule line of the caption, and that the run row does not tuck under the row before it (:130, changed in v0.1.190). |
 | src/components/RoutineResultsNavigation.test.ts (177) | "Open results thread" opens the source recorded by the run, not a later destination (:97-107). A deleted destination gives no button (:122-125). "Back to results" (:136-146, :166-169). No banner when the run worked inside its results conversation (:171-176). |
 | src/components/RoutineScheduleNote.test.ts (57) | The place matrix and the confirm before "Open the Cloud" (:4-56). |
 
@@ -6001,7 +6435,9 @@ each improvement"). Where no point is given, we follow the reference.
    `routines.json` whole, then the ledger (`server/routines.ts:1536-1552`).
    It posts a webhook line before it saves the receipt
    (`server/webhooks.ts:812`, `:819`, `:746`, `:766`). It deletes a wait
-   before it queues the follow-up (`server/waits.ts:386-387`). It saves
+   before it queues the follow-up (`server/waits.ts:386-387`). Changed in
+   v0.1.190: it now starts the follow-up first and deletes the wait after
+   it (`server/waits.ts:424-430` at `54a74441f`). It saves
    `startingAt` before it starts a check-back (`server/host/check-backs.ts:153`).
    We can keep routines, runs, occurrences, receipts, waits and check-backs
    in tables of the SQLite store of step 8. Each change writes the row, its
@@ -6134,7 +6570,8 @@ each improvement"). Where no point is given, we follow the reference.
       a completed run that works a follow-up. Its busy time does not count
       (`server/routines.ts:1123-1125`, `:1136`;
       `server/routine-bounds.ts:90-95`);
-    - a wait whose chat stays busy (`server/waits.ts:380-389`);
+    - a wait whose chat stays busy (`server/waits.ts:380-389`, at
+      `54a74441f` `:421-423`, still present in v0.1.190);
     - a check-back for a busy chat or a paused bot
       (`server/host/check-backs.ts:157`, `:178`);
     - a held report for a busy chat (`server/automation-reports.ts:230`, at
@@ -6212,10 +6649,10 @@ each improvement"). Where no point is given, we follow the reference.
 | Problem | In the reference here |
 |---|---|
 | A file written over after a failed read | Guarded for `routines.json` and `webhooks.json` (`server/routines.ts:1537`, `server/webhooks.ts:390`). Present for `waits.json`, `check-backs.json`, `routine-holds.json`, `routine-checks.json`, `brief.json`, `watch.json` and `webhook-key`. Present across two stores: after a corrupt `bots.json` and the seed, the start-up clean-up deletes the automations of each other bot (point 3) |
-| The same work done two times, or lost | Guarded for occurrences (ledger, one retry, launch id), requests (fingerprint receipts), reports (a check for the line) and webhook runs (7-day receipts). Present: a post to a chat or a room twice after a crash, a lost wait follow-up, a lost check-back at a crash, a second reply draft, a lost reminder, a sender with no delivery header, and the receipts of an undone webhook delete (`server/webhooks.ts:553`) |
+| The same work done two times, or lost | Guarded for occurrences (ledger, one retry, launch id), requests (fingerprint receipts), reports (a check for the line) and webhook runs (7-day receipts). Present: a post to a chat or a room twice after a crash, a lost wait follow-up (repaired in v0.1.190 with 5 tries, `server/waits.ts:424-430`, `:487-514` at `54a74441f`. Still present: the "work did not run" line is lost when its post throws, `:506-511`), a lost check-back at a crash, a second reply draft, a lost reminder, a sender with no delivery header, and the receipts of an undone webhook delete (`server/webhooks.ts:553`) |
 | State lost at a restart or a crash | Guarded: status changes save at once, progress at most each 5 s, a cut run stays `running` and is tried one time more. Present: card copies for a busy chat, the backoff of check-backs, the rate limit of webhooks and the unattended marks are in memory only. The waits of a moved bot do not come back if the move stops (`server/bot-moves.ts:100-109`) |
 | A turn or a wait that does not end | Guarded: run limits of work time, the busy miss of 60 minutes, the unattended limits, the 168-hour end of a wait. Present: the cases of point 12 |
-| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`) |
+| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`) |
 | A feature added, then removed or reversed | Present: routines and webhooks became one feature, "automations", in v0.1.115. The merge is in the UI and in the queue of runs only. The server still has a separate `WebhookManager` with its own file (`server/webhooks.ts`), and webhook, wait and app-event runs enter the queue through `routines.enqueueWebhook` (`server/index.ts:8813`, `:9338`). Also present: the automatic switch-off after failures was removed in v0.1.161, and `turnBackOn` undoes it one time. Confirm cards for bot requests became "apply at once with Undo". Results chats for each routine became the main chat. Waits changed after their plan: a follow-up can make a wait, and waits wake a sleeping Cloud each 30 minutes (`server/waits.ts:26-27`) |
 | "Busy" and races between bots: repaired in v0.1.186 | The release note says: "a scheduled run waits while an earlier run of the same routine is still working." Before, the next occurrence started while the conversation of a completed run still worked a follow-up, so two turns of one routine worked at the same time. Now the occurrence waits while `turnLive` is true for an earlier run (`server/routines.ts:1123-1125`, `681bc6f50`). Still present: this wait has no deadline (point 12) |
 | A schedule type that a team backup could not keep: repaired in v0.1.186. No theme of section 5 has it | The release note says: team backups "keep cron and limit-reset routines." Before, the backup knew only `once`, `daily` and an `interval` with two fields (`shared/team-backup.ts:69-72` at `eee23ebbe`), and the export checks the whole document and stops at the first error (`shared/team-backup.ts:179-184`). Now the backup has the five types and the full interval (`shared/team-backup.ts:73-86`, `24a632800`). Still present: the backup accepts a `once` time that the request card refuses (`shared/team-backup.ts:76`, `server/routine-request-schemas.ts:78`) |
@@ -6310,6 +6747,44 @@ No reader ran a test. Each statement about a test comes from its source.
 - That the "Pause" and "Resume" button of the panel and the chat card leave the id in the set of "Pause all", so that "Resume all" can turn on an automation that the person paused by hand from the panel. This comes from a read of `src/components/automations/AutomationPanel.tsx:153` and `src/components/TriggersPage.tsx:160`, `:222`. No test covers it.
 - How the server answers a "Pause all" of automations that the person may not change on a Team Cloud. The window stops at the first refusal (`src/components/automations/app-actions.ts:36-48`). The routes were not read again.
 - `src/locales/pt-br.json`, which the commit also changes, was not read.
+
+**The changes up to `54a74441f`**
+
+- Nobody ran a test or the app. Each statement about a test comes from its
+  source.
+- That a stop between `createTask` and the save of the pin leaves a run
+  conversation with no pin (`server/index.ts:8677`). This comes from a read
+  of `server/store.ts:2010-2020`, `:2134` only. Nobody checked whether
+  `store.patchTask` can fail there.
+- That a routine saved before its bot joined a team computer shows its kept
+  computer in "Runs on" while each turn uses the team computer
+  (`src/lib/routine-display.ts:75`, `server/index.ts:5929`, `:5939`). No
+  test covers this label.
+- Whether a kept `"vm"` works on a Cloud home. The select hides it there
+  (`src/components/routines/RoutineComputerChoice.tsx:20`), but the server
+  accepts it (`server/routine-input.ts:95`).
+- The claims of the docs page about `ToolSearch`, `ENABLE_TOOL_SEARCH`,
+  `alwaysAllow` and `CronCreate`
+  (`apps/docs/content/docs/features/automation.mdx:31-59`). Nobody checked
+  them in the code.
+- Whether a paused bot or a reached usage cap makes the start of a wait
+  follow-up throw, as the message of `32b5127e9` says. The wait host calls
+  `enqueueWebhook` directly (`server/index.ts:8806`). The throws that the
+  readers saw there are an unwritable file, a missing bot and a full
+  receipt history (`server/routines.ts:779-784`, `:813`).
+- Whether `EVENT_RETRY_WINDOW_MS` covers the time between a follow-up start
+  and the save after a crash. Nobody read its value.
+- Whether a GitHub event has a top-level `task` or `message` field that
+  would become an "[AUTHENTICATED WEBHOOK TASK]" block for an automation
+  with no instructions (`server/webhooks.ts:352-357`).
+- Whether the GitHub "ping" event is kept as the test event of a webhook
+  with `verificationPending` (`server/webhooks.ts:865`).
+- The full effect of `ownRoot` on the approval level and the outside mark
+  of a check-back turn, beyond `server/index.ts:7629-7634`.
+- Whether the draft card of a read-and-draft run changes the report of the
+  run, or its "Nothing new" state. The card is a `serverCard` bot message in
+  the run's own conversation (`server/email-draft-card.ts:124`). Nobody
+  traced the report path with it.
 
 **Files of the border that nobody read**
 

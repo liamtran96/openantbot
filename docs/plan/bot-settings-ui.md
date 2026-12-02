@@ -15,12 +15,17 @@ the reference project. This file adds to [`bot-profile.md`](bot-profile.md).
 - **State:** all open. Decide P680 first, with P513 (one UI mode): in the
   reference, the same click on a model changes the bot default in Simple
   mode and only the thread in Advanced mode.
+  - **Changed by v0.1.190:** the reference removed that difference. A pick
+    in a thread changes only that thread, in both modes
+    (`src/components/ModelPicker.tsx:453`). P680 now follows the
+    reference. Decide P1088 to P1092 (the section "Proposals from the changes
+    up to `54a74441f`") with P680.
 - **The main finding:** the dialog saves each field with a PATCH that has
   no revision, so the last write wins (`server/routes/bot-patch.ts`). The
   screen shows a field before the save, and the save waits 400 ms in memory
   (`src/state/bot-patch-queue.ts:160`). A model switch is right: the thread,
   the bot default and the reset to Ask go in one write
-  (`server/store.ts:2049-2066`).
+  (`server/store.ts:2049-2066`, `:2046-2064` at `54a74441f`).
 
 ## Proposals
 
@@ -63,6 +68,23 @@ The proposals are in order of importance.
     their own model (`:985-994`; `shared/thread-model.ts:17-22`).
   - The row "Use <bot>'s model" moves a thread back to the bot model
     (`src/components/ModelPicker.tsx:449-462`).
+- **Changed by v0.1.190:** the problem is fixed in the reference, so P680
+  follows the reference now. The reference has no scope buttons and no
+  `scope` state. A pick sends `updateBotDefault = !threadId`
+  (`src/components/ModelPicker.tsx:453`, the reset of a variant at
+  `:478`). So a pick in a thread changes only that thread, for each person
+  and in both modes. A pick with no thread (the Model section) changes the
+  bot model. Option a is not what the reference does now: the person can
+  no longer pick "Thread + bot default" from a thread. The parts to follow
+  change too:
+  - The first two parts stay. The guest refusal of the server is at
+    `server/routes/tasks.ts:288-290`.
+  - The notice after a change of the bot default is no longer in the
+    picker. It stays only in the Model section as `ThreadModelsLine`
+    (`src/components/bot-settings/ModelSection.tsx:36`).
+  - The row "Use <bot>'s model" stays (`ModelPicker.tsx:431-447`).
+  - P1088 gives the new form of this proposal. P1089 to P1092 add the start
+    model of a new thread.
 
 ### P681. Follow the reference: a model switch is one write
 
@@ -106,6 +128,16 @@ The proposals are in order of importance.
   refusals").
 - Reason: this is our rule of one transaction for each state change
   (`AGENTS.md`). The reference is already right here.
+- **Changed by v0.1.190:** the proposal stays right, and its lines moved.
+  The store write is at `server/store.ts:2046-2064`. The same write now
+  also sets or clears `newThreadModel` (`:2057-2059`, see P1089). The
+  refusals are at `server/index.ts:2618-2648`, and the desktop channel
+  answer is at `:3388-3396`. The HTTP route still has no `try` around the
+  save (`server/routes/tasks.ts:416-419`). "Only this thread" and "Thread +
+  bot default" are now "a pick in a thread" and "a pick with no thread"
+  (P680). The `ModelPicker.tsx` cites of this proposal are at `42f86aefd`.
+  The confirm step for Ask is now at `ModelPicker.tsx:454-461` and
+  `:951-967`.
 
 ### P682. Save a bot field first, show it after, with no wait in memory
 
@@ -225,6 +257,12 @@ The proposals are in order of importance.
   - a. Follow the reference, and show the warning in each view.
   - b. Follow the reference fully.
 - Recommendation: a. With P513 (one view), a is the only form.
+- **Changed by v0.1.190:** `src/lib/engine-rail.ts:7-11` is now `:12-17`.
+  The rail also keeps a signed-in GLM instance with no models. The
+  Advanced picker has a GLM setup button for an owner or an admin until a
+  GLM provider exists (`src/components/ModelPicker.tsx:508`). The file
+  `ModelPicker.tsx` has 972 lines, not 1,017. Its cites in this proposal
+  are at `42f86aefd`, and this update did not map them again.
 
 ### P686. Follow the reference for the "File locations" text
 
@@ -284,6 +322,181 @@ The proposals are in order of importance.
     page after a copy or after a time limit.
   - b. Follow the reference.
 
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The update read the reference from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01). The research file was read at `42f86aefd`. The
+commits from `42f86aefd` to `fa1a92378` are not read yet: they belong to
+the catch-up batch. The main session gives the P-numbers. The labels P1088
+to P1092, P1095 and P1096 are temporary. The proposals are in order of importance.
+
+### P1088. Follow the reference: a pick in a thread changes only that thread
+
+- Target: `docs/plan/README.md` step 11 (threads, `bot-core` and
+  `bot-desktop`). It replaces the options of P680.
+- Kind: follows the reference.
+- What the reference does: the picker sends
+  `updateBotDefault = !threadId` (`src/components/ModelPicker.tsx:453`).
+  A pick in a thread changes only that thread, for each person and in both
+  modes. A pick with no thread (the Model section of the settings) changes
+  the bot model (`src/components/bot-settings/ModelSection.tsx`, through
+  `ModelPicker.tsx:453`). The release note says: "**Picking a model in a
+  thread changes only that thread.** Your other threads keep theirs, and
+  new threads start on the model you picked last. Change the bot's own
+  model from its settings."
+- What we do: the command that changes the model of a thread takes no
+  scope. A second command changes the bot model, and only the settings
+  view sends it. The row "Use <bot>'s model" moves a thread back to the
+  bot model (`ModelPicker.tsx:431-447`). The settings view names the
+  threads that keep their own model (`ModelSection.tsx:36`).
+- Why: one rule, with no state in the view. This is what P680 asked for.
+  The reference fixed the problem of P680 ("A feature added, then removed
+  or reversed": the scope buttons got layout fixes on 2026-11-25 and
+  2026-11-30, and left on 2026-12-01).
+
+### P1089. Follow the reference: the start model of a new thread is saved with the pick
+
+- Target: `docs/plan/README.md` step 11. New facts for P681.
+- Kind: follows the reference.
+- What the reference does:
+  - The bot record has a field `newThreadModel`. Its doc comment says: "A
+    new thread starts on this, not modelSelection: its owner's latest pick
+    in a thread, until they pick the bot's model."
+    (`packages/phone-protocol/src/wire.ts:304`).
+  - A pick in a thread by an owner or an admin sets it in the same
+    `saveBots` write as the thread. A pick of the bot model clears it
+    (`server/store.ts:2046-2064`, `:2057-2059`). On a Cloud home only the
+    session of the Cloud owner sets it (`server/routes/tasks.ts:287`,
+    `:416-419`).
+  - A change of the bot model clears it (`server/store.ts:1351`, `:1401`,
+    `:1456`). The rename of an engine carries it to the new id (`:1673`).
+    The retirement of an engine clears it (`:1719`).
+  - A new thread starts on it while its engine can run
+    (`server/host/own-threads.ts:74-80`). The thread starts at Ask when
+    the level of the bot does not carry to that engine
+    (`server/routes/tasks.ts:221-224`).
+  - The Model section says: "New threads start on {model}, the model last
+    picked in a thread. Picking a model here changes that too."
+    (`src/components/bot-settings/ModelSection.tsx:37-42`,
+    `src/locales/en.json:3685`).
+- What we do: the same field in the bot row, written in the transaction
+  of the pick, with its event. The rename and the retirement of an engine
+  change it in their own transaction.
+- Why: this is our rule of one transaction (`AGENTS.md`). Section 5
+  problem "State lost at a restart or a crash": the reference has no new
+  loss here (test `server/store.test.ts:587`).
+
+### P1090. The new-thread view shows the model that the new thread will use
+
+- Target: `docs/plan/README.md` step 11 (`bot-core`, `bot-desktop`).
+- Kind: better than the reference.
+- **Problem in the reference:** the blank new chat shows
+  `newThreadModel ?? modelSelection` (`src/state/new-chat.ts:37`). The
+  server skips a remembered pick whose engine cannot run
+  (`server/host/own-threads.ts:77`; `server/routes/tasks.ts:221`). So,
+  on a signed-out or removed engine, the person can see one model while
+  the thread starts on the bot model. This is read from the code. It was
+  not run in an app, and the rule of `modelGivesWay` was not read
+  (`server/index.ts:2662`). Release problem: "Sign-in to an engine, and
+  engine CLIs that change" (v0.1.14, v0.1.54, v0.1.101, v0.1.153, and
+  v0.1.190 where the field came).
+- What we do: one function in `bot-core` gives the start model of a new
+  thread. The view shows its result, and the create command uses the same
+  result. The view has no second rule.
+- Options:
+  - a. One function, as above.
+  - b. Follow the reference: the view and the server each have a rule.
+- Recommendation: a.
+
+### P1091. Who owns the start model of a new thread
+
+- Target: `docs/plan/README.md` step 11. A decision.
+- Kind: a judgment call. No section 5 problem names it.
+- What the reference does: `newThreadModel` is one field of the bot
+  (`packages/phone-protocol/src/wire.ts:304`). A pick of each owner or
+  admin writes it (`server/routes/tasks.ts:287`, `:416-419`). The trusted
+  desktop channel always writes it (`server/index.ts:3389-3390`). Each new
+  thread from `POST /api/bots/:id/tasks` reads it, whoever opens the
+  thread (`server/routes/tasks.ts:221-224`). So one admin's pick changes
+  where the next thread of another admin starts.
+- Options:
+  - a. Follow the reference: one value for each bot.
+  - b. One value for each person and bot.
+  - c. No memory of the last pick. A new thread starts on the bot model.
+- Recommendation: a for step 11, because our first version has one
+  person. Keep the field in a form that lets b come later.
+
+### P1092. The one settings view has a row for the bot model
+
+- Target: `docs/plan/README.md` step 11, with P513
+  (`docs/plan/engines-and-accounts.md`).
+- Kind: better than the reference.
+- **Problem in the reference:** in Simple mode the person has no control
+  for the bot model. Simple shows the bot panel, not the sections
+  (`src/components/BotSettingsDialog.tsx:182-188`). The Model section
+  shows only in Advanced (`:146`). Each picker of the panel and the chat
+  passes a `threadId`, so its pick changes only a thread
+  (`src/components/bot-panel/DetailsTab.tsx:63-67`;
+  `src/components/ModelPicker.tsx:453`). The release note says "Change the
+  bot's own model from its settings", but the Simple settings have no such
+  row. The person can switch to Advanced
+  (`src/components/bot-panel/AdvancedSettingsRow.tsx:10-16`) or ask a bot,
+  which can set `bots.model` with `app_settings`
+  (`server/app-settings/registry-bots.ts:225-236`). The bot model is the
+  model of groups and of each thread that follows the bot. Release problem:
+  "A feature added, then removed or reversed" (the UI mode: v0.1.94,
+  v0.1.151, v0.1.152, v0.1.182, and v0.1.190).
+- What we do: with P513 (one view), that view has a row "Bot model (groups
+  and new threads)". Without P513, both views have the row.
+- Why: the person can see and change the value that groups use, in each
+  view.
+
+### P1095. A bot's Fish agent id is checked against the account of the key
+
+- Target: `docs/plan/README.md` step 11, with the Live call settings.
+- Kind: better than the reference.
+- **Problem in the reference:** a bot can have its own Live call service,
+  Fish, with a Fish agent id that a person types. The call start sends the
+  workspace Fish key with that id and checks only the format of the id
+  (`server/live-settings.ts:72-74`). For the saved workspace agent, the
+  reference checks that the agent belongs to the account of the key
+  (`server/live-fish.ts:39-44`, `fishAgentFor`). So the workspace key can
+  go with an agent of another account. Release problem: "A secret or an
+  access right in the wrong place" (v0.1.19, v0.1.92, v0.1.113, v0.1.181).
+  The risk is low if Fish refuses an agent of another account. That is not
+  verified.
+- What the reference does: only an owner or admin can set the bot's call
+  service (`server/routes/bot-patch.ts:337-342`), and the call reads it at
+  the start (`server/live-call-controller.ts:196`).
+- What we do: the bot's agent id is stored with the key print of the
+  account that saved it, as for the workspace agent. The call start uses
+  the id only when the key print agrees. Otherwise the call start gives a
+  typed refusal that names the setting.
+- Why: one rule for each Fish agent id, in the workspace and in a bot.
+
+### P1096. A setting that is on stays visible in each mode
+
+- Target: `docs/plan/README.md` step 11, with P513
+  (`docs/plan/engines-and-accounts.md`).
+- Kind: better than the reference.
+- **Problem in the reference:** the switch "Keep this bot's desktop always
+  running" shows only in Advanced mode, also when it is on
+  (`src/components/bot-settings/KeepDesktopRunning.tsx:12`, `:15`). A
+  running Local VM desktop keeps using the memory of the computer
+  (`KeepDesktopRunning.tsx:10`). In Simple mode the person cannot see why,
+  and cannot turn the switch off there. The Skills library switch is the
+  same (`src/components/settings/pages/FeaturesPage.tsx:57`). The same
+  release does the opposite for the call service: Simple mode shows a
+  choice already made, "so it can be undone there"
+  (`src/components/bot-settings/VoiceSection.tsx:27-28`). Release problem:
+  "Memory and the number of processes" (v0.1.110, v0.1.118, v0.1.165,
+  v0.1.176, v0.1.180).
+- What we do: with P513 (one view), the problem does not exist. Without
+  P513, a row of an Advanced setting shows in Simple mode while its value
+  is not the default, so the person can turn it off.
+- Why: the person can see and undo each choice that costs memory or
+  changes how the bot works.
+
 ## New facts for open proposals
 
 Each fact goes to the plan file of its proposal when the author decides it.
@@ -295,7 +508,7 @@ Each fact goes to the plan file of its proposal when the author decides it.
 | P412 (`bot-profile.md`) | See P683. The field save has no revision at all | `server/routes/bot-patch.ts:35`, `:159`, `:794-796` |
 | P445 (`tool-selection.md`) | Confirmed on the server: a member cannot send `settings.toolScope`, so a team User's copy can never have a scope | `server/request-auth.ts:605-609`; `server/routes/bots-create.ts:135-141`; `packages/phone-protocol/src/tool-scope.ts:72-75` |
 | P259 (`connected-apps.md`) | See P684 | `src/lib/bot-app-access.ts:28-32`, `:53-55` |
-| P513 (`engines-and-accounts.md`) | The mode also changes what a model pick does (P680), not only what the person sees. Both branches stay in the bot menu | `src/components/ModelPicker.tsx:230`, `:429`, `:469`; `src/components/SidebarBotMenu.tsx:58`, `:308-484` |
+| P513 (`engines-and-accounts.md`) | The mode also changes what a model pick does (P680), not only what the person sees. Both branches stay in the bot menu. **Changed by v0.1.190:** the first sentence is wrong now. A pick is the same in both modes (`src/components/ModelPicker.tsx:453`). New facts: three new controls show only in Advanced mode, and a value set there stays in force in Simple, where the control is hidden (`src/components/bot-settings/MemorySection.tsx:117`, `:362`; `src/components/SoulField.tsx:109`, `:140`; `src/components/ModelPicker.tsx:508`). In Simple the person has no control for the bot model (P1092) | `src/components/ModelPicker.tsx:230`, `:429`, `:469`; `src/components/SidebarBotMenu.tsx:58`, `:308-484` |
 | P406 and P420 (`bot-profile.md`) | New bot makes the bot at once, with no dialog, since 2026-10-27 (`a9d725204`). A template with Auto on this computer starts the bot on Ask, with a notice. A team User gets an empty template | `src/lib/new-bot.ts:54-79`, `:71-72`; `server/routes/bots-create.ts:140` |
 | P418 (`bot-profile.md`) | The "Set up" button sends "/setup" to the current thread of the bot, not to the thread on the screen. The gate is the `agentsMcp` capability | `src/components/BotSettingsDialog.tsx:117-120`; `src/components/bot-settings/useBotSettingsDerived.ts:75` |
 
@@ -323,4 +536,5 @@ For the author only. No change to our files.
 - `docs/verification/bot-settings.md`, "The Simple panel", lists six tabs.
   The code has three since `d8ad64820` (2026-10-27).
 - `docs/verification/bot-continuity.md:32` gives the default scope of
-  Advanced only.
+  Advanced only. **Changed by v0.1.190:** this drift is gone. The text now
+  agrees with the code (`docs/verification/bot-continuity.md:32-33`).
