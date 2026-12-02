@@ -1268,8 +1268,8 @@ the files by the steps of the plan.
 
 | # | Worktree | Steps | Research and plan files | Owned commits | Proposals | Pull request |
 |---|---|---|---|---|---|---|
-| 1 | `update-core-settings-and-store-192` | 5, 6, 7, 8 | `turn-limits`, `chat-driver-tool-calls`, `app-settings`, `environments-and-flags`, `newer-config-unavailable`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `store-and-data-format`, `composition-root`, `headless-server`, `security-model` | `801c1ff7f` (`maxTurnToolCalls` and config), `cf7237a2c` (server part), `0e546223d`, `173f6235e`, `665f06f63`, `fca6bf9f7`, `49fea0d26`, `8017cc84d` | P1235, P1236 | |
-| 2 | `update-team-tools-and-apps-192` | 11, 12, 14, 16 | `skills`, `team-structure`, `agent-tools`, `connected-apps`, `chat-apps-and-tables`, `bot-attachments`, `threads` | `801c1ff7f` (`teammateSkills`), `e9ab2c9a7`, `fed50f025` (server part), `71e14fadd`, `09cc1bf48` (server part), `b3c00671d` | P1237 to P1243 | |
+| 1 | `update-core-settings-and-store-192` | 5, 6, 7, 8 | `turn-limits`, `chat-driver-tool-calls`, `app-settings`, `environments-and-flags`, `newer-config-unavailable`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `store-and-data-format`, `composition-root`, `headless-server`, `security-model` | `801c1ff7f` (`maxTurnToolCalls` and config), `cf7237a2c` (server part), `0e546223d`, `173f6235e`, `665f06f63`, `fca6bf9f7`, `49fea0d26`, `8017cc84d` | P1235, P1236 | #213 |
+| 2 | `update-team-tools-and-apps-192` | 11, 12, 14, 16 | `skills`, `team-structure`, `agent-tools`, `connected-apps`, `chat-apps-and-tables`, `bot-attachments`, `threads` | `801c1ff7f` (`teammateSkills`), `e9ab2c9a7`, `fed50f025` (server part), `71e14fadd`, `09cc1bf48` (server part), `b3c00671d` | P1237 to P1243 | #214 |
 
 - The estimate is 1.5M to 2.5M tokens for each worktree, 3M to 5M in total.
   The agent of row 1 estimated 1.9M to 2.2M.
@@ -1327,3 +1327,4 @@ the files by the steps of the plan.
     `fed50f025` by `71e14fadd`.
   - Reader 2 of row 1 lists 13 citations that do not fit their declared
     commit, for example `docs/plan/security-model.md:149`.
+- The worktrees are removed and the branches are kept.
