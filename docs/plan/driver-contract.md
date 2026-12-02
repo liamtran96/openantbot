@@ -2,12 +2,13 @@
 
 The proposals from the research file
 [`../research/features/driver-contract.md`](../research/features/driver-contract.md)
-(batch 3, reference commit `d6660e2`). The steps, the pull requests and the
+(batch 3, reference commit `d6660e2`; updated to `fa1a92378` on
+2026-11-30 and to `54a74441f`, the tag v0.1.190, on 2026-12-02). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
-- **Steps:** 3, 4, 5, 7, 8, 9.
+- **Steps:** 3, 4, 5, 7, 8, 9, 10 (P1198, P1218).
 - **State:** P52 is decided (D22, 2026-11-23). The others are open.
 - **The main finding:** the reference has no capability flag for
   streaming, interrupt or approvals. Each of its drivers must stream, must
@@ -105,6 +106,10 @@ this file.
   - Source: research 8.14. `claude.ts:1796-1815`,
     `codex-questions.ts:35-40`, `index.ts:7211-7216`.
   - Changes: with P34.
+  - Note (w2, update to `54a74441f`): pi now answers `"refused"` to a steer
+    until pi accepts the prompt of the turn, so the words stay in the queue
+    (`server/drivers/pi.ts:538`, `:872`; commit `54588180f`). That is the
+    idea of P64 for one case. P1203 makes it a rule.
 
 ## Notes for later steps
 
@@ -113,8 +118,8 @@ when that step is split into pull requests.
 
 | # | Step | Note | Source |
 |---|---|---|---|
-| P61 | 9 | An engine process gets only the environment keys on an allow-list. Today an unknown secret reaches the engine | research 8.11, `acp/core.ts:333-346` (`:339-350` at `ed8cb7278`) |
-| P63 | 9 | The fake engine reads one typed script file, not about 100 environment variables, and does not route by the words of a prompt. With P41 | research 8.13, `fake-claude-cli.ts:2-102`, `:506-540` |
+| P61 | 9 | An engine process gets only the environment keys on an allow-list. Today an unknown secret reaches the engine. Note (w2, update to `54a74441f`): the range added two keys to the deny list of the reference (`server/credential-env.ts:22`, `:27`), so each new key needs an update; P1225 of [`acp-engine-details.md`](acp-engine-details.md) | research 8.11, `acp/core.ts:333-346` (`:339-350` at `ed8cb7278`) |
+| P63 | 9 | The fake engine reads one typed script file, not about 100 environment variables, and does not route by the words of a prompt. With P41. Note (w2, update to `54a74441f`): P1224 adds a rule for the usage of a failure step | research 8.13, `fake-claude-cli.ts:2-102`, `:506-540` |
 
 ## New proposals from the update to `fa1a92378` (after v0.1.187)
 
@@ -157,3 +162,116 @@ The main session gives these proposals their P-numbers. The lines are at
   - P968 of [`acp-core.md`](acp-core.md) is the same proposal, with the
     order of the checks and the test table. It has one number in both
     files.
+  - Note (w2, update to `54a74441f`): the lines of `turn-state.ts` moved
+    by 9. The markup list is at `server/drivers/acp/turn-state.ts:148`,
+    and `endTurn` at `:164-179`. The rule did not change.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". It covers the commits from `fa1a92378` to
+`54a74441f`, the tag v0.1.190 of 2026-12-01. Each line of the reference
+here is at `54a74441f`. The labels are temporary. The main session gives
+the P-numbers. The numbers of the problems follow the order of the table
+in section 5 of `docs/research/changelog.md`.
+
+- **P1198 (plan, step 10, with the ACP core of step 9). The facts that
+  decide a permission and the text of the card are two types.** The full
+  proposal is in [`acp-engine-details.md`](acp-engine-details.md), with the
+  same label. For the contract: `request.opened` carries a `CardText` for
+  the window and a `PolicyFacts` for the decision. `respond_to_request`
+  answers the request that has those facts. The decision of step 10 never
+  reads `CardText`.
+  - **Problem in the reference:** the first commit fed the merged record
+    of tool calls into the tool name of the card, which drives the
+    automatic verdict and saved grants. A second commit took it back the
+    same day (`server/drivers/acp/core.ts:592`, `:601-604`; commits
+    `6e082e4cb`, `a52947e7b`). The release problems: #9 "The approval
+    model changed" (section 6 of `changelog.md`: v0.1.16, v0.1.54,
+    v0.1.109, v0.1.176, v0.1.177) and #6 "A feature added, then removed or
+    reversed" (section 6).
+  - Source: research "Changes up to `54a74441f`", item 1, and 3.6.
+- **P1218 (plan, step 10). The card offers "Allow for this session"
+  only when the driver can keep that grant.** The driver says, for each
+  request, if it can keep a grant for the session: the engine has an
+  `allow_always` option, or the request has an operation key. The window
+  shows the button only then.
+  - **Problem in the reference:** the ACP card always offers the session
+    choice (`core.ts:684`). With no `rawInput` the operation key is null
+    (`server/drivers/permission-command.ts:130-134`). So with no
+    `allow_always` option of the engine, the driver keeps no grant
+    (`core.ts:593`, `:636`). The person chose "for this session", and the
+    next call asks again. Mistral Vibe 3.1.2 sends requests with only an
+    id (`server/drivers/acp/tool-call-details.ts:1-4`). Inferred from the
+    code, not run. No release problem names this exactly. The nearest is
+    #9 "The approval model changed". This is a judgment call.
+  - Source: research "Changes up to `54a74441f`", item 1.
+- **P1207 (plan, step 3, `DriverError`, with P54). A session that
+  another process holds is a typed refusal.** The trait gets
+  `DriverError::SessionHeldElsewhere { holder_is_ours: bool }`. The driver
+  fills it from the error code or the structured field of the engine where
+  the engine gives one. The runtime decides: when the holder is one of our
+  own processes, stop it and resume; else rebuild one time from the chat,
+  as the reference does.
+  - Follows the reference for the rebuild: Codex rebuilds the conversation
+    one time in a new session when another Codex process holds the writer
+    lock of the thread (`server/drivers/codex.ts:1280-1290`;
+    `server/drivers/codex-errors.ts:15-17`, `:164-169`; commit
+    `9a8edf9b2`).
+  - **Problem in the reference:** the driver finds the lock by a regular
+    expression over the error text (`codex-errors.ts:17`), on every route.
+    It never checks if the holder is its own process: "<product> did not
+    stop the other run" (`codex-errors.ts:142-144`). The rebuild drops the
+    tool results of the native session. Whether the holder can be our own
+    warm process is not verified. The release problems: #7 "'Busy' and
+    races between bots" ("a renewable lease with an expiry rather than a
+    flag", v0.1.21; "not whole-bot busy", v0.1.81) and #2 "The same work
+    done or delivered two times, or lost" (v0.1.108, v0.1.150, v0.1.182).
+  - Source: research "Changes up to `54a74441f`", item 4, and 3.3.
+  - The same idea as P1208 in
+    [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md). The main
+    session decides if they merge.
+- **P1203 (plan, step 7 or 8, with P64 and P34). A steer that comes
+  before the engine accepted the prompt of the turn is `Refused`.** The
+  driver answers `Refused`, and the runtime keeps the text in the queue for
+  the next turn. A fake driver test sends a steer before the prompt is
+  accepted and checks that no text is lost.
+  - Follows the reference: pi answers `"refused"` until it accepts the
+    prompt (`server/drivers/pi.ts:442`, `:538`, `:872`; commit
+    `54588180f`). Before, such a steer started a run of its own, pi refused
+    the prompt, and the queued turn was lost. The release problem that the
+    reference fixes: #2 "The same work done or delivered two times, or
+    lost" ("A message sent to a busy bot used to disappear",
+    android-v1.2.0).
+  - Source: research "Changes up to `54a74441f`", item 2, and 3.7.
+  - The same idea as P1202 in
+    [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md). The main
+    session decides if they merge.
+- **P1209 (plan, step 3, `DriverError`, and step 5). A driver error
+  carries its status as a field, and the retry rule reads that field.**
+  The error of a driver has `status: Option<u16>` (HTTP) or `rpc_code:
+  Option<i64>`, filled where the engine gives one. The retry rule of the
+  runtime reads the field. It reads the text only for an engine that gives
+  no status, and a test names that engine.
+  - **Problem in the reference:** `classifyError` finds a status in the
+    text. A number in the message, for example a line number, could count
+    as 400 to 404 or 422 and stop a retry. Commit `09800c87c` now hides
+    such a number when the text also names an explicit status
+    (`server/drivers/retry.ts:63-79`, `:110-117`, `:200-227`). Also, two
+    Codex versions refuse one missing method with two texts, so the code
+    reads the words, not the code: "method not found", or a parse error
+    "unknown variant" (`server/drivers/codex-instructions.ts:123-124`;
+    commit `8f34cdf1a`). The release problem: #4 "Sign-in to an engine,
+    and engine CLIs that change" (for example "failed on Codex 0.160",
+    v0.1.101).
+  - Source: research "Changes up to `54a74441f`", items 4 and 5, and 4.4.
+- **P1224 (note for P63, step 9). A failure step of the fake engine
+  has no usage unless the script gives one.**
+  - **Problem in the reference:** a shared helper of the fake engine gave
+    a made-up usage and a cost of $0.01 to failed calls. Commit
+    `b57f40e4d` fixed the title call. The failed connection check still
+    prints the made-up usage (`server/testing/fake-claude-cli.ts:534`,
+    `:558-561`). A test that adds up cost can then count a failure. The
+    release problem: #13 "Usage and cost numbers corrected" (v0.1.90,
+    v0.1.92, v0.1.170, v0.1.178).
+  - Source: research "Changes up to `54a74441f`", item 7, and section 6.

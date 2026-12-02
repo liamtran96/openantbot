@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/engine-process-lifecycle.md`](../research/features/engine-process-lifecycle.md)
-(batch 4, reference commit `ed8cb7278`). The steps, the pull requests and the
+(batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 for the range
+`fa1a92378..54a74441f`, the tag v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -67,6 +68,12 @@ this file.
   - Changes: a PR of step 9 before the first adapter. When it is decided,
     correct `../comparison.md:85`: only the callers of `stopEngineTree`
     close stdin first.
+  - New fact at `54a74441f` (v0.1.190): the ACP core has a fifth ladder.
+    A driver with `restartOnMcpChange` retires a leaving process with no
+    end-of-input grace and 5 s after SIGTERM, and the next turn of the
+    thread waits for it (`server/drivers/acp/core.ts:387-397`, `:421-423`,
+    `:1058-1064`). Antigravity joined this path in `be32e53f6` because of
+    an MCP bearer fix, not because of its stop. See P1215.
 - **P68 (step 9). A process group on Linux and macOS, a Job Object on
   Windows.**
   - Kind: follows the reference on Linux and macOS. Better on Windows.
@@ -95,6 +102,13 @@ this file.
   - Source: `server/engine-records.ts:1-10`, `:126-163`, `:183-281`,
     `server/procs.ts:423-428`.
   - Changes: a PR of step 9, after the stop function.
+  - New fact at `54a74441f` (v0.1.190): the sweep of the reference missed
+    each recorded leader on macOS on days 1 to 9 of a month, because it
+    compared two text forms of one start time ("Dec  1" and "Dec 1").
+    Commit `81c25e30c` compares the words
+    (`server/engine-records.ts:105-112`). See P1201. The cited lines
+    `:126-163` and `:183-281` are `:124-162` and `:182-280` at
+    `54a74441f`.
 - **P70 (steps 9 and 11). A limit on engine processes.** Choose one:
   - a: an idle-engine cap, as the reference. One list of idle engines, a
     cap from the memory of the computer, the least recently used closes
@@ -114,11 +128,18 @@ this file.
   - Source: `server/drivers/session-idle.ts:15`, `:113-141`,
     `server/process-room.ts:226-233`, `:65-175`.
   - Changes: step 9.
+  - New fact at `54a74441f` (v0.1.190): one bot now runs room turns in
+    several room threads at the same time, within its limit of threads for
+    each bot (`roomTurnBlocked`, `server/index.ts:4150-4153`, commit
+    `8c0b3a33d`). So one bot can hold more engine processes at the same
+    time in the desktop app, where the turn gate is off. The problem of
+    this proposal grows.
 - **P71 (step 9, or the first step with steer). A test that a steer never
   kills the engine.** The process id is still alive, and no error event
   came.
   - Kind: follows the reference.
-  - Source: `server/drivers/codex.test.ts:3729-3820`,
+  - Source: `server/drivers/codex.test.ts:3729-3820` (`:3954-4045` at
+    `54a74441f`),
     `docs/specs/steer-vs-queue.md:62-71`, `docs/specs/steer-sigterm-audit.md`.
   - Changes: the "done when" of the step that adds steer.
 - **P72 (steps 9 and 10). Our side makes the id of each engine request.**
@@ -166,3 +187,70 @@ this file.
   3. the Windows command line limit of 30,000 characters,
   4. a sweep that never finds a process by name
   (`server/drivers/claude.ts:528-563`, `:842-849`, `server/procs.ts:37-57`).
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line of the reference here is at
+`54a74441f`, the tag v0.1.190 (2026-12-01). The lead gives these proposals
+their P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the order
+of its table.
+
+- **P1201 (plan, step 9, `bot-engine`, with P69). A process identity is
+  a typed value.** One function reads the identity of a process: its id
+  and its start time, parsed to a number (the kernel tick on Linux, a time
+  on macOS). The record of the run and the restart sweep both call it, and
+  they compare the values, never two texts. A unit test feeds the parser a
+  fixed `ps` line of macOS with a padded day ("Dec  1").
+  - **Problem in the reference:** the record and the listing read the same
+    `lstart` text in two shapes. The record kept the padding of `ps`, and
+    the listing joined the words with one space. So on macOS, on days 1 to
+    9 of each month, the sweep matched no recorded leader, and the engines
+    of a crashed server stayed alive (`server/engine-records.ts:73-80`,
+    `:105-112`, fixed in `81c25e30c`, v0.1.190). The effect is inferred
+    from the code and the commit text. The release problem: 8, "State lost
+    at a restart or a crash" (processes left behind; v0.1.165, v0.1.180,
+    and this fix in v0.1.190), with the theme of 3 on macOS.
+  - Source: research section "Changes up to `54a74441f`", item 1, and
+    section 3.10.
+- **P1215 (plan, step 9, `bot-engine`, with P67 and P596). A process
+  that leaves a session is retired, and the next turn waits for it.**
+  Follows the reference in its behaviour. When a thread gives up its
+  process, the stop runs in the background, and the process stays in a
+  list of that thread until the tree is gone. The next turn of the thread
+  first waits for that stop. If the stop is not confirmed, the turn fails
+  with a typed refusal, and no second process opens the same native
+  session (`server/drivers/acp/core.ts:387-397`, `:1058-1064`). The times
+  come from the one stop ladder of P67. A separate capability flag says
+  that the engine keeps its first MCP set on a resume, and only that flag
+  decides a restart.
+  - The reference ties both to one flag: `restartOnMcpChange` decides the
+    restart and also the stop ladder (`acp/core.ts:421-423`). When
+    `be32e53f6` fixed an MCP bearer of Antigravity, its stop changed too,
+    from 5 s of end-of-input grace to none.
+  - A judgment call: no release problem names it. The wait itself answers
+    2 ("The same work done or delivered two times, or lost"): two
+    processes that share one native session.
+  - Source: research section "Changes up to `54a74441f`", item 2, and
+    sections 3.4 and 3.7.
+  - The same idea as P1214 in
+    [`acp-engine-details.md`](acp-engine-details.md) and P1216 in
+    [`acp-core.md`](acp-core.md). The main session decides if they
+    merge.
+- **P1211 (plan, steps 11 and 13, `bot-core`). One list of running
+  turns for each bot.** The runtime keeps one list of the running turns of
+  a bot, of each kind: a direct thread, a routine run, a room thread. "Stop
+  every turn of this bot" reads that list, so each stop path stops each
+  kind.
+  - **Problem in the reference:** the running turns of a bot are in
+    separate places, and each stop path walks them itself: the direct
+    threads, the routine run and the room turns
+    (`server/routes/bot-lifecycle.ts:31-58`, `server/index.ts:8599`). When
+    room turns became parallel, two stop paths had to change from one room
+    turn to all of them (`groupTurnsForBot`, `server/index.ts:4422`, commit
+    `8c0b3a33d`, v0.1.190). A path that a change misses leaves a turn
+    running. The release problem: 7, "Busy" and races between bots
+    (v0.1.81, v0.1.180, and this change in v0.1.190).
+  - Source: research section "Changes up to `54a74441f`", item 3, and
+    section 3.11.

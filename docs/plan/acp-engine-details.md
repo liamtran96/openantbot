@@ -3,8 +3,8 @@
 The proposals from the research file
 [`../research/features/acp-engine-details.md`](../research/features/acp-engine-details.md)
 (batch 11, reference commit `42f86aefd`; updated on 2026-11-29 to commit
-`238f2c67e`, the version commit of v0.1.187, and on 2026-11-30 to commit
-`fa1a92378`). The steps, the pull requests and the
+`238f2c67e`, the version commit of v0.1.187, on 2026-11-30 to commit
+`fa1a92378`, and on 2026-12-02 to commit `54a74441f`, the tag v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -12,8 +12,8 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 the reference project. A short path such as `core.ts` is in
 `server/drivers/acp/`.
 
-- **Steps:** 4 and 9. Also step 6 (P617), step 10 (P616) and later steps
-  (P614, P624).
+- **Steps:** 4 and 9. Also step 6 (P617), step 10 (P616, P1198, P1200
+  (w2)), step 12 (P1205) and later steps (P614, P624).
 - **State:** all open. Decide P609 first. The other proposals of this file
   add flags, data or hooks to its record.
 - **The main finding:** the reference often chooses engine behaviour by the
@@ -59,6 +59,11 @@ the reference project. A short path such as `core.ts` is in
     can get a fourth value. A Rust struct with enums cannot.
   - Rule conflict: none if we follow this record. The name checks of P622
     are the parts of the reference that break `AGENTS.md`.
+  - Note (w2, update to `54a74441f`): Antigravity now sets
+    `restartOnMcpChange` (`server/drivers/antigravity.ts:204`), and Mistral
+    Vibe sets `modelVariants` (`mistral-vibe.ts:188`). In the reference the
+    flag `restartOnMcpChange` also chooses how a leaving process stops
+    (`core.ts:422`). P1214 splits the two meanings.
   - Options:
     - a. A Rust struct with an enum for each flag that has more than two
       values, and a trait object for each hook.
@@ -80,6 +85,8 @@ the reference project. A short path such as `core.ts` is in
     `5f245f96d`). That was work done two times.
   - A port of the schema credits T3 Code (MIT) in `NOTICE`
     (`server/model-manifest/schema.ts:1-3`).
+  - Note (w2, update to `54a74441f`): the order of the context window is
+    now at `server/context-budget.ts:8-14`. The order did not change.
 - **P611 (plan, steps 4 and 9, `bot-engine`). The live model list of an
   instance keeps the last good list and says why it can be old. It reads a
   sign-out only from the classifier of the driver.** Follows the reference
@@ -135,6 +142,11 @@ the reference project. A short path such as `core.ts` is in
       engine, `grok.ts:464-484`)
     - a command-line argument, so a new process (Cline,
       `cline.ts:117-119`).
+  - Note (w2, update to `54a74441f`): Mistral Vibe became the tenth engine
+    with variants (`mistral-vibe.ts:188`, commit `872c5e3ab`). Its
+    discovery reads no variants, so the list comes only from a turn
+    (`mistral-vibe.ts:14-17`). P1220 adds this case. The 400 at save is
+    now at `server/index.ts:2576`.
 - **P614 (new facts for P470 and P500, later step). A driver returns the
   scope of a usage limit as a typed value. The driver also says if a stop
   is a sign-out or a lack of credit.** Follows the reference for the scope
@@ -192,6 +204,9 @@ the reference project. A short path such as `core.ts` is in
   - Better: P19 puts every key in the keychain. This adds the provider keys
     of an engine to that rule. A test shows that no saved key is in a
     settings file.
+  - Note (w2, update to `54a74441f`): the two lines that write an empty
+    value are now `server/routes/config.ts:626` (DeepSeek) and `:631`
+    (OpenCode). The fact did not change.
 - **P618 (new facts for P103, step 9). New facts on writes into the engine
   config of the person.**
   - **Problem in the reference:** the OpenCode local-model inject reads the
@@ -254,6 +269,9 @@ the reference project. A short path such as `core.ts` is in
     The UI gives the Codex texts to an unknown driver
     (`src/components/DeviceSignIn.tsx:42`). That gives a wrong text, not a
     failure.
+  - Note (w2, update to `54a74441f`): the key row of an instance is now at
+    `src/components/keys/key-catalog.ts:296-303`, and the keys of an
+    instance at `server/config.ts:1072-1096`. Both still choose by a name.
 - **P623 (new facts for P503, step 9). A driver maps the words of a failed
   login to a typed outcome.**
   - **Problem in the reference:** the device controller has outcome codes,
@@ -271,6 +289,9 @@ the reference project. A short path such as `core.ts` is in
   - Judgment call: one place for this policy. The reference has two files
     with two methods: a block before the command for Pi, and a hint after
     the command for Claude Code (`server/shell-timeout-hint.ts:3-22`).
+  - Note (w2, update to `54a74441f`): the Pi lines moved. The default and
+    the maximum are at `server/drivers/pi-mcp-extension.ts:100-101`, and
+    the block at `:629-642`. The values did not change.
 - **P625 (new facts for P508, step 9). A key that the person puts in the
   environment of a custom instance reaches that engine.**
   - Judgment call: the reference deletes every listed provider key that is
@@ -370,6 +391,11 @@ level is data of the adapter record of P609.
   - P962 of [`engines-and-accounts.md`](engines-and-accounts.md) is the
     same proposal, for files outside the data folder. It has one number
     in both files.
+  - Note (w2, update to `54a74441f`): still needed. `kimi.ts`, `grok.ts`,
+    `droid.ts`, `hermes.ts` and `opencode-go.ts` have no diff in the range.
+    The new local host Rapid-MLX adds one more key that these files can
+    hold (`server/drivers/local-inject.ts:26`, `:133-141`). P1206 is
+    about that key.
 - **P963 (new facts for P611, steps 4 and 9). "Unconfirmed" is a field of
   the model list that the adapter returns, not a mark on the object.
   After a partial read, keep the models of a provider whose login is on
@@ -403,3 +429,170 @@ level is data of the adapter record of P609.
   - P963 of [`engines-and-accounts.md`](engines-and-accounts.md) is the
     same proposal, seen from the startup cache. It has one number in both
     files.
+  - Note (w2, update to `54a74441f`): still needed. `opencode-go.ts` and
+    `server/startup-model-catalog.ts` have no diff in the range. The new
+    object of `mergeLocalInject` is now at
+    `server/drivers/local-inject.ts:448` (the test return at `:446`).
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". It covers the commits from `fa1a92378` to
+`54a74441f`, the tag v0.1.190 of 2026-12-01. Each line of the reference
+here is at `54a74441f`. The VD labels are temporary. The main
+session gives the P-numbers. The numbers of the problems follow the order
+of the table in section 5 of `docs/research/changelog.md`.
+
+- **P1198 (plan, step 10, with the ACP core of step 9). The facts that
+  decide a permission and the text of the card are two types.** The ACP
+  core of step 9 keeps one record of tool calls for each turn. It is a
+  pure fold over `tool_call` and `tool_call_update`: a field that an
+  update leaves out or sends as null keeps its value, and a new
+  `tool_call` with the same id starts again. When a request comes, the
+  core makes two values one time:
+  - `PolicyFacts`: the tool, the command, the paths and the sandbox flag,
+    from the request alone. The decision function of step 10 takes only
+    this type.
+  - `CardText`: the summary and the reason, from the record with the
+    request on top.
+
+  An adapter cannot merge the record into `PolicyFacts`. The compiler
+  refuses it, because the decision function does not take `CardText`.
+  - Follows the reference for the card: the summary comes from the record
+    and the tool from the request (`server/drivers/acp/core.ts:592`,
+    `:601-604`; `server/drivers/acp/tool-call-details.ts:11-32`; commits
+    `6e082e4cb`, `a52947e7b`). The vendor facts: Mistral Vibe 3.1.2 sends
+    only the id, and Kimi Code 2.4.1 leaves out `kind` and `rawInput`
+    (`tool-call-details.ts:1-4`).
+  - **Problem in the reference:** the first commit fed the merged record
+    into the tool name, which drives the automatic verdict, saved grants
+    and the decision log. A second commit took it back the same day
+    (`a52947e7b`). The DeepSeek adapter still merges its own record into
+    the request before the core reads it (`core.ts:569`;
+    `deepseek.ts:388-398`). So for DeepSeek the merged `kind: "execute"`
+    and `rawInput` feed the policy, and for the other engines they do not.
+    The release problems: #9 "The approval model changed" (section 6 of
+    `changelog.md`, about ten changes from v0.1.16 to v0.1.177) and #6 "A
+    feature added, then removed or reversed".
+  - Source: research section "Changes up to `54a74441f`", item 3, and
+    3.9.2.
+  - The same proposal is in [`driver-contract.md`](driver-contract.md),
+    with the same label.
+  - The same idea as P1197 in [`acp-core.md`](acp-core.md). The main
+    session decides if they merge.
+- **P1200 (plan, step 10). A request whose command is not known asks
+  the person.** When the request has no `rawInput`, the safety floor runs
+  on the command of the record of P1198. When neither has a command, the
+  request asks the person, also at a level that answers alone.
+  - **Problem in the reference:** `acpAnswersAlone` is true for a request
+    with no `rawInput`, because the list of its commands is empty
+    (`server/drivers/permission-command.ts:58-61`, `:69-74`). On the path
+    that answers alone (`core.ts:587`), a request with only an id passes
+    the safety floor, even when its earlier `tool_call` named a command.
+    That path is the legacy `fullAuto` with no approval mode, and the
+    `allowsAlone` hook of Antigravity. Inferred from the code, not run.
+    The release problem: #5 "A secret or an access right in the wrong
+    place", near "data_sql read-only gate bypasses closed" (v0.1.128). The
+    reach in the reference is small, so this is also a judgment call.
+  - Source: research section "Changes up to `54a74441f`", item 3.
+  - The same idea as P1199 in [`acp-core.md`](acp-core.md). The main
+    session decides if they merge.
+- **P1214 (plan, step 9, a flag of the record of P609). The flag that
+  says "a resumed session cannot change its MCP servers" is apart from the
+  way a process stops.** The adapter record gets
+  `resume_keeps_mcp_set: bool`. With it, the core starts a new process
+  when the MCP set of a session changes. How a leaving process stops is a
+  separate value of the record. With P599 (a stable bearer for each
+  thread), such an engine starts again only when the grants change.
+  - Follows the reference for the restart: Antigravity now restarts when
+    its MCP bearer changes, because "session/resume in a live process keeps
+    the MCP registrations it opened first"
+    (`server/drivers/antigravity.ts:202-204`; `core.ts:945`, `:953-970`;
+    commit `be32e53f6`).
+  - **Problem in the reference:** the one flag `restartOnMcpChange` also
+    chooses `retireChild` for a leaving process (`core.ts:422`). So a flag
+    about MCP sets changes how a process stops. Also, Antigravity is a cold
+    start of about 1 GB (`antigravity.ts:205`). A bearer that changes each
+    turn gives a cold start each turn. Inferred, not run. The release
+    problems: #4 "Sign-in to an engine, and engine CLIs that change" (the
+    HTTP 401 of an old bearer; v0.1.14, v0.1.54, v0.1.177) and #12 "Memory
+    and the number of processes" (v0.1.110, v0.1.118, v0.1.180).
+  - Source: research section "Changes up to `54a74441f`", item 2, and the
+    flag table of 3.1.
+  - The same idea as P1215 in
+    [`engine-process-lifecycle.md`](engine-process-lifecycle.md) and
+    P1216 in [`acp-core.md`](acp-core.md). The main session decides if
+    they merge.
+- **P1220 (plan, step 4 and step 9, with P613). The reasoning option is
+  read from the session for each engine. Discovery of variants is a
+  separate capability.** The core looks for the reasoning option in the
+  config options of each session, for every adapter
+  (`config-options.ts:41-44` has the four ids). The flag
+  `discovery_lists_variants` says only if discovery can give the list
+  before the first turn.
+  - Follows the reference for the channel: the variant goes as
+    `session/set_config_option` (`mistral-vibe.test.ts:141-181`).
+  - Judgment call. In the reference one flag, `modelVariants`, means "the
+    engine has variants" and also turns on the row. So when vibe-acp 3.1.2
+    added a `thinking` option, the picker showed no row until a driver
+    change (`mistral-vibe.ts:14-17`, `:188`; commit `872c5e3ab`). The
+    release problem: #4 "Sign-in to an engine, and engine CLIs that
+    change". The fix of the reference is a flag, as our rule asks, so we
+    can keep the reference.
+  - Source: research section "Changes up to `54a74441f`", item 1, and 3.5.
+- **P1206 (plan, step 9, with P103 and P962). A local model host gets
+  its key only after it proves who it is, at discovery and at turn
+  time.** A local host is a typed record with its address, its platforms
+  and a check that runs with no key. The adapter gets the key of a host
+  only from a check of the same start or turn.
+  - Follows the reference for discovery: the first request to Rapid-MLX
+    has no key. Only after a 401, and only with `RAPID_MLX_API_KEY` set,
+    it checks the shape of `/health` and then asks with the key. A
+    platform other than macOS never asks port 8000
+    (`server/drivers/local-inject.ts:241-261`, `:391-392`; commits
+    `165c591ab`, `bc215cdec`).
+  - **Problem in the reference:** the check runs only in discovery, for
+    one host. At turn time `hostApiKey` gives `RAPID_MLX_API_KEY` to the
+    adapters with no check (`local-inject.ts:133-141`). The other hosts
+    send their key on the first discovery request to any program on their
+    port (`:247`). Inferred from the code, not run. The first commit
+    (`04520d622`) sent the key to any program on port 8000, and a fix came
+    two commits later. The release problem: #5 "A secret or an access
+    right in the wrong place" (v0.1.19, v0.1.92, v0.1.101).
+  - Source: research section "Changes up to `54a74441f`", item 4, and 4.4.
+- **P1205 (plan, step 9 and step 12). Each MCP call of an engine maps to
+  a server and a tool by the names that the driver gave the engine.** The
+  driver keeps the map from the name that it gave each server to the
+  server of our own. It turns each tool event into `ToolRef { server, tool
+  }` one time. One function decides if the images of a call go to the chat
+  or stay with the model. The fake ACP CLI of step 9 has a test that runs
+  this rule through the core.
+  - Follows the reference for the rule: the screenshots of the app's own
+    `computer` and `browser` servers, mounted in this turn, stay out of
+    the chat (`server/mcp-tool-images.ts:41-61`; `core.ts:767`, `:1023`;
+    commits `7c2ed6857`, `02451863a`).
+  - **Problem in the reference:** the ACP core finds such a call by the
+    title `mcp__<server>__<tool>`, with the name that the core sent. ACP
+    does not fix a format for a title. Copilot gets `browser` and
+    `computer` under new names (`copilot.ts:229-243`, `:257`). So for
+    Copilot the check probably does not match, and a picture of the
+    person's screen still reaches the chat. Inferred, not run. No test runs
+    the rule through the core. The release problem: #5 "A secret or an
+    access right in the wrong place" ("Web pages no longer get owner
+    access", v0.1.113; "each bot reaches only its own AI account's
+    sign-in", v0.1.181).
+  - Source: research section "Changes up to `54a74441f`", item 5, and
+    3.9.6.
+  - The same idea as P1204 in [`acp-core.md`](acp-core.md). The main
+    session decides if they merge.
+- **P1225 (new facts for P61, step 9). Two more keys show that a deny
+  list needs an update for each new key.** The core of the reference
+  deletes each key of its lists that the adapter does not name. The range
+  added `OMB_BOAT_SIGN_IN` and `OMB_CARTESIA_API_KEY` to the workspace list
+  (`server/credential-env.ts:22`, `:27`; commits `2576853d6`,
+  `2bfb07681`). A new key that nobody adds to the list reaches each engine
+  process. P61 (an allow list) closes this. No new rule: this adds
+  evidence to P61. The release problem: #5 ("Cloud secrets over a pipe,
+  not the environment", v0.1.92; secrets "no longer visible to a Codex
+  bot's shell commands", v0.1.101).
+  - Source: research section "Changes up to `54a74441f`", item 6, and 3.6.

@@ -15,7 +15,11 @@ The rows are in [`../reference-features.md`](../reference-features.md):
 port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 (the ACP driver) and step 4 (the registry and its model lists).
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the changes of the section
+    "Changes up to `54a74441f` (v0.1.190)" and each statement that a change
+    corrects. Its item 7 gives the lines at `54a74441f` of the cited lines
+    that the range moved. The other line numbers stay at their commit.
   - `fa1a92378` (2026-11-30): the changes of the section "Changes up to
     `fa1a92378` (after v0.1.187)" and each statement that a change
     corrects. v0.1.188 has no tag and no release.
@@ -123,7 +127,9 @@ port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
    fails the turn if not (`server/drivers/acp/session-model-controls.ts:93-120`).
 5. Reasoning has two shapes. Two engines have a fixed list of effort
    levels (Cline and the steering engine). Nine engines have variants that
-   the engine reports for each model (`modelVariants: true`). A saved
+   the engine reports for each model (`modelVariants: true`). At `54a74441f`
+   ten engines have them: Mistral Vibe is the new one
+   (`server/drivers/acp/mistral-vibe.ts:188`) (changed in v0.1.190). A saved
    choice has an effort or a variant, never both
    (`server/config.ts:252-258`; `server/member-turn.ts:4-14`).
 6. Each engine checks its sign-in in its own way: a file read, a CLI
@@ -353,6 +359,220 @@ These commits of the range change no statement of this file:
    mode (`grok.ts:247`, `:251`). Only its staged write sets 0600
    (`grok.ts:408`).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the range `fa1a92378..54a74441f`. The commit
+`54a74441f` is the tag v0.1.190, of 2026-12-01. This file was read at
+`fa1a92378` before, so no commit between that read and this section is
+missing. Each line number in this section is at `54a74441f`. Each commit
+of the range is in v0.1.190. The numbers of the problems follow the order
+of the table in section 5 of [`changelog.md`](../changelog.md): #1 is "A
+turn or a wait that does not end", and #17 is "The updater loops, sticks or
+breaks the window".
+
+These adapter files have no diff in the range: `kimi.ts`, `grok.ts`,
+`grok-sign-in.ts`, `opencode-go.ts`, `opencode-probe.ts`, `droid.ts`,
+`hermes.ts`, `qwen.ts`, `deepseek.ts`, `cline.ts`, `copilot.ts`,
+`custom.ts`, `session-model-controls.ts`, `session-modes.ts`,
+`model-catalog.ts`, `custom-model-catalog.ts`, `config-options.ts` and
+`quiet-status.ts`. Also `server/startup-model-catalog.ts` and
+`server/model-manifest/` have no diff. So the facts of the sections "Changes
+up to `fa1a92378`" and "Changes up to `238f2c67e`" about these files still
+hold. `server/drivers/acp/core.ts` changed in place: each net change
+replaces lines one for one, so a line of `core.ts` that was right at
+`fa1a92378` is right at `54a74441f`.
+
+1. **Mistral Vibe offers its reasoning levels as variants.** vibe-acp
+   3.1.2 gives its reasoning as the session option `thinking` (`off`,
+   `low`, `high`, `xhigh`, `max`). Before, the adapter dropped that option,
+   so the picker had no reasoning row for Mistral Vibe. Now the adapter
+   sets `modelVariants: true`. Discovery still reads no variants, so the
+   list comes only from a turn.
+   - Commit: `872c5e3ab`.
+   - Lines: `server/drivers/acp/mistral-vibe.ts:14-17` (the vendor fact in
+     the header), `:187-188`; test `mistral-vibe.test.ts:141-181`.
+   - Sections it changes: 1 (point 5, now ten engines), 3.1 (the flag
+     table, row `modelVariants`), 3.5 (a new item for Mistral Vibe). The
+     lines of `mistral-vibe.ts` in the section "Changes up to `fa1a92378`"
+     moved by 3 (item 7).
+   - Problems: it fixes one case of #4 (sign-in to an engine, and engine
+     CLIs that change): a CLI release added an option that the adapter did
+     not read. The fix is a capability flag, as row "Engine CLIs change" of
+     section 7 of `changelog.md` asks.
+2. **Antigravity starts a new process when its MCP bearer changes.** The
+   adapter now sets `restartOnMcpChange: true`. The vendor fact in the
+   comment: "session/resume in a live process keeps the MCP registrations
+   it opened first, so a rotated app bearer is still sent (HTTP 401)
+   alongside the new one until the process is replaced".
+   - Commit: `be32e53f6`.
+   - Lines: `server/drivers/antigravity.ts:202-204`. The core uses a pooled
+     session again only when its session key is the same
+     (`core.ts:945`, `:953-954`). The session key holds the MCP servers with
+     their bearer. Else the core closes the old session with `"contract"`
+     and starts a new process (`:959-970`). The same flag also stops a
+     leaving process with `retireChild`, not with a plain tree stop
+     (`core.ts:422`).
+   - Sections it changes: 3.1 (the flag table, row `restartOnMcpChange`).
+   - Problems: it fixes one case of #4 and of #5 (a secret or an access
+     right in the wrong place): an old bearer stayed in a live engine
+     process. It can add to #12 (memory and the number of processes):
+     Antigravity is a cold start of about 1 GB (`antigravity.ts:205`). A
+     bearer that changes each turn now gives a new process each turn.
+     Inferred, not run.
+3. **The permission card takes its text from the earlier tool-call
+   updates of the same turn.** ACP lets a `session/request_permission`
+   carry only the id of the call. The vendor facts in the comment: "Mistral
+   Vibe 3.1.2 sends the toolCallId alone; Kimi Code 2.4.1 drops kind and
+   rawInput" (`server/drivers/acp/tool-call-details.ts:1-4`). So the card
+   read "tool" with no command. Net result of the two commits:
+   1. Each turn has a new `ToolCallDetails` (`core.ts:1023`). It keeps
+      `title`, `kind`, `rawInput`, `locations` and `content` for each
+      `toolCallId`, at most 256 calls (`tool-call-details.ts:5-6`, `:15-23`).
+   2. A `tool_call` starts the record of its id again. A
+      `tool_call_update` changes only the fields that it sends with a value
+      (`core.ts:753`, `:771`; `tool-call-details.ts:14-20`).
+   3. Only the summary of the card and its `Reason:` line read the merged
+      record (`core.ts:592`, `:603-604`). A question keeps its own text
+      (`:592`).
+   4. The tool name, the MCP title, the shell grant, the sandbox flag and
+      the session key read the request alone (`core.ts:593`, `:600-602`,
+      `:677-680`). The tool name does not read the record, because it
+      drives the automatic verdict, saved grants and the decision log
+      (commit text of `a52947e7b`).
+   - Commits: `6e082e4cb`, `a52947e7b`.
+   - Sections it changes: 3.9.2 (DeepSeek, "Permission cards"). DeepSeek's
+     own merge runs before the core reads the request (`core.ts:569`), so
+     its merged fields still feed the policy (`deepseek.ts:388-398`).
+   - Problems: it fixes, in part, #4 (a CLI that sends a minimal request).
+     Open risk, from the code,
+     not run: on the path that answers alone, a request with no `rawInput`
+     passes the safety floor, because `acpAnswersAlone` is true for an empty
+     list (`core.ts:587`; `server/drivers/permission-command.ts:58-61`,
+     `:69-74`). That path is the legacy `fullAuto` with no approval mode,
+     and the `allowsAlone` hook of Antigravity. The card also offers "Allow
+     for this session" (`core.ts:684`), but with no `rawInput` and no
+     `allow_always` option the driver keeps no grant (`core.ts:593`, `:636`;
+     `permission-command.ts:130-134`).
+4. **Rapid-MLX is a sixth local model host, on a Mac only.** Discovery
+   asks `http://127.0.0.1:8000/v1` only when the platform is `darwin`.
+   Its first request has no key. Only after a 401, and only when
+   `RAPID_MLX_API_KEY` is set, it checks the shape of the `/health` answer
+   and asks again with the key. It lists only records with
+   `owned_by: "rapid-mlx"` and the capability `text`.
+   - Commits: `04520d622`, `e69543a17`, `165c591ab`, `bc215cdec`.
+   - Lines: `server/drivers/local-inject.ts:26`, `:216-221`, `:240-261`,
+     `:391-392`.
+   - Sections it changes: 4.4 (files that hold the key of a local host).
+     The adapters that write such a file can now get the Rapid-MLX key too:
+     `hostApiKey` returns `RAPID_MLX_API_KEY` (`local-inject.ts:133-141`).
+     The line of `mergeLocalInject` in the section "Changes up to
+     `fa1a92378`" moved (item 7).
+   - Problems: #5. The first commit sent the key to any program on port
+     8000. `165c591ab` fixed that for discovery. Open risk, from the code,
+     not run: at turn time an adapter takes the key from `hostApiKey` with
+     no `/health` check. The other hosts still send their key on the first
+     discovery request (`local-inject.ts:247`).
+5. **The app's own screenshots stay out of the chat.** Before, each image
+   of an MCP tool result went to the last reply of the turn. Now the core
+   drops the images of a call to the app's own `computer` or `browser`
+   server, or to `agents` with the tool `shared_computer`, when the app
+   mounted that server in this turn. The engine still gets the image.
+   - Commits: `7c2ed6857`, `02451863a`.
+   - Lines: `server/mcp-tool-images.ts:41-61`; `core.ts:767`, `:1023`;
+     `server/drivers/acp/turn-state.ts:47`, `:49`, `:98`;
+     `server/drivers/acp/tool-items.ts:26`.
+   - Sections it changes: 3.9.6 (Copilot). The ACP core finds such a call
+     by a title `mcp__<server>__<tool>`, with the server name that the core
+     sent. Copilot gets `browser` and `computer` under new names
+     (`copilot.ts:229-243`, `:257`). Inferred, not run: for Copilot the
+     check does not match, and the screenshots still reach the chat. ACP
+     does not fix a format for a title, so other engines can miss the check
+     too. No test runs the rule through the core.
+   - Problems: #5, in part: a picture of the person's screen reached the
+     chat, where other people can see it.
+6. **Two more keys are deleted from each engine process.** The workspace
+   list of keys now has `OMB_BOAT_SIGN_IN` and `OMB_CARTESIA_API_KEY`. The
+   core deletes each key of that list that the adapter does not name in
+   `credentialEnv` (`core.ts:338-343`).
+   - Commits: `2576853d6`, `2bfb07681`.
+   - Lines: `server/credential-env.ts:22`, `:27`. `OPENCODE_PROVIDER_ENV`
+     is now `:102-113`.
+   - Sections it changes: 3.6 (item 2).
+   - Problems: #5. It shows again that a deny list needs an update for each
+     new key (P61).
+7. **Lines that moved.** The range moved these cited lines. The facts that
+   they support do not change. The left column is the line that this file
+   cites, at the commit of its section.
+
+   | File | Cited | At `54a74441f` | Where this file cites it |
+   |---|---|---|---|
+   | `server/drivers/acp/mistral-vibe.ts` | `:202-221`, `:206-221`, `:207`, `:208`, `:218-219`; 227 lines | `:205-224`, `:209-224`, `:210`, `:211`, `:221-222`; 230 lines | "Changes up to `fa1a92378`", 2.4 |
+   | `server/drivers/local-inject.ts` | `:414-418`; read range 409-443 | `:444-448` (the test return at `:446`, the new object at `:448`); 438-473 | "Changes up to `fa1a92378`" (the partial OpenCode list, item 5), 2.4 |
+   | `server/drivers/pi-mcp-extension.ts` | `:85`, `:90-91`, `:107`, `:607-615` | `:93`, `:100-101`, `:119`, `:629-642` (the default at `:638`, the block at `:639-641`); 799 lines | 3.9.9, 4.2, 7, 8.1 (P624), "Changes up to `238f2c67e`" |
+   | `server/context-budget.ts` | `:7-13` | `:8-14` | 1 (point 12), 2.2, 3.10, 4.2, 8.1 (P610) |
+   | `server/host/limit-takeover.ts` | `:205`, `:281` | `:209` (`withOfferedReasoning`), `:280` (`holdScope`) | 3.7.2, "Changes up to `238f2c67e`" |
+   | `server/config.ts` | `:237-250`, `:252-258`, `:738-739`, `:820-822`, `:820-864`, `:1106-1131`, `:1128-1131` | `:221-234`, `:236-242`, `:702-703`, `:786-788`, `:786-830`, `:1072-1096`, `:1092-1095` | 1, 3.5, 3.6, 3.12, 4.1, 4.2, 4.3, 8.1 |
+   | `server/contracts.ts` | `:543-564` | `:544-565` | 1, 4.1 |
+   | `server/credential-env.ts` | `:100-112` | `:102-113` | 3.6, 9.1 |
+   | `server/routes/config.ts` | `:596`, `:601` | `:626` (DeepSeek), `:631` (OpenCode) | 3.6, 8.1 (P617) |
+   | `server/routes/tasks.ts` | `:375-380` | `:383-388` | 3.5 |
+   | `server/system-prompt.ts` | `:296-300`, `:299-303` | `:305-309` | 3.9.9 |
+   | `server/index.ts` | `:2562-2576` | the refusal is at `:2576`. The other lines of `index.ts` were not mapped | 3.5, 8.1 (P613) |
+   | `src/components/ModelPicker.tsx` | `:43`, `:50-53`, `:72-74`, `:135-136`, `:338`, `:345-348`, `:454-478`, `:789-799`, `:825-836`, `:995-1014`; 1017 lines | `:41`, `:48-51`, `:67-69`, `:129-130`, `:327`, `:334-337`, `:438-462`, `:756-766`, `:792-803`, `:951-970`; 972 lines | 3.5, 5.2, 8.1 (P613) |
+   | `src/lib/engine-rail.ts` | `:17-22` | `:23-28` | 5.2 |
+   | `src/components/keys/key-catalog.ts` | `:29-71`, `:86-220`, `:118-127`, `:120-122`, `:123-126`, `:289-296`; 296 lines | `:30-72`, `:87-227`, `:119-128`, `:121-123`, `:124-127`, `:296-303`; 303 lines | 2.1, 3.9.2, 3.12, 5.3, 8.1 (P622) |
+   | `src/locales/en.json` | `:1749`, `:3426`, `:3444-3447`, `:3641-3642`, `:3881`, `:4204` | `:1798`, `:3497`, `:3515-3518`, `:3713-3714`, `:3948`, `:4272` | 5.1, 5.2, 5.3, 5.4 |
+
+   The states of the picker in 5.2 are at `en.json:3486-3487`, `:3670`,
+   `:3674`, `:3677` and `:3679`. Most of the cited lines of `en.json`,
+   `config.ts` and `ModelPicker.tsx` were already wrong at `fa1a92378`,
+   because the sections cite them at `42f86aefd`.
+
+**A model pick in a conversation.** Commit `26032f807` removed the control
+"Apply model changes to". Each pick in a conversation now changes only that
+conversation, for the owner too (`ModelPicker.tsx:453`). The bot keeps the
+last pick of its owner as `newThreadModel`, and a new conversation starts
+on it (`server/routes/tasks.ts:221-222`; the commit text). Item 5 of
+section 3.5 stays true: the route saves the choice of one conversation. The
+problem: #6. The scope control was styled three times in the range
+(`23469da11`, `6e7c59a5e`, `23c39f0ed`), then removed.
+
+These commits of the range change no statement of this file:
+
+- Tests only: `9500ff2e8` (the card tests stop each fake ACP process),
+  `702161edc` (a fixed clock for the Antigravity start line), `24797ab15`,
+  `b57f40e4d`. Problem #10 (tests that fail by chance).
+- Added and reverted in the range, so not recorded: `63292208c`,
+  `a7adf58a4`, `982dc636c`, `da551afba` and `d863a4b5e`, taken back by
+  `5e834000d` ("Revert #7853 from the train"). They named the tools that a
+  session leaves out to fit the Antigravity CLI. See
+  [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) (P598).
+  Problems #6 and #11 (the size of the tool list).
+- Tool lists of the Gemini engines: `3fa9bc914`, `dcb1fdc11`, `6d28d7a72`,
+  `8ad9b18ed`. Our own MCP over HTTP: `abc3a6176`, `19f7c6d43`,
+  `af71d3169`. The legacy SSE address of a remote MCP server: `eb5eabc5f`.
+- The Pi MCP extension as a full MCP Apps client: `e5843ea27`,
+  `ec39f5a5f`. They moved the Pi lines of item 7 and change no Pi fact of
+  section 3.9.9.
+- The chat engine: `05f3a389a` (the replay keeps a stable start for the
+  prompt cache). It moved `context-budget.ts` by one line.
+- The order of the backup engines: `8db3a211b`. See
+  [`recovery-and-pausing.md`](recovery-and-pausing.md).
+- Codex: `512d24d38`, `8f34cdf1a`, `9a8edf9b2`, `19250eabb`, `c5be420bb`,
+  `7fb0a141b`. See [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md).
+- Claude endpoints: `d5d7a454f`, `f8bc11d08`, `028b3bcab`. See
+  [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md).
+- The GLM provider of the chat driver: `1f9de187b`, `c871e6b2d`. It moved
+  `engine-rail.ts`. The documents: `606f16e1c`, `11cdbfc3e`, `a25aea895`
+  (`docs/custom-engines.md`).
+- Engine process records: `81c25e30c`. See
+  [`engine-process-lifecycle.md`](engine-process-lifecycle.md).
+- The window and the locales: `23469da11`, `6e7c59a5e`, `23c39f0ed`,
+  `defe7413a`, `eea031166`, `1630040f7`, `11810af78`, `6ff367809`,
+  `6effbbe0c`, `b0723dafe`, `ffbe1c518`, `bb562342a`, `6638665dc`. They
+  moved the lines of `en.json` and `key-catalog.ts` of item 7.
+  `shared/settings-places.ts:54` (3.9.2) did not move.
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -446,6 +666,38 @@ completely. Its notes are in `.research/acp-engines.md`.
   `server/drivers/local-inject.ts` (409-443), `docs/approval-levels.md`
   (1-120, 380-430, and a search of the rest).
 
+### 2.5 The read of the update to `54a74441f`
+
+Five subagents read the commits of `fa1a92378..54a74441f` for six research
+files. Their notes are in `.research/` of this worktree:
+`acp-permission-and-tools.md`, `tool-screenshots.md`, `codex.md`,
+`local-and-endpoints.md` and `ui-and-locales.md`. Each read the whole diff
+of its commits, except `enterprise/`. The writer of this section checked
+each line of the section "Changes up to `54a74441f`" with
+`git show 54a74441f:<path>`.
+
+- Read completely at `54a74441f`: `server/drivers/acp/tool-call-details.ts`
+  (32), `server/drivers/acp/tool-items.ts` (28),
+  `server/mcp-tool-images.ts` (61).
+- Read in ranges at `54a74441f`: `server/drivers/acp/core.ts` (410-425,
+  493-525, 554-690, 700-800, 885-972, 1015-1025), `mistral-vibe.ts` (1-20,
+  185-226), `server/drivers/antigravity.ts` (195-206), `deepseek.ts`
+  (378-400), `copilot.ts` (225-258), `server/drivers/local-inject.ts`
+  (20-28, 133-142, 214-262, 384-394, 438-450),
+  `server/drivers/pi-mcp-extension.ts` (90-121, 625-645),
+  `server/drivers/permission-command.ts` (55-75, 128-136),
+  `server/credential-env.ts` (18-30, 98-115), `server/context-budget.ts`
+  (1-25), `server/host/limit-takeover.ts` (86-94, 186-232, 278-282),
+  `server/config.ts` (the net diff, and the anchors of item 7),
+  `server/routes/config.ts`, `server/routes/tasks.ts` and
+  `server/system-prompt.ts` (the net diffs), `src/lib/engine-rail.ts`
+  (22-29), `src/components/keys/key-catalog.ts` (119-128, 294-303),
+  `src/components/ModelPicker.tsx` (38-72, 125-132, 320-341, 436-463, and
+  the grep anchors of item 7), `src/locales/en.json` (a search of each
+  quoted text).
+- Net diffs of `fa1a92378..54a74441f`: each file of item 7, and the
+  adapter files that the section names as unchanged (no diff).
+
 ## 3. How it works
 
 ### 3.1 The differences: a matrix of flags and data
@@ -488,7 +740,7 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | `access` | `subscription` (`core.ts:323`) | `custom`: custom, Hermes, Qwen, OMP | `custom.ts:21`, `qwen.ts:211` |
 | `images` | true unless `false`. Native image input only when `true` (`capabilities.ts:13-14`) | true: 8 engines, Cline and Copilot among them | `cline.ts:108`, `copilot.ts:191` |
 | `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` |
-| `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode | `capabilities.ts:16` |
+| `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode. At `54a74441f` also Mistral Vibe (`mistral-vibe.ts:188`) (changed in v0.1.190) | `capabilities.ts:16` |
 | `resolveModelsOnCreate` | read at create | `false`: custom, Mistral Vibe, OMP, Kiro, Copilot, Devin, DeepSeek, Command Code | `core.ts:351`, `:356-363` |
 | `selectModel` (its presence) | the model goes on argv | 12 engines | `session-model-controls.ts:8-16` |
 | `authFailure` | required | `fail`: Antigravity, the steering engine. `fail-request`: Cline. `continue`: the others | `core.ts:1096-1102` |
@@ -496,7 +748,7 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | `skipAuthenticateWhenAuthenticated` | false | Cursor | `core.ts:1086-1103` |
 | `sessionScopedApproval` | false | Antigravity, Kiro, Devin, Hermes | `core.ts:306-308` |
 | `resumeMethod` | `load` | `resume`: Antigravity, DeepSeek | `core.ts:1132` |
-| `restartOnMcpChange` | false | Cline, Copilot, Hermes, Command Code, Cursor, Qwen, DeepSeek | `core.ts:422`, `:954` |
+| `restartOnMcpChange` | false | Cline, Copilot, Hermes, Command Code, Cursor, Qwen, DeepSeek. At `54a74441f` also Antigravity (`server/drivers/antigravity.ts:204`) (changed in v0.1.190) | `core.ts:422`, `:954` |
 | `mcpServersFromLaunch` | false | Copilot | `core.ts:1133`, `:1176` |
 | `shareProcess` | false | Mistral Vibe, OpenCode | `core.ts:939` |
 | `ownMcpOverHttp` | false | true: Cursor, OMP, OpenCode. `advertised`: Antigravity, the steering engine | `core.ts:209` |
@@ -830,6 +1082,15 @@ Engine detail:
   (`opencode-probe.ts:14`, `:111-119`).
 - **Kimi and Qwen:** no reasoning choice (`kimi.ts:539-585`,
   `qwen.ts:208-240`).
+- **Mistral Vibe** (at `54a74441f`, changed in v0.1.190): vibe-acp 3.1.2
+  gives its reasoning as the session option `thinking`, with the values
+  `off`, `low`, `high`, `xhigh` and `max`. A session starts on the level of
+  the chosen model (`mistral-vibe.ts:14-17`). The adapter sets
+  `modelVariants: true` (`:188`). Discovery reads no variants, because a
+  switch to each model "is slow and can time out" (commit `872c5e3ab`). So
+  the list comes only from the event `session.model-variants` of a turn.
+  The choice goes out as `session/set_config_option` with
+  `configId: "thinking"` (`mistral-vibe.test.ts:141-181`).
 - **Pi** (not ACP) maps `none` to `off` and `ultra` to `max`
   (`server/drivers/pi.ts:77-79`).
 
@@ -840,7 +1101,10 @@ Engine detail:
 2. It deletes each key of `PROVIDER_CREDENTIAL_ENV` and
    `WORKSPACE_CREDENTIAL_ENV` that is not in the adapter's `credentialEnv`,
    from any source (`core.ts:338-343`). The reason in the code: "Foreign
-   provider keys would flip billing off the CLI's login".
+   provider keys would flip billing off the CLI's login". At `54a74441f`
+   the workspace list also has `OMB_BOAT_SIGN_IN` and
+   `OMB_CARTESIA_API_KEY`, so the core deletes these two keys too
+   (`server/credential-env.ts:22`, `:27`) (changed in v0.1.190).
 3. The adapter's `transformEnv` runs last (`core.ts:344`).
 4. The server puts saved keys into the environment of an instance by the
    driver name (`server/config.ts:1106-1131`): `DEEPSEEK_API_KEY` only for
@@ -1046,7 +1310,12 @@ that differ by engine:
   (`deepseek.ts:362-373`; `server/cli-version-probe.ts:15-30`).
 - **Permission cards.** `dsh` sends only the call id in the request. The
   adapter builds the card from the tool-call updates that it recorded
-  (`deepseek.ts:380-399`).
+  (`deepseek.ts:380-399`). At `54a74441f` the core does a similar merge for
+  every ACP engine, but only for the text of the card. The DeepSeek merge
+  runs first, so its `kind: "execute"` and `rawInput` still feed the tool,
+  the shell grant and the safety floor (`core.ts:569`, `:585-602`) (changed
+  in v0.1.190). Item 3 of the section "Changes up to `54a74441f`" has the
+  detail.
 - **Minimum Node** is 24.9.0 (`deepseek.ts:342-343`).
 - **The keyless text** says "Settings → AI → Providers" (`deepseek.ts:347`).
   The key rows are under "Other services" (`shared/settings-places.ts:54`).
@@ -1104,6 +1373,14 @@ that differ by engine:
   (`copilot.ts:229-243`).
 - The login phrases were not taken from the real CLI
   (`docs/verification/copilot-engine.md:93-95`).
+- Open risk at `54a74441f`, from the code, not run: the core keeps the
+  screenshots of the app's own `computer` and `browser` servers out of the
+  chat. It finds such a call by the original server name in an
+  `mcp__<server>__<tool>` title (`core.ts:1023`;
+  `server/mcp-tool-images.ts:41-61`). Copilot gets these two servers under
+  other names (`copilot.ts:229-243`). So for Copilot the check probably does
+  not match, and the screenshots still reach the chat. Item 5 of the
+  section "Changes up to `54a74441f`" has the detail (changed in v0.1.190).
 
 #### 3.9.7 Qwen
 
@@ -1850,6 +2127,20 @@ follows the reference says so.
   stored list, and so makes a chosen Pi backup `unknown-model`.
 - Whether leaving Kimi and the steering engine out of the fleet additions
   for an old saved fleet is on purpose (`server/instance-fleets.ts:69-87`).
+- From the update to `54a74441f`, read in the code and not run:
+  - which ACP engines give an MCP call the title `mcp__<server>__<tool>`,
+    and so whether the app's own screenshots stay out of the chat for
+    Copilot and for the other engines (item 5);
+  - that an Antigravity bot whose MCP bearer changes each turn now starts
+    a new process each turn (item 2);
+  - that an adapter sends the Rapid-MLX key at turn time to any program on
+    port 8000 (item 4);
+  - whether a caller still reaches the path that answers alone with a
+    request that has no `rawInput` (item 3);
+  - that the reasoning row of Mistral Vibe shows only after its first turn
+    (item 1, from the commit text);
+  - the lines of `server/index.ts` other than the one in item 7. The range
+    changed `index.ts`, so its other cited lines can be wrong.
 
 ### 9.2 Lines of the done research files that are now wrong
 

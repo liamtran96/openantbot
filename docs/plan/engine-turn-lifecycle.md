@@ -4,7 +4,8 @@ The proposals from the research file
 [`../research/features/engine-turn-lifecycle.md`](../research/features/engine-turn-lifecycle.md)
 (batch 11, reference commit `42f86aefd`, tag v0.1.184; updated on
 2026-11-28 to commit `e1cc6a290`, after the tag v0.1.186, and on
-2026-11-29 to commit `238f2c67e`, the version commit of v0.1.187). The steps, the pull
+2026-11-29 to commit `238f2c67e`, the version commit of v0.1.187, and on
+2026-12-02 to commit `54a74441f`, the tag v0.1.190). The steps, the pull
 requests and the order are in [`README.md`](README.md). The author decides
 each proposal. Then it becomes a decision, a pull request or a choice, and its
 text leaves this file. A path that starts with `crates/`, `docs/plan/`,
@@ -116,6 +117,18 @@ other paths are in the reference project.
     behaviour is gated by capability flags, never by a driver's name. We
     make it a capability flag.
   - Judgment call: no release problem. This is our rule.
+  - **Note at `54a74441f` (v0.1.190): the line "The chat driver keeps no
+    session" is now incomplete.** The chat driver of the reference still
+    reads no cursor, but it keeps in memory what each of its turns sent
+    (tool calls, tool results, the reply). It sends that again after the
+    stored user message, for the same model only
+    (`server/drivers/openai-chat-replay.ts:61-69`, `:78-112`;
+    `server/drivers/openai-chat.ts:437-452`, `:850`; commits `05f3a389a`,
+    `76bc99a4c`). The transcript of such an engine also cuts at fixed
+    points (`server/context-rebuild.ts:180-198`,
+    `server/host/resume-check.ts:41-44`). See P1210 and P1212. The
+    cited openai-chat lines `:479-509` and `:608` are `:437-452` and
+    `:549` at `54a74441f`.
 - **P594 (plan, step 9, `bot-core`). One notice for each rebuilt session,
   on every driver.** The runtime shows one notice when `session.started`
   has `rebuilt`. Then no driver can forget it.
@@ -138,6 +151,11 @@ other paths are in the reference project.
     (`src/locales/en.json:10222`) and an Antigravity session that is broken
     (`server/drivers/antigravity-turn-outcome.ts:174-176`, commit
     `f44b41d31`, after the tag). The rebuilt turn itself still has no notice.
+  - At `54a74441f` (v0.1.190) the problem stays for ACP. Codex now has
+    three notices, chosen in one function: busy, overflow, then the plain
+    one (`server/resume-recovery.ts:48-61`, `server/drivers/codex.ts:1327`,
+    commit `9a8edf9b2`). `codex.ts` no longer imports
+    `rebuiltSessionNotice` (commit `ae5fa1ba7`). See P1208.
 - **P595 (plan, step 9, `bot-engine::acp`). One `SteerStrategy` enum.**
   Follows the reference.
   - The variants are `None`, `Command { name }`, `Request { method }` and
@@ -174,6 +192,13 @@ other paths are in the reference project.
     also closes a process after a turn when a configured MCP server did not
     connect at the start (`server/drivers/claude.ts:1293`, `:1375`, commit
     `3ce9cc7bf`, after the tag v0.1.186). P779 takes this rule.
+  - At `54a74441f` (v0.1.190) Antigravity sets `restartOnMcpChange`,
+    because its live process keeps the MCP bearer that it opened first
+    (`server/drivers/antigravity.ts:202-204`, commit `be32e53f6`). The
+    computer gets a new bearer each turn (`server/index.ts:1676`), so an
+    Antigravity bot with a computer can start a new process each turn, with
+    an expensive cold start (`antigravity.ts:205-206`). Inferred, not run.
+    This supports P599: a bearer that stays the same keeps the process.
 - **P597 (plan, step 9, `bot-engine::acp`). The MCP transport and the byte
   budget come from capability flags and the `initialize` answer, not from
   an agent name.** The behaviour follows the reference.
@@ -198,6 +223,12 @@ other paths are in the reference project.
     of a relayed server (`:3-5`, `:79-84`). The release problem: "The size
     of the tool list of one turn" (v0.1.120, "41 of its 49 tools were being
     skipped", v0.1.182 commit `09a4d73cb`, v0.1.184 commit `b2e662007`).
+  - At `54a74441f` (v0.1.190) the gap stays. The reference added a
+    "[Tools left out]" note and a rule that keeps the coordination tools
+    (#7853, commits `63292208c`, `a7adf58a4`), then reverted all of it in
+    the same release, because its tests failed in CI (`5e834000d`). The
+    Local VM and VPS computer bridges are now sized as relayed servers
+    (`server/drivers/session-tool-budget.ts:24`, commit `3fa9bc914`).
 - **P599 (plan, steps 12 and 13, `bot-core`). One bearer for each thread,
   one record for each turn.** Follows the reference. This is how a warm ACP
   session keeps its MCP servers across turns.
@@ -228,6 +259,14 @@ other paths are in the reference project.
   - The close limit: 5 s, or 15 s on Windows (`:211-221`). A close that the
     driver cannot confirm fails the turn
     (`server/drivers/openai-chat.ts:892-897`).
+  - **Note at `54a74441f` (v0.1.190): the start limits are incomplete.** A
+    configured server that joins in the background and starts through a
+    package runner (`uvx`, `npx` and others) gets 120 s, the time of its
+    start check (`server/mcp-start-time.ts:3-8`,
+    `server/drivers/chat-mcp-tools.ts:826-829`, commit `d92aa550c`). The
+    first request also waits for more servers (P1213). The cited lines
+    `:77-99`, `:593` and `openai-chat.ts:892-897` are `:80-103`, `:599` and
+    `:842-847` at `54a74441f`.
 - **P601 (plan, later, the Claude adapter). A CLI version is `Known` or
   `Unknown`.** Pass a flag only on a `Known` version at or above its floor.
   Give a typed refusal when isolation needs a version that is `Unknown` or
@@ -312,8 +351,8 @@ other paths are in the reference project.
   the handshake, not after the MCP wait.**
   - **Problem in the reference:** the slot stays held while one slow MCP
     server starts (up to 30 s). So it delays every other Codex launch
-    (`server/drivers/codex.ts:549`, `:1351-1363`,
-    `server/drivers/codex-mcp-startup.ts:4-5`). The release problem: "One
+    (`server/drivers/codex.ts:549`, `:1351-1363` (`:1347-1359` at
+    `54a74441f`), `server/drivers/codex-mcp-startup.ts:4-5`). The release problem: "One
     slow or stuck part blocks all the others" (v0.1.114, v0.1.153,
     v0.1.177, v0.1.178).
   - The cost: the cap on launches at the same time no longer covers the MCP
@@ -479,6 +518,13 @@ The main session gives these proposals their P-numbers.
   by design: `config.toml`, `developer_instructions` merged last
   (`server/drivers/codex-instructions.ts:63-77`), and the CLI `-c`
   overrides (`server/drivers/codex-process.ts:94-124`).
+  - At `54a74441f` (v0.1.190) the four cases are the same
+    (`codex-shared-home.ts:152`, `:155-163`). On Windows without Developer
+    Mode the file link of `auth.json` always fails, so each own-login turn
+    runs in the person's own home there. Commit `9a8edf9b2` said so in the
+    chat, and `19250eabb` took that notice out again: only a server log line
+    says it now (`:155-159`). This is a reason for the rule of P504 that a
+    failed link never falls back to the person's home.
 - **P19** and **P40** (`write-only-secrets.md`): the token of a custom
   Claude endpoint is clear text in `config.json`
   (`server/claude-endpoints.ts:2-3`, `:96-100`).
@@ -597,6 +643,12 @@ main session gives these proposals their P-numbers.
     transient. Inferred from the code. The test covers only a signal after
     streamed text (`server/drivers/claude.test.ts:4152`). This is a
     judgment call: no release problem names it.
+  - At `54a74441f` (v0.1.190) the verdict still comes from words. Commit
+    `09800c87c` masks each 400, 401, 402, 403, 404 or 422 in a text that has
+    an explicit HTTP status, so "HTTP 429: retry after 400 seconds" is
+    transient again (`server/drivers/retry.ts:110-118`, `:202`). Before, it
+    was a terminal `invalid_request`. This is one more fix of a rule that
+    reads text. The cited `retry.ts:190-196` is `:199-207` at `54a74441f`.
 - **P862 (plan, step 12, `bot-engine`, the start of our MCP servers). The
   start time of a server is data of its kind.** Follows the reference. The
   `agents` server is required, so it gets at least 20 s to start, or the
@@ -606,3 +658,163 @@ main session gives these proposals their P-numbers.
   `server/drivers/pi-mcp-servers.ts:49`; commits `696a3bfb6`, `87fdf2c5d`).
   The reference had this time for every engine but Pi until those commits.
   One function in our crate gives the time for every driver.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line of the reference here is at
+`54a74441f`, the tag v0.1.190 (2026-12-01). The lead gives these proposals
+their P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the order
+of its table.
+
+- **P1210 (plan, step 5, `bot-engine::chat`, with P593). The chat
+  driver keeps what it sent for each bot and thread, and sends a turn again
+  as it sent it.** Follows the reference in its behaviour. After a turn
+  that ended `ok`, the driver keeps the messages that the turn sent after
+  the user message: tool calls, tool results and the final reply. The next
+  request puts them back after the stored user message, when the model is
+  the same and the stored replies are the same text. Another model gets the
+  reply text only, never the reasoning. A screenshot of an earlier turn
+  becomes a fixed line of text. The memory has a cap (the reference: 256
+  conversations, 64 MiB) and is lost at a restart, which costs one cache
+  miss (`server/drivers/openai-chat-replay.ts:7-21`, `:61-69`, `:74-112`;
+  `server/drivers/openai-chat.ts:436`, `:850`; commits `05f3a389a`,
+  `76bc99a4c`). The key is a type `ConversationKey { bot, thread }`, so no
+  code can key the memory by the thread alone.
+  - **Problem in the reference:** the key was the thread alone until
+    `76bc99a4c` (2026-11-30), and "Thread ids may coincide across bots"
+    (its commit text). So one bot could get, in its request, text that
+    another bot sent. Inferred from the commit text, not tested. The fix is
+    in v0.1.190. The release problem: 5, "A secret or an access right in
+    the wrong place" (v0.1.181: "each bot reaches only its own AI
+    account's sign-in").
+    The whole-turn replay itself answers 13 (the prompt cache).
+  - Source: research section "Changes up to `54a74441f`", item 1.
+- **P1212 (plan, steps 5 and 13, `bot-core`, with P593). The
+  transcript of an engine that sends the history in each request cuts at
+  fixed points.** Follows the reference. The runtime starts the transcript
+  at one of a fixed set of cut points, half the bounds apart, counted from
+  the start of the conversation. Its byte budget is 2 bytes for each token
+  of the context window, at least the default, with no limit on the number
+  of messages (`server/context-rebuild.ts:180-198`, `:242`;
+  `server/host/resume-check.ts:12`, `:41-44`; commit `05f3a389a`). So the
+  start of each request stays the same while the conversation grows, and
+  the prompt cache of the provider keeps working.
+  - The release problem behind it: 13 ("Usage and cost numbers
+    corrected"). The commit text: a local model "read the whole prompt
+    again, minutes per step".
+  - Source: research section "Changes up to `54a74441f`", item 2, and
+    section 3.9 point 2.
+- **P1213 (choice, step 12, `bot-engine::chat`, with P600 and P858).
+  What the first request of a chat turn waits for.** The reference: a
+  local model waits for every MCP server. Another model waits for the
+  required servers and for the servers that the bot listed tools from in
+  its last turn. The others join between rounds. A server that joins later
+  and starts through a package runner gets 120 s, the time of its start
+  check (`server/drivers/openai-chat.ts:557`, `:839`;
+  `server/drivers/chat-mcp-tools.ts:117`, `:803-810`, `:826-829`;
+  `server/mcp-start-time.ts:3-8`; commits `05f3a389a`, `d92aa550c`). The
+  reason: a tool list that changes in a turn makes the model read the
+  whole prompt again.
+  - A risk: one slow server delays the first request of a local model, up
+    to its start limit. The release problem: 16, "One slow or stuck part
+    blocks all the others". Inferred, not run.
+  - Options:
+    - a. Follow the reference.
+    - b. Follow the reference, and give the wait of a local model one limit
+      for all servers together. A server that is late joins between
+      rounds, with a notice.
+  - Source: research section "Changes up to `54a74441f`", item 3, and
+    section 3.7 (Chat API).
+- **P1202 (plan, steps 5 and 9, `bot-engine`, with P602). A steer is
+  refused until the engine accepted the prompt of the turn.** Follows the
+  reference. Each driver keeps a typed state of the turn: `Launched`,
+  `PromptAccepted`, then `Ended`. `Driver::steer` returns `Refused` in
+  `Launched` and in `Ended`. Then the runtime keeps the words in the queue
+  for the next turn. The chat driver of step 5 parks a steer only while a
+  turn runs, so it is already in this state.
+  - The release problem: 2, "The same work done or delivered two times, or
+    lost" (v0.1.182 "a steered message is no longer sent twice", and this
+    fix in v0.1.190), and 7. Before `54588180f` a steer that came to a new Pi process
+    before its prompt "started its own run". Pi then refused the prompt,
+    and the queued turn was lost (`server/drivers/pi.ts:442`, `:538`,
+    `:872`).
+  - Source: research section "Changes up to `54a74441f`", item 4, and
+    section 3.8.
+  - The same idea as P1203 in [`driver-contract.md`](driver-contract.md).
+    The main session decides if they merge.
+- **P1208 (plan, step 9, `bot-protocol` and `bot-core`, with P594 and
+  P780). A rebuilt session carries its reason as a type.**
+  `session.started` gets `rebuilt: Option<RebuildReason>`, with the
+  variants `ThreadMissing`, `ThreadArchived`, `ProviderMismatch`,
+  `HeldByOtherProcess`, `InstructionOverflow` and `Broken`. The runtime
+  chooses the notice from the reason (P594). A driver maps an engine error
+  to `HeldByOtherProcess` from a structured error where the engine has
+  one, and from words only in one tested function where it has not.
+  - **Problem in the reference:** the reason is lost before the runtime.
+    `session.started` has only `rebuilt: true`, and each driver picks its
+    own notice (`server/drivers/codex.ts:1326-1327`,
+    `server/resume-recovery.ts:57-61`). The ACP core shows no notice at all
+    (P594). A thread held by another process is found by a regular
+    expression on the error text, on each route
+    (`server/drivers/codex-errors.ts:17`, `:139-140`, commit `9a8edf9b2`,
+    v0.1.190). The release problems: 7 ("Busy" and races: a second Codex
+    process holds the thread; v0.1.180, v0.1.190) and 4 (codex-cli 0.167.0
+    added the writer lock; v0.1.101 "failed on Codex 0.160", v0.1.190).
+  - Source: research section "Changes up to `54a74441f`", item 6, and
+    section 3.9 point 7.
+  - The same idea as P1207 in [`driver-contract.md`](driver-contract.md).
+    The main session decides if they merge.
+- **P1219 (plan, later, the Codex adapter, with P601). A missing
+  protocol method is a capability, found before the turn.** The adapter
+  learns at `initialize`, from the version or from a list of methods,
+  whether the engine has each method that it needs (for Codex,
+  `thread/inject_items`). A turn that needs a missing method gets a typed
+  refusal "the engine is too old" before any request.
+  - **Problem in the reference:** the driver finds the missing method only
+    when the call fails in the turn. It reads the error with a regular
+    expression, and each Codex version with another wording needs a new
+    branch: "method not found", "unknown method", and since `8f34cdf1a`
+    "unknown variant `thread/inject_items`"
+    (`server/drivers/codex-instructions.ts:123-124`, v0.1.190). The release
+    problem: 4, "Sign-in to an engine, and engine CLIs that change"
+    (v0.1.101 "failed on Codex 0.160", v0.1.190).
+  - Source: research section "Changes up to `54a74441f`", item 8.
+- **P1221 (choice, later, the Claude adapter). Keep-warm only where the
+  cache life is known.** Keep-warm runs only when the adapter reports a
+  cache life of one hour or more for the account, from the usage of the
+  provider (cache writes with a one-hour life). A flag that the person sets
+  is not enough.
+  - The reference: since `d5d7a454f`, a custom Claude endpoint gets
+    keep-warm pings when the person sets `cacheKeepWarm: true` and so
+    vouches for "a verified one-hour cache". No code checks it. The only
+    guard is the stop when a ping writes 10% or more of what it reads
+    (`server/claude-endpoints.ts:68-83`, `server/index.ts:5172`,
+    `server/cache-keepwarm.ts:59-62`).
+  - A judgment call: no release names a cost from this. The risk is near
+    13 ("Usage and cost numbers corrected"): a ping on a metered gateway
+    costs money. The same field name `cacheKeepWarm` also names a
+    workspace setting and a bot setting.
+  - Options:
+    - a. Follow the reference: the person opts in.
+    - b. A measured cache life, as above.
+  - Source: research section "Changes up to `54a74441f`", item 12.
+- **P1217 (plan, step 10, `bot-engine`, with the approval proposals of
+  `approval-levels.md`). The engine mode of an approval level depends on
+  the sandbox of the host, in one pure function.** The function takes the
+  level (including a custom profile) and the kind of host sandbox, and
+  gives the engine settings. A test covers each pair.
+  - **Problem in the reference:** Codex's own bubblewrap needs `mount()`,
+    which the seccomp filter of the bot box refuses, so each shell command
+    failed at Ask and Auto in a box (commit `512d24d38`). The fix covers
+    only the named levels. A Custom profile goes through
+    `customApprovalParams` with no box input
+    (`server/drivers/codex.ts:1240`), so a Custom profile with a
+    workspace-write sandbox can still fail in a box. Inferred, not run. The
+    box state comes from a global read (`codexInSeccompBox`,
+    `server/drivers/codex-mcp-mount.ts:44-47`, v0.1.190). The release
+    problem: 9, "The approval model changed" (v0.1.177: clicks on a cloud
+    computer follow the approval level; v0.1.190).
+  - Source: research section "Changes up to `54a74441f`", item 9, and
+    section 3.2 step 8.

@@ -44,6 +44,15 @@ at `238f2c67e` and end with "(changed in v0.1.187)". The other line numbers
 stay at the commit that their section names. One subagent read the diffs of
 the range and the changed files at `238f2c67e`.
 
+Updated on 2026-12-02 to commit `54a74441f`, the tag v0.1.190 (2026-12-01).
+The section "Changes up to `54a74441f` (v0.1.190)" lists the changes of this
+feature from `fa1a92378` to `54a74441f`. The statements that those changes
+correct give the lines at `54a74441f` and end with "(changed in v0.1.190)".
+The other line numbers stay at the commit that their section names. Five
+reader subagents read the commits of the range, and the writer read the
+commits that no reader owned. The commits from `238f2c67e` to `fa1a92378`
+are not read for this file (see that section).
+
 **What this file adds to the done research files:**
 
 - [`queue-and-steer.md`](queue-and-steer.md) §3.12 has the steer of each
@@ -136,7 +145,10 @@ This file describes six things that happen around one turn.
    server gives the driver a **recovery text**: the conversation rebuilt
    from stored data. The driver marks the new session as **rebuilt**. The
    chat API driver has no session, so each of its turns sends the whole
-   stored conversation again.
+   stored conversation again. Since v0.1.190 it also keeps in memory what
+   each of its turns sent, with the tool calls and results, and sends that
+   again to the same model (`server/drivers/openai-chat-replay.ts:74-112`
+   at `54a74441f`, commit `05f3a389a`) (changed in v0.1.190).
 6. **Engine details.** Some facts belong to one engine:
    - A **custom endpoint** is a Claude engine that sends its requests to
      another server that speaks the Anthropic API.
@@ -269,6 +281,287 @@ line. At `238f2c67e`:
    prompt has the summary, "[Check back:" and the continuation line, and
    not "Now reply to the user's latest message"
    (`server/check-backs.e2e.test.ts`).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`. The tag v0.1.190 is
+commit `54a74441f`, dated 2026-12-01. This file was read before at
+`238f2c67e` (the section above). Batch 16 read `238f2c67e..fa1a92378`, but
+it did not have this file in a worktree. So the commits of that range are not
+read for this file. In that range, four files that this file cites changed:
+`server/drivers/muse-code.ts`, `server/index.ts`, `server/request-auth.ts`
+and `src/locales/en.json`. Each line number in this section is at
+`54a74441f`. The problems are the rows of section 5 of
+[`../changelog.md`](../changelog.md), counted 1 to 17 in the order of its
+table: 1 a turn or a wait that does not end, 2 work done two times or lost,
+3 process control on Windows, 4 sign-in and engine CLIs that change, 5 a
+secret or an access right in the wrong place, 6 a feature added then
+reversed, 7 "busy" and races, 8 state lost at a restart, 9 the approval
+model, 10 tests that fail by chance, 11 the size of the tool list, 12
+memory and processes, 13 usage and cost numbers, 14 a file written over
+after a failed read, 15 the person's own engine config, 16 one stuck part
+blocks the others, 17 the updater.
+
+1. **The chat driver sends each of its turns again, as it sent them, to the
+   same model** (`05f3a389a`, `76bc99a4c`). The commit text: "llama.cpp, LM
+   Studio and API prompt caches reuse only the part of a request that
+   matches the last one."
+   - The memory moved to `server/drivers/openai-chat-replay.ts`. For each
+     conversation it keeps the user messages that it sent. After a turn that
+     ended `ok`, it also keeps all messages that the turn sent after the
+     user message: tool calls, tool results and the final reply
+     (`openai-chat-replay.ts:7-16`, `:93-102`; `openai-chat.ts:850`).
+   - The next request puts those messages back after the stored user
+     message. It does this only for the same model, and only when the
+     stored replies of the transcript are the same text
+     (`openai-chat-replay.ts:61-69`, `:78-91`). Another model gets only the
+     text of the replies, "never this model's reasoning" (`:12-14`).
+   - A screenshot of an earlier turn becomes the text "[A screenshot from
+     an earlier turn, not kept.]" (`:21`, `:32-34`).
+   - The key is the pair of thread and bot (`openai-chat.ts:436`). The
+     commit text of `76bc99a4c`: "Thread ids may coincide across bots". At
+     `fa1a92378` the key was the thread only.
+   - The limits are 256 conversations and 64 MiB of kept turns. Past 64 MiB
+     the turns of the conversations used longest ago go back to text only
+     (`openai-chat-replay.ts:18-20`, `:96-101`). The limit of 24,000 extra
+     bytes is gone.
+   - The recall block of a turn is now sent again as it was sent
+     (`server/contracts.ts:131-133`, `openai-chat.ts:449`). Before, a replay
+     left it out.
+   - All of it is in memory. A restart loses it, and the next request
+     misses the cache one time.
+   - Sections: 1 (item 5), 3.3 (points 2 and 8), 4.5 (the row "Chat
+     delivered text"). Problems: it fixes a case of 13 (each request paid
+     its whole prompt again). The key of `76bc99a4c` closes a case of 5:
+     with a thread key alone, a bot could get text that another bot sent.
+     Inferred from the commit text, not tested.
+2. **A transcript that the server rebuilds for an engine that replays the
+   history cuts at fixed points** (`05f3a389a`).
+   - `selectReplay` takes `stable`. The replay starts at one of a fixed set
+     of cut points, half the bounds apart, counted from the start of the
+     conversation. So a conversation that grows sends the same start until
+     half of its replay must go at one time (`server/context-rebuild.ts:180-198`,
+     `:208`, `:242`).
+   - Only an engine that replays natively gets it. Its byte budget is 2
+     bytes for each token of the context window (at least the default), with
+     no limit on the number of messages
+     (`server/host/resume-check.ts:12`, `:41-44`).
+   - Sections: 3.9 (point 2). Problems: 13 (the prompt cache).
+3. **The chat driver waits for more MCP servers before its first request**
+   (`05f3a389a`, `d92aa550c`).
+   - A local model waits for every server. Another model waits for the
+     servers that the bot listed tools from in its last turn
+     (`openai-chat.ts:557`, `:839`; `chat-mcp-tools.ts:117`, `:803-810`).
+     The reason in the code: "a server joining mid-turn makes a local hybrid
+     model (Qwen3.6) read all of it again, minutes per step"
+     (`openai-chat.ts:554-555`). The list of servers is kept for each bot,
+     in memory (`openai-chat.ts:176`, `:464`).
+   - A configured server that joins in the background and starts through a
+     package runner (`uvx`, `npx`, `bunx`, `pipx`, `pnpm`, `uv`) gets 120 s,
+     the time of its start check (`server/mcp-start-time.ts:3-8`,
+     `chat-mcp-tools.ts:826-829`). Before, it got 8 s, and a slow package
+     "never reached an openai-compat bot" (commit text of `d92aa550c`).
+   - Sections: 3.7 (Chat API, items 1 and 2), 4.5 (the row "Chat MCP
+     start"). Problems: `d92aa550c` fixes a case of 11 (a server that its
+     check passed never gave its tools). The wait of a local model adds a
+     risk of 16: one slow server delays the first request of the turn, up
+     to its start limit. Inferred.
+4. **Pi refuses a steer until the turn's own prompt is accepted**
+   (`54588180f`). A steer that came to a new Pi process before its prompt
+   "started its own run". Pi then refused the prompt as "Agent is already
+   processing", and the queued turn was lost (commit text). Now
+   `promptAccepted` is set when Pi answers the prompt, and a steer before it
+   returns `refused`, so the server keeps the words in the queue
+   (`server/drivers/pi.ts:442`, `:537-538`, `:872`). Sections: 3.8 (the
+   table). Problems: it fixes a case of 2 and of 7.
+5. **A number in an error text is not read as a status** (`09800c87c`).
+   When a text has an explicit HTTP status ("(status 503", "HTTP 503",
+   "API Error: 503"), each other 400, 401, 402, 403, 404 or 422 in it
+   becomes "?" before the terminal patterns run
+   (`server/drivers/retry.ts:110-118`, `:202`, `:208-210`, `:218-220`). So
+   "HTTP 429: retry after 400 seconds" is `rate_limited` and is sent again.
+   Before, it was a terminal `invalid_request`. A text with no explicit
+   status does not change. The lines after `retry.ts:109` moved 9 down:
+   `classifyError` is `:200-227`, the negative-code rule is `:207`, and
+   `mayResendTurn` is `:232-236`. Sections: 3.1 (point 10), 4.5 (the row
+   "Claude retry"). Problems: no row names it. The verdict still comes from
+   words (see P861 of the plan).
+6. **Codex rebuilds a thread that another Codex process holds**
+   (`9a8edf9b2`). The comment: codex-cli 0.167.0 "takes a cross-process
+   writer lock on a loaded thread" (`server/drivers/codex-errors.ts:15-17`).
+   - A `thread/resume` that fails with "already has an active writer"
+     rebuilds one time from the recovery text, like a missing thread
+     (`codex-errors.ts:164-169`; `server/drivers/codex.ts:1280-1290`).
+   - `session.started` gets `rebuilt: true`, and the notice is
+     `busySessionNotice`: "Codex could not reopen this conversation's
+     session because another Codex app or process still has it open, …"
+     (`codex.ts:1326-1327`; `server/resume-recovery.ts:48-50`).
+     `sessionRebuildNotice` chooses one of three notices, the busy one
+     first (`resume-recovery.ts:57-61`).
+   - With no recovery text, the turn fails with "This conversation is open
+     in another Codex app or process … <product> did not stop the other
+     run." (`codex-errors.ts:142-144`).
+   - `ae5fa1ba7` (in the range) removed the import of
+     `rebuiltSessionNotice` from `codex.ts`. It imports
+     `sessionRebuildNotice` now.
+   - Sections: 3.9 (points 7 and 8), 5 (item 4). Problems: 7 (a race with
+     another process on one thread), 4 (a CLI change), and 2 (the notice
+     says that earlier tool results did not carry over). Not verified: if
+     the other holder can be a process that this server left behind.
+7. **The own-login Codex home on Windows** (`9a8edf9b2` and `19250eabb`,
+   net result).
+   - `keepChatsOutOfCodexHistory` now returns `"isolated"`, `"person"` or
+     `"unlinked"` (`server/drivers/codex-shared-home.ts:142`, `:149-169`).
+     The driver ignores the value (`codex.ts:435`).
+   - Windows refuses a file link without Developer Mode. A refused link of
+     `auth.json` writes one log line, and the turn runs in the person's own
+     home: "this turn uses your own home and its chats keep reaching your
+     Codex history" (`codex-shared-home.ts:155-159`).
+   - The chat shows no notice of this. Only the log line says it.
+   - Sections: 4.3 (the row of the own-login home), 8.1 (row 15), 8.3
+     (P504). Problems: 15 (on Windows without Developer Mode, each
+     own-login turn reads the person's `AGENTS.md`) and 3.
+8. **An old Codex without `thread/inject_items`** (`8f34cdf1a`). The error
+   "unknown variant `thread/inject_items`" now also gives "This Codex
+   version cannot update bot instructions in a resumed session. Update
+   Codex and retry", before the prompt is sent
+   (`server/drivers/codex-instructions.ts:123-124`). The fake app server
+   has the mode `instructions-unknown-variant`
+   (`server/testing/fake-codex-app-server.ts:787`, `:795-799`). Sections:
+   3.10 (instructions, point 2). Problems: it fixes a case of 4.
+9. **Codex in a bot box with a seccomp filter** (`512d24d38`). The filter
+   refuses `mount()`, so Codex's own bubblewrap failed each shell command
+   (commit text). In such a box, Ask is `untrusted`, Auto stays
+   `on-request`, and the turn asks for `externalSandbox`
+   (`server/drivers/codex-mcp-mount.ts:44-47`,
+   `server/drivers/codex-approval-config.ts:61-82`, `:91-96`,
+   `codex.ts:1240`). The Linux sandbox note is then empty
+   (`codex-instructions.ts:21`). Custom mode does not change. Sections: 3.2
+   (step 8). Problems: 9 (one level maps to two Codex settings), 5 (in a
+   boxed Auto turn the box is the only limit; inferred).
+10. **Codex puts the clock line last** (`c5be420bb`). "Codex names a
+    ChatGPT-account session from the first line of its first user message"
+    (`server/turn-clock.ts:50-52`). The text of `turn/start` goes through
+    `withTrailingTurnClock` (`codex.ts:1329`, `turn-clock.ts:53-60`).
+    Sections: 3.2 (step 11). Problems: 4 (a vendor behaviour).
+11. **Antigravity restarts when its MCP bearer changes** (`be32e53f6`).
+    "session/resume in a live process keeps the MCP registrations it opened
+    first, so a rotated app bearer is still sent (HTTP 401)"
+    (`server/drivers/antigravity.ts:202-204`). It now sets
+    `restartOnMcpChange`, so a changed `sessionKey` closes the pooled
+    process (`server/drivers/acp/core.ts:953-954`, `:959-969`). Sections:
+    3.4 (point 1), 4.2. Problems: it fixes a case of 4 and of 5. It can add
+    a case of 12: the computer gets a new bearer each turn
+    (`server/index.ts:1676`), and Antigravity has an expensive cold start
+    (`antigravity.ts:205-206`). So an Antigravity bot with a computer can
+    start a new process each turn. Inferred, not run.
+12. **Keep-warm for a custom Claude endpoint** (`d5d7a454f`, `f8bc11d08`).
+    An endpoint has a new field `cacheKeepWarm`. It is stored only when
+    true (`server/claude-endpoints.ts:32-33`, `:46`, `:159`, `:189-192`).
+    Keep-warm now runs on a subscription sign-in, or on an endpoint with
+    that field (`:68-83`, called at `server/index.ts:5172`). The person
+    vouches for "a verified one-hour cache". No code checks it. No window
+    control sets the field. The setting text still says "For Claude bots
+    signed in with a subscription." (`src/locales/en.json:3326`). Sections:
+    3.5 (keep-warm, point 1), 3.10 (endpoint, item 2), 4.4, 5 (item 2).
+    Problems: 13 (a ping on a metered gateway costs money; the only guard
+    is the stop at 10% writes), 6 (a rule widened).
+13. **The context windows of a Claude gateway** (`197661372`, `028b3bcab`).
+    The model read of an endpoint keeps the window that the gateway reports
+    for each model, as `endpointContextWindows`
+    (`server/agent-endpoint-models.ts:54-61`). The catalog of the endpoint
+    uses it (`server/drivers/claude.ts:217`, `:544`, `:634`). A new address
+    deletes the windows (`claude-endpoints.ts:194`). It keeps the old model
+    list (`:188`). Sections: 3.10 (endpoint, items 2 and 4). Problems: no
+    row names it.
+14. **A Claude one-shot call can set an output limit** (`0897f8978`).
+    `generateText` passes `maxOutputTokens`, and the call then sets
+    `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (`claude.ts:1775`, `:1783`, `:1939`).
+    The chat driver sends `max_tokens` or `max_completion_tokens`
+    (`openai-chat.ts:241`). Sections: 3.10 (background calls). Problems:
+    none.
+15. **The relay pattern of the byte budget** (`3fa9bc914`). The Local VM
+    and VPS computer bridges now count as relayed servers
+    (`server/drivers/session-tool-budget.ts:24`). Before, such a computer
+    stayed unsized (about 112 KB), and the CLI dropped the largest tools.
+    At `54a74441f` the reference still does not tell the bot which tools
+    a session leaves out. Sections: 3.7 (two budgets, item 2). Problems:
+    it fixes a case of 11. P598 stays open.
+
+**Lines that moved in the range.** These cites of the body sections moved.
+The code at the new line is the same, unless an item above says so. Each new
+line was checked by its text at `54a74441f`.
+
+| File | Cite in this file | At `54a74441f` |
+|---|---|---|
+| `server/drivers/openai-chat.ts` (cites at `42f86aefd`, the same at `fa1a92378`) | `:145-146`, `:192`, `:202-205`, `:207-208`, `:220-221`, `:430` | `:144-145`, `:147`, `:157-160`, `:162-163`, `:179-180`, `:386` |
+| | `:479-509`, `:512-513`, `:608`, `:613-614`, `:622-629`, `:630-632` | `:437-452`, `:455-456`, `:549`, `:556-557`, `:565-572`, `:573-575` |
+| | `:764-791`, `:778-781`, `:791`, `:798-880` | `:711-739`, `:725-728`, `:739`, `:746-829` |
+| | `:886-924`, `:887`, `:891-897`, `:899`, `:905-916`, `:918-922` | `:835-876`, `:836`, `:841-847`, `:851`, `:857-868`, `:870-874` |
+| | `:952`, `:956-961`, `:964-969`, `:966`, `:967-968` | `:904`, `:908-913`, `:916-921`, `:918`, `:919-920` |
+| `server/drivers/chat-mcp-tools.ts` (cites at `238f2c67e`) | `:77-100`, `:83`, `:98-100`, `:161` | `:80-103`, `:86`, `:101-103`, `:167` |
+| | `:206-219`, `:209`, `:270-321`, `:279`, `:288-294`, `:317-318`, `:323-325` | `:212-225`, `:215`, `:276-327`, `:285`, `:294-300`, `:323-324`, `:329-331` |
+| | `:584-585`, `:594`, `:604`, `:620`, `:690`, `:769`, `:778-779` | `:590-591`, `:600`, `:610`, `:626`, `:696`, `:775`, `:784-785` |
+| `server/drivers/retry.ts` | `:191-216`, `:196`, `:222-226` | `:200-227`, `:207`, `:232-236` |
+| `server/drivers/codex.ts` (lines after `:1290` moved 4 up; the file has 1,573 lines) | `:1255-1320`, `:1280-1294`, `:1321-1331`, `:1322-1323`, `:1330-1331` | `:1255-1316`, `:1280-1290`, `:1317-1327`, `:1318-1319`, `:1326-1327` |
+| | `:1336-1350`, `:1351-1363`, `:1361-1363`, `:1361-1362` | `:1332-1346`, `:1347-1359`, `:1357-1359`, `:1357-1358` |
+| `server/drivers/codex.test.ts` (4,883 lines; cites of section 6) | `:188-243`, `:189`, `:823`, `:837`, `:879`, `:927`, `:954`, `:1220` | `:189-244`, `:190`, `:824`, `:838`, `:880`, `:928`, `:955`, `:1254` |
+| | `:1851`, `:1869`, `:2415`, `:2659`, `:2696-2760`, `:2801`, `:2819`, `:2892-3020` | `:1966`, `:1984`, `:2530`, `:2774`, `:2811-2875`, `:2916`, `:2934`, `:3007-3135` |
+| | `:3022-3080`, `:3093`, `:3157`, `:3317`, `:3605-3837`, `:3839-3915`, `:3932-3964`, `:4404-4652`, `:4420` | `:3137-3195`, `:3208`, `:3272`, `:3432`, `:3720-3952`, `:3954-4030`, `:4047-4079`, `:4522-4770`, `:4538` |
+| `server/testing/fake-codex-app-server.ts` (1,322 lines) | `:802-821` (the `turn/steer` case) | `:804-823` |
+| `server/drivers/codex-shared-home.ts` (169 lines; test 343) | `:141-159`, `:148-155` | `:149-169`; `:152` (the early returns) and `:155-163` (a failed link or home) |
+| `server/claude-endpoints.ts` (202 lines; test 256) | `:48-53`, `:93-145`, `:96-100`, `:157-158` | `:51-56`, `:113-165`, `:116-120`, `:178-179` |
+| `server/context-rebuild.ts` (267 lines) | `:184-190` | `:204-213` |
+| `server/drivers/pi-mcp-extension.ts` (799 lines; cites at `238f2c67e`) | `:21`, `:85`, `:107`, `:230`, `:247` | `:23`, `:93`, `:119`, `:246`, `:270` |
+| `server/config.ts` | `:264-268`, `:586-587` | `:248-252`, `:550-551` |
+| `server/request-auth.ts` (cite at `e1cc6a290`) | `:349-350` | `:358` |
+| `server/routes/instances.ts` (cites at `e1cc6a290`) | `:76-83`, `:133` | `:76-85`, `:135` |
+| `server/index.ts` (keep-warm) | `:5156-5165` | `:5166-5173` |
+
+File sizes that changed: `server/resume-recovery.ts` 61 lines,
+`server/drivers/codex-errors.ts` 169, `server/drivers/codex-mcp-mount.ts`
+82, `server/drivers/codex-instructions.test.ts` 228,
+`server/routes/own-mcp-http.ts` 132 (`af71d3169`). `server/drivers/claude.ts`
+still has 1,954 lines: each change of the range is in place, so no cite of
+it moved.
+
+The writer checked these commits of the range. They touch a file that this
+file cites, but they change no statement of this file:
+
+- `7c2ed6857`, `02451863a`: the screenshots of our own computer and browser
+  tools stay with the model and do not go on the reply
+  (`claude.ts:1321`, `:1433`, `:1460`; `codex.ts:416`, `:478`). See
+  [`acp-core.md`](acp-core.md).
+- `c639a6fa2`, `ee822b57e`: a restored queue keeps its first order after a
+  restart (`server/steer-queue.ts`). See
+  [`queue-and-steer.md`](queue-and-steer.md). The sentence of section 2
+  "`server/steer-queue.ts` (325) did not change" was true at `42f86aefd`.
+  These two commits changed the file in this range.
+- `eb5eabc5f`: the remote MCP client refuses a legacy SSE endpoint on
+  another origin (`server/mcp-http.ts:387-394`). `mcp-http.ts:264` does not
+  move.
+- `e5843ea27`, `ec39f5a5f`: Pi is a full MCP Apps client. Only lines moved.
+- `6d28d7a72`, `8ad9b18ed`, `dcb1fdc11`: tool schemas for Gemini.
+  `server/tool-list-budget.ts:17` does not move.
+- `101bdc104`: MiniMax has no tool count limit
+  (`server/tool-count-limit.ts:122-126`). The cited `:82-120` does not move.
+- `62f14341f`, `3192c1128`, `ce17166c5`, `80d569e28`, `a4d0bd238`: custom
+  request headers, masked secrets and the model of a background call of the
+  chat driver. See the chat driver research.
+- `b14f59343`: a server marked `local` counts as a local model for the
+  agents bridge. This is one more check by driver kind
+  (`server/agents-bridge-switch.ts:46`). See 8.3 (P250).
+- `8c0b3a33d`: room turns of one bot in different room threads run at the
+  same time. `server/routes/bot-messages.ts` changed only in place. See
+  [`engine-process-lifecycle.md`](engine-process-lifecycle.md).
+- `3ffcd56eb`: the check-back test also calls `coordinate_bots`.
+- `7fb0a141b`: a new section of the provider page on soundtracks in a Codex
+  chat (`apps/docs/content/docs/providers/troubleshooting.mdx:48-65`). The
+  cited `:37-46` does not move.
+- `b57f40e4d`: the fake Claude CLI gives no made-up usage for a failed title
+  call.
+- `4fbe7f544`, `778262b8f`, `1f9de187b`: only lines of `request-auth.ts` and
+  `routes/instances.ts` moved (see the table).
 
 ## 2. Files read completely
 
@@ -492,7 +785,11 @@ message that arrives during a turn into that turn before its next model call
 10. **Retry.** The driver sends a turn again only when it ended before the
     turn, or after a transient nonzero exit with nothing streamed and
     nothing answered. The limit is 2 tries (`server/drivers/retry.ts:6`,
-    `:222-226`, `claude.ts:1609-1624`). A held result never relaunches: "A
+    `:222-226`, `claude.ts:1609-1624`; `retry.ts:232-236` at `54a74441f`).
+    Since `09800c87c`, a 400, 401, 402, 403, 404 or 422 in a text with an
+    explicit HTTP status is not read as a terminal status
+    (`retry.ts:110-118`, `:202` at `54a74441f`) (changed in v0.1.190). A
+    held result never relaunches: "A
     result is held, so the prompt already ran: never relaunch"
     (`claude.ts:1593-1594`). The error text of an exit before the result
     names the signal when the code is null: "claude exited SIGTERM before
@@ -566,18 +863,27 @@ id (`server/drivers/codex.ts:10-11`).
    - a guest turn must see its shell off.
 8. **Instructions.** The bot rules, the sandbox note, then the person's own
    `developer_instructions` last (`server/drivers/codex-instructions.ts:63-77`).
-   Section 3.10 has the receipt.
-9. **Resume or start.** `thread/resume` or `thread/start` (`codex.ts:1255-1320`).
+   Section 3.10 has the receipt. Since `512d24d38`, the sandbox note is
+   empty in a bot box with a seccomp filter, because the turn then asks for
+   `externalSandbox` (`codex-instructions.ts:21`,
+   `server/drivers/codex-mcp-mount.ts:44-47`, `codex.ts:1240` at
+   `54a74441f`) (changed in v0.1.190).
+9. **Resume or start.** `thread/resume` or `thread/start` (`codex.ts:1255-1320`;
+   `:1255-1316` at `54a74441f`).
    Section 3.9 has the rebuild when a resume fails.
 10. **The MCP wait.** The driver waits until each enabled mount is ready,
     failed or cancelled, at most 30 s (section 3.7).
 11. **`turn/start`.** The request carries the input (text and inline
-    images) and `environments: []` when the shell is off (`:1336-1350`).
-    The response binds `codexTurnId`. Events that came before the response
+    images) and `environments: []` when the shell is off (`:1336-1350`;
+    `:1332-1346` at `54a74441f`). Since `c5be420bb`, a clock line at the
+    start of the text moves to its end, because "Codex names a
+    ChatGPT-account session from the first line of its first user message"
+    (`codex.ts:1329`, `server/turn-clock.ts:50-60` at `54a74441f`)
+    (changed in v0.1.190). The response binds `codexTurnId`. Events that came before the response
     are buffered, at most 1024, and replayed (`:614-626`, `:928-937`). Over
     that cap, the turn ends with "too_many_events_before_turn_start".
 12. **After acceptance.** The driver commits the volatile receipt, then
-    frees the launch slot (`:1361-1363`).
+    frees the launch slot (`:1361-1363`; `:1357-1359` at `54a74441f`).
 13. **Events.** Section 3.10 has the filter of helper events.
     - Any `item/*` except a user message sets `streamed` (`:944`).
     - Usage is the running total of the process minus a baseline
@@ -612,10 +918,19 @@ id (`server/drivers/codex.ts:10-11`).
 2. **No session.** The driver never reads `resumeCursor`, `sessionReset` or
    `recoveryText`. Each request has the system prompt, every entry of
    `turn.transcript`, then the new message (`:479-509`). It emits
-   `session.started` with `sessionId: null` on each turn (`:608`).
+   `session.started` with `sessionId: null` on each turn (`:608`). At
+   `54a74441f`, after a stored user message the request puts back what the
+   driver sent in that turn (tool calls, tool results, the reply), when the
+   model is the same and the stored replies match. Another model gets the
+   reply text only (`openai-chat.ts:437-452`,
+   `server/drivers/openai-chat-replay.ts:61-69`, `:78-91`, commits
+   `05f3a389a`, `76bc99a4c`) (changed in v0.1.190).
 3. **Tools for one turn.** The driver mounts the MCP servers at the start of
    the turn (`mountChatTools`, `:613-614`). Late servers join between
-   rounds (`:630-632`).
+   rounds (`:630-632`). At `54a74441f`, before the first request a local
+   model waits for every server, and another model waits for the servers
+   that the bot listed tools from in its last turn (`openai-chat.ts:557`,
+   `:839`, commit `05f3a389a`) (changed in v0.1.190).
 4. **Rounds.** A loop of rounds (`:622`). At the top of each round, the
    parked steers go in as one user message (section 3.8).
 5. **Limits in one turn** (`:145-146`, `:192`, `:430`, `:764-791`):
@@ -646,11 +961,21 @@ id (`server/drivers/codex.ts:10-11`).
    restart:
    - `delivered`: the exact text sent for each thread, so the next request
      has a byte-identical prefix for the prompt cache. The limits are 256
-     threads and 24,000 extra bytes (`:148-190`, `:219`).
+     threads and 24,000 extra bytes (`:148-190`, `:219`). At `54a74441f`
+     this is `createChatReplay` in `server/drivers/openai-chat-replay.ts`.
+     It keeps the sent user messages and, after an `ok` turn, the whole
+     turn as sent. The key is the pair of thread and bot. The limits are 256
+     conversations and 64 MiB of kept turns. The limit of 24,000 extra bytes
+     is gone (`openai-chat-replay.ts:18-20`, `:74-112`;
+     `openai-chat.ts:174`, `:436`, `:850`; commits `05f3a389a`,
+     `76bc99a4c`) (changed in v0.1.190).
    - `sessionGrants`: the "Allow for this session" grants, at most 256
      (`:220-221`).
    - The models that refused a reasoning echo, and the route state
      (`:207-208`).
+   - At `54a74441f`, also: the MCP servers that each bot listed tools from
+     in its last turn, and the context window that a local server refused
+     a request with (`openai-chat.ts:176`, `:178`) (changed in v0.1.190).
 
    After a restart, one request misses the cache. No part of the
    conversation is lost, because it comes from the store.
@@ -664,7 +989,10 @@ id (`server/drivers/codex.ts:10-11`).
    driver flag `restartOnMcpChange`, the driver uses a pooled process again
    only when the key and the hash of the held system prompt are the same
    (`:953-954`). The key holds the bearer tokens, so a stable bearer keeps
-   the process warm.
+   the process warm. Since `be32e53f6`, Antigravity sets this flag too,
+   because its live process keeps the MCP bearer that it opened first
+   (`server/drivers/antigravity.ts:202-204` at `54a74441f`) (changed in
+   v0.1.190).
 2. **MCP after `initialize`.** The URL or stdio form of our own servers, and
    the byte budget, come from the agent's `initialize` answer
    (`:1133`, `:1176`, `server/drivers/own-mcp-http.ts:66-88`).
@@ -744,7 +1072,12 @@ id (`server/drivers/codex.ts:10-11`).
 
 1. **When.** Only for a subscription sign-in, after an `ok` turn with at
    least 50,000 context tokens (`server/cache-keepwarm.ts:6-7`, `:162-192`,
-   `server/index.ts:5156-5165`).
+   `server/index.ts:5156-5165`). At `54a74441f`, also for a custom Claude
+   endpoint whose instance config has `cacheKeepWarm: true`, which the
+   person sets to say that the gateway keeps a one-hour cache. No code
+   checks that claim. The rule is `cacheKeepWarmUnavailableReason`
+   (`server/claude-endpoints.ts:68-83`, called at `server/index.ts:5172`,
+   commits `d5d7a454f`, `f8bc11d08`) (changed in v0.1.190).
 2. **The window.**
    - A ping goes 50 min after the last request.
    - The window is 180 min by default (15 to 1,440).
@@ -914,9 +1247,19 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
    `238f2c67e`).
 2. **Start limits.** 8 s, 30 s on a Cloud, 20 s for a built-in on Windows,
    and at least 20 s for `agents`. At most 32 servers (`:77-99`, `:593`;
-   `:77-100`, `:620` at `238f2c67e`).
-3. **Stop.** The tools close at the end of the turn (section 3.3).
-4. **Cancel and a failed start.** At `238f2c67e` the client never cancels
+   `:77-100`, `:620` at `238f2c67e`; `:80-103`, `:626` at `54a74441f`).
+   At `54a74441f`, a configured server that joins in the background and
+   starts through a package runner (`uvx`, `npx` and others) gets 120 s,
+   the time of its start check (`server/mcp-start-time.ts:3-8`,
+   `chat-mcp-tools.ts:826-829`, commit `d92aa550c`) (changed in v0.1.190).
+3. **What the first request waits for.** At `54a74441f`, a local model
+   waits for every server. Another model waits for the required servers
+   and for the servers that the bot listed tools from in its last turn
+   (`waitFor`, `chat-mcp-tools.ts:117`, `:803-810`; `openai-chat.ts:557`,
+   `:839`, commit `05f3a389a`). The others join between rounds (changed in
+   v0.1.190).
+4. **Stop.** The tools close at the end of the turn (section 3.3).
+5. **Cancel and a failed start.** At `238f2c67e` the client never cancels
    `initialize`, cancels any other request at its timeout, and cancels
    each pending request when it closes (`:206-219`, `:288-294`). A failed
    start writes its phase on the log line that skips the server (`:690`).
@@ -967,7 +1310,11 @@ server keeps 8 s (`pi-mcp-servers.ts:49`;
    reference project sets 55,000 bytes (`server/tool-list-budget.ts:17`) and
    gives each server a share.
    - For a relayed server, the next session sizes it from a record of the
-     session before (`session-tool-budget.ts:3-5`, `:79-84`).
+     session before (`session-tool-budget.ts:3-5`, `:79-84`). A server is
+     relayed when its script name matches a pattern. At `54a74441f` the
+     pattern also has the Local VM and VPS computer bridges
+     (`session-tool-budget.ts:24`, commit `3fa9bc914`) (changed in
+     v0.1.190).
    - Over the budget, the reference project writes only a log line
      (`:90-92`).
    - The budget applies only when the agent's `initialize` names that CLI
@@ -1024,6 +1371,7 @@ This section has what the engine does with a steer.
 | ACP, command (Hermes, custom) | A second `session/prompt` with `/steer <text>` | The agent's answer accepts it | No |
 | ACP, request (OpenCode) | `_session/steering`, 15 s (`acp/core.ts:280`) | The request resolved | No |
 | ACP, prompt (Devin, the steering engine) | A second `session/prompt` with the text (`acp/steer.ts:139-156`) | The prompt was sent | No |
+| Pi (added at `54a74441f`) | A `steer` frame with its own id, 20 s (`server/drivers/pi.ts:537-552`) | Pi answered that `session.steer()` took it. Since `54588180f`, a steer before Pi accepted the turn's own prompt is `refused`, because it "would start its own run" (`pi.ts:442`, `:538`, `:872`) (changed in v0.1.190) | No |
 
 **The Claude steer, step by step** (`claude.ts:1734-1753`).
 
@@ -1189,7 +1537,13 @@ This section has what the engine does with a steer.
    only, with no tool lines (`server/context-rebuild.ts:184-190`,
    `index.ts:7697`, `:7720-7740`). Tool lines are `[ran: <name>: <target> —
    ok|failed]`, at most 120 characters and at most 20. They never have the
-   result body (`context-rebuild.ts:24-25`, `:69-93`).
+   result body (`context-rebuild.ts:24-25`, `:69-93`). At `54a74441f`, for
+   an engine that replays natively, the transcript starts at one of a fixed
+   set of cut points. Its byte budget is 2 bytes for each token of the
+   context window, with no limit on the number of messages. So the start of
+   each request stays the same while the conversation grows
+   (`context-rebuild.ts:180-198`, `:242`; `server/host/resume-check.ts:12`,
+   `:41-44`; commit `05f3a389a`) (changed in v0.1.190).
 3. **Native replay is a table, not a flag.** It is a table keyed by driver
    kind (`server/runtime/capabilities.ts:12-53`). All chat kinds have
    `{ resume: false, transcript: true }`.
@@ -1235,7 +1589,14 @@ This section has what the engine does with a steer.
 7. **Codex.**
    - An archived thread is unarchived and resumed (`codex.ts:1255-1266`).
    - A missing thread, an archived thread or a provider mismatch rebuilds
-     one time (`:1280-1294`).
+     one time (`:1280-1294`). At `54a74441f`, a thread that another Codex
+     process holds ("already has an active writer", codex-cli 0.167.0) also
+     rebuilds one time, with its own notice `busySessionNotice`. With no
+     recovery text, that turn fails and tells the person to close the other
+     Codex app (`codex.ts:1280-1290`, `:1326-1327`;
+     `server/drivers/codex-errors.ts:15-17`, `:142-144`, `:164-169`;
+     `resume-recovery.ts:48-50`, `:57-61`; commit `9a8edf9b2`) (changed in
+     v0.1.190).
    - In v0.1.186 (release note: "A conversation nearing the provider's
      instruction limit moves to a fresh session."): past 85,000 characters
      of instruction blocks, the next edit moves the thread to a new session
@@ -1252,7 +1613,11 @@ This section has what the engine does with a steer.
    - Else the core rebuilds, always as `before-accept`. With no recovery
      text, the turn fails (`:1166-1181`).
    - It sets `rebuilt: true` and shows no notice (`:1195`). Only `claude.ts`
-     and `codex.ts` import `rebuiltSessionNotice`.
+     and `codex.ts` import `rebuiltSessionNotice`. At `54a74441f`,
+     `codex.ts` imports `sessionRebuildNotice`, which chooses the busy, the
+     overflow or the plain notice (`resume-recovery.ts:57-61`, commits
+     `9a8edf9b2`, `ae5fa1ba7`). The ACP core still shows no notice (changed
+     in v0.1.190).
    - A session id in the set `brokenSessions` is never loaded again, so the
      next turn rebuilds (`acp/core.ts:1127`, `:1387` at `e1cc6a290`). An
      Antigravity failure with a lost thinking signature puts the session in
@@ -1286,11 +1651,21 @@ This section has what the engine does with a steer.
    - `access: "custom"`.
    - the token in the instance environment of `config.json`, as
      `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY`.
+   - At `54a74441f` (`:113-165` there), also: `cacheKeepWarm: true` when
+     the person opts the endpoint into keep-warm (stored only when true),
+     and `endpointContextWindows`, the context window that the gateway
+     reports for each model (`:159`, `:189-192`;
+     `server/agent-endpoint-models.ts:54-61`; `server/drivers/claude.ts:217`,
+     `:544`, `:634`; commits `d5d7a454f`, `197661372`) (changed in
+     v0.1.190).
 3. **The tiers.** Four tier fields map to `ANTHROPIC_DEFAULT_OPUS_MODEL`,
    `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL` and
    `ANTHROPIC_SMALL_FAST_MODEL` (`:48-53`).
 4. **Edits.** A new address needs the token again. "A saved token belongs
-   to the address it was entered for" (`:157-158`).
+   to the address it was entered for" (`:157-158`). At `54a74441f`
+   (`:178-179` there), a new address also deletes the context windows of
+   the old gateway, but keeps its model list until the models are read
+   again (`:188`, `:194`, commit `028b3bcab`) (changed in v0.1.190).
 5. **The turn.**
    - It strips the inherited account keys (`claude.ts:122-129`).
    - It pins the model to the endpoint list (`:233`).
@@ -1317,7 +1692,12 @@ This section has what the engine does with a steer.
    mode 0600. It holds no prompt text (`:89-92`).
 2. **A changed block.** On a resumed thread, a changed block goes with
    `thread/inject_items`, because Codex 0.153.4 keeps the first developer
-   message until compaction (`:102-128`).
+   message until compaction (`:102-128`). A Codex that does not know the
+   method fails the turn before the prompt with "This Codex version cannot
+   update bot instructions in a resumed session. Update Codex and retry".
+   At `54a74441f` the error text "unknown variant `thread/inject_items`" of
+   an older Codex also gives that text (`codex-instructions.ts:123-124`,
+   commit `8f34cdf1a`) (changed in v0.1.190).
 3. **The two writes.** The driver writes the receipt after Codex
    acknowledges. It writes the volatile digest only after `turn/start`
    accepts the input, so a rejected turn sends it again (`codex.ts:1361-1362`).
@@ -1348,7 +1728,9 @@ This section has what the engine does with a steer.
 1. **Claude.** One-shot calls have no tools, no MCP and no session file.
    Thinking and hooks are off. They run in an empty temp folder, with
    limits of 60 s and 1 MB (`server/drivers/claude-background.ts:8-42`,
-   `claude.ts:1775-1814`).
+   `claude.ts:1775-1814`). At `54a74441f` a caller can give an output limit,
+   and the call then sets `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (`claude.ts:1783`,
+   `:1939`, commit `0897f8978`) (changed in v0.1.190).
 2. **Codex.** It uses `codex exec --ephemeral --ignore-user-config` with 16
    features off. Any tool item ends the call before its result is read
    (`server/drivers/codex-background-text.ts:104-125`, `:185-190`).
@@ -1379,7 +1761,9 @@ These are flags on the adapter (`server/contracts.ts:255-310`):
   (`claude.ts:1893-1895`).
 - `nativeCompaction` and `cacheKeepWarm` (with `.compact`).
 - `ownMcpOverHttp`, `mcpServersFromLaunch`, `restartOnMcpChange` and
-  `sessionToolBudget` (ACP).
+  `sessionToolBudget` (ACP). At `54a74441f`, Antigravity sets
+  `restartOnMcpChange` too (`server/drivers/antigravity.ts:204`, commit
+  `be32e53f6`) (changed in v0.1.190).
 - `coldStart: "expensive"` (session idle).
 
 Native replay is not a flag. It is the kind table
@@ -1395,7 +1779,7 @@ Native replay is not a flag. It is the kind table
 | `<tmp>/omb-keepwarm-*` (fork files) | 0600 | Removed when the fork ends (`claude-keepwarm.ts:161-209`) |
 | `claude-cost-history.json` | — | 100 sessions, 8 states each. Written with `durable: false`, errors ignored (`claude-cost-history.ts:7-9`, `:35-37`) |
 | `<DATA_DIR>/codex-instructions/<sha>.sha256` | 0600 | Written after the acknowledgement (`codex-instructions.ts:89-92`) |
-| `<DATA_DIR>/providers/codex-own/<sha256(instanceId)>/codex` | 0700 | The Codex home of an own-login turn (`codex-shared-home.ts:141-159`) |
+| `<DATA_DIR>/providers/codex-own/<sha256(instanceId)>/codex` | 0700 | The Codex home of an own-login turn (`codex-shared-home.ts:141-159`; `:149-169` at `54a74441f`, where a link that fails, for example a file link on Windows without Developer Mode, keeps the person's own home and writes only a log line, `:155-159`) (changed in v0.1.190) |
 | `<DATA_DIR>/providers/<id>` | 0700 | The folder of a custom Claude endpoint |
 | `DATA_DIR/tool-list-records/<sha256(botId\0server)[0..40]>.json` | — | The list of a relayed server, for the next session (`session-tool-budget.ts:38-40`, `:70`) |
 | `task.handedMessages[instanceId]` | in the thread record | Written at the first acting event (`index.ts:6965-6971`) |
@@ -1404,7 +1788,8 @@ Native replay is not a flag. It is the kind table
 
 | Name | Effect | Source |
 |---|---|---|
-| `cacheKeepWarm: {enabled, windowMinutes 15..1440}` | Keep-warm. Off by default, 180 min | `server/config.ts:264-268`, `:586-587` |
+| `cacheKeepWarm: {enabled, windowMinutes 15..1440}` | Keep-warm. Off by default, 180 min | `server/config.ts:264-268`, `:586-587` (`:248-252`, `:550-551` at `54a74441f`) |
+| `cacheKeepWarm: true` in the config of a custom Claude endpoint (at `54a74441f`) | The endpoint may get keep-warm without a subscription. Another field with the same name as the row above (changed in v0.1.190) | `server/claude-endpoints.ts:68-83`, `:159`, `:189-192` |
 | `OMB_CLAUDE_INHERIT_USER_CONFIG=1` | Every Claude bot loads the person's MCP servers, skills, hooks and `CLAUDE.md` | `claude.ts:141-156`, `:916` |
 | `OMB_CLAUDE_AUTOCOMPACT` | A token count, `auto` or `off`. Clamped to 100,000..1,000,000 | `claude.ts:183-194` |
 | `OMB_CODEX_SESSION_KEEP=0` | No warm Codex keep | `codex-warm.ts:261` |
@@ -1430,16 +1815,16 @@ Native replay is not a flag. It is the kind table
 | Codex early events | 1024 | `codex.ts:928-937` |
 | Codex stop retries | 12 × 5 s | `codex-process.ts:80-87` |
 | Codex instruction blocks | 85,000 characters | `codex-instructions.ts:38-39` |
-| Claude retry | 2 tries | `retry.ts:6`, `:222-226` |
+| Claude retry | 2 tries | `retry.ts:6`, `:222-226` (`:232-236` at `54a74441f`) |
 | Claude session close | 5 s, then a kill | `claude.ts:796` |
 | Keep-warm | 50 min ping, 60 min TTL, 50,000 tokens, write ratio 0.1, ping timeout 120 s | `cache-keepwarm.ts:13-20`, `claude-keepwarm.ts:27` |
 | Warm summary | 5 min. Parked forks: 1 h, 200 | `claude-warm-summary.ts:14-18` |
 | Prestart | 2 spares, 30 s or 180 s, 3 s for each reconnect, 32 launches | `session-idle.ts:235-246`, `claude-prestart.ts:15`, `engine-prestart.ts:100` |
 | Byte budget (one ACP CLI) | 55,000 bytes, 8,000 reserved for an unknown list | `tool-list-budget.ts:17`, `session-tool-budget.ts:21-22` |
 | Harness proxy | 1 MiB in, 16 MiB out, 16 in flight, 130 / 550 / 705 s | `harness-mcp-proxy.ts:12`, `harness-budget.ts:2-18` |
-| Chat MCP start | 8 s, 30 s Cloud, 20 s Windows built-in or agents, 32 servers | `chat-mcp-tools.ts:77-99`, `:593` |
+| Chat MCP start | 8 s, 30 s Cloud, 20 s Windows built-in or agents, 32 servers. At `54a74441f`, 120 s for a package-runner server that joins in the background (changed in v0.1.190) | `chat-mcp-tools.ts:77-99`, `:593`; `chat-mcp-tools.ts:826-829`, `server/mcp-start-time.ts:3-8` at `54a74441f` |
 | Chat tool close | 5 s, 15 s on Windows | `chat-mcp-tools.ts:211-221` |
-| Chat delivered text | 256 threads, 24,000 extra bytes | `openai-chat.ts:155-156` |
+| Chat delivered text | 256 threads, 24,000 extra bytes. At `54a74441f`: 256 conversations (thread and bot) and 64 MiB of kept turns; the 24,000-byte limit is gone (changed in v0.1.190) | `openai-chat.ts:155-156`; `server/drivers/openai-chat-replay.ts:18-20` at `54a74441f` |
 | Person first | 60 s, 500 ms floor, 10 s recheck | `person-first.ts:12-14`, `:72` |
 | Capability orphan | 30 days | `index.ts:1610` |
 
@@ -1452,11 +1837,18 @@ Native replay is not a flag. It is the kind table
 2. **The keep-warm setting.** The setting is "Keep prompt cache warm", "For
    Claude bots signed in with a subscription". Its help text says "Nothing
    appears in the chat" (`src/locales/en.json`, keys `settings.keepWarm.*`).
+   At `54a74441f` the text is the same (`src/locales/en.json:3326`), but it
+   is no longer the whole rule: a custom Claude endpoint can opt in too. No
+   window control sets that opt-in. Only the endpoint routes or
+   `config.json` set it (commit `d5d7a454f`) (changed in v0.1.190).
 3. **A steered message.** It shows in the transcript with `steered: true`
    in its place in time (`steer-e2e.test.ts:169`). A Hermes answer to
    `/steer` never shows (`:671`).
 4. **Notices in the chat:**
    - `rebuiltSessionNotice` and `instructionsOverflowNotice` (section 3.9).
+     At `54a74441f`, also `busySessionNotice` for a Codex thread that another
+     Codex process holds (`server/resume-recovery.ts:48-50`, commit
+     `9a8edf9b2`) (changed in v0.1.190).
    - `chat.notice.unreadMessage`, when a chat turn failed before it read a
      steer (`openai-chat.ts:899`).
    - `TEAM_TOOLS_FAILED`: "This bot's team tools didn't connect, so it
@@ -1607,13 +1999,13 @@ driver, no runtime and no store yet.
 | Problem | Releases | State at `42f86aefd` (and at `e1cc6a290` where the cell says so) |
 |---|---|---|
 | A turn or a wait that does not end | v0.1.85, v0.1.132, v0.1.151 | The Claude and Codex drivers have no idle timer after the start. The host stops a quiet turn after 20 min (`TURN_STALL_MS`). Claude sends `tool_progress` every 30 s as proof of life (`claude.ts:1470-1473`). The steer waits have limits: 2 s and 30 s for Claude, 10 s for Codex, 15 s for an ACP request. Codex always completes a stopped turn after 12 retries (`codex.ts:681-685`). Still open: a Claude stop whose root process stays alive waits for that root with no limit (`claude.ts:756`, inferred). The auth-recovery hold has no timer (`claude-auth-recovery.ts:108`). A Codex question has no timer (`codex.ts:838`). The chat turn always ends in its `finally` (`openai-chat.ts:886-924`) |
-| The same work done or delivered two times, or lost | v0.1.150, v0.1.182 | v0.1.150: `answered` stops a resend (`claude.ts:1424`, commit `812c99063`). Still open: only `text_delta` sets `sawStreamDelta` (`:1392`), so a turn that streamed only reasoning can be sent again. v0.1.182: the requeue is dropped after a tool result (`person-first.ts:165-167`, commit `1128b084f`). Still open, inferred: the queue steer route can run steered words again (`bot-messages.ts:431-434`, `:466-468`), and a chat steer can be lost after the first tool of a batch (`openai-chat.ts:623-629`) |
+| The same work done or delivered two times, or lost | v0.1.150, v0.1.182 | v0.1.150: `answered` stops a resend (`claude.ts:1424`, commit `812c99063`). Still open: only `text_delta` sets `sawStreamDelta` (`:1392`), so a turn that streamed only reasoning can be sent again. v0.1.182: the requeue is dropped after a tool result (`person-first.ts:165-167`, commit `1128b084f`). Still open, inferred: the queue steer route can run steered words again (`bot-messages.ts:431-434`, `:466-468`), and a chat steer can be lost after the first tool of a batch (`openai-chat.ts:623-629`). At `54a74441f`: Pi no longer loses a queued turn to a steer that came before its prompt was accepted (`pi.ts:538`, `54588180f`). A Codex thread that another process holds is rebuilt, and earlier tool results do not carry over (`codex.ts:1280-1290`, `9a8edf9b2`) (changed in v0.1.190) |
 | State lost at a restart or a crash | v0.1.165 | Warm state is not kept, on purpose (`cache-keepwarm.ts:7-8`). The thread record of `Handoffs` is written at the first acting event, so a restart loses only the credits of `turn.completed` (`delta-context.ts:299-308`). A chat teammate reruns one time (`delta-context.e2e.test.ts:650-702`). The learned tool count is in memory only (`tool-count-limit.ts:82-90`) |
-| Sign-in to an engine, and engine CLIs that change | v0.1.101, v0.1.153, v0.1.177, v0.1.178 | v0.1.101: Codex 0.160 shell policy, commit `6ba128a89` (`codex.ts:129-150`). v0.1.153: `claudeOAuthExpired` gives `auth_required` (`claude.ts:1487`, commit `e5a4e223f`). v0.1.177 and v0.1.178: a half-written `auth.json` is not a missing login (`codex-login.ts:70-71`), and the Claude snapshot keeps the last known auth (`claude.ts:1770`). Both drivers hold many facts pinned to a CLI version. Still open: an unknown Claude version counts as supporting every flag (`claude-cli-version.ts:36-38`). At `e1cc6a290`, repaired in v0.1.186: an older Claude CLI that keeps a stale system prompt now gets a new session when the bot's instructions change (`claude.ts:941-950`, commit `5638d70a4`). The rebuild check does not trust an unknown version (`:931`). Still open: the record of the prompt is in memory only (`:747`) |
-| The size of the tool list of one turn | v0.1.182 | Claude uses tool search and deferred tools, and has no open gap (`claude-tool-search.ts`, `agents-claude-defer.ts`). For one ACP CLI, a byte budget came in v0.1.182 (`09a4d73cb`) and v0.1.184 (`b2e662007`). Still open: over the budget there is only a log line (`session-tool-budget.ts:90-92`). The first session guesses the list of a relayed server. A server that is not relayed is not fitted |
-| One slow or stuck part blocks all the others | v0.1.153, v0.1.178 | The v0.1.153 fix is in the chat driver (`chat-mcp-tools.ts:561-566`, commit `84450939f`). Codex counts `failed` as settled and waits at most 30 s. The v0.1.178 fix drops a URL that answers 405 (`server/host/mcp-url-checks.ts:20-24`). Still open: the Codex launch slot is held during the MCP wait (`codex.ts:1351-1363`), so one slow server delays other launches by up to 30 s. A failed server makes the next Codex turn start cold (`:679`). At `e1cc6a290`, repaired after the tag v0.1.186 (`3ce9cc7bf`, issue #4386): a Claude process whose configured MCP server did not connect is closed after the turn, so the next turn connects the server again (`claude.ts:1293`, `:1375`). Before, the tools of that server stayed missing for each later turn of the warm process |
-| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred). At `238f2c67e` the provider docs say that conversations of an older setup stay in the person's ChatGPT or Codex history, that isolation applies only to new sessions, and that the person archives them one at a time, with no bulk cleanup (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`, commit `d6d8785aa`) (changed in v0.1.187) |
-| Usage and cost numbers corrected | v0.1.178 | Fixed by commit `a9d483545`: a fork books only the growth over a stored base (`claude-keepwarm.ts:86-99`, `claude-cost-history.ts:71-92`). Still open: an aborted ping or summary books nothing, although its prompt was sent (`claude-keepwarm.ts:212-215`, `cache-keepwarm.ts:122`). A summary dropped as busy books nothing (`claude-warm-summary.ts:139`). With no matching base, the whole total is booked (`claude-cost-history.ts:44`) |
+| Sign-in to an engine, and engine CLIs that change | v0.1.101, v0.1.153, v0.1.177, v0.1.178 | v0.1.101: Codex 0.160 shell policy, commit `6ba128a89` (`codex.ts:129-150`). v0.1.153: `claudeOAuthExpired` gives `auth_required` (`claude.ts:1487`, commit `e5a4e223f`). v0.1.177 and v0.1.178: a half-written `auth.json` is not a missing login (`codex-login.ts:70-71`), and the Claude snapshot keeps the last known auth (`claude.ts:1770`). Both drivers hold many facts pinned to a CLI version. Still open: an unknown Claude version counts as supporting every flag (`claude-cli-version.ts:36-38`). At `e1cc6a290`, repaired in v0.1.186: an older Claude CLI that keeps a stale system prompt now gets a new session when the bot's instructions change (`claude.ts:941-950`, commit `5638d70a4`). The rebuild check does not trust an unknown version (`:931`). Still open: the record of the prompt is in memory only (`:747`). At `54a74441f`: three more CLI facts with a version or a text: the Codex 0.167.0 writer lock (`codex-errors.ts:15-17`), the serde text of an older Codex for `thread/inject_items` (`codex-instructions.ts:123`), and Antigravity's MCP bearer that a live process keeps (`antigravity.ts:202-204`) (changed in v0.1.190) |
+| The size of the tool list of one turn | v0.1.182 | Claude uses tool search and deferred tools, and has no open gap (`claude-tool-search.ts`, `agents-claude-defer.ts`). For one ACP CLI, a byte budget came in v0.1.182 (`09a4d73cb`) and v0.1.184 (`b2e662007`). Still open: over the budget there is only a log line (`session-tool-budget.ts:90-92`). The first session guesses the list of a relayed server. A server that is not relayed is not fitted. At `54a74441f`: the Local VM and VPS computer bridges are relayed and sized (`session-tool-budget.ts:24`, `3fa9bc914`). An attempt to name the tools left out was reverted in the same release (`5e834000d`). The gap of P598 stays (changed in v0.1.190) |
+| One slow or stuck part blocks all the others | v0.1.153, v0.1.178 | The v0.1.153 fix is in the chat driver (`chat-mcp-tools.ts:561-566`, commit `84450939f`). Codex counts `failed` as settled and waits at most 30 s. The v0.1.178 fix drops a URL that answers 405 (`server/host/mcp-url-checks.ts:20-24`). Still open: the Codex launch slot is held during the MCP wait (`codex.ts:1351-1363`), so one slow server delays other launches by up to 30 s. A failed server makes the next Codex turn start cold (`:679`). At `e1cc6a290`, repaired after the tag v0.1.186 (`3ce9cc7bf`, issue #4386): a Claude process whose configured MCP server did not connect is closed after the turn, so the next turn connects the server again (`claude.ts:1293`, `:1375`). Before, the tools of that server stayed missing for each later turn of the warm process. At `54a74441f`: in the chat driver, a local model waits for every MCP server before its first request, and other models wait for the servers of the last turn (`openai-chat.ts:557`). So one slow server delays the start of such a turn, up to its start limit. Inferred. A package-runner server that joins later gets 120 s, not 8 s (`chat-mcp-tools.ts:826-829`, `d92aa550c`) (changed in v0.1.190) |
+| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred). At `238f2c67e` the provider docs say that conversations of an older setup stay in the person's ChatGPT or Codex history, that isolation applies only to new sessions, and that the person archives them one at a time, with no bulk cleanup (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`, commit `d6d8785aa`) (changed in v0.1.187). At `54a74441f`: on Windows without Developer Mode, the file link of `auth.json` fails, so each own-login Codex turn runs in the person's own home. Only a log line says so, because `19250eabb` took the chat notice out again (`codex-shared-home.ts:155-159`, `9a8edf9b2`) (changed in v0.1.190) |
+| Usage and cost numbers corrected | v0.1.178 | Fixed by commit `a9d483545`: a fork books only the growth over a stored base (`claude-keepwarm.ts:86-99`, `claude-cost-history.ts:71-92`). Still open: an aborted ping or summary books nothing, although its prompt was sent (`claude-keepwarm.ts:212-215`, `cache-keepwarm.ts:122`). A summary dropped as busy books nothing (`claude-warm-summary.ts:139`). With no matching base, the whole total is booked (`claude-cost-history.ts:44`). At `54a74441f`: the chat driver sends each turn again as it was sent, so a prompt cache can reuse it (`openai-chat-replay.ts:74-112`, `05f3a389a`). A custom Claude endpoint can opt into keep-warm pings with no check of its cache life (`claude-endpoints.ts:68-83`, `d5d7a454f`) (changed in v0.1.190) |
 
 Two repairs of this feature up to `e1cc6a290` fit no row of section 5 of
 `changelog.md`. Each one is a native session that the provider refuses on
@@ -1893,7 +2285,10 @@ the steer back as unread (P590) and close the session.
 - **P254** (`docs/plan/context.md`): the warm summary run still has no time
   limit (`server/warm-summary.ts:143`).
 - **P250** (`docs/plan/context.md`): the tool bridge is still gated by the
-  driver name (`server/agents-bridge-switch.ts:269`, `:280`).
+  driver name (`server/agents-bridge-switch.ts:269`, `:280`). At
+  `54a74441f` one more check reads the driver kind: an OpenAI-compatible
+  server that the person marks `local` counts as a local model
+  (`agents-bridge-switch.ts:40-47`, commit `b14f59343`).
 - **P504** (`docs/plan/engines-and-accounts.md`): checked again at
   `42f86aefd`. Codex keeps the person's own home, and so reads `AGENTS.md`,
   in these cases (`codex-shared-home.ts:148-155`):
@@ -1901,9 +2296,19 @@ the steer back as unread (P590) and close the session.
   - a keyring login.
   - a link that fails.
   - a home that cannot be made.
+
+  At `54a74441f` the cases are the same (`codex-shared-home.ts:152`,
+  `:155-163`). On Windows without Developer Mode the link of `auth.json`
+  always fails, so this is the normal case there. Only a server log line
+  says so (commits `9a8edf9b2`, `19250eabb`).
 - **P19 and P40** (`docs/plan/write-only-secrets.md`): the token of a
   custom Claude endpoint is clear text in `config.json`
-  (`claude-endpoints.ts:2-3`, `:96-100`).
+  (`claude-endpoints.ts:2-3`, `:96-100`; `:116-120` at `54a74441f`).
+- **P598** (`docs/plan/engine-turn-lifecycle.md`): the reference tried a
+  "tools left out" note and a rule that keeps the coordination tools
+  (#7853, `63292208c`, `a7adf58a4`), and reverted all of it in the same
+  release because its tests failed in CI (`5e834000d`). At `54a74441f`
+  the log line of `session-tool-budget.ts:90-92` is still the only signal.
 - **P60 and P63** (`docs/plan/driver-contract.md`, `docs/plan/acp-core.md`):
   - the full protocol of the fake Claude CLI and of the fake Codex app
     server (section 6).
@@ -1954,3 +2359,23 @@ the steer back as unread (P590) and close the session.
     start a new process until the start check leaves the server out of
     turns (`server/mcp-health.ts:142-145`). This is inferred from the code.
     No test covers it.
+
+- The update to `54a74441f` (2026-12-02):
+  - The commits from `238f2c67e` to `fa1a92378` are not read for this
+    file. Batch 16 did not have it in a worktree.
+  - `server/index.ts` changed by 260 lines added and 303 removed in the
+    range. Only its cites in the statements above that this update
+    corrects were checked again (`:148`, `:1676`, `:5166-5173`). The other
+    `index.ts` cites stay at the commit of their section.
+  - Inferred from the code, not run: an Antigravity bot with a computer
+    starts a new process each turn; a local chat model waits for its
+    slowest MCP server; a thread key alone could give one bot the sent text
+    of another bot; the other holder of a Codex writer lock can be a
+    process that this server left behind.
+  - Nobody checked what Codex does with `on-request` under a turn sandbox
+    of `externalSandbox`, or a Custom approval profile in a seccomp box.
+  - The cites of `server/drivers/codex.test.ts` in the table of moved lines
+    come from the reader's map of the insertions; the reader checked them
+    by test title and a sample, not one by one.
+  - The `asd-ste100` skill was not in the skill list of the writer. The
+    writer applied its rules by hand.

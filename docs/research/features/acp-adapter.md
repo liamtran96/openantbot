@@ -6,7 +6,9 @@ is `cursor.md` in [`../reference-features.md`](../reference-features.md),
 group 2. The crate that gets the port is `bot-engine`, step 9 of
 [`../../plan/README.md`](../../plan/README.md).
 
-- **Reference commit:** `ad27f0716` (2026-11-24).
+- **Reference commit:** `ad27f0716` (2026-11-24). The section "Changes up
+  to `54a74441f` (v0.1.190)" reads the commits from `fa1a92378` to
+  `54a74441f`, with lines at `54a74441f`.
 - **Method:** a workflow of five subagents (A to E), one for each group of
   files. Each subagent read its files completely and gave a file and a line
   for each fact. The lead checked 26 key claims against the code. All 26
@@ -37,7 +39,7 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
   (`driver-hooks.ts:9-59`) are part of `AcpSupport`.
 - **A snapshot:** the status of one engine instance: `available` or
   `unavailable`, the version, and `authenticated?: boolean`
-  (`server/contracts.ts:391-393`).
+  (`server/contracts.ts:391-393`, `:404-406` at `54a74441f`).
 - **Device sign-in:** a sign-in where the server runs the CLI's own login
   command and shows the person a link (and, for some engines, a code). The
   person finishes it in a browser on any device. For Cursor there is a link
@@ -77,7 +79,8 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
    - Any JSON-RPC error with code `-32000` is classified as
      `invalid_credentials` (`cursor.ts:386`). The turn then stops as
      `auth_required`. The engine is then held as signed out for 60 minutes
-     (`core.ts:1376-1418`, `limit-takeover.ts:152-155, 325`,
+     (`core.ts:1376-1418`, `limit-takeover.ts:152-155, 325`; `:155-158`,
+     `:333` at `54a74441f`,
      `server/limit-resets.ts:110`). When the bot has a backup that the
      person chose, or an automatic recovery backup, new turns of the bot go
      to that backup (`server/automatic-recovery.ts:10-19`).
@@ -108,6 +111,134 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
   launch through `powershell.exe -File` is real code (section 3.3).
 - The chain from one engine error to a backup engine (section 3.9).
 - The lines of `acp-core.md` that are now wrong (section 9.2).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the commits from `fa1a92378` to `54a74441f`. The commit
+`54a74441f` is the tag v0.1.190, of 2026-12-01. Before, this file was read
+at `ad27f0716` (2026-11-24). The dates of the items are commit dates; the
+author dates can be earlier. The commits from `ad27f0716` to `fa1a92378`
+are not read yet for this file. They belong to the catch-up batch. Lines
+are at `54a74441f`. v0.1.190 is the first release after v0.1.187, so each
+commit below is first in v0.1.190. The mark "(changed in v0.1.190)" shows
+a statement that this section changed in place.
+
+The files of the Cursor adapter did not change in the range:
+`cursor.ts`, `cursor-release.ts`, `docs/cursor.md`, `device-auth.ts`,
+`shared/device-sign-in.ts`, `provider-auth-sessions.ts`,
+`DeviceSignIn.tsx`, `EngineSetup.tsx`, `env-path.ts`, `procs.ts` and the
+Cursor tests have no net diff. The changes come from the core, from
+`limit-takeover.ts` and from line moves in shared files.
+
+Section 1 names "changelog problem 1" to "4" with its own meanings. This
+section names each problem of `changelog.md` section 5 by its words, with
+its number in the order of that table: #2 the same work done two times,
+or lost, #4 sign-in and engine CLIs that change, #5 a secret or an access right in the wrong place, #6 a feature
+added, then removed or reversed, #9 the approval model changed, #10 tests
+that fail by chance.
+
+1. **The permission card of the core reads the earlier updates of the
+   call.** Commits `6e082e4cb` and `a52947e7b` (2026-11-28). This item
+   records the net result of the two commits.
+   - Each ACP adapter uses this card, Cursor too. When a request leaves a
+     field out, the summary and its `Reason:` line read the earlier
+     `tool_call` and `tool_call_update` of the same call in this turn
+     (`core.ts:592`, `:603-604`, `tool-call-details.ts:11-32`).
+   - The tool name, the answer with no card, the session key and the
+     command grant read the request alone (`core.ts:587`, `:593`,
+     `:600-602`, `:677-680`).
+   - A request whose `toolCallId` starts with `interaction_` is a question.
+     It keeps its own text and never reads the earlier updates
+     (`core.ts:586`, `:592`). Its choices still come from the option names
+     (`:605-611`).
+   - No Cursor test covers the new card text. The core tests use the
+     driver of the xAI CLI (`acp.test.ts:1689`).
+   - Sections it changes: 3.2 item 3, 3.10 item 7.
+   - Problems: it fixes a case of #4 (an engine that sends only the id
+     gave a card with no command). The take-back in two hours is a case of
+     #6. `acp-core.md`, section "Changes up to `54a74441f`", item 1, has
+     the detail and two open risks.
+2. **The app's own screenshots stay out of the reply.** Commits
+   `7c2ed6857` and `02451863a` (2026-11-30).
+   - The core drops the images of a tool call of the app's own computer,
+     browser or lent computer, when the app mounted that server for this
+     turn (`tool-items.ts:26`, `server/mcp-tool-images.ts:41-61`). The bot
+     still gets the image in its tool result.
+   - The core finds such a call only by its title, in the form
+     `mcp__<server>__<tool>` (`core.ts:767`, `turn-state.ts:98`). No Cursor
+     test shows how Cursor names an MCP call. The titles in the Cursor
+     tests are "Setup" and "Watching: ..." (`cursor.test.ts:544`, `:799`).
+     So it is not verified that the rule works for Cursor.
+   - Section it changes: 3.11.
+   - Problem: #5 (a picture of the person's desktop in the chat reply).
+3. **Antigravity starts a new process when its MCP set changes.** Commit
+   `be32e53f6` (2026-11-29). Antigravity now sets `restartOnMcpChange`,
+   as Cursor does (`antigravity.ts:202-204`). The rule of the core is the
+   same for both: a pooled session is used again only when its MCP set
+   and its held system text are the same (`core.ts:953-954`). The lines
+   of `antigravity.ts` moved by 3 after line 201: the hooks of section
+   3.12 item 6 are `antigravity.ts:263-284` (cited `:251-272`), and
+   `skipsAuthenticate` is `:263` (section 9.2 cites `:251`). Problems: it
+   fixes one case of #4 and #5 for Antigravity. Cursor does not change.
+4. **The order of the backups for a limit of one model.** Commit
+   `8db3a211b` (2026-11-28).
+   - For a limit of one model or of its credits, the backups that the
+     person chose now come first, in their order. The default model of the
+     same AI comes after them (`limit-takeover.ts:220-223`). Before, that
+     default came first.
+   - The path of a sign-out does not change. For the scope `signed-out`,
+     the list is `signedOutChosen`, else the backups that the person chose
+     (`:221`). The chain of section 3.9 for a Cursor error `-32000` stays.
+   - The doc comment now says: "A bot with no backup chosen gets none, and
+     no other AI is picked for it: with none usable the bot waits for the
+     reset or a sign-in." (`:196-201`). This answers in part the item of
+     section 9.1 about a bot with no backup. This file did not read
+     `deps.chosen` and `signedOutChosen`.
+   - The lines of `limit-takeover.ts` after line 196 moved. Sections 1,
+     3.7, 3.9, 8 and 9.1 now give the lines at `54a74441f` (changed in
+     v0.1.190). The checks of the lead in section 2 keep the lines of
+     `ad27f0716`.
+   - Problem: section 6 of `changelog.md`, row "A bot at a usage limit",
+     gets one more change of the order.
+5. **The window guides a retry after Cursor drops its stream.** Commits
+   `c5a052504` (2026-11-29) and `458856dc8` (2026-11-30). Another group of
+   this update owns them. When the error of a failed turn matches
+   "Stream ended without turnEnded", the row keeps Retry and adds the
+   line "Check what already ran, then send a follow-up in this chat with
+   only the work that remains." (`src/components/FailedTurnFix.tsx:26-28`,
+   `en.json:2767`). The window finds this error by its words. Problems:
+   #4 (an engine error known by its words) and #2 (a retry can do work
+   two times).
+6. **Line moves only.** The range changed these shared files, and this
+   file now gives their lines at `54a74441f` in place:
+   - `server/routes/instances.ts` (section 3.8): the sign-in routes are
+     `:341-438` (cited `:319-414`). Each cited line of that block moved by
+     22.
+   - `server/index.ts` (sections 3.1, 3.8, 3.9): `COMMAND_ALLOWLIST_DRIVERS`
+     is `:1071-1073`, `ProviderAuthSessions` is made at `:1358`, the end of
+     a browser session revokes its flows at `:4625`, the sign-out hold
+     reads the snapshot at `:8637`, and the waiting sign-in holds back a
+     move (`:9338`), a fleet reload (`:11868`) and maintenance
+     (`:15019`).
+   - `server/contracts.ts` (sections 1, 3.7, 4.1): `authenticated?:
+     boolean` is `:406`, and the sign-in types are `:522-542`.
+   - `src/locales/en.json` (sections 3.2, 5.1, 5.2, 8): the levels are
+     `:3748`, `:3754`, `:3757`, the sign-in title is `:3930`, the Cursor
+     texts are `:6504-6511`, and the shared texts are `:6444`, `:6464`,
+     `:6468`, `:6474`, `:6476`, `:6477` and `:6483`.
+   - `server/drivers/acp/acp.test.ts` (section 6.2): the test of the env
+     is `:1248-1276` (cited `:1225-1253`).
+   - `server/testing/fake-acp-cli.ts` (sections 2, 6.1, 6.3): the fake
+     `status` is `:441-446` (cited `:429-434`), the dump of the env keys
+     is `:340-404` (cited `:328-392`) and the dump files are `:405-427`
+     (cited `:393-415`). The file has 2028 lines (cited 1957).
+   - The `core.ts` lines of this file come from `ad27f0716` (1559 lines).
+     At `54a74441f` it has 1538 lines. The range changed it only in
+     place, so its drift comes from the catch-up commits. This section
+     corrects only the lines of the permission and question handler, which
+     the range changed: `:586-591` (cited `:593-599`), `:586`, `:605-611`
+     (cited `:594, 613-619`), and the question between turns,
+     `:518-525` (cited `:527-531`).
 
 ## 2. Files read completely
 
@@ -254,7 +385,7 @@ All paths are in the reference project at `ad27f0716`. No file under
 | `pickAuthMethod` (required) | `null` when a key is in the environment, else `"cursor_login"` if offered (`:511-513`) | The ACP `authenticate` call (`core.ts:1092-1106`) |
 | `authFailure` (required) | `"continue"` (`:514`) | A failed `authenticate` is ignored (`driver-hooks.ts:123-126`) |
 | `isAuthenticated` (required) | `probeCursorAuth` (`:515`) | The snapshot only (`core.ts:1449`) |
-| `questionRequests` | `{"cursor/ask_question": ...}` (`:470`) | Section 3.10 (`core.ts:527-531, 571-572`) |
+| `questionRequests` | `{"cursor/ask_question": ...}` (`:470`) | Section 3.10 (`core.ts:527-531, 571-572`; `:518-525`, `:563-564` at `54a74441f`) |
 | `askTool` | `"AskQuestion"` (`:470`) | Named as the engine's own ask tool (`capabilities.ts:19`) |
 | `cliVersion` | `CURSOR_CLI_VERSION` (`:472, 315`) | Section 3.4 (`core.ts:1445`) |
 | `deviceSignIn` | `CURSOR_SIGN_IN` (`:479, 332-343`) | Section 3.8 (`core.ts:375, 1514`) |
@@ -286,7 +417,8 @@ All paths are in the reference project at `ad27f0716`. No file under
      `shareProcess`: not set. Cursor has one process for each thread.
 6. Engine behaviour is keyed by the `driverKind` string in at least six
    lists: `approval-mode.ts:24, 44`, `capabilities.ts:17-49`,
-   `tool-scope-support.ts:4-9`, `index.ts:1067-1070`,
+   `tool-scope-support.ts:4-9`, `index.ts:1067-1070` (`:1071-1073` at
+   `54a74441f`),
    `engine-memory.ts:56` and `process-buckets.ts:29`.
 
 ### 3.2 Launch: argv, environment, home folder and working folder
@@ -308,14 +440,18 @@ All paths are in the reference project at `ad27f0716`. No file under
 
 | Level | Text in the UI | Cursor argv |
 |---|---|---|
-| Ask | "Ask for approval" (`en.json:3564`) | none |
-| Auto | "Approve for me" (`en.json:3570`) | `--auto-review` |
-| Full | "Full access" (`en.json:3573`) | `--force` |
+| Ask | "Ask for approval" (`en.json:3564`, `:3748` at `54a74441f`) | none |
+| Auto | "Approve for me" (`en.json:3570`, `:3754` at `54a74441f`) | `--auto-review` |
+| Full | "Full access" (`en.json:3573`, `:3757` at `54a74441f`) | `--force` |
 
 3. Under Ask, Cursor sends `session/request_permission` and the core shows
    an approval card. The core answers alone only when `allowsAlone` says
    so, or for the old `fullAuto` with no level. It never answers a question
-   alone (`core.ts:593-599`).
+   alone (`core.ts:593-599`, `:586-591` at `54a74441f`). At `54a74441f`, the
+   summary of the card can come from the earlier `tool_call` and
+   `tool_call_update` of the same call, when the request leaves a field
+   out. The decision still reads the request alone (`core.ts:592`,
+   `:603-604`) (changed in v0.1.190).
 4. The process contract has the argv and `fullAuto` (`core.ts:933-934`),
    and a hash of the environment (`core.ts:930`). So a new model or a new
    level starts a new process.
@@ -517,16 +653,18 @@ All paths are in the reference project at `ad27f0716`. No file under
       "unauthenticated", "logged out"), then the positive words
       (`:276-282`).
    5. When no run gives an answer, it returns `false` (`:310`).
-2. The snapshot type has no "unknown" value (`contracts.ts:393`).
+2. The snapshot type has no "unknown" value (`contracts.ts:393`, `:406` at
+   `54a74441f`).
 3. What reads `authenticated === false`:
    - The setup card shows the sign-in card (`EngineSetup.tsx:22-24, 616`).
    - The engine is not ready, so it is not chosen as a default or as a
      backup (`default-model-selection.ts:42-48`,
-     `limit-takeover.ts:170-173`).
+     `limit-takeover.ts:170-173`; `:174-176` at `54a74441f`).
    - A sign-out hold of the engine continues while the snapshot says
-     `false` (`limit-takeover.ts:152-155`, `index.ts:8655`).
+     `false` (`limit-takeover.ts:152-155`, `index.ts:8655`; `:155-158` and
+     `:8637` at `54a74441f`).
 4. A "Check" action forgets the cached state and the snapshots
-   (`instances.ts:340-348`). A change from signed out to signed in calls the
+   (`instances.ts:340-348`, `:362-370` at `54a74441f`). A change from signed out to signed in calls the
    `onSignedIn` listeners (`registry.ts:482-484`).
 
 ### 3.8 The sign-in card (device sign-in)
@@ -538,10 +676,12 @@ Cursor gives it only the spec `CURSOR_SIGN_IN` (`cursor.ts:332-343`).
 
 1. The card sends `POST /api/instances/:id/auth/start`
    (`DeviceSignIn.tsx:213-228`). The route is in
-   `server/routes/instances.ts:319-414`, not in `server/index.ts`.
+   `server/routes/instances.ts:319-414` (`:341-438` at `54a74441f`), not in
+   `server/index.ts`.
    - A body that is not JSON gives 415. An unknown instance gives 404
-     (`instances.ts:332-334, 371`).
-   - The owner of the flow is the browser session (`instances.ts:320-321`).
+     (`instances.ts:332-334, 371`; `:354-356`, `:393` at `54a74441f`).
+   - The owner of the flow is the browser session (`instances.ts:320-321`,
+     `:342-343` at `54a74441f`).
 2. `ProviderAuthSessions.start` (`provider-auth-sessions.ts:32-64`):
    - A busy flow, or a live flow of another owner, gives 409 (`:35-36`).
    - The same owner with a live flow gets the same flow (`:38`).
@@ -605,12 +745,13 @@ Cursor gives it only the spec `CURSOR_SIGN_IN` (`cursor.ts:332-343`).
 5. The card polls `GET /auth/status?flowId=` every 2 s
    (`DeviceSignIn.tsx:180-211`). A final phase sets `expiresAt` to 0 and
    forgets the snapshots (`provider-auth-sessions.ts:81`,
-   `instances.ts:327`).
+   `instances.ts:327`, `:349` at `54a74441f`).
 
 **Cancel, revoke and sign-out.**
 
 1. Cancel: `POST /auth/cancel {flowId}`, with a body limit of 4,096 bytes
-   (`DeviceSignIn.tsx:230-242`, `instances.ts:406-408`). A new revision drops
+   (`DeviceSignIn.tsx:230-242`, `instances.ts:406-408`, `:428-430` at
+   `54a74441f`). A new revision drops
    the polls that are in progress (`provider-auth-sessions.ts:98-105`).
 2. The stop of the child: `killCliTree(child, 1500)`. If that fails, SIGKILL
    goes to the group, then the code waits 1.5 s for `close`
@@ -619,7 +760,8 @@ Cursor gives it only the spec `CURSOR_SIGN_IN` (`cursor.ts:332-343`).
 3. When the child does not stop, the phase is "failed" and the lock of the
    home stays until the OS reports `close` (`device-auth.ts:360-369`).
 4. When a browser session ends, its flows are cancelled
-   (`provider-auth-sessions.ts:124-135`, `index.ts:4622`).
+   (`provider-auth-sessions.ts:124-135`, `index.ts:4622`, `:4625` at
+   `54a74441f`).
 5. Cursor has no `logoutArgs`, so the app has no sign-out for Cursor
    (`device-auth.ts:63`, `registry.ts:568`).
 
@@ -630,7 +772,8 @@ Cursor gives it only the spec `CURSOR_SIGN_IN` (`cursor.ts:332-343`).
 - A waiting flow counts as `active` for up to 15 min
   (`provider-auth-sessions.ts:27-30, 39`). While it is active, the server
   holds back a fleet reload (`index.ts:11915`), maintenance
-  (`index.ts:15134`) and a move (`index.ts:9370`).
+  (`index.ts:15134`) and a move (`index.ts:9370`). At `54a74441f` these are
+  `index.ts:11868`, `:15019` and `:9338`.
 
 ### 3.9 ACP `authenticate`, error classes and the backup engine
 
@@ -660,19 +803,29 @@ Cursor gives it only the spec `CURSOR_SIGN_IN` (`cursor.ts:332-343`).
      new session in its place (`core.ts:1151-1157`).
 4. The chain to a backup engine:
    1. `signedOutStop` is true for `auth_required`, except when the words say
-      "credits" or "quota" (`limit-takeover.ts:89-93`).
-   2. Then `noteSignedOut` stores the time (`limit-takeover.ts:157-162,
+      "credits" or "quota" (`limit-takeover.ts:89-93`, `:92-96` at
+      `54a74441f`).
+   2. Then `noteSignedOut` stores the time (at `54a74441f`:
+      `limit-takeover.ts:160-165`, `:333`; cited `limit-takeover.ts:157-162,
       325`).
    3. `signedOutHeld` is true for `SIGNED_OUT_RECHECK_MS` (60 min,
       `limit-resets.ts:110`), or longer while the snapshot says `false`
-      (`limit-takeover.ts:152-155`, `index.ts:8655`).
+      (`limit-takeover.ts:152-155`, `index.ts:8655`; `:155-158` and `:8637`
+      at `54a74441f`).
    4. While it is held, a new turn of the bot goes to a backup
-      (`limit-takeover.ts:218, 275`). The backups are the bot's own list,
+      (`limit-takeover.ts:218, 275`; `:221`, `:280-281` at `54a74441f`). The
+      backups are the bot's own list,
       else the automatic recovery backup when it is on
-      (`server/automatic-recovery.ts:10-19`, `index.ts:8655`). The switch is
+      (`server/automatic-recovery.ts:10-19`, `index.ts:8655`, `:8637` at
+      `54a74441f`). The switch is
       on unless `OMB_QUOTA_SWITCH=0` (`server/quota-switch.ts:85-87`).
    5. A turn that works, or a new sign-in, ends the hold
-      (`limit-takeover.ts:164-169`).
+      (`limit-takeover.ts:164-169`, `:167-172` at `54a74441f`).
+   6. At `54a74441f`, commit `8db3a211b` changes only the order for a
+      limit of one model or of its credits: the backups that the person
+      chose come first, then the default model of the same AI
+      (`limit-takeover.ts:220-223`). The path of a sign-out does not change
+      (`:221`) (changed in v0.1.190).
 5. So one Cursor error with code `-32000` can move a bot with a backup to
    that backup for 60 minutes. A status probe that times out at that time makes the hold
    longer.
@@ -717,10 +870,13 @@ Cursor gives it only the spec `CURSOR_SIGN_IN` (`cursor.ts:332-343`).
    - No answer: `{outcome: "cancelled"}`.
 6. A turn that ends while the card is open sends `cancelled`. A question
    that comes between turns gets `cancelled` and no card
-   (`core.ts:527-531`).
+   (`core.ts:527-531`, `:518-525` at `54a74441f`).
 7. A `session/request_permission` whose `toolCallId` starts with
    `interaction_` becomes a card with one question, made from the option
-   names (`core.ts:594, 613-619`).
+   names (`core.ts:594, 613-619`; `:586`, `:605-611` at `54a74441f`). Its text
+   is the request's own. It never reads an earlier `tool_call` with the
+   same id (`core.ts:592`, test `acp.test.ts:1740-1744`) (changed in
+   v0.1.190).
 8. Other `cursor/*` methods, for example `cursor/create_plan`, get `-32601`
    (`core.ts:573-576`, `docs/cursor.md:131-133`).
 
@@ -742,6 +898,14 @@ Cursor gives it only the spec `CURSOR_SIGN_IN` (`cursor.ts:332-343`).
    (`tool-scope-support.ts:8, 16-21`, `core.ts:865-867`).
 5. The client offers no file system and no terminal (`core.ts:1081-1085`).
    Cursor uses its own tools.
+6. At `54a74441f`, the core keeps the screenshots of the app's own
+   computer, browser or lent computer out of the chat reply, when the app
+   mounted that server for this turn (`tool-items.ts:26`,
+   `server/mcp-tool-images.ts:41-61`). The core finds such a call only by a
+   title of the form `mcp__<server>__<tool>` (`core.ts:767`,
+   `turn-state.ts:98`). It is not verified that Cursor names its MCP calls
+   so. If it does not, these screenshots still go into the reply (changed
+   in v0.1.190).
 
 ### 3.12 Changes of the core from `ed8cb7278` to `ad27f0716`
 
@@ -789,7 +953,8 @@ Antigravity CLI) and `fbdd6d96f` (GitHub access for the git of bots).
    `core.ts:1478`). An RPC error keeps its `code` and `data` (`:132`).
 5. **`procs.ts`.** The GitHub credential of section 3.2, item 8.
 6. **Effect on Cursor: none.** Cursor sets none of the 15 hooks. Only
-   `server/drivers/antigravity.ts:251-272` uses the new hooks.
+   `server/drivers/antigravity.ts:251-272` uses the new hooks (`:263-284` at
+   `54a74441f`).
 7. **Sizes.** `core.ts` 1573 to 1559 lines. `driver-hooks.ts` 122 to 130.
    `background-text.ts` 231 to 233.
 
@@ -811,7 +976,7 @@ Out of our plan. What it is, and where it is:
   folder `:711-756`, activation `:838-876`, boot check `:285-329`, shared
   run `:887-894`).
 - **Install route and fallback to npm:** `server/engine-install.ts:51-102`,
-  `server/harness/registry.ts:351-373`, `server/routes/instances.ts:363-368`.
+  `server/harness/registry.ts:351-373`, `server/routes/instances.ts:363-368` (`:385-390` at `54a74441f`).
 - **Card:** `src/components/EngineSetup.tsx:190-215, 725-750`.
 - **Updater:** `server/engine-updates.ts:241-260`.
 - **Tests:** `cursor-sign-in.test.ts:85-97`, `EngineSetup.cursor.test.ts`.
@@ -835,7 +1000,10 @@ Out of our plan. What it is, and where it is:
   `onAuthenticated`, `signInRejected`, `startupTimeoutMs` (30,000),
   `lifetimeMs` (900,000), `terminateTimeoutMs` (1,500).
 - `ProviderAuthenticationStart` and `ProviderAuthenticationStatus`
-  (`contracts.ts:504-521`): `phase` (`waiting`, `succeeded`, `verifying`,
+  (`contracts.ts:504-521`, `:522-542` at `54a74441f`; at `54a74441f`
+  `ProviderAuthenticationStart` has `kind?` and no `message?`, and
+  `ProviderAuthenticationStatus` has `message?` and `reason?`, from catch-up
+  commits that this file did not read): `phase` (`waiting`, `succeeded`, `verifying`,
   `failed`, `expired`, `cancelled`), `flowId`, `authorizationUrl`,
   `expiresAt`, `userCode?`, `message?`.
 - The flow of a browser session (`provider-auth-sessions.ts:5-14`):
@@ -901,11 +1069,13 @@ session cursor of a thread that the core keeps (see `acp-core.md`, 4.3).
 
 ### 5.1 The sign-in card
 
-- Title: "Sign in to {name}" (`engineSetup.signInTitle`, `en.json:3746`).
+- Title: "Sign in to {name}" (`engineSetup.signInTitle`, `en.json:3746`, `:3930` at `54a74441f`).
   Description: "Sign in with your Cursor account so your bots can use Cursor.
   You finish in your own browser, on any device; no terminal or password
-  sharing needed." (`engineSetup.cursor.description`, `en.json:6328`).
-- The texts of Cursor (`DeviceSignIn.tsx:64-75`, `en.json:6329-6335`):
+  sharing needed." (`engineSetup.cursor.description`, `en.json:6328`, `:6504` at
+  `54a74441f`).
+- The texts of Cursor (`DeviceSignIn.tsx:64-75`, `en.json:6329-6335`,
+  `:6505-6511` at `54a74441f`):
 
 | Key | Text |
 |---|---|
@@ -919,7 +1089,8 @@ session cursor of a thread that the core keeps (see `acp-core.md`, 4.3).
 - Shared texts: "Getting your sign-in code…" (`en.json:6289`), "Waiting for
   you to finish signing in…" (`:6293`), "Sign-in expires at {time}"
   (`:6269`), "Cancel sign-in" (`:6299`), "This code expired. Request a new
-  code to try again." (`:6302`), "Try again" (`:6307`). Three of them speak
+  code to try again." (`:6302`), "Try again" (`:6307`). At `54a74441f` these
+  are `en.json:6464`, `:6468`, `:6444`, `:6474`, `:6477` and `:6483`. Three of them speak
   of a code, but Cursor has no code.
 - States (`DeviceSignIn.tsx:102-151`):
   1. A final phase: one line, green for success.
@@ -943,7 +1114,8 @@ session cursor of a thread that the core keeps (see `acp-core.md`, 4.3).
 - On a Cloud: "Install Cursor here" with "About 185 MB download.", and no
   "Set CLI" or "Copy command" (`EngineSetup.cursor.test.ts:48-57`).
 - The approval levels: "Ask for approval", "Approve for me" and "Full
-  access" (`en.json:3564, 3570, 3573`). Edits is not offered for Cursor.
+  access" (`en.json:3564, 3570, 3573`; `:3748`, `:3754`, `:3757` at
+  `54a74441f`). Edits is not offered for Cursor.
 - Notices in the chat: the model notices of section 3.6 and the Fast error
   (`cursor.ts:462-463, 540-541, 553`).
 
@@ -956,8 +1128,9 @@ session cursor of a thread that the core keeps (see `acp-core.md`, 4.3).
 2. The driver runs against the fake ACP CLI as a real child process
    (`server/testing/fake-acp-cli.ts`). The tests set `FAKE_ACP_*`
    environment variables. The fake writes what it saw (argv, environment,
-   config) to files next to `FAKE_ACP_DUMP` (`fake-acp-cli.ts:393-415`).
-   It copies only a fixed list of environment keys (`:328-392`).
+   config) to files next to `FAKE_ACP_DUMP` (`fake-acp-cli.ts:393-415`,
+   `:405-427` at `54a74441f`). It copies only a fixed list of environment keys
+   (`:328-392`, `:340-404` at `54a74441f`).
 3. `FAKE_ACP_VERSION = "2026.10.22-27dcf5f"` is set for the whole driver
    block, because the driver checks the version shape
    (`cursor.test.ts:138-140`).
@@ -977,7 +1150,7 @@ session cursor of a thread that the core keeps (see `acp-core.md`, 4.3).
 - **Launch:** the argv for Full, Auto and Ask (`cursor.test.ts:287-324,
   456-482`). `CURSOR_API_KEY` reaches the child and `XAI_API_KEY` does not
   (`cursor.test.ts:287-312`). The Grok driver removes the Cursor keys
-  (`acp.test.ts:1225-1253`).
+  (`acp.test.ts:1225-1253`, `:1248-1276` at `54a74441f`).
 - **Version:** the pattern accepts Cursor builds and refuses curl, Grok,
   Claude Code and Codex outputs (`cursor-sign-in.test.ts:28-34`). A curl
   banner gives `notEngineCli` (`:56-66`).
@@ -1008,7 +1181,8 @@ session cursor of a thread that the core keeps (see `acp-core.md`, 4.3).
 
 - A status probe that fails or hangs, and what the snapshot, the registry
   or the backup engine then do (changelog problem 1). The fake `status`
-  cannot fail or hang (`fake-acp-cli.ts:429-434`).
+  cannot fail or hang (`fake-acp-cli.ts:429-434`, `:441-446` at
+  `54a74441f`).
 - Windows: each process test of the sign-in is skipped on Windows
   (`cursor-sign-in.test.ts:36, 134`). No test covers a `.cmd` or `.ps1`
   shim, or the stop of a process tree on Windows (changelog problem 2).
@@ -1117,11 +1291,12 @@ of the core. The custom adapter of P102 stays the simpler first adapter.
       new process for a new model (`core.ts:933`).
 13. **The texts of the sign-in card do not speak of a code** when the
     engine has none.
-    - Reason: `en.json:6289, 6301, 6302`.
+    - Reason: `en.json:6289, 6301, 6302` (`:6464`, `:6476`, `:6477` at
+      `54a74441f`).
 14. **A sign-in that nobody polls stops holding back maintenance.**
     - Reason: a waiting flow holds back reloads, maintenance and moves for
       up to 15 min (`provider-auth-sessions.ts:27-30`, `index.ts:9370,
-      11915, 15134`).
+      11915, 15134`; `:9338`, `:11868`, `:15019` at `54a74441f`).
 15. **Adapter hooks are synchronous or have a deadline.**
     - Reason: the hooks of the reference run on the event loop with no
       limit (`driver-hooks.ts:90, 98`). `promptOutcome` is awaited with no
@@ -1136,7 +1311,7 @@ of the core. The custom adapter of P102 stays the simpler first adapter.
 
 | Problem | Present? | Where |
 |---|---|---|
-| Sign-in to an engine, and CLIs that change | Yes. A probe failure is "signed out". `-32000` is "signed out" and moves a bot with a backup to it. Neither hiccup fix (Grok, and the core for adapters with `signInRequest`) reaches Cursor. The output of `status` and `models` changes between versions, so the adapter has two decoders for each | `cursor.ts:298-311, 381-397`, `limit-takeover.ts:152-155, 325`, `de4edc3ee`, `e9d08cade` |
+| Sign-in to an engine, and CLIs that change | Yes. A probe failure is "signed out". `-32000` is "signed out" and moves a bot with a backup to it. Neither hiccup fix (one other ACP adapter, and the core for adapters with `signInRequest`) reaches Cursor. The output of `status` and `models` changes between versions, so the adapter has two decoders for each | `cursor.ts:298-311, 381-397`, `limit-takeover.ts:152-155, 325` (`:155-158`, `:333` at `54a74441f`), `de4edc3ee`, `e9d08cade` |
 | Process control on Windows | In part. The launch has no shell and has strict rules. The stop can leave an orphan after a probe time-out (inference). No run tag on Windows. No test on Windows | `env-path.ts:340-378`, `procs.ts:428, 536, 676`, `cursor-sign-in.test.ts:36, 134` |
 | The person's own engine config reaches the bots | Yes. No engine home off a Team Cloud, no `CURSOR_CONFIG_DIR`, the default working folder is the home folder, and `--approve-mcps` always | `engine-homes.ts:1-3`, `core.ts:881`, `cursor.ts:497` |
 | One slow or stuck part blocks the others | Yes, for the threads of one Cursor instance: turns wait for the model read. A waiting sign-in holds back maintenance for up to 15 min. Other engines are not blocked | `core.ts:859`, `startup-model-catalog.ts:155-158`, `provider-auth-sessions.ts:27-30` |
@@ -1156,7 +1331,9 @@ of the core. The custom adapter of P102 stays the simpler first adapter.
   sign-in.
 - What the takeover does for a bot with no backup when its engine is held
   as signed out. `limit-takeover.ts:218` falls back to `picked`, which no
-  subagent read.
+  subagent read. At `54a74441f`, the doc comment says that such a bot gets no
+  backup and waits for the reset or a sign-in (`limit-takeover.ts:196-201`,
+  `:221`). `deps.chosen` and `signedOutChosen` are still not read.
 - Whether `cursor_login` really opens a browser when the token expires. The
   only source is the comment at `cursor.ts:509-510`.
 - The Windows orphan of section 3.3, item 8. It is an inference from the
@@ -1182,6 +1359,13 @@ of the core. The custom adapter of P102 stays the simpler first adapter.
 - How the `.ts` fakes run on Windows (a shebang and `chmod`).
 - The path of the startup model cache, and of `standaloneEnginesRoot`.
 - Which keys `stripControlPlaneEnv` and `PROVIDER_CREDENTIAL_ENV` remove.
+- From the update to `54a74441f` (v0.1.190): how Cursor names an MCP tool
+  call, so whether the rule for the app's own screenshots works for
+  Cursor. No Cursor test covers the new text of the permission card.
+- The lines of the catch-up range (`ad27f0716` to `fa1a92378`) in
+  `cursor.ts` and in the parts of `core.ts` that the range did not change
+  are not mapped to `54a74441f`. For example `ownMcpOverHttp` is
+  `cursor.ts:514` at `54a74441f` (cited `:504`).
 
 ### 9.2 Lines of `acp-core.md` that are now wrong
 

@@ -3,9 +3,11 @@
 Read on 2026-11-23 for step 3 of [`../../plan/README.md`](../../plan/README.md)
 (the `Driver` trait, capability flags and a fake driver, crate `bot-engine`).
 The reference project was at commit `d6660e2`. The section "Changes up to
-`fa1a92378` (after v0.1.187)" is at commit `fa1a92378` (2026-11-30). All
-paths are in the reference project. Nobody opened its `enterprise/`
-directory.
+`fa1a92378` (after v0.1.187)" is at commit `fa1a92378` (2026-11-30). The
+section "Changes up to `54a74441f` (v0.1.190)" is at commit `54a74441f`
+(2026-12-01, the tag v0.1.190), and so is each statement marked "changed in
+v0.1.190". All paths are in the reference project. Nobody opened its
+`enterprise/` directory.
 
 This file replaces the short note from before batch 1. It keeps sections 1
 and 5 of that note (the three layers, and how the server uses the contract),
@@ -115,6 +117,193 @@ sets the mode again on a file that exists
 |---|---|---|---|---|
 | The ACP core has a new stop reason, `tool_call_fragment`. A turn that ends with `end_turn` gets it when all of these are true: the person did not stop it, the reply is not only an error body, no tool runs or ended in the turn, and the reply text ends on tool-call markup. The markup is `</parameter>`, `</invoke>` or `<tool_call>` in lower case, or an open `<parameter` with an optional `name=`. An odd count of code fences means a cut-off example, so the check does not apply. The turn ends `ok: false` with the notice "{provider}'s reply ended on a tool call it never ran, so the turn was not completed." The reply text still shows. The check comes before `empty_turn` and `ended_after_tools`. No other server file names the stop reason. Commits of another worktree | `7d44583f8`, `712b7a455` | after v0.1.187 | `server/drivers/acp/turn-state.ts:139-148`, `:155-170`; `server/chat-notices.ts:94`; `src/locales/en.json:10317`; test `server/drivers/acp/turn-state.test.ts:128-129` | 3.8 |
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the range `fa1a92378..54a74441f`. The commit
+`54a74441f` is the tag v0.1.190, of 2026-12-01. Each commit of the range is
+in v0.1.190. The body of this file was read at `d6660e2`, and the section
+"Changes up to `fa1a92378`" read `238f2c67e..fa1a92378`. So the commits
+from `d6660e2` to `238f2c67e` are still not read. They belong to the
+catch-up batch. Each line number in this section is at `54a74441f`. The
+numbers of the problems follow the order of the table in section 5 of
+[`changelog.md`](../changelog.md): #1 is "A turn or a wait that does not
+end", and #17 is "The updater loops, sticks or breaks the window".
+
+The methods and the flags of the contract did not change:
+`server/runtime/capabilities.ts`, `server/drivers/acp/capabilities.ts`,
+`server/harness/registry.ts`, `server/drivers/builtIn.ts` and
+`server/testing/fake-driver.ts` have no diff in the range.
+`server/contracts.ts` has a small diff (item 6). Five readers read the
+commits of this range for six research files (`.research/` of this
+worktree). Items 2, 5 and 6 come from commits that no reader owned. The
+writer of this section read their diffs.
+
+1. **The text of a permission card comes from the earlier tool-call
+   updates of the turn.** ACP lets `session/request_permission` carry only
+   the id of the call. Mistral Vibe 3.1.2 sends only the id, and Kimi Code
+   2.4.1 leaves out `kind` and `rawInput`
+   (`server/drivers/acp/tool-call-details.ts:1-4`). So the card read "tool"
+   with no command. Now each turn keeps the fields of each tool call by its
+   id, at most 256 calls (`tool-call-details.ts:5-6`, `:11-32`;
+   `acp/core.ts:753`, `:771`, `:1023`). The summary of the card and its
+   `Reason:` line read that record, with the fields of the request on top
+   (`acp/core.ts:592`, `:603-604`). The tool name, the shell grant, the
+   sandbox flag and the session key read the request alone (`:593`,
+   `:600-602`, `:677-680`). A question keeps its own text (`:592`).
+   - Commits: `6e082e4cb` and `a52947e7b` (net result). The tool name does
+     not read the record, because it drives the automatic verdict, saved
+     grants and the decision log (commit text of `a52947e7b`).
+   - Sections it changes: 3.6. Item 1 of 3.6 now has the lines at
+     `54a74441f`.
+   - Problems: it fixes, in part, #4 (sign-in to an engine, and engine CLIs
+     that change). It touches #9 (the approval model changed) by design: no
+     decision changes.
+   - Open risks, from the code, not run:
+     - A request with no `rawInput` passes the safety floor on the path
+       that answers alone, because `acpAnswersAlone` is true for an empty
+       list (`acp/core.ts:587`; `server/drivers/permission-command.ts:58-61`,
+       `:69-74`). Only the legacy `fullAuto` with no approval mode and the
+       `allowsAlone` hook of Antigravity reach that path.
+     - The card always offers "Allow for this session" (`acp/core.ts:684`).
+       With no `rawInput` the operation key is null
+       (`permission-command.ts:130-134`). So with no `allow_always` option
+       of the engine, the driver keeps no grant (`acp/core.ts:593`, `:636`).
+       The person chose "for this session", and the next call asks again.
+2. **pi refuses a steer until pi accepts the prompt of the turn.** Before,
+   a steer that reached a new pi process before its prompt started a run
+   of its own. pi then refused the prompt as "Agent is already
+   processing", and the queued turn was lost (the commit text). Now
+   `steer` answers `"refused"` until the prompt is accepted, so the server
+   keeps the words in the queue for the next turn.
+   - Commit: `54588180f`.
+   - Lines: `server/drivers/pi.ts:442`, `:538`, `:872`.
+   - Sections it changes: 3.7 (steer), 3.10 (the steer row: pi still has
+     20 s for its answer).
+   - Problems: it fixes one case of #2 (the same work done or delivered two
+     times, or lost). P64 asks for the same idea: report an outcome only
+     when the engine confirms it.
+3. **Antigravity starts a new process when its MCP bearer changes.** The
+   session key holds the MCP servers with their tokens (section 3.3, step
+   7). An adapter with `restartOnMcpChange` uses a pooled session again
+   only when the session key is the same. Else the core closes the old
+   session with `"contract"` and starts a new process (`acp/core.ts:945`,
+   `:953-970`). The same flag stops a leaving process with `retireChild`
+   (`:422`). Antigravity now sets the flag, because "session/resume in a
+   live process keeps the MCP registrations it opened first"
+   (`server/drivers/antigravity.ts:202-204`).
+   - Commit: `be32e53f6`.
+   - Sections it changes: 3.3 (step 8: for Antigravity a new token is now
+     a new process).
+   - Problems: it fixes one case of #4 and of #5 (a secret or an access
+     right in the wrong place): an old bearer stayed in a live process. It
+     can add to #12 (memory and the number of processes), because a
+     bearer that changes each turn gives a cold start each turn. Inferred,
+     not run.
+4. **Codex: a conversation that another Codex process holds.** codex-cli
+   0.167.0 takes a writer lock on a loaded thread across processes
+   (`server/drivers/codex-errors.ts:15-17`). When `thread/resume` meets
+   that lock, the driver rebuilds the conversation one time in a new
+   session from the chat, with its own notice (`server/drivers/codex.ts:1280-1290`;
+   `codex-errors.ts:164-169`). With no text to rebuild from, the turn fails
+   with a fixed text on every route: the conversation "is open in another
+   Codex app or process", and the app "did not stop the other run"
+   (`codex-errors.ts:93`, `:142-144`). Also, an older Codex refuses
+   `thread/inject_items` with a parse error "unknown variant", not with
+   "method not found". That text now also gives "Update Codex and retry"
+   (`server/drivers/codex-instructions.ts:123-124`).
+   - Commits: `9a8edf9b2`, `8f34cdf1a`.
+   - Sections it changes: 3.3 (a busy state outside our process), 4.4
+     (Codex has its own error texts, and still does not call
+     `engine-errors.ts`).
+   - Problems: #7 ("busy" and races between bots): a race with another
+     process, and the reference gives up the native thread. #2: the
+     rebuild drops the tool results of the native session. #4: two CLI
+     versions give two error texts for one missing method, so the code
+     reads the words, not the error code.
+5. **The retry rule reads a status number only where it is a status.**
+   `classifyError` decides retry or stop from text (section 4.4). When the
+   text names an explicit status (`(status N`, `HTTP N` or
+   `API Error: N`), each other 400, 401, 402, 403, 404 or 422 in the text
+   is hidden before the terminal patterns run. Without an explicit status
+   the rule is as before.
+   - Commit: `09800c87c`.
+   - Lines: `server/drivers/retry.ts:63-79` (the terminal patterns),
+     `:110-117`, `:200-227`.
+   - Sections it changes: 4.4. The cited `retry.ts:188-214` is now
+     `:200-227`.
+   - Problems: no theme of section 5 names it. It is one more fix of a
+     failure that the code finds by its words, which is row "Engine CLIs
+     change" of section 7 of `changelog.md`.
+6. **Three optional fields for one-shot calls.** `TextGenerationOptions`
+   gets `threadId` (`server/contracts.ts:612`), `maxOutputTokens` (`:622`)
+   and `finalTextOnly` (`:624`). The Claude driver passes
+   `maxOutputTokens` to its one-shot call as `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
+   (`server/drivers/claude.ts:1783`, `:1939`). The comment of `recalled`
+   now says that a transcript engine replays the recall block as sent, so
+   the prompt cache of the provider keeps matching (`contracts.ts:131-133`).
+   - Commits: `ce17166c5` (`threadId`), `0897f8978` (`maxOutputTokens`,
+     `finalTextOnly`), `05f3a389a` (the comment).
+   - Sections it changes: 3.1 (item 2, the one-shot calls). The lines of
+     the contract moved; see the table below.
+   - Problems: none of section 5.
+7. **The fake engine gives no made-up usage for a failed title call.**
+   A title call with no scripted reply now writes "fake title failed" to
+   stderr and exits with 1 (`server/testing/fake-claude-cli.ts:558-561`).
+   Before, it printed a result with a made-up usage and a cost of $0.01.
+   The failed connection check still prints that made-up usage (`:534`).
+   - Commit: `b57f40e4d`.
+   - Sections it changes: 6 (the fake engine).
+   - Problems: #13 (usage and cost numbers corrected), in a test fixture,
+     and #10 (tests that fail by chance).
+8. **The model picker.** A pick in a conversation now changes only that
+   conversation, also for the owner (`src/components/ModelPicker.tsx:453`).
+   The menu while a turn runs keeps its two lines
+   (`src/components/ModelPickerBusyMenu.tsx:5-19`). The variant row is at
+   `ModelPicker.tsx:67-69`, no effort levels hide the control at `:70-71`,
+   and a pick while the bot works returns at `:450`.
+   - Commit: `26032f807`.
+   - Sections it changes: 5 (the lines only).
+   - Problems: #6: the scope control "Apply model changes to" was styled
+     three times in the range (`23469da11`, `6e7c59a5e`, `23c39f0ed`), then
+     removed.
+
+**Lines that moved.** The left column is the line that this file cites.
+
+| File | Cited | At `54a74441f` | Where this file cites it |
+|---|---|---|---|
+| `server/drivers/acp/turn-state.ts` | `:139-148`, `:155-170` (at `fa1a92378`); 138 lines | `:148-157`, `:164-179`; 179 lines | "Changes up to `fa1a92378`" |
+| `src/locales/en.json` | `:10317` | `:10441` | "Changes up to `fa1a92378`" |
+| `server/contracts.ts` | `:40-49`, `:253-364`, `:255-310`, `:311`, `:382`, `:597-632`, `:640-657` (at `d6660e2`) | `TurnNotStartedError` starts at `:42`, `ProviderAdapter` at `:262`, its `capabilities` at `:264`, `sendTurn` at `:320`, `SteerOutcome` at `:395`, `ProviderInstance` at `:637`, `ProviderDriver` at `:684`; 709 lines | 1, 3.1, 3.4, 4.1, 4.4 |
+| `server/drivers/retry.ts` | `:188-214` | `:200-227` | 4.4 |
+| `server/drivers/acp/core.ts` | `:733` (the 15-minute limit of a permission) | `:668` | 3.10 |
+| `server/tool-schema-profile.ts` | `:46` (`kimiAgent`) | `:54` | 8 (the table of problems) |
+| `src/components/ModelPicker.tsx` | `:72-74`, `:75-76`, `:466`; 1017 lines | `:67-69`, `:70-71`, `:450`; 972 lines | 5 |
+| `src/components/ModelPickerBusyMenu.tsx` | `:5-24`; 25 lines | `:5-19`; 19 lines | 5 |
+
+Most of the `contracts.ts` lines were already wrong at `fa1a92378`: the
+interface grew between `d6660e2` and `238f2c67e`. The catch-up batch reads
+that growth. The other cited lines of `claude.ts`, `codex.ts`, `pi.ts`,
+`openai-chat.ts`, `routes/instances.ts`, `Composer.tsx` and `index.ts`
+come from `d6660e2`, and this section does not map them.
+
+These commits of the range touch a cited file and change no statement of
+this file:
+
+- `512d24d38`: Codex in a bot box with a seccomp filter maps Ask and Auto
+  to other Codex settings (`server/drivers/codex.ts:1240`). See
+  [`approval-levels.md`](approval-levels.md).
+- `19250eabb`, `c5be420bb`, `ae5fa1ba7`: Codex notices and the place of the
+  clock line. See [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md).
+- `7c2ed6857`, `02451863a`: the app's own screenshots stay out of the
+  chat. See [`acp-core.md`](acp-core.md).
+- `702161edc`: a test with a fixed clock for `engineAdmission`.
+- `606f16e1c`, `11cdbfc3e`, `a25aea895`: `docs/custom-engines.md` now says
+  that a non-empty `instances` block replaces the list of built-in engines.
+- `server/routes/bot-messages.ts`, `src/components/Composer.tsx` and
+  `server/drivers/openai-chat.ts` changed for rooms, the `/new` command,
+  the order of the buttons and the chat driver. No change touches steer,
+  stop or the busy check of section 3.
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key
@@ -213,6 +402,22 @@ completely. Its facts are marked with the range.
   (1-40), `server/routes/channels.ts` (535-630), `src/components/ChatView.tsx`
   (160-215, 995-1040), `src/components/ActivityPanel.tsx` (55-110),
   `src/lib/inspector.ts` (85-115).
+
+**The read of the update to `54a74441f`.** The notes of five subagents are
+in `.research/` of this worktree. The writer read at `54a74441f`:
+`server/drivers/acp/tool-call-details.ts` (32, completely),
+`server/drivers/acp/core.ts` (418-424, 493-525, 554-690, 940-972),
+`server/drivers/permission-command.ts` (55-75, 128-136),
+`server/drivers/retry.ts` (60-120, 200-227), `server/contracts.ts` (the net
+diff, 130-134, 609-626, and the anchors of the table),
+`server/drivers/pi.ts`, `server/drivers/claude.ts`,
+`server/routes/bot-messages.ts` and `server/runtime/types.ts` (the net
+diffs), `server/drivers/codex-errors.ts` (14-18, 90-94, 137-170),
+`server/drivers/codex.ts` (1278-1292), `server/testing/fake-claude-cli.ts`
+(532-562), `src/components/ModelPickerBusyMenu.tsx` (19, completely) and
+`src/components/ModelPicker.tsx` (38-72, 446-456). It read the net
+`git diff --stat` of each file that this file cites, except
+`server/index.ts`.
 
 ## 3. How it works
 
@@ -401,17 +606,26 @@ Edge cases:
 
 ### 3.6 Requests to the person (`respondToRequest`)
 
-1. ACP (`acp/core.ts:622-751`):
+1. ACP (`acp/core.ts:622-751`; `:565-686` at `54a74441f`):
    - With no running turn, the driver answers `cancelled` itself
-     (`:583-590`).
+     (`:583-590`; the function `refuse`, `:518-525` at `54a74441f`).
    - It picks only an `allow_once` option, then any `allow*` option, never by
-     position (`:637-641`).
-   - It arms a 15-minute limit and emits `request.opened` (`:730-750`).
-2. `finish` (`acp/core.ts:678-729`) runs one time only (`:684`). It sends the
-   answer and emits `request.resolved`. It returns `"allowed-once"` for an
-   allow, also when `always` was granted (`:728`).
+     position (`:637-641`; `:572-575` at `54a74441f`).
+   - It arms a 15-minute limit and emits `request.opened` (`:730-750`;
+     `:665-685` at `54a74441f`).
+   - At `54a74441f` the `tool` of the card comes from the request alone.
+     Its `summary` comes from the earlier `tool_call` and
+     `tool_call_update` of the same call in the turn, with the fields of
+     the request on top (`:592`, `:601-604`). A question keeps its own text
+     (changed in v0.1.190, item 1 of the section "Changes up to
+     `54a74441f`").
+2. `finish` (`acp/core.ts:678-729`; `:613-664` at `54a74441f`) runs one
+   time only (`:684`; `:619`). It sends the answer and emits
+   `request.resolved`. It returns `"allowed-once"` for an allow, also when
+   `always` was granted (`:728`; `:663`).
 3. A turn that settles cancels each open request with source `system`
-   (`acp/core.ts:565`). Dispose goes through the same settle (`:1602`).
+   (`acp/core.ts:565`; `:500` at `54a74441f`). Dispose goes through the
+   same settle (`:1602`).
 4. The limits by driver:
    - 15 minutes for a permission in each driver (Claude `:448`, Codex
      `:838`, pi `:677-686`)
@@ -436,6 +650,10 @@ each driver. New facts:
   holds the result while a steer waits (`:1593-1611`). If the CLI stops
   before a model call reads the text, the text is lost, but the driver
   reported it as delivered (inferred).
+- At `54a74441f` pi answers `"refused"` to a steer until pi accepts the
+  prompt of the turn, so the server keeps the words for the next turn
+  (`server/drivers/pi.ts:538`, `:872`; commit `54588180f`) (changed in
+  v0.1.190).
 - A Codex question is answered with a steer. A `"refused"` steer gives
   `"unavailable"`. An `"indeterminate"` steer gives `"answered"`
   (`codex-questions.ts:35-40`). An answer that maybe did not arrive is
@@ -641,6 +859,13 @@ The turn id is not an input. The driver makes it (`acp/core.ts:930`:
   - `engineFailureKind` names the failure (`engine-errors.ts:90-100`).
   - Codex has its own `codex-errors.ts`. pi passes raw text. Neither calls
     `engine-errors.ts`.
+  - At `54a74441f`: when the text names an explicit status, `classifyError`
+    hides each other 400 to 404 or 422 before its terminal patterns
+    (`server/drivers/retry.ts:110-117`, `:200-227`). `codex-errors.ts` has
+    one more text: a conversation that another Codex process holds
+    (`codex-errors.ts:15-17`, `:93`, `:142-144`). It still does not call
+    `engine-errors.ts` (changed in v0.1.190, items 4 and 5 of the section
+    "Changes up to `54a74441f`").
 
 ### 4.5 The events
 
@@ -774,6 +999,10 @@ The UI never sees an adapter. It reads `GET /api/instances`, which gives
   - The header (`:2-102`) lists only a part of the variables.
   - It decides some calls from the words of the prompt, for example "This is
     a connection check." (`:506-540`).
+  - At `54a74441f` a title call with no scripted reply exits with 1 and
+    prints no result. The failed connection check still prints a made-up
+    usage and a cost (`fake-claude-cli.ts:534`, `:558-561`; commit
+    `b57f40e4d`) (changed in v0.1.190).
   - Each dump writes all of `process.env` to a file (`:451`, `:919`).
   - `scripts/control-omb.ts:133-271` starts a server with this engine in a
     sealed environment, and passes only the fake variables through.
@@ -967,3 +1196,15 @@ or a problem of the reference that we do not copy.
   `engine-errors.test.ts`.
 - **Long lines.** The lines of the files in section 2 that were read with
   long lines cut can hide statements.
+- **The update to `54a74441f`.** Read in the code and not run:
+  - that a request with no `rawInput` reaches the path that answers alone
+    for any current caller (item 1);
+  - that "Allow for this session" keeps no grant for a request with no
+    `rawInput` when the engine has no `allow_always` option (item 1);
+  - that an Antigravity bot whose MCP bearer changes each turn starts a
+    new process each turn (item 3);
+  - whether the other holder of a Codex writer lock can be one of our own
+    warm or left-behind Codex processes (item 4).
+  - The commits from `d6660e2` to `238f2c67e` are not read. So the lines
+    of this file that come from `d6660e2` and that the section "Changes up
+    to `54a74441f`" does not map can be wrong.
