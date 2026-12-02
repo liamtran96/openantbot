@@ -4,8 +4,9 @@ The proposals from the research file
 [`../research/features/engines-and-accounts.md`](../research/features/engines-and-accounts.md)
 (batch 9, reference commit `140172d88`; updated on 2026-11-28 to commit
 `e1cc6a290`, after the tag v0.1.186, on 2026-11-30 to commit
-`238f2c67e`, the version commit of v0.1.187, and on 2026-11-30 to commit
-`fa1a92378`, after v0.1.187). The steps, the pull requests and the
+`238f2c67e`, the version commit of v0.1.187, on 2026-11-30 to commit
+`fa1a92378`, after v0.1.187, and on 2026-12-01 to commit `54a74441f`, the
+tag v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -107,6 +108,11 @@ the reference project.
     (`server/sign-in-trace.test.ts:41`). So the "Better" part of this
     proposal still has a reason. The cited `server/provider-auth-sessions.ts:41`
     and `:150-152` are now `:83` and `:237-241`.
+  - **New facts (v0.1.190):** the new Boat sign-in repeats the pattern of the
+    reference. Its flow lives 10 minutes and has a Cancel, but no timer ends
+    it. The server checks the expiry only when a status read or a callback
+    reads the flow (`server/boat-sign-in.ts:27`, `:241`, `:301`). P1019
+    takes the timer of this proposal for that flow.
 - **P504 (plan, step 9, with P103). The files of the person that a server
   engine home gets come from an allow list.** A failed link or home fails
   the account check with a reason, and never falls back to the home of the
@@ -148,6 +154,10 @@ the reference project.
   (`server/provider-key-check.ts:89-135`). The UI says that a pass proves
   only the model list (`src/locales/en.json:4205-4206`). The result never
   has the key (`server/routes/status.ts:146-181`).
+  - **New facts (v0.1.190):** the Boat sign-in also checks with one read-only
+    request before it connects: `GET /sandboxes?limit=1` with the new token.
+    A 403 or `400 org_required` refuses the sign-in in the person's words
+    (`server/boat-sign-in.ts:367-385`).
 - **P507 (plan, step 4 with P62, and the UI steps). Capability flags replace
   each check by driver name:** the sign-in method, more than one account, a
   home setting, and the rank for the default model. A judgment call: it is
@@ -310,6 +320,10 @@ The main session gives these proposals their P-numbers.
   stored as confirmed: Codex marks it unconfirmed (`:428`). Nobody checked
   if the Cursor fallback is still stored as confirmed after a timeout of
   20 s.
+  - **New facts (v0.1.190):** ModelGo and GLM now ask for their list again
+    after a failed first read (`server/drivers/modelgo.ts:100-117`;
+    `server/drivers/openai-compat.ts:430-434`, commits `98c3dce01`,
+    `476cee552`). See P1023.
 - **P787 (plan, steps 5 and 9, the schema fit). A compacted tool schema
   keeps an `items` type on each array.** Follows the reference (commits
   `08fc34c51`, `b66e84ee3`, v0.1.186). The item type is the type of the
@@ -320,6 +334,13 @@ The main session gives these proposals their P-numbers.
   with no `items`. The reference repaired this release problem: "The size
   of the tool list of one turn" (v0.1.186, "compacted tool lists keep every
   list field's item type").
+  - **New facts (v0.1.190):** the reference now gives `items` to each
+    Gemini-profile schema, also one that fits, and on the session share
+    path too. It first removes annotations and `x-*` keys and puts local
+    `$ref`s in place (`server/tool-schema-profile.ts:276-286`, `:342-357`;
+    `server/tool-list-budget.ts:154-161`; commits `6d28d7a72`, `8ad9b18ed`,
+    `dcb1fdc11`). So "a compacted tool schema" in the title is too narrow.
+    P1007 makes one fit for each profile.
 - **P788 (plan, later, the Claude adapter). The context size of a model
   comes from the model catalog, not from a match of the whole id.**
   - **Problem in the reference:** until v0.1.186 a gateway name of Claude
@@ -329,6 +350,14 @@ The main session gives these proposals their P-numbers.
     ends in `/` or `.` (`server/drivers/claude.ts:189`, `:194`). Another
     model with 1M has the same risk. Judgment call: no row of section 5 of
     `changelog.md` names it.
+  - **New facts (v0.1.190):** the reference now does a part of this. The
+    window that a Claude gateway reports for a model goes into the catalog,
+    and the meter and the server fold read it first
+    (`server/drivers/claude-model-extras.ts:61-68`;
+    `server/context-budget.ts:8-14`; commit `197661372`). The native
+    `--autocompact` window still comes from the id pattern
+    (`server/drivers/claude.ts:183-194`, `:927-928`). P1013 extends this
+    proposal, and P1024 follows the reference for the list.
 
 ## Cited lines at `e1cc6a290`
 
@@ -419,6 +448,12 @@ section is at `238f2c67e`.
   - Judgment call: no row of section 5 of `changelog.md` names it. The
     nearest row is "The person's own engine config reaches the bots"
     (v0.1.104, v0.1.170, v0.1.175), which is the other direction.
+  - **New facts (v0.1.190):** the reference has a fallback that the person
+    does not see. On Windows with no Developer Mode, each Codex turn on the
+    person's own login writes in the person's Codex history, and only the
+    server log says so (`server/drivers/codex-shared-home.ts:155-159`;
+    `server/drivers/codex.ts:435`; commits `9a8edf9b2`, `19250eabb`). This
+    proposal needs a rule for a link that fails: P1008.
 
 **Cited lines at `238f2c67e`.** The proposals above cite the reference
 at `140172d88` or `e1cc6a290`. The range to `238f2c67e` adds or removes
@@ -505,6 +540,12 @@ section is at `fa1a92378`, unless a line gives `238f2c67e`.
   - P963 of [`acp-engine-details.md`](acp-engine-details.md) is the same
     proposal, with the rule for a partial read. It has one number in both
     files.
+  - **New facts (v0.1.190):** the GLM retry of `476cee552` decides that the
+    first list failed by object identity (`catalog !== seeded`,
+    `server/drivers/openai-compat.ts:432`). A configured model makes the
+    catalog a new object from the start (`:249-258`), so then a failed first
+    list is not asked for again. Inferred, not tested. A `confirmed` field
+    decides it directly. See P1023.
 - **P965 (new facts for P507, step 9). The failover record follows a fresh
   usage read by a capability flag, not by the driver name.** Commit
   `58a080607` ends the wait of a conversation that moved to its backup
@@ -555,3 +596,264 @@ section is at `fa1a92378`, unless a line gives `238f2c67e`.
   "workspace files". The docs page of the reference still says "workspace
   files" (`apps/docs/content/docs/providers/gateway.mdx:15`), so our docs
   page uses the same term as the window.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `54a74441f`.
+
+- **P992 (plan, later step for the cloud computers, with P19). A provider
+  token is never in the start environment of our server.** The desktop
+  gives a provider connection to the server over its private channel after
+  the start, or the server reads it from the keychain (P19). A test starts
+  the server with a saved connection and checks that its environment has
+  no token.
+  - **Problem in the reference:** the packaged desktop puts the whole Boat
+    sign-in document (the refresh token and the access token) in the
+    environment of the server as `OMB_BOAT_SIGN_IN`
+    (`electron/main.mjs:1122`). The server reads it one time and deletes it
+    from `process.env` (`server/boat-sign-in-store.ts:40-43`). So no child
+    inherits it, but the start environment of the server process still
+    holds both tokens. On Linux, a process of the same user can read it in
+    `/proc/<pid>/environ`. Not verified for macOS and Windows. The same
+    private port already serves reads (`server/boat-sign-in-store.ts:76-80`).
+    The environment is used only because the constructor reads the store
+    synchronously (`server/boat-sign-in.ts:55-56`, `:183`). The pasted key
+    `BOX_TOKEN` takes the same path. The release problem: "A secret or an
+    access right in the wrong place" (v0.1.19, v0.1.92 "Cloud secrets over
+    a pipe, not the environment", v0.1.101).
+- **P993 (plan, steps 6 and 7, with P19 and P40). A secret header value is
+  stored where the keys are stored.** It has the `Secret` type, it goes to
+  the keychain (P19), and the window can write it but never read it (see
+  [`write-only-secrets.md`](write-only-secrets.md)). It is never plain text
+  in the config file.
+  - **Problem in the reference:** the workspace OpenAI-compatible key can
+    be in the encrypted store of the desktop
+    (`server/credential-env.ts:63-66`; `server/routes/config.ts:608-640`).
+    But a secret custom header of the same server is plain text in the
+    instance entry of `config.json` (mode 0600, `server/config.ts:954`). It
+    is not in `syncCredentialEnv` (`server/config.ts:738-763`) and not in
+    the list of the encrypted store. So a person who keeps keys in the OS
+    store still has a gateway token in plain text on the disk. The release
+    problem: "A secret or an access right in the wrong place" (v0.1.19,
+    v0.1.92, v0.1.101), added again in v0.1.190 (commit `62f14341f`).
+- **P996 (plan, later step for the cloud computers). The account
+  check and the credential swap of a provider sign-in are one runtime
+  transition.** The runtime writes one row and its event in one
+  transaction (`AGENTS.md`). It holds the transition from the check to the
+  committed save. An operation of a cloud computer that starts in between
+  gets a typed `Busy` refusal.
+  - **Problem in the reference:** the account check of a Boat sign-in
+    holds the "box" transition only while the check runs
+    (`server/boat-sign-in-host.ts:69-79`, released at `:77`). The read of
+    the account and the swap of the credential come after it
+    (`server/boat-sign-in.ts:340`, `:346-357`). So an operation of a cloud
+    computer can start between the check and the swap, and then run on an
+    account that the check did not cover. Inferred, not tested. The path of
+    a pasted key holds "box" from the check to the save
+    (`server/routes/config.ts:312-326`, released at `:771`). The release
+    problem: "'Busy' and races between bots" (v0.1.21 "a renewable lease
+    with an expiry rather than a flag", v0.1.81).
+- **P1001 (plan, steps 5 and 6, with P508). A secret goes only to the origin
+  it was entered for, for each instance.** Each key and each secret header
+  keeps the origin of the address where the person entered it. A request to
+  another origin leaves the secret out and gives a typed refusal that names
+  the address.
+  - **Problem in the reference:** only an added server drops its secret
+    headers when its origin changes (`server/openai-compat-endpoints.ts:92-94`).
+    `stripSensitiveCustomHeaders` has one caller,
+    `server/openai-compat-endpoints.ts:93`. The built-in OpenAI-compatible
+    instance takes its address from the workspace URL
+    (`server/config.ts:1146`, `:1156`). So a change of the workspace URL in
+    Settings keeps the secret headers of that instance, and the next
+    request sends them to the new host. The workspace key goes there too.
+    Inferred from the code, not tested. The release problem: "A secret or
+    an access right in the wrong place" (v0.1.19, v0.1.92, v0.1.101).
+- **P1002 (plan, later step for `doctor`, with P514 and P962). The list of
+  private files of the doctor comes from the store types.** Each store that
+  writes a secret file states it in its type, for example a `SecretFile`
+  path type. The doctor reads its list from that registry. A test writes
+  each store and checks that each file it made is in the list.
+  - **Problem in the reference:** the list `SECRET_FILES` is a list by
+    hand (`server/doctor/checks/secret-modes.ts:10-18`). New secret files
+    reach it late. The Vault files and `mcp-oauth.json` came only with
+    `9439adb87` (after v0.1.187), and `boat-sign-in.json` came with the
+    Boat sign-in itself in `2576853d6` (v0.1.190). Until then the doctor
+    did not check the mode of those files. The test names the Vault files
+    and `mcp-oauth.json` (`server/doctor/checks/secret-modes.test.ts:27-35`),
+    but no test names `boat-sign-in.json`.
+    The release problem: "A secret or an access right in the wrong place"
+    (v0.1.19, v0.1.92, v0.1.101).
+- **P1007 (plan, steps 5 and 9, with P787). One `fit_schema(profile,
+  schema)` for each engine profile, at the one place where a tool list
+  leaves for an engine.** A property test checks that each output is valid
+  for the profile: for Gemini, no `x-*` key, no `$ref` that is not
+  resolved, and `items` on each array.
+  - **Problem in the reference:** the Gemini fixes came one path at a
+    time: compaction (v0.1.186, `08fc34c51`), a schema that fits
+    (`8ad9b18ed`), the session share path (`dcb1fdc11`), and the `x-*`
+    keys and local refs (`6d28d7a72`), all of v0.1.190. The same `items`
+    fill is in two places (`server/tool-schema-profile.ts:276-286`;
+    `server/tool-list-budget.ts:98-111`). Each gap made a tool fail with no
+    refusal, or failed the whole turn: the CLIs drop a tool with an `x-*`
+    key or a local `$ref` from their call registry
+    (`server/tool-schema-profile.ts:342-347`), and Gemini refuses an array
+    with no `items`. The release problems: "The size of the tool list of
+    one turn" (v0.1.182 "so none go missing", v0.1.186) and "Sign-in to an
+    engine, and engine CLIs that change" (v0.1.101, v0.1.178).
+- **P1008 (plan, step 9 and the Codex adapter, with P895). The Codex home
+  placement is a typed value.** The adapter returns `Isolated`, `Person`
+  or `Unlinked`. The window shows `Unlinked` one time on the account page,
+  with the fix (Developer Mode on Windows). It never goes into the text of
+  a turn.
+  - **Problem in the reference:** on Windows with no Developer Mode the
+    login of the person cannot be linked, so each Codex turn on the
+    person's own login writes in the person's Codex and ChatGPT history.
+    The driver ignores the placement (`server/drivers/codex.ts:435`). The
+    only trace is a line of the server log
+    (`server/drivers/codex-shared-home.ts:155-159`). The person cannot find
+    out why. The reference first said it in each chat (`9a8edf9b2`), then
+    removed it as noise (`19250eabb`), both in v0.1.190. The release
+    problems: "Process control on Windows" (v0.1.57, v0.1.140) and "A
+    feature added, then removed or reversed" (section 6).
+- **P1011 (plan, step 5). One request builder for each request to an
+  endpoint.** `bot-engine` builds each outbound request from one value
+  `Endpoint { base_url, key, headers }`. A test checks that each route
+  (chat, model list, probes) sends the same headers.
+  - **Problem in the reference:** the chat request sends the custom headers
+    (`server/drivers/openai-chat.ts:245-249`). The model list
+    (`server/drivers/openai-compat.ts:342-343`), the native list of LM
+    Studio (`:315-316`), the context probe (`:382`), the liveness probe
+    (`server/drivers/openai-chat.ts:196`) and the list check after a change
+    of URL (`server/openai-compat-endpoints.ts:102-103`) send only
+    `authorization`. So a gateway that needs a header on each route gives
+    no model list, and the person sees no models for a server that works.
+    Inferred, not tested. Judgment call: no row of section 5 of
+    `changelog.md` names it.
+- **P1012 (plan, step 5). A helper call does not fail on a header that only
+  a turn can fill.** The rule of a header says for each variable which
+  kinds of call it applies to. The settings check refuses a required turn
+  variable unless the person picks "turns only".
+  - **Problem in the reference:** a new header row is required when the
+    person does not change it (`src/components/OpenAiCompatCustomHeaders.tsx:54`;
+    `server/drivers/openai-compat-headers.ts:168`). A helper call
+    (`generateText`) gives only `threadId` (when the caller passes it) and
+    `providerInstanceId` (`server/drivers/openai-chat.ts:937`). A required
+    header with a missing variable throws `CustomHeaderError`
+    (`server/drivers/openai-compat-headers.ts:259-264`). So a required
+    `{turnId}` or `{botId}` header makes each helper call on that engine
+    (titles, compaction, summaries) fail before it sends. The person sees
+    missing titles, not a reason. Inferred from the code. The test checks
+    the throw for `{threadId}` (`server/drivers/openai-compat.test.ts:1493-1496`).
+    Judgment call: no row of section 5 of `changelog.md` names it.
+- **P1013 (plan, later, the Claude adapter, extends P788). The native
+  compaction window comes from the catalog window.** When the catalog
+  window is in the range that the CLI accepts (100,000 to 1,000,000, a
+  vendor limit, `server/drivers/claude.ts:183-184`), the adapter passes the
+  window less a margin. Below 100,000 the adapter gives a typed case
+  `NativeCompactionUnusable`, and the server fold is the only compaction
+  for that model.
+  - **Problem in the reference:** the window that a gateway reports
+    reaches the meter and the server fold (`server/context-budget.ts:8-14`),
+    but not `--autocompact` (`server/drivers/claude.ts:927-928`).
+    `autoCompactWindow` reads only an env value and the Opus 1M id
+    pattern, else 200,000, and clamps the value to 100,000 to 1,000,000
+    (`:183-194`). So a gateway model with a window of 64,000 still gets
+    `--autocompact 200000`, and Claude Code does not compact before the
+    provider refuses. Only the server fold guards it
+    (`server/host/conversation-compaction.ts:20-23`). A model with 1M that
+    is not Opus compacts at 200,000, while the meter counts against 1M.
+    Inferred from the code, not tested. Judgment call: the nearest row of
+    section 5 is "Usage and cost numbers corrected".
+- **P1014 (plan, later step for the cloud computers). A disconnect writes
+  the signed-out state first, then revokes.** The runtime commits the
+  signed-out row and its event, then revokes with the token that it holds
+  in memory. A failed revoke is reported to the person, not hidden.
+  - **Problem in the reference:** `signOut` revokes the refresh token at
+    Boat first (`server/boat-sign-in.ts:580`), then saves `null` (`:581`).
+    A throw at `:581` leaves `this.document` set. The route answers 503,
+    but the revoked tokens stay saved and in memory, and the status still
+    says "connected" until a call of Boat fails. Inferred, not tested.
+    Judgment call: the nearest row of section 5 is "State lost at a restart
+    or a crash".
+- **P1019 (plan, later step for the cloud computers, with P503). Follows the
+  reference: the sign-in to a provider account.**
+  - The flow: PKCE with S256, a `state` of 32 bytes compared in constant
+    time and spent before the exchange, a life of 10 minutes, a loopback
+    redirect on fixed registered ports with a check of `Host`, and a fixed
+    HTML answer with `no-store` and the CSP `default-src 'none'`, GET only,
+    never a redirect (`server/boat-sign-in.ts:265-308`;
+    `server/boat-sign-in-host.ts:49-56`, `:95-104`).
+  - The renewal: one renewal at a time, the save before the new access
+    token goes out, one repeat of a lost answer inside the repeat window
+    of the provider, `invalid_grant` ends in "sign in again" and never
+    tries again, and a pause of 15 s after a failure, while a token that is
+    still valid is used (`server/boat-sign-in.ts:476-552`). In Rust: one
+    `tokio::sync::Mutex` or one shared future for each connection, and the
+    store write returns before the token leaves the module.
+  - The scopes: each call of the provider maps to its scope. A call whose
+    scope was not granted does not go, and the person reads which
+    permission is missing (`server/boat-sign-in.ts:138-161`;
+    `server/boat-call.ts:14-29`, `:78-80`). This is a capability set on the
+    connection, not a check of the provider name.
+  - "The one set last" between a pasted key and a sign-in is the
+    credential in use, recorded in the stored connection
+    (`server/boat-sign-in.ts:45-46`, `:554-565`).
+  - The status for a client session has no account
+    (`server/index.ts:11623`). Our status type for the client scope has no
+    account field at all.
+  - Better, from P503: a timer of the core ends a flow at its expiry. The
+    reference checks the expiry only when a status read or a callback
+    reads the flow (`server/boat-sign-in.ts:241`, `:301`).
+- **P1020 (plan, steps 5 and 7). Follows the reference: the rules of custom
+  request headers.** HTTP token names of 1 to 128 characters, the 16
+  protected names (`server/drivers/openai-compat-headers.ts:68-85`), no
+  control character and no character above U+00FF, at most 2048
+  characters and 32 headers, the four variables `{threadId}`, `{botId}`,
+  `{turnId}` and `{providerInstanceId}`, `keepExisting` for a saved secret,
+  a summary with no secret value, no redirect when a header is sent, and
+  no retry on a header error (`server/drivers/openai-chat.ts:248`, `:660`).
+  Our `Secret` type refuses fewer than 8 characters, so the rule of
+  `:171-175` is in the type and not in three places
+  (`server/drivers/openai-chat.ts:467`;
+  `server/drivers/openai-compat-headers.ts:283`, `:288`). The example
+  placeholder is a neutral name such as `X-Thread-Id`.
+- **P1023 (plan, step 9, with P963 and P786). Follows the reference: a model
+  list that failed is asked for again while it is empty.** One request at
+  a time. Each status read asks again while no model is listed and a key
+  exists (`server/drivers/modelgo.ts:100-103`, `:114-117`). For a provider
+  with no seed list, the refresh after an add waits for the first read and
+  reads again when it failed (`server/drivers/openai-compat.ts:430-434`).
+  With P963, "failed" is a field of the list. The reference decides it by
+  object identity (`catalog !== seeded`, `:432`), and a configured model
+  makes a new object from the start (`:249-258`).
+- **P1024 (plan, later, the gateway, with P788). Follows the reference: the
+  model list of a gateway keeps the window that it reports for each
+  model.** The window is the smallest of the known fields
+  (`server/drivers/openai-compat.ts:133-145`). A saved window is dropped
+  when the endpoint no longer lists its model
+  (`server/drivers/claude-model-extras.ts:70-76`) and when the address
+  changes (`server/claude-endpoints.ts:193-194`). Our model list type has
+  an optional window field.
+- **P1028 (plan, step 7, `bot-desktop`). Follows the reference: one input
+  method guard for each field that saves or sends on Enter.** While an
+  input method composes (`isComposing` or key code 229), Enter does
+  nothing (`src/components/keys/KeyRow.tsx:315-328`;
+  `src/lib/send-key.ts:22-24`). Our TypeScript desktop has one helper for
+  this, and each field of that kind uses it.
+
+**Cited lines at `54a74441f`.** The proposals above cite the reference at
+older commits. The range to `54a74441f` moves these cites. The code of
+each row is the same at the new line:
+
+| Cite | Line at `54a74441f` |
+|---|---|
+| `server/request-auth.ts:349-350` (P783; `:356-357` at `238f2c67e`) | `:357-358` |
+| `server/index.ts:8633` (P965) | `:8637` |
+| `server/drivers/openai-compat.ts:205-216` (P508; `:206-217` at `e1cc6a290`) | `:227-237` |
+| `server/drivers/codex-shared-home.ts:145-158` (P504) | `:149-168` |
+| `server/tool-schema-profile.ts:240-292` (P787) | `:240-286` |
+| `server/tool-list-budget.ts:102-114` (P787) | `:117-129` |
+| `server/drivers/local-inject.ts:416`, `:418` (P963) | `:446`, `:448` |
+| `src/components/OpenAiCompatServers.tsx:139` (P966) | `:145` |
+| `src/locales/en.json:7731` (P966) | `:7793` |

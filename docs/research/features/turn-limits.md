@@ -10,7 +10,12 @@ are in the reference project unless a line says "ours". The `enterprise/`
 directory was not opened. Four subagents read four groups of files, and the
 main session checked the key lines (section 9 lists what is not checked).
 The section "Changes up to `fa1a92378` (after v0.1.187)" is at commit
-`fa1a92378` (2026-11-30).
+`fa1a92378` (2026-11-30). Updated on 2026-12-01 to commit `54a74441f`
+(2026-12-01, the tag v0.1.190). The section "Changes up to `54a74441f`
+(v0.1.190)" lists the changes of this feature from `fa1a92378` to
+`54a74441f`. Its lines are at `54a74441f`. This file was read at
+`ad27f0716`, then batch 16 read `238f2c67e` to `fa1a92378`. The commits
+from `ad27f0716` to `238f2c67e` are not read yet (the catch-up batch).
 
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
@@ -124,6 +129,70 @@ the limit of 3 announcement nudges counts (section 3.3, item 3).
 |---|---|---|---|---|
 | The chat driver finds more Chinese announcements, so a reply in Chinese that says what it will do and calls no tool gets a nudge more often. The check reads only the last sentence of the last paragraph. It joins wrapped lines, and it replaces quoted text before it reads. A last paragraph with a quoted line (`>`) is not an announcement. More openings ("我去", "切换到 X，先") and more verbs ("看看", "确认") count. A confirmation that says the work is already done ("确认：… 已 …") is not an announcement. The limit of 3 nudges and its stop did not change. Commits of another worktree | `ad13c289b`, `541eab5b3` | after v0.1.187 | `server/drivers/chat-announcement.ts:5-17`; `server/drivers/openai-chat.ts:41`; tests `server/drivers/openai-chat-announcement.test.ts:20-41`, `:43-65` | 3.3 (item 3) |
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the net `git diff fa1a92378 54a74441f` of the files that
+the 5 commits of the table change. Each line number in this section is at
+`54a74441f`. The range has no tag v0.1.188 or v0.1.189, so each commit is in
+v0.1.190. A "new fact" adds to the older text and makes no older statement
+wrong. The commits from `ad27f0716` to `238f2c67e` are still not read (the
+catch-up batch). The commits `af71d3169`, `e5843ea27` and `ec39f5a5f` belong
+to other update groups. This section describes them only as far as they
+change this feature. No limit of the chat loop changed.
+`host/loop-guard.ts` and `turn-continuation.ts` have no diff in this range.
+`openai-chat-protocol.ts` only adds `redactAskQuestions`, which is of
+another feature. The limits 200, 32, 256,000 characters and 128, and the Pi
+deadline of 960 s, did not change (`server/drivers/openai-chat.ts:144`,
+`server/drivers/openai-chat-protocol.ts:15-16`,
+`server/drivers/pi-mcp-extension.ts:94`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| `chatToolLimitFor()` sets no tool-count limit for the MiniMax API (`api.minimax.io`, `api.minimaxi.com`), as for Venice. The test is the host name: `venice.ai`, `minimax.io`, `minimaxi.com` and their subdomains. Before, MiniMax got the common 128, so the MCP servers of the person went behind the tool search on each MiniMax turn. A limit that a refusal taught still wins. Section 5: answers "The size of the tool list of one turn" | `101bdc104` | v0.1.190 | `server/tool-count-limit.ts:122-126`, `:130-136`; test `server/tool-count-limit.test.ts:75-82` | 3.7 (item 1) |
+| The 30-second sweep timer of the limits of an unattended turn now runs only while a turn is tracked. It stops when no turn is left, and `close()` stops it for good. When the first turn after an idle time is tracked, the clock of the sweep starts at that time, so the idle time never counts as worked time. The limits (4 hours, 400 requests, 5 denials) and the count do not change. Section 5: none | `af71d3169` | v0.1.190 | `server/host/unattended-turns.ts:97-118`, `:111`, `:149`, `:155-161`, `:173-174` | 3.5 (new fact), 2 |
+| The Pi MCP extension converts each content kind of a tool result, and drops none. Its lines moved (see the table below). The deadline of one MCP call stays 960 s (`MCP_TOOL_TIMEOUT_MS`), and the shell bounds stay 120 s and 900 s. Section 5: answers "The same work done or delivered two times, or lost" (a block of a tool result did not reach the model) | `e5843ea27`, `ec39f5a5f` | v0.1.190 | `server/drivers/pi-mcp-extension.ts:94`, `:100-101`, `:291-297`; `server/mcp-tool-content.ts:18-46` | 3.1, 3.4 (new fact) |
+| The end of a relayed ask or a hand-off now gives its outcome a note when the turn hit a usage limit after part of the work. A turn that stopped at the tool-call cap gets no note (`capped`). `endedUnbound` keeps an end only for a thread that `track` follows, and `track` never follows the person's own turn. So the call after a cap stop does nothing for a person's own chat. Section 5: none | `e496e74cf` | v0.1.190 | `server/host/peer-limit-resend.ts:103-111`, `:144`, `:154-156`; `server/index.ts:5034`, `:5036` | 9 |
+
+Commit `5e834000d` reverts five commits of #7853 in this range, among them
+a change of `server/tool-list-budget.ts`. This section does not record them.
+
+**The tool-count limit of a chat request (`101bdc104`)**
+
+1. `chatToolLimitFor(apiUrl, model)` first reads a limit that a refusal
+   taught for that key (`server/tool-count-limit.ts:131-132`).
+2. Else it reads the host name of `apiUrl`. A URL that does not parse gives
+   an empty host (`:133-134`).
+3. A host that matches `UNCOUNTED_HOSTS` gives null: no limit (`:126`,
+   `:135`). The comment gives the source of each provider: Venice serves its
+   models through vLLM, and the MiniMax documents name no tool count (read
+   2026-11-29, `:122-125`).
+4. Each other host gets `CHAT_TOOL_LIMIT`, 128 (`:135`).
+5. The learned limit is in memory only, at most 500 keys, and lost at a
+   restart (`:82-94`).
+
+**The sweep timer of unattended turns (`af71d3169`)**
+
+1. `track` restarts `sweptAt` at now when no turn was tracked (`:111`), and
+   then it arms the timer (`:113`).
+2. `arm` does nothing after `close()`, with `deps.timer === false`, or when
+   the timer runs (`:106`).
+3. `forget` disarms the timer when no turn is left (`:117`). The sweep does
+   the same at its end (`:149`).
+4. `turn.completed` and `session.exited` forget the thread (`:155`).
+5. The lines 31-84 of the file were not read in this update.
+
+**Cited lines that move by `54a74441f`**
+
+| Cite in this file | Line at `54a74441f` |
+|---|---|
+| `server/tool-count-limit.ts:128-134` (3.7, item 1) | `:130-136` |
+| `server/drivers/pi-mcp-extension.ts:84` (3.1, 3.4) | `:94` |
+| `pi-mcp-extension.ts:90-91` (3.1) | `:100-101` |
+| `pi-mcp-extension.ts:262-268` (3.4, `callTool`) | `:291-297` |
+| `pi-mcp-extension.ts:723-729` (3.1, the `ctx.ui.confirm` call) | `:753-759` |
+| `server/drivers/pi-mcp-extension.test.ts:308-334` (the shell bound test) | `:422-447` |
+| `server/index.ts:5028` (section 9) | `:5036` |
+
 ## 2. Files read completely
 
 | File | Lines |
@@ -137,8 +206,8 @@ the limit of 3 announcement nudges counts (section 3.3, item 3).
 | `server/turn-continuation.test.ts` | 123 |
 | `docs/verification/openai-tools.md` | 212 |
 | `shared/tool-budget.ts` | 19 |
-| `server/tool-count-limit.ts` | 138 |
-| `server/tool-count-limit.test.ts` | 88 |
+| `server/tool-count-limit.ts` | 138 (140 at `54a74441f`) |
+| `server/tool-count-limit.test.ts` | 88 (90 at `54a74441f`) |
 | `server/tool-budgets.ts` | 20 |
 | `server/drivers/chat-mcp-tools.ts` | 953 |
 | `server/drivers/turn-mcp.ts` | 129 |
@@ -148,7 +217,7 @@ the limit of 3 announcement nudges counts (section 3.3, item 3).
 | `src/components/bot-settings/ToolBudgetLine.tsx` | 33 |
 | `src/components/bot-settings/ToolBudgetLine.dom.test.ts` | 83 |
 | `server/drivers/agents-tool-limit.ts` | 4 |
-| `server/drivers/pi-mcp-extension.ts` | 761 |
+| `server/drivers/pi-mcp-extension.ts` | 761 (799 at `54a74441f`) |
 | `server/room-turn-timeout.ts` | 247 |
 | `src/lib/mcp-call-timeout.ts` | 22 |
 | `src/lib/mcp-call-timeout.test.ts` | 48 |
@@ -157,7 +226,7 @@ the limit of 3 announcement nudges counts (section 3.3, item 3).
 | `docs/superpowers/specs/2026-10-06-configurable-mcp-call-timeout-design.md` | 121 |
 | `server/host/loop-guard.ts` | 257 |
 | `server/host/loop-guard.test.ts` | 839 |
-| `server/host/unattended-turns.ts` | 152 |
+| `server/host/unattended-turns.ts` | 152 (176 at `54a74441f`) |
 | `server/repeat-detector.ts` | 48 |
 | `server/repeat-detector.test.ts` | 91 |
 | `server/repeat-streak.ts` | 60 |
@@ -467,8 +536,10 @@ The comment at `chat-repeat-guard.ts:1` still says "until the round limit".
 
 **Chat driver** (`chat-mcp-tools.ts`):
 
-1. The limit is `chatToolLimitFor(apiUrl, model)` (`tool-count-limit.ts:128-134`):
-   a limit that a refusal taught, else none for `venice.ai`, else 128.
+1. Update (v0.1.190): the limit is `chatToolLimitFor(apiUrl, model)`
+   (`tool-count-limit.ts:130-136`): a limit that a refusal taught, else none
+   for the hosts `venice.ai`, `minimax.io` and `minimaxi.com` and their
+   subdomains (`:126`, commit `101bdc104`), else 128.
 2. One place is kept for `ask_user` (`chat-mcp-tools.ts:118`, `:678`).
 3. The tools of the product (the built-in servers) are cut to their shares,
    the product's server first (`:682-691`). Each server keeps its first
@@ -751,8 +822,11 @@ Our state at this commit (ours):
   the loop of `openai-chat.ts`, so the 200 limit applies to it.
 - Whether `tools.close()` can hang and keep `turn.completed` from being sent
   (`openai-chat.ts:895`).
-- What `peerLimitResend.endedUnbound` does for a person's own chat after a
-  cap stop (`index.ts:5028`).
+- Update (v0.1.190): answered. `peerLimitResend.endedUnbound` does nothing
+  for a person's own chat after a cap stop (the call is now
+  `server/index.ts:5036`). It keeps an end only when `track` follows the
+  thread (`server/host/peer-limit-resend.ts:154-156`). `track` follows only
+  a relayed ask or a hand-off, never the person's own turn (`:103-111`).
 - The internals of the directory (`mcp-directory.ts`) and its thresholds of
   40 tools or about 100,000 characters (`docs/custom-mcp-servers.md:384-386`).
 - The full code of `RoomTurnTimeoutSettings.tsx` and

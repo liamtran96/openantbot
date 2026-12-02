@@ -17,6 +17,12 @@ deny and interrupt" of [`reference-features.md`](../reference-features.md) (part
 line says "ours". The `enterprise/` directory, the ACP drivers and the CLI
 drivers were not read.
 
+Updated on 2026-12-01 to commit `54a74441f` (2026-12-01, the tag
+v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
+`54a74441f`. The commits from `e1cc6a290` to `238f2c67e` (v0.1.187) are
+still not read for this file. They belong to the catch-up batch.
+
 Two files are complete and are not repeated here:
 [`driver-contract.md`](driver-contract.md) (the request with no tools, the
 stream parser, the retry rules, redaction) and
@@ -191,24 +197,148 @@ ACP driver. They are in [`acp-core.md`](acp-core.md). The chat driver does
 not use `endsOnToolCallMarkup` (`git grep` at `fa1a92378` finds one caller,
 `server/drivers/acp/turn-state.ts:159`).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+Three readers read the commits from `fa1a92378` to `54a74441f`
+(2026-12-01, the tag v0.1.190) for the files of this feature and of
+[`chat-streaming.md`](chat-streaming.md). The main session checked the key
+lines against the code. The table has 8 changes from 5 commits. No tag
+v0.1.188 or v0.1.189 is in the range, so each commit is first in
+v0.1.190 (`git tag --contains`). Each line number in this section is at
+`54a74441f`. A "new fact" is a fact that this file did not have before,
+also when the code is older than the range. The commits from `e1cc6a290`
+to `238f2c67e` (v0.1.187) are still not read for this file. Other update
+groups own the redaction of the question card (`80d569e28`), the Pi
+extension (`e5843ea27`, `ec39f5a5f`) and the start budget of an `npx`
+server (`d92aa550c`). This section describes them only as far as they
+change this feature. The line of the section above that `chat.ts`,
+`proto.ts`, `retry.ts` and `openai-compat.ts` "have no net change" is true
+only up to `fa1a92378`. The streaming side of the range is in
+[`chat-streaming.md`](chat-streaming.md), "Changes up to `54a74441f`".
+New short names: `replay.ts` is `server/drivers/openai-chat-replay.ts`
+(new), `content.ts` is `server/mcp-tool-content.ts` (new, 51 lines),
+`pi-mcp.ts` is `server/drivers/pi-mcp-extension.ts`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The tool calls and tool results of an earlier turn go to the model again on the next turn: same model, a turn that ended well, while the app runs. Before, the next turn had only the reply texts. Section 5: none (it changes what the model knows, so it repeats fewer lookups) | `05f3a389a` | v0.1.190 | `replay.ts:65-67`, `:83-84`, `chat.ts:849-850` | 4.2, 4.3 |
+| The final reply of a turn now goes into the provider messages too, so a kept turn ends with it. Section 5: none | `05f3a389a` | v0.1.190 | `chat.ts:729` | 3.6 |
+| A local model waits for every MCP server before its first request. A hosted model mounts in the background, but waits for the servers that the bot listed last turn. Section 5: "One slow or stuck part blocks all the others" (a local turn now waits for its slowest server, up to the start budget of that server. It is a trade for a fixed tool list) | `05f3a389a` | v0.1.190 | `chat.ts:464`, `:554-557`, `:839`, `mcp.ts:65`, `:115-117`, `:805-810`, `:961`. Tests `server/drivers/openai-chat-prefix.test.ts:232`, `server/drivers/chat-mcp-tools.test.ts:1697` | 3.2, 3.6 |
+| A smaller resend drops an earlier tool call together with its results. Section 5: none | `05f3a389a` | v0.1.190 | `server/drivers/chat-size-limit.ts:128-132`, `:139-140` | 3.12 |
+| The question, the header, each option label and each option description of an `ask_user` card are masked with `safeText` before the card opens. The answer of the person goes to the model as typed. Section 5: "A secret or an access right in the wrong place" (before, the API key could reach a question card if the model wrote it there) | `80d569e28` | v0.1.190 | `proto.ts:218-230`, `chat.ts:767-768`, `:773`. Test `server/drivers/openai-compat.test.ts:1556-1610` | 3.7, 4.1 |
+| The Pi extension converts each content block of a tool result with a shared module, one output for each input. The chat driver keeps its own switch, so one tool result differs by engine. Section 5: "The same work done or delivered two times, or lost" (a result block was lost to the model. `e5843ea27` fixed it for Pi only) | `e5843ea27`, `ec39f5a5f` | v0.1.190 | `content.ts:1-51`, `pi-mcp.ts:12`, `:298-316`, `mcp.ts:904-918` | 3.8 |
+| The Pi MCP client now advertises the MCP Apps extension at `initialize`, sends a second `initialize` without it only after a JSON-RPC error, and does not offer an app-only tool to the model. The chat driver did this before the range. Section 5: none | `e5843ea27` | v0.1.190 | `pi-mcp.ts:245-264`, `:727-729`, `mcp.ts:332-342`, `:354` | 3.2 |
+| A configured server that starts through `npx` joins a background turn after the 8 s start budget, while its start check runs. A turn that waits for every server (a local model now) still skips it after 8 s. Section 5: "One slow or stuck part blocks all the others" | `d92aa550c` | v0.1.190 | `server/drivers/chat-mcp-tools.test.ts`, "Chat MCP startup budgets" (the source change is in `mcp.ts` and `server/mcp-start-time.ts`, read by another group) | 3.2 |
+
+`ec39f5a5f` took back two parts of `e5843ea27` (an `outputSchema` on each
+Pi tool). They are not recorded.
+
+**Earlier tool calls go to the model again (`05f3a389a`).** The full flow
+is in [`chat-streaming.md`](chat-streaming.md), "Changes up to
+`54a74441f`". For the tool loop:
+
+1. At the end of a turn that ended `ok`, the driver keeps the provider
+   messages after the user message: each assistant message with its
+   `tool_calls`, each `tool` message, each screenshot message, each nudge
+   and the final reply (`chat.ts:849-850`, `replay.ts:93-102`).
+2. An image in these messages becomes the text "[A screenshot from an
+   earlier turn, not kept.]" (`replay.ts:21`, `:32-34`).
+3. On the next turn, for the same model, the driver puts these messages in
+   place of the stored reply texts, when the stored replies still equal
+   the kept ones (`replay.ts:65-67`, `:83-84`).
+4. So the model sees which tools ran, with which arguments, and what each
+   one returned. The tool rows of the store are still not in the
+   transcript (`server/delta-context.ts:33-35`). The kept turn comes from
+   the memory of the driver.
+5. The model gets only the reply texts in these cases: another model, a
+   failed or stopped turn, a restart of the app, and kept turns of more
+   than 64 MiB in total (`replay.ts:20`, `:96-101`).
+
+A failed or stopped turn can have run tools. The next turn does not show
+them to the model. The model then does not know that they ran. Inferred,
+not tested.
+
+**The tool mount (`05f3a389a`).** The comment: "The tool list leads the
+prompt: a server joining mid-turn makes a local hybrid model (Qwen3.6)
+read all of it again, minutes per step, so a local model waits for every
+server and others wait for the ones this bot used last turn"
+(`chat.ts:554-555`).
+
+1. `serversKey` is `turn.botId ?? turn.threadId` (`chat.ts:464`).
+2. The mount gets `background: !options.localModel` and `waitFor:
+   listedServers.get(serversKey)` (`chat.ts:557`).
+3. With `background`, a server is waited for when the turn must have it,
+   when it is a built-in that is not optional, when two servers share its
+   name, or when it is in `waitFor` (`mcp.ts:805-809`). The other servers
+   join between rounds (`chat.ts:574`).
+4. In `finally`, the driver keeps the servers that have a tool listed now
+   (`chat.ts:839`, `listedServers()` at `mcp.ts:65`, `:961`).
+
+For a hosted model, a server that joins in the middle of a turn changes
+the tool list once, and the next request misses the prompt cache once.
+
+**The question card is masked (`80d569e28`).** `redactAskQuestions`
+(`proto.ts:218-230`) runs `safeText` on the question, the header, each
+option label and each option description. The card keeps its structure.
+`safeText` covers the API key, the secret environment values of the
+integrations, the secret custom header values and the pattern redaction
+(`chat.ts:467-479`). The summary and the questions of `request.opened` are
+the masked text (`chat.ts:767-768`). The answer goes to the model as typed
+(`chat.ts:773`). The `ask_user` block is now `chat.ts:755-775`.
+
+**The content of a tool result: Pi and the chat driver differ
+(`e5843ea27`).** The shared module says that every adapter uses it: "A new
+engine adapter imports this instead of copying a per-driver switch"
+(`content.ts:1-3`). At `54a74441f` only the Pi extension imports it
+(`pi-mcp.ts:12`). The two mappings:
+
+| Block | Pi (`content.ts:18-46`, `pi-mcp.ts:298-316`) | Chat driver (`mcp.ts:904-918`) |
+|---|---|---|
+| `text` | The text | The text |
+| `image` | Kept when `data` and `mimeType` are strings, else "[unsupported MCP content image]" | Kept only with computer use, else counted as unsupported |
+| `audio` | "[audio <mimeType> omitted]" | Counted as unsupported |
+| `resource_link` | "<name>: <uri>" | Counted as unsupported |
+| `resource` with text | The text | Counted as unsupported |
+| `resource` with an image blob | An image | Counted as unsupported |
+| Another block | "[unsupported MCP content <type>]" | Counted as unsupported |
+| Any unsupported block | The result stays `ok` | One line "[<n> unsupported MCP content item(s) omitted. ...]" and `ok: false` (`mcp.ts:914`, `:917`) |
+| `structuredContent` | As JSON only when the result has no text and no image (`pi-mcp.ts:304-308`) | Always added as JSON (`mcp.ts:913`) |
+| Order of text and images | All text first, then the images (`pi-mcp.ts:299-310`) | Images go in a separate message after the batch (section 3.8) |
+| `isError` | Throws with the joined text only, so `structuredContent` and `_meta` are lost (`pi-mcp.ts:762-769`) | `ok: false`, with the text and `structuredContent` |
+
+So an embedded text resource is text for a Pi bot and a failed step for
+a chat bot. A chat turn reports a failure for a tool that did its work.
+
+Cited lines that move by `54a74441f`. The code of each row is the same at
+the new line:
+
+| Cite in this file | Line at `54a74441f` |
+|---|---|
+| `chat.ts:713-715` (table of v0.1.186, sections 3.12, 8) | `:658-660` |
+| `chat.ts:811-831` (`ask_user`, section 3.7) | `:755-775` |
+| `chat.ts:551` (no session grant without a shell, section 3.9) | `:492` |
+| `mcp.ts:494-495` (the refusal of bad arguments, section 3.7) | `:528` |
+| `server/drivers/acp/turn-state.ts:159` (section "Changes up to `fa1a92378`") | `:168` |
+
 ## 2. Files read completely
 
 Five subagents read these files, each line. The key findings were then
 checked against the code by a second read of `chat.ts:544-633` and
 `:750-929`, `approval.ts` (all), and `mcp.ts:70-126` and `:820-893`.
 
-**The turn loop:** `server/drivers/openai-chat.ts` (999),
-`openai-chat-protocol.ts` (188), `openai-chat-refusals.ts` (119),
+**The turn loop:** `server/drivers/openai-chat.ts` (999, 957 at
+`54a74441f`), `openai-chat-protocol.ts` (188, 230 at `54a74441f`), `openai-chat-refusals.ts` (119),
 `chat-announcement.ts` (42), `chat-repeat-guard.ts` (71),
 `chat-text-tool-calls.ts` (164), `tool-failure.ts` (28), `tool-progress.ts`
-(150), `agents-tool-limit.ts` (4), `chat-size-limit.ts` (148),
+(150), `agents-tool-limit.ts` (4), `chat-size-limit.ts` (148, 161 at `54a74441f`),
 `runtime-notice-error.ts` (15), all in `server/drivers/`. Also
 `server/tool-summary.ts` (73), `server/turn-continuation.ts` (88) and
 `packages/phone-protocol/src/runtime-events.ts` (213).
 
-**The tools:** `server/drivers/chat-mcp-tools.ts` (950), `turn-mcp.ts` (129),
+**The tools:** `server/drivers/chat-mcp-tools.ts` (950, 991 at
+`54a74441f`), `turn-mcp.ts` (129),
 `chat-images.ts` (79), `chat-host-computer.ts` (128), `own-mcp-http.ts` (81),
-`openai-compat.ts` (456), `openai-responses.ts` (282), `grok.ts` (64),
+`openai-compat.ts` (456, 486 at `54a74441f`), `openai-responses.ts` (282), `grok.ts` (64),
 `minimax.ts` (168), `cerebras.ts` (106). Also `server/mcp-failure.ts` (78),
 `shared/tool-budget.ts` (19), `server/tool-budgets.ts` (20),
 `server/mcp-directory.ts` (565), `server/tool-count-limit.ts` (138),
@@ -305,7 +435,11 @@ starts and the request has no `tools` field (`chat.ts:287`).
    the agents server and for built-in servers on Windows, 30 s on a Cloud
    home and for a remote server (`mcp.ts:77-100`, `server/mcp-http.ts:41`).
 5. The first request does not wait for a slow optional server. That server
-   joins between rounds (`mcp.ts:796-802`, `chat.ts:632`).
+   joins between rounds (`mcp.ts:796-802`, `chat.ts:632`). Update
+   (v0.1.190): this is true now only for a hosted model and a server that
+   the bot did not list last turn. A local model waits for every server
+   before its first request. A hosted model waits for the servers that the
+   bot listed last turn (`chat.ts:557`, `mcp.ts:805-810`).
 6. A server that fails to start:
    - An optional server is skipped. The person sees the notice `MCP server
      "<name>" was skipped for this turn: <reason>` (`mcp.ts:381-383`).
@@ -506,7 +640,12 @@ For each call of the batch (`chat.ts:803-884`):
 `ask_user` takes a shorter path (`chat.ts:811-831`). It skips the level and
 the safety floor, because "Full would auto-run an unanswered ask, Ask would
 show Allow/Deny". The driver opens a question request and waits with no time
-limit. The answer text goes to the model unchanged.
+limit. The answer text goes to the model unchanged. Update (v0.1.190): the
+driver masks the question, the header, each option label and each option
+description with `safeText` before it opens the question request, so the
+card shows no configured secret. The answer still goes to the model
+unchanged (`chat.ts:755-775`, mask at `:767-768`,
+`server/drivers/openai-chat-protocol.ts:218-230`).
 
 ### 3.8 The run of a tool and its result
 
@@ -734,7 +873,10 @@ a call is the tool name plus the arguments with sorted keys.
   `openai-chat-stream-retry.test.ts:80-135`). Details in
   `chat-streaming.md` section 3.8.
 - **A request that is too large:** the driver shortens old tool outputs and
-  sends again (`chat-size-limit.ts`).
+  sends again (`chat-size-limit.ts`). Update (v0.1.190): when it drops an
+  earlier assistant tool call, it drops the tool results of that call
+  with it. It never drops a tool result alone
+  (`server/drivers/chat-size-limit.ts:128-132`, `:139-140`).
 
 ### 3.13 Interrupt
 
@@ -855,7 +997,9 @@ Field notes:
   `item.started` is the name that the model sees, `<server>_<tool>`. The two
   can differ.
 - `summary`, `input` and `output` are text previews for the person, not
-  data: redacted, and cut at 6,000 characters.
+  data: redacted, and cut at 6,000 characters. Update (v0.1.190): in the
+  `ask_user` example, `summary`, `questions` and `choices` are the masked
+  text (`chat.ts:767-768`).
 - `behavior` is `allow`, `deny` or `answer`. `source` is `user`, `timeout`
   or `system`.
 - `stopReason` values of this driver: `null` (success), `"error"`,
@@ -888,13 +1032,17 @@ Field notes:
 - Extra fields of a provider go back unchanged: `extra_content` of a call
   (one provider needs its signature), `reasoning_content` and
   `reasoning_details`.
-- These messages live only in the memory of the turn. See 4.3.
+- These messages live only in the memory of the turn. See 4.3. Update
+  (v0.1.190): after a turn that ended well, the driver keeps them in
+  memory as a kept turn, for at most 256 conversations and 64 MiB of kept
+  turns in total (`server/drivers/openai-chat-replay.ts:18`, `:20`,
+  `:75`). The next turn on the same model gets them again.
 
 ### 4.3 What is stored
 
 | Data | Where | Life |
 |---|---|---|
-| The provider messages of the turn (4.2) | Memory of the driver | The turn |
+| The provider messages of the turn (4.2) | Memory of the driver | The turn. Update (v0.1.190): a turn that ended well is kept until a restart, for 256 conversations and 64 MiB in total (`server/drivers/openai-chat-replay.ts:18`, `:20`, `:93-102`) |
 | Waiting requests | `pending` map (`approval.ts:36`) | The turn |
 | Session grants | `sessionGrants` map (`chat.ts:226`) | Until a restart, 256 conversations |
 | Request to card, tool item to row | `askMessageByRequest`, `toolMessageByItem` (`index.ts:4727-4728`) | Until a restart |
@@ -910,6 +1058,13 @@ Tool rows and cards are not in the transcript that the model gets on the
 next turn: the filter accepts kinds such as `text` and not `activity` or
 `options` (`server/delta-context.ts:33-35`). So on the next turn the model
 sees the reply texts of the bot, and not the tool calls or their results.
+Update (v0.1.190): this is now wrong for the OpenAI-style chat driver. It
+replays the tool calls and tool results of each earlier turn that ended
+well, to the same model, while the app runs
+(`server/drivers/openai-chat-replay.ts:65-67`, `:83-84`,
+`server/drivers/openai-chat.ts:849-850`). Another model, a failed or
+stopped turn, a restart, or more than 64 MiB of kept turns gives the old
+behaviour: reply texts only.
 One exception is off by default: the setting `replayToolHistory` adds one
 line `[ran: <name>: <detail> — ok]` for each tool row, "Never the call's
 result" (`server/context-rebuild.ts:70-111`).
@@ -1391,3 +1546,17 @@ Things to keep as they are, because they are correct and tested:
   code, with no test.
 - The line numbers of the parts of this file that the update did not
   change are at `3aec210`. Many of them moved.
+
+**Not verified in the update to v0.1.190:**
+
+- That a failed or stopped turn whose tools ran makes the model run a tool
+  again on the next turn. Inferred from the code: such a turn is not kept
+  (`server/drivers/openai-chat.ts:850`).
+- That the Pi host passes `details.meta` or `structuredContent` to
+  anything that renders an MCP app. The Pi driver shows only a preview of
+  the result (`server/drivers/pi.ts:595-604`).
+- That a real server that refuses the MCP Apps extension answers with a
+  JSON-RPC error and does not close the pipe. Only the fake server of the
+  test does so.
+- The source change of `d92aa550c` in `server/drivers/chat-mcp-tools.ts`.
+  Only its test was read.

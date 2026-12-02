@@ -15,6 +15,14 @@ lead also read some lines again. All paths are in the reference project
 unless a path starts with `crates/` or `docs/`. Nobody opened its
 `enterprise/` directory. No real token is in this file.
 
+Updated on 2026-12-01 to commit `54a74441f` (2026-12-01, the tag v0.1.190).
+The section "Changes up to `54a74441f` (v0.1.190)" lists the changes of this
+feature from `fa1a92378` to `54a74441f`. Its lines are at `54a74441f`. The
+commits from `140172d88` to `fa1a92378` are not read yet for this file. They
+belong to the catch-up batch. The Vault fix `82cfc6526` is in that unread
+range. It is a leftover of batch 16, read at the tag, and not a change of
+this range.
+
 The reference uses its product name in three wire values: the first value of
 `GithubSignInSource`, the `user-agent` header and the prefix `OMB_` of its
 environment variables. This file writes `<product>` in their place.
@@ -118,6 +126,182 @@ Terms used in this file:
   person to connect something. [`bot-contact-cards.md`](bot-contact-cards.md)
   and [`connected-apps.md`](connected-apps.md) describe the shared parts.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the net diff from `fa1a92378` (2026-11-30) to
+`54a74441f` (2026-12-01, the tag v0.1.190). The table has 6 commits. No
+tag v0.1.188 or v0.1.189 is in the range, so each row has the tag
+v0.1.190. Each line number in this section is at `54a74441f`. A row marked
+"new fact" describes a behaviour that this file did not describe before.
+This file was read at `140172d88`. The commits from `140172d88` to
+`fa1a92378` are not read yet for this file. They belong to the catch-up
+batch. This update owns none of the 6 commits. The skill commits belong to
+the skills research ([`skills.md`](skills.md)), which another update
+changes. This section describes them only as far as they change the users
+of the GitHub sign-in (section 3.10). The sign-in itself
+(`server/github/*.ts`, `server/routes/github-sign-in.ts`) does not change
+in the range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The API request budget of one import is 320. It was 128. `5c56058b7` set 256, and `00f7fd3a4` set 320. The comment says why: a listing and a tree for each skill, and room to walk one full folder of other files first. Section 5: none (a limit) | `5c56058b7`, `00f7fd3a4` | v0.1.190 | `server/skill-fetch.ts:14-15` | 3.10 |
+| One import takes at most 100 skills (it was 30), and the walk looks at most at 100 child folders of one folder (it was 60). The walk still looks at most at 24 top folders. Section 5: none (a limit) | `5c56058b7` | v0.1.190 | `server/skill-fetch.ts:311-313` | 3.10 |
+| New fact: a new error `ImportBudgetError` means "the whole import ran out of requests, downloads or bytes". One file or one listing that is too large is still a plain `ImportLimitError`. Section 5: none | `2c78b86e6` | v0.1.190 | `server/skill-fetch.ts:17-19`, `:94-96`, `:139-142` | 3.10 |
+| New fact: when the budget ends during the fetch of the skills, the import keeps the skills that came in whole. Before, the whole import failed. The import stops quietly: the route answers `errors: []`. Section 5: "The same work done or delivered two times, or lost". It fixes the loss of all skills, and it adds a quiet partial import | `2c78b86e6` | v0.1.190 | `server/skill-fetch.ts:451-460`, `server/routes/bot-skills.ts:107-112`, test `server/skill-fetch.test.ts:380-389` | 3.10 |
+| New fact: the folder walk stops while the rest of the budget still covers the skills that it found. Each found skill reserves 1 request, or 2 when its parent folder was never listed. Section 5: "The same work done or delivered two times, or lost" (a quiet stop) | `2c78b86e6`, `d1b5fbf84` | v0.1.190 | `server/skill-fetch.ts:352-355`, tests `server/skill-fetch.test.ts:391-408` | 3.10 |
+| New fact: a local skill folder can be imported. The route uses no GitHub sign-in. Section 5: none | `8675e2cf7` | v0.1.190 | `server/routes/bot-skills.ts:20-28`, `:84-102`, tests `server/routes/bot-skills.test.ts:144-187` | 3.10 |
+| `cloud-sync.ts` imports its route types from `./pass.ts`, not from `./table.ts`. No change of behaviour. Section 5: none | `19f7c6d43` | v0.1.190 | `server/routes/cloud-sync.ts:11` | none |
+
+**The skill import when the budget ends**
+
+At `fa1a92378`, the end of the budget threw `ImportLimitError`, and the
+whole import failed with no skill. At `54a74441f`, these steps apply to an
+import of a collection (no skill name in the source):
+
+1. The bounded fetch counts each request. An API request past 320, or a
+   download past 1,000, throws `ImportBudgetError` "Import request limit
+   reached — paste a specific skill folder instead."
+   (`server/skill-fetch.ts:92-96`). A total past 64 MiB throws
+   `ImportBudgetError` too (`:142`).
+2. The fetch tells how many API requests are left (`apiRequestsLeft`,
+   `:21`, `:150`).
+3. The walk looks at most at 24 top folders (`:312`, `:356`) and at most at
+   100 child folders of each (`:313`, `:372-374`). A child listing that
+   fails is skipped (`:380-382`). A limit error or a time-out is not
+   skipped (`:315`, `:363`, `:381`).
+4. The walk stops at 100 skills, or when it found at least one skill and
+   the requests left are fewer than the reserve (`:354-355`). The reserve
+   is 2, plus 1 for each found skill whose folder was listed, or 2 for a
+   skill whose parent folder was never listed (`:354`).
+5. The loop fetches each skill folder in turn. When a fetch throws
+   `ImportBudgetError` and at least one skill came in, the loop stops and
+   returns the skills that it has (`:451-460`). Each kept skill is whole
+   (test `server/skill-fetch.test.ts:388`).
+6. Any other error still fails the whole import (`:457`). That includes a
+   single file over 2 MiB and a listing over 1 MiB (`:139-141`), and a
+   GitHub error such as a rate-limit answer (step 8).
+7. The route installs each skill and answers 201
+   `{ installed, imported, errors }`. `errors` holds only install errors
+   (`server/routes/bot-skills.ts:107-112`). The answer does not say that
+   skills were left out. The cause can be the walk stop (step 4), the cap
+   of 100 or the loop stop (step 5). The test of 40 skills of 30 files each expects 33
+   skills and no note (`server/skill-fetch.test.ts:380-389`). The test of
+   105 skills expects 100 (`:410-416`).
+8. GitHub's rate-limit answer (429, or 403 with
+   `x-ratelimit-remaining: 0`) becomes a `GitHubApiError` "GitHub's API
+   rate limit was reached — try again later" (`:255-258`). It is not an
+   `ImportBudgetError`, so in step 5 it fails the whole import, and the
+   skills already fetched are dropped (`:456-457`). In the walk, a
+   rate-limit answer on a child listing is skipped like any failed listing
+   (`:380-382`). GitHub allows 60 API requests an hour with no sign-in
+   (comment `:13`). So an anonymous import of a large collection can reach
+   that limit before the budget of 320. Inferred, not tested.
+
+The sign-in part of the import does not change. The GitHub import still
+asks `skillImportToken(githubAudience(auth, team))`
+(`server/routes/bot-skills.ts:105`), and the token still goes only to
+`https://api.github.com` (`server/skill-fetch.ts:31-36`, `:46-61`,
+`:101-124`).
+
+**The import of a local skill folder** (`8675e2cf7`)
+
+1. `POST /api/bots/<id>/skills?from=folder` takes the files of one folder
+   as JSON: `{ files: [{ path, base64, executable }] }`
+   (`server/routes/bot-skills.ts:84-85`). The schema is strict
+   (`:22-28`).
+2. The limits are those of a GitHub folder: 200 files, 16 MiB in total,
+   2 MiB for each file, a depth of 8 (`electron/skill-folder-plan.mjs:2`).
+   A path has at most `depth * 256 - 1` characters (`bot-skills.ts:24`).
+   The body has at most the base64 size of 16 MiB plus 512 KiB (`:20-21`).
+3. Bad JSON or a bad schema gives 400 "Expected the contents of one skill
+   folder" (`:86`). A base64 value that does not give the same text back
+   gives 400 "Invalid skill file encoding" (`:90-91`). A file over 2 MiB
+   or a total over 16 MiB gives 413 "The skill folder is too large"
+   (`:92-95`).
+4. `installSkill(bot, "Local folder", entries)` installs the skill
+   (`:98`). An install error gives 422 (`:99`). The answer has the shape of
+   the GitHub import: 201 `{ installed, imported, errors: [] }`
+   (`:100-101`).
+5. The skill lands disabled, as each import does (comment `:43`). A path
+   such as `../escaped.txt` is skipped and is not written (test
+   `server/routes/bot-skills.test.ts:145-174`).
+
+This route uses no GitHub sign-in and no token. The skills research has
+the full feature.
+
+**Leftover of batch 16: the Vault refuses to write over an unreadable file**
+
+Commit `82cfc6526` (2026-11-28, "fix(vault): keep an unreadable
+saved-logins file instead of writing over it") is before `fa1a92378`. It is
+in the unread range of this file. Batch 16 left it open, and a reader read
+it at the tag. It is not a change of this range, so it has no row in the
+table. `vault-store.ts`, `github/sign-in.ts` and `routes/github-sign-in.ts`
+do not change from `fa1a92378` to `54a74441f`.
+
+What the Vault does now:
+
+1. `read()` marks a Vault file that it cannot open as unreadable, logs
+   "nothing is written over it until it is repaired", and answers empty
+   (`server/vault-store.ts:221-246`, `:233-236`). A missing key file with
+   an existing Vault file is unreadable too (`:226-228`).
+2. An unreadable file is read again at the next call. So a repaired file
+   is used with no restart (`:241-242`). The members' file has the same
+   mark (`:248-260`).
+3. `write()` throws on an unreadable file: "The saved logins file (<name>)
+   exists but could not be opened, so nothing was written over it. Restore
+   it, or move it aside, then try again." (`:262-267`). The test is
+   `server/vault-store.test.ts:75-93`.
+4. `setGithubToken` calls `read()` and then `write()` (`:582-587`). So it
+   throws on an unreadable Vault.
+
+What this means for the GitHub sign-in:
+
+1. Paste a token on an unreadable Vault. `saveToken` deletes the server's
+   own gh folder (`server/github/sign-in.ts:423`), and then
+   `setGithubToken` throws (`:424`). The person loses the own gh sign-in,
+   and the new token is not stored. Before `82cfc6526` the save wrote a
+   Vault with only the new token, and the other saved logins were lost.
+   Now the other logins are kept, but the loss of the gh sign-in is
+   certain in this state.
+2. The route catches the error and answers 500 "GitHub sign-in did not
+   work this time. Try again." (`server/routes/github-sign-in.ts:54-57`).
+   The person does not see that the Vault needs a repair. A new try gives
+   the same error.
+3. Sign out on an unreadable Vault. `githubToken` reads the Vault as empty
+   (`vault-store.ts:577-579`). With no own folder, `signOut` does not count
+   the sign-in as its own (`sign-in.ts:433`), and it returns the status.
+   With an own folder, it deletes the folder and skips
+   `setGithubToken(audience, null)` (`:444-445`). In both cases the pasted
+   token stays in the file, and it is back after a repair. Inferred, not
+   tested.
+4. The end of a gh login skips the same delete (`sign-in.ts:310`). So a
+   pasted token stays beside the new gh sign-in, and it is back after a
+   repair. Inferred, not tested.
+5. `forgetPerson` for a member who left reads the Vault as empty for the
+   GitHub field and skips the token delete (`vault-store.ts:464-467`).
+   `read()` still adds the member secrets from the members' file when only
+   the main file is unreadable (`:239-240`). So when the member has secrets
+   of their own, the `write()` at `:469` throws. The call thus skips the
+   delete quietly, or throws. Inferred, not tested.
+
+Section 5: "A file written over after a failed read" (v0.1.103, v0.1.107,
+v0.1.151). `82cfc6526` fixes it for the Vault. The order of `saveToken`
+still loses the gh sign-in, and the route hides the cause.
+
+**Cited lines that move by `54a74441f`**
+
+| Cite in this file | Line at `54a74441f` |
+|---|---|
+| 3.5, skill import: `skill-fetch.ts:26-31` | `server/skill-fetch.ts:31-36` (doc comment `:30`) |
+| 3.10: `skillImportToken`, `:26-31` | `:31-36` |
+| 3.10: token only to the API origin, `:41-56`, `:96-119` | `:46-61`, `:101-124` |
+| 3.10: downloads with `redirect: "error"`, `:300` | `:306` |
+| 3.10: token shape check, `:49-51` | `:54-56` |
+| 3.10: lookup races the abort signal, `:14`, `:69-86` | `:15`, `:74-91` |
+| 3.10: a 401 reports one time, `:108-111` | `:113-116` |
+| 3.11: `vault-store.ts:450-453` (`forgetPerson`) | `server/vault-store.ts:464-471` (moved before the range) |
+| 4.2: `vault-store.ts:199-201`, `:215`, `:262` (mode and atomic write) | write `:262-278`, atomic `0o600` at `:274-275`, key write `:217` (moved before the range) |
+
 ## 2. Files read completely
 
 Lines in brackets. "Ranges" lists a file that a reader read in parts.
@@ -202,14 +386,16 @@ Lines in brackets. "Ranges" lists a file that a reader read in parts.
 
 - `server/lent-clone.ts` (127), `lent-clone.test.ts` (128),
   `server/lent-copies.ts` (286)
-- `server/skill-fetch.ts` (484), `skill-fetch.test.ts` (668),
-  `server/routes/bot-skills.ts` (210)
+- `server/skill-fetch.ts` (484, 500 at `54a74441f`), `skill-fetch.test.ts`
+  (668, 714 at `54a74441f`), `server/routes/bot-skills.ts` (210, 252 at
+  `54a74441f`)
 - `server/workspace-backup-policy.ts` (86), `workspace-backup-policy.test.ts`
   (117)
 - `server/routes/cloud-sync.ts` (139), `cloud-sync.test.ts` (162)
 - `docs/files.md` (108), `server/group-exec.ts` (97), `server/secret-folder.ts`
   (11)
-- Ranges: `server/routes/bot-skills.test.ts` (399): 1-49, 142-245.
+- Ranges: `server/routes/bot-skills.test.ts` (399, 510 at `54a74441f`):
+  1-49, 142-245 (at `140172d88`).
   `server/setup-import.test.ts` (761): 78-104, 205-232, 575-628.
   `server/setup-import.e2e.test.ts` (218): 70-130.
 
@@ -467,7 +653,14 @@ A gh that still writes its file after the cancel makes the next status
 No scope and no permission of the token is checked. Only `GET /user` must
 answer 200 with a login. The order of steps 4 and 5 is a risk: if the Vault
 write throws, the gh sign-in is already gone and the new token is not stored
-(section 8, P475).
+(section 8, P475). Update (v0.1.190): since `82cfc6526` the Vault write
+always throws when the Vault file could not be read
+(`server/vault-store.ts:262-267`). So in that state the loss is certain:
+the server's own gh sign-in (the own folder) is gone, and the new token is
+not stored (`sign-in.ts:423-424`). A `cli` sign-in of the person is not
+touched. The route answers only the generic 500 "GitHub sign-in did not
+work this time. Try again." (`server/routes/github-sign-in.ts:57`). The
+person does not see that the Vault needs a repair.
 
 **Sign out** (`sign-in.ts:430-448`):
 
@@ -782,9 +975,13 @@ Gaps in this design:
   cannot make the import longer than 120 s (`:14`, `:69-86`).
 - A 401 calls `reportGithubAuthFailure` one time for each import
   (`:108-111`).
-- Limits of one import: 128 API requests, 1,000 downloads, 64 MiB in total,
-  1 MiB for each API answer, 2 MiB for each file, 4 downloads at a time,
-  120 s (`:12-15`, `:134`).
+- Update (v0.1.190): limits of one import: 320 API requests, 1,000
+  downloads, 64 MiB in total, 1 MiB for each API answer, 2 MiB for each
+  file, 4 downloads at a time, 120 s (`server/skill-fetch.ts:12-16`,
+  `:139-142`). One import takes at most 100 skills (`:311`), and the walk
+  looks at most at 100 child folders of a folder (`:313`). When the budget
+  ends, the import keeps the skills that came in whole (`:451-460`). The
+  section "Changes up to `54a74441f` (v0.1.190)" has the details.
 - A bot can start an import with `skill_manage`. The server then uses the
   token of `gitAudience(threadId)`: the owner off a Team Cloud
   (`index.ts:13408-13409`). This needs skill authoring on (`:13401-13402`).
@@ -882,15 +1079,17 @@ The login is read from the line `    user:` (`gh-output.ts:115-126`). The token
 is read from the line `    oauth_token:` only when no gh is on the computer
 (`:129-139`, `sign-in.ts:462`).
 
-The Vault treats a file that it cannot read as empty, and logs "nothing is
-written over it until it is repaired". It reads the file again on the next
-call. A save while the file is unreadable throws an untyped `Error` and
-writes nothing, so `setGithubToken` refuses and the old file stays
-(`vault-store.ts:222-242`, `:263-267` at `fa1a92378`, commits `82cfc6526`
-and `62da583f1`). A missing key file counts as unreadable too
-(`vault-store.ts:228`). The paste of a token removes the own gh folder
-before it calls `setGithubToken` (`sign-in.ts:423-424`), so a refused write
-leaves no GitHub sign-in (changed after v0.1.187).
+Update (v0.1.190): the Vault no longer writes over a file that it cannot
+read (commit `82cfc6526`, before `fa1a92378`). `read()` still answers
+empty for that file, but it marks the file unreadable and logs "nothing is
+written over it until it is repaired" (`server/vault-store.ts:221-246`,
+`:233-236`). `write()` then throws (`:262-267`), so `setGithubToken`
+throws too (`:582-587`). A missing key file with an existing Vault file is
+unreadable too, and the write makes no new key (`:226-228`). The section
+"Changes up to `54a74441f` (v0.1.190)" has the effect on the sign-in.
+The paste of a token removes the own gh folder before it calls
+`setGithubToken` (`server/github/sign-in.ts:423-424`), so a refused write
+leaves no GitHub sign-in.
 
 ### 4.3 The environment of each gh process
 
@@ -1327,7 +1526,7 @@ them:
 | Never on a command line | gh gets no token in its arguments. The broker token is in a header, never an address | Kept. But the helper secret is in the arguments of curl (`git-env.ts:51`) |
 | Give it only to the process that reads it | The unboxed bot's git gets the token itself (section 3.6) | Broken on This computer |
 | At rest: mode `0600`, atomic write | Vault: `0o600`, atomic. `hosts.yml`: gh writes it, in a `0o700` folder | Partly. The mode of `hosts.yml` is gh's |
-| A failed read is not "empty" | The Vault reads as empty after a failed read, and the next save writes over it (`vault-store.ts:224-232`) | Broken (the same defect as `mcp-oauth.json`, `custom-mcp-servers.md:937-939`) |
+| A failed read is not "empty" | Update (v0.1.190): the Vault still reads as empty after a failed read, but it marks the file, and the next save throws instead of writing over it (`vault-store.ts:221-246`, `:262-267`) | Kept for the Vault since `82cfc6526`. The save order of `saveToken` still loses the gh sign-in (section 3.4). `mcp-oauth.json` was not checked at `54a74441f` (`custom-mcp-servers.md:937-939`) |
 | Redact it in errors and logs | GitHub token shapes (`shared/redact.ts:26-27`) and held secrets by value | Kept, with a cap of 500 held values (section 4.4) |
 | A sign-in code goes only to the UI of the person | The code is only in the status of the person. The card holds no code | Kept |
 
@@ -1425,10 +1624,13 @@ that cannot be read is never written over.**
 
 - Problem in the reference: `saveToken` deletes the own folder and then
   writes the Vault (`sign-in.ts:423-424`). If the write throws, the person
-  loses the gh sign-in and the new token is not stored (verifier A3). The
-  Vault reads a file that it cannot read as empty, and the next save writes a
-  file with only the new data (`vault-store.ts:224-232`, `:568-572`). A
-  damaged Vault thus loses all other saved logins at the next GitHub save.
+  loses the gh sign-in and the new token is not stored (verifier A3).
+  Update (v0.1.190): the Vault no longer writes over a file that it cannot
+  read. The save throws (`vault-store.ts:221-246`, `:262-267`, `:582-587`,
+  commit `82cfc6526`). So the other saved logins are kept. But on such a
+  Vault the save of a pasted token now always throws after the gh folder
+  is deleted. The route answers a generic 500
+  (`routes/github-sign-in.ts:57`).
 - Release problem: "A file written over after a failed read" (v0.1.103,
   v0.1.107, v0.1.151).
 - Reason: this extends P232 and P367 to the GitHub token. A `save` takes a
@@ -1556,7 +1758,7 @@ part needs P472.
 | A secret or an access right in the wrong place | Yes. The token reaches the git of an unboxed bot. The push guard misses force-push and branch owner. The push scope comes from files that the bot can write. 500 held values | 3.6, 3.8, P472, P473, P474, P480 |
 | Sign-in to an engine, and engine CLIs that change | Handled well: 401-only rule, three gh versions with fixtures, a floor version. One gap: no fixture from Windows, and no fixture between 2.40.1 and 2.102.0 for the claim that `--json` came in "gh 2.7x" (`gh-output.ts:77`) | 3.2, 6.2 |
 | A turn or a wait that does not end | Yes. No server timer for the login child. A gh that hangs before its code has no limit. The card settles only from a client. No client request limit. No relay limit | 3.3, 3.9, 5.3, P476, P479, P481 |
-| A file written over after a failed read | Yes. The Vault after a failed read. `clones.json` of the lent clone (`lent-clone.ts:69-70`). An own `hosts.yml` that cannot be read counts as signed out, and a new login writes over it (`sign-in.ts:126-133`) | 4.2, 3.10, P475 |
+| A file written over after a failed read | Yes. Update (v0.1.190): the Vault is fixed, and a save over an unreadable Vault throws (`vault-store.ts:262-267`, commit `82cfc6526`). These remain: `clones.json` of the lent clone (`lent-clone.ts:69-70`). An own `hosts.yml` that cannot be read counts as signed out, and a new login writes over it (`sign-in.ts:126-133`) | 4.2, 3.10, P475 |
 | State lost at a restart or a crash | Partly. The attempt and the cooldown are in memory. An orphan gh can still sign in. The card and the parked work survive | 4.4, P476 |
 | One slow or stuck part blocks the others | Mostly handled. State is per audience, and calls are asynchronous. Parallel status reads share one gh run. Some file calls are synchronous (`readFileSync`, `rmSync`, the Vault write with fsync, `sign-in.ts:128`, `:146`, `:423`). One `busy` flag blocks all actions in the client | 3.2, 5.3 |
 | Process control on Windows | Yes. No `.cmd` handling and no tree stop for gh. The Credential Manager rule is handled | 4.3, P478 |

@@ -24,6 +24,12 @@ signs them in and out, with one or more accounts for each engine.
   `238f2c67e` to `fa1a92378`. Its lines are at `fa1a92378`. One reader read
   the 3 commits that this group owns and 4 commits of other groups, only
   for this feature.
+- Updated on 2026-12-01 to commit `54a74441f` (2026-12-01, the tag
+  v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+  changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
+  `54a74441f`. No commit up to `54a74441f` is left unread for this
+  feature. Six readers read the commits of the range, and the lead checked
+  the key claims against the code.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -237,7 +243,7 @@ this file did not describe the part before, so no statement changed.
 | A gateway name of Claude Opus 5.5 (1M), such as `claude/claude-opus-5-5[1m]` or `us.anthropic.claude-opus-5-5[1m]`, compacts at 1M tokens. Before, only the bare id did, and a gateway id compacted near 167k | `c4a3e3165` | tag | `server/drivers/claude.ts:189`, `:194` | new fact |
 | An older Claude CLI starts a new session when the bot's instructions change (see [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) section 3.9) | `5638d70a4`, `642968816`, `af534cdca` | tag | `server/drivers/claude.ts:930-950` | new fact |
 | A Codex conversation near the instruction limit of the provider moves to a new session (see [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) section 3.9) | `b683e4116`, `5b740a190` | tag | `server/drivers/codex-instructions.ts:39`, `:104-108` | new fact |
-| A compacted Gemini or Antigravity tool schema keeps an `items` type on each array. A tuple, an unknown or a cyclic item becomes `{type: "string"}`. The walk has a limit of 8 hops and 4,096 visits | `08fc34c51`, `b66e84ee3` | tag | `server/tool-schema-profile.ts:240-292`; `server/tool-list-budget.ts:102-114` | new fact |
+| A compacted Gemini or Antigravity tool schema keeps an `items` type on each array. A tuple, an unknown or a cyclic item becomes `{type: "string"}`. The walk has a limit of 8 hops and 4,096 visits. Update (v0.1.190): each Gemini-profile schema gets `items`, also one that fits, after a clean of annotations, `x-*` keys and local `$ref`s. The session share path gives `items` too (`server/tool-schema-profile.ts:276-286`, `:342-357`; `server/tool-list-budget.ts:154-161`; commits `6d28d7a72`, `8ad9b18ed`, `dcb1fdc11`) | `08fc34c51`, `b66e84ee3` | tag | `server/tool-schema-profile.ts:240-292`; `server/tool-list-budget.ts:102-114` | new fact |
 | Antigravity honours `usageMeter: false`: the plan usage does not read its quota | `95cf3d4c7` | tag | `server/plan-usage.ts:163`; `server/engine-limits.ts:107-108` | new fact |
 | A provider's short throttle that Grok reports is a rate limit, not the usage limit of the plan | `c7b2af0bb` (#7635) | tag | `server/drivers/acp/grok-signals.ts:39`, `:44-47` | new fact |
 | An added OpenAI-compatible server takes the workspace model and provider only at the workspace server's address | `4a62e5856` | tag | `server/credential-env.ts:70-74`; `server/config.ts:1186-1187`; `server/drivers/openai-compat.ts:167-170` | new fact |
@@ -424,6 +430,812 @@ Other cites of `server/index.ts` and `src/locales/en.json` can move by
 `fa1a92378` through the commits of other groups. They were not mapped
 again.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+Before this section, this file was read at `140172d88`, and the three
+sections above bring it to `fa1a92378`. So no commit up to `54a74441f` is
+left unread for this feature. From `fa1a92378` to `54a74441f`
+(2026-12-01, the tag v0.1.190), the 46 commits of the table change this
+feature. No tag v0.1.188 or v0.1.189 is in the range. Each line number in
+this section is at `54a74441f`. "New fact" means that this file did not
+describe the part before, so no statement changed. Other update groups own
+`2576853d6`, `9a8edf9b2`, `2bfb07681`, `133797902`, `32a789012`,
+`1f3eaef82`, `6638665dc`, `3192c1128`, `ce17166c5`, `1f9de187b`,
+`c871e6b2d`, `b14f59343`, `58fc2e23e`, `028b3bcab`, `872c5e3ab`,
+`be32e53f6`, `6d28d7a72`, `8ad9b18ed`, `dcb1fdc11`, `04520d622`,
+`165c591ab`, `bc215cdec`, `e69543a17`, `79fe19001`, `daa5d2e32` and
+`8e6564f32`. This section gives them only as far as they change engines,
+accounts, keys and model lists.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| "Sign in with Boat": the person connects their own Boat account with OAuth (PKCE) in the browser, and the server keeps a refresh token and an access token for the cloud computers. Section 5: "A secret or an access right in the wrong place" (adds a held secret, with its handling) and "Sign-in to an engine, and engine CLIs that change" (adds a provider sign-in whose refresh token rotates) | `0ddade112`, `b71394a3b`, `bb562342a`, `43fc7264c`, `5aa411fd4`, `46c66c6ca`, `837fecc87`, `2576853d6` | v0.1.190 | `server/boat-sign-in.ts:1-589`; `shared/boat-sign-in.ts:1-27`; `server/boat-sign-in-host.ts:1-136`; `server/boat-sign-in-store.ts:1-107`; `server/boat-call.ts:1-100`; `electron/boat-sign-in-store.mjs:1-60` | new fact (see the part "Sign in with Boat" below) |
+| The Boat key row shows the sign-in block above the key field. The row chip says "Connected" when only a sign-in is connected. The catalog row `box` gets the env name `OMB_BOAT_SIGN_IN`, the search words "sign in" and Boat's mark. Section 5: none | `bb562342a` | v0.1.190 | `src/components/keys/KeyRow.tsx:171-172`, `:179`, `:443`; `src/components/keys/key-catalog.ts:170-174` | 5.6 |
+| The key field does not save on Enter while an input method composes (`isComposing` or key code 229). Before, the Enter that confirms a word of an IME saved a half-typed key. Section 5: none | `bc9f52b2f` | v0.1.190 | `src/components/keys/KeyRow.tsx:315-328`, `:346`, `:392`; `src/lib/send-key.ts:22-24`; test `src/components/keys/KeyRow.ime.test.ts:78-96` | 5.6 |
+| The `voice` section of the key page has a Cartesia row: env `OMB_CARTESIA_API_KEY`, no key shape, checked on save. The key hint and the engine env list know the key. Section 5: none | `2bfb07681` | v0.1.190 | `src/components/keys/key-catalog.ts:53`, `:162-166`; `server/key-hint.ts:22`; `server/routes/config.ts:537-540`; `server/credential-env.ts:27` | 3.14 (new fact) |
+| The key page: the Boat credit panel under the Boat row is gone, and so is its one-time corner card. A ModelGo corner card shows once, when ModelGo is not set up and promotions are on. A new switch turns off all promotions. The voice section mounts the playback speed setting. Section 5: "A feature added, then removed or reversed" for the Boat offer (see the text below), else none | `32a789012`, `1f3eaef82`, `6638665dc`, `133797902` | v0.1.190 | `src/components/keys/KeysPage.tsx:32-37`, `:113`, `:188`; `src/components/AppNotices.tsx:83`, `:272-279`, `:369-376` | 5.6 (new fact) |
+| An OpenAI-compatible engine can send custom request headers with each chat request. The feature is off until the person turns it on. A value can hold the variables `{threadId}`, `{botId}`, `{turnId}` and `{providerInstanceId}`. The editor shows only in Advanced mode. Section 5: "A secret or an access right in the wrong place" (a new secret kind, see the text below) | `62f14341f`, `4ac7fd738`, `3192c1128`, `ce17166c5` | v0.1.190 | `server/drivers/openai-compat-headers.ts:1-356`; `server/routes/instances.ts:553-568`; `server/claude-accounts.ts:31-32`; `server/openai-compat-endpoints.ts:39`, `:61-64`, `:92-94`, `:113-122`; `server/config.ts:325`, `:1146`, `:1156`; `server/drivers/openai-chat.ts:245-249`; `src/components/OpenAiCompatCustomHeaders.tsx:35-219` | 3.14, 4.4, 5.6 (new fact) |
+| A secret header with no variable must have at least 8 characters, else the save gives 400. Before, a shorter secret was saved and sent, but never masked, because the mask list skips values under 8 characters. The same commit masks the text of an `ask_user` card (see [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md)). Section 5: "A secret or an access right in the wrong place" | `80d569e28`, `1c6dcd0de` | v0.1.190 | `server/drivers/openai-compat-headers.ts:55`, `:171-175`, `:283`, `:286-288` | 3.14 (new fact) |
+| GLM is a provider of its own in the setup: a region select (`https://api.z.ai` or `https://open.bigmodel.cn`), a key and the icon preset `zai` "GLM (Z.ai)". The setup is in Advanced mode only. A signed-in GLM engine with no models counts as set up. Section 5: none | `1f9de187b`, `c871e6b2d` | v0.1.190 | `shared/glm-provider.ts:1-13`; `shared/provider-icon.ts:3`, `:31`; `src/lib/engine-rail.ts:9-17` | 3.15, 5.4 (new fact) |
+| A GLM server asks for its model list again when the first list failed. Before, the refresh after an add returned the failed first request, so the server could stay with no models. Section 5: none | `476cee552` | v0.1.190 | `server/drivers/openai-compat.ts:247-258`, `:416`, `:430-434`; `server/routes/instances.ts:221`; test `server/drivers/openai-compat.test.ts:185-203` | new fact (see the text below) |
+| ModelGo asks for its model list again at each status read while no model is listed and a key is saved. Before, one failed read at start left ModelGo "Not set up" until a restart. Section 5: none | `98c3dce01` | v0.1.190 | `server/drivers/modelgo.ts:79-82`, `:100-103`, `:114-117`; test `server/drivers/modelgo.test.ts:139-158` | new fact |
+| An added OpenAI-compatible server has a checkbox "This server runs a local model" (Advanced mode). It saves `local: true`, so a tunnel or a VPN name counts as a local server. Section 5: none | `b14f59343`, `58fc2e23e` | v0.1.190 | `server/drivers/openai-compat.ts:118-120`, `:192`; `server/openai-compat-endpoints.ts:38`, `:64`; `src/components/OpenAiCompatServers.tsx:98-100`, `:133`, `:269-274` | 4.4 |
+| A local OpenAI-compatible server gets `chat_template_kwargs: { preserve_thinking: true }` in each request, so the Qwen3.6 template keeps the earlier thinking and the start of the prompt does not change. The test is `onThisNetwork(config.url)`, by address. Section 5: none | `05f3a389a` | v0.1.190 | `server/drivers/openai-compat.ts:49-52`, `:458`; test `server/drivers/openai-chat-prefix.test.ts:207-216` | new fact (see [`chat-streaming.md`](chat-streaming.md)) |
+| Rapid-MLX is found at `http://127.0.0.1:8000/v1` on macOS only. Only records with `owned_by: "rapid-mlx"` and a `"text"` capability count. The saved `RAPID_MLX_API_KEY` goes only after a 401 and a `/health` answer with the Rapid-MLX shape. Section 5: "A secret or an access right in the wrong place" (the key goes only to a server that proved what it is) | `04520d622`, `165c591ab`, `bc215cdec`, `e69543a17` | v0.1.190 | `server/drivers/local-inject.ts:26`, `:207-229`, `:244-262`, `:391-392`, `:411-412` | new fact (see [`acp-engine-details.md`](acp-engine-details.md)) |
+| `keepChatsOutOfCodexHistory` returns where the turn's chats stay: `"isolated"`, `"person"` or `"unlinked"`. When the person's Codex login cannot be linked (Windows with no Developer Mode), the server log has a line of its own. The chat says nothing. `9a8edf9b2` added a chat notice for this case, and `19250eabb` removed it in the same range. The net change has no notice. Section 5: "Process control on Windows" | `9a8edf9b2`, `19250eabb` | v0.1.190 | `server/drivers/codex-shared-home.ts:141-169`; `server/drivers/codex.ts:435`; tests `server/drivers/codex-shared-home.test.ts:159-171`, `:314-333`, `server/drivers/codex.test.ts:1413-1428` | 3.8, 4.2, 6.2 |
+| A Codex resume that another Codex app refuses, because it holds the writer lock of the thread, rebuilds the conversation once from the chat, with its own notice. Section 5: "'Busy' and races between bots" | `9a8edf9b2` | v0.1.190 | `server/drivers/codex-errors.ts:162-169`; `server/drivers/codex.ts:1281-1287`, `:1326-1327`; `server/resume-recovery.ts:48-61` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
+| The model discovery of a Claude gateway keeps the context window that the gateway reports for each model, in `config.endpointContextWindows`. The meter and the server fold use it. A new address deletes the windows. Claude Code's own `--autocompact` does not use it. Section 5: "Usage and cost numbers corrected" (a judgment: the meter showed a share of a 128,000 default) | `197661372`, `028b3bcab` | v0.1.190 | `server/agent-endpoint-models.ts:55-62`, `:102-113`; `server/drivers/openai-compat.ts:133-145`; `server/drivers/claude-model-extras.ts:61-76`; `server/drivers/claude.ts:183-194`, `:217`, `:544`, `:634`, `:927-928`; `server/claude-endpoints.ts:193-194`; `server/context-budget.ts:8-14` | 3.15, 4.4 (see the text below) |
+| Mistral Vibe: vibe-acp 3.1.2 offers the thinking levels off, low, high, xhigh and max. The adapter shows them as model variants. Section 5: "Sign-in to an engine, and engine CLIs that change" | `872c5e3ab` | v0.1.190 | `server/drivers/acp/mistral-vibe.ts:1-19`, `:187-188` | new fact (see [`acp-engine-details.md`](acp-engine-details.md)) |
+| Antigravity starts a new process when the set of MCP servers changes. `session/resume` in a live process keeps its first MCP registrations, so a rotated bearer gave HTTP 401. Section 5: "Sign-in to an engine, and engine CLIs that change" | `be32e53f6` | v0.1.190 | `server/drivers/antigravity.ts:202-204` | new fact |
+| The Gemini profile (Antigravity and the Gemini CLI) cleans each tool schema before the fit: it removes annotations and `x-*` keys, and puts local `$ref`s in place. When one `$ref` cannot go in place, it keeps all of them. Then each array with no `items` gets an item type, also in a schema that fits. The session share path also gives `items` to each array. Section 5: "The size of the tool list of one turn" and "Sign-in to an engine, and engine CLIs that change" (the CLI drops a tool with no refusal) | `6d28d7a72`, `8ad9b18ed`, `dcb1fdc11`, `992f347b9` | v0.1.190 | `server/tool-schema-profile.ts:150`, `:276-286`, `:342-357`; `server/tool-list-budget.ts:98-111`, `:154-161`; tests `server/tool-schema-profile.test.ts:210-235`, `:336-375`, `server/tool-list-budget.test.ts:156-171` | 1 (table of v0.1.186), 8 (see the text below) |
+| MiniMax has no tool-count limit, as Venice. A MiniMax API key provider no longer moves its MCP servers into tool search. A limit learned from a refusal still wins. Section 5: "The size of the tool list of one turn" | `101bdc104` | v0.1.190 | `server/tool-count-limit.ts:122-126`, `:130-136`; test `server/tool-count-limit.test.ts:75-82` | new fact (see [`turn-limits.md`](turn-limits.md)) |
+| The data doctor check `secret-modes` looks at 13 private files. `boat-sign-in.json` is the last. Section 5: "A secret or an access right in the wrong place" | `2576853d6` | v0.1.190 | `server/doctor/checks/secret-modes.ts:10-18`, `:22-50` | 2, 3.5 |
+| Headless `threads archive BOT THREAD…` and `threads unarchive BOT THREAD…`. Each id must be a conversation of the bot, else exit 7. No id gives exit 2. One `PATCH /api/bots/<bot>/tasks/<id>` goes for each id, one after the other. `threads list` shows "archived". Section 5: none | `79fe19001` | v0.1.190 | `server/headless/args.ts:96-97`, `:160-163`, `:174`; `server/headless/fleet.ts:292`, `:295`, `:304-321`; test `server/headless/login.e2e.test.ts:134-142` | 2, 6.1 (new fact) |
+| The server of a Cloud home gets `OMB_SERVER_COMPILE_CACHE` in place of `NODE_COMPILE_CACHE`. `desktop-entry.mjs` turns the cache on inside the process, so engine CLIs, MCP servers and bot shells do not inherit it. Section 5: none | `daa5d2e32`, `8e6564f32` | v0.1.190 | `server/cloud-home-start.ts:272-275`, `:468`, `:503`, `:507` | 2 |
+| A paired client (client scope) can read the goals of a visible thread. This file gives it only for the cites of `server/request-auth.ts` that it moves (table below). Section 5: "A secret or an access right in the wrong place" (a widening that the visibility check guards) | `4fbe7f544` | v0.1.190 | `server/request-auth.ts:364` | the moved cites below |
+
+`OMB_LAN` did not change in this range, and this file does not name it, so
+no statement of this file changes for it (`security-model.md:290` records
+the change of commit `83e3a7848`).
+
+**Sign in with Boat** (new fact).
+
+The files `server/boat-call.ts`, `server/boat-sign-in-host.ts`,
+`server/boat-sign-in-store.ts`, `server/boat-sign-in-use.ts`,
+`server/boat-account-change.ts` and `electron/boat-sign-in-store.mjs` come
+from commit `2576853d6`, which another update group owns. This part
+describes them as read at `54a74441f`, not from that diff. The string
+commits `fc5944c51` and `f443b899a` were not read.
+
+*What it is.* Boat is the cloud computer provider of the reference project
+(boat.dev). Before this range, the only way to use it was a Boat API key
+(`boat_…`), pasted into the Boat row of Settings → AI → Other services →
+Computers. "Sign in with Boat" adds a second way. The person signs in to
+their own Boat account in the browser with OAuth 2 (an authorization code
+with PKCE). The server keeps an access token and a refresh token
+(`server/boat-sign-in.ts:1-7`). The page never holds a token and never
+calls Boat (`src/lib/boat-sign-in.ts:1-2`). The app is a public device app
+with no client secret. Its client id is a constant
+(`server/boat-sign-in.ts:14-15`). The scope `sandbox.delete-own` came and
+went inside the range (`43fc7264c`). The net change has only
+`sandbox.delete`, with the rule for old grants below.
+
+*Where it is offered.*
+
+- Only the local server of the desktop app (`OMB_DESKTOP_PARENT`), not a
+  Cloud home or a hosted workspace. The port must be one of the three
+  ports that Boat has registered: 8799, 18799 or 28799
+  (`server/boat-sign-in-host.ts:62`; `shared/boat-sign-in.ts:23-24`).
+- The page shows it only when all of these are true: the server says
+  `available`, the plan does not include cloud computers, the page is on
+  `127.0.0.1` or `localhost` on one of the three ports, and a `window`
+  exists (`src/lib/boat-sign-in.ts:12-20`).
+- In all other places `statusPart()` is `{}`. The routes answer 403 and
+  the callback answers 404 (`server/boat-sign-in-host.ts:93`, `:98`,
+  `:107`).
+- Only the local owner can start, cancel or disconnect. That is a
+  loopback caller that is not a `service` trust and not a paired device
+  (`server/boat-sign-in-host.ts:58-59`, `:107`). Tests cover a local
+  caller of a shared server, a paired phone, a companion request and a
+  session (`server/boat-sign-in.test.ts:752-767`).
+
+*The OAuth flow.*
+
+1. The person clicks "Sign in with Boat". The page sends
+   `POST /api/boat/sign-in/start` (`src/lib/boat-sign-in.ts:32-36`).
+2. The server makes a random `state` of 32 bytes and a random PKCE
+   `verifier` of 48 bytes, both base64url. The redirect is
+   `http://127.0.0.1:<port>/api/boat/oauth/callback`. The flow lives 10
+   minutes. A newer start replaces the older flow, so the older `state`
+   stops working (`server/boat-sign-in.ts:265-284`, `:27`, `:16`).
+3. The authorize URL is `<api origin>/api/box/oauth2/authorize` with
+   `response_type=code`, the client id, the redirect, the 11 scopes, the
+   state, `code_challenge` (the SHA-256 of the verifier) and `S256`
+   (`server/boat-sign-in.ts:274-283`). The OAuth base must be https, or
+   http on a loopback host for tests (`:126-136`).
+4. The route answers `{ url }` only. The page opens the URL in the browser
+   only when it is `https://boat.dev/api/box/oauth2/authorize` (or a
+   loopback stand-in) with no user, no password and no hash
+   (`src/lib/boat-sign-in.ts:23-30`, `:34-35`;
+   `server/boat-sign-in-host.ts:108-114`).
+5. The person approves or refuses on the screen of Boat. The person can
+   untick scopes and choose organizations.
+6. Boat sends the browser to the callback. The server answers the
+   callback before its sign-in gate, because the `state` is the
+   credential (`server/index.ts:12391-12392`;
+   `server/boat-sign-in-host.ts:43`). Only `GET` is accepted. Another
+   method gets 405 with `Allow: GET` (`server/boat-sign-in-host.ts:99`,
+   `:101`).
+7. The `state` must be one value of at most 4096 characters. It must be
+   equal in constant time (SHA-256, then `timingSafeEqual`), and not
+   expired. The `Host` header must be the host of the redirect. Else the
+   answer is 400 "Sign-in link not valid"
+   (`server/boat-sign-in.ts:116-124`, `:295-301`). Then the flow is spent
+   at once (`:302`), so a second open of the link exchanges nothing.
+8. `error=access_denied` ends as "cancelled". Another error, no `code`, or
+   an `iss` that is not the OAuth origin ends as "failed"
+   (`server/boat-sign-in.ts:318-326`).
+9. The server exchanges the code one time at `/token`, with
+   `authorization_code`, the redirect, the verifier and the client id. The
+   body is a form, the limit is 15 s, and redirects are refused
+   (`server/boat-sign-in.ts:327`, `:409-435`, `:29`). A network failure
+   ends as "unreachable". A refusal ends as "failed" (`:328-332`).
+10. The granted scopes come from the token answer. When the answer has no
+    `scope`, all 11 count as granted (`server/boat-sign-in.ts:333`).
+11. `unusable` checks that the sign-in can see sandboxes. It needs
+    `sandbox.read` and a working `GET /sandboxes?limit=1`. A 403 or a
+    `400 org_required` refuses the sign-in in the person's words
+    (`server/boat-sign-in.ts:367-385`).
+12. `beforeConnect` runs the account-change check that a changed API key
+    also gets. The cloud computers that this installation remembers must
+    be reachable with the new account. No cloud computer operation and no
+    other account change can be under way
+    (`server/boat-sign-in-host.ts:69-79`;
+    `server/boat-account-change.ts:13-67`). The check holds the "box"
+    transition only while it runs, and releases it at
+    `server/boat-sign-in-host.ts:77`.
+13. On a refusal, the server revokes the new tokens only when it holds no
+    working connection (`giveBack`). The flow ends as "refused" with "Not
+    signed in: <reason>", cut to 400 characters
+    (`server/boat-sign-in.ts:336-339`, `:387-392`).
+14. With `account.read`, `GET /me` gives `user.login` and `user.email`.
+    Each is trimmed and has at most 200 characters
+    (`server/boat-sign-in.ts:340`, `:394-407`). This read comes after the
+    account check of step 12, and outside it.
+15. The server saves the new document under its change lock. Only after
+    the save does the document replace the one in memory
+    (`server/boat-sign-in.ts:346-357`). A failed save gives back the
+    tokens and ends as "not-saved" (`:358-361`).
+16. The server drops an earlier connection, and never revokes it. A revoke
+    would end the access of the app to the account, and that account can
+    be the one that the person just connected
+    (`server/boat-sign-in.ts:362-364`).
+17. The answer is a small fixed HTML page. It has no script, no link and
+    nothing from the request, and never the code or a token. The headers
+    are `cache-control: no-store`, `referrer-policy: no-referrer`,
+    `nosniff` and the CSP `default-src 'none'; style-src 'unsafe-inline'`.
+    It is never a redirect (`server/boat-sign-in-host.ts:49-56`, `:97`,
+    `:101-102`). The titles are "Signed in to Boat", "Sign-in cancelled",
+    "Sign-in did not complete" and "Sign-in link not valid"
+    (`server/boat-sign-in.ts:296`, `:310-316`).
+18. `settle` records `last = { owner, outcome }` and calls `onChange`.
+    This loads the config again and sends it to each page
+    (`server/boat-sign-in.ts:310-312`; `server/index.ts:1473`).
+
+Cancel: `POST /api/boat/sign-in/cancel` clears the flow of that owner
+(`server/boat-sign-in.ts:286-291`; `server/boat-sign-in-host.ts:115-118`).
+No timer ends a flow. The server compares a flow with its expiry only
+when a status read or a callback reads it (`server/boat-sign-in.ts:241`,
+`:301`).
+
+*The scopes.* `account.read`, `sandbox.read`, `sandbox.create`,
+`sandbox.resume`, `sandbox.stop`, `sandbox.update`, `sandbox.delete`,
+`exec`, `file.read`, `file.write` and `desktop`
+(`server/boat-sign-in.ts:21-24`). Each has a line in the person's words
+(`server/boat-call.ts:14-26`). `boatScopeFor` gives the scope of each call
+of the Boat API, by method and path (`server/boat-sign-in.ts:138-156`). A
+grant of the older `sandbox.delete-own` counts as `sandbox.delete`, so
+nobody must sign in again (`server/boat-sign-in.ts:158-161`).
+
+*Where the token is stored.*
+
+- The document has `v: 1`, `refresh`, `access`, `expiresAt`, `scopes`, an
+  optional `account {name, email}`, `prefer: "signIn" | "key"`, an
+  optional `needsSignIn` and `connectedAt`. It is JSON checked with zod. A
+  bad document reads as none (`server/boat-sign-in.ts:38-50`, `:198-210`).
+- The packaged desktop app keeps it in the encrypted credential document
+  of the operating system, under the name `boatSignIn`. Only the main
+  process writes it, through its one serialized writer
+  (`electron/boat-sign-in-store.mjs:1-4`, `:31-48`). At start, the main
+  process puts the whole document (the refresh token and the access
+  token) in the environment of the server as `OMB_BOAT_SIGN_IN`. The value
+  is empty when there is no document (`electron/main.mjs:1122`;
+  `electron/boat-sign-in-store.mjs:15-18`). The server reads it one time
+  and deletes it from `process.env` (`server/boat-sign-in-store.ts:40-43`).
+  So the value stays in the start environment of the server process. No
+  child inherits it. Later reads and writes go over the private port of
+  the utility process. A write counts only when the main process answers
+  `ok`. No answer in 20 s is a failure
+  (`server/boat-sign-in-store.ts:19`, `:47-57`, `:71-86`). The main
+  process accepts a request id of at most 80 safe characters and a value
+  of at most 16384 bytes (`electron/boat-sign-in-store.mjs:8`, `:20-29`).
+  Its log line on a failure has the reason only (`:43-46`).
+- The app run from source keeps `boat-sign-in.json` in the data folder. It
+  writes the file atomically with mode 0600 and removes it at sign-out
+  (`server/boat-sign-in-store.ts:88-106`).
+- The file is in the list of private files of the data doctor
+  (`server/doctor/checks/secret-modes.ts:16-17`). It is never in a backup
+  or a move (`server/workspace-backup-policy.ts:47-48`, which also matches
+  the temp files of its atomic write).
+- The env name `OMB_BOAT_SIGN_IN` is in `WORKSPACE_CREDENTIAL_ENV`, so no
+  engine or bot process inherits it (`server/credential-env.ts:22`).
+
+*How the token is renewed.*
+
+1. `accessToken()` gives the saved access token while it has more than 5
+   minutes left. Else it renews (`server/boat-sign-in.ts:454-463`, `:28`).
+2. One renewal runs at a time in the process. Each caller shares the same
+   promise, and the renewal runs under the change lock
+   (`server/boat-sign-in.ts:476-479`). The reason: Boat rotates the
+   refresh token at each refresh, and ends the connection when it sees an
+   old one again after one minute (`:4-7`).
+3. Before a refresh, the server reads what is saved now (`latest()`). When
+   another process (the overlap of a desktop restart) renewed already, the
+   server takes those tokens and never sends the spent one. When the store
+   is empty now, the connection is signed out
+   (`server/boat-sign-in.ts:485-501`).
+4. The refresh sends `grant_type=refresh_token` (`:515-518`). When an
+   answer is lost but the request may have arrived, the server asks one
+   more time after 1 s, if less than 40 s went by. Boat repeats a lost
+   answer for one minute (`:519-523`, `:30-31`). A 2xx answer with no
+   tokens counts as lost (`:431-432`). `ECONNREFUSED`, `ENOTFOUND` and
+   `EAI_AGAIN` count as not sent (`:421-423`).
+5. `invalid_grant`: the server keeps the document with empty tokens and
+   `needsSignIn: true`. The person must sign in again. The server never
+   tries again (`server/boat-sign-in.ts:524-530`).
+6. Another failure: no new refresh for 15 s. A token that is still valid
+   is used in the meantime. Else the error is "unreachable"
+   (`server/boat-sign-in.ts:531-536`, `:509-514`, `:32-33`).
+7. Success: the server sets the new document in memory and saves it. Only
+   then does it give out the new access token. A failed save marks the
+   document `unsaved`. No token goes out until a later save works, and
+   that later call tries the save again, not a refresh
+   (`server/boat-sign-in.ts:537-552`, `:502-508`, `:169-170`).
+8. A 401 of Boat to a call: `afterRefusal` takes a token that another
+   call renewed in the meantime, or renews at most one time each minute.
+   The call goes one more time when its body is a string or empty
+   (`server/boat-sign-in.ts:465-474`, `:34-35`;
+   `server/boat-call.ts:91-98`).
+
+*How it is revoked.*
+
+1. Disconnect is `DELETE /api/boat/sign-in`. When the sign-in is the
+   credential in use and still connected, the account-change check runs
+   first. A refusal gives 409 with its words. The server only forgets a
+   sign-in that Boat ended (`server/boat-sign-in-host.ts:119-132`).
+2. `signOut` revokes the refresh token at `/revoke` first
+   (`server/boat-sign-in.ts:580`). Then it saves `null` (`:581`) and
+   clears the memory, whatever Boat answered. It returns `{ revoked }`
+   (`:573-588`, `:437-452`). The route answers `{ ok: true, revoked }`,
+   or 503 when the local removal failed
+   (`server/boat-sign-in-host.ts:126-131`).
+3. A throw at `:581` leaves `this.document` set. So the status still says
+   "connected" with tokens that Boat revoked, until a call of Boat fails.
+   Inferred, not tested.
+4. The tokens of a new sign-in that the server refused or did not save are
+   revoked only when it holds no working connection
+   (`server/boat-sign-in.ts:387-392`).
+
+*The key and the sign-in together.*
+
+- The one set last is used. A new sign-in sets `prefer: "signIn"`
+  (`server/boat-sign-in.ts:343`). A pasted key saved after it calls
+  `preferKey()` (`server/routes/config.ts:670-675`;
+  `server/boat-sign-in.ts:554-565`). `preferKey` changes the memory at
+  once and saves later. The config route does not wait for the save.
+- `loadConfig` sets `cfg.box.signIn = true` (never saved) when the
+  sign-in is in use (`server/config.ts:427`, `:701`). Then each Boat call
+  uses the mark `"boat-sign-in"` as its token (`server/boat.ts:880`;
+  `shared/boat-sign-in.ts:26-27`). `boatCall` puts a current bearer in
+  place of the mark (`server/boat-call.ts:66-100`).
+- The config route refuses the mark as a pasted key
+  (`server/routes/config.ts:295`). A key saved over a sign-in, or removed
+  from beside it, is checked as an account change (`:296-300`).
+- The packaged app saves the key and the sign-in through one queue. A key
+  save from the packaged app (`?secretStorage=external`) that changes the
+  credential in use, while a renewal is due, answers 503 "Your Boat
+  account sign-in is being renewed. Save the key again in a moment." It
+  starts the renewal outside the request (`server/routes/config.ts:301-306`;
+  `renewalDue` at `server/boat-sign-in.ts:567-571`). Before `46c66c6ca`, a
+  sign-in again whose account check needed a renewal waited on itself.
+  Now only the swap of the document is under the change lock
+  (`server/boat-sign-in.ts:303-304`, `:345-357`).
+- The pasted-key path holds the "box" transition from the check to the
+  save (`server/routes/config.ts:312-326`, released at `:771`). The
+  sign-in path holds it only for the check (step 12 of the flow).
+- A call whose scope the person unticked does not go. It gets a 403
+  `api_key_action_forbidden` that names the missing scope in words
+  (`server/boat-call.ts:78-80`, `:28-29`).
+- A 400, 401 or 403 of Boat to a sign-in call gets a `message` in plain
+  words and `boatSignIn: true`, so no caller calls it a rejected API key
+  (`server/boat-call.ts:34-64`; `server/boat.ts:421`, `:922`).
+
+*The status shape* (`configStatus.box.signIn`,
+`shared/boat-sign-in.ts:3-21`):
+
+```
+{ available, state: "none" | "connected" | "needs-sign-in", account?,
+  missingScopes?, used?, keySaved, pending?: true, last?: { outcome } }
+```
+
+`outcome` is one of `connected`, `cancelled`, `failed`, `refused`,
+`unreachable` and `not-saved`. `server/boat-sign-in.ts:237-253` builds it.
+`account` is the email, else the login. `missingScopes` is empty while
+`needsSignIn` is set. `box` also gets `keySaved`
+(`server/boat-sign-in-host.ts:93`; `server/index.ts:11554`). `pending` and
+`last` are in memory only, and only for the owner that started the flow
+(`server/boat-sign-in.ts:240-242`).
+
+*Who can see the account.* Client sessions get `box.signIn: undefined`
+(`server/index.ts:11623`, in `configForAccess`). Admins and the local owner
+get the full status. No token is ever in the status. A test checks that no
+`boat_` or `boatrt_` string is in it (`server/boat-sign-in.test.ts:689-720`).
+
+*Error paths and their words.* Each server problem is a typed
+`BoatSignInError` (`server/boat-sign-in.ts:62-79`):
+
+| Code | Words |
+|---|---|
+| `signed-out` | "Boat is not signed in — sign in to Boat or paste an API key in Settings → AI → Other services" |
+| `needs-sign-in` | "Your Boat sign-in has ended — sign in to Boat again in Settings → AI → Other services" |
+| `unreachable` | "Couldn't reach boat.dev to renew your Boat sign-in — check your connection and try again" |
+| `not-saved` | "Your renewed Boat sign-in could not be saved on this computer — try again in a moment" |
+
+`boatCall` gives `signed-out` and `needs-sign-in` as a 401 answer
+`boat_sign_in_ended`. It throws `unreachable` and `not-saved` as plain
+errors, as a network failure (`server/boat-call.ts:81-90`).
+
+- The callback texts (`server/boat-sign-in.ts:296`, `:306`, `:321`, `:325`,
+  `:330-331`, `:338`, `:360`, `:364`): "This sign-in link is not valid or
+  has expired. Return to the app and start again.", "Nothing was
+  connected. You can close this tab.", "Boat did not complete the
+  sign-in. …", "Couldn't reach Boat to complete the sign-in. …", "Boat did
+  not accept this sign-in. …", "Not signed in: <reason>", "The sign-in
+  could not be saved on this computer. …" and "You can close this tab and
+  return to the app."
+- The refusals of `unusable` (`server/boat-sign-in.ts:370`, `:378`,
+  `:380`) and of `boatCall` (`server/boat-call.ts:36-48`): no
+  `sandbox.read`, more than one organization and no default, an
+  organization or environment not ticked, and delete not allowed.
+- The routes: 403 "Sign in with your Boat account from the desktop app on
+  this computer; elsewhere, paste a Boat API key.", 503 "Sign-in with a
+  Boat account is not available here.", 409 with the words of the account
+  change, and 503 "The Boat account sign-in could not be removed from this
+  computer. Try again." (`server/boat-sign-in-host.ts:107-132`). The busy
+  words: "another change to the Boat account is under way — try again in a
+  moment" (`:67`).
+
+*The UI states.* `BoatSignIn` (`src/components/keys/BoatSignIn.tsx:22-103`)
+shows above the key field of the Boat row:
+
+| State | What shows | Lines | `en.json` |
+|---|---|---|---|
+| `none` | A primary button with the mark of Boat, "Sign in with Boat" | `:45-51`, `:95` | `:12520` |
+| Waiting (`pending`, or a start that runs) | A spinner, "Finish signing in in your browser…", "Open the page again" and Cancel | `:82-94` | `:12522-12523` |
+| Connected | A check, "Signed in to Boat as {account}" or "Signed in to Boat", and Disconnect or "Disconnecting…" | `:55-72` | `:12524-12527` |
+| Connected, and a key is saved | "Cloud desktops use this sign-in: it was set after the Boat API key below." or "…use the Boat API key below: it was saved after this sign-in." | `:73-75` | `:12537-12538` |
+| Connected, some scopes unticked | A warning "Not allowed when you signed in: {scopes}. …" and "Sign in again" | `:76-81`, `:96` | `:12528-12529` |
+| `needs-sign-in` | An alert icon, "Your Boat account sign-in has ended. Sign in again.", Disconnect and "Sign in again" | `:58-64`, `:96` | `:12530` |
+| The last outcome | A line for cancelled, failed, refused, unreachable or not-saved | `:9-15`, `:42`, `:99` | `:12531-12535` |
+| The browser did not open | "Couldn't open the sign-in page in your browser. Try again." | `:40`, `:98` | `:12536` |
+| The server refused a Disconnect | The reason of the server | `:68`, `:38`, `:98` | none |
+| The key field below | "or paste an API key" | `:100` | `:12521` |
+
+The row chip says "Connected" for a sign-in alone
+(`src/components/keys/KeyRow.tsx:179`). `onConnected` fires one time when
+the state becomes `connected` (`BoatSignIn.tsx:28-32`; the mount is at
+`KeyRow.tsx:443`). One action runs at a time (`BoatSignIn.tsx:34-39`).
+Disconnect and Cancel have one `QUIET` class, so they look the same in
+Settings and in the computer panel. The account text wraps
+(`BoatSignIn.tsx:17-18`, `:57-61`, `:67`, `:91`). The 19 strings
+`boatSignIn.*` are in `src/locales/en.json:12520-12538` and in
+`pt-br.json`. The other 15 language packs have none at `54a74441f`.
+
+*The wiring in `server/index.ts`* (read in ranges: 1470-1482,
+11550-11556, 11618-11626, 12385-12395):
+
+- The import of `createBoatSignInHost` (`server/index.ts:621`).
+- The host is made with `desktop: DESKTOP_MANAGED`, `hosted: CLOUD_HOME ||
+  HOSTED_WORKSPACE`, `port: PORT`, `dataDir`, `cfg`, `refresh` (load and
+  send the config), `managedBoatOwners`, `operationConflict:
+  providerOperationConflict("box")` and `transitions`
+  (`server/index.ts:1473`). The routes go onto `ROUTES` at the end of the
+  same line, after `Object.assign(cfg, loadConfig())`.
+- Messages of the private port go to `boatSignInHost.receive` first
+  (`server/index.ts:1480`).
+- `configStatus().box` adds `statusPart()` (`server/index.ts:11554`).
+- `configForAccess` hides `box.signIn` from client sessions
+  (`server/index.ts:11623`).
+- The public callback is answered before the sign-in gate
+  (`server/index.ts:12391-12392`).
+
+*The tests.*
+
+- `server/boat-sign-in.test.ts` (832 lines). It runs against a loopback
+  stand-in for Boat with single-use PKCE codes, rotating refresh tokens, a
+  repeat of a lost answer for one minute, revoke, scopes that the person
+  can untick, and `org_required` (`server/testing/fake-boat-oauth.ts:1-4`,
+  `:19-38`).
+  - Sign-in (`:92-251`): PKCE and the least scopes, the code exchanged one
+    time, and the tokens kept on the server (`:93`). A bad, repeated,
+    wrong-host or late state (`:126`). A newer start (`:148`). A cancel on
+    Boat (`:156`). A second open (`:166`). A code that Boat no longer
+    accepts (`:175`). Another issuer (`:190`). A sign-in again during a
+    due renewal does not wait on itself (`:198`). A refused or unsaved
+    sign-in over a working one revokes nothing (`:216`). A refused first
+    sign-in gives back its tokens (`:235`). A sign-in again does not
+    revoke (`:244`).
+  - Renewal (`:253-390`): the save before the use (`:254`). Ten callers,
+    one refresh (`:274`). A lost answer asked one more time (`:289`).
+    `invalid_grant` (`:302`). An unsaved token does not go out (`:325`).
+    "unreachable" keeps a good token (`:341`). A second process on the
+    same store (`:362`). An early 401 renewed one time (`:375`).
+  - Scopes (`:392-466`): an unticked scope does not go (`:393`). No view
+    of sandboxes, or no organization (`:407`). No `account.read`
+    (`:420`). Old `delete-own` grants (`:428`). `sandbox.delete` unticked
+    (`:437`). Plain words (`:446`). The scope table (`:455`).
+  - The key beside the sign-in (`:468-530`): a key alone (`:469`). The
+    one set last is used (`:475`). Not offered means nothing read
+    (`:514`). Only the three ports (`:524`).
+  - The tokens stay on the server (`:532-558`): masked in logs and by
+    `redactSecretsInText` (`:533`). The env name is removed (`:555`).
+  - Where it is kept (`:560-635`): a 0600 file, not in a backup (`:565`).
+    The queue of the packaged app never waits on itself (`:577`). The env
+    is read one time, then the port (`:612`).
+  - On the server (`:637-832`): the whole way (`:689`). The callback is
+    GET only, with no CORS and no redirect (`:722`). Only the local owner
+    (`:752`). Not offered in other places (`:769`). Disconnect of an
+    ended sign-in (`:781`). Cancel spends the link (`:800`). A busy
+    computer or another change refuses (`:810`).
+- `electron/boat-sign-in-store.node-test.mjs` (61 lines): only the
+  packaged app hands over (`:9`). A request with limits (`:15`). One
+  encrypted writer, nothing secret in the log (`:25`). The app from source
+  keeps nothing (`:55`).
+- `src/components/keys/BoatSignIn.dom.test.ts` (137 lines): ten cases
+  (`:33`, `:45`, `:57`, `:66`, `:79`, `:86`, `:93`, `:101`, `:115`,
+  `:129`).
+
+*The secrets check* (section 5 of [`../changelog.md`](../changelog.md),
+"A secret or an access right in the wrong place"):
+
+- The tokens never reach the page or the callback page
+  (`server/boat-sign-in-host.ts:51-56`). A scrubber of held secrets masks
+  the current access token and refresh token (12 characters or more) in
+  all log and transcript text (`server/boat-sign-in.ts:184-191`;
+  `shared/redact.ts:130-145`). The log of the store has reasons only
+  (`electron/boat-sign-in-store.mjs:44-45`). The file has mode 0600 and a
+  doctor entry, it is not in a backup, engine processes do not get the
+  env name, and client sessions see no account.
+- Gap 1: the packaged app gives the whole document (both tokens) to the
+  server in its start environment (`electron/main.mjs:1122`). The server
+  deletes the name from `process.env` (`server/boat-sign-in-store.ts:43`),
+  but the start environment of the process stays as it was. On Linux the
+  same user can read it in `/proc/<pid>/environ`. Not verified for macOS
+  and Windows. The same port already has a `read` operation
+  (`server/boat-sign-in-store.ts:76-80`). The environment is used only
+  because `read()` is synchronous in the constructor
+  (`server/boat-sign-in.ts:55-56`, `:183`). The pasted key `BOX_TOKEN` has
+  the same path.
+- Gap 2: `KEY_PREFIXES` has no prefix rule for Boat tokens
+  (`shared/redact.ts:16-40`). Only the exact held values mask a bare
+  token. The general rules still mask a token after `Bearer `
+  (`shared/redact.ts:65`) or after `token=` or `authorization:` (`:78`).
+  So a rotated token, or one that another process holds, is masked only
+  in those shapes. The risk is low, because a rotated token no longer
+  works.
+- Gap 3: the scrubber that the constructor adds is never removed
+  (`server/boat-sign-in.ts:185`). `addHeldSecretScrubber` returns a
+  remover (`shared/redact.ts:135-138`). Production makes one instance in
+  each process, so this has no effect there.
+
+**Custom request headers of an OpenAI-compatible engine** (`62f14341f`,
+`4ac7fd738`, `3192c1128`, `ce17166c5`, `80d569e28`). The text gives the net
+state.
+
+*The data.*
+
+- A rule is `{ name, value, required, secret }`
+  (`server/drivers/openai-compat-headers.ts:15-20`). The config is
+  `{ enabled: boolean, headers: Rule[] }` (`:22-25`). The summary for the
+  window is `{ name, value?, configured, required, secret }`. A sensitive
+  rule has no `value` (`:27-38`, `:220-240`).
+- The variables are `threadId`, `botId`, `turnId` and
+  `providerInstanceId` (`:5`). The syntax is `{name}` (`:65-66`). The save
+  refuses an unknown variable (`:117-123`).
+- The workspace config is `openaiCompat.customHeaders`
+  (`server/config.ts:325`, type `:424`). It fills the `customHeaders` of an
+  `openai-compat` instance that does not own its routing and has none of
+  its own (`server/config.ts:1146`, `:1156`;
+  `openai-compat-headers.ts:327-334`). The OpenAI and OpenRouter API key
+  instances never get it (`config.ts:1141`).
+- An instance keeps `config.customHeaders`
+  (`server/drivers/openai-compat.ts:116-117`, decoded at `:193`, given to
+  the runtime at `:464`).
+- `POST /api/instances/openai-compat` takes an optional `customHeaders`
+  (`server/openai-compat-endpoints.ts:39`, `:61`, `:64`).
+- `PATCH /api/instances/:id` takes `customHeaders`: an object, or `null`
+  to clear (`server/claude-accounts.ts:31-32`;
+  `server/routes/instances.ts:553-568`). Only the owner or an admin can
+  send it (`:554`), and only for the `openai-compat` driver (`:555`). A
+  refusal is 400 with the message of the check (`:565`).
+- A patch entry is `{ name, value?, keepExisting?, required?, secret? }`,
+  strict, with at most 32 entries. A `{name: value}` map is also accepted
+  (`openai-compat-headers.ts:345-356`).
+- The admin config status has the summary
+  (`server/index.ts:11549`). A client session gets only
+  `{ configured: enabled && headers.length > 0 }`
+  (`server/index.ts:11624`). The instance list adds the summary to each
+  `openai-compat` row (`server/openai-compat-endpoints.ts:113-122`,
+  `:124-138`). Not verified: whether a member session sees the values of
+  headers that are not secret in that list.
+
+*The checks at save* (`openai-compat-headers.ts`):
+
+1. The name is an HTTP token of 1 to 128 characters with no control
+   characters (`:57`, `:59`, `:95-105`).
+2. 16 names are protected and refused, with any case: `authorization`,
+   `proxy-authorization`, `content-type`, `content-length`, `host`,
+   `connection`, `keep-alive`, `transfer-encoding`, `te`, `trailer`,
+   `upgrade`, `cookie`, `set-cookie`, `origin`, `referer` and
+   `accept-encoding` (`:68-85`, `:101-103`).
+3. The same name two times (any case) is refused (`:155-157`).
+4. The value is a trimmed string that is not empty, with at most 2048
+   characters. It has no control characters (CR, LF and others) and no
+   character above U+00FF (`:58`, `:60-64`, `:107-125`).
+5. At most 32 headers (`:56`, `:127-146`).
+6. `required` is true when the person does not set it (`:168`). `secret`
+   is true when the person sets it, when the name looks like a secret, or
+   when the value looks like a credential (`:169`; `isSecretName` at
+   `server/redact.ts:3-10`; `holdsCredential` at `shared/redact.ts:96-98`).
+   `isSensitiveHeader` uses the same three tests when it reads (`:91-93`).
+7. A secret with no variable must have at least 8 characters: "Secret
+   header "<name>" value must be at least 8 characters so it can be safely
+   masked." (`:55`, `:171-175`). The rule also applies when the name made
+   the header secret, so `X-Api-Key: short` gives 400. A value with a
+   variable is not checked at save. Its resolved value is masked only when
+   it has at least 8 characters (`:286-288`). Both commits first ship in
+   v0.1.190, so no saved header can be shorter.
+
+*Storage, display and masking.*
+
+- The server stores a secret value as plain text in the instance entry of
+  `config.json`, as the `key` of an added server. The file has mode 0600
+  (`server/config.ts:954`). Custom headers are not in `syncCredentialEnv`
+  (`server/config.ts:738-763`). They are also not in the encrypted key
+  store of the desktop (`server/credential-env.ts:63-66`;
+  `server/routes/config.ts:608-640`). So the workspace OpenAI-compatible
+  key can be in the encrypted store, but a secret header value of the
+  same server stays in plain text.
+- The summary has no `value` for a sensitive rule (`:229-238`). The editor
+  shows an empty password field with the placeholder "Saved secret (leave
+  empty to keep)" (`src/components/OpenAiCompatCustomHeaders.tsx:25-33`,
+  `:131-141`; `src/locales/en.json:7839`).
+- To keep a saved secret, the editor sends `keepExisting: true` with no
+  value (`OpenAiCompatCustomHeaders.tsx:80`). The merge takes the saved
+  value by name (`openai-compat-headers.ts:181-218`). With no saved value
+  it refuses: "has no saved secret value to keep; enter a value"
+  (`:195-197`). To make a saved secret not secret, the person must enter a
+  new value (`:198-202`). For a built-in instance with no headers of its
+  own, the merge reads the earlier value from the merged config, so a
+  workspace value can be kept (`server/routes/instances.ts:557-559`).
+- When an added server goes to another origin, `changeEndpointAddress`
+  drops its sensitive headers (`server/openai-compat-endpoints.ts:83`,
+  `:92-94`; `openai-compat-headers.ts:316-325`). The change of address
+  runs before the header patch in the same PATCH
+  (`server/routes/instances.ts:544-568`), so a `keepExisting` in the same
+  call then fails. `stripSensitiveCustomHeaders` has one caller,
+  `server/openai-compat-endpoints.ts:93`. So a change of the workspace URL
+  keeps the secret headers of the built-in instance, and they go to the
+  new host. Inferred from the code, not tested. The workspace key also
+  goes there.
+- A turn adds the secret values (static, 8 characters or more) and their
+  resolved values (8 characters or more) to its list of secrets
+  (`openai-compat-headers.ts:275-294`; `server/drivers/openai-chat.ts:468-469`).
+  `safeText` masks them, then runs `redactSecretsInText`
+  (`openai-chat.ts:479`). `generateText` masks its reply and its error
+  (`openai-chat.ts:937-948`; `openai-compat-headers.ts:296-314`). The mask
+  is `[redacted]` (`openai-compat-headers.ts:298`).
+
+*The request.*
+
+1. `completeOn` resolves the headers and puts them before `authorization`
+   and `content-type`, so the two fixed headers always win
+   (`server/drivers/openai-chat.ts:245`, `:249`).
+2. With any custom header, the request refuses redirects
+   (`redirect: "error"`, `openai-chat.ts:248`). Before, only a request
+   with an image did this.
+3. A turn gives `{ threadId, botId, turnId, providerInstanceId }` to the
+   headers (`openai-chat.ts:468`, used at `:595`). A helper call
+   (`generateText`) gives only `threadId` (when the caller passes it) and
+   `providerInstanceId` (`openai-chat.ts:937`).
+4. A required header whose variable is empty throws `CustomHeaderError`
+   before any request (`openai-compat-headers.ts:259-264`). An optional
+   one is left out (`:265`). A resolved value with an unsafe character
+   throws (`:267-269`). A `CustomHeaderError` is never retried
+   (`openai-chat.ts:660`). A new header row is required (`:168`;
+   `OpenAiCompatCustomHeaders.tsx:54`). So a required `{turnId}` or
+   `{botId}` header makes each helper call on that engine (titles,
+   compaction, summaries) throw before it sends. Inferred from the code.
+   The test checks the throw for a missing `{threadId}`
+   (`server/drivers/openai-compat.test.ts:1493-1496`).
+5. These requests send the key but not the custom headers: the model list
+   (`server/drivers/openai-compat.ts:342-343`), the native list of LM
+   Studio (`:315-316`), the context probe (`:382`), the liveness probe
+   (`openai-chat.ts:196`) and the check of the list after a change of URL
+   (`server/openai-compat-endpoints.ts:102-103`). So a gateway that needs
+   a header on each route gives no model list. Inferred, not tested.
+
+*The UI.* `OpenAiCompatCustomHeaders`
+(`src/components/OpenAiCompatCustomHeaders.tsx:35-207`) is a box "Custom
+request headers" with a switch "Enable custom request headers", a hint
+with the list of variables, a row for each header (name, value, delete), a
+select "Insert variable…", the checkboxes "Required" and "Secret", and the
+buttons "Add header" and "Save headers". A new row is required and not
+secret (`:53-55`). Save sends `PATCH /api/instances/:id` with
+`{ customHeaders }` (`:72-100`). The value field is a password field for a
+secret row (`:132`). A variable put into a kept secret starts a new value
+(`:61-70`). The placeholder name is `X-<Product>-Thread-ID` (`:125`). The
+hint names the product ("resolved safely by <product> at request time",
+`src/locales/en.json:7830`). The editor shows only in Advanced mode: in the
+edit panel of each added server (`src/components/OpenAiCompatServers.tsx:244`),
+and as `BuiltInCustomHeaders` in the OpenAI-compatible key row when a
+workspace URL is set or headers exist (`OpenAiCompatCustomHeaders.tsx:211-219`;
+`src/components/keys/KeysPage.tsx:12`, `:35`). Saved headers still apply in
+Simple mode. The 19 strings are at `src/locales/en.json:7827-7845`.
+
+*The tests.*
+
+- `server/drivers/openai-compat-headers.test.ts:16-146`: shapes, names,
+  the same name two times, protected names, CR and LF, variables, required
+  and optional, secret detection, the summary with no value,
+  `keepExisting` and the list of secrets. A static secret of 4 characters
+  throws (`1c6dcd0de`).
+- `server/drivers/openai-compat.test.ts:1410-1554`: off when not set,
+  headers for each thread, bot, turn and provider, retries, requests that
+  do not stream, a `generateText` with a missing required `{threadId}`
+  fails with no request (`:1493-1496`), an optional one is left out and
+  `redirect` is `"error"` (`:1500-1519`), and the masks of `generateText`
+  (`:1525-1554`).
+- `server/routes/instances.test.ts:396-520`: owner only, the driver check,
+  refusals, keeping a saved secret, and a clear with `null`.
+- `src/components/OpenAiCompatCustomHeaders.test.ts:63-158`, with a case
+  for Simple mode.
+
+**The model lists that are asked again** (`476cee552`, `98c3dce01`).
+
+- GLM: a GLM server starts with no models
+  (`server/drivers/openai-compat.ts:247-248`). `firstGlmList` holds the
+  first list request (`:416`). After an add, the route waits for one
+  refresh (`server/routes/instances.ts:221`). Now `refreshModels` waits for
+  the first request. When the catalog is still the seed, it asks again
+  (`openai-compat.ts:430-434`). The test sends 503 first, then a list
+  (`server/drivers/openai-compat.test.ts:185-203`).
+- The GLM check is `catalog !== seeded`, by object identity
+  (`openai-compat.ts:432`). A configured `model` or `managedModels` makes
+  the catalog a new object from the start (`:249-258`). Then a failed first
+  list is not asked again in this call. The add form sends no model, so
+  only an entry written into `config.json` gets this case. Inferred, not
+  tested.
+- ModelGo: `refreshModels` sends one request at a time
+  (`server/drivers/modelgo.ts:100-103`). Each status read asks again while
+  no model is listed and a key exists (`:114-117`). With a list, a status
+  read sends no request. The list read has a limit of 8 s and refuses
+  redirects (`:79-82`).
+
+**The context window of a Claude gateway** (`197661372`, `028b3bcab`).
+
+1. The model discovery of a Claude gateway reads the window of each model
+   from its row of `/models` (`server/agent-endpoint-models.ts:102-111`).
+   `advertisedContextWindow` takes the smallest positive integer of
+   `context_length`, `context_window`, `max_model_len`,
+   `max_context_length`, `contextWindow` and `top_provider.context_length`
+   (`server/drivers/openai-compat.ts:133-145`).
+2. The windows go to `config.endpointContextWindows`. An empty map deletes
+   the field. Codex endpoints keep no windows
+   (`server/agent-endpoint-models.ts:55-62`).
+3. `decodeConfig` keeps only positive safe integers, and only for models
+   that `endpointModels` still lists
+   (`server/drivers/claude-model-extras.ts:70-76`;
+   `server/drivers/claude.ts:544`). The field is on `ClaudeConfig`
+   (`claude.ts:217`).
+4. Each catalog option of the endpoint gets `contextWindow` when the
+   gateway reported one (`claude-model-extras.ts:61-68`; `claude.ts:634`).
+5. `contextWindowFor` reads the catalog window before the id pattern and
+   the default of 128,000 (`server/context-budget.ts:5`, `:8-14`). So the
+   meter and the server fold use the window of the gateway.
+6. A change of the endpoint address deletes the saved windows
+   (`server/claude-endpoints.ts:193-194`, commit `028b3bcab`).
+7. The window does not reach the own compaction of Claude Code.
+   `--autocompact` comes from `autoCompactWindow(env, model)`
+   (`server/drivers/claude.ts:183-194`, used at `:927-928`). It reads only
+   an env value and the Opus 1M id pattern, else 200,000, and it clamps
+   the value to 100,000 to 1,000,000. So a gateway model with a window of
+   64,000 still gets `--autocompact 200000`. Only the server fold guards it
+   (`server/host/conversation-compaction.ts:20-23`). Inferred from the
+   code, not tested.
+
+Tests: `server/agent-endpoint-models.test.ts:105-114`;
+`server/drivers/claude-accounts.test.ts:145-157`;
+`server/drivers/claude-compact-window.test.ts:1-18`.
+
+**The Boat offer and the cards of the key page** (`32a789012`,
+`1f3eaef82`, `6638665dc`). The Boat credit offer (`BoatOfferPanel` under
+the Boat row, and the one-time card `BOAT_OFFER_NOTICE`) is gone
+(`src/components/keys/KeysPage.tsx:32-37`). The commit message says that
+the desktop keeps the id "boat-credit-2026-11" as retired. This was not
+read in the code. This is one more row of "A feature added, then removed
+or reversed" (section 6 of [`../changelog.md`](../changelog.md)). The new
+card `MODELGO_CARD_NOTICE` shows once for each person where
+`modelgoOfferable` allows it (`src/components/AppNotices.tsx:272-279`,
+`:369-376`). "Add key" opens Settings at the key row of ModelGo.
+`promotionsEnabled(state.config)` gates the intro, the plans offer,
+sponsors, the Product Hunt and star notices and the team slide
+(`AppNotices.tsx:83`).
+
+Cited lines that move by `54a74441f`. The code of each row is the same at
+the new line, unless the row says otherwise:
+
+| Cite in this file | Line at `54a74441f` |
+|---|---|
+| `server/request-auth.ts:349-350` (table of v0.1.186, section 3.4) | `:357-358` |
+| `server/request-auth.ts:356-357` (table of v0.1.187, at `238f2c67e`) | `:357-358` |
+| `server/request-auth.ts:535-542` (sections 3.6, 3.11, 3.13 and 9; `:548-555` at `238f2c67e`) | `:552-559` (`requiredScope`) |
+| `server/index.ts:8633` (table of `fa1a92378`) | `:8637` |
+| `src/components/OpenAiCompatServers.tsx:139` (table of `fa1a92378`) | `:145` |
+| `src/components/keys/KeysPage.tsx:34` (table of `fa1a92378`) | `:35` (the line now also mounts `BuiltInCustomHeaders`) |
+| `src/locales/en.json:7731` (table of `fa1a92378`) | `:7793` |
+| `server/drivers/local-inject.ts:416`, `:418` (text of `fa1a92378`) | `:446`, `:448` |
+| `server/drivers/openai-compat.ts:205-216` (top list, 3.14) | `:227-237` |
+| `server/config.ts:1186-1187` (table of v0.1.186) | `:1150-1151` |
+| `server/tool-schema-profile.ts:240-292` (table of v0.1.186) | `:240-286` (`itemsOf` `:250-264`, `withArrayItems` `:276-286`) |
+| `server/tool-list-budget.ts:102-114` (table of v0.1.186, section 8) | `:117-129` |
+| `server/drivers/codex-shared-home.ts:141-159` (3.8) | `:149-169` |
+| `server/drivers/codex-shared-home.ts:145-158` (top list) | `:149-168` |
+| `server/drivers/codex-shared-home.ts:148` (3.8) | `:152` |
+| `server/drivers/codex-shared-home.ts:149-151` (3.8) | `:153-155` |
+| `server/drivers/codex-shared-home.ts:152-155` (3.8) | `:154-164` |
+| `server/drivers/codex-shared-home.ts:156-158` (3.8) | `:165-168` |
+| `server/agent-endpoint-models.ts:7` (3.15) | `:8` |
+| `server/agent-endpoint-models.ts:12-20` (3.15) | `:13-21` |
+| `server/agent-endpoint-models.ts:50` (3.15) | `:51` |
+| `server/agent-endpoint-models.ts:50-102` (3.15) | `:51-114` |
+| `server/agent-endpoint-models.ts:101` (3.15, 4.4) | `:113` |
+| `server/agent-endpoint-models.ts:22-27`, `:29-32` (3.15) | `:23-28`, `:30-33` (inferred from the shift) |
+| `server/agent-endpoint-models.ts:55`, `:56-57`, `:58`, `:61-65`, `:66-71` (3.15) | `:63`, `:64-65`, `:66`, `:69-73`, `:74-79` |
+| `src/components/keys/key-catalog.ts:11-20` (5.6) | `:12-21` |
+| `src/components/keys/key-catalog.ts:22` (5.6) | `:23` |
+| `src/components/keys/key-catalog.ts:86-129` (5.6) | `:87-130` |
+| `src/components/keys/key-catalog.ts:38-39`, `:130-137` (5.6) | `:39-40`, `:131-138` |
+| `src/components/keys/key-catalog.ts:289-296` (5.6) | `:296-303` |
+| `src/components/keys/key-catalog.ts:282-287` (5.6) | `:289-294` |
+| `src/components/keys/key-catalog.ts:120-126` (3.14) | `:121-127` |
+| `src/components/keys/KeyRow.tsx:68-79` (5.6) | `:71-82` |
+| `src/components/keys/KeyRow.tsx:429-444` (5.6) | `:432-449` |
+| `src/components/keys/KeyRow.tsx:309-414` (5.6) | `:330-417` (the end is inferred from the shift) |
+| `src/components/keys/KeyRow.tsx:336`, `:391` (5.6) | `:348`, `:394` |
+| `src/components/keys/KeyRow.tsx:16`, `:40-47`, `:416-424` (5.6) | `:19`, `:43-50`, `:419-427` |
+| `src/components/keys/KeyRow.tsx:149`, `:421` (5.6) | `:152`, `:424` |
+| `src/components/keys/KeyRow.tsx:316-324`, `:371-379` (5.6) | `:337-345`, `:383-391` |
+| `src/components/keys/KeyRow.tsx:272-293` (5.6) | `:278-299` |
+| `src/components/keys/KeyRow.tsx:177-178`, `:266-270` (5.6) | `:183-184`, `:272-276` |
+| `src/components/keys/KeyRow.tsx:144-146`, `:182-196` (5.6) | `:147-149`, `:188-202` |
+| `src/components/keys/KeyRow.tsx:208-217`, `:202-207`, `:218-228`, `:233` (5.6, the table of states) | `:214-223`, `:208-213`, `:224-234`, `:239` |
+| `src/components/keys/KeyRow.tsx:169-175` (5.6, the table of states) | `:174-182` (the chain has one more step for the Boat sign-in, `:179`) |
+| `src/components/keys/KeyRow.tsx:152-153`, `:154-162`, `:163-164` (5.6, the table of states) | `:155-156`, `:157-165`, `:166-167` |
+| `src/components/keys/KeyRow.tsx:448-453` (5.6, the table of states) | `:452-457` |
+| `src/components/keys/KeyRow.tsx:466-479` (5.6, the table of states) | `:470-483` (the end is inferred from the shift) |
+| `src/locales/en.json:8374`, `:8375`, `:8376`, `:8378`, `:8379` (5.6) | `:8587`, `:8588`, `:8589`, `:8591`, `:8592` |
+| `src/locales/en.json:4202`, `:4204`, `:4205-4206`, `:4209` (5.6) | `:4281`, `:4283`, `:4284-4285`, `:4288` |
+| `src/components/AppNotices.tsx:360-362` (5.6) | `:385-387` |
+| `server/routes/config.ts:140-143`, `:144` (3.14) | `:143-146`, `:147` |
+| `server/routes/config.ts:146-149`, `:150`, `:216` (3.14, 4.4) | `:149-152`, `:153`, `:233` |
+| `server/routes/config.ts:496-517` (3.14; `:499-520` at `238f2c67e`) | `:522-547` (now also Cartesia at `:537-540`) |
+| `server/routes/config.ts:496-627` (7) | `:522-658` |
+| `server/routes/config.ts:578-615`, `:615-626` (3.14) | `:608-646`, `:646-657` |
+| `server/routes/config.ts:639`, `:642-643` (3.14, 3.17) | `:676`, `:679-680` |
+| `server/routes/config.ts:689-712`, `:713-727`, `:736` (3.14, 4.4) | `:726-749`, `:750-764`, `:773` |
+| `server/key-hint.ts:33-37` (3.14) | `:34-38` |
+| `shared/provider-icon.ts:38-77`, `:79-80` (4.5) | `:39-78`, `:80-81` |
+| `server/headless/args.ts:222-236` (3.5) | `:224-238` |
+| `server/headless/login.e2e.test.ts` 140-142, 146-171 (6.1) | 149-151, 155-180 |
+| `server/drivers/antigravity.ts:283-295` up to `:484` (3.13, at `140172d88`) | each line moves by +4: `:287-299` up to `:488`. The lines up to `:179` do not move |
+| `server/drivers/acp/mistral-vibe.ts:52-66` (top list, section 8) | `:53-67` |
+
+Other cites of `server/index.ts`, `server/config.ts`,
+`server/credential-env.ts` and `src/locales/en.json` can move by
+`54a74441f` through the commits of other groups. They were not mapped
+again.
+
 ## 2. Files read completely
 
 Each group lists the files that its reader read completely, then the files that it read in ranges, with the ranges. The lists are copied from the reports of the readers.
@@ -444,7 +1256,7 @@ Each group lists the files that its reader read completely, then the files that 
 - server/engine-versions.ts (47)
 - server/engine-start-failures.ts (26)
 - server/host/engine-hints.ts (120)
-- server/routes/instances.ts (606)
+- server/routes/instances.ts (606; 646 at `54a74441f`)
 - server/routes/status.ts (253)
 - server/doctor/checks/engine-runs.ts (62)
 - shared/engine-sign-in.ts (14)
@@ -481,11 +1293,11 @@ Read in ranges:
 ### Group `doctor-headless`
 
 
-Source (25): server/doctor/types.ts 73, server/doctor/files.ts 56, server/doctor/backup.ts 147, server/doctor/run.ts 172, server/doctor/command.ts 34, server/doctor/start.ts 78, server/doctor/checks/data-format.ts 29, server/doctor/checks/engine-runs.ts 62, server/doctor/checks/folders.ts 44, server/doctor/checks/lease.ts 33, server/doctor/checks/messages-db.ts 99, server/doctor/checks/registry.ts 91, server/doctor/checks/secret-modes.ts 44, server/doctor/checks/settings-file.ts 32, server/doctor/checks/temp-files.ts 28, server/testing/doctor-folders.ts 46, server/headless/host-doctor.ts 323, server/headless/commands.ts 236, server/headless/engine.ts 143, server/headless/login.ts 204, server/headless/args.ts 264, server/headless/main.ts 242, server/headless/context.ts 141, server/headless/output.ts 68, server/cli-usage.ts 137.
+Source (25): server/doctor/types.ts 73, server/doctor/files.ts 56, server/doctor/backup.ts 147, server/doctor/run.ts 172, server/doctor/command.ts 34, server/doctor/start.ts 78, server/doctor/checks/data-format.ts 29, server/doctor/checks/engine-runs.ts 62, server/doctor/checks/folders.ts 44, server/doctor/checks/lease.ts 33, server/doctor/checks/messages-db.ts 99, server/doctor/checks/registry.ts 91, server/doctor/checks/secret-modes.ts 44 (50 at `54a74441f`), server/doctor/checks/settings-file.ts 32, server/doctor/checks/temp-files.ts 28, server/testing/doctor-folders.ts 46, server/headless/host-doctor.ts 323, server/headless/commands.ts 236, server/headless/engine.ts 143, server/headless/login.ts 204, server/headless/args.ts 264 (276 at `54a74441f`), server/headless/main.ts 242 (245 at `54a74441f`), server/headless/context.ts 141, server/headless/output.ts 68, server/cli-usage.ts 137.
 
-Tests (19): server/doctor/run.test.ts 123, server/doctor/start.test.ts 95, server/doctor/doctor.e2e.test.ts 148, server/doctor/checks/data-format.test.ts 50, engine-runs.test.ts 44, folders.test.ts 39, lease.test.ts 65, messages-db.test.ts 183, registry.test.ts 165, secret-modes.test.ts 32, settings-file.test.ts 32, temp-files.test.ts 41, server/headless/host-doctor.test.ts 195, server/headless/doctor.test.ts 93, server/headless/engine.test.ts 150, server/headless/login.e2e.test.ts 172, server/headless/args.test.ts 93, server/headless/main.test.ts 88, server/headless-cli.e2e.test.ts 232.
+Tests (19): server/doctor/run.test.ts 123, server/doctor/start.test.ts 95, server/doctor/doctor.e2e.test.ts 148, server/doctor/checks/data-format.test.ts 50, engine-runs.test.ts 44, folders.test.ts 39, lease.test.ts 65, messages-db.test.ts 183, registry.test.ts 165, secret-modes.test.ts 32 (42 at `54a74441f`), settings-file.test.ts 32, temp-files.test.ts 41, server/headless/host-doctor.test.ts 195, server/headless/doctor.test.ts 93, server/headless/engine.test.ts 150, server/headless/login.e2e.test.ts 172 (181 at `54a74441f`), server/headless/args.test.ts 93, server/headless/main.test.ts 88, server/headless-cli.e2e.test.ts 232.
 
-Docs (3): docs/headless-cli.md 569, docs/verification/headless-cli.md 39, docs/verification/engines.md 197.
+Docs (3): docs/headless-cli.md 569 (570 at `54a74441f`), docs/verification/headless-cli.md 39, docs/verification/engines.md 197.
 
 Read in ranges (10): server/cli.ts 1053 (1-20, 970-990), server/index.ts 15253 (518, 655-672), server/routes/status.ts 253 (1-80), server/routes/instances.ts 606 (125-150), server/cloud-health.ts 376 (290-376), docs/self-hosting.md 2054 (2000-2054), docs/deploy-vps.md 814 (498-530, 612-630), scripts/control-omb.ts 556 (45-60, 470-495), deploy/update.sh 1011 (530-550, 605-630, 995-1011), deploy/update-npm.sh 293 (75-110). Also server/data-format.ts lines 30-53 only (by grep, to check the unreadable-marker rule).
 
@@ -552,7 +1364,7 @@ Read in ranges:
 - server/drivers/claude.ts (1989): 70-190, 262-321, 580-605, 668-697, 1060-1139, 1780-1920.
 - server/drivers/codex.ts (1583): 76-145, 210-439, 1195-1219, 1390-1548.
 - server/routes/instances.ts (606): 1-200, 296-430, 470-606.
-- server/config.ts (1227): 690-764, 870-995, 1020-1060.
+- server/config.ts (1227; 1192 at `54a74441f`): 690-764, 870-995, 1020-1060.
 - server/index.ts (15253): 11695-11799.
 - server/config-backup.ts (195): 1-100.
 - server/request-auth.ts: 535-600.
@@ -671,9 +1483,9 @@ Also grepped, not read as files: `src/locales/en.json` lines 6337-6392 (only the
 | server/drivers/antigravity-runtime.ts | 604 | ranges 1-20, 55-114, 185-380, 500-604 |
 | server/index.ts | 15253 | ranges 189, 616-617, 626-627, 804, 11700-11701, 12170-12189 |
 | src/components/EnginesSettings.tsx | 621 | ranges 338-437, 536-575 |
-| server/cloud-home-start.ts | 549 | range 25-59 |
+| server/cloud-home-start.ts | 549 (554 at `54a74441f`) | range 25-59 |
 | server/routes/instances.ts | 606 | ranges 336-348, 565-604 |
-| server/request-auth.ts | 763 | range 535-542 |
+| server/request-auth.ts | 763 (785 at `54a74441f`) | range 535-542 |
 | src/locales/en.json | 12251 | single lines cited: 2591, 3831, 3836, 3847, 3855, 3856, 4935, 4944-4953, 6340-6341 |
 
 33 files read completely, 9 read in ranges.
@@ -681,11 +1493,11 @@ Also grepped, not read as files: `src/locales/en.json` lines 6337-6392 (only the
 
 ### Group `providers-gateway-default-model`
 
-- server/provider-key-check.ts (135), server/key-hint.ts (37), server/default-model-selection.ts (106), shared/ai-ranking.ts (65), server/tested-ai.ts (346), server/engine-check.ts (65), server/setup-mode.ts (109), server/routes/config-engine-effect.ts (30), server/key-rejections.ts (47), server/routes/status.ts (253), server/instance-fleets.ts (87), server/anthropic-key-env.ts (8), server/model-catalog/presets.ts (241), server/model-catalog/catalog.ts (371), server/model-catalog/trim.ts (235), server/drivers/openai-compat.ts (456), server/drivers/openrouter-free.ts (152), server/agent-endpoint-models.ts (102), server/drivers/builtIn.ts (66).
-- src/lib/interface-mode.ts (78), src/lib/simple-only.ts (2), src/lib/prior-run.ts (10), src/lib/simple-mode-prompt.ts (47), src/lib/new-look.ts (105), src/components/SimpleModePrompt.tsx (103), src/components/keys/key-catalog.ts (296), src/components/keys/key-save.ts (68), src/components/keys/KeyRow.tsx (503).
+- server/provider-key-check.ts (135), server/key-hint.ts (37), server/default-model-selection.ts (106), shared/ai-ranking.ts (65), server/tested-ai.ts (346), server/engine-check.ts (65), server/setup-mode.ts (109), server/routes/config-engine-effect.ts (30), server/key-rejections.ts (47), server/routes/status.ts (253), server/instance-fleets.ts (87), server/anthropic-key-env.ts (8), server/model-catalog/presets.ts (241), server/model-catalog/catalog.ts (371), server/model-catalog/trim.ts (235), server/drivers/openai-compat.ts (456; 486 at `54a74441f`), server/drivers/openrouter-free.ts (152), server/agent-endpoint-models.ts (102; 114 at `54a74441f`), server/drivers/builtIn.ts (66).
+- src/lib/interface-mode.ts (78), src/lib/simple-only.ts (2), src/lib/prior-run.ts (10), src/lib/simple-mode-prompt.ts (47), src/lib/new-look.ts (105), src/components/SimpleModePrompt.tsx (103), src/components/keys/key-catalog.ts (296; 303 at `54a74441f`), src/components/keys/key-save.ts (68), src/components/keys/KeyRow.tsx (503; 507 at `54a74441f`).
 - Tests: server/provider-key-check.test.ts (256), server/provider-key-flow.test.ts (191), server/opencode-provider-keys.e2e.test.ts (162), server/default-model-selection.test.ts (392), server/onboarding-model-default.e2e.test.ts (243), server/setup-mode.test.ts (224), server/model-providers-docs.test.ts (223), server/routes/config-engine-effect.test.ts (160), server/model-catalog/presets.test.ts (114), server/key-hint.test.ts (35), src/lib/interface-mode.test.ts (101), src/components/SimpleModePrompt.test.ts (134).
 - Docs: apps/docs/content/docs/providers/index.mdx (96), model-providers.mdx (336), gateway.mdx (57), custom-acp.mdx (57), troubleshooting.mdx (39; 50 at `238f2c67e`, changed in v0.1.187), meta.json (5).
-- Read in ranges: server/credential-env.ts (106) 55-78, server/routes/config.ts (741) 1-250, 490-741, server/config.ts (1227) 1-40, 215-484, 640-1227, server/index.ts (15253) 770-780, 2469-2534, 2722-2737, 2788-2808, 7136-7143, 11674-11690 and one line 12220, server/routes/instances.ts (606) 186-258, 331-372, server/request-auth.test.ts 195-210, 600-621, 735-760, 783-788, src/components/AppNotices.tsx 340-365, src/locales/en.json lines 2145-2150, 4202-4213, 4308-4314, 8374-8391, 11491, docs/verification/onboarding.md (204) 1-80, docs/custom-engines.md (235) 50-64, 94-100, 140-176, 218-235.
+- Read in ranges: server/credential-env.ts (106) 55-78, server/routes/config.ts (741; 778 at `54a74441f`) 1-250, 490-741, server/config.ts (1227; 1192 at `54a74441f`) 1-40, 215-484, 640-1227, server/index.ts (15253) 770-780, 2469-2534, 2722-2737, 2788-2808, 7136-7143, 11674-11690 and one line 12220, server/routes/instances.ts (606) 186-258, 331-372, server/request-auth.test.ts 195-210, 600-621, 735-760, 783-788, src/components/AppNotices.tsx 340-365, src/locales/en.json lines 2145-2150, 4202-4213, 4308-4314, 8374-8391, 11491, docs/verification/onboarding.md (204) 1-80, docs/custom-engines.md (235) 50-64, 94-100, 140-176, 218-235.
 
 
 ### Group `ui-settings-ai`
@@ -701,7 +1513,7 @@ Also grepped, not read as files: `src/locales/en.json` lines 6337-6392 (only the
 - src/components/EngineLiveCheck.tsx (55)
 - src/components/EngineAppCopy.tsx (65)
 - src/components/EngineGroupLabel.tsx (21)
-- src/components/EngineUsage.tsx (278)
+- src/components/EngineUsage.tsx (278; 284 at `54a74441f`)
 - src/components/ProviderIcons.tsx (296)
 - shared/provider-icon.ts (103)
 - src/components/settings/pages/AccountPages.tsx (117)
@@ -796,6 +1608,43 @@ Read in ranges:
 
 
 
+### Group `boat-sign-in` (v0.1.190)
+
+Read at `54a74441f` for the section "Changes up to `54a74441f`
+(v0.1.190)". The line counts are from the report of the reader.
+
+- server/boat-sign-in.ts (589)
+- shared/boat-sign-in.ts (27)
+- server/boat-sign-in-host.ts (136)
+- server/boat-sign-in-store.ts (107)
+- server/boat-sign-in-use.ts (15)
+- server/boat-call.ts (100)
+- server/boat-account-change.ts (67)
+- electron/boat-sign-in-store.mjs (60)
+- electron/boat-sign-in-store.d.mts (10)
+- src/lib/boat-sign-in.ts (40)
+- src/components/keys/BoatSignIn.tsx (103)
+- src/components/BoatMark.tsx (11)
+
+Read in ranges:
+- server/boat-sign-in.test.ts (832): the test titles, 533-636, 689-832.
+- server/testing/fake-boat-oauth.ts (169): 1-60 and the diff hunks.
+- server/index.ts: 1470-1482, 11550-11556, 11618-11626, 12385-12395.
+- server/routes/config.ts (778): the net diff, 295-306, 670-675.
+- src/components/keys/KeyRow.tsx (507): 1-20, 165-185, 310-330, 440-462.
+- src/components/keys/key-catalog.ts (303): the net diff, 287-303.
+- src/locales/en.json: 12520-12538.
+- server/config.ts: 5, 427, 701. server/boat.ts: 10, 138, 421, 880, 922.
+  electron/main.mjs: 117, 1085, 1122, 1148. shared/redact.ts: 130-147.
+
+The readers of the other parts of the section read
+`server/drivers/openai-compat-headers.ts` (356),
+`src/components/OpenAiCompatCustomHeaders.tsx` (219),
+`shared/glm-provider.ts` (13), `server/mcp-tool-content.ts` (51),
+`server/tool-count-limit.ts` (140), `server/doctor/checks/secret-modes.ts`
+(50) and `server/lan-address.ts` (66) completely. They read the other cited
+files in ranges.
+
 ## 3. How it works
 
 ### 3.1 The engine list
@@ -884,7 +1733,7 @@ Routes that add an instance or an account:
 Routes that change an instance:
 
 1. PATCH `/api/instances/:id/icon` takes a body of at most 192 KiB, saves the config and broadcasts `{kind:"config"}`. An unknown id gives 404 (`server/routes/instances.ts:145-169`).
-2. PATCH `/api/instances/:id` (`server/routes/instances.ts:475-563`). The body follows `instanceSettingsSchema`, at most 16 KiB. The fields are `cli` ("" means the driver default), `hidden`, `tools`, `replyWaitMinutes`, `models`, `url`, `apiKey`, `displayName`, `configDir`.
+2. PATCH `/api/instances/:id` (`server/routes/instances.ts:475-563`). The body follows `instanceSettingsSchema`, at most 16 KiB. Update (v0.1.190): The fields are `cli` ("" means the driver default), `hidden`, `tools`, `replyWaitMinutes`, `models`, `url`, `apiKey`, `displayName`, `configDir` and `customHeaders` (an object, or `null` to clear). Only the owner or an admin can send `customHeaders`, and only for the `openai-compat` driver (`server/claude-accounts.ts:31-32`; `server/routes/instances.ts:499-606`, `:553-568`, owner check `:554`, at `54a74441f`).
    1. Busy, or a bot uses the instance now: 409 (`server/routes/instances.ts:486-488`).
    2. `displayName` is for claudeAgent, codex and antigravityAgent only. `configDir` is for claudeAgent only (`server/routes/instances.ts:499-501`). This is a check by driver name.
    3. `hidden: true` while the instance is in use: 409 (`server/routes/instances.ts:502-504`).
@@ -1231,7 +2080,7 @@ The nine checks, in order (`server/doctor/run.ts:23-25`). The registry check run
 | 5 | `temp-files` | `<file>.<pid>.<id>.tmp` at the top level | Moves each into the backup. Never deletes. | `server/doctor/checks/temp-files.ts:11-26` |
 | 6 | `engine-runs` | `engine-runs/` | Moves orphaned run folders into the backup. A folder that names processes but no server is left for a person. | `server/doctor/checks/engine-runs.ts:22-60` |
 | 7 | `messages-db` | `messages.db`, `messages.db-wal` | Copies the files, then runs `PRAGMA wal_checkpoint(TRUNCATE)` for a log over 64 MiB. Never rewrites a damaged database. | `server/doctor/checks/messages-db.ts:53-97` |
-| 8 | `secret-modes` | 12 private files at the top level: since `9439adb87` also the three files of the Vault and `mcp-oauth.json` (`secret-modes.ts:10-16` at `fa1a92378`; changed after v0.1.187) | Notes the old mode, then `chmod 0600`. Copies no content. "Not checked on Windows." | `server/doctor/checks/secret-modes.ts:10-42` |
+| 8 | `secret-modes` | Update (v0.1.190): 13 private files at the top level at `54a74441f` (8 at `140172d88`, 12 at `fa1a92378`). `boat-sign-in.json` is the last (commit `2576853d6`) | Notes the old mode, then `chmod 0600`. Copies no content. "Not checked on Windows." | Update (v0.1.190): the list is `server/doctor/checks/secret-modes.ts:10-18`, the check `:22-50` (at `54a74441f`) |
 | 9 | `settings-file` | `config.json` | No fix. Points to `openmausbot config restore latest`. | `server/doctor/checks/settings-file.ts:8-29` |
 
 Edge cases:
@@ -1741,7 +2590,7 @@ Callers:
    - the login may be in the keyring.
 2. The keyring test is true when `/etc/codex/managed_config.toml` or `/etc/codex/requirements.toml` mentions `credentials_store`, or when the person's `config.toml` has a top-level `cli_auth_credentials_store = "keyring"` or `"auto"`. A setting inside a table does not count. Windows has no system files in the list (`server/drivers/codex-shared-home.ts:128-139`).
 3. Else the home is `<dataDir>/providers/codex-own/<sha256 of instance id>/codex`. It is linked with login "person" (`server/drivers/codex-shared-home.ts:149-151`).
-4. If the link returns false, the turn uses the person's home. If making the home throws, the log says "could not make <product>'s Codex home, so this turn uses yours: ..." and the turn uses the person's home (`server/drivers/codex-shared-home.ts:152-155`).
+4. Update (v0.1.190): If the link returns false, the turn uses the person's home, and the log says "your Codex sign-in is not in <product>'s Codex home, so this turn uses your own home and its chats keep reaching your Codex history". Before, this case wrote no line of its own. If making the home throws, the log says "could not make <product>'s Codex home, so this turn uses yours: ..." and the turn uses the person's home. Both cases return the placement `"unlinked"`. The other returns are `"person"` (step 1) and `"isolated"` (step 5). The Codex driver does not read the value, so the chat says nothing (`server/drivers/codex-shared-home.ts:141-143`, `:154-164`; `server/drivers/codex.ts:435`; at `54a74441f`, commits `9a8edf9b2`, `19250eabb`).
 5. Else it sets `CODEX_HOME` and `CODEX_SQLITE_HOME` to the new home (`server/drivers/codex-shared-home.ts:156-158`).
 
 In every fallback case of steps 1 and 4 the turn runs in the person's own Codex home. Codex then reads the person's own `AGENTS.md` there. The report found no other code in `server/drivers/codex.ts` that removes `AGENTS.md` (problem f).
@@ -2712,7 +3561,7 @@ A gateway endpoint is a Claude or Codex instance whose address is not the offici
    5. It sends one GET with `redirect: "manual"` and a 10 000 ms timeout (`server/agent-endpoint-models.ts:66-71`).
    6. It reads the answer and the body (error table and limits below).
 5. Discovery runs before `persistProviderInstance`. So nothing is saved when discovery fails, and the route returns the failure status (400) and message (`server/routes/instances.ts:219-220`).
-6. On success, the server stores the list in `config.endpoint.models` (Codex) or `config.endpointModels` (Claude) and replies 201 `{instanceId, instances}` (`server/agent-endpoint-models.ts:101`, `server/routes/instances.ts:208-226`). The list serves "per-agent selection without storing a provider-wide model choice" (`server/agent-endpoint-models.ts:50`).
+6. Update (v0.1.190): On success, the server stores the list in `config.endpoint.models` (Codex) or `config.endpointModels` (Claude) and replies 201 `{instanceId, instances}`. For Claude it also stores the context window that the gateway reported for each model in `config.endpointContextWindows`, or deletes that field when no model reported one (`server/agent-endpoint-models.ts:55-62`, `:113`, at `54a74441f`; `server/routes/instances.ts:208-226`). The list serves "per-agent selection without storing a provider-wide model choice" (`server/agent-endpoint-models.ts:50`).
 7. `PATCH /api/instances/:id/(claude|codex)-endpoint` gives 409 while a bot that uses the endpoint is busy: "Wait for bots using this endpoint to finish before changing its settings." It discovers models again only when no model is fixed and the token or address changed (`server/routes/instances.ts:228-257`).
 8. `POST /api/instances/:id/refresh-models` discovers again for a gateway endpoint with no fixed model, under the busy flag (`server/routes/instances.ts:349-362`).
 
@@ -3214,7 +4063,7 @@ The list of accounts is the `instances` map in `<DATA_DIR>/config.json` (default
 | Schema | Fields | Source |
 |---|---|---|
 | `createClaudeAccountSchema` | `{ displayName, configDir? }`, strict. `displayName` trimmed, 1 to 80 characters, no control characters. `configDir` trimmed, at most 4096 characters, no control characters | `server/claude-accounts.ts:13-15` |
-| `instanceSettingsSchema` (PATCH) | `cli` (max 4096), `displayName`, `configDir`, `tools`, `hidden`, `replyWaitMinutes` (integer 1 to 60, or null), `models`, `url`, `apiKey`. Strict, at least one key | `server/claude-accounts.ts:16-30` |
+| `instanceSettingsSchema` (PATCH) | Update (v0.1.190): `cli` (max 4096), `displayName`, `configDir`, `tools`, `hidden`, `replyWaitMinutes` (integer 1 to 60, or null), `models`, `url`, `apiKey`, `customHeaders` (an object, or null). Strict, at least one key | `server/claude-accounts.ts:16-30` (`:17-33` at `54a74441f`) |
 | ChatGPT account create | `{ displayName }`, the same name rules | `server/routes/instances.ts:171-188` |
 | `auth/complete` | `{ flowId, code \| callbackUrl }` | `server/routes/instances.ts:396-405` |
 | `auth/cancel` | `{ flowId }` | `server/routes/instances.ts:406-408` |
@@ -3426,7 +4275,7 @@ Test states are `"testing" | "passed" | "failed" | "untestable"`. A test reason 
 
 `SelectableInstance` is `{instanceId, driverKind, snapshot, models, capabilities?{effortLevels, modelVariants}, access?, enabled?}` (`server/default-model-selection.ts:5-13`). The selection context has `company(instanceId)`, `refusal(instance)` and `answered(instance)` (`server/default-model-selection.ts:15-20`). `answered` is true, false or undefined (`server/tested-ai.ts:146-151`).
 
-`OpenAICompatConfig` is `{tools?, url, apiKeyEnv, catalog? "openai"|"lmstudio"|"ollama", key?, model?, provider?, managedModels?, reasoningEfforts?, replyWaitMinutes? 1-60}` (`server/drivers/openai-compat.ts:94-113`). The default `url` is `https://openrouter.ai/api/v1` and the default `apiKeyEnv` is `OPENAI_COMPAT_API_KEY` (`server/drivers/openai-compat.ts:57`, `server/drivers/openai-compat.ts:172-176`).
+Update (v0.1.190): `OpenAICompatConfig` is `{tools?, url, apiKeyEnv, catalog? "openai"|"lmstudio"|"ollama", key?, model?, provider?, managedModels?, reasoningEfforts?, replyWaitMinutes? 1-60, customHeaders?, local?}` (`server/drivers/openai-compat.ts:101-121`, at `54a74441f`). `customHeaders` is the config of custom request headers. `local` marks a server behind a tunnel, a VPN name or a proxy as a local model server. The default `url` is `https://openrouter.ai/api/v1` and the default `apiKeyEnv` is `OPENAI_COMPAT_API_KEY` (`server/drivers/openai-compat.ts:57`, `server/drivers/openai-compat.ts:172-176`).
 
 The preset type `ProviderPreset` (not used at run time, see 3.15) is `{id, catalogId?, label, recommended?, api, npm?, env?, doc?, anthropic?{baseUrl, auth?, doc?}, codex?, keyCheck?, publicModels?, chat?, checkedAt}` (`server/model-catalog/presets.ts:24-45`).
 
@@ -3469,7 +4318,7 @@ newBots:               { effort? }                                              
 
 Saving `defaultModelSelection` also sets `newBotDefaults.profile.modelSelection`, and the reverse. The two stay in step (`server/config.ts:913-930`).
 
-A gateway endpoint stores its discovered list in the instance: `config.endpoint.models` (Codex) or `config.endpointModels` (Claude) (`server/agent-endpoint-models.ts:54`, `server/agent-endpoint-models.ts:101`). Its address is `config.endpoint.url` (Codex) or `environment.ANTHROPIC_BASE_URL` (Claude). A fixed model is `config.endpoint.model` (Codex) or `environment.ANTHROPIC_MODEL` (Claude) (`server/agent-endpoint-models.ts:12-27`).
+A gateway endpoint stores its discovered list in the instance: `config.endpoint.models` (Codex) or `config.endpointModels` (Claude) (`server/agent-endpoint-models.ts:54`, `server/agent-endpoint-models.ts:101`). Update (v0.1.190): a Claude endpoint also stores `config.endpointContextWindows`, a map of model id to the reported window. `decodeConfig` keeps only positive safe integers for listed models, and a new address deletes the map (`server/agent-endpoint-models.ts:55-62`; `server/drivers/claude-model-extras.ts:70-76`; `server/drivers/claude.ts:217`; `server/claude-endpoints.ts:193-194`, at `54a74441f`). Its address is `config.endpoint.url` (Codex) or `environment.ANTHROPIC_BASE_URL` (Claude). A fixed model is `config.endpoint.model` (Codex) or `environment.ANTHROPIC_MODEL` (Claude) (`server/agent-endpoint-models.ts:12-27`).
 
 #### Environment variables
 
@@ -4361,7 +5210,7 @@ The rest of Settings → AI (the provider list and the engine cards) is in the p
 
 #### Key catalog
 
-The Settings key page has 6 sections: `ai`, `servers`, `voice`, `computers`, `apps` and `helpers` (`src/components/keys/key-catalog.ts:11-20`). This part covers `ai` and `servers`.
+The Settings key page has 6 sections: `ai`, `servers`, `voice`, `computers`, `apps` and `helpers` (`src/components/keys/key-catalog.ts:11-20`). This part covers `ai` and `servers`. Update (v0.1.190): the `computers` section has the Boat row, which now also offers "Sign in with Boat". The section of v0.1.190 describes it (`src/components/keys/key-catalog.ts:170-174`).
 
 Testable providers show a check: anthropic, openai, openrouter, openaiCompat, xai, mistral, cerebras, groq, greenference, modelgo, meta and treg (`src/components/keys/key-catalog.ts:22`).
 
@@ -4390,7 +5239,7 @@ An engine instance maps to a key row: `openai`, `claudeApi` → anthropic, `xaiA
 #### Key row layout
 
 1. A heading: a 32 px mark, the label, the purpose and a status chip (`src/components/keys/KeyRow.tsx:68-79`).
-2. Under it, one of three things: the field, the masked saved key, or "Use your own key" for a row that a Cloud plan includes (`src/components/keys/KeyRow.tsx:429-444`).
+2. Update (v0.1.190): Under it, one of three things: the field, the masked saved key, or "Use your own key" for a row that a Cloud plan includes. The Boat row also shows the "Sign in with Boat" block above them (`src/components/keys/KeyRow.tsx:443`, `:444-448`; see "Sign in with Boat" in the section of v0.1.190).
 3. The field is a password input. In Settings, the order is: field, "Get a key" link, then Cancel (when the person replaces a key) and Save on the right. Outside Settings, the field has a Show/Hide eye and Save/Cancel (`src/components/keys/KeyRow.tsx:309-414`).
 4. The placeholder is "Paste your key", or "Paste the new key" when the person replaces a key (Settings). Else it is the provider placeholder (`src/components/keys/KeyRow.tsx:336`, `src/components/keys/KeyRow.tsx:391`).
 5. A saved key shows the mask "••••••••" plus the last 4 characters, and the buttons Replace and Remove (`src/components/keys/KeyRow.tsx:16`, `src/components/keys/KeyRow.tsx:40-47`, `src/components/keys/KeyRow.tsx:416-424`). A row that points at another key has no Remove (`src/components/keys/KeyRow.tsx:149`, `src/components/keys/KeyRow.tsx:421`).
@@ -4398,7 +5247,7 @@ An engine instance maps to a key row: `openai`, `claudeApi` → anthropic, `xaiA
 #### Key row behaviour
 
 - Paste saves at once when the text looks like a key and does not look like another provider's key (`src/components/keys/KeyRow.tsx:316-324`, `src/components/keys/KeyRow.tsx:371-379`). A value that matches another provider's shape is flagged (`src/components/keys/key-catalog.ts:282-287`) with "That looks like the {label}, not this one." (`src/locales/en.json:8378`).
-- Enter saves. Escape cancels a replace (`src/components/keys/KeyRow.tsx:325-334`).
+- Update (v0.1.190): Enter saves, but not while an input method composes (`isComposing` or key code 229). Then the key does nothing and stops there. Escape cancels a replace. Both key fields use one handler (`src/components/keys/KeyRow.tsx:315-328`, used at `:346` and `:392`; `src/lib/send-key.ts:22-24`; commit `bc9f52b2f`).
 - Remove saves `""` (`src/components/keys/KeyRow.tsx:272-293`).
 - A change of the address next to the key (`testAt`) checks the saved key again (`src/components/keys/KeyRow.tsx:177-178`, `src/components/keys/KeyRow.tsx:266-270`).
 - A generation counter stops a late answer for one service from showing on another (`src/components/keys/KeyRow.tsx:144-146`, `src/components/keys/KeyRow.tsx:182-196`).
@@ -4722,7 +5571,7 @@ this feature up to `e1cc6a290`:
 |---|---|---|---|
 | A turn or a wait that does not end | On a Cloud home, a refused or cut-short sign-in no longer sits on "Waiting…". It says why, and the person can start again at once (v0.1.186) | `46f016125`, `94a1a6d1f`, tag | `server/provider-auth-sessions.ts:133-140`, `:178-185`; `src/components/DeviceSignIn.tsx:102-106` |
 | Sign-in to an engine, and engine CLIs that change | Cursor no longer clears its own sign-in when a session starts (v0.1.186). Devin 3000.15+ refuses `session/new` until `authenticate` carries the key, and the driver now sends it (v0.1.186). An older Claude CLI starts a new session when the instructions change (v0.1.186) | `73f557e06`, `e1f1140f6`, `5638d70a4`, tag | `server/drivers/acp/core.ts:1086-1089`; `server/drivers/acp/devin.ts:48-58`; `server/drivers/claude.ts:941-950` |
-| The size of the tool list of one turn | A compacted Gemini tool list keeps the item type of each list field, so Gemini does not refuse the request (v0.1.186) | `08fc34c51`, `b66e84ee3`, tag | `server/tool-schema-profile.ts:252-292`; `server/tool-list-budget.ts:102-114` |
+| The size of the tool list of one turn | A compacted Gemini tool list keeps the item type of each list field, so Gemini does not refuse the request (v0.1.186). Update (v0.1.190): each Gemini-profile tool schema gets the item types, also one that fits, and also on the session share path. The Antigravity and Gemini CLIs no longer drop a tool with an `x-*` key or a local `$ref` (`server/tool-schema-profile.ts:276-286`, `:342-357`; `server/tool-list-budget.ts:154-161`) | `08fc34c51`, `b66e84ee3`, tag | `server/tool-schema-profile.ts:252-292`; `server/tool-list-budget.ts:102-114` |
 | A secret or an access right in the wrong place | The Devin API key is kept out of the native log. A member gets an engine list with no accounts, paths or addresses (after the tag) | `ae38437b7`, tag; `d48ce8033`, after | `server/drivers/acp/tool-log.ts:41-44`; `server/routes/instances.ts:76-83` |
 
 The repairs that stay open: a desktop keeps a refused sign-in open until a

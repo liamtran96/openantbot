@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/github-sign-in.md`](../research/features/github-sign-in.md)
-(batch 9, reference commit `140172d88`). The steps, the pull requests and the
+(batch 9, reference commit `140172d88`, updated on 2026-12-01 to commit
+`54a74441f`, the tag v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -78,6 +79,17 @@ the reference project.
     writes over all other saved logins (`server/vault-store.ts:224-232`,
     `:568-572`). The release problem: "A file written over after a failed
     read" (v0.1.103, v0.1.107, v0.1.151).
+  - Update (v0.1.190): half wrong. The reference no longer writes over a
+    Vault that it could not read. `write()` throws, so `setGithubToken`
+    throws too (`server/vault-store.ts:262-267`, `:582-587`, commit
+    `82cfc6526`). The part "never write a store that could not be read" now
+    follows the reference. The order problem remains: `saveToken` still
+    deletes the gh folder before the Vault write
+    (`server/github/sign-in.ts:423-424`). On an unreadable Vault the write
+    now always throws, so the person always loses the gh sign-in, and the
+    route answers only a generic 500
+    (`server/routes/github-sign-in.ts:57`). P997 below updates this
+    proposal.
 - **P476 (plan, step 16, with P65). The server stops the gh login at its own
   deadline and stops the process tree.**
   - **Problem in the reference:** the short gh calls have a limit and
@@ -136,3 +148,77 @@ the reference project.
 - `../research/features/acp-adapter.md:340-342` is wrong: the environment of
   an unboxed bot has a secret for a loopback helper, not the GitHub token.
   The research file of this feature has the correction (section 3.6).
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)" and the part "Leftover of batch 16: the Vault
+refuses to write over an unreadable file". The main session gives these
+proposals their P-numbers. Each line in this section is at `54a74441f`.
+
+- **P997 (plan, step 6, with P475, P232 and P367). Open the secret store for
+  write first, refuse with a typed error that names the file, and remove
+  the old sign-in only after the new token is saved.** This updates P475.
+  The save of a pasted token does these steps in this order:
+  1. Open the secret store for a write. A store that could not load gives
+     the typed refusal `SecretStoreUnreadable`, with the name of the file.
+  2. Save the new token.
+  3. Remove the gh folder of the old sign-in only after step 2 succeeds.
+  The UI shows the refusal with a repair step ("restore the file or move it
+  aside"), not a generic error.
+  - **Problem in the reference:** a pasted token on a Vault that could not
+    be read removes the working gh sign-in and stores nothing. The person
+    sees only "GitHub sign-in did not work this time. Try again."
+    `saveToken` deletes the gh folder (`server/github/sign-in.ts:423`)
+    before `setGithubToken` (`:424`), and since `82cfc6526` that write
+    always throws on an unreadable Vault
+    (`server/vault-store.ts:262-267`). The route hides the cause
+    (`server/routes/github-sign-in.ts:57`), so a new try gives the same
+    error. The release problem: "A file written over after a failed read"
+    (v0.1.103, v0.1.107, v0.1.151). The reference fixed the write over the
+    file. It did not fix the loss of the other sign-in.
+- **P1003 (plan, step 6, with P997). A delete on a store that could not load
+  is a typed refusal, not a quiet skip.** Sign-out and "forget a member"
+  ask the store to delete the token. A store that could not load gives
+  `SecretStoreUnreadable`, and sign-out tells the person "the token could
+  not be removed". Our product has one person (D10), so "forget a member"
+  matters only if a team comes later.
+  - **Problem in the reference:** on an unreadable Vault, sign-out reads
+    the GitHub token as empty and skips the delete
+    (`server/github/sign-in.ts:433`, `:445`,
+    `server/vault-store.ts:577-579`). The pasted token stays in the file,
+    and it is back after a repair. `forgetPerson` skips the delete of the
+    token of a member who left, or throws when the member has secrets of
+    their own (`server/vault-store.ts:464-469`). Inferred, not tested. The
+    release problem: "A secret or an access right in the wrong place"
+    (v0.1.101, v0.1.181).
+- **P1010 (plan, the skills step of P428). The import result reports the
+  skills that it left out when it hit a limit.** The result has a field
+  such as `left_out: { count_known, reason }`, and the UI shows "N skills
+  came in. The import stopped at its limit." The skills plan of another
+  worktree ([`skills.md`](skills.md)) may own this proposal. The main
+  session gives it one number in both files.
+  - **Problem in the reference:** a large skill import stops quietly. The
+    walk stops at the cap of 100 or at the reserve of the budget
+    (`server/skill-fetch.ts:354-355`), and the fetch loop stops when the
+    budget ends (`:456`). The route answers `errors: []`
+    (`server/routes/bot-skills.ts:107-112`). The person thinks that the
+    whole collection came in, but some skills are missing. The test expects
+    33 of 40 skills with no note (`server/skill-fetch.test.ts:380-389`).
+    The release problem: "The same work done or delivered two times, or
+    lost" (android-v1.2.0, v0.1.178, v0.1.186).
+- **P1018 (plan, the skills step of P428, with P1010). GitHub's rate-limit
+  answer ends the budget of the import, and the skills already fetched are
+  kept.** The import reads GitHub's rate-limit headers. A rate-limit answer
+  is a typed "budget ended" result. So the import keeps each skill that
+  came in whole, and it reports the rest as left out (P1010).
+  - **Problem in the reference:** the reference detects the rate limit
+    (429, or 403 with `x-ratelimit-remaining: 0`) but makes it a
+    `GitHubApiError` (`server/skill-fetch.ts:255-258`). The loop keeps the
+    fetched skills only for an `ImportBudgetError`, so a rate-limit answer
+    drops all skills already fetched (`:456-457`). The budget is 320 API
+    requests (`:15`). GitHub allows 60 an hour with no sign-in (comment
+    `:13`). So an anonymous import of a large collection can reach that
+    limit. Inferred, not tested. Judgment call:
+    no release of section 5 names this case. The closest problem is "The
+    same work done or delivered two times, or lost".

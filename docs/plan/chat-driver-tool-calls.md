@@ -12,7 +12,10 @@ file.
 - **Reference checked at:** `e1cc6a290` (after release v0.1.186) for the
   changes that the research file lists in "Changes up to `e1cc6a290`
   (v0.1.186)". A line "Update (v0.1.186)" in a proposal says what the
-  reference does now. P969 is at `fa1a92378` (after v0.1.187).
+  reference does now. P969 is at `fa1a92378` (after v0.1.187). Updated on
+  2026-12-01 to `54a74441f` (the tag v0.1.190) for the changes of the
+  section "Changes up to `54a74441f` (v0.1.190)". A line "Update
+  (v0.1.190)" or "New facts (v0.1.190)" is at `54a74441f`.
 
 ## Proposals
 
@@ -71,6 +74,28 @@ file.
       `server/mcp-schema-validator.ts:140-149`). With the typed tool
       result, this is a case such as `InvalidArguments { tool, problems }`,
       and the text for the model comes from one place (P50).
+  - New facts (v0.1.190): the gap did not change. Four changes of the
+    reference touch the tool loop.
+    - The reference now sends the tool calls and tool results of each
+      earlier turn again on the next turn. It does this only for the same
+      model, for a turn that ended `ok`, and while the app runs
+      (`server/drivers/openai-chat-replay.ts:65-67`, `:83-84`,
+      `server/drivers/openai-chat.ts:849-850`). So options a and b must
+      say what our next turn sends: the reply texts only, or the earlier
+      rounds as sent. P1022 of [`chat-streaming.md`](chat-streaming.md)
+      follows the reference. P994 of [`harness-upgrades.md`](harness-upgrades.md)
+      keeps the rounds in our store.
+    - The typed tool result enum gets one content mapping for every
+      adapter (P999). The Pi extension and the chat driver of the
+      reference now map one tool result in two different ways
+      (`server/mcp-tool-content.ts:18-46`,
+      `server/drivers/chat-mcp-tools.ts:904-918`).
+    - A smaller resend drops an earlier tool call together with its
+      results (`server/drivers/chat-size-limit.ts:128-132`). P1017 makes
+      this a property of a type.
+    - A local model waits for every MCP server before its first request
+      (`server/drivers/openai-chat.ts:554-557`). See P1022.
+    - The lines `openai-chat.ts:713-715` above are now `:658-660`.
 
 ## Notes for later steps
 
@@ -176,3 +201,92 @@ yet.
     the generic service and three providers (`server/drivers/openai-compat.ts:403`,
     `cerebras.ts:90`, `greenference.ts:111`, `modelgo.ts:105`).
   - Changes: P33, step 12.
+  - New facts (v0.1.190): the detector did not change. The nudge is now
+    at `server/drivers/openai-chat.ts:711-722`.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `54a74441f`. The source is the section "Changes up to
+`54a74441f` (v0.1.190)" of
+[`../research/features/chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md).
+
+- **P999 (plan, step 12, with P33). One MCP content mapping for every
+  adapter.** One pure function maps the content of an MCP tool result.
+  Every adapter calls it: the chat tool loop and each engine that gets our
+  tools. The function returns a typed enum with one case for each block
+  kind: `Text`, `Image`, `Audio`, `ResourceLink`, `TextResource`,
+  `BlobResource` and `Unknown { kind }`. No block is dropped. Each case has
+  one rule for the text that the model gets. A test sends one result with
+  each kind through each adapter and checks that the model text is the
+  same.
+  - **Problem in the reference:** the shared module says that every
+    adapter uses it: "A new engine adapter imports this instead of copying
+    a per-driver switch" (`server/mcp-tool-content.ts:1-3`). At
+    `54a74441f` only the Pi extension imports it
+    (`server/drivers/pi-mcp-extension.ts:12`). The chat driver keeps its
+    own switch (`server/drivers/chat-mcp-tools.ts:904-918`). So one tool
+    result gives the bot different facts on different engines:
+    - An embedded text resource is text for a Pi bot
+      (`mcp-tool-content.ts:33-42`). For a chat bot it is "unsupported",
+      and the step is `ok: false` (`chat-mcp-tools.ts:911`, `:917`). The
+      chat turn reports a failure for a tool that did its work.
+    - `structuredContent` always reaches a chat model
+      (`chat-mcp-tools.ts:913`). It reaches a Pi model only when the
+      result has no text and no image
+      (`pi-mcp-extension.ts:304-308`).
+
+    Section 5 of `changelog.md`: "The same work done or delivered two
+    times, or lost" (v0.1.150, v0.1.182). `e5843ea27` (v0.1.190) fixed the
+    lost blocks for one adapter only.
+  - Sub-point, the error path: on a tool error, the model gets the error
+    text and the `structuredContent` too. In the reference, the Pi
+    extension throws on `isError` with the joined text only, so a
+    structured error body never reaches the model
+    (`pi-mcp-extension.ts:762-769`). The chat driver keeps it
+    (`chat-mcp-tools.ts:913`). Judgment call: no section 5 row names a
+    lost error body. The nearest is "The same work done or delivered two
+    times, or lost": the bot loses the reason of the failure, and it can
+    try the same call again.
+  - Changes: P33 (the typed tool result enum), step 12.
+- **P1017 (plan, step 12, with P33). A `ToolRound { call, results }` type
+  in the request model.** The messages of a request hold whole rounds: an
+  assistant tool call together with its tool results. A resend that must
+  make the request smaller can drop only a whole round. No code can drop a
+  call and keep its results, or the reverse.
+  - **Problem in the reference:** a smaller resend could send a tool
+    result without its call. OpenAI and Groq refuse such a request, so the
+    turn failed. `05f3a389a` (v0.1.190) added a rule in the resend code:
+    "A tool result goes with the call it answers"
+    (`server/drivers/chat-size-limit.ts:128-132`, `:139-140`). Each new
+    step that changes the request must learn the same rule. Judgment call:
+    no section 5 row names this problem. The type makes the rule a
+    property of the data, not of one function.
+  - Changes: P33, step 12, and the resend of P16 of
+    [`chat-streaming.md`](chat-streaming.md).
+- **P1021 (plan, step 10, with P33). Mask every display text of a question
+  card.** Follows the reference: before a question card opens, the one
+  redaction function of the window boundary masks the question, the
+  header, each option label and each option description. The card keeps
+  its structure. The answer of the person goes to the model as typed
+  (`server/drivers/openai-chat-protocol.ts:218-230`,
+  `server/drivers/openai-chat.ts:767-768`, `:773`). The reference added
+  this in `80d569e28` (v0.1.190). Before, the API key could reach a
+  question card if the model wrote it there. A test puts a key in an
+  option label and checks that the key does not reach the event (test of
+  the reference: `server/drivers/openai-compat.test.ts:1556-1610`).
+  - Changes: P33, step 10.
+- **P1025 (plan, step 12, with P33). Our MCP client advertises MCP Apps.**
+  Follows the reference: the `initialize` request of our MCP client
+  advertises the MCP Apps extension. When the server answers with a
+  JSON-RPC error, the client sends `initialize` one more time without the
+  extension. A timeout or an abort does not cause a second try, so the
+  start budget is not used two times. The client does not offer a tool to
+  the model when the `_meta.ui.visibility` of the tool does not include
+  "model". The chat driver of the reference does this
+  (`server/drivers/chat-mcp-tools.ts:334-342`, `:354`). `e5843ea27`
+  (v0.1.190) added it to the Pi extension
+  (`server/drivers/pi-mcp-extension.ts:245-264`, `:727-729`,
+  `server/mcp-app-observer.ts:70-72`).
+  - Changes: P33, step 12, and the MCP client of
+    [`custom-mcp-servers.md`](custom-mcp-servers.md).
