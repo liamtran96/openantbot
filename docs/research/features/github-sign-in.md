@@ -882,10 +882,15 @@ The login is read from the line `    user:` (`gh-output.ts:115-126`). The token
 is read from the line `    oauth_token:` only when no gh is on the computer
 (`:129-139`, `sign-in.ts:462`).
 
-The Vault treats a file that it cannot read as empty, and logs "it will be
-replaced on the next save". The next `setGithubToken` then writes a file with
-only the new data (`vault-store.ts:224-232`, `:568-572`, verifier A4). A
-missing key file counts as unreadable too, and the write makes a new key.
+The Vault treats a file that it cannot read as empty, and logs "nothing is
+written over it until it is repaired". It reads the file again on the next
+call. A save while the file is unreadable throws an untyped `Error` and
+writes nothing, so `setGithubToken` refuses and the old file stays
+(`vault-store.ts:222-242`, `:263-267` at `fa1a92378`, commits `82cfc6526`
+and `62da583f1`). A missing key file counts as unreadable too
+(`vault-store.ts:228`). The paste of a token removes the own gh folder
+before it calls `setGithubToken` (`sign-in.ts:423-424`), so a refused write
+leaves no GitHub sign-in (changed after v0.1.187).
 
 ### 4.3 The environment of each gh process
 
