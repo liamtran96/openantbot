@@ -18,6 +18,11 @@ step 10. The widget tool and its card fit a new step after step 12.
   that commit. The earlier files [`question-cards.md`](question-cards.md) and
   [`approval-cards.md`](approval-cards.md) read `ad27f0716`, so some of their
   line numbers are different.
+- **Updated on 2026-12-01 to commit `54a74441f`** (the tag of the release
+  v0.1.190). Only the section "Changes up to `54a74441f` (v0.1.190)" is at
+  that commit. It covers the range `fa1a92378..54a74441f`. The commits from
+  `96ff84455` to `fa1a92378` are not read yet. One reader read the commit
+  of this feature, and the writer of this update checked it against the code.
 - **Method:** five subagents read five groups of files. The groups are the
   widget spec and server path, the widget tests and documents, the widget
   UI, the widget UI tests, and the proposals and answerers. Each subagent read its files
@@ -106,6 +111,70 @@ The main rules of the reference:
    (`server/index.ts:1047-1061`). A widget press does not use this check
    (section 3.6).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`, which ends at the tag
+of the release v0.1.190 (2026-12-01). Each line number in this section is at
+`54a74441f`. It gives the net change of the range.
+
+Batch 7 read this file at `96ff84455` (2026-11-25), which is older than the tag
+`238f2c67e`. The commits from `96ff84455` to `fa1a92378` are not read yet.
+They belong to the catch-up batch. So each citation outside this section
+stays at `96ff84455`, and its line can be different now.
+
+The range changes one cited file for this feature:
+
+1. **A Gmail draft card goes in the widget slot of the chat**
+   (`778262b8f`). `richRowKind` gives the row kind `widget` to a message
+   with `emailDraft` (`src/components/RichMessageRow.tsx:17`).
+   `RichMessageRow` draws `EmailDraftCard` before all other cards, and
+   passes `viewOnly` in a room (`:27-28`). A widget row still goes to
+   `WidgetMessage` with `viewOnly` in a room (`:39`).
+   - The route of the card is `POST /api/email-draft`. A paired client may
+     call it (`server/request-auth.ts:380-381`). The route answers 404 in
+     three cases (`server/email-draft-card.ts:311-312`, `:328-329`):
+     - the caller cannot see the conversation.
+     - the conversation is a room.
+     - the caller may not chat with the bot.
+
+     A widget press has no such check (section 3.6). This file read only these lines of the
+     card.
+   - `RichMessageRow.tsx` has no change from `96ff84455` to `fa1a92378`.
+     So these line numbers move only because of `778262b8f`: the file has
+     77 lines, not 74. The function is at `:24-42`, `MessageBoundary` at
+     `:26` and the room row at `:44-51`.
+   - Problems of section 5: none in the widget. The card is one more
+     place that decides who may act on a card. See P395 in
+     [`../../plan/chat-widgets-and-proposals.md`](../../plan/chat-widgets-and-proposals.md).
+
+These commits change a cited file, but not this feature:
+
+- `4fbe7f544` and `778262b8f` add two rows to `CLIENT_ALLOW` in
+  `server/request-auth.ts`: `GET /api/threads/<id>/goals` and
+  `POST /api/email-draft`. The lines after line 364 move by 1 or 2.
+- `8c0b3a33d` gives `activeGroupTurnForBot` a thread argument in
+  `server/routes/bot-messages.ts:96` and `:874`. The press path does not
+  change, and no line moves.
+- `28e03b2ac` moves the line of online computers to the volatile half of
+  the prompt in `server/system-prompt.ts`. `WIDGET_PROMPT` is not part of
+  this change.
+
+No other file that this research cites has a diff from `fa1a92378` to
+`54a74441f`. The check covered these files:
+
+- the widget files of `packages/phone-protocol/src/`,
+  `server/chat-widgets.ts`, `server/drivers/agents-widget-tools.ts`,
+  `server/drivers/agents-call-cards.ts` and `server/replies.ts`.
+- `src/components/widget/` and `src/lib/widget-text.ts`.
+- `server/profile-requests.ts`, `server/direct-apply.ts`,
+  `server/host/trust-answers.ts` and `server/host/acting-person.ts`.
+- `server/host/brief.ts`, `server/host/meetings-host.ts` and
+  `ProposalStatus.tsx`.
+- the tests and documents of section 2.
+
+`server/index.ts` and `src/state/store.tsx` have a diff in the range. This
+update did not read them for this feature.
+
 ## 2. Files read completely
 
 All paths are in the reference project.
@@ -166,7 +235,7 @@ Ranges: `server/index.ts` (15258) 460-470, 1740-1770, 7105-7200, 8148-8160,
 | `src/components/widget/widget-style.ts` | 84 |
 | `src/components/widget/widget-icons.ts` | 100 |
 | `src/lib/widget-text.ts` | 68 |
-| `src/components/RichMessageRow.tsx` | 74 |
+| `src/components/RichMessageRow.tsx` | 74 (77 at `54a74441f`) |
 
 Ranges: `src/state/store.tsx` (3260) 2, 110-160, 715-724, 860-880,
 1270-1303, 1864, 2060-2070, 2198-2204, 2328-2366, 3225-3260.
@@ -318,7 +387,8 @@ The main session read these lines again and confirmed each claim:
 code shows a widget in a room as the bot's own row
 (`server/chat-widgets.test.ts:96-105`). A press in a room gets 409
 `ROOM_VIEW_ONLY` (`bot-messages.ts:243`). The window draws the row as
-view-only (`src/components/RichMessageRow.tsx:41-48`). Two documents still
+view-only (`src/components/RichMessageRow.tsx:41-48`, `:44-51` at
+`54a74441f`). Two documents still
 say "refused in rooms" (`docs/verification/widget-prompts.md:3`,
 `scripts/gen-widget-prompts.ts:31`).
 
@@ -764,7 +834,7 @@ does not show an open proposal
   (`WidgetMessage.tsx:51-52`).
 - A bad stored tree draws the message text as a plain bubble
   (`WidgetMessage.tsx:46-50`). A render error falls back to the text
-  through `MessageBoundary` (`RichMessageRow.tsx:25`).
+  through `MessageBoundary` (`RichMessageRow.tsx:25`, `:26` at `54a74441f`).
 - An unknown node type draws only its children (`WidgetNodes.tsx:84-85`).
 - The window checks required fields only for a press with a tone. A plain
   button skips them (`WidgetMessage.tsx:136`).
@@ -852,7 +922,10 @@ route that checked them, never read back from the message text"
 ### 5.1 Which component draws what
 
 - `RichMessageRow` sends a widget row to `WidgetMessage`, with `viewOnly`
-  in a room (`src/components/RichMessageRow.tsx:22-36`).
+  in a room (`src/components/RichMessageRow.tsx:22-36`). (Changed in
+  v0.1.190: a Gmail draft card comes first in the same branch list, and
+  the function is at `:24-42`. See the section "Changes up to
+  `54a74441f`".)
 - `WidgetNodeView` maps each node type to a component
   (`WidgetNodes.tsx:33-87`). Fields go to `WidgetFieldView`. `Box`, `Row`,
   `Col` and `Form` go to `Layout`. `ListViewItem` goes to `WidgetListRow`.

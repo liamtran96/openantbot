@@ -10,6 +10,11 @@ clone at commit `e1cc6a290` (2026-11-28). Its latest release is v0.1.186.
 Six readers read the files of six groups. The lead checked the key findings
 against the code.
 
+**Updated on 2026-12-01 to commit `54a74441f`** (the tag of v0.1.190). This
+file is correct at `54a74441f` for the changes that the section "Changes up
+to `54a74441f` (v0.1.190)" names. That section gives its line numbers at
+`54a74441f`. The other parts stay at the commit that their section names.
+
 Borders with the files that are done. This file adds only what they do not
 have:
 
@@ -155,6 +160,81 @@ lines did not change before `238f2c67e`. At `fa1a92378` each cited line of
 `:294` is `:295`, and `:251-310` is `:251-311`. The cited lines of
 `Avatar.test.ts` from 134 on are nine lines lower.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`. The commit
+`54a74441f` (2026-12-01) is the tag of the release v0.1.190. Each line
+number in this section is at `54a74441f`. The section describes the net
+change of the range (`git diff fa1a92378 54a74441f`). The 93 commits from
+`e1cc6a290` to `238f2c67e` are still not read for this feature. They belong
+to the catch-up batch. The range `238f2c67e..fa1a92378` is in the section
+"Changes up to `fa1a92378`".
+
+The release note of v0.1.190 has one line for this feature:
+
+- "**Image endpoints refuse cloud metadata addresses,** and a malformed
+  theme SVG can't stall the server."
+
+The changes:
+
+1. **A custom image URL refuses more hosts.** A new check,
+   `refusedImageHost`, runs before the scheme check, for HTTP and HTTPS
+   (`shared/image-generation.ts:133-143`, called at `:156`). It refuses:
+   - the IPv4 hosts `0.x.x.x`, `169.254.x.x` (link-local, the cloud
+     metadata service) and `100.100.100.200` (a metadata address)
+     (`:136`).
+   - the IPv6 host `::`, the link-local range `fe80::/10`, and two
+     unique-local metadata addresses, `fd00:ec2::254` and `fdaa::3`
+     (`:127-128`, `:140`).
+   - an IPv6 address that carries a refused IPv4 address: the mapped form
+     `::ffff:a.b.c.d`, NAT64 `64:ff9b::/96` and 6to4 `2002::/16`
+     (`:118-125`, `:141-142`).
+
+   The parse is by hand, with no `node:net`, because the Settings page
+   imports the file (`:84-112`, `:132`). Other unique-local IPv6 hosts stay
+   usable over HTTP as a local router, for example Tailscale
+   (`:130-131`, `:160`, test `shared/image-generation.test.ts:11`). The
+   check reads only the text of the URL. A DNS name passes it (`:137-138`).
+
+   The same function runs at the save (`server/image-generation-config.ts:21-26`),
+   in Settings (`src/components/ImageGenerationSettings.tsx:323`) and at the
+   use (`server/image-generation.ts:153-160`). The check at the use is not
+   new. With the new hosts, a URL that a person saved before v0.1.190 and
+   that the check now refuses makes no request.
+
+   The comment at `shared/image-generation.ts:79-81` still says that
+   "Unique-local … addresses are refused on either scheme". The code
+   refuses only the two metadata addresses of that range.
+   - Commits `4ff2df269`, `7fcaa4546`. The first one refused all of
+     `fc00::/7`. The second one gave the range back, except the two
+     metadata addresses. The net change is the list above.
+   - Problems of section 5: fixes a case of "A secret or an access right in
+     the wrong place". Before, the check accepted an HTTPS URL to a
+     metadata address such as `[fd00:ec2::254]` or
+     `[::ffff:169.254.169.254]`, so a call sent the image key there.
+2. **The generator says what kind of key it needs.** When no provider is
+   ready, the card shows a second line: "Pictures need an image API key. AI
+   subscriptions such as Antigravity or Gemini can't make them here." and a
+   link "Get a Gemini API key" (`src/components/AvatarImageGenerator.tsx:29`,
+   `:46-53`, `src/locales/en.json:11042-11043`). The link goes to a fixed
+   address and opens in a new tab with `rel="noreferrer"`
+   (`AvatarImageGenerator.tsx:8`, `:49`). The line goes away when a
+   provider is ready.
+   - Commit `a1da4f24f`. Problems of section 5: none.
+3. **Line moves.**
+   - The theme guide names the face hooks at `shared/theme.ts:136`, not
+     `:220`. It still does not name `data-bot-state` (commit `2f8dffd9b`).
+   - `withoutKeyHints` is at `server/key-hint.ts:34-38`. A new key status
+     for Cartesia went in at `:22` (commit `2bfb07681`). The file has 38
+     lines.
+   - `shared/image-generation.ts` has 167 lines.
+     `src/components/AvatarImageGenerator.tsx` has 80 lines.
+
+The other commits of the range do not change this feature.
+`src/lib/bot-creation-draft.ts` changed one line for routines (`:96-97`,
+`4184d865e`), and its avatar lines did not move.
+`src/components/bot-settings/IdentitySection.tsx` has no net change.
+
 ## 2. Files read completely
 
 All paths are in the reference project. No reader opened a file in its
@@ -179,14 +259,14 @@ AI picture providers and keys:
 |---|---|
 | `server/image-generation.ts` | 385 |
 | `server/image-generation-config.ts` | 74 |
-| `shared/image-generation.ts` | 105 |
+| `shared/image-generation.ts` | 105 (167 at `54a74441f`) |
 | `server/routes/image-tools.ts` | 191 |
 | `src/components/ImageGenerationSettings.tsx` | 399 |
 | `docs/image-generation.md` | 112 |
 | `docs/verification/avatar-providers.md` | 73 |
 | `scripts/verify-avatar-providers.ts` | 49 |
 | `src/testing/avatar-providers.tsx` | 22 |
-| `server/key-hint.ts` | 37 |
+| `server/key-hint.ts` | 37 (38 at `54a74441f`) |
 
 Window, display:
 
@@ -205,7 +285,7 @@ Window, editing:
 | File | Lines |
 |---|---|
 | `src/components/avatar-editing.tsx` | 210 |
-| `src/components/AvatarImageGenerator.tsx` | 70 |
+| `src/components/AvatarImageGenerator.tsx` | 70 (80 at `54a74441f`) |
 | `src/components/bot-panel/AvatarEditorCard.tsx` | 306 |
 | `src/components/BotProfileAvatarCard.tsx` | 240 |
 | `src/components/BotProfileAvatarCard.test.ts` | 135 |
@@ -573,7 +653,10 @@ crop. A preset with no picture after one with a picture sets
 The page (`src/components/ImageGenerationSettings.tsx`) is the only place
 that sets the provider. The avatar card shows "Uses {provider}, as set in
 Image generation." or "No image provider is set up yet.", and a link
-"Open image settings" (`src/components/AvatarImageGenerator.tsx:22-42`).
+"Open image settings" (`src/components/AvatarImageGenerator.tsx:22-45` at
+`54a74441f`). Since v0.1.190, with no ready provider, a second line says
+that a picture needs an image API key and not a subscription, with a link
+"Get a Gemini API key" (`:46-53` at `54a74441f`) (changed in v0.1.190).
 The page and its intro text: "Bots use this when you ask for an image in a
 chat, and bot avatars use it too" (`src/locales/en.json:10828`).
 
@@ -592,8 +675,14 @@ chat, and bot avatars use it too" (`src/locales/en.json:10828`).
    when the base URL is not set yet: "Add the base URL first, so the key is
    only sent to your endpoint." (`en.json:10855`).
 5. A custom URL must be HTTPS, or HTTP to a local or private host, with no
-   user name, password, query or fragment. `0.x` and `169.254.x` are always
-   refused (`shared/image-generation.ts:88-105`).
+   user name, password, query or fragment (`shared/image-generation.ts:150-167`
+   at `54a74441f`). Since v0.1.190 the check refuses on each scheme
+   `0.x`, `169.254.x`, `100.100.100.200`, `::`, `fe80::/10`,
+   `fd00:ec2::254`, `fdaa::3`, and an IPv6 address that carries one of
+   these IPv4 hosts (`:127-143` at `54a74441f`). Before, only `0.x` and
+   `169.254.x` in IPv4 form were refused. The check reads the URL text
+   only, so a DNS name passes it (changed in v0.1.190, see the section
+   "Changes up to `54a74441f`").
 6. A model field that holds a key is refused at save: "This is an API key,
    not a model ID: paste the key in the key field instead"
    (`server/image-generation-config.ts:51-74`). The read side also treats a
@@ -794,7 +883,7 @@ The xAI and OpenRouter image keys are not here. They are `xai.key` and
    which has booleans and no key (`server/index.ts:11556`, `:11588`;
    `server/avatar-image.ts:21-41`). `savedKeys` has `last4` for a key of 12
    or more characters, for an admin only. A client session gets the status
-   without any `last4` (`server/key-hint.ts:4-15`, `:33-37`;
+   without any `last4` (`server/key-hint.ts:4-15`, `:34-38` at `54a74441f`;
    `server/index.ts:11643-11655`). `customUrl` goes to each session, also a
    client one (`server/avatar-image.ts:33`).
 5. A bot never gets a key. The bot tool can only name a provider, and only
@@ -857,20 +946,25 @@ One long card in the Identity section (`IdentitySection.tsx:44`):
 
 - "Generate with AI".
 - "Uses {provider}, as set in Image generation." or "No image provider is
-  set up yet.", with "Open image settings" (`:34-42`). The provider is the
-  base when it is set up, else the backup (`:26-27`). The provider names
-  are English text in the code, not in the locale files (`:8`).
+  set up yet.", with "Open image settings" (`:36-45` at `54a74441f`). The
+  provider is the base when it is set up, else the backup (`:27-29` at
+  `54a74441f`). The provider names are English text in the code, not in
+  the locale files (`:9` at `54a74441f`).
+- With no ready provider (new in v0.1.190): "Pictures need an image API
+  key. AI subscriptions such as Antigravity or Gemini can't make them
+  here." and the link "Get a Gemini API key" (`:46-53` at `54a74441f`).
 - A text box "Avatar generation direction", placeholder "Optional direction,
   e.g. “a calm navigator inspired by {name}”", at most 400 characters, with a
-  counter `n/400` (`:45-55`). Off while busy or when no provider is ready.
-- "Generate avatar", or a spinner and "Generating…" (`:56-66`). An empty
-  direction is allowed.
+  counter `n/400` (`:55-65` at `54a74441f`). Off while busy or when no
+  provider is ready.
+- "Generate avatar", or a spinner and "Generating…" (`:66-76` at
+  `54a74441f`). An empty direction is allowed.
 
 ### 5.4 States
 
 | State | What the person sees |
 |---|---|
-| No provider | "No image provider is set up yet." The text box and the button are off |
+| No provider | "No image provider is set up yet." The text box and the button are off. Since v0.1.190 also the line about an image API key and the link "Get a Gemini API key" |
 | Uploading | A spinner in the upload button. The generator is off |
 | Generating | A spinner and "Generating…". Busy also blocks a second upload or generate in this window |
 | Error | The message under the card, with `role="alert"`. The server's text shows as it is, for example "avatar changed while generation was in progress" |
@@ -1003,7 +1097,10 @@ step in `docs/plan/README.md`.
   and its backups, and the xAI and OpenRouter keys are shared with the
   engines on purpose. The avatar routes are admin-only, so a client session
   cannot spend a key (`server/request-auth.ts:540-547`). `customUrl` goes to
-  client sessions.
+  client sessions. Since v0.1.190 a custom URL to a cloud metadata address
+  is refused, also over HTTPS, but only by the text of the URL
+  (`shared/image-generation.ts:133-143` at `54a74441f`) (changed in
+  v0.1.190).
 - **A file written over after a failed read.** No for the picture file: a
   new file each time, `wx` and a hard link, and a failed provider call
   writes nothing. Near it for the bot record, but the read does not fail.
@@ -1039,7 +1136,7 @@ step in `docs/plan/README.md`.
   was seen at one line only), and if it also writes them to `config.json`.
 - If a diagnostics bundle includes the image keys.
 - If the redaction patterns match each image key form: the save check uses
-  `^(sk-|sk_|xai-|gsk_|AIza)` (`shared/image-generation.ts:81`), and only
+  `^(sk-|sk_|xai-|gsk_|AIza)` (`shared/image-generation.ts:82` at `54a74441f`), and only
   `sk-`, `xai-` and `AIza` were seen in `shared/redact.ts`.
 - The file and the behaviour of the daily image cap at a restart
   (`server/image-daily-cap.ts` not read). Avatars are not in it.
@@ -1054,3 +1151,14 @@ step in `docs/plan/README.md`.
   picture, which `attachmentInUse` does not name.
 - Which commit removed the per-avatar provider fields from the card
   (`ad3df1a13` is a guess from `git log`).
+
+Not verified in the update to `54a74441f`:
+
+- If a DNS name of the custom URL that resolves to a metadata address
+  reaches it. The check reads the URL text only
+  (`shared/image-generation.ts:137-138`). The fetch was not traced to the
+  socket.
+- If the window shows the new key line for a person whose config has a key
+  that the check now refuses as a URL. `customImageUrl` gives `""` for such
+  a URL (`server/image-generation.ts:153-160`). How `ready` then reads was
+  not traced.

@@ -17,9 +17,12 @@ the reference project.
   P669 and P551.
 - **State:** all open. Decide P689 and P690 first: they are new decisions,
   and each one changes what a later step may build.
+- **Updated on 2026-12-01 to reference commit `54a74441f`** (v0.1.190).
+  New proposals: P1124 and P1125, at the end of this file. P690 has a new
+  fact. The lines of `shared/theme.ts` in P689 are at `54a74441f`.
 - **The main finding:** a theme that a bot writes can restyle any element of
   the window, also the approval and question cards, and the change needs no
-  approval (`shared/theme.ts:191-202`, `:231-232`,
+  approval (`shared/theme.ts:107-118`, `:147-148` at `54a74441f`,
   `server/themes/tool.ts:77`). The UI mode of the reference changed three
   times, and one change deleted eight settings of the person
   (`src/lib/new-look.ts:17-18`, `:53`).
@@ -32,9 +35,9 @@ Decide P689 and P690 first.
 
 - Kind: a decision. Better than the reference.
 - **Problem in the reference:** a theme may restyle any element. The checks
-  block only loads (`shared/theme.ts:191-202`). The theme guide gives
-  `[data-look="approval-card"]` and `[data-look="ask-card"]` as stable hooks
-  (`shared/theme.ts:231-232`). The theme change needs no approval, because
+  block only loads (`shared/theme.ts:107-118` at `54a74441f`). The theme
+  guide gives `[data-look="approval-card"]` and `[data-look="ask-card"]` as
+  stable hooks (`shared/theme.ts:147-148` at `54a74441f`). The theme change needs no approval, because
   its tier is "safe" (`server/themes/tool.ts:77`,
   `server/app-settings/host.ts:144-150`). So a bot that a prompt injection
   controls can hide the Deny button of an approval card, or relabel it with
@@ -84,6 +87,17 @@ Decide P689 and P690 first.
   `server/app-settings/registry-window.ts:10-14`; `DESIGN.md:378-394`.
 - Why: each reversal of the reference left dead code (`SIMPLE_ONLY` in 8
   files) and lost data.
+- **New fact at `54a74441f` (v0.1.190, commit `04eeb54b6`).** The refusal
+  of `registry-window.ts:10-14` is gone. In Simple mode a bot can now change
+  a setting that only Advanced mode shows. The server saves it, and its card
+  adds "(shows in Advanced mode)"
+  (`server/app-settings/registry-window.ts:10-12`, `:24-27`, `:30-33`).
+  "Threads in the sidebar" now applies in Simple mode, when the person
+  turned it on (`src/lib/thread-preferences.ts:27-35`,
+  `src/lib/window-prefs.ts:48`). So the reference moved towards option (b):
+  a setting stays stored when the mode does not show it. The setting is
+  still one value for each browser, and the mode still gates the UI in many
+  files.
 
 ### P691. One change of the look is one transaction (step 8)
 
@@ -294,7 +308,7 @@ Decide P689 and P690 first.
 | Problem | In this feature | Proposal |
 |---|---|---|
 | A feature added, then removed or reversed | Yes. The UI mode (v0.1.94, v0.1.151, v0.1.152) lost eight settings (`src/lib/new-look.ts:17-18`, `:53`). The Today page (v0.1.120 to v0.1.123) left the route `/api/today` (`server/index.ts:12035`). The quote chip lasted one release (v0.1.111 to v0.1.112) | P690 |
-| A secret or an access right in the wrong place | Yes, found by reading the code. Theme CSS can hide or relabel approval cards (`shared/theme.ts:191-202`, `:232`). Remote loads are blocked in two places. CSS may still request theme files of this server from attribute selectors, and nobody checked if a bot can see those requests | P689 |
+| A secret or an access right in the wrong place | Yes, found by reading the code. Theme CSS can hide or relabel approval cards (`shared/theme.ts:107-118`, `:148` at `54a74441f`). Remote loads are blocked in two places. CSS may still request theme files of this server from attribute selectors, and nobody checked if a bot can see those requests | P689 |
 | A file written over after a failed read | Yes. `history.json`, `theme.json`, `profiles.json`, `account-places.json`, the banner record, `environments.json` | P664 |
 | State lost at a restart or a crash | Yes. The three writes of a look change (`store.ts:178-184`). The card Undo (`host.ts:88`). The window preferences on the server (`server/routes/app-settings.ts:29`). The blank New thread chat (`new-chat.ts:5`). The start place after one failed open (`start-place.mjs:25-26`). The remembered panel is global, not for each bot | P691, P291, P296, P699, P700 |
 | The updater loops, sticks or breaks the window | No. The blank window of v0.1.137 came from a removed preload function, not from a skin or a theme (`03065106b`) | none |
@@ -345,3 +359,78 @@ session gives the P-numbers.
 | Problem | In this update | Proposal |
 |---|---|---|
 | One slow or stuck part blocks all the others | Yes. The old SVG check could stall the server on 186 bytes (`server/themes/store.ts:51`, fixed in `d5b7dcf74`) | P933 |
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research of this update is the section "Changes up to `54a74441f`
+(v0.1.190)" of
+[`look-and-design.md`](../research/features/look-and-design.md). The
+labels P1124 and P1125 are temporary. The main session gives the P-numbers.
+Line numbers are at `54a74441f`.
+
+### P1124. One definition of the theme file for the server and the window (the theme step)
+
+- Kind: a choice. Better than the reference. A judgment call: no release
+  problem of section 5 of [`changelog.md`](../research/changelog.md)
+  names it.
+- Step: the theme step after step 8 and the `app_settings` tool
+  ([`README.md`](README.md), with P692, P694 and P695).
+- What the reference does now (`2f8dffd9b`, in v0.1.190):
+  - The server checks a theme with a zod schema
+    (`shared/theme.ts:58-73`).
+  - The window checks the cached theme and the theme of the server with a
+    second validator. It repeats the schema by hand, so that the first load
+    of the window has no zod (`shared/theme-tokens.ts:1-2`, `:213-262`,
+    `src/lib/theme/runtime.ts:118`, `:131`).
+  - One test compares the two on 2 valid and 12 invalid inputs
+    (`shared/theme.test.ts:82-110`).
+- **Problem in the reference:** two validators must agree on each field.
+  When they drift, the window refuses a theme that the server accepted.
+  Then it takes the theme off and clears its cache, with no message
+  (`src/lib/theme/runtime.ts:131-132`). The test sees only its 14 inputs.
+  The drift did not happen yet.
+- Options:
+  - (a) One Rust type of the theme file in `bot-protocol`, with
+    `#[serde(deny_unknown_fields)]` and one `validate` function. The window
+    gets a generated TypeScript type. It asks the core to check a theme, or
+    it trusts a theme that the core checked (recommended).
+  - (b) Follow the reference: two validators and a parity test.
+- Why (a): one definition cannot drift. Our Tauri window loads its files
+  from the disk. So the size of its first load matters less than for a web
+  page.
+- Crates: `bot-protocol` (the type), `bot-core` (the check),
+  `bot-desktop` (the window).
+
+### P1125. A shared clock that stops while the window is hidden (a window step after step 1)
+
+- Kind: a choice. Follows the reference.
+- Step: the first window step that shows a relative time or polls the core
+  (for example the sidebar times of step 11, or step 7).
+- What the reference does now (`2f8dffd9b`, `16e795aa4`, in v0.1.190):
+  - `useSharedClock(intervalMs, enabled)` keeps one timer and one
+    `visibilitychange` listener for each interval, for all components. It
+    does not tick while the page is hidden, ticks at once when the page
+    shows again, and stops when the last user goes
+    (`src/lib/shared-clock.ts:20-56`).
+  - The relative times of the sidebar, the status line, the Inbox and the
+    update row use it. Before, some of these had their own timer that ran
+    while the window was hidden.
+  - A notice that waits for other dialogs to close watches the page with
+    one shared `MutationObserver`, not a poll of 1 second
+    (`src/components/notice-dialogs.ts:15-18`, `:27-64`).
+- Problem that the reference fixed: the release note of v0.1.190 says
+  "timers pause while the window is hidden". This is the release problem
+  "Memory and the number of processes" of section 5 of
+  [`changelog.md`](../research/changelog.md).
+- What we do: one clock hook in `crates/bot-desktop/ui` from the first
+  component that needs a timer, with the same rules. A component does not
+  make its own `setInterval`.
+- Crate: `bot-desktop` (`ui/src/`).
+
+## The problems of `changelog.md` section 5 in the update to `54a74441f`
+
+| Problem | In this update | Proposal |
+|---|---|---|
+| Memory and the number of processes | The reference fixed it in the window: timers pause while the window is hidden (`src/lib/shared-clock.ts:20-56`) | P1125 |
+| A feature added, then removed or reversed | The Simple mode refusal of a bot layout change is gone (`server/app-settings/registry-window.ts:10-12`) | P690 (new fact) |
+| None (a judgment call) | Two validators of one theme file (`shared/theme.ts:58-73`, `shared/theme-tokens.ts:213-262`) | P1124 |

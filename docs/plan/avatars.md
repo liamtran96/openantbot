@@ -16,6 +16,9 @@ the reference project.
 - **State:** all open. Decide P710 first: it gives the step. Decide P720
   with P301, P302 and P304 of [`bot-attachments.md`](bot-attachments.md),
   because an avatar is a file of the same store.
+- **Updated on 2026-12-01 to reference commit `54a74441f`** (v0.1.190).
+  New proposals: P1126 and P1127, at the end of this file. P721 and P928
+  have line changes.
 - **The main finding:** the AI-avatar route is correct for a late result: a
   picture that comes back after the avatar changed writes no file and does
   not win (`server/routes/bot-settings.ts:81-82`, `:90-92`). But two
@@ -423,7 +426,8 @@ Decide P710 first.
   - The window gets booleans. An admin also gets `last4` of a key of 12 or
     more characters. A client session gets no `last4`
     (`server/avatar-image.ts:21-41`; `server/key-hint.ts:4-15`, `:33-37`;
-    `server/index.ts:11643-11655`).
+    `server/index.ts:11643-11655`). At `54a74441f`, `withoutKeyHints` is at
+    `server/key-hint.ts:34-38` (a key status for Cartesia went in at `:22`).
   - A bot can only name the base or the backup provider. It never sees a
     key (`server/routes/image-tools.ts:97-104`).
   - An error names only the provider, the HTTP status and the model. The
@@ -562,7 +566,9 @@ main session gives the P-numbers.
   - Only the picture face has the attribute. The gradient mascot has none
     (`Avatar.tsx:187-190`), and an object mascot has `data-object-state`
     (`src/components/ObjectAvatar.tsx:101`).
-  - The theme guide does not name it (`shared/theme.ts:220`).
+  - The theme guide does not name it (`shared/theme.ts:220`). At
+    `54a74441f` the face hooks of the guide are at `shared/theme.ts:136`,
+    and they still do not name `data-bot-state`.
 - **Problem in the reference (for option b):** a theme that marks
   `[data-bot-state="working"]` shows an idle bot as working when its name
   has "code" (`src/lib/mascot.ts:174-176`). On a thread chip the value is
@@ -594,3 +600,75 @@ main session gives the P-numbers.
 
 - Judgment calls, with no release problem: P928 (option b). The author can
   keep the reference.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research of this update is the section "Changes up to `54a74441f`
+(v0.1.190)" of [`avatars.md`](../research/features/avatars.md). The labels
+P1126 and P1127 are temporary. The main session gives the P-numbers. Line
+numbers are at `54a74441f`.
+
+### P1126. The custom image endpoint refuses a metadata address after the name lookup too (the step of P710, and part 59)
+
+- Kind: a choice. Option (a) follows the reference. Option (b) is better
+  than the reference.
+- Step: the avatar step of P710, where the provider client of P720 comes.
+  The same client serves the image tools of part 59.
+- What the reference does now (`4ff2df269`, `7fcaa4546`, in v0.1.190):
+  - `refusedImageHost` refuses, on HTTP and HTTPS, `0.x.x.x`,
+    `169.254.x.x`, `100.100.100.200`, `::`, `fe80::/10`, `fd00:ec2::254`
+    and `fdaa::3`. It also refuses an IPv6 address that carries one of the
+    IPv4 hosts: `::ffff:a.b.c.d`, `64:ff9b::/96` and `2002::/16`
+    (`shared/image-generation.ts:118-143`).
+  - Other unique-local IPv6 hosts stay usable over HTTP, for a router on
+    Tailscale or a home network (`:130-131`, `:160`).
+  - The check runs at the save, in Settings and before each call
+    (`server/image-generation-config.ts:21-26`,
+    `src/components/ImageGenerationSettings.tsx:323`,
+    `server/image-generation.ts:153-160`).
+- **Problem in the reference:** the check reads only the text of the URL.
+  A host name that is not an IP address passes, also when it resolves to
+  `169.254.169.254` or `fd00:ec2::254` (`shared/image-generation.ts:137-138`).
+  The name `metadata.google.internal` is not on the list. The server then
+  sends the image key of the person to that host. Before v0.1.190 the
+  check accepted an HTTPS URL to `[fd00:ec2::254]` or to
+  `[::ffff:169.254.169.254]`, so a call sent the key there. The comment at `:79-81` still says that all
+  unique-local addresses are refused, which the code no longer does. The
+  release problem: "A secret or an access right in the wrong place" of
+  section 5 of [`changelog.md`](../research/changelog.md). The fix is in
+  v0.1.190: "Image endpoints refuse cloud metadata addresses".
+- Options:
+  - (a) Follow the reference: a check of the URL text with the same list,
+    at the save and before each call.
+  - (b) Do (a), and also check each address that the name lookup gives,
+    before the connection. Our `reqwest` client gets a resolver that
+    refuses the same list (recommended).
+- Why (b): a DNS name is the easy way past a text check. A check of the
+  resolved address covers the name and the literal address with one rule.
+- Crates: `bot-core` (the rule, as a pure function with tests),
+  `bot-desktop` or the provider module of P720 (the resolver of the
+  `reqwest` client).
+
+### P1127. The generator says that a picture needs an image API key (the step of P710)
+
+- Kind: a choice. Follows the reference.
+- Step: the avatar step of P710 (the editor in `bot-desktop`).
+- What the reference does now (`a1da4f24f`, in v0.1.190): when no provider
+  is ready, the generator shows "Pictures need an image API key. AI
+  subscriptions such as Antigravity or Gemini can't make them here." and a
+  link "Get a Gemini API key" to a fixed address. The link opens in a new
+  tab with `rel="noreferrer"`. The line goes away when a provider is ready
+  (`src/components/AvatarImageGenerator.tsx:8`, `:29`, `:46-53`,
+  `src/locales/en.json:11042-11043`).
+- Why: a person with an AI subscription expects it to make pictures, and
+  it cannot. The text says so before the person tries. No release problem
+  of section 5 names this.
+- Note: our window opens an outside link through the shell of D10. The
+  link is a fixed address, not text from a bot.
+- Crate: `bot-desktop` (`ui/src/features/bots/`).
+
+## The problems of the reference in the update to `54a74441f`
+
+- A secret or an access right in the wrong place: P1126 (the image key can
+  reach a metadata address through a DNS name).
+- Follows the reference: P1127.
