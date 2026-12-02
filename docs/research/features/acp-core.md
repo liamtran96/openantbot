@@ -4,7 +4,9 @@ Read on 2026-11-24 for step 9 of [`../../plan/README.md`](../../plan/README.md)
 (crate `bot-engine`, module `acp`: a generic core, a fake ACP CLI for tests,
 then one adapter). The reference project was at commit `ed8cb7278`. The
 section "Changes up to `fa1a92378` (after v0.1.187)" reads the commits
-from `238f2c67e` (v0.1.187) to `fa1a92378`, with lines at `fa1a92378`. All paths
+from `238f2c67e` (v0.1.187) to `fa1a92378`, with lines at `fa1a92378`. The
+section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
+`fa1a92378` to `54a74441f`, with lines at `54a74441f`. All paths
 are in the reference project unless a line says "ours". Nobody opened its
 `enterprise/` directory. Process start and stop (the kill of a process tree,
 SIGTERM) is in the feature engine-process-lifecycle. This file records only
@@ -103,7 +105,8 @@ Terms used in this file:
    other threads fail (`core.ts:438-447`).
 7. The fake CLI is 1954 lines with about 60 modes and about 100 env knobs.
    It keeps its waiting prompt and its open permission in global slots, not
-   one for each session (`fake-acp-cli.ts:573-589`).
+   one for each session (`fake-acp-cli.ts:573-589`; `:586-603` at
+   `54a74441f`, with one more global flag, changed in v0.1.190).
 
 ## Changes up to `fa1a92378` (after v0.1.187)
 
@@ -146,7 +149,7 @@ with `ok: true`, and nothing was done. Now `endTurn` fails it:
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
 | A turn whose reply ends on tool-call markup, with no tool run in the turn, fails with `stopReason: "tool_call_fragment"`. The reply text still shows | `7d44583f8` | after v0.1.187 | `server/drivers/acp/turn-state.ts:139-148`, `:158-159`, `:166`; tests `server/drivers/acp/turn-state.test.ts:118-133`, `:146-161` | 3.8, 6 |
-| A new notice: "{provider}'s reply ended on a tool call it never ran, so the turn was not completed." Only `en.json` and `pt-br.json` have the key. The other locales (for example `de.json`, `fr.json`, `ja.json`) do not | `7d44583f8` | after v0.1.187 | `server/chat-notices.ts:94`; `src/locales/en.json:10317`; `src/locales/pt-br.json:10240` | 3.8, 5 |
+| A new notice: "{provider}'s reply ended on a tool call it never ran, so the turn was not completed." Only `en.json` and `pt-br.json` have the key. The other locales (for example `de.json`, `fr.json`, `ja.json`) do not. At `54a74441f`, `th.json` and `zh-tw.json` have the key too, at `en.json:10441` and `pt-br.json:10362` (changed in v0.1.190) | `7d44583f8` | after v0.1.187 | `server/chat-notices.ts:94`; `src/locales/en.json:10317`; `src/locales/pt-br.json:10240` | 3.8, 5 |
 | The tags are compared with their case, and an open `<parameter` counts only while it has no `>`. So "It returns a Promise<Parameter>" and "Wrap it in a <Parameter> element" stay replies. In `7d44583f8` the three tags were compared without case on the last 64 characters, and the pattern for `<parameter` was without case and also matched a closed `<parameter ...>` | `712b7a455` | after v0.1.187 | `turn-state.ts:141-147`; test `turn-state.test.ts:140-144` | 3.8, 6 |
 | The test helper `turnWith` sets `runningTools` and `endedToolIds`. New tests: one block of four tails that fail, and five blocks of replies that stay a success (plain JSON, three type names or closed tags, an announcement, a running or an ended tool, an open fence) | `7d44583f8`, `712b7a455` | after v0.1.187 | `turn-state.test.ts:10`, `:15-16`, `:118-162` | 6 |
 
@@ -177,6 +180,212 @@ its caches (`opencode-go.ts:56-63`), so section 8 point 14 stays.
   code of `:139-148` in Node gave `false`).
 - The check reads the raw text. The text that the chat gets has leaked
   harness messages removed first (`core.ts:1005-1012`).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the commits from `fa1a92378` to `54a74441f`. The commit
+`54a74441f` is the tag v0.1.190, of 2026-12-01. The dates of the items are
+commit dates. Before, this file was read at `ed8cb7278`, and the section above read `238f2c67e..fa1a92378`. The
+commits from `ed8cb7278` to `238f2c67e` (v0.1.187) are not read yet for
+this file. They belong to the catch-up batch. Lines are at `54a74441f`.
+
+v0.1.190 is the first release after v0.1.187. The reference has no tag
+v0.1.188 or v0.1.189. So each commit of the section above, and each commit
+of this section, is first in v0.1.190 (`git tag --contains`). The mark
+"(changed in v0.1.190)" shows a statement that this section changed in
+place.
+
+The problem numbers are the rows of `changelog.md` section 5, counted from
+1 in the order of its table: #1 a turn or a wait that does not end, #2 the
+same work two times or lost, #3 process control on Windows, #4 sign-in and
+engine CLIs that change, #5 a secret or an access right in the wrong place,
+#6 a feature added, then removed or reversed, #7 busy and races, #8 state
+lost at a restart, #9 the approval model changed, #10 tests that fail by
+chance, #11 the size of the tool list, #12 memory and the number of
+processes, #13 usage and cost numbers, #14 a file written over after a
+failed read, #15 the person's own engine config, #16 one stuck part blocks
+the others, #17 the updater.
+
+1. **The permission card reads the earlier updates of the call.**
+   Commits `6e082e4cb` and `a52947e7b` (written on 2026-11-25, committed on
+   2026-11-28). This item records the net result of the two commits.
+   - The vendor fact, from the code comment: in ACP,
+     `session/request_permission` carries a `ToolCallUpdate`, and each
+     field except `toolCallId` is optional. Mistral Vibe 3.1.2 sends only
+     the id. Kimi Code 2.4.1 drops `kind` and `rawInput`
+     (`server/drivers/acp/tool-call-details.ts:1-4`).
+   - A new class `ToolCallDetails` keeps the fields `title`, `kind`,
+     `rawInput`, `locations` and `content` of each call, by its
+     `toolCallId` (`tool-call-details.ts:5`, `:11-32`). A `tool_call`
+     starts the call again. In a `tool_call_update`, a field that is
+     missing or `null` keeps its earlier value (`:14-23`). The record keeps
+     at most 256 calls and drops the oldest (`:6`, `:22`). `merged` puts
+     the fields of the request that are not `null` over the record
+     (`:25-31`).
+   - Each turn has its own record (`core.ts:1023`,
+     `turn-state.ts:50-51`). The `tool_call` case records the update
+     (`core.ts:753`), and the `tool_call_update` case too (`:771`). A new
+     turn starts with an empty record.
+   - Only the text of the card reads the merged record: the summary and
+     its `Reason:` line (`core.ts:592`, `:603-604`). A question keeps its
+     own text (`:592`).
+   - Each input of a decision reads the request alone: the answer with no
+     card (`:587`), the session key (`:593`), the tool name (`:600-601`),
+     the shell flag (`:602`), the command grant and
+     `requiresExplicitApproval` (`:677-680`). So a request with only an id
+     shows the tool `tool`, with the earlier command as its summary (test
+     `acp.test.ts:1698-1703`).
+   - The tool name does not read the record, because the tool name drives
+     the automatic verdict, the saved grants and the decision log (commit
+     text of `a52947e7b`, and test `acp.test.ts:1725-1738`).
+   - The fake CLI has a new knob `FAKE_ACP_PERMISSION_PRIOR_UPDATES`
+     (`fake-acp-cli.ts:46-47`). It sends updates before the first
+     permission request of the process only. A new global flag
+     `permissionPriorSent` holds that state (`:587`, `:1900-1902`).
+   - Tests: `acp.test.ts:1678-1762` and
+     `tool-call-details.test.ts:4-27`. A turn after the first one does not
+     know the calls of the turn before (`acp.test.ts:1754-1762`).
+   - Sections it changes: 3.9 item 5, 3.16 item 10, 4.2, 6.2, 8 point 6.
+   - Problems: it fixes a case of #4 (an engine that sends only the id gave
+     a card with no command). The take-back in two hours is a case of #6.
+     It supports the row of #9 in section 7 of `changelog.md`: the
+     reference had to say by hand which fields feed a decision.
+   - DeepSeek merges in another way. Its adapter puts its own record into
+     the request before the core reads it, and sets `kind: "execute"` for a
+     command (`deepseek.ts:388-399`). So for DeepSeek, the earlier fields do
+     feed the decision. Its record is kept for each process and loses a
+     call when the call ends (`deepseek.ts:380-387`).
+   - An open risk, from the code (not run, and older than this range): a
+     request with only an id has no `rawInput`. `acpAnswersAlone` then
+     gets `undefined`, finds no command and gives `true`
+     (`permission-command.ts:58-61`, `:69-74`). On the path that answers
+     with no card (`core.ts:587`), the never-list does not see the command
+     that only the earlier `tool_call` named. That path is
+     `allowsAlone` (only Antigravity, for a file edit in the folder of the
+     turn at the level Edits, `antigravity.ts:283-284`) or an old
+     `fullAuto` instance with no approval level.
+   - A second gap, from the code (not run): with no input,
+     `acpSessionOperationKey` gives `null` (`permission-command.ts:130-134`).
+     The card still offers "for this session" (`core.ts:684`). When the
+     engine offers no `allow_always`, the core then keeps no grant
+     (`:636-640`), and the person is not told.
+2. **The app's own screenshots stay out of the reply.** Commits
+   `7c2ed6857` and `02451863a` (2026-11-30). The second commit came 30
+   minutes after the first and made it narrower.
+   - Before, each image in the result of an MCP tool became
+     `item.completed assistant_image` with `fromTool: true`, and the host
+     put it on the reply of the turn.
+   - One rule in `server/mcp-tool-images.ts` serves Claude, Codex and ACP.
+     The own servers are `computer`, `browser` and `agents` (`:41`).
+     `ownScreenMounts` keeps the servers of this set that the app mounted
+     for this turn (`:44-46`). `isOwnScreenTool` is true for an own server
+     other than `agents`, or for `agents` with the tool `shared_computer`
+     (`:53-55`). `isOwnScreenToolName` reads a name of the form
+     `mcp__<server>__<tool>` (`:58-61`).
+   - In the ACP core, `AcpTurn` gets `ownScreen` (the own servers of this
+     turn) and `ownScreenToolIds` (`turn-state.ts:46-49`, filled at
+     `core.ts:1023` from the list of `:892`). The core marks a call by its
+     title when it starts: `trackRunningTool` for a call with an id
+     (`turn-state.ts:98`), and the `tool_call` case under the item id
+     (`core.ts:767`). At the end, `acpToolEndEvents` gives no image when
+     the id has the mark or the title of the end update matches
+     (`tool-items.ts:26`). The mark then leaves the set.
+   - The bot still gets the image in its tool result. Only the copy in the
+     chat goes. A server named `computer` that the app did not mount, for
+     example from the config of the engine, keeps its images (test
+     `tool-items.test.ts:9-12`).
+   - A limit, from the code: ACP does not define the form of a title. The
+     rule works only for an engine that names an MCP call
+     `mcp__<server>__<tool>`. The only ACP test is a unit test of
+     `acpToolEndEvents` (`tool-items.test.ts:8-20`). No test runs the rule
+     through the core or the fake CLI.
+   - Sections it changes: 3.8 item 4 (the rows `tool_call` and
+     `tool_call_update`), 4.2.
+   - Problems: #5 (a picture of the person's desktop or browser went into
+     the chat reply). The narrower rule after 30 minutes is a small case of
+     #6.
+3. **Antigravity starts a new process when its MCP set changes.** Commit
+   `be32e53f6` (2026-11-29). Antigravity now sets
+   `restartOnMcpChange: true` (`server/drivers/antigravity.ts:202-204`).
+   - The vendor fact, from the comment: `session/resume` in a live process
+     keeps the MCP servers that it opened first. So an old bearer of the
+     app is still sent (HTTP 401) until the process is replaced. The
+     comment gives no CLI version.
+   - The effect in the core: a pooled session is used again only when its
+     session key and the hash of its held system text are the same
+     (`core.ts:953-954`). The session key holds the MCP servers with their
+     bearer (`:945`). Else the core closes the session with the reason
+     "contract" and starts a new process (`:958-971`).
+   - The same flag changes how a session that leaves stops: with it, the
+     core retires the child (`:422`), and without it, the core stops the
+     process tree (`:423`).
+   - Sections it changes: 3.4 item 3.
+   - Problems: it fixes one case of #4 and #5. It can add to #12, from the
+     code (not run): Antigravity has `coldStartCost: "expensive"`
+     (`antigravity.ts:205-206`), and a computer gets a new bearer in each
+     turn (P599 in `../../plan/engine-turn-lifecycle.md`). So a bot with a
+     computer can start a new process in each turn.
+4. **Mistral Vibe reports its thinking levels as variants.** Commit
+   `872c5e3ab` (2026-11-30) sets `modelVariants: true`
+   (`mistral-vibe.ts:188`). `acp-engine-details.md` owns the detail. For
+   this file, the lines moved by 3: `configureSession` is
+   `mistral-vibe.ts:209-224`, and the check of the offered modes is
+   `:213-216`. Sections it changes: 3.15, 8 point 8, 9 (only lines).
+   Problem: #4.
+5. **The notice of the tool-call fragment is in more locales.** At
+   `54a74441f`, `en.json`, `pt-br.json`, `th.json` (a new locale) and
+   `zh-tw.json` have the key. `de.json`, `fr.json` and `ja.json` still do
+   not. The lines moved: `en.json:10441`, `pt-br.json:10362`. Section it
+   changes: the table of the section above.
+6. **Commits that change only tests.**
+   - `9500ff2e8` (2026-11-28): the helper `permissionCard` stops the
+     recorder and disposes the earlier instance before it makes the next
+     one (`acp.test.ts:1679-1686`). Before, each extra card left a fake
+     ACP child alive until the test worker stopped. Problems: #10, and #12
+     in the tests.
+   - `702161edc` (2026-11-30): a test of the Antigravity driver replaces
+     `Date.now` to control the admission wait. The core reads `Date.now()`
+     around the admission (`core.ts:964-966`), so the test must replace the
+     global clock. Problem: #10.
+7. **The line map for the parts that the range changed.**
+   - `turn-state.ts` has 179 lines, not 170. The section above gives lines
+     at `fa1a92378`. At `54a74441f`: `:139` is `:148`, `:141-147` is
+     `:150-156`, `:144-148` is `:153-157`, `:146` is `:155`, `:147` is
+     `:156`, `:158-159` is `:167-168`, `:160` is `:169`, `:161` is `:170`,
+     `:162-165` is `:171-174`, `:166` is `:175`, `:167` is `:176` and
+     `:168` is `:177`. `endTurn` is `:164-179`, `AcpTurn` is `:21-57` and
+     `AcpSession` is `:59-93`.
+   - `turn-state.test.ts` got two lines after line 16. `:10` and `:15-16`
+     stay. `:118-133` is `:120-135`, `:140-144` is `:142-146`, `:146-161`
+     is `:148-163` and `:118-162` is `:120-164`.
+   - `tool-items.ts` has 28 lines, not 26. `:13-26` is `:14-28`.
+   - `core.ts` has 1538 lines at `fa1a92378` and at `54a74441f`. Each
+     change of the range is in place (`:65`, `:68`, `:592`, `:603-604`,
+     `:711`, `:753`, `:767`, `:771`, `:1023`). Most `core.ts` lines of this
+     file come from `ed8cb7278` (1573 lines). Their drift comes from the
+     catch-up commits. This section corrects only the lines of the
+     permission handler (3.9) and of the tool rows (3.8), which the range
+     changed.
+   - `antigravity.ts` got three lines after line 201.
+     `sanitizeToolPayload` is `:223` and `createAcpDriver(support)` is
+     `:345` (cited `:163` and `:261` from `ed8cb7278`).
+   - `fake-acp-cli.ts` has 2028 lines (cited 1954). The global slots are
+     `:586-603` (cited `:573-589`).
+   - `acp.test.ts` has 3919 lines. It got one line after line 311 and 87
+     lines after line 1676 of `fa1a92378`. Each `acp.test.ts` line of
+     sections 3 to 8 is now at `54a74441f`. Each one was compared line by
+     line with its test at `ed8cb7278`.
+   - `server/index.ts`: the watchdog limits are `:4925-4927`, `onStall` is
+     `:4943-5010`, the comment on the hold of 6 s is `:4971`, the record of
+     a steer is `:7194`, the queue of a refused steer is `:7213-7227` and
+     `COMMAND_ALLOWLIST_DRIVERS` is `:1071-1073`.
+   - `server/routes/instances.ts`: the 403 of a browser sign-in from a
+     phone or a remote caller is `:395-398` (cited `:369-376`).
+   - `docs/custom-engines.md`: commit `606f16e1c` added a section at the
+     top. The `customAcp` example is `:77-88` (cited `:30-41`).
+   - `src/locales/en.json`: the busy texts of the model picker are
+     `:3492-3494` (cited `:3299-3301`). The browser sign-in texts are
+     `:6454-6462` (cited `:6259-6267`).
 
 ## 2. Files read completely
 
@@ -388,7 +597,7 @@ Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. The fake CLI got 5
 
 1. `BUILT_IN_DRIVERS` (`builtIn.ts:34-66`) has 17 drivers from `./acp/*` and
    the Antigravity driver, which wraps `createAcpDriver`
-   (`antigravity.ts:261`).
+   (`antigravity.ts:261`, `:345` at `54a74441f`).
 2. The registry finds a driver by its `driverKind`. It decodes the config,
    or uses `defaultConfig()` when the entry has no config
    (`registry.ts:194`). It calls `create`. A throw gives a "shadow" entry
@@ -401,7 +610,7 @@ Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. The fake CLI got 5
 4. A person writes a custom engine in `config.json`:
    `{"instances": {"my-agent": {"driver": "customAcp", "displayName": "My
    Agent", "environment": {...}, "config": {"cli": "my-agent acp"}}}}`
-   (`custom.ts:1-5`, `docs/custom-engines.md:30-41`). `cli` is the whole
+   (`custom.ts:1-5`, `docs/custom-engines.md:30-41`, `:77-88` at `54a74441f`). `cli` is the whole
    command line.
 5. `create` returns the instance: the models, the status read
    (`snapshot`), the sign-in surface, `dispose`, and the adapter with
@@ -457,7 +666,10 @@ the person. Section 8 lists what each adapter does about it.
    are true (`core.ts:956-962`):
    - it is not dead and not closing
    - it has the same contract key and no stderr failure
-   - with `restartOnMcpChange`, it has the same MCP set.
+   - with `restartOnMcpChange`, it has the same MCP set. At `54a74441f`,
+     Antigravity sets this flag too, because its CLI keeps the first MCP
+     set on `session/resume` (`antigravity.ts:202-204`, `core.ts:953-954`)
+     (changed in v0.1.190).
 4. Else the core closes the old session with the reason "contract", awaits
    `turn.engineAdmission("session" | "process", pid)`, checks busy again and
    opens a session (`core.ts:964-975`).
@@ -530,7 +742,7 @@ the person. Section 8 lists what each adapter does about it.
 6. Load errors:
    - A sign-in error, or `-32602` that is not "session not found", is thrown
      again. The turn does not make a new session, because that would replace
-     the native history (`core.ts:1153-1155`, test `acp.test.ts:2662-2684`).
+     the native history (`core.ts:1153-1155`, test `acp.test.ts:2788-2810`).
    - "Session not found" is `error.data` equal to `{sessionId: cursor}`, or
      the vendor text `Session "<id>" not found` with the same id
      (`rpc-error.ts:39-51`).
@@ -540,7 +752,7 @@ the person. Section 8 lists what each adapter does about it.
 8. A new session after a cursor needs `turn.recoveryText`. Without it, the
    turn throws. With it, the prompt is `system + "\n\n" + recoveryText`, and
    `session.started` has `rebuilt: true` (`core.ts:1171-1178`, test
-   `acp.test.ts:2643-2660`).
+   `acp.test.ts:2769-2786`).
 9. `session/new` has a limit of 300 s. A reply with no `sessionId` throws
    (`core.ts:1180-1188`).
 10. `session.started` is the only event that carries the cursor to the host
@@ -604,8 +816,8 @@ the person. Section 8 lists what each adapter does about it.
    | `agent_message_chunk` text | `content.delta assistant_text`. Text that starts with `<SYSTEM_MESSAGE` or `<SYSTEM_NOTIFICATION` is not streamed (`:742-747`) |
    | `agent_message_chunk` image | `item.completed assistant_image` (`:726-735`) |
    | `agent_thought_chunk` | `content.delta reasoning_text` (`:751-756`) |
-   | `tool_call` | `item.started` tool, title cut to 80 characters. A call with no id gets `acp-tool-unkeyed-N` (`:757-773`) |
-   | `tool_call_update` completed or failed | `item.completed` tool, one time only for each id (`tool-items.ts:13-26`) |
+   | `tool_call` | `item.started` tool, title cut to 80 characters. A call with no id gets `acp-tool-unkeyed-N` (`:757-773`; `:751-769` at `54a74441f`). A call that comes already ended ends at once (`:767`). At `54a74441f`, the core also marks a call of the app's own computer or browser by its title (`:767`) (changed in v0.1.190) |
+   | `tool_call_update` completed or failed | `item.completed` tool, one time only for each id (`tool-items.ts:13-26`). Then one `item.completed assistant_image` with `fromTool: true` for each image of the result. At `54a74441f` (`tool-items.ts:14-28`), a call of the app's own computer, browser or lent computer, mounted for this turn, adds no image (`:26`) (changed in v0.1.190) |
    | `usage_update` | `thread.token-usage.updated` with the context (`session-reports.ts`) |
    | `plan` | a made-up tool `plan-<id>`, only with `features.acpPlanLines` (`session-reports.ts:55-128`) |
    | `session_info_update` | Hermes compaction marker |
@@ -625,7 +837,7 @@ the person. Section 8 lists what each adapter does about it.
    - an error when the reply is only an error body of a provider.
    - `tool_call_fragment` when the reply ends on tool-call markup and no
      tool ran in the turn. The text still shows. This comes after the two
-     outcomes above and before `empty_turn` (`turn-state.ts:158-166` at
+     outcomes above and before `empty_turn` (`turn-state.ts:167-175` at
      `fa1a92378`) (changed after v0.1.187).
    - `empty_turn` when nothing came.
    - `ended_after_tools` when reasoning came after the last tool and no
@@ -636,43 +848,53 @@ the person. Section 8 lists what each adapter does about it.
 
 ### 3.9 Requests from the engine
 
-1. Each request marks activity (`core.ts:565`).
+The range to v0.1.190 changed the permission handler. So the lines of
+this section are at `54a74441f` (changed in v0.1.190).
+
+1. Each request marks activity (`core.ts:558`).
 2. `fs/read_text_file` and `fs/write_text_file` go to
    `answerClientFileRequest`, only with `clientFileSystem`
-   (`core.ts:566-568`). Only the Antigravity adapter sets it.
+   (`core.ts:559-562`). Only the Antigravity adapter sets it.
    - The path must be absolute and inside `cwd` (reads can also use the read
      roots). A symbolic link as the last part is refused. The nearest
      existing parent is resolved with `realpath` (`client-path.ts:9-36`).
    - The limit is 8 MiB (`client-file-request.ts:7`).
    - Each error is answered `-32602` with the message.
 3. Question methods of an adapter (for example `cursor/ask_question`) go to
-   `openQuestionRequest` (`core.ts:570-571`). One card holds all the
+   `openQuestionRequest` (`core.ts:563-564`). One card holds all the
    questions. A malformed set is refused with `-32602`
    (`question-requests.ts:25-64`).
 4. Each other method except `session/request_permission` gets `-32601`
-   "method not found", so the engine never waits (`core.ts:572-575`).
+   "method not found", so the engine never waits (`core.ts:565-568`).
    `terminal` is false in the handshake.
-5. `session/request_permission` (`core.ts:579-693`):
+5. `session/request_permission` (`core.ts:569-685`):
    - The core picks an `allow_once` option, then any option whose kind
-     starts with `allow`. It never trusts the order of the options.
+     starts with `allow`. It never trusts the order of the options
+     (`:572-575`).
    - With `allowsAlone`, or full access with no approval mode of the turn,
      it answers alone when `acpAnswersAlone(rawInput)` is true. If there is
-     no allow option, it sends `cancelled` and an error event.
+     no allow option, it sends `cancelled` and an error event (`:587-591`).
    - A session cache `sessionAllows` remembers "always" for one operation
      when the engine offered no `allow_always`. It is not used for questions
-     or for control of the local computer (`core.ts:600-606`, `:643-647`).
+     or for control of the local computer (`core.ts:593-599`, `:636-640`).
    - Else it emits `request.opened` with a tool name, a summary of up to 200
      characters, and `requiresExplicitApproval` for a sandbox escape
-     (`core.ts:677-692`). A `toolCallId` that starts with `interaction_`
-     makes a question (`core.ts:593`).
-   - After 15 min with no answer, the core denies it (`core.ts:672-675`).
+     (`core.ts:670-685`). A `toolCallId` that starts with `interaction_`
+     makes a question (`core.ts:586`).
+   - At `54a74441f`, the summary and its `Reason:` line read the earlier
+     `tool_call` and `tool_call_update` of the same call in this turn, when
+     the request leaves a field out (`core.ts:592`, `:603-604`). The tool
+     name, the answer with no card, the session key and the command grant
+     read the request alone. A question keeps its own text. See item 1 of
+     "Changes up to `54a74441f`" (changed in v0.1.190).
+   - After 15 min with no answer, the core denies it (`core.ts:665-668`).
    - `finish` sends `{outcome: "selected", optionId}` or `{outcome:
      "cancelled"}`. An allow with no allow option interrupts the turn,
      because "cancelled" means a cancel of the prompt in ACP
-     (`core.ts:659-661`).
+     (`core.ts:652-654`).
 6. Between turns, `refuse` answers a permission with `cancelled`, a question
    with its cancelled value, and any other request with `-32601`
-   (`core.ts:525-532`, `:823`).
+   (`core.ts:518-525`, `:817`).
 
 ### 3.10 Waits and their limits
 
@@ -690,7 +912,7 @@ the person. Section 8 lists what each adapter does about it.
 | quiet notice | 60 s, then each 15 s, up to 12 notices | notice row | `quiet-status.ts:28-37`, `quiet-watch.ts:81` |
 | no signs of life | 5 min after the stuck mark of 180 s | stall | `quiet-status.ts:325-357`, `core.ts:284` |
 | wait out a usage limit | 2 min | stop as `quota` | `server/drivers/engine-errors.ts:13-17` |
-| permission card | 15 min | deny | `core.ts:672-675` |
+| permission card | 15 min | deny | `core.ts:672-675`, `:665-668` at `54a74441f` |
 | question card (Cursor) | none, closed at settle | | test `cursor.test.ts:614-628` |
 | stop | 5 s, then close or kill | `"cancelled"` or `"stop_failed"` | `core.ts:1047-1050` |
 | EOF leave | 5 s + 5 s | tree stopped | `core.ts:430` |
@@ -703,7 +925,8 @@ the person. Section 8 lists what each adapter does about it.
 | model discovery (custom) | 8 s each call, 60 s in all | keep the old list | `custom-model-catalog.ts:12-13` |
 | startup model read, admission, `isAuthenticated`, `resolveCommand`, `promptOutcome`, background end | none | | `core.ts:858`, `:886`, `:910`, `:970`, `:1120`, `:1302` |
 
-The watchdog of the host is the outer limit (`index.ts:4922-4924`,
+The watchdog of the host is the outer limit (`index.ts:4925-4927` at
+`54a74441f`,
 `turn-watchdog.ts`):
 
 1. A turn stalls after 20 min with no event, or 2 h while a tool runs. Each
@@ -716,7 +939,7 @@ The watchdog of the host is the outer limit (`index.ts:4922-4924`,
    (`turn-watchdog.ts:85-89`).
 5. On a stall, the host calls `interruptTurn`, stores a notice, and keeps
    the thread for 6 s, because "ACP interruption settles within five
-   seconds" (`index.ts:4940-5007`, `:4968`).
+   seconds" (`index.ts:4943-5010`, `:4971`, at `54a74441f`).
 
 ### 3.11 Stop, steer and settle
 
@@ -744,8 +967,8 @@ The watchdog of the host is the outer limit (`index.ts:4922-4924`,
 - Steers of one turn go one at a time (`steer.ts:60-137`).
 - A steer with pictures is refused (`core.ts:1535-1536`).
 - The host stores a "steered" or "indeterminate" text as a user message,
-  because "a resend could run them twice" (`index.ts:7217`). A "refused" text
-  goes to the queue (`index.ts:7236-7250`).
+  because "a resend could run them twice" (`index.ts:7194` at `54a74441f`). A "refused" text
+  goes to the queue (`index.ts:7213-7227`).
 
 **Settle** (`core.ts:500-521`). Settle runs one time for each turn:
 
@@ -786,7 +1009,7 @@ The watchdog of the host is the outer limit (`index.ts:4922-4924`,
      `ECONNREFUSED` in OpenCode), and not a stall.
    - never when the text matches the policy-denied pattern.
    - never after activity before the prompt (test
-     `acp.test.ts:2908-2928`).
+     `acp.test.ts:3046-3066`).
 4. A process `error` settles `"spawn_error"` (`core.ts:828-834`).
 5. A process exit during a turn emits `exitBeforeResult` and settles
    `exit_before_result`, or `"cancelled"` after a stop (`core.ts:838-848`).
@@ -819,7 +1042,7 @@ The watchdog of the host is the outer limit (`index.ts:4922-4924`,
    (`api-key-account.ts:6-12`).
 5. `dispose` stops each turn, settles each session as "cancelled" and stops
    each process tree. After dispose, `sendTurn` throws "shutting down"
-   (test `acp.test.ts:2399-2417`).
+   (test `acp.test.ts:2525-2543`).
 
 ### 3.14 Sign-in
 
@@ -853,7 +1076,7 @@ Failure messages never show the output of the CLI. The tests plant
 | Droid, Command Code | `session/set_mode` each turn | no |
 | OpenCode | env `OPENCODE_PERMISSION` | not applicable |
 | DeepSeek, OMP, Mistral Vibe, custom | nothing | not applicable |
-| Mistral Vibe at `fa1a92378` | `session/set_mode ask` on each session, by the exact id `ask` (`mistral-vibe.ts:206-221`, `bae9eba4f`, `fc42144d7`, `bd97a0fbd`) (changed after v0.1.187) | the turn fails when `ask` is not offered (except at `full`) or the engine rejects it, except "method not found" |
+| Mistral Vibe at `fa1a92378` | `session/set_mode ask` on each session, by the exact id `ask` (`mistral-vibe.ts:206-221`, `:209-224` at `54a74441f`, `bae9eba4f`, `fc42144d7`, `bd97a0fbd`) (changed after v0.1.187) | the turn fails when `ask` is not offered (except at `full`) or the engine rejects it, except "method not found" |
 
 The approval matrix test runs 7 adapters with full, auto and ask on one
 thread (`approval-matrix.test.ts:35-124`).
@@ -910,6 +1133,10 @@ thread (`approval-matrix.test.ts:35-124`).
 9. It does not send `fs/*` or `terminal/*` requests.
 10. Its waiting prompt, open permission, open question and stream are global
     slots (`:573-589`). Two sessions in one fake process cannot both wait.
+    At `54a74441f` the slots are `:586-603`, and a new global flag
+    `permissionPriorSent` (`:587`) sends the updates of the knob
+    `FAKE_ACP_PERMISSION_PRIOR_UPDATES` one time for each process (changed
+    in v0.1.190).
 
 ## 4. The data
 
@@ -940,8 +1167,12 @@ thread (`approval-matrix.test.ts:35-124`).
 - For each turn, `AcpTurn` (`turn-state.ts:18-46`): the turn id, the flags
   `settled`, `promptSent`, `stopped`, `cancelling`, the text so far, the
   usage peak, the open cards, the running tools, the ended tool ids, the
-  interrupt timer and the steering.
-- For each thread, `AcpSession` (`turn-state.ts:48-80`): the child, the host,
+  interrupt timer and the steering. At `54a74441f` it is
+  `turn-state.ts:21-57`, and it has three more fields: `ownScreenToolIds`
+  and `ownScreen` for the app's own screenshots, and `toolDetails`, the
+  record of the tool calls of the turn (`:46-51`) (changed in v0.1.190).
+- For each thread, `AcpSession` (`turn-state.ts:48-80`, `:59-93` at
+  `54a74441f`): the child, the host,
   the link, the folder, the contract key, the MCP key, the session id, the
   last session result, the idle timer, `appliedConfig`, the stderr tail, the
   current turn, the commands, the launch model.
@@ -1000,7 +1231,7 @@ shared engine screens.
    - While a bot works, the menu is locked, except the thinking row, which
      applies from the next message. The text: "Reasoning level applies from
      the next message" and "Stop this bot's turn before changing its model"
-     (`ModelPickerBusyMenu.tsx`, `en.json:3299-3301`).
+     (`ModelPickerBusyMenu.tsx`, `en.json:3492-3494` at `54a74441f`).
    - The default label of a custom engine is "Agent default", with the hint
      "the agent keeps its session or configured setting"
      (`CustomAcpModelPicker.test.ts:158-169`).
@@ -1010,9 +1241,10 @@ shared engine screens.
      "failed", and an error with `role=alert`.
    - text: "Sign in to Mistral", "Finish the sign-in in the browser that
      opened…", "The sign-in window closes at {time}.", "Connected to
-     Mistral. Your models are being refreshed." (`en.json:6259-6267`).
+     Mistral. Your models are being refreshed." (`en.json:6454-6462` at
+     `54a74441f`).
    - A browser sign-in from a phone or a remote caller is refused with 403
-     (`routes/instances.ts:369-376`).
+     (`routes/instances.ts:395-398` at `54a74441f`).
 3. **The live check** (`EngineLiveCheck.tsx`): after an engine is ready, the
    UI sends one test message, with a limit of 120 s. Text: "Sending {name} a
    short test message…", "{name} is working", "{name} is connected but
@@ -1041,14 +1273,14 @@ shared engine screens.
 
 - A test makes a driver with `createAcpDriver(support)` and a support with
   only the flags under test. Behaviour is switched by support flags, never
-  by a driver name (`acp.test.ts:37-49`).
+  by a driver name (`acp.test.ts:38-50`).
 - No store fake and no host fake. `recordEvents(adapter)` collects events,
   and `until(pred, 10_000)` waits for one (`server/testing/events.ts:12-46`).
 - The fake CLI is a real process. Some tests change the wire in flight with
   a spy on `procs.spawnCli`, or hold the kill with a spy on
-  `procs.killCliTree` (`acp.test.ts:1126-1149`, `:2824`).
+  `procs.killCliTree` (`acp.test.ts:1149-1172`, `:2962`).
 - Real timers with small values from env variables. Real sleeps of 450 ms
-  and 800 ms (`acp.test.ts:2278`, `:2359`). Only `host.test.ts` uses a fake
+  and 800 ms (`acp.test.ts:2404`, `:2485`). Only `host.test.ts` uses a fake
   clock (`host.test.ts:96-111`).
 - `server/testing/setup.ts:10-28` makes a new HOME for each test file and
   deletes `OMB_DATA_DIR`, `HERMES_HOME`, `CODEX_HOME` and
@@ -1059,25 +1291,26 @@ shared engine screens.
 
 | Flow | Guarantee | Test |
 |---|---|---|
-| event order | `turn.started, session.started, content.delta, item.completed (text), item.started (tool), item.completed (tool), thread.token-usage.updated, turn.completed`. Each event has the turn id. The planted secrets do not appear | `acp.test.ts:433-463` |
-| text and tools | each text block is complete before the next tool. Each message has its own id | `acp.test.ts:1060-1091` |
-| env | the child has no key of another provider and no control-plane key | `acp.test.ts:1225-1253` |
-| busy | a second `sendTurn` on a thread rejects "already running" | `acp.test.ts:2194-2201` |
-| stop | a stop before the prompt, and a stop answered with `end_turn`, give `ok: true, "cancelled"` | `acp.test.ts:2212-2235` |
+| event order | `turn.started, session.started, content.delta, item.completed (text), item.started (tool), item.completed (tool), thread.token-usage.updated, turn.completed`. Each event has the turn id. The planted secrets do not appear | `acp.test.ts:437-467` |
+| text and tools | each text block is complete before the next tool. Each message has its own id | `acp.test.ts:1083-1114` |
+| env | the child has no key of another provider and no control-plane key | `acp.test.ts:1248-1276` |
+| busy | a second `sendTurn` on a thread rejects "already running" | `acp.test.ts:2320-2327` |
+| stop | a stop before the prompt, and a stop answered with `end_turn`, give `ok: true, "cancelled"` | `acp.test.ts:2338-2361` |
 | stop that the engine ignores | the shared process is killed. The stopped turn is `"cancelled"`. The turn of the other thread fails | `shared-process.test.ts:272-295` |
 | confirmed close | a stop takes at least 5.5 s, and the process stays | `shared-process.test.ts:314` |
 | kill fails | the turn fails "could not be ended" | `shared-process.test.ts:339` |
 | shared process | 3 threads, 1 process, 3 sessions, 1 `initialize`. A folder is never given to two threads. A process that ends gets no new session | `shared-process.test.ts:95-181` |
 | admission | asked one time for each process or session. A refusal gives `TurnNotStartedError` and no spawn | `shared-process.test.ts:358` |
-| idle | a stall after text ends `rpc_error`, "no tool running", "Send the message again to retry.", `stalled: true` | `acp.test.ts:2443-2458` |
-| idle while busy | a turn that waits for an approval, or runs a slow tool, does not expire | `acp.test.ts:2273-2294` |
+| idle | a stall after text ends `rpc_error`, "no tool running", "Send the message again to retry.", `stalled: true` | `acp.test.ts:2569-2584` |
+| idle while busy | a turn that waits for an approval, or runs a slow tool, does not expire | `acp.test.ts:2399-2420` |
 | sleep | 30 min of sleep does not count. The stall comes after 5 min awake | `host.test.ts:96-111` |
 | setup that never answers | `session/new` with a limit of 500 ms ends `ok: false` in 5 s | `turn-health.test.ts:37-52` |
-| load | a load refusal never makes a new session. A missing session is rebuilt from the recovery text | `acp.test.ts:2624-2684` |
-| model | a model that the session does not offer fails before the prompt. A switch that does not stick fails "did not switch" | `acp.test.ts:2556-2591` |
-| permission | one card, allow gives `"allowed-once"`, deny gives `"rejected"`. A stale id gives `"unavailable"` | `acp.test.ts:1609-1642`, `:1972-1987` |
-| startup recovery | a transient error on `session/new` rejects with `TurnNotStartedError` and no terminal events. A stall after the prompt is never recovered | `acp.test.ts:2818-2928` |
-| exit | exit 134 gives the plain words and the masked tail | `acp.test.ts:2264-2271` |
+| load | a load refusal never makes a new session. A missing session is rebuilt from the recovery text | `acp.test.ts:2750-2810` |
+| model | a model that the session does not offer fails before the prompt. A switch that does not stick fails "did not switch" | `acp.test.ts:2682-2717` |
+| permission | one card, allow gives `"allowed-once"`, deny gives `"rejected"`. A stale id gives `"unavailable"` | `acp.test.ts:1632-1665`, `:2098-2113` |
+| permission card text (v0.1.190) | a request with only an id shows the earlier command as its summary, with the tool `tool`. A `null` field keeps the earlier value. The request's own fields win. An MCP name, a command grant or a sandbox flag never comes from an earlier `tool_call`. A question keeps its text. A new `tool_call` with the same id starts again. The next turn does not know the calls of the turn before | `acp.test.ts:1698-1762`, `tool-call-details.test.ts:4-27` |
+| startup recovery | a transient error on `session/new` rejects with `TurnNotStartedError` and no terminal events. A stall after the prompt is never recovered | `acp.test.ts:2956-3066` |
+| exit | exit 134 gives the plain words and the masked tail | `acp.test.ts:2390-2397` |
 | reply quality | 14 adapters, 13 reply cases: no text lost, doubled or glued | `live-reply-matrix.test.ts:36-75` |
 | approvals | 7 adapters, full, auto and ask on one thread | `approval-matrix.test.ts:35-124` |
 | one retry | an internal error on a prompt retries one time in a new process and does not send the first text again | `acp-recovery.e2e.test.ts:10-113` |
@@ -1093,7 +1326,7 @@ shared engine screens.
 - An `EPIPE` on stdin, and a pooled process that dies between turns.
 - Two instances that share one engine home.
 - The test "interrupt settles a hung turn" checks only the event type
-  (`acp.test.ts:2203-2210`).
+  (`acp.test.ts:2329-2336`).
 
 ## 7. Ours compared
 
@@ -1159,15 +1392,18 @@ section 5.
    (`host.ts:288`). A value of the env variable that is not valid turns the
    limit off (`quiet-status.ts:21-22`). The `Deadline` type of P6 makes a
    limit of zero impossible. A long tool gets a second, larger limit, as the
-   watchdog of the host has (2 h, `index.ts:4923`).
+   watchdog of the host has (2 h, `index.ts:4926` at `54a74441f`).
 5. **A maximum length for a line on stdout.** Reason: less risk with less
    code. `host.ts:165-182` keeps the buffer with no limit. The discovery
    client and the browser sign-in have limits (1 MiB for each line, 8 MiB
    in all, `custom-model-catalog.ts:14-15`, `browser-auth.ts:14-15`). A
    line codec with a maximum length gives this with no extra code.
 6. **The fake keeps its state for each session, and reads one typed
-   script.** Reason: the global slots (`fake-acp-cli.ts:573-589`) prevent a
+   script.** Reason: the global slots (`fake-acp-cli.ts:586-603` at
+   `54a74441f`) prevent a
    test of two waiting sessions. About 100 env knobs grow with each engine.
+   At `54a74441f` one more knob keeps its state in one more global flag
+   (`fake-acp-cli.ts:46-47`, `:587`) (changed in v0.1.190).
    This extends P63. The smallest useful set, ranked by use in the tests:
    - line framing, with `-32601` for an unknown method
    - `initialize` with switchable capabilities
@@ -1191,7 +1427,7 @@ section 5.
    the echoed value and fail the turn when it does not stick. Kiro, Droid
    and Command Code do not check it (section 3.15). At `fa1a92378`, Kimi
    and Mistral Vibe fail the turn when the engine rejects the mode
-   (`kimi.ts:597-598`, `mistral-vibe.ts:210-219`) (changed after
+   (`kimi.ts:597-598`, `mistral-vibe.ts:213-222` at `54a74441f`) (changed after
    v0.1.187). A person's own default
    mode "must never skip the app's approvals" (`command-code.ts:26`).
 9. **Answer each request of the engine, also between turns.** Reason:
@@ -1205,11 +1441,11 @@ section 5.
     moved, the behaviour did not.
 12. **Clean tool payloads in the log for each engine.** Reason: problem "A
     secret in the wrong place". Only Antigravity sets
-    `sanitizeToolPayload` (`antigravity.ts:163`). The other engines log the
+    `sanitizeToolPayload` (`antigravity.ts:223` at `54a74441f`). The other engines log the
     full tool input and output after pattern redaction only.
 13. **A capability flag, not a list of driver names.** Reason: an
     `AGENTS.md` rule. `COMMAND_ALLOWLIST_DRIVERS` lists ACP driver kinds
-    (`index.ts:1067-1070`), and `variantLabel` tests `opencodeGo` by name
+    (`index.ts:1071-1073` at `54a74441f`), and `variantLabel` tests `opencodeGo` by name
     (`model-picker-reasoning.ts:14-15`).
 14. **Module caches keyed by the instance, not by the CLI path.** Reason:
     problem "Busy and races between bots". OpenCode keys its catalog cache
@@ -1224,17 +1460,17 @@ section 5.
 | Sign-in to an engine, and engine CLIs that change | yes | Each adapter reads the private storage of its CLI. Comments name many exact CLI versions. No minimum version at a turn (`version-probe.ts:20-31` not called). Fixes: `cliVersion` finds a wrong program, a temporary sign-in failure is not "signed out" (`grok-signals.ts:55-59`), the updater checks `initialize` before a switch |
 | "Busy" and races between bots | yes | A cancel timeout kills the turns of other threads on the process (`core.ts:438-447`). Awaits between the busy checks (`core.ts:868`, `:973`). OpenCode caches by CLI path. Fixes: the folder rule (`host.ts:145-148`), routing by session id, a hold of 6 s after a stop (`index.ts:4968`) |
 | The person's own engine config reaches the bots | yes | The deny-list env and the HOME of the person (`core.ts:339-354`, `engine-homes.ts:1-3`). Cline copies the saved key of the person (`cline.ts:129`). OpenCode reads the global config of the person (`opencode-go.ts:543-584`) |
-| A secret or an access right in the wrong place | yes | Plain keys of a local model server in the config of the person, no mode (`opencode-go.ts:416`, `droid.ts:88`, `grok.ts:250`, `kimi.ts:455`, `hermes.ts:84`). At `fa1a92378` only Kimi and the xAI CLI (`9d238a0a2`) (changed after v0.1.187). Full tool payloads in the native log. Fixes: the stderr tail masks, the env hash in the contract key, failure messages never show CLI output |
+| A secret or an access right in the wrong place | yes | Plain keys of a local model server in the config of the person, no mode (`opencode-go.ts:416`, `droid.ts:88`, `grok.ts:250`, `kimi.ts:455`, `hermes.ts:84`). At `fa1a92378` only Kimi and the xAI CLI (`9d238a0a2`) (changed after v0.1.187). Full tool payloads in the native log. Fixes: the stderr tail masks, the env hash in the contract key, failure messages never show CLI output. At `54a74441f`, a screenshot of the app's own computer or browser tool no longer goes into the chat reply, for an engine that names the call `mcp__<server>__<tool>` (`tool-items.ts:26`) (changed in v0.1.190) |
 | A file written over after a failed read | yes | Qwen keeps `{}` after a parse error and writes it, on the local model path (`qwen.ts:109-114`, `:146`) |
 | State lost at a restart or a crash | partly | `brokenSessions`, `sessionAllows` and the OpenCode fork map are in memory only |
 | One slow or stuck part blocks the others | partly | One stop on a shared process ends the turns of other threads |
-| The size of the tool list of one turn | yes | One retry with fewer tools at a refusal (`core.ts:1384-1388`). OpenCode counts 24 tools of its own (`opencode-go.ts:709`). Kimi caps a schema at 12000 bytes (`acp.test.ts:1530-1559`) |
+| The size of the tool list of one turn | yes | One retry with fewer tools at a refusal (`core.ts:1384-1388`). OpenCode counts 24 tools of its own (`opencode-go.ts:709`). Kimi caps a schema at 12000 bytes (`acp.test.ts:1553-1582`) |
 | Memory and the number of processes | yes | 6 sessions and 12 in the life of a shared process. A refused start counts as `EAGAIN` (`host.ts:206-210`). Admission for each process and session |
 | Process control on Windows | partly | The fake has an orphan watch with the parent pid pinned (`fake-parent-lifecycle.test.ts:6`). Names compared without case (`credential-env.ts:48-55`). The stop helpers belong to engine-process-lifecycle |
-| Tests that fail by chance | yes | Real timers and real sleeps of 450 and 800 ms (`acp.test.ts:2278`, `:2359`) |
-| The approval model changed | yes | Each adapter maps the level in its own way. Five do not confirm it (section 3.15) |
-| Usage and cost numbers corrected | partly | OpenCode cache reads are added to input unless the total has them (`acp.test.ts:1175-1223`). `turn.completed` has `cost: null` |
-| The same work done or delivered two times | partly | A "steered" or "indeterminate" text is stored and not sent again (`index.ts:7217`). The retry after an internal error does not send the first text again (`acp-recovery.e2e.test.ts:101-107`) |
+| Tests that fail by chance | yes | Real timers and real sleeps of 450 and 800 ms (`acp.test.ts:2404`, `:2485`) |
+| The approval model changed | yes | Each adapter maps the level in its own way. Five do not confirm it (section 3.15). At `54a74441f`, the card text reads the earlier updates of a call, but each input of a decision reads the request alone. The first version also fed the tool name, and a second commit took it back two hours later (`6e082e4cb`, `a52947e7b`). A request with only an id has no input, so the answer with no card does not see an earlier command (`core.ts:587`, `permission-command.ts:58-61`, `:69-74`) (changed in v0.1.190) |
+| Usage and cost numbers corrected | partly | OpenCode cache reads are added to input unless the total has them (`acp.test.ts:1198-1246`). `turn.completed` has `cost: null` |
+| The same work done or delivered two times | partly | A "steered" or "indeterminate" text is stored and not sent again (`index.ts:7194` at `54a74441f`). The retry after an internal error does not send the first text again (`acp-recovery.e2e.test.ts:101-107`) |
 
 ## 9. Not verified
 
@@ -1246,7 +1482,8 @@ section 5.
 - Whether the config file that holds `opencodeGo.apiKey` is encrypted.
 - How Mistral Vibe gets the approval level. Its header names `mode`, but the
   adapter sets nothing. At `fa1a92378` it sends `session/set_mode ask` on
-  each session (`mistral-vibe.ts:206-221`) (changed after v0.1.187).
+  each session (`mistral-vibe.ts:209-224` at `54a74441f`) (changed after
+  v0.1.187).
 - Whether a change of the approval level of Qwen starts a new process
   (approvals are on argv, so it is probable).
 - The default time limits of the device sign-in controller
@@ -1263,3 +1500,17 @@ section 5.
 - OpenCode 2 keeps sign-ins in its own database (`docs/opencode-go.md:78-80`).
   The spawn fingerprint reads only `auth.json`, so a sign-in change on
   OpenCode 2 may not start a new process. Not tested.
+- From the update to `54a74441f` (v0.1.190), not run:
+  - which ACP engines name an MCP call `mcp__<server>__<tool>`. For an
+    engine that does not, the app's own screenshots still go into the
+    reply.
+  - whether an Antigravity bot with a computer now starts a new process in
+    each turn (a new bearer for the computer in each turn, with
+    `restartOnMcpChange`).
+  - whether a current caller reaches the answer with no card
+    (`core.ts:587`) with a request that has only an id.
+  - that "for this session" is not kept for a request with no input when
+    the engine offers no `allow_always`.
+  - the `acp.test.ts` lines of section 2 and the sizes of section 2 are
+    still those of `ed8cb7278`. The `fake-acp-cli.ts` lines other than
+    the global slots and the new knob are not mapped to `54a74441f`.

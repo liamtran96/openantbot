@@ -19,6 +19,14 @@ its `enterprise/` directory. Five subagents read the files. The main session
 checked the key lines of each report against the code, and read
 `server/engine-records.ts` itself.
 
+Updated on 2026-12-02 to commit `54a74441f`, the tag v0.1.190 (2026-12-01).
+The section "Changes up to `54a74441f` (v0.1.190)" lists the changes of this
+feature from `fa1a92378` to `54a74441f`. The statements that those changes
+correct give the lines at `54a74441f` and end with "(changed in v0.1.190)".
+The other line numbers stay at `ed8cb7278`. The commits from `ed8cb7278` to
+`fa1a92378` are not read for this file yet. They belong to the catch-up
+batch.
+
 Other research files already cover parts of this feature. This file does not
 repeat them:
 
@@ -108,6 +116,124 @@ Special terms, explained one time:
   like this.
 - **Run tag**: a random value that a server run puts in the environment of
   each engine. The next server uses it to find what a crashed run left.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`. The tag v0.1.190 is
+commit `54a74441f`, dated 2026-12-01. This file was read before at
+`ed8cb7278` (2026-11-24). That commit is older than `238f2c67e`, so the
+commits from `ed8cb7278` to `fa1a92378` are not read for this file yet.
+They belong to the catch-up batch. Some cites of this file were already
+wrong at `fa1a92378` because of those commits. Each line number in this
+section is at `54a74441f`. The problems are the rows of section 5 of
+[`../changelog.md`](../changelog.md), counted 1 to 17 in the order of its
+table: 1 a turn or a wait that does not end, 2 work done two times or lost,
+3 process control on Windows, 4 sign-in and engine CLIs that change, 5 a
+secret or an access right in the wrong place, 6 a feature added then
+reversed, 7 "busy" and races, 8 state lost at a restart, 9 the approval
+model, 10 tests that fail by chance, 11 the size of the tool list, 12
+memory and processes, 13 usage and cost numbers, 14 a file written over
+after a failed read, 15 the person's own engine config, 16 one stuck part
+blocks the others, 17 the updater.
+
+`server/procs.ts`, `server/engine-stop.ts`, `server/process-room.ts`,
+`server/engine-memory.ts`, `server/bot-thread-limits.ts`,
+`server/drivers/session-idle.ts`, `server/drivers/codex-warm.ts`,
+`server/drivers/codex-process.ts`, `server/permission-proxy.ts`,
+`server/host/person-stop.ts`, `server/person-stops.ts`,
+`server/host/idle-threads.ts` and `src/lib/stop-turn.ts` did not change in
+the range.
+
+1. **The restart sweep compares a macOS start time word by word**
+   (`81c25e30c`). The comment: "ps pads a one-digit day with a second space
+   ("Dec  1"); the listing's split drops it, so compare words, not
+   spacing" (`server/engine-records.ts:107-108`).
+   - The listing of all processes splits each `ps` line on white space and
+     joins the five words of `lstart` with one space (`:73-80`). The
+     recorded start of a leader keeps the padding of `ps`.
+   - So before this commit, on macOS on days 1 to 9 of a month, no
+     recorded leader matched (`sameStart`, `:105-112`). `leftBehind` then
+     skipped a leader that still ran, and the tagged processes of its group
+     or session too (`:124-143`). The engines of a crashed server stayed
+     alive after the restart. This is inferred from the code and the commit
+     text, not run. Linux compares the kernel tick and was not affected.
+   - Sections: 3.10 (point 5), 8 (item 10). Problems: 8 (processes left
+     after a crash). It is the theme of 3 on macOS: a process identity read
+     from the text of a system tool.
+2. **Antigravity now stops a leaving process on the retire path**
+   (`be32e53f6`). Antigravity sets `restartOnMcpChange`
+   (`server/drivers/antigravity.ts:204`). For a driver with that flag, the
+   last session that leaves a process does not call
+   `stopEngineTree(child, 5000, 5000)`. It calls `retireChild`
+   (`server/drivers/acp/core.ts:421-423`):
+   - `retireChild` calls `stopEngineTree(child, 0, 5_000)`: no end-of-input
+     grace, then 5 s after SIGTERM, then SIGKILL. It keeps the child in the
+     set `retiring` of its thread until the tree is gone (`:387-397`).
+   - The next turn of that thread first waits for each retiring child. If
+     one is not confirmed gone, the turn fails with "<engine> could not
+     close its previous tool session. Try again." (`:1058-1064`).
+   - `stopAll` retires each child that is still in the set (`:1512-1514`).
+   - The retire path existed at `ed8cb7278` for seven other ACP drivers.
+     This file did not describe it, so the catch-up batch must check its
+     history. The range adds Antigravity to it.
+   - Sections: 3.4 (the callers of `stopEngineTree`), 3.7 (the ACP row).
+     Problems: it fixes a case of 4 and of 5 (an old MCP bearer that a live
+     process kept gave HTTP 401). It can add a case of 12: Antigravity has
+     an expensive cold start (`antigravity.ts:205-206`), and a bot with a
+     computer gets a new bearer each turn (`server/index.ts:1676`). Then
+     each turn starts a new process. Inferred, not run.
+3. **One bot runs room turns in several room threads at the same time**
+   (`8c0b3a33d`). Before, a bot that was busy in one room thread made each
+   other room thread wait. Now the bot is busy only for the same room
+   thread, and the other room threads count in its limit of threads for
+   each bot (`roomTurnBlocked`, `server/index.ts:4150-4153`). The commit
+   text: "Starter stays one at a time". Two stop paths now interrupt each
+   room turn of the bot, not only one:
+   - the interrupt route of the local computer
+     (`POST /api/local-computer/interrupt`,
+     `server/routes/bot-lifecycle.ts:31-58`);
+   - the stop for an emergency downgrade of the approval level
+     (`server/index.ts:8599`, `groupTurnsForBot` at `:4422`).
+
+   The Stop of the person for one thread does not change (3.5). Sections:
+   3.11 (point 1), 3.5 (system stops). Problems: 7 (busy state now for each
+   room thread) and 12 (more engine processes of one bot at the same time,
+   up to its thread limit).
+4. **A Codex thread that another Codex process holds** (`9a8edf9b2`).
+   codex-cli 0.167.0 takes "a cross-process writer lock on a loaded
+   thread". A resume that meets the lock now rebuilds the conversation in a
+   new native thread. The driver does not stop the other process: "<product>
+   did not stop the other run." (`server/drivers/codex-errors.ts:15-17`,
+   `:142-144`; `server/drivers/codex.ts:1280-1290`).
+   [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) has the rebuild.
+   Sections: 3.12 (the row of 2). Problems: 7. Not verified: if the holder
+   can be a Codex app server that a crashed server left, for example on
+   macOS before item 1.
+
+**Lines that moved.** Each new line was checked by its text at
+`54a74441f`. Most of these cites were already off at `fa1a92378`.
+
+| File | Cite in this file (at `ed8cb7278`) | At `54a74441f` |
+|---|---|---|
+| `server/engine-records.ts` (284 lines) | `:126-144`, `:136-143`, `:149-163`, `:158`, `:173-175` | `:124-143`, `:135-142`, `:148-162`, `:157`, `:172-174` |
+| | `:183-228`, `:216-226`, `:236-254`, `:240`, `:241-245`, `:257-260`, `:264-281`, `:277` | `:182-227`, `:211-221`, `:235-253`, `:239`, `:240-244`, `:256-259`, `:263-280`, `:276` |
+| `server/drivers/codex.ts` | `:1369`, `:1552` | `:1359`, `:1540` |
+| `server/drivers/codex.test.ts` (4,883 lines) | `:2691-2727`, `:3495-3885`, `:3698`, `:3729`, `:3755`, `:3771` | `:2916-2952`, `:3720-4110`, `:3923`, `:3954`, `:3980`, `:3996` |
+| | `:3805`, `:3822`, `:3838`, `:3854`, `:4406-4524` | `:4030`, `:4047`, `:4063`, `:4079`, `:4634-4752` |
+| `src/locales/en.json` | `:10435`, `:355-363`, `:391` | `:10819`, `:373-380`, `:409` |
+| `src/components/Composer.tsx` | `:524-526`, `:928-943` | `:539-541`, `:944-959` |
+| `src/components/ChatView.tsx` | `:1014-1026` | `:994-1006` |
+| `src/state/store.tsx` | `:2730-2732` | `:2710-2712` |
+
+The writer checked these commits too. They touch a file that this file
+cites, but they change no statement of this file: `7c2ed6857` and
+`02451863a` (tool screenshots, `claude.ts` and `codex.ts` in place),
+`6e082e4cb` and `a52947e7b` (the text of an ACP permission card), `54588180f`
+(a Pi steer before the prompt), `0897f8978` and `197661372` (`claude.ts` in
+place), `556b87855`, `ef1152cc3`, `e7d05507d`, `b59f722bc`, `646196e21`,
+`c4d55f773` (the composer: `/new`, dictation and the usage display; the Stop
+button only gets `data-composer-end="stop"`), and `b57f40e4d` (the fake
+Claude CLI, one line in place).
 
 ## 2. Files read completely
 
@@ -309,7 +435,11 @@ only if all are gone (`:18-21`).
 
 Callers: Claude when its spawn settings change or at dispose
 (`claude.ts:1192`, `:2011`), and ACP when a session closes or at dispose
-(`acp/core.ts:398`, `:430`, `:1568`). Claude Stop and Codex call
+(`acp/core.ts:398`, `:430`, `:1568`). At `54a74441f`, an ACP driver with
+`restartOnMcpChange` (eight drivers, now with Antigravity) retires the
+child instead, with `stopEngineTree(child, 0, 5_000)`, and the next turn
+waits for it (`acp/core.ts:387-397`, `:421-423`, `:1058-1064`, commit
+`be32e53f6`) (changed in v0.1.190). Claude Stop and Codex call
 `killCliTree` directly. `docs/comparison.md:85` (ours) says "Stop: close
 stdin, then terminate the group, then kill". That is true only for these
 callers.
@@ -417,7 +547,7 @@ The audit's line numbers are out of date. For example, it cites
 |---|---|---|---|---|
 | Claude | One for each thread, kept between turns (`claude.ts:1-2`) | No kill. The broker pauses, temp files go, `turn.completed`, the idle timer starts (`:1348-1365`) | Sign-in or update needed, or team tools failed: `closeSession` (`:1359-1360`). Stop: 3.5 | `closeSession`: end stdin, then `killCliTree` after 5 s (`:861-879`). The time is 10 min by default, 30 s for a chat nobody looks at (`session-idle.ts:51-56`, `:229-235`) |
 | Codex | One `app-server` for each conversation. Kept only after a good turn (`codex.ts:679-680`) | Kept: no kill. Not kept: `stop()` without `turn/interrupt`, then `killCliTree`, and `turn.completed` waits for it (`:638-686`) | Same as not kept | `armIdleClose`, then `killCliTree` (`codex-warm.ts:288-297`, `:324-342`). `OMB_CODEX_SESSION_KEEP=0` ends each process with its turn (`:261`) |
-| ACP | One for each conversation, or shared by up to 6 sessions (`acp/core.ts:285`, `:533-537`) | No kill. The idle timer starts (`:500-522`) | Stop: 3.5 | Last session on the process: `stopEngineTree(child, 5000, 5000)` (`:430`). Shared: `session/close`, and the process is recycled 60 s later (`:456-466`) |
+| ACP | One for each conversation, or shared by up to 6 sessions (`acp/core.ts:285`, `:533-537`) | No kill. The idle timer starts (`:500-522`) | Stop: 3.5 | Last session on the process: `stopEngineTree(child, 5000, 5000)` (`:430`). Shared: `session/close`, and the process is recycled 60 s later (`:456-466`). At `54a74441f`, a driver with `restartOnMcpChange`, now with Antigravity, retires the last process with `stopEngineTree(child, 0, 5_000)` (`acp/core.ts:421-423`) (changed in v0.1.190) |
 | pi | One for each turn | End stdin, `killCliTree`, and `turn.completed` only after the kill is confirmed (`pi.ts:525-541`) | Same | None |
 
 Order of events at a normal Claude turn end (`claude.ts:1537`, then
@@ -572,7 +702,12 @@ dies (`engine-records.ts:1-2`).
    - the earlier server is dead: find what it left (`leftBehind`,
      `:126-144`). It takes a recorded leader with the same start time. It
      also takes a process with the earlier tag in the group or session of a
-     recorded leader.
+     recorded leader. At `54a74441f`, a macOS start time is compared word by
+     word, because `ps` pads a day of one digit. Before, on days 1 to 9 of
+     a month, no leader matched, and the sweep left the engines of a
+     crashed server alive (`engine-records.ts:105-112`, `leftBehind` at
+     `:124-143`, commit `81c25e30c`; the effect is inferred) (changed in
+     v0.1.190).
 6. Send SIGTERM, wait up to 1.5 s, read again, send SIGKILL, wait up to 1 s
    (`:216-226`).
 7. The sweep never touches these (`:136-143`):
@@ -593,7 +728,10 @@ each gate, in this order:
    conversation, not an OS thread. The limit is 16 where the memory gate is
    on. Else it is one for each 2 GiB of memory, from 3 to 16. The Starter
    plan has 1. A direct send at the limit gets HTTP 409 `thread_limit`
-   (`index.ts:7508-7509`). Other paths queue it.
+   (`index.ts:7508-7509`). Other paths queue it. At `54a74441f`, room turns
+   of one bot in different room threads also run at the same time, and
+   they count in this limit (`roomTurnBlocked`, `index.ts:4150-4153`,
+   commit `8c0b3a33d`) (changed in v0.1.190).
 2. **The turn gate** (`engine-memory.ts:317-344`, `admit` `:533-567`). The
    limit is the lower of the plan limit and the server limit. The server
    limit is the lower of memory / 700 MB and the pids limit / 60 tasks
@@ -702,7 +840,8 @@ them (section 9).
 | ACP time before a forced end | 5,000 ms | `acp/core.ts:1047-1050` |
 | Claude close: stdin end, then kill | 5,000 ms | `claude.ts:878` |
 | Permission ask time-out | 15 min | `claude.ts:448` |
-| Restart sweep: SIGTERM wait, SIGKILL wait | 1,500 ms, 1,000 ms | `engine-records.ts:216-226` |
+| Restart sweep: SIGTERM wait, SIGKILL wait | 1,500 ms, 1,000 ms | `engine-records.ts:216-226` (`:211-221` at `54a74441f`) |
+| ACP retire of a `restartOnMcpChange` driver (at `54a74441f`): end-of-input grace, SIGTERM grace | 0 ms, 5,000 ms | `acp/core.ts:391` |
 | Windows command-line limit | 30,000 characters | `procs.ts:37` |
 | Hold after a refused start | 30 s | `process-room.ts:29` |
 | Life of a learned pids limit | 30 min | `process-room.ts:32` |
@@ -727,7 +866,7 @@ them (section 9).
 ### 4.3 What is stored
 
 - `<data>/engine-runs/<tag>/server.json`: `{pid, start, boot, ns}`, mode 0600
-  (`engine-records.ts:158`).
+  (`engine-records.ts:158`; `:157` at `54a74441f`).
 - `<data>/engine-runs/<tag>/<pid>.json`: `{pid, start, at}`, mode 0600
   (`:240`).
 - `<data>/engine-runs/<tag>/clean`: an empty file (`:277`).
@@ -955,7 +1094,11 @@ So for our first target, these limits of the reference apply:
     finds a process by name. Follow it in `bot-engine` from step 9, because
     D10 runs the core inside the desktop, and a crash of the desktop leaves
     the engines running. Reason: follows the reference ("State lost at a
-    restart or a crash" leaves processes).
+    restart or a crash" leaves processes). At `54a74441f` the reference
+    fixed a sweep that missed every leader on macOS on days 1 to 9 of a
+    month, because it compared two text forms of one start time
+    (`engine-records.ts:107-108`, commit `81c25e30c`). So our record keeps
+    the start time as a parsed value, not as text (changed in v0.1.190).
 11. **A test that steer never kills, from the first driver that steers.** The
     reference added the audit after the bug (`steer-sigterm-audit.md`). A
     test with a fake engine that checks the pid is alive after a steer, like
@@ -1023,3 +1166,17 @@ feature:
   was read.
 - That `process-wrap` has the Job Object and process group wrappers that
   point 4 names, and its current version and license.
+- The update to `54a74441f` (2026-12-02):
+  - The commits from `ed8cb7278` to `fa1a92378` are not read for this file.
+    Only the cites in the table "Lines that moved" were mapped to
+    `54a74441f`, by their text. The other cites stay at `ed8cb7278`, and
+    some of them can be wrong at `fa1a92378`.
+  - The sweep miss on macOS before `81c25e30c` is inferred from the code and
+    the commit text. Nobody ran it.
+  - That an Antigravity bot with a computer starts a new process each turn
+    is inferred. Nobody ran it.
+  - Nobody read the history of `retireChild` before `fa1a92378`.
+  - `server/index.ts` changed by 260 lines added and 303 removed in the
+    range. Only `:1676`, `:4150-4153`, `:4422` and `:8599` were checked.
+  - The `asd-ste100` skill was not in the skill list of the writer. The
+    writer applied its rules by hand.

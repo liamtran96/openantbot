@@ -2,7 +2,11 @@
 
 The proposals from the research file
 [`../research/features/acp-core.md`](../research/features/acp-core.md)
-(batch 4, reference commit `ed8cb7278`, and P968 at `fa1a92378`). The steps, the pull requests and the
+(batch 4, reference commit `ed8cb7278`, P968 at `fa1a92378`, and the
+proposals P1197, P1199, P1204, P1216, P1222 and P1223 at `54a74441f`, v0.1.190).
+P1222 comes from
+[`../research/features/acp-adapter.md`](../research/features/acp-adapter.md).
+The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -93,6 +97,9 @@ this file.
     (v0.1.19, v0.1.154).
   - Source: `server/drivers/antigravity.ts:163`, `server/drivers/acp/tool-log.ts:30-71`,
     `core.ts:220`, `:488`.
+  - Note (v0.1.190): at `54a74441f` the flag is at
+    `server/drivers/antigravity.ts:223`. Antigravity is still the only
+    engine that sets it. The problem stays.
 - **P109 (step 9). A cache of an adapter is keyed by the instance id,** not
   by the CLI path.
   - Kind: better than the reference, where two OpenCode instances with
@@ -134,6 +141,9 @@ The main session gives these their P-numbers. The source is the section
 These commits of the reference are after v0.1.187 and are in no release
 yet.
 
+Note (v0.1.190): each commit of this section is now in the release
+v0.1.190 (`54a74441f`, 2026-12-01), the first release after v0.1.187.
+
 - **P968 (step 9). A reply that ends on tool-call markup fails the turn.**
   Follow the reference. At the end of an ACP turn with `end_turn`, the
   core checks the text that it did not send yet. When that text ends on
@@ -169,6 +179,13 @@ yet.
   - P968 of [`driver-contract.md`](driver-contract.md) is the same
     proposal, seen from the contract: an enum variant of the turn end and
     its retry rule. It has one number in both files.
+  - Note (v0.1.190): the lines moved, and the behaviour did not. At
+    `54a74441f`: `server/drivers/acp/turn-state.ts:148-157` (cited
+    `:139-148`), `:164-179` (cited `:155-170`), `:167` (cited `:158`) and
+    `:148` (cited `:139`). The test table is
+    `server/drivers/acp/turn-state.test.ts:120-163` (cited `:118-161`).
+    The option b stays a judgment call: the range adds no test for the two
+    cases.
 
 New facts at `fa1a92378` for proposals that exist. Other groups of this
 update own these commits. See "Changes up to `fa1a92378`" of the research
@@ -187,3 +204,197 @@ file.
   mode that it does not offer, so the adapter first checks the list of
   offered modes (`mistral-vibe.ts:208-213`). That is a reason for P107: a
   success answer alone does not confirm the mode.
+  - Note (v0.1.190): commit `872c5e3ab` added three lines at the top of
+    `mistral-vibe.ts`. At `54a74441f`, `configureSession` is
+    `mistral-vibe.ts:209-224` (cited `:206-221`), and the check of the
+    offered modes is `:213-216` (cited `:208-213`). The behaviour is the
+    same.
+
+## Proposals from the update to `54a74441f` (v0.1.190)
+
+The lead gives these their P-numbers. The source is the section "Changes
+up to `54a74441f` (v0.1.190)" of
+[`../research/features/acp-core.md`](../research/features/acp-core.md),
+and of [`../research/features/acp-adapter.md`](../research/features/acp-adapter.md)
+for the subsection below. Each commit is in the release v0.1.190
+(2026-12-01). A problem number is a row of section 5 of
+[`changelog.md`](../research/changelog.md), counted in the order of its
+table.
+
+- **P1197 (steps 9 and 10). The decision reads the request; the card
+  text reads a record of the turn's tool calls.** The ACP core keeps one
+  record of tool calls for each turn, keyed by the call id. A pure fold
+  over `tool_call` and `tool_call_update` fills it: a missing or `null`
+  field keeps the earlier value, and a new `tool_call` with the same id
+  starts again. The core turns a permission request into two values:
+  `PolicyFacts`, made from the request alone, and `CardText`, made from
+  the request over the record. The decision function of step 10 takes
+  only `PolicyFacts`, so merged text can never reach a decision. A
+  question keeps its own text.
+  - Kind: follows the net result of the reference, with two types.
+  - **Problem in the reference:** the first version put the merged `kind`
+    into the tool name, which drives the automatic verdict, the saved
+    grants and the decision log. A second commit took it back about two
+    hours later (`6e082e4cb`, `a52947e7b`, both in v0.1.190;
+    `server/drivers/acp/core.ts:592`, `:600-604`). The DeepSeek adapter
+    still merges its own record into the request before the decision, and
+    sets `kind: "execute"` for a command
+    (`server/drivers/acp/deepseek.ts:388-399`). The release problems: "A
+    feature added, then removed or reversed" (#6) and "The approval model
+    changed" (#9).
+  - Why: an engine can send a permission request with only the call id
+    (Mistral Vibe 3.1.2) or with no `kind` and no `rawInput` (Kimi Code
+    2.4.1) (`server/drivers/acp/tool-call-details.ts:1-4`). Without the
+    record the card shows "tool" and no command.
+  - Tests: port the cases of `server/drivers/acp/acp.test.ts:1698-1762`
+    and `tool-call-details.test.ts:4-27` as fixtures. The record keeps at
+    most 256 calls (`tool-call-details.ts:6`, `:22`).
+  - Source: `acp-core.md`, "Changes up to `54a74441f`", item 1, and
+    section 3.9 item 5.
+  - Importance: medium.
+  - The same idea as P1198 in
+    [`acp-engine-details.md`](acp-engine-details.md). The main session
+    decides if they merge.
+- **P1199 (step 10). A request with no command input never gets an
+  answer with no card.** When a permission request has no `rawInput`, the
+  core takes the command from the record of P1197 for the safety check. When
+  no command is known, the core shows the card.
+  - Kind: better than the reference. A judgment call: no release names
+    this case.
+  - **Problem in the reference:** for a request with only an id,
+    `acpAnswersAlone(undefined)` finds no command and gives `true`
+    (`server/drivers/permission-command.ts:58-61`, `:69-74`). So on the
+    path that answers with no card (`server/drivers/acp/core.ts:587`),
+    the never-list does not see the command that the earlier `tool_call`
+    named. The reach is small: `allowsAlone` (only Antigravity, a file
+    edit at the level Edits, `server/drivers/antigravity.ts:283-284`) or
+    an old `fullAuto` instance with no approval level. The nearest release
+    problems: "A secret or an access right in the wrong place" (#5) and
+    "The approval model changed" (#9). Not run.
+  - Source: `acp-core.md`, "Changes up to `54a74441f`", item 1.
+  - Related: P386 to P391 (the safety floor), P1197.
+  - Importance: high (a safety check that does not run).
+  - The same idea as P1200 in
+    [`acp-engine-details.md`](acp-engine-details.md). The main session
+    decides if they merge.
+- **P1204 (step 9, with the attachment store of P301). The app's own
+  screenshots stay with the model, by the origin of each server.** When
+  the composition root mounts the MCP servers of a turn, it gives each one
+  an origin: the app's own computer, browser or lent computer, a custom
+  server, or a server from the engine's own config. A driver gives each
+  tool call as a typed `ToolRef { server, tool }`. An ACP adapter states
+  by a capability flag how its engine names an MCP call, with the version
+  that the test used. One pure function decides "attach to the reply" or
+  "for the model only". The bot always gets the image in its tool result.
+  - Kind: follows the aim of the reference, with a different input.
+  - **Problem in the reference:** a picture of the person's desktop or
+    browser went into the chat reply. The fix (`7c2ed6857`, v0.1.190) first
+    matched the server name alone, and a second commit 30 minutes later
+    limited it to the servers that the app mounted (`02451863a`). For ACP
+    the rule reads the free-text title of the call
+    (`server/drivers/acp/tool-items.ts:26`, `core.ts:767`,
+    `turn-state.ts:98`). ACP does not define that title, so for an engine
+    with other titles the screenshots still go into the reply. No test
+    runs the rule through the ACP core. The release problems: "A secret or
+    an access right in the wrong place" (#5) and "A feature added, then
+    removed or reversed" (#6).
+  - Tests: a fake ACP CLI turn with a screenshot from an own server, from
+    a custom server and from a server of the same name that the app did
+    not mount.
+  - Source: `acp-core.md`, "Changes up to `54a74441f`", item 2, and
+    sections 3.8 and 4.2.
+  - Importance: medium.
+  - The same idea as P1205 in
+    [`acp-engine-details.md`](acp-engine-details.md). The main session
+    decides if they merge.
+- **P1216 (step 9). A capability flag "a resumed session keeps its
+  first MCP set".** With the flag, the core starts a new process when the
+  MCP set of a thread, with its bearer, changes. The flag changes only
+  the reuse of a process. The stop of a process that leaves is the same
+  for each engine.
+  - Kind: follows the reference (`be32e53f6`, v0.1.190), with one change.
+    The change is a judgment call: no release names it.
+  - **Problem in the reference:** the same flag `restartOnMcpChange` also
+    picks how a leaving child stops: retire with it, stop the tree without
+    it (`server/drivers/acp/core.ts:421-423`). So a flag about MCP sets
+    changes the stop of a process.
+  - Why: the CLI of Antigravity keeps the MCP servers that it opened first
+    on `session/resume`, so an old bearer gets HTTP 401
+    (`server/drivers/antigravity.ts:202-204`).
+  - Related: P599 keeps one bearer for each thread, so the process stays
+    warm. A computer gets a new bearer in each turn (P599). With this flag
+    that means a cold start in each turn, for an engine with an expensive
+    start (`antigravity.ts:205-206`). Not run.
+  - Source: `acp-core.md`, "Changes up to `54a74441f`", item 3.
+  - Importance: low.
+  - The same idea as P1214 in
+    [`acp-engine-details.md`](acp-engine-details.md) and P1215 in
+    [`engine-process-lifecycle.md`](engine-process-lifecycle.md). The
+    main session decides if they merge.
+- **P1223 (step 9). A guard value owns each fake engine process of a
+  test.** The guard stops the process when it goes out of scope, so a
+  test helper that makes several engines cannot leave one alive.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the cleanup hook knew only the last
+    instance, so each extra permission card of a test left a fake ACP
+    child alive until the test worker stopped. Commit `9500ff2e8`
+    (v0.1.190) fixed it by hand in the helper
+    (`server/drivers/acp/acp.test.ts:1679-1686`). The release problem:
+    "Tests that fail by chance, and a red main branch" (#10).
+  - Source: `acp-core.md`, "Changes up to `54a74441f`", item 6.
+  - Importance: low.
+
+### From `acp-adapter.md`
+
+The source of these proposals is the section "Changes up to `54a74441f`
+(v0.1.190)" of
+[`../research/features/acp-adapter.md`](../research/features/acp-adapter.md).
+The adapter has no plan file of its own.
+
+- **P1222 (step 9, and the window step of the failed turn). A dropped
+  stream is a typed end of the turn.** The adapter maps the error of an
+  engine for a stream that stopped before the end of the turn to a typed
+  stop reason, with a flag "tools may have run". The window chooses its
+  guidance from that type, never from the words of the error.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the window finds the Cursor error
+    "Stream ended without turnEnded" by a pattern on its words, keeps Retry
+    and adds a line that says to check what already ran
+    (`src/components/FailedTurnFix.tsx:26-28`, commits `c5a052504` and
+    `458856dc8`, v0.1.190). A new wording of the CLI removes the guidance,
+    and nothing fails. The release problems: "Sign-in to an engine, and
+    engine CLIs that change" (#4), and "The same work done or delivered two
+    times, or lost" (#2), because a plain retry can run tools again.
+  - Source: `acp-adapter.md`, "Changes up to `54a74441f`", item 5.
+  - Importance: low.
+
+The other changes of `acp-adapter.md` give no new proposal. The order of
+the backups (`8db3a211b`) does not change the path of a sign-out, and the
+rule for own screenshots is P1204.
+
+New facts at `54a74441f` for proposals that exist:
+
+- **P43** ([`chat-driver-tool-calls.md`](chat-driver-tool-calls.md)): the
+  reference offers "for this session" on each ACP permission card
+  (`server/drivers/acp/core.ts:684`). For a request with no input the
+  session key is `null` (`server/drivers/permission-command.ts:130-134`),
+  so when the engine offers no `allow_always` the grant is not kept, and
+  the person is not told (`core.ts:636-640`). This supports P43: offer the
+  choice only when the store can keep its key.
+- **P63:** the fake ACP CLI of the reference got one more knob and one more
+  global flag, `permissionPriorSent`
+  (`server/testing/fake-acp-cli.ts:46-47`, `:587`). The cited range is now
+  `:576-603` (cited `:563-589`), and the global slots are `:586-603`.
+- **P598** ([`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)): the
+  reference added a "tools left out" block to each prompt (`63292208c`)
+  and reverted it in the same release, because its tests failed in CI
+  (`5e834000d`). At `54a74441f` the reference still writes only a log line
+  for the tools that it cuts. P598 stays a gap.
+- **P599** ([`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)):
+  Antigravity now starts a new process when its bearer changes
+  (`server/drivers/antigravity.ts:202-204`). See P1216.
+- The `Clock` note of "New facts for proposals that exist": a test of the
+  reference had to replace `Date.now` to control the admission wait,
+  because the core reads the global clock there
+  (`server/drivers/acp/core.ts:964-966`, commit `702161edc`). Our core
+  takes the wait from the `Clock` too.
