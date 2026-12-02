@@ -191,3 +191,53 @@ From `3aec210` to `54a74441f`, for the citations of this file:
 
 - `server/routes/config.ts:135` (P20) is now `:143`.
 - `server/config.ts:654-678` (P32) is now `:617-641`.
+
+## Update to `b73c43d5e` (v0.1.192)
+
+From the section "Changes up to `b73c43d5e` (v0.1.192)" of
+[`../research/features/write-only-secrets.md`](../research/features/write-only-secrets.md).
+It reads the backend commits from `54a74441f` to `b73c43d5e` (2026-12-02,
+the tag v0.1.192). Each line number in this section is at `b73c43d5e`.
+
+### New proposals
+
+- **P1236 (step 6). A log line about a bad setting value names the field and
+  the kind of the value, not the value.**
+  - Kind: better than the reference. This is a judgment call: no release
+    names this case. The nearest theme of `changelog.md` section 5 is "A
+    secret or an access right in the wrong place".
+  - **Problem in the reference:** when `teammateSkills` or
+    `maxTurnToolCalls` in `config.json` has a bad value, the server logs
+    up to 80 characters of that value (`server/config-switches.ts:35`,
+    `:41`, `:48`, `:52`). A key that the person pastes into the wrong
+    field by hand goes to the log. The reload of the same commit range
+    takes care not to quote the file (`server/config-reload.ts:28-30`), so
+    the two parts follow different rules.
+  - Ours: the warning says "`max_turn_tool_calls` is not a number (a
+    string of 51 characters), using 200". The redaction of P1184 then has
+    nothing to mask in it.
+  - Options:
+    - a. Follow the reference: show a short part of the value.
+    - b. This proposal: never show the value.
+
+### New facts for the proposals that exist
+
+- **P20 and P1184** (a secret type, one redaction): the new reload of the
+  settings file never quotes the file. It reports broken JSON as a line,
+  a column and fixed words, because "a JSON.parse message can carry a
+  piece of it, and config.json holds keys" (`server/config-reload.ts:28-30`,
+  `:87-98`). The tests check that no key is in a reply
+  (`server/routes/config-reload.test.ts:55`). The start-up load already
+  said only "invalid JSON" (`server/config.ts:669-672`). This matches our
+  rule "never log or persist secrets".
+- **Hot reload of a credential:** the reload holds a changed credential
+  for a restart when it changes what an engine would launch
+  (`server/config-reload.ts:142`). Else it applies in memory at once.
+
+### Lines that moved
+
+From `54a74441f` to `b73c43d5e`, for the citations of this file:
+
+- `server/index.ts:11624` is now `:11620`.
+- `server/drivers/openai-chat.ts:248` is now `:247`, `:938` is now
+  `:937`, and `:945-947` is now `:944-946`.

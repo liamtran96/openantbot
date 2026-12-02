@@ -19,6 +19,9 @@ read at two commits:
   changes, and each statement marked "(changed in v0.1.190)" is at
   `54a74441f`. One reader for each group of commits read the diffs
   completely, and `server/index.ts` in ranges.
+- Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
+  v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with
+  lines at `b73c43d5e`.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -328,6 +331,38 @@ Not verified:
 - `server/browser/chrome/profile.ts`: the mode of the folder of a profile.
 - The SQLite facts about `journal_size_limit` and the default
   checkpoint come from the SQLite documentation.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the backend commits from `54a74441f` to `b73c43d5e`
+(2026-12-02, the tag v0.1.192) that change a file that this file cites.
+The clone has no tag v0.1.191. Each line number in this section is at
+`b73c43d5e`. No file mode, no atomic write and no redaction rule changed.
+
+1. **A sixth SQLite setting on `messages.db`** (`173f6235e`). The one line
+   of settings now ends with `PRAGMA cache_size = -16384`, a page cache of
+   16 MiB (`server/message-db.ts:51`). The five settings of item 4 of the
+   section "Changes up to `54a74441f`" stay. `runtime.db` and `bursts.db`
+   have no change. [`store-and-data-format.md`](store-and-data-format.md)
+   has the details.
+2. **Two server maps have a bound** (`fed50f025`, another worktree).
+   `server/skills.ts:44`, `:1287` and `server/workspace.ts:257` keep at
+   most 512 entries. The redaction lines of these files do not change.
+3. **The reload of the settings file writes nothing** (`cf7237a2c`). So it
+   adds no write path to `config.json`
+   ([`environments-and-flags.md`](environments-and-flags.md)).
+4. **Lines that moved.** `server/message-db.ts` lines up to 161 do not
+   move. The file has 984 lines, not 991. `server/drivers/openai-chat.ts`
+   has one fewer line from `54a74441f:144`. `server/workspace.ts` has one
+   more line after `:256`. `server/config.ts` and `server/skills.ts` do
+   not move.
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/drivers/openai-chat.ts:467` (item 7 of the moved lines in "Changes up to `54a74441f`", the mask of keys of 8 or more characters) | `:466` |
+| `server/message-db.ts:46-48`, `:43`, `:48`, `:51` (item 2 of the moved lines in "Changes up to `54a74441f`") | same lines |
+| `server/config.ts:954`, `:953`, `:952`, `:655`, `:645-646` (item 3 of the moved lines in "Changes up to `54a74441f`") | same lines |
+| `server/skills.ts:998` | same line |
 
 ## 2. Files read completely
 

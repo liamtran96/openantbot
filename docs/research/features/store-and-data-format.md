@@ -7,7 +7,10 @@ the data folder). It is for steps 6 and 8 of
 and the SQLite store with the event log of a thread.
 
 The reference project is the local clone next to this repository, at commit
-`ed8cb7278`. The section "Changes up to `54a74441f` (v0.1.190)" reads the
+`ed8cb7278`. The section "Changes up to `b73c43d5e` (v0.1.192)" reads the
+commits from `54a74441f` to `b73c43d5e` (the tag v0.1.192), with lines at
+`b73c43d5e`. A mark "(changed in v0.1.192)" or "(new in v0.1.192)" points
+to it. The section "Changes up to `54a74441f` (v0.1.190)" reads the
 commits from `fa1a92378` to `54a74441f` (the tag v0.1.190), with lines at
 `54a74441f`. A line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
 "(lines at `54a74441f`)" or "(at `54a74441f`)" was corrected by that
@@ -217,6 +220,77 @@ Commits of other owners that change this file: `b9bc3f6b4` (point 3),
 with its four commits (point 7). `72a7b7e41` adds two lines to
 `server/testing/setup.ts` (now 48 lines). Section 2.2 read lines 1-45 of
 it, and no fact of this file changes.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the backend commits from `54a74441f` to `b73c43d5e`
+(2026-12-02, the tag v0.1.192) of the store and the release record. The
+clone has no tag v0.1.191: commit `49fea0d26` makes the version 0.1.191,
+and the merge `9d0bcbf76` brings it in. Each line number in this section
+is at `b73c43d5e`. The UI parts of `173f6235e` and `665f06f63` were not
+read.
+
+1. **The data format did not change.** The released record is
+   `{ "version": "0.1.192", "writes": 2, "reads": 2 }`
+   (`server/data-format-released.json:1-5`). `49fea0d26` and `8017cc84d`
+   change only the version. `DATA_FORMAT` is still `{ writes: 2, reads: 2 }`
+   (`server/data-format.ts:13`). Only the test reads the record
+   (`server/data-format.test.ts:16`, `:32`, `:36`).
+2. **A sixth pragma on `messages.db`** (`173f6235e`). The one line of
+   pragmas ends with `PRAGMA cache_size = -16384`, a page cache of 16 MiB
+   for each connection (`server/message-db.ts:51`). `runtime.db` and
+   `bursts.db` do not change. The read-only connection of the search
+   worker sets no pragma (`server/message-search.worker.ts:9`). No commit
+   message and no comment gives a measured gain.
+3. **More statements come from the statement cache** (`173f6235e`). The
+   cache is not new: a `Map` from the SQL text to a prepared statement
+   (`server/message-db.ts:36`).
+   - `prepared(sql)` is now `preparedOn(db(), sql)` (`:164-170`). About 40
+     more call sites use it, for example the command receipts (`:264`,
+     `:268`), the notification log (`:296-326`), the follow-ups
+     (`:329-361`) and `deleteThreads` (`:646-651`).
+   - SQL that has one `?` for each item of an input stays out of the
+     cache: `:574`, `:660-661`, `:814-815`, `:855-856`.
+   - The cache has no size limit and no eviction. It is emptied when
+     `db()` opens a new handle (`:155`) and in `closeMessageDb()` (`:983`).
+     The backup flush of the workspace calls `closeMessageDb()`
+     (`server/index.ts:11876-11878`).
+4. **The guard of the cache** (`665f06f63`). A connection that `db()` has
+   replaced prepares its own statement, with no cache:
+   `if (database !== handle) return database.prepare(sql);`
+   (`server/message-db.ts:162-165`). Without it, a `transaction()` or
+   `writeFollowups()` that holds the old connection while `db()` opens a
+   new one could put an old statement in the new cache, or run a new
+   statement outside its own transaction (`:173-201`, `:233-241`).
+   - `173f6235e` and `665f06f63` came to main in one merge, `7f049de63`.
+     Neither is on the first-parent line of main before that merge, so no
+     release had the cache without the guard.
+   - Tests: the same statement until close, an old statement throws after
+     close, and new statements on a new file after the file is deleted
+     (`server/message-db.test.ts:717-724`, `:726-738`, `:741-757`). No test
+     drives the guard branch itself.
+5. Section 5 of `changelog.md`: "The same work done or delivered two
+   times, or lost" is avoided by the guard. "Memory and the number of
+   processes": the page cache adds up to 16 MiB for each connection of
+   `messages.db`. "Tests that fail by chance": `665f06f63` also makes two
+   tests of `server/outside-lineage.e2e.test.ts` wait for the report turn
+   (`:323`, `:611`).
+
+`server/message-db.ts` has 984 lines (991 at `54a74441f`). Its lines up to
+161 do not move. `server/index.ts` has 4 fewer lines from
+`54a74441f:1402` (`0e546223d`).
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/message-db.ts:145-159` (`db()`, section 3.8) | `:145-160` |
+| `server/message-db.ts:152-158` (close and open again) | `:152-159`; `:155` also empties the cache |
+| `server/message-db.ts:170-199` (`transaction()`) | `:172-201` |
+| `server/message-db.ts:255-273` (`withCommandReceipt`) | `:256-272` |
+| `server/message-db.ts:230-239` (follow-ups with `FULL`) | `:232-241` |
+| `server/message-db.ts:275`, `:295-304` (the notification log) | `:274`, `:294-303` |
+| `server/message-db.ts:51`, `:4`, `:37`, `:38`, `:42-117`, `:43-49`, `:52-111`, `:112-113`, `:136-140`, `:147`, `:148-151` | same lines |
+| `server/index.ts:2735` (`new Store(`) | `:2731` |
+| `server/index.ts:15136` (`closeMessageDb` at stop) | `:15132` |
 
 ## 2. Files read completely
 
@@ -626,7 +700,8 @@ It opens lazily through `db()` (`:145-159`) (lines at `54a74441f`):
 2. It sets five pragmas in one call (`:51`): `busy_timeout = 5000`,
    `journal_mode = WAL`, `synchronous = NORMAL`, `journal_size_limit =
    67108864` (64 MiB) and `temp_store = MEMORY`. At `ed8cb7278` it set only
-   WAL and `NORMAL` (changed in v0.1.190).
+   WAL and `NORMAL` (changed in v0.1.190). (changed in v0.1.192) The same
+   line now sets six pragmas: `cache_size = -16384` (16 MiB) is new.
 3. It runs `CREATE ... IF NOT EXISTS` for all tables and indexes (`:52-111`).
 4. It adds missing columns, found with `PRAGMA table_info` (`:112-113`,
    `server/cjk-search.ts:62`).
@@ -657,6 +732,11 @@ Writes (lines at `54a74441f`):
   transaction. The comment: "A 202/cancel/dispatch claim must reach disk
   (FULL sync) before its result is published." (`:230-239`).
 - The notification log keeps the newest 500 rows (`:275`, `:295-304`).
+- (new in v0.1.192, lines at `b73c43d5e`) Most statements come from a
+  cache: one prepared statement for each SQL text, for the life of the
+  open handle (`server/message-db.ts:36`, `:162-170`). The cache is
+  emptied when the handle changes (`:155`, `:983`). A connection that is
+  no longer the open handle prepares its own statement (`:165`).
 
 `docs/verification/persistence-performance.md` measured 50 threads of 1,000
 messages. A search on the main thread blocked it for 70 to 90 ms. The
@@ -899,7 +979,10 @@ inbox(id TEXT PRIMARY KEY, owner_bot_id TEXT, owner_thread_id TEXT,
 
 The table is at `54a74441f` (changed in v0.1.190). At `ed8cb7278` the
 `busy_timeout`, `journal_size_limit` and `temp_store` columns were "not set"
-for both databases. Commit `b9bc3f6b4` added them.
+for both databases. Commit `b9bc3f6b4` added them. (changed in v0.1.192)
+`messages.db` also sets `cache_size = -16384`, 16 MiB
+(`server/message-db.ts:51` at `b73c43d5e`, commit `173f6235e`). The other
+two databases set no `cache_size`.
 
 | Database | `journal_mode` | `synchronous` | `busy_timeout` | `journal_size_limit` | `temp_store` | `foreign_keys` | `user_version` |
 |---|---|---|---|---|---|---|---|

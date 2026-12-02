@@ -331,3 +331,48 @@ From the commit of each section to `54a74441f`:
   `server/request-auth.ts` in P95, P101, P893,
   P96, P99 and P61. The range changes these files, and no reader read
   them.
+
+## Update to `b73c43d5e` (v0.1.192)
+
+The research file has the changes in its section "Changes up to
+`b73c43d5e` (v0.1.192)". Each line number below is at `b73c43d5e`
+(2026-12-02, the tag v0.1.192). This update has no new proposal for this
+file.
+
+### New facts for the proposals that exist
+
+- **P101** (what we do not port) gets two facts for the day a server comes
+  into the plan:
+  - The event feed socket takes at most 128 bytes in one message
+    (`server/routes/event-feed.ts:14`). The other sockets of the reference
+    have their own limits (4 KiB to 512 KiB), and the relay 70,000 bytes
+    (`relay/src/config.ts:50`).
+  - The reference pins `ws` 8.23.0 in the server and the relay for
+    "memory exhaustion via unbounded automatic pong responses
+    (GHSA-37g9-w4hg-h9qr)" (`package.json:152`, `relay/package.json:11`,
+    `fca6bf9f7`). The advisory itself was not read. Our plan names no
+    WebSocket crate and sets no message, frame or control-frame limit, so
+    it cannot have this problem now. When a crate is chosen, check that it
+    bounds its replies to control frames, and set a message limit for each
+    socket.
+- **The owner token of the desktop:** the server now gets the token at
+  each start through one dispatcher of the private port
+  (`server/parent-port.ts:28-69`, `server/index.ts:15019`). Before, it
+  could miss the token and refuse the app's own window. Under D10 there is
+  no port and no token.
+- **Per-turn capabilities:** a new kind, `replay?: true`, for a Skill
+  Burger replay of a computer (`server/index.ts:1484`, `:1588`, commit
+  `9c1c3062a` of another worktree). Whether it keeps the rule "only for the
+  active generation" is not verified.
+- **The reload of the settings file** is for the desktop main process only
+  (`server/routes/config-reload.ts:24`, `server/move-back.ts:65-68`).
+
+### Lines that moved
+
+From `54a74441f` to `b73c43d5e`:
+
+- `server/request-auth.ts:760-764` (two places) and `:735-781` are now
+  `:761-765` and `:736-782`. These three plan lines say they are at
+  `ed8cb7278`, but their text fits `54a74441f`. This mapping takes them as
+  at `54a74441f`.
+- `server/index.ts:12391-12392` (P101) is now `:12387-12388`.

@@ -4,8 +4,12 @@ The record of how the reference project stores and applies its feature
 switches, and how its desktop application keeps more than one data folder on
 one computer and switches between them.
 
-- Reference: the reference project, at four commits. Each path below is
+- Reference: the reference project, at five commits. Each path below is
   relative to its clone.
+  - `b73c43d5e` (2026-12-02, the tag v0.1.192): the section "Changes up to
+    `b73c43d5e` (v0.1.192)". The readers read the backend commits from
+    `54a74441f` to `b73c43d5e` that change `config.json`, its reload or a
+    file that this file cites.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement marked "(changed in
     v0.1.190)". The readers read the commits from `fa1a92378` to
@@ -167,6 +171,97 @@ What this file adds to the finished research:
 - `docs/comparison.md:251` cites `server/config.ts:219-248` for the flags.
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section covers the commits from `54a74441f` to `b73c43d5e`, the tag
+v0.1.192 (2026-12-02), that change how the server reads and applies
+`config.json`. The clone has no tag v0.1.191. Each line number in this
+section is at `b73c43d5e`. The menu items of the desktop app in
+`cf7237a2c` are UI and were not read.
+
+1. **Reload of the settings file** (`cf7237a2c`, new). The desktop menu
+   "Reload Settings" calls `POST /api/config/reload`
+   (`server/routes/config-reload.ts:9`).
+   - Another method gets 405. A caller that is not the app's own main
+     process gets 403: "Only the desktop app on this computer can reload
+     its settings file." (`:23-24`). The check `desktopMainMover` needs a
+     desktop-managed server that is not managed, a loopback caller with
+     the desktop main mark, no service trust and no paired device
+     (`server/move-back.ts:65-68`, wired at `server/index.ts:12186`). So
+     a page, a phone, a bot and a hosted server are refused.
+   - The reply is 200 with `{ ok: true, applied, restart }`, or 422 with
+     `{ ok: false, code, error }`. `code` is `missing`, `unreadable`,
+     `json` or `schema` (`server/config-reload.ts:8-10`,
+     `server/routes/config-reload.ts:27`).
+   - The steps (`server/config-reload.ts:111-151`):
+     1. Read the file. No file gives `missing`, and no file is made
+        (`:113-120`).
+     2. Parse the text. Broken JSON gives the line and the column from the
+        reference's own scanner, in words that never quote the file
+        (`:121-126`, `:28-30`, `:87-98`).
+     3. Check the text with the strict stored schema. A refused value
+        gives `schema` with the field name, and the running settings stay
+        as they are (`:127-131`).
+     4. Build the settings with `loadConfig`, read the file again, and
+        refuse with "changed while it was being read. Try again." when the
+        text differs (`:132-134`).
+     5. For each top-level key that differs, hold it for a restart when it
+        is in `RESTART_SECTIONS`, when it changes one of the three held
+        feature flags, or when it changes what an engine would launch.
+        Else write the new value into the running config, or delete the
+        key when the file has no value (`:139-149`).
+   - Held sections: `instances`, `opencodeGo`, `browserEngine`,
+     `browserProfiles`, `localVm`, `vpsIdle`, `vps`, `vpsServers`, `box`,
+     `signIn`, `cacheKeepWarm`, `threads`, `postiz`, `customDomain`,
+     `cliStartup` (`:15-22`). Held flags: `features.browser`,
+     `features.sharedComputers`, `features.usbPhoneTakeover` (`:24`). A
+     held flag holds the whole `features` key (`:157-161`).
+   - The reload writes nothing to disk (`:1-2`). After a reload that
+     applied a section, the server forgets the registry snapshots and
+     sends the config to the windows (`server/index.ts:12186`).
+   - Tests: `server/config-reload.test.ts:17`, `:30`, `:50`, `:61`, `:67`,
+     `:84`; `server/routes/config-reload.test.ts`;
+     `server/config-reload.e2e.test.ts`.
+   - Section 5: "A file written over after a failed read" is avoided (the
+     reload writes nothing). "A secret or an access right in the wrong
+     place" is avoided: the reply has section names only, and the route is
+     for the main process only.
+2. **Two server switches outside `features`** (`801c1ff7f`). The new fields
+   `teammateSkills` and `maxTurnToolCalls` are top-level keys of
+   `config.json`, in their own module with their own defaults
+   (`server/config-switches.ts:1-14`).
+   - The stored schema takes any value for them (`z.unknown()`), and a
+     reader turns a bad value into the default with one log line. So a bad
+     value of these two keys never sets the whole file aside
+     (`server/config-switches.ts:20`, `:37-54`).
+   - A save takes only valid values, and `null` deletes the key
+     (`:22-25`, `server/config.ts:870`, `server/routes/config.ts:677-678`).
+   - A reader gets the value through `cacheUntilConfigChanges`, which reads
+     the file again when its stat changes (`server/config.ts:724-734`,
+     `server/config-switches-live.ts:6-10`). So a hand edit applies at the
+     next turn with no reload.
+   - Commit `e9ab2c9a7` of another worktree moves `teammateSkills` from the
+     `features` map of `GET /api/config` to its top level
+     (`server/index.ts:11564`).
+3. **Not verified before, now confirmed for the reload.** A file that
+   fails the schema leaves each running setting as it was, `cfg.features`
+   too: the reload returns before it sets any key
+   (`server/config-reload.ts:127-131`). The test checks this with a
+   `rooms` value (`server/config-reload.test.ts:50-59`). Section 9 lists
+   this as not verified for the other paths.
+4. **Lines that moved.** `server/index.ts` has 4 fewer lines from
+   `54a74441f:1402` (`0e546223d`). `server/config.ts` has no move. `:389`
+   now also picks `teammateSkills` and `maxTurnToolCalls` into `AppConfig`.
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/index.ts:11595` (the gate list of the answer) | `:11591` |
+| `server/index.ts:11585` | `:11581` |
+| `server/index.ts:11581-11597` (the `features` of the answer) | `:11577-11593` |
+| `server/index.ts:2816-2831` | `:2812-2827` |
+| `server/config.ts:389`, `:563-615` | same lines |
+| `shared/settings-places.ts:107` | `:108` |
 
 ## Changes up to `54a74441f` (v0.1.190)
 

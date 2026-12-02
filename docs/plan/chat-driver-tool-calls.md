@@ -15,7 +15,8 @@ file.
   reference does now. P969 is at `fa1a92378` (after v0.1.187). Updated on
   2026-12-01 to `54a74441f` (the tag v0.1.190) for the changes of the
   section "Changes up to `54a74441f` (v0.1.190)". A line "Update
-  (v0.1.190)" or "New facts (v0.1.190)" is at `54a74441f`.
+  (v0.1.190)" or "New facts (v0.1.190)" is at `54a74441f`. Updated on
+  2026-12-02 to `b73c43d5e` (the tag v0.1.192): see the last section.
 
 ## Proposals
 
@@ -290,3 +291,24 @@ section is at `54a74441f`. The source is the section "Changes up to
   `server/mcp-app-observer.ts:70-72`).
   - Changes: P33, step 12, and the MCP client of
     [`custom-mcp-servers.md`](custom-mcp-servers.md).
+
+## New facts from the update to `b73c43d5e` (v0.1.192)
+
+Each line in this section is at `b73c43d5e` (the tag v0.1.192). This update
+has no new proposal for this file.
+
+- **The limit of tool calls in a turn is a setting.** Commit `801c1ff7f`
+  replaces the constant 200 with the config field `maxTurnToolCalls`:
+  default 200, an integer from 10 to 1000, read one time at the start of
+  each turn (`server/config-switches.ts:12-14`,
+  `server/drivers/openai-chat.ts:533`). The check stays before the batch,
+  and the stop text names the limit that was used (`:738`). The plan of
+  the chat tool loop (P33) and the typed stop reason (P129) are in
+  [`turn-limits.md`](turn-limits.md), which has the details.
+- **Lines that moved.** `server/drivers/openai-chat.ts` lost one line at
+  `54a74441f:144`, so each later line moves up by one:
+  - `server/drivers/openai-chat.ts:554-557` (the wait of a local model for
+    every MCP server, above) is now `:553-556`.
+  - `server/drivers/openai-chat.ts:767-768`, `:773` (the question card,
+    "New proposals from the update to `54a74441f`") are now `:766-767`,
+    `:772`.

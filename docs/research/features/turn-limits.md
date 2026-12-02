@@ -16,6 +16,10 @@ The section "Changes up to `fa1a92378` (after v0.1.187)" is at commit
 `54a74441f`. Its lines are at `54a74441f`. This file was read at
 `ad27f0716`, then batch 16 read `238f2c67e` to `fa1a92378`. The commits
 from `ad27f0716` to `238f2c67e` are not read yet (the catch-up batch).
+Updated on 2026-12-02 to commit `b73c43d5e` (2026-12-02, the tag
+v0.1.192). The section "Changes up to `b73c43d5e` (v0.1.192)" lists the
+changes from `54a74441f` to `b73c43d5e`, with lines at `b73c43d5e`. A mark
+"(changed in v0.1.192)" in an older section points to it.
 
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
@@ -193,6 +197,71 @@ a change of `server/tool-list-budget.ts`. This section does not record them.
 | `server/drivers/pi-mcp-extension.test.ts:308-334` (the shell bound test) | `:422-447` |
 | `server/index.ts:5028` (section 9) | `:5036` |
 
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the net `git diff 54a74441f b73c43d5e` of the files that
+commit `801c1ff7f` changes for this feature. Each line number in this
+section is at `b73c43d5e` (2026-12-02, the tag v0.1.192). The clone has no
+tag v0.1.191. Each commit of the table is before the version commit of
+0.1.191 (`49fea0d26`), so it came in v0.1.191. The
+`teammateSkills` part of `801c1ff7f` belongs to another feature and is not
+described here. The limits 32 calls and 256,000 characters in one reply,
+3 announcement nudges and 128 tools did not change
+(`server/drivers/openai-chat.ts:144`,
+`server/drivers/openai-chat-protocol.ts:15-16`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The limit of tool calls in one chat turn is now the config field `maxTurnToolCalls`, not a constant. The default is 200, the bounds are 10 and 1000. The driver reads it once at the start of each turn, so a change applies from the next turn without a restart. The check stays before the batch, and the batch that passes the limit does not run. The stop text names the number that was used. The constant `MAX_TURN_TOOL_CALLS` is gone. Only the OpenAI-compatible chat driver uses the field. Section 5: answers "A turn or a wait that does not end" as before, and the person can now set the bound | `801c1ff7f` | v0.1.191 | `server/config-switches.ts:12-14`, `:45-54`; `server/config-switches-live.ts:7`, `:10`; `server/drivers/openai-chat.ts:533`, `:738`; test `server/drivers/openai-chat-tools.test.ts:1392-1414` | 3.1, 3.2, 7, 8 (item 2) |
+| The settings registry has the entry `bots.maxTurnToolCalls`. It has no row in the Settings window. Only the owner's own conversation can change it (another bot gets 403), and a value out of range gets 400. Section 5: none | `801c1ff7f` | v0.1.191 | `server/app-settings/registry-config.ts:112-119`; test `server/app-settings/host.test.ts:1007-1026` | 3.2 (new fact) |
+
+**How the limit is read (`801c1ff7f`)**
+
+1. `config.json` holds the field as any value (`z.unknown()`), so a bad
+   value never makes the server set the file aside
+   (`server/config-switches.ts:20`).
+2. No value, or `null`, gives 200 (`:46`).
+3. A value that is not a finite number gives 200 and one log line (`:47-50`).
+4. A number is rounded and then clamped to 10 to 1000. A changed value
+   gives one log line (`:51-52`). The log line shows at most 80 characters
+   of the stored value (`:35`), and each distinct line is logged one time
+   only (`:27-33`).
+5. A save through `PUT /api/config` is strict: an integer from 10 to 1000,
+   or `null` (`:24`). `null` removes the key from the file and from the
+   running config (`server/config.ts:870`, `server/routes/config.ts:677-678`).
+6. The driver gets the value from a cache that reads `config.json` again
+   when the file stat changes, or when the file is less than 2 s old
+   (`server/config.ts:724-734`). It reads the value one time, at the start
+   of the turn (`server/drivers/openai-chat.ts:533`).
+
+**What a turn does at the limit (at `b73c43d5e`)**
+
+1. When `seenCalls` has more ids than the limit, the driver throws
+   "Stopped after N tool calls without a final answer. The steps so far
+   already ran, so ask only for what's left." with N the limit
+   (`server/drivers/openai-chat.ts:738`).
+2. The turn ends with `ok: false`, `stopReason: "error"`, a terminal
+   `runtime.error` and, when the stop can continue, a handoff file and
+   `cap.exhausted` (`:830-833`, `:851-856`, `:857-867`). The model gets no
+   message.
+3. The handoff still counts the ids of the batch that did not run
+   (`toolCalls: seenCalls.size`, `:862`). Section 8, item 4, stays true.
+4. The test sets the limit to 60. The turn makes 61 model requests and 60
+   tool calls, and fails with the text for 60
+   (`server/drivers/openai-chat-tools.test.ts:1392-1414`).
+
+**Cited lines that move by `b73c43d5e`**
+
+Only the citations at `54a74441f` are in this table. The older sections of
+this file cite `ad27f0716` and are not mapped here.
+
+| Cite in this file | Line at `b73c43d5e` |
+|---|---|
+| `server/drivers/openai-chat.ts:144` (the constant 200, section "Changes up to `54a74441f`") | removed: `server/config-switches.ts:12-14` and `server/drivers/openai-chat.ts:533` |
+| `server/index.ts:5034`, `:5036` (`e496e74cf`) | `:5030`, `:5032` |
+| `server/index.ts:5028` (section 9) | `:5024` |
+| `server/drivers/openai-chat.ts:623` (section 7, at `54a74441f`) | `:622` |
+
 ## 2. Files read completely
 
 | File | Lines |
@@ -288,7 +357,7 @@ a change of `server/tool-list-budget.ts`. This section does not record them.
 | Limit | Chat | Codex | Claude | ACP | Pi | Muse Code |
 |---|---|---|---|---|---|---|
 | Model steps in a turn | none (`openai-chat.ts:623`) | none | none: no `--max-turns` | none | none | none found |
-| Tool calls in a turn | 200 (`:143`, `:796`) | none | none | none | none | none found |
+| Tool calls in a turn | 200 (`:143`, `:796`); (changed in v0.1.192) the config field `maxTurnToolCalls`, default 200, 10 to 1000 | none | none | none | none | none found |
 | Tool calls in one reply | 32 (`openai-chat-protocol.ts:14`, `:117`) | none | none | none | none | none found |
 | Arguments of one reply | 256,000 characters (`openai-chat-protocol.ts:15`) | none | none | none | none | none found |
 | One tool call | setting, 1-60 min, default 10 (`config.ts:51-53`, `chat-mcp-tools.ts:114`, `:863`) | 960 s for the product's tools, 560 s for the computer server (`codex.ts:488`, `:491`) | none from the reference | none from the reference | 960 s for each MCP server (`pi-mcp-extension.ts:84`) | not verified |
@@ -299,6 +368,11 @@ a change of `server/tool-list-budget.ts`. This section does not record them.
 | Permission wait | not in this file | 15 min, then deny (`codex.ts:838`) | 15 min, then deny (`claude.ts:448`, `:511`) | 15 min, then deny (`acp/core.ts:673-676`) | no timer (`pi-mcp-extension.ts:723-729`) | not verified |
 
 ### 3.2 A chat turn reaches 200 tool calls
+
+(changed in v0.1.192) 200 is now the default of the config field
+`maxTurnToolCalls`, and the stop text names the limit that was used. The
+steps below stay true for any limit. See "Changes up to `b73c43d5e`
+(v0.1.192)".
 
 1. Each round, the driver adds the steered text of the person (the
    `asides`), joins MCP servers that started late, and asks the model
@@ -722,7 +796,7 @@ Our state at this commit (ours):
 | Topic | Reference | Ours | Where it goes |
 |---|---|---|---|
 | Step limit | None (`openai-chat.ts:623`) | None | The tool loop of the chat driver (P33), `bot-engine::chat` |
-| Tool calls in a turn | 200, before the batch runs (`openai-chat.ts:143`, `:796`) | None | Same |
+| Tool calls in a turn | 200, before the batch runs (`openai-chat.ts:143`, `:796`); (changed in v0.1.192) a config field, default 200, 10 to 1000 (`server/config-switches.ts:12-14` at `b73c43d5e`) | None | Same |
 | Calls and argument size in one reply | 32 and 256,000 characters (`openai-chat-protocol.ts:14-15`) | None. Step 5.1 has the stream chunk types | `bot-engine::chat::wire` when tools come |
 | A stop at a limit | `stopReason: "error"` and English text, read again by a regular expression (`turn-continuation.ts:83`) | `Outcome::Failed` and an error code | `bot-protocol::event` |
 | Handoff and continuation | A Markdown file, then the runtime continues delegated work (`runtime/tree.ts:38-63`) | None | `bot-core` runtime, step 13 |
@@ -746,6 +820,8 @@ Our state at this commit (ours):
    in one reply, argument size, tool deadline, nudges, corrective rounds.
    Reason: D10 says no setting is a constant. The reference has 200, 32 and
    3 as constants, and its document still names a limit that is gone.
+   (changed in v0.1.192) The reference made 200 a config field. 32 and 3
+   stay constants.
 3. **One loop guard, chosen by a capability.** In the reference, the host
    guard never acts on the chat driver because a field is missing
    (`summary`), and the chat guard runs only behind `options.localModel`.

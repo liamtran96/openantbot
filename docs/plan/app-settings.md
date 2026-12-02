@@ -377,3 +377,44 @@ P1084 to P1087 are temporary.
     which has no row. If the author takes P901 option a, the order needs a
     row in Settings first.
   - Source: as above; commits `556b87855`, `7bb9e0552`.
+
+## New facts from the update to `b73c43d5e` (v0.1.192)
+
+The update read the reference from `54a74441f` to `b73c43d5e` (the tag
+v0.1.192, 2026-12-02). Each line in this section is at `b73c43d5e`. This
+update has no new proposal for this file.
+
+- **P901 (a bot sets only values that Settings can show).** A fourth case:
+  the new entry `bots.maxTurnToolCalls` has no row in Settings on purpose.
+  Its help text says "It has no row in Settings; config.json holds it as
+  maxTurnToolCalls." (`server/app-settings/registry-config.ts:114`). Only
+  the owner's bot, the Undo of its card or a hand edit of `config.json`
+  changes it (`server/app-settings/host.test.ts:999-1004`). With option a,
+  this setting needs a row in Settings, or it is not a bot setting.
+- **P290 (some settings are owner-only).** `bots.maxTurnToolCalls` and
+  `bots.teammateSkills` refuse a turn that is not the owner's with 403
+  (`server/app-settings/host.test.ts:1007-1015`). This is the gate of each
+  entry, as before.
+- **P1086 (the `allowed` text comes from the type).** The new entry builds
+  its `allowed` text from the same constants as its schema, "10 to 1000,
+  or null for the default (200)"
+  (`server/app-settings/registry-config.ts:116`). For this entry the text
+  and the check cannot differ. The hand-written text of `ai.routing` does
+  not change (`:56-57`).
+- **A `null` removes the key.** For `maxTurnToolCalls` and
+  `teammateSkills`, a `null` deletes the key from `config.json` and from
+  the running config (`server/config.ts:870`,
+  `server/routes/config.ts:677-678`). The Undo of the first change saves
+  `null`, so the file goes back to no value. Step 6 can do the same with
+  `Option<T>`: `None` removes the field.
+- **Lines that moved.** `server/app-settings/registry-config.ts` has one
+  more line after `54a74441f:12` and 16 more after `:102`:
+  - `:146-151` (`desktops.browserIdleTimeout`, P1085) is now `:163-168`.
+  - `:160-162` is now `:177-179`.
+  - `:148` and `:150` (P901, `desktops.browserIdleTimeout`) are now `:165`
+    and `:167`.
+  - `:51-59` and `:55-56` (P901, P1086, `ai.routing`) are now `:52-60`
+    and `:56-57`.
+  - `shared/settings-places.ts:102` (P901, the composer order) is now
+    `:103`.
+  - `server/app-settings/host.test.ts:523-537` does not move.

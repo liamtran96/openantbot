@@ -494,3 +494,28 @@ to P839 and P514 (above).
     3. A failed heartbeat ends its own stream and writes one log line.
   - Under D10 our window gets its events in the same process, so this
     waits for P836. [`event-bus-fold.md`](event-bus-fold.md) owns the bus.
+
+## New facts of the update to `b73c43d5e` (v0.1.192)
+
+The research file has the facts in its section "Changes up to
+`b73c43d5e` (v0.1.192)". Each line of the reference here is at
+`b73c43d5e` (2026-12-02, the tag v0.1.192). This update has no new
+proposal for this file.
+
+- **P1229 (one session check for each transport):** the WebSocket library
+  of the reference went from `ws` 8.22.0 to 8.23.0 in the server and the
+  relay (`package.json:152`, `relay/package.json:11`, `fca6bf9f7`). The
+  commit message says "memory exhaustion via unbounded automatic pong
+  responses (GHSA-37g9-w4hg-h9qr)". The advisory itself was not read. No
+  server file turns off the automatic pong. The event feed takes at most
+  128 bytes in one message (`server/routes/event-feed.ts:14`), and the
+  relay 70,000 (`relay/src/config.ts:50`).
+- **Our WebSocket crate:** our plan names none. `Cargo.toml`,
+  `docs/decisions.md` and `docs/plan/README.md` have no WebSocket crate,
+  and the plan sets no limit of a message, a frame or a control frame. So
+  the plan cannot have this problem now. If P836 brings a server, the
+  choice of a crate must check that it bounds its replies to control
+  frames, and must set a message limit for each socket, as the reference
+  does.
+- **Lines that moved:** `server/index.ts:4617-4630` and `:4650-4654` (P1229)
+  are now `:4613-4626` and `:4646-4650`.

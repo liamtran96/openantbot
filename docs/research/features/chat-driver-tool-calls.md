@@ -23,6 +23,11 @@ changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
 `54a74441f`. The commits from `e1cc6a290` to `238f2c67e` (v0.1.187) are
 still not read for this file. They belong to the catch-up batch.
 
+Updated on 2026-12-02 to commit `b73c43d5e` (2026-12-02, the tag
+v0.1.192). The section "Changes up to `b73c43d5e` (v0.1.192)" lists the
+changes from `54a74441f` to `b73c43d5e`, with lines at `b73c43d5e`. A mark
+"(changed in v0.1.192)" in an older section points to it.
+
 Two files are complete and are not repeated here:
 [`driver-contract.md`](driver-contract.md) (the request with no tools, the
 stream parser, the retry rules, redaction) and
@@ -319,6 +324,30 @@ the new line:
 | `chat.ts:551` (no session grant without a shell, section 3.9) | `:492` |
 | `mcp.ts:494-495` (the refusal of bad arguments, section 3.7) | `:528` |
 | `server/drivers/acp/turn-state.ts:159` (section "Changes up to `fa1a92378`") | `:168` |
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the net `git diff 54a74441f b73c43d5e` of
+`server/drivers/openai-chat.ts` and of the config files that commit
+`801c1ff7f` adds. Each line number in this section is at `b73c43d5e`
+(2026-12-02, the tag v0.1.192). The clone has no tag v0.1.191. No other
+commit of the range changes the chat tool loop.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The limit of tool calls in one turn is the config field `maxTurnToolCalls`: default 200, an integer from 10 to 1000, read one time at the start of each turn. The constant `MAX_TURN_TOOL_CALLS` is gone. The check stays before the batch. The stop text names the limit that was used: "Stopped after N tool calls without a final answer. The steps so far already ran, so ask only for what's left." The handoff and `cap.exhausted` do not change. A change of the field applies from the next turn, with no restart. [`turn-limits.md`](turn-limits.md) has the details. Section 5: "A turn or a wait that does not end", as before | `801c1ff7f` | v0.1.191 | `server/config-switches.ts:12-14`, `:45-54`; `server/drivers/openai-chat.ts:533`, `:738`, `:857-867`; test `server/drivers/openai-chat-tools.test.ts:1392-1414` | 3.6 (item 2), 3.11 (the limits table and "At 200 calls"), 4.1 |
+
+The file `server/drivers/openai-chat.ts` lost one line (the constant at
+`54a74441f:144`). Each line after it moves up by one.
+
+**Cited lines that move by `b73c43d5e`**
+
+Only the citations at `54a74441f` are in this table.
+
+| Cite | Line at `b73c43d5e` |
+|---|---|
+| `server/drivers/openai-chat.ts:554-557` (plan, P1022) | `:553-556` |
+| `server/drivers/openai-chat.ts:767-768`, `:773` (plan, the question card) | `:766-767`, `:772` |
 
 ## 2. Files read completely
 
@@ -806,7 +835,7 @@ A denial or a pending tool failure has priority: no nudge then.
 | Limit | Value | Where | When it is reached |
 |---|---|---|---|
 | Rounds for a turn | none | `chat.ts:623` | See the note below |
-| Tool calls for a turn | 200 | `chat.ts:143` | The batch that would pass 200 runs no call. `runtime.error`, then `turn.completed` with `ok: false`, `stopReason: "error"` |
+| Tool calls for a turn | 200; (changed in v0.1.192) the default of the config field `maxTurnToolCalls`, 10 to 1000 | `chat.ts:143`; at `b73c43d5e` `server/config-switches.ts:12-14` | The batch that would pass 200 runs no call. `runtime.error`, then `turn.completed` with `ok: false`, `stopReason: "error"` |
 | Tool calls for one reply | 32 | `proto.ts:14` | The turn fails, no call runs |
 | Arguments of one reply | 256,000 characters | `proto.ts:15` | The turn fails, no call runs |
 | Tool name | 64 characters | `proto.ts:181` | The turn fails |
@@ -832,7 +861,9 @@ steps". Commit `e5da2fd3e` (2026-10-05) added `MAX_CHAT_ROUNDS = 64`. Commit
 removed it, and the record was not updated. A test shows a turn with 100
 requests and 99 tool calls that ends with `ok: true`
 (`openai-chat-tools.test.ts:1427-1436`). The limit of 200 tool calls is now
-the only limit on the length of a turn.
+the only limit on the length of a turn. (changed in v0.1.192) 200 is the
+default of the config field `maxTurnToolCalls`, and the stop text names the
+limit that was used. See "Changes up to `b73c43d5e` (v0.1.192)".
 
 **At 200 calls** the text is `Stopped after 200 tool calls without a final
 answer. The steps so far already ran, so ask only for what's left.` The

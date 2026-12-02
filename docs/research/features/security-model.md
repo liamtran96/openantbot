@@ -8,8 +8,12 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at four commits:
+Read at five commits:
 
+- Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
+  v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)" lists the
+  changes, with lines at `b73c43d5e`. Three readers read the backend
+  diffs.
 - Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
   v0.1.190): the section "Changes up to `54a74441f` (v0.1.190)" lists the
   changes. One reader for each group of commits read the diffs completely,
@@ -604,6 +608,66 @@ line is at `54a74441f`.
   `src/locales/en.json`, `DESIGN.md`, `docs/self-hosting.md`,
   `docs/cloud-pro.md` and `electron/workspace-credentials.mjs`. Their
   cited lines were not checked at `54a74441f`.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the backend commits from `54a74441f` to `b73c43d5e`
+(2026-12-02, the tag v0.1.192) that change a trust rule or a file that
+this file cites. The clone has no tag v0.1.191. Each line number in this
+section is at `b73c43d5e`.
+
+1. **The owner token of the desktop reaches the server at each start**
+   (`0e546223d`). Before, a receiver of the private port that started when
+   its module loaded took the start-time messages, and the main receiver of
+   the server missed the token. Then the server refused each change of the
+   app's own window. Now one dispatcher keeps each message until the server
+   listens (`server/parent-port.ts:28-69`, `server/index.ts:15019`). The
+   check of the token does not change: 43 characters of `[A-Za-z0-9_-]`,
+   else "invalid desktop mutation capability", with no token in the error
+   (`server/index.ts:1440-1446`). The token stays in memory and is not
+   written to disk. An end-to-end test proves that a change with the
+   posted token gets 200, and one with no token or another token gets 403
+   (`server/parent-port.e2e.test.ts:23-34`). Section 3.3, item 3, stays
+   true. [`composition-root.md`](composition-root.md) has the dispatcher.
+2. **A new kind of per-turn capability** (`9c1c3062a`, Skill Burger,
+   another worktree's commit, read only in `server/index.ts`).
+   `InternalCapability` (now `:1575-1603`, its comment at `:1574`) gets
+   `replay?: true`, with the comment "minted by the server for a Skill Burger replay of this turn's
+   computer: the gate count and journals leave it out" (`:1588`). The desk
+   mints it from a `computer` capability with
+   `mintInternalCapability({ ...turn, replay: true }, { perTurn: true })`
+   (`:1484`). Whether the rule "only for the active generation" of section
+   3.5 holds for it is not verified.
+3. **The reload of the settings file is for the desktop main process
+   only** (`cf7237a2c`). `POST /api/config/reload` refuses each other
+   caller with 403 (`server/routes/config-reload.ts:14`, `:24`). The check
+   `desktopMainMover` needs a desktop-managed server that is not managed,
+   a loopback caller with the desktop main mark, no service trust and no
+   paired device (`server/move-back.ts:65-68`). A reply never quotes the
+   file. [`write-only-secrets.md`](write-only-secrets.md) has the details.
+4. **`ws` 8.23.0** (`fca6bf9f7`). The server and the relay take `ws` 8.23.0
+   for "memory exhaustion via unbounded automatic pong responses
+   (GHSA-37g9-w4hg-h9qr)", as the commit message says
+   (`package.json:152`, `relay/package.json:11`). The advisory itself was
+   not read. The event feed takes at most 128 bytes in one message
+   (`server/routes/event-feed.ts:14`). Our plan names no WebSocket crate
+   and sets no message, frame or control-frame limit.
+   [`headless-server.md`](headless-server.md) lists each socket and its
+   limit.
+5. **Lines that moved.** `server/index.ts` has 4 fewer lines from
+   `54a74441f:1402`. `server/request-auth.ts` has one more line after
+   `54a74441f:523`, a comment of `66687f49f` with no change of behaviour.
+   `server/routes/config.ts` has two more lines after `54a74441f:676`.
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/index.ts:12391-12392` (the Boat sign-in callback) | `:12387-12388` |
+| `server/index.ts:12270` | `:12266` |
+| `server/request-auth.ts:668-682` | `:669-683` |
+| `server/request-auth.ts:760-764`, `:735-781` (the plan file) | `:761-765`, `:736-782` |
+| `server/routes/config.ts:194-195`, `:608-609`, `:149-152` | same lines |
+| `server/index.ts:1440-1451` (section 3.3) | same lines |
+| `server/index.ts:1574-1606` (section 3.5, at `ed8cb7278`) | `:1575-1603`, the comment at `:1574` |
 
 ## 2. Files read completely
 
