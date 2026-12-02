@@ -3,8 +3,10 @@
 The proposals from the research file
 [`../research/features/store-and-data-format.md`](../research/features/store-and-data-format.md)
 (batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 with the
-commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and the commits
-from `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
+commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
+2026-12-03 with the commits from `54a74441f` to `b73c43d5e`, the tag
+v0.1.192. The commits from
+`ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -171,7 +173,8 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
   opens each database of the store and reads the pragmas back.
   - Kind: better than the reference.
   - **Problem in the reference:** each store sets its pragmas by hand, in
-    three forms: one `exec` with five pragmas (`server/message-db.ts:51`),
+    three forms: one `exec` with five pragmas (`server/message-db.ts:51`;
+    six since v0.1.192, see below),
     five `exec` calls behind a check (`server/runtime/store.ts:235-240`),
     and five `exec` calls behind another check
     (`server/burst/store.ts:79-85`). Until v0.1.190 no store set
@@ -224,3 +227,43 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
   needs a line in it by hand. The doctor is not in our plan. P871 of
   [`workspace-backup.md`](workspace-backup.md) and P18 answer the same
   problem for our data folder.
+
+## New facts at `b73c43d5e` (v0.1.192) for proposals that exist
+
+The source is the section "Changes up to `b73c43d5e` (v0.1.192)" of
+[`../research/features/store-and-data-format.md`](../research/features/store-and-data-format.md).
+Each line of the reference here is at `b73c43d5e` (2026-12-02, the tag
+v0.1.192). This update has no new proposal for this file.
+
+- **P74:** the data format did not change up to v0.1.192. The released
+  record is `{ "version": "0.1.192", "writes": 2, "reads": 2 }`
+  (`server/data-format-released.json:1-5`). The two release commits
+  `49fea0d26` and `8017cc84d` change only the version.
+- **P75:** there is still no `user_version` in the reference.
+- **P78:** the reference now also sets `cache_size = -16384`, a page cache
+  of 16 MiB, on `messages.db` only (`server/message-db.ts:51`, commit
+  `173f6235e`). No commit message or comment gives a measured gain. To
+  follow the reference, P78 takes the same pragma for the message store.
+  Whether to set it on the other stores too is a judgment call.
+- **P1230:** the problem text says "one `exec` with five pragmas". At
+  `b73c43d5e` that line sets six, and only `messages.db` sets
+  `cache_size`. So the three stores differ more now. This supports one
+  place for the pragmas, with a value for each store where the reference
+  has one.
+- **P79 and a note for step 8 (prepared statements).** The reference keeps
+  one prepared statement for each SQL text, for the life of the open
+  handle (`server/message-db.ts:36`, `:162-170`). It empties the cache when
+  the handle changes (`:155`, `:983`). It keeps SQL with one `?` for each
+  input item out of the cache (`:574`, `:660-661`, `:814-815`, `:855-856`).
+  Because it opens a new empty file when the old file is deleted, it
+  needed a guard so that a statement never runs on the other connection
+  (`:162-165`, commit `665f06f63`). The guard came in the same merge as
+  the cache (`7f049de63`), so no release had the problem. With P79 our
+  store does not open a new file in place of a deleted one, and a cache
+  that belongs to one connection cannot run on another. Step 8 can cache
+  the statements of each connection by SQL text, and keep SQL with a
+  variable number of `?` out of the cache. Which Rust crate gives such a
+  cache is not checked here.
+- **Lines that moved:** `server/message-db.ts:145-159` (P79) is now
+  `:145-160`. `server/index.ts:2814` (P76, P77) is `:2810` at
+  `b73c43d5e`.

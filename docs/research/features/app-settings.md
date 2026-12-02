@@ -6,7 +6,10 @@ group 3, parts 13 and 61 of [`../README.md`](../README.md). Step 12 of
 tool), `bot-core` (the settings and the Undo record) and `bot-desktop` (the
 window preferences and the cards).
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - `b73c43d5e` (2026-12-02, the tag v0.1.192): the changes of the section
+    "Changes up to `b73c43d5e` (v0.1.192)". Three readers read the
+    commits from `54a74441f` to `b73c43d5e`.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the changes of the section
     "Changes up to `54a74441f` (v0.1.190)" and each statement that is
     marked "(changed in v0.1.190)" or "at `54a74441f`". Two readers read
@@ -112,6 +115,71 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This update read the commits from `54a74441f` to `b73c43d5e` (the tag
+v0.1.192, 2026-12-02) that touch the server part of this feature. The
+clone has no tag v0.1.191. Each line number in this section is at
+`b73c43d5e`. The entry `bots.teammateSkills` of the same commit belongs to
+another worktree and is not described here.
+
+1. **A new entry, `bots.maxTurnToolCalls`** (`801c1ff7f`). It sets the
+   limit of tool calls in one turn of an OpenAI-compatible chat engine
+   ([`turn-limits.md`](turn-limits.md)).
+   - The value is an integer from 10 to 1000, or `null` for the default
+     200 (`server/app-settings/registry-config.ts:116`). The `allowed` text
+     comes from the same constants as the schema, so the two cannot
+     differ (`:116`).
+   - The help text says: "It has no row in Settings; config.json holds it
+     as maxTurnToolCalls." (`:114`). Its place is `limits`, the Limits
+     page (`:115`). So a bot or a hand edit can change it, and the window
+     shows no control for it.
+   - A `get` reads 200 when the file has no value. `current` gives `null`
+     when the file has no value (`:117`).
+   - The owner's own conversation sets it at once, with an applied card
+     and Undo. Undo saves `null`, the default
+     (`server/app-settings/host.test.ts:999-1004`).
+   - A turn that is not the owner's gets 403, "owner's own conversation",
+     and nothing is saved (`:1007-1015`).
+   - 5, 1001, 60.5 and "lots" get 400 with "10 to 1000" (`:1017-1026`).
+2. **A `null` removes the key** (`801c1ff7f`). For `maxTurnToolCalls` and
+   `teammateSkills`, a `null` in the patch now deletes the key from
+   `config.json` and from the running config (`server/config.ts:870`,
+   `server/routes/config.ts:677-678`). Before, `Object.assign` could not
+   take a key out of the running config. So the Undo of a first change
+   puts the file back to no value, not to the value 200.
+3. **Reload of the settings file** (`cf7237a2c`). The desktop menu can
+   tell the server to read `config.json` again. A value that a bot set
+   and that a person then changed by hand applies at once when its
+   section needs no restart. [`environments-and-flags.md`](environments-and-flags.md)
+   has the details.
+
+Lines that moved: `server/app-settings/registry-config.ts` has one more
+line after `54a74441f:12` and 16 more after `54a74441f:102`.
+`shared/settings-places.ts` has one more line after `54a74441f:64`.
+`server/index.ts` has 4 fewer lines from `54a74441f:1402` (commit
+`0e546223d`, another worktree).
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/app-settings/registry-config.ts:55`, `:56`, `:55-56`, `:51-59` (`ai.routing`) | `:56`, `:57`, `:56-57`, `:52-60` |
+| `server/app-settings/registry-config.ts:146-151`, `:147`, `:148`, `:150` | `:163-168`, `:164`, `:165`, `:167` |
+| `server/app-settings/registry-config.ts:160-162`, `:208`, `:214` | `:177-179`, `:225`, `:231` |
+| `server/app-settings/registry-config.ts:45-208`, `:45-214` (section 4) | `:46-225`, `:46-231` |
+| `shared/settings-places.ts:79`, `:102`, `:107` | `:80`, `:103`, `:108` |
+| `server/index.ts:12690-12751` (internal gate) | `:12686-12747` |
+| `server/index.ts:12693-12696`, `:12737-12746` | `:12689-12692`, `:12733-12742` |
+| `server/index.ts:12197` (composition root), `:12147` (Undo route), `:12144-12150` | `:12193`, `:12143`, `:12140-12146` |
+| `server/index.ts:9264-9313`, `:9283-9332` (`undoAppliedChange`) | `:9260-9309`, `:9279-9328` |
+| `server/index.ts:9287`, `:9302`, `:9303`, `:9305`, `:9310` | `:9283`, `:9298`, `:9299`, `:9301`, `:9306` |
+| `server/index.ts:14066-14068` (dispatch of the internal routes) | `:14062-14064` |
+
+`server/app-settings/host.test.ts:496-506` and `:523-537` do not move: the
+new tests are at the end of the file.
+
+Section 5 problems of the range: none new. The entry follows the rules of
+the other owner-only entries.
 
 ## Changes up to `54a74441f` (v0.1.190)
 

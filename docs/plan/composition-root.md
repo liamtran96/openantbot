@@ -3,8 +3,10 @@
 The proposals from the research file
 [`../research/features/composition-root.md`](../research/features/composition-root.md)
 (batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 with the
-commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and the commits
-from `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
+commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
+2026-12-03 with the commits from `54a74441f` to `b73c43d5e`, the tag
+v0.1.192. The commits from
+`ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -208,3 +210,28 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
   `spawn` can be lost. The token got the same fix before `fa1a92378`. With
   D10 our core runs in the process of the window, so there is no port and
   no such race.
+
+## New facts at `b73c43d5e` (v0.1.192) for proposals that exist
+
+The source is the section "Changes up to `b73c43d5e` (v0.1.192)" of
+[`../research/features/composition-root.md`](../research/features/composition-root.md).
+Each line of the reference here is at `b73c43d5e` (2026-12-02, the tag
+v0.1.192). This update has no new proposal for this file.
+
+- **P89 (build all parts before the first command):** a new case in the
+  reference supports P89. A receiver of the private port that started when
+  its module loaded took the start-time messages. The main receiver started
+  after two top-level awaits (`server/index.ts:724`, `:1397`), so it lost
+  the owner token, and the server refused the app's own window. Commit
+  `0e546223d` fixes this with one dispatcher that keeps each message until
+  the server listens (`server/parent-port.ts:28-69`,
+  `server/index.ts:15019`). P89 gives our root the same rule from the
+  start: no input reaches a part before the root has built all parts.
+- **The desktop start (P90, D10):** the server side of the race of the
+  private port is now fixed too (`server/parent-port.ts`). With D10 our
+  core runs in the process of the window, so there is no port and no such
+  race. The conclusion stays.
+- **P87:** the order of shutdown did not change. The anchors moved:
+  `createGracefulShutdown(` is at `:15077`, `bus.flushWithin(1_000)` at
+  `:15142` and the signal handlers at `:15152`.
+- **The size of `server/index.ts`:** 15,153 lines at `b73c43d5e`.

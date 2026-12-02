@@ -122,3 +122,27 @@ P-number of P1182.
 - **P10.** The reference stores a Gemini model id as an open string with a
   format check, not as a closed list (`server/live-config.ts:29`). This is
   the same rule as P10 for a driver kind.
+
+## Update to `b73c43d5e` (v0.1.192)
+
+The research file has the changes in its section "Changes up to
+`b73c43d5e` (v0.1.192)". Each line number below is at `b73c43d5e`
+(2026-12-02, the tag v0.1.192). This update has no new proposal for this
+file.
+
+### New facts for open proposals
+
+- **P1182.** The reference now does what P1182 proposes, for two keys
+  only. `teammateSkills` and `maxTurnToolCalls` are stored as any value
+  (`server/config-switches.ts:20`). A reader gives the default for a value
+  it does not know, and clamps a number to 10 to 1000, with one log line
+  (`:37-54`). A save stays strict (`:22-25`). The comment gives the reason:
+  "a typo here never sets the whole file aside" (`:4-5`). Each other key
+  still fails the whole file (`server/config.ts:662-678`). So the
+  reference itself now uses the design of P1182 for new keys.
+- **P22.** The new reload of the settings file (`cf7237a2c`) uses the same
+  strict schema (`server/config-reload.ts:127-131`). A file from a newer
+  release gives 422 and the running settings stay. It writes nothing, so
+  it cannot drop an unknown key from the file (`:1-2`). An unknown
+  top-level key is dropped from what it applies
+  (`server/config.ts:272`, `:374`). P22 keeps such a key as raw JSON.

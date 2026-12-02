@@ -7,6 +7,9 @@ modules and the route modules: how `server/index.ts` is split". Part 5 of
 (crates `bot-cli` and `bot-desktop`).
 
 We read the reference project on 2026-11-24, at commit `ed8cb7278`. The
+section "Changes up to `b73c43d5e` (v0.1.192)" reads the commits from
+`54a74441f` to `b73c43d5e` (the tag v0.1.192), with lines at `b73c43d5e`.
+A mark "(changed in v0.1.192)" points to it. The
 section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
 `fa1a92378` to `54a74441f` (the tag v0.1.190), with lines at `54a74441f`. A
 line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
@@ -62,7 +65,7 @@ desktop app starts the server as a child process. This file is about how the
 server is put together, how it starts, and how it stops.
 
 **One file builds everything.** `server/index.ts` has 15,276 lines (15,200
-at `fa1a92378`, 15,157 at `54a74441f`). It
+at `fa1a92378`, 15,157 at `54a74441f`, 15,153 at `b73c43d5e`). It
 has 427 import lines, builds each part in the order of the file, and
 then listens for requests. There is no `main` function and no separate boot
 phase. Each line at the top level of the file runs in order when the file
@@ -176,7 +179,11 @@ also names `83e3a7848`, which is before `fa1a92378`: batch 16 left the
    (`electron/local-computer-grant.node-test.mjs:61-68`). It is the second
    fix of the same race: the token got the same fix before `fa1a92378`.
    This touches the problem "State lost at a restart or a crash": a
-   capability was lost at each start.
+   capability was lost at each start. (changed in v0.1.192) The server
+   side is fixed too: one dispatcher keeps the start-time messages until
+   the server listens (`server/parent-port.ts:28-69`,
+   `server/index.ts:15019` at `b73c43d5e`). See "Changes up to
+   `b73c43d5e` (v0.1.192)".
 4. **The sweep of engines after a crash finds them on each day**
    (`81c25e30c`, section 3.11). On macOS, `ps` puts two spaces before a day
    of one digit ("Dec  1"). The listing dropped one of them, so a recorded
@@ -208,24 +215,24 @@ also names `83e3a7848`, which is before `fa1a92378`: batch 16 left the
    8 cite `index.ts` at `ed8cb7278`. These anchors are at `54a74441f`,
    found by their text. The order of start-up and shutdown is the same.
 
-   | Code | At `ed8cb7278` | At `54a74441f` |
-   |---|---|---|
-   | The data format check, the lease, the stamp | `:654`, `:655-658`, `:666` | `:658`, `:660`, `:670` |
-   | The bot box start | `:720` | `:724` |
-   | `const cfg = loadConfig()` | `:771` | `:775` |
-   | `new ProviderRegistry(`, `await registry.load(` | `:801`, `:1393` | `:805`, `:1397` |
-   | `new EventBus(` | `:1485` | `:1490` |
-   | `new Store(` | `:2731` | `:2735` |
-   | `const upgrades =` | `:4587` | `:4585` |
-   | `Object.assign(cfg, loadConfig())` | `:5108` | `:5068` |
-   | `routines =` (the routines manager) | `:8671` | `:8648` |
-   | `handleRequest`, `dispatchRoutes(ROUTES` | `:12405`, `:12584` | `:12353`, `:12533` |
-   | `{ app: "openmausbot" }` of `/api/health` | `:12549` | `:12498` |
-   | `server.listen(PORT` | `:15142` | `:15022` |
-   | `followupsReady = true`, `await enginesRead` | `:15147`, `:15153` | `:15027`, `:15033` |
-   | `noteTurnsCutByShutdown`, `createGracefulShutdown(` | `:15179`, `:15201` | `:15059`, `:15081` |
-   | `markEngineRunClean()`, `bus.flushWithin(1_000)` | `:15261`, `:15265` | `:15142`, `:15146` |
-   | The signal handlers, the crash guard | `:15275`, `:15276` | `:15156`, `:15157` |
+   | Code | At `ed8cb7278` | At `54a74441f` | At `b73c43d5e` |
+   |---|---|---|---|
+   | The data format check, the lease, the stamp | `:654`, `:655-658`, `:666` | `:658`, `:660`, `:670` | same |
+   | The bot box start | `:720` | `:724` | same |
+   | `const cfg = loadConfig()` | `:771` | `:775` | same |
+   | `new ProviderRegistry(`, `await registry.load(` | `:801`, `:1393` | `:805`, `:1397` | same |
+   | `new EventBus(` | `:1485` | `:1490` | `:1486` |
+   | `new Store(` | `:2731` | `:2735` | `:2731` |
+   | `const upgrades =` | `:4587` | `:4585` | `:4581` |
+   | `Object.assign(cfg, loadConfig())` | `:5108` | `:5068` | `:5064` |
+   | `routines =` (the routines manager) | `:8671` | `:8648` | `:8644` |
+   | `handleRequest`, `dispatchRoutes(ROUTES` | `:12405`, `:12584` | `:12353`, `:12533` | `:12349`, `:12529` |
+   | `{ app: "openmausbot" }` of `/api/health` | `:12549` | `:12498` | `:12494` |
+   | `server.listen(PORT` | `:15142` | `:15022` | `:15018` |
+   | `followupsReady = true`, `await enginesRead` | `:15147`, `:15153` | `:15027`, `:15033` | `:15023`, `:15029` |
+   | `noteTurnsCutByShutdown`, `createGracefulShutdown(` | `:15179`, `:15201` | `:15059`, `:15081` | `:15055`, `:15077` |
+   | `markEngineRunClean()`, `bus.flushWithin(1_000)` | `:15261`, `:15265` | `:15142`, `:15146` | `:15138`, `:15142` |
+   | The signal handlers, the crash guard | `:15275`, `:15276` | `:15156`, `:15157` | `:15152`, `:15153` |
 
 **Commits of the range that this file owns.** The reader of `index.ts` and
 the root read them completely.
@@ -242,6 +249,77 @@ Commits of other owners that change this file: `19f7c6d43` (point 2),
 (point 6), `a81454074` (point 1), `97b8a29b3` and `f8bc11d08` (point 1).
 No line of this file names the list of private files of the doctor, so the
 new name `boat-sign-in.json` changes nothing here.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the backend commits from `54a74441f` to `b73c43d5e`
+(2026-12-02, the tag v0.1.192) that change the start of the server or
+`server/index.ts`. The clone has no tag v0.1.191. Each line number in
+this section is at `b73c43d5e`.
+
+1. **One dispatcher hears the private port of the desktop app**
+   (`0e546223d`, new file `server/parent-port.ts`, 74 lines).
+   - The port is `process.parentPort`, which only the Electron utility
+     process has. Under plain Node `desktopParent` is `undefined`, so a
+     server with no desktop keeps nothing (`server/parent-port.ts:71-74`;
+     test `server/parent-port.test.ts:161-163`).
+   - The fault it fixes: the port delivers the messages posted at start one
+     time, to the listeners that exist then. At `54a74441f`
+     `server/places/place-proxy.ts` listened when its module loaded
+     (`54a74441f:453`). The main receiver of the server is after two
+     top-level awaits (`server/index.ts:724`, `:1397`), so it missed the
+     start-time messages, among them the owner token
+     (`openmausbot:desktop-mutation-token`). Then the server refused the
+     changes of the app's own window. The test at
+     `server/parent-port.test.ts:45-55` shows the fault with a fake port.
+   - How it works: one listener on the port, added when the module loads
+     (`server/parent-port.ts:42`). Each message goes into a backlog of at
+     most 1,024 messages. At the limit the backlog is dropped for good
+     (`:23-24`, `:43`). A new receiver gets a copy of the backlog on a
+     later turn of the event loop, in order, never inside the call that
+     adds it (`:52-64`). Each receiver gets each message and checks the
+     `type` itself. A message that no receiver wants is dropped with no
+     log. A receiver that throws is logged as "[desktop-sync] a private
+     parent message receiver failed: ..." and the others still run
+     (`:34-40`; test `server/parent-port.test.ts:103-121`).
+   - `seal()` drops the backlog (`:67`). It is the first call of the
+     `server.listen` callback (`server/index.ts:15019`). So each receiver
+     added before the server listens gets all the start-time messages.
+   - The receivers: `server/index.ts:1403` (`const utilityParentPort =
+     desktopParent`), the main receiver at `:1470-1482` and four more at
+     `:1534`, `:1542`, `:1553`, `:1563`;
+     `server/browser/egress/registry.ts:49-53` (now added when the module
+     loads, before only in `configure()`), `server/browser/pane/link.ts:302-303`
+     and `server/places/place-proxy.ts:454`.
+   - A guard test fails when a server file other than
+     `server/parent-port.ts` and the test helpers names `parentPort`
+     (`server/parent-port.test.ts:166-192`). An end-to-end test starts the
+     real server behind a fake desktop: a change with the posted owner
+     token gets 200, and one with no token or another token gets 403
+     (`server/parent-port.e2e.test.ts:23-34`).
+   - Section 5 of `changelog.md`: it fixes one case of "State lost at a
+     restart or a crash" (the owner token lost at each start). The backlog
+     has a bound, so it avoids "Memory and the number of processes". A
+     receiver that throws no longer stops the others, but a slow receiver
+     still delays the next one.
+2. **Other hunks of `server/index.ts`.** The range has 25 hunks. Only the
+   hunk of `0e546223d` at `54a74441f:1402-1407` changes the number of lines:
+   six lines become two (`:1402-1403`). Each line from `54a74441f:1408`
+   moves up by 4. The file has 15,153 lines. The other hunks change one
+   line each: the config switches (`801c1ff7f`, `:398`, `:1803`, `:11126`,
+   `:11564`), the reload route (`cf7237a2c`, `:578`, `:12186`), the bounds
+   of two maps (`fed50f025`, `71e14fadd`, `:13756`, `:13761`, `:14353`), and
+   the Skill Burger desk (`9c1c3062a`, `:322`, `:1484`, `:1588`, `:5765`,
+   `:7975`, `:8004`, `:8023`, `:8105`, `:8289`, `:11889`, `:12907`,
+   `:12912`). The order of start-up and shutdown is the same. Point 8 of
+   the section "Changes up to `54a74441f`" has a column for `b73c43d5e`.
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/index.ts:7210`, `:4151-4153`, `:4422-4433`, `:7401-7403` | `:7206`, `:4147-4149`, `:4418-4429`, `:7397-7399` |
+| `server/index.ts:10932-10937`, `:5938`, `:8677`, `:12949` | `:10928-10933`, `:5934`, `:8673`, `:12945` |
+| `server/index.ts:5605-5607`, `:7679`, `:5064` | `:5601-5603`, `:7675`, `:5060` |
+| `server/index.ts:506`, `:774`, `:1346-1348` | same lines |
 
 ## 2. Files read completely
 
@@ -766,7 +844,9 @@ is not in `CLIENT_ALLOW` needs the admin scope ("Default deny",
       check passes, main posts both again (`:1176-1183`), because the child
       adds its listener only after its code loads. The second post of the
       grant is new in `845a68d28` (changed in v0.1.190). The second post of
-      the token came before `fa1a92378`.
+      the token came before `fa1a92378`. (changed in v0.1.192) The server
+      now keeps the messages that come before it listens, for each
+      receiver (`server/parent-port.ts:28-69` at `b73c43d5e`).
 7. **The ready check** (checked: `server-boot-probe.mjs:5-7`, `:91-97`):
    - `GET /api/health` every 25 ms for 5 s, then every 500 ms.
    - Ready only when the answer has the right app name, the process id of

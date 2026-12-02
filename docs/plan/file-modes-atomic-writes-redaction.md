@@ -229,3 +229,16 @@ of P1180 and P1192.
   P979 and in "New facts for proposals that exist" stay at `fa1a92378`.
 - P24: `server/drivers/openai-chat.ts:526` is `:467` (corrected in place).
   P25: `chat.ts:643-657` was not mapped to `54a74441f`.
+
+## Update to `b73c43d5e` (v0.1.192)
+
+The research file has the changes in its section "Changes up to
+`b73c43d5e` (v0.1.192)". Each line number below is at `b73c43d5e`
+(2026-12-02, the tag v0.1.192). No file mode, atomic write or redaction
+rule changed, and this update has no new proposal for this file.
+
+- **P24:** `server/drivers/openai-chat.ts:467` (at `54a74441f`) is now
+  `:466`. The mask did not change.
+- **The SQLite settings:** `messages.db` now also sets
+  `cache_size = -16384` (`server/message-db.ts:51`). The plan of the
+  pragmas is P78 and P1230 in [`store-and-data-format.md`](store-and-data-format.md).

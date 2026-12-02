@@ -321,3 +321,40 @@ fix.
     reference first turned Auto effort on for each person with Helpers
     (`10e9fe26a`), and then put it behind this switch in the same range.
     That is "A feature added, then removed or reversed".
+
+## Proposals from the changes up to `b73c43d5e` (v0.1.192)
+
+Each line in this section is at
+`b73c43d5e` (the tag v0.1.192, 2026-12-02).
+
+- **P1235 (plan, step 6, with P1080). Reload the settings file.** Follows
+  the reference (`cf7237a2c`).
+  - What the reference does: `POST /api/config/reload`, open only to the
+    desktop app's own main process, reads `config.json` again
+    (`server/routes/config-reload.ts:20-29`, `server/move-back.ts:65-68`).
+    It checks the text with the strict schema, keeps the running settings
+    on any error, and never quotes the file in a reply
+    (`server/config-reload.ts:111-131`, `:28-30`, `:87-98`). It refuses
+    when the file changes during the reload (`:134`). It applies only the
+    sections that need no restart, and names the held sections in its
+    reply (`:15-24`, `:139-150`). It writes nothing to disk.
+  - Our port: one `bot-core` function takes the text of the settings file
+    and the running settings, and returns the applied and the held
+    sections. The desktop shell calls it. No HTTP route is needed while
+    D10 has no server.
+  - Options for the held sections:
+    - a. Follow the reference: one list of the names of the sections that
+      need a restart (`server/config-reload.ts:15-22`).
+    - b. A typed mark on each settings field, so that a new field cannot
+      be left out of the list. This is a judgment call: no release names
+      a section that a reload applied when it needed a restart.
+  - Why: follows the reference. It also gives P1080 option c its data:
+    the reply names what applies after a restart.
+- **New facts for P553 and P554.** The reference keeps two new server
+  switches outside `features`, `teammateSkills` and `maxTurnToolCalls`,
+  in their own module with defaults (`server/config-switches.ts:1-14`). A
+  bad stored value of them gives the default and one log line, and never
+  sets the file aside (`:20`, `:37-54`). Other keys still fail the whole
+  file at start. This supports P554 for these two keys.
+- **Lines that moved.** `server/index.ts:11595` (P1082) is now `:11591`.
+  `server/index.ts:2816-2831` (P1080) is now `:2812-2827`.

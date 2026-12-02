@@ -16,7 +16,9 @@ The first reading is at commit `3aec210` (2026-11-23; batch 1 of
 v0.1.190): the section "Changes up to `54a74441f` (v0.1.190)" lists the
 changes. One reader for each group of commits read the diffs completely,
 and `server/index.ts` in ranges. The commits from `3aec210` to `fa1a92378`
-are not read yet.
+are not read yet. Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02,
+the tag v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)",
+with lines at `b73c43d5e`.
 
 ## 1. In short
 
@@ -269,6 +271,52 @@ key field) and `19f7c6d43`.
   leaves it to `fetch`).
 - How the browser tool reads `AGENT_BROWSER_CDP`, and whether an address
   with a credential can reach a log.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the backend commits from `54a74441f` to `b73c43d5e`
+(2026-12-02, the tag v0.1.192) that touch `config.json` and its secrets.
+The clone has no tag v0.1.191. Each line number in this section is at
+`b73c43d5e`.
+
+1. **The reload of the settings file never quotes the file**
+   (`cf7237a2c`, new). `POST /api/config/reload` is for the desktop app's
+   main process only (`server/routes/config-reload.ts:14`, `:24`).
+   - A success reply has section names only: `{ ok, applied, restart }`
+     (`server/config-reload.ts:8-10`).
+   - Broken JSON is reported by the reference's own scanner as a line, a
+     column and a reason in fixed words. The comment gives the reason: "a
+     JSON.parse message can carry a piece of it, and config.json holds
+     keys" (`:28-30`, `:87-98`).
+   - A schema error has the field path and the message of the schema
+     (`:130`). The tests put a key in the file and check that the reply
+     does not contain it (`server/config-reload.test.ts:46`, `:57`,
+     `server/routes/config-reload.test.ts:55`,
+     `server/config-reload.e2e.test.ts:46`). Whether any message of the
+     schema can contain a value of the file is not verified.
+   - The reload writes nothing and logs nothing itself
+     (`server/config-reload.ts:1-2`).
+   - A changed credential is held for a restart when it changes what an
+     engine would launch (`:142`). Else it applies in memory at once.
+     Which credential sections are of each kind is not verified.
+2. **A log line can show a stored value** (`801c1ff7f`). When
+   `teammateSkills` or `maxTurnToolCalls` in `config.json` has a bad
+   value, the server logs one line with up to 80 characters of that value
+   (`server/config-switches.ts:35`, `:41`, `:48`, `:52`). A key pasted
+   into one of these fields by hand reaches the log. No release names
+   this case.
+3. **Lines that moved.** `server/index.ts` has 4 fewer lines from
+   `54a74441f:1402` (`0e546223d`, another worktree).
+   `server/drivers/openai-chat.ts` has one fewer line from
+   `54a74441f:144` (`801c1ff7f`).
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/index.ts:11554`, `:11606-11607`, `:11620`, `:11623`, `:11624` | `:11550`, `:11602-11603`, `:11616`, `:11619`, `:11620` |
+| `server/index.ts:11578-11663`, `:11526-11611`, `:11614-11628` | `:11574-11659`, `:11522-11607`, `:11610-11624` |
+| `server/drivers/openai-chat.ts:248`, `:249` | `:247`, `:248` |
+| `server/drivers/openai-chat.ts:467`, `:526` | `:466`, `:525` |
+| `server/drivers/openai-chat.ts:933-949`, `:986-991` | `:932-948`, `:985-990` |
 
 ## 2. Files read completely
 

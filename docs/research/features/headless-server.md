@@ -15,7 +15,9 @@ host adapter, a machine roster and `GET /api/machine`.
   `main`). The lines of that section are at `fa1a92378`. The section
   "Changes up to `54a74441f` (v0.1.190)" adds the commits up to
   `54a74441f` (2026-12-01, the tag v0.1.190). The lines of that section, and
-  each statement marked "(changed in v0.1.190)", are at `54a74441f`.
+  each statement marked "(changed in v0.1.190)", are at `54a74441f`. The
+  section "Changes up to `b73c43d5e` (v0.1.192)" adds the commits up to
+  `b73c43d5e` (2026-12-02, the tag v0.1.192), with lines at `b73c43d5e`.
 - Rows of [`reference-features.md`](../reference-features.md):
   - 169: `serve` and the supervisor of its processes.
   - 170: the machine roster.
@@ -477,6 +479,57 @@ only where an item above or a mark "(changed in v0.1.190)" says so.
   - `src/components/ServerPairingCard.test.ts:120-131` is `:121-132`.
     `:122-125` is `:123-126`.
   - `src/locales/en.json:5175` is `:5212`.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the backend commits from `54a74441f` to `b73c43d5e`
+(2026-12-02, the tag v0.1.192) that change the server with no desktop.
+The clone has no tag v0.1.191. Each line number in this section is at
+`b73c43d5e`.
+
+1. **`ws` 8.23.0 in the server and the relay** (`fca6bf9f7`). The version
+   goes from 8.22.0 to 8.23.0 (`package.json:152`, `relay/package.json:11`).
+   The commit message is the only source for the reason: "memory
+   exhaustion via unbounded automatic pong responses
+   (GHSA-37g9-w4hg-h9qr)". The advisory itself was not read. No source
+   file changed. No server or relay file sets `autoPong`, so each socket
+   answers a ping by itself. Only a relay test turns it off
+   (`relay/test/splice.test.ts:123`).
+   - The servers of `ws` and their `maxPayload`: the event feed `/api/events`
+     128 bytes (`server/routes/event-feed.ts:14`); the phone screen 4 KiB
+     (`server/routes/phone-screen.ts:17`, `:98`); the desktop views 512 KiB
+     (`server/browser/desktop/views.ts:39`, `:162`); the browser viewers
+     64 KiB (`server/browser/viewers/stream-v2.ts:39`, `:257`); the device
+     links `MAX_CHUNK + 4` (`server/device-links.ts:37`, value not read);
+     the relay 70,000 bytes (`relay/src/server.ts:68-75`,
+     `relay/src/config.ts:50`). Each sets `perMessageDeflate: false`.
+   - Ours: no crate of our plan is a WebSocket server, and the plan sets no
+     limit of a message, a frame or a control frame. P836 decides if a
+     server comes. When a crate is chosen, check that it bounds the replies
+     to control frames, and set a message limit as the reference does.
+2. **The private port of the desktop** (`0e546223d`). A server with no
+   desktop has no `process.parentPort`, so `desktopParent` is `undefined`
+   and nothing is kept (`server/parent-port.ts:71-74`; test
+   `server/parent-port.test.ts:161-163`).
+   [`composition-root.md`](composition-root.md) has the dispatcher.
+3. **The long poll of jobs no longer holds the process open**
+   (`09cc1bf48`, another worktree). The interval of the recheck gets
+   `unref` (`server/routes/jobs.ts:146`). `JOB_WAIT_MAX_MS` does not move
+   (`:13`).
+4. **Lines that moved.** `server/index.ts` has 4 fewer lines from
+   `54a74441f:1402` (15,153 lines). `server/request-auth.ts` has one more
+   line after `54a74441f:523`, a comment of `66687f49f` (786 lines).
+
+| Cite at `54a74441f` | Line at `b73c43d5e` |
+|---|---|
+| `server/index.ts:4650-4654`, `:4617-4630`, `:4647-4649`, `:4660-4680` | `:4646-4650`, `:4613-4626`, `:4643-4645`, `:4656-4676` |
+| `server/index.ts:14417-14423`, `:14416`, `:14402-14425`, `:14849` | `:14413-14419`, `:14412`, `:14398-14421`, `:14845` |
+| `server/index.ts:7589`, `:7708`, `:8156-8158`, `:8723`, `:9338` | `:7585`, `:7704`, `:8152-8154`, `:8719`, `:9334` |
+| `server/index.ts:11908`, `:11887`, `:15022`, `:15143`, `:15156`, `:15157` | `:11904`, `:11883`, `:15018`, `:15139`, `:15152`, `:15153` |
+| `server/index.ts:670`, `:759-770`, `:774` | same lines |
+| `server/request-auth.ts:653-654`, `:759-760` | `:654-655`, `:760-761` |
+| `server/request-auth.ts:88-119`, `:236` | same lines |
+| `server/routes/jobs.ts` (161 lines) | 162 lines |
 
 ## 2. Files read completely
 

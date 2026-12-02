@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/turn-limits.md`](../research/features/turn-limits.md)
 (batch 5, reference commit `ad27f0716`, updated on 2026-12-01 to commit
-`54a74441f`, the tag v0.1.190). The steps, the pull requests and the
+`54a74441f`, the tag v0.1.190, and on 2026-12-02 to commit `b73c43d5e`,
+the tag v0.1.192). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -12,11 +13,13 @@ this file.
 - **State:** all open.
 - **The main finding:** the chat driver has no limit of model steps now.
   The limit of 64 came in v0.1.96 (`e5da2fd3e`) and went in v0.1.166
-  (`d6788b49c`). The limits that stay are on the chat driver only: 200 tool
-  calls in a turn, 32 calls in one reply and 128 tools in a request
-  (`server/drivers/openai-chat.ts:143`, `server/drivers/openai-chat-protocol.ts:14`,
-  `shared/tool-budget.ts:2`). The CLI drivers run their own loop, so the
-  reference can only stop the whole turn.
+  (`d6788b49c`). The limits that stay are on the chat driver only: tool
+  calls in a turn (a config field since v0.1.192: default 200, 10 to 1000),
+  32 calls in one reply and 128 tools in a request
+  (`server/config-switches.ts:12-14` at `b73c43d5e`,
+  `server/drivers/openai-chat-protocol.ts:14`, `shared/tool-budget.ts:2`).
+  The CLI drivers run their own loop, so the reference can only stop the
+  whole turn.
 
 ## Proposals
 
@@ -152,3 +155,40 @@ section is at `54a74441f`.
     The runtime sets it when the turn starts and pauses it while the turn
     waits for a person, so nothing sweeps. No row of section 5 of
     `changelog.md` names this.
+
+## New facts from the update to `b73c43d5e` (v0.1.192)
+
+Each line in this section is at `b73c43d5e`. This update has no new
+proposal for this file.
+
+- **P33 (the chat tool loop).** The reference now does what P33 asks for
+  this limit: the tool calls of one turn come from the config field
+  `maxTurnToolCalls`, not from a constant (commit `801c1ff7f`).
+  - Default 200, an integer from 10 to 1000
+    (`server/config-switches.ts:12-14`).
+  - The stored value is read leniently: no value gives 200, a value that
+    is not a number gives 200, and a number out of range is clamped. Each
+    case logs one line (`:45-54`). A save is strict (`:24`).
+  - The driver reads the value one time at the start of each turn, so a
+    change applies from the next turn (`server/drivers/openai-chat.ts:533`,
+    `server/config-switches-live.ts:7`).
+  - The check stays before the batch (`server/drivers/openai-chat.ts:738`).
+  - The other limits of P33 (32 calls and 256,000 characters in one reply,
+    3 nudges) stay constants (`server/drivers/openai-chat.ts:144`,
+    `server/drivers/openai-chat-protocol.ts:15-16`).
+  - So the `TurnLimits` struct of P33 follows the reference for this field.
+    Its bounds 10 and 1000 can follow the reference too.
+- **P129 (a typed reason for a turn that stops at a limit).** The stop text
+  now has the number of the limit: "Stopped after N tool calls without a
+  final answer. ..." (`server/drivers/openai-chat.ts:738`). The text is
+  still the only carrier of the reason. `LimitReached { limit, used }`
+  carries the same number as a value.
+- **P132 (count only the calls that ran).** Still true at `b73c43d5e`: the
+  handoff gets `toolCalls: seenCalls.size`, and `seenCalls` holds the ids
+  of the batch that did not run (`server/drivers/openai-chat.ts:734-738`,
+  `:862`). Its source lines at `ad27f0716` (`:794`, `:797`, `:915`, `:919`)
+  are now `:736`, `:739`, `:862`, `:866`.
+- **The P33 source line `server/drivers/openai-chat.ts:143-144`.** At
+  `b73c43d5e` the constant 200 is gone, and `:144` is
+  `MAX_ANNOUNCEMENT_NUDGES = 3`. Cite `server/config-switches.ts:12-14` for
+  the 200.

@@ -13,6 +13,9 @@ The section "Changes up to `54a74441f` (v0.1.190)" lists the changes, and
 each statement marked "(changed in v0.1.190)" is at `54a74441f`. One reader
 for each group of commits read the diffs completely, and `server/index.ts`
 in ranges. The commits from `3aec210` to `fa1a92378` are not read yet.
+Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
+v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with lines
+at `b73c43d5e`.
 
 This file adds to [`driver-contract.md`](driver-contract.md). It does
 not repeat that file. It closes two open points of that file: the six wrappers
@@ -210,6 +213,52 @@ Not verified:
   `src/state/config-status.ts`, `src/state/store.tsx` and `DESIGN.md`.
   `server/harness/registry.ts` has no diff in the range.
 - `package.json` changes in the range, but zod stays `4.6.7`.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section reads the backend commits from `54a74441f` to `b73c43d5e`
+(2026-12-02, the tag v0.1.192) that change the load or the save of
+`config.json`. The clone has no tag v0.1.191. Each line number in this
+section is at `b73c43d5e`.
+
+1. **Two keys that a newer value cannot break** (`801c1ff7f`). The stored
+   schema takes any value for `teammateSkills` and `maxTurnToolCalls`
+   (`z.unknown()`, `server/config-switches.ts:20`). A reader turns a value
+   it does not know into the default, and clamps a number out of range to
+   10 to 1000, with one log line (`:37-54`). The comment says: "Stored
+   values are read leniently, so a typo here never sets the whole file
+   aside" (`:4-5`). So a newer release that makes the range wider, or adds
+   a mode, does not make this release ignore the file. A save stays strict
+   (`:22-25`). This is the first part of the reference that does what P1182
+   proposes. Each other key still fails the whole file
+   (`server/config.ts:662-678`).
+2. **A `null` deletes the key** (`801c1ff7f`). `saveConfig` now deletes the
+   key from the file when the patch has `null` for `language`,
+   `computerName`, `everyBotRules`, `vpsServers`, `teammateSkills` or
+   `maxTurnToolCalls` (`server/config.ts:870`). Before, it copied only a
+   value that was not `undefined`. Whether the patch schema of the first
+   four lets a `null` through is not verified.
+3. **Reload of the settings file** (`cf7237a2c`, new). The desktop menu can
+   tell the server to read `config.json` again
+   ([`environments-and-flags.md`](environments-and-flags.md) has the
+   steps). For this feature:
+   - The reload checks the text with the same strict stored schema
+     (`server/config-reload.ts:127-128`). A file with a value that this
+     release refuses gives 422 `schema` and keeps the running settings
+     (`:129-131`). So a file that a newer release wrote is refused, and the
+     server keeps the settings it started with. At the next start the same
+     file is still ignored (`server/config.ts:662-678`).
+   - The stored schema is a plain `z.object` (`server/config.ts:272`,
+     `:374`), so an unknown top-level key is dropped from what the reload
+     applies and is not named in the reply.
+   - The reload writes nothing, so it cannot drop an unknown key from the
+     file (`server/config-reload.ts:1-2`).
+   - Broken JSON gives a line and a column in words that never quote the
+     file (`:28-30`, `:87-98`). The start-up load says only "invalid JSON"
+     for the same file (`server/config.ts:669-672`).
+
+`server/config.ts` has no line move in the range, so no citation of this
+file moves. Lines 40, 364, 389 and 870 changed in place.
 
 ## 2. Files read completely
 
