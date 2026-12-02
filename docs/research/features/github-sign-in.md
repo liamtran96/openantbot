@@ -1087,6 +1087,9 @@ written over it until it is repaired" (`server/vault-store.ts:221-246`,
 throws too (`:582-587`). A missing key file with an existing Vault file is
 unreadable too, and the write makes no new key (`:226-228`). The section
 "Changes up to `54a74441f` (v0.1.190)" has the effect on the sign-in.
+The paste of a token removes the own gh folder before it calls
+`setGithubToken` (`server/github/sign-in.ts:423-424`), so a refused write
+leaves no GitHub sign-in.
 
 ### 4.3 The environment of each gh process
 

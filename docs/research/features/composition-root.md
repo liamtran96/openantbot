@@ -554,7 +554,11 @@ The callback runs these steps in order (checked: `index.ts:15142-15160`):
 
 The listen address is `127.0.0.1`. With `OMB_LAN=1` it is `0.0.0.0`, and a
 connection from an address that is not private is closed
-(`lan-address.ts:53-59`).
+(`lan-address.ts:53-59`). Since `83e3a7848`, when the main server listens
+on `0.0.0.0` at the same port, the tailnet share opens no listener of its
+own for a tailnet IPv4 address: the main listener covers it
+(`tailnet-listener.ts:150-156`, `:165` at `fa1a92378`; changed after
+v0.1.187).
 
 **What a client can do before all work is ready:**
 

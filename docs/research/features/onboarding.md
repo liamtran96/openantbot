@@ -168,6 +168,12 @@ this section is at `fa1a92378`.
 
 No commit of this range changes this feature.
 
+Lines that moved: commit `3ed8c1b0c` (the desktop app's analytics) adds 23
+lines above the email gate in `src/lib/analytics.ts`. The older sections
+cite the gate at `42f86aefd`: `:203-210`, `:204-210`, `:205-210` and
+`:208-210` are `:226-233`, `:227-233`, `:228-233` and `:231-233` at
+`fa1a92378`. The gate itself has no change.
+
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
 | None. The pairing block that the phone step of the wizard prints now checks the link against the rule of the phone app. The wizard's routes give an HTTPS address, or `http://<MagicDNS name>:<port>` when `tailscale serve` cannot front the server. The phone app accepts both, so the wizard prints the same text as before. [`headless-server.md`](headless-server.md) has the change | `7479711c3` | after v0.1.187 | `server/cli.ts:335-347`, `:746-751`; `server/cli-pairing.ts:52`; `server/tailscale.ts:123-135`; `electron/tailnet.mjs:88-91`; `packages/phone-protocol/src/pairing-code.ts:123`, `:126` | none |
