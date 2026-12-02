@@ -5,6 +5,15 @@ Read on 2026-11-23 for part 2 of [`../README.md`](../README.md), and for steps
 paths are in the reference project, under `server/` unless a path starts with
 another folder (`src/`, `shared/`). Nobody opened the `enterprise/` directory.
 
+The reference commit of that read is `3aec210` ([`../progress.md`](../progress.md):
+"Batches 1 and 2 read `3aec210`").
+
+Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag v0.1.190).
+The section "Changes up to `54a74441f` (v0.1.190)" lists the changes, and
+each statement marked "(changed in v0.1.190)" is at `54a74441f`. One reader
+for each group of commits read the diffs completely, and `server/index.ts`
+in ranges. The commits from `3aec210` to `fa1a92378` are not read yet.
+
 This file adds to [`driver-contract.md`](driver-contract.md). It does
 not repeat that file. It closes two open points of that file: the six wrappers
 around each instance, and the lines of `config.ts` that were not read.
@@ -50,6 +59,157 @@ instance, an unknown top-level key and an unknown feature switch. It does not
 hold for an unknown key in one of about 16 "strict" sections, or for a new
 value of a closed list (an enum). In those cases the older version ignores
 the whole file and starts with default settings (section 3.1).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This update reads the commits from `fa1a92378` to `54a74441f`
+(2026-12-01). `fa1a92378` and the commits after it are first in the tag
+v0.1.190, because v0.1.188 and v0.1.189 have no tag. This file was read at
+`3aec210`. So the commits from `3aec210` to `fa1a92378` are not read yet.
+They belong to the catch-up batch. Each line number in this section is at
+`54a74441f`, unless a line names another commit. The whole-file rule of
+section 3.1 step 7 was read at `3aec210` and not again. So each statement
+below that an older release "ignores the whole file" is an inference from
+the schemas and that rule. No code was run.
+
+The range adds new evidence for the main finding. It adds no fix of it: one
+bad value of a known key, or one new key in a strict section, still makes a
+release ignore all of `config.json`. No release of `changelog.md` section 5
+names a settings file that is ignored. The nearest theme is "A file written
+over after a failed read" (v0.1.103, v0.1.107, v0.1.151), which is about a
+write, not a load. So each item is a judgment call.
+
+1. **A new Live service is a new boolean, not a new enum value**
+   (`33d0706c9`). The service "Codex (ChatGPT sign-in)" is stored as
+   `live.useCodex` (`server/live-config.ts:17`, `:44`). The enum `provider`
+   does not change (`:16`). `liveProvider()` gives "codex" when `useCodex`
+   is set (`:66-67`). The save sets `useCodex: true` and keeps `provider`
+   and the key (`server/live-settings.ts:62-64`). The comment says: "Older
+   releases still read the saved service and its key" (`:43`). The
+   variable `OMB_LIVE_PROVIDER=codex` also sets it
+   (`server/live-config.ts:112-116`). The reference here works around its
+   own rule of section 3.1 step 4: a new enum value would make an older
+   release ignore the file. An older release drops `useCodex` and uses the
+   saved `provider`. This is an example for point 2 of section 8.
+2. **`liveConfigSchema` is not strict, but its numbers have bounds.** It
+   ends with `});` and no `.strict()` (`server/live-config.ts:13-37`), and
+   the app schema reads it as `live: liveConfigSchema.optional()`
+   (`server/config.ts:335`). So an unknown key in `live` is dropped at
+   load. A value of a known key that is out of range fails the whole file.
+   The range adds these bounded keys:
+   - `standby` and `standbyIdleSeconds`, 5 to 60 (`server/live-config.ts:9-10`,
+     `:32-33`; `2c4d7c9bf`). The read side gives 15 when the stored value
+     is out of range (`server/live-settings.ts:110-113`), but the load
+     already refuses such a value.
+   - `historyMessages` 0 to 200, `historyMessageChars` 100 to 12,000 and
+     `historyTotalChars` 500 to 60,000 (`server/live-config.ts:34-36`;
+     `f4e861e18`).
+   - A newer release that makes a range wider (for example 90 s of
+     standby) can write a value that this release refuses. Then this
+     release ignores the whole file. The test checks only the patch parser
+     (`server/config.test.ts:2329`). No test loads such a file.
+3. **The history limits are stored wide and cut at use** (`f4e861e18`).
+   The stored bounds are the widest of all services. The limit of the
+   chosen service is applied by a clamp, not by a refusal
+   (`resolveLiveHistoryLimits`, `packages/phone-protocol/src/live-call.ts:275-291`;
+   the limits of each service `:260-268`). So a value that is too high for
+   a service that the person chooses later fails nothing. A save is checked
+   against the limit of its service and answers 400
+   (`server/live-config.ts:94`, `server/routes/live.ts:155-156`). This is
+   the form "load wide, clamp at use". It limits the whole-file failure to a
+   value outside the widest range.
+4. **A model id is an open string** (`977b5fd20`). `live.geminiModel` is a
+   string of up to 80 characters with a format check, not a closed list
+   (`server/live-config.ts:29`; `packages/phone-protocol/src/live-call.ts:197-204`).
+   So a model that a newer release adds loads in this release. This is the
+   open value that point 1 of section 8 asks for.
+5. **A wider range breaks a downgrade** (`13e5d88af`).
+   `browserEngine.idleTimeoutMinutes` may now be 0, "never close"
+   (`server/browser/config.ts:49`). At `fa1a92378` the minimum was 1
+   (`server/browser/config.ts:25` at `fa1a92378`). `browserEngineConfigSchema`
+   is not strict (it ends at `:60`), so the hazard is the value, not a key.
+   A `config.json` saved with `idleTimeoutMinutes: 0` fails the schema of a
+   release at or before `fa1a92378`, and that release ignores the whole
+   file. The app schema reads the section at `server/config.ts:368`.
+6. **A new key in a strict section** (`c11c91bac`). A My Chrome profile can
+   name its own running Chrome with `browserProfiles[].cdpUrl`, set only by
+   a hand edit of `config.json`.
+   - The profile schemas moved to `server/browser/config.ts`.
+     `browserProfileSchema` is strict (`:23-29`). `legacyBrowserProfileSchema`
+     is `browserProfileSchema.extend({...})` with a `.refine` (`:31-39`).
+     The stored config reads profiles through the second one
+     (`server/config.ts:165-168`, `:376`). Whether `.extend` of a strict
+     object stays strict in zod 4 was not run.
+   - `cdpUrl` must be a port from 1 to 65535 or an http(s) or ws(s) URL, and
+     only on a profile with `browser: "chrome"` (`server/browser/config.ts:35-38`).
+     A bad value fails the whole stored parse (test
+     `server/config.test.ts:600-610`). So one typo in a hand-edited address
+     makes the server ignore all of `config.json` and start with defaults.
+   - At `fa1a92378` the stored profile schema is strict and has no `cdpUrl`
+     (`server/config.ts:82-87` at `fa1a92378`). So a file with a `cdpUrl`
+     that `54a74441f` reads makes each older release ignore the whole file.
+     The docs tell people to add the key by hand
+     (`docs/browser-packaging.md:100-102`).
+   - A save keeps `cdpUrl` when the client sends the profile again as
+     "chrome", and drops it when the profile becomes Built-in
+     (`server/config.ts:902-906`; test `server/config.test.ts:2002-2009`).
+     Section 3.6 step 6 stays true: `browserProfiles` is replaced whole,
+     and the server merges back two fields from disk (`partitionId`,
+     `cdpUrl`).
+7. **The client keeps a newer field for one setting only** (`0897f8978`).
+   The rule of the config frame is "A setting left out here is wiped from
+   state.config whenever a config frame lands"
+   (`src/lib/config-status-frame.ts:3`). `threadTitles` is the first field
+   that keeps the held value when a frame leaves it out (`:40`). This is a
+   form of the same rule in the window.
+8. **Fields of an instance's `config` round-trip.** The custom request
+   headers of an OpenAI-compatible server (`62f14341f`, `3192c1128`) and its
+   flag `local: true` (`b14f59343`) are in the `config` of the instance,
+   which the load keeps whole as raw JSON (section 3.1 step 4). So an older
+   release keeps them.
+
+Lines that moved. The old line is at `3aec210`. Part of a move can be
+before `fa1a92378`, and the reader did not split it.
+
+1. Section 3.1 step 4, "the browser profile (81, 87)" of `config.ts`: the
+   strict profile schemas are now `server/browser/config.ts:23-29` and
+   `:31-39`.
+2. Section 5, `src/lib/engine-rail.ts:7-11` is `:12-17`. It also lets
+   through a GLM instance that is signed in and has no models (`:15-16`).
+3. Section 5, `src/components/ProviderIcons.tsx:223-228` is `:224-228`
+   (the letter or "?" at `:226`).
+4. Section 5, `src/components/ModelPicker.tsx:571` ("Setup required") is
+   `:554`. The `EngineSetup` box (`:724-730`) is at `:739`. The cite
+   `:770-772` was not matched.
+5. Section 5, `src/lib/simple-model-menu.ts:149` ("Unavailable") is `:147`.
+6. Section 3.6 steps 7 and 10, `config.ts:991` (the write) is `:954`. Step
+   9, `:990` (the backup) is `:953`.
+
+Not verified:
+
+- The commits from `3aec210` to `fa1a92378` (the catch-up batch).
+- That an older release ignores the whole file for `cdpUrl`,
+  `idleTimeoutMinutes: 0`, or an out-of-range `standbyIdleSeconds` or
+  `history*`. This is an inference from the schemas and section 3.1 step
+  7.
+- Whether `.extend()` of a strict zod 4 object stays strict
+  (`server/browser/config.ts:31`).
+- Cited files that the range changes and that no reader read for this
+  file, except the lines above: `server/index.ts`, `server/config.ts`,
+  `server/config.test.ts`, `server/routes/config.ts`,
+  `server/routes/instances.ts`, `server/routes/instances.test.ts`,
+  `server/contracts.ts`, `server/drivers/claude.ts`,
+  `server/drivers/codex.ts`, `server/drivers/openai-compat.ts`,
+  `server/drivers/local-inject.ts`, `server/local-vm-settings.ts`,
+  `server/provider-icon.ts`, `server/routes/bot-messages.ts`,
+  `server/side-jobs.ts`, `server/workspace-backup-policy.ts`,
+  `src/App.tsx`, `src/components/ChatView.tsx`,
+  `src/components/Composer.tsx`, `src/components/keys/KeyRow.tsx`,
+  `src/components/onboarding/MeetScreen.tsx`,
+  `src/components/bot-settings/ModelSection.tsx`,
+  `src/state/config-status.ts`, `src/state/store.tsx` and `DESIGN.md`.
+  `server/harness/registry.ts` has no diff in the range.
+- `package.json` changes in the range, but zod stays `4.6.7`.
 
 ## 2. Files read completely
 
@@ -143,7 +303,9 @@ Read in ranges only:
    `safetyFloor` (392). Other files add `loopGuard`
    (`host/loop-guard.ts:34`), `usageCaps` (`usage-caps-config.ts:11`),
    `newBotDefaults` (`new-bot-defaults.ts:112`) and the image slots
-   (`image-generation-config.ts:8`).
+   (`image-generation-config.ts:8`). At `54a74441f` the two browser
+   profile schemas are in `server/browser/config.ts:23-29`, `:31-39`, and
+   the profile has a new key `cdpUrl` (changed in v0.1.190).
 
 5. Some parts are loose on purpose. One bad entry is dropped, not the file:
    `vpsServers` (`vps-config.ts:36-43`), `mcpServers` (`config.ts:399-400`),
@@ -459,7 +621,8 @@ installed, and the person is told to install something that is installed.
   - its name, or the driver kind;
   - the raw driver kind as the subtitle (`EngineLibrary.tsx:26-28`);
   - an icon with one letter of the driver kind, or "?"
-    (`src/components/ProviderIcons.tsx:223-228`);
+    (`src/components/ProviderIcons.tsx:223-228`; `:224-228` at
+    `54a74441f`);
   - the chip "Needs setup" and the action "Set up", in the "Needs setup"
     section;
   - in the simple view, the row is under "More providers" and has no status
@@ -472,13 +635,16 @@ installed, and the person is told to install something that is installed.
 **The model pickers:**
 
 - The chat header and bot settings list only available instances with
-  models, plus the one that the bot uses (`src/lib/engine-rail.ts:7-11`).
+  models, plus the one that the bot uses (`src/lib/engine-rail.ts:7-11`;
+  `:12-17` at `54a74441f`, which also lets through a signed-in GLM
+  instance with no models, changed in v0.1.190).
 - When the bot's instance is unavailable: a warning dot and "Setup required"
   on the trigger, and the `EngineSetup` box in the full view
-  (`ModelPicker.tsx:571`, `:724-730`, `:770-772`).
+  (`ModelPicker.tsx:571`, `:724-730`, `:770-772`; at `54a74441f`
+  "Setup required" is `:554` and the box is `:739`).
 - When the bot's instance is absent from the list: a grey circle and the raw
   model id, or "Unavailable" in the simple menu
-  (`src/lib/simple-model-menu.ts:149`).
+  (`src/lib/simple-model-menu.ts:149`; `:147` at `54a74441f`).
 - Automatic recovery shows a saved backup that is not available as a disabled
   option "{instanceId} (unavailable)" (`AutomaticRecoverySettings.tsx:78`).
 
@@ -530,6 +696,11 @@ What has no test:
 
 - An unknown key in a strict section, or a new enum value, from a newer
   version. The whole-file failure is tested only with a missing field.
+  At `54a74441f` a test also expects a bad `cdpUrl` to fail the stored
+  parse (`server/config.test.ts:600-610`), but no test reads a newer file
+  with an older release: a `cdpUrl`, `idleTimeoutMinutes: 0`, or a value
+  of `standbyIdleSeconds` or `history*` outside this release's range
+  (changed in v0.1.190).
 - The exact reason text of an unknown driver (the test checks only that it
   contains the name).
 - A `create` that throws synchronously, a `defaultConfig` that throws, a
@@ -656,7 +827,11 @@ Where we differ, or where the plan is silent:
   read, so "no reason contains a secret" is not proved.
   `claude.ts:615` puts a config value (the permission mode) in an error.
 - The ends of `liveConfigSchema`, `deciderConfigSchema` and
-  `imageGenConfigSchema`: whether they are strict.
+  `imageGenConfigSchema`: whether they are strict. Resolved at `54a74441f`
+  for `liveConfigSchema`: it is not strict (`server/live-config.ts:13-37`).
+  `browserEngineConfigSchema` is not strict either
+  (`server/browser/config.ts:46-60`). The other two are still not
+  verified.
 - Where `engineHomes.start()` is called relative to `registry.load`. If it
   runs later, the instances of the first load are not wrapped by
   `withEngineHomes`.

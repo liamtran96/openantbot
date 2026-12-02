@@ -54,3 +54,140 @@ step when that step is split into pull requests.
 | # | Step | Note | Source |
 |---|---|---|---|
 | P40 | 9 | Give a key only to the child process of an engine, never to our own environment | `write-only-secrets.md` 8.8 |
+
+## Update to `54a74441f` (v0.1.190)
+
+From the section "Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/write-only-secrets.md`](../research/features/write-only-secrets.md).
+It reads the commits from `fa1a92378` to `54a74441f` (2026-12-01, the tag
+v0.1.190). `fa1a92378` and the commits after it are first in the tag
+v0.1.190, because v0.1.188 and v0.1.189 have no tag. The research file was
+read at `3aec210`, and the commits from `3aec210` to `fa1a92378` are not
+read yet. Each line number in this section is at `54a74441f`. The proposals
+have the labels P1183, P1184, P1185, P1189, P1190 and P1196. The main session
+gives the P-numbers.
+
+### New proposals
+
+- **P1185 (step 6). One table of secret fields.** Each row has the path
+  in the settings, the keychain entry, the status slot and the check before
+  the save. The redaction list, the strip list of a child, the status of
+  the window and the store come from that table. A test checks that each
+  field of the secret type is in it.
+  - Kind: better than the reference. A judgment call: no release of
+    `changelog.md` section 5 names a key that one list missed.
+  - **Problem in the reference:** one new key is added by hand to about ten
+    lists in eight files. The Cartesia key of v0.1.190 is an example
+    (`electron/workspace-credentials.mjs:20`,
+    `electron/credential-patch.mjs:22`, `server/config.ts:710`, `:756`,
+    `server/credential-env.ts:27`, `electron/diagnostics.mjs:28`,
+    `server/key-hint.ts:22`, `server/routes/config.ts:635`,
+    `src/components/keys/key-catalog.ts:162-166`). A list that misses a key
+    sends it to a child process, to a diagnostics report or to
+    `config.json`. That is the theme "A secret or an access right in the
+    wrong place" (v0.1.19, v0.1.101, v0.1.181), but those releases do not
+    say that a missed list was the cause.
+  - Source: the research file, section "Changes up to `54a74441f`", item 1.
+- **P1183 (step 7, with P20). Each value of a custom request header is
+  write-only.** The window gets the name of the header and `configured`
+  only, never a value. The person does not decide if a value is secret.
+  - Kind: better than the reference.
+  - **Problem in the reference:** an admin gets back the value of each
+    header that the reference does not see as sensitive. When the person
+    does not tick "secret", a guess from the name and the value decides
+    (`server/drivers/openai-compat-headers.ts:91-93`, `:220-240`). So a
+    token with an unusual name and shape is shown again in the window. The
+    release problem: "A secret or an access right in the wrong place"
+    (v0.1.154; and v0.1.182, where the reference also stops a publish only
+    on "anything that looks like a key or token").
+  - Source: `server/drivers/openai-compat-headers.ts:91-93`, `:220-240`,
+    `server/index.ts:11624`.
+- **P1184 (step 5, with the redaction of step 6). The chat driver masks
+  each known secret value in each text that it returns.** The values are
+  the API key and each secret header. The texts are the reply, the answer
+  of a helper call and each error. An error of a provider becomes fixed
+  words from its status code, and its body is not shown.
+  - Kind: better than the reference for the key. The fixed words follow
+    the reference.
+  - **Problem in the reference:** the helper call `generateText` masks the
+    secret header values in its answer and its error, but not the API key
+    (`server/drivers/openai-chat.ts:938`, `:945-947`). A provider can repeat
+    the key in the body of an error (research section 8, point 9). The
+    release problem: "A secret or an access right in the wrong place"
+    (v0.1.154, streamed text masked only "once the message is saved").
+  - Follow: the Cartesia client cancels the body of an error and gives
+    only the status. Its comment says: "Remote errors can echo a credential
+    or private transcript" (`server/tts/cartesia.ts:26-33`).
+  - Related: point 9 of section 8 of the research file.
+- **P1190 (step 5). A credential belongs to the address it was saved
+  for.** A change of the address of a model server to another origin
+  removes its key and its secret headers. A request that carries a
+  credential header refuses a redirect.
+  - Kind: follows the reference. To refuse a redirect also for the
+    `authorization` request with no custom header is a judgment call: the
+    reference leaves that request to the rule of `fetch`, and this was not
+    checked.
+  - Source: `server/openai-compat-endpoints.ts:83-93`,
+    `server/drivers/openai-compat-headers.ts:316-325`,
+    `server/drivers/openai-chat.ts:248`, `server/tts/cartesia.ts:16`, `:20`.
+- **P1189 (later, with the first sign-in to a provider). A token set from
+  an OAuth sign-in is a secret like a key.** It goes to the keychain (P19).
+  The window gets the state, the account and the scopes, never a mask with
+  the last four characters. One function gives the bearer for a call: it
+  checks the scope before the call, and after a 401 it tries one time with
+  a renewed token. The tokens go into the redaction list when they load.
+  When the store cannot be read, it keeps a typed state and the old data,
+  and a new sign-in does not write over it.
+  - Kind: follows the reference, with the failed read made better.
+  - **Problem in the reference:** an unreadable `boat-sign-in.json` reads as
+    "no connection", and the next sign-in writes over it
+    (`server/boat-sign-in-store.ts:88-100`,
+    `server/boat-sign-in.ts:198-210`). The release problem: "A file written
+    over after a failed read" (v0.1.103, v0.1.107, v0.1.151). The loss is
+    small: the person can sign in again.
+  - Related: P1180 in
+    [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md)
+    is the general rule for a store that cannot read its file. If the
+    author accepts P1180, the failed-read part of P1189 follows from it, and
+    P1189 keeps only the token rules.
+  - Follow: `server/boat-call.ts:69-100` (one bearer function, the scope
+    check at `:78-80`, one more try at `:92-97`);
+    `server/boat-sign-in.ts:184-191` (the tokens in the mask);
+    `src/components/keys/key-catalog.ts:173-174` (a sign-in alone is not a
+    saved key).
+
+### Notes for later steps
+
+| # | Step | Note | Source |
+|---|---|---|---|
+| P1196 | 7 | Follow the reference: the key field ignores Enter while an input method composes, so a half-typed key is not saved | `src/components/keys/KeyRow.tsx:315-329` |
+
+### New facts for the proposals that exist
+
+- **P20** (a secret type): the type covers also the value of a custom
+  header (P1183) and a field that only the file sets and that can hold a
+  credential, such as a DevTools address. The reference never returns that
+  address and gives the window only `attachedChrome: true`
+  (`server/browser/config.ts:34`, `server/host/browser.ts:562-564`). The
+  schema of the reference now trims each saved key
+  (`server/config.ts:44`; commit `88a285945`, in the unread gap before
+  `fa1a92378`). The trim of P20 follows it.
+- **P21** (a change is an enum): the reference names a "Sign in with Boat"
+  connection by the mark `boat-sign-in` in the place of the key, for the
+  check of a change of account. So the route must refuse a pasted key
+  equal to the mark (`server/routes/config.ts:295`, `:298-300`). With our
+  enum and a separate kind for a sign-in, no text in the key field has a
+  second meaning.
+- **P40** (a key only for the child of an engine): two more children of
+  the reference lose the key variables. The Codex child of a Live call
+  loses the workspace credential names and three key variables, and must
+  report a ChatGPT account (`server/live-codex.ts:57-58`, `:179-180`). The
+  server deletes `OMB_BOAT_SIGN_IN` from its own environment at once
+  (`server/boat-sign-in-store.ts:41-43`).
+
+### Lines that moved
+
+From `3aec210` to `54a74441f`, for the citations of this file:
+
+- `server/routes/config.ts:135` (P20) is now `:143`.
+- `server/config.ts:654-678` (P32) is now `:617-641`.

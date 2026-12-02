@@ -7,8 +7,14 @@ with Undo, the record of an approval result, old cards that close, a narrow
 inspector" of [`../reference-features.md`](../reference-features.md). It is
 for step 10 of [`../../plan/README.md`](../../plan/README.md).
 
-- **Reference commit:** two commits.
-  - `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release):
+- **Reference commit:** three commits.
+  - Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
+    v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists
+    the changes, and each line number in it is at `54a74441f`. One reader
+    for each commit group read the diffs completely, and `server/index.ts`
+    in ranges.
+  - `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release
+    when it was read; it is now in the tag v0.1.190):
     the section "Changes up to `fa1a92378` (after v0.1.187)". A line
     number at `fa1a92378` says so. The commits from `ad27f0716` to the tag
     `238f2c67e` are not read yet.
@@ -159,6 +165,7 @@ be different now.
 
 From `238f2c67e` to `fa1a92378`, one commit changes this feature. Each line
 number in this section is at `fa1a92378`. No tag and no release has it yet.
+(Note of 2026-12-02: this commit is now in the tag v0.1.190.)
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
@@ -202,6 +209,246 @@ These files that this research cites have no diff from `238f2c67e` to
 `packages/phone-protocol/src/live-approval.ts`,
 `src/components/PendingApproval.tsx` and `src/components/ApprovalCard.tsx`.
 `server/index.ts` and the other cited files were not checked.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the commits from `fa1a92378` to `54a74441f`
+(2026-12-01, the tag v0.1.190). `fa1a92378` and the commits after it are
+first in the tag v0.1.190, because v0.1.188 and v0.1.189 have no tag. Each
+line number in this section is at `54a74441f`, unless the text names
+another commit.
+
+This file was read at `ad27f0716`, which is older than `238f2c67e`. The
+commits from `ad27f0716` to `238f2c67e` are not read yet. They belong to
+the catch-up batch. The commits from `238f2c67e` to `fa1a92378` are in the
+section "Changes up to `fa1a92378` (after v0.1.187)", but that update did
+not check the `server/index.ts` hunks of its range.
+
+The changes:
+
+1. **The emergency downgrade stops each room thread of the bot.**
+   `stopBotForEmergencyApprovalDowngrade` (`server/index.ts:8599-8633`)
+   now calls `groupTurnsForBot` (`:8619`). For each room turn of the bot,
+   it revokes the internal capabilities of the thread, cancels the turn,
+   interrupts it, and runs `closeOpenApprovals` on that thread
+   (`:8620-8629`). Before, `activeGroupTurnForBot` gave the first room turn
+   only. `groupTurnsForBot` is new: "Every room thread this bot has a turn
+   in." (`:4421-4431`). `activeGroupTurnForBot(botId, threadId?)` now
+   gives the turn in that thread, else the first one (`:4432-4433`).
+   Commit `8c0b3a33d` made this change. The same commit lets one bot run
+   turns in more than one room thread at the same time
+   (`roomTurnBlocked`, `:4150-4153`). Without the change, a downgrade would
+   leave the other room threads running.
+   - Changelog section 5: "'Busy' and races between bots". The downgrade
+     now covers each room turn of one bot. No release note names this.
+   - It changes section 3.4, the row "Ask on all threads".
+2. **"Waiting on you" is set for each room thread.** When a card opens in
+   a room, the bot becomes `waiting-on-you` for that room thread only, and
+   only when that room thread is busy
+   (`store.roomActivities.of(asker.id, event.threadId).busy`,
+   `server/index.ts:6561`). `request.resolved` sets `working` again for
+   that thread (`:6580`). In a room, the outbound hold "Send on your
+   behalf?" also sets the state for that room thread only, when the room
+   turn of the bot is in that thread (`server/outbound-hold.ts:78`, `:87`). Before, the room
+   branch read and set the state of the whole bot. Commits `8c0b3a33d` and
+   `97b8a29b3` made this change.
+   - Changelog section 5: it fixes a case of "'Busy' and races between
+     bots" (v0.1.81, "not whole-bot busy"). A card in one room thread made
+     the bot busy in each other room thread.
+   - It changes section 3.1 (step 5.6) and section 3.4 (the outbound
+     hold).
+3. **The replay buffer of the live stream keeps the raw payload.**
+   `broadcast` is new code (`server/index.ts:4673-4691`, commit
+   `087b3a950`, the event socket). The buffer is a `ReplayBuffer`
+   (`:4657`). Each entry is `{seq, kind, json, clientJson, payload,
+   person, frames}` (`:4682-4683`). The fields `frame` and `clientFrame`
+   are now `json` and `clientJson`. The entry still keeps the payload with
+   no mask. So the row "The replay buffer of the live stream" of section
+   3.9 and point 10 of section 8.1 stay true. Only their line numbers
+   move.
+   - Changelog section 5: "A secret or an access right in the wrong
+     place" (v0.1.154, streamed text masked only "once the message is
+     saved"). The problem stays.
+4. **The summary of an ACP permission card reads the earlier updates of
+   the call.** From the commit texts of `6e082e4cb` and `a52947e7b`:
+   `session/request_permission` holds only the fields that changed.
+   Mistral Vibe 3.1.2 sends only `toolCallId`, and Kimi Code 2.4.1 drops
+   `kind` and `rawInput`, so the card showed "tool" with no command. Each
+   turn now keeps the earlier `tool_call` and `tool_call_update` fields of
+   each call by `toolCallId`, for at most 256 calls. The net result: only
+   the summary of the card reads the merged record. The tool of the card
+   (`event.tool`, which drives `autoVerdict`, saved MCP grants and the
+   decision log) comes from the request. A question keeps its own text,
+   and a new `tool_call` with a reused id starts again. "The MCP name,
+   command grant, sandbox flag and session key still come from the request
+   alone". The fake ACP engine tests
+   this. `FAKE_ACP_PERMISSION_PRIOR_UPDATES` holds updates that it sends
+   once, before its first permission request
+   (`server/testing/fake-acp-cli.ts:46-47`, `:587`, `:1900-1902`). The code
+   of the driver was not read (section "Not verified" below).
+   - Changelog section 5: it fixes a case of "Sign-in to an engine, and
+     engine CLIs that change" (two engine CLIs sent thin requests).
+   - It changes section 3.1.
+5. **A routine that a card makes for the chat's own bot gets the computer
+   of the chat.** When the card is applied, the new routine gets the
+   computer that the person chose for the chat (`chatComputer`), not an
+   automatic choice. A routine for another bot keeps its own setting
+   (`server/routine-requests.ts:120`, `:1389-1401`; the check
+   `botId === payload.botId` at `:1391`). Commit `4184d865e`. The value
+   comes from the chat when the card is applied, not from the card.
+   Whether the card shows the computer is not verified.
+   - Changelog section 5: none. It is a feature. Undo does not change:
+     create still checks only that the routine exists (section 3.6).
+
+These parts do not change in the range: the approval types of
+`packages/phone-protocol/src/wire.ts` (each cited line has the same
+number), the approval parts of `src/state/store.tsx`, `answerRequest`
+(`server/index.ts:4746-4821`), `closeOpenApprovals` (`:4875-4889`), the
+restart sweep (`:9426-9434`), the 9 minutes of the outbound hold
+(`server/outbound-hold.ts:13`) and `server/auto-approve.ts`. The commits
+`88bd43fbc` and `8f0a3e130` change `server/mcp-registry.ts` (OAuth scopes
+and the return address of an MCP sign-in) and touch no tool name and no
+approval. The commits `5e834000d`, `da551afba`, `63292208c` and
+`982dc636c` make no net change to `server/testing/fake-acp-cli.ts`: the
+first one reverts the others there.
+
+The sizes of some files that section 2 lists are different at
+`54a74441f`: `server/sse-fanout.ts` has 120 lines (69 at `ad27f0716`),
+`apps/docs/content/docs/security/analytics.mdx` has 217 (210),
+`src/lib/analytics.ts` has 233 (210), `electron/launch-analytics.mjs` has
+113 (94) and `server/message-db.ts` has 991 (1,000).
+
+**Lines that moved.** Each line number of this file outside this section
+stays at its commit. This list gives the line at `54a74441f` for the
+cited lines that moved. The `server/index.ts` lines of this file are at
+`ad27f0716`, so most of each move comes from commits before `fa1a92378`.
+Each move comes from the diff from `ad27f0716` to `54a74441f`, or, for a
+line whose text changed, from its text. The research line is the line of this file.
+
+1. Line 138: `server/index.ts:9461-9465` -> `:9429-9433`.
+2. Line 153: `server/index.ts:6308-6310` -> `:6298-6300`.
+3. Line 492: the range read of `server/message-db.ts` 545-572 (at `ad27f0716` and at `fa1a92378`) is `:536-563` (`openCardRows` `:544`, `threadsWithCardsSince` `:553`, `successfulCallsMentioning` `:563`), with the same text.
+4. Line 663: `server/index.ts:6308-6310` -> `:6298-6300`.
+5. Line 672: `server/index.ts:9461-9465` -> `:9429-9433`.
+6. Line 674: `server/index.ts:4795-4811` -> `:4803-4819`.
+7. Line 693: `server/index.ts:9335-9345` -> `:9303-9313`.
+8. Line 737: `server/index.ts:5009` -> `:5017`.
+9. Line 738: `server/index.ts:6433-6582` -> `:6424-6573`.
+10. Line 741: `server/index.ts:6449-6460` -> `:6440-6451`.
+11. Line 744: `server/index.ts:6503-6531` -> `:6494-6522`.
+12. Line 745: `server/index.ts:6535-6551` -> `:6526-6542`.
+13. Line 747: `server/index.ts:6539-6544` -> `:6530-6535`.
+14. Line 749: `server/index.ts:6552` -> `:6543`.
+15. Line 750: `server/index.ts:6553` -> `:6544`.
+16. Line 751: `server/index.ts:6554-6565` -> `:6545-6556`.
+17. Line 753: `server/index.ts:6566-6580` -> `:6557-6571`.
+18. Line 758: `server/index.ts:6309` -> `:6299`.
+19. Line 783: `server/index.ts:1047-1061` -> `:1051-1065`.
+20. Line 788: `server/index.ts:4728-4734` -> `:4738-4744`.
+21. Line 789: `server/index.ts:1112-1128` -> `:1116-1132`.
+22. Line 793: `server/index.ts:4737-4813` -> `:4747-4821`.
+23. Line 794: `server/index.ts:4747-4753` -> `:4757-4763`.
+24. Line 797: `server/index.ts:4761` -> `:4771`.
+25. Line 800: `server/index.ts:4766-4775` -> `:4776-4785`.
+26. Line 802: `server/index.ts:4782-4794` -> `:4790-4802`.
+27. Line 806: `server/index.ts:4795-4811` -> `:4803-4819`.
+28. Line 809: `server/index.ts:6583-6611` -> `:6574-6591`.
+29. Line 814: `server/index.ts:1121-1125` -> `:1125-1129`.
+30. Line 827: `server/index.ts:4783` -> `:4791`; `:4802-4806` -> `:4810-4814`.
+31. Line 828: `server/index.ts:1123` -> `:1127`.
+32. Line 835: `server/index.ts:4837-4838` -> `:4845-4846`; `:4858-4859` -> `:4866-4867`.
+33. Line 843: `server/index.ts:9227-9229` -> `:9195-9197`; `:9262-9264` -> `:9230-9232`; `:11193-11201` -> `:11152-11160`.
+34. Line 852: `server/index.ts:6603-6604` -> `settleRequestCard`, called at `:6588`.
+35. Line 854: `server/index.ts:4867-4881` -> `:4875-4889`; `:2013-2025` -> `:2017-2029`.
+36. Line 855: `server/index.ts:2242-2244` -> `:2246-2248`.
+37. Line 856: `server/index.ts:3281-3286` -> `:3287-3292`; `:8616-8650` -> `:8599-8632`.
+38. Line 857: `server/index.ts:11761` -> `:11714`; `:11784` -> `:11737`; `:11860` -> `:11813`; `:11878` -> `:11831`.
+39. Line 858: `server/index.ts:9461-9465` -> `:9429-9433`.
+40. Line 872: `server/index.ts:5022` -> `:5030`.
+41. Line 881: `server/index.ts:1957-1975` -> `:1962-1980`.
+42. Line 888: `server/index.ts:1993-1998` -> `:1998-2002`.
+43. Line 890: `server/index.ts:1912-1954` -> `:1917-1959`.
+44. Line 894: `server/index.ts:9403-9404` -> `:9371-9372`; `:9419-9421` -> `:9387-9389`.
+45. Line 904: `server/index.ts:3037-3039` -> `:3043-3045`.
+46. Line 910: `server/index.ts:13236-13249` -> `:13191-13204`.
+47. Line 926: `server/index.ts:13259-13264` -> `:13214-13219`.
+48. Line 929: `server/index.ts:9296-9346` -> `:9264-9314`.
+49. Line 935: `server/index.ts:9300-9302` -> `:9268-9270`.
+50. Line 936: `server/index.ts:9321-9327` -> `:9289-9295`.
+51. Line 945: `server/index.ts:9339-9345` -> `:9307-9313`.
+52. Line 1007: `server/index.ts:4728-4733` -> `:4738-4743`.
+53. Line 1014: `server/index.ts:6449-6460` -> `:6440-6451`.
+54. Line 1041: `server/index.ts:4766-4775` -> `:4776-4785`.
+55. Line 1064: `server/index.ts:6499-6501` -> `:6490-6492`.
+56. Line 1072: `server/index.ts:3369` -> `:3375`.
+57. Line 1073: `server/index.ts:6465` -> `:6456`.
+58. Line 1092: `server/index.ts:14114` -> `:14069`.
+59. Line 1142: `server/index.ts:2008-2018` -> `:2012-2022`.
+60. Line 1175: `server/index.ts:6309` -> `:6299`.
+61. Line 1176: `server/index.ts:4652-4676` -> `:4656-4691`.
+62. Line 1234: `server/index.ts:3037-3039` -> `:3043-3045`.
+63. Line 1238: `apps/docs/content/docs/security/analytics.mdx:7-179` -> `:7-184` (the last row, `two_places_card`, is at `:184`). Commit `3ed8c1b0c` (before the range, also in v0.1.190) changed this file, and the range removes one line. No line of `analytics.mdx`, `src/lib/analytics.ts` or `electron/launch-analytics.mjs` has "approv", so "No approval-card event" stays true.
+64. Line 1247: `server/index.ts:11040-11047` -> `:10999-11006`.
+65. Line 1379: `server/index.ts:4723-4726` -> `:4733-4736`.
+66. Line 1550: `server/index.ts:4737-4813` -> `:4747-4821`; `:6433-6611` -> `:6424-6591`.
+67. Line 1551: `server/index.ts:4867-4881` -> `:4875-4889`; `:9461-9465` -> `:9429-9433`.
+68. Line 1552: `server/index.ts:1957-2006` -> `:1962-2010`.
+69. Line 1575: `server/index.ts:9461-9465` -> `:9429-9433`.
+70. Line 1577: `server/index.ts:4878` -> `:4886`.
+71. Line 1604: `server/index.ts:4766-4775` -> `:4776-4785`.
+72. Line 1610: `server/index.ts:9340` -> `:9308`.
+73. Line 1626: `server/index.ts:4652-4676` -> `:4656-4691`; `:6309` -> `:6299`.
+74. Line 1642: `server/index.ts:6309` -> `:6299`.
+75. Line 1655: `server/index.ts:4652-4676` -> `:4656-4691`.
+76. Line 1659: `server/index.ts:9461-9465` -> `:9429-9433`.
+77. Line 1660: `server/index.ts:4723-4726` -> `:4733-4736`.
+78. Line 1673: `server/index.ts:14237-14275` -> `:14192-14230`.
+79. Line 1689: `server/index.ts:3039` -> `:3045`; `:10993` -> `:10952`.
+
+**Not verified.**
+
+- `server/drivers/acp/core.ts` (net 20 lines in the range),
+  `server/drivers/acp/turn-state.ts` and the new
+  `server/drivers/acp/tool-call-details.ts`: how the ACP card merges the
+  earlier updates (change 4). Sections 3.3 and 3.4 cite `core.ts`. No
+  reader read these files.
+- These cited files change in the range, and no reader read them:
+  `server/drivers/claude.ts` (net 22 lines), `server/drivers/codex.ts`
+  (46), `server/store.ts` (80), `src/locales/en.json` (182),
+  `server/routes/bot-patch.ts` (41), `server/contracts.ts` (9) and
+  `server/routes/bot-messages.ts` (4). Their cited lines can be different
+  at `54a74441f`.
+- Whether the bot PATCH route still uses `activeGroupTurnForBot` (the
+  first room turn) for an approval action. The route gets both functions
+  (`server/index.ts:11961`), and the bot delete route gets
+  `groupTurnsForBot` (`:11967`). The route files were not read.
+- The cited lines of `server/routine-requests.ts` (`:891-892` to
+  `:1176`, at `ad27f0716`). The range moves no line before `:1389`. Their
+  move from `ad27f0716` to `fa1a92378` was not checked.
+- The `already_settled` lines (`server/index.ts:9227-9229`, `:9262-9264`
+  at `ad27f0716`). The text repeats, so the lines at `54a74441f`
+  (`:9195-9197`, `:9230-9232`) come from a nearby line only.
+- `server/index.ts:6603-6604` at `ad27f0716` (the settle of a card at
+  `request.resolved`). Before `fa1a92378`, this code moved into
+  `settleRequestCard`, which `server/index.ts:6588` calls. Its file was
+  not read.
+- Two changes in the handler of `request.opened` were found while the
+  lines were checked: a repeated ask keeps its live card and makes no
+  second card (`server/index.ts:6425`), and work from a linked far side
+  gets its own capped level (`linkHeld`, `:6432`). They come from commits
+  before `fa1a92378`, which are not read (the catch-up batch).
+- `packages/phone-protocol/src/live-approval.ts:63` and
+  `server/provider-tool-allow.ts:29-34`: viewed outside the lists of the
+  reader. A `git diff --stat` shows no change to them in the range.
+- Whether the routine card shows the computer of the chat (change 5).
+- These cited files also change in the range, and no reader read them:
+  `server/request-auth.ts` (3 lines), `server/runtime/types.ts` (12),
+  `server/system-prompt.ts` (10), `server/user-errors.ts` (11),
+  `server/index.test.ts` (148), `src/App.tsx` (15),
+  `src/components/ChatView.tsx` (30), `src/components/Composer.tsx` (56),
+  `src/lib/analytics-allowlist.ts` (2), `announcements/releases.json` (5)
+  and `DESIGN.md` (4).
+- No test was run.
 
 ## 2. Files read completely
 
@@ -503,7 +750,10 @@ steps with their own wire.
       `pendingCommandRules` (`:6553`).
    5. It writes a `card-shown` decision row (`:6554-6565`).
    6. It sets the activity of the task to `waiting-on-you`, writes the
-      "waiting" chip and sends a notification (`:6566-6580`).
+      "waiting" chip and sends a notification (`:6566-6580`). In a room,
+      at `54a74441f`, the bot becomes `waiting-on-you` for that room
+      thread only, and only when that room thread is busy
+      (`index.ts:6561`; changed in v0.1.190).
 6. The broadcast copy of `request.opened` has no `command`, `commandLine`
    and `reads` (`:6309`). The event log on disk keeps them (section 3.10).
 7. The card fields come from `runtimeRequestCardFields`
@@ -603,13 +853,15 @@ steps with their own wire.
 | The turn ends | The driver drains each open ask with source `system`. A persistent question stays open | `claude.ts:564-569`, `:1350`; `codex.ts:671`; `acp/core.ts:508`; `ask-question.ts:63-65` |
 | Stop | `closeOpenApprovals` sets each open card (not a routine, skill, inbox or persistent question card) to `answered: "unavailable", dismissed: true`. `stopCards` sets secret, connector and sign-in cards to `stopped` | `index.ts:4867-4881`, `:2013-2025`; `server/host/resumable-cards.ts:12-15` |
 | A new turn | The generation check keeps the cards of the new turn open | `index.ts:2242-2244` |
-| "Ask on all threads" (emergency downgrade) | Interrupts all threads and closes their approvals. Other level changes close nothing | `index.ts:3281-3286`, `:8616-8650` |
+| "Ask on all threads" (emergency downgrade) | Interrupts all threads and closes their approvals. At `54a74441f` this is also each room thread in which the bot has a turn (`index.ts:8619-8629`; changed in v0.1.190). Other level changes close nothing | `index.ts:3281-3286`, `:8616-8650` |
 | Engine reload, change of a company connection | `closeOpenApprovals` for each affected thread | `index.ts:11761`, `:11784`, `:11860`, `:11878` |
 | Restart | Closes peer cards, "your computer" cards and computer asks only. **An engine permission card stays open on disk** | `index.ts:9461-9465`; `server/host/leftover-peer-cards.ts:6-17` |
 | A newer card about the same thing | An MCP card and a sign-in card supersede the older one | `mcp-requests.ts:65-75`; `handoff-requests.ts:117-122` |
 
 Other time limits on cards: the outbound hold "Send on your behalf?" lasts
-9 minutes (`server/outbound-hold.ts:13`). A sign-in hand-off lasts 30
+9 minutes (`server/outbound-hold.ts:13`). In a room, at `54a74441f`, the
+hold sets `waiting-on-you` and then `working` for that room thread only
+(`server/outbound-hold.ts:78`, `:87`; changed in v0.1.190). A sign-in hand-off lasts 30
 minutes, and a restart starts its timer again
 (`server/host/handoff-requests.ts:76`, `:104`, `:129-139`). A parked
 runtime wait has no limit by default (`server/runtime/types.ts:384-385`).

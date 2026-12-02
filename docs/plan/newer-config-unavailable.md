@@ -53,3 +53,72 @@ file.
     reference has a format number, on the whole data folder and not in the
     settings file. It stops the start on a newer format. See
     [P74](store-and-data-format.md), which replaces P23 if it is accepted.
+
+## Update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line number below is at `54a74441f`
+(2026-12-01, the tag v0.1.190), unless it names another commit. The
+research file was read at `3aec210`, and the commits from `3aec210` to
+`fa1a92378` are not read yet: they belong to the catch-up batch. No older
+proposal of this file became wrong or not needed. The main session gives the
+P-number of P1182.
+
+### Proposals
+
+- **P1182 (step 6, refines P22). A stored value that is out of range, or
+  a bad entry of a list, does not fail its section.** A bounded number of
+  the settings is a type whose read never fails: it holds a known value or
+  the raw value. Code that uses it gets the default for a raw value, or a
+  value clamped to the limit of the active provider. A save writes the raw
+  value back unchanged. A list keeps each bad entry as raw JSON, with a
+  warning, and uses the good entries. P22 keeps a section that fails as raw
+  JSON. This proposal keeps the other fields of that section usable.
+  - Kind: better than the reference. This is a judgment call: no release of
+    `changelog.md` section 5 names a settings file that is ignored. The
+    nearest theme is "A file written over after a failed read" (v0.1.103,
+    v0.1.107, v0.1.151), which is about a write, not a load.
+  - **Problem in the reference:** one value out of range in a known key
+    makes the server ignore all of `config.json` and start with defaults
+    (research section 3.1 step 7, read at `3aec210`). The range adds four
+    such cases:
+    - `live.standbyIdleSeconds` is 5 to 60, and the three `history*` keys
+      have bounds (`server/live-config.ts:33-36`). A newer release that makes
+      a range wider can write a value that this release refuses.
+    - `browserEngine.idleTimeoutMinutes` may now be 0
+      (`server/browser/config.ts:49`). A release at or before `fa1a92378`
+      has a minimum of 1 (`server/browser/config.ts:25` at `fa1a92378`), so
+      it ignores a file with 0.
+    - One typo in a hand-edited `browserProfiles[].cdpUrl` fails the whole
+      stored parse (`server/browser/config.ts:35-38`; test
+      `server/config.test.ts:600-610`). The docs tell people to add the key
+      by hand (`docs/browser-packaging.md:100-102`).
+    - A release at or before `fa1a92378` reads the profile with a strict
+      schema that has no `cdpUrl` (`server/config.ts:82-87` at
+      `fa1a92378`), so it ignores a file with one.
+  - The reference already does a part of this at use: it stores the
+    history limits at the widest range of all services and clamps them to
+    the active service (`packages/phone-protocol/src/live-call.ts:260-268`,
+    `:275-291`). Follow that part.
+  - Our design: a `serde` wrapper `Bounded<T>` with a custom `Deserialize`
+    that never returns an error for a number, and a test that loads a file
+    with each bounded field set out of range and saves it with no change.
+
+### New facts for open proposals
+
+- **P22.** Three new examples of the main finding: a wider range of a value
+  (`server/browser/config.ts:49`, `13e5d88af`), a new key in a strict
+  section that an older release reads (`cdpUrl`,
+  `server/browser/config.ts:35-38`, `c11c91bac`), and bounded numbers in
+  `live` (`server/live-config.ts:33-36`). `liveConfigSchema` is not strict
+  (`server/live-config.ts:13-37`), so an unknown key there is dropped and
+  only a bad value fails the file.
+- **P22, a counter-example.** For a new Live service the reference adds a
+  boolean `live.useCodex` beside the enum `provider`, which does not change
+  (`server/live-config.ts:16-17`). The comment says: "Older releases still
+  read the saved service and its key" (`:43`). So the reference avoids its
+  own trap by design here. With P10 and P22 we do not need this trick, but
+  an old field must stay usable for a downgrade.
+- **P10.** The reference stores a Gemini model id as an open string with a
+  format check, not as a closed list (`server/live-config.ts:29`). This is
+  the same rule as P10 for a driver kind.

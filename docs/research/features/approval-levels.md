@@ -11,6 +11,11 @@ step 10 of [`../../plan/README.md`](../../plan/README.md).
   up to `fa1a92378` (after v0.1.187)" and each statement that it corrects
   are at `fa1a92378` (2026-11-30). The commits from `ed8cb7278` to
   `238f2c67e` are not read yet.
+- Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
+  v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+  changes, and each line number in it is at `54a74441f`. A statement that
+  it corrects says "at `54a74441f`". One reader for each commit group read
+  the diffs completely, and `server/index.ts` in ranges.
 - **Method:** ten subagents read ten groups of files. Each subagent read its
   files completely and listed them (section 2). The main session checked the
   key claims against the code (section 2, "Checks of the main session").
@@ -50,6 +55,8 @@ The terms, one time each:
   - `edits` ("Auto-accept edits"): file edits run, other actions can ask.
   - `auto` ("Approve for me"): the **native reviewer** of the engine decides
     (see below). The server itself allows only web search at this level.
+    Since v0.1.190 this is also an MCP web search tool whose server name
+    has `_` (`auto-approve.ts:74`, `:123-125` at `54a74441f`).
   - `full` ("Full access"): each action runs with no question. This is the
     default.
   - `custom` ("Custom (config.toml)"): the permissions of the Codex config
@@ -122,7 +129,9 @@ This file was read at `ed8cb7278` before. The commits from `ed8cb7278` to
 `238f2c67e` (v0.1.187) are not read yet. This section covers only the
 commits from `238f2c67e` to `fa1a92378` (2026-11-30), and each line number
 in it is at `fa1a92378`. No tag contains these commits: v0.1.188 has no tag
-and no release. So each one is "after v0.1.187". The last two rows come
+and no release. So each one is "after v0.1.187". (Note of 2026-12-02:
+these commits are now in the tag v0.1.190, so "after v0.1.187" in this
+file means v0.1.190.) The last two rows come
 from commits of other update groups, and this file names them only for
 what they change here.
 
@@ -191,6 +200,265 @@ diff of its commits completely, and these files at `fa1a92378`:
 380-430). For the last two rows it read only the diffs of
 `server/auto-approve.ts`, `server/safety-floor.ts` and
 `server/safety-floor.test.ts`.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the commits from `fa1a92378` to `54a74441f`
+(2026-12-01, the tag v0.1.190). `fa1a92378` and the commits after it are
+first in the tag v0.1.190, because v0.1.188 and v0.1.189 have no tag. Each
+line number in this section is at `54a74441f`, unless the text names
+another commit.
+
+This file was read at `ed8cb7278`, which is older than `238f2c67e`. The
+commits from `ed8cb7278` to `238f2c67e` are not read yet. They belong to
+the catch-up batch. The commits from `238f2c67e` to `fa1a92378` are in the
+section "Changes up to `fa1a92378` (after v0.1.187)", but that update did
+not check the `server/index.ts` hunks of its range.
+
+The changes:
+
+1. **The emergency downgrade stops each room thread of the bot.**
+   `stopBotForEmergencyApprovalDowngrade` (`server/index.ts:8599-8633`)
+   now calls `groupTurnsForBot` (`:8619`). For each room turn of the bot,
+   it revokes the internal capabilities of the thread, cancels the turn,
+   interrupts it, and runs `closeOpenApprovals` on that thread
+   (`:8620-8629`). Before, `activeGroupTurnForBot` gave the first room turn
+   only. `groupTurnsForBot` is new (`:4421-4431`), and
+   `activeGroupTurnForBot(botId, threadId?)` now gives the turn in that
+   thread, else the first one (`:4432-4433`). Commit `8c0b3a33d` made this
+   change. The same commit lets one bot run turns in more than one room
+   thread at the same time (`roomTurnBlocked`, `:4150-4153`). The bot
+   delete route now gets `groupTurnsForBot` (`:11967`), and the bot PATCH
+   route gets both functions (`:11961`).
+   - Changelog section 5: "'Busy' and races between bots". The downgrade
+     covers each room turn of one bot. No release note names this.
+   - It changes section 3.9, point 3.
+2. **"Waiting on you" is set for each room thread.** In a room, a card
+   sets the bot to `waiting-on-you` for that room thread only, and only
+   when that room thread is busy (`server/index.ts:6561`).
+   `request.resolved` sets `working` again for that thread (`:6580`). The
+   outbound hold also sets the state for that room thread only, when the
+   room turn of the bot is in that thread (`server/outbound-hold.ts:78`,
+   `:87`).
+   Commits `8c0b3a33d` and `97b8a29b3`.
+   - Changelog section 5: it fixes a case of "'Busy' and races between
+     bots" (v0.1.81, "not whole-bot busy").
+   - It changes section 3.5, point 7.
+3. **Codex in the bot box uses the box as its sandbox.** Commit
+   `512d24d38`, "in the bot box, run Ask/Auto commands in the box's
+   sandbox instead of Codex's own bubblewrap".
+   `namedApprovalParams(mode, boxed = false)`
+   (`server/drivers/codex-approval-config.ts:61-82`, its comment
+   `:56-60`):
+   - Full does not change: `never`, reviewer `user`,
+     `danger-full-access` (`:62-75`).
+   - The approval policy is `untrusted` when `boxed` and the level is not
+     Auto, else `on-request` (`:76`). The reviewer is `auto_review` at
+     Auto, else `user` (`:77`).
+   - The sandbox of the thread stays `workspace-write` (`:79`). The
+     sandbox of the turn is `externalSandbox` when `boxed`, else
+     `workspaceWrite` (`:80`).
+   - So in the box, Ask asks "before every command that is not read-only"
+     (`:59-60`). At Auto, the sandbox of Codex does not hold a command, and
+     the reviewer of Codex is the only gate.
+   - `withResolvedSandbox` (`:84-97`): "A thread cannot start in
+     externalSandbox, only a turn can: the thread starts in
+     workspace-write" (`:91`). For an `externalSandbox` turn it checks the
+     sandbox of the thread against `workspaceWrite` and returns the
+     parameters with no change (`:92-96`). Nothing compares the sandbox of
+     the turn with what Codex reports.
+   - `boxed` is true when the bot box is on and has a seccomp filter
+     (`codexInSeccompBox`, `server/drivers/codex-mcp-mount.ts:44-47`). The
+     caller is in `server/drivers/codex.ts`, which no reader read.
+   - Changelog section 5: "The approval model changed" (one level now has
+     two mappings for one engine, by where the engine runs). It also fixes
+     a case of "Sign-in to an engine, and engine CLIs that change": from
+     the commit text, the bubblewrap of Codex failed each command in the
+     box with "bwrap: Failed to make / slave: Operation not permitted".
+   - It changes section 3.8 (the Codex row and point 5).
+4. **Mistral Vibe 3.1.2.** Commit `872c5e3ab` sets `modelVariants: true`
+   (`server/drivers/acp/mistral-vibe.ts:187-188`). The header says that
+   the mode handling was "re-checked against 3.1.2 on 2026-11-30"
+   (`:2`), and that `vibe-acp --version` prints "vibe-acp 3.1.2"
+   (`:18`). The mode handling does not change. Each line from 202 moves
+   by 3 (the file has 230 lines, 227 at `fa1a92378`).
+   - Changelog section 5: "Sign-in to an engine, and engine CLIs that
+     change" (a version of the CLI moved). No approval problem.
+   - No statement of section 3.8 is wrong. The lines move (see below).
+5. **The summary of an ACP card reads the earlier updates of the call.**
+   From the commit texts of `6e082e4cb` and `a52947e7b`: Mistral Vibe
+   3.1.2 sends a permission request with only `toolCallId`, and Kimi Code
+   2.4.1 drops `kind` and `rawInput`, so the card showed "tool" with no
+   command. Each turn now keeps the earlier `tool_call` and
+   `tool_call_update` fields of each call by `toolCallId`, for at most 256
+   calls. The net result: only the summary of the card reads them. The
+   tool (`event.tool`, which drives `autoVerdict`, saved MCP grants and the
+   decision log) comes from the request, and a question keeps its own
+   text. The MCP name, the command grant and the sandbox flag come from
+   the request alone. The fake ACP engine has
+   the variable `FAKE_ACP_PERMISSION_PRIOR_UPDATES`, and it sends those
+   updates once, before its first permission request
+   (`server/testing/fake-acp-cli.ts:46-47`, `:587`, `:1900-1902`).
+   - Changelog section 5: it fixes a case of "Sign-in to an engine, and
+     engine CLIs that change".
+   - It changes section 3.8, point 2.
+6. **A question tool and a web search tool past a server name with `_`
+   (commit `64bdbcdf4`, before the range, in v0.1.190).** The section
+   "Changes up to `fa1a92378`" has the change. This update adds its
+   effect to sections 1 (the level `auto`), 3.4 (rules 1 and 6) and 3.11
+   (point 9). `server/auto-approve.ts` has no diff from `fa1a92378` to
+   `54a74441f`. Three parsers still read an MCP tool name in three ways:
+   `bareToolName` stops at the first `__` (`server/auto-approve.ts:74`),
+   the spoken label of a live approval allows no `_` in the server name
+   (`packages/phone-protocol/src/live-approval.ts:63`), and the "Always
+   allow" key splits at each `__` (`server/provider-tool-allow.ts:29-34`).
+   - Changelog section 5: it fixes a case of "A secret or an access right
+     in the wrong place" (Full answered a question that must reach a
+     person) and a case of "The approval model changed" (Approve for me
+     did not allow a web search that it promises to allow).
+
+These parts do not change in the range: the approval types of
+`packages/phone-protocol/src/wire.ts` (each cited line has the same
+number), the approval parts of `src/state/store.tsx`, `answerRequest`
+(`server/index.ts:4746-4821`), `closeOpenApprovals` (`:4875-4889`), the
+restart sweep (`:9426-9434`), the desktop grant handler (`:3061-3246`),
+`server/auto-approve.ts` and `server/mcp-registry.ts` (commits
+`88bd43fbc` and `8f0a3e130` change OAuth scopes and the return address of
+an MCP sign-in, not a tool name). The commits `5e834000d`, `da551afba`,
+`63292208c` and `982dc636c` make no net change to
+`server/testing/fake-acp-cli.ts`.
+
+The list "no change" of the section "Changes up to `fa1a92378`" is right
+for its range. In this range, these files of that list change:
+`server/drivers/codex-approval-config.ts` (change 3),
+`server/routes/bot-patch.ts`, `server/drivers/claude.ts`,
+`server/drivers/codex.ts` and `server/drivers/acp/core.ts`.
+
+The sizes of some files that section 2 lists are different at
+`54a74441f`: `server/drivers/codex-approval-config.ts` has 159 lines (160
+at `ed8cb7278`), `server/drivers/codex-mcp-mount.ts` has 82 (77) and
+`server/testing/fake-acp-cli.ts` has 2,028 (1,954).
+
+**Lines that moved.** Each line number of this file outside this section
+stays at its commit. This list gives the line at `54a74441f` for the
+cited lines that moved. The `server/index.ts` lines of this file are at
+`ed8cb7278`, so most of each move comes from commits before `fa1a92378`.
+Each move comes from the diff from `ed8cb7278` to `54a74441f`, or, for a
+line whose text changed, from its text. The research line is the line of this file.
+
+1. Line 113: `server/index.ts:750` -> `:754`.
+2. Line 141: `server/drivers/acp/mistral-vibe.ts:202-221` (at `fa1a92378`) -> `:205-224`.
+3. Line 156: `mistral-vibe.ts:206-221` (at `fa1a92378`) -> `:209-224`.
+4. Line 167: `mistral-vibe.ts:207` (at `fa1a92378`) -> `:210`.
+5. Line 169: `mistral-vibe.ts:204` (at `fa1a92378`) -> `:207`.
+6. Line 173: `mistral-vibe.ts:208` (at `fa1a92378`) -> `:211`.
+7. Line 174: `mistral-vibe.ts:210-211` (at `fa1a92378`) -> `:213-214`.
+8. Line 176: `mistral-vibe.ts:212` (at `fa1a92378`) -> `:215`.
+9. Line 179: `mistral-vibe.ts:218-219` (at `fa1a92378`) -> `:221-222`.
+10. Line 186: `mistral-vibe.ts:210-211` (at `fa1a92378`) -> `:213-214`.
+11. Line 194: `server/drivers/acp/mistral-vibe.ts` has 230 lines at `54a74441f` (227 at `fa1a92378`).
+12. Line 635: `server/index.ts:6309-6316` -> `:6294-6301`.
+13. Line 636: `server/index.ts:9463-9471` -> `:9426-9434`; `:4741-4818` -> `:4746-4821`.
+14. Line 641: `codex-approval-config.ts:58-85` -> `:61-82`.
+15. Line 704: `server/index.ts:2615-2641` -> `:2619-2645`.
+16. Line 763: `server/index.ts:3016-3024` -> `:3022-3030`.
+17. Line 817: `server/index.ts:6438-6597` -> `:6424-6583`.
+18. Line 820: `server/index.ts:6440` -> `:6427`.
+19. Line 821: `server/index.ts:6446-6450` -> `:6432-6436`.
+20. Line 842: `server/index.ts:6504-6507` -> `:6490-6493`.
+21. Line 847: `server/index.ts:6497-6510` -> `:6483-6496`.
+22. Line 851: `server/index.ts:6511-6514` -> `:6497-6500`.
+23. Line 864: `server/index.ts:4726-4731` -> `:4731-4736`.
+24. Line 866: `server/index.ts:6566-6577` -> `:6552-6563`.
+25. Line 869: `server/index.ts:6572-6593` -> `:6558-6579`.
+26. Line 874: `server/index.ts:6311-6315` -> `:6296-6300`.
+27. Line 875: `server/index.ts:6540` -> `:6526`.
+28. Line 876: `server/index.ts:6314` -> `:6299`.
+29. Line 877: `server/index.ts:6588-6614` -> `:6574-6589`.
+30. Line 950: `server/index.ts:1048-1051` -> `:1052-1055`.
+31. Line 952: `server/index.ts:1057-1059` -> `:1061-1063`.
+32. Line 955: `server/index.ts:4733-4739` -> `:4738-4744`.
+33. Line 958: `server/index.ts:4741-4818` -> `:4746-4821`.
+34. Line 960: `server/index.ts:4752` -> `:4757`.
+35. Line 963: `server/index.ts:4760-4769` -> `:4765-4774`.
+36. Line 964: `server/index.ts:4766` -> `:4771`.
+37. Line 965: `server/index.ts:4771-4780` -> `:4776-4785`.
+38. Line 967: `server/index.ts:4789-4800` -> `:4792-4803`.
+39. Line 971: `server/index.ts:4801-4817` -> `:4804-4820`.
+40. Line 979: `server/index.ts:4815` -> `:4818`.
+41. Line 982: `server/index.ts:4834-4866` -> `:4837-4869`.
+42. Line 995: `codex-approval-config.ts:58-85` -> `:61-82`; `codex-approval-config.ts:100-155` -> `:99-154`; `:56-57` stays.
+43. Line 1040: `codex-approval-config.ts:157-160` -> `:156-159`.
+44. Line 1080: `server/index.ts:3430` -> `:3436`.
+45. Line 1081: `server/index.ts:3281-3286` -> `:3287-3292`; `:3405` -> `:3411`.
+46. Line 1082: `server/index.ts:8621-8655` -> `:8599-8632`.
+47. Line 1097: `server/index.ts:3055-3056` -> `:3061-3062`.
+48. Line 1101: `electron/main.mjs:2750-2756` -> `:2743-2749` (the handler `approvals:set-trusted-mode` is at `:2743`, the refusal when the app is not packaged at `:2745-2747`; commit `3ed8c1b0c` and other commits move it).
+49. Line 1108: `server/index.ts:3076-3240` -> `:3082-3246`.
+50. Line 1138: `server/index.ts:6603-6611` -> `settleRequestCard`, called at `:6588`.
+51. Line 1249: `server/index.ts:15082` -> `:14961`.
+52. Line 1287: `server/index.ts:4771-4780` -> `:4776-4785`.
+53. Line 1304: `outbound-hold.ts:110-117` -> `:109-116`.
+54. Line 1380: `server/index.ts:6314` -> `:6299`.
+55. Line 1425: `server/index.ts:4726-4731` -> `:4731-4736`.
+56. Line 1433: `server/index.ts:9465-9470` -> `:9428-9433`.
+57. Line 1682: `server/index.ts:6438-6587` -> `:6424-6573`; `:4741-4818` -> `:4746-4821`.
+58. Line 1699: `server/index.ts:6453-6471` -> `:6439-6457`.
+59. Line 1730: `server/index.ts:6311-6315` -> `:6296-6300`; `:6540` -> `:6526`.
+60. Line 1734: `server/index.ts:4726-4731` -> `:4731-4736`.
+61. Line 1735: `server/index.ts:9465-9470` -> `:9428-9433`.
+62. Line 1741: `server/index.ts:4863-4866` -> `:4866-4869`.
+63. Line 1745: `server/index.ts:6516-6535` -> `:6502-6521`.
+64. Line 1754: `server/index.ts:3055-3056` -> `:3061-3062`.
+65. Line 1799: `server/index.ts:6314` -> `:6299`.
+66. Line 1807: `server/index.ts:4771-4780` -> `:4776-4785`.
+67. Line 1815: `server/index.ts:6497-6510` -> `:6483-6496`.
+68. Line 1849: `server/index.ts:3110-3236` -> `:3116-3242`.
+
+**Not verified.**
+
+- `server/drivers/codex.ts` (net 46 lines in the range): where
+  `namedApprovalParams(..., boxed)` gets `codexInSeccompBox()`, and the
+  cited lines `codex.ts:546-547`, `:671`, `:799-805`, `:838`, `:1182` and
+  `:1558-1564`.
+- `server/drivers/acp/core.ts` (net 20 lines), `server/drivers/acp/turn-state.ts`
+  and the new `server/drivers/acp/tool-call-details.ts`: how the ACP card
+  merges the earlier updates (change 5). Section 3.8 point 2 cites
+  `acp/core.ts:564-693`.
+- These cited files change in the range, and no reader read them:
+  `server/drivers/claude.ts` (net 22 lines), `server/routes/bot-patch.ts`
+  (41), `server/routes/tasks.ts` (36), `server/routes/bot-lifecycle.ts`
+  (13), `server/store.ts` (80), `src/locales/en.json` (182),
+  `server/contracts.ts` (9), `server/drivers/pi.ts` (10) and
+  `server/routes/bot-messages.ts` (4). Their cited lines can be different
+  at `54a74441f`. Section 3.9 cites `bot-patch.ts:497-574` and
+  `tasks.ts:294-326`, `:380-399`.
+- Whether the bot PATCH route still uses `activeGroupTurnForBot` (the
+  first room turn) for an approval action (`server/index.ts:11961`).
+- `electron/main.mjs`: the diff of the range (26 lines). Only the cited
+  lines were found.
+- `server/index.ts:6603-6611` at `ed8cb7278` (section 3.11 point 3, the
+  settle of a question card). Before `fa1a92378`, this code moved into
+  `settleRequestCard`, which `server/index.ts:6588` calls. Its file was
+  not read, so the rule "only when its source is `user`" is not checked
+  at `54a74441f`.
+- Two changes in the handler of `request.opened` were found while the
+  lines were checked: a repeated ask keeps its live card
+  (`server/index.ts:6425`), and work from a linked far side gets its own
+  capped level and no saved grant (`linkHeld`, `:6432`, `:6440`). They
+  come from commits before `fa1a92378`, which are not read (the catch-up
+  batch).
+- `packages/phone-protocol/src/live-approval.ts:63` and
+  `server/provider-tool-allow.ts:29-34`: viewed outside the lists of the
+  reader. A `git diff --stat` shows no change to them in the range.
+- Whether an engine allows `__` in an MCP server name.
+- These cited files also change in the range, and no reader read them:
+  `server/decider/index.ts` (8 lines), `server/decider/types.ts` (6),
+  `server/drivers/codex-instructions.ts` (4),
+  `server/drivers/pi-mcp-extension.ts` (117), `server/runtime/types.ts`
+  (12), `src/components/ChatView.tsx` (30), `src/components/Composer.tsx`
+  (56), `src/components/Sidebar.tsx` (38) and `DESIGN.md` (4).
+- No test was run.
 
 ## 2. Files read completely
 
@@ -502,27 +770,41 @@ that an earlier research file cites:
 
 The server gets `request.opened` and decides: allow at once, or show a card.
 `autoVerdict(mode, tool, context)` is a pure function
-(`auto-approve.ts:94-123`). Its rules, in order:
+(`auto-approve.ts:94-123`; `:97-128` at `54a74441f`). Its rules, in order
+(after the `;` in each rule, the line numbers are at `54a74441f`):
 
 1. `AskUserQuestion` or `ask_user` (also with an `mcp__x__` prefix): always a
-   person, also at Full (`:63-65`, `:108`). At `fa1a92378` the prefix can
+   person, also at Full (`:63-65`, `:108`; `:63-65`, `:113-115`). At `fa1a92378` the prefix can
    have `_` in its server name (`auto-approve.ts:73-74`, commit
-   `64bdbcdf4`) (changed after v0.1.187).
-2. `full`: allow each other request, a sandbox widening too (`:112`).
+   `64bdbcdf4`) (changed after v0.1.187). At `54a74441f`, `bareToolName`
+   is at `auto-approve.ts:70-75`, with the pattern `/^mcp__.+?__/` at
+   `:74`. The guard comes before Full (`:117`), so Full does not answer
+   `mcp__my_agent__ask_user` (test `auto-approve.test.ts:223-235`).
+   Before v0.1.190, Full answered it.
+2. `full`: allow each other request, a sandbox widening too (`:112`; `:117`).
 3. `requiresExplicitApproval` (the engine asks to widen its own sandbox, for
-   example Bash with `dangerouslyDisableSandbox`): a card (`:113`).
-4. An outbound tool (a send): a card (`:114`).
+   example Bash with `dangerouslyDisableSandbox`): a card (`:113`; `:118`).
+4. An outbound tool (a send): a card (`:114`; `:119`).
 5. A saved command, then a remembered tool, then a read of the bot's own
-   files: allow (`:115-117`).
+   files: allow (`:115-117`; `:120-122`).
 6. `auto` and the bare name is a web search (`websearch`, `web_search`,
-   `web-search`, `search_web`): allow (`:68`, `:118-120`).
+   `web-search`, `search_web`): allow (`:68`, `:118-120`; `:68`,
+   `:123-125`). Since v0.1.190 the bare name is read past a server name
+   with `_`, so `mcp__brave_search__web_search` is allowed at Auto (source
+   `web-search`, `:74`; test `auto-approve.test.ts:226-229`). Before, it
+   showed a card.
 7. `auto` or `custom`: a card with the source `native-approval` (the engine
-   left this request for the person) (`:121`).
-8. Else: a card with the source `no-grant` (`:122`).
+   left this request for the person) (`:121`; `:126`).
+8. Else: a card with the source `no-grant` (`:122`; `:127`).
+
+The changes of the line numbers before `54a74441f` come from commits
+before the range (`65780d818`, `64bdbcdf4`). `server/auto-approve.ts` has
+no diff from `fa1a92378` to `54a74441f`.
 
 The result is `AutoVerdict {approve: string | null, source}`. `approve` is
 the text of the activity chip. `null` means "a person decides"
-(`auto-approve.ts:76-92`).
+(`auto-approve.ts:76-92`; `AutoVerdictSource` and `AutoVerdict` at
+`:77-95` at `54a74441f`).
 
 "Reads of own files" means plain reads of `workspaces/<botId>` and
 `bots/<botId>/SOUL.md`, with no pipe to a shell
@@ -584,7 +866,10 @@ level" (`auto-approve.ts:3-4`), and the unit test checks each level
      (`:6566-6577`).
    - The activity of the task becomes `waiting-on-you`, and a notification
      of kind `approval` goes out only if the card is still open
-     (`:6572-6593`).
+     (`:6572-6593`). In a room, at `54a74441f`, the bot becomes
+     `waiting-on-you` for that room thread only, and only when that room
+     thread is busy (`index.ts:6561`). `request.resolved` sets `working`
+     again for that thread (`:6580`) (changed in v0.1.190).
 8. **The order of the events.** The raw `request.opened` goes to the
    clients **before** the card is written (`index.ts:6311-6315` comes before
    `:6540`). The broadcast removes `command`, `commandLine` and `reads`
@@ -707,7 +992,7 @@ own tool calls, which is the chat API driver (`contracts.ts:134-136`, see
 | Engine | ask | edits | auto | full | custom |
 |---|---|---|---|---|---|
 | Claude CLI (`claude.ts:953-957`) | `--permission-mode default` and the prompt tool | `acceptEdits` | `auto`. The card says if the reviewer is active (`:1228-1232`) | `bypassPermissions`, no prompt tool | not offered |
-| Codex (`codex-approval-config.ts:58-85`) | `approvalPolicy: on-request`, reviewer `user`, sandbox `workspace-write` | not offered. Mapped to Ask if sent (`:56-57`) | as Ask, reviewer `auto_review` | `never`, reviewer `user`, `danger-full-access` | the profile and policy of the Codex config of the person (`codex.ts:1182`, `codex-approval-config.ts:100-155`) |
+| Codex (`codex-approval-config.ts:58-85`) | `approvalPolicy: on-request`, reviewer `user`, sandbox `workspace-write`. At `54a74441f`, in the bot box with a seccomp filter: `untrusted`, and the turn sandbox `externalSandbox` (the box is the sandbox) (`codex-approval-config.ts:76-80`, `codex-mcp-mount.ts:44-47`) (changed in v0.1.190) | not offered. Mapped to Ask if sent (`codex-approval-config.ts:56-57`) | as Ask, reviewer `auto_review`. In the bot box with a seccomp filter, at `54a74441f`: `on-request` and the turn sandbox `externalSandbox`, so the reviewer is the only gate (`codex-approval-config.ts:76-80`) | `never`, reviewer `user`, `danger-full-access` | the profile and policy of the Codex config of the person (`codex.ts:1182`, `codex-approval-config.ts:100-155`) |
 | Qwen (`acp/qwen.ts:201-206`) | no flag. At `fa1a92378`: `--approval-mode default` (`qwen.ts:203-208`) (changed after v0.1.187) | `--approval-mode auto-edit` | `--approval-mode auto` | `--yolo` | not offered |
 | Gemini (`qwen-approvals.test.ts:18-24`) | none | `--approval-mode auto_edit` | none (stays Ask) | `--yolo` | not offered |
 | Cursor (`acp/cursor.ts:495-500`) | none | not offered | `--auto-review` | `--force` | not offered |
@@ -734,7 +1019,14 @@ More facts:
    `kind`, `*_once` first, never by position (`:579-583`). With no matching
    option, the answer is `cancelled` and the turn stops (`:585-597`,
    `:659-661`). At an explicit `full`, the ACP core still emits a card, and
-   the server allows it (`approval-matrix.test.ts:80-81`).
+   the server allows it (`approval-matrix.test.ts:80-81`). Since v0.1.190,
+   from the commit texts of `6e082e4cb` and `a52947e7b`: the summary of the
+   card also reads the earlier `tool_call` updates of the call, kept by
+   `toolCallId`. The tool, the MCP name, the command for the allowlist and the
+   sandbox flag still come from the request alone. The fake engine tests
+   a request that names only `toolCallId`
+   (`server/testing/fake-acp-cli.ts:46-47`, `:1900-1902` at `54a74441f`).
+   The code in `acp/core.ts` was not read for this.
 3. **Drivers that answer alone.** Codex at Full answers a request itself
    only when the safety floor clears the command (`codex.ts:799-805`,
    `permission-command.ts:29-32`). ACP answers alone with the hook
@@ -745,7 +1037,10 @@ More facts:
 5. Codex checks that its sandbox is the same as the request or stricter.
    Else the turn throws before it starts (`codex-approval-config.ts:40-47`,
    `:87-98`). If the app server refuses the profile field, the driver tries
-   once more with the old fields (`:157-160`).
+   once more with the old fields (`:157-160`). At `54a74441f`
+   (`withResolvedSandbox`, `:84-97`): a turn with `externalSandbox` is
+   checked only against the `workspace-write` of the thread, and its own
+   sandbox is not compared with what Codex reports (`:91-96`).
 6. `always`: Claude keeps the rule of the CLI. ACP uses `allow_always` or
    keeps the exact operation in `sessionAllows` (`acp/core.ts:629-647`).
    Codex and Pi ignore it (`codex.ts:1558-1564`, `pi.ts:979-992`).
@@ -785,6 +1080,11 @@ More facts:
    `index.ts:3430`). Then it stops the running turns and closes the open
    approvals (`:3281-3286`, `:3405`,
    `:8621-8655`, `isEmergencyApprovalDowngrade` at `approval-mode.ts:107-112`).
+   At `54a74441f` (`index.ts:3436`, `:3287-3292`, `:3411`, `:8599-8633`):
+   the downgrade stops and closes the approvals of each room thread in
+   which the bot has a turn (`:8619-8629`), because one bot can now run
+   turns in more than one room thread at the same time (changed in
+   v0.1.190).
    A lower level through the HTTP route does not stop the turn. It relies on
    the live read.
 4. **No receipt with Undo** exists for a change of level. Undo exists only
@@ -863,6 +1163,12 @@ address is not safe for this, because "a bot's shell could curl it"
    question is refused for both (`:114-117`).
 8. After one day, a parked question gets one reminder notification
    (`ask-cards.ts:232-243`).
+9. **The level path also holds a question back from Full.** `autoVerdict`
+   reads the bare name of the tool past any MCP prefix, before Full
+   (`auto-approve.ts:63-65`, `:73-75`, `:113-117` at `54a74441f`). Before
+   v0.1.190, a server name with `_` hid the tool, so Full answered
+   `mcp__<server_with_underscore>__ask_user`. A server name that holds
+   `__` still hides it. This is not the exception of point 4.
 
 ### 3.12 The safety floor
 

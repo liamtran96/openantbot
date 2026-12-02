@@ -10,6 +10,14 @@ findings of each group were checked again against the code. All paths are in
 the reference project unless a path starts with `crates/` or `docs/`. Nobody
 opened its `enterprise/` directory. No real key is in this file.
 
+The first reading is at commit `3aec210` (2026-11-23; batch 1 of
+[`../progress.md`](../progress.md), which says that batches 1 and 2 read
+`3aec210`). Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
+v0.1.190): the section "Changes up to `54a74441f` (v0.1.190)" lists the
+changes. One reader for each group of commits read the diffs completely,
+and `server/index.ts` in ranges. The commits from `3aec210` to `fa1a92378`
+are not read yet.
+
 ## 1. In short
 
 A person gives the server an API key for an AI provider or for another
@@ -50,6 +58,217 @@ Terms used in this file:
 - **Admin scope and client scope:** the two levels of a client session. The
   owner and admins have the admin scope. A paired phone or a member has only
   the client scope.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the commits from `fa1a92378` to `54a74441f` (2026-12-01,
+the tag v0.1.190). `fa1a92378` and the commits after it are first in the
+tag v0.1.190, because v0.1.188 and v0.1.189 have no tag. Each line number in
+this section is at `54a74441f`. The section gives the net change: a change
+that a later commit of the range takes back is not in it.
+
+**The gap before this range.** This file was read at `3aec210`, which is
+older than the tag v0.1.187 (`238f2c67e`). The commits from `3aec210` to
+`fa1a92378` are not read yet. They belong to the catch-up batch. So a line
+that moved in this section can include a move from those commits. One
+change of the gap is known: the schema now trims each saved key
+(`secretText = z.string().trim().optional()`, `server/config.ts:44`;
+commit `88a285945`, 2026-11-26). So sections 3.2 ("no format check") and
+3.5 ("the route trims `box.token` and `tts.geminiKey` only") are not
+exact at `fa1a92378`, for a reason outside this range.
+
+1. **A Cartesia voice key, `tts.cartesiaKey`** (`2bfb07681`). One new
+   write-only key, with the variable `OMB_CARTESIA_API_KEY`. It is added by
+   hand to each list that names a key, ten places in eight files:
+   - the table of the desktop store and its patch map
+     (`electron/workspace-credentials.mjs:20`,
+     `electron/credential-patch.mjs:22`);
+   - the environment that `loadConfig` reads and `syncCredentialEnv`
+     writes (`server/config.ts:710`, `:756`);
+   - the strip list of a child, the strip list of a diagnostics report and
+     the test of the bot box (`server/credential-env.ts:27`,
+     `electron/diagnostics.mjs:28`, `server/bot-box/env.test.ts:17`);
+   - the status `savedKeys.cartesiaTtsKey` (`server/key-hint.ts:22`);
+   - the blank in `config.json` when the desktop store holds the key
+     (`server/routes/config.ts:635`);
+   - the row of the key in Settings (`src/components/keys/key-catalog.ts:162-166`).
+
+   The server tests the key with Cartesia before the save
+   (`server/tts/cartesia.ts:58-66`, `server/routes/config.ts:537-540`). The
+   key goes only in an `authorization` header, and a redirect is an error
+   (`server/tts/cartesia.ts:13-20`). An error of Cartesia is never shown:
+   the server cancels the body and puts only the status in fixed words. The
+   code comment says: "Remote errors can echo a credential or private
+   transcript" (`:26-33`). The schema trims the key
+   (`server/tts/config.ts:10`, `:16`). The `tts` schema moved to that file
+   (`server/config.ts:333`, `:431`). Section 5 problem: "A secret or an
+   access right in the wrong place". No fix and no new leak, but a key
+   that one list misses goes to a child, a report or `config.json`.
+2. **"Sign in with Boat" beside the Boat key** (`2576853d6`, `bb562342a`,
+   with `46c66c6ca` and `5aa411fd4`).
+   - `GET /api/config` gives for `box` the account, the key status and,
+     where the sign-in is offered, `keySaved` and `signIn`
+     (`server/index.ts:11554`, `server/boat-sign-in-host.ts:93`). `signIn`
+     has the state, the account name or e-mail, the missing scopes, `used`,
+     `pending` and the last outcome, "never a token"
+     (`shared/boat-sign-in.ts:1-21`). A client session gets no `signIn`
+     and no `last4` (`server/index.ts:11623`).
+   - `PUT /api/config` refuses a `box.token` equal to the mark
+     `boat-sign-in` with 400 `key_rejected` (`server/routes/config.ts:295`).
+     The check of a change of account names the sign-in by that mark
+     (`:298-300`). After a save with a new key, the key is preferred to the
+     sign-in (`:670-675`). With `secretStorage=external` and a renewal due,
+     the route answers 503 and renews outside the request (`:303-306`).
+     `AppConfig.box.signIn` is "never saved" (`server/config.ts:427`,
+     `:701`).
+   - One function gives the bearer of each Boat call
+     (`server/boat-call.ts:69-100`). With the sign-in it checks the scope
+     first and does not send a call whose scope the person did not give
+     (`:78-80`). A 401 gets one more try with a renewed token (`:92-97`).
+   - The key row has two variable names (`src/components/keys/key-catalog.ts:170`).
+     A sign-in alone is not a saved key, so the row shows no mask and no
+     last four characters for it (`:173-174`). The sign-in block is above
+     the key field, and a connection makes the chip "Connected"
+     (`src/components/keys/KeyRow.tsx:172`, `:179`, `:443`).
+   - The token file, its mode and its mask are in `security-model.md`
+     (section "Changes up to `54a74441f`", item 1).
+   - Section 5 problems: "A secret or an access right in the wrong place"
+     (a new place that holds a token; a client gets only `keySaved`). "A
+     file written over after a failed read": an unreadable token file reads
+     as "no connection", and the next sign-in writes over it
+     (`server/boat-sign-in-store.ts:88-100`, `server/boat-sign-in.ts:198-210`).
+3. **A Live call with no key** (`33d0706c9`). The service "Codex (ChatGPT
+   sign-in)" uses the sign-in of the Codex CLI. `liveCallKey` gives no key
+   for it (`server/live-settings.ts:19`). Only this service may start a
+   call with no key (`server/live-call-controller.ts:225`). The child loses
+   the workspace credential variables and three key variables
+   (`server/live-codex.ts:57-58`), and the CLI must report a ChatGPT
+   account (`:179-180`). The server never reads the ChatGPT token.
+   `live.provider` can now be `"codex"` (`server/live-settings.ts:100`). It
+   is a name, not a secret. Section 5 problem: "A secret or an access right
+   in the wrong place" is prevented (a key in the environment never pays
+   for the call).
+4. **Custom request headers of an OpenAI-compatible server** (`62f14341f`,
+   `3192c1128`; `80d569e28` and `ce17166c5` also change the headers file).
+   - An admin gets the name of each header, its flags and its value, but
+     only the value of a header that is not sensitive
+     (`server/drivers/openai-compat-headers.ts:220-240`). A header is
+     sensitive when the person ticks "secret", or when its name or its
+     value looks like a credential (`:91-93`). A client session gets only
+     `{ configured: boolean }` (`server/index.ts:11624`). A member gets an
+     instance list without the headers (`server/routes/instances.ts:78-85`,
+     `:135`).
+   - A secret header value shorter than 8 characters is refused at the save
+     (`openai-compat-headers.ts:55`, `:171`). A header cannot replace
+     `authorization` (`:68-85`).
+   - A request with any custom header uses `redirect: "error"`
+     (`server/drivers/openai-chat.ts:248`).
+   - The text helper `generateText` masks the secret header values in its
+     answer and in its error (`server/drivers/openai-chat.ts:933-949`;
+     helpers `openai-compat-headers.ts:296-314`). It does not mask the API
+     key.
+   - A new address on another origin drops the saved key, as before, and
+     now also each sensitive header (`server/openai-compat-endpoints.ts:83-93`,
+     `openai-compat-headers.ts:316-325`). The route changes the address
+     before the headers (`server/routes/instances.ts:544-566`).
+   - Section 5 problem: "A secret or an access right in the wrong place".
+     The headers are a new place for a secret. Three paths are guarded: a
+     header secret in a helper answer or error, after a redirect, and to a
+     new origin.
+5. **A DevTools address in the config file only** (`c11c91bac`).
+   `browserProfiles[].cdpUrl` "may contain a credential"
+   (`server/browser/config.ts:34`). The status removes it and gives only
+   `attachedChrome: true` (`server/host/browser.ts:562-564`,
+   `server/index.ts:11606-11607`, `src/state/config-status.ts:267`). The
+   config patch has no such field, so a client that sends one gets a
+   refusal (test `server/config.test.ts:600-610`). The address goes to the
+   browser tool in the variable `AGENT_BROWSER_CDP`, not as an argument
+   (test `server/host/browser.test.ts:530-531`). It is a field with a
+   credential that the API cannot write and never returns. It has no
+   `configured` flag and no `last4`.
+6. **A GLM key field in the model picker** (`1f9de187b`, `c871e6b2d`). It
+   is a password field with `autoComplete="off"`, and it is cleared after
+   the add (`src/components/OpenAiCompatServers.tsx:399-425`, `:420`). Only
+   the owner or an admin sees it, not on a remote client, only in Advanced
+   mode and only while no GLM server exists
+   (`src/components/ModelPicker.tsx:508`). Section 5 problems: none.
+7. **Enter during an input method** (`bc9f52b2f`). An Enter that confirms
+   the text of an input method no longer saves a half-typed key
+   (`src/components/keys/KeyRow.tsx:315-329`, used at `:346` and `:392`).
+   Section 5 problems: none.
+8. **A custom Claude endpoint** (`d5d7a454f`, `f8bc11d08`, `028b3bcab`). Its
+   info adds `cacheKeepWarm`, which is not a secret. It still gives
+   `tokenSaved: true` and never the token
+   (`server/claude-endpoints.ts:86-100`, `:94`). A new address still needs
+   the token again (`:179`). Section 5 problems: none.
+
+Commits with no change to this feature: `2c4d7c9bf`, `977b5fd20` and
+`f4e861e18` (Live settings that are not secrets), `7c2b58ca9` (a bot
+chooses a Live service, not a key: `server/live-settings.ts:74`),
+`0897f8978` (the config frame keeps `threadTitles`,
+`src/lib/config-status-frame.ts:40`), `7344b99cd` (one more helper job, no
+key field) and `19f7c6d43`.
+
+**Lines that moved.** The old line is at `3aec210`. The new line is at
+`54a74441f`, and the move can include the commits of the gap.
+
+1. `server/key-hint.ts:17-31` (section 4.2, `savedKeys`) is now `:17-32`,
+   with `cartesiaTtsKey`. `:33-37` (section 4.1, `withoutKeyHints`) is now
+   `:34-38`. `:4-15`, `:6-11` and `:13-15` do not move.
+2. `server/claude-endpoints.ts:67-80` (section 4.2) is now `:86-100`.
+3. `server/credential-env.ts:57-60` (section 3.6) is now `:58-61`. The list
+   `:5-43` (point 8 of section 8) is now `:5-44`, with `OMB_BOAT_SIGN_IN`
+   and `OMB_CARTESIA_API_KEY`. The list `:5-43` has 43 quoted names at
+   `3aec210`, but this file says 46. The two counts were not reconciled.
+   At `54a74441f` the list `:5-44` has 45 quoted names.
+4. `electron/main.mjs:1111-1137` (section 3.8, the environment of the
+   server) is now `:1105-1131`. The block also adds `boatSignInEnv`
+   (`:1122`). `:364` and `:385-398` (section 3.1) are now `:365` and
+   `:386-399`. `:2717-2731` and `:2734-2742` (section 3.8) are now
+   `:2710-2724` and `:2727-2735`.
+5. `server/drivers/openai-chat.ts:293` (section 3.6, step 4) is now `:249`,
+   and the custom headers come before `authorization`. `:986-991` and
+   `:526` (point 9 of section 8) are now `:933-949` and `:467`.
+6. `src/components/keys/KeyRow.tsx:16` (`MASK`, section 5.2) is now `:19`,
+   and `:421` (Remove, point 10 of section 8) is now `:424`.
+7. `server/config.ts:989`, `:990` and `:991` (sections 3.1 and 3.4) are
+   now `:952`, `:953` and `:954`. `:654-678` (section 3.7 and point 7 of
+   section 8) is now `:617-641`.
+8. `server/routes/config.ts:135` ("booleans only", point 1 of section 8) is
+   now `:143`.
+9. `server/index.ts:11578-11663` (`configStatus`) is now `:11526-11611`,
+   `:11666-11680` (`configForAccess`) is now `:11614-11628`, and `:11672`
+   (`withoutKeyHints`, section 4.1) is now `:11620`.
+10. `src/components/LiveKeyNeeded.tsx:23-42` (section 5.4): the general
+    notice is now `:22-42`. The key form was not read again.
+11. The catalog of keys has one more row (Cartesia) than at the first
+    reading. It was not counted again at `54a74441f`.
+
+**Not verified in this range.**
+
+- The commits from `3aec210` to `fa1a92378` (the catch-up batch). The other
+  cited lines of `server/config.ts`, `server/routes/config.ts`,
+  `server/routes/instances.ts`, `server/index.ts` and `electron/main.mjs`
+  were not mapped to `54a74441f`.
+- Cited files that the range changes and that no reader read:
+  `server/contracts.ts`, `server/drivers/claude.ts`,
+  `server/drivers/codex.ts`, `server/drivers/openai-compat.ts`,
+  `server/mcp-registry.ts`, `server/local-vm-settings.ts`,
+  `server/request-auth.ts` (only its net diff, two client rules),
+  `server/index.test.ts`, `server/remote-sessions.test.ts` (only the event
+  socket test), `CONTRIBUTING.md`, `DESIGN.md`,
+  `src/components/settings/pages/PlacePages.tsx`,
+  `src/components/settings/settings-index.ts`, `src/state/store.tsx` and
+  `src/locales/en.json`.
+- Whether `server/redact.ts` masks a Cartesia key or a Boat token by its
+  shape. The Boat tokens are masked by value (`server/boat-sign-in.ts:184-191`).
+- The OAuth flow of `server/boat-sign-in.ts`, and the UI files
+  `src/lib/boat-sign-in.ts` and `src/components/keys/BoatSignIn.tsx`.
+- Whether `fetch` drops `authorization` on a redirect to another origin
+  for a request with no custom header (`server/drivers/openai-chat.ts:248`
+  leaves it to `fetch`).
+- How the browser tool reads `AGENT_BROWSER_CDP`, and whether an address
+  with a credential can reach a log.
 
 ## 2. Files read completely
 
@@ -150,12 +369,16 @@ format check (`server/config.ts:40`, `:304-355`). The list:
   value. Limits are in functions, not in the schema: a name pattern, a value
   of 1 to 4,096 printable characters, at most 20 entries
   (`server/config.ts:821-834`).
-- `tts.key`, `tts.fishKey`, `tts.geminiKey`. `decider.key`,
+- `tts.key`, `tts.fishKey`, `tts.geminiKey`, and at `54a74441f`
+  `tts.cartesiaKey` (changed in v0.1.190). `decider.key`,
   `decider.openrouterKey`, `decider.customKey`, `decider.workersAiToken`.
   `imageGen.key`, `imageGen.geminiKey`, `imageGen.customApiKey`. `live.key`.
 - `instances[id].environment` and `instances[id].config` (free maps).
 - `mcpServers[name].env`, `.headers` and `.oauth.clientSecret`
   (`server/mcp-registry.ts:126-127`, `:211-241`).
+- At `54a74441f` (changed in v0.1.190): the custom headers of an
+  OpenAI-compatible server, and `browserProfiles[].cdpUrl`, which only the
+  file can set. See the section "Changes up to `54a74441f`", items 4 and 5.
 
 ### 3.3 Give a key (no desktop app)
 
@@ -171,7 +394,9 @@ format check (`server/config.ts:40`, `:304-355`). The list:
    are already being updated" (`server/routes/config.ts:207`, `:276`, `:713`).
 5. For five services, the route tests the key with the provider before the
    save: Composio, Postiz, the Boat token, the voice keys and the decider key
-   (`server/routes/config.ts:395-503`). A refused key gets 400, sometimes with
+   (`server/routes/config.ts:395-503`). At `54a74441f` the voice keys
+   include Cartesia (`server/routes/config.ts:537-540`), and the Boat token
+   cannot be the mark `boat-sign-in` (`:295`; changed in v0.1.190). A refused key gets 400, sometimes with
    `code: "key_rejected"`. The AI provider keys are not tested here.
 6. `saveConfig(patch)` merges the patch into the raw file
    (`server/config.ts:876-1000`). Section 3.4 gives the steps.
@@ -257,6 +482,10 @@ Settings → AI → Providers." and its status is `unavailable`
 `:945`). A key that the provider refuses (401 and others): the server keeps
 a hash of the key, never the key, and the status says "The provider rejected
 this key. Change it in Settings → AI." (`server/key-rejections.ts:1-22`).
+
+At `54a74441f` a Live call on the Codex sign-in uses no saved key, and a
+Boat call can use a sign-in in place of the key (changed in v0.1.190; see
+the section "Changes up to `54a74441f`", items 2 and 3).
 
 ### 3.7 Hot reload
 
@@ -400,6 +629,11 @@ The window type is the same: `SavedKey { configured: boolean; last4?: string }`
   person's own (`server/index.ts:11602-11605`).
 - An engine instance with a token shows `tokenSaved: true`, never the token
   and never `last4` (`server/claude-endpoints.ts:67-80`).
+- At `54a74441f` (changed in v0.1.190): `box` also has `keySaved` and
+  `signIn`, `openaiCompat.customHeaders` has the names and the values that
+  are not secret for an admin and one `configured` flag for a client,
+  `browserProfiles` has `attachedChrome` and never `cdpUrl`, and
+  `live.provider` can be `"codex"`.
 - The rest are plain settings: addresses, models, voices, the profile.
 
 ### 4.3 The `config` event
@@ -444,7 +678,7 @@ different provider: "That looks like the {label}, not this one."
 | State | What the row shows |
 |---|---|
 | Not set | A password field, "Paste your key", a "Get a key" link and a "Save" button. Save is off while the field is empty. |
-| The person types or pastes | The field is `type="password"`, `autoComplete="off"`, `spellCheck={false}`. The settings window has no show and hide control. A paste that looks like a key saves at once. Enter saves. |
+| The person types or pastes | The field is `type="password"`, `autoComplete="off"`, `spellCheck={false}`. The settings window has no show and hide control. A paste that looks like a key saves at once. Enter saves, but at `54a74441f` not while an input method composes (changed in v0.1.190). |
 | Saving | The chip "Saving…", then "Checking…" while the server tests the key. |
 | Set | `••••••••` and the last four characters, for example `••••••••a1b2`. Screen readers hear "{label} is saved and ends in {last4}". The chip says "Connected" when the key was tested, else "Saved". Buttons: "Replace" and "Remove". |
 | Replace | The field comes back with "Paste the new key" and "Cancel". Escape cancels. |
@@ -481,7 +715,11 @@ key "saves and checks itself" (`src/locales/en.json:4049`).
 - An added OpenAI-compatible server: a password field. The list shows only
   the name and the address. The edit field says "Leave empty to keep the
   current key". A new address needs the key again
-  (`src/components/OpenAiCompatServers.tsx:89-273`).
+  (`src/components/OpenAiCompatServers.tsx:89-273`). At `54a74441f` a new
+  address on another origin also removes the secret custom headers
+  (changed in v0.1.190).
+- At `54a74441f`: the GLM key field of the model picker (changed in
+  v0.1.190; see the section "Changes up to `54a74441f`", item 6).
 - OpenCode provider keys: only the names show. "Keys go only to OpenCode and
   can't be shown again." (`src/components/keys/KeyPanels.tsx:12-105`).
 - The live call key: a small form in the call notice. When the key is set,
@@ -610,7 +848,9 @@ Each point has a reason.
 9. **Redact provider error text before it reaches the window.** The
    reference passes some upstream error messages on unchanged
    (`server/routes/config.ts:402`, `:413`, `:486`), and `generateText` has no
-   mask (`server/drivers/openai-chat.ts:986-991`). A provider can repeat a key
+   mask (`server/drivers/openai-chat.ts:986-991`). At `54a74441f` it masks
+   the custom header secrets, but still not the API key
+   (`server/drivers/openai-chat.ts:933-949`; changed in v0.1.190). A provider can repeat a key
    in its error body (`server/key-rejections.test.ts:8`). Step 6.4 redaction
    must cover each error that a command returns. The reference also skips a
    key shorter than 8 characters (`server/drivers/openai-chat.ts:526`). Our

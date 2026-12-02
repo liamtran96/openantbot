@@ -405,3 +405,21 @@ that the header of this file names.
   - `server/vault-store.ts`: `:206-217` is now `:208-219`, `:228-233` is
     `:231-237`, `:518-521` is `:532-535`, `:591-593` is `:605-607` and
     `:635-636` is `:649-650`.
+
+## Update to `54a74441f` (v0.1.190)
+
+From the section "Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/vault-bitwarden.md`](../research/features/vault-bitwarden.md).
+It reads the commits from `fa1a92378` to `54a74441f` (2026-12-01, the tag
+v0.1.190). `fa1a92378` had no tag; it and the commits after it are first in
+the tag v0.1.190, because v0.1.188 and v0.1.189 have no tag. No commit of
+the range changes this feature. So this update has no new proposal, and no
+proposal becomes wrong or not needed.
+
+- **Lines that moved** (to `54a74441f`), for the citations of this file:
+  - `server/index.ts:14977-14982` (P975, at `fa1a92378`) is now
+    `:14935-14940`.
+  - `server/index.ts:744` (at `42f86aefd`) is now `:746`. `:7784` and
+    `:9674` are now `:7778` and `:9653`.
+  - `server/host/mcp-servers-host.ts` and `server/system-prompt.ts`: not
+    checked at `54a74441f` (no commit of this update covers them).

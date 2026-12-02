@@ -12,7 +12,13 @@ read at two commits:
 - `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release): the
   section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
   marked "(changed after v0.1.187)". The commits from `3aec210` to
-  `238f2c67e` (the tag v0.1.187) are not read yet.
+  `238f2c67e` (the tag v0.1.187) are not read yet. `fa1a92378` is now in
+  the tag v0.1.190.
+- Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
+  v0.1.190): the section "Changes up to `54a74441f` (v0.1.190)" lists the
+  changes, and each statement marked "(changed in v0.1.190)" is at
+  `54a74441f`. One reader for each group of commits read the diffs
+  completely, and `server/index.ts` in ranges.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -79,7 +85,8 @@ that range: it has no diff from `3aec210` to `238f2c67e`. This section
 reads the commits from `238f2c67e` to `fa1a92378` (2026-11-30) that change
 this feature. Each line number in this section is at `fa1a92378`. "Tag" is
 "after v0.1.187" for each commit: no commit of the table is in the tag
-`238f2c67e`, and v0.1.188 has no tag and no release.
+`238f2c67e`, and v0.1.188 has no tag and no release. These commits are now
+in the tag v0.1.190.
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
@@ -137,6 +144,190 @@ later line moved by 4. At `fa1a92378`: "Not checked on Windows." is at
 `:26`, the bit test `& 0o077` at `:32`, the text "Only the server's user
 can read them." at `:35`, the problem and its text at `:36-37`, and the fix
 at `:42-43`. The file has 48 lines (was 44).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This update reads the commits from `fa1a92378` to `54a74441f`
+(2026-12-01). `fa1a92378` and the commits after it are first in the tag
+v0.1.190, because v0.1.188 and v0.1.189 have no tag. Each line number in
+this section is at `54a74441f`, unless a line names another commit. This
+file was read at `3aec210` before, and the update to `fa1a92378` read the
+commits from `238f2c67e`. So the commits from `3aec210` to `238f2c67e` are
+still not read. They belong to the catch-up batch. This section gives the
+net change of the range. A change and its revert are not recorded: the
+deadlines of the meeting bot's speech install (`69a2b86cb`, `f5ab1083a`)
+were reverted by `03baa8b1c`, and the net diff of `server/meetings/` is
+empty.
+
+1. **The doctor list has 13 names.** `boat-sign-in.json` is new: "A "Sign
+   in with Boat" connection, where the app is run from source"
+   (`server/doctor/checks/secret-modes.ts:16-17`, list `:10-18`;
+   `2576853d6`). The file has 50 lines (was 48). The list is still literal
+   strings. It does not have the new cookie jar `omb-cookies.enc` (item 5).
+   Problem of `changelog.md` section 5: "A secret or an access right in the
+   wrong place". The list grows by hand for each new token file.
+2. **A new token file, `boat-sign-in.json`.** It holds the "Sign in with
+   Boat" connection of an app that runs from source: the refresh token,
+   the access token, the expiry, the scopes, the account and some flags, in
+   plain text (`server/boat-sign-in.ts:38-49`). The store writes it with
+   `writeFileAtomic(file, value, { mode: 0o600 })` and removes it with
+   `rmSync(file, { force: true })` (`server/boat-sign-in-store.ts:101-104`).
+   A packaged desktop app keeps the connection in its credential document,
+   which the operating system encrypts (`electron/boat-sign-in-store.mjs:1-3`,
+   `:31-47`). The commits are `2576853d6`, and `0ddade112`, `46c66c6ca`,
+   `5aa411fd4` and `43fc7264c` for the net state.
+   - A read error other than "no such file" gives `null` in `read()`
+     (`server/boat-sign-in-store.ts:99`) and throws in `latest()` (`:100`).
+     A document that does not parse is "no connection"
+     (`server/boat-sign-in.ts:198-210`). The next sign-in writes over the
+     file. Problem of section 5: "A file written over after a failed read"
+     (v0.1.103, v0.1.107, v0.1.151). The loss is small: the person signs in
+     again.
+   - The workspace backup leaves out the file and its temporary files
+     (`server/workspace-backup-policy.ts:47-48`).
+3. **Redaction of the new secrets.** The server adds the access token and
+   the refresh token to a held-secret scrubber for the life of the
+   process. It masks a token of 12 or more characters
+   (`server/boat-sign-in.ts:184-191`). So an OAuth token of a provider is
+   now in a scrubber; section 3.7 said that none was (changed in
+   v0.1.190). The desktop diagnostics report adds `OMB_BOAT_SIGN_IN`
+   (`electron/diagnostics.mjs:23`) and `OMB_CARTESIA_API_KEY` (`:28`,
+   `2bfb07681`) to its list of credential names. The list ends at `:52`.
+   The comment "Kept in parity with server/redact.ts" is at `:54`. The
+   file has 376 lines. Problem of section 5: "A secret or an access right in
+   the wrong place". This prevents it: the new names do not show in a
+   report.
+4. **The SQLite settings** (`b9bc3f6b4`). Each of the three databases now
+   sets `busy_timeout = 5000`, `journal_mode = WAL`, `synchronous = NORMAL`,
+   `journal_size_limit = 67108864` (64 MiB) and `temp_store = MEMORY` when
+   it opens: `server/message-db.ts:51` (one line),
+   `server/runtime/store.ts:236-240` (not for `:memory:`, `:235`) and
+   `server/burst/store.ts:80-84` (not for `:memory:`, `:79`). At
+   `fa1a92378` the first two set only WAL and `synchronous = NORMAL`, and
+   the burst store set only WAL.
+   - No code calls `wal_checkpoint` or sets `wal_autocheckpoint`. No code
+     sets the mode of the `-wal` and `-shm` files. Section 3.2 point 6 and
+     point 5 of section 8 stay true.
+   - The SQLite documentation says that `journal_size_limit` cuts the
+     `-wal` file back to 64 MiB only after a checkpoint. It does not limit
+     the file while a reader holds it. This fact is from that
+     documentation, not from the reference.
+   - Problems of section 5: "Memory and the number of processes", and in
+     part "One slow or stuck part blocks all the others": a busy database
+     now waits up to 5 s and does not throw at once.
+5. **A new sealed store: the cookie jar of a browser profile**
+   (`13e5d88af`, `e6338f81a`). The file `omb-cookies.enc` is in the folder
+   of the profile (`server/browser/chrome/cookie-jar.ts:12`, `:40-42`).
+   - The jar obeys the three parts of the rule. It is AES-256-GCM with a
+     random 12-byte IV (`:117-125`). The key is the one that
+     `browserEngineEncryptionKey` gives (`:36-38`), from the file
+     `browser-engine-key` (`server/browser-engine.ts:27`, `:551`). The
+     write is `writeFileAtomic(file, ..., { mode: 0o600 })`, and the folder
+     is made with `0o700` when it is absent (`:126-127`). An empty set removes the file (`:113-115`).
+   - The key file is in the doctor list. The jar is not
+     (`server/doctor/checks/secret-modes.ts:10-18`).
+   - The key is a plain file in the same data folder. This is the weakness
+     of point 6 of section 8.
+   - A read that fails (bad JSON, wrong key, bad tag) gives an empty list
+     and no message (`:90-108`). The next snapshot writes the live cookies
+     of the browser over the file (`:144-146`). Problem of section 5: "A
+     file written over after a failed read" (v0.1.103, v0.1.107, v0.1.151).
+     The loss is the saved cookies of a closed browser, so the person must
+     sign in again. No test covers it.
+6. **A live status frame of Codex Live calls** (`426649097`). The server
+   sends it only to the streams of the local app window with admin scope,
+   and not to a session or a phone push key (`server/sse-fanout.ts:40-49`,
+   the filter at `:46`). The module sends `JSON.stringify(progress)` with no
+   redaction. Whether the frame can hold model or tool text is not verified.
+   This is one more live path of section 3.8. `af71d3169` shares one timer
+   for each heartbeat interval (`:59-86`). The file has 120 lines. Problem
+   of section 5: "Memory and the number of processes" (fewer timers).
+7. **Signed GitHub webhook events** (`08f12726e`, `8d1ef0d69`). The
+   signature must match `^sha256=[a-f0-9]{64}$`, and the server checks an
+   HMAC-SHA256 of the raw body with `timingSafeEqual`
+   (`server/webhooks.ts:625-634`). When the saved secret cannot be
+   unsealed, the answer is `{ unavailable: true }` (`:630-631`). The record
+   of the refusal tells the person to replace the address and update the
+   secret on GitHub (`:790`, `:793`). The lines of `server/webhooks.ts`
+   that this file cites do not move. Problem of section 5: none fixed or
+   added.
+
+**A fact that this update found in code that did not change.** The reader
+of item 7 read `sealKey` because the new code depends on it. When
+`webhook-key` cannot be read, or does not hold 64 hex characters, `sealKey`
+makes a new key and writes it over the same path
+(`server/webhooks.ts:422-433`, the empty `catch` at `:427`, the write at
+`:431`). `seal` calls it with `create = true` (`:437`). So a damaged key is
+replaced at the next new secret, and each older sealed secret can no longer
+be unsealed. Item 7 adds only the message for that state. Problem of
+section 5: "A file written over after a failed read". It is still there at
+v0.1.190.
+
+Lines that moved. The old line is at `3aec210`, unless it says
+`fa1a92378`. Part of a move can be before `fa1a92378`. The line of this
+file that each item corrects is in brackets.
+
+1. `server/doctor/checks/secret-modes.ts` (lines 93, 102, 142-146, 554,
+   970): the list `:10-16` (at `fa1a92378`) is `:10-18`; `looksAt` `:24`
+   is `:26`; "Not checked on Windows." `:26` is `:28`; `& 0o077` `:32` is
+   `:34`; "Only the server's user can read them." `:35` is `:37`; the
+   problem `:36-37` is `:38-39`; the fix `:42-43` is `:44-45`; 50 lines.
+2. `server/message-db.ts`: the file `:42-46` is `:46-48` (`openSync` `:46`,
+   `chmodSync` `:48`; line 488); the folder `:40` is `:43` (lines 488,
+   525); the `chmodSync` `:45` is `:48` (lines 542, 648); the WAL lines
+   `:48-49` are `:51` (line 511). The file has 991 lines, not 999 (line
+   378).
+3. `server/config.ts`: the write of `config.json` `:991` is `:954` (lines
+   484, 671, 904); the backup `:990` is `:953` (line 485); the
+   `mkdirSync` `:989` is `:952` (lines 437, 525); the loop of
+   `ensureDirs()` `:692` is `:655` (line 525); `EVENTS_DIR` and
+   `NATIVE_DIR` `:680-683` are `:645-646` (line 893).
+4. `electron/diagnostics.mjs`: the key shapes `:53-106` are `:54-107`, and
+   the comment `:53` is `:54` (line 801); the `O_EXCL` open `:360` is
+   `:361-362` (line 662).
+5. `server/engine-records.ts:158`, `:240`, `:277` are `:157`, `:239`,
+   `:276` (line 609; `81c25e30c`).
+6. `electron/main.mjs`: the write of the server's `config.json` `:428-429`
+   is `:429-430` (line 587); the save of a key `:2713-2720` is
+   `:2707-2714` (line 671).
+7. `server/drivers/openai-chat.ts`: the mask of keys of 8 or more
+   characters `:526` is `:467` (line 796).
+8. `server/cloud-home-start.ts`: `process.umask(0o077)` `:387` is `:423`
+   (line 537). This writer found this move; no reader listed it.
+9. `server/sse-fanout.ts` has 120 lines, not 69 (line 354).
+10. Not moved: `server/runtime/store.ts:231`, `server/burst/store.ts:76`,
+    `server/skills.ts:998`, and the cited lines of `server/webhooks.ts`
+    (`:216`, `:423`, `:430`, `:431`, `:435-438`).
+
+Not verified:
+
+- No diff in the range (checked with `git diff --stat`), but their cited
+  lines were not read again: `server/atomic.ts`, `shared/redact.ts`, `server/redact.ts`,
+  `server/message-redaction.ts`, `server/harness/bus.ts`,
+  `server/harness/public-reply.ts`, `src/state/live-reply.ts`,
+  `server/vault-store.ts`, `server/email/store.ts`,
+  `server/mcp-oauth-store.ts` and `server/doctor/start.ts`.
+- Cited files that the range changes and that no reader read for this
+  file: `server/index.ts` (for example `:728-730`, `:1359`, `:5431`,
+  `:6313`, `:6352`, `:6412`, `:6432`), `server/store.ts` (`:294`,
+  `:1133`, `:1155`, `:1244-1257`), `server/drivers/claude.ts`,
+  `server/drivers/codex.ts`, `server/drivers/acp/core.ts`,
+  `server/drivers/pi.ts`, `server/drivers/openai-chat.ts` (`:643-657`;
+  only `:467` was found), `server/routines.ts:357`,
+  `server/runtime/runtime.ts:639`, `server/team-backup.ts:15-25`,
+  `:37-53`, `src/lib/spoken-reply-stream.ts:48-55`,
+  `electron/computer-sharing.mjs:376`,
+  `electron/workspace-credentials.mjs:66-67` and `CONTRIBUTING.md`.
+- `server/cloud-home-start.ts:346`, `:367` (the refusal of a Cloud start
+  file that is too open): not remapped.
+- `server/redact.ts` and the held-secret module: whether a Cartesia key or
+  a Boat token is masked by its shape. The Boat tokens are masked by value
+  (item 3).
+- `shared/wire.ts` (`LiveCodexProgressFrame`): whether the frame of item 6
+  can hold model or tool text.
+- `server/browser/chrome/profile.ts`: the mode of the folder of a profile.
+- The SQLite facts about `journal_size_limit` and the default
+  checkpoint come from the SQLite documentation.
 
 ## 2. Files read completely
 
@@ -319,7 +510,12 @@ Facts about the order and the failures:
    and no rename retry (`server/thread-log-rotation.ts:6`, `:25-76`).
 6. SQLite runs in WAL mode (`server/message-db.ts:48-49`). No code sets the
    mode of the `-wal` and `-shm` side files. They hold the newest rows of the
-   transcript.
+   transcript. At `54a74441f` each of the three databases also sets a busy
+   wait of 5 s, `synchronous = NORMAL`, `journal_size_limit` of 64 MiB and
+   `temp_store = MEMORY` (`server/message-db.ts:51`,
+   `server/runtime/store.ts:236-240`, `server/burst/store.ts:80-84`). It
+   still sets no mode on the side files and calls no checkpoint (changed in
+   v0.1.190).
 
 ### 3.3 Folder modes
 
@@ -356,7 +552,10 @@ the Cloud start (`server/cloud-home-start.ts:387`).
   `browser-engine-key` (`:10-12`). At `fa1a92378` it looks at 12 files: also
   `logins-key`, `logins.json.enc`, `member-secrets.json.enc` and
   `mcp-oauth.json` (`server/doctor/checks/secret-modes.ts:10-16`; changed
-  after v0.1.187). The doctor runs it with the fix only on the first start
+  after v0.1.187). At `54a74441f` it looks at 13 files: also
+  `boat-sign-in.json` (`server/doctor/checks/secret-modes.ts:10-18`). It
+  does not look at the cookie jar `omb-cookies.enc` of a browser profile
+  (changed in v0.1.190). The doctor runs it with the fix only on the first start
   of each version (`server/doctor/start.ts:57-62`).
   1. On Windows it answers "Not checked on Windows." (`:22`).
   2. It finds each file that has a group or other bit (`& 0o077`, `:28`).
@@ -564,7 +763,10 @@ password has no shape: it is known by value." The server registers three
 Each value is matched in its raw, JSON, HTML, URL and form encodings, 4 or
 more characters, longest first (`server/vault-store.ts:573-590`, `:628`). The
 mask is `••••••` (`shared/redact.ts:130`). API keys from the server config
-and MCP OAuth tokens are not in any scrubber.
+and MCP OAuth tokens are not in any scrubber. At `54a74441f` a fourth
+scrubber holds the access and refresh tokens of the "Sign in with Boat"
+connection, 12 or more characters (`server/boat-sign-in.ts:184-191`)
+(changed in v0.1.190).
 
 `redactBotAuthored(message)` (`server/message-redaction.ts:7-146`) is the
 gate for the transcript:
@@ -679,7 +881,10 @@ Each item was read in the code:
 Possible, not traced to the end: the "done" notification body (the reply
 before redaction, `server/index.ts:6352`, `:6661`, `:6769`), the chat history
 in a team backup (`server/team-backup.ts:37-53`), and a runtime node answer
-of `BRIEF_MAX` characters or less (`server/runtime/runtime.ts:639`).
+of `BRIEF_MAX` characters or less (`server/runtime/runtime.ts:639`). At
+`54a74441f` the live status frame of a Codex Live call goes to the local
+app window with no redaction in `server/sse-fanout.ts:43-48`. Whether it
+can hold model or tool text is not verified (changed in v0.1.190).
 
 ## 4. The data
 
@@ -734,7 +939,12 @@ of `BRIEF_MAX` characters or less (`server/runtime/runtime.ts:639`).
   (`server/team-connections.ts:166`), the tunnel account
   (`server/tunnel.ts:78`), the Composio broker token
   (`server/cloud-connected-apps.ts:168`) and the phone relay private key
-  (`server/phone-relay.ts:116`).
+  (`server/phone-relay.ts:116`). At `54a74441f` there is one more encrypted
+  store, the cookie jar `omb-cookies.enc` of each browser profile, under the
+  key of `browser-engine-key`
+  (`server/browser/chrome/cookie-jar.ts:12`, `:36-42`, `:117-127`). There is
+  one more plain store, `boat-sign-in.json`
+  (`server/boat-sign-in-store.ts:101-104`) (changed in v0.1.190).
 - **Folders of these stores.** 26 files make the parent folder with no mode
   next to the write, among them the Vault, the email store, the webhook
   key, the MCP OAuth store and `config.json` (for example
@@ -757,7 +967,9 @@ The feature has little UI.
   with a fix that makes the file owner-only
   (`server/doctor/checks/secret-modes.ts:22`, `:31-33`). At `fa1a92378` the
   texts are the same, at `:26`, `:35-37`, and the line "looks at" names 12
-  files (`:24`; changed after v0.1.187).
+  files (`:24`; changed after v0.1.187). At `54a74441f` the texts are at
+  `:28`, `:37-39`, and the line "looks at" names 13 files (`:26`; changed
+  in v0.1.190).
 - **A redacted secret in the chat:** the window shows `«redacted N chars»`
   in place of the secret. While a reply streams, the last word is held back
   until a space arrives (`src/state/live-reply.ts:181-185`).

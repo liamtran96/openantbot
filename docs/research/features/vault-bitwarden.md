@@ -7,9 +7,14 @@ it has no step of [`../../plan/README.md`](../../plan/README.md) yet. A port
 goes to `bot-core` (the provider trait, the lookup rules and the stored
 credentials) and to a crate that does I/O for the two providers (section 7).
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
+  - Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
+    v0.1.190): the section "Changes up to `54a74441f` (v0.1.190)" lists
+    the changes. One reader for each group of commits read the diffs
+    completely, and `server/index.ts` in ranges. No commit of that range
+    changes this feature. Only cited lines move.
   - `fa1a92378` (2026-11-30, 112 commits after the tag v0.1.187, with no
-    tag and no release): the section "Changes up to `fa1a92378` (after
+    tag and no release; it is now in the tag v0.1.190): the section "Changes up to `fa1a92378` (after
     v0.1.187)" and each statement marked "(changed after v0.1.187)". The
     commits from `42f86aefd` to `238f2c67e` (v0.1.187) are not read yet.
   - `42f86aefd` (2026-11-27): all the other parts. It includes the release
@@ -257,6 +262,73 @@ and `:401` is `:420`. Lines `1-139` do not move. In `server/vault-store.ts`,
 `:206-217` is now `:208-219`, `:219-240` is `:221-246`, `:228-233` is
 `:231-237`, `:513-521` is `:527-535`, `:575-585` is `:589-599`, `:591-593`
 is `:605-607` and `:629-639` is `:643-653`. Lines `1-194` do not move.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the commits from `fa1a92378` to `54a74441f` (2026-12-01,
+the tag v0.1.190). `fa1a92378` and the commits after it are first in the
+tag v0.1.190, because v0.1.188 and v0.1.189 have no tag. Each line number in
+this section is at `54a74441f`. The commits from `42f86aefd` to `238f2c67e`
+are still not read. They belong to the catch-up batch.
+
+No commit of the range changes a file of this feature. The net diff from
+`fa1a92378` to `54a74441f` has no change in `server/host/bitwarden-*.ts`,
+`server/vault-store.ts`, `server/vault/`, `server/bot-logins.ts`,
+`server/routes/logins.ts` or the UI files of section 5. A text search of
+the net diff of the other cited files finds no changed line with
+"bitwarden", "vault", "logins" or "bw://". Section 5 problems: none. The writer of this
+update read the net diff of the files that the commits of this update
+cover, and found these facts:
+
+1. `server/zip-archive.ts`: `cfe0dc167` makes the synchronous readers
+   `listZipSync` and `readZipMemberSync` read again after a short read
+   (`server/zip-archive.ts:39-49`, `:151-176`, `:179-200`). The download of
+   `bw` does not use them. It uses `readZipDirectory` and
+   `extractZipMember` (`server/host/bitwarden-cli.ts:12`, `:81`, `:83`).
+   So section 3.1 does not change.
+2. `server/index.ts`: on the private port of the desktop, the message of
+   the "Sign in with Boat" store is read before the hand-off of a login
+   (`boatSignInHost.receive(message) || ... || botLogins.receiveHandoff(...)`,
+   `server/index.ts:1480`). The hand-off itself does not change.
+
+**Lines that moved.** The old line is at the commit of its section
+(`42f86aefd`, or `fa1a92378` in the section "Changes up to `fa1a92378`").
+The new line is at `54a74441f`. A move from `42f86aefd` can include the
+unread commits of the gap.
+
+1. `server/index.ts:14977-14982` (section "Changes up to `fa1a92378`", a
+   disconnect that throws gets 500) is now `:14935-14940`.
+2. `server/index.ts:744` (the header, sections 3.9 and 8.2) is now `:746`.
+   `:7784` and `:9674` (sections 2.6, 3.14 and 8.2) are now `:7778` and
+   `:9653`. `:8147` and `:9954` (section 3.12) are now `:8139` and `:9933`.
+   `:11670` (section 3.13) is now `:11641`. `:1477` (section 9) is now
+   `:1480`.
+3. `src/locales/en.json` (section 5): `:2205` is now `:2261`,
+   `:4105-4112` is now `:4173-4180`, `:4129-4130` is now `:4197-4198`, and
+   `:11778-11808` is now `:11960-11990`. In that block each line moves by
+   182: `:11781`, `:11784`, `:11785`, `:11788`, `:11789`, `:11794`,
+   `:11795`, `:11798`, `:11801`, `:11802` and `:11803` are now `:11963`,
+   `:11966`, `:11967`, `:11970`, `:11971`, `:11976`, `:11977`, `:11980`,
+   `:11983`, `:11984` and `:11985`.
+7. `announcements/releases.json:743`, `:395` and `:357` (section 3.15)
+   are now `:912`, `:564` and `:526`.
+8. `docs/cloud-pro.md:1120` does not move.
+
+**Not verified in this range.**
+
+- `server/zip-archive.ts` changed before `fa1a92378` too, and the file has
+  a new shape. Its cites of section 3.1 (`:58-61`, `:84-89`, `:133-155` at
+  `42f86aefd`) were not mapped line by line. At `54a74441f` the limit of
+  entries is at `:133`, the check of a plain member at `:106-108`, and the
+  write of a new file only (`wx`) at `:234` and `:240`. Whether the rules
+  of section 3.1 are all the same was not checked.
+- The other ranges of `server/index.ts` in section 2.5 were not mapped.
+- `server/host/mcp-servers-host.ts`, `server/system-prompt.ts` and
+  `server/request-auth.ts` were not read. The range changes them, and no
+  commit in the lists of this update covers them. So their cites in this
+  file (sections 2.6, 3.12, 3.14, 4.5, 7 and 8.2) are not checked at
+  `54a74441f`.
+- The commits from `42f86aefd` to `238f2c67e` (the catch-up batch).
 
 ## 2. Files read completely
 
