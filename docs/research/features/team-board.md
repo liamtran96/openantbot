@@ -10,7 +10,10 @@ automations), not plan steps. The board has no step of
 13 (the assignment runtime) and step 14 (several bots). A port goes to
 `bot-core` (store, dispatcher) and `bot-engine` (the three tools).
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement marked "(changed in
+    v0.1.190)".
   - `fa1a92378` (2026-11-30, upstream main, after v0.1.187): the section
     "Changes up to `fa1a92378` (after v0.1.187)" and each statement marked
     "(changed after v0.1.187)".
@@ -402,6 +405,92 @@ other commits (`:11374` → `:11363`, `:9952` → `:9941`, `:9950-9951` →
 move. `src/locales/en.json` moves by +7 after line 10310, because of other
 commits (`:12238-12246` → `:12245-12253`). The `server.board.*` lines
 (`:454-460`) do not move.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+Each line number in this section is at `54a74441f` (2026-12-01, the tag
+v0.1.190), unless it names another commit. This file was read before at
+`fa1a92378`. The version commits of 0.1.188 (`a81454074`) and 0.1.189
+(`65a5e2070`) have no tag and no release. So the Tag column says
+"v0.1.190" for each row. `announcements/releases.json` has no entry after
+0.1.187, so no release note names these changes.
+
+No file of the board changed: `server/board/`, `server/routes/board.ts`,
+`server/routes/board-tools.ts`, `server/drivers/agents-board-tools.ts`,
+`docs/team-board.md` and `docs/verification/team-board.md` have no net
+diff from `fa1a92378` to `54a74441f`. The changes come from the rooms,
+the tool list and the Settings.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A room can now run one bot in several room threads at the same time, up to the thread limit of the bot. `botFree` does not change: the board still needs a bot with no busy thread, no member lock in another room thread and no room turn in any thread. `activeGroupTurnForBot` now takes an optional thread and is built on the new `groupTurnsForBot`. `botFree` calls it with no thread | `8c0b3a33d`, `97b8a29b3` | v0.1.190 | `server/index.ts:4151-4153`, `:4422-4433`, `:11353`; `server/room-member-lock.ts:14-16`; `server/store.ts:1625` | 3.6, 3.7, 3.11 |
+| Each tool list grows by 42 bytes, from a longer description of `publish_page` (a page for the owner only, or for each person with the link). The board part does not change: 2,040 bytes in each list, and 37 bytes in the bridged list | `91a845e9d`, `bf04fad26` | v0.1.190 | `server/drivers/agents-catalog-goldens/profiles.json:1195-1196`, `:1601-1602`, `:1908-1909`, `:1983-1984`; `bridged.profiles.json:469-470`, `:736-737` | 3.17, 8 (point 14) |
+| The budget test of the bridged lists has new numbers for each profile, about 500 bytes more each. Its band of 2% does not change | `bf04fad26` | v0.1.190 | `server/drivers/agents-bridge-wire.test.ts:86-125` | 6 |
+| Settings → Features has five rows: Skill Burger, Thread tabs, Suggested replies, "Skills library" (Advanced mode only) and "Promotional messages". It still has no Board row | `6638665dc`, `b0dc175c1`, `58fc2e23e` | v0.1.190 | `src/components/settings/pages/FeaturesPage.tsx:54-58`; `src/lib/use-feature.ts:6`; test `src/components/settings/SettingsWindow.test.ts:348-351` | 5 |
+
+**The free bot and the room threads.** At `54a74441f` the room and the
+board use two rules for one bot:
+
+1. A room turn in thread T waits only when the bot is busy in T, busy in a
+   one-to-one chat or a task, or holds its limit of other room threads
+   (`roomTurnBlocked`, `server/index.ts:4151-4153`). See
+   [`team-structure.md`](team-structure.md), section "Changes up to
+   `54a74441f`".
+2. `botFree` reads `!bot.busy`, `!roomMemberLock.heldElsewhere(botId,
+   threadId)` and `!activeGroupTurnForBot(botId)` with no thread
+   (`server/index.ts:11353`). The bot-level `busy` is true while any room
+   thread or task of the bot is busy (`server/store.ts:1625`). With no
+   thread, `activeGroupTurnForBot` gives the first room turn of the bot in
+   any room (`:4433`).
+
+So:
+
+- The dispatcher still gives an item only to a bot with no work anywhere.
+  It does not use the new room limit.
+- A bot that holds a `working` item can now take a room turn in another
+  room thread at the same time, for example when a person names it there.
+  Before, that turn waited with "{bot} is finishing another conversation."
+  (`server/index.ts:4170`).
+- An item that waits on a person or is set aside does not count as active
+  (`server/board/dispatcher.ts:67-68`). Its bot can be in room turns of
+  other threads. That was true before, and it does not change.
+
+**The goldens.** At `54a74441f` the board profiles have 75,035 and 59,520
+bytes, and the profiles without the board have 72,995 and 57,480 bytes
+(`profiles.json:1908-1909`, `:1983-1984`, `:1195-1196`, `:1601-1602`). The
+bridged profiles have 19,279 and 19,242 bytes
+(`bridged.profiles.json:736-737`, `:469-470`). Each number is 42 bytes more
+than at `fa1a92378`. The commits that change the goldens in the range are
+`91a845e9d`, the merge `e4e7fa315` and `bf04fad26` (report of the reader
+"tools-and-remote"). The tool names do not change: the net diff of both
+goldens changes only the lines `bytes` and `sha256`.
+
+**Lines that moved.**
+
+- `server/index.ts`, from `fa1a92378`: `:11363` → `:11353`, `:9941` →
+  `:9935`, `:9939-9940` → `:9933-9934`, `:11605` → `:11595`, `:9462` →
+  `:9456`, `:10687-10704` → `:10680-10697`, `:9588` → `:9582`, `:10727` →
+  `:10716`, `:1804` → `:1806`. `activeGroupTurnForBot` is at `:4433` and
+  `groupTurnsForBot` at `:4422-4431`.
+- `src/locales/en.json`, from `fa1a92378`: the `server.board.*` lines
+  `:454-460` → `:460-466`, and `:12245-12253` → `:12380-12388`. The English
+  texts of the board do not change. Only the Italian texts changed
+  (`f6fb45de4`).
+- `src/components/room-feed/RoomFeedRow.tsx`, from `238f2c67e`:
+  `:127-129` → `:130-132`, `:155-157` → `:158-160`. The file has 198 lines.
+- `src/components/room-feed/RoomFeedView.tsx`, from `238f2c67e`: `:89` →
+  `:90`, `:90` → `:91`, `:188` → `:189`. `:47-48` does not move. The file
+  has 216 lines.
+- `src/components/settings/SettingsWindow.test.ts`, from `238f2c67e`:
+  `:320-323` → `:348-351`, `:330-332` → `:358-360`. The file has 362
+  lines.
+- `src/lib/feature-flags.ts:118-120` → `:123-125` (125 lines).
+  `src/lib/use-feature.ts` has 19 lines, `FeaturesPage.tsx` 62.
+- `server/routes/own-mcp-http.ts:22-31` (`agentsEnv`) → `:23-32`.
+
+The commits `5e5b016bb` (your photo on your own lines of the room feed)
+and `af71d3169` (shared heartbeats) change no fact of this file. They only
+move lines.
 
 ## 2. Files read completely
 
@@ -850,7 +939,12 @@ The cost of one pass:
 6. The account of its engine is not being changed.
 7. The room member lock does not hold the bot in another room thread.
 8. The bot has no room turn and is no room speaker
-   (`activeGroupTurnForBot`, `server/index.ts:4407-4425`).
+   (`activeGroupTurnForBot`, `server/index.ts:4407-4425`). At `54a74441f`
+   it is built on `groupTurnsForBot`, which also reads the live room
+   operations, and `botFree` calls it with no thread, so a room turn in
+   any thread still counts (`server/index.ts:4422-4433`, `:11353`). The
+   rule of `botFree` does not change, but a room can now run the bot in
+   several room threads at once (changed in v0.1.190).
 
 The dispatcher adds one more rule: the bot holds no active item. An item is
 active when it is `working` and not set aside (`dispatcher.ts:67-68`). An
@@ -1206,7 +1300,11 @@ At `238f2c67e` the board part is 1,992 bytes. The tool `chat_folders`
 
 At `fa1a92378` the two board profiles have 74,993 and 59,478 bytes, and the
 board part is 2,040 bytes (`profiles.json:1908-1909`, `:1983-1984`). The
-other rows do not change (changed after v0.1.187).
+other rows do not change (changed after v0.1.187). At `54a74441f` each
+profile is 42 bytes larger, because of the description of `publish_page`:
+75,035 and 59,520 with the board, 72,995 and 57,480 without it, 19,242
+and 19,279 in the bridged lists. The board part is still 2,040 bytes and
+37 bytes (changed in v0.1.190).
 
 ### 3.18 History
 
@@ -1402,7 +1500,10 @@ now.
    the `teamBoard` feature are gone. The page has three rows
    (`src/components/settings/pages/FeaturesPage.tsx:49-51`), and `Feature`
    is `"skillBurger" | "threadTabs" | "suggestedReplies"`
-   (`src/lib/use-feature.ts:6`). A server that still sends the key shows no
+   (`src/lib/use-feature.ts:6`). At `54a74441f` the page has five rows: the
+   new ones are "Skills library" (Advanced mode only) and "Promotional
+   messages" (`FeaturesPage.tsx:54-58`, `use-feature.ts:6`). It still has
+   no Board row (changed in v0.1.190). A server that still sends the key shows no
    row (`src/components/settings/SettingsWindow.test.ts:320-323`) (changed
    in v0.1.187).
    - At `140172d88` the row showed only when `GET /api/config` had the

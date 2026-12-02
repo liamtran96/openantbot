@@ -410,3 +410,54 @@ session gives the P-numbers.
   - (b) Follow the reference: log, answer, and let a later save write it.
 - **Change to `docs/plan/README.md`:** none now. Add P958 to "Gaps that have
   no step" and to the list of judgment calls when the author decides it.
+
+## Proposals from v0.1.190 (P1165 and P1166)
+
+From the section "Changes up to `54a74441f` (v0.1.190)" of the research
+file. No file of the remote teammate changed. Each line of the reference
+here is at `54a74441f`. The labels P1165 and P1166 are temporary. The main
+session gives the P-numbers.
+
+### P1165. A confined turn makes its thread title with its own model only (later, with P669)
+
+- **Follows the reference.** A thread that a Bot API call opened gets its
+  title only from the model of the bot, never from the separate title
+  model of the server. The same rule holds for a Cloud guest thread and a
+  thread of the bot link (`server/index.ts:7389-7392`, `0897f8978`).
+- **Why:** the text of a remote caller stays on the engine that the bot
+  owner chose for that bot. A title model of the server can be another
+  provider, with other data rules.
+- **Ours:** the title job takes the confinement of the thread as input,
+  from the stored thread row. A confined thread has no choice of title
+  model.
+- **Source:** `server/index.ts:7383-7393`.
+
+### P1166. One type for each way into the webhook receiver (later, with P669, better than the reference)
+
+- **Problem in the reference:** one handler mixes three ways to check a
+  caller: a secret in the path, a Bearer secret, and the new GitHub HMAC
+  over the body (`server/webhook-ingress.ts:119-150`). The order is not
+  the same: the first two check the caller before the body is read, but
+  the GitHub path reads up to 256 KB before it checks the signature
+  (`:132-139`, `:9`). The Bot API of a remote teammate is one more door on
+  the same port (`:115`). A new way in is one more branch on
+  `match[2] === "github"`, and a branch that forgets the order lets an
+  unknown caller make the server read and hold a body. The release
+  problem: "A secret or an access right in the wrong place" (v0.1.113,
+  v0.1.128).
+- **Ours:** each way in (Bot API, webhook secret, signed webhook) is its
+  own type with `verify(headers, body_limit)`. The receiver reads the body
+  only through that step. A test checks each type: an unknown caller gets
+  401 before more than the header bytes are read, or, for a signed hook,
+  before more than its limit is read.
+- **Source:** `server/webhook-ingress.ts:9`, `:104-115`, `:119-150`.
+
+### Notes from v0.1.190 for proposals that exist
+
+- **P669 (the remote teammate).** The stop of a requester now ends the
+  request first, then each assignment that it handed on
+  (`server/runtime/runtime.ts:720-733`, `:798-804`). A remote hand-off
+  under a stopped request still gets "Stopped with the request it was
+  for" (`server/runtime/types.ts:66`). The proposal does not change.
+- **The backup rule** (the key file stays on its server): the rule for
+  `remote-teammates.json` moved to `server/workspace-backup-policy.ts:49-50`.

@@ -23,6 +23,11 @@ the reference project.
   tag and no release). Each proposal that the changes touch has an "Update
   (v0.1.187)" line. Its lines are at `238f2c67e`. The new proposal is P820. A second
   finding points to P822 of the team-structure plan.
+- **Update of 2026-12-01:** the research file was corrected for the
+  reference at `54a74441f` (the tag v0.1.190). A proposal that the changes
+  touch has a "Note (v0.1.190)" line. Its lines are at `54a74441f`. The new
+  proposals are P1152 to P1154. The main session gives them their
+  P-numbers.
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -349,12 +354,24 @@ the reference project.
   covers a confirmed steer, an unsure one and an answer
   (`server/index.ts:3841`). The chat driver drops a parked aside on a failed
   turn, and the sender keeps its receipt (`server/drivers/openai-chat.ts:903`).
+  - **Note (v0.1.190):** the chat driver still drops a parked aside on a
+    failed turn. Pi now answers `refused` to a steer until it accepted the
+    prompt of the turn. See P1154.
 - **P182 (`threads.md`), the room side.** A room turn uses the same slot as
   a thread, so no busy value is left on the bot. The rooms of the reference
   still hold four: the member lock (`server/room-member-lock.ts`), the
   stored `busyBotId` (`server/store.ts:1066-1068`), `groupSpeakers`, and
   `bot.busy` with the comment "One turn per bot across 1:1 and rooms"
   (`server/index.ts:9544-9559`).
+  - **Note (v0.1.190):** the comment and the rule "one turn per bot" are
+    gone. One bot runs room turns in several room threads at once, within
+    its thread limit (`server/index.ts:4150-4153`). The member lock keeps
+    a set of threads and never refuses (`server/room-member-lock.ts:18-22`).
+    `bot.busy` is now derived from the activity of each room thread and
+    each own thread (`server/store.ts:1620-1626`). So the room side is
+    nearer to P182. Three values stay: the lock, `busyBotId` and
+    `groupSpeakers`. P1135 of [`threads.md`](threads.md) and P1138 of
+    [`mentions.md`](mentions.md) have the new rule.
 - **P120 (`question-cards.md`).** The asking bot can mark a question as one
   that only the person answers, with a field of the tool, and the word list
   stays as a second check (see P172). A third path: a managing Chief answers
@@ -435,6 +452,15 @@ The update read the reference from `238f2c67e` (the tag v0.1.187) to
     `groupSpeakers`, the bot-level slot and the sweep that repairs them.
   - Source: `server/host/room-speaker.ts:27-38`, `:82-87`;
     `server/index.ts:3477-3488`, `:9762-9763`, `:15009`.
+  - **Note (v0.1.190):** the "bot-level slot" in the problem text is now
+    the derived `bot.busy`. The room claim sets "working" for its own room
+    thread only (`server/index.ts:9753`), but the sweep still asks
+    `botBusy` (`server/index.ts:3482`; `server/host/room-speaker.ts:30`),
+    and `bot.busy` is true while any room thread of the bot is busy
+    (`server/store.ts:1620-1626`). Since one bot now runs turns in several
+    room threads, a stale entry in thread A stays while the bot works in
+    thread B. The problem stands and can come more often. Option b of this
+    proposal removes it. `server/host/room-speaker.ts` did not change.
 - **P947 (step 14, with P27). When a slot is freed, each queue that waits
   on it gets one event.** Follow the reference in what a freed room thread
   does: it starts the queued room messages and the queued sends
@@ -449,3 +475,68 @@ The update read the reference from `238f2c67e` (the tag v0.1.187) to
     (`server/index.ts:7010-7018`, `:10817-10825`). The release problem: "A
     turn or a wait that does not end" (v0.1.151).
   - Source: `server/index.ts:7010-7020`, `:10817-10828`, `:15009`.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The update read `fa1a92378..54a74441f`. The research file has the facts in
+its section "Changes up to `54a74441f` (v0.1.190)". Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+Three changes of the range have their proposal in another plan file:
+
+- the answer of a tagged teammate under its own name: P1137 of
+  [`mentions.md`](mentions.md);
+- the close of a one-shot thread after a failure or a stop: P1133 of
+  [`threads.md`](threads.md);
+- room turns of one bot in several room threads at once: P1135 of
+  [`threads.md`](threads.md) and P1138 of [`mentions.md`](mentions.md).
+
+The stop causes and the check-back root are P1146 and P1150 of
+[`assignment-runtime.md`](assignment-runtime.md).
+
+- **P1152 (step 14, with P221 and P798). A hand-off that hit the usage
+  limit partway has a typed outcome.** Follow the reference in the rule: a
+  hand-off turn that hit the usage limit after it did part of the work is
+  not sent again, and the asking bot learns it. The note names the backup
+  AI that takes the next work, or says that the bot waits for the reset
+  (`server/host/peer-limit-resend.ts:126-131`, `:137-147`, `:159-163`;
+  commit `e496e74cf`). One function picks the backup for the resend and
+  for the note (`:114-123`). Our version: the outcome gets a typed field,
+  for example `LimitPartway { backup: Option<BotModel> }`, stored with the
+  outcome row. The coordinator builds the text for the model from that
+  field and the stored names.
+  - **Problem in the reference:** the note is free text that
+    `withLimitNote` appends to the text of the outcome (`:84-86`), and two
+    host places must each call it (`server/index.ts:5034`, `:8340`). The
+    window and the status view cannot tell this outcome from a normal
+    result, and a third settle path that forgets the call loses the note.
+    The release problem: "The same work done or delivered two times, or
+    lost". This case is a judgment call: the fix is in the tag, and the
+    weak point is the free text.
+- **P1153 (step 14, with P307 and P820). The record of passed files is in
+  the store, in the transaction of the hand-off.** The files that a bot
+  passes with a hand-off, the day's count and the inbox notice are rows of
+  our store. The runtime writes them with the hand-off row and its event.
+  - **Problem in the reference:** the record is the JSON file
+    `handoff-files.json`, apart from the runtime store
+    (`server/host/handoff-files.ts:140-155`). Since v0.1.190 one caller
+    tells the bot when the write failed: "The record of these files could
+    not be saved, so their inbox notice may not appear after a restart and
+    the day's limit may not remember them." (`:442`, `:448`; commit
+    `1660e8d5c`). The six other calls of `save()` ignore the result
+    (`:232`, `:248`, `:257`, `:347`, `:356`, `:468`). The release problem:
+    "State lost at a restart or a crash" (v0.1.24, v0.1.165). The reference
+    now says it, but does not prevent it.
+  - Why: our rule in `AGENTS.md`: a state change writes the row and its
+    event in one transaction.
+- **P1154 (step 9 and step 14, new facts for P64 of `driver-contract.md`).
+  A steer before the engine accepted the prompt is refused.** Follow the
+  reference: the Pi driver answers `refused` to a steer until Pi accepted
+  the prompt of the turn, so the server keeps the words queued for the
+  next turn (`server/drivers/pi.ts:442`, `:535-538`, `:872`; commit
+  `54588180f`). Before, a steer that reached a new Pi process first started
+  its own run. Pi then refused the prompt, and the queued turn was lost
+  (the commit text). In our driver contract, each driver that can steer
+  refuses a steer until the engine confirms the start of the turn. The test of the contract covers a steer that comes
+  first.
+  - Why: the release problem "The same work done or delivered two times,
+    or lost". This proposal follows the reference.

@@ -18,6 +18,12 @@ release. The newest release is v0.1.186. The citations in that section, and
 each citation with "at `238f2c67e`", are at `238f2c67e`. A statement that
 this update corrected has the note "(changed in v0.1.187)".
 
+**Update of 2026-12-01.** This file is correct for the changes in the
+section "Changes up to `54a74441f` (v0.1.190)" at commit `54a74441f`, the
+tag v0.1.190 (2026-12-01). The citations in that section, and each
+citation with "at `54a74441f`", are at `54a74441f`. A statement that this
+update corrected has the note "(changed in v0.1.190)".
+
 Rows of [`../reference-features.md`](../reference-features.md), group 3:
 `runtime-contract.md`; "Limits of the runtime: depth 4, 24 requests for each
 root, a 24-hour queue"; "Recovery after a restart: a cut turn of a teammate
@@ -81,6 +87,9 @@ The four rows of `reference-features.md` and what the code does:
    does not run again (`server/runtime/runtime.ts:113-162` at `e1cc6a290`).
 4. **The stop.** Stop ends the request and all the work that it gave out,
    with teammates in the middle of a turn (`server/runtime/runtime.ts:717-735` at `e1cc6a290`).
+   Since v0.1.190 the request ends first and its work after it, parent
+   before child (`server/runtime/runtime.ts:720-735`, `:797-804` at
+   `54a74441f`) (changed in v0.1.190).
    The contract still says that running children "keep their process and
    still report" (`docs/runtime-contract.md:48`). That sentence is old.
 
@@ -189,7 +198,8 @@ input of a tool from the driver event `request.opened`, not from
    field, else it parses the text (`runtime-coordinator.ts:101-103`).
    `run()` uses `handoffQuestion` (`:724`).
 3. The runtime itself did not change. The question that it parks is still
-   clipped to 12,000 characters (`server/runtime/runtime.ts:606`).
+   clipped to 12,000 characters (`server/runtime/runtime.ts:606`; `:605` at
+   `54a74441f`, changed in v0.1.190: the line moved).
 
 ## Changes up to `238f2c67e` (v0.1.187)
 
@@ -300,6 +310,133 @@ v0.1.141 added it ("two bots no longer wait on each other forever").
       the mail bot from its own chat while the mail bot waits on the Chief.
       The two children end `completed` (`:59`).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+Seven readers read the commits from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01), and one writer checked the key lines and read the
+net diff of the runtime files. Paths are in the reference project, and the
+lines in this section are at `54a74441f`. Each change is the net
+`git diff fa1a92378 54a74441f`, so a change and its revert are not
+recorded. Each commit of the range is first in the tag v0.1.190.
+`changelog.md` has no row for v0.1.190 yet.
+
+The commits from `238f2c67e` to `fa1a92378` (batch 16) were not given to
+this file. The writer checked that the runtime did not change there:
+`git diff 238f2c67e fa1a92378 -- server/runtime server/runtime-coordinator.ts
+server/coordinator.ts docs/runtime-contract.md server/routes/jobs.ts
+server/job-view.ts server/handoff-ticks.ts server/waits.ts` is empty. The
+host code of `server/index.ts` in that window was not read for this file.
+
+1. **A stop ends the request before its work.** `stopRequester` now
+   settles the node of the stopped conversation first. Then it stops each
+   open child tree with the new `stopTree`, parent before child
+   (`server/runtime/runtime.ts:720-735`, `:797-804`). `cancel` with the
+   outcome `stopped` (the person's Stop of one hand-off) also uses
+   `stopTree` (`:711-716`). A failure (`cancel` with `failed`) keeps
+   `cancelTree`, children first (`:787-795`). The reason: `settle` reports
+   to the host in the same call, and the host reads the cause of the parent
+   to find whose stop it was (`server/host/finished-work.ts:69-89`). With
+   the children first, the parent had no cause yet. The test now expects
+   the report of the lead before the report of its helper
+   (`server/runtime/runtime.test.ts:562-563`). Commits `33753589d` and
+   `1f692a276`. Problems of section 5: none of its own. It repairs an order
+   bug of the same range (the hour after the person's Stop before a
+   one-shot thread closes, [`threads.md`](threads.md) 3.12).
+2. **The stop causes are shared constants.** `STOPPED_BY_USER`,
+   `STOPPED_WITH_REQUEST`, `STOPPED_BEFORE_START`, `STOPPED_BEFORE_RESUME`
+   and the new `TURN_CUT` ("The coordinated turn was cut") moved to
+   `server/runtime/types.ts:63-73`. They are still free text in
+   `outcomeDetail`. Commits `72a70d1e1` and `1fc1e3602`. Problems of
+   section 5: none.
+3. **A stop that the server makes is not remembered as the person's
+   stop.** Before, the host called `interruptDirectThread` with no cause
+   in five places: a deleted bot or an emergency lower level, a turn that
+   could not start, the end of a goal or routine run, and the two abort
+   handlers of a coordinated turn (`server/index.ts:2265`, `:3796`,
+   `:3987`, `:7930`, `:8580` at `fa1a92378`). The change of a Company
+   connection had a cause but did not pass it (`:11716` at `fa1a92378`).
+   With no stop under way, `stopAwaitingDirect` then used
+   `STOPPED_BY_USER`, and the coordinator remembered the stop for 24 h. In
+   that time `coordinate_bots` refused the same request to those bots with
+   `STOPPED_AGAIN` (`server/runtime-coordinator.ts:313`). Now each caller
+   passes its own cause (`SYSTEM_STOP`, `server/host/finished-work.ts:91-101`;
+   `server/index.ts:2267`, `:3798`, `:3992`, `:7928`, `:8585`, `:11706`).
+   `stopAwaitingDirect` reads no cause or `TURN_CUT` as "inner": inside a
+   stop under way it is that stop. With no stop under way, `TURN_CUT`
+   stays the cut of the system, and only no cause at all is the person's
+   stop (`server/runtime-coordinator.ts:495-505`). Only a stop with the
+   cause `STOPPED_BY_USER` is remembered (`:502`, `:505`, `:535-543`). The
+   one route that stops a thread for the person still passes no cause
+   (`server/index.ts:14627`). Commits `37f28ab40` and `1fc1e3602`. Problems
+   of section 5: the nearest theme is "The same work done or delivered two
+   times, or lost" (a request that the person did not stop was refused for
+   a day). No release note was read for it.
+4. **`runtime.db` waits for a lock.** On disk the store now sets
+   `busy_timeout = 5000`, `journal_size_limit = 67108864` (64 MiB) and
+   `temp_store = MEMORY`, beside WAL and `synchronous = NORMAL`
+   (`server/runtime/store.ts:236-240`). An in-memory store gets none of
+   them (`:235`). Commit `b9bc3f6b4`, a performance pass of the Cloud.
+   Problems of section 5: "Memory and the number of processes", and a
+   little of "'Busy' and races between bots" (a write waits up to 5 s for a
+   lock before it fails). No test checks the pragmas.
+5. **A check-back wake is a root.** A bot's own check-back wakes it with a
+   card continuation. A card continuation began no root, so
+   `coordinate_bots` in that turn was refused with "The requesting turn has
+   no root (no turn)" (`NO_TURN`, `server/runtime-coordinator.ts:26`). Now
+   `beginTurn` takes `ownRoot`, and the check-back passes it
+   (`server/index.ts:7439-7440`, `:7629`, `:8806`). The condition is
+   `!cardContinuation || goalRunId || ownRoot`. Test
+   `server/check-backs.e2e.test.ts:79-81`. Commit `3ffcd56eb`. Problems of
+   section 5: none. The refusal was typed, so this fills a gap.
+6. **A fired wait keeps its follow-up until the follow-up starts.** When
+   the enqueue of the follow-up throws, the wait stays in the list with
+   `followUpRetryAt` and `followUpTries`, and the tick tries again each
+   60 s, up to 5 times (`server/waits.ts:27-29`, `:59-61`, `:418-433`,
+   `:487-500`). The decided result is kept, so the condition is not asked
+   again. The two fields are in the saved schema (`:113-114`), so the
+   retry survives a restart. After the fifth failure the chat gets the
+   notice `chat.notice.waitFollowUpLost`, and the wait goes (`:505-514`).
+   A wait whose card cannot be written is taken out again, and the tool
+   call fails (`:237-250`). A new hook `ended` runs when a wait leaves the
+   list (`:85-86`, `:516-519`). The host uses it to close a hand-off thread
+   that the wait held ([`threads.md`](threads.md) 3.12). Commits
+   `32b5127e9`, `705d21f49`, `8bd999ca7` and `1fc1e3602`. Problems of
+   section 5: "The same work done or delivered two times, or lost" (a
+   refused follow-up was lost, and a wait with no card could fire with no
+   way for the person to cancel it).
+7. **The sweep of the unattended limits runs only while a turn runs.** The
+   first tracked turn arms the 30-second sweep, and the last one disarms
+   it (`server/host/unattended-turns.ts:21`, `:100-118`, `:149`,
+   `:155-161`). The limits did not change: 4 h, 400 requests, 5 denials
+   (`:19`). Commit `af71d3169`. Problems of section 5: none (the cost of an
+   idle server).
+8. **Lines that moved.** In `server/runtime/runtime.ts` (987 lines) the
+   parked question is clipped at `:605`, the result at `:585` and `:618`, and the answer is
+   redacted at `:689`. `server/runtime-coordinator.ts` (813 lines):
+   `stopAwaitingDirect` is at `:495` and `stopHandoff` at `:508`. File
+   sizes: `server/host/handoff-files.ts` 479 and its test 661,
+   `server/waits.ts` 542 and its test 686, `server/host/unattended-turns.ts`
+   176, `server/runtime/store.ts` 387.
+
+Checked, with no net change:
+
+- Pull request #7853 (`7073221ea`, `da551afba`, `c9625dbd8`, `e89e75c83`,
+  `982dc636c`, `63292208c`, merge `cb5b9f0a2`) tried to keep the whole
+  report of a teammate, read it in parts, mark a report that was cut, and
+  redact each result. `5e834000d` reverted all of it in the same range:
+  "its own tool-budget and coordination tests fail in CI". At `54a74441f`
+  the result is still cut to 12,000 characters two times with no mark
+  (`server/runtime-coordinator.ts:96-97`, `server/runtime/runtime.ts:618`).
+  The resume shows it as whole (`server/runtime/envelope.ts:183`).
+  `assignment_status` shows 2,000 characters with "(first part)" and no
+  way to read on (`server/drivers/agents-call.ts:81`, `:103`). A short
+  result is stored with no redaction. Only an answer over 12,000
+  characters is redacted (`server/runtime/runtime.ts:689`). So A5 of
+  section 8.1 stays true.
+- `1660e8d5c` (the record of passed files) changes only the sizes of
+  section 2.2 here. Its fact is in
+  [`bot-coordination.md`](bot-coordination.md) 3.21.
+
 ## 2. Files read completely
 
 Seven subagents read the reference project at `eee23ebbe`. Each one read
@@ -401,7 +538,7 @@ code, except where the "Result" column gives a correction.
 | The product limits are depth 4, 64 requests, 96 executions, a turn stall of 24 h, a reminder after 24 h and a close after 72 h | `server/runtime-coordinator.ts:42-49`, `:180` | Agrees |
 | The defaults stay under the options, so the 24-hour queue, the 4-hour tree stall and 48 wakes apply in the product | `server/runtime/runtime.ts:104` at `e1cc6a290`, `server/runtime/types.ts:374-386` | Agrees. One reader said that there is no 24-hour queue. That is wrong |
 | `open()` has five branches for a running row, in this order: gave out work, outward action, cut twice, `restartCut`, run again | `server/runtime/runtime.ts:113-162` at `e1cc6a290` | Agrees |
-| `stopRequester` cancels running children too | `server/runtime/runtime.ts:717-735` at `e1cc6a290` | Agrees. `docs/runtime-contract.md:48` says the opposite |
+| `stopRequester` cancels running children too | `server/runtime/runtime.ts:717-735` at `e1cc6a290` | Agrees. `docs/runtime-contract.md:48` says the opposite. At `54a74441f` it is `:720-735`, and the request ends before its children (changed in v0.1.190) |
 | `report()` calls the host before it writes `reportedAt` | `server/runtime/runtime.ts:790-803` | Agrees |
 | The park and the wake of a child's question are two transactions | `server/runtime/runtime.ts:610` at `e1cc6a290`, `:614` at `e1cc6a290`, `:847-868` at `e1cc6a290` | Agrees |
 | The brief goes into the envelope with `escapeEnvelope` only | `server/runtime/envelope.ts:140`, `:266-268` | Agrees. One reader said "not clipped". `admit` clips it to 12,000 characters (`runtime.ts:224`). Nothing redacts it |
@@ -469,7 +606,10 @@ code, except where the "Result" column gives a correction.
 
 1. The host's `startTurn` calls `coordinator.beginTurn({ id, address,
    brief, level, opener?, origin, goalRunId? })` (`server/index.ts:7643-7648`).
-   The turn identifier of the host is the root identifier.
+   The turn identifier of the host is the root identifier. A card
+   continuation begins no root, except a goal step (`goalRunId`) and, since
+   v0.1.190, a bot's own check-back (`ownRoot`)
+   (`server/index.ts:7629`, `:8806` at `54a74441f`) (changed in v0.1.190).
 2. `beginTurn` returns the row that exists for the same identifier
    (`server/runtime-coordinator.ts:369-370`). Else it calls `runtime.begin`
    (`:372-384`).
@@ -611,8 +751,10 @@ waits in the queue, "parked" while only parked work is open, else "idle"
 4. **The host turn.** The host adds a roster block on the first turn, then
    calls `startTurn(..., coordination: { id, resumed, settle })`
    (`server/index.ts:3938-3997`). On an abort it interrupts the thread and
-   settles with "Coordinated work was stopped" (`:3982-3987`). The host has
-   no time limit of its own here.
+   settles with "Coordinated work was stopped" (`:3982-3987`). Since
+   v0.1.190 the interrupt passes the cause `TURN_CUT`
+   (`server/index.ts:3991-3994` at `54a74441f`) (changed in v0.1.190). The
+   host has no time limit of its own here.
 5. **The result.** The coordinator's `run()` maps the turn to a `RunResult`
    in this order (`server/runtime-coordinator.ts:667-701`):
    1. aborted: `failed` with `stopped`.
@@ -712,15 +854,22 @@ Some traffic from a requester to a child does not go through the runtime
    2. It calls `coordinator.stopAwaitingDirect(threadId, cause)`, which calls
       `runtime.stopRequester` (`:2237`, `server/runtime-coordinator.ts:470`).
    3. Only then does it interrupt the engine of this thread (`:2243`).
-2. `stopRequester` (`server/runtime/runtime.ts:717-735` at `e1cc6a290`), whose comment says
-   "stop means stop":
-   - for each open node of that conversation, it cancels every open child
-     tree, started or not, with "Stopped before it started", "Stopped before
-     it resumed" or "Stopped with the request it was for".
-   - then it cancels the node itself. Nothing resumes it.
+2. `stopRequester` (`server/runtime/runtime.ts:720-735` at `54a74441f`),
+   whose comment says "stop means stop" (changed in v0.1.190):
+   - for each open node of that conversation, it first cancels the node
+     itself. Nothing resumes it.
+   - then it stops every open child tree, started or not, with "Stopped
+     before it started", "Stopped before it resumed" or "Stopped with the
+     request it was for", through `stopTree`: each node before the work it
+     handed on (`:797-804`). Before v0.1.190 the children ended first and
+     the node last.
 3. The engine of each child stops because the runtime aborts its signal.
    The host's abort handler then interrupts the child thread
-   (`server/index.ts:3982-3984`).
+   (`server/index.ts:3982-3984`). Since v0.1.190 it passes the cause
+   `TURN_CUT`, so with no stop under way the cut is not read as the
+   person's stop (`server/index.ts:3991-3994`,
+   `server/runtime-coordinator.ts:495-505` at `54a74441f`) (changed in
+   v0.1.190).
 4. The same path serves these callers: the Stop button, the guarded-request
    route, the loop-guard stop, the unattended limits, `interruptTurn` of a
    routine and the Stop of a room (`server/index.ts:2758-2760`, `:6995-7000`,
@@ -733,11 +882,21 @@ Some traffic from a requester to a child does not go through the runtime
    The requester hears it and goes on.
 6. **cancel** cascades down the tree, aborts running turns and writes
    `cancelled` with `stopped` (`runtime.ts:668-673`). The requester gets
-   the report.
+   the report. Since v0.1.190 a stop goes parent first through `stopTree`,
+   and a failure keeps `cancelTree`, children first
+   (`server/runtime/runtime.ts:711-716`, `:787-804` at `54a74441f`)
+   (changed in v0.1.190).
 7. The coordinator remembers for 24 h, in memory, that the person stopped
    that work (`server/runtime-coordinator.ts:171` at `238f2c67e` (changed in v0.1.187: the line moved), `:498-516`). A guard keeps
    a stop that the system made (a restart, a cut) from being recorded as the
-   person's stop (`:462-495`).
+   person's stop (`:462-495`). Before v0.1.190 the guard worked only inside
+   a stop under way. A deleted bot, a turn that could not start, the end of
+   a goal run and the abort of a coordinated turn passed no cause, so with
+   no stop under way they were remembered as the person's stop. Now each
+   passes its own cause, and only `STOPPED_BY_USER` is remembered
+   (`server/host/finished-work.ts:91-101`;
+   `server/runtime-coordinator.ts:495-505`, `:535-543` at `54a74441f`)
+   (changed in v0.1.190).
 
 ### 3.9 The restart
 
@@ -925,8 +1084,11 @@ rules of the store.
   index `assignments_live ON assignments(created_at) WHERE status NOT IN
   ('completed', 'failed', 'cancelled')` (`store.ts:128-140`). There is no
   index on `finished_at`.
-- Pragmas: WAL and `synchronous = NORMAL`. No `busy_timeout`, no foreign
-  keys, no migrations. Each record has `version: 1` (`store.ts:236-237`).
+- Pragmas: WAL and `synchronous = NORMAL`. Since v0.1.190 also
+  `busy_timeout = 5000`, a WAL size limit of 64 MiB and `temp_store =
+  MEMORY`, only for a file on disk (`server/runtime/store.ts:235-240` at
+  `54a74441f`) (changed in v0.1.190). No foreign keys, no migrations. Each
+  record has `version: 1`.
 - A transaction starts with `BEGIN IMMEDIATE`. A nested call is a savepoint
   (`store.ts:261-287`). `insert` and `update` write the row and its event in
   one transaction (`:330-342`). `withBatch` in the runtime only groups the
@@ -999,7 +1161,7 @@ says "two writes" (`server/runtime/runtime.ts`).
 | open tree | `failed` (`stalled`) | the tree clock | 346-356 |
 | `queued` (rerun) | `failed` (`interrupted`) | newer work in the thread | 393 |
 | open tree | `failed` (`budget`) | turns in all, turns, wakes, failures in a row | 404-412, 572-574, 783-787 |
-| any open | `cancelled` (`stopped`) | `cancel`, `stopRequester` | 668-693 |
+| any open | `cancelled` (`stopped`) | `cancel`, `stopRequester` (parent first since v0.1.190) | 668-693; 709-735 and 797-804 at `54a74441f` |
 | `running` | `waiting`, `failed`, `queued`, `resume` | `open` after a restart (section 3.9) | 109-158 |
 
 A terminal row never changes again. `settle` on a terminal row does nothing

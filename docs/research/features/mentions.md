@@ -12,6 +12,13 @@ The reference project is the local clone next to this repository, at commit
 read directly. Nobody opened its `enterprise/` directory. The product name is
 replaced by `<product>` in strings and keys.
 
+**Updated on 2026-11-30 to commit `fa1a92378`** for the range
+`238f2c67e..fa1a92378`, and **on 2026-12-01 to commit `54a74441f`** (the
+tag v0.1.190) for the range `fa1a92378..54a74441f`. The sections "Changes
+up to …" and each statement marked "(changed after v0.1.187)" or "(changed
+in v0.1.190)" are at those commits. The commits `96ff84455..238f2c67e` are
+not read yet. They belong to the catch-up batch.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
 and `NOTICE`. Every other path is in the reference project, relative to its
@@ -153,16 +160,103 @@ No commit of the range changes `docs/verification/mentions.md`.
    of three departments (`server/comms.test.ts:89`).
 6. **"General" is English.** The tag of the unnamed department is always
    "General" (`shared/department-mention.ts:8`). The German window calls
-   that department "Allgemein" (`src/locales/de.json:3306`). "@Allgemein"
-   reaches nobody.
+   that department "Allgemein" (`src/locales/de.json:3306`; at `54a74441f`
+   the key `teamSettings.general` is at `:3422`). "@Allgemein" reaches
+   nobody.
 7. **Hops.** A bot reply with `@all` or a department tag now wakes members
    (`server/index.ts:10370`). A member that spoke earlier in the round
    wakes again only for its own name (`:10368-10373`). So for it a
    department tag acts like `@everyone`.
 8. **The goal lead.** In a goal, the first bot that the line tags is the
-   lead (`server/index.ts:10673`). With `@all` or a department tag, that is
-   the first member of the list.
+   lead (`server/index.ts:10673`, `:10666` at `54a74441f`). With `@all` or
+   a department tag, that is the first member of the list. A bot named by
+   its name comes first, also when the department tag comes first in the
+   line (`server/store.ts:226-227`). See [`goals.md`](goals.md), section
+   "Changes up to `54a74441f`".
 9. **The @ list has no `all` row.** Only `everyone` (`src/components/Composer.tsx:360`).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers `fa1a92378..54a74441f`. Each line number in this
+section is at `54a74441f`. Each commit here is first in the tag v0.1.190.
+The commits `96ff84455..238f2c67e` are still not read (see the header).
+Each item gives the net change of `git diff fa1a92378 54a74441f`.
+
+1. **A tagged teammate's answer shows under its own name.** In a person's
+   one-to-one chat with bot A, the person tags bot B. A asks B with
+   `coordinate_bots` in the mode `consult`. When B's work is done, the
+   chat gets B's answer as a text row in B's name (`from: {botId, name,
+   color}`), not as the folded teammate row
+   (`server/tagged-answer.ts:11-22`; `server/index.ts:3915-3919`).
+   1. This happens only when the request is not in a room and not nested,
+      B is not A, the mode is `consult`, the work is `completed`, the host
+      finds no problem, B is tagged in the text of the request among the
+      peers that A can reach, and the redacted answer is not empty
+      (`server/tagged-answer.ts:18-19`; `server/index.ts:3915-3917`). The
+      host finds the tag again from the text at the time of the result
+      (`taggedTeammates(parent.text, …)`, `server/index.ts:3917`).
+   2. Each other case keeps the teammate row "{bot} replied", with the
+      answer cut to 2,000 characters (`server/index.ts:3919-3932`). The
+      tagged answer is not cut (`server/tagged-answer.ts:19`).
+   3. The row carries the id of the person's request when the request
+      owner of the thread is live, not stopped and owns this hand-off
+      (`server/index.ts:3916-3918`). It also carries the files that came
+      back with the consult (`handoffFiles.returnedWith`,
+      `server/index.ts:3919`).
+   4. The prompt part `mentions` gets one more sentence for a turn of depth
+      0 that is not in a room: "When you ask a tagged teammate a question
+      with consult, its answer shows in this chat under its own name: do
+      not repeat it; add only what it left out, or nothing."
+      (`server/tagged-answer.ts:25`; `server/index.ts:8270`).
+   5. The window puts Regenerate on the last text reply of the chat's own
+      bot. It skips a tagged teammate's answer, but never goes past the
+      person's line. So, when only the teammate answered the latest
+      request, the chat offers no Regenerate (`src/lib/turn-tail.ts:30-45`,
+      used at `src/components/ChatView.tsx:783-786`).
+   6. Tests: `server/tagged-answer.test.ts`;
+      `server/direct-coordination.e2e.test.ts:163-180`;
+      `server/comms.test.ts:479-481`, `:949-954`;
+      `src/components/ChatView.team.test.ts:94`;
+      `src/components/ChatView.automation.test.ts:157`. The reference
+      document has the row "Tagged teammate answers"
+      (`docs/verification/mentions.md:26`).
+
+   Commits: `8f69903bb`, `b1dff201a`, `4a86e7375`, `28270a85c`,
+   `e14d6b6f0`, `6d04e5f88`, `4c98d6944`. Sections: 3.12, 5.3, 6. Problems
+   of `changelog.md` section 5: the prompt sentence works against "The
+   same work done or delivered two times, or lost" (the asking bot does
+   not repeat the answer). The answer is redacted before it is shown
+   ("A secret or an access right in the wrong place").
+2. **A busy member waits less in a room.** One bot can now run its turns
+   in several room threads at once, up to its thread limit (1 on Starter).
+   The wait of section 3.10 now starts only when the bot is busy in the
+   same room thread, busy in a one-to-one thread, or when its other room
+   threads fill its thread limit (`roomTurnBlocked`,
+   `server/index.ts:4150-4153`). The claim is still one synchronous step,
+   but it now protects the count of the limit, not one room thread for
+   each bot (`claimGroupMemberBot`, `server/index.ts:4155-4160`;
+   `server/room-member-lock.ts:18-22`). The last check uses the same rule
+   (`server/index.ts:9524-9530`). The texts did not change. Commits:
+   `8c0b3a33d`, `97b8a29b3`. Section: 3.10. Problem of section 5:
+   "Busy" and races between bots.
+3. **Line numbers that moved.** No rule changed.
+   - The prompt part `mentions`: `server/index.ts:8270` (was `:8285` at
+     `96ff84455`). The goal lead: `server/index.ts:10666`.
+   - The bot name limit: `server/bot-profile.ts:44-49` (commit
+     `133797902`).
+   - The voice call: the spoken-name rule is
+     `src/components/GroupCallView.tsx:308-314`, and the send is `:318`
+     (commits `ef1152cc3`, `6a427a142`, `2b5e4c66d`).
+   - The composer: the department chips are at
+     `src/components/Composer.tsx:828` (was `:830` at `fa1a92378`; commits
+     `ef1152cc3`, `e7d05507d`, `b59f722bc`). The keys of section 3.5 item 4
+     start at `:844`, and the placeholder of section 5.5 is at `:924`.
+     These two moved also in the commits that are not read yet.
+   - `src/components/RoomTextMessage.tsx` has 247 lines. The colours of
+     `src/styles.css` moved by 7 lines at the top (for example
+     `:26-49` for the bot colours) (team UI commits).
+   - The German word "Allgemein" for the unnamed department:
+     `src/locales/de.json:3422` (`teamSettings.general`).
 
 ## 2. Files read completely
 
@@ -601,17 +695,27 @@ make `@all`, and the decision model does not answer it. The @ list has no
 1. **Wait.** Before a member's turn, `waitForChatRoomMember` shows
    `{bot} is finishing another conversation — will reply here when free`
    and waits for the bot (`server/index.ts:4302-4351`;
-   `src/locales/en.json:348`). The wait has a limit of 30 minutes by
+   `src/locales/en.json:348`). Since v0.1.190 the wait starts only when the
+   bot is busy in the same room thread, busy in a one-to-one thread, or at
+   its thread limit with its other room threads (`roomTurnBlocked`,
+   `server/index.ts:4150-4153` at `54a74441f`). The wait has a limit of 30 minutes by
    default, set by an environment variable, at least 1 second
    (`server/group-goal-run.ts:8`).
 2. **Time out.** `{bot} stayed busy in another conversation for {count} minutes — skipped this round`
    (`src/locales/en.json:395`). Nobody answers for that bot.
 3. **The last check.** When a one-to-one turn takes the bot after the wait,
    the room skips it with `{bot} is busy in another conversation — skipped this round`
-   and does not queue it (`server/index.ts:9544-9559`).
+   and does not queue it (`server/index.ts:9544-9559`). Since v0.1.190 this
+   check also skips the bot when its room threads fill its thread limit
+   (`server/index.ts:9524-9530` at `54a74441f`).
 4. **One bot in two threads.** `claimGroupMemberBot` checks and claims the
    member lock in one synchronous step (`server/index.ts:4141-4146`). So two
-   threads that wake on the same release cannot both run the bot.
+   threads that wake on the same release cannot both run the bot. Since
+   v0.1.190 this is wrong: two room threads can both run the bot when its
+   thread limit allows. The synchronous claim now keeps the count under the
+   limit. On Starter the limit is 1, so the old rule holds there
+   (`server/index.ts:4155-4160`; `server/room-member-lock.ts:18-22`;
+   `server/bot-thread-limits.ts:22` at `54a74441f`).
 5. **A speaker that is still stopping.** When the round starts and a stopped
    speaker is not cleared yet, the round posts
    `{bot} is still stopping — this message was not dispatched` and ends
@@ -681,6 +785,14 @@ make `@all`, and the decision model does not answer it. The @ list has no
    (`server/index.ts:8286`).
 7. `mentionPrompt` in `server/system-prompt.ts:336-341` has other text. Only
    its test calls it.
+8. **The answer of a tagged teammate** (changed in v0.1.190). When the bot
+   asks a tagged teammate with `consult`, the teammate's answer shows in
+   this chat as a text row in the teammate's name, not as a teammate row.
+   The `mentions` part then also says "do not repeat it"
+   (`server/tagged-answer.ts:11-25`; `server/index.ts:3915-3919`, `:8270`
+   at `54a74441f`). Item 2 stays true: the tag itself starts no other bot.
+   The bot of the chat decides to ask. See the section "Changes up to
+   `54a74441f`".
 
 ### 3.13 `post_to_room`: a bot posts in another room (`server/index.ts:13743-13845`)
 
@@ -896,6 +1008,10 @@ changes the answer (`docs/verification/mentions.md:190-191`).
   (`src/components/MentionText.test.ts:26-30`; `docs/verification/mentions.md:190-191`).
 - `@everyone` and `@all` are drawn only in rooms (`src/lib/mentions.ts:80`).
   A department name is drawn too, with no colour (changed after v0.1.187).
+- A tagged teammate's answer in a one-to-one chat is a row in the
+  teammate's name. Regenerate skips it and stays on the last reply of the
+  chat's own bot, but never goes past the person's line (changed in
+  v0.1.190; `src/lib/turn-tail.ts:30-45` at `54a74441f`).
 
 ### 5.4 Colours (`src/styles.css:19-42`, `src/lib/mascot.ts:51-64`)
 
@@ -989,6 +1105,7 @@ changes the answer (`docs/verification/mentions.md:190-191`).
 | Quote | A tag wins over a quote. In an Auto room a quote picks the quoted bot. A tag of a paused bot is not sent to another bot | `server/room-quoted-replies.e2e.test.ts:100-190` |
 | Hops | Each responder is a root. Hops 1 to 3 run, hop 4 does not. A nested tag runs a bot one time. A bot's `@everyone` skips bots that spoke | `server/room-roots.e2e.test.ts:152-177`, `:548-625` |
 | Hand-off | A tag in a hand-off turn wakes nobody | `server/room-coordination.e2e.test.ts:210-221` |
+| Tagged answer (changed in v0.1.190) | A consult to a tagged teammate leaves a text row in its name with the person's request id. An untagged teammate keeps the teammate row. No row while the consult runs | `server/tagged-answer.test.ts`; `server/direct-coordination.e2e.test.ts:163-180`; `server/comms.test.ts:479-481`, `:949-954` (at `54a74441f`) |
 | Working notes | A tag in a note that is not the final reply wakes nobody | `server/room-holds.e2e.test.ts:223-243` |
 | Holds | Stop near a tag holds. A plain tag releases. `@everyone`, `@all` and "resume". Quotes and code. At most 20 kept lines | `server/room-holds.test.ts:16-100` |
 | Steer | A named line steers only the named speaker | `server/room-steer-addressee.test.ts:17-34` |
@@ -1150,7 +1267,7 @@ same `dir` and `unicode-bidi: plaintext`.
 
 | Problem | Does the reference have it here? | Lines |
 |---|---|---|
-| "Busy" and races between bots | **Two answer one mention: no.** One promise chain for each room thread runs one responder at a time. A synchronous claim stops one bot in two threads. The repeat rule stops a second turn from one reply. **None answers: yes, in four cases.** A busy bot at the last check is skipped. A wait of 30 minutes ends in a skip. A line sent while a speaker clears is not sent. A paused bot (not a room hold) that is named does not answer, by design | `server/index.ts:10757-10830`, `:4141-4146`, `:10384-10388`, `:9544-9559`, `:4335-4348`, `:10760-10769`; `server/room-quoted-replies.e2e.test.ts:179-190` |
+| "Busy" and races between bots | **Two answer one mention: no.** One promise chain for each room thread runs one responder at a time. A synchronous claim stops one bot in two threads (since v0.1.190: in more threads than its thread limit, `server/index.ts:4150-4160` at `54a74441f`). The repeat rule stops a second turn from one reply. **None answers: yes, in four cases.** A busy bot at the last check is skipped. A wait of 30 minutes ends in a skip. A line sent while a speaker clears is not sent. A paused bot (not a room hold) that is named does not answer, by design | `server/index.ts:10757-10830`, `:4141-4146`, `:10384-10388`, `:9544-9559`, `:4335-4348`, `:10760-10769`; `server/room-quoted-replies.e2e.test.ts:179-190` |
 | The same work done two times, or lost | **Yes.** A resend with other picks is taken as the same send. The merge joins picks across lines. Queued lines for a room that is gone are settled with no row. A held bot keeps only 20 lines. The map makes N sends with N ids. No `sendId` on a voice line | `server/send-idempotency.ts:68-70`; `server/index.ts:10861`, `:10848-10851`; `server/room-holds.ts:151-159`; `src/components/MapComposer.tsx:87`; `src/components/GroupCallView.tsx:312` |
 | Who sent a message | **Partly.** The sender comes from the auth, never the body. A program is stamped `via: "api"` and its lines never merge. But a merged turn takes the first sender. On a desktop-managed server a program gets the program text and no stamp. The hop brief puts a bot's words in a node whose requester is the person | `server/routes/channels.ts:419-426`, `:474`; `server/channel-queue.ts:215`; `server/index.ts:10859`, `:9454-9459`; `server/room-roots.e2e.test.ts:559-562` |
 | A secret or an access right in the wrong place | **Access, yes.** The gate does not check picks. The room list shows hidden members, the one-to-one list shows view-only bots. A room with a view-only member hides the box, which helps. A one-to-one turn tells a bot only about bots it can reach. The decision model gets text with secrets removed | `server/host/bot-access-gate.ts:65-87`; `src/components/Composer.tsx:350`, `:353`; `src/components/bot-access/RoomComposer.tsx:6-11`; `server/index.ts:8136-8148`; `server/host/room-routing-input.ts:19` |

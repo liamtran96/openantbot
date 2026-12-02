@@ -31,6 +31,10 @@ table against the code.
 section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
 marked "(changed after v0.1.187)" are at that commit.
 
+**Updated on 2026-12-01 to commit `54a74441f`** (the tag v0.1.190). The
+section "Changes up to `54a74441f` (v0.1.190)" and each statement marked
+"(changed in v0.1.190)" are at that commit.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md`, `docs/comparison.md` or `docs/desktop-window.md` is
 ours, and so is `AGENTS.md`. Every other path is in the reference project,
@@ -103,7 +107,10 @@ The main facts:
   and `chat_folders` (changed in v0.1.187).
 - **Two old designs were reversed and left traces.** "One conversation for
   each bot" left a per-bot "selected thread" on the server. "Busy as a flag
-  of the bot" left a bot-level busy slot that rooms still use.
+  of the bot" left a bot-level busy slot that rooms still use. In v0.1.190
+  the room slot is kept for each room thread, but `bot.busy` stays a
+  derived flag (`server/room-activities.ts:6-18`,
+  `server/store.ts:1620-1626` at `54a74441f`) (changed in v0.1.190).
 
 Special terms, explained one time:
 
@@ -228,6 +235,288 @@ so the Tag column says "after v0.1.187". This file was read before at
 
 `49b9ec2b5` (the "Connected apps" part of the system prompt of a room
 member turn) changes no fact of this file.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers `fa1a92378..54a74441f`. All line numbers in this
+section are at `54a74441f`. Each commit here is first in the tag v0.1.190
+(`git tag --contains`). v0.1.188 and v0.1.189 have no tag. Each item gives
+the net change of `git diff fa1a92378 54a74441f`. Work that the range added
+and took back is not an item (see the list after the items).
+
+1. **Automatic titles come from the first visible reply.** The reference
+   document `docs/verification/thread-titles.md` is new (13 lines). It says:
+   "When the first turn settles with an answer, its generated title uses
+   the request and the answer. If the turn fails, ends without an answer or
+   takes longer than 30 seconds, the original request is used."
+   (`docs/verification/thread-titles.md:9`). The code:
+   1. The instant title did not change. It sets the new field
+      `titleMode: "automatic"` (`server/store.ts:2199-2208`).
+   2. A new module keeps one pending title attempt for each thread, in a
+      map in memory (`server/host/thread-titles.ts:16-23`). The server
+      starts an attempt at the start of a turn of a person's thread (not one
+      that a bot opened) when the instant title was just set
+      (`server/index.ts:7524-7533`).
+   3. The attempt keeps the first non-empty visible reply of the turn
+      (`server/host/thread-titles.ts:76-80`, called at
+      `server/index.ts:6337`). A later reply of the same turn and the
+      thinking text are not used (`server/thread-title-auto.e2e.test.ts:7-35`).
+   4. The attempt ends when the turn ends (`server/index.ts:6637`). It uses
+      the reply only when the turn succeeded and was not stopped
+      (`server/host/thread-titles.ts:34`). A failed, stopped or silent turn
+      gives a title from the request alone. A turn that cannot start ends
+      the attempt too (`server/index.ts:8392`, `:8465`).
+   5. A first title waits at most 30 s for the turn
+      (`TITLE_REPLY_WAIT_MS`, `server/host/thread-titles.ts:4`, `:64`). Then
+      it uses the request alone. A reply after that is not used
+      (`server/host/handed-thread-title.test.ts:87-103`).
+   6. The text to the model is `User: <request>` and `Bot: <reply>`.
+      Attachment tags and secrets are removed, each line is cut to 300
+      characters, and the whole text to 1,500 (`server/thread-title.ts:63-86`).
+      The prompt adds "Use project | concrete task if a project or module is
+      clear. Avoid filler such as help, question, chat, 问题, or 会话."
+      for each kind of title except a voice call (`:52`).
+   7. The title replaces the instant title only while the thread still has
+      the title of the start and `titleMode` is still `"automatic"`
+      (`server/index.ts:7529`; `server/store.ts:2210-2214`).
+   8. Commits: `0897f8978`, `8f95054ef`, `373a2ecd9`, `e09ce784a`,
+      `42985cd1c`. Sections: 3.8, 4.1, 4.3, 4.7. Problems of
+      `changelog.md` section 5: it adds "State lost at a restart or a crash"
+      (the pending attempt is only in memory) and "A turn or a wait that
+      does not end" (item 3 below). It fixes a part of "A secret or an
+      access right in the wrong place": the excerpt is redacted before it
+      leaves (`server/thread-title.ts:63-68`).
+2. **The owner of a title: `titleMode`.** A thread record has the new
+   field `titleMode?: "automatic" | "manual"`
+   (`packages/phone-protocol/src/wire.ts:126`). A rename by a person sets
+   `"manual"` (`server/store.ts:2012`, and `:988` for a room thread). An
+   automatic title never replaces a manual one (`:2212`). Regenerate is
+   explicit: it works on a manual title and sets `"manual"` (`:2213`;
+   `server/routes/tasks.ts:454`). The team backup keeps the field
+   (`shared/team-backup.ts:50`). The thread-only PATCH of a room thread
+   counts a title as a rename when the request has no pin, or when the
+   title differs. Before, a title that was the same was never a rename.
+   The window no longer sends the title with a pin of a room thread
+   (`server/routes/channels.ts:287-288`;
+   `src/components/SidebarGroupThreadList.tsx:14`). Commits: `0897f8978`,
+   `e09ce784a`. Sections: 3.4, 3.8, 4.1, 8 (item 18). Problems of section
+   5: none.
+3. **Follow-up titles.** With `threadTitles.followUp: true` in
+   `config.json`, each later turn of a thread whose `titleMode` is
+   `"automatic"` starts an attempt too (`server/index.ts:7526`). The
+   setting is off by default and has no row in the window
+   (`docs/verification/thread-titles.md:11`). A follow-up attempt sends
+   "Current title: …" first and asks the model to "Reply KEEP if the
+   current title still fits." (`server/thread-title.ts:42`, `:82`). "KEEP"
+   changes nothing (`server/thread-title-generate.ts:32`). A follow-up uses
+   only a successful turn with a reply (`server/host/thread-titles.ts:43`).
+   A follow-up attempt has no timer (`:64`). While an attempt is pending,
+   `start` returns at once (`:63`). So, when a turn never reports its end,
+   the attempt stays, and no later automatic title starts for that thread
+   until a delete or a Regenerate drops it (`server/index.ts:4470`;
+   `server/routes/tasks.ts:447`). This is inferred from the code. No test
+   covers it. Commit: `0897f8978`. Sections: 3.8, 4.7. Problem of section
+   5: "A turn or a wait that does not end".
+4. **The model of a title.** The gate now finds a model through the side
+   jobs (`server/index.ts:7383-7394`; `server/side-jobs.ts:315-355`):
+   1. `threadTitles.model` in `config.json` can name another connected
+      model (`server/config.ts:357-360`). A config PATCH checks it, with
+      the errors "Enable the engine before selecting it for thread
+      titles.", "This engine cannot generate thread titles." and "This
+      model is unavailable for thread titles."
+      (`server/routes/config.ts:158-168`). When that model is off or
+      refused, the thread gets no generated title. It does not fall back
+      to the bot's engine (`server/side-jobs.ts:317-320`).
+   2. Else the engine and the model of the thread. A Claude agent engine
+      with a model that is not a one-off model id gives no title
+      (`server/side-jobs.ts:325`).
+   3. Else the helper model, when the bot permits it
+      (`server/side-jobs.ts:350-355`).
+   4. A guest thread on a Cloud, a thread of the bot API, a thread of a
+      linked bot or a thread with a voice call uses only its own engine
+      (`server/index.ts:7389-7392`, `:7530`).
+   5. The refusal when no model fits is "No available model can generate a
+      title for this thread." (`server/index.ts:7393`). Regenerate returns
+      it as 409 (`server/routes/tasks.ts:440-441`).
+   6. The workspace backup keeps only `threadTitles.followUp`. A restore
+      keeps the model choice of the destination
+      (`server/workspace-backup-policy.ts:17`, `:28-31`).
+
+   Commits: `0897f8978`, `42985cd1c`. Sections: 3.8, 4.7. Problems of
+   section 5: none.
+5. **The time limits of a title call.** Each title call has 30 s, and a
+   voice call title 10 s (`server/thread-title-generate.ts:6`, `:16`).
+   Before, a first title had 10 s and a Regenerate 30 s. The 30 s now
+   starts before the wait for a background slot, so the wait counts
+   (`:20-25`). The call asks for at most 512 output tokens and the final
+   text only (`:27-28`). A timeout, a rejected output or a provider error
+   is logged for each kind of title except a voice call (`:18`, `:21`,
+   `:31`, `:34`). Before, only a Regenerate logged. Commit: `0897f8978`.
+   Section: 3.8. Problems of section 5: none.
+6. **Regenerate and the automatic title.** Regenerate gives 409 "a new
+   title is already being generated for this thread" also while an
+   automatic title is in progress (`server/routes/tasks.ts:442`). It drops
+   a pending automatic attempt before it starts (`:447`). A thread with
+   voice call lines uses only its own engine (`:440`). Commits:
+   `0897f8978`, `cc4cd8030` (a test that waits for the automatic title).
+   Section: 3.8.
+7. **Hand-off thread titles.** A thread that a teammate opened now gets its
+   title through the same attempt: `User: <brief>` and the first reply of
+   a successful turn, or the brief alone after 30 s. The prefix "@Sender ·
+   " stays (`server/host/handed-thread-title.ts:9-22`; test
+   `server/host/handed-thread-title.test.ts:27-39`). Commits: `0897f8978`,
+   `e62a3416c`. Section: 3.8.
+8. **Room thread titles.** A room thread uses the same attempt. Its model
+   is the goal lead or the first responder (`server/index.ts:10700-10707`).
+   A member turn that fails or gives no reply does not end a room attempt.
+   The attempt waits for the next speaker (`server/host/thread-titles.ts:35-38`,
+   `:68-73`). The end of the room operation ends it with the request alone
+   (`server/index.ts:4108`). Commit: `0897f8978`. Section: 3.8.
+9. **A new thread starts on the last model pick, while it can run.** A
+   model pick in a thread now also sets `newThreadModel` on the bot: "A new
+   thread starts on this, not modelSelection: its owner's latest pick in a
+   thread, until they pick the bot's model"
+   (`packages/phone-protocol/src/wire.ts:304`; `server/store.ts:2057-2058`).
+   A thread that a person opens starts on that pick only while the engine
+   of the pick can run (`server/host/own-threads.ts:74-80`;
+   `server/routes/tasks.ts:221-222`). The pick gives way when its engine is
+   missing, off, not confirmed, refused or not offered, or when it is
+   signed out and the bot's model can run (`server/thread-model.ts:14-31`).
+   The pick stays saved. A change of the bot's model clears it
+   (`server/store.ts:1401`). The blank chat of the window shows
+   `newThreadModel ?? modelSelection` (`src/state/new-chat.ts:37`), with no
+   check of the engine. Commits: `26032f807`, `580ed23e2`. Sections: 3.2,
+   3.9, 4.2. Problem of section 5: it fixes a case of "Sign-in to an
+   engine, and engine CLIs that change": a signed-out or removed engine no
+   longer takes new threads.
+10. **A hand-off thread closes also on failure or Stop.** The net rules of
+    `server/host/finished-work.ts` (257 lines, 57 before):
+    1. A one-shot thread is now due to close when its work ends `completed`,
+       `failed` or `cancelled` (`:233-247`). A completed result that its
+       requester could not take still closes nothing (`:235`). A room job
+       is left alone (`:234`).
+    2. The due mark is `openedBy.closesAt` on the thread record, so it is
+       saved (`packages/phone-protocol/src/task-provenance.ts:13-15`). Its
+       value is now, or one hour later when the work ended on the
+       person's Stop (`STOP_GRACE_MS`, `server/host/finished-work.ts:12`,
+       `:244`).
+    3. A due thread closes and goes into the archive at the same moment,
+       only when no bot works there, it is not unread, its bot does not
+       wait on the person, and no wait of its bot there is armed or fired
+       and not yet posted (`:174`, `:185-197`, `:31-34`). Before, the
+       thread closed at once, and an unread thread stayed closed in the
+       sidebar. A thread whose bot was still busy at the end never closed.
+    4. A person's line, a bot's post or new handed work in the thread takes
+       the mark off. On a thread that its ended work archived, it also
+       removes the archive and the close (`:53-59`, `:105-107`, `:213-219`).
+    5. The person's Stop is found up the line of requests, through the
+       causes of a stop that went down with its request
+       (`stoppedByPerson`, `:69-89`). A stop that the server makes has its
+       own cause and closes at once (`SYSTEM_STOP`, `:91-101`). The
+       runtime now ends the request before the work that it handed on, so
+       that this read works (`server/runtime/runtime.ts:720-735`,
+       `:798-804`).
+    6. The standing work thread did not change: it closes only on done
+       work, at once, with no archive (`server/host/finished-work.ts:239-242`).
+    7. A post_to_thread still keeps a thread open for good. It now also
+       removes a due mark (`:61-67`).
+    8. The host calls `handedClose.ended` (`server/index.ts:3938`). The due
+       threads are in an index in memory that is filled from the saved
+       threads at start (`server/host/finished-work.ts:224-230`).
+
+    Commits: `72a70d1e1`, `37f28ab40`, `1fc1e3602`, `33753589d`,
+    `1f692a276`, `fcdffba7c`, `a503c4846`. Sections: 1 (terms), 3.12, 4.1,
+    8 (item 10). Problems of section 5: it fixes "A turn or a wait that
+    does not end" (a one-shot thread of failed, stopped or busy work stayed
+    open for good). It adds a step to the row "One conversation for each
+    bot" of section 6. Two doc comments now say other than the code: the
+    wire doc of `closesAt` says it is set "when the person stopped the
+    work" (`packages/phone-protocol/src/task-provenance.ts:13-14`), and the
+    doc of `createHandedClose` says the standing work thread closes "an
+    hour after the person's Stop" (`server/host/finished-work.ts:129`).
+11. **One bot runs room turns in several room threads at once.** The member
+    lock keeps a set of room threads for each bot
+    (`server/room-member-lock.ts:7`, `:18-22`). A room turn waits only when
+    the bot is busy in the same room thread, in a one-to-one thread, or
+    when its other room threads reach its thread limit
+    (`roomTurnBlocked`, `server/index.ts:4150-4153`). The limit is the
+    limit of section 3.14, so it is 1 on Starter
+    (`server/bot-thread-limits.ts:22`). The activity of a room turn is kept
+    for each room thread (`server/room-activities.ts:6-18`,
+    `server/store.ts:271`). `bot.busy` is still derived from all of them
+    (`server/store.ts:1620-1626`). A one-to-one turn is still refused while
+    the bot has a room turn in another thread (`server/index.ts:7485-7486`).
+    Commits: `8c0b3a33d`, `97b8a29b3`. Sections: 1, 3.13, 3.14, 4.3, 8,
+    8.1. Problem of section 5: "Busy" and races between bots (a new step
+    of "not whole-bot busy" of v0.1.81, now for rooms). Section 6, row
+    "Busy as a flag of the bot".
+12. **A goal list for each thread.** The new route
+    `GET /api/threads/:threadId/goals` gives the goal cards of one thread,
+    newest first, 50 by default and at most 200, with a `before` cursor
+    (`server/routes/threads.ts:154-167`; `server/message-db-goals.ts:4-26`).
+    In Advanced mode, the chat header of a one-to-one chat and of a room
+    shows a goal bar and a "Goals" panel (`src/components/ChatView.tsx:1047`;
+    `src/components/GroupView.tsx:495`). A jump to a goal on another
+    version of a one-to-one chat can switch the version of the chat
+    (`src/components/ThreadGoals.tsx:158-166`). The full account is in
+    [`goals.md`](goals.md), section "Changes up to `54a74441f`". Commits:
+    `05540c4eb`, `c8c4fd3e9`. Sections: 4.5, 5.4.
+13. **The thread list in Advanced mode.**
+    1. The loose threads of a bot show at most 10 rows when there are more
+       than 10. The open thread and the pinned threads come first. "Show N
+       more" and "Show less" open and close the rest in place
+       (`UNGROUPED_THREAD_LIMIT`, `src/components/SidebarThreadRow.tsx:134-164`).
+       "Show all", a bulk select or a search shows all
+       (`src/components/Sidebar.tsx:627`).
+    2. The short list keeps 10 other open threads, not 6, when the bot has
+       more than 10 loose threads (`src/components/Sidebar.tsx:520`;
+       `openLimit`, `src/components/SidebarThreadRow.tsx:173`, `:198`).
+    3. A thread row shows a second line with its latest message, read when
+       the row comes on screen. A row still called "New thread" shows that
+       line in place of the title (`src/components/SidebarConversationRow.tsx:11-22`;
+       `src/components/SidebarThreadRow.tsx:318`, `:344`, `:375-377`).
+    4. In the grid of pinned bots as circles, only one bot's thread list is
+       open across all rows. A search opens the first bot that matches
+       (`src/components/PinnedCircleThreads.tsx:341-373`).
+
+    Commits: `1445045b3`, `ed672494b`, `ff74968b8`, `d32b70fb6`,
+    `0e3d92dcd`, `dbbbb830f`. Sections: 3.6, 5.1, 5.7. Problems of section
+    5: none.
+14. **`/new` in the composer.** On a thread that has started, the composer
+    lists `/new`, "Start a new conversation"
+    (`src/components/use-composer-thread-command.tsx:11-13`). A bare `/new`
+    opens a blank chat (`:59-62`). `/new <text>` opens a new thread and
+    sends the text as its first message, with the attached files
+    (`src/lib/composer-commands.ts:53-58`; `src/components/Composer.tsx:595-605`).
+    In a room, a bare `/new` clears the box, and `/new <text>` is a normal
+    room line (`src/components/use-composer-thread-command.tsx:43-44`).
+    Commits: `e7d05507d`, `b59f722bc`. Section: 5.3.
+15. **A failed first send of a blank chat.** It now goes back into the
+    conversation that it created, not into the blank chat. An untouched new
+    conversation takes the prompt back. One that the person already edited
+    keeps its text and holds the failure beside it
+    (`src/lib/drafts.ts:424-441`). Commit: `646196e21`. Section: 3.2.
+16. **The CLI archives threads.** The headless CLI has `threads archive`
+    and `threads unarchive` (`docs/headless-cli.md:147`;
+    `server/headless/args.ts:97`). Commit: `79fe19001`. Section: 3.4.
+17. **Line numbers that moved.** The room feed lines that section 5.4
+    cites moved by one: `src/components/room-feed/RoomFeedView.tsx:136-149`,
+    `:174` (commit `5e5b016bb`). `server/room-member-lock.ts` has 60 lines.
+    `src/components/PinnedCircleThreads.tsx` has 384 lines.
+
+Not recorded as a change, because the range added it and took it back:
+
+- A title that started on the first reply while the turn still ran
+  (`8f95054ef`, taken back by `373a2ecd9`).
+- Rows on the Features page to choose the title model (`0897f8978`, taken
+  back in the range, `42985cd1c`).
+- The removal of the rules "a thread that a person wrote in stays open"
+  and "a post_to_thread keeps it open" (`72a70d1e1`, brought back by
+  `fcdffba7c`). The hour after Stop for the standing work thread
+  (`37f28ab40`, taken back by `a503c4846`).
+- A refusal of post_to_thread on a closed thread that names the next call
+  (`3bbef66ef`, reverted by `5e834000d`). The refusal is still
+  `server/host/work-thread.ts:27`.
 
 ## 2. Files read completely
 
@@ -626,7 +915,10 @@ method reorders threads. Only folders can be reordered.
    the threads.
 5. The short list keeps:
    - every pinned thread and the main thread.
-   - the first 6 other open threads (`open++ < 6`).
+   - the first 6 other open threads (`open++ < 6`). When the bot has more
+     than 10 loose threads, the first 10 (changed in v0.1.190;
+     `src/components/Sidebar.tsx:520`, `openLimit` in
+     `src/components/SidebarThreadRow.tsx:173`, `:198` at `54a74441f`).
    - every thread that needs attention: current, waiting on the person,
      working, waiting on a teammate, queued or unread.
    - an archived thread only when it is open on screen.
@@ -670,30 +962,64 @@ What the main thread changes:
    `server/thread-title.ts:10-14` at `238f2c67e`). This happens only while the title is
    "New thread" or "New task" and `titleFromFirstMessage` is not set
    (`server/store.ts:2203-2213`).
-2. **Generated title.** For a thread that a person opened, the server then
-   asks the engine of the bot for a title, in the background
-   (`server/index.ts:7523-7533`):
-   - The prompt asks for "a short title: 3 to 6 words, plain text, no quotes,
-     no trailing period", from the first 1,500 characters. At `42f86aefd`
-     (batch 12) it asks for "a concise phrase of at most 48 characters" in
-     the language of the request (`server/thread-title.ts:49`). A title
-     that is made again has 30 s (`server/thread-title-generate.ts:6`).
-   - It waits for one of 3 shared background slots, ahead of memory upkeep.
-   - It has 10 s once it has a slot, and a regenerate 30 s. A timeout or an
-     error gives nothing.
+2. **Generated title** (changed in v0.1.190; the lines of this item are
+   at `54a74441f`). The reference document is
+   `docs/verification/thread-titles.md`.
+   - For a thread that a person opened, the server starts a title attempt
+     at the start of the turn, when the instant title was just set
+     (`server/index.ts:7523-7533`). Before v0.1.190, the server asked the
+     engine of the bot for a title from the request at once.
+   - The attempt waits for the outcome of the turn. It keeps the first
+     non-empty visible reply of the turn
+     (`server/host/thread-titles.ts:76-80`). A successful turn that was not
+     stopped gives a title from the request and that reply. A failed,
+     stopped or silent turn gives a title from the request alone (`:34`).
+     A first title waits at most 30 s for the turn (`:4`, `:64`).
+   - The prompt asks for "a concise phrase of at most 48 characters" in
+     the language of the request, and "Use project | concrete task if a
+     project or module is clear" (`server/thread-title.ts:51-52`). The
+     text is `User: <request>` and `Bot: <reply>`, at most 300 characters
+     a line and 1,500 in all, with secrets removed (`:63-86`).
+   - The call waits for one of the shared background slots, ahead of
+     memory upkeep. It has 30 s, counted from before the slot wait. A
+     voice call title has 10 s (`server/thread-title-generate.ts:6`, `:16`,
+     `:20-25`). A timeout or an error gives nothing, and is logged.
    - The answer must be 1 to 48 characters after clean-up.
    - It replaces the instant title only if the title did not change
-     meanwhile (`server/store.ts:2215-2219`). A rename by the person wins.
-3. **Gate.** No generated title when the engine cannot generate text, the
-   plan does not allow the model, a policy refuses, or the spend cap is
-   reached (`server/index.ts:7388-7400`).
+     meanwhile and `titleMode` is still `"automatic"`
+     (`server/store.ts:2210-2214`). A rename by the person wins.
+   - With `threadTitles.followUp: true`, a later turn can change an
+     automatic title. The model can answer "KEEP"
+     (`server/thread-title.ts:42`; `server/thread-title-generate.ts:32`).
+     A follow-up attempt has no time limit
+     (`server/host/thread-titles.ts:64`).
+   - The pending attempts are only in memory
+     (`server/host/thread-titles.ts:17-23`). A restart loses them.
+3. **Gate.** No generated title when the plan does not allow the model, a
+   policy refuses, the spend cap or the usage cap is reached, or no model
+   fits (`server/index.ts:7383-7394` at `54a74441f`). The model is
+   `threadTitles.model` when it is set, else the model of the thread, else
+   the helper (`server/side-jobs.ts:315-355` at `54a74441f`). A guest, bot
+   API, linked or voice call thread uses only its own engine (changed in
+   v0.1.190).
 4. **Regenerate.** `POST .../tasks/:threadId/title` makes a title from the
    last 12 lines of the conversation. It replaces any title, also one that the
-   person typed. Errors: 409 "a new title is already being generated for
-   this thread", 409 "this thread has no messages to take a title from yet",
-   502 "couldn't generate a title — try again, or rename the thread".
-5. **Hand-off threads** get their title from the brief, with the prefix
-   "@Sender · " (`server/host/handed-thread-title.ts:8-22`).
+   person typed, and sets `titleMode: "manual"` (changed in v0.1.190;
+   `server/routes/tasks.ts:454` at `54a74441f`). Errors: 409 "a new title
+   is already being generated for this thread" (also while an automatic
+   title is in progress), 409 "this thread has no messages to take a title
+   from yet", 502 "couldn't generate a title — try again, or rename the
+   thread". It drops a pending automatic attempt first
+   (`server/routes/tasks.ts:442`, `:447` at `54a74441f`).
+5. **Hand-off threads** get their title from the brief and the first reply
+   of a successful turn, or from the brief alone after 30 s, with the
+   prefix "@Sender · " (changed in v0.1.190;
+   `server/host/handed-thread-title.ts:9-22` at `54a74441f`).
+6. **Room threads** use the same attempt, with the goal lead or the first
+   responder as the model. A failed member turn waits for the next speaker.
+   The end of the room operation ends the attempt (changed in v0.1.190;
+   `server/host/thread-titles.ts:35-38`; `server/index.ts:4108`,
+   `:10700-10707` at `54a74441f`).
 
 ### 3.9 The model of a thread (checked: `server/index.ts:2676-2685`)
 
@@ -713,6 +1039,12 @@ What the main thread changes:
    goes back to the bot's model, with the notice "This thread's model (<name>)
    isn't available, so it now uses <Bot>'s model (<name>)." This is skipped
    while the thread is busy.
+7. A pick in a thread also becomes the model of the next thread that a
+   person opens on the bot (`newThreadModel`). A new thread starts on it
+   only while its engine can run. Else it starts on the bot's model. A
+   change of the bot's model clears the pick (changed in v0.1.190;
+   `server/host/own-threads.ts:74-80`, `server/thread-model.ts:14-31`,
+   `server/store.ts:1401`, `:2057-2058` at `54a74441f`).
 
 ### 3.10 The working folder of a thread
 
@@ -769,8 +1101,13 @@ Manual archive:
 Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`):
 
 1. A hand-off child ends with a result. The server calls
-   `finishHandedThread` (`server/index.ts:3929`).
-2. The standing work thread always closes.
+   `finishHandedThread` (`server/index.ts:3929`). Since v0.1.190 the host
+   calls `handedClose.ended` for done, failed and stopped work
+   (`server/index.ts:3938`, `server/host/finished-work.ts:233-247` at
+   `54a74441f`).
+2. The standing work thread closes when its work is done and no direct
+   work is live there. A failed or stopped piece of work leaves it open
+   (`server/host/finished-work.ts:239-242` at `54a74441f`).
 3. A one-shot thread closes only if it is not pinned, not in a folder, and no
    person wrote in it. Threads from `start_thread` never close this way.
    With `chat_folders`, the receiving bot can now file the one-shot thread
@@ -778,10 +1115,23 @@ Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`
    (changed in v0.1.187; `server/routes/internal-threads.ts:164`, `:175`,
    `server/host/finished-work.ts:9-17` at `238f2c67e`).
 4. A closed one-shot thread is also archived, unless it is unread or a wait is
-   armed on it.
-5. Close and archive are two separate writes with the same time.
+   armed on it. Since v0.1.190 a one-shot thread is first marked due
+   (`openedBy.closesAt`), also when its work failed or was stopped. It
+   closes and goes into the archive at the same moment, only once no bot
+   works there, it is not unread, its bot does not wait on the person, and
+   no wait of its bot there is armed or fired and not yet posted. After the
+   person's Stop, the mark is one hour later
+   (`server/host/finished-work.ts:12`, `:31-34`, `:174`, `:185-197`,
+   `:244` at `54a74441f`).
+5. Close and archive are two separate writes with the same time
+   (`server/host/finished-work.ts:196-197` at `54a74441f`).
 6. When the opener sends to it again, a thread archived on its result comes
-   back. A thread that the person archived stays archived.
+   back. A thread that the person archived stays archived. Since v0.1.190
+   any person's line, bot post or new handed work brings it back, and the
+   close goes too (`server/host/finished-work.ts:53-59`, `:105-107`,
+   `:213-219` at `54a74441f`).
+7. A post_to_thread keeps the thread open for good, and removes a due mark
+   (`server/host/finished-work.ts:61-67` at `54a74441f`).
 
 ### 3.13 The slot: what "busy" means (checked: `server/index.ts:2179-2181`, `server/store.ts:1611-1636`)
 
@@ -794,7 +1144,10 @@ Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`
    (since v0.1.141).
 4. `bot.busy` is derived: any busy thread, or the old bot-level slot
    `legacyActivities` (`server/store.ts:278-279`, `:1631-1636`). Room turns
-   still set the bot-level slot.
+   still set the bot-level slot. Since v0.1.190 a room turn sets the
+   activity of its room thread in `RoomActivities`, and `bot.busy` is
+   derived from those and from the threads (`server/room-activities.ts:6-18`;
+   `server/store.ts:271`, `:1620-1626` at `54a74441f`).
 5. The claim covers the time before the flag means anything, and the time
    after an engine that ends early clears the flag. The comment says
    "threadBusy, not the stored flag: a reservation holds its slot after an
@@ -814,6 +1167,7 @@ Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`
 | Starter plan, person and routine work | 1 | `bot-thread-limits.ts:22` |
 | Starter plan, work that a bot started | 16 | `:28-30` |
 | Threads a bot can open in one turn | 5 | `server/index.ts:7248` |
+| Room threads of one bot at once (changed in v0.1.190) | the person limit, counted over its other room threads | `server/index.ts:4150-4153` at `54a74441f` |
 | Starter plan, turns on the whole Cloud | 2 | `server/host/starter-caps.ts:9` |
 
 Examples from the tests: 2 GB gives 3, 8 GB gives 4, 15.8 GB gives 8, 32 GB
@@ -1140,6 +1494,16 @@ New fields after `eee23ebbe` (line numbers at `238f2c67e`):
   v0.1.182; `packages/phone-protocol/src/wire.ts:588`,
   `server/host/handed-line.ts:13`).
 
+New fields in v0.1.190 (line numbers at `54a74441f`):
+
+- `titleMode?: "automatic" | "manual"` on a thread record and a room
+  thread: who owns the title (`packages/phone-protocol/src/wire.ts:126`,
+  `:828`). The team backup keeps it (`shared/team-backup.ts:50`).
+- `openedBy.closesAt?`: the time when a one-shot thread closes
+  (`packages/phone-protocol/src/task-provenance.ts:13-15`). It is saved.
+- `newThreadModel?` on the bot: the model of the next thread that a person
+  opens (`packages/phone-protocol/src/wire.ts:304`).
+
 The patch allow-list of the store is `TASK_PATCH_FIELDS`
 (`server/store.ts:114-118`). `threadId`, `createdAt`, `updatedAt`,
 `lastThreadOrderAt`, `openedBy`, `closedBy`, `busy` and `activity` cannot be
@@ -1169,7 +1533,9 @@ behind marker files (`store-and-data-format.md` section 3.6).
 | `directTurnGenerationByThread`, `directRequestOwners` | thread id | yes |
 | `settlingTurns`, `LiveTurns`, watchdog entries | thread id | yes |
 | memory gate places and its queue | thread id, all bots | yes |
-| `legacyActivities` (bot-level slot) | bot id | yes |
+| `legacyActivities` (bot-level slot). Since v0.1.190: `RoomActivities`, keyed by bot and room thread (`server/room-activities.ts:6-18` at `54a74441f`) | bot id | yes |
+| pending automatic titles (changed in v0.1.190; `server/host/thread-titles.ts:17-23` at `54a74441f`) | thread id | yes |
+| the index of due hand-off threads (changed in v0.1.190; `server/host/finished-work.ts:141`) | bot id | no: rebuilt from `openedBy.closesAt` at start |
 | the queue map of `steer-queue.ts` | thread id | no: rebuilt from `chat_followups` |
 | `openedThreads` (5 for each turn) | the turn's capability | yes, by design |
 | the regenerate guard, the transcript cache | thread id | yes, harmless |
@@ -1199,6 +1565,7 @@ behind marker files (`store-and-data-format.md` section 3.6).
 | PATCH | `/api/bots/:id/projects/order` | folder order: each folder exactly once |
 | POST | `/api/bots/:id/threads/follow-model` | "Switch them too", admin |
 | GET | `/api/threads/:tid/messages` | a page of a transcript, at most 200 |
+| GET | `/api/threads/:tid/goals` | a page of the goal cards of a thread, newest first, 50 by default, at most 200, `before` cursor (changed in v0.1.190; `server/routes/threads.ts:154-167` at `54a74441f`) |
 | DELETE | `/api/bots/:id/queue/:queueId` | cancel a queued message |
 | GET, POST | `/api/internal/threads[...]` | the thread tools |
 | POST | `/api/internal/main-thread` | `set_main_thread` (changed in v0.1.182) |
@@ -1232,6 +1599,8 @@ The window works them out from `bot` frames.
 | `threads.eventLogRetentionDays` | 1 to 3,650, or none | none: keep forever |
 | `threads.eventLogMaxBytes` | 256 KiB to 4 GiB | 256 MiB |
 | `features.threadTabs` | boolean | off |
+| `threadTitles.model` (changed in v0.1.190) | a connected model, or null | null: the model of the thread |
+| `threadTitles.followUp` (changed in v0.1.190) | boolean | off: no follow-up titles |
 | Show threads (device) | on, off | on, Advanced mode only |
 
 ## 5. The UI
@@ -1256,6 +1625,16 @@ Each row shows:
   the date.
 - marks: the pin, the star "Main", "Waiting", a clock for a teammate, a
   spinner for working, "Queued", the unread dot.
+- a second line with the latest message, read when the row comes on
+  screen. A row still called "New thread" shows that line in place of the
+  title (changed in v0.1.190; `src/components/SidebarThreadRow.tsx:318`,
+  `:375-377` at `54a74441f`).
+
+More than 10 loose threads: the list shows 10 rows, the open thread and the
+pinned threads first, and "Show N more" below (changed in v0.1.190;
+`src/components/SidebarThreadRow.tsx:134-164` at `54a74441f`). In the grid
+of pinned bots as circles, only one thread list is open across the grid
+(changed in v0.1.190; `src/components/PinnedCircleThreads.tsx:341-373`).
 
 The bot row shows dots: amber "Waiting for you…", green working, red "Ran into
 a problem", then teammate and queued. Waiting wins over working.
@@ -1288,7 +1667,11 @@ Since v0.1.182 (line numbers at `238f2c67e`): a room thread's row menu has
 The bot menu has "Delete closed conversations"
 (`src/components/SidebarBotMenu.tsx:331`, `:423`). The composer of a bot's
 thread takes `/archive` and `/delete`
-(`src/components/use-composer-thread-command.tsx:41-90`).
+(`src/components/use-composer-thread-command.tsx:41-90`). Since v0.1.190 it
+also takes `/new` (a blank chat) and `/new <text>` (a new thread with that
+first message), only on a thread that has started
+(`src/components/use-composer-thread-command.tsx:11-13`, `:59-62`;
+`src/lib/composer-commands.ts:53-58` at `54a74441f`).
 
 ### 5.4 Other thread views
 
@@ -1315,7 +1698,8 @@ New views after `eee23ebbe` (line numbers at `238f2c67e`):
   threads as a feed, with the open thread beside it. Runs of closed threads
   with nothing new fold into one row "N closed threads". A short feed starts
   at the top of the pane, and a full feed opens at its foot (changed in
-  v0.1.187; `src/components/room-feed/RoomFeedView.tsx:135-148`, `:173`).
+  v0.1.187; `src/components/room-feed/RoomFeedView.tsx:135-148`, `:173`,
+  now `:136-149`, `:174` at `54a74441f`).
   The window opens again the last room thread that the viewer saw (changed
   in v0.1.187, `7852a1ef5`; `src/lib/last-room-thread.ts`).
 - **Work status on a room thread** (changed in v0.1.185, Team Cloud only):
@@ -1326,6 +1710,13 @@ New views after `eee23ebbe` (line numbers at `238f2c67e`):
   chat keeps its own width beside the open Inbox, and a change of the width
   key ends a drag (`src/components/ForkPanel.tsx:19-21`, `:35-39`;
   `src/components/computer-panel-resize.ts:42-46`).
+- **Goal bar and "Goals" panel** (changed in v0.1.190, Advanced mode
+  only): under the header of a one-to-one chat and of a room. It pins the
+  newest goal and lists all goals of the thread. A jump to a goal on
+  another version of a one-to-one chat can switch the version
+  (`src/components/ThreadGoals.tsx:139-170`;
+  `src/components/ChatView.tsx:1047`; `src/components/GroupView.tsx:495`
+  at `54a74441f`). See [`goals.md`](goals.md).
 
 ### 5.5 The queued state on screen
 
@@ -1348,7 +1739,9 @@ New views after `eee23ebbe` (line numbers at `238f2c67e`):
 ### 5.7 Performance
 
 - Memo with custom equality, a store slice for each bot, and one shared 30 s
-  clock. A change to one bot draws one row.
+  clock. A change to one bot draws one row. Since v0.1.190 the clock is one
+  shared clock for each interval that stops while the window is hidden
+  (`src/lib/shared-clock.ts:13-40`).
 - No virtual list. "Show all" draws every row.
 
 ## 6. The tests
@@ -1495,7 +1888,9 @@ Where the documents of the reference disagree with its code:
     (`server/index.ts:13883-13896`, `server/steer-queue.ts:140`). So are close
     (`server/routes/internal-threads.ts:134-141`) and the auto close and archive
     (`server/host/finished-work.ts:41-42`). Reason: our rule "the row and its
-    event in one transaction".
+    event in one transaction". In v0.1.190 the auto close and archive are at
+    `server/host/finished-work.ts:196-197`, after a third write that removes
+    the due mark (`:195`) (changed in v0.1.190).
 11. **Thread events.** Send `thread.created`, `thread.updated` and
     `thread.deleted`, not whole bot frames. The window guesses a deleted open
     thread from two frames (`src/state/store.tsx:1136-1148`). Reason: less code.
@@ -1524,7 +1919,10 @@ Where the documents of the reference disagree with its code:
     (`server/index.ts:13898-13906`). Reason: a known problem of the reference.
 18. **One title owner flag.** Regenerate replaces a title that the person typed
     (`server/routes/tasks.ts:423-446`), and `rename_thread` only advises against
-    it. Reason: a wrong state that the code refuses.
+    it. Reason: a wrong state that the code refuses. In v0.1.190 the reference
+    has this flag, `titleMode` (`server/store.ts:2012`, `:2212-2213` at
+    `54a74441f`). Regenerate still replaces a manual title on purpose, and
+    then sets `"manual"` (changed in v0.1.190).
 19. **Server paging of the thread list.** Every snapshot and every write sends
     all thread records of a bot (`server/index.ts:3450-3453`). Reason: a bot
     with many threads makes every answer large.
@@ -1536,12 +1934,12 @@ Where the documents of the reference disagree with its code:
 
 | Problem | What the reference does here | Our answer |
 |---|---|---|
-| "Busy" and races between bots | busy is per thread (`server/index.ts:2179-2181`). No race in one process: the checks and the take are in one tick (`:7406-7663`). Traces remain: the bot-level slot of rooms (`server/store.ts:278-279`), `bot.busy` in three callers, the window's fallback to `bot.busy` (`src/state/store.tsx:372`, `src/components/thread-tabs.ts:36`) | points 1 and 2 |
+| "Busy" and races between bots | busy is per thread (`server/index.ts:2179-2181`). No race in one process: the checks and the take are in one tick (`:7406-7663`). Traces remain: the bot-level slot of rooms (`server/store.ts:278-279`), `bot.busy` in three callers, the window's fallback to `bot.busy` (`src/state/store.tsx:372`, `src/components/thread-tabs.ts:36`). In v0.1.190 a room turn is busy for its room thread, and one bot runs several room threads within its limit. A busy one-to-one thread still holds every room turn of the bot, and a room turn still refuses a one-to-one turn (`server/index.ts:4150-4153`, `:7485-7486`; `server/store.ts:1628-1632` at `54a74441f`) (changed in v0.1.190) | points 1 and 2 |
 | One conversation for each bot (reversed) | the selected thread on the server, the bot copies its values (`server/store.ts:2126-2131`), the old-client guard (`server/routes/pinned-client-thread.ts:9-14`), the load makes a thread for a bot with none (`server/store.ts:483-494`) | point 12. We skip the one-conversation stage (D14) |
 | "Busy" as a flag of the bot (reversed) | `legacyActivities` and `bot.busy` stay (`server/store.ts:1601-1636`) | point 2 |
 | Memory and the number of processes | 3 to 16 from memory, 16 and a memory gate on a Cloud, the limit plus one for the main thread, the default frozen by the first save | points 5, 6 and 7 |
-| State lost at a restart | busy loads idle, the queue survives, a running direct turn is dropped with no notice, `requestPending` is never read at start | point 3, and a restart rule for chat threads in step 8 |
-| A turn or a wait that does not end | the v0.1.151 fix frees a thread that nothing holds. A turn parked on a person and the memory gate have no deadline. After v0.1.187 a sweep frees a room thread that a gone turn held (`server/host/room-speaker.ts:27-38` at `fa1a92378`) (changed after v0.1.187) | the slot is freed by the same step that writes the turn end (P27, P37) |
+| State lost at a restart | busy loads idle, the queue survives, a running direct turn is dropped with no notice, `requestPending` is never read at start. In v0.1.190 a pending automatic title is only in memory (`server/host/thread-titles.ts:17-23` at `54a74441f`). The due close of a hand-off thread is saved on the thread (`packages/phone-protocol/src/task-provenance.ts:13-15`) (changed in v0.1.190) | point 3, and a restart rule for chat threads in step 8 |
+| A turn or a wait that does not end | the v0.1.151 fix frees a thread that nothing holds. A turn parked on a person and the memory gate have no deadline. After v0.1.187 a sweep frees a room thread that a gone turn held (`server/host/room-speaker.ts:27-38` at `fa1a92378`) (changed after v0.1.187). In v0.1.190 a one-shot hand-off thread of failed or stopped work closes (`server/host/finished-work.ts:233-247`). A follow-up title attempt has no time limit, and while it is pending no other title starts (`server/host/thread-titles.ts:63-64` at `54a74441f`) (changed in v0.1.190) | the slot is freed by the same step that writes the turn end (P27, P37) |
 | The same work done or delivered two times, or lost | a dispatching queue row never runs again. A queued message whose start throws is dropped | point 8 |
 
 ## 9. Not verified
@@ -1591,4 +1989,26 @@ Not verified in the update to `238f2c67e`:
   the turn was not tested. A reading of the code says that it is lost.
 - That a bot's move of its one-shot hand-off thread into a folder keeps the
   thread open after its result. This is a reading of
-  `server/host/finished-work.ts:17`. No test checks it.
+  `server/host/finished-work.ts:17`. No test checks it. In v0.1.190 a test
+  checks the rule for a thread that was pinned or filed in a folder
+  (`server/host/finished-work.test.ts:31` at `54a74441f`).
+
+Not verified in the update to `54a74441f`:
+
+- A follow-up title attempt with no end of its turn. The code says that it
+  stays until a delete or a Regenerate (`server/host/thread-titles.ts:63-64`).
+  No test covers it.
+- The server part of `e09ce784a` was read only through the files at
+  `54a74441f`, not through its diff.
+- Whether the background slot of a title call is freed when the 30 s pass
+  during the wait for a slot. The call passes the abort signal to the slot
+  queue (`server/thread-title-generate.ts:33`). `server/job-slots.ts` was
+  not read.
+- The `stopTree` order of the runtime was read in the changed ranges only
+  (`server/runtime/runtime.ts:709-735`, `:787-804`).
+- What `problem` holds in `handedClose.ended(child, parent, problem)`
+  (`server/index.ts:3938`).
+- That a `bot` change event comes on each read and activity change of a
+  thread, so that a due thread closes as soon as nothing holds it.
+- The CLI code of `threads archive` and `threads unarchive`. Only the
+  document and the argument table were read.

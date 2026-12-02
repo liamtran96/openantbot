@@ -20,6 +20,11 @@ this file. All paths below are in the reference project.
   tag and no release). Each proposal that the changes touch has an "Update
   (v0.1.187)" line. Its lines are at `238f2c67e`. The new proposals are
   P818 and P819.
+- **Update of 2026-12-01:** the research file was corrected for the
+  reference at `54a74441f` (the tag v0.1.190). A proposal that the changes
+  touch has a "Note (v0.1.190)" line. Its lines are at `54a74441f`. The new
+  proposals are P1146 to P1151. The main session gives them their
+  P-numbers.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -82,6 +87,11 @@ this file. All paths below are in the reference project.
   - Why: follows the code of the reference, not its old document.
   - Source: `server/runtime/runtime.ts:675-693`;
     `server/runtime-coordinator.ts:474-486`; `docs/runtime-contract.md:48`.
+  - **Note (v0.1.190):** the proposal stands, and the order changed. A
+    stop now ends the request first, then each open child, parent before
+    child (`stopTree`, `server/runtime/runtime.ts:720-735`, `:797-804` at
+    `54a74441f`). A failure still ends the children first (`:787-795`).
+    Our contract states this order. See P1147.
 - **P167 (step 13, with P84). The restart policy covers roots.** Each
   running row runs again one time, roots too. Five branches, in this order:
   it gave out work, it did an outward action, it was cut two times, the host
@@ -133,6 +143,10 @@ this file. All paths below are in the reference project.
     redaction.
   - Source: `server/runtime/runtime.ts:647-648`;
     `server/runtime/envelope.ts:140`, `:183`; `server/index.ts:3920`.
+  - **Note (v0.1.190):** still true. Pull request #7853 redacted each
+    result, and `5e834000d` reverted it in the same range. At `54a74441f`
+    only an answer over 12,000 characters is redacted
+    (`server/runtime/runtime.ts:689`).
 - **P171 (steps 13 and 14). The split between the steps.**
   - Step 13: the runtime, the two ports (`TurnRunner`, `Clock`), the store,
     the invariant checks, a fake runner and a fake clock.
@@ -156,6 +170,8 @@ this file. All paths below are in the reference project.
     (`server/runtime-coordinator.ts:97-103`), but the runtime still clips
     the parked question to 12,000 characters
     (`server/runtime/runtime.ts:606`). See P797.
+  - **Note (v0.1.190):** the clip is at `server/runtime/runtime.ts:605`
+    (at `54a74441f`). No other change.
 
 ## New proposals from v0.1.186 (P794 to P797)
 
@@ -339,3 +355,115 @@ No commit of this range is in a release. The lines are at `238f2c67e`.
     is the fourth full read of P168.
   - Why: a known problem of the reference ("the server could use all its
     CPU re-checking the queue", v0.1.149).
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The update read `fa1a92378..54a74441f`. The research file has the facts in
+its section "Changes up to `54a74441f` (v0.1.190)". Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+
+- **P1146 (step 13, with P165 and P166). The cause of a stop is a typed
+  value, and each caller must give it.** `bot-core` gets
+  `StopCause { Person, WithRequest, BeforeStart, BeforeResume, TurnCut,
+  System(SystemStop) }`. `SystemStop` names the stops of the server: a
+  deleted bot, a turn that could not start, the end of a goal run. Each
+  stop call takes a `StopCause` with no default. Only `Person` makes the
+  coordinator remember the stop. Follow the reference in the rule: only
+  the person's stop is remembered for 24 h, and inside a stop under way a
+  cut turn is that stop (`server/runtime-coordinator.ts:495-505`,
+  `:535-543`).
+  - **Problem in the reference:** the cause is free text, and a call with
+    no cause means the person's stop
+    (`server/runtime-coordinator.ts:501`; `server/runtime/types.ts:63-64`).
+    Until v0.1.190 six host calls gave no cause: a deleted bot, a turn that
+    could not start, the end of a goal run and the abort of a coordinated
+    turn (`server/index.ts:2267`, `:3798`, `:3992`, `:7928`, `:8585`,
+    `:11706` now). So the coordinator remembered a stop of the server as
+    the person's stop. For one day `coordinate_bots` then refused the same
+    request to those bots with `STOPPED_AGAIN`
+    (`server/runtime-coordinator.ts:313`). The fix needed two commits
+    (`37f28ab40`, `1fc1e3602`). The person's route still gives no cause
+    (`server/index.ts:14627`), so the next caller that forgets a cause
+    brings the fault back. The host finds whose stop it was with a walk
+    over text causes (`server/host/finished-work.ts:69-89`). The release
+    problem: "The same work done or delivered two times, or lost" (here
+    lost: a request that the person did not stop was refused for a day).
+    No release note was read for this case.
+  - Why: `AGENTS.md` asks for typed refusals. With no default, the
+    compiler finds each caller that forgets the cause.
+  - Tests to port: `server/runtime/runtime.test.ts:562-563`, and the tests
+    of `server/host/finished-work.test.ts` and
+    `server/host/finished-work-restart.test.ts` (changed by `37f28ab40`;
+    not read line by line).
+- **P1147 (step 13, with P166). A stop ends the request before its work,
+  and each report carries its cause.** Follow the reference: `stop`
+  settles the stopped request first, then each open child, parent before
+  child (`server/runtime/runtime.ts:711-716`, `:720-735`, `:797-804`). A
+  failure ends the children first (`:787-795`). Better: the event of each
+  settled child carries the resolved `StopCause` of P1146, so the host does
+  not read the parent to learn whose stop it was.
+  - **Problem in the reference:** the host learns whose stop it was when
+    it walks up the text causes of the parents, in the same call
+    (`server/host/finished-work.ts:69-89`). So the correct result depends
+    on the order of the writes. Inside the range, a first change ended the
+    children first, and the close of a one-shot thread after the person's
+    Stop then read no cause. Commits `33753589d` and `1f692a276` fixed the
+    order before the tag, so no release had the fault. This is a judgment
+    call. No release note names it.
+- **P1148 (step 13, with P83 and P224 of `bot-coordination.md`). A fired
+  wait and the start of its follow-up are one transaction.** The runtime
+  writes the end of the wait, its event and the queued follow-up in one
+  transaction. Follow the reference in the rules around it: the result of
+  a wait is decided one time and not asked again
+  (`server/waits.ts:418-421`). A wait whose card cannot be written is
+  taken out, and the tool call fails (`:237-250`). A hook runs when a wait
+  leaves the list (`:85-86`, `:516-519`).
+  - **Problem in the reference:** the wait list and the queue are two
+    stores. When the enqueue of the follow-up throws, the wait keeps the
+    follow-up and tries again each 60 s, up to 5 times
+    (`server/waits.ts:27-29`, `:487-500`). After the fifth failure the work
+    is lost, and the chat gets only the notice
+    `chat.notice.waitFollowUpLost` (`:505-514`). The release problem: "The
+    same work done or delivered two times, or lost" (v0.1.108, "never
+    append or rerun a queued send twice after a crash").
+  - Options:
+    - a. Follow the reference: 5 retries, then a notice.
+    - b. One transaction, so an enqueue cannot fail after the fire.
+    Recommendation: b.
+- **P1149 (step 13, the store of the runtime). The SQLite settings of the
+  runtime store.** Follow the reference: on disk the store sets a lock
+  wait of 5,000 ms, WAL, `synchronous = NORMAL`, a journal limit of
+  64 MiB and temporary tables in memory. The in-memory store of the tests
+  sets none of them (`server/runtime/store.ts:235-240`, commit
+  `b9bc3f6b4`). Better: one test opens the store on a temporary file and
+  reads each setting back.
+  - **Problem in the reference:** no test checks the settings, and the
+    in-memory store of the tests has none of them
+    (`server/runtime/store.ts:235`). A change that drops one is not found.
+    This is a judgment call. No theme of section 5 names it.
+  - Why: a write that waits 5 s for a lock does not fail at once when a
+    second writer holds the file ("'Busy' and races between bots"), and
+    the journal limit keeps the disk use bounded ("Memory and the number
+    of processes").
+- **P1150 (step 13, with P171). The origin of a turn decides if it begins a
+  root.** Follow the reference: a bot's own check-back begins a root, so
+  the bot can hand work on in that turn (`server/index.ts:7439-7440`,
+  `:7629`, `:8806`; test `server/check-backs.e2e.test.ts:79-81`; commit
+  `3ffcd56eb`). Our version: the turn has a typed origin, for example
+  `Person`, `CheckBack`, `GoalStep`, `CardAnswer`, and one function maps
+  the origin to "begins a root".
+  - **Problem in the reference:** the reference decides with three flags
+    (`!cardContinuation || goalRunId || ownRoot`, `server/index.ts:7629`).
+    A new kind of turn that forgets a flag gets the typed refusal
+    `NO_TURN` (`server/runtime-coordinator.ts:26`), as a check-back did
+    before v0.1.190. This is a judgment call. No theme of section 5 names
+    it.
+- **P1151 (step 14, the host of unattended turns). The sweep of the
+  unattended limits runs only while a tracked turn runs.** Follow the
+  reference: the first tracked turn starts the 30-second sweep, and the
+  last one stops it. The limits stay 4 h, 400 requests and 5 denials
+  (`server/host/unattended-turns.ts:19`, `:21`, `:100-118`, `:149`,
+  `:155-161`; commit `af71d3169`). In `bot-cli` this is a task that the
+  first turn starts and the last turn cancels.
+  - Why: an idle server does no work ("Memory and the number of
+    processes"). This follows the reference.

@@ -12,6 +12,12 @@ into another. It covers these parts:
 - Reference: the reference project at commit `238f2c67e` (2026-11-29), the
   version commit of v0.1.187. There is no release v0.1.187 yet. The newest
   release note is v0.1.186.
+- **Update of 2026-12-01.** This file is correct for the changes in the
+  section "Changes up to `54a74441f` (v0.1.190)" at commit `54a74441f`, the
+  tag v0.1.190 (2026-12-01). The citations in that section, and each
+  citation with "at `54a74441f`", are at `54a74441f`. A statement that this
+  update corrected has the note "(changed in v0.1.190)". All other
+  citations are at `238f2c67e`.
 - Rows of [`reference-features.md`](../reference-features.md), all in the
   group "no":
   - 164: "Rule: an imported skill, connector, routine or MCP server stays off
@@ -145,6 +151,77 @@ Special terms, explained one time:
 - **Team Cloud:** the shared, hosted workspace of the reference project. It
   is out of scope. This file names its template library only.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+Seven readers read the commits from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01), and one writer checked the key lines at
+`54a74441f`. Paths are in the reference project, and the lines in this
+section are at `54a74441f`. Each change is the net
+`git diff fa1a92378 54a74441f`, so a change and its revert are not
+recorded. Each commit of the range is first in the tag v0.1.190.
+`changelog.md` has no row for v0.1.190 yet.
+
+This file was read at `238f2c67e`. Batch 16 (`238f2c67e..fa1a92378`) did
+not give its commits to this file. The writer checked that the files that
+this file cites did not change in that window:
+`git diff 238f2c67e fa1a92378` of the team backup, package, share,
+template, skill, CLI team file and Duplicate files, of
+`server/routes/bot-skills.ts` and of `docs/headless-cli.md` is empty. The
+writer did not check `server/index.ts` and `src/locales/en.json` in that
+window.
+
+1. **A skill folder from this computer arrives off.** The new request
+   `POST /api/bots/:id/skills?from=folder` takes the contents of one skill
+   folder: `{files: [{path, base64, executable}]}`
+   (`server/routes/bot-skills.ts:20-28`, `:84-102`). The server never reads
+   a path from the request. A body with a path in place of the contents
+   gets 400 "Expected the contents of one skill folder" (`:86`; test
+   `server/routes/bot-skills.test.ts:176-187`). Base64 that does not encode
+   back to the same text gets 400 "Invalid skill file encoding" (`:91`). A
+   file or a folder over `SKILL_FOLDER_LIMITS` (200 files, 16 MiB, 2 MiB
+   for each file, a depth of 8;
+   `electron/skill-folder-plan.mjs:2`) gets 413 "The skill folder is too
+   large" (`:93-95`). A bad `SKILL.md` gets 422 (`:99`). The route installs
+   the skill with the source "Local folder" through `installSkill`
+   (`:98`), so the skill arrives off (`server/skills.ts:546`). The test
+   checks that the skill is not in the prompt until `PATCH {enabled: true}`
+   (`server/routes/bot-skills.test.ts:144-174`). A path that leaves the
+   folder (`../escaped.txt`) is skipped and reported with the reason
+   `name`. A binary side file and a script are kept, and the script gets a
+   scan warning (`:149-170`). Only the desktop app shows the folder picker.
+   A draft bot, a remote client and a relay link do not show it
+   (`src/components/bot-settings/SkillsSection.tsx:331`;
+   `electron/folder-pickers.mjs:18`). The window gets a typed problem for
+   the picker: `"missing" | "too-large" | "too-many" | "unreadable"`
+   (`shared/skill-import.ts:58-65`). Commits `8675e2cf7` and `3f1d7f2ce`
+   (merge `e66a813dc`). Problems of section 5: none added. The new path
+   keeps the "stays off" rule, which guards against "A secret or an access
+   right in the wrong place" (an imported script does nothing until a
+   person reads it and turns it on). Section 3.14 has the new row.
+2. **A team backup keeps the title mode of each conversation.** The
+   `tasks[]` of a backup has the new optional field `titleMode`
+   (`"automatic"` or `"manual"`; `shared/team-backup.ts:50`). The export
+   writes it for the conversations of a bot and of a room
+   (`server/team-backup.ts:58-63`). The import restores it for a bot
+   (`:208`) and for a room (`:251`). So a title that the person wrote stays
+   manual after a restore, and a new title does not replace it. The full
+   record of the title mode is in [`threads.md`](threads.md). Problems of
+   section 5: "State lost at a restart or a crash" is the nearest theme (a
+   setting that a move between computers lost). No release note was read
+   for it.
+3. **Lines and sizes that moved.** `server/routes/bot-skills.ts` has 252
+   lines and its test 510. `shared/skill-import.ts` has 65 lines.
+   `docs/headless-cli.md` has 570 lines, because the new
+   `threads archive` and `threads unarchive` commands add one line at
+   `:147`. Section 3.13 item 5, section 3.14 and section 3.17 item 6 have
+   the new line numbers. Commits `8675e2cf7`, `79fe19001`.
+
+Checked, with no change of a fact of this file: the skill index in the
+prompt now lists up to 100 skills in 32,000 bytes
+(`server/skills.ts:42-43`, commit `5c56058b7`). That is not an import
+rule, and `server/skills.ts:546` did not move. The rules of a package, a
+template, a team backup and the CLI team file have no change in the range.
+
 ## 2. Files read completely
 
 All paths are in the reference project. The number is the line count.
@@ -201,13 +278,13 @@ All paths are in the reference project. The number is the line count.
 | `shared/skill-files.test.ts` | 104 |
 | `server/imported-skills.ts` | 653 |
 | `server/imported-skills.test.ts` | 327 |
-| `shared/skill-import.ts` | 56 |
+| `shared/skill-import.ts` | 56 (65 at `54a74441f`) |
 | `src/lib/skill-import.ts` | 34 |
 | `src/lib/skill-import.test.ts` | 30 |
 | `shared/import-name.ts` | 17 |
 | `shared/import-name.test.ts` | 36 |
-| `server/routes/bot-skills.ts` | 223 |
-| `server/routes/bot-skills.test.ts` | 465 |
+| `server/routes/bot-skills.ts` | 223 (252 at `54a74441f`) |
+| `server/routes/bot-skills.test.ts` | 465 (510 at `54a74441f`) |
 
 ### `g5-setup-import`
 
@@ -305,7 +382,7 @@ Each is marked partial.
 | `src/state/store.tsx` | 3,258 | 714-717, 1085-1114, 1720-1734, 2480-2539 | g7 |
 | `server/request-auth.ts` | 781 | 1-120, 319-781 | g8, g6 |
 | `docs/team-cloud.md` | 1,143 | 24-39, 84-89, 294-305, 343-348, 452-461, 565-589, 783-820, 1110-1128 | g1 |
-| `docs/headless-cli.md` | 569 | 1-20, 60-80, 108-128, 150-157, 245-252, 289-312, 352-465 | g8 |
+| `docs/headless-cli.md` | 569 (570 at `54a74441f`: add 1 to each line after 146) | 1-20, 60-80, 108-128, 150-157, 245-252, 289-312, 352-465 | g8 |
 | `src/locales/en.json` | (large) | the keys of these screens, listed in section 5 | g7 |
 | `server/store.ts` | (large) | 1416-1460 (`deleteBot`) | g2, lead |
 | `server/skills.ts` | (large) | 530-562 | g4 |
@@ -729,7 +806,9 @@ a 64 KB limit and a check of its magic bytes
    whole package (`shared/skill-files.ts:117-124`).
 5. The GitHub import of a skill follows other rules: it skips a bad file
    and goes on, and it keeps a binary file (test
-   `server/routes/bot-skills.test.ts:108-141`).
+   `server/routes/bot-skills.test.ts:108-141`). Since v0.1.190 the import
+   of a skill folder from this computer follows the same rules (test
+   `:144-187` at `54a74441f`) (changed in v0.1.190).
 6. The scrub of personal data does not touch side files
    (`shared/publish-scrub.ts:235`). The community submission drops them,
    but a download, the Team Cloud library and the person's own repository
@@ -745,10 +824,11 @@ enables them after reading" (`2026-08-31-00-control-plane-roadmap.md:51-53`).
 |---|---|---|---|---|---|
 | Team backup import | none in a backup | off (`server/team-backup.ts:258`) | none in a backup | grants dropped, `composio: false` (`:196-197`) | the default, Full |
 | Package and template import (trust "file") | off (`server/skills.ts:546`) | off (`server/package-import.ts:437`) | off, empty values (`:270-275`) | `composio: false`, no grants (`:336-348`) | the default, Full. The file's value is data only (`:332`) |
-| Skill template route, `enabled: true` | on at once (`server/routes/bot-skills.ts:44-47`) | | | | |
+| Skill template route, `enabled: true` | on at once (`server/routes/bot-skills.ts:44-47`; `:54-57` at `54a74441f`) | | | | |
 | CLI team file (`team apply`) | on unless the file says off (`server/headless/team-file.ts:229`) | none | none | none | set from the file, for all threads (`server/headless/team-apply.ts:74-79`) |
 | Skills from this computer (set-up import) | on for every bot when the scan finds nothing (`server/imported-skills.ts:351-354`) | | off, no bot field (`server/setup-import.ts:602-621`) | | |
-| GitHub import of a skill | off (`server/routes/bot-skills.ts:72-84`) | | | | |
+| GitHub import of a skill | off (`server/routes/bot-skills.ts:72-84`; `:103-113` at `54a74441f`) | | | | |
+| Skill folder from this computer (`?from=folder`, since v0.1.190) | off (`server/routes/bot-skills.ts:98` at `54a74441f`, through `server/skills.ts:546`) (changed in v0.1.190) | | | | |
 | Duplicate | from the New-bot template, not the source (bot-profile.md 3.11) | from the template | | from the template | from the template |
 
 - An imported bot gets the default level. Since commit `593fd1c5a` (first
@@ -756,7 +836,8 @@ enables them after reading" (`2026-08-31-00-control-plane-roadmap.md:51-53`).
   8) that default is Full access. Before, the import comment said "every
   imported bot starts on Ask" (g4 report, the diff of `593fd1c5a`).
 - Where a person turns an item on: a skill with `PATCH
-  /api/bots/:id/skills/:name` `{enabled}` (`server/routes/bot-skills.ts:92-112`).
+  /api/bots/:id/skills/:name` `{enabled}` (`server/routes/bot-skills.ts:92-112`;
+  `:121-141` at `54a74441f`).
   The settings of routines, MCP servers and connected apps are in other
   records ([`automations.md`](automations.md),
   [`custom-mcp-servers.md`](custom-mcp-servers.md),
@@ -856,7 +937,7 @@ corrects:
    for all threads (`:74-79`), `acknowledgeLocalAuto: true` for Auto on
    this computer (`:85-88`), and `acknowledgePeerScope: true` for a Chief
    (`:282`). The document says "the file saying so is the confirmation"
-   (`docs/headless-cli.md:386-389`).
+   (`docs/headless-cli.md:388-391`; `:389-392` at `54a74441f`).
 7. A skill from the file is on unless the file says off
    (`team-file.ts:229`). A changed skill is replaced with a DELETE, then a
    POST. A failure between the two leaves the skill deleted until the next
@@ -1019,7 +1100,7 @@ now. The lead checked items 4 and 5 with `git grep`.
 | `name`, `exportedAt` | text, time |
 | `warnings` | at most 4,000 texts |
 | `bots[]` | key, name, title, description, soul, section, colour, mascot fields, `chiefOfStaff`, `hidden`, playbooks, `connectorTools?`, `toolScope?`, `helperModel?` (only `false`), `memory?` (`file`, `topics`, `logs`), `activeTask`, `tasks[]` |
-| `tasks[]` | key, title, `createdAt`, `titleFromFirstMessage?`, `outside?`, `openedBy?`, `closedBy?`, `pinned?`, `turnTimeoutMinutes?`, `activeLeafId`, `messages[]` |
+| `tasks[]` | key, title, `createdAt`, `titleFromFirstMessage?`, `titleMode?` (since v0.1.190, `shared/team-backup.ts:50` at `54a74441f`), `outside?`, `openedBy?`, `closedBy?`, `pinned?`, `turnTimeoutMinutes?`, `activeLeafId`, `messages[]` |
 | `messages[]` | id, role (`bot` or `user`), text, `textCode?`, `textParams?`, `at`, `parentId`, `replyToId?`, `from?`, `peerPost?`, `serverCard?` |
 | `groups[]` | the task fields, `memberIds`, `dm`, `bulletin`, `defaultResponder` |
 | `routines[]` | name, prompt, target, `botId`, `groupId?`, `runOn`, schedule, `durationMinutes`, `timeoutMinutes?`, `checks?`, `access?`, `deliver?`. No on or off field |
