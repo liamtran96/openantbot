@@ -12,8 +12,10 @@ host adapter, a machine roster and `GET /api/machine`.
   version commit of v0.1.187, with no release yet). Each path below is
   relative to its clone. The section "Changes up to `fa1a92378` (after
   v0.1.187)" adds the commits up to `fa1a92378` (2026-11-30, upstream
-  `main`, not in a release yet). The lines of that section are at
-  `fa1a92378`.
+  `main`). The lines of that section are at `fa1a92378`. The section
+  "Changes up to `54a74441f` (v0.1.190)" adds the commits up to
+  `54a74441f` (2026-12-01, the tag v0.1.190). The lines of that section, and
+  each statement marked "(changed in v0.1.190)", are at `54a74441f`.
 - Rows of [`reference-features.md`](../reference-features.md):
   - 169: `serve` and the supervisor of its processes.
   - 170: the machine roster.
@@ -174,8 +176,11 @@ parts touch step 7:
 From `238f2c67e` (the tag v0.1.187) to `fa1a92378` (2026-11-30, upstream
 `main`), the commits of the table change this feature. This file was read
 at `238f2c67e`, so no commit before the tag is missing. Each line number in
-this section is at `fa1a92378`. No commit of the table is in a release yet:
-v0.1.188 has no tag. The table gives the net change
+this section is at `fa1a92378`. Each commit of the table is in the tag
+v0.1.190 (`git describe --contains`). v0.1.188 and v0.1.189 have version
+commits (`a81454074`, `65a5e2070`) but no tag in the clone or in the
+upstream project (changed in v0.1.190: this section first said that no
+commit of the table was in a release). The table gives the net change
 (`git diff 238f2c67e fa1a92378`). For each commit, the net diff of its files
 is the same as the commit, with one exception. The base text of `67fe88bcc`
 is older ("get a new one with openmausbot connect"). Its merge keeps the
@@ -183,12 +188,12 @@ text of `238f2c67e`, so only the plural changes.
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
-| The terminal pairing block checks the link against the rule of the phone app. The app refuses, for example, plain http to a Tailscale address in 100.64/10, a bare machine name, a `.home.arpa` name or a public name (`src/components/ServerPairingCard.test.ts:122-125`). For such a link the QR stays, because a phone camera opens it in the browser. The phone line says "scan with your camera to open it in the browser". Two new lines say "The MausBot app can't connect to <host>. It needs HTTPS, a home Wi-Fi address or a .ts.net name:" and name `<prefix> serve --lan` and `<prefix> serve --tailscale`. `pair`, `serve` and the phone step of the wizard print this block | `7479711c3`, test `750541796` | after v0.1.187 | `server/cli-pairing.ts:5`, `:52`, `:56`, `:59-62`; caller `server/cli.ts:350-361`; test `server/cli.test.ts:132-141` | 3.2 (step 15), 5 (point 1), 6 |
-| The rule of the phone app is a new function of the shared phone package, `phoneAppAcceptsLink`. It accepts each `https:` link. Over plain `http:` it accepts only `localhost`, `*.local`, `*.ts.net`, the IPv4 ranges 127/8, 10/8, 169.254/16, 172.16/12 and 192.168/16, `::1`, and the IPv6 ranges fe80::/10, fec0::/10 and fc00::/7. A link that does not parse is refused. The rule of the desktop app (`isPrivateHost`) stays wider. It also accepts 100.64/10, `*.home.arpa` and a bare machine name | `7479711c3` | after v0.1.187 | `packages/phone-protocol/src/pairing-code.ts:111-135`; `electron/server-address.mjs:32-44`; `apps/docs/content/docs/self-hosting/networking.mdx:26` | 3.2 (step 15), 5 |
-| The desktop app uses the same rule. Before, the dialog showed a phone QR for each link with no check. In the dialog "Pair a phone" and in Settings → Devices → Add a phone, a link that the phone app refuses gets no QR. The dialog shows the typed code and the text `phone.code.appRefusesAddress`: "The {app} app can't connect to {host}. It needs an HTTPS address, a home Wi-Fi address like 192.168.1.20, or a Tailscale name ending in .ts.net. Open this page at one of those, then make a new code." The subtitle and the same-Wi-Fi note are hidden then. A code for another computer does not change | `7479711c3`, test `750541796` | after v0.1.187 | `src/components/ServerPairingCard.tsx:76-85`, `:218-220`, `:232-234`, `:242`, `:256`; `src/components/devices/PairCodePanel.tsx:183`, `:193`, `:195`, `:197-201`; `src/locales/en.json:5175`; test `src/components/ServerPairingCard.test.ts:120-131` | 5 (point 6) |
-| `run --export DIR --wait none` is a usage error (exit 2): "--export needs --wait job or --wait turn", with the hint "run openmausbot help run". The check comes before the folder check and before any request. Before, `run` checked the folder, sent the message, exited 0 and exported nothing, although the help says that `--export` writes the job "once it ends" (`server/headless/main.ts:94`) | `4facb41d2`, test `f231f54fe` | after v0.1.187 | `server/headless/run.ts:3`, `:172-174`; `server/headless/args.ts:9`, `:36`; test `server/headless/run.test.ts:110-117` | 3.15 (steps 1.2 and 1.6), 6 |
-| The headless `doctor` says "expires in 1 day", not "1 days", when a saved session has one day left. The rest of the warning does not change: "sign in again with openmausbot login (a script: openmausbot token create)" | `67fe88bcc` | after v0.1.187 | `server/headless/commands.ts:44-47` | 3.20 (a new fact, point 9) |
-| `computers sleep BOT` for a bot with a VPS computer now stops a container that this server made, also when it fails the usable check: no image, an image that does not match, a network that is not private, mounts, or security that is not hardened. A container that this server did not make still gets 409. A container that does not run still gets 409 "The VPS container is not running". Before, the stop also called `assertUsableContainer`, so such a container could not be stopped. The same change applies to the idle stop of the server, and the commit also logs a failed idle stop and retries the start-up recovery of idle timers. Those parts are in no research file (see below) | `cc323f76d` | after v0.1.187 | `server/vps-computer.ts:764-772`, `:992-1004`; the route `server/index.ts:14892`, `:14919-14920`; the verb `server/headless/fleet.ts:71`, `:312-313`, `:348-352`; test `server/vps-computer.test.ts:1111` | none: this file does not describe `computers sleep`. A new fact for section 3 |
+| The terminal pairing block checks the link against the rule of the phone app. The app refuses, for example, plain http to a Tailscale address in 100.64/10, a bare machine name, a `.home.arpa` name or a public name (`src/components/ServerPairingCard.test.ts:122-125`). For such a link the QR stays, because a phone camera opens it in the browser. The phone line says "scan with your camera to open it in the browser". Two new lines say "The MausBot app can't connect to <host>. It needs HTTPS, a home Wi-Fi address or a .ts.net name:" and name `<prefix> serve --lan` and `<prefix> serve --tailscale`. `pair`, `serve` and the phone step of the wizard print this block | `7479711c3`, test `750541796` | v0.1.190 | `server/cli-pairing.ts:5`, `:52`, `:56`, `:59-62`; caller `server/cli.ts:350-361`; test `server/cli.test.ts:132-141` | 3.2 (step 15), 5 (point 1), 6 |
+| The rule of the phone app is a new function of the shared phone package, `phoneAppAcceptsLink`. It accepts each `https:` link. Over plain `http:` it accepts only `localhost`, `*.local`, `*.ts.net`, the IPv4 ranges 127/8, 10/8, 169.254/16, 172.16/12 and 192.168/16, `::1`, and the IPv6 ranges fe80::/10, fec0::/10 and fc00::/7. A link that does not parse is refused. The rule of the desktop app (`isPrivateHost`) stays wider. It also accepts 100.64/10, `*.home.arpa` and a bare machine name | `7479711c3` | v0.1.190 | `packages/phone-protocol/src/pairing-code.ts:111-135`; `electron/server-address.mjs:32-44`; `apps/docs/content/docs/self-hosting/networking.mdx:26` | 3.2 (step 15), 5 |
+| The desktop app uses the same rule. Before, the dialog showed a phone QR for each link with no check. In the dialog "Pair a phone" and in Settings → Devices → Add a phone, a link that the phone app refuses gets no QR. The dialog shows the typed code and the text `phone.code.appRefusesAddress`: "The {app} app can't connect to {host}. It needs an HTTPS address, a home Wi-Fi address like 192.168.1.20, or a Tailscale name ending in .ts.net. Open this page at one of those, then make a new code." The subtitle and the same-Wi-Fi note are hidden then. A code for another computer does not change | `7479711c3`, test `750541796` | v0.1.190 | `src/components/ServerPairingCard.tsx:76-85`, `:218-220`, `:232-234`, `:242`, `:256`; `src/components/devices/PairCodePanel.tsx:183`, `:193`, `:195`, `:197-201`; `src/locales/en.json:5175`; test `src/components/ServerPairingCard.test.ts:120-131` | 5 (point 6) |
+| `run --export DIR --wait none` is a usage error (exit 2): "--export needs --wait job or --wait turn", with the hint "run openmausbot help run". The check comes before the folder check and before any request. Before, `run` checked the folder, sent the message, exited 0 and exported nothing, although the help says that `--export` writes the job "once it ends" (`server/headless/main.ts:94`) | `4facb41d2`, test `f231f54fe` | v0.1.190 | `server/headless/run.ts:3`, `:172-174`; `server/headless/args.ts:9`, `:36`; test `server/headless/run.test.ts:110-117` | 3.15 (steps 1.2 and 1.6), 6 |
+| The headless `doctor` says "expires in 1 day", not "1 days", when a saved session has one day left. The rest of the warning does not change: "sign in again with openmausbot login (a script: openmausbot token create)" | `67fe88bcc` | v0.1.190 | `server/headless/commands.ts:44-47` | 3.20 (a new fact, point 9) |
+| `computers sleep BOT` for a bot with a VPS computer now stops a container that this server made, also when it fails the usable check: no image, an image that does not match, a network that is not private, mounts, or security that is not hardened. A container that this server did not make still gets 409. A container that does not run still gets 409 "The VPS container is not running". Before, the stop also called `assertUsableContainer`, so such a container could not be stopped. The same change applies to the idle stop of the server, and the commit also logs a failed idle stop and retries the start-up recovery of idle timers. Those parts are in no research file (see below) | `cc323f76d` | v0.1.190 | `server/vps-computer.ts:764-772`, `:992-1004`; the route `server/index.ts:14892`, `:14919-14920`; the verb `server/headless/fleet.ts:71`, `:312-313`, `:348-352`; test `server/vps-computer.test.ts:1111` | none: this file does not describe `computers sleep`. A new fact for section 3 |
 
 **Lines that moved.** The commits above move lines that older sections of
 this file cite at `238f2c67e`. The facts do not change.
@@ -239,6 +244,239 @@ the same addresses is not in the clone.
      (`server/host/vps-idle.ts:20-21`, `:113-147`). `recover()` and
      `cancelAll()` cancel a retry that waits (`:149-157`). Tests
      `server/host/vps-idle.test.ts:83-200`.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `238f2c67e`, and the section before adds the commits
+up to `fa1a92378`. This section covers the commits from `fa1a92378` to
+`54a74441f` (2026-12-01, the tag v0.1.190) that the main session gave to
+this file. It also gives two facts of commits between `238f2c67e` and
+`fa1a92378` that the section before did not have (items 6 and 7). Each line
+number in this section is at `54a74441f`. Each commit of the range is in
+the tag v0.1.190.
+
+**The owned commits of this file in the range:**
+
+- `79fe19001`: item 1. `5ff42b7bc`: item 2. `82e5a4ea3`: item 3.
+- `087b3a950`, `ac8d1760c`, `1b2125007` and `cd06102e6`: item 4. Their
+  reader also owned [`event-bus-fold.md`](event-bus-fold.md), which has the
+  server side of the bus.
+- `8cba0e195`: a test line only. It moves lines of
+  `src/components/ServerPairingCard.test.ts` (below).
+- These commits change no statement of this file:
+  - `3bd372ce5`: the companion (the sidecar that the phone app reaches)
+    reads `OMB_COMPANION_EXTRA_URL`, a list of HTTPS origins split by
+    commas or new lines. It shows each origin to a phone after the managed
+    hosted route, with priority 50 and up, and at most 8 addresses in all
+    (`companion/src/endpoints.ts:16`, `:52-59`, `:80-83`). A bad value stops
+    the companion at start (`companion/src/index.ts:97`). No research file
+    covers the companion.
+  - `f42402d85`: the companion lets a paired phone read
+    `GET /api/threads/<id>/goals` (`companion/src/routes.ts:186`).
+  - `921f92144`, `81d0d08df`: the companion cuts a long mDNS name at whole
+    code points, so an emoji at the 63-byte limit stays valid
+    (`companion/src/mdns.ts:330-354`).
+  - `aa2b6ab68`, `42f613ed9`: the connector records no body in its audit
+    when a pairing request body is over 64 KiB
+    (`connector/src/home-requests.ts:9-12`, `:77-93`). Before, it could
+    record a body with a gap.
+  - `6fc6ce586`: a "time ago" text of a paired device says "1 d ago", not
+    "24 h ago" (`src/lib/pairing-time.ts:13-15`).
+  - `d0f3174be`, `02df6d441`, `e5b5b101f`, `a74d3921b`, `cf47c6cb8`,
+    `cba579094`: changes inside `server/index.ts` that this file does not
+    describe. Three of them only fold lines, so that the file stays at its
+    size cap of 15,157 lines (`scripts/testing/file-size-ratchet.test.ts:19`).
+
+**The changes:**
+
+1. **`threads archive` and `threads unarchive`** (`79fe19001`).
+   1. Two new verbs: `threads archive BOT THREAD…` and `threads unarchive
+      BOT THREAD…` (`server/headless/args.ts:96-97`, `:174`,
+      `server/headless/main.ts:67`, `:74-75`, `:177`). The verb table now
+      has 46 keys (`server/headless/args.ts:79-155`).
+   2. For each id, the CLI sends one `PATCH
+      /api/bots/<bot>/tasks/<thread>` with `{archivedAt: Date.now()}` or
+      `{archivedAt: null}`, one after the other
+      (`server/headless/fleet.ts:312-316`). The JSON answer is `{ok,
+      action, bot, archived | unarchived: [ids]}` (`:317-321`).
+   3. An unknown id is exit 7, and no id is exit 2 (`:305-310`). A repeated
+      id is sent one time (`:306`).
+   4. There is no rollback. When a PATCH fails in the middle, the ids before
+      it stay archived (`:314-316`).
+   5. The two verbs take no `--dry-run` and no `--yes` (`args.ts:96-97`).
+      They do not call `confirmPlan`, so they skip its rule "name the
+      server it is for" (`fleet.ts:153-155`). So `threads archive` runs on a
+      server that only the port probe found, but `threads delete` does not.
+      The client refuses a probe-found server for a verb that changes
+      something only under `control-omb` (`server/headless/client.ts:95-97`,
+      `scripts/control-omb.ts:119`). The two verbs are in `MUTATING_VERBS`
+      (`args.ts:162`).
+   6. `threads list` now marks an archived thread: `archived: true` in the
+      JSON, and the state "archived" in the table (`fleet.ts:292`, `:295`).
+   7. The server takes `archivedAt: null` (unarchive), or a finite number
+      of 0 or more. Any other value is 400
+      (`server/routes/tasks.ts:347-350`).
+   8. Test: `server/headless/login.e2e.test.ts:132-142` (archive, unarchive,
+      exit 7 and exit 2).
+   9. No problem of `changelog.md` section 5. The verbs give the CLI the
+      Archive of the app (`docs/headless-cli.md:147`). The release of the
+      first Archive of a thread is not checked here.
+2. **The launchd plist finds `~/.local/bin`** (`5ff42b7bc`).
+   1. The `PATH` of the plist is now `<home>/.local/bin:/usr/local/bin:
+      /opt/homebrew/bin:/usr/bin:/bin` (`server/service-unit.ts:90-91`).
+      Section 4.4 changes.
+   2. The reason: the native installer of the Claude CLI puts `claude` in
+      `~/.local/bin`. Under the service the engines showed as unavailable
+      (commit message, upstream issue #4935).
+   3. The systemd unit still sets no `PATH`. Its `Environment=` lines are
+      only `HOME`, `OMB_DATA_DIR` and the optional `OMB_CLI_PREFIX`
+      (`server/service-unit.ts:48-50`).
+   4. The test now checks the full `PATH` (`server/service-unit.test.ts:47-48`).
+   5. The problem of `changelog.md` section 5: "Sign-in to an engine, and
+      engine CLIs that change". An engine CLI that moved to a new folder
+      made the engines unavailable under a service. The fix is for macOS
+      only.
+3. **The phone step says 10 minutes** (`82e5a4ea3`). The phone step of the
+   terminal setup said that the code "expires after five minutes". It now
+   says "10 minutes" (`server/cli-phone-setup.ts:130`). The code did not
+   change: a pairing code lives `PAIRING_CODE_TTL_MS`, 10 minutes, unless
+   the caller gives `ttlMs` (`server/sessions.ts:25`, `:385`). The text is
+   still typed by hand next to the constant. [`onboarding.md`](onboarding.md)
+   owns the wizard.
+4. **A direct browser gets live updates over a WebSocket** (`087b3a950`,
+   `ac8d1760c`, `1b2125007`, `cd06102e6`). A **direct browser** is a web
+   page that reaches the server over the network, not through the desktop
+   app or the phone relay.
+   1. One function serves both transports on `/api/events`
+      (`server/routes/event-feed.ts:12-13`). The server writes to one
+      interface, `EventWriter {send(kind, json, id?), close()}` (`:7-10`).
+   2. A request with no upgrade gets SSE, as before (`:17-29`). The CLI verb
+      `events` sends a plain GET with `accept: text/event-stream`
+      (`server/headless/events.ts:93`). So the CLI stays on SSE. Section
+      3.17 does not change.
+   3. The server refuses the socket with 403 unless the caller has a
+      session from a cookie, the request has an `Origin` header of the same
+      origin, and the session is live (`event-feed.ts:31-33`). The check of
+      the header is needed: `isSameOrigin` says yes when there is no
+      `Origin` (`server/request-auth.ts:236`). A loopback caller that the
+      server trusts as the owner never gets a socket.
+   4. The socket only receives. A message from the browser closes it
+      (`event-feed.ts:61`), and a message has at most 128 bytes (`:14`).
+      Commands stay on HTTP.
+   5. Each send closes the socket when it is not open, when more than
+      4 MiB wait in its buffer, or when the session has expired
+      (`:47-51`). A `screen` frame is dropped while anything waits in the
+      buffer. A frame goes as `{"id":"STREAM:SEQ","frame":{...}}`, or with
+      no `id` for a frame outside the sequence (`:52`).
+   6. All streams share one heartbeat timer for each interval
+      (`server/sse-fanout.ts:59-86`). The interval is 15 s, or
+      `OMB_SSE_HEARTBEAT_MS` (`server/index.ts:4650-4654`). At each beat,
+      a session that is no longer live closes its socket and its SSE stream
+      (`event-feed.ts:55-58`, `sse-fanout.ts:109-110`). A tick that throws
+      is dropped by an empty `catch {}` (`sse-fanout.ts:66-68`).
+   7. A revoked session closes each of its streams at once, on both
+      transports (`closeSessionStreams`, `server/index.ts:4617-4630`). An
+      expired session is different. The socket checks the expiry at each
+      send (`event-feed.ts:48`). An SSE stream finds it only at the next
+      beat, through `sessions.isLive` (`server/sessions.ts:706-708`). So an
+      expired SSE stream can get frames for up to 15 s.
+   8. A replay after a reconnect now goes through `client.send`, the same
+      path as a live frame. So it gets the 4 MiB check, and it stops at a
+      closed stream (`server/index.ts:14417-14423`). The `hello` frame has
+      no id (`:14416`).
+   9. The browser side: a direct browser tries the socket first. The
+      desktop window, a link through the phone relay, and a page on
+      `localhost`, `127.0.0.1` or `[::1]` never try it
+      (`src/lib/websocket-events.ts:4-8`). The socket counts as open only
+      after a valid `hello`, within 3 s while the page is visible and
+      online (`src/lib/live-events.ts:253`). A page falls back to SSE for
+      the rest of its life after one miss when no socket worked there
+      before, else after three misses in a row (`:239-251`).
+   10. The verification page `docs/verification/websocket-browser.md` (20
+      lines) says the same (`:3-14`). Its check is
+      `OMB_CDP_CHROME=/usr/bin/chromium node scripts/verify-websocket-feed.ts`.
+      It covers the authorization, the heartbeat and the revocation
+      (`:16-20`).
+   11. **A document and a comment disagree with the code.**
+       `docs/verification/websocket-browser.md:9-12` and the comment at
+       `src/lib/live-events.ts:236-238` give "one on this computer that is
+       not paired" as a browser that tries the socket and misses. Since
+       `ac8d1760c`, a page on a loopback host never tries it. A page of this
+       computer that uses a LAN address still tries, misses one time and
+       uses SSE (inference from `:247`, not run).
+   12. Inside this range the feature changed three times. `087b3a950` added
+       the socket with SSE as the fallback. `0b5948099`, on the same day,
+       made it the only transport and showed the pairing page to a loopback
+       browser. The merge `7a6d13c2b` brought the fallback back with the
+       rule of point 9, and `ac8d1760c` left out the loopback pages. The net
+       diff has none of the lines of `0b5948099`.
+   13. Tests: `server/routes/event-feed.test.ts:11` (a stalled socket is cut,
+       and a healthy SSE stream keeps its frames) and `:52` (the shared
+       heartbeat, `1b2125007`). `cd06102e6` makes the fallback test step the
+       fake clock to each reconnect (`src/lib/live-events.test.ts:671`).
+   14. The problems of `changelog.md` section 5: "A feature added, then
+       removed or reversed" (point 12), "One slow or stuck part blocks all
+       the others" (a stalled socket is cut, and a replay is bounded), and
+       "Tests that fail by chance" (`cd06102e6`).
+5. **The list of private files has 13 names** (`2576853d6`). The doctor
+   checks the mode of these files (`server/doctor/checks/secret-modes.ts:10-18`).
+   `2576853d6` adds `boat-sign-in.json` (`:17`). Section 3.20 changes. It
+   still has no `messages.db-wal` and no `messages.db-shm`, and Windows is
+   not checked (`:28`).
+6. **Four more private files, before this range** (`9439adb87`, between
+   `238f2c67e` and `fa1a92378`). That commit added the three files of the
+   Vault (`logins-key`, `logins.json.enc`, `member-secrets.json.enc`) and
+   `mcp-oauth.json` (`secret-modes.ts:13`, `:15`). The section before did
+   not have it. So the list had 12 names at `fa1a92378`.
+7. **The Tailscale share uses the LAN listener** (`83e3a7848`, between
+   `238f2c67e` and `fa1a92378`). The rule of `OMB_LAN` did not change: the
+   server listens on `0.0.0.0` and closes a connection unless both ends are
+   private, else on `127.0.0.1` (`server/lan-address.ts:53-59`). But the
+   Tailscale share now gets the address of the main listener
+   (`server/index.ts:774`). When that listener is on `0.0.0.0` with the same
+   port, each tailnet IPv4 address of a local interface is "covered". The
+   share opens no listener of its own for it, and closes one that it had
+   (`server/tailnet-listener.ts:150-160`). So with LAN mode on, tailnet IPv4
+   traffic goes through the LAN listener and its check of private ends.
+   Section 4.2 changes.
+
+**Lines that moved.** The older sections cite these lines. A fact changes
+only where an item above or a mark "(changed in v0.1.190)" says so.
+
+- The sections at `238f2c67e`, now at `54a74441f`. Each line was checked by
+  its text:
+  - `server/index.ts` (15,210 lines, now 15,157): `:669` is `:670`.
+    `:758-769` is `:759-770`. `:7603` is `:7589`. `:7721` is `:7708`.
+    `:8173-8175` is `:8156-8158`. `:8739` is `:8723`. `:9355` is `:9338`.
+    `:11905` and `:11908` are `:11884` and `:11887`. `:15075` is `:15022`.
+    `:15196` is `:15143`. `:15209` is `:15156`. `:15210` is `:15157`.
+    `:4660-4680` (the stream id) is `:4647-4649`. The handler of
+    `/api/events` is `:14402-14425`.
+  - `server/request-auth.ts`: `:649-650` is `:653-654`. `:755-756` is
+    `:759-760`. `:88-119` does not move.
+  - `server/headless/args.ts` (274 lines, now 276): `:79-153` is `:79-155`.
+    `:227-236` is `:229-238`. `:266-274` is `:268-276`.
+  - `server/headless/main.ts` (242 lines, now 245): `:203` is `:206`.
+    `:222-229` is `:225-232`.
+  - `server/headless/fleet.ts` (358 lines, now 370): `:313-316` is
+    `:325-328`.
+  - `server/headless/login.e2e.test.ts` (172 lines, now 181): `:161` is
+    `:170`.
+  - `docs/headless-cli.md` (569 lines, now 570): `:230` is `:231`.
+  - `server/routes/bot-patch.ts`: `:589-590` is `:617-618`.
+  - `server/routes/bot-skills.ts`: `:33` is `:43`.
+  - `server/service-unit.test.ts`: 148 lines, now 150.
+  - `server/engine-records.ts`: 283 lines, now 284. `:1-10` does not move.
+  - `scripts/bundle-server.mjs`: 183 lines, now 217.
+- The section "Changes up to `fa1a92378`" (lines at `fa1a92378`):
+  - `server/headless/main.ts:94` is `:97`.
+  - `server/headless/fleet.ts:312-313` is `:324-325`. `:348-352` is
+    `:360-364`. `:71` does not move.
+  - `server/index.ts:14892` is `:14849`. `:14919-14920` is
+    `:14876-14877`.
+  - `src/components/ServerPairingCard.test.ts:120-131` is `:121-132`.
+    `:122-125` is `:123-126`.
+  - `src/locales/en.json:5175` is `:5212`.
 
 ## 2. Files read completely
 
@@ -378,6 +616,32 @@ a test that a Chief that sets itself up stays the Chief. It is about the
 `/setup` turn, not about a server with no desktop. `0163e1782` is the
 `windowsHide` change above. `server/openmausbot.ts` (10 lines) was read
 in full by the lead.
+
+### The update to `54a74441f` (v0.1.190)
+
+Three readers read the whole diff of each owned commit. The lead checked
+the cited lines at `54a74441f`. Read completely at `54a74441f`:
+`server/routes/event-feed.ts` (65), `server/routes/event-feed.test.ts`
+(108), `server/sse-fanout.ts` (120), `src/lib/websocket-events.ts` (40),
+`docs/verification/websocket-browser.md` (20),
+`scripts/verify-websocket-feed.ts` (70), `src/lib/pairing-time.ts` (17).
+Read in ranges at `54a74441f`:
+
+- `server/headless/args.ts` 79-178, 225-276; `server/headless/main.ts`
+  60-78, 94-101, 170-180, 200-233; `server/headless/fleet.ts` 147-157,
+  283-330, 360-364; `server/headless/client.ts` 76-100;
+  `server/headless/login.e2e.test.ts` 132-143, 170.
+- `server/service-unit.ts` 1-5, 44-107, 118-138;
+  `server/service-unit.test.ts` 44-49; `server/sessions.ts` 25, 383-386;
+  `server/cli-phone-setup.ts` 128-131;
+  `server/doctor/checks/secret-modes.ts` 1-40.
+- `server/index.ts` (15,157) 669-670, 759-770, 774, 4646-4656,
+  14400-14426, 15022, 15143-15157, and the anchors of "Lines that moved";
+  `src/lib/live-events.ts` 236-253, 354-470; `server/request-auth.ts`
+  232-240, 653-654, 759-760; `server/routes/tasks.ts` 273-279, 346-351;
+  `server/lan-address.ts` 1-66; `server/tailnet-listener.ts` 74-232.
+- `companion/src/endpoints.ts` 16-106, `companion/src/mdns.ts` 326-354,
+  `companion/src/routes.ts` 183-190, `connector/src/home-requests.ts` 1-93.
 
 ## 3. How it works
 
@@ -865,8 +1129,12 @@ supervisor that is a separate program.
 
 ### 3.13 The CLI client: which server, and which credential
 
-1. **The verbs.** `server/headless/args.ts:79-153` has a table of 41 verb
-   keys with their arguments and flags. Each verb also takes `--url`,
+1. **The verbs.** `server/headless/args.ts:79-153` has a table of 44 verb
+   keys with their arguments and flags. This file first said 41: a count of
+   the table at `238f2c67e` gives 44. At `54a74441f` the table has 46 keys,
+   with `threads archive` and `threads unarchive`
+   (`server/headless/args.ts:79-155`, changed in v0.1.190). Each verb also
+   takes `--url`,
    `--port`, `--token-file`, `--json`, `--quiet` and `--help`
    (`server/headless/args.ts:38-45`). There is no `--token` flag on
    purpose, because other programs can read a command line
@@ -1014,6 +1282,13 @@ section adds the client side and the limits.
    `--force` writes through a link. Output to `-`, `/dev/stdout` or a
    terminal is refused (`:27-39`). It does not save the server in
    `servers.json`.
+8. **The life of a pairing code** (a new fact, read at `54a74441f`). A
+   pairing code lives 10 minutes, unless the caller gives `ttlMs`
+   (`PAIRING_CODE_TTL_MS`, `server/sessions.ts:25`, `:385`). The phone step
+   of the terminal setup now says "10 minutes"
+   (`server/cli-phone-setup.ts:130`, changed in v0.1.190). It said "five
+   minutes" before. The 10 minutes of the sign-in card (point 3) is a
+   separate limit in `server/routes/cli-login.ts`.
 
 ### 3.15 `run` and `wait`
 
@@ -1100,7 +1375,9 @@ section adds the client side and the limits.
    /api/events?screens=off|on&since=CURSOR` (`server/headless/events.ts:89-122`).
    A cursor is `STREAMID:SEQ`. The stream id changes at each restart of the
    server (`server/index.ts:4660-4680`). event-bus-fold.md has the server
-   side.
+   side. The CLI sends no upgrade, so it stays on SSE. A direct browser now
+   uses a WebSocket on the same path (section "Changes up to `54a74441f`",
+   item 4; changed in v0.1.190).
 2. `--kind` and `--thread` filter the frames. `--job` adds the threads of
    the nodes of the job. `--until-settled` reads the job again 300 ms after
    each frame or ping, and ends when the job ends.
@@ -1222,9 +1499,13 @@ doctors. Additions:
    repairs (`server/doctor/run.ts:102`).
 5. The data checks have no time limit and run one after the other
    (`server/doctor/run.ts:83`).
-6. The list of private files has 12 entries: the 8 older ones, the three files of the Vault (`logins-key`, `logins.json.enc`, `member-secrets.json.enc`) and `mcp-oauth.json` (`server/doctor/checks/secret-modes.ts:10-16` at `fa1a92378`, commit `9439adb87`) (changed after v0.1.187).
-   It does not have `messages.db-wal`, `messages.db-shm` or the dated
-   copies `config.json.bak.*`. On Windows it checks nothing (`:22`).
+6. The list of private files has 8 entries (`server/doctor/checks/secret-modes.ts:10-12`).
+   At `54a74441f` it has 13 entries (`:10-18`): `9439adb87` added the three
+   files of the Vault and `mcp-oauth.json` before `fa1a92378`, and
+   `2576853d6` added `boat-sign-in.json` (changed after v0.1.187 and in
+   v0.1.190). It does not have `messages.db-wal`, `messages.db-shm` or the
+   dated copies `config.json.bak.*`. On Windows it checks nothing (`:22`,
+   `:28` at `54a74441f`).
 7. The manifest of a backup is written with a plain `writeFileSync`, not
    atomic (`server/doctor/backup.ts:112`).
 8. `doctor --host` checks Linux only. On Windows and macOS it always fails
@@ -1324,7 +1605,7 @@ two meanings each:**
 | `OMB_PORT` | CLI, server, client | the port. Default 8799 |
 | `OMB_WEBHOOK_PORT` | server | the webhook port. `serve` sets the port plus 1 |
 | `OMB_PUBLIC_URL` | `serve` | the public address. `--local` ignores it |
-| `OMB_LAN` | server | listen on private addresses too |
+| `OMB_LAN` | server | listen on private addresses too. With Tailscale sharing on, this listener also serves the tailnet IPv4 addresses (`server/tailnet-listener.ts:150-160` at `54a74441f`, since `83e3a7848`, changed after v0.1.187) |
 | `OMB_SERVE_READY_TIMEOUT_MS` | `serve` | the ready wait. 60 s by default, 5 s to 1 hour |
 | `OMB_LOOPBACK_TRUST` | server | `owner` or `service`. The service file does not set it |
 | `OMB_CLI_OWNER_STDIN` | server | a flag: read the owner token from standard input |
@@ -1391,7 +1672,10 @@ WantedBy=multi-user.target
 The launchd plist (`server/service-unit.ts:70-107`): `Label`
 `com.openmausbot.serve`, `ProgramArguments` (the same command),
 `EnvironmentVariables` (`HOME`, `OMB_DATA_DIR`, optional `OMB_CLI_PREFIX`,
-and a fixed `PATH` of `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`),
+and a fixed `PATH` of `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`. At
+`54a74441f` the `PATH` starts with `<home>/.local/bin`
+(`server/service-unit.ts:90-91`, changed in v0.1.190). The systemd unit
+sets no `PATH`),
 `WorkingDirectory`, `RunAtLoad` true, `KeepAlive` true, and
 `StandardOutPath` and `StandardErrorPath` both `<data>/logs/service.log`.
 Each value is XML-escaped.
@@ -1505,11 +1789,11 @@ sees is text in the terminal, and the existing pages of the web app.
 | `server/graceful-shutdown.test.ts` | the jobs run, the 8 s limit, a second call does nothing | the real job list of `server/index.ts` |
 | `server/cli-lifecycle.test.ts` | the guided log file is opened before any change outside, a cancel gives 130, the "already running" paths | a stop that takes more than 10 s |
 | `server/cli.test.ts` | the parser, the refusals of flag pairs, the ready limit from the environment (`:703-704`), the onboarding paths | Windows |
-| `server/service-unit.test.ts` | the command, `Restart=always`, the capability lines only with `--domain`, a space in `ExecStart`, the plist label and log path, the XML escape, Windows has no plan | `RestartSec`, `KillMode`, `TimeoutStopSec`, the plist `PATH`, a space or a new line in other values, that systemd or launchd accepts the file |
+| `server/service-unit.test.ts` | the command, `Restart=always`, the capability lines only with `--domain`, a space in `ExecStart`, the plist label and log path, the XML escape, Windows has no plan. At `54a74441f` also the full plist `PATH` (`:47-48`, changed in v0.1.190) | `RestartSec`, `KillMode`, `TimeoutStopSec`, a space or a new line in other values, that systemd or launchd accepts the file |
 | `server/service-cli.test.ts` | the arguments for `serve`, the npx copy (a failed copy writes nothing), Windows exits 1 | install two times, the file modes, uninstall on macOS, that nothing runs |
 | `server/cli-service-trust.e2e.test.ts` | `serve` with `OMB_LOOPBACK_TRUST=service`: no pairing code, the loopback pairing route is 403, `pair` and `sessions` exit 1. Skipped on Windows (`:37`) | that a service file gives service trust. It does not: the file sets no trust |
 | `server/headless/saved-servers.test.ts` | the config folder for each system, the token in a fake Keychain and never in a command line, mode 0600, the exact-address rule refuses a look-alike host | the environment id check, the Keychain fallback, two writers, Windows |
-| `server/headless/login.e2e.test.ts` | the card flow with the same code in both places, the token never on stdout, the bot shell refuses, the direct path on a `serve` server with no card, chat scope refuses `stop --all` | a denial, the 10 minute limit, the browser path, a wrong verifier |
+| `server/headless/login.e2e.test.ts` | the card flow with the same code in both places, the token never on stdout, the bot shell refuses, the direct path on a `serve` server with no card, chat scope refuses `stop --all`. At `54a74441f` also `threads archive` and `unarchive`, with exit 7 for an unknown id and exit 2 for no id (`:132-142`, changed in v0.1.190) | a denial, the 10 minute limit, the browser path, a wrong verifier |
 | `server/headless/run.test.ts`, `run-export.test.ts` | the wait states, the exit codes, the reconnect on a passing error, the tree stop, export after a run | SIGTERM |
 | `server/headless/events-reconnect.test.ts` | a dropped stream connects again with the cursor | a limit on the tries (there is none) |
 | `server/headless/export.test.ts` | the layout, the byte limit while streaming, `safeName` against `../../etc/passwd`, `--force` removes only what the manifest names | a hostile server id in a folder name |
@@ -1584,6 +1868,8 @@ CLI skip `win32`. No test starts `serve` on Windows.
 | The updater loops, sticks or breaks the window | No, for the server | The update button has a gap of 5 minutes, a 2 hour cap and one queue (`server/server-update.ts:23-29`, `:192`). The service manager restarts with no end, but that is a restart loop, not an update loop (section 3.10) |
 | A secret or an access right in the wrong place | Yes | A service runs with owner trust (`server/request-auth.ts:119`). The environment id check of the client fails open (`server/headless/client.ts:116-117`). The draft unit is 0644 in the data folder, which a bot can write. A person copies it to `/etc` as root (`server/service-cli.ts:90-92`, inference). Any bot can write the update request (`server/server-update.ts:5-9`). `team apply` sends `acknowledgeLocalAuto` and turns skills on (section 3.19). The child of `serve` gets the whole environment (`server/cli.ts:710`). Export folder names use raw server ids (`server/headless/export.ts:210`, `:247`) |
 | The same work done two times | Yes | `run` and `send` make a new random send id at each call (`server/headless/context.ts:134`). So a CI step that runs again sends again. `run` also opens a new conversation each time (`server/headless/run.ts:173`) |
+| Sign-in to an engine, and engine CLIs that change | Yes (changed in v0.1.190) | The launchd plist had no `~/.local/bin`, so a `claude` from the native installer was not found under the service (upstream issue #4935). `5ff42b7bc` adds it (`server/service-unit.ts:90-91`). The systemd unit still sets no `PATH` (`:48-50`) |
+| A feature added, then removed or reversed | Yes (changed in v0.1.190) | The WebSocket feed for a direct browser changed three times in one range: a fallback to SSE, then the socket only, then the fallback again, then no socket for a loopback page (section "Changes up to `54a74441f`", item 4) |
 
 ### 8.2 Should we add this feature to the plan?
 
@@ -1875,7 +2161,9 @@ Facts from outside the code (the behaviour of a system or a tool):
 5. That an ambient capability of the unit passes to each bot process
    (section 3.10, step 5).
 6. The default `PATH` of a systemd service, and so if the server finds the
-   engine CLIs of the user under a service.
+   engine CLIs of the user under a service. Since v0.1.190 the launchd
+   plist names `~/.local/bin`, and the systemd unit still sets no `PATH`
+   (`server/service-unit.ts:48-50`, `:90-91`).
 7. How Node's `kill("SIGTERM")` acts on Windows in this code, and if the
    stop jobs of the server run when `serve` stops it on Windows.
 8. That the child of `serve` stays on the port after `serve` gets SIGKILL
@@ -1945,3 +2233,22 @@ From the update to `fa1a92378`:
     (`packages/phone-protocol/src/pairing-code.ts:126`).
 31. The desktop pair dialogs were read only in the lines that
     `7479711c3` changes, not completely. No test of the reference was run.
+
+From the update to `54a74441f`:
+
+32. Whether an archive of a busy thread changes its running turn. The PATCH
+    handler (`server/routes/tasks.ts:273-400`) was read only in the lines
+    of `archivedAt`, and the CLI does not check `busy` before the PATCH.
+33. That a page of this computer at a LAN address tries the socket one time
+    and then uses SSE. This comes from `src/lib/live-events.ts:247`, not
+    from a run.
+34. Whether the "covered" tailnet path (the LAN listener serves the tailnet
+    addresses) still applies the Host list of the share. Only the check at
+    the socket was read (`server/tailnet-listener.ts:150-160`).
+35. Which merge removed `scripts/verify-websocket-browser.ts`, which
+    `087b3a950` added. It is not in `54a74441f`.
+36. The lines of `server/index.ts` that the older sections cite and that
+    are not in "Lines that moved" were not mapped to `54a74441f`. The
+    ranges of the table "Files read in ranges" are at `238f2c67e`.
+37. How the phone app treats an extra origin of `OMB_COMPANION_EXTRA_URL`.
+    Its code is not in the clone.

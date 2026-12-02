@@ -7,9 +7,13 @@ the data folder). It is for steps 6 and 8 of
 and the SQLite store with the event log of a thread.
 
 The reference project is the local clone next to this repository, at commit
-`ed8cb7278`. All paths in this file are relative to its root, unless a path
-starts with `crates/` or `docs/`, which are ours. Nobody opened its
-`enterprise/` directory.
+`ed8cb7278`. The section "Changes up to `54a74441f` (v0.1.190)" reads the
+commits from `fa1a92378` to `54a74441f` (the tag v0.1.190), with lines at
+`54a74441f`. A line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
+"(lines at `54a74441f`)" or "(at `54a74441f`)" was corrected by that
+update. All paths in this file are
+relative to its root, unless a path starts with `crates/` or `docs/`, which
+are ours. Nobody opened its `enterprise/` directory.
 
 What this file adds to the earlier research:
 
@@ -88,6 +92,131 @@ Terms used in this file:
   give one write (`server/save-batch.ts:44-56`).
 - **Cut turn:** a turn that was running when the server stopped. At the next
   start, the runtime decides to run it again, to wait, or to fail it.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read before at `ed8cb7278`. The commits from `ed8cb7278` to
+`fa1a92378` are not read yet for this file. They belong to the catch-up
+batch. This section reads the net diff from `fa1a92378` to `54a74441f`, the
+tag v0.1.190 (2026-12-01). The clone has no tag v0.1.188 or v0.1.189, so
+each commit of the range is in v0.1.190. Lines are at `54a74441f`. One fact
+also names `9439adb87`, which is before `fa1a92378`: batch 16 left the list
+of private files as a correction for this file.
+
+1. **The data format did not change.** The released record is
+   `{ "version": "0.1.190", "writes": 2, "reads": 2 }`
+   (`server/data-format-released.json:1-5`). `DATA_FORMAT` is still
+   `{ writes: 2, reads: 2 }` (`server/data-format.ts:13`), with no diff in
+   the range. The three release commits `a81454074`, `65a5e2070` and
+   `5cc232f68` change only the version text.
+2. **Two new optional fields take no new format.** Rule 1 of section 3.4
+   allows this:
+   - A task can have `titleMode: "automatic" | "manual"` (`0897f8978`,
+     `server/store.ts:115`, set at `:988`, `:2012`, `:2054`, read at
+     `:1000`, `:2201`).
+   - A queued follow-up keeps `first` and `aheadOfOthers` in its payload
+     JSON in `chat_followups` (`c639a6fa2`, `server/steer-queue.ts:62`,
+     `:155-160`). The schema of the table (section 4.3) does not change.
+3. **New pragmas on each database** (`b9bc3f6b4`, 2026-11-30). Each of
+   `messages.db`, `runtime.db` and `bursts.db` now sets these pragmas:
+   - `busy_timeout = 5000`;
+   - `journal_size_limit = 67108864` (64 MiB);
+   - `temp_store = MEMORY`.
+
+   The lines are `server/message-db.ts:51`, `server/runtime/store.ts:236-240`
+   and `server/burst/store.ts:79-85`. `bursts.db` also gets
+   `synchronous = NORMAL` for the first time (`:82`). `runtime.db` and
+   `bursts.db` set them only for a file, not for `:memory:`
+   (`server/runtime/store.ts:235`, `server/burst/store.ts:79`).
+   - A second writer now waits up to 5 s before `SQLITE_BUSY`. Before, it
+     failed at once. This touches the problem "One slow or stuck part
+     blocks all the others".
+   - After a checkpoint, SQLite cuts the WAL file to 64 MiB. The doctor
+     check folds a WAL over 64 MiB too (`server/doctor/checks/messages-db.ts:17`,
+     `:75`), so both use the same number.
+   - The three stores write the pragmas in three forms: one `exec` with
+     five pragmas, five `exec` calls, and five `exec` calls behind a
+     `:memory:` check.
+4. **`server/message-db.ts` stays under 1,000 lines.** `5f976c5bf` puts the
+   five pragma lines of `b9bc3f6b4` into one line (`server/message-db.ts:51`).
+   The file is 991 lines. The release commit `a81454074` lowers ten line
+   caps of the ratchet test. `message-db.ts` is not in its list, so the
+   general cap of 1,000 lines applies to it
+   (`scripts/testing/file-size-ratchet.test.ts:15-16`).
+5. **The list of private files has 13 names**
+   (`server/doctor/checks/secret-modes.ts:10-18`). The doctor sets mode 0600
+   on them (section 3.5):
+   - eight names at `ed8cb7278` (`:11`);
+   - `logins-key`, `logins.json.enc`, `member-secrets.json.enc` and
+     `mcp-oauth.json`, from `9439adb87` (2026-11-28, after v0.1.187)
+     (`:13`, `:15`);
+   - `boat-sign-in.json`, from `2576853d6` (v0.1.190) (`:17`).
+
+   The list still names `messages.db` but not its `-wal` and `-shm` files.
+   This is the problem "A secret or an access right in the wrong place": a
+   new secret file needs a line in a list by hand.
+6. **The order of a queued message comes back after a restart** (`c639a6fa2`,
+   `ee822b57e`). This fixes one case of "State lost at a restart or a
+   crash":
+   - The live queue and the restore use one function to place a message
+     (`server/steer-queue.ts:67-71`, called at `:82` and `:161`).
+   - A row from an older build has no `queuedAt`. It now gets `0`, not
+     `Date.now()` at each start (`:90`). So it stays before each newer row.
+7. **A table that came and went.** Four commits of 2026-11-27 (`c9625dbd8`,
+   `da551afba`, `7073221ea`, `e89e75c83`) added a table `assignment_results`
+   to `runtime.db` and masked secrets in each teammate result. `5e834000d`
+   (2026-11-30) reverted all four: "Revert #7853 from the train: its own
+   tool-budget and coordination tests fail in CI". The net diff of
+   `server/runtime/store.ts` has only the three pragma lines, and the
+   schema of section 4.4 holds. This is the problem "A feature added, then
+   removed or reversed". After the revert, the runtime still keeps a
+   teammate result cut to 12,000 characters with no masking
+   (`server/runtime/runtime.ts:55`, `:585`, `:618`). Only an answer to a
+   question that is longer than 12,000 characters is masked (`:688-689`).
+   Not verified: whether a caller masks the text before the runtime gets
+   it. A search of `server/runtime-coordinator.ts` and
+   `server/coordinator.ts` finds no call of `redactSecretsInText`. The file
+   `assignment-runtime.md` owns this finding.
+8. **Lines that moved in the files of this research.** Sections 3 to 8 cite
+   `server/store.ts`, `server/config.ts`, `server/runtime/runtime.ts` and
+   `server/index.ts` at `ed8cb7278`. Those files changed in the catch-up
+   commits and in this range. Their text was not re-pointed line by line.
+   These anchors are at `54a74441f`, found by their text:
+
+   | Code | At `ed8cb7278` | At `54a74441f` |
+   |---|---|---|
+   | `Store` constructor, the load of `bots.json` and `groups.json` | `server/store.ts:280`, `:299`, `:304` | `:273`, `:292`, `:297` |
+   | `recoverThreadGrantsOnce` | `server/store.ts:427` | `:420` |
+   | `needsSeed`, `seedIfEmpty` | `server/store.ts:2249`, `:2252` | `:2244`, `:2247` |
+   | `ensureDirs`, `loadConfig` and its warning | `server/config.ts:684`, `:698`, `:708` | `:648`, `:662`, `:672` |
+   | The refused save, the dated copy | `server/config.ts:885`, `:989` | `:848`, `:953` |
+   | `instanceConfigs` | `server/config.ts:1135` | `:1099` |
+   | `Runtime.open()`, the restart rule | `server/runtime/runtime.ts:109-158` | `:112-162`, with the same branches |
+   | The check, the lease, the stamp at start | `server/index.ts:654`, `:656`, `:666` | `:658`, `:660`, `:670` |
+   | `const cfg = loadConfig()`, `new Store(` | `server/index.ts:771`, `:2731` | `:775`, `:2735` |
+   | The seed at start, the coordinator | `server/index.ts:2808`, `:3844` | `:2814`, `:3850-3851` |
+   | `batchSaves`, `replaceInstances: true` | `server/index.ts:7423`, `:11799` | `:7399`, `:11747` |
+   | `closeMessageDb` at exit | `server/index.ts:15259` | `:15140` |
+
+   The behaviour of each anchor is the same as in sections 3.1 to 3.11. A
+   corrupt `bots.json` still loads as no bots (`server/store.ts:291-295`),
+   and the seed still writes over it.
+
+**Commits of the range that this file owns.** The reader of the store and
+the backup read them completely.
+
+| Commit | What it changes | Effect on this file |
+|---|---|---|
+| `a81454074`, `65a5e2070`, `5cc232f68` | The version 0.1.188, 0.1.189, 0.1.190, and the release record. `a81454074` lowers ten caps of the ratchet test | Point 1, and section 4.1 |
+| `5f976c5bf` | The five pragmas of `messages.db` on one line | Points 3 and 4, sections 3.8, 4.5, 8 |
+| `c639a6fa2`, `ee822b57e` | The place of a queued message after a restart | Points 2 and 6. No older line changes |
+| `a25d0b49b` | The serial queue of the cache sweep no longer gives an unhandled rejection (`server/cache-sweep/sweeper.ts:296-301`) | None. This file does not cover the cache sweep |
+
+Commits of other owners that change this file: `b9bc3f6b4` (point 3),
+`2576853d6` (point 5), `0897f8978` (point 2), and the revert `5e834000d`
+with its four commits (point 7). `72a7b7e41` adds two lines to
+`server/testing/setup.ts` (now 48 lines). Section 2.2 read lines 1-45 of
+it, and no fact of this file changes.
 
 ## 2. Files read completely
 
@@ -364,7 +493,7 @@ The checks that repair stored data:
 | Temporary files | Moves `.tmp` files of dead processes into the backup | `server/doctor/checks/temp-files.ts:15-26` |
 | Engine runs | Moves run folders with no server and no process into the backup | `server/doctor/checks/engine-runs.ts:35-59` |
 | `messages.db` | Runs `PRAGMA quick_check(20)` (only up to 256 MiB at start). Folds a WAL over 64 MiB into the database after a copy. Never rewrites a damaged database | `server/doctor/checks/messages-db.ts:15-17`, `:61-96` |
-| Private files | Sets mode 0600 on eight files | see `file-modes-atomic-writes-redaction.md` 3.4 |
+| Private files | Sets mode 0600 on thirteen files (`server/doctor/checks/secret-modes.ts:10-18`). It was eight files at `ed8cb7278`. `9439adb87` (after v0.1.187) added the three Vault files and `mcp-oauth.json`, and `2576853d6` added `boat-sign-in.json` (changed in v0.1.190) | see `file-modes-atomic-writes-redaction.md` 3.4 |
 | Data format, lease, settings file | Report only | `server/doctor/checks/data-format.ts:12-25`, `settings-file.ts:20-22` |
 
 The command `openmausbot doctor --data [--fix] [--json]` runs the same
@@ -482,21 +611,24 @@ Facts about the order and the loss:
 ### 3.8 The message database
 
 `messages.db` uses the SQLite of Node (`node:sqlite`, `server/message-db.ts:4`).
-It opens lazily through `db()` (`:144-158`):
+It opens lazily through `db()` (`:145-159`) (lines at `54a74441f`):
 
-1. If the handle is less than 1 s old, `db()` returns it (`:36`, `:146`).
-2. If the file still exists, it returns the handle (`:147-150`).
-3. If the file is gone, it closes the old handle and opens again (`:151-157`).
+1. If the handle is less than 1 s old, `db()` returns it (`:38`, `:147`).
+2. If the file still exists, it returns the handle (`:148-151`).
+3. If the file is gone, it closes the old handle and opens again (`:152-158`).
    The comment says that SQLite keeps writing to a deleted file with no
-   error (`:35`). So a file deleted while the server runs becomes a new
+   error (`:37`). So a file deleted while the server runs becomes a new
    empty database, with no message to the person.
 
-`open()` (`:40-116`):
+`open()` (`:42-117`) (lines at `54a74441f`):
 
-1. It makes the folder with 0700 and the file with 0600 (`:41-47`).
-2. It sets `journal_mode = WAL` and `synchronous = NORMAL` (`:49-50`).
-3. It runs `CREATE ... IF NOT EXISTS` for all tables and indexes (`:51-110`).
-4. It adds missing columns, found with `PRAGMA table_info` (`:111-112`,
+1. It makes the folder with 0700 and the file with 0600 (`:43-49`).
+2. It sets five pragmas in one call (`:51`): `busy_timeout = 5000`,
+   `journal_mode = WAL`, `synchronous = NORMAL`, `journal_size_limit =
+   67108864` (64 MiB) and `temp_store = MEMORY`. At `ed8cb7278` it set only
+   WAL and `NORMAL` (changed in v0.1.190).
+3. It runs `CREATE ... IF NOT EXISTS` for all tables and indexes (`:52-111`).
+4. It adds missing columns, found with `PRAGMA table_info` (`:112-113`,
    `server/cjk-search.ts:62`).
 5. It builds the full-text index again when its shape changed
    (`server/cjk-search.ts:63-96`).
@@ -505,23 +637,26 @@ The error paths:
 
 - A corrupt file: `open()` has no `try`. The error goes to the caller, and
   the next call tries again. Nothing renames or deletes the file.
-- A locked file: no `busy_timeout` is set (`:48`). A second writer fails at
-  once (not checked in the SQLite of Node).
-- A newer schema: nothing checks it. There is no `user_version`.
+- A locked file: a second writer waits up to 5 s, then fails with
+  `SQLITE_BUSY` (`busy_timeout = 5000`, `:51`). At `ed8cb7278` no
+  `busy_timeout` was set, and a second writer failed at once (changed in
+  v0.1.190).
+- A newer schema: nothing checks it. There is no `user_version` (a search
+  of `server/` at `54a74441f` finds none).
 
-Writes:
+Writes (lines at `54a74441f`):
 
 - A message is an upsert on `(thread_id, id)`. The comment says why it is
   not `INSERT OR REPLACE`: that form skips the delete trigger of the
-  full-text index (`:135-139`).
+  full-text index (`:136-140`).
 - `transaction()` uses `BEGIN IMMEDIATE`. A nested call is a savepoint
-  (`:169-198`).
+  (`:170-199`).
 - `withCommandReceipt` returns the stored result if the key exists. Else it
-  runs the work and stores the receipt in the same transaction (`:254-272`).
+  runs the work and stores the receipt in the same transaction (`:255-273`).
 - Follow-ups and thread deletes use `synchronous = FULL` for their
   transaction. The comment: "A 202/cancel/dispatch claim must reach disk
-  (FULL sync) before its result is published." (`:228-238`).
-- The notification log keeps the newest 500 rows (`:274`, `:294-303`).
+  (FULL sync) before its result is published." (`:230-239`).
+- The notification log keeps the newest 500 rows (`:275`, `:295-304`).
 
 `docs/verification/persistence-performance.md` measured 50 threads of 1,000
 messages. A search on the main thread blocked it for 70 to 90 ms. The
@@ -531,23 +666,27 @@ acknowledgement" (`:97`).
 
 ### 3.9 The runtime store (`runtime.db`)
 
-`openRuntimeStore` (`server/runtime/store.ts:224-240`) opens
-`<data folder>/runtime.db` (`server/runtime-coordinator.ts:174`):
+`openRuntimeStore` (`server/runtime/store.ts:224-243`) opens
+`<data folder>/runtime.db` (`server/runtime-coordinator.ts:174`) (lines at
+`54a74441f`):
 
 1. It makes the folder with 0700 and the file with 0600 (`:226-233`).
-2. It sets WAL and `NORMAL` (`:235-238`).
-3. It runs the schema with `CREATE ... IF NOT EXISTS` (`:239`, `:115-162`).
+2. For a file, not for `:memory:` (`:235`), it sets `busy_timeout = 5000`,
+   WAL, `NORMAL`, `journal_size_limit = 67108864` and `temp_store = MEMORY`
+   (`:236-240`). At `ed8cb7278` it set only WAL and `NORMAL` (changed in
+   v0.1.190).
+3. It runs the schema with `CREATE ... IF NOT EXISTS` (`:242`, `:115-162`).
 
 Each state change writes the row and its event in one transaction:
 
 1. `transaction(fn)` starts `BEGIN IMMEDIATE`. A nested call is a savepoint
-   `runtime_<depth>` (`:261-287`).
+   `runtime_<depth>` (`:264-290`).
 2. `insert(a, event)` and `update(a, event)` write the row and call
-   `writeEvent` inside one transaction (`:330-342`).
-3. `update` of a missing row throws (`:339`).
+   `writeEvent` inside one transaction (`:333-345`).
+3. `update` of a missing row throws (`:342`).
 
 Each row is the whole record as JSON, with copies of some fields in indexed
-columns (`:289-292`). The store checks the JSON with a `zod` schema when it
+columns (`:292-295`). The store checks the JSON with a `zod` schema when it
 reads a row, not when it writes it (`:21-87`, `:184-190`). A row with bad
 JSON or a bad shape throws. One bad row makes all of `all()` throw, and
 `Runtime.open` uses `all()` (`server/runtime/runtime.ts:114`).
@@ -683,7 +822,7 @@ so they can race a running server.
 | File | Shape | Written by |
 |---|---|---|
 | `data-format.json` | `{ "format": 2, "writtenBy": "0.1.178", "writtenAt": "<ISO time>" }`, with two spaces of indent and a new line (`server/data-format.ts:17-23`, `:92`) | `stampDataFormat`, atomic, **with no mode**, so the umask applies (`:84`, `:92`) |
-| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.178", "writes": 2, "reads": 2 }` | `scripts/record-data-format.mjs` |
+| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.190", "writes": 2, "reads": 2 }` at `54a74441f`. It was `0.1.178` at `ed8cb7278`. Each release since then changed only the version (changed in v0.1.190) | `scripts/record-data-format.mjs` |
 | `doctor-state.json` | `{ version, summary: { at, version, checked, fixed[], problems[] } }` (`server/doctor/start.ts:13-27`) | the doctor, mode 0600 |
 | `doctor-backups/<time>[-n]/manifest.json` | a list of `{ check, action, path, savedAs?, mode? }` (`server/doctor/backup.ts:18`, `:109-113`) | the doctor, folders 0700, files 0600 |
 | `thread-model-copies-cleared`, `asked-at-filled` | presence only (`server/store.ts:178-179`) | the main store, 0600 |
@@ -752,24 +891,31 @@ inbox(id TEXT PRIMARY KEY, owner_bot_id TEXT, owner_thread_id TEXT,
 - The statuses are `queued`, `running`, `needs_input`, `waiting`, `resume`,
   `completed`, `failed` and `cancelled`. The last three are terminal
   (`server/runtime/types.ts:51-61`).
-- The event kinds are listed at `server/runtime/types.ts:185-188`. The store
-  does not check an event kind when it reads it (`server/runtime/store.ts:207`).
+- The event kinds are listed at `server/runtime/types.ts:197-200` (lines at
+  `54a74441f`). The store does not check an event kind when it reads it
+  (`server/runtime/store.ts:207`).
 
 ### 4.5 The pragmas
 
-| Database | `journal_mode` | `synchronous` | `busy_timeout` | `foreign_keys` | `user_version` |
-|---|---|---|---|---|---|
-| `messages.db` | WAL (`server/message-db.ts:49`) | `NORMAL`, `FULL` for follow-ups and deletes (`:50`, `:229-238`) | not set | not set | not set |
-| `runtime.db` | WAL (`server/runtime/store.ts:237`) | `NORMAL` (`:238`) | not set | not set | not set |
+The table is at `54a74441f` (changed in v0.1.190). At `ed8cb7278` the
+`busy_timeout`, `journal_size_limit` and `temp_store` columns were "not set"
+for both databases. Commit `b9bc3f6b4` added them.
+
+| Database | `journal_mode` | `synchronous` | `busy_timeout` | `journal_size_limit` | `temp_store` | `foreign_keys` | `user_version` |
+|---|---|---|---|---|---|---|---|
+| `messages.db` | WAL (`server/message-db.ts:51`) | `NORMAL`, `FULL` for follow-ups and deletes (`:51`, `:230-239`) | 5000 ms (`:51`) | 64 MiB (`:51`) | `MEMORY` (`:51`) | not set | not set |
+| `runtime.db` | WAL (`server/runtime/store.ts:237`) | `NORMAL` (`:238`) | 5000 ms (`:236`) | 64 MiB (`:239`) | `MEMORY` (`:240`) | not set | not set |
+| `bursts.db` | WAL (`server/burst/store.ts:81`) | `NORMAL` (`:82`), new in v0.1.190 | 5000 ms (`:80`) | 64 MiB (`:83`) | `MEMORY` (`:84`) | not read | not read |
 
 ### 4.6 The Clock
 
 `Clock { now(): number; monotonic(): number }`
-(`server/runtime/types.ts:340-346`). `now` is wall-clock milliseconds for
-time stamps. `monotonic` is for stall windows. The default is `Date.now` and
-`performance.now` (`server/runtime/runtime.ts:61`). The runtime store gets no
-Clock. Its only time is `event.at ?? Date.now()` (`server/runtime/store.ts:294`),
-and the runtime always gives `at`.
+(`server/runtime/types.ts:352-358`, lines at `54a74441f`). `now` is
+wall-clock milliseconds for time stamps. `monotonic` is for stall windows.
+The default is `Date.now` and `performance.now`
+(`server/runtime/runtime.ts:62`). The runtime store gets no Clock. Its only
+time is `event.at ?? Date.now()` (`server/runtime/store.ts:297`), and the
+runtime always gives `at`.
 
 ## 5. The UI
 
@@ -905,7 +1051,7 @@ modules below are the ones that step 6 plans, and "no module yet" for step 8.
 | `server/data-format.ts`, `CONTRIBUTING.md:112-218` | no module | nothing | **Not in our plan.** P23 is an optional number in the settings file, not a folder marker |
 | `server/doctor/` | no module | nothing | Not in our plan |
 | `server/store.ts`, `server/registry-store.ts` (JSON registry) | `bot-core`, step 8, no module yet | SQLite from the first store (D14) | D14 says SQLite from the first store, with no JSON stage. Step 8 names threads and messages. The plan does not say where the bot records go |
-| `server/message-db.ts` | `bot-core`, step 8, no module yet | threads and messages in SQLite with `rusqlite` | The reference has no `user_version` and no `busy_timeout` |
+| `server/message-db.ts` | `bot-core`, step 8, no module yet | threads and messages in SQLite with `rusqlite` | The reference has no `user_version`. Since v0.1.190 it sets `busy_timeout = 5000` (`server/message-db.ts:51`) (changed in v0.1.190) |
 | `events/<threadId>.ndjson` (`server/harness/bus.ts`) | `bot-core`, step 8 | the event log of each thread | See `event-bus-fold.md`. The plan does not say if the log is a file or a table |
 | `server/runtime/store.ts` (`runtime.db`) | `bot-core`, step 13 | assignments, events and inbox in SQLite (D8, `docs/comparison.md:60-63`) | Not step 8. Its transaction rule is in `AGENTS.md` from the start |
 | `server/runtime/runtime.ts:109-158` (restart) | `bot-core`, steps 8 and 13 | `changelog.md` section 7 follows the reference | The row cites `:124-138`, which moved to `:125-155`, and it has no fifth branch |
@@ -952,13 +1098,19 @@ Each point has a reason of one of these kinds:
 5. **A database file deleted while the program runs is an error.** The
    reference opens a new empty database with no message
    (`server/message-db.ts:35`, `:144-158`). Reason: silent data loss.
-6. **Set `busy_timeout`.** The reference sets none (`server/message-db.ts:48`).
-   Reason: a second connection, for example a read-only search worker or a
-   backup, fails at once with `SQLITE_BUSY`.
+6. **Set `busy_timeout`.** At `ed8cb7278` the reference set none. Since
+   v0.1.190 it sets 5000 ms on `messages.db`, `runtime.db` and `bursts.db`
+   (`server/message-db.ts:51`, `server/runtime/store.ts:236`,
+   `server/burst/store.ts:80`). So this point now follows the reference
+   (changed in v0.1.190). Reason: without it, a second connection, for
+   example a read-only search worker or a backup, fails at once with
+   `SQLITE_BUSY`.
 7. **Keep the pragmas of the reference:** WAL, `synchronous = NORMAL`, and
    `FULL` for a commit whose result goes out at once
-   (`server/message-db.ts:49-50`, `:228-238`). Reason: the reference uses these
-   settings. Its performance record measures the search, not the pragmas.
+   (`server/message-db.ts:51`, `:230-239`). Since v0.1.190 they also include
+   `journal_size_limit = 67108864` and `temp_store = MEMORY` (`:51`) (changed
+   in v0.1.190). Reason: the reference uses these settings. Its performance
+   record measures the search, not the pragmas.
 8. **Identifiers and order for D17.** The reference makes random UUIDs or
    takes the identifier of the caller, and orders events by `AUTOINCREMENT`,
    never by time (`server/runtime/store.ts:142`, `server/runtime/tree.ts:1`).
@@ -994,7 +1146,8 @@ Each point has a reason of one of these kinds:
 ## 9. Not verified
 
 - The default `busy_timeout` of `node:sqlite`, and the SQLite version in the
-  Node of the reference.
+  Node of the reference. Since v0.1.190 each of the three databases sets its
+  own `busy_timeout`, so the default no longer applies to them.
 - What happens upstream when `openRuntimeStore` throws on a corrupt
   `runtime.db` in the constructor of `RuntimeCoordinator`.
 - What `open()` of `messages.db` leaves in `handle` when it throws during a
@@ -1013,7 +1166,8 @@ Each point has a reason of one of these kinds:
   the other doctor checks: only their test names were read.
 - `server/workspace-backup.ts` lines 126-611 and 761-875.
 - `server/message-search.worker.ts`, `server/burst/store.ts` (`bursts.db`)
-  and `server/cloud-sync-store.ts`.
+  and `server/cloud-sync-store.ts`. The update to v0.1.190 read only the
+  pragmas of `bursts.db` (`server/burst/store.ts:74-85`).
 - The internals of `dropRetiredApps`, `grantScopedApps`, the section context
   file, `botSafetyDigest` and `runCommand`.
 - The full list of files in the data folder. The search found about 40 JSON

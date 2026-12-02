@@ -132,6 +132,9 @@ that is safe to install as root.**
   `KeepAlive=true` also start the server again after exit 0, 1 and 2, and
   the unit adds no start limit (section 3.10). If the defaults of systemd
   and launchd end the loop is not verified (section 9, item 2).
+- New fact (changed in v0.1.190, lines at `54a74441f`): the plist now puts
+  `<home>/.local/bin` first in its `PATH` (`server/service-unit.ts:90-91`),
+  and the unit still sets no `PATH` (`:48-50`). P1226 below is about this.
 
 **P840 (later, with a CLI client). A saved sign-in goes only to a server that
 proves the same identity.**
@@ -284,7 +287,11 @@ id that it keeps.**
   (section 3.3, steps 2 and 4).
 - **P514 (the doctor):** the start doctor runs one time for each version.
   The list of private files misses the `-wal` and `-shm` files of the
-  message database (section 3.20).
+  message database (section 3.20). At `54a74441f` the list has 13 names,
+  not 8, and still misses those two files
+  (`server/doctor/checks/secret-modes.ts:10-18`, changed after v0.1.187 and
+  in v0.1.190). Each new secret file was added to the list by hand, in the
+  commit that added the file (`9439adb87`, `2576853d6`).
 - **P66 and P68 (process trees):** `serve` stops only its direct child
   (`server/cli.ts:793-794`). The engines lead their own sessions and live
   on after a SIGKILL of the server (`server/engine-records.ts:1-10`).
@@ -354,12 +361,13 @@ feature):
 
 ## Proposals of the update after v0.1.187
 
-The update to `fa1a92378` (after v0.1.187, not in a release yet) gives
+The update to `fa1a92378` (after v0.1.187) gives
 these proposals. The research file has the facts in its section "Changes up
 to `fa1a92378` (after v0.1.187)". Each line of the reference here is at
 `fa1a92378`. The main session gives the P-numbers. The steps are those of
 [`README.md`](README.md). Both proposals have no step: they wait for the
-decision of P836.
+decision of P836. Each commit of this update is in the tag v0.1.190 (changed
+in v0.1.190: this section first said "not in a release yet").
 
 - **P984 (later, with a CLI client, with P841). A flag pair that cannot
   work is refused before the CLI sends anything.**
@@ -397,3 +405,92 @@ decision of P836.
   - Not verified: the phone app's own check (`serverTransportAllowed` of
     phone-core) is not in the clone. Only the comment at
     `packages/phone-protocol/src/pairing-code.ts:113-115` names it.
+
+## Proposals of the update to `54a74441f` (v0.1.190)
+
+The update to `54a74441f` (2026-12-01, the tag v0.1.190) gives these
+proposals. The research file has the facts in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line of the reference here is at
+`54a74441f`. The main session gives the P-numbers. The three proposals have
+no step: they wait for the decision of P836. The range also adds new facts
+to P839 and P514 (above).
+
+- **P1226 (later, only if `bot-cli` gets a service, with P839 and P666 of
+  `desktop-shell.md`). One `PATH` rule for the service, the same for each
+  service manager.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the launchd plist had a fixed `PATH` with
+    no `~/.local/bin`. Under the service, the engines showed as unavailable
+    when the Claude CLI came from its native installer (upstream issue
+    #4935). `5ff42b7bc` adds the folder to the plist only
+    (`server/service-unit.ts:90-91`). The systemd unit still sets no `PATH`
+    (`:48-50`), so the server gets the default `PATH` of systemd (not
+    verified, research section 9, item 6). Each new install folder of an
+    engine CLI needs a change of the code for one manager. The release
+    problem: "Sign-in to an engine, and engine CLIs that change"
+    ("recover after upgrading", v0.1.54; "failed on Codex 0.160",
+    v0.1.101).
+  - What:
+    1. At `service install`, `bot-cli` finds each engine CLI with the same
+       search as the engine check (P666: the login-shell `PATH`, then the
+       known folders). It writes one `PATH` for the unit and the plist, made
+       from the folders where it found the CLIs.
+    2. `service status` (P839) runs each engine CLI with `--version` in the
+       environment of the service, and says which one it cannot find.
+    3. A golden test renders the unit and the plist, and checks that both
+       have the same `PATH`.
+- **P1232 (later, with a CLI client, judgment call). A verb that changes
+  many threads sends one request, and the core applies it in one
+  transaction.**
+  - Kind: better than the reference. No problem of `changelog.md` section
+    5 matches, so this is a judgment call. The author can keep the
+    reference.
+  - **Problem in the reference:** `threads archive BOT A B C` sends one
+    PATCH for each id, one after the other, with no rollback
+    (`server/headless/fleet.ts:314-316`). When a PATCH fails in the middle,
+    the ids before it stay archived, and the error does not name them
+    (inference from the loop). The verb also skips the rule "name the
+    server it is for" that `threads delete` has (`fleet.ts:153-155`). Only
+    `control-omb` refuses a server that the port probe found, for a verb
+    that changes something (`server/headless/client.ts:95-97`).
+  - What:
+    1. One request carries the list of ids. The core applies it in one
+       store transaction, with its event (`AGENTS.md`: the row and its
+       event in one transaction). The answer gives a typed result for each
+       id.
+    2. Each verb that changes something needs a named server, as
+       `threads delete` does. Archive needs no `--yes`, because unarchive
+       undoes it.
+- **P1229 (later, only if a browser reaches the core over a network, with
+  P836). One access check before each frame of the event feed, on each
+  transport.**
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    - A revoked session closes its streams at once
+      (`server/index.ts:4617-4630`). An expired session does not. The socket
+      checks the expiry at each send (`server/routes/event-feed.ts:48`), but
+      an SSE stream checks no expiry at a send (`event-feed.ts:24-28`). It
+      finds the expiry only at the next shared heartbeat
+      (`server/sse-fanout.ts:109-110`, `server/sessions.ts:706-708`). The
+      heartbeat is 15 s by default (`server/index.ts:4650-4654`). So an
+      expired browser can get frames for up to 15 s on SSE, and none on the
+      socket.
+    - A heartbeat tick that throws is dropped by an empty `catch {}`
+      (`server/sse-fanout.ts:66-68`).
+    - The page chooses its transport by a guess from the host name
+      (`src/lib/websocket-events.ts:4-8`). The server decides by its own
+      rule (`event-feed.ts:31`). The verification page already disagrees
+      with the code (`docs/verification/websocket-browser.md:9-12`).
+    - The release problems: "A secret or an access right in the wrong
+      place" ("Web pages no longer get owner access", v0.1.113), and "A
+      feature added, then removed or reversed" (the feed changed three
+      times between `fa1a92378` and `54a74441f`).
+  - What:
+    1. One function checks the session (revoked or expired) before each
+       frame, for each transport. The revocation stays an event that ends
+       each stream of the session at once, as in the reference.
+    2. The server tells the page which transport it may use, in an answer
+       that the page already reads.
+    3. A failed heartbeat ends its own stream and writes one log line.
+  - Under D10 our window gets its events in the same process, so this
+    waits for P836. [`event-bus-fold.md`](event-bus-fold.md) owns the bus.

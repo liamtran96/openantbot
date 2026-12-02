@@ -317,9 +317,10 @@ Each fact goes to the plan file of its proposal when the author decides it.
 ## Proposals from the changes up to `fa1a92378` (after v0.1.187)
 
 The main session gives these proposals their P-numbers. Each line number
-below is at `fa1a92378`. v0.1.188 has no tag and no release, so no commit
-below is in a release. The research file has the section "Changes up to
-`fa1a92378` (after v0.1.187)".
+below is at `fa1a92378`. Each commit below is in the tag v0.1.190
+(changed in v0.1.190: this line first said that no commit below was in a
+release). The research file has the section "Changes up to `fa1a92378`
+(after v0.1.187)".
 
 - **P980 (step 7, PR 7.3 and PR 7.4, with P660 and P665). The window gets
   its rights from the core with no message that can be lost.**
@@ -332,10 +333,23 @@ below is in a release. The research file has the section "Changes up to
     fix posts the token again when the child is ready
     (`electron/main.mjs:1174-1181`). No test covers it. An acknowledged
     handover came in `d1f469ec8` and went out in `2d8c4bc59`, and the
-    reference keeps it open as a "possible follow-up". The fix is in no
-    release yet, so no row of `changelog.md` names it. It is near "The
+    reference keeps it open as a "possible follow-up". The fix is in the
+    tag v0.1.190 (changed in v0.1.190: this line first said "in no
+    release yet"). No row of `changelog.md` names it yet. It is near "The
     updater loops, sticks or breaks the window" (a blank window after an
     update, v0.1.137). This is a judgment call.
+  - New fact (changed in v0.1.190, lines at `54a74441f`): the same race
+    lost the computer grant. Then each bot on "This computer" failed with
+    `serverError.computer.desktopOnly` (message of `845a68d28`). The fix
+    posts the grant again at `ready` too (`electron/main.mjs:1181`), with a
+    test that reads the source text of `main.mjs`
+    (`electron/local-computer-grant.node-test.mjs:61-68`). The phone
+    credential key goes to the same listener of the child
+    (`server/index.ts:1474-1480`), but main still posts it only at `spawn`
+    (`electron/main.mjs:788-796`, `:1157`). So the reference fixed the same
+    race two times, one message at a time, and one message is still open
+    (inference, no test). This makes option b stronger: one start message
+    with all rights, and the parent waits for its answer.
   - What: under D10 the core is built in the process of the window before
     the window gets its first command. There is no token to send and no
     listener to wait for. PR 7.4 adds a test: the first command of the
@@ -397,3 +411,31 @@ below is in a release. The research file has the section "Changes up to
     `changelog.md` section 5 has this problem, so this is a judgment call.
   - What: if analytics comes, the silence of test runs is its own rule
     with its own test, and a test sends through the real library.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each line number
+below is at `54a74441f`. The research file has the section "Changes up to
+`54a74441f` (v0.1.190)". The range also changes P980 (a new fact, above).
+
+- **P1234 (the first step that adds a poll to the window, judgment call).
+  One poll helper of the window that stops while the window is hidden.**
+  - Kind: better than the reference. No problem of `changelog.md` section
+    5 matches, so this is a judgment call. The author can keep the
+    reference.
+  - **Problem in the reference:** each poll of the window decides for
+    itself if it runs while the window is hidden. The reference fixes them
+    one at a time. In this range the Settings page of saved servers
+    (`src/components/ConnectedWorkspacesSettings.tsx:46-55`), the server
+    update row (`src/components/ServerUpdateRow.tsx:74-87`) and the phone
+    button of the sidebar (`src/components/SidebarPhoneButton.tsx:139-148`)
+    each got their own check of `visibilityState`. The notice queue moved
+    from a poll each 1 s to a `MutationObserver`
+    (`src/components/notice-dialogs.ts:44-82`). A shared clock came only
+    now (`src/lib/shared-clock.ts`, commit `2f8dffd9b`).
+  - What: `crates/bot-desktop/ui` gets one hook for a poll. It takes the
+    interval and the read. It does not run while the window is hidden, and
+    it reads one time when the window shows again. Each poll of the window
+    uses it, and a lint or a review rule refuses a bare `setInterval` in a
+    component.
+  - Our window has no poll now. This is a rule for the first poll.

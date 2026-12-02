@@ -6,12 +6,16 @@ shell restarts a crashed server, connects to a saved server and opens a chat
 from a link. It also covers Linux, and what a computer with no desktop
 session cannot do.
 
-- Reference: the reference project, at two commits. Each path below is
+- Reference: the reference project, at three commits. Each path below is
   relative to its clone.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement marked "(changed in
+    v0.1.190)".
   - `fa1a92378` (2026-11-30, upstream main, after the tag v0.1.187): the
     section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
-    marked "(changed after v0.1.187)". The commits from `42f86aefd` to
-    `238f2c67e` (the tag v0.1.187) are not read yet.
+    marked "(changed after v0.1.187)". Each commit of that section is in the
+    tag v0.1.190. The commits from `42f86aefd` to `238f2c67e` (the tag
+    v0.1.187) are not read yet.
   - `42f86aefd` (2026-11-27): all the other parts. It includes the release
     v0.1.184.
 - Row of [`reference-features.md`](../reference-features.md): the desktop
@@ -127,20 +131,24 @@ This file was read at `42f86aefd` (2026-11-27). The commits from
 `42f86aefd` to `238f2c67e` (the tag v0.1.187) are not read yet. This
 section covers only the commits from `238f2c67e` to `fa1a92378`
 (2026-11-30, upstream main) that the main session gave to this file. Each
-line number in this section is at `fa1a92378`. v0.1.188 has no tag and no
-release, so no commit of the table is in a release.
+line number in this section is at `fa1a92378`. The section "Changes up to
+`54a74441f` (v0.1.190)" lists the lines that moved after it. Each commit of
+the table is in the tag v0.1.190 (`git describe --contains`). v0.1.188 and
+v0.1.189 have version commits (`a81454074`, `65a5e2070`) but no tag in the
+clone or in the upstream project (changed in v0.1.190: this section first
+said that no commit of the table was in a release).
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
-| Main posts the mutation token to the server child a second time, when the boot probe says `ready` and the child is still the current one. The post at `spawn` stays. The post helper moved to its own module | `82b9c9d86`, `1daf178d9` (merge `d9dbc58ed`, #7935) | after v0.1.187 | `electron/main.mjs:30`, `:1076-1078`, `:1154`, `:1174-1181`; `electron/desktop-mutation-token.mjs:1-11`; `server/index.ts:1443-1455`, `:1472-1475` | 3.2 |
-| An acknowledged handover of the token came in and went out again. The net diff has none of its lines | `d1f469ec8`, `2d8c4bc59` | after v0.1.187 | none at `fa1a92378` | none |
-| With an own server as home, the places menu and the Server menu have no "This computer" item. Saved servers and the local profiles stay | `1b683831a` | after v0.1.187 | `electron/environments.cjs:79`, `:86`; `electron/menu.mjs:87`, `:106`; `electron/main.mjs:1515`, `:2689`; `electron/own-home-main.mjs:235`; test `electron/environments.node-test.mjs:116-121` | 3.4 (point 10) |
-| The pages of the desktop app send their analytics events. Before, the analytics library dropped each event, because the user agent of the app has the crawler mark `bot/` | `3ed8c1b0c` (#8049) | after v0.1.187 | `src/lib/analytics.ts:13-14`, `:105-108`, `:141-143`, `:207-211`; test `src/lib/analytics.desktop-wire.test.ts:88-133` | none: new to this file |
-| One random analytics id for each install, kept in `desktop-prefs.json`. Only the page of this computer gets it. A switch off deletes it, and a switch on makes a new one | `3ed8c1b0c` | after v0.1.187 | `electron/desktop-prefs.mjs:66-70`, `:117-140`, `:234-238`; `electron/preload.cjs:848-849`; `electron/bridge-contract.json:123`; `src/lib/analytics.ts:131-139`; tests `electron/desktop-prefs.node-test.mjs:185-232` | 3.9 (point 8), 4, 6 |
-| A development build, a smoke test and a CI run send nothing. Each page of the window then reads the switch as off | `3ed8c1b0c` | after v0.1.187 | `electron/launch-analytics.mjs:36-40`, `:47-48`; `electron/desktop-prefs.mjs:226-233`; `electron/main.mjs:2930`; tests `electron/launch-analytics.node-test.mjs:77-82`, `electron/desktop-prefs.node-test.mjs:233-241` | none: new to this file |
-| Main sends `app_active` at most once for each local day and install, only while a window is in view. A window in the tray or minimized is not in view | `3ed8c1b0c` | after v0.1.187 | `electron/desktop-active.mjs:6`, `:20-38`, `:41`, `:48-58`; `electron/main.mjs:26`, `:507`; tests `electron/desktop-active.node-test.mjs:23-117` | none: new to this file |
-| Each `desktop_launch` stage goes under the install id, with `telemetry: "launch"` and `launch_id`. With no id, no stage is sent | `3ed8c1b0c` | after v0.1.187 | `electron/launch-analytics.mjs:68-97`, `:110`; tests `electron/launch-analytics.node-test.mjs:17-37`, `:63-76` | none: new to this file |
-| Electron `^43.8.13` (was `^43.5.0`) and Undici `8.13.1` (was `8.11.2`). The lock file has Electron 43.8.13 (was 43.7.9) | `d9611c890` (merge `f5fead0e6`, #7582) | after v0.1.187 | `package.json:146`, `:169`; `pnpm-lock.yaml:3466`, `:5343` | none: section 3.4 says "Electron 43", which is still true |
+| Main posts the mutation token to the server child a second time, when the boot probe says `ready` and the child is still the current one. The post at `spawn` stays. The post helper moved to its own module | `82b9c9d86`, `1daf178d9` (merge `d9dbc58ed`, #7935) | v0.1.190 | `electron/main.mjs:30`, `:1076-1078`, `:1154`, `:1174-1181`; `electron/desktop-mutation-token.mjs:1-11`; `server/index.ts:1443-1455`, `:1472-1475` | 3.2 |
+| An acknowledged handover of the token came in and went out again. The net diff has none of its lines | `d1f469ec8`, `2d8c4bc59` | v0.1.190 | none at `fa1a92378` | none |
+| With an own server as home, the places menu and the Server menu have no "This computer" item. Saved servers and the local profiles stay | `1b683831a` | v0.1.190 | `electron/environments.cjs:79`, `:86`; `electron/menu.mjs:87`, `:106`; `electron/main.mjs:1515`, `:2689`; `electron/own-home-main.mjs:235`; test `electron/environments.node-test.mjs:116-121` | 3.4 (point 10) |
+| The pages of the desktop app send their analytics events. Before, the analytics library dropped each event, because the user agent of the app has the crawler mark `bot/` | `3ed8c1b0c` (#8049) | v0.1.190 | `src/lib/analytics.ts:13-14`, `:105-108`, `:141-143`, `:207-211`; test `src/lib/analytics.desktop-wire.test.ts:88-133` | none: new to this file |
+| One random analytics id for each install, kept in `desktop-prefs.json`. Only the page of this computer gets it. A switch off deletes it, and a switch on makes a new one | `3ed8c1b0c` | v0.1.190 | `electron/desktop-prefs.mjs:66-70`, `:117-140`, `:234-238`; `electron/preload.cjs:848-849`; `electron/bridge-contract.json:123`; `src/lib/analytics.ts:131-139`; tests `electron/desktop-prefs.node-test.mjs:185-232` | 3.9 (point 8), 4, 6 |
+| A development build, a smoke test and a CI run send nothing. Each page of the window then reads the switch as off | `3ed8c1b0c` | v0.1.190 | `electron/launch-analytics.mjs:36-40`, `:47-48`; `electron/desktop-prefs.mjs:226-233`; `electron/main.mjs:2930`; tests `electron/launch-analytics.node-test.mjs:77-82`, `electron/desktop-prefs.node-test.mjs:233-241` | none: new to this file |
+| Main sends `app_active` at most once for each local day and install, only while a window is in view. A window in the tray or minimized is not in view | `3ed8c1b0c` | v0.1.190 | `electron/desktop-active.mjs:6`, `:20-38`, `:41`, `:48-58`; `electron/main.mjs:26`, `:507`; tests `electron/desktop-active.node-test.mjs:23-117` | none: new to this file |
+| Each `desktop_launch` stage goes under the install id, with `telemetry: "launch"` and `launch_id`. With no id, no stage is sent | `3ed8c1b0c` | v0.1.190 | `electron/launch-analytics.mjs:68-97`, `:110`; tests `electron/launch-analytics.node-test.mjs:17-37`, `:63-76` | none: new to this file |
+| Electron `^43.8.13` (was `^43.5.0`) and Undici `8.13.1` (was `8.11.2`). The lock file has Electron 43.8.13 (was 43.7.9) | `d9611c890` (merge `f5fead0e6`, #7582) | v0.1.190 | `package.json:146`, `:169`; `pnpm-lock.yaml:3466`, `:5343` | none: section 3.4 says "Electron 43", which is still true |
 
 `ebc528c07` (the release notes card of 0.1.187) changes no fact of this
 file. It adds the card of 0.1.187 to `announcements/releases.json` and
@@ -298,6 +306,173 @@ This file records the parts that are in the desktop shell.
       launch stages before the page loads still go out.
    6. The test of a broken read uses a write that fails too
       (`electron/desktop-prefs.node-test.mjs:46-50`).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `42f86aefd` (2026-11-27). The commits from
+`42f86aefd` to `238f2c67e` (the tag v0.1.187) are not read yet. They belong
+to the catch-up batch. The section before covers `238f2c67e` to
+`fa1a92378`. This section covers the commits from `fa1a92378` to
+`54a74441f` (2026-12-01, the tag v0.1.190) that the main session gave to
+this file. It also gives the facts of other commits of the range that change
+a statement of this file. Each line number in this section is at
+`54a74441f`. Each commit is in the tag v0.1.190.
+
+**The owned commits of this file in the range:**
+
+- `845a68d28`: item 1.
+- `087b3a950` and `ac8d1760c`: item 3. Their reader also owned
+  [`event-bus-fold.md`](event-bus-fold.md) and
+  [`headless-server.md`](headless-server.md), which have the facts.
+- `1f3eaef82` and `32a789012`: item 4, and the lines of
+  `electron/desktop-prefs.mjs` that moved.
+- `57e8aba02` and `ebd0b619a`: they set the size cap of
+  `src/components/Sidebar.tsx` from 1,653 to 1,654 and back. They cancel
+  each other (item 6).
+- These commits change no statement of this file:
+  - `f9f0d5e04`: only the text of the refusal that a bot gets on a lent
+    computer that the person used in the last 30 s
+    (`electron/lent-screen-presence.mjs:27-35`). The 30 s rule does not
+    change (`:7`). No research file covers the lent computer.
+  - `b21c478f3`: `pnpm check:electron` now also checks the syntax of the
+    subfolders of `electron/`, except `vendor/`
+    (`scripts/check-electron.mjs:10-18`). Before, a syntax error in
+    `electron/app-install/` was found only as a crash at launch (commit
+    message).
+  - `9870006e3` and `269a959d9`: one net change. The pre-push hook now
+    needs the verdict `success === true` from Vitest
+    (`scripts/pre-push-check.mjs:42-44`). A guard that cannot load blocks
+    the push only when its output names a pushed file. Else the hook
+    leaves the check to CI (`:60-65`). The first commit blocked each push,
+    and the second commit reversed that part on the same day.
+  - `16e795aa4`: four performance changes. The broker long-poll reads its
+    database less often. The notice queue watches the page with a
+    `MutationObserver`, not a poll each 1 s. Two polls of the window stop
+    while the window is hidden. The build puts React, the icons and the
+    Markdown parts in their own chunks (`vite.config.ts:50-64`). This file
+    cites none of these files.
+  - `1b2125007`: a test of the shared heartbeat of the event feed
+    (`server/routes/event-feed.test.ts:52-108`).
+  - `cd06102e6`: a test of the fallback to SSE steps the fake clock to each
+    reconnect (`src/lib/live-events.test.ts:671`).
+
+**The changes:**
+
+1. **Main posts the computer grant again at ready** (`845a68d28`).
+   1. At `spawn`, main posts the mutation token, the phone credential key
+      and the computer grant to the server child
+      (`electron/main.mjs:1156-1157`).
+   2. When the boot probe says `ready` and the child is the current one,
+      main now posts the token and the grant again (`:1180-1183`). Before,
+      it posted only the token again (the section before, step 4).
+   3. The reason is the race of #7935. The child adds its listener of the
+      private port only when its module has loaded
+      (`server/index.ts:1474-1477`). A grant that comes before that is
+      lost. Then `desktopComputer.granted()` stays false, and each bot that
+      uses "This computer" fails with `serverError.computer.desktopOnly`.
+      Main sent the grant again only after a change of the driver, so a
+      driver that already ran never sent it again (commit message).
+   4. The server applies each grant again. It writes over the record and
+      sets `heard` (`server/desktop-computer.ts:31-41`). So the second post
+      is safe.
+   5. `grantLocalComputer` calls `attach` (`electron/cua.mjs:146-148`).
+      `attach` sends only to a child that is the current one
+      (`electron/local-computer-grant.mjs:16-33`). `changed` sends the grant
+      again after each change of the driver (`:34`).
+   6. Two new tests. A late listener gets the grant at the second `attach`
+      (`electron/local-computer-grant.node-test.mjs:49-59`). A test reads
+      the text of `main.mjs` and checks that the ready block calls
+      `grantLocalComputer(proc, ` (`:61-68`). The second post of the token
+      still has no test.
+   7. The phone credential key goes to the same listener of the child
+      (`server/index.ts:1480`, `server/phone-secret.ts:348`). Main posts it
+      only at `spawn` (`electron/main.mjs:788-796`, `:1157`). So the same
+      race can lose it. This is an inference from the code. No test covers
+      it. `tailnetShare.attach` also posts only at `spawn` (`:1156`), but
+      the share waits for an answer of the server
+      (`electron/tailnet-share.mjs:219-235`). What it does when no answer
+      comes is not verified.
+   8. The problem of `changelog.md` section 5: "State lost at a restart or a
+      crash" (a right of the child is lost at a start of the server). This
+      is the second fix of the same race, after `82b9c9d86` (#7935) on the
+      same day. The reference fixes the messages of the private port one at
+      a time, not the race.
+2. **The poll of saved servers stops in a hidden window** (`2f8dffd9b`,
+   not an owned commit of this file). Settings → Servers reads
+   `computerSharing.servers` each 5 s. It now skips a read while the
+   document is hidden, and it reads again on `visibilitychange`
+   (`src/components/ConnectedWorkspacesSettings.tsx:46-55`). Section 5
+   changes. No problem of section 5: this is a performance change.
+3. **The window keeps the event stream** (`087b3a950`, `ac8d1760c`). A direct browser now gets its live updates over a
+   WebSocket on `/api/events` ([`headless-server.md`](headless-server.md)
+   has the facts). The window of the desktop app never tries the socket.
+   `isDirectWebBrowser` is false when `window.ogb.platform` exists. It is
+   also false for a page on `localhost`, `127.0.0.1` or `[::1]`
+   (`src/lib/websocket-events.ts:4-8`). So the window and a browser page on
+   this computer keep SSE. No problem of section 5.
+4. **The notice ids that a page may record** (`1f3eaef82`, `32a789012`).
+   `DESKTOP_NOTICES` is the list of notices that a page may record as seen
+   in `desktop-prefs.json` (`electron/desktop-prefs.mjs:14-18`).
+   1. It gets `modelgo-offer-2026-12`, the id of the new ModelGo card.
+   2. It keeps `boat-credit-2026-11`, the id of the Boat credit card that
+      `32a789012` removed. A Cloud on an older version still asks for it,
+      and a desktop that closed the card still answers that it was seen
+      (comment `:14-16`, test `electron/desktop-prefs.node-test.mjs:28-38`).
+   3. The problem of `changelog.md` section 5: "A feature added, then
+      removed or reversed". The Boat offer is removed, and its id must stay
+      for older versions. The ModelGo card was a card, then a slide of
+      What's new, and is a card again. [`onboarding.md`](onboarding.md) owns
+      the notice queue.
+5. **The server child gets the Boat sign-in in its environment**
+   (`2576853d6`, not an owned commit of this file). A packaged app sets
+   `OMB_BOAT_SIGN_IN` in the environment of the server child, also when it
+   is empty (`electron/main.mjs:1122`,
+   `electron/boat-sign-in-store.mjs:15-18`). Each later read and write goes
+   over the private port. The receive chain of main asks the Boat store
+   first (`electron/main.mjs:1148`, `electron/boat-sign-in-store.mjs:1-3`).
+   Section 4 changes. The problem of `changelog.md` section 5: "A secret or
+   an access right in the wrong place" ("Cloud secrets over a pipe, not the
+   environment", v0.1.92). Whether the server removes the variable from the
+   environment of the engines is not verified.
+6. **The size cap of `electron/main.mjs`.** The release bump `a81454074`
+   (v0.1.188) sets the cap to 3,117 lines
+   (`scripts/testing/file-size-ratchet.test.ts:21`). The file has 3,117
+   lines. Step 6 of "The token post at ready" in the section before gives
+   the values at `fa1a92378` (3,124 and 3,123).
+
+**Lines that moved.** The older sections cite these lines. A fact changes
+only where an item above says so.
+
+- The section "Changes up to `fa1a92378`" (lines at `fa1a92378`):
+  - `electron/main.mjs` (3,123 lines, now 3,117): `:144-150` is
+    `:145-151`. `:1076-1078` is `:1077-1079`. `:1154` is `:1156`.
+    `:1174-1181` is `:1176-1183`. `:1515` is `:1517`. `:2580` is `:2574`.
+    `:2599` is `:2593`. `:2689` is `:2683`. `:2804` is `:2798`. `:2930` is
+    `:2924`.
+  - `server/index.ts`: `:1443-1455` is `:1444-1456`. `:1472-1475` is
+    `:1474-1477`.
+  - `electron/desktop-prefs.mjs` (272 lines, now 275): each line after
+    `:14` moves down by 3. `:35-36` is `:38-39`. `:66-70` is `:69-73`.
+    `:83` is `:86`. `:97-101` is `:100-104`. `:117-140` is `:120-143`.
+    `:118-121` is `:121-124`. `:127-134` is `:130-137`. `:129` is `:132`.
+    `:130-132` is `:133-135`. `:148-155` is `:151-158`. `:226-233` is
+    `:229-236`. `:228-233` is `:231-236`. `:234-238` is `:237-241`.
+    `:267-270` is `:270-273`. `:1-3` does not move.
+  - `electron/desktop-prefs.node-test.mjs` (532 lines, now 544): `:28-57`
+    is `:40-69`. `:46-50` is `:58-62`. `:185-232` is `:197-244`.
+    `:233-241` is `:245-253`.
+  - `electron/preload.cjs`: `:848-849` is `:849-850`.
+- The other sections (lines at `42f86aefd`), moved by commits of this
+  range:
+  - `src/components/SidebarThreadRow.tsx` (506 lines, now 507): `:437-440`
+    is `:438-441`. `:473` is `:474`. `:474` is `:475`. Its test (864 lines,
+    now 870): `:591-619` is `:597-625`. Copy link does not change.
+  - `src/components/ConnectedWorkspacesSettings.tsx` (169 lines, now 174):
+    `:48` is `:51`. `:61-63` is `:66-68`. `:91` is `:96`. `:40` does not
+    move.
+  - `src/styles.css`: the rule for software rendering `:1831-1837` is
+    `:1839-1845` (one line of that move came before `fa1a92378`). The range `1828-1840` of section 2 is `1836-1848`.
+  - `src/components/settings/pages/AppPages.tsx:72` does not move.
 
 ## 2. Files read completely
 
@@ -530,6 +705,32 @@ One reader read `git show` of each of the eight commits and
 | the 12 files of `d1f469ec8` and `2d8c4bc59` | - | the diff of each commit, and the net diff of the range |
 | `scripts/testing/file-size-ratchet.test.ts` | - | 21 |
 
+### 2.2 The update to `54a74441f` (v0.1.190)
+
+One reader read the whole diff of each owned commit, and the net diff
+`fa1a92378..54a74441f` of each file below. The lead checked the cited lines
+at `54a74441f`. Line counts are at `54a74441f`.
+
+| File | Lines | Ranges |
+|---|---|---|
+| `electron/local-computer-grant.mjs` | 36 | all |
+| `electron/local-computer-grant.node-test.mjs` | - | 47-68 |
+| `electron/main.mjs` | 3,117 | the net diff, and 145-151, 788-796, 1077-1079, 1099-1184, 1517, 2574, 2593, 2683, 2798, 2924 |
+| `electron/desktop-prefs.mjs` | 275 | the net diff, and 12-20, 38-39, 69-73, 86, 100-104, 120-158, 229-241, 270-273 |
+| `electron/desktop-prefs.node-test.mjs` | 544 | the net diff, and 28-40, 58-62, 197, 244-253 |
+| `electron/boat-sign-in-store.mjs` | - | 1-30 |
+| `electron/tailnet-share.mjs` | - | 215-240 |
+| `electron/cua.mjs` | - | 143-150 |
+| `server/desktop-computer.ts` | - | 25-45 |
+| `server/index.ts` | 15,157 | 1440-1490 |
+| `server/phone-secret.ts` | - | 340-350 |
+| `src/lib/websocket-events.ts` | 40 | 1-14 |
+| `src/components/ConnectedWorkspacesSettings.tsx` | 174 | the net diff, and 38-68, 94-97 |
+| `src/components/SidebarThreadRow.tsx`, its test | 507, 870 | the net diff, and 436-442, 472-476; test 595-626 |
+| `src/styles.css` | - | the net diff, and 1836-1848 |
+| `scripts/testing/file-size-ratchet.test.ts` | - | 18-24 |
+| `electron/lent-screen-presence.mjs`, `scripts/check-electron.mjs`, `scripts/pre-push-check.mjs`, `vite.config.ts`, `electron/diagnostics.mjs`, `src/types/ogb.d.ts` | - | the net diff of the range |
+
 ## 3. How it works
 
 ### 3.1 The start of the app
@@ -602,7 +803,9 @@ the edge cases, read at `42f86aefd`.
    ports are taken (`electron/main.mjs:1208`, `electron/error-pages.mjs:23-34`).
 7. When the probe says `ready`, main posts the mutation token to the child
    again, after the post at `spawn` (`electron/main.mjs:1174-1181` at
-   `fa1a92378`, changed after v0.1.187).
+   `fa1a92378`, changed after v0.1.187). Main also posts the computer grant
+   again there (`electron/main.mjs:1181` at `54a74441f`, changed in
+   v0.1.190). The phone credential key is still posted only at `spawn`.
 
 The worst case (inference from the constants). Each try costs at most its
 probe time and the 9.5 s stop wait. A child that does not stop in 9.5 s ends
@@ -969,7 +1172,10 @@ Edge cases:
    the server that the app started may drive it. The app gives the driver
    connection to that one child over the private utility-process port. "No
    file, environment variable or HTTP route supplies it"
-   (`server/desktop-computer.ts:2-6`).
+   (`server/desktop-computer.ts:2-6`). The app sends the grant at `spawn`,
+   again when the child is ready, and after each change of the driver
+   (`electron/main.mjs:1157`, `:1181`, `electron/local-computer-grant.mjs:34`
+   at `54a74441f`, changed in v0.1.190).
 3. A server of `serve` is plain Node with no parent port. So `granted()`
    stays false and `connection()` stays null (`server/desktop-computer.ts:26-47`).
    A test shows that `OMB_DESKTOP_PARENT=1` and a record file are not enough
@@ -1030,7 +1236,10 @@ Edge cases:
 
 Environment variables of the child (`electron/main.mjs:1111-1132`):
 `OMB_DATA_DIR`, `OMB_PORT`, `OMB_DESKTOP_PARENT=1`, the lease capability, the
-proxy and the credentials. Variables of the shell: `OMB_LINUX_GPU`,
+proxy and the credentials. A packaged app also sets `OMB_BOAT_SIGN_IN`, the
+"Sign in with Boat" connection, also when it is empty
+(`electron/main.mjs:1122` at `54a74441f`, changed in v0.1.190). Variables
+of the shell: `OMB_LINUX_GPU`,
 `OMB_EXTRA_PATH`, `OMB_SERVE_READY_TIMEOUT_MS`, `OMB_UPDATE_INSTALL=terminal`,
 `OMB_CLOUD_STAGING=1`.
 
@@ -1111,7 +1320,8 @@ every 5 minutes" (`electron/error-pages.mjs:23-34`, `src/locales/en.json:10046`)
   (`src/components/ConnectedWorkspacesSettings.tsx:40`, `:91`).
 - one `pending` flag for the page blocks each action while one action runs
   (`:61-63`). A Settings page polls `computerSharing.servers` each 5 s
-  (`:48`).
+  (`:48`). It now skips a poll while the window is hidden, and polls again
+  when the window shows (`:46-55` at `54a74441f`, changed in v0.1.190).
 
 **The Connect sheet** (`src/components/PlaceAddSheet.tsx`): one field for the
 address or link, a "Check again" button (`:152`), Escape, X or a click
@@ -1474,7 +1684,18 @@ service).**
 - Whether electron-builder writes `resources/package-type` for pacman, and
   whether a pacman upgrade runs the hook again.
 - Whether the desktop sends the computer grant again after a restart of the
-  server child.
+  server child. Answered in v0.1.190: main sends it at each `spawn`, again
+  at `ready`, and after each change of the driver (section "Changes up to
+  `54a74441f`", item 1).
+- After v0.1.190: whether the phone credential key, posted only at
+  `spawn`, can be lost by the same race as the grant. No test covers it.
+  Also, what the Tailscale share does when the server never answers its
+  post at `spawn`.
+- After v0.1.190: whether the server removes `OMB_BOAT_SIGN_IN` from the
+  environment of the engines that it starts.
+- After v0.1.190: the other `electron/main.mjs` lines of the older sections
+  are at `42f86aefd`. Only the lines in "Lines that moved" are mapped to
+  `54a74441f`.
 - The Linux GPU problems of WebKitGTK, which our window uses. The reference
   has only Chromium facts. We need our own check on NVIDIA and Wayland.
 - The Tauri API names in section 7 and the licenses of the Tauri plugins.

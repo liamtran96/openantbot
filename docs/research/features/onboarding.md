@@ -98,10 +98,10 @@ The main findings:
    (`src/components/onboarding/WelcomeFlow.tsx:96-102`).
 2. A browser mark, not the settings file, then hides the welcome in that
    browser. Another browser shows the welcome again
-   (`src/lib/analytics.ts:208-210`, `src/lib/onboarding.ts:65`,
+   (`src/lib/analytics.ts:228-233`, `src/lib/onboarding.ts:65`,
    `scripts/verify-onboarding-ui.ts:116-125`).
 3. All one-time hints are one list of strings in the settings file. Each save
-   replaces the whole list (`server/config.ts:892-901`).
+   replaces the whole list (`server/config.ts:855-864`).
 4. The import copies literal MCP secrets (`GITHUB_TOKEN`,
    `Authorization: Bearer …`) into the settings file in clear text
    (`server/setup-import.test.ts:603-605`). The move from the other product
@@ -116,14 +116,14 @@ The main findings:
 7. Much of the onboarding history is still in the code: the feature reel is
    gone, but its field `reelSeen` stays. A "one release" legacy gate is still
    active. Two of the four first-chat spotlights can never show
-   (`server/config.ts:233`, `src/lib/onboarding.ts:65`,
+   (`server/config.ts:217`, `src/lib/onboarding.ts:65`,
    `src/components/onboarding/FirstConversationTour.tsx:25`).
 
 Terms, each explained one time:
 
 - **Onboarding record:** the object `onboarding` in the workspace's
   `config.json`. It has `completedAt`, `version`, `reelSeen`, `hintsSeen` and
-  `firstTurnAt` (`server/config.ts:230-236`).
+  `firstTurnAt` (`server/config.ts:214-220`).
 - **Hint:** a string id in `onboarding.hintsSeen`. A hint marks a one-time
   thing as seen or done, for example `met-chief-v1` or `tour.composer`.
 - **Welcome gate:** the rule that decides if the welcome shows
@@ -181,6 +181,131 @@ cite the gate at `42f86aefd`: `:203-210`, `:204-210`, `:205-210` and
 The rule accepts a plain `http:` name only when it ends in `.ts.net`
 (`packages/phone-protocol/src/pairing-code.ts:126`). That each MagicDNS
 name ends in `.ts.net` is not verified.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `42f86aefd`. The update after v0.1.187 read the
+commits from `238f2c67e` to `fa1a92378`. The commits from `42f86aefd` to
+`238f2c67e` are not read yet: they belong to the catch-up batch. This
+section reads the commits from `fa1a92378` to `54a74441f` (2026-12-01, the
+tag v0.1.190). Each line number in this section is at `54a74441f`.
+
+The version bumps of v0.1.188 (`a81454074`) and v0.1.189 (`65a5e2070`)
+have no tag and no release. So the version of a change below is the first
+version bump that contains its commit.
+
+This file has no owned commit in this range. The reader read five commits
+of other groups that touch onboarding files: `68441ff45`, `ec4ef14f7`,
+`6638665dc`, `1f3eaef82` and `32a789012`. Two more commits change facts of
+this file: `82e5a4ea3` and `16e795aa4`.
+
+1. **The wizard's pairing text says 10 minutes** (`82e5a4ea3`, v0.1.188,
+   "fix(cli): phone pairing says the code lasts 10 minutes"). The phone
+   step prints "The code works once and expires after 10 minutes"
+   (`server/cli-phone-setup.ts:130`). A test checks the words "10
+   minutes" (`server/cli-phone-setup.test.ts:245`). The server default is
+   `PAIRING_CODE_TTL_MS = 10 * 60_000` (`server/sessions.ts:25`, used at
+   `:385`). So the text and the server now agree. The text is still a
+   literal, not built from the constant. Sections 3.13 and 8 ("New facts
+   for open proposals") had the old mismatch.
+2. **A switch turns off the promotional cards** (`6638665dc`, v0.1.188).
+   The switch is "Promotional messages", with the line "Show upgrade
+   offers and sponsored messages." (`src/locales/en.json:12366-12367`). It
+   is in Settings → Features in both modes
+   (`src/components/settings/pages/FeaturesPage.tsx:58`). It is on unless
+   `features.promotions` is `false` (`src/lib/feature-flags.ts:105-108`).
+   When it is off, the window does not show:
+   - the Cloud intro card (`src/components/AppNotices.tsx:149`, `:299`);
+   - the buy offers and the plan slides of What's new (`:162`, `:176`);
+   - the "start a team" slide and popup, but only when the Teams action is
+     `start` (`:195`);
+   - the sponsor cards, the Product Hunt card and the star card (`:257`,
+     `:297`, `:306`).
+
+   The switch does not hide the welcome or the "Move from <other
+   product>" popup (`grokDue`, `:232-233`). The rule that promotions wait
+   for the first reply stays (`:220-227`).
+3. **The sponsor card comes back under a new hint id** (`1f3eaef82`,
+   v0.1.189). Its id is `modelgo-offer-2026-12` (`src/lib/notices.ts:35`).
+   The old id, `modelgo-offer-2026-11`, was a slide of What's new, and
+   closing What's new counted it as seen (`src/lib/notices.ts:30-31`,
+   `docs/announcements.md:259-269`). The commit message says that "since
+   0.1.186 nobody saw it". The facts for onboarding:
+   - The card never shows in the launch that a welcome took, and never
+     before a first reply (`src/components/AppNotices.tsx:226`,
+     `:278-279`).
+   - Only its own buttons, X or Escape count it as seen (`:369-372`). The
+     seen mark goes into the same `hintsSeen` list of the onboarding
+     record, into the desktop file (`electron/desktop-prefs.mjs:17-18`) and,
+     on a Team Cloud, into the record of each person
+     (`packages/phone-protocol/src/cloud-hints.ts:12-13`).
+   - So each new campaign adds one more id to the one list that each save
+     replaces as a whole (main finding 3, and section 9 on the limit of
+     100 hints).
+4. **The credit card of Boat, a cloud vendor, is gone** (`32a789012`,
+   v0.1.188).
+   Its notice id leaves `src/lib/notices.ts`. The desktop keeps
+   `"boat-credit-2026-11"` as a retired id that a page may still record,
+   because "a Cloud on an older version still asks"
+   (`electron/desktop-prefs.mjs:14-17`). So the list of ids that a page may
+   record keeps ids of removed cards.
+5. **The popup queue no longer polls each second** (`16e795aa4`,
+   v0.1.188). `useOtherDialogOpen` used a 1 s timer. Now one shared
+   `MutationObserver` on `document.body` watches some attributes, and a
+   `visibilitychange` listener checks again when the window shows
+   (`src/components/notice-dialogs.ts:15-18`, `:27-64`, `:66-83`). The
+   rule is the same: a visible first-run screen of a Cloud holds back the
+   queued popups (`FIRST_SCREENS`, `:14`; `otherDialogOpen`, `:22-25`).
+   The file has 83 lines, not 31.
+6. **Changes that move no fact of this file:**
+   - `68441ff45` (v0.1.188): the demo composer of screen 1 wraps a long
+     text, and the buttons under it are 28 px higher
+     (`src/components/onboarding/MeetScreen.tsx:45-46`, `:121-122`). The
+     file keeps 156 lines.
+   - `ec4ef14f7` (v0.1.188): the docs page of the first bot gets a section
+     "Start from a template"
+     (`apps/docs/content/docs/getting-started/first-bot.mdx:26-30`). The
+     page has 65 lines.
+7. **`saveConfig` has one exception to its null rule.** A `null` value
+   deletes a key in each section except `threadTitles`
+   (`server/config.ts:862-864`). The `onboarding` section is not the
+   exception, so main finding 3 and 3.4 stay true.
+
+**The problems of `changelog.md` section 5.**
+
+| Problem | In this range | Item |
+|---|---|---|
+| A feature added, then removed or reversed | The sponsor card went into What's new in v0.1.186 and came back as its own card under a new id. The credit card of Boat was added, then removed, and its id stays as a retired id | 3, 4 |
+
+**The older sections.** Sections 1, 3.1 to 3.4, 3.8 to 3.10 and 3.12 to
+3.17, and sections 4, 5, 7, 8 and 9 now give the line at `54a74441f` for
+each citation whose file the range changed, and for `src/lib/analytics.ts`. The lines of
+`analytics.ts` moved by 23 in `3ed8c1b0c`, before this range: the email
+gate is at `src/lib/analytics.ts:227-233`, and both functions still call
+`localStorage` with no `try` (`:229`, `:232`). The tables of section 2 and
+the list "Checked by the main session" stay a record of the read at
+`42f86aefd`. The lines that moved only before this range are not
+corrected yet: `src/components/TriggersPage.tsx`,
+`src/components/ApprovalCard.tsx` and `server/imported-skills.ts`. They
+belong to the catch-up batch.
+
+The new lengths of the files that section 2 lists and that the range
+changed: `server/config.ts` 1,192, `server/index.ts` 15,157,
+`src/components/AppNotices.tsx` 445, `src/components/notice-dialogs.ts`
+83, `src/lib/notices.ts` 211, `electron/desktop-prefs.mjs` 275,
+`packages/phone-protocol/src/cloud-hints.ts` 45,
+`apps/docs/content/docs/getting-started/first-bot.mdx` 65 and
+`src/locales/en.json` 12,539.
+
+**What the reader read for this update.** The diffs of the five commits
+for their onboarding files, and the net diffs of `MeetScreen.tsx`,
+`first-bot.mdx`, `settings-places.ts`, `desktop-prefs.mjs`,
+`cloud-hints.ts`, `cli-phone-setup.ts`, `notice-dialogs.ts` and the
+`saveConfig` part of `server/config.ts`. It read `AppNotices.tsx` in
+ranges. It mapped each moved citation by the text of its first line. The
+writer of this section checked items 1 to 5 and the moved lines of
+`server/config.ts`, `server/index.ts`, `src/App.tsx`, `en.json` and
+`server/mcp-registry.ts` against the code at `54a74441f`.
 
 ## 2. Files read completely
 
@@ -433,7 +558,7 @@ The main session read these lines at `42f86aefd`. All agree with the reports.
 ### 3.1 The welcome gate: who sees the welcome
 
 `WelcomeGate` is mounted next to the main window, inside the store provider,
-so the welcome covers the app (`src/App.tsx:559-581`).
+so the welcome covers the app (`src/App.tsx:573-595`).
 
 1. The gate finds the viewer (`useWelcomeViewer`,
    `src/components/onboarding/WelcomeGate.tsx:17-35`):
@@ -524,7 +649,7 @@ so the welcome covers the app (`src/App.tsx:559-581`).
    welcome.
 6. Screen 2, "Introducing your Chief of Staff" (`ChiefIntro.tsx`):
    - The chat area behind it is an inert empty shell
-     (`EmptyChatShell.tsx:4-15`, `src/App.tsx:471-472`). The default bot
+     (`EmptyChatShell.tsx:4-15`, `src/App.tsx:485-486`). The default bot
      stays out of the sidebar until it lands (`src/lib/default-bot.ts:138-153`).
    - For 300 ms the screen ignores clicks, Enter and Space, "so a double
      click on Next never presses Create" (`ChiefIntro.tsx:11-12`, `:64-68`).
@@ -560,7 +685,7 @@ so the welcome covers the app (`src/App.tsx:559-581`).
    Each call passes `"completed"`, also after "Set up later"
    (`WelcomeFlow.tsx:113`, `:170`).
 2. It writes `localStorage["omb-email-gate"] = "submitted"`
-   (`src/lib/analytics.ts:208-210`). This is the legacy mark of step 2.5 of
+   (`src/lib/analytics.ts:231-233`). This is the legacy mark of step 2.5 of
    section 3.1.
 3. On a first run it writes `sessionStorage["omb.onboarding.welcomeFinished"]`.
    The Cloud Pro popup reads it and waits for a later start of the app. A
@@ -589,13 +714,15 @@ Error paths of the end:
   `met-chief-v1` is never saved, so the corner popups that read
   `firstChatQuiet` are not held back in the first chat
   (`src/lib/corner-popup.ts:6-15`, `:24-29`). The promotions still wait for
-  the first reply (`src/components/AppNotices.tsx:217-224`).
+  the first reply (`src/components/AppNotices.tsx:220-227`). The person can
+  turn the promotions off with the switch "Promotional messages"
+  (`src/lib/feature-flags.ts:105-108`) (changed up to v0.1.190).
 - **The bot and the record disagree.** The bot patch from screen 2 can
   succeed while the config save fails. Then the default bot is `welcomed`
   and the record is not complete (`scripts/verify-onboarding-ui.ts:97-99`,
   `:118`).
 - **Blocked storage.** `emailGateDone` and `setEmailGateDone` call
-  `localStorage` with no `try` (`src/lib/analytics.ts:205-210`). Fully
+  `localStorage` with no `try` (`src/lib/analytics.ts:228-233`). Fully
   blocked storage makes the render of the gate throw
   (`WelcomeGate.tsx:43`, `:63`). A write that fails stops `finish` after
   `finishing.current = true` and before `onDone`, so the welcome stays on
@@ -603,34 +730,34 @@ Error paths of the end:
   tested: the tests mock analytics (`WelcomeFlow.test.ts:17`).
 - **A corrupt `config.json`.** The server reads it as the defaults, so the
   welcome is due again. A save is refused for a file it cannot read
-  (`server/config.ts:698-714`, `:884-885`). So the end of that welcome fails
+  (`server/config.ts:662-678`, `:847-848`). So the end of that welcome fails
   with no message.
 
 ### 3.4 How the server saves the onboarding record
 
-1. `PUT|PATCH /api/config` (`server/routes/config.ts:144-...`):
-   - A paired phone may change only API keys. Else 403 (`:146-149`).
+1. `PUT|PATCH /api/config` (`server/routes/config.ts:147-...`):
+   - A paired phone may change only API keys. Else 403 (`:149-152`).
    - On a Team Cloud, personal hints are kept for each person, and the team
-     record keeps its own (`:165-171`,
-     `packages/phone-protocol/src/cloud-hints.ts:8-11`).
-   - An empty patch gives 400 "nothing to save" (`:196`).
-2. `saveConfig` (`server/config.ts:876-997`):
+     record keeps its own (`:180-186`,
+     `packages/phone-protocol/src/cloud-hints.ts:8-13`).
+   - An empty patch gives 400 "nothing to save" (`:220`).
+2. `saveConfig` (`server/config.ts:843-962`):
    - It refuses when the file on disk cannot be read or is not valid
-     (`:884-885`).
-   - It checks the patch against the schema (`:887`). The schema of
+     (`:847-848`).
+   - It checks the patch against the schema (`:850`). The schema of
      `onboarding` is strict. A hint has 1 to 60 characters, and the list has
-     at most 100 hints (`:230-236`). So a list of 101 hints, or an unknown
+     at most 100 hints (`:214-220`). So a list of 101 hints, or an unknown
      key, fails the whole save.
    - It merges each section with `Object.assign`. **So `hintsSeen` is
-     replaced as a whole by the list that the client sends** (`:892-901`).
+     replaced as a whole by the list that the client sends** (`:855-864`).
      The client builds that list from its own copy of the record
      (`src/lib/onboarding.ts:86-96`).
    - It writes a backup of the old file, then the new file with an atomic
-     write and mode 0600 (`:988-990`). Then it sends a `config` event to
-     each open window (`server/routes/config.ts:713-714`).
+     write and mode 0600 (`:952-954`). Then it sends a `config` event to
+     each open window (`server/routes/config.ts:750-751`).
 3. `GET /api/config` gives the record with defaults: `completedAt ""`,
    `version 0`, `reelSeen false`, `hintsSeen []`, and `firstTurnAt` only when
-   set (`server/index.ts:11627-11633`).
+   set (`server/index.ts:11598-11604`).
 4. Edge case. Two windows that save hints at the same time can drop a hint,
    because each one sends its whole list. Inferred from the merge code, not
    tested.
@@ -747,7 +874,7 @@ Error paths of the end:
 2. Who can call it. `GET` and `POST /api/setup-import` answer only when all
    three are true (`server/routes/setup-import.ts:87`):
    - `local`: the server is the desktop app's own server, not a Cloud home
-     and not a hosted workspace (`server/index.ts:12232`).
+     and not a hosted workspace (`server/index.ts:12203`).
    - The caller is the loopback owner.
    - The caller does not have service trust.
    The reason: on `openmausbot serve`, "any local process, a bot's shell among
@@ -800,7 +927,7 @@ Error paths of the end:
      `:374`).
 4. Each file that is left out adds 1 to `filesLeftOut`. The UI line says
    only "Large or non-text files in skill folders were left out."
-   (`src/locales/en.json:3782`). It does not say that secret files were left
+   (`src/locales/en.json:3849`). It does not say that secret files were left
    out too.
 5. The copy. All skills go in one call to `storeImportedSkills`
    (`server/setup-import.ts:452`). Each skill goes to a staging folder, then
@@ -850,16 +977,16 @@ Error paths of the end:
    - It runs only when no MCP change is in progress. Else each server is
      skipped as `busy` (`:702-705`).
    - It adds only as many servers as the shared list has room for. The rest
-     are `limit` (`:710-711`, `server/mcp-registry.ts:137-141`).
+     are `limit` (`:710-711`, `server/mcp-registry.ts:140-144`).
    - One save writes the whole map, **each new server with
      `enabled: false`** (`:715`). The map goes into `config.json`, mode 0600,
-     with a backup (`server/index.ts:11674-11677`, `server/config.ts:989-990`).
+     with a backup (`server/index.ts:11645-11648`, `server/config.ts:953-954`).
    - The new servers have no `bot` field, so they are shared. When the person
      switches one on, every bot gets it with the person's literal values
-     (`server/mcp-registry.ts:137-141`).
+     (`server/mcp-registry.ts:140-144`).
 6. The answers of the import carry names and counts only. The MCP list shows
    `envKeys` and `headerKeys` only, but it shows `url` and `args` in full
-   (`server/mcp-registry.ts:498-530`). So a token in a URL query or in an
+   (`server/mcp-registry.ts:509-541`). So a token in a URL query or in an
    argument shows in the list.
 7. A failed save makes each server `failed`, and the skills still come in.
    A failed skill store makes each skill `failed`, and the servers still come
@@ -920,7 +1047,7 @@ Error paths of the end:
       `SSH_CONNECTION` is set (`:182-187`).
    3. The login command gets the process environment without the provider
       keys and the workspace credentials (`:43-47`,
-      `server/credential-env.ts:57-60`, `:77-98`).
+      `server/credential-env.ts:58-61`, `:78-99`).
    4. It checks the engine again. Only a confirmed sign-in counts, not the
       exit code (`:191-194`).
    5. Not signed in, with a key engine (Gemini, DeepSeek): a hidden prompt.
@@ -981,9 +1108,12 @@ Error paths of the end:
      answers as this same server. Only then does it make a pairing code with
      client scope (`:335-347`). Without a route, it makes an owner code for
      the local browser (`:869-872`).
-   - The pairing text says the code "expires after five minutes"
-     (`server/cli-phone-setup.ts:130`). The server's default is 10 minutes
-     ([`security-model.md`](security-model.md), commit `d818c28aa`).
+   - The pairing text said that the code "expires after five minutes".
+     The server's default is 10 minutes
+     ([`security-model.md`](security-model.md), commit `d818c28aa`). Since
+     `82e5a4ea3` the text says "expires after 10 minutes"
+     (`server/cli-phone-setup.ts:130`, `server/sessions.ts:25`). The text is
+     still a literal (changed up to v0.1.190).
 
 ### 3.14 The Cloud welcome, as the desktop shows it
 
@@ -1025,7 +1155,7 @@ Error paths of the end:
 8. A choice of another bot only steps the welcome aside for this session.
    "Skip setup" ends it for good (`CloudWelcome.tsx:114-122`, `:150-154`).
 9. "Move a bot here from My Cloud" (Team Cloud only). The preload refuses a
-   move without a real click (`electron/preload.cjs:620-621`), and the main
+   move without a real click (`electron/preload.cjs:621-622`), and the main
    process draws its own confirm (`BringMyCloud.tsx:18-19`).
 10. Edge cases, inferred from code, not tested:
     - "Skip setup" and "Say hi" save with a call that nobody waits for. When
@@ -1038,14 +1168,14 @@ Error paths of the end:
 ### 3.15 The first hour of a new personal Cloud
 
 1. When. At boot, a personal Cloud whose store has no bots is "fresh"
-   (`server/index.ts:2809`, `server/store.ts:2247`). The seeded default bot
+   (`server/index.ts:2814`, `server/store.ts:2244`). The seeded default bot
    gets a greeting by the person's first name. The first name never comes
    from a role address such as `info` (`server/host/first-hour.ts:156-172`).
 2. `begin()` runs one time only: "the first hour begins, and never again"
    (`first-hour.ts:548-550`). It saves `first-hour.json` (mode 0600), then
    calls `welcomeDone()`, which writes `cloud-welcome-done` into the config
    and sends the new config to each window (`:553-555`,
-   `server/index.ts:8763`). **So the three-step desktop welcome never shows
+   `server/index.ts:8756`). **So the three-step desktop welcome never shows
    on a new personal Cloud.** It still shows on a Team Cloud and on a Cloud
    where the first hour did not begin (`first-hour-host.ts:81`).
 3. The steps, each one saved with its time in `first-hour.json`
@@ -1132,7 +1262,8 @@ Error paths of the end:
 8. While the dialog is open, it stops each drag event on the window, because
    "one Send would hand a private export to its model" (`GrokMoveDialog.tsx:260-276`).
 9. A popup "Move from <other product>" comes 6 s after the first messages of the
-   first chat, one time for each person (`AppNotices.tsx:76-77`, `:227-239`).
+   first chat, one time for each person (`AppNotices.tsx:78-79`, `:230-242`).
+   The switch "Promotional messages" does not hide it (`:232-233`) (changed up to v0.1.190).
 10. All move routes use the same gate as the import (3.8 step 2).
 11. At each start, the routes delete `cursor-session.json`, the file of a
     removed Cursor sign-in, so "no live token stays behind"
@@ -1153,7 +1284,8 @@ Error paths of the end:
   `limit` skips, the UI, and the contrast with the move, which keeps header
   names only.
 - [`security-model.md`](security-model.md) has pairing. This file adds when
-  the wizard makes a code, and the five-minute text.
+  the wizard makes a code, and the five-minute text. Since `82e5a4ea3` the
+  text says 10 minutes (changed up to v0.1.190).
 - No research file has these parts yet:
   - the app tour and the first-conversation spotlights
   - the terminal wizard
@@ -1164,22 +1296,22 @@ Error paths of the end:
 
 ### The onboarding record
 
-The object `onboarding` in `<data>/config.json` (`server/config.ts:230-236`,
-`:395`, `:471`). All fields are optional, and the schema is strict.
+The object `onboarding` in `<data>/config.json` (`server/config.ts:214-220`,
+`:367`, `:389`). All fields are optional, and the schema is strict.
 
 | Field | Type and limit | Written by | Read by |
 |---|---|---|---|
 | `completedAt` | string, at most 40 | the end of the welcome (`src/lib/onboarding.ts:69-71`), "Replay app tour" on an old install (`AppSettingsRows.tsx:172`) | the welcome gate, the app tour, the spotlights |
 | `version` | integer 0 to 1000 | the same | the welcome gate (`>= 1`) |
-| `reelSeen` | boolean | **nothing**: the reel is gone | `GET /api/config` only (`server/index.ts:11630`) |
+| `reelSeen` | boolean | **nothing**: the reel is gone | `GET /api/config` only (`server/index.ts:11601`) |
 | `hintsSeen` | list of strings, 1 to 60 characters, at most 100 | each part below | each part below |
 | `firstTurnAt` | string, at most 40 | the server, one time, after the first good turn on a Cloud home (`server/cloud-home.ts:142-146`) | the Cloud welcome stage (`src/lib/cloud-setup.ts:46`) |
 
 The client type is `OnboardingStatus` (`src/lib/onboarding.ts:4-10`). Its
-doc in `src/state/config-status.ts:173-175` says "Server-owned so it follows
+doc in `src/state/config-status.ts:186-188` says "Server-owned so it follows
 the workspace". The record is for each workspace, not for each person
 (`docs/plans/2026-09-09-onboarding.md:100-102`), except the personal hints
-of a Team Cloud (`packages/phone-protocol/src/cloud-hints.ts:8-11`).
+of a Team Cloud (`packages/phone-protocol/src/cloud-hints.ts:8-13`).
 
 ### Hint ids
 
@@ -1189,17 +1321,18 @@ of a Team Cloud (`packages/phone-protocol/src/cloud-hints.ts:8-11`).
 | `tour.composer` … `tour.done` | One step of the app tour | `src/lib/guided-tour.ts:4-14` |
 | `spot.composer`, `spot.model`, `spot.approval`, `spot.connector` | One first-conversation spotlight | `FirstConversationTour.tsx:11-16` |
 | `onboarding-cloud-v1` | The Cloud hint was shown | `electron/onboarding-record.mjs:2` |
-| `cloud-welcome-shown`, `cloud-welcome-done`, `cloud-setup-hidden` | The Cloud welcome started, ended, or its card was hidden. Personal on a Team Cloud | `src/lib/cloud-setup.ts:6-10`, `packages/phone-protocol/src/cloud-hints.ts:1-11` |
+| `cloud-welcome-shown`, `cloud-welcome-done`, `cloud-setup-hidden` | The Cloud welcome started, ended, or its card was hidden. Personal on a Team Cloud | `src/lib/cloud-setup.ts:6-10`, `packages/phone-protocol/src/cloud-hints.ts:1-13` |
 | `cloud-welcome-bring`, `cloud-welcome-engine`, `cloud-welcome-files` | One step of the Cloud welcome | `src/lib/cloud-setup.ts:15` |
 | `cloud-setup-move-skipped`, `cloud-intent-asked`, `cloud-intent-given` | A choice in the Cloud set-up | `src/lib/cloud-setup.ts:6-10` |
-| `grok-move-2026-11` | The popup of the move was answered | `src/lib/notices.ts:29-30` |
-| `whats-new-2026-11` | The first "What's new" notice was seen | `electron/desktop-prefs.mjs:14-15` |
+| `grok-move-2026-11` | The popup of the move was answered | `src/lib/notices.ts:28-29` |
+| `whats-new-2026-11` | The first "What's new" notice was seen | `electron/desktop-prefs.mjs:17` |
+| `modelgo-offer-2026-12` | The sponsor's card was closed or used. Not an onboarding hint, but it is in the same list. Personal on a Team Cloud (changed up to v0.1.190) | `src/lib/notices.ts:35`, `packages/phone-protocol/src/cloud-hints.ts:12-13` |
 
 ### Browser storage
 
 | Key | Store | Value | Source |
 |---|---|---|---|
-| `omb-email-gate` | `localStorage` | `"submitted"`. The legacy mark that hides the welcome | `src/lib/analytics.ts:204-210` |
+| `omb-email-gate` | `localStorage` | `"submitted"`. The legacy mark that hides the welcome | `src/lib/analytics.ts:227-233` |
 | `omb.onboarding.welcomeDraft` | `localStorage` | `{"version":1,"beat":"meet"\|"chief"}` | `src/lib/welcome-draft.ts:9-28` |
 | `omb.onboarding.welcomeFinished` | `sessionStorage` | `"1"`. The welcome ended in this launch | `src/lib/onboarding.ts:130-148` |
 | `omb.onboarding.sharedWorkspaceHint` | `localStorage` | `"1"`. A hosted member closed the note | `SharedWorkspaceHint.tsx:5-20` |
@@ -1230,9 +1363,9 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 | `<data>/imported-skills/<name>/` | one copy of each imported skill | folder 0700, files 0400, scripts 0500 | `server/imported-skills.ts:27`, `:213-221` |
 | `<data>/skill-state/imported-skills.json` | the index: description, source, root, origin, label, `sha256`, `filesSha256`, `importedAt`, `warnings` | 0600 | `server/imported-skills.ts:28-47`, `:71-74` |
 | `<data>/skill-state/<botId>/imported-skills.json` | the choices of one bot: `{off: [], on: {name: filesSha256}}` | 0600 | `server/imported-skills.ts:30`, `:53-57` |
-| `<data>/config.json` → `mcpServers` | imported MCP servers, with literal `env` and `headers` | 0600 | `server/index.ts:11674-11677` |
+| `<data>/config.json` → `mcpServers` | imported MCP servers, with literal `env` and `headers` | 0600 | `server/index.ts:11645-11648` |
 | `<data>/config.json` → `instances`, `defaultModelSelection` | the wizard's connection and model. API keys in clear text | 0600 | `server/cli-setup.ts:178`, `:302`, `:322` |
-| `<data>/config.json` → `cliStartup` | `{access: "local"\|"tunnel"\|"tailscale"\|"public-url", publicUrl?, phone?: "ios"\|"android"}` | 0600 | `server/config.ts:298-303` |
+| `<data>/config.json` → `cliStartup` | `{access: "local"\|"tunnel"\|"tailscale"\|"public-url", publicUrl?, phone?: "ios"\|"android"}` | 0600 | `server/config.ts:282-287` |
 | `<data>/config.json.bak.<stamp>` | a copy before each save, old keys included | 0600 | `server/config-backup.ts:88-103` |
 | `<data>/tunnel-account.json` | the account of the managed phone route, clear text | 0600 in a 0700 folder | `server/tunnel.ts:61-78` |
 | `<data>/logs/server-<ms>-<pid>.log` | the log of a guided start | 0600, opened with `wx` | `server/cli.ts:739-745` |
@@ -1255,7 +1388,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 
 | Limit | Value | Source |
 |---|---|---|
-| Hints in the record | 100, each 1 to 60 characters | `server/config.ts:234` |
+| Hints in the record | 100, each 1 to 60 characters | `server/config.ts:218` |
 | A welcome or tour save | 10 s | `WelcomeFlow.tsx:99`, `GuidedTour.tsx:106` |
 | The welcome test call | 120 s | `welcome-ai.ts:48` |
 | The session call of the gate | 10 s | `WelcomeGate.tsx:17-35` |
@@ -1265,7 +1398,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 | Import: folders in each skill root | 500 | `server/setup-import.ts:158` |
 | Import: a file, a skill, all skills | 512 KiB, then 4 MiB and 200 files, then 48 MiB | `server/setup-import.ts:313-319` |
 | Import: link hops | 16 | `server/setup-import.ts:177` |
-| Import: shared MCP servers | 20 shared, 100 in all | `server/mcp-registry.ts:111-113` |
+| Import: shared MCP servers | 20 shared, 100 in all | `server/mcp-registry.ts:114-116` |
 | Wizard: model list, test message | 8 s, 30 s | `server/cli-api-setup.ts:46-54` |
 | Wizard: models on one page | 20 | `server/cli-setup.ts:107-122` |
 | Cloud welcome: save retry | 1 retry after 1,500 ms | `src/lib/cloud-welcome.ts:97` |
@@ -1279,7 +1412,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 
 ### The desktop welcome
 
-- **Screen 1** (`MeetScreen.tsx`, `src/locales/en.json:3707-3711`): a full
+- **Screen 1** (`MeetScreen.tsx`, `src/locales/en.json:3774-3778`): a full
   window with a scroll, at least 600 px high (`:102`). The mascot is 72 px:
   the brand logo, or the default bot's avatar (`:106-114`). The title is
   "Meet {app}" (`h1#welcome-title`). Under it is a demo composer: "Welcome to
@@ -1289,7 +1422,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
   nothing to install." With a working AI, the only button is "Next". With no
   AI, the screen shows the pills of
   [`engines-and-accounts.md`](engines-and-accounts.md) and "Set up later".
-- **Screen 2** (`ChiefIntro.tsx`, `en.json:3726-3731`): a modal, 440 px wide,
+- **Screen 2** (`ChiefIntro.tsx`, `en.json:3793-3798`): a modal, 440 px wide,
   over a scrim. The avatar is 64 px, with an orange crown badge
   (`#E8993A`, `:19-25`). The title is "Introducing your Chief of Staff". The
   text is "Your main point of contact. It checks in on its own and
@@ -1297,7 +1430,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
   bot" (only with own bots) and "Create Chief of Staff". The choose view is
   "Choose your Chief of Staff", a radio list of at most 282 px, and "Back" and
   "Confirm". A disabled bot has the title "Choose Claude or an ACP model
-  provider first" (`en.json:2383`).
+  provider first" (`en.json:2440`).
 - **Keys:** Enter presses the first enabled primary button. Tab stays inside
   the welcome. Escape on screen 1 moves on (`WelcomeFlow.tsx:31-47`,
   `:139-152`).
@@ -1306,7 +1439,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
   `cubic-bezier(0.22, 1, 0.36, 1)` (`docs/plans/2026-09-09-onboarding.md:81-89`).
   `reducedMotion()` reads the system setting and `data-reduced-motion`
   (`src/lib/onboarding.ts:287-290`).
-- **The organization row** (`OrganisationRow.tsx`, `en.json:3745-3753`)
+- **The organization row** (`OrganisationRow.tsx`, `en.json:3812-3820`)
   shows these texts in turn:
   - "Using {app} at work?", "Sign in with your organization." and "Sign in"
   - "Finish in your browser" and the user code
@@ -1320,10 +1453,10 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 "Replay app tour" ("A short walk through the main window.") and "Replay
 welcome tour" ("Meet the app and your Chief of Staff again, and connect an
 AI."), each with a "Replay" button (`AppSettingsRows.tsx:191-204`,
-`en.json:3786`, `:3819-3820`, `:11475-11476`). They are in the "Help" group of
+`en.json:3853`, `:3886-3887`, `:11652-11653`). They are in the "Help" group of
 the App page, in Advanced mode only (`AppPages.tsx:79`). The done card of the
 tour says "Replay this any time from Settings → This app → Help."
-(`en.json:3802`).
+(`en.json:3869`).
 
 ### The spotlights
 
@@ -1338,7 +1471,7 @@ is not measured, nothing shows.
 
 ### The import
 
-`ImportSettings.tsx` (`:97-220`, `en.json:3754-3785`, `:6583-6587`, `:11495`):
+`ImportSettings.tsx` (`:97-220`, `en.json:3821-3852`, `:6678-6682`, `:11672`):
 
 | State | What shows |
 |---|---|
@@ -1351,7 +1484,7 @@ is not measured, nothing shows.
 | Error | "Couldn't look at your AI apps." or "Couldn't bring them in.", with "Try again" and "Skip" |
 
 The subtitle promises: "Tools arrive switched off; logins and history are
-never read." (`en.json:6584`).
+never read." (`en.json:6679`).
 
 ### The terminal wizard
 
@@ -1363,7 +1496,7 @@ nothing in a plain terminal (`:47-52`, `:145-147`).
 
 ### The Cloud welcome
 
-`CloudWelcome.tsx` (`:179-208`, `en.json:1785-1873`): on a wide pane, a
+`CloudWelcome.tsx` (`:179-208`, `en.json:1834-1922`): on a wide pane, a
 250 px rail at the left and the step at the right. The title is "Welcome to
 {name}", with "A few quick steps and your bots work around the clock." Each
 step is a button with a number, a check, a spinner or a minus. The steps
@@ -1372,7 +1505,9 @@ ChatGPT or OpenCode") and "Files and apps" ("Optional"). "Skip setup" is at
 the bottom. The done page says "{name} is ready" and "Your bots now run 24/7.
 Close your laptop whenever you like.", with "Say hi to your Chief of Staff"
 and "Give it a job". A visible welcome holds back the queued popups
-(`src/components/notice-dialogs.ts:13-31`).
+(`src/components/notice-dialogs.ts:14`, `:22-25`, `:66-83`). The queue
+finds out with a `MutationObserver`, not with a poll each second
+(`:27-64`) (changed up to v0.1.190).
 
 ### The move dialog
 
@@ -1381,7 +1516,7 @@ over") and report ("{name} is here"). The preview shows counts only: no
 memory text, no schedule and no app names (`GrokMoveDialog.test.ts:56-61`).
 The error texts name the fix, for example "This has passwords or keys in it,
 so nothing was read: {keys}. Ask your Bot to write it again without them."
-(`en.json:8589-8594`).
+(`en.json:8744-8749`).
 
 ## 6. The tests
 
@@ -1466,7 +1601,7 @@ says what a first run must give:
 
 | Part of the reference | Reference files | Ours: crate and module | State |
 |---|---|---|---|
-| The onboarding record | `server/config.ts:230-236`, `src/lib/onboarding.ts:4-96` | `bot-core`, a typed field of the settings (`settings.rs`, step 6.2) | Not planned |
+| The onboarding record | `server/config.ts:214-220`, `src/lib/onboarding.ts:4-96` | `bot-core`, a typed field of the settings (`settings.rs`, step 6.2) | Not planned |
 | The welcome gate | `src/lib/onboarding.ts:55-67`, `WelcomeGate.tsx` | `bot-core` (a pure function of the settings) and `bot-desktop` (`ui/src/features/onboarding/`) | Not planned |
 | The two screens | `WelcomeFlow.tsx`, `MeetScreen.tsx`, `ChiefIntro.tsx` | `bot-desktop`, `ui/src/features/onboarding/` | Not planned |
 | The test call of an engine | `welcome-ai.ts`, `server/engine-check.ts` | `bot-engine`, one short turn through the `Driver` trait (step 5 or 9) | Not planned |
@@ -1536,7 +1671,7 @@ reference or is better than it.
     after. A failed save shows nothing (`WelcomeFlow.tsx:96-102`). A browser
     mark then hides the welcome in that browser, so the record stays
     incomplete there for good, and `met-chief-v1` is never saved. Another
-    browser shows the welcome again (`src/lib/analytics.ts:208-210`,
+    browser shows the welcome again (`src/lib/analytics.ts:228-233`,
     `src/lib/onboarding.ts:65`, `scripts/verify-onboarding-ui.ts:82-125`).
     No release of the changelog names this. The reason is the rule of
     `AGENTS.md`: "writes the row and its event in one transaction before
@@ -1545,7 +1680,7 @@ reference or is better than it.
     the core confirms it. One owner keeps the state, not two (the settings
     and the browser). Our window has one origin, so a browser mark gives
     nothing that the settings do not give.
-  - Source: `WelcomeFlow.tsx:88-105`, `src/lib/analytics.ts:203-210`,
+  - Source: `WelcomeFlow.tsx:88-105`, `src/lib/analytics.ts:227-233`,
     `src/lib/onboarding.ts:55-67`, `src/lib/corner-popup.ts:24-29`.
 - **T3 (plan, step 6, `bot-core`). The onboarding record is a typed struct,
   and a hint is a closed enum with an "add" operation.**
@@ -1558,15 +1693,15 @@ reference or is better than it.
     build never deletes the hints of a newer build.
   - **Problem in the reference:** the reel was removed (commit
     `19ab6384f`), but `reelSeen` stays in the schema and the status, with
-    no writer (`server/config.ts:233`, `server/index.ts:11630`). The
+    no writer (`server/config.ts:217`, `server/index.ts:11601`). The
     "one release" legacy gate is still active (`src/lib/onboarding.ts:65`).
     Two of the four spotlights are always "seen", so their code and texts
     are dead (`FirstConversationTour.tsx:25`). Each save replaces the whole
-    hint list, so two windows can drop a hint (`server/config.ts:892-901`,
+    hint list, so two windows can drop a hint (`server/config.ts:855-864`,
     inferred, not tested). No release of the changelog names these. This is
     a judgment call. The reason is a wrong state that the compiler refuses.
   - Why: better than the reference.
-  - Source: `server/config.ts:230-236`, `:892-901`,
+  - Source: `server/config.ts:214-220`, `:855-864`,
     `src/lib/onboarding.ts:86-96`, `src/components/onboarding/beats/shared.tsx:5-51`.
 - **T4 (decision, T1, `bot-engine` and `bot-desktop`). A test turn that does
   not answer is "not checked", never "working".**
@@ -1617,7 +1752,7 @@ reference or is better than it.
     folder and is available to each bot. The skill scanner does not look for
     secrets either ([`skills.md`](skills.md), point 6 of its section 1).
     The UI says only "Large or non-text
-    files … were left out" (`src/locales/en.json:3782`). The release
+    files … were left out" (`src/locales/en.json:3849`). The release
     problem: "A secret or an access right in the wrong place" (v0.1.19,
     v0.1.101, v0.1.154).
   - Source: `server/setup-import.ts:97-386`, `:700-731`,
@@ -1724,27 +1859,39 @@ reference or is better than it.
   (`FirstConversationTour.tsx:18`). The browser check of the reference
   expects "Replay welcome tour" in Simple mode, and the code does not show
   it (`scripts/verify-onboarding-ui.ts:38-45`, `:67`).
-- **security-model** (pairing): the wizard's text says the code "expires
-  after five minutes" (`server/cli-phone-setup.ts:130`). The server's
-  default is 10 minutes since commit `d818c28aa`
-  ([`security-model.md`](security-model.md)). One constant should give both.
+- **security-model** (pairing): the wizard's text said that the code
+  "expires after five minutes". The server's default is 10 minutes since
+  commit `d818c28aa` ([`security-model.md`](security-model.md)). Since
+  `82e5a4ea3` the text says "expires after 10 minutes"
+  (`server/cli-phone-setup.ts:130`, `server/sessions.ts:25`), so the
+  mismatch is gone. The text is still a literal, so one constant should
+  still give both (changed up to v0.1.190).
 
 ### Problems of changelog section 5 in the reference here
 
 | Problem | Here | Where |
 |---|---|---|
-| A feature added, then removed or reversed | yes | The six-beat welcome with a reel became two screens (commits `19ab6384f`, `57d6f72ae`). The tour moved from "after the welcome" to the settings only (commit `08e67c1d8`). Simple became the only mode, then Advanced came back (`src/lib/simple-only.ts:1-2`, `src/lib/new-look.ts:35-57`). Leftovers: `reelSeen`, `beats/shared.tsx:5-51`, the legacy gate, the unused text "The first-run walkthrough: model providers, permissions, phone, and your first bot." (`en.json:3818`), and a stale plan document. The Cloud welcome lost "Copy this computer by hand" (`CloudWelcome.test.ts:158-164`). A Cursor sign-in was removed, and its file is deleted at each start (`server/grok-local.ts:152-159`). No Today page is in the onboarding code (searched) |
+| A feature added, then removed or reversed | yes | The six-beat welcome with a reel became two screens (commits `19ab6384f`, `57d6f72ae`). The tour moved from "after the welcome" to the settings only (commit `08e67c1d8`). Simple became the only mode, then Advanced came back (`src/lib/simple-only.ts:1-2`, `src/lib/new-look.ts:35-57`). Leftovers: `reelSeen`, `beats/shared.tsx:5-51`, the legacy gate, the unused text "The first-run walkthrough: model providers, permissions, phone, and your first bot." (`en.json:3885`), and a stale plan document. The Cloud welcome lost "Copy this computer by hand" (`CloudWelcome.test.ts:158-164`). A Cursor sign-in was removed, and its file is deleted at each start (`server/grok-local.ts:152-159`). No Today page is in the onboarding code (searched) |
 | A secret or an access right in the wrong place | yes | Import: literal MCP secrets in `config.json` (3.10), and `SKILL.md` not checked (3.9). Wizard: API keys in clear text, and in the backups (3.12). The server child gets the terminal's whole environment (3.13). Handled well: the move refuses keys and keeps header names only. The tunnel key stays in memory. Moves of a bot need a real click |
-| The person's own engine config reaches the bots | yes | The import makes shared MCP servers with the person's values. When one is on, every bot gets it (`server/mcp-registry.ts:137-141`). Unflagged skills are on for every bot. The Claude Code switches are next to the import (`ClaudeCodeSwitches.tsx`). The wizard's login lands in the person's own `~/.codex` or `~/.claude` (`server/cli-setup.ts:43`, `:242`) |
+| The person's own engine config reaches the bots | yes | The import makes shared MCP servers with the person's values. When one is on, every bot gets it (`server/mcp-registry.ts:140-144`). Unflagged skills are on for every bot. The Claude Code switches are next to the import (`ClaudeCodeSwitches.tsx`). The wizard's login lands in the person's own `~/.codex` or `~/.claude` (`server/cli-setup.ts:43`, `:242`) |
 | Sign-in to an engine | yes | A test call that fails counts as working (T4). The wizard checks a sign-in again after the login command, which is good (`server/cli-setup.ts:191-194`). Gemini's personal sign-in stopped, so the wizard takes a key only: "Google stopped serving Gemini CLI to consumer sign-ins on 2026-06-18" (`server/cli-setup.ts:142-147`) |
 | State lost at a restart or a crash | yes, by the code. No release names onboarding | The end of the welcome is not saved when the save fails (3.3). The tour does not resume after a restart (3.6). A spotlight can show again after a failed save (3.7). The move's arrivals are only in memory (3.16). Inferred from code: a first look during a restart stalls the first hour (3.15). T2 and T9 answer the first two, as judgment calls |
-| A file written over after a failed read | no, for the failed read itself | `saveConfig` refuses a file that it cannot read (`server/config.ts:884-885`). The wizard refuses one before any question (`server/cli-setup.ts:67-75`). Next to it is a lost write: the import saves its in-memory map over the stored one, so a hand edit made in the meantime is lost ([`custom-mcp-servers.md`](custom-mcp-servers.md) section 3.11, item 7, `server/setup-import.ts:708`, `:715`) |
+| A file written over after a failed read | no, for the failed read itself | `saveConfig` refuses a file that it cannot read (`server/config.ts:847-848`). The wizard refuses one before any question (`server/cli-setup.ts:67-75`). Next to it is a lost write: the import saves its in-memory map over the stored one, so a hand edit made in the meantime is lost ([`custom-mcp-servers.md`](custom-mcp-servers.md) section 3.11, item 7, `server/setup-import.ts:708`, `:715`) |
 | One slow or stuck part blocks the others | partly | The import detection has a 2 s time box, so it never holds the intro (`src/lib/setup-import.ts:24-52`). A FIFO in place of a file does not hang (`server/setup-import.ts:65`) |
 
 ## 9. Not verified
 
+- After v0.1.190: that `modelgoOfferable` refuses a branded build. Only the
+  message of `1f3eaef82` says so. `src/lib/modelgo-offer.ts` was not read.
+- After v0.1.190: how `rememberNoticeSeen` writes the desktop file and the
+  personal record of a Team Cloud for `modelgo-offer-2026-12`.
+- After v0.1.190: that no other code sets the hint `onboarding-cloud-v1`
+  when the promotions are off. Only `introAllowed`
+  (`src/components/AppNotices.tsx:149`) was read.
+- After v0.1.190: the moved lines of `server/index.ts`, `en.json` and the
+  other large files were checked on the first line of each citation only.
 - Whether the list of hints can reach 100 in real use. Then each save of the
-  record would fail the schema (`server/config.ts:234`). No code that
+  record would fail the schema (`server/config.ts:218`). No code that
   removes old hints was found.
 - These cases are inferred from code, and no test covers them:
   - two windows that drop a hint

@@ -6,8 +6,13 @@ modules and the route modules: how `server/index.ts` is split". Part 5 of
 [`../README.md`](../README.md). Step 7 of [`../../plan/README.md`](../../plan/README.md)
 (crates `bot-cli` and `bot-desktop`).
 
-We read the reference project on 2026-11-24, at commit `ed8cb7278`. All
-paths are in the reference project, unless a line says "ours". Nobody opened
+We read the reference project on 2026-11-24, at commit `ed8cb7278`. The
+section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
+`fa1a92378` to `54a74441f` (the tag v0.1.190), with lines at `54a74441f`. A
+line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
+"(lines at `54a74441f`)" or "(at `54a74441f`)" was
+corrected by that update. All paths are in the reference project, unless a
+line says "ours". Nobody opened
 the `enterprise/` directory. Five subagents read the files, one subagent for
 each group in section 2. The main session then read the key lines again. The
 word "checked" marks a fact that the main session read again in the code.
@@ -56,7 +61,8 @@ The reference project is a Node server and an Electron desktop app. The
 desktop app starts the server as a child process. This file is about how the
 server is put together, how it starts, and how it stops.
 
-**One file builds everything.** `server/index.ts` has 15,276 lines. It
+**One file builds everything.** `server/index.ts` has 15,276 lines (15,200
+at `fa1a92378`, 15,157 at `54a74441f`). It
 has 427 import lines, builds each part in the order of the file, and
 then listens for requests. There is no `main` function and no separate boot
 phase. Each line at the top level of the file runs in order when the file
@@ -121,6 +127,121 @@ Special terms. Each term has this meaning in all of this file:
   SIGTERM). It cleans up before the exit.
 - **Crash guard**: the code that catches an error that nothing else caught.
   It fails one turn, or it ignores the error, or it stops the server.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read before at `ed8cb7278`. The commits from `ed8cb7278` to
+`fa1a92378` are not read yet for this file. They belong to the catch-up
+batch. This section reads the net diff from `fa1a92378` to `54a74441f`, the
+tag v0.1.190 (2026-12-01). The clone has no tag v0.1.188 or v0.1.189, so
+each commit of the range is in v0.1.190. Lines are at `54a74441f`. Point 7
+also names `83e3a7848`, which is before `fa1a92378`: batch 16 left the
+`OMB_LAN` rule as a correction for this file.
+
+1. **`server/index.ts` gets smaller: 15,200 lines at `fa1a92378`, 15,157 at
+   `54a74441f`.** The release commit `a81454074` lowers its cap in the
+   ratchet test from 15,210 to 15,157
+   (`scripts/testing/file-size-ratchet.test.ts:19`). The commits that keep
+   the file small do two kinds of work:
+   - Three commits only fold lines: `d0f3174be` (`index.ts:7210`),
+     `02df6d441` (`:4151-4153`, `:4422-4433`, `:7401-7403`, `:10932-10937`)
+     and `e5b5b101f` (`:506`, `:5938`, `:8677`). `02df6d441` also makes one
+     source of a bot's own files for `attach_file`, `coordinate_bots` and
+     e-mail attachments (`turnFile`, `:10932-10937`, used at `:12949`).
+   - Two commits move code out. `97b8a29b3` moves the activity of each
+     room thread from `server/store.ts` to a new class `RoomActivities`
+     (`server/room-activities.ts`, 43 lines, kept in memory only).
+     `f8bc11d08` moves the keep-warm rule to `cacheKeepWarmUnavailableReason`
+     (`server/claude-endpoints.ts:74-82`).
+
+   Folded lines are long lines. They are harder to review, and the ratchet
+   counts lines, not the work in them. This is the problem of section 7 of
+   `changelog.md`, "The composition root grows".
+2. **The route contract moves to a leaf file** (`19f7c6d43`, section 3.3).
+   `PASS`, `RouteContext`, `RouteHandler` and `dispatchRoutes` are now in
+   `server/routes/pass.ts:7-30`. `server/routes/table.ts` exports them again
+   and keeps `ROUTES` (`table.ts:6`, `:10`, `:13`). The commit turned on
+   esbuild code splitting for the server bundle. Then the import cycle
+   between the built-in routes and `table.ts` became a problem
+   (`pass.ts:1-2`). `announcements.ts:3` and `web-panels.ts:2` import from
+   `./pass.ts`. Other route modules still import from `./table.ts`.
+3. **The desktop posts the grant of this computer again at ready**
+   (`845a68d28`, section 3.8). The server child adds its listener for
+   private messages only after its code loads. So a post at `spawn` can be
+   lost (`electron/main.mjs:1176-1180`). Without the grant, each bot set to
+   "This computer" fails. Main now posts the token and the grant at
+   `spawn` (`:1156-1157`) and again at ready (`:1181`). The server applies
+   a grant again with no harm (`server/desktop-computer.ts:30-41`). A test
+   reads the source of `main.mjs` to check the second post
+   (`electron/local-computer-grant.node-test.mjs:61-68`). It is the second
+   fix of the same race: the token got the same fix before `fa1a92378`.
+   This touches the problem "State lost at a restart or a crash": a
+   capability was lost at each start.
+4. **The sweep of engines after a crash finds them on each day**
+   (`81c25e30c`, section 3.11). On macOS, `ps` puts two spaces before a day
+   of one digit ("Dec  1"). The listing dropped one of them, so a recorded
+   engine never matched on days 1 to 9 of a month, and the sweep left it
+   running. `sameStart` now compares the words, not the spaces
+   (`server/engine-records.ts:104-108`). The records are off on Windows
+   (`:149`). This fixes one case of "State lost at a restart or a crash"
+   and of "Memory and the number of processes".
+5. **One rule decides the computer of a routine** (`a74d3921b`). The
+   keep-awake check of the cloud computer now uses the same function as
+   the start check of a run, `runCloudComputerOwner`
+   (`server/index.ts:5605-5607`, `server/routine-computer.ts:31-45`).
+   Before, the keep-awake check used only the Works on setting of the bot.
+   `host/cloud-computer-power.ts:7-8` (section 3.3) still imports
+   `boatHealth` and `boatReadiness` directly.
+6. **Sizes of the modules of the sample** (section 2, group 4).
+   `host/peer-limit-resend.ts` is 229 lines (207 at `fa1a92378`,
+   `e496e74cf`). Its closure maps are at `:95-101`. `routes/bot-skills.ts`
+   is 252 lines (223 at `fa1a92378`, `8675e2cf7`, a local skill folder
+   upload). `host/cloud-computer-power.ts` is 299 lines, with no change in
+   the range.
+7. **`OMB_LAN` did not change** (section 3.6). `server/lan-address.ts:53-59`
+   has no diff from `238f2c67e`. `83e3a7848` (after v0.1.187) lets the
+   Tailscale share use the `0.0.0.0` listener for tailnet IPv4 addresses
+   (`server/index.ts:774`, `server/tailnet-listener.ts:149-162`). Then those
+   addresses get only the check of private ends of the main listener, not
+   the share's own check of a tailnet peer (`tailnet-listener.ts:135`).
+8. **Anchors of start-up and shutdown in `server/index.ts`.** Sections 3 to
+   8 cite `index.ts` at `ed8cb7278`. These anchors are at `54a74441f`,
+   found by their text. The order of start-up and shutdown is the same.
+
+   | Code | At `ed8cb7278` | At `54a74441f` |
+   |---|---|---|
+   | The data format check, the lease, the stamp | `:654`, `:655-658`, `:666` | `:658`, `:660`, `:670` |
+   | The bot box start | `:720` | `:724` |
+   | `const cfg = loadConfig()` | `:771` | `:775` |
+   | `new ProviderRegistry(`, `await registry.load(` | `:801`, `:1393` | `:805`, `:1397` |
+   | `new EventBus(` | `:1485` | `:1490` |
+   | `new Store(` | `:2731` | `:2735` |
+   | `const upgrades =` | `:4587` | `:4585` |
+   | `Object.assign(cfg, loadConfig())` | `:5108` | `:5068` |
+   | `routines =` (the routines manager) | `:8671` | `:8648` |
+   | `handleRequest`, `dispatchRoutes(ROUTES` | `:12405`, `:12584` | `:12353`, `:12533` |
+   | `{ app: "openmausbot" }` of `/api/health` | `:12549` | `:12498` |
+   | `server.listen(PORT` | `:15142` | `:15022` |
+   | `followupsReady = true`, `await enginesRead` | `:15147`, `:15153` | `:15027`, `:15033` |
+   | `noteTurnsCutByShutdown`, `createGracefulShutdown(` | `:15179`, `:15201` | `:15059`, `:15081` |
+   | `markEngineRunClean()`, `bus.flushWithin(1_000)` | `:15261`, `:15265` | `:15142`, `:15146` |
+   | The signal handlers, the crash guard | `:15275`, `:15276` | `:15156`, `:15157` |
+
+**Commits of the range that this file owns.** The reader of `index.ts` and
+the root read them completely.
+
+| Commit | What it changes | Effect on this file |
+|---|---|---|
+| `d0f3174be`, `02df6d441`, `e5b5b101f` | Fold lines of `index.ts`. `02df6d441` also makes one source for a bot's own files | Point 1. No older line is wrong |
+| `a74d3921b` | The keep-awake check of a routine uses the kept computer | Point 5. No older line is wrong |
+| `cf47c6cb8` | A queued ask from another bot keeps the default effort of the engine (`index.ts:7679`) | None |
+| `cba579094` | A side job books its usage with an empty trace, not the trace of the conversation (`index.ts:1346-1348`, `:5064`). This fixes one case of "Usage and cost numbers corrected" | None |
+
+Commits of other owners that change this file: `19f7c6d43` (point 2),
+`845a68d28` (point 3), `81c25e30c` (point 4), `e496e74cf` and `8675e2cf7`
+(point 6), `a81454074` (point 1), `97b8a29b3` and `f8bc11d08` (point 1).
+No line of this file names the list of private files of the doctor, so the
+new name `boat-sign-in.json` changes nothing here.
 
 ## 2. Files read completely
 
@@ -308,7 +429,8 @@ The rules of `server/routes/README.md`:
 2. A module exports `createXRoutes(deps): RouteHandler`. It never imports
    `index.ts` (`:7-8`).
 3. `index.ts` builds it with one import and one `ROUTES.push(...)`. A module
-   with no deps is listed in `table.ts` (`:9-10`).
+   with no deps is listed in `table.ts` (`:9-10`). At `54a74441f`, `ROUTES`
+   is still in `server/routes/table.ts:13` (lines at `54a74441f`).
 4. A handler returns `PASS` when a request is not its own. In one module, a
    literal path comes before a pattern that also matches it (`:11-12`).
 5. The table runs after the sign-in check, so a handler gets an `auth` that
@@ -349,7 +471,7 @@ The shape of a host module (`host/person-stop.ts`, group 4):
 State inside a factory:
 
 - Closure maps and sets at the top of the factory
-  (`host/peer-limit-resend.ts:90-96`, `host/team-away.ts:122-129`).
+  (`host/peer-limit-resend.ts:95-101` at `54a74441f`, `host/team-away.ts:122-129`).
 - A file that the factory loads one time and saves with an atomic write
   (`host/brief.ts:168-184`).
 - Timers that the factory owns, with `start()`, `stop()` or `close()`
@@ -359,13 +481,19 @@ Optional deps are the test seams: `now?`, `setTimer?`, `fetchImpl?`, with a
 default such as `deps.fetchImpl ?? globalThis.fetch`
 (`host/team-away.ts:104-121`).
 
-The shape of a route module (group 1, checked: `routes/table.ts:24-36`):
+The shape of a route module (group 1, checked at `ed8cb7278`:
+`routes/table.ts:24-36`). Since `19f7c6d43` the contract is in a new leaf
+file, `server/routes/pass.ts` (30 lines). Its comment gives the reason: the
+built-in routes must "not form a circular ESM import with ./table.ts"
+(`pass.ts:1-2`). The commit turned on esbuild code splitting for the server
+bundle. `table.ts` (13 lines) exports the four names again (`table.ts:6`,
+`:10`) and keeps `ROUTES` (`:13`) (changed in v0.1.190):
 
-- `PASS` is a unique symbol (`table.ts:10`).
+- `PASS` is a unique symbol (`pass.ts:7`).
 - `RouteContext` has `req`, `res`, `url`, `path`, `method`, `auth`, `json`
-  and `readBody` (`:12-21`).
+  and `readBody` (`pass.ts:9-18`).
 - `RouteHandler = (ctx: RouteContext) => Promise<typeof PASS | void>`
-  (`:24`).
+  (`pass.ts:21`).
 - `createCheckBackRoutes(deps): RouteHandler` returns one `async` function. It
   matches the path and returns `PASS` when the path is not its own
   (`routes/check-backs.ts:93-113`).
@@ -554,11 +682,13 @@ The callback runs these steps in order (checked: `index.ts:15142-15160`):
 
 The listen address is `127.0.0.1`. With `OMB_LAN=1` it is `0.0.0.0`, and a
 connection from an address that is not private is closed
-(`lan-address.ts:53-59`). Since `83e3a7848`, when the main server listens
-on `0.0.0.0` at the same port, the tailnet share opens no listener of its
-own for a tailnet IPv4 address: the main listener covers it
-(`tailnet-listener.ts:150-156`, `:165` at `fa1a92378`; changed after
-v0.1.187).
+(`lan-address.ts:53-59`). Since `83e3a7848` (after v0.1.187) the Tailscale
+share gets the address of the main server (`index.ts:774` at `54a74441f`).
+When the main server listens on `0.0.0.0` on the same port, the share opens
+no listener of its own for a tailnet IPv4 address of this computer. That
+address goes through the main listener and its check of private ends
+(`tailnet-listener.ts:149-162`). The rule of `OMB_LAN` itself did not
+change.
 
 **What a client can do before all work is ready:**
 
@@ -593,7 +723,8 @@ the last step):
 9. `404` (`:15054`). An error becomes `{status, error, code}`
    (`:15055-15060`).
 
-`dispatchRoutes` (checked: `table.ts:30-36`):
+`dispatchRoutes` (checked at `ed8cb7278`: `table.ts:30-36`; at `54a74441f`
+it is `pass.ts:24-30`, with the same body) (changed in v0.1.190):
 
 - It awaits each handler in order.
 - It stops at the first handler that returns a value that is not `PASS`.
@@ -603,7 +734,8 @@ the last step):
 
 The order of the table: three `unshift` calls put a team guard, the usage
 caps and the move freeze first. Then the four modules of `table.ts`. Then the
-pushes in file order (group 1).
+pushes in file order (group 1). At `54a74441f`, `ROUTES` in `table.ts` has
+six modules (`table.ts:13`). The two more modules came before `fa1a92378`.
 
 The sign-in rules are keyed by path in `server/request-auth.ts`. A route that
 is not in `CLIENT_ALLOW` needs the admin scope ("Default deny",
@@ -629,7 +761,12 @@ is not in `CLIENT_ALLOW` needs the admin scope ("Default deny",
    3. The environment has the data folder, the port, the lease delegation
       and the provider secrets (`:1111-1132`).
    4. The private token goes by `postMessage` when the child starts
-      (`:1159-1164`).
+      (`:1159-1164`). At `54a74441f` the `spawn` handler posts the token
+      and the grant of this computer (`main.mjs:1156-1157`). When the ready
+      check passes, main posts both again (`:1176-1183`), because the child
+      adds its listener only after its code loads. The second post of the
+      grant is new in `845a68d28` (changed in v0.1.190). The second post of
+      the token came before `fa1a92378`.
 7. **The ready check** (checked: `server-boot-probe.mjs:5-7`, `:91-97`):
    - `GET /api/health` every 25 ms for 5 s, then every 500 ms.
    - Ready only when the answer has the right app name, the process id of
@@ -1008,7 +1145,12 @@ What the ratchets do not catch (group 1):
 - "Under 1,500 lines" is only in the README. Five listed files are already
   over 2,000 lines: `index.ts` (15,276), `src/state/store.tsx` (3,278),
   `electron/main.mjs` (3,124), `server/store.ts` (2,256),
-  `drivers/claude.ts` (2,016).
+  `drivers/claude.ts` (2,016). At `54a74441f` four are: `index.ts`
+  (15,157), `store.tsx` (3,258), `main.mjs` (3,117) and `server/store.ts`
+  (2,251). `drivers/claude.ts` has 1,954 lines. The ratchet has these five
+  numbers as caps (`file-size-ratchet.test.ts:18-24`). The release commit
+  `a81454074` lowered the caps of `index.ts`, `main.mjs` and
+  `server/store.ts` (changed in v0.1.190).
 - No test checks that a module does not import `index.ts`, the order of the
   route table, the `import type` rule, or the order of start-up.
 - Ten test files still read `index.ts` as text and cut parts of it, against
@@ -1075,7 +1217,8 @@ Each point has a reason: a wrong state that the compiler refuses, less code,
 or a known problem of the reference.
 
 1. **Make the root a list of constructor calls with no logic** (P26).
-   Reason: a known problem. The reference root grew to 15,276 lines. About
+   Reason: a known problem. The reference root grew to 15,276 lines (15,157
+   at `54a74441f`, after commits that fold lines to stay under the cap). About
    7,000 of them mix wiring and logic (section 3.4). Two ratchet tests only
    slow the growth. The reference has two roots in
    practice: the Electron main process builds the desktop parts, and the

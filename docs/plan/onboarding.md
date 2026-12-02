@@ -58,7 +58,7 @@ the reference project.
     (`WelcomeFlow.tsx:96-102`). A browser mark then hides the welcome in
     that browser, so the record stays incomplete there for good, and
     `met-chief-v1` is never saved. Another browser shows the welcome again
-    (`src/lib/analytics.ts:208-210`, `src/lib/onboarding.ts:65`,
+    (`src/lib/analytics.ts:228-233`, `src/lib/onboarding.ts:65`,
     `scripts/verify-onboarding-ui.ts:82-125`). No release of the changelog
     names this problem. The reason is the rule of `AGENTS.md`: "writes the
     row and its event in one transaction before anything acts on it".
@@ -66,7 +66,7 @@ the reference project.
     the core confirms it. One owner keeps the state, not two (the settings
     and the browser). Our window has one origin, so a browser mark gives
     nothing that the settings do not give.
-  - Source: `WelcomeFlow.tsx:88-105`, `src/lib/analytics.ts:203-210`,
+  - Source: `WelcomeFlow.tsx:88-105`, `src/lib/analytics.ts:227-233`,
     `src/lib/onboarding.ts:55-67`, `src/lib/corner-popup.ts:24-29`.
 - **P628 (plan, step 6, `bot-core`). The onboarding record is a typed
   struct, and a hint is a closed enum with an "add" operation.**
@@ -79,19 +79,19 @@ the reference project.
     build never deletes the hints of a newer build.
   - **Problem in the reference:**
     - The reel was removed (commit `19ab6384f`), but `reelSeen` stays in
-      the schema and the status, with no writer (`server/config.ts:233`,
-      `server/index.ts:11630`).
+      the schema and the status, with no writer (`server/config.ts:217`,
+      `server/index.ts:11601`).
     - The "one release" legacy gate is still active
       (`src/lib/onboarding.ts:65`).
     - Two of the four spotlights are always "seen", so their code and texts
       are dead (`src/components/onboarding/FirstConversationTour.tsx:25`).
     - Each save replaces the whole hint list, so two windows can drop a hint
-      (`server/config.ts:892-901`). This is inferred from the code and not
+      (`server/config.ts:855-864`). This is inferred from the code and not
       tested.
     - No release of the changelog names these. This is a judgment call. The
       reason is a wrong state that the compiler refuses.
   - Why: better than the reference.
-  - Source: `server/config.ts:230-236`, `:892-901`,
+  - Source: `server/config.ts:214-220`, `:855-864`,
     `src/lib/onboarding.ts:86-96`,
     `src/components/onboarding/beats/shared.tsx:5-51`.
 - **P629 (decision, P626, `bot-engine`, `bot-desktop`). A test turn that does
@@ -146,7 +146,7 @@ the reference project.
     bot. The skill scanner does not look for secrets either
     ([`../research/features/skills.md`](../research/features/skills.md),
     point 6 of its section 1). The UI says only "Large or non-text files …
-    were left out" (`src/locales/en.json:3782`). The release problem: "A
+    were left out" (`src/locales/en.json:3849`). The release problem: "A
     secret or an access right in the wrong place" (v0.1.19, v0.1.101,
     v0.1.154).
   - Source: `server/setup-import.ts:97-386`, `:700-731`,
@@ -269,9 +269,11 @@ Each fact goes to the plan file of its proposal when the author decides it.
   expects "Replay welcome tour" in Simple mode, and the code does not show
   it (`scripts/verify-onboarding-ui.ts:38-45`, `:67`).
 - **[`security-model.md`](security-model.md)** (pairing): the text of the
-  wizard says that the code "expires after five minutes"
+  wizard said that the code "expires after five minutes"
   (`server/cli-phone-setup.ts:130`). The default of the server is 10
-  minutes since commit `d818c28aa`. One constant should give both.
+  minutes since commit `d818c28aa`. One constant should give both. Since
+  `82e5a4ea3` (v0.1.188) the text says 10 minutes. See "Proposals of the
+  update to v0.1.190" below (changed up to v0.1.190).
 
 ## Changes to `docs/decisions.md` after the author decides
 
@@ -286,3 +288,76 @@ The update to `fa1a92378` (after v0.1.187) gives no new proposal for this
 feature. No commit from `238f2c67e` to `fa1a92378` changes it (research
 file, section "Changes up to `fa1a92378` (after v0.1.187)"). The commits
 from `42f86aefd` to `238f2c67e` are not read yet for this file.
+
+## Proposals of the update to v0.1.190
+
+The update read the commits from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01). The research file has the facts in its section
+"Changes up to `54a74441f` (v0.1.190)". No commit of the range was owned by
+this feature, and the commits from `42f86aefd` to `238f2c67e` are not read
+yet. The proposal has a temporary label (P1233). The main session gives the
+P-number.
+
+The update moved some lines that this file cites. P627, P628 and P631 now
+give the lines at `54a74441f` for `server/config.ts`, `server/index.ts`,
+`src/locales/en.json` and `src/lib/analytics.ts`. The lines of
+`analytics.ts` moved in `3ed8c1b0c`, before the range.
+
+- **P1233 (plan, P626 and P628, `bot-core`, `bot-desktop`). A hint is set
+  only by an action of its own card. A card that must hide another card
+  names it in a declared list.**
+  - What: each one-time card of the first run (the welcome, the tour, a
+    spotlight) records only its own hint, from its own buttons, its close
+    or Escape. When a card must count another card as seen, the code has a
+    typed list of these pairs, and a test reads it.
+  - **Problem in the reference:** the sponsor card was a slide of What's
+    new, and closing What's new counted it as seen
+    (`src/lib/notices.ts:30-31`, `docs/announcements.md:259-262`). After
+    What's new 2026-11c came with no sponsor slide, closing it still
+    counted the card as seen, so "since 0.1.186 nobody saw it" (the message
+    of `1f3eaef82`). The fix needed a new id, `modelgo-offer-2026-12`
+    (`src/lib/notices.ts:35`), and the old id stays in the record. Retired
+    ids stay too: `boat-credit-2026-11` (`electron/desktop-prefs.mjs:14-17`).
+    All these ids go into the one `hintsSeen` list, which has a limit of
+    100 (`server/config.ts:218`) and which each save replaces as a whole
+    (`:855-864`). The release problem: "A feature added, then removed or
+    reversed" (6 of 6): the card went into What's new in v0.1.186 and came
+    out again in v0.1.189.
+  - This is a judgment call, and its weight for us is small. D10 has no
+    sponsor or offer cards. The rule matters only for the hints of our own
+    first run (P626, P634) and the enum of P628.
+  - Options:
+    - (a) Follow the reference.
+    - (b) A hint is set only by its own card, and a declared list holds
+      the pairs where one card hides another (recommended, with P628).
+  - Why (b): with P628 each hint is an enum value. A card that sets the
+    hint of another card is then one visible line in one list, not a side
+    effect of a close.
+  - Source: `src/lib/notices.ts:30-35`, `src/components/AppNotices.tsx:369-372`,
+    `packages/phone-protocol/src/cloud-hints.ts:12-13`.
+
+### New facts for older proposals
+
+- **P628** (the typed record and the "add" operation): each campaign adds
+  an id to the same `hintsSeen` list. `1f3eaef82` added
+  `modelgo-offer-2026-12`, also to the personal hints of a Team Cloud
+  (`packages/phone-protocol/src/cloud-hints.ts:12-13`) and to the ids that
+  the desktop file accepts (`electron/desktop-prefs.mjs:17-18`). The
+  desktop keeps the retired id `boat-credit-2026-11`, because "a Cloud on
+  an older version still asks" (`:14-16`). So the list grows toward its
+  limit of 100 and never gets smaller. This supports the set with an "add"
+  operation of P628.
+- **[`security-model.md`](security-model.md)** (pairing, the last item of
+  "New facts for open proposals" above): `82e5a4ea3` (v0.1.188) changed the
+  text to "expires after 10 minutes" (`server/cli-phone-setup.ts:130`).
+  The server default is still `PAIRING_CODE_TTL_MS = 10 * 60_000`
+  (`server/sessions.ts:25`). So the mismatch is gone. The text is still a
+  literal, so the advice "one constant should give both" now only prevents
+  a new drift. It is a judgment call.
+- **P633** (no Cloud welcome): `6638665dc` adds the switch "Promotional
+  messages", which hides the Cloud intro card, the buy offers, the plan
+  slides, the sponsor cards, the Product Hunt card and the star
+  (`src/components/AppNotices.tsx:149`, `:162`, `:176`, `:257`, `:297`,
+  `:299`, `:306`). It does not hide the welcome or the "Move from" popup
+  (`:232-233`). D10 has none of these cards, so no proposal follows.
+- No older proposal of this file is wrong or not needed after the update.
