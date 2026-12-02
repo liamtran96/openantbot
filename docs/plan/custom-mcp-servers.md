@@ -8,7 +8,10 @@ that a change of the reference affects has a line "Update (`e1cc6a290`)",
 and the new proposals are P755 to P764. Updated on 2026-11-30 to the
 reference commit `238f2c67e` (the version commit of v0.1.187, which has no
 tag and no release): each proposal that a change affects has a line "Update
-(`238f2c67e`)", and the new proposals are P884 to P888. The line numbers of a
+(`238f2c67e`)", and the new proposals are P884 to P888. Updated on
+2026-12-01 to the reference commit `54a74441f` (the tag v0.1.190): each
+proposal that a change affects has a line "Update (`54a74441f`)", and the
+new proposals are P1046 to P1052. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -200,6 +203,11 @@ the reference project.
     hashes only the engine and the server name, so an edit of the server
     keeps the grant (`server/provider-tool-allow.ts:12-21`). P238 can name
     each engine that runs servers from its own config, not only Codex.
+  - Update (`54a74441f`): the problem grows a little. On Windows with no
+    Developer Mode, when the login cannot be linked, a Codex turn runs
+    wholly in the person's own Codex home, chats included
+    (`server/drivers/codex-shared-home.ts:155-160`; research, change 31).
+    The person's `config.toml` servers ran on such a turn before too.
 - **P239 (plan, step 16). An address check for each remote request.** The URL
   client does not follow a redirect. A loopback or private address needs the
   person's choice in the settings.
@@ -209,6 +217,15 @@ the reference project.
     `server/mcp-oauth-discovery.ts:45-74` [`:47-76`].
   - Update (`e1cc6a290`): the problem is still in the reference.
     `server/mcp-http.ts` did not change.
+  - Update (`54a74441f`): one part is now in the reference. Since v0.1.190
+    the old SSE transport refuses an `endpoint` event on another origin
+    (`server/mcp-http.ts:387-394`, commit `eb5eabc5f`; research, change
+    23). That part follows the reference now, and P375 of
+    `hosted-app-connections.md` moves with it. The rest of P239 stays
+    better than the reference: a POST still follows an HTTP redirect
+    (`server/mcp-http.ts:312`), and `remoteMcpSpec` has no filter of
+    private addresses (`:65-75`). Release problem: "A secret or an access
+    right in the wrong place" (v0.1.190 fixes only the SSE case).
 - **P240 (plan, step 16). One rule for a dead server on each engine.** When
   one server does not start or stops, the turn continues on each engine, and
   the person and the bot hear its name one time. The start check of one
@@ -242,6 +259,10 @@ the reference project.
     phase on its log line (research, change 21; P886). ACP engines and Muse
     Code mount the person's servers before the connected-apps bridges
     (research, change 22; P887). `server/mcp-health.ts` did not change.
+  - Update (`54a74441f`): the reason for P240 stays. In v0.1.190 the chat
+    driver gives a person's package-runner server 120 s to start when it
+    joins the turn in the background (research, change 26). So one server
+    now has three start limits in the reference: P1050.
 - **P241 (plan, step 16). Keep the "off" state of a URL server on disk.** A
   URL that is not an MCP endpoint stays off after a restart until a check
   proves it.
@@ -281,6 +302,10 @@ the reference project.
     asks for a client secret when the server allows no public client
     (`server/mcp-oauth.ts:150-154`, `:556`). The sign-in pull request
     takes this rule too: P884.
+  - Update (`54a74441f`): still a gap. In v0.1.190 an `oauth` block can
+    hold scopes with no client ID, and the person can set the return
+    address of a sign-in app in the editor (research, changes 24 and 25).
+    The sign-in pull request chooses these rules too: P1046, P1047 and P1048.
 - **P245 (gap, with P244). Stop cancels a sign-in.** A Sign in card does not
   open an address after the flow ended.
   - Why: in the reference, a sign-in can finish after Stop. The card keeps an
@@ -483,6 +508,13 @@ The main session gives these proposals their P-numbers. Each Source is at
   - Source: `server/drivers/session-tool-budget.ts:66-106`;
     `server/tool-list-budget.ts:167-188`; `server/mcp-gate.ts:229-233`,
     `:420-422`; `server/mcp-remote-proxy.ts:350`.
+  - Update (`54a74441f`): the problem is still in the reference.
+    `server/tool-list-budget.ts:167-188` is `:186-207` now. In v0.1.190 the
+    Local VM and VPS computer bridges also take a share of the session
+    budget (`server/drivers/session-tool-budget.ts:24`), and the share path
+    gives each array an `items` (`server/tool-list-budget.ts:98-111`;
+    research, change 28). A tool can now also be lost for its schema shape,
+    not only its size: P1051.
 - **P764 (plan, step 16, with P240). Tell the person each time a server
   goes off.** The notice "the server is off" comes one time for each
   change from on to off, not one time for each start key.
@@ -623,3 +655,146 @@ changes yet.
   - Source: `shared/mcp-name.ts:2-15`; `server/mcp-registry.ts:319-324`,
     `:431-433`; `shared/own-apps.ts` (from
     `packages/phone-protocol/src/own-apps.ts:3`).
+
+## Proposals from the update to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each Source is at
+`54a74441f`, the tag v0.1.190. "Change n" is an item of the section
+"Changes up to `54a74441f` (v0.1.190)" of the research file.
+
+- **P1046 (plan, with P244, the gap after step 16). Sign-in scopes with no
+  client ID.** The `oauth` block of a URL server can hold only scopes. Then
+  the sign-in registers a new client, as with no block, and asks for the
+  typed scopes. The scopes are made unique. A block with no client ID and
+  no scopes, or with a client secret or a return address, is refused with
+  a typed refusal. A pre-registered app needs a client ID. The typed scopes
+  win over the scopes of discovery on each return path.
+  - Why: follows the reference (v0.1.190, change 24): "sign-in uses the
+    scopes you typed." Before, the save could not keep scopes with no
+    client ID, so a sign-in with dynamic registration asked for all the
+    scopes that discovery gave, also when the person typed fewer.
+  - Source: `server/mcp-registry.ts:33-42`, `:256-257`, `:285-296`;
+    `server/mcp-oauth.ts:582-584`, `:594`, `:605`, `:614`;
+    `src/components/mcp-draft.ts:169`;
+    `src/components/McpServersPanel.tsx:737`.
+- **P1047 (plan, with P244). The return address of a sign-in app.** The
+  person can set the https return address of a pre-registered app, and
+  clear it. An empty value gives the loopback address again. A value must be
+  https, with no user, no query and no fragment, at the path
+  `/mcp-oauth/callback`. The listing says whether the address is the
+  default, so the editor shows only an address that the person set. The
+  editor has a Copy button for the address to register.
+  - Why: follows the reference (v0.1.190, change 25): "set an MCP sign-in
+    app's return address." In the reference the field and the button show
+    in Advanced mode only.
+  - Source: `server/mcp-registry.ts:44-58`, `:306-312`;
+    `server/host/mcp-chat.ts:135`; `src/components/mcp-draft.ts:95`,
+    `:177`; `src/components/McpServerEditor.tsx:168-175`, `:200-205`;
+    `src/locales/en.json:6380-6384`.
+  - Option, a judgment call: accept only the public origin that our server
+    knows for itself, or show a warning when the host is another one.
+    - **Problem in the reference:** the doc comment says "this server's
+      https address" (`server/mcp-registry.ts:44`), but the check accepts
+      any https host (`:54`). A typo in the host sends the authorization
+      code to that host. The sign-in then never completes, and the person
+      sees no reason. PKCE stops the other host from using the code
+      (`server/mcp-oauth.ts:706-707`). No theme of `changelog.md` section 5
+      names it, so this is a judgment call.
+- **P1048 (plan, step 16, the "MCP servers" panel pull request, with
+  P1046). One check of the `oauth` block for the window and the store.** One
+  function in `bot-protocol` checks the block. The window shows its typed
+  refusal at the field, before the save. The store uses the same function.
+  - **Problem in the reference:** the editor drops a client secret or a
+    return address that the person typed with no client ID, and shows no
+    message (`src/components/mcp-draft.ts:169`). The store refuses the same
+    block only when the API gets it directly (`server/mcp-registry.ts:291-294`).
+    So the person saves, sees no error, and the typed value is gone. This
+    was also true before v0.1.190, when a block with no client ID was
+    dropped whole. No theme of `changelog.md` section 5 names it, so this
+    is a judgment call.
+  - Why: better than the reference. The person sees each value that is not
+    saved.
+  - Source: as in the problem line.
+- **P1049 (decision, step 16 and the later step of team connections). The
+  core decides where a typed key goes.** When a person edits a shared
+  server for which they have a personal connection, the core decides from
+  the stored records if a typed key goes to the person's own connection or
+  to the shared server. The window sends only the key and the server name.
+  - **Problem in the reference:** the window decides it from the shape of
+    the request body: it moves the key to the person's own connection
+    unless the body has an OAuth client ID
+    (`src/components/McpServersPanel.tsx:282`). `8f0a3e130` changed the
+    shape of the body (a block with scopes only). For a short time a
+    person's own key went into the shared server, so each member's bots
+    used that person's key. `77c60ec6e` corrected it on the same day, before
+    the tag v0.1.190. The release problem: "A secret or an access right in
+    the wrong place" (v0.1.19, v0.1.181, v0.1.182; again in the train of
+    v0.1.190, caught before the release).
+  - Why: better than the reference. A change of a window form cannot move a
+    secret to another owner.
+  - Source: `src/components/McpServersPanel.tsx:279-290`; commits
+    `8f0a3e130`, `77c60ec6e`; test `src/components/McpServersPanel.add.test.ts`
+    ("keeps a replacement personal key private when scopes are typed
+    without a client ID").
+- **P1050 (plan, step 16, with P240). One start budget for each server.** One
+  function of the server spec gives its start budget: 120 s for a package
+  runner (`uvx`, `npx`, `bunx`, `pipx`, `pnpm`, `uv`), else 8 s, or 30 s on
+  a slow home. The Test of the settings, the start check and each driver
+  use it. A driver capability says if the engine waits for all servers
+  before its first request. Such a driver starts the turn after the normal
+  budget and adds a slow server when it is ready, or it tells the person
+  one time that the server joins on the next turn.
+  - **Problem in the reference:** one server has three start limits. The
+    Test gives 8 s (`server/host/mcp-config.ts:285`, `server/mcp-probe.ts:59`).
+    The start check gives 120 s (`server/mcp-start-time.ts:5`,
+    `server/host/mcp-servers-host.ts:124`). A chat turn gives 8 s or 120 s
+    by the model and the conversation
+    (`server/drivers/chat-mcp-tools.ts:826-829`,
+    `server/drivers/openai-chat.ts:557`). So a server can pass its start
+    check and still be skipped in each turn of a local model, or fail the
+    Test of the person and pass the check (derived, not run). The nearest
+    theme of `changelog.md` section 5 is "One slow or stuck part blocks all
+    the others" (v0.1.178, v0.1.190), but the fit is loose, so this is a
+    judgment call.
+  - Why: better than the reference for the one budget. The 120 s for a
+    package runner follows the reference (v0.1.190, change 26): "npx and
+    uvx MCP servers that start slowly work".
+  - Source: as in the problem line; `server/drivers/chat-mcp-tools.ts:805-810`.
+- **P1051 (decision, step 16, with P237, P759 and P763). The schema subset of
+  an engine is a capability.** A driver states the schema subset that its
+  engine accepts, as an allow-list of keywords. Our proxy converts each
+  tool schema to that subset, also a schema that already fits. A tool that
+  cannot be converted (a cyclic or remote `$ref`, an unknown keyword) is
+  left out, and the bot and the person hear its name one time. A tool is
+  never sent half valid.
+  - **Problem in the reference:** in v0.1.190 the reference removes a fixed
+    list of keys and each `x-*` key, and inlines local `$ref`s, for the
+    `gemini` profile only (`server/tool-schema-profile.ts:150-156`,
+    `:348-353`, `:357`). A schema whose refs do not all inline is still
+    sent with its refs (`:352`). The code comment says that the engine then
+    drops the tool "with no refusal": the model reads the tool, and each
+    call fails as an unknown tool (`:342-347`). Nothing logs it. The
+    release problem: "The size of the tool list of one turn" (v0.1.182,
+    v0.1.186, v0.1.190: "**Gemini and Antigravity** keep MCP tools with
+    unusual schemas").
+  - Why: better than the reference. An allow-list covers each new keyword,
+    and no tool goes away with no word (as P763 asks for size).
+  - Source: as in the problem line; `server/tool-schema-profile.ts:276-287`;
+    `server/mcp-tool-schema.ts:114-124`.
+  - Option, a judgment call: the reference gives an array with no `items`
+    the type `string` (`server/tool-schema-profile.ts:276-287`). That can
+    tell the model a narrower type than the server accepts. We can take the
+    item type from the schema when it has one, and else leave the tool out
+    with the notice above. No release problem names this.
+- **P1052 (plan, step 16 and the tool loop of the chat driver). One
+  conversion of MCP result content.** One function converts each content
+  block of a `tools/call` result for the model: text and images pass,
+  embedded text and images are inlined, audio and a binary resource become
+  one placeholder line, and a result with only `structuredContent` shows
+  that JSON as text. Each driver that shows a result to a model uses it.
+  - Why: follows the reference (v0.1.190, change 29): "**Pi** keeps MCP
+    results with audio, files or data". The file comment says that a new
+    adapter "imports this instead of copying a per-driver switch". In the
+    reference only Pi uses it now.
+  - Source: `server/mcp-tool-content.ts:18-51`;
+    `server/drivers/pi-mcp-extension.ts:12`, `:305-307`.

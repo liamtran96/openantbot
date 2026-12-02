@@ -88,7 +88,9 @@ the reference project.
     approves an Email app send before the outbound guard. Only
     `server/outbound-hold.ts` reads the send rule, so "Ask every time" does
     not stop that send (`server/auto-approve.ts:112-114`;
-    `server/drivers/claude.ts:1023`; `server/outbound-hold.ts:54`, `:111`).
+    `server/drivers/claude.ts:1053`; `server/outbound-hold.ts:54`, `:111`;
+    at `54a74441f`: `server/auto-approve.ts:117`,
+    `server/drivers/claude.ts:988`, `server/outbound-hold.ts:110`).
     The release problem: "The approval model changed" (v0.1.111, v0.1.144,
     v0.1.176).
   - Why: better than the reference. At Full access `autoVerdict` approves an
@@ -96,6 +98,17 @@ the reference project.
     reads `bot.outbound`.
   - Source: `server/auto-approve.ts:112-114`; `server/outbound-hold.ts:54`,
     `:111`; `server/drivers/claude.ts:1053`.
+  - New facts from v0.1.190 (`d265ee46c`): the Email send can now carry up
+    to 10 of the bot's own files. No card and no decision row names them
+    (`54a74441f:server/email/host.ts:187`;
+    `54a74441f:server/index.ts:12949`). The new `EMAIL_SAVE_DRAFT` asks
+    as the send does on Claude (`54a74441f:server/drivers/claude.ts:988`).
+    It is not an outbound tool, so below Full access a saved "Always
+    allow" approves it, and the send still asks
+    (`54a74441f:packages/phone-protocol/src/outbound.ts:125-126`;
+    `54a74441f:server/auto-approve.ts:119`, `:121`). This follows the UI
+    text "Reading and drafting don't count as sending". P260 stays
+    needed. P1055 adds the names of the files.
 - **P261 (plan, step 16). The account-link plan is a pure function.** It has
   typed refusals and a cap of 10 accounts for each app. A retry with no label
   removes the earlier pending accounts. Reconnect deletes the old account
@@ -184,10 +197,15 @@ the reference project.
   - Why: better than the reference.
   - Source: `src/components/SidebarConnectApps.tsx:53`.
 - **P268 (gap). The Email app.** IMAP and SMTP with a password, slug
-  `email`. It uses the same grant records as the connected apps.
+  `email`. It uses the same grant records as the connected apps. Since
+  v0.1.190 it also saves drafts over IMAP and attaches the bot's own files
+  (P1054 to P1058).
   - Why: no step has it.
-  - Source: `server/email/host.ts:1-3`, `:52-70`;
-    `server/email/service.ts:208-249`.
+  - Source: `server/email/host.ts:1-3`, `:52-70` (`:55-73` at
+    `54a74441f`); `server/email/service.ts:208-249`;
+    `54a74441f:server/email/client.ts:414-500`;
+    `54a74441f:server/email/tools.ts:16-20`, `:37-40`;
+    `54a74441f:server/bot-attachment.ts:168-187`.
 
 ## New facts for proposals that exist
 
@@ -339,3 +357,115 @@ The update read the reference from `238f2c67e` (the tag v0.1.187) to
   - Source: `server/index.ts:2929`, `:8239`, `:10004-10030`;
     `server/system-prompt.ts:265`;
     `packages/phone-protocol/src/connector-scopes.ts:138`.
+
+## Proposals from the update to v0.1.190 (P1054 to P1058)
+
+The update read the reference from `fa1a92378` to `54a74441f` (the tag of
+the release v0.1.190). The research file has the section "Changes up to
+`54a74441f` (v0.1.190)". Each line number here is at `54a74441f`. The
+Email app has no step, so each proposal goes with the gap P268. The main
+session gives the P-numbers.
+
+No older proposal is now wrong or not needed. P260 and P268 get new facts
+(see their text above).
+
+- **P1054 (gap P268). The Email app saves drafts and attaches the bot's own
+  files.** Follow the reference:
+  1. A second write tool saves a draft over IMAP and sends nothing. It
+     needs no outgoing server, and `to` is optional. The draft keeps its
+     Bcc and has the flags `\Draft` and `\Seen`.
+  2. A replace of a draft saves the new draft first. Then it deletes the
+     old one only when the old one has the `\Draft` flag. A failed delete
+     is reported as "old draft kept", not as an error, so the bot does not
+     save the draft again.
+  3. The send and the draft attach files by path, by the source rule of
+     `attach_file`: at most 10 files and 25 MiB together. One path that
+     cannot be read stops the call before anything is sent or saved.
+  4. The draft is not an outbound tool. The read-only mode refuses it.
+  5. The token estimate of the tool group counts the draft tool, and a
+     test keeps the estimate near the size of the tool list.
+  - Why: follows the reference. Item 2 answers "The same work done or
+    delivered two times, or lost".
+  - Source: `server/email/client.ts:416-417`, `:421-435`, `:470-500`;
+    `server/email/host.ts:102-117`, `:140-141`, `:171`, `:191-192`;
+    `server/email/tools.ts:19-20`, `:37-40`, `:50`;
+    `server/index.ts:10930-10936`, `:12949`;
+    `server/bot-attachment.ts:168-187`;
+    `packages/phone-protocol/src/outbound.ts:126`;
+    `packages/phone-protocol/src/tool-groups.ts:13`;
+    `server/drivers/agents-tool-groups.test.ts:71-85`; commits `d265ee46c`
+    and `b32b52cb5` (v0.1.190).
+- **P1055 (gap P268, with P260). The files of an Email send or draft are
+  named, and a draft shows in the chat.** The decision row and the
+  approval card name each attached file. A saved draft adds one activity
+  row to the chat, as a send does.
+  - **Problem in the reference:** a bot at Full access can mail up to 10
+    files of its working folder, and nothing names them. The decision row
+    has only the tool and the rule (`server/email/host.ts:187`). The
+    activity row of a send names the address and the number of
+    recipients, and a draft adds no row (`:212-217`, test
+    `server/email/drafts-attachments.test.ts:146-150`). The Composio
+    relay lists the files of a call on its card
+    (`server/index.ts:14221-14222`), but the Email route has no card
+    (`:12949`). So the person cannot see later which files left the
+    computer. The release problem: "A secret or an access right in the
+    wrong place", which v0.1.190 repeats with a new outward path for files
+    (also v0.1.113, v0.1.182). No release note names a file sent by mail,
+    so this is in part a judgment call.
+  - Why: better than the reference. One record of each file that leaves
+    the computer, on every outward path.
+  - Source: `server/email/host.ts:187`, `:212-217`;
+    `server/index.ts:12949`, `:14221-14225`;
+    `server/email/drafts-attachments.test.ts:146-150`.
+- **P1056 (gap P268). A draft is not saved after the turn stops.** The core
+  checks that the turn is live right before each outside write: the SMTP
+  send and the IMAP append of a draft.
+  - **Problem in the reference:** the person stops the bot, and a draft
+    still comes into the Drafts folder. `saveDraft` never checks the turn
+    (`server/email/client.ts:477-500`), but `sendMessage` checks it just
+    before SMTP (`:439`, `:449`). The host checks only before and after
+    the call (`server/email/host.ts:184`, `:210`), so the bot also gets no
+    answer for the draft that it saved. This is a judgment call: no
+    release problem of section 5 of `changelog.md` names it.
+  - Why: better than the reference. One rule for every outside write, in
+    `bot-core`.
+  - Source: `server/email/client.ts:438-450`, `:477-500`;
+    `server/email/host.ts:184`, `:210`.
+- **P1057 (gap P268). The attachment limits are checked before the read.**
+  The core reads the size of each file first and refuses the call when
+  the total is over the limit. The limit also counts the size of the
+  encoded message.
+  - **Problem in the reference:** the host reads each whole file, then
+    adds it to the total (`server/email/host.ts:107-113`;
+    `server/bot-attachment.ts:183`). A file can be up to 100 MiB
+    (`packages/phone-protocol/src/upload-limits.ts:4`;
+    `server/message-file.ts:400`). So one call can hold just under 25 MiB
+    plus one file of up to 100 MiB before it is refused. The 25 MiB limit
+    counts raw bytes (`server/email/client.ts:417`, `:424-426`), and no
+    code in `server/email/client.ts` reads the size limit of the SMTP
+    server. A send that is too large for the server fails only at SMTP.
+    This is a judgment call: no release problem of section 5 of
+    `changelog.md` names it.
+  - Why: better than the reference. Less memory, and a clear refusal
+    before the remote call.
+  - Source: `server/email/host.ts:102-117`; `server/email/client.ts:416-426`;
+    `server/bot-attachment.ts:179-187`; `server/message-file.ts:400`.
+- **P1058 (gap P268). A draft goes only into a drafts folder.** Option a:
+  follow the reference. The folder that the bot names wins, else the
+  folder that the server marks `\Drafts`, else a folder named `Drafts`.
+  Option b: only the folder that the server marks `\Drafts`, or a folder
+  that the person chose in the settings. A replace works only in that
+  folder.
+  - **Problem in the reference:** the bot can name any folder, also
+    `INBOX`, as the Drafts folder, and `replace_uid` deletes a message
+    there when it has the `\Draft` flag (`server/email/client.ts:470-473`,
+    `:487-496`). The README and a test title say that the named folder is
+    the last choice (`server/email/README.md:5`;
+    `server/email/drafts-attachments.test.ts:35`), but the code makes it
+    the first. This is a judgment call: no release problem of section 5
+    of `changelog.md` names it.
+  - Why: option b is better than the reference. One clear rule, and the
+    texts cannot disagree with it.
+  - Source: `server/email/client.ts:469-473`, `:484-497`;
+    `server/email/tools.ts:39`; `server/email/README.md:5`;
+    `server/email/drafts-attachments.test.ts:34-41`.

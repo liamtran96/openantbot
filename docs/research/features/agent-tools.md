@@ -28,6 +28,15 @@ The changes from `238f2c67e` to `fa1a92378` (2026-11-30, upstream main) are
 in "Changes up to `fa1a92378` (after v0.1.187)". A fact that they changed
 has the mark "(changed after v0.1.187)".
 
+The changes from `fa1a92378` to `54a74441f` (2026-12-01, the tag of the
+release v0.1.190) are in "Changes up to `54a74441f` (v0.1.190)". The parts
+that this range changed are correct at `54a74441f`: the tool list and its
+bytes, the session byte budget, the tool bridge for a local model, the URL
+form, and the new section 3.14 (pages that only the owner can open). A fact
+that the range changed has the mark "(changed in v0.1.190)", with the old
+value "at `fa1a92378`". v0.1.188 and v0.1.189 have no tag, so each commit of
+the range is in v0.1.190.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -135,9 +144,9 @@ bytes. The smallest (not a Chief, in a room) has 41 tools and 48,890 bytes.
 | `list_bots` ends with a line that names the person's bots in their other places, which cannot be reached from here, also when no bot is reachable. While the bot link is on, the prompt roster lists up to 60 bots of both places | `a63ca89f1`; `83d18e3af`, `8dcad4941`, `81a078385` | v0.1.182; v0.1.182, v0.1.181, v0.1.181 | `agents-call.ts:360-362`; `server/index.ts:13011`; `peer-roster.ts:248`, `:291`, `:297`, `:326-327`, `:384` | 3.6 |
 | A Chief may change the profile, the default model and the skills of a bot in its departments that is shared with other people. Reach does not change, so `list_bots` does not show that bot. `list_team_setup` shows it | `4a6da7d49` | after v0.1.186 | `peer-roster.ts:85-90`; `server/index.ts:9063-9068`, `:9085`, `:9091`, `:11151`; `server/routes/internal-chief-team.ts:50` | 3.5, 3.6 |
 | In a room, the first answer to a person's message and each bot that it @mentions may list or write skills, one time each. This is in the record of the turn, not in the tool list | `ca790a6ae`, `0a758e63a`, `70fb6fa6d`, `1129e6e3e`, `b0399509e` | v0.1.186 | `server/agents-turn.ts:28`, `:98-135` | 4 |
-| A list budget for the Gemini profile (Gemini CLI and Antigravity engines): 56,000 bytes. The agents server fits `tools/list` under it before the tool limit cut. It keeps each name, each tool description and each required field, and an array keeps a type-only `items` | `68991787a`, `bd23c1d82`, `aaaaf18c8`; `08fc34c51`, `b66e84ee3` | v0.1.182; v0.1.186 | `server/tool-schema-profile.ts:30`, `:55`, `:240-264`, `:364-414`; `server/drivers/agents-mcp.ts:29`, `:52`; `agents-mcp-env.ts:11` | 3.3, 4 |
-| A session budget of 55,000 bytes for the native Antigravity CLI. Each server gets a share in `OMB_TOOL_SCHEMA_PROFILE` as `listShare:<bytes>`, by env or the header `x-omb-tool-share`. The agents server fits the listed tools into its share, least loss first. Six tools shrink last. No tool is removed. Since `b2e662007` the relayed servers (connected apps, the person's servers) share the same budget | `09a4d73cb`, `ee5744f12`; `b2e662007` | v0.1.182; v0.1.184 | `server/tool-list-budget.ts:1-9`, `:17`, `:20-30`, `:43-49`, `:170-188`, `:208-235`; `agents-mcp.ts:21-23`; `server/routes/own-mcp-http-path.ts:5`; `server/drivers/session-tool-budget.ts:1-8`, `:19`, `:22`; `server/drivers/own-mcp-http.ts:83-88` | 3.3, 3.9, 3.12 |
-| The native Antigravity CLI gets the server's own MCP servers (agents included) by URL, with no process to start | `7beafaa1f` | v0.1.181 | `server/drivers/antigravity.ts:216-218`; `own-mcp-http.ts:61-88` | 3.4.1 |
+| A list budget for the Gemini profile (Gemini CLI and Antigravity engines): 56,000 bytes. The agents server fits `tools/list` under it before the tool limit cut. It keeps each name, each tool description and each required field, and an array keeps a type-only `items` | `68991787a`, `bd23c1d82`, `aaaaf18c8`; `08fc34c51`, `b66e84ee3` | v0.1.182; v0.1.186 | `server/tool-schema-profile.ts:30`, `:55`, `:240-264`, `:364-414` (`:389-439` at `54a74441f`, changed in v0.1.190); `server/drivers/agents-mcp.ts:29`, `:52`; `agents-mcp-env.ts:11` | 3.3, 4 |
+| A session budget of 55,000 bytes for the native Antigravity CLI. Each server gets a share in `OMB_TOOL_SCHEMA_PROFILE` as `listShare:<bytes>`, by env or the header `x-omb-tool-share`. The agents server fits the listed tools into its share, least loss first. Six tools shrink last. No tool is removed. Since `b2e662007` the relayed servers (connected apps, the person's servers) share the same budget, and since `3fa9bc914` the Local VM and VPS computer bridges too (changed in v0.1.190) | `09a4d73cb`, `ee5744f12`; `b2e662007` | v0.1.182; v0.1.184 | `server/tool-list-budget.ts:1-9`, `:17`, `:20-30`, `:43-49`, `:170-188`, `:208-235` (`:189-207`, `:227-254` at `54a74441f`, changed in v0.1.190); `agents-mcp.ts:21-23`; `server/routes/own-mcp-http-path.ts:5`; `server/drivers/session-tool-budget.ts:1-8`, `:19`, `:22`; `server/drivers/own-mcp-http.ts:83-88` | 3.3, 3.9, 3.12 |
+| The native Antigravity CLI gets the server's own MCP servers (agents included) by URL, with no process to start | `7beafaa1f` | v0.1.181 | `server/drivers/antigravity.ts:216-218` (`:219-221` at `54a74441f`, changed in v0.1.190); `own-mcp-http.ts:61-88` | 3.4.1 |
 | In the turns that `turn-mcp.ts` builds (the ACP family and Muse Code), the person's own MCP servers mount before `composio` and `own_apps`. The Claude, chat and Pi drivers keep `composio` first (`claude.ts:960`, `chat-mcp-tools.ts:584-585`, `pi-mcp-servers.ts:16`). A custom server with one of those names is skipped only when the built-in of that name is mounted | `eb4538713`; `97da560c9` | after v0.1.186 | `server/drivers/turn-mcp.ts:40-58` | 3.9 |
 | For a model that reads text only, each MCP server of an ACP turn gets `OMB_MCP_TEXT_ONLY=1`, the gate puts a note in place of an image, and the URL form is not used | `e60bfef8a`, `2ee617c61` | v0.1.186 | `turn-mcp.ts:118-131`; `server/mcp-gate.ts` | 3.4 |
 | The proxy splits stdin only on a newline. Before, `node:readline` also split at U+2028 and U+2029, so a call with such a character was lost until a timeout | `d0d95ebe9` | v0.1.182 | `server/drivers/agents-proxy.ts:14`, `:19-31`; `server/stdio-lines.ts:7` | 3.5, 3.11 |
@@ -177,7 +186,8 @@ was one of them. The reference has two fits:
 
 1. The Gemini profile (`tool-schema-profile.ts:30`). The engine name
    chooses it (`:55`). The agents server fits the whole list under 56,000
-   bytes. The steps (`:389-396`):
+   bytes. The steps (`:389-396`; `:414-421` at `54a74441f`, changed in
+   v0.1.190):
    1. remove the descriptions deep in each schema.
    2. cut descriptions to 300 characters.
    3. collapse deep fields into typed placeholders.
@@ -189,8 +199,12 @@ was one of them. The reference has two fits:
    (`server/drivers/antigravity-acp.ts:789-797`). The 5-second preload
    window of that CLI is in a comment at `:785-788`. The
    session shares 55,000 bytes among its servers, and each server fits its
-   own list into its share (`:208-235`):
-   1. compact the schema (`server/advertised-schema.ts`).
+   own list into its share (`:208-235`; `:227-254` at `54a74441f`, changed
+   in v0.1.190):
+   1. compact the schema (`server/advertised-schema.ts`). (commit `dcb1fdc11`)
+      (changed in v0.1.190) Then give each array with no `items` a
+      type-only `items` (`tool-list-budget.ts:98-111`, `:155-161` at
+      `54a74441f`).
    2. remove the annotation keywords.
    3. cut the parameter descriptions.
    4. cut the tool descriptions to 120 characters, then to 40.
@@ -199,7 +213,7 @@ was one of them. The reference has two fits:
       `memory_update`, `attach_file` (`:43`).
 
    A list that still does not fit makes one log line. A cache keeps 32
-   fitted lists (`:237-238`). The call is always checked against the full
+   fitted lists (`:237-238`; `:256-257` at `54a74441f`). The call is always checked against the full
    schema.
 
 Both fits change `tools/list` only, and calls still use the full schema.
@@ -212,7 +226,12 @@ with no record (`server/drivers/session-tool-budget.ts:66-89`;
 Antigravity CLI the share of the agents server, and the bytes of its list,
 can change between two sessions of one conversation. This occurs when the
 first session has no record and the next one has, or when the person's
-connected apps change. That is an exception to the rule of section 3.3.
+connected apps change. (commit `3fa9bc914`) (changed in v0.1.190) Since
+v0.1.190 a Local VM or VPS computer is such a relay too
+(`server/drivers/session-tool-budget.ts:24` at `54a74441f`). So the
+first session of a bot with such a computer gives it a reserve, and the
+next session sizes it by its record. That is an exception to the rule of
+section 3.3.
 
 **Two texts that send a Chief to the wrong list** (`4a6da7d49`). Since
 this commit, a Chief may change the profile, the default model and the
@@ -241,7 +260,11 @@ there it is correct: its route still uses `canManage`
 Each line number in this section is at `fa1a92378` (2026-11-30, upstream
 main). This file was read before at `238f2c67e` (the tag v0.1.187). The
 next version, v0.1.188, has no tag and no release. So the Tag column says
-"after v0.1.187" for each row.
+"after v0.1.187" for each row. v0.1.188 and v0.1.189 never got a tag. The
+first tag that contains `8b5e98b60` and `e8925985e` is v0.1.190
+(`git tag --contains`) (changed in v0.1.190). Its note names both: "Board: a
+bot can withdraw its own question" and "A Chief of Staff's setup change to a
+bot that fewer people can see waits on a card for you."
 
 **The tool list at `fa1a92378`.** No tool is new and no tool is removed. The
 catalog still has 83 tools, and the goldens still have 33 profiles. The
@@ -275,8 +298,238 @@ send a Chief to the wrong list").
 `:334-335`, `:384` → `:392`, `:401` → `:409`). `server/index.ts` moves by
 −11 between lines 7035 and 15022 (`:9063-9068` → `:9052-9057`, `:9085` →
 `:9074`, `:9091` → `:9080`, `:9443` → `:9432`, `:11151` → `:11140`,
-`:12725` → `:12714`, `:13011` → `:13000`). `:1804` does not move.
+`:12725` → `:12714`, `:13011` → `:13000`). `:1804` does not move (at
+`54a74441f` it is `:1806`, changed in v0.1.190).
 `server/routes/internal-chief-team.ts:50` keeps its number.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`. `54a74441f` is the
+tag of the release v0.1.190 (2026-12-01). v0.1.188 and v0.1.189 have no
+tag, so each commit of the range is in v0.1.190. Three readers read the
+diffs of their commits and the changed files: the catalog and the session
+budget, the schema fits, and the published pages. The main facts were then
+checked at `54a74441f`. This section describes the net change
+(`git diff fa1a92378 54a74441f`). A change and its revert are not recorded.
+Each line number in this section is at `54a74441f`.
+
+**The tool list at `54a74441f`.** No tool is new and no tool is removed. The
+names of each of the 33 golden profiles are the same as at `fa1a92378`
+(`profiles.json` and `bridged.profiles.json`, compared by script). Only
+`publish_page` changed. Each profile that lists it grows by 42 bytes. That
+is 32 of the 33 profiles, all except `default+tools-off`.
+
+| Profile | Tools | Bytes at `fa1a92378` | Bytes at `54a74441f` |
+|---|---|---|---|
+| `default` (a Chief) | 57 | 63,257 | 63,299 |
+| `non-chief+room` (smallest) | 41 | 48,890 | 48,932 |
+| `skills+shared+voice+x+team+images+hosting` (fullest) | 70 | 76,824 | 76,866 |
+| `skills+shared+voice+x+team+board` | | 74,993 | 75,035 |
+| `default+room+board` | | 59,478 | 59,520 |
+| `default+tools-off` (no `publish_page`) | 53 | 58,670 | 58,670 |
+| bridged, fullest | 20 | 20,491 | 20,533 |
+| bridged, `default+tools-off` (smallest) | 16 | 16,515 | 16,515 |
+
+The changes:
+
+1. **`publish_page` gets the field `visibility`.** The new field is
+   `{ type: "string", enum: ["public", "owner"] }`, with no description
+   (`server/drivers/agents-pages-tools.ts:29`). It is not required
+   (`:31`). `"owner"` keeps the page on this server, and only the person can
+   open it (section 3.14). The tool description still says "Publish a page
+   you made to a public link anyone with it can open". Only two phrases are
+   shorter: "static files and data" and "updates it" (`:19-20`). No other
+   text tells the bot when to choose `"owner"`. The bot learns it only from
+   the result of a publish (`server/pages/publisher.ts:196-197`).
+   - Commits: `135d80979` (the feature, and a longer text), `bf04fad26`,
+     `d939e1dde`, `3ac08d25b` (three changes of one sentence, in three
+     days), `91a845e9d` (the goldens made again). The commit `3ac08d25b` is
+     "the owner-only choice in fewer words, inside the catalog budget".
+   - Goldens: `server/drivers/agents-catalog-goldens/full.tools-list.json`
+     has the field at `:741-747`. The entry gets 7 lines, so each line
+     after `:739` moves by +7 (for example `app_settings` starts at
+     `:2574`). `list_bots` (`:226-238`) does not move.
+   - The catalog baseline does not change net: `BUDGET_BASELINE` of
+     `default` is 62,124 at both commits
+     (`server/drivers/agents-catalog-wire.test.ts:97`). The bytes are now
+     63,299, 1.9% over it, in the band of 2%. The bridged baseline of
+     `default` goes from 18,076 to 18,602
+     (`server/drivers/agents-bridge-wire.test.ts:92`). The bridged bytes are
+     18,333, so that baseline now has room for growth of other tools.
+   - Release note: "**Published pages can be "Only you":** they stay on
+     your server and open only for you." The note does not name the tool
+     text.
+   - Changelog section 5: repeats "The size of the tool list of one turn".
+     The guidance that tells the bot when to choose `"owner"` was cut to
+     fit the byte budget.
+2. **The Local VM and VPS computer bridges get a share of the session
+   budget.** The relay pattern now also matches `container-mcp` and
+   `vps-container-mcp` (`server/drivers/session-tool-budget.ts:24`). Before,
+   such a bridge was "other": the shares set aside 8,000 bytes for it, but
+   its list went to the CLI with no fit. Now it is a relay. On a first
+   session it gets a reserve of at least 8,000 bytes (`:79-84`). It records
+   its list, and the next session sizes its share from that record
+   (`:76-77`). Its share goes in its env (`:103-104`). The bridges already
+   read `OMB_TOOL_LIST_SHARE` through `runMcpBridge`
+   (`server/mcp-bridge.ts:363`).
+   - Commit: `3fa9bc914`.
+   - Release note: "Antigravity ... fits the tool budget with a Local VM or
+     VPS."
+   - Changelog section 5: repeats "The size of the tool list of one turn".
+     The fix of v0.1.184 (`b2e662007`, the relayed servers) did not cover
+     the computer bridges.
+3. **Each array gets `items` on the session share path.** A new
+   `withArrayItems` (`server/tool-list-budget.ts:98-111`) gives each array
+   with no `items` a type-only `items` from `itemsOf`.
+   `withCompactSchemas` now runs it after `compactAdvertisedSchema`
+   (`:155-161`). Before, only the collapse of a field that was over the
+   budget added `items` (`collapsedField`, `:117-129`). A tool that fit its
+   share went out with a bare `{"type":"array"}`, which Gemini refuses. The
+   added bytes now count in each share and in the floor (`:218-220`). This
+   applies to the agents server (`server/drivers/agents-mcp.ts:23`) and to
+   each relay.
+   - Commit: `dcb1fdc11` (issue #8103 of the reference).
+   - Release note (not proved for this commit): "**Gemini and Antigravity**
+     keep MCP tools with unusual schemas".
+   - Changelog section 5: repeats "The size of the tool list of one turn"
+     and "Sign-in to an engine, and engine CLIs that change". v0.1.186 fixed
+     the same rule for a collapsed array (`08fc34c51`, `b66e84ee3`).
+4. **The Gemini profile cleans each schema of a person's server.** Two
+   commits change `server/tool-schema-profile.ts` (414 → 439 lines). For the
+   `gemini` profile only, `geminiSafeSchema` (`:348-353`) removes nine
+   annotation keys and each `x-*` key, and puts each local `$ref` in place,
+   all or none. Then `withArrayItems` (`:277`) gives each array an `items`.
+   These steps do not run on the server's own list: that list goes through
+   `fitToolListForBudget` (`:389`), as before. The own catalog has no
+   `$ref` (section 3.3.1). The detail is in
+   [`custom-mcp-servers.md`](custom-mcp-servers.md).
+   - Commits: `6d28d7a72`, `8ad9b18ed`.
+   - Release note: "**Gemini and Antigravity** keep MCP tools with unusual
+     schemas".
+   - Changelog section 5: repeats "The size of the tool list of one turn".
+5. **A bot on a server marked local gets the tool bridge.**
+   `runsLocalModel` now uses `servesLocalModel({ url, local })`
+   (`server/agents-bridge-switch.ts:40-47`). That is
+   `config.local === true || onThisNetwork(url)`
+   (`server/drivers/openai-compat.ts:125-127`). So an OpenAI-compatible
+   server behind a tunnel, with `local: true`, gets `find_tool` and
+   `use_tool` when the switch is not set. The gate still uses
+   `driverKind === "openai-compat"` (`:46`).
+   - Commit: `b14f59343`. Not in the release note.
+   - Changelog section 5: "The size of the tool list of one turn" (the
+     bridge is the answer of the reference for a local model).
+6. **Antigravity starts a new process when the MCP servers change.**
+   `restartOnMcpChange: true` (`server/drivers/antigravity.ts:202-204`).
+   The comment: "session/resume in a live process keeps the MCP
+   registrations it opened first, so a rotated app bearer is still sent
+   (HTTP 401) alongside the new one until the process is replaced."
+   - Commit: `be32e53f6`.
+   - Release note: "Antigravity reconnects when a conversation's tools
+     change".
+   - Changelog section 5: repeats "Sign-in to an engine, and engine CLIs
+     that change".
+7. **The keep-alive of the URL form uses one shared timer.** A streamed
+   `tools/call` subscribes to `subscribeHeartbeat`
+   (`server/routes/own-mcp-http.ts:116-118`; `server/sse-fanout.ts:59`),
+   not its own `setInterval`. It skips a response that is destroyed, and it
+   unsubscribes at the end (`:119`, `:126-127`). The interval is still
+   15 s (`:21`).
+   - Commit: `af71d3169`.
+   - Release note: "stream keep-alives share one timer."
+   - Changelog section 5: "Memory and the number of processes", in a wide
+     sense. No problem of this feature is fixed.
+8. **A new area: pages that only the owner can open.** `server/pages/`
+   gets `owner-files.ts`, `owner-links.ts` and a second store file, and
+   `server/routes/published-pages.ts` gets the routes of such a page.
+   Section 3.14 has the whole flow.
+   - Commits: `135d80979` (the feature), `8128be149` (no reusable secret in
+     an address bar), `e180c0399` (the query string kept through the
+     redirects), `12f369f2a` (a stopped turn changes nothing, and the cards
+     of a switch are kept), `19967f1d1` (the old page is kept when the new
+     one cannot be installed), `6e2969fd6` and `cd34fd582` (how the desktop
+     app opens the link).
+   - Release note: "**Published pages can be "Only you":** they stay on
+     your server and open only for you."
+   - Changelog section 5: `19967f1d1` repeats "A file written over after a
+     failed read" in its write form (the old folder was deleted before the
+     new one was in place). `12f369f2a` fixes a case of "The same work done
+     or delivered two times, or lost" (the cards of a switched page) and of
+     "A secret or an access right in the wrong place" (a stopped turn could
+     still change a page).
+
+**Net zero in the range.** These commits came and went in the range, so
+they are not changes. The problems that they tried to fix are still in the
+code at `54a74441f`. The plan uses them as evidence.
+
+- The pull request #7853 of the reference (`a7adf58a4`, `63292208c`,
+  `7073221ea`, `da551afba`, `abc3a6176`, `d863a4b5e`, and the train fix
+  `defb4366d`) was merged and then reverted whole by `5e834000d`: "its own
+  tool-budget and coordination tests fail in CI". It did three things:
+  1. a list over its share left out its least important tools itself, and
+     never `coordinate_bots`, `assignment_status`, `list_bots`,
+     `list_room_targets`, `post_to_thread` or `tool_result_read`;
+  2. a turn line "[Tools left out]" named the tools that a session does not
+     list;
+  3. `assignment_status` read a long result of a teammate to its end with
+     `tool_result_read`.
+
+  At `54a74441f` none of this is in the code. `PROTECTED_TOOLS` is still
+  the six tools of section "Changes up to `238f2c67e`"
+  (`server/tool-list-budget.ts:43`), without `list_bots`. A list that
+  cannot fit keeps each tool at its shortest
+  (`fitToolListToShare`, `:227-239`). Then the CLI leaves out its largest
+  tools with no error, and only a server log line says so
+  (`server/drivers/session-tool-budget.ts:90-92`). `assignment_status`
+  shows at most the first 2,000 characters of a result, marked "(first
+  part)", and gives no way to read the rest
+  (`server/drivers/agents-call.ts:81`, `:103`). The runtime keeps at most
+  12,000 characters of a result (`server/runtime/runtime.ts:54`).
+- The port of #4940 (`42287c2cb`, `26fc11f96`) was dropped by
+  `658ee0755`: "the tool-name change is bundled into app-host.html, which
+  then needs a rebuild". It made a blank optional id mean "not given". At
+  `54a74441f` a blank `""` still counts as given
+  (`packages/phone-protocol/src/agents-tool-names.ts:8`). So `show_html`
+  with `app_id: ""` becomes the old name `update_html` and is refused:
+  "app_id: is required, the id show_html returned."
+  (`packages/phone-protocol/src/app.ts:475-476`). `dropBlankArguments`
+  drops a blank only for the keys in its list, and `app_id` is not one
+  (`server/drivers/agents-blank-arguments.ts:10-16`).
+
+**Owned commits that change no fact of this file:** `19f7c6d43` (the
+server bundle is split into chunks; `scripts/bundle-server.mjs` is now 217
+lines), `458856dc8`, `eb65d5d8c` (the Local VM text input),
+`e7d05507d` (`/new` in the composer), and `0b5948099` (two rows of
+`CONTRIBUTING.md`).
+
+**Lines that moved.**
+
+- `server/tool-list-budget.ts` (245 → 264 lines): lines up to 97 do not
+  move, 98-140 move by +15, and from 142 on by +19. So `descriptionLevelFor`
+  `:170-188` → `:189-207`, `fitToolListToShare` and `toolsForShareProfile`
+  `:208-235` → `:227-254`, the cache `:237-238` → `:256-257`. `:1-9`,
+  `:17`, `:20-30` and `:43-49` do not move.
+- `server/tool-schema-profile.ts` (414 → 439): `fitToolListForBudget`
+  `:364-414` → `:389-439`, its six steps `:389-396` → `:414-421`. `:30` and
+  `:55` do not move.
+- `server/routes/own-mcp-http.ts` (128 → 132): +1 after line 12. So
+  `MAX_PENDING` `:18` → `:19`, `KEEPALIVE_MS` `:20` → `:21`, `streams`
+  `:37-41` → `:38-42`, the `Bearer` check `:61-62` → `:62-63`, the route's
+  `tools/list` with any token `:61-66` → `:62-67`.
+- `server/drivers/antigravity.ts`: +3 after line 201. So `:216-218` →
+  `:219-221`.
+- `server/index.ts` (15,200 → 15,157) moves by a different number in each
+  part. Checked by search: `:1804` → `:1806`, `:9052-9057` → `:9047-9052`,
+  `:9074` → `:9069`, `:9080` → `:9075`, `:9432` → `:9426`, `:11140` →
+  `:11130`, `:12714` → `:12705`, `:13000` → `:12991`.
+- `server/drivers/chat-mcp-tools.ts` changed in the range (`d92aa550c`,
+  the start time of an npx or uvx server, and `05f3a389a`). No reader of
+  this update owns those commits. The cites of this file move by +3 to +6:
+  `:83` → `:86`, `:98-100` → `:101-103`, `:117` → `:123`, `:584-585` →
+  `:590-591`.
+- `server/drivers/agents-call.ts` did not change. An older drift was found:
+  section 3.5 cites `:217`, `:218`, `:219-220` and `:968`. At both
+  `fa1a92378` and `54a74441f` they are `:216`, `:217`, `:218-219` and
+  `:972`.
 
 ## 2. Files read completely
 
@@ -476,6 +729,31 @@ the diffs of the range on the file, not the whole file.
 | `server/index.ts` | 15,210 (15,258) | ranges 1588-1804, 7603, 8138, 8234, 9063-9091, 10014, 12725-12765, 12820-12828, 12969, 12994-13012 |
 | `server/bot-link/far-side.ts` | | lines 40-95 |
 | `server/drivers/antigravity-acp.ts` | | lines 780-800 |
+
+**Read again at `54a74441f`** (the update to v0.1.190). The tables above
+stay at their commits. Line counts at `54a74441f`, with the count at
+`fa1a92378` in brackets.
+
+| File | Lines | How |
+|---|---|---|
+| `server/drivers/agents-pages-tools.ts` | 43 | whole |
+| `server/pages/store.ts`, `publisher.ts`, `owner-links.ts`, `owner-files.ts`, `service.ts` | 137, 357, 233, 78, 75 | whole |
+| `server/pages/access.ts`, `client.ts`, `bundle.ts`, `live.ts`, `owner-files.test.ts`, `owner-links.test.ts` | | whole, by the reader of the pages |
+| `server/routes/published-pages.ts` | 142 | whole |
+| `src/lib/app-links.ts` and test | | whole, by the reader of the pages |
+| `server/tool-list-budget.ts` | 264 (245) | whole |
+| `server/drivers/session-tool-budget.ts` | 106 (106) | whole |
+| `server/drivers/own-mcp-session-budget.ts`, `server/tool-list-share.ts` | 88, 68 | whole, by the reader of the budget |
+| `server/drivers/agents-blank-arguments.ts` | | whole, by the reader of the budget |
+| `server/tool-schema-profile.ts` | 439 (414) | whole, by the reader of the schemas |
+| `server/routes/own-mcp-http.ts` | 132 (128) | diff, lines 12-21, 36-68, 112-131 |
+| `server/agents-bridge-switch.ts` | 382 (382) | diff, lines 40-47 |
+| `server/drivers/antigravity.ts` | 508 (505) | diff, lines 200-225 |
+| `server/drivers/agents-call.ts` | 1,000 (1,000) | lines 78-105, 214-221, 972 |
+| `server/request-auth.ts` | | lines 76-78, 550-560 |
+| goldens: `profiles.json`, `bridged.profiles.json`, `full.tools-list.json` | | names and bytes of each profile by script; the entry of `publish_page` |
+| `server/index.ts` | 15,157 (15,200) | single lines found by search (section "Changes up to `54a74441f`") |
+| all diffs of the owned commits (not `enterprise/`) | | whole |
 
 ## 3. How it works
 
@@ -706,14 +984,14 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 
 From the golden files (group 2):
 
-| Profile | Tools | Bytes of `tools/list` | At `238f2c67e` (changed in v0.1.187) |
-|---|---|---|---|
-| default (a Chief) | 55 | 61,780 | 57 tools, 63,257 B |
-| not a Chief | 48 | | 50 tools, 54,709 B |
-| default in a room | 48 | | 48 tools, 57,438 B |
-| not a Chief, in a room (smallest) | 41 | 48,580 | 41 tools, 48,890 B |
-| fullest in the goldens | 68 | 74,796 | 70 tools, 76,824 B |
-| all tools of the catalog | 78 | not pinned | 83 tools, not pinned |
+| Profile | Tools | Bytes of `tools/list` | At `238f2c67e` (changed in v0.1.187) | At `54a74441f` (changed in v0.1.190) |
+|---|---|---|---|---|
+| default (a Chief) | 55 | 61,780 | 57 tools, 63,257 B | 57 tools, 63,299 B |
+| not a Chief | 48 | | 50 tools, 54,709 B | 50 tools, 54,751 B |
+| default in a room | 48 | | 48 tools, 57,438 B | 48 tools, 57,480 B |
+| not a Chief, in a room (smallest) | 41 | 48,580 | 41 tools, 48,890 B | 41 tools, 48,932 B |
+| fullest in the goldens | 68 | 74,796 | 70 tools, 76,824 B | 70 tools, 76,866 B |
+| all tools of the catalog | 78 | not pinned | 83 tools, not pinned | 83 tools, not pinned |
 
 At `238f2c67e` the goldens have 33 profiles (two new ones with the board
 tools) and a third golden for the native Antigravity CLI. A room keeps 48
@@ -777,20 +1055,27 @@ pids limit" (`server/drivers/own-mcp-http.ts:1-8`).
 3. The route (`server/routes/own-mcp-http.ts`):
    - It is matched before the gate of `/api/internal/` (`index.ts:12566`).
    - It needs a `Bearer` header, else 401. It does not check the token
-     itself (`:61-62`). It builds a new `agentsMcp(env)` for each request.
+     itself (`:61-62`; `:62-63` at `54a74441f`). It builds a new `agentsMcp(env)` for each request.
    - Only POST (else 405). No event stream to open and no session id.
    - At most 16 requests in flight for one server and one token
-     (`MAX_PENDING`, `:18`). The 17th fails at once: "Too many pending
+     (`MAX_PENDING`, `:18`; `:19` at `54a74441f`). The 17th fails at once: "Too many pending
      <kind> requests."
    - A `tools/call` with `Accept: text/event-stream` gets an event stream
-     with a keep-alive line every 15 s (`:20`, `:37-41`).
+     with a keep-alive line every 15 s (`:20`, `:37-41`). (commit `af71d3169`)
+     (changed in v0.1.190) At `54a74441f` the keep-alive of all streams
+     with the same interval comes from one shared timer
+     (`subscribeHeartbeat`), and the lines are `:21`, `:38-42` and
+     `:116-119`.
 4. A `tools/list` needs no harness call, so it works with any token in the
    header. A `tools/call` goes to the harness gate, where the token is
    checked (section 3.5).
 5. (commit `7beafaa1f`) (changed in v0.1.187) The native Antigravity CLI gets the URL form with no
    setting: its `initialize` names no MCP transport, but it takes `http`
    servers (`server/drivers/antigravity.ts:216-218`,
-   `own-mcp-http.ts:61-88` at `238f2c67e`).
+   `own-mcp-http.ts:61-88` at `238f2c67e`; `antigravity.ts:219-221` at
+   `54a74441f`). (commit `be32e53f6`) (changed in v0.1.190) A change of
+   its MCP servers now starts a new process (`restartOnMcpChange`,
+   `antigravity.ts:202-204`).
    The setting is off by default for Claude, Codex and most ACP engines. It
    is always off in the bot box, "where their HTTP clients have not been
    checked" (`own-mcp-http.ts:17-20`).
@@ -1059,7 +1344,7 @@ The other tools are part of other features. One line each:
 | `request_credential`, `request_sign_in`, `fill_login` | security (part 11) | `agents-call.ts:601-658` |
 | `mcp_server`, `app_settings` | part 20, part 61 | `routes/internal-mcp.ts`, `agents-app-settings-tool.ts` |
 | `tool_result_read` | this feature | section 3.10 |
-| the others (images, meetings, pages, hosting, research, voice, computers, usage, `what_changed`, `decide`, `extract`, `report_bug`, `message_person`) | parts 30 to 59 | their `agents-*-tool(s).ts` file |
+| the others (images, meetings, pages, hosting, research, voice, computers, usage, `what_changed`, `decide`, `extract`, `report_bug`, `message_person`) | parts 30 to 59. (changed in v0.1.190) `publish_page` and its pages that only the owner can open: section 3.14 | their `agents-*-tool(s).ts` file; `server/pages/` |
 
 ### 3.8 The tool bridge: `find_tool` and `use_tool`
 
@@ -1073,7 +1358,11 @@ The other tools are part of other features. One line each:
    OpenAI-compatible URL on this network) gets the bridge with the switch
    unset, since v0.1.139: "Our own tool list costs about 15,000 tokens on
    every turn, which a local model has to read out of a small window at
-   laptop speed" (commit `4776d25b0`).
+   laptop speed" (commit `4776d25b0`). (commit `b14f59343`) (changed in
+   v0.1.190) A bot on an OpenAI-compatible server marked `local: true` (for
+   example one behind a tunnel) gets it too
+   (`server/agents-bridge-switch.ts:40-47`,
+   `server/drivers/openai-compat.ts:125-127` at `54a74441f`).
 3. No bridge when Claude Code defers the tools by its own tool search
    (`:276-285`): that costs "fewer bytes than the bridge's own two tools
    and its prompt sentence".
@@ -1159,7 +1448,7 @@ show the real tool name, not `use_tool`, for threads that the switch marked
 
 **Why it stays off.** The bridge cuts the bytes of the list by 65.6% to
 72.9% (from 48,580-74,796 B to 16,444-20,240 B, goldens; at `238f2c67e`
-48,890-76,824 B to 16,515-20,491 B (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187)), and the count
+48,890-76,824 B to 16,515-20,491 B (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187); at `54a74441f` 48,932-76,866 B to 16,515-20,533 B (commits `135d80979`, `91a845e9d`) (changed in v0.1.190)), and the count
 from 41-68 to 16-20 tools. But a live eval of 6 cases gave 6 of 6 correct
 for both, $0.56 for the full list and $0.58 for the bridge
 (`agents-tool-bridge.md:25-39`). "A hidden tool costs one more model call,
@@ -1402,6 +1691,191 @@ feature. The items of the v0.1.180 note that touch this feature are all in
 4. `assignment_status` for a hand-off of the same turn is not an error
    (commit `28fb7ce7f`, section 3.5).
 
+### 3.14 `publish_page` and the pages that only the owner can open
+
+(commits `135d80979`, `8128be149`, `e180c0399`, `12f369f2a`, `19967f1d1`,
+`6e2969fd6`, `cd34fd582`) (changed in v0.1.190). This section is new at
+`54a74441f`. Each line number in it is at `54a74441f`. The release note says:
+"**Published pages can be "Only you":** they stay on your server and open
+only for you."
+
+This section describes only the part of `server/pages/` that the tool
+`publish_page` reaches, and the new "owner" pages. The public pages go to a
+pages service of the reference (a "Worker" at `https://<id>.<product>.page/`)
+through `server/pages/client.ts`. That service is in another repository, and
+this file does not describe it. The row "Published apps" of
+[`../reference-features.md`](../reference-features.md) is still open.
+
+Terms:
+
+- **A public page**: a page on the pages service. Anyone with its link can
+  open it. This is the default.
+- **An owner page** ("Only you" in the UI): a page that this server keeps
+  in its data folder. Only the person can open it, on a device signed in
+  to this server. The pages service is never called for it, and it does not
+  count toward the page limit of the plan.
+- **The stable link**: the address of an owner page,
+  `<origin>/api/published-pages/<id>/` (`server/pages/publisher.ts:154`).
+- **A one-time code**: a random value in the query `omb_page_code` that
+  lets one browser in to one owner page (`server/pages/owner-links.ts:26`).
+- **A token folder**: `/api/owner-page-files/<token>/`, the folder from which
+  the page's own files load (`owner-links.ts:22`).
+
+**The data.**
+
+- The record `PublishedPageRecord` (`server/pages/store.ts:8-26`): `pageId`,
+  `url`, `title`, `botId`, `source` (the file or folder, or
+  `app:<thread>/<message>` for a chat page,
+  `server/routes/published-pages.ts:90`), `cards` (at most 50), `createdAt`,
+  `updatedAt`, `visibility?: "owner"` (absent means public), `live?`,
+  `signature?` and `uncertain?`. At most 5,000 records in a file
+  (`store.ts:28`).
+- Two files in the data folder (`store.ts:102-105`): `published-pages.json`
+  (public) and `owner-pages.json` (owner pages). Each is
+  `{ version: 1, pages: [...] }`, written atomically with mode 0600
+  (`:51-54`). The reason for two files: "a rollback leaves an owner-only
+  page untouched and cannot republish it to the public Worker"
+  (`:95-97`). A release before v0.1.190 never opens `owner-pages.json`.
+- A file that cannot be read or parsed reads as empty (`:40-48`). The next
+  save then writes over it (`:51-54`).
+- The files of an owner page: `<data>/owner-pages/<pageId>/`
+  (`server/pages/service.ts:40`), folders 0700 and files 0600
+  (`server/pages/owner-files.ts:12`).
+- The grants (codes, cookies and token folders) are in memory only
+  (`owner-links.ts:75-76`). A restart of the server ends each browser's
+  access. The person opens the page again from the app.
+
+**Publish an owner page** (the tool, or the Share of a chat page):
+
+1. The bot calls `publish_page { path, title, page_id?, live?, visibility? }`.
+   The proxy sends the arguments to `POST /api/internal/pages/publish`
+   (`server/drivers/agents-pages-tools.ts:6`, `:9-12`).
+2. The handler runs inside the block of `/api/internal/`, after the bearer
+   check (`server/index.ts:12752`). The bot and the thread come from the
+   record of the token, not from the body
+   (`server/routes/published-pages.ts:4-5`).
+3. The route checks the body with zod: `path` up to 4,096 characters,
+   `title` up to 1,000, `page_id` up to 63, `live`, `visibility`
+   (`:44-47`). A bad body gets "publish_page takes path, title and
+   optionally page_id (text), live (true or false) and visibility (public or
+   owner)." (`:64`). A path in the bot's Local VM means the same file on
+   this computer (`:51`). The turn must still be active (`:59`).
+4. `publish` (`publisher.ts:110-125`): the title is required, redacted and
+   cut to 200 characters (`:33-35`). A `page_id` must match `PAGE_ID`
+   (`:112`). The bundle is one `.html` file, or a folder with an
+   `index.html`, at most 5 MB and 200 files
+   (`packages/phone-protocol/src/published-page.ts:41-42`), at most 9
+   folders deep (`server/pages/bundle.ts:163`).
+5. One publish at a time for each bot and source, and for each page
+   (`publisher.ts:84-96`, `:136-142`).
+6. `publishNow` (`:144-203`). The visibility is the input, else that of the
+   record, else `"public"` (`:150`). A new owner page gets an id of 16
+   random bytes in hex (`:51`). Then:
+   1. If the turn has ended, nothing changes: 503 "The request was stopped
+      before the page changed. Ask again when you want it published."
+      (`:61-64`, `:164-165`).
+   2. Save the files (`:167`). A failure gives 500 "The page couldn't be
+      saved on this server. Check that its data folder has room, then ask
+      again." (`:169`).
+   3. If the page was public, or the input names a `page_id` that this
+      server has no record of, take the public copy down first
+      (`:174-187`). A refusal (other than "gone") removes the new files and
+      answers "The page could not be made owner-only: <message>" (`:182-184`).
+   4. Post the card `{ state: "live", visibility: "owner", url }` (`:188-189`).
+   5. Write the record to `owner-pages.json`. A switch from public keeps the
+      cards of the old record (`:190-192`; `store.ts:72-76`). Re-draw the
+      other cards when the link moved (`:193`).
+   6. Answer: "Published “<title>” for you only: <url>", then "Only you can
+      open it, on a device signed in to this server; anyone else who asks
+      finds nothing. It is not on the public web and doesn't use this
+      account's page limit." (`:196-197`).
+7. The origin of the link is `publicUrl()`, else
+   `http://127.0.0.1:<PORT>` (`server/index.ts:11922`). It is fixed in the
+   record when the page is published.
+8. A live owner page is published again by the same 15-second timer, at
+   most one time a minute, with no call to the pages service
+   (`service.ts:15`, `:54`; `publisher.ts:54`).
+
+**Switch the visibility.**
+
+- Public to owner: the same page id. The public copy goes first, else the
+  request is refused and the page stays as it was (`publisher.ts:171-187`).
+- Owner to public: a new public id, because "An owner-only page's id means
+  nothing to the pages Worker" (`:214-216`). The local files and the owner
+  record go only after the public upload worked (`:246-251`).
+
+**Save the files of an owner page** (`owner-files.ts:21-52`):
+
+1. Write each file to a new staging folder `<pageId>.<12 hex>.tmp`
+   (`:22-32`).
+2. Refuse a set with no `index.html` (`:33`).
+3. If an earlier save stopped between its two renames, the page is under
+   `<pageId>.old`: move it back first (`:35`).
+4. Rename the old folder to `.old`, rename the staging folder to the page,
+   and on a failure rename `.old` back (`:38-45`). Then remove `.old`
+   (`:46`).
+5. Any error removes the staging folder (`:48-50`).
+
+Before `19967f1d1` the old folder was deleted before the rename, so a failed
+rename lost the live page. Step 3 runs only at the next save of the same
+page. Until then the stable link answers 404, but `owner-pages.json` still
+lists the page. No check runs at start-up.
+
+**Open an owner page** (`owner-links.ts:1-11`, `:158-231`):
+
+1. The desktop app asks for a one-time link with
+   `POST /api/published-pages/<id>/open` (`src/lib/app-links.ts:62-72`).
+   It does this only for a link whose path is exactly the stable link, with
+   no query and no hash (`:56-60`). It uses the answer only when the answer
+   has the same origin and path. Any error opens the plain link (`:68-71`).
+   Each other link opens at once (`:45-51`).
+2. The route answers only `ownerOrAdmin(auth)`: a loopback caller that is
+   not a service, or a session with the scope `admin`
+   (`server/routes/published-pages.ts:116-122`;
+   `server/request-auth.ts:76-78`). Any other caller gets 404 "Not found.",
+   as for a page that does not exist (`:117-118`).
+3. A browser opens the stable link with the code. The server spends the
+   code at first sight, also when it is not valid (`owner-links.ts:209`). A
+   valid code (at most 2 minutes old, `:30`) gives a 303 to the same path
+   without the code, and the cookie `omb_owner_page`: `HttpOnly`,
+   `SameSite=Lax`, `Path=/api/published-pages/<id>/`, one day, and `Secure`
+   over HTTPS (`:211-222`). Other query values stay (`:216-219`).
+4. A browser with a live cookie gets the page (`:224-229`). Each other
+   request goes on to the sign-in gate, which asks for the scope `admin`
+   (`server/request-auth.ts:552-559`).
+5. An HTML file goes out with `<!DOCTYPE html><base href="<token folder>">`
+   before it (`owner-links.ts:136-139`). The headers are a content security
+   policy with `sandbox` (an opaque origin, `:36-43`), `nosniff`,
+   `no-referrer` and `private, no-store` (`:129-134`).
+6. The token folder answers GET and HEAD only (405 "Read only.", `:163-166`).
+   A token must be live (`:79-80`, `:167-171`). A token URL opened as a
+   page goes back to the stable link (303, `:173-175`). Only the origin
+   `null` (the sandbox) may read a file across origins (`:188-199`).
+7. Limits: at most 200 codes and 2,000 cookies and 2,000 token folders.
+   Cookies and folders end after one day with no use. The oldest go first
+   (`:29-32`, `:81-93`).
+
+**Unpublish an owner page** (`publisher.ts:264-273`): stop if the turn has
+ended, remove the folder, and mark each card "unpublished": "Unpublished
+“<title>”. Its link no longer opens." The pages service is not called.
+
+**Who may change a page.** `publish` and `unpublish` with a `page_id` read
+the record by id only (`store.get`, `publisher.ts:117`, `:149`, `:352`).
+No line checks that the record belongs to the calling bot, and a new record
+keeps the old `botId` (`:190`, `:243`). This was so for public pages before
+the range. The range adds two effects:
+
+1. With `visibility: "owner"` and the `page_id` of another bot's public
+   page, a bot takes that public page down and makes it an owner page with
+   its own files (`:174-192`).
+2. With an unknown `page_id`, the server takes it to be a public page of
+   another device and takes its public copy down (`:172-177`).
+
+The card's Unpublish (`server/routes/published-pages.ts:109-113`) and the
+Share of a chat page (`:125-140`) have no check of their own. They rely on
+the gate: no rule of `CLIENT_ALLOW` names them, so only the scope `admin`
+reaches them (`server/request-auth.ts:320`, `:552-559`).
+
 ## 4. The data
 
 **Env of the agents server** (`agents-turn.ts:36-60`,
@@ -1479,6 +1953,12 @@ group 5).
 **Files on disk:** none for the agents tools. The Claude config file and
 the Pi config file are 0600 temporary files, removed at the end of the turn.
 
+(commit `135d80979`) (changed in v0.1.190) **Published pages.** `publish_page`
+has the field `visibility: "public" | "owner"`. An owner page has a record
+in `<data>/owner-pages.json` and its files in `<data>/owner-pages/<id>/`.
+A public page has its record in `<data>/published-pages.json`. Section 3.14
+has the fields, the modes and the limits.
+
 ## 5. The UI
 
 The feature has little UI of its own.
@@ -1504,6 +1984,17 @@ The feature has little UI of its own.
 5. **Cards.** A tool that asks for an approval makes a card in the chat.
    The tool tells the model to end the turn and wait (section 3.5).
 
+6. (commit `135d80979`) (changed in v0.1.190) **The card of a published
+   page.** An owner page shows a lock icon and the chip "Only you"
+   (`src/components/PublishedPageCard.tsx`; `chat.page.ownerOnly`,
+   `src/locales/en.json:8351`). Its text is "“<title>” is published for
+   you: <url>. Only you can open it." (`server/pages/publisher.ts:43`). The
+   preview of a chat page has a switch of the visibility before Share
+   (`src/components/app/PageTools.tsx`, `toggleVisibility`). The page
+   "Published apps" shows the access "Only you"
+   (`server/host/published-apps.ts:135`;
+   `publishedApps.access.owner`, `en.json:7479`).
+
 ## 6. The tests
 
 | Test | What it guarantees |
@@ -1527,6 +2018,11 @@ The feature has little UI of its own.
 | `comms.test.ts` | the internal routes are closed without a token. A hand-off turn has `list_bots` and none of the five old names |
 | `tool-count-limit.test.ts`, `turn-mcp.test.ts` | the four provider error shapes, the shares (agents whole first), a budget of 5 gives agents 5 and the others 0 |
 | `own-mcp-http.test.ts` | the URL form: off unless `"1"`, always off in the bot box, the token never in argv |
+| (changed in v0.1.190) `server/pages/published-pages.test.ts` | an owner page is kept on this server with no call to the pages service, also with no account of the product (`:295`); a switch takes the public copy down and keeps the cards (`:331`); owner to public gets a new link (`:352`); an unknown explicit id is taken down or the request refused (`:372`); a turn that ended changes nothing (`:395`); a live owner page is published again with no call to the service (`:415`) |
+| (changed in v0.1.190) `server/pages/owner-files.test.ts` | a new version goes in whole, and the old one comes back when the swap fails (`:28`); an incomplete version keeps the old one (`:43`) |
+| (changed in v0.1.190) `server/pages/owner-links.test.ts` | the page is sandboxed and not cached; a token URL opened as a page goes back to the stable link; a code is spent one time for a cookie and keeps the other query values; a code ends after two minutes; a cookie ends with its session and when the page is no longer an owner page (`:63-172`) |
+| (changed in v0.1.190) `server/tool-list-budget.test.ts` | an array with no `items` gets one on the share path, and an `items` that exists stays (`:156-172`) |
+| (changed in v0.1.190) `server/drivers/session-tool-budget.test.ts` | the Local VM and VPS bridges are relays, and a name that only looks like one is not (`:154-167`) |
 
 Gaps:
 
@@ -1553,6 +2049,7 @@ Gaps:
 | Large results | in memory, 1 hour, `tool_result_read` | none |
 | Golden test | 31 profiles, bytes and sha256 | none |
 | Our ids | | `BotId`, `ThreadId`, `TurnId` as strings (`crates/bot-protocol/src/ids.rs:6-21`). No tool type exists |
+| (changed in v0.1.190) Published pages | public pages on a pages service of the reference, and owner pages on this server (section 3.14) | none, and no step. D10: "We operate no service and hold no data", so only the owner form fits us (the plan, P1038) |
 
 The step 12 of our plan says "An engine lists the bots through the tool".
 Our first engine is the chat API driver. In the reference, that driver gets
@@ -1630,6 +2127,10 @@ option b.
 | A turn or a wait that does not end | `assignment_status` can wait 240 s in a call. Codex waits up to 960 s | point 9 |
 | State lost at a restart | All tokens, saved results, learned limits and tool budgets are in memory | accept for tokens and saved results (they end with the turn). Keep learned limits in the store |
 | A feature added, then removed | Five delegation tools for one release (v0.1.108). The bridge, kept but off. The flags of each kind of turn, now ignored | one tool surface for hand-offs from the first version (step 14) |
+| (changed in v0.1.190) The size of the tool list of one turn, again | The guidance of `publish_page` for `"owner"` was cut to fit the catalog budget, so the field has no description and the tool text says "a public link" (`server/drivers/agents-pages-tools.ts:19-20`, `:29`). On the native Antigravity CLI a list over its share still loses its largest tools with no error, and the fix that kept the coordination tools was reverted in the range (`server/tool-list-budget.ts:43`, `:227-239`). The bridges of a Local VM or VPS were fitted only in v0.1.190 (`server/drivers/session-tool-budget.ts:24`) | the plan, P1029 to P1032 |
+| (changed in v0.1.190) A file written over after a failed read | The store of published pages reads a file that it cannot parse as empty, and its next save writes over it (`server/pages/store.ts:40-54`). The files of an owner page: the old folder was deleted before the new one was in place, until `19967f1d1`. A save that stops between the two renames is put right only at the next save of that page (`server/pages/owner-files.ts:35`) | the plan, P1034 and P1035 |
+| (changed in v0.1.190) A secret or an access right in the wrong place | A bot can publish over, switch or unpublish another bot's page by its `page_id` (`server/pages/publisher.ts:117`, `:149`, `:352`). Fixed in the range: a turn that ended can no longer change an owner page (`:61-64`) | the plan, P1033 |
+| (changed in v0.1.190) The same work done or delivered two times, or lost | `assignment_status` shows only the first 2,000 characters of a result, with no way to read on (`server/drivers/agents-call.ts:81`, `:103`). Fixed in the range: the cards of a page whose visibility changes are kept (`server/pages/store.ts:72-76`) | the plan, P1036 |
 
 **Note of batch 12 (2026-11-27, reference `42f86aefd`).** `list_bots`
 adds the remote teammates for each caller with no filter
@@ -1637,6 +2138,36 @@ adds the remote teammates for each caller with no filter
 `linkedRoster.reaches` filters. See [`remote-bots.md`](remote-bots.md).
 
 ## 9. Not verified
+
+Added by the update to v0.1.190 (`54a74441f`):
+
+- The tests of the reference were not run. The bytes of the goldens were
+  compared by script between the two commits.
+- Whether a real session of the native Antigravity CLI still loses
+  `coordinate_bots`. The reverted test of `a7adf58a4` says so for a set
+  with agents, browser, data, a large catalog of apps and two servers of
+  the person. The numbers of the CLI (1.5.16 to 1.5.18) come from the
+  comment at `server/tool-list-budget.ts:1-9`.
+- That "Gemini and Antigravity keep MCP tools with unusual schemas" is
+  `dcb1fdc11` (likely, not proved).
+- The size of the list of a Local VM or VPS computer (about 112 KB) comes
+  from the message of `3fa9bc914`.
+- The pages service of the reference (the "Worker") and the side of the
+  account that gives its token are in another repository. They were not
+  read.
+- Whether a chat page published as an owner page through `publishFiles`
+  (`server/pages/publisher.ts:129-131`) has a limit of size or of files.
+  The limit of 5 MB and 200 files is checked in `readPageBundle`, which
+  that path does not call.
+- Whether a link stored with `http://127.0.0.1:<PORT>` still opens after
+  a change of the public address of the server (`server/index.ts:11922`;
+  `server/pages/publisher.ts:154`). Not run.
+- Whether the callers of the tool selection pass the raw arguments of the
+  engine or the arguments after `dropBlankArguments`
+  (`packages/phone-protocol/src/tool-scope.ts:84`).
+- `server/drivers/chat-mcp-tools.ts` changed in the range (`d92aa550c`,
+  `05f3a389a`). Its new lines were not read for this file, only the moves
+  of the cited lines.
 
 Added by the update to v0.1.187 (`238f2c67e`):
 
@@ -1678,7 +2209,12 @@ Added by the update to v0.1.187 (`238f2c67e`):
 - That `eee23ebbe` is the content of v0.1.179 comes from the title of the
   merge "release/v0.1.179". There is no tag.
 - (commits `07e6de9c6`, `c7cee3fc0`, `b01e838f0`) (changed in v0.1.187) At `238f2c67e` the baseline is 62,124 and the bytes are
-  63,257 (1.8 % apart, `agents-catalog-wire.test.ts:97`).
+  63,257 (1.8 % apart, `agents-catalog-wire.test.ts:97`). (commit
+  `135d80979`) (changed in v0.1.190) At `54a74441f` the baseline is still
+  62,124 and the bytes are 63,299 (1.9 % apart). The bridged baseline of
+  `default` moved from 18,076 to 18,602
+  (`agents-bridge-wire.test.ts:92`) for 42 bytes of growth. No line says
+  why it moved by 526.
 - `BUDGET_BASELINE` (61,509 for the default) differs from the bytes in
   `profiles.json` (61,780). It is in the 2% band, so nobody moved it. No
   comment says why.

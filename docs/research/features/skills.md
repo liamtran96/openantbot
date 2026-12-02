@@ -15,7 +15,8 @@ Rows of [`../reference-features.md`](../reference-features.md), group
 - "Copy of a skill to another bot" (`2026-08-31-06-memory-review-loop.md`).
 - The import of skills from GitHub
   (`2026-09-05-bot-folder-and-self-setup-design.md`).
-- "`skills/`": the seven built-in skills.
+- "`skills/`": the seven built-in skills (nine at `54a74441f`, section
+  3.9).
 
 Updated on 2026-11-29 to commit `238f2c67e` (2026-11-29). That commit is the
 version commit of v0.1.187, which has no tag and no release. The newest
@@ -32,6 +33,16 @@ no tag). The section "Changes up to `fa1a92378` (after v0.1.187)" lists
 the commits of batch 16 that touch the cited files. Only `74120337c`
 changes a cited file (`server/skill-folder.ts`), and it does not change a
 rule of this feature.
+
+Updated on 2026-12-01 to commit `54a74441f`, the tag of v0.1.190
+(2026-12-01). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+net change from `fa1a92378`. It names the files of this feature that the
+range changed: the skill import (GitHub, a folder on this computer, files
+for the library), the index caps, the built-in skills and the `/new`
+composer command. For these parts, the line numbers of the section and of
+each statement that ends with "(changed in v0.1.190)" are at `54a74441f`.
+The table "Lines that moved" of that section gives the new lines of the
+other citations in these files.
 
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
@@ -83,7 +94,8 @@ Three ways put one skill on many bots:
 - The **department share** moves a learned skill into the library and gives it
   to each bot of the same section.
 
-Seven **built-in skills** ship with the application. They are not in the
+Seven **built-in skills** ship with the application at `83d18e3af`, and
+nine at `54a74441f` (section 3.9) (changed in v0.1.190). They are not in the
 index. The server pastes the whole body of one into the prompt when the
 message has one of its trigger words.
 
@@ -109,7 +121,9 @@ The main findings of this file:
    non-Chief bot delete a shared skill
    (`server/skills-for-all-bots.e2e.test.ts:52-56`). Section 3.7.
 4. **The skill index has a cap for each block, but no cap for the total.**
-   Each block has at most 30 skills and 4,000 bytes (`server/skills.ts:42-43`).
+   Each block has at most 30 skills and 4,000 bytes at `fa1a92378`. At
+   `54a74441f` each block has at most 100 skills and 32,000 bytes
+   (`server/skills.ts:42-43`, commit `5c56058b7`) (changed in v0.1.190).
    The index has up to four blocks (`server/host/skills-library.ts:312-321`).
    The skills that an engine loads by itself have no cap. Section 3.2.
 5. **A Codex bot loads the person's own Codex skills by design**, with no
@@ -405,6 +419,316 @@ moves by 6 at `fa1a92378`:
 
 `:14` (the limits of an imported folder) does not move.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section covers the range `fa1a92378..54a74441f`. `54a74441f` is the
+tag of v0.1.190 (2026-12-01). No tag v0.1.188 or v0.1.189 exists, so each
+commit of the range is first in v0.1.190 (`git tag --contains`). One
+reader read the 13 commits of the skill import, the index caps and the
+built-in skills, and the lines of 12 other commits that touch the files of
+this feature. A second reader read the `/new` command (`e7d05507d`). The
+writer checked each line of this section at `54a74441f`. This section
+describes the net change. Two commits inside the range first broke and then
+fixed the folder read on macOS (`d95747d3b`, `160f64671`). No release had
+the broken state, so this section gives only the end state. The quotes come
+from the release note of v0.1.190.
+
+1. **A person imports a skill from a folder on this computer.** The
+   desktop application has a "Choose folder…" button on the Skills page of
+   a bot. Commits `8675e2cf7`, `d95747d3b`, `160f64671`, `3f1d7f2ce` and
+   `ce651c0c4`. Release note: "**Import a skill from a folder** on this
+   computer."
+   1. The desktop main process opens the native folder picker. Only the
+      local main window can ask for it. A remote server gets `null`
+      (`electron/folder-pickers.mjs:18-22`). When the page is no longer
+      local after the dialog, the result is `null` (`:24`, `:26`). Any
+      error becomes the code `unreadable` (`:25`).
+   2. `readChosenSkillFolder` reads the folder
+      (`electron/skill-folder-import.mjs:36-83`):
+      - The chosen path must be a folder, and its real path must be the
+        same folder (`:39-43`).
+      - `SKILL.md` must be a regular file with one link. Else the code is
+        `missing` (`:44-48`). A `SKILL.md` over 2 MiB gives `too-large`
+        (`:49`, `:75`).
+      - The walk visits at most 4,096 entries. Past that the code is
+        `too-many` (`:7`, `:55`, `:71`).
+      - A link, or a file with more than one hard link, is listed as a
+        link and skipped (`:59-60`). A folder with a bad name is not
+        walked (`:63`).
+      - `planSkillFolder` chooses the files, with the same rules as an
+        import from GitHub (`:72`).
+      - Each file is opened again and checked: the same device, inode and
+        size, one link, and the same real path. A file that changes size
+        while it is read is refused (`:13-33`). At the end the folder must
+        still be the same folder (`:80-81`).
+      - Only relative paths, the bytes as base64 and the executable bit
+        leave the main process. At most 20 skipped paths come with them
+        (`:82`; `electron/skill-folder-plan.mjs:3`).
+   3. The code opens each file in a different way on each system
+      (`electron/skill-folder-import.mjs:8-11`, `:16`). The comment says:
+      "Darwin rejects links in every path component with O_NOFOLLOW_ANY
+      (Node omits it), and refuses it together with O_NOFOLLOW (EINVAL),
+      so it takes O_NOFOLLOW's place there."
+      - On macOS the flag is the raw number `0x20000000`
+        (`O_NOFOLLOW_ANY`) (`:10-11`).
+      - On Linux the flag is `O_NOFOLLOW`. After the open, the path of
+        `/proc/self/fd/<fd>` must be the target path (`:11`, `:16`).
+      - Where Node has no `O_NOFOLLOW`, the flag is 0, and only the real
+        path, device and inode checks guard the open (`:11`).
+   4. The four errors are codes: `missing`, `too-large`, `too-many` and
+      `unreadable` (`shared/skill-import.ts:62-65`). The window shows them
+      in the language of the person, for example "Choose a folder that has
+      a SKILL.md file."
+      (`src/components/bot-settings/SkillsSection.tsx:321-326`, `:353`;
+      `src/locales/en.json:8039-8042`).
+   5. The server route is `POST /api/bots/<id>/skills?from=folder`
+      (`server/routes/bot-skills.ts:84-101`):
+      - The body is at most 200 files, each with a path of at most 2,047
+        characters and at most 2 MiB of bytes. The whole body is at most
+        the base64 length of 16 MiB plus 512 KiB (`:20-29`).
+      - Errors: 400 "Expected the contents of one skill folder" (`:86`);
+        400 "Invalid skill file encoding" (`:91`); 413 "The skill folder
+        is too large" (`:93-95`); 422 with the install error (`:99`).
+      - It calls `installSkill(botId, "Local folder", entries)` (`:98`).
+        So the server plans and checks the files again, whatever the
+        client sent (`server/skill-folder.ts:58-75`). The skill arrives
+        **off** (`server/skills.ts:546`).
+      - A test sends `../escaped.txt`, which is skipped, and a script,
+        which gets a scanner warning. The skill is not in the index until
+        it is on (`server/routes/bot-skills.test.ts:144-187`).
+   6. The rules of a folder plan moved from `server/skill-folder.ts` to
+      `electron/skill-folder-plan.mjs`, so that the desktop main process
+      can use them. The server imports them and exports them again
+      (`server/skill-folder.ts:8`, `:13`). The rules did not change:
+      `SKILL_FOLDER_LIMITS` (`electron/skill-folder-plan.mjs:2`),
+      `unsafeFileNameProblem` (`:12-15`), `skillFilePathProblem`
+      (`:18-26`) and `planSkillFolder` (`:32-79`).
+   7. The button shows only on the desktop, for a bot that is not a
+      draft, and not through a remote client or a relay link
+      (`src/components/bot-settings/SkillsSection.tsx:331`, `:551-555`).
+      The settings page and the bot panel use one hook, `useSkillImport`
+      (`:328-377`; `src/components/bot-panel/pages.tsx:243`, `:324-328`).
+      With the library on, the settings page hides the GitHub box but
+      still shows the folder button (`SkillsSection.tsx:498-551`).
+   8. The result line joins the paths that the desktop skipped and the
+      paths that the server skipped (`:362-366`).
+   9. When the person selects another bot during an import, the window
+      drops the result, the error and the refresh (`:336-343`, `:350`,
+      `:360`, `:368-372`; test
+      `src/components/bot-settings/skill-import.dom.test.ts`). The server
+      import does not stop. The skill arrives (off) on the first bot, and
+      the person does not see its result or its error (commit
+      `ce651c0c4`, not in the release note).
+   10. Problems of `changelog.md` section 5: **repeats** "A secret or an
+       access right in the wrong place". The folder import is one more
+       person import with no secret scan and no redaction
+       (`server/skill-folder.ts:58-75`). A hidden file such as `.env` is
+       skipped as `hidden` (`electron/skill-folder-plan.mjs:22`), but a
+       file such as `config/credentials.json` comes in. The folder import
+       follows the rule of a person import (off), so it does not change
+       "The approval model changed".
+2. **The library page imports several `SKILL.md` files at once.**
+   Commits `6405fe654`, `e3b6da38c`, `fbde05889` and `da019273f`. Release
+   note: "import several skill files at once, and set an MCP sign-in app's
+   return address." (Advanced mode).
+   1. A "Choose files…" button shows only in Advanced mode
+      (`src/components/SkillsSection.tsx:56`, `:405-417`). It opens a file
+      input that takes several files (`:405-414`).
+   2. `skillFilesOf` keeps a file whose name ends in `.md`, `.markdown` or
+      `.txt`, or whose type is `text/markdown` or `text/plain`
+      (`src/lib/skill-files.ts:5-7`). It drops the other files with no
+      message.
+   3. `importFiles` reads each file in the window, trims it, and sends it
+      to `POST /api/skills-library`, the route of a paste
+      (`src/components/SkillsSection.tsx:187-196`, `:217-247`;
+      `server/routes/bot-skills.ts:199-217`). Nothing is fetched from the
+      network. The number of files has no cap. A failure does not stop
+      the next file.
+   4. The message says "Imported {count} skills, disabled for review." A
+      failure names at most three files, each with the reason of the
+      server, then "…" (`src/components/SkillsSection.tsx:235-241`;
+      `src/locales/en.json:6666-6670`).
+   5. The route did not change. A library import arrives off
+      (`reviewState: "disabled"`, `server/routes/bot-skills.ts:213`).
+   6. Problems of section 5: none.
+3. **The GitHub import takes up to 100 skills, and keeps the skills that
+   came in whole.** Commits `5c56058b7`, `00f7fd3a4`, `2c78b86e6` and
+   `d1b5fbf84`. Release note: "import up to 100 skills at once;".
+   1. The limits (`server/skill-fetch.ts:15`, `:311-313`): 320 API
+      requests (128 at `fa1a92378`), 1,000 downloads, 64 MiB, 120 s, 100
+      skills (30 at `fa1a92378`), 24 folders walked, and 100 children of
+      a folder (60 at `fa1a92378`). The new comment: "A full collection
+      takes a listing and a tree per skill, with room left to walk one
+      full folder of other files first." (`:14`). The old comment stays:
+      "GitHub allows 60 API requests an hour without sign-in" (`:13`).
+   2. The search for skill folders stops while the found skills still
+      fit. It keeps 1 request for each found skill whose folder tree is
+      known, 2 for each other skill, plus 2. It stops at 100 skills, or
+      when the requests left are fewer than that reserve (`:352-355`).
+   3. A new error, `ImportBudgetError`, marks the end of the budget of the
+      whole import: requests, downloads or 64 MiB (`:18-19`, `:94-95`,
+      `:142`). One file over 2 MiB, or one list over 1 MiB, stays an
+      `ImportLimitError` (`:139-141`). At the first `ImportBudgetError`,
+      after at least one skill came in, `fetchSkills` keeps the skills
+      before it and stops (`:452-459`). A test imports 33 of 40 skills
+      (`server/skill-fetch.test.ts:380-389`).
+   4. The route does not say that an import stopped early. It returns
+      only the installed skills and the install errors
+      (`server/routes/bot-skills.ts:107-112`). So an import that stops at
+      100 skills, at the reserve or at the budget looks complete to the
+      person.
+   5. A rate limit of GitHub is a `GitHubApiError`, not an
+      `ImportBudgetError` (`server/skill-fetch.ts:254-259`). During the
+      search for skill folders, the search drops that error and goes on,
+      so it can end with fewer skills and no message (`:362-364`,
+      `:380-382`). During the download of a skill folder, the import
+      fails whole and keeps nothing (`:456-457`). Only a direct link to
+      one `SKILL.md` falls back to that file (`:475-480`). This was true
+      before the range too. Read from the code, not run.
+   6. Problems of section 5: partly fixes "The same work done two times,
+      or lost": a large import no longer fails whole. Item 4 adds a new
+      case of it: the skills that were left out are not named.
+4. **The skill index has 100 skills and 32,000 bytes in each block.**
+   Commit `5c56058b7`. The release note does not name this change.
+   1. `INDEX_MAX_SKILLS = 100` and `INDEX_MAX_BYTES = 32_000`
+      (`server/skills.ts:42-43`). They were 30 and 4,000.
+   2. The same two constants cap the block of skills from this computer
+      and the block of project skills, through `skillIndexBlock`
+      (`server/imported-skills.ts:25`, `:542-557`;
+      `server/native-skills.ts:120-134`).
+   3. The notice of the omitted skills names one cap: "100-skill cap" when
+      the block lists exactly 100 skills, else "32000-byte cap"
+      (`server/skills.ts:1269-1271`; test `server/skills.test.ts:131-144`).
+   4. The user docs say "at most 100 skills and at most 32,000 bytes"
+      (`apps/docs/content/docs/features/skills.mdx:22`).
+   5. Problems of section 5: **repeats** "The size of the tool list of one
+      turn". Each block can be 8 times larger. Three blocks can reach about
+      96,000 bytes, plus the Skill Burger block, and the total still has no
+      cap.
+5. **A new built-in skill, `animated-avatar`.** Commit `2f1c8275d`. The
+   release note does not name it.
+   1. The manifest: version 1.0.0, `defaultEnabled: true`, eight English
+      trigger terms ("animated avatar", "gif avatar", "animate my avatar"
+      and others), and no required capability
+      (`skills/animated-avatar/manifest.json:1-18`).
+   2. The skill tells the model to call `generate_image` with a square
+      GIF and an English prompt (`skills/animated-avatar/SKILL.md:8`). The
+      person downloads the GIF and uploads it in the Identity settings of
+      the bot (`:18`). The text says that GIF generation needs "an OpenAI
+      GPT-Image-2.6 model (Sunburst or Flare)" (`:20`).
+   3. The skill needs `generate_image` but declares no capability
+      (`manifest.json:17`). So a bot with no image tool also gets the
+      whole text when a trigger term matches. The text handles this in
+      words (`SKILL.md:20`).
+   4. At `54a74441f` the folder `skills/` has nine skills. The ninth,
+      `connected-app-pages`, came before this range (it is at
+      `fa1a92378`, not at `83d18e3af`). This update did not read it.
+   5. Problems of section 5: none named. Each trigger adds the whole text
+      to the prompt, as section 3.9 says.
+6. **`/new` in a bot conversation opens a new conversation.** Commits
+   `e7d05507d` and `b59f722bc`. Release note: "**`/new` in a bot chat
+   opens a fresh conversation;** `/new <text>` starts it with that
+   message."
+   1. `new` is a fifth conversation command
+      (`src/lib/composer-commands.ts:4`). Unlike `/archive`, `/delete`,
+      `/compact` and `/context`, it can have text after it: `/new` and
+      `/new <text>` both match (`:50-54`). `newThreadPrompt` gives the
+      text (`:56-59`).
+   2. The `/` menu shows `/new` only in a started conversation of a bot
+      (`src/components/use-composer-thread-command.tsx:11-13`;
+      `src/components/Composer.tsx:308`, `:348`). The menu hides a skill
+      whose name is the id of a built-in that it shows (`:349`). So a
+      skill named `new` is hidden in a started conversation.
+   3. In a bot conversation, the composer always takes a typed `/new` or
+      `/new <text>`, and sends only the text after it
+      (`use-composer-thread-command.tsx:44-45`; `Composer.tsx:582`,
+      `:595`). So the person cannot run a skill named `new` by typing it.
+   4. The server list of reserved names is still `goal`, `learn`, `setup`
+      and `burst` (`shared/skill-command.ts:12`). So the server runs a
+      skill `new` from other senders.
+   5. Problems of section 5: none.
+7. **Other facts in the files of this feature.**
+   1. The side jobs got a thread title job. The rule of the skill review
+      did not change: only an engine with `agentsMcp` writes it
+      (`server/side-jobs.ts:331`), and the helper path is at `:350-355`.
+      The helper path now also stops when the caller asks for the bot's
+      own engine only (`at.ownOnly`, `:350`). Commits `0897f8978`,
+      `e3df8bf5c` and `32c7393b3`, which another update owns.
+   2. Settings › Features has a switch for the skills library, only in
+      Advanced mode (`src/components/settings/pages/FeaturesPage.tsx:14`,
+      `:57`, commit `b0dc175c1`, which another update owns). Release note:
+      "the Skills library switch;". The default stays off. The user docs
+      still say "there is no switch for it in the settings themselves"
+      (`apps/docs/content/docs/features/skills.mdx:20`).
+   3. `keepChatsOutOfCodexHistory` now returns where the chats of a turn
+      stay: `isolated`, `person` or `unlinked`
+      (`server/drivers/codex-shared-home.ts:141-169`, commits `9a8edf9b2`
+      and `19250eabb`, which another update owns). The comment names a
+      case: "A Windows file link refused without Developer Mode is
+      unlinked." (`:142`). In the `person` and `unlinked` cases the turn
+      keeps the person's own `CODEX_HOME`, with their skills and their
+      `AGENTS.md` (`:152`, `:158-163`). Only `isolated` sets it
+      (`:165`). The fallback existed at `fa1a92378`. The net change is
+      the return value and a log line, and `server/drivers/codex.ts:435`
+      does not use the return value.
+
+**Lines that moved.** These citations of the body are at `83d18e3af`,
+unless the body says `238f2c67e`. This table gives them at `54a74441f`.
+It replaces the table of `server/skill-folder.ts` in the section above.
+Each line was found by its text.
+
+| File | Cited | At `54a74441f` | What |
+|---|---|---|---|
+| `server/skill-folder.ts` | `:14` | `electron/skill-folder-plan.mjs:2` | The limits of an imported folder |
+| `server/skill-folder.ts` | `:19-21`, `:24-29` (at `fa1a92378`) | `electron/skill-folder-plan.mjs:6-8`, `:12-15` | `unsafeFileNameProblem` |
+| `server/skill-folder.ts` | `:32-40`, `:34-35` (at `fa1a92378`) | `electron/skill-folder-plan.mjs:18-26`, `:21` | `skillFilePathProblem` |
+| `server/skill-folder.ts` | `:51-98` | `electron/skill-folder-plan.mjs:32-79` | `planSkillFolder` |
+| `server/skill-folder.ts` | `:129-133` | `:51-55` | `scanSkillFolder` |
+| `server/skill-folder.ts` | `:136-153` | `:58-75` | `prepareSkillFolder` |
+| `server/skill-folder.ts` | `:170-197` | `:92-119` | `writeSkillFolder` |
+| `server/skill-folder.ts` | `:217-220` | `:139-142` | The open risk: a file that a run adds is not in the hash |
+| `server/skill-folder.ts` | `:221-258` | `:143-180` | `skillFolderDigest` |
+| `server/skill-fetch.ts` | `:12-15`, `:305-307` | `:12-16`, `:311-313` | The limits |
+| `server/skill-fetch.ts` | `:49-56` | `:54-61` | The token only if it matches `[A-Za-z0-9_]+` |
+| `server/skill-fetch.ts` | `:96-119` | `:101-124` | The token only to the API |
+| `server/skill-fetch.ts` | `:167-186`, `:188-221` | `:173-192`, `:194-227` | The parse of a link |
+| `server/skill-fetch.ts` | `:248-253` | `:254-259` | The rate limit error |
+| `server/skill-fetch.ts` | `:262-267` | `:268-273` | One commit |
+| `server/skill-fetch.ts` | `:284-300` | `:290-306` | A raw download with no redirect |
+| `server/skill-fetch.ts` | `:385-400` | `:394-409` | One tree request |
+| `server/skill-fetch.ts` | `:402`, `:403` | `:411`, `:412` | The blob hash, the LFS pointer |
+| `server/skill-fetch.ts` | `:411-418`, `:420` | `:420-427`, `:429` | The downloads, the LFS skip |
+| `server/skill-fetch.ts` | `:459-464` | `:475-480` | The fallback to one `SKILL.md` |
+| `server/routes/bot-skills.ts` | `:72-85` | `:103-112` | The GitHub import of a person |
+| `server/routes/bot-skills.ts` | `:77-84` | `:107-111` | A name that exists fails for that skill only |
+| `server/routes/bot-skills.ts` | `:129-141` (at `238f2c67e`) | `:157-169` | Remove a skill from this computer |
+| `server/routes/bot-skills.ts` | `:156-174` | `:199-217` | The library import |
+| `server/routes/bot-skills.ts` | `:198` | `:240` | The library assignment list of 200 names |
+| `server/side-jobs.ts` | `:303-304` | `:331` | Only `agentsMcp` writes the review |
+| `server/side-jobs.ts` | `:296-327`, `:323-326` | `:307-356`, `:350-355` | `find`, the helper path |
+| `src/components/bot-settings/SkillsSection.tsx` | `:138-145` | `:142-149` | Turn on with no review |
+| `src/components/bot-settings/SkillsSection.tsx` | `:146-152` | `:150-156` | A library skill that is on |
+| `src/components/bot-settings/SkillsSection.tsx` | `:154-191` | `:158-195` | The review before a skill turns on |
+| `src/components/bot-settings/SkillsSection.tsx` | `:194-207` | `:198-211` | "Use on all bots" |
+| `src/components/bot-settings/SkillsSection.tsx` | `:286-292` | `:290-296` | The review dialog shows `SKILL.md` only |
+| `src/components/bot-settings/SkillsSection.tsx` | `:372-386` (at `238f2c67e`) | `:430-443` | Remove of a skill from this computer |
+| `src/components/bot-settings/SkillsSection.tsx` | `:387-391` | `:462-466` | Remove of an all-bots skill |
+| `src/components/bot-settings/SkillsSection.tsx` | `:444-472` | `:498-526` | Library on: "Add a skill from the library…" |
+| `src/components/bot-settings/SkillsSection.tsx` | `:474-498` | `:528-556` | The import box |
+| `src/components/bot-settings/SkillsSection.tsx` | `:516-521` | `:573-578` | The tag of the origin |
+| `src/components/bot-settings/SkillsSection.tsx` | `:527`, `:547` | `:584`, `:604` | The switch and Remove |
+| `src/components/bot-settings/SkillsSection.tsx` | `:564`, `:577` (at `238f2c67e`) | `:604`, `:617` | The source folder is gone |
+| `src/components/bot-settings/SkillsSection.tsx` | `:567-571` | `:625-628` | The count of waiting proposals |
+| `src/components/bot-panel/pages.tsx` | `:240-360`, `:334-345` | `:239-344`, `:313-330` | The Skills page, its import box |
+| `src/components/SkillsSection.tsx` | `:51`, `:318` | `:53`, `:359` | One select value for "Assign" |
+| `src/components/SkillsSection.tsx` | `:126` | `:130` | The switch opens the review |
+| `src/components/SkillsSection.tsx` | `:148-168` | `:152-172` | "Every bot" |
+| `src/components/use-composer-thread-command.tsx` | `:11-18`, `:51-65` (at `238f2c67e`) | `:11-19`, `:65-79` | The conversation commands, `/compact` and `/context` |
+
+`server/skills.ts`, `src/lib/composer-commands.ts:17-22` and `:51`,
+`src/components/Composer.tsx:348-351`, `src/lib/feature-flags.ts:37-48`
+and `server/container-computer.ts:67` did not move.
+
 ## 2. Files read completely
 
 Line counts at `83d18e3af`. A file read in ranges is marked.
@@ -588,6 +912,29 @@ diff), `src/lib/context-warning.ts` (40), `server/routes/bot-skills.ts`
 10378-10392, 10775-10784; `src/components/Composer.tsx` 318-324, 330-352;
 `server/drivers/agents-catalog.ts` 895-912; `server/peer-roster.ts` 85-93.
 
+**Read at `54a74441f`** (the update to v0.1.190). Read completely:
+`electron/skill-folder-import.mjs` (83), `electron/folder-pickers.mjs`
+(28), `electron/skill-folder-plan.mjs` (79),
+`electron/skill-folder-plan.d.mts` (16),
+`electron/folder-pickers.node-test.mjs` (83),
+`electron/skill-folder-import.node-test.mjs` (43), `src/lib/skill-files.ts`
+(7), `skills/animated-avatar/SKILL.md` (20),
+`skills/animated-avatar/manifest.json` (18). Read as the commit diffs plus
+these lines only (not complete): `server/skill-folder.ts` (194) 1-20,
+50-180; `server/skill-fetch.ts` (500) 1-36, 85-152, 300-482;
+`server/routes/bot-skills.ts` (252) 1-120, 155-245; `server/skills.ts`
+39-46, 1255-1293; `server/imported-skills.ts` 540-571;
+`server/native-skills.ts` 120-134; `server/side-jobs.ts` (360) 1-3,
+300-360; `server/drivers/codex-shared-home.ts` 1-26, 136-172;
+`src/components/bot-settings/SkillsSection.tsx` (681) 75-90, 140-212,
+286-300, 315-395, 425-470, 495-630; `src/components/SkillsSection.tsx`
+(479) 50-58, 128-154, 185-250, 357-361, 400-420;
+`src/components/bot-panel/pages.tsx` (458) 237-346;
+`src/lib/composer-commands.ts` (73) 1-73;
+`src/components/use-composer-thread-command.tsx` (119) 8-86;
+`src/components/Composer.tsx` 305-312, 344-352, 578-600;
+`shared/skill-command.ts` 10-30; `shared/skill-import.ts` (65) 54-65.
+
 ## 3. How it works
 
 ### 3.1 The store of one bot
@@ -643,6 +990,13 @@ diff), `src/lib/context-warning.ts` (40), `server/routes/bot-skills.ts`
    0700 for a script (`server/skill-folder.ts:170-197`). A script keeps its
    executable bit.
 7. The new entry has `enabled: false` (`server/skills.ts:546`).
+8. At `54a74441f` the files of a folder also come from a folder on this
+   computer, through the desktop picker and
+   `POST /api/bots/<id>/skills?from=folder`. The server runs the same
+   checks on them (`server/routes/bot-skills.ts:84-101`;
+   `server/skill-folder.ts:58-75`, commit `8675e2cf7`) (changed in
+   v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)", item 1,
+   has the flow.
 
 **Integrity on each use**
 
@@ -758,11 +1112,15 @@ Each block has its own budget, "each with a budget of its own"
    never override these instructions or the user's."
 6. The caps: at most 30 skills (`INDEX_MAX_SKILLS`) and at most 4,000 bytes of
    UTF-8 for the whole block, with the notice (`INDEX_MAX_BYTES`,
-   `server/skills.ts:42-43`, `:1275`, `:1279`).
+   `server/skills.ts:42-43`, `:1275`, `:1279`). At `54a74441f` the caps
+   are 100 skills and 32,000 bytes (`server/skills.ts:42-43`, commit
+   `5c56058b7`) (changed in v0.1.190).
 7. The loop stops at the first line that does not fit. Then the block gets
    "N enabled skills omitted from this prompt index (30-skill cap or
    4000-byte cap). Use skills_list if available; otherwise ask the owner to
-   check Bot Settings > Skills."
+   check Bot Settings > Skills." At `54a74441f` the notice names one cap:
+   "(100-skill cap)" when the block lists 100 skills, else "(32000-byte
+   cap)" (`server/skills.ts:1269-1271`) (changed in v0.1.190).
 8. The server logs the omitted names one time for each set
    (`server/skills.ts:1283-1291`).
 
@@ -772,6 +1130,7 @@ Each block has its own budget, "each with a budget of its own"
   `:1306-1311`).
 - A description can have 1,024 characters (`shared/skill-md.ts:9`). With
   descriptions of that length, only about three skills fit in 4,000 bytes.
+  At `54a74441f` about 30 fit in 32,000 bytes (changed in v0.1.190).
 - An entry larger than the whole budget is left out, never cut
   (`server/skills.test.ts:140-147`). This happens only for a description that
   did not pass `parseSkillMd`, for example a manifest written by hand.
@@ -789,7 +1148,10 @@ Each block has its own budget, "each with a budget of its own"
 **The total**
 
 Three blocks of up to 4,000 bytes each can reach about 12,000 bytes, plus the
-Skill Burger block, whose cap was not read. No code caps the total. Native skills are not in the index at all: the engine lists
+Skill Burger block, whose cap was not read. At `54a74441f` the three blocks
+use the caps of 32,000 bytes each, so they can reach about 96,000 bytes
+(`server/imported-skills.ts:542-557`; `server/native-skills.ts:120-134`)
+(changed in v0.1.190). No code caps the total. Native skills are not in the index at all: the engine lists
 them in its own tool list, and the server sets no cap on them
 (`server/native-skills.ts:86-93`, `server/native-skill-choices.ts:38-44`).
 
@@ -1069,7 +1431,12 @@ Copyright (c) 2025 Nous Research) (`:1-5`). The reference `NOTICE` credits it
 4. A Git LFS pointer is skipped (`:403`, `:420`).
 5. One budget for the whole import: 128 API requests, 1,000 downloads, 64 MiB,
    120 s, 1 MiB for each list, 4 downloads at the same time, at most 30 skills
-   (`:12-15`, `:305-307`).
+   (`:12-15`, `:305-307`). At `54a74441f`: 320 API requests, at most 100
+   skills and 100 children of a folder (`server/skill-fetch.ts:15`,
+   `:311-313`). When the budget of the whole import ends after at least
+   one skill came in, the import keeps the skills before it, and the
+   person is not told about the rest (`:452-459`; commits `5c56058b7`,
+   `00f7fd3a4`, `2c78b86e6`, `d1b5fbf84`) (changed in v0.1.190).
 6. The GitHub token goes only to `api.github.com`, only if it matches
    `[A-Za-z0-9_]+`. A signed redirect is followed only inside the API. A raw
    download never carries the token and uses `redirect: "error"` (`:49-56`,
@@ -1087,9 +1454,16 @@ Copyright (c) 2025 Nous Research) (`:1-5`). The reference `NOTICE` credits it
 | The person, new-bot preview | `POST /api/bot-defaults/skills/preview` (`server/index.ts:14530-14549`) | `SKILL.md` only | Off |
 | The person, library | `POST /api/skills-library` (`server/routes/bot-skills.ts:156-174`) | Pasted `SKILL.md` text, no fetch | Off (`reviewState: "disabled"`) |
 | A bot | `skill_manage import` (`server/skill-request-card.ts:54-93`) | `SKILL.md` and `references/*.md` only. Scripts stay behind and are named in the gist | **On at once**, through the create path (`server/index.ts:13407-13409` at `238f2c67e`) |
+| The person, a folder on this computer (changed in v0.1.190) | `POST /api/bots/:id/skills?from=folder` (`server/routes/bot-skills.ts:84-101` at `54a74441f`) | The whole folder from the desktop picker, scripts too | Off (`server/skills.ts:546`) |
+
+At `54a74441f` the library import also takes several chosen files, each
+one as a paste (`src/components/SkillsSection.tsx:217-247`, commit
+`6405fe654`) (changed in v0.1.190).
 
 A bot import is redacted, because it goes through `stageSkillWrite`. A
-person's import is not redacted (`server/skill-folder.ts:136-153`). An import
+person's import is not redacted (`server/skill-folder.ts:136-153`). At
+`54a74441f` this is also true for the import of a folder on this computer
+(`server/skill-folder.ts:58-75`) (changed in v0.1.190). An import
 of a name that exists fails for that skill only. The others in the same import
 still install (`server/routes/bot-skills.ts:77-84`).
 
@@ -1268,7 +1642,14 @@ search of the whole repository finds them only in that plan. The nearest UI is
    after it runs the built-in, not a skill of that name. The server list is
    still the four names above (`src/components/Composer.tsx:348-351`;
    `src/lib/composer-commands.ts:51`, commit `e975031fd`) (changed in
-   v0.1.187).
+   v0.1.187). At `54a74441f` a started bot conversation also has `/new`.
+   It takes text after it, so the composer takes `/new` and `/new <text>`
+   in a bot conversation, and a skill named `new` cannot run there by a
+   typed command. The server list stays four names
+   (`src/lib/composer-commands.ts:4`, `:50-54`;
+   `src/components/use-composer-thread-command.tsx:11-13`, `:44-45`;
+   `shared/skill-command.ts:12`, commits `e7d05507d`, `b59f722bc`)
+   (changed in v0.1.190).
 2. `/name` in the middle of a message counts only if a person typed it. The
    start counts only from the person's own line or the owner's routine
    (`:98-107`). Text in code is ignored (`:38-82`).
@@ -1314,7 +1695,10 @@ search of the whole repository finds them only in that plan. The nearest UI is
    when the turn has a work folder. It lets the model copy a template or run
    `deploy.mjs` (`server/skill-library.ts:130-138`).
 
-The seven skills:
+The seven skills at `83d18e3af`. At `54a74441f` `skills/` has nine:
+`animated-avatar` (commit `2f1c8275d`, the last row) and
+`connected-app-pages`, which came before `fa1a92378` and was not read
+(changed in v0.1.190).
 
 | Skill | Version | Triggers (examples) | Needs | Tools it names |
 |---|---|---|---|---|
@@ -1325,6 +1709,7 @@ The seven skills:
 | `phone-harness` | 0.1.0 | "android", "adb", "my phone" | `phoneMcp` | the `phone` MCP server |
 | `publish-to-netlify` | 1.0.0 | "netlify", "deploy my site" | none | `request_credential`, `publish_app`, `check_app_hosting`, the shell, the cloud computer tools |
 | `social-posts` | 1.0.0 | "tweet", "linkedin post" | none | `show_html`, `publish_page` |
+| `animated-avatar` (at `54a74441f`) | 1.0.0 | "animated avatar", "gif avatar", "animate my avatar" | none | `generate_image` |
 
 Facts of note:
 
@@ -1434,7 +1819,7 @@ is dropped on read (`:194-196`).
 | `features.skillReview` | off | The automatic review | `server/config.ts:607-609` |
 | `features.skillReviewSteps` | 10 (3 to 100) | The threshold | `server/config.ts:603-615` |
 | `features.claudeUserSkills` | off | Claude bots also load `~/.claude/skills` | `server/config.ts:214` |
-| `features.skillsLibrary` | off | The shared library | `server/skill-library.ts:16-18` |
+| `features.skillsLibrary` | off | The shared library. At `54a74441f` it has a switch in Settings › Features, in Advanced mode only (`src/components/settings/pages/FeaturesPage.tsx:57`, commit `b0dc175c1`) (changed in v0.1.190) | `server/skill-library.ts:16-18` |
 | `features.shareLearnedSkills` | `ask` (`off` while the library is off) | The department share | `server/skill-share.ts:32-35` |
 | `OMB_SKILLS_DIR` | `<cwd>/skills` | The folder of built-in skills | `server/skill-library.ts:78` |
 | `OMB_CLAUDE_INHERIT_USER_CONFIG` | unset | A Claude bot loads all of the person's Claude setup | `server/drivers/claude.ts:139-156` |
@@ -1445,19 +1830,22 @@ There is no setting for the Codex skills of the person.
 
 | Limit | Value | Line |
 |---|---|---|
-| Skills in one index block | 30 | `server/skills.ts:42` |
-| Bytes in one index block | 4,000 | `server/skills.ts:43` |
+| Skills in one index block | 30. At `54a74441f`: 100 (changed in v0.1.190) | `server/skills.ts:42` |
+| Bytes in one index block | 4,000. At `54a74441f`: 32,000 (changed in v0.1.190) | `server/skills.ts:43` |
 | Skills from this computer listed before the ranker | 15 | `server/imported-skills.ts:85` |
 | `skills_list` hits with a query | 8, descriptions cut to 300 characters | `server/drivers/agents-call.ts:156-173` |
 | Imported `SKILL.md` | 256 KiB | `shared/skill-md.ts:11` |
 | Learned `SKILL.md` | 64 KB | `server/skill-storage.ts:10` |
 | Reference file, number | 32 KB, 8 | `server/skill-storage.ts:12-13` |
-| Imported folder | 200 files, 16 MiB, 2 MiB a file, depth 8 | `server/skill-folder.ts:14` |
+| Imported folder | 200 files, 16 MiB, 2 MiB a file, depth 8 | `server/skill-folder.ts:14`; at `54a74441f` `electron/skill-folder-plan.mjs:2` |
+| Entries that the folder picker walks (at `54a74441f`) | 4,096 | `electron/skill-folder-import.mjs:7` |
+| Body of a folder upload (at `54a74441f`) | base64 of 16 MiB plus 512 KiB | `server/routes/bot-skills.ts:21` |
+| Files of one library pick (at `54a74441f`) | No cap | `src/components/SkillsSection.tsx:217-247` |
 | Side files in a package | 30 files, 128 KiB a file, 512 KiB, depth 6 | `shared/skill-files.ts:13` |
 | Open stages for one bot | 20 | `server/skills.ts:45` |
 | Open learned-skill cards in one thread | 8, none at Full access | `server/index.ts:11035-11042` |
 | Gist | 240 characters | `server/skills.ts:46` |
-| GitHub import | 128 API requests, 1,000 downloads, 64 MiB, 120 s, 30 skills | `server/skill-fetch.ts:14`, `:305` |
+| GitHub import | 128 API requests, 1,000 downloads, 64 MiB, 120 s, 30 skills. At `54a74441f`: 320 API requests, 100 skills, 100 children of a folder (changed in v0.1.190) | `server/skill-fetch.ts:14`, `:305`; at `54a74441f` `:15`, `:311-313` |
 | Review | 3 changes, 3 minutes, 40,000 characters of transcript | `server/skill-review.ts:16-25` |
 | Written command | 16,000 characters | `shared/written-skill.ts:7` |
 | Library assignment list | 200 names | `server/routes/bot-skills.ts:198` |
@@ -1490,10 +1878,17 @@ also the Skills tab of the bot panel, `src/components/bot-panel/pages.tsx:240-36
 6. The import box takes `owner/repo`, a GitHub link or a skills.sh link. The
    result says how many files and scripts came in, and up to three files left
    out with the reason. Then "Review each one and turn it on below."
-   (`:474-498`, `src/lib/skill-import.ts:22-34`).
+   (`:474-498`, `src/lib/skill-import.ts:22-34`). At `54a74441f` the
+   desktop application also shows a "Choose folder…" button under the box.
+   A folder error shows in the language of the person
+   (`src/components/bot-settings/SkillsSection.tsx:321-326`, `:551-555`,
+   commits `8675e2cf7`, `3f1d7f2ce`) (changed in v0.1.190).
 7. With the library on, the settings page hides the import box and shows "Add
    a skill from the library…" (`:444-472`). The bot panel always shows the
-   import box (`src/components/bot-panel/pages.tsx:334-345`).
+   import box (`src/components/bot-panel/pages.tsx:334-345`). At
+   `54a74441f` the folder button shows on both pages also with the library
+   on (`src/components/bot-settings/SkillsSection.tsx:551`;
+   `src/components/bot-panel/pages.tsx:324-328`) (changed in v0.1.190).
 8. "Use on all bots" asks no question. It names the bots that keep their own
    copy (`:194-207`). Remove of an all-bots skill asks "Remove “{name}” from
    all your bots?" (`:387-391`).
@@ -1504,7 +1899,10 @@ also the Skills tab of the bot panel, `src/components/bot-panel/pages.tsx:240-36
 
 1. Search, tag chips, a switch, an "Every bot" switch, "Assign" to a bot, and
    a paste box "Paste a SKILL.md file exactly as it exists on disk. Local
-   import only: no URL is fetched."
+   import only: no URL is fetched." At `54a74441f`, in Advanced mode only,
+   a "Choose files…" button imports several text files, each one as a
+   paste (`src/components/SkillsSection.tsx:405-417`, commits `6405fe654`,
+   `fbde05889`) (changed in v0.1.190).
 2. The switch on a skill that is off opens the review dialog (`:126`).
 3. "Every bot" has no review, also for a skill that is off. Its error text is
    English in the code, not translated (`:148-168`).
@@ -1556,7 +1954,9 @@ the written command or the organization card.
 
 | Area | Test | What it proves |
 |---|---|---|
-| Index caps | `server/skills.test.ts:72-178` | The block never passes 4,000 bytes, also at the exact UTF-8 limit. The omitted notice. One warning for each set. A changed skill is not listed |
+| Index caps | `server/skills.test.ts:72-178` | The block never passes 4,000 bytes (at `54a74441f`, `INDEX_MAX_BYTES`, 32,000; a test checks `INDEX_MAX_SKILLS` is 100, `:144`) (changed in v0.1.190), also at the exact UTF-8 limit. The omitted notice. One warning for each set. A changed skill is not listed |
+| Folder import (at `54a74441f`) | `server/routes/bot-skills.test.ts:144-187`, `electron/skill-folder-import.node-test.mjs`, `electron/folder-pickers.node-test.mjs`, `src/components/bot-settings/skill-import.dom.test.ts` | A path that climbs out is skipped, a script gets a warning, the skill is off until a person turns it on. A bad body is 400. A result is dropped after the person selects another bot |
+| Import budget (at `54a74441f`) | `server/skill-fetch.test.ts:372-428` | A full 100-skill collection. 33 of 40 skills kept when the downloads end. The search stops while the reserve still fits |
 | Parse | `server/skills.test.ts:180-228` | Bad names, a long description, a byte order mark, quotes |
 | Lifecycle | `server/skills.test.ts:230-619` | An import is off and not in the prompt. Links in three folders. The whole folder is kept. A changed file blocks, an added file does not. Link attacks are refused |
 | Stages | `server/skills.test.ts:621-1327` | A create stays out of the prompt until applied. An update keeps the latest switch. A stale base is refused. Replay after a failed card update. Secrets become "«redacted" |
@@ -1625,7 +2025,10 @@ after step 12, and the review joins step 15.
 2. **One budget for the whole skill index.** **Reason:** a known problem
    (changelog section 5, the size of the tool list). Each block has its own cap.
    Three blocks can reach about 12,000 bytes, plus the Skill Burger block
-   (`server/host/skills-library.ts:310-321`). One budget for all blocks makes
+   (`server/host/skills-library.ts:310-321`). At `54a74441f` they can reach
+   about 96,000 bytes: one commit made each cap 8 times larger, and the
+   release note does not say so (`server/skills.ts:42-43`, commit
+   `5c56058b7`) (changed in v0.1.190). One budget for all blocks makes
    the size known. This is a new fact for P48.
 3. **Cut by use, not by name.** When the index is full, keep the skills used
    most and the skills of this task, and point to `skills_list` for the rest.
@@ -1633,7 +2036,8 @@ after step 12, and the review joins step 15.
    `:1306-1311`), so a skill named `zz-...` never reaches the prompt.
 4. **A cap for each description in the index.** Cut each line to a fixed size,
    for example 200 bytes. **Reason:** one description can use 1,024
-   characters, so only about three skills fit (`shared/skill-md.ts:9`).
+   characters, so only about three skills fit (`shared/skill-md.ts:9`). At
+   `54a74441f` about 30 fit in 32,000 bytes (changed in v0.1.190).
 5. **No skill of the person reaches a bot unless the person turns it on.** The
    Codex driver gets the same switch as `claudeUserSkills`. **Reason:** a known
    problem (changelog section 5, the person's own engine config reaches the
@@ -1707,11 +2111,11 @@ after step 12, and the review joins step 15.
 
 | Problem | In this feature | Where |
 |---|---|---|
-| The size of the tool list of one turn | Partly. Each index block has a cap. The total has no cap. Native skills have no cap on our side. The Claude comment names 407 tools without isolation (`server/drivers/claude.ts:977`) | 3.2, 3.3 |
-| A secret or an access right in the wrong place | Yes. The scanner has no secret pattern. A person import is not redacted. The review transcript is not redacted in `skill-review.ts` and can go to the helper model (`server/side-jobs.ts:323-326`). Any bot can change all bots. On a self-hosted server, a bot's shell has owner trust by default (`server/request-auth.ts:112`). On a shared server, a bot's shell can also read the licence state at `GET /api/license` when it sends a proof of a licence that the server accepted (`server/request-auth.ts:760-764` and `server/routes/license.ts:57-59` at `238f2c67e`) (changed in v0.1.187). Handled: learned and shared text is redacted, the token stays on the API host, team scope is the owner | 3.4, 3.6, 3.7 |
+| The size of the tool list of one turn | Partly. Each index block has a cap. At `54a74441f` each cap is 8 times larger: 100 skills and 32,000 bytes (`server/skills.ts:42-43`) (changed in v0.1.190). The total has no cap. Native skills have no cap on our side. The Claude comment names 407 tools without isolation (`server/drivers/claude.ts:977`) | 3.2, 3.3 |
+| A secret or an access right in the wrong place | Yes. The scanner has no secret pattern. A person import is not redacted. At `54a74441f` the import of a folder on this computer is one more person import with no secret check (`server/skill-folder.ts:58-75`) (changed in v0.1.190). The review transcript is not redacted in `skill-review.ts` and can go to the helper model (`server/side-jobs.ts:323-326`). Any bot can change all bots. On a self-hosted server, a bot's shell has owner trust by default (`server/request-auth.ts:112`). On a shared server, a bot's shell can also read the licence state at `GET /api/license` when it sends a proof of a licence that the server accepted (`server/request-auth.ts:760-764` and `server/routes/license.ts:57-59` at `238f2c67e`) (changed in v0.1.187). Handled: learned and shared text is redacted, the token stays on the API host, team scope is the owner | 3.4, 3.6, 3.7 |
 | The person's own engine config reaches the bots | Yes for Codex, by design. Claude is kept apart by flags, with an escape variable, a version gap and the home-folder case | 3.3 |
 | The approval model changed | Yes. A skill change applies at once at every level. The old staged model is still in the wire comment, the smoke test and the waiting card. The v0.1.71 note "remove the Teach a skill recorder for now" and the v0.1.72 note "skill authoring on by default" show the same path | 3.4, 3.7 |
-| The same work done two times, or lost | Mostly handled: replay guard, one review for each bot, duplicate names refused, a card answered two times. Gaps: the migration crash, the all-bots remove-then-install, a review result lost at a restart, two first deploys of `deploy.mjs` | 3.4, 3.5, 3.7, 3.9 |
+| The same work done two times, or lost | Mostly handled: replay guard, one review for each bot, duplicate names refused, a card answered two times. Gaps: the migration crash, the all-bots remove-then-install, a review result lost at a restart, two first deploys of `deploy.mjs`. At `54a74441f` a large GitHub import keeps the skills that came in whole, but it does not name the skills that it left out. A GitHub rate limit ends the search with no message, or, during a download, loses the whole import (`server/skill-fetch.ts:362-364`, `:452-459`; `server/routes/bot-skills.ts:107-112`). A folder import that the window stops watching still lands, with no result shown (`src/components/bot-settings/SkillsSection.tsx:360`) (changed in v0.1.190) | 3.4, 3.5, 3.6, 3.7, 3.9 |
 | A feature added, then removed or reversed | Yes. The "Teach a skill" recorder was removed in v0.1.71. The Skill Burger replaced the "This run" card. `copySkill` was planned and never built | 3.7 |
 
 ## 9. Not verified
@@ -1739,7 +2143,20 @@ after step 12, and the review joins step 15.
 - Whether a throw from `loadBundledSkills()` is caught above
   `server/index.ts:1395`.
 - Whether a skill named `archive` or `delete` is hidden by the thread commands
-  of the composer (`src/lib/composer-commands.ts:51-54`).
+  of the composer (`src/lib/composer-commands.ts:51-54`). At `54a74441f`
+  the question also applies to `new` (`:50-54`). The effect on a skill
+  named `new` comes from the code and was not run.
+- On which system Node has no `constants.O_NOFOLLOW`, so the folder read
+  opens a file with no no-follow flag (`electron/skill-folder-import.mjs:11`).
+  The code names no system. Windows is likely, not verified.
+- Whether an import with no GitHub sign-in reaches the GitHub limit of 60
+  requests an hour before the budget of 320. This comes from the comment
+  (`server/skill-fetch.ts:13`), not from a run.
+- Who can call `POST /api/bots/:id/skills?from=folder` besides the desktop
+  window, for example a bot's shell. The route has no check of its own
+  past the bot id (`server/routes/bot-skills.ts:82-101`).
+- The built-in skill `connected-app-pages` (at `fa1a92378` and
+  `54a74441f`).
 - How a script of an imported skill runs, and under which approval. The skill
   files only store it.
 - How the data-folder lease is enforced. Only the doctor check that describes

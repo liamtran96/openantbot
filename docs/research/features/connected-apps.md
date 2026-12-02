@@ -16,7 +16,7 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187, and the tag of
     the release v0.1.187 (changed after v0.1.187)): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
@@ -27,6 +27,11 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
   - `fa1a92378` (2026-11-30, after v0.1.187): the section "Changes up to
     `fa1a92378` (after v0.1.187)" and each statement marked "(changed after
     v0.1.187)".
+  - `54a74441f` (2026-12-01, the tag of the release v0.1.190): the section
+    "Changes up to `54a74441f` (v0.1.190)" and each statement marked
+    "(changed in v0.1.190)", "(new in v0.1.190)" or "(added in
+    v0.1.190)". These are the drafts and the file attachments
+    of the Email app.
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. Nine subagents read nine groups of
@@ -79,6 +84,7 @@ name of the reference project. Environment variable names (`OMB_…`) and the
 | `docs/composio.md:252` | seven named mail and calendar tools | Nine (`server/connector-app-tools.ts:45-176`) |
 | `docs/composio.md:5-15` | the packaged desktop app needs a pasted key | The packaged app registers with the managed broker. A key is optional (`electron/managed-composio.mjs:112-120`) |
 | `docs/composio.md:9`, `index.mdx:31`, `src/locales/en.json:6109` | three different places for the key field | The UI text points to "Settings → AI → Other services" (`shared/connector-availability.ts:22-28`) |
+| `54a74441f:server/email/README.md:5`, the test title `54a74441f:server/email/drafts-attachments.test.ts:35` (added in v0.1.190) | the Drafts folder is the one that the server marks `\Drafts`, else one named Drafts, else "the mailbox named with mailbox" | The named mailbox comes first, before the `\Drafts` mark (`54a74441f:server/email/client.ts:470-473`, and the same test at `:39`) |
 
 ## 1. In short
 
@@ -287,6 +293,191 @@ bot that has Gmail at "read". It checks that the system prompt has
 checks each call against the grants, with or without this part
 (section 3.9).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+From `fa1a92378` (2026-11-30) to `54a74441f` (2026-12-01, the tag of the
+release v0.1.190), three commits change the Email app: `d265ee46c`,
+`b32b52cb5` and `57e3fe35b`. One reader read their diffs, all of
+`server/email/client.ts`, `host.ts`, `tools.ts`, `instructions.ts`,
+`README.md` and `drafts-attachments.test.ts`, all of
+`server/bot-attachment.ts` and `packages/phone-protocol/src/tool-groups.ts`,
+and `server/index.ts` in ranges. It also read six other commits. Five of
+them move lines that this file cites. Each line number in this section is at `54a74441f`.
+The release v0.1.190 has each commit. This section describes the net
+`git diff fa1a92378 54a74441f`. No change of the range is reverted. At
+`54a74441f`, `server/email/host.ts` has 234 lines,
+`server/email/instructions.ts` 35, `server/email/client.ts` 505,
+`server/email/tools.ts` 68, `server/email/README.md` 7,
+`server/bot-attachment.ts` 299 and `server/outbound-hold.ts` 118.
+
+1. **A new tool, `EMAIL_SAVE_DRAFT`** (`d265ee46c`). The release note says:
+   "**Bots can save drafts** in your Drafts folder, and attach files from
+   their working folder to emails and drafts." The Email app now has two
+   write tools, `EMAIL_SEND_MESSAGE` and `EMAIL_SAVE_DRAFT`
+   (`packages/phone-protocol/src/email.ts:12`). A bot sees
+   `mcp__email__EMAIL_SAVE_DRAFT` (`:6-7`).
+   - The schema has the fields of the send, plus `mailbox` ("The drafts
+     folder. Default: the one the server marks as Drafts.") and
+     `replace_uid`. Only `subject` and `text` are required, so a draft can
+     have no recipient (`server/email/tools.ts:37-40`).
+   - The JSON budget of 900000 bytes and the check of the inline PNG images
+     also apply to a draft (`server/email/tools.ts:60-63`).
+   - `isEmailRead` is now "a name of the read list", not "not the send"
+     (`server/email/tools.ts:50`). So a draft does not mark the
+     conversation as outside work (`server/email/host.ts:194`), and the
+     read-only mode refuses it as it refuses the send
+     (`server/email/host.ts:171`).
+   - The Drafts folder (`draftsFolder`, `server/email/client.ts:470-473`)
+     is the mailbox that the bot names, else the folder that the server
+     marks `\Drafts`, else a folder named `Drafts`, `INBOX.Drafts` or
+     `INBOX/Drafts`. A folder "Old Drafts" is not found
+     (`server/email/drafts-attachments.test.ts:34-41`). With no folder,
+     the error is "This mailbox has no Drafts folder. Name one from
+     EMAIL_LIST_MAILBOXES with mailbox." (`client.ts:484`). No check makes
+     sure that a named folder is a drafts folder.
+   - `saveDraft` (`server/email/client.ts:477-500`) does these steps:
+     1. It builds the message with the shared `compose` (`:421-435`). The
+        draft keeps its Bcc (`:479-480`).
+     2. It opens one IMAP session, finds the folder and locks it
+        (`:482-485`).
+     3. With `replace_uid`, it reads the old message. A missing uid gives
+        `not-found`. A message without the `\Draft` flag gives `refused`:
+        "… is not a draft, so nothing was saved and it was left as it is."
+        (`:487-491`).
+     4. It appends the new message with the flags `\Draft` and `\Seen`
+        (`:492`).
+     5. With `replace_uid`, it then deletes the old message. A failed
+        delete is not thrown: "The new draft is saved by now: a failed
+        removal is reported, not thrown, so it is not saved again." The
+        answer has `replaced` or `oldDraftKept` (`:495-497`).
+   - A draft needs no outgoing server. The check "can't send" runs only for
+     the send (`server/email/host.ts:191-192`), and the test counts no SMTP
+     call (`drafts-attachments.test.ts:44-53`).
+   - `sendMessage` checks that the turn is live at its start and just
+     before SMTP (`client.ts:439`, `:449`). `saveDraft` has no such check.
+     The host checks before the call and after it (`host.ts:184`, `:210`).
+     So a turn that stops during the IMAP work still saves the draft, and
+     the bot gets no answer.
+   - A send adds the activity row "server.email.sent" to the chat. A draft
+     adds no row (`host.ts:212-217`, test `drafts-attachments.test.ts:146-150`).
+     The person learns of a draft only from the bot's reply or from the
+     mail client.
+   - The tool text for the model adds: "EMAIL_SAVE_DRAFT saves a draft in
+     the Drafts folder for the person to check and send, and sends
+     nothing; …" (`server/email/instructions.ts:7`).
+   - Problems of section 5: "The same work done or delivered two times, or
+     lost": handled for a replace. The new draft is saved first, and a
+     failed delete is reported, so the bot does not save it again.
+2. **File attachments on the send and on the draft** (`d265ee46c`).
+   - The field `attachments` takes 1 to 10 paths: "Files to attach, by
+     path, from the same places as attach_file: your working folder and
+     files in this chat. At most 10, 25 MB together."
+     (`server/email/tools.ts:19-20`). The limits are 10 files and 25 MiB
+     of raw bytes (`client.ts:416-417`). The schema, the host
+     (`host.ts:111-113`) and `compose` (`client.ts:424-426`) check them.
+     The files are not in the JSON budget (`client.ts:423`).
+   - The host reads the paths one at a time through an `EmailFileReader`
+     (`host.ts:51-52`, `:102-117`). With no reader, the error is "Files
+     can't be attached from here." (`:104`). A path that cannot be read
+     stops the whole call before anything is sent or saved (`:110`, test
+     `drafts-attachments.test.ts:136-144`).
+   - Only the Email route gives a reader (`server/index.ts:12949`). It is
+     `readBotFile` with `turnFile`, the source rule of `attach_file`
+     (`server/index.ts:10930-10936`): the conversation's roots without the
+     attachment store, the inbox of handed files, the files attached in
+     this conversation, the Local VM workspace of the turn, and a file
+     saved this turn outside the roots, never in the data folder.
+   - `readBotFile` (`server/bot-attachment.ts:179-187`) uses `openBotFile`
+     (`:168-177`), which `saveBotAttachment` also uses now. A path is made
+     canonical before and after the open (`server/message-file.ts:443`).
+     A file saved this turn outside the roots is refused in a hidden
+     folder or in the app data (`server/message-file.ts:552-554`).
+   - The open refuses a file over 100 MiB before it reads it
+     (`packages/phone-protocol/src/upload-limits.ts:4`,
+     `server/message-file.ts:400`). `readBotFile` then reads the whole file
+     into memory (`bot-attachment.ts:183`). The host adds each file to the
+     total after the read (`host.ts:112-113`). So one call can hold just
+     under 25 MiB plus one file of up to 100 MiB before the refusal.
+   - `readBotFile` does not apply the type and image size checks of
+     `saveBotAttachment` (`bot-attachment.ts:195-198`). An email can carry
+     any type of file from the working folder. The MIME type comes from
+     the file name (`:183`).
+   - The mail library gets the bytes only, never a path or a URL
+     (`disableFileAccess`, `disableUrlAccess`, `client.ts:431`).
+   - The 25 MiB limit counts the raw bytes. The base64 form in the message
+     is larger. No check in `server/email/client.ts` reads the size limit
+     of the SMTP server.
+   - The release note quote is in item 1 ("and attach files from their
+     working folder to emails and drafts").
+   - Problems of section 5: "A secret or an access right in the wrong
+     place": adds one more way for a bot's files to leave the computer. It
+     reuses the source rule of `attach_file`, so there is one rule for the
+     roots.
+3. **The approval of a draft and of a send with files** (`d265ee46c`).
+   - The Claude driver pre-allows only the four Email reads
+     (`server/drivers/claude.ts:988`). So the draft asks through
+     `autoVerdict`, as the send does.
+   - At Full access, `autoVerdict` approves both
+     (`server/auto-approve.ts:117`).
+   - Below Full access, the send is an outbound tool: its name has the
+     token `SEND` (`packages/phone-protocol/src/outbound.ts:125`,
+     `server/auto-approve.ts:119`). The draft has the tokens `EMAIL`,
+     `SAVE` and `DRAFT`. None of them is a send verb, and `DRAFT` makes it
+     not outbound (`outbound.ts:14-35`, `:126`). So a saved "Always allow"
+     approves a draft (`auto-approve.ts:121`). This agrees with the UI
+     text "Reading and drafting don't count as sending" (section 5.5).
+   - The decision row has the tool and the rule, never the arguments
+     (`server/email/host.ts:187`). The activity row of a send names the
+     address and the number of recipients (`host.ts:212-217`). No row
+     names the attached files.
+   - The Composio relay reads the files of a call and lists them on its
+     card (`server/index.ts:14221-14222`, `:14225`). The Email route has no
+     card of its own (`:12949`). At Full access with no send rule, the
+     Composio path also sends with no card
+     (`server/outbound-hold.ts:34`). So the difference is the one of
+     section 3.9: "Ask every time" does not hold an Email app send. That
+     send can now carry files.
+   - Problems of section 5: "The approval model changed": repeats. The
+     open gap of section 3.9 now also covers files.
+4. **The token estimate of the Email group** (`b32b52cb5`). It changes
+   from 1300 to 1900 (`packages/phone-protocol/src/tool-groups.ts:13`).
+   The Access page shows it as "about {tokens} tokens a message"
+   (`src/components/bot-settings/ToolGroupsCard.tsx:39`). A test keeps the
+   value between 0.8 and 1.25 times the JSON bytes of `EMAIL_TOOLS`
+   divided by 4 (`server/drivers/agents-tool-groups.test.ts:71-85`). The
+   release note does not name it. Problems of section 5: "The size of the
+   tool list of one turn": repeats. Each request of a bot with the Email
+   group gets about 600 more tokens.
+5. **Two texts of the reference disagree with the code.**
+   `server/email/README.md:5` and the test title
+   `drafts-attachments.test.ts:35` put the named mailbox last. The code
+   puts it first (`client.ts:470-473`), and the test checks that
+   (`:39`). The table "Documents of the reference project that the code
+   contradicts" has the row. Problems of section 5: none for this
+   feature.
+6. **Lines that moved.** These commits change no behaviour of this
+   feature. They move lines that this file cites:
+   - `8c0b3a33d` and `97b8a29b3` (release note: "A bot can work in several
+     room threads at once"): the "waiting on you" state of a held send is
+     now set for one room thread, not for the whole bot
+     (`server/outbound-hold.ts:25`, `:78`, `:87`). The read of the send
+     rule in `beforeDispatch` moves from `:111` to `:110`. `:54` does not
+     move.
+   - `58fc2e23e` adds one line at line 20 and one at line 691 of
+     `src/components/bot-settings/AccessSection.tsx`. Each citation of
+     that file in sections 3.10, 5.3 and the tables is at `96ff84455`.
+     At `54a74441f`, a line from 20 to 689 is 1 higher, and a line from
+     690 is 2 higher. For example, the switch `:716-726` is `:718-728`,
+     and `ConnectorScopesControl` `:858-920` is `:860-922`.
+   - `7c2b58ca9` and `bf5351f81` add two lines to `BotPatch` in
+     `src/components/bot-settings/useBotSettingsDerived.ts`. The check
+     `canUseConnectedApps` (section 3.10, `:76-80`) is at `:78-82`.
+   - Problems of section 5: none for this feature.
+
+The reader checked these commits and found no change to this feature:
+`57e3fe35b` (a test of the drafts no longer loads the translation packs)
+and `0897f8978` (a backup test of the thread titles).
+
 ## 2. Files read completely
 
 Line counts are at `96ff84455`.
@@ -339,11 +530,17 @@ Line counts are at `96ff84455`.
 | File | Lines |
 |---|---|
 | `server/email/service.ts` | 325 |
-| `server/email/host.ts` | 211 |
-| `server/email/instructions.ts` | 34 |
+| `server/email/host.ts` | 211 (234 at `54a74441f`) |
+| `server/email/instructions.ts` | 34 (35 at `54a74441f`) |
+| `server/email/client.ts` (read at `54a74441f`) | 505 |
+| `server/email/tools.ts` (read at `54a74441f`) | 68 |
+| `server/email/README.md` (read at `54a74441f`) | 7 |
+| `server/email/drafts-attachments.test.ts` (new in v0.1.190) | 151 |
+| `server/bot-attachment.ts` (read at `54a74441f`) | 299 |
+| `packages/phone-protocol/src/tool-groups.ts` (read at `54a74441f`) | 33 |
 | `server/connected-reads.ts` | 655 |
 | `server/read-and-draft.ts` | 188 |
-| `server/outbound-hold.ts` | 119 |
+| `server/outbound-hold.ts` | 119 (118 at `54a74441f`) |
 | `server/outbound-requests.ts` | 90 |
 | `server/cloud-send-kinds.ts` | 437 |
 | `server/auto-approve.ts` | 165 |
@@ -449,7 +646,7 @@ feature):
 | `electron/main.mjs` | 360-450, 1100-1135, 1205-1232, 2730-2750, 2850-2875 |
 | `src/components/PluginsPanel.tsx` (807) | 52-130, 131-400, 440-488, 600-656, 750-807 |
 | `src/components/AppTile.tsx` (301) | 50-180, 198-301 |
-| `server/email/tools.ts` | 19-45 |
+| `server/email/tools.ts` | 19-45 (read completely at `54a74441f`, see above) |
 | `server/drivers/claude.ts` | 1045-1060 |
 | `cloudflare/composio-broker/src/index.ts` | 107-110, 297, 312-322, 712-722 |
 | Small helpers | `server/connector-request-items.ts` 1-35, `src/lib/connector-poll.ts` 1-44, `src/lib/connector-status.ts` 1-74, `src/lib/mcp-sign-in.ts` 26-36, `packages/phone-protocol/src/wire.ts` 240-260, `src/state/store.tsx` 1526-1556, 2805-2830, `src/components/PluginsPanel.grants.test.ts` 190-260 |
@@ -1010,7 +1207,14 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    (`server/email/host.ts:1-3`, `packages/phone-protocol/src/email.ts:5-12`).
    It is not a Composio app, but it follows the same grant records: it is off
    when `composio === false`, or when `connectorScopes` or `connectorTools`
-   exist and do not name `email` (`server/email/host.ts:52-70`).
+   exist and do not name `email` (`54a74441f:server/email/host.ts:55-73`).
+   It has two write tools: `EMAIL_SEND_MESSAGE` and `EMAIL_SAVE_DRAFT`. A
+   draft goes by IMAP into the Drafts folder and needs no outgoing server.
+   Both tools attach the bot's own files by path, by the source rule of
+   `attach_file`, at most 10 files and 25 MiB together
+   (`54a74441f:server/email/client.ts:416-417`, `:470-500`,
+   `54a74441f:server/bot-attachment.ts:179-187`) (changed in v0.1.190).
+   The section "Changes up to `54a74441f` (v0.1.190)" has the details.
 6. **Server reads without a turn** (`server/connected-reads.ts`) read Google
    Calendar, Gmail and Outlook for the brief and other checks. They also run
    through `COMPOSIO_MULTI_EXECUTE_TOOL` (`:70-85`, `:520-523`). Limits:
@@ -1130,11 +1334,17 @@ checks run in this order:
 
 **The Email app send is on another path.** The Claude driver pre-allows only
 the four Email read tools. "A send asks as any tool of a person's own server
-does" (`server/drivers/claude.ts:1053`). That ask goes to `autoVerdict`. At
-Full access, `autoVerdict` approves every tool before the outbound guard
-(`server/auto-approve.ts:112-114`). The bot's send rule (`bot.outbound`) is
-read only in `server/outbound-hold.ts` (`:54`, `:111`). So "Ask every time"
-does not hold an Email app send at Full access.
+does" (`54a74441f:server/drivers/claude.ts:988`; `:1053` at `96ff84455`).
+That ask goes to `autoVerdict`. At Full access, `autoVerdict` approves every
+tool before the outbound guard (`54a74441f:server/auto-approve.ts:117`,
+`:119`). The bot's send rule (`bot.outbound`) is read only in
+`server/outbound-hold.ts` (`54a74441f:server/outbound-hold.ts:54`, `:110`).
+So "Ask every time" does not hold an Email app send at Full access. Since
+v0.1.190, that send can carry the bot's own files, and no card or row lists
+them. The new `EMAIL_SAVE_DRAFT` asks in the same way. It is not an outbound
+tool, so below Full access a saved "Always allow" approves it
+(`54a74441f:packages/phone-protocol/src/outbound.ts:126`,
+`54a74441f:server/auto-approve.ts:121`) (changed in v0.1.190).
 
 ### 3.10 Grants: how a person sets them
 
@@ -1602,7 +1812,7 @@ person's own key, and no broker of ours. The plan of the custom servers is in
 | The connector card | `server/host/connector-cards.ts`, `src/components/ConnectorCard.tsx` | `bot-core` (the stored card), `bot-desktop` | Not built |
 | The Apps page and the Access page | `src/components/PluginsPanel.tsx`, `AccessSection.tsx`, `AppGrantPrompt.tsx` | `bot-desktop` | Not built |
 | The managed broker, Cloud sharing, Team Cloud | `cloudflare/composio-broker/`, `server/composio-share.ts`, `server/team-connections.ts` | none | Out of scope (D10, D12) |
-| The Email app (IMAP and SMTP) | `server/email/` | none | Not in the plan |
+| The Email app (IMAP and SMTP) | `server/email/` | none | Not in the plan. Since v0.1.190 it also saves drafts over IMAP and attaches the bot's own files (`54a74441f:server/email/client.ts:470-500`, `54a74441f:server/index.ts:12949`) |
 
 ## 8. Where we can be better
 
@@ -1677,8 +1887,12 @@ reference has here come after the list.
 8. **The send rule holds on every path.** "Ask every time" holds a Composio
    send at Full access (`server/outbound-hold.ts:31-37`). It does not hold an
    Email app send. At Full access `autoVerdict` approves before the outbound
-   guard (`server/auto-approve.ts:112-114`), and only
-   `server/outbound-hold.ts` reads `bot.outbound` (`:54`, `:111`).
+   guard (`54a74441f:server/auto-approve.ts:117`, `:119`), and only
+   `server/outbound-hold.ts` reads `bot.outbound`
+   (`54a74441f:server/outbound-hold.ts:54`, `:110`). Since v0.1.190 that
+   send can carry up to 10 of the bot's files, and no card or decision row
+   names them (`54a74441f:server/email/host.ts:187`,
+   `54a74441f:server/index.ts:12949`) (changed in v0.1.190).
    - Why: the UI promises "Every send waits for your tap." The section 7
      answer to "the approval model changed" (one pure function) closes this.
 9. **Held sends survive a restart.** The "Send on your behalf?" requests are
@@ -1724,18 +1938,50 @@ reference has here come after the list.
     (point 5).
     - Why: "the same work done two times". The server can keep the link
       with its card, never in the transcript.
+17. **A draft is not saved after a stop.** `saveDraft` does not check that
+    the turn is live, but `sendMessage` checks it just before SMTP
+    (`54a74441f:server/email/client.ts:439`, `:449`, `:477-500`). The
+    host checks only before and after the call
+    (`54a74441f:server/email/host.ts:184`, `:210`). So a person stops the
+    bot, and a draft still comes into the mailbox (new in v0.1.190).
+    - Why: an outside write after a stop surprises the person. One check
+      right before each outside write closes it.
+18. **The attachment limits are checked before the read.** The host adds a
+    file to the total only after it reads the whole file, up to 100 MiB
+    (`54a74441f:server/email/host.ts:107-113`,
+    `54a74441f:server/bot-attachment.ts:183`). The 25 MiB limit counts raw
+    bytes, and no check reads the size limit of the SMTP server
+    (`54a74441f:server/email/client.ts:417`, `:424-426`) (new in v0.1.190).
+    - Why: a check of the file sizes before the read uses less memory. A
+      refusal before the SMTP call is clearer than a server fault.
+19. **A draft goes only into a drafts folder.** Any folder name is taken
+    as the Drafts folder, also `INBOX`, and `replace_uid` deletes a message
+    there when it has the `\Draft` flag
+    (`54a74441f:server/email/client.ts:470-473`, `:487-496`). The README
+    and a test title give a different order (`54a74441f:server/email/README.md:5`)
+    (new in v0.1.190).
+    - Why: one clear rule. A folder that the server marks `\Drafts`, or a
+      folder that the person chose, is the only target.
+20. **A saved draft shows in the chat, and the files of a send are
+    named.** A send adds one activity row with the address and the number
+    of recipients. A draft adds no row, and no row names the attached
+    files (`54a74441f:server/email/host.ts:187`, `:212-217`, test
+    `54a74441f:server/email/drafts-attachments.test.ts:146-150`) (new in
+    v0.1.190).
+    - Why: the person can see later what the bot saved, and which files
+      left the computer.
 
 **Problems of `changelog.md` section 5 in this feature:**
 
 | Problem | In the reference now | Point |
 |---|---|---|
-| A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit | 2, 3, 4, 13 |
-| The same work done two times, or lost | v0.1.54 is fixed for one label (`shared/connector-account-link.ts:29`). Open: pending accounts with other labels stay. Reconnect deletes first | 5, 6, 16 |
+| A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit. Since v0.1.190 (`d265ee46c`), an Email app send or draft can carry up to 10 of the bot's own files, by the source rule of `attach_file`. At Full access no card names them, and no row names them (`54a74441f:server/index.ts:12949`, `54a74441f:server/email/host.ts:187`) | 2, 3, 4, 13, 20 |
+| The same work done two times, or lost | v0.1.54 is fixed for one label (`shared/connector-account-link.ts:29`). Open: pending accounts with other labels stay. Reconnect deletes first. Handled in v0.1.190: a draft replace saves the new draft first and reports a failed delete, so the bot does not save it again (`54a74441f:server/email/client.ts:495-497`) | 5, 6, 16 |
 | State lost at a restart | The Session and the user ids are saved (`server/composio-session.ts:240`). The Cloud token is saved before use (`server/cloud-connected-apps.ts:176-177`). The v0.1.141 note "keep their saved keys when they restart" is probably about command MCP servers (section 9). Open: held sends | 9 |
 | A file written over after a failed read | v0.1.151 is fixed for `credentials.bin` (`electron/secure-credentials.mjs:42-61`) and `config.json` (`server/config.ts:883-885`). Open: four other files | 7 |
 | One slow or stuck part blocks the others | v0.1.177 is fixed: 1 s `initialize`, 3 s list, four meta tools (`server/connector-proxy.ts:38-42`). 5 s wait for the slugs (`server/composio.ts:603`). Open: a room turn fails when the apps setup throws | 10 |
-| The approval model changed | No card at Full access (v0.1.111), then 25 a day (v0.1.141), then no cap (v0.1.144). Now: no card and no cap at Full access with no rule. "Ask every time" holds at every level on the Composio path (`server/outbound-hold.ts:31-37`). Open: the Email app path | 8 |
-| The size of the tool list of one turn | The bridge reads its own share of the budget (`server/drivers/turn-mcp.ts:65-79`). The grants filter trims the list. The "three small tools" are the tool directory (`agent-tools.md:70`) | none new |
+| The approval model changed | No card at Full access (v0.1.111), then 25 a day (v0.1.141), then no cap (v0.1.144). Now: no card and no cap at Full access with no rule. "Ask every time" holds at every level on the Composio path (`server/outbound-hold.ts:31-37`). Open: the Email app path, which since v0.1.190 also carries files. A draft is not an outbound tool, so a saved "Always allow" approves it (`54a74441f:packages/phone-protocol/src/outbound.ts:126`) | 8 |
+| The size of the tool list of one turn | The bridge reads its own share of the budget (`server/drivers/turn-mcp.ts:65-79`). The grants filter trims the list. The "three small tools" are the tool directory (`agent-tools.md:70`). In v0.1.190 the estimate of the Email group grows from 1300 to 1900 tokens for each request, for the draft tool (`54a74441f:packages/phone-protocol/src/tool-groups.ts:13`, commit `b32b52cb5`) | none new |
 | A feature added, then removed or reversed | The two-key Connect flow became one project key (v0.1.22, commit `81a9e5432`), then the managed broker became the default. Grants by five verb classes were planned and superseded (`docs/superpowers/plans/2026-08-31-04-connector-scopes.md:3-9`). A read and write level was built later. A warning dialog for the first grant was removed, and its strings stay (`en.json:6898-6901`) | 1 |
 
 ## 9. Not verified
@@ -1754,10 +2000,11 @@ reference has here come after the list.
   v0.1.141 (`git tag --contains`). The Email app, which keeps a password,
   also came in v0.1.141, so the note can be about either. No code of the
   connector service matches the note.
-- How other engines than Claude mount the Email app and ask for its send.
-  Only `server/drivers/claude.ts:1053` was read. Section 3.9 holds for any
-  engine whose send reaches `autoVerdict` at Full access, because no other
-  file reads `bot.outbound`.
+- How other engines than Claude mount the Email app and ask for its send
+  and its draft. Only `server/drivers/claude.ts:1053` (`:988` at
+  `54a74441f`) was read. Section 3.9 holds for any engine whose send
+  reaches `autoVerdict` at Full access, because no other file reads
+  `bot.outbound`.
 - Whether the relay maps an alias to an account id before
   `connectorAccessDecision`. `outboundCallsIn` and `connectorCallsIn` read
   the `account` field (`packages/phone-protocol/src/outbound.ts:148-165`).
@@ -1798,3 +2045,25 @@ reference has here come after the list.
     (`238f2c67e:server/connector-app-tools.ts:124`), but its text says to
     keep the subject only when the draft has one (`:119`). The effect on a
     reply draft with no subject was not tested.
+- From the update to v0.1.190:
+  - `server/index.ts` was read only at 10905-10955, 12949 and 14205-14230.
+    `server/message-file.ts`, `server/auto-approve.ts`,
+    `packages/phone-protocol/src/outbound.ts` and
+    `packages/phone-protocol/src/email.ts` were read in ranges.
+  - How `imapflow` deletes the old draft on a server without UIDPLUS. A
+    plain `EXPUNGE` can also remove other messages of the folder that have
+    the `\Deleted` flag. The library was not read.
+  - Whether the approval card of an engine below Full access shows the
+    paths of `attachments`.
+  - The size limits of real SMTP servers. The base64 form of 25 MiB is
+    about 33 MiB, but no provider limit was checked.
+  - Whether `openMessageFile` refuses hidden or secret folders inside the
+    bot's own roots. Only the rule of `openFileSavedSince` was read
+    (`54a74441f:server/message-file.ts:552-554`).
+  - Whether `EMAIL_TOOLS` JSON divided by 4 is in the band of 0.8 to 1.25
+    times 1900. The test was not run.
+  - The commit `778262b8f` ("Show a bot's Gmail draft as a card you can
+    edit, save or open in Gmail", in v0.1.190) changes the Gmail draft
+    path of the Composio app (`server/email-draft-card.ts`,
+    `server/host/email-draft-host.ts`). No reader of this update read it,
+    so sections 3.8 and 3.9 do not describe it yet.

@@ -17,12 +17,14 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 Read on 2026-11-25 at commit `96ff84455` of the reference project. Updated
 on 2026-11-28 to commit `e1cc6a290` (after the release v0.1.186, tag commit
 `70eb44c1a`), and on 2026-11-30 to commit `238f2c67e` (the version commit of
-v0.1.187, which has no tag and no release). This file is correct at
+v0.1.187, which has no tag and no release). Updated on 2026-12-01 to
+commit `54a74441f` (the tag v0.1.190). This file is correct at
 `e1cc6a290` for the changes that the section "Changes up to `e1cc6a290`
-(v0.1.186)" names, and at `238f2c67e` for the changes that the section
-"Changes up to `238f2c67e` (v0.1.187)" names. The other parts were read at
-`96ff84455`. A line number in a part that did not change is a line at
-`96ff84455`.
+(v0.1.186)" names, at `238f2c67e` for the changes that the section
+"Changes up to `238f2c67e` (v0.1.187)" names, and at `54a74441f` for the
+changes that the section "Changes up to `54a74441f` (v0.1.190)" names. The
+other parts were read at `96ff84455`. A line number in a part that did not
+change is a line at `96ff84455`.
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. For the first read, ten subagents
@@ -31,7 +33,9 @@ the code. For the update, four subagents read four groups of changed files,
 and the main session checked 24 key claims (section 9 lists what is not
 checked). For the update to `238f2c67e`, one reader read the six changed
 files of this feature and the diffs of the other commits that change a cited
-file.
+file. For the update to `54a74441f`, three readers read the commits of the
+range that change a cited file, and the writer checked each new line
+against the code.
 
 In quoted text from the reference project, `<product>` replaces the product
 name of the reference project.
@@ -176,8 +180,8 @@ older than the tags v0.1.182 and v0.1.184.
 | 10 | Discovery reads `client_id_metadata_document_supported`. A server with that flag and no registration endpoint gets its own `no-registration` text: the reference project does not support a client ID metadata document | `4cc5abe9c` | tag | v0.1.186 | `server/mcp-oauth-discovery.ts:13-14`, `:217`; `server/mcp-oauth.ts:537-541` | 3.7 |
 | 11 | A new stdio line reader splits frames on `\n` only. Before, `node:readline` also split on U+2028 and U+2029, which `JSON.stringify` leaves raw in a string. A request then got no answer, or a scoped gate exited. After a handler throws, the buffered frames still come out one by one | `d0d95ebe9`, `41e71b856` | tag | v0.1.182 | `server/stdio-lines.ts:7-41`; `server/mcp-gate.ts:298`, `:363`; `server/mcp-remote-proxy.ts:367-375` | 3.5, 3.6 |
 | 12 | A model that reads text only: after its first image refusal, the ACP driver puts `OMB_MCP_TEXT_ONLY=1` on each server of the next turns. The gate, the remote proxy and the proxy of own servers then replace each image of a `tools/call` result with a short text note. The memory is in the process only (500 keys). The bot box lets the variable through | `e60bfef8a`, `2ee617c61` | tag | v0.1.186 | `server/mcp-text-only.ts:13`, `:22-56`; `server/drivers/turn-mcp.ts:115-125`; `server/mcp-gate.ts:424-426`; `server/mcp-remote-proxy.ts:347-349`; `server/bot-box/env.ts:30` | 3.4, 3.5, 3.6 |
-| 13 | A second schema profile, `gemini` (2,000 bytes for each tool), goes to Gemini CLI and Antigravity by driver kind. So on these engines a person's command server always runs behind the gate, also with no scope. The gate shortens each schema. A tool that is still over 2,000 bytes at its shortest is left out of the list, with one stderr line | `68991787a`, `bd23c1d82`, `ed8c01df9`; `08fc34c51` and `b66e84ee3` (v0.1.186) keep `items` on a collapsed array | tag | v0.1.182 | `server/tool-schema-profile.ts:30`, `:55`; `server/drivers/turn-mcp.ts:47-50`; `server/mcp-tool-schema.ts:116-120` | 3.6, 7, 8 |
-| 14 | The native Antigravity CLI has one byte budget for all the tools of a session (55,000 bytes). The person's servers now get a share of it in `OMB_TOOL_LIST_SHARE`. The relay writes the full list to `<data>/tool-list-records/<hash>.json` and fits the list into the share. A search of `server/` found no code that removes a record | `b2e662007` | tag | v0.1.184 | `server/drivers/session-tool-budget.ts:66-106`; `server/tool-list-share.ts:35-66`; `server/mcp-gate.ts:229-233`, `:420-422`; `server/mcp-remote-proxy.ts:350` | 3.5, 3.6, 4.4, 8 |
+| 13 | A second schema profile, `gemini` (2,000 bytes for each tool), goes to Gemini CLI and Antigravity by driver kind. So on these engines a person's command server always runs behind the gate, also with no scope. The gate shortens each schema. A tool that is still over 2,000 bytes at its shortest is left out of the list, with one stderr line. Since v0.1.190 (change 27) the fit first removes annotation and `x-*` keys, inlines local `$ref`s, and gives each array an `items`, also in a schema that fits (changed in v0.1.190) | `68991787a`, `bd23c1d82`, `ed8c01df9`; `08fc34c51` and `b66e84ee3` (v0.1.186) keep `items` on a collapsed array | tag | v0.1.182 | `server/tool-schema-profile.ts:30`, `:55`; `server/drivers/turn-mcp.ts:47-50`; `server/mcp-tool-schema.ts:116-120` | 3.6, 7, 8 |
+| 14 | The native Antigravity CLI has one byte budget for all the tools of a session (55,000 bytes). The person's servers now get a share of it in `OMB_TOOL_LIST_SHARE`. The relay writes the full list to `<data>/tool-list-records/<hash>.json` and fits the list into the share. A search of `server/` found no code that removes a record. Since v0.1.190 (change 28) the Local VM and VPS computer bridges are relays too (changed in v0.1.190) | `b2e662007` | tag | v0.1.184 | `server/drivers/session-tool-budget.ts:66-106`; `server/tool-list-share.ts:35-66`; `server/mcp-gate.ts:229-233`, `:420-422`; `server/mcp-remote-proxy.ts:350` | 3.5, 3.6, 4.4, 8 |
 | 15 | Header values of a URL server are trimmed on save and on read. A save refuses a value that Node cannot send in a header (for example a curly quote). A stored bad value fails only its own request, with a 502 that names the header and not the value | `88a285945` | tag | v0.1.184 | `server/mcp-registry.ts:204-206`, `:393-397`; `server/bot-box/broker-headers.ts:10-37` | 3.2 |
 | 16 | Hermes: "Always allow" for a tool of a server that only Hermes's own `config.yaml` has is now saved. The key hashes `{engineOwn, server}`, so an edit of that server in `config.yaml` keeps the grant | `b479b025f`, `610f255dc` | tag | v0.1.182 | `server/provider-tool-allow.ts:12-21`; `server/drivers/acp/hermes-mcp-trust.ts:10-23` | 3.6, 3.11 |
 | 17 | A bot page can call a tool of the person's server outside a turn (`mcp:<server>:<tool>` in `uses`). A tool with `readOnlyHint: true` runs with no approval and no click, at each access level | `3529752e9` | tag | v0.1.184 | `server/connector-gate.ts:293-322`, `:310-315`; `server/chat-apps-mcp.ts:348-376` | 3.3, 3.6 |
@@ -362,6 +366,249 @@ not run):
 - Pi: the person's server replaces the bridge, because both go into one
   object under one name (`pi-mcp-servers.ts:16`, `:38`).
 
+## Changes up to `54a74441f` (v0.1.190)
+
+The range is `fa1a92378..54a74441f`. `54a74441f` is the tag v0.1.190, the
+first release after v0.1.187. Three readers read the commits of the range
+that change a file of this feature, and the writer checked each line below
+at `54a74441f`. The section describes the net change of each file, so a
+change and its revert are not in the list. Each line number in this section
+is at `54a74441f`. The numbers go on from the table of v0.1.187, so the plan
+can cite "change 23".
+
+This file was at `238f2c67e` before this update. No update read
+`238f2c67e..fa1a92378` for this file. A `git diff --stat 238f2c67e
+fa1a92378` of about 45 MCP files that this file cites shows one change only:
+`64bdbcdf4` in `server/auto-approve.ts`. That commit reads an MCP tool name
+past a server name with underscores, so the ask-a-person guard comes before
+Full access for such a server too. Release note: "**Full access never
+answers a question tool for you,** even when the MCP server's name has
+underscores." It is not a change of this range, and this file does not cite
+the changed lines. `server/index.ts` and `src/locales/en.json` were not
+compared for that gap.
+
+23. **A legacy SSE server cannot move its endpoint to another origin**
+    (`eb5eabc5f`). The client resolves the `endpoint` event against the
+    server address. Then it refuses an endpoint with another origin
+    (`server/mcp-http.ts:387`, `:390`). A refused endpoint fails with
+    "invalid endpoint event" (`:393-394`). The first `endpoint` event
+    settles the stream, so each request of that server then fails, and a
+    later event is ignored (`:384-385`). The code comment says that each
+    POST carries the server's headers, so another origin "would hand them to
+    whoever the server names" (`:388-389`). Tests:
+    `server/mcp-sse-endpoint-origin.test.ts:11-50` (another origin) and
+    `:52-84` (a relative `/messages` path).
+    - Release note: "**MCP:** legacy SSE servers can't redirect requests to
+      another address, and sign-in uses the scopes you typed." The first
+      half is this commit. It covers the `endpoint` event only.
+    - Still open: `post()` follows an HTTP redirect by default
+      (`server/mcp-http.ts:312`), and `remoteMcpSpec` has no filter of
+      private addresses (`:65-75`). A 3xx answer can still send the headers
+      to another address (derived from the code, not run).
+    - Problem of changelog section 5: it fixes one case of "A secret or an
+      access right in the wrong place". Section 8 item 11.
+24. **Sign-in scopes with no client ID** (`8f0a3e130`, `77c60ec6e`). An
+    `oauth` block can now hold only `scopes`. Then the app still registers
+    itself, and the sign-in asks for the typed scopes.
+    - The type: `clientId` is optional (`server/mcp-registry.ts:33-42`). The
+      doc comment says: "Without a client ID it holds only the scopes the
+      sign-in asks for, and the app registers itself."
+    - The schema: `clientId` is 0 to 512 characters (`:256-257`). The
+      other limits did not change (`:258-260`).
+    - The save (`resolveOAuthClient`, `:285-296`): the scopes are made
+      unique. With no client ID, a block with no scopes, with a client
+      secret or with a return address is refused: "Enter the client ID of
+      the app registered with this server's sign-in provider." (`:291-294`).
+      Else the store keeps `{scopes}` (`:295`).
+    - The sign-in (`begin`, `server/mcp-oauth.ts:582-584`): a pre-registered
+      app needs a client ID. The scopes are the typed scopes, else the scopes
+      of discovery. All three return paths use them (`:594`, `:605`,
+      `:614`). Before, a sign-in with dynamic registration always asked for
+      the scopes of discovery, because the save could not keep scopes with
+      no client ID.
+    - The window: `parseMcpOAuthClient` gives `{scopes}` when the client ID
+      is blank (`src/components/mcp-draft.ts:169`). A secret or a return
+      address typed with no client ID is dropped with no message. The same
+      was true before: an `oauth` block with no client ID was dropped whole.
+      The row "Sign-in app: {clientId}" shows only with a client ID
+      (`src/components/McpServersPanel.tsx:737`).
+    - On a Team Cloud, the editor moves a typed key of a server with a
+      personal connection to the person's own connection. It now does this
+      unless the body has an OAuth client ID
+      (`src/components/McpServersPanel.tsx:282`). Before, any `oauth` block
+      stopped the move. `8f0a3e130` sent a scopes-only block, so for a
+      short time the person's key went into the shared server.
+      `77c60ec6e` corrected this on the same day, before the tag, so no
+      release had it.
+    - Release note: "sign-in uses the scopes you typed." (the second half
+      of the line of change 23).
+    - Problem of changelog section 5: none directly. The nearest is "A
+      secret or an access right in the wrong place": before, a sign-in could
+      ask for more access than the person typed.
+25. **The return address of a sign-in app, in the editor** (`88bd43fbc`,
+    `f62d19747`). The field `oauth.redirectUri` existed. Now the person can
+    set it and clear it in the window, in Advanced mode only.
+    - The rule (`mcpConfiguredRedirectError`, `server/mcp-registry.ts:44-58`):
+      an empty value asks for the default loopback address (`:47`). Another
+      value must be https, with no user, no query, no fragment, and the path
+      `/mcp-oauth/callback` (`:54`). The host is not checked, although the
+      doc comment says "this server's https address" (`:44`).
+    - The save: an empty value removes the saved address. An absent value
+      keeps it only for the same client ID (`:310-312`).
+    - The listing gives `redirectUriDefault: true` when no address is saved
+      (`server/host/mcp-chat.ts:135`). The draft fills the field only when
+      the address is not the default (`src/components/mcp-draft.ts:95`). A
+      cleared field sends `redirectUri: ""` only when the app named its own
+      address (`:177`).
+    - The UI (`src/components/McpServerEditor.tsx`): a Copy button beside
+      "Register {uri} as the app's redirect URI." (`:168-175`), and a field
+      "Redirect URI · optional" with the hint of `en.json:6381`
+      (`:200-205`). Both need Advanced mode (`:53`, `:170`, `:200`). In
+      Simple mode the hint shows with no button and no field.
+    - Release note (the list "**Advanced mode:**" of "Your layout"): "import
+      several skill files at once, and set an MCP sign-in app's return
+      address."
+    - Problem of changelog section 5: none. A typo in the host sends the
+      authorization code to another host, and the sign-in fails with no
+      clear reason. PKCE stops that host from using the code
+      (`server/mcp-oauth.ts:706-707`).
+26. **A package runner gets its start time in the chat driver**
+    (`d92aa550c`; `05f3a389a` changes the same function). The rule of the
+    start check moved to its own file with no change:
+    `PACKAGE_RUNNERS` (`uvx`, `npx`, `bunx`, `pipx`, `pnpm`, `uv`) get
+    120 s (`server/mcp-start-time.ts:4-8`). The start check calls it at
+    `server/host/mcp-servers-host.ts:124`.
+    - In the chat driver, a person's server that joins the turn in the
+      background gets the larger of its start time and the time of its start
+      check (`server/drivers/chat-mcp-tools.ts:826-829`). So a package
+      runner gets 120 s. Each other person's server keeps 8 s, or 30 s on a
+      Cloud (`:80`, `:82`, `:602`).
+    - A server joins in the background only when the turn does not wait for
+      all servers (`:810`, `:827`). The OpenAI-compatible driver waits for
+      all servers on a local model (`background: !options.localModel`,
+      `server/drivers/openai-chat.ts:557`).
+    - `05f3a389a` adds `waitFor`: the servers that the conversation listed
+      before. The turn waits for them before the first request, so the tool
+      list does not change in the conversation (`chat-mcp-tools.ts:115-117`,
+      `:808`, `:841`).
+    - So a package runner still gets 8 s on a local model, and for a server
+      in `waitFor` (derived from the code, not run).
+    - Release note: "**OpenAI-compatible bots:** npx and uvx MCP servers that
+      start slowly work". By the code, this is true for a hosted model and a
+      server that the conversation did not list before.
+    - Problem of changelog section 5: none directly. The nearest is "One
+      slow or stuck part blocks all the others". One server now has three
+      start limits: Test 8 s (`server/host/mcp-config.ts:285`), the start
+      check 120 s, and a chat turn 8 s or 120 s.
+27. **Gemini engines get a clean schema for each tool** (`6d28d7a72`,
+    `8ad9b18ed`). Under the `gemini` profile, the fit first cleans each
+    schema, also a schema that already fits
+    (`server/tool-schema-profile.ts:357`):
+    1. It removes nine annotation keys and each `x-*` key in each subschema
+       (`ANNOTATIONS`, `stripAnnotations`, `:150-156`).
+    2. It replaces each local `$ref` with its target. When a ref stays (a
+       cycle, or a ref that resolves to nothing), it keeps the cleaned
+       schema with all its refs (`geminiSafeSchema`, `:348-353`).
+    3. It gives each array with no `items` a type-only `items`, by default
+       `{"type":"string"}` (`withArrayItems`, `:276-287`).
+    - The code comment says that an `x-*` key or a local `$ref` "makes the
+      engine drop the whole tool from its call registry with no refusal"
+      (`:342-347`).
+    - It applies on each path that fits with the `gemini` profile: the gate
+      of a person's command server, the remote proxy and the stdio bridges.
+      The chat driver does not use this profile.
+    - Release note: "**Gemini and Antigravity** keep MCP tools with unusual
+      schemas".
+    - Still open: a schema with a cyclic or a remote `$ref` is sent with its
+      refs, and nothing logs it (`:352`). The invented `string` item type
+      can be narrower than the tool wants.
+    - Problem of changelog section 5: "The size of the tool list of one
+      turn" comes again. A tool is lost for its shape, not its size
+      (v0.1.182, v0.1.186, v0.1.190).
+28. **The computer bridges share the session budget** (`3fa9bc914`,
+    `dcb1fdc11`). On the native Antigravity CLI, the relays that take a
+    share of the session budget are found by a pattern of the script name.
+    The pattern now has `container-mcp` and `vps-container-mcp` too
+    (`server/drivers/session-tool-budget.ts:24`). So the Local VM and VPS
+    computers fit their lists like the person's relays.
+    - The share path now gives each array an `items` too, as the `gemini`
+      profile does (`server/tool-list-budget.ts:98-111`, `:155-160`).
+    - Release note: "Antigravity reconnects when a conversation's tools
+      change, and fits the tool budget with a Local VM or VPS."
+    - Problem of changelog section 5: "The size of the tool list of one
+      turn" comes again. The v0.1.184 fix did not cover these bridges.
+29. **Pi reads each kind of MCP result** (`e5843ea27`, `ec39f5a5f`).
+    - Pi sends `initialize` with the MCP Apps extension. When the server
+      refuses with a JSON-RPC error, Pi sends it again once with no
+      extension. A timeout is not sent again
+      (`server/drivers/pi-mcp-extension.ts:245-265`).
+    - A tool that only an app may call is not given to the model (`:729`).
+    - `server/mcp-tool-content.ts` (51 lines, new) converts each content
+      block. Audio becomes `[audio <mime> omitted]` (`:30`). A binary
+      resource becomes `[binary resource <uri> (<mime>) omitted]` (`:41`).
+      A result with only `structuredContent` shows that JSON as text
+      (`pi-mcp-extension.ts:305-307`).
+    - Release note: "**Pi** keeps MCP results with audio, files or data".
+    - Problem of changelog section 5: none directly. Before, a block of
+      another kind was lost with no word.
+30. **The hosted app table has nine rows** (`b8ccb0d30`). The new row is
+    "Composio Connect" at `https://connect.composio.dev/mcp`
+    (`src/lib/hosted-mcp-apps.ts:107-116`).
+    [`hosted-app-connections.md`](hosted-app-connections.md) has the
+    change. Here only the count changes (section 5.2).
+31. **Codex on Windows with no Developer Mode** (`9a8edf9b2`, `19250eabb`).
+    When the person's Codex login cannot be linked, the turn runs in the
+    person's own Codex home ("unlinked"), and a log line says so
+    (`server/drivers/codex-shared-home.ts:141-143`, `:155-160`). The guard
+    of a person's home is at `:152` (it was `:148`). The person's
+    `config.toml` servers already ran on each unscoped Codex turn, so this
+    is not a new path for them. Now the chats of such a turn also stay in
+    the person's Codex history. Problem of changelog section 5: "Process
+    control on Windows" comes again.
+
+The readers checked the other commits that change a cited file. They make
+no change to custom MCP servers:
+
+- `512d24d38` adds `codexInSeccompBox` to
+  `server/drivers/codex-mcp-mount.ts:44-48`. The cited lines `:26-33` did
+  not move.
+- `458856dc8` and `eb65d5d8c` add a hint to a result of the Local VM
+  bridge (`server/container-mcp.ts`, 47 lines). This file does not
+  describe that bridge.
+- `7c2ed6857` and `02451863a` keep the screenshots of the reference
+  project's own servers out of a reply. The commit message says: "Custom
+  MCP tool images keep landing as before." They change `claude.ts`,
+  `codex.ts` and `acp/core.ts`. The cited lines of those files in this
+  file were not checked again.
+- `f6d82cfdf` changes a test message only.
+- `9275a9751` changes `src/components/app/AppMessage.tsx` (410 lines) for
+  pages.
+
+**Lines that moved, with no change of behaviour:**
+
+- `server/mcp-http.ts` (569 lines): each line after `:387` moves by 4.
+  The ping answer is `:457-476`, `ssePost` is `:425-430`. The lines up to
+  `:386` did not move.
+- `server/mcp-registry.ts` (603 lines): lines 46 to 286 move by 3, and the
+  lines after 301 move by 11. The listing of a URL server is `:515-532`.
+- `server/mcp-oauth.ts` (867 lines): only `begin` changed. The
+  configured return is `:588-595`, the remote browser `:597-606` and the
+  loopback listener `:608-622`. The other lines did not move.
+- `server/host/mcp-servers-host.ts` (256 lines): each line after `:54`
+  moves back by 5. For example `:130` is `:125`, `:173` is `:168` and
+  `:244-254` is `:239-249`.
+- `server/drivers/chat-mcp-tools.ts` (991 lines), old line to new line:
+  lines 23 to 62 move by 1, 63 to 111 by 3, 112 to 796 by 6, 797 to 811
+  by 14, 813 to 823 by 17, 832 to 951 by 9, and the lines after 951 by
+  10. Lines 812 and 824 to 831 changed. For example the 32-server limit is
+  `:626`, the skip log `:696`, and the timeout text `:930`.
+- `server/drivers/pi-mcp-extension.ts` (799 lines): the start budget of
+  change 6 is `:119`, `:246` and `:270`.
+- `server/tool-list-budget.ts` (264 lines): lines 98 to 140 move by 15,
+  and the lines after 141 by 19.
+- `src/lib/hosted-mcp-apps.ts` (170 lines): each line after `:106` moves
+  by 10. `hostedMcpApp` is `:127-138`.
+
 ## 2. Files read completely
 
 Each subagent wrote its notes to `.research/<group>.md` (not in git). Line
@@ -530,6 +777,28 @@ only at `:264` since `96ff84455`); `server/mcp-oauth.test.ts` `:340-380`;
 `:315-330`, `:431-435`; `server/mcp-remote-proxy.ts` `:322-336`. The diff of
 each commit of the range that changes a cited file, without `enterprise/`.
 
+**The update to `54a74441f`.** Line counts at `54a74441f`. Read
+completely: `server/mcp-start-time.ts` (8), `src/lib/hosted-mcp-apps.ts`
+(170), `server/container-mcp.ts` (47), `server/tool-schema-profile.ts`
+(439), `server/mcp-tool-content.ts` (51), and the test
+`server/mcp-sse-endpoint-origin.test.ts` (85, from its diff). Ranges:
+`server/mcp-http.ts` (569) `:62-76`, `:305-330`, `:368-478`;
+`server/mcp-registry.ts` (603) `:28-60`, `:86-93`, `:250-325`, `:515-532`;
+`server/mcp-oauth.ts` (867) `:575-625`, `:700-712`, `:758-778`;
+`src/components/mcp-draft.ts` (210) `:92-97`, `:160-182`;
+`src/components/McpServerEditor.tsx` (251) `:50-54`, `:165-206`;
+`server/drivers/chat-mcp-tools.ts` (991) `:62-118`, `:602`, `:800-845`;
+`server/drivers/openai-chat.ts` `:554-559`;
+`server/host/mcp-servers-host.ts` (256) `:120-127`;
+`server/host/mcp-config.ts` `:280-290`;
+`server/drivers/pi-mcp-extension.ts` (799) `:103-121`, `:241-320`;
+`server/drivers/codex-shared-home.ts` (169) `:1-6`, `:138-169`;
+`server/drivers/session-tool-budget.ts` (106) `:20-26`;
+`server/tool-list-budget.ts` (264) `:1-10`, `:96-112`, `:153-162`;
+`server/mcp-tool-schema.ts` `:114-124`; `shared/mcp-name.ts` `:1-16`;
+`src/locales/en.json` `:54-55`, `:6371-6386`. The net diff
+`fa1a92378..54a74441f` of each changed file, without `enterprise/`.
+
 ## 3. How it works
 
 ### 3.1 Add and test a server (Settings)
@@ -604,8 +873,11 @@ Edge cases:
 - A person's Test gives a package runner (`npx`, `uvx`) only the default
   8 s, but the start check of a turn gives it 120 s
   (`server/host/mcp-servers-host.ts:54-57`, `:129`,
-  `server/host/mcp-config.ts:285`). So a first Test of an `npx` server can
-  time out while the background check passes. This is an inference.
+  `server/host/mcp-config.ts:285`; at `54a74441f` the rule is
+  `server/mcp-start-time.ts:4-8`, called at `mcp-servers-host.ts:124`). So
+  a first Test of an `npx` server can time out while the background check
+  passes. This is an inference. Since v0.1.190 a chat turn of a hosted
+  model also gives such a server 120 s (change 26).
 - A boxed Test (a bot box on Linux) goes through the credential broker. When
   the broker path fails and the direct path works, the reply says the fault
   is "on our side" (`server/host/mcp-config.ts:74-87`).
@@ -702,7 +974,8 @@ or a client secret can be `vault:<id>`, also inside text such as
      checks more than 1 minute apart (derived, not run).
    - The time limit of one check is 8 s, or 120 s for a package runner
      such as `npx` (`server/mcp-probe.ts:59`,
-     `server/host/mcp-servers-host.ts:55-58`). The state is in
+     `server/host/mcp-servers-host.ts:55-58`; at `54a74441f`
+     `server/mcp-start-time.ts:4-8`, the same rule in its own file). The state is in
    `<data>/mcp-health.json` (0600). The key is a SHA-256 of the command,
    arguments, environment and the size and time of each named file.
 5. The URL check (`server/host/mcp-url-checks.ts`): only HTTP 405 to
@@ -737,8 +1010,8 @@ can call its tools through the shared app connection (change 17,
 | Claude Code | A temporary `mcp.json` (0600) under the temp folder, given with `--mcp-config` and `--strict-mcp-config`. Removed when the turn settles. URL servers in the file directly, unless a gate is necessary. The project's `.mcp.json` servers merge last, never for a guest. After the tag v0.1.186 (change 5): when `system/init` lists a custom server as `failed`, the session closes after the turn, and the next turn starts a new process with `--resume`. Claude Code connects MCP servers only when its process starts | `server/drivers/claude.ts:1064-1086`, `:1103-1107`, `:842-849` (at `96ff84455`; `:999-1021` at `e1cc6a290`), `claude-project-mcp.ts:4-6`; retire: `claude.ts:1293`, `:1375` |
 | Codex | `-c mcp_servers.<m>.command/args/env_vars`. Only the env names are in argv. The values are in the env of the app-server. A URL server goes through the remote proxy with one private env record `OMB_REMOTE_MCP_CONFIG_<64 hex>`. That family of variables is kept out of the shell | `server/drivers/codex-mcp-mount.ts:26-33`, `codex.ts:453-463`, `:99`, `:524-535` |
 | ACP engines | `session/new` and `session/load` `mcpServers`, env as name and value pairs. Each URL server first becomes the remote proxy. Copilot and Cline get a 0600 file each, kept for each thread until the instance is disposed. Since v0.1.186 (change 12): after a model refuses an image, each server of the next turns gets `OMB_MCP_TEXT_ONLY=1`, and own servers stay on stdio. Since v0.1.182 (change 13): on Gemini CLI and Antigravity each command server goes behind the gate. After v0.1.186 (change 22): the person's servers mount before the `composio` and `own_apps` bridges, and the bridges come last. Before, the bridges came second, after `agents` (changed in v0.1.187). Muse Code uses the same function | `server/drivers/turn-mcp.ts:21-22`, `:40-50` (`:23-24`, `:42-52` at `e1cc6a290`; `:23-25`, `:40-58` at `238f2c67e`), `:115-125` (`:120-130` at `238f2c67e`), `acp/copilot.ts:246-269`, `acp/cline.ts:193-223` |
-| Pi | A 0600 file in `OMB_MCP_CONFIG`, removed when the turn settles. URL servers go through the proxy in directory form. A command server has 8 s to start. After the tag v0.1.186 (change 6), only the `agents` server gets 20 s, or 30 s on a Cloud | `server/drivers/pi.ts:397-431`, `pi-mcp-servers.ts:37-46` (`:38-49` at `e1cc6a290`), `pi-mcp-extension.ts:107` |
-| Chat driver | It is the MCP client itself. More than 32 servers throws. Each URL server goes through the proxy in directory form. After v0.1.186 (change 21): the log line of a server that did not start names the start phase, and the person and the model keep the short reason | `server/drivers/chat-mcp-tools.ts:562-567`, `:577-594` (`:604-620` at `238f2c67e`); `:687-692` at `238f2c67e` |
+| Pi | A 0600 file in `OMB_MCP_CONFIG`, removed when the turn settles. URL servers go through the proxy in directory form. A command server has 8 s to start. After the tag v0.1.186 (change 6), only the `agents` server gets 20 s, or 30 s on a Cloud. Since v0.1.190 (change 29): the handshake offers the MCP Apps extension, an app-only tool is not given to the model, and each kind of result block reaches the model as text or an image (changed in v0.1.190) | `server/drivers/pi.ts:397-431`, `pi-mcp-servers.ts:37-46` (`:38-49` at `e1cc6a290`), `pi-mcp-extension.ts:107` (`:119` at `54a74441f`); `pi-mcp-extension.ts:245-265`, `:729`, `server/mcp-tool-content.ts:18-51` at `54a74441f` |
+| Chat driver | It is the MCP client itself. More than 32 servers throws. Each URL server goes through the proxy in directory form. After v0.1.186 (change 21): the log line of a server that did not start names the start phase, and the person and the model keep the short reason. Since v0.1.190 (change 26): a person's package-runner server that joins in the background gets 120 s to start, and the turn waits first for the servers that the conversation listed before (changed in v0.1.190) | `server/drivers/chat-mcp-tools.ts:562-567`, `:577-594` (`:604-620` at `238f2c67e`; `:610-626` at `54a74441f`); `:687-692` at `238f2c67e` (`:693-698` at `54a74441f`); `:805-810`, `:826-829` at `54a74441f` |
 
 Codex details (`server/drivers/codex-mcp-names.ts`, `codex-mcp-startup.ts`):
 
@@ -840,10 +1113,15 @@ request to one remote server through `RemoteMcpClient` (`:167-178`).
   `-32601` at once (`:453-472`).
 - The old SSE transport has one GET stream for all replies. When it ends,
   each pending and later request fails. There is no reconnect
-  (`:355-451`, `server/mcp-sse-disconnect.test.ts`).
+  (`:355-451`, `server/mcp-sse-disconnect.test.ts`; `:355-455` at
+  `54a74441f`).
+- Since v0.1.190 the `endpoint` event of the old SSE transport must have the
+  origin of the server. Another origin fails each request of that server
+  with "invalid endpoint event" (`:387-394` at `54a74441f`, change 23;
+  changed in v0.1.190).
 - The URL check accepts http or https with no user info (`:66-69`). There is
   no filter of private addresses, and the POST follows redirects by default
-  (`:312`).
+  (`:312`). Both are still true at `54a74441f`.
 
 `server/mcp-bridge.ts` is not on this path. It is the relay of the computer
 tools (seam: computer lending). `server/harness-mcp-*.ts` serve the
@@ -914,7 +1192,11 @@ project's own tool families (seam: agent-tools).
    form is left out of the list, with one stderr line
    (`server/mcp-tool-schema.ts:116-120`, change 13). Before, only Kimi and
    Moonshot models had a profile. Now Gemini CLI and Antigravity have one
-   too (`server/tool-schema-profile.ts:30`, `:55`).
+   too (`server/tool-schema-profile.ts:30`, `:55`). Since v0.1.190, under
+   the `gemini` profile, the gate first cleans each schema, also one that
+   fits: it removes annotation and `x-*` keys, inlines local `$ref`s, and
+   gives each array an `items` (`server/tool-schema-profile.ts:357` at
+   `54a74441f`, change 27; changed in v0.1.190).
 8. Since v0.1.184, on the native Antigravity CLI, the gate writes the full
    list to a record file and fits it into a byte share (`:420-422` at
    `e1cc6a290`, change 14).
@@ -979,6 +1261,9 @@ listeners and the refresh.
      private or plain-http address (`:45-74`, `:47-76` at `e1cc6a290`).
    - Scopes come from the protected-resource document, plus
      `offline_access` when the authorization server offers it (`:202-206`).
+     Since v0.1.190 the typed scopes of the server's `oauth` block win, also
+     with no client ID (`server/mcp-oauth.ts:584` at `54a74441f`, change 24;
+     changed in v0.1.190).
    - Since v0.1.186 discovery also reads
      `client_id_metadata_document_supported === true` into
      `clientIdMetadataDocument` (`:13-14`, `:217` at `e1cc6a290`, change
@@ -991,6 +1276,10 @@ listeners and the refresh.
    the reference project cannot tell "no OAuth" from "discovery failed this
    time".
 4. The client is a pre-registered app from the config, or a new client.
+   Since v0.1.190 a pre-registered app needs a client ID. An `oauth` block
+   with only scopes gives a new client that asks for those scopes
+   (`server/mcp-oauth.ts:582-584` at `54a74441f`, change 24; changed in
+   v0.1.190).
    Dynamic client registration (RFC 7591) makes a new client for each
    sign-in, "because authorization servers prune idle clients"
    (`:534-567`). The registration asks to be a public client only when
@@ -1010,12 +1299,16 @@ listeners and the refresh.
    document.
 5. Where the browser comes back:
    - A pre-registered app with its own https `redirectUri`: the public
-     callback route, no listener (`:576-586`).
+     callback route, no listener (`:576-586`; `:588-595` at `54a74441f`).
+     Since v0.1.190 the person can set or clear that address in the editor,
+     in Advanced mode. An empty value gives the loopback address again
+     (change 25; changed in v0.1.190).
    - A browser on another computer with a known https origin:
-     `<origin>/mcp-oauth/callback` (`:588-597`).
+     `<origin>/mcp-oauth/callback` (`:588-597`; `:597-606` at `54a74441f`).
    - Else a loopback listener on `127.0.0.1`, port
      `20000 + fnv1a(url) % 20000`, or any free port when that one is busy
-     (`:100-107`, `:618-640`). A pre-registered app with a fixed port gets
+     (`:100-107`, `:618-640`; the listener call is `:608-622` at
+     `54a74441f`). A pre-registered app with a fixed port gets
      `port-busy` instead.
 6. The authorization address has PKCE S256 with a 32-byte verifier and
    state, and `resource` (RFC 8707) (`:691-701`). A remote browser that must
@@ -1253,7 +1546,10 @@ The route (`server/routes/internal-mcp.ts`):
    the person's whole Codex home: `config.toml`, skills, plugins and
    `.credentials.json` (`server/drivers/codex-shared-home.ts:1-5`, `:84-118`,
    `server/drivers/codex.ts:441-443`). The UI calls this "by design"
-   (`en.json:6221`).
+   (`en.json:6221`). Since v0.1.190, when the login cannot be linked
+   (Windows with no Developer Mode), the turn runs in the person's own Codex
+   home (`server/drivers/codex-shared-home.ts:155-160` at `54a74441f`,
+   change 31; changed in v0.1.190).
 
 The first read missed a probable fourth way. **Hermes runs the servers of
 its own `config.yaml`** (code comment,
@@ -1276,7 +1572,7 @@ PATCH cannot write it (`:413`).
 |---|---|---|
 | `command`, `args`, `env` | command server | command 1-1,024. At most 64 args of 4,096. At most 64 env entries of 16,384. No `OMB_*`, no `OGB_*`. `ELECTRON_RUN_AS_NODE` only as `1` (`server/mcp-registry.ts:142-169`, `:226-228`) |
 | `type`, `url`, `headers` | URL server | `type` `http` (default) or `sse`. URL 1-2,048, http or https, no user or password. A query string is allowed. At most 32 headers, value 16,384 on one line (`:199`, `:204-214`, `:258-259`) |
-| `oauth` | URL server | `clientId` 1-512, `clientSecret` 1-4,096, at most 32 scopes of 256, `redirectUri` https at `/mcp-oauth/callback` (`:243-253`, `:43-54`) |
+| `oauth` | URL server | `clientId` 1-512, `clientSecret` 1-4,096, at most 32 scopes of 256, `redirectUri` https at `/mcp-oauth/callback` (`:243-253`, `:43-54`). Since v0.1.190 (changes 24 and 25): `clientId` is optional. With no client ID the block holds only `scopes` (at least one), and a secret or a `redirectUri` is refused. An empty `redirectUri` asks for the loopback address again (`:44-58`, `:255-261`, `:285-322` at `54a74441f`; changed in v0.1.190) |
 | `enabled` | both | absent in a stored entry means on. Absent in a new entry means off (`:413-416`) |
 | `resultBudget` | both | 0 to 2,000,000 characters. 0 never trims. Absent means 8,000 (`:23`, `:146`) |
 | `runsOn` | both | `{environmentId, label}`: the server runs on a lent computer (seam) |
@@ -1383,7 +1679,9 @@ The store reads the file on each call and has no lock (`:106`).
     the keys" or "Try again" (`:787-799`).
 - A row shows the URL or the command line in full (`:733`). Secrets show as
   names only: "Headers saved: {keys}", "Secrets saved: {keys}", "Sign-in app:
-  {clientId} · secret saved" (`:734-737`).
+  {clientId} · secret saved" (`:734-737`). Since v0.1.190 the "Sign-in app"
+  line shows only when a client ID is saved (`:737` at `54a74441f`, change
+  24).
 - One `busy` flag for the whole panel, so each running step disables each
   row (`:123`). Only one sign-in at a time (`:127`).
 - Remove uses `window.confirm` (`:487`). `DESIGN.md:288` says that
@@ -1391,6 +1689,13 @@ The store reads the file on each call and has no lock (`:106`).
 - The editor (`McpServerEditor.tsx`): "Connect to a URL" or "Run a command".
   Each value field is `type="password"`. A saved value shows as an empty field
   marked "saved" (`src/components/mcp-draft.ts:42-49`).
+- Since v0.1.190 (change 25), in Advanced mode only, the "Sign-in app ·
+  optional" part of the editor has a Copy button for the return address and
+  a field "Redirect URI · optional"
+  (`src/components/McpServerEditor.tsx:168-175`, `:200-205` at
+  `54a74441f`). Scopes typed with no client ID are now saved; a secret or a
+  return address typed with no client ID is dropped with no message
+  (`src/components/mcp-draft.ts:169`, change 24).
 - The paste (`src/lib/mcp-paste.ts`) accepts curly quotes, line continuations
   of bash, PowerShell and cmd, shell prompts and comments. A variable or a
   placeholder (`$KEY`, `YOUR_API_KEY`) becomes a field to fill. A
@@ -1402,7 +1707,9 @@ The store reads the file on each call and has no lock (`:106`).
   "Signing in from another computer?" (`:520-545`).
 - Eight hosted app cards (for example Whop, Vapi, Telnyx) are recognised by
   their exact address (`src/lib/hosted-mcp-apps.ts:117-128`). Seam: connected
-  apps.
+  apps. Since v0.1.190 there are nine: the new row is "Composio Connect"
+  (`:107-116`; the recognition is `:127-138` at `54a74441f`, change 30;
+  changed in v0.1.190).
 
 ### 5.3 The Access settings of a bot
 
@@ -1587,12 +1894,16 @@ Points where our rules already differ:
     unscoped turn, with no setting (`server/drivers/codex.ts:441-443`,
     `server/drivers/codex-shared-home.ts:5`). Reason: "the person's own engine
     config reaches the bots". Our P-rule in changelog section 7 starts each
-    engine from a list of allowed items.
+    engine from a list of allowed items. Since v0.1.190 a turn whose login
+    cannot be linked runs wholly in the person's Codex home (change 31).
 11. **An address check for each remote request.** The proxy has no filter of
     private addresses and follows redirects (`server/mcp-http.ts:66-69`,
     `:312`). Discovery has one (`server/mcp-oauth-discovery.ts:45-74`, `:47-76` at
     `e1cc6a290`) and the
     URL check refuses redirects. Reason: a header can go to a new address.
+    Since v0.1.190 the reference keeps the SSE `endpoint` on the origin of
+    the server (change 23). The redirects of a POST and the private
+    addresses are still open at `54a74441f`.
 12. **Scope support as a driver capability.** The reference project keys it by driver
     kind (`shared/tool-scope-support.ts:4-9`). Reason: `AGENTS.md` gates
     engine behaviour by capability flags.
@@ -1625,8 +1936,8 @@ Points where our rules already differ:
 |---|---|---|
 | One slow or stuck part blocks the others | yes, partly fixed | v0.1.153 only in the chat driver. v0.1.178 with an in-memory `off` map. Codex start wait holds the launch slot (items 8, 9). **Repaired in the range:** "One saved key with a stray character can no longer take a Cloud down." (v0.1.184, change 15: the start check of URL servers crashed the server again at each start). "A server whose start check only timed out stays on, unless that happens three times in a row." (v0.1.186, change 1: one slow check no longer took a working server out of turns for 30 minutes). After the tag: a Claude Code session whose server did not connect is closed, so the server comes back on the next turn (change 5, no release yet) |
 | A turn or a wait that does not end | yes | the call timeout on one driver only. No `tools/call` deadline in the proxy. No SSE idle limit (items 5, 6). **Repaired in the range:** "Servers that can't sign in apps say why on the Sign in card." (v0.1.186, `announcements/releases.json:63`, changes 7 and 8: before, the bot waited until the person pressed "Not now"). A frame with U+2028 or U+2029 no longer loses its request, so the engine does not wait for its own timeout (v0.1.182, change 11, no line in the release note). After v0.1.186: a timed-out call of the chat driver sends a cancel, so a remote server can stop the work (change 19, no release yet; changed in v0.1.187) |
-| The size of the tool list of one turn | yes, partly fixed (was "handled elsewhere") | the grant filters by name and does not cap. The cap is `OMB_TOOL_LIMIT` (`server/mcp-gate.ts:49`, `:410-412`; `:51`, `:417-419` at `e1cc6a290`). The probe caps at 100. **Repaired in the range:** "Gemini:" "the bot's tools fit the CLI's tool budget." (v0.1.182, change 13). Antigravity CLI: "connected apps no longer lose tools", and "Every tool's description is now shortened as needed so they all fit." (v0.1.184, change 14). **Still open:** the per-tool fit of change 13 leaves out a tool that is over 2,000 bytes at its shortest, with only a stderr line (`server/mcp-tool-schema.ts:116-120`) |
-| A secret or an access right in the wrong place | yes | clear-text tokens and values, the URL listing, literal secrets from a bot, the self-grant path, the loopback owner gap (items 2, 3, 4, 14, 15). **New in the range:** a page call runs a tool that the server marks `readOnlyHint: true` with no approval (change 17). A Hermes grant stays after an edit of its server (change 16). Tool lists of each bot stay on disk after the server goes (change 14) |
+| The size of the tool list of one turn | yes, partly fixed (was "handled elsewhere") | the grant filters by name and does not cap. The cap is `OMB_TOOL_LIMIT` (`server/mcp-gate.ts:49`, `:410-412`; `:51`, `:417-419` at `e1cc6a290`). The probe caps at 100. **Repaired in the range:** "Gemini:" "the bot's tools fit the CLI's tool budget." (v0.1.182, change 13). Antigravity CLI: "connected apps no longer lose tools", and "Every tool's description is now shortened as needed so they all fit." (v0.1.184, change 14). **Still open:** the per-tool fit of change 13 leaves out a tool that is over 2,000 bytes at its shortest, with only a stderr line (`server/mcp-tool-schema.ts:116-120`). **Repaired in v0.1.190:** "**Gemini and Antigravity** keep MCP tools with unusual schemas" (change 27), and the Local VM and VPS bridges fit the session budget (change 28). **Still open at `54a74441f`:** a schema with a cyclic or a remote `$ref` is sent with its refs, and the engine drops the tool with no word (`server/tool-schema-profile.ts:352`) |
+| A secret or an access right in the wrong place | yes | clear-text tokens and values, the URL listing, literal secrets from a bot, the self-grant path, the loopback owner gap (items 2, 3, 4, 14, 15). **New in the range:** a page call runs a tool that the server marks `readOnlyHint: true` with no approval (change 17). A Hermes grant stays after an edit of its server (change 16). Tool lists of each bot stay on disk after the server goes (change 14). **Repaired in v0.1.190:** "legacy SSE servers can't redirect requests to another address" (change 23), and "sign-in uses the scopes you typed" (change 24). **New in v0.1.190:** the return address of a sign-in app accepts any https host (change 25) |
 | The person's own engine config reaches the bots | yes | the Codex home, the Claude switch, the import of clear-text secrets (item 10). Probably also the Hermes home, which the first read missed (section 3.11) |
 | (none of section 5) | repaired | text-only models: "an image in the conversation no longer makes every later message fail." (v0.1.186, change 12). The fix is learned from one refusal text and kept in memory only. An ungated command server does not strip images (derived, section 3.6) |
 | A file written over after a failed read | yes | `mcp-oauth.json` (item 1). `config.json` refuses invalid JSON, but a schema-invalid file loads as `{}` and the next add keeps only the new server (derived, section 9) |
@@ -1699,7 +2010,9 @@ Not verified in the update to `e1cc6a290`:
   Antigravity.
 - The fit rules of `server/tool-list-budget.ts` ("no tool is removed",
   "calls are checked against the full schema") come from the commit
-  message.
+  message. At `54a74441f` the code comment says the same
+  (`server/tool-list-budget.ts:8-9`). The engine itself can still drop
+  tools past its budget.
 - That the ACP engine of `server/drivers/acp/grok.ts` stops a server with
   its own `startup_timeout_sec` (code comment, `:582-583`).
 - A gap in our changelog: the row v0.1.186 of section 8 of
@@ -1730,3 +2043,24 @@ Not verified in the update to `238f2c67e`:
 - Whether `teamConnections.turnMcp` and `lentMcp.mounts` refuse a reserved
   name (`server/index.ts:7791-7792`). Only the path from `config.json` was
   checked.
+
+Not verified in the update to `54a74441f`:
+
+- Whether Node's `fetch` keeps the custom headers of a server on a redirect
+  to another origin (`server/mcp-http.ts:312`). The redirect gap of change
+  23 comes from the code, not from a run.
+- That a package runner keeps 8 s on a local model and for a server in
+  `waitFor` (change 26). Derived from `chat-mcp-tools.ts:808-829` and
+  `openai-chat.ts:557`, not run.
+- That a saved custom return address stays after a save in Simple mode.
+  Derived from `src/components/mcp-draft.ts:95`, `:177`. No test covers it.
+- That an inlined `$ref` schema now goes over 2,000 bytes more often than
+  before (derived from `server/tool-schema-profile.ts:351`, `:359`).
+- How a person's server answers an array whose invented item type is
+  `string` (change 27).
+- `64bdbcdf4` (before `fa1a92378`, in v0.1.190) was not read by this
+  update. `server/index.ts` and `en.json` were not compared from
+  `238f2c67e` to `fa1a92378`.
+- The cited lines of `server/drivers/claude.ts`, `codex.ts` and
+  `acp/core.ts` were not checked again after `7c2ed6857`, `02451863a` and
+  the other commits of the range that change them.

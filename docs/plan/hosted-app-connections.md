@@ -2,7 +2,9 @@
 
 The proposals from the research file
 [`../research/features/hosted-app-connections.md`](../research/features/hosted-app-connections.md)
-(batch 7, reference commit `96ff84455`). The steps, the pull requests and the
+(batch 7, reference commit `96ff84455`). Updated to `238f2c67e` (v0.1.187)
+and on 2026-12-01 to `54a74441f` (the tag v0.1.190): the sections at the
+end name the changes. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -104,6 +106,13 @@ the reference project.
     sends the `Authorization` header to the address that the server names.
   - Source: `server/postiz/service.ts:120-125`;
     `server/mcp-http.ts:383-387`, `:421-425`.
+  - Update (`54a74441f`): the SSE half is now in the reference, so it
+    follows the reference and is no longer better than it. Since v0.1.190
+    the client refuses an `endpoint` event on another origin
+    (`server/mcp-http.ts:387-394`, commit `eb5eabc5f`). Release note:
+    "**MCP:** legacy SSE servers can't redirect requests to another
+    address". The key-check half stays better than the reference:
+    `server/postiz/service.ts` did not change.
 - **P376 (decision, adds to D12). The cards of named services are data rows
   of one table.** We reach the posting service only through its public
   endpoints, because it is AGPL-3.0. If we include the logo of the hosted
@@ -183,3 +192,66 @@ session gives the P-numbers.
 - **P887 of `connected-apps.md`.** The posting service and the hosted app
   are person's servers, so the mount order of P887 puts them before the
   Composio bridge (`server/drivers/turn-mcp.ts:43-58`).
+
+## New facts from the update to v0.1.190
+
+The update read the reference from `fa1a92378` to `54a74441f` (the tag
+v0.1.190). No file of the two connections changed. The changes are a new
+row of the hosted app table and a fix of the SSE transport. Each Source is
+at `54a74441f`.
+
+- **P366 and P891.** In v0.1.190 the hosted app table has a row "Composio
+  Connect" (`src/lib/hosted-mcp-apps.ts:107-116`). One sign-in gives each
+  app of the person's Composio account to the bots as one custom MCP
+  server. A call through it takes the path of a custom MCP server, so at
+  Full access a send of mail gets no "Send on your behalf?" hold and no
+  per-bot sending rule. The hold has the same callers as before
+  (`server/index.ts:14225`, `:14261`; `server/meetings/routes.ts:101`,
+  `:104`). The notice says that the per-app controls of Connected apps "do
+  not apply here" (`src/locales/en.json:55`). So P366 now covers a second
+  path to the same apps as Composio. Derived from the code, not run.
+- **P369.** The table has nine rows. Composio Connect has no key field, so
+  it needs the OAuth sign-in of P244 too. Its name `composio-connect` is not
+  reserved (`shared/mcp-name.ts:2-15`).
+- **P373.** Composio Connect reaches each bot with "every enabled MCP
+  server" at once, as the hosted app does. Its notice asks the person to
+  "choose which bots can reach it under Bot access" (`en.json:55`).
+- **P375.** The SSE half follows the reference now (see the update line of
+  P375).
+- **P376.** Still correct. The new row uses the glyph `Blocks`, not a logo,
+  because "Composio publishes no logo licence we have checked"
+  (`src/lib/hosted-mcp-apps.ts:111-112`).
+
+## Proposals from the update to v0.1.190
+
+The main session gives these proposals their P-numbers.
+
+- **P1053 (decision, adds to D12, with P366 and P891). A card for the
+  person's own Composio account.** D12 lets a person save a Composio
+  project key, and our proxy filters and checks each call. v0.1.190 of the
+  reference adds a second way: an OAuth sign-in to the person's Composio
+  account, as a hosted app card. The author chooses one:
+  - **Problem in the reference:** the reference has two paths to the same
+    apps with two sets of rules. The Composio bridge has the outbound hold
+    and the per-app controls (`server/index.ts:14225`, `:14261`). The
+    Composio Connect card has neither (`src/locales/en.json:55`,
+    `src/lib/hosted-mcp-apps.ts:107-116`). A bot at Full access, the
+    default level, with the card can send mail with no "Send on your
+    behalf?" card (derived, not run). The release problem: "A secret or an
+    access right in the wrong place" (v0.1.190 adds this path) and "The
+    approval model changed" (v0.1.111, v0.1.176). Section 6 of
+    `changelog.md` has other pairs of paths that the reference added and
+    then changed.
+  - Option a: no such card. D12 stays the one path to Composio.
+  - Option b: the card, but through the same proxy, the same approval
+    function and the same sending rule as the path of D12 (P366, P891).
+  - Option c: the sign-in replaces the key of D12 (no key to paste). It
+    needs the OAuth sign-in of P244, and the rules of option b.
+  - Why: options a, b and c are each better than the reference: one set of
+    rules for each send to an app, whatever the path.
+  - Note: `docs/decisions.md` is not changed by this update. If the author
+    chooses option b or c, D12 needs a new line.
+  - Source: `src/lib/hosted-mcp-apps.ts:107-116`;
+    `src/lib/hosted-mcp-apps.test.ts:62-68`; `src/locales/en.json:54-55`;
+    `server/index.ts:14225`, `:14261`; `server/meetings/routes.ts:101`,
+    `:104`; `server/auto-approve.ts:117`, `:119`; commit `b8ccb0d30`.
