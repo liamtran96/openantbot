@@ -25,7 +25,7 @@ paths are in the reference project.
   the packs (`server/host/brief-words.ts:842`,
   `server/host/first-hour-words.ts:74`). Also, an empty language setting
   makes the server write English, while the window follows the computer
-  (`server/index.ts:691`, `server/language.ts:5`,
+  (`server/index.ts:693`, `server/language.ts:5`,
   `src/lib/language-preference.ts:46-52`).
 - **Ours today:** the window `crates/bot-desktop/ui` writes its words in
   the components. It has no catalog, no lookup and no decision.
@@ -66,7 +66,7 @@ Decide P736 first.
      server writes the final text in the language of the person with
      `serverLine(language, key, params)` (`server/server-lines.ts:1-25`).
      The language comes from the conversation, the person, the place or the
-     server setting (`server/index.ts:691`, `:1344`, `:2764`, `:5074`). 75
+     server setting (`server/index.ts:693`, `:1346`, `:2767`, `:5071`). 75
      server files call `serverLine(` on 262 lines.
   2. A **coded line**: the server sends an English text and a key with its
      values. The window translates it with `tFromServer`
@@ -144,8 +144,8 @@ Decide P736 first.
     is "幕僚长" (`:254`) in the table and "总协调机器人" in the pack.
   - `server/host/brief-cards.ts:205`, `:229` writes a table text and a pack
     key for the same card.
-  - `electron/lending-words.mjs:4-261` is a copy by hand of 16 languages ×
-    14 `lending.*` keys, with its own alias table (`:263`). It needs its own
+  - `electron/lending-words.mjs:4-277` is a copy by hand of 17 languages ×
+    14 `lending.*` keys (16 before Thai), with its own alias table (`:279`). It needs its own
     test to stay equal (`electron/lend-automatically.node-test.mjs:678-689`).
   - The first-hour test compares with a list of 15 tags that was copied by
     hand (`server/host/first-hour-words.test.ts:5-10`), not with the picker
@@ -246,12 +246,12 @@ Decide P736 first.
 - **Problem in the reference:**
   - The empty value is a defect. The help text of the model setting says:
     "The app's language, as a tag such as en, de or pt-br; empty follows the
-    computer" (`server/app-settings/registry.ts:174`). The regex permits
-    the empty value (`:175`), and `saveConfig` stores `""`
-    (`server/config.ts:907`). The window follows the computer for `""`
+    computer" (`server/app-settings/registry.ts:179`). The regex permits
+    the empty value (`:180`), and `saveConfig` stores `""`
+    (`server/config.ts:870`). The window follows the computer for `""`
     (`src/lib/language-preference.ts:46-52`). The server does not:
     `appLanguage = cfg.language ?? CLOUD_TEAM?.language`
-    (`server/index.ts:691`) gives `""`. `forLine` and `forPlace` give `""`,
+    (`server/index.ts:693`) gives `""`. `forLine` and `forPlace` give `""`,
     because `??` does not skip `""` (`server/host/person-languages.ts:59`,
     `:82`). `byLanguage` reads `""` as English (`server/language.ts:5`). So
     the server lines are English, not the language of the computer. No test
@@ -259,9 +259,9 @@ Decide P736 first.
   - Three language values with different checks: the pick of the device
     (`localStorage` `omb-language`, or the field `language` of
     `desktop-prefs.json`, with a regex and 24 characters,
-    `electron/desktop-prefs.mjs:31-33`, `:66`); the server default (the
+    `electron/desktop-prefs.mjs:34-36`, `:74`); the server default (the
     field `language` of `config.json`, `z.string().optional()` with no
-    regex, no limit and no lower case, `server/config.ts:40`, `:373-374`);
+    regex, no limit and no lower case, `server/config.ts:44`, `:340-341`);
     and the app language of each person from presence pings
     (`server/host/person-languages.ts:14-22`).
   - The model setting writes only the server default. It changes nothing
@@ -406,8 +406,8 @@ Decide P736 first.
 
 - Kind: a choice. Better than the reference, as a judgment call.
 - **Problem in the reference:** a plural is a pair of keys, `.one` and
-  `.many` (`src/locales/en.json:685-686`), or `…One` and `…Many`
-  (`en.json:2228-2229`). The calling code picks one. A test needs the pair
+  `.many` (`src/locales/en.json:688-689`), or `…One` and `…Many`
+  (`en.json:2277-2278`). The calling code picks one. A test needs the pair
   in each pack (`src/locales/trial-days.test.ts:9-32`). Russian, Ukrainian
   and Polish need a third form (2 to 4 has its own form), so `.many` is
   wrong for some numbers. Only the table in code of the first hour uses
@@ -436,11 +436,11 @@ Decide P736 first.
   - Internal words (engine, instance, server, workspace, VPS) are banned on
     everyday screens (`src/locales/everyday-words.test.ts:7-37`, `:70-80`).
   - Lists of exceptions fail when an entry is no longer necessary
-    (`vocabulary.test.ts:133-137`, `everyday-words.test.ts:117-123`).
+    (`vocabulary.test.ts:134-138`, `everyday-words.test.ts:117-123`).
   - A floor, so that a broken scan cannot pass on nothing
     (`src/locales/sent-keys.test.ts:45`).
   - Checks that a text that names a control quotes the real label of the
-    button (`vocabulary.test.ts:180-183`).
+    button (`vocabulary.test.ts:181-184`).
 - Options:
   - (a) No vocabulary test.
   - (b) A test on `en.json` and on the source of `bot-desktop/ui` for the
@@ -464,8 +464,8 @@ Decide P736 first.
   is left out (`:5`, `:12-19`; test `electron/native-text.node-test.mjs:30-41`).
   The order is the saved pick, the language that the main window shows,
   the system language, then English (`:64`,
-  `electron/desktop-prefs.mjs:78-80`). It accepts `desktop-language:shown`
-  only from the main window (`electron/desktop-prefs.mjs:219-221`). 11 of
+  `electron/desktop-prefs.mjs:86-88`). It accepts `desktop-language:shown`
+  only from the main window (`electron/desktop-prefs.mjs:257-259`). 11 of
   the 15 packs do not have the 356 `native.*` keys, so the menus are
   English in those languages (section 4.5 of the research file).
 - Options:
@@ -489,7 +489,7 @@ Decide P736 first.
 - What the reference does: the title prompt says "Reply with only a short
   title in the same language as the user's request. Use a concise phrase
   of at most 48 characters, in plain text, with no quotes or trailing
-  period." (`server/thread-title.ts:49`). It came in commit `22bd7149b`
+  period." (`server/thread-title.ts:51`). It came in commit `22bd7149b`
   (2026-11-26), the note of v0.1.186 "Titles: written in the conversation's
   language". It does not use the language setting or
   `conversationLanguage`. The model takes the language from the text of
@@ -646,13 +646,13 @@ Italian commits). P987 adds to P746. P990 and P991 come from group D.
   release theme names it.
 - What the reference does: `f52bfa90b` changed the Italian name of "Chief
   of Staff" by hand in 33 values, to "assistente principale"
-  (`src/locales/it.json:2396`, `:2887`). The Italian glossary of the draft
+  (`src/locales/it.json:2425`, `:2916`). The Italian glossary of the draft
   tool has no term for the role (`scripts/generate-locale.mjs:402-409`).
 - **Problem in the reference:** the change missed places and made errors.
   The Italian greeting of the first hour still says "il tuo capo di
   gabinetto" (`server/host/first-hour-words.ts:152`, `:156`). Three values
-  have an error of article or capital letter (`src/locales/it.json:3252`,
-  `:4711`, `:8131`). A new draft can bring back an old term, because the
+  have an error of article or capital letter (`src/locales/it.json:3281`,
+  `:4736`, `:8167`). A new draft can bring back an old term, because the
   glossary does not have the role.
 - Options:
   - (a) Follow the reference.
@@ -668,8 +668,8 @@ Italian commits). P987 adds to P746. P990 and P991 come from group D.
 
 - Kind: a choice. Better than the reference, as a judgment call.
 - What the reference does: in Italian, the quit item of the menu is "Esci"
-  (`src/locales/it.json:9965`, `electron/menu.mjs:128`) and the quit item
-  of the tray is "Chiudi OpenMausBot" (`it.json:10029`,
+  (`src/locales/it.json:10007`, `electron/menu.mjs:128`) and the quit item
+  of the tray is "Chiudi OpenMausBot" (`it.json:10071`,
   `electron/system-tray.mjs:21`). They are two keys.
 - **Problem in the reference:** before `92101c276` (2026-11-28), the
   Italian quit items were the machine translation "Smettetela." ("Stop
@@ -716,7 +716,7 @@ Italian commits). P987 adds to P746. P990 and P991 come from group D.
   (`src/locales/words.test.ts:11-16`), and its list of fixed phrases does
   not have this line (`:19-37`). `f52bfa90b` moved the line into the
   catalog (`electron/startup-screen.mjs:19`). Then the test made the text
-  "Opening your installation…" (`src/locales/en.json:10058`), and
+  "Opening your installation…" (`src/locales/en.json:10181`), and
   `51d39f70b` reverted a change back to "workspace": "The repo's words
   test requires "installation" in English copy". Seven commits in four
   days changed this one line.
@@ -731,3 +731,127 @@ Italian commits). P987 adds to P746. P990 and P991 come from group D.
     for a person.
 - What it changes: the shell catalog of P745 and the vocabulary tests of
   P744.
+
+## Proposals from the update to v0.1.190
+
+The update read the reference from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01). The research file has the facts in its section
+"Changes up to `54a74441f` (v0.1.190)". The commits from `e1cc6a290` to
+`238f2c67e` are not read yet. The proposals have temporary labels (P1228,
+P1231). The main session gives the P-numbers. Each proposal names the part
+of P738 that it changes.
+
+The update also moved some lines that this file cites. The proposals above
+now give the lines at `54a74441f` for `server/index.ts`, `server/config.ts`,
+`server/app-settings/registry.ts`, `server/thread-title.ts`,
+`electron/desktop-prefs.mjs`, `electron/lending-words.mjs`,
+`src/locales/vocabulary.test.ts`, `src/locales/en.json` and
+`src/locales/it.json`.
+
+### P1228. One table of languages builds each list, and a test checks each word table against it (part 2 of P738, changes P738 and P737)
+
+- Kind: a choice. Better than the reference, as a judgment call. No theme
+  of section 5 of [`../research/changelog.md`](../research/changelog.md)
+  names it. It is a case of the row "State in many places" of section 7
+  of `changelog.md`.
+- What the reference does: each list of languages is a separate copy.
+  Thai (`a68ebe741`) went into the window loaders, the tag table and the
+  picker (`src/locales/index.ts:23`, `:50`, `:81`) and the saved-step
+  screen words (`server/saved-steps/screen-words.ts:66-68`, `:91`). Four
+  more commits put it into the server lines
+  (`server/server-line-packs.ts:14`, `:22`), the announcement languages
+  (`shared/announcements.ts:54`), the announcement schema
+  (`announcements/announcements.schema.json:475`), the activity-log words
+  (`electron/lending-words.mjs:181-196`), a test that counts the packs
+  (`src/lib/move-changes.test.ts:48`) and the hash file. Some lists have a
+  test against the picker: the pack files (`src/lib/i18n.test.ts:108-115`),
+  the screen words (`src/locales/screen-words.test.ts:7-12`) and the
+  announcement languages (`src/lib/announcements.test.ts:184-186`).
+- **Problem in the reference:** no test compares the server-line list with
+  the picker. From `a68ebe741` to `7f874528b`, a Thai person got each
+  server line in English, because `serverLine` reads English for a
+  language with no loaded pack (`server/server-lines.ts:22-25`). Both
+  commits came before the bump of v0.1.188, so no release had the defect.
+  At the tag, two word tables still have no Thai
+  (`server/host/first-hour-words.ts:460`, `server/host/brief-words.ts:842`),
+  and the test list of the first-hour words has 15 codes written by hand
+  (`server/host/first-hour-words.test.ts:5`). No test fails for them.
+- Options:
+  - (a) Follow the reference.
+  - (b) One table of languages in one file: the code, the label, the
+    aliases and the direction of each language. The window, the shell and
+    `bot-core` read it, and no other list of codes exists. A test fails
+    when a word table has no entry for a language of the table, as the
+    screen-words guard of the reference does (recommended).
+  - (c) (b), and no word table in code (P737), so that only the catalogs
+    need the test.
+- Why (b): a new language is one change to one table. The test of the
+  reference for the screen words already has the right form. P738 already
+  keeps one alias table, and this extends it to the whole list.
+- What it changes: P738 (one alias table becomes one table of languages),
+  P737 and the shell words of P745.
+
+### P1231. The check lists the new keys that a shipped language does not have (part 2 of P738, adds to P747)
+
+- Kind: a choice. Better than the reference, as a judgment call. No theme
+  of section 5 names it.
+- What the reference does: the check passes a missing key
+  (`scripts/generate-locale.mjs:248`). Two tests keep only `pt-br`
+  complete (`src/lib/i18n.test.ts:139-143`,
+  `electron/native-text.node-test.mjs:114-122`). So 40 of the 44 commits
+  of the update whose locale part the research file lists add a `pt-br`
+  value, and the other languages get a key only when a commit translates
+  "every language".
+- **Problem in the reference:** Thai came on 2026-11-30 with each English
+  key of that day. Six "every language" commits that were written before
+  Thai added 54 keys to the 15 older packs, but not to `th`: `778262b8f`
+  (26), `269228826` (13), `8128be149` (6), `4184d865e` (5), `7344b99cd` (2)
+  and `a1da4f24f` (2). At the tag `th` does not have 165 keys, with four
+  server lines and one shell line (script). Nothing reported the gap.
+  Also `zh-tw` was complete at `f0a4513cb` and has 112 missing keys at the
+  tag.
+- Options:
+  - (a) Follow the reference: partial packs, and only the gaps that a
+    person sees.
+  - (b) The check lists, for each shipped language, the keys that the pull
+    request adds to English and that the language does not have. It is a
+    warning, not a failure (recommended, with option (a) of P747).
+  - (c) A floor of coverage for each shipped language that can only go up.
+    The check fails when a pack goes below its floor.
+- Why (b): the gap shows in the pull request that makes it, and the
+  author can choose to translate it. A partial pack stays valid.
+- What it changes: the check of P741.
+
+### New facts for the older proposals
+
+- **P741** (the hash in the pull request): the case that P741 predicts
+  happened. The bump of v0.1.188 (`a81454074`) recorded three `it` hashes
+  of the board lines that were stale at once, and `f6fb45de4` corrected
+  the values and the hashes the next day (`src/locales/it.json:480`,
+  `:481`, `:483`). Whether CI was red on the bump is not verified. Also,
+  two ways to record a hash gave different answers. `8b88ba5f3` hashed the
+  English of its day for the three board lines, while the Italian values
+  were made from an older English. The history-based record of the bump
+  found that they were stale. So option (b) must hash the English that the
+  tool sent for translation, not the English of the day of the commit.
+- **P986** (a translated key with no hash): at the tag only one translated
+  key has no hash, `pt-br` `model.section.newThreads` (from `26032f807`).
+  At `fa1a92378` there were 439. A merge dropped the 421 `it` hashes of
+  `8b88ba5f3` before the bump, the third loss of hashes by a merge in one
+  week. Which merge did it is not verified. A new pack also starts with no
+  hash: Thai had no stale guard from `a68ebe741` to `e998a70bc`, because
+  the check reads each pack file and a key with no hash is never stale
+  (`scripts/generate-locale.mjs:103-105`, `:225-228`, `:365-368`).
+- **P747** (completeness): the evidence of P1231. The two `pt-br` tests did
+  their work: `pt-br` has each of the 12,537 English keys at the tag.
+- **P742** (the draft tool): Thai has no terms of its own. Only `it` and
+  `pt-br` have terms (`scripts/generate-locale.mjs:402-416`).
+- **P746 and P987** (titles): the title prompt has five sources now. The
+  new ones are `first-reply` and `follow-up` (`server/thread-title.ts:37-45`,
+  `0897f8978`). A new line names filler words to avoid, in English and
+  Chinese only (`:52`). The fallback title "New task" is still fixed
+  English (`:6`).
+- **P745 and P991** (the shell words): `zh-tw` has the splash key since
+  `f0a4513cb` (`src/locales/zh-tw.json:11039`). Only `zh` shows the English
+  line.
+- No older proposal of this file is wrong or not needed after the update.

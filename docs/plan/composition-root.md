@@ -2,8 +2,10 @@
 
 The proposals from the research file
 [`../research/features/composition-root.md`](../research/features/composition-root.md)
-(batch 4, reference commit `ed8cb7278`). The steps, the pull requests and the
-order are in [`README.md`](README.md). The author decides each proposal.
+(batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 with the
+commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and the commits
+from `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
+and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
@@ -137,3 +139,72 @@ this file.
   order is the lock, the settings, the registry, the bus, the store, the
   runtime, then the commands. Shutdown is the reverse (P87). D4, D7 and the
   rule of `AGENTS.md` then change to match.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The source is the section "Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/composition-root.md`](../research/features/composition-root.md).
+It covers the commits from `fa1a92378` to `54a74441f`. Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+
+- **P1227 (step 9, with P86). The identity of a process is a number, never
+  formatted text.** When the core records an engine process for the sweep
+  after a crash, it stores the process id and a start time as a number: the
+  start ticks on Linux, the creation time on Windows, and a start time
+  that the system gives as a number on macOS (not verified which call).
+  The sweep compares numbers. A test records a
+  process on each day 1 to 31 of a month, with a fake clock, and checks
+  that the sweep finds it.
+  - Kind: better than the reference.
+  - **Problem in the reference:** on macOS the engine records stored the
+    start time as the text of `ps`, and `ps` puts two spaces before a day of
+    one digit ("Dec  1"). The listing dropped one space, so on days 1 to 9
+    of each month a recorded engine never matched, and the sweep after an
+    unclean stop left those engines running. v0.1.190 now compares the
+    words of the two texts (`server/engine-records.ts:104-108`,
+    `81c25e30c`). On Linux the reference already stores a number, the
+    start tick (`:104`), and the records are off on Windows (`:149`). The
+    release problems: "State lost at a restart or a crash" (v0.1.74
+    "recover the embedded server after a crash", v0.1.165 "a crash restarts
+    cleanly"), because the sweep after a crash missed engines, and "Memory
+    and the number of processes", because those engines kept running. The
+    fix came in v0.1.190.
+  - Why: a number has one form. A text that the operating system formats
+    can change with the locale, the date or the version of the tool.
+  - Source: `server/engine-records.ts:104-111`, `:148-162`, `:263-275`.
+  - Changes: step 9, where the core starts engine processes. The data
+    folder lock of P86 uses no process id, so it does not need this.
+
+## New facts at `54a74441f` for proposals that exist
+
+- **P26:** `server/index.ts` is 15,157 lines at `54a74441f` (15,200 at
+  `fa1a92378`). The cap of the ratchet is the same number
+  (`scripts/testing/file-size-ratchet.test.ts:19`). Three commits of the
+  range keep the file under its cap only by folding lines (`d0f3174be`,
+  `02df6d441`, `e5b5b101f`), so they make long lines that are hard to
+  review. Two commits move code out (`97b8a29b3` to
+  `server/room-activities.ts`, `f8bc11d08` to
+  `server/claude-endpoints.ts:74-82`). A cap on lines does not stop logic
+  in the root. This is a reason for a root with no logic (option of P26),
+  not for a line ratchet of our own.
+- **P26:** the route contract of the reference moved to a leaf file,
+  `server/routes/pass.ts:7-30` (`19f7c6d43`). A cycle of ES module imports
+  between the routes and `server/routes/table.ts` became a problem when
+  the bundler started to split code (`pass.ts:1-2`). In Rust the order of
+  module load does not exist, so this problem does not come to our root.
+  Tauri commands (D10) need no route table.
+- **P87:** the order of shutdown did not change in the range. The anchors
+  of `server/index.ts` moved (`createGracefulShutdown(` at `:15081`,
+  `bus.flushWithin(1_000)` at `:15146`, the signal handlers at `:15156`).
+  The research file has the table.
+- **P92:** a routine now uses one rule for its computer, for the start
+  check and for the keep-awake check (`runCloudComputerOwner`,
+  `server/routine-computer.ts:31-45`, `server/index.ts:5605-5607`,
+  `a74d3921b`). Before v0.1.190 the two checks did not agree. Our routine
+  step can call one function for each decision from each place.
+- **The desktop start (P90, D10):** the desktop of the reference posts the
+  grant of this computer to its server child again when the child reports
+  ready (`electron/main.mjs:1181`, `845a68d28`), because the first post at
+  `spawn` can be lost. The token got the same fix before `fa1a92378`. With
+  D10 our core runs in the process of the window, so there is no port and
+  no such race.

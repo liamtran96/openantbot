@@ -9,8 +9,13 @@ The nearest step is step 8 (the store and the data folder).
 
 The reference project is the local clone next to this repository, at commit
 `238f2c67e` (2026-11-29, the version commit of v0.1.187, with no release
-yet). All paths in this file are relative to its root, unless a path starts
-with `crates/` or `docs/`, which are ours. Nobody opened its `enterprise/`
+yet). The section "Changes up to `54a74441f` (v0.1.190)" reads the commits
+from `238f2c67e` to `54a74441f` (the tag v0.1.190), with lines at
+`54a74441f`. A line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
+"(lines at `54a74441f`)" or "(at `54a74441f`)" was corrected by that
+update. All paths in this file are
+relative to its root, unless a path starts with `crates/` or `docs/`, which
+are ours. Nobody opened its `enterprise/`
 directory. Some quoted error texts contain the name of the reference
 project. They are quotes, and they stay as they are.
 
@@ -24,7 +29,8 @@ What this file adds to the earlier research:
 - [`newer-config-unavailable.md`](newer-config-unavailable.md) 3.7 says that
   the backup carries nine config keys. This file confirms the list
   (`server/workspace-backup-policy.ts:7-10`) and adds the merge rule at
-  restore (section 3.6).
+  restore (section 3.6). Since v0.1.190 the backup also carries one sub-key,
+  `threadTitles.followUp` (`:15-18`) (changed in v0.1.190).
 - [`write-only-secrets.md`](write-only-secrets.md) and
   [`environments-and-flags.md`](environments-and-flags.md) have the dated
   copies of `config.json`. This file adds the full code of
@@ -62,7 +68,8 @@ These are the main facts:
    server for one hour, and the browser downloads it.
 2. **What stays out.** A fixed list of folders and files leaves the backup:
    credentials, machine identity, caches, live sockets, the lease. The
-   settings file goes with 9 of its keys only. Webhook secrets are removed.
+   settings file goes with 9 of its keys and, since v0.1.190, one sub-key
+   (`threadTitles.followUp`). Webhook secrets are removed.
    When the folder of an engine login is inside the files that the backup
    carries, the backup stops.
 3. **Restore.** The person uploads the file and types the password. The
@@ -114,6 +121,71 @@ Terms used in this file:
 - **Dated copy of the config:** `config.json.bak.<date>-<time>`, a copy of
   the settings file before each save. It is a separate small feature, in
   section 3.12.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `238f2c67e` (v0.1.187). Batch 16 (`238f2c67e` to
+`fa1a92378`) did not update it. So this section covers `238f2c67e` to
+`54a74441f`, the tag v0.1.190 (2026-12-01). The clone has no tag v0.1.188
+or v0.1.189, so each commit after v0.1.187 is in v0.1.190. Lines are at
+`54a74441f`.
+
+- **From `238f2c67e` to `fa1a92378`:** `git diff` is empty for each file of
+  section 2.1 that the update checked (the backup modules, the HTTP routes,
+  the UI, the move freeze, the config copies, `server/atomic.ts`,
+  `electron/diagnostics.mjs` and `companion/src/routes.ts`). These commits
+  move only lines of `server/index.ts`, `electron/main.mjs` and
+  `server/request-auth.ts` that this file cites. A search of those diffs
+  for "backup", "restore", "maintenance" and "workspace" finds no change to
+  this feature. Sections 3 to 8 have the moved lines in place, with the
+  mark "(at `54a74441f`)".
+- **From `fa1a92378` to `54a74441f`:** `server/workspace-backup.ts` has no
+  diff. Only `server/workspace-backup-policy.ts` changes (156 to 164
+  lines), with its test.
+
+The changes:
+
+1. **A backup carries one sub-key of the settings: `threadTitles.followUp`**
+   (`0897f8978`). `portableWorkspaceConfig` adds it to the 9 portable keys
+   (`server/workspace-backup-policy.ts:15-18`). A restore first deletes the
+   `threadTitles` of the destination (`:28`). Then it puts back the
+   destination's own `threadTitles.model` (`:30-31`), because the model of
+   the titles names a connection of that computer. A test checks the three
+   cases (`server/workspace-backup-policy.test.ts:36-45`). So the
+   allowlist of the settings is no longer a list of whole keys: one
+   section is split by hand.
+2. **`boat-sign-in.json` never goes into a backup** (`2576853d6`,
+   2026-12-01). It is the 14th credential rule, with its temporary files
+   (`server/workspace-backup-policy.ts:47-48`). The same commit adds the
+   name to the private files of the doctor
+   (`server/doctor/checks/secret-modes.ts:17`) and the variable
+   `OMB_BOAT_SIGN_IN` to the mask list of the diagnostics
+   (`electron/diagnostics.mjs:23`). So one new secret file needs three
+   lists by hand. This is the problem "A secret or an access right in the
+   wrong place", and it is the case that P871 is for.
+3. **The worker is now a chunked entry point** (`19f7c6d43`). The server
+   bundle uses esbuild code splitting, and `workspace-backup.worker.ts` is
+   one of the entry points that share chunks (`scripts/bundle-server.mjs:45-78`,
+   `:95-110`). The build first deletes `dist-server` (`:16`). That the
+   packaged worker still loads was not run.
+4. **The server's own SQLite connections wait 5 s on a lock** (`b9bc3f6b4`).
+   `messages.db`, `runtime.db` and `bursts.db` now set
+   `busy_timeout = 5000` (section 3.5). The snapshot of section 3.5 already
+   had its own 5 s timeout.
+5. **A queued message keeps its place after a restart** (`c639a6fa2`).
+   The `chat_followups` payload now has `first` and `aheadOfOthers`
+   (`server/steer-queue.ts:62`, `:155-160`). A restore still marks each
+   pending follow-up `interrupted` (`server/workspace-backup.ts:849-850`),
+   so the new fields change nothing in a restore.
+6. **Lines that moved in files of section 2.2.** `companion/src/routes.ts`
+   gets one line at `:186` (`f42402d85`), so `isCompanionNotice` is at
+   `:278-325`. `electron/diagnostics.mjs` gets one line at `:23`, so its
+   `uncaughtExceptionMonitor` line is `:243`.
+
+No owned commit of the range changes this file. The reader of the store
+and the backup found the changes of points 1 and 2 in commits of other
+owners (`0897f8978`, `2576853d6`). Points 3 to 6 come from `19f7c6d43`,
+`b9bc3f6b4`, `c639a6fa2`, `f42402d85` and `2576853d6`.
 
 ## 2. Files read completely
 
@@ -224,10 +296,10 @@ The UI uses the job route. The order of the code:
    body `{ password, clientState }` and a timeout of 10 s (`:166-169`). The
    password is in the body only, never in the URL or in browser storage.
 3. The auth gate of the server lets in an admin only. A session needs the
-   scope `admin` (`server/request-auth.ts:548-555`, `:718-721`). A loopback
+   scope `admin` (`server/request-auth.ts:552-559`, `:722-725`). A loopback
    caller with no session is the owner, with the scopes `admin` and `client`
-   (`:771`). When the desktop set a mutation token, a non-GET loopback
-   request needs it (`:654-677`, `:750-752`).
+   (`:775`). When the desktop set a mutation token, a non-GET loopback
+   request needs it (`:658-681`, `:754-756`) (lines at `54a74441f`).
 4. The route checks the caller again (`check`), reads the body (at most
    2 MiB + 8 KiB), and keeps only the 16 allowed client keys. Client state
    over 2 MiB gives 413 "Saved drafts exceed the 2 MB backup preference
@@ -301,8 +373,11 @@ Error paths and edge cases:
    export did not complete (`:311-314`).
 
 There is no timeout. The packaged desktop finds the worker as a real file
-beside the server bundle: `scripts/bundle-server.mjs:39` makes
-`dist-server/workspace-backup.worker.js`, and `electron-builder.yml:89-90`
+beside the server bundle: `scripts/bundle-server.mjs:52` makes
+`dist-server/workspace-backup.worker.js`. Since `19f7c6d43` it is one of
+the entry points of one esbuild build with code splitting, so it shares
+chunk files with `index.js` (`scripts/bundle-server.mjs:43-78`, `:95-110`)
+(changed in v0.1.190). `electron-builder.yml:89-90`
 copies `dist-server` outside `app.asar`. The packaged smoke test exports and
 downloads through HTTP and checks the first 16 bytes of the file
 (`scripts/smoke-packaged-server.mjs:275-294`).
@@ -312,7 +387,8 @@ downloads through HTTP and checks the first 16 bytes of the file
 1. `options.credentials` present: "Workspace backups do not transfer
    credentials." (`:318`).
 2. Read the top-level links that point outside the data folder
-   (`topLevelLinksOut`, `server/workspace-backup-policy.ts:146-156`), before
+   (`topLevelLinksOut`, `server/workspace-backup-policy.ts:154-164`, lines at
+   `54a74441f`), before
    the walk.
 3. Check the login storage (section 3.3). A refusal comes before the job
    folder exists, so it leaves nothing (`server/workspace-backup.ts:320`).
@@ -348,11 +424,11 @@ For each name of each folder, sorted (`server/workspace-backup.ts:345-434`):
 1. At the top only: skip a name of `EXCLUDED` (`:34-66`), a lease or lock
    with a suffix, a `perm-<id>.sock`, and `bursts.db-wal` / `-shm`
    (`:107-109`, `:347`).
-2. At any depth: skip a credential path (13 rules,
-   `server/workspace-backup-policy.ts:37-59`), `hook-tokens/` and
-   `sessions.json.open` (`:65-67`), the org library catalog and blobs
-   (`:61-63`), and `bots/<id>/data-tmp/` (`:71-73`). Skip team-private paths
-   on a Team Cloud (`server/workspace-backup.ts:350`).
+2. At any depth: skip a credential path (14 rules since v0.1.190,
+   `server/workspace-backup-policy.ts:43-67`), `hook-tokens/` and
+   `sessions.json.open` (`:73-75`), the org library catalog and blobs
+   (`:69-71`), and `bots/<id>/data-tmp/` (`:79-81`) (lines at `54a74441f`).
+   Skip team-private paths on a Team Cloud (`server/workspace-backup.ts:350`).
 3. Stop when a name differs only in case from a protected name, for example
    `Providers` or `Config.json`: "A workspace filename conflicts with a
    protected authentication or runtime path." (`:110-114`, `:352`). The
@@ -364,7 +440,8 @@ For each name of each folder, sorted (`server/workspace-backup.ts:345-434`):
 5. Skip `node_modules`, a Python virtual environment (a folder with
    `pyvenv.cfg`), `__pycache__`, and a Chromium profile below the top level
    (a folder with a file `Local State`). Count each one for a warning
-   (`server/workspace-backup.ts:356-361`, `server/workspace-backup-policy.ts:88-108`).
+   (`server/workspace-backup.ts:356-361`, `server/workspace-backup-policy.ts:96-116`
+   at `54a74441f`).
 6. A link under `team-files/` or `task-workspaces/` is skipped, never
    followed (`server/workspace-backup.ts:364-371`).
 7. Any other link (`:372-401`):
@@ -408,7 +485,8 @@ reads 11 environment fields (`HOME`, `USERPROFILE`, `CLAUDE_CONFIG_DIR`,
 from the process and from the `environment` of each engine instance in
 `config.json`, plus `config.configDir` of each `claudeAgent` instance. For
 each folder it finds every path under which the backup would carry it, also
-through followed links (`server/workspace-backup-policy.ts:127-136`). A
+through followed links (`server/workspace-backup-policy.ts:135-144` at
+`54a74441f`). A
 carried path stops the backup: "Provider authentication storage (<field>) is
 inside backed-up workspace files. Move that login storage into the excluded
 providers folder or outside this workspace before backing up or restoring."
@@ -431,7 +509,8 @@ Four fixes followed on the same day:
 **A gap that stays (from reading, not run).** A top-level link is judged
 against an empty list (`server/workspace-backup.ts:378`), and
 `carriedTwice` is true only when an earlier target is at or under the new
-one (`server/workspace-backup-policy.ts:139-141`). Take two top-level links
+one (`server/workspace-backup-policy.ts:147-149` at `54a74441f`). Take two
+top-level links
 `a → /x` and `b → /x/sub`. In name order, `a` comes first and is followed.
 Then `b` is not "at or above" `/x`, so it is followed too, and `/x/sub` is
 in the archive two times. With the names the other way round (`a → /x/sub`,
@@ -450,18 +529,18 @@ this case.
    (or restart the hosted server) to finish." (`:7-11`).
 2. Each HTTP request under `/api/`, except the event stream, health, long
    polls and three session routes, counts itself with `request()`
-   (`server/index.ts:12548-12550`). Webhooks count too (`:9365`). A turn
-   start calls `assertAvailable` (`:7448`).
+   (`server/index.ts:12528-12530`). Webhooks count too (`:9348`). A turn
+   start calls `assertAvailable` (`:7446`) (lines at `54a74441f`).
 3. `run(work, hooks, keepLocked)` (`server/workspace-backup-maintenance.ts:19-38`):
    1. A request in flight or work not idle: 409 "Wait for bot turns,
       approvals, sign-ins, and computer actions to finish before backing up
       or restoring." It refuses. It never waits.
    2. Shut the gate. `pause` stops routines, calendar calls, waits,
       check-backs, the team board, the watchdog and memory upkeep
-      (`server/index.ts:11897`).
+      (`server/index.ts:11876` at `54a74441f`).
    3. `flush` writes the in-memory logs and ledgers, closes each bot's Data
       engine, then closes the message search and the message database "for
-      a consistent snapshot" (`:11899-11904`).
+      a consistent snapshot" (`:11878-11883` at `54a74441f`).
    4. Not idle again: 409 "The workspace is still finishing background
       work. Try again shortly."
    5. Run the work.
@@ -469,7 +548,7 @@ this case.
       (`keepLocked`). Then the gate stays shut until the process ends.
 4. `idle` is false while other work runs: a turn, a routine
    run, a sign-in, a provider reload, a Local VM job, a team computer in
-   use, and others (`server/index.ts:11889-11896`).
+   use, and others (`server/index.ts:11868-11875` at `54a74441f`).
 
 The gate has no timeout and no queue. Its state is in memory only.
 
@@ -480,7 +559,11 @@ The gate has no timeout and no queue. Its state is in memory only.
 
 1. Refuse a database file that is a link.
 2. Open it read-only with a busy timeout of 5,000 ms (`:42`). Without it, a
-   second connection makes the backup fail at once.
+   second connection makes the backup fail at once. Since `b9bc3f6b4` the
+   server's own connections to the three databases also set
+   `busy_timeout = 5000` (`server/message-db.ts:51`,
+   `server/runtime/store.ts:236`, `server/burst/store.ts:80`) (changed in
+   v0.1.190).
 3. Start an empty 25 ms timer during the copy: "Node 26's native backup
    completion can wait on unrelated event-loop activity after an async
    scrypt" (`:43-44`).
@@ -557,7 +640,7 @@ gives 409 with the bot's name.
    `omb-pending-workspace-restore = <id>` to `localStorage` (`:208-210`).
 3. `POST /restore { id, confirmation: "REPLACE" }`. No password: the server
    holds the checked staging. Any other text: 400 (`server/workspace-backup-http.ts:269`).
-4. `server/index.ts:12542-12544` refuses with 409 when a team computer is
+4. `server/index.ts:12522-12524` (at `54a74441f`) refuses with 409 when a team computer is
    assigned. The route takes the operation flag and the gate with
    `keepLocked` (`server/workspace-backup-http.ts:271-274`).
 5. `commitPendingWorkspaceRestore` (`server/workspace-backup.ts:667-677`):
@@ -571,18 +654,18 @@ gives 409 with the bot's name.
    5. Write `.backups/pending-restore.json = { id }`.
 6. The gate stays shut. Every change now gets 503. On a Cloud home the
    server restarts itself after the answer closes, with exit code 75
-   (`server/index.ts:11908`, `server/restart.ts:1-2`). Anywhere else the
-   person must restart the app.
+   (`server/index.ts:11887` at `54a74441f`, `server/restart.ts:1-2`).
+   Anywhere else the person must restart the app.
 7. The UI shows a restart notice. In the desktop app the button "Restart and
    restore" calls `window.ogb.relaunch()` → IPC `desktop:relaunch` →
    `app.relaunch()` and `app.quit()` after 250 ms
-   (`src/components/WorkspaceBackupRecovery.tsx:40-49`, `electron/main.mjs:2340-2344`,
-   `:2405-2414`). On quit the desktop stops the server child and waits up to
-   9.5 s (`:293`, `:342-358`).
+   (`src/components/WorkspaceBackupRecovery.tsx:40-49`, `electron/main.mjs:2333-2337`,
+   `:2398-2407`). On quit the desktop stops the server child and waits up to
+   9.5 s (`:294`, `:343-359`) (lines of `main.mjs` at `54a74441f`).
 
 ### 3.8 The swap at the next start
 
-`server/index.ts:662-669`, after the data folder lease and before config,
+`server/index.ts:663-670` (at `54a74441f`), after the data folder lease and before config,
 store, sessions and the doctor: when `.backups` exists, call
 `applyPendingWorkspaceRestore` (`server/workspace-backup.ts:922-982`):
 
@@ -607,7 +690,11 @@ store, sessions and the doctor: when `.backups` exists, call
       (`server/workspace-backup-paths.ts:27-117`).
    3. `config.json` = the destination's connection sections + the 9
       portable keys of the backup. The destination keeps its own
-      `features.sharedComputers` (`server/workspace-backup-policy.ts:21-35`).
+      `features.sharedComputers`. Since `0897f8978` the backup also gives
+      `threadTitles.followUp`, and the destination keeps its own
+      `threadTitles.model` (`server/workspace-backup-policy.ts:24-41`, lines
+      at `54a74441f`; test `server/workspace-backup-policy.test.ts:36-45`)
+      (changed in v0.1.190).
    4. Keep the destination's browser profiles of the Local VM homes
       (`server/workspace-backup.ts:769-783`).
    5. Turn off each routine, webhook, app trigger and calendar call. Fail
@@ -652,10 +739,10 @@ for recovery." (`:696-721`).
 | Safety data present, journal missing | Moved files, no journal | Throws at each start (`server/workspace-backup.test.ts:1000-1021`) |
 
 The last two rows throw out of the top level of `server/index.ts`
-(`:663-669` has no `try`). A grep of `server`, `scripts` and `electron`
-(tests left out) finds no `uncaughtException` handler in the server. The
-only one is the crash record of the Electron main process
-(`electron/diagnostics.mjs:242`). Both rows need a change from outside: the
+(`:664-670` at `54a74441f` has no `try`). A grep of `server`, `scripts` and
+`electron` (tests left out) finds no `uncaughtException` handler in the
+server. The only one is the crash record of the Electron main process
+(`electron/diagnostics.mjs:243` at `54a74441f`). Both rows need a change from outside: the
 journal is written before the first rename (`server/workspace-backup.ts:969`)
 and never deleted, and a conflict needs a file that something made during
 the swap. So the server does not start until a person
@@ -664,7 +751,7 @@ them.
 
 ### 3.9 After the restart
 
-1. `server/index.ts:668` keeps the last receipt, so `GET /status` gives
+1. `server/index.ts:669` (at `54a74441f`) keeps the last receipt, so `GET /status` gives
    `lastRestoreId` and `safetyCopyPath` after later starts too.
 2. In the browser that started the restore, `WorkspaceBackupRecovery` wraps
    the whole app (`src/App.tsx:608`). It sees the marker and calls
@@ -694,7 +781,8 @@ export" is still added (`server/workspace-backup.ts:341-343`).
 
 After a move to a Cloud, the local copy is frozen. It refuses all changes
 except a list, which includes `/api/workspace-backup/` (`server/move-freeze.ts:35`).
-The backup routes run before the freeze check anyway (`server/index.ts:12545`).
+The backup routes run before the freeze check anyway (`server/index.ts:12525`
+at `54a74441f`).
 `forget()` deletes the data folder except a list of device files, and
 `.backups` is not in that list (`server/move-freeze.ts:39-41`, `:130-134`).
 So it deletes the safety copies too. The Cloud move is out of scope here.
@@ -711,7 +799,7 @@ So it deletes the safety copies too. The Cloud move is out of scope here.
   (`bots/<id>/data.duckdb`) are not in a workspace backup
   (`data-and-backups.mdx:103-104`). Since v0.1.176 ("full backups include
   the Data tables", `docs/research/changelog.md` row v0.1.176) the code
-  carries them (`server/workspace-backup-policy.ts:69-70`).
+  carries them (`server/workspace-backup-policy.ts:77-78` at `54a74441f`).
 - The site gives one data folder for each kind of install: `~/.openmausbot`
   for the desktop and npm, `/data/.openmausbot` in Docker,
   `/opt/openmausbot/data/.openmausbot` for the installer (`:9-11`).
@@ -722,16 +810,16 @@ So it deletes the safety copies too. The Cloud move is out of scope here.
 
 `server/config-backup.ts` (195 lines) is a separate small feature. It is not
 part of the workspace backup, and the backup leaves its files out
-(`server/workspace-backup-policy.ts:53-55`).
+(`server/workspace-backup-policy.ts:61-63` at `54a74441f`).
 
 1. Each `saveConfig` reads `config.json` first. A file that cannot be read,
    or that is not a JSON object, refuses the save with 503. An invalid file
    is first copied aside as `config.json.unreadable-<12 hex>` (at most 5)
-   (`server/config.ts:884-885`, `server/config-backup.ts:43-79`,
+   (`server/config.ts:847-848` at `54a74441f`, `server/config-backup.ts:43-79`,
    `server/unreadable-aside.ts:11-22`).
 2. Before each write, the old text goes to `config.json.bak.<YYYYMMDD-HHMMSS>[-n]`
    (UTC, mode 0600, atomic). A copy that cannot be written refuses the save
-   with 503 (`server/config.ts:989`, `server/config-backup.ts:88-111`).
+   with 503 (`server/config.ts:953` at `54a74441f`, `server/config-backup.ts:88-111`).
 3. Only the 10 newest copies stay, ordered by name, never by file time. The
    copy just written is never removed, also after a clock correction
    (`:141-152`, `server/config-backup-clock.test.ts:18-54`).
@@ -853,9 +941,11 @@ groups, with the reason that the code gives:
 - **The format marker:** `data-format.json` ("would stop an older server").
 - **The backups themselves:** `.backups`.
 
-The 13 credential rules at any depth (`server/workspace-backup-policy.ts:37-59`):
+The 14 credential rules at any depth (`server/workspace-backup-policy.ts:43-67`
+at `54a74441f`; 13 at `238f2c67e`):
 the secret folder `.openmausbot-secrets`, `command-allowlist.json`,
-`mcp-oauth.json`, `remote-teammates.json`, `logins.json.enc`,
+`mcp-oauth.json`, `boat-sign-in.json` (new in `2576853d6`, `:47-48`,
+changed in v0.1.190), `remote-teammates.json`, `logins.json.enc`,
 `member-secrets.json.enc`, `logins-key`, `webhook-key`,
 `connected-apps-installation.json`, `team-policy.json`, `people-connections/`,
 `github/`, the dated and unreadable copies of `config.json`, `providers/`,
@@ -867,9 +957,11 @@ This is a list of names that the reference grew one release at a time. The
 git history shows separate commits for token files (2026-09-21), the
 command allowlist (2026-09-24), the HighLevel sign-in (2026-10-16), the
 dated config copies (2026-11-15), the Bot API keys of remote teammates
-(2026-11-23) and the GitHub sign-in (2026-11-24). A credential file that is
-not on the list goes into the backup. The settings file is the opposite: an
-allowlist of 9 keys (`:7-10`).
+(2026-11-23), the GitHub sign-in (2026-11-24) and the Boat sign-in
+(2026-12-01, `2576853d6`). A credential file that is not on the list goes
+into the backup. The settings file is the opposite: an allowlist of 9 keys
+(`:7-10`), plus the sub-key `threadTitles.followUp` since `0897f8978`
+(`:17`).
 
 ## 5. The UI
 
@@ -952,7 +1044,7 @@ row (`:29-36`).
 **Download.** A plain browser link. In the desktop app the
 `will-download` handler saves the file into the Downloads folder with a name
 that does not collide, and shows it in the folder. There is no save dialog
-(`electron/main.mjs:2816-2820`, `electron/save-file.mjs:230-238`).
+(`electron/main.mjs:2809-2813` at `54a74441f`, `electron/save-file.mjs:230-238`).
 
 **What the UI does not show.** The `leftBehind` list of a cross-system
 restore is in the receipt (`shared/workspace-backup.ts:21-26`) but no UI file
@@ -1041,7 +1133,7 @@ table names where each part of the reference would go in our structure.
 |---|---|---|---|
 | `server/workspace-backup.ts:317-472`, `server/workspace-backup-policy.ts` | The walk, the exclusions, the manifest, the archive | `bot-core`, a new module `backup/` (`backup/export.rs`, `backup/policy.rs`, `backup/manifest.rs`) | Logic stays in the library (D10). Later in `bot-store` when D8 splits it |
 | `server/workspace-backup.ts:520-650` | Decrypt, list, extract, check | `bot-core`, `backup/stage.rs` | |
-| `server/workspace-backup.ts:667-982`, `server/index.ts:662-669` | Commit, and the swap at the next start | `bot-core`, `backup/restore.rs`, called from the open of `DataDir` (step 6, `data_dir.rs`) before any store opens (step 8) | The order of the reference: after the lease (P546), before the format marker stamp (P74) and before the stores |
+| `server/workspace-backup.ts:667-982`, `server/index.ts:663-670` (at `54a74441f`) | Commit, and the swap at the next start | `bot-core`, `backup/restore.rs`, called from the open of `DataDir` (step 6, `data_dir.rs`) before any store opens (step 8) | The order of the reference: after the lease (P546), before the format marker stamp (P74) and before the stores |
 | `server/workspace-backup-databases.ts:38-52` | The SQLite snapshot | `bot-core`, the store module of step 8 (`store.rs`), with the online backup API of SQLite | The `backup` feature of `rusqlite` is the candidate. Check it before the step |
 | `server/workspace-backup.worker.ts`, `server/workspace-backup.ts:288-315` | The worker thread | `bot-core`: a blocking task (`tokio::task::spawn_blocking`) or a plain thread | Rust has no event loop to protect in the same way. The UI thread and the async runtime must not run the copy and the hashes |
 | `server/workspace-backup-maintenance.ts` | The gate | `bot-core`, the runtime (step 13) or the store, as a lock that a turn start and each write take | Our turns run in the runtime of `bot-core`. The gate there can refuse a new turn with a typed refusal (`AGENTS.md`) |
@@ -1049,13 +1141,13 @@ table names where each part of the reference would go in our structure.
 | `server/workspace-backup-paths.ts` | The path rewrite | `bot-core`, `backup/paths.rs` | Needed only when stored data holds absolute paths. Our store can keep paths relative to `DataDir` (see section 8) |
 | `server/workspace-backup-team-private.ts` | The privacy filter of a Team Cloud | None | We have no Team Cloud (D10) |
 | `src/components/WorkspaceBackupSettings.tsx`, `WorkspaceBackupRecovery.tsx`, `src/lib/workspace-backup-client.ts` | Settings rows, dialogs, the recovery gate, the client keys | `bot-desktop/ui/src/features/settings/` (a backup section) | Our window keeps its preferences in the store or the settings file, not only in `localStorage`. The client-key allowlist can then go away |
-| `electron/main.mjs:2340-2344`, `:2405-2414` | Relaunch after a commit | `bot-desktop`: `tauri::AppHandle::restart` | |
+| `electron/main.mjs:2333-2337`, `:2398-2407` (at `54a74441f`) | Relaunch after a commit | `bot-desktop`: `tauri::AppHandle::restart` | |
 | `server/config-backup.ts`, `server/config-cli.ts` | Dated copies of the settings file | `bot-core`, `settings.rs` (step 6) | Already covered by P22, P76 and P77. Section 8 adds two facts |
 
 Where we differ by design:
 
 - **Secrets.** If P19 is accepted, the API key is in the keychain and never
-  in the data folder. Then most of the 13 credential rules have nothing to
+  in the data folder. Then most of the 14 credential rules have nothing to
   match, and a backup that copies the data folder cannot carry a key.
 - **One process.** The desktop runs the core in its own process (D10). A
   restore at the next start then means a restart of the whole app, which
@@ -1151,7 +1243,8 @@ Each point has a reason. The proposals are P870 to P883, and their full text is 
     = DELETE` on the copy (`server/workspace-backup-databases.ts:38-52`).
     New fact for P78 and point 6 of [`store-and-data-format.md`](store-and-data-format.md)
     8 (the busy timeout): the backup is a second connection, and it needs
-    the busy timeout.
+    the busy timeout. Since v0.1.190 the reference sets the busy timeout on
+    each connection of its own too (section 3.5).
 13. **A limit on each wait of the UI (P882).** Reason: the export poll
     retries each 3 s forever on a 5xx, and the recovery gate has no timeout
     (`src/components/WorkspaceBackupSettings.tsx:129-133`,
@@ -1174,14 +1267,14 @@ New facts for existing proposals:
   its write, and the name check is not exclusive.
 - **P74, P23:** the backup must not carry the format marker, as the
   reference does, but the manifest must carry its number (point 11).
-- **P546:** the swap runs after the lease is held (`server/index.ts:659`,
-  `:665-666`). Our restore must also run under the lease.
+- **P546:** the swap runs after the lease is held (`server/index.ts:660`,
+  `:666-667` at `54a74441f`). Our restore must also run under the lease.
 
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
 | Problem | What the reference does here | Our answer |
 |---|---|---|
-| A secret or an access right in the wrong place | A denylist of credential names that grew in many commits. Clear-text staging and safety copies stay. The admin scope, not the owner, can export and replace a workspace on a team server (`server/request-auth.ts:548-555`). The team-private filter fails open. The password stays in two threads. Good: the password is never in a URL or a log, the settings file is an allowlist, webhook secrets are stripped, login storage stops the export | P871, P878, P879, P883, P19, P20 |
+| A secret or an access right in the wrong place | A denylist of credential names that grew in many commits. Clear-text staging and safety copies stay. The admin scope, not the owner, can export and replace a workspace on a team server (`server/request-auth.ts:552-559` at `54a74441f`). The team-private filter fails open. The password stays in two threads. Good: the password is never in a URL or a log, the settings file is an allowlist, webhook secrets are stripped, login storage stops the export | P871, P878, P879, P883, P19, P20 |
 | State lost at a restart or a crash | The swap has a journal and a rollback, and a commit only writes a marker. But the archive has no temporary name, the swap has no folder `fsync`, two states stop the start at each try, the job records are in memory only, and a crash after all renames undoes a finished restore | P872, P874 |
 | A file written over after a failed read | Not found. Each rewrite reads with a throw first and works on a copy. The settings save refuses a file that it could not read, and keeps it aside | Follows the reference (P76) |
 | One slow or stuck part blocks all the others | The export is in a worker. The restore hashes and copies on the server thread, three times. The gate refuses all changes with no timeout. A stuck Data query stops all backups until a restart | P875, P876 |
@@ -1211,7 +1304,7 @@ New facts for existing proposals:
   read only at `server/config.ts:543-547`.
 - Whether the server's own connections to `runtime.db` and `bursts.db` are
   closed before the snapshot. The flush closes only the message database
-  (`server/index.ts:11902-11903`).
+  (`server/index.ts:11881-11882` at `54a74441f`).
 - The file mode that Chromium gives a downloaded archive, and
   `collisionFreeDownloadPath`.
 - Which HTTP request timeout of Node applies to a long upload. The server

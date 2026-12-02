@@ -1,8 +1,10 @@
 # Plan: The event bus, the fold and the streamed reply
 
 The proposals from the research file
-[`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md).
-The steps, the pull requests and the order are in
+[`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md)
+(batch 2, reference commit 3aec210; updated on 2026-12-02 with the commits
+from `fa1a92378` to `54a74441f`, the tag v0.1.190, and the commits from
+3aec210 to `fa1a92378` are not read). The steps, the pull requests and the order are in
 [`README.md`](README.md). The author decides each proposal. Then it
 becomes a decision, a pull request or a choice, and its text leaves this
 file.
@@ -61,3 +63,47 @@ step when that step is split into pull requests.
 |---|---|---|---|
 | P37 | 8 | The terminal mark and the idle thread in one transaction, then one drain | `event-bus-fold.md` 8.2 |
 | P39 | 8 | An event identifier and a time on each stored event (D20 open risk) | `event-bus-fold.md` 7.3 |
+
+## The update to `54a74441f` (v0.1.190)
+
+The source is the section "Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md).
+It covers the commits from `fa1a92378` to `54a74441f`. Each line of the
+reference here is at `54a74441f`. The update gives no new proposal. The
+WebSocket feed of the reference is for a browser over HTTP, and D10 has no
+such path now. Each change of the range is a new fact below.
+
+## New facts at `54a74441f` for proposals that exist
+
+- **P28:** the reference now sends a replay through the same `send` as a
+  live frame, with the 4 MiB limit, and it stops at the first send that
+  fails (`server/index.ts:14417-14423`, `server/routes/event-feed.ts:25`,
+  `:48`). Before v0.1.190 the replay had no size check. The reference still
+  has the three recovery paths (replay, close, reload). P28 stays: one
+  reload in place of a replay.
+- **P29:** frames with no id grow in number in the reference: `ping`,
+  presence (`server/host/team-presence-host.ts:67-70`) and, in v0.1.190,
+  `live.codex.progress` (`server/sse-fanout.ts:43-49`). Each has its own
+  rule for who gets it. `seq` is still added outside the frame type
+  (`numberedJson`, `server/index.ts:4670`). The socket envelope type allows
+  `ping` (`shared/wire.ts:8-12`), but the server writes the envelope text by
+  hand (`server/routes/event-feed.ts:52`). This is a reason for P29: one
+  `serde` enum, with a field that says "live only, no replay".
+- **A note for PR 7.4 (step 7), not a proposal:** the reference now has one writer interface for each
+  transport, `EventWriter { send(kind, json, id?): boolean; close() }`
+  (`server/routes/event-feed.ts:7-10`), and one function that decides what
+  each stream gets, for live and replayed frames (`streamJson`,
+  `server/index.ts:4693-4707`). Our bus-to-window code in
+  `bot-desktop/src/events.rs` can follow this: one trait that the Tauri
+  emitter implements, and that a browser transport can implement later.
+- **Section 8, point 12 of the research ("do not copy"):** the shared
+  heartbeat timer of the reference loses each error of a tick in an empty
+  `catch {}` (`server/sse-fanout.ts:66-68`).
+- **A note for a later browser path:** a revoked session closes its SSE
+  streams and its sockets at once (`server/index.ts:4617-4627`). An expired
+  session closes a socket at its next send (`server/routes/event-feed.ts:48`),
+  but an SSE stream only at the next prune of the sessions, up to one
+  heartbeat of 15 s (`server/sse-fanout.ts:110`, `server/sessions.ts:706-708`).
+  If a browser path comes later, one check of the session before each
+  frame, for each transport, closes this gap. No release problem names it,
+  so it is a judgment call for that later step.

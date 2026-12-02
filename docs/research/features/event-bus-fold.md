@@ -7,8 +7,13 @@ Rows of `reference-features.md`: `README.md` ("the event bus and the event strea
 "streaming replies") and `chat-ui.md` ("streaming replies"). Parts 1, 2, 6
 and 22 of [`../README.md`](../README.md).
 
-We read the reference project on 2026-11-23, at commit 3aec210. All paths
-are in the reference project, unless a line says "ours". Nobody opened the
+We read the reference project on 2026-11-23, at commit 3aec210. The
+section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
+`fa1a92378` to `54a74441f` (the tag v0.1.190), with lines at `54a74441f`. A
+line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
+"(lines at `54a74441f`)" or "(at `54a74441f`)" was
+corrected by that update. All paths are in the reference project, unless a
+line says "ours". Nobody opened the
 `enterprise/` directory. Six subagents read the files, one subagent for each
 group in section 2. The main session then read the key lines again. The word
 "checked" marks a fact that the main session read again in the code.
@@ -82,6 +87,93 @@ Special terms. Each term has this meaning in all of this file:
 - **Live row**: a temporary chat row in the window, with the id
   `live:<key>`. It shows the words of a reply that the store does not have
   yet.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read before at 3aec210. The commits from 3aec210 to
+`fa1a92378` are not read yet for this file. They belong to the catch-up
+batch. This section reads the net diff from `fa1a92378` to `54a74441f`, the
+tag v0.1.190 (2026-12-01). The clone has no tag v0.1.188 or v0.1.189, so
+each commit of the range is in v0.1.190. Lines are at `54a74441f`. The
+sections 3.11 to 3.13, 4.2, 4.5, 6, 7 and 8 have the changes in place.
+
+**WebSocket** (a "WS" connection): one long connection that carries
+messages both ways. Here the browser only receives on it.
+
+1. **A direct browser gets its frames over a WebSocket** (`087b3a950`, with
+   the fixes of the range). The path is still `/api/events`
+   (`server/routes/event-feed.ts:13`). The server refuses a socket with 403
+   unless the session signed in with a cookie, the request has an `Origin`
+   of the same origin, and the session is live (`:31-33`). The socket only
+   receives (`:14`, `:61`). It checks the expiry of the session at each
+   send (`:48`). Commands stay on HTTP.
+2. **One interface for both transports.** SSE and the socket write through
+   `EventWriter { send(kind, json, id?): boolean; close() }`
+   (`event-feed.ts:7-10`). The replay buffer keeps JSON, not SSE text
+   (`server/host/sse-replay.ts:3-13`). One function, `streamJson`, decides
+   what each stream gets, for a live frame and for a replay
+   (`server/index.ts:4693-4707`). It replaces `memberFrame` and
+   `teamConfigFrame`.
+3. **A replay now has the same checks as a live frame**
+   (`index.ts:14417-14423`). The send of each replayed frame checks the
+   4 MiB limit and stops at a closed stream (`event-feed.ts:25`, `:48`).
+   Before, the server wrote the replay with a plain `res.write`. This
+   answers a part of "One slow or stuck part blocks all the others": a
+   window that cannot keep up is cut, not filled with no limit.
+4. **SSE stays the fallback.** The client tries the socket first and uses
+   SSE for good after one miss, or after three misses in a row when a
+   socket worked before (`src/lib/live-events.ts:239-251`). The desktop
+   window, a page over the phone relay and a page on a loopback host
+   never try a socket (`src/lib/websocket-events.ts:6-9`). So the desktop
+   window of the reference still uses SSE.
+5. **The feature was added, removed and added again inside the range.**
+   `087b3a950` (2026-11-27) added the socket with a fallback. `0b5948099`
+   (the same day) made it the only transport and showed the pairing page to
+   a loopback page. The merge `7a6d13c2b` (2026-11-30) brought the fallback
+   back with a new rule, and `ac8d1760c` (2026-12-01) left out loopback
+   pages. This is the problem "A feature added, then removed or reversed".
+   The switch `?liveTransport=sse` came and went in the same way
+   (`live-events.test.ts:712`).
+6. **The document and the code do not agree.**
+   `docs/verification/websocket-browser.md:9-12` and the comment at
+   `live-events.ts:236-238` say that an unpaired page on this computer
+   misses its first socket. Since `ac8d1760c` a page on a loopback host
+   never tries one (`websocket-events.ts:4`, `:8`). No test covers it.
+7. **One heartbeat timer for each interval** (`af71d3169`). All streams
+   share it (`server/sse-fanout.ts:59-86`). The default is still 15 s
+   (`index.ts:4650-4654`). A tick that throws is lost in an empty
+   `catch {}` (`sse-fanout.ts:66-68`). A revoked session closes each of its
+   streams at once, SSE and socket (`closeSessionStreams`,
+   `server/index.ts:4617-4627`, called from `sessions.onSessionRevoked`). An
+   expired session is dropped, and its streams closed, at the next prune of
+   the sessions (`server/sessions.ts:314-336`, `forget` at `:349-353`). The
+   heartbeat runs a prune at each tick through `isLive` (`sse-fanout.ts:110`,
+   `server/sessions.ts:706-708`). The socket also checks the expiry at each
+   send (`event-feed.ts:48`). So an SSE stream whose session expired can get
+   frames until the next prune, up to one tick of 15 s, and a socket cannot.
+   A test allows 15 s for both after a revocation
+   (`server/hosted-access.test.ts:215-223`).
+8. **Another frame with no id** (`426649097`). `live.codex.progress` goes
+   only to a local app window, with no id and no place in the replay
+   buffer (`sse-fanout.ts:43-49`, `server/index.ts:12301`). The Live call
+   feature owns it. It is one more frame outside the sequence, like `ping`
+   and presence (section 8, point 10).
+
+**Commits of the range that this file owns.** The reader of the live
+updates read them completely.
+
+| Commit | What it changes | Effect on this file |
+|---|---|---|
+| `087b3a950` | The WebSocket feed, `EventWriter`, `streamJson`, the replay through `send` | Points 1 to 4. Sections 3.1, 3.11, 3.12, 3.13, 4.2, 4.5, 6, 7.2, 7.3 |
+| `ac8d1760c` | A page on a loopback host keeps SSE | Points 4 and 6, section 3.13 |
+| `1b2125007` | A test of the shared heartbeat for sockets and streams (`server/routes/event-feed.test.ts:52-108`) | Section 6 |
+| `cd06102e6` | A test steps the fake clock to each new connection (`src/lib/live-events.test.ts:671`). This is one more fix of "Tests that fail by chance" | Section 6 |
+
+Commits of other owners that change this file: `0b5948099` (point 5, with
+no net change), `af71d3169` (point 7), `426649097` (point 8).
+`133797902` adds a speed of voice playback and changes no line of this
+file. `RoomTextMessage.tsx:87` (section 5.1) was `:88` at `fa1a92378`
+already.
 
 ## 2. Files read completely
 
@@ -181,6 +273,10 @@ driver adapters ──onEvent──▶ EventBus ──subscribe──▶ about 2
 SSE /api/events ──▶ live-events.ts ──┬─▶ live-reply.ts, turn-status.ts (outside React state)
                                      └─▶ app-store frame queue ──▶ reducer (store.tsx)
 ```
+
+Since v0.1.190, `/api/events` also takes a WebSocket from a direct browser,
+and SSE stays the fallback. The desktop window keeps SSE (3.12, 3.13)
+(changed in v0.1.190).
 
 - The server makes the bus one time: `new EventBus(undefined, gate)`. The
   gate is `quickFallback.take(event) || savedSteps.dispatch.take(event)`
@@ -445,50 +541,101 @@ check ignores three kinds of events:
    changes the copy in memory. Then it emits the change (checked:
    `store.ts:1131-1149`, `message-db.ts:460-465`). `patchMessage` is one
    `UPDATE`, then the emit.
-3. `broadcast(payload)` does these steps (checked: `index.ts:4672-4691`):
-   1. It sets `seq = ++lastSeq`. The frame is
-      `id: <STREAM_ID>:<seq>\ndata: {...payload, seq}\n\n`. `STREAM_ID` has
-      8 characters. The server makes a new one at each start, because `seq`
-      starts again at 1.
-   2. It makes a member version of the frame when the two versions are
+3. `broadcast(payload)` does these steps (checked at 3aec210:
+   `index.ts:4672-4691`). At `54a74441f` it is `index.ts:4673-4691`, and the
+   steps are these (changed in v0.1.190):
+   1. It sets `seq = ++lastSeq`. It makes the JSON text
+      `{...payload, seq}` (`numberedJson`, `:4670`), not SSE text. The id
+      `<STREAM_ID>:<seq>` is made one time (`:4687`). `STREAM_ID` has 8
+      characters (`:4649`). The server makes a new one at each start,
+      because `seq` starts again at 1.
+   2. It makes a member version of the JSON when the two versions are
       different.
-   3. It puts both versions in the replay buffer.
-   4. For each open stream, it skips the frame if the stream does not want
-      it or must not see it. Else it writes the frame with `deliverSseFrame`.
+   3. It puts both versions in the replay buffer, as JSON
+      (`server/host/sse-replay.ts:3-13`).
+   4. For each open stream, `streamJson` (`:4693-4707`) gives the text that
+      this stream may get, or nothing. One function now decides this for a
+      live frame and for a replayed frame. Then the server calls
+      `client.send(kind, text, id)` (`:4690`). The stream is SSE or a
+      WebSocket (3.12).
 
 ### 3.12 The SSE stream (`index.ts:14493-14551`, `sse-fanout.ts`)
+
+At `54a74441f` the handler is `index.ts:14402-14425`, and
+`server/routes/event-feed.ts` (65 lines) serves SSE and a WebSocket on the
+same path. The steps below are at `54a74441f` (changed in v0.1.190).
 
 1. The request is
    `GET /api/events?since=<cursor>&screens=off&window=1&frames=thread`.
 2. A heartbeat starts. Every 15 s the server writes
-   `: keepalive\n\ndata: {"kind":"ping"}\n\n` (`sse-fanout.ts:46`). The
-   interval is `SSE_HEARTBEAT_MS`, from the environment, or 15,000
-   (`index.ts:4652-4656`).
+   `: keepalive\n\ndata: {"kind":"ping"}\n\n` (`sse-fanout.ts:96`). The
+   interval is `SSE_HEARTBEAT_MS`, from `OMB_SSE_HEARTBEAT_MS`, or 15,000
+   (`index.ts:4650-4654`). Since `af71d3169`, all streams with the same
+   interval share one timer (`subscribeHeartbeat`, `sse-fanout.ts:59-86`).
+   So the first ping of a new stream comes 0 to 15 s after it opens. A
+   tick that throws is lost in an empty `catch {}` (`:66-68`), and the
+   other ticks still run. At each tick, a stream whose session is no
+   longer live is closed (`:110`).
 3. The cursor is the `Last-Event-ID` header. If there is no header, the
-   cursor is the `since` parameter (checked: `index.ts:14515-14518`). A
-   cursor of a different `STREAM_ID` becomes null.
-4. `resumed` is true only when all three conditions are true (checked:
-   `:14520-14525`):
+   cursor is the `since` parameter (`index.ts:14412`). A cursor of a
+   different `STREAM_ID` becomes null.
+4. `resumed` is true only when all three conditions are true
+   (`:14413-14415`):
    - The buffer still has each frame after the cursor.
    - The stream did not lose a whole bot frame.
    - For a team member, no audience change occurred after the cursor.
 
-   The code comment says: "A cursor that fell off the buffer gets no
-   partial replay: it would leave a permanent hole."
-5. The server writes `{kind:"hello", cursor, resumed}` with no `id:` line
-   (`:14526-14532`). With `resumed: true`, it then writes each buffered frame
-   after the cursor. With `resumed: false`, the window must load all data
-   again. There is no separate "reset" frame.
+   The code comment at 3aec210 said: "A cursor that fell off the buffer gets
+   no partial replay: it would leave a permanent hole."
+5. The server sends `{kind:"hello", cursor, resumed}` with no id. If that
+   send fails, the handler stops (`:14416`). With `resumed: true`, it then
+   sends each buffered frame after the cursor. With `resumed: false`, the
+   window must load all data again. There is no separate "reset" frame.
 6. The replay buffer keeps 500 frames or fewer, and 8,000,000 characters or
-   fewer (checked: `sse-replay.ts:15-17`, `:53-56`). `screen` and `power`
-   frames keep their number but not their content.
-7. A slow window (checked: `sse-fanout.ts:12-36`):
-   - When more than 4 MiB is not sent yet, the server closes the stream. The
-     window connects again and gets the replay.
+   fewer (`sse-replay.ts:15-17`). It keeps JSON text, and it counts the
+   characters of the JSON (`:20-24`). `screen` and `power` frames keep their
+   number but not their content (`:29`).
+7. A slow window (`sse-fanout.ts:14-38`):
+   - When more than 4 MiB is not sent yet (`:15`), the server closes the
+     stream. The window connects again and gets the replay.
    - When a `write` returns false, the server drops `screen` frames until the
      `drain` event. It always writes the other frames.
-8. The server writes replayed frames with a plain `res.write`, with no size
-   check (`index.ts:14543`).
+8. A replayed frame goes through the same `client.send` as a live frame
+   (`index.ts:14417-14423`). So it gets the 4 MiB check, and the replay
+   stops at the first send that fails. At 3aec210 the server wrote replayed
+   frames with a plain `res.write`, with no size check (`index.ts:14543` at
+   3aec210). The stream joins the list of live streams only after the
+   replay (`:14424`).
+
+**The WebSocket path** (`087b3a950`, `server/routes/event-feed.ts`):
+
+1. One function `createEventFeed` serves both transports through one
+   interface, `EventWriter { send(kind, json, id?): boolean; close() }`
+   (`event-feed.ts:7-12`). A request with no pending upgrade gets SSE
+   (`:18-29`).
+2. The server refuses a socket with 403 unless all of these are true
+   (`:31-33`):
+   - the caller has a session that signed in with a cookie;
+   - the request has an `Origin` header, and it is the same origin;
+   - the session is live.
+
+   The explicit check of the header is needed: `isSameOrigin` is true when
+   a request has no `Origin` (`server/request-auth.ts:234-239`).
+3. The socket only receives. A message from the browser closes it
+   (`:61`). The largest message that it takes is 128 bytes, with no
+   compression (`:14`). Commands stay on HTTP.
+4. Each send checks the socket (`:47-54`). It closes the socket when the
+   socket is not open, when more than 4 MiB waits, or when the session has
+   expired. A `screen` frame is dropped while any byte waits.
+5. The text of a message is `{"id":"<STREAM_ID>:<seq>","frame":{...}}`, or
+   `{"frame":{...}}` for a frame with no id (`:52`). The type is
+   `EventFeedMessage` (`shared/wire.ts:8-12`).
+6. The ping of a socket uses the shared heartbeat. A session that is no
+   longer live closes the socket at the next tick (`:55-58`).
+7. A test cuts a socket that stalls and keeps a healthy SSE stream going
+   (`server/routes/event-feed.test.ts:11`). A revoked session ends the SSE
+   stream and the socket in less than 15 s
+   (`server/hosted-access.test.ts:215-223`).
 
 Each runtime frame uses one place in the buffer of 500. This includes the
 delta frames. A long reply at one frame each 50 ms fills the buffer in about
@@ -497,6 +644,44 @@ gets `resumed: false` and a full reload. This is a calculation from the
 numbers above. We did not measure it.
 
 ### 3.13 The window gets frames (`src/lib/live-events.ts`)
+
+**The choice of transport** (lines at `54a74441f`, changed in v0.1.190):
+
+1. A direct browser tries a WebSocket first. These clients never try it
+   (`src/lib/websocket-events.ts:6-9`):
+   - the desktop window (`window.ogb.platform` exists);
+   - a page that goes through the encrypted phone relay (`relayLink()`);
+   - a page on `localhost`, `127.0.0.1` or `[::1]` (`:4`, `:8`, from
+     `ac8d1760c`). The server signs in such a page as `loopback`, so its
+     socket would always get 403.
+2. `websocketEvents` makes the URL `ws:` or `wss:` on the origin of the
+   page (`:12-14`). It drops a message that is not text or JSON, or that
+   has no `frame` with a text `kind`, or that has an `id` that is not text
+   (`:28-36`). It gives the frame and its id to the same code as an SSE
+   event (`:37`).
+3. A socket counts as open only after a valid `hello`, with a boolean
+   `resumed` and a text `cursor` (`live-events.ts:355`, `:368`,
+   `:376-385`). The `hello` must come in 3,000 ms (`:253`). The time counts
+   only while the page is visible and online (`updateHelloDeadline`,
+   `:316-332`).
+4. A socket that closes or fails before its `hello` is a miss
+   (`:244-251`). The page uses SSE for the rest of its life after one miss
+   when no socket worked on this page. It uses SSE after three misses in a
+   row when a socket worked before (`:247`).
+5. The comment at `:236-238` and `docs/verification/websocket-browser.md:9-12`
+   still give "an unpaired one on this computer" as an example of a page
+   that misses once. Since `ac8d1760c`, a page on a loopback host never
+   tries a socket. So the example is out of date. A page on this computer
+   that uses a LAN address still tries, misses once, and then uses SSE
+   (from reading, not run).
+6. Inside this one range, the reference added the socket with an SSE
+   fallback (`087b3a950`, 2026-11-27), then made it the only transport
+   with a pairing page on loopback (`0b5948099`, the same day). The merge
+   `7a6d13c2b` (2026-11-30) brought the fallback back with the rule of
+   point 4, and `ac8d1760c` (2026-12-01) left out loopback pages. The net
+   diff of `src/main.tsx` in the range is empty.
+
+**The rest of this section is at 3aec210, for SSE:**
 
 1. The window opens one `EventSource` on `/api/events` (`:9`), with the URL
    of 3.12, step 1.
@@ -637,7 +822,17 @@ The variants (`:40-211`):
 - There are about 35 more kinds: `bot`, `thread`, `group`, `config`,
   `screen`, presence and others.
 - Each frame from `broadcast` also has `seq`, but the type does not declare
-  it. `{kind:"ping"}` is also not in the type.
+  it. `{kind:"ping"}` is also not in the type. At `54a74441f`, `seq` is
+  still added outside the type (`numberedJson`, `index.ts:4670`). The
+  envelope type of the socket, `EventFeedMessage`, allows
+  `ServerFrame | {kind:"ping"}` (`shared/wire.ts:8-12`). Only a script uses
+  that type (`scripts/verify-websocket-feed.ts:5`). The server writes the
+  envelope text by hand (`server/routes/event-feed.ts:52`) (changed in
+  v0.1.190).
+- `live.codex.progress` (`426649097`, v0.1.190) is one more frame with no
+  id and no place in the replay buffer. Only a local app window with the
+  admin scope and no session gets it (`server/sse-fanout.ts:43-49`). So a
+  WebSocket never gets it, because a socket always has a session.
 
 An example of a delta on the wire, from `index.ts:4677` and `:6315`:
 
@@ -683,8 +878,10 @@ data: {"kind":"runtime","event":{"type":"content.delta","eventId":"…","provide
 | Log size | 256 MiB default, cut to half | `thread-log-rotation.ts:6` |
 | Log read | 300 default, 2,000 maximum, 8 MiB | `thread-events.ts:8-11` |
 | Replay buffer | 500 frames, 8,000,000 characters | `sse-replay.ts:15-17` |
-| Bytes not sent to a window | 4 MiB | `sse-fanout.ts:13` |
-| Heartbeat | 15 s | `index.ts:4652-4656` |
+| Bytes not sent to a window | 4 MiB, for SSE and for a WebSocket | `sse-fanout.ts:15`, `event-feed.ts:48` (lines at `54a74441f`) |
+| Heartbeat | 15 s, one shared timer for each interval | `index.ts:4650-4654`, `sse-fanout.ts:59-86` (lines at `54a74441f`) |
+| Largest message from the browser on a WebSocket | 128 bytes, and any message closes the socket | `event-feed.ts:14`, `:61` (new in v0.1.190) |
+| Wait for `hello` on a WebSocket | 3,000 ms of visible, online time | `live-events.ts:253` (new in v0.1.190) |
 | Client stale time | 40 s | `live-events.ts:10` |
 | Client delay before it connects again | 500 ms to 10 s | `live-events.ts:11-12` |
 | Live items | 32 for each thread, 200 threads | `live-reply.ts:38-42` |
@@ -803,6 +1000,20 @@ section is old.
 - A closed stream closes only one time.
 - The buffer keeps the newest frames inside its two limits.
 - `covers` gives the correct result for an empty buffer.
+- New in v0.1.190 (lines at `54a74441f`):
+  - `server/routes/event-feed.test.ts:11`: a socket that stalls is cut,
+    and a healthy SSE stream keeps its frames.
+  - `server/routes/event-feed.test.ts:52` (`1b2125007`): a socket and an
+    SSE stream on one interval both get pings. Each one closes one time at
+    the next tick after its session ends. A new socket starts the shared
+    timer again after all streams closed.
+  - `server/remote-sessions.test.ts:132`: only a paired browser of the same
+    origin gets a socket. No cookie, no `Origin` or another `Origin` gets
+    403. A message from the browser ends the socket.
+  - `server/hosted-access.test.ts:215-223`: a revoked session ends the SSE
+    stream and the socket in less than 15 s.
+  - `server/sse-fanout.test.ts`: the shared heartbeat ("subscribeHeartbeat")
+    and the Codex Live progress frame for local app windows.
 
 **The client**:
 
@@ -810,6 +1021,12 @@ section is old.
   status before the store. The ping and the stale time work. The cursor
   moves only after a good reload. The delay has a maximum. A hidden window
   does not connect again and again.
+- New in v0.1.190: `live-events.test.ts:532-690` tests the socket feed, and
+  `:692-740` the choice of transport. `src/lib/websocket-events.test.ts`
+  checks the envelope. `cd06102e6` changed one test (`:671`): it moves the
+  fake clock in steps of 100 ms to each new connection, not one jump of
+  10 s. This is one more fix of "Tests that fail by chance". No test covers
+  a page on a loopback host (`ac8d1760c`).
 - `live-reply.test.ts`:
   - The text grows. The client does not draw reasoning. The last word waits.
   - The live row stays until the stored message is in the transcript, and
@@ -869,7 +1086,7 @@ driver to the window.
 | 7.1 | `bot-core/src/bus.rs`: a `tokio` broadcast channel | `server/harness/bus.ts` (delivery, order), `server/harness/text-items.ts` (item ids) |
 | 7.2 | `bot-core/src/runner.rs`: `TurnRunner`, one turn published on the bus | the gate and `attach` of `bus.ts`, and the turn part of the fold in `index.ts:6256-6841` |
 | 7.3 | `bot-desktop/src/runner.rs`: the registry behind `TurnRunner` | `index.ts:1485-1486` |
-| 7.4 | `bot-desktop/src/events.rs`: from the bus to Tauri events | `broadcast` and `/api/events` (`index.ts:4672-4691`, `:14493-14551`), `server/sse-fanout.ts` |
+| 7.4 | `bot-desktop/src/events.rs`: from the bus to Tauri events | `broadcast` and `/api/events` (`index.ts:4672-4691`, `:14493-14551` at 3aec210; `:4673-4707`, `:14402-14425` at `54a74441f`), `server/sse-fanout.ts`, and the `EventWriter` of `server/routes/event-feed.ts:7-10` (new in v0.1.190) |
 | 7.5 | `ui/src/features/chat/useTurnEvents.ts`, `ChatPane.tsx` | `src/lib/live-events.ts`, `src/state/live-reply.ts`, `src/state/turn-status.ts`, and the live parts of `ChatView.tsx` and `ChatMarkdown.tsx` |
 | step 8 | the store and the event log of a thread | the log part of `bus.ts`, `server/thread-log-rotation.ts`, `server/thread-events.ts`, and the row part of the fold |
 
@@ -877,7 +1094,7 @@ driver to the window.
 
 | Point | The reference | Ours (plan) |
 |---|---|---|
-| Transport to the window | HTTP SSE with ids, a replay of 500 frames, and `hello` | Tauri events in one process (D10). No replay yet |
+| Transport to the window | HTTP SSE with ids, a replay of 500 frames, and `hello`. Since v0.1.190, a direct browser uses a WebSocket with the same ids, replay and `hello`, and SSE stays the fallback. The desktop window keeps SSE | Tauri events in one process (D10). No replay yet |
 | Delta merge | 50 ms on the bus | Not planned |
 | Item id | The bus makes it | Not in the event type (D20, step 2.5) |
 | Event id and time | On each event | Not yet (D20 open risk, step 8) |
@@ -971,7 +1188,12 @@ Step 7 does not need these parts:
    [`../changelog.md`](../changelog.md) says that one redaction function
    runs at the store, the log and the window.
 10. **The frame types are complete.** The reference adds `seq` and `ping`
-    outside its frame type (`index.ts:4677`, `sse-fanout.ts:46`). Ours: the
+    outside its frame type (`index.ts:4677`, `sse-fanout.ts:46` at 3aec210;
+    `index.ts:4670`, `sse-fanout.ts:96` at `54a74441f`). Since v0.1.190 the
+    socket envelope type allows `ping` (`shared/wire.ts:11`), but the server
+    writes the envelope text by hand (`event-feed.ts:52`). Frames with no id
+    grow in number: `ping`, presence and `live.codex.progress`
+    (`sse-fanout.ts:43-49`), each with its own rule for who gets it. Ours: the
     Tauri event payload is one `serde` enum in `bot-protocol`. No code adds
     a field by hand. Reason: the compiler refuses a field that the type does
     not have.
@@ -985,7 +1207,8 @@ Step 7 does not need these parts:
     - the global gap flag that hides a reply that streams when the window
       opens (`live-reply.ts:50`)
     - the frame queue with no limit (`app-store.ts:47`)
-    - the empty `catch {}` (`index.ts:5371`)
+    - the empty `catch {}` (`index.ts:5371`), and the one of the shared
+      heartbeat timer (`sse-fanout.ts:66-68`, new in v0.1.190)
     - the old section of `chat-ui.md`
     - the product name in an error text (`bus.ts:16`).
 

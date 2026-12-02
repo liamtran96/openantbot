@@ -2,8 +2,10 @@
 
 The proposals from the research file
 [`../research/features/store-and-data-format.md`](../research/features/store-and-data-format.md)
-(batch 4, reference commit `ed8cb7278`). The steps, the pull requests and the
-order are in [`README.md`](README.md). The author decides each proposal.
+(batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 with the
+commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and the commits
+from `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
+and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
@@ -75,8 +77,16 @@ this file.
   `busy_timeout`.
   - Kind: follows the reference, with one change: the reference sets no
     `busy_timeout`, so a second connection fails at once.
+  - **Changed in v0.1.190:** the change is no longer needed. Since
+    `b9bc3f6b4` the reference sets `busy_timeout = 5000` on `messages.db`,
+    `runtime.db` and `bursts.db`. It also sets `journal_size_limit =
+    67108864` (64 MiB) and `temp_store = MEMORY`. So P78 now follows the
+    reference with no change, and it can take the two new pragmas too
+    (`server/message-db.ts:51`, `server/runtime/store.ts:236-240`,
+    `server/burst/store.ts:79-85`, lines at `54a74441f`). P1230 below is
+    about the place where the pragmas are set.
   - Source: `server/message-db.ts:48-50`, `:228-238`,
-    `server/runtime/store.ts:235-238`.
+    `server/runtime/store.ts:235-238` (at `ed8cb7278`).
 - **P79 (step 8). A database file deleted while the program runs gives a
   typed error.** It never opens a new empty database.
   - Kind: better than the reference, which loses the data with no message.
@@ -146,3 +156,71 @@ this file.
   `server/data-format.ts:35`).
 - **P23:** the reference has a format number. It is on the folder, not in
   the settings file (P74).
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The source is the section "Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/store-and-data-format.md`](../research/features/store-and-data-format.md).
+It covers the commits from `fa1a92378` to `54a74441f`. Each line of the
+reference here is at `54a74441f`. The main session gives the P-numbers.
+
+- **P1230 (step 8). One function opens each SQLite file of the data folder
+  and sets its pragmas.** `bot-core` has one `open_database(path)` that sets
+  WAL, `synchronous = NORMAL`, `busy_timeout`, `journal_size_limit` and
+  `temp_store` on each file, and none on an in-memory database. One test
+  opens each database of the store and reads the pragmas back.
+  - Kind: better than the reference.
+  - **Problem in the reference:** each store sets its pragmas by hand, in
+    three forms: one `exec` with five pragmas (`server/message-db.ts:51`),
+    five `exec` calls behind a check (`server/runtime/store.ts:235-240`),
+    and five `exec` calls behind another check
+    (`server/burst/store.ts:79-85`). Until v0.1.190 no store set
+    `busy_timeout`, so a second writer failed at once with `SQLITE_BUSY`.
+    `bursts.db` ran with the default `synchronous` until v0.1.190
+    (`b9bc3f6b4`). No release note of section 5 of `changelog.md` names
+    this, so it is a judgment call. The nearest problem is "One slow or
+    stuck part blocks all the others": a locked file failed at once.
+  - Why: one place for the pragmas means a new database cannot miss one.
+    Less code.
+  - Source: `server/message-db.ts:51`, `server/runtime/store.ts:224-243`,
+    `server/burst/store.ts:74-85`.
+  - Changes: step 8 (the store module). Related: P78, P75.
+
+## New facts at `54a74441f` for proposals that exist
+
+- **P74:** the data format did not change up to v0.1.190. The released
+  record is `{ "version": "0.1.190", "writes": 2, "reads": 2 }`
+  (`server/data-format-released.json:1-5`). Two new optional fields took no
+  new format: `titleMode` on a task (`server/store.ts:115`, `0897f8978`) and
+  the placement fields of a queued follow-up (`server/steer-queue.ts:62`,
+  `c639a6fa2`). This follows rule 1 of `CONTRIBUTING.md:129-135`. Not
+  verified: whether an older build keeps `titleMode` when it writes the
+  task again after a rollback.
+- **P75:** there is still no `user_version` in the reference. A search of
+  `server/` at `54a74441f` finds none.
+- **P76, P77:** the main claims hold at `54a74441f`. A corrupt `bots.json`
+  loads as no bots (`server/store.ts:291-295`), the seed can then write over
+  it (`:2244-2248`, `server/index.ts:2814`), and the grant recovery still
+  runs on the empty list (`server/store.ts:420`). A schema-invalid
+  `config.json` still loads with the warning "ignoring ... and using
+  defaults" (`server/config.ts:672`). The lines of P76 and P77 are at
+  `ed8cb7278`. The research file has a table of the moved anchors.
+- **P79:** the behaviour is the same. The lines moved to
+  `server/message-db.ts:37-38` and `:145-159`.
+- **P80:** `c639a6fa2` and `ee822b57e` show one more case of an order that
+  must be stored. The place of a message queued "first" was computed when
+  it was queued and not stored, so a restart lost it. A row with no time
+  got `Date.now()` again at each start. v0.1.190 stores two hints in the
+  payload and gives such a row the time `0` (`server/steer-queue.ts:62`,
+  `:67-71`, `:90`). It fixes one case of "State lost at a restart or a
+  crash". This is a reason for P80: an order is a stored value, never a rule
+  that runs again at a restart. The queue is in
+  [`queue-and-steer.md`](queue-and-steer.md) (P34).
+- **P83, P84:** the restart rule of the runtime is the same at
+  `54a74441f`. `Runtime.open()` is at `server/runtime/runtime.ts:112-162`,
+  with the five branches of a running row at `:133-151`.
+- **The private files of the doctor:** the list has 13 names
+  (`server/doctor/checks/secret-modes.ts:10-18`), and a new secret file
+  needs a line in it by hand. The doctor is not in our plan. P871 of
+  [`workspace-backup.md`](workspace-backup.md) and P18 answer the same
+  problem for our data folder.

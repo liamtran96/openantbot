@@ -2,7 +2,9 @@
 
 The proposals from the research file
 [`../research/features/workspace-backup.md`](../research/features/workspace-backup.md)
-(batch 15, reference commit `238f2c67e`, the version commit of v0.1.187).
+(batch 15, reference commit `238f2c67e`, the version commit of v0.1.187;
+updated on 2026-12-02 with the commits from `238f2c67e` to `54a74441f`, the
+tag v0.1.190).
 The steps, the pull requests and the order are in [`README.md`](README.md).
 The author decides each proposal. Then it becomes a decision, a pull request
 or a choice, and its text leaves this file. A path that starts with
@@ -16,7 +18,8 @@ or a choice, and its text leaves this file. A path that starts with
   AES-GCM under a scrypt key (`server/workspace-backup.ts:207`), and a
   compressed archive is refused (`:547-550`). The rule for links into
   followed folders changed five times in one day, and one case still
-  depends on names (`server/workspace-backup-policy.ts:139-141`).
+  depends on names (`server/workspace-backup-policy.ts:139-141`; `:147-149`
+  at `54a74441f`).
 
 ## Proposals
 
@@ -43,7 +46,8 @@ or a choice, and its text leaves this file. A path that starts with
 
 - **Problem in the reference:** a credential file that is not on the
   denylist goes into the archive. The list is 13 rules of exact names
-  (`server/workspace-backup-policy.ts:37-59`) plus 38 top-level names
+  (`server/workspace-backup-policy.ts:37-59`; 14 rules at `:43-67` at
+  `54a74441f`, see the new facts below) plus 38 top-level names
   (`server/workspace-backup.ts:34-66`), and it grew in separate commits for
   token files (2026-09-21, v0.1.86 "token files out of backups"), the
   command allowlist, the HighLevel sign-in, the dated config copies, the
@@ -167,7 +171,8 @@ or a choice, and its text leaves this file. A path that starts with
   where the second points below the first are both followed, and the folder
   is in the archive two times. With the names the other way round, the
   export is refused (`server/workspace-backup.ts:378`,
-  `server/workspace-backup-policy.ts:139-141`, from reading, not run). Theme
+  `server/workspace-backup-policy.ts:139-141`, `:147-149` at `54a74441f`,
+  from reading, not run). Theme
   "A secret or an access right in the wrong place": in v0.1.182 a saved
   file step "can no longer write through a link out of the conversation's
   folder". Also section 6 of the changelog (a feature changed and
@@ -256,5 +261,48 @@ or a choice, and its text leaves this file. A path that starts with
   crate of P877 if accepted), no `flate2`.
 - `apps/docs` of the reference is out of date on Data tables
   (`data-and-backups.mdx:103-104` against
-  `server/workspace-backup-policy.ts:69-70`). This is a fact of the
+  `server/workspace-backup-policy.ts:69-70`, `:77-78` at `54a74441f`). This
+  is a fact of the
   reference, for the research file only.
+
+## New facts at `54a74441f` for proposals that exist
+
+The source is the section "Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/workspace-backup.md`](../research/features/workspace-backup.md).
+It covers the commits from `238f2c67e` to `54a74441f`. Each line of the
+reference here is at `54a74441f`. The update gives no new proposal: each
+change of the range is a new fact for a proposal that exists.
+
+- **P871:** two more cases for an allowlist of portable kinds.
+  1. The denylist grows again. `2576853d6` (2026-12-01) adds
+     `boat-sign-in.json` as the 14th credential rule
+     (`server/workspace-backup-policy.ts:47-48`). The same commit adds the
+     name to the private files of the doctor
+     (`server/doctor/checks/secret-modes.ts:17`) and the variable
+     `OMB_BOAT_SIGN_IN` to the mask list of the diagnostics
+     (`electron/diagnostics.mjs:23`). One new secret file needs three
+     lists by hand. The release problem: "A secret or an access right in
+     the wrong place" (v0.1.190).
+  2. The allowlist of the settings is no longer a list of whole keys.
+     `0897f8978` carries the sub-key `threadTitles.followUp`
+     (`server/workspace-backup-policy.ts:15-18`). A restore keeps the
+     destination's `threadTitles.model`, because it names a connection of
+     that computer (`:28-31`, test
+     `server/workspace-backup-policy.test.ts:36-45`). With P871, the mark
+     "portable" or "local" can be on each field of the settings type, so
+     a new field that names a connection is local by default.
+- **P881:** since `b9bc3f6b4` the server's own connections to
+  `messages.db`, `runtime.db` and `bursts.db` also set
+  `busy_timeout = 5000` (`server/message-db.ts:51`,
+  `server/runtime/store.ts:236`, `server/burst/store.ts:80`). The snapshot
+  keeps its own 5 s timeout (`server/workspace-backup-databases.ts:42`).
+  P78 of [`store-and-data-format.md`](store-and-data-format.md) now follows
+  the reference with no change.
+- **P872:** the restore at start is at `server/index.ts:663-670`, still
+  with no `try`, and the server still has no `uncaughtException` handler.
+  The only one is in the Electron main process
+  (`electron/diagnostics.mjs:243`).
+- **The worker (P875):** since `19f7c6d43` the worker file is one of the
+  entry points of one esbuild build that splits code into shared chunks
+  (`scripts/bundle-server.mjs:45-78`, `:95-110`). Nobody ran the packaged
+  export at `54a74441f`.

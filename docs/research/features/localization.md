@@ -48,7 +48,8 @@ claims against the code (section 2.3).
 
 ## 1. In short
 
-The reference project shows its words in 16 languages. English is the
+The reference project shows its words in 16 languages (17 at `54a74441f`:
+Thai is new, changed up to v0.1.190). English is the
 source. Each other language is a partial copy, and a word that a language
 does not have shows in English.
 
@@ -56,7 +57,8 @@ does not have shows in English.
   such as `de`, `pt-br` or `zh-tw`.
 - A **locale pack** (or **catalog**) is one JSON file in `src/locales/` that
   maps a key to a text. Example: `"settings.language.title": "Language"`.
-  `en.json` is the **source catalog**. The other 15 files are **overlays**:
+  `en.json` is the **source catalog**. The other 15 files (16 at
+  `54a74441f`) are **overlays**:
   they have a subset of the English keys and no other keys.
 - A **key** is a dotted name such as `chat.notice.exportedGoal`. The dots are
   only part of the name. The file is flat, not nested.
@@ -241,6 +243,241 @@ A script compared all 16 packs and `source-hashes.json` by key at
 the net diff of `src/locales/it.json`, the two inbox lists and
 `src/lib/task-title.ts`.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `e1cc6a290`. The update after v0.1.187 read the
+commits from `238f2c67e` to `fa1a92378`. The commits from `e1cc6a290` to
+`238f2c67e` are not read yet: they belong to the catch-up batch. This
+section reads the commits from `fa1a92378` to `54a74441f` (2026-12-01, the
+tag v0.1.190). Each line number in this section is at `54a74441f`.
+
+The version bumps of v0.1.188 (`a81454074`) and v0.1.189 (`65a5e2070`)
+have no tag and no release. So the "Version" of a change below is the
+first version bump that contains its commit. A commit that comes into the
+tag only through the merge `54a74441f` has v0.1.190.
+
+The owned commits of this file are `a68ebe741`, `e998a70bc`, `8b341282d`,
+`eeceb8038`, `7f874528b`, `f0a4513cb`, `b9bb3f953`, `f6fb45de4`,
+`a05c70925`, `85296b04f`, `117a00037`, `8b88ba5f3` and the
+`source-hashes.json` part of `a81454074`. Three of them change no fact of
+this file: `b9bb3f953` (one `zh-tw` value), `85296b04f` (one Italian key)
+and `117a00037` (two new voice keys that do not use the banned word
+"workspace").
+
+1. **Thai is the 17th language** (`a68ebe741`, v0.1.188). The new pack is
+   `src/locales/th.json`. The window registers it in three places: the
+   loader (`src/locales/index.ts:23`), the tag table (`:50`) and the
+   picker entry "ไทย" (`:81`). The picker has 17 entries (`:64-82`). The
+   test of the picker tags adds `th` (`src/lib/i18n.test.ts:256`). The
+   commit message says that the pack covers "all 12,379 English keys" and
+   that "Source hashes are left for the release to record".
+2. **Thai needed four more commits in the other lists.** Each list is a
+   separate copy of the language codes:
+   1. The server lines: `server/server-line-packs.ts:14` imports `th.json`,
+      and `:22` gives it to `addServerLinePacks` (`7f874528b`, v0.1.188).
+      Before this commit, a Thai person got each server line in English,
+      because `serverLine` reads English for a language with no loaded
+      pack (`server/server-lines.ts:22-25`). No test compares this list
+      with the picker. The bundle test reads only German and English
+      (`scripts/server-locale-plugin.test.ts:15-22`). Both commits come
+      before the bump `a81454074`, so no release had Thai without its
+      server lines.
+   2. The announcement languages: `ANNOUNCEMENT_LOCALES` gets `th`
+      (`shared/announcements.ts:54`, `eeceb8038`, v0.1.188). A test
+      compares it with the picker (`src/lib/announcements.test.ts:184-186`).
+      The schema file gets `th` in seven enums, and `languages.maxItems`
+      goes from 16 to 17 (`announcements/announcements.schema.json:475`,
+      `8b341282d`, v0.1.188).
+   3. The activity-log words of the shell: Thai gets the 14 `lending.*`
+      words (`electron/lending-words.mjs:181-196`, `eeceb8038`). The table
+      has 17 languages (`:4-277`). Its alias table moves to `:279`. The
+      copy test is the same (`electron/lend-automatically.node-test.mjs:678-689`).
+   4. A test of the store move counts 16 packs other than English
+      (`src/lib/move-changes.test.ts:48`, `eeceb8038`). The count is
+      written in the test.
+   5. The saved-step screen words got Thai in `a68ebe741` itself: final
+      actions (`server/saved-steps/screen-words.ts:66-68`) and secret
+      fields (`:91`). The commit message says that this is "so the
+      screen-words guard covers every shipped language"
+      (`src/locales/screen-words.test.ts:7-12`).
+   6. The hash file gets a `th` object with 12,383 hashes (`e998a70bc`,
+      v0.1.188), one day after the pack. The same commit adds the four
+      `settings.features.*` keys of two new switches to `th.json`.
+3. **Some lists still have no Thai, and no test fails.** Thai reads
+   English there:
+   - the first-hour word table (`server/host/first-hour-words.ts:460`, 16
+     languages) and its test list (`server/host/first-hour-words.test.ts:5`,
+     15 codes);
+   - the brief word table (`server/host/brief-words.ts:842`, 13 languages);
+   - the terms of the draft tool. Only `it` and `pt-br` have their own
+     terms (`scripts/generate-locale.mjs:402-416`). The other languages
+     get one default line (`:401`).
+4. **A new pack has no stale guard until someone records its hashes.**
+   The hash file has no list of languages. The check reads each `*.json`
+   file of `src/locales/` except the hash file
+   (`scripts/generate-locale.mjs:225-228`). `--record-hashes` takes the
+   codes of the hash file and each pack that has no entry yet (`:365-368`).
+   A key with no hash is never stale (`:103-105`, `:116-117`). So from
+   `a68ebe741` to `e998a70bc`, a change of English did not make a Thai
+   value stale.
+5. **165 Thai keys are missing at the tag** (script). English added each
+   of them after `a68ebe741`: none is in `en.json` at that commit. Six
+   "every language" commits put 54 of them into each of the 15 older packs,
+   but not into `th`: `778262b8f` (26), `269228826` (13), `8128be149` (6),
+   `4184d865e` (5), `7344b99cd` (2) and `a1da4f24f` (2). The missing keys
+   include four server lines (`server.emailDraft.*`) and one shell line
+   (`native.lend.sharingOff`). No test keeps a pack other than `pt-br`
+   complete, and the check passes a missing key (3.5).
+6. **`zh-tw` is complete for one commit** (`f0a4513cb`, v0.1.188). It adds
+   1,795 keys, so `zh-tw` has each of the 12,379 English keys of that
+   commit. One of them is the splash key (`src/locales/zh-tw.json:11039`).
+   At the tag `zh-tw` has 99.1 % (112 missing). Now only `zh` has no
+   splash key, and it shows the English line.
+7. **The release step recorded three stale hashes, as 3.5 item 6
+   predicts.** The bump `a81454074` (v0.1.188) ran `--record-hashes`. It
+   added hashes for 15 languages: `de` 55, `es` 48, `fr` 49, `hi` 49, `ja`
+   48, `ko` 48, `pl` 48, `ru` 48, `tr` 48, `uk` 48, `vi` 48, `zh` 58,
+   `pt-br` 163, `it` 477 and `zh-tw` 1,844 (script). The hash is of
+   the English that the translation was made from, found in the git
+   history. Three Italian board lines were made from an older English. So
+   their new hashes did not match today's English (script: the three
+   hashes are absent at `a81454074^`, stale at `a81454074` and current at
+   `f6fb45de4`). The next day `f6fb45de4` (v0.1.189) changed the three
+   Italian values and their hashes (`src/locales/it.json:480`, `:481`,
+   `:483`; English `src/locales/en.json:460`, `:461`, `:463`). Whether CI
+   was red on the bump is not verified.
+8. **A merge lost the Italian hashes a third time.** `8b88ba5f3` recorded
+   421 `it` hashes. None of them is in the hash file at `a81454074^`, so a
+   later merge dropped them again. Which merge did it is not verified.
+   The bump recorded them again. The two earlier losses are in "Changes up
+   to `fa1a92378`".
+9. **Each translated key has a hash at the tag, except one** (script):
+   `pt-br` `model.section.newThreads` (`src/locales/pt-br.json:3486`, from
+   `26032f807`, v0.1.190). At `fa1a92378` there were 439 (`it` 427,
+   `pt-br` 8, `de` 4). A feature commit adds the `pt-br` value with no
+   hash, because the two completeness tests need only the value. The
+   release records the hash.
+10. **One English change goes in with its translations.** `a05c70925`
+    (v0.1.188) changes `teamSettings.title` to "Settings for all bots in
+    {name}" (`src/locales/en.json:2301`). The same commit changes the key
+    in 11 packs and their 11 hashes, so the check stays green. This is
+    the only English value that the range changes (script).
+11. **The title prompt has two new sources and a list of filler words**
+    (`0897f8978`, v0.1.188, not an owned commit). The sources are now
+    `first-message`, `first-reply`, `follow-up`, `conversation` and
+    `call` (`server/thread-title.ts:37-45`). The language line is at
+    `:51` and has no change. A new line, for each source except `call`,
+    says "Avoid filler such as help, question, chat, 问题, or 会话."
+    (`:52`). It names English and Chinese words only. The language test
+    still covers three sources (`server/thread-title.test.ts:116-130`).
+12. **The build puts `en.json` in its own chunk** `locale-en`
+    (`vite.config.ts:54`, `2f8dffd9b`, v0.1.190, not an owned commit). The
+    other packs still load with a dynamic `import()`
+    (`src/locales/index.ts:7-24`). The server bundle script now deletes all
+    of `dist-server` at its start (`scripts/bundle-server.mjs:14-16`). It
+    no longer deletes only `dist-server/src/locales` at its end. The
+    server packs still go through the locale plugin (`:108`, `:123`,
+    `:139`, `:184`) (`19f7c6d43`, v0.1.189, not an owned commit). The
+    type check of the server build emits no files since `daa5d2e32`
+    (v0.1.188): `tsconfig.server.build.json:4` has `"noEmit": true`, and
+    `package.json:60` runs it before the bundle script. So the build makes
+    no copy of the packs.
+13. **English at the tag** (script): 12,537 keys in 12,539 lines (12,383
+    at `fa1a92378`: 166 keys added, 12 removed, 1 changed). It has 501
+    `server.*` keys (497 before), 383 `native.*` keys (382 before; the new
+    key is `native.lend.sharingOff` at `src/locales/en.json:10232`, from
+    `9da6c699e`) and 248 `serverError.*` keys (237 before).
+
+**The counts at `54a74441f`** (script). The script parses each pack and
+`source-hashes.json` at the tag. The hash file has 16 languages. No pack
+has a key that English does not have, and no hash is stale.
+
+| Pack | Keys | Cover % | Missing | Same as English | Hashes | No hash |
+|---|---|---|---|---|---|---|
+| `de` | 4,633 | 37.0 | 7,904 | 127 | 4,633 | 0 |
+| `es` | 6,815 | 54.4 | 5,722 | 158 | 6,815 | 0 |
+| `fr` | 4,227 | 33.7 | 8,310 | 91 | 4,227 | 0 |
+| `hi` | 4,079 | 32.5 | 8,458 | 44 | 4,079 | 0 |
+| `it` | 12,396 | 98.9 | 141 | 268 | 12,396 | 0 |
+| `ja` | 8,345 | 66.6 | 4,192 | 104 | 8,345 | 0 |
+| `ko` | 8,037 | 64.1 | 4,500 | 88 | 8,037 | 0 |
+| `pl` | 7,506 | 59.9 | 5,031 | 136 | 7,506 | 0 |
+| `pt-br` | 12,537 | 100.0 | 0 | 257 | 12,536 | 1 |
+| `ru` | 7,560 | 60.3 | 4,977 | 98 | 7,560 | 0 |
+| `th` | 12,372 | 98.7 | 165 | 140 | 12,372 | 0 |
+| `tr` | 6,310 | 50.3 | 6,227 | 105 | 6,310 | 0 |
+| `uk` | 4,495 | 35.9 | 8,042 | 41 | 4,495 | 0 |
+| `vi` | 6,491 | 51.8 | 6,046 | 114 | 6,491 | 0 |
+| `zh` | 12,311 | 98.2 | 226 | 126 | 12,311 | 0 |
+| `zh-tw` | 12,425 | 99.1 | 112 | 127 | 12,425 | 0 |
+
+`de`, `it`, `pt-br` and `zh-tw` have all 501 `server.*` keys. `th` has
+497, and `zh` 498. `it`, `pt-br` and `zh-tw` have all 383 `native.*` keys,
+`th` 382 and `zh` 375. The other 11 packs have 25 or 26.
+
+**The locale-only commits.** The reader read the `src/locales/*` part of
+44 commits and compared each one by key with a script. None of them adds
+a language. Each one adds or changes the words of a feature that other
+research files own.
+
+- 11 of the 44 change only files in `src/locales/`: `11810af78`,
+  `1630040f7`, `6effbbe0c`, `6ff367809`, `89774185a`, `b0723dafe`,
+  `d159e4f09`, `dc2f027b8`, `f443b899a`, `fc5944c51` and `ffbe1c518`.
+- The other 33 also change code or docs of their feature: `05540c4eb`,
+  `063495c1d`, `0cf1372a5`, `1c472d59b`, `269228826`, `2c4d7c9bf`,
+  `2d8198600`, `2fd45d46b`, `32c7393b3`, `3833a7416`, `4184d865e`,
+  `58fc2e23e`, `6405fe654`, `7344b99cd`, `778262b8f`, `8128be149`,
+  `8bd999ca7`, `9275a9751`, `977b5fd20`, `9801af3dc`, `9963b566f`,
+  `a1da4f24f`, `b0dc175c1`, `b14f59343`, `b40a7bff8`, `b8ccb0d30`,
+  `bb562342a`, `bf5351f81`, `ce17166c5`, `d132b09a6`, `defe7413a`,
+  `eea031166` and `fbde05889`. This file records only their locale part.
+- 40 of the 44 change `pt-br.json`. A feature commit adds its English key
+  and the `pt-br` value together, because two tests fail when `pt-br`
+  does not have a key (section 1, fact 1).
+- `dc2f027b8` adds seven title settings keys to the 15 older packs, and
+  `32c7393b3` removes them two days later. The pair has no net change.
+- `d159e4f09` only changes the order of keys in four packs and in the
+  hash file.
+- `bb562342a`, `f443b899a` and `fc5944c51` change the allow list of
+  `src/locales/vocabulary.test.ts` for a new sign-in of another product
+  (`:46-48`, `:61-62`). The list has one more line, so the lines of the
+  test after `:61` move by one.
+- The `src/locales/*` parts of eight other commits were read the same way:
+  `1f9de187b`, `26032f807`, `2b5e4c66d`, `2bfb07681`, `556b87855`,
+  `6638665dc`, `88bd43fbc` and `9da6c699e`.
+
+**The problems of `changelog.md` section 5.**
+
+| Problem | In this range | Item |
+|---|---|---|
+| Tests that fail by chance, and a red main branch | The bump of v0.1.188 recorded three stale Italian hashes, and the next commit corrected them. This is the case that 3.5 item 6 and P741 predict | 7 |
+| The same work done two times, or lost | A merge dropped the 421 Italian hashes of `8b88ba5f3`, the third loss of hashes by a merge. The release recorded them again | 8 |
+| State in many places (section 7 of `changelog.md`) | Thai had to go into six lists by hand. Four of them have a test against the picker. The server-line list and two word tables have none | 2, 3 |
+
+**The sections that this update changes.** Section 1 (the count of
+languages), 3.1 to 3.5, 3.7 to 3.11, 4.1 to 4.5, 5.2, 6.1, 7, 8.1 (the
+cited lines of T2, T4 and T11), 8.2 and 9. Each change in place has the mark "(changed up
+to v0.1.190)". A line number that moved in the range is now the line at
+`54a74441f`, in these files: `server/index.ts`, `server/config.ts`,
+`server/app-settings/registry.ts`, `server/chat-notices.ts`,
+`server/phone-push.ts`, `server/thread-title.ts`,
+`scripts/pre-push-check.mjs`, `scripts/bundle-server.mjs`,
+`electron/main.mjs`, `electron/preload.cjs`, `electron/desktop-prefs.mjs`,
+`electron/lending-words.mjs`, `vite.config.ts`,
+`src/locales/vocabulary.test.ts`, `src/locales/en.json` and
+`src/locales/it.json`. The tables of section 2 stay a record of the read
+at `e1cc6a290`.
+
+**What the reader read for this update.** The whole diff of each owned
+commit, except the bodies of the packs, which a script compared by key.
+`src/locales/index.ts`, `server/server-line-packs.ts`,
+`src/locales/screen-words.test.ts` and
+`scripts/server-locale-plugin.test.ts` completely at `54a74441f`.
+`scripts/generate-locale.mjs`, `server/saved-steps/screen-words.ts`,
+`server/server-lines.ts` and the word tables in ranges. The writer of this
+section checked the counts table, items 1, 2, 5, 7, 9, 11 and 12 and each
+moved line against the code at `54a74441f`.
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -403,27 +640,29 @@ count a pack as a full read.
 
 1. The language picker lists 16 entries with their own names: `en`, `de`,
    `es`, `fr`, `hi`, `ja`, `pt-br`, `zh`, `zh-tw`, `uk`, `vi`, `tr`, `pl`,
-   `ru`, `it`, `ko` (`src/locales/index.ts:62-79`).
+   `ru`, `it`, `ko`. At `54a74441f` it lists 17 entries: `th` ("ไทย") is the
+   last (`src/locales/index.ts:64-82`) (changed up to v0.1.190).
 2. Four aliases map to a pack: `pt` to `pt-br`, and `zh-hant`, `zh-hk` and
    `zh-mo` to `zh-tw`. Plain `zh` is simplified Chinese
-   (`src/locales/index.ts:28-49`).
+   (`src/locales/index.ts:29-51`).
 3. The same alias table is in three more places: the server
    (`server/language.ts:1`), the shell process
    (`electron/native-text.cjs:8`) and the activity-log word table
-   (`electron/lending-words.mjs:263`). A test keeps the shell table equal to
+   (`electron/lending-words.mjs:279`). A test keeps the shell table equal to
    the window table (`src/locales/native-keys.test.ts:19-40`).
 
 ### 3.2 Look up a word in the window
 
 1. `en.json` is imported at build time (`src/locales/index.ts:1`). The other
-   15 packs load with a dynamic `import()` (`src/locales/index.ts:7-23`). The
-   registry starts as `{ en }` (`:52`).
+   16 packs load with a dynamic `import()` (`src/locales/index.ts:7-24`). The
+   registry starts as `{ en }` (`:54`). The build puts `en.json` in its own
+   chunk, `locale-en` (`vite.config.ts:54`) (changed up to v0.1.190).
 2. `resolveLocale(tag)` lower-cases the tag. Then it removes the last
    `-part` until a tag matches: `zh-hant-tw`, then `zh-hant`, then the alias
    `zh-tw`. An empty, unknown or malformed tag gives `en`. It never throws
    (`src/lib/i18n.ts:4-14`).
 3. `loadLocalePack` stores the pack under each alias that maps to it
-   (`src/locales/index.ts:54-60`). An unknown tag or `en` loads nothing.
+   (`src/locales/index.ts:56-62`). An unknown tag or `en` loads nothing.
 4. `loadLocale` takes a ticket (`++switches`), so the last request wins
    (`src/lib/i18n.ts:31-35`). While a pack loads, the window keeps its
    current language (`src/lib/i18n.test.ts:284-296`).
@@ -469,10 +708,10 @@ count a pack as a full read.
      `omb-language` (`src/lib/language-preference.ts:4`). In the desktop app
      it is the field `language` of `<userData>/desktop-prefs.json`, through
      the bridge `window.ogb.desktopLanguage`
-     (`src/lib/language-preference.ts:18-20`, `electron/desktop-prefs.mjs:31-33`,
-     `:66`). `null` means "no pick". `""` means "follow the system".
+     (`src/lib/language-preference.ts:18-20`, `electron/desktop-prefs.mjs:34-36`,
+     `:74`). `null` means "no pick". `""` means "follow the system".
    - The server default `config.language`, which the server sends as
-     `language: appLanguage() ?? ""` (`server/index.ts:11593`).
+     `language: appLanguage() ?? ""` (`server/index.ts:11564`).
    - The system language, `navigator.language`.
 2. `effectiveLanguage(choice, serverDefault)` is `choice ?? serverDefault ??
    ""` (`src/lib/language-preference.ts:46-48`). An empty result means the
@@ -512,7 +751,7 @@ count a pack as a full read.
    (`server/routes/presence.ts:20`, `:28`, `:32`). It records only the owner
    or a Team member, never a guest (`:33-38`). A ping with no session is kept
    under `this-computer` (`server/host/person-languages.ts:16`,
-   `server/index.ts:12037`).
+   `server/index.ts:12008`).
 3. `heard(person, language)` (`server/host/person-languages.ts:62-74`):
    - A bad tag or an empty person is ignored.
    - The same language as before changes only the time in memory. It is not
@@ -526,7 +765,7 @@ count a pack as a full read.
      else the one language that all apps heard here show. When two apps show
      different languages, the result is none, which means English.
    - `configured()` is `cfg.language ?? CLOUD_TEAM?.language`
-     (`server/index.ts:691`). The Team default comes from the environment
+     (`server/index.ts:693`). The Team default comes from the environment
      variable `OMB_CLOUD_TEAM_LANGUAGE` (`server/cloud-team.ts:14-15`).
    - `forThread(threadId)` is `forLine(privateTo(threadId))` (`:77-79`). Only
      a conversation that is private to one person uses that person's
@@ -539,11 +778,11 @@ count a pack as a full read.
    - A damaged file starts empty with a warning. The next changed ping saves
      the new map over the old file (`:67-74`). See 8.2.
 6. Edge case: `config.language` can be `""`. The model's settings entry
-   allows the empty value (`server/app-settings/registry.ts:175`), and
-   `saveConfig` stores it (`server/config.ts:907`). `??` does not skip `""`,
+   allows the empty value (`server/app-settings/registry.ts:180`), and
+   `saveConfig` stores it (`server/config.ts:870`). `??` does not skip `""`,
    so `forLine()` and `forPlace()` return `""`, and `serverLine` reads `""`
    as English (`server/language.ts:5`). The help text of the entry says that
-   empty "follows the computer" (`server/app-settings/registry.ts:174`). The
+   empty "follows the computer" (`server/app-settings/registry.ts:179`). The
    window does follow the computer. The server lines do not. No test covers
    this case.
 
@@ -567,7 +806,8 @@ count a pack as a full read.
    - a missing key, because the window shows English (`:248`).
    - a translated key with no recorded hash (`:103-105`). At `fa1a92378`,
      439 keys of `it`, `pt-br` and `de` have no hash (changed after
-     v0.1.187).
+     v0.1.187). At `54a74441f`, only one key has no hash: `pt-br`
+     `model.section.newThreads` (changed up to v0.1.190).
    - a hash of a removed key (`:111-112`).
 4. It prints the percent translated for each pack (`:258`). Any thrown error
    gives exit code 1. Success gives 0 (`:573-580`).
@@ -580,7 +820,7 @@ count a pack as a full read.
    - Push: the pre-push hook runs it when a pushed file is in
      `src/locales/` (`scripts/pre-push-check.mjs:29`). The hook skips the
      check on a spawn error, a time out or after its 30-second budget
-     (`:10`, `:79-91`). `OMB_SKIP_HOOKS` or `--no-verify` skip the hook
+     (`:10`, `:88-100`). `OMB_SKIP_HOOKS` or `--no-verify` skip the hook
      (`scripts/git-hooks/pre-push:6-11`).
    - Release: `prepare-release.yml` runs `--record-hashes` and commits
      `source-hashes.json` with the version bump (`:113-114`).
@@ -684,7 +924,7 @@ count a pack as a full read.
 
 ### 3.7 Write a server line
 
-1. A server line is a key under `server.` in `en.json`. 497 of the 12,345 (497 of the 12,383 at `fa1a92378`, changed after v0.1.187)
+1. A server line is a key under `server.` in `en.json`. 497 of the 12,345 (497 of the 12,383 at `fa1a92378`, changed after v0.1.187; 501 of the 12,537 at `54a74441f`, changed up to v0.1.190)
    keys are server lines. `ServerLineKey` is the type of these keys, so a
    wrong key fails to compile (`server/server-lines.ts:9`).
 2. `serverLine(language, key, params)` reads `byLanguage(packs,
@@ -697,33 +937,39 @@ count a pack as a full read.
    English, a missing value stays as `{detail}`
    (`server/server-lines.test.ts:13-22`).
 4. The packs load at start. `server/server-line-packs.ts:4-21` imports the 15
-   packs and calls `addServerLinePacks`, which always puts English back
+   packs (at `54a74441f`, `:4-22` imports 16 packs: Thai came in
+   `7f874528b`, changed up to v0.1.190) and calls `addServerLinePacks`, which always puts English back
    (`server/server-lines.ts:16-18`). `server/index.ts:50` imports this file
    for its side effect. Without it, each line reads in English.
 5. The packaged server bundles only the server keys. The esbuild plugin
    matches `src/locales/*.json` and replaces each pack with its `server.`
    keys (`scripts/server-locale-plugin.mjs:6-21`). `bundle-server.mjs` uses
    it for the main entry points and the MCP bundle (`:89`, `:104`), then
-   deletes the copied packs, `dist-server/src/locales` (`:181-183`). The
+   deletes the copied packs, `dist-server/src/locales` (`:181-183`). At
+   `54a74441f` it uses the plugin at `:108`, `:123`, `:139` and `:184`, and it
+   deletes all of `dist-server` at its start (`:14-16`), not the copied
+   packs at its end. The type check before it emits no files
+   (`tsconfig.server.build.json:4`), so no copy exists (changed up to
+   v0.1.190). The
    test checks German and English server lines in the bundle, no window key,
    and a size under 1,000,000 characters
    (`scripts/server-locale-plugin.test.ts:15-22`).
 6. The language of a line comes from the caller (3.4):
    - the conversation: `conversationLanguage(threadId)`, which
      `setConversationLanguage(threadLanguage)` sets at start
-     (`server/server-lines.ts:48-55`, `server/index.ts:691`). Before that,
+     (`server/server-lines.ts:48-55`, `server/index.ts:693`). Before that,
      and in tests, it is English.
    - the person: `forLine(person)`, for example for the team-away line and
-     the no-AI notice (`server/index.ts:2764`).
+     the no-AI notice (`server/index.ts:2767`).
    - the place: `forPlace()`, for example for setup suggestions
-     (`server/index.ts:5074`).
+     (`server/index.ts:5071`).
    - the server setting: `appLanguage()` directly, for example for the usage
-     cap gate (`server/index.ts:1344`).
+     cap gate (`server/index.ts:1346`).
 7. 27 server files use `conversationLanguage`, and 75 files use
    `serverLine(` on 262 lines. Examples:
    - a notification title in `server.notify.*`. The body is the bot's own
      text, summarized and not translated (`server/notify.ts:61-69`).
-   - a push title, clipped (`server/phone-push.ts:171-175`).
+   - a push title, clipped (`server/phone-push.ts:177-181`).
    - the reminder of a waiting card (`server/host/ask-cards.ts:259-262`).
 8. Text that only a model reads stays English and never comes from
    `serverLine` (`server/server-lines.ts:4`).
@@ -744,7 +990,7 @@ count a pack as a full read.
      gives exactly the English text (`:28`, `:34`).
    - `server/team-backup-words.ts` and `server/drivers/acp/failure-words.ts`
      use `chat.notice.*` keys through the notice helpers
-     (`server/chat-notices.ts:61-68`, `:199-202`).
+     (`server/chat-notices.ts:61-68`, `:201-204`).
 2. Thin wrappers over `serverLine`: `server/host/wait-words.ts:23-35` and
    `server/host/devs-report-words.ts:1-17`.
 3. Two word tables in code, older than `serverLine`:
@@ -752,9 +998,9 @@ count a pack as a full read.
      16 languages (`:460`). Its comment: "The server writes these messages,
      so their words come from here in the person's language, not from the
      app's packs" (`:1-2`). Plurals use `Intl.PluralRules` only for `ru`,
-     `uk` and `pl` (`:42-45`).
+     `uk` and `pl` (`:42-45`). It has no Thai (changed up to v0.1.190).
    - `server/host/brief-words.ts` (2026-10-24, commit `40595626c`) has 13
-     languages (`:842`). `it`, `pl` and `ru` get English.
+     languages (`:842`). `it`, `pl` and `ru` get English, and `th` too (changed up to v0.1.190).
    - `serverLine` came later (2026-10-31, commit `97ee8c731`).
 4. Drift between the tables and the packs:
    - `it.json` has `brief.*` keys but there is no `it` brief table. `de`,
@@ -765,21 +1011,24 @@ count a pack as a full read.
      "幕僚长" in the Chinese table (`:254`) and "总协调机器人" in the pack.
    - It is "capo di gabinetto" in the Italian table
      (`first-hour-words.ts:152`, `:156`) and "assistente principale" in the
-     Italian pack (`src/locales/it.json:2396`), since `f52bfa90b` changed
+     Italian pack (`src/locales/it.json:2425`), since `f52bfa90b` changed
      the pack (changed after v0.1.187).
    - `brief-cards.ts` writes a table text and a pack key for the same card
      (`server/host/brief-cards.ts:205`, `:229`). Which one the client shows
      is not verified.
 5. `server/saved-steps/screen-words.ts` is not display text. It is a list of
-   words in 16 languages that finds a final action or a secret field on the
-   screen of another app, so that a saved step never presses it
-   (`:6-7`, `:8-88`). A test checks that it covers each shipped language
+   words in 16 languages (17 at `54a74441f` with Thai, changed up to
+   v0.1.190) that finds a final action or a secret field on the screen of
+   another app, so that a saved step never presses it (`:6-7`, `:8-92`). A
+   test checks that it covers each shipped language
    (`src/locales/screen-words.test.ts:7-12`).
 
 ### 3.9 The language of a thread title
 
 1. The title prompt asks for "a short title in the same language as the
-   user's request", at most 48 characters (`server/thread-title.ts:49`).
+   user's request", at most 48 characters (`server/thread-title.ts:51`). A
+   second line names filler words to avoid, in English and Chinese only, for
+   each source except `call` (`:52`) (changed up to v0.1.190).
 2. It does not use `conversationLanguage` or the language setting. The
    model takes the language from the text of the request.
 3. This came in commit `22bd7149b` (2026-11-26), "fix(titles): ask for the
@@ -796,7 +1045,10 @@ count a pack as a full read.
    inbox call it too (`src/components/inbox/FinishedThreads.tsx:78`,
    `src/components/inbox/PinnedThreads.tsx:46`) (changed after v0.1.187).
 5. The test checks the instruction for the three sources with Chinese input
-   (`server/thread-title.test.ts:116-130`).
+   (`server/thread-title.test.ts:116-130`). At `54a74441f` the prompt has
+   five sources: `first-reply` and `follow-up` are new
+   (`server/thread-title.ts:37-45`, `0897f8978`). The test does not cover
+   them (changed up to v0.1.190).
 
 ### 3.10 The words of the desktop shell process
 
@@ -817,13 +1069,13 @@ count a pack as a full read.
 5. The order: the saved pick, then the language that the main window says it
    shows, then the system language (`app.getLocale()`, only when the app is
    ready), then `en` (`electron/native-text.cjs:64`,
-   `electron/desktop-prefs.mjs:78-80`).
-6. The window sends `desktop-language:set` (`electron/preload.cjs:855-858`).
+   `electron/desktop-prefs.mjs:86-88`).
+6. The window sends `desktop-language:set` (`electron/preload.cjs:857-860`).
    The shell saves it, tells the other windows with
    `desktop-language:changed` and redraws the menu, the trays, the window
-   title and the badge (`electron/main.mjs:1531`, `:2932-2936`). It accepts
+   title and the badge (`electron/main.mjs:1532`, `:2925-2929`). It accepts
    `desktop-language:shown` only from the main window
-   (`electron/desktop-prefs.mjs:219-221`).
+   (`electron/desktop-prefs.mjs:257-259`).
 7. A key falls back to English, then to the key itself. A missing value
    stays as `{name}` (`electron/native-text.cjs:43-46`, `:74-77`).
 8. Update prompts: the shell sends English and `messageKey` with
@@ -831,21 +1083,24 @@ count a pack as a full read.
    a key that starts with `native.update.`. If a value is missing, it shows
    the English (`src/lib/updater.ts:30-36`).
 9. `electron/lending-words.mjs` is a second table, copied by hand: 16
-   languages and 14 `lending.*` keys (`:4-261`). A test keeps it equal to the
+   languages and 14 `lending.*` keys (`:4-261`). At `54a74441f` it has 17
+   languages (`:4-277`), with Thai at `:181-196` (changed up to v0.1.190). A test keeps it equal to the
    packs (`electron/lend-automatically.node-test.mjs:678-689`). Nine
    languages show the English "Used your Chrome" because their pack does not
    have that key.
 10. The status line of the startup screen is the catalog key
     `native.splash.openingWorkspace`, "Opening your installation…"
-    (`electron/startup-screen.mjs:19`, `src/locales/en.json:10058`). The
-    shell gives its lookup to the screen (`electron/main.mjs:2805-2806`).
-    `zh` and `zh-tw` do not have the key, so they show English. Before, the
+    (`electron/startup-screen.mjs:19`, `src/locales/en.json:10181`). The
+    shell gives its lookup to the screen (`electron/main.mjs:2799-2800`).
+    `zh` and `zh-tw` did not have the key at `fa1a92378`. At `54a74441f` only
+    `zh` does not have it, so it shows English (`zh-tw` got it in
+    `f0a4513cb`, changed up to v0.1.190). Before, the
     line was the fixed English "Opening your workspace…" (changed after
     v0.1.187, `f52bfa90b` and the splash commits).
-11. Italian has all 382 `native.*` keys. `92101c276` replaced the machine
+11. Italian has all 382 `native.*` keys (all 383 at `54a74441f`). `92101c276` replaced the machine
     translation "Smettetela." ("Stop it!") of the quit items with "Esci"
-    (menu) and "Chiudi OpenMausBot" (tray) (`src/locales/it.json:9965`,
-    `:10029`) (changed after v0.1.187).
+    (menu) and "Chiudi OpenMausBot" (tray) (`src/locales/it.json:10007`,
+    `:10071`) (changed after v0.1.187).
 
 ### 3.11 The history: languages and keys added and removed
 
@@ -855,7 +1110,8 @@ count a pack as a full read.
 2. Languages added: `zh-tw` (`d06c0dee9`, 09-09), `uk` (`f8cbc562b`, 09-13),
    `tr` (`7682ff8ea`, 10-02, "add 100% Turkish", now 50.6 %), `vi`
    (`19fb57363`, 10-14), `pl` (`e53f29451`, 10-23), `ru` (`5c7e39ec0`) and
-   `it` (`a7c8827b7`, 10-27), `ko` (`059b0e769`, 10-30).
+   `it` (`a7c8827b7`, 10-27), `ko` (`059b0e769`, 10-30), `th` (`a68ebe741`,
+   11-30, changed up to v0.1.190).
 3. A gate added, then removed:
    - `a87de3f96` (2026-10-22), "pnpm i18n:check keeps the pt-BR pack
      complete", added `scripts/complete-locales.json`. The check failed when
@@ -888,7 +1144,7 @@ count a pack as a full read.
 | `LocalePack` | `Partial<Record<LocaleKey, string>>` | `src/locales/index.ts:5` |
 | `ServerLineKey` | `Extract<keyof typeof en, "server.${string}">` | `server/server-lines.ts:9` |
 | `LineLanguage` | `(person?: string) => string \| undefined` | `server/server-lines.ts:59` |
-| `localeChoices` | `{ code, label }[]`, 16 entries | `src/locales/index.ts:62-79` |
+| `localeChoices` | `{ code, label }[]`, 16 entries (17 with `th` at `54a74441f`, changed up to v0.1.190) | `src/locales/index.ts:64-82` |
 
 ### 4.2 The catalog files
 
@@ -896,7 +1152,8 @@ count a pack as a full read.
   lines. 228 namespaces (the part before the first dot). The largest:
   `settings` 894, `chat` 723, `server` 497, `routines` 410, `native` 381.
   At `fa1a92378`: 12,383 keys in 12,385 lines, and `native` 382 (changed
-  after v0.1.187).
+  after v0.1.187). At `54a74441f`: 12,537 keys in 12,539 lines, `server`
+  501 and `native` 383 (changed up to v0.1.190).
 - The keys are not sorted, and a namespace is not in one block. 94
   namespaces are in more than one run (`settings` in 48 runs). The order is
   the order of insertion.
@@ -909,13 +1166,13 @@ count a pack as a full read.
 | Value | Where it is kept | Format | Who writes it |
 |---|---|---|---|
 | Device pick (browser) | `localStorage` `omb-language` | a tag, `""` for the system | the Settings row |
-| Device pick (desktop app) | `<userData>/desktop-prefs.json`, field `language` | a tag, at most 24 characters, regex check (`electron/desktop-prefs.mjs:31-33`, `:66`) | the shell, from the window |
-| Server default | `config.json`, field `language` | `z.string().optional()`, no regex, no limit, not lower-cased (`server/config.ts:40`, `:373-374`) | `PUT /api/config`, and the model through `general.language` |
+| Device pick (desktop app) | `<userData>/desktop-prefs.json`, field `language` | a tag, at most 24 characters, regex check (`electron/desktop-prefs.mjs:34-36`, `:74`) | the shell, from the window |
+| Server default | `config.json`, field `language` | `z.string().optional()`, no regex, no limit, not lower-cased (`server/config.ts:44`, `:340-341`) | `PUT /api/config`, and the model through `general.language` |
 | Each person's app language | `<dataDir>/person-languages.json`, mode 0600 | `{version:1, people:{<key>:{language, at}}}`, at most 500 people (`server/host/person-languages.ts:14-22`) | the presence route |
 | Team default | environment variable `OMB_CLOUD_TEAM_LANGUAGE` | a tag | the Team Cloud |
 
 The `general.language` entry accepts `z.string().trim().max(16)` with
-`/^[a-z]{2,3}(-[a-z0-9]{2,8})*$|^$/i` (`server/app-settings/registry.ts:175`).
+`/^[a-z]{2,3}(-[a-z0-9]{2,8})*$|^$/i` (`server/app-settings/registry.ts:180`).
 It does not lower-case the value. The tier is "safe" (`:152-155`). Only the
 owner can write it in their own turn. Another person or a guest gets 403
 (`server/app-settings/host.ts:165`, `server/app-settings/host.test.ts:145-182`).
@@ -923,7 +1180,8 @@ owner can write it in their own turn. Another person or a guest gets 403
 ### 4.4 `source-hashes.json`
 
 - Shape: `{ "version": 1, "locales": { "<code>": { "<key>": "<sha256 hex>" } } }`.
-- 15 languages. The hash is SHA-256 of the English value only.
+- 15 languages (16 at `54a74441f`: `th` came in `e998a70bc`, changed up to
+  v0.1.190). The hash is SHA-256 of the English value only.
 - Hashes for each language: `de` 4,569, `es` 6,757, `fr` 4,170, `hi` 4,022,
   `ja` 8,293, `pt-br` 12,340, `zh` 12,263, `zh-tw` 10,582, `uk` 4,439, `vi`
   6,252, `tr` 6,252, `pl` 7,453, `ru` 7,507, `it` 11,919, `ko` 7,984.
@@ -935,7 +1193,9 @@ owner can write it in their own turn. Another person or a guest gets 403
   with no hash: `it` 427, `pt-br` 8, `de` 4. Two merges of main into the
   Italian branch dropped hashes that the branch had recorded (changed after
   v0.1.187). The table of "Changes up to `fa1a92378`" has the hash counts
-  of each pack.
+  of each pack. At `54a74441f` only `pt-br` `model.section.newThreads` has
+  no hash. The table of "Changes up to `54a74441f`" has the counts
+  (changed up to v0.1.190).
 - Sample: `de` `voice.liveCall.title` has the hash of "Live call voice".
 
 ### 4.5 Coverage of each pack (script output)
@@ -970,7 +1230,9 @@ missing from all 15 packs.
   at `238f2c67e`.
 - The table above is at `e1cc6a290`. The table at `fa1a92378` is in
   "Changes up to `fa1a92378`". There, `it` has 12,349 keys (99.7 %, 34
-  missing) and `pt-br` 12,383 (changed after v0.1.187).
+  missing) and `pt-br` 12,383 (changed after v0.1.187). The table at
+  `54a74441f` is in "Changes up to `54a74441f`". It has a 16th pack, `th`
+  (12,372 keys, 98.7 %) (changed up to v0.1.190).
 - German has all 497 `server.*` keys, because a test needs them (6.2). `vi`
   has 285 of the 497.
 - The values equal to English are mostly brand names, codes and texts with
@@ -1040,7 +1302,7 @@ missing from all 15 packs.
 - The finished and pinned lists of the inbox show "New thread" and "Shared
   chat" as catalog words (3.9, changed after v0.1.187).
 - The activity-log window of lending gets `locale: nativeText.intlTag`
-  (`electron/main.mjs:1477-1479`).
+  (`electron/main.mjs:1478-1480`).
 - Server lines in a chat, in notifications and in push titles (3.7).
 
 ## 6. The tests
@@ -1048,13 +1310,14 @@ missing from all 15 packs.
 ### 6.1 Vocabulary and locale tests in `src/locales/`
 
 A setup file of Vitest, `src/testing/all-locales.ts`, adds a getter that reads
-each pack from disk (`vite.config.ts:63`, `src/testing/all-locales.ts:16-18`).
+each pack from disk (`vite.config.ts:77`, `src/testing/all-locales.ts:16-18`).
 So a test can switch the language at once, and `Object.entries(locales)`
-gives 20 tags: 16 packs and the 4 aliases.
+gives 20 tags: 16 packs and the 4 aliases. At `54a74441f` it gives 21 tags,
+with `th` (computed from `src/locales/index.ts:29-51`, not run) (changed up to v0.1.190).
 
 | Test | What it enforces | Packs |
 |---|---|---|
-| `vocabulary.test.ts` | A table of retired product names, each with its replacement (`:11-28`). The vendor name of one cloud is allowed only next to "own key" (`:31-37`). Each pack keeps the brand verbatim and has no old name (`:116-125`). Source files, parsed with the TypeScript AST, have no retired name (`:75-87`, `:127-138`). The docs site too (`:140-152`). Ten "copy names a control" checks (`:180-183`) | English, all packs, en and pt-br |
+| `vocabulary.test.ts` | A table of retired product names, each with its replacement (`:11-28`). The vendor name of one cloud is allowed only next to "own key" (`:31-37`). Each pack keeps the brand verbatim and has no old name (`:117-126`). Source files, parsed with the TypeScript AST, have no retired name (`:76-88`, `:128-139`). The docs site too (`:141-153`). Ten "copy names a control" checks (`:181-184`) | English, all packs, en and pt-br |
 | `everyday-words.test.ts` | Internal words (engine, instance, server, workspace, VPS, Local VM) are banned on 15 groups of everyday screens (`:7-37`, `:70-80`). Placeholders and code are removed first (`:105`). The count left for each pending word is in an `it.todo` title, so it reports and never fails (`:136-139`) | English |
 | `welcome-words.test.ts` | The same idea for `onboarding.*` and `cloudWelcome.*`. Exact words of the welcome (`:17-23`) | English |
 | `words.test.ts` | No "Organisation" or "workspace" (`:11-16`), with three allowed "workspace" keys (`:9`). It made the splash line say "installation" (`51d39f70b`, changed after v0.1.187). 17 named files have none of about 50 phrases (`:39-45`). No em dash in onboarding (`:47-52`) | English |
@@ -1071,7 +1334,7 @@ gives 20 tags: 16 packs and the 4 aliases.
 | `vm-confirm.test.ts` | Exact words of one confirm (`:9-14`) | English |
 
 There is no ratchet among these files. Lists of exceptions fail when an entry
-is no longer needed (`vocabulary.test.ts:133-137`,
+is no longer needed (`vocabulary.test.ts:134-138`,
 `everyday-words.test.ts:117-123`, `departments.test.ts:26-30`). Several tests
 have a floor so that a broken scan cannot pass on nothing.
 
@@ -1133,10 +1396,10 @@ decision covers it.
 
 | Part | The reference | Ours now | Where it goes |
 |---|---|---|---|
-| English catalog | `src/locales/en.json`, flat, 12,345 keys (12,383 at `fa1a92378`, changed after v0.1.187) | None | `crates/bot-desktop/ui/src/locales/en.json`, or a folder that the window, the shell and `bot-core` all read (T3) |
+| English catalog | `src/locales/en.json`, flat, 12,345 keys (12,383 at `fa1a92378`, changed after v0.1.187; 12,537 at `54a74441f`) | None | `crates/bot-desktop/ui/src/locales/en.json`, or a folder that the window, the shell and `bot-core` all read (T3) |
 | Lookup in the window | `src/lib/i18n.ts`, `src/locales/index.ts` | None | `crates/bot-desktop/ui/src/i18n/` (React and TypeScript, D13) |
 | Draw again after a change | `src/lib/use-active-locale.ts`, `src/lib/locale-memo.ts` | None | the same folder |
-| Language setting | `src/lib/language-preference.ts`, `src/components/AppSettingsRows.tsx:207-231`, `server/app-settings/registry.ts:173-177` | None | the settings of step 6 in `bot-core` (`settings.rs`), and the settings screen in `bot-desktop` (T4) |
+| Language setting | `src/lib/language-preference.ts`, `src/components/AppSettingsRows.tsx:207-231`, `server/app-settings/registry.ts:178-182` | None | the settings of step 6 in `bot-core` (`settings.rs`), and the settings screen in `bot-desktop` (T4) |
 | Per-person language | `server/host/person-languages.ts`, `server/routes/presence.ts` | None | Not needed while we have one person (D10). Later with teams |
 | Server lines | `server/server-lines.ts`, `server/language.ts`, `server/server-line-packs.ts` | None | `bot-core`, a module such as `lines.rs`, or keys on the wire (T1) |
 | Coded lines | `server/chat-notices.ts`, `server/user-errors.ts` | None | `bot-protocol` message types (T1) |
@@ -1145,7 +1408,7 @@ decision covers it.
 | Check script | `scripts/generate-locale.mjs --check` | None | a script in `scripts/` or a test in `bot-desktop/ui` (T6) |
 | Draft tool | `scripts/generate-locale.mjs <code>` | None | a developer script (T7) |
 | Vocabulary tests | `src/locales/*.test.ts` | None | Vitest in `bot-desktop/ui` (T9) |
-| Title language | `server/thread-title.ts:49` | None | the title job, when it comes |
+| Title language | `server/thread-title.ts:51` | None | the title job, when it comes |
 
 ## 8. Where we can be better
 
@@ -1189,7 +1452,7 @@ decision covers it.
   table has 13 languages (`server/host/brief-words.ts:842`) while `it.json`
   has `brief.*` keys and no table uses them. The role name differs between
   the German table (`server/host/first-hour-words.ts:74`) and the German
-  pack. `electron/lending-words.mjs:4-261` is a copy that needs its own test.
+  pack. `electron/lending-words.mjs:4-277` is a copy that needs its own test.
 - Judgment call: no release problem of section 5.
 - Ours: a word that a person reads is a key in the catalog. A test fails on
   a hard-coded English text that reaches a message, as the reference guard
@@ -1218,14 +1481,14 @@ for the window, the shell and `bot-core`.**
 the system".**
 
 - Problem in the reference: `""` means "follow the computer" in the help
-  text of the setting (`server/app-settings/registry.ts:174`), and the
+  text of the setting (`server/app-settings/registry.ts:179`), and the
   window follows the computer. On the server, `""` passes `??`
-  (`server/index.ts:691`), `forPlace()` returns `""`
+  (`server/index.ts:693`), `forPlace()` returns `""`
   (`server/host/person-languages.ts:82`) and the server lines are English
   (`server/language.ts:5`). `config.json` stores `""`
-  (`server/config.ts:907`). The reference also keeps three language values
+  (`server/config.ts:870`). The reference also keeps three language values
   with different checks (4.3). The config field has no regex at all
-  (`server/config.ts:40`, `:373-374`).
+  (`server/config.ts:44`, `:340-341`).
 - Section 5: none directly. It is a defect, not a release theme.
 - Ours: `language: Option<LanguageTag>` in `Settings` (step 6, `bot-core`).
   `None` is "follow the system". `LanguageTag` is a type that only a valid,
@@ -1295,7 +1558,7 @@ an allow list.**
 - Follows the reference: tests on the English catalog that ban retired and
   internal words (`src/locales/vocabulary.test.ts:11-28`,
   `src/locales/everyday-words.test.ts:70-80`), with stale exception lists
-  that fail (`vocabulary.test.ts:133-137`).
+  that fail (`vocabulary.test.ts:134-138`).
 - Ours: a test that bans the names that `AGENTS.md` forbids in product text,
   and the internal words that our docs pages do not use with a person.
   Judgment call. It turns a rule of `AGENTS.md` into a check.
@@ -1313,7 +1576,7 @@ path check of the reference.**
 **T11. The title job follows the reference.**
 
 - The title prompt asks for "the same language as the user's request"
-  (`server/thread-title.ts:49`). It does not use the setting. We take the
+  (`server/thread-title.ts:51`). It does not use the setting. We take the
   same line when the title job comes. The fallback title is a catalog key,
   not fixed English (`server/thread-title.ts:6`). Judgment call.
 
@@ -1334,12 +1597,12 @@ path check of the reference.**
 | Problem | In this feature | Proposal |
 |---|---|---|
 | A secret or an access right in the wrong place | The draft tool uses the developer's own `claude` CLI sign-in. It reads no key. It sends only English UI texts. The child gets the whole environment (`scripts/generate-locale.mjs:461-469`). The model settings entry `general.language` is writable only by the owner in their own turn (`server/app-settings/host.ts:165`) | T7 |
-| Tests that fail by chance, and a red main branch | The check blocks a merge (`ci.yml:101-102`) and a push that touches `src/locales/` (`scripts/pre-push-check.mjs:29`). The ratchet fails a pull request that changes released English. The release step can record a stale hash and make the bump pull request red (`scripts/generate-locale.mjs:386-392`). Two tests depend on the ICU data of Node, one on a fixed temporary file name (6.4) | T6 |
+| Tests that fail by chance, and a red main branch | The check blocks a merge (`ci.yml:101-102`) and a push that touches `src/locales/` (`scripts/pre-push-check.mjs:29`). The ratchet fails a pull request that changes released English. The release step can record a stale hash and make the bump pull request red (`scripts/generate-locale.mjs:386-392`). This happened in the bump of v0.1.188 (`a81454074`): three Italian hashes were stale, and `f6fb45de4` corrected them the next day (changed up to v0.1.190). Two tests depend on the ICU data of Node, one on a fixed temporary file name (6.4) | T6 |
 | A file written over after a failed read | The draft tool refuses a damaged pack and throws on a parse error (`:146-152`, `:543-544`). Its writes are atomic (`:186-210`). A missing hash file reads as empty and turns the check off (`:164`). A damaged `person-languages.json` is written over by the next ping (`server/host/person-languages.ts:37-48`) | T5, T6 |
 | A feature added, then removed or reversed | No language was removed. The pt-br completeness gate of the check script lived 15 days (`a87de3f96`, `b561a8fca`), but two tests still keep `pt-br` complete (corrected after v0.1.187). `cloudMove.*` lived three weeks (159 keys). `tr` came "100%" and is 50.6 % now (3.11). | T12 |
 
 v0.1.186, "Titles: written in the conversation's language": the prompt asks
-for the language of the request text (`server/thread-title.ts:49`, commit
+for the language of the request text (`server/thread-title.ts:51`, commit
 `22bd7149b`). It does not use the language setting or
 `conversationLanguage` (3.9).
 
@@ -1352,6 +1615,8 @@ for the language of the request text (`server/thread-title.ts:49`, commit
   runs it, and what `--safe-mode` and `--restricted` do in the installed CLI.
 - `release.yml` and `scripts/release-ci.mjs` were read by grep only.
 - That a production build makes one chunk for each pack. No build was run.
+  At `54a74441f` the build names one chunk, `locale-en`, for `en.json`
+  (`vite.config.ts:54`).
 - How `teamHost.privateTo` decides that a thread is private to one person,
   and what it returns on a server with no team.
 - Whether the `PUT /api/config` handler checks `language` beyond the schema.
@@ -1378,6 +1643,16 @@ for the language of the request text (`server/thread-title.ts:49`, commit
   the pinned or finished list. The code path is read, the app was not run.
 - After v0.1.187: that the two `pt-br` tests failed when the splash key was
   missing. Only the message of `9e814edeb` says so. The tests were not run.
+- After v0.1.190: whether CI was red on the bump of v0.1.188 because of
+  the three stale Italian hashes. No CI log was read.
+- After v0.1.190: which merge between `8b88ba5f3` and `a81454074` dropped
+  the 421 Italian hashes.
+- After v0.1.190: that `Object.entries(locales)` gives 21 tags. It is
+  computed from `src/locales/index.ts:29-51`, not run.
+- After v0.1.190: how the missing Thai server lines and announcement
+  language were found. The messages of the fixes do not name a check.
+- After v0.1.190: the quality of the Thai values and of the Thai screen
+  words.
 - After v0.1.187: the quality of the Italian, other than the slips that
   "Changes up to `fa1a92378`" lists. The values of `zh`, `zh-tw` and
   `pt-br` were compared by key only.
