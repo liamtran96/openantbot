@@ -25,7 +25,8 @@ The main session does these steps. Batch 2 used them on 2026-11-23.
 1. Read [`reference-features.md`](reference-features.md). Choose rows of the lowest group that
    is not complete (group 1 first). Use only rows that are marked core.
    First run `gh pr list`: an open pull request can hold a batch that
-   `main` does not show yet (`MEMORY.md`, 2026-11-28).
+   `main` does not show yet (`MEMORY.md`, 2026-11-28). Read the backend
+   core only, not the UI (`MEMORY.md`, 2026-12-02).
 2. Read "What to do next" in `reference-features.md`, and the "Research" column of
    its table "What group 1 needs" (or the table of the next group).
 3. Read sections 5, 6 and 7 of [`changelog.md`](changelog.md). Write down
@@ -1243,3 +1244,86 @@ session gave the P-numbers.
     the Codex notice on Windows (`9a8edf9b2`, removed by `19250eabb`).
 - The worktrees are removed and the branches are kept.
 - The catch-up of the 33 older research files still waits for the author.
+
+## Batch 18, started 2026-12-02
+
+The author asked what the latest release of the reference brings, then said
+"plan batch 18 for v0.1.192". The first plan had four worktrees for all 26
+commits (8M to 16M tokens). The author said "just focus on the backend plan
+again focus on core dont care about much about ui", which is now a rule for
+all batches (`MEMORY.md`, 2026-12-02). The author approved the two
+worktrees of the backend plan and said "start 1".
+
+The reference is at commit `b73c43d5e`, the tag v0.1.192 (2026-12-01). It
+is 26 commits (not merges) after `54a74441f`, where batch 17 stopped, and
+none changes `enterprise/`. v0.1.191 has a release merge and no tag and no
+release. The range has the five commits after the tag v0.1.190 that batch
+17 did not read. The ten commits after v0.1.192 (team departments, the Cua
+Driver 0.63.3) are not read.
+
+The main session listed the backend files of each commit (`server/`,
+`cloudflare/composio-broker/`, `relay/`, no tests): about 900 changed
+lines. It mapped them to the research files that cite them, and grouped
+the files by the steps of the plan.
+
+| # | Worktree | Steps | Research and plan files | Owned commits | Proposals | Pull request |
+|---|---|---|---|---|---|---|
+| 1 | `update-core-settings-and-store-192` | 5, 6, 7, 8 | `turn-limits`, `chat-driver-tool-calls`, `app-settings`, `environments-and-flags`, `newer-config-unavailable`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `store-and-data-format`, `composition-root`, `headless-server`, `security-model` | `801c1ff7f` (`maxTurnToolCalls` and config), `cf7237a2c` (server part), `0e546223d`, `173f6235e`, `665f06f63`, `fca6bf9f7`, `49fea0d26`, `8017cc84d` | P1235, P1236 | |
+| 2 | `update-team-tools-and-apps-192` | 11, 12, 14, 16 | `skills`, `team-structure`, `agent-tools`, `connected-apps`, `chat-apps-and-tables`, `bot-attachments`, `threads` | `801c1ff7f` (`teammateSkills`), `e9ab2c9a7`, `fed50f025` (server part), `71e14fadd`, `09cc1bf48` (server part), `b3c00671d` | P1237 to P1243 | |
+
+- The estimate is 1.5M to 2.5M tokens for each worktree, 3M to 5M in total.
+  The agent of row 1 estimated 1.9M to 2.2M.
+- Row 1 started on Fable 5.2, the default of the agent. The author said
+  "wait use opus 5.5". The agent stopped its workflow after about 1.5
+  minutes, the session changed to Opus 5.5 with `/model`, and the three
+  readers started again on Opus 5.5 from their kept reports. Row 2 starts
+  with `--model claude-opus-5-5`.
+- Row 2 started on 2026-12-03 with `orca agent launch --model claude-opus-5-5`, after the author said "continue 2 worktrees". Row 1 had stopped at the usage limit with 4 of 11 files done, and finished after the reset.
+- The main session gives the P-numbers from P1235.
+- Commits with no reader, and why:
+  - The desktop pairing screen (`0fc5d3173`, `267b6ec24`) and the menu
+    part of `cf7237a2c`: Electron and UI only.
+  - Skill Burger replay (`9c1c3062a`): saved steps and computer use are
+    "not planned" in `reference-features.md`.
+  - Shorter sample app names, and samples on Team Clouds (`66687f49f`):
+    the row "Published apps" is open and not in the plan.
+  - UI only: the thread pill (`139ddb978`), menus open on press
+    (`7ed611639`), a chat switch in one frame (`5b4db98d9`), stream pacing
+    and the mascot (`63bb251af`), the chat header (`dafd2f446`), the
+    composer cutout (`5c15bcfde`), the selectors of the OpenAI-compatible
+    server lists (`d409a8121`), and two test commits (`2032c3c58`,
+    `a6a717886`).
+- Row 2 used P1237 to P1241, P1242 (its VB10) and P1243 (its VB20).
+- The main session checked seven key claims of row 1 and six of row 2 at
+  `b73c43d5e`, and all agree with the code. Some of them:
+  1. `turn-limits`: the chat loop reads `maxTurnToolCalls` once a turn
+     (`server/drivers/openai-chat.ts:533`, `:738`), 10 to 1000, default 200
+     (`server/config-switches.ts:12-14`).
+  2. `store-and-data-format`: `cache_size = -16384` is the sixth pragma
+     (`server/message-db.ts:51`). A replaced connection prepares its own
+     statement (`:162-165`).
+  3. `environments-and-flags`: the reload route refuses with 403 any
+     caller but the desktop app (`server/routes/config-reload.ts:24`).
+  4. `team-structure`: `teammateSkills` "off" refuses before the check of
+     the changes, and "ask" always gives the card
+     (`server/host/teammate-skills-host.ts:152-159`).
+  5. `skills`: the all-bots path of `skill_manage` does not read the
+     setting (`server/index.ts:13382-13386`).
+  6. `connected-apps`: `authorize` reads the held session before it lists
+     the accounts (`cloudflare/composio-broker/src/index.ts:712-714`).
+     `09cc1bf48` ran both at the same time, and `b3c00671d` put the order
+     back the same day. No tag has the fault.
+- Decide first: P1238 (only the person can change a setting that limits
+  the authority of a bot), P1243 (one user id for the account list, the
+  plan and the link) and P1236 (a log line names a bad value's field, not
+  the value).
+- Not corrected yet, from the reports of the agents:
+  - Each report lists facts for research files that no worktree of this
+    batch owns: `bot-box`, `bot-coordination`, `automations`, `avatars`,
+    `desktop-shell`, `assignment-runtime`, and the files that cite
+    `server/index.ts` after line 1407 at `54a74441f` (4 lines lower).
+  - Two changes were reversed on the same day, for `changelog.md`
+    section 6: `09cc1bf48` by `b3c00671d`, and the page rule of
+    `fed50f025` by `71e14fadd`.
+  - Reader 2 of row 1 lists 13 citations that do not fit their declared
+    commit, for example `docs/plan/security-model.md:149`.
