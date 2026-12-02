@@ -32,6 +32,10 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
     "(changed in v0.1.190)", "(new in v0.1.190)" or "(added in
     v0.1.190)". These are the drafts and the file attachments
     of the Email app.
+  - `b73c43d5e` (2026-12-01, the tag of the release v0.1.192): the section
+    "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
+    "(changed in v0.1.192)". Updated on 2026-12-03 to this commit. The
+    section also gives the lines that moved in this range.
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. Nine subagents read nine groups of
@@ -478,6 +482,147 @@ The reader checked these commits and found no change to this feature:
 `57e3fe35b` (a test of the drafts no longer loads the translation packs)
 and `0897f8978` (a backup test of the thread titles).
 
+## Changes up to `b73c43d5e` (v0.1.192)
+
+From `54a74441f` (the tag v0.1.190) to `b73c43d5e` (2026-12-01, the tag of
+the release v0.1.192), four commits change this feature. Each line number
+in this section is at `b73c43d5e`, unless it has another commit as a
+prefix. v0.1.191 has a version commit (`49fea0d26`) but no tag.
+`announcements/releases.json` at `b73c43d5e` has no entry for v0.1.191 or
+v0.1.192, so this section has no release note quote. This section
+describes the net `git diff 54a74441f b73c43d5e`, and it also names two
+changes that the range adds and then reverses.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The relay keeps the last good `tools/list` of at most 128 backends and at most 16 pages of each backend. Past 16 pages, it keeps the first pages and not the later ones | `fed50f025`, `71e14fadd` | v0.1.192 | `server/connector-tools-list.ts:37-44`, `:92-96`; test `server/connector-tools-list.test.ts:234-259` | 3.5 (point 9), 4.3 |
+| The broker `authorize` reads the Session of the installation before it lists the accounts. The net change is one comment line. Inside the range, `09cc1bf48` made the two reads run at the same time, and `b3c00671d` put the order back | `09cc1bf48`, `b3c00671d` | v0.1.192 | `cloudflare/composio-broker/src/index.ts:712-714` | 3.7 (point 2) |
+| The desktop's private messages, with the managed-broker access, reach the server through one dispatcher. A message that comes before a receiver registers is kept until the start is over | `0e546223d` | v0.1.192 | `server/parent-port.ts:1-8`, `:42-68`, `:71-74`; `server/index.ts:1403`, `:1478`, `:15019` | 3.1 (point 6) |
+
+1. **The bounds of the last good tool list** (`fed50f025`, then
+   `71e14fadd` on the same day).
+   - Before v0.1.192 the map of the last good lists had no limit
+     (`54a74441f:server/connector-tools-list.ts:37`).
+   - Now `MAX_TOOL_LIST_BACKENDS` is 128 and `MAX_TOOL_LIST_PAGES` is 16
+     (`server/connector-tools-list.ts:37-38`).
+   - `rememberToolsList` deletes the backend, then sets it again. So a
+     backend that answers moves to the newest end. When the map holds 128
+     backends, the oldest one goes (`:40-44`).
+   - A page that the map does not hold yet is kept only while the backend
+     has fewer than 16 pages. A page that the map holds already is
+     replaced (`:95`). The comment gives the reason: "a walk starts at the
+     first page, so the head is what a fallback serves" (`:94`).
+   - `fed50f025` first removed the oldest page when a 17th page came. The
+     oldest page is the first page, from which each walk starts.
+     `71e14fadd` reversed that 45 minutes later: "past the 16-page cap a
+     later page is not kept, instead of evicting the first page a fallback
+     walk starts from". No release has the first form.
+   - The new tests make 131 backends. Then the first backend gets the 503
+     of its outage, and the newest backend gets its kept list. A list of
+     21 pages keeps the first page and the pages up to cursor `c15`, and
+     cursor `c16` gets the 503 (`server/connector-tools-list.test.ts:234-259`).
+   - The caller did not change (`server/composio.ts:298`).
+   - The effect for a bot: in an outage, the relay answers the kept pages.
+     A page that it does not keep gets the 5xx. Then the bridge answers
+     that page with the four meta tools, by its outage rule
+     (`server/connector-proxy.ts:284-306`). A backend that the map dropped
+     has no fallback, so its first page gets the same outage answer.
+   - Problems of section 5: "Memory and the number of processes": the
+     cache now has a limit. "A feature added, then removed or reversed":
+     the page rule changed two times on one day.
+2. **The order of the reads in the broker `authorize`** (`09cc1bf48`,
+   then `b3c00671d`). This is a security fix of a fault that the range
+   adds and removes. No tag has the fault.
+   - At `54a74441f` the order was correct. `authorize` waited for
+     `heldSession` (`54a74441f:cloudflare/composio-broker/src/index.ts:710`),
+     then listed the accounts of `actingUser(installation)` (`:713`).
+   - `09cc1bf48` ("broker hot paths") put the two reads in one
+     `Promise.all` (`09cc1bf48:cloudflare/composio-broker/src/index.ts:712-715`).
+     The call `actingUser(installation)` then ran before `heldSession`
+     could read the row again.
+   - `b3c00671d` put the order back, with the comment "The session first:
+     it can move the installation to another user, and the listing must be
+     that user's." (`cloudflare/composio-broker/src/index.ts:712-714`).
+   - The reason: `heldSession` (`:354-362`) calls `verifySession`
+     (`:397-427`). The stored row can have another acting user than the
+     row that this request read. Then `verifySession` reads the row again
+     and copies it into the same object (`Object.assign`, `:404-406`,
+     `:417-419`). The acting user is `shared_user_id ?? composio_user_id`
+     (`cloudflare/composio-broker/src/common.ts:14-16`). Only the adopt
+     route writes `shared_user_id`, and it also clears `session_id`
+     (`cloudflare/composio-broker/src/sharing.ts:85`).
+   - So the fault needed an adopt on the same installation while an
+     `authorize` ran. Then the plan used the accounts of the former user
+     of the installation, and the link used the Session of the adopted
+     user. The checks of a label and of the cap of 10 read the wrong
+     accounts (`planAccountLink`, `:716-722`). `plan.replace` could delete
+     accounts of the former user that are not active and that have the
+     same label, with `revoke_on_delete=true` (`:724-727`). Adopt refuses
+     when the former user has an active account
+     (`cloudflare/composio-broker/src/sharing.ts:80-83`).
+   - Both users belong to installations of one person, because adopt needs
+     a code that the person's other installation makes
+     (`cloudflare/composio-broker/src/sharing.ts:39-54`, `:62-70`). The
+     answer of `authorize` has no list of accounts. So nobody could see
+     the accounts of another user.
+   - The window: the pull request of `09cc1bf48` came into `main` at
+     20:42 (+0530) on 2026-12-01, and the fix at 22:20. CI deploys the
+     broker after each push to `main`
+     (`cloudflare/composio-broker/README.md:18-23`). So the hosted broker
+     may have run the wrong order for about 1.5 hours. `git tag
+     --contains 09cc1bf48` gives only v0.1.192, which has the fix.
+   - The other reads of accounts already wait for the Session first
+     (`connectedServices` `:666-670`, `connectionStatus` `:679-684`,
+     `disconnectAccount` `:766-767`). The local server in the project-key
+     mode lists the accounts of the user of its Session
+     (`server/composio.ts:857-860`). `b3c00671d` adds no test.
+   - Problems of section 5: "A secret or an access right in the wrong
+     place": a change for speed broke the rule of v0.1.131 ("Bind MCP
+     sessions to the current acting user") for a short time. "A feature
+     added, then removed or reversed": the same day. No release note names
+     it.
+3. **The desktop's private port** (`0e546223d`). The server now listens on
+   the port of the desktop in one place (`server/parent-port.ts:1-8`).
+   Each receiver gets every message in the order of arrival, also the
+   messages that came before it registered (`:42-68`). The server ends
+   that backlog when it starts to listen (`server/index.ts:15019`). The
+   receiver of the server reads the managed-broker access message as
+   before (`server/index.ts:1478`). The commit message and the comment of
+   the file name a lost owner capability, not the broker access
+   (`server/parent-port.ts:3-5`). The research of the desktop shell
+   has the details.
+4. **Lines that moved.** Each citation in sections 2 to 9 is at the commit
+   that the top of this file gives for it. At `b73c43d5e`, these
+   citations are at these lines:
+
+   | File | Cited at | Old | At `b73c43d5e` |
+   |---|---|---|---|
+   | `server/connector-tools-list.ts` | `96ff84455` | `:1-97`, `:37` | `:1-105`, `:39` |
+   | `cloudflare/composio-broker/src/index.ts` | `96ff84455` | `:712-713`, `:715-721`, `:712-722` | `:711-714`, `:716-722`, `:711-723` (`:107-110`, `:297`, `:312-322` did not move) |
+   | `server/index.ts` | `54a74441f` | `:12949`, `:10930-10936`, `:14221-14222`, `:14225` | `:12945`, `:10926-10932`, `:14217-14218`, `:14221` |
+   | `server/index.ts` | `96ff84455` | the relay `:14144-14314` | `:14108-14278`. Each relay line is 36 lower, for example `:14146-14150` is `:14110-14114` and `:14313` is `:14277` |
+   | `server/index.ts` | `96ff84455` | the card routes `:14773-14832`, the Apps routes `:14738-14762` | `:14662-14721`, `:14627-14651` (111 lower) |
+   | `server/index.ts` | `96ff84455` | the token `:1574-1602`, `:1649-1665`, `:1667-1670` | `:1575-1603`, `:1650-1666`, `:1668-1671` |
+   | `server/index.ts` | `96ff84455` | `:1477`, `:1897-1898`, `:7786-7788`, `:8249`, `:9661-9674`, `:11344-11354`, `:11584-11587`, `:12044`, `:12750-12757` | `:1478`, `:1898-1899`, `:7769-7771`, `:8229`, `:9633-9646`, `:11312-11322`, `:11546-11549`, `:12006`, `:12713-12720` |
+   | `server/index.ts` | `fa1a92378` | `:2929`, `:8239`, `:9664`, `:10004-10030`, `:10012` | `:2927`, `:8229`, `:9654`, `:9994-10020`, `:10002` |
+   | `server/config.ts` | `238f2c67e` | `:40`, `:345` | `:44`, `:327` |
+   | `server/config.ts` | `96ff84455` | `:344-345`, `:715`, `:734-735`, `:883-885`, `:989-990` | `:326-327`, `:679`, `:698-699`, `:846-848`, `:953-954` |
+   | `server/routes/config.ts` | `96ff84455` | `:405-416`, `:409`, `:574-595` | `:435-446`, `:439`, `:608-629` |
+   | `server/request-auth.ts` | `96ff84455` | `:312-313`, `:412-415`, `:533-540`, `:580-585` | `:319-320`, `:427-430`, `:553-560`, `:600-605` |
+
+   Most of these lines moved before `54a74441f`. In this range,
+   `server/index.ts` is 4 lines shorter after its line 1402
+   (`0e546223d`). `server/request-auth.ts` gets one line at 523
+   (`66687f49f`). `server/routes/config.ts` gets two lines at 677
+   (`801c1ff7f`). No connector code of these files changed.
+
+The reader checked the other changes of `server/index.ts`, `server/config.ts`,
+`server/routes/config.ts` and `server/request-auth.ts` in this range, and
+found no change to this feature. `09cc1bf48` also changes the app events of
+the broker (`cloudflare/composio-broker/src/app-events.ts`, `triggers.ts`),
+`server/app-docs.ts` and `server/routes/jobs.ts`. These changes keep the
+same answers, and other research files have them. Its UI part was not read.
+
 ## 2. Files read completely
 
 Line counts are at `96ff84455`.
@@ -518,7 +663,9 @@ Line counts are at `96ff84455`.
 | `server/connector-arguments.ts` | 217 |
 | `server/connector-verdict.ts` | 203 |
 | `server/connector-app-tools.ts` | 242 |
-| `server/connector-tools-list.ts` | 97 |
+| `server/connector-tools-list.ts` | 97 (105 at `b73c43d5e`, read completely) |
+| `server/connector-tools-list.test.ts` (read at `b73c43d5e`, the new tests only) | 259 |
+| `server/parent-port.ts` (new in v0.1.192, read at `b73c43d5e`) | 74 |
 | `server/connector-tools.ts` | 48 |
 | `shared/connector-scopes.ts` (a re-export) | 1 |
 | `packages/phone-protocol/src/connector-scopes.ts` | 149 |
@@ -648,7 +795,8 @@ feature):
 | `src/components/AppTile.tsx` (301) | 50-180, 198-301 |
 | `server/email/tools.ts` | 19-45 (read completely at `54a74441f`, see above) |
 | `server/drivers/claude.ts` | 1045-1060 |
-| `cloudflare/composio-broker/src/index.ts` | 107-110, 297, 312-322, 712-722 |
+| `cloudflare/composio-broker/src/index.ts` | 107-110, 297, 312-322, 712-722. At `b73c43d5e` (902 lines): 1-30, 290-445, 655-790, 848-851 |
+| `cloudflare/composio-broker/src/common.ts`, `sharing.ts` (at `b73c43d5e`) | `common.ts` 14-16. `sharing.ts` (89) 39-89 |
 | Small helpers | `server/connector-request-items.ts` 1-35, `src/lib/connector-poll.ts` 1-44, `src/lib/connector-status.ts` 1-74, `src/lib/mcp-sign-in.ts` 26-36, `packages/phone-protocol/src/wire.ts` 240-260, `src/state/store.tsx` 1526-1556, 2805-2830, `src/components/PluginsPanel.grants.test.ts` 190-260 |
 
 ## 3. How it works
@@ -709,7 +857,11 @@ feature):
    Later changes go by a parent-port message
    `{type: "<product>:managed-composio", access}`
    (`electron/main.mjs:1216-1227`, `server/composio-broker-access.ts:27-44`,
-   `server/index.ts:1477`). `access: null` clears the access.
+   `server/index.ts:1477`). `access: null` clears the access. Since
+   v0.1.192 the server hears that port through one dispatcher, which keeps
+   a message that comes before a receiver registers
+   (`b73c43d5e:server/parent-port.ts:1-8`, `:42-68`,
+   `b73c43d5e:server/index.ts:1478`) (changed in v0.1.192).
 7. **An unreadable store.** A macOS keychain can say "temporarily
    unavailable" at launch. The desktop tries again after 100, 200, 400 and
    800 ms (`electron/secure-credentials.mjs:1-40`). "Unavailable" must never
@@ -1020,6 +1172,11 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    each backend (endpoint and credential) in memory. It serves it on a
    thrown error, a 5xx or a 429. A 4xx is never masked (`server/connector-tools-list.ts:1-97`).
    Only when that cache is empty does the bridge use the four meta tools.
+   Since v0.1.192 the cache holds at most 128 backends and 16 pages of
+   each backend. The oldest backend goes first. Past 16 pages, the first
+   pages stay and a later page is not kept
+   (`b73c43d5e:server/connector-tools-list.ts:37-44`, `:94-95`) (changed
+   in v0.1.192).
 
 ### 3.6 A bot asks for an app: the connector card
 
@@ -1125,6 +1282,13 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
       (`src/components/AppTile.tsx:89-99`).
    The broker runs the same function (`cloudflare/composio-broker/src/index.ts:715-721`).
    On the broker, a failed account list counts as no accounts (`:712-713`).
+   The broker reads the Session first and then lists the accounts of the
+   user of that Session. The Session read can move the installation to
+   another user (`b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`,
+   `:404-406`). The local server lists the accounts of the user of its
+   Session too (`server/composio.ts:857-860` at `b73c43d5e`) (changed in
+   v0.1.192: the section "Changes up to `b73c43d5e` (v0.1.192)" has the
+   fault that the range added and removed).
 3. **Links last 10 minutes** in Composio (`src/lib/connector-oauth.ts:8-9`).
    The UI keeps a pending link in memory only, with its `createdAt`. It
    reuses the link for 10 minutes and does not renew the clock (`:11-13`,
@@ -1553,7 +1717,7 @@ default `https://backend.composio.dev/api/v3.1`), `OMB_COMPOSIO_TOOLKITS_API`,
 |---|---|---|
 | The service slugs (60 s, stale to 5 min) | `server/composio.ts:600-606` | yes |
 | The shared inventory (20 s) | `server/composio-inventory-cache.ts:15-18` | yes |
-| The last good `tools/list` of each backend | `server/connector-tools-list.ts:37` | yes |
+| The last good `tools/list` of each backend, at most 128 backends and 16 pages each (changed in v0.1.192) | `server/connector-tools-list.ts:37` (`:37-44` at `b73c43d5e`) | yes |
 | The auth config lists (60 s) | `server/composio-project.ts:145-147` | yes |
 | The `mcp-session-id` of each backend (LRU 512) | `server/composio.ts:114-125` | yes |
 | The held send cards (`OutboundRequestService`) | `server/outbound-requests.ts:22` | yes. A card that waits cannot settle after a restart |
@@ -1765,6 +1929,7 @@ Simple mode hides the row (`src/components/bot-panel/AdvancedSettingsRow.tsx:9`)
 | The desktop broker registration. With an own key or the switch off, nothing goes to the broker | `electron/managed-composio.test.mjs:16-210` |
 | A Cloud home: 401-only rotation, never an unsaved token, never a new installation over an unreadable file | `server/cloud-connected-apps.test.ts:88-415` |
 | The bridge: numbers, the card request, the local `initialize`, the 3 s list budget, the four meta tools in an outage, no tools on a refusal, the grants filter, the named tools, the argument fitting | `server/connector-proxy.test.ts:52-891` |
+| The last good list keeps at most 128 backends, drops the oldest, and keeps the first 16 pages of a long list (added in v0.1.192) | `b73c43d5e:server/connector-tools-list.test.ts:234-259` |
 | Scopes: the read verbs, the account limit, a batch refused whole, the widening rules | `shared/connector-scopes.test.ts:13-218` |
 | The scope hint only on failed calls | `server/connector-scope-hint.test.ts:17-115` |
 | End to end: a read-only Gmail hides `gmail.send_email`. A HighLevel write is refused. A file is uploaded and a hidden file is refused | `server/connected-app-tools.e2e.test.ts:49-192` |
@@ -1970,19 +2135,33 @@ reference has here come after the list.
     v0.1.190).
     - Why: the person can see later what the bot saved, and which files
       left the computer.
+21. **The account plan reads the accounts of the user of the link
+    Session.** The broker reads the acting user from a record that the
+    Session read can change in place
+    (`b73c43d5e:cloudflare/composio-broker/src/index.ts:404-406`,
+    `:417-419`). So the order of two reads decides whose accounts the plan
+    checks. One change for speed broke that order, and the fix came on the
+    same day (`09cc1bf48:cloudflare/composio-broker/src/index.ts:712-715`,
+    `b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`). The local
+    server takes the user from the Session that it links with
+    (`server/composio.ts:857-860` at `b73c43d5e`).
+    - Why: one user value, taken from the Session and given to the list,
+      the plan and the link, cannot get out of step. In Rust a read of the
+      row gives a new value and does not change the old one in place.
 
 **Problems of `changelog.md` section 5 in this feature:**
 
 | Problem | In the reference now | Point |
 |---|---|---|
-| A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit. Since v0.1.190 (`d265ee46c`), an Email app send or draft can carry up to 10 of the bot's own files, by the source rule of `attach_file`. At Full access no card names them, and no row names them (`54a74441f:server/index.ts:12949`, `54a74441f:server/email/host.ts:187`) | 2, 3, 4, 13, 20 |
+| A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit. Since v0.1.190 (`d265ee46c`), an Email app send or draft can carry up to 10 of the bot's own files, by the source rule of `attach_file`. At Full access no card names them, and no row names them (`54a74441f:server/index.ts:12949`, `54a74441f:server/email/host.ts:187`). In the range to v0.1.192, a change for speed made the broker list the accounts of the former user while an adopt moved the installation. The fix came on the same day, and no tag has the fault (`b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`, commits `09cc1bf48`, `b3c00671d`) | 2, 3, 4, 13, 20, 21 |
 | The same work done two times, or lost | v0.1.54 is fixed for one label (`shared/connector-account-link.ts:29`). Open: pending accounts with other labels stay. Reconnect deletes first. Handled in v0.1.190: a draft replace saves the new draft first and reports a failed delete, so the bot does not save it again (`54a74441f:server/email/client.ts:495-497`) | 5, 6, 16 |
 | State lost at a restart | The Session and the user ids are saved (`server/composio-session.ts:240`). The Cloud token is saved before use (`server/cloud-connected-apps.ts:176-177`). The v0.1.141 note "keep their saved keys when they restart" is probably about command MCP servers (section 9). Open: held sends | 9 |
 | A file written over after a failed read | v0.1.151 is fixed for `credentials.bin` (`electron/secure-credentials.mjs:42-61`) and `config.json` (`server/config.ts:883-885`). Open: four other files | 7 |
 | One slow or stuck part blocks the others | v0.1.177 is fixed: 1 s `initialize`, 3 s list, four meta tools (`server/connector-proxy.ts:38-42`). 5 s wait for the slugs (`server/composio.ts:603`). Open: a room turn fails when the apps setup throws | 10 |
 | The approval model changed | No card at Full access (v0.1.111), then 25 a day (v0.1.141), then no cap (v0.1.144). Now: no card and no cap at Full access with no rule. "Ask every time" holds at every level on the Composio path (`server/outbound-hold.ts:31-37`). Open: the Email app path, which since v0.1.190 also carries files. A draft is not an outbound tool, so a saved "Always allow" approves it (`54a74441f:packages/phone-protocol/src/outbound.ts:126`) | 8 |
 | The size of the tool list of one turn | The bridge reads its own share of the budget (`server/drivers/turn-mcp.ts:65-79`). The grants filter trims the list. The "three small tools" are the tool directory (`agent-tools.md:70`). In v0.1.190 the estimate of the Email group grows from 1300 to 1900 tokens for each request, for the draft tool (`54a74441f:packages/phone-protocol/src/tool-groups.ts:13`, commit `b32b52cb5`) | none new |
-| A feature added, then removed or reversed | The two-key Connect flow became one project key (v0.1.22, commit `81a9e5432`), then the managed broker became the default. Grants by five verb classes were planned and superseded (`docs/superpowers/plans/2026-08-31-04-connector-scopes.md:3-9`). A read and write level was built later. A warning dialog for the first grant was removed, and its strings stay (`en.json:6898-6901`) | 1 |
+| Memory and the number of processes | Since v0.1.192 the last good tool lists have a limit: 128 backends and 16 pages each (`b73c43d5e:server/connector-tools-list.ts:37-38`). Before, the map had no limit | none new |
+| A feature added, then removed or reversed | The two-key Connect flow became one project key (v0.1.22, commit `81a9e5432`), then the managed broker became the default. Grants by five verb classes were planned and superseded (`docs/superpowers/plans/2026-08-31-04-connector-scopes.md:3-9`). A read and write level was built later. A warning dialog for the first grant was removed, and its strings stay (`en.json:6898-6901`) . In the range to v0.1.192, two changes were reversed on the same day: the order of the broker reads (`09cc1bf48`, `b3c00671d`) and the page that the last good list drops (`fed50f025`, `71e14fadd`) | 1 |
 
 ## 9. Not verified
 
@@ -2017,6 +2196,22 @@ reference has here come after the list.
   `server/tool-count-limit.ts` and `server/tool-schema-profile.ts` were not
   read. The values of the tool-count cap and of the schema profiles are not
   known here.
+- From the update to v0.1.192:
+  - The hosted broker. Whether CI deployed the parallel reads of
+    `09cc1bf48` between 20:42 and 22:20 (+0530) on 2026-12-01, and whether
+    an adopt ran during an `authorize` in that time, is not known. The
+    deploy log was not read.
+  - Whether a Composio `tools/list` has more than 16 pages. The bridge
+    passes the cursor of the engine to the relay. The page size of
+    Composio was not checked.
+  - `electron/main.mjs`, `src/App.tsx`, `src/components/AppGrantPrompt.tsx`,
+    `src/components/SidebarConnectApps.tsx`, `src/components/ChatView.tsx`,
+    `src/components/GroupView.tsx`, `src/components/ConnectorCard.refusal.test.ts`
+    and `src/locales/en.json` changed in this range. This file cites them.
+    Their cited lines may have moved. They were not checked, because this
+    update read only the server and the broker.
+  - The broker tests were not run. No test covers an adopt during an
+    `authorize`.
 - The broker itself, beyond the routes that the local server calls and
   `cloudflare/composio-broker/src/index.ts:107-110`, `:297`, `:312-322`,
   `:712-722`.

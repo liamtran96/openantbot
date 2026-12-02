@@ -33,6 +33,12 @@ steps that fit.
   was checked). The other line numbers stay at the commit that their
   section names. An older line that the range moved or made wrong has a
   mark "(changed in v0.1.190, ...)".
+- **Updated on 2026-12-03 to commit `b73c43d5e`** (the tag of the release
+  v0.1.192). This file is correct at `b73c43d5e` for the changes that the
+  section "Changes up to `b73c43d5e` (v0.1.192)" names. That section gives
+  its line numbers at `b73c43d5e`, and it lists the cited lines that moved.
+  An older line that the range changed has a mark "(changed in v0.1.192,
+  ...)".
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -510,6 +516,73 @@ writer of this update checked the key facts against the code at `54a74441f`.
 - `1c472d59b` adds a "1 point" label that `c2367fd86` removes with the
   count row. `42287c2cb` and its revert `658ee0755` change nothing in the
   net.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section covers the range `54a74441f..b73c43d5e`, which ends at the tag
+of the release v0.1.192 (2026-12-01). Each line number in this section is
+at `b73c43d5e`. It gives the net change of the range. The GitHub release
+v0.1.192 (published 2026-12-02) has this line for these changes: "**The
+server keeps less in memory** (its caches are now bounded) and reuses
+database statements." `announcements/releases.json` at `b73c43d5e` has no
+entry after v0.1.187.
+
+No source file of the feature changed in the range: a `git diff --stat`
+of `server/chat-apps.ts`, `server/chat-apps-mcp.ts`, `server/mcp-app-*.ts`,
+`server/routes/chat-apps.ts`, `server/routes/bot-page-rpc.ts`,
+`server/page-files.ts`, `server/drivers/agents-app-tools.ts`,
+`server/tool-summary.ts`, `shared/app-frame/` and
+`packages/phone-protocol/src/app.ts` is empty. The changes are in the page
+store and in the message database. One reader read them.
+
+### The changes
+
+1. **The page store keeps the metadata of 64 pages in memory.**
+   1. `AppDocs` has a new map `metaCache` from a document id to its
+      manifest and its parsed data (`server/app-docs.ts:55-56`, `:62`).
+   2. A new private function `readMeta` reads the manifest and the data
+      file one time. A hit moves the entry to the end of the map. A new
+      entry removes the oldest when the map has more than 64
+      (`META_CACHE_MAX`, `:106-126`).
+   3. `readFile` and `video` use only `readMeta` (`:129-139`). `read` uses
+      it, and it still reads the HTML file at each call (`:168-177`).
+   4. The store is keyed by content: the document id is the SHA-256 of the
+      ids of the HTML and of the data (`:1-3`, `:150`). A document id
+      always names the same manifest, so a kept entry cannot be wrong.
+   5. The sweep removes the entry of a removed manifest. It clears the
+      whole map when it removes a data file (`:191-192`).
+   6. A removed entry costs one more read and parse of two small JSON
+      files. The person sees no change.
+   7. `read` gives the same `data` object to each caller (`:173`). It is not
+      verified that no caller changes that object.
+   8. Commit `09cc1bf48` (the broker hot paths and other speed work).
+      Sections: 3.1, 3.3, 4.6. Problems of section 5: none. It answers
+      no release line.
+2. **The message database: a page cache and kept statements.**
+   1. The connection now has `PRAGMA cache_size = -16384`, a page cache of
+      16 MiB (`server/message-db.ts:51`). `synchronous = NORMAL` stays, so
+      the fact of section 8 item 8 does not change.
+   2. The statements of `appDocRefs` (`:666-669`) and `liveAppRows`
+      (`:671-674`) now come from the statement cache `prepared`
+      (`:162-170`). The SQL text is the same.
+   3. Commits `173f6235e`, `665f06f63`. The full account is in
+      [`threads.md`](threads.md), section "Changes up to `b73c43d5e`".
+      Problems of section 5: none.
+3. **Line moves.**
+   - `server/app-docs.ts` has 228 lines (203 at `54a74441f` and at
+     `42f86aefd`, because the file did not change between them). Lines
+     1 to 54 did not move. Lines 59 to 100 are 4 lines lower. The
+     temporary file and the rename of a write (`:96-98` before) are at
+     `:100-102`. The whole write is at `:91-104`. The content id of
+     `put` (`:120-124` before) is at `:146-150`. `put` is at `:141-166`.
+   - `server/message-db.ts` has 984 lines. The pragmas are still at
+     `:51`. `liveAppRows` is at `:671-674` (`:673-675` at `54a74441f`).
+   - `server/index.ts` has 15,153 lines. Each line from 1408 on has a
+     number that is 4 lower. Two cited lines of the section before
+     moved. `:11922` (the published pages) is now `:11918`. `:12414` (the
+     file routes of the chat apps and the local apps) is now `:12410`.
+   - `server/request-auth.ts` got one line of comment at `:523-524`. Its
+     cited lines (`:74-78`, `:410-420`, `:428-429`) did not move.
 
 ## 2. Files read completely
 
@@ -1764,8 +1837,10 @@ Each point has a reason. The author decides each one in
    blocks the others" (v0.1.153, v0.1.178). A busy app should not close the
    app of another server.
 8. **`fsync` for the page files.** AppDocs writes a temporary file and
-   renames it, with no `fsync` (`app-docs.ts:96-98`). SQLite runs with
-   `synchronous = NORMAL` (`message-db.ts:49-50`, `:51` at `54a74441f`). After a power cut, the
+   renames it, with no `fsync` (`app-docs.ts:96-98`, `:100-102` at
+   `b73c43d5e`). SQLite runs with
+   `synchronous = NORMAL` (`message-db.ts:49-50`, `:51` at `54a74441f` and
+   at `b73c43d5e`). After a power cut, the
    row can name a document that is empty or missing. The window then shows
    "This app's page is not stored on this computer." Reason: "state lost at
    a restart or a crash". This is a judgment call: the reference shows no

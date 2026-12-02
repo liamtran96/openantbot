@@ -26,7 +26,10 @@ corrected where a fact changed. The changes from `238f2c67e` to `fa1a92378`
 v0.1.187)". A fact that they changed has the mark "(changed after
 v0.1.187)". The changes from `fa1a92378` to `54a74441f` (2026-12-01, the
 tag v0.1.190) are in "Changes up to `54a74441f` (v0.1.190)". A fact that
-they changed has the mark "(changed in v0.1.190)".
+they changed has the mark "(changed in v0.1.190)". The changes from
+`54a74441f` to `b73c43d5e` (2026-12-02, the merge of the release branch
+v0.1.192) are in "Changes up to `b73c43d5e` (v0.1.192)". A fact that they
+changed has the mark "(changed in v0.1.192)".
 
 ## 1. In short
 
@@ -270,7 +273,10 @@ so the Chief does not see a shared bot there.
    once when `appliesDirectly` says so (`:149-150`,
    `server/index.ts:13406`). At `fa1a92378` a target that is not covered
    also gives the card (`server/host/teammate-skills-host.ts:151-152`)
-   (changed after v0.1.187).
+   (changed after v0.1.187). At `b73c43d5e` the server setting
+   `teammateSkills` comes first: `off` refuses each change, and `ask`
+   always gives the card (`teammate-skills-host.ts:152-159` at
+   `b73c43d5e`) (changed in v0.1.192).
 5. A record `teammate-skills/<requestId>.json` keeps the content hash of
    each skill. The folder has mode 0700 and the file mode 0600 (`:48`,
    `:55-58`).
@@ -525,6 +531,154 @@ of this file. They move lines and change file sizes only.
   `chat-and-teams.mdx:55` and `:75-80` are now `:61` and `:81-86`.
 - `src/components/room-feed/RoomFeedView.tsx:161` is now `:162`.
 
+## Changes up to `b73c43d5e` (v0.1.192)
+
+Each line number in this section is at `b73c43d5e` (2026-12-02, the merge
+of the release branch v0.1.192), unless it names another commit. This file
+was read before at `54a74441f`. `git tag --contains` gives v0.1.192 for
+each commit of this section. No v0.1.191 tag exists.
+`announcements/releases.json` has no entry after 0.1.187, so no release
+note names these changes. One reader read the commits `801c1ff7f` (only
+its teammate skills part) and `e9ab2c9a7`, and the diff of
+`server/index.ts` of the other commits of the range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A server setting `teammateSkills` decides how a Chief changes the skills of its teammates: `apply` (the default, as before), `ask` (always the card, at each approval level, Full access too) or `off` (refused, and the action is not in the tool) | `801c1ff7f` | v0.1.192 | `server/config-switches.ts:8-17`, `:37-43`; `server/config-switches-live.ts:6`, `:9`; `server/host/teammate-skills-host.ts:34-35`, `:152-159`; `server/index.ts:1802-1803`, `:11126` | "Teammate skills" of the v0.1.187 section, 3.9 |
+| `GET /api/config` gives `teammateSkills` at the top level, not in `features` | `e9ab2c9a7` | v0.1.192 | `server/index.ts:11564` | none (the window reads it) |
+
+**The setting, step by step.**
+
+1. The setting is the key `teammateSkills` of `config.json`. Its values
+   are `apply`, `ask` and `off`. The default is `apply`
+   (`server/config-switches.ts:8-10`).
+2. The server reads the file each time that it needs the value, so a
+   change works from the next call, with no restart. A cache keeps the
+   value until the stamp of the file changes. A file saved in the last two
+   seconds is read on each call (`server/config-switches-live.ts:6`, `:9`;
+   `server/config.ts:724-734`).
+3. `stage` checks the Chief level first. A bot without it gets the old 403
+   (`server/host/teammate-skills-host.ts:151`).
+4. With `off`, `stage` refuses with 403 and the text "Changing other bots'
+   skills is turned off on this server. Nothing was changed; the person
+   can change a bot's skills in that bot's settings." It does not check
+   the changes, and it writes no record and no card
+   (`teammate-skills-host.ts:152-153`; `server/config-switches.ts:17`;
+   test `server/host/teammate-skills-host.test.ts:304-311`).
+5. With `ask`, the change always goes on the card. The comment says:
+   "With the server set to "ask", always the card too, at every approval
+   level." (`teammate-skills-host.ts:156-159`). The test shows the card
+   at `full-access` and at `self` (`teammate-skills-host.test.ts:292-302`).
+6. With `apply`, or with no `mode` function, the old rules stay: the card
+   in a room or for a target that is not covered, else `appliesDirectly`
+   (`teammate-skills-host.ts:152`, `:159`).
+7. The tool list follows the setting at the start of each turn. With
+   `off`, a Chief's `skill_manage` has no `teammates` action and no
+   `changes` field (`server/index.ts:1802-1803`;
+   `server/agents-turn.ts:55`). [`agent-tools.md`](agent-tools.md) has the
+   tool list part.
+8. Who may change the setting:
+   - The person, with `PUT /api/config`. The route takes only the three
+     values, and `null` removes the key (`server/config-switches.ts:22-25`;
+     `server/config.ts:870`; `server/routes/config.ts:677-678`).
+   - The person, with a hand edit of `config.json`.
+   - A bot, with the tool `app_settings` and the id `bots.teammateSkills`
+     (`server/app-settings/registry-config.ts:104-111`). The entry is a
+     `section`, so its tier is `safe`, not `owner-only`
+     (`server/app-settings/registry.ts:47-48`, `:65-67`). A safe write
+     applies at once with Undo, in the owner's own conversation only
+     (`server/app-settings/host.ts:158-189`). On a Team Cloud or a hosted
+     workspace no turn counts as the owner's own, so a bot cannot write
+     it there (`:67-68`, `:164-165`). The commit message says
+     "owner only". That means the owner's own conversation, not the tier.
+
+**Edge cases and gaps.**
+
+- **The guarded bot can lift the guard.** Read from the code. The Chief
+  has `app_settings` in its tool list also when the setting is `off`
+  (`server/drivers/agents-catalog-goldens/profiles.json:2099-2163`). In
+  the owner's own conversation, the Chief can set `bots.teammateSkills` to
+  `apply`. This is possible only on this computer or on a self-hosted
+  server, in a turn that the owner started: on a Team Cloud or a hosted
+  workspace the tool refuses each write (`server/app-settings/host.ts:67-68`,
+  `:164-165`). That write applies at once (`server/app-settings/host.ts:164-186`),
+  and the next `skill_manage` call reads the new value. No `describe`
+  refusal guards this entry (`registry-config.ts:104-111`). The test
+  `server/app-settings/host.test.ts` sets the value from a bot turn. No
+  test runs the two calls one after the other.
+- **A bad value is the least strict mode.** The stored value is read
+  "leniently" (`server/config-switches.ts:4-5`). A value that is not one
+  of the three, such as `asks` or `true`, gives `apply` with one log line
+  (`:37-43`). A `config.json` that is not valid JSON is ignored, and the
+  defaults are used (`server/config.ts:662-678`). So the setting is then
+  `apply`, the least strict value.
+- **A card from before the change.** `resolve` and `undo` do not read the
+  setting (`teammate-skills-host.ts:188-221`, `:224-247`). So a card made
+  before a change to `off` can still be approved, and an applied change
+  can still be undone. This is the person's own action. No test covers it.
+- **The setting covers one path only.** It gates only the action
+  `teammates` (`server/index.ts:13382`). The path for all bots
+  (`skill_manage` with `all_bots`, or an update or a delete of a skill on
+  all bots) runs next on the same line, and does not read the setting
+  (`server/host/skills-for-all-bots-host.ts:185-194`). So with `off`, a
+  bot can still put a new skill, on, onto each bot of the person, where
+  `appliesDirectly` allows it (`:194`).
+  [`skills.md`](skills.md) has this path.
+- **A turn that started before the change.** The tool list keeps the
+  value from the start of the turn. `stage` reads the value at the call.
+  So a turn that started at `apply` and calls after a change to `off`
+  gets the refusal (`server/index.ts:1803`, `:11126`).
+
+**Lines that moved.** The citations of `server/host/teammate-skills-host.ts`
+in this file are at `238f2c67e` or at `fa1a92378`. The file is the same
+at `fa1a92378` and `54a74441f`. Each line was found by its text at
+`b73c43d5e`.
+
+| What | At `238f2c67e` | At `fa1a92378` | At `b73c43d5e` |
+|---|---|---|---|
+| `TEAMMATE_SKILL_CHANGES_MAX` | `:20` | `:21` | `:23` |
+| The record schema | `:37-41` | `:38-42` | `:42-46` |
+| The record path, the write (0700, 0600), the drop | `:48-59` | `:49-60` | `:53-64` |
+| `turnAll`, "still changed" | `:74-87`, `:79-82` | `:75-88`, `:80-83` | `:79-92`, `:84-87` |
+| `checked` | `:89-117` | `:90-118` | `:94-122` |
+| `appendCard` | `:119-142` | `:120-143` | `:124-147` |
+| The bot names on the card | | `:114`, `:125` | `:118`, `:129` |
+| `stage` | `:145-176` | `:146-178` | `:150-185` |
+| The Chief check in `stage` | `:146` | `:147` | `:151` |
+| The room rule, the cover rule | `:149-150` | `:151-152` | `:156-159` |
+| The record is dropped after a failure | `:157-160` | `:159-162` | `:166-169` |
+| `resolve` | `:179-212` | `:181-214` | `:188-221` |
+| `undo` | `:214-238` | `:216-240` | `:224-247` |
+
+- `server/index.ts`: at `54a74441f`, lines 1402 to 1407 became two lines
+  (`0e546223d`). Each line after 1407 at `54a74441f` is 4 lower at
+  `b73c43d5e`. Lines up to 1401 do not move. The citations at
+  `54a74441f` in this file move: `:4150-4153` → `:4146-4149`, `:4156-4160`
+  → `:4152-4156`, `:4170` → `:4166`, `:5554` → `:5550`, `:6150-6153` →
+  `:6146-6149`, `:6173` → `:6169`, `:6178` → `:6174`, `:6561` → `:6557`,
+  `:6580` → `:6576`, `:7485-7486` → `:7481-7482`, `:8599` → `:8595`,
+  `:8612-8619` → `:8608-8615`, `:9054` → `:9050`, `:9067` → `:9063`,
+  `:9073` → `:9069`, `:9085-9090` → `:9081-9086`, `:9525-9536` →
+  `:9521-9532`, `:9738` → `:9734`, `:9879-9880` → `:9875-9876`, `:11353`
+  → `:11349`, `:13212` → `:13208`, `:13241` → `:13237`, `:13260` →
+  `:13256`, `:13386` → `:13382`, `:3043-3045` → `:3039-3041`. `:1051-1065`
+  does not move.
+  The citations at older commits were not found again.
+- `server/drivers/agents-catalog.ts` (914 → 917): lines up to 900 do not
+  move, so `:120-121`, `:381-383`, `:748`, `:769-784` and `:773` stay. The
+  strip of a non-Chief `skill_manage` (`:904-907` at `54a74441f`, with the
+  enum filter at `:906`) is now the function `withoutTeammates` at
+  `:901-907` (the enum filter at `:905`). A non-Chief gets it at `:911`,
+  and a Chief gets it at `:909` when the setting is `off`.
+- `server/request-auth.ts`: +1 after line 523 (`66687f49f`). So
+  `:592-598` and `:765-769` at `238f2c67e` are `:597-603` and `:770-774`.
+  `:111` and `:118` do not move.
+- `server/routes/team-owners.ts`: +3 near line 104 (`fed50f025`). So
+  `:121-153` is `:124-156`. The file has 158 lines.
+- `server/peer-roster.ts`, `server/team-setup-requests.ts`,
+  `server/store.ts`, `server/direct-apply.ts` and
+  `server/host/outside-lineage.ts` did not change in the range.
+
 ## 2. Files read completely
 
 All paths are in the reference project. The reports of the subagents are
@@ -700,6 +854,24 @@ only from the part that was visible.
 Git history (read-only): `git show` of `78c79a440`, `5819d22d6`,
 `6f38b547e` and `838e320c1`, `git log -S` for "not walls",
 `peers?: string[]`, `canAccessTeam`, `git tag --contains 838e320c1`.
+
+**Read again at `b73c43d5e`** (the update to v0.1.192). The tables above
+stay at their commits.
+
+| File | Lines at `b73c43d5e` | How |
+|---|---|---|
+| `server/host/teammate-skills-host.ts` | 250 | whole |
+| `server/config-switches.ts`, `server/config-switches-live.ts` | 54, 10 | whole |
+| `server/host/teammate-skills-host.test.ts` | 312 | diff, lines 283-312 |
+| `server/teammate-skills.e2e.test.ts` | 98 | diff, lines 78-95 |
+| `server/app-settings/registry-config.ts` | 233 | lines 1-40, 95-125 |
+| `server/app-settings/registry.ts` | | lines 1-80, 330-356 (search) |
+| `server/app-settings/host.ts` | | lines 1-5, 156-200 (search for the rest) |
+| `server/host/skills-for-all-bots-host.ts` | | lines 1-20, 185-200 (search) |
+| `server/config.ts` | 1,192 | diff, lines 655-734 |
+| `server/routes/config.ts` | | diff, lines 670-680 |
+| `server/index.ts` | 15,153 | diff of the range, lines 1395-1410, 1574-1610, 1795-1807, 11555-11566, 13370-13392 |
+| `server/request-auth.ts`, `server/routes/team-owners.ts` | 786, 158 | diff, and the cited lines found by search |
 
 ### 2.3 Claims that the lead checked against the code
 
@@ -1823,3 +1995,15 @@ reference has here:**
   - `server/index.ts` and `server/store.ts` were read in the changed
     ranges only. The test `server/room-parallel-threads.e2e.test.ts` was
     read by its name and its first lines, and not run.
+- From the update to v0.1.192 (`b73c43d5e`):
+  - A Chief that sets `bots.teammateSkills` back to `apply` and then
+    applies changes to teammates. This is read from the code. No test of
+    the reference runs the two calls in one turn, and nobody ran it.
+  - The approval of a card that was made before a change to `off`. Read
+    from the code, not tested.
+  - The release note of v0.1.192 was not read. `announcements/releases.json`
+    at `b73c43d5e` stops at 0.1.187.
+  - The window part of the setting (one row in Advanced mode, under "You
+    and your bots → Limits", from the commit message) was not read.
+  - The citations of `server/index.ts` at commits older than `54a74441f`
+    were not found again.

@@ -23,6 +23,10 @@ the reference project.
 - **Updated on 2026-12-01 to reference commit `54a74441f`** (v0.1.190).
   New proposals: P1128 and P1129, at the end of this file. The reference
   repaired the ZIP part of the problem of P931, not its text part.
+- **Updated on 2026-12-03 to reference commit `b73c43d5e`** (v0.1.192).
+  No new proposal. The reference repaired the part of P306 where a large
+  read blocks the server, not the part where each read is whole. See the
+  section at the end of this file.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -639,3 +643,27 @@ P-numbers. Line numbers are at `54a74441f`.
   is safe).
 - Repaired in part: the problem of P931 (the ZIP readers loop now, the
   text reader does not).
+
+## Older proposals that the update to `b73c43d5e` (v0.1.192) changes
+
+The research of this update is the section "Changes up to `b73c43d5e`
+(v0.1.192)" of [`bot-attachments.md`](../research/features/bot-attachments.md).
+Line numbers here are at `b73c43d5e`.
+
+- **P306 (one read path for files):** repaired in part.
+  - `GET /api/attachments/<name>` now reads with the async
+    `readAttachmentAsync` (`server/routes/threads.ts:512`,
+    `server/attachments.ts:787-796`, commit `fed50f025`). A large file no
+    longer blocks the other requests during its read.
+  - The read is still whole. The route keeps the whole file in memory and
+    cuts an audio range from it (`server/routes/threads.ts:514-538`). So
+    the "Memory and the number of processes" part of the problem of P306
+    stays.
+  - Three readers stay synchronous and whole
+    (`server/host/share.ts:47`, `server/routes/cloud-send.ts:73`,
+    `server/routes/workspace-banner.ts:39`).
+  - The visibility rule of an unused upload did not change. P306 stays as
+    it is. Its source lines moved: `readAttachment` is at
+    `server/attachments.ts:776-785`, and the route is at
+    `server/routes/threads.ts:511-539`.
+

@@ -35,6 +35,12 @@ marked "(changed after v0.1.187)" are at that commit.
 section "Changes up to `54a74441f` (v0.1.190)" and each statement marked
 "(changed in v0.1.190)" are at that commit.
 
+**Updated on 2026-12-03 to commit `b73c43d5e`** (the tag v0.1.192). The
+section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
+"(changed in v0.1.192)" are at that commit. That section also gives the
+place at `b73c43d5e` of each line of `server/index.ts` that the section
+"Changes up to `54a74441f`" cites.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md`, `docs/comparison.md` or `docs/desktop-window.md` is
 ours, and so is `AGENTS.md`. Every other path is in the reference project,
@@ -517,6 +523,92 @@ Not recorded as a change, because the range added it and took it back:
 - A refusal of post_to_thread on a closed thread that names the next call
   (`3bbef66ef`, reverted by `5e834000d`). The refusal is still
   `server/host/work-thread.ts:27`.
+
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section covers `54a74441f..b73c43d5e`. All line numbers in this
+section are at `b73c43d5e` (the tag v0.1.192, 2026-12-01). Each item gives
+the net change of `git diff 54a74441f b73c43d5e`. The GitHub release
+v0.1.192 (published 2026-12-02) has this line for these changes: "**The
+server keeps less in memory** (its caches are now bounded) and reuses
+database statements." `announcements/releases.json` at `b73c43d5e` has no
+entry after v0.1.187. One reader read the commits that
+put limits on server caches (`fed50f025`, `71e14fadd`) and the diff of the
+cited files of the other commits.
+
+1. **The message database keeps its prepared statements.** The statements
+   of `server/message-db.ts` now come from one cache, a map from the SQL
+   text to the statement (`:36`, `:162-170`).
+   1. About 45 call sites changed from `db().prepare(...)` to `prepared(...)`.
+      Inside a transaction they use `preparedOn(connection, ...)`.
+   2. `deleteThreads` is at `:642-655`. It is still one transaction with
+      `PRAGMA synchronous = FULL` (`:233-241`). Its four `DELETE` lines now
+      use cached statements (`:646-651`). `beforeCommit` still runs inside
+      the transaction (`:653`). So the file save of a thread delete is
+      still inside the SQL transaction (section 3.5).
+   3. A connection that is not the open handle prepares its own statement
+      and does not keep it. The doc comment says: "a cached one would run
+      on the other database" (`:162-165`). The map is new when the handle
+      opens again (`:155`) or closes (`:983`).
+   4. The map has no size limit. Its keys are fixed SQL texts. A few texts
+      have two or more forms, for example `forgetNotificationReader`
+      (`:326`).
+   5. The connection now has `PRAGMA cache_size = -16384`, a page cache of
+      16 MiB (`:51`). `synchronous = NORMAL` stays.
+   6. Tests: the cache size (`server/message-db.test.ts:718-719`), a read
+      and a write after a close and an open (`:726-739`), and a new
+      statement when the database file went (`:741-757`).
+   7. Commits `173f6235e`, `665f06f63`. Sections: 3.5, 4.4. Problems of
+      `changelog.md` section 5: none. The behaviour does not change.
+2. **The stamp of the room feed has a limit in memory.** `roomFeedSince`
+   keeps the stamp of each data folder in a map (`server/room-feed-since.ts:10`).
+   A new data folder now removes the oldest one when the map has 64
+   (`:27`). A removed folder reads its file again on the next call
+   (`:17-22`), and the stamp is the same. Only a file that cannot be read
+   or written gives a new stamp, which "only spares fewer old marks"
+   (`:12-13`). A server has one data folder, so the limit acts only in
+   tests. Commit `fed50f025`. Section: 4.5. Problems of section 5: none.
+3. **Line numbers of `server/index.ts` that moved.** The file has 15,153
+   lines (15,157 at `54a74441f`). Commit `0e546223d` replaced six lines at
+   `:1402-1407` with two. So each line from 1408 on has a number that is 4
+   lower. All other changes of the range in this file change one line in
+   place. The lines that the section "Changes up to `54a74441f`" cites are
+   now at these places. The text is the same:
+
+   | At `54a74441f` | At `b73c43d5e` | What |
+   |---|---|---|
+   | `:3938` | `:3934` | `handedClose.ended` |
+   | `:4108` | `:4104` | the end of a room operation ends its title attempt |
+   | `:4150-4153` | `:4146-4149` | `roomTurnBlocked` |
+   | `:4470` | `:4466` | a delete drops the title attempt |
+   | `:6337` | `:6333` | the first visible reply goes to the title attempt |
+   | `:6358` | `:6354` | the start of a turn goes to the title attempt |
+   | `:6637` | `:6633` | the end of the turn ends the title attempt |
+   | `:7383-7394` | `:7379-7390` | `threadTitleGate` |
+   | `:7485-7486` | `:7481-7482` | a one-to-one turn waits for a room turn |
+   | `:7523-7533` | `:7519-7529` | the start of a title attempt |
+   | `:8392`, `:8465` | `:8388`, `:8461` | a turn that cannot start ends the attempt |
+   | `:10700-10707` | `:10696-10703` | the title attempt of a room thread |
+   | `:11353` | `:11349` | the team board |
+
+   The same rule (4 lower from line 1408 on) applies to each line of
+   `server/index.ts` in a statement marked "(changed in v0.1.190)". It
+   applies also in the section "New proposals from the update to
+   `54a74441f`" of [`../../plan/threads.md`](../../plan/threads.md).
+
+   `server/message-db.ts` has 984 lines (991 at `54a74441f`).
+   `server/room-feed-since.ts` has 30 lines. `server/config.ts` and
+   `server/routes/config.ts` changed for other settings. Their cited lines
+   (`server/config.ts:357-360`, `server/routes/config.ts:158-168`) did not
+   move. `server/workspace.ts:16-18` did not move.
+
+The same commit `fed50f025` puts limits on other maps in memory. They are
+not facts of this file: the room post budget (`server/index.ts:9416`,
+`:13756`, `:13761`, see [`bot-coordination.md`](bot-coordination.md)), the
+owner-started routine runs (`server/index.ts:700`, `:14353`, see
+[`automations.md`](automations.md)) and the memory index dates
+(`server/workspace.ts:233`, `:257`, see
+[`session-search.md`](session-search.md)).
 
 ## 2. Files read completely
 

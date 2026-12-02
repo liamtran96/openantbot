@@ -45,6 +45,12 @@ file is correct at `54a74441f` for the changes that the section "Changes up
 to `54a74441f` (v0.1.190)" names. That section gives its line numbers at
 `54a74441f`. Two readers read the commits of the range and their net diff.
 
+**Updated on 2026-12-03 to commit `b73c43d5e`** (the tag of v0.1.192). This
+file is correct at `b73c43d5e` for the changes that the section "Changes up
+to `b73c43d5e` (v0.1.192)" names. That section gives its line numbers at
+`b73c43d5e`, and it lists the lines that moved. One reader read the commits
+of the range that change the attachment store.
+
 In names from the reference project, `<product>` replaces the product name:
 the partial file prefix `.<product>-upload-` and the response headers
 `x-<product>-kept-original`, `x-<product>-media` and `x-<product>-folder`.
@@ -427,6 +433,86 @@ The changes:
 
 Older text that this range changed is marked "(changed in v0.1.190)".
 
+## Changes up to `b73c43d5e` (v0.1.192)
+
+This section covers the range `54a74441f..b73c43d5e`. The commit
+`b73c43d5e` (2026-12-01) is the tag of the release v0.1.192. Each line
+number in this section is at `b73c43d5e`. The section describes the net
+change of the range (`git diff 54a74441f b73c43d5e`).
+
+The file `announcements/releases.json` at `b73c43d5e` has no entry after
+v0.1.187. The GitHub release v0.1.192 (published 2026-12-02) has this line
+for these changes: "**The server keeps less in memory** (its caches are
+now bounded) and reuses database statements."
+
+The changes:
+
+1. **The attachment route reads a file and does not block the server.**
+   - A new private function `attachmentPath` holds the name lock
+     (`server/attachments.ts:760-764`). The rule did not change. A name is
+     letters, digits and `-`, with png, jpg, jpeg, gif, webp, mp3 or wav. A
+     `.jpeg` name gives null.
+   - `readAttachment` uses that function and stays synchronous
+     (`:776-785`).
+   - A new function `readAttachmentAsync` reads the whole file with the
+     async `readFile` (`:787-796`). Its doc comment says: "Async variant
+     for HTTP handlers so attachment downloads do not block the event
+     loop."
+   - `GET /api/attachments/<name>` now calls `readAttachmentAsync`
+     (`server/routes/threads.ts:511-513`). The headers, the 404 and the
+     audio ranges (206 and 416) did not change (`:514-538`).
+   - The route still keeps the whole file in memory for each request. It
+     does not stream, also for a range (`:534`).
+   - Three readers stay synchronous: a bot picture as a `data:` URL
+     (`server/host/share.ts:42-48`), the bot picture that Send to My Cloud
+     sends (`server/routes/cloud-send.ts:73`) and the workspace banner
+     (`server/routes/workspace-banner.ts:39`).
+   - Test: the async reader has the same name lock. It refuses
+     `..%2F..%2Fconfig.json` and `uuid.jpeg`
+     (`server/attachments.test.ts:500-509`).
+   - Commit `fed50f025`. Problems of section 5: it fixes a part of "One
+     slow or stuck part blocks all the others". A large file no longer
+     stops the other requests while the server reads it. It does not fix
+     "Memory and the number of processes": the read is still whole.
+2. **The picture of a team member answers 304 before a read.**
+   - A new function `attachmentExistsAsync` checks the file with an async
+     `stat` (`server/attachments.ts:766-774`). It uses the name lock of
+     item 1. The old `attachmentExists` keeps its own pattern, for images
+     only (`:751-758`).
+   - The picture route of a team makes the ETag first. When
+     `If-None-Match` is the same and the file is there, the route answers
+     304 and reads no bytes (`server/routes/team-owners.ts:104-110`). Else
+     it reads with `readAttachmentAsync`, and a failed read gives 404
+     (`:111-112`).
+   - Commit `fed50f025`. [`team-structure.md`](team-structure.md) owns
+     the route. Problems of section 5: none.
+3. **The other bounded caches of `fed50f025` are not in this feature.**
+   The same commit puts a limit on maps in memory of other features. The
+   section "Changes up to `b73c43d5e`" of [`threads.md`](threads.md) and
+   of [`chat-apps-and-tables.md`](chat-apps-and-tables.md) has the ones
+   that those files cite. The UI part of the commit was not read.
+4. **Line moves.**
+   - `server/attachments.ts` has 844 lines (818 at `54a74441f`). Lines 1
+     to 759 did not move. Lines 765 to 771 of `54a74441f` are now 15
+     lines lower, and each line from 772 on is 26 lines lower. At
+     `b73c43d5e`, `readAttachment` is at `:776-785`.
+   - `server/index.ts` has 15,153 lines (15,157 at `54a74441f`). Lines 1
+     to 1401 did not move. Each line from 1408 on has a number that is 4
+     lower. So the email tool line of item 2 of the section before is
+     `server/index.ts:12945`.
+   - `server/routes/threads.ts` still has 638 lines. No line moved.
+   - `server/message-db.ts` has 984 lines. `threadsReferencing`, which
+     asks the index of attachment names, is at `:677-680`.
+
+Files read for this update: the net diff of `server/attachments.ts`,
+`server/attachments.test.ts`, `server/routes/threads.ts`,
+`server/routes/team-owners.ts` and `server/message-db.ts`. The lines
+`server/attachments.ts:1-20`, `:740-800`, `server/routes/threads.ts:495-545`
+and `server/routes/team-owners.ts:45-60`, `:95-125` at `b73c43d5e`. A grep
+for the callers of the four attachment readers in `server/`.
+
+Older text that this range changed is marked "(changed in v0.1.192)".
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -549,7 +635,7 @@ Older text that this range changed is marked "(changed in v0.1.190)".
 | The start-up scan removes only old, inactive partial files | `server/attachments.ts:142-163` |
 | Commit by `link`, EEXIST compares the digests, 409 | `server/attachments.ts:497-541` |
 | A named attachment that exists drains the body and keeps the old bytes | `server/attachments.ts:563-573` |
-| `readAttachment` reads the whole file | `server/attachments.ts:741-748` |
+| `readAttachment` reads the whole file (changed in v0.1.192: the route uses `readAttachmentAsync`, `server/attachments.ts:787-796` at `b73c43d5e`, also a whole read) | `server/attachments.ts:741-748` |
 | Clear removes files older than 10 minutes that are not kept | `server/attachments.ts:247-263` |
 | 100 MB per file, 25 MB for a read into memory | `packages/phone-protocol/src/upload-limits.ts:1-7` |
 | `saveBotAttachment`: the order of the checks, images read whole, files streamed | `server/bot-attachment.ts:168-203` |
@@ -1019,7 +1105,11 @@ pattern (`server/cloud-send-chats.ts:411-413`), so this is a second guard.
 4. **`GET /api/attachments/<name>`** (`server/routes/threads.ts:476-513`):
    1. Only names `[A-Za-z0-9-]+` with png, jpg, gif, webp, mp3 or wav. The
       function refuses `.jpeg` (`server/attachments.ts:741-748`).
-   2. It reads the whole file into memory with `readFileSync`.
+   2. It reads the whole file into memory with `readFileSync`. (changed in
+      v0.1.192, `fed50f025`: the route now reads with the async
+      `readAttachmentAsync`, still the whole file,
+      `server/attachments.ts:787-796` and `server/routes/threads.ts:512` at
+      `b73c43d5e`.)
    3. Headers: `cache-control: private, no-store`,
       `x-content-type-options: nosniff`. No `Content-Disposition`.
    4. Audio only: one range gives 206. A range that cannot be met gives 416.
