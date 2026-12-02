@@ -25,7 +25,13 @@ self-check.
   section "Changes up to `fa1a92378` (after v0.1.187)" lists them, and each
   statement marked "(changed after v0.1.187)" is at `fa1a92378`. One reader
   read the three diffs and the changed files (section 2, group `box` of the
-  update to `fa1a92378`).
+  update to `fa1a92378`). `fa1a92378` is now in the tag v0.1.190.
+- Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
+  v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+  changes, and each statement marked "(changed in v0.1.190)" is at
+  `54a74441f`. One reader for each group of commits read the diffs
+  completely, and `server/index.ts` in ranges. The box itself did not
+  change: the net diff of `server/bot-box/` is two names in a test.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -273,7 +279,8 @@ this path (`index.ts:7897`, `:7971`, `:11505`).
 This file was read at `238f2c67e` before, so it is complete up to the tag
 v0.1.187. This update reads the commits from `238f2c67e` to `fa1a92378`
 (2026-11-30, the upstream main). v0.1.188 has no tag and no release. Each
-line number in this section is at `fa1a92378`.
+line number in this section is at `fa1a92378`. These commits are now in the
+tag v0.1.190.
 
 Three commits change this feature. Their author dates are 2026-11-28, but
 none of them is an ancestor of the tag `238f2c67e` (`git merge-base
@@ -395,6 +402,128 @@ the data folder could substitute a filter that allows everything."
    "r")` (`box.ts:184`). There is still no check of the content. A process
    that can write the box folder after the start can still change the
    filter. The fix stops only the case of an old file with a loose mode.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This update reads the commits from `fa1a92378` to `54a74441f`
+(2026-12-01). `fa1a92378` and the commits after it are first in the tag
+v0.1.190, because v0.1.188 and v0.1.189 have no tag. This file was read at
+`42f86aefd`, then updated to `238f2c67e` and to `fa1a92378`, so no commit
+before the range is unread. Each line number in this section is at `54a74441f`. The section
+gives the net change of the range.
+
+The box itself did not change. The net diff of `server/bot-box/` from
+`fa1a92378` to `54a74441f` is two names on two lines of
+`server/bot-box/env.test.ts`. `server/local-vm-box.ts` has no diff. The
+other changes are in files that this file cites around the box.
+
+1. **Two new server-only names in the test of the environment**
+   (`2576853d6`, `2bfb07681`). `OMB_BOAT_SIGN_IN`
+   (`server/bot-box/env.test.ts:14`) and `OMB_CARTESIA_API_KEY` (`:17`) are
+   in the server-only set. No line moves. The set has about 308 names
+   (`:9-66`), not 306. The box passes names from an allow list, so these
+   names never reached a box. Problem of `changelog.md` section 5: none
+   fixed. It is one more example of the upkeep of the `OMB_` part (P61 and
+   P508 in section 8).
+2. **The browser gate of a self-hosted server keeps the server's own ports
+   shut inside an allow entry** (`f2aae4a25`). With `host: "server"`, an
+   allow entry of the owner that covers a private range passes each port
+   but the ports of the server's own listeners, which get the refusal
+   `omb` (`server/browser/egress/policy.ts:145-148`; test
+   `server/browser/egress/policy.test.ts:169-174`). Before, the entry
+   passed each port. The commit text gives the example of a Docker network
+   such as `172.18.0.0/16` that holds the address of the host.
+   - `ownPort(port)` checks only the port number, not the address
+     (`policy.ts:110-111`, `:146`). So each private host of an allow entry
+     is refused on a port that the server listens on. A server port that
+     is published under another host port number is not caught. The second
+     point is an inference, and no test covers it.
+   - The box gate uses the rules of `host: "cloud"` (section 3.5, point 4).
+     So this fix does not change the box.
+   - Problem of section 5: "A secret or an access right in the wrong place"
+     (a bot's browser reached the API of the server through an allow
+     entry). Fixed in v0.1.190.
+3. **The Codex home of a turn has a named placement** (`9a8edf9b2`,
+   `19250eabb`). `keepChatsOutOfCodexHistory` returns `"isolated"`,
+   `"person"` or `"unlinked"` (`server/drivers/codex-shared-home.ts:141-143`,
+   `:149-168`). Four cases keep the person's own home by design: a Team
+   Cloud, a home in the data folder, no `auth.json`, or a login in the
+   keyring (`:152`). A link that fails, or a home that cannot be made, gives
+   `"unlinked"` and writes a note to the log (`:155-163`). The comment says:
+   "Never copy or hard-link auth.json instead: Codex saves a login by
+   renaming a new file over it, so the copies would split refresh tokens"
+   (`:156-157`). `9a8edf9b2` also said this in the chat. `19250eabb`
+   removed that notice, so the net change is the log note only. The
+   fallback is the same as at `fa1a92378`. The file has 169 lines (was
+   159).
+   - Problem of section 5: "The person's own engine config reaches the
+     bots" (v0.1.104, v0.1.170, v0.1.175). Not fixed: a turn that cannot
+     link still runs in the person's own Codex home. Whether Codex reads
+     the person's `AGENTS.md` there is still not verified.
+4. **The compile cache of a Cloud home stays with the server**
+   (`daa5d2e32`, `8e6564f32`). The server child gets
+   `OMB_SERVER_COMPILE_CACHE`, not `NODE_COMPILE_CACHE`. The comment says
+   that child Node processes (engine CLIs, MCP servers, bot shells) "never
+   inherit it" (`server/cloud-home-start.ts:272-275`). When the file
+   `desktop-entry.mjs` exists, the code-trust check of the root covers it,
+   and the server child runs it (`:468`, `:503`, `:507`). Each line after
+   269 moves by 2. Whether bot processes inherited `NODE_COMPILE_CACHE`
+   before is not verified. Near the problem "A secret or an access right in
+   the wrong place": a value for the server only does not reach the bots.
+5. **A Local VM on Linux Docker gets a name for the host** (`bc9ccf459`).
+   `containerRunArgs` adds `--add-host host.docker.internal:host-gateway`
+   for Docker on Linux only (`server/container-computer.ts:783`; test
+   `server/container-computer.test.ts:1300-1313`). The name adds no reach:
+   the docs say that a desktop made before can use the gateway address
+   directly (`apps/docs/content/docs/computers/local-vm.mdx:74`). No port
+   opens and the network mode does not change. A Local VM is not a bot box,
+   and the box still refuses it (`server/local-vm-box.ts`, no diff).
+   Problem of section 5: none fixed.
+6. **The settings key `box`** (the remote computer service, not the bot
+   box) moved in `server/config.ts`: the schema is at `:328`, and the type
+   `AppConfig.box` is at `:426-427`. The type has a new field `signIn`,
+   which `loadConfig` sets and never saves (`:427`; `2576853d6`). Problem
+   of section 5: none.
+
+Lines that moved. The old line is at the commit that its statement names
+(`42f86aefd`, `238f2c67e` or `fa1a92378`). The line of this file that each
+item corrects is in brackets.
+
+1. `server/bot-box/env.test.ts`: about 306 names are about 308; `:9-66`
+   does not move (lines 1004, 1993).
+2. `server/browser/egress/policy.ts`: 165 lines are 171 (line 657). Lines
+   up to 142 do not move, so `:14`, `:24`, `:33-35`, `:118-128` and
+   `:133-139` stay. The checks of the classes `:136-147` are `:140-156`
+   (line 1030).
+3. `server/cloud-home-start.ts:474` is `:476`, with its comment at
+   `:474-475` (line 1530).
+4. `src/components/ComputerPanel.tsx`: `:133`, `:372`, `:543-618`, `:1518`
+   are `:134`, `:373`, `:544-620`, `:1517` (line 1715). The file has 1,781
+   lines (was 1,782).
+5. `server/config.ts`: `:346` is `:328` (line 633); `:454-455` is
+   `:426-427` (lines 633, 1716).
+6. `server/drivers/codex-shared-home.ts`: the cases `:144-154` (and
+   `:144-156`) are `:152` and `:155-163`, in the function `:149-168`
+   (lines 2014, 2087, 2151). `:24` does not move.
+7. Not moved: `server/container-computer.ts:245-262` (line 646).
+
+Not verified:
+
+- `server/bot-box/egress-gate.ts` and `server/bot-box/env.ts`: no diff in
+  the range. The rule `host: "cloud"` is taken from section 3.5, not read
+  again.
+- The driver side of `9a8edf9b2` (what keeps a Codex turn working on
+  Windows) is in `server/drivers/codex*.ts`, which no reader of this
+  update read.
+- Cited files that the range changes and that no reader read for this
+  file: `server/credential-env.ts` (`:49-54`), `server/drivers/acp/core.ts`,
+  `server/drivers/claude.ts`, `server/drivers/codex.ts`,
+  `server/drivers/pi.ts`, `server/drivers/chat-mcp-tools.ts`,
+  `server/drivers/codex-mcp-mount.ts`, `server/host/mcp-servers-host.ts`,
+  `server/index.ts`, `src/locales/en.json` and the other cited lines of
+  `server/config.ts`.
+- `server/container-computer.test.ts` and
+  `server/browser/egress/policy.test.ts` were read only at the lines above.
 
 ## 2. Files read completely
 
@@ -872,8 +1001,9 @@ and removes them from its command shell (`codex.ts:524-526`).
 The test "every OMB_ name the server knows has a decision"
 (`env.test.ts:149-155`) reads all source files with `git ls-files` and
 fails on an `OMB_` name that is on neither list. The server-only list in the
-test has about 306 names (`env.test.ts:9-66`). There is no such test for
-the prefixes.
+test has about 306 names (`env.test.ts:9-66`). At `54a74441f` it has about
+308, with `OMB_BOAT_SIGN_IN` and `OMB_CARTESIA_API_KEY` (changed in
+v0.1.190). There is no such test for the prefixes.
 
 ### 3.5 The egress gate
 
@@ -897,7 +1027,8 @@ An HTTP proxy on `<data folder>/box/egress.sock` (`egress-gate.ts:1-4`,
    (`egress-gate.ts:28-34`) let only public addresses through, on any port.
    Loopback and the server's own interfaces are refused as `omb`. Private
    ranges are refused as `local-network`. Metadata, link-local and reserved
-   addresses are refused with their names (`policy.ts:136-147`,
+   addresses are refused with their names (`policy.ts:136-147`; `:140-156`
+   at `54a74441f`,
    `electron/egress-addresses.mjs:19-31`, `:84-97`). At `238f2c67e` an
    address in `198.18.0.0/15`, also inside a NAT64 or 6to4 address, is
    refused as `fakeIp`, not as `reserved` (`policy.ts:133-135`, at
@@ -1396,7 +1527,8 @@ The limits that apply to a boxed bot are outside the box:
   read it ("a sandboxed one"), it uses RSS and acts only at 1.5 times the cap
   (`bot-memory-cap.ts:210-222`).
 - The only kernel memory limit is for Chrome on a Cloud home
-  (`server/cloud-home-start.ts:474`, since v0.1.180).
+  (`server/cloud-home-start.ts:474`, since v0.1.180; `:476` at
+  `54a74441f`).
 
 ### 3.14 macOS and Windows
 
@@ -1448,6 +1580,12 @@ The limits that apply to a boxed bot are outside the box:
   path (changed in v0.1.187). Search: `git grep -n -E
   "boxOn|botBox\.enabled\(\)" 238f2c67e -- server ':(exclude)*.test.ts'`
   finds no check of the Local VM before the mount.
+- At `54a74441f` a new Local VM on Linux Docker gets
+  `--add-host host.docker.internal:host-gateway`
+  (`server/container-computer.ts:783`). It is a name for the gateway of
+  the host, which the desktop could reach before. The box still refuses
+  the Local VM (`server/local-vm-box.ts` has no diff) (changed in
+  v0.1.190).
 
 ### 3.16 What this file adds to the files that are done
 
@@ -1576,7 +1714,9 @@ The window of the person shows nothing about the box (reader `callers-ui`):
   or the egress gate. The word "box" in `src/components/ComputerPanel.tsx`
   (`:133`, `:372`, `:543-618`, `:1518`) is the remote computer service,
   whose token has the settings key `box` (`server/config.ts:454-455`). It
-  is not the bot box.
+  is not the bot box. At `54a74441f` these lines are `ComputerPanel.tsx:134`,
+  `:373`, `:544-620`, `:1517` and `server/config.ts:426-427` (changed in
+  v0.1.190).
 - `/api/health` returns `box: "on"` or `"off"` (`server/routes/status.ts:64`).
   No file in `src/` reads it.
 - The full report goes only to the hosting Admin, through the signed route
@@ -1850,7 +1990,8 @@ ordered by importance.
     the CLI session token (`env.ts:53-55`).
   - The `OMB_` part costs upkeep: 61 commits in 16 days touched `env.ts` or
     its test, and only 14 changed `env.ts` (reader `history`). The test
-    keeps about 306 server-only names (`env.test.ts:9-66`). A decision next
+    keeps about 306 server-only names (`env.test.ts:9-66`; about 308 at
+    `54a74441f`). A decision next
     to each variable is cheaper.
   - `allow` lifts the deny set too (`env.ts:68`). Codex vouches for all
     names of the person's MCP servers for the whole engine process
@@ -1870,7 +2011,9 @@ ordered by importance.
     (`pi-agent-dir.ts:1-6`). No shared test checks them.
   - Codex keeps the person's own home in five cases: a Team Cloud, a home
     in the data folder, no `auth.json`, a login in the keyring, or a failed
-    link (`codex-shared-home.ts:144-154`).
+    link (`codex-shared-home.ts:144-154`). At `54a74441f` the first four
+    are at `:152`, and a failed link or home gives `"unlinked"` with a log
+    note (`:155-163`) (changed in v0.1.190).
   - The path `~/.claude/rules/**` stayed open for six weeks after v0.1.104,
     until v0.1.177 (commit `73f90abe8`).
   - The OpenCode leak came from an engine update: OpenCode 2.3.1 began to
@@ -1941,7 +2084,8 @@ ordered by importance.
   v0.1.170, v0.1.175). The box does not stop it: it is off on the desktop,
   and it masks sign-in files, not instruction files (`layout.ts:57-68`).
   Four drivers fix it in four ways (`claude.ts:1064`,
-  `acp/opencode-go.ts:715-718`, `codex-shared-home.ts:24`, `:144-156`,
+  `acp/opencode-go.ts:715-718`, `codex-shared-home.ts:24`, `:144-156`
+  (`:149-168` at `54a74441f`),
   `pi-agent-dir.ts:1-6`). The box adds the reverse problem: a bot writes
   HOME and the server reads it (v0.1.152).
 - **Memory and the number of processes** (v0.1.110, v0.1.165, v0.1.180).
@@ -2004,7 +2148,8 @@ ordered by importance.
 - Whether a Pi turn loses its saved keys, because the turn spawn passes no
   `allowEnv` (`pi.ts:428`).
 - Whether Codex reads the person's `AGENTS.md` in the cases where
-  `codex-shared-home.ts:144-154` keeps the person's own home.
+  `codex-shared-home.ts:144-154` (`:152`, `:155-163` at `54a74441f`) keeps
+  the person's own home.
 - Where the window shows the 409 `bot_box` error and the `EACCES` "folder
   the bots can write" error.
 - The display of the hosting Admin, which reads `/api/cloud/box`. It is not

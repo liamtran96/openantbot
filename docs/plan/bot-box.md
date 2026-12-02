@@ -29,7 +29,14 @@ the reference project.
   tag and no release). The reference fixed the x32 part of P587. It
   also kept a broker grant inside the path of its upstream, and gave the
   filter file `0600` in all cases. New proposals: P977 and P978, at the end
-  of this file. A line number at `fa1a92378` says so.
+  of this file. A line number at `fa1a92378` says so. `fa1a92378` is now
+  in the tag v0.1.190.
+- **Updated on 2026-12-02 to reference commit `54a74441f`** (2026-12-01,
+  the tag v0.1.190). The box did not change: the net diff of
+  `server/bot-box/` is two names in a test. The browser gate of a
+  self-hosted server no longer opens the server's own ports through an
+  allow entry. New proposals: P1181 and P1193, at the
+  end of this file. A line number at `54a74441f` says so.
 - **The main finding:** the box is a sandbox for each engine process:
   `bwrap` with its own mounts, a seccomp filter, no network of its own, an
   egress gate for the public internet and a credential broker that keeps
@@ -188,7 +195,7 @@ the reference project.
   - The `OMB_` part costs upkeep: 61 commits in 16 days changed
     `server/bot-box/env.ts` or its test, and 14 of them changed `env.ts`.
     The test keeps about 306 server-only names
-    (`server/bot-box/env.test.ts:9-66`). A decision next to each variable
+    (`server/bot-box/env.test.ts:9-66`; about 308 at `54a74441f`). A decision next to each variable
     costs less.
   - `allow` lifts the deny set too (`server/bot-box/env.ts:68`). Codex
     allows all names of the person's MCP servers for the whole engine
@@ -211,7 +218,8 @@ the reference project.
     (`server/drivers/pi-agent-dir.ts:1-6`). No shared test checks them.
   - Codex keeps the person's own home in five cases: a Team Cloud, a home
     in the data folder, no `auth.json`, a login in the keyring, or a failed
-    link (`server/drivers/codex-shared-home.ts:144-154`).
+    link (`server/drivers/codex-shared-home.ts:144-154`; at `54a74441f` the
+    first four are at `:152`, and a failed link or home is at `:155-163`).
   - The path `~/.claude/rules/**` stayed open for six weeks after v0.1.104,
     until v0.1.177 (commit `73f90abe8`).
   - The OpenCode leak came from an engine update: OpenCode 2.3.1 started to
@@ -387,7 +395,7 @@ The research file has the changes in its section "Changes up to
 `fa1a92378` (after v0.1.187)". Each line number in this part is at
 `fa1a92378` (2026-11-30, the upstream main, 112 commits after the tag
 v0.1.187). v0.1.188 has no tag and no release, so no release note names
-these fixes yet. Three commits change the box: `57837c9aa` (the path of a
+these fixes yet. These commits are now in the tag v0.1.190. Three commits change the box: `57837c9aa` (the path of a
 broker grant), `a1b649aea` (the x32 numbers in the filter) and `ae8c7cbde`
 (the mode of the filter file). The reference fixed the x32 part of P587.
 The main session gives the P-numbers of P977 and P978.
@@ -480,3 +488,93 @@ The main session gives the P-numbers of P977 and P978.
   The log of refusals of P585 also lists these.
 - **P578.** No change. `57837c9aa` limits where a grant goes, not how long
   it lives. `revokeThread` did not change (`server/bot-box/broker.ts:243-246`).
+
+## Update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line number in this part is at `54a74441f`
+(2026-12-01, the tag v0.1.190). `fa1a92378` and the commits after it are
+first in that tag, because v0.1.188 and v0.1.189 have no tag. The box did
+not change: the net diff of `server/bot-box/` is two names in
+`server/bot-box/env.test.ts`. No older proposal of this file became wrong
+or not needed. The main session gives the P-numbers
+for the labels P1181 and P1193.
+
+### Proposals
+
+- **P1181 (with P867: a gate of the desktop browser has no step yet; with
+  the box of P576 b). Each egress gate refuses the server's own listeners
+  by address and port, before any allow entry, and an allow entry cannot
+  name them.** `bot-cli` gives each gate the set of socket addresses that
+  the server listens on. The gate refuses a connection to one of them as
+  "own" before it reads the allow list. A port of another address is not
+  refused for that reason.
+  - Kind: better than the reference.
+  - **Problem in the reference:** on a self-hosted server, an allow entry
+    of the owner that covered a private range opened the server's own
+    ports to a bot's browser. The commit text of `f2aae4a25` gives a Docker
+    network such as `172.18.0.0/16`, which holds the address of the host,
+    so the bot's browser reached the API of the server. The fix is in
+    v0.1.190 (`server/browser/egress/policy.ts:145-148`; test
+    `server/browser/egress/policy.test.ts:169-174`). But `ownPort(port)`
+    checks only the port number (`policy.ts:110-111`, `:146`). So the gate
+    refuses a service of another private host when its port number is one
+    that the server uses. A server
+    port that is published under another host port number is not caught.
+    That second point is an inference, and no test covers it. The release
+    problem: "A secret or an access right in the wrong place"
+    (`changelog.md` section 5; v0.1.113 "Web pages no longer get owner
+    access", v0.1.181). This update did not read the release note of
+    v0.1.190.
+  - The box gate uses the rules of `host: "cloud"` (research section 3.5),
+    so this fix does not change the box.
+  - Our design: a type `OwnListeners` (a set of `SocketAddr`, with each
+    address of a listener on `0.0.0.0` or `::` expanded to the addresses of
+    the host). The gate checks it first. Our gate also keeps the rule that
+    a request from a bot's process carries no owner credential, so a
+    reached port still refuses it.
+- **P1193 (step 9, with P103 and P504). A turn that cannot isolate the
+  home of its engine is a typed state on the turn, and the window shows
+  it.** The driver returns where the home of the turn is: isolated, the
+  person's by design, or the person's because the isolation failed. The
+  runtime writes it on the turn row with its event. The window shows a
+  notice for the third case.
+  - Kind: better than the reference. This is a judgment call.
+  - **Problem in the reference:** when the link of the login fails (for
+    example a Windows file link refused without Developer Mode), a Codex
+    turn on the person's sign-in runs in the person's own Codex home, and
+    its chats reach the person's Codex history. Only a log line says so
+    (`server/drivers/codex-shared-home.ts:141-143`, `:155-163`). `9a8edf9b2`
+    also said it in the chat, and `19250eabb` removed that notice in the
+    same range. The near theme of `changelog.md` section 5 is "The person's
+    own engine config reaches the bots" (v0.1.104, v0.1.170, v0.1.175
+    "Codex bots no longer load your own `AGENTS.md`."). It is a judgment
+    call because this update did not verify that Codex reads the person's
+    `AGENTS.md` in that home. What is verified is that the chats reach the
+    person's history.
+  - Follow the reference: never copy a login file that its owner rotates
+    by a rename. Link it, or do not use it. The comment says: "Codex saves
+    a login by renaming a new file over it, so the copies would split
+    refresh tokens" (`:156-157`).
+
+### New facts for open proposals
+
+- **P61 and P508.** The test of the environment has about 308
+  server-only names. Two new names came by hand in the range
+  (`server/bot-box/env.test.ts:14`, `:17`). The box passes names from an
+  allow list, so the new names never reached a box.
+- **P61.** On a Cloud home, the server child now gets
+  `OMB_SERVER_COMPILE_CACHE`, not `NODE_COMPILE_CACHE`, so that child Node
+  processes "never inherit it" (`server/cloud-home-start.ts:272-275`). The
+  reference keeps a value for the server only out of the inherited
+  environment by a new name. In our design a child gets only the names of
+  its allow list, so no rename is needed.
+- **P581.** A new Local VM on Linux Docker gets
+  `--add-host host.docker.internal:host-gateway`
+  (`server/container-computer.ts:783`). It is a name for an address that
+  the desktop could reach before. The box still refuses the Local VM
+  (`server/local-vm-box.ts`, no diff). We have no Local VM (P308).
+- **The row "The person's own engine config reaches the bots".** The
+  cases where Codex keeps the person's home are now four by design
+  (`server/drivers/codex-shared-home.ts:152`) and one failure state,
+  `"unlinked"` (`:155-163`). P1193 is the proposal.

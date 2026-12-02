@@ -203,8 +203,8 @@ number below is at `238f2c67e`. The main session gives the P-numbers.
 
 One reader read the research file again from `238f2c67e` (the tag
 v0.1.187) to `fa1a92378` (2026-11-30, after v0.1.187). `fa1a92378` has no
-tag and no release. The reader read only the commits that the main session
-gave to this file. Each line number below
+tag and no release; it is now in the tag v0.1.190. The reader read only
+the commits that the main session gave to this file. Each line number below
 is at `fa1a92378`. This update has no new proposal. The new proposal of
 this group, P979, is in
 [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md).
@@ -232,3 +232,102 @@ this group, P979, is in
   (`server/doctor/start.ts:57-62`). The key is still a plain file beside
   the Vault, and a bot shell runs as the same user. So point 1 of P95 does
   not change, and the reason of P19 for the keychain stays.
+
+## Update to `54a74441f` (v0.1.190)
+
+From the section "Changes up to `54a74441f` (v0.1.190)" of
+[`../research/features/security-model.md`](../research/features/security-model.md).
+It reads the commits from `fa1a92378` to `54a74441f` (2026-12-01, the tag
+v0.1.190). `fa1a92378` and the commits after it are first in the tag
+v0.1.190, because v0.1.188 and v0.1.189 have no tag. Each line number in
+this section is at `54a74441f`. This section has no new
+proposal of its own: P1181 is in the bot-box plan.
+
+### New proposals
+
+- **P1181 (the egress check refuses our own listeners before any allow
+  entry) is in [`bot-box.md`](bot-box.md).** The update of this file found
+  the same problem (`server/browser/egress/policy.ts:110-111`, `:145-148`;
+  commit `f2aae4a25`). The proposal and its "Problem in the reference" are
+  in the bot-box plan only, so that the author decides it one time. It
+  also changes the threat model of P95: a bot's browser must never reach
+  the API of our own server.
+
+### New facts for the proposals that exist
+
+- **P95** (the threat model) gets three facts:
+  - The packaged desktop app gives the token set of a "Sign in with Boat"
+    connection to the server one time, in the variable `OMB_BOAT_SIGN_IN`
+    (`electron/main.mjs:1122`). The server deletes the variable at once
+    (`server/boat-sign-in-store.ts:41-43`). The child lists of the
+    reference also remove it (`server/credential-env.ts:22`). An app run
+    from source keeps the tokens in `boat-sign-in.json`, mode `0600`, in
+    the data folder (`server/boat-sign-in-store.ts:101-104`). A bot shell
+    runs as the same user, so it can read that file. The threat model must
+    name it with the other key files of point 1.
+  - A DevTools address of a My Chrome profile gives full control of that
+    browser and of its sign-ins. The reference sends it to the browser
+    tool in an environment variable, and gives the window only
+    `attachedChrome: true` (`server/host/browser.ts:562-564`, test
+    `server/host/browser.test.ts:530-531`).
+  - A Live call on the Codex sign-in confines its voice thread: the CLI
+    starts with the guest flags, the effective config must have the shell,
+    web search and each MCP server off, and the sandbox is `read-only`
+    (`server/live-codex.ts:93-99`, `:167-182`). When we use an engine CLI
+    for a narrow job, the threat model can require the same check of the
+    effective config before the session starts.
+- **P61** (places that copy the environment and remove some names): the
+  Codex Live child is one more. It copies `process.env`, then removes the
+  workspace credential names and three key variables of the Codex driver
+  (`server/live-codex.ts:56-58`). It then checks that the CLI reports a
+  ChatGPT account, so a key in the environment never pays for the call
+  (`:179-180`).
+- **P101** (what we do not port) gets three facts for the day a server
+  comes into the plan:
+  - The event feed `/api/events` also takes a WebSocket. Only a paired
+    browser with a cookie and a same-origin `Origin` gets it, and a
+    message from the client closes it (`server/remote-sessions.test.ts:132-154`).
+    A revoked hosted session loses the socket in 15 s
+    (`server/hosted-access.test.ts:207-225`). The desktop app and a page on
+    a loopback address keep the event stream
+    (`src/lib/websocket-events.ts:3-9`). The title of `0b5948099` says
+    that a browser on `localhost` must pair, but that part is not in
+    v0.1.190 (the net diff of `src/main.tsx` is empty).
+  - The routes `/api/boat/sign-in/*` are only for a loopback owner on the
+    own server of the desktop app. The OAuth callback is public and runs
+    before the gate: "the state is the credential, checked once"
+    (`server/boat-sign-in-host.ts:58-62`, `:95-107`;
+    `server/index.ts:12391-12392`).
+  - A Live call on the Codex sign-in is only for a loopback caller with
+    `admin`, on the `desktop` client of the local macOS app
+    (`server/live-access.ts:42-44`, `server/live-codex.ts:27-33`).
+- **P893** (the licence model is not ported): the connector of the
+  reference now starts the 5-minute wait only for a failure of the licence
+  that is still wanted, and records a late write of an older licence as
+  the licence on disk (`connector/src/licence.ts:77-88`, `:125-128`;
+  commits `154643233`, `ca422763d`). Nothing changes for us.
+- **P19, P22 and P95** (secret files): the doctor list of private files of
+  the reference has 13 names (`server/doctor/checks/secret-modes.ts:10-18`).
+  It is still a list of names, and each new token file must be added to it
+  by hand. An unreadable `boat-sign-in.json` reads as "no connection", and
+  the next sign-in writes over it (`server/boat-sign-in-store.ts:88-100`,
+  `server/boat-sign-in.ts:198-210`).
+
+### Lines that moved
+
+From the commit of each section to `54a74441f`:
+
+- `server/routes/config.ts:574-575` (a phone's key goes into
+  `config.json`, section "New facts for proposals that exist", at
+  `ed8cb7278`) is now `:608-609`.
+- `server/credential-env.ts:57-60` (P61) is now `:58-61`.
+- `server/routes/config.ts:180-181` (P893, at `238f2c67e`) is now
+  `:194-195`.
+- `electron/main.mjs:390`, `:390-394`, `:797` and `:881-886` (P100, at
+  `ed8cb7278`) are now `:391`, `:391-395`, `:798` and `:882-887`.
+- Not checked at `54a74441f`: the cites of `server/drivers/claude.ts`,
+  `server/drivers/acp/core.ts`, `server/drivers/chat-mcp-tools.ts`,
+  `server/routes/tasks.ts`, `server/routes/bot-messages.ts` and
+  `server/request-auth.ts` in P95, P101, P893,
+  P96, P99 and P61. The range changes these files, and no reader read
+  them.

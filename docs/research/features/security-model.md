@@ -8,9 +8,14 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at three commits:
+Read at four commits:
 
-- `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release): the
+- Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
+  v0.1.190): the section "Changes up to `54a74441f` (v0.1.190)" lists the
+  changes. One reader for each group of commits read the diffs completely,
+  and `server/index.ts` in ranges.
+- `fa1a92378` (2026-11-30, after v0.1.187, with no tag and no release; it is
+  now in the tag v0.1.190): the
   section "Changes up to `fa1a92378` (after v0.1.187)" and each statement
   marked "(changed after v0.1.187)". One reader read the commits from
   `238f2c67e` to `fa1a92378` that the main session gave to this file.
@@ -282,7 +287,8 @@ tag v0.1.187. So this file is complete up to the tag. This section reads
 the commits from `238f2c67e` to `fa1a92378` (2026-11-30) that the main
 session gave to this file. Each line number in this section is at
 `fa1a92378`. No commit of the table is in the tag `238f2c67e`, and v0.1.188
-has no tag and no release. `83e3a7848` has the date 2026-11-24, but it came
+has no tag and no release. These commits are now in the tag v0.1.190.
+`83e3a7848` has the date 2026-11-24, but it came
 into `main` after the tag, through the merge `224b7f1a7`.
 
 | Change | Commit | Tag | File and line | Sections it changes |
@@ -362,6 +368,242 @@ pairing link can now use the tailnet name, not the LAN address
 reported, also with a wildcard (`server/tailnet-lan.test.ts:94-103`). A
 port that another listener holds still gives the error `EADDRINUSE` and no
 origin (`:81-92`).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the commits from `fa1a92378` to `54a74441f` (2026-12-01,
+the tag v0.1.190). `fa1a92378` and the commits after it are first in the
+tag v0.1.190, because v0.1.188 and v0.1.189 have no tag. The section before
+this one reads up to `fa1a92378`, so this file has no unread gap. One
+reader for each group of commits read the diffs completely, and
+`server/index.ts` in ranges. Each line number in this section is at
+`54a74441f`. The section gives the net change of the range: a change that
+a later commit of the range takes back is not in it.
+
+1. **"Sign in with Boat": an OAuth connection beside the pasted Boat key**
+   (`2576853d6`, with `0ddade112`, `46c66c6ca`, `5aa411fd4` and
+   `43fc7264c`).
+   - Only the own server of the desktop app offers it, on the ports 8799,
+     18799 and 28799. A Cloud and a hosted workspace do not
+     (`server/boat-sign-in-host.ts:62`, `shared/boat-sign-in.ts:24`).
+   - The routes `/api/boat/sign-in/*` answer 403 to each caller that is not
+     a loopback owner. A caller with `service` trust and a paired device
+     also get 403 (`server/boat-sign-in-host.ts:58-59`, `:107`).
+   - The callback `/api/boat/oauth/callback` runs before the request gate.
+     The code comment says: "the state is the credential, checked once"
+     (`server/index.ts:12391-12392`). Its page is fixed text, with
+     `content-security-policy: default-src 'none'`, `no-store` and
+     `no-referrer`. It never shows the code or a token
+     (`server/boat-sign-in-host.ts:51-56`, `:95-105`). So section 3.3 now
+     has one more path that needs no sign-in.
+   - An app run from source keeps the tokens in `boat-sign-in.json` in the
+     data folder. The write is atomic with mode `0600`
+     (`server/boat-sign-in-store.ts:101-104`). The packaged app keeps them
+     in its document that the operating system encrypts
+     (`electron/boat-sign-in-store.mjs:1-3`, `:31-47`).
+   - The packaged app gives the first value to the server in the variable
+     `OMB_BOAT_SIGN_IN` (`electron/main.mjs:1122`). The server deletes the
+     variable from its own environment at once, so that nothing that it
+     starts gets it (`server/boat-sign-in-store.ts:41-43`). Later reads and
+     writes go over the private port of the utility process, with a 20 s
+     timeout and a check of the request id (`:19`, `:47-69`).
+   - The name is in `WORKSPACE_CREDENTIAL_ENV`, so each child loses it
+     (`server/credential-env.ts:22`). A workspace backup leaves out the file
+     and its temporary files (`server/workspace-backup-policy.ts:47-48`).
+     The doctor list of private files has 13 names now
+     (`server/doctor/checks/secret-modes.ts:16-17`).
+   - The access token and the refresh token go into the held-secret mask
+     for the life of the process, when they have 12 characters or more
+     (`server/boat-sign-in.ts:184-191`).
+   - Section 5 problems: "A secret or an access right in the wrong place".
+     The later reads follow the fix of v0.1.92 ("Cloud secrets over a pipe,
+     not the environment"), but the first value still comes through the
+     environment. The change adds one public path and one more file with a
+     token in plain text. "A file written over after a failed read": an
+     unreadable `boat-sign-in.json` reads as "no connection", and the next
+     sign-in writes over it (`server/boat-sign-in-store.ts:88-100`,
+     `server/boat-sign-in.ts:198-210`).
+2. **A Live call on the Codex sign-in, with its own access rule**
+   (`33d0706c9`).
+   - Only a loopback caller with the `admin` scope, with no `service` trust,
+     not the phone companion, on the `desktop` client may start such a call
+     or save it as the service (`server/live-access.ts:42-44`). The server
+     must be the local desktop app on macOS (`server/live-codex.ts:27-33`,
+     `server/index.ts:12270`). Else the settings route and the start answer
+     403 (`server/routes/live.ts:150-152`,
+     `server/live-call-controller.ts:197-199`).
+   - The child of the Codex CLI loses the workspace credential variables,
+     `OPENAI_API_KEY`, `<PRODUCT>_CODEX_API_KEY` and
+     `<PRODUCT>_CHATGPT_TOKEN` (`server/live-codex.ts:57-58`). The CLI must
+     report a ChatGPT account, or the start fails with 401 (`:179-180`). So
+     an API key in the environment never pays for the call.
+   - The voice thread is confined. The CLI starts with the guest flags and
+     six features off. Then `config/read` must show the shell off, web
+     search off, each feature off and no custom realtime address
+     (`:93-99`, `:167`). Each MCP server of the person's Codex config is
+     turned off, and the start fails if one stays on (`:171-176`). The
+     thread is `ephemeral`, with a `read-only` sandbox and the approval
+     policy `never` (`:182`), and with no startup context (`:188`).
+   - A spoken "yes" does not approve a card on this service. The voice says
+     "Answer the approval request in the chat."
+     (`server/live-call-controller.ts:521`, `:570`, `:806`).
+   - Section 5 problems: "A secret or an access right in the wrong place"
+     and "The person's own engine config reaches the bots" are prevented
+     (the same kind as v0.1.101, v0.1.175 and v0.1.181). "The approval
+     model changed": approval by voice now depends on the service. "Sign-in
+     to an engine, and engine CLIs that change": the service uses the
+     experimental API of the Codex app server.
+3. **The event feed takes a WebSocket** (`087b3a950`, through the merge
+   `7a6d13c2b`, and the later fixes `72a7b7e41` and `ac8d1760c`).
+   - The tests show the rule of the server. Only a paired session with a
+     cookie and a same-origin `Origin` gets the first frame `hello`. An
+     `Origin` with no cookie gets 403. A loopback request with an `Origin`
+     and no cookie gets 401. No headers, a cookie with no `Origin`, and a
+     cookie with a foreign `Origin` get 403. A message from the client
+     closes the socket: it is "not a command channel"
+     (`server/remote-sessions.test.ts:132-154`).
+   - A revoked hosted session loses its socket in 15 s, as it loses its
+     event stream (`server/hosted-access.test.ts:207-225`).
+   - A direct browser tries the socket first (`src/lib/live-events.ts:190`,
+     `:197`). A socket that sends no valid `hello` in 3 s falls back to the
+     event stream (`:236-251`, `:316-332`, `:377-386`). The desktop app, the
+     phone relay and a page on `localhost`, `127.0.0.1` or `[::1]` keep the
+     event stream (`src/lib/websocket-events.ts:3-9`).
+   - The title of `0b5948099` says "Require pairing and use WebSocket
+     exclusively". Neither part is in the net change. The net diff of
+     `src/main.tsx` is empty, so an unpaired browser on `localhost` is not
+     sent to the pairing page. The event stream stays as the fallback.
+   - Section 5 problem: "A secret or an access right in the wrong place" is
+     guarded: the socket needs a cookie and a same-origin `Origin`.
+4. **An owner-only published page needs the `admin` scope** (`135d80979`).
+   A test shows that an anonymous request and a session with only `client`
+   get 403 (`server/request-auth.test.ts:297-305`). Only the test was read,
+   not `server/request-auth.ts`. Section 5 problem: "A secret or an access
+   right in the wrong place" (an owner-only page is held to `admin`).
+5. **An egress allow entry no longer opens the ports of the server**
+   (`f2aae4a25`). On a self-hosted server, an allow entry of the owner for a
+   private range let a bot's browser reach the API of the server on its
+   published address (for example a Docker network `172.18.0.0/16`). Now a
+   port of a listener of the server gets the refusal `omb` there
+   (`server/browser/egress/policy.ts:145-148`, test
+   `server/browser/egress/policy.test.ts:169-174`). The check uses only the
+   port number, not the address (`policy.ts:110-111`). The bot box uses the
+   rules for `host: "cloud"`, so the box does not change. Section 5
+   problem: "A secret or an access right in the wrong place" is fixed (the
+   same kind as v0.1.113, "Web pages no longer get owner access").
+6. **A DevTools address for each My Chrome profile** (`c11c91bac`). A
+   person can put `browserProfiles[].cdpUrl` in `config.json`. The schema
+   says that it "may contain a credential" (`server/browser/config.ts:34`).
+   A Cloud home and a hosted workspace ignore it
+   (`server/host/browser.ts:555-557`). The status gives only
+   `attachedChrome: true` (`:562-564`). The address goes to the browser
+   tool in the variable `AGENT_BROWSER_CDP`, not as an argument (test
+   `server/host/browser.test.ts:530-531`). A DevTools address gives full
+   control of that browser and of its sign-ins. On a self-hosted server it
+   can name any host. Before such a profile opens, the server closes the
+   browser session from before, or the open fails
+   (`server/host/browser.ts:242-252`). Section 5 problem: "A secret or an
+   access right in the wrong place" is prevented (a turn cannot go on in
+   another browser).
+7. **The licence write of the connector** (`154643233`, `ca422763d`). Only
+   a failure of the licence that is still wanted starts the 5-minute wait
+   (`connector/src/licence.ts:84-88`). When the wanted licence changes
+   during a run, the next run starts at once (`:77-80`). A licence that is
+   no longer wanted gets no audit line and no write (`:110`, `:117`). A
+   late write of such a licence is recorded as the licence on disk, so the
+   next run writes the wanted one (`:125-128`). The audit line still comes
+   before the write (`:111-116`). Section 5 problems: "A turn or a wait
+   that does not end" (a newer licence waited 5 minutes or an hour) and
+   "The same work done or delivered two times, or lost" (an older licence
+   stayed on disk) are fixed.
+8. **The pairing page and the devices, in the UI only.** The default name
+   "This device" in the desktop app now names the app, not "Chrome"
+   (`src/lib/session.ts:124-126`, `0137ffc38`). The server does not trust
+   that name. The pairing page shows the link "Open in the app" only on a
+   phone or a tablet (`src/pair/PairPage.tsx:57-61`, `:281`, `0836cc7e9`).
+   The link holds the address of the server and the typed code (`:51-55`).
+   The field for the computer name now shows also on this computer, in
+   Advanced mode, and the gate `canPairDevices` stays
+   (`src/components/settings/pages/DevicesPage.tsx:332`, `9b881302c`).
+   Section 5 problems: none.
+
+Commits with no change to this feature: `82e5a4ea3` (a test title: a
+pairing code expires after ten minutes, `server/sessions.test.ts:171`),
+`19f7c6d43` (an import of `server/routes/license.ts`), `9a8edf9b2` and
+`19250eabb` (a Codex turn still uses the person's own Codex home when the
+link fails, and only a log line says so,
+`server/drivers/codex-shared-home.ts:149-168`), `9da6c699e` (the words for
+Computer sharing that is off), `bf5351f81` and `bc9ccf459` (the Local VM,
+in `bot-box.md`), and `daa5d2e32` and `8e6564f32` (the compile cache of a
+Cloud home, in `bot-box.md`). The custom headers of an OpenAI-compatible
+server are in `write-only-secrets.md`.
+
+**Lines that moved.** The old line is at the commit of its section. The new
+line is at `54a74441f`.
+
+1. `server/request-auth.ts`: not checked (see "Not verified in this
+   range").
+2. `connector/src/licence.ts` (section "Changes up to `238f2c67e`"):
+   `:99-120` (`deliver`) is now `:103-130`, and `:106-111` (the audit line
+   first) is now `:111-116`. The file has 131 lines, not 121. `:10-13`
+   does not move.
+3. `server/routes/config.ts`: the seats refusal `:180-181` is now
+   `:194-195`. "A phone's key must land in `config.json`" is at
+   `:574-575` at `ed8cb7278` (sections 2, 3.10, 4 and 8). It is now
+   `:608-609`. The check of a paired phone, `:142-145` at `ed8cb7278`
+   (sections 2 and 3.10), is now `:149-152`.
+4. `server/hosted-access.test.ts`: `:330-340` (the hosted grace) is now
+   `:335-345`, and `:258-269` (fails closed, sections 3.7 and 9) is now
+   `:263-274`. The note "the test is still at `:330-340`" of the section
+   "Changes up to `fa1a92378`" was true only up to `fa1a92378`. The file
+   has 443 lines, not 438.
+5. `server/workspace-backup-policy.ts:110-156` is now `:118-164`.
+6. `server/credential-env.ts:57-60` (section 3.8) is now `:58-61`.
+7. `electron/main.mjs` (at `ed8cb7278`): `:1111-1137` (section 3.8, the
+   environment of the server) is now `:1105-1131`, and the block now also
+   adds `boatSignInEnv` (`:1122`). The range adds one line at `:44` and
+   one at `:1085`. So `:295-297`, `:364`, `:385-398` (with `:386-389` and
+   `:390-392`), `:797` and `:881-886` (sections 3.3, 3.8, 4, 8 and 9) are
+   now `:296-298`, `:365`, `:386-399`, `:798` and `:882-887`: each of these
+   lines moves by one.
+   `syncDesktopMutationToken` (`:1076-1086`, section 3.3) is now
+   `:1077-1079`, and it calls `postDesktopMutationToken`; that function was
+   not read. `serveCredentialSaves` (`:2748`, section 3.10) is now
+   `:2741`.
+8. `src/lib/session.ts:17-21`, `:46-77` and `:95-108` (sections 4 and 5)
+   are now `:18-22`, `:47-78` and `:96-109`. The file has 214 lines, not
+   212.
+9. `src/pair/PairPage.tsx` has 305 lines, not 299.
+10. `server/request-auth.test.ts` has 997 lines, not 952. The list
+    `SERVICE_CALLS` (section 3.4, `:722-740`) now starts at `:737-738`.
+
+**Not verified in this range.**
+
+- The server code of the event socket (`server/index.ts` and
+  `server/routes/event-feed.ts`). Only the tests show what the server
+  accepts.
+- `server/request-auth.ts` was not read. The range changes it (net 3
+  lines, from commits that other worktrees own, for example `778262b8f`),
+  and no commit in the lists of this update covers it. So its cites in
+  this file (sections 3.3, "Changes up to `238f2c67e`" and "Changes up to
+  `fa1a92378`") are not checked at `54a74441f`.
+- The OAuth flow of `server/boat-sign-in.ts` (state, PKCE, the port check
+  of the callback, revoke at sign-out), and the encrypted writer of the
+  packaged app (`updateSecureCredentialDocument` in `electron/main.mjs`).
+- The route of an owner-only published page. Only its test was read.
+- The test of an empty desktop token (section 3.3, `request-auth.test.ts:905`
+  at `ed8cb7278`) was not found at `54a74441f`.
+- Whether the startup history of a Live call is masked before it goes to
+  the voice service (`liveHistoryFor` in `server/index.ts`).
+- Cited files that the range changes and that no reader read:
+  `server/drivers/claude.ts` (the broker socket, the environment of a
+  Claude child), `server/drivers/codex.ts`, `server/drivers/acp/core.ts`,
+  `server/drivers/chat-mcp-tools.ts`, `server/routes/tasks.ts`,
+  `server/routes/bot-messages.ts`, `server/routes/bot-patch.ts`,
+  `server/user-errors.ts`, `src/App.tsx`, `src/state/store.tsx`,
+  `src/locales/en.json`, `DESIGN.md`, `docs/self-hosting.md`,
+  `docs/cloud-pro.md` and `electron/workspace-credentials.mjs`. Their
+  cited lines were not checked at `54a74441f`.
 
 ## 2. Files read completely
 
@@ -553,7 +795,10 @@ server run from source with owner trust and `OMB_DEV_TRUST_LOCAL_BROWSER=1`
 
 1. **Read the credential.** A bearer that starts with `omb_sess_`, then a
    stream ticket (only on `/api/events`), then the session cookie
-   (`:668-682`). Other bearers are ignored here.
+   (`:668-682`). Other bearers are ignored here. At `54a74441f`,
+   `/api/events` also takes a WebSocket upgrade, only with a session
+   cookie and a same-origin `Origin` (changed in v0.1.190; see the section
+   "Changes up to `54a74441f`").
 2. **Check the session**, in this order:
    1. A cookie on a request that is not same-origin: 403 (`:685`).
    2. A bearer for a session that only a browser cookie may use: 401
@@ -1124,7 +1369,9 @@ undoing gets Undo."
   banner: "This server does not treat this computer as its owner. Sign in or
   pair this browser to continue." (`src/main.tsx:71-75`).
 - Fields: "Pairing code" (`XXXX-XXXX-XXXX`) and "This device". Over plain
-  HTTP to a public host: "This connection isn't encrypted."
+  HTTP to a public host: "This connection isn't encrypted." At
+  `54a74441f` the link "Open in the app" shows only on a phone or a tablet
+  (`src/pair/PairPage.tsx:281`; changed in v0.1.190).
 - The page removes the code and the sign-in credential from the address bar
   and the history before it renders (`src/lib/session.ts:95-108`).
 
@@ -1174,7 +1421,8 @@ then deleted." A card can offer "Use a saved one" with names only
 | `server/routes/cli-login.test.ts`, `server/cli-login.e2e.test.ts` | No token at start. A wrong verifier looks like an unknown id. One collection only. An uncollected session is revoked. Non-admins cannot list or allow. A cross-site start gets 403. |
 | `server/tailnet-listener.test.ts` | Only Tailscale peers and the exact host. Configurations that are not valid are refused. |
 | `server/tailnet-lan.test.ts` (new after v0.1.187) | With the main listener on `0.0.0.0`, the share opens no own listener on a tailnet IPv4 address and reports it as listening. IPv6 still binds alone and answers 421 to a wrong `Host`. A port that another listener holds gives `EADDRINUSE`. An address that is not on this computer is not reported (`:43-103` at `fa1a92378`). |
-| `server/hosted-access.test.ts` | Hosted sign-in fails closed without the layer, during an outage and with a bad license. Pairing and email are off. A demoted member loses scopes. A revoked stream closes in 15 s. Hosted readiness stops when the licence grace ends while the server runs (`:330-340` at `238f2c67e`). |
+| `server/hosted-access.test.ts` | Hosted sign-in fails closed without the layer, during an outage and with a bad license. Pairing and email are off. A demoted member loses scopes. A revoked stream closes in 15 s, and at `54a74441f` a revoked event socket too (`:207-225`; changed in v0.1.190). Hosted readiness stops when the licence grace ends while the server runs (`:330-340` at `238f2c67e`, `:335-345` at `54a74441f`). |
+| `server/remote-sessions.test.ts` (the event socket, changed in v0.1.190) | Only a paired browser with a cookie and a same-origin `Origin` gets the event socket. A message from the client closes it (`:132-154` at `54a74441f`). |
 | `server/vault-store.test.ts` | Mode `0600` on the key and the files. No plain text on disk. An unreadable Vault reads as empty. Grants are in the sealed file. A save over a file that the store could not open throws, and the file stays (`:75-93` at `fa1a92378`, changed after v0.1.187). |
 | `server/vault/mcp-keys.test.ts` | Only a granted item resolves. A pointer that a person typed into `config.json` reads nothing. A header value with a line break is refused. |
 | `server/routes/vault.test.ts` | No answer has a value. A member sees only their own secrets. |

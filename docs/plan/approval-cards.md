@@ -14,10 +14,15 @@ this file.
   of an MCP tool (P972). The commits from `ad27f0716` to `238f2c67e` are not
   read yet. A line number at `fa1a92378` says so. The other line numbers
   are at `ad27f0716`.
+- **Updated on 2026-12-02 to reference commit `54a74441f`** (the tag
+  v0.1.190). The section "Update to `54a74441f` (v0.1.190)" has the new
+  proposals. The lines of `server/index.ts` and `src/state/store.tsx` in
+  this file are now at `54a74441f`. `fa1a92378` is now in the tag
+  v0.1.190 too.
 - **The main finding:** the engine owns the wait, not the server. The open
   request lives in the memory of the driver, and the first answer deletes it
   (`server/drivers/claude.ts:499-500`, `:571-577`). A restart does not close
-  an engine permission card (`server/index.ts:9461-9465`). The outbound rule
+  an engine permission card (`server/index.ts:9429-9433`). The outbound rule
   reads only the tool name, so a saved shell command that sends runs with no
   question (`server/auto-approve.ts:114-115`).
 
@@ -29,7 +34,7 @@ this file.
   - Why: the answer action of the reference does not change the card in the
     store, and the buttons have no busy state. A double click sends two
     answers, and only the server refuses the second.
-  - Source: `src/state/store.tsx:1085-1086`,
+  - Source: `src/state/store.tsx:1087-1088`,
     `src/components/PendingApproval.tsx:337-363`.
 - **P140 (decision). "Sends" is a flag on each tool.** Each of our own tools
   states "sends: yes or no". A request that sends gets "Allow once" and
@@ -46,7 +51,7 @@ this file.
   - Source: `packages/phone-protocol/src/outbound.ts:14-43`,
     `shared/outbound.test.ts:56-60`, `:77`, `server/drivers/claude.ts:1245`,
     `server/request-card.ts:29`, `src/components/PendingApproval.tsx:315`,
-    `server/auto-approve.ts:114-115`, `server/index.ts:6499-6501`,
+    `server/auto-approve.ts:114-115`, `server/index.ts:6490-6492`,
     `server/safety-floor-gate.ts:98-100`.
 - **P141 (step 10 or 16). A grant is saved only after the answer is
   accepted.** "Always allow" and "Always allow this command" write the grant
@@ -55,7 +60,7 @@ this file.
     denied or closed. The window of the reference saves an MCP grant before
     it sends the answer. The server saves a command rule only after the
     engine answers `allowed-once`.
-  - Source: `src/state/store.tsx:2436-2448`, `server/index.ts:4766-4775`,
+  - Source: `src/state/store.tsx:2413-2425`, `server/index.ts:4776-4785`,
     `server/routes/bot-settings.ts:225-236`.
 - **P142 (steps 11 to 15). A change that a bot makes to itself writes one
   receipt with its Undo data.** The change, its receipt and its Undo data go
@@ -69,7 +74,7 @@ this file.
   - Source: `server/direct-apply.ts:1-4`, `server/profile-requests.ts:371-385`,
     `server/routine-requests.ts:1089-1090`, `:1119-1123`,
     `server/team-setup-requests.ts:480-490`, `server/model-requests.ts:258-261`,
-    `server/index.ts:9339-9344`.
+    `server/index.ts:9307-9312`.
 - **P143 (steps 11 to 15). Undo data never holds a raw secret.** A receipt
   keeps a pointer to a copy in the bot folder, not the text of the file.
   - Why: a stored card must never hold a secret. A skill-delete receipt of
@@ -94,7 +99,7 @@ this file.
   closes only peer cards, "your computer" cards and computer asks. A later
   click on an engine card gets "Couldn't deliver that answer". Stop writes
   `answered: "unavailable"`, but the wire has a `stopped` flag.
-  - Source: `server/index.ts:9461-9465`, `:4795-4811`, `:4878`,
+  - Source: `server/index.ts:9429-9433`, `:4803-4819`, `:4886`,
     `packages/phone-protocol/src/wire.ts:665-666`.
 - **P45 (step 10).** A second answer gets "already answered", with the
   first answer and who gave it. An unknown id gets "no such request". The
@@ -107,7 +112,7 @@ this file.
 - **P128 (gap).** The Inspector route of the reference reads `command`,
   `commandLine` and `reads` from disk, which the live event hides. The
   proposal is in [`chat-ui.md`](chat-ui.md).
-  - Source: `server/index.ts:6309`, `server/thread-events.ts:200-208`.
+  - Source: `server/index.ts:6299`, `server/thread-events.ts:200-208`.
 - **P121 (docs).** When step 10 adds the approval page, it describes the
   real rule for routines and shows a real approval card. The docs of the
   reference say that a routine for another bot asks unless the conversation
@@ -141,7 +146,7 @@ main session gives the P-numbers.
     to v0.1.187 the pattern removed nothing when the server name had `_`.
     So a Full turn allowed `mcp__my_agent__ask_user` with no card. Approve
     for me showed a card for a web search that the mode promises to allow
-    (`64bdbcdf4`, after the tag; `server/auto-approve.ts:70-74`,
+    (`64bdbcdf4`, after the tag, now in v0.1.190; `server/auto-approve.ts:70-74`,
     `:113`, `:117`, `:123`). At `fa1a92378` a server name with `__` still
     hides the tool: `mcp__a__b__ask_user` gives `b__ask_user`, and the
     question guard does not see it. The spoken label of a live approval
@@ -164,3 +169,86 @@ main session gives the P-numbers.
   and `server/provider-tool-allow.ts` have no diff from `238f2c67e` to
   `fa1a92378`. The outbound check still comes before each saved grant
   (`server/auto-approve.ts:119`).
+
+## Update to `54a74441f` (v0.1.190)
+
+The research file has the facts in its section "Changes up to `54a74441f`
+(v0.1.190)". Each line of the reference here is at `54a74441f`. The
+commits from `fa1a92378` to `54a74441f` are first in the tag v0.1.190
+(v0.1.188 and v0.1.189 have no tag). The commits from `ad27f0716` to
+`238f2c67e` are not read yet: they belong to the catch-up batch. The main
+session gives the P-numbers.
+
+- **P1187 (step 10, `bot-core`). "Waiting on the person" is a state of
+  the thread, not of the bot.** A card in one thread sets that thread to
+  "waiting on you". It does not mark the bot as waiting or busy in another
+  thread or another room thread. The answer sets that thread back to
+  "working".
+  - Follows the reference at `54a74441f`: a card in a room sets
+    `waiting-on-you` for that room thread only, and only when that room
+    thread is busy (`server/index.ts:6561`). `request.resolved` sets
+    `working` again for that thread (`:6580`). The outbound hold also sets
+    the state for that room thread only (`server/outbound-hold.ts:78`, `:87`).
+  - The problem that the reference fixed in v0.1.190 (commits `8c0b3a33d`,
+    `97b8a29b3`): in a room, a card or a held send set the state of the
+    whole bot, so a card in one room thread made the bot wait in each
+    other room thread. The release problem: "'Busy' and races between
+    bots" (section 5 of `../research/changelog.md`; v0.1.81 "not
+    whole-bot busy", v0.1.180).
+  - Done when: a test opens a card in one of two room threads of one bot
+    and shows that the other thread stays "working".
+- **P1188 (step 10, `bot-engine`, the ACP adapter). The card text of an
+  ACP permission request comes from the merged state of the call. The
+  decision comes from the request alone.** The adapter keeps the fields
+  of each `tool_call` and `tool_call_update` by `toolCallId`, with a
+  limit on the number of calls. The summary of the card reads the merged
+  fields. The tool name, the MCP name, the command for the allowlist and
+  the sandbox flag come only from `session/request_permission`, because
+  they drive the decision and the saved grants.
+  - Follows the reference at `54a74441f`. The source is the commit text of
+    `6e082e4cb` (the record is kept by `toolCallId`, for at most 256
+    calls) and of `a52947e7b` (the tool of the card stays from the
+    request; only the summary reads the merged record, never for a
+    question). The code in
+    `server/drivers/acp/core.ts` and `tool-call-details.ts` was not read.
+  - The problem that the reference fixed in v0.1.190: Mistral Vibe 3.1.2
+    sends only `toolCallId`, and Kimi Code 2.4.1 drops `kind` and
+    `rawInput`, so the card showed "tool" with no command. The person
+    could not see what the bot asked to do. The release problem: "Sign-in
+    to an engine, and engine CLIs that change".
+  - Done when: our fake ACP engine has a switch that sends the earlier
+    updates and then a permission request with only `toolCallId`, as
+    `FAKE_ACP_PERMISSION_PRIOR_UPDATES` does
+    (`server/testing/fake-acp-cli.ts:46-47`, `:1900-1902`). The card then
+    names the command.
+- **P1195 (steps 11 to 15). A card applies only what it showed, or its
+  receipt records each value that the apply chose.** Judgment call.
+  - **Problem in the reference:** a routine card for the chat's own bot
+    applies the computer of the chat when the card is applied, not a value
+    of the card (`server/routine-requests.ts:1389-1401`, the check at
+    `:1391`; commit `4184d865e`). Whether the card shows the computer is
+    not verified. So the person can approve a routine without seeing on
+    which computer it runs. No release problem of section 5 names this, so
+    the author can keep the reference.
+  - Ours: the card shows each value that the apply uses, or the receipt
+    of the change records the value that the apply chose.
+
+**New facts for proposals that exist:**
+
+- **P972.** The commit `64bdbcdf4` is now in the tag v0.1.190. At
+  `54a74441f` the three parsers still disagree: `bareToolName` stops at the
+  first `__` (`server/auto-approve.ts:74`), the spoken label keeps the old
+  pattern (`packages/phone-protocol/src/live-approval.ts:63`), and the
+  "Always allow" key splits at each `__`
+  (`server/provider-tool-allow.ts:29-34`). The case where Full answered a
+  question that must reach a person is also a case of "A secret or an
+  access right in the wrong place".
+- **P25 (steps 6 and 7).** At `54a74441f` the replay buffer of the live
+  stream still keeps the raw payload with no mask. `broadcast` is new code
+  (`server/index.ts:4673-4691`, commit `087b3a950`), and each entry is
+  `{seq, kind, json, clientJson, payload, person, frames}`
+  (`:4682-4683`). The release problem stays: "A secret or an access right
+  in the wrong place" (v0.1.154).
+- **P44 (step 10).** No change at `54a74441f`. The start sweep still closes
+  only peer cards, "your computer" cards and computer asks
+  (`server/index.ts:9429-9433`).

@@ -39,7 +39,7 @@ file.
   for a known value. The reference skips keys shorter than 8 characters.
   - Source: `file-modes-atomic-writes-redaction.md` 8.11, 8.12.
     `server/redact.test.ts:136-336`. `write-only-secrets.md` 8.9.
-    `server/drivers/openai-chat.ts:526`.
+    `server/drivers/openai-chat.ts:526` (`:467` at `54a74441f`).
   - Changes: PR 6.4.
 
 - **P25 (step 7). Where the redaction runs.** Three research files disagree.
@@ -63,8 +63,8 @@ file.
 ## Update to `fa1a92378` (after v0.1.187)
 
 One reader read the research file again from `238f2c67e` (the tag
-v0.1.187) to `fa1a92378` (2026-11-30, after v0.1.187). `fa1a92378` has no
-tag and no release. The reader read only the commits that the main session
+v0.1.187) to `fa1a92378` (2026-11-30, after v0.1.187). `fa1a92378` had no
+tag and no release then; it is now in the tag v0.1.190. The reader read only the commits that the main session
 gave to this file. The commits from
 `3aec210` to `238f2c67e` are not read yet. Each line number below is at
 `fa1a92378`. The main session gives the P-numbers.
@@ -97,7 +97,8 @@ gave to this file. The commits from
     problems: "A secret or an access right in the wrong place"
     (`changelog.md` section 5). Its examples there (v0.1.19, v0.1.101,
     v0.1.181) are not about file modes. No release note names a file mode
-    that is too open, and the fix `9439adb87` is in no release yet. So this
+    that is too open, and the fix `9439adb87` was in no release yet (it is
+    now in v0.1.190, with no release note read). So this
     proposal is a judgment call, and the author can keep the reference.
   - Option a: a walk at each start (the recommendation). Our data folder
     has the settings, the SQLite files and the secret stores, so the walk is
@@ -107,7 +108,8 @@ gave to this file. The commits from
   - Option c: the walk of option a, but only on the first start of each
     version, as the reference does.
   - Reference: `server/doctor/checks/secret-modes.ts:10-16`, `:26-37`,
-    `:42-43`; test `server/doctor/checks/secret-modes.test.ts:27-35`.
+    `:42-43`; test `server/doctor/checks/secret-modes.test.ts:27-35`. At
+    `54a74441f` these are `:10-18`, `:28-39`, `:44-45`.
   - Changes: PR 6.1 (`DataDir` creates the folder) of
     [`README.md`](README.md), with P18.
 
@@ -126,3 +128,104 @@ gave to this file. The commits from
   test imports the names (`server/doctor/checks/secret-modes.test.ts:6`).
   In our `DataDir`, each file name is a constant of one module, so a check
   and a store cannot disagree.
+
+## Update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line number below is at `54a74441f`
+(2026-12-01, the tag v0.1.190). `fa1a92378` and the commits after it are
+first in that tag, because v0.1.188 and v0.1.189 have no tag. The commits
+from `3aec210` to `238f2c67e` are still not read: they belong to the
+catch-up batch. The main session gives the P-numbers
+of P1180 and P1192.
+
+### Proposals
+
+- **P1180 (step 6, with P18). A store that cannot read its file is in a
+  typed state, never empty.** When a file of the data folder exists but
+  cannot be read, decrypted or parsed, the store returns a typed error
+  (`Unreadable { path, reason }`). It refuses each write while that state
+  stands, and it does not make a new key. A key is made only when the key
+  file is absent. A key file that exists but is bad is set aside under a new
+  name, never replaced.
+  - Kind: better than the reference.
+  - **Problem in the reference:** three stores of the data folder take an
+    unreadable file as "nothing", and the next write replaces it:
+    - The webhook seal key. When `webhook-key` cannot be read, or does not
+      hold 64 hex characters, `sealKey` makes a new key and writes it over
+      the same path (`server/webhooks.ts:422-433`, the empty `catch` at
+      `:427`, the write at `:431`). Each older sealed secret then cannot be
+      unsealed, and each GitHub delivery fails until the person replaces
+      each address and the secret on GitHub (`:630-631`, `:793`). This code
+      did not change in the range. v0.1.190 adds only the message.
+    - The cookie jar of a browser profile. A read that fails gives an empty
+      list and no message (`server/browser/chrome/cookie-jar.ts:90-108`),
+      and the next snapshot writes the live cookies over the file
+      (`:144-146`). The person must sign in again to each site of a closed
+      browser. The jar is new in v0.1.190.
+    - `boat-sign-in.json`. A read error gives `null`
+      (`server/boat-sign-in-store.ts:99`), a document that does not parse
+      is "no connection" (`server/boat-sign-in.ts:198-210`), and the next
+      sign-in writes over it. The file is new in v0.1.190.
+    The release problem: "A file written over after a failed read"
+    (`changelog.md` section 5; v0.1.103 "never overwrite a
+    routines/webhooks file the server could not read", v0.1.107, v0.1.151
+    "The old file is set aside, not deleted."). The reference fixed this for
+    its Vault (`82cfc6526`, research section "Changes up to `fa1a92378`"),
+    but each new store repeats the pattern.
+  - Our design: one read function of `DataDir` for a sealed or JSON file
+    that returns `Result<Option<T>, Unreadable>`. `None` means "absent". A
+    store keeps `Unreadable` as its state, and its write method returns
+    the refusal. A test makes each store's file bad, then checks that a
+    write is refused and that the bytes on disk do not change.
+- **P1192 (step 6, with P18). One function opens each SQLite file, with
+  one set of settings and a test that reads them back.** The function sets
+  WAL, `synchronous = NORMAL`, a busy wait, `journal_size_limit` and an
+  explicit checkpoint rule (`wal_autocheckpoint`). A test opens a file store
+  and an in-memory store and reads each setting back with `PRAGMA`.
+  - Kind: better than the reference. This is a judgment call: no release of
+    `changelog.md` section 5 names it.
+  - **Problem in the reference:** each of three databases sets its own
+    settings, and they drifted. Until v0.1.190 the burst store set only WAL,
+    with no `synchronous` and no busy wait, and the two other stores had no
+    busy wait. `b9bc3f6b4` adds the same five settings to each
+    (`server/message-db.ts:51`, `server/runtime/store.ts:236-240`,
+    `server/burst/store.ts:80-84`), by hand in three places. No code calls a
+    checkpoint, and no code sets the mode of the `-wal` and `-shm` files.
+  - Facts for the design: the SQLite documentation says that
+    `journal_size_limit` cuts the `-wal` file only after a checkpoint, so
+    it does not limit the file while a reader holds it. This fact is from
+    that documentation, not from the reference. The umask of P18 covers the
+    mode of the side files.
+
+### New facts for proposals that exist
+
+- **P979** (a walk, not a list of names): the doctor list has a 13th name,
+  `boat-sign-in.json` (`server/doctor/checks/secret-modes.ts:16-17`). It
+  does not have the new cookie jar `omb-cookies.enc`
+  (`server/browser/chrome/cookie-jar.ts:12`), a sealed store whose key
+  `browser-engine-key` is in the list (`secret-modes.ts:11`). So the list
+  missed a new secret file again. The proposal stays a judgment call: no
+  release note names a file mode that is too open.
+- **P18** (one private write path): the new stores of the range use the
+  helper with `0o600` (`server/boat-sign-in-store.ts:103`,
+  `server/browser/chrome/cookie-jar.ts:126-127`, with a folder made with
+  `0o700` when it is absent).
+  The `-wal` and `-shm` files still get no mode.
+- **P25** (where the redaction runs): a new live frame goes to the local app
+  window with no redaction on the server (`server/sse-fanout.ts:43-48`,
+  the status of a Codex Live call). Whether it can hold model text is not
+  verified. Option c covers it at the boundary of the window events.
+- **P25 and the held secrets:** the reference adds the OAuth tokens of a new
+  connection to a held-secret scrubber when it loads them
+  (`server/boat-sign-in.ts:184-191`). Our redaction of known values gets
+  each secret that the settings hold in the same way.
+
+### Lines that moved
+
+- P979 and its new facts: `server/doctor/checks/secret-modes.ts:10-16`
+  (at `fa1a92378`) is `:10-18`; `:26-37` is `:28-39`; `:42-43` is
+  `:44-45`. `:13` does not move. The two cites of `:10-16` in the text of
+  P979 and in "New facts for proposals that exist" stay at `fa1a92378`.
+- P24: `server/drivers/openai-chat.ts:526` is `:467` (corrected in place).
+  P25: `chat.ts:643-657` was not mapped to `54a74441f`.

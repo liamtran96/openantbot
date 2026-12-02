@@ -4,7 +4,11 @@ The proposals from the research file
 [`../research/features/approval-levels.md`](../research/features/approval-levels.md)
 (batch 4, reference commit `ed8cb7278`; updated on 2026-11-30 with the
 commits from `238f2c67e` to `fa1a92378`, and the commits from `ed8cb7278`
-to `238f2c67e` are not read). The steps, the pull requests and the
+to `238f2c67e` are not read; updated on 2026-12-02 to `54a74441f`, the
+tag v0.1.190, with the commits from `fa1a92378` to `54a74441f`). The lines
+of `server/index.ts`, `server/auto-approve.ts` and
+`server/drivers/acp/mistral-vibe.ts` in this file are at `54a74441f`. The
+steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -24,7 +28,7 @@ this file.
   - Why: the decision and the state of a waiting request belong to the
     runtime (`AGENTS.md`). In the reference, the server decides and
     answers, not the drivers.
-  - Source: `server/index.ts:4741-4818`, `:6438-6587`, `server/auto-approve.ts:94-123`.
+  - Source: `server/index.ts:4746-4821`, `:6424-6573`, `server/auto-approve.ts:97-128`.
 - **P111 (step 10). Correct D8.** There are five levels. `custom` is not in
   the order, and only Codex offers it. Full is the default. The level is
   the permission mode of the engine, and the server adds a small set of
@@ -38,12 +42,12 @@ this file.
     each with its own inputs. So one request can get two answers: a command
     that the floor cannot read gets a card in the central handler, but the
     chat gate refuses it (`server/safety-floor-gate.ts:97-100`, `:155-177`;
-    `server/index.ts:6451-6456`). The release problem: "The approval model
+    `server/index.ts:6437-6442`). The release problem: "The approval model
     changed" (v0.1.55, v0.1.109).
   - Kind: better than the reference, which decides in about six places.
     This is the proposal of the last row of section 7 of
     [`changelog.md`](../research/changelog.md).
-  - Source: `server/auto-approve.ts:94-123`, `server/index.ts:6453-6471`,
+  - Source: `server/auto-approve.ts:97-128`, `server/index.ts:6439-6457`,
     `server/safety-floor-gate.ts:98-177`, `server/drivers/permission-command.ts:29-32`.
 - **P113 (steps 3 and 10). The levels that a driver supports, and a native
   reviewer, are capabilities.** No code checks a driver name. This applies
@@ -57,7 +61,7 @@ this file.
     release problem: "The approval model changed" (v0.1.55, v0.1.74).
   - Kind: better than the reference (the rule of `AGENTS.md`).
   - Source: `approval-mode.ts:22-26`, `:41-45`, `server/runtime/capabilities.ts:57-65`,
-    `src/lib/approval-mode-options.ts:50-83`, `server/index.ts:1067-1070`.
+    `src/lib/approval-mode-options.ts:50-83`, `server/index.ts:1071-1074`.
   - Related: P57.
 - **P114 (step 10). One ordered level type.** `Ask < Edits < Auto < Full`
   with `Ord`, and `Custom` outside the order. An unknown stored value
@@ -87,10 +91,10 @@ this file.
   - **Problem in the reference:** The server sends `request.opened` to the
     window before it stores the card. A crash or a failed write between the
     two leaves the window with a request that has no stored card
-    (`server/index.ts:6298-6300`, `:6525-6528`). The release problem: "State
+    (`server/index.ts:6283-6285`, `:6511-6514`). The release problem: "State
     lost at a restart or a crash" (v0.1.115, v0.1.120).
   - Kind: better than the reference, which sends the event first.
-  - Source: `server/index.ts:6311-6315`, `:6540`.
+  - Source: `server/index.ts:6296-6300`, `:6526`.
 - **P117 (step 10). A raise to Full or Custom only through a Tauri
   command,** in one transaction. No other path can raise a level.
   - **Problem in the reference:** Full access applies from any client that
@@ -101,13 +105,22 @@ this file.
     access right in the wrong place" (v0.1.113, v0.1.130).
   - Kind: better than the reference, where Full applies "from any client
     that can reach this API", and a grant takes five steps.
-  - Source: `server/routes/bot-patch.ts:538-578`, `server/index.ts:3055-3056`,
+  - Source: `server/routes/bot-patch.ts:538-578`, `server/index.ts:3061-3062`,
     `electron/approval-trusted-mode.cjs:49-124`.
 - **P118 (step 10). A choice: are questions (`ask_user`, the question card)
   in step 10 or later?** A question uses the same path, but it has words as
   its answer and other UI.
   - Source: `packages/phone-protocol/src/ask-question.ts:11-18`,
     `server/host/ask-cards.ts:164-183`.
+  - New fact (update to `54a74441f`): the question guard is part of the
+    level path, not only of the question card. `autoVerdict` reads a
+    question tool by its bare name past any MCP prefix, before Full
+    (`server/auto-approve.ts:63-65`, `:73-75`, `:113-117`). Before
+    `64bdbcdf4` (in v0.1.190), Full answered
+    `mcp__<server_with_underscore>__ask_user` with no card. So step 10
+    needs at least the guard, also when the question card waits for a
+    later step. `ask-question.ts` and `ask-cards.ts` have no diff from
+    `fa1a92378` to `54a74441f`.
 - **P119 (step 10 or 12). Each driver states if a change of level applies
   during a turn.** The picker then says exactly when it applies.
   - **Problem in the reference:** The picker says that a change applies
@@ -131,7 +144,7 @@ this file.
      handed on.
   - Why: the reference changed the default from Ask to Full (commit
     `593fd1c5a`). Its header, its document and its code disagree.
-  - Source: `approval-mode.ts:74`, `server/auto-approve.ts:4`, `:108-112`,
+  - Source: `approval-mode.ts:74`, `server/auto-approve.ts:4`, `:113-117`,
     `server/host/question-routing.ts:63-69`, `docs/approval-levels.md:352-354`.
 - **P121 (step 10). A test keeps the feature page equal to the code** (D19).
   - Why: the document of the reference disagrees with its code in at least
@@ -141,10 +154,10 @@ this file.
 ## New facts for proposals that exist
 
 - **P44:** the reference sweeps only peer cards and computer cards at
-  start, not engine permission cards (`server/index.ts:9465-9470`).
+  start, not engine permission cards (`server/index.ts:9428-9433`).
 - **P45:** the HTTP route answers 200 for an answer that cannot reach the
   engine, and the voice path answers 409 (`server/routes/bot-messages.ts:669`,
-  `server/index.ts:4863-4866`).
+  `server/index.ts:4866-4869`).
 - **P46:** the decision log ignores a write error, and the row of an
   automatic allow comes after the engine accepts (`server/decision-log.ts:124-141`).
 - **P42:** question cards have one more state, `stopped`
@@ -157,8 +170,10 @@ this file.
 The research file has the changes in its section "Changes up to
 `fa1a92378` (after v0.1.187)". That section covers only the commits from
 `238f2c67e` to `fa1a92378`. The commits from `ed8cb7278` to `238f2c67e` are
-not read yet. Each line of the reference here is at `fa1a92378`. No commit
-of these proposals is in a release yet (v0.1.188 has no tag). The main
+not read yet. Each line of the reference here is at `fa1a92378`, except
+the lines of `mistral-vibe.ts`, which are at `54a74441f`. No commit
+of these proposals is in a release yet (v0.1.188 has no tag). Note of
+2026-12-02: these commits are now in the tag v0.1.190. The main
 session gives these proposals their P-numbers.
 
 - **P959 (step 10, with P113 and P609 of
@@ -173,13 +188,13 @@ session gives these proposals their P-numbers.
       or "auto" run shell commands with no request), and reported
       `default` (`server/drivers/acp/kimi.ts:585-588`).
     - Mistral Vibe opened each session in "accept-edits", which writes
-      files with no request (`server/drivers/acp/mistral-vibe.ts:202-205`).
+      files with no request (`server/drivers/acp/mistral-vibe.ts:205-208`).
     - Qwen Code 0.24+ with no flag started in `auto`, where its
       classifier allows actions with no request
       (`server/drivers/acp/qwen.ts:199-202`).
     - The shared list of mode aliases also chose a custom Vibe agent
       named `default` before `ask` (commit `fc42144d7`;
-      `mistral-vibe.ts:203-204`). Kimi and Hermes still use that list
+      `mistral-vibe.ts:206-207`). Kimi and Hermes still use that list
       (`server/drivers/acp/session-modes.ts:13-21`; `kimi.ts:590`;
       `server/drivers/acp/hermes.ts:464`).
     - The release problem: "The approval model changed" (section 6 of
@@ -198,11 +213,11 @@ session gives these proposals their P-numbers.
   before the prompt. Choose what "no such method" does.**
   - Follows the reference for a refusal: any error but -32601 fails the
     turn before the prompt (`kimi.ts:594-598`;
-    `mistral-vibe.ts:214-219`). In our design the runtime gets a typed
+    `mistral-vibe.ts:217-222`). In our design the runtime gets a typed
     refusal, not a thrown text (`AGENTS.md`).
   - **Problem in the reference:** with the error -32601 (the engine has no
     `session/set_mode`), the turn goes on in the engine's own mode
-    (`kimi.ts:597`; `mistral-vibe.ts:218`). On an engine that runs the
+    (`kimi.ts:597`; `mistral-vibe.ts:221`). On an engine that runs the
     mode of its config file, that is the same silent "yolo" that the
     commits fixed. The release problem: "The approval model changed"
     (v0.1.55, v0.1.74).
@@ -215,7 +230,7 @@ session gives these proposals their P-numbers.
 - **P961 (step 10). Full on an engine that cannot enter its asking mode.
   Judgment call.**
   - **Problem in the reference:** at Full, a Vibe whose `ask` agent is off
-    keeps its own agent (`mistral-vibe.ts:209-211`, commit `bd97a0fbd`).
+    keeps its own agent (`mistral-vibe.ts:212-214`, commit `bd97a0fbd`).
     That agent can be "auto-approve", which runs commands with no request.
     Then the safety floor does not see them. The shared mode list says why
     Full uses an asking mode: "A native don't-ask mode would run never-list
@@ -229,3 +244,83 @@ session gives these proposals their P-numbers.
        refusal that names the setting to change. When it is off, follow
        the reference.
     3. Always a typed refusal.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The research file has the changes in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line of the reference here is at
+`54a74441f`. The commits from `fa1a92378` to `54a74441f` are first in the
+tag v0.1.190 (v0.1.188 and v0.1.189 have no tag). The commits from
+`ed8cb7278` to `238f2c67e` are not read yet: they belong to the catch-up
+batch. The main session gives these proposals their P-numbers.
+
+- **P1186 (step 10, `bot-core`). A lower level stops and closes the
+  approvals of each running turn of the bot.** When the person moves a
+  bot from Full or Custom to Ask while it works, the runtime reads each
+  running turn of the bot from its own turn rows: each thread, each room
+  thread and each routine run. It stops each one and closes its open
+  cards, in one transaction with the new level.
+  - Follows the reference at `54a74441f`:
+    the server stores Ask first (`server/index.ts:3436`), and
+    `stopBotForEmergencyApprovalDowngrade` then stops each room turn of the
+    bot and runs `closeOpenApprovals` on each room
+    thread (`:8599-8633`, `:8619-8629`).
+  - The problem that the reference fixed in v0.1.190: commit `8c0b3a33d`
+    lets one bot run turns in more than one room thread at the same time
+    (`roomTurnBlocked`, `:4150-4153`). The old lookup gave the first room
+    turn only, so without the fix a downgrade would leave the other room
+    threads running at Full. The reference still has the lookup of one
+    turn (`activeGroupTurnForBot`, `:4433`), and the bot PATCH route gets
+    it (`:11961`). Whether an approval path still uses it is not
+    verified.
+  - The release problem: "'Busy' and races between bots" (section 5 of
+    `../research/changelog.md`). No release note names this case.
+- **P1191 (steps 10 and 14, the Codex adapter). "The host is the
+  sandbox" is an input of the level mapping of Codex.** When the bot box
+  (step 14) runs the engine and refuses the mount calls of the sandbox of
+  Codex, the adapter asks Codex for its `externalSandbox` turn policy. At
+  Ask it uses the strictest asking policy of Codex, `untrusted`. Full does
+  not change.
+  - Follows the reference: `namedApprovalParams(mode, boxed)`
+    (`server/drivers/codex-approval-config.ts:61-82`; the policy at `:76`,
+    the turn sandbox at `:80`), with `boxed` true when the bot box has a
+    seccomp filter (`server/drivers/codex-mcp-mount.ts:44-47`).
+  - The problem that the reference fixed in v0.1.190 (commit
+    `512d24d38`): in the box, the bubblewrap of Codex failed each command
+    with "bwrap: Failed to make / slave: Operation not permitted" (from
+    the commit text). The release problem: "Sign-in to an engine, and
+    engine CLIs that change".
+  - The adapter states the mapping as data, as P959 asks, so a test can
+    check each level with and without the box.
+- **P1194 (step 10, the Codex adapter). A turn with `externalSandbox`
+  starts only when Codex confirms that policy.** Judgment call.
+  - **Problem in the reference:** for an `externalSandbox` turn,
+    `withResolvedSandbox` checks only that the thread resolved
+    `workspace-write`. It does not compare the sandbox of the turn with
+    what Codex reports, and it returns the parameters with no change
+    (`server/drivers/codex-approval-config.ts:84-97`, `:91-96`). So a
+    Codex that ignores the turn policy is not caught. No release problem
+    of section 5 names this. The nearest theme is "A secret or an access
+    right in the wrong place", so the author can keep the reference.
+  - Ours: when Codex does not report the requested turn policy, the turn
+    is a typed refusal before the prompt, as for the sandbox of the thread
+    (`:93-95`). Whether Codex reports the policy of a turn is not
+    verified.
+
+**New facts for proposals that exist:**
+
+- **P118.** See the new fact under P118 above (the question guard of the
+  level path, `server/auto-approve.ts:113-117`).
+- **P120.** Point 2 ("Full never answers a question") follows the
+  reference at `54a74441f` for each MCP prefix whose server name has `_`
+  (`server/auto-approve.ts:74`, `:113-117`). A server name that holds
+  `__` still hides the tool. P972 of [`approval-cards.md`](approval-cards.md)
+  proposes one parser.
+- **P119.** The emergency downgrade now covers each room thread of the bot
+  (`server/index.ts:8619-8629`). At `ed8cb7278` a lower level through the
+  HTTP route did not stop the turn (research section 3.9). The route file
+  `server/routes/bot-patch.ts` changes in the range and was not read
+  again.
+- **P959.** Mistral Vibe 3.1.2: the mode handling does not change at
+  `54a74441f`. The header says it was "re-checked against 3.1.2 on
+  2026-11-30" (`server/drivers/acp/mistral-vibe.ts:2`).
