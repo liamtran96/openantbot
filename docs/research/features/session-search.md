@@ -9,7 +9,8 @@ query becomes SQL, the worker thread, CJK and Unicode text, and the limits.
   file (`server/message-db.ts`), and it does not change search (section
   3.8). The newest release note is 0.1.182
   (`announcements/releases.json:7`). No release note after v0.1.182 is
-  about this feature.
+  about this feature. The section "Changes up to `54a74441f` (v0.1.190)"
+  gives the later changes to `54a74441f`, the tag v0.1.190 (2026-12-01).
 - Row of [`reference-features.md`](../reference-features.md): "Search of
   past sessions", from `2026-08-31-06-memory-review-loop.md` (the search
   part) and `docs/verification/persistence-performance.md`. Part 47 of
@@ -121,6 +122,103 @@ on a Team Cloud (`server/team-memory.ts:316-331`), which this file does not
 describe, and the results stay the same. [`memory.md`](memory.md) has the
 details.
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `fcce0b6de`. The commits from `fcce0b6de` to
+`238f2c67e` are still not read for this file (see the section before this
+one). The range `fa1a92378..54a74441f` was read for this file, and this
+section gives its net change. `54a74441f` is the tag v0.1.190
+(2026-12-01). No other tag is in the range, so each change below came
+first in v0.1.190. Each line number in this section is at `54a74441f`.
+
+1. **The message database sets more pragmas when it opens.** `open()` now
+   runs one statement: `PRAGMA busy_timeout = 5000; PRAGMA journal_mode =
+   WAL; PRAGMA synchronous = NORMAL; PRAGMA journal_size_limit = 67108864;
+   PRAGMA temp_store = MEMORY` (`server/message-db.ts:51`). Before, it set
+   only `journal_mode` and `synchronous`. Commit `b9bc3f6b4`, "add SQLite
+   WAL bounds". These facts are of SQLite, not of the reference: a
+   connection with a busy timeout waits up to 5 s for a lock, where it
+   failed at once before. The WAL file is cut back to 64 MiB after a
+   checkpoint. Temporary tables and sorts stay in memory. The FTS5 triggers
+   run inside the same write, so the index follows the same rules. The
+   search worker opens its own read-only connection and sets none of these
+   pragmas (`server/message-search.worker.ts:9`, no change). Sections it
+   changes: 3.1 (item 2), 4.4. Problem of `changelog.md` section 5: the
+   commit names none. No test of these pragmas was found in the range.
+2. **Opening a hit can no longer page with no end.** `landOnSearchHit`
+   (`src/lib/focus-message.ts:40-79`) loads older pages of the thread until
+   it finds the message (`:62`). The page loop now stops when a page gives
+   the same oldest message again (`:34`). Before, a server that answered
+   `hasMore` with the same page made the loop run again and again. The
+   loop function also takes an abort signal and encodes the thread id in
+   the address (`:11-38`). The search path passes no signal (`:62`).
+   Commit `05540c4eb` (the thread goals feature uses the same loop).
+   Sections it changes: 5 ("Open a hit"), 9. Problem of `changelog.md`
+   section 5: of the class "A turn or a wait that does not end", but no
+   release note names it.
+3. **The jump to a hit moves only its own scroll area.** The window now
+   centres the message with `scrollToCenter` in its nearest scroll area
+   (`src/lib/focus-message.ts:7`, `:130`). Before, it used
+   `Element.scrollIntoView`. The commit message says that this "also
+   scrolls the page and every overflow-hidden frame", so the whole app
+   slid up and left an empty strip at the bottom. Search hits, reply
+   quotes and "Go to source" use the same jump. Commit `f0c8f71bc`.
+   Section it changes: 5 ("Open a hit"). Problem of `changelog.md` section
+   5: none.
+4. **The server bundle shares chunks.** The entry points are built with
+   `splitting: true` and `chunkNames: "[name]-[hash]"`, so they share ESM
+   chunks at the root of `dist-server`. The script deletes the old
+   `dist-server` folder first (`scripts/bundle-server.mjs:16`, `:98-99`).
+   The search worker is still its own entry point (`:47`). Commit
+   `19f7c6d43`. Section it changes: 3.5 (item 5). Problem of
+   `changelog.md` section 5: none.
+
+What did not change: the `/api/search` block of
+`server/routes/threads.ts` (`:541-590`) has the same text as `:515-564` at
+`fcce0b6de`. The query builder, the worker, the worker client, the CJK
+code, the memory index, the recall SQL and the three search components
+have no change from `fcce0b6de` to `54a74441f`, or no change of search.
+No search key of `src/locales/en.json` changed in the range.
+`announcements/releases.json` has no note after 0.1.187 at the tag
+(`:7`).
+
+These commits of the range change a cited file, but no sentence of this
+file: `087b3a950` (the visibility test runs over the WebSocket feed too),
+`72a7b7e41` (the test setup removes `WebSocket` from page tests), the
+three commits of `vite.config.ts` (`16e795aa4`, `8e6564f32`,
+`2f8dffd9b`, chunks of the window build), and `05540c4eb` for
+`server/message-db.ts` (a query of goal runs moves to
+`server/message-db-goals.ts`).
+
+**Lines that moved.** The line numbers in the other sections of this file
+are at `fcce0b6de`, except where a line says otherwise. These lines moved
+(old at `fcce0b6de`, new at `54a74441f`, found by their text). For
+`server/message-db.ts` the lines at `fcce0b6de` and at `fa1a92378` are the
+same, so all of its move comes from this range. For the other files
+except `src/lib/focus-message.ts`, `vite.config.ts` and the visibility
+test, a part of the move can come from commits that are not read yet.
+
+| File | Old | New |
+|---|---|---|
+| `server/message-db.ts` | `:15` | `:16` |
+| `server/message-db.ts` | lines 19 to 48, for example `:30-52` (open), `:35-36`, `:37`, `:40-48` | 2 lines later: `:32-53`, `:37-38`, `:39`, `:42-50` |
+| `server/message-db.ts` | `:49-50` (the pragmas) | `:51` |
+| `server/message-db.ts` | lines 51 to 470, for example `:51-112`, `:113-114`, `:118-125`, `:129`, `:130-132`, `:135-141`, `:450`, `:469` | 1 line later: `:52-113`, `:114-115`, `:119-126`, `:130`, `:131-133`, `:136-142`, `:451`, `:470` |
+| `server/message-db.ts` | lines after 480, for example `:653-666`, `:690-702`, `:698-700`, `:722-775`, `:741-747`, `:758-772`, `:774`, `:819-836`, `:821-835`, `:833`, `:967-982`, `:984-990`, `:993` | 9 lines earlier: `:644-657`, `:681-693`, `:689-691`, `:713-766`, `:732-738`, `:749-763`, `:765`, `:810-827`, `:812-826`, `:824`, `:958-973`, `:975-981`, `:984` |
+| `server/routes/threads.ts` | `:515-564`, `:529`, `:544-546` | `:541-590`, `:555`, `:570-572` |
+| `scripts/bundle-server.mjs` | `:34` | `:47` |
+| `src/lib/focus-message.ts` | `:35` (`landOnSearchHit`) | `:40` |
+| `server/testing/setup.ts` | `:10-12`, `:34-35` | `:11-13`, `:41-42` |
+| `server/store.test.ts` | `:2817-2856` | `:2866-2905` |
+| `server/bot-visibility.e2e.test.ts` | `:40` | `:43` |
+| `vite.config.ts` | `:66` | `:80` |
+| `server/index.ts` | `:13313-13343` (`/api/internal/session-search`) | `:13291-13321` |
+
+The files of this update have these line counts at `54a74441f`:
+`server/message-db.ts` 991, `server/routes/threads.ts` 638,
+`scripts/bundle-server.mjs` 217, `src/lib/focus-message.ts` 166,
+`server/testing/setup.ts` 48. Section 2 keeps the counts at `fcce0b6de`.
+
 ## 2. Files read completely
 
 All paths are in the reference project unless the group is `ours`.
@@ -210,7 +308,10 @@ All paths are in the reference project unless the group is `ours`.
 1. `open()` opens `<DATA_DIR>/messages.db` with file mode 0600
    (`server/message-db.ts:40-48`).
 2. It sets `journal_mode = WAL` and `synchronous = NORMAL`
-   (`message-db.ts:49-50`).
+   (`message-db.ts:49-50`). Since v0.1.190 one statement sets
+   `busy_timeout = 5000`, `journal_mode = WAL`, `synchronous = NORMAL`,
+   `journal_size_limit = 67108864` (64 MiB) and `temp_store = MEMORY`
+   (changed in v0.1.190, `message-db.ts:51` at `54a74441f`).
 3. It creates the `messages` table and the other tables with
    `CREATE TABLE IF NOT EXISTS` (`message-db.ts:51-112`).
 4. It calls `ensureRecallIndex` and `ensureMemoryIndex`
@@ -407,7 +508,10 @@ The client is `server/message-search-worker.ts`. The worker is
 5. When no worker runs, it starts one (`message-search-worker.ts:28-35`):
    - It loads `message-search.worker.ts` when that file exists, else the
      bundled `.js` file (`:29-30`). The bundle script builds the worker as
-     its own entry (`scripts/bundle-server.mjs:34`).
+     its own entry (`scripts/bundle-server.mjs:34`). Since v0.1.190 the
+     entry points share ESM chunks, and the worker is still its own entry
+     (changed in v0.1.190, `scripts/bundle-server.mjs:47`, `:98-99` at
+     `54a74441f`).
    - It passes `execArgv: []`, so the worker does not get the test loaders
      or the inspector port (`:32-33`).
 6. It calls `worker.ref()` so that the process stays alive during the
@@ -638,6 +742,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS <fts> USING fts5(
 - `synchronous = NORMAL` with WAL can lose the last commits at a power
   loss. The row and its index entry stay in step, because the trigger is
   in the same transaction.
+- Since v0.1.190, `journal_size_limit` cuts the WAL file back to 64 MiB
+  after a checkpoint, and a write waits up to 5 s for a lock
+  (`busy_timeout`) (changed in v0.1.190, `message-db.ts:51` at
+  `54a74441f`).
 
 ## 5. The UI
 
@@ -670,7 +778,14 @@ facts.
 - **Other branch.** The sidebar shows "other version" when `onActivePath`
   is false (`SearchResults.tsx:87-91`). The palette does not.
 - **Open a hit.** All three call `landOnSearchHit` (`src/lib/focus-message.ts:35`,
-  not read). In a fork panel, the find bar first checks that the hit is in
+  not read at `fcce0b6de`). Read at `54a74441f` (`:40-79`): it selects the
+  owner, switches the thread with `POST /api/bots/:id/tasks/:threadId` or
+  the route of the room, loads older pages until the message is there,
+  posts `active-branch` for a hit off the active path, and then focuses
+  the message with the matched text of the snippet. Since v0.1.190 the
+  page loop stops when a page repeats (`:34`), and the jump centres the
+  message in its own scroll area, not the whole app (`:130`) (changed in
+  v0.1.190). In a fork panel, the find bar first checks that the hit is in
   the thread of the panel. For a hit off the active path, it posts
   `/api/bots/:ownerId/active-branch`, and then focuses the message
   (`ChatFindBar.tsx:62-71`). New results move to the first hit at once
@@ -978,7 +1093,9 @@ no search row.
   syntax error. The recall functions do not catch one.
 - Whether the 60 and 90 code-unit cut of a snippet can split a surrogate
   pair (`message-search-query.ts:60-63`).
-- What `landOnSearchHit` does (`src/lib/focus-message.ts:35`).
+- What `landOnSearchHit` does (`src/lib/focus-message.ts:35`). Read at
+  `54a74441f`: see section 5, "Open a hit". Not verified: what it did at
+  `fcce0b6de`, other than the two changes of v0.1.190.
 - How backups copy `messages.db` (`server/workspace-backup-databases.ts`
   was not read), and whether the FTS shadow tables are copied as they are.
 - Whether the "faster index for the Bot Library" of release 0.1.178

@@ -39,6 +39,13 @@ the reference project.
     result forces a rebuild, so the step needs the runtime of step 13. The
     fold needs the store of step 8 and the threads of step 11.
   - Source: `server/resume-plan.ts:18-37`; `server/delta-context.ts:50-52`, `:89-121`.
+  - v0.1.190: two new facts. "Done when" also needs this: an engine that
+    sends the history with each request keeps the start of the replay the
+    same from turn to turn (P1172). The call that writes a fold summary
+    names its thread (`server/host/conversation-compaction.ts:129`,
+    `server/compaction-summary.ts:75` at `54a74441f`), so our summary
+    request carries the thread id too. A header template or a log line can
+    then name the thread.
 - **P248 (decision). The reason for a new session is an enum.** When the
   runtime starts a new engine session for a thread, it records one reason:
   switch, rewind, take-over, outside update or fresh start. The text that
@@ -61,6 +68,9 @@ the reference project.
     the thread on the backup for good.
   - Source: `server/quota-switch.ts:182-202`; `server/limit-failover.ts:110-118`;
     `server/host/peer-limit-resend.ts:191-195`.
+  - v0.1.190: `server/host/peer-limit-resend.ts` changed. The two writes
+    are still separate: the model switch at `:213` and the rows at `:217`
+    (at `54a74441f`). The reason for P249 stays.
 - **P250 (decision, extends D22). Context behaviour comes from driver
   capabilities.** A driver states: the engine compacts its own session
   (`native_compaction`); a resume runs in the same session, fails, or
@@ -72,6 +82,12 @@ the reference project.
   - Source: `server/contracts.ts:303-312`; `server/index.ts:6963`;
     `server/side-jobs.ts:144`; `server/host/room-sessions.ts:12`;
     `server/drivers/acp/core.ts:1177`.
+  - v0.1.190: one more case. The replay bounds of a chat engine come from
+    a table keyed by the driver kind (`replaysTranscriptNatively`,
+    `server/runtime/capabilities.ts:51-53`, read through
+    `server/host/resume-check.ts:41` at `54a74441f`). Add a capability:
+    the engine sends the whole history with each request
+    (`replays_transcript`). P1172 uses it.
 - **P251 (plan, step 5, with the usage proposal of `changelog.md` section
   7). Each model call books its own usage.** A call books its usage when it
   returns, before any check that drops its result. The usage is the growth
@@ -103,6 +119,11 @@ the reference project.
   - Why: the reference throws a plain `Error` during a rebuild. Our rule:
     typed refusals, no untyped error into a turn.
   - Source: `server/context-rebuild.ts:193-197`; `server/replay-settings.ts:5`.
+  - v0.1.190: the bounds now also have "no message limit" for a chat
+    engine (`Number.MAX_SAFE_INTEGER`, `server/host/resume-check.ts:43` at
+    `54a74441f`), and a byte budget from the context window (P1172). The
+    type has a message limit that is a count or "none". The plain `Error`
+    is still there (`server/context-rebuild.ts:218-220` at `54a74441f`).
 - **P254 (plan, step 3, then the step of P247). Each wait of this feature has
   a limit.** The summary scheduler, the wait for a hand-over to settle and the
   check that an engine is still signed out use the wait type of step 3.
@@ -152,3 +173,111 @@ sign-in resume (P462). These need no new proposal here.
   - Source: `server/turn-context.ts:16`, `:39-42`, `:74-84`;
     `server/index.ts:7712-7713`, `:7737`;
     `docs/verification/context-compaction.md:49-52`.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The update read the net change from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01). The changes are in the section "Changes up to
+`54a74441f` (v0.1.190)" of the research file. Each line number below is at
+`54a74441f`. The labels P1172 to P1176 are temporary. The main session gives
+the P-numbers. Other plan files own two changes of this range: the Codex
+rebuild for a thread that another process holds (the rebuilds of P461) and
+the computers line out of the stable prompt (the system prompt record of
+P778). They need no proposal here.
+
+- **P1172 (plan, step of P247, `bot-core` and `bot-engine`, with P250 and
+  P253). A stable replay for an engine that sends the history with each
+  request.** Follows the reference. A driver capability `replays_transcript`
+  says that the engine sends the whole history with each request. For such
+  an engine the rebuild uses other bounds:
+  - a byte budget of the larger of 24,000 bytes and 2 bytes for each token
+    of the context window. A set `rebuild_bytes` wins.
+  - no message limit.
+  - a stable cut: old messages go in batches, at fixed cut points that are
+    half a budget apart and counted from the start of the conversation.
+    When no cut point fits, the newest-first selection runs.
+
+  Other engines keep 24,000 bytes and 40 messages.
+  - Why: follows the reference. A provider's prompt cache matches only
+    when the start of the request is the same. With a newest-first cut, the
+    start moves on each turn, and a local model reads the whole request
+    again. The reference gates this by a table of driver kinds. Our rule is
+    a capability flag (P250).
+  - Test: compare `server/context-rebuild.test.ts:100` ("drops old messages
+    in batches"), with the fake driver: the start of the replay changes at
+    most one time in four turns.
+  - Source: `server/context-rebuild.ts:180-198`, `:242-248`;
+    `server/host/resume-check.ts:11-12`, `:41-44`;
+    `server/runtime/capabilities.ts:15`, `:51-53`; `server/index.ts:7689`.
+- **P1173 (plan, the new step "Recovery and pausing" of P469, `bot-core`,
+  new facts for P455). The person's backups come first, in their order.**
+  Follows the reference. The take-over weighs the backups that the person
+  chose, in their order. Then, for a limit on one model or its credits, and
+  only when the person chose at least one backup, it adds the default model
+  of the same engine. A list entry for that model keeps its place and its
+  reasoning level. With no backup chosen, nothing takes the thread.
+  - Why: follows the reference. In v0.1.186 the default model of the same
+    engine went first, so a light default model always took the thread and
+    the order of the person was never used. v0.1.190 reverses this (theme
+    "A feature added, then removed or reversed", section 6 row "A bot at a
+    usage limit"). P455 has the bounded `Backups` type but no rule for the
+    default model of the same engine. When the author decides, join this
+    rule to P455.
+  - Test: a bot with a limit on one model and the backups `[B, A-default]`
+    weighs `B` first, then `A-default` with its own level. With no backup,
+    the list is empty.
+  - Source: `server/host/limit-takeover.ts:196-224`, `:208-211`, `:220-223`.
+- **P1174 (plan, step 14, `bot-core`, with P249). A bot-to-bot turn that hit
+  a limit after part of the work tells the asking bot.** Follows the
+  reference. The runtime does not send the turn again, as before. The
+  outcome that the asking bot gets ends with a note: the bot hit its usage
+  limit partway, which backup takes its next work (or that it waits for
+  the reset), and "send again only what is left". The runtime builds the
+  note from stored data: the bot record and its backup list, never from
+  model output (`AGENTS.md`).
+  - Why: follows the reference. Before v0.1.190 the asking bot got only
+    the failure, with no word that part of the work ran. So it could send
+    the whole task again, and that part could run two times (inference).
+    Theme "The same work done or delivered two times, or lost".
+  - Test: with the fake driver, a teammate turn that runs one tool and then
+    reports a limit gives no resend and one outcome with the note. A limit
+    before any tool gives one resend to the backup.
+  - Source: `server/host/peer-limit-resend.ts:83-86`, `:113-131`,
+    `:137-147`, `:159-163`; `server/index.ts:5034`, `:8340`.
+- **P1175 (plan, step 5, `bot-engine`, the chat driver). A smaller resend
+  keeps a tool call with its results.** Follows the reference. When a
+  provider refuses a request as too large, step 3 of the smaller resend
+  removes an earlier assistant message together with the tool results that
+  answer it. It never removes a tool result alone.
+  - Why: follows the reference. OpenAI and Groq refuse a request that has a
+    tool call without its result, or a result without its call. The
+    reference fixes this by a scan of the indexes. A judgment call for our
+    port: our request history can be a list of exchanges in which a tool
+    call owns its results, so the removal cannot split them. The release
+    problem: none of section 5.
+  - Test: compare `server/drivers/chat-size-limit.test.ts:103`.
+  - Source: `server/drivers/chat-size-limit.ts:128-143`.
+- **P1176 (plan, step 5 and the step of P247, `bot-engine` and `bot-core`,
+  with P246). A learned context window survives a restart.** The chat
+  driver reads the window of a llama.cpp size refusal (`n_ctx`). It reports
+  that window with each token reading, so the fold uses the real window of
+  a small local model. We store the learned window for each engine
+  instance and model in the store of step 8. A larger request that passes
+  clears it, as in the reference.
+  - **Problem in the reference:** the driver keeps the learned window only
+    in memory (`server/drivers/openai-chat.ts:178`, `:633`). After a
+    restart, the next turn reports the catalog window again (`:676`). Then
+    the fold uses a wrong window until the server refuses a request again.
+    This is inferred from the code, and no test covers it. The release
+    problem: "State lost at a restart or a crash" (v0.1.190 adds the
+    learned window). The case is small, so this is close to a judgment
+    call.
+  - Why: better than the reference, but close to a judgment call. A fold
+    at the catalog window of a small local model comes too late, and the
+    server then refuses the request again.
+  - Test: with a fake chat server, refuse one request with `n_ctx`, restart
+    the driver, run one turn, and check that the stored reading keeps the
+    learned window.
+  - Source: `server/drivers/chat-size-limit.ts:30-34`;
+    `server/drivers/openai-chat.ts:178`, `:633`, `:675-679`;
+    `server/store.ts:1832`; `server/context-budget.ts:9`.

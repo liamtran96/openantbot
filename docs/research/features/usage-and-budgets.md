@@ -5,6 +5,11 @@ it, prices it, stops new work at a spend cap, and shows it in the UI.
 
 - Reference: the reference project at commit `96ff84455` (HEAD of the clone
   on 2026-11-26, so the files were read directly).
+  - The section "Changes up to `54a74441f` (v0.1.190)" and each statement
+    that it corrects are at `54a74441f` (2026-12-01), the tag v0.1.190, a
+    tagged release. That section gives the net change from `fa1a92378`.
+    The commits from `96ff84455` to `fa1a92378` are not read yet for this
+    file.
 - Rows of [`reference-features.md`](../reference-features.md): "Token usage
   split into new input, cache write and cache read" and "Spend caps for each
   bot and for the workspace, checked before a turn starts", from the plan
@@ -87,6 +92,172 @@ What this file adds to the files that are done:
   this feature at two places only: `GroupUsageReader` reads the ledger for a
   room thread (`server/group-thread-usage.ts:35-91`), and the per-thread
   totals come from `store.addTaskUsage` (`server/store.ts:1805-1842`).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file keeps `96ff84455`: the other sections were read at that commit,
+and the note of batch 12 (section 8) at `42f86aefd`. The commits from
+`96ff84455` to `fa1a92378` are not read yet for this file. They belong to
+the catch-up batch. This section gives the net change from `fa1a92378` to
+`54a74441f` (`git diff fa1a92378 54a74441f`). `54a74441f` is the tag
+v0.1.190 (2026-12-01). Each line number in this section is at
+`54a74441f`. A change and its revert are not recorded.
+
+1. **Thread titles are booked.** A title is the side job `thread-title`
+   now (`server/side-jobs.ts:44`), so its call books one row through the
+   side-job booking (`:189-203`). Before, `generateThreadTitle` called
+   `generateText` with only a signal, so no row was written. The title row
+   is different from the other side-job rows:
+   - It has the thread id of the conversation, not `<job>-<uuid>` (`:179`).
+     A room title has the thread id of the room (`server/index.ts:10706`).
+   - Its trigger is `bot` when the own engine or the title model of
+     `config.json` (`threadTitles.model`) writes it, and `helper` with
+     `job: "thread-title"` when the helper writes it
+     (`server/side-jobs.ts:323`, `:348`, `:355`). A row of the title model
+     has the `instanceId` and the model of that engine.
+   - Commits: `0897f8978`, `8f95054ef`, `373a2ecd9`, `e09ce784a`,
+     `e3df8bf5c`, `32c7393b3`.
+   - Sections: 3.3 (item 1), 3.7 (the table), 4.1 (`threadId`), 9.
+   - Problems of `changelog.md` section 5: fixes a case of "Usage and cost
+     numbers corrected": the calls of titles were not counted. It adds a
+     small case of the same problem. A room counts each ledger row of its
+     thread as one turn, and the newest row gives its last turn and last
+     speaker (`server/group-thread-usage.ts:15`, `:20-24`). A title row is
+     in that count, as a keep-warm ping already is. This is read from the
+     code, not run.
+2. **The caps of its bot stop a title.** The title gate checks the
+   monthly limit and `usageCapGate.assertTurn(bot.id, false)`
+   (`server/index.ts:7387`). Each title call checks again, with the bot id
+   (`server/side-jobs.ts:177-178`). The wiring is
+   `usageCapGate.assertTurn(botId, botId === undefined)`
+   (`server/index.ts:5063`). So a title counts as work that no person waits
+   for: each reached cap of the server and of the bot stops it, whatever
+   `stops` says (`server/usage-caps.ts:259-261`). The other side jobs give
+   no bot id, so they still check only the server caps, with a person
+   waiting (`server/index.ts:5063`).
+   - Commits: `0897f8978`.
+   - Sections: 3.3 (item 1), 3.7 (the table), 9.
+   - Problems: fixes for titles a case of "Usage and cost numbers
+     corrected" (caps did not stop titles). It adds two rules for one
+     question: the cap of a bot stops its titles but not its memory upkeep
+     or skill review. No problem of section 5 names this. It is of the
+     same kind as P382 (two cap systems with different rules).
+3. **Side-job rows take no trace fields.** `bookTurnUsage` takes the trace
+   as an argument, with the default `usageTrace.settle(row.threadId)`
+   (`server/index.ts:1346`), and spreads it into the row (`:1348`). The
+   side jobs pass `{}` (`:5064`). A title row has the thread id of the
+   conversation, so without this a title row could take the trace fields
+   of the turn that runs in that thread. Keep-warm pings and warm
+   summaries still use the default (`:5144`, `:5150`).
+   - Commit: `cba579094`.
+   - Sections: 3.2 (step 5.2), 9.
+   - Problems: none in net terms. It is a guard that came with item 1.
+4. **A title row has no person.** The side-job booking sets no `email`
+   and no `parent` (`server/side-jobs.ts:189-202`).
+   `createUsageAttribution` fills a person only for a `routine` row or for
+   a row with a `parent` (`server/usage-attribution.ts:29-37`), and
+   `personOf` reads only `trigger.email` (`:44-46`). So, grouped by person,
+   a title of a person's own message shows as "Bot to bot" (own engine or
+   title model) or "Helper model" (`server/usage-ledger.ts:301-340`). The
+   commit `e3df8bf5c` ("Attribute title generation usage to its original
+   private conversation") gives the row the thread, not the person.
+   - Sections: 3.4.
+   - Problems: a case of "Usage and cost numbers corrected" stays open
+     (the v0.1.86 fix "book turns to who started them" does not reach
+     side-job rows).
+5. **Keep-warm on a custom Claude endpoint.** Keep-warm ran only on a
+   Claude subscription sign-in (`fa1a92378:server/index.ts:5167`). Now it
+   also runs on a custom Claude endpoint that has
+   `cacheKeepWarm: true` in its instance config
+   (`server/claude-endpoints.ts:68-82`, `server/index.ts:5166-5172`). The
+   comment says that the person vouches for a one-hour cache (`:68`,
+   `:78-79`). The function reads only the flag. The refusal text is
+   "keep-warm runs only on a Claude subscription sign-in or an endpoint
+   opted in with a verified one-hour cache" (`:81`). The booking of a ping
+   and the check of the caps do not change (`server/index.ts:5141-5147`,
+   `:5175`).
+   - Commits: `d5d7a454f`, `f8bc11d08`.
+   - Sections: 3.3 (item 2).
+   - Problems: no problem of section 5 by name. On a metered endpoint each
+     ping costs money, and a wrong flag pays for pings on a cache that
+     lives five minutes. This is a judgment call.
+6. **The Responses route of a text call.** The text call of the HTTP
+   runtime takes the Responses route only with `finalTextOnly` (a title)
+   on a model whose route is Responses
+   (`server/drivers/openai-chat.ts:940`). That route reports the tokens of
+   the call, with no cost (`:273`). Before, a text call never took the
+   Responses route (`server/drivers/openai-responses.ts:49`). A failed
+   Responses call books nothing.
+   - Commit: `0897f8978`.
+   - Sections: 8 (the note of batch 12).
+   - Problems: none. It is part of item 1.
+7. **The engine quota beside the model can be one ring.** A per-viewer
+   choice in browser storage (`omb-usage-indicator`, default `"bars"`,
+   `src/lib/composer-layout.ts:11`, `:43-45`) shows one ring in place of
+   the bars. A click on the ring opens Settings at Spending
+   (`src/components/EngineUsage.tsx:233-234`, `:254-256`). `9ec742870`
+   added quota rings to the chat header, and `556b87855` took them out
+   again, so they are not recorded.
+   - Commits: `556b87855`.
+   - Sections: 5.4.
+   - Problems: none. The engine quotas are a border of this feature.
+8. **"1M", not "1000k".** `formatTokens` chooses the unit after it rounds
+   (`src/lib/usage.ts:29-35`), so 999,500 tokens show as "1M". A test
+   checks it (`src/lib/usage.test.ts:32`).
+   - Commits: `cfbd362e4`, `583bce57d`.
+   - Sections: none. The cited lines of `src/lib/usage.ts` after line 32
+     move by one.
+   - Problems: none. Display only: the stored numbers do not change.
+
+**Lines that moved.** These cited lines moved in the parts of this file
+that the range changes (old at `96ff84455`, or at `42f86aefd` for the note
+of batch 12, new at `54a74441f`). Some of each move came before
+`fa1a92378`.
+
+| File | Old | New |
+|---|---|---|
+| `server/index.ts` | `:1342-1351` (`bookTurnUsage`), `:1344` (settle) | `:1346-1355`, `:1346` and `:1348` |
+| `server/index.ts` | `:5053`, `:5054` (side jobs), `:5134`, `:5140` (keep-warm and compaction) | `:5063`, `:5064`, `:5144`, `:5150` |
+| `server/index.ts` | `:5131-5137`, `:5131-5142` (`bookForkUsage`), `:5162-5163`, `:5167` (keep-warm) | `:5141-5147`, `:5141-5152`, `:5166-5172`, `:5175` |
+| `server/index.ts` | `:6714`, `:6778` (turn ends) | `:6708`, `:6772` |
+| `server/index.ts` | `:7394-7398`, `:7388-7400` (title gate) | `:7383-7394` |
+| `server/side-jobs.ts` | `:42` (jobs), `:165`, `:172` (spend check), `:166` (thread id), `:178` (`onUsage`) | `:44`, `:178`, `:187`, `:179`, `:189` |
+| `server/side-jobs.ts` | `:291-292` (raw summary), `:221-227` (memory call); note of batch 12: `:307-308`, `:323`, `:148` | `:334-335`, `:247-253`; `:334-335`, `:350`, `:155-156` |
+| `server/drivers/openai-chat.ts` | note of batch 12: `:315-330` | `:276-292` |
+| `server/request-auth.test.ts` | `:609-619` | `:623-633` |
+| `server/spend-cap-api.test.ts` | `:298-301` | `:299-302` |
+| `server/config.ts` | `:317-323` (`budgets`, `usageCaps`) | `:301-307` |
+| `src/lib/usage.ts` | `:76-78`, `:80-82`, `:132-137` | `:77-79`, `:81-83`, `:133-138` |
+
+The other commits of the range that this file was checked against:
+
+- `b57f40e4d`, `c09be8e24`: the fixture of the title test of the spend
+  limit. The limit is $0.10 for the first title, then $0.01
+  (`server/spend-cap-api.test.ts:242-249`). The product does not change.
+- `79fe19001`: the help text of `threads archive|unarchive`
+  (`server/cli-usage.ts:18`). `fleet create --cap USD` is still at `:65`.
+- `135d80979`, `4fbe7f544`: scope tests of other routes. They move the
+  cited lines of `server/request-auth.test.ts`.
+- `42287c2cb` and its revert `658ee0755`: no net change.
+- `e5843ea27`, `ec39f5a5f`, `88bd43fbc`, `b14f59343`, `58fc2e23e`: tools,
+  MCP and settings of other features. No usage or cap code changes.
+- `063495c1d`: the Fish voice settings. It moves lines of
+  `server/config.ts` (the cited `budgets` lines, see the table). Nothing
+  in it touches usage or cost.
+- `426649097`: work updates in Codex Live calls. Net 0 lines in
+  `server/index.ts` and `packages/phone-protocol/src/wire.ts`. It sends
+  short work updates to the voice service, which are not counted as a
+  turn. No usage row changes.
+- `ab78593e2`, `72a7b7e41`, `ec4ef14f7`, `68441ff45`, `5d4464fb1`,
+  `2d8198600`, `9963b566f`, `0cf1372a5`: room-turn interrupts, test
+  setup, docs, layout, a test case and voice settings. This file cites
+  none of their lines, and `TaskUsage` (`wire.ts:91-103`) does not
+  change.
+- `server/usage-ledger.ts`, `server/usage-caps.ts`,
+  `server/host/usage-cap-gate.ts`, `server/usage-attribution.ts`,
+  `server/group-thread-usage.ts`, `server/spend.ts`,
+  `server/model-prices.ts` and `server/prices.ts` have no change in the
+  range.
 
 ## 2. Files read completely
 
@@ -294,7 +465,9 @@ Limits and edge cases:
       (section 3.5). Otherwise `costUsd: null` (`:1343`).
    2. Add the trace fields of the thread (`usageTrace.settle`: `cacheWrite`,
       `reasoning`, times, steps, tools, `usageStatus`) and the attribution
-      (section 3.4) (`:1344`).
+      (section 3.4) (`:1344`). Changed in v0.1.190: the trace is an
+      argument with that default, and the side jobs pass an empty trace
+      (`server/index.ts:1346`, `:1348`, `:5064` at `54a74441f`).
    3. `noteSpend(DATA_DIR, booked, appendUsage(DATA_DIR, booked))` (`:1346`).
       The append is asynchronous. `noteSpend` counts the row from memory until
       the append lands, so the next cap check sees it (comment at `:1345`).
@@ -315,7 +488,9 @@ Limits and edge cases:
 
 Every row of the ledger comes from `bookTurnUsage`. A grep finds it only at
 `index.ts:1342`, `:5054` (side jobs), `:5134` and `:5140` (keep-warm and
-compaction) and `:6714`, `:6778` (turn ends).
+compaction) and `:6714`, `:6778` (turn ends). At `54a74441f` these are
+`:1346`, `:5064` (side jobs, titles included since v0.1.190), `:5144`,
+`:5150`, `:6708` and `:6772`.
 
 ### 3.3 Other paths that book usage, and paths that lose it
 
@@ -327,8 +502,18 @@ compaction) and `:6714`, `:6778` (turn ends).
    `<job>-<uuid>` and the trigger `bot` or `helper` (`side-jobs.ts:166`,
    `:178`). So a side job is charged to the bot, not to the conversation it
    served.
+   - Changed in v0.1.190: thread titles are the side job `thread-title`,
+     and they are the exception. A title asks the cap gate with its bot and
+     no waiting person, so each reached cap of the server and of the bot
+     stops it. Its row has the thread id of the conversation, or of the
+     room (`server/side-jobs.ts:44`, `:177-179`, `:189`;
+     `server/index.ts:5063`, `:7387`, `:10706`, all at `54a74441f`). The
+     other side jobs do not change (`:178`, `:187` at `54a74441f`). The
+     section "Changes up to `54a74441f` (v0.1.190)" has the details.
 2. **Keep-warm pings and warm summaries** (Claude on a subscription only,
-   `index.ts:5162-5163`). Before each ping, `overBudget()` checks the monthly
+   `index.ts:5162-5163`. Changed in v0.1.190: also a custom Claude endpoint
+   with `cacheKeepWarm: true`, `server/claude-endpoints.ts:68-82`,
+   `server/index.ts:5166-5172` at `54a74441f`). Before each ping, `overBudget()` checks the monthly
    limit and the caps (`cache-keepwarm.ts:110`, `index.ts:5167`). Only a ping
    that succeeds is booked (`cache-keepwarm.ts:121-124`). `bookForkUsage`
    books `input = input + cacheRead + cacheWrite` and
@@ -468,10 +653,10 @@ Caps are checked only **before** work starts. "Nothing is cut off mid-turn"
 | Bot API call | caps | 429 with `Retry-After` (`usage-caps.e2e.test.ts:61-66`) |
 | Routine fire (`:8661`, `routines.ts:1060-1070`) | caps, with `personWaiting` false | one `missed` row for each routine, cap and period, with the cause `cap:<routineId>:<capId>:<periodKey>`. A one-time routine moves to the reset time |
 | Hand-off (`:3846`) | caps | text to the asking bot: "Nothing was handed to @name ... Do not retry, and do not hand this to another bot to work around the cap." (`usage-cap-gate.ts:169-175`) |
-| Side jobs (`:5053`) | monthly limit, and server caps under `everything` | the call is not sent |
+| Side jobs (`:5053`; `:5063` at `54a74441f`) | monthly limit, and server caps under `everything`. Changed in v0.1.190: titles are the exception (next rows) | the call is not sent |
 | Keep-warm (`:5167`) | monthly limit and caps | the warm window ends |
 | Warm summary (`:5182`) | monthly limit only, not the caps | — |
-| Title generation (`:7394-7398`), person replies (`:7243`) | monthly limit only | — |
+| Title generation (`:7394-7398`), person replies (`:7243`) | monthly limit only. Changed in v0.1.190 for titles: the monthly limit and each reached cap of the server and of the bot, at the gate and again for each call (`server/index.ts:7387`, `server/side-jobs.ts:178` at `54a74441f`) | — (changed in v0.1.190 for titles: the thread gets no title, and the gate gives the refusal text of the cap, `server/index.ts:7387-7388` at `54a74441f`) |
 
 `continuesRun` is set for a hand-off result, an answered card and a restart:
 "usage caps never refuse it" (`index.ts:7444`). The **monthly limit** still
@@ -607,7 +792,7 @@ Edge cases:
 |---|---|---|
 | `at` | ISO string | booking time. It selects the month file |
 | `botId`, `botName` | string | the bot, and its name at booking time |
-| `threadId` | string | the thread. A side job has `<job>-<uuid>` |
+| `threadId` | string | the thread. A side job has `<job>-<uuid>`. Changed in v0.1.190: a title row has the thread id of the conversation (`server/side-jobs.ts:179` at `54a74441f`) |
 | `instanceId`, `driverKind`, `model` | string | the engine and the model |
 | `input` | integer | gross prompt tokens |
 | `output` | integer | output tokens |
@@ -759,7 +944,10 @@ frames until the timer fires (`:82`, `:303-312`).
   one bot, from the thread totals (`bot-settings/UsageSection.tsx`). The
   caption of the cost uses the bot's **current** sign-in.
 - `EngineUsage.tsx` shows the engine's own quota windows (for example a
-  5-hour window). It is not our caps. Border only.
+  5-hour window). It is not our caps. Border only. Changed in v0.1.190: a
+  per-viewer choice shows one ring in place of the bars, and a click on
+  the ring opens Spending (`src/components/EngineUsage.tsx:233-234`,
+  `:254-256` at `54a74441f`).
 
 ## 6. The tests
 
@@ -910,7 +1098,7 @@ Problems of `changelog.md` section 5 that the reference has here:
 
 | Problem | Evidence in this feature |
 |---|---|
-| Usage and cost numbers corrected | three meanings of `input` (4.4). Live and settled Claude figures disagree (`claude.ts:1503`, `:1579`). Running totals need differences (`claude-cost-history.ts:40-46`, `codex.ts:1047-1062`). The fixes in the release history: v0.1.86 (estimates for Codex and OpenRouter), v0.1.87 (new tokens), v0.1.90 (Claude running total), v0.1.92 (ACP cache reads, `acp/prompt-usage.ts:11-19`), v0.1.140 (pi), v0.1.170 (cached input, `openai-chat-cached-input.test.ts`), v0.1.178 (keep-warm, see `harness-upgrades.md`) |
+| Usage and cost numbers corrected | three meanings of `input` (4.4). Live and settled Claude figures disagree (`claude.ts:1503`, `:1579`). Running totals need differences (`claude-cost-history.ts:40-46`, `codex.ts:1047-1062`). The fixes in the release history: v0.1.86 (estimates for Codex and OpenRouter), v0.1.87 (new tokens), v0.1.90 (Claude running total), v0.1.92 (ACP cache reads, `acp/prompt-usage.ts:11-19`), v0.1.140 (pi), v0.1.170 (cached input, `openai-chat-cached-input.test.ts`), v0.1.178 (keep-warm, see `harness-upgrades.md`). v0.1.190: thread titles are booked and capped. A room counts a title row as one turn, and side-job rows (titles included) carry no person (section "Changes up to `54a74441f` (v0.1.190)", items 1, 2, 4) |
 | The same work done two times, or lost | lost: a failed append, a stall, a failed dispatch, a server stop, a failed ping (3.3). Two times: no unique key, and the trace adds rows of one turn. Guards that work: the Claude per-call replace, the pi flag, the cap memory key |
 | State lost at a restart | `turnUsage`, the recorder, the Codex thread totals and the attribution map are in memory. Up to 1 s of spans. The cost base can be lost. Caps, the ledger and the notice marks survive |
 | A turn or a wait that does not end | by design, a cap never cuts a turn. Work at a cap ends with a typed refusal, a `missed` row, a `blocked` goal or a hand-off text that says "Do not retry". A trace turn with no end closes after 30 minutes in the trace only |
@@ -954,13 +1142,17 @@ The check of the row "Usage and cost numbers corrected" of
 has 331 lines now. This file cites a copy with 315 lines, so some of its
 lines of that file moved: the summary on the bot's own engine is at
 `:307-308`, the switch `helperModel` at `:323`, the list of jobs at `:44`,
-and `quickModel` at `:148`. The full record of the helper model is
+and `quickModel` at `:148`. At `54a74441f` the file has 360 lines, and
+these are at `:334-335`, `:350`, `:44` and `:155-156`. The full record of the helper model is
 [`helper-bot.md`](helper-bot.md). This file asked if a failed side-job call
 books usage. It does on Claude and on the HTTP runtime, and it does not on
 Codex and ACP (`server/drivers/claude.ts:1832-1839`,
-`server/drivers/openai-chat.ts:315-330`,
+`server/drivers/openai-chat.ts:315-330` (`:276-292` at `54a74441f`),
 `server/drivers/codex-background-text.ts:168-176`,
-`server/drivers/acp/background-text.ts:120`).
+`server/drivers/acp/background-text.ts:120`). Since v0.1.190 a title call
+with `finalTextOnly` can take the Responses route of the HTTP runtime. That
+route books a call that ends well, and a failed one books nothing
+(`server/drivers/openai-chat.ts:270-275` at `54a74441f`).
 
 ## 9. Not verified
 
@@ -970,7 +1162,10 @@ Codex and ACP (`server/drivers/claude.ts:1832-1839`,
   a row of its own (`room-limit-takeover.e2e.test.ts:87` checks only the Codex
   rows).
 - Whether a keep-warm or warm-summary row can take (`settle`) the trace fields
-  of a turn that is not yet booked (`index.ts:1344`, `:5131-5142`).
+  of a turn that is not yet booked (`index.ts:1344`, `:5131-5142`). Changed
+  in v0.1.190: side-job rows, titles included, book with an empty trace
+  (`server/index.ts:5064` at `54a74441f`). The question stays open for
+  keep-warm and warm summaries (`:5144`, `:5150`).
 - Whether a Codex app-server process is shared by several of our threads. The
   recorder would then take differences across threads.
 - Whether a Codex thread resumed in a new process always reports a total
@@ -984,6 +1179,17 @@ Codex and ACP (`server/drivers/claude.ts:1832-1839`,
 - Whether a failed memory side-job call books before it fails, which can give
   two rows (`side-jobs.ts:221-227`).
 - Whether thread-title generation (`index.ts:7388-7400`) is booked at all.
+  Answered in v0.1.190: yes, as the side job `thread-title`, on each
+  driver that calls `onUsage` (`server/index.ts:7383-7394`,
+  `server/side-jobs.ts:189` at `54a74441f`). At `fa1a92378` it was not.
+- That a room title row adds one turn to the room total
+  (`server/group-thread-usage.ts:15`, `server/index.ts:10706` at
+  `54a74441f`). This is read from the code, and no test was read.
+- That nothing checks the one-hour cache of a custom Claude endpoint
+  other than the flag (`server/claude-endpoints.ts:68-71`). The other
+  callers were not searched.
+- The commits from `96ff84455` to `fa1a92378` for this file (the
+  catch-up batch).
 - The scope that `GET /api/usage/traces` needs.
 - Whether any code outside `usage-ledger.ts` deletes old month files.
 - The meaning of `fleet create --cap USD` (`cli-usage.ts:64-65`).

@@ -5,7 +5,13 @@ deny lists of a bot for native tools and MCP tools, the selector syntax, the
 sub-names of the agent tools, the MCP gate, the "Tool selection" card of the
 Access settings, and the table of engine support.
 
-- Reference project: the local clone, commit `83d18e3af`.
+- Reference project: the local clone, two commits.
+  - `83d18e3af`: all parts, unless the text names another commit.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement that has the mark "(changed
+    in v0.1.190)". A line number with "at `54a74441f`" is at that commit.
+    The commits from `83d18e3af` to `fa1a92378` are not read yet for this
+    file.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -104,6 +110,68 @@ This file adds:
 
 Border: the bot profile, the skills and the recovery are other features of
 this batch. This file names them only.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `83d18e3af`. It keeps that commit. The commits from
+`83d18e3af` to `fa1a92378` are not read yet for this file. They belong to
+the catch-up batch. This section gives the net change
+`git diff fa1a92378 54a74441f` of the files that this feature cites.
+`54a74441f` is the tag v0.1.190 (2026-12-01), so each commit here is in
+v0.1.190. Each line number in this section is at `54a74441f`.
+
+The core files of this feature have no diff in this range:
+`packages/phone-protocol/src/tool-scope.ts`,
+`packages/phone-protocol/src/agents-tool-names.ts`,
+`shared/tool-scope-support.ts`, `ToolSelectionCard.tsx`,
+`server/mcp-gate.ts`, `server/mcp-gate-config.ts`,
+`server/drivers/turn-mcp.ts`, `server/mcp-directory.ts`,
+`server/mcp-remote-proxy.ts`, `server/engine-prestart.ts`,
+`server/chat-apps-mcp.ts`, `src/lib/bot-duplicate.ts`,
+`server/routes/bots-create.ts`, the team file and team apply, Grok and the
+permission proxy. The save route and the store change only in other
+fields. `toolScope` is still not a field that a Team Cloud editor can send
+(`server/request-auth.ts:602-604`).
+
+1. **Pi skips app-only MCP tools before the scope test** (`e5843ea27`,
+   `ec39f5a5f`). The Pi extension does not register a tool whose
+   `_meta.ui.visibility` leaves out `"model"`
+   (`server/drivers/pi-mcp-extension.ts:727-729`; `modelVisible`,
+   `server/mcp-app-observer.ts:63-72`). Then the scope test runs as before
+   (`server/drivers/pi-mcp-extension.ts:733`). The gate, the remote proxy
+   and the chat client already removed these tools
+   (`server/mcp-gate.ts:395-398`, `server/mcp-remote-proxy.ts:214-217`,
+   `server/drivers/chat-mcp-tools.ts:354`). Before, a Pi bot got the
+   app-only tools of a server that it mounted directly. Sections: 3.6 (Pi,
+   point 3). Problems of section 5: fixes a case of "The size of the tool
+   list of one turn".
+2. **The Pi extension is a full MCP Apps client** (`e5843ea27`,
+   `ec39f5a5f`). It announces the MCP Apps extension, and it tries again
+   without it only when the server refuses
+   (`server/drivers/pi-mcp-extension.ts:241-264`, `:705`). It keeps each
+   block of a tool result (`server/mcp-tool-content.ts:18-51`). The three
+   layers of the scope do not change. Only their lines move (section 3.6,
+   Pi). Problems of section 5: none.
+3. **A server marked local gets the tool bridge** (`b14f59343`). An
+   OpenAI-compatible server with `local: true` in its config now counts as
+   a local model, also behind a tunnel
+   (`server/agents-bridge-switch.ts:40-47`;
+   `server/drivers/openai-compat.ts:125-127`). A local model gets the bridge
+   also when the switch is off (`server/agents-bridge-switch.ts:298-299`).
+   A tool selection still turns the bridge off (`:301-304`). Sections: 3.5
+   (point 5). Problems of section 5: fixes a case of "The size of the tool
+   list of one turn" for a local model behind a tunnel. A scope still
+   removes that gain (section 8, point 5).
+
+These commits touch a file that this feature cites, but change no fact of
+it: `88bd43fbc` (the `mcp_server` listing tells if the return address of a
+sign-in is the default; the scope checks stay at
+`server/host/mcp-chat.ts:94`, `:114`), `58fc2e23e` (a "keep desktop
+running" row in the "works on" card of Access; the Tool selection card is
+at `src/components/bot-settings/AccessSection.tsx:752`), and the commits
+that change other fields of `server/routes/bot-patch.ts`,
+`server/request-auth.ts`, `server/store.ts`, `server/team-backup.ts` and
+`server/drivers/chat-mcp-tools.ts`.
 
 ## 2. Files read completely
 
@@ -409,6 +477,10 @@ The code does not.
    - The agents bridge goes off. The comment: "selection gates match the
      name in the call, so any selection, even one that permits everything
      or cannot be read, means no bridge" (`server/agents-bridge-switch.ts:301-304`).
+     At `54a74441f` an OpenAI-compatible server marked `local: true` gets
+     the bridge by default, also behind a tunnel
+     (`server/agents-bridge-switch.ts:40-47`, `:298-299` at `54a74441f`). A
+     scope still turns the bridge off for it (changed in v0.1.190).
      Then all agent tools are listed in full: 27 to 39 tools and 43 to 57
      KB (`docs/agents-tool-bridge.md:3-4`, `:72-78`).
    - The engine is never started early (prestart)
@@ -525,14 +597,19 @@ Cline, Copilot and others.
 2. The extension `pi-mcp-extension.ts` applies the scope in three layers:
    1. Pi's active tool list (`getActiveTools` / `setActiveTools`), on each
       session and model event. It refuses to load when they are missing
-      (`pi-mcp-extension.ts:585`, `:613-634`).
+      (`pi-mcp-extension.ts:585`, `:613-634`; `:617`, `:644-663` at
+      `54a74441f`).
    2. A `tool_call` hook that blocks with "Tool selection excludes this
-      tool" (`:597-600`).
+      tool" (`:597-600`; `:629-631` at `54a74441f`).
    3. A `before_provider_request` filter of the request to the model, for
       the OpenAI, Anthropic and Google shapes. If it fails, it sends no
-      tools (`:635-656`).
+      tools (`:635-656`; `:666` at `54a74441f`).
 3. The extension does not register an excluded MCP tool (`:700`). Each
-   call is checked again with its arguments (`:710-714`).
+   call is checked again with its arguments (`:710-714`). At `54a74441f`
+   the check is at `:733` and the call check at `:744-747`. Before the
+   scope test, the extension also skips each app-only tool: a tool whose
+   `_meta.ui.visibility` leaves out `"model"` (`:727-729`). The gate already
+   did this for a server behind a gate (changed in v0.1.190).
 4. The extension writes a receipt `{ok: true, toolScope}`. The driver sends
    the prompt only when the receipt has the same scope. Otherwise: "Pi
    tool selection enforcement is unavailable. ..." (`pi.ts:836-848`). The

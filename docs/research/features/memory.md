@@ -18,6 +18,10 @@ Read on 2026-11-25 at commit `eee23ebbe` of the reference project (version
 unless a line says "ours". The `enterprise/` directory was not opened. Eight
 subagents read eight groups of files. The main session checked the key lines
 (section 2.3) and the open points (section 9 lists what is not checked).
+The section "Changes up to `fa1a92378` (after v0.1.187)" gives the later
+changes to `fa1a92378`. The section "Changes up to `54a74441f` (v0.1.190)"
+gives the changes from there to `54a74441f`, the tag v0.1.190
+(2026-12-01).
 
 In quoted text from the reference, `<product>` replaces the product name, and
 `<data folder>` replaces the data folder of the reference.
@@ -98,7 +102,10 @@ The special terms:
   the system prompt (`server/recall.ts`, `server/index.ts:8288`).
 - **About me:** facts about the person, in the server config, shown to every
   bot (`server/system-prompt.ts:16-22`). Bots can add to it ("learned by").
-  The person can remove a learned line.
+  Capture and the dream of one bot add nothing when the switch "Learn facts
+  into About me" of that bot is off (changed in v0.1.190,
+  `server/memory-upkeep.ts:51-53` at `54a74441f`). The person can remove a
+  learned line.
 - **Upkeep:** the background work on memory. It has two parts:
   - **capture**: after a chat is quiet, one model call notices facts and
     writes them.
@@ -268,6 +275,147 @@ The files of this update have these line counts at `fa1a92378`:
 `server/memory-capture-calls.test.ts` 509, `server/memory-fact-checks.test.ts`
 52, `server/memory-evidence-repeat.e2e.test.ts` 60 (new). Section 2.1 keeps
 the counts at `eee23ebbe`.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `eee23ebbe`. The commits from `eee23ebbe` to
+`238f2c67e` are still not read for this file (see the section before this
+one). The range `fa1a92378..54a74441f` was read for this file, and this
+section gives its net change. `54a74441f` is the tag v0.1.190
+(2026-12-01). No other tag is in the range, so each change below came
+first in v0.1.190. Each line number in this section is at `54a74441f`. A
+change and its revert are not recorded.
+
+1. **A switch for each bot: "Learn facts into About me".** The bot record
+   has a new field `memoryLearnAboutMe`. It is on unless it is `false`.
+   The wire comment says: "When false, capture and the dream add nothing to
+   About me; the bot's own notes are kept and tidied as before."
+   (`packages/phone-protocol/src/wire.ts:380-381`;
+   `server/memory-upkeep.ts:47`, `:51-53`). With the switch off, capture
+   and the dream still file each item into `MEMORY.md` or a topic file, and
+   their report gives `aboutMe: 0` (`server/memory-upkeep.ts:498`, `:830`).
+   The tidy-up and organize do not change. Commit `d132b09a6`.
+   - Only these two writers read the switch. In the server code at the tag,
+     the field is only in `server/memory-upkeep.ts`,
+     `server/routes/bot-patch.ts` and `server/app-settings/registry-bots.ts`.
+     The prefer path (`server/host/person-preference.ts:33`, `:35`) and
+     forget still change About me.
+   - The switch does not change what the bot reads. A bot with the switch
+     off still gets About me in each prompt. The commit message says: "The
+     read side proposed in the issue (leaving About me out of one bot's
+     instructions) is not part of this change."
+   - Capture gets the bot record at `:437` and the dream at `:775`, before
+     the model call. That is the live record of the store: `store.bot`
+     returns the stored object (`server/store.ts:1242-1243`), and a PATCH
+     changes that object in place (`:1476`). So when the person turns the
+     switch off during a capture call or a dream, the check after the call
+     (`:498`, `:830`) sees the new value. This comes from the code. No test
+     checks it.
+   - On a Team Cloud, upkeep reads the record of the base bot
+     (`server/index.ts:5076`). So one switch applies to all the layers of
+     that bot.
+   - Sections it changes: 1 (About me), 3.10 (item 11), 3.13 (item 8),
+     4.2, 5.3, 8 (point 12), 8.1.
+   - Problem of `changelog.md` section 5: "A secret or an access right in
+     the wrong place". The switch lets the person keep one bot from adding
+     to a profile that every bot reads. It does not close the problem: the
+     read side and the prefer path stay.
+2. **The route and the other places of the switch.** `PATCH /api/bots/:id`
+   accepts only a boolean. Another value gives 400 "memoryLearnAboutMe
+   must be true or false" and keeps the saved value
+   (`server/routes/bot-patch.ts:410-413`; test
+   `server/routes/bot-patch.test.ts:668-679`). The route does not refuse a
+   change during a turn, as it does for `memoryEnabled`. The switch does
+   not drop the capture buffer: the route drops it only when
+   `memoryUpkeep` or `memoryEnabled` is `false` (`:807`). The field is
+   kept in the bot record with no change of the store
+   (`server/store.ts:154`). It moves with a bot to its Cloud
+   (`electron/cloud-send-parts.mjs:15`). A bot can change it for itself
+   through its own settings, label "learning facts into About me"
+   (`server/app-settings/registry-bots.ts:48`), where "each change applies
+   with Undo on a card" (`:1-2`). Commit `d132b09a6`. Section it changes:
+   3.9. Problem of `changelog.md` section 5: none.
+3. **The window shows the switch only in Advanced mode.** The upkeep card
+   has a row "Learn facts into About me", with the help text "Add lasting
+   facts this bot notices about you to About me, where every bot reads
+   them. Off, this bot still keeps its own notes and tidies them."
+   (`src/components/bot-settings/MemorySection.tsx:535-543`;
+   `src/locales/en.json:1785-1786`). The row shows only while upkeep is on,
+   and the section gives it to the card only in Advanced mode
+   (`MemorySection.tsx:117`, `:362`). A click saves at once through the
+   patch queue of the window (`:362`; `src/state/bot-patch-queue.ts:49`).
+   So in Simple mode a switch that is off shows no sign, also when the bot
+   turned it off for itself. Commits `d132b09a6` and `d0186928b` (the
+   rule "Advanced only"). Both came first in v0.1.190, so no release showed
+   the row in Simple mode. Commit `e3e6bd98d` makes the test check the
+   unchecked state. Sections it changes: 5.1 (item 4), 5.2 (item 8).
+   - Problem of `changelog.md` section 5: "A feature added, then removed
+     or reversed", section 6 row "The UI mode". The split of the UI mode
+     hides one more setting.
+4. **New tests.** Capture with the switch off adds 2 notes and gives
+   `aboutMe: 0` (`server/memory-upkeep.test.ts:333-345`). The dream with
+   the switch off keeps both learned facts and gives `aboutMe: 0`
+   (`server/memory-dream.test.ts:318-334`). The card shows the row only
+   while upkeep is on, and shows the unchecked state
+   (`src/components/bot-settings/MemorySection.test.ts:176-186`). The
+   route test is in item 2. Section it changes: 6. Problem of
+   `changelog.md` section 5: none.
+5. **The document of the feature.** `docs/memory.md:217-219` adds the
+   switch: "its notes are still noticed, filed and tidied, and only About
+   me is left alone." Section it changes: none (section 2.1 keeps the
+   count at `eee23ebbe`). Problem of `changelog.md` section 5: none.
+
+These commits of the range change a file that this file cites, but no
+sentence of this file. They move lines only:
+
+- `087b3a950` runs the visibility test over the WebSocket event feed too.
+  The memory and search part of `server/bot-visibility.e2e.test.ts` does
+  not change.
+- `2bfb07681` and `33d0706c9` change the voice part of
+  `apps/docs/content/docs/features/voice-and-memory.mdx`. Its part
+  "## Memory" (`:97-99`) does not change.
+- `0cf1372a5` moves lines of `server/config.ts`. The memory settings do
+  not change.
+- `ab78593e2` moves lines of `server/routes/bot-patch.ts` (a move of a bot
+  off the local computer). The memory checks do not change.
+- `8675e2cf7` moves lines of `src/components/bot-panel/pages.tsx`.
+- `28e03b2ac` adds the part `computers-now` to the changing half of the
+  prompt. `memory` stays in the changing half.
+- `0897f8978`, `e3df8bf5c` and `32c7393b3` add the side job of thread
+  titles to `server/side-jobs.ts`. The memory job and the helper path do
+  not change. [`helper-bot.md`](helper-bot.md) owns that job.
+- `b9bc3f6b4` and `05540c4eb` change `server/message-db.ts` (the pragmas
+  at open, and a query of goal runs that moves to another file). The
+  recall SQL does not change. [`session-search.md`](session-search.md)
+  has the pragmas.
+
+**Lines that moved.** The line numbers in the other sections of this file
+are at `eee23ebbe`, except where a line says otherwise. For the files of
+this update, these lines moved (old at `eee23ebbe`, new at `54a74441f`).
+`server/memory-upkeep.ts`, `MemorySection.tsx` and the visibility test
+range did not change from `eee23ebbe` to `fa1a92378`. The other files did,
+so a part of their move can come from commits that are not read yet.
+
+| File | Old | New |
+|---|---|---|
+| `server/memory-upkeep.ts` | `:1-44` | the same |
+| `server/memory-upkeep.ts` | each line after `:44`, for example `:49-51`, `:291-293`, `:360-405`, `:407-424`, `:427-499`, `:461-465`, `:502-538`, `:790`, `:798-834`, `:928-951`, `:952-964` | 6 lines later: `:55-57`, `:297-299`, `:366-411`, `:413-430`, `:433-505`, `:467-471`, `:508-544`, `:796`, `:804-840`, `:934-957`, `:958-970` |
+| `packages/phone-protocol/src/wire.ts` | `:379-380` (`memoryUpkeep`), `:381-382` (`memoryModel`) | `:378-379`, `:382-383` |
+| `server/routes/bot-patch.ts` | `:327-334`, `:375-378`, `:379-388`, `:677-685`, `:686-691`, `:752` | `:358-365`, `:406-409`, `:414-423`, `:724-732`, `:733-738`, `:807` |
+| `server/config.ts` | `:381-387`, `:617-619`, `:621-623`, `:625`, `:626` | `:348-354`, `:581-583`, `:585-587`, `:589`, `:590` |
+| `src/components/bot-settings/MemorySection.tsx` | `:149-160`, `:162-171`, `:215-224`, `:300-303`, `:311-324`, `:352`, `:363-417`, `:423-445`, `:446-457`, `:461-469`, `:502-541` (the card), `:549-585`, `:587-614`, `:616-669`, `:693-731` | `:152-163`, `:165-174`, `:218-227`, `:303-306`, `:314-327`, `:355`, `:367-421`, `:427-449`, `:450-461`, `:465-473`, `:487-561`, `:564-600`, `:602-629`, `:631-684`, `:708-746` |
+| `src/components/bot-panel/pages.tsx` | `:174-239` | `:172-237` |
+| `server/bot-visibility.e2e.test.ts` | `485-544` | `510-569` |
+| `src/locales/en.json` | `:7856-7857` | `:8130-8131` |
+
+The files of this update have these line counts at `54a74441f`:
+`server/memory-upkeep.ts` 982, `server/memory-upkeep.test.ts` 901,
+`server/memory-dream.test.ts` 444, `server/routes/bot-patch.ts` 839,
+`src/components/bot-settings/MemorySection.tsx` 752,
+`src/components/bot-settings/MemorySection.test.ts` 221,
+`apps/docs/content/docs/features/voice-and-memory.mdx` 99,
+`docs/memory.md` 527, `server/side-jobs.ts` 360. Section 2.1 keeps the
+counts at `eee23ebbe`.
 
 ## 2. Files read completely
 
@@ -930,8 +1078,14 @@ The switch for each bot (`server/routes/bot-patch.ts`):
   `:686-691`). Off deletes no file. It drops the capture buffer of the bot
   (`:752`).
 - `memoryUpkeep` must be a boolean (`:375-378`).
+- `memoryLearnAboutMe` must be a boolean. Else 400 "memoryLearnAboutMe must
+  be true or false". A change during a turn is not refused, and it does not
+  drop the capture buffer (changed in v0.1.190,
+  `server/routes/bot-patch.ts:410-413`, `:807` at `54a74441f`).
 - `memoryModel` is `{instanceId, model}` on the current OpenRouter
   connection of the bot, or `null` for Automatic (`:379-388`, `:677-685`).
+- At `54a74441f` the lines of this list are `:358-365`, `:733-738`,
+  `:807`, `:406-409`, `:414-423` and `:724-732`.
 
 ### 3.10 Capture: upkeep notices facts
 
@@ -1015,7 +1169,10 @@ The switch for each bot (`server/routes/bot-patch.ts`):
       nothing more, with no message (`:387`).
     - About me: a line `- <date> · learned by <bot> · <fact>`, redacted, at
       most 300 characters, refused when About me would pass 24,000
-      characters (`server/profile-learned.ts:60-98`).
+      characters (`server/profile-learned.ts:60-98`). Only when the switch
+      "Learn facts into About me" of the bot is not off. With the switch
+      off, the items are still filed and `aboutMe` is 0 (changed in
+      v0.1.190, `server/memory-upkeep.ts:498` at `54a74441f`).
     - Each file change is a journal row, actor `upkeep`, via `capture`.
       The archive row comes before the `MEMORY.md` row, "so undoing the
       newest row brings moved entries back".
@@ -1136,6 +1293,9 @@ Error paths:
 8. The writes: an outdated line is superseded with the source "dream across
    N chats", unless `MEMORY.md` changed during the call. Learned facts are
    filed as preferences. Ideas are kept for 24 hours (`server/memory-upkeep.ts:798-834`).
+   A fact with `aboutUser` goes to About me only when the switch "Learn
+   facts into About me" of the bot is not off (changed in v0.1.190,
+   `server/memory-upkeep.ts:830` at `54a74441f`).
 9. A limit of the checks: a pasted instruction passes all the checks in code.
    "only the model stands between it and memory" (`evals/dream/score.test.ts:78-85`).
 
@@ -1428,8 +1588,9 @@ After a crash, a temporary file can stay. No clean-up was found.
 | Field | Values | Reference |
 |---|---|---|
 | `bot.memoryEnabled` | Absent or `true`: on | `packages/phone-protocol/src/wire.ts:336-337` |
-| `bot.memoryUpkeep` | On unless `false`. Upkeep runs only when both are on | `wire.ts:379-380`, `server/memory-upkeep.ts:49-51` |
-| `bot.memoryModel` | `{instanceId, model}` or `null` (Automatic) | `wire.ts:381-382` |
+| `bot.memoryUpkeep` | On unless `false`. Upkeep runs only when both are on | `wire.ts:379-380`, `server/memory-upkeep.ts:49-51` (at `54a74441f`: `wire.ts:378-379`, `server/memory-upkeep.ts:55-57`) |
+| `bot.memoryLearnAboutMe` | On unless `false`. Off: capture and the dream add nothing to About me (changed in v0.1.190) | `wire.ts:380-381`, `server/memory-upkeep.ts:51-53` at `54a74441f` |
+| `bot.memoryModel` | `{instanceId, model}` or `null` (Automatic) | `wire.ts:381-382` (`:382-383` at `54a74441f`) |
 | `bot.helperModel` | Absent or `true`: the helper may be used. Any other value fails closed | `server/side-jobs.ts:1-2` |
 | `features.autoRecall` | Default on | `server/config.ts:617-619` |
 | `features.roomMemoryCapture` | Default off. One switch for all bots | `server/config.ts:621-623` |
@@ -1491,6 +1652,14 @@ settings (Advanced mode) and the "What it remembers" page of the bot panel
      me.
    - "Learn from group chats": a switch in the card of one bot that changes
      the setting of all bots.
+   - In Advanced mode only: "Learn facts into About me", a switch of this
+     bot, with the help text "Add lasting facts this bot notices about you
+     to About me, where every bot reads them. Off, this bot still keeps its
+     own notes and tidies them." A click saves at once. Simple mode does
+     not show the row or its state (changed in v0.1.190,
+     `MemorySection.tsx:117`, `:362`, `:535-543`,
+     `src/locales/en.json:1785-1786` at `54a74441f`; the card is
+     `:487-561` there).
    - With no quick model call: "This bot's AI can't make the quick background
      model call upkeep uses, so it only archives expired notes and merges
      exact duplicates."
@@ -1538,6 +1707,9 @@ a save then gets 409 (`:149-160`).
    `MemoryPage.dom.test.ts:109-118`).
 7. "This bot loads a lot every turn." with "Tidy memory", when the preview
    route says `heavy` (`HeavyBotRow.tsx:15-43`).
+8. Simple mode shows no switch "Learn facts into About me" and no sign that
+   it is off (changed in v0.1.190, `MemorySection.tsx:362` at
+   `54a74441f`).
 
 ### 5.3 About me
 
@@ -1547,6 +1719,9 @@ a save then gets 409 (`:149-160`).
    after an edit with no hash. The last write wins.
 2. "Added by your bots": each learned line with "Remove". A removed fact
    "won't be added again".
+3. The switch "Learn facts into About me" of one bot (section 5.1, item 4)
+   stops capture and the dream of that bot adding lines. The bot still
+   reads About me (changed in v0.1.190).
 
 ### 5.4 Screenshots
 
@@ -1570,20 +1745,21 @@ a save then gets 409 (`:149-160`).
 | `server/recall-disclosure.test.ts` | One notice for each source, repeat counts, the texts in English and Portuguese |
 | `server/thread-notes.test.ts`, `server/thread-memory.e2e.test.ts` | The scope, the routing, the isolation, the cut at 100 lines, a token redacted, notes kept at compaction, upkeep skips scoped chats, notes go with the conversation |
 | `server/memory-layer.e2e.test.ts` | Routines capture nothing. The topic line in the prompt. A recall block. Recall across chats and in Chinese. Memory off. Expiry. About me learned and removed. The tidy-up and the archive |
-| `server/memory-upkeep.test.ts` | The parse, the dedupe that keeps a sign, the prompt with room rules, the buffer, the contradiction budget, a whole loop with a fake engine, the schedule once a day, the pause, the restart of ids and the 50-thread cap |
+| `server/memory-upkeep.test.ts` | The parse, the dedupe that keeps a sign, the prompt with room rules, the buffer, the contradiction budget, a whole loop with a fake engine, the schedule once a day, the pause, the restart of ids and the 50-thread cap. With the switch "Learn facts into About me" off, capture adds the notes and nothing to About me (changed in v0.1.190, `:333-345` at `54a74441f`) |
+| `server/routes/bot-patch.test.ts` | `memoryLearnAboutMe` is saved only as `true` or `false`, and a bad value keeps the saved value (changed in v0.1.190, `:668-679` at `54a74441f`) |
 | `server/memory-upkeep-lifecycle.test.ts`, `memory-upkeep-writes.test.ts` | A stop during a model call writes nothing. A cut tidy-up runs again. One state write for each tick |
 | `server/memory-capture-calls.test.ts` | Batches of 12 turns or 24 KB, one call at a time, attribution, About me only from the owner, the pause, the loss of the call in progress at a stop, the 60 s note. A statement after a question or a hypothetical sentence counts (changed after v0.1.187, `:261-289` at `fa1a92378`) |
 | `server/memory-evidence-repeat.e2e.test.ts` | A server with the fake Codex engine: repeated questions write nothing, a question and then a statement write `MEMORY.md`, a journal row and About me (changed after v0.1.187, new, `:10-60` at `fa1a92378`) |
 | `server/memory-capture-restart.e2e.test.ts` | A real server with SIGTERM: ids saved, the fact written after the restart. POSIX only |
 | `server/memory-room-capture.e2e.test.ts` | Room capture writes `from room "…" (noticed)`. Codex uses a tool-free `codex exec` |
-| `server/memory-dream.test.ts`, `memory-dream-timeout.test.ts` | Chat choice, the prompt, the parse, the writes, numbers not in quotes refused, the 180 s limit with a CLI that hangs |
+| `server/memory-dream.test.ts`, `memory-dream-timeout.test.ts` | Chat choice, the prompt, the parse, the writes, numbers not in quotes refused, the 180 s limit with a CLI that hangs. With the switch "Learn facts into About me" off, the dream keeps the learned facts and adds nothing to About me (changed in v0.1.190, `server/memory-dream.test.ts:318-334` at `54a74441f`) |
 | `server/memory-fact-checks.test.ts`, `evals/dream/score.test.ts` | Numbers, paths and URLs from quotes. A secret refused. A pasted instruction passes the code checks. A statement after a question or a hypothetical sentence counts, and the words of the bot do not (changed after v0.1.187, `server/memory-fact-checks.test.ts:38-46` at `fa1a92378`) |
 | `server/memory-journal.test.ts` | The diff and its caps, the place and the modes, redaction and "Can't undo", a torn last line, a failed journal write does not fail the change, Undo and Undo of Undo, the turn boundary, an unreadable file. The cap: the oldest rows go, one row larger than the cap makes the file empty, a small journal does not change (changed after v0.1.187, `:199-235` at `fa1a92378`) |
 | `server/memory-forget*.test.ts`, `memory-append-forgotten.test.ts` | Whole words, entries by fact not by source, the archive and topics, the forgotten mark kept after a refused append |
 | `server/side-jobs.test.ts` | The choice of the engine and the helper, the fallback of a small model, a row for each call, unpriced rows, the spend limit before the call, `helperModel: false`, the memory model with its fallback |
 | `server/routes/bot-memory.test.ts`, `server/memory-routes.test.ts` | The routes, the admin scope, 400, 409, 413, the old PUT journaled, memory off keeps the files |
 | `server/delete-bot-memory.e2e.test.ts` | A deleted bot loses its journal and its index rows |
-| `src/lib/memory.test.ts`, `MemorySection.test.ts`, `MemoryPage.*.test.ts`, `about-me-draft.test.ts` | The gauge levels and texts, the journal sentences, the parts of the section, autosave with the hash, disk wins on 409, a team uses only its own routes |
+| `src/lib/memory.test.ts`, `MemorySection.test.ts`, `MemoryPage.*.test.ts`, `about-me-draft.test.ts` | The gauge levels and texts, the journal sentences, the parts of the section, autosave with the hash, disk wins on 409, a team uses only its own routes. The row "Learn facts into About me" shows only while upkeep is on, with its unchecked state (changed in v0.1.190, `MemorySection.test.ts:176-186` at `54a74441f`) |
 
 No test was found for:
 
@@ -1600,6 +1776,9 @@ No test was found for:
 - the creation of a topic after a failed read in the window
 - the gate of the daily log when memory is off
 - `since` and `until` on memory hits of `session_search`.
+- a switch "Learn facts into About me" that is turned off during a capture
+  call or a dream. The code reads the live record, so the new value
+  applies (changed in v0.1.190, `server/store.ts:1476` at `54a74441f`).
 
 ## 7. Ours compared
 
@@ -1705,7 +1884,11 @@ design of the reference.
     keeps `session_search` (`server/index.ts:8277`,
     `server/host/cloud-team-host.ts:139-145`,
     `server/drivers/agents-catalog.ts:860`). Our switch removes every memory
-    part, or the setting text says what stays.
+    part, or the setting text says what stays. In v0.1.190 the reference
+    added a fourth switch for one bot, "Learn facts into About me". It
+    stops only the writes of capture and the dream to About me, and the
+    bot still reads About me (`server/memory-upkeep.ts:51-53`, `:498`,
+    `:830` at `54a74441f`).
 13. **One cut for the prompt and the gauge.** `memoryCapacity` claims to cut
     "exactly as loadMemory() does" and does not (`server/memory-store.ts:145-150`).
     One function in our module serves both.
@@ -1725,7 +1908,7 @@ design of the reference.
 
 | Problem | In this code | Reference |
 |---|---|---|
-| A secret or an access right in the wrong place | Every server write is redacted. Not redacted: the writes of an engine, the forgotten words, recalled conversation text. A room recalls private topic files. Scope `threads` from a room is not disclosed. On a Team Cloud each write may change About me | `server/profile-learned.ts:110-117`, `server/index.ts:10158`, `:13331`, `:12887` |
+| A secret or an access right in the wrong place | Every server write is redacted. Not redacted: the writes of an engine, the forgotten words, recalled conversation text. A room recalls private topic files. Scope `threads` from a room is not disclosed. On a Team Cloud each write may change About me. Since v0.1.190 the person can keep one bot from adding to About me, but not from reading it | `server/profile-learned.ts:110-117`, `server/index.ts:10158`, `:13331`, `:12887`; `server/memory-upkeep.ts:498`, `:830` at `54a74441f` |
 | A file written over after a failed read | The daily log and the adoption of a journal | `server/workspace.ts:482-487`, `server/memory-journal.ts:205` |
 | State lost at a restart or a crash | Waiting captures at a crash, the call in progress, journal rows in the queue, turn baselines, the rows for the digest, the disclosure map | `server/memory-upkeep.ts:952-964`, `server/memory-journal.ts:162-178`, `:442-454`, `server/index.ts:5035` |
 | Usage and cost numbers corrected | Each memory call is booked, with `null` cost when tokens are missing. A summary on the own engine is not booked by itself. The fix of v0.1.178 is not memory code | `server/side-jobs.ts:161-191`, `:291-292` |

@@ -7,8 +7,13 @@ bot whose own engine cannot write them. The record also has every other
 model call that runs outside a turn, and the "helper models" of the
 `decide` and `extract` tools.
 
-- Reference: two commits of the reference project. Each path below is
+- Reference: three commits of the reference project. Each path below is
   relative to its clone.
+  - `54a74441f` (2026-12-01): the changes of the section "Changes up to
+    `54a74441f` (v0.1.190)" and each statement that a change corrects.
+    This commit is the tag v0.1.190, a tagged release. The section gives
+    the net change from `fa1a92378`. The commits from `238f2c67e` to
+    `fa1a92378` are not read yet for this file.
   - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects. This
     commit is the version commit of v0.1.187, which has no tag and no
@@ -52,7 +57,8 @@ model call that runs outside a turn, and the "helper models" of the
     the accounts and the decision model. This file adds the "helper models"
     as the `decide` and `extract` tools and the inbox use them.
   - [`threads.md`](threads.md) has thread titles. This file adds that a
-    title never uses the helper and is never booked.
+    title is a side job (changed in v0.1.190): the helper can write it, and
+    it is booked.
   - [`usage-and-budgets.md`](usage-and-budgets.md) has the ledger. This
     file adds the row of a side job and which background calls write no
     row.
@@ -106,9 +112,11 @@ name one connected engine, and optionally one model, in `config.json` as
 has a switch `helperModel` that keeps it off the helper
 (`server/side-jobs.ts:1-2`).
 
-Some model calls outside a turn are not side jobs: thread titles, the warm
-summary of Claude, compaction inside an engine, and the engine check. The
-helper never writes them.
+Some model calls outside a turn are not side jobs: the warm summary of
+Claude, compaction inside an engine, and the engine check. The helper never
+writes them. Thread titles were in this list. Since v0.1.190 a title is the
+side job `thread-title` (`server/side-jobs.ts:44` at `54a74441f`, changed
+in v0.1.190).
 
 A third meaning of "helper" is the **helper models** of the `decide` and
 `extract` tools: small hosted classifiers and extractors (Cloudflare
@@ -232,6 +240,204 @@ shared with other people. The bot must be in a department of the Chief
 (`server/peer-roster.ts:85-89`). The new branch refuses a target with
 `defaultBot` (`:87`). The older rule `canManage` still decides first
 (`:86`). So a helper bot gains no new path for a change by a Chief.
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `42f86aefd`, and the section before this one at
+`238f2c67e`. The commits from `238f2c67e` to `fa1a92378` are not read yet
+for this file. They belong to the catch-up batch. This section gives the
+net change from `fa1a92378` to `54a74441f` (`git diff fa1a92378
+54a74441f`). `54a74441f` is the tag v0.1.190 (2026-12-01). Each line
+number in this section is at `54a74441f`. A change and its revert are not
+recorded.
+
+1. **A thread title is a side job now.** `SideJob` has a ninth name,
+   `thread-title` (`server/side-jobs.ts:44`). It is in `ONE_OFF_ONLY`, so
+   it uses only `generateText` (`:107-109`). It is in `NEVER_QUEUED`,
+   because `generateThreadTitle` takes its own slot (`:116-117`). The gate
+   `threadTitleGate` gets its text call from
+   `sideJobs.text("thread-title", ...)` (`server/index.ts:7383-7394`). The
+   old refusal "this bot's model can't generate a title — rename the
+   thread instead" is gone. The new refusal is "No available model can
+   generate a title for this thread." (`:7393`). `find` chooses the writer
+   in this order (`server/side-jobs.ts:310-356`):
+   1. A confined thread stays on the own engine (`ownOnly`): a Cloud guest
+      thread, a Bot API thread, a thread that a link holds, a thread that a
+      linked bot opened, a spoken turn and a live call
+      (`server/index.ts:7389-7392`, `:7530`, `:10706`, `:12264-12269`).
+   2. When `config.json` names `threadTitles.model`, that engine and model
+      write each other title. The engine must be on, have `generateText`
+      and pass the policy and the hosted check. The model must not be
+      blocked or need a CLI update. Else the thread gets no title, with no
+      fallback to the own engine (`server/side-jobs.ts:317-323`).
+   3. Else the own engine writes it with the model of the conversation and
+      no small-model fallback (`:348`). Before, the gate called
+      `generateText` with no model, so Claude used its small model
+      (`server/drivers/claude.ts:1782`). A Claude bot whose model id fails
+      `ONE_OFF_MODEL_ID` gets no title (`server/side-jobs.ts:325`).
+   4. When the own engine has no `generateText` (Codex, the ACP engines,
+      Pi, Muse Code), the helper writes the title, when the helper is set
+      and the switch `helperModel` allows it (`:350-355`).
+   - Commits: `0897f8978`, `8f95054ef`, `373a2ecd9`, `e09ce784a`,
+     `32c7393b3`.
+   - Sections: 1, 3.10, 3.11, 3.13, 3.14 (item 1), 3.18 (items 2, 4, 5), 4,
+     8 (T1, T6, "New facts", the table of problems).
+   - Problems of `changelog.md` section 5: adds a case of "A secret or an
+     access right in the wrong place". The helper now also reads the first
+     request and the first reply of a thread, and the docs of the
+     reference still name three jobs (`docs/memory.md:264-273`). The engine
+     of `threadTitles.model` gets this text also when a bot has
+     `helperModel: false`, because `find` returns that engine before it
+     checks the switch (`server/side-jobs.ts:317-323`, `:350`).
+2. **A title is booked, and the caps of its bot stop it.** For a title
+   only, the spend check names the bot (`server/side-jobs.ts:177-178`).
+   The server wires it to `usageCapGate.assertTurn(botId, botId ===
+   undefined)` (`server/index.ts:5063`). So a title counts as work that no
+   person waits for: each reached cap of the server and of the bot stops
+   it, whatever `stops` says (`server/usage-caps.ts:259-261`). The gate
+   makes the same check before the call (`server/index.ts:7387`). The row
+   has the trigger `bot` (the own engine or the title model) or `helper`
+   with `job: "thread-title"` (`server/side-jobs.ts:323`, `:348`, `:355`).
+   It has the thread id of the conversation, not `<job>-<uuid>` (`:179`),
+   and a room title has the thread id of the room (`server/index.ts:10706`).
+   Side-job rows get no trace fields (`:5064`). The other side jobs still
+   give no bot id and "person waiting" true (`:5063`).
+   - Commits: `0897f8978`, `e3df8bf5c`, `cba579094`.
+   - Sections: 3.12 (items 1, 3), 3.14 (the last paragraph), 3.18 (item 4),
+     8 (T1, T4, "New facts" of P251 and P381).
+   - Problems: fixes a case of "Usage and cost numbers corrected": a title
+     on a paid engine is counted now, and the caps stop it. It adds a small
+     case of the same problem: a room counts each ledger row of its thread
+     as one turn and takes the newest row as its last turn
+     (`server/group-thread-usage.ts:15`, `:20-24`). A title row is in that
+     count. This is read from the code, not run.
+3. **A title waits for the first reply, and its deadline covers the wait
+   for a slot.** `createAutomaticThreadTitles` (new,
+   `server/host/thread-titles.ts`, 84 lines) waits for the end of the
+   first turn. Then it writes the title from the request and the first
+   reply. After 30 s with no reply it uses the request alone (`:4`, `:64`).
+   A failed or empty room turn does not end the wait (`:35-38`). Each
+   thread gets one attempt (`:63`). `generateThreadTitle` has one deadline:
+   30 s, or 10 s for a live call (`server/thread-title-generate.ts:6`,
+   `:16`). The timer starts before the wait for a slot (`:20-24`), and its
+   signal goes to `slots.run` (`:33`). So a title that times out in the
+   queue leaves it and never calls the engine. The slot is still held
+   until a started engine call ends (`:8`). The call gets `timeoutMs`,
+   `maxOutputTokens: 512` and `finalTextOnly`. A live-call title gets only
+   the signal (`:27-28`).
+   - Commits: `0897f8978`, `8f95054ef`, `373a2ecd9`, `e09ce784a`.
+   - Sections: 3.11 (item 3), 3.13, 3.14 (item 1), 4 (limits), 8 (T2).
+   - Problems: for titles, fixes a case of "A turn or a wait that does not
+     end" (a wait for a slot with no limit). A slot that a title holds
+     after it gave up stays a case of "One slow or stuck part blocks all
+     the others".
+4. **New options of a one-shot call.** `TextGenerationOptions` gets
+   `threadId`, `maxOutputTokens` and `finalTextOnly`
+   (`server/contracts.ts:609-627`). Claude sends the output limit as
+   `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (`server/drivers/claude.ts:1783`). The
+   text call of the HTTP runtime is at
+   `server/drivers/openai-chat.ts:933-946`. A call with `finalTextOnly` on
+   a model whose route is the Responses API takes that route (`:940`), and
+   that route books its usage (`:273`). Before, a text call never took the
+   Responses route (`server/drivers/openai-responses.ts:49`). The
+   compaction summary gives the thread id of the conversation to its call
+   (`server/compaction-summary.ts:75`,
+   `server/host/conversation-compaction.ts:129`). Through the helper,
+   `booked` passes that id on to the request (`server/side-jobs.ts:180-182`),
+   but the row keeps `compaction-<uuid>` (`:179`). A title also gives its
+   thread id, so a custom request header `{threadId}` resolves (`:183-184`).
+   - Commits: `0897f8978`, `32c7393b3` (the title passes its `threadId`),
+     `ce17166c5` (made on 2026-11-24, first reachable in this range).
+   - Sections: 3.13 (item 1), 3.15, 4 (types).
+   - Problems: none.
+5. **A third job of the decide model: the effort of a turn.** The job
+   `turnEffort` (`server/decider/types.ts:12-15`) is on only when
+   `decider.jobs.turnEffort` is `true` (`server/decider/index.ts:77-81`,
+   `server/decider/config.ts:68`, `:92`). Before a person's direct turn,
+   the decide model chooses its reasoning level. It waits at most 1.5 s and
+   needs a probability of 0.8 or more (`server/decider/turn-effort.ts:7-8`,
+   `:45-61`; `server/index.ts:7679`). A timeout, an error or a low
+   probability keeps the turn as it was (`server/decider/turn-effort.ts:69`).
+   Nothing books this call, as for the other decide calls.
+   - Commits: `10e9fe26a`, `7344b99cd`, and the tests `0416ca132` and
+     `e520e6407`.
+   - Sections: 3.17 (new item 10), 4 (settings), 8 (T7).
+   - Problems: adds a case of "Usage and cost numbers corrected": one more
+     model call that writes no usage row.
+6. **No title rows in Settings.** `0897f8978` added a title model picker
+   and a switch for follow-up titles in Settings, and `32c7393b3` took them
+   out again, so they are not recorded. Net, `threadTitles` (`model`,
+   `followUp`) is a key of `config.json` only
+   (`server/config.ts:355-360`). Unlike `helper`, a request
+   `PATCH /api/config` can set it, and the route checks the model
+   (`server/routes/config.ts:158-169`). `GET /api/config` returns it
+   (`server/index.ts:11567`). The Features page has no title row
+   (`src/components/settings/pages/FeaturesPage.tsx:10-16`). Follow-up
+   titles run only when `followUp` is true (`server/index.ts:7526`,
+   `:10702`).
+   - Commits: `0897f8978`, `32c7393b3` (net: no Settings rows).
+   - Sections: 3.9, 5 (item 6).
+   - Problems: none.
+
+**Lines that moved.** These cited lines moved in the parts of this file
+that the range changes (old at `42f86aefd` or `238f2c67e`, new at
+`54a74441f`). Some of each move came before `fa1a92378`.
+
+| File | Old | New |
+|---|---|---|
+| `server/side-jobs.ts` | `:99-106` (`ONE_OFF_ONLY`), `:108-111` (queue sets) | `:107-109`, `:116-119` |
+| `server/side-jobs.ts` | `:165-195` (booking), `:178`, `:192`, `:241` (`onUsage`) | `:174-206`, `:189`, `:203`, `:252` |
+| `server/side-jobs.ts` | `:296-330` (`find`), `:307-308` (raw summary), `:323` (switch), `:326` (helper row) | `:307-358`, `:334-335`, `:350`, `:355` |
+| `server/index.ts` | `:2762` (representative), `:3853` (status reply), `:5054` (spend check), `:6960` (compaction), `:11922` (skill burger) | `:2765`, `:3858`, `:5063`, `:6961`, `:11893` |
+| `server/index.ts` | `:5063` (setup suggestions), `:5068` (memory), `:5281` (skill review) | `:5072`, `:5077`, `:5288` |
+| `server/index.ts` | `:7381-7393` (title gate), `:7520`, `:10725`, `:10781`, `:3845`, `:12292-12297` (title callers) | `:7383-7394`, `:7524-7532`, `:10702-10707`, `:3850`, `:12263-12269` |
+| `server/thread-title-generate.ts` | `:5-6`, `:12-13`, `:32`, `:44` | `:6` and `:16`, `:8`, `:27-28`, `:33` |
+| `server/thread-title.ts` | `:49` (48 characters), `:60-65` (redaction) | `:51`, `:68` |
+| `server/routes/tasks.ts` | `:424-447` (regenerate) | `:433-459` |
+| `server/drivers/openai-chat.ts` | `:981-988` (`generateText`) | `:933-946` |
+| `server/drivers/codex.ts` | `:1423-1424`, `:1484` | `:1419-1420`, `:1480` |
+| `server/contracts.ts` | `:608-620` | `:609-627` |
+| `server/decider/index.ts` | `:155-157`, `:163` (the "off" clear), `:323-340` (log row) | `:157-159`, `:165`, `:339`, `:349` (`inputTokens`) |
+| `server/config.ts` | `:402` (stored schema with `helper`) | `:374` |
+| `server/routes/bot-patch.ts` | `:412-415` (`helperModel` check) | `:429-432` |
+| `packages/phone-protocol/src/wire.ts` | `:386-387` (`helperModel`) | `:387-388` |
+| `server/app-settings/registry-bots.ts` | `:48` (row "helper model") | `:49` |
+| `server/memory-upkeep.ts` | `:221-243` (`askModel`) | `:227-249` |
+| `docs/memory.md` | `:262-333`, `:287-293`, `:266-271` | `:264-335`, `:289-295`, `:268-273` |
+
+The other commits of the range that this file was checked against:
+
+- `8c0b3a33d` and `ab78593e2`: `stopWork` of a member's own bot and the
+  interrupt route now take each room turn of a bot, not one
+  (`server/host/member-own-bot.ts:28-38`,
+  `server/routes/bot-lifecycle.ts:46-55`). `stopWork` is still awaited
+  with no time limit, so section 3.3 stays right.
+  `server/routes/bot-lifecycle.ts` has 69 lines.
+- `063495c1d`: the Fish voice settings. It moves lines of
+  `server/config.ts` and `src/locales/en.json` only. The keys
+  `helperIntro.*` (section 5, `:7851-7854`) are now at `:7939-7942`.
+- `ec4ef14f7`: a docs section on templates in
+  `apps/docs/content/docs/getting-started/first-bot.mdx` (65 lines now).
+  No statement of this file changes.
+- `68441ff45`: classes of `src/components/onboarding/MeetScreen.tsx`.
+  The cited `:93-114` does not change.
+- `9801af3dc`: a docs section on pinned chat pages. The cited
+  `apps/docs/content/docs/features/chat-and-teams.mdx:99` is now `:105`,
+  with the same text.
+- `af71d3169`: the lapse timer of bot moves. This file names
+  `server/bot-moves.ts` only as not read.
+- `133797902`, `bf5351f81`: tests of other bot fields.
+- `8675e2cf7`: a skill folder import on the Skills page.
+- `08f12726e`, `44cf678d4`, `8d1ef0d69`: docs of automations
+  (`automation.mdx` has 139 lines now). This file cites no line of it.
+- `1f3eaef82`, `32a789012`: docs of offers (`analytics.mdx`). This file
+  cites no line of it.
+- `b57f40e4d`, `c09be8e24`: the fixture of the title test of the spend
+  limit. See [`usage-and-budgets.md`](usage-and-budgets.md).
+- `system-prompt.ts` changed (`28e03b2ac`), but not the persona of the
+  helper bot: it is still at `server/system-prompt.ts:81-90`.
+- `server/job-slots.ts`, `server/default-bot.ts` and
+  `server/chief-level.ts` have no change in the range.
 
 ## 2. Files read completely
 
@@ -502,21 +708,21 @@ agrees with the reports.
 
 | Claim | Lines |
 |---|---|
-| The eight side jobs, the one-shot-only set, the two queue sets | `server/side-jobs.ts:44`, `:99-111` |
+| The eight side jobs, the one-shot-only set, the two queue sets (changed in v0.1.190: nine jobs, with `thread-title` in the one-shot-only set and in the set that is never queued, `server/side-jobs.ts:44`, `:107-119` at `54a74441f`) | `server/side-jobs.ts:44`, `:99-111` |
 | The `helper` setting, the environment wins, an invalid model turns the helper off | `server/side-jobs.ts:17-40` |
 | Each call checks the spend limit, gets its own key `<job>-<uuid>` and books one row | `server/side-jobs.ts:165-195` |
 | A summary on the bot's own engine is returned raw: not booked and not checked | `server/side-jobs.ts:307-308` |
 | The helper only when the own engine has no call and the switch allows it | `server/side-jobs.ts:322-326` |
 | The switch fails closed | `packages/phone-protocol/src/wire.ts:258-259` |
-| The spend check of side jobs has no bot id | `server/index.ts:5054` |
+| The spend check of side jobs has no bot id (changed in v0.1.190: titles give their bot id, `server/index.ts:5063`, `server/side-jobs.ts:177-178` at `54a74441f`) | `server/index.ts:5054` |
 | The ledger, the refusal text, the patch refusal, the oldest mark wins | `server/default-bot.ts:11-35`, `:117-139` |
 | The store refuses to delete a helper bot | `server/store.ts:1415-1419` |
 | The route refuses to delete a helper bot | `server/index.ts:8887` |
 | A new place's first bot is the helper bot and the Chief | `server/store.ts:2249-2253` |
 | The persona paragraph | `server/system-prompt.ts:81-87` (`:81-90` at `238f2c67e`) |
 | The Chief level and the two tool switches | `server/chief-level.ts:17-37` |
-| A title gets only a signal, no usage callback | `server/thread-title-generate.ts:20-45` |
-| The title gate has no usage-cap check | `server/index.ts:7381-7393` |
+| A title gets only a signal, no usage callback (changed in v0.1.190: a title books through the side-job booking, `server/side-jobs.ts:189` at `54a74441f`) | `server/thread-title-generate.ts:20-45` |
+| The title gate has no usage-cap check (changed in v0.1.190: it checks the caps of the bot, `server/index.ts:7387` at `54a74441f`) | `server/index.ts:7381-7393` |
 | 3 background slots across all bots | `server/job-slots.ts:87-89` (`:92-94` at `238f2c67e`) |
 | Representative and skill-burger pass only `timeoutMs` | `server/index.ts:2762`, `:11922` |
 | Claude books usage before it checks `is_error` | `server/drivers/claude.ts:1832-1839` |
@@ -837,6 +1043,12 @@ The setting:
    value again when the stamp of `config.json` changes
    (`server/index.ts:5052`, `server/settled-file.ts:5-30`).
 6. No Settings screen sets it (`docs/memory.md:290-293`).
+7. Since v0.1.190 a second setting sends text to another engine:
+   `threadTitles.model` names one engine and model for titles
+   (`server/config.ts:355-360` at `54a74441f`). It is not part of
+   `helper`, and `PATCH /api/config` can set it
+   (`server/routes/config.ts:158-169`). The switch `helperModel` does not
+   stop it (`server/side-jobs.ts:317-323`, `:350`).
 
 The switch of each bot:
 
@@ -874,6 +1086,13 @@ The switch of each bot:
 2. No bot, no own engine, or a policy refusal of the own engine: `null`.
    The helper never takes the place of an engine that the organisation
    forbids (`:299`).
+   - `thread-title` has its own steps first (`server/side-jobs.ts:315-326`
+     at `54a74441f`, changed in v0.1.190). Its own engine comes from the
+     model selection of the conversation. On a confined thread it never
+     leaves the own engine. Else a `threadTitles.model` of `config.json`
+     writes it, before the switch `helperModel` is checked. On the own
+     engine it uses the model of the conversation. The section "Changes up
+     to `54a74441f` (v0.1.190)", item 1, has the order.
 3. `suggested-reply` goes only to the light model of the own engine, never
    the helper (`:300`, `:197-206`).
 4. `memory` with a memory model chosen for this instance needs an enabled
@@ -881,9 +1100,10 @@ The switch of each bot:
 5. `skill-review` needs the capability `agentsMcp` of the own engine,
    because the bot's own skill tools write the changes. Otherwise `null`,
    with or without a helper (`:303-304`).
-6. `ownCall`: the five jobs in `ONE_OFF_ONLY` (`compaction`,
-   `setup-suggestions`, `representative`, `status-reply`, `skill-burger`)
-   use only `generateText`. `memory` and `skill-review` may also use
+6. `ownCall`: the six jobs in `ONE_OFF_ONLY` (`compaction`,
+   `setup-suggestions`, `representative`, `status-reply`, `skill-burger`,
+   and `thread-title` since v0.1.190, `server/side-jobs.ts:107-109` at
+   `54a74441f`) use only `generateText`. `memory` and `skill-review` may also use
    `generateMemoryText`, which "starts a whole agent process" (`:99-106`).
    The representative "must never get tools" (`:42`).
 7. When the own engine has the call:
@@ -918,9 +1138,9 @@ What this gives for each engine:
 |---|---|---|---|
 | Claude | `generateText` | all | none |
 | HTTP chat engines (OpenAI compatible, OpenRouter and others) | `generateText` | all | none |
-| Codex | `generateMemoryText` only | `memory`, `skill-review` | the five one-shot-only jobs |
-| ACP engines | `generateMemoryText` only | `memory`, `skill-review` (when `agentsMcp`) | the five one-shot-only jobs |
-| Pi, Muse Code | none | none | all except `suggested-reply` (and `skill-review` needs `agentsMcp`) |
+| Codex | `generateMemoryText` only | `memory`, `skill-review` | the six one-shot-only jobs (with `thread-title` since v0.1.190) |
+| ACP engines | `generateMemoryText` only | `memory`, `skill-review` (when `agentsMcp`) | the six one-shot-only jobs (with `thread-title` since v0.1.190) |
+| Pi, Muse Code | none | none | all except `suggested-reply` (and `skill-review` needs `agentsMcp`), titles included since v0.1.190 |
 
 Sources: `server/drivers/claude.ts:1939`, `server/drivers/openai-chat.ts:981`,
 `server/drivers/codex.ts:1423-1424`, `:1484`, `server/drivers/acp/core.ts:1484`,
@@ -941,11 +1161,16 @@ check the engine kind. It checks the call.
    (`server/job-slots.ts:86-94` at `238f2c67e`).
 2. `compaction`, `representative` and `status-reply` never wait in the
    queue: a turn or a person waits on them (`server/side-jobs.ts:108-109`).
+   `thread-title` is in the same set since v0.1.190, because its caller
+   already holds a slot (`server/side-jobs.ts:116-117` at `54a74441f`).
 3. `setup-suggestions`, `skill-burger` and `suggested-reply` are
    interactive. They wait ahead of memory upkeep and skill review, but
    behind earlier interactive jobs (`:110-111`,
-   `server/job-slots.ts:51-52`). Thread titles are interactive too
-   (`server/thread-title-generate.ts:44`).
+   `server/job-slots.ts:51-52`). Thread titles are interactive too:
+   `generateThreadTitle` takes an interactive slot itself, with the signal
+   of its deadline (`server/thread-title-generate.ts:25-33` at
+   `54a74441f`, changed in v0.1.190). A title that times out in the queue
+   leaves it and never calls the engine.
 4. A waiting job leaves the queue only when its signal aborts
    (`server/job-slots.ts:47-53`), or when its `onWait` callback throws
    (`:63-68` at `238f2c67e`, changed in v0.1.187). A job with no signal
@@ -966,13 +1191,24 @@ check the engine kind. It checks the call.
    `usageCapGate.assertTurn(undefined, true)` (`server/index.ts:5054`).
    With no bot id, a cap of one bot never stops a side job. With
    "person waiting" true, a server cap stops it only when its `stops` is
-   `everything` (`docs/usage-caps.md:55-56`).
+   `everything` (`docs/usage-caps.md:55-56`). Since v0.1.190
+   `thread-title` is the exception: it gives its bot id, and the wiring
+   is `usageCapGate.assertTurn(botId, botId === undefined)`. So each
+   reached cap of the server and of the bot stops a title, whatever
+   `stops` says (`server/side-jobs.ts:177-178`, `server/index.ts:5063`,
+   `server/usage-caps.ts:259-261`, all at `54a74441f`).
 2. A memory call on OpenRouter with a chosen model checks the limit inside
    `checkModel`, after the model is known (`server/side-jobs.ts:172-176`).
    Only the HTTP runtime calls `checkModel` (`server/drivers/openai-chat.ts:984`),
    and that path is always OpenRouter. So this is not a bypass.
 3. Each call gets its own key `threadId = "<job>-<uuid>"` (`:170`). So a
-   background call never adds to the totals of a real thread.
+   background call never adds to the totals of a real thread. Since
+   v0.1.190 a title is the exception: its row has the thread id of the
+   conversation, or of the room (`server/side-jobs.ts:179`,
+   `server/index.ts:7391`, `:10706`, all at `54a74441f`). A room counts
+   that row as one more turn (`server/group-thread-usage.ts:15`). Side-job
+   rows take no trace fields of the turn in that thread
+   (`server/index.ts:5064`).
 4. The driver's `onUsage` books one row: bot, instance, driver kind,
    model, `input ?? 0`, `output ?? 0`, `cachedInput` when known,
    `costUsd ?? null`, trigger (`:178-191`). `tokensReported` is false when
@@ -980,7 +1216,8 @@ check the engine kind. It checks the call.
    (`server/side-jobs.test.ts:370-378`).
 5. A spend alert goes to the bot's main thread (`server/side-jobs.ts:190`).
 6. The server books it like a turn, with `bookTurnUsage`
-   (`server/index.ts:1344-1354`, `:5055`).
+   (`server/index.ts:1344-1354`, `:5055`). Since v0.1.190 the side jobs
+   pass an empty trace (`server/index.ts:1346`, `:5064` at `54a74441f`).
 7. The usage page groups helper rows under "Helper model" by person, and
    under the bot that the job was for by bot (`server/usage-ledger.ts:309-334`).
    Each row adds one "turn" (`:366`).
@@ -999,6 +1236,7 @@ check the engine kind. It checks the call.
 | `status-reply` | `server/index.ts:3853` | 8 s (`server/runtime/status-reply.ts:10`) | the run's signal | never | the requester wakes, as without the check (`server/runtime-coordinator.ts:678-685`) | yes |
 | `skill-burger` | `server/index.ts:11922` | `timeoutMs: 10_000` only | none | yes, interactive | the ask stands for the summary (`shared/skill-burger/summary.ts:1-2`) | yes, two calls for each request (`server/skill-burger/routes.ts:160-163`) |
 | `suggested-reply` | `server/index.ts:11922`, `server/routes/suggested-reply.ts:66-69` | 20 s | close, new request and timeout | yes, interactive | `{ text: null }` (`:58`, `:70-71`) | yes, light model only |
+| `thread-title` (since v0.1.190; lines at `54a74441f`) | `threadTitleGate` (`server/index.ts:7383-7394`) for the first message (`:7530`), a room (`:10706`), a handed thread (`:3850`), the regenerate route (`server/routes/tasks.ts:440`) and a live call (`server/index.ts:12267`) | 30 s, 10 s for a live call, the slot wait counted (`server/thread-title-generate.ts:6`, `:16`, `:20-24`) | the deadline | not by the side job: `generateThreadTitle` takes an interactive slot itself (`:25-33`) | no title. The gate refuses with "No available model can generate a title for this thread." (`server/index.ts:7393`) | yes, with the thread id of the conversation and a check of the bot's caps (`server/side-jobs.ts:177-179`) |
 
 Details for each caller:
 
@@ -1008,6 +1246,11 @@ Details for each caller:
    The input is at most 60,000 bytes (`:39`). The output is the model text
    cut to 2,600 bytes and an excerpt summary of 3,200 bytes (`:81`). A hung
    helper books nothing (`server/compaction-summary.test.ts:172-186`).
+   Since v0.1.190 the call gets the thread id of the conversation
+   (`server/compaction-summary.ts:75`,
+   `server/host/conversation-compaction.ts:129`). Through the helper, the
+   id reaches the request, but the row keeps `compaction-<uuid>`
+   (`server/side-jobs.ts:179-182`, all at `54a74441f`).
    [`context.md`](context.md) section 3.5 has the rest.
 2. **Memory upkeep.** One wrapper `askModel` for all steps
    (`server/memory-upkeep.ts:221-243`). Its timer starts before the call
@@ -1048,29 +1291,44 @@ Details for each caller:
 
 ### 3.14 Background calls that are not side jobs
 
-The helper setting and the per-bot switch do not apply to these.
+The helper setting and the per-bot switch do not apply to these. Item 1
+is the exception since v0.1.190: a title is a side job now, and the item
+stays here so that the old text can be compared.
 
-1. **Thread titles.** Five call sites: the first message
-   (`server/index.ts:7520`), a room (`:10725`, `:10781`), a handed thread
-   (`:3845`), the regenerate route (`server/routes/tasks.ts:424-447`) and
-   a live call (`server/index.ts:12297`).
-   1. One gate (`server/index.ts:7381-7393`): the hosted model check, a
-      `generateText` on the bot's own engine, the policy check and the
-      licensed spend limit. No usage-cap check.
-   2. A bot with no `generateText` gets no generated title: "this bot's
-      model can't generate a title — rename the thread instead"
-      (`:7384`). The helper does not fill this gap.
-   3. `generateThreadTitle` passes only `{ signal }`
-      (`server/thread-title-generate.ts:32`). No `onUsage`, so no row. No
-      `timeoutMs`, so the driver keeps its own default timer.
-   4. 10 s for a first title, 30 s to regenerate (`:5-6`). The timer
-      starts when the slot opens. After the deadline the answer is `null`,
-      but the slot stays held until the engine call ends (`:12-13`).
-   5. The prompt now asks for "a concise phrase of at most 48 characters"
-      in the language of the request (`server/thread-title.ts:49`).
-      Excerpts are redacted before they leave the machine (`:60-65`).
+1. **Thread titles (changed in v0.1.190: a side job now).** The lines of
+   this item are at `54a74441f`. Since v0.1.190 the helper setting and the
+   per-bot switch apply to titles too (section 3.10). Five call sites go
+   through one gate: the first message (`server/index.ts:7524-7532`), a
+   room (`:10702-10707`), a handed thread (`:3850`), the regenerate route
+   (`server/routes/tasks.ts:433-459`) and a live call
+   (`server/index.ts:12263-12269`).
+   1. One gate (`server/index.ts:7383-7394`): the hosted model check, the
+      policy check, the licensed spend limit and the usage caps of the bot
+      as work that no person waits for (`:7387`). Then it asks
+      `sideJobs.text("thread-title", ...)` for a writer (`:7391-7392`).
+   2. With no writer the refusal is "No available model can generate a
+      title for this thread." (`:7393`). The old text "this bot's model
+      can't generate a title — rename the thread instead" is gone. The
+      helper now fills this gap for a bot whose engine has no
+      `generateText`.
+   3. `generateThreadTitle` passes the signal, `timeoutMs`,
+      `maxOutputTokens: 512` and `finalTextOnly`. A live-call title passes
+      only the signal (`server/thread-title-generate.ts:27-28`). The side
+      job adds `onUsage`, so each title books one row
+      (`server/side-jobs.ts:189-203`).
+   4. 30 s for each title, and 10 s for a live call (`:6`, `:16`). The
+      timer starts before the wait for a slot (`:20-24`). After the
+      deadline the answer is `null`, but a started engine call still holds
+      its slot until it ends (`:8`).
+   5. The prompt asks for "a concise phrase of at most 48 characters" in
+      the language of the request (`server/thread-title.ts:51`). A title
+      waits for the first reply of the thread and uses it
+      (`server/host/thread-titles.ts:4`, `:31-58`). Excerpts are redacted
+      before they leave the machine (`server/thread-title.ts:68`).
    6. A live call's title runs on the bot's own engine, "which already saw
-      the requests, so nothing new reaches OpenAI" (`server/index.ts:12292`).
+      the requests, so nothing new reaches OpenAI"
+      (`server/index.ts:12263`). It passes `ownOnly`, so the helper and the
+      title model never write it (`:12267`).
 2. **Native warm summary (Claude).** `/compact` on a fork of the live
    process, with the same model and tools
    (`server/drivers/claude-warm-summary.ts:3-6`). 5 min limit (`:15`).
@@ -1101,15 +1359,16 @@ The helper setting and the per-bot switch do not apply to these.
    job).
 
 A search for `onUsage` in `server/` (not tests) finds it supplied only by
-`server/side-jobs.ts:178`, `:192`, `:241`. So titles and engine checks
-write no usage row.
+`server/side-jobs.ts:189`, `:203`, `:252` (at `54a74441f`). So engine
+checks write no usage row. Titles book a row since v0.1.190, through
+`:189` (changed in v0.1.190).
 
 ### 3.15 The one-shot call of each engine
 
 | Engine | Call | Model | Limit and stop | Usage | When the small model is refused |
 |---|---|---|---|---|---|
 | Claude | `generateText`, the same function as `reviewPermission` (`server/drivers/claude.ts:1939-1940`) | the named model, else a company model, else an endpoint model, else `claude-haiku-5-5` (`:1782`) | 60 s or the caller's `timeoutMs`. Abort kills the process tree (`:1798-1806`, `server/drivers/claude-background.ts:8`) | only with `onUsage`: input with cache read and cache write, `cachedInput`, output, the CLI's `total_cost_usd`. Booked before the `is_error` check (`:1826-1839`) | no retry in the driver. The caller skips refused models |
-| HTTP chat runtime | `generateText` (`server/drivers/openai-chat.ts:981-988`) | the named model, else `generateModel()`, else the default | the runtime's idle timer, 180 s by default for OpenAI compatible. It does not read `timeoutMs` (`:257-272`, `:981`) | tokens and the provider's `usage.cost`. Booked before the body error check (`:315-330`) | `checkModel` before the send (`:984`). No retry |
+| HTTP chat runtime | `generateText` (`server/drivers/openai-chat.ts:981-988`; `:933-946` at `54a74441f`) | the named model, else `generateModel()`, else the default (at `54a74441f`, `fallback.model` comes before the default, `:934`) | the runtime's idle timer, 180 s by default for OpenAI compatible. It does not read `timeoutMs` (`:257-272`, `:981`; still true at `54a74441f`, `:933`) | tokens and the provider's `usage.cost`. Booked before the body error check (`:315-330`; `:279-292` at `54a74441f`). Since v0.1.190 a call with `finalTextOnly` can take the Responses route, which books tokens and no cost (`:273`, `:940` at `54a74441f`) | `checkModel` before the send (`:984`; `:936` at `54a74441f`). No retry |
 | Codex | `generateMemoryText` only (`server/drivers/codex.ts:1484`). "Never generateText, or titles and compaction would each start a Codex process" (`:1423-1424`) | `gpt-6-luna`, `gpt-5.6-luna`, `gpt-5.4-mini` at low effort, else the bot's model. The bot's model on a ChatGPT sign-in (`server/drivers/codex-background-text.ts:23-58`, `server/drivers/codex.ts:314`) | 120 s or the caller's. Abort kills the tree (`server/drivers/codex-background-text.ts:18`, `:179-181`) | tokens, no cost. Only when no error (`:168-176`) | one retry on the bot's model, and the refusal is kept (`:64-81`) |
 | ACP engines | `generateMemoryText` only (`server/drivers/acp/core.ts:1484`) | the bot's own model, or the named model, else the session default (`server/drivers/acp/background-text.ts:13-61`) | 120 s or the caller's. The process is always killed (`:8`, `:111-133`) | input and output tokens, no cache count, no cost. Only on success (`:120`, `:246-250`) | no retry |
 | Pi, Muse Code | none (`server/drivers/pi.ts:933-998`) | | | | |
@@ -1218,6 +1477,15 @@ These are the second meaning of "helper".
    can answer (`:60-92`). Never on a Cloud (`:69`). When a bot later reads
    the card, it is labelled as a genuine tip of the app
    (`server/records-block.ts:47-48`, `:86-87` at `238f2c67e`).
+10. **The effort of a turn (new in v0.1.190).** A third job of the decide
+    model, `turnEffort`, chooses the reasoning level of a person's direct
+    turn. It is off unless `decider.jobs.turnEffort` is `true`. The other
+    jobs are on when their key is absent (`server/decider/index.ts:77-81`,
+    `server/decider/types.ts:12-15`). The call waits at most 1.5 s, and it
+    needs a probability of 0.8 or more. Else the turn keeps its own
+    effort (`server/decider/turn-effort.ts:7-8`, `:45-61`, `:69`). The
+    server waits for it before the turn starts (`server/index.ts:7679`).
+    As item 7 says, nothing books it. Lines at `54a74441f`.
 
 ### 3.18 What this file adds to the files that are done
 
@@ -1230,19 +1498,27 @@ These are the second meaning of "helper".
    words". The prompt now asks for "at most 48 characters" in the language
    of the request (`server/thread-title.ts:49`,
    `server/thread-title.test.ts:129`). A regenerated title has 30 s, not
-   10 s (`server/thread-title-generate.ts:6`). Titles are never booked and
-   never use the helper (section 3.14).
+   10 s (`server/thread-title-generate.ts:6`). Changed in v0.1.190: each
+   title has 30 s, and a live-call title 10 s
+   (`server/thread-title-generate.ts:6`, `:16` at `54a74441f`). Titles are
+   booked, and the helper can write them (section 3.14, item 1).
 3. [`usage-and-budgets.md`](usage-and-budgets.md) asked "whether a failed
    memory side-job call books before it fails". Claude and the HTTP runtime
    book it. Codex and ACP do not (section 3.15).
 4. The docs of the reference say that `stops: "everything"` stops "the
    helper model's side jobs (titles, memory upkeep)"
-   (`docs/usage-caps.md:55-56`). Titles are not side jobs, and their gate
-   has no usage-cap check (`server/index.ts:7381-7393`).
+   (`docs/usage-caps.md:55-56`). Changed in v0.1.190: titles are side
+   jobs now, but the docs line is still not exact. A title is stopped by
+   each reached cap of the server and of its bot, whatever `stops` says
+   (`server/index.ts:7387`, `:5063`; `server/usage-caps.ts:259-261`, at
+   `54a74441f`). The docs line did not change.
 5. The docs of the reference name three helper jobs
    (`docs/memory.md:266-271`, `:295-309`). The code lets the helper write
    seven: all eight side jobs except `suggested-reply`
-   (`server/side-jobs.ts:44`, `:300`, `:322-326`).
+   (`server/side-jobs.ts:44`, `:300`, `:322-326`). Changed in v0.1.190:
+   eight, all nine side jobs except `suggested-reply`, titles included
+   (`server/side-jobs.ts:44`, `:350-355` at `54a74441f`). The docs still
+   name three (`docs/memory.md:268-273` at `54a74441f`).
 
 ## 4. The data
 
@@ -1257,10 +1533,11 @@ These are the second meaning of "helper".
 | `helperFollowup` on a message | `{ ai, apps, bots, routines, connects? }` | `packages/phone-protocol/src/helper-followup.ts:5-16` |
 | `helperModel` on a bot | `boolean?`. Only absent or `true` allows the helper | `packages/phone-protocol/src/wire.ts:258-259`, `:386-387` |
 | `helper` in `config.json` | `{ instanceId?: string ≤200, model?: string ≤500 }` | `server/side-jobs.ts:17-24` |
-| `SideJob` | the eight job names | `server/side-jobs.ts:44` |
+| `SideJob` | the eight job names. Nine since v0.1.190, with `thread-title` | `server/side-jobs.ts:44` |
+| `SideJobContext` (new in v0.1.190) | `threadId?`, `instance?`, `modelSelection?`, `titleModel?`, `ownOnly?` | `server/side-jobs.ts:92-98` at `54a74441f` |
 | `SideJobText` | `{ via: "engine" \| "helper", memoryModel?, generateText }` | `:60-64` |
 | `SideJobTextOptions` | `signal`, `timeoutMs`, `waiting()`, `started()`, `onMemoryModel` | `:66-72` |
-| `TextGenerationOptions` | `signal`, `onUsage`, `model`, `checkModel`, `timeoutMs`, `fallback` | `server/contracts.ts:608-620` |
+| `TextGenerationOptions` | `signal`, `onUsage`, `model`, `checkModel`, `timeoutMs`, `fallback`. Since v0.1.190 also `threadId`, `maxOutputTokens`, `finalTextOnly` | `server/contracts.ts:608-620` (`:609-627` at `54a74441f`) |
 | `TextGenerationUsage` | `{ model, input?, output?, cachedInput?, costUsd? }` | `:600-606` |
 | `SmallModelFallback` | `{ model?, refused, onRefused }` | `:622-628` |
 | `UsageTrigger` helper | `{ kind: "helper"; botId?; job?; email? }` | `server/usage-ledger.ts:12-20` |
@@ -1286,7 +1563,8 @@ These are the second meaning of "helper".
 | `features.smartSetupChoices` | model-written setup choices, on by default | `docs/feature-flags.md:53` |
 | `features.suggestedReplies` | suggested replies, on by default | `server/index.ts:11624` |
 | `features.skillReview` | automatic skill review, off by default | `docs/feature-flags.md:47` |
-| `decider.*` | the keys and switches of the decide and extract models | `server/decider/config.ts:27-69` |
+| `decider.*` | the keys and switches of the decide and extract models. Since v0.1.190, `jobs.turnEffort`, off unless `true` | `server/decider/config.ts:27-69` (`jobs` at `:68` at `54a74441f`) |
+| `threadTitles.model`, `threadTitles.followUp` (new in v0.1.190) | one engine and model for each title that is not confined, and follow-up titles. Both off by default. No Settings row; `PATCH /api/config` can set them | `server/config.ts:355-360`, `server/routes/config.ts:158-169` at `54a74441f` |
 
 ### Limits
 
@@ -1301,7 +1579,9 @@ These are the second meaning of "helper".
 | Status reply | 8 s | `server/runtime/status-reply.ts:10` |
 | Skill burger | 10 s (a hint to the driver) | `server/index.ts:11922` |
 | Suggested reply | 20 s | `server/routes/suggested-reply.ts:11` |
-| Title, regenerated title | 10 s, 30 s | `server/thread-title-generate.ts:5-6` |
+| Title, regenerated title | 10 s, 30 s. Changed in v0.1.190: 30 s for each title, 10 s for a live-call title, the slot wait counted. A title waits at most 30 s for the first reply | `server/thread-title-generate.ts:5-6` (`:6`, `:16` at `54a74441f`); `server/host/thread-titles.ts:4` |
+| Title output (new in v0.1.190) | 512 tokens | `server/thread-title-generate.ts:28` at `54a74441f` |
+| `turnEffort` decision (new in v0.1.190) | 1.5 s, probability 0.8 | `server/decider/turn-effort.ts:7-8` at `54a74441f` |
 | Claude one-shot | 60 s, 1,000,000 characters out | `server/drivers/claude-background.ts:8`, `server/drivers/claude.ts:1811-1814` |
 | Codex and ACP one-shot | 120 s, 200,000 characters out | `server/drivers/codex-background-text.ts:18-19`, `server/drivers/acp/background-text.ts:8-9` |
 | `decide`, `extract` tools | 20 s | `server/routes/helper-tools.ts:35` |
@@ -1388,7 +1668,10 @@ These are the second meaning of "helper".
 5. The bot settings panel has "Hide from sidebar" for a helper bot that
    shows (`:74-90`).
 6. No screen sets the `helper` setting or the per-bot switch
-   (`docs/memory.md:290-293`, `:304-309`).
+   (`docs/memory.md:290-293`, `:304-309`). Since v0.1.190 no screen sets
+   `threadTitles` either: the title rows that came in the range were taken
+   out again (`src/components/settings/pages/FeaturesPage.tsx:10-16` at
+   `54a74441f`).
 7. The usage page groups helper rows as "Helper model", and a usage trace
    names the root "Helper model work for <bot>"
    (`server/usage-ledger.ts:309-310`, `src/locales/en.json:4591`).
@@ -1416,7 +1699,7 @@ buttons (`:16`, `:39-40`).
 | `server/helper-model.e2e.test.ts` | A real server with fake Claude, Codex and Pi. A Pi bot captures memory, reviews skills and summarises through the helper, booked as helper rows (`:131-174`). `helperModel: false` stops all helper rows (`:184-215`). The duplicate path (`:218-232`). Codex keeps its own memory call (`:234-246`). The server follows the file with no restart, and a settings request cannot set the helper (`:282-302`) |
 | `server/compaction-summary.test.ts` | No helper gives the excerpt. A hung helper is aborted at the limit and books nothing (`:99-186`) |
 | `server/routes/suggested-reply.test.ts` | Only the last exchange, the light model, never the helper, one call for each thread (`:60-154`) |
-| `server/thread-title.test.ts`, `server/thread-title-generate.test.ts` | The title answers `null` at the deadline and keeps the slot until the engine call ends. A title waits ahead of upkeep (`thread-title.test.ts:11-46`, `thread-title-generate.test.ts:32-91`) |
+| `server/thread-title.test.ts`, `server/thread-title-generate.test.ts` | The title answers `null` at the deadline and keeps the slot until the engine call ends. A title waits ahead of upkeep (`thread-title.test.ts:11-46`, `thread-title-generate.test.ts:32-91`). Since v0.1.190 (at `54a74441f`): a title that times out while it waits for a slot never calls the engine (`thread-title-generate.test.ts:10-31`). `server/side-jobs.test.ts:224-265` checks who writes a title: the title model with the thread id on the row and the caps of the bot, the conversation's model when `ownOnly`, and the helper for a Codex bot |
 | `server/quick-model-fallback.test.ts` | A refused quick turn runs again as one turn. The refusal is saved and loaded after a restart (`:100-142`) |
 | `server/drivers/codex-background-text.test.ts`, `server/drivers/acp/background-text.test.ts` | Tool-free, prompt on stdin, temporary folder removed, a tool call fails closed, the timeout and abort kill the process (`codex:256-467`, `acp:43-127`) |
 | `server/routes/helper-tools.test.ts`, `server/host/helper-suggestion.test.ts` | 409 when not set up. File reads stay in the bot's folders. The card is posted once and never on a Cloud (`helper-tools:43-132`, `helper-suggestion:40-118`) |
@@ -1480,6 +1763,14 @@ The proposals are in order of importance.
     call.
   - Source: `server/thread-title-generate.ts:14-45`;
     `server/index.ts:7381-7393`, `:12292`; `docs/usage-caps.md:55-56`.
+  - v0.1.190: the reference fixed this problem. A title is the side job
+    `thread-title`, it books one row, and the gate checks the caps of its
+    bot (`server/side-jobs.ts:44`, `:177-179`, `:189`;
+    `server/index.ts:7387`, `:7391` at `54a74441f`). So T1 (P636) now
+    follows the reference for the path, the booking and the caps. The
+    part "never on the helper" is now a difference from the reference:
+    the helper writes a title for a bot whose engine has no `generateText`
+    (`server/side-jobs.ts:350-355`). Its plan file has the new text.
 
 - **T2 (plan, step 3 and the step of P209, `bot-core`). A background call
   cannot be made without a deadline, and the wait for a slot has its own
@@ -1506,6 +1797,12 @@ The proposals are in order of importance.
   - Source: `server/index.ts:2762`, `:11922`; `server/job-slots.ts:47-79`,
     `:92-94` (both at `238f2c67e`); `server/drivers/openai-chat.ts:257-272`, `:981`;
     `server/thread-title-generate.ts:12-13`, `:24-30`.
+  - v0.1.190: for titles the reference has the better form now. The
+    deadline covers the wait for a slot, and a title that times out in the
+    queue leaves it (`server/thread-title-generate.ts:20-24`, `:33` at
+    `54a74441f`). A title that gave up still holds a started slot (`:8`).
+    The representative and the skill burger did not change
+    (`server/index.ts:2765`, `:11893` at `54a74441f`).
 
 - **T3 (plan, new step after 15, `bot-core` and `bot-desktop`). A step for
   the helper bot.** The step makes the helper bot of the place: the mark,
@@ -1547,6 +1844,11 @@ The proposals are in order of importance.
     reference.
   - Source: `server/index.ts:5054`; `server/host/usage-cap-gate.ts:31-43`;
     `docs/usage-caps.md:55-56`.
+  - v0.1.190: the reference does this for titles only. A title gives its
+    bot id, as work that no person waits for. The other side jobs still
+    give no bot id (`server/side-jobs.ts:177-178`, `server/index.ts:5063`
+    at `54a74441f`). So the cap of a bot stops its titles but not its
+    memory upkeep or skill review.
 
 - **T5 (decision, the step of T3, `bot-core`). One check in the store
   protects the helper bot.** The store refuses delete and archive of a
@@ -1582,6 +1884,10 @@ The proposals are in order of importance.
     reference.
   - Source: `server/side-jobs.ts:1-2`, `:44`, `:322-326`;
     `docs/memory.md:262-333`.
+  - v0.1.190: eight jobs now, with `thread-title`
+    (`server/side-jobs.ts:44`, `:350-355` at `54a74441f`). A second route
+    sends text to another engine: `threadTitles.model`. The switch
+    `helperModel` does not stop it (`:317-323`, `:350`).
 
 - **T7 (later, if we build decide and extract). Their calls book usage.**
   Each call of the decide and extract models books one row with the
@@ -1598,6 +1904,10 @@ The proposals are in order of importance.
   - Source: `server/decider/index.ts:321-338` (`:323-340` at `238f2c67e`);
     `server/decider/log.ts:7`;
     `server/extractor/index.ts:1-4`.
+  - v0.1.190: a third decide job, `turnEffort`, adds one more call with no
+    row, before a person's direct turn (`server/decider/turn-effort.ts:45-61`,
+    `server/index.ts:7679` at `54a74441f`). The log row with `inputTokens`
+    is at `server/decider/index.ts:339`, `:349` at `54a74441f`.
 
 ### New facts for open proposals
 
@@ -1614,7 +1924,8 @@ The proposals are in order of importance.
   - The capability has three values, not two: a one-shot call, a slow
     one-shot call that starts an agent process (Codex, ACP), or none.
     The five jobs that someone waits on need the first
-    (`server/side-jobs.ts:99-106`).
+    (`server/side-jobs.ts:99-106`). Changed in v0.1.190: six, with
+    `thread-title` (`server/side-jobs.ts:107-109` at `54a74441f`).
 - **P251 (each model call books its own usage).**
   - The drivers differ on a failed call. Claude books before it checks
     `is_error` (`server/drivers/claude.ts:1832-1839`). The HTTP runtime
@@ -1626,13 +1937,17 @@ The proposals are in order of importance.
   - Claude's permission review books nothing: `reviewPermission` is the
     same function, called with no `onUsage` (`server/drivers/claude.ts:1940`,
     `server/contracts.ts:667`).
-  - Titles and the engine check book nothing (T1).
+  - Titles and the engine check book nothing (T1). Changed in v0.1.190:
+    titles book (`server/side-jobs.ts:189` at `54a74441f`). Only the
+    engine check books nothing.
 - **P323 (the helper bot's tools return a typed refusal).** The two tools
   are listed only when `OMB_<HELPER>` is exactly `"1"`
   (`server/drivers/agents-catalog-profile.ts:63`). The server checks again
   on each call (`:5-6`).
 - **P381 (the cap gate).** Side jobs pass no bot id (T4). Titles skip the
-  usage caps (T1).
+  usage caps (T1). Changed in v0.1.190: a title gives its bot id and
+  "person waiting" false, so each reached cap stops it
+  (`server/index.ts:7387`, `:5063` at `54a74441f`).
 - **P247 (the context step).** The harness idle fold goes through the
   side job `compaction` (`server/index.ts:5186-5188`), so the helper
   writes it for Codex, ACP, Pi and Muse Code bots when it is set.
@@ -1652,10 +1967,10 @@ The proposals are in order of importance.
 
 | Problem | In this feature | Proposal |
 |---|---|---|
-| A turn or a wait that does not end | Two callers with no signal, the HTTP runtime ignores `timeoutMs`, an unbounded slot wait, a slot held after a title gives up. The member-leave flow awaits stops with no limit (`server/host/member-own-bot.ts:23-39`). Steps before each driver's timer: the Claude CLI version probe, the Codex token fetch and the ACP sign-in check (`server/drivers/claude.ts:1776`, `server/drivers/codex.ts:1426-1442`, `server/drivers/acp/core.ts:1432-1443`) | T2 |
-| Usage and cost numbers corrected | Titles, the engine check, the own summary and Claude's permission review book nothing. Codex and ACP lose the tokens of a failed call. Decide and extract are never booked. A one-shot call cannot count a conversation again, because it has no session | T1, T7, P251 |
+| A turn or a wait that does not end | Two callers with no signal, the HTTP runtime ignores `timeoutMs`, an unbounded slot wait (for titles, fixed in v0.1.190), a slot held after a title gives up. The member-leave flow awaits stops with no limit (`server/host/member-own-bot.ts:23-39`). Steps before each driver's timer: the Claude CLI version probe, the Codex token fetch and the ACP sign-in check (`server/drivers/claude.ts:1776`, `server/drivers/codex.ts:1426-1442`, `server/drivers/acp/core.ts:1432-1443`) | T2 |
+| Usage and cost numbers corrected | Titles (until v0.1.190), the engine check, the own summary and Claude's permission review book nothing. Since v0.1.190 a room counts a title row as one more turn. The `turnEffort` decision is one more call with no row. Codex and ACP lose the tokens of a failed call. Decide and extract are never booked. A one-shot call cannot count a conversation again, because it has no session | T1, T7, P251 |
 | Sign-in to an engine, and engine CLIs that change | A ChatGPT sign-in refuses the small models (`server/drivers/codex.ts:302-314`). Codex flags are pinned to 0.160.1, the thinking setting to Claude CLI 2.1.303 (`server/drivers/codex-background-text.ts:89-94`, `server/drivers/claude-background.ts:10-12`). Refused models are saved for each instance | none (follows the reference) |
-| A secret or an access right in the wrong place | The helper reads the text of seven jobs, and the docs name three. Guards that work: the helper is set only in the file, the switch fails closed, a backup can only turn it off, the prompt goes on stdin, the model id is checked before the argv, a member's helper bot is private | T6 |
+| A secret or an access right in the wrong place | The helper reads the text of seven jobs (eight since v0.1.190), and the docs name three. Since v0.1.190 `threadTitles.model` gets the title text of a bot with `helperModel: false` (P1178 of the plan). Guards that work: the helper is set only in the file, the switch fails closed, a backup can only turn it off, the prompt goes on stdin, the model id is checked before the argv, a member's helper bot is private | T6, P1178 |
 | One slow or stuck part blocks the others | 3 slots for all bots. Memory and skill review time out while they wait | T2 |
 | The same work done or delivered two times, or lost | Create, mark and ledger in three writes. Two skill-burger calls for each request with no dedupe (`server/skill-burger/routes.ts:160-163`). One failed email fails the whole triage batch, which runs again (`server/host/inbox-triage.ts:6-7`) | T3 |
 
@@ -1685,7 +2000,18 @@ The proposals are in order of importance.
   (`server/routes/bot-patch.ts:796`).
 - Whether the settings tool of the reference runs for Team Cloud members.
 - Whether a member with no Chief has the helper bot write the
-  representative's answer (`apps/docs/content/docs/features/chat-and-teams.mdx:99`).
+  representative's answer (`apps/docs/content/docs/features/chat-and-teams.mdx:99`,
+  `:105` at `54a74441f`).
+- That a room title row becomes the "last turn" and the "last speaker" of
+  the room. This is read from `server/group-thread-usage.ts:20-24` and
+  the order in `server/host/thread-titles.ts` (the title comes after the
+  turn ends) at `54a74441f`, not run.
+- That a title on the own engine of a Claude bot now runs on the large
+  model of the conversation. This is read from `server/side-jobs.ts:348`
+  and `server/drivers/claude.ts:1782` and the test at
+  `server/side-jobs.test.ts:245`, not run.
+- The commits from `238f2c67e` to `fa1a92378` for this file (the
+  catch-up batch).
 - The backends of the decider and the extractor
   (`server/decider/jev.ts`, `workers-ai.ts`, `openrouter.ts`, `gemini.ts`,
   `custom.ts`, `relay.ts`, `server/extractor/remote.ts`) were not read.
