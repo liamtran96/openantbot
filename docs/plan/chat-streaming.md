@@ -12,7 +12,10 @@ file.
 - **Reference checked at:** `e1cc6a290` (after release v0.1.186) for the
   changes that the research file lists in "Changes up to `e1cc6a290`
   (v0.1.186)". A line "Update (v0.1.186)" in a proposal says what the
-  reference does now.
+  reference does now. Updated on 2026-12-01 to `54a74441f` (the tag
+  v0.1.190) for the changes of the section "Changes up to `54a74441f`
+  (v0.1.190)". A line "Update (v0.1.190)" or "New facts (v0.1.190)" is
+  at `54a74441f`.
 
 ## Proposals
 
@@ -67,6 +70,16 @@ file.
     cut reason, `stream_cut`, is also found by words
     (`retry.ts:47-48`). The lines above are now `retry.ts:38` and
     `:208-212`.
+  - New facts (v0.1.190): the proposal is still needed. `09800c87c` masks
+    each bare 400-404 or 422 when the text names its status as `HTTP
+    NNN`, `(status NNN` or `API Error: NNN` (`server/drivers/retry.ts:110-117`).
+    So "HTTP 429: retry after 400 seconds" is now `rate_limited`. But the
+    words still decide first: "HTTP 503: ... subscription ..." is still
+    `quota` (`retry.ts:70`, `:218-220`). With `Http { status, body }`, the
+    status decides and the masking is not needed. A `CustomHeaderError`
+    (`server/drivers/openai-compat-headers.ts:259-264`) is a setup error:
+    a kind such as `Setup` that is never retried. The lines are now
+    `retry.ts:38` and `:218-220`.
 
 - **P14 (step 5). Three timeouts.** One to connect, one to the first piece, one
   between pieces.
@@ -108,6 +121,12 @@ file.
       exception for `stream_cut` (`openai-chat.ts:715`). The copy for a
       refused tool call is at `:701`. The lines above are now
       `openai-chat.ts:701`, `:715` and `server/drivers/openai-compat.ts:440`.
+  - New facts (v0.1.190): the gate has an eighth condition now: the error
+    is a `CustomHeaderError` (`server/drivers/openai-chat.ts:660`). The
+    copy for a refused tool call is at `openai-chat.ts:646`, and
+    `retryScale` is at `server/drivers/openai-compat.ts:469`. The
+    proposal stays: one more condition makes the 7-part rule an 8-part
+    rule.
 
 - **P17 (step 5). The tests that the reference does not have.** Add these tests to
   PR 5.2, 5.4 and 5.5:
@@ -152,6 +171,14 @@ The main session gives these their P-numbers.
   - Changes: PR 5.4 (the turn loop of the driver), and the outcome of P5.
     Our first chat driver has no tools, so the case of a local model with
     tools comes with P33.
+  - New facts (v0.1.190): the reference now replays a continued reply on
+    the next turn as it was sent: the cut piece, the `CUT_REPLY_NOTE` user
+    message, then the rest (test
+    `server/drivers/openai-chat-prefix.test.ts:167-205`). The window still
+    shows one item. So our design keeps the pieces as separate messages
+    for the replay (P1022), and the store keeps one reply. The source lines
+    `openai-chat.ts:736-753` are now `:683-700`, and `:889` is now
+    `:838`.
 
 - **P773 (step 5). One error kind for a cut stream, and one reason on the
   wire.** Every parser returns the same `Truncated` error for a stream
@@ -177,6 +204,8 @@ The main session gives these their P-numbers.
     match of words, and the record of the turn gets each reason.
   - Source: `chat-streaming.md` 3.8, 3.10, 8.2, 8.3, 8.6.
   - Changes: P13, P16, PR 5.5.
+  - New facts (v0.1.190): no change of the two reasons. The line
+    `openai-chat.ts:717` is now `:662`.
 
 - **P774 (step 5). The secret hold belongs to one message.** One type owns
   the text of one message and its held tail. The tail crosses only into
@@ -218,6 +247,14 @@ The main session gives these their P-numbers.
   - Why: each connection sends only a model that it names itself.
   - Source: `chat-streaming.md` 3.9.
   - Changes: PR 5.6.
+  - New facts (v0.1.190): two more facts of the same kind.
+    - `generateText` wrote background text with the catalog's first model,
+      not the bot's model, until `a4d0bd238` added `fallback.model` to its
+      chain (`server/drivers/openai-chat.ts:934`). See P1009.
+    - The workspace `customHeaders` now fill the `customHeaders` of
+      another `openai-compat` entry that does not own its routing
+      (`server/config.ts:1146`, `:1156`). This is one more field of one
+      entry that fills a field of another entry. P775 covers it.
 
 - **P776 (step 5). A refused image is a typed failure.** When the service
   refuses an image part, the driver sends `runtime.error` with a code
@@ -242,3 +279,96 @@ The main session gives these their P-numbers.
   - Changes: PR 5.5. Our driver builds the earlier messages from stored
     text, as the reference does (`openai-chat.ts:501-507`), so one image
     fails one turn only.
+  - Update (v0.1.190): the "Changes" line is partly wrong now. The
+    reference no longer builds the earlier messages from stored text only.
+    For the same model it replays each kept turn as sent (P1022). But each
+    image of a kept turn becomes the text "[A screenshot from an earlier
+    turn, not kept.]" (`server/drivers/openai-chat-replay.ts:21`,
+    `:32-34`), and the user message is kept as text only
+    (`server/drivers/openai-chat.ts:449`). So one image still fails one
+    turn only, and the proposal is still needed. The lines are now
+    `openai-chat.ts:449-451`.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `54a74441f`. The source is the section "Changes up to
+`54a74441f` (v0.1.190)" of
+[`../research/features/chat-streaming.md`](../research/features/chat-streaming.md).
+
+- **P1022 (plan, step 5, with P772). Requests of a conversation only grow
+  at the end.** Follows the reference: each request of a conversation is
+  the request before it plus new messages at the end, so a prompt cache
+  (a hosted cache or the KV cache of a local server) reuses all of it.
+  The parts, each behind a capability flag of the driver or the
+  connection, never a driver kind or a URL test:
+  - Stable cut points and a budget sized by the window, for a driver
+    that sends the history with each request (`server/context-rebuild.ts:180-198`,
+    `:242-247`, `server/host/resume-check.ts:41-44`). The reference
+    gates this by `replaysNatively(driverKind)`
+    (`server/host/resume-check.ts:41`, `server/turn-context.ts:4-6`).
+  - Each earlier user message goes again as first sent, with its context
+    note and recall (`server/drivers/openai-chat-replay.ts:62`).
+  - A fixed tool list for each conversation. A flag says that a changed
+    tool list costs a full read of the prompt (a local model). Then the
+    driver waits for every server before the first request. Else it waits
+    for the servers that the bot listed last turn
+    (`server/drivers/openai-chat.ts:554-557`,
+    `server/drivers/chat-mcp-tools.ts:805-810`).
+  - The window learned from a refusal (llama.cpp `n_ctx`,
+    `server/drivers/chat-size-limit.ts:30-34`), and sent in the usage event
+    (`openai-chat.ts:675-676`).
+  - `chat_template_kwargs.preserve_thinking` for a connection whose flag
+    says so (`server/drivers/openai-compat.ts:49-52`). The reference uses
+    the URL test `onThisNetwork` (`openai-compat.ts:458`).
+  - A debug log field "repeats N of M messages, tools same" for each
+    request (`openai-chat-replay.ts:103-111`), and an end-to-end test
+    that each request starts with the one before it
+    (`server/openai-prefix.e2e.test.ts:29-95`).
+  - Where the kept rounds live is P994 of
+    [`harness-upgrades.md`](harness-upgrades.md).
+  - Why: on a local hybrid model (Qwen3.6, Granite 4) a changed byte
+    before the end makes the server read the whole prompt again, minutes
+    for each step (comment at `openai-chat.ts:554-555`,
+    `docs/verification/openai-tools.md:199-239`).
+  - Changes: PR 5.4, P772 (the pieces of a continued reply stay separate
+    messages in the replay), and the step that adds a rebuild.
+- **P995 (plan, steps 2 and 5). One `ConversationKey { thread, bot }` for
+  every cache of a conversation.** Each map that holds state of one
+  conversation in the driver takes this type as its key: the kept turns,
+  the session grants, the servers listed last turn, the repeat counter.
+  The type has no constructor from a thread id alone.
+  - **Problem in the reference:** the caches of one conversation use three
+    keys. The replay records and the session grants use
+    `[threadId, botId]` (`server/drivers/openai-chat.ts:436`, `:487`). The
+    listed servers use `botId ?? threadId` (`:464`). The refused windows
+    use the model only (`:178`). Before `76bc99a4c` the replay records
+    used the thread id only. "Thread ids may coincide across bots"
+    (`:435`), so one bot could get the kept turn of another bot, with its
+    tool calls and tool results, as its own history. The text match of
+    the replay made this unlikely, but not impossible. No test checks two
+    bots on one thread id. Section 5 of `changelog.md`: "Busy" and races
+    between bots ("scope broker socket by bot id, not threadId alone",
+    v0.1.76), and "A secret or an access right in the wrong place" (one
+    bot's tool results in another bot's request, fixed in v0.1.190).
+  - A test has two bots with the same thread id and checks that no kept
+    message of one reaches the request of the other.
+  - Changes: PR 2 (the identifier types), PR 5.4.
+- **P1009 (plan, step 5, with P775). A text call takes a required model.**
+  The function that writes background text (titles, summaries, memory
+  upkeep) has a `model` argument that is not optional. The caller, a side
+  job, decides the model. No catalog default fills it.
+  - **Problem in the reference:** `generateText` falls back to the first
+    model of the catalog when the caller names none
+    (`server/drivers/openai-chat.ts:934`). Before `a4d0bd238`, memory
+    upkeep and skill review on ModelGo wrote with the catalog's first
+    model, not with the bot's `deepseek-v4.1-flash` (commit message). The
+    person paid for a model that they did not pick. The fix added one more
+    fallback, `fallback.model`, before the catalog default. A caller that
+    passes neither still gets the catalog default. Section 5 of
+    `changelog.md`: "Usage and cost numbers corrected" (v0.1.90, v0.1.178,
+    and this fix in v0.1.190).
+  - Changes: PR 5.4, P775, and the side jobs of step 15.
+- **P994 (plan, steps 5 and 8).** P994 of
+  [`harness-upgrades.md`](harness-upgrades.md) is the same proposal. It
+  has one number in both files.

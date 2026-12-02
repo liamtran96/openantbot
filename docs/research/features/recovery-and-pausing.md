@@ -22,6 +22,11 @@ The record of three parts of the reference project:
   `fa1a92378` (after v0.1.187)" lists the changes of this feature from
   `238f2c67e` (v0.1.187) to `fa1a92378`. Its lines are at `fa1a92378`. The
   commits from `e1cc6a290` to `238f2c67e` are not read yet.
+- Updated on 2026-12-01 to commit `54a74441f` (2026-12-01, the tag
+  v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+  changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
+  `54a74441f`. The commits from `e1cc6a290` to `238f2c67e` are still not
+  read (the catch-up batch).
 - Rows of [`reference-features.md`](../reference-features.md), group "later":
   - "Backup models for each bot (up to 5); a backup engine for all bots;
     take-over when a usage limit is reached; recovery from a refused sign-in"
@@ -173,6 +178,207 @@ this range. `server/quota-switch.ts`, `server/limit-notices.ts`,
 | A turn that cannot open files (no workspace, a confined guest or a limited link) gets the text of its attached text files and zips in its turn text, within a size budget. The rebuild text `recoveryText` gets the same contents, so a session that the next turn rebuilds keeps them. Commit of another worktree | `c6e6a5b1a` | after v0.1.187 | `server/index.ts:8295`, `:8315`; `server/attachment-contents.ts:8-21` | 3.9 |
 | An ACP turn whose reply ends on tool-call markup (`</parameter>`, `</invoke>`, `<tool_call>` or an open `<parameter`) and that ran no tool now fails with the stop reason `tool_call_fragment` and the notice "{provider}'s reply ended on a tool call it never ran, so the turn was not completed." Before, it settled ok. So it can now become a `failed` incident (section 3.11, item 1). The stop reason is not in `NOT_RETRIED_STOPS`, so the last rule of `classifyRoutineFailure` probably gives one automatic retry. That is inferred: no test covers it. Commits of another worktree | `7d44583f8`, `712b7a455` | after v0.1.187 | `server/drivers/acp/turn-state.ts:139-148`, `:158-159`, `:166`; `server/chat-notices.ts:94`; `server/routine-recovery.ts:80`, `:124` | 3.11 |
 
+## Changes up to `54a74441f` (v0.1.190)
+
+This section reads the net `git diff fa1a92378 54a74441f` of the files that
+the 10 commits of the table change. Each line number in this section is at
+`54a74441f`. The range has no tag v0.1.188 or v0.1.189, so each commit is in
+v0.1.190. A "new fact" adds to the older text and makes no older statement
+wrong. The commits from `e1cc6a290` to `238f2c67e` are still not read (the
+catch-up batch). The commits `458856dc8`, `556b87855`, `54588180f`,
+`9a8edf9b2` and `09800c87c` belong to other update groups. This section
+describes them only as far as they change this feature. The pause did not
+change: `server/host/bot-holds.ts`, `server/routes/bot-holds.ts`,
+`server/quota-switch.ts`, `server/limit-resets.ts`,
+`server/limit-failover.ts`, `server/incidents.ts`,
+`server/host/chief-notices.ts` and `server/routine-recovery.ts` have no diff
+in this range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A relayed ask or a hand-off that hits a usage limit after it did part of the work is still not sent again. New: the outcome that the asking bot gets now carries a plain note. The note says that the bot hit its limit partway, names the backup that takes the next work (or says that the bot waits for the reset or a backup), and says to send again only what is left. Before, the asking bot got only the provider error. Section 5: answers "The same work done or delivered two times, or lost" | `e496e74cf` | v0.1.190 | `server/host/peer-limit-resend.ts:113-131`, `:137-151`, `:159-163`, `:84-86`; `server/index.ts:5034`, `:8340`; tests `server/host/peer-limit-resend.test.ts:132-170` | 3.5 (Flow D), 6 |
+| For a `model` or `credits` limit, the backups that the person chose now come first, in the person's order. The default model of the same AI comes after them, and only when the person chose any backup. Before, that default model came first. Section 5: none. Section 6 row "A bot at a usage limit": the order of the person now holds, but the code still adds a model that the person did not choose | `8db3a211b`, `54ab76e6b` | v0.1.190 | `server/host/limit-takeover.ts:196-201`, `:220-223`; tests `server/host/limit-takeover.test.ts:71-76`, `:158-164`; `docs/self-hosting.md:1492-1494` | 3.6, 8 |
+| A failed turn row whose cause starts with "error: ... Stream ended without turnEnded" shows the line "Check what already ran, then send a follow-up in this chat with only the work that remains." beside Retry. The match is a regular expression on the error text of the Cursor ACP CLI (`server/drivers/acp/cursor.test.ts:728`). No capability flag and no typed stop reason gates it. `c5a052504` first removed Retry, and `458856dc8` keeps it. Section 5: answers "The same work done or delivered two times, or lost". It reads the text of a CLI, which is the theme "Sign-in to an engine, and engine CLIs that change" | `c5a052504`, `458856dc8` | v0.1.190 | `src/components/FailedTurnFix.tsx:26-29`; `src/locales/en.json:2767`; test `src/components/FailedTurnRow.setting-fix.test.ts:74-83` | 3.7, 5.4 |
+| The usage beside the model can be one ring instead of bars. The choice is the app setting `appearance.usageIndicator`, default bars. It is a pref of each window, a bot can change it through `app_settings`, and Settings > Appearance has a row for it in Advanced mode. A click on the ring opens Settings > Spending. `9ec742870` also put one ring for each account in the chat header. `556b87855` removed the header rings again, so the header has no net change. Section 5: "A feature added, then removed or reversed" for the header rings. The ring choice: none | `9ec742870`, `556b87855` | v0.1.190 | `src/components/EngineUsage.tsx:233-234`, `:254-256`; `src/lib/composer-layout.ts:11`, `:43-50`; `server/app-settings/registry.ts:171`; `src/components/AppearanceSelectRows.tsx:76-86` | 5.4 |
+| A Pi steer that comes before Pi accepted the prompt of the turn gets "refused". Before, such a steer started its own run in a fresh Pi process, Pi refused the prompt with "Agent is already processing", and the queued turn was lost (commit message). Section 5: answers "The same work done or delivered two times, or lost" | `54588180f` | v0.1.190 | `server/drivers/pi.ts:442`, `:538`, `:871-872`; test `server/drivers/pi.test.ts:1524-1540` | 3.12 (new fact) |
+| A Codex resume that another Codex app or process refuses, because it holds the writer lock of the thread, now rebuilds the conversation one time from the chat. The notice says that another app still has the session open. Section 5: "'Busy' and races between bots" | `9a8edf9b2` | v0.1.190 | `server/drivers/codex-errors.ts:162-169`; `server/drivers/codex.ts:1281-1287`, `:1326-1327`; `server/resume-recovery.ts:48-50`, `:56-61` | 3.12 |
+| The retry classifier reads its terminal patterns from a masked text. When the text names its status (`HTTP NNN`, `(status NNN`, `API Error: NNN`), each other bare 400-404 or 422 in the text becomes "?". So a 429 or a 503 whose body has such a number is retried. Words still decide first. Section 5: none | `09800c87c` | v0.1.190 | `server/drivers/retry.ts:110-117`, `:200-227` (`:202`, `:209`, `:219`); tests `server/drivers/retry.test.ts:6-28`, `server/drivers/openai-chat.test.ts:1180-1193` | 3.9 (item 6) |
+
+**The note of a hand-off that hit a limit after part of the work (`e496e74cf`)**
+
+1. At the start of a relayed ask or a hand-off, `track` keeps the turn
+   (`server/host/peer-limit-resend.ts:103-111`). This did not change.
+2. At the end of the turn, the server calls
+   `peerLimitResend.ended(event, generation, capped)`. It gives the result to
+   `withLimitNote`, and then it settles the hand-off
+   (`server/index.ts:5034`).
+3. `ended()` returns no note in these cases (`peer-limit-resend.ts:144-146`):
+   - the turn is ok.
+   - the turn stopped at the tool-call cap.
+   - the thread is not the thread of a bot (a room).
+   - the quota switch is off.
+   - the failure is not a usage limit, or it is a sign-out.
+4. Nothing ran: `ended()` keeps the turn for the one resend, as before
+   (`:148`). It returns no note.
+5. Something ran: `ended()` returns `partlyRanNote()` (`:147`).
+6. `partlyRanNote()` reads the bot record and asks
+   `nextBackup(current, scope, false)` for a backup (`:126-129`). The note
+   is: "The bot hit its AI usage limit partway through this work, after it
+   had already done part of it, so it was not sent again automatically.
+   {next} Check what it finished and send again only what is left."
+   (`:130`).
+7. `{next}` is "Its backup AI, {displayName} ({model}), takes its next
+   work." when `nextBackup` finds a backup. Otherwise it is "It can take new
+   work once its limit resets or a backup AI is set for it." (`:128-129`).
+8. `withLimitNote` adds the note after a blank line to the text of the
+   outcome. When that text is empty, the note is the text (`:84-86`).
+9. A turn that ended before its dispatch named it gets the same note from
+   `bound()` (`:159-163`, `server/index.ts:8340`).
+
+Data and limits:
+
+- `nextBackup()` is one function for the note and for the resend
+  (`:113-123`). It weighs the backups with `weighBackups`, skips the same
+  model, skips a backup on the same instance for an engine limit, and checks
+  `limitBackupAllowed` across instances.
+- `logSkipped` is false for the note (`:127`) and true for the resend
+  (`:201`). So the note writes no "passed over" log lines.
+- The note comes from stored data: the bot record, the display name from the
+  registry and the model id. It does not come from model output.
+- The note names the backup of the next turn. It does not switch the current
+  turn, and nothing is sent again.
+
+Error paths:
+
+- After `nextBackup`, the real resend runs three more checks: the switch
+  check `checkedTaskModelSwitch`, the pinned working folder, and the policy
+  check `policyModelRefusal` (`:203-207`). The note runs none of them. So
+  the note can name a backup that the next switch refuses. Inferred, not
+  tested.
+- No test shows that the next turn of the bot starts on the named backup.
+  That needs a hold after the limit (flow A, section 3.2). Not traced.
+- The note is plain text at the end of the outcome text. The asking bot must
+  read it as words. `settleDirectCoordination` was not read.
+
+Tests: `server/host/peer-limit-resend.test.ts:132-157` (the note, no resend,
+the text with no backup, the same note from `bound()`, `withLimitNote`) and
+`:159-170` (no note when nothing ran, at a sign-out, for another failure or
+for a turn that is not tracked).
+
+**The order of the backups at a model or credits limit (`8db3a211b`)**
+
+1. `weighBackups` adds the backups that the person chose, in the person's
+   order (`server/host/limit-takeover.ts:220-221`). A sign-out uses
+   `signedOutChosen` (`:221`).
+2. Then, for a `model` or `credits` limit, it adds the default model of the
+   same AI. It does this only when the person chose any backup (`:223`).
+3. `add` drops the limited model itself (`:210`) and a duplicate (`:211`).
+   So an entry of the person that is the same default model keeps its place
+   and its reasoning effort. The plain default that comes later is a
+   duplicate and is dropped (test `limit-takeover.test.ts:71-76`).
+4. A bot with no chosen backup still gets none (`:223` needs
+   `picked.length`, test `:162-163`).
+5. The commit message names the cause: the default model of one engine
+   always took the first place (issue #7855). The document says the new
+   order (`docs/self-hosting.md:1492-1494`, commit `54ab76e6b`).
+
+**A Pi steer before the prompt is accepted (`54588180f`)**
+
+1. Each Pi turn has the flag `promptAccepted`, false at the start
+   (`server/drivers/pi.ts:442`).
+2. The driver sends `prompt` and waits up to 120 s for the answer (`:872`).
+   Pi answers only after its preflight accepts the prompt. Pi refuses the
+   prompt while a compaction runs (comment `:871`).
+3. On the answer, the flag becomes true (`:872`).
+4. While the flag is false, `steerActiveTurn` returns "refused" (`:538`).
+   The commit message says that the server then keeps the words in the
+   queue for the next turn. That part was not read in the code.
+5. The steer wait stays 20,000 ms (`:542`).
+
+**A Codex resume refused by a writer lock (`9a8edf9b2`)**
+
+1. A strict resume of a Codex thread fails. The driver gives the failure a
+   class with `classifyResumeFailure` (`server/drivers/codex.ts:1281`).
+2. `codexResumeRebuild` returns `{busy}` in these cases
+   (`server/drivers/codex-errors.ts:162-169`):
+   - Codex no longer has the thread.
+   - the thread is archived.
+   - the thread is under another provider.
+   - another Codex app or process holds the writer lock of the thread.
+
+   It needs a `recoveryText` that is not empty (`:165`).
+3. The driver rebuilds one time only, and only when `mayReplay(failure)` is
+   true (`codex.ts:1283-1285`). A second failure, a Stop or a settled turn
+   throws the error.
+4. The notice comes from `sessionRebuildNotice(engine, busy, droppedSession)`
+   (`server/resume-recovery.ts:56-61`, `codex.ts:1327`). A busy writer gets
+   `busySessionNotice` (`:48-50`): "Codex could not reopen this
+   conversation's session because another Codex app or process still has it
+   open, so it went on in a new one started from the chat; results of
+   earlier tool calls did not carry over."
+5. The Claude driver still uses `rebuiltSessionNotice`
+   (`server/drivers/claude.ts:1377`).
+
+**The retry classifier (`09800c87c`)**
+
+1. `terminalPatternText(text)` finds the explicit status forms
+   `(status NNN`, `HTTP NNN` and `API Error: NNN`
+   (`server/drivers/retry.ts:110-117`).
+2. When the text has one, each other bare 400-404 or 422 becomes "?". A text
+   with no status form does not change (`:115`).
+3. `classifyError` tests the terminal patterns against the masked text
+   (`:202`, `:209`, `:219`). The transient patterns and `httpStatusVerdict`
+   still read the original text (`:211`, `:214`, `:221`, `:224`).
+4. The results (tests `server/drivers/retry.test.ts:6-28`):
+   - "HTTP 429: retry after 400 seconds" is `rate_limited`, so it is
+     retried. Before, it was `invalid_request`.
+   - "xAI HTTP 503: request 401 could not be completed" is `server_error`.
+     Before, it was `auth`.
+   - "unexpected status 401" stays `auth`, and "400 invalid request body"
+     stays `invalid_request`. These texts have no status form.
+   - A second explicit status ("upstream returned HTTP 401") still counts.
+   - Words still decide: "HTTP 503: invalid API key ..." stays `auth`, and
+     "weekly limit reached" stays `quota`.
+
+Commit `5e834000d` reverts five commits of #7853 in the same range. This
+section does not record them.
+
+**Cited lines that move by `54a74441f`**
+
+| Cite in this file | Line at `54a74441f` |
+|---|---|
+| `server/index.ts:8632-8633`, `:8633` (the `onHoldReleased` gate: the section "Changes up to `fa1a92378`" and 3.6 "Going back", item 4) | `:8637` (one long line). The gate did not change |
+| `server/index.ts:7455` (`limitFailovers.restore`, the section "Changes up to `fa1a92378`") | `:7464` |
+| `server/index.ts:8295` (`opensNoFiles`) | `:8289`. The turn text with the attachment contents is `:8297` |
+| `server/index.ts:8315` (`recoveryText`) | `:8309` |
+| `server/drivers/acp/turn-state.ts:139-148`, `:158-159`, `:166` | `:148-157`, `:167-168`, `:175` |
+| `server/index.ts:8634` (3.6, item 3, `signedOutChosen`) | `:8637` (one long line) |
+| `server/index.ts:5002` (3.5 Flow D, `blocked`) | `:5012` |
+| `server/host/peer-limit-resend.ts:99-106` (`track`) | `:103-111` |
+| `peer-limit-resend.ts:109-122` (the end check) | `:137-151` |
+| `peer-limit-resend.ts:12` ("so it never gains authority") | `:12`, and `:88-91` |
+| `peer-limit-resend.ts:152-204` (the resend) | `:180-226` |
+| `peer-limit-resend.ts:164-171` (the check before the send) | `:193-200` |
+| `peer-limit-resend.ts:137-142` (`hold`) | `:165-171` |
+| `peer-limit-resend.ts:159-163` (`giveUp`) | `:188-192` |
+| `server/host/limit-takeover.ts:198-223` (`weighBackups`) | `:202-225`, doc comment `:196-201` |
+| `limit-takeover.ts:217-220`, `:219-222` | `:220-223` |
+| `limit-takeover.ts:211` (a backup on the same instance) | `:212` |
+| `limit-takeover.ts:265` (no `meter` mark) | `:263-264` |
+| `limit-takeover.ts:193-197` (3.6, item 4, and section 8) | `:196-201`, `:223` |
+| `limit-takeover.ts:175-191` (`skipped`) | `:178-194` |
+| `limit-takeover.ts:229-234` (the redacted log line) | `:231-236` |
+| `limit-takeover.ts:183-184` (another sign-in) | `:186-187` |
+| `server/drivers/retry.ts:188-223` (3.9, item 6) | `:200-236` |
+| `retry.ts:225-229` (backoff) | `:238-242` |
+| `retry.ts:73-74`, `:194` (a stopped turn) | `:76-77`, `:207` |
+| `retry.ts:231-258` (the delay) | `:244-271` |
+| `retry.ts:48-51`, `:66` (3.9, item 7, a usage limit) | `:51-54`, `:69` |
+| `server/resume-recovery.ts:48-50` (`instructionsOverflowNotice`, 3.12) | `:52-54` |
+| `src/components/EngineUsage.tsx:17-39` (3.7, item 1) | `:19-41` |
+| `EngineUsage.tsx:160` (3.7, item 2) | `:162` |
+| `EngineUsage.tsx:41-69`, `:126-175` (5.4) | `:43-71`, `:128-177` |
+
 ## 2. Files read completely
 
 Line counts are from `wc -l` at `83d18e3af`. "Ranges" means that the reader
@@ -188,15 +394,15 @@ read only the given lines of a large file.
 | backup-models | `server/turn-dispatch-guard.ts` | 178 |
 | backup-models | `server/turn-dispatch-guard.test.ts` | 227 |
 | backup-models | `server/acp-recovery.e2e.test.ts` | 122 |
-| backup-models | `server/resume-recovery.ts` | 46 |
+| backup-models | `server/resume-recovery.ts` | 46 (61 at `54a74441f`) |
 | backup-models | `server/resume-recovery.test.ts` | 76 |
-| limit-takeover | `server/host/limit-takeover.ts` | 360 |
-| limit-takeover | `server/host/limit-takeover.test.ts` | 642 |
+| limit-takeover | `server/host/limit-takeover.ts` | 360 (365 at `54a74441f`) |
+| limit-takeover | `server/host/limit-takeover.test.ts` | 642 (655 at `54a74441f`) |
 | limit-takeover | `server/host/room-limit-takeover.ts` | 52 |
 | limit-takeover | `server/host/room-limit-takeover.test.ts` | 70 |
 | limit-takeover | `server/room-limit-takeover.e2e.test.ts` | 122 |
-| limit-takeover | `server/host/peer-limit-resend.ts` | 207 |
-| limit-takeover | `server/host/peer-limit-resend.test.ts` | 187 |
+| limit-takeover | `server/host/peer-limit-resend.ts` | 207 (229 at `54a74441f`) |
+| limit-takeover | `server/host/peer-limit-resend.test.ts` | 187 (227 at `54a74441f`) |
 | limit-takeover | `server/peer-limit-resend.e2e.test.ts` | 135 |
 | limit-takeover | `server/limit-resets.ts` | 395 |
 | limit-takeover | `server/limit-reset-owed.ts` | 21 |
@@ -227,7 +433,7 @@ read only the given lines of a large file.
 | engine-recovery | `server/setup-recovered.e2e.test.ts` | 80 |
 | engine-recovery | `server/drivers/engine-errors.ts` | 234 |
 | engine-recovery | `server/drivers/engine-errors.test.ts` | 329 |
-| engine-recovery | `server/drivers/retry.ts` | 258 |
+| engine-recovery | `server/drivers/retry.ts` | 258 (271 at `54a74441f`) |
 | engine-recovery | `server/drivers/retry.test.ts` | 224 |
 | engine-recovery | `server/drivers/acp/rpc-error.ts` | 69 |
 | engine-recovery | `server/drivers/acp/rpc-error.test.ts` | 93 |
@@ -279,7 +485,7 @@ read only the given lines of a large file.
 | ui | `src/components/settings/pages/PlacePages.tsx` | 209 |
 | ui | `src/lib/limit-resets.ts` | 156 |
 | ui | `src/components/limit-resets.test.ts` | 359 |
-| ui | `src/components/EngineUsage.tsx` | 278 |
+| ui | `src/components/EngineUsage.tsx` | 278 (284 at `54a74441f`) |
 | ui | `src/components/automations/LimitWarnings.tsx` | 61 |
 | ui | `src/lib/failed-turn.ts` | 51 |
 | ui | `src/lib/activity-runs.ts` | 190 |
@@ -685,6 +891,13 @@ Flow D, a turn that one bot gave to another (`host/peer-limit-resend.ts`):
 4. Before the backup takes the turn, the code holds the outcome of the
    failed attempt (`hold`, `:137-142`). If no backup can take the turn, the
    hand-off gets that outcome (`giveUp`, `:159-163`).
+5. Update (v0.1.190): a turn that failed at a limit after part of the work
+   ran is not sent again, but it is no longer silent. `ended()` returns a
+   note, and the hand-off's outcome carries it
+   (`server/host/peer-limit-resend.ts:147`, `:125-131`, `:84-86`;
+   `server/index.ts:5034`, commit `e496e74cf`). The note names the backup
+   that takes the next work, or says that the bot waits for the reset or a
+   backup. See the section "Changes up to `54a74441f` (v0.1.190)".
 
 Flow E, a room turn (`host/room-limit-takeover.ts`):
 
@@ -756,8 +969,12 @@ The model hold and the sign-out hold (`host/limit-takeover.ts`):
 How the backups are chosen (`weighBackups`, `:198-223`):
 
 1. An unknown current engine gives no backups.
-2. For a model or credits limit, the default model of the same engine comes
-   first, if the person chose any backup (`:217-220`). At `e1cc6a290`
+2. Update (v0.1.190): for a model or credits limit, the backups that the
+   person chose come first, in the person's order. The default model of the
+   same engine comes after them, and only if the person chose any backup
+   (`server/host/limit-takeover.ts:220-223`, commit `8db3a211b`). An entry
+   of the person that is that default model keeps its place and its
+   reasoning (`:211`, test `limit-takeover.test.ts:71-76`). At `e1cc6a290`
    (commit `645566fe8`, after the tag) a full OpenCode Go meter is also a
    model-scope hold, so the default model and the other providers of the
    same OpenCode instance can carry on (`host/limit-takeover.ts:211`,
@@ -1006,6 +1223,13 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
      failure with no streamed text and no model call answered.
    - a turn that the user stopped never comes back (`:73-74`, `:194`).
    - the delay ends at once on a Stop (`:231-258`).
+   - Update (v0.1.190): the terminal patterns of `classifyError` read a
+     masked text. When the text names its status (`HTTP NNN`,
+     `(status NNN`, `API Error: NNN`), each other bare 400-404 or 422 becomes
+     "?" (`server/drivers/retry.ts:110-117`, `:202`, `:209`, `:219`, commit
+     `09800c87c`). So a `400` or a `422` gives `invalid_request` only as a
+     status form, or in a text with no status form. A 429 or a 503 whose
+     body has such a number is retried. Words still decide first.
 7. A usage limit stays terminal even when its words look like a rate limit
    (`retry.ts:48-51`, `:66`). A 429 with a wait longer than 2 minutes is a
    usage limit (`engine-errors.ts:14-22`). An ACP engine that stays quiet
@@ -1900,3 +2124,20 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
     (`server/limit-resets.ts:297-304`) nor the end of a working turn
     (`:225`) calls `onHoldReleased`. The route of "Try again now" was not
     traced.
+- The update to `54a74441f` (2026-12-01):
+  - Whether the next turn of a bot really starts on the backup that the
+    note of a partly-run hand-off names. That needs a hold after the limit
+    (flow A, `server/host/limit-takeover.ts:289-294`). Not traced for each
+    scope.
+  - Whether the note can name a backup that the real switch then refuses.
+    Inferred from `server/host/peer-limit-resend.ts:127-129` against
+    `:203-207`. No test covers it.
+  - What the asking bot does with the note. `settleDirectCoordination` was
+    not read.
+  - Whether a Cursor turn that ends with "Stream ended without turnEnded"
+    ran part of the work. The line of the window assumes that it may have.
+  - Where the server keeps a Pi steer that the driver refused before the
+    prompt was accepted. Only the commit message says that the words stay in
+    the queue.
+  - `server/index.ts` was read only at the cited lines. Other `index.ts`
+    cites of this file were not mapped again.

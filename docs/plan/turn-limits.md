@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/turn-limits.md`](../research/features/turn-limits.md)
-(batch 5, reference commit `ad27f0716`). The steps, the pull requests and the
+(batch 5, reference commit `ad27f0716`, updated on 2026-12-01 to commit
+`54a74441f`, the tag v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -28,6 +29,12 @@ this file.
     expression, and a test must keep old texts so that they still match.
   - Source: `server/drivers/openai-chat.ts:796`, `:887-911`,
     `server/turn-continuation.ts:83-88`, `server/turn-continuation.test.ts:106-122`.
+  - New facts (v0.1.190): the window now also decides by English text. A
+    failed turn whose text matches "Stream ended without turnEnded" gets a
+    line beside Retry (`src/components/FailedTurnFix.tsx:27`, commits
+    `c5a052504`, `458856dc8`). P1005 of
+    [`recovery-and-pausing.md`](recovery-and-pausing.md) types that case,
+    next to `LimitReached`.
 - **P130 (step 9). The ACP retry after a tool-count refusal.** Move this
   part of P48 from step 12 to step 9. An ACP driver learns the tool limit
   from a refusal and keeps it for that engine and model. It sends the turn
@@ -39,6 +46,11 @@ this file.
   - Source: `server/drivers/acp/core.ts:898-899`, `:1355`, `:1370-1374`,
     `server/tool-count-limit.ts:102-115`, `server/drivers/turn-mcp.ts:69-81`,
     `server/chat-notices.ts:41`, `server/drivers/acp/opencode-cloud.test.ts:108-139`.
+  - New facts (v0.1.190): `server/tool-count-limit.ts:102-115` did not
+    change. The chat driver now sets no tool-count limit for MiniMax, as
+    for Venice, by a list of hosts in the code (`:122-126`, `:130-136`,
+    commit `101bdc104`). The learned limit is still in memory only
+    (`:82-94`). See P1006.
 - **P131 (the first step after step 9 that has steer). One loop guard,
   chosen by a capability flag.** One loop guard in `bot-core`. A capability
   of the driver selects its mode: a driver that runs the tool loop itself
@@ -84,6 +96,9 @@ this file.
   - Source: `server/drivers/openai-chat.ts:614`, `server/drivers/codex.ts:488`,
     `:491`, `server/drivers/pi-mcp-extension.ts:84`, `:262-268`,
     `src/locales/en.json:2012`.
+  - New facts (v0.1.190): the Pi deadline is still 960 s. Its lines moved:
+    `server/drivers/pi-mcp-extension.ts:84` is now `:94`, and `:262-268` is
+    now `:291-297`.
 
 ## New facts for proposals that exist
 
@@ -105,3 +120,35 @@ this file.
   tool calls" of `../research/reference-features.md` names a limit that the
   reference removed in v0.1.166. The verification document of the reference
   still says 64 (`docs/verification/openai-tools.md:68`).
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `54a74441f`.
+
+- **P1006 (plan, step 9 and the chat tool loop of P33, with P130). The
+  tool-count limit of a provider is a config field, and a learned limit is
+  saved.**
+  - Ours: an OpenAI-compatible provider entry has `max_tools: Option<u32>`
+    in its config. The default is 128, and `None` means no limit. A limit
+    that a refusal teaches is saved in the store for each
+    `[provider, model]`.
+  - **Problem in the reference:** the providers with no tool-count limit
+    are a list of hosts in the code (`server/tool-count-limit.ts:126`).
+    Each new provider needs a release: first Venice, then MiniMax in commit
+    `101bdc104`. Until then, the MCP servers of the person go behind the
+    tool search on each turn of that provider. The learned limit is in
+    memory only, at most 500 keys, and a restart loses it (`:82-94`). Then
+    the first turn after a restart is refused one more time. Inferred, not
+    tested. The release problem: "The size of the tool list of one turn"
+    (v0.1.101, v0.1.184).
+- **P1027 (plan, step 13, `bot-core`, with P131). Each
+  unattended turn has its own deadline timer.**
+  - Follows the reference, a judgment call: no timer sweeps the unattended
+    turns while no turn runs (`server/host/unattended-turns.ts:105-118`,
+    `:149`, commit `af71d3169`). The limits stay 4 hours, 400 requests and 5
+    denials (`:19`).
+  - Ours: each unattended turn has its own deadline on the monotonic clock.
+    The runtime sets it when the turn starts and pauses it while the turn
+    waits for a person, so nothing sweeps. No row of section 5 of
+    `changelog.md` names this.

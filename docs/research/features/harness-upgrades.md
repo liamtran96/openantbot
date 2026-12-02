@@ -11,6 +11,13 @@ The reference project is the local clone next to this repository, at commit
 starts with `crates/` or `docs/`, which are ours. Nobody opened its
 `enterprise/` directory.
 
+Updated on 2026-12-01 to commit `54a74441f` (2026-12-01, the tag
+v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
+`54a74441f`. The commits from `ad27f0716` to `fa1a92378` are not read yet
+for this file. They belong to the catch-up batch. Batch 16 did not update
+this file. All other parts are at `ad27f0716`.
+
 Scope:
 
 - **In full:** message branches (edit, rewind, the version switcher, Undo),
@@ -130,6 +137,11 @@ message branches are older than the plans and are built (section 3.1).
 4. **Portable context.** The rebuild has a fixed budget of 24,000 bytes and
    40 messages (`server/context-rebuild.ts:157`, `:194`). The plan wanted a
    budget sized to the window of the target model. That part is not built.
+   Update (v0.1.190): for an engine that replays natively, it is built now.
+   Such an engine gets `max(24,000, window × 2)` bytes, no message limit,
+   and stable cut points (`server/host/resume-check.ts:41-44`,
+   `server/context-rebuild.ts:180-198`). Other engines keep 24,000 bytes
+   and 40 messages (`server/context-rebuild.ts:157`, `:216-217`).
 5. **Retry.** One module has the policy: 3 tries, backoff, a classifier by
    text. A Claude turn is sent again only if no model call answered and no
    text streamed (`server/drivers/retry.ts:219-223`). This is the fix behind
@@ -145,6 +157,127 @@ message branches are older than the plans and are built (section 3.1).
    flag is in `bots.json`, a different file. A failed or lost save of
    `bots.json` leaves a new branch with no rewind. Then the next turn can
    resume a session that holds the old branch (section 8).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `ad27f0716`. The commits from `ad27f0716` to
+`fa1a92378` are not read yet for this file. They belong to the catch-up
+batch, and they include changes of `server/drivers/retry.ts` (for example
+`a91ee14e1` adds 3 lines near line 50). This section reads only the
+commits from `fa1a92378` to `54a74441f` (2026-12-01, the tag v0.1.190).
+One reader read them, and the main session checked the key lines
+against the code. The table has 8 changes from 6 commits. No tag v0.1.188
+or v0.1.189 is in the range, so each commit is first in v0.1.190
+(`git tag --contains`). Each line number in this section is at
+`54a74441f`. A "new fact" is a fact that this file did not have before,
+also when the code is older than the range. Other update groups own the
+runtime store pragmas (`b9bc3f6b4`), the page loop of a search hit
+(`05540c4eb`) and the compaction thread id (`ce17166c5`). This section
+describes them only as far as they change this feature. The files
+`server/context-rebuild.ts`, `server/context-budget.ts`,
+`server/host/resume-check.ts` and `server/host/conversation-compaction.ts`
+did not change from `ad27f0716` to `fa1a92378`. So their lines at
+`ad27f0716` equal their lines at `fa1a92378`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| For an engine that replays natively (the chat API engines), the replay budget is sized by the model window: `max(24,000, window × 2)` bytes and no message limit. This builds plan item 7d for these engines. The doc comment of `contextWindow` ("sizes the model-facing rebuild") is now true for them. Other engines keep 24,000 bytes and 40 messages. Section 5: none | `05f3a389a` | v0.1.190 | `server/host/resume-check.ts:11-12`, `:35-46`, `server/contracts.ts:553-554` | 1 (fact 4), 3.1 (row 7), 3.7, 8 (item 13) |
+| With `stable`, old messages leave the replay in batches, at cut points on a fixed grid from the start of the conversation. So the start of the replay stays the same until half of it must go at once. Section 5: none | `05f3a389a` | v0.1.190 | `server/context-rebuild.ts:180-198`, `:206-208`, `:242-247`. Test `server/context-rebuild.test.ts:97-115` | 3.7 |
+| `lastContextReading` is one function for compaction and for the replay budget: the context that the last turn of the thread on this engine and model reported, unless the thread was rewound. Section 5: none | `05f3a389a` | v0.1.190 | `server/context-budget.ts:21-24`, `server/host/conversation-compaction.ts:95`, `server/host/resume-check.ts:42` | 3.7, 3.8 |
+| A native replay of the OpenAI-style driver sends each earlier user message as first sent, and for the same model each earlier turn that ended well as sent, with its tool calls and results. The kept turns are in memory only. Section 5: "State lost at a restart or a crash" (a restart loses the kept turns) | `05f3a389a`, `76bc99a4c` | v0.1.190 | `server/drivers/openai-chat-replay.ts:38-113`, `server/drivers/openai-chat.ts:435-452`, `:849-850` | 1 (terms) |
+| The terminal patterns of the classifier read a masked text: when the text names its status (`HTTP NNN`, `(status NNN`, `API Error: NNN`), each other bare 400-404 or 422 becomes "?". Section 5: none | `09800c87c` | v0.1.190 | `server/drivers/retry.ts:110-117`, `:200-227` | 1 (terms), 3.10 |
+| The compaction summary passes the thread id to `generateText`, for the `{threadId}` variable of a custom request header. Section 5: none | `ce17166c5` | v0.1.190 | `server/compaction-summary.ts:44`, `:47`, `:75`, `server/host/conversation-compaction.ts:66`, `:129` | 3.8 |
+| The runtime store sets `busy_timeout = 5000`, `journal_size_limit = 67108864` (64 MiB) and `temp_store = MEMORY`. A busy store now waits up to 5 s and does not fail at once. Section 5: "Memory and the number of processes" (a bounded journal) and "One slow or stuck part blocks all the others" (a short lock no longer fails a write) | `b9bc3f6b4` | v0.1.190 | `server/runtime/store.ts:236-240` | 3.1 (row 8), 3.11 (layer b) |
+| `loadThroughMessage`, which loads older pages until a search hit, is exported, takes an abort signal, and stops when a page gives the same cursor again. Section 5: "A turn or a wait that does not end" (an endless page loop in the window) | `05540c4eb` | v0.1.190 | `src/lib/focus-message.ts:11`, `:33-35` | 3.1 (row 4), 3.3 |
+
+**The replay budget of a native-replay engine (`05f3a389a`).**
+
+1. `beginTurn` passes `{ instance, model, task }` of the turn to
+   `replayInputs` (`server/index.ts:7689`, read at that line only).
+2. When the driver kind of the instance replays natively
+   (`replaysNatively`, `server/turn-context.ts:4-6`), `replayInputs` takes
+   the window from `contextWindowFor(model, instance.models,
+   lastContextReading(instance, model, task)?.window)`
+   (`server/host/resume-check.ts:41-42`). The order of `contextWindowFor`
+   is: the reported window, the catalog, the model name, else 128,000
+   tokens (`server/context-budget.ts:8-14`).
+3. The bounds are `budgetBytes: max(24,000, floor(window × 2))`,
+   `maxMessages: Number.MAX_SAFE_INTEGER` and `stable: true`
+   (`resume-check.ts:43`). The comment: "About half the window at four
+   bytes a token, leaving the rest to the instructions, tools and the
+   turn's own work" (`resume-check.ts:11`).
+4. A `context.rebuildBytes` setting replaces only the byte budget. The
+   message limit and `stable` stay (`resume-check.ts:44`).
+5. Another engine gets no bounds, so `selectReplay` uses 24,000 bytes, 40
+   messages and the sliding loop (`server/context-rebuild.ts:216-217`,
+   `:248-258`).
+6. The comment says what the budget does not count: "Bounds the
+   conversation's text, the engine's replayed tool calls and results come
+   on top, and compaction, timed by the whole request's size, folds both"
+   (`resume-check.ts:39-40`). The kept turns of the chat driver are in
+   [`chat-streaming.md`](chat-streaming.md), "Changes up to `54a74441f`".
+7. `nextTurnResumes` calls `replayInputs` with no engine
+   (`resume-check.ts:61`), so it uses the bounds of step 5. The choice to
+   resume reads `selection.compacted`, which does not depend on the bounds.
+   So the choice should be the same. Inferred, not tested.
+
+Example: a model with a window of 128,000 tokens gets a budget of 256,000
+bytes. A model with 8,000 tokens gets 24,000 bytes, the old default.
+
+**The stable cut (`05f3a389a`).** `selectReplay` with `stable` calls
+`stableCut(entries, available, maxMessages)` (`context-rebuild.ts:242`):
+
+1. Each entry costs its text bytes plus 16 (`:186`). The byte step is half
+   the byte bound (`:188`).
+2. A cut point is the first entry, or an entry where the running sum from
+   the start of the conversation crosses a multiple of the step (`:191`).
+3. The cut is the earliest cut point that leaves the rest within the
+   bytes (`:190-193`).
+4. The message cut is on a grid of half the message bound (`:195-196`).
+   With no message limit it is 0.
+5. The start is the larger of the two cuts (`:197`).
+6. From that start every entry is kept whole. No entry is shortened
+   (`:243-247`).
+7. No cut point fits, or the bound is 16 bytes or less: the old sliding
+   loop runs (`:185`, `:194`, `:248-258`).
+8. The notice "[N earlier messages omitted from this context; full
+   history remains in the app.]" (`:260`) then also changes only at a cut.
+
+The summary of a compaction record still comes first and takes its share
+before the cut (`:232-239`). The test checks that the batches restart at
+most a quarter of the turns (`server/context-rebuild.test.ts:97-115`).
+
+**The retry classifier (`09800c87c`).** The details and the examples are
+in [`chat-streaming.md`](chat-streaming.md), "Changes up to `54a74441f`".
+For the Claude driver (section 3.10), the masked text decides only the
+terminal patterns (`retry.ts:209`). The HTTP status and the transient
+patterns read the original text (`retry.ts:211-214`).
+
+Cited lines that move by `54a74441f`. The code of each row is the same at
+the new line:
+
+| Cite in this file | Line at `54a74441f` |
+|---|---|
+| `server/context-rebuild.ts:180-238` (`selectReplay`, 3.7, 8) | `:200-267` |
+| `server/context-rebuild.ts:195-197` (invalid budget, 3.7 step 1) | `:218-220` |
+| `server/context-rebuild.ts:199-201`, `:202-203` (anchors, 3.7 steps 2-3) | `:222-224`, `:225-226` |
+| `server/context-rebuild.ts:205-206`, `:208` (3.7 steps 4-5) | `:228-229`, `:231` |
+| `server/context-rebuild.ts:209-216` (the summary, 3.7 step 6 and the terms) | `:232-239` |
+| `server/context-rebuild.ts:217-229`, `:223-225` (3.7 steps 7-8) | `:248-258`, `:252-254` |
+| `server/context-rebuild.ts:230-231` (the notice, 3.7 step 9) | `:259-260` |
+| `server/context-rebuild.ts:194` (40 messages, 4.4) | `:217` |
+| `server/context-rebuild.ts:208`, `:222` (128 and 16 bytes, 4.4) | `:231`, `:251` |
+| `server/host/resume-check.ts:25-31`, `:29` (3.6 step 2, 3.7) | `:35-46`, `:43-44` |
+| `server/host/resume-check.ts:46` (3.5 step 5) | `:61` |
+| `server/context-budget.ts:4-13`, `:21-25` (3.8, 4.4) | `:5-14`, `:27-31` |
+| `server/contracts.ts:532-533` (`contextWindow`, 3.7, 8) | `:553-554` |
+| `server/drivers/retry.ts:188-214` (`classifyError`, terms, 3.10) | `:200-227` |
+| `server/drivers/retry.ts:219-223`, `:221`, `:222` (`mayResendTurn`) | `:232-236`, `:234`, `:235` |
+| `server/drivers/retry.ts:225-229` (`computeBackoff`) | `:238-242` |
+| `server/drivers/retry.ts:237-258` (`interruptibleDelay`, 3.10 step 7) | `:250-271` |
+| `src/lib/focus-message.ts:58-66`, `:58-62` (the branch switch of a search hit, 3.1, 3.3) | `:63-71`, `:63-67` |
+
+`server/runtime/store.ts:116-149` (3.1, row 8) did not move.
 
 ## 2. Files read completely
 
@@ -175,19 +308,19 @@ activity state and the inspector. Group 7 read the UI.
 | `server/turn-context.test.ts` | 228 |
 | `server/turn-dispatch-guard.ts` | 178 |
 | `server/memory-freeze-restart.ts` | 55 |
-| `server/context-rebuild.ts` | 238 |
+| `server/context-rebuild.ts` | 238 (267 at `54a74441f`) |
 | `server/context-rebuild.test.ts` | 585 |
 | `server/compaction-summary.ts` | 82 |
 | `server/compaction-summary.test.ts` | 205 |
-| `server/context-budget.ts` | 34 |
+| `server/context-budget.ts` | 34 (40 at `54a74441f`) |
 | `server/host/conversation-compaction.ts` | 146 |
-| `server/host/resume-check.ts` | 54 |
+| `server/host/resume-check.ts` | 54 (69 at `54a74441f`) |
 | `server/delta-context.ts` | 347 |
 | `server/replay-settings.ts` | 18 |
 | `server/replay-settings.test.ts` | 53 |
-| `server/drivers/chat-size-limit.ts` | 148 |
+| `server/drivers/chat-size-limit.ts` | 148 (161 at `54a74441f`) |
 | `server/native-replay.e2e.test.ts` | 71 |
-| `server/drivers/retry.ts` | 258 |
+| `server/drivers/retry.ts` | 258 (271 at `54a74441f`) |
 | `server/drivers/retry.test.ts` | 224 |
 | `server/drivers/retry-delay.test.ts` | 55 |
 | `server/turn-outcome.ts` | 157 |
@@ -354,7 +487,7 @@ record.
 | 4 | Search across threads, with filters and pages (v1:200-219) | Partly built: no filter by bot or kind, no pages | `server/routes/threads.ts:515-552`, `server/message-search-query.ts:39-44`, `server/message-search-worker.ts:21`, `:27`, `:57` | A `LIKE` scan with no index, 1 to 100 hits. Activity rows match on the tool name only (`message-search-query.ts:42`). A hit on another branch switches the branch for a bot, not for a room (`src/lib/focus-message.ts:58-66`) |
 | 5 | Cost and usage for each turn, thread and bot (v1:221-237) | Built | `server/model-prices.ts:43-54`, `server/usage-ledger.ts:22-54`, `src/components/UsageSection.tsx:46-61` | See problem (3) in section 8.2 |
 | 6 | A liveness check that polls the engine processes, with a "lost" state (v1:243-262) | Partly built: a silence watchdog, no process poll, no "lost" state | `server/turn-watchdog.ts:49`, `:69-81`, `:228-251`, `server/index.ts:4917-4918` | The blanket reset at load stays (`server/store.ts:315-318`, `:526-529`). v1 wanted to replace it (v1:258-259) |
-| 7 | Portable context: 7a the window in the catalog, 7b tool lines in a replay, 7c a compaction record, 7d a rebuild sized to the target window (v1:264-322) | Partly built. **In full**, 3.7 and 3.8 | `server/context-rebuild.ts:96-238`, `server/host/conversation-compaction.ts:77-140` | 7a and 7c are built. 7b is built and off by default (`server/replay-settings.ts:6-17`). 7d is not built |
+| 7 | Portable context: 7a the window in the catalog, 7b tool lines in a replay, 7c a compaction record, 7d a rebuild sized to the target window (v1:264-322) | Partly built. **In full**, 3.7 and 3.8 | `server/context-rebuild.ts:96-238`, `server/host/conversation-compaction.ts:77-140` | 7a and 7c are built. 7b is built and off by default (`server/replay-settings.ts:6-17`). 7d is not built. Update (v0.1.190): 7d is built for engines that replay natively (`server/host/resume-check.ts:41-44`) |
 | 8 | Durable delegations: store the queue, drain it after the liveness check (v1:324-338) | Built, by another design | `server/runtime/runtime.ts:108-158`, `server/runtime/store.ts:116-149` | The job runtime in `runtime.db` took the place of `server/delegations.ts`. See `store-and-data-format.md` 3.10 |
 | 9 | Tool deadlines and loop detection (v1:340-356) | Partly built. Feature `turn-limits` | `server/repeat-detector.ts:1-15`, `server/drivers/chat-repeat-guard.ts:6-9`, `server/index.ts:4918` | v2 split it: detection (2.8), then enforcement after steering (3.3) (v2:116, `:124`) |
 | 10 | Redact secrets in tool results before they are stored (v1:358-373) | Partly built | `server/message-redaction.ts:7`, `server/store.ts:1136`, `:1158` | Tool input and output get only `scrubHeldSecrets` (`server/index.ts:6407`, `:6427`). `patchMessage` does not redact (`server/store.ts:1236-1250`) |
@@ -629,6 +762,11 @@ The budget is `context.rebuildBytes` from the config, else 24,000 bytes
 comment of the catalog field `contextWindow` says that it "sizes the
 model-facing rebuild" (`server/contracts.ts:532-533`). It does not. Only the
 time of a compaction uses the window (`server/host/conversation-compaction.ts:96`).
+Update (v0.1.190): this is now wrong for an engine that replays natively.
+For it the window sizes the budget: `max(24,000, window × 2)` bytes, with
+the window from the last context reading, the catalog or the model name
+(`server/host/resume-check.ts:41-43`). A `rebuildBytes` setting still
+wins (`:44`). The doc comment is now at `server/contracts.ts:553`.
 
 ### 3.8 Compaction
 
@@ -685,7 +823,11 @@ The edit, the switch and their error paths on the client are in section 5.
       429 (`:190-191`).
    2. An exit by a signal is terminal, `interrupted` (`:192-194`).
    3. Terminal words come first: auth, usage limit, quota, unknown model,
-      400, 404, "cancelled by user" (`:60-76`).
+      400, 404, "cancelled by user" (`:60-76`). Update (v0.1.190): the
+      terminal patterns now read a masked text. When the text names its
+      status (`HTTP NNN`, `(status NNN`, `API Error: NNN`), each other bare
+      400-404 or 422 becomes "?" (`server/drivers/retry.ts:110-117`,
+      `:209`).
    4. Then the HTTP status. 429 is a rate limit, 5xx goes on to step 5
       (`:146-184`).
    5. Then transient words: 429, "overloaded", any `5\d\d`, `ECONNRESET`,
@@ -1214,7 +1356,10 @@ reference that we do not copy.
     asked.** The reference has the field and the doc comment, but uses a
     fixed 24,000 bytes (`server/contracts.ts:532-533`,
     `server/host/resume-check.ts:29`). Reason: a known gap of the reference.
-    This is for the step that adds a rebuild, not step 8.
+    This is for the step that adds a rebuild, not step 8. Update
+    (v0.1.190): this item is now "follow". The reference builds it for
+    engines that replay natively (`server/host/resume-check.ts:41-44`).
+    Extend it to the rebuilt text of the other engines.
 14. **One rule for "the engine still holds this message".** `sessionHolds`
     and `selectReplay` count in different ways
     (`server/routine-recovery.ts:187-195`, `server/context-rebuild.ts:180-238`).
@@ -1295,3 +1440,11 @@ These are good, and step 8 can copy them:
   `GET /api/threads/:id/events` that `threadShown` hides on the activity
   route (`server/routes/status.ts:119-134`, `:246`).
 - `src/components/GroupView.tsx`: whether a room has an edit or a switcher.
+
+**Not verified in the update to v0.1.190:**
+
+- That `nextTurnResumes` makes the same choice with the 24,000-byte bounds
+  as `beginTurn` with the window-sized bounds
+  (`server/host/resume-check.ts:61`). Inferred from the code.
+- `server/index.ts` was read only at line 7689 for this update.
+- The commits from `ad27f0716` to `fa1a92378` (the catch-up batch).

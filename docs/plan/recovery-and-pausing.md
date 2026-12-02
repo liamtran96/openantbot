@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/recovery-and-pausing.md`](../research/features/recovery-and-pausing.md)
 (batch 8, reference commit `83d18e3af`; updated on 2026-11-28 to commit
-`e1cc6a290`, after the tag v0.1.186). The steps, the pull requests and the
+`e1cc6a290`, after the tag v0.1.186, and on 2026-12-01 to commit
+`54a74441f`, the tag v0.1.190). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -94,6 +95,12 @@ the reference project.
     `server/routes/bot-patch.ts:254-275`;
     `server/cloud-send-kinds.ts:250-253`;
     `src/components/bot-panel/BackupAis.tsx:26`; `server/config.ts:259-263`.
+  - New facts (v0.1.190): for a model or credits limit, the reference now
+    weighs the backups that the person chose first, in the person's order.
+    Then it adds the default model of the same AI, only when the person
+    chose any backup (`server/host/limit-takeover.ts:220-223`, commit
+    `8db3a211b`). The reader `chosen_backups` must say if that default
+    model is part of its result. P1004 asks the author.
 - **P456 (plan, new step, `bot-core`, tables in the store of step 8, with
   P249). The holds in the store.**
   - Use tables for these:
@@ -220,6 +227,13 @@ the reference project.
     times.
   - Source: `server/resume-recovery.ts:1-42`;
     `server/turn-outcome.ts:144-151`; `server/index.ts:8373-8374`.
+  - New facts (v0.1.190): `nothingRan` still decides the resend between
+    bots (`server/host/peer-limit-resend.ts:147`). A turn for which it is
+    false now gives the asking bot a note in place of silence (`:125-131`,
+    commit `e496e74cf`). See P998. A Codex resume that another app's writer
+    lock refuses rebuilds one time, and only when `mayReplay` is true
+    (`server/drivers/codex.ts:1283`, commit `9a8edf9b2`). See P1026.
+    `classifyResumeFailure` did not change.
 - **P462 (plan, new step, `bot-core`). The sign-in resume keeps a failed
   resend.**
   - A wait for a sign-in is a row in the store.
@@ -330,6 +344,12 @@ the reference project.
     `:293`. The proposal list of the batch gave `DESIGN.md:51-52` and `:285-299`. Line 51 is
     about the thread pill, and lines 285-299 are the full table of
     components. The rules are at the corrected lines.
+  - New facts (v0.1.190): the usage beside the model can be one ring in
+    place of bars, as a setting. A click on the ring opens the spending
+    page (`src/components/EngineUsage.tsx:233-234`, `:254-256`;
+    `server/app-settings/registry.ts:171`). A failed turn whose stream
+    dropped shows a line beside Retry that says to send only the work that
+    remains (`src/components/FailedTurnFix.tsx:26-29`). See P1005.
 - **P469 (plan, "Gaps that have no step").** Add this line: "Recovery and
   pausing has no step yet. The engine part goes to steps 3 and 9 (P453,
   P454, P466, P467, P470). The pause gate goes to steps 13 and 15 (P458). A
@@ -394,6 +414,9 @@ The main session gives these proposals their P-numbers.
     - a. Follow the reference: keep it, and refuse only new entries.
     - b. Keep it with a typed state "cannot take over" that the window
       shows, so a skip is never silent.
+  - New facts (v0.1.190): the order of the list now holds at a model or
+    credits limit. The default model of the same AI comes after the
+    person's entries (`server/host/limit-takeover.ts:220-223`). See P1004.
 - **P790 (plan, new step, `bot-core`, with P456 and P470). A hold has a
   scope that the clock knows.** A hold is `Hold { scope, until }`, and the
   scope is the account, a set of models, one model, credits or a sign-out.
@@ -418,6 +441,12 @@ The main session gives these proposals their P-numbers.
   the kind from structured fields where the engine gives them, and from
   words only behind a capability flag. That part is a judgment call: no
   release problem names it.
+  - New facts (v0.1.190): commit `09800c87c` agrees with this proposal.
+    "HTTP 429: retry after 400 seconds" is now `rate_limited`, and "HTTP
+    429: weekly limit reached; retry after 400 seconds" stays `quota`
+    (`server/drivers/retry.ts:110-117`; tests
+    `server/drivers/retry.test.ts:6-28`). The reference still decides by
+    words and numbers in the text.
 - **P792 (plan, new step, `bot-core`, with P459). A Chief's retry resumes
   the Chief, and a queued retry is checked again when it starts.**
   - Follows the reference: a retry of the Chief's own failed request is a
@@ -563,3 +592,100 @@ The main session gives these proposals their P-numbers. The lines are at
   - P965 of [`engines-and-accounts.md`](engines-and-accounts.md) gives the
     same gate by driver name as new facts for P507. That plan file points
     here for the failover itself.
+  - New facts (v0.1.190): the gate by driver name did not change. It is
+    now at `server/index.ts:8637`.
+
+## New proposals from the update to `54a74441f` (v0.1.190)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `54a74441f`.
+
+- **P998 (plan, new step "Recovery and pausing" of P469, `bot-core`, with
+  P461). The outcome of a hand-off carries a typed limit stop.**
+  - Follows the reference: a hand-off that hit a usage limit after part of
+    the work is not sent again, and the asking bot hears it
+    (`server/host/peer-limit-resend.ts:147`, `:125-131`, commit
+    `e496e74cf`).
+  - Ours: the outcome of a hand-off has the field
+    `limit: Option<LimitStop>`, with
+    `LimitStop { scope, ran: PartlyRan, next: NextCarrier }`.
+    `NextCarrier` is `Backup(selection)` or `WaitsForReset(Option<time>)`.
+    The runtime gets `next` from the same function that the take-over uses
+    to choose the next backup, with all its checks. The field also lists the
+    steps that ran, from the stored rows of the turn. The text that opens
+    the next turn of the asking bot comes from this stored field, never from
+    model output (`AGENTS.md`).
+  - **Problem in the reference:** the note names a backup from
+    `nextBackup()` (`server/host/peer-limit-resend.ts:127-129`). The real
+    switch runs three more checks: `checkedTaskModelSwitch`, the pinned
+    working folder and `policyModelRefusal` (`:203-207`). So the note can
+    say "Its backup AI X takes its next work" when the next switch refuses
+    X. Inferred, not tested. The note is plain text at the end of the
+    outcome text (`:84-86`), and it does not say which steps ran. So the
+    asking bot can do a step again, or leave a step undone. The release
+    problem: "The same work done or delivered two times, or lost"
+    (v0.1.83, v0.1.178).
+- **P1000 (plan, step 9, `bot-engine`). A steer that comes before the engine
+  accepted the prompt is held.**
+  - Ours: the adapter holds a steer that comes before the engine accepted
+    the prompt of the turn. After the accept, it sends the held steers in
+    their order. `steer()` returns a typed outcome: `Held`, `Steered` or
+    `Refused { reason }`.
+  - Follows the reference in one part: no steer goes to the engine before
+    the accept (`server/drivers/pi.ts:442`, `:538`, `:872`, commit
+    `54588180f`).
+  - **Problem in the reference:** Pi refuses each steer until its prompt is
+    accepted (`server/drivers/pi.ts:538`). Pi accepts after its preflight,
+    it refuses a prompt while a compaction runs (`:871`), and the driver
+    waits up to 120 s for the answer (`:872`). The commit message says that
+    each steer in that time goes to the next turn. So the correction of the
+    person misses the turn that it was for. Before `54588180f` the same race
+    lost the whole turn. The release problem: "The same work done or
+    delivered two times, or lost" (v0.1.190, and v0.1.182 "a steered
+    message is no longer sent twice").
+- **P1004 (decision, new step "Recovery and pausing" of P469, with P455 and
+  P789). The default model of the same AI is not added after the person's
+  list.**
+  - Ours: `chosen_backups` returns only the entries of the person. The
+    window offers the default model of the same AI as one entry that the
+    person adds with one click.
+  - **Problem in the reference:** the person chose a list of backups. At a
+    model or credits limit, the code adds the default model of the same AI
+    after that list (`server/host/limit-takeover.ts:223`, doc comment
+    `:196-201`). The person did not choose that model. Before `8db3a211b`
+    it even came first (issue #7855, from the commit message). Whether the
+    window shows this model to the person: not checked. Judgment call: no
+    row of section 5 of `changelog.md` names it. It goes against the
+    section 6 row "A bot at a usage limit". Since v0.1.166 only "a backup
+    you chose" takes over. Since v0.1.175 a bot with no backup "stops at the
+    limit".
+  - Options:
+    - a. Follow the reference: add the default model after the list, only
+      when the person chose any backup.
+    - b. Never add it. The window offers it as one entry of the list.
+- **P1005 (plan, step 9, `bot-engine::acp`, with P129). A stream that ends
+  with no turn end is a typed driver error.**
+  - Ours: the ACP core maps a stream that ends with no turn end to
+    `DriverError::StreamEnded { may_have_run }`. `may_have_run` comes from
+    the turn state: a tool started or text streamed. The window shows the
+    line "check what ran, then send only what remains" from this type,
+    beside Retry.
+  - **Problem in the reference:** the window finds a dropped stream by a
+    regular expression on the English error text of the Cursor CLI
+    (`src/components/FailedTurnFix.tsx:27`; the text is in
+    `server/drivers/acp/cursor.test.ts:728`). A CLI that changes the words
+    loses the line, and nothing reports it. The line does not know if
+    anything ran (`FailedTurnFix.tsx:27-28` reads only the text). The
+    release problems: "Sign-in to an engine, and engine CLIs that change"
+    (v0.1.101, v0.1.178) and "The same work done or delivered two times, or
+    lost" (v0.1.108, v0.1.182).
+- **P1026 (plan, step 9, `bot-engine`, the Codex adapter, with P461). A
+  Codex resume refused by a writer lock rebuilds once.**
+  - Follows the reference: another Codex app or process can hold the
+    writer lock of the thread. Then the adapter rebuilds the conversation
+    one time from the stored chat, with its own notice
+    (`server/drivers/codex-errors.ts:162-169`;
+    `server/drivers/codex.ts:1281-1287`, `:1327`;
+    `server/resume-recovery.ts:48-61`, commit `9a8edf9b2`). The rebuild runs
+    only when `may_replay` of P461 is true (`codex.ts:1283`). It does not
+    change P461.

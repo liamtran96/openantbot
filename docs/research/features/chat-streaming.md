@@ -18,6 +18,12 @@ their line numbers are at `3aec210`. The section "Changes up to
 project unless a line says "ours". The `enterprise/` directory was not
 opened.
 
+Updated on 2026-12-01 to commit `54a74441f` (2026-12-01, the tag
+v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
+changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
+`54a74441f`. The commits from `e1cc6a290` to `238f2c67e` (v0.1.187) are
+still not read for this file. They belong to the catch-up batch.
+
 This file adds to three earlier files and does not repeat them:
 
 - [`driver-contract.md`](driver-contract.md) section 4 has a short
@@ -170,6 +176,271 @@ in this range.
   call written as text (section 3.7) does not change. See
   [`acp-core.md`](acp-core.md), "Changes up to `fa1a92378`".
 
+## Changes up to `54a74441f` (v0.1.190)
+
+Three readers read the commits from `fa1a92378` to `54a74441f`
+(2026-12-01, the tag v0.1.190) for the files of this feature. The main
+session checked the key lines against the code. The table has 16 changes
+from 10 commits. No tag v0.1.188 or v0.1.189 is in the range, so each
+commit is first in v0.1.190 (`git tag --contains`). Each line number in
+this section is at `54a74441f`. A "new fact" is a fact that this file did
+not have before, also when the code is older than the range. The commits
+from `e1cc6a290` to `238f2c67e` (v0.1.187) are still not read for this
+file. Other update groups own the commits of the custom request headers
+(`62f14341f`, `80d569e28`), the ModelGo list (`98c3dce01`), the live
+events (`087b3a950`, `0b5948099`), the compaction thread id (`ce17166c5`),
+the thread titles (`0897f8978`) and the runtime store (`b9bc3f6b4`). This
+section describes them only as far as they change this feature. New short
+names: `replay.ts` is `server/drivers/openai-chat-replay.ts` (new, 113
+lines), `headers.ts` is `server/drivers/openai-compat-headers.ts`, `size.ts`
+is `server/drivers/chat-size-limit.ts`. The line `openai-chat.ts` "has no
+net change" of the section above is true only up to `fa1a92378`. In this
+range `05f3a389a`, `76bc99a4c`, `a4d0bd238` and the header commits change
+it (957 lines now).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A conversation's requests only grow at the end. Each earlier user message goes again as it was first sent, with its context note and its automatic recall. For the same model, each earlier turn that ended well goes again as sent: its tool calls, tool results, nudges and final reply. Section 5: none for the cache itself (prompt-cache reuse is a new theme). It reverses an older design: "A feature added, then removed or reversed" (recall left out of the replay, under a 24 KB bound since `6f377a6e1`, v0.1.107). It adds to "State lost at a restart or a crash": the kept turns are in memory only | `05f3a389a` | v0.1.190 | `replay.ts:38-113`, `chat.ts:435-452`, `:546-547`, `:849-850`. Tests `server/openai-prefix.e2e.test.ts:29-95`, `server/drivers/openai-chat-prefix.test.ts:135-244`, `server/drivers/openai-compat.test.ts:1060` | 1, 3.1, 4 |
+| The replay records, the repeat counter and the session grants are keyed by thread and bot, not by thread. Section 5: "Busy" and races between bots (the fix pattern of v0.1.76, "scope broker socket by bot id, not threadId alone"), and "A secret or an access right in the wrong place" (one bot's tool results could reach another bot's request) | `76bc99a4c` | v0.1.190 | `chat.ts:435-436`, `:440`, `:487`, `:576`. Test `openai-chat-prefix.test.ts:167-205` | 3.1, 4 |
+| A reply cut at the output limit and continued is replayed on the next turn as sent: the cut piece, the `CUT_REPLY_NOTE` user message, then the rest. The app stores it as one reply. Section 5: none | `76bc99a4c` | v0.1.190 | `chat.ts:531`, `replay.ts:65-67`. Test `openai-chat-prefix.test.ts:167-205` | 3.7 |
+| The native log line `out` gets `repeats: { messages, of, tools }`: how much of the previous request this one starts with. `<PRODUCT>_LOG_CHAT_REQUESTS=1` also logs the full messages and tools. Section 5: none | `05f3a389a` | v0.1.190 | `chat.ts:576-577`, `replay.ts:103-111` | 4 |
+| `thread.token-usage.updated` can carry, as `contextWindow`, the window that a local server refused a request with (llama.cpp `n_ctx`). The driver keeps it for each model until a larger request goes through. Section 5: none | `05f3a389a` | v0.1.190 | `size.ts:30-34`, `:43-53`, `chat.ts:178`, `:633`, `:675-676`. Test `openai-chat-prefix.test.ts:135-165` | 3.7, 4 |
+| A smaller resend drops an earlier assistant tool call together with its tool results. A tool result is never dropped alone. Before, a resend could send a result without its call, which OpenAI and Groq refuse (comment at `size.ts:128`), so the turn failed. Section 5: none | `05f3a389a` | v0.1.190 | `size.ts:128-132`, `:139-140`. Test `server/drivers/chat-size-limit.test.ts:103` | 3.8 |
+| A server on this computer or network gets `chat_template_kwargs: { preserve_thinking: true }`, so the Qwen3.6 template keeps earlier thinking. Section 5: none | `05f3a389a` | v0.1.190 | `compat.ts:49-52`, `:458`. Test `openai-chat-prefix.test.ts:215` | 3.2 |
+| The classifier masks a bare 400-404 or 422 in the text when the text also names its status in an explicit form. "HTTP 429: retry after 400 seconds" is now `rate_limited` and is retried. Section 5: none (the problem of 8.2, partly fixed) | `09800c87c` | v0.1.190 | `retry.ts:110-117`, `:202`, `:209`, `:219`. Tests `server/drivers/retry.test.ts:6-28`, `server/drivers/openai-chat.test.ts:1180-1193` | 3.8, 8.2 |
+| Background text (`generateText`) uses the bot's own model (`fallback.model`) before the catalog default. Before, memory upkeep and skill review wrote with the catalog's first model (commit message). Section 5: "Usage and cost numbers corrected" (the text was written and billed on a model that the person did not pick) | `a4d0bd238` | v0.1.190 | `chat.ts:933-934`, `server/contracts.ts:629-631`. Test `openai-chat.test.ts:114` | 3.9 |
+| A chat request carries the custom request headers of the connection, before `authorization` and `content-type`, so the two fixed headers always win. With any custom header the request refuses redirects. Section 5: "A secret or an access right in the wrong place" | `62f14341f` | v0.1.190 | `chat.ts:245-249` | 3.2 |
+| The secret list of a turn has the secret custom header values: static values and resolved values of 8 or more characters. A static secret value under 8 characters is refused at save. Section 5: "A secret or an access right in the wrong place" | `62f14341f`, `80d569e28` | v0.1.190 | `chat.ts:467-469`, `:479`, `headers.ts:171-175`, `:275-294` | 3.1 |
+| A required custom header whose runtime variable is empty throws `CustomHeaderError` before any request. The retry gate never retries it: the gate has eight conditions now. Section 5: none (the error is a setup error, never transient) | `62f14341f` | v0.1.190 | `headers.ts:259-264`, `chat.ts:660` | 3.8, 8.1 |
+| `generateText` masks its reply and its error with the header secrets. Its header context has only `threadId` (when the caller passes it) and `providerInstanceId`. Section 5: "A secret or an access right in the wrong place" | `62f14341f`, `ce17166c5` | v0.1.190 | `chat.ts:937-948`, `headers.ts:296-314`, `server/compaction-summary.ts:44`, `:75` | 3.9 |
+| The model list, the LM Studio list, the context probe, the liveness probe and the list check after a change of address send only `authorization`, no custom header. Section 5: none (judgment call) | `62f14341f` | v0.1.190 | `compat.ts:315-316`, `:342-343`, `:382`, `chat.ts:196`, `server/openai-compat-endpoints.ts:102-103` | 3.6 |
+| ModelGo asks for its model list again on each status read while no model is listed. Section 5: none | `98c3dce01` | v0.1.190 | `server/drivers/modelgo.ts:100-117` | 3.9 |
+| A web browser that opens the server directly gets live events over an authenticated WebSocket. The desktop app and the relay keep `EventSource`. Section 5: none | `087b3a950`, `0b5948099` | v0.1.190 | `src/lib/live-events.ts:2`, `:190`, `:239-253` | 5 |
+
+`0b5948099` removed an SSE fallback that `087b3a950` added in the same
+range. The fallback is not recorded.
+
+**The replay: a conversation's requests only grow at the end
+(`05f3a389a`, `76bc99a4c`).** The aim: each request of a conversation is
+the previous request plus new messages at the end. A prompt cache (OpenAI,
+OpenRouter, DeepSeek cached input, llama.cpp KV reuse) then reuses all of
+the earlier request. A hybrid local model (Qwen3.6, Granite 4) reuses
+nothing once a byte before the end changes
+(`docs/verification/openai-tools.md:199-239`).
+
+At `fa1a92378` the driver replayed only the user message as sent, with
+its context note, under a budget of 24,000 extra bytes
+(`MAX_REPLAY_EXTRA_BYTES`). It left the automatic recall out. It replayed
+each assistant reply as stored text, so the tool calls and results of
+earlier turns were lost. The harness slid a 24,000-byte window over the
+history each turn. Each of these changed the start of the prompt. The
+test "leaves automatic recall out of the replay and keeps the added bytes
+bounded" became "replays each turn's automatic recall and changing
+context as sent, so every request starts with the last"
+(`openai-compat.test.ts:1060`).
+
+The flow of one turn on an OpenAI-style chat engine:
+
+1. The host builds the transcript. For an engine that replays natively,
+   `replayInputs` sizes the text budget by the model window:
+   `max(24,000, window × 2)` bytes, no message limit, and stable cut points
+   (`server/host/resume-check.ts:11-12`, `:41-44`). A `rebuildBytes`
+   setting of the person still wins (`:44`). The details are in
+   [`harness-upgrades.md`](harness-upgrades.md), "Changes up to
+   `54a74441f`".
+2. The driver resolves the model and calls `messagesFor(turn, model)`
+   (`chat.ts:437-452`, call at `:546`).
+3. `conversations.replay(conversationKey(turn), transcript, model)`
+   (`chat.ts:440`, `replay.ts:78-92`). The key is
+   `JSON.stringify([threadId, botId ?? null])` (`chat.ts:436`). The
+   comment: "Thread ids may coincide across bots, so what one bot sent is
+   never replayed to another" (`:435`).
+4. `replayDelivered` walks the transcript from the end (`replay.ts:38-57`).
+   It matches each user message to a kept record by its text, or by a
+   record whose text ends with a blank line and the message
+   (`replay.ts:51`). The record must also have the SHA-256 fingerprint of
+   the message before it (`after`, `replay.ts:48`, `:52`).
+5. A matched user message goes as its stored `sent` text: the context note
+   and the recall exactly as sent the first time (`replay.ts:62`).
+6. The record can hold a kept turn. The driver replays the turn's sent
+   messages in place of the stored replies when three things are true
+   (`replay.ts:65-67`, `:83-84`):
+   1. The kept turn has the model of this turn.
+   2. The transcript entries right after the user message are assistant
+      entries.
+   3. Their texts, trimmed, equal the kept `replies` (`replay.ts:29-30`).
+
+   Then the history has every assistant tool call, tool result, nudge and
+   final reply of that turn. A message that the app stored after the
+   replies (for example a summary of the work) follows it.
+7. Another model gets only the stored reply text. It never gets the first
+   model's reasoning or tool messages (`replay.ts:12-14`, test
+   `openai-chat-prefix.test.ts:218-230`).
+8. `record(...)` keeps the new user message (`replay.ts:86-90`,
+   `chat.ts:449`):
+   - `text`: the text without the recall (`chat.ts:448`).
+   - `sent`: the text with the note and the recall.
+   - `volatile`: the context note, when one went.
+   - `after`: the fingerprint of the last transcript entry.
+
+   The records that did not match are dropped (`replay.ts:88`). At most
+   256 conversations are kept (`replay.ts:18`, `:23-27`).
+9. The request is `[system?, ...history, user]` (`chat.ts:451`). `request`
+   points at the last message (`chat.ts:547`).
+10. The tools mount. A local model waits for every MCP server before the
+    first request. A hosted model waits for the servers that this bot
+    listed last turn (`chat.ts:554-557`). The tool loop is in
+    [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md), "Changes up
+    to `54a74441f`".
+11. Each round logs `repeats` to the native log (`chat.ts:576`,
+    `replay.ts:103-111`).
+12. Each spoken reply goes into `replies` through `ContinuedReply`, so a
+    reply cut and continued is one entry (`chat.ts:531`). The final reply
+    now also goes into `messages` (`chat.ts:729`), so a kept turn ends
+    with it.
+13. In `finally`, the driver keeps the servers that the bot listed
+    (`chat.ts:839`). If the turn ended `ok`, `keepTurn` stores
+    `messages.slice(asked + 1)` with the model and the replies
+    (`chat.ts:849-850`, `replay.ts:93-102`). The assistant messages carry
+    their reasoning text in `reasoning_content` (or `reasoning`), so the
+    same model gets its earlier reasoning back (`chat.ts:166-168`).
+
+Limits and error paths:
+
+- A failed or stopped turn is not kept (`chat.ts:850`). The next turn
+  replays its stored text, so the start of the request changes one time.
+- An image in a kept turn becomes the text "[A screenshot from an earlier
+  turn, not kept.]" (`replay.ts:21`, `:32-34`).
+- Kept turns over 64 MiB in total are dropped, the conversations used
+  longest ago first (`replay.ts:20`, `:96-101`).
+- The data is in memory only: the maps `delivered` and `lastSent`
+  (`replay.ts:75-76`), `listedServers` and `refusedWindows`
+  (`chat.ts:176-178`). An app restart loses all kept turns. The
+  verification document names "an app restart" as one cause of a changed
+  start (`docs/verification/openai-tools.md:199-239`).
+- A steer text during a turn goes into the kept messages as a user
+  message. The stored transcript then has a user entry after the replies,
+  so the check of step 6 probably fails, and the turn replays as text.
+  Inferred, not tested.
+- No test checks two bots with one thread id. The test of `76bc99a4c`
+  covers the continued reply only.
+- `generateText` uses its own request and does not touch the replay maps
+  (`chat.ts:933-940`). So a title job with the real thread id does not
+  change the kept turns.
+
+**The window from a refusal (`05f3a389a`).** `refusedWindow(body)` reads
+llama.cpp's `n_ctx` from a refusal body (`size.ts:30-34`).
+`RequestTooLargeError` carries it as `window` (`size.ts:43-53`). The
+driver keeps it for each model (`chat.ts:178`, `:633`) and sends it as
+`contextWindow` in `thread.token-usage.updated` (`chat.ts:676`). It
+forgets it when a request larger than the window goes through
+(`chat.ts:675`). The compaction of the server then times its folds by this
+window (test `openai-chat-prefix.test.ts:135-165`).
+
+**The smaller resend (`05f3a389a`).** `smallerResend` is now
+`size.ts:108-157`. Its steps, in order: remove images, shorten long tool
+output of this turn, drop earlier messages, then remove older tool output
+of this turn. An earlier message that is an assistant tool call goes
+together with each tool result after it (`dropWithResults`,
+`size.ts:128-132`, `:139-140`). The step "drop earlier messages" never
+picks a tool result by itself (`size.ts:139`). The newest round stays
+whole (comment at `size.ts:106-107`). `resendsAllowed` is now `size.ts:57`.
+
+**The retry classifier (`09800c87c`).** `terminalPatternText(text)`
+(`retry.ts:110-117`) finds the explicit status forms `(status NNN`,
+`HTTP NNN` and `API Error: NNN`. When one exists, it replaces each other
+bare 400, 401, 402, 403, 404 or 422 with "?". `classifyError` tests the
+terminal patterns against this masked text (`retry.ts:202`, `:209`,
+`:219`). The transient patterns and `httpStatusVerdict` still read the
+original text. Examples:
+
+- "HTTP 429: retry after 400 seconds" gives `rate_limited`, not
+  `invalid_request`.
+- "HTTP 503: request 401 could not be completed" gives `server_error`, not
+  `auth`.
+- A text with no status form keeps the old reading. "unexpected status
+  401" stays `auth`. "400 invalid request body" stays `invalid_request`.
+- Words still decide. "HTTP 503: invalid API key" stays `auth`. "weekly
+  limit reached" stays `quota`. A second explicit status, such as
+  "upstream returned HTTP 401", still counts.
+
+A 429 and a 503 with a terminal-looking number in the body are retried one
+time, and the turn then answers (`openai-chat.test.ts:1180-1193`).
+
+**Custom request headers on the chat request (`62f14341f`, `80d569e28`).**
+The data, the window and the save rules are in
+[`engines-and-accounts.md`](engines-and-accounts.md). For this feature:
+
+1. `completeOn` resolves the headers of the connection with the header
+   context of the turn: `{ threadId, botId, turnId, providerInstanceId }`
+   (`chat.ts:245`, `:468`).
+2. A required header whose variable is empty throws `CustomHeaderError`
+   before any request (`headers.ts:259-264`). An optional header with an
+   empty variable is left out (`headers.ts:265`). A resolved value with an
+   unsafe character throws (`headers.ts:267-269`).
+3. The headers go first, then `authorization` and `content-type`, so the
+   two fixed headers always win (`chat.ts:249`).
+4. With any custom header, the request has `redirect: "error"`. Before,
+   only a request with an image did (`chat.ts:248`).
+5. The 16 protected names (`authorization`, `content-type`, `host`,
+   `cookie` and others) are refused at save (`headers.ts:68-85`).
+6. The secret values go on the secret list of the turn (`chat.ts:469`).
+   `safeText` masks them, then runs the pattern redaction (`chat.ts:479`).
+   The mask is `[redacted]`.
+7. The retry gate stops at once on a `CustomHeaderError` (`chat.ts:660`).
+8. A helper call (`generateText`) has only `threadId`, when the caller
+   passes it, and `providerInstanceId` (`chat.ts:937`). A required header
+   with `{botId}` or `{turnId}` makes each helper call on that engine
+   throw before it sends: titles, compaction, summaries. The test asserts
+   the throw for a missing `{threadId}`
+   (`openai-compat.test.ts:1493-1496`). Compaction now passes the thread id
+   (`server/compaction-summary.ts:44`, `:75`,
+   `server/host/conversation-compaction.ts:66`, `:129`).
+
+Only the chat request sends the custom headers. The model list
+(`compat.ts:315-316`, `:342-343`), the context probe (`compat.ts:382`),
+the liveness probe (`chat.ts:196`) and the list check after a change of
+address (`server/openai-compat-endpoints.ts:102-103`) send only
+`authorization`. A gateway that needs a header on each route then gives no
+model list. `stripSensitiveCustomHeaders` has one caller
+(`server/openai-compat-endpoints.ts:93`). So a change of the workspace
+address keeps the secret headers of the built-in instance, and they go to
+the new host. Inferred from code, not tested.
+
+**Background text keeps the bot's model (`a4d0bd238`).** `generateText`
+picks `named ?? options.generateModel?.() ?? fallback?.model ??
+options.models().default` (`chat.ts:934`). `SmallModelFallback.model` is
+"The bot's own model on this instance" (`server/contracts.ts:629-631`).
+Before, the commit message says, memory upkeep and skill review on ModelGo
+wrote with the catalog's first model, not with the bot's
+`deepseek-v4.1-flash`. Which callers pass `fallback.model` was not traced.
+
+Cited lines that move by `54a74441f`. The code of each row is the same at
+the new line, unless the row says "(inferred from the shift)":
+
+| Cite in this file | Line at `54a74441f` |
+|---|---|
+| `chat.ts:713-715` (table of v0.1.186, sections 1, 3.8) | `:658-660` |
+| `chat.ts:745-750`, `:747-750` (sections 1, 3.7) | `:692-697` |
+| `chat.ts:736-753` (P772) | `:683-700` |
+| `chat.ts:717` (the reason `stream_truncated`) | `:662` |
+| `chat.ts:701` (the copy for a refused tool call) | `:646` |
+| `chat.ts:590` (`new ContinuedReply`) | `:531` |
+| `chat.ts:961-966` (`interruptTurn`, section 3.11) | `:908-913` |
+| `chat.ts:517-518` (refusals of `sendTurn`, section 3.1) | `:455-456` |
+| `retry.ts:191-217`, `:188-214` (`classifyError`) | `:200-227` |
+| `retry.ts:225-229` (`computeBackoff`) | `:238-242` |
+| `retry.ts:205-209`, `:208-212` (terminal words first, 8.2) | `:218-220` |
+| `size.ts:101-144` (`smallerResend`, section 3.8) | `:108-157` |
+| `size.ts:50` (`resendsAllowed`) | `:57` |
+| `compat.ts:440` (`retryScale`) | `:469` |
+| `server/contracts.ts:161-162` (`transcript`, section 3.1) | `:171` |
+| `server/drivers/acp/turn-state.ts:139-148`, `:158-166` (section "Changes up to `fa1a92378`") | `:148-157`, `:167-175` |
+| `src/lib/live-events.ts:134-144` (`tapLiveFrame`, section 5) | `:158-168` |
+| `src/components/ChatMarkdown.tsx:870-885` (section 5, item 9) | `:886-901` |
+| `src/components/TurnPresence.tsx:74-82` (section 5) | `:69-73`. It now uses `useSharedClock` (`2f8dffd9b`) |
+| `docs/verification/openai-tools.md:195-197` (section 4) | the same. The document adds "A conversation's requests only grow at the end" at `:199-239` |
+
 ## 2. Files read completely
 
 Seven subagents read these files, each line. The main session then
@@ -190,19 +461,21 @@ time:
 - the tests `openai-chat-stream-retry.test.ts:58-70` and
   `openai-compat.test.ts:1178-1230`
 
-**The streaming core** (in `server/drivers/`): `openai-chat.ts` (999),
-`openai-chat-fetch.ts` (24), `openai-chat-protocol.ts` (188),
+**The streaming core** (in `server/drivers/`): `openai-chat.ts` (999, 957
+at `54a74441f`), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
+(188, 230 at `54a74441f`),
 `openai-chat-refusals.ts` (119), `chat-text-tool-calls.ts` (164),
 `chat-announcement.ts` (42), `runtime-notice-error.ts` (15).
 
-**Retry and errors:** `server/drivers/retry.ts` (258),
+**Retry and errors:** `server/drivers/retry.ts` (258, 271 at `54a74441f`),
 `server/drivers/engine-errors.ts` (234), `server/drivers/chat-size-limit.ts`
-(148), `server/drivers/session-idle.ts` (239), `server/chat-notices.ts`
+(148, 161 at `54a74441f`), `server/drivers/session-idle.ts` (239), `server/chat-notices.ts`
 (209), `server/key-rejections.ts` (47), `server/turn-continuation.ts` (88),
 `server/turn-outcome.ts` (157), `shared/provider-safety.ts` (7),
 `shared/request-too-large.ts` (13).
 
-**The services** (in `server/drivers/`): `openai-compat.ts` (456),
+**The services** (in `server/drivers/`): `openai-compat.ts` (456, 486 at
+`54a74441f`),
 `openai-responses.ts` (282), `ollama.ts` (187), `ollama-context.ts` (142),
 `groq.ts` (103), `cerebras.ts` (106), `mistral.ts` (120), `minimax.ts`
 (168), `modelgo.ts` (123), `meta.ts` (121), `greenference.ts` (124),
@@ -266,7 +539,12 @@ Also `shared/client-cancel.ts` (79), `shared/failed-turn.ts` (1),
    input has the thread, the text, the model, and the earlier messages as
    `transcript` (`server/contracts.ts:161-162`). Chat drivers get the
    conversation this way because they keep no session
-   (`server/runtime/capabilities.ts:15`, `:40-48`).
+   (`server/runtime/capabilities.ts:15`, `:40-48`). Update (v0.1.190):
+   the OpenAI-style driver no longer sends the transcript as text only. It
+   replays each earlier user message as first sent, and for the same model
+   each kept turn as sent, with its tool calls and results
+   (`server/drivers/openai-chat-replay.ts:78-92`,
+   `server/contracts.ts:171`). See "Changes up to `54a74441f`".
 2. `sendTurn` refuses at once, with no event, when there is no key or when
    a turn already runs on the thread: `"a turn is already running on this
    thread"` (`chat.ts:517-518`). The host then saves a failure row itself
@@ -275,7 +553,10 @@ Also `shared/client-cancel.ts` (79), `shared/failed-turn.ts` (1),
    makes the list of secrets to hide (`chat.ts:519-536`). The list has the
    API key. It also has each environment value of an integration whose name
    has `key`, `token`, `password`, `secret` or `authorization`. A value
-   goes on the list only if it has 8 or more characters.
+   goes on the list only if it has 8 or more characters. Update
+   (v0.1.190): the list also has the secret custom header values of the
+   connection, static and resolved, of 8 or more characters
+   (`chat.ts:467-480`, `server/drivers/openai-compat-headers.ts:275-294`).
 4. It returns `{ turnId }` at once. The turn runs on in the background
    (`chat.ts:930`).
 5. It emits `turn.started` (`chat.ts:581`) and `session.started { sessionId:
@@ -305,7 +586,10 @@ Also `shared/client-cancel.ts` (79), `shared/failed-turn.ts` (1),
 4. It sends `POST <address>/chat/completions` with the headers
    `authorization: Bearer <key>` and `content-type: application/json`
    (`chat.ts:289-296`). When a message has an image, the request refuses
-   redirects (`redirect: "error"`).
+   redirects (`redirect: "error"`). Update (v0.1.190): the headers are the
+   custom request headers of the connection first, then `authorization`
+   and `content-type`. The request also refuses redirects when it sends
+   any custom header (`chat.ts:245-252`).
 5. When the timeout is longer than 300 s, it uses its own HTTP agent with
    no header or body limit (`fetchPastLimit`). The reason: Node's `fetch`
    (undici 7.29 in Electron 43, 8.9 in Node 26) fails a request after 300 s
@@ -550,7 +834,11 @@ cases are tried in this order:
    <count of resends>, delayMs: 0, reason: "request_too_large" }` and sends
    again. At
    most 1 resend, or 2 when the service gave its window size
-   (`chat-size-limit.ts:50`).
+   (`chat-size-limit.ts:50`). Update (v0.1.190): an earlier message that
+   is an assistant tool call is dropped together with its tool results,
+   and a tool result is never dropped alone (`chat-size-limit.ts:128-132`,
+   `:139-140`). The driver also keeps the window of a llama.cpp refusal
+   for the model (`chat.ts:633`).
 4. **Tool call refused** (Groq `tool_use_failed`, oMLX `invalid_tool_call`
    or `incomplete_tool_call`): if no answer text streamed, `turn.retrying {
    reason: "tool_use_failed", delayMs: 0 }` and send again with no wait.
@@ -566,6 +854,8 @@ cases are tried in this order:
    - Any delta streamed in this attempt, reasoning too.
    - A tool call ran in this turn.
    - The error is the liveness notice.
+   - Update (v0.1.190): the error is a `CustomHeaderError` (`chat.ts:660`).
+     This is an eighth condition.
    - The error is not a truncated stream, and it is a protocol error or the
      classifier says it is not transient.
    - The attempt count is 2 or more.
@@ -635,6 +925,13 @@ message as text:
    - `400`, `422`, "malformed" give `invalid_request`.
    - `404` gives `not_found`.
    - "interrupted", "cancelled by user" give `interrupted`.
+
+   Update (v0.1.190): the terminal patterns now read a masked text. When
+   the text names a status as `HTTP NNN`, `(status NNN` or `API Error:
+   NNN`, each other bare 400-404 or 422 becomes "?" (`retry.ts:110-117`,
+   `:209`, `:219`). So a number such as `401` or `400` gives `auth` or
+   `invalid_request` only when it is the named status, or when the text
+   names no status. The words still decide.
 3. Then it reads the HTTP status in the forms `HTTP 409`,
    `(status 409 ...)` or `API Error: 409` (`retry.ts:105`). 429 gives
    `rate_limited`, and 408 gives `timeout`. 409 gives `server_error` only at
@@ -878,6 +1175,11 @@ Update (v0.1.186): `runtime.error` has a new field `blockedAfterReply?`
 reached the model (`events.ts:65-67`). The chat driver does not set
 `unsent`. `turn.retrying` can now have the reason `stream_cut`.
 
+Update (v0.1.190): the chat driver can now set `contextWindow` of
+`thread.token-usage.updated` to the window that a local server refused a
+request with (llama.cpp `n_ctx`), until a larger request goes through
+(`chat.ts:675-676`).
+
 **A chunk of the stream**, as the tests send it
 (`openai-chat-stream-retry.test.ts:24-25`, `openai-chat.test.ts:841-843`):
 
@@ -916,7 +1218,13 @@ interface Usage { input: number; output: number; cachedInput?: number; }
   the instance (`responses.ts:46`).
 - The reasoning text of a round: kept in the messages of the same turn
   only, so the next request can send it back (`chat.ts:216-220`). It is not
-  saved.
+  saved. Update (v0.1.190): after a turn that ended well, its messages,
+  with their reasoning text, stay in memory as a kept turn. The next turns
+  on the same model get them back (`chat.ts:166-168`, `:849-850`,
+  `server/drivers/openai-chat-replay.ts:93-102`). They are still not
+  saved, and a restart loses them.
+- Update (v0.1.190): the native log line `out` has `repeats: { messages,
+  of, tools }` for each round (`chat.ts:576`).
 
 ## 5. The UI
 
@@ -1156,6 +1464,9 @@ answer is empty.
    The gate still has seven conditions, and two of them now have an
    exception for `stream_cut`. The reference now sends a cut request
    again after earlier tool rounds, when that request showed nothing.
+   Update (v0.1.190): the gate has eight conditions now. The new one is a
+   `CustomHeaderError` (`chat.ts:660`). The copy for a refused tool call
+   is at `chat.ts:646`.
 2. **Classify errors by their kind, not by the words of the message.** The
    reference matches regular expressions on the message text. It reads the
    terminal words before the status. So it reads
@@ -1171,7 +1482,10 @@ answer is empty.
    `refusals.ts:37-51`), but `classifyError` still reads only the message
    (`retry.ts:191-217`). The lines are now `retry.ts:38` and `:208-212`.
    The new reason `stream_cut` is also found by the words of the message
-   (`retry.ts:48`).
+   (`retry.ts:48`). Update (v0.1.190): numbers in the body no longer
+   decide when the text names its status (`09800c87c`,
+   `retry.ts:110-117`). Words still do. "HTTP 503: ... subscription ..."
+   still gives `quota` (`retry.ts:70`, `:218-220`).
 3. **One reason type.** The reference's `reason` is a `string`
    (`retry.ts:31`). The classifier returns `"provider_safety"`, but that
    value is not in its own union (`retry.ts:191`). An enum with `serde` gives the same JSON and a
@@ -1316,3 +1630,18 @@ answer is empty.
   names.
 - The line numbers of the parts of this file that the update did not
   change are at `3aec210`. Many of them moved.
+
+**Not verified in the update to v0.1.190:**
+
+- Two bots with one thread id. No test covers the key of `76bc99a4c`.
+- A steer text in a turn probably stops the replay of that kept turn as
+  sent (the check at `server/drivers/openai-chat-replay.ts:65-66`).
+  Inferred from the code.
+- After a smaller resend, `messages.indexOf(request)` (`chat.ts:849`)
+  should still find the request, because `smallerResend` never replaces
+  the request (`server/drivers/chat-size-limit.ts:133`). Inferred.
+- Which callers pass `fallback.model` to `generateText`.
+- That a workspace address change sends the saved secret headers of the
+  built-in instance to the new host. Inferred from code, not tested.
+- How a real llama.cpp, vLLM or SGLang server treats `preserve_thinking`.
+  Only the comment at `server/drivers/openai-compat.ts:49-51` says so.
