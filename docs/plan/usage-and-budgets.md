@@ -10,7 +10,7 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 the reference project.
 
 - **Steps:** 2, 5 and 8, a new step after 15 for caps (P381), and later
-  (P383).
+  (P383). P1179 (the update to v0.1.190) goes to step 8 with P380.
 - **State:** all open.
 - **The main finding:** the reference writes one row to a usage ledger for
   each settled turn, through one function, `bookTurnUsage`. The Usage page,
@@ -161,3 +161,90 @@ the reference project.
   each trace step. The turn total in the ledger comes from
   `turn.completed.usage` (`server/index.ts:6696`).
 - **P124:** P380 folds into it and does not repeat it.
+
+### Facts of the update to v0.1.190
+
+The update read the reference from `fa1a92378` to `54a74441f` (v0.1.190).
+The commits from `96ff84455` to `fa1a92378` are not read yet for this
+feature. Each line is at `54a74441f`.
+
+- **P381 (the cap gate):** thread titles now check the caps. The title
+  gate checks the monthly limit and `usageCapGate.assertTurn(bot.id,
+  false)` (`server/index.ts:7387`), and each title call checks again with
+  the bot id (`server/side-jobs.ts:177-178`, wired at
+  `server/index.ts:5063`). So a title counts as work that no person waits
+  for: each reached cap of the server and of the bot stops it, whatever
+  `stops` says (`server/usage-caps.ts:259-261`). The other side jobs give
+  no bot id and "person waiting" true. So the reference has two rules for
+  one question. P639 of [`helper-bot.md`](helper-bot.md) proposes one
+  rule for each background call.
+- **P380 (the ledger table) and [P354](chat-and-teams-site.md) (one usage
+  table with a kind for each row):** a title row is a background row with
+  the thread id of the conversation, or of the room
+  (`server/side-jobs.ts:179`, `server/index.ts:10706`). The room total
+  counts each row of its thread as one turn, and the newest row gives the
+  last turn and the last speaker (`server/group-thread-usage.ts:15`,
+  `:20-24`). So a title row counts as a room turn, as a keep-warm row
+  already does (read from the code, not run). The kinds of P354 (turn,
+  keep-warm, compaction, helper) need a kind for a title, or one kind for
+  each background job. Side-job rows book with an empty trace, so a title
+  row does not take the trace of the turn in the same thread
+  (`server/index.ts:1346`, `:5064`).
+- **[P251](context.md) (each model call books its own usage):** titles
+  book now, through the side-job booking (`server/side-jobs.ts:189-203`).
+  The engine check and the decide and extract models still book nothing.
+  A title call can take the Responses route of the HTTP runtime. That
+  route books a call that ends well and books nothing for a failed one
+  (`server/drivers/openai-chat.ts:270-275`, `:940`). Before v0.1.190 a
+  text call never took that route
+  (`server/drivers/openai-responses.ts:49`).
+- **[P255](context.md) (keep-warm, later):** keep-warm also runs on a
+  custom Claude endpoint that has `cacheKeepWarm: true`
+  (`server/claude-endpoints.ts:68-82`, `server/index.ts:5166-5172`).
+  Before v0.1.190 it ran only on a Claude subscription sign-in. The
+  comment says that the person vouches for a one-hour cache (`:68`,
+  `:78-79`), and the code reads only the flag. On a metered endpoint each
+  ping costs money, and a wrong flag pays for pings on a cache that lives
+  five minutes. If we port keep-warm, the driver can state the cache
+  lifetime as a capability. This is a judgment call, with no problem of
+  section 5 by name.
+- No proposal of this file becomes wrong or not needed in this range.
+  The cited lines of `server/index.ts` in P380, P381, P384 and P385 moved
+  before and in the range. They stay at `96ff84455` until the catch-up
+  batch reads that file.
+
+## Proposals of the update to v0.1.190
+
+The main session gives the P-numbers.
+
+- **P1179 (plan, step 8 with P380, `bot-core`). A background row for a
+  thread carries the person of that thread.** When a background job (a
+  title, memory upkeep, a summary, a skill review) books a row for a
+  thread that a person started, the row gets the person of that thread,
+  as a delegated turn does. Usage grouped by person then shows the cost of
+  a person's own titles and upkeep as theirs.
+  - **Problem in the reference:** the side-job booking sets no `email`
+    and no `parent` on the row (`server/side-jobs.ts:189-202` at
+    `54a74441f`). `createUsageAttribution` fills a person only for a
+    `routine` row or for a row with a `parent`
+    (`server/usage-attribution.ts:29-37`), and `personOf` reads only
+    `trigger.email` (`:44-46`). So, grouped by person, the title of a
+    person's own message shows as "Bot to bot" or "Helper model", not as
+    that person (`server/usage-ledger.ts:301-340`). The title is the case
+    that came with v0.1.190: the commit `e3df8bf5c` "Attribute title
+    generation usage to its original private conversation" gives the row
+    the thread id, not the person. The release problem: "Usage and cost
+    numbers corrected": v0.1.86 had to "book turns to who started them"
+    (`../research/changelog-check.md` section 6).
+  - Why: better than the reference. The server already knows the trigger
+    of each thread (`threadTrigger: (threadId) => turnTriggers.get(threadId)`,
+    `server/index.ts:1346`), so the row can get the person when it is
+    written.
+  - Options:
+    - a. A background row for a thread takes the person of that thread
+      (this proposal).
+    - b. Follow the reference: a background row has no person, and the bot
+      carries the cost.
+  - Source: `server/side-jobs.ts:174-206`;
+    `server/usage-attribution.ts:18-46`; `server/usage-ledger.ts:301-340`
+    (all at `54a74441f`); commit `e3df8bf5c`.

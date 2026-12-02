@@ -130,3 +130,28 @@ the reference project.
   - Section 5 of `changelog.md` has no search row, so this answers no row
     directly. It follows the aim of `MEMORY.md`: avoid the mistakes of the
     releases.
+  - v0.1.190: two more corrections of the window, for the step of the
+    window that opens a hit (`bot-desktop`). Each one follows the
+    reference:
+    - Opening a hit loads older pages until it finds the message. The loop
+      did not stop when the server gave the same page again. Now it stops
+      when a page repeats (`05540c4eb`; `src/lib/focus-message.ts:34`,
+      `:62` at `54a74441f`). Done when: a fake server that repeats a page
+      ends the loop.
+    - The jump to a hit used `Element.scrollIntoView`, which "also scrolls
+      the page and every overflow-hidden frame", so the whole app slid up
+      (`f0c8f71bc`). Now it centres the message in its own scroll area
+      (`src/lib/focus-message.ts:130` at `54a74441f`). Done when: a jump to
+      a hit leaves the window frame in place.
+
+## Notes of the update to v0.1.190
+
+- v0.1.190 sets `busy_timeout = 5000`, `journal_size_limit = 67108864`
+  and `temp_store = MEMORY` on the message database, with WAL and
+  `synchronous = NORMAL`, in one statement (`b9bc3f6b4`;
+  `server/message-db.ts:51` at `54a74441f`). Our pragmas are P78 of
+  [`store-and-data-format.md`](store-and-data-format.md). P78 says that
+  the reference sets no `busy_timeout`. That is no longer true at
+  `54a74441f`, so the plan of that feature needs an update. The search
+  index follows these pragmas, because its triggers run in the same write.
+  No new proposal here.

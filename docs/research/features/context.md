@@ -4,7 +4,7 @@ The reference project is the local clone next to this repository. All paths
 in this file are relative to its root, unless a path starts with `crates/` or
 `docs/`, which are ours. Nobody opened its `enterprise/` directory.
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
   - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that has the mark "(changed
     in v0.1.187)". This commit is the version commit of v0.1.187, which has
@@ -13,6 +13,11 @@ in this file are relative to its root, unless a path starts with `crates/` or
     to `238f2c67e`, because this file had no section for v0.1.186.
   - `96ff84455` (2026-11-25): all the other parts. Each other line number
     is at that commit.
+  - `54a74441f` (2026-12-01, the tag v0.1.190): the changes of the section
+    "Changes up to `54a74441f` (v0.1.190)" and each statement that has the
+    mark "(changed in v0.1.190)". A line number with "at `54a74441f`" is at
+    that commit. The commits from `238f2c67e` to `fa1a92378` are not read
+    yet for this file.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -213,6 +218,167 @@ before the prompt with `unsent: true`. Only such a message waits, and only
 when nothing ran after it and the thread model is the same
 (`server/host/sign-in-resume.ts:119-134`). The waits are in
 `sign-in-resume.json`, mode 0600 (`:113`, `:271`).
+
+## Changes up to `54a74441f` (v0.1.190)
+
+This file was read at `238f2c67e` (and at `96ff84455` for the older
+parts). The commits from `238f2c67e` to `fa1a92378` are not read yet for
+this file. They belong to the catch-up batch. This section gives the net
+change `git diff fa1a92378 54a74441f` of the files that this feature
+cites. `54a74441f` is the tag v0.1.190 (2026-12-01), so each commit here is
+in v0.1.190. Each line number in this section is at `54a74441f`.
+
+These core files changed in the range: `context-budget.ts`,
+`context-rebuild.ts`, `compaction-summary.ts`,
+`host/conversation-compaction.ts`, `host/resume-check.ts`,
+`drivers/chat-size-limit.ts`, `resume-recovery.ts`,
+`host/limit-takeover.ts`, `host/peer-limit-resend.ts` and `side-jobs.ts`.
+These core files have no diff: `turn-context.ts`, `runtime/capabilities.ts`,
+`warm-summary.ts`, `host/warm-summary-host.ts`, `cache-keepwarm.ts`,
+`delta-context.ts`, `resume-plan.ts`, `replay-settings.ts`, `fresh-start.ts`,
+`drivers/codex-compact.ts`, `room-context.ts`, `host/room-sessions.ts`,
+`host/room-transcript.ts`, `quota-switch.ts` and `limit-failover.ts`.
+
+1. **A stable replay for the chat engines** (`05f3a389a`). A chat engine
+   sends the whole history with each request (`transcript: true`,
+   `server/runtime/capabilities.ts:15`, `:40-48`). For such an engine,
+   `replayInputs` now selects the replay with other bounds
+   (`server/host/resume-check.ts:11-12`, `:41-44`):
+   - the byte budget is the larger of 24,000 and 2 bytes for each token of
+     the context window. A set `context.rebuildBytes` still wins (`:44`).
+   - there is no message limit (`Number.MAX_SAFE_INTEGER`, `:43`).
+   - `stable: true`: old messages go in batches, at fixed cut points that
+     are half a budget apart and counted from the start of the conversation
+     (`stableCut`, `server/context-rebuild.ts:180-198`, used at `:242-248`).
+     So the start of each request stays the same, and the prompt cache of
+     the provider keeps matching. When no cut point fits, the old
+     newest-first loop runs.
+
+   The turn passes the engine (`server/index.ts:7689`). Compact now asks
+   `nextTurnResumes`, which passes no engine and so keeps the old bounds
+   (`server/host/resume-check.ts:61`). The gate is a table keyed by the
+   driver kind (`replaysTranscriptNatively`,
+   `server/runtime/capabilities.ts:51-53`), not a capability flag of the
+   driver. Other engines keep 24,000 bytes and 40 messages
+   (`server/context-rebuild.ts:157`, `:217`). Test:
+   `server/context-rebuild.test.ts:100`. Sections: 3.9 (point 3), 4 (the
+   numbers), 8 (point 3). Problems of section 5: none. The change is about
+   the cost of the prompt cache, near "Usage and cost numbers corrected".
+2. **A learned window of a local server** (`05f3a389a`). A llama.cpp size
+   refusal gives `n_ctx` (`refusedWindow`,
+   `server/drivers/chat-size-limit.ts:30-34`). The chat driver keeps it for
+   each model in memory (`server/drivers/openai-chat.ts:178`, `:633`). It
+   sends it as `contextWindow` with each token reading (`:676-679`), and it
+   forgets it when a larger request passes (`:675`). The stored reading of
+   the thread keeps that window (`server/store.ts:1832`), and
+   `contextWindowFor` prefers a reported window
+   (`server/context-budget.ts:9`). So the fold of a small local model starts
+   at the real window. After a restart the map is empty, and the next turn
+   stores the catalog window again (inferred from `:676`; no test). Sections:
+   3.11, 3.12. Problems of section 5: adds a small case of "State lost at a
+   restart or a crash" (inferred).
+3. **A smaller resend keeps a tool call with its results** (`05f3a389a`).
+   Step 3 of the smaller resend removes an earlier message that is not a
+   tool result, and the tool results that follow it (`dropWithResults`,
+   `server/drivers/chat-size-limit.ts:128-132`, used at `:139-140`). A tool
+   result is never removed alone. The code says that OpenAI and Groq refuse
+   a request that has one without the other (`:128`). Test:
+   `server/drivers/chat-size-limit.test.ts:103`. Sections: 3.11 (point 3).
+   Problems of section 5: none.
+4. **One helper for the last reading** (`05f3a389a`). `lastContextReading`
+   gives the reading of the last turn on the same instance and model, not
+   after a rewind, and never a meter reading
+   (`server/context-budget.ts:21-24`). The fold calls it
+   (`server/host/conversation-compaction.ts:95`), and so does the replay of
+   item 1. The behaviour of the fold does not change. Sections: 3.1 (points
+   7 and 8). Problems of section 5: none.
+5. **The summary call names its thread** (`ce17166c5`). The fold passes the
+   thread id to `draftSummary` (`server/host/conversation-compaction.ts:129`),
+   and the summary passes it to the text call
+   (`server/compaction-summary.ts:44`, `:47`, `:75`). The contract has
+   `TextGenerationOptions.threadId` (`server/contracts.ts:611-612`). The
+   helper path keeps it too, because `booked` spreads the options of the
+   caller (`server/side-jobs.ts:180-181`). The chat driver now resolves a
+   custom header `{threadId}` for a one-off call
+   (`server/drivers/openai-chat.ts:933`, `:937`). Before, a required header
+   with `{threadId}` refused the call
+   (`server/drivers/openai-compat-headers.ts:259-263`). So the fold on such
+   a server got only the excerpt summary. Sections: 3.2 (point 4), 3.5.
+   Problems of section 5: none.
+6. **Codex rebuilds when another Codex process holds the thread**
+   (`9a8edf9b2`). Codex 0.167.0 takes a writer lock on a loaded thread
+   (`server/drivers/codex-errors.ts:15-17`). A `thread/resume` that gets
+   "already has an active writer" now rebuilds one time in a new session,
+   but only with recovery text (`codexResumeRebuild`, `:164-169`; used at
+   `server/drivers/codex.ts:1280-1290`). The notice names the other process
+   (`busySessionNotice`, `server/resume-recovery.ts:48-50`;
+   `sessionRebuildNotice`, `:56-61`; emitted at
+   `server/drivers/codex.ts:1327`). With no recovery text, the turn fails
+   with a help text that tells the person to close the other app
+   (`server/drivers/codex-errors.ts:93`, `:142-144`). Sections: 3.9 (point
+   8). Problems of section 5: fixes a case of "'Busy' and races between
+   bots" (a thread that another process holds).
+7. **The backup order is the person's order again** (`8db3a211b`).
+   `weighBackups` adds the backups that the person chose first, in their
+   order (`server/host/limit-takeover.ts:220-221`). Only after them, for a
+   limit on one model or its credits, and only when the person chose a
+   backup, it adds the default model of the same engine (`:222-223`). A list
+   entry for that model keeps its place and its level, because `add` skips
+   a duplicate (`:208-211`). Before, the default model went first, so a
+   light default model always took the thread (the commit names
+   Antigravity's flash model). Sections: 3.10 ("The backup engine", point
+   1, and the table of the releases). Problems of section 5: adds a case of
+   "A feature added, then removed or reversed". v0.1.186 put the default
+   model first, and v0.1.190 reverses it. Section 6 row "A bot at a usage
+   limit".
+8. **A bot-to-bot turn that hit a limit after part of the work**
+   (`e496e74cf`). It is still not sent again. Now the asking bot gets a
+   plain note after the outcome (`withLimitNote`,
+   `server/host/peer-limit-resend.ts:83-86`; `partlyRanNote`, `:126-131`;
+   used at `:147` and at `server/index.ts:5034`, `:8340`). The note says
+   that the bot hit its limit partway, which backup takes its next work (or
+   that it waits for the reset), and to send again only what is left. The
+   note comes from stored data: the bot record and its backup list
+   (`nextBackup`, `:113-123`). A limit before anything ran is still sent
+   again one time. Sections: 3.10 (points 8 and 9, and the table).
+   Problems of section 5: fixes a case of "The same work done or delivered
+   two times, or lost" (the asker knows that a part is missing).
+9. **Which computers are online leaves the stable half of the prompt**
+   (`28e03b2ac`). The line is now its own volatile part `computers-now`
+   (`server/system-prompt.ts:49`, `:211-215`), not in `cloudHomePrompt`
+   (`:218`). Before, a computer that went to sleep changed the stable
+   half. So the Claude process key changed, and the next turn started the
+   engine again with a new system prompt and wrote the prompt cache again.
+   Sections: 3.9 (point 8, the Claude rebuild when the system prompt
+   changed): one cause of a changed stable prompt is gone. Problems of
+   section 5: none (cost).
+10. **A side job books with an empty trace** (`cba579094`).
+    `bookTurnUsage` takes the trace as an argument, with the default
+    `usageTrace.settle(row.threadId)` (`server/index.ts:1346`). The side
+    jobs pass `{}` (`:5064`). So a helper row never gets the trace of the
+    turn. Only the `thread-title` job books on the thread id of the
+    conversation. The other jobs use `<job>-<uuid>`
+    (`server/side-jobs.ts:179`). The `thread-title` job is new in the same
+    range, so the commit keeps a new job off the trace of the turn.
+    Sections: 9 (the question on `usageTrace.settle` is answered). Problems
+    of section 5: none.
+11. **Line moves only.** `/new` joins `/compact` and `/context` in the
+    message box (`e7d05507d`, `b59f722bc`). The rule for `/compact` and
+    `/context` is the same: Composer gives the hook the old rule as
+    `threadActions` (`src/components/Composer.tsx:307`,
+    `src/components/use-composer-thread-command.tsx:44`). Their branches
+    moved to `:65-80`. The Start fresh shortcut moved to
+    `src/App.tsx:258-276`. Sections: 5 (points 4 and 9).
+
+These commits touch a file that this feature cites, but change no fact of
+it: `c5be420bb` (Codex puts the clock line last, a detail of the turn text),
+`512d24d38` and `8f34cdf1a` (the Codex sandbox note and an update message),
+`02451863a` and `7c2ed6857` (screenshots in replies), `19250eabb` (the Codex
+home fallback goes to the log only), `be32e53f6` (Antigravity restarts on
+a new MCP bearer), `3ffcd56eb` (a check-back wake can hand out work),
+`e09ce784a` (the unpin of a room thread), `9801af3dc` (pinned pages in the
+docs site), `b14f59343` (a server marked local gets the tool bridge) and
+`0cf1372a5` (lines of `server/config.ts` move).
 
 ## 2. Files read completely
 
@@ -591,6 +757,22 @@ One agent read each commit diff of the section "Changes up to `238f2c67e`
 | `src/components/use-composer-thread-command.tsx` | 105 | range 1-80 |
 | `server/drivers/claude.ts`, `acp/core.ts`, `codex.ts`, `server/index.ts`, `server/routes/bot-messages.ts` | 1954, 1538, 1577, 15210, 902 | ranges of the changed code, and searches |
 
+### 2.6 Files read for the update to v0.1.190
+
+One reader read the whole diff of each commit that this section owns, and
+the diff of the cited files for the other commits. The writer checked each
+fact of the section "Changes up to `54a74441f` (v0.1.190)" at `54a74441f`.
+Files read completely at `54a74441f`: `server/resume-recovery.ts` (61
+lines), `server/host/resume-check.ts` (69) and `server/context-budget.ts`
+(40). Read in ranges: `server/context-rebuild.ts`,
+`server/drivers/chat-size-limit.ts`, `server/compaction-summary.ts`,
+`server/host/conversation-compaction.ts`, `server/runtime/capabilities.ts`,
+`server/side-jobs.ts`, `server/host/limit-takeover.ts`,
+`server/host/peer-limit-resend.ts`, `server/drivers/codex.ts`,
+`server/drivers/codex-errors.ts`, `server/drivers/openai-chat.ts`,
+`server/system-prompt.ts`, `server/store.ts`, `server/index.ts` and the
+composer files.
+
 ## 3. How it works
 
 ### 3.1 Who compacts, and when
@@ -617,21 +799,26 @@ One agent read each commit diff of the section "Changes up to `238f2c67e`
    default budget is 0.8 of the window. A `compactAt` below 1 is a share of
    the window, and a value of 1 or more is a token count. The budget is never
    above 0.9 of the window or 0.9 of the engine's point
-   (`server/context-budget.ts:21-24`).
+   (`server/context-budget.ts:21-24`; `:27-31` at `54a74441f`).
 5. After a fold, the next fold waits until the context grows 25% over the
    size after the fold (`contextFloor`). It still never passes the 0.9 cap
-   (`server/context-budget.ts:27-34`).
+   (`server/context-budget.ts:27-34`; `:33-40` at `54a74441f`).
 6. Only a measured token count starts a fold for an engine that compacts. A
    byte estimate does not (test `server/host/conversation-compaction.test.ts:34-37`).
    For other engines the size is the token count, or bytes ÷ 4 when no count
-   exists (`server/context-budget.ts:29`).
+   exists (`server/context-budget.ts:29`; `:35` at `54a74441f`).
 7. The measured context is not used after an engine switch, a model switch
    or a rewind. `lastContextModel` is set only after a turn that reported a
    positive count (`server/host/conversation-compaction.ts:95`,
-   `server/index.ts:6708-6711`).
+   `server/index.ts:6708-6711`). At `54a74441f` one helper,
+   `lastContextReading`, holds this rule (`server/context-budget.ts:21-24`
+   at `54a74441f`). The fold calls it at the same line, and the replay of
+   a chat engine calls it too (changed in v0.1.190).
 8. A meter reading (ACP) never starts a fold (`compactionReading`,
    `server/context-budget.ts:16-18`, used at
    `server/host/conversation-compaction.ts:95` and `server/index.ts:6775`).
+   At `54a74441f` `compactionReading` is at `server/context-budget.ts:17-19`,
+   and `lastContextReading` calls it (`:23`) (changed in v0.1.190).
 
 ### 3.2 The server's fold before a turn
 
@@ -643,11 +830,17 @@ One agent read each commit diff of the section "Changes up to `238f2c67e`
 3. The fold keeps the last 2 exchanges. The incoming request is not in the
    folded part (`server/compaction-summary.ts:6-12`, `server/index.ts:7680`).
 4. The summary text comes from `side-jobs` (section 3.5). The call has 20
-   seconds (`server/compaction-summary.ts:65`).
+   seconds (`server/compaction-summary.ts:66` at `54a74441f`). The call
+   carries the thread id of the conversation
+   (`server/host/conversation-compaction.ts:129`,
+   `server/compaction-summary.ts:75` at `54a74441f`). So an
+   OpenAI-compatible server with a required `{threadId}` header now gets a
+   model summary, not only the excerpt (changed in v0.1.190).
 5. A timeout or a helper error gives an excerpt summary with no model text.
-   A Stop throws and writes nothing (`server/compaction-summary.ts:77-79`).
+   A Stop throws and writes nothing (`server/compaction-summary.ts:78-80` at
+   `54a74441f`).
 6. The summary is at most 6,000 bytes: up to 2,600 bytes of model text and a
-   3,200-byte excerpt (`server/compaction-summary.ts:81`,
+   3,200-byte excerpt (`server/compaction-summary.ts:82` at `54a74441f`,
    `server/context-rebuild.ts:158`).
 7. The record is a `compaction` message. Its append key is
    `<thread>:<last id>:<firstKeptId>`, so a second append of the same fold is
@@ -668,7 +861,12 @@ One agent read each commit diff of the section "Changes up to `238f2c67e`
 2. The server asks the engine first, through `engineCompact`
    (`server/host/conversation-compaction.ts:121-126`). It first asks the
    resume plan if the next turn will resume this session
-   (`server/host/resume-check.ts:40-51`).
+   (`server/host/resume-check.ts:40-51`; `:55-66` at `54a74441f`). At
+   `54a74441f` this check passes no engine to `replayInputs`, so it keeps
+   the bounds of 24,000 bytes and 40 messages (`:61`). The turn uses the
+   bounds of a chat engine (section 3.9, point 3). Chat engines do not
+   resume, so the answer is probably the same (not tested) (changed in
+   v0.1.190).
 3. **Claude Code:** the driver runs `/compact` on a fork of the session. The
    thread moves to the `fork-` session (e2e
    `server/context-compaction.e2e.test.ts:91-121`).
@@ -747,22 +945,30 @@ ping and summary, not 11.452 (`server/drivers/claude-warm-summary.test.ts:131-15
 ### 3.5 The helper model for summaries
 
 1. `side-jobs` first tries the bot's own engine. A one-off text call is
-   required for the summary job (`ONE_OFF_ONLY`, `server/side-jobs.ts:95-102`).
+   required for the summary job (`ONE_OFF_ONLY`, `server/side-jobs.ts:95-102`;
+   `:109` at `54a74441f`).
 2. When the conversation's engine has that call, it writes the summary. The
    compaction follows the engine of the conversation, not the bot's default
-   (`server/side-jobs.ts:283`).
+   (`server/side-jobs.ts:283`; `:312` at `54a74441f`).
 3. This call is not booked and skips the spend check. The code says that the
    summary "belongs to a turn that already passed the spend limit"
-   (`server/side-jobs.ts:291-292`, test `server/side-jobs.test.ts:380-391`).
+   (`server/side-jobs.ts:291-292`, test `server/side-jobs.test.ts:380-391`;
+   `server/side-jobs.ts:334-335` at `54a74441f`).
 4. When the engine has no such call, the helper writes it, if the bot allows
    it. `bot.helperModel` must be absent or exactly `true`
-   (`server/side-jobs.ts:307`).
+   (`server/side-jobs.ts:307`; `:350` at `54a74441f`, which also stops a job
+   marked `ownOnly`). On both paths the call gets the thread id of the
+   conversation, because the helper path spreads the options of the caller
+   (`:180-181` at `54a74441f`) (changed in v0.1.190).
 5. The helper setting is `helper { instanceId, model }`. A bad entry is
    dropped (`server/side-jobs.ts:18-23`). `OMB_HELPER_INSTANCE` and
    `OMB_HELPER_MODEL` win over the file. An empty instance turns the helper
    off (`:31-38`).
 6. A model id that fails `^[A-Za-z0-9][\x21-\x7e]*$` turns off the whole
    helper, because the id goes into a command line (`server/side-jobs.ts:29`).
+   At `54a74441f` the pattern is the export `ONE_OFF_MODEL_ID`
+   (`server/side-jobs.ts:30`), and a Claude title model uses it too (`:325`)
+   (changed in v0.1.190).
 7. A settings request cannot set the helper (test `server/side-jobs.test.ts:151-156`).
    The server reads the config file again with no restart (e2e
    `server/helper-model.e2e.test.ts:282-303`).
@@ -873,12 +1079,23 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
    - a changed config hash rebuilds only with an outside update.
 2. The config hash covers the bot identity, its section, the rules for all
    bots and the soul. For Codex only it also covers model and effort
-   (`server/host/resume-check.ts:33-38`).
+   (`server/host/resume-check.ts:33-38`; `:48-53` at `54a74441f`).
 3. A rebuild replays at most 24,000 bytes and 40 messages
    (`server/context-rebuild.ts:157`, `:194`). It starts from the newest
-   fold record.
+   fold record. At `54a74441f` this is true only for an engine that keeps
+   its own session (`server/context-rebuild.ts:157`, `:217` at
+   `54a74441f`). An engine that sends the history with each request (the
+   chat engines) gets other bounds (changed in v0.1.190):
+   - the budget is the larger of 24,000 bytes and 2 bytes for each token of
+     the window, with no message limit
+     (`server/host/resume-check.ts:11-12`, `:41-43` at `54a74441f`). A set
+     `context.rebuildBytes` still wins (`:44`).
+   - old messages go in batches, at fixed cut points from the start of the
+     conversation, so the start of each request stays the same for the
+     prompt cache (`stableCut`, `server/context-rebuild.ts:180-198` at
+     `54a74441f`).
 4. A budget below 1,024 bytes throws a plain `Error`, not a typed refusal
-   (`server/context-rebuild.ts:195-197`). The config schema has the same
+   (`server/context-rebuild.ts:195-197`; `:218-220` at `54a74441f`). The config schema has the same
    floor (`server/replay-settings.ts:5`).
 5. The preamble says why the session is new. A switch gives "You are joining
    this conversation mid-thread". A rewind gives "The user rewound this
@@ -898,7 +1115,8 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
    - Secrets are redacted and fake notes defused before the line is cut.
      A URL keeps only its scheme and host (`server/context-rebuild.ts:37-49`, `:69-71`).
    - Engines that replay natively get a text-only transcript with no tool
-     lines (`server/context-rebuild.ts:185-189`).
+     lines (`server/context-rebuild.ts:185-189`; `:204-213` at
+     `54a74441f`).
    - With tool history off, a switched-in engine does not know which commands
      already ran.
 7. **Delta context.** For engines with `strictResume`, the server records
@@ -922,7 +1140,15 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
    - Claude Code: rejected means the CLI exited before `init`
      (`server/drivers/claude.ts:1718-1740`).
    - Codex: it rebuilds one time, only for a missing or archived thread or a
-     provider mismatch (`server/drivers/codex.ts:1281-1293`).
+     provider mismatch (`server/drivers/codex.ts:1281-1293`). At
+     `54a74441f` it also rebuilds when another Codex app or process holds
+     the writer lock of the thread. Each case needs recovery text
+     (`server/drivers/codex-errors.ts:164-169`,
+     `server/drivers/codex.ts:1280-1290` at `54a74441f`). A busy rebuild
+     shows its own notice (`server/resume-recovery.ts:48-50`, `:56-61` at
+     `54a74441f`). With no recovery text, a busy thread fails the turn with
+     a help text (`server/drivers/codex-errors.ts:142-144` at `54a74441f`)
+     (changed in v0.1.190).
    - ACP: the driver sets `before-accept` with no check
      (`server/drivers/acp/core.ts:1171` at `238f2c67e`).
    - Four drivers also start a new session by themselves before the
@@ -931,6 +1157,10 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
      characters, ACP after an image refusal by a text-only model, and
      Antigravity after a media part that Google cannot decode (changed in
      v0.1.187). See "Changes up to `238f2c67e` (v0.1.187)".
+   - At `54a74441f`, which computers are online is no longer in the stable
+     half of the system prompt (`server/system-prompt.ts:49`, `:211-215` at
+     `54a74441f`). So a computer that sleeps or wakes no longer changes the
+     stable prompt and starts the Claude engine again (changed in v0.1.190).
 
 ### 3.10 The engine switch with a replay
 
@@ -991,18 +1221,21 @@ are at `238f2c67e`: commit `a8e42cacf` moved them by 7.
 **The backup engine: how it is chosen, held and given back.**
 
 1. `weighBackups` uses only the backups that the person chose, in their
-   order (`server/host/limit-takeover.ts:201-226` at `238f2c67e`). For a
-   limit on one model or its credits, it tries the default model of the
-   same engine first. When the person's list has that model, the entry of
-   the list goes first, with its reasoning level (`:220-223` at
-   `238f2c67e`) (changed in v0.1.186).
+   order (`server/host/limit-takeover.ts:196-224` at `54a74441f`). Then, for
+   a limit on one model or its credits, and only when the person chose a
+   backup, it adds the default model of the same engine (`:222-223` at
+   `54a74441f`). A list entry for that model keeps its place and its
+   reasoning level, because `add` skips a duplicate (`:208-211` at
+   `54a74441f`). The code says that the person's picks "are never
+   overridden" (`:196-198`) (changed in v0.1.190). In v0.1.186 the default
+   model of the same engine went first.
    - Each backup keeps its own `effort` or `variant`. A level that the
      backup no longer offers is dropped at the take-over, and the provider
-     default applies (`withOfferedReasoning`, `:207-208` at `238f2c67e`)
+     default applies (`withOfferedReasoning`, `:209` at `54a74441f`)
      (changed in v0.1.186).
    - OpenCode: a full meter of the Go subscription is a "model" hold, not
      an "engine" hold, so another model of the same instance can take the
-     thread (`holdOn`, `:278-288` at `238f2c67e`) (changed in v0.1.187).
+     thread (`holdOn`, `:277-287` at `54a74441f`) (changed in v0.1.187).
 2. A backup must be ready, not limited, not signed out, not on the same
    plan, and must have the tools and the approval level
    (`server/host/limit-takeover.ts:175-191`). The first usable backup wins
@@ -1028,10 +1261,18 @@ are at `238f2c67e`: commit `a8e42cacf` moved them by 7.
 8. In each path, the thread's model is written first and the failover row
    second, in another file (`server/quota-switch.ts:182`, `:186`,
    `server/index.ts:8459-8462`, `server/host/peer-limit-resend.ts:191`,
-   `:195`). A crash between them leaves the thread on the backup for good.
+   `:195`; the last two are `:213`, `:217` at `54a74441f`). A crash between
+   them leaves the thread on the backup for good.
 9. A bot-to-bot turn is sent again only when nothing ran, and only one time
-   (`server/host/peer-limit-resend.ts:118`, `:145-149`, `:171`). Its pending
-   resends are in memory and are lost at a restart (`:90-96`).
+   (`server/host/peer-limit-resend.ts:118`, `:145-149`, `:171`; `:147`,
+   `:174-178`, `:200` at `54a74441f`). Its pending resends are in memory and
+   are lost at a restart (`:90-96`; `:95-101` at `54a74441f`). At
+   `54a74441f`, when the limit came after part of the work, the outcome
+   that the asking bot gets ends with a note. The note says that the bot hit
+   its limit partway, which backup takes its next work (or that it waits
+   for the reset), and to send again only what is left (`partlyRanNote`,
+   `:126-131`; `withLimitNote`, `:83-86`; `server/index.ts:5034`, `:8340`)
+   (changed in v0.1.190).
 10. `stillSignedOut` has no time limit. It blocks the prestart of an engine
     and the way back until a sign-in or a turn works
     (`server/host/limit-takeover.ts:309`, `server/index.ts:1656`).
@@ -1043,14 +1284,21 @@ are at `238f2c67e`: commit `a8e42cacf` moved them by 7.
 | Release | Line | Code at `96ff84455` |
 |---|---|---|
 | v0.1.111 | `changelog.md:339` | `server/host/limit-takeover.ts:198-220`, `server/limit-failover.ts:111-137` |
-| v0.1.142 | `changelog.md:385`, "any backup engine that has its tools" | `server/host/limit-takeover.ts:188-189`, `server/host/peer-limit-resend.ts:185-187` |
-| v0.1.166 | `changelog.md:403`, "only to a backup you chose" | `server/host/limit-takeover.ts:193-195`, `:216-218` |
+| v0.1.142 | `changelog.md:385`, "any backup engine that has its tools" | `server/host/limit-takeover.ts:188-189`, `server/host/peer-limit-resend.ts:185-187` (`:207-209` at `54a74441f`) |
+| v0.1.166 | `changelog.md:403`, "only to a backup you chose" | `server/host/limit-takeover.ts:193-195`, `:216-218`. At `54a74441f` (v0.1.190): `:196-201`, `:220-223`, with the person's backups first again (changed in v0.1.190) |
 | v0.1.175 | `changelog.md:408`, "stops at the limit" | `server/host/limit-takeover.ts:284-285` |
 | v0.1.178 | `changelog.md:411`, the sign-in hiccup | In the drivers: `server/drivers/antigravity.ts:117-129`, `server/drivers/acp/driver-hooks.ts:122-131`. The related check is `signedOutStop` (`server/host/limit-takeover.ts:91-93`) |
 
 ### 3.11 A chat request that is too large
 
-This is in the driver for chat APIs. Nothing is stored.
+This is in the driver for chat APIs. At `96ff84455` nothing is stored. At
+`54a74441f`
+the window of a llama.cpp refusal (`n_ctx`) goes into the token reading of
+each later turn, and the thread stores that reading
+(`server/drivers/chat-size-limit.ts:30-34`,
+`server/drivers/openai-chat.ts:633`, `:676-679`, `server/store.ts:1832` at
+`54a74441f`). The driver keeps the learned window only in memory
+(`server/drivers/openai-chat.ts:178` at `54a74441f`) (changed in v0.1.190).
 
 1. A 413, a "too large" body, `context_length_exceeded` or llama.cpp's
    `exceed_context_size_error` counts as a size refusal
@@ -1059,16 +1307,22 @@ This is in the driver for chat APIs. Nothing is stored.
    `server/drivers/chat-size-limit.test.ts:35`). That request is larger than
    the limit for one minute, so it can never pass as it is.
 3. The driver builds a smaller request in four steps, in this order
-   (`server/drivers/chat-size-limit.ts:123-129`):
+   (`server/drivers/chat-size-limit.ts:123-129`; `:135-143` at
+   `54a74441f`):
    1. remove images.
    2. cut this turn's tool outputs over 4,000 bytes to 1,000.
-   3. remove earlier messages, the oldest first.
+   3. remove earlier messages, the oldest first. At `54a74441f` an earlier
+      message goes together with the tool results that follow it, and a
+      tool result is never removed alone. OpenAI and Groq refuse a request
+      that has one without the other
+      (`server/drivers/chat-size-limit.ts:128-132`, `:139-140` at
+      `54a74441f`) (changed in v0.1.190).
    4. replace this turn's older tool outputs with an "already ran: do not
       repeat it" marker.
 4. The target is half the refused size, or 0.8 of llama.cpp's own count
    when it gives one (`server/drivers/chat-size-limit.ts:13`).
 5. It sends again one time, or two times when the service gave its window
-   size (`server/drivers/chat-size-limit.ts:50`).
+   size (`server/drivers/chat-size-limit.ts:50`; `:57` at `54a74441f`).
 
 ### 3.12 A restart or a crash
 
@@ -1095,6 +1349,10 @@ In memory only, lost at a restart:
   (`server/drivers/claude.ts:747` at `238f2c67e`), the text-only models
   of ACP (`server/mcp-text-only.ts:41-56`) and the reaction notes of a room
   (`server/reactions.ts:77-81`) (changed in v0.1.186).
+- the context window that a llama.cpp server gave in a size refusal
+  (`server/drivers/openai-chat.ts:178` at `54a74441f`). The stored reading
+  keeps it until the next turn. After a restart, that turn reports the
+  catalog window again (inferred from `:676`) (changed in v0.1.190).
 
 What happens next:
 
@@ -1105,7 +1363,8 @@ What happens next:
    (e2e `server/delta-context.e2e.test.ts:650-822`).
 3. A turn with an unknown outcome is not sent again. The person gets a
    "Review the result" row (e2e `server/delta-context.e2e.test.ts:1095-1122`).
-4. The thread `usage` is saved late (`server/store.ts:1838`). A crash just
+4. The thread `usage` is saved late (`server/store.ts:1838`; the save with
+   `"later"` is at `:1835` at `54a74441f`). A crash just
    after a turn can lose its usage and its context reading.
 5. Start fresh writes the thread record and then the divider in two calls
    (`server/fresh-start.ts:22`, `:29`). A crash between them leaves `rewound`
@@ -1166,12 +1425,12 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
 
 | What | Value | Where |
 |---|---|---|
-| Default window | 128,000 tokens | `server/context-budget.ts:4` |
-| Fold budget | 0.8 of the window, at most 0.9 | `server/context-budget.ts:21-24` |
-| Regrowth after a fold | 25% | `server/context-budget.ts:32` |
+| Default window | 128,000 tokens | `server/context-budget.ts:4` (`:5` at `54a74441f`) |
+| Fold budget | 0.8 of the window, at most 0.9 | `server/context-budget.ts:21-24` (`:27-31` at `54a74441f`) |
+| Regrowth after a fold | 25% | `server/context-budget.ts:32` (`:38` at `54a74441f`) |
 | Backstop | `max(limit − 10,000, 0.95 × limit)` | `server/host/conversation-compaction.ts:22` |
-| Summary limit | 20 s, 6,000 bytes | `server/compaction-summary.ts:65`, `server/context-rebuild.ts:158` |
-| Replay budget | 24,000 bytes, 40 messages | `server/context-rebuild.ts:157`, `:194` |
+| Summary limit | 20 s, 6,000 bytes | `server/compaction-summary.ts:65` (`:66` at `54a74441f`), `server/context-rebuild.ts:158` |
+| Replay budget | 24,000 bytes, 40 messages. At `54a74441f`, for a chat engine: the larger of 24,000 bytes and 2 bytes for each window token, no message limit, a stable cut (changed in v0.1.190) | `server/context-rebuild.ts:157`, `:194` (`:217` at `54a74441f`); `server/host/resume-check.ts:11-12`, `:41-43` at `54a74441f` |
 | Codex compaction | 120 s | `server/drivers/codex-compact.ts:5` |
 | Warm summary | ≥ 100,000 tokens, 3 min idle, 5 min limit | `server/warm-summary.ts:16-18`, `server/drivers/claude-warm-summary.ts:15` |
 | Keep-warm | ping at 50 min, window 180 min, ≥ 50,000 tokens | `server/cache-keepwarm.ts:14-17` |
@@ -1212,7 +1471,10 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
    - `/context` alone in the message box opens this panel, and `/compact`
      alone runs "Compact context" (`src/lib/composer-commands.ts:51`;
      `src/components/use-composer-thread-command.tsx:51-65`) (changed in
-     v0.1.187).
+     v0.1.187). At `54a74441f` the branches are at `:65-80`, beside the new
+     `/new` command. Their rule is the same: the hook gets it as
+     `threadActions` (`:44`; `src/components/Composer.tsx:307`) (changed in
+     v0.1.190).
 5. **The header warning** in a 1:1 chat shows at 80% of a known window. It
    hides after a compaction until the next reply (`src/lib/context-warning.ts:4-26`).
    Its text is "Context {tokens} ({percent}% of {window})" with a "Compact
@@ -1238,7 +1500,7 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
    off while the app moves to another thread, and Cmd+Shift+K (Ctrl+Shift+K
    on Windows) runs it in the open chat with the same rules
    (`src/components/ChatMoreMenu.tsx:132-138`; `src/lib/start-fresh.ts:4-25`;
-   `src/App.tsx:265-283`) (changed in v0.1.187).
+   `src/App.tsx:265-283`; `:258-276` at `54a74441f`) (changed in v0.1.187).
 10. **Notices of a hand-over** are rows in the chat, for example "continuing
     on {name} after hitting the usage limit" (`server/quota-switch.ts:200`).
 11. **The docs site** does not describe any of this. `chat-and-teams.mdx` has
@@ -1314,10 +1576,17 @@ no context reading.
    does the same (`server/side-jobs.ts:144`), and so do room sessions
    (`server/host/room-sessions.ts:12`) and the tool bridge
    (`server/agents-bridge-switch.ts:269-273`). Our architecture rule forbids
-   this.
+   this. At `54a74441f` one more rule reads a table keyed by the driver
+   kind: the replay bounds of a chat engine (`replaysTranscriptNatively`,
+   `server/runtime/capabilities.ts:51-53`, used through
+   `server/host/resume-check.ts:41` at `54a74441f`) (changed in v0.1.190).
 4. **A typed refusal for a bad replay budget.** The reference throws
-   `Error("invalid context replay budget")` (`server/context-rebuild.ts:195-197`).
-   A config type that cannot hold a value below 1,024 removes the error.
+   `Error("invalid context replay budget")` (`server/context-rebuild.ts:195-197`;
+   `:218-220` at `54a74441f`).
+   A config type that cannot hold a value below 1,024 removes the error. At
+   `54a74441f` the bounds can also have no message limit
+   (`Number.MAX_SAFE_INTEGER`, `server/host/resume-check.ts:43`), so the
+   type needs that value too (changed in v0.1.190).
 5. **Book every model call.** A summary that the bot's own engine writes is
    not booked and skips the spend check (`server/side-jobs.ts:291-292`).
    A summary dropped as `busy` books nothing
@@ -1389,6 +1658,13 @@ and `quickModel` at `:148`. The full record of the helper model is
 - Whether a helper process is killed after the 20-second timeout.
 - Whether `usageTrace.settle` can give a summary row the trace of the turn
   that just ended (`server/index.ts:1342`, `server/usage-trace/recorder.ts:371-399`).
+  Answered at `54a74441f`: no. The side jobs book with an empty trace
+  (`server/index.ts:1346`, `:5064` at `54a74441f`, commit `cba579094`)
+  (changed in v0.1.190).
+- For the update to v0.1.190: the effect of a restart on a learned window
+  of a llama.cpp server (section 3.12) is inferred from the code. No test
+  covers it. Whether Compact now and the turn give a different resume
+  answer for a chat engine (section 3.3) is not tested.
 - Whether a strictResume thread with a cursor and no handed record can occur
   after a lost save (`server/resume-plan.ts:25-26`).
 - The Claude CLI version that turns on `strictResume`

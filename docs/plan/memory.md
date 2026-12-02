@@ -11,7 +11,8 @@ where a line says "ours". All other paths are in the reference project.
 
 - **Steps:** 15, and D8.
 - **State:** all open. P923 and P924 come from the update to `fa1a92378`
-  (after v0.1.187) and wait for their P-numbers.
+  (after v0.1.187) and wait for their P-numbers. P1170 and P1171 come from the
+  update to `54a74441f` (v0.1.190) and wait for their P-numbers.
 - **The main finding:** memory is plain Markdown files with dated entries,
   a load budget and an Undo for each change. The typed entries and the
   memory proposals of the plans of 2026-08-31 were never built for the
@@ -123,6 +124,15 @@ where a line says "ours". All other paths are in the reference project.
   - Why: with memory off, the reference keeps the brief of recent work
     (`server/index.ts:8277`), About me and `session_search`
     (`server/drivers/agents-catalog.ts:860`), against its own help text.
+  - v0.1.190: the reference added a fourth switch for one bot, "Learn
+    facts into About me" (P1170). It stops only the writes of capture and the
+    dream to About me. A bot with the switch off still reads About me in
+    each prompt, and the commit says that the read side "is not part of
+    this change" (`d132b09a6`; `server/memory-upkeep.ts:51-53`, `:498`,
+    `:830` at `54a74441f`). So the reference now has four switches with
+    parts that overlap: memory, upkeep, "Learn from group chats" (for all
+    bots) and "Learn facts into About me". If we want a bot that does not
+    read About me, it belongs in this proposal, not in P1170.
 - **P214 (step 15). Small rules of the entry type.** One function cuts the
   text for the prompt and for the gauge. The tidy-up removes a whole entry
   with its continuation lines. `memory_log` has a length limit. Memory hits
@@ -216,3 +226,56 @@ them (`server/team-memory.ts:316-331`). Team memory is out of scope (D10).
 Our search of memory can do the same: cut the list before it builds the
 result values, and test the cap and the order of equal times
 (`server/team-memory-search-cost.test.ts:31-55`).
+
+## Proposals of the update to v0.1.190
+
+The update to `54a74441f` (the tag v0.1.190, 2026-12-01) gives these
+proposals. The research file has the facts in its section "Changes up to
+`54a74441f` (v0.1.190)". Each line of the reference here is at
+`54a74441f`. The main session gives the P-numbers. Each proposal names the
+step that it changes.
+
+- **P1170 (plan, step 15). A switch for each bot: "Learn facts into About
+  me".** The bot has a field `learn_about_me: bool`, on by default. One
+  function of the memory module writes the learned facts of capture and of
+  the dream to About me. It reads the switch from the store when it writes,
+  after the model call, and returns a typed refusal when the switch is off.
+  With the switch off, capture and the dream still write the notes and the
+  journal rows. The explicit "prefer" request of the person and forget
+  still change About me. Tests with the fake driver and the in-memory
+  store: with the switch off, the notes are written and About me does not
+  change; the switch goes off while the model call waits, and About me
+  does not change.
+  - Follows the reference. The field is on unless it is `false`
+    (`packages/phone-protocol/src/wire.ts:380-381`;
+    `server/memory-upkeep.ts:51-53`). A value that is not a boolean is
+    refused (`server/routes/bot-patch.ts:410-413`). Only capture and the
+    dream check it (`server/memory-upkeep.ts:498`, `:830`), and the prefer
+    path does not (`server/host/person-preference.ts:33`, `:35`). The
+    check after the model call sees a change made during the call, because
+    the record is the live object of the store and a PATCH changes it in
+    place (`server/store.ts:1242-1243`, `:1476`). The field is part of the
+    bot record, so it moves with the bot (`server/store.ts:154`; a move to
+    a Cloud, `electron/cloud-send-parts.mjs:15`).
+  - Why: the reference added the switch because upkeep was one switch for
+    four steps, so the only way to stop one bot adding to the profile that
+    every bot reads was to stop all of its upkeep (commit `d132b09a6`).
+    Our step 15 has the same shared About me. It narrows the problem "A
+    secret or an access right in the wrong place" of `changelog.md`
+    section 5. The read side is in P213.
+  - Choice for the author: the reference lets a bot turn the switch off
+    for itself, with an Undo card (`server/app-settings/registry-bots.ts:48`).
+    a. Follow the reference. b. Only the person changes it. Option b is a
+    judgment call: no release names it.
+- **P1171 (window, step 15, with P513). The state of the switch shows in
+  each view.** The bot settings show "Learn facts into About me" and its
+  state wherever they show the memory upkeep card. If a view hides the
+  control, it shows the state as text.
+  - **Problem in the reference:** the row shows only in Advanced mode
+    (`src/components/bot-settings/MemorySection.tsx:117`, `:362`,
+    `:535-543`). A bot can turn the switch off for itself
+    (`server/app-settings/registry-bots.ts:48`). So in Simple mode the
+    person sees no sign that the bot no longer adds to About me. The
+    release problem: "A feature added, then removed or reversed", section
+    6 row "The UI mode" (v0.1.94, v0.1.151, v0.1.152). If the author
+    accepts P513 (one UI mode, no switch), this proposal is not needed.

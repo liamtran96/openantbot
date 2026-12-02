@@ -13,6 +13,7 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
 - **Steps:** the helper bot has no step. P638 adds a new step after step
   15, with P640 and P643. P636 and P637 go to step 15 with P209, and P637
   also changes step 3. P639 goes to the cap step of P381. P642 is later.
+  P1178 (the update to v0.1.190) goes to the step of P209, with P641.
 - **State:** all open. Decide P637 first: it changes the request type of a
   background call, which step 3 makes. Then decide P638, because it says
   if we have a helper bot at all.
@@ -64,6 +65,45 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
   - Source: `server/thread-title-generate.ts:5-6`, `:14-45`;
     `server/index.ts:7381-7393`, `:7520`, `:10725`, `:3845`, `:12292`;
     `server/routes/tasks.ts:424-447`; `docs/usage-caps.md:55-56`.
+  - **v0.1.190 (2026-12-02 note):** the reference fixed the problem line
+    above. A title is the side job `thread-title`, it books one row, and
+    the gate checks the caps of its bot (`server/side-jobs.ts:44`,
+    `:177-179`, `:189`; `server/index.ts:7383-7394`, `:7387` at
+    `54a74441f`). So option a now follows the reference, and option c
+    ("no booking") no longer describes the reference. Two parts of this
+    proposal are now differences from the reference, and the author
+    decides them:
+    - "Must keep: a title never uses the helper model." The reference now
+      lets the helper write a title for a bot whose engine has no
+      `generateText` (`server/side-jobs.ts:350-355`), and the old refusal
+      at `server/index.ts:7384` is gone. Follow the reference, or keep
+      titles off the helper. If titles may use the helper, P641 lists
+      eight jobs, not seven. Problem in the reference: the helper now
+      also reads the first request and the first reply of each thread of
+      such a bot, and the docs still name three jobs
+      (`docs/memory.md:268-273` at `54a74441f`). The release problem: "A
+      secret or an access right in the wrong place". This is a judgment
+      call that goes with P641: when P641 shows each job, the person can
+      see that titles are one of them.
+    - The model of a title on the own engine. The reference now uses the
+      model of the conversation with no small-model fallback
+      (`server/side-jobs.ts:348`). Before, Claude used its small model
+      (`server/drivers/claude.ts:1782`). Option a: follow the reference
+      (the model of the conversation). Option b: the quick model of the
+      engine, with the fallback of P209. Problem in the reference: a
+      title on a Claude bot that runs a large model costs as much for
+      each token as a turn of that model. The release problem: none. This
+      is a judgment call, close to "Usage and cost numbers corrected".
+    - Follow the reference also in this: a title waits for the first reply
+      and uses it, or the request alone after 30 s
+      (`server/host/thread-titles.ts:4`, `:31-58`). A confined thread
+      (a guest, the Bot API, a link, a spoken turn, a live call) stays on
+      the own engine (`server/index.ts:7389-7392`).
+    - New sources: `server/side-jobs.ts:307-356`;
+      `server/index.ts:7383-7394`, `:7524-7532`, `:10702-10707`, `:3850`,
+      `:12263-12269`; `server/routes/tasks.ts:433-459`;
+      `server/thread-title-generate.ts:6`, `:16`, `:20-33`;
+      `server/host/thread-titles.ts` (all at `54a74441f`).
 - **P637 (plan, step 3 and the step of P209, `bot-core`). A background call
   cannot be made without a deadline, and the wait for a slot has its own
   limit.** The request type of a background call holds a deadline. The
@@ -111,6 +151,17 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
     `server/thread-title-generate.ts:12-13`, `:24-30`;
     `server/memory-upkeep.ts:221-243`; `server/skill-review.ts:476-481`;
     `server/setup-suggestions.ts:259-264`.
+  - **v0.1.190 (2026-12-02 note):** for titles, the reference now has the
+    better form. The deadline of a title covers the wait for a slot, and
+    a title that times out in the queue leaves it and never calls the
+    engine (`server/thread-title-generate.ts:20-24`, `:33` at
+    `54a74441f`). The bullet "A title that gave up still holds its slot
+    until the engine call ends" stays true for a started call (`:8`). The
+    other bullets do not change. Their lines at `54a74441f`: the
+    representative `server/index.ts:2765`, the skill burger `:11893`, the
+    text call of the HTTP runtime `server/drivers/openai-chat.ts:933-946`
+    (it still does not read `timeoutMs`), `askModel`
+    `server/memory-upkeep.ts:227-249`.
 - **P638 (plan, new step after step 15, `bot-core`, `bot-desktop`). A step
   for the helper bot.** The step makes the helper bot of the place: the
   mark `defaultBot`, the "made once" record, the adoption of an old first
@@ -178,6 +229,18 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
     the cap (`server/compaction-summary.ts:63-64`, `:80`).
   - Source: `server/index.ts:5054`; `server/host/usage-cap-gate.ts:31-43`;
     `server/side-jobs.ts:165-169`; `docs/usage-caps.md:55-56`.
+  - **v0.1.190 (2026-12-02 note):** the reference does this for titles
+    only. A title gives its bot id with "person waiting" false, so each
+    reached cap of the server and of the bot stops it, whatever `stops`
+    says. The other side jobs still give no bot id and "person waiting"
+    true (`server/side-jobs.ts:177-178`; `server/index.ts:5063`, `:7387`;
+    `server/usage-caps.ts:259-261`, all at `54a74441f`). So the problem
+    line is still true for all side jobs except titles, and the reference
+    now has two rules for one question: the cap of a bot stops its titles
+    but not its memory upkeep. This proposal gives one rule: each
+    background call gives its bot id, and a table of jobs says if a
+    person waits for it. The choice of the reference for titles is a data
+    point for option a.
 - **P640 (decision, the step of P638, `bot-core`). One check in the store
   protects the helper bot.** The store refuses delete and archive of a bot
   with the mark, with one typed refusal. Each path goes through it: the
@@ -243,6 +306,14 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
     `docs/memory.md:262-333`).
   - Source: `server/side-jobs.ts:1-2`, `:44`, `:322-326`;
     `docs/memory.md:262-333`.
+  - **v0.1.190 (2026-12-02 note):** the code lets the helper write eight
+    jobs now: also the thread title (`server/side-jobs.ts:44`, `:350-355`
+    at `54a74441f`). The docs still name three
+    (`docs/memory.md:264-335` at `54a74441f`). A second setting now sends
+    text to another engine: `threadTitles.model` in `config.json`. It has
+    no Settings row, but `PATCH /api/config` can set it
+    (`server/config.ts:355-360`, `server/routes/config.ts:158-169`). The
+    per-bot switch does not stop it: see P1178 below.
 - **P642 (later, if we build decide and extract). Their calls book usage.**
   Each call of the decide and extract models books one usage row with its
   own trigger.
@@ -259,6 +330,15 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
   - Source: `server/decider/index.ts:323-340` (at `238f2c67e`);
     `server/decider/log.ts:7`;
     `server/extractor/index.ts:1-4`; `server/index.ts:785`.
+  - **v0.1.190 (2026-12-02 note):** a third job of the decide model,
+    `turnEffort`, chooses the reasoning level of a person's direct turn.
+    It is off unless `decider.jobs.turnEffort` is `true`. It waits at most
+    1.5 s before the turn, and nothing books it
+    (`server/decider/turn-effort.ts:7-8`, `:45-61`;
+    `server/decider/index.ts:77-81`; `server/index.ts:7679`, all at
+    `54a74441f`). The log row with `inputTokens` is at
+    `server/decider/index.ts:339`, `:349`. If we build `turnEffort`, its
+    calls book too.
 - **P643 (choice, the step that adds `helperModel`). A bad value of the
   switch.** The reference reads a `"false"` or `0` that a person typed in
   `helperModel` as "never", and the bot keeps working
@@ -289,6 +369,10 @@ Each fact goes to the plan file of its proposal when the author decides it.
     (`server/side-jobs.ts:99-106`). Codex: "Never generateText, or titles
     and compaction would each start a Codex process"
     (`server/drivers/codex.ts:1423-1424`).
+  - v0.1.190: six jobs need the first value, with `thread-title`
+    (`server/side-jobs.ts:107-109` at `54a74441f`). A text call also
+    takes `maxOutputTokens` and `finalTextOnly`
+    (`server/contracts.ts:609-627`).
 - **[P251](context.md)** (each model call books its own usage):
   - The drivers differ on a failed call. Claude books before it checks
     `is_error` (`server/drivers/claude.ts:1832-1839`). The HTTP runtime
@@ -302,6 +386,8 @@ Each fact goes to the plan file of its proposal when the author decides it.
     (`server/drivers/claude.ts:1940`, `server/contracts.ts:667`).
   - Titles and the engine check book nothing (P636,
     `server/thread-title-generate.ts:32`, `server/engine-check.ts:36-65`).
+    v0.1.190: titles book now (`server/side-jobs.ts:189` at `54a74441f`).
+    Only the engine check books nothing.
   - A one-shot call cannot count a conversation again: each one runs in a
     new process or request with no saved session
     (`server/drivers/codex-background-text.ts:108`,
@@ -317,7 +403,10 @@ Each fact goes to the plan file of its proposal when the author decides it.
   (`server/chief-level.ts:17-25`).
 - **[P381](usage-and-budgets.md)** (the cap gate): side jobs give no bot id
   (P639, `server/index.ts:5054`). Titles skip the usage caps (P636,
-  `server/index.ts:7381-7393`).
+  `server/index.ts:7381-7393`). v0.1.190: titles give their bot id and
+  "person waiting" false, so each reached cap stops them
+  (`server/index.ts:5063`, `:7387` at `54a74441f`). The other side jobs
+  do not change.
 - **[P247](context.md)** (the context step): the idle fold of the harness
   goes through the side job `compaction` (`server/index.ts:5186-5188`,
   `:6960`). So the helper writes it for Codex, ACP, Pi and Muse Code bots
@@ -335,7 +424,11 @@ These go into the record pull request of batch 12, not into this plan.
   words" now. It asks for "at most 48 characters" in the language of the
   request (`server/thread-title.ts:49`, `server/thread-title.test.ts:129`).
   A title that is made again has 30 s, not 10 s
-  (`server/thread-title-generate.ts:6`).
+  (`server/thread-title-generate.ts:6`). v0.1.190: each title has 30 s,
+  and a live-call title has 10 s (`server/thread-title-generate.ts:6`,
+  `:16` at `54a74441f`). The prompt line is at `server/thread-title.ts:51`.
+  A title is now a side job, it is booked, and it waits for the first
+  reply (`server/host/thread-titles.ts`).
 - `usage-and-budgets.md` asked if a failed side-job call books usage. It
   does on Claude and HTTP, and it does not on Codex and ACP (see P251
   above).
@@ -372,3 +465,43 @@ The main session gives the P-numbers.
   - Source: `server/system-prompt.ts:81-90`;
     `server/app-settings/places.ts:37-39`; commits `e428b1023`,
     `34a6d3105`.
+
+## Proposals of the update to v0.1.190
+
+The update read the reference from `fa1a92378` to `54a74441f` (v0.1.190).
+The commits from `238f2c67e` to `fa1a92378` are not read yet for this
+feature. The main session gives the P-numbers.
+
+- **P1178 (decision, the step of P209 with P641, `bot-core`). One switch
+  keeps the text of a bot on its own engine.** When a bot has the switch
+  `helperModel` off, no background text of that bot goes to an engine
+  other than its own: not to the helper, and not to a title model. Both
+  settings stay off by default.
+  - **Problem in the reference:** for a title, `find` returns the engine
+    of `threadTitles.model` (`server/side-jobs.ts:317-323` at
+    `54a74441f`) before it checks `helperModelAllowed` (`:350`). So a bot
+    with `helperModel: false`, for example a bot that runs on a local
+    model, still sends its first request and its first reply to the title
+    engine. The docs of the reference tell the person to use the switch
+    for a bot on a local model (`docs/memory.md:297-311` at `54a74441f`). Only a
+    confined thread stays on the own engine
+    (`server/index.ts:7389-7392`). The release problem: "A secret or an
+    access right in the wrong place" (6 of 6 periods, for example
+    v0.1.101 and v0.1.181). This case came with v0.1.190 (the commit
+    `0897f8978`).
+  - Why: the person has one switch for "this bot's text stays here", and
+    it covers each background call. Better than the reference: one check
+    before the choice of any other engine.
+  - Options:
+    - a. The switch covers each engine that is not the bot's own (this
+      proposal).
+    - b. Follow the reference: the switch covers only the helper. Our docs
+      page says that the title model is not covered.
+  - Follow the reference in all else: a confined thread never leaves the
+    own engine, the title model is off by default, and the title model
+    must pass the policy and the hosted check
+    (`server/side-jobs.ts:317-323`, `server/index.ts:7389-7392`).
+  - Source: `server/side-jobs.ts:310-356`; `server/index.ts:7383-7394`;
+    `server/config.ts:355-360`; `server/routes/config.ts:158-169`;
+    `server/side-jobs.test.ts:224-265` (all at `54a74441f`); commits
+    `0897f8978`, `32c7393b3`.

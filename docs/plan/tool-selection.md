@@ -167,6 +167,12 @@ the reference project.
   - Source: `server/agents-bridge-switch.ts:301-304`;
     `server/mcp-gate.ts:315-320`; `server/mcp-gate-config.ts:211`;
     `docs/agents-tool-bridge.md:3-4`, `:72-78`.
+  - v0.1.190: the cost of the problem reaches more bots. An
+    OpenAI-compatible server marked `local: true` now gets the bridge by
+    default, also behind a tunnel (`server/agents-bridge-switch.ts:40-47`,
+    `:298-299` at `54a74441f`). A scope still turns the bridge off for it
+    (`:301-304`). So a local model behind a tunnel gets the short list with
+    no scope, and the full list of agent tools with any scope.
 - **P450 (plan, the new step after 16, `bot-desktop`). The card follows the
   reference.** The card has the same modes, fields, hints and states. The
   save waits for the acknowledgement and is not optimistic. A late error
@@ -205,3 +211,35 @@ the reference project.
     the message of the reference helps the model to stop its tries.
   - Source: `server/mcp-directory.ts:351-353`, `:513-515`, `:548-550`,
     `:563-565`.
+
+## Proposals from the changes up to `54a74441f` (v0.1.190)
+
+The update read the net change from `fa1a92378` to `54a74441f` (the tag
+v0.1.190, 2026-12-01). The changes are in the section "Changes up to
+`54a74441f` (v0.1.190)" of the research file. Each line number below is at
+`54a74441f`. The label P1177 is temporary. The main session gives the
+P-number.
+
+- **P1177 (plan, step 16 and the new step after 16, `bot-engine`, with
+  P443). The app-only filter is one step of the mount, before the scope,
+  for each engine.** One function of `bot-engine::mcp` takes the tool list
+  of a server. First it removes each tool whose `_meta.ui.visibility` leaves
+  out `"model"`. Then it applies the scope. The gate, the chat driver and
+  each driver that mounts a server directly call this function, and a test
+  checks each mount path.
+  - **Problem in the reference:** each MCP client removes app-only tools by
+    itself: the gate, the remote proxy, the chat client and, since
+    v0.1.190, the Pi extension (`server/mcp-gate.ts:395-398`;
+    `server/mcp-remote-proxy.ts:214-217`;
+    `server/drivers/chat-mcp-tools.ts:354`;
+    `server/drivers/pi-mcp-extension.ts:727-729`). Before v0.1.190, the Pi
+    extension did not, so a Pi bot got the app-only tools of a server that
+    it mounted directly. A new client can forget the step in the same way.
+    The release problem: "The size of the tool list of one turn" (v0.1.101,
+    v0.1.111, and this case in v0.1.190).
+  - Why: better than the reference. One step in one place gives the same
+    list to each engine, and a scope narrows the same list.
+  - Source: `server/mcp-app-observer.ts:63-72`;
+    `server/drivers/pi-mcp-extension.ts:727-733`;
+    `server/mcp-gate.ts:395-398`; `server/mcp-remote-proxy.ts:214-217`;
+    `server/drivers/chat-mcp-tools.ts:354`.
