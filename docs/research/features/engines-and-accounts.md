@@ -1231,7 +1231,7 @@ The nine checks, in order (`server/doctor/run.ts:23-25`). The registry check run
 | 5 | `temp-files` | `<file>.<pid>.<id>.tmp` at the top level | Moves each into the backup. Never deletes. | `server/doctor/checks/temp-files.ts:11-26` |
 | 6 | `engine-runs` | `engine-runs/` | Moves orphaned run folders into the backup. A folder that names processes but no server is left for a person. | `server/doctor/checks/engine-runs.ts:22-60` |
 | 7 | `messages-db` | `messages.db`, `messages.db-wal` | Copies the files, then runs `PRAGMA wal_checkpoint(TRUNCATE)` for a log over 64 MiB. Never rewrites a damaged database. | `server/doctor/checks/messages-db.ts:53-97` |
-| 8 | `secret-modes` | 8 private files at the top level | Notes the old mode, then `chmod 0600`. Copies no content. "Not checked on Windows." | `server/doctor/checks/secret-modes.ts:10-42` |
+| 8 | `secret-modes` | 12 private files at the top level: since `9439adb87` also the three files of the Vault and `mcp-oauth.json` (`secret-modes.ts:10-16` at `fa1a92378`; changed after v0.1.187) | Notes the old mode, then `chmod 0600`. Copies no content. "Not checked on Windows." | `server/doctor/checks/secret-modes.ts:10-42` |
 | 9 | `settings-file` | `config.json` | No fix. Points to `openmausbot config restore latest`. | `server/doctor/checks/settings-file.ts:8-29` |
 
 Edge cases:
