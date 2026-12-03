@@ -10,6 +10,10 @@ it, prices it, stops new work at a spend cap, and shows it in the UI.
     tagged release. That section gives the net change from `fa1a92378`.
     The commits from `96ff84455` to `fa1a92378` are not read yet for this
     file.
+  - The section "Changes up to `eb9059671` (v0.1.193)" is at `eb9059671`
+    (2026-12-03), the tag v0.1.193. It gives only the commits of batch 19
+    that change the booking. The range from `54a74441f` to `b73c43d5e` is
+    not read for this file.
 - Rows of [`reference-features.md`](../reference-features.md): "Token usage
   split into new input, cache write and cache read" and "Spend caps for each
   bot and for the workspace, checked before a turn starts", from the plan
@@ -259,6 +263,70 @@ The other commits of the range that this file was checked against:
   `server/model-prices.ts` and `server/prices.ts` have no change in the
   range.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the commits of `b73c43d5e..eb9059671` that batch 19
+gave to this group for the booking. The range from `54a74441f` to
+`b73c43d5e` is not read for this file. Each line number in this section is
+at `eb9059671`, the tag v0.1.193 (2026-12-03).
+
+1. **Kimi turns are booked.** Kimi Code 2.4.1 to 2.8.1 answers
+   `session/prompt` with only a `stopReason`, and its `usage_update` holds
+   only the context size (`server/drivers/acp/kimi-usage.ts:1-6`). So each
+   Kimi turn was booked as 0 tokens before. Now:
+   - The ACP driver has the hook `promptTokens(env, sessionId)`
+     (`server/drivers/acp/driver-hooks.ts:49`). Kimi sets it
+     (`server/drivers/acp/kimi.ts:634`).
+   - The hook starts before the prompt and notes the size of each agent
+     log (`server/drivers/acp/core.ts:1286`; `kimi-usage.ts:140-145`).
+   - After the answer, it reads only the bytes that the prompt appended to
+     `sessions/<workspace>/<session>/agents/<agent>/wire.jsonl`. It skips a
+     link and a log that grew by more than 32 MiB (`kimi-usage.ts:17`,
+     `:35-39`, `:64-86`).
+   - For each `step.end`, input is `inputOther + inputCacheCreation +
+     inputCacheRead`, and output is `output` (`:99-114`). The main agent's
+     steps of the turn and all appended steps of its subagents are added
+     (`:164-178`).
+   - The driver emits the sum as `thread.token-usage.updated`, last before
+     the settle (`core.ts:1321`). The ledger books that event, because no
+     ACP `turn.completed` has `usage` (`core.ts:502`, `:1060`, `:1369`).
+   - Commits: `7dc7efbdba`.
+   - Sections: 3.1 (item 5), 9.
+   - Problems of `changelog.md` section 5: fixes a case of "Usage and cost
+     numbers corrected".
+2. **Edge rules of the Kimi count.** Read from the code, not run:
+   - The check waits for the main agent's `turn.ended` up to 40 times
+     50 ms, so the settle of a turn can wait up to 2 s
+     (`kimi-usage.ts:32`, `:155-163`).
+   - One step with no `inputCacheRead` makes `cachedInput` undefined for
+     the whole turn (`:128`).
+   - A turn with zero input and output gives null, because Kimi writes
+     zeros for a provider that reported none (`:122`, `:130`).
+   - The log `contextTokens` (the last step) is used only when no
+     `usage_update` came (`core.ts:1321`).
+   - Any error gives null, and nothing is booked from the log (`:179-184`).
+   - Commits: `7dc7efbdba`.
+   - Problems: a new small case of "Usage and cost numbers corrected": a
+     provider that omits the cache read on one step hides the cached
+     input of the turn.
+3. **A turn that a Stop settled books nothing from the log.** The emit
+   needs `!state.settled` (`core.ts:1321`).
+   - Commits: `18dc199a03`.
+   - Problems: "Usage and cost numbers corrected" (a fix inside the range).
+4. **Border: engine quotas.** These are outside this feature (section 2).
+   An API-key Claude entry (`requireApiKey: true`) has no plan usage
+   reading now (`server/plan-usage.ts:159`, commit `04f2f824b5`).
+   Antigravity has no usage meter now (`3d08bc5a9c`). An Anthropic API
+   key at its spend limit counts as a usage limit
+   (`server/drivers/retry.ts:51-54`, `a224fc748b`). See
+   [`engines-and-accounts.md`](engines-and-accounts.md).
+
+**Lines that moved.** The cited range `server/drivers/acp/core.ts`
+1305-1335 (section 2) now holds the end of the prompt: the receipt at
+`:1310`, the usage of the answers at `:1312-1319`, and the log tokens at
+`:1321`. The ledger, caps and price files have no change in the commits
+of this section.
+
 ## 2. Files read completely
 
 Paths are relative to the root of the reference project.
@@ -379,6 +447,12 @@ That is 87 files, read in full. Ranges only:
   keys `usage.*`, `trace.*`, `insights.*`, `chat.usage.*` (lines 2648,
   2883-2910, 4357-4495, 5590-5609, 11415-11418, 11678-11721).
 
+- The update to `eb9059671` (v0.1.193): `server/drivers/acp/kimi-usage.ts`
+  (186) completely. `server/drivers/acp/core.ts`: 468-502, 981, 1274-1325,
+  1360-1375. `server/drivers/acp/kimi.ts`: 24, 634.
+  `server/drivers/acp/driver-hooks.ts`: 49. `server/plan-usage.ts`: 70-74,
+  136-160.
+
 Excluded on purpose: the Cloud plan usage (`server/plan-usage*`,
 `CloudUsageMeter*`, `PlanUsage*`, `src/lib/usage-meter.ts`,
 `src/lib/plan-spend.ts`), the analytics snapshot (`src/lib/usage-snapshot.ts`),
@@ -435,7 +509,10 @@ tokens. The drivers make it gross:
    (`:36`, `:55-59`). A cost of 0 stays unknown, not free (`:34`, `:51-52`).
 5. **ACP engines.** opencode 1.18.25 leaves cache reads out of `inputTokens`.
    Other ACP agents count them inside. `promptTokenUsage` makes `input`
-   gross in both cases (`acp/prompt-usage.ts:11-19`).
+   gross in both cases (`acp/prompt-usage.ts:11-19`). Update (v0.1.193):
+   Kimi Code gives no usage in its answer. Its tokens come from its own
+   session log through the driver hook `promptTokens` (see "Changes up to
+   `eb9059671` (v0.1.193)").
 
 Limits and edge cases:
 
@@ -1171,7 +1248,9 @@ route books a call that ends well, and a failed one books nothing
 - Whether a Codex thread resumed in a new process always reports a total
   before the turn (`codex.ts:922-926`). If not, the carried-in total is booked.
 - Whether ACP drivers put `usage` on `turn.completed`, or the ledger uses only
-  the last update.
+  the last update. Answered in v0.1.193: no ACP `turn.completed` has
+  `usage` (`server/drivers/acp/core.ts:502`, `:1060`, `:1369` at
+  `eb9059671`), so the ledger uses the last `thread.token-usage.updated`.
 - When Claude ends a turn with no `usage`. Then the ledger has only the last
   call.
 - Whether the engine's own compaction tokens are inside the turn's usage

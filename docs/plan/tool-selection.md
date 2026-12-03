@@ -243,3 +243,26 @@ P-number.
     `server/drivers/pi-mcp-extension.ts:727-733`;
     `server/mcp-gate.ts:395-398`; `server/mcp-remote-proxy.ts:214-217`;
     `server/drivers/chat-mcp-tools.ts:354`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the files of this feature that the owned commits of the
+range `b73c43d5e..eb9059671` change. The changes are in the section
+"Changes up to `eb9059671` (v0.1.193)" of the research file. The update
+gives no new proposal for this plan.
+
+## New facts from the update to `eb9059671` (v0.1.193)
+
+Each line number below is at `eb9059671`.
+
+- **P1177.** The fact holds at `eb9059671`. The gate still removes each
+  app-only tool from a list before the scope filter, and each client still
+  does it by itself. Only the lines move: `server/mcp-gate.ts:395-398` is
+  now `:395-404` (the filter at `:403`), and
+  `server/drivers/chat-mcp-tools.ts:354` is now `:356`. The scope filter
+  of the gate follows at `server/mcp-gate.ts:405-413`.
+- The "Always allow" key of a generic ACP ask changes
+  (`server/provider-tool-allow.ts:36-53`, `:55-68`). This is an approval
+  fact, not a scope fact. The plan of
+  [`custom-mcp-servers.md`](custom-mcp-servers.md) owns the keys. No
+  proposal here changes.

@@ -5,7 +5,8 @@ The proposals from the research file
 (batch 11, reference commit `42f86aefd`, tag v0.1.184; updated on
 2026-11-28 to commit `e1cc6a290`, after the tag v0.1.186, and on
 2026-11-29 to commit `238f2c67e`, the version commit of v0.1.187, and on
-2026-12-02 to commit `54a74441f`, the tag v0.1.190). The steps, the pull
+2026-12-02 to commit `54a74441f`, the tag v0.1.190, and on 2026-12-03 to
+commit `eb9059671`, the tag v0.1.193). The steps, the pull
 requests and the order are in [`README.md`](README.md). The author decides
 each proposal. Then it becomes a decision, a pull request or a choice, and its
 text leaves this file. A path that starts with `crates/`, `docs/plan/`,
@@ -818,3 +819,70 @@ of its table.
     computer follow the approval level; v0.1.190).
   - Source: research section "Changes up to `54a74441f`", item 9, and
     section 3.2 step 8.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`, the tag v0.1.193. The lead gives these proposals their
+P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the order
+of its table.
+
+- **P1333 (plan, the context step of P247, `bot-core`, with P593 and P860).
+  What woke a turn is one enum, and the last header of a rebuilt text comes
+  from it.** The runtime stores `TurnTrigger` with each turn: `Person`,
+  `TeammateResult`, `CheckBack`, `CardContinuation`. A turn after a
+  compaction is a separate flag. The function that builds the turn text
+  takes the trigger. Only `Person` ends a rebuilt or replayed text with
+  "[Now reply to the user's latest message:]". Each other trigger ends it
+  with "[Current continuation:]". The delta of unseen messages uses the
+  same choice.
+  - Follows the reference in its behaviour: a turn that a teammate result
+    woke is a continuation (`server/index.ts:7719`, `:7729-7734`;
+    `server/turn-context.ts:50`, `:63`, `:92`;
+    `server/delta-context.ts:129-133`; train Z1 `52e796a492`).
+  - Better than the reference, a judgment call: the reference has two
+    booleans, `continuation` and `continuingAfterFold`, and each text
+    builder reads them in its own way (`turn-context.ts:63`, `:82`, `:92`;
+    `delta-context.ts:131`). One enum makes each builder choose for each
+    trigger. Before v0.1.193 the teammate case was missing, and a rebuilt
+    turn told the engine to reply to a person who did not write. Inferred
+    from the commit subjects. No row of section 5 names it.
+  - The headers are constants and the history comes from the store, so the
+    rule of `AGENTS.md` for the text of a delegated turn holds.
+  - Importance: medium.
+- **P1334 (plan, steps 9 and 12, `bot-engine` and `bot-core`, with P596 and
+  P599). The MCP mounts of a bot do not depend on who caused the turn.**
+  The mount set and the tool list of a server are the same on each turn of
+  the bot. The server checks each call against the facts of its own turn.
+  A test runs a person turn and then a teammate report on a warm engine and
+  checks that the pool key did not change.
+  - Follows the reference: the phone server is mounted whenever the bot
+    could use the owner's phones, and its `tools/list` is the same on each
+    turn (`server/host/phones.ts:138-145`; `server/phones/rpc.ts:24`,
+    `:40-41`; `server/phones/host.ts:83-89`, `:126-129`; train Z1).
+  - The reference fixed this problem in v0.1.193: a mount that changed
+    between a turn of the person and a teammate report changed the Claude
+    launch contract. The driver then started the engine again with
+    `--resume` and wrote the whole conversation into the prompt cache again
+    (the commit text). The release problem: 13 "Usage and cost numbers
+    corrected" (v0.1.193). The same idea as P599 for the bearer.
+  - Importance: medium.
+
+## New facts from the update to `eb9059671` (v0.1.193)
+
+- **P860:** a turn that a teammate result woke now also ends a rebuilt text
+  with "[Current continuation:]" (`server/turn-context.ts:63`, `:92`). The
+  cited `turn-context.ts:39-42`, `:67-91` are `:41-44`, `:73-99` at
+  `eb9059671`. See P1333.
+- **P860 and P593:** in a rebuilt context, the request line of a
+  coordinated turn is now a teammate message marked "delivered earlier",
+  with a JSON-encoded body (`server/index.ts:6928`, `:6933`, `:6943`;
+  `server/peer-provenance.ts:179-183`). So the text of a teammate stays
+  marked as data, not as an order of the person.
+- **P602 and P861:** the lines after `server/drivers/retry.ts:54` moved 1
+  down. The cited `:199-207` is `:200-208`, and `mayResendTurn` is
+  `:233-237`. `a224fc748b` adds one more text rule: "reached your
+  specified API usage limits" is `quota` (`retry.ts:55`). The verdict still
+  comes from words.

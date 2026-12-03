@@ -15,7 +15,12 @@ The rows are in [`../reference-features.md`](../reference-features.md):
 port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 (the ACP driver) and step 4 (the registry and its model lists).
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - `eb9059671` (the tag v0.1.193): the changes of the section "Changes up
+    to `eb9059671` (v0.1.193)" and each statement that a change corrects.
+    Its item 6 gives the lines at `eb9059671` of the cited lines that the
+    range moved. The commits from `54a74441f` to `b73c43d5e` are not read
+    for this file.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the changes of the section
     "Changes up to `54a74441f` (v0.1.190)" and each statement that a change
     corrects. Its item 7 gives the lines at `54a74441f` of the cited lines
@@ -573,6 +578,173 @@ These commits of the range change no statement of this file:
   moved the lines of `en.json` and `key-catalog.ts` of item 7.
   `shared/settings-places.ts:54` (3.9.2) did not move.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the range `b73c43d5e..eb9059671`. The commit
+`eb9059671` is the tag v0.1.193. `b73c43d5e` is the tag v0.1.192. Each
+commit of this section is first in v0.1.193 (`git tag --contains`). Each
+line number in this section is at `eb9059671`. The numbers of the
+problems follow the order of the table in section 5 of
+[`changelog.md`](../changelog.md), as in the section "Changes up to
+`54a74441f`". The mark "(changed in v0.1.193)" shows a statement that this
+section changed in place.
+
+The 48 commits from `54a74441f` to `b73c43d5e` are not read for this file.
+They belong to the catch-up batch. A search of them
+(`git log 54a74441f..b73c43d5e`) finds no change to `core.ts`,
+`driver-hooks.ts`, `turn-state.ts`, `kimi.ts`, `gemini.ts`,
+`antigravity.ts`, `antigravity-acp.ts`, `antigravity-runtime.ts`,
+`credential-env.ts`, `chat-notices.ts` or `procs.ts`. So each file of this
+section was the same at `b73c43d5e` as at `54a74441f`.
+
+1. **Kimi: a lost sign-in ends the turn as "signed out", not as an empty
+   turn.**
+   - Commit: `cd3cb098f4` (2026-12-02). The commit also links one shared
+     sign-in folder for engines whose tokens rotate, on a Team Cloud. That
+     part belongs to the engine homes and is not in this file.
+   - The vendor fact, from the code comment: kimi-code 2.5.2 answers a
+     prompt whose sign-in its provider refused with `-32000`
+     "Authentication required: …". A turn that fails in another way on
+     the way to a refresh ends as `end_turn` with no reply, and the stored
+     sign-in then holds the "revoked" mark: a token file with both tokens
+     empty (`server/drivers/acp/kimi-expired.ts:1-3`, `kimi.ts:32-33`).
+   - `classifyKimiError` gives `invalid_credentials` for code `-32000`
+     with a message that starts with "authentication required" and does
+     not hold the word "mcp". A refusal about an MCP server's sign-in is
+     that server's (`kimi-expired.ts:8-16`).
+   - `kimiSignInRefused(env)` is true when a token file holds the revoked
+     mark and no token file holds a token (`kimi.ts:45-65`). It reads the
+     token values, as `kimiTokenHeld` does (`kimi.ts:34-43`).
+   - The adapter now sets `classifyError`, `describeAccountError`,
+     `accountErrorText` and the new hook `signInLost`
+     (`kimi.ts:609-613`). `signInLost` gives nothing for a turn on a local
+     model (`KIMI_MODEL_BASE_URL`).
+   - The new hook: `signInLost?(env)` in `driver-hooks.ts:59`. The core
+     passes it to `endTurn` (`core.ts:500`). An empty `end_turn` with a
+     lost sign-in ends with `stopReason: "auth_required"`, `setup: true`
+     and the new notice "Kimi's sign-in has expired. Sign in again in
+     Settings → AI." (`turn-state.ts:180-182`, `chat-notices.ts:94`).
+   - `describeAccountError` may now return nothing (`core.ts:248`).
+   - Sections it changes: 3.1 (the rows `classifyError` and the hooks),
+     3.2 (item 3) and 3.9.3.
+   - Problems: it fixes one case of #4. The release problem has the same
+     shape as "An expired Claude sign-in is recognised" (v0.1.153). The
+     check still reads the words of the error and the private token file
+     of the CLI. A new wording or a new file layout of the CLI makes it
+     silent. It closes P623 in part, for a Kimi turn only.
+2. **Kimi: its tokens are counted in Spending and Usage.**
+   - Commits: `7dc7efbdba` (2026-12-03) and `18dc199a03` (2026-12-03).
+   - The vendor fact, from the code comment: Kimi Code 2.4.1 to 2.8.1
+     answers `session/prompt` with a stop reason only. Its `usage_update`
+     has the context size only. The tokens of each model call are in the
+     session log of the CLI,
+     `<data root>/sessions/<workspace>/<session>/agents/<agent>/wire.jsonl`
+     (`server/drivers/acp/kimi-usage.ts:1-6`). Before, each Kimi turn
+     was booked with 0 tokens (the commit text).
+   - The new hook `promptTokens?(env, sessionId)` (`driver-hooks.ts:49`).
+     Kimi sets it (`kimi.ts:634`). The core starts the watch before the
+     prompt (`core.ts:1286`) and emits `thread.token-usage.updated` with
+     the result before the turn settles (`core.ts:1321`).
+   - The bounds of the read:
+     - only the bytes that the prompt appended (`kimi-usage.ts:67`);
+     - at most 32 MiB of appended bytes. A larger append is not read
+       (`:17`, `:67`);
+     - no file or folder through a link (`lstat`, `:36`);
+     - a session id that matches `^[\w-]+$` (`:13`);
+     - a wait of up to 40 times 50 ms for the `turn.ended` record of the
+       main agent (`:26-32`). This wait is inside the turn, before it
+       settles.
+   - The input of a step is `inputOther + inputCacheCreation +
+     inputCacheRead`. The steps of subagents are added. A sum of 0 gives
+     no usage, because Kimi writes zeros for a provider that reported
+     none (`kimi-usage.ts:99-114`, `:121-133`).
+   - After a Stop, the turn books nothing: the core emits the tokens only
+     when the turn has not settled (`core.ts:1321`, `18dc199a03`).
+   - Sections it changes: 3.1 (the hooks) and 3.9.3.
+   - Problems: it fixes one case of #13. The source is a private log of
+     the CLI, so it is also a case of #4.
+3. **Antigravity runs only Google's Antigravity CLI, 1.5.1 or later.**
+   - Commit: `ac1c8436d6` (2026-12-02).
+   - The packaged runtime 1.4.3 ("Classic", `agy_acp_server`) is no
+     longer installed, kept or started. Its name now means the CLI
+     (`server/drivers/antigravity-runtime.ts:8-11`, `:218`).
+   - `ANTIGRAVITY_MIN_VERSION` is 1.5.1 (`antigravity-runtime.ts:232`).
+     `refuseAntigravityTooOld` throws a setup error when the
+     `agentInfo.version` of `initialize` is older (`:245-248`). The
+     adapter calls it after `initialize` (`antigravity-acp.ts:541`) and
+     before each session setup (`antigravity.ts:271-272`). A version
+     string with no `x.y.z` in it passes (`:236-238`;
+     `acp/version-probe.ts:20-24`).
+   - An install has no fallback: a failure of the CLI install is thrown
+     (`antigravity-runtime.ts:281-298`).
+   - The Classic sign-in file is not read or converted. So the accounts
+     of the Classic runtime must sign in with Google again (the commit
+     text).
+   - Section it changes: 3.1 (the Antigravity rows stay true). This file
+     has no Antigravity section of its own. See
+     [`engines-and-accounts.md`](engines-and-accounts.md).
+   - Problems: #4. It is also a case of #6: the Classic runtime and the
+     card to switch from it are removed.
+4. **Antigravity gives the app's own name to the runtime.**
+   - Commit: `f17564b6d2` (2026-12-02).
+   - Before, a runtime older than 1.5.1, or of a version that was not
+     known, got the name of another editor from Google's list in
+     `clientInfo`, because such runtimes offer some models only to those
+     editors (the commit text). Now each ACP engine gets one constant,
+     `ACP_CLIENT_INFO` (`driver-hooks.ts:12`; `core.ts:1084`;
+     `antigravity-acp.ts:538`). The hook `clientInfo` is removed.
+   - The update switch of the CLI is now `AGY_CLI_DISABLE_AUTO_UPDATE:
+     "true"`, the value that the CLI's docs name. With `"1"`, the
+     interactive mode still updated itself (`antigravity-acp.ts:299-302`).
+   - Section it changes: 3.1 (the hook count).
+   - Problems: #6 (a workaround added, then removed) and #4 (a vendor
+     value).
+5. **Gemini CLI and Antigravity: the app never opens their stored Google
+   sign-in.**
+   - Commits: `4c8aa6709a` and `ab2fba1369` (2026-12-02).
+   - Gemini: before, the app parsed `~/.gemini/oauth_creds.json` (the
+     tokens and the expiry) to decide if the CLI was signed in, and each
+     new session asked for the API-key method first, with or without a
+     key. Now the file is only looked for (`gemini.ts:14-20`). The
+     method is `gemini-api-key` when `GEMINI_API_KEY` is set,
+     `vertex-ai` when `GOOGLE_API_KEY` is set, `oauth-personal` when the
+     file exists, else none (`gemini.ts:24-27`). So a turn with no key
+     and no sign-in never starts the browser sign-in of the CLI.
+   - Antigravity: the token file of a profile is checked with
+     `access(R_OK)`, not read (`antigravity-acp.ts:333-337`).
+   - Kimi does the opposite in the same release: it reads its token
+     values (item 1).
+   - Problems: it fixes one case of #5 and one of #4.
+6. **Lines that moved.** The range moved these lines that the section
+   "Changes up to `54a74441f`" and the marks "at `54a74441f`" cite. The
+   facts do not change.
+
+   | File | At `54a74441f` | At `eb9059671` |
+   |---|---|---|
+   | `server/drivers/acp/core.ts` | `:338-343`, `:422`, `:592`, `:593`, `:600-602`, `:603-604`, `:569`, `:587`, `:636`, `:684`, `:753`, `:767`, `:771`, `:945`, `:953-954`, `:1023`; 1538 lines | `:339-344`, `:417`, `:587`, `:588`, `:595-597`, `:598-599`, `:564`, `:582`, `:631`, `:679`, `:748`, `:762`, `:766`, `:943`, `:951-952`, `:1021`; 1533 lines |
+   | `server/drivers/acp/turn-state.ts` | `:47`, `:49`, `:98` | `:48`, `:50`, `:99` |
+   | `server/drivers/antigravity.ts` | `:202-204`, `:205` | `:197-199`, `:200` |
+   | `server/credential-env.ts` | `:102-113` | `:109-120` |
+
+   The rule for other lines of `core.ts` at `54a74441f`: lines 67 to 373
+   moved by +1, 381 to 847 by -5, 855 to 882 by -4, 921 to 1050 by -2,
+   1074 to 1254 by +11, 1280 to 1332 by +7, 1351 to 1510 by -6. The
+   `kimi.ts` lines after line 42 moved by +23 (to line 583), and the
+   `driver-hooks.ts` lines after line 49 by +10. Lines `:22` and `:27`
+   of `credential-env.ts` did not move.
+
+These commits of the range change no statement of this file:
+
+- `52e796a492` (a train of pull requests). Its ACP part keeps a retry of
+  the core open to a Stop while it prepares. See
+  [`acp-core.md`](acp-core.md). Its `credential-env.ts` part makes
+  `stripWorkspaceCredentialEnv` compare names without case and adds
+  `stripProviderCredentialEnv` (`credential-env.ts:58-68`). The ACP core
+  does not call either. It still deletes the keys of both lists by their
+  exact name (`core.ts:341-343`). Problem #5.
+- `fae1b3d895` and `3ef5c5b61e`: their read files are not ACP engine
+  files. See [`harness-upgrades.md`](harness-upgrades.md).
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -756,13 +928,16 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` |
 | `askTool` | none | the steering engine | `capabilities.ts:19` |
 | `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them | `core.ts:338-343` |
-| `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code | `core.ts:353` |
+| `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code. At `eb9059671` also Kimi (`kimi.ts:609`) (changed in v0.1.193) | `core.ts:353` |
 | `limitFacts` (hook) | `{limit: "engine"}` | Antigravity, Cline, OpenCode | `core.ts:1384` |
 | `statusLog` (hook plus data) | none | OpenCode, Qwen | `core.ts:215` |
 
 `server/drivers/acp/driver-hooks.ts:9-63` adds 16 optional hooks. The
 steering engine and Antigravity set most of them. The custom engine sets
-none (`custom.ts:18-34`).
+none (`custom.ts:18-34`). At `eb9059671` it has 17 hooks
+(`driver-hooks.ts:14-73`): `clientInfo` is removed, and `promptTokens`
+(`:49`) and `signInLost` (`:59`) are new. Kimi sets both new hooks
+(`kimi.ts:613`, `:634`) (changed in v0.1.193).
 
 `acpCapabilities` (`capabilities.ts:4-23`) maps an adapter to the
 capabilities that the rest of the app sees. For all ACP engines it says:
@@ -796,7 +971,11 @@ in" or "signed out" in the status of each engine.
    token (`kimi.ts:25-50`). The file name has two forms: one for each region
    (`:25-27`). A file with both tokens empty is a revoked login. Any read
    error means signed out (`:47-49`). Sign-out deletes the files, because
-   the CLI has no logout command (`:65-72`).
+   the CLI has no logout command (`:65-72`). At `eb9059671` the check is
+   `kimi.ts:28-43` and `:66-74`. A turn that ends with nothing said reads
+   the files again: when a token file holds the revoked mark and no file
+   holds a token, the turn ends as `auth_required`, not as an empty turn
+   (`kimi.ts:45-65`, `:613`) (changed in v0.1.193).
 4. **The steering engine.** The turn gate checks only that `auth.json`
    exists (`grok.ts:37-39`). The status runs `<steering-cli> models`
    (`grok-sign-in.ts:13-62`):
@@ -1341,6 +1520,12 @@ that differ by engine:
   with `default` for each level, because kimi-code 2.4.1 runs the mode of
   its `config.toml` but reports `default`. A refusal other than -32601
   fails the turn (`kimi.ts:585-600`) (changed after v0.1.187).
+- At `eb9059671` the adapter maps the error `-32000` "Authentication
+  required" to `invalid_credentials` and names an expired sign-in
+  (`kimi-expired.ts:8-21`, `kimi.ts:609-613`). It reads the tokens of each
+  turn from the session log of the CLI, `wire.jsonl`
+  (`kimi-usage.ts:1-6`, `kimi.ts:634`). Before, each Kimi turn was booked
+  with 0 tokens (changed in v0.1.193).
 
 #### 3.9.4 The steering engine
 
@@ -1534,7 +1719,8 @@ fields that this feature uses, by kind:
 - Keys: `credentialEnv` (data), `transformEnv`, `applyTurnEnv` (hooks).
 - Limits and errors: `engineTools` (number), `classifyError`, `limitFacts`,
   `describeAccountError`, `promptUnreachedModel` (hooks), `statusLog`
-  (path, parser, `shared`).
+  (path, parser, `shared`). At `eb9059671` also `signInLost` and
+  `promptTokens` (hooks) (changed in v0.1.193).
 - Process: `shareProcess`, `restartOnMcpChange`, `resumeMethod`,
   `mcpServersFromLaunch`, `ownMcpOverHttp` (flags), `spawnFingerprint`,
   `buildPromptText` (hooks).
@@ -2073,10 +2259,10 @@ follows the reference says so.
 
 | Problem | What the reference does here | Proposal |
 |---|---|---|
-| Sign-in to an engine, and engine CLIs that change (v0.1.14, v0.1.54, v0.1.101, v0.1.177, v0.1.178, v0.1.182) | Each adapter pins vendor facts to versions in comments: OpenCode 1.18.27 to 2.3.2, the steering engine CLI 1.0.0 to 1.0.89, Kimi 0.29.1 to 2.5.3, Cline 3.0.70 and 3.0.74, Copilot 1.0.103 and 1.0.105, Qwen 0.24, `dsh` 0.2.1 to 0.2.3. Only the steering engine (images, tool scope) and DeepSeek (plugin) check a version at run time. The brief sign-in failure of v0.1.177 and v0.1.178 is handled by fail-open checks (the steering engine, Copilot) and by "a failed model read is not a sign-out" (`custom-model-catalog.ts:72-77`). Kimi, Cline and DeepSeek still fail closed | P499, P611 (follows the reference), P614, P616, P623 |
+| Sign-in to an engine, and engine CLIs that change (v0.1.14, v0.1.54, v0.1.101, v0.1.177, v0.1.178, v0.1.182) | Each adapter pins vendor facts to versions in comments: OpenCode 1.18.27 to 2.3.2, the steering engine CLI 1.0.0 to 1.0.89, Kimi 0.29.1 to 2.5.3, Cline 3.0.70 and 3.0.74, Copilot 1.0.103 and 1.0.105, Qwen 0.24, `dsh` 0.2.1 to 0.2.3. Only the steering engine (images, tool scope) and DeepSeek (plugin) check a version at run time. The brief sign-in failure of v0.1.177 and v0.1.178 is handled by fail-open checks (the steering engine, Copilot) and by "a failed model read is not a sign-out" (`custom-model-catalog.ts:72-77`). Kimi, Cline and DeepSeek still fail closed. At `eb9059671` Antigravity also checks a version at run time: it refuses a runtime older than 1.5.1 (`antigravity-runtime.ts:232-248`). Kimi finds a lost sign-in by the words of the error and by its token file (`kimi-expired.ts:8-16`, `kimi.ts:45-65`) (changed in v0.1.193) | P499, P611 (follows the reference), P614, P616, P623 |
 | The size of the tool list (v0.1.101) | One retry with smaller MCP lists, learned from the words of the refusal, in memory. `engineTools` 24 for OpenCode, 32 for the others | P130, P620 |
 | The person's own engine config reaches the bots (v0.1.170) | OpenCode sets `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1`. Its global config, plugins and MCP servers still load. Pi has its own agent folder (v0.1.175) | P103, P504, P618, P619 |
-| Usage and cost numbers corrected (v0.1.170) | Not in these files. The OpenCode Go meter reads percent windows, and puts a rolling window into a 5-hour slot (`server/plan-usage.ts:239-258`) | P378 to P383 |
+| Usage and cost numbers corrected (v0.1.170) | At `eb9059671` Kimi reads its tokens from the session log of its CLI (`kimi-usage.ts`). Before, each Kimi turn was booked with 0 tokens (changed in v0.1.193). Not in the other files. The OpenCode Go meter reads percent windows, and puts a rolling window into a 5-hour slot (`server/plan-usage.ts:239-258`) | P378 to P383 |
 | A turn or a wait that does not end (v0.1.132) | The 2-minute usage-limit stop and the 5-minute no-signs stop came in commit `b3eefc4f2`. The first works only with a status log, so the others wait 5 minutes. Discovery and probes have limits (section 3.8) | P615 (follows the reference) |
 | A file written over after a failed read (v0.1.103, v0.1.151) | Qwen and OpenCode write over a config file of the person that does not parse | P103, P618 |
 | A secret in the wrong place (v0.1.19, v0.1.92, v0.1.101) | OpenCode provider keys are plain text on the desktop. The steering engine and Kimi write local-model keys into the person's config with no file mode | P19, P103, P617 |

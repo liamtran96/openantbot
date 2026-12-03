@@ -5,13 +5,17 @@ deny lists of a bot for native tools and MCP tools, the selector syntax, the
 sub-names of the agent tools, the MCP gate, the "Tool selection" card of the
 Access settings, and the table of engine support.
 
-- Reference project: the local clone, two commits.
+- Reference project: the local clone, three commits.
   - `83d18e3af`: all parts, unless the text names another commit.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that has the mark "(changed
     in v0.1.190)". A line number with "at `54a74441f`" is at that commit.
     The commits from `83d18e3af` to `fa1a92378` are not read yet for this
     file.
+  - `eb9059671` (2026-12-03, the tag v0.1.193): the section "Changes up
+    to `eb9059671` (v0.1.193)". A line number in that section is at
+    `eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read
+    for this file.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -172,6 +176,61 @@ at `src/components/bot-settings/AccessSection.tsx:752`), and the commits
 that change other fields of `server/routes/bot-patch.ts`,
 `server/request-auth.ts`, `server/store.ts`, `server/team-backup.ts` and
 `server/drivers/chat-mcp-tools.ts`.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+One reader read, from the range `b73c43d5e..eb9059671`, the files
+`mcp-gate.ts` and `chat-mcp-tools.ts` of `52e796a49`,
+`provider-tool-allow.ts`, `mcp-tool-schema.ts`, `tool-list-budget.ts` and
+`tool-schema-profile.ts` of `fae1b3d89`, and
+`server/routes/internal-mcp.ts` of `81bd2fee9`. Each of these commits is
+in the tag v0.1.193 and in no earlier tag. Each line number in this
+section is at `eb9059671`. The commits from `54a74441f` to `b73c43d5e`
+are not read for this file. The scope rules (`tool-scope.ts`, the gate
+call check and the list filter) do not change in what they decide.
+
+1. **The "Always allow" key of a generic ACP ask** (`fae1b3d89`). An ACP
+   engine can ask for a tool with a generic name and name the tool only in
+   its summary ("Run mcp_<server>_<tool>"). `providerRequestTool` now
+   finds the server and the tool from the summary. It accepts the result
+   only when exactly one configured server or built-in bridge fits the
+   name (`server/provider-tool-allow.ts:36-53`). The key is
+   `provider-tool:<instance>:<server>:<tool>:<fingerprint of the server
+   config>` (`:55-68`). The host builds the key with this
+   function (`server/index.ts:6441-6447`, read in the range 6430-6460).
+   `providerToolAllowKey` (`:70-77`) is the old entry point. The cite
+   `provider-tool-allow.ts:37-47` of section 3.9 is now `:55-77`. The
+   scope check of the gate does not change. Problems of section 5: none.
+2. **The gate trims a tool result in a new way** (`52e796a49`). This file
+   does not describe the trim. [`agent-tools.md`](agent-tools.md) and
+   [`custom-mcp-servers.md`](custom-mcp-servers.md) own it. The scope
+   checks of the gate keep their order: the call check
+   (`server/mcp-gate.ts:322-336`), the app-only filter (`:395-404`), the
+   scope filter of the list (`:405-413`), the schema fit (`:414-416`),
+   then the tool limit and the share of the session (`:422-427`).
+3. **The protected tools of the list budget** (`fae1b3d89`).
+   `request_credential` and the three `COMPOSIO_*` entry tools are
+   protected now (`server/tool-list-budget.ts:44-47`). Under a profile
+   with a list budget, `fitToolList` cuts their schema last
+   (`server/mcp-tool-schema.ts:108-138`, `:116-118`). This does not change
+   which tools a scope lets through.
+4. **`internal-mcp.ts`** (`81bd2fee9`). The route decides who the other
+   bots are from `audienceOf` now (`server/routes/internal-mcp.ts:95-110`,
+   `server/department-access.ts:108-116`). A search of the file finds no
+   `toolScope`. This changes no fact of this file.
+
+Cited lines that move by `eb9059671`. The code at each new line is the
+same.
+
+| Cite | Line at `eb9059671` |
+|---|---|
+| `server/mcp-gate.ts:395-398` at `54a74441f` (point 1 of the section above) | `:400-403` |
+| `server/drivers/chat-mcp-tools.ts:354` at `54a74441f` (the same point) | `:356` |
+| `server/provider-tool-allow.ts:37-47` (section 3.9) | `:55-77` |
+
+Line counts at `eb9059671`: `server/mcp-gate.ts` 446 (428 at `83d18e3af`,
+441 at `54a74441f`), `server/provider-tool-allow.ts` 84,
+`server/drivers/chat-mcp-tools.ts` 1000.
 
 ## 2. Files read completely
 
@@ -1021,7 +1080,9 @@ Our rules that already differ from the reference:
   outside the scope before a driver does.
 - Whether the host routes behind the agents, phone and data tools check
   the live scope at each call (`server/routes/internal-mcp.ts` was not
-  read).
+  read). Update (v0.1.193): the file was read only at `:1-4`, `:24` and
+  `:95-110`. A search finds no `toolScope` in it. So the scope is not
+  checked in this file. A check in a caller is still possible.
 - Whether `roomSessions` starts a new engine session when only the scope
   changes.
 - Whether a turn can start on a new bot in the team apply window.
@@ -1057,3 +1118,15 @@ Our rules that already differ from the reference:
     order and the live check of app cards: `bot-duplicate.ts:13-26`,
     `request-auth.ts:584-588`, `team-apply.ts:221-231`,
     `team-backup.ts:184-198`, `chat-apps-mcp.ts:300-318`.
+
+**Not verified in the update to v0.1.193:**
+
+- The other commits of the range that change a file this feature cites
+  were not read: `fae1b3d89` in `server/store.ts`, `server/config.ts`,
+  `packages/phone-protocol/src/wire.ts`, `server/drivers/claude.ts`,
+  `server/drivers/codex.ts` and `server/drivers/chat-mcp-tools.ts`, and
+  other commits in `server/request-auth.ts`, `server/routes/bot-patch.ts`,
+  `server/routes/bots-create.ts`, `server/drivers/acp/core.ts` and
+  `server/index.ts`. Their cites are not checked at `eb9059671`.
+- The tests of the key of a generic ACP ask. Nobody here read
+  `server/provider-tool-allow.test.ts` at `eb9059671`.

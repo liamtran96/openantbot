@@ -379,6 +379,99 @@ section does not record them.
 | `EngineUsage.tsx:160` (3.7, item 2) | `:162` |
 | `EngineUsage.tsx:41-69`, `:126-175` (5.4) | `:43-71`, `:128-177` |
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the range `b73c43d5e..eb9059671` (batch 19). The tag
+v0.1.193 is commit `eb9059671`. Each commit of the table is in v0.1.193.
+Each line number in this section is at `eb9059671`. The commits from
+`54a74441f` to `b73c43d5e` are not read for this file. But `git diff
+54a74441f b73c43d5e` is empty for `server/limit-failover.ts`,
+`server/host/limit-takeover.ts`, `server/host/peer-limit-resend.ts`,
+`server/drivers/retry.ts` and `server/engine-memory.ts`, so the lines at
+`54a74441f` are the base of this section. The problem numbers are the rows
+of section 5 of [`../changelog.md`](../changelog.md), counted 1 to 17 in the
+order of its table. The pause, the incidents and the sign-in resume did not
+change: `server/host/bot-holds.ts`, `server/incidents.ts`,
+`server/host/chief-notices.ts` and `server/host/sign-in-resume.ts` have no
+diff in this range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| An API key at the spend limit of its owner is now a usage limit (`quota`), so the backups take over. Anthropic answers this case with HTTP 400 and the words "You have reached your specified API usage limits". Before, the `400` row made it `invalid_request`, and no backup took over. Problem: 4 (a provider text), and the section 6 row "A bot at a usage limit" | `a224fc748b` | v0.1.193 | `server/drivers/retry.ts:55` (`USAGE_LIMIT`), doc comment `:52-54`; the `quota` row `:70` comes before the `400` row `:75` | 3.9 (item 7) |
+| Another sign-in to the same subscription engine can now take over when the limited engine bills each use, not only when the backup bills each use. So a subscription sign-in can take over from a pay-per-use key at its limit. Two subscription sign-ins stay blocked. Problem: none. Section 6 row "A bot at a usage limit" (more take-overs) | `fd1cc25148` | v0.1.193 | `server/limit-failover.ts:23-28` (`limitBackupAllowed(from, to, toConfig?, fromConfig?)`, the rule at `:27`); the callers give the config of the limited engine: `server/index.ts:8419` (flow B), `server/host/limit-takeover.ts:187` (the `same-plan` skip), `server/host/peer-limit-resend.ts:121` (`nextBackup`); test `server/limit-failover.test.ts:35-41` | 3.3 (item 4), 3.6 (item 6), 7 |
+| Antigravity is now a subscription engine for the limit rules, and an account-only engine: no key makes it bill each use. So a second Google account never takes over at a usage limit. Another sign-in still takes over at a sign-out (`limit-takeover.ts:186-187`). Both lists are by driver name. Problem: none. Section 6 row "A bot at a usage limit" (fewer take-overs) | `49d6fdcafa` | v0.1.193 | `shared/limit-backup.ts:2` (`SUBSCRIPTION_DRIVERS`); `server/limit-failover.ts:16` (`ACCOUNT_ONLY_DRIVERS`), `:27` | 3.6 (item 6), 8 (items 14 and 16) |
+| An ACP turn that ended with nothing said now asks the driver if its stored sign-in is lost. When the driver says so, the turn ends `ok: false`, stop reason `auth_required`, with a `setup: true` error, not `empty_turn`. Only Kimi has the hook. The prompt was sent, so the turn has no `unsent`, and the sign-in resume does not send it again. Problem: 4 (kimi-code rotates its tokens) | `cd3cb098f4` | v0.1.193 | `server/drivers/acp/turn-state.ts:178-182`; `server/drivers/acp/driver-hooks.ts:57-59`; `server/drivers/acp/core.ts:500`, `:502`; `server/drivers/acp/kimi.ts:613`; `server/chat-notices.ts:94` | 3.8 (no statement wrong; see below) |
+| The memory wrapper of the registry keeps one owner for each thread. A newer `sendTurn` on the thread ends the earlier owner. A refusal while the turn waits for memory now carries the turn id of the owner when the wrapper knows it. Before, a `turn.completed` with no turn id could leave the thread refused for good (commit text). Problems: 1 and 7 | `52e796a492` (train Z1) | v0.1.193 | `server/engine-memory.ts:887-897`, `:912-920`, `:930-967` (`:932-934`, `:937`) | none (no statement wrong) |
+
+**What a lost Kimi sign-in does now** (`cd3cb098f4`). This is inferred
+from the code. No test of the take-over covers it.
+
+1. `endTurn` gives `auth_required` with `setup: true`
+   (`server/drivers/acp/turn-state.ts:181`). The text is "Kimi's sign-in has
+   expired. Sign in again in Settings → AI." (`server/chat-notices.ts:94`).
+2. `signedOutStop` is true for it, because the words are not a credits or
+   quota text (`server/host/limit-takeover.ts:92-96`). So flow C can treat
+   it as a sign-out, and the "needs setup" mark of 3.8 applies.
+3. `unsent` is set only when the prompt was not sent
+   (`server/drivers/acp/core.ts:502`). This path always comes after the
+   prompt was sent. So no sign-in resume wait is made (3.8, item 1).
+4. The hook reads the credential folder of Kimi with synchronous file reads
+   at the end of the turn (`server/drivers/acp/kimi.ts:613`). A Kimi
+   instance with `KIMI_MODEL_BASE_URL` (an endpoint) never uses it.
+
+**The spend limit and flow B** (`a224fc748b`). The startup hold of Claude
+(flow B) catches a usage limit only on a frame with `error ===
+"rate_limit"` (`server/drivers/claude-auth-recovery.ts:32`). The test of the
+commit gives the spend-limit frame `error: "invalid_request"`. So flow B does
+not catch it. It goes by flow C (the quota switch). This is inferred. The
+other readers of `USAGE_LIMIT` get the new words too:
+`server/drivers/engine-errors.ts:97`, `server/drivers/claude-limits.ts:43`,
+`server/drivers/claude.ts:1308`, `:1485`,
+`server/drivers/codex-errors.ts:41`, `:65`, `:97`,
+`server/claude-keepwarm.ts:115`, `server/claude-warm-summary.ts:44`.
+
+**Not read here, for the lead.** `c08ab31bbb` adds
+`server/host/continue-after-limit.ts`, changes
+`server/routes/limit-resets.ts`, and gives an assignment a `usageLimit
+{resetsAt?, engine?}` (`server/runtime/store.ts:58`). So 3.7 "Continue at
+the reset" can change. This group did not read those two files.
+
+**Cited lines that move.** Each new line was checked by its text at
+`eb9059671`.
+
+| Cite at `54a74441f` | At `eb9059671` |
+|---|---|
+| `server/limit-failover.ts:18-31` (`limitBackupAllowed`, 3.6 item 6, 7) | `:20-28` (the code changed) |
+| `limit-failover.ts:117` (the cap of 500 rows) | `:122` |
+| `limit-failover.ts:130`, `:148`, `:152` | `:133`, `:151`, `:155` |
+| `limit-failover.ts:73-74` (`HOLD_MATCH_MS`) | `:76-77` |
+| `server/drivers/retry.ts:51-54`, `:69` (3.9 item 7) | `:51-55`, `:70` (the code changed) |
+| `retry.ts:200-236`, `:207`, `:238-242`, `:244-271` | `:201-237`, `:208`, `:239-243`, `:245-272` |
+| `retry.ts:110-117`, `:202`, `:209`, `:219` (masked status) | `:111-118`, `:203`, `:210`, `:220` |
+
+The writer checked these commits too. They touch a file that this file
+cites, but they change no statement of this file: the other files of train
+Z1 (`52e796a492`), `server/host/person-waits.ts` (`3e1006ec6d`,
+`d0bc0b7d8f`, `19fe17442e`), and `server/request-card.ts` (`fae1b3d895`).
+
+New fact from train Y1 (`c08ab31bbb`, v0.1.193), from a read of
+`server/routes/limit-resets.ts` and `server/config.ts` only. Another
+worktree owns this train. Section 3.7 and P468 can change:
+
+- The config has a new optional flag `continueAfterLimit`
+  (`server/config.ts:213`).
+- `continueAfterReset` makes a one-time automation of the type
+  `limit_reset`. The automation continues a conversation when the limit of
+  its engine resets (`server/routes/limit-resets.ts:63-86`). If an
+  automation already waits on that engine, the route returns it with
+  status 200 (`:67-68`).
+- With a `wait`, the automation waits for the engine of a teammate. Its
+  text tells the requester to read the conversation. If the work is not
+  done, the requester hands the rest back to that teammate with
+  `coordinate_bots` (`pickUpInstructions`, `:43-47`; `:72-74`).
+- Not read: `server/host/continue-after-limit.ts`, which uses the flag.
+  So when the flag starts the automation is not verified.
+
 ## 2. Files read completely
 
 Line counts are from `wc -l` at `83d18e3af`. "Ranges" means that the reader
@@ -433,7 +526,7 @@ read only the given lines of a large file.
 | engine-recovery | `server/setup-recovered.e2e.test.ts` | 80 |
 | engine-recovery | `server/drivers/engine-errors.ts` | 234 |
 | engine-recovery | `server/drivers/engine-errors.test.ts` | 329 |
-| engine-recovery | `server/drivers/retry.ts` | 258 (271 at `54a74441f`) |
+| engine-recovery | `server/drivers/retry.ts` | 258 (271 at `54a74441f`, 272 at `eb9059671`) |
 | engine-recovery | `server/drivers/retry.test.ts` | 224 |
 | engine-recovery | `server/drivers/acp/rpc-error.ts` | 69 |
 | engine-recovery | `server/drivers/acp/rpc-error.test.ts` | 93 |
@@ -750,7 +843,11 @@ What the catch does:
 4. The next backup is the first one at or after `automaticRecoveryIndex`
    whose engine is enabled (`:8428-8431`):
    - for an engine limit, it is never the same instance, and never another
-     sign-in to the same plan (`limitBackupAllowed`).
+     sign-in to the same plan (`limitBackupAllowed`). At `eb9059671` another
+     sign-in to the same plan is allowed when the limited engine or the
+     backup bills each use, but never for Antigravity
+     (`server/limit-failover.ts:27`; `server/index.ts:8419` gives the config
+     of the limited engine) (changed in v0.1.193).
    - for a sign-in refusal, it is never the same instance, so the other
      models of the signed-out engine are skipped. A second instance of the
      same driver is still tried (`automatic-recovery.e2e.test.ts:275`).
@@ -997,7 +1094,12 @@ How the backups are chosen (`weighBackups`, `:198-223`):
    "rotating accounts to get past a provider's usage limit breaks its terms
    and can get the accounts closed". An API key that bills each use is
    allowed (`limit-failover.ts:18-31`). For a sign-out, another sign-in is
-   allowed (`limit-takeover.ts:183-184`).
+   allowed (`limit-takeover.ts:183-184`). At `eb9059671` the key can be on
+   either side: a subscription sign-in can take over from a pay-per-use key
+   at its limit (`limit-failover.ts:27`, `fd1cc25148`). An Antigravity
+   backup never takes a limit from another Antigravity sign-in, because no
+   key makes it bill each use (`ACCOUNT_ONLY_DRIVERS`, `:16`, `49d6fdcafa`)
+   (changed in v0.1.193).
 
 What the person hears (`limit-notices.ts`, `limit-takeover.ts:244-256`):
 
@@ -1231,7 +1333,10 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
      status form, or in a text with no status form. A 429 or a 503 whose
      body has such a number is retried. Words still decide first.
 7. A usage limit stays terminal even when its words look like a rate limit
-   (`retry.ts:48-51`, `:66`). A 429 with a wait longer than 2 minutes is a
+   (`retry.ts:48-51`, `:66`). At `eb9059671` the words "reached your
+   specified API usage limits" are a usage limit too, before the `400` row.
+   So an API key at its spend limit is `quota`, not `invalid_request`
+   (`retry.ts:55`, `:70`, `:75`, `a224fc748b`) (changed in v0.1.193). A 429 with a wait longer than 2 minutes is a
    usage limit (`engine-errors.ts:14-22`). An ACP engine that stays quiet
    after a limit error is stopped after `OMB_ACP_LIMIT_QUIET_MS` (default 2
    minutes, `:11-18`).
@@ -1906,7 +2011,7 @@ Our code today:
 | Replay rule | `resume-recovery.ts:16-42`, `nothingRan` (`turn-outcome.ts:144-151`) | not planned | A function in `bot-core` that follows the reference (item 16) |
 | Backup lists | `bot.fallback` (5) and `automaticRecovery` (`automatic-recovery.ts`, `routes/bot-patch.ts:254-275`) | `bot-core`, a new `recovery` module | A bounded type (item 15) |
 | Holds and going back | four JSON files, and sets in memory (`limit-resets.ts`, `limit-takeover.ts`, `limit-failover.ts`, `limit-notices.ts`) | `bot-core`, the store of step 8 | Tables in one store (items 3 and 4) |
-| Account rotation | `limitBackupAllowed` (`limit-failover.ts:18-31`) | not planned | Follow the reference (item 16) |
+| Account rotation | `limitBackupAllowed` (`limit-failover.ts:18-31`; `:20-28` at `eb9059671`, a key on either side, never Antigravity) | not planned | Follow the reference (item 16) |
 | Pause | `host/bot-holds.ts`, `routes/bot-holds.ts`, the check in `beginTurn` (`index.ts:7443`) | `bot-core`, the admission of step 13 | A typed refusal in one gate (items 5, 6, 7 and 13) |
 | Incidents | `incidents.ts`, `host/chief-notices.ts`, the retry endpoint (`index.ts:13701-13732`) | `bot-core`, after steps 14 and P314 | The ledger in the store, and the limit enforced (items 8 and 9) |
 | Sign-in resume | `host/sign-in-resume.ts` | `bot-core` | The waits in the store (item 12) |
@@ -2006,7 +2111,11 @@ and change only what the reason names.
     engine names.** The reference has `REPORTED_DRIVERS` and
     `SHOWN_ONLY_METERS = {antigravity: "Gemini"}` by name (`limit-resets.ts:22`,
     `:25`), and frame shapes tied to Claude Code versions
-    (`claude-auth-recovery.ts:23-24`, `:35-36`).
+    (`claude-auth-recovery.ts:23-24`, `:35-36`). At `eb9059671` two more
+    lists by name decide who may take a limit: `SUBSCRIPTION_DRIVERS` adds
+    `antigravityAgent` (`shared/limit-backup.ts:2`), and
+    `ACCOUNT_ONLY_DRIVERS = {antigravityAgent}` (`limit-failover.ts:16`)
+    (changed in v0.1.193, `49d6fdcafa`).
     - Reason: `AGENTS.md`: "Engine behaviour is gated by capability flags on
       the driver, never by a driver's name."
 15. **A bounded type for the backups of a bot.** A type that holds at most 5
@@ -2032,7 +2141,7 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
 | Problem | In this feature | Source |
 |---|---|---|
 | A bot at a usage limit (section 6) | Yes, the main subject. At first a second engine took over (v0.1.111, v0.1.132). Then only "a backup you chose" took over (v0.1.166). With no backup, the bot "stops at the limit" (v0.1.175). The code matches the last state: a bot with no chosen backup waits | `limit-takeover.ts:193-197` |
-| Sign-in to an engine, and engine CLIs that change | Yes. Frame shapes are tied to Claude Code 2.1.272, 2.1.295, 2.1.296 and 2.1.312. Other versions: Grok 1.0.25, OpenCode 1.18.27 and 2.2.5. "auth_required" also means "no credit" on ACP engines. The v0.1.178 fix "a brief sign-in hiccup no longer ... hands the chat to the backup engine" was not traced to its commit (section 9) | `claude-auth-recovery.ts:23-50`, `claude-bot-settings.ts:68-71`, `acp/grok.ts:254-260`, `limit-takeover.ts:89-93` |
+| Sign-in to an engine, and engine CLIs that change | Yes. Frame shapes are tied to Claude Code 2.1.272, 2.1.295, 2.1.296 and 2.1.312. Other versions: Grok 1.0.25, OpenCode 1.18.27 and 2.2.5. "auth_required" also means "no credit" on ACP engines. At `eb9059671`: Anthropic's spend-limit text is a usage limit (`retry.ts:55`, `a224fc748b`), and a Kimi turn that ends with nothing said is `auth_required` when its stored sign-in is lost (`acp/turn-state.ts:178-182`, `cd3cb098f4`) (changed in v0.1.193). The v0.1.178 fix "a brief sign-in hiccup no longer ... hands the chat to the backup engine" was not traced to its commit (section 9) | `claude-auth-recovery.ts:23-50`, `claude-bot-settings.ts:68-71`, `acp/grok.ts:254-260`, `limit-takeover.ts:89-93` |
 | A turn or a wait that does not end | Yes. The 20-minute stall makes an incident. Guessed holds end after 1 hour. The sign-in rechecks stop after 5 reads. A probe has a 30 s limit. Open: `quotaSwitch` waits for `settled` with no limit (`quota-switch.ts:255`). The Claude hold waits for `retire` with no limit of its own (`claude-auth-recovery.ts:88-95`). The stop loop of a pause has no limit | `index.ts:4915`, `limit-resets.ts:110`, `sign-in-resume.ts:23`, `engine-install.ts:18` |
 | The same work done two times, or lost | Yes. Guarded by `nothingRan`, by the driver's proof, and by "finished since reported". Lost with no notice: the muted 6th incident, a move past 500 rows, a failed sign-in resend, due runs cancelled while paused | `turn-outcome.ts:144-151`, `chief-notices.ts:110-120`, `:251`, `limit-failover.ts:117`, `sign-in-resume.ts:193` |
 | State lost at a restart or a crash | Partly. Holds, notices, moves, sign-in waits, pauses and queued reports are on disk. The incident ledger, the budget of each Chief, the automatic retries, the pending resends and the "needs setup" marks are not | section 4.3 |
@@ -2141,3 +2250,15 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
     the queue.
   - `server/index.ts` was read only at the cited lines. Other `index.ts`
     cites of this file were not mapped again.
+- The update to `eb9059671` (v0.1.193):
+  - Whether the quota switch (flow C) gives a lost Kimi sign-in to a
+    backup. `signedOutStop` is true for it, and the turn produced no item,
+    but no test of the take-over covers this path.
+  - Whether a Claude spend-limit refusal can come in a startup frame with
+    `error: "rate_limit"`. Then flow B catches it before the turn starts.
+    The test of `a224fc748b` gives `error: "invalid_request"`.
+  - `server/host/continue-after-limit.ts` and the changes of
+    `server/routes/limit-resets.ts` (`c08ab31bbb`) were not read. Section
+    3.7 can be out of date.
+  - The cited lines of `server/index.ts` other than `:8419` were not mapped
+    to `eb9059671`.

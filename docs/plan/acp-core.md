@@ -398,3 +398,70 @@ New facts at `54a74441f` for proposals that exist:
   because the core reads the global clock there
   (`server/drivers/acp/core.ts:964-966`, commit `702161edc`). Our core
   takes the wait from the `Clock` too.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The lead gives these their P-numbers. The WA labels are temporary and
+share one sequence with [`acp-engine-details.md`](acp-engine-details.md)
+and [`harness-upgrades.md`](harness-upgrades.md). The source is the
+section "Changes up to `eb9059671` (v0.1.193)" of
+[`../research/features/acp-core.md`](../research/features/acp-core.md),
+and of [`../research/features/acp-adapter.md`](../research/features/acp-adapter.md)
+for the subsection below. Each commit is in the release v0.1.193. A
+problem number is a row of section 5 of
+[`changelog.md`](../research/changelog.md), counted in the order of its
+table.
+
+- **P1327 (step 9). A retry owns the thread from its start to the new
+  turn.** The core makes a typed owner value for the retry before the
+  old turn lets the thread go. The owner holds the turn id. A Stop of
+  that id ends the retry as "cancelled". After each await of the
+  preparation, the retry checks that it still owns the thread. Only the
+  new turn takes the place of the owner. In Rust the owner is a guard in the
+  thread map.
+  - Kind: follows the reference (`server/drivers/acp/retry-preparation.ts:12-52`,
+    `core.ts:1053-1064`, `:844-850`; `52e796a492`).
+  - The problem that the reference fixed: before, the contract retry and
+    the retry under the tool limit removed the turn from the map, so a
+    Stop during the preparation found nothing. The release problems: #1 "A
+    turn or a wait that does not end" (a chat "marked busy with nothing
+    running, and Stop couldn't clear it", v0.1.151) and #7 "Busy" and
+    races between bots.
+  - Importance: medium.
+- **P1328 (step 9, with P61). The env of an engine process compares key
+  names without case on each OS.** The deny list (or the allow list of
+  P61) of the core matches names in upper case, as the strip of the
+  control-plane keys does.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the ACP core deletes the provider and
+    workspace keys by their exact name (`core.ts:341-343`). Only the
+    control-plane keys are compared without case (`core.ts:344`,
+    `server/credential-env.ts:50-55`). The train `52e796a492` made
+    `stripWorkspaceCredentialEnv` compare without case for the other
+    spawns (`credential-env.ts:58-62`), but the core does not call it. On
+    Windows a key such as `Gemini_Api_Key` reaches an ACP engine. Inferred
+    from the code, not run. The release problems: #5 "A secret or an
+    access right in the wrong place" ("Cloud secrets over a pipe, not the
+    environment", v0.1.92; secrets "no longer visible to a Codex bot's
+    shell commands", v0.1.101) and #3 "Process control on Windows"
+    ("EPERM unlink", v0.1.57; ".cmd wrappers" did not start, v0.1.129).
+  - Importance: high.
+
+### From `acp-adapter.md`
+
+The section "Changes up to `eb9059671` (v0.1.193)" of
+[`../research/features/acp-adapter.md`](../research/features/acp-adapter.md)
+gives no new proposal. The Cursor files have no diff. The core changes
+that reach Cursor are P1327 and the constant `clientInfo` (P1325 of
+[`acp-engine-details.md`](acp-engine-details.md)).
+
+### New facts at `eb9059671` for proposals that exist
+
+- **P53:** the reference now stops a turn by its id: `interruptTurn`
+  interrupts only the turn with that id (`core.ts:1493`, `52e796a492`).
+  So P53 now follows the reference.
+- **P63:** the fake ACP CLI got the mode `kimi-log`, which writes a Kimi
+  session log (`7dc7efbdba`), and the knob `FAKE_ACP_KIMI_TURN_ENDED=0`,
+  which leaves out the end record (`18dc199a03`;
+  `server/testing/fake-acp-cli.ts:108-113`, `:785`). Only the diff of
+  `18dc199a03` was read for this file.

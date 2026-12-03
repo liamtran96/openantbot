@@ -312,3 +312,61 @@ has no new proposal for this file.
   - `server/drivers/openai-chat.ts:767-768`, `:773` (the question card,
     "New proposals from the update to `54a74441f`") are now `:766-767`,
     `:772`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `eb9059671` (the tag v0.1.193). The source is the section
+"Changes up to `eb9059671` (v0.1.193)" of
+[`../research/features/chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md).
+
+- **P1335 (step 12, through gap P33, with P61 and P550). Each MCP server
+  child of the chat driver starts from an allow-list of environment
+  keys.** When our chat driver starts an MCP server, the child gets only
+  the keys on a short allow-list (for example `PATH`, `HOME`, `LANG`, the
+  temp folder) and then the environment of the server's own entry. The
+  child never gets a key of the workspace, of a provider or of the
+  control plane, because it never gets a key that the list does not name.
+  A test starts a fake server with a secret in the parent environment and
+  checks that the child does not see it.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the chat driver copies the whole
+    environment of the host and then takes out the keys of known lists
+    (`server/drivers/chat-mcp-tools.ts:148-153`,
+    `server/credential-env.ts:58-68`). Before v0.1.193, it took out only
+    the control-plane keys, so the workspace keys and the provider keys
+    of the host reached each MCP server that a bot of the chat driver
+    started (`52e796a49`). A key that is in neither list still reaches
+    the child. The release problem: "A secret or an access right in the
+    wrong place" (v0.1.19, v0.1.92, v0.1.101, v0.1.181), fixed again in
+    v0.1.193 for this path.
+  - Why: a deny-list fails open each time a new secret is added. An MCP
+    server is code that the person did not write. P61 gives the engine
+    process an allow-list, and P550 gives each environment one. The MCP
+    child of the chat driver is one more process that needs the same
+    rule.
+  - Source: `server/drivers/chat-mcp-tools.ts:148-153`, `:178`;
+    `server/credential-env.ts:5-45`, `:47-68`, `:85-`.
+  - Changes: P33 (the MCP client of the chat driver), P61, P550, step 12.
+
+## New facts from the update to `eb9059671` (v0.1.193)
+
+Each line in this section is at `eb9059671`.
+
+- **P969.** The reference repaired the detector a fourth time
+  (`52e796a49`). The wait check `CHINESE_WAIT` now reads the reply with
+  each quoted text replaced by `…`, so a quoted "waiting for your
+  confirmation" no longer hides an announcement after it
+  (`server/drivers/chat-announcement.ts:3-4`, `:37`). Two test cases are
+  new (`server/drivers/openai-chat-announcement.test.ts:32`, `:48`). The
+  detector has 47 lines now, and its test file has 103. The Source line of
+  P969 (`chat-announcement.ts:1-46`) is now `:1-47`. Our port takes the
+  test table at `eb9059671`.
+- **The text-only models (3.8, item 4 of the research).** For an
+  OpenRouter model whose listing has no `image` input, the driver drops
+  the images of a tool result and adds a note to its text
+  (`server/drivers/openai-chat.ts:793-796`). P776 of
+  [`chat-streaming.md`](chat-streaming.md) has the details.
+- **The app-only filter** (above, "New proposals from the update to
+  `54a74441f`"). `server/drivers/chat-mcp-tools.ts:334-342`, `:354` at
+  `54a74441f` are now `:336-344`, `:356`.

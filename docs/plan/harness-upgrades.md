@@ -88,3 +88,25 @@ and of [`../research/features/chat-streaming.md`](../research/features/chat-stre
   behind a capability flag of the driver, not a driver kind
   (`server/context-rebuild.ts:180-198`, `:242-247`,
   `server/host/resume-check.ts:41-44`).
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The main session gives this proposal its P-number. The WA label is
+temporary and shares one sequence with
+[`acp-engine-details.md`](acp-engine-details.md) and
+[`acp-core.md`](acp-core.md). Each line in this section is at
+`eb9059671` (the tag v0.1.193). The source is the section "Changes up to
+`eb9059671` (v0.1.193)" of
+[`../research/features/harness-upgrades.md`](../research/features/harness-upgrades.md).
+
+- **P1329 (plan, step 8, with P1016). The replay text of a message is its
+  own function in `bot-core`, and it drops each part that only the window
+  uses.** A stored message can hold data for the window only, for example
+  a hidden payload of a quote. One function makes the text that an engine
+  reads. The replay, the budget of P1016 and the resume record use only
+  that function.
+  - Kind: follows the reference. Its `contextText` removes the hidden
+    citation payloads before a replay
+    (`server/delta-context.ts:23-32`; `fae1b3d895`). Judgment call: no
+    problem of `changelog.md` section 5. The gain is prompt space.
+  - Importance: low.

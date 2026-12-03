@@ -24,6 +24,12 @@ changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
 `54a74441f`. The commits from `e1cc6a290` to `238f2c67e` (v0.1.187) are
 still not read for this file. They belong to the catch-up batch.
 
+Updated on 2026-12-03 to commit `eb9059671` (the tag v0.1.193). The
+section "Changes up to `eb9059671` (v0.1.193)" lists the changes of this
+feature from `b73c43d5e` (v0.1.192) to `eb9059671`. Its lines are at
+`eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read for
+this file.
+
 This file adds to three earlier files and does not repeat them:
 
 - [`driver-contract.md`](driver-contract.md) section 4 has a short
@@ -441,6 +447,100 @@ the new line, unless the row says "(inferred from the shift)":
 | `src/components/TurnPresence.tsx:74-82` (section 5) | `:69-73`. It now uses `useSharedClock` (`2f8dffd9b`) |
 | `docs/verification/openai-tools.md:195-197` (section 4) | the same. The document adds "A conversation's requests only grow at the end" at `:199-239` |
 
+## Changes up to `eb9059671` (v0.1.193)
+
+One reader read the commits from `b73c43d5e` (v0.1.192) to `eb9059671`
+(2026-12-03, the tag v0.1.193) that its group owns, and the files of the
+trains `52e796a492` and `fae1b3d895` that this feature cites. Each commit
+below is in the tag v0.1.193 and in no earlier tag (`git tag --contains`).
+Each line number in this section is at `eb9059671`. The commits from
+`54a74441f` to `b73c43d5e` are not read for this file. The short names are
+those of the table at the top. `free.ts` is
+`server/drivers/openrouter-free.ts`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| OpenRouter models whose listing gives their input kinds without `image` are text-only. A turn to such a model sends no image: an attached image becomes a note, and a tool screenshot is dropped with a note. Before, each such turn with browser or computer tools failed with "HTTP 404: No endpoints found that support image input" (commit message). Section 5: none names it. It answers a part of P776 of the plan | `004bcf8d4` | v0.1.193 | `free.ts:57-64`, `compat.ts:264`, `:376`, `:443`; `chat.ts:432-446`, `:793-796`. Test `server/drivers/openai-compat-openrouter-images.test.ts:10-54` | 3.9 |
+| A bot whose model name is not in the list of a llama.cpp server that serves one model gets the window that `/props` gave for that one model. A failed `/props` gives no window. Before, the window was the default 128,000 tokens, so the compaction used the wrong size (commit message). Section 5: none | `1083d7fdf`, `cda9510d9` | v0.1.193 | `compat.ts:377-402`; `server/context-budget.ts:5`, `:8-14`; `chat.ts:675-678`. Tests in `server/drivers/openai-context-window.test.ts` | 3.9, 4 |
+| `fetchPastLimit` takes `Agent` and `fetch` from the default export of `undici`. The named import failed in the split server bundle (commit line "Fix Undici Agent loading in the split server bundle"). Section 5: none | `52e796a49` | v0.1.193 | `server/drivers/openai-chat-fetch.ts:9`, caller `chat.ts:243`. Test `server/drivers/openai-chat-fetch-bundle.test.ts` | 3.2 |
+
+**Text-only OpenRouter models (`004bcf8d4`).** The flow:
+
+1. `fetchModels` reads `GET <address>/models`. For OpenRouter only, it
+   keeps the set `textOnly` (`compat.ts:376`). `openRouter` is true when
+   the connection has a key, has no fixed model list, and has the origin
+   `https://openrouter.ai` (`compat.ts:259`, `free.ts:38-44`).
+2. `textOnlyModels` puts a model in the set when its row has
+   `architecture.input_modalities` as an array without `"image"`
+   (`free.ts:57-64`).
+3. `imageInput(model)` is `fact(model)?.vision ?? !textOnly.has(model)`
+   (`compat.ts:443`). The facts of an Ollama server still decide first.
+4. `seesImages` reads `imageInput`, and its default is `true`
+   (`chat.ts:432-433`). For a text-only model, the user message gets
+   `TEXT_ONLY_ATTACHMENT_NOTE` in place of the image (`chat.ts:443-446`,
+   `server/drivers/openai-chat-prompts.ts:9`). The images of a tool result
+   are dropped, and the result text gets `TEXT_ONLY_SCREENSHOT_NOTE`
+   (`chat.ts:793-796`, `openai-chat-prompts.ts:11`).
+
+Limits, from the code:
+
+- The set is empty until the first model list arrives, and it stays empty
+  when the list fails or is empty (`compat.ts:347`, `:375-376`). In that
+  time each model counts as one that sees images.
+- A row with no `architecture.input_modalities` counts as one that sees
+  images. The test asserts this for `unlisted/model`
+  (`openai-compat-openrouter-images.test.ts:21`, `:38`).
+- Other gateways and remote servers still count each unknown model as one
+  that sees images (`compat.ts:443`).
+- `openRouterFailure` still has no plain sentence for the 404 of an image
+  (`free.ts:106-118`).
+
+**The window of an unlisted llama.cpp model name (`1083d7fdf`,
+`cda9510d9`).** The flow:
+
+1. For each row with `owned_by: "llamacpp"`, `fetchModels` asks
+   `<origin>/props?model=<id>&autoload=false` for 3 s (`compat.ts:379-385`).
+2. A positive `default_generation_settings.n_ctx` becomes the window of
+   that option, and goes into the map `servingWindows`
+   (`compat.ts:378`, `:388-393`).
+3. When the bot's `config.model` is not in the list, the driver adds it
+   as a custom option. When the server lists exactly one row, and that
+   row is llama.cpp, the option gets the window from `servingWindows`
+   (`compat.ts:398-401`). The comment: "A single-model llama.cpp server
+   answers any model name with the one model it serves" (`:399`).
+4. `cda9510d9` copies only a window that `/props` confirmed. The window
+   that the `/models` row advertises (`context_length`) is not copied.
+   When `/props` fails, the option has no window. A server with two or
+   more models gives no window (tests in
+   `server/drivers/openai-context-window.test.ts`).
+5. `contextWindowFor` takes a reported window first, then the window of
+   the catalog, then a window known for the model name, then 128,000
+   (`server/context-budget.ts:5`, `:8-14`). The chat driver sends the
+   catalog window as `contextWindow` in `thread.token-usage.updated` when
+   it has no window from a refusal (`chat.ts:675-678`).
+
+**The HTTP client past 300 s (`52e796a49`).** The driver uses
+`fetchPastLimit` only when the idle limit of the connection is more than
+300,000 ms (`chat.ts:243`, `server/drivers/openai-chat-fetch.ts:5`). This
+is so for Meta (600 s) and for a `replyWaitMinutes` of 6 or more. The fix
+reads `(await import("undici")).default` (`openai-chat-fetch.ts:9`). A new
+test builds an esbuild bundle with split chunks and fetches through it.
+That the request failed before in the shipped server is an inference from
+the commit line and the test. Nobody here ran the old bundle.
+
+Cited lines that move by `eb9059671`. Only `compat.ts` and `free.ts`
+change among the files of this section. The code at each new line is the
+same:
+
+| Cite in this file | Line at `eb9059671` |
+|---|---|
+| `compat.ts:315-316`, `:342-343` at `54a74441f` (the model lists send only `authorization`) | `:316-317`, `:343-344` |
+| `compat.ts:382` at `54a74441f` (the context probe) | `:385` |
+| `compat.ts:458` at `54a74441f` (`onThisNetwork` in the body) | `:466` |
+| `compat.ts:469` at `54a74441f` (`retryScale`) | `:477` |
+| `compat.ts:49-52` at `54a74441f` (`preserve_thinking`) | the same |
+| `openrouter-free.ts:118-152` (the wrapper, section 3.9) | `free.ts:130-162` |
+
 ## 2. Files read completely
 
 Seven subagents read these files, each line. The main session then
@@ -475,11 +575,14 @@ at `54a74441f`), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
 `shared/request-too-large.ts` (13).
 
 **The services** (in `server/drivers/`): `openai-compat.ts` (456, 486 at
-`54a74441f`),
+`54a74441f`, 494 at `eb9059671`),
 `openai-responses.ts` (282), `ollama.ts` (187), `ollama-context.ts` (142),
 `groq.ts` (103), `cerebras.ts` (106), `mistral.ts` (120), `minimax.ts`
 (168), `modelgo.ts` (123), `meta.ts` (121), `greenference.ts` (124),
-`grok.ts` (64), `openrouter-free.ts` (139).
+`grok.ts` (64), `openrouter-free.ts` (139, 162 at `eb9059671`).
+`openai-chat-fetch.ts` (24 at `eb9059671`) and
+`server/context-budget.ts` (lines 1-25 at `eb9059671`) were read for
+the update to v0.1.193.
 
 **The contract, the callers and the docs:** `server/contracts.ts` (663),
 `packages/phone-protocol/src/runtime-events.ts` (213),
@@ -1645,3 +1748,18 @@ answer is empty.
   built-in instance to the new host. Inferred from code, not tested.
 - How a real llama.cpp, vLLM or SGLang server treats `preserve_thinking`.
   Only the comment at `server/drivers/openai-compat.ts:49-51` says so.
+
+**Not verified in the update to v0.1.193:**
+
+- `server/retry.ts` changes in `a224fc748` (an Anthropic spend limit
+  counts as a usage limit). Another group owns that commit. Nobody here
+  read its diff, so the cites of `retry.ts` in this file are not checked
+  at `eb9059671`.
+- How a real OpenRouter listing fills `architecture.input_modalities` for
+  each model. Only the test data and the commit message say so.
+- How a real llama.cpp server answers a model name that is not in its
+  list. Only the comment at `server/drivers/openai-compat.ts:399` says so.
+- That the shipped server failed on the named `undici` import. Inferred
+  from the commit line and the new bundle test.
+- The lines of `chat.ts` (`server/drivers/openai-chat.ts`) did not change
+  in the range. Its other cites are not checked again.

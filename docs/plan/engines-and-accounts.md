@@ -5,8 +5,8 @@ The proposals from the research file
 (batch 9, reference commit `140172d88`; updated on 2026-11-28 to commit
 `e1cc6a290`, after the tag v0.1.186, on 2026-11-30 to commit
 `238f2c67e`, the version commit of v0.1.187, on 2026-11-30 to commit
-`fa1a92378`, after v0.1.187, and on 2026-12-01 to commit `54a74441f`, the
-tag v0.1.190). The steps, the pull requests and the
+`fa1a92378`, after v0.1.187, on 2026-12-01 to commit `54a74441f`, the
+tag v0.1.190, and on 2026-12-03 to commit `eb9059671`, the tag v0.1.193). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -857,3 +857,152 @@ each row is the same at the new line:
 | `server/drivers/local-inject.ts:416`, `:418` (P963) | `:446`, `:448` |
 | `src/components/OpenAiCompatServers.tsx:139` (P966) | `:145` |
 | `src/locales/en.json:7731` (P966) | `:7793` |
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the commits of batch 19 that this group owns, from
+`b73c43d5e` to `eb9059671` (2026-12-03, the tag v0.1.193). The range from
+`54a74441f` to `b73c43d5e` is not read for this file. Each line in this
+section is at `eb9059671`.
+
+- **P1319 (plan, accounts step). A one-time repair of the config moves each
+  reference of an engine id, and writes its marker in the same
+  transaction.** The runtime has one function that renames an engine id in
+  the bots, the tasks, the resume points, the backup lists, the default
+  model and the recovery backup. It writes all rows, their events and the
+  marker of the repair in one transaction (the rule of `AGENTS.md`).
+  - **Problem in the reference:** a save of a provider setting wrote the
+    built-in ChatGPT plan entry without `authMode`, so it ran as a second
+    copy of the first Codex login (`server/chatgpt-plan-migration.ts:1-7`).
+    The repair moves the bots with `store.renameInstances`
+    (`server/chatgpt-plan-migration.ts:52`), which does not move the
+    backup list `bot.fallback` (`server/store.ts:1653-1683`; compare
+    `retireInstances`, `:1710-1713`). So a backup that names `chatgpt`
+    stays and now needs the plan's own sign-in. No test names it. It
+    writes `bots.json` first and the config with the marker after
+    (`:52`, `:63`). Inferred from the code, not tested. The release
+    problem: "Sign-in to an engine, and engine CLIs that change". Five
+    commits in two days fixed it (`63ef2d9997`, `96309a78a4`,
+    `9244311672`, `8b985987ad`, `8e77a75b76`). No read failed. Judgment
+    call: the other nearest row of section 5 is "A file written over after
+    a failed read", because a save wrote an entry from a partial view.
+  - Our config entries are typed. A save writes the whole typed entry, so
+    a field cannot drop out of one kind of entry (P501).
+- **P1320 (plan, accounts step, with P502). A sign-in folder of the team is
+  bound only into the box of the engine that owns it.** The engine homes
+  give each sign-in file and folder its engine kind. The box plan binds
+  only those of the engine that the box runs, also on a Team Cloud.
+  - **Problem in the reference:** on a Team Cloud where the team has a
+    Kimi folder, commit `cd3cb098f4` links the Kimi `credentials` and
+    `oauth` folders of each audience to the team's folders. With no team
+    folder, nothing is linked (`server/engine-homes/sign-ins.ts:111-114`).
+    The box binds each linked folder read-write
+    (`server/engine-homes/layout.ts:64-68`; `server/bot-box/plan.ts:326-328`).
+    The `drivers` field of each entry is used only on the path of the
+    server's `HOME` (`server/engine-homes/layout.ts:48-49`;
+    `server/bot-box/sign-in-masks.ts:37`). On a Team Cloud the box binds
+    the shared files of every engine (`server/bot-box/plan.ts:322-325`),
+    and now also the Kimi folders. So a box of a Codex bot can make or
+    replace files in the team's Kimi sign-in folder. The gap of the files
+    was there before. The commit makes it wider. Inferred from the code,
+    not tested. The release problem: "A secret or an access right in the
+    wrong place" (v0.1.19, v0.1.92, v0.1.101).
+  - Follows the reference: a folder link, not a copy, for an engine that
+    renames a refresh into place. A revoked sign-in never replaces the
+    team's sign-in (`server/engine-homes/sign-ins.ts:48-63`, `:106-135`).
+- **P1330, second part (plan, step 9, with P507 and P965). The backup rule at a usage
+  limit reads typed billing facts, not sets of driver names.** This is the
+  same proposal as P1330 of [`recovery-and-pausing.md`](recovery-and-pausing.md), so it gets one
+  P-number. This part adds the account side. Each engine
+  entry has a billing kind (`Subscription` or `PerUse`) from its access
+  and its keys, and the driver gives a flag `one_account_per_person`. The
+  rule: never the same entry. Another sign-in of the same subscription
+  only when one side is `PerUse`, and never into an engine with the flag.
+  Follows the reference for the rule itself
+  (`server/limit-failover.ts:23-34`; commits `fd1cc25148`, `49d6fdcafa`).
+  Judgment call: the reference keeps two name sets for it
+  (`server/limit-failover.ts:16`; `shared/limit-backup.ts:3`). It is the
+  rule of `AGENTS.md`, as P507 is. The terms of the vendor are the reason
+  for the rule (`server/limit-failover.ts:20-22`).
+- **P1321 (plan, step 9). The usage of an engine comes only from an
+  interface that its vendor gives to apps.** The driver reads limits only
+  from the CLI or the API of the engine, and from the refusals of a turn.
+  A driver with no such interface has no usage meter, and the flag says
+  so. Judgment call: the reference read Antigravity limits through
+  Google's internal endpoints with Google's own client name and a stored
+  sign-in, then removed it (commit `3d08bc5a9c`, about 1,300 lines). That
+  is one more row of section 6 of `changelog.md` ("A feature added, then
+  removed or reversed"). The ChatGPT plan has no usage reading for the
+  same reason, and its reason text names the vendor's own page
+  (`server/engine-limits.ts:40`).
+- **P1322 (plan, the Codex adapter, later). A read of the engine that the
+  server makes outside the box names the vendor's provider.** Follows the
+  reference: when the box is on or required, the account read and the
+  model list run `codex app-server -c model_provider="openai"`, so a
+  provider that a bot wrote into the Codex config does not run its
+  `auth.command` (`server/drivers/codex-identity.ts:18-30`;
+  `server/drivers/codex-catalog.ts:125`; `server/bot-box/box.ts:446`;
+  commit `3ef5c5b61e`, codex-cli 0.160.1). Ours does it always, because
+  the server does not know when a bot can write that file.
+
+### New facts for existing proposals (v0.1.193)
+
+- **P500. New facts (v0.1.193):** the spend limit of an Anthropic API key
+  is one more pattern of words (`reached your specified API usage limits`,
+  `server/drivers/retry.ts:51-54`, mapped to `quota` at `:70`; commit
+  `a224fc748b`). The refusal is HTTP 400, so the status alone does not
+  say it. Our Claude adapter maps the API error type, not the text.
+- **P502. New facts (v0.1.193):** the box now binds the team's Kimi
+  sign-in folders read-write on a Team Cloud (see P1320). The cited lines of
+  `server/bot-box/plan.ts` move (table below).
+- **P507. New facts (v0.1.193):** two more name sets gate the backups at
+  a limit: `ACCOUNT_ONLY_DRIVERS` (`server/limit-failover.ts:16`) and the
+  subscription drivers (`shared/limit-backup.ts:3`). See P1330 of [`recovery-and-pausing.md`](recovery-and-pausing.md).
+- **P965. New facts (v0.1.193):** commit `3d08bc5a9c` removes the
+  Antigravity meter and the rule that it does not hold its engine. So
+  each reported meter now holds its engine, and the release of a hold
+  after a fresh read applies to each (`server/limit-resets.ts:268-273`).
+  The failover record still follows that release only for Codex
+  (`server/index.ts:8633`). So OpenCode keeps the old wait, as before. The
+  text "every usage meter except the Antigravity one" is no longer
+  correct.
+- **P510. New facts (v0.1.193):** the Claude default of the model
+  manifest is `claude-sonnet-5-5`
+  (`server/model-manifest/model-manifest.json:6`; commit `1a2f7e31b5`). A
+  bot that picked a model keeps it.
+- **P1321. New facts (v0.1.193):** commit `f17564b6d2` also stops giving an
+  Antigravity runtime below 1.5.1 the name of an allowlisted editor. The
+  turn handshake of each ACP driver now sends one fixed client name, the
+  app's own
+  (`server/drivers/acp/driver-hooks.ts:11-12`;
+  `server/drivers/acp/core.ts:1084`;
+  `server/drivers/antigravity-acp.ts:538`). Commit `ac1c8436d6` then
+  refuses a runtime that reports a version below 1.5.1
+  (`server/drivers/antigravity-runtime.ts:230-253`), and retires the
+  Classic runtime 1.4.3, so its accounts sign in with Google again. This
+  supports P1321: the app presents itself only as itself.
+- **P784. New facts (v0.1.193):** the Gemini CLI now picks a sign-in
+  method only from what is there: a key method only when its key is set,
+  the CLI's stored Google sign-in only when `~/.gemini/oauth_creds.json`
+  exists, and no method otherwise, so a turn does not start the CLI's
+  browser sign-in (`server/drivers/acp/gemini.ts:14-28`; commits
+  `4c8aa6709a`, `ab2fba1369`). The server does not open that file now.
+  The fix is inside `pickAuthMethod`, so it also covers the one-shot path
+  that P784 names (`server/drivers/acp/core.ts:1448`).
+
+**Cited lines at `eb9059671`.** The proposals above cite the reference at
+older commits. The range to `eb9059671` moves these cites. The code of
+each row is the same at the new line, unless the row says otherwise:
+
+| Cite | Line at `eb9059671` |
+|---|---|
+| `server/request-auth.ts:357-358` (P783, at `54a74441f`) | `:360-361` |
+| `server/index.ts:8637` (P965, at `54a74441f`) | `:8633` |
+| `server/limit-resets.ts:272-277` (P965) | `:268-273` (no check of the meter now) |
+| `server/limit-resets.ts:25-26`, `:272` (P965) | deleted, `:268` |
+| `server/limit-resets.ts:174` (P965) | `:170` |
+| `server/limit-failover.ts:143-154` (P965) | `:146-157` |
+| `server/bot-box/plan.ts:205` (P502, at `54a74441f`) | `:210` |
+| `server/bot-box/plan.ts:261-271` (P502) | `:266-276` (inferred from the shift) |
+| `server/bot-box/plan.ts:309-315` (P502) | `:314-320` |
+| `server/drivers/retry.ts:195-206`, `:222-226`, `:189-190`, `:197` (at `238f2c67e`) | not mapped: `09800c87cd`, before `b73c43d5e`, changed the file. `a224fc748b` moves each line after `:54` by +1 |

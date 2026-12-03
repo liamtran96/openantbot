@@ -304,6 +304,81 @@ this file:
   the order of the buttons and the chat driver. No change touches steer,
   stop or the busy check of section 3.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the range `b73c43d5e..eb9059671` (batch 19). The tag
+v0.1.193 is commit `eb9059671`. Each line number in this section is at
+`eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read for
+this file. But `git diff 54a74441f b73c43d5e` is empty for
+`server/engine-memory.ts`, `server/drivers/acp/turn-state.ts`,
+`server/drivers/retry.ts` and `server/limit-failover.ts`, so the lines at
+`54a74441f` are the base of this section. `server/drivers/acp/core.ts`
+changed by about 100 lines in the range. This group read only `:488-505`
+and `:246-250` of it. The problem numbers are the rows of section 5 of
+[`../changelog.md`](../changelog.md), counted 1 to 17 in the order of its
+table.
+
+1. **An ACP driver can say that its sign-in is lost at the end of a turn**
+   (`cd3cb098f4`, v0.1.193).
+   - A new optional hook `signInLost?(env)`: "For a turn that ended with
+     nothing said: the failure its stored sign-in now shows (refused or
+     gone), which ends the turn signed out instead of empty. Null when the
+     sign-in still holds." (`server/drivers/acp/driver-hooks.ts:57-59`).
+   - `endTurn` takes the hook (`server/drivers/acp/turn-state.ts:165-166`).
+     A turn that ended with no item calls it (`:178-180`). A result ends the
+     turn `ok: false`, stop reason `auth_required`, with the error and
+     `setup: true` (`:181`). Else the turn is `empty_turn` as before
+     (`:182`).
+   - The ACP core gives the hook the environment of the session
+     (`server/drivers/acp/core.ts:500`). `turn.completed` gets `unsent:
+     true` only for `auth_required` when the prompt was not sent (`:502`).
+     This new path always comes after the prompt was sent, so it has no
+     `unsent`.
+   - Only Kimi has the hook (`server/drivers/acp/kimi.ts:613`). It reads
+     the credential folder with synchronous file reads.
+   - `describeAccountError?` can now return `undefined` (`core.ts:248`).
+   - Sections: 3.8 (the stop reasons), 4.4. Problem: 4 (kimi-code rotates
+     its tokens, and a refused refresh ended each turn as if nothing
+     happened).
+2. **The memory wrapper gives its refusal the turn id of the owner**
+   (train Z1, `52e796a492`, v0.1.193). "stopped while waiting for memory"
+   is now `new TurnNotStartedError(owner.turnId ?? newId(), …)`
+   (`server/engine-memory.ts:937`). The id is known after `turn.started` or
+   after `sendTurn` returned (`:914`, `:958`). Before the driver gives an
+   id, the wrapper still makes one. The wrapper keeps one owner for each
+   thread, and a newer `sendTurn` ends the earlier owner (`:932-934`).
+   [`engine-process-lifecycle.md`](engine-process-lifecycle.md) has the
+   whole change. Sections: 3.4 (items 2 and 4), 8 (P55). Problems: 1 and 7.
+3. **A spend-limit text is `quota`** (`a224fc748b`, v0.1.193).
+   `classifyError` reads "reached your specified API usage limits" as a
+   usage limit, before the `400` row (`server/drivers/retry.ts:55`, `:70`,
+   `:75`). So one more provider text decides a typed outcome. Sections:
+   4.4. Problem: 4.
+4. **A question card can be declined** (`fae1b3d895`, v0.1.193).
+   `request.opened` has `declinable?: boolean`: "The person may decline
+   this question and the asker hears it was refused (an MCP elicitation
+   form, whose tool call ends on decline instead of waiting out its
+   timeout)" (`packages/phone-protocol/src/runtime-events.ts:155-157`). The
+   card keeps it (`server/request-card.ts:24`). The driver side was not read
+   by this group. Sections: 3.6, 4.5. Problem: 1 (a question that waits
+   for its time limit).
+5. **Two more lists by driver name decide a take-over** (`49d6fdcafa`,
+   v0.1.193). `ACCOUNT_ONLY_DRIVERS = {antigravityAgent}`
+   (`server/limit-failover.ts:16`), and `SUBSCRIPTION_DRIVERS` adds
+   `antigravityAgent` (`shared/limit-backup.ts:2`).
+   [`recovery-and-pausing.md`](recovery-and-pausing.md) has the rule.
+   Sections: 8 (the row "A decision by driver name").
+
+**Lines that moved.** Each new line was checked by its text.
+
+| File | Cite in this file | At `eb9059671` |
+|---|---|---|
+| `server/engine-memory.ts` (980 lines) | "stopped while waiting for memory" `:893` | `:937` (the code changed) |
+| | `engineAdmission` `:898` | `:951` |
+| `server/drivers/acp/turn-state.ts` | the markup list `:148`, `endTurn` `:164-179` (`54a74441f`) | `:149`, `:165-186` |
+| `server/drivers/acp/core.ts` | `settle` `:558-579` | starts at `:488`; `endTurn` is called at `:500` |
+| `server/drivers/retry.ts` | `:110-117`, `:200-227` (`54a74441f`) | `:111-118`, `:201-228` |
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key
@@ -384,7 +459,7 @@ completely. Its facts are marked with the range.
   1609-2067, 2194-2686, 2759-3727.
 - `server/procs.ts` (735): 406-436, 472-542, 600-735.
 - `server/drivers/openai-chat.ts` (999): 200-219, 510-549, 940-999.
-- `server/engine-memory.ts` (929): 45-58, 820-929.
+- `server/engine-memory.ts` (929): 45-58, 820-929. 980 lines at `eb9059671`, where only 440-480 and 878-980 were read again.
 - `server/turn-dispatch-guard.ts` (178): 11-51, 105-170.
 - `src/state/store.tsx` (3278): 380-520, 1010-1110, 1300-1360, 1595-1630,
   1725-1745, 2285-2345, 2415-2515, 2725-2835, 3175-3245, lines cut at 500
@@ -573,7 +648,10 @@ id. Proposal P2 (the runtime makes the `TurnId`) closes this.
 4. Before the dispatch, a known limit or sign-out throws a made-up refusal
    with an id `limit-<uuid>` or `signed-out-<uuid>` (`index.ts:8325`). The
    memory wrapper uses `newId()` (`engine-memory.ts:893`). Neither id belongs
-   to a turn.
+   to a turn. At `eb9059671` the wrapper uses the turn id of its owner when
+   it knows it, and `newId()` only before that
+   (`server/engine-memory.ts:937`, train Z1 `52e796a492`) (changed in
+   v0.1.193).
 5. `ProviderError` (`contracts.ts:30-38`) is never constructed. A search of
    `server/`, `shared/`, `packages/` and `src/` found no `new ProviderError`.
 
@@ -690,6 +768,12 @@ The stop reasons of the ACP core (group B, table F12) are:
   `"ended_after_tools"`, `"exit_before_result"`, `"spawn_error"`,
   `"stop_failed"`, `"auth_required"`, `"setup_required"`, `"rpc_error"`,
   `"quota"`, and the agent's own reason.
+- At `eb9059671` an `end_turn` with no item gives `"auth_required"` with
+  `setup: true` in place of `"empty_turn"` when the driver hook
+  `signInLost` reports a lost sign-in. That turn has no `unsent`
+  (`server/drivers/acp/turn-state.ts:178-182`;
+  `server/drivers/acp/core.ts:500`, `:502`; `cd3cb098f4`) (changed in
+  v0.1.193).
 
 Five more emit sites are outside `settle` (`acp/core.ts:940-943`, `:965-973`,
 `:1318-1319`, `:1426-1427`, `:1449-1451`). The retry after `LiveSwitchRefused`
@@ -866,6 +950,9 @@ The turn id is not an input. The driver makes it (`acp/core.ts:930`:
     (`codex-errors.ts:15-17`, `:93`, `:142-144`). It still does not call
     `engine-errors.ts` (changed in v0.1.190, items 4 and 5 of the section
     "Changes up to `54a74441f`").
+  - At `eb9059671`: "reached your specified API usage limits" is `quota`,
+    before the `400` row (`server/drivers/retry.ts:55`, `:70`, `:75`,
+    `a224fc748b`) (changed in v0.1.193).
 
 ### 4.5 The events
 
@@ -876,7 +963,10 @@ The turn id is not an input. The driver makes it (`acp/core.ts:930`:
 `requestId?`, `raw?` and `synthetic?` (`:24-38`). The live-only kinds
 `item.output` and `turn.progress` are in the same union as the stored kinds
 (`:116-121`). [`event-bus-fold.md`](event-bus-fold.md) section 4.1 has the
-full list.
+full list. At `eb9059671` `request.opened` has `declinable?: boolean` for a
+question that the person may decline (an MCP elicitation form)
+(`packages/phone-protocol/src/runtime-events.ts:155-157`, `fae1b3d895`)
+(changed in v0.1.193).
 
 ### 4.6 What the client gets
 
@@ -1157,7 +1247,7 @@ or a problem of the reference that we do not copy.
 | A secret in the wrong place | yes | The deny-list of the environment (`acp/core.ts:333-346`). MCP tokens as JSON in the session key (`:1001`). Raw stderr in `runtime.error` (`claude.ts:1661`, `codex.ts:1156`). A raw `snapshot()` error saved and shown (`registry.ts:473`). The fake engine dumps the environment (`fake-claude-cli.ts:451`) |
 | "Busy" and races | yes | The busy check before awaits (section 3.3). `hasSession` means "a turn runs". The UI and the server read the steer flag of different instances (section 3.7) |
 | The size of the tool list | partly | A limit learned from a refusal, with one retry (`acp/core.ts:947-949`, `:1423-1427`). Claude puts MCP tools behind tool search (`claude.ts:1006-1009`, `:1125-1126`). No capability for a tool limit |
-| A decision by driver name | yes | About 22 places. The main ones: `runtime/capabilities.ts:17-49`, `approval-mode.ts:22-45`, `engine-memory.ts:839` (`SESSION_KINDS` next to the `engineAdmission` flag for the same decision), `index.ts:6998`, `:7774`, `workspace.ts:16-18`, `tool-schema-profile.ts:46` (`kimiAgent`), `room-sessions.ts:12-17` |
+| A decision by driver name | yes | About 22 places. The main ones: `runtime/capabilities.ts:17-49`, `approval-mode.ts:22-45`, `engine-memory.ts:839` (`SESSION_KINDS` next to the `engineAdmission` flag for the same decision), `index.ts:6998`, `:7774`, `workspace.ts:16-18`, `tool-schema-profile.ts:46` (`kimiAgent`), `room-sessions.ts:12-17`. At `eb9059671` also `ACCOUNT_ONLY_DRIVERS` (`limit-failover.ts:16`) and `SUBSCRIPTION_DRIVERS` (`shared/limit-backup.ts:2`) for Antigravity (changed in v0.1.193) |
 
 ## 9. Not verified
 
@@ -1208,3 +1298,11 @@ or a problem of the reference that we do not copy.
   - The commits from `d6660e2` to `238f2c67e` are not read. So the lines
     of this file that come from `d6660e2` and that the section "Changes up
     to `54a74441f`" does not map can be wrong.
+- The update to `eb9059671` (v0.1.193):
+  - The rest of the diff of `server/drivers/acp/core.ts` in the range
+    (about 100 lines, other commits). Only `:246-250` and `:488-505` were
+    read.
+  - The driver side of `declinable` (the elicitation of Claude and the MCP
+    form). Only the event field and the card were read.
+  - Whether the sign-in check of Kimi at the end of a turn can be slow.
+    It reads files with synchronous calls.

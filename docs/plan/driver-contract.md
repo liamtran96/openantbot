@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/driver-contract.md`](../research/features/driver-contract.md)
 (batch 3, reference commit `d6660e2`; updated to `fa1a92378` on
-2026-11-30 and to `54a74441f`, the tag v0.1.190, on 2026-12-02). The steps, the pull requests and the
+2026-11-30, to `54a74441f`, the tag v0.1.190, on 2026-12-02, and to
+`eb9059671`, the tag v0.1.193, on 2026-12-03). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -275,3 +276,64 @@ in section 5 of `docs/research/changelog.md`.
     release problem: #13 "Usage and cost numbers corrected" (v0.1.90,
     v0.1.92, v0.1.170, v0.1.178).
   - Source: research "Changes up to `54a74441f`", item 7, and section 6.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`, the tag v0.1.193. The problem numbers count the rows of section 5 of
+`docs/research/changelog.md` from 1, in the order of its table.
+
+- **P1331, `Driver` part (plan, step 3, the `Driver` trait, with P55 and P62).** This is
+  part of P1331 of [`recovery-and-pausing.md`](recovery-and-pausing.md), so it gets
+  one P-number. **The end of a
+  turn can report a lost sign-in as a typed reason.** The `Outcome` of
+  D20 gets the failure reason `NeedsSignIn { prompt_delivered: bool }`. A
+  driver that can check its stored sign-in has the capability
+  `checks_sign_in_at_turn_end`. Its check is async and has a time limit.
+  The runtime decides a resume from the reason and from the stored rows
+  (P1331 of [`recovery-and-pausing.md`](recovery-and-pausing.md)).
+  - Follows the reference in its behaviour: an ACP turn with no item asks
+    the hook `signInLost` and ends `auth_required` with `setup: true` when
+    the sign-in is lost (`server/drivers/acp/driver-hooks.ts:57-59`;
+    `server/drivers/acp/turn-state.ts:178-182`;
+    `server/drivers/acp/core.ts:500`, `:502`; commit `cd3cb098f4`).
+  - Better than the reference, a judgment call: the reference sends the
+    reason as the string `auth_required`, and `unsent` is a second field
+    that the core sets in one place (`core.ts:502`). The Kimi hook reads
+    files with synchronous calls inside the turn end
+    (`server/drivers/acp/kimi.ts:613`). No row of section 5 names this. The
+    nearest is 4 "Sign-in to an engine, and engine CLIs that change"
+    (v0.1.193).
+  - Importance: low. It shapes the trait before step 3 is typed.
+
+## New facts from the update to `eb9059671` (v0.1.193)
+
+- **P61:** train Z1 (`52e796a492`) now removes the workspace keys and the
+  provider keys from the environment of an MCP server of the chat driver.
+  It compares the names without case (`server/drivers/chat-mcp-tools.ts:149-153`;
+  `server/credential-env.ts:58-68`). It is still a deny-list. The ACP
+  core still removes keys by their exact name (`acp/core.ts:341-343`).
+  See P1328 of [`acp-core.md`](acp-core.md) and P1335 of
+  [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md).
+- **P55:** the memory wrapper now gives its refusal the turn id of its
+  owner, and makes a new id only when it has none yet
+  (`server/engine-memory.ts:937`, train Z1 `52e796a492`). So one of the
+  two made-up ids of P55 is now made up only before the driver gives an
+  id. The cited `engine-memory.ts:893` is `:937` at `eb9059671`.
+- **P1209:** one more text decides a typed outcome: "reached your
+  specified API usage limits" is `quota`, because Anthropic answers a
+  spend limit with HTTP 400 (`server/drivers/retry.ts:52-55`, `:70`,
+  `:75`; commit `a224fc748b`). The cited `retry.ts:63-79`, `:110-117` and
+  `:200-227` are `:64-80`, `:111-118` and `:201-228`.
+- **P57:** two more lists by driver name decide a take-over:
+  `ACCOUNT_ONLY_DRIVERS` (`server/limit-failover.ts:16`) and
+  `SUBSCRIPTION_DRIVERS` (`shared/limit-backup.ts:2`). P1330 of
+  [`recovery-and-pausing.md`](recovery-and-pausing.md) makes them a typed
+  fact.
+- **P1198 and P73:** `request.opened` has `declinable?: boolean` for a
+  question that the person may decline (an MCP elicitation form)
+  (`packages/phone-protocol/src/runtime-events.ts:155-157`; commit
+  `fae1b3d895`). The driver side was not read.
+- **P968:** the markup list is at `server/drivers/acp/turn-state.ts:149`,
+  and `endTurn` at `:165-186`. The rule did not change.
