@@ -376,3 +376,59 @@ From `54a74441f` to `b73c43d5e`:
   `ed8cb7278`, but their text fits `54a74441f`. This mapping takes them as
   at `54a74441f`.
 - `server/index.ts:12391-12392` (P101) is now `:12387-12388`.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line number below is at `eb9059671`
+(2026-12-03, the tag v0.1.193). This update has no new proposal for this
+file. The new proposals of the box are P1256 to P1258 in `bot-box.md`.
+
+- **P95** (the threat model) gets three facts:
+  - The reference now writes the limits of its box for a self-hosted
+    customer (`docs/bot-box.md:211-220`). Off a Team Cloud, the HOME of
+    the server is bound read-write into each box. So a bot can read the
+    engine history of other bots and plant settings that their engines
+    load. Point 1 of P95 must name the same risk for our engine homes.
+  - The server's own engine reads run outside the box with the HOME of
+    the server. The reference says that they must never load a planted
+    file (`docs/bot-box.md:222-226`). Our threat model must state the
+    same rule for each read that the server does with an engine CLI.
+  - With `OMB_BOT_BOX=required`, the reference refuses each spawn when
+    the box cannot start or its self-check fails
+    (`server/bot-box/box.ts:429-433`, `:506-516`). The server image
+    without `required` also refuses when it finds the box but cannot
+    start it (`:369-372`, `:450`). Its failed self-check does not refuse
+    (`:509`). This is fail-closed. Before, it was only fail-open.
+- **P99** (a loopback address alone gives a bot nothing) gets two facts:
+  - `GET /api/health/engines` stays open to a local caller without a
+    session (`SERVICE_ALLOW`). It now tells that caller when the box
+    refuses: `engines: 0, sandbox: "refusing"`
+    (`server/routes/instances.ts:153-157`). This is one bit of state, and
+    the reference accepts it for `deploy/update.sh`.
+  - The reference says that loopback on a server "is a bot's shell or a
+    process beside it" (`server/routes/update-check.ts:20`). The request
+    file of an update is under `/run`, which a box does not have
+    (`:21-23`). With the box off, a bot can leave that file. This agrees
+    with P99: a test by address alone is not a test of who calls.
+  - A paired phone may now also change the owner's profile photo through
+    `PATCH /api/config` (`server/routes/config.ts:130-137`, `:161-162`,
+    commit `564862dfad`). The check takes only a body that is exactly
+    `{ profile: { avatarUrl } }`. When we add phone pairing, list each
+    setting that a phone may write, as the reference does here.
+- **P61** (places that copy the environment): a background Claude call
+  on a self-hosted box ignores `OMB_CLAUDE_INHERIT_USER_CONFIG` and is
+  always isolated (`server/drivers/claude-background.ts:25-39`). A call
+  that loads the settings of the person runs their `apiKeyHelper` and
+  hooks (`docs/bot-box.md:224-225`). P61 must keep the same rule: a
+  switch that loads the setup of a person never applies to a call that
+  the server makes for itself.
+
+### Lines that moved
+
+From `b73c43d5e` to `eb9059671`:
+
+- `server/index.ts:15019` (the owner token) is now `:15018`.
+- `server/index.ts:1484` and `:1588` (the replay kind) are now `:1485`
+  and `:1589`.
+- `server/index.ts:12387-12388` (P101) is now `:12386-12387`.

@@ -32,6 +32,13 @@ self-check.
   `54a74441f`. One reader for each group of commits read the diffs
   completely, and `server/index.ts` in ranges. The box itself did not
   change: the net diff of `server/bot-box/` is two names in a test.
+- Updated on 2026-12-03 to commit `eb9059671` (2026-12-03, the tag
+  v0.1.193). The section "Changes up to `eb9059671` (v0.1.193)" lists the
+  changes, and each statement marked "(changed in v0.1.193)" is at
+  `eb9059671`. One reader read the backend diff of `3ef5c5b61e` completely,
+  and the cited files of `cd3cb098f4`, `52e796a492` and three Antigravity
+  commits. The commits from `54a74441f` to `b73c43d5e` are not read for
+  this file.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -78,7 +85,11 @@ reference project on Linux, with `OMB_CLOUD_ROLE=home` or `team`). On every
 other machine it is off, except when `OMB_BOT_BOX=1` is set. On macOS and
 Windows it is always off (`server/bot-box/detect.ts:63-73`). So on the
 desktop application, which is our product (decision D10), the reference
-runs every bot without a box.
+runs every bot without a box. At `eb9059671` the self-hosted server image
+(`OMB_SERVER_IMAGE=1`) also tries the box by default, and
+`OMB_BOT_BOX=required` refuses each bot spawn when the box cannot start
+(`server/bot-box/detect.ts:83-88`, `box.ts:429-439`). The desktop still
+has no box (changed in v0.1.193).
 
 When the box is on, a boxed process sees this (`docs/bot-box.md:10-19`):
 
@@ -131,8 +142,16 @@ What the reference does not do:
 - The box **fails open**. When it is wanted but cannot start, or when the
   self-check fails, the bots run as before. Only a log line and a report
   for the hosting Admin show it (`detect.ts:1-4`, `box.ts:329-330`,
-  `boot.ts:41-44`).
-- The window of the person shows nothing about the box (section 5).
+  `boot.ts:41-44`). At `eb9059671` it fails closed with
+  `OMB_BOT_BOX=required`: a box that cannot start, or a failed check that
+  must pass, refuses each bot spawn (`box.ts:429-439`, `:506-516`). The
+  server image also refuses after `start-failed` (`box.ts:367-372`). A
+  Cloud home, and the server image with no `required`, still fail open on
+  a failed check (`box.ts:509`) (changed in v0.1.193).
+- The window of the person shows nothing about the box (section 5). At
+  `eb9059671` the server sends `botSandbox` in `GET /api/config` on a
+  self-hosted server (`server/index.ts:11536`). This update did not read
+  the window (changed in v0.1.193).
 
 ## Changes up to `238f2c67e` (v0.1.187)
 
@@ -525,6 +544,266 @@ Not verified:
 - `server/container-computer.test.ts` and
   `server/browser/egress/policy.test.ts` were read only at the lines above.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This update reads the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (2026-12-03, the tag v0.1.193) that change this feature. Each
+line number in this section is at `eb9059671`. This file stops at
+`54a74441f`, and the commits from `54a74441f` to `b73c43d5e` are not read
+for it. So the line maps of this section cover only `b73c43d5e` to
+`eb9059671`. An older cite can also have moved in the unread range. The
+clone has no release note of v0.1.193 (`announcements/releases.json` ends
+at 0.1.187), so no release text is quoted here.
+
+Commits that change the box:
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The self-hosted server image tries the box by default. `OMB_BOT_BOX=required` refuses each bot spawn that the box would wrap when the box cannot start, or when its self-check fails a check that must pass. The admin of a self-hosted server sees the state in `GET /api/config`. The server's own engine reads leave out a config that a bot planted in HOME | `3ef5c5b61e` (#7762) | v0.1.193 | `server/bot-box/detect.ts:36-55`, `:83-88`; `server/bot-box/box.ts:218-243`, `:299-323`, `:347-383`, `:429-462`, `:506-516`; `server/bot-box/boot.ts:19-27`, `:49-57`; `shared/bot-sandbox.ts:1-45`; `server/routes/instances.ts:157`; `server/index.ts:11536`; `server/drivers/claude-background.ts:31-39`; `server/drivers/codex-identity.ts:18-30` | 1, 3.1, 3.2, 3.9, 3.11, 3.15, 4, 5, 7, 8 |
+| On a Team Cloud, each audience box gets the team's Kimi `credentials` and `oauth` folders, read-write, at their place in the server's HOME | `cd3cb098f4` | v0.1.193 | `server/engine-homes/layout.ts:50-53`, `:65-68`, `:93-99`, `:125-143`; `server/bot-box/plan.ts:83-89`, `:326-328`; `server/procs.ts:348` | 3.3, 3.9 |
+| The MCP settings test of the broker takes `fetch` and `Agent` from the default export of `undici` | `52e796a492` | v0.1.193 | `server/bot-box/broker-probe.ts:32` | none |
+
+`178c9c6475` sets the version to 0.1.193 (`package.json:4`). The data
+format numbers stay at 2 and 2 (`server/data-format-released.json:3-4`).
+The Antigravity commits `ab2fba1369`, `ac1c8436d6` and `f17564b6d2` do not
+change the box: the boxed spawn is still `antigravity-acp.ts:381-384`,
+with no `engine`. The relay forward moves from `:643-644` to `:644-645`.
+
+### Who tries the box, and who refuses
+
+`detectBox` decides one time at start. The order is now
+(`server/bot-box/detect.ts:83-88`):
+
+1. `OMB_BOT_BOX` is `0`, `off`, `false` or `no`: off, reason
+   `switched-off` (`:85`).
+2. `OMB_BOT_BOX` is not set, the server is not a Cloud home, and it is not
+   the server image: off, reason `not-cloud` (`:86`).
+3. `OMB_BOT_BOX` is not set, the server is not a Cloud home, and it runs
+   under Podman: off, reason `podman` (`:87`). Podman is
+   `container=podman` or a set `OMB_PODMAN_SERVICE` (`:47-48`). The
+   comment says that the self-check and the profiles are proven under
+   Docker only (`:44-46`).
+4. The platform is not Linux: off, reason `not-linux` (`:88`). The steps
+   after this one did not change.
+
+- **The server image** is `OMB_SERVER_IMAGE=1`, or `OMB_IMAGE=server`
+  from older builds (`detect.ts:36`, `:40-41`). The comment says that the
+  marker is not `OMB_IMAGE`, because an install's `.env` names the image
+  in `OMB_IMAGE` and a Compose `env_file` would replace it (`:33-35`). The
+  Dockerfile sets it (`docs/bot-box.md:53-55`). This update did not read
+  the Dockerfile.
+- **`OMB_BOT_BOX=required`** is a new fourth value (`detect.ts:52-55`).
+  `detectBox` treats it as "on". The installer sets it through
+  `deploy/box/compose.box.yaml` (`docs/bot-box.md:62-67`). This update did
+  not read the installer.
+
+`BotBox.start` (`server/bot-box/box.ts:347-375`) now keeps two marks:
+`required` (the value is `required`) and `shown` (`required`, or the
+server image) (`:352-353`). Then:
+
+1. The box is off: `start` writes the log line and returns.
+   With `required` the line says "REQUIRED but it could not start" and
+   that every bot's command is refused. In the server image with no
+   `required`, the line says that bots "run beside the server, able to
+   read its settings and keys" (`:356-359`, `:377-383`).
+2. The box is found: `start` opens the gates in a `try` (`:360-361`). On
+   a throw it calls `stop()`, writes "bot box: could not start", and
+   throws again, except with `required` or in the server image (`:367-369`).
+   There it sets `startFailed`, the reason `start-failed`, and the server
+   keeps serving (`:370-372`, comment `:363-366`). Before, a throw left the gates that opened
+   before it open, and always stopped the boot.
+
+`wrap` (`box.ts:429-439`):
+
+1. The self-check refused the box: throw `BoxRequiredError` with the
+   reason `self-check-failed` (`:430`).
+2. No runner and `refusing()`: throw `BoxRequiredError` with the reason of
+   the detection (`:431-432`).
+3. No runner: return `null`, and the spawn runs with no box, as before
+   (`:433`).
+
+`refusing()` is true after `start-failed`, or with `required` when the
+runner is missing or the self-check refused (`box.ts:450`). The error has
+the code `EBOXREQUIRED` and a text that names the reason, "The bot's
+command was not run" and "Settings, under Updates" (`:233-243`, reasons at
+`:220-229`). `spawnCli` calls `wrap` through `boxedSpawn`, so the throw
+leaves `spawnCli` at once (`server/procs.ts:352`). How a turn shows this
+text to the person is not verified.
+
+What still runs with no box: a server image with no `required` whose
+detection gives off (for example `no-bwrap` or `userns-refused`) runs each
+bot with no box and a log line (`box.ts:381`). A Cloud home whose gates
+fail still stops its start, as before (`:369`).
+
+### The self-check now acts
+
+1. The boot passes `nestedUserns` when the server shows a sandbox state,
+   and the mutations of `OMB_BOX_SELF_CHECK_MUTATE` (`boot.ts:49`). The
+   variable is "For the image's CI only", and it weakens only the boxes of
+   the self-check (`:17-24`).
+2. A self-check that cannot run, or a probe with no answer, now goes to
+   `noteChecks` with an `error` (`boot.ts:53`, `:57`). Before, a throw
+   left no result.
+3. `noteChecks` (`box.ts:506-516`) acts only with `required` and a runner
+   (`:509`). A failed check that must pass, or an `error` ("no-answer"),
+   sets the refusal for the life of the process (`:510-512`). It writes a
+   log line, and stops each box that already runs (`:513-515`).
+4. `stopRunningBoxes` reads `/proc` for `bwrap` children of the server and
+   sends `SIGKILL` to each process group (`box.ts:299-323`). It runs on
+   Linux only (`:317`). An engine that is kept warm stops too (comment
+   `:513-514`).
+5. A server image with no `required` keeps each box on with a failed
+   check (`box.ts:509`). A Cloud home does the same.
+6. The feature page says: "Turns in the seconds before the check has run
+   are not held back" (`docs/bot-box.md:77`). The check starts 5 s after
+   the start and can take up to 60 s (`boot.ts:27`, section 3.11).
+
+The checks that only warn are in one list that the installer shares:
+`keyring-denied`, `hostname-private`, `cpu-list-readable`,
+`fly-api-hidden`, `egress-public-allowed` and `nested-userns-blocked`
+(`shared/bot-sandbox.ts:30-35`). Each other failed check must pass
+(`:38-40`). `keyring-denied` is the only check that proves the seccomp
+filter is on, and it only warns. So a required box with a filter that does
+not load still runs turns. This is an inference from the list and from
+section 3.11.
+
+Probe changes (`server/bot-box/box-probe.ts`):
+
+- The keyring call tries `python3`, then `perl`, because the server image
+  has no `python3` (`:54-61`). The check passes only on `errno 1`
+  (`EPERM`). With neither program it fails (`:62-75`).
+- `nested-userns-blocked` runs `unshare --user true` in the box, only on a
+  self-hosted box (`:180-185`). It passes when the call is refused. The
+  feature page says that bots can make user namespaces, because
+  `bubblewrap` runs without `--disable-userns` (`docs/bot-box.md:217-221`).
+- The probe and `box-check --exec` read the output on `close`, or 2 s
+  after `exit`, as UTF-8 (`server/bot-box/self-check.ts:160-171`). The
+  comment says that on `exit` the last line can be missing, and then "a
+  required box would refuse every bot over a self-check that passed".
+
+`box-check.js --exec -- COMMAND` runs one command in a box that is planned
+as a bot's turn, in the server's own data folder and HOME, with no network
+(`server/bot-box/box-check.ts:4-6`, `:25-63`). It needs `OMB_DATA_DIR`
+(`:27`). It makes the bot folder `box-check-exec` and removes it after,
+when it made it (`:21-22`, `:36`, `:61`). It exits 126 when the box
+cannot start (`:53`).
+
+### What the admin and the updater see
+
+- `GET /api/config` gets `botSandbox` with `state` (`on`, `off`,
+  `refusing`), `reason`, `required`, `checks` (with `warned`) and
+  `podman` (`server/index.ts:11536`, `shared/bot-sandbox.ts:9-28`). The
+  field is there only when the server image or `required` shows it
+  (`box.ts:452-462`, `shared/bot-sandbox.ts:43-45`). The desktop app, a
+  Cloud and a server from source send nothing new (test
+  `server/bot-box/box.test.ts:330`). This update did not read the window.
+- `GET /api/health/engines` answers `{ engines: 0, sandbox: "refusing" }`
+  while the box refuses (`server/routes/instances.ts:157`). The comment
+  says that an update that leads there is rolled back by
+  `deploy/update.sh` (`:153-155`). It is a service route, so a loopback
+  caller with no session can read it (security-model section 3.4).
+
+### The server's own engine reads and a HOME that a bot can write
+
+`hardensServerReads()` is true when the server shows a sandbox state and
+the box is on or refuses (`box.ts:446`). Then:
+
+1. Codex reads of the account and of the model list run `codex app-server
+   -c model_provider="openai"` (`server/drivers/codex-identity.ts:18-30`,
+   `:43`, `server/drivers/codex-catalog.ts:125`). The comment says that a
+   provider with an `auth.command` in `~/.codex/config.toml` runs when
+   `codex app-server` lists models, "seen with codex-cli 0.160.1"
+   (`codex-identity.ts:18-24`). These reads run outside the box: they call
+   `spawnCli` with no `box` and the default owner.
+2. A background Claude call is isolated, whatever
+   `OMB_CLAUDE_INHERIT_USER_CONFIG` says
+   (`server/drivers/claude-background.ts:31-39`,
+   `server/drivers/claude.ts:1784`). The comment says that a call that
+   loads `~/.claude/settings.json` runs its `apiKeyHelper` and hooks,
+   "seen with Claude Code 2.1.321". Isolated adds `--strict-mcp-config`
+   and `--setting-sources project` (`claude-background.ts:25-28`). A Claude
+   turn still follows the switch.
+3. On a Cloud home, `hardensServerReads()` is false, and the reads stay as
+   they were (test `server/bot-box/box.test.ts:357-368`). A box with no
+   home of its own binds the server's HOME read-write
+   (`server/bot-box/plan.ts:268`). So the Codex reads of a Cloud home can
+   load a provider that a Codex bot wrote. This is an inference: this
+   update did not verify which `CODEX_HOME` the account read of a Cloud
+   home uses (`codex-identity.ts:12-16`, `server/drivers/codex.ts:1407`).
+
+The tests `server/drivers/planted-home-config.test.ts:19`, `:25` check the
+arguments. With `OMB_REAL_ENGINE_CHECKS=1`, `:66`, `:77` and `:88` run the
+real CLIs against a planted HOME, never the real one (`:4`).
+
+### The Kimi folders of a Team Cloud (`cd3cb098f4`)
+
+1. `EngineFolder` gets `folders`: the folders of shared files that the
+   engine replaces by a rename (`server/engine-homes/layout.ts:50-53`).
+   The comment says that a copy "would keep a refresh token the team's has
+   since spent", and that "a box can rename into a bound folder but not
+   over a bound file".
+2. Kimi gets `folders: ["credentials", "oauth"]`. The comment says that
+   kimi-code 2.5.2 renames a refresh into place and throws when it cannot,
+   and that its refresh lock must be one for every audience
+   (`layout.ts:65-68`).
+3. `homedSpawn` returns `signInFolders`. A shared file in such a folder
+   goes to the folder's `files` list (`layout.ts:125-143`). The loop reads
+   every engine of `ENGINE_FOLDERS`, not only the engine of the spawn
+   (`:126`).
+4. The plan binds each folder read-write at its source path, when its
+   target is under the audience home (`server/bot-box/plan.ts:326-328`).
+   `boxedSpawn` passes it (`server/procs.ts:348`).
+5. So each audience box on a Team Cloud, of any engine, can write the
+   team's Kimi sign-in folders. Before, it could write the team's shared
+   sign-in files (section 3.9).
+
+### Problems of `changelog.md` section 5
+
+- "A secret or an access right in the wrong place": partly fixed for a
+  self-hosted server. A bot no longer runs with no box where the installer
+  asked for one, and a planted config no longer acts on the server's own
+  reads there. Not fixed for a Cloud home and for the server image with no
+  `required` (above). The Kimi folders add write reach for each audience.
+- "The person's own engine config reaches the bots": the reverse case, a
+  bot's config that reaches the server, is fixed for two reads on a
+  self-hosted box only.
+- "One slow or stuck part blocks all the others": a server image whose
+  gates fail keeps serving and refuses spawns, and does not stop
+  (`box.ts:363-372`).
+- "The updater loops, sticks or breaks the window": `/api/health/engines`
+  counts no engine while the box refuses, so the updater rolls back
+  (`instances.ts:153-157`). The updater script was not read.
+- "Sign-in to an engine, and engine CLIs that change": `cd3cb098f4`
+  answers a Kimi sign-in that stopped after a few minutes (commit title).
+- No commit of the range reverses a change of section 6.
+
+### Lines that moved
+
+From `b73c43d5e` to `eb9059671` (hunk headers of `git diff -U0`):
+
+- `server/bot-box/box.ts` (548 lines, was 416 at `b73c43d5e`): lines up
+  to 4 stay, lines 5 to 16 move by 2, and lines 18 to 214 move by 3. Line
+  215 becomes `:218-243`. After it the moves grow at each hunk. The class
+  `BotBox` is now `:325-546`, `wrap` is `:429-439`, `enabled` is `:441`,
+  `report` is `:518`, and `stop` is `:536-545`.
+- `server/bot-box/detect.ts` (94 lines): lines 5 to 31 move by 2, and
+  `detectBox` is now `:83-94`.
+- `server/bot-box/boot.ts` (61 lines), `self-check.ts` (182),
+  `box-probe.ts` (227) and `box-check.ts` (108): see the cites above.
+- `server/bot-box/plan.ts` (450 lines): lines 11 to 80 move by 1, lines 82
+  to 84 move by 2, lines 85 to 320 move by 5, and each line after 320
+  moves by 8.
+- `server/engine-homes/layout.ts` (144 lines): `ENGINE_FOLDERS` is
+  `:61-75`, not `:57-68`. The shared lists are `:62-73`, not `:59-66`.
+- `docs/bot-box.md` (296 lines): lines after 54 move by 28, and lines
+  after 182 move by 45. So `:59` is `:87`, `:185-194` is `:230-239`,
+  `:188-190` is `:233-235`, `:227-229` is `:272-274`, `:235-244` is
+  `:280-289`, `:240` is `:285` and `:251` is `:296` (checked by the
+  text).
+- `server/drivers/claude.ts`, `server/procs.ts` and `server/index.ts:725`
+  (`startBotBoxAtBoot`, `:724` at `b73c43d5e`): `claude.ts` and
+  `procs.ts` have no line move in this range.
+
 ## 2. Files read completely
 
 All paths are in the reference clone at `42f86aefd`.
@@ -689,6 +968,33 @@ All lines at `fa1a92378`. One reader read the three commit diffs
   (of 142). `server/bot-box/broker-env.ts` the lines with `https://`.
   `server/bot-box/broker-mcp.ts` the lines with `upstream`.
 
+### Group `box-and-security` of the update to `eb9059671`
+
+All lines at `eb9059671`. One reader read the whole backend diff of
+`3ef5c5b61e` (`server/`, `shared/`), the diffs of `cd3cb098f4` for
+`server/bot-box/plan.ts` and `server/engine-homes/layout.ts`, of
+`52e796a492` for `server/bot-box/broker-probe.ts`, and of `ab2fba1369`,
+`ac1c8436d6` and `f17564b6d2` for `server/drivers/antigravity-acp.ts`.
+
+- Completely: `server/bot-box/detect.ts` (94), `server/bot-box/boot.ts`
+  (61), `shared/bot-sandbox.ts` (45, new),
+  `server/drivers/claude-background.ts` (52).
+- Ranges: `server/bot-box/box.ts` 1-20, 215-245, 295-548 (of 548).
+  `server/bot-box/box-probe.ts` 40-80, 175-210 (of 227).
+  `server/bot-box/self-check.ts` 38-45, 135-175 (of 182).
+  `server/bot-box/box-check.ts` 1-108 (of 108).
+  `server/bot-box/plan.ts` 1-15, 78-92, 260-272, 318-330 (of 450).
+  `server/engine-homes/layout.ts` 40-144 (of 144).
+  `server/drivers/codex-identity.ts` 1-50 (of 104).
+  `server/routes/instances.ts` 150-162. `server/procs.ts` 320-420.
+  `server/drivers/claude.ts` 141-142, 1784. `server/index.ts` 278, 725,
+  11536 and the diff lines of `3ef5c5b61e`.
+  `server/drivers/antigravity-acp.ts` 375-385, 640-646.
+  `docs/bot-box.md` the diff of `3ef5c5b61e`, and lines 53-87, 211-226.
+- Tests, only to confirm: the names of `server/bot-box/box.test.ts`,
+  `detect.test.ts` and `server/drivers/planted-home-config.test.ts`, and
+  `box.test.ts` 357-368.
+
 ### Checked by the main session
 
 The main session read these lines again at `42f86aefd` and found them as
@@ -740,6 +1046,11 @@ the readers said:
       its place.
    - The type `BoxKind` also names `gvisor` and `user` (`detect.ts:9`).
      `detectBox` never returns them.
+   - At `eb9059671` the order is at `detect.ts:83-88`. Step 2 also lets
+     the server image through, and a new step after it gives `podman` in
+     a Podman container. `OMB_BOT_BOX` has a fourth value, `required`
+     (`:52-55`). See the section "Changes up to `eb9059671`" (changed in
+     v0.1.193).
 4. Box off: `start` writes the log line `bot box: off (<reason>)` and
    returns (`box.ts:283-286`). Nothing else changes.
 5. Box on (`box.ts:287-312`):
@@ -749,7 +1060,11 @@ the readers said:
    3. Open the egress gate, the harness gate and the credential broker, one
       after the other (`:291-293`). If one of them throws, `start` throws.
       The gates that opened before stay open. Then the boot of the server
-      fails, because `index.ts:722` has no `try`.
+      fails, because `index.ts:722` has no `try`. At `eb9059671` `start`
+      catches the throw, calls `stop()` and closes the gates. It throws
+      again only when the box is not `required` and not the server image.
+      Else it refuses each spawn with `start-failed`, and the server keeps
+      serving (`box.ts:360-372`) (changed in v0.1.193).
    4. Write the seccomp filter to `<data folder>/box/seccomp.bpf` with mode
       `0600`, on Linux x86-64 only (`:231-236`, `:294`). At `fa1a92378` it
       writes a new file and renames it over the old one, so an old file
@@ -768,7 +1083,9 @@ the readers said:
 7. After 5 s, on a timer that does not keep the process alive, the
    self-check runs one time (`boot.ts:17`, `:36-46`, section 3.11). The
    result goes to `box.noteChecks` and to the log. A failed check does not
-   turn the box off.
+   turn the box off. At `eb9059671`, with `required`, a failed check that
+   must pass, or no answer, refuses each later spawn and stops each box
+   that runs (`box.ts:506-516`) (changed in v0.1.193).
 
 ### 3.2 One boxed spawn
 
@@ -780,7 +1097,10 @@ All engine processes start through `spawnCli` (`server/procs.ts:407-475`).
    current turn, a project folder turn (`projectFolderTurn`, `:358-364`)
    and the engine home of a Team Cloud audience.
 2. `botBox.wrap` returns `null` when the box is off (`box.ts:329-330`). The
-   caller does not branch: the same spawn runs without a box.
+   caller does not branch: the same spawn runs without a box. At
+   `eb9059671` `wrap` throws `BoxRequiredError` (`EBOXREQUIRED`) when the
+   box refuses, so the spawn does not run (`box.ts:429-433`) (changed in
+   v0.1.193).
 3. Not boxed: `outsideBoxOptions` runs (`procs.ts:394-405`). An unboxed
    `bot` spawn gets the server's GitHub sign-in as a git credential helper
    (`:423-425`, see [`acp-adapter.md`](acp-adapter.md)).
@@ -908,6 +1228,10 @@ tests. The order:
     (`:84-87`).
 11. The `rw` paths of the request (`:310`).
 12. The Team Cloud sign-in files, bound into the audience home (`:311-315`).
+    At `eb9059671` the team's Kimi `credentials` and `oauth` folders are
+    also bound read-write, at their place in the server's HOME
+    (`plan.ts:326-328`, `server/engine-homes/layout.ts:65-68`) (changed in
+    v0.1.193).
 13. The engines that the app installed, read-only, after every read-write
     line (`:316-320`). So no read-write line makes an engine writable.
 14. The uploads of the conversation, read-only (`:321-329`).
@@ -1305,7 +1629,10 @@ read-write in a Codex bot's box (`sign-in-masks.test.ts:87`), and so does
 `~/.claude/skills/` (`:39`, `:156`). On a Team Cloud the "shared" list also
 has `config.toml`, `settings.json` and a `.env` (`layout.ts:59-66`). These
 are bound read-write into each audience home (`plan.ts:82-83`,
-`server/engine-homes/box.linux.test.ts:62-66`).
+`server/engine-homes/box.linux.test.ts:62-66`). At `eb9059671` each
+audience box, of any engine, also gets the team's Kimi `credentials` and
+`oauth` folders read-write (`layout.ts:65-68`, `:125-143`,
+`plan.ts:326-328`) (changed in v0.1.193).
 
 The open gaps that the reference states (`docs/bot-box.md:185-194`): the
 engine's own login is readable by each program in its box. Masks are fixed
@@ -1331,6 +1658,14 @@ server's own processes, which run outside the box. Three fixes of v0.1.152:
 3. The server's own model lists and catalog reads run in the box, because
    the engines load settings and extensions from HOME
    (`probe-box.test.ts:1-2`, `:43-65`, `pi.ts:193-200`, `muse-code.ts:295`).
+   Correction at `eb9059671`: the Codex account and catalog reads do not
+   run in the box. They call `spawnCli` with no `box`
+   (`server/drivers/codex-identity.ts:43`,
+   `server/drivers/codex-catalog.ts:125`). On a self-hosted box they now
+   name OpenAI's provider, so a planted provider does not act. A
+   background Claude call there is always isolated
+   (`codex-identity.ts:18-30`, `server/drivers/claude-background.ts:31-39`)
+   (changed in v0.1.193).
 
 ### 3.10 The system-call filter
 
@@ -1426,14 +1761,19 @@ What a result does:
 
 - At start, the result goes only to the log and to `box.noteChecks`
   (`boot.ts:41-44`). The box stays on with a failed check. There is no
-  second run.
+  second run. At `eb9059671`, with `required`, a failed check that must
+  pass refuses each later spawn (`box.ts:506-516`). Six checks only warn
+  (`shared/bot-sandbox.ts:35`). The keyring check uses `python3` or
+  `perl` (`box-probe.ts:54-75`) (changed in v0.1.193).
 - `box-check.js` is a command for a person or an installer (`box-check.ts:1-53`).
   It exits 0 when all pass, 1 on a failure or an error, and 2 when no box
   can run here.
 - The Docker installer runs it with `--public=none`. It stops the install
   on a failed check, except five checks that only warn
   (`deploy/install.sh:36`, `:916-960`). It reads the JSON with shell `case`
-  and `sed`.
+  and `sed`. At `eb9059671` the server and the installer share one list of
+  six checks that only warn (`shared/bot-sandbox.ts:30-35`). This update
+  did not read the installer (changed in v0.1.193).
 - The hosting Admin reads `GET /api/cloud/box`, a signed route
   (`server/routes/cloud-signed.ts:23-24`, `:169-175`). The summary has only
   fixed codes and counts (`server/cloud-health.ts:293-298`).
@@ -1560,7 +1900,9 @@ The limits that apply to a boxed bot are outside the box:
   The test `shutdown.test.ts:31-64` proves that each gate closes in less
   than 1 s with an idle or a half-sent client.
 - A search of `server/` found no production caller of `stop()`. It does not
-  delete the sockets or the filter file. The next start deletes old sockets
+  delete the sockets or the filter file. At `eb9059671` `start` calls
+  `stop()` when the gates fail to open (`box.ts:367`) (changed in
+  v0.1.193). The next start deletes old sockets
   (`box.ts:290`). `--die-with-parent` stops the boxed processes with the
   server (`plan.ts:379`).
 - `bwrap` gone after the start: the child reports `ENOENT` with no process
@@ -1623,7 +1965,9 @@ The limits that apply to a boxed bot are outside the box:
 
 | Type | Where | Fields |
 |---|---|---|
-| `BoxDetection` | `detect.ts:11-17` | `box` (`bwrap` or `off`), `reason` (`switched-off`, `not-linux`, `no-bwrap`, `userns-refused`, `not-cloud` or null), `tools` (`bwrap`, `socat` or null) |
+| `BoxDetection` | `detect.ts:11-17` | `box` (`bwrap` or `off`), `reason` (`switched-off`, `not-linux`, `no-bwrap`, `userns-refused`, `not-cloud` or null), `tools` (`bwrap`, `socat` or null). At `eb9059671` `reason` also has `start-failed` and `podman` (`detect.ts:16`) (changed in v0.1.193) |
+| `BotSandboxStatus` (new at `eb9059671`) | `shared/bot-sandbox.ts:18-28` | `state` (`on`, `off`, `refusing`), `reason` (the reasons above and `self-check-failed`), `required`, `checks` (`passed`, `total`, `failed`, `warned`) or null, `podman` |
+| `BoxRequiredError` (new at `eb9059671`) | `box.ts:233-243` | `code` `EBOXREQUIRED`, `reason` |
 | `BoxRequest` | `plan.ts:60-102` | `command`, `args`, `cwd`, `env`, `allowEnv`, `rw`, `ro`, `net` (`isolated` by default, or `shared`), `botId`, `botThreads`, `home`, `shared`, `configured`, `relay`, `threadId`, `conversationFolder`, `conversationBot`, `audience`, `engine` |
 | `Mount` | `plan.ts:32-35` | `ro` or `bind` with `source`, `target`, `optional`. `tmpfs`, `proc`, `dev`, `dir`, `mask` with `target`. `symlink` with `link`, `target` |
 | `BoxPlan` | `plan.ts:140-148` | `mounts`, `options`, `net`, `writable`, `botId` |
@@ -1685,7 +2029,15 @@ There is no key in the settings file and no switch in the window for the box
 
 - `OMB_BOT_BOX`: not set means on for a Cloud home and off elsewhere.
   `0`, `off`, `false`, `no` turn it off. `1`, `on`, `bwrap`, `true`, `yes`
-  turn it on (`detect.ts:33-38`).
+  turn it on (`detect.ts:33-38`). At `eb9059671` `required` turns it on
+  and refuses each spawn when it cannot start. Not set also means "try" in
+  the server image, except under Podman (`detect.ts:52-57`, `:86-87`)
+  (changed in v0.1.193).
+- `OMB_SERVER_IMAGE`: exactly `1` marks the server image (`OMB_IMAGE` of
+  exactly `server` counts too, `detect.ts:36-41`). `OMB_PODMAN_SERVICE` or
+  `container=podman` marks Podman (`:47-48`). `OMB_BOX_SELF_CHECK_MUTATE`
+  weakens only the boxes of the self-check, for CI (`boot.ts:17-24`). All
+  new at `eb9059671` (changed in v0.1.193).
 - `OMB_CLOUD_ROLE`: `home` or `team` makes a Cloud role (`detect.ts:28-30`).
 - `OMB_CACHE_ROOT`: tool caches in each box's HOME, Cloud only, off by
   default (`tool-caches.ts:26`, `:63-65`).
@@ -1719,6 +2071,12 @@ The window of the person shows nothing about the box (reader `callers-ui`):
   v0.1.190).
 - `/api/health` returns `box: "on"` or `"off"` (`server/routes/status.ts:64`).
   No file in `src/` reads it.
+- At `eb9059671` a self-hosted server sends `botSandbox` in
+  `GET /api/config` (`server/index.ts:11536`), and
+  `/api/health/engines` answers `engines: 0` and `sandbox: "refusing"`
+  while the box refuses (`server/routes/instances.ts:157`). The error text
+  of a refused spawn names "Settings, under Updates" (`box.ts:239-240`).
+  This update did not read the window (changed in v0.1.193).
 - The full report goes only to the hosting Admin, through the signed route
   `GET /api/cloud/box` (`server/routes/cloud-signed.ts:23-24`, `:169-175`).
   The Admin is not in the open part of the reference.
@@ -1838,6 +2196,9 @@ Points where the reference and our rules differ:
   tests never do (`AGENTS.md`).
 - The box of the reference fails open. Our runtime returns typed refusals
   (`AGENTS.md`). A refusal "the box is wanted but is off" fits that rule.
+  At `eb9059671` the reference has such a refusal for `required`
+  (`box.ts:233-243`, `:429-433`), but not for a Cloud home (changed in
+  v0.1.193).
 
 ## 8. Where we can be better
 
@@ -1916,6 +2277,12 @@ ordered by importance.
     person (section 5). No release of section 5 names this. The first
     release note of the box said that bots "can't see ... any keys"
     (`GH v0.1.122:22`), and that was not true for sign-ins until v0.1.181.
+  - At `eb9059671` the reference has a part of this: `required` refuses
+    each spawn with `EBOXREQUIRED`, and a self-hosted admin sees the state
+    (`box.ts:233-243`, `:429-433`, `server/index.ts:11536`). It still runs
+    turns before the first check ends (`docs/bot-box.md:77`), and a Cloud
+    home or the server image with no `required` still fails open on a
+    failed check (`box.ts:509`) (changed in v0.1.193).
 - **P582 (plan, step 9). Settings checks, model lists and the self-check
   start their process through the same path as a turn.**
   - Kind: a judgment call, with release evidence. Many fixes of the box
@@ -2159,3 +2526,17 @@ ordered by importance.
 - The lines `GH vX:line` come from the GitHub release notes, not from the
   repository at `42f86aefd`.
 - No test of the reference was run.
+- At `eb9059671`: how a turn shows `BoxRequiredError` to the person. The
+  throw leaves `spawnCli` (`server/procs.ts:352`), and the callers of each
+  driver were not read.
+- At `eb9059671`: which `CODEX_HOME` the Codex account and catalog reads
+  of a Cloud home use, and so whether a provider that a Codex bot planted
+  acts on them (`server/drivers/codex-identity.ts:12-16`, `:43`,
+  `server/drivers/codex.ts:1407`).
+- At `eb9059671`: the Dockerfile, `deploy/install.sh`,
+  `deploy/update.sh`, `deploy/box/` and the CI files of `3ef5c5b61e`. The
+  facts about them come from `docs/bot-box.md:53-87` and the commit text.
+- At `eb9059671`: the window of the sandbox state under Updates.
+- At `eb9059671`: whether `engineHomes.forSpawn` returns a home only on a
+  Team Cloud (`server/engine-homes/engine-homes.ts:92`). This file takes
+  it from section 3.9.

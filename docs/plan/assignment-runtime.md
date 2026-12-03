@@ -25,6 +25,10 @@ this file. All paths below are in the reference project.
   touch has a "Note (v0.1.190)" line. Its lines are at `54a74441f`. The new
   proposals are P1146 to P1151. The main session gives them their
   P-numbers.
+- **Update of 2026-12-03:** the research file was corrected for the
+  reference at `eb9059671` (the tag v0.1.193). The new proposals are P1264
+  to P1267, and their lines are at `eb9059671`. The commits from
+  `54a74441f` to `b73c43d5e` were not read for this file.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -467,3 +471,105 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
   first turn starts and the last turn cancels.
   - Why: an idle server does no work ("Memory and the number of
     processes"). This follows the reference.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read `b73c43d5e..eb9059671` (the tag v0.1.193, 2026-12-03). The
+research file has the facts in its section "Changes up to `eb9059671`
+(v0.1.193)". Each line of the reference here is at `eb9059671`. The labels 
+
+- **P1264 (step 13, with P165). A usage limit on a node is a typed field,
+  and `admit` uses it.** Follow the reference: a failed node keeps the
+  limit that stopped it, with the reset time and the engine
+  (`server/runtime/types.ts:94`, `:121`; `server/runtime/runtime.ts:637-638`).
+  Better: `admit` refuses a new hand-off to the same bot on the same
+  engine before the reset with the typed refusal
+  `UsageLimited { bot, engine, resets_at }`. The coordinator maps it to the
+  text for the model.
+  - **Problem in the reference:** nothing in `admit` or `enqueue` reads
+    the stored limit. Only the resume text tells the Chief that a resend
+    "is refused the same way" (`server/runtime/envelope.ts:254-260`). So a
+    resend before the reset starts one more turn, and the engine refuses
+    it. This is a judgment call. No release note was read for this case.
+    The nearest theme is section 6, row "A bot at a usage limit".
+  - Why: `AGENTS.md` asks for typed refusals. A rule in the runtime does
+    not depend on the model reading a sentence.
+  - Test: with the fake driver, a child fails with a limit that resets in
+    one hour. A second hand-off to the same bot and engine gets
+    `UsageLimited`. After the fake clock passes the reset, it is admitted.
+- **P1265 (step 13). The resume asks the host about a wake with a time
+  limit.** Follow the reference: on a resume, the coordinator asks the
+  host one time for each child that a limit stopped. The host answers
+  whether the conversation wakes by itself after the reset
+  (`server/coordinator.ts:166`). Better: the call takes the abort signal
+  of the turn and a time limit, for example 10 s. At the limit the answer
+  is "no wake", and the resume text says that the work waits.
+  - **Problem in the reference:** `run()` awaits `host.usageLimited` with
+    no time limit and no abort signal before `host.run`
+    (`server/runtime-coordinator.ts:715-719`, `:732`). The host function
+    applies the routine at once and does not wait on the person
+    (`server/routine-requests.ts:957-960`). It awaits a readiness check
+    only for a routine that runs in the cloud (`:1178-1197`). So a stuck
+    resume needs a fault in that path. This is a judgment call. The theme
+    is "A turn or a wait that does not end".
+  - Test: a fake host that never answers `usage_limited`. The resume
+    starts after the time limit, with the text that the work waits.
+- **P1266 (step 14). "Wakes by itself" is true only when the wake is
+  stored.** Follow the reference: only a root conversation that the
+  person sees wakes by itself, and only with an engine and a reset in the
+  future (`server/host/continue-after-limit.ts:57-60`). Better: the port
+  returns `WakeSetUp { routine_id }` or `NoWake(reason)`. The resume says
+  "picks it up again by itself" only for `WakeSetUp`.
+  - **Problem in the reference:** `continueAfterReset` returns `ok: true`
+    with `routine` undefined when the new routine id is not found in the
+    list (`server/routes/limit-resets.ts:76-80`). `usageLimited` returns
+    `made.ok` (`server/host/continue-after-limit.ts:65`). So the Chief can
+    tell the person that the work continues by itself when no routine
+    exists. Not verified: whether `submit` can return with no result id.
+    This is a judgment call. The nearest theme is "The same work done or
+    delivered two times, or lost".
+- **P1267 (step 13, with P170). The reset time in the resume text is
+  written in the time zone of the person.** Follow the reference: the
+  resume names each teammate that a limit stopped, with its reset time,
+  and the text comes from stored data
+  (`server/runtime-coordinator.ts:715-719`,
+  `server/runtime/envelope.ts:254-260`). Better: the store keeps the reset
+  as an instant, and the text writes it in the time zone of the person,
+  with the zone name.
+  - **Problem in the reference:** `resetClock` writes the wall clock of
+    the host, in the time zone of the host
+    (`server/limit-failover.ts:36-43`). For a server in another zone the
+    time in the text is not the time of the person. This is a judgment
+    call. No release note names it.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P165 (typed refusals):** the reference adds one more rule that only
+  text carries: "Sent to that teammate again before its limit resets, it
+  is refused the same way" (`server/runtime/envelope.ts:259`). P1264 makes
+  it a typed refusal.
+- **P170 (redaction):** still true. Only an answer over 12,000 characters
+  is redacted (`server/runtime/runtime.ts:690-691`). The new limit line
+  holds names and a time only, so it adds no secret.
+- **P171 (the split between the steps):** the new port `usageLimited` is
+  optional on `CoordinatorHost` (`server/coordinator.ts:166`). The
+  runtime in `server/runtime/` stores the limit and does not call the
+  port. So the border of P171 holds: step 13 stores the field, step 14
+  owns the wake.
+- **P794 (a settlement that the store refuses):** the settle write now
+  also carries `usageLimit` (`server/runtime/runtime.ts:637-640`). It is
+  one more field of the same write, so no new write path.
+- **P1146 (the cause of a stop):** a usage limit is not a stop cause. The
+  reference keeps it in its own field, beside `fault`
+  (`server/runtime/types.ts:118-121`). Our `StopCause` needs no new
+  value for it.
+
+## Corrections to our documents
+
+- Lines of the reference moved in the range. `server/runtime/runtime.ts`
+  after `:636` moves by 2, so P170's `:689` is `:691` and P1147's
+  `:711-716`, `:720-735`, `:787-795` and `:797-804` are `:713-718`,
+  `:722-737`, `:789-797` and `:799-806`. `server/runtime-coordinator.ts`
+  after `:12` moves by 1, so P1146's `:495-505`, `:501`, `:535-543` and
+  `:313` are `:496-506`, `:502`, `:536-544` and `:314`.
+- No statement of this plan file is wrong because of the range.

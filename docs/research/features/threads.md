@@ -610,6 +610,111 @@ owner-started routine runs (`server/index.ts:700`, `:14353`, see
 (`server/workspace.ts:233`, `:257`, see
 [`session-search.md`](session-search.md)).
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits `c08ab31bb` and `62f65afba`
+(2026-12-02) of the range `b73c43d5e..eb9059671`. All line numbers in
+this section are at `eb9059671` (the tag v0.1.193, 2026-12-03). Each item
+gives the net change of `git diff b73c43d5e eb9059671` for the cited
+files. A statement that this range changes has the mark "(changed in
+v0.1.193)" in its section.
+
+1. **A create with a send id makes one thread only** (`c08ab31bb`).
+   1. `POST /api/bots/:id/tasks` and `POST /api/groups/:id/tasks` take an
+      optional `sendId`. The server makes a key: the SHA-256 of `[owner
+      id, caller, send id]`, in base64url
+      (`server/send-idempotency.ts:16-24`). The caller is the session of
+      the person (`["session", actorKey]`), or the loopback trust and the
+      companion device. A bad send id gives 400 (`:8-14`).
+   2. The route searches the threads of the bot for the same key, one by
+      one (`server/routes/tasks.ts:212-213`). A thread with the key is the
+      answer: 403 for a Cloud thread that the caller may not see, else 200
+      with that thread (`:214-218`). A new thread stores the key and the
+      answer is 201 (`:232-236`). A room does the same
+      (`server/routes/channels.ts:200-211`).
+   3. No `await` runs between the search and the create. So two parallel
+      creates with one key give one thread. The e2e test runs two CLI
+      calls at the same time and gets one thread and one message
+      (`server/headless-cli.e2e.test.ts:46-63`).
+   4. The key search comes before the check of the folder and of the
+      project. So a retry gets its thread after the folder moved (the
+      commit line "Recover new-task receipts after the working folder
+      moves").
+   5. The key stays on the thread record for the life of the thread. A
+      deleted thread takes its key with it. The same send id then makes a
+      new thread.
+   6. Who sends a key: the CLI and the tool `create_task` of the MCP
+      server, when the caller gives a send id
+      ([`headless-server.md`](headless-server.md), section "Changes up to
+      `eb9059671`"). This update did not read the window code, so it does
+      not say if the window sends one.
+   7. Release problem: "The same work done or delivered two times, or
+      lost" (v0.1.74, v0.1.83). The commit fixes it for a client that
+      sends a send id. It does not repeat or reverse an older fix.
+   8. Sections that it changes: 3.2, 4.1 and section 9.
+2. **The record keeps its key order** (`62f65afba`). A new thread gets its
+   first keys from `newTaskIdentity`: `threadId`, `title`, `createdAt`,
+   `updatedAt`, then `creationKey` when there is one
+   (`server/task-record.ts:15-19`). The doc comment says: "A new
+   thread's first keys, in the order bots.json and groups.json have always
+   stored them". `buildTask` and `createGroupTask` use it
+   (`server/task-record.ts:45-48`, `server/store.ts:946-949`). The wire
+   type has the field `creationKey`, an "Opaque receipt for a keyed
+   conversation creation, scoped to the caller and owner"
+   (`packages/phone-protocol/src/task-provenance.ts:38-43`). Section that it
+   changes: 4.1.
+3. **A hand-off thread gets its title from the brief when no title model
+   can run** (`c08ab31bb`, "Closes #6293").
+   1. Before, a handed work thread kept the title "@Sender · work" when no
+      title model was available. So jobs that had no relation looked the
+      same (the commit message).
+   2. Now, when the thread has the prefix "@Sender · " and the title gate
+      refuses, the title is the first line of the brief at once, with
+      secrets removed (`server/host/handed-thread-title.ts:19-24`). A brief
+      that gives "New thread" changes nothing (`:21`). No title attempt
+      starts.
+   3. A thread with no prefix, a blank brief (`:14`) or a gate that allows
+      a model keeps the old path: a title attempt (`:26-31`).
+   4. Release problem: none of section 5 of `changelog.md`. This is a
+      small fix of a title.
+   5. Section that it changes: 3.8, item 5.
+4. **A routine that names no thread reports to the last thread it posted
+   in** (`c08ab31bb`, the commit line "Keep automation reports in their
+   last conversation").
+   1. A thread that the routine chose is used only when it is available:
+      not the thread of a routine run, not archived and not closed
+      (`server/automation-destinations.ts:25-27`, `:75`).
+   2. A routine is personal when the server has no Cloud, or when the
+      owner opened it on a personal Cloud (`:74`). A personal routine that
+      names no thread and does not ask for a new thread reports to the
+      last thread that it posted in. That thread is
+      `routine.lastReportedThreadId`, else the thread of the newest posted
+      report. It must be available (`:76-80`, `:29-32`).
+   3. Else the report goes to the main thread (`:81`). On a team Cloud the
+      server does not keep the last thread (`server/index.ts:8678`).
+   4. A new posted report sets `lastReportedThreadId`
+      (`server/routines.ts:555-556`). A change of the bot or the target of
+      the routine removes it (`:658`).
+   5. [`automations.md`](automations.md) owns the full facts.
+   6. Section that it changes: 3.7.
+5. **A commit outside this update changes section 3.18.** The memory gate
+   of the engines changed in the same range. Another group reads it. This
+   file keeps its old text in sections 3.18 and 9 until that update.
+6. **Lines that moved.** `server/index.ts` has 15,152 lines (15,153 at
+   `b73c43d5e`). `server/routes/tasks.ts` has 472 lines and
+   `server/store.ts` 2,246 lines.
+
+   | Cite at `b73c43d5e` | Line at `eb9059671` | What |
+   |---|---|---|
+   | `server/index.ts:3934`, `:4104`, `:4146-4149`, `:4466` | `:3935`, `:4105`, `:4147-4150`, `:4467` | the close of a hand-off, the end of a room operation, `roomTurnBlocked`, a delete |
+   | `server/index.ts:6333`, `:6354` | `:6334`, `:6355` | the first reply and the start of a turn go to the title attempt |
+   | `server/index.ts:6633`, `:7379-7390`, `:7481-7482`, `:7519-7529`, `:8388`, `:8461` | same lines | |
+   | `server/index.ts:10696-10703`, `:11349` | `:10695-10702`, `:11348` | the title of a room thread, the team board |
+   | `server/routes/tasks.ts:94-105` | `:95-106` | the delete refusal while busy |
+   | `server/routes/tasks.ts:221-222`, `:234`, `:270` | `:229-230`, `:242`, `:278` | the model of a new thread, the bulk delete, the select answer |
+   | `server/routes/tasks.ts:440-442`, `:447`, `:454` | `:448-450`, `:455`, `:462` | the Regenerate of a title. The lines after the create handler are 8 lower |
+   | `server/task-record.ts:39-57`, `:51` | `:45-58`, `:53` | `buildTask`, the model of a new thread |
+
 ## 2. Files read completely
 
 Nine subagents read the files in nine groups. Each one read its files from
@@ -625,7 +730,7 @@ the key claims against the code (section 2.3).
 | | `docs/requirements/issue-1635-requirements.md`, `docs/design/issue-1635-design.md` (in Japanese, translated) | 49, 144 |
 | | `apps/docs/content/docs/features/bots-and-tasks.mdx`, `scripts/verify-threads.ts` | 73, 60 |
 | Record and storage | `server/store.ts` (in ten ranges that cover every line) | 2256 |
-| | `server/task-record.ts`, `task-record.test.ts`, `main-thread.ts`, `main-thread.test.ts`, `main-thread.e2e.test.ts` | 57, 116, 53, 112, 483 |
+| | `server/task-record.ts`, `task-record.test.ts`, `main-thread.ts`, `main-thread.test.ts`, `main-thread.e2e.test.ts` | 57 (59 at `eb9059671`), 116, 53, 112, 483 |
 | | `server/legacy-work-threads.ts`, `legacy-work-threads.test.ts`, `thread-bot-index.ts`, `thread-bot-index.test.ts` | 41, 83, 46, 137 |
 | | `server/thread-cache.ts`, `thread-cache.test.ts`, `thread-cache-read-budget.test.ts`, `thread-history.ts` | 123, 159, 143, 72 |
 | | `server/thread-events.ts`, `thread-events.test.ts`, `store-deferred-saves.test.ts`, `registry-shape.test.ts` | 274, 251, 132, 95 |
@@ -652,7 +757,7 @@ the key claims against the code (section 2.3).
 | | `server/thread-aware-bots.e2e.test.ts`, `self-threads.e2e.test.ts`, `start-thread-routing.e2e.test.ts`, `outside-work-threads.e2e.test.ts` | 954, 59, 69, 51 |
 | | `server/system-prompt.ts` | 341 |
 | Thread life | `server/thread-title.ts`, `thread-title-generate.ts`, `thread-title.test.ts`, `thread-title-regenerate.e2e.test.ts` | 91, 34, 168, 146 |
-| | `server/host/handed-thread-title.ts`, `handed-thread-title.test.ts` | 24, 52 |
+| | `server/host/handed-thread-title.ts`, `handed-thread-title.test.ts` | 24 (33 at `eb9059671`), 52 |
 | | `server/thread-model.ts`, `thread-model.test.ts`, `shared/thread-model.ts`, `server/thread-model-follow.e2e.test.ts` | 32, 262, 29, 147 |
 | | `shared/thread-folder.ts`, `thread-folder.test.ts`, `server/bot-cwd.ts` | 6, 21, 62 |
 | | `server/thread-retention.ts`, `thread-retention.test.ts`, `host/start-upkeep.ts`, `start-upkeep.test.ts` | 48, 128, 99, 124 |
@@ -720,6 +825,15 @@ the key claims against the code (section 2.3).
   lines only. `src/locales/en.json` was read by grep for thread keys.
 - `DESIGN.md`, `docs/cloud-pro.md` and `chat-and-teams.mdx`: their thread parts
   only, found by grep.
+- For the update to `eb9059671` (v0.1.193), at `eb9059671`: read
+  completely `server/send-idempotency.ts` (123), `server/task-record.ts`
+  (59) and `server/host/handed-thread-title.ts` (33). Read in ranges
+  `server/routes/tasks.ts` 189-237, `server/routes/channels.ts` 196-212,
+  `server/store.ts` 946-949, 1962-1964, 2123-2128,
+  `server/automation-destinations.ts` (99) 20-85, `server/routines.ts`
+  88, 555-556, 658, `packages/phone-protocol/src/task-provenance.ts`
+  34-46, `server/headless-cli.e2e.test.ts` 40-66, and the anchors of the
+  table "Lines that moved".
 
 ### 2.3 Claims that the lead checked against the code
 
@@ -862,6 +976,13 @@ The Advanced tree does not change. It already put pins first.
      the admin scope". A bad path: 400 (section 3.10).
    - `projectId` not a folder of this bot: 400.
    - a phone secret is being saved on this bot: 409.
+   - (Changed in v0.1.193.) The order at `eb9059671` is: the admin check
+     of `cwd` (403, `server/routes/tasks.ts:197-199`), the phone secret
+     (409, `:209-211`), the search for a thread with the same creation key
+     (`:212-218`), the check of the `cwd` path (400, `:219-225`), then the
+     `projectId` check (400, `:226-228`). A thread with the same key gives
+     200 with that thread, or 403 for a Cloud thread that the caller may
+     not see (section "Changes up to `eb9059671`", item 1).
 4. `store.createTask` calls `buildTask` (`server/task-record.ts:39-57`). The
    defaults: a new id, the title "New thread", `createdAt = updatedAt = now`,
    an empty cursor map, `unread: false`, `activity: "idle"`, `busy: false`.
@@ -882,6 +1003,9 @@ Limits and edge cases:
   guarded by `createNewTaskOnce`: one create in flight for each bot, folder
   and `cwd`. A double click gets the same result
   (`src/state/new-task-once.ts:9-25`). This guard is in one window only.
+- (Changed in v0.1.193.) The server finds a repeated create only when the
+  client sends a `sendId` (`server/routes/tasks.ts:212-218` at
+  `eb9059671`).
 - The blank chat gives the message back when the create fails, and stays
   open (`new-chat.test.ts:290-300`).
 - A new bot gets its first thread with the same shape (`server/store.ts:1303-1312`).
@@ -1037,7 +1161,11 @@ method reorders threads. Only folders can be reordered.
 What the main thread changes:
 
 - The bot opens to it when the thread list is hidden.
-- Routines that name no thread report to it.
+- Routines that name no thread report to it. (Changed in v0.1.193.) A
+  personal routine that names no thread reports to the last thread that
+  it posted in, while that thread is open. Only with no such thread does
+  it report to the main thread (`server/automation-destinations.ts:76-81`
+  at `eb9059671`).
 - A direct hand-off to the bot in another thread leaves one quiet line in
   it that opens the hand-off thread (changed in v0.1.182;
   `server/host/handed-line.ts:52-70` at `238f2c67e`).
@@ -1106,7 +1234,10 @@ What the main thread changes:
 5. **Hand-off threads** get their title from the brief and the first reply
    of a successful turn, or from the brief alone after 30 s, with the
    prefix "@Sender · " (changed in v0.1.190;
-   `server/host/handed-thread-title.ts:9-22` at `54a74441f`).
+   `server/host/handed-thread-title.ts:9-22` at `54a74441f`). (Changed in
+   v0.1.193.) When the title gate refuses, the first line of the brief is
+   the title at once, and no attempt starts
+   (`server/host/handed-thread-title.ts:19-24` at `eb9059671`).
 6. **Room threads** use the same attempt, with the goal lead or the first
    responder as the model. A failed member turn waits for the next speaker.
    The end of the room operation ends the attempt (changed in v0.1.190;
@@ -1555,6 +1686,7 @@ this state.
 | Field | Type | Stored | Meaning |
 |---|---|---|---|
 | `threadId` | string | yes | the id. Also the key of the transcript. Cannot change |
+| `creationKey` | string? | yes, and on the wire | the key of a create with a send id. Kept for the life of the thread (changed in v0.1.193, `packages/phone-protocol/src/task-provenance.ts:42-43` at `eb9059671`) |
 | `title` | string, at most 80 | yes | "New thread" by default |
 | `titleFromFirstMessage` | `true`? | yes | stops a second instant title |
 | `createdAt` | ms | yes | fallback order key |
@@ -2056,7 +2188,10 @@ Not verified:
 - Whether `follow-model` can clear the model of a thread that becomes busy
   right after the check.
 - Whether the server stops a double create from two windows. The guard
-  `createNewTaskOnce` is in one window only.
+  `createNewTaskOnce` is in one window only. (Changed in v0.1.193.) The
+  server now finds a repeated create when the client sends a `sendId`
+  (`server/routes/tasks.ts:212-218` at `eb9059671`). Whether the window
+  sends one is not verified.
 - Where `nextOpenThread` is called in the window.
 - The tests of idle reclaim, the orphan sweep and the inbox "Finished" section.
 - The strings behind `server.queued.capacityStarter` and
@@ -2104,3 +2239,14 @@ Not verified in the update to `54a74441f`:
   thread, so that a due thread closes as soon as nothing holds it.
 - The CLI code of `threads archive` and `threads unarchive`. Only the
   document and the argument table were read.
+
+Not verified in the update to `eb9059671`:
+
+- Whether the window sends a `sendId` when it creates a thread. This
+  update read only the server.
+- Whether `store.tasks(bot.id)` is the right set for the key search on a
+  team server, where some threads of a bot belong to other people. The
+  route checks only `cloudThreadRefusal` for the thread that it finds
+  (`server/routes/tasks.ts:215-216`).
+- The test `server/host/handed-thread-title.test.ts` at `eb9059671` was
+  not read. Only the commit message names it.

@@ -37,6 +37,13 @@ the reference project.
   self-hosted server no longer opens the server's own ports through an
   allow entry. New proposals: P1181 and P1193, at the
   end of this file. A line number at `54a74441f` says so.
+- **Updated on 2026-12-03 to reference commit `eb9059671`** (2026-12-03,
+  the tag v0.1.193). The self-hosted server image tries the box by
+  default, and `OMB_BOT_BOX=required` refuses each bot spawn when the box
+  cannot start or a check that must pass fails. That is a part of P581.
+  The server's own Codex and background Claude reads leave out a planted
+  config on a self-hosted box. New proposals: P1256 to P1258, at the end of
+  this file. A line number at `eb9059671` says so.
 - **The main finding:** the box is a sandbox for each engine process:
   `bwrap` with its own mounts, a seccomp filter, no network of its own, an
   egress gate for the public internet and a credential broker that keeps
@@ -578,3 +585,163 @@ for the labels P1181 and P1193.
   cases where Codex keeps the person's home are now four by design
   (`server/drivers/codex-shared-home.ts:152`) and one failure state,
   `"unlinked"` (`:155-163`). P1193 is the proposal.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line number in this part is at `eb9059671`
+(2026-12-03, the tag v0.1.193). The clone has no release note of v0.1.193,
+so no release text is quoted.
+
+- **P1256 (the box step of P576 b, refines P581). A required box holds each
+  bot spawn until its first self-check passes.** The state of the box is a
+  typed value: not checked yet, passed, or refusing with a reason. While it
+  is "not checked yet", a spawn waits for the check, with a deadline. At
+  the deadline the spawn gets the typed refusal of P581.
+  - Kind: better than the reference. This is a judgment call.
+  - **Problem in the reference:** the self-check starts 5 s after the
+    start and can take up to 60 s (`server/bot-box/boot.ts:27`,
+    research section 3.11). The feature page says: "Turns in the seconds
+    before the check has run are not held back" (`docs/bot-box.md:77`). So
+    a turn in that time runs in a box that may not hold. When the check
+    then fails, the server sends `SIGKILL` to each box that runs
+    (`server/bot-box/box.ts:513-515`, `:299-323`), and the turn stops in
+    the middle of its work. The near theme of `changelog.md` section 5 is
+    "A secret or an access right in the wrong place" (v0.1.92, v0.1.101,
+    v0.1.181). No release names this case, so it is a judgment call.
+  - Options:
+    - a. Follow the reference: run turns at once, and stop them when the
+      check fails.
+    - b. Hold each spawn until the first check ends, with a deadline.
+  - Our design for b: `bot-engine` keeps the state of the box in one value
+    behind a watch channel. The process runner reads it before each spawn.
+    A test with a fake check proves that a spawn waits, then runs or gets
+    the refusal.
+- **P1257 (step 9, with P103, P504 and P582). The server's own reads of an
+  engine run with a home that no box can write, on every host.** A read of
+  the account or of the model list uses the engine home of P103 or a
+  scratch home, never a folder that a box binds read-write.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the commit text of `3ef5c5b61e` says
+    that a provider with an `auth.command` in `~/.codex/config.toml` ran
+    when the server listed the Codex models, "seen with codex-cli 0.160.1"
+    (`server/drivers/codex-identity.ts:18-24`). These reads run outside the
+    box (`codex-identity.ts:43`, `server/drivers/codex-catalog.ts:125`).
+    The fix names OpenAI's provider only on a self-hosted box
+    (`codex-identity.ts:28-30`, `server/bot-box/box.ts:446`). On a Cloud
+    home the reads stay as they were (test
+    `server/bot-box/box.test.ts:357-368`), and each box with no home of
+    its own has the server's HOME read-write
+    (`server/bot-box/plan.ts:268`). So a Codex bot on a Cloud home can
+    probably plant a provider that runs as the server. That is an
+    inference: this update did not verify which `CODEX_HOME` the reads of
+    a Cloud home use. The release problems: "The person's own engine
+    config reaches the bots" (v0.1.104, v0.1.170, v0.1.175), here in the
+    reverse direction, and "A secret or an access right in the wrong
+    place" (v0.1.101, v0.1.181). No release names this case.
+  - This matters only with a box (P576 b). With no box, a bot already runs
+    as the person, so a planted file gives it no new right.
+  - Our design: each driver states the home of its reads as data of its
+    capability (P577). The process runner refuses a read whose home is a
+    folder that a box binds read-write. A test with a planted
+    `config.toml` proves that the read does not run its command, as
+    `server/drivers/planted-home-config.test.ts:66-77` does.
+- **P1258 (the Team Cloud step, which does not exist yet. It refines P577
+  and P504). On a shared server, a box gets the team sign-ins of its own
+  engine only.** The plan binds the sign-in files and folders of the
+  engine that the spawn names, and no other.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `homedSpawn` reads every engine of
+    `ENGINE_FOLDERS`, not only the engine of the spawn
+    (`server/engine-homes/layout.ts:126-143`), and the plan binds each
+    result read-write (`server/bot-box/plan.ts:323-328`). Since
+    `cd3cb098f4` this includes the team's Kimi `credentials` and `oauth`
+    folders (`layout.ts:65-68`). So a bot of any engine on a Team Cloud
+    can change or remove the Kimi sign-in of the whole team. A Team Cloud
+    audience home gets no sign-in masks (research section 3.9). The
+    release problem: "A secret or an access right in the wrong place"
+    (v0.1.181: "each bot reaches only its own AI account's sign-in, not
+    other engines' or accounts' logins").
+  - Follow the reference for a sign-in that the engine rotates by a
+    rename: link or bind the folder, never copy the file. The comment says
+    that a copy "would keep a refresh token the team's has since spent"
+    (`layout.ts:50-53`). P1193 has the same rule.
+  - Our design: the capability of P577 names the sign-in files and
+    folders of the engine. The plan function takes only the entry of the
+    spawn's engine. A test plans a Claude spawn on a shared server and
+    checks that no Kimi path is in its mounts.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P581 (a box that is wanted but off is a typed refusal).** The
+  reference now does a part of P581. With `OMB_BOT_BOX=required`, a box
+  that cannot start, a failed check that must pass, or a check with no
+  answer refuses each spawn with `BoxRequiredError`, code `EBOXREQUIRED`
+  (`server/bot-box/box.ts:233-243`, `:429-433`, `:506-516`). A
+  self-hosted admin sees `botSandbox` in `GET /api/config`
+  (`server/index.ts:11536`, `shared/bot-sandbox.ts:18-28`).
+  `/api/health/engines` counts no engine while the box refuses, so the
+  updater rolls back (`server/routes/instances.ts:153-157`). Still open in
+  the reference:
+  - The server image with no `required` runs turns after a failed check
+    (`box.ts:509`).
+  - The server image whose detection gives off runs bots with no box and
+    a log line (`box.ts:381`).
+  - A Cloud home did not change: a failed check does not refuse.
+  - Turns run before the first check ends (`docs/bot-box.md:77`). P1256 is
+    the proposal.
+  - The P581 line "The reference fails open" is now true only for these
+    cases.
+- **P582 (checks and lists start through the path of a turn).** One more
+  case, with the commit text as evidence: a planted Codex provider ran in
+  the server's own model list, outside the box
+  (`server/drivers/codex-identity.ts:18-24`). The reference answers with
+  a flag on the read, not with the path of a turn. It also adds
+  `box-check.js --exec -- COMMAND`, which runs one command in a box that
+  is planned as a bot's turn (`server/bot-box/box-check.ts:4-6`,
+  `:25-63`). P1257 is the proposal.
+- **P583 (the self-check).**
+  - The probe now settles on `close`, or 2 s after `exit`, and reads
+    UTF-8. The comment says that on `exit` the last line can be missing,
+    and then a required box "would refuse every bot over a self-check that
+    passed" (`server/bot-box/self-check.ts:160-171`).
+  - A self-check that cannot run now reaches `noteChecks` with an `error`
+    (`server/bot-box/boot.ts:53`, `:57`).
+  - Six checks only warn, in one list that the installer shares
+    (`shared/bot-sandbox.ts:30-35`). `keyring-denied` is in it, and it is
+    the only check that proves the seccomp filter is on. So a required box
+    with a filter that does not load still runs turns. This is an
+    inference from the list. Our self-check makes the filter check one
+    that must pass where the filter is supported.
+  - The keyring check now runs `python3` or `perl`, and fails with
+    neither (`server/bot-box/box-probe.ts:54-75`).
+- **P576 (what our desktop does about the box).** The reference still has
+  no box on the desktop. `sandboxStatus()` is `null` there, so the window
+  shows nothing new (`server/bot-box/box.ts:452-455`, test
+  `server/bot-box/box.test.ts:330`). The self-hosted server image now
+  tries the box by default, except under Podman
+  (`server/bot-box/detect.ts:86-87`). This supports option a for the
+  desktop and option b for a later server.
+- **P577 and P504 (sign-in files of an engine).** `EngineFolder` gets
+  `folders`, for engines that replace a sign-in by a rename
+  (`server/engine-homes/layout.ts:50-53`, `:65-68`). P1258 is the proposal.
+- **P1193 (a turn that cannot isolate the home of its engine).** The
+  reference uses the same rule on a Team Cloud: it links the folder of a
+  sign-in that the engine rotates, because a copy would split the refresh
+  token (`server/engine-homes/layout.ts:50-53`).
+- **The row "The person's own engine config reaches the bots".** On a
+  self-hosted box, a background Claude call ignores
+  `OMB_CLAUDE_INHERIT_USER_CONFIG` and is always isolated
+  (`server/drivers/claude-background.ts:31-39`,
+  `server/drivers/claude.ts:1784`). A Claude turn still follows the
+  switch.
+
+## Corrections at `eb9059671` (v0.1.193) for this file
+
+- The main finding at the top says: "When the box cannot start, turns run
+  without it (`server/bot-box/box.ts:329-330`)". At `eb9059671` this is
+  true only when the box is not `required`, and not after `start-failed`
+  in the server image (`box.ts:367-372`, `:429-433`).
+- P576 says that the reference has no box on a Linux desktop
+  (`server/bot-box/detect.ts:66-67`). That is still true. At `eb9059671`
+  the lines are `detect.ts:86-88`.

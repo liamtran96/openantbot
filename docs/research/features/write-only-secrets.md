@@ -18,7 +18,9 @@ changes. One reader for each group of commits read the diffs completely,
 and `server/index.ts` in ranges. The commits from `3aec210` to `fa1a92378`
 are not read yet. Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02,
 the tag v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)",
-with lines at `b73c43d5e`.
+with lines at `b73c43d5e`. Updated on 2026-12-03 to commit `eb9059671`
+(2026-12-03, the tag v0.1.193): the section "Changes up to `eb9059671`
+(v0.1.193)", with lines at `eb9059671`.
 
 ## 1. In short
 
@@ -318,6 +320,110 @@ The clone has no tag v0.1.191. Each line number in this section is at
 | `server/drivers/openai-chat.ts:467`, `:526` | `:466`, `:525` |
 | `server/drivers/openai-chat.ts:933-949`, `:986-991` | `:932-948`, `:985-990` |
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits from `b73c43d5e` to `eb9059671`
+(2026-12-03, the tag v0.1.193) that change a file that this file cites.
+Each line number in this section is at `eb9059671`. The commits are
+`c08ab31bbb` (train Y1), `3ef5c5b61e` (the bots' sandbox on a server of
+your own), and for one file each `9244311672`, `96309a78a4`, `63ef2d9997`
+and `81bd2fee98`. `178c9c6475` (the version number) and `62f65afba0` (the
+key order of a new thread) change nothing here.
+
+1. **A held secret of a card stays masked when many are live**
+   (`c08ab31bbb`). Section 3.9 gives the secret cards. Each value that a
+   card saves is held for redaction for 24 hours
+   (`server/secret-vault.ts:21`, `:107`, `:146-147`). This is also true
+   for a reference that lives only one hour (`:20`, `:106`).
+   - Before: when the list had more than 200 entries (`HELD_LIMIT`,
+     `:25`), `hold` removed the oldest entry, live or not. The commit text
+     says that "the earliest stopped being masked in transcripts, events
+     and logs".
+   - Now: `hold` removes only the expired entries (`:285-290`). A test
+     saves 201 live values and checks that the first one is still masked
+     (`server/secret-vault.test.ts`, the last `describe`).
+   - The commit text says that "the cap is left to sweep()". `sweep` also
+     removes only the expired entries (`:267`). So while all entries are
+     live, nothing limits the length of the list. Each entry expires after
+     24 hours.
+   - Section 5 problem: "A secret or an access right in the wrong place".
+     This commit fixes one case of it. The release note of v0.1.193 was
+     not read.
+2. **The built-in ChatGPT plan entry lost its sign-in mode at a save**
+   (`9244311672`, `96309a78a4`, `63ef2d9997`). Only
+   `server/instance-fleets.ts` of these commits was read. The file now
+   has 107 lines (87 at the first reading).
+   - The comment says: "A saved `chatgpt` entry that a settings save wrote
+     without the plan sign-in mode, so it has been running on the first
+     Codex account's own login" (`server/instance-fleets.ts:92-93`).
+     `chatgptPlanLostSignIn` finds such an entry: no `authMode`, no
+     `managed`, no `endpoint` and no `CODEX_HOME` (`:94-97`).
+   - `withChatGptPlanDefaults` puts the built-in sign-in mode back for
+     such an entry, and keeps an entry that is the person's own setup as
+     it is (`:100-107`).
+   - The commit text of `9244311672` says: "Saving any provider setting
+     wrote the built-in ChatGPT plan entry without its sign-in mode, so it
+     ran as a second copy of the first Codex account (same login, home and
+     usage, shown under two names)." It also says that the save now keeps
+     the mode, and that bots on the stripped entry move one time to the
+     first Codex account. The one-time move is in
+     `server/chatgpt-plan-migration.ts`, which was not read.
+   - The save path, read as a check at `eb9059671`:
+     `persistableInstanceConfigs` "Materialize[s] defaults" into the saved
+     entries (`server/config.ts:991-993`). Each entry gets its `config`
+     only from what the person saved (`:999-1001`). So a built-in entry
+     that the person never saved was written with no `config`, and lost
+     the default `authMode` of `DEFAULT_FLEET.chatgpt`
+     (`server/instance-fleets.ts:38`). Now the save takes that default for
+     the `chatgpt` entry. The comment says: "saved without it, it ran on
+     the first Codex login" (`server/config.ts:998-999`). Which commit
+     added `:998-999` was not checked.
+   - Section 5 problem: "A secret or an access right in the wrong place".
+     It repeats v0.1.181: "each bot reaches only its own AI account's
+     sign-in, not other engines' or accounts' logins". Here a bot used the
+     login of another account. The cause is a save that writes a copy of a
+     built-in entry and leaves out a part of its default.
+3. **The bots' sandbox on a server of your own** (`3ef5c5b61e`). The
+   reference itself says what a bot can read when the sandbox is off: "bots
+   run beside the server, as its own user, able to read its settings and
+   keys" (`shared/bot-sandbox.ts:5-6`). The server logs the same words at
+   start (`server/bot-box/box.ts:380-381`). On such a server
+   `config.json` holds the keys in plain text (section 3.1).
+   - `GET /api/config` has a new field `botSandbox` with the state, the
+     reason and the names of failed checks
+     (`server/index.ts:11536`, `shared/bot-sandbox.ts:18-28`, `:43-45`).
+     It holds no secret. `configForAccess` does not remove it for a
+     client session (`server/index.ts:11609-11623`).
+   - The details are in [`bot-box.md`](bot-box.md).
+4. **A new setting that is not a secret** (`c08ab31bbb`).
+   `features.continueAfterLimit` is a flag (`server/config.ts:213`), and
+   the status gives it (`server/index.ts:11585`).
+
+Lines that moved. A cite at `3aec210` that no earlier update mapped stays
+as it is, because the gap before `fa1a92378` is not read.
+
+| Cite | Line at `eb9059671` |
+|---|---|
+| `server/index.ts:11550`, `:11602-11603`, `:11616`, `:11619`, `:11620` (at `b73c43d5e`) | `:11549`, `:11601-11602`, `:11615`, `:11618`, `:11619` |
+| `server/index.ts:11522-11607`, `:11610-11624`, `:11574-11659` (at `b73c43d5e`) | `:11521-11606`, `:11609-11623`, `:11573-11658` |
+| `server/routes/instances.ts:78-85`, `:135`, `:544-566` (at `54a74441f`) | `:81-88`, `:138`, `:549-571` |
+| `server/routes/internal-mcp.ts:167` (the refusal of a `vault:` value, at `3aec210`) | `:168`, found by its text at `eb9059671` |
+| `server/secret-vault.ts:20`, `:94-109` | same lines. Only `hold` changed |
+| `server/config.ts:44`, `:427`, `:617-641`, `:669-672`, `:701`, `:710`, `:756`, `:952-954` | same lines. No line up to `:995` moved |
+
+Not verified in this range:
+
+- Files that this file cites and that commits of other worktrees change.
+  Their diffs were not read: `server/credential-env.ts` (`52e796a492`),
+  `server/routes/config.ts` (`1df9e98efe`, `c2bd439cac`, `564862dfad`)
+  and `server/config.ts` after line 995 (`9244311672`, `63ef2d9997`). The
+  cited lines of `server/routes/config.ts` and `server/credential-env.ts`
+  were not mapped to `eb9059671`.
+- The one-time move of bots (`server/chatgpt-plan-migration.ts`), and
+  the rest of the changes of `9244311672` and `63ef2d9997` to
+  `server/config.ts`. Only `server/config.ts:991-1004` was read.
+- Whether the release note of v0.1.193 names items 1 and 2.
+
 ## 2. Files read completely
 
 88 files, by group. The numbers are line counts.
@@ -325,7 +431,8 @@ The clone has no tag v0.1.191. Each line number in this section is at
 - **Storage:** `server/config.ts` (1228), `server/config.test.ts` (2500),
   `server/config-backup.ts` (195), `server/config-backup.test.ts` (203),
   `server/config-cli.ts` (117), `server/credential-env.ts` (106),
-  `server/instance-fleets.ts` (87), `server/atomic.ts` (142),
+  `server/instance-fleets.ts` (87; 107 at `eb9059671`, read again in
+  full for v0.1.193), `server/atomic.ts` (142),
   `server/sign-in-env.ts` (38), `server/settled-file.ts` (31),
   `server/anthropic-key-env.ts` (8), `server/image-generation-config.ts` (74),
   `server/live-config.ts` (120), `server/decider/config.ts` (93),
@@ -337,7 +444,8 @@ The clone has no tag v0.1.191. Each line number in this section is at
 - **HTTP API:** `server/routes/config.ts` (718),
   `server/routes/config-engine-effect.ts` (30) and its test (138),
   `server/routes/config-browser-proxy.test.ts` (25),
-  `server/routes/instances.ts` (597) and its test (360),
+  `server/routes/instances.ts` (597; 651 at `eb9059671`) and its test
+  (360),
   `server/request-auth.ts` (737), `server/key-hint.ts` (37) and its test (35),
   `server/live-settings.ts` (91), `server/composio-share.ts` (121),
   `server/decider/config-errors.ts` (13),
@@ -380,6 +488,16 @@ lines: 262-293, 355-464, 494-536, 872-889, 1085-1194, 2690-2751, 2838-2882),
 build a child environment), `src/components/EngineSetup.tsx` (420-634),
 `src/state/store.tsx`, `DESIGN.md` (306-395) and `src/locales/en.json` (the
 strings that the key UI uses).
+
+For the update to `eb9059671` (v0.1.193): the diffs of the commits of
+that section were read completely, and `server/instance-fleets.ts` (107)
+again in full. These files were read in ranges at `eb9059671`:
+`server/secret-vault.ts` (299 lines: 1-40, 80-150, 228-299),
+`server/index.ts` (11521-11623), `server/routes/instances.ts` (80-92,
+136-142, 472-476, 546-602), `server/routes/internal-mcp.ts` (165-168),
+`server/bot-box/box.ts` (233, 380-381, 446-454),
+`shared/bot-sandbox.ts` (all 45 lines, a new file in the diff) and `server/config.ts` (991-1004, and the
+lines in the table of that section).
 
 ## 3. How it works
 

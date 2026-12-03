@@ -4,7 +4,9 @@ The proposals from the research file
 [`../research/features/workspace-backup.md`](../research/features/workspace-backup.md)
 (batch 15, reference commit `238f2c67e`, the version commit of v0.1.187;
 updated on 2026-12-02 with the commits from `238f2c67e` to `54a74441f`, the
-tag v0.1.190).
+tag v0.1.190, and on 2026-12-03 with the commits from `b73c43d5e` to
+`eb9059671`, the tag v0.1.193. The commits from `54a74441f` to `b73c43d5e`
+were not read for this file).
 The steps, the pull requests and the order are in [`README.md`](README.md).
 The author decides each proposal. Then it becomes a decision, a pull request
 or a choice, and its text leaves this file. A path that starts with
@@ -306,3 +308,54 @@ change of the range is a new fact for a proposal that exists.
   entry points of one esbuild build that splits code into shared chunks
   (`scripts/bundle-server.mjs:45-78`, `:95-110`). Nobody ran the packaged
   export at `54a74441f`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The source is the section "Changes up to `eb9059671` (v0.1.193)" of
+[`../research/features/workspace-backup.md`](../research/features/workspace-backup.md).
+It covers the commits from `b73c43d5e` to `eb9059671` (2026-12-03, the
+tag v0.1.193). Each line of the reference here is at `eb9059671`. The 
+
+- **P1270 (backup step, with P871 and P879). A restore that finds a
+  secret in an archive tells the person.** When a restore finds a file of
+  a local kind (P871) in an archive, it does not install it. The summary
+  before the restore names each such file and says that the archive file
+  holds it. It advises the person to delete the old archive after the
+  restore.
+  - **Problem in the reference:** v0.1.193 keeps the mailbox store and
+    its key out of a new backup (`server/workspace-backup-policy.ts:43-46`,
+    `:58-59`). A comment says that the two "together ... would restore its
+    passwords in the clear". An archive made before that still holds both.
+    The restore accepts it (`server/workspace-backup.ts:110-114`) and does
+    not install the two files (`:729`). The person is not told that the
+    old archive holds the passwords and their key. Not verified: whether
+    the UI shows such a note. The release problem: "A secret or an access
+    right in the wrong place" (v0.1.193, commit `52e796a492`).
+  - Why: the person keeps old archives. Only the restore sees which of
+    them hold a secret.
+  - Test: an archive with a file of a local kind restores with no error.
+    The file is not installed. The summary names it.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P871:** the denylist grows again. `52e796a492` adds
+  `email.json.enc`, `email-key` and their temporary files as the 15th
+  credential rule (`server/workspace-backup-policy.ts:43-46`, `:58-59`).
+  The rule also needs an exception in three more places: the check of a
+  forbidden archive path (`server/workspace-backup.ts:110-114`), the list
+  of installed entries (`:729`) and the check of the journal (`:692`). So
+  one new secret file needed four changes by hand. The release problem:
+  "A secret or an access right in the wrong place" (v0.1.193).
+- **P883:** the archive check now has its first exception. Each other
+  credential name in an archive makes the restore refuse the archive. The
+  mailbox names pass, and the restore leaves them out
+  (`server/workspace-backup.ts:110-114`, `:729`). So two predicates must
+  agree on these names. With P883 and P871, one predicate on the file
+  kind gives the answer for the export, the archive check and the
+  install.
+
+## Corrections to our documents
+
+- P871: its problem text says "14 rules at `:43-67` at `54a74441f`". At
+  `eb9059671` there are 15 rules. The claim of P871 stays true.
+- No other statement of this plan file is wrong because of the range.

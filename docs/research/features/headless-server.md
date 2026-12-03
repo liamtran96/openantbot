@@ -531,6 +531,112 @@ The clone has no tag v0.1.191. Each line number in this section is at
 | `server/request-auth.ts:88-119`, `:236` | same lines |
 | `server/routes/jobs.ts` (161 lines) | 162 lines |
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits from `b73c43d5e` to `eb9059671`
+(2026-12-03, the tag v0.1.193) that change the server with no desktop. Each
+line number in this section is at `eb9059671`. Each commit here is in the
+tag v0.1.193. The commits are `093bde4dd` and `c08ab31bb` (2026-12-02).
+The version commit `178c9c647` changes no cited fact.
+
+1. **`send` tells where to wait from** (`093bde4dd`).
+   1. Before this commit, `send` printed `wait --thread X` with no
+      `--since`. A wait with no `--since` sees only the work that is open
+      at that time. So a turn that ended before the wait began was
+      reported as `idle`, not as its real outcome (the commit message).
+   2. Now `send` keeps the receipt of the send. When the receipt has the
+      server time `at` of the stored message, the result gets `since` with
+      that value (`server/headless/commands.ts:146-147`).
+   3. The hint line is `Follow it with: openmausbot wait --thread <id>
+      --since <at>` (`:151`). A receipt with no `at` gives the old hint
+      with no `--since`.
+   4. The test: `server/headless/send.test.ts:62-70`. The commit message
+      says that the e2e test of thread titles failed 8 times of 8 on the
+      main branch before this commit.
+   5. Release problem: "Tests that fail by chance, and a red main branch"
+      of section 5 of `changelog.md` (v0.1.77, v0.1.99). The effect for a
+      person is a wait that reports the wrong outcome. The commit fixes the
+      problem. It does not repeat or reverse an older fix.
+2. **A new conversation with a send id is made one time only**
+   (`c08ab31bb`).
+   1. `send --task new --send-id X` and `run --send-id X` now give the
+      send id to the tool `create_task`
+      (`server/headless/commands.ts:139`, `:144`;
+      `server/headless/run.ts:178-179`;
+      `server/headless/context.ts:96-105`).
+   2. The tool takes an optional `send_id` of 16 to 80 characters
+      (`scripts/mcp-server.ts:338`). It posts `{title, sendId}`
+      (`:987-988`).
+   3. The server makes a key for the create. The key is the SHA-256 of
+      `[owner id, caller, send id]`, in base64url
+      (`server/send-idempotency.ts:16-24`). The caller is the session of
+      the person, or the loopback trust and the companion device. A bad
+      send id gives 400 (`:8-14`).
+   4. `POST /api/bots/:id/tasks` looks for a thread of the bot with the
+      same key (`server/routes/tasks.ts:212-213`). When it finds one, it
+      answers 200 with that thread, or 403 for a Cloud thread that the
+      caller may not see (`:214-218`). This check comes before the check of
+      the folder (`:219-225`). So a retry still finds its thread after the
+      folder moved. A new thread stores the key and answers 201
+      (`:232-236`). Rooms do the same
+      (`server/routes/channels.ts:200-211`).
+   5. No `await` runs between the search and the create. So two parallel
+      calls get one thread and one message. The e2e test runs two `send`
+      calls at the same time (`server/headless-cli.e2e.test.ts:46-63`).
+   6. An older server ignores `sendId`. The tool then sees no
+      `creationKey` in the answer and adds a warning: "The server created
+      the task without applying send_id. Retrying create_task may create
+      another conversation." (`scripts/mcp-server.ts:998`). The CLI stops
+      before it sends, with the hint "Use --task <id> with the same
+      --send-id to send your message" (`server/headless/context.ts:101-102`).
+   7. `run --send-id X` also waits from the first send. It takes
+      `since` as the smaller of the job time before the send and the
+      server time of the stored message (`server/headless/run.ts:180`,
+      `:194`). Test: `server/headless/run.test.ts:74`, "reuses a keyed
+      conversation and waits from the original send on retry".
+   8. With no `--send-id`, the CLI still makes a random id at each call
+      (`server/headless/context.ts:142`, `server/headless/run.ts:181`). So
+      a second run still opens a new conversation and sends again.
+   9. The guide says: choose one `--send-id` for each work item. The CLI
+      reuses the conversation "even after a server restart" while that
+      conversation exists (`docs/headless-cli.md:166-170`).
+   10. Release problem: "The same work done or delivered two times, or
+       lost" (v0.1.74, v0.1.83). The commit fixes it for a retry with a
+       send id. It does not fix it for a retry with no send id.
+   11. Sections that it changes: 3.15, 4.7 and 8.1. P842 of
+       [`../../plan/headless-server.md`](../../plan/headless-server.md)
+       gets new facts.
+3. **The long poll of jobs** (`04f2f824b`, read only because this file
+   cites `server/routes/jobs.ts`). A session that ended during the hold
+   now gets its 401 text from the shared error list
+   (`userError("serverError.auth.sessionRevoked")`, `:154-157`). One import line
+   moves the lines below line 9. `JOB_WAIT_MAX_MS` is at `:14`, and the
+   `unref` of the recheck is at `:147`. The file has 164 lines.
+4. **Commits outside this update change section 3.12.** The default of the
+   bots' sandbox for a self-hosted server changed in the same range. It
+   changes the comment of `server/routes/update-check.ts` and the answer of
+   `GET /api/health/engines`. Another group reads that commit. This file
+   keeps its old text in section 3.12 until that update.
+5. **Lines that moved.** `server/index.ts` has 15,152 lines (15,153 at
+   `b73c43d5e`). `server/request-auth.ts` has 798 lines (786 at
+   `b73c43d5e`). Commits of other groups moved these lines. The table
+   gives the new places of the cites of the section "Changes up to
+   `b73c43d5e`".
+
+| Cite at `b73c43d5e` | Line at `eb9059671` |
+|---|---|
+| `server/index.ts:670`, `:759-770`, `:774` | `:671`, `:760-771`, `:775` |
+| `server/index.ts:4613-4626`, `:4643-4645`, `:4646-4650`, `:4656-4676` | `:4614-4627`, `:4644-4646`, `:4647-4651`, `:4657-4677` |
+| `server/index.ts:7105-7140`, `:7585`, `:7704`, `:8152-8154` | same lines |
+| `server/index.ts:8719`, `:9334`, `:11883`, `:11904` | `:8717`, `:9331`, `:11882`, `:11903` |
+| `server/index.ts:14398-14421`, `:14412`, `:14413-14419`, `:14845` | `:14397-14420`, `:14411`, `:14412-14418`, `:14844` |
+| `server/index.ts:15018`, `:15139`, `:15152`, `:15153` | `:15017`, `:15138`, `:15151`, `:15152` |
+| `server/request-auth.ts:88-119`, `:119` (the owner default) | `:91-122`, `:122` |
+| `server/request-auth.ts:236`, `:654-655`, `:760-761` | `:239`, `:665-666`, `:772-773` |
+| `server/headless/context.ts:134` (the random send id) | `:142` |
+| `server/headless/run.ts:165-223` (`run`), `:182-190`, `:208-210` (the `idle` reason), `:225-243` (`wait`). These are cites of an older commit, not of `b73c43d5e` | `:165-227`, `:183-191`, `:212-214`, `:229-247` |
+| `server/routes/jobs.ts:13`, `:146` | `:14`, `:147` |
+
 ## 2. Files read completely
 
 Eight subagents read these files. Each one wrote its report to
@@ -604,7 +710,8 @@ file is its line count.
 ### Group 6: the CLI client (target, sign-in, tokens, output)
 
 - In `server/headless/`: `main.ts` (242), `main.test.ts` (88), `args.ts`
-  (274), `args.test.ts` (93), `commands.ts` (236), `context.ts` (141),
+  (274), `args.test.ts` (93), `commands.ts` (236, 241 at `eb9059671`),
+  `context.ts` (141, 149 at `eb9059671`),
   `client.ts` (216), `client.test.ts` (79), `saved-servers.ts` (191),
   `saved-servers.test.ts` (103), `login.ts` (204), `login.e2e.test.ts`
   (172), `token.ts` (74), `token.test.ts` (120), `connect.ts` (114),
@@ -617,14 +724,16 @@ file is its line count.
 
 ### Group 7: the CLI verbs that do work
 
-- In `server/headless/`: `run.ts` (243), `run.test.ts` (248),
+- In `server/headless/`: `run.ts` (243, 247 at `eb9059671`), `run.test.ts`
+  (248, 266 at `eb9059671`),
   `run-export.test.ts` (111), `events.ts` (126), `events.test.ts` (161),
   `events-reconnect.test.ts` (74), `export.ts` (290), `export.test.ts`
-  (423), `send.test.ts` (71), `edit.test.ts` (105), `engine.ts` (143),
+  (423), `send.test.ts` (71, 89 at `eb9059671`), `edit.test.ts` (105),
+  `engine.ts` (143),
   `engine.test.ts` (150), `team-file.ts` (272), `team-file.test.ts` (154),
   `team-apply.ts` (493), `team-apply.test.ts` (366), `fleet.ts` (358)
-- `server/headless-cli.e2e.test.ts` (232)
-- `server/routes/jobs.ts` (161), `server/job-view.ts` (180),
+- `server/headless-cli.e2e.test.ts` (232, 251 at `eb9059671`)
+- `server/routes/jobs.ts` (161, 164 at `eb9059671`), `server/job-view.ts` (180),
   `server/routes/bot-holds.ts` (58)
 
 ### Group 8: the doctors, the stop line, and what was not built
@@ -695,6 +804,25 @@ Read in ranges at `54a74441f`:
   `server/lan-address.ts` 1-66; `server/tailnet-listener.ts` 74-232.
 - `companion/src/endpoints.ts` 16-106, `companion/src/mdns.ts` 326-354,
   `companion/src/routes.ts` 183-190, `connector/src/home-requests.ts` 1-93.
+
+### The update to `eb9059671` (v0.1.193)
+
+One reader read the whole diff of `093bde4dd`, the diff of the cited
+backend files of `c08ab31bb`, and the diff of `server/routes/jobs.ts` of
+`04f2f824b`. Read completely at `eb9059671`: `server/send-idempotency.ts`
+(123), `server/task-record.ts` (59). Read in ranges at `eb9059671`:
+
+- `server/headless/commands.ts` 125-155; `server/headless/context.ts`
+  90-110, 142; `server/headless/run.ts` 165-247;
+  `server/headless/send.test.ts` 62-70;
+  `server/headless-cli.e2e.test.ts` 40-66; `docs/headless-cli.md`
+  166-170.
+- `scripts/mcp-server.ts` 338, 985-1000; `server/routes/tasks.ts`
+  189-237; `server/routes/channels.ts` 196-212;
+  `packages/phone-protocol/src/task-provenance.ts` 34-46;
+  `server/routes/jobs.ts` 1-20, 147, 150-160.
+- `server/index.ts` (15,152) and `server/request-auth.ts` (798): the
+  anchors of the table "Lines that moved" of that section.
 
 ## 3. How it works
 
@@ -1167,7 +1295,10 @@ supervisor that is a separate program.
    user of the server. The comment says: "until the bots' sandbox is on for
    self-hosted servers, a bot can leave the same file, and gets that same
    update" (`server/server-update.ts:5-9`). The runner never reads the file, so
-   the bot can only start the same update that an admin can.
+   the bot can only start the same update that an admin can. A commit
+   outside the update to `eb9059671` changes the sandbox default and the
+   comment of `server/routes/update-check.ts`. Another group reads it
+   (section "Changes up to `eb9059671`", item 4).
 3. The limits (`server/server-update.ts:23-29`):
    - one request in 5 minutes.
    - a request that the host does not take in 2 minutes is withdrawn.
@@ -1355,15 +1486,22 @@ section adds the client side and the limits.
       (changed after v0.1.187).
    3. It opens a **new** conversation, unless `--task` or `--thread` names
       one (`server/headless/run.ts:173`). (`send` uses the open
-      conversation.)
+      conversation.) Changed in v0.1.193: with `--send-id`, a second run
+      finds the conversation of the first run and does not open another
+      (`server/headless/run.ts:175-179` at `eb9059671`, section "Changes up
+      to `eb9059671`", item 2).
    4. It reads `since` from the clock of the server: `GET
       /api/threads/<id>/job` and its `now` (`server/headless/run.ts:177`).
       So the clocks of the CLI and the server do not need to agree.
    5. It sends with a send id: `--send-id`, else `cli-` and 12 random bytes
-      (`server/headless/context.ts:134`). It tries the send 3 times on 502,
-      503, 504, a network failure or a time-out, with a pause of 500 ms
-      times the try. The comment: "The same send id makes a retry land on
-      the first send, never beside it" (`server/headless/run.ts:182-190`).
+      (`server/headless/context.ts:134`; `:142` at `eb9059671`). It tries
+      the send 3 times on 502, 503, 504, a network failure or a time-out,
+      with a pause of 500 ms times the try. The comment: "The same send id
+      makes a retry land on the first send, never beside it"
+      (`server/headless/run.ts:182-190`; `:183-191` at `eb9059671`).
+      Changed in v0.1.193: with `--send-id`, `since` is the smaller of the
+      job time before the send and the server time of the stored message
+      (`server/headless/run.ts:194` at `eb9059671`).
    6. `--wait none`: it prints the thread and how to wait, and exits 0.
       With `--export`, step 2 refuses it first (changed after v0.1.187).
    7. Else it waits (step 2). Then, with `--export`, it exports. An export
@@ -1374,7 +1512,7 @@ section adds the client side and the limits.
    2. Each tool call waits at most 120 s. Inside it, each held read of the
       server is at most 20 s, and the server holds a read for at most 25 s
       (`server/headless/run.ts:11`, `:95`, `scripts/mcp-server.ts:764-789`,
-      `server/routes/jobs.ts:13`).
+      `server/routes/jobs.ts:13`; `:14` at `eb9059671`).
    3. The next call passes the version of the job, so the server answers
       only when the job changes.
    4. A passing error (502, 503, 504, a network failure, a time-out) waits
@@ -1409,6 +1547,10 @@ section adds the client side and the limits.
    `now`, so only the work that is open now counts. Its JSON is the result
    of the tool as it is, so it has no `ok` or `exitCode` field, unlike
    `run --json`.
+   - Changed in v0.1.193: the hint of `send` now gives `--since` with the
+     server time of the stored message, and its JSON has `since`. Before,
+     a `wait` that followed the hint missed a turn that had ended
+     (`server/headless/commands.ts:146-151` at `eb9059671`).
 
 ### 3.16 `interrupt --tree`
 
@@ -1783,7 +1925,9 @@ unknown field is refused. Limits: a team brief 24,000 bytes, a room brief
 - Every printed string goes through the redaction of secrets.
 - There is no version field and no shared shape for a success. `wait
   --json` returns the tool result as it is, and `run --json` adds `ok`,
-  `exitCode` and `reply` (section 3.15).
+  `exitCode` and `reply` (section 3.15). `send --json` has `since` when
+  the receipt has the server time of the message (changed in v0.1.193,
+  `server/headless/commands.ts:146-147` at `eb9059671`).
 - `--dry-run` returns `{ok, dryRun, command, tool, arguments}`. `send
   --dry-run` still reads from the server (`server/headless/commands.ts:9-13`,
   `:134-140`).
@@ -1920,7 +2064,7 @@ CLI skip `win32`. No test starts `serve` on Windows.
 | One slow or stuck part blocks all the others | Yes | The start doctor runs before the listener (`server/index.ts:669`, `:15075`). The steps of `stop()` and of the start of `serve` run one after the other. The port probe is one after the other, 2 s each. One busy bot blocks a whole `team apply` (`server/headless/team-apply.ts:335-344`). `export` downloads one file at a time |
 | The updater loops, sticks or breaks the window | No, for the server | The update button has a gap of 5 minutes, a 2 hour cap and one queue (`server/server-update.ts:23-29`, `:192`). The service manager restarts with no end, but that is a restart loop, not an update loop (section 3.10) |
 | A secret or an access right in the wrong place | Yes | A service runs with owner trust (`server/request-auth.ts:119`). The environment id check of the client fails open (`server/headless/client.ts:116-117`). The draft unit is 0644 in the data folder, which a bot can write. A person copies it to `/etc` as root (`server/service-cli.ts:90-92`, inference). Any bot can write the update request (`server/server-update.ts:5-9`). `team apply` sends `acknowledgeLocalAuto` and turns skills on (section 3.19). The child of `serve` gets the whole environment (`server/cli.ts:710`). Export folder names use raw server ids (`server/headless/export.ts:210`, `:247`) |
-| The same work done two times | Yes | `run` and `send` make a new random send id at each call (`server/headless/context.ts:134`). So a CI step that runs again sends again. `run` also opens a new conversation each time (`server/headless/run.ts:173`) |
+| The same work done two times | Yes | `run` and `send` make a new random send id at each call (`server/headless/context.ts:134`). So a CI step that runs again sends again. `run` also opens a new conversation each time (`server/headless/run.ts:173`). Changed in v0.1.193: with `--send-id`, a retry finds the first conversation and the first message (`server/routes/tasks.ts:212-218` at `eb9059671`). With no `--send-id`, the problem stays (`server/headless/context.ts:142` at `eb9059671`) |
 | Sign-in to an engine, and engine CLIs that change | Yes (changed in v0.1.190) | The launchd plist had no `~/.local/bin`, so a `claude` from the native installer was not found under the service (upstream issue #4935). `5ff42b7bc` adds it (`server/service-unit.ts:90-91`). The systemd unit still sets no `PATH` (`:48-50`) |
 | A feature added, then removed or reversed | Yes (changed in v0.1.190) | The WebSocket feed for a direct browser changed three times in one range: a fallback to SSE, then the socket only, then the fallback again, then no socket for a loopback page (section "Changes up to `54a74441f`", item 4) |
 
@@ -2091,6 +2235,10 @@ again.**
   find a repeated send, but only by its id
   (`server/index.ts:7105-7140`). The release problem: "The same work done
   or delivered two times" (v0.1.108, v0.1.182).
+  - Correction (v0.1.193): with `--send-id`, the reference now finds the
+    conversation of the first run (`server/routes/tasks.ts:212-218` at
+    `eb9059671`). Only the case with no `--send-id` stays. The plan file
+    has the new facts.
 - What: in a script (no terminal), `run` and `send` need `--send-id`, or
   make it from a key that the caller gives (for example the job name of
   CI). The id also names the conversation, so a second run finds the

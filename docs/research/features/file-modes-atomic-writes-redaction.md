@@ -22,6 +22,9 @@ read at two commits:
 - Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
   v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with
   lines at `b73c43d5e`.
+- Updated on 2026-12-03 to commit `eb9059671` (2026-12-03, the tag
+  v0.1.193): the section "Changes up to `eb9059671` (v0.1.193)", with
+  lines at `eb9059671`.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -364,6 +367,98 @@ The clone has no tag v0.1.191. Each line number in this section is at
 | `server/config.ts:954`, `:953`, `:952`, `:655`, `:645-646` (item 3 of the moved lines in "Changes up to `54a74441f`") | same lines |
 | `server/skills.ts:998` | same line |
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits from `b73c43d5e` to `eb9059671`
+(2026-12-03, the tag v0.1.193) that change a file that this file cites.
+Each line number in this section is at `eb9059671`. The commits are
+`c08ab31bbb` (train Y1), `3ef5c5b61e` (the bots' sandbox on a server of
+your own), and for one file each `8b985987ad` and `ac1c8436d6`.
+`178c9c6475` (the version number) and `62f65afba0` (the key order of a
+new thread) change nothing here. No file mode and no atomic write changed.
+
+1. **A held secret of a card stays masked when many are live**
+   (`c08ab31bbb`). Section 3.7 lists the secret cards as the third
+   held-secret scrubber.
+   - Before: when the list had more than 200 entries
+     (`server/secret-vault.ts:25`), `hold` removed the oldest entry, live
+     or not. The commit text says that "the earliest stopped being masked
+     in transcripts, events and logs".
+   - Now: `hold` removes only the expired entries (`:285-290`). A test
+     saves 201 live values and checks that the first one is still masked
+     (`server/secret-vault.test.ts`, the last `describe`).
+   - `sweep` also removes only the expired entries (`:267`). Each entry
+     lives 24 hours (`:21`, `:107`, `:146-147`). So while all entries are
+     live, nothing limits the length of the list. The commit text says
+     that "the cap is left to sweep()", but `sweep` has no cap.
+   - Section 3.7 is corrected in place.
+   - Problem of `changelog.md` section 5: "A secret or an access right in
+     the wrong place". This commit fixes one case of it. The release note
+     of v0.1.193 was not read.
+2. **A new place that redacts before a write** (`c08ab31bbb`). When no
+   title model can run, a handed work thread whose title has the
+   `@Sender · ` prefix gets the first line of the brief as its title. The
+   brief goes through `redactSecretsInText` first
+   (`server/host/handed-thread-title.ts:1`, `:19-23`). The store then
+   keeps it as the thread title (`:22`).
+3. **One HTTP error body no longer carries the text of an exception**
+   (`c08ab31bbb`). A table name that is not valid percent-encoding now gets
+   400 with fixed words: "That table name is not valid percent-encoding."
+   (`server/data/routes.ts:23-26`, `:185`, `:194`). The commit text says
+   that before, "the top-level handler answered as a 500 carrying the
+   exception text". The top-level handler still sends `e.message` in the
+   body of each error that no route catches (`server/index.ts:14929-14934`).
+   So item 7 of the list "Text from an agent that reaches disk, a log or
+   a client with no redaction" in section 3.8 stays true.
+4. **Two more fields in `webhooks.json`, `routines.json` and
+   `app-triggers.json`** (`c08ab31bbb`, `server/app-triggers.ts:229`).
+   `preferredThreadId` and `lastReportedThreadId` are thread ids, not
+   secrets
+   (`server/webhooks.ts:557-563`, `server/routines.ts:88`, `:551-559`).
+   They go through the same writers as before: `routines.json` through
+   `OwnedFile` with mode `0o600` (`server/routines.ts:360`). The webhook
+   seal key did not change: `sealKey` still makes a new key when
+   `webhook-key` cannot be read, and writes it over the same path
+   (`server/webhooks.ts:426-437`, the empty `catch` at `:431`, the write
+   at `:435`). The fact of the section "Changes up to `54a74441f`" stays
+   true at v0.1.193.
+5. **The seccomp filter file of the bot box moved** (`3ef5c5b61e`). The
+   write is the same: `writeFileAtomic(file, seccompBytes(), { mode:
+   0o600 })` (`server/bot-box/box.ts:267`), called at `:394`. The
+   sandbox changes are in [`bot-box.md`](bot-box.md).
+6. **The ChatGPT plan credentials** (`8b985987ad`). The new `signedIn`
+   reads the saved sign-in and never writes. An unreadable store counts as
+   "not signed in" (`server/drivers/chatgpt-plan-auth.ts:346-349`). The
+   cited lines `:45-47` (the folder `0o700`) and `:127` (the file
+   `0o600`, not encrypted) do not move.
+7. **The rename retry of the Antigravity runtime** (`ac1c8436d6`).
+   Section 3.6, point 3, is corrected in place.
+
+Lines that moved. A cite at `3aec210` that no earlier update mapped stays
+as it is, because the commits from `3aec210` to `238f2c67e` are not read.
+
+| Cite | Line at `eb9059671` |
+|---|---|
+| `server/webhooks.ts:216`, `:422-433`, `:423`, `:427`, `:430`, `:431`, `:435-438`, `:437` (at `54a74441f`, "not moved") | `:220`, `:426-437`, `:427`, `:431`, `:434`, `:435`, `:439-442`, `:441` |
+| `server/webhooks.ts:625-634`, `:630-631`, `:790`, `:793` (at `54a74441f`) | `:644-653`, `:649-650`, `:809`, `:812` |
+| `server/routines.ts:357` (`OwnedFile` of `routines.json`) | `:360` |
+| `server/bot-box/box.ts:239`, `:299` (at `fa1a92378`) | `:267`, `:394` |
+| `server/runtime/store.ts:231`, `:235`, `:236-240` (at `54a74441f`) | `:232`, `:236`, `:237-241` |
+| `server/message-db.ts:43`, `:46-48`, `:48`, `:51` (at `b73c43d5e`) | `:45`, `:48-50`, `:50`, `:53`. The file has 992 lines |
+| `server/drivers/antigravity-runtime.ts:32-50` (at `3aec210`) | `:35-63`, found by its content at `eb9059671` |
+| `server/config.ts:952-954`, `:655`, `:645-646` | same lines |
+| `server/secret-vault.ts:21`, `:25` | same lines |
+
+Not verified in this range:
+
+- `server/message-db.ts` moved by two lines through `52e796a492` and
+  `19fe17442e` (other worktrees). Their diffs were not read.
+- `server/workspace.ts` changes in `8ab99080cd` (another worktree). Its
+  redaction lines were not read again.
+- `server/drivers/antigravity-cli-install.ts`: how the CLI install uses
+  the rename retry.
+- Whether the release note of v0.1.193 names item 1.
+
 ## 2. Files read completely
 
 Five subagents read the code, one for each group of files. Their reports
@@ -417,6 +512,16 @@ Read in ranges (the ranges are in the subagent notes of section 9):
 `server/devs-report.ts`, `server/admin-activity.ts`, `electron/main.mjs`,
 `electron/diagnostics.mjs`, `src/state/live-reply.ts`,
 `src/lib/taskTimeline.ts`, `CONTRIBUTING.md`, and about 60 others.
+
+For the update to `eb9059671` (v0.1.193): the diffs of the commits of
+that section were read completely. These files were read in ranges at
+`eb9059671`: `server/secret-vault.ts` (299 lines: 1-40, 80-150, 228-299),
+`server/webhooks.ts` (216-220, 426-442, 644-653, 809-812),
+`server/routines.ts` (7, 332, 360), `server/bot-box/box.ts` (the seccomp
+lines), `server/runtime/store.ts` (226-241), `server/message-db.ts`
+(45-53, 237-245), `server/drivers/antigravity-runtime.ts` (30-64, 295),
+`server/drivers/chatgpt-plan-auth.ts` (43-53, 125-128, 344-350) and
+`server/index.ts` (14922-14936).
 
 For the about 180 callers of the helper and the about 110 callers of
 redaction, the subagents read the function around each call, or only the
@@ -689,7 +794,11 @@ output). None imports the helper.
    with a comment that names `server/atomic.ts`),
    `server/host-file-tools.ts:157-166`, and
    `server/drivers/antigravity-runtime.ts:32-50` (also `ENOTEMPTY`, 8
-   attempts). `server/engine-standalone.ts:668-683` moves a running program
+   attempts). At `eb9059671` that copy is at `:35-63`, and no runtime
+   folder is renamed with it any more (`ac1c8436d6`, changed in v0.1.193).
+   The CLI install gets it (`:295`), and
+   `server/drivers/antigravity-temp.ts:252-254` removes a folder with it,
+   4 attempts. `server/engine-standalone.ts:668-683` moves a running program
    aside before it replaces it, because "Windows will not replace a program
    that is running but lets it be renamed".
 4. **No `O_NOFOLLOW`.** On Windows the code checks `lstat` first
@@ -792,8 +901,12 @@ password has no shape: it is known by value." The server registers three
    token, the Bitwarden secrets, each saved secret value, each password
    filled in this run (500 at most) and each one-time code for 5 minutes
    (`server/vault-store.ts:558-621`).
-3. The secret cards: values that a person gave on a card, for 24 hours, 200
-   at most (`server/secret-vault.ts:21`, `:25`).
+3. The secret cards: values that a person gave on a card, for 24 hours
+   (`server/secret-vault.ts:21`, `:25`). At `3aec210` the list kept 200 at
+   most, and a new value pushed out the oldest one, live or not. At
+   `eb9059671` a full list drops only the expired values, so a live value
+   stays masked and the list has no fixed limit
+   (`server/secret-vault.ts:285-290`, changed in v0.1.193).
 
 Each value is matched in its raw, JSON, HTML, URL and form encodings, 4 or
 more characters, longest first (`server/vault-store.ts:573-590`, `:628`). The

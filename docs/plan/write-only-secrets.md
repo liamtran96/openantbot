@@ -241,3 +241,80 @@ From `54a74441f` to `b73c43d5e`, for the citations of this file:
 - `server/index.ts:11624` is now `:11620`.
 - `server/drivers/openai-chat.ts:248` is now `:247`, `:938` is now
   `:937`, and `:945-947` is now `:944-946`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+From the section "Changes up to `eb9059671` (v0.1.193)" of
+[`../research/features/write-only-secrets.md`](../research/features/write-only-secrets.md).
+It reads the backend commits from `b73c43d5e` to `eb9059671` (2026-12-03,
+the tag v0.1.193). Each line number in this section is at `eb9059671`. 
+
+- **P1271 (step 6, with P21). A save writes only the fields that the
+  change names. A built-in engine entry is stored as the changes of the
+  person, never as a full copy.** The settings file keeps, for a built-in
+  entry, only the fields that the person set. The load puts them over the
+  built-in default. A test saves each built-in entry with an unrelated
+  change, loads it again and checks that it is equal to the entry before
+  the save.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a save of any provider setting wrote the
+    built-in ChatGPT plan entry without its sign-in mode. Its bots then ran
+    "on the first Codex account's own login"
+    (`server/instance-fleets.ts:92-93`; the commit text of `9244311672`
+    says "same login, home and usage, shown under two names"). So a bot
+    used the sign-in of another account, and its usage counted there. The
+    save writes a copy of each built-in entry ("Materialize defaults",
+    `server/config.ts:991-993`), but takes its `config` only from what the
+    person saved (`:999-1001`). So the copy lost the default sign-in mode
+    (`server/instance-fleets.ts:38`). The reference now adds that default
+    for the `chatgpt` entry only (`server/config.ts:998-999`), repairs the
+    entry at load (`server/instance-fleets.ts:94-107`) and moves the bots
+    one time. The release problem: "A secret or an access right in the wrong
+    place" (`changelog.md` section 5), which v0.1.181 names as "each bot
+    reaches only its own AI account's sign-in, not other engines' or
+    accounts' logins". The fix is in the tag v0.1.193. Its release note was
+    not read.
+  - Ours: the settings type of step 6.2 keeps an engine entry as a set of
+    optional fields over a default that the code gives. The enum of P21
+    (`Keep`, `Set`, `Remove`) applies to each field, so a field that a
+    change does not name is `Keep`.
+  - Options:
+    - a. Follow the reference: the save writes a copy of each built-in
+      entry, a special case keeps the default of one entry, and a repair
+      at load fixes a known bad entry.
+    - b. This proposal: store only what the person set, with the test of
+      the save and load for each built-in entry.
+  - Not verified: the one-time move of the bots
+    (`server/chatgpt-plan-migration.ts`).
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P19** (the API key in the keychain only): the reference now says in
+  its own words what a bot can read on a server where the sandbox is off:
+  "bots run beside the server, as its own user, able to read its settings
+  and keys" (`shared/bot-sandbox.ts:5-6`, `server/bot-box/box.ts:380-381`;
+  `3ef5c5b61e`). There `config.json` holds the keys in plain text. A key
+  in the keychain is not in a file that a bot can read with the file
+  tools of its engine.
+- **P21** (a change is an enum): P1271 uses the enum for each field of an
+  engine entry. The case of the reference: a save rewrote a field that the
+  change did not name (`server/instance-fleets.ts:92-93`).
+- **P1184** (the chat driver masks each known secret value): the reference
+  fixed its held-secret list so that a cap never unmasks a live value
+  (`server/secret-vault.ts:285-290`; `c08ab31bbb`). Before, the 201st live
+  value pushed the first one out, and the first value was no longer
+  masked. Follow the reference: a limit on the known values never drops a
+  value that is still live. The reference now has no limit while all
+  values are live (`:267`, `:285-290`).
+
+### Lines that moved
+
+From `b73c43d5e` to `eb9059671`, for the citations of this file:
+
+- `server/index.ts:11620` (P1183, at `b73c43d5e`) is now `:11619`.
+- `server/routes/config.ts` changed in three commits of other worktrees
+  (`1df9e98efe`, `c2bd439cac`, `564862dfad`). Its cites in this file
+  (`:143`, `:295`, `:298-300`) were not mapped.
+- `server/config.ts:617-641` (P32) and `:669-672` do not move.
+  `server/config-reload.ts` and `server/config-switches.ts` have no
+  change.

@@ -11,7 +11,11 @@ The reference project is the local clone next to this repository, at commit
 `238f2c67e` (2026-11-29, the version commit of v0.1.187, with no release
 yet). The section "Changes up to `54a74441f` (v0.1.190)" reads the commits
 from `238f2c67e` to `54a74441f` (the tag v0.1.190), with lines at
-`54a74441f`. A line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
+`54a74441f`. The section "Changes up to `eb9059671` (v0.1.193)" reads the
+commits from `b73c43d5e` to `eb9059671` (the tag v0.1.193), with lines at
+`eb9059671`. A mark "(changed in v0.1.193)" points to it. The commits from
+`54a74441f` to `b73c43d5e` were not read for this file. A line with the
+mark "(changed in v0.1.190)", "(new in v0.1.190)",
 "(lines at `54a74441f`)" or "(at `54a74441f`)" was corrected by that
 update. All paths in this file are
 relative to its root, unless a path starts with `crates/` or `docs/`, which
@@ -186,6 +190,49 @@ No owned commit of the range changes this file. The reader of the store
 and the backup found the changes of points 1 and 2 in commits of other
 owners (`0897f8978`, `2576853d6`). Points 3 to 6 come from `19f7c6d43`,
 `b9bc3f6b4`, `c639a6fa2`, `f42402d85` and `2576853d6`.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193, 2026-12-03). Lines are at `eb9059671`.
+
+The commits from `54a74441f` to `b73c43d5e` were not given to this file.
+`git diff --stat 54a74441f b73c43d5e` is empty for
+`server/workspace-backup.ts` and `server/workspace-backup-policy.ts`. The
+commit of this section, `52e796a492`, was not given to this file either.
+It is recorded here because no other file owns these two modules.
+
+1. **A backup never holds the mailbox store and its key**
+   (`52e796a492`, 2026-12-03). The commit text says "keep mailbox
+   passwords and their key on this computer".
+   - `legacyMailboxCredentialPath` matches `email.json.enc`, `email-key`
+     and their temporary files, in any case
+     (`server/workspace-backup-policy.ts:43-46`).
+   - `excludedWorkspaceAuthPath` uses it, so the export leaves the files
+     out (`server/workspace-backup-policy.ts:58-59`,
+     `server/workspace-backup.ts:107-109`). A comment says that the store
+     and the key "together ... would restore its passwords in the clear".
+   - This is the 15th credential rule.
+2. **An archive made before this change still restores.** The commit text
+   says "still open older archives that carry the mailbox store".
+   - `forbiddenArchivePath` does not refuse these names
+     (`server/workspace-backup.ts:110-114`). Every other credential name
+     in an archive makes the restore refuse it.
+   - The restore does not install them (`:729`). The destination keeps
+     its own copies, because `preserved` keeps each excluded name
+     (`:115-119`).
+   - The journal accepts these names, so a swap that lists them is still
+     valid (`:692`).
+   - So an archive made before v0.1.193 still holds the store and the key
+     together. The change does not touch such an archive.
+3. This is the problem "A secret or an access right in the wrong place" of
+   section 5 of `changelog.md`. It is the case that P871 is for: one more
+   secret file needed one more rule by hand. Not verified: whether the
+   private files of the doctor and the mask list of the diagnostics name
+   the mailbox files.
+
+`server/workspace-backup.ts` has 1000 lines and
+`server/workspace-backup-policy.ts` has 171.
 
 ## 2. Files read completely
 
@@ -424,7 +471,8 @@ For each name of each folder, sorted (`server/workspace-backup.ts:345-434`):
 1. At the top only: skip a name of `EXCLUDED` (`:34-66`), a lease or lock
    with a suffix, a `perm-<id>.sock`, and `bursts.db-wal` / `-shm`
    (`:107-109`, `:347`).
-2. At any depth: skip a credential path (14 rules since v0.1.190,
+2. At any depth: skip a credential path (14 rules since v0.1.190, 15
+   since v0.1.193 (changed in v0.1.193),
    `server/workspace-backup-policy.ts:43-67`), `hook-tokens/` and
    `sessions.json.open` (`:73-75`), the org library catalog and blobs
    (`:69-71`), and `bots/<id>/data-tmp/` (`:79-81`) (lines at `54a74441f`).
@@ -942,7 +990,8 @@ groups, with the reason that the code gives:
 - **The backups themselves:** `.backups`.
 
 The 14 credential rules at any depth (`server/workspace-backup-policy.ts:43-67`
-at `54a74441f`; 13 at `238f2c67e`):
+at `54a74441f`; 13 at `238f2c67e`; 15 at `eb9059671`, with
+`email.json.enc` and `email-key` at `:58-59`) (changed in v0.1.193):
 the secret folder `.openmausbot-secrets`, `command-allowlist.json`,
 `mcp-oauth.json`, `boat-sign-in.json` (new in `2576853d6`, `:47-48`,
 changed in v0.1.190), `remote-teammates.json`, `logins.json.enc`,
@@ -958,7 +1007,8 @@ git history shows separate commits for token files (2026-09-21), the
 command allowlist (2026-09-24), the HighLevel sign-in (2026-10-16), the
 dated config copies (2026-11-15), the Bot API keys of remote teammates
 (2026-11-23), the GitHub sign-in (2026-11-24) and the Boat sign-in
-(2026-12-01, `2576853d6`). A credential file that is not on the list goes
+(2026-12-01, `2576853d6`), and the mailbox store and key (2026-12-03,
+`52e796a492`). A credential file that is not on the list goes
 into the backup. The settings file is the opposite: an allowlist of 9 keys
 (`:7-10`), plus the sub-key `threadTitles.followUp` since `0897f8978`
 (`:17`).
@@ -1316,3 +1366,7 @@ New facts for existing proposals:
   `backup` feature, and whether a Rust crate gives a streaming AEAD (the
   `aead` crate's `stream` module, or `age`). Check each one, with its
   license, before the step.
+- For the update to v0.1.193: whether the private files of the doctor and
+  the mask list of the diagnostics name `email.json.enc` and `email-key`,
+  and whether the restore UI says that an old archive holds them. The
+  commits from `54a74441f` to `b73c43d5e` were not read for this file.

@@ -13,6 +13,9 @@ file.
   New proposals: P1107 to P1110, in the section "Proposals of v0.1.190". P3
   and P6 have new facts. The labels P1107 to P1110 are labels of batch 17. The
   main session gives the P-numbers.
+- **Updated on 2026-12-03 for `b73c43d5e..eb9059671`** (v0.1.193). New
+  proposals: P1262 and P1263, in the section "New proposals from the update
+  to `eb9059671`". P6 and P9 have new facts.
 
 ## Proposals
 
@@ -182,3 +185,101 @@ Lines are at `54a74441f`.
   - Source: `chat-turns.md`, point 3 of the section "Changes up to
     `54a74441f`".
   - Changes: PR 3.3 (the `TurnRequest` type).
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the backend commits `c08ab31bb` and `62f65afba` of
+`b73c43d5e..eb9059671`. The research file is still at `54a74441f` for
+the range before `b73c43d5e`. The research file has the facts in its
+section "Changes up to `eb9059671` (v0.1.193)". Lines are at `eb9059671`
+(2026-12-03, the tag v0.1.193).
+
+- **P1262 (step 3 with P9, and the step "Recovery and pausing" of P469,
+  with P455 and P789). The recovery of a start gives a typed list of each
+  backup that it tried, and why each one did not start.**
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:**
+    - When a turn cannot start, the server now tries each backup that
+      applies, in order. Before v0.1.193 it tried only the first one
+      (`server/index.ts:8418-8459`).
+    - The loop keeps only the first refusal (`server/index.ts:8437`). The
+      message names one cause, also when three backups were refused.
+    - When a start throws, the loop stops and clears the kept refusal
+      (`:8456`). The backups after it are not tried, and the message no
+      longer names the refusals before it.
+    - When a later backup starts, the earlier refusals are not shown
+      (`:8450-8454`). So a skip of a backup can be silent.
+    - The release problem: no theme of section 5 of `changelog.md` names
+      the recovery of a start. This is a judgment call. Section 6, row "A
+      bot at a usage limit" (v0.1.166, v0.1.175), is near: with no usable
+      backup, the bot stops at the limit.
+  - What:
+    1. The recovery returns `Vec<BackupAttempt>`. Each entry has the
+       backup and a typed result: `Started`, `Refused(RecoveryRefusal)`
+       or `StartFailed(DriverError)`.
+    2. A `StartFailed` does not stop the loop when the error says that
+       the engine got nothing (P453). The next backup is tried.
+    3. The failure row of the turn keeps the whole list. The window shows
+       each skipped backup with its reason, also when a later one started.
+  - Why: P789 option b already asks that "a skip is never silent". This
+    gives the same rule at the time of the start.
+  - Test: with the fake driver and three backups, the first fails the
+    checks and the second throws at its start with nothing sent to the
+    engine. The third takes the turn, and the row names the first two.
+- **P1263 (step 15 with P458, and the step "Recovery and pausing").
+  "Continue by itself" is written with the failure of the turn.**
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    - The reference has a new setting, off by default,
+      `features.continueAfterLimit`. When a person's turn fails on an
+      engine usage limit with a known reset, the server makes the
+      one-time run "continue when the limit resets"
+      (`server/host/continue-after-limit.ts:9`, `:39-44`;
+      `server/index.ts:6651`, `:8469`).
+    - The server makes that run in the background. A failure only writes
+      a warning to the log (`server/host/continue-after-limit.ts:42-43`).
+      The person sees no row that says the work will not continue.
+    - A turn that fails before the routines are ready makes no run
+      (`:16-17`, `:33-36`).
+    - The failure row of the turn and the new run are two writes. A
+      restart between them loses the run. This is an inference.
+    - The release problem: "The same work done or delivered two times, or
+      lost" (v0.1.74, v0.1.83). The work that the setting promises to
+      continue is lost with no notice.
+  - What:
+    1. The runtime writes the failure row, its event and the "continue
+       at the reset" row in one store transaction (`AGENTS.md`: the row
+       and its event in one transaction).
+    2. The routine part reads the row when it starts, so a turn that
+       fails before the routines start still continues.
+    3. A failure to make the run writes a row in the thread that the
+       person sees.
+  - Why: the setting is off by default in the reference. If we take it,
+    it must not fail with only a log line.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P9 (refusals reach the window with their code):** the message of a
+  failed recovery is still text: "Automatic recovery unavailable: <first
+  refusal> Original error: ..." (`server/index.ts:8459`). P1262 asks for a
+  typed list.
+- **P6 (no wait without a limit):** the resume of a Chief now waits for
+  `usageLimited` of each child that a limit stopped
+  (`server/host/continue-after-limit.ts:57-70`). The wait has no time
+  limit of its own. The comment says: "Only work a limit stopped waits
+  here: every other turn starts in the same tick, as callers rely on"
+  (`server/runtime-coordinator.ts:714`, `:718`).
+  [`assignment-runtime.md`](assignment-runtime.md) owns this file.
+- **P2 and P3:** no new facts.
+- The keyed create of a task (`server/routes/tasks.ts:212-218`) belongs
+  to [`threads.md`](threads.md), P1260.
+
+## Corrections of our documents
+
+1. The research file said in section 3.5, step 5, that the server tries a
+   backup. It now tries each backup that applies. The research file has a
+   correction note.
+2. The research file is at `3aec210` for its sections 2 to 9, with two
+   update sections. The range `3aec210..fa1a92378` and the range
+   `54a74441f..b73c43d5e` are not read for this file. The main session
+   reports these gaps.
