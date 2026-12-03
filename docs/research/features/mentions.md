@@ -14,10 +14,13 @@ replaced by `<product>` in strings and keys.
 
 **Updated on 2026-11-30 to commit `fa1a92378`** for the range
 `238f2c67e..fa1a92378`, and **on 2026-12-01 to commit `54a74441f`** (the
-tag v0.1.190) for the range `fa1a92378..54a74441f`. The sections "Changes
-up to …" and each statement marked "(changed after v0.1.187)" or "(changed
-in v0.1.190)" are at those commits. The commits `96ff84455..238f2c67e` are
-not read yet. They belong to the catch-up batch.
+tag v0.1.190) for the range `fa1a92378..54a74441f`, and **on 2026-12-03
+to commit `eb9059671`** (the tag v0.1.193) for the range
+`b73c43d5e..eb9059671`, backend only. The sections "Changes up to …" and
+each statement marked "(changed after v0.1.187)", "(changed in v0.1.190)"
+or "(changed in v0.1.193)" are at those commits. The commits
+`96ff84455..238f2c67e` and `54a74441f..b73c43d5e` are not read yet. They
+belong to the catch-up batch.
 
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
@@ -151,6 +154,9 @@ No commit of the range changes `docs/verification/mentions.md`.
    Hands", "@All Hands please" shows a person chip, and every bot of the
    room answers. The window copy agrees with the server
    (`src/lib/group-routing.ts:66`). This is inferred from the code.
+   This still holds in v0.1.193: the new people-only check also reads
+   `@all` before it reads person names (`server/team-mentions.ts:37-41`
+   at `eb9059671`).
 5. **One department: no row and no chip, but a route.** `departmentChoices`
    gives nothing for a room with one department (`src/lib/mentions.ts:39`).
    `departmentMentions` has no such limit
@@ -258,6 +264,230 @@ Each item gives the net change of `git diff fa1a92378 54a74441f`.
    - The German word "Allgemein" for the unnamed department:
      `src/locales/de.json:3422` (`teamSettings.general`).
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers `b73c43d5e..eb9059671` only. Each line number in this
+section is at `eb9059671`. Each commit here is first in the tag v0.1.193.
+This file had its last update at `54a74441f` (v0.1.190), so the commits
+`54a74441f..b73c43d5e` (v0.1.192) are not read for this file. The
+commits `96ff84455..238f2c67e` are still not read (see the header). The
+update reads the backend only (`MEMORY.md`, 2026-12-02): the window side
+of these commits (the @ list, the chips, the thread owner menu) is not
+read. Each item gives the net change of the range.
+
+Terms of this section:
+
+- **Team Cloud**: one server that several people of a team share. Most of
+  the changes here run only there (`CLOUD_TEAM`).
+- **People-only line**: a line of a person that tags one or more people
+  (teammates), or a department that has people, and tags no bot and not
+  `@everyone`.
+- **Department people**: a list of people for each named department. An
+  owner, an admin or a Lead of the department edits it. On a Team Cloud the
+  list also gives access to the bots of the department (commits
+  `a2a929da57`, `81bd2fee98`).
+
+1. **A people-only line in a room starts no turn (Team Cloud).** Before,
+   a line that tagged only a teammate went to the default responder of the
+   room. Now `startGroupTurn` stores the line and returns with no turn and
+   no line that says so (`server/index.ts:10671-10673`).
+   1. The check runs only for a room that is not a bot-to-bot channel, in
+      the mode chat, with no pointed page (`server/index.ts:10672`).
+   2. The line is not people-only when any of these is true
+      (`server/team-mentions.ts:26-52`):
+      - it names a bot of the room, by name or by pick (`:36`; the count
+        comes from `roomResponders` with the kind `mentions`,
+        `server/index.ts:10671`, `:10672`);
+      - it tags `@everyone` or `@all`. The check gives way to the names of
+        room members and their departments only, not to person names
+        (`server/team-mentions.ts:37-41`);
+      - it tags any bot of the place that is not hidden, also a bot that is
+        not in the room, after the person tags are removed, or it picks
+        such a bot by id (`:42`, `:11-23`). So "@Ben @Scout", where Scout is
+        not in the room, goes to the default responder.
+   3. Then the line is people-only when it tags a teammate
+      (`shared/person-only-mention.ts:6-24`), or a department whose
+      people list is not empty (`server/team-mentions.ts:49-51`). So
+      "@Legal" in a room with no Legal bot, where Legal has people, starts
+      no turn (test `server/team-mentions.test.ts:75`).
+   4. A queued group of lines is people-only only when each line is
+      (`server/team-mentions.ts:54-79`; test
+      `server/team-mentions.test.ts:53`). Else the merged turn runs with
+      all the text (section 3.11).
+   5. Away from a Team Cloud the check is always false: the list of people
+      is empty (`server/host/team-owners.ts:29`;
+      `shared/person-only-mention.ts:16`), and the departments are `{}`
+      (`server/index.ts:10672`).
+   6. The check comes after the held-member step. When the lead is held, a
+      people-only line is kept for the lead (`server/index.ts:10656`,
+      `noteHeldSkip` at `:4223-4241`). So the lead can get the line when it
+      is released. The room line has no `peopleOnly` mark. This is inferred
+      from the code. No test covers it.
+
+   Commits: `6a6b2e588c` (the check), `1ac2220a4c` (any visible bot, the
+   queued group). Sections: 3.7, 3.8. Tests:
+   `server/team-mentions.test.ts:15`, `:26`, `:53`, `:75`.
+2. **A people-only line in a shared bot chat starts no turn (Team
+   Cloud).** The send route stores the line with `peopleOnly: true` and
+   answers 202 with no turn (`server/routes/bot-messages.ts:345-357`).
+   1. Not for a guarded send, a widget press, an app message or a pointed
+      send (`:345`). The check comes after the access checks and after the
+      inbox reply and the typed card answer (`:303-320`).
+   2. A resend with the same `sendId` and text gives the first line. Other
+      text gives 409 "sendId already belongs to another message"
+      (`:346-350`; test `server/routes/bot-messages.test.ts:939`).
+   3. The line does not go into the queue and does not steer, also when
+      the bot is busy. This is read from the code (`:345-357`).
+   4. The line is not people-only when the chat is the person's own
+      default bot, or a private chat, or the line names this bot or any
+      bot of the place that is not hidden
+      (`server/team-mentions.ts:82-107`, the rules at `:92-97`).
+   5. A private chat is one that `teamHost.privateTo` gives to a person
+      and that has no share readers (`server/index.ts:11900`). In
+      `6a6b2e588c` the test was the flag `private` of the task. The commit
+      text of `6f31ee137f` says that a member's chat never sets that flag.
+      So for one day a member's own chat did not wake its bot when the
+      member tagged a teammate. No tag has that fault.
+   6. A tracked request does not take a `peopleOnly` line as its source
+      (`server/index.ts:4549`; the field
+      `packages/phone-protocol/src/wire.ts:538`, "must not shadow an
+      in-flight bot request"). Without this, a people-only line after a
+      request stopped the request from settling. This is inferred from the
+      code (`server/index.ts:4541-4557`). It came in `6a6b2e588c` and went
+      in `1ac2220a4c`. No tag has it.
+
+   Commits: `6a6b2e588c`, `6f31ee137f`, `1ac2220a4c`. Sections: 3.12, 4.1.
+   Tests: `server/team-mentions.test.ts:86`;
+   `server/cloud-team-inbox.e2e.test.ts:243-257` (the bot stays idle).
+3. **`@<department>` reaches the department's people.** A person's line
+   that tags a department puts one line into the inbox of each person of
+   that department who has not left and who can see the conversation
+   (`server/host/team-messages.ts:269-285`). The title is "{writer}
+   mentioned @{department} in {place}" (`:282`). The text is the line, cut
+   to 280 characters (`:271`). Test
+   `server/host/team-messages-department.test.ts:15`.
+   1. The department names here are the keys of the people lists
+      (`server/index.ts:2762`, `departmentMembers`). They compete with the
+      names of every bot of the place that is not hidden
+      (`shared/department-mention.ts:29-51`; `server/host/team-messages.ts:272`).
+      The room route uses another rule: the departments of the room's
+      members, which compete with the room's member names
+      (`shared/department-mention.ts:55-71`).
+   2. The people route refuses the unnamed department ("Choose a named
+      department", `server/routes/sidebar-sections.ts:107`). So "@General"
+      reaches the bots of the room and no person. This is inferred from the
+      code.
+   3. A bot's reply that tags a department tells no person. The bot path
+      reads only teammate tags, and department names do not compete there
+      (`server/host/team-messages.ts:305`).
+   4. One person gets one line for one person's line, also when the line
+      tags the person and their department (`:254`, `:260-261`, `:277-278`).
+      The writer gets no line (`:254`).
+
+   Commits: `6a6b2e588c`, `d374e7956f`. Sections: 3.4, 3.15.
+4. **Department names win over a shorter first name.** In a person's line,
+   the names of the departments now compete with the teammate tags, as the
+   bot names did (`server/host/team-messages.ts:255-258`). So "@Ben
+   Operations" is the department "Ben Operations", not the teammate Ben.
+   Before, Ben got the line, and when Ben could not see the conversation
+   Ben got it as "Message from {writer}" with the excerpt (`:262-266`, not
+   changed). Test `server/host/team-messages-department.test.ts:59`. The
+   first-name match was in `b73c43d5e` (v0.1.192). Commit `d374e7956f`.
+   Section 3.4. Problem of `changelog.md` section 5: "A secret or an access
+   right in the wrong place".
+5. **A confined conversation tags nobody's inbox.** `personWrote` now
+   returns before any delivery when the conversation is confined
+   (`server/host/team-messages.ts:250`), as the comment of the contract
+   says (`:67`). The bot path had this check already (`:297`). A confined
+   conversation is one that an outside guest drives (`cloudGuestDriven`,
+   `server/index.ts:2762`). Whether such a conversation exists on a Team
+   Cloud was not read. Test
+   `server/host/team-messages-department.test.ts:47`. Commit `1ac2220a4c`.
+   Section 3.4.
+6. **A room thread has an owner.** `PATCH` of a room thread accepts
+   `owner`, an object `{id, name, email}` or `null`
+   (`server/routes/channels.ts:278`, `:287-311`, `:328`). The id is cut to
+   128 characters, the name to 120 and the email to 254 (`:301-303`).
+   1. On a Team Cloud the owner must be a person of the team who has not
+      left, else 400 "unknown thread owner" (`:305-306`;
+      `server/index.ts:12043`; `server/team-mentions.ts:110-124`). The name
+      is the known name when it has no "@", then the sent name when it has
+      no "@", then the part of the email before "@" (`:120-122`, commit
+      `de085d4a4c`).
+   2. Away from a Team Cloud, any id with a name is stored with no check
+      (`server/routes/channels.ts:305`).
+   3. A caller who cannot see the thread gets 404 for each change of the
+      thread (`:281`, commit `1ac2220a4c`).
+   4. The owner is stored on the thread (`server/store.ts:986`;
+      `packages/phone-protocol/src/room-threads.ts:14`). No
+      notice goes to the owner. This is read from the route only.
+
+   Commits: `6a6b2e588c`, `de085d4a4c`, `1ac2220a4c`. It is not a mention
+   rule. [`threads.md`](threads.md) owns the room threads.
+7. **The bots that a one-to-one turn names can come from a linked
+   department.** When an admin turns on the coordination between
+   departments, `personalReach.listed` also lists each bot of a linked
+   department (`server/host/personal-reach.ts:55-56`;
+   `server/index.ts:3688`). A personal bot and a hidden bot are never in it
+   (`packages/phone-protocol/src/departments.ts:181-193`). The "named
+   teammates" part (`server/index.ts:8122`, `:8129`, `:8266`) and the tagged
+   answer (`:3914`) use this list. Since `81bd2fee98` the reach rule
+   compares audiences that include the department's people
+   (`server/peer-roster.ts:138`, `:202`). Commits `a2a929da57`,
+   `81bd2fee98`. Section 3.12. [`bot-coordination.md`](bot-coordination.md)
+   owns the reach.
+8. **Line numbers that moved.** No rule changed.
+   - `server/send-idempotency.ts`: the fingerprint is `:80-82` and the
+     send with no key is `:60` (commit `c08ab31bbb` added 12 lines at the
+     top). The fingerprint still has no picks.
+   - `server/routes/channels.ts`: the intake moved by 28 lines. For
+     example, the 400 for bad picks is `:455` (it was `:427` at
+     `b73c43d5e`), and the same-name refusal is `:533-534`. The lines of
+     sections 3.3, 3.6 and 3.11 are at `96ff84455` and are older still.
+   - `server/routes/groups.ts`: the check of a hidden member at room
+     create is `:55-56`, and the folder of the room setup is `:131-141`
+     (commit `a2a929da57` added the default and cross-department routes at
+     `:62-116`).
+   - `server/index.ts`: the prompt part `mentions` is `:8266`. The goal
+     lead is `:10659`. The tagged answer is `:3914`. `taggedTeammates` is
+     `:7397-7399`.
+
+Checked, with no change of a fact of this file: `shared/room-mentions.ts`,
+`shared/person-mention.ts`, `shared/everyone-mention.ts`,
+`server/room-holds.ts` and `server/same-name-mentions.ts` have no commit
+in the range. `shared/department-mention.ts` got
+`mentionedDepartmentNames` (`:27-51`). `departmentMentions` and
+`taggableDepartments` did not change (`:10-25`, `:53-71`).
+
+Problems of `changelog.md` section 5 in this range:
+
+- "A secret or an access right in the wrong place": fixed for the inbox
+  of a confined conversation (item 5) and for the department name that a
+  first name took (item 4). The first-name fault is in v0.1.190 and
+  v0.1.192 (`158da34ee` added the room department tag). No release text
+  was read.
+- "A turn or a wait that does not end": a people-only line hid a tracked
+  request (item 2.6). It came and went inside the range.
+- Section 6: `81bd2fee98` removed the one-time copy of the department
+  people onto each bot that `a2a929da57` added on the same day. The list
+  now gives the access at each check (`server/department-access.ts:1-9`).
+
+**What did not change, and now differs from the new rule.**
+
+1. **Two readers of a department tag.** The room route reads the
+   departments of the room's bots (`shared/department-mention.ts:55-71`).
+   The inbox and the people-only check read the departments of the people
+   lists (`:29-51`). A department name that is also the name of a bot
+   elsewhere in the place reaches the room's bots, but not the people
+   (`:34-36`). This is inferred from the code.
+2. **A bot's reply and a person's line read a tag in two ways.** A person's
+   "@Ben Operations" is the department (item 4). A bot's reply with the
+   same words is Ben (`server/host/team-messages.ts:305`).
+3. **Item 4 of the list after v0.1.187 still holds.** With a teammate named
+   "All Hands", "@All Hands please" in a room is `@all` for the route
+   (`server/store.ts:224`) and for the people-only check
+   (`server/team-mentions.ts:37-41`). Every bot of the room answers.
+
 ## 2. Files read completely
 
 Five readers read the files, one for each group. Each wrote its report to
@@ -356,7 +586,7 @@ The lead read these lines at `96ff84455`. Each claim holds.
 | At most 20 picks, each `^[\w-]{1,128}$`, one bad entry refuses the whole list | `shared/room-mentions.ts:4`, `:42-47` | Holds |
 | `@everyone` is checked first and returns every member that is not hidden. An ambiguous name reaches nobody. A hidden lead gives no responder | `server/store.ts:217-248` | Holds |
 | The 400 text for bad picks. A program on this machine gets the same-name text with ids. The refusal comes before the queue | `server/routes/channels.ts:396-397`, `:473-477`, `:481-496` | Holds |
-| The idempotency fingerprint has no mentions | `server/send-idempotency.ts:68-70` | Holds |
+| The idempotency fingerprint has no mentions | `server/send-idempotency.ts:68-70` (`:80-82` at `eb9059671`) | Holds |
 | The merge identity has no mentions. The drained turn joins the texts, takes the sender of the first item and joins all picks | `server/channel-queue.ts:214-219`, `server/index.ts:10853-10861` | Holds |
 | At most 3 hops. Mentions are followed only from a root turn that handed out no work. The repeat rule | `server/index.ts:9409`, `:10356-10412` | Holds |
 | The hop brief copies the newest bot text of the thread | `server/index.ts:9454-9460`, `:9790` | Holds |
@@ -515,6 +745,11 @@ name (`room-mentions.ts:33`). Nothing makes a bot name unique (section 3.17).
    name starts the same way, with 4 or more characters, takes the tag
    (`shared/devs-mention.ts:18-24`). A CJK character right after "devs" ends
    the tag (`:10-16`). It is outside the scope of our plan.
+6. **Department people** (changed in v0.1.193, Team Cloud only). A
+   person's `@<department>` also puts a line into the inbox of each person
+   of that department who can see the conversation. A department name
+   wins over a shorter first name. A confined conversation tags nobody's
+   inbox. See items 3 to 5 of the section "Changes up to `eb9059671`".
 
 ### 3.5 The picker and the picks in the composer
 
@@ -570,9 +805,10 @@ mention parts:
    the body (`:489-490`, `:497`).
 3. **Idempotency.** The key is `group:<room>:<thread>:<sendId>`. The
    fingerprint is the text, the reply target and the mode, not the picks
-   (`server/send-idempotency.ts:68-70`). A resend with the same `sendId` and
+   (`server/send-idempotency.ts:68-70`; `:80-82` at `eb9059671`). A resend with the same `sendId` and
    text but other picks returns the first receipt and is not an error.
-   With no `sendId` there is no dedupe (`server/send-idempotency.ts:47`).
+   With no `sendId` there is no dedupe (`server/send-idempotency.ts:47`;
+   `:60` at `eb9059671`).
 4. **The same-name refusal**, 409, before the queue (`server/routes/channels.ts:473-477`, section 3.3).
    The check for the program text keys on `loopback` and no browser origin,
    but not on the desktop flag. So on a desktop-managed server a program gets
@@ -617,6 +853,11 @@ mention parts:
    released it at the intake, before this step (section 3.14).
 8. **Nobody left:** `No active room members can respond — restore an archived bot or add an active member.`
    and no turn (`server/index.ts:10706-10723`).
+   - **A people-only line** (changed in v0.1.193, Team Cloud only): a
+     line that tags only people, or a department with people, and no bot
+     and not `@everyone`, starts no turn and gets no line
+     (`server/index.ts:10671-10673` at `eb9059671`). See item 1 of the
+     section "Changes up to `eb9059671`".
 9. **The round** runs the responders one after another, in one promise
    chain for each room thread (`server/index.ts:10757-10830`). It never
    runs two at the same time in one thread. A bot already in `spoken` is
@@ -768,6 +1009,11 @@ make `@all`, and the decision model does not answer it. The @ list has no
    message (`:358`). A goal ignores them (`:247-258`).
 2. A mention starts no other bot. The bot of the chat answers
    (`docs/verification/evidence/mentions/direct-messages.json`).
+   (Changed in v0.1.193.) On a Team Cloud, in a shared chat that is not
+   the person's own, a line that tags only people starts no turn. The
+   line is stored with `peopleOnly: true`
+   (`server/routes/bot-messages.ts:345-357` at `eb9059671`). See item 2 of
+   the section "Changes up to `eb9059671`".
 3. The turn reads the tags from the text, with person tags removed, among
    the bots that this bot can reach, and with the picks
    (`server/index.ts:8136-8148`). The comment says: "a bot is never told
@@ -1170,7 +1416,8 @@ raise each improvement").
    **Reason:** one source of truth. Display, routing and a later read give
    the same bot, and a rename does not change history.
 2. **Put the picks in the idempotency check, and keep them for each queued
-   line.** The fingerprint has no picks (`server/send-idempotency.ts:68-70`).
+   line.** The fingerprint has no picks (`server/send-idempotency.ts:68-70`;
+   `:80-82` at `eb9059671`).
    A resend with other picks returns the first receipt with no error. The
    merge joins the picks of all lines (`server/index.ts:10861`), so the picks
    of one line choose for the tags of another. **Reason:** the problem "the
@@ -1268,7 +1515,7 @@ same `dir` and `unicode-bidi: plaintext`.
 | Problem | Does the reference have it here? | Lines |
 |---|---|---|
 | "Busy" and races between bots | **Two answer one mention: no.** One promise chain for each room thread runs one responder at a time. A synchronous claim stops one bot in two threads (since v0.1.190: in more threads than its thread limit, `server/index.ts:4150-4160` at `54a74441f`). The repeat rule stops a second turn from one reply. **None answers: yes, in four cases.** A busy bot at the last check is skipped. A wait of 30 minutes ends in a skip. A line sent while a speaker clears is not sent. A paused bot (not a room hold) that is named does not answer, by design | `server/index.ts:10757-10830`, `:4141-4146`, `:10384-10388`, `:9544-9559`, `:4335-4348`, `:10760-10769`; `server/room-quoted-replies.e2e.test.ts:179-190` |
-| The same work done two times, or lost | **Yes.** A resend with other picks is taken as the same send. The merge joins picks across lines. Queued lines for a room that is gone are settled with no row. A held bot keeps only 20 lines. The map makes N sends with N ids. No `sendId` on a voice line | `server/send-idempotency.ts:68-70`; `server/index.ts:10861`, `:10848-10851`; `server/room-holds.ts:151-159`; `src/components/MapComposer.tsx:87`; `src/components/GroupCallView.tsx:312` |
+| The same work done two times, or lost | **Yes.** A resend with other picks is taken as the same send. The merge joins picks across lines. Queued lines for a room that is gone are settled with no row. A held bot keeps only 20 lines. The map makes N sends with N ids. No `sendId` on a voice line | `server/send-idempotency.ts:68-70` (`:80-82` at `eb9059671`); `server/index.ts:10861`, `:10848-10851`; `server/room-holds.ts:151-159`; `src/components/MapComposer.tsx:87`; `src/components/GroupCallView.tsx:312` |
 | Who sent a message | **Partly.** The sender comes from the auth, never the body. A program is stamped `via: "api"` and its lines never merge. But a merged turn takes the first sender. On a desktop-managed server a program gets the program text and no stamp. The hop brief puts a bot's words in a node whose requester is the person | `server/routes/channels.ts:419-426`, `:474`; `server/channel-queue.ts:215`; `server/index.ts:10859`, `:9454-9459`; `server/room-roots.e2e.test.ts:559-562` |
 | A secret or an access right in the wrong place | **Access, yes.** The gate does not check picks. The room list shows hidden members, the one-to-one list shows view-only bots. A room with a view-only member hides the box, which helps. A one-to-one turn tells a bot only about bots it can reach. The decision model gets text with secrets removed | `server/host/bot-access-gate.ts:65-87`; `src/components/Composer.tsx:350`, `:353`; `src/components/bot-access/RoomComposer.tsx:6-11`; `server/index.ts:8136-8148`; `server/host/room-routing-input.ts:19` |
 
@@ -1289,7 +1536,8 @@ same `dir` and `unicode-bidi: plaintext`.
 - How the tool layer maps `mention_ids` to `mentionIds`, and whether it
   removes a repeated tool call.
 - What `createChannel` does with a member id that does not exist
-  (`server/routes/groups.ts:53` refuses only a bot the caller cannot see).
+  (`server/routes/groups.ts:53` refuses only a bot the caller cannot see;
+  `:55-56` at `eb9059671`).
 - Whether hidden bots stay in `memberIds`. This decides if the room prompt
   lists them (`server/index.ts:9937-9940`).
 - A person in a Team Cloud room who types the name of a bot they cannot see.
@@ -1307,3 +1555,13 @@ same `dir` and `unicode-bidi: plaintext`.
   (`shared/room-mentions.ts:28`).
 - Whether every way to make a bot goes through the name rules of the
   profile patch. `createBot` does not check (`server/store.ts:1279`).
+- (v0.1.193) The window side of the people-only lines, the department
+  inbox lines and the thread owner: no file of `src/` was read
+  (`MEMORY.md`, 2026-12-02).
+- (v0.1.193) Whether a confined conversation (`cloudGuestDriven`) can exist
+  on a Team Cloud, where the inbox code runs.
+- (v0.1.193) That a held lead gets a people-only room line when it is
+  released (`server/index.ts:10656`, `:10673` at `eb9059671`). No test.
+- (v0.1.193) Where `taskCreationKey` of `server/send-idempotency.ts:16-24`
+  is used. Only the three files of `c08ab31bbb` named for this group were
+  read.

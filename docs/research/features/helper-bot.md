@@ -439,6 +439,172 @@ The other commits of the range that this file was checked against:
 - `server/job-slots.ts`, `server/default-bot.ts` and
   `server/chief-level.ts` have no change in the range.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This update read the range `b73c43d5e..eb9059671`. The commits from
+`54a74441f` to `b73c43d5e` are not read for this file. So a line move
+below gives the line at `b73c43d5e` and at `eb9059671`, and it does not
+say which commit before `b73c43d5e` moved a line. `eb9059671` is the tag
+v0.1.193 (2026-12-03). Each line number in this section is at
+`eb9059671`, unless it names another commit. The version commits of
+0.1.191 and 0.1.192 are in the part that is not read, so each change
+below says "v0.1.193".
+
+The range adds departments with people on a Team Cloud (commits
+`a2a929da57`, `6a6b2e588c`, `81bd2fee98`, `1ac2220a4c`, `de085d4a4c`,
+`6f31ee137f`, `d374e7956f`, all v0.1.193). The pages of other groups
+describe the departments. This section records only what they do to the
+helper bot. `server/default-bot.ts`, `server/chief-level.ts`,
+`server/side-jobs.ts`, `server/job-slots.ts` and
+`server/system-prompt.ts` have no change in the range.
+
+1. **Department access never covers a helper bot.** On a Team Cloud, the
+   people list of a department gives access to each bot of the
+   department at check time. `covered` gives no department for a hidden
+   bot or a bot with `defaultBot` (`server/department-access.ts:62`). The
+   header says: "A person's own default bot is never covered"
+   (`:5`). So `departmentLevel`, `departmentShares` and `audienceOf`
+   never widen a member's helper bot (`:65-69`, `:86-92`, `:108-116`).
+   `VisibleSet.bot` still refuses another person's own helper bot before
+   it reads the department audience (`server/bot-visibility.ts:269`,
+   `:275-280`).
+   - Commit: `81bd2fee98` (v0.1.193).
+   - Sections: 3.7 (item 1).
+   - Problems of `changelog.md` section 5: none. The invariant of 3.7
+     holds.
+2. **Department coordination, default groups and people-only mentions
+   leave out the helper bot.**
+   - Two bots in different departments may hand each other work when the
+     departments are linked. This is never true when one of the two bots
+     has `defaultBot` (`packages/phone-protocol/src/departments.ts:187`).
+     The personal reach of a member's helper bot takes the new check
+     `crossDepartment` (`server/host/personal-reach.ts:41-42`, `:56`,
+     `:74`, `:80`, `:100`). Because of the line above, the check is false
+     for a helper bot, so the rules of 3.7 item 5 do not change.
+   - The default groups of a department and the "Everyone" group take
+     only bots that are not hidden and have no `defaultBot`
+     (`server/default-groups.ts:17`).
+   - A line in a team thread that names only people does not wake the
+     bot of the thread. A member's helper bot and a private thread are
+     not part of this rule: a line in them always wakes the bot
+     (`server/team-mentions.ts:92`).
+   - Commits: `a2a929da57`, `6a6b2e588c` (v0.1.193).
+   - Sections: 3.7.
+   - Problems: none.
+3. **The department directory reaches the prompt of each bot, the helper
+   bot too.** The coordination text of a turn now ends with
+   `departmentDirectoryPrompt` (`server/index.ts:8134`). The function
+   does not check the mark `defaultBot` of the bot that speaks
+   (`server/section-context.ts:404-462`). So a member's helper bot whose
+   peers are in departments gets the line "Other departments you can
+   coordinate with", with the names, roles and Leads of the people of
+   each department and the names of its reachable bots (`:437`, `:451`).
+   The peers are the bots that the turn may reach (`sectionPeers`), so
+   the bot names are the names that the person may chat with. The line
+   "Inter-department coordination is active" never comes for a helper
+   bot, because `canCoordinateAcrossDepartments` is false for it
+   (`:454-457`). The coordination text is left out of a Bot API turn
+   (`server/index.ts:8238`).
+   - Commit: `a2a929da57` (v0.1.193).
+   - Sections: 3.5 (prompt, item 3).
+   - Problems: none found. It is not verified that each person named in
+     the directory is one that the member may see in the window.
+4. **Department bot defaults never reach the helper bot.** A new bot made
+   with `POST /api/bots` in a department takes the defaults of that
+   department (`server/routes/bots-create.ts:150-152`,
+   `server/department-defaults.ts:7-23`). The helper bot is made by
+   `createDefaultBot` through the store, not through this route
+   (`server/store.ts:2244`). A member's request gets `useDefaults: false`
+   (`server/routes/bots-create.ts:140-144`).
+   - Commit: `6a6b2e588c` (v0.1.193).
+   - Sections: 3.1.
+   - Problems: none.
+5. **A one-shot call of Claude is always isolated when the bot box
+   hardens the reads of the server.** Before, the call was isolated
+   unless `OMB_CLAUDE_INHERIT_USER_CONFIG` asked for the person's own
+   setup (`isolated: !inheritsUserConfig(env)` at `b73c43d5e`). Now
+   `backgroundIsolated` gives `!inheritsUserConfig || boxOn`
+   (`server/drivers/claude-background.ts:32-40`), and the caller passes
+   `botBox.hardensServerReads()` (`server/drivers/claude.ts:1784`). That
+   is true on a self-hosted server whose box is on or required
+   (`server/bot-box/box.ts:446`). An isolated call adds
+   `--strict-mcp-config` and `--setting-sources project`
+   (`server/drivers/claude-background.ts:25-28`). The comment gives the
+   reason: the call runs outside the bot box with the HOME of the
+   server, a boxed bot can write `~/.claude/settings.json` there, and a
+   call that loads it runs its `apiKeyHelper` and its hooks ("seen with
+   Claude Code 2.1.321", `:33-36`). Each side job, the title and the
+   representative of the helper bot on Claude go through this call.
+   - Commit: `3ef5c5b61e` (v0.1.193).
+   - Sections: 3.15 (isolation, item 2).
+   - Problems of `changelog.md` section 5: fixes a case of "The person's
+     own engine config reaches the bots" (v0.1.104, v0.1.170, v0.1.175)
+     and of "A secret or an access right in the wrong place". With the box
+     off, `OMB_CLAUDE_INHERIT_USER_CONFIG` still lets the call read the
+     person's own Claude setup.
+6. **Lines that move in other files of this feature.**
+   - `server/drivers/openrouter-free.ts` has 162 lines (152 before). The
+     new `textOnlyModels` (`:57-64`) moves the later lines by 10:
+     `withOpenRouterTurns` `:120` → `:130`. The range that this file read,
+     `:120-160`, is now `:130-162` (commit `004bcf8d41`).
+   - `server/memory-upkeep.ts` has 983 lines. A topic now takes the title
+     and the description that the model gave (`:398-402`). Lines after
+     398 move by 1: the report with `NO_TEXT_ENGINE` `:453` → `:454`, "The
+     capture call did not answer in time." → `:469`. `askModel`
+     (`:227-249`) and the timeouts (`:27`, `:29`) do not move (commit
+     `fae1b3d895`).
+   - `shared/settings-places.ts` has 117 lines. A new place
+     "continue-after-limit" is at `:56`, and the later places move by 1
+     (commit `c08ab31bbb`).
+   - `server/drivers/claude-background.ts` has 52 lines (42 before). The
+     cited `:8`, `:10-12` and `:24` do not move. `server/drivers/claude.ts`
+     `:1782` (the model) does not move.
+
+**Lines that moved in `server/index.ts`** (15152 lines; 15153 at
+`b73c43d5e`).
+
+| What | `54a74441f` | `b73c43d5e` | `eb9059671` |
+|---|---|---|---|
+| `helperSelection` import | 127 | 127 | 127 |
+| `turnEffort` import | 321 | 321 | 321 |
+| Admin activity skips a member's helper bot | 1261 | 1261 | 1262 |
+| `attributeUsage` | 1346 | 1346 | 1347 |
+| The representative (`ensureOwnBot`) | 2765 | 2761 | 2762 |
+| The seed | 2814 | 2810 | 2811 |
+| `handedLines` | 3850 | 3846 | 3847 |
+| The status reply | 3858 | 3854 | 3855 |
+| `helper: cacheUntilConfigChanges` | 5061 | 5057 | 5058 |
+| The spend check of a side job | 5063 | 5059 | 5060 |
+| `book` | 5064 | 5060 | 5061 |
+| The setup suggestions | 5072 | 5068 | 5069 |
+| Memory upkeep | 5077 | 5073 | 5074 |
+| Skill review | 5288 | 5284 | 5285 |
+| Compaction | 6961 | 6957 | 6957 |
+| The title gate, its cap check | 7383-7394, 7387 | 7379-7390, 7383 | 7379-7390, 7383 |
+| The first title, `followUp` | 7530, 7526 | 7526, 7522 | 7526, 7522 |
+| `resolveTurnEffort` | 7679 | 7675 | 7675 |
+| `mainThreadTasks` | 8523 | 8519 | 8519 |
+| Delete refused for a bot with the mark | 8880 | 8876 | 8874 |
+| The room title | 10706 | 10702 | 10701 |
+| `threadTitles` in GET config | 11567 | 11563 | 11562 |
+| The skill burger | 11893 | 11889 | 11888 |
+| `memberDefaultBot` | 11934 | 11930 | 11929 |
+| The live-call title | 12267 | 12263 | 12262 |
+
+**Lines that moved in other cited files** (old at `42f86aefd`, new at
+`eb9059671`; the move is not split by commit):
+
+| File | Old | New |
+|---|---|---|
+| `server/store.ts` (2246 lines) | `:1269-1270` (`settle`), `:1415-1419` (delete guard), `:1462-1464` (`patchBot`), `:2249-2253` (seed) | `:1256`, `:1403-1406`, `:1449-1451`, `:2241-2245` |
+| `server/bot-visibility.ts` (723 lines) | `:240-245` (another person's own helper bot) | `:275-280` |
+| `server/host/personal-reach.ts` (113 lines) | `:65-74` (hand-off checks), `:97-100` (prompt) | `:73-83`, `:105-109` |
+
+The other commits of the range change no fact of this file.
+`server/replies.ts` and `shared/app-frame/helper.ts` (commit
+`fae1b3d895`) were checked: they change the excerpt of a reply and the
+selection in a room, and no statement of this file.
+
 ## 2. Files read completely
 
 Each group lists its files with their line counts. "Ranges" means a file
@@ -646,7 +812,7 @@ Ranges: `server/index.ts` 3845, 5130-5215, 6953-6975, 7375-7405,
 12338-12350; `server/store.ts` 139-152; `server/routes/tasks.ts` 420-450;
 `server/live-call-record.ts` (56) 30-56; `server/saved-steps/dispatch.ts`
 165-195; `server/host/burst-host.ts` 130-175;
-`server/drivers/openrouter-free.ts` 120-160.
+`server/drivers/openrouter-free.ts` 120-160 (`:130-162` at `eb9059671`).
 
 ### Group `decide-extract-helpers`
 
@@ -733,6 +899,28 @@ agrees with the reports.
 | The move route copies `hidden` with no helper-bot check | `server/cloud-send-kinds.ts:280`, `:308` |
 | The decider imports only `monthKey` from the ledger | `server/decider/log.ts:7` |
 | Admin activity never records a member's own helper bot | `server/index.ts:1259` |
+
+### Read for the update to `eb9059671` (v0.1.193)
+
+One reader read the backend diffs of the commits `a2a929da57`,
+`6a6b2e588c`, `81bd2fee98`, `1ac2220a4c`, `de085d4a4c`, `6f31ee137f` and
+`d374e7956f` in full, without their tests. Of the commits `52e796a492`,
+`3ef5c5b61e`, `004bcf8d41`, `fae1b3d895` and `c08ab31bbb` it read only
+the diff of the files that this file and `remote-bots.md` cite. It read
+these files at `eb9059671`:
+
+| File | Lines | Read |
+|---|---|---|
+| `server/department-access.ts` | 130 | all |
+| `server/department-defaults.ts` | 23 | all |
+| `server/drivers/claude-background.ts` | 52 | all |
+| `server/host/personal-reach.ts` | 113 | all |
+| `server/routes/bots-create.ts` | 322 | 130-160 |
+| `server/bot-visibility.ts` | 723 | 240-292 |
+| `server/section-context.ts` | 463 | 282-292, 400-463 |
+| `server/index.ts` | 15152 | the hunks of the seven commits, 8120-8140, 8205-8260, and the lines of the table "Lines that moved" |
+| `server/drivers/claude.ts` | 1954 | 1770-1800 |
+| `server/store.ts` | 2246 | 1400-1412, 2238-2246 |
 
 ## 3. How it works
 
@@ -937,7 +1125,11 @@ Prompt:
    on the person's day and their daily brief are yours." A member's helper
    bot is told that the brief and the incidents stay with the Chief.
 3. A member's helper bot that can reach team bots gets a paragraph from
-   `server/host/personal-reach.ts:97-100`.
+   `server/host/personal-reach.ts:97-100`. At `eb9059671` (v0.1.193) the
+   paragraph is at `:106-109`, and the coordination text also ends with
+   the department directory (`server/index.ts:8134`,
+   `server/section-context.ts:404-462`; see "Changes up to `eb9059671`",
+   item 3).
 4. The bundled docs skill `skills/openmausbot-docs/SKILL.md` mounts by
    keyword for any bot, not only the helper bot
    (`skills/openmausbot-docs/manifest.json:1-30`).
@@ -983,7 +1175,9 @@ Tools:
 ### 3.7 The helper bot on a Team Cloud
 
 1. Each member gets a private helper bot. No other member and no admin,
-   the Owner included, sees it (`server/bot-visibility.ts:240-245`).
+   the Owner included, sees it (`server/bot-visibility.ts:240-245`). At
+   `eb9059671` (v0.1.193): `:275-280`, and the people list of a
+   department never covers it (`server/department-access.ts:62`).
 2. Its main chat belongs to the member. `claim` sets the thread's starter
    first, then moves the notes that the bot wrote into its own folder to
    the member's own memory layer (`server/host/mausbot-own-chat.ts:16-22`).
@@ -991,11 +1185,13 @@ Tools:
 3. It is never usable in a Slack channel
    (`server/host/team-slack-host.ts:85-86`).
 4. Admin activity never records what a person does with it
-   (`server/index.ts:1259`).
+   (`server/index.ts:1259`; `:1262` at `eb9059671`).
 5. It can hand work to team bots that the person may chat with, but only
    from the person's private chat and only with the person's own request
    behind the turn. A routine, an event or a relayed line cannot
-   (`server/host/personal-reach.ts:1-5`, `:65-74`). The work runs in the
+   (`server/host/personal-reach.ts:1-5`, `:65-74`; `:73-83` at
+   `eb9059671`, where a link between departments is never used for a
+   helper bot). The work runs in the
    target bot's private chat with that person, at that person's level
    (`server/cloud-team-mausbot-reach.e2e.test.ts:153-203`).
 6. A bot that the person cannot see is refused with the same text as a bot
@@ -1229,7 +1425,7 @@ check the engine kind. It checks the call.
 | Job | Caller | Limit | Signal | Queued | When there is no writer or the call fails | Booked |
 |---|---|---|---|---|---|---|
 | `compaction` | `server/index.ts:6960`, `server/host/conversation-compaction.ts:129` | 20 s, raced (`server/compaction-summary.ts:65-76`) | Stop and timeout | never | the excerpt summary (`server/compaction-summary.ts:63-64`, `:80`) | own engine: no. Helper: yes |
-| `memory` | `server/index.ts:5068` | 60 s, dream 180 s, raced (`server/memory-upkeep.ts:27-29`, `:221-243`) | local timer | yes | "The capture call did not answer in time." or `NO_TEXT_ENGINE` (`:446-464`) | yes |
+| `memory` | `server/index.ts:5068` | 60 s, dream 180 s, raced (`server/memory-upkeep.ts:27-29`, `:221-243`) | local timer | yes | "The capture call did not answer in time." or `NO_TEXT_ENGINE` (`:446-464`; `:454`, `:469` at `eb9059671`) | yes |
 | `skill-review` | `server/index.ts:5281` | 3 min, raced (`server/skill-review.ts:17`, `:476-481`) | stop and timeout | yes | a failure count, a new try after 15 min, stop after 3 (`:18-19`, `:420-433`) | yes |
 | `setup-suggestions` | `server/index.ts:5063` | 6 s, the slot wait not counted (`server/setup-suggestions.ts:173`, `:259-264`) | job abort and deadline | yes, interactive | the fixed answers (`:351-352`) | yes, and a check before the job (`:350`) |
 | `representative` | `server/index.ts:2762` | `timeoutMs: 60_000` only | none | never | `null`: the question waits for the person (`server/host/representative.ts:150-151`) | yes |
@@ -1392,7 +1588,13 @@ Isolation of the one-shot calls:
 2. Claude: the prompt on stdin, "approval summaries can hold secrets"
    (`server/drivers/claude.ts:1774`). On Claude CLI 2.1.303 only the
    setting `alwaysThinkingEnabled: false` stops Haiku from thinking
-   (`server/drivers/claude-background.ts:10-12`).
+   (`server/drivers/claude-background.ts:10-12`). At `eb9059671`
+   (v0.1.193): no built-in tools, and no saved session. An isolated call
+   also adds `--strict-mcp-config` and `--setting-sources project`
+   (`:23-28`). The call is isolated unless `OMB_CLAUDE_INHERIT_USER_CONFIG`
+   asks for the person's own setup, and it is always isolated when the
+   bot box hardens the reads of the server (`:32-40`,
+   `server/drivers/claude.ts:1784`, commit `3ef5c5b61e`).
 3. ACP: no MCP servers, an empty folder, the interactive permission mode,
    and any tool call or agent request ends the call
    (`server/drivers/acp/background-text.ts:1-2`, `:157-170`). It runs in
@@ -2022,3 +2224,20 @@ The proposals are in order of importance.
   `server/mausbot-notifications.ts` and `server/bot-moves.ts`.
 - `server/team-setup-requests.test.ts` (784 lines) was read only at 1-75
   and 720-757, the harness and the helper-bot block.
+- v0.1.193: the commits from `54a74441f` to `b73c43d5e` for this file.
+- v0.1.193: whether each person that the department directory names in
+  the prompt of a member's helper bot is one that the member may see.
+  The filter of the window (`packages/phone-protocol/src/departments.ts`,
+  "only the sections visible to a member") was not compared with
+  `departmentDirectoryPrompt`.
+- v0.1.193: whether a member's helper bot can be added to a department
+  group by hand. `VisibleSet.group` shows a department group to the
+  people of the department whatever its members
+  (`server/bot-visibility.ts:291`). The default groups leave the helper
+  bot out (`server/default-groups.ts:17`), but the route that adds a
+  member to a group was not read.
+- v0.1.193: which of `disableAllHooks: true`
+  (`server/drivers/claude-background.ts:12`) and a planted
+  `~/.claude/settings.json` wins in the Claude CLI. The comment of
+  `3ef5c5b61e` says that the hooks ran. The test
+  `server/drivers/planted-home-config.test.ts` was not read.

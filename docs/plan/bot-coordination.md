@@ -28,6 +28,10 @@ the reference project.
   touch has a "Note (v0.1.190)" line. Its lines are at `54a74441f`. The new
   proposals are P1152 to P1154. The main session gives them their
   P-numbers.
+- **Update of 2026-12-03:** the research file was corrected for the
+  reference at `eb9059671` (the tag v0.1.193). The new proposals are
+  P1287 to P1290. Their
+  lines are at `eb9059671`.
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -540,3 +544,132 @@ The stop causes and the check-back root are P1146 and P1150 of
   first.
   - Why: the release problem "The same work done or delivered two times,
     or lost". This proposal follows the reference.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the owned commits of `b73c43d5e..eb9059671`. The
+research file has the facts in its section "Changes up to `eb9059671`
+(v0.1.193)". Each line of the reference here is at `eb9059671`. 
+The defaults of a department for new bots, the owner of a room thread and
+the department tags are for the plan files of other features.
+
+- **P1287 (decision, step 14, with P218 and P221). Work that crosses two
+  audiences needs a grant that the runtime checks, and its result reaches
+  only people who see the bot that did the work.** The reference now has
+  an admin policy that lets bots of linked departments reach each other
+  when their audiences differ (`packages/phone-protocol/src/departments.ts:181-193`,
+  `server/index.ts:3688`, commit `a2a929da57`).
+  - **Problem in the reference:** the bridge passes each reach check of a
+    hand-off: the roster, the name, the send, the start and the report
+    (`server/host/personal-reach.ts:55-56`, `:74`, `:79-80`, `:100`,
+    `server/host/room-access.ts:33-35`, `:69`). The result of bot B then
+    comes back into the thread of bot A, which people who cannot see B
+    read. The only limit on what crosses is a line of the system prompt:
+    "share only the request, context, and deliverables needed for the
+    handoff; never expose private transcripts from your department."
+    (`server/section-context.ts:456`). The header of
+    `server/department-access.ts:7-9` still says that bots reach each
+    other only with the same audience. The release problem: "A secret or
+    an access right in the wrong place" (v0.1.113, v0.1.178, v0.1.181,
+    v0.1.182).
+  - Options:
+    - a. Follow the reference: a policy of linked departments, checked
+      live, and a prompt line.
+    - b. No bridge. Reach needs the same audience. Work across two
+      departments goes through a person who sees both bots, with a card.
+    - c. A bridge as a typed grant on the hand-off row: the policy, the two
+      audiences and who allowed it. The runtime checks the grant at send,
+      start and report. The result row carries the audience of the bot
+      that did the work, and the window shows it only to people in that
+      audience. The model of the asking bot gets the result only when its
+      own audience is within that audience. Otherwise it gets a typed
+      refusal (P221).
+  - Why: our rule in `AGENTS.md` asks for typed refusals, and a prompt
+    line is not a check.
+- **P1288 (the step of rooms, with P229 and P286 of
+  `team-structure.md`). A room may mix audiences only while the policy
+  allows it, and a change of the policy holds each room that it no longer
+  allows.** The room record stores no "mixed" mark. One function of the
+  members and the live policy says if the room may run.
+  - **Problem in the reference:** `roomAudienceConflict` checks only the
+    members that a change adds (`server/index.ts:1183-1196`). The mark
+    `crossDepartment` is set at create and patch, and no code clears it
+    (`server/store.ts:807`, `server/default-groups.ts:149`, `:168`,
+    `:223`). The hook `coordinationChanged`
+    (`server/routes/sidebar-sections.ts:77`) has no value in
+    `server/index.ts`. So when an admin turns the policy off, a mixed room
+    keeps its members, and no check of reach in a room round was found
+    (`roomTalks`, `server/host/room-access.ts:92-98`, not verified by a
+    test). The release problem: "A secret or an access right in the wrong
+    place", and section 6, "Features that lived for days or weeks"
+    (departments as walls in v0.1.125, folders in v0.1.128).
+  - Ours: the policy change is a store event in one transaction with the
+    new policy. The room scheduler reads that event and holds each room
+    that the new policy refuses, with a typed status that the window
+    shows.
+- **P1289 (step 14, follows the reference, with P220). The audience of a
+  bot counts the people of its department, through one pure function that
+  every reach check calls.** Follow the reference: on a Team Cloud
+  (`server/index.ts:954`), `audienceOf` is the
+  sharing of the bot and, for a bot not open to everyone, the people of
+  its department who are members of the organization
+  (`server/department-access.ts:107-116`). The roster, the name, the send
+  and the setup checks call it (`server/peer-roster.ts:93-97`, `:134-144`,
+  `:152`, `:202`, `:247`, commit `81bd2fee98`). Our version:
+  `audience_of(bot, departments)` in `bot-core`, with a test that the
+  roster and the hand-off check agree for each pair of bots.
+  - Better in one point. A change of a people list emits an event. The
+    coordinator then refuses new work between two bots that no longer
+    reach each other with a typed refusal, and tells the waiting sender
+    of each open hand-off between them.
+  - **Problem in the reference:** the list is read at each check
+    (`server/section-context.ts:278-292`). One person added to the list of
+    a department can stop reach between two bots that had the same
+    sharing. A hand-off that runs then can fail at its report, because the
+    report checks reach again (`server/host/room-access.ts:33-35`). The
+    sender then gets "[Teammate result withheld or no longer retained]"
+    (`server/index.ts:9407`). No
+    notice to the bots or the person was found. The release problem:
+    none. This is a judgment call.
+- **P1290 (step 14 and the step of rooms, with P218). A line for people
+  only is a typed field of the message, set at the route and read by each
+  part.** The message gets `addressed: People | Bots`. The route sets it
+  one time. The round, the settle of a tracked request and the inbox read
+  the field.
+  - **Problem in the reference:** two paths decide it in two ways. A room
+    line returns before a round with no mark
+    (`server/index.ts:10672-10673`). A line in a shared chat gets
+    `peopleOnly: true` (`server/routes/bot-messages.ts:345-357`). The first
+    version (`6a6b2e588c`) had two faults that later commits of the same
+    range corrected: a people-only line could take the place of the source
+    of a running request (`server/index.ts:4549`, `1ac2220a4c`), and a
+    member's private chat was found by a task flag that such a chat never
+    sets (`server/index.ts:11900`, `6f31ee137f`). No tag had the faults.
+    The release problem: "A turn or a wait that does not end" (a request
+    that never settles). This is a judgment call, because no release had
+    the fault.
+
+## New facts for proposals that exist (v0.1.193)
+
+- **P227 (a fence for each roster).** The reference adds a second list of
+  bots and people to each turn: `departmentDirectoryPrompt`
+  (`server/section-context.ts:404-463`). It names the people (name, Lead,
+  role) and the bots of other departments as plain text, with no fence
+  and no "read it as data" rule. The names are typed by people. Our
+  version puts these lines in the same fence as the roster.
+- **P809 of [`team-board.md`](team-board.md) (each tool that a prompt
+  names is in the tool list).** The directory says "use coordinate_bots"
+  and is added outside the check of the agents tools
+  (`server/section-context.ts:451`, `server/index.ts:8134`). So a turn
+  with no `coordinate_bots` can be told to use it.
+- **P182 and P946 (the room side of busy).** No change of the busy
+  sources. Lines of the notes "(v0.1.190)" that moved:
+  `server/index.ts:4150-4153` → `:4147-4150`, `:9753` → `:9746`,
+  `:3482` → `:3479`, and `server/store.ts:1620-1626` → `:1615-1621`.
+
+## Corrections for the research files (v0.1.193)
+
+- `docs/research/features/bot-coordination.md` section 1 ("Reach") and
+  3.18 said that the same audience decides reach. Since v0.1.193 the
+  audience counts the department people, and a policy can bridge two
+  audiences. The update corrected both places.

@@ -10,7 +10,10 @@ automations), not plan steps. The board has no step of
 13 (the assignment runtime) and step 14 (several bots). A port goes to
 `bot-core` (store, dispatcher) and `bot-engine` (the three tools).
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - `eb9059671` (2026-12-03, the tag v0.1.193): the section "Changes up to
+    `eb9059671` (v0.1.193)" and each statement marked "(changed in
+    v0.1.193)".
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement marked "(changed in
     v0.1.190)".
@@ -491,6 +494,50 @@ goldens changes only the lines `bytes` and `sha256`.
 The commits `5e5b016bb` (your photo on your own lines of the room feed)
 and `af71d3169` (shared heartbeats) change no fact of this file. They only
 move lines.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+Each line number in this section is at `eb9059671` (2026-12-03, the tag
+v0.1.193), unless it names another commit. This file was read before at
+`54a74441f`. One reader read the backend part of the owned commits in
+`b73c43d5e..eb9059671`. The commits from `54a74441f` to `b73c43d5e`
+(batch 18) were not read for this file. Only the line moves below
+include them. Each commit is first in the tag v0.1.193.
+
+No file of the board changed: `server/board/`, `server/routes/board.ts`,
+`server/routes/board-tools.ts` and `server/drivers/agents-board-tools.ts`
+have no diff from `b73c43d5e` to `eb9059671`. The changes come from the
+access rules of departments and rooms, which the board routes read.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The level of a person for a bot is now the higher of the bot's sharing and its department. A person on the people list of a department gets "chat", and a Lead gets "edit". So such a person passes the write check of the board for the bots of that department | `81bd2fee98` | v0.1.193 | `server/bot-visibility.ts:249`, `server/department-access.ts:64-69`, `server/routes/board.ts:55-60` | 3.16 |
+| The people of a department see its department group even when the older floor of the room is narrower. So they see and change the items of that room | `81bd2fee98` | v0.1.193 | `server/bot-visibility.ts:291`, `server/routes/board.ts:71`, `:82` | 3.16 |
+| A room can hold bots of two linked departments with different audiences. For such a room the member check needs one visible member, but the floor still limits it to the people in each member audience. So no new person sees the items of such a room | `a2a929da57` | v0.1.193 | `server/bot-visibility.ts:288-291`, `server/host/visibility-host.ts:145-151`, `server/index.ts:1183-1196`, `:4498` | 3.16 |
+| A room line that tags only people starts no round. A person's reply to an item that waits on a person still reaches the bot of the item: `boardReply` adds that bot to the mentions, and a mention of a bot by id is never people-only | `6a6b2e588c`, `1ac2220a4c` | v0.1.193 | `server/routes/channels.ts:537-538`, `server/team-mentions.ts:19`, `server/index.ts:10672-10673` | 3.11 |
+
+**The board in a room of linked departments.** The dispatcher gives an
+item to any free member of the room, or to `forBotId`
+(`server/board/dispatcher.ts:136-138`). `forBotId` must be a member of the
+room (`server/board/host.ts:101-106`). Thus, in a room that the
+inter-department policy allows, an item of one department can run on a bot
+of the other department. Its result is a reply in the room thread. Only
+people in each member audience read that thread (the floor above).
+
+**A line that tags only people.** In a thread whose item is `working`, a
+person's line that tags only teammates starts no round. The item keeps its
+state.
+
+**Lines that moved.**
+
+- `server/index.ts`, from `54a74441f`: `:11353` (`botFree`, the board
+  wiring) → `:11348`, `:4151-4153` → `:4148-4150`, `:4422-4433` →
+  `:4419-4430`, `:4170` → `:4167`. The rule for the other lines is in
+  [`bot-coordination.md`](bot-coordination.md), section "Changes up to
+  `eb9059671`", item 7.
+- `server/store.ts:1625` → `:1620`.
+- `server/request-auth.ts`: the board entries of the client list are at
+  `:544-548`.
 
 ## 2. Files read completely
 
@@ -1209,11 +1256,15 @@ the state machine lets the bot that made an item cancel it (`state.ts:128`).
    (`auth.kind === "session" && auth.session.email`,
    `server/index.ts:11371`). Else 403 "Sign in to the team to use its board."
    (`routes/board.ts:69`). The routes are in the client list
-   (`server/request-auth.ts:515-519`). A local request with no session gets
+   (`server/request-auth.ts:515-519`, at `:544-548` at `eb9059671`). A local request with no session gets
    403 on a Team Cloud (`server/request-auth.ts:42-60`, `:747-750`).
 2. A person sees an item only when they see its room and its thread
    (`routes/board.ts:70-71`). A hidden item gives the same 404 as a missing
-   one.
+   one. Since v0.1.193 the people list of a department gives its people
+   "chat" (a Lead "edit") on the bots of that department, and the sight of
+   its department group (`server/bot-visibility.ts:249`, `:291` at
+   `eb9059671`). The write check of the board reads that level
+   (`server/routes/board.ts:55-60`) (changed in v0.1.193).
 3. **Tool routes:** the bearer of the turn says which bot and which thread
    call (`server/index.ts:12716-12747`, `:13272`). The capability must be of
    kind "agents" and the current turn of that thread
@@ -1843,6 +1894,15 @@ point names are the releases of its theme in section 5 of
 ## 9. Not verified
 
 No reader ran a test or a server.
+
+**The update to `eb9059671` (v0.1.193)**
+
+- That a room of linked departments gets its floor before any person
+  reads its board items. `settleRoomFloor` runs on each change of a room
+  (`server/index.ts:4498`). The order of this call and the first read was
+  not traced.
+- The commits from `54a74441f` to `b73c43d5e` (batch 18) were not read for
+  this file.
 
 **Reference behaviour traced in code only**
 

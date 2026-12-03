@@ -366,6 +366,83 @@ new line is the same as the text at the old line.
 The cited lines of `src/state/store.tsx`, `server/routes/channels.ts` and
 `packages/phone-protocol/src/wire.ts` hold the same text at `54a74441f`.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section records the server part of the range `b73c43d5e..eb9059671`
+for this file. Each line number in this section is at `eb9059671` (the tag
+v0.1.193). `git tag --contains` gives v0.1.193 for each commit named here.
+
+This file was read last at `54a74441f` (v0.1.190). The range
+`54a74441f..b73c43d5e` is not read for this file. In that gap
+`server/section-context.ts`, `server/routes/sidebar-sections.ts`,
+`server/peer-roster.ts` and `server/store.ts` did not change
+(`git diff --stat 54a74441f b73c43d5e` gives nothing for them). So the
+corrections of lines below compare `54a74441f` with `eb9059671`. The
+window (`src/`) was not read. Who may manage a department, and how a
+department's people change reach, are in
+[`team-structure.md`](team-structure.md) "Changes up to `eb9059671`".
+
+### The changes
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| `section-contexts.json` also holds `members` (the people of each department), `coordination` and `defaults`. A department name in `members` or `defaults` becomes a department | `a2a929da57`, `6a6b2e588c` | v0.1.193 | `server/section-context.ts:34-48`, `:63-72`, `:139-144` | 4.1, 4.2 |
+| A rename or a delete of a department carries its people, its defaults and its coordination links | `a2a929da57` | v0.1.193 | `server/section-context.ts:199-245` | 3.6 |
+| A rename also renames the department's default room when the room has the department's name, and keeps the default rooms in step | `a2a929da57` | v0.1.193 | `server/store.ts:678`; `server/routes/sidebar-sections.ts:169-171` | 3.5, 3.6 |
+| `GET /api/sidebar-sections/meta` gives `{members, coordination, defaults}` only for the departments that the caller sees. A frame `departmentMeta` sends it again after a change | `a2a929da57` | v0.1.193 | `server/routes/sidebar-sections.ts:80-85`, `:102-104`; `server/request-auth.ts:512` | 4.5 |
+| New routes: `PUT /api/sidebar-sections/members?section=`, `/defaults?section=`, `/bots?section=` (client-allowed, for the owner, an admin or a Lead of that department; 404 for anyone else) and `/coordination` (admin scope) | `a2a929da57`, `81bd2fee98`, `6a6b2e588c` | v0.1.193 | `server/routes/sidebar-sections.ts:105-141`, `:174-199`; `server/request-auth.ts:515`, `:564-571` | 4.5 |
+| `POST /api/sidebar-sections` takes an optional people list for the new department | `a2a929da57` | v0.1.193 | `server/routes/sidebar-sections.ts:224-228` | 4.5 |
+| Default rooms appear in the room list: one for each department (`defaultKind` "department"), the team room "Everyone" and rooms across departments (`crossDepartment`) | `a2a929da57` | v0.1.193 | `packages/phone-protocol/src/wire.ts:872`; `server/default-groups.ts:59-235`; `server/routes/groups.ts:62-110` | 3.1 |
+
+### Commits of the range that change no fact of this file
+
+- `de085d4a4c`: the name of a room thread owner, and the order of the @
+  list. The server part is in `server/team-mentions.ts` only.
+- `6f31ee137f`: when a shared bot chat counts as one person's own, for
+  the people-only skip (`server/index.ts:11900`).
+- `d374e7956f`: a person tag does not match a department's name
+  (`server/host/team-messages.ts:255-258`).
+- `1ac2220a4c`: review fixes of mentions, room thread owners and the
+  `departmentPlusPeople` mark. Its fixes are in
+  [`team-structure.md`](team-structure.md). No fact of this file changes.
+
+### Lines that moved
+
+The older sections give lines at `54a74441f` or before. These are the
+same text at `eb9059671`:
+
+| What | Before | At `eb9059671` |
+|---|---|---|
+| File shape, `version`, `ordered?` | `server/section-context.ts:14`, `:21-29` | `:34-48` (`ordered` at `:41`) |
+| Load, a bad file reads as no departments | `server/section-context.ts:53-83` | `:97-151` |
+| A write refuses after a failed read | `server/section-context.ts:74-77` | `:147-150` |
+| The shared order | `server/section-context.ts:117-124` (`:121`, `:122`) | `:190-197` (`:194`, `:195`) |
+| `GET /api/sidebar-sections` | `server/routes/sidebar-sections.ts:42-44` | `:99-101` |
+| `PUT /api/sidebar-sections/order` | `:48-59` | `:145-156` |
+| `PATCH` and `DELETE` | `:60-74` (`:63` the team computer) | `:157-173` (`:160`) |
+| `PUT /api/sidebar-sections?section=` | `:75-92` | `:174-199` |
+| `POST /api/sidebar-sections` | `:93-118` | `:200-231` |
+
+`server/section-context.ts` now has 463 lines and
+`server/routes/sidebar-sections.ts` 234.
+
+**Who may call the old routes.** Only `meta`, `members`, `bots`,
+`defaults` and `/api/section-context` are in `CLIENT_ALLOW`
+(`server/request-auth.ts:512-516`). Any other path needs the admin scope
+(`server/request-auth.ts:564-571`), and a session without it gets 403
+(`:735-737`). So `GET /api/sidebar-sections`, the order, rename, delete,
+create and the plain move are an admin's on a server with sessions. This
+answers the first item of section 9 (changed in v0.1.193).
+
+**Gaps (read from the code, not run).**
+
+- The meta route filters the departments by what the caller sees, but
+  `GET /api/sidebar-sections` gives the whole list
+  (`server/routes/sidebar-sections.ts:80-85`, `:99-101`). Only the admin
+  scope guards the second one.
+- The default rooms make a room and then set its floor in a second write
+  (`server/default-groups.ts:90-103`).
+
 ## 2. Files read completely
 
 Eight readers read the files. Each reader read each file of its group from
@@ -381,7 +458,7 @@ ranges given.
 | Rows and menus | `src/components/SidebarBotMenu.tsx` (484), `src/components/SidebarTeamMenu.tsx` (90), `src/components/SidebarRowMarkers.tsx` (68), `src/components/SidebarBotActivity.tsx` (286), `src/components/SidebarPopoverMenu.tsx` (492), `src/components/bot-panel/bot-actions.ts` (102) |
 | Departments, window | `src/components/SidebarSections.tsx` (155, 160 at v0.1.190), `src/components/SidebarSectionHeader.tsx` (292), `src/components/SidebarSectionPicker.tsx` (123), `src/components/bot-sections.ts` (104), `src/lib/sidebar-layout.ts` (360), `src/lib/sidebar-fold.ts` (56), `src/lib/one-list.ts` (149), `src/components/one-list-sidebar.ts` (108), `src/components/sidebar-state.ts` (37), `src/lib/sidebar-preferences.ts` (511, 510 at v0.1.190) |
 | Drag and order | `src/components/SidebarBotDrag.tsx` (243), `src/lib/sidebar-bot-drop.ts` (93), `src/components/SidebarRoomDrag.tsx` (163), `src/lib/sidebar-room-drop.ts` (28), `src/lib/sidebar-shortcut-order.ts` (30), `shared/bot-order.ts` (39), `server/routes/bot-order.ts` (41), `server/routes/group-order.ts` (35), `server/host/person-bot-order.ts` (69) |
-| Departments, server | `server/section-context.ts` (187), `server/department-grants.ts` (58), `server/routes/sidebar-sections.ts` (121), `server/routes/teams.ts` (238), `server/bot-folder.ts` (87) |
+| Departments, server | `server/section-context.ts` (187; 463 at `eb9059671`, changed in v0.1.193), `server/department-grants.ts` (58), `server/routes/sidebar-sections.ts` (121; 234 at `eb9059671`, changed in v0.1.193), `server/routes/teams.ts` (238), `server/bot-folder.ts` (87) |
 | Read marks and sounds | `src/lib/notify.ts` (66), `src/lib/notification-preferences.ts` (171), `src/components/NotificationSettingsRows.tsx` (126), `src/lib/window-prefs.ts` (125, 128 at v0.1.190), `src/lib/window-pref-changes.ts` (17), `src/lib/bot-unread.ts` (34), `src/lib/folder-read.ts` (77), `src/state/bot-read.ts` (18), `shared/bot-read.ts` (3), `src/state/read-visible.ts` (173), `src/state/inbox.ts` (167), `server/routes/inbox.ts` (46), `server/held-unread.ts` (14), `src/components/unread-notice.ts` (48) |
 | Tests | `src/components/Sidebar.departments.test.ts` (524), `src/components/Sidebar.bot-reorder.dom.test.ts` (148), `src/components/SidebarTeamMenu.test.ts` (110), `src/components/SidebarBotRead.test.ts` (241), `src/components/SidebarSections.test.ts` (72), `src/components/SidebarSectionHeader.test.ts` (238), `src/components/SidebarSectionHeader.naming.dom.test.ts` (78), `src/lib/sidebar-layout.test.ts` (473), `src/lib/sidebar-bot-drop.test.ts` (91), `server/host/person-bot-order.test.ts` (43), `server/routes/sidebar-sections.test.ts` (30), `src/lib/notify.test.ts` (277), `src/lib/notification-preferences.test.ts` (226), `server/routes/inbox.test.ts` (100) |
 
@@ -935,7 +1012,7 @@ list in v0.1.152 (section 2.4).
 |---|---|---|---|
 | `bots.json` | the bots, in the fleet order, each with `section` | loads as no bots. P76 has the overwrite | `server/store.ts:288-295` (lines at v0.1.190) |
 | `groups.json` | the rooms, in the room order | loads as no rooms. P76 | `server/store.ts:296-300` (lines at v0.1.190) |
-| `section-contexts.json` | `{version: 1, sections, contexts, memoryKeys, ordered?}`, mode 0600, atomic | a write refuses with `serverError.department.readFailed`. A read gives no departments | `server/section-context.ts:14`, `:21-29`, `:53-83` |
+| `section-contexts.json` | `{version: 1, sections, contexts, memoryKeys, ordered?}`, and at `eb9059671` also `members?`, `coordination?`, `defaults?` (`server/section-context.ts:34-48`, changed in v0.1.193), mode 0600, atomic | a write refuses with `serverError.department.readFailed`. A read gives no departments | `server/section-context.ts:14`, `:21-29`, `:53-83` |
 | `bot-orders.json` (Team Cloud only) | `{version: 1, orders: {personKey: botIds}}`, mode 0600, atomic | loads as empty. The next save writes over the orders of every person. A failed save only logs | `server/host/person-bot-order.ts:12-31` |
 
 So a department lives in two places: the list file and the `section` field
@@ -982,12 +1059,15 @@ of each bot and room. The department of a bot is not in the list file.
 |---|---|---|---|
 | `PUT /api/bots/order` | `{botIds}` | `{botIds}` | `server/routes/bot-order.ts:22-39` |
 | `PUT /api/groups/order` | `{groupIds}` | `{groupIds}` | `server/routes/group-order.ts:19-33` |
-| `GET /api/sidebar-sections` | none | `{sections}` | `server/routes/sidebar-sections.ts:42-44` |
-| `PUT /api/sidebar-sections/order` | `{sections, first?}` | `{sections}` | `:48-59` |
-| `POST /api/sidebar-sections` | `{name, botIds?}` | `{section, sections, bots}` | `:93-118` |
-| `PUT /api/sidebar-sections?section=` | `{addBotIds, removeBotIds}` | `{sections, bots}` | `:75-92` |
-| `PATCH /api/sidebar-sections?section=` | `{name}` | `{sections}` | `:60-74` |
-| `DELETE /api/sidebar-sections?section=` | none | `{sections}` | `:60-74` |
+| `GET /api/sidebar-sections` | none | `{sections}` | `server/routes/sidebar-sections.ts:42-44` (`:99-101` at `eb9059671`, changed in v0.1.193) |
+| `PUT /api/sidebar-sections/order` | `{sections, first?}` | `{sections}` | `:48-59` (`:145-156` at `eb9059671`) |
+| `POST /api/sidebar-sections` | `{name, botIds?}` (and `people?` at `eb9059671`) | `{section, sections, bots}` | `:93-118` (`:200-231` at `eb9059671`, changed in v0.1.193) |
+| `PUT /api/sidebar-sections?section=` | `{addBotIds, removeBotIds}` | `{sections, bots}` | `:75-92` (`:174-199` at `eb9059671`, also as `/bots` for a Lead, changed in v0.1.193) |
+| `PATCH /api/sidebar-sections?section=` | `{name}` | `{sections}` | `:60-74` (`:157-173` at `eb9059671`) |
+| `DELETE /api/sidebar-sections?section=` | none | `{sections}` | `:60-74` (`:157-173` at `eb9059671`) |
+| `GET /api/sidebar-sections/meta` (new in v0.1.193) | none | `{members, coordination, defaults}` for the departments the caller sees | `server/routes/sidebar-sections.ts:102-104` at `eb9059671` |
+| `PUT /api/sidebar-sections/members`, `/defaults` `?section=` (new in v0.1.193) | the people list, or the defaults | the meta | `:105-132` at `eb9059671` |
+| `PUT /api/sidebar-sections/coordination` (new in v0.1.193, admin scope) | `{enabled, mode, links?}` | the coordination | `:133-141` at `eb9059671` |
 | `POST /api/bots/<id>/read` | `{threadId, reason?}` | `{bot}` | `server/routes/bot-settings.ts:173-197` |
 | `POST /api/groups/<id>/read` | `{threadId}` or `{threadIds}` (at most 500) | `{group}` | `server/routes/channels.ts:338-363` |
 
@@ -1319,7 +1399,10 @@ confirmations.** These parts follow the reference:
   filter in the route (`server/routes/sidebar-sections.ts:42-44`). The
   privacy test of a Team Cloud lists this route
   (`server/cloud-team-privacy-holes.e2e.test.ts:217`), so another layer may
-  filter it. This was not traced.
+  filter it. This was not traced. At `eb9059671` the path is not in
+  `CLIENT_ALLOW`, so `requiredScope` gives "admin"
+  (`server/request-auth.ts:512-516`, `:564-571`): a session without the
+  admin scope gets 403 (`:735-737`) (changed in v0.1.193).
 - What happens when `saveBots` throws inside `reorderBots`: whether a
   handler turns it into a 500.
 - Whether two bot order requests of one window can reach the server out of

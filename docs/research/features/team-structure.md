@@ -48,13 +48,21 @@ The special terms, one time each:
   (`server/section-context.ts:12-26`, `:13-29` at `238f2c67e`). General is
   the empty name `""`. The code also calls a department a "section" and a
   "team". The order of the list is the order of the departments in the
-  sidebar of each client (changed in v0.1.186).
+  sidebar of each client (changed in v0.1.186). The file now also holds the
+  people of each department, the coordination between departments and the
+  defaults for new bots (`server/section-context.ts:34-48` at `eb9059671`)
+  (changed in v0.1.193).
 - **Managed departments:** `managedSections`, the other departments that a
   Chief is in charge of. Only the person sets them ("Also in charge of").
   At most 100 names of at most 60 characters (`server/store.ts:347-351`).
 - **Reach:** the right of one bot to talk to another bot. Any bot reaches
-  any visible bot with the same audience (`server/peer-roster.ts:124-128`,
-  `:132-136` at `238f2c67e`).
+  any visible bot with the same audience (`server/peer-roster.ts:142-144`
+  at `b73c43d5e` and `eb9059671`; `:132-136` at `238f2c67e`). On a Team
+  Cloud the audience is `audienceOf`: for a bot not open to everyone, its
+  own people plus the people of its department
+  (`server/department-access.ts:108-116`, `server/peer-roster.ts:134-138`
+  at `eb9059671`). Off a Team Cloud it is the stored sharing (changed in
+  v0.1.193).
 - **Authority:** the right of a Chief to supervise a bot: see its
   incidents, retry its threads, change its setup, close its threads. It
   follows departments, managed departments and ownership. Reach never
@@ -679,6 +687,139 @@ at `fa1a92378` and `54a74441f`. Each line was found by its text at
   `server/store.ts`, `server/direct-apply.ts` and
   `server/host/outside-lineage.ts` did not change in the range.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+Each line number in this section is at `eb9059671` (the tag v0.1.193),
+unless it names another commit. This file was read before at
+`b73c43d5e`. One reader read the commits `a2a929da57` and `81bd2fee98` in
+full, and the server part of `6a6b2e588c`, `de085d4a4c`, `6f31ee137f`,
+`1ac2220a4c` and `d374e7956f`. `git tag --contains` gives v0.1.193 for
+each commit. `server/index.ts` (15152 lines) was read in ranges only.
+The mention and room-thread parts of these commits belong to
+[`mentions.md`](mentions.md) and [`threads.md`](threads.md); this section
+gives only what changes departments, reach and authority.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A department has a people list. Each entry is `{id, name, email?, role?, lead?}`, at most 200 for each department. `section-contexts.json` now also holds `members`, `coordination` and `defaults` | `a2a929da57`, `81bd2fee98` | v0.1.193 | `packages/phone-protocol/src/departments.ts:4-52`, `:64`; `server/section-context.ts:34-48`, `:63-72` | 1, 3.13, 4 |
+| On a Team Cloud the people list is live access. A person on the list gets "chat" on each bot of the department, a Lead gets "edit". Only an address with "@" that is an org member counts. A hidden bot and a person's default bot are never covered. Nothing is written on a bot: the one-time sync of `a2a929da57` is gone in the same release | `81bd2fee98` | v0.1.193 | `server/department-access.ts:28-30`, `:44-60`, `:62`, `:65-69`; `server/index.ts:954` | 1, 3.1, 3.11 |
+| `audienceOf` is the audience that each check compares: a bot open to everyone stays open. Any other bot gets its own people and the department's people. An "admins" bot becomes the department's people only | `81bd2fee98` | v0.1.193 | `server/department-access.ts:108-116` | 1, 3.1 |
+| Reach compares `audienceOf`, not the stored sharing. `setupChangeCovered`, `reachRefusal`, the inherited apps and the skills library use it too | `81bd2fee98` | v0.1.193 | `server/peer-roster.ts:93-97`, `:134-138`, `:142-144`, `:152`; `server/inherited-apps.ts:25`; `server/host/skills-library.ts:137-149` | 1, 3.1, 3.11 |
+| Who manages a department: the owner on loopback (not the service), an admin, or a team member who is a Lead of that department. General has no Lead. Anyone else gets 404, as for a missing department | `81bd2fee98` | v0.1.193 | `server/department-access.ts:121-130`; `server/routes/sidebar-sections.ts:105-116`, `:109` | 3.13 |
+| A Lead moves into the department only the bots that the Lead can edit (403 for another bot) | `81bd2fee98` | v0.1.193 | `server/routes/sidebar-sections.ts:174-199`, `:183-185`; `server/index.ts:12003` | 3.13 |
+| A Lead reads and writes the department brief, which goes into the system prompt of each bot of the department | `81bd2fee98` | v0.1.193 | `server/routes/team-context.ts:14-16`, `:83`; `server/request-auth.ts:516`; `server/section-context.ts:389-401` | 3.13 |
+| Inter-department coordination: `{enabled, mode: "all" or "chiefs", links?}`, off by default. With no links, each two named departments are linked. General is never linked. Mode "chiefs" needs only one side to be a Chief. Only an admin sets it (`PUT /api/sidebar-sections/coordination` is not client-allowed) | `a2a929da57` | v0.1.193 | `packages/phone-protocol/src/departments.ts:54-57`, `:159-170`, `:181-193`; `server/routes/sidebar-sections.ts:133-141`; `server/request-auth.ts:512-516`, `:564-571` | 3.1 |
+| Coordination lets two bots with different audiences hand off work and share a room. In personal reach it makes `listed` true with no check of the person behind the turn | `a2a929da57` | v0.1.193 | `server/host/personal-reach.ts:41-42`, `:56`, `:74`, `:80`, `:100`; `server/index.ts:1184-1196`, `:3688` | 3.1 |
+| Default groups: one room for each department (`defaultKind` "department") and one team room "Everyone" (`defaultKind` "team"), and rooms across departments (`crossDepartment`). Any signed-in member may ask for them | `a2a929da57` | v0.1.193 | `server/default-groups.ts:59-107`, `:110-180`, `:194-235`; `server/routes/groups.ts:62-110`; `server/request-auth.ts:440` | 3.4, 4 |
+| A department directory goes into the system prompt of each turn: the people of the bot's department with their roles, and the other departments with their people and the bots that the bot reaches | `a2a929da57` | v0.1.193 | `server/section-context.ts:404-463`; `server/index.ts:8134` | 3.14 |
+| Department defaults for a new bot: model, approval mode ("ask" or "auto"), MCP servers (at most 50) and soul (at most 12,000). A Lead sets them. Only `POST /api/bots` by an admin uses them | `6a6b2e588c` | v0.1.193 | `server/section-context.ts:63-72`, `:341-365`; `server/routes/sidebar-sections.ts:117-132`; `server/request-auth.ts:515`; `server/department-defaults.ts:7-23`; `server/routes/bots-create.ts:139-144`, `:150-151` | 3.7 |
+| A bot shows `departmentPlusPeople` when people outside its department are also added to it | `1ac2220a4c` | v0.1.193 | `server/department-access.ts:95-105`; `server/bot-visibility.ts:259-262`, `:471` | 3.11 |
+
+**Reach on a Team Cloud, step by step.**
+
+1. The server reads the people of each department from
+   `section-contexts.json` at each check. A cache keeps them until the
+   stamp of the file (inode, time and size) changes
+   (`server/section-context.ts:278-292`).
+2. Only on a Team Cloud does `configureDepartmentAccess` give a source.
+   Elsewhere the source is null, and `audienceOf` is the stored sharing
+   (`server/department-access.ts:28-30`; `server/index.ts:954`).
+3. For a bot that is not open to everyone, `audienceOf` adds the people of
+   its department to its own people (`server/department-access.ts:108-116`).
+4. `peerAllowed` compares `audienceOf(from)` and `audienceOf(target)`
+   (`server/peer-roster.ts:134-138`). So a Lead who adds one person to the
+   Sales list changes the audience of each Sales bot that is not open to
+   everyone. A Sales bot that had the same audience as a Support bot can
+   then no longer reach it, and the reverse.
+5. The comment over `canReach` still says "Departments are folders, not
+   walls: any bot reaches any other visible bot ... Only the bots'
+   audiences narrow it" (`server/peer-roster.ts:140-141`). That is still
+   true in words, but the audience now has the department in it.
+6. Coordination, when on, opens what step 4 closes for two linked
+   departments (`packages/phone-protocol/src/departments.ts:181-193`).
+
+**Department defaults, step by step.**
+
+1. A Lead, an admin or the owner sends `PUT /api/sidebar-sections/defaults`
+   (`server/routes/sidebar-sections.ts:117-132`). The values are checked:
+   approval mode only "ask" or "auto", at most 50 MCP servers, a soul of at
+   most 12,000 characters (`server/section-context.ts:63-72`).
+2. `POST /api/bots` with a `section` merges them over the workspace
+   defaults. A field of the request body still wins
+   (`server/department-defaults.ts:7-23`; `server/routes/bots-create.ts:150-151`).
+3. A team member without the admin scope may not send `section` at
+   creation (403): `section` is not in the editor fields
+   (`server/request-auth.ts:610-616`, `:630-634`; `server/routes/bots-create.ts:139-142`).
+   Also the member's request gets `useDefaults: false`, which drops the
+   whole template (`server/routes/bots-create.ts:144`;
+   `server/new-bot-defaults.ts:144`). So the defaults that a Lead sets
+   apply only to a bot that an admin or the owner makes in that department.
+4. The Chief's `create_bot` and the team set-up do not read them. Only
+   `server/index.ts:11941` wires `departmentDefaults`.
+
+**Gaps (read from the code, not run).**
+
+- **A room across departments shows a bot that the viewer cannot see.** A
+  `crossDepartment` room is visible when the viewer sees some member bot,
+  not each one (`server/bot-visibility.ts:288`). A cross room with mixed
+  audiences gets no floor (`server/default-groups.ts:228-231`), and no
+  floor shows to each viewer (`server/bot-visibility.ts:64-81`). A room
+  thread is visible when its room is, unless the thread has its own
+  audience (`server/bot-visibility.ts:306-313`, `:321-326`). So a person
+  can read in that room the words of a bot that is not shared with them.
+- **A Lead makes Leads.** The people list is the only input, and the
+  `lead` flag is part of it. No rule stops a Lead from making another
+  person a Lead (`server/routes/sidebar-sections.ts:18-31`, `:105-116`).
+- **A Lead writes text that goes into each prompt.** The brief, the
+  names and roles of the people list and the soul default are typed by a
+  Lead and go into system prompts as typed
+  (`server/section-context.ts:389-401`, `:412-417`, `:459-463`).
+- **A default room is two writes.** The room is made, then its floor is
+  set in a second write (`server/default-groups.ts:90-103`). A crash
+  between the two leaves a department room with no floor.
+- **The cross mark stays.** `crossDepartment` is set when a room is made
+  (`server/index.ts:3550`; `server/default-groups.ts:223`) and nothing
+  clears it when coordination goes off later.
+- **The team room is made before the access check.** For the team room
+  "Everyone", `POST /api/groups/default` runs `ensureDefaultGroup` first
+  (`server/routes/groups.ts:82`) and answers 403 after it, when the caller
+  cannot see the result (`:84-85`). So a member who cannot see each bot
+  still makes or syncs the room.
+- **A bad file removes all department access.** A read of a bad
+  `section-contexts.json` gives an empty file, so no person gets access
+  from a department until the file is fixed
+  (`server/section-context.ts:97-151`, `:147-150`). This fails closed.
+
+**Corrections of older lines.** Each corrected line has the mark
+"(changed in v0.1.193)".
+
+- Section 1, "Department" and "Reach", and 3.1 point 1: the audience that
+  reach compares is now `audienceOf` on a Team Cloud.
+- 3.13 point 2: a Lead can now move a bot that the Lead can edit into the
+  department.
+- 3.11: the inherited apps compare `audienceOf` (`server/inherited-apps.ts:25`).
+- Section 9: "Who may call `PUT /api/sidebar-sections/order`" is closed.
+  The path is not in `CLIENT_ALLOW`, so `requiredScope` gives "admin"
+  (`server/request-auth.ts:512-516`, `:564-571`), and a session without
+  that scope gets 403 (`:735-737`).
+- 2.1: `server/section-context.ts` has 463 lines (was 170),
+  `server/routes/sidebar-sections.ts` 234 (was 100) and
+  `server/peer-roster.ts` 500 (was 443). The lines of `canReach` are
+  `server/peer-roster.ts:142-144` at `b73c43d5e` and at `eb9059671`:
+  the range moved no line of that function. The older citation
+  `:124-128` is not at `b73c43d5e`.
+
+**Relation to `changelog.md`.** This range reverses in part the row
+"Features that lived for days or weeks" of section 6: departments
+(v0.1.125) became "Departments are folders now, not walls" (v0.1.128). On
+a Team Cloud a department's people list now narrows or widens reach. It
+also adds to "A secret or an access right in the wrong place" of section
+5 (the cross room, the Lead powers), and `1ac2220a4c` closes two holes of
+that kind in the same release: the words of a confined thread no longer
+reach an inbox by a tag (`server/host/team-messages.ts:250`), and the
+owner of a room thread that the caller cannot see is no longer set
+(`server/routes/channels.ts:281`).
+
 ## 2. Files read completely
 
 All paths are in the reference project. The reports of the subagents are
@@ -702,7 +843,7 @@ The Chief and departments:
 | `server/host/teammate-prompts.test.ts` | 88 |
 | `server/routes/internal-chief-team.ts` | 57 |
 | `server/routes/internal-chief-team.test.ts` | 116 |
-| `server/peer-roster.ts` | 443 |
+| `server/peer-roster.ts` | 443 (500 at `b73c43d5e` and `eb9059671`) |
 | `server/peer-roster-owners.test.ts` | 65 |
 | `server/agents-turn.ts` | 101 |
 | `server/chief-level-delegation.e2e.test.ts` | 66 |
@@ -711,7 +852,7 @@ The Chief and departments:
 | `server/team-roster-prompt.test.ts` | 62 |
 | `shared/bot-owner.ts` | 56 |
 | `packages/phone-protocol/src/default-bot.ts` | 48 |
-| `server/section-context.ts` | 170 |
+| `server/section-context.ts` | 170 (463 at `eb9059671`, changed in v0.1.193) |
 | `server/section-context.test.ts` | 86 |
 | `server/bot-owners.ts` | 70 |
 | `server/bot-owners.test.ts` | 49 |
@@ -806,7 +947,7 @@ The plan, its history and the team UI:
 | `src/components/ShareDepartmentDialog.tsx` | 63 |
 | `src/components/Sidebar.departments.test.ts` | 515 |
 | `src/state/team-side.ts` | 150 |
-| `server/routes/sidebar-sections.ts` | 100 |
+| `server/routes/sidebar-sections.ts` | 100 (234 at `eb9059671`, changed in v0.1.193) |
 | `server/routes/sidebar-sections.test.ts` | 30 |
 | `server/routes/bot-moves.ts` | 57 |
 | `server/routes/bot-order.ts` | 41 |
@@ -901,7 +1042,12 @@ stay at their commits.
 1. **Reach.** `canReach(from, target)` is true when the target is not the
    sender, is not hidden and has the same audience
    (`server/peer-roster.ts:124-128`, `:132-136` at `238f2c67e`, `sameAudience` in
-   `server/bot-visibility.ts:121-128`).
+   `server/bot-visibility.ts:121-128`). At `eb9059671` the lines are
+   `server/peer-roster.ts:142-144`, and the audience compared is
+   `audienceOf`, which on a Team Cloud has the department's people in it
+   (`:134-138`; `server/department-access.ts:108-116`). Coordination
+   between two linked departments opens what this closes (see "Changes up
+   to `eb9059671`") (changed in v0.1.193).
 2. **A name resolves only among reachable bots,** in this order: the exact
    id, the start of an id of 8 characters or more, the exact name after
    folding, then the loose name (`server/peer-roster.ts:161, 205-237`;
@@ -1293,7 +1439,9 @@ stay at their commits.
    behind it (`:73-93`).
 6. **Apps of a new bot.** A bot that a Chief creates gets a copy of the
    Chief's app grants, only for the same owner and audience
-   (`server/inherited-apps.ts:18-31`). A Chief with no `connectorTools`
+   (`server/inherited-apps.ts:18-31`). At `eb9059671` the audience
+   compared is `audienceOf`, so on a Team Cloud a department's people
+   count (`server/inherited-apps.ts:25`) (changed in v0.1.193). A Chief with no `connectorTools`
    record may use every tool (`server/connector-verdict.ts:147-148`), and
    the new bot gets that too (`server/inherited-apps.test.ts:17`).
 7. **Sends at Full.** A send through an app needs no card when the bot is
@@ -1347,7 +1495,10 @@ stay at their commits.
      gives 400 (`server/routes/bot-patch.ts:201-211`, `:204-214` at
      `238f2c67e`).
    - On a Team Cloud only an Admin may change it
-     (`server/request-auth.ts:577-583`, `:592-598` at `238f2c67e`).
+     (`server/request-auth.ts:577-583`, `:592-598` at `238f2c67e`). At
+     `eb9059671` a Lead of the department may also move into it a bot
+     that the Lead can edit, with `PUT /api/sidebar-sections/bots`
+     (`server/routes/sidebar-sections.ts:174-199`) (changed in v0.1.193).
    - A change of department is a "loosening". Through the local API with
      no session, while a bot is busy, it gives 409 (`bot-patch.ts:640-656`,
      `:658-674` at `238f2c67e`).
@@ -1621,7 +1772,7 @@ Decision `auto-approved`, `card-shown`, `user-approved`, `user-denied` or
 
 | File | Format |
 |---|---|
-| `section-contexts.json` | `{version: 1, sections, contexts: {name: {text, updatedAt}}, memoryKeys}`, mode 0600, atomic, text at most 24,000 bytes (`server/section-context.ts:12-26, 76-79`). At `238f2c67e` it also has `ordered?: true`, and the order of `sections` is the order of the departments for each client (`:13-29`, `:80-83`) (changed in v0.1.186) |
+| `section-contexts.json` | `{version: 1, sections, contexts: {name: {text, updatedAt}}, memoryKeys}`, mode 0600, atomic, text at most 24,000 bytes (`server/section-context.ts:12-26, 76-79`). At `238f2c67e` it also has `ordered?: true`, and the order of `sections` is the order of the departments for each client (`:13-29`, `:80-83`) (changed in v0.1.186). At `eb9059671` it also has `members` (the people of each department), `coordination` and `defaults` (`server/section-context.ts:34-48`, `:63-72`) (changed in v0.1.193) |
 | `places-elsewhere.json` | `{v: 1, self, places: [{name, kind, bots}], at}`, mode 0600 (`server/places-elsewhere.ts:17-25`). At `238f2c67e` each place also has `seen?` and `away?: true`, at most 20 places and 500 bots of 1 to 80 characters (`:17-29`) (changed in v0.1.182) |
 | `teammate-skills/<requestId>.json` | `{chiefId, changes: [{botId, name, action, contentSha256}]}`, folder 0700, file 0600, until Undo or a denial (`server/host/teammate-skills-host.ts:37-41`, `:48`, `:55-59` at `238f2c67e`) (changed in v0.1.187) |
 | `moved-from.json` | `{computer, at, told}` (`server/own-home.test.ts:47`) |
@@ -1904,7 +2055,7 @@ reference has here:**
 | State lost at a restart | partly | pending cards and receipts are stored. Send holds, leases, claims, the member lock and the grant queue are in memory only |
 | A secret or an access right in the wrong place | yes | the delegated level stays on the thread (`server/host/delegated-level.ts:64`). New bots at Full with the Chief's apps (`server/store.ts:1343-1354`). Loopback is the owner (`server/request-auth.ts:111`). An unattended Chief turn on a local server is not fenced from set-up (3.6, from the code, not run) |
 | The approval model changed | yes | the review card came in v0.1.103 and went in v0.1.115. Now a change applies at every level (`server/direct-apply.ts:1-5`). A Chief's level now reaches each hop, not only the first (`server/chief-level-every-hop.e2e.test.ts:8-9`) |
-| A feature added, then removed or reversed | yes | departments limited reach from `c0af8050a` (2026-09-13) to `78c79a440` (v0.1.128). The `peers` list came in `87814c65f` and went in `5819d22d6` (v0.1.152), with the peer approval cards. `server/delegations.ts` went in v0.1.108. The supervisor plan was never built |
+| A feature added, then removed or reversed | yes | departments limited reach from `c0af8050a` (2026-09-13) to `78c79a440` (v0.1.128). The `peers` list came in `87814c65f` and went in `5819d22d6` (v0.1.152), with the peer approval cards. `server/delegations.ts` went in v0.1.108. The supervisor plan was never built. In v0.1.193 a department's people list is part of the audience on a Team Cloud, so departments narrow reach again there (`server/department-access.ts:108-116`, `server/peer-roster.ts:134-138`) (changed in v0.1.193) |
 
 **Corrections for the research files:**
 
@@ -1965,7 +2116,10 @@ reference has here:**
 - From the update to v0.1.187:
   - Who may call `PUT /api/sidebar-sections/order`. The commit message of
     `13a7a61be` says an admin. No check for the path was found in
-    `server/request-auth.ts` or in the route.
+    `server/request-auth.ts` or in the route. Closed at `eb9059671`: the
+    path is not in `CLIENT_ALLOW`, so `requiredScope` gives "admin"
+    (`server/request-auth.ts:512-516`, `:564-571`), and a session without
+    that scope gets 403 (`:735-737`) (changed in v0.1.193).
   - `server/bot-link/link.ts` was read as a diff only, and
     `electron/places-together.mjs` in ranges only.
   - The tests `server/teammate-skills.e2e.test.ts`,

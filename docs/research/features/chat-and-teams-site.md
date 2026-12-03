@@ -16,7 +16,9 @@ main session checked the key lines (section 2.3) and resolved the conflicts
 between the reports.
 
 **Updated on 2026-12-01 to commit `54a74441f`** (the tag v0.1.190), for
-the range `fa1a92378..54a74441f` only. The section "Changes up to
+the range `fa1a92378..54a74441f` only, and **on 2026-12-03 to commit
+`eb9059671`** (the tag v0.1.193), for the range `b73c43d5e..eb9059671`
+only, backend only (section "Changes up to `eb9059671`"). The section "Changes up to
 `54a74441f` (v0.1.190)" and each statement marked "(changed in v0.1.190)"
 are at that commit. The range `96ff84455..fa1a92378` (1,036 commits) is
 not read for this file yet. It belongs to the catch-up batch. So every
@@ -213,6 +215,88 @@ Checked, with no change of a fact of this file:
   changed at `:63`. The smiley is at `:136`, and it was at `:135` at
   `fa1a92378`.
 - This file does not cite `server/waits.ts`.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers `b73c43d5e..eb9059671` only, backend only
+(`MEMORY.md`, 2026-12-02). All line numbers in this section are at
+`eb9059671`. Each commit here is first in the tag v0.1.193. This file had
+its last update at `54a74441f` (v0.1.190), so the commits
+`54a74441f..b73c43d5e` (v0.1.192) are not read for this file, and the
+range `96ff84455..fa1a92378` is still not read. The commit `c08ab31bbb`
+changed the page `apps/docs/content/docs/features/chat-and-teams.mdx`
+(14 added lines). Another worktree owns that commit, so the page was not
+read again, and the mdx lines of this file can be wrong now.
+
+The tag rules are in [`mentions.md`](mentions.md), section "Changes up to
+`eb9059671`". This section gives only what changes for the team inbox
+(section 3.5).
+
+1. **The team inbox gets the lines that tag a department.** On a Team
+   Cloud each department can have a list of people (commit `a2a929da57`).
+   A person's line that tags `@<department>` puts one line into the inbox
+   of each person of that list who has not left and who can see the
+   conversation (`server/host/team-messages.ts:269-285`). The title is
+   "{writer} mentioned @{department} in {place}" (`:282`), the text is the
+   line cut to 280 characters (`:271`), and the line can be answered like
+   a teammate's @tag (`to: "person"`, `asker`, `representable`, `:280-282`).
+   The list comes from `readDepartmentMeta().members`
+   (`server/index.ts:2762`). A bot's reply that tags a department tells
+   nobody (`server/host/team-messages.ts:305`). Commit `6a6b2e588c`. Test
+   `server/host/team-messages-department.test.ts:15`. Section 3.5, item 2.
+2. **One line for each person.** A person's line that tags a person and
+   also a department of that person gives that person one inbox line
+   (`server/host/team-messages.ts:254`, `:260-261`, `:277-278`). The tag
+   parse already gives each person once (`shared/person-mention.ts:127-146`).
+   The writer gets no line. Commit `6a6b2e588c`. Section 3.5, item 2.
+3. **A department name wins over a first name.** "@Ben Operations" is the
+   department "Ben Operations", not the teammate Ben
+   (`server/host/team-messages.ts:255-258`). Before, Ben got the line, also
+   from a conversation that Ben cannot see, as "Message from {writer}" with the
+   excerpt (`:262-266`, not changed). Commit `d374e7956f`. Test
+   `server/host/team-messages-department.test.ts:59`. Problem of section
+   5: "A secret or an access right in the wrong place".
+4. **A confined conversation tags nobody's inbox.** A person's line in a
+   confined conversation (one that an outside guest drives) no longer
+   reaches an inbox by a tag (`server/host/team-messages.ts:250`). The
+   contract said so already (`:67`), and the bot path checked it
+   (`:297`). Commit `1ac2220a4c`. Test
+   `server/host/team-messages-department.test.ts:47`. Problem of section
+   5: "A secret or an access right in the wrong place".
+5. **A line that tags only people does not wake the bot.** In a shared
+   bot chat on a Team Cloud, "@Ben can you check the numbers before
+   Friday?" now reaches Ben's inbox and starts no turn of the chat's bot
+   (`server/routes/bot-messages.ts:345-357`; `server/index.ts:11900`). The
+   end-to-end test of the team inbox now expects the bot to stay idle
+   (`server/cloud-team-inbox.e2e.test.ts:243-257`). In a room the same
+   kind of line starts no turn (`server/index.ts:10671-10673`). A person's
+   own chat and a private chat still wake the bot
+   (`server/team-mentions.ts:92`). Commits `6a6b2e588c`, `6f31ee137f`,
+   `1ac2220a4c`. Section 3.5, item 2.
+6. **A room thread has an owner.** A person who can see a room thread can
+   set or clear its owner, a person of the team
+   (`server/routes/channels.ts:281`, `:287-311`). It is not an inbox
+   feature. [`threads.md`](threads.md) owns the room threads. Commits
+   `6a6b2e588c`, `de085d4a4c`, `1ac2220a4c`.
+7. **Line numbers that moved.**
+   - `server/host/team-messages.ts` has 494 lines (466 at `b73c43d5e`; this
+     file read 456 at `96ff84455`). The lines that this file cites are at
+     `96ff84455`. Where the code is now: `MESSAGE_PERSON_HOURLY` `:42`
+     (its comment `:41`), `PROMPT_PEOPLE` `:46`, the person a turn speaks
+     for `askerOf` `:129-133`, the person tags of a person's line
+     `personWrote` `:247-287`, a bot's settled reply `turnSettled`
+     `:290-315`, the store subscription `:317-325`, `replyIn` `:332`,
+     `reactedIn` `:419-421`, the count of the inbox `:437`.
+   - `server/routes/groups.ts`: the folder of the room setup is `:131-141`
+     (this file cites `:72-79` at `96ff84455`). Commit `a2a929da57` added
+     the routes of the default and cross-department groups at `:62-116`.
+   - `server/routes/bot-messages.ts`: the relayed reaction is `:254-257`.
+     The range added 2 lines at `:66-67` and 12 lines at `:345-357`.
+
+Checked, with no change of a fact of this file: `server/host/person-inbox.ts`,
+`server/host/place-inbox.ts`, `server/host/representative.ts`,
+`server/reactions.ts`, `server/usage-ledger.ts` and
+`server/room-member-lock.ts` have no commit in this range.
 
 ## 1. In short
 
@@ -654,6 +738,10 @@ This is for a Team Cloud only (`server/host/person-inbox.ts:132`).
    - `message_person` (section 3.6);
    - an @mention by a teammate or by a bot. The `mentions` research owns the
      tag rules;
+   - (changed in v0.1.193) a person's `@<department>`, for each person of
+     the department's list who can see the conversation. A line that tags
+     only people no longer wakes the bot of a shared chat. See items 1 to 5
+     of the section "Changes up to `eb9059671`";
    - asks from bots that report to the person;
    - work handed back, failures and routine results.
 3. **One notification.** Every notification passes `teamMessages.route`
@@ -1494,3 +1582,8 @@ and the teammate, and its window of 6 hours counts from the last rework
 - `shared/person-mention.ts` (the tag rules), the routing of "reports to"
   and the department routes belong to the `team-structure` and `mentions`
   research, and were not read here.
+- (v0.1.193) The page `chat-and-teams.mdx` changed in `c08ab31bbb`, which
+  another worktree owns. It was not read again, so the mdx lines of this
+  file are not checked at `eb9059671`.
+- (v0.1.193) Whether a confined conversation can exist on a Team Cloud,
+  where the team inbox runs (item 4 of "Changes up to `eb9059671`").

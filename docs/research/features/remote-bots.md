@@ -240,6 +240,101 @@ The other commits of the range change no fact of this file. A Cloud
 home now proxies a goals route (`server/places/place-proxy.ts:68`). That
 is the Cloud home, not a remote teammate.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+Each line number in this section is at `eb9059671` (2026-12-03, the tag
+v0.1.193), unless it names another commit. This update read the range
+`b73c43d5e..eb9059671`. The commits from `54a74441f` to `b73c43d5e` are
+not read for this file. So a line move below gives the line at
+`b73c43d5e` and at `eb9059671`, and it does not say which commit before
+`b73c43d5e` moved a line. The version commits of 0.1.191 and 0.1.192 are
+in the part that is not read, so the Tag column says "v0.1.193".
+
+Only one file of the remote teammate changed: `server/remote-teammates.ts`,
+one line. `server/host/remote-teammate-handoff.ts`,
+`server/routes/remote-teammates.ts`, `server/bot-api.ts`,
+`server/bot-api-host.ts`, `server/bot-api-fence.ts`,
+`server/webhook-ingress.ts` and `docs/bot-api.md` have no diff from
+`b73c43d5e` to `eb9059671`. The test file
+`server/host/remote-teammate-handoff.test.ts` changes only its `afterEach`
+(`6ccb8a9922`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The sending side loads Undici from the default export of the module: `(await import("undici")).default`. Before, it took the named exports `Agent` and `fetch`. The commit text says: "Fix Undici Agent loading in the split server bundle", "Fixes #8286". The checked DNS lookup, the two agents and the time limits do not change | `52e796a492` | v0.1.193 | `server/remote-teammates.ts:66`, `:70-71` | 4.3 (how the agents load) |
+| A backup also leaves out the sealed mailbox store and its key (`legacyMailboxCredentialPath`). `remote-teammates.json` is still left out, and `remote-teammate-work.json` is still in the backup | `52e796a492` | v0.1.193 | `server/workspace-backup-policy.ts:44-46`, `:55`, `:59`; test `server/workspace-backup-policy.test.ts:102-103` | 4.1, 4.2 (line numbers only) |
+| A failed turn can carry the usage limit of its engine (`usageLimit`), and a requester that resumes waits for the reset. This is the runtime of all assignments, not only the remote ones. The stop texts do not change | `c08ab31bbb` (see [`assignment-runtime.md`](assignment-runtime.md)) | v0.1.193 | `server/runtime/runtime.ts:637-638`; `server/runtime/types.ts:94`, `:121`; `server/runtime-coordinator.ts:713-725` | 3.6 (line numbers only) |
+| The list of places has a new place "continue-after-limit". The place of the remote teammates moves one line | `c08ab31bbb` | v0.1.193 | `shared/settings-places.ts:56`, `:62` | 5.1 (line number only) |
+
+**What the Undici change means for a remote teammate.** Each call to a
+remote teammate goes through `teammateFetch`, and the import is in the
+`try` of `callRemote` (`server/remote-teammates.ts:250-262`). So if the
+import fails, the `catch` gives the result `unreachable` (`:263-266`), and
+the person sees "<name>'s server could not be reached" (section 3.6). The
+runtime does not try an `unreachable` call again (section 3.6). This
+update did not run the old bundle. So it is not verified that each call
+failed in the split bundle before this commit. The commit text says only
+that the Agent did not load.
+
+**What did not change.**
+
+- The coordination text of a turn now also holds the department directory
+  (`departmentDirectoryPrompt`, `server/index.ts:8134`, commit
+  `a2a929da57`). The coordination part is still left out of a Bot API turn
+  (`coordinationPrompt && !apiFenced`, `server/index.ts:8238`; `apiFenced`
+  at `:8214`). So the department directory is not in the prompt of a
+  turn that a remote teammate starts on the receiving side. The tools that
+  such a turn keeps were not read for this update.
+- The routes of the remote teammates still need the `admin` scope. The
+  Team Cloud commits of the range add client routes for departments
+  (`server/request-auth.ts:440`, `:512`, `:515-516`). None of them is a
+  route of this feature.
+- The title of a Bot API thread still uses only the bot's own model
+  (`server/index.ts:7386`, `:7388`).
+
+**Lines that moved.** `server/index.ts` has 15152 lines (15153 at
+`b73c43d5e`).
+
+| What | `54a74441f` | `b73c43d5e` | `eb9059671` |
+|---|---|---|---|
+| Import of the webhook ingress | 483 | 483 | 484 |
+| Import of `createRemoteTeammateRoutes` | 646 | 646 | 647 |
+| `outsideLineage` | 2751 | 2747 | 2748 |
+| `remoteHandoff` is made | 3836 | 3832 | 3833 |
+| `host: remoteHandoff.host(` | 3858 | 3854 | 3855 |
+| The title gate `threadTitleGate` | 7383 | 7379 | 7379 |
+| `botApiThread` in the title gate (`confined`) | 7390 | 7386 | 7386 |
+| `ownOnly` of the title | 7392 | 7388 | 7388 |
+| `botApi` and `canConfine` | 9333 | 9329 | 9325 |
+| `listenWebhookIngress` | 9346 | 9342 | 9339 |
+| `reportName` | 9413 | 9409 | 9406 |
+| "withheld" | 9414 | 9410 | 9407 |
+| `botApiRetry` | 11904 | 11900 | 11899 |
+| `remoteHandoff.agents()` | 12991 | 12987 | 12986 |
+| `EXTERNAL` | 13447 | 13443 | 13442 |
+| `linkSourceProblem` | 13448 | 13444 | 13443 |
+| `endTurn` | 13587 | 13583 | 13582 |
+| `rootId` | 13590 | 13586 | 13585 |
+| `handoffContext` | 13591 | 13587 | 13586 |
+
+Other files:
+
+- `server/workspace-backup-policy.ts`: the rule for `remote-teammates.json`
+  `:50` → `:55`, and the rule for `boat-sign-in.json` is at `:53`. The
+  test lines `:95-96` → `:102-103`.
+- `server/runtime/runtime.ts` has 989 lines. Lines after 636 move by 2:
+  `cancel` `:711` → `:713`, `stopRequester` `:720-733` → `:722-737`, and
+  the stop texts `:791`, `:803` at `b73c43d5e` → `:793`, `:805`. "Turns
+  never overlap" stays at `:404`, and the stall of a root at `:360-365`.
+- `server/runtime/types.ts`: the stop texts stay at `:64-70`. `stallMs`
+  is at `:379` (the type) and `:399` (the default, 4 hours).
+- `server/runtime-coordinator.ts`: `TURN_STALL_MS` stays at `:42`.
+- `shared/settings-places.ts` has 117 lines. `:61` → `:62`.
+- `server/request-auth.ts` has 798 lines (786 at `b73c43d5e`). The client
+  allow list is at `:323`, and `requiredScope` at `:564-570`.
+
+The other commits of the range change no fact of this file.
+
 ## 2. Files read completely
 
 Four readers read these files. The main session checked the key findings
@@ -288,6 +383,12 @@ Ranges of larger files:
 
 The main session also ran `git log` on the two server files of the feature
 and `git show --stat f1b3664bb`. It changed nothing in the clone.
+
+The update to `eb9059671` (v0.1.193) read the diffs of
+`b73c43d5e..eb9059671` for the files above. At `eb9059671` it read
+`server/remote-teammates.ts` (335 lines) at `:60-75` and `:249-273`, and
+`server/department-access.ts` (130 lines) in full. In other files it read
+only the lines that the new section cites, with `sed` and `grep`.
 
 ## 3. How it works
 
@@ -858,7 +959,8 @@ Sources: `remote-teammates.ts:210-215`, `:270-306`, test `:121-186`.
 - Search: the settings index has the synonyms "other servers", "remote",
   "another server", "bot api key", "teammates" (`settings-index.ts:221`).
   The helper bot's list of places (`shared/settings-places.ts:61`) does not
-  say that the place is for admins only.
+  say that the place is for admins only. At `eb9059671` (v0.1.193) the line
+  is `:62`, and it still does not say so.
 
 ### 5.2 Receiving side: the Bot API card of a bot
 
@@ -1053,3 +1155,7 @@ The problems of section 5 that the reference has here:
   again are still on the working side. `deps.files.carried` was not read.
 - After v0.1.187: the commits from `42f86aefd` to `238f2c67e` were not read
   for this file.
+- v0.1.193: whether each call to a remote teammate failed in the split
+  server bundle before `52e796a492`. The bundle was not built or run.
+- v0.1.193: the commits from `54a74441f` to `b73c43d5e` were not read for
+  this file.

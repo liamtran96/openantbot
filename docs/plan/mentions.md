@@ -347,3 +347,130 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
   running thread.
   - Source: `server/index.ts:4150-4160`, `:9524-9530`;
     `server/room-member-lock.ts:18-22`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read `b73c43d5e..eb9059671`, backend only (`MEMORY.md`,
+2026-12-02). The research file has the facts in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`. Most of these changes
+run only on a Team Cloud, where several people share one server. So each
+proposal of that kind waits for P351 of
+[`chat-and-teams-site.md`](chat-and-teams-site.md) ("Is team mode in
+scope?"), which proposes one person only. With one person, these
+proposals become a recorded gap.
+
+- **P1281 (decision, before the step of rooms and step 14, with P326,
+  P331, P941 and P942). One parse of a line gives all its addressees.** A
+  pure function in `bot-core` reads a line once and gives a typed result:
+  the bots, the departments, the people, `@everyone`, and the ambiguous
+  names. The route of a room, the "named teammates" part, the check for a
+  people-only line, the inbox lines and the holds all read that one result.
+  - **Problem in the reference:** five readers of one tag use five sets of
+    names, and they disagree:
+    - the route of a room reads the room's members and their departments
+      (`server/store.ts:217-239`; `shared/department-mention.ts:55-71`);
+    - the people-only check reads every bot of the place that is not hidden
+      (`server/team-mentions.ts:11-23`, `:42`, `:97`);
+    - the inbox of a person's line reads the bots and the departments of
+      the people lists (`server/host/team-messages.ts:255-258`, `:272`;
+      `shared/department-mention.ts:29-51`);
+    - the inbox of a bot's reply reads the bots only, so a department name
+      does not compete there and a department tag tells nobody
+      (`server/host/team-messages.ts:305`);
+    - the holds read the bot names only (P941).
+
+    So "@Ben Operations" was the teammate Ben, not the department, in a
+    person's line until `d374e7956f`, and Ben got the excerpt also from a
+    conversation that Ben cannot see (`server/host/team-messages.ts:262-266`;
+    test `server/host/team-messages-department.test.ts:59`). That code was
+    in v0.1.190 and v0.1.192 (the room department tag came in `158da34ee`).
+    It is still so for a bot's reply (`:305`). Three commits fixed the new
+    people-only path within one day (`6f31ee137f`, `1ac2220a4c`,
+    `d374e7956f`). The release problem: "A secret or an access right in the
+    wrong place" (v0.1.190, v0.1.192 by the code; no release text was
+    read). One fault inside the range is "A turn or a wait that does not
+    end": a people-only line stopped a tracked request from settling until
+    `1ac2220a4c` (`server/index.ts:4549`).
+  - Ours: one function and one set of test cases. P331 option b (one JSON
+    file of cases for Rust and TypeScript) covers the window side.
+  - Source: `server/team-mentions.ts:11-107`;
+    `shared/person-only-mention.ts:6-24`;
+    `shared/department-mention.ts:29-71`;
+    `server/host/team-messages.ts:247-315`.
+- **P1282 (gap: team mode, P351, and the step of rooms; with P1281).
+  A line that tags only people wakes no bot.** Follow the reference of
+  v0.1.193 on a Team Cloud: in a room, and in a shared bot chat that is not
+  the person's own and not private, a person's line that tags people (or a
+  department that has people), and no bot and not `@everyone`, is stored
+  and starts no turn. A queued group starts no turn only when each line is
+  people-only. A tracked request never takes such a line as its source.
+  - Better than the reference: the room line and the chat line get the
+    same stored mark, and the room gets one line that says no bot was
+    asked.
+  - **Problem in the reference:** the chat path stores the line with
+    `peopleOnly: true` (`server/routes/bot-messages.ts:352`), but the room
+    path stores it with no mark (`server/index.ts:10625-10636`) and returns
+    with no line (`:10673`). The request fence reads only the mark
+    (`:4549`). The check also comes after the held-member step, so a held
+    lead keeps the line and can get it when it is released (`:10656`,
+    `:4223-4241`). This is inferred from the code. No test covers it. The
+    release problem: none. This is a judgment call.
+  - Source: `server/index.ts:10671-10673`, `:11900`;
+    `server/routes/bot-messages.ts:345-357`;
+    `server/team-mentions.ts:26-107`; tests
+    `server/team-mentions.test.ts:15-113`,
+    `server/routes/bot-messages.test.ts:939`,
+    `server/cloud-team-inbox.e2e.test.ts:243-257`.
+- **P1283 (gap: team mode, P351; choice). A tag of a person who cannot
+  see the conversation.** Option a: follow the reference. A person's tag
+  of a teammate reaches the teammate's inbox with the excerpt, also from a
+  conversation that the teammate cannot see, with the title "Message from
+  {writer}". A department tag and a bot's tag reach only the people who can
+  see it. Option b: each tag reaches only a person who can see the
+  conversation. For any other person, the writer gets one line that says
+  the person cannot see it.
+  - **Problem in the reference:** three paths use two rules
+    (`server/host/team-messages.ts:262-266` with no check;
+    `:277` and `:307` with `sees`). When a tag is misread, the words of a
+    conversation reach a person who cannot see it. `d374e7956f` fixed one
+    such misread. The release problem: "A secret or an access right in the
+    wrong place" (the misread was in v0.1.190 and v0.1.192 by the code).
+    Option b is a judgment call: the reference says that the words reach
+    the person "wherever they wrote them" (`:246`).
+  - Source: `server/host/team-messages.ts:246-287`, `:290-315`.
+- **P1284 (gap: team mode, P351). `@<department>` reaches the
+  department's people.** Follow the reference of v0.1.193: one inbox line
+  for each person of the department's list who has not left and who can
+  see the conversation, with the title "{writer} mentioned @{department}
+  in {place}" and the text cut to 280 characters. A person gets one line
+  for one line, also when the line tags the person and the department. The
+  writer gets no line. A confined conversation reaches no inbox.
+  - Source: `server/host/team-messages.ts:250`, `:254`, `:269-285`;
+    `server/index.ts:2762`; tests
+    `server/host/team-messages-department.test.ts:15-69`.
+
+### New facts for existing proposals (v0.1.193)
+
+- **P942:** the problem stays in v0.1.193. The new people-only check also
+  reads `@all` before person names (`server/team-mentions.ts:37-41`). So
+  with a teammate named "All Hands", "@All Hands please" in a room still
+  wakes every bot.
+- **P328:** the part is now at `server/index.ts:8266`. With the
+  coordination between departments on, the bots that it can list include
+  the bots of a linked department (`server/host/personal-reach.ts:55-56`;
+  `server/index.ts:8122`, `:8129`). Since `81bd2fee98` the reach compares
+  audiences that include the department's people
+  (`server/peer-roster.ts:138`, `:202`). It is still built from stored
+  records.
+- **P330:** the fingerprint is now `server/send-idempotency.ts:80-82`. It
+  still has no picks.
+- **P940 and P944:** the people lists refuse the unnamed department
+  (`server/routes/sidebar-sections.ts:107`). So "@General" reaches the bots
+  of the room and no person, while "@Sales" can reach both.
+
+### Corrections to our documents
+
+- The research file of this feature had its last update at `54a74441f`.
+  The commits `54a74441f..b73c43d5e` (v0.1.192) are not read for it. The
+  catch-up batch reads them.

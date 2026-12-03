@@ -505,3 +505,103 @@ feature. The main session gives the P-numbers.
     `server/config.ts:355-360`; `server/routes/config.ts:158-169`;
     `server/side-jobs.test.ts:224-265` (all at `54a74441f`); commits
     `0897f8978`, `32c7393b3`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the reference from `b73c43d5e` to `eb9059671` (v0.1.193).
+The commits from `54a74441f` to `b73c43d5e` are not read for this
+feature. Each line of the reference here is at `eb9059671`, unless it
+names another commit.
+
+- **P1291 (decision, the step of P209 with P637, `bot-engine`). A
+  background call never reads the person's own engine setup.** Each
+  one-shot call of each driver runs with the isolation flags of its
+  engine, and no setting turns them off. The driver states the files of
+  the person that it keeps out, and a test checks the list.
+  - **Problem in the reference:** the Claude one-shot call is isolated
+    (`--strict-mcp-config`, `--setting-sources project`) unless
+    `OMB_CLAUDE_INHERIT_USER_CONFIG` asks for the person's own setup
+    (`server/drivers/claude-background.ts:20-28`). The commit
+    `3ef5c5b61e` (v0.1.193) found that a boxed bot can write
+    `~/.claude/settings.json` in the HOME of the server, and that a
+    call that loads it runs its `apiKeyHelper` and its hooks ("seen with
+    Claude Code 2.1.321", `:33-36`). The fix makes the call always
+    isolated when the bot box hardens the reads of the server (`:38-40`,
+    `server/drivers/claude.ts:1784`, `server/bot-box/box.ts:446`). So the
+    fix closes that escalation. With the box off, a bot already runs with
+    the HOME of the server, and the setting is an opt-in of the person.
+    So the isolation of a background call now has two inputs: the setting
+    and the state of the box. The release problem: none. This is a
+    judgment call, close to "The person's own engine config reaches the
+    bots" (v0.1.104, v0.1.170, v0.1.175).
+  - Why: one rule for each engine, with no switch, is simpler to test
+    than a rule that depends on the box. It goes with the row "The
+    person's own engine config reaches the bots" of `changelog.md`
+    section 7 (a list of allowed variables for each engine process). The
+    author can keep the reference.
+  - Options:
+    - a. Always isolated (this proposal).
+    - b. Follow the reference: an opt-in to the person's own setup, which
+      the box turns off.
+  - Source: `server/drivers/claude-background.ts:12`, `:14-40`;
+    `server/drivers/claude.ts:1774-1784`; `server/bot-box/box.ts:443-446`;
+    commit `3ef5c5b61e`.
+- **P1292 (decision, the step of P638, `bot-core`). One function says
+  that departments do not apply to a helper bot.** The department of a
+  bot comes from one function of the store. It gives "no department" for
+  a bot with the mark. Each department rule (access, links between
+  departments, default groups, defaults of new bots, the directory in the
+  prompt) reads the department only through it.
+  - **Problem in the reference:** the departments of v0.1.193 leave out
+    the helper bot with a separate check in each place:
+    `server/department-access.ts:62`,
+    `packages/phone-protocol/src/departments.ts:187`,
+    `server/default-groups.ts:17`, `server/team-mentions.ts:92`, and the
+    checks of `server/host/personal-reach.ts:39`, `:47`. One rule has no
+    such check: `departmentDirectoryPrompt` builds the directory for each
+    bot that speaks, the helper bot too
+    (`server/section-context.ts:404-462`, `server/index.ts:8134`). No leak
+    was found, because the helper bot of a member has no department and
+    its peers are bots that the member may chat with. But a new rule can
+    forget the check. The release problem: none. This is a judgment call,
+    close to "A secret or an access right in the wrong place".
+  - Why: one place to read, and a new department rule cannot skip it. It
+    is the same form as P640 (one check in the store).
+  - Options:
+    - a. One function (this proposal).
+    - b. Follow the reference: a check in each rule, and a test for each.
+  - Must keep, from the reference: no department widens who sees a
+    member's helper bot (`server/department-access.ts:1-9`,
+    `server/bot-visibility.ts:275-280`).
+  - Source: the lines above; commits `a2a929da57`, `6a6b2e588c`,
+    `81bd2fee98` (v0.1.193).
+
+### New facts for proposals that exist (v0.1.193)
+
+- **P637.** The lines moved: the representative `server/index.ts:2762`,
+  the skill burger `:11888`. `askModel` stays at
+  `server/memory-upkeep.ts:227-249`, and the timeouts at `:27`, `:29`.
+  The other bullets do not change.
+- **P638.** The store lines: `settle` `server/store.ts:1256`, `:1299`; the
+  seed `:2241-2245`. Department defaults never reach the helper bot,
+  because it is made through the store, not through `POST /api/bots`
+  (`server/routes/bots-create.ts:150-152`, `server/store.ts:2244`).
+- **P639.** The spend check of the side jobs is at `server/index.ts:5060`,
+  and the cap check of a title at `:7383`. The side jobs do not change in
+  the range.
+- **P640.** The delete refusals are at `server/index.ts:8874` and
+  `server/store.ts:1406`. `patchBot` is at `server/store.ts:1449-1451`,
+  still with no check of the mark.
+- **P636, P1178.** The title gate is at `server/index.ts:7379-7390`, with
+  `confined` at `:7386` and the title model at `:7388`.
+- **P323.** The prompt paragraph of a member's helper bot that can reach
+  team bots is at `server/host/personal-reach.ts:106-109`. The
+  coordination text now ends with the department directory
+  (`server/index.ts:8134`). See P1292.
+
+### Corrections to research files that are done (v0.1.193)
+
+- `engine-turn-lifecycle.md` and `turn-limits.md` cite
+  `server/drivers/claude-background.ts`. It has 52 lines now, with
+  `backgroundIsolated` at `:32-40` (commit `3ef5c5b61e`). This goes to
+  the record pull request, not to this plan.

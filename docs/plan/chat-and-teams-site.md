@@ -206,3 +206,64 @@ belong to the catch-up batch.
 
 The most important: P1143, because token counts have two forms in one
 window, and P1144, because a pin can be lost with no message.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read `b73c43d5e..eb9059671`, backend only (`MEMORY.md`,
+2026-12-02). The research file has the facts in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`. The commits
+`54a74441f..b73c43d5e` and `96ff84455..fa1a92378` are not read for this
+feature yet. Each proposal here is for the team inbox, so it waits for
+P351 ("Is team mode in scope?"). With one person, it becomes a recorded
+gap.
+
+- **P1285 (gap: team mode, P351, with P353). An @tag line in the inbox
+  starts no turn of the bot of a shared chat.** Follow the reference of
+  v0.1.193: in a shared bot chat, a person's line that tags only people
+  goes to their inboxes and the chat's bot stays idle. The person's own
+  chat and a private chat still wake the bot. The tag rules are P1281 and
+  P1282 of [`mentions.md`](mentions.md).
+  - Source: `server/routes/bot-messages.ts:345-357`;
+    `server/index.ts:11900`; `server/team-mentions.ts:82-107`; test
+    `server/cloud-team-inbox.e2e.test.ts:243-257`.
+- **P1286 (gap: team mode, P351, with P353). The inbox gets the lines of
+  a department tag, once for each person.** Follow the reference of
+  v0.1.193: a person's `@<department>` puts one line into the inbox of each
+  person of the department's list who can see the conversation. One person
+  gets one line for one line. A confined conversation reaches no inbox.
+  - Better than the reference: the inbox reads the addressees of a line
+    from the one parse of P1281, so a bot's reply and a person's line
+    reach the same people.
+  - **Problem in the reference:** a bot's reply that tags a department
+    reaches nobody, and a first name in it still wins over a department
+    name (`server/host/team-messages.ts:305`). A person's line with the
+    same words reaches the department's people (`:255-258`, `:269-285`).
+    The release problem: "A secret or an access right in the wrong place"
+    for the misread name (P1281). That the bot path tells nobody is a
+    judgment call.
+  - Source: `server/host/team-messages.ts:247-315`; tests
+    `server/host/team-messages-department.test.ts:15-69`.
+
+### New facts for existing proposals (v0.1.193)
+
+- **P351:** v0.1.193 adds more that only a Team Cloud has: the people
+  list of each department, which also gives access to its bots
+  (`server/department-access.ts:1-9`), the inbox lines of a department tag
+  (`server/host/team-messages.ts:269-285`), the lines that wake no bot
+  (`server/team-mentions.ts:26-107`) and the owner of a room thread
+  (`server/routes/channels.ts:287-311`). With one person, each is a part
+  of the recorded gap.
+- **P352:** the text of `message_person` that becomes the person's answer
+  is now at `server/host/team-messages.ts:178-180` (stored with
+  `"person"`) and `:191-192` (the answer path of `message_person`). The
+  file has 494 lines (456 at `96ff84455`). The rule did not change in this
+  range.
+- **The message limit (section 3.6 of the research file):**
+  `MESSAGE_PERSON_HOURLY = 10` is now `server/host/team-messages.ts:42`.
+
+### Corrections to our documents
+
+- The page `apps/docs/content/docs/features/chat-and-teams.mdx` changed in
+  `c08ab31bbb` (another worktree owns it). The mdx lines of the research
+  file are not checked at `eb9059671`.

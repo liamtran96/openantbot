@@ -461,3 +461,65 @@ session gives the P-numbers.
   for" (`server/runtime/types.ts:66`). The proposal does not change.
 - **The backup rule** (the key file stays on its server): the rule for
   `remote-teammates.json` moved to `server/workspace-backup-policy.ts:49-50`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+From the section "Changes up to `eb9059671` (v0.1.193)" of the research
+file. The range `b73c43d5e..eb9059671` changes one line of the remote
+teammate. Each line of the reference here is at `eb9059671`, unless it
+names another commit. P1291 and P1292 are in
+[`helper-bot.md`](helper-bot.md).
+
+### P1293. A failure on this server is not "the other server could not be reached" (later, with P669)
+
+- **Problem in the reference:** the sending side loads its HTTP client
+  (Undici) inside the `try` of `callRemote`
+  (`server/remote-teammates.ts:66`, `:250-262`). Each error in that `try`
+  gives the result `unreachable` (`:263-266`), and the person reads
+  "<name>'s server could not be reached" (research section 3.6). The
+  commit `52e796a492` (v0.1.193) fixes the load of the Agent in the split
+  server bundle ("Fixes #8286"). Before the fix, a fault of this server
+  was given as a fault of the other server. It is not verified that each
+  call failed. The release problem: none. This is a judgment call: a wrong
+  cause sends the admin to check the wrong server.
+- **Ours:** the client is built when the server starts, not on the first
+  call. A failure before the request leaves this server is a typed local
+  error with its own text. Only a connection or a time-out of the request
+  gives `unreachable`. The runtime gets each refusal as a type (`AGENTS.md`,
+  "typed refusals").
+- **Options:**
+  - (a) Two refusals, local and remote (this proposal).
+  - (b) Follow the reference: one `unreachable` for each error before an
+    answer.
+- **Source:** `server/remote-teammates.ts:66`, `:70-71`, `:250-266`;
+  commit `52e796a492`.
+
+### Notes from v0.1.193 for proposals that exist
+
+- **P674 (a request id on each send).** No change. The POST still has no
+  request id, and a send is still not tried again. A load failure of the
+  HTTP client before the fix of `52e796a492` was also an `unreachable`
+  send that failed at once (`server/remote-teammates.ts:263-266`). It is
+  one more case where (a) gives no help: the request did not leave this
+  server.
+- **P670 (a deadline that `progress()` does not renew).** No change. The
+  lines moved: `progress()` is at `server/runtime/runtime.ts:659`, the
+  root stall at `:360-365`, `stallMs` at `server/runtime/types.ts:379`
+  and `:399` (4 hours). `TURN_STALL_MS` stays at
+  `server/runtime-coordinator.ts:42`.
+- **P675 (the remote key in the secret store).** No change. The backup
+  rule for `remote-teammates.json` is at
+  `server/workspace-backup-policy.ts:55` (`:41-42` at `42f86aefd`,
+  `:49-50` at `54a74441f`). A backup also leaves out a mailbox store and
+  its key now (`:44-46`, `:59`, commit `52e796a492`). The reference still
+  keeps the remote key as plain text.
+- **P669 (the remote teammate).** The stop texts are at
+  `server/runtime/runtime.ts:793`, `:805`, and `stopRequester` at
+  `:722-737`. The Team Cloud departments of the range add a department
+  directory to the coordination text of a turn
+  (`server/index.ts:8134`). The coordination text is still left out of
+  the prompt of a Bot API turn (`:8238`). So the department directory is
+  not in the prompt of a turn that a remote caller starts. The tools of
+  such a turn were not read for this update.
+- **P1165 (the title of a confined turn).** No change. The lines are now
+  `server/index.ts:7379-7389`, with `confined` at `:7386`.

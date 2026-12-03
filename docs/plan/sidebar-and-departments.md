@@ -510,3 +510,74 @@ From the research of batch 13 (`95f3c9f16`):
 | "Busy" and races between bots | P703 |
 | No release problem: a judgment call | P706, P1097 (option b), P1098 (option b), P1099 (option b) |
 | A feature added, then removed or reversed (v0.1.190: a recency list returns as a separate block, and the fold of Tools hid two buttons before the same release put them back) | P707 (new facts), P1099, P1100 |
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the server part of the range `b73c43d5e..eb9059671` (the
+tag v0.1.193). The research file has the section "Changes up to
+`eb9059671` (v0.1.193)". The range `54a74441f..b73c43d5e` was not read
+for this file. Each line of the reference here is at `eb9059671`. The
+access rules of departments (people, Leads, coordination, default rooms)
+are P1272 to P1278 in [`team-structure.md`](team-structure.md).
+
+### P1279. One department list for a client, filtered by what the caller sees (P701 part 2)
+
+- Kind: a decision.
+- What: the core has one read of the departments for a client. It gives
+  the name, the position and the people, defaults and links of only the
+  departments that the caller sees. No second route gives the whole list.
+- **Problem in the reference:** `GET /api/sidebar-sections/meta` filters
+  the departments by what the caller sees
+  (`server/routes/sidebar-sections.ts:80-85`, `:102-104`), but
+  `GET /api/sidebar-sections` gives the whole list (`:99-101`). Only the
+  admin scope guards the second route, because it is not in `CLIENT_ALLOW`
+  (`server/request-auth.ts:512-516`, `:564-571`). The release problem: none.
+  It is a judgment call.
+- Why: better than the reference. One read with one filter cannot drift
+  into two answers.
+- Source: `server/routes/sidebar-sections.ts:80-104`;
+  `server/section-context.ts:368-386`.
+
+### P1280. The department rows hold the people, defaults and links, and a rename changes one row (P701 part 2, after P278)
+
+- Kind: a plan, with P278.
+- What: the people, the defaults and the coordination links of a
+  department are rows keyed by the department id. A rename changes only the
+  name field. A default room points to the department id.
+- **Problem in the reference:** the people, defaults and links are keyed
+  by the department name in `section-contexts.json`. A rename moves each of
+  them by hand (`server/section-context.ts:199-245`), and renames the
+  default room only when the room has the old name (`server/store.ts:678`).
+  The bots and rooms are written in `server/store.ts`, a second file. The
+  release problem: "State lost at a restart or a crash" (v0.1.24,
+  v0.1.165).
+- Why: better than the reference. An id removes the hand-made moves.
+- Source: `server/section-context.ts:34-48`, `:199-245`;
+  `server/store.ts:660-699`.
+
+## New facts at `eb9059671` for open proposals
+
+- **P701.** Part 2 now also has the people list, the defaults and the
+  coordination of a department, and three new routes
+  (`server/routes/sidebar-sections.ts:105-141`). The department file has
+  463 lines (`server/section-context.ts`). Its shape is at `:34-48` and the
+  shared order at `:190-197`.
+- **P707.** The reversal of "Departments are folders now, not walls"
+  (v0.1.128) is now in part undone on a Team Cloud: a department's people
+  list is part of the audience that reach compares
+  (`server/department-access.ts:108-116`; `server/peer-roster.ts:134-138`).
+  P707 says to port the end state. See P1272 of `team-structure.md` for
+  that end state.
+- **P708.** The new parts keep the four names. The routes are
+  `/api/sidebar-sections/...` with `?section=`, the types are
+  `DepartmentPerson` and `DepartmentMetaSnapshot`, and the file is
+  `section-contexts.json` (`packages/phone-protocol/src/departments.ts:4-52`;
+  `server/routes/sidebar-sections.ts:105-141`). Option "one name" stays right.
+
+## The problems of `changelog.md` section 5 in this feature (v0.1.193)
+
+| Problem | Proposals |
+|---|---|
+| A feature added, then removed or reversed (v0.1.193: a department's people list changes reach on a Team Cloud) | P707 (new facts), P1272 of `team-structure.md` |
+| State lost at a restart or a crash | P1280 |
+| No release problem: a judgment call | P1279 |

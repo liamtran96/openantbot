@@ -36,6 +36,10 @@ v0.1.190.
 (v0.1.190)" and each statement marked "(changed in v0.1.190)" are at
 commit `54a74441f`, the tag v0.1.190 (2026-12-01).
 
+**Update of 2026-12-03.** The section "Changes up to `eb9059671`
+(v0.1.193)" and each statement marked "(changed in v0.1.193)" are at
+commit `eb9059671`, the tag v0.1.193 (2026-12-03).
+
 ## 1. In short
 
 The special terms, one time each:
@@ -76,7 +80,11 @@ The special terms, one time each:
   (`server/peer-roster.ts:338-367`).
 - **Reach:** the right to give work to a bot. Every bot reaches every other
   bot in the same audience. Departments do not limit reach
-  (`server/peer-roster.ts:119-128`).
+  (`server/peer-roster.ts:119-128`). Since v0.1.193 the audience of a bot
+  counts the people list of its department (`audienceOf`,
+  `server/department-access.ts:107-116`), and an admin can bridge linked
+  departments whose audiences differ (`server/host/personal-reach.ts:55-56`
+  at `eb9059671`) (changed in v0.1.193).
 - **Provenance note:** the bracketed line that opens each text that is not
   the person's own typed line in a one-on-one chat:
   `[From <who> · <what> · <authority>]` (`server/provenance-label.ts:1-80`).
@@ -570,6 +578,175 @@ Checked, with no net change:
   diff of `server/drivers/openai-chat.ts` has no changed line about
   asides.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+One reader read the backend part of the commits of this file in
+`b73c43d5e..eb9059671`. `eb9059671` is the tag v0.1.193 (2026-12-03).
+Paths are in the reference project, and each line in this section is at
+`eb9059671`. Each commit below is first in the tag v0.1.193. This file was
+last updated at `54a74441f` (v0.1.190). The commits from `54a74441f` to
+`b73c43d5e` (batch 18) were not read for this file. Only the line moves
+of item 7 include them.
+
+1. **Inter-department coordination: a bridge across audiences.** An admin
+   can now let the bots of two departments reach each other when their
+   audiences differ. The policy is `{enabled, mode, links?}` in the
+   department file. The bridge reads this file with no Team Cloud check
+   (`server/index.ts:1190`, `:3688`). It is off by default
+   (`packages/phone-protocol/src/departments.ts:54-57`). Only an admin
+   can change it: `PUT /api/sidebar-sections/coordination` is not in the
+   client list (`server/routes/sidebar-sections.ts:133-141`,
+   `server/request-auth.ts:515-516`). The rule
+   `canCoordinateAcrossDepartments` (`departments.ts:181-193`):
+   - the two bots are different, neither is hidden, and neither is a
+     person's own bot.
+   - both have a named department, the departments differ, and they are
+     linked. A policy with no `links` links all departments
+     (`departments.ts:159-170`). A bot with no department ("General") is
+     never bridged.
+   - with `mode: "chiefs"`, one of the two bots must be a Chief of Staff.
+
+   The bridge goes into the reach of `coordinate_bots` through
+   `personalReach` (`server/index.ts:3688`). The bridge makes these
+   checks pass:
+   - `listed`, so the bot is in the roster and a name resolves to it
+     (`server/host/personal-reach.ts:55-56`, `server/index.ts:8122`,
+     `:13459`).
+   - `handOnProblem` and `checkHandOn` (`personal-reach.ts:74`, `:100`).
+   - `carries`, which the room access check calls when the work is sent,
+     starts and reports back (`personal-reach.ts:79-80`,
+     `server/host/room-access.ts:33-35`, `:69`). The callers of
+     `roomHandoffProblem` are the start of a room turn
+     (`server/index.ts:3748`), the check of a send (`:3858`), the result
+     row (`:3911`), the check before dispatch, "Coordination access
+     changed before dispatch" (`:8208`), and the report, "[Teammate result
+     withheld or no longer retained]" (`:9407`).
+   - `assignment_status` lists the work (`server/index.ts:13600`).
+
+   No other check of the audience was found on the way of the result. The
+   result of bot B comes back into the thread of bot A, which the
+   audience of A reads. The one rule about what may cross is a line of the
+   system prompt: "Inter-department coordination is active: share only
+   the request, context, and deliverables needed for the handoff; never
+   expose private transcripts from your department."
+   (`server/section-context.ts:456`). The header of
+   `server/department-access.ts:7-9` still says: "bots reach each other,
+   and share a room, only with the same audience". Commit `a2a929da57`.
+   Problems of section 5: "A secret or an access right in the wrong
+   place". Section 6, "Features that lived for days or weeks": departments
+   were walls in v0.1.125 and folders in v0.1.128. With a people list and
+   links they again decide who reaches whom.
+2. **Rooms across departments.** `roomAudienceConflict` lets two members
+   with different audiences share a room when the policy bridges them
+   (`server/index.ts:1183-1196`). It checks only the members that a
+   change adds. `createChannel` marks the room `crossDepartment: true`
+   when any two members differ in audience (`server/index.ts:3550`). For
+   such a room, `VisibleSet.group` needs only one visible member, not each
+   member (`server/bot-visibility.ts:288`). The floor check stays
+   (`:291`). On each change of a room, `settleRoomFloor` sets the floor to
+   the people in every member audience (`server/host/visibility-host.ts:145-151`,
+   `server/index.ts:4498`, `server/bot-visibility.ts:141-157`). So a person
+   who is not an admin sees a mixed room only when they are in every
+   member audience. No code clears `crossDepartment`: the store sets it
+   only at create and patch (`server/store.ts:807`,
+   `server/default-groups.ts:149`, `:168`, `:223`). The route dependency
+   `coordinationChanged` (`server/routes/sidebar-sections.ts:77`) has no
+   value in `server/index.ts`. So a mixed room stays after an admin turns
+   the policy off. Commits `a2a929da57`, `81bd2fee98`.
+3. **The people list of a department is part of the audience of its
+   bots, on a Team Cloud.** `audienceOf(bot)` is the sharing of the bot
+   and, for a bot not open to everyone, the people of its department who
+   are members of the organization (`server/department-access.ts:107-116`).
+   The source of the people list is set only on a Team Cloud with a list
+   of team owners (`server/index.ts:954`). Elsewhere the source is null and
+   `audienceOf` is the sharing only (`server/department-access.ts:28-30`). A hidden bot and
+   a person's own bot are not covered (`:62`). The list is read at each
+   check, from a copy that is read again when the file changes
+   (`server/section-context.ts:278-292`). Each reach check now compares
+   `audienceOf`: `canReach` through `peerAllowed`
+   (`server/peer-roster.ts:134-144`), `reachRefusal` (`:152`),
+   `reachesInAudience` (`:202`), `resolveTeammate` (`:247`),
+   `setupChangeCovered` (`:93-97`), and the names that `otherBotsGiven` may
+   show (`server/routes/internal-mcp.ts:105`). Thus a change of the list
+   can change reach at once. Two bots shared with the same people stop
+   reaching each other when one of them is in a department whose list
+   adds a person. Commit `81bd2fee98`.
+4. **Default groups.** Three kinds of room are new
+   (`server/default-groups.ts`):
+   - the group of a department, with its compatible bots and a Chief as
+     lead (`:59-107`).
+   - the team group "Everyone". With more than 8 bots it takes the Chiefs
+     of each department, or its first two bots (`:110-180`).
+   - a group across two or more departments, made on request
+     (`:194-235`).
+
+   `POST /api/groups/default` and `POST /api/groups/cross-department`
+   (`server/routes/groups.ts:62-116`) are in the client list
+   (`server/request-auth.ts:440`). A member may name only departments
+   and bots that they see (`server/routes/groups.ts:69-73`, `:96-105`).
+   The people of a department see its group even when the older floor of
+   the room is narrower (`server/bot-visibility.ts:291`). With no
+   `botIds`, the group across departments takes each eligible bot of those
+   departments, also bots that the caller cannot see
+   (`server/default-groups.ts:202-204`). The route makes the team default
+   group before its check for 403 (`server/routes/groups.ts:82-86`). Commits
+   `a2a929da57`, `81bd2fee98`.
+5. **A room line that tags only people starts no round.** On a Team
+   Cloud, a person's room line that tags teammates, or a department that
+   has people, and tags no bot and not `@everyone` is stored and returned
+   with no responder (`server/index.ts:10672-10673`,
+   `server/team-mentions.ts:26-52`). A queued batch is people-only only
+   when each line is (`server/team-mentions.ts:55-79`). A tag of a bot by
+   name or by picked id wakes the bot (`:11-23`). The same rule holds in a
+   shared one-to-one chat of a team bot. There the line gets
+   `peopleOnly: true` (`server/routes/bot-messages.ts:345-357`), and the
+   settle of a tracked request skips such a line (`server/index.ts:4549`).
+   A person's own private chat still wakes its bot (`server/index.ts:11900`).
+   Commits `6a6b2e588c`, `1ac2220a4c`, `6f31ee137f`. `1ac2220a4c` and
+   `6f31ee137f` correct faults that `6a6b2e588c` added in the same range,
+   so no tag had them. `1ac2220a4c` also makes `PATCH` of a room thread
+   return 404 for a thread that the caller cannot see
+   (`server/routes/channels.ts:281`). Before, the route checked only that
+   the thread exists. The full record is for [`mentions.md`](mentions.md)
+   and [`threads.md`](threads.md).
+6. **The department directory in the system prompt.**
+   `departmentDirectoryPrompt` (`server/section-context.ts:404-463`) adds
+   to each turn the people of the bot's department, and each other
+   department with a bot that the bot can reach or a link. It names the
+   people (name, Lead, role) and the bots of each department, and tells
+   the bot to use `coordinate_bots`. It is added outside the check of the
+   agents tools (`server/index.ts:8134`), so a turn with no
+   `coordinate_bots` can get it. It reads the department file again on
+   each turn (`server/section-context.ts:409`, `:368-386`). Commit
+   `a2a929da57`.
+7. **Lines that moved.** `server/index.ts`, from `54a74441f` to
+   `eb9059671`. The moves include the commits of batch 18. A line L at
+   `54a74441f` is at:
+   - L for L up to 369, and L + 1 from 370 to 1401.
+   - L − 3 from 1408 to 6444, and L − 4 from 6452 to 8425.
+   - L − 4 from 8474 to 8644 (the lines 8428 to 8472 changed), and L − 3
+     from 8647 to 8680.
+   - L − 6 from 8686 to 9316, and L − 7 from 9342 to 10677.
+   - L − 5 from 10680 to the end.
+
+   Checked by content, for example: `:4151-4153` → `:4148-4150`,
+   `:4422-4433` → `:4419-4430`, `:4170` → `:4167`, `:7485-7486` →
+   `:7481-7482`, `:9753` → `:9746`, `:11353` → `:11348`, `:13480-13622` →
+   `:13475-13617`, `:10752` → `:10747`, `:8806` → `:8800`.
+   `server/store.ts`: L − 5 after line 992, so `:1620-1626` →
+   `:1615-1621` and `:1591-1598` → `:1586-1593`. `server/peer-roster.ts`
+   and `server/host/room-access.ts` did not move.
+
+No change for this file: `d374e7956f` (the inbox names that compete with
+tags of people, `server/team-messages.ts:257-258`, for `mentions.md`),
+`de085d4a4c` (the owner name of a room thread,
+`server/team-mentions.ts:110-124`, for `threads.md`), the files of the board, `server/host/person-waits.ts`
+(`3e1006ec6d`, `d0bc0b7d8f`, `19fe17442e`) and `server/delta-context.ts`
+(`52e796a492`, `fae1b3d895`). The thread owner of a room thread
+(`server/routes/channels.ts:296-312`, `server/team-mentions.ts:110-124`) and
+the defaults of a department for new bots (`server/department-defaults.ts:7-23`)
+are for other files.
+
 ## 2. Files read completely
 
 Nine groups. The full lists with line counts are in the reports in
@@ -726,7 +903,12 @@ is the bearer, not a field of the body. The answer is the JSON of
 
 1. **Create.** `POST /api/groups {memberIds, name?, section?}`
    (`server/routes/groups.ts:23-94`). The members must be visible to the
-   caller.
+   caller. The members must have the same audience, except two bots that
+   the inter-department policy bridges. Such a room gets
+   `crossDepartment: true` (`server/index.ts:1183-1196`, `:3550` at
+   `eb9059671`). Since v0.1.193 there are also default groups and groups
+   across departments (`server/routes/groups.ts:62-116` at `eb9059671`)
+   (changed in v0.1.193).
 2. **Setup.** A new room without messages shows a setup card: folder, who
    answers, instructions. `PATCH /api/groups/:id/setup` with
    `{action: "complete", cwd, defaultResponder, bulletin}` or
@@ -771,7 +953,10 @@ is the bearer, not a field of the body. The answer is the JSON of
    queueId, threadId}`. Else `startGroupTurn` runs: 202 `{ok, threadId,
    message}`.
 6. **Setup.** A room whose setup is not done refuses with 409 (section 3.2).
-7. **Pick the responders** (`server/index.ts:10684-10704`), in this order:
+7. **Pick the responders** (`server/index.ts:10684-10704`), in this order.
+   Since v0.1.193, on a Team Cloud, a line that tags only people and no
+   bot is stored and starts no round (`server/index.ts:10672-10673` at
+   `eb9059671`) (changed in v0.1.193):
    1. the bots that made the pages the person pointed at.
    2. `@everyone`.
    3. explicit @mentions. A picked id breaks a tie between two bots with the
@@ -1421,7 +1606,12 @@ the choice between `notAsked` and "the requester decides".
 ### 3.18 The roster and the state of a teammate
 
 1. **Who is on it.** `reachablePeers` keeps each bot that is not this bot,
-   not hidden, and in the same audience. Own department first, then the
+   not hidden, and in the same audience. Since v0.1.193 "the same audience"
+   compares `audienceOf`, which adds the people of the bot's department,
+   and the roster also has each bot that the inter-department bridge
+   reaches (`server/peer-roster.ts:134-144`,
+   `server/host/personal-reach.ts:69-70` at `eb9059671`) (changed in
+   v0.1.193). Own department first, then the
    others by department name (`server/peer-roster.ts:119-154`). A person's
    own helper bot is never named to another bot (`:188-193`).
 2. **The lines.** `- Name — Role (Dept) [Chief of Staff] [id: x]`. The role
@@ -1466,7 +1656,10 @@ the choice between `notAsked` and "the requester decides".
       \"X\", so nothing was sent: … Send it again with the id of the one you
       mean.".
    4. a name in another audience: "X is shared with different people from
-      Y, so nothing was sent.".
+      Y, so nothing was sent.". Since v0.1.193 the audiences are
+      `audienceOf` (`server/peer-roster.ts:152`, `:247` at `eb9059671`), and
+      a bot that the bridge reaches resolves as a reachable bot
+      (`server/index.ts:13459` at `eb9059671`) (changed in v0.1.193).
    5. else "No bot with id or name \"X\" — call list_bots and copy the exact
       id from the result. You can reach: …".
 
@@ -1507,6 +1700,9 @@ the choice between `notAsked` and "the requester decides".
   chiefOfStaff, restricted: true }`, and each change of setup to that bot
   waits on the card (`server/routes/internal-chief-team.ts:51-53`,
   `server/peer-roster.ts:91-97` at `fa1a92378`) (changed after v0.1.187).
+  Since v0.1.193 the check compares `audienceOf`, with the people of each
+  department (`server/peer-roster.ts:93-97` at `eb9059671`) (changed in
+  v0.1.193).
   Reach does not change: the
   Chief still cannot give work to that bot (`canReach`, `:134-136`)
   (changed in v0.1.187).
@@ -2175,7 +2371,7 @@ or a known problem of the reference.
 | The same work delivered two times, or lost | Mostly fixed: dedup of identical calls, one report for each child, the result row check, one rerun. Still open: a peer steer has no key, an openai-chat aside is lost on failure, a round is dropped while a speaker stops, a crash after a steer leaves no row, queued room lines are at most once. **Repaired in v0.1.186:** "A Chief that retries its own failed request is woken with the result." Before, the retry was a turn in the teammate's thread, and the result never came back to the Chief. Now it is a new request from the Chief's turn | `server/runtime-coordinator.ts:280-283`, `server/index.ts:3907`, `:10758-10769`, `server/drivers/openai-chat.ts:903`; at `e1cc6a290`: `server/host/chief-notices.ts:147-161` |
 | "Busy" and races between bots | Fixed for crossed hand-offs (two bots) and the member lock. Open: four busy sources, no check of a three-bot cycle beyond the ancestor rule, the 1641 rule changed two times. Since `c47a9d772` (after the tag v0.1.186) the ancestor rule refuses only a reply of `resume`. Since v0.1.187 the crossed check refuses only when the waiting request is held in the conversation that asks now, or when the new request goes to the thread that the waiting request came from. A bot can ask back a bot that waits on it from another of its conversations (`server/runtime-coordinator.ts:779-791` at `238f2c67e`, changed in v0.1.187). **Repaired in v0.1.186:** "Retrying a busy teammate's thread now waits in that thread's queue instead of failing." Before, the route answered 409 and the Chief reported the hand-off as failed. Now an idle thread whose bot is busy elsewhere waits in the steer queue. **Changed in v0.1.190:** one bot runs room turns in several room threads at once, up to its thread limit, with an activity for each room thread. A busy chat of the bot still holds every room turn, a chat turn is still refused while a room turn runs, and the team board still reads the bot-level `busy` (`server/index.ts:4151-4153`, `:7485-7486`, `:11353` at `54a74441f`) | `server/runtime-coordinator.ts:137-143`, `server/room-member-lock.ts`, `server/index.ts:3713-3721`; at `e1cc6a290`: `server/host/chief-notices.ts:167-173` |
 | A turn or a wait that does not end | The room timeout went through three fixes (v0.1.135, v0.1.136, v0.1.178). A wait on the person still holds the room clock. `away` work has no clock. A busy member is waited for 30 minutes. After v0.1.187 (`b239a0fc6`, `a5e917ba1`): a speaker entry that a turn left behind held the room busy for ever, and each queued room message waited. A sweep can now remove it after 10 s and wakes both queues. An entry that a live-turn record or the bot-level slot still holds stays (changed after v0.1.187) | `server/room-turn-timeout.ts:149-165`, `server/coordinator.ts:170`; at `fa1a92378`: `server/host/room-speaker.ts:10`, `:30-31`, `server/index.ts:7020`, `:15009` |
-| A secret or an access right in the wrong place | The Chief's level stays on the thread. The status row can carry result words. The UI trusts a text note. The engine cap is by name | `server/host/delegated-level.ts:64`, `server/host/handoff-status.ts:50-53`, `src/lib/peer-message.ts:26-39` |
+| A secret or an access right in the wrong place | The Chief's level stays on the thread. The status row can carry result words. The UI trusts a text note. The engine cap is by name. **New in v0.1.193:** the inter-department bridge lets work and its result cross two audiences, and only a prompt line limits what crosses. A mixed room keeps its mark after the policy is off (section "Changes up to `eb9059671`") | `server/host/delegated-level.ts:64`, `server/host/handoff-status.ts:50-53`, `src/lib/peer-message.ts:26-39` |
 | State lost at a restart or a crash | The stop memory, refused routine hand-offs, room levels, the post budget and the question chips are in memory | section 4.5 |
 | Tests that fail by chance | Comments admit races. Some tests sleep 2 to 11 s to prove nothing happens | `server/long-running-chief.e2e.test.ts:275` |
 | The approval model changed | The Chief's level first reached one hop, now each hop | [`approval-levels.md`](approval-levels.md) 8 |
@@ -2187,6 +2383,20 @@ the typed stop of a bot's own chat, and no caller in a room was found
 (section "Changes up to `e1cc6a290`"). No theme of section 5 names it.
 
 ## 9. Not verified
+
+- The update of 2026-12-03 (`eb9059671`):
+  - That no other check of the audience stops the result of a bridged
+    hand-off. The paths read: `server/host/personal-reach.ts`,
+    `server/host/room-access.ts`, and the route `coordinateHere` in
+    ranges of `server/index.ts`. No test was run.
+  - Whether a room round in a mixed room checks reach after the policy
+    is off. `roomTalks` checks only membership
+    (`server/host/room-access.ts:92-98`), and no other check was found.
+  - Whether the bypass of the floor for a department group
+    (`server/bot-visibility.ts:291`) shows to new people of the list the
+    old words of a bot that left the department.
+  - The commits of batch 18 (`54a74441f..b73c43d5e`) were not read for
+    this file.
 
 - The update of 2026-11-30 (`fa1a92378`):
   - which path ends a room turn and leaves its speaker entry. The commit
