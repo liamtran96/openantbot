@@ -27,7 +27,13 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - `eb9059671` (2026-12-03, the tag v0.1.193): the section "Changes up to
+    `eb9059671` (v0.1.193)" and each statement marked "(changed in
+    v0.1.193)". The readers read only the commits of batch 19 for this file,
+    from `b73c43d5e` (v0.1.192) to `eb9059671`. The commits from `54a74441f`
+    to `b73c43d5e` (v0.1.191 and v0.1.192) are **not read** for this file.
+    A separate catch-up must read them.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement marked "(changed in
     v0.1.190)". The readers read the commits from `fa1a92378` to
@@ -149,6 +155,251 @@ Five facts that change our design:
    crash can lose it (`server/registry-save.ts:48-64`).
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers the commits of batch 19 for this file, from
+`b73c43d5e` (the tag v0.1.192) to `eb9059671` (the tag v0.1.193). The
+reference project published the release on 2026-12-03
+(`gh release view v0.1.193`). Each line number in this section is at
+`eb9059671`. Each commit below is in the tag v0.1.193 and not in an
+earlier tag.
+
+**What is not read.** This file stops at `54a74441f` (v0.1.190). Nobody
+read the commits from `54a74441f` to `b73c43d5e` for this file. Before
+this update, the readers read `server/host/person-waits.ts` (156 lines)
+and `server/host/lending-lifts.ts` (203 lines) completely at `96ff84455`
+(section 2.1). They knew `server/automation-reports.ts` only by the lines
+that section 3.5 cites, and they never read `server/today.ts` (only
+`server/routes/today.ts`). So a part of the code that this section calls
+"before" can hold older changes that no section records. This section
+gives only what the range added.
+
+Terms, each explained one time:
+
+- **Needs you**: what waits on the person. The server shows it in three
+  places:
+  - the activity `waiting-on-you` of a thread and of its bot.
+  - the tab `needs-you` of the place inbox.
+  - the "Needs you" items of Today and of the brief.
+- **A routine question**: a report line of a routine run that ends on
+  "NEEDS INPUT:". The report maker writes it as a text line with
+  `automation.needsYou`, not as a card (`server/automation-reports.ts:276`).
+- **A check-back**: a wake that a bot sets for itself for a later time
+  (`server/host/check-backs.ts`).
+- **A lending lift**: the card "Allow / Not now" on a personal Cloud home.
+  It lets one line of the owner use the computer that the owner lent to the
+  Cloud (`server/host/lending-lifts.ts:1-3`).
+
+The changes:
+
+1. **A routine question waits on the person** (`19fe17442e`,
+   `3e1006ec6d`). The release note says: "a routine that ends on a question
+   waits under Needs you until you answer".
+   1. When a routine question is added, `person-waits` adds the thread to
+      its set and reads the thread again (`server/host/person-waits.ts:128-132`).
+   2. `restingRoutineAsk` walks back from the newest line. It stops at a
+      line that the person wrote, or at a line older than the window
+      (`:42`). It returns the newest routine question whose routine did
+      not report again with no question after it (`:38-49`). The window is
+      `NEEDS_YOU_WINDOW_MS`, 7 days (`shared/today.ts:66`).
+   3. `restsOn` gives the newer of the open card and the routine question
+      (`:62-70`).
+   4. The thread and its bot get the activity `waiting-on-you` (`:82`).
+      The place inbox lists the question in its tab `needs-you`
+      (`server/host/place-inbox.ts:175-190`, through `waiting`,
+      `server/index.ts:2762`).
+   5. A plain report of the same routine, or a line that the person wrote,
+      makes `person-waits` read the thread again, and the wait ends
+      (`person-waits.ts:134`).
+   6. At start, `threadsWithCardsSince` also gives the threads with a
+      routine question of the last 7 days, through a new partial index
+      `messages_routine_asks` (`server/message-db.ts:28`, `:77`,
+      `:558-563`). So the wait comes back after a restart.
+   - **No second notification.** `person-waits` sends nothing for a
+     routine question: the branch returns before `announce` (`:128-132`,
+     compare `:140`). The report maker already sent the `question`
+     notification "{routine}: {question}" (`server/automation-reports.ts:284`).
+   - **The turn end.** `atTurnEnd` now also sees a routine question
+     (`person-waits.ts:179-187`). So a turn that ends in a thread where a
+     routine question waits sends no `done` (`server/index.ts:6740`).
+   - **From a read of the code, with no test.** `spokenSince` counts each
+     user line that is not a peer ask and not relayed (`person-waits.ts:184`).
+     `personWrote` also leaves out a line with `via: "api"` and an
+     `automated` line (`shared/person-wait.ts:64-65`). Such a line does not
+     end the wait, but it counts as "spoken since". Example: a Bot API
+     message (`server/bot-api-host.ts:183`) in the main chat after a
+     routine question. Its turn ends with a `question` notification "{bot}
+     has a question" whose body is the bot's reply (`person-waits.ts:185`),
+     not with `done`. `server/host/person-waits.test.ts` has no case for
+     this.
+   - **A fault added and fixed in the range.** `19fe17442e` (2026-12-02,
+     02:36 UTC) kept an old question of a routine after a later plain run of
+     the same routine. `3e1006ec6d` (12:02 UTC on the same day) added the
+     settle rule of step 2. No tag has the fault.
+   - Section 5: `3e1006ec6d` fixes a case of "A turn or a wait that does
+     not end", which `19fe17442e` added on the same day.
+2. **A card older than the window no longer marks its bot "waiting on
+   you"** (`d0bc0b7d8f`). The release note says: "a question card left for
+   over a week no longer keeps its bot marked as waiting on you".
+   - The window check in `restsOn` was there before the range. But the map
+     `resting` is in memory (`person-waits.ts:54`), and each `bot` change
+     applied the old wait again. The commit message says that the bot read
+     "waiting on the user" after each turn until a restart.
+   - Now each `bot` change reads a wait past the window again, and that
+     clears it (`pastWindow`, `:59`, `:150-154`). `waiting()` leaves out a
+     wait past the window (`:171`).
+   - This changes the activity of the thread and of the bot. It changes no
+     notification.
+   - Section 5: it fixes a case of "A turn or a wait that does not end"
+     (v0.1.153: work waiting on you "closes after three, instead of waiting
+     forever"). The cause is a state in memory that nothing computed again.
+3. **A run that posted into a room or another thread sends no second
+   report** (`fc2b726eba`, `3d311f3d8b`, `3f0562e09e`). The release note
+   says: "a run that posts into a room or another thread no longer repeats
+   it in the bot's chat."
+   1. A run of a routine posts with `post_to_thread` or `post_to_room`. The
+      server marks the run "posted" (`server/automation-reports.ts:360-362`,
+      `server/index.ts:13655`, `:13806`).
+   2. The server takes the run when the post starts, before the `await` of
+      the post (`index.ts:13655`, `:13708`).
+   3. A turn that a person drives in the thread of the run marks nothing
+      (`personDriven(...)`, `index.ts:13655`, `:13708`).
+   4. The room can refuse the post: the limit of posts in a turn, the
+      length, the same room, or the budget. Then the server marks the run
+      "kept"
+      (`index.ts:13723`, `:13726`, `:13734`, `:13756`, `:13761`). "kept"
+      wins over "posted" (`automation-reports.ts:361`, `:365`).
+   5. At the run end, `read` makes the reply quiet when the run is "posted"
+      and the reply has no question, no file and no widget (`:176-180`). A
+      quiet reply writes no line and sends no `done` (`:265-267`, `:384`).
+   6. The mark goes when the run ends in another state, fails or delivers
+      to the brief, and after its line is written (`:305`, `:369`, `:372`,
+      `:386`, `:391`).
+   - The marks are a `Map` in memory (`:134`). From a read of the code, with
+     no test: a restart between the room post and the end of the run loses
+     the mark. If the run continues after the restart and its new turn
+     ends with no second room post, the closing reply can post its line
+     and its `done`, as before `fc2b726eba`. The run record and its `report.state` are saved
+     (`server/routines.ts:560-562`), and `flush` queues each `pending`
+     report again after a restart (`automation-reports.ts:293-300`), but
+     the mark is not in the record.
+   - **Faults added and fixed in the range**, all on 2026-12-01.
+     `fc2b726eba` (05:05 UTC) had three faults:
+     - It read the run after the `await` of the post.
+     - It also marked a turn of the person in the thread of the run.
+     - It made the reply quiet also when the room refused the post.
+
+     `3d311f3d8b` (05:28 UTC) takes the run before the `await`.
+     `3f0562e09e` (05:59 UTC) adds the check of the person and the mark
+     "kept". No tag has the faults.
+   - Section 5: `fc2b726eba` fixes "The same work done or delivered two
+     times": the room post, then a second copy with a `done`. `3d311f3d8b`
+     fixes a race of "Busy" and races between bots: a value read after an
+     `await`. `3f0562e09e` fixes a lost report: a refused post lost the
+     reply.
+4. **A widget of a run reaches the chat of the report** (`52e796a492`, read
+   only for `server/automation-reports.ts`. Another worktree owns the
+   commit). The release note says: "A widget a run shows appears in the
+   chat it reports to, and works there."
+   - The report copies each widget that the run showed after its start
+     (`:169-172`, `:271-280`). A run with only a widget posts only the copy
+     (`:272-273`).
+   - A widget counts as shown. So a run that posted elsewhere and showed a
+     widget is not quiet (`:177-179`).
+   - The body of the `done` is "{routine}: {reply}", or "{routine}: {widget
+     text}" when the reply is empty (`:284`). The widget text is the
+     fallback text, with secrets redacted, and never empty
+     (`server/chat-widgets.ts:110-112`).
+5. **A report to an archived or closed chat** (`c08ab31bbb`, read only for
+   `server/automation-reports.ts`. Another worktree owns the commit).
+   - `destination` now gives `null` when the results thread is archived or
+     closed (`:142`).
+   - At the run end, with no destination, the older branch runs: one `done`
+     on the run's own thread `run.threadId` (`:381-385`).
+   - From a read of the code, with no test: a report waits while its chat
+     is busy (`:248`). The person archives or closes the chat before the
+     flush. Then the report writes no line and sends no notification
+     (`:243-246`). Before
+     `c08ab31bbb`, the line and its `done` went into that chat. Section 5:
+     "The same work done or delivered two times, or lost": a lost report.
+6. **A check-back can ask the owner for the lent Mac with one card**
+   (`19699b33f6`, `93ed15d797`, `25bc1410b6`). The release note says:
+   "**Cloud:** a check-back can ask to use your lent Mac with one card
+   instead of being refused." This is only for a personal Cloud home.
+   - A check-back keeps `ownerLine`: the owner's line whose turn set it,
+     only when that turn could use the lent computer
+     (`server/host/check-backs.ts:38`, `:198`,
+     `server/routes/check-backs.ts:49`, `:86`,
+     `server/host/cloud-lending-turns.ts:195-198`).
+   - Its wake has no line of the owner. When the server refuses it only for
+     that reason ("unproven"), `liftable` gives a card with the request id
+     `check-back:<id>` (`cloud-lending-turns.ts:112-117`). `raise` posts the
+     card (`:148`) and sends one `approval` notification with the card
+     title as its body (`server/host/lending-lifts.ts:135-164`, `:162`).
+   - An open card is used again, with no second notification
+     (`lending-lifts.ts:141-148`). "Not now" holds for that check-back
+     (`cloud-lending-turns.ts:115`, `lending-lifts.ts:150`).
+   - The Allow is for that one wake only. A user line after the card, on
+     any branch, ends it. Another check-back that started after the card
+     also ends it (`lending-lifts.ts:111-115`, `:189-192`). A wake with no
+     owner line never takes the check-back of an earlier request
+     (`server/cloud-lending.ts:20-23`, `server/index.ts:7613`, `:8800`).
+   - Section 5: `93ed15d797` and `25bc1410b6` fix "A secret or an access
+     right in the wrong place": one Allow reached other work. The new card
+     adds one more source of the maker "Lending lift" (section 3.5).
+7. **The "Needs you" items of Today and of the brief** (`6087245787`,
+   `b80ca948f1`, `398538b44c`). `needsYouNow` builds the items
+   (`server/today.ts:255-258`). The brief reads them as its rows of needs
+   (`server/host/brief.ts:265-266`, `:316`, `server/index.ts:5549`). The
+   routes `/api/needs-you` and `/api/today` send them too
+   (`server/routes/today.ts:31-41`).
+   - `6087245787`: a webhook can refuse an event with 429 because its
+     automation has too many unfinished runs. Then the item of the question
+     that the run waits on says "{name} refuses new events until you
+     answer: {question}" (`server/today.ts:348-357`,
+     `server/chat-notices.ts:61`). The server now gives `webhooks` to both
+     callers (`server/index.ts:5549`, `:12001`). The release note says:
+     "Today says when a webhook automation is refusing new events until you
+     answer its question". Nobody checked if the new text reaches the
+     summary of the brief notification.
+   - `b80ca948f1`: that check reads only the runs of the last 7 days
+     (`server/today.ts:349`). The person sees no change.
+   - `398538b44c`: an item "{app} needs reconnect" goes away when a later
+     call of that app worked. The search word is now the first 4 letters of
+     the app, not 5 (`:74`, `:326`). Before, an app with a name of two
+     words, for example `ZOHO_MAIL`, never matched. The commit message says
+     that the item stayed in Today and the brief "forever". The item comes
+     from `attentionRows(now - NEEDS_YOU_WINDOW_MS)` (`:261`), so it
+     possibly ended 7 days after the last failed call (not verified). While
+     the item stays, `needsPerson` is true, and each morning run of the
+     brief sends a `brief` notification (`brief.ts:361-362`, `:382`). That
+     rule needs no new row. So the person got a notification each morning
+     for an app that worked again.
+   - Section 5: `398538b44c` fixes a case of "A turn or a wait that does
+     not end".
+8. **Where the cited code is at `eb9059671`.** The range changed these
+   lines only as points 1 to 7 say. Nobody checked the catch-up range
+   `54a74441f` to `b73c43d5e` for them.
+   - the central `notify()`: `server/index.ts:4906-4911`
+     (`QUIET_TURN_NEWS` `:4906`, the function `:4908-4911`).
+   - the turn end: the unread mark `server/index.ts:6738`, the `done` gate
+     `:6739-6741`.
+   - the report maker of automations: the line and its notification
+     `server/automation-reports.ts:273-284`, the run end `:368-388`. Its
+     wiring with `routine: isScheduledRun(run)`: `server/index.ts:5545-5546`.
+   - the lending lift: `server/host/lending-lifts.ts:135-164`.
+   - `person-waits`: `announce` `server/host/person-waits.ts:96-106`, the
+     `setImmediate` of a card `:140`, `atTurnEnd` `:179-187`.
+
+The commits that change a file of this feature but change no
+notification: `b80ca948f1` (less work in a check), `25bc1410b6` and
+`93ed15d797` (when an Allow stops). The person sees them only on the card
+and the lent computer.
+
+The release note also says: "@person notifies a teammate without waking a
+bot, @department notifies everyone in it who can see the thread". Another
+worktree owns those commits. This file did not read them (section 9).
 
 ## Changes up to `54a74441f` (v0.1.190)
 
@@ -607,6 +858,37 @@ Line counts are at `54a74441f`. "Diff" means the net diff of
 | `src/locales/en.json` | the key `chat.notice.waitFollowUpLost` (`:10729`) |
 | The release note of v0.1.190 | all |
 
+### 2.6 Read for the update to v0.1.193
+
+One reader read the whole backend diff of each owned commit, and the
+diff of `server/automation-reports.ts` only in `52e796a492` and
+`c08ab31bbb`. Line counts are at `eb9059671`.
+
+| File (lines) | Read |
+|---|---|
+| `server/host/person-waits.ts` (191) | completely |
+| `server/automation-reports.ts` (415) | completely |
+| `server/host/lending-lifts.ts` (221) | completely |
+| `server/today.ts` (360) | partial: 41-80, 255-360, and the diffs |
+| `server/host/cloud-lending-turns.ts` (248) | partial: 74-120, 140-175, 195-198, and the diff |
+| `server/message-db.ts` (992) | partial: 24-30, 77, 545-565, and the diff |
+| `server/index.ts` (15152) | partial: 2762, 4905-4912, 5545-5549, 6725-6745, 7533, 7545-7560, 7613, 8524-8527, 8800, 12001, 13655, 13707-13761, 13806, and the diffs |
+| `server/host/brief.ts` (647) | partial: 260-275, 316-323, 346-386 |
+| `server/routes/today.ts` (42) | partial: 14-41 |
+| `server/host/place-inbox.ts` | partial: 85-88, 165-190 |
+| `shared/person-wait.ts` | partial: 49-66 |
+| `shared/today.ts` | one line: 66 |
+| `server/routines.ts` | partial: 548-564 |
+| `server/chat-widgets.ts` | partial: 89-112, 154 (a grep for `text`) |
+| `server/bot-api-host.ts` | one line: 183 (a grep) |
+| `server/cloud-lending.ts`, `server/host/check-backs.ts`, `server/routes/check-backs.ts`, `packages/phone-protocol/src/wire.ts` | the diffs, and a grep for `ownerLine`, `requestCheckBack` and `lendingLift` |
+| `server/chat-notices.ts` | the diff, line 61 |
+| The release note of v0.1.193 | all |
+
+The tests of the commits were read only to confirm a behaviour
+(`server/host/person-waits.test.ts`, `server/message-db.test.ts`). Nobody
+ran them.
+
 ## 3. How it works
 
 ### 3.1 The parts and who owns what
@@ -784,15 +1066,15 @@ goes through `buildNotification`, so notifications off silences it.
 | Failed start | a person's own turn cannot start | `turn-failed` | Only a person's turn. A usage limit or a sign-out is said once for each stretch, kept in `limit-notices.json`. The text is redacted | yes | `server/index.ts:7932-7937`, `:8486-8493`, `:8642` |
 | Routine failed | a run fails | `routine-failed` | Not when `alert === null` or `deliver === "brief"`. Goes to the source bot and thread | yes | `server/index.ts:8739-8747` |
 | Routine deferred | the target is busy | `routine-deferred`, "{routine}: target busy for N minutes" | | yes | `server/index.ts:8748-8754` |
-| Automation report | a run reports | `question` or `done` | Not for a recovered line | yes | `server/automation-reports.ts:260`, `:338` |
+| Automation report | a run reports | `question` or `done` | Not for a recovered line. A run that posted into a room or another thread, with no question, file or widget, sends nothing (changed in v0.1.193). A widget-only run uses the widget text as the body (changed in v0.1.193) | yes | `server/automation-reports.ts:260`, `:338` (`:284`, `:385`, the quiet rule `:176-180` at `eb9059671`) |
 | Incident | a run fails and no Chief takes it | `incident` | Section 3.6. Muting, the hourly budget and the retry record are in memory | yes | `server/host/chief-notices.ts:142-158`, `:175-227`, `:234-279` |
 | Wait | a wait fires | `wait`, "{who}'s wait is over" | Posted once for each wait id and status. Only `fired` notifies. An expired wait marks the thread unread with no notification. A busy thread holds the post. A follow-up that never started posts a second notice, `stopped`, with an unread mark and no notification (changed in v0.1.190, `server/waits.ts:503-507`, `server/wait-host.ts:146`, `:148` at `54a74441f`) | yes | `server/wait-host.ts:119-131` (`:138-150` at `54a74441f`) |
 | Outbound hold | a bot wants to send outside | `approval` | The card times out after 9 minutes | yes | `server/outbound-hold.ts:13`, `:82` |
 | Computer ask | a bot needs the person's computer | `approval` | An open ask is used again. No new card for 10 minutes after "Not now". At most 50 open | yes | `server/computer-asks.ts:152-167`, `:252-254` |
 | Your-computer consent | a bot wants the person's own screen | `approval` | At most one ask for each claim | yes | `server/your-computer-consent.ts:108-110`, `:158-163` |
-| Lending lift | a lock on a lent computer | `approval` | An open card is used again. No avatar and no room are passed | yes | `server/host/lending-lifts.ts:129-150` |
+| Lending lift | a lock on a lent computer | `approval` | An open card is used again. No avatar and no room are passed. Since v0.1.193 the wake of a check-back can also raise it. "Not now" stops a second card for that check-back. An Allow that a later line ended does not (changed in v0.1.193, `server/host/cloud-lending-turns.ts:112-117`, `:148` at `eb9059671`) | yes | `server/host/lending-lifts.ts:129-150` (`:135-164`, notify `:162` at `eb9059671`) |
 | Outside write | outside work wants to write memory | `approval` | At most 5 open cards for each thread. Section 3.2: skips the off switch | **no** | `server/host/outside-writes.ts:16`, `:42-52` |
-| Card on the person | a password, sign-in or connect card | `secret` or `sign-in` | One tick later (`setImmediate`), so a card that settles at once sends nothing. Skips `question` and `approval`, because their makers notify. A turn that ends on a card notifies again when the person spoke after it | yes | `server/host/person-waits.ts:27`, `:70-98`, `:109`, `:144-151` |
+| Card on the person | a password, sign-in or connect card | `secret` or `sign-in` | One tick later (`setImmediate`), so a card that settles at once sends nothing. Skips `question` and `approval`, because their makers notify. A turn that ends on a card notifies again when the person spoke after it. A routine question also rests on the person, with no notification from this maker (changed in v0.1.193) | yes | `server/host/person-waits.ts:27`, `:70-98`, `:109`, `:144-151` (`:96-106`, `:128-140`, `:179-187` at `eb9059671`) |
 | Parked hand-off | handed-on work needs the person | `question` (with a card) or `delegation-settled` | Nothing again after a restart. One reminder after 24 hours, stored as `remindedAt`. The work closes after 72 hours. "The requester decides" sends nothing | yes | `server/host/ask-cards.ts:210-263`, `server/runtime/runtime.ts:865-878`, `server/runtime-coordinator.ts:44-45` |
 | Goal run | a routine's goal run waits or completes | `question` or `done` | Only for a goal of a routine. A `finished` flag in memory stops a second one | yes | `server/host/goal-cards.ts:94`, `:112-137` |
 | Burst | a burst result is delivered | `done` | Skips `notify()` (section 3.3). Inbox text up to 2,000 characters, banner 140 | yes | `server/host/burst-host.ts:123-132` |
@@ -882,6 +1164,8 @@ before a restart is never sent.
 |---|---|
 | A second `request.opened` with the same thread and request id is ignored (a `Map` in memory) | `server/index.ts:6432` |
 | `person-waits` skips `question` and `approval`, because their makers already notify | `server/host/person-waits.ts:27`, `:73` |
+| `person-waits` sends nothing for a routine question, because the report maker already sent its `question` (changed in v0.1.193) | `server/host/person-waits.ts:128-132`, `server/automation-reports.ts:284` at `eb9059671` |
+| A run that posted into a room or another thread sends no second report and no `done` (changed in v0.1.193). The mark is in memory | `server/automation-reports.ts:134`, `:176-180` at `eb9059671` |
 | An incident counts as already notified for `could-not-start` and `routine-failed` | `server/host/chief-notices.ts:256` |
 | A failed routine gives one `routine-failed` and no `done` | `server/notification-wiring.test.ts:171-178` |
 | `delegation-settled` is skipped while a "done" is owed | `server/index.ts:3962` |
@@ -1264,6 +1548,8 @@ does not compile until it is classified (`:20-36`):
 | `quietTurnThreads` and the internal-turn marks | **no** | `server/index.ts:4898`, `:7519` |
 | The guard against a second `request.opened` | **no** | `server/index.ts:6432` |
 | Incident muting, the Chief's hourly budget, retries | **no** | `server/host/chief-notices.ts:80-87` |
+| The marks "posted" and "kept" of a routine run (changed in v0.1.193) | **no**. After a restart between a room post and the run end, the closing reply can post a second copy (from a read of the code) | `server/automation-reports.ts:134` at `eb9059671` |
+| What rests on the person (`resting`), with routine questions (changed in v0.1.193) | rebuilt at start from the messages of the last 7 days | `server/host/person-waits.ts:160-166`, `server/message-db.ts:77`, `:558-563` at `eb9059671` |
 | The replay buffer of the stream | **no**. A new `STREAM_ID` refuses old cursors, and the window loads the list again | `server/index.ts:4644-4653` |
 | The window's list, the bell count, the badge, the divider, the tray filter | **no**. They come back from the server, except the window's own hold maps and the divider | `src/state/store.tsx:1829-1831`, `:1854`, `src/state/read-visible.ts:16-18` |
 
@@ -1657,17 +1943,26 @@ Where the documents of the reference disagree with its code:
 16. **Do not port the left-over Today routes.** `/api/today` is still wired
     (`server/index.ts:12040`) after the brief replaced the page, and no window
     calls it. Reason: a feature added, then removed.
+    (Correction at `eb9059671`, true also before v0.1.193: the module
+    behind the route is not left over. `needsYouNow` builds the "Needs you"
+    items, and the brief reads them as its rows of needs and its reason to
+    notify (`server/today.ts:255-258`, `server/host/brief.ts:265-266`,
+    `:361-362`, `server/index.ts:5549`). v0.1.193 changed those items
+    (section "Changes up to `eb9059671`", point 7). Only the route
+    `/api/today` can be left over. Whether a window or a phone calls it is
+    not verified.)
 
 ### 8.1 The problems of `changelog.md` section 5 in this feature
 
 | Problem | In the reference here | Lines |
 |---|---|---|
-| The same work done two times, or lost | Fixed several times: "one "done" when a job is really finished" (v0.1.139, `3fd3b547c`), "Results coming back from a teammate no longer send you a second notification." (v0.1.141, `d48dfc959`), a duplicate ask gave a second card and notification (v0.1.180, `e68308207`). Still open: unread rows deleted by the cap, a failed feed write, the brief retry, a held "done" at a restart. In v0.1.190: a mute drops the waiting pushes of that bot. A wait whose follow-up never started says so only with an unread mark, after a "done" banner | `server/message-db.ts:299-314`, `server/host/brief.ts:383-384`, `server/done-notice.ts:15`; at `54a74441f`: `server/phone-push.ts:327`, `server/wait-host.ts:146`, `:148` |
+| The same work done two times, or lost | Fixed several times: "one "done" when a job is really finished" (v0.1.139, `3fd3b547c`), "Results coming back from a teammate no longer send you a second notification." (v0.1.141, `d48dfc959`), a duplicate ask gave a second card and notification (v0.1.180, `e68308207`). Still open: unread rows deleted by the cap, a failed feed write, the brief retry, a held "done" at a restart. In v0.1.190: a mute drops the waiting pushes of that bot. A wait whose follow-up never started says so only with an unread mark, after a "done" banner. In v0.1.193: a run that posted into a room no longer sends a second report and `done`, but its mark is in memory. From a read of the code: a report that waits while its chat is busy is lost when the chat is archived or closed first | `server/message-db.ts:299-314`, `server/host/brief.ts:383-384`, `server/done-notice.ts:15`; at `54a74441f`: `server/phone-push.ts:327`, `server/wait-host.ts:146`, `:148`; at `eb9059671`: `server/automation-reports.ts:134`, `:176-180`, `:243-246` |
 | State lost at a restart | The turn-end unread mark, the "done" hold, the quiet sets, the ask guard, the incident ledger. Kept: the feed, `heldUnread` (added `1ff606ed7`, 2026-11-22), the limit notices, the brief keys | section 3.17 |
 | One slow or stuck part blocks the others | The brief holds one `rendering` flag while it reads up to 12 emails with no time limit in its file, so later renders only set `dirty`. The list load of the window is a separate part and does not block the chat. A stuck read of one thread blocks later reads of that thread only | `server/host/brief.ts:333-356`, `src/state/store.tsx:2971-2974`, `:3008-3017` |
-| "Busy" and races between bots or windows | Two windows: "mark one" and "mark all" send no frame. An old list answer can put rows back to unread for a time. The window's own hold is per window. Two opens of one thread can send the same frame twice, with no harm to the data. Fixed in v0.1.190: a phone push read a stale device after an `await`, and the push rate limit read and then wrote its windows | `server/routes/notifications.ts:57-66`, `src/state/notification-feed.ts:24-28`, `src/state/read-visible.ts:16`; at `54a74441f`: `server/phone-push.ts:461-469`, `cloudflare/control-plane/src/push.ts:360-396` |
+| "Busy" and races between bots or windows | Two windows: "mark one" and "mark all" send no frame. An old list answer can put rows back to unread for a time. The window's own hold is per window. Two opens of one thread can send the same frame twice, with no harm to the data. Fixed in v0.1.190: a phone push read a stale device after an `await`, and the push rate limit read and then wrote its windows. Added and fixed inside v0.1.193: the report maker read the routine run after the `await` of a room post (`fc2b726eba`, fixed by `3d311f3d8b`) | `server/routes/notifications.ts:57-66`, `src/state/notification-feed.ts:24-28`, `src/state/read-visible.ts:16`; at `54a74441f`: `server/phone-push.ts:461-469`, `cloudflare/control-plane/src/push.ts:360-396` |
 | A feature added, then removed or reversed | A Today page (v0.1.120, `93b4f40dc`), replaced by the brief (v0.1.123, `b7fe18b04`), with its routes still wired. The Windows badge changed from a small app icon to a red dot (#5885). Banners moved from the page to the main process. Per-person reads came later as a migration (`read_by`). `reason` came later on the read route | `server/index.ts:12040`, `electron/unread-badge.node-test.mjs:35-40`, `server/message-db.ts:111-112` |
-| A secret or an access right in the wrong place | The helper's tools first refused only on a Team Cloud, then on any shared workspace (v0.1.137, `a52829ea9`). The failure notices are redacted (`server/index.ts:7933`, `:8490`). The text of a wait notification is not redacted, only the stored parameters (`server/wait-host.ts:126-129`). Whether it can hold a secret is not verified | as given |
+| A turn or a wait that does not end | In v0.1.193: a card older than 7 days marked its bot "waiting on you" after each turn until a restart (`d0bc0b7d8f`). A routine question added on the same day stayed after a later plain run (`19fe17442e`, fixed by `3e1006ec6d`). An item "needs reconnect" of a two-word app stayed, and the brief notified each morning (`398538b44c`) | at `eb9059671`: `server/host/person-waits.ts:59`, `:150-154`, `:38-49`; `server/today.ts:74`, `:326`; `server/host/brief.ts:382` |
+| A secret or an access right in the wrong place | In v0.1.193: one Allow of a lending lift reached the work of another check-back (`93ed15d797`, `25bc1410b6`). The helper's tools first refused only on a Team Cloud, then on any shared workspace (v0.1.137, `a52829ea9`). The failure notices are redacted (`server/index.ts:7933`, `:8490`). The text of a wait notification is not redacted, only the stored parameters (`server/wait-host.ts:126-129`). Whether it can hold a secret is not verified | as given |
 
 ## 9. Not verified
 
@@ -1724,6 +2019,29 @@ Where the documents of the reference disagree with its code:
 - After v0.1.190: the other batches of `e0aea1b31` in the control plane
   (the check-in and the host lookup of `relay.ts`, `tunnel-capacity.ts`,
   `otp-rate-limit.ts`). They were read only with a grep.
+- After v0.1.193: the commits from `54a74441f` to `b73c43d5e` (v0.1.191
+  and v0.1.192). Nobody read them for this file.
+- After v0.1.193: the `question` notification instead of `done` at the
+  end of a turn that a Bot API line or an `automated` line started, in a
+  chat where a routine question waits (`server/host/person-waits.ts:184-185`,
+  `shared/person-wait.ts:64-65`). This comes from a read of the code. No
+  test covers it, and nobody ran it.
+- After v0.1.193: a second report after a restart between a room post and
+  the end of the run (`server/automation-reports.ts:134`). From a read of
+  the code only.
+- After v0.1.193: a lost report when its chat is archived or closed while
+  the report waits (`server/automation-reports.ts:243-248`). From a read of
+  the code only.
+- After v0.1.193: how long a stuck item "needs reconnect" stayed before
+  `398538b44c`. The item reads rows of the last 7 days
+  (`server/today.ts:261`), but nobody read `attentionRows`.
+- After v0.1.193: whether the text "{name} refuses new events until you
+  answer" reaches the summary of the brief notification.
+- After v0.1.193: the notifications of `@person` and `@department` that the
+  release note names. Another worktree owns those commits.
+- After v0.1.193: whether the window counts a routine question in the
+  badge (`max(1 if unread, open asks)`, section 3.14). The window is not in
+  the scope of a batch (`MEMORY.md`, 2026-12-02).
 - After v0.1.190: whether the phone app of the reference always sends
   `mutedBots`, `kinds` and `botChannels` at each registration. The phone
   app is not in this repository.

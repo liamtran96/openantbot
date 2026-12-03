@@ -333,3 +333,176 @@ now follow released behaviour. The main session gives the P-numbers.
   - Our port: the same check and write in one SQLite transaction.
   - Why: it fixes a race of "Busy" and races between bots. With a hosted
     relay of another party, this proposal is not needed.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the section "Changes up to `eb9059671` (v0.1.193)".
+Each line number below is at `eb9059671`. The research file stops at
+`54a74441f`, so the commits from `54a74441f` to `b73c43d5e` are not read
+for these proposals. P1244 and P1247 are shared with
+`automations.md`, and P1247 and P1250 with `question-cards.md`: one
+proposal, written in each plan file.
+
+- **P1250 (decision, the step of P314, with P318). What rests on the person
+  is computed from the store at each read.** `bot-core` computes the
+  "waits on the person" state of a thread from its stored cards and routine
+  questions, with the 7-day window in the query. No map in memory keeps an
+  old wait and applies it again.
+  - **Problem in the reference:** the map `resting` is in memory
+    (`server/host/person-waits.ts:54`). Each change of a bot applied each
+    wait of the map again, with no check of the window. So a card older
+    than 7 days marked its bot "waiting on the user" after each turn until
+    a restart (commit message of `d0bc0b7d8f`). v0.1.193 checks the window
+    again in two places (`:59`, `:150-154`, `:171`). The theme of
+    `changelog.md` section 5 is "A turn or a wait that does not end"
+    (v0.1.153: work waiting on you "closes after three, instead of waiting
+    forever"). The release note of v0.1.193 says: "a question card left for
+    over a week no longer keeps its bot marked as waiting on you". The fault
+    was in each tag before v0.1.193 that has the window. Nobody checked the
+    first tag.
+  - Option a: follow the reference. A map in memory, and a check of the
+    window at each read and at each change of a bot.
+  - Option b: no map. One function of `bot-core` reads the store, and the
+    window is a condition of its query. The activity of a thread is the
+    result of that function, so no second copy can stay old.
+  - Test: with a fake clock, a card older than 7 days does not mark its
+    bot after a later turn, with no restart.
+  - Same subject as P1250 in `question-cards.md`.
+- **P1247 (plan, the step of P314 with step 15). A routine question waits on
+  the person.** Follows the reference (`19fe17442e`, `3e1006ec6d`).
+  - What the reference does: a report line that ends on "NEEDS INPUT:"
+    rests on the person like a card (`server/host/person-waits.ts:30-49`,
+    `:62-70`). It ends when the person writes, or when a later report of
+    the same routine asks nothing (`:42-46`). A partial index finds these
+    lines at start (`server/message-db.ts:28`, `:77`, `:558-563`). The
+    report maker sends the one `question` notification
+    (`server/automation-reports.ts:284`), and `person-waits` sends none
+    (`person-waits.ts:128-132`). A turn that ends in that chat sends no
+    `done` (`server/index.ts:6740`).
+  - Our port: the function of P1250 also returns a routine question. The
+    report maker gives the notification its key (P319: the run id and
+    "question"). Two tests: a later plain report of the same routine ends
+    the wait, and a report of another routine does not.
+  - Why: `19fe17442e` first left an old question after a later plain run.
+    `3e1006ec6d` fixed it on the same day (2026-12-02), so no tag has the
+    fault. The second test keeps that case.
+  - Same subject as P1247 in `automations.md` and P1247 in `question-cards.md`. Those two also close the wait when a later run is quiet, which the reference does not do.
+- **P1244 (plan, step 15). The mark "posted" of a routine run is saved with
+  the run.** When a run posts into a room or another thread, `bot-core`
+  saves the mark ("posted" or "kept") in the row of the run, in the
+  transaction of the post.
+  - **Problem in the reference:** the marks are a `Map` in memory
+    (`server/automation-reports.ts:134`). From a read of the code, with no
+    test: a restart between the room post and the end of the run loses
+    the mark. If the run continues after the restart and ends with no
+    second room post, the closing reply can post a second copy and a
+    `done` (`:176-180`, `:284`). The run record and its `report.state` are saved
+    (`server/routines.ts:560-562`), but the mark is not in it. The themes
+    of `changelog.md` section 5 are "The same work done or delivered two
+    times" (v0.1.193: "a run that posts into a room or another thread no
+    longer repeats it in the bot's chat") and "State lost at a restart"
+    (v0.1.165: "a crash restarts cleanly and interrupted turns run again").
+  - Option a: follow the reference. The mark is in memory.
+  - Option b: the mark is a column of the run, written in the transaction
+    of the post. `read` reads it from the store.
+  - Why the order of the reference matters: `fc2b726eba` read the run
+    after the `await` of the post, and `3d311f3d8b` moved the read before
+    it (`server/index.ts:13655`, `:13708`). In option b the post and the
+    mark are one transaction, so no `await` can come between them.
+  - Same subject as P1244 in `automations.md`.
+- **P1251 (plan, step 15). A report that waits for a busy chat still reaches
+  the person.** When the chat of a waiting report is archived or closed,
+  the report goes where a report with no chat goes: one `done` on the run's
+  own thread.
+  - **Problem in the reference:** `c08ab31bbb` makes `destination` give
+    `null` for an archived or closed chat (`server/automation-reports.ts:142`).
+    At the run end that sends a `done` on the run's own thread
+    (`:381-385`). But a report that already waits for a busy chat (`:248`)
+    then writes no line and sends no notification (`:243-246`). From a read
+    of the code, with no test. The theme of `changelog.md` section 5 is
+    "The same work done or delivered two times, or lost" (v0.1.186: "a
+    result the store couldn't save is kept and retried.").
+  - Option a: follow the reference. The report goes away.
+  - Option b: the flush uses the same branch as the run end. It sends a
+    `done` on the run's own thread. The run record says "quiet" only when
+    the reply was quiet.
+  - The subject is the report chat of an automation: see also P1248 in `automations.md`.
+- **P1252 (decision, the step of P314). One rule for "the person wrote this
+  line".** The end of a wait and the reminder at the end of a turn use the
+  same function.
+  - **Problem in the reference:** two rules. `personWrote` leaves out a
+    line with `via: "api"` and an `automated` line
+    (`shared/person-wait.ts:64-65`). `spokenSince` keeps them
+    (`server/host/person-waits.ts:184`). From a read of the code, with no
+    test: a Bot API message (`server/bot-api-host.ts:183`) comes after a
+    routine question. It does not end the wait. Its turn ends with a
+    `question` notification, not with `done`, and the body is the bot's
+    reply (`person-waits.ts:185`). No theme of `changelog.md` section 5 names this, so
+    this is a judgment call.
+  - Option a: follow the reference.
+  - Option b: one function in `bot-core` decides who wrote a line. Both
+    rules call it.
+- **P1253 (plan, step 15). Each kind of "Needs you" item has an end rule,
+  with a test.** Follows the fix of the reference (`398538b44c`).
+  - What the reference does: an item "{app} needs reconnect" ends when a
+    later call of that app worked. The search word is the first 4 letters
+    of the app (`server/today.ts:74`, `:326`). The brief reads these items
+    (`server/host/brief.ts:265-266`), and each morning run notifies when an
+    item is there (`:361-362`, `:382`).
+  - **Problem in the reference:** before `398538b44c`, an app with a name of
+    two words never matched. The commit message says that its item stayed
+    in Today and the brief "forever". So each morning the brief notified
+    the person about an app that worked. The theme of `changelog.md`
+    section 5 is "A turn or a wait that does not end". The release note of
+    v0.1.193 says: "a reconnected app with a two-word name clears from
+    Today once it works again".
+  - Our port: each kind of item has a typed end rule. A test for each kind
+    makes an item and then ends it. For a connected app, the rule compares
+    the app id of the call, not a part of its name.
+  - A smaller point, a judgment call: the morning rule notifies when any
+    item is there (`brief.ts:382`). This includes an item that the person
+    saw on an earlier morning. Option: notify in the morning only when an item is
+    new since the last morning.
+
+## New facts for existing proposals (v0.1.193)
+
+- **P315 (one policy function).** The rule "no second notification" now
+  has one more place: `person-waits` sends nothing for a routine question,
+  because the report maker sent it (`server/host/person-waits.ts:128-132`,
+  `server/automation-reports.ts:284`). The report maker passes the whole
+  bot to `buildNotification` (`server/index.ts:5546`), so the off switch
+  of a bot holds.
+- **P318 (quiet rules in the store).** Two more marks are in memory: the
+  marks of a routine run (`server/automation-reports.ts:134`, P1244) and the
+  map `resting` (`server/host/person-waits.ts:54`, P1250).
+- **P319 (a key from each maker).** The lending lift of a check-back uses
+  the key `check-back:<id>` (`server/host/cloud-lending-turns.ts:114`), and
+  an open card with the same key sends no second notification
+  (`server/host/lending-lifts.ts:141-148`). This is the form of key that
+  P319 proposes.
+- **P322 (the brief records only what it notified).** v0.1.193 does not
+  change `server/host/brief.ts` (`git diff --stat b73c43d5e eb9059671`).
+  At `eb9059671` the record is at `:381-384` and the retry of `tick` at
+  `:619` (P322 cites `:586-589` at `96ff84455`). The new morning repeat of P1253 is a separate case.
+- **P325 (the table of problems).** New rows: "A turn or a wait that does
+  not end": P1250, P1253. "The same work done or delivered two times, or
+  lost": P1244, P1251. "State lost at a restart": P1244.
+- **The lending lift (no proposal).** We have no lent computer, so the new
+  check-back card of `19699b33f6` is a research fact only. It adds one
+  source of `approval` notifications on a personal Cloud home
+  (`server/host/cloud-lending-turns.ts:112-117`, `:148`,
+  `server/host/lending-lifts.ts:162`).
+
+## Corrections for our documents (v0.1.193)
+
+- **P325 and point 16 of section 8 of the research file.** They say that
+  the Today route is left over. At `eb9059671`, and also before v0.1.193,
+  the module behind it is live: `needsYouNow` builds the "Needs you" items
+  that the brief reads and notifies on (`server/today.ts:255-258`,
+  `server/host/brief.ts:265-266`, `:361-362`, `server/index.ts:5549`).
+  Only the route `/api/today` can be left over. The research file now has
+  this correction. The correction is older than this range: a catch-up of
+  `54a74441f` to `b73c43d5e` must check when the brief started to read
+  the items.
+- **The row "Automation report" of section 3.5 of the research file.** The
+  lines `server/automation-reports.ts:260`, `:338` are now `:284`, `:385`.

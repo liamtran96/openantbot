@@ -11,7 +11,13 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** five commits.
+- **Reference commit:** six commits.
+  - `eb9059671` (2026-12-03, the tag v0.1.193, released on 2026-12-03): the
+    section "Changes up to `eb9059671` (v0.1.193)" and each statement marked
+    "Changed in v0.1.193". One reader read the commits from `b73c43d5e`
+    (v0.1.192) to `eb9059671` that change this feature. The commits from
+    `54a74441f` to `b73c43d5e` are not read for this file yet: a catch-up
+    reads them.
   - `54a74441f` (2026-12-01, the tag v0.1.190, released on 2026-12-01): the
     section "Changes up to `54a74441f` (v0.1.190)" and each statement marked
     "(changed in v0.1.190)". Two readers read the changes from `fa1a92378`
@@ -107,7 +113,9 @@ The special terms of this file:
   the routine (for example, no engine). It ends when the cause ends.
 - **Run conversation:** each run works in its own hidden conversation (a
   thread). The result goes to a **results chat**: the chat that the routine
-  names, or the main chat of the bot.
+  names, or the main chat of the bot. Changed in v0.1.193: with no chosen
+  chat, a routine on a desktop, or a routine that the owner wrote on a
+  personal Cloud, first uses the chat of its last report (section 3.12.1).
 - **Delivery identifier:** a header that the sender of a webhook sets. A
   second delivery with the same identifier in 7 days gets the same run, not
   a new one.
@@ -135,6 +143,326 @@ What this file adds to earlier research:
 - [`approval-cards.md`](approval-cards.md) (P121) found that a change of a
   routine by a bot applies with no card. This file confirms it at
   `eee23ebbe` and adds the Undo of that change and its limits.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193, published on 2026-12-03). Each line number in
+this section is at `eb9059671`. One reader read the whole backend diff of
+each owned commit, and only the cited files of five commits that other
+groups own.
+
+**Gap:** before this update, the file stopped at `54a74441f` (v0.1.190). The
+commits from `54a74441f` to `b73c43d5e` (v0.1.191 and v0.1.192) are not read
+for this file. A separate catch-up reads them. The record of batch 18 in
+`progress.md` lists facts of that range for this file. This section does not
+apply them.
+
+The release note of v0.1.193 says:
+
+- "**Automation reports go back to the thread they last posted in,** and a
+  run that posts into a room or another thread no longer repeats it in the
+  bot's chat. A widget a run shows appears in the chat it reports to, and
+  works there."
+- "**Needs you and Today:** a routine that ends on a question waits under
+  Needs you until you answer, Today says when a webhook automation is
+  refusing new events until you answer its question, and a watch's quiet
+  run says what it checked and where its findings go."
+
+The changes:
+
+1. **A quiet Run now of a watch says what its checks read.** Commits
+   `03b9d8e9b9`, `c1d8777220`, `ad4bf6b8c8`, `99c63978ca` and `3261c3d7de`
+   (v0.1.193). Before, a Run now that found nothing for the model completed
+   with "Nothing new since the last check". The commit message of
+   `03b9d8e9b9` says that this "reads as a watch that never started".
+   - The manual run completes with `nothingNewLine(current, result.read,
+     hold !== undefined)` (`server/routines.ts:1256-1257`). The line has
+     `output`, `outputCode` and `outputParams` (`server/routine-lines.ts:141-146`).
+     The run record has the new field `outputParams`
+     (`packages/phone-protocol/src/routines.ts:239`).
+   - `RoutineCheckResult` has the new field `read?: RoutineCheck[]`: the
+     sources that the checks read this time (`server/routines.ts:225-227`).
+   - The check adds a source to `read` in three places
+     (`server/host/routine-checks.ts:221`):
+     1. `calendar` after the read of the events works (`:241`).
+     2. `mail` when the mail read works (`:308`).
+     3. `runs` always when the routine checks runs (`:349`).
+   - The check gives no `read` in two cases. Both apply only without a hold
+     (`:223`, `:258-260`, `:328-330`, `:338`, `:379`):
+     1. The engine cannot fence a run whose items need the model
+        (`report.unfenced`).
+     2. The helper models did not sort the mail, and no fenced model may
+        sort it (`unjudged`).
+   - The line (`server/routine-lines.ts:141-146`):
+     1. With no source in `read`: "Nothing new since the last check"
+        (`routines.server.nothingNew`, `:9`).
+     2. Else, while another run of the routine is active (`held`):
+        "Checked {checked} while another run of this automation was still
+        going: work that needs a new AI run waits until it ends."
+        (`routines.server.nothingNewHeld`, `:12`).
+     3. Else, for a routine that delivers to the brief: "Checked {checked}:
+        nothing new needed the AI, so no run started. Anything worth knowing
+        goes to your brief." (`:10`).
+     4. Else: "Checked {checked}: nothing new needed the AI, so no run
+        started." (`:11`).
+   - `{checked}` is a part key for each set of sources, for example
+     `routines.server.part.checkedMailRuns` "your mail and your other
+     automations' results" (`server/routine-lines.ts:13-19`, `:128-136`). The
+     parameter `checked` is a reference parameter, so a client words the part
+     key in its own language (`packages/phone-protocol/src/server-text.ts:47-53`).
+   - A Run now gets a hold only for another active run of the routine. The
+     cap and the backoff do not apply to it (`server/routine-check-pacing.ts:42-44`,
+     `server/routines.ts:1133`). So `held` means "another run is active".
+   - The text of the held line changed in `99c63978ca`. The first text was
+     "anything new waits until it ends". The commit message says that a brief
+     watch "still delivers its no-AI findings at once".
+   - The product doc says: "a Run now with nothing new completes with a line
+     naming what it checked and, for a brief watch, that its findings go to
+     the brief (when work was held back because the engine cannot fence the
+     run, it keeps the plain "Nothing new" line)"
+     (`docs/proactive-routines.md:71-74`).
+   - Tests: `server/routine-checks-engine.test.ts:376`, `:398`, `:414`, and
+     `server/host/routine-checks.test.ts:92`, `:175`, `:186`.
+   - From a read of the code, with no test: a routine that is not a brief,
+     with the check `runs` and read-and-draft access, on an engine that
+     cannot fence. Finished runs of other routines are not given to the
+     model and the cursor stays (`server/host/routine-checks.ts:355-358`).
+     `read` has `runs`, and `report.unfenced` stays unset, because only the
+     calendar and mail branches set it (`:258-260`, `:338`). So the run says
+     "Checked your other automations' results: nothing new needed the AI, so
+     no run started.", but new results wait for the model.
+   - Sections: 3.17 (the steps of `check` and "Run now on the watch"), 4.3.
+     Problem of `changelog.md` section 5: none. Five commits in one day
+     corrected one status line. Two of them (`99c63978ca`, `3261c3d7de`)
+     removed a claim that a blocked check was "checked".
+2. **A run that posted into a room or another thread writes no second copy
+   of its report.** Commits `fc2b726eba`, `3d311f3d8b`, `832e0d2ceb` and
+   `3f0562e09e` (v0.1.193). The commit message of `fc2b726eba` says: "A
+   scheduled run that already posted its report into a room (post_to_room)
+   or another thread (post_to_thread) also wrote its closing reply into the
+   bot's chat the person last used."
+   - The report module keeps a mark for each run in memory:
+     `marks: Map<runId, "posted" | "kept">` (`server/automation-reports.ts:132-134`).
+     The file header says: "A run that already posted into a room or another
+     thread said its piece there: its closing words post no second copy
+     here." (`:7-8`).
+   - `postedElsewhere(run)` sets `"posted"` when the run targets a bot, its
+     status is `running` or `waiting`, and the mark is not `"kept"`
+     (`:135`, `:360-362`).
+   - `keepReply(run)` sets `"kept"`. A `"kept"` mark wins, so that reply
+     posts (`:364-366`).
+   - `read(run, message)` gives a quiet reply when the mark is `"posted"`,
+     the reply asks no question, and the run sent no file and showed no
+     widget (`:176-180`). A quiet reply writes no line and saves
+     `report: {state: "quiet"}`.
+   - The host takes the run before the post awaits:
+     `fromRun = personDriven(directRequestOwners.get(threadId)) ? null :
+     activeRoutineRunForThread(threadId)` (`server/index.ts:13655`, `:13708`).
+     `activeRoutineRunForThread` gives the run of that conversation only
+     while it is `running` or `waiting` (`server/index.ts:6822-6825`). So a
+     person's own turn in a run conversation marks nothing, and a newer run
+     on the same conversation is not marked (`3d311f3d8b`, test
+     `server/automation-reports.test.ts:230`).
+   - `post_to_thread` marks the run after a 200 answer
+     (`server/index.ts:13655`). `post_to_room` marks it after the post is
+     appended (`:13806`).
+   - Five refusals of `post_to_room` call `keepReply`, because their text
+     tells the bot to say it in its own reply (`3f0562e09e`):
+     1. the limit of posts for each turn, 429 (`server/index.ts:13723`).
+        `MAX_ROOM_POSTS_PER_TURN` is 3 (`:1606`).
+     2. a message over `ROOM_POST_MAX_CHARS` (4,000), 400: "post the short
+        version and keep the detail in your own reply" (`:13726`, `:9414`).
+     3. a post into the room the bot speaks in, 409 (`:13734`).
+     4. and 5. the two refusals of the room's ask budget, 429 (`:13756`,
+        `:13761`).
+   - The other refusals (no room, an outside lineage, eligibility) do not
+     call `keepReply` (`server/index.ts:13731-13737`).
+   - The module forgets a mark in five cases (`server/automation-reports.ts:369`,
+     `:371-373`, `:386`, `:391`, `:305`):
+     1. The run ends in a status that is not `completed`.
+     2. The run delivers to the brief.
+     3. The run fails.
+     4. The line of the run is written.
+     5. The reply of the run writes no line.
+   - Tests: `server/automation-reports.test.ts:186`, `:202`, `:221`, `:230`,
+     `:242`.
+   - From a read of the code, with no test: the marks are in memory only
+     (`:134`). At the first flush after a start, each run with
+     `report.state === "pending"` is queued again (`:293-300`), and `read`
+     sees no mark (`:179`). A posted run is held only in a few cases: after
+     an earlier failure line of its routine, or with an app note
+     (`:381`). A held line waits only while the results chat is busy. In
+     those cases a stop before the flush can post the full reply after the
+     restart.
+   - Sections: 3.12.2 (steps 4, 6 and 7). Problem of `changelog.md`
+     section 5: "The same work done or delivered two times, or lost". This
+     fixes a second copy of a report. The marks in memory are a small case
+     of "State lost at a restart or a crash".
+3. **A widget that a run showed is copied into the chat that it reports
+   to.** Commit `52e796a492` (v0.1.193), owned by another group. Only
+   `server/automation-reports.ts` of it was read.
+   - `widgetsOf(run)` gives the widget rows of the run conversation with a
+     root and `at >= run.startedAt` (`server/automation-reports.ts:169-172`).
+   - A shown widget counts as content: the reply is not quiet, also after a
+     post into a room (`:176-180`).
+   - `write` appends a copy of each widget that is not copied yet, as a
+     `widget` row with `automation.copyOf` (`:271`, `:278-280`). A run with
+     only a widget and no text or file writes no text line (`textless`,
+     `:272-273`). Then the report state points at the first copy (`:281`).
+   - The check for a line that is already written also accepts a widget copy
+     (`:253-255`). The notice text falls back to the widget's text (`:284`).
+   - A later change of the original widget patches its copy while the copy
+     is not settled (`:321-326`).
+   - Sections: 3.12.2 (steps 7.4, 7.8, 7.9 and 7.11), 4.6. Problem of
+     `changelog.md` section 5: none.
+4. **Today says when a webhook automation refuses events while it waits on a
+   question.** Commits `6087245787` and `b80ca948f1` (v0.1.193).
+   - A run that waits on a card counts as unfinished
+     (`activeWebhookRunCount`, `server/routines.ts:843-846`). When the
+     unfinished runs reach the limit, the webhook refuses new events with
+     429 "This webhook already has N unfinished tasks (its limit is M)."
+     (`server/webhooks.ts:746-751`).
+   - `TodaySources` has the new optional source `webhooks` with
+     `listAttempts()` (`server/today.ts:55-56`). The host gives `webhooks` to
+     both callers of the report (`server/index.ts:5549`, `:12001`). A run
+     record of Today has `webhookId` (`server/today.ts:44`).
+   - The steps (`server/today.ts:347-357`):
+     1. Keep the attempts with status 429 whose reason matches
+        `/unfinished/` (`:348`).
+     2. When there is one, read the runs of the last 7 days
+        (`listRuns(now - NEEDS_YOU_WINDOW_MS)`, `:349`, `b80ca948f1`).
+        `NEEDS_YOU_WINDOW_MS` is 7 days (`shared/today.ts:66`).
+     3. For each run with status `waiting`, a `webhookId` and a
+        conversation: find a refused attempt of the same webhook at or after
+        the start of the run (`:350-352`).
+     4. Find the question item of that conversation, or of the request of
+        its card (`requestIn`, `:273`, `:293`, `:353-355`).
+     5. Change the text of the item to "{name} refuses new events until you
+        answer: {question}" (`chat.notice.eventsRefused`,
+        `server/chat-notices.ts:61`, `server/today.ts:356`).
+   - The item changes only its text. The waiting run still has no deadline,
+     and new events are still refused.
+   - From a read of the code: the match is on the English text of the reason
+     (`server/today.ts:348`, `server/webhooks.ts:749`). An app event that is
+     skipped for the same cause is recorded in the attempts of the app
+     triggers, with the reason "it already had 3 runs waiting"
+     (`server/app-triggers.ts:575-577`). Today does not read those attempts,
+     so it does not name an app automation.
+   - Test: `server/today.test.ts:314`. Sections: 3.15 (the queue depth),
+     border with the Today feature. Problem of `changelog.md` section 5: "A
+     turn or a wait that does not end". This tells the person about the
+     stall. It does not end it.
+5. **A routine's NEEDS INPUT report waits on the person under Needs you.**
+   Commits `19fe17442e` and `3e1006ec6d` (v0.1.193). The commit message of
+   `19fe17442e` says that such a report "never reached the phone's Needs you
+   section, row badge, Updates pill or Inbox".
+   - A routine report is a bot text row with `automation` and no `copyOf`
+     (`routineReport`). A routine question is such a row with
+     `automation.needsYou === true` (`routineAsk`,
+     `server/host/person-waits.ts:30-33`).
+   - `restingRoutineAsk(path, since)` reads the active path from the newest
+     row back (`:38-49`):
+     1. A row older than `since` or a row that the person wrote ends the
+        search with no wait (`:42`).
+     2. A report of a routine with no question settles that routine
+        (`:45`).
+     3. The newest question of a routine that is not settled is the wait,
+        with kind `question` (`:46`).
+   - `restsOn` takes the card wait or the routine question, the newer of
+     the two, in the 7-day window (`:62-70`).
+   - A new routine question adds the conversation to the watched set and
+     refreshes it. A later report of a routine in a watched conversation
+     refreshes it too (`:128-134`, `3e1006ec6d`).
+   - At a start, `threadsWithCardsSince` also gives the conversations with
+     a routine question, through the new partial index
+     `messages_routine_asks` (`server/message-db.ts:28`, `:77`, `:558-565`).
+   - Tests: `server/host/person-waits.test.ts:176`, `:187`, `:196`, `:207`,
+     and `server/message-db.test.ts:606`.
+   - From a read of the code: only a later report line settles the
+     question. A quiet run writes no line (section 3.12.2), so a later quiet
+     run of the routine does not settle it. A failure line of the same
+     routine is a report with no question, so it settles it (`:31-33`,
+     `:45`).
+   - Sections: 3.12.4, 3.12.8. Border with the person waits, which this
+     file does not cover (section 9). Problem of `changelog.md` section 5:
+     "A turn or a wait that does not end", in part. The question now shows
+     under Needs you, and the 7-day window ends it (v0.1.153: work waiting
+     on you "closes after three, instead of waiting forever"). A quiet later
+     run does not settle it.
+6. **A routine reports into the chat where it last posted.** Commit
+   `c08ab31bbb` (v0.1.193), owned by another group. Only the cited files of
+   this file were read in the diff. The lines of `server/routines.ts` and
+   `server/index.ts` below were read at `eb9059671`, not from the diff of
+   the commit.
+   - `available(task)` refuses a run conversation, an archived chat and a
+     closed chat (`server/automation-destinations.ts:25-27`).
+   - `routine(routine, forceNew)` (`:67-84`):
+     1. Keep a chosen chat that is available in two cases (`:74-75`). The
+        first case is a `personal` server: not a Cloud, or a personal Cloud
+        where the owner wrote the routine. The second case is a chat that is
+        not a legacy "· Results" chat, or any chosen chat while the main chat
+        is not allowed.
+     2. Else, when personal, with no chosen chat and no `forceNew`: the chat
+        of `routine.lastReportedThreadId`, else the chat of the newest run
+        of this routine and bot whose report is `posted`
+        (`lastPostedThread`, `:29-32`). It must be available. The result has
+        `previous: true` (`:76-80`).
+     3. Else the main chat, then a chat of its own on a Cloud (`:81-83`).
+   - A `previous` destination is the run's results chat, and the routine's
+     `resultsThreadId` does not change
+     (`server/routine-run-definition.ts:16`).
+   - `noteReport` sets `routine.lastReportedThreadId` at each new posted
+     report of a routine run, when `rememberReportedThread` is on
+     (`server/routines.ts:548-558`). The host sets it off on a Team Cloud
+     only (`server/index.ts:8678`). A change of bot or target clears it
+     (`server/routines.ts:658`). The load keeps it
+     (`server/routine-load.ts:107`), and the routine record has it
+     (`packages/phone-protocol/src/routines.ts:200`).
+   - The e2e test now expects two things. A Run now after a change of the
+     main chat still reports into the earlier main chat
+     (`server/routine-results.e2e.test.ts:84-86`). A chosen legacy
+     "· Results" chat is kept (`:95-99`).
+   - A webhook and an app event have `preferredThreadId` and
+     `lastReportedThreadId` (`server/webhooks.ts:153-154`,
+     `server/app-triggers.ts:107-108`). Off a Cloud, a delivery uses the
+     preferred chat, else the last-reported chat, when
+     `canChooseEventThread` allows it (`server/webhooks.ts:831-832`,
+     `server/app-triggers.ts:396-399`, `server/automation-destinations.ts:59-61`).
+     A post delivery remembers the chat that it posted into
+     (`server/webhooks.ts:846`). A PATCH can set or clear
+     `preferredThreadId`. A change of bot or a room clears the kept chats
+     (`server/webhooks.ts:536-542`, `server/app-triggers.ts:361-363`).
+   - The event chat off a Cloud is the chat of the last posted report of
+     the webhook, else the results chat of an earlier run. It stays "its
+     own" also when it has a line of this webhook
+     (`server/automation-destinations.ts:88-92`).
+   - The post chat of a webhook moved from `server/index.ts` into
+     `postThread`, and it now refuses an archived or closed chat
+     (`server/automation-destinations.ts:55-58`, wired at
+     `server/index.ts:9324`).
+   - `destination(run)` of the report module also refuses an archived or
+     closed chat (`server/automation-reports.ts:139-143`). Then `write`
+     clears the report state and writes no line (`:244-247`).
+   - Sections: 3.12.1, 3.15, 4.2, 4.9. Problem of `changelog.md` section 6:
+     "Results chats for each routine became the main chat". This change
+     moves part of the way back: a routine with no chosen chat follows the
+     chat of its last report, and a desktop keeps a chosen "· Results" chat.
+7. **Line moves with no change of behaviour.**
+   - `3d08bc5a9c` removes Antigravity from the plan-usage drivers
+     (`server/limit-resets.ts:21`). Before, the Antigravity meter was shown
+     only and `meterFor` gave nothing for it. So the reset time of a
+     `limit_reset` routine on Antigravity did not change. `resetAt` is now at
+     `server/limit-resets.ts:139-144`. The refusal branch for each scope is at
+     `:214-215`.
+   - `81bd2fee98` and `1ac2220a4c` add the department access to the
+     visibility of a Team Cloud (`server/host/visibility-host.ts:9`, `:33`).
+     The routine and routine-run rules of the access gate did not change.
+     One import line moves `server/host/bot-access-gate.ts` by one line.
+     `relayedSendRefusal` now adds the department level (`:105-107`).
+
+These cited parts of other commits were not read: the diff of
+`server/routines.ts` and `server/index.ts` in `c08ab31bbb`.
 
 ## Changes up to `54a74441f` (v0.1.190)
 
@@ -1348,6 +1676,36 @@ range, without `enterprise/` and without the locale files other than
 - src/locales/en.json (partial: 5975-5981, 10729)
 - server/chat-notices.ts (partial: 154)
 
+### 2.16 Files read for the changes up to `eb9059671` (v0.1.193)
+
+The reader read the whole backend diff of each owned commit: `03b9d8e9b9`,
+`c1d8777220`, `ad4bf6b8c8`, `99c63978ca`, `3261c3d7de`, `fc2b726eba`,
+`3d311f3d8b`, `832e0d2ceb`, `3f0562e09e`, `6087245787`, `b80ca948f1`,
+`19fe17442e` and `3e1006ec6d`. Of `52e796a492`, `c08ab31bbb`, `81bd2fee98`,
+`1ac2220a4c` and `3d08bc5a9c` the reader read only the diff of the files
+that this research file cites. Each line count is at `eb9059671`.
+
+- server/automation-destinations.ts (99, complete)
+- server/routine-lines.ts (182, partial: 1-20, 59, 76-150)
+- server/host/routine-checks.ts (412, partial: 205-380)
+- server/routines.ts (1544, partial: 41, 223-231, 543-565, 652-660, 843-846, 1125-1140, 1215-1270)
+- server/routine-check-pacing.ts (partial: 1-48 by grep, 40-48)
+- server/automation-reports.ts (415, partial: 1-12, 128-182, 194, 240-310, 315-326, 330-415)
+- server/today.ts (360, partial: 13, 40-56, 176, 261, 270-293, 345-358)
+- server/host/person-waits.ts (191, partial: 8, 28-75, 120-140, 162-163)
+- server/message-db.ts (partial: 28, 77, 558-565)
+- server/index.ts (partial: 1606, 5549, 6822-6825, 8678, 9311, 9324-9329, 9414, 12001, 13655, 13707-13761, 13806)
+- server/webhooks.ts (partial: 63, 131, 153-154, 461, 536-562, 740-752, 828-846)
+- server/app-triggers.ts (partial: 28, 61, 107-108, 158, 361-363, 385, 396-405, 575-577)
+- server/limit-resets.ts (partial: 18-24, 136-150, 172-182, 205-222)
+- server/host/visibility-host.ts and server/host/bot-access-gate.ts (the diffs only, and lines 9, 33, 105-107)
+- server/routine-run-definition.ts (partial: 16), server/routine-load.ts (partial: 107)
+- server/chat-notices.ts (partial: 61), shared/today.ts (partial: 66)
+- packages/phone-protocol/src/routines.ts (partial: 70-71, 200, 233-239), packages/phone-protocol/src/server-text.ts (partial: 47-53)
+- docs/proactive-routines.md (partial: 66-76)
+- Tests, only to confirm a behaviour: the test names of server/automation-reports.test.ts, server/routine-checks-engine.test.ts, server/host/routine-checks.test.ts, server/host/person-waits.test.ts, server/today.test.ts, server/message-db.test.ts and server/automation-destinations.test.ts (and its lines 37-59), and the diff of server/routine-results.e2e.test.ts in `c08ab31bbb`.
+- The release note of v0.1.193 (`gh release view v0.1.193`).
+
 ## 3. How it works
 
 ### 3.1 The modules, the start and the stop
@@ -1418,6 +1776,10 @@ How a run reaches a turn (the detail is in sections 3.4 and 3.11):
    (`server/index.ts:6310`).
 5. At the end, the reply goes to the results chat, or a notification of
    kind `done` with `{ routine: true }` is sent (`server/index.ts:6747-6752`).
+   Changed in v0.1.193: the reply of a run that posted into a room or another
+   thread is quiet, unless it asks a question, sends a file or shows a widget
+   (`server/automation-reports.ts:174-180` at `eb9059671`, `fc2b726eba`). See
+   section 3.12.2.
    At `e1cc6a290` (in the tag, `81f2821c0`), `{ routine: true }` is still the
    routing option for each routine run. The notice itself has the mark
    `routine: true` only for a scheduled run (`server/index.ts:6756`,
@@ -1455,7 +1817,7 @@ The header says that rows are "read back into the shapes RoutineManager works wi
 - `loadRoutine` first calls `loadSchedule(routine.schedule, now)`. A `null` result makes the row an unloaded row (`server/routine-load.ts:93-94`).
 - It normalizes these fields (`server/routine-load.ts:96-117`):
   - `target`, `groupId` and `runOn ?? "maus"`.
-  - the run limit, the attachments and the thread ids.
+  - the run limit, the attachments and the thread ids. Changed in v0.1.193: the thread ids include `lastReportedThreadId` (`server/routine-load.ts:107` at `eb9059671`, `c08ab31bbb`).
   - `overlap` (kept only if `"queue"`) and `runOnStartup` (kept only if `true`).
   - the model, `skippedRuns`, `lastSkippedAt`, `checkedAt`, `wakeAt`, `checkTrouble` (300 chars) and `heldFor`.
 - It deletes `failureStreak` and `noStartStreak` at every load (`server/routine-load.ts:118-119`). The manager computes these values again when it lists the routines (`server/routines.ts:418-425`).
@@ -1475,7 +1837,7 @@ The header of the reader says: "A file that is there but unreadable is never tak
 2. `keepUnreadableAside(file)` copies the file to `${file}.unreadable-<first 12 hex of sha256(content)>` with `COPYFILE_EXCL` and mode `0o600` (`server/unreadable-aside.ts:11-22`). The same content is copied once. At most 5 copies exist (`ASIDE_COPIES = 5`, `server/unreadable-aside.ts:7`). A sixth content gets no copy. Any copy error returns `null`. The original file never moves.
 3. While unreadable, `save()` returns at once and writes nothing (`server/routines.ts:1537`). The comment says: "Saves are refused while unreadable, so an empty state never overwrites the file" (`server/routines.ts:347-348`).
 4. Every public change calls `assertWritable()` first: `create` (`:556`), `adopt` (`:592`), `update` (`:599`), `remove` (`:668`), `enqueueWebhook` (`:779`) and `mergeIntoQueuedRun` (`:798`) (all `server/routines.ts`). `assertWritable` throws status 503 with "Saved routines could not be read. Repair routines.json before changing them." (`server/routines.ts:1511-1513`).
-5. `disableForGroup`, `cancelRun`, `markSeen` and `noteReport` do not call `assertWritable`. Their save is still a no-op while unreadable (`server/routines.ts:707-736`, `:850-880`, `:545-553`, `:1537`).
+5. `disableForGroup`, `cancelRun`, `markSeen` and `noteReport` do not call `assertWritable`. Their save is still a no-op while unreadable (`server/routines.ts:707-736`, `:850-880`, `:545-553`, `:1537`). Changed in v0.1.193: `noteReport` also sets `routine.lastReportedThreadId` at a new posted report, and it still does not call `assertWritable` (`server/routines.ts:548-562` at `eb9059671`, `c08ab31bbb`).
 6. `attachmentPaths()` returns `null` while unreadable or while an attachment list is malformed. So the attachment clean-up never deletes a file that a row still names (`server/routines.ts:401-402`).
 7. `holdFor` is a no-op while unreadable (`server/routines.ts:934`).
 8. The due timer comes back at `now + UNREADABLE_RETRY_MS` (60 s) while unreadable (`server/routines.ts:967`, `server/routine-file.ts:14-15`).
@@ -1613,7 +1975,7 @@ Fields: `everyMinutes`, `anchorAt`, and the optional `weekdays`, `window` and `e
 - `at` is "Derived by the server, never taken from input: the reset plus a short buffer" (`packages/phone-protocol/src/limit-reset.ts:12`). The buffer is `AFTER_RESET_MS = 60_000` (`:20`).
 - The engine id must match `/^[\w.:-]{1,128}$/`. Else: "Choose which AI's limit to wait for". `repeat` must be `once` or `every_reset`. Else: "Choose once or every reset" (`server/routine-schedules.ts:111`, `:115-121`).
 - `limitResetOccurrence` returns `null` when the reset is unknown or `<= lastRunFor`: "A routine never runs twice for one reset" (`server/routine-schedules.ts:219-225`).
-- At `e1cc6a290` (after the tag, `645566fe8`): the reset time comes from `limitClock.resetAt(engine)` (`server/limit-resets.ts:141-146`). The clock records a refusal only for a limit of the whole engine, or for a limit with no scope (`server/limit-resets.ts:217-218`). An OpenCode usage limit that names a provider with known models now has the scope `model` (`server/drivers/acp/opencode-go.ts:788-799`). So such a limit gives no reset time to a `limit_reset` routine on that engine. The routine still follows the usage meter of the engine when the meter shows a block (`server/limit-resets.ts:142-144`). Other engines did not change.
+- At `e1cc6a290` (after the tag, `645566fe8`): the reset time comes from `limitClock.resetAt(engine)` (`server/limit-resets.ts:141-146`). The clock records a refusal only for a limit of the whole engine, or for a limit with no scope (`server/limit-resets.ts:217-218`). An OpenCode usage limit that names a provider with known models now has the scope `model` (`server/drivers/acp/opencode-go.ts:788-799`). So such a limit gives no reset time to a `limit_reset` routine on that engine. The routine still follows the usage meter of the engine when the meter shows a block (`server/limit-resets.ts:142-144`). Other engines did not change. At `eb9059671` the lines are `server/limit-resets.ts:139-144` and `:214-215`. v0.1.193 removes Antigravity from the usage meters (`:21`, `3d08bc5a9c`). Its meter held no engine before, so the reset time of an Antigravity routine did not change.
 
 **Validation of a whole routine** (`server/routine-input.ts:50-115`)
 
@@ -2109,7 +2471,7 @@ Tested results:
 - If the folder of the file is gone when the timer fires, it writes nothing: "progress never recreates it" (`:26-37`).
 - `written()` clears the pending state after a whole-file save (`:40-44`). `flush()` writes if pending and throws to the caller (`:47-57`). `atOnce()` makes every change write at once from shutdown on (`:60-62`). A failed timed write logs "routines: could not save run progress; the next save retries it" and stays pending (`:64-72`).
 - Non-final engine events call `progress.soon()`. `turn.completed` calls `saveLater()` (`server/routines.ts:1304`).
-- Some state is in memory only, and a restart loses it by design. This is the `RunClock` last-count times, the open slow stops, the run-watch counters, the gate preparations, `failureFacts` and the ledger counters (`server/routine-bounds.ts:27-30`, `:109`, `server/routine-run-watch.ts:14-15`, `server/routine-run-gate.ts:9-11`, `server/routines.ts:346`, `server/routine-occurrences.ts:111`).
+- Some state is in memory only, and a restart loses it by design. This is the `RunClock` last-count times, the open slow stops, the run-watch counters, the gate preparations, `failureFacts` and the ledger counters (`server/routine-bounds.ts:27-30`, `:109`, `server/routine-run-watch.ts:14-15`, `server/routine-run-gate.ts:9-11`, `server/routines.ts:346`, `server/routine-occurrences.ts:111`). Changed in v0.1.193: the report module also keeps its post marks (`posted`, `kept`) in memory only (`server/automation-reports.ts:134` at `eb9059671`, `fc2b726eba`, `3f0562e09e`). See the section "Changes up to `eb9059671`", change 2.
 - `failureFacts` keeps engine flags between `runtime.error` and `turn.completed`. A crash between them loses the flags, but the run is then a restart cut anyway (`server/routines.ts:346`).
 
 ### 3.9 Failures, spacing, holds and health
@@ -2243,7 +2605,7 @@ Access on this path:
 
 - No visibility check shows inside the `/run`, PATCH and DELETE handlers in the range the reader read.
 - A separate gate exists. `CLIENT_ALLOW` lists `PATCH|DELETE /api/routines/[\w-]+` and `POST /api/routines/[\w-]+/run` (`server/request-auth.ts:311`, entries `:438-443`).
-- `server/host/bot-access-gate.ts:70-86` refuses a `routine` subject unless the viewer has the "edit" level, or "chat" when the person wrote the routine.
+- `server/host/bot-access-gate.ts:70-86` (at `eb9059671` one new import line moves it to `:71-87`, `81bd2fee98`, and the routine rule did not change) refuses a `routine` subject unless the viewer has the "edit" level, or "chat" when the person wrote the routine.
 
 #### 3.10.2 The bot's path: the three tools
 
@@ -2476,7 +2838,7 @@ Limits of undo:
 3. After update or resume: 'Tell the person in one plain sentence what changed, saying the time zone as "<plain>", and that the next run is <next>.' Else: "Tell the person in one sentence what will happen." (`:348-349`).
 4. On failure: "The trigger change did not apply: <error>\n\nDo not claim it was applied. Fix what the error says, or tell the person plainly what is missing." with `isError: true` (`:364-374`).
 
-The text "(here in this chat)" is wrong for a routine made outside the bot's main chat. The results go to the routine's chosen chat, else the bot's main chat (see 3.12.1). A routine made in a "Planning" chat reports into the main chat (`server/routine-results.e2e.test.ts:154-212`).
+The text "(here in this chat)" is wrong for a routine made outside the bot's main chat. The results go to the routine's chosen chat, else the bot's main chat (see 3.12.1). A routine made in a "Planning" chat reports into the main chat (`server/routine-results.e2e.test.ts:154-212`). Changed in v0.1.193: with no chosen chat, a desktop or a personal Cloud first uses the chat of the last report of the routine (`server/automation-destinations.ts:76-80` at `eb9059671`).
 
 ### 3.11 How a run starts its turn
 
@@ -2493,6 +2855,8 @@ Each run works in a hidden conversation of its own. This applies to a schedule, 
 A run told that only its reply leaves gets `AUTOMATION_REPLY_PROMPT` in its system prompt (`server/system-prompt.ts:315-316`, checked by `server/automation-reports.e2e.test.ts:71-76`). The text is:
 
 > " Only your final reply leaves this run: it is posted in your chat with the person under this automation's name, and your steps stay here. Write it for them, in plain words. If nothing needs their attention this time, reply with just NOTHING NEW and nothing is posted. If you need something only they can give, such as a decision or a missing detail, end with a line that starts with NEEDS INPUT: and the question; they answer in that chat. Ask in words, not with show_widget: they do not see this conversation."
+
+Changed in v0.1.193: this text did not change (`server/system-prompt.ts:333` at `eb9059671`). Two things around it changed. A report that ends on NEEDS INPUT now waits on the person under Needs you (section "Changes up to `eb9059671`", change 5). A widget that a run shows is now copied into the chat that it reports to (change 3).
 
 The run system prompt also has the parts "routine" (`routinePrompt`) and "routine-execution" (`ROUTINE_EXECUTION_PROMPT` or `READ_ONLY_ROUTINE_EXECUTION_PROMPT`, when `automationSource` is schedule, manual or startup) (`server/index.ts:8264`, `:8270`). The readers did not read these texts. A test shows that a run's system prompt contains "Execute this routine now:", "use coordinate_bots for required handoffs" and "after an accepted hand-off, end this turn for automatic resumption". A normal turn does not (`server/routine-delegation.e2e.test.ts:106-110`).
 
@@ -2601,17 +2965,19 @@ For a routine (`routine(routine, forceNew)`, `:45-56`):
 5. Else use the main chat, with `main: true` (`:53`).
 6. Else, on a desktop, there is no destination (`:54-55`). A cloud makes a chat of its own.
 
-The main chat is the bot's first conversation. It does not change when the person writes in, or selects, another chat (`server/routine-results.e2e.test.ts:267-289`). `PATCH /api/bots {mainThreadChoice}` changes it (`:80-83`).
+Changed in v0.1.193 (`c08ab31bbb`, at `eb9059671`): step 4 keeps an available chosen chat on a desktop also when it is a legacy "· Results" chat. "Available" also excludes an archived or a closed chat. A new step comes before step 5: with no chosen chat, a desktop or the owner of a personal Cloud uses the chat of `routine.lastReportedThreadId`, else the chat of the last posted report of the routine (`server/automation-destinations.ts:25-27`, `:74-80`). See the section "Changes up to `eb9059671`", change 6.
 
-So a routine that a bot made in another chat reports into the main chat. It does not report into the chat that made it. The chat that made it keeps one trigger card and no automation lines (`server/routine-results.e2e.test.ts:154-212`). A legacy "<name> · Results" chat as a destination is replaced. The run goes to the main chat. The routine's `resultsThreadId` is cleared. The legacy chat stays (`:89-97`).
+The main chat is the bot's first conversation. It does not change when the person writes in, or selects, another chat (`server/routine-results.e2e.test.ts:267-289`). `PATCH /api/bots {mainThreadChoice}` changes it (`:80-83`). Changed in v0.1.193: after that change, a routine with no chosen chat still reports into the chat of its last report, the earlier main chat (`server/routine-results.e2e.test.ts:84-86` at `eb9059671`).
+
+So a routine that a bot made in another chat reports into the main chat. It does not report into the chat that made it. The chat that made it keeps one trigger card and no automation lines (`server/routine-results.e2e.test.ts:154-212`). A legacy "<name> · Results" chat as a destination is replaced. The run goes to the main chat. The routine's `resultsThreadId` is cleared. The legacy chat stays (`:89-97`). Changed in v0.1.193: on a desktop the legacy chat is kept as the destination, and `resultsThreadId` keeps its id (`server/routine-results.e2e.test.ts:95-99` at `eb9059671`).
 
 For a webhook (`event({webhookId, webhookName, botId})`, `:57-67`):
 
 1. A missing or hidden bot gives no destination.
-2. Use again the results chat of the first earlier run of the same webhook and bot. That chat must exist and must not be a run conversation. It must still be "its own" (on a desktop: titled with the webhook's name rule).
+2. Use again the results chat of the first earlier run of the same webhook and bot. That chat must exist and must not be a run conversation. It must still be "its own" (on a desktop: titled with the webhook's name rule). Changed in v0.1.193: off a Cloud, the chat of the newest posted report of this webhook comes first. The chat must not be archived or closed. Off a Cloud, a chat also stays "its own" when it holds a line of this webhook (`server/automation-destinations.ts:89-92` at `eb9059671`, `c08ab31bbb`).
 3. Else create "<webhookName> · Results".
 
-A webhook run never reports into the main chat or into a person's chat on a desktop (`server/automation-destinations.test.ts:52-67`, `server/automation-reports.e2e.test.ts:314-339`). A results chat is found by its title only: a title that ends with " · Results" or equals `threadTitleFrom("<name> · Results")` (`:24-26`). A results chat is "its own" while no person wrote in it (`askedAt === undefined`, `:29-31`).
+A webhook run never reports into the main chat or into a person's chat on a desktop (`server/automation-destinations.test.ts:52-67`, `server/automation-reports.e2e.test.ts:314-339`). Changed in v0.1.193: off a Cloud, a webhook or an app event can have a preferred chat, and it remembers the chat of its last posted report. A delivery uses that chat when it is an available chat of the bot (`server/webhooks.ts:831-832`, `server/automation-destinations.ts:59-61`, `:88-92` at `eb9059671`). So a webhook run can report into a person's chat. A results chat is found by its title only: a title that ends with " · Results" or equals `threadTitleFrom("<name> · Results")` (`:24-26`). A results chat is "its own" while no person wrote in it (`askedAt === undefined`, `:29-31`).
 
 A routine of `delivery: "brief"` writes no line. Its answer goes to the brief, "which reads it as a small JSON result" (`server/automation-reports.ts:1-6`).
 
@@ -2628,20 +2994,21 @@ When a destination chat is deleted while a run waits, the run task loses `routin
    - Quiet: the last line matches ``QUIET = /^[\s*_`"'.!-]*nothing new[\s*_`"'.!-]*$/i`` (`:19`), or the text is blank and no file was sent.
    - A question: `needsInputQuestion` finds a last non-blank line that starts with `NEEDS INPUT:`, or that line before a closing `Default:` line (`server/runtime-coordinator.ts:36`, `:83-95`). The prefix is removed from that line. A value in `NOTHING_TO_ASK` ("none", "nothing", "n/a", "nil", "-", "—" and some CJK and Russian words) is not a question (`:38`).
    - Else a plain report.
+   - Changed in v0.1.193: a plain report is quiet when the run posted into a room or another thread while it worked, and it sent no file and showed no widget (`server/automation-reports.ts:176-180` at `eb9059671`, `fc2b726eba`). A shown widget counts as content (`52e796a492`). See the section "Changes up to `eb9059671`", changes 2 and 3.
 5. Call `hold` when there is a destination and one of these is true: the reply is not quiet, the last line of this routine in that chat was a failure, or an app note waits. `hold` saves `report: {state: "pending"}` on the run, queues the line and calls `flush` (`:284-288`).
 6. Without a destination, or when quiet: a quiet reply saves `report: {state: "quiet"}`. A reply with no destination only notifies "done" in the run's own thread.
 7. `flush` tries each waiting line in the order it was queued (`:264-282`). It calls `write(line)` (`:223-262`):
-   1. No destination: clear the report state with `noteReport(run.id, undefined)` and drop the line (`:226-228`).
+   1. No destination: clear the report state with `noteReport(run.id, undefined)` and drop the line (`:226-228`). Changed in v0.1.193: an archived or a closed results chat also counts as no destination (`server/automation-reports.ts:139-143`, `:244-247` at `eb9059671`, `c08ab31bbb`).
    2. The results chat is busy: keep the line and return false (`:230`).
    3. A card copy: call `writeCopy` (see 3.12.4).
-   4. A line for this run is already in the chat, or a `routineRun` card for it: save `{state: "posted", threadId, messageId}` and stop (`:235-239`). This stops a second post after a restart.
+   4. A line for this run is already in the chat, or a `routineRun` card for it: save `{state: "posted", threadId, messageId}` and stop (`:235-239`). This stops a second post after a restart. Changed in v0.1.193: a widget copy of the run also counts as its line (`server/automation-reports.ts:253-255` at `eb9059671`).
    5. Build the text. A reply adds an app note (`notes.take`) under it.
    6. A quiet reply after a failure line becomes the recovery line (see 3.12.3). Else a quiet reply saves `{state: "quiet"}`.
    7. Attach the files of the reply's turn, except tool-returned images (`fromTool`). A recovery line gets no files (`sentWith`, `:155-160`).
-   8. Append one bot text line with the `automation` field and its flags (`failed`, `partial`, `recovered`, `needsYou`).
+   8. Append one bot text line with the `automation` field and its flags (`failed`, `partial`, `recovered`, `needsYou`). Changed in v0.1.193: after the line, append a copy of each widget of the run, with `automation.copyOf`. A run with only widgets and no text or file writes no text line, and the report state names the first copy (`server/automation-reports.ts:271-281` at `eb9059671`).
    9. Save `{state: "posted", threadId, messageId}` and call `deps.wrote`.
    10. Set `unread: true` on the results chat for a failure, a question, or `routineRunNeedsReview(run)`.
-   11. Notify "question" or "done" with "<routineName>: <question or text>". A failure line and a recovery line do not notify here. At `e1cc6a290` (in the tag, `81f2821c0`), `notify` also gets the run (`server/automation-reports.ts:261`). A `done` notice of a scheduled run has the mark `routine: true`, and the desktop shows it under the report switch (`server/index.ts:5554`, `src/lib/notify.ts:41`).
+   11. Notify "question" or "done" with "<routineName>: <question or text>". A failure line and a recovery line do not notify here. At `e1cc6a290` (in the tag, `81f2821c0`), `notify` also gets the run (`server/automation-reports.ts:261`). A `done` notice of a scheduled run has the mark `routine: true`, and the desktop shows it under the report switch (`server/index.ts:5554`, `src/lib/notify.ts:41`). Changed in v0.1.193: when the run shows only widgets and has no text, the notice uses the text of the first widget (`server/automation-reports.ts:284` at `eb9059671`, `52e796a492`).
 8. The next flush comes when the server drains queued sends. `drainQueuedSendsNow` calls `automationReports.flush()` before the person's queued messages (`server/index.ts:7020-7032`). The drain is single-entry, because re-entry "would append the same held line twice". There is no retry timer.
 9. At the first flush after a start, every run with `report.state === "pending"` is queued again. A failed run gives a failure line. Else the reply is read again from the run transcript (`:269-276`).
 
@@ -2699,6 +3066,7 @@ When the run asks:
 How a wait ends:
 
 - An approval that the broker resolves with `source === "timeout"` stops the run with "Stopped: nobody answered the approval <subject>" (`server/routine-waits.ts:56`, `server/routines.ts:1275-1280`). At `e1cc6a290` (in the tag, `65780d818`), the line ends with " (<held reason>)" when the event has a held reason (`server/routine-waits.ts:56`, `server/routine-held-reasons.ts:18-24`). The test ends with status "failed", a notify `{kind: "routine-failed"}`, the line "This run didn't finish: Stopped: nobody answered the approval to use COMPOSIO_SEARCH_TOOLS" and a `deny` to the broker (`server/routine-unattended-approval.e2e.test.ts:70-78`). The broker deadline of 15 minutes comes only from a test header comment (`:1-2`).
+- Changed in v0.1.193: while a webhook run waits on a card, it counts as an unfinished run of its webhook. When the webhook then refuses an event with 429 "unfinished", Today changes the text of the question item to "{name} refuses new events until you answer: {question}" (`server/today.ts:347-357`, `server/chat-notices.ts:61` at `eb9059671`, `6087245787`). The run still has no deadline. See the section "Changes up to `eb9059671`", change 4.
 - A question that times out returns null, and the run goes on (`server/routine-waits.ts:56`).
 - Waiting on the person never counts toward the routine's own limit (`activeMs`, `:60-62`). The default limit counts `workedMs` only while the run is running (`server/routine-bounds.ts:66-83`). The default run limit is `ROUTINE_RUN_LIMIT_MINUTES = 180` (`packages/phone-protocol/src/routines.ts:121`). `OMB_ROUTINE_RUN_LIMIT_HOURS` can change it to 1 to 24 hours (`server/routine-run-limits.ts:18-22`).
 - A run that waits stops for the next occurrence after 30 minutes (`ROUTINE_DEFERRAL_NOTICE_MS`, `server/routine-execution.ts:135-144`). The old run becomes "cancelled" with `ROUTINE_SUPERSEDED` = "Stopped waiting: the next scheduled run of this routine started instead". Its sign-in card becomes `stopped: true`, and the named line loses `needsYou` (`server/routine-unanswered-wait.e2e.test.ts:86-108`). This works across a restart, because `waitingSince` is saved.
@@ -2756,11 +3124,20 @@ The client card (`src/components/RoutineRunCard.tsx`):
 | Report that asks (NEEDS INPUT), failure, or a run that needs review | results chat `unread: true` | `server/automation-reports.ts:223-262` |
 | Card copy | results chat `unread: true` | `:212-220` |
 | Recovery line | no change | `server/automation-reports.test.ts:315-338` |
-| Quiet run | no change | `:172-182` |
+| Quiet run. Changed in v0.1.193: also a plain reply of a run that posted into a room or another thread and sent no file or widget (`server/automation-reports.ts:176-180` at `eb9059671`) | no change | `:172-182` |
 | Run conversation at first running update | `unread: false` | `server/index.ts:8564-8572` |
 | Person writes in a run conversation, then marks the run seen | conversation becomes a normal chat with `unread: true` | `server/routine-results.e2e.test.ts:74-79` |
 
 `routineRunNeedsReview(run, reply?)` decides "To review" (`server/automation-reports.ts:35-39`). It is true when the run failed or was missed. It is true when the run waits, unless `attention === ROUTINE_HANDOFF_WAIT` ("Waiting for work it handed on to finish", `packages/phone-protocol/src/routines.ts:128`). For a completed run, it is true only when the output ends on a NEEDS INPUT question.
+
+Changed in v0.1.193 (`19fe17442e`, `3e1006ec6d`, at `eb9059671`): a report line that asks (NEEDS INPUT, `automation.needsYou: true`, not a copy) also waits on the person, as a card does. Its chat shows under Needs you, not among the chats to review. The wait has the kind `question` (`server/host/person-waits.ts:30-49`). The newest question of a routine stops waiting in each of these cases:
+
+1. The person writes in the chat after it (`:42`).
+2. A later report of the same routine asks nothing. A failure line counts as such a report (`:45`).
+3. The question is older than the 7-day window (`:62-70`).
+4. The chat is closed (`:64`).
+
+A quiet run writes no line, so it does not settle the question. See the section "Changes up to `eb9059671`", change 5.
 
 A person's own held-unread mark (`heldUnread`) stays through a quiet run and ends with a report (`server/automation-reports.test.ts:159-170`). That is behaviour of the store, not of this file.
 
@@ -3544,7 +3921,7 @@ The timers and limits agree with the documents: `WAIT_TICK_MS = 5_000`, `URL_CHE
 A webhook is a stored record. It maps a private address to a bot and to one of three actions:
 
 - delivery `"run"` (the default): the server queues a run in the run store, and the run starts a turn.
-- delivery `"post"` with no room: the server appends the payload text to a stable "Updates" thread of the bot, with no turn.
+- delivery `"post"` with no room: the server appends the payload text to a stable "Updates" thread of the bot, with no turn. Changed in v0.1.193: off a Cloud, a preferred or last-reported chat of the bot comes first (`server/webhooks.ts:831-832`, `:846` at `eb9059671`).
 - delivery `"post"` with a room: the server appends one bot-authored message to the room, with no turn.
 
 `WebhookManager` in `server/webhooks.ts` owns the record, its file, its secret, the admission rules and the dispatch. A separate HTTP server in `server/webhook-ingress.ts` receives the calls.
@@ -3597,7 +3974,7 @@ The stored record is `storedWebhookSchema` (`server/webhooks.ts:136-164`). Secti
 1. Create (`server/webhooks.ts:461-482`): the manager checks that the file is writable and validates the input. A missing bot gives 400 "That `<product>` no longer exists". With a `groupId` it checks room membership. It makes the id, the endpoint and the secret, puts the record first, saves and emits.
    - The route hides bots that the viewer cannot see. It replaces `botId` with a random UUID, so the create fails as for a missing bot (`server/routes/webhooks.ts:31-33`).
    - The editor makes a webhook enabled at once, with no verification step (`src/lib/webhooks.ts:18-25`).
-2. Update (`server/webhooks.ts:510-544`): the manager merges, cleans again and checks the bot and the room. With `patch.enabled === false` it calls `cancelQueued(id, "The webhook was paused before this delivery started")` (`:538-540`).
+2. Update (`server/webhooks.ts:510-544`): the manager merges, cleans again and checks the bot and the room. With `patch.enabled === false` it calls `cancelQueued(id, "The webhook was paused before this delivery started")` (`:538-540`). Changed in v0.1.193: a patch can set `preferredThreadId` or clear it with `null`. A chat that is not available to the bot, or a webhook with a room, gives 400 "Choose an available conversation belonging to this bot". A change of bot, or a room, clears `lastReportedThreadId`, `resultsThreadId` and `preferredThreadId` (`server/webhooks.ts:131`, `:536-542` at `eb9059671`, `c08ab31bbb`).
 3. Remove (`:546-560`): the record moves to `deleted`. The list drops entries older than 7 days, replaces an entry with the same id and keeps the last 50 (`MAX_DELETED`, `:98`). The manager drops the delivery receipts with the prefix `endpointId:` (`:553`), the attempts and the rate entry. It cancels queued runs with "The webhook was deleted before this delivery started", saves and emits `webhook.deleted`.
 4. Restore (`:562-574`): within 7 days (`RESTORE_WINDOW_MS`, `:97`), if no live webhook has the same id or `endpointId`. A missing bot gives 410 "The assigned bot no longer exists". The same URL and secret come back. The receipts do not come back, so a restored webhook has no deduplication history in this file.
 5. Remove for a bot (`:601-618`): permanent, with no Undo. Queued runs get "The assigned `<product>` was deleted".
@@ -3647,7 +4024,7 @@ Every reply has `content-type: application/json`, `cache-control: no-store` and 
 3. Event types are set, and the event name is missing or not listed: attempt "ignored", 202, with the reason `Event type “X” is not enabled` or "Event type is missing" (`:687-690`).
 4. The payload filter (skipped for a person's run) does not match: attempt "ignored", 202, `Field “X” does not match the payload filter` (`:692-693`).
 5. Deduplication, when the caller gave a delivery id (see below) (`:695-712`).
-6. Queue depth: `pendingRuns(id) >= maxPendingRuns` (3 by default) gives 429 "This webhook already has N unfinished task(s) (its limit is M). Retry after one finishes, or raise \"Unfinished tasks at once\" in the webhook's settings." (`:716-721`). The comment at `:715` says that the deduplication comes first, so a retry stays idempotent while the queue is full.
+6. Queue depth: `pendingRuns(id) >= maxPendingRuns` (3 by default) gives 429 "This webhook already has N unfinished task(s) (its limit is M). Retry after one finishes, or raise \"Unfinished tasks at once\" in the webhook's settings." (`:716-721`). The comment at `:715` says that the deduplication comes first, so a retry stays idempotent while the queue is full. The count includes queued, running and waiting runs, so a run that waits on a question holds its place (`activeWebhookRunCount`, `server/routines.ts:843-846`, wired at `server/index.ts:9317` at `eb9059671`). Changed in v0.1.193: Today names such a webhook. The question item of the waiting run gets the text "{name} refuses new events until you answer: {question}" (`server/today.ts:347-357`, `server/chat-notices.ts:61` at `eb9059671`, `6087245787`). The waiting run still has no deadline. See the section "Changes up to `eb9059671`", change 4.
 7. Rate: 10 or more admitted deliveries in the last 60 s for the endpoint give 429 "Webhook rate limit exceeded" (`:723-726`).
 8. The delivery id is the given id, or a random UUID (`:727`).
 
@@ -3693,7 +4070,7 @@ So for a run, the window is the union of the 7 days of the run store (or a run t
 
 `dispatch` for delivery `"run"` (`:823-850`):
 
-1. Call `enqueue({ ... prompt: eventPrompt(...), ... byPerson })`.
+1. Call `enqueue({ ... prompt: eventPrompt(...), ... byPerson })`. Changed in v0.1.193: off a Cloud, the call also gives `resultsThreadId`. This is the preferred chat, else the last-reported chat, when `canChooseEventThread` allows it (`server/webhooks.ts:831-832`, `:866` at `eb9059671`, `c08ab31bbb`). `canChooseEventThread` is false on a Cloud (`server/automation-destinations.ts:59-61`). After a posted report, the host stores the chat as `lastReportedThreadId` of the webhook, except for a wait (`server/routines.ts:551-552`, `server/webhooks.ts:557-563`, `server/index.ts:9329`).
 2. Push a receipt with the run id. Set `lastRunId`. Record the attempt "accepted" 202 with the run id.
 3. Do one `save()`. Return `{runId, deliveryId, duplicate: false}`.
 
@@ -3733,9 +4110,10 @@ Run now (`test(id, payload)`, `:653-667`) is the person's test button:
 1. With no `post` sink: 503 "This server cannot post webhook messages to chat".
 2. `resolvePostThread(trigger, false)` gives the thread. An empty result gives 503 "This server could not resolve a destination thread for this delivery". There is no fallback to a run (`:801`).
 3. Store `resultsThreadId`. The text is `payload.text` if it is a non-empty string, else the serialized payload. Post `text.slice(0, 20000)` (`:812`).
+   - Changed in v0.1.193: off a Cloud, step 2 first uses the preferred chat, else the last-reported chat, when `canChooseEventThread` allows it. After the post, the manager stores the chat as `lastReportedThreadId` when `canChooseEventThread` allows it (`server/webhooks.ts:831-837`, `:846` at `eb9059671`, `c08ab31bbb`). So a post delivery can go into a chat where the person works.
 4. Push a receipt with `runId: "post"`. Record the attempt "accepted" 202 "Posted to chat (no task run)". Save (`:819`).
 
-The composition root reuses `resultsThreadId` while its task exists. Else it calls `store.createTask(botId, "Updates", false)` (`server/index.ts:9335-9351`). The `post` sink appends `{role: "bot", kind: "text", text, webhookPost: true}` and marks the task unread. If the person deletes the "Updates" task, the next delivery opens a new one (`server/webhook-post-thread.e2e.test.ts:28-38`).
+The composition root reuses `resultsThreadId` while its task exists. Else it calls `store.createTask(botId, "Updates", false)` (`server/index.ts:9335-9351`). The `post` sink appends `{role: "bot", kind: "text", text, webhookPost: true}` and marks the task unread. If the person deletes the "Updates" task, the next delivery opens a new one (`server/webhook-post-thread.e2e.test.ts:28-38`). Changed in v0.1.193: this rule moved to `postThread`, and it also opens a new "Updates" task when the old one is archived or closed (`server/automation-destinations.ts:55-58`, wired at `server/index.ts:9324` at `eb9059671`).
 
 The post comes before the receipt save (`server/webhooks.ts:812` then `:819`). A crash between the two lets a retry post again.
 
@@ -3807,7 +4185,7 @@ The post comes before the receipt save (`server/webhooks.ts:746` then `:766`). A
    - It marks the thread of each webhook run and its event chat. On a Cloud it always does this. Off a Cloud it skips runs with `eventSource === "wait"`, because the follow-up of a wait runs in the person's own chat (`:146-147`). At `238f2c67e` it skips each run that is not an outside event, so on a Cloud it also skips a wait follow-up with `waitSetBy` (changed in v0.1.187, `:147-159`).
    - Then it marks each active hand-off node whose source chain is outside-driven.
    - So a restart does not lose the lineage.
-7. A thread post and a room post also make the thread outside-driven, because the line has `webhookPost: true` (`:71`, `server/host/webhook-room-deps.ts:76-86`).
+7. A thread post and a room post also make the thread outside-driven, because the line has `webhookPost: true` (`:71`, `server/host/webhook-room-deps.ts:76-86`). Changed in v0.1.193, from a read of the code with no test: off a Cloud, a post delivery can go into a chosen or last-reported chat of the person (section 3.15, "Post to a chat"). That chat is then outside-driven while the line stays in it, so `handsNoLevel` is true for it (`server/host/outside-lineage.ts:72-77`, `server/webhooks.ts:831-837` at `eb9059671`).
 
 #### What applies on a local server, and what applies only on a Cloud
 
@@ -4000,7 +4378,7 @@ The pure rules are in `server/host/check-plan.ts`:
 8. Runs (`:341-351`): for a brief routine, report the finished runs of other routines since the cursor and move the cursor at once.
 9. If there are items, save a pending entry `chk-<uuid>`, keep the full headers in memory (`handed`), and build the prompt (`:355-367`).
 10. Save the state. For a brief routine, call `brief.report(report)` (`:368-369`).
-11. Return `{ run?: {key, prompt}, trouble?, wakeAt? }` (`:370-371`). No `run` means no turn and no run row.
+11. Return `{ run?: {key, prompt}, trouble?, wakeAt? }` (`:370-371`). No `run` means no turn and no run row. Changed in v0.1.193: the result also has `read`, the sources that the checks read. With no hold, it has no `read` in two cases: the engine cannot fence the run, or the helper models left the mail unsorted (`server/host/routine-checks.ts:379` at `eb9059671`).
 
 A read that fails is never "nothing new". The streak `{since, count, signedOut?, lastAt}` grows, the cursor stays, and the next read waits `min(2 h, 15 min * 2^(count-1))` (`:190-201`). The person sees `troubleSentence` (`:108-114`):
 
@@ -4094,7 +4472,7 @@ Dismiss on the card: "Security invariant: only the owner or an admin dismisses, 
 
 Run now on the watch (`server/routines.ts:1115-1119`, `:1243-1252`):
 
-- nothing found: the manual run completes with "Nothing new since the last check" and `report: {state: "quiet"}` (`server/routine-lines.ts:9`).
+- nothing found: the manual run completes with "Nothing new since the last check" and `report: {state: "quiet"}` (`server/routine-lines.ts:9`). Changed in v0.1.193: the line names the sources that the checks read, says that the findings of a brief watch go to the brief, or says that work waits for another active run. The plain line stays only when no source is in `read` (`server/routine-lines.ts:141-146`, `server/routines.ts:1257` at `eb9059671`). See the section "Changes up to `eb9059671`", change 1.
 - items found: the manual run takes the prompt and the `checkKey`.
 - trouble: the run fails with the trouble text.
 
@@ -4163,7 +4541,7 @@ text of the run is the cause, with a capital first letter
    `POST /api/internal/trigger-requests` (`server/index.ts:13122-13192`).
 5. On a Team Cloud, a hidden routine gives 404 and a change without the
    `edit` level gives 403 (`server/index.ts:12546-12550`,
-   `server/host/bot-access-gate.ts:32-42`, `:72-74`).
+   `server/host/bot-access-gate.ts:32-42`, `:72-74`). At `eb9059671` the lines are `:33-43` and `:73-75`, because one import line was added (`81bd2fee98`). The routine rules did not change.
 
 **"Automations stay within the accounts each bot may use" (v0.1.178).** This
 change is only for app-event automations. Routines, webhooks, check-backs
@@ -4263,7 +4641,8 @@ The wire record is in `packages/phone-protocol/src/routines.ts:144-196`. The ser
 | `attachments` | max 50 of `{ id, kind, name, path, size }`, optional | files given to each run. Not for a room goal or a cloud run | `server/routine-attachments.ts:6-30`, `server/routine-input.ts:67-72` |
 | `sourceThreadId` | string, optional | the chat where it was made. Set only from a confirmed chat card | `server/routines.ts:576-577` |
 | `computer` | `"local"` \| `"vm"` \| `"cloud"` \| `"browser"`, optional | the computer that its runs use, before the bot's Works on setting. Only a bot routine that does not run on the cloud desktop keeps it. A chat card keeps the computer that the person chose for the chat. `null` in an update clears it. For a bot on its team's computer, only `"cloud"` is accepted. It is not dropped when the bot changes (changed in v0.1.190) | `packages/phone-protocol/src/routines.ts:145`, `:198`, `server/routine-computer.ts:7-18`, `server/routines.ts:568`, `:628`, `:631` at `54a74441f` |
-| `resultsThreadId` | string, optional | where the results go. Dropped when the bot changes | `server/routine-run-definition.ts:6-23`, `server/routines.ts:642` |
+| `resultsThreadId` | string, optional | where the results go. Dropped when the bot changes. Changed in v0.1.193: a run that uses the chat of the last report does not write it (`server/routine-run-definition.ts:16` at `eb9059671`). The input rule moved to `applyResultsInput` (`server/routine-run-definition.ts:46-66` at `eb9059671`) | `server/routine-run-definition.ts:6-23`, `server/routines.ts:642` |
+| `lastReportedThreadId` | string, optional | the chat of the last posted report, used when no chat is chosen. Added in v0.1.193. Off on a Team Cloud. Cleared when the bot or the target changes | `packages/phone-protocol/src/routines.ts:200`, `server/routines.ts:553-558`, `:658`, `server/routine-load.ts:107` at `eb9059671` |
 | `installedPackage` | `{ installId, key, parts }`, optional | the stamp of an installed package | `server/routines.ts:88`, `:94-98`, `server/routine-load.ts:20-32` |
 | `nextRunAt` | ms \| `null` | the cursor: the next due time. `null` when off or ended | `server/routines.ts:569`, `:635-637`, `:1390-1402` |
 | `createdAt` | ms | set at create | `server/routines.ts:579-580` |
@@ -4292,9 +4671,10 @@ The wire record is in `packages/phone-protocol/src/routines.ts:198-258`. The ser
 | `webhookId`, `deliveryId` | string, optional | the outside event identity | `server/routines.ts:763-771` |
 | `threadId` | string, optional | the conversation of the run. A retried run keeps it | `server/routines.ts:1148-1155` |
 | `executionThreadId` | string, optional | the room task of a team-goal run | `packages/phone-protocol/src/routines.ts:198-258` |
-| `sourceThreadId`, `resultsThreadId` | string, optional | where it was asked from, where the results go | `server/routine-load.ts:123-145` |
+| `sourceThreadId`, `resultsThreadId` | string, optional | where it was asked from, where the results go. Changed in v0.1.193: for a routine with no chosen chat, the chat of its last report (`previous`). For a webhook run off a Cloud, the preferred or last-reported chat of the webhook | `server/routine-load.ts:123-145`, `server/routine-run-definition.ts:16`, `server/webhooks.ts:866` at `eb9059671` |
 | `startedAt`, `finishedAt` | ms, optional | start and end | `server/routines.ts:1162`, `:1382-1388` |
 | `output` | string, max 2,000, optional | the last reply, with secrets redacted | `server/routines.ts:1282-1283` |
+| `outputParams` | object, optional | the parameters of a coded output line, for example `{checked: <part key>}` of a quiet Run now. Added in v0.1.193 | `packages/phone-protocol/src/routines.ts:239`, `server/routine-lines.ts:141-146` at `eb9059671` |
 | `error` | string, max 500, optional | the failure text, with secrets redacted | `server/routines.ts:1382-1388` |
 | `errorCode`, `errorParams`, `attentionCode`, `attentionParams` | optional | the coded lines for translation | `packages/phone-protocol/src/routines.ts:198-258` |
 | `attention` | string, optional | "Concise, redacted question or approval reason". The yellow line while queued or waiting | `packages/phone-protocol/src/routines.ts:243-245` |
@@ -4541,12 +4921,12 @@ The event receipts of webhooks are a different ledger in the same file: `webhook
 
 | State | Meaning |
 |---|---|
-| absent | no report decided yet, or cleared because the run has no destination (`server/automation-reports.ts:227`) |
+| absent | no report decided yet, or cleared because the run has no destination (`server/automation-reports.ts:227`). Changed in v0.1.193: an archived or closed results chat is not a destination, so it also clears the state (`server/automation-reports.ts:139-143`, `:244-247` at `eb9059671`, `c08ab31bbb`) |
 | `{state: "pending"}` | a line waits to be written. Saved before the line is queued (`:285`) |
-| `{state: "quiet"}` | the run had nothing to say |
+| `{state: "quiet"}` | the run had nothing to say. Changed in v0.1.193: also a run that posted into a room or another thread while it worked, when its reply asks no question, sends no file and shows no widget (`server/automation-reports.ts:176-180`, `:266`, `:384` at `eb9059671`, `fc2b726eba`). A quiet Run now of a watch also saves this state, and its `output` names the sources that its checks read (`server/routines.ts:1257` at `eb9059671`) |
 | `{state: "posted", threadId, messageId}` | the line is in the results chat |
 
-`noteReport` sets or deletes `run.report`, then calls `saveLater()` and `emitRun` (`server/routines.ts:545-553`). `saveLater` is `saveSoon` (`:1535`). It writes at once, or at the end of the current synchronous batch before the event loop yields (`server/save-batch.ts:2-5`, `:21-24`). A failed write is tried again at the next save (`:30-35`).
+`noteReport` sets or deletes `run.report`, then calls `saveLater()` and `emitRun` (`server/routines.ts:545-553`). Changed in v0.1.193: a new posted report of a routine run also sets `routine.lastReportedThreadId` and emits the routine. The host turns this off on a Team Cloud only. A new posted report of a webhook or app-event run calls `rememberEventReport`. A wait run does neither (`server/routines.ts:548-559`, `server/index.ts:8678` at `eb9059671`, `c08ab31bbb`). `saveLater` is `saveSoon` (`:1535`). It writes at once, or at the end of the current synchronous batch before the event loop yields (`server/save-batch.ts:2-5`, `:21-24`). A failed write is tried again at the next save (`:30-35`).
 
 #### Run fields that results read or write
 
@@ -4558,6 +4938,7 @@ The event receipts of webhooks are a different ledger in the same file: `webhook
 | `error`, `errorCode`, `errorParams` | redacted, ≤500 characters (`RUN_LINE_MAX`) | `server/routine-lines.ts:60`, `:93-115` |
 | `attention`, `attentionCode`, `attentionParams` | the wait text, ≤500 characters | same |
 | `outputCode` | key of a coded output line | `:68-74` |
+| `outputParams` | the parameters of a coded output line, for example `{checked}` of a quiet Run now. Added in v0.1.193 | `server/routine-lines.ts:141-146` at `eb9059671` |
 | `partial` | the reply came back but a step failed or was not allowed | |
 | `deliver` | "brief" or not | |
 | `eventSource`, `triggerSource`, `manual` | the trigger of the line: `eventSource ?? triggerSource ?? (manual ? "manual" : "schedule")` | `server/automation-reports.ts:138-141` |
@@ -4587,9 +4968,9 @@ A coded line stores the English text and, beside it, a key and its parameters. "
 | `failed?` | boolean | a failure line |
 | `partial?` | boolean | with `failed`: the reply came back but a step failed or was not allowed |
 | `recovered?` | boolean | the recovery line |
-| `copyOf?` | string | the id of the card in the run conversation that this line stands for |
+| `copyOf?` | string | the id of the card in the run conversation that this line stands for. Changed in v0.1.193: also the id of a widget that the run showed, on a `widget` row that copies it (`server/automation-reports.ts:278-280` at `eb9059671`, `52e796a492`) |
 
-The line is a normal bot `Message` of kind "text" or "options" in the results chat. Its `attachments` come from the run's last turn, without tool-returned images. These flags can combine in states that have no meaning: `partial` without `failed`, or `recovered` with `failed`. Only the writer code stops this.
+The line is a normal bot `Message` of kind "text" or "options" in the results chat. Changed in v0.1.193: a copy of a widget is a bot `Message` of kind "widget" under the line. A run with only widgets and no text or file writes no text line (`server/automation-reports.ts:271-280` at `eb9059671`, `52e796a492`). Its `attachments` come from the run's last turn, without tool-returned images. These flags can combine in states that have no meaning: `partial` without `failed`, or `recovered` with `failed`. Only the writer code stops this.
 
 #### `RoutineRunCardData` (the `routineRun` field of a `routine.run` message)
 
@@ -4619,7 +5000,7 @@ The line is a normal bot `Message` of kind "text" or "options" in the results ch
 
 `routines.json` also holds the flag `frozenResultsCleared`. It makes a one-time migration run once: it clears a destination that versions v0.1.98 to v0.1.107 saved as the oldest thread or an archived chat (`server/routine-results.e2e.test.ts:320-349`).
 
-What is in memory only: the `waiting` map of held lines (card copies included), and the flags `resumed` and `flushing` (`server/automation-reports.ts:128-130`). A card copy that waits on a busy chat is not saved, because `hold` calls `noteReport` only for lines that are not cards (`:285`).
+What is in memory only: the `waiting` map of held lines (card copies included), and the flags `resumed` and `flushing` (`server/automation-reports.ts:128-130`). Changed in v0.1.193: the `marks` map (`runId -> "posted" | "kept"`) is also in memory only. A restart loses it (`server/automation-reports.ts:134` at `eb9059671`, `fc2b726eba`). A card copy that waits on a busy chat is not saved, because `hold` calls `noteReport` only for lines that are not cards (`:285`).
 
 ### 4.7 check-backs.json
 
@@ -4759,7 +5140,8 @@ Stored webhook (`storedWebhookSchema`, `:136-164`):
 | `createdAt`, `updatedAt` | number | each delivery updates `updatedAt` (`:758`, `:817`, `:841`) |
 | `lastReceivedAt` | number, optional | |
 | `lastRunId` | string, optional | |
-| `resultsThreadId` | string, optional | delivery `"post"` only. The stable "Updates" thread, made on the first delivery and reused after (`packages/phone-protocol/src/webhooks.ts:17-21`). |
+| `resultsThreadId` | string, optional | delivery `"post"` only. The stable "Updates" thread, made on the first delivery and reused after (`packages/phone-protocol/src/webhooks.ts:17-21`). Changed in v0.1.193: a new "Updates" thread replaces an archived or closed one, and off a Cloud a preferred or last-reported chat comes first (`server/automation-destinations.ts:55-58`, `server/webhooks.ts:831-832` at `eb9059671`). |
+| `preferredThreadId`, `lastReportedThreadId` | string, optional | the chat that the person chose for the reports, and the chat of the last posted report. Used off a Cloud only, when the chat is an available chat of the bot. Added in v0.1.193 | `server/webhooks.ts:153-154`, `:536-542`, `:831-832`, `:846` at `eb9059671` |
 | `deliveryCount` | integer ≥ 0 | |
 | `verificationPending` | boolean, optional | |
 | `verifiedAt` | number, optional | |
@@ -5138,7 +5520,7 @@ The interval anchor (src/lib/routine-calendar.ts):
 **Continuity** (repeating bot tasks only, :793-801). The checkbox is "Remember the last run". The help reads: "Each run starts with the previous run's report, so the bot knows what it found last time. Good for checks like QA or monitoring." It is hidden for a one-time routine (src/components/RoutineCalendarPage.simple.test.ts:312-316, :334-336). A toggle saves `PATCH /api/routines/{id}` with `continuity: true/false` (:338-363).
 
 **Results destination** (src/components/routines/ResultsDestination.tsx, editor :802-804). The editor passes `allowCurrent` for an existing routine.
-- Off a team: the label is "Post results to". The options are "Keep current destination" (only with `allowCurrent`, value `undefined`), "The bot's main thread" (value `null`), and the bot's threads. Run threads are left out. The threads are grouped by project folder, then "No folder". A missing id shows a disabled, selected "Thread unavailable. Choose another." (:45-74). The help reads: "Each run starts with fresh context. Dated results collect here, in the bot's main thread unless you choose another; full execution details stay in Run logs." The select is disabled without a bot.
+- Off a team: the label is "Post results to". The options are "Keep current destination" (only with `allowCurrent`, value `undefined`), "The bot's main thread" (value `null`), and the bot's threads. Run threads are left out. The threads are grouped by project folder, then "No folder". A missing id shows a disabled, selected "Thread unavailable. Choose another." (:45-74). The help reads: "Each run starts with fresh context. Dated results collect here, in the bot's main thread unless you choose another; full execution details stay in Run logs." The select is disabled without a bot. Changed in v0.1.193 on the server: with no chosen chat, a desktop or the owner of a personal Cloud first uses the chat of the last report of the routine. Only after that does the server use the main chat (`server/automation-destinations.ts:76-81` at `eb9059671`, `c08ab31bbb`). The UI text at `eb9059671` was not checked.
 - On a team (`TeamResultsDestination`, :76-91): "Keep current destination" (only if current), "Just me" and "Shared chat". "Just me" keeps the person's own private chat id or sends `"just-me"` (`RESULTS_JUST_ME`, packages/phone-protocol/src/routines.ts:289). "Shared chat" sends `mainThreadId ?? null`. The help reads: "Just me: only you see what it reports. Shared chat: everyone who can use the bot sees it."
 - The default comes from `resultsOfPlace(place, botId)` (:18-27). Its doc says the default is the audience of the place where the form opened. On a team it is the shared chat only while this bot's shared chat is on screen. Everywhere else on a team it is the person alone. Off a team it is `undefined`. The person's own default bot gives `null`. The Automations page itself gives "just-me" (ResultsDestination.test.ts:59-68).
 - `RoutineAudience` (:35-43) shows a `role="note"` line on a team: "Private · only you" or, for example, "Shared · everyone in Acme can see".
@@ -5489,7 +5871,7 @@ The error classes (:244-252) look at `run.error`, plus "run limit" when `goalSta
 `latestRun` is the first run that is not queued and not a counted skip (:243). `orderAutomations` (:298-305) ranks needs-you 0, working 1, paused 2, done 3. Then it sorts by the soonest `nextRunAt` (null is last), then by name with `localeCompare`.
 
 **Run lines** (`runLine`, :333-347):
-- ✓ completed: "Nothing new" when `report.state === "quiet"`, else the first non-empty output line, cut to 110 chars (109 + "…"), else "Done".
+- ✓ completed: "Nothing new" when `report.state === "quiet"`, else the first non-empty output line, cut to 110 chars (109 + "…"), else "Done". Changed in v0.1.193 on the server: a quiet Run now of a watch stores an `output` line such as "Checked {checked}: nothing new needed the AI, so no run started.", with `outputCode` and `outputParams`, and `report: {state: "quiet"}` (`server/routine-lines.ts:9-12`, `:141-146`, `server/routines.ts:1257` at `eb9059671`). A run that posted into a room or another thread can also be quiet (section 4.6). The client rule at `eb9059671` was not checked.
 - waiting: "…" "Waiting for work it handed on to finish", or "!" "It's waiting for your answer.".
 - running or queued: "…" "running now".
 - cancelled: ✗ "Stopped: {reason}" or "Stopped".
@@ -5697,7 +6079,7 @@ The test expects the status word "Working" (:199, :221, :251-252, :272). The cod
 4. Each run works in its own conversation. Only its result comes to the bot's chat, as one bot message with a small line that names the automation and the time (:15-23). "A run with nothing to tell you stays quiet: no message, no unread dot, no notification, and the automation's card says **Nothing new**." (:17).
 5. A question shows **needs you**. The person answers there or reacts 👍/👎. Choices and approvals are copied into the chat, and an answer there carries the run on. "When a run can't finish, the chat says so once, with what to fix." (:19).
 6. A run's message never lands mid-conversation. It waits until after the bot's reply (:21). **See run**, **Back to results** and **Run logs** exist. Background run conversations are hidden from the sidebar and the mobile pickers (:23).
-7. **Post results to** a chosen thread or "The bot's main thread" (:25). Without a chosen thread, each run reports into the main thread as it is when the run starts. A change of destination affects future runs only. A deleted results thread makes its hidden execution threads visible (:29).
+7. **Post results to** a chosen thread or "The bot's main thread" (:25). Without a chosen thread, each run reports into the main thread as it is when the run starts. A change of destination affects future runs only. A deleted results thread makes its hidden execution threads visible (:29). Changed in v0.1.193 on the server: without a chosen thread, a desktop or the owner of a personal Cloud first uses the chat of the last report of the routine (`server/automation-destinations.ts:76-80` at `eb9059671`, `c08ab31bbb`). The docs page at `eb9059671` was not checked.
 8. On the hosted cloud workspace, an automation started by an outside event or written by someone else reports into a chat of its own (:25).
 9. A bot creates, changes, pauses, resumes and deletes its own routines from chat without a question. Each change is one line with **Undo**. A routine for another bot asks first, unless the conversation has Full access (:27).
 10. **Remember the last run**: each run starts with the previous run's report, up to 2,000 characters. Repeating, single-bot routines only (:31-33).
@@ -5883,7 +6265,7 @@ In the tests the readers read, no test uses a person's real data. The end-to-end
 - `server/automation-reports.test.ts` (814 lines):
   - `readRunReply`: "NOTHING NEW" in each form is quiet, a sentence that mentions it is not, blank is quiet unless a file is attached, and NEEDS INPUT becomes a question (`:14-34`).
   - `routineRunNeedsReview` for each status. A closing question still counts after the output is cut to 2,000 (`:36-63`).
-  - One report line, `posted` state, no unread mark for a plain report (`:143-157`). Quiet writes nothing (`:172-182`). NEEDS INPUT sets unread and notifies a question (`:184-192`).
+  - One report line, `posted` state, no unread mark for a plain report (`:143-157`). Quiet writes nothing (`:172-182`). Changed in v0.1.193: new tests cover the post marks of a run that posted into a room or another thread. They check four things: no second copy, a question still asked, no mark from a conversation that is not an active run or from a newer run, and the reply after a refused room post (`server/automation-reports.test.ts:186`, `:202`, `:221`, `:230`, `:242` at `eb9059671`). Other tests cover the widget copies (`:522-586` at `eb9059671`). NEEDS INPUT sets unread and notifies a question (`:184-192`).
   - A busy chat holds the report and writes it once after the turn (`:202-218`). Lines are written in the order the runs finished (`:230-240`). A restart writes a pending report once (`:242-255`).
   - Failure, partial and recovery lines, and the German text (`:257-361`).
   - Recovery rules with card copies, queued failures and restarts (`:363-429`).
@@ -5905,7 +6287,7 @@ In the tests the readers read, no test uses a person's real data. The end-to-end
   - A missed run gives a card (`:408-438`).
   - `attach_file` (`:440-490`).
 - `server/routine-results.e2e.test.ts` (349 lines):
-  - Reports go to the main chat.
+  - Reports go to the main chat. Changed in v0.1.193: after a change of the main chat, a Run now still reports into the earlier main chat, and a chosen legacy "· Results" chat is kept (`:84-86`, `:95-99` at `eb9059671`).
   - Each run works in a fresh hidden conversation.
   - A run conversation is refused as a destination.
   - After a deleted destination, the next run reports into the main chat.
@@ -5916,15 +6298,15 @@ In the tests the readers read, no test uses a person's real data. The end-to-end
 - `server/routine-unattended-approval.e2e.test.ts` (79 lines): an approval nobody answers stops the run with "Stopped: nobody answered the approval to use COMPOSIO_SEARCH_TOOLS". A marker file makes the broker deadline expire early (`:1-78`).
 - `server/routine-run-broadcast.e2e.test.ts` (150 lines): bot frames announce the run task but never carry messages (`:115-149`).
 - `server/automations-lifecycle.e2e.test.ts` (96 lines): on and off, a passed one-time schedule, bot deletion, orphan clean-up at start, and a schedule across a restart (`:41-91`).
-- Small unit tests: `server/automation-destinations.test.ts` (68 lines, cloud and desktop webhook chats), `server/routine-lines.test.ts` (96 lines, catalog equals the locale, secret scrub, cut rules, `clipRunOutput`), `server/routine-run-card.test.ts` (16 lines, fallback text in English and German), `server/routine-run-history.test.ts` (20 lines, fair eviction, active rows kept).
+- Small unit tests: `server/automation-destinations.test.ts` (68 lines, cloud and desktop webhook chats. Changed in v0.1.193: 103 lines at `eb9059671`, with two tests of the last-report chat of a routine off a Cloud, `:26`, `:37`), `server/routine-lines.test.ts` (96 lines, catalog equals the locale, secret scrub, cut rules, `clipRunOutput`), `server/routine-run-card.test.ts` (16 lines, fallback text in English and German), `server/routine-run-history.test.ts` (20 lines, fair eviction, active rows kept).
 - UI tests: `src/components/ChatView.automation.test.ts` (177 lines), `src/components/RoutineRunCard.test.ts` (157 lines), `src/components/RunLog.test.ts` (57 lines), `src/components/RoutineResultsNavigation.test.ts` (177 lines).
 
 #### Gaps in the tests
 
 These gaps apply to the tests that the readers read.
 
-- `server/automation-destinations.test.ts` does not test `routine()` on a desktop: the main chat fallback, the legacy results chat, the hidden bot.
-- No test read shows a one-time or webhook run that waits on an unanswered question. Such a run has no next occurrence to supersede it.
+- `server/automation-destinations.test.ts` does not test `routine()` on a desktop: the main chat fallback, the legacy results chat, the hidden bot. Changed in v0.1.193: it now tests `routine()` off a Cloud for three cases: the chat of the last report, a chosen chat that wins, and the main chat when the last chat is closed or missing (`server/automation-destinations.test.ts:26-47` at `eb9059671`). Only the end-to-end test covers the legacy results chat (`server/routine-results.e2e.test.ts:95-99`). No test covers the hidden bot.
+- No test read shows a one-time or webhook run that waits on an unanswered question. Such a run has no next occurrence to supersede it. Changed in v0.1.193: `server/today.test.ts:314` at `eb9059671` shows a webhook run that waits on a question while its webhook refuses events. The test checks only the text of Today. No test ends that wait.
 - No test read covers a card copy held for a busy chat across a restart. The copy is in memory only.
 
 #### What to keep for the Rust port
@@ -6285,10 +6667,10 @@ New in v0.1.190: `server/webhook-github.test.ts` (234 lines at `54a74441f`).
 | | `wakeAt` and the hourly Cloud wake. Trouble keeps `checkedAt` unset. | `:291-321` |
 | | Cap of 24 a day. Backoff with one notice per streak. | `:323-359` |
 | | A busy bot holds a check run 2 h with no notice and no failure. | `:361-374` |
-| | Run now quiet or filled. Pause releases. Fields persist. Validation texts. | `:376-430` |
+| | Run now quiet or filled. Changed in v0.1.193: the quiet line names the sources that the checks read, the brief, or a hold by another run (`:376`, `:398`, `:414` at `eb9059671`). Pause releases. Fields persist. Validation texts. | `:376-430` |
 | `server/host/routine-checks.test.ts` (fake reads) | One batched run, cursor only on commit, a failed run returns its items. | `:83-128` |
 | | Read trouble with retry delay. Several accounts. Only allowed apps. | `:130-163` |
-| | An engine with no fence: no run, `unfenced`, reminder still reported. | `:165-173` |
+| | An engine with no fence: no run, `unfenced`, reminder still reported. Changed in v0.1.193: the result lists only the sources that the checks read. A calendar that is not connected or not allowed is not in the list. Mail that the helper models did not sort is not listed as read (`:92`, `:175`, `:186` at `eb9059671`). | `:165-173` |
 | | `mayDraft`: only the run's thread, only to its sender, one time. | `:210-221` |
 | | Outlook alone and Gmail with Outlook failing. | `:235-267` |
 | `server/host/check-plan.test.ts` | Prep 4 h ahead, short prep, reminder, new prep after a changed guest list, mail batch and windows. | `:17-77` |
@@ -6634,7 +7016,7 @@ each improvement"). Where no point is given, we follow the reference.
     (`server/drivers/agents-call-triggers.ts:347`, `server/routine-results.e2e.test.ts:154-212`).
     The card says "default run limit (3 hours of work)" and "Run limit: No
     limit" for the same routine (`server/routine-requests.ts:679-681`, `:695`).
-    One function for each text removes both defects.
+    Changed in v0.1.193: with no chosen chat, a desktop or the owner of a personal Cloud first uses the chat of the last report of the routine (`server/automation-destinations.ts:76-80` at `eb9059671`). The tool text still says "here in this chat" (`server/drivers/agents-call-triggers.ts:347` at `eb9059671`). So the text is correct only when the last report went to that chat. One function for each text removes both defects.
 23. **The run frames have an order.** The client applies `routine.run`
     frames with no version check (`src/state/store.tsx:973-979`). A version
     number that the runtime sets in the same transaction as the event lets
@@ -6649,11 +7031,11 @@ each improvement"). Where no point is given, we follow the reference.
 | Problem | In the reference here |
 |---|---|
 | A file written over after a failed read | Guarded for `routines.json` and `webhooks.json` (`server/routines.ts:1537`, `server/webhooks.ts:390`). Present for `waits.json`, `check-backs.json`, `routine-holds.json`, `routine-checks.json`, `brief.json`, `watch.json` and `webhook-key`. Present across two stores: after a corrupt `bots.json` and the seed, the start-up clean-up deletes the automations of each other bot (point 3) |
-| The same work done two times, or lost | Guarded for occurrences (ledger, one retry, launch id), requests (fingerprint receipts), reports (a check for the line) and webhook runs (7-day receipts). Present: a post to a chat or a room twice after a crash, a lost wait follow-up (repaired in v0.1.190 with 5 tries, `server/waits.ts:424-430`, `:487-514` at `54a74441f`. Still present: the "work did not run" line is lost when its post throws, `:506-511`), a lost check-back at a crash, a second reply draft, a lost reminder, a sender with no delivery header, and the receipts of an undone webhook delete (`server/webhooks.ts:553`) |
-| State lost at a restart or a crash | Guarded: status changes save at once, progress at most each 5 s, a cut run stays `running` and is tried one time more. Present: card copies for a busy chat, the backoff of check-backs, the rate limit of webhooks and the unattended marks are in memory only. The waits of a moved bot do not come back if the move stops (`server/bot-moves.ts:100-109`) |
-| A turn or a wait that does not end | Guarded: run limits of work time, the busy miss of 60 minutes, the unattended limits, the 168-hour end of a wait. Present: the cases of point 12 |
+| The same work done two times, or lost | Guarded for occurrences (ledger, one retry, launch id), requests (fingerprint receipts), reports (a check for the line) and webhook runs (7-day receipts). Present: a post to a chat or a room twice after a crash, a lost wait follow-up (repaired in v0.1.190 with 5 tries, `server/waits.ts:424-430`, `:487-514` at `54a74441f`. Still present: the "work did not run" line is lost when its post throws, `:506-511`), a lost check-back at a crash, a second reply draft, a lost reminder, a sender with no delivery header, and the receipts of an undone webhook delete (`server/webhooks.ts:553`). Repaired in v0.1.193: a run that posted its report into a room or another thread also wrote it into the bot's chat. Now a mark in memory keeps the second copy out (`server/automation-reports.ts:134`, `:176-180` at `eb9059671`). The mark does not survive a restart (section "Changes up to `eb9059671`", change 2) |
+| State lost at a restart or a crash | Guarded: status changes save at once, progress at most each 5 s, a cut run stays `running` and is tried one time more. Present: card copies for a busy chat, the backoff of check-backs, the rate limit of webhooks and the unattended marks are in memory only. Since v0.1.193 the marks of runs that posted into a room or another thread are also in memory only (`server/automation-reports.ts:134` at `eb9059671`). If the server stops before it writes a held report, the second copy can post after the restart (section "Changes up to `eb9059671`", change 2). The waits of a moved bot do not come back if the move stops (`server/bot-moves.ts:100-109`) |
+| A turn or a wait that does not end | Guarded: run limits of work time, the busy miss of 60 minutes, the unattended limits, the 168-hour end of a wait. Present: the cases of point 12. In v0.1.193 Today names a webhook automation whose waiting run makes it refuse new events (`server/today.ts:347-357` at `eb9059671`). The waiting run still has no deadline |
 | A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`) |
-| A feature added, then removed or reversed | Present: routines and webhooks became one feature, "automations", in v0.1.115. The merge is in the UI and in the queue of runs only. The server still has a separate `WebhookManager` with its own file (`server/webhooks.ts`), and webhook, wait and app-event runs enter the queue through `routines.enqueueWebhook` (`server/index.ts:8813`, `:9338`). Also present: the automatic switch-off after failures was removed in v0.1.161, and `turnBackOn` undoes it one time. Confirm cards for bot requests became "apply at once with Undo". Results chats for each routine became the main chat. Waits changed after their plan: a follow-up can make a wait, and waits wake a sleeping Cloud each 30 minutes (`server/waits.ts:26-27`) |
+| A feature added, then removed or reversed | Present: routines and webhooks became one feature, "automations", in v0.1.115. The merge is in the UI and in the queue of runs only. The server still has a separate `WebhookManager` with its own file (`server/webhooks.ts`), and webhook, wait and app-event runs enter the queue through `routines.enqueueWebhook` (`server/index.ts:8813`, `:9338`). Also present: the automatic switch-off after failures was removed in v0.1.161, and `turnBackOn` undoes it one time. Confirm cards for bot requests became "apply at once with Undo". Results chats for each routine became the main chat. In v0.1.193 this moves part of the way back: a routine with no chosen chat reports into the chat of its last report, and a desktop keeps a chosen "· Results" chat (`server/automation-destinations.ts:74-80` at `eb9059671`, `c08ab31bbb`). Waits changed after their plan: a follow-up can make a wait, and waits wake a sleeping Cloud each 30 minutes (`server/waits.ts:26-27`) |
 | "Busy" and races between bots: repaired in v0.1.186 | The release note says: "a scheduled run waits while an earlier run of the same routine is still working." Before, the next occurrence started while the conversation of a completed run still worked a follow-up, so two turns of one routine worked at the same time. Now the occurrence waits while `turnLive` is true for an earlier run (`server/routines.ts:1123-1125`, `681bc6f50`). Still present: this wait has no deadline (point 12) |
 | A schedule type that a team backup could not keep: repaired in v0.1.186. No theme of section 5 has it | The release note says: team backups "keep cron and limit-reset routines." Before, the backup knew only `once`, `daily` and an `interval` with two fields (`shared/team-backup.ts:69-72` at `eee23ebbe`), and the export checks the whole document and stops at the first error (`shared/team-backup.ts:179-184`). Now the backup has the five types and the full interval (`shared/team-backup.ts:73-86`, `24a632800`). Still present: the backup accepts a `once` time that the request card refuses (`shared/team-backup.ts:76`, `server/routine-request-schemas.ts:78`) |
 
@@ -6788,4 +7170,4 @@ No reader ran a test. Each statement about a test comes from its source.
 
 **Files of the border that nobody read**
 
-The cloud variants (`server/cloud-routine-level.ts`, `server/cloud-team-routines.e2e.test.ts`, `server/cloud-send-routine-merge.e2e.test.ts`), the waits of a person (`server/host/person-waits.ts`, `server/waiting-on-person.ts`, `shared/person-wait.ts`), the computer wait (`server/computer-wait.ts`), the room chat wait, the usage ledger (`server/usage-ledger.ts`), app automations (`src/lib/app-automations.ts`), the company backup schedule (`electron/company-backup-schedule.mjs`) and the phone member routine (`server/phones-member-routine.e2e.test.ts`). They belong to other parts.
+The cloud variants (`server/cloud-routine-level.ts`, `server/cloud-team-routines.e2e.test.ts`, `server/cloud-send-routine-merge.e2e.test.ts`), the waits of a person (`server/host/person-waits.ts`, `server/waiting-on-person.ts`, `shared/person-wait.ts`; for v0.1.193 the reader read only the routine-question part of `server/host/person-waits.ts`, lines 28-70 and 120-140 at `eb9059671`), the computer wait (`server/computer-wait.ts`), the room chat wait, the usage ledger (`server/usage-ledger.ts`), app automations (`src/lib/app-automations.ts`), the company backup schedule (`electron/company-backup-schedule.mjs`) and the phone member routine (`server/phones-member-routine.e2e.test.ts`). They belong to other parts.

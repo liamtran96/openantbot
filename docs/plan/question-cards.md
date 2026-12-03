@@ -15,6 +15,10 @@ this file.
   changes touch has a "Note (v0.1.190)" line, with lines at `54a74441f`.
   The new proposals are P1155 and P1156. The main session gives them their
   P-numbers.
+- **Update of 2026-12-03:** the research file has the section "Changes up
+  to `eb9059671` (v0.1.193)". The new proposals are P1250, P1247 and P1246,
+  each shared with `automations.md` or `notifications.md`. New facts for P135 and P138 are in
+  their own section at the end.
 - **The main finding:** the reference makes a question from the same event
   as an approval. Only `requestType` and `questions[]` are different
   (`server/index.ts:6433-6436`). Only the answer of the person settles a
@@ -180,3 +184,85 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
   bot.
   - Why: the release problem "'Busy' and races between bots" (v0.1.81,
     "not whole-bot busy"). This follows the reference.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read `b73c43d5e..eb9059671`. The research file has the facts in
+its section "Changes up to `eb9059671` (v0.1.193)". Each line of the
+reference here is at `eb9059671`.
+
+- **P1250 (step 10, with P116 and P44). What waits on the person comes from
+  the stored rows each time. No map in memory keeps a wait after its
+  window.** The core finds the open waits of a thread with one query over
+  the stored cards and questions, with the window in the query. The state
+  `waiting-on-you` of a thread comes from that query, not from a copy. A
+  test moves the clock past the window, ends a turn, and checks that the
+  thread is not waiting.
+  - **Problem in the reference:** the map `resting` in memory kept a card
+    after its 7-day window. Each change of the bot showed it again, so the
+    bot read "waiting on the user" after each turn until a restart (commit
+    `d0bc0b7d8f`, message). The fix adds the test of the window in three
+    places (`server/host/person-waits.ts:59`, `:150-154`, `:171`). Still,
+    no timer refreshes the map. So a card that passes the window with no
+    event can keep its thread waiting. This is plausible, and not tested. The release
+    problem: "A turn or a wait that does not end", for example v0.1.153, work waiting on you "closes
+    after three, instead of waiting forever".
+  - Why: one source of truth for a state that the person sees.
+  - Same subject as P1250 in `notifications.md`.
+- **P1247 (step 15, with the routines). A routine question is a typed wait,
+  not a text row with a flag.** A routine run can end on NEEDS INPUT.
+  Then the core stores a wait record with the routine id and the run id. The
+  wait ends on one of three typed events: the person writes in that
+  thread, a later run of the same routine ends with no question, or the
+  routine is deleted. Needs you, the start-up query and the notification
+  read the same record.
+  - **Problem in the reference:** a routine question is a text row with
+    `automation.needsYou`, so the Needs you list did not see it. Commit
+    `19fe17442e` added it (`server/host/person-waits.ts:31-49`,
+    `server/message-db.ts:27-28`, `:77`, `:556-566`). The same day, commit
+    `3e1006ec6d` had to end it after a later plain run of the same routine
+    (`server/host/person-waits.ts:39`, `:45-46`), for the same issue
+    #8320. The SQL test is `needsYou IS NOT NULL`
+    (`server/message-db.ts:28`). The code test is `=== true`
+    (`server/host/person-waits.ts:33`). The re-read in `restsOn` makes that harmless today. The
+    release problem: "A turn or a wait that does not end". Examples: in
+    v0.1.153 work waiting on you "closes after three, instead of waiting
+    forever", and in v0.1.182 a request no longer "waits forever".
+  - Why: a wrong state that the compiler refuses, and one path for each
+    kind of wait.
+  - Same subject as P1247 in `automations.md` and P1247 in `notifications.md`.
+- **P1246 (step 15, with the routines and webhooks). Follow the reference:
+  the question item names an automation that refuses new events. Better
+  than the reference: the refusal has a typed cause.** A webhook refusal
+  stores a cause value, for example `TooManyUnfinishedRuns { limit }`.
+  The Needs you item reads the cause, not the reason text. As in the
+  reference, the item reads only the runs of the last 7 days
+  (`server/today.ts:349`).
+  - **Problem in the reference:** the Today report finds the refusal by a
+    regular expression on English text, `/unfinished/`
+    (`server/today.ts:348`). The text comes from
+    `server/webhooks.ts:749`. A change of that sentence stops the notice
+    with no error. Judgment call: no release names this problem.
+  - The reference: `server/today.ts:44`, `:55-56`, `:273`, `:293`,
+    `:347-357`, `server/chat-notices.ts:61`, `server/index.ts:5549`,
+    `:12001`. Test `server/today.test.ts:314-335`.
+  - Same subject as P1246 in `automations.md`.
+
+## New facts for proposals that exist (v0.1.193)
+
+- **P135.** A question card can now be `declinable`
+  (`server/request-card.ts:24`,
+  `packages/phone-protocol/src/ask-question.ts:44-45`,
+  `packages/phone-protocol/src/runtime-events.ts:155-157`). A question can
+  be `optional` (`ask-question.ts:34-35`). Only the MCP elicitation forms
+  set `declinable` (`server/drivers/claude-elicitation.ts:88`,
+  `server/drivers/mcp-elicitation-form.ts:207`, found by a search). So the
+  answer type of P135 needs a third case for a question: the person
+  declines, and the asker hears a refusal. `Answered(text) | Closed` does
+  not say if the asker hears a refusal or must wait. How the decline
+  reaches the asker is not verified.
+- **P138.** The 7-day window of Needs you ends only the listing, not the
+  wait. A card or a routine question older than 7 days leaves Needs you
+  (`server/host/person-waits.ts:42`, `:59`), and the card stays open
+  (research file, section 3.8, item 7). A choice for a root question must
+  say if the listing and the wait end at the same time.

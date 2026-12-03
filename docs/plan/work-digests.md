@@ -14,6 +14,8 @@ the reference project.
   hooks need a Claude adapter, and step 9 is an ACP adapter.
 - **State:** all open. P925 comes from the update to `fa1a92378` (after
   v0.1.187) and waits for its P-number.
+- **Update of 2026-12-03:** the research file has the section "Changes up
+  to `eb9059671` (v0.1.193)". The new proposal is P1254.
 - **The main finding:** a digest is a short record of what a turn did: its
   tools, its files and its memory changes. The reference builds it after
   the turn ends, from four maps in memory, and removes the maps first. A
@@ -146,3 +148,27 @@ reference here is at `fa1a92378`. The main session gives the P-number.
     changes now.
   - Not verified: whether each git version names its temp files
     `tmp_pack_*`. Other temp names are not swept.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read `b73c43d5e..eb9059671` for the files that the research
+file cites. The research file has the facts in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`.
+
+- **P1254 (plan, with a Claude adapter, next to P520 and P523). The
+  shell-timeout hint gives an unknown outcome for each stopped command.
+  Only a simple disk search is the exception.** Follow the reference. The hint
+  has three parts: the output was lost, the outcome is unknown and the
+  bot must check the real state before it runs the command again, and the
+  advice for a disk search or for a larger time limit. Only a command that
+  is `find /` with at most one `-name` or `-iname` pattern drops the
+  second part. The tests of the reference are the specification: 14
+  commands keep the warning, and 4 simple searches drop it.
+  - Why: follows the reference. The release problem: "The same work done
+    or delivered two times, or lost". Before `c08ab31bbb`, a disk search
+    that also deleted or wrote, such as `find / -name x -delete`, was told
+    that it changed nothing. So the bot could run it two times.
+  - The reference: `server/shell-timeout-hint.ts:5-6`, `:10-12`,
+    `:17-25`. Tests: `server/shell-timeout-hint.test.ts:55-85`. The warning
+    came in commit `e9b81c01e5`, which this update did not read.
