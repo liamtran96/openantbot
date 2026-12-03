@@ -11,7 +11,10 @@ tag and no release): each proposal that a change affects has a line "Update
 (`238f2c67e`)", and the new proposals are P884 to P888. Updated on
 2026-12-01 to the reference commit `54a74441f` (the tag v0.1.190): each
 proposal that a change affects has a line "Update (`54a74441f`)", and the
-new proposals are P1046 to P1052. The line numbers of a
+new proposals are P1046 to P1052. Updated on 2026-12-03 to the reference
+commit `eb9059671` (the tag v0.1.193; the range `54a74441f..b73c43d5e` is
+not read): the new proposals are P1298 to P1305, and the new facts are in the
+section of that update. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -798,3 +801,147 @@ The main session gives these proposals their P-numbers. Each Source is at
     reference only Pi uses it now.
   - Source: `server/mcp-tool-content.ts:18-51`;
     `server/drivers/pi-mcp-extension.ts:12`, `:305-307`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the reference from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193). The research file has the section "Changes
+up to `eb9059671` (v0.1.193)", and each change number below is a change of
+that section. Each line of the reference here is at `eb9059671`. The range
+`54a74441f..b73c43d5e` is not read yet for this feature. The main session
+gives the P-numbers. The proposals P1306 to P1308 are in
+[`approval-cards.md`](approval-cards.md) and
+[`approval-levels.md`](approval-levels.md).
+
+- **P1298 (plan, step 16, with P755 and P1050). A turn waits a short time for
+  the recheck of a server that is off after timeouts.** When a server is off
+  only because its last 3 checks timed out, and its recheck is due, the turn
+  waits for that recheck for at most 20 s. The wait includes the wait for a
+  free check slot. A slower recheck continues and counts from the next
+  turn. A recheck after a timeout gets a longer start budget than the first
+  check.
+  - Why: follows the reference (changes 32 and 33): "a busy computer, not a
+    broken server" (`server/mcp-health.ts:139-140`). Without the wait, a
+    working server stays out of turns for 30 minutes at a time. The limit
+    keeps the turn from a wait of 120 s for a package runner. The release
+    problems: "One slow or stuck part blocks all the others", and the
+    limit prevents a repeat of "A turn or a wait that does not end".
+  - Source: `server/mcp-health.ts:22-24`, `:86-89`, `:113`, `:122-126`,
+    `:141-152`; `server/mcp-start-time.ts:7`, `:11-12`;
+    `server/host/mcp-servers-host.ts:120-126`. Commits `ebff763fcf` and
+    `359cfa3540` (v0.1.193).
+  - With P1050 the budgets are one table: 8 s, 20 s after a timeout, 120 s
+    for a package runner.
+- **P1299 (plan, step 16, with P1047). A bot update that names a new client
+  ID does not keep the old return address.** When an update changes the
+  client ID, the saved return address is dropped unless the update sends
+  one. The change card names the dropped address, as it names a dropped
+  secret.
+  - **Problem in the reference:** `mergeBotUpdate` sends the saved
+    `redirectUri` again also for a new client ID
+    (`server/mcp-bot-rules.ts:92`). The client secret does not move in that
+    case (`:86-88`), and the save path of Settings keeps an absent address
+    only for the same client ID (`server/mcp-registry.ts:313-315`). So the
+    bot path and the Settings path give two results for one change
+    (derived, not run; commit `32f84331bd`, v0.1.193). A wrong return
+    address can send the authorization code to an address that the new app
+    did not register. No release problem of section 5 names this. The
+    nearest is "A secret or an access right in the wrong place", so this is
+    a judgment call.
+  - Why: one rule for both paths: a value that belongs to an app moves
+    only with that app.
+- **P1300 (plan, step 16, with P1047). A loopback return address names the
+  address that the listener binds.** A configured loopback return address
+  is `http://127.0.0.1:<port>/mcp-oauth/callback` or
+  `http://[::1]:<port>/mcp-oauth/callback`, with a port from 1024 to
+  65,535. The listener binds exactly that address and port. A busy port is
+  a typed error that names the port. A browser on another computer gets the
+  paste-back path.
+  - Follows the reference for the fixed port and the busy port (change 37,
+    "Refs #4108"; `server/mcp-registry.ts:44-61`;
+    `server/mcp-oauth.ts:109-121`, `:614-626`, `:660-676`).
+  - **Problem in the reference:** the registry accepts `localhost` and
+    refuses `[::1]` (`server/mcp-registry.ts:55`). The sign-in accepts all
+    three (`server/mcp-oauth.ts:115`). The listener binds only `127.0.0.1`
+    (`:173-180`). A browser that resolves `localhost` to `::1` first may not
+    reach the listener (derived, not run). The doc comment of the field
+    still says "an https address rather than this computer's loopback"
+    (`server/mcp-registry.ts:39-41`). No release problem of section 5 names
+    this, so this is a judgment call.
+  - Option: accept `localhost` too, and bind both `127.0.0.1` and `::1`.
+- **P1301 (plan, a later step of OAuth sign-in). The rules of one sign-in
+  provider are data.** A table of known issuers states each exception: "the
+  PKCE method list can be missing" and "do not send the RFC 8707
+  `resource` field". Discovery and the token requests read the table. A
+  list of PKCE methods without `S256` is still refused, and the sign-in
+  still sends an `S256` challenge.
+  - Follows the reference for Microsoft Entra ID (change 34, commit
+    `b5889d48c1`): `server/mcp-oauth-discovery.ts:173`, `:177-185`,
+    `:211-212`; `server/mcp-oauth.ts:187-190`, `:513`, `:742`, `:830`.
+  - Judgment call: the reference keys the exception by the host of the
+    issuer in code. Data keeps each vendor fact in one place, with its
+    date, as `AGENTS.md` asks for a fact forced by a vendor. No release
+    problem of section 5 names this.
+- **P1302 (plan, step 16). One result budget for the whole result.** The
+  budget of a tool result covers all text blocks together. Each block gets
+  its part of what is left. 0 means no trim. A value that is not a whole
+  number from 1 up is refused on save, not changed in silence. A cut result
+  always says that it is cut.
+  - Follows the reference for the total (change 38, commit `52e796a492`,
+    "Enforce the aggregate MCP result text budget";
+    `server/mcp-gate.ts:191-200`; `server/mcp-trim.ts:3-6`).
+  - **Problem in the reference:** when the banners do not fit in the
+    budget, the result is a plain cut with "…" and no banner
+    (`server/mcp-trim.ts:232-235`). Since v0.1.193 a budget below 512 is no
+    longer raised to 512 (`:173-174`). So with a small budget the model
+    gets a cut text and no word that it is cut. A value that is not finite
+    or is below 0 becomes 8,000 with no word (`:4`). No release problem of
+    section 5 names this, so this is a judgment call.
+- **P1303 (merged into P1313 of [`agent-tools.md`](agent-tools.md)). A
+  protected tool is protected by its origin, not by its name.** P1313 has
+  the proposal: the protected set holds pairs of server and tool name, so
+  a tool of the person's server with the same name gets no protection.
+  - **Problem in the reference:** `fitToolList` checks the name only
+    (`server/mcp-tool-schema.ts:116-117`; `server/tool-list-budget.ts:44-47`;
+    commit `fae1b3d895`). See P1313.
+- **P1304 (merged into P1314 of [`agent-tools.md`](agent-tools.md), with
+  P762). A timeout keeps a server only for a tool that we or the person
+  marked read-only.** P1314 has the proposal. The server's own
+  `readOnlyHint` never keeps the server after a timeout.
+  - **Problem in the reference:** the chat driver keeps a server after a
+    timed-out call when the server marks the tool `readOnlyHint: true`
+    (`server/drivers/chat-mcp-tools.ts:676`, `:926-929`, commit
+    `fae1b3d895`). P762 has the same problem for pages. See P1314.
+- **P1305 (plan, step 16). A command server gets no key of the app.** The
+  environment of a command server that our proxy starts has no workspace
+  key, no engine provider key and no control-plane secret. The env of the
+  entry comes last, so the person can still give a key to one server.
+  - Follows the reference (change 41, commit `52e796a492`, "Chat engines:
+    keep workspace credentials out of MCP servers";
+    `server/drivers/chat-mcp-tools.ts:148-153`;
+    `server/credential-env.ts:58-68`, `:85-106`). The release problem: it
+    fixes a case of "A secret or an access right in the wrong place".
+  - Our proxy starts each command server for each engine, so the rule is
+    in one place.
+
+**New facts for proposals that exist:**
+
+- **P1047.** The rule of the return address now also accepts a loopback
+  address with a fixed port (change 37; `server/mcp-registry.ts:44-61`).
+  `resolveOAuthClient` is `:287-325`, and the absent address keeps the
+  saved one only for the same client ID at `:313-315`. A bot can now set
+  and clear the address (change 36), so the Problem line "any https host"
+  now also covers an address that a bot sets. A bot listing shows the
+  saved address or the default loopback address
+  (`server/mcp-bot-rules.ts:187-188`).
+- **P1050.** The reference now has a fourth start budget: 20 s for a check
+  after a timeout (`server/mcp-start-time.ts:7`, `:11-12`). P1298 adds it to
+  the one table.
+- **P755.** The note "the reference has no timer" stays true at
+  `eb9059671`. A turn now waits up to 20 s for the due recheck of a server
+  that is off after timeouts (P1298).
+
+**Corrections of our documents.** The research file corrects section 3.3
+item 4, section 3.7 item 5, the `oauth` row of section 4, section 3.10
+item 5 and the row of change 13 (see its section "Changes up to
+`eb9059671`"). No proposal of this file is now wrong.

@@ -7,7 +7,11 @@ with Undo, the record of an approval result, old cards that close, a narrow
 inspector" of [`../reference-features.md`](../reference-features.md). It is
 for step 10 of [`../../plan/README.md`](../../plan/README.md).
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - Updated on 2026-12-03 to commit `eb9059671` (the tag v0.1.193). The
+    section "Changes up to `eb9059671` (v0.1.193)" lists the changes, and
+    each line number in it is at `eb9059671`. The range
+    `54a74441f..b73c43d5e` is not read yet for this file.
   - Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
     v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists
     the changes, and each line number in it is at `54a74441f`. One reader
@@ -281,7 +285,9 @@ The changes:
    decision log) comes from the request. A question keeps its own text,
    and a new `tool_call` with a reused id starts again. "The MCP name,
    command grant, sandbox flag and session key still come from the request
-   alone". The fake ACP engine tests
+   alone". Since v0.1.193 the MCP name of a generic request with the tool
+   `other` comes from the summary (change 6 of the section "Changes up to
+   `eb9059671`"). The fake ACP engine tests
    this. `FAKE_ACP_PERMISSION_PRIOR_UPDATES` holds updates that it sends
    once, before its first permission request
    (`server/testing/fake-acp-cli.ts:46-47`, `:587`, `:1900-1902`). The code
@@ -449,6 +455,103 @@ line whose text changed, from its text. The research line is the line of this fi
   `src/lib/analytics-allowlist.ts` (2), `announcements/releases.json` (5)
   and `DESIGN.md` (4).
 - No test was run.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+The range is `b73c43d5e..eb9059671`. `b73c43d5e` is the tag v0.1.192, and
+`eb9059671` is the tag v0.1.193. Each commit below is in the tag v0.1.193.
+Each line number in this section is at `eb9059671`. One reader read the
+approval hunks of the range and checked each line below at `eb9059671`.
+The numbers go on from the list of v0.1.190.
+
+This file was at `54a74441f` before this update. No update read
+`54a74441f..b73c43d5e` for this file, and the commits from `ad27f0716` to
+`238f2c67e` are also not read yet. Both gaps belong to a catch-up batch.
+
+The changes:
+
+6. **"Always allow" for an MCP tool that a generic ACP request names only
+   in its summary** (`fae1b3d895`, train Y2).
+   - Some ACP engines send a permission request with the tool `other` and
+     the summary `Run mcp_<server>_<tool>`. `effectiveToolName` reads the
+     flat name from the summary (`packages/phone-protocol/src/outbound.ts:102`,
+     `:105-113`; not changed in the range).
+   - `providerRequestTool` (`server/provider-tool-allow.ts:36-53`) first
+     reads `mcp__<server>__<tool>`. Else it reads the flat name of the
+     summary. It accepts the flat name only when exactly one name of the
+     turn's servers or of the built-in bridges (`:7`) is a prefix of it
+     (`:48-50`).
+   - `providerResolvedToolAllowKey` (`:57-68`) gives the same
+     `provider-tool:` key as for the full name. It gives null for a send
+     (`isOutboundTool(name, summary)`), a tool that drives a computer or a
+     phone, and a server with no config (`:64-65`).
+   - The handler uses both (`server/index.ts:6441-6447`). The key goes to
+     `savedToolGrant` and so to `autoVerdict` as `toolAllowed`
+     (`:6452`). The order of `autoVerdict` does not change
+     (`server/auto-approve.ts:113-121`; no diff in the range).
+   - Before, such a card had no key. So the card did not offer "Always
+     allow", and a saved grant never matched it (from the commit text).
+   - Derived, not run: for an ACP request, the summary comes from the
+     merged record of the earlier updates of the call
+     (`server/drivers/acp/core.ts:587`, the comment "shown: card text
+     only"; `:598-599`). So the grant key of a generic request now reads
+     text that change 4 kept for the card only. Change 4 says that "the
+     MCP name ... still come[s] from the request alone". That is now true
+     only for a request that names `mcp__<server>__<tool>` in its tool.
+   - Derived, not run: the send check and the key read the flat name in
+     two different ways. The send check takes the server name only up to
+     the first `_` (`packages/phone-protocol/src/outbound.ts:73`).
+     `providerRequestTool` takes the whole name of a known server that
+     contains `_` (`server/provider-tool-allow.ts:48-52`). An example is a
+     server `web_search` with a tool `post_message`, which the summary
+     names as `mcp_web_search_post_message`:
+     - The send check reads the server `web` and the action
+       `SEARCH_POST_MESSAGE`. `SEARCH` is a read verb
+       (`packages/phone-protocol/src/outbound.ts:47`), so the tool reads as
+       read-only and not as a send (`:93-96`, `:124`).
+     - The full name `mcp__web_search__post_message` reads as a send,
+       because `POST` is a send verb (`:20`).
+     - So `providerResolvedToolAllowKey` gives a key (`:64` of
+       `server/provider-tool-allow.ts`), and `autoVerdict` does not stop it
+       at the send guard (`server/auto-approve.ts:119`). A saved grant then
+       allows the send with no card (`:121`). `heldAtSafetyFloor`
+       (`server/safety-floor-gate.ts:98-100`) reads only a command line, so
+       it does not stop this request.
+     - The case needs a server name with `_` whose second word is a read
+       verb (`GET`, `LIST`, `SEARCH`, `READ` and others). The same parse
+       already decided the send guard for a generic request before this
+       range. The new part is that a saved grant can now answer it. Whether
+       the window offers "Always allow" on such a card is not read (`src/`).
+   - Changelog section 5: "The approval model changed". A saved grant now
+     covers more requests.
+   - It changes section 3.7 ("Always allow, step by step", item 1).
+7. **A question card that the person can decline** (`fae1b3d895`, "Fixes
+   #5367"). An MCP server can ask for a form (MCP elicitation). Claude Code
+   and Codex now show a flat form as a question card. The event
+   `request.opened` has `declinable?: boolean`
+   (`packages/phone-protocol/src/runtime-events.ts`). The card data has
+   `declinable?: true`, and a question has `optional?: boolean`
+   (`packages/phone-protocol/src/ask-question.ts`).
+   `server/request-card.ts:24` copies `declinable` to the card. The rules
+   of the form and the path of the answer are in
+   [`approval-levels.md`](approval-levels.md), change 8.
+   - Changelog section 5: none directly. Before, each form was declined, so
+     a server tool that needed a form failed.
+
+These parts do not change in the range: `server/auto-approve.ts`,
+`packages/phone-protocol/src/outbound.ts`, `server/host/question-routing.ts`
+and the approval card types of `packages/phone-protocol/src/wire.ts`. In
+`wire.ts` the lines from about 538 to 802 keep their numbers. The lines
+from 115 to 535 move back by 2, and the lines after 815 move back by 2
+(from the hunk heads of the diff).
+
+**Corrections of older lines.** This update changed these lines:
+
+- Change 4: the MCP name of a generic ACP request now comes from the
+  summary (change 6).
+- Section 3.7, "Always allow, step by step", item 1: the lines are
+  `server/index.ts:6441-6447`, and the key can come from the summary
+  (change 6).
 
 ## 2. Files read completely
 
@@ -1011,7 +1114,9 @@ The change waits for the owner
 
 1. The server makes the key only for a permission with a `requestId`, not a
    sandbox widening, not on the local computer, and not in a guest turn
-   (`index.ts:6449-6460`). The key is null for an outbound tool, for the
+   (`index.ts:6449-6460`; `:6441-6447` at `eb9059671`). Since v0.1.193 a
+   request with the tool `other` gets the key of the MCP tool that its
+   summary names (change 6 of the section "Changes up to `eb9059671`"). The key is null for an outbound tool, for the
    `computer`, `phone` and `openmausbot_phone` servers and for
    `agents:shared_computer` (`provider-tool-allow.ts:8-10`, `:38-40`).
 2. The composer shows "Always allow" only when the card has an `allowKey`
@@ -1688,3 +1793,13 @@ files already propose are named with their number and are not repeated.
 - The meaning of `!connectorThread` in the owner-card rule
   (`server/index.ts:3039`, `:10993`). Group C1 found that the internal routes
   return 403 before it can be reached.
+
+From the update to `eb9059671` (v0.1.193):
+
+- The commits from `54a74441f` to `b73c43d5e` were not read for this file.
+- Change 6: that the summary of a generic ACP request comes from the merged
+  record of the call. This is derived from `server/drivers/acp/core.ts:587`,
+  `:598-599`. That file changes in the range, and this update did not read
+  its other hunks.
+- Change 6: the UI that offers "Always allow" for such a card. The window
+  files were not read (backend only).

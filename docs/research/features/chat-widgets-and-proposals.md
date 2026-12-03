@@ -23,6 +23,10 @@ step 10. The widget tool and its card fit a new step after step 12.
   that commit. It covers the range `fa1a92378..54a74441f`. The commits from
   `96ff84455` to `fa1a92378` are not read yet. One reader read the commit
   of this feature, and the writer of this update checked it against the code.
+- **Updated on 2026-12-03 for the commits of `b73c43d5e..eb9059671`**
+  (`eb9059671` is the tag of v0.1.193). Only the section "Changes up to
+  `eb9059671` (v0.1.193)" is at that commit: the draft block. The ranges
+  `96ff84455..fa1a92378` and `54a74441f..b73c43d5e` are still not read.
 - **Method:** five subagents read five groups of files. The groups are the
   widget spec and server path, the widget tests and documents, the widget
   UI, the widget UI tests, and the proposals and answerers. Each subagent read its files
@@ -174,6 +178,98 @@ No other file that this research cites has a diff from `fa1a92378` to
 
 `server/index.ts` and `src/state/store.tsx` have a diff in the range. This
 update did not read them for this feature.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers only the commits of the range `b73c43d5e..eb9059671`
+that change this feature. `eb9059671` (2026-12-03) is the tag commit of
+v0.1.193. `git tag --contains` gives v0.1.193 for each commit below.
+`announcements/releases.json` stops at 0.1.187, so no release note names
+these changes. Each line number in this section is at `eb9059671`.
+
+The ranges `96ff84455..fa1a92378` and `54a74441f..b73c43d5e` are still not
+read for this file. So this file is not correct at `eb9059671` outside
+this section. Each citation outside this section stays at its own commit.
+
+| Change | Commit | Tag | File and line |
+|---|---|---|---|
+| A new agents tool `show_draft` writes a draft block: text that the bot wrote for the person to reuse | `80b69d9d11` | v0.1.193 | `server/drivers/agents-widget-tools.ts:18-31`; `server/drivers/agents-call-cards.ts:47-54`; `server/chat-widgets.ts:146`; `server/draft-block.ts:16-31` |
+| A new route `POST /api/draft-block` saves the person's version of a block | `80b69d9d11` | v0.1.193 | `server/draft-block.ts:42-66`; `server/index.ts:11888`; `server/request-auth.ts:385-386` |
+| The text of the provider context loses its citation markers. The widget fence of `replies.ts` moves by one line | `fae1b3d895` | v0.1.193 | `server/replies.ts:3`, `:11`, `:64-97` |
+
+1. **A bot shows a draft.**
+   1. The tool `show_draft` takes `{ text, title? }`. Only `text` is
+      required (`server/drivers/agents-widget-tools.ts:18-31`). The
+      description says: "Use it for text they will take somewhere else,
+      not for answers. Their saved edits replace `text`; read the
+      conversation for their version. Never put secrets in it. In rooms it
+      is view-only." (`:21`). It is a core tool, so each profile lists it.
+      See [`agent-tools.md`](agent-tools.md) for its bytes.
+   2. The proxy posts `{ tool: "show_draft", text, title? }` to the card
+      route `/api/internal/options-card`, the same route as `show_widget`
+      and `show_html` (`server/drivers/agents-call-cards.ts:47-50`,
+      `server/index.ts:12812-12829`).
+   3. `createAgentCard` sends `show_draft` to `createDraftBlock` before
+      it checks for a widget (`server/chat-widgets.ts:146`). The refusal
+      for an unknown tool still says "tool: must be show_widget or
+      update_widget." (`:148`).
+   4. `createDraftBlock` (`server/draft-block.ts:16-31`):
+      - refuses an empty `text`, a `text` over 100,000 characters and a
+        `title` over 200 characters (`:18-23`; `DRAFT_BLOCK_LIMITS`,
+        `packages/phone-protocol/src/draft-block.ts:18`). The tool schema
+        does not give these limits.
+      - runs `redactSecretsInText` on the title and the text (`:25-26`).
+      - appends one row with role `bot`, kind `text`, the text "title,
+        blank line, text", and `draftBlock: { botId, title?, text }`
+        (`:28`). The row gets `from` only in a room (`speakerIn`,
+        `server/chat-widgets.ts:37-39`).
+      - answers `masked: true` when the redaction changed a word (`:30`).
+        The proxy then tells the model: "Something in it read as a secret
+        and was masked before it was stored." (`agents-call-cards.ts:52`).
+   5. The call has no idempotency key. Each call appends a new row, as for
+      `show_widget` (item 5 of section 8).
+2. **The person saves a version.**
+   1. The route `POST /api/draft-block` takes the strict body
+      `{ threadId, messageId, text }` (`server/draft-block.ts:42-46`). A
+      paired client may call it (`server/request-auth.ts:385-386`).
+   2. It answers 404 "That draft is not in this conversation."
+      (`server/user-errors.ts:44`) unless each of these is true
+      (`server/draft-block.ts:58-61`):
+      - the caller sees the conversation;
+      - the conversation is not a room;
+      - the message has a `draftBlock`;
+      - the caller has the level `chat` or `edit` on the bot of the block
+        (`server/index.ts:11888`).
+
+      These are the same three checks as the Gmail draft card of
+      "Changes up to `54a74441f`". A widget press still has no such
+      check (section 3.6).
+   3. It writes the redacted text and `editedAt` with `patchMessage`
+      (`server/draft-block.ts:62-63`). `patchMessage` writes the row to
+      the store before memory, then emits `message.patch`
+      (`server/store.ts:1221-1235`).
+   4. The save has no revision and no busy check. When two windows save,
+      the last save wins. A save during a turn of the bot changes a row
+      that the turn may have read already.
+3. **What the engine reads.** The comment of the file says: "the person's
+   Save replaces its text, so a reload, the phone and the bot's next turn
+   read their version" (`server/draft-block.ts:1-2`). The row keeps the
+   role `bot`. No other server code reads `editedAt` or `draftBlock`
+   (searched at `eb9059671`). So the next turn reads the person's words as
+   words of the bot, with no mark of the edit. An engine that keeps its
+   own session history may not read the changed row at all. This was not
+   verified.
+4. **Citation markers.** `replies.ts` now imports `withoutCitationMarkers`
+   (`server/replies.ts:3`, `:11`). The widget fence that the engine reads
+   is at `:64-97` (`:63-96` at `b73c43d5e`). The rule of the fence does not
+   change.
+5. **Problems of `changelog.md` section 5.**
+   - "The same work done or delivered two times": `show_draft` has no
+     idempotency key, the same as `show_widget` (repeats).
+   - "A secret or an access right in the wrong place": the draft route
+     has its own answer rule, one more place outside one shared rule
+     (repeats; see P395). The redaction of both the bot's text and the
+     person's text is a good part.
 
 ## 2. Files read completely
 
@@ -1162,3 +1258,8 @@ card supersedes an older one (section 3.8).
   (`widget.ts:540` reads the key for bot nodes too).
 - The effect of `pattern` on an `Input` in a form with `noValidate`.
 - The phone renderers: out of scope.
+- From the update to v0.1.193 (`eb9059671`): whether an engine that keeps
+  its own session history (for example a resumed CLI session) reads the
+  person's saved version of a draft block. The reference says that "the
+  bot's next turn" reads it (`server/draft-block.ts:1-2`). The context
+  builders were not read for this.

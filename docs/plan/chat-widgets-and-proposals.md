@@ -156,3 +156,77 @@ The range gives no new proposal. No older proposal becomes wrong.
 - **Line moves for P394 and P402:** `RichMessageRow` is now at
   `src/components/RichMessageRow.tsx:24-42`, and `MessageBoundary` at
   `:26` (changed in v0.1.190).
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The range `b73c43d5e..eb9059671` adds the draft block: the agents tool
+`show_draft` and the route `POST /api/draft-block`. The research is in the
+section "Changes up to `eb9059671` (v0.1.193)" of
+[`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
+Each line of the reference here is at `eb9059671`. The WE numbers
+continue the sequence of [`agent-tools.md`](agent-tools.md).
+
+- **P1316 (plan, step of P394). The person's saved version of a draft is a
+  new row of the person, not a change to the bot's row.** A save appends
+  one row: role person, kind "draft edit", with the id of the block and the
+  new text. The block shows the newest version. The bot's row does not
+  change. The next turn reads the edit as the person's words, in order.
+  The row and its event go in one transaction (our rule in `AGENTS.md`).
+  - **Problem in the reference:** the save rewrites the text of the bot's
+    row in place (`server/draft-block.ts:62-63`; `server/store.ts:1221-1235`).
+    The row keeps the role `bot`, and no server code reads `editedAt`. So
+    the next turn reads the person's words as the bot's own words, with no
+    mark of the edit. The file says "the bot's next turn read their
+    version" (`server/draft-block.ts:1-2`). Whether an engine with its own
+    session history reads the changed row is not verified. A judgment
+    call: no release names this.
+  - Why: the transcript says who wrote each word, and an edit is an event
+    that each engine reads in order.
+  - Options:
+    - (a) Follow the reference: rewrite the bot's row.
+    - (b) This proposal: append a row of the person.
+- **P1317 (plan, step of P394). A save of a draft carries the version that
+  it read.** The save body names the version of the block. A save from an
+  older version gets a typed refusal "changed since you opened it", and
+  the window shows the newer text.
+  - **Problem in the reference:** the save has no version and no check
+    for a turn in progress. It writes the new text over the old one
+    (`server/draft-block.ts:42-46`, `:62-63`). So when two windows, or the
+    phone and the desktop, save the same block, the last save wins and the
+    other edit is lost. The nearest problem is "The same work done or
+    delivered two times, or lost" (section 5 of `changelog.md`: v0.1.74,
+    v0.1.108, v0.1.186). A judgment call: no release names a lost edit.
+  - Options:
+    - (a) Follow the reference: the last save wins.
+    - (b) This proposal: a version check.
+
+## New facts at `eb9059671` for proposals that exist
+
+No older proposal is wrong or not needed after this range.
+
+- **P394.** The reference adds one more card kind to the widget path: a
+  draft block (`server/chat-widgets.ts:146`; `server/draft-block.ts:16-31`).
+  It goes through the same card route as `show_widget`
+  (`server/drivers/agents-call-cards.ts:47-54`; `server/index.ts:12812-12829`).
+  The step of P394 can take it.
+- **P395.** The draft save route has its own answer rule: the caller sees
+  the conversation, it is not a room, and the caller has the level `chat`
+  or `edit` on the bot (`server/draft-block.ts:58-61`;
+  `server/index.ts:11888`). That is the same rule as the Gmail draft card,
+  written a second time. This supports one function for every answer.
+- **P400.** `show_draft` has no idempotency key either. Each call appends
+  a row (`server/draft-block.ts:28`). P400 covers each tool that writes a
+  card, not only `show_widget`.
+- **P401.** The limits of a draft (100,000 characters of text, 200 of
+  title) are in `DRAFT_BLOCK_LIMITS`
+  (`packages/phone-protocol/src/draft-block.ts:18`). The tool schema and
+  its description do not give them
+  (`server/drivers/agents-widget-tools.ts:18-31`). The model learns them
+  only from a refusal.
+- **P403.** The reference masks secrets in the bot's draft and in the
+  person's saved text (`server/draft-block.ts:25-26`, `:62`), and tells the
+  model when it masked a word (`server/drivers/agents-call-cards.ts:52`).
+  Our mask of P403 does the same for a draft.
+- **The fence of the press text.** `server/replies.ts` now removes the
+  citation markers from provider context (`:3`, `:11`). The widget fence
+  is at `:64-97`.

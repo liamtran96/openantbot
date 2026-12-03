@@ -649,3 +649,30 @@ beside P823.
 - The cap of 512 bots on the log of omitted index skills
   (`server/skills.ts:44`, `:1287`, commit `fed50f025`) changes no
   proposal.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+No new proposal. The update gives only new facts (see the next section).
+
+## New facts at `eb9059671` for proposals that exist
+
+The update to `eb9059671` (the tag v0.1.193, 2026-12-03) gives no new
+proposal for skills. The research file has the facts in its section
+"Changes up to `eb9059671` (v0.1.193)". Each line of the reference here is
+at `eb9059671`.
+
+- **P428 (the department share, a later part).** On a Team Cloud the
+  reference now compares the audience of each bot widened by the people of
+  its department (`81bd2fee98`; `server/host/skills-library.ts:136-150`;
+  `server/department-access.ts:108-116`). A hidden bot and the default bot
+  of a person are not widened (`server/department-access.ts:62`). So a
+  skill of a default bot that is shared with "admins" only is now skipped
+  for a teammate that is shared with "admins" only. Before, the share went
+  through. Off a Team Cloud nothing changes (`:28-30`). Our team is one
+  person (D10), and the department share is a later part of P428, so this
+  changes no step now. When the department share comes, its audience
+  check must use the same audience function as the rule that bots reach
+  each other only with the same audience. The reference states that rule
+  in `server/department-access.ts:7-9`.
+- **P436.** No change. `81bd2fee98` does not change who may write a skill
+  for all bots.

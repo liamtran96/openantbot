@@ -497,6 +497,48 @@ to P1092, P1095 and P1096 are temporary. The proposals are in order of importanc
 - Why: the person can see and undo each choice that costs memory or
   changes how the bot works.
 
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the section "Changes up to `eb9059671` (v0.1.193)".
+It covers only the range `b73c43d5e..eb9059671`. Each line of the
+reference here is at `eb9059671` (2026-12-03, the tag v0.1.193). The WE
+numbers continue the sequence of
+[`agent-tools.md`](agent-tools.md) and
+[`chat-widgets-and-proposals.md`](chat-widgets-and-proposals.md). The main
+session gives the P-numbers.
+
+### P1318. The Library lists the files of the folder where each conversation works
+
+- Target: `docs/plan/README.md` step 11 (threads), with the Library of the
+  bot panel.
+- Follow the reference: the Library also lists the files in the folders
+  of the bot's conversations. It gives names only, newest first. It reads
+  only the conversations that the caller may read
+  (`server/routes/bot-library.ts:34-37`, `server/bot-folder-files.ts:22-48`).
+  The list does not share a file.
+- Our version takes the folder of each conversation from the record that
+  the turn uses. That is the pinned folder of the conversation, else its
+  own folder. The answer gives each path relative to that folder, with the
+  conversation id. When the cap drops files, the answer says how many.
+- **Problem in the reference:** the route reads only the default folder
+  `task-workspaces/<bot>/<conversation>` (`server/routes/bot-library.ts:35`),
+  because the server passes no `folder` (`server/index.ts:11917`). A task
+  can work in a folder of its own (`server/index.ts:4037`), and the
+  published-apps route reads those live folders (`:12124`). So the Library
+  can show the wrong folder for such a conversation. The answer also
+  gives the absolute path on the server (`server/bot-folder-files.ts:34`,
+  `:40`), and it drops files past 200 with no note (`:48`). Read from the
+  code, not run. A judgment call: no release of section 5 of
+  `changelog.md` names this.
+- Why: the person looks for the files that the bot made. The folder where
+  the bot worked is where they are.
+
+### New facts at `eb9059671` for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P445 (`tool-selection.md`) | The cite `server/request-auth.ts:605-609` moved. `memberBotCreateViolation` is now at `:630-634`. The rule did not change in this range | `server/request-auth.ts:630-634` |
+
 ## New facts for open proposals
 
 Each fact goes to the plan file of its proposal when the author decides it.

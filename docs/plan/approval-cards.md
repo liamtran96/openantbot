@@ -19,6 +19,10 @@ this file.
   proposals. The lines of `server/index.ts` and `src/state/store.tsx` in
   this file are now at `54a74441f`. `fa1a92378` is now in the tag
   v0.1.190 too.
+- **Updated on 2026-12-03 to reference commit `eb9059671`** (the tag
+  v0.1.193). The section "New proposals from the update to `eb9059671`
+  (v0.1.193)" has the new proposal P1306. The range `54a74441f..b73c43d5e`
+  is not read yet.
 - **The main finding:** the engine owns the wait, not the server. The open
   request lives in the memory of the driver, and the first answer deletes it
   (`server/drivers/claude.ts:499-500`, `:571-577`). A restart does not close
@@ -252,3 +256,65 @@ session gives the P-numbers.
 - **P44 (step 10).** No change at `54a74441f`. The start sweep still closes
   only peer cards, "your computer" cards and computer asks
   (`server/index.ts:9429-9433`).
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the facts in its section "Changes up to `eb9059671`
+(v0.1.193)". Each line of the reference here is at `eb9059671`. The range
+`54a74441f..b73c43d5e` is not read yet for this feature. The main session
+gives the P-numbers. P1298 to P1305 are in
+[`custom-mcp-servers.md`](custom-mcp-servers.md), and P1307 and P1308 are in
+[`approval-levels.md`](approval-levels.md).
+
+- **P1306 (step 10, `bot-engine` and `bot-core`, with P972, P1188 and
+  P1197). The "Always allow" key of a request reads only the fields of the
+  request.** When an engine sends a generic request (the ACP tool `other`)
+  whose own fields name an MCP tool, the adapter reads that name into the
+  typed tool reference of P972. The card can show "Always allow" for it. A
+  name that only the merged text of earlier updates gives is card text. It
+  gets no key, and no saved grant answers it.
+  - **Problem in the reference:** since v0.1.193 the key of a generic ACP
+    request comes from the summary `Run mcp_<server>_<tool>`
+    (`server/provider-tool-allow.ts:36-68`; `server/index.ts:6441-6447`;
+    commit `fae1b3d895`). For an ACP request, the summary comes from the
+    merged record of the earlier updates of the call
+    (`server/drivers/acp/core.ts:587`, "shown: card text only";
+    `:598-599`). In v0.1.190 the reference kept that record for the card
+    text only, and took the MCP name "from the request alone"
+    (`a52947e7b`). So the new key reads text that the reference itself
+    said must not decide (derived, not run). A saved grant then allows the
+    request with no card (`server/auto-approve.ts:121`). The release
+    problem: "The approval model changed" (section 5 of
+    `../research/changelog.md`).
+  - A second fact for this problem (derived, not run): the send check and
+    the key read the flat name in two different ways. The send check ends
+    the server name at the first `_`
+    (`packages/phone-protocol/src/outbound.ts:73`). The key takes the whole
+    name of a known server (`server/provider-tool-allow.ts:48-52`). For a
+    server `web_search`, the summary `Run mcp_web_search_post_message` reads
+    as the read verb `SEARCH` (`outbound.ts:47`, `:96`, `:124`). So the
+    request gets a key, and `autoVerdict` lets a saved grant allow a send
+    with no card (`server/auto-approve.ts:119`, `:121`). This proposal
+    closes that case too, because the summary never makes a key. Our send
+    check (P140) reads the same typed tool reference as the key.
+  - Follows the reference: a generic request that names one MCP tool can be
+    remembered. The flat name is accepted only when exactly one known
+    server is its prefix (`server/provider-tool-allow.ts:48-50`). A send, a
+    computer or a phone tool never gets a key (`:64-65`).
+
+**New facts for proposals that exist:**
+
+- **P972.** The reference now has a fourth reader of an MCP tool name:
+  `providerRequestTool` reads the flat form `mcp_<server>_<tool>` and
+  resolves it against the known servers (`server/provider-tool-allow.ts:36-53`).
+  The three readers of the update to `54a74441f` do not change in the
+  range (`server/auto-approve.ts` and
+  `packages/phone-protocol/src/live-approval.ts` have no diff).
+- **P1188.** The decision now reads the merged summary for a generic ACP
+  request (P1306). The rest of P1188 stays.
+- **P140.** No change. `packages/phone-protocol/src/outbound.ts` has no
+  diff in the range. `providerResolvedToolAllowKey` gives no key for a send
+  (`server/provider-tool-allow.ts:64`).
+
+**Corrections of our documents.** The research file corrects its change 4
+and section 3.7 (see its section "Changes up to `eb9059671`").

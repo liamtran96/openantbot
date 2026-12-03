@@ -11,6 +11,10 @@ step 10 of [`../../plan/README.md`](../../plan/README.md).
   up to `fa1a92378` (after v0.1.187)" and each statement that it corrects
   are at `fa1a92378` (2026-11-30). The commits from `ed8cb7278` to
   `238f2c67e` are not read yet.
+- Updated on 2026-12-03 to commit `eb9059671` (the tag v0.1.193). The
+  section "Changes up to `eb9059671` (v0.1.193)" lists the changes, and
+  each line number in it is at `eb9059671`. The range
+  `54a74441f..b73c43d5e` is not read yet for this file.
 - Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
   v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
   changes, and each line number in it is at `54a74441f`. A statement that
@@ -460,6 +464,91 @@ line whose text changed, from its text. The research line is the line of this fi
   (56), `src/components/Sidebar.tsx` (38) and `DESIGN.md` (4).
 - No test was run.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+The range is `b73c43d5e..eb9059671`. `b73c43d5e` is the tag v0.1.192, and
+`eb9059671` is the tag v0.1.193. Each commit below is in the tag v0.1.193.
+Each line number in this section is at `eb9059671`. One reader read the
+approval hunks of the range and checked each line below at `eb9059671`.
+The numbers go on from the list of v0.1.190.
+
+This file was at `54a74441f` before this update. No update read
+`54a74441f..b73c43d5e` for this file, and the commits from `ed8cb7278` to
+`238f2c67e` are also not read yet. Both gaps belong to a catch-up batch.
+
+The changes:
+
+7. **A saved MCP grant now answers a generic ACP request**
+   (`fae1b3d895`, train Y2). A request with the tool `other` and the
+   summary `Run mcp_<server>_<tool>` now gets the "Always allow" key of
+   that MCP tool (`server/provider-tool-allow.ts:36-68`;
+   `server/index.ts:6441-6447`). So rule 5 of `autoVerdict` (a remembered
+   tool) can now allow such a request (`server/index.ts:6452`;
+   `server/auto-approve.ts:121`). The guards before rule 5 do not change
+   (`server/auto-approve.ts:113-120`; no diff in the range).
+   [`approval-cards.md`](approval-cards.md), change 6, has the details and
+   the risk: the key reads the summary, and an ACP summary comes from the
+   merged earlier updates of the call.
+   - Changelog section 5: "The approval model changed". A saved grant now
+     covers more requests.
+   - It changes section 3.4 rule 5.
+8. **A form that an MCP server asks for opens a question card**
+   (`fae1b3d895`, "Fixes #5367"). Before, Claude Code and Codex declined
+   each MCP elicitation form.
+   - The form (`server/drivers/mcp-elicitation-form.ts`, 211 lines, new):
+     `elicitationForm` accepts a flat schema of string, number, integer,
+     boolean and string enum fields, with at most `MAX_QUESTIONS` fields
+     (`:67-121`, `:72`). It refuses a nested shape, a field whose name or
+     format looks like a secret (`SECRET_FIELD`, `:9`, `:79`), a
+     `writeOnly` field, a limit that the card cannot check (`:40-60`) and a
+     pattern that is not safe (`:33-37`). Then the form is declined as
+     before, with a notice.
+   - The answer: `elicitationContent` (`:155-171`) gives null for a
+     dismiss, for a required field with no answer and for a value that
+     does not fit. Null sends `decline`. A value has the type of its schema
+     field (`:123-152`).
+   - Claude Code (`server/drivers/claude-elicitation.ts:56-91`): the card
+     is a question with `declinable: true` and
+     `requiresExplicitApproval: true`. An answer that does not fit is sent
+     as a refusal and reported as "declined" (`:109-131`).
+     `server/drivers/claude.ts:1903-1905` maps the result.
+   - Codex: `openCodexElicitationForm`
+     (`server/drivers/mcp-elicitation-form.ts:177-211`), used at
+     `server/drivers/codex.ts:742`. It has no timer (`:192`).
+   - The commit text says: "Full access still never answers it: only the
+     person does."
+   - Derived, not run: the handler sends each question card through
+     `questionRouting.notAsked` (`server/index.ts:6434-6435`). At Full, in
+     work that another bot handed on, `notAsked` answers with the fixed
+     text "Not asked: at this level nobody is interrupted. ..."
+     (`server/host/question-routing.ts:63-69`). It reads the level and the
+     question text (`personOnly`), not `requiresExplicitApproval`. For a
+     form with one question, a flat text becomes the answer of that
+     question (`packages/phone-protocol/src/ask-question.ts:401-403`). So a
+     form with one free string field can be accepted with the "Not
+     asked" text as its value. This disagrees with the commit text. The
+     Claude Code path does not check who answered
+     (`server/drivers/claude-elicitation.ts:115-117`). The Codex path
+     accepts content only when the source is `user`
+     (`server/drivers/mcp-elicitation-form.ts:195`), and `answerRequest`
+     passes no source to the driver (`server/index.ts:4768`). Whether the
+     Codex driver then reads the source as `user` is not verified.
+   - Changelog section 5: none directly. The derived gap is a case of "A
+     secret or an access right in the wrong place" and of "The approval
+     model changed".
+   - It changes section 3.11.
+
+These parts do not change in the range: `server/auto-approve.ts`,
+`server/host/question-routing.ts`, `server/runtime/questions.ts` and
+`packages/phone-protocol/src/outbound.ts`.
+
+**Corrections of older lines.**
+
+- Section 3.4 rule 5: a remembered tool also matches a generic ACP request
+  (change 7).
+- Section 3.11 point 4: `notAsked` can now also answer an MCP elicitation
+  form (change 8, derived).
+
 ## 2. Files read completely
 
 Paths are in the reference project at `ed8cb7278`. The number is the line
@@ -786,7 +875,9 @@ The server gets `request.opened` and decides: allow at once, or show a card.
    example Bash with `dangerouslyDisableSandbox`): a card (`:113`; `:118`).
 4. An outbound tool (a send): a card (`:114`; `:119`).
 5. A saved command, then a remembered tool, then a read of the bot's own
-   files: allow (`:115-117`; `:120-122`).
+   files: allow (`:115-117`; `:120-122`). Since v0.1.193 a remembered MCP
+   tool also matches a generic ACP request that names the tool only in its
+   summary (change 7 of the section "Changes up to `eb9059671`").
 6. `auto` and the bare name is a web search (`websearch`, `web_search`,
    `web-search`, `search_web`): allow (`:68`, `:118-120`; `:68`,
    `:123-125`). Since v0.1.190 the bare name is read past a server name
@@ -1148,7 +1239,10 @@ address is not safe for this, because "a bot's shell could curl it"
    `runtime/questions.ts:13-26`), to work from outside, or to private work.
    `docs/approval-levels.md:352-354` says that no level answers a question.
    The code and its test (`question-routing.e2e.test.ts:104-131`) disagree
-   with that document.
+   with that document. Since v0.1.193 an MCP server can ask for a form as
+   a question card. `notAsked` does not read `requiresExplicitApproval`,
+   so at Full in handed-on work it can answer such a form (change 8 of the
+   section "Changes up to `eb9059671`"; derived, not run).
 5. **NEEDS INPUT.** A reply that ends with `NEEDS INPUT: ...` (and an
    optional `Default: ...`) becomes the same card, with the id
    `needs-input-<node>-<execution>` (`ask-cards.ts:24`, `:164-183`). The work
@@ -1863,3 +1957,15 @@ Each point names a problem of the reference, with the line, and a reason.
 - Where `isOutboundTool` is defined.
 - No test was run. The event examples in section 4 are from the code, not
   from a run.
+
+From the update to `eb9059671` (v0.1.193):
+
+- The commits from `54a74441f` to `b73c43d5e` were not read for this file.
+- Change 8: whether `notAsked` really accepts an elicitation form at Full.
+  This is derived from the code, and no test was run. Whether the Codex
+  driver gives the source `user` to `openCodexElicitationForm` when
+  `answerRequest` passes none. Whether a teammate (`relay`) or a Chief
+  (`answerForPerson`) can answer such a card
+  (`server/host/question-routing.ts:102-139`, `:180-199` at `ed8cb7278`).
+- Change 7: which ACP engines send the tool `other` with the summary
+  `Run mcp_...` (from the commit text and the code comment only).

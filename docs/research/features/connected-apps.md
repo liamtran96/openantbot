@@ -16,7 +16,7 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** four commits.
+- **Reference commit:** six commits.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187, and the tag of
     the release v0.1.187 (changed after v0.1.187)): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
@@ -36,6 +36,10 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
     "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
     "(changed in v0.1.192)". Updated on 2026-12-03 to this commit. The
     section also gives the lines that moved in this range.
+  - `eb9059671` (2026-12-03, the release merge #8451 and the tag of the
+    release v0.1.193): the section "Changes up to `eb9059671` (v0.1.193)"
+    and each statement marked "(changed in v0.1.193)". The section also
+    gives the lines that moved in this range.
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. Nine subagents read nine groups of
@@ -623,6 +627,195 @@ the broker (`cloudflare/composio-broker/src/app-events.ts`, `triggers.ts`),
 `server/app-docs.ts` and `server/routes/jobs.ts`. These changes keep the
 same answers, and other research files have them. Its UI part was not read.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+From `b73c43d5e` (the tag v0.1.192) to `eb9059671` (2026-12-03, the
+release merge #8451 and the tag v0.1.193), one commit changes this
+feature, and one commit changes a rule that it cites. Each line number in
+this section is at `eb9059671`, unless it has another commit as a prefix.
+`git tag --contains` gives v0.1.193 for each commit. The reader read the
+whole backend diff of `1df9e98ef`. Of `composio-users.test.ts` (453
+lines), the reader read only the test names.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| With a project key, the server can use the apps that another Composio user of the person's project already holds. A key save picks that user when the rules allow. A new route lists the users and switches between them | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:98-107`, `:136-154`, `:194-209`; `server/routes/composio-users.ts:1-57`; `server/routes/config.ts:447-458` | 3.1 (point 4), 3.2 (points 2 and 4), 4.5 |
+| A personal Composio key (`uak_`) is refused with a text that points to Composio Connect | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:20-27`; `server/routes/config.ts:450-451` | 3.1 (point 4) |
+| "Remove" for an account of a user that the app did not make deletes nothing in Composio. The server leaves the account out of this computer's Session and inventory | `1df9e98ef` | v0.1.193 | `server/composio.ts:776-850`; `server/composio-user-choice.ts:75-119` | 3.3 (point 1), 3.7 (point 12), 4.2 |
+| A Session for such a user has `enable_connection_removal: false`. Reuse of a Session needs the same account limits | `1df9e98ef` | v0.1.193 | `server/composio-session.ts:132-135`, `:142`, `:147`, `:217`, `:307` | 3.2 (points 1 and 2) |
+| A bot that a Chief makes copies the Chief's app grants when the two audiences are the same set of people. On a Team Cloud, a department's people count in the audience | `81bd2fee9` | v0.1.193 | `server/inherited-apps.ts:24-27`; `server/department-access.ts:108-116`; `server/bot-visibility.ts:122-129` | 3.10 (point 6) |
+
+1. **The Composio users of the person's project** (`1df9e98ef`, "Composio:
+   use apps already connected in own Composio project", #8313).
+   - A user of the app has the prefix `<product>_` or `omb_member_`. Each
+     other user is "foreign" (`server/composio-user-choice.ts:10`,
+     `:14-16`). A foreign user is one that the person made in Composio's own
+     tools.
+   - `discoverUsers` reads up to 10 pages of 50 connected accounts of the
+     whole project (`server/composio-users.ts:30`, `:63-89`). It groups the
+     `ACTIVE` accounts by `user_id`. It skips the `omb_member_` users
+     (`:72`). It counts the accounts that name no user (`:71`). A user id
+     must be 1 to 200 printable characters with no comma (`:56`). The list
+     puts `default` first, then the user with the most apps (`:58-61`).
+   - `decideUser` (`:98-107`) gives one of three results:
+     1. Keep the current user while it holds apps, or when no user holds
+        apps.
+     2. Ask the person when the listing stopped at the page limit, or when
+        some accounts name no user.
+     3. Adopt the one `<product>_` user. Else adopt the only user. Else
+        ask.
+   - **A key save** (`server/routes/config.ts:447-458`):
+     1. A `uak_` key gives 400 with `code: "composio_personal_key"`
+        (`:450-451`). The text: "This is a personal Composio key.
+        Connected apps here need a project key (it starts with ak_) from
+        your Composio project's settings. To use the apps you connected in
+        Composio's own app, sign in with Composio Connect under Apps
+        instead." (`server/composio-users.ts:25-26`).
+     2. A shared server runs no discovery (`server/routes/config.ts:452-453`).
+     3. Else `userForSavedKey` runs (`server/composio-users.ts:136-154`).
+        For an adopt, it remembers the earlier user and runs
+        `alignAuthConfigs` (`:151-152`).
+     4. `reuseEarlierUser` is now `!sharedMembership() &&
+        !chosen.discovered` (`server/routes/config.ts:454`). So the reuse of
+        section 3.2 point 4 runs only when discovery did not run.
+   - `alignAuthConfigs` (`server/composio-users.ts:111-132`) writes to the
+     person's Composio project. For each app of the chosen user that uses
+     the person's own auth config, it saves that config as the pick and
+     turns Tool Router on for it. A failure only logs. `userForSavedKey`
+     does not use the list of failed apps (`:152`). `switchUser` gives that
+     list to the client as `unaligned` (`:203`, `:208`).
+   - These writes come before `prepareProjectSession`. When that call then
+     fails, the route answers 400, and the auth-config writes and the
+     remembered user stay (`server/routes/config.ts:453-457`, derived).
+   - `switchUser` (`server/composio-users.ts:194-209`) accepts only a user
+     that the listing shows with apps, or the user that this computer used
+     before. It refuses an `omb_member_` user (`:200-201`). It makes a new
+     Session, then saves `userId` and `sessionId` (`:204-207`). Nothing in
+     Composio is deleted.
+   - **Routes.** `GET` and `POST /api/connectors/composio-users`
+     (`server/routes/composio-users.ts:1-57`). A shared server gets 403:
+     "On a computer several people share, each person's connected apps stay
+     their own." A mode other than self-hosted gets `{available: false}`.
+     An id that is not valid gets 400. The answer has only ids, app slugs
+     and counts (`:21-32`). The routes are mounted at `server/index.ts:12005`.
+     No rule of `CLIENT_ALLOW` names them, and the rule is "Default deny: a
+     new route is admin-only until listed here"
+     (`server/request-auth.ts:322`). A switch calls
+     `routineHolds?.connections("added")`, which exists only on a Cloud
+     home (`server/index.ts:2770`).
+   - **The effect for a bot** (derived, not run): after an adopt, the
+     Session lists all the apps of the chosen user. A bot with apps on and
+     no `connectorTools` gets every tool of those apps. An absent
+     `connectorTools` "would mean every tool once connected apps are turned
+     on" (`server/inherited-apps.ts:30`).
+2. **"Stop using here" for a foreign user** (`1df9e98ef`).
+   - The file `<data>/composio-users.json` holds `{version: 1, projects:
+     {<project fingerprint>: {previous?, excluded: {<user>: {<toolkit>:
+     {accounts, keep}}}, sessions: {<session id>: <signature>}}}}`
+     (`server/composio-user-choice.ts:23-33`). Mode `0600`, folder `0700`,
+     write through a temporary file and a rename (`:47-52`). The project
+     fingerprint is the SHA-256 form of `projectFingerprint`
+     (`server/composio-project.ts:150`).
+   - `read()` gives `{}` for any error, also for a file that it cannot
+     parse (`server/composio-user-choice.ts:36-45`). The next write writes
+     the whole file from that value (`:47-52`). So one bad read loses the
+     exclusions and the earlier user of every project. The excluded
+     accounts then come back into the Session and the inventory (derived).
+   - `removeService` and `removeAccount` send a foreign user to `stopUsing`
+     (`server/composio.ts:795`, `:847`). `stopUsing` (`:804-822`) deletes
+     and revokes nothing. It writes an exclusion and makes a new Session.
+     When Composio refuses the Session, it removes the exclusion again and
+     throws "Composio would not leave … out of this computer's Session".
+     It answers `{removed, kept: true}`.
+   - `sessionLimits` (`server/composio-user-choice.ts:102-114`) builds the
+     Session limits from the exclusions. An app with no kept account goes
+     to `toolkits.disable`. An app with kept accounts goes to
+     `connected_accounts`, which pins those accounts. The comment cites the
+     Composio API v3.1 documents of November 2026 (`:94-96`). The file
+     keeps the limits signature of at most 32 Sessions (`:121-129`).
+   - `createProjectSession` sends the limits and
+     `enable_connection_removal: !foreignUser(userId)`
+     (`server/composio-session.ts:142`, `:147`). It saves the signature
+     (`:173`). `prepareProjectSession` and `ensureProjectSession` reuse a
+     Session only when `limitsReady` is true (`:132-135`, `:217`, `:307`).
+     So a bot cannot remove an account of a foreign user through
+     `COMPOSIO_MANAGE_CONNECTIONS`.
+   - `withoutExcluded` hides excluded accounts in the inventory and in the
+     status (`server/composio.ts:219-226`, `:466`, `:748`).
+   - `authorizeService`: for a foreign chosen user, a new sign-in first
+     takes the app out of the exclusions (`server/composio.ts:894-895`).
+     When the plan replaces a dead account of a foreign user, the server
+     does not delete it. The new account gets the label with a suffix of 5
+     characters (`:905-906`). The app's own users keep the delete with
+     revoke (`:907`). The order list, plan, link of P1243 did not change
+     (`:896-917`).
+   - Test names of `server/composio-users.test.ts` confirm the adopt, the
+     ask, the switch back, stop using, the pin of the other accounts, no
+     removal by a bot, the undo after a refused Session, the page limit, no
+     key to the client, the shared-server refusal and the text of the
+     personal key. The tests were not run.
+   - Problems of section 5:
+     - "A file written over after a failed read" (v0.1.103, v0.1.107,
+       v0.1.151, v0.1.190): repeated for `composio-users.json`.
+     - "A secret or an access right in the wrong place": fixed in part. A
+       bot can no longer delete or revoke an account that the person made
+       outside the app. But a key save can now give the bots the apps of a
+       foreign user with no question (point 1, derived).
+   - Section 6 of `changelog.md`: this is a third path to the person's
+     Composio apps, next to the project key with users of the app and
+     Composio Connect (v0.1.190). The refusal text of the personal key
+     sends the person to Composio Connect.
+3. **The audience of a bot that a Chief makes** (`81bd2fee9`). The check
+   was the JSON text of `visibility` (`b73c43d5e:server/inherited-apps.ts:16`).
+   Now it is `sameAudience(audienceOf(creator), audienceOf(created))`
+   (`server/inherited-apps.ts:24-27`). `audienceOf` adds the people of the
+   bot's department on a Team Cloud (`server/department-access.ts:108-116`).
+   `sameAudience` compares the people as a set, so the order does not
+   matter (`server/bot-visibility.ts:122-129`). The copy happens once, when
+   the bot is made. A later change of the department list does not change
+   the copied grants (derived). Problems of section 5: none.
+4. **Other commits that the reader checked.** They change no file of this
+   feature's sections:
+   - `fae1b3d89` (Train Y2): the broker offers a poll event type also when
+     its app needs a webhook endpoint, and gives a reason for each type
+     that it leaves out (`cloudflare/composio-broker/src/triggers.ts`).
+     [`automations.md`](automations.md) owns the app events. The same
+     commit keeps the entry tools `COMPOSIO_SEARCH_TOOLS`,
+     `COMPOSIO_MULTI_EXECUTE_TOOL` and `COMPOSIO_MANAGE_CONNECTIONS` when a
+     tool budget cuts the list (#7579, #7717). No reader of this group read
+     that part.
+   - `564862dfa` and `c2bd439ca`: a paired phone may change the profile
+     photo (`server/routes/config.ts:130-137`, `:161-162`). No connector
+     setting changed.
+5. **Corrections of older lines.** Sections 3.1 (point 4), 3.2 (points 2
+   and 4), 3.3 (point 1), 3.7 (point 12), 3.10 (point 6), 4.2 and 4.5 get a
+   note "(changed in v0.1.193)" or a new row. Section 8 gets points 22 and
+   23, and the problem table gets the new file. The top of this file said
+   "four commits" but listed five. It now says six.
+6. **Lines that moved.** Each citation in sections 2 to 9 is at the commit
+   that the top of this file gives for it. At `eb9059671`:
+
+   | File | Cited at | Old | At `eb9059671` |
+   |---|---|---|---|
+   | `server/composio.ts` | `96ff84455` | a line from 23 to 215 | 1 higher |
+   | `server/composio.ts` | `96ff84455` | a line from 216 to 453 | 12 higher, for example `:247` is `:259`, `:286-295` is `:298-307`, `:445-457` is `:457-470` |
+   | `server/composio.ts` | `96ff84455` | a line from 456 to 517, from 518 to 620, from 622 to 729 | 13, 15 and 18 higher, for example `:483-513` is `:496-526`, `:603` is `:618`, `:700-704` is `:718-722` |
+   | `server/composio.ts` | `96ff84455` | `:767-779`, `:783-808`, `:834-889`, `:861`, `:918-937` | `:785-799`, `:824-850`, `:876-935`, `:907`, `:964-983` |
+   | `server/composio.ts` | `b73c43d5e` | `:298`, `:857-860`, `:857-876`, `:880-885` | `:310`, `:896-899`, `:896-917`, `:921-926` |
+   | `server/composio-session.ts` | `96ff84455` | a line from 21 to 50, from 51 to 127, from 161 to 326 | 1, 3 and 13 higher, for example `:53-56` is `:56-59`, `:195-197` is `:208-210`, `:240` is `:253`, `:284-303` is `:297-316` |
+   | `server/composio-session.ts` | `96ff84455` | `:128-157` (create) | `:137-169` |
+   | `server/composio-project.ts` | `96ff84455` | a line from 294 | 1 higher, for example `:302-340` is `:303-341`, `:342-347` is `:343-348` |
+   | `server/inherited-apps.ts` | `96ff84455` | `:15-31` | `:17-33` |
+   | `server/index.ts` | `b73c43d5e` | `:1403`, `:1478`, `:1575-1603`, `:1650-1666`, `:1668-1671`, `:1898-1899`, `:2927` | `:1404`, `:1479`, `:1576-1604`, `:1651-1667`, `:1669-1672`, `:1899-1900`, `:2928` |
+   | `server/index.ts` | `b73c43d5e` | `:9633-9646`, `:9654`, `:9994-10020`, `:10002`, `:10926-10932`, `:11312-11322`, `:11546-11549` | `:9630-9643`, `:9651`, `:9991-10017`, `:9999`, `:10925-10931`, `:11311-11321`, `:11545-11548` |
+   | `server/index.ts` | `b73c43d5e` | `:12006`, `:12713-12720`, `:12945`, the relay `:14108-14278`, `:14217-14221`, the Apps routes `:14627-14651`, the card routes `:14662-14721`, `:15019` | `:12005`, `:12712-12719`, `:12944`, `:14107-14277` (1 lower), `:14216-14220`, `:14626-14650`, `:14661-14720`, `:15018` |
+   | `server/routes/config.ts` | `b73c43d5e` | `:435-446`, `:439`, `:608-629` | `:446-461`, `:454`, `:623-644` |
+   | `server/request-auth.ts` | `b73c43d5e` | `:319-320`, `:427-430`, `:553-560`, `:600-605` | `:322-323`, `:432-435`, `:564-571`, `:611-616` |
+
+   The column "At `b73c43d5e`" of the table of the section before is the
+   column "Old" here. `server/index.ts:7769-7771` and `:8229`, and
+   `server/config.ts` at `b73c43d5e`, do not move.
+
 ## 2. Files read completely
 
 Line counts are at `96ff84455`.
@@ -833,6 +1026,11 @@ feature):
    `server/routes/config.ts:405-416`). A blank key clears `apiKey` and
    `sessionId`. The saved key loses the white space around it
    (`238f2c67e:server/config.ts:40`, `:345`) (changed in v0.1.184).
+   Since v0.1.193 the route first refuses a personal `uak_` key. Then,
+   except on a shared server, it can choose another Composio user of the
+   project before `prepareProjectSession` (`eb9059671:server/routes/config.ts:447-458`)
+   (changed in v0.1.193). The section "Changes up to `eb9059671`
+   (v0.1.193)", point 1, has the details.
 5. **The broker token on the desktop.** When the person has no own key, the
    Electron main process registers the installation with the broker
    (`electron/managed-composio.mjs:57-120`):
@@ -929,7 +1127,11 @@ feature):
       `adoptProjectSession`).
 2. **Create.** `POST /tool_router/session`, 30 s, with `user_id`,
    `manage_connections {enable, enable_wait_for_connections,
-   enable_connection_removal}` all true, `multi_account {enable: true,
+   enable_connection_removal}` all true (since v0.1.193,
+   `enable_connection_removal` is false for a foreign user, and the
+   request also carries the account limits of `composio-users.json`:
+   `eb9059671:server/composio-session.ts:142`, `:147`) (changed in
+   v0.1.193), `multi_account {enable: true,
    max_accounts_per_toolkit: 10, require_explicit_selection: true}`, and
    `auth_configs` only when not empty (`:39-51`, `:128-157`). 10 is the
    maximum of Composio (range 2 to 10, `:37-38`).
@@ -949,7 +1151,10 @@ feature):
       none when it finds 0 or more than 1 such user, when it reaches the page
       limit, or on an error.
    3. The config route passes `reuseEarlierUser: !sharedMembership()`
-      (`server/routes/config.ts:409`). A Team Cloud or a shared server never
+      (`server/routes/config.ts:409`). Since v0.1.193 it passes
+      `!sharedMembership() && !chosen.discovered`, so this reuse runs only
+      when the discovery of the users did not run
+      (`eb9059671:server/routes/config.ts:454`) (changed in v0.1.193). A Team Cloud or a shared server never
       looks, "because every member's bots would then get that person's apps"
       (`docs/composio.md:91`).
 5. **The MCP address** of a Session is trusted only when it is HTTPS on
@@ -995,7 +1200,9 @@ feature):
    - the connected accounts of the user: `GET /connected_accounts?limit=50&order_by=updated_at&order_direction=desc&user_ids=…`,
      up to 100 pages (`server/composio-project.ts:302-340`).
    A failed account read (a scoped key can lack the right) does not throw. It
-   marks the inventory `complete: false`.
+   marks the inventory `complete: false`. Since v0.1.193 the accounts that
+   the person stopped using for a foreign user are left out
+   (`eb9059671:server/composio.ts:219-226`, `:466`) (changed in v0.1.193).
 2. **Managed mode**: `GET /v1/connectors/connected` on the broker. A reply
    with no `complete` field counts as complete. Only `complete: false` is
    incomplete (`server/composio.ts:425-444`).
@@ -1336,6 +1543,11 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
       the account that the Session selected (`:767-779`).
     - Composio deletes with `revoke_on_delete=true`, 30 s
       (`server/composio-project.ts:342-347`), so the provider grant ends too.
+    - Since v0.1.193, for a foreign user, both routes delete nothing in
+      Composio. The server leaves the accounts out of this computer's
+      Session and inventory and answers `{removed, kept: true}`
+      (`eb9059671:server/composio.ts:795`, `:804-822`, `:847`) (changed in
+      v0.1.193).
 
 ### 3.8 The named mail and calendar tools
 
@@ -1583,7 +1795,10 @@ tool, so below Full access a saved "Always allow" approves it
 6. **A bot that a Chief makes** copies the Chief's `composio`,
    `connectorTools`, `connectorScopes` and `mcpServers` only with the same
    owner and the same audience. Else it starts with `composio: false` and
-   `connectorTools: {}` (`server/inherited-apps.ts:15-31`). An imported bot
+   `connectorTools: {}` (`server/inherited-apps.ts:15-31`). Since
+   v0.1.193 "the same audience" is the same set of people, and a
+   department's people count on a Team Cloud
+   (`eb9059671:server/inherited-apps.ts:24-27`) (changed in v0.1.193). An imported bot
    and a restored bot also start with apps off (`docs/composio.md:248`).
 
 ### 3.11 The catalog of apps
@@ -1699,6 +1914,7 @@ again: `dropRetiredApps` (today only `highlevel`), `grantScopedApps` and
 | Desktop `credentials.bin` | `composioApiKey`, `composioBrokerToken`, `composioInstallationId`, encrypted with `safeStorage` (`electron/main.mjs:364`, `:385-398`) | OS keychain key. A reset renames it to `.unreadable-<ms>` |
 | `<data>/connected-apps-installation.json` | `{version: 1, brokerUrl, installationId, token}` of a Cloud home (`server/cloud-connected-apps.ts:26-32`) | `0600`, no backup |
 | `<data>/composio-auth-configs.json` | `{version: 1, projects: {<sha256 of key>: {<toolkit>: "ac_…"}}}` (`server/composio-project.ts:224-230`) | `0600`, folder `0700` |
+| `<data>/composio-users.json` (new in v0.1.193) | `{version: 1, projects: {<sha256 fingerprint>: {previous?, excluded: {<user>: {<toolkit>: {accounts, keep}}}, sessions: {<id>: <signature>}}}}` (`eb9059671:server/composio-user-choice.ts:23-33`) | `0600`, folder `0700`. A failed read gives `{}`, and the next write writes over the file (`:36-52`) |
 | `<data>/connector-catalog.json` | `{version: 1, key: <sha256 of backend>, at, cards, pagination}` (`server/composio-catalog.ts:83-105`) | `0600` |
 | `<data>/team-connection-scopes.json` | `{v: 1, apps: {slug: "person"}, mcp: {name: "person"}}` (`server/team-connections.ts:35-39`) | backed up, no secret |
 | `<data>/people-connections/apps.json` | `{v: 1, brokerUrl, people: {<person>: {email, installationId, token}}}` (`:81-85`) | `0600`, folder `0700`, no backup |
@@ -1758,6 +1974,7 @@ default `https://backend.composio.dev/api/v3.1`), `OMB_COMPOSIO_TOOLKITS_API`,
 | `GET /api/connectors[?services=a,b]` | the status of some apps | `server/index.ts:14750-14762` |
 | `GET /api/connectors/tools` | tools for the grant picker | `:14738-14749` |
 | `GET /api/connectors/suggestions` | "Also useful" | `server/routes/app-suggestions.ts` |
+| `GET`, `POST /api/connectors/composio-users` `{userId}` (new in v0.1.193) | list the Composio users of the project, switch the user. Admin only, 403 on a shared server | `eb9059671:server/routes/composio-users.ts:1-57`, `eb9059671:server/index.ts:12005` |
 | `POST /api/connectors/{slug}/authorize` `{alias?}` | start a sign-in | `:14763-14767` |
 | `DELETE /api/connectors/{slug}/accounts/{id}` | remove one account | `:14768-14771` |
 | `DELETE /api/connectors/{slug}` | remove the selected account | `:14768-14771` |
@@ -2148,6 +2365,23 @@ reference has here come after the list.
     - Why: one user value, taken from the Session and given to the list,
       the plan and the link, cannot get out of step. In Rust a read of the
       row gives a new value and does not change the old one in place.
+22. **The person chooses the Composio user, and a failed read stops the
+    save.** A key save can adopt a foreign user with no question, and the
+    bots with apps on then get that user's apps
+    (`eb9059671:server/composio-users.ts:98-107`, `:136-154`;
+    `eb9059671:server/inherited-apps.ts:30`). The file of exclusions is
+    written over after a failed read
+    (`eb9059671:server/composio-user-choice.ts:36-52`) (new in v0.1.193).
+    - Why: a typed store row cannot be read as empty by mistake, and a
+      card that names the new apps keeps the person in control.
+23. **The writes to the person's Composio project are named to the
+    person.** A key save turns Tool Router on and saves auth-config picks
+    in the person's project before the Session is made. A failure is only
+    logged, and the writes stay when the save then fails
+    (`eb9059671:server/composio-users.ts:111-132`, `:152`;
+    `eb9059671:server/routes/config.ts:453-457`) (new in v0.1.193).
+    - Why: the person sees each change that our app makes outside this
+      computer.
 
 **Problems of `changelog.md` section 5 in this feature:**
 
@@ -2156,7 +2390,7 @@ reference has here come after the list.
 | A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit. Since v0.1.190 (`d265ee46c`), an Email app send or draft can carry up to 10 of the bot's own files, by the source rule of `attach_file`. At Full access no card names them, and no row names them (`54a74441f:server/index.ts:12949`, `54a74441f:server/email/host.ts:187`). In the range to v0.1.192, a change for speed made the broker list the accounts of the former user while an adopt moved the installation. The fix came on the same day, and no tag has the fault (`b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`, commits `09cc1bf48`, `b3c00671d`) | 2, 3, 4, 13, 20, 21 |
 | The same work done two times, or lost | v0.1.54 is fixed for one label (`shared/connector-account-link.ts:29`). Open: pending accounts with other labels stay. Reconnect deletes first. Handled in v0.1.190: a draft replace saves the new draft first and reports a failed delete, so the bot does not save it again (`54a74441f:server/email/client.ts:495-497`) | 5, 6, 16 |
 | State lost at a restart | The Session and the user ids are saved (`server/composio-session.ts:240`). The Cloud token is saved before use (`server/cloud-connected-apps.ts:176-177`). The v0.1.141 note "keep their saved keys when they restart" is probably about command MCP servers (section 9). Open: held sends | 9 |
-| A file written over after a failed read | v0.1.151 is fixed for `credentials.bin` (`electron/secure-credentials.mjs:42-61`) and `config.json` (`server/config.ts:883-885`). Open: four other files | 7 |
+| A file written over after a failed read | v0.1.151 is fixed for `credentials.bin` (`electron/secure-credentials.mjs:42-61`) and `config.json` (`server/config.ts:883-885`). Open: four other files. v0.1.193 adds a fifth: `composio-users.json` (`eb9059671:server/composio-user-choice.ts:36-52`) | 7, 22 |
 | One slow or stuck part blocks the others | v0.1.177 is fixed: 1 s `initialize`, 3 s list, four meta tools (`server/connector-proxy.ts:38-42`). 5 s wait for the slugs (`server/composio.ts:603`). Open: a room turn fails when the apps setup throws | 10 |
 | The approval model changed | No card at Full access (v0.1.111), then 25 a day (v0.1.141), then no cap (v0.1.144). Now: no card and no cap at Full access with no rule. "Ask every time" holds at every level on the Composio path (`server/outbound-hold.ts:31-37`). Open: the Email app path, which since v0.1.190 also carries files. A draft is not an outbound tool, so a saved "Always allow" approves it (`54a74441f:packages/phone-protocol/src/outbound.ts:126`) | 8 |
 | The size of the tool list of one turn | The bridge reads its own share of the budget (`server/drivers/turn-mcp.ts:65-79`). The grants filter trims the list. The "three small tools" are the tool directory (`agent-tools.md:70`). In v0.1.190 the estimate of the Email group grows from 1300 to 1900 tokens for each request, for the draft tool (`54a74441f:packages/phone-protocol/src/tool-groups.ts:13`, commit `b32b52cb5`) | none new |
@@ -2262,3 +2496,23 @@ reference has here come after the list.
     path of the Composio app (`server/email-draft-card.ts`,
     `server/host/email-draft-host.ts`). No reader of this update read it,
     so sections 3.8 and 3.9 do not describe it yet.
+- From the update to v0.1.193:
+  - `server/index.ts` was read only in the diff of `1df9e98ef` and at
+    `eb9059671` lines 2770, 6421-6453 and 12003-12008.
+    `server/composio.ts`, `composio-session.ts`, `composio-project.ts` and
+    `routes/config.ts` were read at `eb9059671` in the changed functions
+    only. `server/composio-users.ts`,
+    `server/composio-user-choice.ts` and `server/routes/composio-users.ts`
+    were read completely.
+  - That a bot with apps on and no `connectorTools` gets every app of an
+    adopted foreign user. This is derived from the code and was not run.
+  - Whether the Composio API keeps a Session's `toolkits.disable` and
+    `connected_accounts` as the comment of
+    `eb9059671:server/composio-user-choice.ts:94-96` says. The Composio
+    documents were not read.
+  - The UI of the user switch (`src/`) was not read. So whether the
+    window tells the person which apps the bots get after an adopt is not
+    known.
+  - What happens when a key save adopts a user and `prepareProjectSession`
+    then fails. The 400 answer and the writes that stay are derived from
+    the order of the code.

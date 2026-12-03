@@ -548,3 +548,110 @@ section. At `b73c43d5e`:
 - `server/connector-tools-list.ts:1-97` is `:1-105`.
 - `cloudflare/composio-broker/src/index.ts`: `:715-721` is `:716-722`.
 
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the reference from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag of the release v0.1.193). The research file has the
+section "Changes up to `eb9059671` (v0.1.193)". The new proposals are
+P1294 to P1297. Each line
+number below is at `eb9059671`.
+
+- **P1294 (plan, step 16, extends P232). The choice of the Composio user and
+  the exclusions are store rows.** The chosen user, the user before it,
+  and the accounts that the person stopped using on this computer are rows
+  of our store, keyed by the fingerprint of the project key. A failed read
+  is a typed "unavailable" error. No save can start from it.
+  - **Problem in the reference:** `read()` of `composio-users.json` gives
+    `{}` for any error, also for a file that it cannot parse
+    (`server/composio-user-choice.ts:36-45`). The next write writes the
+    whole file from that value (`:47-52`). One bad read loses the
+    exclusions and the earlier user of every project. The excluded
+    accounts then come back into the Session (derived). The release
+    problem: "A file written over after a failed read" (v0.1.103,
+    v0.1.107, v0.1.151, v0.1.190), repeated in v0.1.193 (`1df9e98ef`).
+  - Why: better than the reference. Section 7 of `changelog.md` already
+    says that a save takes a value that only a successful load can make.
+  - Source: `server/composio-user-choice.ts:23-52`, `:75-119`.
+- **P1295 (decision, step 16, amends P256). A key save never changes the
+  Composio user by itself.** When the project has accounts of a user that
+  our app did not make, the save keeps our own user and shows a card. The
+  card names the user and its apps. The person adopts the user, or not.
+  - **Problem in the reference:** a key save adopts the only user of the
+    project, or the one user of the app, with no question
+    (`server/composio-users.ts:98-107`, `:136-154`;
+    `server/routes/config.ts:453`). After the adopt, a bot with apps on and
+    no `connectorTools` gets every app of that user, because an absent
+    `connectorTools` "would mean every tool once connected apps are turned
+    on" (`server/inherited-apps.ts:30`, derived, not run). This is a
+    judgment call. It is near "A secret or an access right in the wrong
+    place", but no release note names it.
+  - Why: better than the reference. The person sees which apps the bots
+    get before they get them. A shared server still runs no discovery, as
+    in the reference (`server/routes/config.ts:452-453`).
+  - Source: `server/composio-users.ts:56-107`, `:136-154`, `:194-209`;
+    `server/routes/composio-users.ts:1-57`.
+- **P1296 (plan, step 16). Each write to the person's Composio project is
+  named to the person.** The changes to the person's auth configs (the
+  pick, Tool Router on) come after the person confirms, and the answer
+  lists the apps that worked and the apps that failed.
+  - **Problem in the reference:** `alignAuthConfigs` saves the
+    auth-config pick and turns Tool Router on in the person's project
+    (`server/composio-users.ts:111-132`). In a key save it runs before
+    `prepareProjectSession`, and `userForSavedKey` drops the list of failed
+    apps (`:152`). When the Session then fails, the route answers 400, but
+    the writes stay (`server/routes/config.ts:453-457`, derived). Only
+    `switchUser` returns the failed apps (`:203`, `:208`). This is a
+    judgment call: no release problem of section 5 names it.
+  - Why: better than the reference. Our app changes nothing outside this
+    computer that the person does not see.
+  - Source: `server/composio-users.ts:111-154`, `:194-209`;
+    `server/routes/config.ts:447-458`.
+- **P1297 (plan, step 16, extends P261). An account that our app did not
+  make is never deleted by our app.** Follow the reference. For such a
+  user, "Remove" leaves the account out of this computer's Session and
+  inventory and deletes nothing in Composio. A bot cannot remove it
+  (`enable_connection_removal: false`). A failed Session undoes the
+  exclusion. A plan that would replace a dead account of that user keeps
+  it and gives the new account another label. Our typed form: the account
+  plan of P261 gets a field "owner: ours or the person's", and the plan
+  never returns a delete for the person's accounts.
+  - Why: follows the reference. The person made those accounts in
+    Composio's own tools, and other programs can use them.
+  - Source: `server/composio.ts:776-850`, `:894-907`;
+    `server/composio-session.ts:142`, `:147`;
+    `server/composio-user-choice.ts:10-21`, `:102-114`.
+
+**New facts for proposals that exist.**
+
+- **P256.** Since v0.1.193 a personal key (`uak_`) is refused with a typed
+  code `composio_personal_key` and a text that names the project key and
+  Composio Connect (`server/composio-users.ts:20-27`;
+  `server/routes/config.ts:450-451`). Our key check can give the same
+  typed refusal.
+- **P232 (`custom-mcp-servers.md`).** The failed-read rule also covers
+  `composio-users.json` (P1294).
+- **P1243.** The order list, plan, link did not change
+  (`server/composio.ts:896-917`). For a foreign user the plan no longer
+  deletes (`:905-907`, P1297). A sign-in for a foreign user first takes the
+  app out of the exclusions (`:894-895`).
+- **P1053 (`hosted-app-connections.md`).** v0.1.193 adds a third path to
+  the person's own Composio apps: the project key with a user that the
+  person made. The plan file of hosted app connections has the fact.
+
+**Lines that moved.** Each citation of this file is at the commit of its
+section. At `eb9059671`:
+
+- `server/composio.ts` at `96ff84455`: `:247-248` is `:259-260`, `:235` is
+  `:247`, `:473-477` is `:486-490`, `:518-520` is `:533-535`, `:555-606`
+  is `:570-621`, `:623-626` is `:641-644`.
+- `server/composio.ts` at `b73c43d5e` (P1243): `:857-876` is `:896-917`,
+  and `:880-885` is `:921-926`.
+- `server/composio-session.ts:41` (P261) is `:42`.
+- `server/index.ts` at `b73c43d5e` (the column "At `b73c43d5e`" of the
+  section before): the relay `:14108-14278` is `:14107-14277`, the card
+  routes `:14662-14721` are `:14661-14720`, `:1898-1899` is `:1899-1900`,
+  `:11312-11322` is `:11311-11321`, `:9633-9646` is `:9630-9643`, `:2927`
+  is `:2928`, `:8229` does not move, `:9654` is `:9651`, `:9994-10020` is
+  `:9991-10017`, `:10002` is `:9999`, `:10926-10932` is `:10925-10931`,
+  `:12945` is `:12944`, and `:14217-14221` is `:14216-14220`.

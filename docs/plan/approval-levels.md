@@ -5,7 +5,10 @@ The proposals from the research file
 (batch 4, reference commit `ed8cb7278`; updated on 2026-11-30 with the
 commits from `238f2c67e` to `fa1a92378`, and the commits from `ed8cb7278`
 to `238f2c67e` are not read; updated on 2026-12-02 to `54a74441f`, the
-tag v0.1.190, with the commits from `fa1a92378` to `54a74441f`). The lines
+tag v0.1.190, with the commits from `fa1a92378` to `54a74441f`; updated on
+2026-12-03 to `eb9059671`, the tag v0.1.193, with the commits from
+`b73c43d5e` to `eb9059671`, and the range `54a74441f..b73c43d5e` is not
+read). The lines
 of `server/index.ts`, `server/auto-approve.ts` and
 `server/drivers/acp/mistral-vibe.ts` in this file are at `54a74441f`. The
 steps, the pull requests and the
@@ -324,3 +327,67 @@ batch. The main session gives these proposals their P-numbers.
 - **P959.** Mistral Vibe 3.1.2: the mode handling does not change at
   `54a74441f`. The header says it was "re-checked against 3.1.2 on
   2026-11-30" (`server/drivers/acp/mistral-vibe.ts:2`).
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`. The range `54a74441f..b73c43d5e` is not read yet for this
+feature. P1298 to
+P1305 are in [`custom-mcp-servers.md`](custom-mcp-servers.md), and P1306 is in
+[`approval-cards.md`](approval-cards.md).
+
+- **P1307 (step 10, `bot-core`, the decision function, with P120). A form
+  that an MCP server asks for always reaches a person.** The request type
+  has a flag "only a person answers". A form of an MCP server sets it. No
+  level, no teammate and no Chief answers such a card. The decision
+  function reads the flag, so one rule covers each path.
+  - **Problem in the reference:** the commit says "Full access still never
+    answers it: only the person does." (`fae1b3d895`, v0.1.193). The
+    Claude card has `requiresExplicitApproval: true`
+    (`server/drivers/claude-elicitation.ts:88-89`). But each question card
+    goes through `questionRouting.notAsked` (`server/index.ts:6434-6435`).
+    At Full, in work that another bot handed on, it answers with "Not
+    asked: ..." and reads only the level and the text of the question
+    (`server/host/question-routing.ts:63-69`). For a form with one
+    question, a flat text becomes the answer
+    (`packages/phone-protocol/src/ask-question.ts:401-403`). So the server
+    can get the "Not asked" text as the value of a form field (derived, not
+    run). The release problems: "A secret or an access right in the wrong
+    place" and "The approval model changed" (section 5 of
+    `../research/changelog.md`). Research section 8 point 14 already names
+    two rules for questions.
+  - Done when: a test at Full, in handed-on work, opens a one-field form
+    and shows that the card waits for the person.
+- **P1308 (steps 10 and 16, `bot-engine`). An MCP form becomes a question
+  card.** When an MCP server asks for a form, the adapter shows a question
+  card for a flat schema: string, number, integer, boolean and string enum
+  fields, at most the question limit. It declines a nested shape, a field
+  whose name or format looks like a secret, a `writeOnly` field, a limit
+  that the card cannot check and an unsafe pattern. The person can decline
+  the card. An answer that does not fit the schema is sent as a refusal,
+  never as a partial accept. A URL form is declined with a notice.
+  - Follows the reference (change 8, "Fixes #5367"):
+    `server/drivers/mcp-elicitation-form.ts:9`, `:33-37`, `:40-60`,
+    `:67-121`, `:155-171`, `:177-211`;
+    `server/drivers/claude-elicitation.ts:56-91`, `:109-131`;
+    `server/request-card.ts:24`. Before, each form was declined, so a
+    server tool that needed a form failed. No release problem of section 5
+    names this.
+  - The decline is a typed answer of the `Driver` trait, so each adapter
+    maps it in one place.
+
+**New facts for proposals that exist:**
+
+- **P120.** Point 3 is the same choice for an MCP form. If the author
+  chooses the reference's rule for questions, P1307 still keeps a form from
+  that rule (derived: the reference answers it in handed-on work at Full).
+- **Rule 5 of `autoVerdict`.** A remembered MCP tool now also allows a
+  generic ACP request that names the tool only in its summary (change 7;
+  `server/index.ts:6441-6452`). P1306 of
+  [`approval-cards.md`](approval-cards.md) proposes a key from the request
+  fields only.
+
+**Corrections of our documents.** The research file corrects section 3.4
+rule 5 and section 3.11 point 4 (see its section "Changes up to
+`eb9059671`").

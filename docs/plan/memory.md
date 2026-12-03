@@ -279,3 +279,110 @@ step that it changes.
     release problem: "A feature added, then removed or reversed", section
     6 row "The UI mode" (v0.1.94, v0.1.151, v0.1.152). If the author
     accepts P513 (one UI mode, no switch), this proposal is not needed.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update to `eb9059671` (the tag v0.1.193, 2026-12-03) gives these
+proposals. The research file has the facts in its section "Changes up to
+`eb9059671` (v0.1.193)". That section covers only the range
+`b73c43d5e..eb9059671`. Each line of the reference here is at `eb9059671`.
+The proposals of this update have the numbers P1309 to P1312. The main
+session gives the P-numbers. Each proposal names the step that it changes.
+
+- **P1309 (choice, step 15, with P212). The title and the description of a
+  topic file.** The topic index of each prompt shows one line for each topic
+  file, with its title and its description. In our port, capture may give
+  a title and a description only for a topic file that has none. The memory
+  module redacts them, makes them one line of at most 160 characters, and
+  writes them in the same journal row as the facts. The topic index shows
+  them as data in its block, like the facts.
+  - Judgment call. The reference does this, with one gap. Since
+    `fae1b3d895`, capture asks the model for `topicTitle` and
+    `topicDescription` (`server/memory-capture.ts:121`, `:132-133`). The
+    parser makes them one line and cuts them, but checks no evidence
+    (`:192-195`, `:203-204`). The evidence rule is for the fact only. The
+    write fills a missing key once (`server/memory-topics.ts:155-173`),
+    and the text is redacted at the write (`server/workspace.ts:554`).
+    Then the description is in the topic index of each prompt
+    (`server/memory-topics.ts:104-108`) and in the recall words of the
+    topic (`:68-70`). The aliases were already model text in that line, at
+    most 12 of 40 characters. The description adds one free sentence of
+    160 characters. No release text names this. It is not the problem "A
+    secret or an access right in the wrong place", because the redaction
+    runs.
+  - Options:
+    - (a) Follow the reference, with the redaction and the cut. This is
+      the proposal above.
+    - (b) The title is the file name, and only the person writes a
+      description. Capture writes no header text.
+    - (c) As (a), and the description must share words with the facts of
+      the same capture item. This is a check of our own. No release names
+      it.
+  - Tests with the fake driver and the in-memory store: a description with
+    a key in it is stored redacted; a second capture does not replace a
+    description that is present; a description with a new line and
+    `---` stays on one line in the header.
+- **P1310 (plan, step 15, with P210). Recall keeps the layers apart.** When
+  a turn reads more than one memory (for example a layer of one person and
+  a shared layer, if step 15 gets layers), each recalled passage has the id
+  of its memory. With one memory, nothing changes.
+  The choice of passages matches a file by the pair (memory id, path). The
+  label of a passage names its memory when there is more than one.
+  - Follows the reference for the key. The reference fixed a lost passage
+    on a Team Cloud: two layers with a topic file of the same name had one
+    label, and a hit of one layer took the place of the named topic of the
+    other (`fae1b3d895`; `server/recall.ts:45`, `:198-203`;
+    `server/recall-memory-layers.e2e.test.ts:8-101`). The release problem:
+    "The same work done or delivered two times, or lost" (section 5). No
+    release text names this case.
+  - Better than the reference, a judgment call: the label in the reference
+    is still `memory/<name>` for each layer (`server/recall.ts:104`,
+    `:149`). The bot cannot tell whose note a passage is. Our label names
+    the memory.
+  - In Rust the key is a type, `(MemoryId, MemoryPath)`, not a JSON
+    string.
+  - Test: two memories with `memory/project.md` each, a message that names
+    the topic, and recall gives both passages with two labels.
+- **P1311 (plan, step 15, with P214). A remove that leaves only a bullet
+  removes the line.** The remove action of `memory_update` and of the notes
+  of one conversation removes the whole line when only a bullet (`-`, `*`,
+  `•`, `1.`, `1)`) and spaces stay. This is one rule of the entry type,
+  next to the rule for a dated entry that keeps only its date and source.
+  - Follows the reference (`8ab99080cd`; `server/workspace.ts:294`,
+    `:379-386`; test `server/workspace.test.ts:520-526`). The commit says
+    that bare bullet lines "piled up in MEMORY.md". No release text and no
+    problem of section 5.
+  - Test: remove the text of `- buy milk` leaves no line; remove a part of
+    `- buy milk and bread` keeps the line.
+- **P1312 (plan, step 15, with P216). The rules of the capture prompt, and
+  the topic header as escaped YAML.** Our capture prompt has the new rules
+  of the reference: never a one-off task status or a hand-off summary,
+  never a copy of a standing rule or an identity rule ("those belong in
+  SOUL.md"), and topics grouped strictly by subject. The topic header is
+  written by one function that escapes each value, and the reader reads
+  the same escapes back.
+  - Follows the reference (`server/memory-capture.ts:103-104`, `:120`;
+    `server/memory-topics.ts:16-29`, `:127-132`;
+    tests `server/memory-upkeep.test.ts:292-350`). In Rust, a YAML crate
+    writes and reads the header, so no escape code of our own is needed.
+    Check its license first.
+  - The rules about hand-offs and status lines are text for the model
+    only. No code skips a hand-off conversation in the reference. A code
+    rule would be a judgment call.
+  - P216 credits the source of the capture prompt. The new lines are the
+    work of the reference, so `NOTICE` stays as P216 says.
+
+## New facts at `eb9059671` for proposals that exist
+
+- **P212.** Capture now asks the model for a topic title and a topic
+  description, with no evidence check (P1309;
+  `server/memory-capture.ts:192-195` at `eb9059671`). If P212 asks for
+  evidence for each item, it should say if the header text of a topic is
+  an item.
+- **P214.** P1311 adds one rule to the list of small rules of the entry type.
+- **P210.** The reference reads several memory layers for one turn on a
+  Team Cloud (`server/host/cloud-team-host.ts:113-116`;
+  `server/index.ts:1163`). P1310 keeps them apart in recall.
+- **P213.** No change. The memory parts of the range add no switch.
+- The RAM gate (`server/engine-memory.ts`, `52e796a492`) changed in this
+  range. It is not this feature (research file, section 1).
