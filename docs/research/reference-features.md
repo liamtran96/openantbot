@@ -134,6 +134,14 @@ wide first, and its base parts came late.
     files got P992 to P1234. Two new verification records got rows ("Rows
     added on 2026-12-02"). The catch-up of the 33 older research files
     still waits for the author.
+19. Batch 18 of [`progress.md`](progress.md), on 2026-12-02 at `b73c43d5e`
+    (the tag v0.1.192), brought 18 research files up to that tag. Their
+    plan files got P1235 to P1243.
+20. Batch 19 of [`progress.md`](progress.md), on 2026-12-03 at `eb9059671`
+    (the tag v0.1.193), brings the research files of 80 backend commits up
+    to that tag in five worktrees. A second wave analyzes four open rows
+    of the group "no": the bot API and the MCP server, guarded requests,
+    the decision model and image generation.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 
