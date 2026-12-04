@@ -31,12 +31,17 @@ Memory, skills, routines, permissions, usage and access have their own
 files. For each of them this file gives only the dialog part (the UI, the
 states and the save path) and links the file.
 
-- **Reference commit:** two commits.
+- **Reference commit:** three commits.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that is marked "(changed in
     v0.1.190)" or "at `54a74441f`". The update read only the commits from
     `fa1a92378` to `54a74441f`. The commits from `42f86aefd` to
     `fa1a92378` are not read yet: they belong to the catch-up batch.
+  - `eb9059671` (2026-12-03, the tag v0.1.193): the section "Changes up to
+    `eb9059671` (v0.1.193)" and each statement that is marked "(changed in
+    v0.1.193)". That update read only the commits from `b73c43d5e` to
+    `eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read
+    yet for this file.
   - `42f86aefd` (2026-11-27, after the tag v0.1.184): all the other parts.
     Each other line number is at this commit.
 
@@ -282,6 +287,60 @@ file: `b14f59343` (an OpenAI-compatible server behind a tunnel can count
 as local), `9da6c699e` (the text when Computer sharing is off),
 `8c0b3a33d` (room activity for each room thread) and `e09ce784a` (an unpin
 no longer sends a title).
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This update read the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193, 2026-12-03). It ran on 2026-12-03. Each line
+number in this section is at `eb9059671`. The file was last brought up to
+`54a74441f` (v0.1.190). The commits from `54a74441f` to `b73c43d5e` are not
+read for this file. They belong to the catch-up batch.
+
+1. **The Library also lists the files in the conversation folders**
+   (`5abe7d744a`, 2026-12-02, v0.1.193). The answer of
+   `GET /api/bots/:id/library` has a new optional group `folderFiles`
+   (`shared/bot-library.ts:9`). Each item is
+   `{ threadId, path, at }` (`shared/bot-library.ts:24`). The doc comment
+   says: "names only: none of them is shared by being listed"
+   (`shared/bot-library.ts:8`).
+   - The route reads only the conversations that the caller may read, as
+     before (`server/routes/bot-library.ts:34`). For each of them it reads
+     one folder. The default is `task-workspaces/<bot>/<conversation>`
+     (`server/routes/bot-library.ts:35`). A test can give another folder
+     with the optional `folder` dependency (`:18-19`). The server passes no
+     `folder` (`server/index.ts:11917`).
+   - `listFolderFiles` (`server/bot-folder-files.ts:22-48`) walks each
+     folder to 4 levels below it (`:10`, `:37`). It looks at no more than
+     5,000 entries for all folders of the bot together (`:12`, `:32`). It
+     skips `node_modules` (`:13`) and each name that starts with a dot
+     (`:33`). It lists regular files only and does not follow links
+     (`:20`, `:36-40`). The list is newest first, and it keeps at most 200
+     files (`:48`; `BOT_LIBRARY_MAX`, `shared/bot-library.ts:27`).
+   - `path` is the absolute path of the file on the server
+     (`server/bot-folder-files.ts:34`, `:40`).
+   - A conversation can work in a folder of its own: the task keeps a
+     `cwd` (`server/index.ts:4037`), and the published-apps route reads the
+     live folders of each conversation with `liveRoots` (`:12124`). The
+     Library does not. So for a conversation that works in another folder,
+     the Library lists the files of its default folder, not the files of
+     the folder where the bot worked. This is read from the code. No test
+     covers this case.
+   - The window part (the "not shared" display) is in `src/` and is not
+     read in this update (MEMORY.md, 2026-12-02).
+2. **A line moved.** `server/request-auth.ts:605-609`
+   (`memberBotCreateViolation`, cited at `42f86aefd` in the plan file for
+   P445) is now at `:630-634`. The function starts at `:618` at
+   `54a74441f`, at `:619` at `b73c43d5e` and at `:630` at `eb9059671`. So
+   11 lines of the move come from this range. The range does not change
+   the function.
+
+Section 5 problems of the range: none. The 200 cap drops the oldest files,
+and the answer has no field that says so (`server/bot-folder-files.ts:48`).
+
+Files read for this section: `server/bot-folder-files.ts` (49 lines,
+complete), `server/routes/bot-library.ts` (39 lines, complete),
+`shared/bot-library.ts` (27 lines, complete), and `server/index.ts` in
+ranges (`:4037`, `:11914-11917`, `:12124`).
 
 ## 2. Files read completely
 
@@ -985,7 +1044,9 @@ code that enforces them.
    (`:16-41`). It reads `GET /api/bots/:id/library` (`use-bot-library.ts:9-18`).
    The server limit is 200 for each group (`shared/bot-library.ts:3-23`).
    The route searches only the conversations that the caller may read
-   (`server/routes/bot-library.ts:18-28`).
+   (`server/routes/bot-library.ts:18-28`). (Changed in v0.1.193: the route
+   is at `:24-38`, and the tab also lists the files in the conversation
+   folders. See "Changes up to `eb9059671`", item 1.)
 6. Computer (`ComputerTab.tsx`) shows the last screen of the bot and two
    rows: "Where <name> works" and "Signed-in sites" (`:143-190`).
 7. "Where <name> works" (`ComputerTab.tsx:85-130`) is a radio group:
@@ -1096,7 +1157,8 @@ Other stores:
   (Changed in v0.1.190: the scope of the picker is gone.)
 
 The wire type of the library is `BotLibrary { pages, apps, files }`, with at
-most 200 items in each group (`shared/bot-library.ts:3-23`).
+most 200 items in each group (`shared/bot-library.ts:3-23`). (Changed in v0.1.193: the type also has the optional group
+`folderFiles`, `shared/bot-library.ts:3-10`, `:24`.)
 
 ## 5. The UI
 

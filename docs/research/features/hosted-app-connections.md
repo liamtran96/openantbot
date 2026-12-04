@@ -10,7 +10,11 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - `eb9059671` (2026-12-03, the release merge #8451 and the tag v0.1.193):
+    the section "Changes up to `eb9059671` (v0.1.193)" and each statement
+    marked "(changed in v0.1.193)". The range from `54a74441f` to
+    `b73c43d5e` was not read for this file.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the changes of the section
     "Changes up to `54a74441f` (v0.1.190)" and each statement that a change
     corrects. Three readers read the commits from `fa1a92378` to
@@ -354,6 +358,103 @@ connections:
   `:192-195`.
 - `docs/analytics.md`: the row of `api_key_saved` `:146` is `:152`. Part of
   this move came before the range.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+**Read this first.** This file was brought up to `54a74441f` (v0.1.190).
+No reader of this update read the range from `54a74441f` to `b73c43d5e`
+(v0.1.192) for this file. That range waits for its own update. This
+section has only the range from `b73c43d5e` to `eb9059671` (2026-12-03,
+the release merge #8451 and the tag v0.1.193). Each line number in this
+section is at `eb9059671`, unless it has another commit as a prefix. `git
+tag --contains` gives v0.1.193 for each commit.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A saved "Always allow" can now match a generic ACP ask: a tool named `other` with the summary "Run mcp_<server>_<tool>". The server takes the server and the tool from the summary when exactly one server name fits | `fae1b3d89` | v0.1.193 | `server/provider-tool-allow.ts:38-68`; `server/index.ts:6442-6447` | 3.6 (steps 2 and 4) |
+| The refusal of a personal Composio key sends the person to Composio Connect | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:20-27` | none (point 2) |
+
+1. **A grant key for a generic ACP ask** (`fae1b3d89`, Train Y2, commit
+   text "fix(approvals): keep the MCP tool a generic ask names in its
+   summary").
+   - The commit text: "An ACP engine can report an MCP call as "other" with
+     the tool's name only in the summary ("Run mcp_<server>_<tool>"). That
+     card had no grant key, so Always allow was not offered, and a grant
+     saved for the tool never matched."
+   - `providerRequestTool(name, summary, servers)`
+     (`server/provider-tool-allow.ts:38-55`):
+     1. It takes `mcp__<server>__<tool>` as before (`providerMcpTool`).
+     2. Else it takes the flat name from the summary with
+        `effectiveToolName` (`packages/phone-protocol/src/outbound.ts:102-113`).
+     3. It tries each name of the turn's engine servers and of the built-in
+        bridges (`composio`, `own_apps`, `agents`, `browser`, `data`,
+        `device`, `email`, `dweb`, `server/provider-tool-allow.ts:7`). Only
+        when exactly one name fits does it give `{server, tool}`.
+   - `providerResolvedToolAllowKey` (`:57-68`) gives the same key that the
+     name `mcp__<server>__<tool>` gets. It gives no key for an outbound
+     tool, for a tool that drives a computer or a phone, or for a server
+     with no config (`:64-65`). `providerToolAllowKey` now calls it
+     (`:71-77`).
+   - The caller in `case "request.opened"` (`server/index.ts:6421`) uses
+     the two functions (`:6442-6447`). `autoVerdict` gets the summary too
+     (`:6448-6452`).
+   - **Two parses of one name** (derived from the code, not run). The key
+     takes the server from the list of server names. The send check
+     `isOutboundTool(name, summary)` still takes the first word after
+     `mcp_` as the server (`packages/phone-protocol/src/outbound.ts:73-77`).
+     `outbound.ts` and `server/auto-approve.ts` did not change in this
+     range. Example: a server `web_search` with the tool `post_message`.
+     - The flat name `mcp_web_search_post_message` gives the action
+       `search_post_message`. Its first word `SEARCH` is a read verb
+       (`outbound.ts:47`), so the tool is not outbound (`:93-96`, `:124`).
+       The server part `web` is not a connected-apps server
+       (`packages/phone-protocol/src/own-apps.ts:6`). P892 has the
+       same result from 2026-11-30.
+     - The name `mcp__web_search__post_message` gives the action
+       `post_message`. `POST` is a send verb (`outbound.ts:20`), so the
+       tool is outbound and gets no key (`:125`,
+       `server/provider-tool-allow.ts:64`).
+     - Before v0.1.193 the generic ask got no key. Now it gets the key
+       `web_search:post_message`. So the card offers "Always allow" for a
+       tool that the typed name holds as a send. After the grant,
+       `autoVerdict` approves the next generic ask of that tool. The
+       outbound check comes first, but it says "not outbound"
+       (`server/auto-approve.ts:119`, `:121`).
+   - The key comes from the text of the summary. The reader did not check
+     which part of an ACP engine writes that text.
+   - Problems of section 5: "The approval model changed" (v0.1.176,
+     v0.1.186), repeated: one more parse of the tool name decides a grant.
+2. **Composio Connect in the server text** (`1df9e98ef`). A personal
+   Composio key (`uak_`) gets a 400 with this text: "This is a personal
+   Composio key. Connected apps here need a project key (it starts with
+   ak_) from your Composio project's settings. To use the apps you
+   connected in Composio's own app, sign in with Composio Connect under
+   Apps instead." (`server/composio-users.ts:25-26`;
+   `server/routes/config.ts:450-451`). The same commit adds a third path to
+   the person's own Composio apps: a project key that uses a Composio user
+   that the person made. [`connected-apps.md`](connected-apps.md) has the
+   details in its section "Changes up to `eb9059671` (v0.1.193)". Section
+   6 of `changelog.md`: the two paths of v0.1.190 are now three.
+3. **Not read by this group.** `fae1b3d89` also changes
+   `server/mcp-oauth.ts` (39 lines added, 5 removed): "let a configured
+   sign-in app return to a fixed loopback port" (#4108). Section 3 of this
+   file cites `server/mcp-oauth.ts`. The assignment of this group did not
+   include that part, so section 9 lists it.
+4. **Corrections of older lines.** Section 3.6 steps 2 and 4 get a note
+   "(changed in v0.1.193)". The top of this file now lists four commits.
+5. **Lines that moved.** These citations of section 3.6 are at
+   `96ff84455`. At `eb9059671`:
+
+   | File | Old | At `eb9059671` |
+   |---|---|---|
+   | `server/index.ts` | `:6431`, `:6452-6454`, `:6455`, `:11664` | `:6421`, `:6443-6445`, `:6446`, `:11625` |
+   | `server/provider-tool-allow.ts` | `:39` | `:64` |
+   | `server/auto-approve.ts` | `:105-122`, `:112`, `:114`, `:116`, `:138` | `:108-127`, `:117`, `:119`, `:121`, `:143` |
+   | `packages/phone-protocol/src/outbound.ts` | `:66-78`, `:94-105` (`isOutboundTool`) | `:64-87`, `:116-128` |
+
+   `server/provider-tool-allow.ts:12-21` does not move. Most of these
+   lines moved before `b73c43d5e`. The reader did not map the other
+   citations of this file.
 
 ## 2. Files read completely
 
@@ -752,12 +853,21 @@ These are the steps for the two servers:
 1. The engine's own permission mode decides first. Only a request that it
    leaves for a person arrives as `request.opened` (`server/index.ts:6431`).
 2. `providerMcpTool` parses `mcp__<server>__<tool>` (`:6452-6454`).
+   Since v0.1.193 `providerRequestTool` also reads a generic ask `other`
+   with the summary "Run mcp_<server>_<tool>"
+   (`eb9059671:server/provider-tool-allow.ts:38-55`,
+   `eb9059671:server/index.ts:6444`) (changed in v0.1.193).
 3. The server config for the key is the stored spec (`:6455`, `:11664`).
    The key of the posting service is added only at the start of a turn
    (`server/config.ts:1223`), so it is not in the fingerprint of a grant. A
    new key keeps the grants.
 4. `providerToolAllowKey` gives a key, or null for an outbound tool
    (`server/provider-tool-allow.ts:39`). Null means "never remembered".
+   Since v0.1.193 the work is in `providerResolvedToolAllowKey`
+   (`eb9059671:server/provider-tool-allow.ts:57-68`). It gives a key also
+   for a generic ask, and the outbound check of that key reads the flat
+   name (the section "Changes up to `eb9059671` (v0.1.193)", point 1)
+   (changed in v0.1.193).
 5. `autoVerdict` decides (`server/auto-approve.ts:105-122`):
    - Full access approves each call, before the outbound check (`:112`).
    - An outbound tool is held with the note "This sends something on your
@@ -1416,3 +1526,13 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
   - `64bdbcdf4` (before `fa1a92378`, in v0.1.190) was not read by this
     update. `server/index.ts` and `en.json` were not compared from
     `238f2c67e` to `fa1a92378`.
+- From the update to v0.1.193:
+  - The range from `54a74441f` to `b73c43d5e` was not read for this file.
+  - `server/mcp-oauth.ts` in `fae1b3d89` (a fixed loopback port for a
+    configured sign-in app, #4108) was not read. Section 3 may need a
+    change.
+  - The "two parses of one name" case was derived from the code. No
+    reader ran the functions, and no reader checked which ACP engine
+    writes the summary "Run mcp_…".
+  - `server/index.ts` was read only at `eb9059671` lines 6421-6453 and
+    11625.

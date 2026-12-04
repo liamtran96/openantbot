@@ -628,3 +628,143 @@ No older proposal is wrong or not needed after this range.
 - **The pages proposals of v0.1.190.** `server/index.ts:11922` is
   `:11918`. Each line of `server/index.ts` after 1407 at `54a74441f` is 4
   lower at `b73c43d5e`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the section "Changes up to `eb9059671` (v0.1.193)".
+It covers the range `b73c43d5e..eb9059671`. Each line of the reference
+here is at `eb9059671` (2026-12-03, the tag of v0.1.193). No release note
+of v0.1.193 was read: `announcements/releases.json` stops at 0.1.187. The
+WE numbers are one sequence with
+[`chat-widgets-and-proposals.md`](chat-widgets-and-proposals.md).
+
+- **P1313 (step 12, refines P1029 and P846). The protected tools are keyed
+  by the server and the tool name.** The protected set of P1029 and P846
+  holds pairs: (our agents server, `coordinate_bots`), (our agents server,
+  `request_credential`), (the connected-apps server, its entry tools), and
+  so on. A tool of the person's own server never matches a pair, even
+  with the same name. The set is data of the fit, and a test checks that
+  each pair names a tool that we ship.
+  - **Problem in the reference:** `PROTECTED_TOOLS` is a list of bare
+    names, and it mixes agents tools with the tools of a relayed server
+    (`COMPOSIO_*`) (`server/tool-list-budget.ts:44-47`). The per-tool fit
+    gives `keep` to each tool whose name is in that list
+    (`server/mcp-tool-schema.ts:116-118`). That fit runs on each server
+    that the chat driver mounts, the person's own servers too
+    (`server/drivers/chat-mcp-tools.ts:663`), and in each gated server
+    (`server/mcp-gate.ts:415`). So a tool named `trigger` or `attach_file`
+    on any server is kept over the limit for one tool when the profile has
+    a list budget (`server/tool-schema-profile.ts:383-387`). Read from the
+    code; no test was read for this case. A judgment call: no release
+    names it. The nearest problem is "The size of the tool list of one
+    turn" (section 5 of `changelog.md`: v0.1.101, v0.1.111, v0.1.120,
+    v0.1.141, v0.1.182, v0.1.184).
+  - Why: a person's server cannot take a place that we keep for a tool
+    that the bot needs to reach its team or a secret.
+  - Options:
+    - (a) Follow the reference: one list of bare names.
+    - (b) This proposal: pairs of server and tool name.
+  - The same rule, seen from the person's servers, was also proposed in
+    [`custom-mcp-servers.md`](custom-mcp-servers.md) as P1303. That entry
+    now points here. Its extra fact: a person's server with a tool named
+    `request_credential` is kept over the limit too
+    (`server/mcp-tool-schema.ts:116-117`, derived, not run).
+- **P1314 (step 12, refines P203 and P201). A timeout with an unknown
+  outcome ends the server for the turn, whatever the server says about the
+  tool.** When a call times out, the runtime closes that server for the
+  turn. The result has a new kind in the typed result of P201: "outcome
+  unknown", so the bot checks the state before it tries again. A server
+  stays open after a timeout only for a tool that we list in our own
+  reviewed set of read-only tools. A server's own annotation never adds a
+  tool to that set.
+  - **Problem in the reference:** the chat driver keeps a server open
+    after a timeout when the server marks the tool `readOnlyHint`
+    (`server/drivers/chat-mcp-tools.ts:76`, `:676`, `:926-929`). The rule
+    just below it says that a failure ends the server "so a call whose
+    outcome is uncertain can't run twice on it" (`:934-935`). The new
+    branch comes first, so a wrong hint of a third-party server lets the
+    model run a call with side effects two times. The reference does not
+    trust such hints for access: "Names, prefixes or third-party
+    annotations alone must never grant read access"
+    (`server/agent-tool-policy.ts:1-2`). The release problem is "The same
+    work done or delivered two times, or lost" (section 5 of
+    `changelog.md`: v0.1.74, v0.1.108, v0.1.150, v0.1.182, v0.1.190). The
+    change itself
+    answers "A turn or a wait that does not end" (PR #5533 and #5155 in
+    the message of `fae1b3d895`), so the choice is a judgment call.
+  - Why: a timeout does not prove that the call did nothing. Only a tool
+    that we reviewed can carry that promise.
+  - Options:
+    - (a) Follow the reference: trust `readOnlyHint` for a server that
+      is not required.
+    - (b) This proposal: only our reviewed set; the person may add a tool
+      of their own server to it in the server's settings.
+  - [`custom-mcp-servers.md`](custom-mcp-servers.md) also proposed this
+    case as P1304, and that entry now points here. Option (b) covers its
+    rule: the person marks a tool of their own server as read-only. That
+    entry also links P762, which has the same problem for pages, and it
+    names the release problem "A secret or an access right in the wrong
+    place" (v0.1.113, v0.1.128). This file keeps "The same work done or
+    delivered two times, or lost", because the rule of the reference at
+    `server/drivers/chat-mcp-tools.ts:934-935` names that risk.
+- **P1315 (step 12, refines P197 and P196). The tools that each role gets
+  have their own byte budget in the golden test.** The golden test of
+  P197 has one more check: the total bytes of the tools that no switch can
+  turn off. A new tool in that set fails the check until the decision log
+  names the tool and its bytes. A tool for a card goes into a tool group,
+  or behind the bridge, unless that entry names why each role needs it.
+  - **Problem in the reference:** `show_draft` joins `CORE_TOOLS`
+    (`server/drivers/agents-tool-groups.ts:31`), so each of the 34 golden
+    profiles gets 665 bytes, rooms too (`default` 63,299 → 63,964;
+    `non-chief+room` 48,932 → 49,597). The same commit moves
+    `BUDGET_BASELINE` by hand to the new bytes for most profiles
+    (`server/drivers/agents-catalog-wire.test.ts:98-133`), so the band of
+    2 % did not stop the growth. This repeats "The size of the tool list
+    of one turn" (section 5 of `changelog.md`: v0.1.111, v0.1.141,
+    v0.1.182, v0.1.184).
+  - Why: the cost of a tool that each turn carries shows in one place,
+    and a person decides it.
+  - Options:
+    - (a) Follow the reference: the band of 2 % for each profile, moved by
+      hand.
+    - (b) This proposal: a separate budget for the core set.
+
+## New facts at `eb9059671` for proposals that exist
+
+No older proposal is wrong or not needed after this range.
+
+- **P1029 and P846.** The reference adds four names to its protected
+  list: `request_credential`, `COMPOSIO_SEARCH_TOOLS`,
+  `COMPOSIO_MULTI_EXECUTE_TOOL`, `COMPOSIO_MANAGE_CONNECTIONS`
+  (`server/tool-list-budget.ts:41-47`; PR #7579 and #7717). This supports
+  the never-drop set of P1029. `list_bots`, `assignment_status` and
+  `tool_result_read` are still not in it, and `fitToolListToShare` still
+  lets the CLI drop the largest tools with no error (`:231-243`). The
+  cites of P1029 move: `:43` → `:44-47`, `:227-239` → `:231-243`. P1313
+  refines how the set is keyed.
+- **P846.** `fitToolSchema` has the option `keep`: a protected tool stays
+  at its top-level fields when no form fits, if the profile has a list
+  budget or its top-level form fits (`server/tool-schema-profile.ts:355-357`,
+  `:383-387`). The steps of `fitToolListForBudget` are now `:419-426`; the
+  function is `:394-444` (`:389-439` at `54a74441f`).
+- **P197, P848 and P956.** Each golden profile gets `show_draft`: 1 tool
+  and 665 bytes. Each bridged profile gets 12 bytes, because the text of
+  `find_tool` names one more tool. The baseline of `default` is now 63,964,
+  the same as its bytes (`server/drivers/agents-catalog-wire.test.ts:99`).
+  The bridged baseline stays 18,602 over 18,345 bytes. The commit changes
+  the goldens and the baselines in one place, so P956 still holds: a
+  change of one tool changes each profile line. P1315 adds a check.
+- **P203.** On the chat driver, a timeout of a tool that its server marks
+  read-only no longer ends the server (`server/drivers/chat-mcp-tools.ts:926-929`).
+  P1314 is our rule for this case.
+- **P849 and P851.** `server/drivers/chat-mcp-tools.ts` changed again. Its
+  cited lines move: `:86` → `:87`, `:101-103` → `:102-104`, `:590-591` →
+  `:592-593`. A required server (the agents server, or a Local VM) that a
+  tool limit leaves with no tools now stops the turn with an error
+  (`:720-723`). Our runtime gives a typed refusal there.
+- **The native Antigravity CLI (P846, P1030).** The check of the agent
+  name moves to `server/drivers/antigravity-acp.ts:778`, the budget to
+  `:782-784`, and the 5-second comment to `:773-776`.
+  `server/drivers/antigravity.ts:219-221` is `:214-216`.
+- **The pages proposals of v0.1.190.** `server/index.ts:11918` is
+  `:11917`.

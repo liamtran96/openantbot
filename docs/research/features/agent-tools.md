@@ -42,6 +42,12 @@ release branch v0.1.192) are in "Changes up to `b73c43d5e` (v0.1.192)":
 the flag `OMB_TEAMMATE_SKILLS` and its golden profile. A fact that the
 range changed has the mark "(changed in v0.1.192)".
 
+The changes from `b73c43d5e` to `eb9059671` (2026-12-03, the tag of the
+release v0.1.193) are in "Changes up to `eb9059671` (v0.1.193)": the tool
+`show_draft` and its bytes, ten protected tools, the option `keep`, and
+two new rules of the chat driver for a tool limit and a read-only timeout.
+A fact that the range changed has the mark "(changed in v0.1.193)".
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -150,7 +156,7 @@ bytes. The smallest (not a Chief, in a room) has 41 tools and 48,890 bytes.
 | A Chief may change the profile, the default model and the skills of a bot in its departments that is shared with other people. Reach does not change, so `list_bots` does not show that bot. `list_team_setup` shows it | `4a6da7d49` | after v0.1.186 | `peer-roster.ts:85-90`; `server/index.ts:9063-9068`, `:9085`, `:9091`, `:11151`; `server/routes/internal-chief-team.ts:50` | 3.5, 3.6 |
 | In a room, the first answer to a person's message and each bot that it @mentions may list or write skills, one time each. This is in the record of the turn, not in the tool list | `ca790a6ae`, `0a758e63a`, `70fb6fa6d`, `1129e6e3e`, `b0399509e` | v0.1.186 | `server/agents-turn.ts:28`, `:98-135` | 4 |
 | A list budget for the Gemini profile (Gemini CLI and Antigravity engines): 56,000 bytes. The agents server fits `tools/list` under it before the tool limit cut. It keeps each name, each tool description and each required field, and an array keeps a type-only `items` | `68991787a`, `bd23c1d82`, `aaaaf18c8`; `08fc34c51`, `b66e84ee3` | v0.1.182; v0.1.186 | `server/tool-schema-profile.ts:30`, `:55`, `:240-264`, `:364-414` (`:389-439` at `54a74441f`, changed in v0.1.190); `server/drivers/agents-mcp.ts:29`, `:52`; `agents-mcp-env.ts:11` | 3.3, 4 |
-| A session budget of 55,000 bytes for the native Antigravity CLI. Each server gets a share in `OMB_TOOL_SCHEMA_PROFILE` as `listShare:<bytes>`, by env or the header `x-omb-tool-share`. The agents server fits the listed tools into its share, least loss first. Six tools shrink last. No tool is removed. Since `b2e662007` the relayed servers (connected apps, the person's servers) share the same budget, and since `3fa9bc914` the Local VM and VPS computer bridges too (changed in v0.1.190) | `09a4d73cb`, `ee5744f12`; `b2e662007` | v0.1.182; v0.1.184 | `server/tool-list-budget.ts:1-9`, `:17`, `:20-30`, `:43-49`, `:170-188`, `:208-235` (`:189-207`, `:227-254` at `54a74441f`, changed in v0.1.190); `agents-mcp.ts:21-23`; `server/routes/own-mcp-http-path.ts:5`; `server/drivers/session-tool-budget.ts:1-8`, `:19`, `:22`; `server/drivers/own-mcp-http.ts:83-88` | 3.3, 3.9, 3.12 |
+| A session budget of 55,000 bytes for the native Antigravity CLI. Each server gets a share in `OMB_TOOL_SCHEMA_PROFILE` as `listShare:<bytes>`, by env or the header `x-omb-tool-share`. The agents server fits the listed tools into its share, least loss first. Six tools shrink last. (Ten since `fae1b3d895`, changed in v0.1.193.) No tool is removed. Since `b2e662007` the relayed servers (connected apps, the person's servers) share the same budget, and since `3fa9bc914` the Local VM and VPS computer bridges too (changed in v0.1.190) | `09a4d73cb`, `ee5744f12`; `b2e662007` | v0.1.182; v0.1.184 | `server/tool-list-budget.ts:1-9`, `:17`, `:20-30`, `:43-49`, `:170-188`, `:208-235` (`:189-207`, `:227-254` at `54a74441f`, changed in v0.1.190); `agents-mcp.ts:21-23`; `server/routes/own-mcp-http-path.ts:5`; `server/drivers/session-tool-budget.ts:1-8`, `:19`, `:22`; `server/drivers/own-mcp-http.ts:83-88` | 3.3, 3.9, 3.12 |
 | The native Antigravity CLI gets the server's own MCP servers (agents included) by URL, with no process to start | `7beafaa1f` | v0.1.181 | `server/drivers/antigravity.ts:216-218` (`:219-221` at `54a74441f`, changed in v0.1.190); `own-mcp-http.ts:61-88` | 3.4.1 |
 | In the turns that `turn-mcp.ts` builds (the ACP family and Muse Code), the person's own MCP servers mount before `composio` and `own_apps`. The Claude, chat and Pi drivers keep `composio` first (`claude.ts:960`, `chat-mcp-tools.ts:584-585`, `pi-mcp-servers.ts:16`). A custom server with one of those names is skipped only when the built-in of that name is mounted | `eb4538713`; `97da560c9` | after v0.1.186 | `server/drivers/turn-mcp.ts:40-58` | 3.9 |
 | For a model that reads text only, each MCP server of an ACP turn gets `OMB_MCP_TEXT_ONLY=1`, the gate puts a note in place of an image, and the URL form is not used | `e60bfef8a`, `2ee617c61` | v0.1.186 | `turn-mcp.ts:118-131`; `server/mcp-gate.ts` | 3.4 |
@@ -192,7 +198,7 @@ was one of them. The reference has two fits:
 1. The Gemini profile (`tool-schema-profile.ts:30`). The engine name
    chooses it (`:55`). The agents server fits the whole list under 56,000
    bytes. The steps (`:389-396`; `:414-421` at `54a74441f`, changed in
-   v0.1.190):
+   v0.1.190; `:419-426` at `eb9059671`, changed in v0.1.193):
    1. remove the descriptions deep in each schema.
    2. cut descriptions to 300 characters.
    3. collapse deep fields into typed placeholders.
@@ -201,8 +207,10 @@ was one of them. The reference has two fits:
    6. keep only the top-level fields, with no text.
 2. The session share (`tool-list-budget.ts:17`). The `initialize` answer of
    the agent chooses it: `agentInfo.name` is "Antigravity ACP Server"
-   (`server/drivers/antigravity-acp.ts:789-797`). The 5-second preload
-   window of that CLI is in a comment at `:785-788`. The
+   (`server/drivers/antigravity-acp.ts:789-797`; `:778`, `:782-784` at
+   `eb9059671`, changed in v0.1.193). The 5-second preload
+   window of that CLI is in a comment at `:785-788` (`:773-776` at
+   `eb9059671`). The
    session shares 55,000 bytes among its servers, and each server fits its
    own list into its share (`:208-235`; `:227-254` at `54a74441f`, changed
    in v0.1.190):
@@ -215,7 +223,11 @@ was one of them. The reference has two fits:
    4. cut the tool descriptions to 120 characters, then to 40.
    5. keep only the top-level fields, except for six protected tools:
       `coordinate_bots`, `start_thread`, `show_html`, `trigger`,
-      `memory_update`, `attach_file` (`:43`).
+      `memory_update`, `attach_file` (`:43`). (commit `fae1b3d895`)
+      (changed in v0.1.193) At `eb9059671` the list has ten tools. It
+      adds `request_credential`, `COMPOSIO_SEARCH_TOOLS`,
+      `COMPOSIO_MULTI_EXECUTE_TOOL` and `COMPOSIO_MANAGE_CONNECTIONS`
+      (`:44-47`).
 
    A list that still does not fit makes one log line. A cache keeps 32
    fitted lists (`:237-238`; `:256-257` at `54a74441f`). The call is always checked against the full
@@ -324,16 +336,16 @@ names of each of the 33 golden profiles are the same as at `fa1a92378`
 `publish_page` changed. Each profile that lists it grows by 42 bytes. That
 is 32 of the 33 profiles, all except `default+tools-off`.
 
-| Profile | Tools | Bytes at `fa1a92378` | Bytes at `54a74441f` |
-|---|---|---|---|
-| `default` (a Chief) | 57 | 63,257 | 63,299 |
-| `non-chief+room` (smallest) | 41 | 48,890 | 48,932 |
-| `skills+shared+voice+x+team+images+hosting` (fullest) | 70 | 76,824 | 76,866 |
-| `skills+shared+voice+x+team+board` | | 74,993 | 75,035 |
-| `default+room+board` | | 59,478 | 59,520 |
-| `default+tools-off` (no `publish_page`) | 53 | 58,670 | 58,670 |
-| bridged, fullest | 20 | 20,491 | 20,533 |
-| bridged, `default+tools-off` (smallest) | 16 | 16,515 | 16,515 |
+| Profile | Tools | Bytes at `fa1a92378` | Bytes at `54a74441f` | At `eb9059671` (changed in v0.1.193) |
+|---|---|---|---|---|
+| `default` (a Chief) | 57 | 63,257 | 63,299 | 58 tools, 63,964 |
+| `non-chief+room` (smallest) | 41 | 48,890 | 48,932 | 42 tools, 49,597 |
+| `skills+shared+voice+x+team+images+hosting` (fullest) | 70 | 76,824 | 76,866 | 71 tools, 77,531 |
+| `skills+shared+voice+x+team+board` | | 74,993 | 75,035 | 70 tools, 75,700 |
+| `default+room+board` | | 59,478 | 59,520 | 52 tools, 60,185 |
+| `default+tools-off` (no `publish_page`) | 53 | 58,670 | 58,670 | 54 tools, 59,335 |
+| bridged, fullest | 20 | 20,491 | 20,533 | 20 tools, 20,545 |
+| bridged, `default+tools-off` (smallest) | 16 | 16,515 | 16,515 | 16 tools, 16,527 |
 
 The changes:
 
@@ -361,6 +373,10 @@ The changes:
      `default` goes from 18,076 to 18,602
      (`server/drivers/agents-bridge-wire.test.ts:92`). The bridged bytes are
      18,333, so that baseline now has room for growth of other tools.
+     (commit `80b69d9d11`) (changed in v0.1.193) At `eb9059671` the
+     `BUDGET_BASELINE` of `default` is 63,964, the same as its bytes
+     (`agents-catalog-wire.test.ts:99`). The bridged baseline is still
+     18,602, over the bridged bytes of 18,345.
    - Release note: "**Published pages can be "Only you":** they stay on
      your server and open only for you." The note does not name the tool
      text.
@@ -480,7 +496,10 @@ code at `54a74441f`. The plan uses them as evidence.
 
   At `54a74441f` none of this is in the code. `PROTECTED_TOOLS` is still
   the six tools of section "Changes up to `238f2c67e`"
-  (`server/tool-list-budget.ts:43`), without `list_bots`. A list that
+  (`server/tool-list-budget.ts:43`), without `list_bots`. (commit
+  `fae1b3d895`) (changed in v0.1.193) At `eb9059671` the list has ten
+  tools (`:44-47`), and `list_bots`, `assignment_status` and
+  `tool_result_read` are still not in it. A list that
   cannot fit keeps each tool at its shortest
   (`fitToolListToShare`, `:227-239`). Then the CLI leaves out its largest
   tools with no error, and only a server log line says so
@@ -632,6 +651,198 @@ Each line here is at `b73c43d5e`.
   `:9426` → `:9422`, `:11130` → `:11126`, `:11922` → `:11918`, `:12705` →
   `:12701`, `:12752` → `:12748`, `:12991` → `:12987`. The citations at
   older commits were not found again.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers the range `b73c43d5e..eb9059671`. `eb9059671`
+(2026-12-03) is the tag commit of v0.1.193. `git tag --contains` gives
+v0.1.193 for each commit below. `announcements/releases.json` at
+`eb9059671` stops at 0.1.187, so no release note names these changes. One
+reader read the two commits of this feature whole (`80b69d9d11`, the draft
+block, and `fae1b3d895`, "Train Y2"), and the diffs of
+`server/drivers/antigravity-acp.ts` and `server/drivers/antigravity.ts`.
+Each line here is at `eb9059671`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A new agents tool `show_draft`. It takes `{ text, title? }`, with `text` required and `additionalProperties: false`. The schema gives no length limit. It is in `CORE_TOOLS`, so each profile lists it, rooms too | `80b69d9d11` | v0.1.193 | `server/drivers/agents-widget-tools.ts:18-31`; `server/drivers/agents-chat-card-tools.ts:6`; `server/drivers/agents-catalog.ts:338`; `server/drivers/agents-tool-groups.ts:31` | 3.3, 3.5 |
+| The proxy sends `show_draft` to the card route `/api/internal/options-card` | `80b69d9d11` | v0.1.193 | `server/drivers/agents-call-cards.ts:11`, `:47-54`, `:73`; `server/index.ts:12812-12829`; `server/chat-widgets.ts:146` | 3.5 |
+| Each of the 34 golden profiles gets 1 tool and 665 bytes. Each bridged profile gets 12 bytes. `BUDGET_BASELINE` moves by hand for most profiles | `80b69d9d11` | v0.1.193 | `server/drivers/agents-catalog-goldens/profiles.json`; `bridged.profiles.json`; `server/drivers/agents-catalog-wire.test.ts:98-133` | 3.3.3, 3.12 |
+| `PROTECTED_TOOLS` has 10 names, not 6. The new names are `request_credential` and the three connected-apps entry tools `COMPOSIO_SEARCH_TOOLS`, `COMPOSIO_MULTI_EXECUTE_TOOL`, `COMPOSIO_MANAGE_CONNECTIONS` | `fae1b3d895` | v0.1.193 | `server/tool-list-budget.ts:41-47` | 3.3, 3.9 |
+| `fitToolSchema` gets the option `keep`. A kept tool that fits in no form stays at its top-level fields, not dropped. The per-tool fit of an MCP server gives `keep` to each name in `PROTECTED_TOOLS` | `fae1b3d895` | v0.1.193 | `server/tool-schema-profile.ts:355-357`, `:383-387`; `server/mcp-tool-schema.ts:116-118`, `:129` | 3.3 |
+| On the chat driver, a required server (agents or a Local VM) that the tool limit leaves with no tools stops the turn with an error | `fae1b3d895` | v0.1.193 | `server/drivers/chat-mcp-tools.ts:720-723` | 3.9 |
+| On the chat driver, a timeout of a tool that its server marks read-only keeps that server for the turn | `fae1b3d895` | v0.1.193 | `server/drivers/chat-mcp-tools.ts:76`, `:277`, `:321`, `:676`, `:926-929` | 3.5 |
+| The native Antigravity CLI: the cited lines move. The client name is now `ACP_CLIENT_INFO`, and a CLI that is too old is refused | `f17564b6d2`, `ac1c8436d6` | v0.1.193 | `server/drivers/antigravity-acp.ts:773-784`; `server/drivers/antigravity.ts:199`, `:214-216` | 3.3, 3.4.1 |
+
+1. **`show_draft`, the tool.**
+   1. The description says: "Show text you wrote for the person to reuse
+      (a post, a message, a bio, copy) as a block in this chat they can
+      edit in place, save, copy or move into their message box. ... Their
+      saved edits replace `text`; read the conversation for their version.
+      Never put secrets in it. In rooms it is view-only."
+      (`server/drivers/agents-widget-tools.ts:21`).
+   2. The proxy refuses an empty `text` itself. Then it posts
+      `{ tool: "show_draft", text, title? }` to the card route
+      (`server/drivers/agents-call-cards.ts:47-50`). The answer is "Shown
+      as draft <id>. The person can edit, save, copy or use it; their saved
+      version is the one in the conversation." A masked secret adds one
+      more sentence (`:52-53`).
+   3. The server limits `text` to 100,000 characters and `title` to 200
+      (`DRAFT_BLOCK_LIMITS`, `packages/phone-protocol/src/draft-block.ts:18`).
+      The schema and the description do not give these limits. The model
+      learns them only from a refusal (`server/draft-block.ts:18-23`).
+   4. The block, its save route and its rules are in
+      [`chat-widgets-and-proposals.md`](chat-widgets-and-proposals.md),
+      section "Changes up to `eb9059671` (v0.1.193)".
+2. **What the bytes show.** The golden files at `b73c43d5e` and
+   `eb9059671` were compared by script. Each of the 34 profiles gets
+   `show_draft` and 665 bytes. Each bridged profile keeps its tool count
+   and gets 12 bytes (the `find_tool` text names one more tool).
+
+   | Profile | Tools and bytes at `b73c43d5e` | At `eb9059671` | `BUDGET_BASELINE` at `eb9059671` |
+   |---|---|---|---|
+   | `default` (a Chief) | 57, 63,299 | 58, 63,964 | 63,964 (62,124 at `b73c43d5e`) |
+   | `non-chief+room` (smallest) | 41, 48,932 | 42, 49,597 | 49,597 |
+   | `default+room` | 48, 57,480 | 49, 58,145 | 58,145 |
+   | `default+room+board` | 51, 59,520 | 52, 60,185 | 59,189 (+1.68 %) |
+   | `skills+shared+voice+x+team+images+hosting` (fullest) | 70, 76,866 | 71, 77,531 | 76,809 (+0.94 %) |
+   | `default+tools-off` | 53, 58,670 | 54, 59,335 | |
+   | bridged `default` | 18, 18,333 | 18, 18,345 | 18,602 (not changed) |
+
+   The commit moves the baseline of most profiles to the new bytes. Some
+   profiles keep an old baseline because they are still in the band of
+   2 %. A new core tool costs each role and each room its full bytes,
+   because no group switch can turn off a core tool.
+3. **Ten protected tools.** The comment says: "`request_credential` is
+   how a bot reads a Vault secret and how any engine asks for a missing
+   key, and the connected-apps entry tools are the only way to search and
+   run an app action" (`server/tool-list-budget.ts:41-43`). The commit
+   message names PR #7579 and PR #7717 ("entry tools never dropped").
+   `list_bots`, `assignment_status` and `tool_result_read` are still not
+   protected. `fitToolListToShare` is not changed: a list that cannot fit
+   makes each protected tool smaller still (`:238-239`). Then the CLI
+   leaves out its largest tools with no error.
+4. **`keep` in the per-tool fit.** `fitToolList` of
+   `server/mcp-tool-schema.ts` fits each tool of an MCP server to a
+   provider's limit for one tool. Before this commit, a tool that did not
+   fit in any form was dropped. Now a tool whose bare name is in
+   `PROTECTED_TOOLS` is kept at its top-level fields when the profile has
+   a list budget (`maxListBytes`), or when its top-level form fits
+   (`server/tool-schema-profile.ts:383-387`). The comment says: "A profile
+   with a hard per-tool limit refuses the whole request over it, so a kept
+   tool still has to fit; a soft list budget can carry it" (`:384-385`).
+   The log line then says "it is kept whatever its size"
+   (`server/mcp-tool-schema.ts:129`).
+   - The match is by the bare tool name. It is not by the server. The
+     chat driver runs `fitToolList` on each server that it mounts, the
+     person's own servers too (`server/drivers/chat-mcp-tools.ts:663`), and
+     `server/mcp-gate.ts:415` runs it in each gated server. So a tool of
+     the person's own server with the name `trigger` or `attach_file` is
+     kept too. Read from the code. No test was read for this case.
+   - The other files of this change (`mcp-tool-schema.ts`,
+     `mcp-gate.ts`) belong to the MCP research files.
+5. **A required server with no tools.** In `layout`, after the tool limit
+   gives each server its share, a server with `required` that gets 0
+   tools now throws "The model's N-tool limit leaves no tools for the
+   agents server" (or "Local VM"), when the turn has no tool scope
+   (`server/drivers/chat-mcp-tools.ts:720-723`). The other servers still
+   get 0 with only a log line (`:724-726`). Before, the turn started with
+   no agents tools. This adds to section 3.9, step 3.
+6. **A read-only timeout keeps the server.** The chat driver now keeps
+   `readOnly` on each listed tool. The value comes from the MCP annotation
+   `readOnlyHint` of the server (`server/drivers/chat-mcp-tools.ts:76`,
+   `:676`). When a call of such a tool times out, the server is not
+   required, and the turn is not stopped, the server stays for the turn.
+   The result says "the call's outcome was not confirmed: check the state
+   it would have changed before trying again" (`:926-929`). The commit
+   message names PR #5533 and PR #5155.
+   - Before this change, each failure that was not a refusal closed the
+     server. The comment of that rule is still in the same function: "Any
+     other failure ends that server for this turn, so a call whose outcome
+     is uncertain can't run twice on it" (`:934-935`). The new branch
+     comes before it and trusts a hint of the server.
+   - The reference has a rule for its own agents tools: "Names, prefixes
+     or third-party annotations alone must never grant read access"
+     (`server/agent-tool-policy.ts:1-2`). That rule is about access, not
+     about a retry. But it shows that the reference does not trust a
+     third-party annotation in another place.
+7. **Provider context without citation markers.** `withoutCitationMarkers`
+   (`src/lib/citations.ts:144`) now removes the citation markers from the
+   text that goes to a provider (`server/delta-context.ts:3`, `:30`;
+   `server/turn-context.ts:1`, `:61`, `:65`, `:79-80`; `server/replies.ts:3`,
+   `:11`). This is for the context research files. It does not change a
+   tool.
+8. **The native Antigravity CLI.** `f17564b6d2` sends `ACP_CLIENT_INFO` as
+   the client name, removes `antigravityClientInfo`, and sets
+   `AGY_CLI_DISABLE_AUTO_UPDATE` to `"true"`. `ac1c8436d6` adds
+   `refuseAntigravityTooOld`. The check of "Antigravity ACP Server" and
+   the session budget do not change. Only their lines move (below).
+9. **Problems of `changelog.md` section 5.**
+   - "The size of the tool list of one turn": `show_draft` adds 665 bytes
+     to each profile, and the baseline moved by hand again (repeats). The
+     protected entry tools are a partial fix for the native Antigravity
+     CLI (PR #7579).
+   - "The same work done or delivered two times": `show_draft` has no
+     idempotency key (repeats; see chat-widgets-and-proposals.md). The
+     read-only timeout lets a model call a tool again on the same server
+     after an unknown outcome. It trusts the server's hint for that.
+   - "A turn or a wait that does not end", or "one slow part blocks the
+     others": a read-only timeout no longer removes all tools of that
+     server for the rest of the turn (fixes, in part).
+   - A part of `fae1b3d895` gives the Antigravity plan usage a "stale" row.
+     `3d08bc5a9c`, on a parallel branch, deletes those files. At
+     `eb9059671` the net change is zero ("A feature added, then removed").
+     That part is for the usage research files.
+
+**Corrections of older lines.** Each corrected line in the sections
+below has the mark "(changed in v0.1.193)".
+
+- "Changes up to `238f2c67e`", the second fit of the native CLI: six
+  protected tools are now ten, and the lines of `antigravity-acp.ts` and
+  `tool-list-budget.ts` move.
+- The table of "Changes up to `238f2c67e`", the row of the session
+  budget: "Six tools shrink last" is now ten.
+- The text after "Changes up to `fa1a92378`" that says
+  `PROTECTED_TOOLS` is "still the six tools": true at `54a74441f`, not at
+  `eb9059671`.
+- The tables of tool counts and bytes in "Changes up to `54a74441f`" and
+  in 3.3.3 get a column at `eb9059671`.
+- The baseline notes in "Changes up to `54a74441f`" and in section 9.
+- Section 3.4.1, the native Antigravity CLI: the lines of
+  `antigravity.ts`.
+- Section 3.9, step 3: the new error of a required server.
+
+**Lines that moved.** Each line was found by its text at `eb9059671`.
+
+- `server/tool-list-budget.ts` (264 → 268): +4 after line 42. So
+  `PROTECTED_TOOLS` `:43` → `:44-47`, `withArrayItems` `:98` → `:102`,
+  `collapsedField` `:117` → `:121`, `withCompactSchemas` `:155` → `:159`,
+  `descriptionLevelFor` `:189` → `:193`, `fitToolListToShare` `:227-239`
+  → `:231-243`, `toolsForShareProfile` `:242` → `:246`, the cache `FITTED`
+  `:257` → `:261`. `:1-9`, `:17` and `:20-30` do not move.
+- `server/tool-schema-profile.ts` (439 → 444): +1 after line 354, +4
+  after line 381. The six steps of the Gemini fit are at `:419-426`
+  (`:414-421` at `54a74441f`). `:30`, `:55` do not move.
+- `server/drivers/chat-mcp-tools.ts` (991 → 1000): +1 after line 75, +1
+  after line 318, +3 after line 718, +4 after line 920.
+  `AGENTS_STARTUP_MS` `:86` → `:87`, the line about `ask_user` `:123` →
+  `:124`, the push of `composio` and `own_apps` `:590-591` → `:592-593`.
+  The older citations `:83`, `:98-100`, `:117`, `:519-537`, `:555`,
+  `:584-585`, `:604`, `:681` were made at older commits. This update did
+  not find them again.
+- `server/drivers/antigravity-acp.ts`: the comment on the 5-second window
+  `:785-788` → `:773-776`, the check of "Antigravity ACP Server" `:790` →
+  `:778`, `antigravityCliToolBudget` → `:782-784`. So `:789-797` →
+  `:773-784`.
+- `server/drivers/antigravity.ts`: `restartOnMcpChange` `:204` → `:199`.
+  `ownMcpOverHttp`, `takesUnadvertisedHttpMcp` and `sessionToolBudget`
+  `:219-221` → `:214-216`.
+- `server/drivers/claude.ts`: `:960` does not move.
+- `server/index.ts` (15,153 → 15,152): `:1588` → `:1589`, `:1802-1803`
+  → `:1803-1804`, `:9043-9048` → `:9041-9046`, `:9065` → `:9063`,
+  `:9071` → `:9069`, `:9422` → `:9419`, `:11126` → `:11125`, `:11918` →
+  `:11917`, `:12701` → `:12700`, `:12748` → `:12747`, `:12987` →
+  `:12986`.
 
 ## 2. Files read completely
 
@@ -1105,14 +1316,14 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 
 From the golden files (group 2):
 
-| Profile | Tools | Bytes of `tools/list` | At `238f2c67e` (changed in v0.1.187) | At `54a74441f` (changed in v0.1.190) |
-|---|---|---|---|---|
-| default (a Chief) | 55 | 61,780 | 57 tools, 63,257 B | 57 tools, 63,299 B |
-| not a Chief | 48 | | 50 tools, 54,709 B | 50 tools, 54,751 B |
-| default in a room | 48 | | 48 tools, 57,438 B | 48 tools, 57,480 B |
-| not a Chief, in a room (smallest) | 41 | 48,580 | 41 tools, 48,890 B | 41 tools, 48,932 B |
-| fullest in the goldens | 68 | 74,796 | 70 tools, 76,824 B | 70 tools, 76,866 B |
-| all tools of the catalog | 78 | not pinned | 83 tools, not pinned | 83 tools, not pinned |
+| Profile | Tools | Bytes of `tools/list` | At `238f2c67e` (changed in v0.1.187) | At `54a74441f` (changed in v0.1.190) | At `eb9059671` (changed in v0.1.193) |
+|---|---|---|---|---|---|
+| default (a Chief) | 55 | 61,780 | 57 tools, 63,257 B | 57 tools, 63,299 B | 58 tools, 63,964 B |
+| not a Chief | 48 | | 50 tools, 54,709 B | 50 tools, 54,751 B | 51 tools, 55,416 B |
+| default in a room | 48 | | 48 tools, 57,438 B | 48 tools, 57,480 B | 49 tools, 58,145 B |
+| not a Chief, in a room (smallest) | 41 | 48,580 | 41 tools, 48,890 B | 41 tools, 48,932 B | 42 tools, 49,597 B |
+| fullest in the goldens | 68 | 74,796 | 70 tools, 76,824 B | 70 tools, 76,866 B | 71 tools, 77,531 B |
+| all tools of the catalog | 78 | not pinned | 83 tools, not pinned | 83 tools, not pinned | not counted |
 
 At `238f2c67e` the goldens have 33 profiles (two new ones with the board
 tools) and a third golden for the native Antigravity CLI. A room keeps 48
@@ -1194,9 +1405,10 @@ pids limit" (`server/drivers/own-mcp-http.ts:1-8`).
    setting: its `initialize` names no MCP transport, but it takes `http`
    servers (`server/drivers/antigravity.ts:216-218`,
    `own-mcp-http.ts:61-88` at `238f2c67e`; `antigravity.ts:219-221` at
-   `54a74441f`). (commit `be32e53f6`) (changed in v0.1.190) A change of
+   `54a74441f`; `:214-216` at `eb9059671`, changed in v0.1.193). (commit
+   `be32e53f6`) (changed in v0.1.190) A change of
    its MCP servers now starts a new process (`restartOnMcpChange`,
-   `antigravity.ts:202-204`).
+   `antigravity.ts:202-204`; `:199` at `eb9059671`).
    The setting is off by default for Claude, Codex and most ACP engines. It
    is always off in the bot box, "where their HTTP clients have not been
    checked" (`own-mcp-http.ts:17-20`).
@@ -1602,6 +1814,11 @@ This section adds the parts of the server's own tools.
    keeps its whole list first; configured servers fit in what the built-ins
    leave." If the budget is smaller than the agents list, the agents server
    is cut too, and the other servers get 0 (`turn-mcp.test.ts:114-117`).
+   (commit `fae1b3d895`) (changed in v0.1.193) On the chat driver at
+   `eb9059671`, a required server (agents or a Local VM) that gets 0
+   tools stops the turn with the error "The model's N-tool limit leaves
+   no tools for the agents server", when the turn has no tool scope
+   (`chat-mcp-tools.ts:720-723`).
 4. **How a server is cut.** `capToolList` keeps the first N tools of the
    server's own order and drops the cursor (`tool-count-limit.ts:21-33`).
    The agents proxy does this in `agents-mcp.ts:46`. "a server still
@@ -2336,7 +2553,9 @@ Added by the update to v0.1.187 (`238f2c67e`):
   62,124 and the bytes are 63,299 (1.9 % apart). The bridged baseline of
   `default` moved from 18,076 to 18,602
   (`agents-bridge-wire.test.ts:92`) for 42 bytes of growth. No line says
-  why it moved by 526.
+  why it moved by 526. (commit `80b69d9d11`) (changed in v0.1.193) At
+  `eb9059671` the baseline of `default` is 63,964, the same as its bytes.
+  The bridged baseline is still 18,602, and the bridged bytes are 18,345.
 - `BUDGET_BASELINE` (61,509 for the default) differs from the bytes in
   `profiles.json` (61,780). It is in the 2% band, so nobody moved it. No
   comment says why.
@@ -2357,3 +2576,18 @@ Added by the update to v0.1.187 (`238f2c67e`):
     one field only. Another reader owns `9c1c3062a`.
   - The citations of `server/index.ts` at commits older than `54a74441f`
     were not found again.
+- From the update to v0.1.193 (`eb9059671`):
+  - The tests of the reference were not run. The golden bytes were
+    compared by script from the files.
+  - Whether a gemini-profile provider takes a protected tool over the
+    limit of 2,000 bytes for one tool. Only the comment of
+    `server/tool-schema-profile.ts:384-385` says that this limit is soft.
+  - Whether a tool of the person's own server with a protected name
+    (for example `trigger`) is kept by `keep` in a real turn. Read from
+    the code only (`server/mcp-tool-schema.ts:116-118`,
+    `server/drivers/chat-mcp-tools.ts:663`).
+  - How many servers set `readOnlyHint` on a tool that changes state. The
+    read-only timeout trusts it (`server/drivers/chat-mcp-tools.ts:926-929`).
+  - The chat-driver citations made at commits older than `b73c43d5e`
+    (`:83`, `:117`, `:519-537`, `:555`, `:584-585`, `:604`, `:681`) were
+    not found again.

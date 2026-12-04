@@ -52,6 +52,13 @@ table "Lines that moved" gives the new lines of the citations of the files
 that the range changed. A fact that the range changed has the mark
 "(changed in v0.1.192)".
 
+Updated on 2026-12-03 to commit `eb9059671`, the tag of v0.1.193
+(2026-12-03). The section "Changes up to `eb9059671` (v0.1.193)" lists the
+net change from `b73c43d5e`: the department share now compares the
+audience of each bot widened by the people of its department. A fact that
+the range changed has the mark "(changed in v0.1.193)", with its line at
+`eb9059671`.
+
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
 paths are in the reference project. Nobody opened the `enterprise/`
@@ -848,6 +855,64 @@ by its text.
   each time. No line moved.
 - The table of `server/request-auth.ts` gives `b73c43d5e` for citations
   at `83d18e3af`. The lines moved before `54a74441f` too.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers the range `b73c43d5e..eb9059671`. `eb9059671`
+(2026-12-03) is the merge of the release branch v0.1.193 and has the tag
+v0.1.193. `git tag --contains` gives v0.1.193 for the commit below.
+`announcements/releases.json` at `eb9059671` stops at 0.1.187, so this
+section quotes no release note. One reader read
+`server/host/skills-library.ts` in commit `81bd2fee98`, and the functions
+that it calls. Each line number in this section is at `eb9059671`.
+
+1. **The department share compares the department audience of each bot.**
+   Commit `81bd2fee98` ("Team departments: the people list is the access,
+   and a cleaner Team sidebar").
+   - `shareBotsNow` now gives each bot the audience `audienceOf(bot)`, not
+     the stored `visibility` (`server/host/skills-library.ts:136-137`).
+   - `sourceAudience`, the audience of the place where the skill was
+     learned, also uses `audienceOf` for the bot and for each bot of a room
+     (`:142-150`).
+   - `audienceOf` gives the stored audience, widened by the people of the
+     department of the bot, when the bot is not open to everyone
+     (`server/department-access.ts:108-116`). A hidden bot and the default
+     bot of a person are never widened (`:62`). A bot shared with "admins"
+     only becomes `{people: <the department's people>}` (`:114-115`).
+   - The people list exists only on a Team Cloud. Elsewhere the source is
+     null and `audienceOf` gives the stored audience, so nothing changes
+     (`server/department-access.ts:28-30`).
+   - The check of the share did not change: a teammate is skipped as
+     "wider audience" when `audienceWithin(mate.visibility, audience)` is
+     false (`server/skill-share.ts:214`). `audienceWithin` did not change in
+     the range (`server/bot-visibility.ts:131-138`).
+   - Effect on a Team Cloud: both sides of the compare now include the
+     people of the department. One case changes from "share" to "skip": a
+     source that is not widened (a hidden bot, or the default bot of a
+     person) and that is shared with "admins" only, and a teammate that is
+     shared with "admins" only. Before, "admins" was within "admins". Now
+     the teammate has the people of the department, and the source does
+     not (`server/bot-visibility.ts:134-135`).
+   - The file comment states the security rule: "bots reach each other,
+     and share a room, only with the same audience. The audience that rule
+     compares is audienceOf here" (`server/department-access.ts:7-9`).
+   - Correction: section 3.7, "The department share", item 5, and the
+     item about `audienceWithin` in section 9.
+
+`81bd2fee98` adds one import line to `server/host/skills-library.ts`
+(`:8`). So a line after line 7 that was right at `b73c43d5e` is one line
+later at `eb9059671`. The older citations of that file in this document
+are at older commits and were not checked again.
+
+These cited files changed in the range by commits that this update did
+not read: `server/peer-roster.ts` (`81bd2fee98`), `server/bot-visibility.ts`
+outside `audienceWithin` (`1ac2220a4c`, `81bd2fee98`, `a2a929da57`),
+`server/request-auth.ts` (`04f2f824b5`, `74cbcc3421`, `6a6b2e588c`,
+`cac7b02270`, `81bd2fee98`, `a2a929da57`, `80b69d9d11`), `server/config.ts`
+(`8af7002afd`, `c08ab31bbb`, `9244311672`, `63ef2d9997`),
+`server/drivers/claude.ts` (`3ef5c5b61e`, `fae1b3d895`),
+`server/drivers/codex.ts` (`fae1b3d895`), `server/container-computer.ts`
+(`4c16d70054`) and `server/index.ts` (40 commits).
 
 ## 2. Files read completely
 
@@ -1749,7 +1814,12 @@ except the Chief.
    the archive (`:266-292`).
 5. It goes to each bot of the same section. A bot with its own skill of that
    name is skipped. A bot that more people can see than could see the place
-   where the skill was learned is skipped (`:191-224`).
+   where the skill was learned is skipped (`:191-224`). On a Team Cloud,
+   both audiences now include the people of the department of the bot
+   (`audienceOf`). A hidden bot and the default bot of a person are not
+   widened (changed in v0.1.193, `81bd2fee98`,
+   `server/host/skills-library.ts:136-150`,
+   `server/department-access.ts:62`, `:108-116` at `eb9059671`).
 6. A conversation that started before the share keeps the same index bytes.
    It gets a one-time note "New team skill available" instead, written only
    after the provider took the turn (`:125-189`).
@@ -2303,6 +2373,12 @@ after step 12, and the review joins step 15.
   (`server/skill-storage.ts:204`).
 - What `audienceWithin` (`server/bot-visibility.ts`) counts for the department
   share.
+- Corrected at `eb9059671`: `audienceWithin` compares two stored audiences.
+  "everyone" holds each audience, and "admins" is held by each audience.
+  Else each person of the inner list must be in the outer list, or match
+  an `@` entry of it (`server/bot-visibility.ts:131-138`). On a Team Cloud
+  the department share gives it `audienceOf` of each bot (section "Changes
+  up to `eb9059671` (v0.1.193)").
 - What `cloudGuestDriven` covers in `appliesDirectly`
   (`server/index.ts:3037-3039`).
 - The Undo route `POST /api/threads/:id/undo` for a skill receipt, past the
@@ -2325,3 +2401,15 @@ after step 12, and the review joins step 15.
     message) was not read.
   - The citations of `server/index.ts` at commits older than `54a74441f`
     were not found again.
+- From the update to v0.1.193 (`eb9059671`):
+  - Whether a skill learned by a default bot or a hidden bot on a Team
+    Cloud is now skipped for all department bots in real use. Read from
+    the code, not run. No test of the share with departments was read.
+  - The rest of `81bd2fee98` (the Team sidebar, the routes of the
+    departments) was not read. It is not this feature.
+  - The release note of v0.1.193. `announcements/releases.json` at
+    `eb9059671` stops at 0.1.187.
+  - The cited files of the list at the end of the section "Changes up to
+    `eb9059671` (v0.1.193)" changed in the range and were not read. The
+    most important is `server/peer-roster.ts:85-89`, the rule that a Chief
+    may manage a bot of its departments, which `81bd2fee98` changed.

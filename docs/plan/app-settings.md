@@ -418,3 +418,27 @@ update has no new proposal for this file.
   - `shared/settings-places.ts:102` (P901, the composer order) is now
     `:103`.
   - `server/app-settings/host.test.ts:523-537` does not move.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the section "Changes up to `eb9059671` (v0.1.193)".
+This update adds no proposal and changes none. Each line number below is
+at `eb9059671`.
+
+**New facts for proposals that exist.**
+
+- **P901.** The list of places gets the place `continue-after-limit`
+  (`shared/settings-places.ts:56`, `advanced: true`). No entry of
+  `server/app-settings/` changes its setting (`continueAfterLimit`,
+  `server/config.ts:213`). This is the opposite case of P901: the place
+  names a row of Settings, but a bot cannot set it. The UI row was not
+  read. A test that each place with a setting has an entry, or a note
+  that says why not, keeps the two lists in step.
+  The place `updates` gets four more words (`:92`).
+
+**Lines that moved.**
+
+- `shared/settings-places.ts:102` (at `54a74441f`, P901) was `:103` at
+  `b73c43d5e`. It is `:104` now.
+- `server/routes/config.ts:208` (at `238f2c67e`) is `:233`.
+- `server/routes/config.ts:677-678` (at `b73c43d5e`) is `:692-693`.

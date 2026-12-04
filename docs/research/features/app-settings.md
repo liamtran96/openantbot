@@ -6,7 +6,10 @@ group 3, parts 13 and 61 of [`../README.md`](../README.md). Step 12 of
 tool), `bot-core` (the settings and the Undo record) and `bot-desktop` (the
 window preferences and the cards).
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - `eb9059671` (2026-12-03, the release merge #8451 and the tag v0.1.193):
+    the changes of the section "Changes up to `eb9059671` (v0.1.193)" and
+    each statement marked "(changed in v0.1.193)".
   - `b73c43d5e` (2026-12-02, the tag v0.1.192): the changes of the section
     "Changes up to `b73c43d5e` (v0.1.192)". Three readers read the
     commits from `54a74441f` to `b73c43d5e`.
@@ -115,6 +118,57 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This update read the commits from `b73c43d5e` to `eb9059671` (2026-12-03,
+the release merge #8451 and the tag v0.1.193) that this group owns, and
+the change of `shared/settings-places.ts`. `server/app-settings/` has no
+change in this range. Each line number in this section is at `eb9059671`.
+`git tag --contains c08ab31bb` gives v0.1.193.
+
+1. **A new place, and more words for one place** (`c08ab31bb`, Train Y1).
+   - The place `continue-after-limit` has the path "Settings → AI → When a
+     usage limit is reached → Continue by itself when the limit resets",
+     the words "usage limit", "limit reset", "continue", "resume" and
+     "quota", and `advanced: true` (`shared/settings-places.ts:56`).
+   - No entry of `server/app-settings/` names this place or the setting
+     `continueAfterLimit` (a search of `server/app-settings` at
+     `eb9059671` finds none). The setting is a field of the config schema
+     (`server/config.ts:213`). So, as for "Suggested replies", a bot can
+     name the place but cannot change the switch with `app_settings`.
+   - The place `updates` gets the words "automatic updates", "auto
+     update", "turn off updates" and "stop updates" (`:92`). It stays
+     `only: "the desktop app"`.
+   - The file has 117 lines (it had 116 at `b73c43d5e`).
+   - Problems of section 5: none.
+2. **No change to the tool.** The commits `1df9e98ef`, `564862dfa`,
+   `c2bd439ca` and the assigned parts of `fae1b3d89` change no entry, no
+   rule and no route of this feature. `564862dfa` and `c2bd439ca` let a
+   paired phone change the profile photo through `PATCH /api/config`
+   (`server/routes/config.ts:130-137`, `:161-162`).
+   [`environments-and-flags.md`](environments-and-flags.md) owns that
+   guard.
+3. **Corrections of older lines.** Section 5 of this file said that
+   `shared/settings-places.ts` has 112 lines. It had 116 at `b73c43d5e`
+   and has 117 now. Section 5 now gives 117. The citation `server/routes/config.ts:208` (the
+   decider save, at `238f2c67e`) was at `:222` at `b73c43d5e`. The update
+   to v0.1.192 did not correct it.
+4. **Lines that moved.** At `eb9059671`:
+
+   | Cite at `b73c43d5e` | Line at `eb9059671` |
+   |---|---|
+   | `shared/settings-places.ts:80`, `:103`, `:108` | `:81`, `:104`, `:109` (`:13` does not move) |
+   | `server/routes/config.ts:208` (at `238f2c67e`), `:222` | `:233` |
+   | `server/routes/config.ts:677-678` | `:692-693` |
+   | `server/index.ts:12686-12747`, `:12689-12692`, `:12733-12742` (internal gate) | `:12685-12746`, `:12688-12691`, `:12732-12741` |
+   | `server/index.ts:12193`, `:12143`, `:12140-12146` | `:12192`, `:12142`, `:12139-12145` |
+   | `server/index.ts:9260-9309` (`undoAppliedChange`), `:9279-9328` | `:9258-9307`, `:9277-9324` |
+   | `server/index.ts:9283`, `:9298`, `:9299`, `:9301`, `:9306` | `:9281`, `:9296`, `:9297`, `:9299`, `:9304` |
+   | `server/index.ts:14062-14064` | `:14061-14063` |
+
+   `server/app-settings/registry-config.ts`, `server/app-settings/host.test.ts`
+   and `server/config.ts:870` do not move.
 
 ## Changes up to `b73c43d5e` (v0.1.192)
 
@@ -1262,7 +1316,8 @@ two more things:
 
 - On the server side, the tool calls the route handlers of the Settings
   window (section 3.1).
-- The places come from `shared/settings-places.ts` (112 lines). A script
+- The places come from `shared/settings-places.ts` (117 lines at
+  `eb9059671`, changed in v0.1.193). A script
   makes that file "from Settings' own index and the English catalog"
   (`shared/settings-places.ts:1`, `scripts/gen-settings-places.ts`). So a
   place that the tool names is a page of the window. Only the first 12

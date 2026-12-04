@@ -18,12 +18,15 @@ Read on 2026-11-25 at commit `96ff84455` of the reference project. Updated
 on 2026-11-28 to commit `e1cc6a290` (after the release v0.1.186, tag commit
 `70eb44c1a`), and on 2026-11-30 to commit `238f2c67e` (the version commit of
 v0.1.187, which has no tag and no release). Updated on 2026-12-01 to
-commit `54a74441f` (the tag v0.1.190). This file is correct at
+commit `54a74441f` (the tag v0.1.190), and on 2026-12-03 to commit
+`eb9059671` (the tag v0.1.193; the range `54a74441f..b73c43d5e` is not
+read yet). This file is correct at
 `e1cc6a290` for the changes that the section "Changes up to `e1cc6a290`
 (v0.1.186)" names, at `238f2c67e` for the changes that the section
 "Changes up to `238f2c67e` (v0.1.187)" names, and at `54a74441f` for the
-changes that the section "Changes up to `54a74441f` (v0.1.190)" names. The
-other parts were read at `96ff84455`. A line number in a part that did not
+changes that the section "Changes up to `54a74441f` (v0.1.190)" names, and
+at `eb9059671` for the changes that the section "Changes up to `eb9059671`
+(v0.1.193)" names. The other parts were read at `96ff84455`. A line number in a part that did not
 change is a line at `96ff84455`.
 
 All paths are in the reference project unless a line says "ours". The
@@ -180,7 +183,7 @@ older than the tags v0.1.182 and v0.1.184.
 | 10 | Discovery reads `client_id_metadata_document_supported`. A server with that flag and no registration endpoint gets its own `no-registration` text: the reference project does not support a client ID metadata document | `4cc5abe9c` | tag | v0.1.186 | `server/mcp-oauth-discovery.ts:13-14`, `:217`; `server/mcp-oauth.ts:537-541` | 3.7 |
 | 11 | A new stdio line reader splits frames on `\n` only. Before, `node:readline` also split on U+2028 and U+2029, which `JSON.stringify` leaves raw in a string. A request then got no answer, or a scoped gate exited. After a handler throws, the buffered frames still come out one by one | `d0d95ebe9`, `41e71b856` | tag | v0.1.182 | `server/stdio-lines.ts:7-41`; `server/mcp-gate.ts:298`, `:363`; `server/mcp-remote-proxy.ts:367-375` | 3.5, 3.6 |
 | 12 | A model that reads text only: after its first image refusal, the ACP driver puts `OMB_MCP_TEXT_ONLY=1` on each server of the next turns. The gate, the remote proxy and the proxy of own servers then replace each image of a `tools/call` result with a short text note. The memory is in the process only (500 keys). The bot box lets the variable through | `e60bfef8a`, `2ee617c61` | tag | v0.1.186 | `server/mcp-text-only.ts:13`, `:22-56`; `server/drivers/turn-mcp.ts:115-125`; `server/mcp-gate.ts:424-426`; `server/mcp-remote-proxy.ts:347-349`; `server/bot-box/env.ts:30` | 3.4, 3.5, 3.6 |
-| 13 | A second schema profile, `gemini` (2,000 bytes for each tool), goes to Gemini CLI and Antigravity by driver kind. So on these engines a person's command server always runs behind the gate, also with no scope. The gate shortens each schema. A tool that is still over 2,000 bytes at its shortest is left out of the list, with one stderr line. Since v0.1.190 (change 27) the fit first removes annotation and `x-*` keys, inlines local `$ref`s, and gives each array an `items`, also in a schema that fits (changed in v0.1.190) | `68991787a`, `bd23c1d82`, `ed8c01df9`; `08fc34c51` and `b66e84ee3` (v0.1.186) keep `items` on a collapsed array | tag | v0.1.182 | `server/tool-schema-profile.ts:30`, `:55`; `server/drivers/turn-mcp.ts:47-50`; `server/mcp-tool-schema.ts:116-120` | 3.6, 7, 8 |
+| 13 | A second schema profile, `gemini` (2,000 bytes for each tool), goes to Gemini CLI and Antigravity by driver kind. So on these engines a person's command server always runs behind the gate, also with no scope. The gate shortens each schema. A tool that is still over 2,000 bytes at its shortest is left out of the list, with one stderr line. Since v0.1.190 (change 27) the fit first removes annotation and `x-*` keys, inlines local `$ref`s, and gives each array an `items`, also in a schema that fits (changed in v0.1.190). Since v0.1.193 a tool with a protected name stays at its top-level fields when the profile has a list budget (change 39) | `68991787a`, `bd23c1d82`, `ed8c01df9`; `08fc34c51` and `b66e84ee3` (v0.1.186) keep `items` on a collapsed array | tag | v0.1.182 | `server/tool-schema-profile.ts:30`, `:55`; `server/drivers/turn-mcp.ts:47-50`; `server/mcp-tool-schema.ts:116-120` | 3.6, 7, 8 |
 | 14 | The native Antigravity CLI has one byte budget for all the tools of a session (55,000 bytes). The person's servers now get a share of it in `OMB_TOOL_LIST_SHARE`. The relay writes the full list to `<data>/tool-list-records/<hash>.json` and fits the list into the share. A search of `server/` found no code that removes a record. Since v0.1.190 (change 28) the Local VM and VPS computer bridges are relays too (changed in v0.1.190) | `b2e662007` | tag | v0.1.184 | `server/drivers/session-tool-budget.ts:66-106`; `server/tool-list-share.ts:35-66`; `server/mcp-gate.ts:229-233`, `:420-422`; `server/mcp-remote-proxy.ts:350` | 3.5, 3.6, 4.4, 8 |
 | 15 | Header values of a URL server are trimmed on save and on read. A save refuses a value that Node cannot send in a header (for example a curly quote). A stored bad value fails only its own request, with a 502 that names the header and not the value | `88a285945` | tag | v0.1.184 | `server/mcp-registry.ts:204-206`, `:393-397`; `server/bot-box/broker-headers.ts:10-37` | 3.2 |
 | 16 | Hermes: "Always allow" for a tool of a server that only Hermes's own `config.yaml` has is now saved. The key hashes `{engineOwn, server}`, so an edit of that server in `config.yaml` keeps the grant | `b479b025f`, `610f255dc` | tag | v0.1.182 | `server/provider-tool-allow.ts:12-21`; `server/drivers/acp/hermes-mcp-trust.ts:10-23` | 3.6, 3.11 |
@@ -609,6 +612,229 @@ no change to custom MCP servers:
 - `src/lib/hosted-mcp-apps.ts` (170 lines): each line after `:106` moves
   by 10. `hostedMcpApp` is `:127-138`.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+The range is `b73c43d5e..eb9059671`. `b73c43d5e` is the tag v0.1.192, and
+`eb9059671` is the tag v0.1.193. Each commit below is in the tag v0.1.193.
+One reader read the commits of the range that change a file that this file
+cites, and checked each line below at `eb9059671`. Each line number in this
+section is at `eb9059671`, unless the text names another commit. The
+numbers go on from the list of v0.1.190, so the plan can cite "change 32".
+
+This file was at `54a74441f` before this update. No update read
+`54a74441f..b73c43d5e` for this file (batch 18 did not cover it). That gap
+belongs to a catch-up batch. So a line of this file at `54a74441f` can be
+old for a reason that this section does not give.
+
+32. **A turn waits for the recheck of a server that timed out three
+    times** (`ebff763fcf`, `359cfa3540`). Before, a turn waited only for
+    the first check of each server. Now `prepare` has three cases
+    (`server/mcp-health.ts:141-152`):
+    - No check is recorded: the turn waits for the first check, with no
+      limit (`:147`), as before.
+    - The last check timed out, the server is off after 3 timeouts in a row
+      (`provenFailure`, `:86-87`), and the check is due again (30 minutes,
+      `:88-89`): the turn waits for the recheck, for at most 20 s
+      (`RECHECK_WAIT_MS`, `:22-24`; `waitAtMost`, `:122-126`; `:148`).
+    - Else, a check that is due runs in the background (`:149`).
+    - The 20 s also covers the wait for a free check slot, because
+      `waitAtMost` wraps the slot wait (`:114`, `:122-126`). A slower
+      recheck continues in the background and counts from the next turn
+      (the comment at `:22-23`). The check keeps its slot after the 20 s,
+      up to its own time limit (derived, not run).
+    - `ebff763fcf` alone made the turn wait with no limit. A package runner
+      could then hold a turn for 120 s. `359cfa3540` added the 20 s limit on
+      the same day (2026-12-02). Both are in v0.1.193.
+    - Callers: the prepare of the host (`server/host/mcp-servers-host.ts:201-210`)
+      and the turn setup (`server/index.ts:7774`, `:9646`).
+    - Problem of changelog section 5: it fixes a case of "One slow or stuck
+      part blocks all the others". A busy computer made a working server
+      go away for 30 minutes at a time. `359cfa3540` prevents a repeat of
+      "A turn or a wait that does not end".
+    - It changes section 3.3 item 4.
+33. **A check after a timeout gets 20 s** (`ebff763fcf`).
+    `startCheckTimeout(command, afterTimeout)`: a package runner gets
+    120 s, as before. Another command gets 20 s when the last check of
+    this server for this bot timed out. Else it gets the probe default of
+    8 s (`server/mcp-start-time.ts:7`, `:11-12`; `server/mcp-probe.ts:59`).
+    `afterTimeout` is true after any timed-out check, also after the first
+    one (`server/mcp-health.ts:113`). The host passes it on
+    (`server/host/mcp-servers-host.ts:120-126`, `:124`). So a background
+    recheck 1 minute after one timeout can hold one of the two check slots
+    for 20 s, not 8 s (derived, not run). It changes section 3.3 item 4.
+34. **Sign-in on Microsoft Entra ID** (`b5889d48c1`).
+    - `isMicrosoftIdentityIssuer` is true for an https issuer at
+      `login.microsoftonline.com`, `login.microsoftonline.us` or
+      `login.chinacloudapi.cn` (`server/mcp-oauth-discovery.ts:173`,
+      `:177-185`, `:181`).
+    - Discovery accepts a missing `code_challenge_methods_supported` only
+      for such an issuer. A list without `S256` is still refused
+      (`:211-212`). The sign-in still sends an `S256` challenge.
+    - The token requests and the authorize address leave out the RFC 8707
+      `resource` field for such an issuer (`resourceField`,
+      `server/mcp-oauth.ts:187-190`): the refresh (`:513`), the authorize
+      address (`:742`) and the code exchange (`:830`). The code comment says
+      that this server "refuses it".
+    - The rule is keyed by the host of the issuer, a vendor fact, not by a
+      field of the discovery document.
+    - Problem of changelog section 5: none directly. Before, a person could
+      not sign in to a server behind Entra ID at all. It loosens two checks
+      for one vendor (the PKCE list and the audience binding).
+35. **The bot listing shows the sign-in app** (`b5889d48c1`, `49b6c71223`,
+    `6e49d75e71`). For a URL server with a saved client ID, `botListing`
+    gives `oauth: {clientId, scopes?, redirectUri?}`. It never gives the
+    secret (`server/mcp-bot-rules.ts:184-193`).
+    - `scopes` shows only when scopes are saved. Else a separate field
+      `oauthScopes` says "none saved: sign-in asks for the server's
+      advertised scopes" (`:191`). `49b6c71223` first put this text in
+      `oauth.scopes`. `6e49d75e71` moved it out on the same day, so the
+      listed `oauth` object is a valid update body.
+    - `redirectUri` is the saved address. Else it is the default loopback
+      address, but only when the listed URL hides nothing (`:187-188`). The
+      code comment says why: "The default redirect port is derived from the
+      full URL".
+    - A block with scopes and no client ID is not listed (`:189`).
+    - It changes section 3.9 (the list of the `mcp_server` tool).
+36. **A bot update keeps, sets and clears the return address**
+    (`32f84331bd`, `37c86d1260`, `8a37192332`).
+    - `mergeBotUpdate` (`server/mcp-bot-rules.ts:90-93`): a sent
+      `redirectUri` counts, unless it is the listed default and no address
+      is saved (`:91`). Then the address follows the URL. With no sent
+      value, the saved address is sent again (`:92`). An empty string goes
+      through (`37c86d1260`, `:93`), and the registry reads it as "clear"
+      (`server/mcp-registry.ts:313-315`).
+    - `botChangeLines` names `oauth.redirectUri` (`8a37192332`,
+      `server/mcp-bot-rules.ts:153`). Before, an update of only the return
+      address got "already has these settings, so nothing changed."
+      (`server/routes/internal-mcp.ts:403-404`), and nothing was applied.
+    - Before `32f84331bd`, `mergeBotUpdate` never sent `redirectUri`. So a
+      bot could not set it.
+    - Derived, not run: the saved address is also sent again when the bot
+      sends a new client ID (`server/mcp-bot-rules.ts:92`). The client
+      secret does not move in that case (`:86-88`). Through Settings, an
+      absent address is kept only for the same client ID
+      (`server/mcp-registry.ts:313-315`). So through the bot path, the
+      return address of the old app moves to the new app.
+    - Derived: a bot can now set the return address to an https address at
+      `/mcp-oauth/callback` on any host, or to a loopback address (change
+      37). Below Full access the change card shows the line (`:153`).
+    - Problem of changelog section 5: none directly. `37c86d1260` and
+      `8a37192332` fix `32f84331bd` within two days.
+37. **A fixed loopback return address** (`fae1b3d895`, train Y2, "Refs
+    #4108").
+    - The rule (`mcpConfiguredRedirectError`, `server/mcp-registry.ts:44-61`):
+      https at `/mcp-oauth/callback`, as before, or `http://127.0.0.1` or
+      `http://localhost` with a port from 1024 to 65,535, at the same path
+      (`:55-57`). No user, query or fragment. The error text names both
+      forms (`:53`, `:58`).
+    - The doc comment of the field still says "an https address rather
+      than this computer's loopback" (`:39-41`).
+    - `begin` (`server/mcp-oauth.ts:596-657`): a configured loopback
+      address listens on exactly its port (`configuredLoopbackPort`,
+      `:109-121`; `:614-626`). A busy port gives `port-busy`: "Port {port}
+      on this computer is in use, and sign-ins for this server's app return
+      there. Close what is using it and try again." (`:674-675`). An https
+      address still uses the public route with no listener (`:628`).
+    - The listener binds `127.0.0.1` only (`:173-180`). Derived, not run:
+      an address with the host `localhost` goes to that listener. A browser
+      that resolves `localhost` to `::1` first may not reach it.
+      `configuredLoopbackPort` accepts `::1` (`:115`), but the registry
+      refuses it (`server/mcp-registry.ts:55`).
+    - A browser on another computer gets `pasteBack: true` (`:750`).
+    - It changes section 3.7 item 5 and the `oauth` row of section 4.
+38. **The result budget covers all text blocks of one result**
+    (`52e796a492`, train Z1, "Enforce the aggregate MCP result text
+    budget").
+    - `normalizeResultBudget` (`server/mcp-trim.ts:3-6`): a value that is
+      not finite or is below 0 gives 8,000. 0 stays 0 (no trim). Else the
+      whole number, at least 1. The gate reads its budget
+      `OMB_GATE_BUDGET` through it (`server/mcp-gate.ts:45`).
+    - The trim uses the budget as it is (`server/mcp-trim.ts:173-174`).
+      Before, a budget below 512 trimmed to 512.
+    - When the banners do not fit in the budget, the result is the first
+      `budget - 1` characters and "…", with no banner and no hint of the
+      held result (`:232-235`).
+    - The gate shares its budget among the text blocks of one result. Each
+      block gets its part of what is left. A block with no part becomes
+      "…" (the first one) or empty (`server/mcp-gate.ts:191-200`). Before,
+      each block got the budget divided by the number of blocks, and at
+      least 512.
+    - A gate budget of 0 still never trims (`:174`).
+    - Problem of changelog section 5: none directly.
+39. **Protected tools stay under a limit for one tool** (`fae1b3d895`,
+    "Refs #7579, #7717").
+    - `PROTECTED_TOOLS` adds `request_credential` and the three Composio
+      entry tools (`server/tool-list-budget.ts:44-47`).
+    - `fitToolList` passes `keep` for a protected name
+      (`server/mcp-tool-schema.ts:116-118`). Then a tool that does not fit
+      at its shortest form stays, at its top-level fields, when the profile
+      has a list budget (`maxListBytes`). With no list budget it stays only
+      when that form fits (`server/tool-schema-profile.ts:355-357`,
+      `:383-387`).
+    - Derived, not run: the check reads the tool name only. A tool of the
+      person's own server with one of these names also stays.
+    - It changes change 13: a tool over 2,000 bytes at its shortest is still
+      left out, except a protected name.
+40. **A timed-out read-only call keeps its server in the chat driver**
+    (`fae1b3d895`). A tool with `annotations.readOnlyHint: true` is
+    `readOnly` (`server/drivers/chat-mcp-tools.ts:676`). When its call
+    times out on a server that is not required, the client stays open
+    (`:320-321`). The bot gets "{reason} The MCP server "X" advertises that
+    tool as read-only, but the call's outcome was not confirmed: check the
+    state it would have changed before trying again." The server stays for
+    the turn (`:926-929`). A required server still ends the turn
+    (`:930-932`). It changes section 3.10 item 5.
+    [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md) owns the tool
+    loop.
+41. **Chat engines keep workspace and provider keys out of MCP servers**
+    (`52e796a492`). `chatMcpEnvironment` now removes the workspace keys
+    and the provider keys, as well as the control-plane secrets, before it
+    adds the env of the entry (`server/drivers/chat-mcp-tools.ts:148-153`;
+    `server/credential-env.ts:58-68`, `:85-106`). The env of the entry
+    comes last, so the person can still give a key to a server.
+    - Problem of changelog section 5: it fixes a case of "A secret or an
+      access right in the wrong place".
+42. **"Always allow" for an MCP tool that a generic ACP request names only
+    in its summary** (`fae1b3d895`). See
+    [`approval-cards.md`](approval-cards.md), change 6. The key has the
+    same form as before (section 3.6).
+43. **A form that an MCP server asks for opens a question card**
+    (`fae1b3d895`, "Fixes #5367"). Claude Code and Codex show a flat form
+    as a question card. Before, each form was declined. See
+    [`approval-levels.md`](approval-levels.md), change 8.
+
+Small changes:
+
+- `04f2f824b5` (train Y3): the 401 for a revoked session in the paste
+  import route uses a translated text,
+  `userError("serverError.auth.sessionRevoked")`
+  (`server/routes/mcp-servers.ts:201`).
+- `81bd2fee98`: the reply that names the other bots that get a server
+  (section 3.9 item 6) compares `audienceOf` of the two bots, not
+  `visibility` (`server/routes/internal-mcp.ts:104-106`).
+
+**Corrections of older lines.** This update changed these lines of the
+file:
+
+- Section 3.3 item 4: "A turn waits only for the first check of each
+  server" is now wrong (change 32). The time limit of one check is now 8 s,
+  20 s after a timeout, or 120 s for a package runner (change 33).
+- Section 3.7 item 5 and the `oauth` row of section 4: a configured return
+  address can now be a loopback address (change 37).
+- Section 3.10 item 5: a read-only call that times out does not stop its
+  server (change 40).
+- Change 25 above says "Another value must be https". That was true at
+  `54a74441f`. Change 37 adds the loopback form.
+
+**Lines that moved.** The changed files have these sizes at `eb9059671`:
+`server/mcp-health.ts` 194 lines, `server/mcp-registry.ts` 606,
+`server/mcp-oauth.ts` 901, `server/mcp-bot-rules.ts` 202,
+`server/mcp-trim.ts` 238, `server/mcp-gate.ts` 446 and
+`server/provider-tool-allow.ts` 84. This update did not map each old line
+of the earlier sections to its new number. For example, the rule of the
+return address is `server/mcp-registry.ts:44-61` (`:44-58` at
+`54a74441f`), and `resolveOAuthClient` is `:287-325`.
+
 ## 2. Files read completely
 
 Each subagent wrote its notes to `.research/<group>.md` (not in git). Line
@@ -958,7 +1184,9 @@ or a client secret can be `vault:<id>`, also inside text such as
 4. The start check of command servers (`server/mcp-health.ts`): at most two
    checks at a time for all bots (`:21` at `e1cc6a290`). A failed server is
    checked again after 30 minutes, a working one after 6 hours (`:16-17`).
-   A turn waits only for the first check of each server. Since v0.1.186
+   A turn waits for the first check of each server. Since v0.1.193, a
+   turn also waits for the due recheck of a server that is off after 3
+   timeouts, for at most 20 s (change 32; changed in v0.1.193). Since v0.1.186
    (change 1), a check that only times out is no verdict:
    - The server stays in turns, and the person and the bot hear nothing.
    - The next check is after 1 minute (`RECHECK_TIMEOUT_MS`, `:18`, `:86`).
@@ -975,7 +1203,9 @@ or a client secret can be `vault:<id>`, also inside text such as
    - The time limit of one check is 8 s, or 120 s for a package runner
      such as `npx` (`server/mcp-probe.ts:59`,
      `server/host/mcp-servers-host.ts:55-58`; at `54a74441f`
-     `server/mcp-start-time.ts:4-8`, the same rule in its own file). The state is in
+     `server/mcp-start-time.ts:4-8`, the same rule in its own file). Since
+     v0.1.193 a check after a timeout gets 20 s, not 8 s
+     (`server/mcp-start-time.ts:7`, `:11-12` at `eb9059671`; change 33). The state is in
    `<data>/mcp-health.json` (0600). The key is a SHA-256 of the command,
    arguments, environment and the size and time of each named file.
 5. The URL check (`server/host/mcp-url-checks.ts`): only HTTP 405 to
@@ -1302,7 +1532,10 @@ listeners and the refresh.
      callback route, no listener (`:576-586`; `:588-595` at `54a74441f`).
      Since v0.1.190 the person can set or clear that address in the editor,
      in Advanced mode. An empty value gives the loopback address again
-     (change 25; changed in v0.1.190).
+     (change 25; changed in v0.1.190). Since v0.1.193 the address can also
+     be `http://127.0.0.1` or `http://localhost` with a fixed port. Then a
+     listener opens on exactly that port, and a busy port is an error
+     (change 37; `server/mcp-oauth.ts:614-626` at `eb9059671`).
    - A browser on another computer with a known https origin:
      `<origin>/mcp-oauth/callback` (`:588-597`; `:597-606` at `54a74441f`).
    - Else a loopback listener on `127.0.0.1`, port
@@ -1502,7 +1735,10 @@ The route (`server/routes/internal-mcp.ts`):
 5. The bot sees `ok: false` with "MCP request timed out; execution outcome
    may be uncertain That was the MCP server "X". It is stopped for the rest
    of this turn; your other tools still work." (`:85`, `:893`; `:921` at
-   `238f2c67e`).
+   `238f2c67e`). Since v0.1.193 a tool that the server marks
+   `readOnlyHint: true` does not stop a server that is not required. The
+   bot gets a text that tells it to check the state first (change 40;
+   `server/drivers/chat-mcp-tools.ts:926-929` at `eb9059671`).
 6. A timeout on a required server (`agents`) ends the whole turn
    (`:884-887`; `:912-915` at `238f2c67e`). `mcp_server` is on that server, so a slow `mcp_server` call
    in the chat driver ends the turn.
@@ -1572,7 +1808,7 @@ PATCH cannot write it (`:413`).
 |---|---|---|
 | `command`, `args`, `env` | command server | command 1-1,024. At most 64 args of 4,096. At most 64 env entries of 16,384. No `OMB_*`, no `OGB_*`. `ELECTRON_RUN_AS_NODE` only as `1` (`server/mcp-registry.ts:142-169`, `:226-228`) |
 | `type`, `url`, `headers` | URL server | `type` `http` (default) or `sse`. URL 1-2,048, http or https, no user or password. A query string is allowed. At most 32 headers, value 16,384 on one line (`:199`, `:204-214`, `:258-259`) |
-| `oauth` | URL server | `clientId` 1-512, `clientSecret` 1-4,096, at most 32 scopes of 256, `redirectUri` https at `/mcp-oauth/callback` (`:243-253`, `:43-54`). Since v0.1.190 (changes 24 and 25): `clientId` is optional. With no client ID the block holds only `scopes` (at least one), and a secret or a `redirectUri` is refused. An empty `redirectUri` asks for the loopback address again (`:44-58`, `:255-261`, `:285-322` at `54a74441f`; changed in v0.1.190) |
+| `oauth` | URL server | `clientId` 1-512, `clientSecret` 1-4,096, at most 32 scopes of 256, `redirectUri` https at `/mcp-oauth/callback` (`:243-253`, `:43-54`). Since v0.1.190 (changes 24 and 25): `clientId` is optional. With no client ID the block holds only `scopes` (at least one), and a secret or a `redirectUri` is refused. An empty `redirectUri` asks for the loopback address again (`:44-58`, `:255-261`, `:285-322` at `54a74441f`; changed in v0.1.190). Since v0.1.193 `redirectUri` can also be `http://127.0.0.1` or `http://localhost` with a port from 1024 to 65,535, at the same path (change 37; `:44-61` at `eb9059671`) |
 | `enabled` | both | absent in a stored entry means on. Absent in a new entry means off (`:413-416`) |
 | `resultBudget` | both | 0 to 2,000,000 characters. 0 never trims. Absent means 8,000 (`:23`, `:146`) |
 | `runsOn` | both | `{environmentId, label}`: the server runs on a lent computer (seam) |
@@ -2064,3 +2300,18 @@ Not verified in the update to `54a74441f`:
 - The cited lines of `server/drivers/claude.ts`, `codex.ts` and
   `acp/core.ts` were not checked again after `7c2ed6857`, `02451863a` and
   the other commits of the range that change them.
+
+From the update to `eb9059671` (v0.1.193):
+
+- The commits from `54a74441f` to `b73c43d5e` were not read for this file.
+- No test was run. Each "derived" line of the section "Changes up to
+  `eb9059671`" comes from the code only: the 20 s that a background recheck
+  holds a slot (change 33), the return address that moves to a new client
+  ID through a bot update (change 36), the `localhost` address and the
+  listener on `127.0.0.1` (change 37), and a protected name on a person's
+  server (change 39).
+- Whether Microsoft Entra ID still refuses the `resource` field. The source
+  is the code comment of `server/mcp-oauth.ts:187`.
+- The cited lines of the earlier sections in `server/mcp-registry.ts`,
+  `server/mcp-oauth.ts`, `server/mcp-health.ts` and
+  `server/drivers/chat-mcp-tools.ts` were not mapped to `eb9059671`.

@@ -255,3 +255,59 @@ The main session gives these proposals their P-numbers.
     `src/lib/hosted-mcp-apps.test.ts:62-68`; `src/locales/en.json:54-55`;
     `server/index.ts:14225`, `:14261`; `server/meetings/routes.ts:101`,
     `:104`; `server/auto-approve.ts:117`, `:119`; commit `b8ccb0d30`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the section "Changes up to `eb9059671` (v0.1.193)".
+That update read only the range from `b73c43d5e` to `eb9059671`. The
+range from `54a74441f` to `b73c43d5e` was not read for this feature. This
+update adds no proposal. Each line number below is at `eb9059671`.
+
+**New facts for proposals that exist.**
+
+- **P892.** v0.1.193 adds one more parse of a flat tool name
+  (`fae1b3d89`). For a generic ACP ask `other` with the summary "Run
+  mcp_<server>_<tool>", `providerRequestTool` tries the names of the
+  turn's servers and of the built-in bridges. When exactly one fits, it
+  gives `{server, tool}`, and a grant key follows
+  (`server/provider-tool-allow.ts:38-68`; `server/index.ts:6442-6447`).
+  The send check of the same ask still takes the first word after `mcp_`
+  as the server (`packages/phone-protocol/src/outbound.ts:70-78`). So one
+  ask gets two parses (derived, not run):
+  - The flat name `mcp_web_search_post_message` is not outbound: its
+    action starts with the read verb `SEARCH` (`outbound.ts:47`, `:93-96`,
+    `:124`). The key resolves to the server `web_search` and the tool
+    `post_message`.
+  - The typed name `mcp__web_search__post_message` is outbound (`POST` is
+    a send verb, `outbound.ts:20`), so it gets no key
+    (`server/provider-tool-allow.ts:64`).
+  - So the card of the generic ask offers "Always allow" for a tool that
+    the typed name holds as a send. After the grant, the next generic ask
+    of that tool is approved with no card (`server/auto-approve.ts:119`,
+    `:121`).
+  - The release problem: "The approval model changed" (v0.1.176,
+    v0.1.186), repeated in v0.1.193. P892 already fixes it: the driver
+    gives the server and the tool as two typed fields, and the send check
+    and the grant key read the same fields.
+- **P1053.** v0.1.193 adds a third path to the person's own Composio
+  apps. With a project key, the server can adopt a Composio user that the
+  person made in Composio's own tools (`server/composio-users.ts:98-107`,
+  `:136-154`). The refusal of a personal key sends the person to Composio
+  Connect (`server/composio-users.ts:25-26`). The bridge path keeps the
+  outbound hold for this user too, because it is the same bridge. The
+  decision of P1053 now covers three paths. `docs/plan/connected-apps.md`
+  P1295 has the choice of the user.
+
+**Lines that moved.** At `eb9059671`:
+
+- `server/provider-tool-allow.ts:39` (the outbound check of a key, at
+  `96ff84455`) is `:64`. The key work is in `providerResolvedToolAllowKey`
+  (`:57-68`).
+- `server/auto-approve.ts:112-114` (at `96ff84455`, the main finding and P366)
+  is `:117-119`.
+- `server/auto-approve.ts:106-107` and `:116` (P892, at `238f2c67e`) are
+  `:109-110` and `:119`.
+- `server/auto-approve.ts:117` and `:119` (P1053, at `54a74441f`) do not
+  move.
+
+The other citations of this file were not mapped.
