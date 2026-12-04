@@ -5,7 +5,8 @@ The proposals from the research file
 (batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 with the
 commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
 2026-12-03 with the commits from `54a74441f` to `b73c43d5e`, the tag
-v0.1.192. The commits from
+v0.1.192, and from `b73c43d5e` to `eb9059671`, the tag v0.1.193. The
+commits from
 `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
@@ -267,3 +268,64 @@ v0.1.192). This update has no new proposal for this file.
 - **Lines that moved:** `server/message-db.ts:145-159` (P79) is now
   `:145-160`. `server/index.ts:2814` (P76, P77) is `:2810` at
   `b73c43d5e`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The source is the section "Changes up to `eb9059671` (v0.1.193)" of
+[`../research/features/store-and-data-format.md`](../research/features/store-and-data-format.md).
+It covers the commits from `b73c43d5e` to `eb9059671` (2026-12-03, the
+tag v0.1.193). Each line of the reference here is at `eb9059671`. The 
+
+- **P1260.** The proposal for a keyed thread create is P1260 in
+  [`threads.md`](threads.md), with its unique index and one transaction.
+  The option of a receipt that stays after a delete is item 5 of P1260.
+
+- **P1268 (step 8, with P74). A row of JSON keeps the fields that its
+  reader does not know.** The record types of `bot-core` that the store
+  keeps as JSON keep unknown fields: `#[serde(flatten)] extra:
+  serde_json::Map`. A write keeps them in the row. A test reads a row with an
+  unknown field, changes one known field, and writes the row. The unknown
+  field is still there.
+  - **Problem in the reference:** rule 1 of `CONTRIBUTING.md` allows "a
+    new optional field in a JSON file whose older readers ignore fields
+    they do not know" (`CONTRIBUTING.md:132-133`). The row schema of
+    `runtime.db` is a plain `zod` object, which strips unknown keys
+    (`server/runtime/store.ts:58`). So the release before drops
+    `usageLimit` when it writes the row again (inferred, not run). The
+    rule says "fine", but the field is lost. This is a judgment call. The
+    nearest theme is "State lost at a restart or a crash".
+  - Why: a rollback of one release then loses no field. It makes rule 1
+    of the reference true for our store.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P74:** the data format did not change up to v0.1.193. The released
+  record is `{ "version": "0.1.193", "writes": 2, "reads": 2 }`
+  (`server/data-format-released.json:1-5`, commit `178c9c6475`). Three new
+  optional fields took no new format: `creationKey` on a thread
+  (`server/task-record.ts:15-19`), `usageLimit` in a row of `runtime.db`
+  (`server/runtime/store.ts:58`), and a room's `defaultKind` and
+  `crossDepartment`. One new partial index took none either
+  (`server/message-db.ts:77`). Each follows rule 1 of
+  `CONTRIBUTING.md:129-134`.
+- **P75:** there is still no `user_version` in the reference.
+- **P80:** `62f65afba0` keeps the order of the keys of a new thread in
+  the JSON text: `threadId`, `title`, `createdAt`, `updatedAt`
+  (`server/task-record.ts:14-19`). The comment says that the files "have
+  always stored" that order. The behaviour does not change. For our
+  store, the order of the columns is fixed by the schema, so this needs
+  no rule.
+- **P79:** a rollback in `messages.db` now also empties the name index
+  of attachments in memory (`server/message-db.ts:187`, `:200`, `:244`,
+  `:432`, commit `52e796a492`). So the reference has two caches in memory
+  that must follow each rollback. With P79, a cache that belongs to one
+  connection and to one transaction cannot keep a value of a write that
+  rolled back.
+
+## Corrections to our documents
+
+- Lines of the reference moved in the range: `server/message-db.ts:51`
+  (P78, P1230 and the facts of v0.1.192) is `:53`, and `:36` is `:38`.
+  `server/index.ts:2810` (P76, P77) is `:2811`. `server/store.ts:2244-2248`
+  is `:2239-2246`.
+- No statement of this plan file is wrong because of the range.

@@ -519,3 +519,88 @@ proposal for this file.
   does.
 - **Lines that moved:** `server/index.ts:4617-4630` and `:4650-4654` (P1229)
   are now `:4613-4626` and `:4646-4650`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the facts in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671` (2026-12-03, the tag v0.1.193). The proposal waits for the decision of P836, as the other
+proposals of the CLI do.
+
+- **P1259 (later, with a CLI client, with P841 and P842). Each send gives
+  back the server time of the stored message, and each wait hint uses it.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** until `093bde4dd`, `send` printed a
+    wait hint with no `--since`. A wait with no `--since` sees only the
+    work that is open at that time, so a fast turn was reported as `idle`
+    and not as its real outcome. The e2e test of thread titles failed 8
+    times of 8 on the main branch (the commit message). The fix reads
+    `since` from the field `at` of the receipt. That field is optional.
+    With no `at`, the hint has no `--since`, and the old fault comes back
+    (`server/headless/commands.ts:146`, `:151`). `run` takes its own
+    `since` from a second read of the job before the send
+    (`server/headless/run.ts:180`, `:194`). So the two verbs use two rules.
+    The release problem: "Tests that fail by chance, and a red main
+    branch" (v0.1.77, v0.1.99).
+  - What:
+    1. The receipt of a send in `bot-protocol` has a field
+       `accepted_at`. The field is not optional. The core writes it in
+       the transaction that stores the message.
+    2. `send` and `run` take `since` from that field only. Both put it in
+       their JSON and in their hint.
+    3. A test: a turn that ends before the wait starts gives its real
+       outcome, not `idle`.
+  - Why: one rule for both verbs, and the type makes the missing time
+    impossible.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P842 (a CI step that runs again does not send again):** the reference
+  now does half of this proposal.
+  - With `--send-id`, `send --task new` and `run` give the id to
+    `create_task`. The server finds the thread that the first call made,
+    and the send finds the first message
+    (`server/headless/context.ts:96-105`,
+    `server/routes/tasks.ts:212-218`, `server/send-idempotency.ts:16-24`).
+    Two parallel calls give one thread and one message
+    (`server/headless-cli.e2e.test.ts:46-63`). The bullet "The id also
+    names the conversation" now follows the reference.
+  - The key of the create is the SHA-256 of the owner, the caller and the
+    send id. So the same send id from another credential (a token, then
+    loopback) makes a second conversation.
+  - An older server ignores the id. The CLI then stops before it sends and
+    names the thread to use (`scripts/mcp-server.ts:998`,
+    `server/headless/context.ts:101-102`).
+  - With no `--send-id`, the CLI still makes a random id at each call
+    (`server/headless/context.ts:142`, `server/headless/run.ts:181`). The
+    part of P842 that is better than the reference stays: in a script,
+    require the id or make it from a key of the caller.
+  - The "Problem in the reference" of P842 must say "with no `--send-id`"
+    in each sentence. The release line of the key search is not in a
+    release text yet. The tag v0.1.193 has the commit.
+  - The create in the core must make the thread and keep the key in one
+    transaction. [`threads.md`](threads.md), P1260, has the rule.
+
+## Corrections of our documents
+
+The lines of this file that a range moved, or that this update found to
+point at the wrong line. Each new place is at `eb9059671`.
+
+1. The main finding at the top and P837 cite `server/index.ts:15209` (at
+   `238f2c67e`). The signal line is now at `:15151`.
+2. The main finding cites `server/request-auth.ts:117-120`. The owner
+   default is now at `:120-123`. P839 and the section "New facts for open
+   proposals" (P99 and P101) cite `server/request-auth.ts:119`. At
+   `eb9059671` that line is a warning of the `service` trust. The line
+   `return { trust: "owner", reason: "self-hosted default" }` is at `:122`.
+3. P842 cites `server/headless/context.ts:134` and
+   `server/headless/run.ts:173`. The random id is at `:142`. The new
+   conversation of `run` is at `server/headless/run.ts:175-179`, and it
+   is no longer new when the caller gives `--send-id`.
+4. The section "New facts of the update to `b73c43d5e`" gives
+   `server/index.ts:4613-4626` and `:4646-4650` for P1229. They are now at
+   `:4614-4627` and `:4647-4651`.
+5. For `docs/plan/README.md` (the main session decides, this update did
+   not change it): the row "The same work done two times, or lost" of the
+   table "The problems of the reference, and the proposals" can name
+   P1259 with P842.

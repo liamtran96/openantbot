@@ -271,6 +271,97 @@ statement of this file:
   shared clock). The order of section 5.1 stays, at
   `SidebarThreadRow.tsx:230-245`.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits `c08ab31bb` and `62f65afba`
+(2026-12-02) of the range `b73c43d5e..eb9059671`. `eb9059671` is the tag
+of the release v0.1.193 (2026-12-03). Lines are at `eb9059671`. This file
+is still at `54a74441f` for the commits before `b73c43d5e`. The range
+`54a74441f..b73c43d5e` is not read for this file. The main session
+reports that gap. A statement that this range changes has the mark
+"(changed in v0.1.193)" in its section.
+
+1. **Automatic recovery tries each backup in turn** (`c08ab31bb`, the
+   commit line "Skip rejected startup backups before dispatch").
+   1. When a turn cannot start, the server makes a list of the backups
+      that apply. A backup applies when its engine is on, a limit or a
+      sign-in does not refuse it, and it is not the same engine and model
+      (`server/index.ts:8418-8421`).
+   2. The server tries the backups in order (`:8429-8458`). It skips a
+      backup that the model switch, the engine, the pinned folder, a
+      policy or a capability refuses. It keeps only the first refusal
+      (`:8437`).
+   3. The first backup that passes the checks starts the turn again. The
+      next try starts at the next place in the list
+      (`automaticRecoveryIndex: nextIndex + 1`, `:8450-8451`).
+   4. When that start throws, the loop stops. The message gets "Backup
+      could not start: ..." and the kept refusal is cleared (`:8455-8456`).
+      The backups after it are not tried.
+   5. When no backup starts, the message is "Automatic recovery
+      unavailable: <first refusal> Original error: ..." (`:8459`).
+   6. Before this commit, the server tried only the first backup that
+      applied. A refusal of that backup ended the recovery (`b73c43d5e`,
+      `server/index.ts:8422-8459`).
+   7. Release problem: none of section 5 of `changelog.md` names the
+      recovery of a start. The nearest theme is "Sign-in to an engine, and
+      engine CLIs that change" (v0.1.54, v0.1.153), because a sign-in
+      refusal is one cause. This is an inference. The commit fixes a
+      problem. It does not repeat or reverse an older fix.
+   8. Section that it changes: 3.5, step 5.
+2. **Continue by itself after a usage limit** (`c08ab31bb`, an opt-in
+   setting).
+   1. The setting is off unless `features.continueAfterLimit` is `true`
+      (`server/host/continue-after-limit.ts:9`). The status of the config
+      shows it (`server/index.ts:11585`).
+   2. A person's direct turn that fails on a usage limit calls
+      `turnStopped`. Two places call it: the end of a turn with no
+      assigner (`server/index.ts:6651`), and a start that a limit refused
+      (`:8462`, `:8469`). A delegated turn, a card continuation, a
+      routine turn and a stopped turn do not call it.
+   3. `turnStopped` acts only when the reset time of the engine's own
+      limit is in the future. A limit that names no scope counts as the
+      engine's (`server/host/continue-after-limit.ts:28`, `:39-41`).
+   4. It then makes the same one-time "continue when the limit resets"
+      run that the button of a stopped turn makes. The call does not wait
+      for the result. A failure only writes a warning to the log
+      (`:42-43`).
+   5. A turn that ends before the routines are ready makes no run
+      (`:16-17`, `:33-36`).
+   6. A hand-off that a limit stopped now carries `usageLimit` (the reset
+      time and the engine) to its assignment (`:48-52`;
+      `server/index.ts:5028`). A root conversation with a visible thread
+      is woken after the reset (`:57-70`; `server/index.ts:4011`).
+      [`assignment-runtime.md`](assignment-runtime.md) and
+      [`recovery-and-pausing.md`](recovery-and-pausing.md) own these
+      facts.
+   7. Release problem: "A turn or a wait that does not end" (v0.1.71,
+      v0.1.123). The setting lets a stopped turn continue with no person.
+      The work is lost when the server cannot make the run, because only a
+      log line tells it. This is an inference.
+   8. Sections that it changes: 3.5, step 6, and 3.6.
+3. **A new task can have a key** (`c08ab31bb`, `62f65afba`).
+   1. `POST /api/bots/:id/tasks` takes an optional `sendId`. The server
+      makes a key from the owner, the caller and the send id
+      (`server/send-idempotency.ts:16-24`).
+   2. A task of the bot with the same key is the answer, with 200
+      (`server/routes/tasks.ts:212-218`). Else the store makes a task with
+      the key (`:232-236`; `server/store.ts:2123-2128`).
+   3. `buildTask` now takes its first keys from `newTaskIdentity`
+      (`server/task-record.ts:15-19`, `:45-48`). `62f65afba` keeps the
+      title in the second place: "in the order bots.json and groups.json
+      have always stored them" (`:15`).
+   4. The task on the wire has `creationKey`, an "Opaque receipt for a
+      keyed conversation creation, scoped to the caller and owner"
+      (`packages/phone-protocol/src/task-provenance.ts:42-43`).
+   5. [`threads.md`](threads.md) and [`headless-server.md`](headless-server.md)
+      have the full facts.
+   6. Release problem: "The same work done or delivered two times, or
+      lost" (v0.1.74, v0.1.83). The commit fixes it for a client that
+      sends a send id.
+   7. Sections that it changes: 3.9, step 1, and 4.1.
+4. **Lengths of files.** Section 2 shows the length at `eb9059671` beside
+   the old length of each file that this range changed.
+
 ## 2. Files read completely
 
 Eight subagents read the files in groups, one subagent for each group. I
@@ -293,7 +384,7 @@ listed in section 9.
 | `server/turn-resources.ts` | 116 |
 | `server/turn-resources.test.ts` | 144 |
 | `server/message-text.ts` | 6 |
-| `server/send-idempotency.ts` | 111 |
+| `server/send-idempotency.ts` | 111 (123 at `eb9059671`) |
 | `server/host/dispatch-claims.ts` | 46 |
 | `server/bot-thread-limits.ts` | 36 |
 
@@ -365,10 +456,10 @@ listed in section 9.
 
 | File | Lines |
 |---|---|
-| `server/task-record.ts` | 47 |
+| `server/task-record.ts` | 47 (59 at `eb9059671`) |
 | `server/store-forks.ts` | 64 |
 | `server/group-task-state.ts` | 61 |
-| `server/routes/tasks.ts` | 450 (464 at `54a74441f`) |
+| `server/routes/tasks.ts` | 450 (464 at `54a74441f`, 472 at `eb9059671`) |
 | `server/tasks.test.ts` | 440 (444 at `54a74441f`) |
 | `server/independent-task-store.test.ts` | 674 (693 at `54a74441f`) |
 | `server/routes/fork-request.ts` | 6 |
@@ -378,7 +469,7 @@ listed in section 9.
 | `server/thread-presence.ts` | 61 |
 | `server/main-thread.ts` | 31 |
 | `server/registry-save.ts` | 76 |
-| `packages/phone-protocol/src/task-provenance.ts` | 33 (39 at `54a74441f`) |
+| `packages/phone-protocol/src/task-provenance.ts` | 33 (39 at `54a74441f`, 46 at `eb9059671`) |
 | `shared/wire.ts` | 1 (12 at `54a74441f`) |
 | `docs/verification/chat-turns.md` | 340 |
 | `docs/verification/chat-ui.md` | 359 |
@@ -488,6 +579,15 @@ Other ranges:
   `src/components/Composer.tsx`: 405-460. `src/lib/live-events.ts`: 120-150.
 - `DESIGN.md` (420 lines): 1-66, 171-211, 256-370.
 - `scripts/mcp-server.ts`: 755-800, 1055-1100.
+
+Read for the update to `eb9059671` (v0.1.193), at `eb9059671`:
+
+- Read completely: `server/host/continue-after-limit.ts` (72, new),
+  `server/send-idempotency.ts` (123), `server/task-record.ts` (59).
+- Read in ranges: `server/index.ts` (15,152 lines) 657, 4011, 5028, 6651,
+  8380-8475, 11585; `server/routes/tasks.ts` 189-237;
+  `server/store.ts` 946-949, 2123-2128;
+  `packages/phone-protocol/src/task-provenance.ts` 34-46.
 
 ## 3. How it works
 
@@ -690,11 +790,17 @@ A failed call emits no `turn.completed`. So the server ends the turn itself
 5. **Automatic recovery.** If a backup model applies, the server switches
    the model of the task and starts the turn again. Nothing else can run
    between the release and the new start, because the code has no `await`
-   there (`:8459-8491`).
+   there (`:8459-8491`). (Changed in v0.1.193.) The server now tries each
+   backup that applies, in order. It skips a refused backup and keeps the
+   first refusal. A start that throws ends the loop
+   (`server/index.ts:8418-8459` at `eb9059671`).
 6. Otherwise the server stores a failure row with `turnSucceeded: false`,
    sends a notification, sets `idle` and drains the queue. The comment says:
    "A dispatch failure emits no turn.completed, so drain here or the queue
-   behind this turn strands" (`:8497-8516`).
+   behind this turn strands" (`:8497-8516`). (Changed in v0.1.193.) With
+   the setting `features.continueAfterLimit`, a person's turn that a
+   usage limit refused makes a run after the reset
+   (`server/index.ts:8469` at `eb9059671`).
 
 ### 3.6 The end of a turn
 
@@ -710,6 +816,10 @@ Normal end (`server/index.ts:5018-5034` and `:6643-6838`):
 3. A turn is "stopped" when `stopReason` is `interrupted` or when the person
    stopped it (`:6648-6651`). A stopped turn gets one quiet row.
 4. The fold books the usage, writes a digest and sets `unread` (`:6714-6770`).
+   (Changed in v0.1.193.) A failed turn of a thread with no assigner calls
+   `continueAfterLimit.turnStopped`. With the setting on and a limit reset
+   ahead, it makes a run after the reset (`server/index.ts:6651` at
+   `eb9059671`; section "Changes up to `eb9059671`", item 2).
 5. If a screen capture runs, the thread stays busy until the last capture,
    10,000 ms at most (`:6771-6785`).
 6. `settleDirectTurn` sets the activity to `idle` or `parked.computer`, but
@@ -817,7 +927,10 @@ renamed playlist cannot read other files (`:16-22`).
 1. `POST /api/bots/:id/tasks` makes a task (`server/routes/tasks.ts:186-222`).
    `buildTask` gives it a new identifier, the title "New thread", empty
    engine sessions, `activity: "idle"` and `busy: false`
-   (`server/task-record.ts:29-47`).
+   (`server/task-record.ts:29-47`). (Changed in v0.1.193.) A create with
+   a `sendId` that the bot already has returns that task with 200
+   (`server/routes/tasks.ts:212-218`, `server/task-record.ts:45-58` at
+   `eb9059671`).
 2. Two tasks of one bot can run at the same time. The limit is
    `threads.maxConcurrentPerBot`, from 1 to 16
    (`server/bot-thread-limits.ts:5-30`):
@@ -872,6 +985,7 @@ The important fields for a turn:
 | Field | Type | Stored | Meaning |
 |---|---|---|---|
 | `threadId` | string | yes | The identifier of the thread |
+| `creationKey` | string? | yes | The key of a create with a send id (changed in v0.1.193, `packages/phone-protocol/src/task-provenance.ts:42-43` at `eb9059671`) |
 | `modelSelection` | object | yes | The model of this thread, if it differs from the bot |
 | `approvalMode` | string | yes | The approval level of this thread |
 | `resumeCursors` | map | yes | The engine session for each engine instance (private, `server/store.ts:80-91`) |
@@ -1236,3 +1350,15 @@ Not verified for the range `fa1a92378..54a74441f`:
   the report of the reader, not by a full diff.
 - The end-to-end test `server/turn-effort.e2e.test.ts` was read only in
   part.
+
+Not verified for the range `b73c43d5e..eb9059671`:
+
+- The range `54a74441f..b73c43d5e` is not read for this file.
+- What the person sees when a later backup starts after an earlier one was
+  refused. The code drops the kept refusal at the `return`
+  (`server/index.ts:8454` at `eb9059671`). No test of that case was read.
+- `continueAfterReset` in `server/routes/limit-resets.ts` was not read. So
+  this file does not say what the run of "continue when the limit resets"
+  does at a restart.
+- The other files of `c08ab31bb` (the coordinator, the runtime and the
+  routines) were read only for the facts of other files.

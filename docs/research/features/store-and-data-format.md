@@ -7,7 +7,10 @@ the data folder). It is for steps 6 and 8 of
 and the SQLite store with the event log of a thread.
 
 The reference project is the local clone next to this repository, at commit
-`ed8cb7278`. The section "Changes up to `b73c43d5e` (v0.1.192)" reads the
+`ed8cb7278`. The section "Changes up to `eb9059671` (v0.1.193)" reads the
+commits from `b73c43d5e` to `eb9059671` (the tag v0.1.193), with lines at
+`eb9059671`. A mark "(changed in v0.1.193)" or "(new in v0.1.193)" points
+to it. The section "Changes up to `b73c43d5e` (v0.1.192)" reads the
 commits from `54a74441f` to `b73c43d5e` (the tag v0.1.192), with lines at
 `b73c43d5e`. A mark "(changed in v0.1.192)" or "(new in v0.1.192)" points
 to it. The section "Changes up to `54a74441f` (v0.1.190)" reads the
@@ -291,6 +294,97 @@ read.
 | `server/message-db.ts:51`, `:4`, `:37`, `:38`, `:42-117`, `:43-49`, `:52-111`, `:112-113`, `:136-140`, `:147`, `:148-151` | same lines |
 | `server/index.ts:2735` (`new Store(`) | `:2731` |
 | `server/index.ts:15136` (`closeMessageDb` at stop) | `:15132` |
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits from `b73c43d5e` to `eb9059671`
+(2026-12-03, the tag v0.1.193) that touch the store and the release record.
+The commit `178c9c6475` makes the version 0.1.193. Each line number in this
+section is at `eb9059671`. Points 5 and 6 come from commits that were not
+given to this file (`19fe17442e`, `52e796a492`). They are recorded here
+because they change `server/message-db.ts`.
+
+1. **The data format did not change.** The released record is
+   `{ "version": "0.1.193", "writes": 2, "reads": 2 }`
+   (`server/data-format-released.json:1-5`). `server/data-format.ts` and
+   `CONTRIBUTING.md` have no diff in the range.
+2. **A new optional field on a thread: `creationKey`** (`c08ab31bbb`,
+   `62f65afba0`).
+   - A client can send a `sendId` with the request that makes a thread.
+     The key is the SHA-256 of the JSON `[ownerId, caller, sendId]`, in
+     base64url (`server/send-idempotency.ts:16-24`). A `sendId` has 16 to
+     80 characters (`:6`). A bad `sendId` gives status 400 (`:8-13`).
+   - `createTask` and `createGroupTask` take the key as a new last
+     argument (`server/store.ts:2123-2128`, `:946-949`). The task record in
+     `bots.json` or `groups.json` stores it.
+   - A second create with the same key answers 200 with the thread that
+     exists (`server/routes/tasks.ts:212-218`, rooms at
+     `server/routes/channels.ts:200-207`). This check comes before the check
+     of the folder (`server/routes/tasks.ts:219-225`).
+   - So this receipt is in the JSON registry. It is not in the table
+     `command_receipts` of `messages.db` (section 4.3). The lookup reads
+     the tasks in memory. The key is only on the task, so a deleted thread
+     takes its key with it (inferred from the code).
+   - The field is optional, so it follows rule 1 of `CONTRIBUTING.md`
+     (`CONTRIBUTING.md:129-134`). Not verified: whether the release before
+     keeps the field when it writes the task again.
+   - Clients get the key: it is in the wire type `TaskCreation`
+     (`packages/phone-protocol/src/task-provenance.ts:41-46`), and it is
+     not in `TaskWirePrivateKeys` (`server/store.ts:95`).
+3. **The key order of a new thread is fixed** (`62f65afba0`).
+   `newTaskIdentity(title, creationKey)` gives `threadId`, `title`,
+   `createdAt`, `updatedAt` and then the key
+   (`server/task-record.ts:15-19`). Its comment says that this is the order
+   that `bots.json` and `groups.json` "have always stored". `buildTask`
+   puts these keys first (`:45-48`). `createGroupTask` uses it as the whole
+   new record (`server/store.ts:949`). The behaviour does not change. Only
+   the order of the keys in the JSON text changes back.
+4. **One more optional field in `runtime.db`: `usageLimit`**
+   (`c08ab31bbb`). The schema of the record has
+   `usageLimit: { resetsAt?, engine? }` as optional
+   (`server/runtime/store.ts:58`). The record is the JSON of the row, so
+   the table does not change. The row schema is a plain `zod` object, so
+   the release before strips the field when it reads the row. The field
+   and its use are in [`assignment-runtime.md`](assignment-runtime.md).
+5. **A new partial index on `messages.db`** (`19fe17442e`, not given to
+   this file). `messages_routine_asks ON messages(at)` covers the report of
+   a routine that ends on a question for the person
+   (`server/message-db.ts:28`, `:77`). `threadsWithCardsSince` reads it
+   (`:558-566`). An index is a change of rule 1, so no new format.
+6. **A rollback empties the name index of attachments** (`52e796a492`, not
+   given to this file). Each `ROLLBACK` of `transaction()`,
+   `writeFollowups()` and the import of a legacy thread now first calls
+   `attachmentNameIndex.reset()` (`server/message-db.ts:187`, `:200`,
+   `:244`, `:432`). Before, only a new handle emptied it (`:159`). So a
+   name from a write that rolled back no longer stays in memory.
+7. Section 5 of `changelog.md`: point 2 fixes one case of "The same work
+   done or delivered two times, or lost". A retry of a create made a
+   second conversation.
+
+Other changes of `server/store.ts` in the range add optional fields of
+other features: `defaultKind` and `crossDepartment` on a room, and `owner`
+on a room thread (`a2a929da57`, `6a6b2e588c`). They were not read for this
+file.
+
+`server/message-db.ts` has 992 lines (984 at `b73c43d5e`).
+`server/store.ts` has 2246 lines.
+
+| Cite at `b73c43d5e` | Line at `eb9059671` |
+|---|---|
+| `server/message-db.ts:51` (the pragmas) | `:53` |
+| `server/message-db.ts:36` (the statement cache) | `:38` |
+| `server/message-db.ts:145-160` (`db()`) | `:148-163`, and `:158-159` empty the caches |
+| `server/message-db.ts:162-170` (`preparedOn`) | `:167-174` |
+| `server/message-db.ts:172-201` (`transaction()`) | `:176-206` |
+| `server/message-db.ts:232-241` (follow-ups with `FULL`) | `:238-246` |
+| `server/message-db.ts:256-272` (`withCommandReceipt`) | `:262-277` |
+| `server/message-db.ts:983` (`closeMessageDb`) | `:984` |
+| `server/index.ts:2731` (`new Store(`) | `:2732` |
+| `server/index.ts:2810` (the seed) | `:2811` |
+| `server/index.ts:11876-11878` (the backup flush) | `:11877` |
+| `server/index.ts:15132` (`closeMessageDb` at stop) | `:15135` |
+| `server/store.ts:2244-2248` (`needsSeed`, `seedIfEmpty`) | `:2239-2246` |
+| `server/store.ts:420` (the grant recovery) | `:420` |
 
 ## 2. Files read completely
 
@@ -902,7 +996,7 @@ so they can race a running server.
 | File | Shape | Written by |
 |---|---|---|
 | `data-format.json` | `{ "format": 2, "writtenBy": "0.1.178", "writtenAt": "<ISO time>" }`, with two spaces of indent and a new line (`server/data-format.ts:17-23`, `:92`) | `stampDataFormat`, atomic, **with no mode**, so the umask applies (`:84`, `:92`) |
-| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.190", "writes": 2, "reads": 2 }` at `54a74441f`. It was `0.1.178` at `ed8cb7278`. Each release since then changed only the version (changed in v0.1.190) | `scripts/record-data-format.mjs` |
+| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.193", "writes": 2, "reads": 2 }` at `eb9059671`. It was `0.1.178` at `ed8cb7278`. Each release since then changed only the version (changed in v0.1.193) | `scripts/record-data-format.mjs` |
 | `doctor-state.json` | `{ version, summary: { at, version, checked, fixed[], problems[] } }` (`server/doctor/start.ts:13-27`) | the doctor, mode 0600 |
 | `doctor-backups/<time>[-n]/manifest.json` | a list of `{ check, action, path, savedAs?, mode? }` (`server/doctor/backup.ts:18`, `:109-113`) | the doctor, folders 0700, files 0600 |
 | `thread-model-copies-cleared`, `asked-at-filled` | presence only (`server/store.ts:178-179`) | the main store, 0600 |
@@ -945,7 +1039,10 @@ memory_files(bot_id, path, text, mtime_ms INTEGER, bytes INTEGER,
 
 The whole message is in the `json` column. Most queries read fields with
 `json_extract`. There are no foreign keys. About 12 indexes exist, many of
-them partial (`server/message-db.ts:62-74`).
+them partial (`server/message-db.ts:62-74`). Since v0.1.193 one more
+partial index, `messages_routine_asks`, covers the question at the end of
+the report of a routine (`server/message-db.ts:28`, `:77` at `eb9059671`)
+(new in v0.1.193).
 
 ### 4.4 The schema of `runtime.db`
 
@@ -1258,3 +1355,8 @@ Each point has a reason of one of these kinds:
 - `docs/files.md` and `docs/plans/2026-09-14-phase-0-foundation.md` have no
   text about the marker or the repairs (search only).
 - No test of the reference was run.
+- For the update to v0.1.193: whether the release before keeps
+  `creationKey` in `bots.json` and `usageLimit` in `runtime.db` when it
+  writes the record again. For `runtime.db` the plain `zod` object
+  suggests that it drops the field (inferred, not run). Also whether a
+  retry after a delete of the thread makes a new thread (inferred).

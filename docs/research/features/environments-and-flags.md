@@ -4,8 +4,13 @@ The record of how the reference project stores and applies its feature
 switches, and how its desktop application keeps more than one data folder on
 one computer and switches between them.
 
-- Reference: the reference project, at five commits. Each path below is
+- Reference: the reference project, at six commits. Each path below is
   relative to its clone.
+  - `eb9059671` (2026-12-03, the tag v0.1.193): the section "Changes up to
+    `eb9059671` (v0.1.193)" and each statement marked "(changed in
+    v0.1.193)". The reader read the backend commits from `b73c43d5e` to
+    `eb9059671` that add a flag, change how a flag or a box switch is
+    parsed, or move a line that this file cites.
   - `b73c43d5e` (2026-12-02, the tag v0.1.192): the section "Changes up to
     `b73c43d5e` (v0.1.192)". The readers read the backend commits from
     `54a74441f` to `b73c43d5e` that change `config.json`, its reload or a
@@ -98,6 +103,8 @@ Terms, explained one time:
   (`server/config.ts:200-229`). At `238f2c67e` there are 24: `teamBoard` is
   gone (changed in v0.1.186). At `54a74441f` there are 25 again:
   `promotions` is new (`server/config.ts:184-213`, changed in v0.1.190).
+  At `eb9059671` there are 26: `continueAfterLimit` is new
+  (`server/config.ts:213`, changed in v0.1.193).
 - **Gate function:** a small function that reads one key and gives the
   effective value. It holds the default. The style "on unless false" tests
   `!== false`. The style "off unless true" tests `=== true`
@@ -171,6 +178,89 @@ What this file adds to the finished research:
 - `docs/comparison.md:251` cites `server/config.ts:219-248` for the flags.
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section covers the commits from `b73c43d5e` to `eb9059671`, the tag
+v0.1.193 (2026-12-03), that change a flag, an override or a cited line.
+Each line number in this section is at `eb9059671`. The UI of the new
+setting was not read.
+
+1. **A new flag, `continueAfterLimit`** (`c08ab31bbb`, a train commit of
+   2026-12-02). It is in the `extend` part of the schema
+   (`server/config.ts:213`).
+   - What it does, in the words of the schema: "a conversation whose
+     turn, or whose teammate's hand-off, stopped on a usage limit
+     continues by itself once that limit resets" (`server/config.ts:213`).
+   - Default: off unless `true`. The gate is
+     `continueAfterLimitEnabled`, which tests `=== true`
+     (`server/host/continue-after-limit.ts:9`).
+   - The server reads the live config at each use
+     (`server/index.ts:657`, `server/host/continue-after-limit.ts:35`). So
+     a save or a reload applies it with no restart. The reload does not
+     hold it: the held flags are still `browser`, `sharedComputers` and
+     `usbPhoneTakeover` (`server/config-reload.ts:24`).
+   - It has no environment override. A grep of `server/` at `eb9059671`
+     finds no `OMB_` name for it.
+   - `GET /api/config` sends it in `features` (`server/index.ts:11585`).
+   - The settings index has a new place, "Settings → AI → When a usage
+     limit is reached → Continue by itself when the limit resets", in
+     Advanced mode only (`shared/settings-places.ts:56`). So the person
+     changes it in the AI page, not on the Features page.
+   - The work that the flag starts belongs to the record of limits and
+     recovery. This file records only the switch.
+2. **The count of keys.** The schema now has 26 keys: 16 in the
+   `z.object` part and 10 in the `extend` part
+   (`server/config.ts:184-213`). 24 are booleans. The other two are still
+   `shareLearnedSkills` (an enum) and `skillReviewSteps` (a whole number).
+3. **Two new box switches outside `features`**
+   (`3ef5c5b61e`).
+   - `OMB_BOT_BOX` is trimmed and made lower case. Off: `0`, `off`,
+     `false`, `no`. On: `1`, `on`, `bwrap`, `true`, `yes`. `required` is a
+     third state. Any other value is the default
+     (`server/bot-box/detect.ts:52-58`).
+   - `OMB_SERVER_IMAGE` counts only when it is exactly `1`. The old marker
+     `OMB_IMAGE=server` still counts when it is exactly that
+     (`server/bot-box/detect.ts:36-41`).
+   - So two more switches use styles that exist. `OMB_SERVER_IMAGE` has
+     the style of `OMB_LOOP_GUARD` (not trimmed, only `1`,
+     `server/host/loop-guard.ts:65`). `OMB_BOT_BOX` has the style of
+     `OMB_CLOUD_COMPUTER_AUTO_REPLACE`, with two more words and a third
+     state, `required`.
+4. **An override that a box now limits.** On a self-hosted server whose
+   box is on or required, a background Claude call ignores
+   `OMB_CLAUDE_INHERIT_USER_CONFIG` and is always isolated
+   (`server/drivers/claude-background.ts:31-39`,
+   `server/drivers/claude.ts:1784`).
+   A turn still follows the switch
+   (`server/drivers/claude.ts:141-142`).
+   The reason: a boxed bot can write `~/.claude/settings.json` in the
+   HOME of the server, and a call that loads it runs its `apiKeyHelper`
+   and hooks (`server/drivers/claude-background.ts:33-36`).
+5. **The phone refusal of a save** (`564862dfad`, 2026-12-01). A paired
+   phone may now change API keys and the owner's profile photo. The text
+   of the 403 is "From a phone, only API keys and your profile photo can
+   be changed. Change other settings on your computer."
+   (`server/routes/config.ts:130-137`, `:161-162`). A feature change from
+   a phone still gets 403.
+6. **The settings words of updates.** The place "updates" has four new
+   search words: "automatic updates", "auto update", "turn off updates",
+   "stop updates" (`shared/settings-places.ts:92`).
+7. **Lines that moved.** In `server/index.ts` the cited lines move by one
+   line, as the table shows. `server/config.ts` has no move before
+   `:997`. From `:998` it has one more line, and from `:1117` it has the
+   same count again. `server/routes/config.ts` has one more line from
+   `:17`, 11 more from `:139` and 15 more from `:454`.
+
+| Cite at `b73c43d5e` | Line at `eb9059671` |
+|---|---|
+| `server/index.ts:11591` (the gate list of the answer) | `:11590` |
+| `server/index.ts:11581` | `:11580` |
+| `server/index.ts:11577-11593` (the `features` of the answer) | `:11576-11592` |
+| `server/index.ts:2812-2827` | `:2813-2828` |
+| `server/config.ts:184-213`, `:389`, `:563-615`, `:724-734`, `:870` | same lines |
+| `server/routes/config.ts:677-678` | `:692-693` |
+| `shared/settings-places.ts:108` | `:109` |
 
 ## Changes up to `b73c43d5e` (v0.1.192)
 
@@ -752,6 +842,24 @@ flag, the Features page or a cited file, and `git diff fa1a92378
 | `src/locales/en.json` | - | 4443-4444, 12362-12371, 12403 |
 | The release note of v0.1.190 | - | all |
 
+### Group `update-193`
+
+The reader read `git show` of `3ef5c5b61e`, `c08ab31bbb` (only
+`server/config.ts`), `564862dfad` and `git diff b73c43d5e eb9059671` of
+each changed file below. Line counts are at `eb9059671`.
+
+| File | Lines | Read |
+|---|---|---|
+| `server/bot-box/detect.ts` | 94 | all |
+| `server/drivers/claude-background.ts` | 52 | all |
+| `server/host/continue-after-limit.ts` | - | 1-40 |
+| `server/config.ts` | - | 184-213, and the diff |
+| `server/config-reload.ts` | - | 24 |
+| `server/routes/config.ts` | - | the diff, 126-165 |
+| `server/index.ts` | - | 657, 11576-11592, and a grep for `continueAfterLimit` |
+| `server/drivers/claude.ts` | - | 139-145, 1784 |
+| `shared/settings-places.ts` | - | the diff, 54-58, 90-93, 107-110 |
+
 ## 3. How it works
 
 ### 3.1 Where a flag lives, and its default
@@ -766,7 +874,8 @@ flag, the Features page or a cited file, and `git diff fa1a92378
    (`skillReviewSteps`, 3 to 100) (`server/config.ts:200-229`). At
    `54a74441f` it has 25 keys again, with `promotions` in the place of
    `teamBoard`, and still 23 booleans (`server/config.ts:184-213`, changed
-   in v0.1.190).
+   in v0.1.190). At `eb9059671` it has 26 keys and 24 booleans, with
+   `continueAfterLimit` (`server/config.ts:213`, changed in v0.1.193).
 3. The schema is not strict on purpose: "a stale client's unknown flag must
    be dropped, not fail the whole config" (`server/config.ts:199`). An
    unknown key is removed from the parsed value. It stays in the file
@@ -869,6 +978,9 @@ The full table of keys is in section 4.1.
    `features.claudeUserMcp` and `features.claudeUserSkills`. It cannot switch
    them off (`server/agents-bridge-switch.ts:221`,
    `server/drivers/claude.ts:139-156`, `server/imported-skills.ts:436`).
+   At `eb9059671` a self-hosted box also limits it: a background Claude
+   call ignores it while the box is on or required
+   (`server/drivers/claude-background.ts:31-39`, changed in v0.1.193).
 4. The document lists only the first two
    (`docs/feature-flags.md:97-108`). It says "exactly 1 or 0", which is not
    true for `OMB_CLOUD_COMPUTER_AUTO_REPLACE`.
@@ -883,7 +995,9 @@ The full table of keys is in section 4.1.
    `OMB_SAFETY_FLOOR` (trimmed, only `1` switches on,
    `server/safety-floor-gate.ts:16`) and `OMB_LOOP_GUARD` (not trimmed,
    only `1`, `server/host/loop-guard.ts:65`). So the reference project has
-   four parse styles for one idea.
+   four parse styles for one idea. At `eb9059671` `OMB_BOT_BOX` and
+   `OMB_SERVER_IMAGE` use two of them, and `OMB_BOT_BOX` adds a third
+   state (`server/bot-box/detect.ts:36-58`, changed in v0.1.193).
 8. Per turn, the server also turns host facts into `"1"`/`"0"` variables for
    its tool process: `OMB_SKILL_AUTHORING_ENABLED`, `OMB_SKILL_BURGER`,
    `OMB_SHARED_COMPUTERS_ENABLED`, `OMB_TEAM_BOARD` and others
@@ -899,6 +1013,9 @@ The full table of keys is in section 4.1.
 2. A paired phone may change only API keys. A feature change from a phone
    gets 403 "From a phone, only API keys can be changed. Change other
    settings on your computer." (`server/routes/config.ts:146-149`).
+   (Changed in v0.1.193: a phone may also change the owner's profile
+   photo, and the text names it, `server/routes/config.ts:161-162` at
+   `eb9059671`. A feature change still gets 403.)
 3. The server checks the patch. A wrong type gives 400 with the path of the
    key (`server/config.ts:561-567`). An unknown feature key is dropped with
    no error (`server/config.ts:199`).
@@ -1082,6 +1199,7 @@ The full table of keys is in section 4.1.
 | `sharedComputers` | `eb839b96c` "gate computer sharing behind a flag that defaults off" | Later gained the third state (section 3.6) |
 | `teamBoard` | not traced, before v0.1.182 | Removed in `c01144826`, v0.1.186: "The Team Board loses its switch". Dropped at parse (added in v0.1.187) |
 | `promotions` | `6638665dc`, v0.1.190 (changed in v0.1.190) | - |
+| `continueAfterLimit` | `c08ab31bbb`, v0.1.193 (changed in v0.1.193) | - |
 
 Tests show that the removed keys are dropped, not refused
 (`server/config.test.ts:245-259`, `:666`, `:712-716`). `DESIGN.md:60` still
@@ -1632,6 +1750,7 @@ changes the key.
 | `teamBoard` | boolean | off, Team Cloud only. Removed at `238f2c67e` (changed in v0.1.186) | `index.ts:11371`, `:11619` | - | Features page, removed at `238f2c67e` |
 | `suggestedReplies` | boolean | on | `index.ts:11619` | - | Features page |
 | `promotions` (changed in v0.1.190) | boolean | on | no server gate. `index.ts:11595` and `src/lib/feature-flags.ts:105-108` at `54a74441f` | - | Features page |
+| `continueAfterLimit` (changed in v0.1.193) | boolean | off | `host/continue-after-limit.ts:9` at `eb9059671` | - | Settings → AI, Advanced mode only (`shared/settings-places.ts:56`) |
 
 `docs/feature-flags.md` documents 18 of the 25 keys (18 of 24 at
 `238f2c67e`, changed in v0.1.186). It does not list
@@ -1646,7 +1765,7 @@ names `features.promotions`.)
 
 | File | Shape | Written by | On a failed read |
 |---|---|---|---|
-| `<data>/config.json`, key `features` | object, 25 optional keys (24 at `238f2c67e`, changed in v0.1.186; 25 with `promotions` at `54a74441f`, changed in v0.1.190) | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
+| `<data>/config.json`, key `features` | object, 25 optional keys (24 at `238f2c67e`, changed in v0.1.186; 25 with `promotions` at `54a74441f`, changed in v0.1.190. 26 with `continueAfterLimit` at `eb9059671`, changed in v0.1.193) | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
 | `<data>/config.json` (rename) | the same | `migrateLegacyFeatureFlags`: atomic, `0600`, no dated copy (`legacy-feature-flags.ts:22`) | returns with no write (`:15-18`, `:24-26`) |
 | `<data>/skill-state/<bot>/library-opt-out.json` | sorted array of skill names | `setLibrarySkillOptOut`: atomic, `0600` (`skill-library.ts:343-353`) | empty set, one warning. The next write replaces the file (`:323-353`) |
 
@@ -2268,3 +2387,9 @@ The numbers P545 to P558 are the proposals of this file.
 - After v0.1.190: the full diff of `src/components/AppNotices.tsx`. Only
   the lines with `promotions` and `:260-266` were read.
 - After v0.1.190: the locale packs other than English for the new rows.
+- At `eb9059671`: the UI of the setting "Continue by itself when the limit
+  resets", and which route saves it. Only the schema, the gate, the
+  answer and the settings index were read.
+- At `eb9059671`: the cites of `server/routes/config.ts` in section 3.4
+  other than `:146-149`. The file moved, and only the lines in the table
+  of the section "Changes up to `eb9059671`" were mapped.

@@ -24,6 +24,13 @@ tag v0.1.190 (2026-12-01). The citations in that section, and each
 citation with "at `54a74441f`", are at `54a74441f`. A statement that this
 update corrected has the note "(changed in v0.1.190)".
 
+**Update of 2026-12-03.** This file is correct for the changes in the
+section "Changes up to `eb9059671` (v0.1.193)" at commit `eb9059671`, the
+tag v0.1.193 (2026-12-03). The citations in that section, and each
+citation with "at `eb9059671`", are at `eb9059671`. A statement that this
+update corrected has the note "(changed in v0.1.193)". The commits from
+`54a74441f` to `b73c43d5e` were not read for this file.
+
 Rows of [`../reference-features.md`](../reference-features.md), group 3:
 `runtime-contract.md`; "Limits of the runtime: depth 4, 24 requests for each
 root, a 24-hour queue"; "Recovery after a restart: a cut turn of a teammate
@@ -436,6 +443,104 @@ Checked, with no net change:
 - `1660e8d5c` (the record of passed files) changes only the sizes of
   section 2.2 here. Its fact is in
   [`bot-coordination.md`](bot-coordination.md) 3.21.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193, 2026-12-03). The lines in this section are
+at `eb9059671`. The commit `178c9c6475` makes the version 0.1.193.
+
+The commits from `54a74441f` to `b73c43d5e` were not given to this file.
+`git diff --stat 54a74441f b73c43d5e` is empty for `server/runtime`,
+`server/runtime-coordinator.ts` and `server/coordinator.ts`. So the lines
+of these files at `54a74441f` are also correct at `b73c43d5e`. The host
+code of `server/index.ts` in that window was not read for this file.
+
+1. **A failed node keeps the usage limit that stopped it** (`c08ab31bbb`).
+   - The new type is `UsageLimitStop { resetsAt?, engine? }`
+     (`server/runtime/types.ts:94`). `resetsAt` is a time in
+     milliseconds. `engine` is the engine instance of the refused turn.
+   - The record gets the optional field `usageLimit`
+     (`server/runtime/types.ts:121`). A failed `RunResult` can carry
+     `failure.usageLimit` (`:285`). The host result can carry it too
+     (`server/coordinator.ts:109`).
+   - When a turn ends, the runtime copies the field from a failed result.
+     For each other result it deletes the field
+     (`server/runtime/runtime.ts:637-638`). The `settle` write in the next
+     lines stores it with the status.
+   - The `zod` schema of the row has the field as optional
+     (`server/runtime/store.ts:58`). The row schema is a plain object, so
+     the release before strips the field when it reads the row. Section 4
+     of [`store-and-data-format.md`](store-and-data-format.md) has the
+     data format.
+   - Nothing in `admit` or `enqueue` reads the field. A grep of
+     `server/runtime` finds it only in these lines and in the envelope. So
+     the runtime does not refuse a second hand-off to the same teammate
+     before the reset. The engine refuses it.
+2. **The resume of a Chief names the teammates that a limit stopped**
+   (`c08ab31bbb`).
+   - On a resume, `run()` makes a `ResumeLimit` for each settled child
+     that failed with a `usageLimit`
+     (`server/runtime-coordinator.ts:713-719`). It has the name of the
+     teammate, the reset time in words, and `wakes`.
+   - The reset time comes from `resetClock`
+     (`server/limit-failover.ts:36-43`). It writes the wall clock of the
+     host, in the time zone of the host.
+   - `composeResume` gets a sixth argument, `limits`
+     (`server/runtime/envelope.ts:262-277`). `limitLine` writes one
+     sentence for them (`:254-260`). The question branch of the resume also
+     adds it (`:272`).
+   - The sentence says this. The work stopped on the AI usage limit of a
+     teammate, not on the work. A send to that teammate before the reset
+     "is refused the same way". The Chief can hand the rest to a teammate
+     on another AI. Or it tells the person that the work waits. With
+     `wakes`, the sentence says that the conversation "picks it up again
+     by itself" after the reset.
+   - The text is built from stored data: the names, the stored reset time
+     and the answer of the host. It holds no model output.
+3. **A new optional port of the host: `usageLimited`** (`c08ab31bbb`).
+   - `CoordinatorHost.usageLimited?(node, child, limit)` returns
+     `Promise<boolean>` (`server/coordinator.ts:166`). True means that the
+     conversation of `node` wakes by itself after the reset.
+   - `run()` awaits it for each limited child before `host.run`
+     (`server/runtime-coordinator.ts:715-719`, `:732`). The await has no
+     time limit and no abort signal. A comment says that only work that a
+     limit stopped waits here (`:714`).
+   - The host gives true only when the flag `features.continueAfterLimit`
+     is true (`server/host/continue-after-limit.ts:9`,
+     `server/config.ts:213`). The node must be a root, the limit must have
+     an engine and a reset in the future, and the person must see the
+     thread (`server/host/continue-after-limit.ts:57-60`). Then it makes
+     a "Pick up" routine (`:63`, `server/routes/limit-resets.ts:63-85`). On
+     an error it logs and gives false
+     (`server/host/continue-after-limit.ts:62-69`).
+   - So only a Chief at the root of a tree wakes by itself. The routine
+     and its other paths are in
+     [`recovery-and-pausing.md`](recovery-and-pausing.md) and
+     [`automations.md`](automations.md).
+4. **The 401 of the long poll of a job is a keyed error** (`04f2f824b5`).
+   When the session of a held poll ends, the answer is still status 401.
+   Its body is now the user error `serverError.auth.sessionRevoked`
+   (`server/routes/jobs.ts:154-157`).
+5. Section 5 of `changelog.md`:
+   - "A bot at a usage limit" (section 6) gets a new path that the person
+     enables.
+   - "The same work done or delivered two times, or lost": the Chief is
+     told not to send the work to the same teammate again before the
+     reset. Only the text stops it. The runtime does not.
+   - "A turn or a wait that does not end": the await of point 3 has no
+     time limit. The host function does not wait on the person
+     (`server/routine-requests.ts:957-960`). It awaits a readiness check
+     only for a routine that runs in the cloud (`:1178-1197`).
+
+Lines that moved: `Assignment` is at `server/runtime/types.ts:96-184`.
+`composeResume` is at `server/runtime/envelope.ts:262-277`.
+`server/runtime-coordinator.ts` has 822 lines and
+`server/runtime/envelope.ts` has 307.
+
+Checked, with no fact of this file changed: `81bd2fee98` (the audience of
+a skill in `server/host/skills-library.ts`) and `52e796a492` (the owner of
+the memory admission in `server/engine-memory.ts`).
 
 ## 2. Files read completely
 
@@ -1102,14 +1207,15 @@ rules of the store.
 
 ### 4.2 The record
 
-`Assignment` (`server/runtime/types.ts:81-167`), with its groups of fields:
+`Assignment` (`server/runtime/types.ts:81-167`, and `:96-184` at
+`eb9059671`), with its groups of fields:
 
 | Group | Fields |
 |---|---|
 | Tree | `id`, `rootId`, `parentId?`, `depth` (root 0) |
 | Who | `origin {kind: person, routine, outside; source; ref?; quote? (≤ 400, never model text); onBehalfOf?}`, written once at the root and copied down. `requester {kind: person, bot_turn, routine_run, external_runtime; botId?; threadId?; runId?; chief?}`. `assignee {botId; destination {kind: work_thread, standing_thread, room_thread; threadId; groupId?}}` |
 | Work | `mode` (`work`, `consult`, `notify`), `reply` (`resume`, `poll`, `none`), `brief` (≤ 12,000), `doneWhen?`, `goalRunId?`, `rework`, `batchKey?`, `fanOut?`, `approved?` |
-| State | `status`, `outcome?`, `outcomeDetail?`, `fault?` (a host failure kind) |
+| State | `status`, `outcome?`, `outcomeDetail?`, `fault?` (a host failure kind), `usageLimit? {resetsAt?, engine?}` (new in v0.1.193, `server/runtime/types.ts:121` at `eb9059671`) |
 | Level | `level` (`ask`, `edits`, `auto`, `full`, `custom`), `levelSource` (`own`, `chief`, `engine_cap`) |
 | Counts | `executions` (turns started), `restarts`, `restart?` (`rerun`, `cut`, `teammates`) |
 | Times | `createdAt`, `startedAt?`, `lastActivityAt`, `finishedAt?`, `reportedAt?`, `remindedAt?` |
@@ -1228,7 +1334,9 @@ conversation (`server/routes/jobs.ts:95-159`, `server/job-view.ts:83-180`).
 3. With a `wait` and the same `version`, the read waits. It looks again 150
    ms after each store change and each 2 s, and it answers at the time
    limit. After the wait it checks the session again (401) and the
-   visibility again (404), then reads one more time.
+   visibility again (404), then reads one more time. Since v0.1.193 the
+   401 has the keyed user error `serverError.auth.sessionRevoked`
+   (`server/routes/jobs.ts:154-157` at `eb9059671`) (changed in v0.1.193).
 4. The view has a `state` and a `reason`, in this order:
    - `needs-input`: "<bot> needs you: <question>", or "A teammate needs an
      answer in a conversation you cannot open".
@@ -1614,3 +1722,8 @@ thread (`server/runtime/runtime.ts:389-403`). The full record is
   `chat.notice.*`), except the ones quoted here.
 - No test of the reference was run. Each expected value comes from the
   source.
+- For the update to v0.1.193: whether `continueAfterReset` can return
+  `ok` with no routine in practice, which makes the resume say "picks it
+  up again by itself" with no routine
+  (`server/routes/limit-resets.ts:76-80` at `eb9059671`). The commits from
+  `54a74441f` to `b73c43d5e` were not read for this file.

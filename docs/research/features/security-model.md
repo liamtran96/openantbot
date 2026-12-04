@@ -8,8 +8,12 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at five commits:
+Read at six commits:
 
+- Updated on 2026-12-03 to commit `eb9059671` (2026-12-03, the tag
+  v0.1.193): the section "Changes up to `eb9059671` (v0.1.193)" lists the
+  changes, with lines at `eb9059671`. One reader read the backend diff of
+  `3ef5c5b61e`, and the cited files of the other commits of the range.
 - Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
   v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)" lists the
   changes, with lines at `b73c43d5e`. Three readers read the backend
@@ -669,6 +673,89 @@ section is at `b73c43d5e`.
 | `server/index.ts:1440-1451` (section 3.3) | same lines |
 | `server/index.ts:1574-1606` (section 3.5, at `ed8cb7278`) | `:1575-1603`, the comment at `:1574` |
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits from `b73c43d5e` (the tag v0.1.192)
+to `eb9059671` (2026-12-03, the tag v0.1.193) that change a trust rule or
+a file that this file cites. Each line number in this section is at
+`eb9059671`. The main commit is `3ef5c5b61e` (#7762). The clone has no
+release note of v0.1.193, so no release text is quoted here.
+[`bot-box.md`](bot-box.md) has the full flow of the box.
+
+1. **The bots' sandbox of a self-hosted server can fail closed.** The
+   server image tries the box by default (`server/bot-box/detect.ts:86`).
+   With `OMB_BOT_BOX=required`, a box that cannot start, or a failed check
+   that must pass, refuses each bot spawn with `BoxRequiredError`, code
+   `EBOXREQUIRED` (`server/bot-box/box.ts:233-243`, `:429-433`,
+   `:506-516`). Then the bot's command does not run at all. The server
+   image with no `required` also refuses each spawn when it finds the box
+   but cannot start it (`box.ts:369-372`, `:450`). A Cloud home, and the
+   server image with no `required`, still run turns after a failed check
+   (`box.ts:509`). The desktop app has no box, as before.
+2. **A service route tells the state of the box.**
+   `GET /api/health/engines` is a service route (section 3.4). While the
+   box refuses, it answers `{ engines: 0, sandbox: "refusing" }`
+   (`server/routes/instances.ts:157`). The comment says that the updater
+   then rolls the update back (`:153-155`). So a loopback caller with no
+   session, a bot shell too, can learn that the box refuses. The answer
+   has no reason and no name. The comment names only `required`, but the
+   code also answers 0 for a server image whose box could not start
+   (`box.ts:450`).
+3. **The admin of a self-hosted server sees the state.** The settings
+   status gets `botSandbox`: the state, the reason, `required`, the
+   counts of the self-check, the checks that failed, and a Podman mark
+   (`server/index.ts:11536`, `shared/bot-sandbox.ts:18-28`). The field is
+   there only in the server image or with `required` (`box.ts:452-462`).
+   Who may read the settings status is not verified in this range.
+4. **The server's own engine reads leave out a config that a bot planted
+   in HOME.** On a self-hosted box (`box.ts:446`):
+   - the Codex reads of the account and of the model list name OpenAI's
+     provider, so a provider with an `auth.command` in
+     `~/.codex/config.toml` does not run as the server
+     (`server/drivers/codex-identity.ts:18-30`);
+   - a background Claude call is always isolated, whatever
+     `OMB_CLAUDE_INHERIT_USER_CONFIG` says
+     (`server/drivers/claude-background.ts:31-39`,
+     `server/drivers/claude.ts:1784`). A Claude turn still follows the
+     switch (`claude.ts:141-142`).
+   On a Cloud home these reads did not change (test
+   `server/bot-box/box.test.ts:357-368`). Whether a bot can plant such a
+   config on a Cloud home is not verified (`bot-box.md`, section 9).
+5. **The written limits of the box.** The feature page now says that the
+   box keeps bots away from the settings, the keys and the database, but
+   not from each other inside the server's HOME. A bot can read the engine
+   transcripts of other bots and plant settings, hooks or dotfiles that
+   their engines load. The bots' browser runs outside the box off a Team
+   Cloud. Bots can make user namespaces in the box
+   (`docs/bot-box.md:211-221`). The check `nested-userns-blocked` reports
+   the last point and only warns (`shared/bot-sandbox.ts:30-35`).
+6. **The update button.** `mayUpdateServer` still needs an admin session
+   (`server/routes/update-check.ts:24-26`). Its comment now says that the
+   request file is under `/run`, which a bot's box does not have, and
+   that a bot can leave it where the box is off (`:20-23`). The box has
+   its own `tmpfs` on `/run` (research `bot-box.md` section 3.3).
+7. **Section 5 of `changelog.md`.** "A secret or an access right in the
+   wrong place" is partly fixed for a self-hosted server: no bot runs with
+   no box where the installer asked for one. "The person's own engine
+   config reaches the bots" is fixed in the reverse direction for two
+   reads, on a self-hosted box only. No commit of the range reverses a
+   change of section 6.
+8. **Lines that moved.** `server/index.ts` changes in many places in this
+   range, through commits of other worktrees. `server/request-auth.ts` has
+   28 lines added and 16 removed, through commits of other worktrees, and
+   this update did not read it. `server/routes/internal-mcp.ts` has one
+   more import line (`81bd2fee98`).
+
+| Cite at `b73c43d5e` | Line at `eb9059671` |
+|---|---|
+| `server/index.ts:1440-1446`, `:1440-1451` (section 3.3) | `:1441-1447`, `:1441-1452` |
+| `server/index.ts:1575-1603`, comment `:1574` (section 3.5) | `:1576-1604`, comment `:1575` |
+| `server/index.ts:1484`, `:1588` (the replay capability) | `:1485`, `:1589` |
+| `server/index.ts:12387-12388` (the Boat sign-in callback) | `:12386-12387` |
+| `server/index.ts:12266` | `:12265` |
+| `server/index.ts:15019` (the dispatcher) | `:15018` |
+| `server/routes/internal-mcp.ts:166-167` (the refusal of a `vault:` value) | `:167-168` |
+
 ## 2. Files read completely
 
 The subagent of each group read each of these files from the first line to
@@ -788,6 +875,17 @@ about this feature.
   85-115, `src/components/devices/DeviceList.tsx` 10-45, `DESIGN.md` 37-66,
   256-276, 308-371, `src/locales/en.json` (only the keys that the UI
   uses).
+
+**Read for the update to `eb9059671`.** All lines at `eb9059671`. The
+whole backend diff of `3ef5c5b61e`. Completely: `shared/bot-sandbox.ts`
+(45), `server/bot-box/detect.ts` (94),
+`server/drivers/claude-background.ts` (52),
+`server/routes/update-check.ts` (63). Ranges: `server/bot-box/box.ts`
+215-245, 295-548. `server/routes/instances.ts` 150-162.
+`server/drivers/codex-identity.ts` 1-50. `server/index.ts` 11536, and the
+hunk headers of `git diff -U0 b73c43d5e eb9059671`.
+`server/routes/internal-mcp.ts` the diff of `81bd2fee98`, and 165-169.
+`docs/bot-box.md` 53-87, 211-226.
 
 ## 3. How it works
 
@@ -932,7 +1030,7 @@ connector (section "Changes up to `238f2c67e`"; changed in v0.1.187).
 
 | Method | Path | Note in the code |
 |---|---|---|
-| GET | `/api/health`, `/api/health/engines` | engines: a count for `deploy/update.sh` |
+| GET | `/api/health`, `/api/health/engines` | engines: a count for `deploy/update.sh`. At `eb9059671` it is 0, with `sandbox: "refusing"`, while the box refuses: with `required`, or in the server image after `start-failed` (`server/routes/instances.ts:157`, `server/bot-box/box.ts:450`, changed in v0.1.193) |
 | GET | `/api/auth/session`, `/api/edition`, `/api/brand` | |
 | GET | `/api/seats` | a number for the connector on the same server |
 | GET | `/api/bots`, `/api/threads/:id/messages`, `/api/attachments/:name` | |
@@ -1184,7 +1282,10 @@ person's own engine config reaches the bots".
   personal `CLAUDE.md` "no longer reaches bots that run isolated". This
   research did not check which bots run isolated.
 - `OMB_CLAUDE_INHERIT_USER_CONFIG=1` loads the whole Claude Code setup of the
-  person, with a warning (`server/drivers/claude.ts:139-150`).
+  person, with a warning (`server/drivers/claude.ts:139-150`). At
+  `eb9059671` a background Claude call on a self-hosted box ignores it and
+  is always isolated (`server/drivers/claude-background.ts:31-39`,
+  `claude.ts:1784`). A turn still follows it (changed in v0.1.193).
 - A Codex turn on the person's own sign-in links in their login,
   `config.toml`, skills, plugins and MCP sign-ins
   (`server/drivers/codex-shared-home.ts:1-5`).
@@ -1320,7 +1421,10 @@ Earlier files read commits `3aec210` and `d6660e2d7`. The diff to `ed8cb7278`
 on the files that they cite:
 
 1. `server/routes/config.ts`: a request from a paired phone can change only
-   API keys (`:142-145`). A phone's key goes into `config.json` as plain
+   API keys (`:142-145`). (Changed in v0.1.193: also the owner's profile
+   photo, and nothing else, `server/routes/config.ts:130-137`, `:161-162`
+   at `eb9059671`, commit `564862dfad`.) A phone's key goes into
+   `config.json` as plain
    text, not into `credentials.bin`, because only the desktop's own save puts
    it in the encrypted store (`:574-575`). This changes step 4 of section 3.8
    in `write-only-secrets.md`.
@@ -1694,3 +1798,11 @@ the code at `ed8cb7278`:
   `AddDeviceDialog.tsx` and `PermissionsSection.test.ts` were not read.
 - The ranges of `docs/self-hosting.md` that are not in section 2.
 - No test of the reference was run.
+- At `eb9059671`: who may read the settings status that carries
+  `botSandbox` (`server/index.ts:11536`). The config route was not read in
+  this range.
+- At `eb9059671`: `server/request-auth.ts`. Commits of other worktrees
+  change it (28 lines added, 16 removed), so its cites in this file are
+  not checked at `eb9059671`.
+- At `eb9059671`: how a turn shows a refused spawn (`EBOXREQUIRED`) to the
+  person.

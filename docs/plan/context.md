@@ -2,7 +2,9 @@
 
 The proposals from the research file
 [`../research/features/context.md`](../research/features/context.md)
-(batch 7, reference commit `96ff84455`). The steps, the pull requests and the
+(batch 7, reference commit `96ff84455`, updated with the changes up to
+`238f2c67e`, `54a74441f` and, on 2026-12-03, `eb9059671`, the tag
+v0.1.193). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -281,3 +283,70 @@ P778). They need no proposal here.
   - Source: `server/drivers/chat-size-limit.ts:30-34`;
     `server/drivers/openai-chat.ts:178`, `:633`, `:675-679`;
     `server/store.ts:1832`; `server/context-budget.ts:9`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the backend commits from `b73c43d5e` to `eb9059671` (the
+tag v0.1.193, 2026-12-03). The changes are in the section "Changes up to
+`eb9059671` (v0.1.193)" of the research file. Each line number below is at
+`eb9059671`. 
+
+- **P1262.** The proposal for a start recovery that tries each
+  backup and names each skip with a typed reason is P1262 in
+  [`chat-turns.md`](chat-turns.md). The test of this file goes with it:
+  with the fake driver and three backups, the first fails the checks and
+  the second throws at its start. The third takes the turn, and the
+  notice names the first two with their reasons.
+
+- **P1269 (decision, extends P250). The backup rule reads the account kind
+  of an engine, not a set of driver names.** A driver states how it signs
+  in: `account_only`, `account_or_key` or `key_only`. An engine instance
+  states whether it bills each use. The rule "never another sign-in of
+  the same plan, unless one side bills each use" reads these values.
+  - **Problem in the reference:** the rule reads two sets of driver kinds,
+    `ACCOUNT_ONLY_DRIVERS` (`server/limit-failover.ts:16`, `:27`) and
+    `SUBSCRIPTION_DRIVERS` (`shared/limit-backup.ts:2`). Antigravity was
+    added to both by hand in v0.1.193 (`49d6fdcafa`). Our rule in
+    `AGENTS.md` gates engine behaviour by capability flags, never by a
+    driver name. This is a judgment call for the reference. The reason of
+    the rule is in the comment: rotation of accounts "breaks its terms and
+    can get the accounts closed" (`server/limit-failover.ts:19-21`).
+  - Test: a fake driver that states `account_only` never takes a limited
+    thread from another sign-in of the same plan, even with a key in its
+    environment.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P248 (the reason for a new session):** the end line of the unseen
+  block now has two texts, chosen by a boolean
+  (`server/delta-context.ts:126-133`). The host passes
+  `opts?.coordination?.resumed` (`server/index.ts:7734`). Before
+  v0.1.193 a resumed turn of a Chief read "Now reply to the user's latest
+  message" when no new message of the person was there. This is one more
+  text that the reason enum of P248 can choose. Path A still switches the
+  thread with `rewound: true` (`server/index.ts:8441`).
+- **P250 (capabilities):** one more rule keyed by driver kinds, the
+  backup rule (`server/limit-failover.ts:16`). P1269 answers it.
+- **P1173 (the person's backups come first):** the order of the person is
+  now also the order of the tries at a refused start
+  (`server/index.ts:8418-8459`). Before, only the first match was tried.
+  `limitBackupAllowed` also accepts a pay-per-use key on the limited
+  engine (`server/limit-failover.ts:23-28`,
+  `server/host/limit-takeover.ts:187`).
+- **Delta context (P247):** the reference strips citation markers from a
+  context message before the unseen block (`server/delta-context.ts:28-32`).
+  The step of P247 can do the same when it builds the block. The format
+  of a citation marker was not read.
+- **A wait at the same engine after a limit:** with
+  `features.continueAfterLimit` on, a person's turn that a limit refused
+  waits for the reset on the same engine, through a routine
+  (`server/host/continue-after-limit.ts:39-44`, `server/index.ts:8469`).
+  This is not a hand-over. It belongs to the plan of recovery and pausing.
+
+## Corrections to our documents
+
+- P248: its source `server/index.ts:8459-8461` (at `96ff84455`) is
+  `:8441` at `eb9059671`. The claim stays true.
+- P246 and P247: `server/delta-context.ts:37-48`, `:50-52` and `:89-121`
+  are `:40-51`, `:54` and `:95-124` at `eb9059671`.
+- No statement of this plan file is wrong because of the range.

@@ -4,7 +4,7 @@ The reference project is the local clone next to this repository. All paths
 in this file are relative to its root, unless a path starts with `crates/` or
 `docs/`, which are ours. Nobody opened its `enterprise/` directory.
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
   - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that has the mark "(changed
     in v0.1.187)". This commit is the version commit of v0.1.187, which has
@@ -18,6 +18,11 @@ in this file are relative to its root, unless a path starts with `crates/` or
     mark "(changed in v0.1.190)". A line number with "at `54a74441f`" is at
     that commit. The commits from `238f2c67e` to `fa1a92378` are not read
     yet for this file.
+  - `eb9059671` (2026-12-03, the tag v0.1.193): the changes of the section
+    "Changes up to `eb9059671` (v0.1.193)" and each statement that has the
+    mark "(changed in v0.1.193)". A line number with "at `eb9059671`" is at
+    that commit. The commits from `54a74441f` to `b73c43d5e` are not read
+    for this file.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -148,7 +153,7 @@ v0.1.186". The core files of this feature did not change:
 | ACP: an image refusal by a text-only model marks the session and the resume cursor broken. The next turn does not load them and rebuilds from the recovery text | `e60bfef8a`, `98a3f8882` | in v0.1.186 | `server/drivers/acp/core.ts:1127`, `:1165-1174`, `:1353`; `server/mcp-text-only.ts:41-60` | 3.9 |
 | Sign-in resume: a person's own message that a sign-out stopped before the model saw it is sent again when the engine is signed in again, within 24 hours. The signed-out notice changes to "signed in again" | `a8e42cacf` | in v0.1.186 | `server/host/sign-in-resume.ts:18-23`, `:113`, `:119-134`, `:279-283`; `server/quota-switch.ts:94-96`, `:238-241`; `src/lib/transcript-derivations.ts:27` | 3.10, 3.12 |
 | A backup in the bot's list keeps its own reasoning level. At a take-over, a level that the backup no longer offers falls back to the default of the provider | `a04eb5224`, `fc83da25b` | in v0.1.186 | `server/host/limit-takeover.ts:207-208`, `:220-223`; `server/automatic-recovery.ts:23` | 3.10 |
-| OpenCode: a usage limit holds only the provider that hit it. A full meter of the Go subscription is a "model" hold, so other models of the same instance can take the thread | `645566fe8` | after v0.1.186 | `server/host/limit-takeover.ts:278-288`; `server/limit-resets.ts:166` | 3.10 |
+| OpenCode: a usage limit holds only the provider that hit it. A full meter of the Go subscription is a "model" hold, so other models of the same instance can take the thread | `645566fe8` | after v0.1.186 | `server/host/limit-takeover.ts:278-288`; `server/limit-resets.ts:166` (`holdScope` is at `:164` at `eb9059671`) | 3.10 |
 | Room context: the transcript line of a bot's own message has no reaction note now. The bot reads each reaction to its own lines one time, in its next turn in the room. The notes are in memory, at most 20 for each member | `c95c60ec0` | in v0.1.186 | `server/host/room-transcript.ts:59`, `:65-66`; `server/reactions.ts:77-81`, `:94` | 3.7, 3.12 |
 | Start fresh and Compact context are off while the app moves to another thread (`switchingTo`, client state only) | `5943a84af` | after v0.1.186 | `src/components/ComposerContextMenu.tsx:150`; `src/components/ChatMoreMenu.tsx:135`; `src/App.tsx:269` | 5 |
 | Start fresh from the keyboard: Cmd+Shift+K on a Mac, Ctrl+Shift+K on Windows. The menu rows show the keys | `7101f691a` | after v0.1.186 | `src/lib/start-fresh.ts:4-25`; `src/App.tsx:265-283`; `src/components/ChatMoreMenu.tsx:137` | 5 |
@@ -379,6 +384,92 @@ a new MCP bearer), `3ffcd56eb` (a check-back wake can hand out work),
 `e09ce784a` (the unpin of a room thread), `9801af3dc` (pinned pages in the
 docs site), `b14f59343` (a server marked local gets the tool bridge) and
 `0cf1372a5` (lines of `server/config.ts` move).
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the backend commits from `b73c43d5e` (the tag
+v0.1.192) to `eb9059671` (the tag v0.1.193, 2026-12-03) that change a file
+of this feature. Each line number in this section is at `eb9059671`.
+
+The commits from `54a74441f` to `b73c43d5e` were not given to this file.
+`git diff --stat 54a74441f b73c43d5e` is empty for
+`server/delta-context.ts`, `server/limit-failover.ts` and
+`server/limit-resets.ts`. The host code of `server/index.ts` in that window
+was not read for this file.
+
+1. **Delta context strips citation markers** (`fae1b3d895`). `contextText`
+   removes citation markers from the text of a context message before it
+   enters the unseen block (`server/delta-context.ts:28-32`, import at
+   `:3`). The same commit makes `recallQuery` strip them
+   (`server/recall.ts:59`).
+2. **The end line of the unseen block has a second text** (`52e796a492`).
+   `withUnseenMessages(block, text, continuation)` ends the block with
+   "[End of those messages. Current continuation follows.]" when
+   `continuation` is true. Else it uses `UNSEEN_END`, "[End of those
+   messages. Now reply to the user's latest message:]"
+   (`server/delta-context.ts:126-133`). The host passes
+   `opts?.coordination?.resumed` (`server/index.ts:7734`). So a resumed
+   turn of a Chief no longer reads "reply to the user's latest message".
+3. **Path A tries each backup in order** (`c08ab31bbb`). Before, the code
+   tried only the first backup that matched. Now it does these steps
+   (`server/index.ts:8418-8459`):
+   1. It filters the backups. For a usage limit it keeps only a backup that
+      `limitBackupAllowed` accepts (`:8418-8421`).
+   2. For each candidate, it runs the checks: the switch check, an enabled
+      target, a pinned folder, the policy and the capabilities
+      (`:8430-8436`).
+   3. A refusal of the checks keeps the first refusal text and goes to the
+      next candidate (`:8437`).
+   4. The first candidate that passes switches the thread with
+      `rewound: true` and calls `startTurn` again (`:8438-8454`). The new
+      start carries `automaticRecoveryIndex: nextIndex + 1`, so a refusal
+      of that start continues from the next backup (`:8418`, `:8450-8451`).
+   5. A start that throws ends the loop (`:8455-8456`).
+   6. Only when no candidate passed, the message starts with "Automatic
+      recovery unavailable:" and the first refusal (`:8459`).
+4. **The rule for another sign-in of the same plan has two changes**
+   (`49d6fdcafa`, `fd1cc25148`, merge `bd270d246b`).
+   - `limitBackupAllowed(from, to, toConfig, fromConfig)` now also accepts
+     a pay-per-use key on the side of the limited engine
+     (`server/limit-failover.ts:23-28`). The take-over passes the config of
+     the current engine (`server/host/limit-takeover.ts:187`).
+   - An Antigravity backup is never accepted for another sign-in of the
+     same plan, because it signs in only with an account
+     (`ACCOUNT_ONLY_DRIVERS`, `server/limit-failover.ts:16`, `:27`).
+     `SUBSCRIPTION_DRIVERS` also gets `antigravityAgent`
+     (`shared/limit-backup.ts:2`).
+   - This rule is keyed by the driver kind, not by a capability flag
+     (section 8, point 3).
+   - `fd1cc25148` also changes `server/host/peer-limit-resend.ts`. It was
+     not read for this file.
+5. **Antigravity has no limit meter now** (`3d08bc5a9c`). The reference
+   stopped the read of Google account limits through internal endpoints.
+   `REPORTED_DRIVERS` no longer has Antigravity
+   (`server/limit-resets.ts:22`). The commit text says that the quota
+   errors of the runtime "still hold the engine with their reset time".
+   `holdScope` moved to `server/limit-resets.ts:164`.
+6. **A person's turn can continue by itself after a limit**
+   (`c08ab31bbb`). With `features.continueAfterLimit` on
+   (`server/host/continue-after-limit.ts:9`), a person's direct turn that
+   a usage limit refused makes a "Pick up" routine for the reset time
+   (`server/index.ts:8469`, `:6651`). This is not the engine switch: it
+   waits on the same engine. Its routine and its rules are in
+   [`recovery-and-pausing.md`](recovery-and-pausing.md) and
+   [`automations.md`](automations.md). Not verified: whether the call at
+   `server/index.ts:6651` also makes a routine when Path B carries the
+   turn on a backup.
+7. Section 5 of `changelog.md`: point 3 improves "A bot at a usage limit"
+   (section 6). One unusable backup no longer stops the recovery. Point 2
+   fixes a wrong instruction in a resumed turn.
+
+Line moves in `server/delta-context.ts` (352 lines): `HandedState` is at
+`:40-51`, the limits of the unseen block at `:54`, `renderUnseen` at
+`:95-124`, `recordHanded` at `:135` and the pending delta hand-off at
+`:217`.
+
+These commits touch a file of this feature, but change no fact of it:
+`81bd2fee98` (the audience of a skill), `52e796a492` in
+`server/engine-memory.ts` (the owner of the memory admission of a thread).
 
 ## 2. Files read completely
 
@@ -1177,7 +1268,9 @@ unadvertised tax": "every switch rebuilds context from scratch"
 1. Only `TurnNotStartedError` allows it. Only the driver can prove that the
    prompt was not accepted (`server/index.ts:8381-8383`).
 2. The server weighs the backups (`limitTakeover.weighBackups` or
-   `startupBackups`, `server/index.ts:8433-8445`).
+   `startupBackups`, `server/index.ts:8433-8445`). Since v0.1.193 it tries
+   each backup in order until one passes its checks
+   (`server/index.ts:8418-8459` at `eb9059671`) (changed in v0.1.193).
 3. It switches the thread with `rewound: true`, writes "recovery" rows and
    calls `startTurn` again with the same user message
    (`server/index.ts:8456-8470`).
@@ -1193,7 +1286,9 @@ are at `238f2c67e`: commit `a8e42cacf` moved them by 7.
    `server/quota-switch.ts:94-96`, used at `:245`).
 2. The backup must not be known as limited (`:149`). Another sign-in of the
    same subscription is not a backup, unless it bills for each use
-   (`server/limit-failover.ts:17-30`).
+   (`server/limit-failover.ts:17-30`). Since v0.1.193 a pay-per-use key on
+   either engine is enough, and an Antigravity backup is never accepted
+   (`server/limit-failover.ts:23-28` at `eb9059671`) (changed in v0.1.193).
 3. The probe of the backup has 30 seconds (`PROBE_TIMEOUT_MS`,
    `server/quota-switch.ts:128-135`).
 4. The thread switches, then a notice row is written, then the message is
@@ -1242,7 +1337,10 @@ are at `238f2c67e`: commit `a8e42cacf` moved them by 7.
    (`:343`).
 3. Another sign-in to the same subscription never takes a limited thread,
    because rotation of accounts "breaks its terms". A key that bills each
-   use may take it (`server/limit-failover.ts:17-25`). For a sign-out,
+   use may take it (`server/limit-failover.ts:17-25`). Since v0.1.193 the
+   key may be on either engine, and Antigravity never takes it
+   (`server/limit-failover.ts:16`, `:23-28` at `eb9059671`) (changed in
+   v0.1.193). For a sign-out,
    another sign-in may take it (`server/host/limit-takeover.ts:184`).
 4. A model hold lasts until the named reset, or 1 hour when no reset is
    named. It is never longer than 6 hours (`server/host/limit-takeover.ts:28`,
@@ -1384,7 +1482,8 @@ feature.** None of them goes to the client (`TaskWirePrivateKeys`, `:95`).
 | `contextFloor` | number | The size after the last fold, for the 25% rule |
 | `lastContextModel` | string | The model of the last measured reading |
 
-**`HandedState`** (`server/delta-context.ts:37-48`): `session`, `config`
+**`HandedState`** (`server/delta-context.ts:37-48`, and `:40-51` at
+`eb9059671`): `session`, `config`
 (hash), `effort` (Codex), `omitted` (the newest message left out of the
 starting history), `through` (received up to this message) and `ids` (at most
 200).
@@ -1437,7 +1536,7 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
 | Breakdown read | 5 s | `server/routes/bot-messages.ts:171` |
 | Room window | 30 lines, compaction at 90% | `server/admission.ts:23`, `server/room-context.ts:6` |
 | Room session | 80% of the engine's point, 10 min idle | `server/host/room-sessions.ts:19` |
-| Unseen block | 12 messages, 4,000 bytes | `server/delta-context.ts:50-51` |
+| Unseen block | 12 messages, 4,000 bytes | `server/delta-context.ts:50-51` (`:54` at `eb9059671`) |
 | ACP compaction | reading < 0.6 of the peak | `server/drivers/acp/session-reports.ts:10-11` |
 | Backup probe | 30 s | `server/quota-switch.ts:124` |
 
@@ -1567,7 +1666,10 @@ no context reading.
 2. **One preamble for each reason.** Path A gives the backup the rewind
    preamble (`server/index.ts:8459-8461`, `server/turn-context.ts:31-32`).
    The model reads "the user rewound this conversation" when no rewind
-   happened. An enum of reasons (switch, rewind, take-over, outside update)
+   happened. At `eb9059671` the switch is at `server/index.ts:8441`. The
+   end line of the unseen block also has two texts now, chosen by a
+   boolean (`server/delta-context.ts:129-133` at `eb9059671`) (changed in
+   v0.1.193). An enum of reasons (switch, rewind, take-over, outside update)
    makes a wrong text impossible. At `238f2c67e` the reference has a fifth
    text, for an automated turn after a fold (`server/turn-context.ts:39-42`,
    `:80`), and the rewind preamble is at `:32-33` (changed in v0.1.187).
@@ -1576,7 +1678,9 @@ no context reading.
    does the same (`server/side-jobs.ts:144`), and so do room sessions
    (`server/host/room-sessions.ts:12`) and the tool bridge
    (`server/agents-bridge-switch.ts:269-273`). Our architecture rule forbids
-   this. At `54a74441f` one more rule reads a table keyed by the driver
+   this. At `eb9059671` the backup rule has a set of driver kinds too,
+   `ACCOUNT_ONLY_DRIVERS` (`server/limit-failover.ts:16`) (changed in
+   v0.1.193). At `54a74441f` one more rule reads a table keyed by the driver
    kind: the replay bounds of a chat engine (`replaysTranscriptNatively`,
    `server/runtime/capabilities.ts:51-53`, used through
    `server/host/resume-check.ts:41` at `54a74441f`) (changed in v0.1.190).
@@ -1693,3 +1797,8 @@ and `quickModel` at `:148`. The full record of the helper model is
 - For the update to v0.1.187: the large files were read only in ranges
   (section 2.5), and the drift tables of section 2.3 were not checked again
   at `238f2c67e`.
+- For the update to v0.1.193: whether `turnStopped` at
+  `server/index.ts:6651` (at `eb9059671`) also makes a "Pick up"
+  routine when Path B carries the turn on a backup. The changes of
+  `server/host/peer-limit-resend.ts` in `fd1cc25148` were not read. The
+  commits from `54a74441f` to `b73c43d5e` were not read for this file.

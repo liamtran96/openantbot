@@ -358,3 +358,44 @@ Each line in this section is at
   file at start. This supports P554 for these two keys.
 - **Lines that moved.** `server/index.ts:11595` (P1082) is now `:11591`.
   `server/index.ts:2816-2831` (P1080) is now `:2812-2827`.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line number below is at `eb9059671`
+(2026-12-03, the tag v0.1.193). This update has no new proposal for this
+file.
+
+- **P553** (one `Features` struct with its defaults): the schema has 26
+  keys, with the new `continueAfterLimit`, off unless `true`
+  (`server/config.ts:213`). Its default is in one more gate function
+  (`server/host/continue-after-limit.ts:9`), and the answer of
+  `GET /api/config` calls that gate (`server/index.ts:11585`). The
+  setting is on the AI page, not on the Features page
+  (`shared/settings-places.ts:56`). So the defaults are now in one more
+  file, and P553 stays needed. When we port this feature, its key goes in
+  the `Features` struct of P553 with `false` as its default.
+- **P556** (one parser for environment overrides): two box switches use
+  styles that exist. `OMB_BOT_BOX` is trimmed and lower case, takes nine
+  words and `required`, and gives the default for any other word
+  (`server/bot-box/detect.ts:52-58`). `OMB_SERVER_IMAGE` counts only when
+  it is exactly `1` (`:40-41`). A wrong word such as
+  `OMB_BOT_BOX=requird` gives the default, and the box is then not
+  required. The log line names the reason of the box, not the wrong word
+  (`server/bot-box/box.ts:377-383`). This supports the part of P556 that
+  refuses an unknown word at start.
+- **P550** (each environment starts from a list of allowed variables): on
+  a self-hosted box, the reference no longer lets
+  `OMB_CLAUDE_INHERIT_USER_CONFIG` reach a background Claude call
+  (`server/drivers/claude-background.ts:31-39`). A call that loads the
+  settings of the person runs their `apiKeyHelper` and hooks (`:33-35`).
+  This is one more case of the release problem that P550 names. With
+  P550, the server's own calls never take the person's engine setup, in
+  any environment.
+
+### Lines that moved
+
+From `b73c43d5e` to `eb9059671`:
+
+- `server/index.ts:11591` (P1082) is now `:11590`.
+- `server/index.ts:2812-2827` (P1080) is now `:2813-2828`.

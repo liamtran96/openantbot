@@ -566,3 +566,107 @@ is also true for the section "New proposals from the update to
 
 The most important: P1242 (a judgment call), because a full map can remove
 a refusal that keeps bots from a loop of posts.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the backend commits `c08ab31bb` and `62f65afba` of
+`b73c43d5e..eb9059671`. The research file has the facts in its section
+"Changes up to `eb9059671` (v0.1.193)". Each line of the reference here is
+at `eb9059671` (2026-12-03, the tag v0.1.193).
+
+- **P1260 (plan, steps 8 and 11, with P189). A thread create can carry a
+  key, and the store makes one thread for each key.**
+  - Kind: better than the reference for how the store does it. What a
+    caller sees follows the reference of v0.1.193: a create with a send id
+    that the bot already has returns that thread. A create with a new key
+    makes the thread and keeps the key on it.
+  - **Problem in the reference:**
+    - The route finds the key by a search of each thread of the bot, one
+      by one (`server/routes/tasks.ts:212-213`,
+      `server/routes/channels.ts:200-201`). No index holds the key.
+    - Two parallel creates give one thread only because no `await` runs
+      between the search and the create (`server/routes/tasks.ts:212-233`).
+      The route has no other guard. A change that adds an `await` there
+      brings back the double create, and no type stops it.
+    - The key stays on the record for the life of the thread, in
+      `bots.json` (`server/task-record.ts:15-19`).
+    - The release problem: "The same work done or delivered two times, or
+      lost" (v0.1.74, v0.1.83).
+  - What:
+    1. The `threads` table of P189 has a column `creation_key`, and a
+       unique index on the owner and that column. The key is a hash of the
+       owner, the caller and the send id, as in the reference
+       (`server/send-idempotency.ts:16-24`).
+    2. The core inserts the thread and its event in one transaction. A
+       conflict on the unique index returns the thread that has the key,
+       with no second row and no second event.
+    3. The key search comes before the check of the working folder, as in
+       the reference. So a retry after the folder moved gets its thread.
+    4. A test runs two creates with one key on two tasks at the same time
+       and gets one row.
+    5. Option: the key is a row of its own, `creation_receipts(owner,
+       key, thread_id, at)`, kept when the thread is deleted. A retry
+       after a delete then gets a typed refusal `ThreadDeleted`, not a
+       new thread. In the reference the key is a field of the task record
+       (`server/store.ts:2123-2128`, `:946-949`), so a retry after a
+       delete makes a new thread. This is inferred from the code. The
+       prune removes old receipts.
+  - Why: our core is `async` and can use a pool of connections. So "no
+    `await` between the search and the insert" is not a guarantee there.
+    The database gives the guarantee.
+  - Not verified: whether the window of the reference sends a send id on
+    a create. The update read only the server.
+- **P1261 (plan, steps 11 and 14, with P1130 and P1133). A hand-off thread
+  with no title model gets its title from the brief at once.**
+  - Kind: follow the reference.
+  - The reference of v0.1.193 ("Closes #6293"). When the title gate
+    refuses and the thread has the prefix "@Sender · ", the title is the
+    first line of the brief, with secrets removed. No title job starts
+    (`server/host/handed-thread-title.ts:19-24`). A brief that gives the
+    default title changes nothing (`:21`).
+  - Why: before the fix, each handed work thread with no title model kept
+    the title "@Sender · work". So jobs that had no relation looked the
+    same in the list (the commit message). The release problem: none.
+    This is a small fix of a title.
+  - Ours: the rule is one pure function of `bot-core`, from the brief and
+    the gate result to `Title | StartJob`. The title job of P1130 starts
+    only for `StartJob`.
+
+## New facts at `eb9059671` (v0.1.193) for proposals that exist
+
+- **P189 (a `threads` table):** the record has one more field,
+  `creationKey` (`packages/phone-protocol/src/task-provenance.ts:42-43`).
+  P1260 gives it a column and a unique index.
+- **P193 (small rules for the thread record):** `62f65afba` keeps the
+  first keys of a new record in the order `threadId`, `title`,
+  `createdAt`, `updatedAt`, because `bots.json` and `groups.json` "have
+  always stored them" in that order (`server/task-record.ts:15`). A
+  `threads` table (P189) has no such rule. Only a JSON export must keep a
+  stable order of keys.
+- **P907 (a bot sets its main thread):** the main thread is no longer the
+  report thread of each routine that names no thread. A personal routine
+  reports to the last thread that it posted in, while that thread is not
+  archived, not closed and not a routine run
+  (`server/automation-destinations.ts:25-27`, `:76-81`;
+  `server/routines.ts:555-556`). [`automations.md`](automations.md) owns
+  the rule.
+- **P1130 (the automatic title):** the hand-off hook in
+  `server/host/handed-thread-title.ts` now starts no attempt when the
+  gate refuses (P1261). The six hooks of P1130 in `server/index.ts` are at
+  `:4105`, `:6334`, `:6355`, `:6633`, `:8388` and `:8461`.
+
+## Corrections of our documents
+
+1. The research file said in section 9: "Whether the server stops a
+   double create from two windows". The server now stops it when the
+   client sends a `sendId`. The research file has a correction note.
+2. The research file said in section 3.7: "Routines that name no thread
+   report to it". That is now true only when the routine has no open
+   thread that it posted in. The research file has a correction note.
+3. P1130 cites `server/index.ts:4108`, `:6337`, `:6358`, `:6637`, `:8392`,
+   `:8465` (at `54a74441f`). At `eb9059671` they are `:4105`, `:6334`,
+   `:6355`, `:6633`, `:8388`, `:8461`. P1130 also cites `:10700-10707`. At
+   `eb9059671` it is `:10695-10702`.
+4. P188 cites `server/routes/tasks.ts:241-264` and `:253` (an older
+   commit). At `eb9059671` the select handler is at `:257-279`, and the
+   switch of the selected thread is at `:268`.
