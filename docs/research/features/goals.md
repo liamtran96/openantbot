@@ -30,6 +30,13 @@ and the decision types) and `bot-desktop` (the card and the composer).
   update checked it: no goal file changed there (`git diff --stat`), and
   its one goal fact, the lead of a goal with `@all` or a department tag,
   is item 1 of the new section.
+- **Update of 2026-12-03:** this file is correct for the changes in the
+  section "Changes up to `eb9059671` (v0.1.193)" at commit `eb9059671`
+  (the tag v0.1.193). The citations in that section, and each citation
+  with "at `eb9059671`", are at `eb9059671`. The range
+  `54a74441f..b73c43d5e` (v0.1.192) had no worktree for this file, and
+  this update did not read it. No goal file changed in
+  `b73c43d5e..eb9059671`.
 - **Method:** eight readers read eight groups of files, each completely or
   in recorded ranges. The lead then read the key code again (section 2.9).
 - **Names:** "the reference project" is the other project. Paths are
@@ -283,7 +290,8 @@ gives the net change.
    `roomResponders` gives every available member for `@everyone` or `@all`
    (`server/store.ts:224`). Else it gives the bots named by their names,
    then the members of each tagged department in member order
-   (`server/store.ts:225-227`; `shared/department-mention.ts:29-45`). So:
+   (`server/store.ts:225-227`; `shared/department-mention.ts:29-45`;
+   `:55-71` at `eb9059671`, see "Changes up to `eb9059671`", item 3). So:
    1. With `@everyone` or `@all`, the lead is the first goal member in room
       order. The room's default lead and the first Chief of Staff are
       skipped (`server/group-goal-run.ts:179-190`).
@@ -389,6 +397,140 @@ gives the net change.
    - `server/spend-cap-api.test.ts` has 308 lines.
      `apps/docs/content/docs/features/automation.mdx` has 139 lines. Its
      goal sentences did not change.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+One reader read the backend diffs of the commits of
+`b73c43d5e..eb9059671` that the main session gave to this file. Paths are
+in the reference project, and the lines are at `eb9059671`, the tag
+v0.1.193. Each commit here is first in that tag. The goal files did not
+change in this range: `git log b73c43d5e..eb9059671` is empty for
+`server/group-goal-run.ts`, `server/host/goal-*.ts`,
+`server/host/one-on-one-goals.ts`,
+`packages/phone-protocol/src/group-goal-run.ts` and
+`server/message-db-goals.ts`. No goal rule changed. The items below are a
+new fact about a goal at the end, one line that moved, and the checks that
+found no goal change.
+
+This file has no update to v0.1.192 (`b73c43d5e`). This reader did not read
+`54a74441f..b73c43d5e`. A line that this section does not give "at
+`eb9059671`" can be old.
+
+1. **A goal that ends `needs-input` does not show under "Needs you".**
+   Commit `19fe17442e` (#8320) makes a routine report that ends on a NEEDS
+   INPUT question rest on the person, as an open card does:
+   1. The report is a bot `text` line with `automation.needsYou` and no
+      `copyOf` (`server/host/person-waits.ts:31-33`).
+      `restingRoutineAsk` takes the newest such line that the person did
+      not write past, inside the Needs you window
+      (`server/host/person-waits.ts:38-49`, `:62-70`). Commit `3e1006ec6d`
+      (also in v0.1.193, another worktree owns it) lets a later plain
+      report of the same routine settle it (`:39`, `:45`).
+   2. A new partial index `messages_routine_asks` finds these lines at
+      start-up. `threadsWithCardsSince` adds them to the open cards with
+      one more `UNION` (`server/message-db.ts:27-28`, `:77`, `:558-566`).
+
+   A goal gets none of this:
+   1. The goal card has the kind `goal.run`. It is not one of `CARD_ROWS`
+      (`server/host/person-waits.ts:28`), and it is not a routine report.
+   2. A goal routine has the target `room-goal`, with a room or without one
+      (`server/routines.ts:1161-1167`). The routine reports return for any
+      target that is not `bot` (`server/automation-reports.ts:135`, `:370`,
+      `:392`). So a goal routine never writes a report line with
+      `needsYou`.
+   3. `git grep -i goal` finds no hit in `server/host/person-waits.ts`,
+      `shared/person-wait.ts`, `server/today.ts` and `shared/today.ts`.
+
+   So:
+   1. A goal routine that ends `needs-input` sets its run to `waiting`
+      (`server/routines.ts:1363-1367`). The card end sends one "question"
+      notice (`server/host/goal-cards.ts:110-123`). Its chat does not show
+      under Needs you.
+   2. A goal that the person started and that ends `needs-input` has no
+      routine run. `finishGoalRun` finds no run and gives `null`
+      (`server/routines.ts:1349-1354`). So the card end sends no notice
+      (`server/host/goal-cards.ts:110-135`), and the chat does not show
+      under Needs you. Only the card says "Needs your input".
+
+   No test of the reference covers a goal under Needs you. Sections: 3.9.
+   Problem of `changelog.md` section 5: none by name. The reference
+   repaired the same gap for routine reports in this range. Proposal P1255
+   in [`../../plan/goals.md`](../../plan/goals.md).
+2. **A check-back on the lent computer does not reach a one-on-one goal
+   step.**
+   Commits `19699b33f6`, `93ed15d797` and `25bc1410b6` let a check-back
+   wake ask the owner for the lent Mac on one card. `beginTurn` now copies
+   the check-back of the previous request to a card continuation that has
+   no `requestMessageId` (`server/index.ts:7613`;
+   `server/cloud-lending.ts:18-23`). A one-on-one goal step is a card
+   continuation, but it gives `requestMessageId: request.id`, the id of the
+   person's goal line (`server/host/one-on-one-goals.ts:119-127`). So a
+   goal step never takes a check-back's wake, and the gate never judges it
+   as one (`server/host/cloud-lending-turns.ts:76-79`). Section 3.8, item
+   4, does not name `requestMessageId`. It is there at `eb9059671`.
+3. **The department tag that chooses a goal lead.** Commit `6a6b2e588c`
+   adds `mentionedDepartmentNames` before `departmentMentions` in
+   `shared/department-mention.ts` (`:27-51`). The body of
+   `departmentMentions` did not change. It is now at `:55-71`. The goal
+   lead code reads it through `roomResponders`, which did not change in
+   this range (`server/store.ts:217-239`; `server/index.ts:10659-10661`).
+   Section: the item 1 of "Changes up to `54a74441f`".
+4. **Lines of the goal code at `eb9059671`.** The code did not change.
+   Commits of this range and of `54a74441f..b73c43d5e` moved it:
+   - The lead of a room goal: `server/index.ts:10659-10661`.
+   - "Busy here is a lost claim race, so retry in-step":
+     `server/index.ts:10501`. The lead-turn guard opens at `:10467`.
+   - The refusal "The goal run this step belonged to ended with the
+     restart.": `server/index.ts:3768`, `:3782`.
+   - The repair rule "after a crash between the two writes, the correlated
+     RoutineRun's terminal state wins": `server/index.ts:8765`.
+   - `oneOnOneGoals.stop`: `server/index.ts:2761`, `:8579`.
+   - "The team run ended before the lead reported an outcome.":
+     `server/index.ts:4107`.
+   - The 409 "pause or reassign this room's team-goal routine":
+     `server/index.ts:3618`.
+   - `continuingAfterFold`: `server/index.ts:7720`.
+   - The queue row keeps `mode?: "chat" | "goal"`:
+     `server/message-db.ts:217`.
+   - `finishGoalRun`: `server/routines.ts:1348-1379`.
+
+Checked, with no change of a goal fact:
+
+- `03b9d8e9b9`, `c1d8777220` and `ad4bf6b8c8` change the line of a quiet
+  "Run now" of a routine with checks (`nothingNewLine`,
+  `server/routine-lines.ts`). The lines of `server/routines.ts` that they
+  change are not goal code, and they replace lines one for one. A goal
+  routine has no checks. The subject belongs to
+  [`automations.md`](automations.md).
+- `server/turn-context.ts` changed in this range (`fae1b3d895`,
+  `52e796a492`, another worktree owns them). `FOLD_CONTINUATION` still
+  comes after the text (`server/turn-context.ts:82-83`), so the order of
+  P821 holds. The new `continuation` input comes only from
+  `opts.coordination.resumed` (`server/index.ts:7719`, `:7729-7730`), not
+  from a goal step.
+- `git diff b73c43d5e eb9059671` of `server/routines.ts`,
+  `server/routine-run-definition.ts`, `server/store.ts`,
+  `server/coordinator.ts`, `server/runtime-coordinator.ts`,
+  `server/runtime/types.ts`, `server/runtime/runtime.ts`,
+  `server/host/peer-limit-resend.ts`, `server/routes/bot-messages.ts`,
+  `server/routes/threads.ts` and `server/routes/channels.ts` has no added
+  or removed line with `goal` or `goalRunId`. The reader searched these
+  diffs. It did not read them. For the two routes, it also compared the
+  hunk ranges with the goal branches at `b73c43d5e`
+  (`server/routes/channels.ts:416-443`,
+  `server/routes/bot-messages.ts:270-290` at `b73c43d5e`). No hunk falls in
+  a goal branch or in the parse of `mentions`.
+- `6a6b2e588c` adds a room line that tags only people: it returns before
+  any bot replies, but only in chat mode (`server/index.ts:10672-10673`).
+  A goal is not affected.
+- `c08ab31bbb` adds `ResumeLimit` to the resume text of the runtime
+  (`server/runtime/envelope.ts:252-262`, `:264`), `usageLimit` to the assignment
+  row (`server/runtime/store.ts:58`) and `taskCreationKey`
+  (`server/send-idempotency.ts:16-24`). The `goalRunId` field and the
+  `sendId` match of a goal send did not change.
+- `6087245787`, `3f0562e09e`, `3d311f3d8b`, `832e0d2ceb` and `fc2b726eba`
+  change `server/index.ts` for routine reports, room posts and Needs you.
+  No hunk has goal code.
 
 ## 2. Files read completely
 
@@ -520,6 +662,32 @@ The reader also read the commit messages and `git show --stat` of
 | The separate one-on-one engine was deleted, 1,087 lines | commit `d97559347` | agrees |
 | Only a one-on-one card has a Stop button | `src/components/GoalRunCard.tsx:98-119` | agrees |
 | No code sets a goal to `paused` | `git grep` of `server`, `shared` and `packages` for a finish or status of `"paused"` | agrees (no hit outside tests) |
+
+### 2.10 The update to `eb9059671` (v0.1.193)
+
+The reader read the whole backend diff of `ad4bf6b8c8`, `c1d8777220`,
+`03b9d8e9b9`, `25bc1410b6`, `93ed15d797`, `19699b33f6` and `19fe17442e`.
+It read `shared/department-mention.ts` of `6a6b2e588c`, and
+`server/runtime/envelope.ts`, `server/runtime/store.ts` and
+`server/send-idempotency.ts` of `c08ab31bbb`. It read the `server/index.ts`
+diff of `6087245787`, `3f0562e09e`, `3d311f3d8b`, `832e0d2ceb` and
+`fc2b726eba`, and the file list of `3261c3d7de`, `99c63978ca`,
+`3e1006ec6d`, `d0bc0b7d8f`, `b80ca948f1` and `398538b44c`. The lines are
+at `eb9059671`.
+
+| File | Lines | Read |
+|---|---|---|
+| `server/host/person-waits.ts` | 191 | all |
+| `shared/department-mention.ts` | 71 | all, through the diff and `:25-71` |
+| `server/message-db.ts` | 992 | 10-30, 70-80, 210-220, 550-567 |
+| `server/automation-reports.ts` | 415 | 129-152, 255-415 |
+| `server/routines.ts` | 1544 | 1150-1200, 1340-1380, and the lines of a `git grep room-goal` |
+| `server/host/goal-cards.ts` | 171 | 90-146 |
+| `server/host/one-on-one-goals.ts` | 230 | 110-135 |
+| `server/index.ts` | 15152 | 7585-7615, 7712-7732, 10433-10773 (compared with `54a74441f`), and one line for each goal text of item 4 |
+| `server/turn-context.ts` | 99 | the diff `b73c43d5e..eb9059671`, `:80-84` |
+| `server/cloud-lending.ts`, `server/host/cloud-lending-turns.ts` | 223, 248 | the diffs, `:18-24`, `:74-80` |
+| `server/peer-provenance.ts` | not counted | 51-58 (`continuedOrigin`) |
 
 ## 3. How it works
 
@@ -895,6 +1063,10 @@ escaped tag ended the run `blocked`.
       completed, it sends a "done" notice. A goal that the person started
       sends no notice (`:111-137`).
    5. If the chat was deleted, it does not change the card (`:138`).
+   6. A goal that ends `needs-input` does not show under "Needs you". Since
+      v0.1.193 a routine report that ends on a NEEDS INPUT question does,
+      but a goal card is not such a report (see "Changes up to
+      `eb9059671`", item 1).
 5. **The routine run** (`server/routines.ts:1335-1366`):
    - `completed` gives a `completed` run with `output` = detail (2,000
      characters).
@@ -1430,6 +1602,16 @@ No theme of section 5 names this problem. It is the same problem as issue
 envelope (P536).
 
 ## 9. Not verified
+
+- The update of 2026-12-03: no test of the reference was run. That a goal
+  that ends `needs-input` is not under Needs you was traced in the code
+  only (`server/host/person-waits.ts:28`, `:31-33`;
+  `server/automation-reports.ts:370`). No test shows it. The window code
+  of the Needs you section (`src/`) was not read. The diffs of the cited
+  files that other worktrees own were searched for `goal` and
+  `goalRunId`, not read. The `server/index.ts` diff of `19699b33f6` was
+  read with each line cut at 900 characters. The line of it that matters
+  to a goal was read whole at `eb9059671` (`server/index.ts:7613`).
 
 - The update of 2026-11-29: no test of the reference was run. A
   one-on-one goal step after a compaction was traced only in the code

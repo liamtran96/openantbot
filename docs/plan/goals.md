@@ -27,6 +27,10 @@ the reference project.
   tag and no release). No goal file changed. The citations of P535 to P538,
   P541 and of the main finding that point to moved code now have their
   lines at `238f2c67e`. The new proposal is P821.
+- **Update of 2026-12-03:** the research file has the section "Changes up
+  to `eb9059671` (v0.1.193)". No goal file changed in
+  `b73c43d5e..eb9059671`. The new proposal is P1255. The range `54a74441f..b73c43d5e` (v0.1.192) was not read
+  for this file.
 - **The main finding:** a goal is a loop. A lead bot writes the next step
   in a text envelope, and a worker bot does the step. The loop goes on
   until the lead says "completed" or a limit stops it. All loop state is in
@@ -372,3 +376,66 @@ reference here is at `54a74441f`. The main session gives the P-numbers.
 The most important: P1142, because a look at an old goal can change what
 the bot works from, and P1139, because one tag silently removes the room's
 choice of lead.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the commits of `b73c43d5e..eb9059671` that the main session
+gave to this file. The research file has the facts in its section "Changes
+up to `eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`.
+
+- **P1255 (plan, the goal step after step 15, with P535, [P353](chat-and-teams-site.md)
+  and [P314](notifications.md)). A goal that ends `needs-input` waits on
+  the person.** The end of a goal with `needs-input` is a wait on the
+  person, as an open question card is. The chat shows in the list of what
+  waits on the person. It leaves the list when the person writes in that
+  chat, or when the window of that list ends. A notice goes out for each such goal, also for
+  a goal that the person started.
+  - Better than the reference: a goal that needs the person shows where
+    the other questions to the person show.
+  - **Problem in the reference:** a goal that ends `needs-input` does not
+    rest on the person. The goal card has the kind `goal.run`, which is
+    not one of the card rows of the person waits
+    (`server/host/person-waits.ts:28`). A goal routine has the target
+    `room-goal` (`server/routines.ts:1161-1167`), and the routine reports
+    return for each target that is not `bot`
+    (`server/automation-reports.ts:370`, `:392`). So a goal never writes
+    the NEEDS INPUT report line that rests on the person
+    (`server/host/person-waits.ts:31-33`). A goal routine sends one
+    "question" notice (`server/host/goal-cards.ts:110-123`). A goal that
+    the person started sends no notice, because `finishGoalRun` finds no
+    routine run (`server/routines.ts:1349-1354`). Only the card says
+    "Needs your input". The release problem: none by name. This is a
+    judgment call. The reference repaired the same gap for routine reports
+    in v0.1.193 (`19fe17442e`, #8320). Its commit text says that the chat of such a
+    report "never reached the phone's Needs you section, row badge, Updates
+    pill or Inbox". The repair does not cover goals.
+  - Options:
+    - a. Follow the reference: only the card and, for a goal routine, one
+      notice.
+    - b. A goal that ends `needs-input` is a wait on the person, for a
+      goal routine and for a goal that the person started.
+  - Ours with option b: the goal row of P535 has the status `NeedsInput`
+    and its end time. The list of what waits on the person reads the goal
+    rows with that status, with the window of the other waits. The person's
+    next line in that chat ends the wait. A test covers a goal that the
+    person started and a goal routine.
+
+## New facts for the proposals, from the update to `eb9059671`
+
+- **P1139:** `departmentMentions` did not change. Commit `6a6b2e588c` moved
+  it to `shared/department-mention.ts:55-71`. The new function
+  `mentionedDepartmentNames` (`:27-51`) is not on the goal path
+  (`server/host/team-messages.ts:272`, `server/team-mentions.ts:50`). The
+  goal lead is now at `server/index.ts:10659-10661`, and `roomResponders`
+  did not change in this range (`server/store.ts:217-239`).
+- **P821:** the order still holds. `FOLD_CONTINUATION` comes after the goal
+  prompt (`server/turn-context.ts:82-83`), and the condition is at
+  `server/index.ts:7720`. The new `continuation` input of
+  `buildTurnContext` comes only from a resumed coordination
+  (`server/index.ts:7719`), not from a goal step.
+- **P538:** the in-step retry of a room step is now at
+  `server/index.ts:10501`. The code did not change.
+- **P541:** the repair rule for a crash between the two writes is now at
+  `server/index.ts:8765`. `finishGoalRun` is at
+  `server/routines.ts:1348-1379`. The code did not change.

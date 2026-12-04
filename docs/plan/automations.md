@@ -837,3 +837,186 @@ behaviour.
   `server/email-draft-card.ts:120-125`). The card itself belongs to the
   plan of the connected apps. This proposal only says that the run of a
   proactive routine uses it.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the section "Changes up to `eb9059671` (v0.1.193)".
+Each line number below is at `eb9059671`, the tag v0.1.193 (released on
+2026-12-03). The numbers are P1244 to P1249. The research file stops at `54a74441f` for the commits
+before `b73c43d5e`, so these proposals do not cover v0.1.191 and v0.1.192.
+
+- **P1244 (step 15, with P174). A run that posted its report into a room or
+  another thread writes no second copy, and the mark is stored with the
+  run.**
+  - What the reference does (commits `fc2b726eba`, `3d311f3d8b`,
+    `3f0562e09e`): the host takes the active run of the conversation before
+    the post awaits, and a person's own turn gives no run
+    (`server/index.ts:13655`, `:13708`). A post that succeeds marks the run
+    `"posted"` (`:13806`, `server/automation-reports.ts:360-362`). A refused
+    room post that tells the bot to say it in its reply marks the run
+    `"kept"`, and that mark wins (`server/index.ts:13723`, `:13726`,
+    `:13734`, `:13756`, `:13761`, `server/automation-reports.ts:364-366`).
+    At the end, a `"posted"` run whose reply asks nothing, sends no file and
+    shows no widget writes no line (`:176-180`). The release note says: "a
+    run that posts into a room or another thread no longer repeats it in the
+    bot's chat."
+  - **Problem in the reference:** the marks are a map in memory only
+    (`server/automation-reports.ts:134`). At the first flush after a start,
+    each run with a pending report is queued again (`:293-300`), and the
+    reply is read again with no mark (`:179`). A posted run is held in a
+    few cases only: after an earlier failure line of its routine, or with an
+    app note (`:381`). The held line waits only while the results chat is
+    busy. In those cases a stop before the flush posts the full reply as a
+    second copy. This comes from a read of the code. No test
+    covers it. The themes are "The same work done or delivered two times,
+    or lost" (v0.1.83 "send each teammate result once", v0.1.108, v0.1.150)
+    and "State lost at a restart or a crash" (v0.1.24, v0.1.107) of
+    `changelog.md` section 5.
+  - In our port the run row has a typed column `report_mark` with the
+    values `None`, `PostedElsewhere` and `KeepReply`. The room post or the
+    thread post, its message and the change of the mark are one
+    transaction. The report step reads the column.
+  - Test: the fake driver and the in-memory store. A run posts into a room,
+    its routine had a failure line before, the store stops before the
+    flush, and a restart must write the recovery line only.
+  - Same subject as P1244 in `notifications.md`.
+- **P1245 (the part after step 16 for proactive routines, P180). The result
+  of the checks of a watch is a typed value, and the quiet line comes from
+  it.**
+  - What the reference does (commits `03b9d8e9b9` to `3261c3d7de`): the
+    check gives `read`, the sources that it read (`server/host/routine-checks.ts:221`,
+    `:241`, `:308`, `:349`). With no hold, it gives no `read` when the
+    engine cannot fence the run or the helper models left the mail unsorted
+    (`:379`). The line names the sources, says that the findings
+    of a brief watch go to the brief, or says that work waits for another
+    active run (`server/routine-lines.ts:141-146`, `server/routines.ts:1257`).
+  - **Problem in the reference:** two flags (`report.unfenced`,
+    `unjudged`) decide whether a line may say "checked", and only the
+    calendar and mail branches set them (`server/host/routine-checks.ts:258-260`,
+    `:328-330`, `:338`). A routine that is not a brief, with the check
+    `runs` and read-and-draft access, on an engine that cannot fence, keeps
+    new results of other routines back (`:355-358`). Its Run now still says
+    "Checked your other automations' results: nothing new needed the AI, so
+    no run started." This comes from a read of the code. No test covers it.
+    Five commits in one day corrected this one line, and two of them
+    removed a false "checked" for a blocked check.
+  - Judgment call: no theme of `changelog.md` section 5 has this problem.
+    The author can keep the reference.
+  - In our port the check returns
+    `CheckOutcome { read: Vec<Source>, held: Vec<(Source, HeldBy)> }`, with
+    `HeldBy` one of `OtherRun`, `CannotFence` and `HelperModelsSilent`. The
+    line is a pure function of this value. A source with a `held` entry is
+    never named as checked.
+  - Test: each source with each `HeldBy` value, and the case of the problem
+    above.
+- **P1246 (step 15). The refusal of an event for unfinished runs is a typed
+  reason, and Today reads the reason, not the English text.**
+  - What the reference does (commits `6087245787`, `b80ca948f1`): a waiting
+    run of a webhook starts, and then the webhook refuses an event with 429
+    for unfinished runs. Today then changes the question item of that run
+    to "{name} refuses new events until you answer: {question}"
+    (`server/today.ts:347-357`, `server/chat-notices.ts:61`). The release
+    note says: "Today says when a webhook automation is refusing new events
+    until you answer its question".
+  - **Problem in the reference:** Today finds the refusal with the regular
+    expression `/unfinished/` on the English reason text
+    (`server/today.ts:348`). The text is made at `server/webhooks.ts:749`.
+    A change of that text stops the notice with no error. An app event that
+    is skipped for the same cause is recorded in another list, with the
+    reason "it already had 3 runs waiting" (`server/app-triggers.ts:575-577`).
+    Today does not read that list, so it never names an app automation.
+    This comes from a read of the code. No test covers the app case.
+  - Judgment call. `AGENTS.md` asks for typed refusals. The nearest theme
+    is "A turn or a wait that does not end": the notice is the only sign of
+    a stalled automation.
+  - In our port the admission of an event returns
+    `EventRefusal::QueueFull { pending, limit }` for a webhook and for an
+    app event. The attempt row stores the variant. Today reads the variant.
+  - Same subject as P1246 in `question-cards.md`.
+- **P1247 (step 15, with the Needs you proposals of `notifications.md`). A
+  routine's NEEDS INPUT question is a stored wait on the person, and the
+  next completed run of the routine settles it.**
+  - What the reference does (commits `19fe17442e`, `3e1006ec6d`): a report
+    line with `automation.needsYou` and no `copyOf` waits on the person,
+    under Needs you, for 7 days or until the person writes
+    (`server/host/person-waits.ts:30-49`, `:62-70`). A later report line of
+    the same routine with no question settles it (`:45`). At a start, a
+    partial index finds these conversations (`server/message-db.ts:28`,
+    `:77`, `:558-565`). The release note says: "a routine that ends on a
+    question waits under Needs you until you answer".
+  - **Problem in the reference:** only a later report line settles the
+    question. A quiet run writes no line, so a routine that asked yesterday
+    and found nothing today stays under Needs you for up to 7 days. The
+    commit message of `3e1006ec6d` says: "A routine that asked yesterday
+    and ran fine today no longer stays under Needs you." The code does this
+    only when the later run writes a line. Also the wait is found again by a
+    scan of the conversation (`:38-49`), not read from a row. This comes
+    from a read of the code. No test covers the quiet case.
+  - Judgment call. The nearest theme is "A turn or a wait that does not
+    end" (v0.1.153: work waiting on you "closes after three, instead of
+    waiting forever"). The author can keep the reference.
+  - In our port the question is a person-wait row with
+    `{ routine_id, run_id, message_id }`, written in the same transaction
+    as the report line. The end of the next run of the same routine, quiet
+    or not, closes it in its own transaction. A message of the person also
+    closes it.
+  - Same subject as P1247 in `notifications.md` and P1247 in `question-cards.md`. The three agree: a later report line of the same routine with no question ends the wait (P1247 tests it), and a quiet run that writes no line does not end it in the reference (P1247 and P1247 close the wait at the end of the next run).
+- **P1248 (decision, step 15). Where a routine with no chosen chat reports:
+  the chat of its last report, or the main chat.** The author decides.
+  - What the reference does at v0.1.193 (commit `c08ab31bbb`): with no
+    chosen chat, a routine on a desktop reports into the chat of its last
+    posted report. That is `routine.lastReportedThreadId`, else the chat of
+    the newest posted run. The chat must not be archived, closed or a run
+    conversation (`server/automation-destinations.ts:25-32`, `:76-80`,
+    `server/routines.ts:553-558`). A change of the main chat does not move
+    the reports (`server/routine-results.e2e.test.ts:84-86`). A chosen
+    legacy "· Results" chat is kept (`:95-99`). Webhooks and app events off
+    a Cloud also remember their chat, and the person can choose one
+    (`server/webhooks.ts:831-832`, `:846`, `server/app-triggers.ts:396-399`).
+    A Team Cloud does not remember the chat (`server/index.ts:8678`). On a
+    Cloud, the main chat is the fallback only for a routine that the owner
+    wrote. Else the routine gets a chat of its own
+    (`server/automation-destinations.ts:73`, `:81-83`). The release
+    note says: "**Automation reports go back to the thread they last posted
+    in**".
+  - Option a: follow the reference. The routine row has
+    `last_reported_thread`, written in the same transaction as the report
+    line.
+  - Option b: keep the rule of v0.1.190: the chosen chat, else the main
+    chat. A change of the main chat moves the reports.
+  - Why a decision: `changelog.md` section 6 lists "Results chats for each
+    routine became the main chat" as a change of direction. This change
+    moves part of the way back. Option a follows the reference. Option b
+    is simpler to explain to the person.
+- **P1249 (step 15, the window). A widget that a run showed is copied into
+  the chat that the run reports to.** Follows the reference (commit
+  `52e796a492`) in three points (`server/automation-reports.ts:169-172`,
+  `:271-283`, `:321-326`):
+  1. The report step copies the widgets of the run conversation since the
+     start of the run under the report line, with `automation.copyOf`.
+  2. A run with only a widget writes no text line.
+  3. A later change of the original widget patches the copy.
+
+  This needs the widget rows of the chat feature. In our port the copy and
+  the report line are one transaction.
+
+### New facts for existing proposals
+
+- **P177 (a deadline for each queued or waiting item).** v0.1.193 shows the
+  stall of a waiting webhook run, and it does not end it. A run that waits
+  on a card counts as unfinished (`server/routines.ts:843-846`), so the
+  webhook refuses each new event with 429 until the person answers
+  (`server/webhooks.ts:746-751`). Today now names the automation and the
+  question (`server/today.ts:347-357`, commit `6087245787`). It reads only
+  the runs of the last 7 days (`:349`, commit `b80ca948f1`), so a run that
+  started earlier waits with no notice. This proposal stays needed.
+- **P180 (proactive routines after step 16).** The quiet line of a Run now
+  is new in v0.1.193. P1245 gives its typed form.
+
+### Corrections for our documents
+
+- The section "Notes" above cites `server/limit-resets.ts:217-218` and
+  `:141-146` at `e1cc6a290`. At `eb9059671` the lines are `:214-215` and
+  `:139-144`. v0.1.193 removes Antigravity from the usage meters
+  (`server/limit-resets.ts:21`, commit `3d08bc5a9c`). This does not change
+  the reset time of a `limit_reset` routine.

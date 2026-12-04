@@ -10,6 +10,10 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
   (v0.1.190)" and in each statement marked "(changed in v0.1.190)". Those
   are at `54a74441f`, the tag v0.1.190 (2026-12-01). The commits between
   `ad27f0716` and `fa1a92378` are not read yet.
+- **Updated to `eb9059671`** (the tag v0.1.193, 2026-12-03): the section
+  "Changes up to `eb9059671` (v0.1.193)" and each statement marked
+  "(changed in v0.1.193)" have lines at `eb9059671`. The update read only
+  the commits from `b73c43d5e` (v0.1.192) to `eb9059671`.
 - **Method:** six subagents read six groups of files (protocol and data,
   host routing, drivers, server wiring, UI, documents). Each one read its
   files completely or in recorded ranges. A seventh subagent checked about
@@ -154,6 +158,184 @@ of a question from the tool call itself (`server/drivers/acp/core.ts:592`).
 `705d21f49` removes a wait whose card cannot be written. That is the card
 of a wait, not a question card ([`assignment-runtime.md`](assignment-runtime.md)).
 `server/host/ask-cards.ts` has no change in the range.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+One reader read the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193, 2026-12-03) that change the backend files
+of this feature. Each line in this section is at `eb9059671`. Each commit
+of the range is first in the tag v0.1.193. `changelog.md` has no row for
+v0.1.193 yet, and `announcements/releases.json` at `eb9059671` has no
+entry after v0.1.187.
+
+This file has a gap: the commits from `ad27f0716` to `fa1a92378` are not
+read (section "Changes up to `54a74441f`"). This section does not fill
+that gap.
+
+The new term of this section:
+
+- **Needs you:** the list of the things that wait on the person. The
+  server keeps it in `server/host/person-waits.ts` (what each conversation
+  rests on) and in `server/today.ts` (the items of the Today page). An item
+  stays in the list for at most 7 days (`NEEDS_YOU_WINDOW_MS`,
+  `shared/today.ts:66`).
+- **Routine question:** a new way to ask, separate from the parked question
+  of section 3.3. A routine (a scheduled automation) runs a turn. When the
+  report of the run ends on a NEEDS INPUT question, the report row gets
+  `automation.needsYou: true` (`server/automation-reports.ts:276`). The row
+  is a text row, not a card. It has no `requestId` and no reply field.
+
+1. **A routine question now waits on the person.** Before, `person-waits`
+   looked only at card rows. So a routine question never showed under
+   Needs you. The commit message says that the chat "stayed among the chats
+   to review and never reached the phone's Needs you section, row badge,
+   Updates pill or Inbox".
+   1. `routineReport` is a bot text row with an `automation` line and no
+      `copyOf` (`server/host/person-waits.ts:31-32`). `routineAsk` is a
+      `routineReport` with `needsYou === true` (`:33`).
+   2. `restingRoutineAsk` reads the active path from the newest row back
+      (`:38-49`). It stops with no result at a row older than 7 days, or at
+      a row that the person wrote (`:42`). Else it gives the newest routine
+      question as a wait of kind `question` (`:46`).
+   3. `restsOn` gives the newer of the open card and the routine question
+      (`:62-70`). A card wins when it is as new as the question (`:69`).
+   4. A new routine question row adds its thread to the watched threads and
+      refreshes it (`:128-132`). The function returns before `announce`, so
+      `person-waits` sends no notification for it. A line that the person
+      writes in that thread refreshes it again (`:134`), and the wait ends.
+   5. At start, `boot` reads `threadsWithCardsSince(now - 7 days)`
+      (`:160-166`, wired at `server/index.ts:4905`). That query now also
+      reads the routine questions, through the new partial index
+      `messages_routine_asks` (`server/message-db.ts:27-28`, `:77`,
+      `:556-566`). So a routine question waits on the person again after a
+      restart.
+   6. The SQL test is `automation.needsYou IS NOT NULL`
+      (`server/message-db.ts:28`). The code test is `needsYou === true`
+      (`server/host/person-waits.ts:33`). The start query only selects the
+      threads, and `restsOn` reads each one again, so the two tests do not
+      give a different result.
+   7. Tests: `server/host/person-waits.test.ts:176-185` (it waits, and a
+      reply of the person ends it), `:187-194` (a plain report and a
+      question of 8 days ago do not wait), `:207-216` (a restart),
+      `server/message-db.test.ts:606-615` (the index and the query plan).
+   8. Commit `19fe17442e` (v0.1.193), issue #8320. Sections: 3.3, 3.8.
+      Problem of `changelog.md` section 5: "A turn or a wait that does not
+      end". The routine waited on the person, and no surface said so. It
+      fixes one case of that theme.
+2. **A later plain report of the same routine ends its old question.** A
+   routine that asked one day and ran with no question the next day stayed
+   under Needs you. Now `restingRoutineAsk` reads from the newest row back
+   and keeps a set of the routines whose newer report asks nothing (`:39`,
+   `:45`). It skips an older question of a routine in that set (`:46`). A report of another
+   routine does not end the question. Each new routine report in a watched
+   thread refreshes it (`:134`). Test `server/host/person-waits.test.ts:196-205`.
+   Commit `3e1006ec6d` (v0.1.193), the same issue #8320, the same day as
+   item 1. Problem of section 5: "A turn or a wait that does not end". This
+   fixes a gap that item 1 made.
+3. **A card older than 7 days no longer marks its bot as waiting.**
+   `restsOn` already left a card older than the window. But the map
+   `resting` in memory kept the card, and each change of the bot showed it
+   again. The commit message says that the bot "read 'waiting on the user'
+   after each turn until a restart". Now:
+   1. `pastWindow` is the one test of the window (`:59`). `restsOn` uses it
+      (`:68`).
+   2. On a change of the bot, a kept wait past the window refreshes its
+      thread, and the refresh removes it. A wait in the window shows as
+      before (`:150-154`).
+   3. `waiting()` leaves out a wait past the window (`:171`).
+   4. Test `server/host/person-waits.test.ts:100-112`.
+   5. Commit `d0bc0b7d8f` (v0.1.193). Problem of section 5: "A turn or a
+      wait that does not end" (v0.1.151, a chat "marked busy with nothing
+      running, and Stop couldn't clear it"). It fixes one case. The state in
+      memory and the stored rows disagreed.
+   6. No timer refreshes the map. A card that passes the window with no
+      later event can still show `waiting-on-you` until the next event of
+      that thread or bot. This is plausible from the code (`:126-156` has
+      only event paths), and not tested.
+4. **The Today item of a question says when an automation refuses webhook
+   events.** A run that waits on a card counts toward the unfinished runs
+   of its webhook (`server/routines.ts:843-847` counts `queued`, `running`
+   and `waiting`). So the webhook refuses new events with 429 until the
+   person answers (`server/webhooks.ts:749`).
+   1. `TodaySources` has a new optional field `webhooks` with
+      `listAttempts()` (`server/today.ts:55-56`). A run record can have a
+      `webhookId` (`:44`). The server passes `webhooks` to both callers of
+      the Today report (`server/index.ts:5549`, `:12001`).
+   2. `needsYou` now keeps the `requestId` of the question card of each
+      thread (`server/today.ts:273`, `:293`).
+   3. It takes the attempts with status 429 whose reason text matches
+      `/unfinished/` (`:348`). Then it reads the runs of the last 7 days.
+      A run in status `waiting`, with a `webhookId` and a thread, needs
+      such an attempt of its webhook after its start (`:349-352`).
+   4. If one exists, the question item of that thread gets the text
+      "{name} refuses new events until you answer: {question}", key
+      `chat.notice.eventsRefused` (`:353-356`,
+      `server/chat-notices.ts:61`). The item stays a `question` item.
+   5. Test `server/today.test.ts:314-335`. A 429 for a rate limit, or a 429
+      of another webhook, does not change the item. A run that runs again
+      gives the plain item back.
+   6. Commit `6087245787` (v0.1.193). Commit `b80ca948f1` (v0.1.193) reads
+      only the runs of the last 7 days (`listRuns(now - NEEDS_YOU_WINDOW_MS)`,
+      `:349`). Problem of section 5: "One slow or stuck part blocks all the
+      others". A question that nobody answers stops a webhook from taking
+      events. These commits only name that block. They do not remove it.
+5. **A question card can now be declinable.** `runtimeRequestCardFields`
+   copies `declinable: true` from the event into `questionRequest`
+   (`server/request-card.ts:24`). New optional fields:
+   `AskQuestion.optional` ("The card may be submitted without this
+   answer", `packages/phone-protocol/src/ask-question.ts:34-35`),
+   `QuestionRequestCardData.declinable` ("The person may decline: the asker
+   hears the refusal instead of waiting out its timeout", `:44-45`) and
+   `declinable` on `request.opened`
+   (`packages/phone-protocol/src/runtime-events.ts:155-157`). A search finds
+   only two places that set it: the MCP elicitation forms of the Claude
+   driver and of Codex (`server/drivers/claude-elicitation.ts:88`,
+   `server/drivers/mcp-elicitation-form.ts:207`). So an MCP server that asks
+   for a few fields is a new source of question cards. This reader did not
+   read those two files. Another worktree owns the commit. Commit
+   `fae1b3d895` (v0.1.193). Sections: 3.2, 4.1, 4.2. Before, the driver
+   declined such a call at once, so no wait existed. Now the call waits on
+   the person. `declinable` is there so that the wait does not end only at
+   the timeout of the MCP server (the comment at `ask-question.ts:44`).
+   Problem of section 5: "A turn or a wait that does not end".
+6. **The resume text after a question can name a usage limit.**
+   `composeResume` has a new last argument `limits`
+   (`server/runtime/envelope.ts:252`, `:264`). When a teammate's AI usage
+   limit stopped settled work, `limitLine` adds who stopped, when the limit
+   resets, and what to do (`:254-261`). The text for a teammate that stopped
+   on a question gets the same line at its end (`:272`). Commit
+   `c08ab31bbb` (v0.1.193). Another worktree owns it. Section 3.3.
+7. **The text "The person answered" is now read in the code.** Section 9
+   said that `server/runtime/envelope.ts` was not read. At `eb9059671`
+   `answerLine` quotes the question and gives `The person answered:
+   "<answer>".` (`:111-123`, `:122`). A bot's answer gives `@<name>
+   answered: …` (`:121`). A default gives "Nobody was asked, at this
+   level: …" (`:118-120`). The person's answer and a bot's answer are not
+   cut (`:117`). This file did not change in the range for this function.
+
+Lines that moved. These are read at `eb9059671`. They are not the old line
+plus a count, because the files changed before `b73c43d5e` too.
+
+| Cited as | At `eb9059671` |
+|---|---|
+| `server/message-db.ts:540-550` (the Today rows of 7 days) | `attentionRows` `:535-546`, `openCardRows` `:548-554`, `threadsWithCardsSince` `:556-566` |
+| `server/request-card.ts:12`, `:19`, `:21-25` | `:12`, `:19`, `:21-25` (one line changed in place, `:24`) |
+| `message-db.ts:545`, `:557` (section 5.6, the Inbox filter) | `:540`, `:552` |
+| `server/today.ts` (344 lines) | 360 lines |
+
+Checked, with no change of a question card: the commits `93ed15d797`,
+`19699b33f6`, `3f0562e09e`, `3d311f3d8b`, `832e0d2ceb` and `fc2b726eba`
+change `server/index.ts` or `packages/phone-protocol/src/wire.ts` for
+check-backs, the lent computer card and room posts of a run. The commit
+`398538b44c` changes the connection items of Today
+(`APP_WORD_CHARS` 5 to 4, `server/today.ts:74`), not the questions.
+
+Read for this section: `server/host/person-waits.ts` (191, completely),
+`server/request-card.ts` (34, completely), `server/today.ts` (360, ranges
+40-75, 255-360), `server/message-db.ts` (992, ranges 20-30, 54-100,
+258-285, 500-570), `server/runtime/envelope.ts` (307, ranges 105-125,
+225-285), `server/index.ts` (lines 4905, 5549, 12001), and the diffs of
+the commits named above.
 
 ## 2. Files read completely
 
@@ -348,6 +530,13 @@ reply shape of its engine.
 | Chat API | function tool `ask_user` (`openai-chat.ts:811-831`) | none (`chat-tool-approval.ts:75-96`) | deny/system (`openai-chat.ts:893`, `chat-tool-approval.ts:117-120`) | tool result `{ok:true, text}` (`openai-chat.ts:829`) | set when tools are on (`openai-chat.ts:957`) |
 | Muse Code | `userInput/requested` notification (`muse-code.ts:497-504`) | none | deny/system (`muse-code.ts:383-386`) | `userInput/answer` (`muse-code.ts:708-720`) | **none** (`muse-code.ts:646-661`) |
 
+Since v0.1.193 an MCP elicitation form of the Claude driver or of Codex
+also opens a question card, with `declinable: true`
+(`server/drivers/claude-elicitation.ts:88`,
+`server/drivers/mcp-elicitation-form.ts:207` at `eb9059671`). This file
+did not read those drivers. See item 5 of the section "Changes up to
+`eb9059671`" (changed in v0.1.193).
+
 Details that matter for the port:
 
 - **Claude.** `ask_user` shows only when the tool scope of the bot allows
@@ -415,6 +604,12 @@ Details that matter for the port:
 5. An approval that nobody answered in handed-on work also parks the work
    as a question, with "Default: Try again" (`waiting-on-person.ts:70-76`,
    `runtime-coordinator.ts:695`).
+6. A routine's report that ends on NEEDS INPUT is a different path. It
+   makes no card and parks no work. Since v0.1.193 the text row waits on
+   the person under Needs you, until the person writes in that thread or a
+   later report of the same routine asks nothing
+   (`server/host/person-waits.ts:31-49` at `eb9059671`). Items 1 and 2 of
+   the section "Changes up to `eb9059671`" (changed in v0.1.193).
 
 ### 3.4 The person answers in the window
 
@@ -603,7 +798,12 @@ Notes:
    `runtime.test.ts:1063-1080`).
 7. Today lists an open question for 7 days only (`shared/today.ts:66`,
    `message-db.ts:540-550`). After that it drops from Today, but it stays
-   open.
+   open. At `eb9059671` the rows come from `attentionRows`
+   (`server/message-db.ts:535-546`, `server/today.ts:261`). Since v0.1.193
+   the item of a question also says when its automation refuses new
+   webhook events (`server/today.ts:347-357`). A card past the 7 days no
+   longer marks its bot as waiting (`server/host/person-waits.ts:150-154`,
+   `:171`) (changed in v0.1.193).
 
 ### 3.9 At a restart
 
@@ -675,6 +875,8 @@ Notes:
 | `MAX_LABEL` | 120 | 16 |
 | `MAX_DESCRIPTION` | 400 | 17 |
 | `MAX_CUSTOM_ANSWER` | 2,000 | 18 |
+| `AskQuestion.optional?` (changed in v0.1.193) | "The card may be submitted without this answer (an MCP schema's optional field)" | 34-35 at `eb9059671` |
+| `QuestionRequestCardData.declinable?: true` (changed in v0.1.193) | the person may decline, and the asker hears the refusal | 44-45 at `eb9059671` |
 | `MAX_CHOICES` | 5, for a flat `choices` list | 147 |
 | `MAX_QUESTION_ID` | 200 | 314 |
 | `QUESTION_DISMISS_MESSAGE` | "The user closed this question without answering. Use your best judgment and continue." | 9 |
@@ -1015,7 +1217,27 @@ Where the reference breaks our rules in `AGENTS.md`:
 - `server/permission-proxy.test.ts` and `server/teammate-follow-ups.e2e.test.ts`
   were not read.
 - `server/runtime/envelope.ts` was not read. The text "The person answered:
-  …" is seen only in tests.
+  …" is seen only in tests. Resolved in the update to v0.1.193: the text is
+  at `server/runtime/envelope.ts:122` at `eb9059671`.
+- (v0.1.193) How a decline of a `declinable` question card reaches the
+  asker. Section 3.7 says that the X refuses an open question with 409
+  (`server/card-dismissal.ts:13-14`), and that file did not change in the
+  range. The drivers `server/drivers/claude-elicitation.ts` and
+  `server/drivers/mcp-elicitation-form.ts` and the UI were not read.
+- (v0.1.193) Who sends the notification of a routine question.
+  `person-waits` sends none for it (`server/host/person-waits.ts:128-132`).
+  `server/automation-reports.ts` was not read.
+- (v0.1.193) Whether a card that passes the 7-day window with no later
+  event keeps its thread as `waiting-on-you`. No timer refreshes the map
+  (`server/host/person-waits.ts:126-156`).
+- (v0.1.193) Commits of the range that change cited files and that this
+  reader did not read: `52e796a492` (`server/message-db.ts`, 4 lines added
+  and 1 removed), `6a6b2e588c` and `1ac2220a4c`
+  (`server/routes/bot-messages.ts`, the answer route of sections 3.4 and
+  3.5), `c08ab31bbb` (`server/runtime/runtime.ts` and
+  `server/runtime-coordinator.ts`, the 24 h and 72 h rules and the NEEDS
+  INPUT parse), and `a2a929da57`, `80b69d9d11`, `c08ab31bbb`
+  (`packages/phone-protocol/src/wire.ts`). Other worktrees own them.
 - Where the `quotaSwitch` card is made, and if it carries `tool` or
   `requestType`.
 - The Inbox internals: `server/host/person-inbox.ts`, `server/ask-routing.ts`,

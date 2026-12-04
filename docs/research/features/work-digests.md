@@ -6,6 +6,10 @@ the server, and how the window shows the result as a receipt.
 
 - Reference: the reference project at commit `fcce0b6de` (13 commits after
   the tag v0.1.182). Each path below is relative to its clone.
+- Updated to `eb9059671` (the tag v0.1.193, 2026-12-03): the section
+  "Changes up to `eb9059671` (v0.1.193)" and each statement marked
+  "(changed in v0.1.193)" have lines at `eb9059671`. The commits from
+  `fcce0b6de` to `238f2c67e` are still not read for this file.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - `digests.md`: "Work summaries (digests and receipts) on each reply;
@@ -201,6 +205,85 @@ by 4 to 22:
 At `fa1a92378`, `server/checkpoints.ts` has 945 lines and
 `server/checkpoints.test.ts` has 737. Section 2 keeps the count at
 `fcce0b6de`.
+
+## Changes up to `eb9059671` (v0.1.193)
+
+One reader read the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193, 2026-12-03) on the backend files that this
+file cites. Each line in this section is at `eb9059671`. Each commit of
+the range is first in the tag v0.1.193. `changelog.md` has no row for
+v0.1.193 yet. The commits from `fcce0b6de` to `238f2c67e` are still not
+read for this file. The update to v0.1.190 found no change for this file,
+and the update to v0.1.192 did not assign it. This section does not fill
+the gap.
+
+1. **The shell-timeout hint keeps its warning of an unknown outcome for
+   each disk search that can do more than search.**
+   1. At `eb9059671` the hint has three parts (`server/shell-timeout-hint.ts:19-25`):
+      "That command hit the shell time limit and its output was lost. Do
+      not rerun it the same way.", then the warning `UNKNOWN_OUTCOME`
+      (`:10-12`), then the advice for a disk search or for a larger
+      `timeout`.
+   2. The warning says that a stopped command "may already have taken
+      effect" (`:10-12`). The bot must check the real state before it runs
+      the command again. It came in commit `e9b81c01e5` (first in the tag
+      v0.1.187), inside the gap from `fcce0b6de` to `238f2c67e`. That
+      commit is not read here. Section
+      3.8 does not have the warning, because the catch-up is not done.
+   3. At `b73c43d5e` each command that `DISK_SCAN` matched lost the
+      warning. `DISK_SCAN` also matches `sudo find /`, a `find /` after
+      `;`, `&`, `|` or `(`, and a `find /` with `-delete` or `-exec`
+      (`:5`).
+   4. Now only `SIMPLE_DISK_SCAN` drops the warning (`:6`, `:18`, `:21`).
+      It matches a command that is only `find /`, with at most one `-name`
+      or `-iname` and one plain pattern.
+   5. The advice of `mdfind` or a folder with `-maxdepth` still follows
+      `DISK_SCAN` (`:17`, `:22-23`). So `sudo find / -name x` now gets the
+      warning and the `mdfind` advice.
+   6. Tests: 14 commands keep the warning, for example
+      `find / -name x -delete`, `find / -name x | tee results.txt`,
+      `find / -name "$(some-command)"` and `find / -type f -name x`
+      (`server/shell-timeout-hint.test.ts:55-77`). Four simple searches do
+      not get it (`:79-85`).
+   7. Commit `c08ab31bbb` (v0.1.193), a train of contributor pull requests.
+      Another worktree owns the commit. Section 3.8. Problem of
+      `changelog.md` section 5: "The same work done or delivered two times,
+      or lost". A search that also deletes or writes was told that it
+      changed nothing, so a bot could run it again. The commit fixes that
+      case.
+2. **A new partial index next to the Today indexes.** `messages.db` has
+   the new index `messages_routine_asks` on routine questions
+   (`server/message-db.ts:27-28`, `:77`). It does not cover digest rows.
+   The digest rows of Today still use `messages_work_at`
+   (`:25`, `:71`, `:505-513`, `:535-546`). Commit `19fe17442e` (v0.1.193).
+   Section 4.3. See [`question-cards.md`](question-cards.md) for the
+   routine questions.
+
+Lines of `server/message-db.ts` that this file cites. These are read at
+`eb9059671`. They are not the old line plus a count, because the file
+changed before `b73c43d5e` too. The file has 992 lines.
+
+| Cited as (at `fcce0b6de`) | At `eb9059671` |
+|---|---|
+| `:21-23` (the kinds of the Today rows) | `:23-25` |
+| `:40-50` (the pragmas) | `:53` |
+| `:51-60` (the table `messages`) | `:55-64` |
+| `:67` (the partial index of the Today rows) | `:71` |
+| `:89-95` (`command_receipts`) | `:93-99` |
+| `:254-272` (`withCommandReceipt`) | `:261-276` |
+| `:495-550` (the Today and attention rows) | `workRows` `:505-513`, `attentionRows` `:535-546` |
+| `:516` (the digest at `$.digest`) | `:511` |
+| `:826-858` (search ranks digests after text rows) | `:828-829` |
+
+Not read for this section: commit `52e796a492` changes 4 lines and removes
+1 in `server/message-db.ts`. Another worktree owns it. The lines of
+`server/index.ts` that this file cites are not mapped to `eb9059671`.
+
+Read for this section: `server/shell-timeout-hint.ts` (31, completely),
+`server/shell-timeout-hint.test.ts` (ranges 28-46, 55-85),
+`server/message-db.ts` (992, ranges 20-30, 54-100, 258-285, 500-570, and lines
+828-829 by a search), and the diffs of `c08ab31bbb` (this file only) and
+`19fe17442e`.
 
 ## 2. Files read completely
 
@@ -587,7 +670,10 @@ The late-result window (`server/host/late-tool-results.ts`):
    `PostToolUseFailure` with "Command timed out after …"
    (`server/shell-timeout-hint.ts:3-4`).
 2. The server answers with `additionalContext`: do not run it again the same
-   way. For a `find /` command, it names `mdfind -name` or a `find` with
+   way. At `eb9059671` the answer also has a warning that the outcome is
+   unknown, except for a simple `find /` search
+   (`server/shell-timeout-hint.ts:6`, `:10-12`, `:18-21`) (changed in
+   v0.1.193, and before it in `e9b81c01e5`). For a `find /` command, it names `mdfind -name` or a `find` with
    `-maxdepth`. Else it names a larger `timeout`, up to the cap
    (`:7-16`, `:18-21`).
 3. The cap is one day: `BASH_MAX_TIMEOUT_MS = 24 * 60 * 60_000`
