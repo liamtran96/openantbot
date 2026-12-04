@@ -596,3 +596,113 @@ of the table in section 5 of `docs/research/changelog.md`.
   not the environment", v0.1.92; secrets "no longer visible to a Codex
   bot's shell commands", v0.1.101).
   - Source: research section "Changes up to `54a74441f`", item 6, and 3.6.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". It covers the commits from `b73c43d5e` (the tag
+v0.1.192) to `eb9059671` (the tag v0.1.193). Each line of the reference
+here is at `eb9059671`. The numbers of the problems follow the order of the
+table in section 5 of `docs/research/changelog.md`.
+
+- **P1331, adapter part (plan, step 9, `bot-engine`, with P623). An empty end of a turn
+  asks the adapter for the state of its sign-in.** This is part of P1331 of
+  [`recovery-and-pausing.md`](recovery-and-pausing.md) (with its `Driver` part in
+  [`driver-contract.md`](driver-contract.md)), so it gets one P-number.
+  This part adds the typed source of the state. The ACP core of step 9
+  gives an adapter one optional function: after a turn that ended with
+  nothing said, it returns `SignInLost` or nothing. With `SignInLost` the
+  turn ends with the typed stop reason "auth required" and the setup
+  flag, not with "empty turn". The adapter gets the state from a typed
+  source with a version: an error code of the engine that a test fixture
+  of that CLI version holds, or a sign-in status command of the CLI. Each
+  word pattern is data of the adapter, with the CLI version that it was
+  seen on.
+  - Kind: follows the reference for the core and the stop reason
+    (`server/drivers/acp/turn-state.ts:180-182`, `core.ts:500`,
+    `driver-hooks.ts:59`; `cd3cb098f4`). Better than the reference for the
+    source.
+  - **Problem in the reference:** Kimi finds the lost sign-in by the words
+    of the error ("authentication required", and not "mcp") and by the
+    revoked mark in the private token file of the CLI
+    (`kimi-expired.ts:8-16`, `kimi.ts:45-65`, kimi-code 2.5.2). A new
+    wording or a new file layout makes the check silent, and the turn
+    ends as "empty turn" again. The release problem: #4 "Sign-in to an
+    engine, and engine CLIs that change" ("An expired Claude sign-in is
+    recognised", v0.1.153; "a brief sign-in hiccup is no longer reported
+    as signed out", v0.1.177).
+  - Importance: medium.
+- **P1323, driver part (plan, step 9, with the usage store of P378 to P383).** This is
+  part of P1323 of [`usage-and-budgets.md`](usage-and-budgets.md), so it gets
+  one P-number. **The token
+  count of an engine with no usage in its reply is a capability of the
+  driver, with bounds that the core owns.** A driver states where its
+  usage comes from: the reply, a usage update, or a log of the CLI. For a
+  log, the core gives the adapter a reader with a byte limit, a time limit
+  and no links. The core reads it before the turn settles.
+  - Kind: judgment call. The reference reads the private session log of
+    Kimi, `wire.jsonl`, with these bounds: only the appended bytes, at
+    most 32 MiB, no links, a session id of `[\w-]+`, and a wait of up to
+    2 s for the end record inside the turn (`kimi-usage.ts:13-36`, `:67`;
+    `core.ts:1286`, `:1321`; `7dc7efbdba`). Before, each Kimi turn was
+    booked with 0 tokens. After a Stop it books nothing (`18dc199a03`).
+    So a stopped turn shows 0 tokens. The release problem: #13 "Usage and
+    cost numbers corrected" ("count cache reads in a turn's input",
+    v0.1.92; "Cached input is counted", v0.1.170). The log is private to
+    the CLI, so it is also #4. We may book the tokens of a stopped turn
+    when the log has them. The author decides.
+  - Importance: medium.
+- **P1324 (plan, step 9, a field of the record of P609). The minimum
+  version of an engine is data of the adapter, and the core checks it at
+  each `initialize`.** The core reads the version that the engine
+  reports in `initialize` and compares it with the minimum of the
+  adapter. An older engine ends the turn with a typed setup refusal that
+  names the version. A version with no `x.y.z` is "not known" and the
+  status shows it. It does not pass in silence.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the core checks no minimum version
+    (`version-probe.ts:20-31` is not called by the core). Only the
+    Antigravity adapter checks one, in two places
+    (`antigravity-acp.ts:541`, `antigravity.ts:271-272`,
+    `antigravity-runtime.ts:232-248`; `ac1c8436d6`). A version string with
+    no `x.y.z` passes (`antigravity-runtime.ts:236-238`). The other
+    engines run until a call fails. The release problem: #4 ("recover
+    after upgrading", v0.1.54; "failed on Codex 0.160", v0.1.101).
+  - Importance: medium.
+- **P1325 (plan, step 9). The `clientInfo` of `initialize` is one constant:
+  the name of our app.** No adapter can change it.
+  - Kind: follows the reference (`driver-hooks.ts:12`, `core.ts:1084`;
+    `f17564b6d2`). Before, the reference gave the name of another editor
+    to an old Antigravity runtime, to get models that runtime keeps for
+    that editor. Then it removed that. The release problem: #6 "A feature
+    added, then removed or reversed".
+  - Importance: low.
+- **P1326 (plan, step 9, with P103). The app never opens the token file of
+  an engine CLI.** A sign-in check looks only at the presence, the size
+  and the time of the file, or runs a status command of the CLI. A CLI
+  that needs a sign-in method gets one only when a key is set or the file
+  exists.
+  - Kind: better than the reference. The reference does this for Gemini
+    and Antigravity (`gemini.ts:14-27`, `antigravity-acp.ts:333-337`;
+    `4c8aa6709a`, `ab2fba1369`).
+  - **Problem in the reference:** in the same release, Kimi still parses
+    the token values of its CLI, and now reads them again after each empty
+    turn (`kimi.ts:34-43`, `:45-65`). So the rule depends on the engine.
+    The release problem: #5 "A secret or an access right in the wrong
+    place" (Credentials in "process arguments", v0.1.19; secrets "no longer
+    visible to a Codex bot's shell commands", v0.1.101).
+  - Importance: medium.
+
+### New facts at `eb9059671` for proposals that exist
+
+- **P623:** the Kimi adapter now maps the error `-32000` "Authentication
+  required" to `invalid_credentials`, and an empty turn with the revoked
+  mark to `auth_required` (`kimi-expired.ts:12-16`, `kimi.ts:609-613`).
+  This closes P623 in part, for a Kimi turn. The device sign-in controller
+  was not read again. See P1331 of
+  [`recovery-and-pausing.md`](recovery-and-pausing.md).
+- **P61 and P1225:** the train `52e796a492` made
+  `stripWorkspaceCredentialEnv` compare names without case
+  (`server/credential-env.ts:58-62`), but the ACP core still deletes keys
+  by their exact name (`core.ts:341-343`). See P1328 in
+  [`acp-core.md`](acp-core.md).

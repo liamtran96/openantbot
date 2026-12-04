@@ -235,6 +235,64 @@ place), `556b87855`, `ef1152cc3`, `e7d05507d`, `b59f722bc`, `646196e21`,
 button only gets `data-composer-end="stop"`), and `b57f40e4d` (the fake
 Claude CLI, one line in place).
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the range `b73c43d5e..eb9059671` (batch 19). The tag
+v0.1.193 is commit `eb9059671`. Each line number in this section is at
+`eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read for
+this file. But `git diff 54a74441f b73c43d5e` is empty for
+`server/engine-memory.ts` and `server/procs.ts`, so the lines at
+`54a74441f` are the base of this section. The problem numbers are the rows
+of section 5 of [`../changelog.md`](../changelog.md), counted 1 to 17 as in
+the section above.
+
+1. **The memory wrapper keeps one owner for each thread** (train Z1,
+   `52e796a492`, v0.1.193). `withEngineMemory` acts only when the memory
+   gate is on (`memory.enabled`, `server/engine-memory.ts:884`; its doc
+   comment names a Cloud home, `:878-882`).
+   - It keeps one `Owner { turnId?, controller?, terminal }` for each
+     thread (`:887-888`), in place of a map of abort controllers.
+   - One `onEvent` subscription to the driver sends each event to the
+     listeners of the wrapper (`:912-920`, `:925-928`). Before, each
+     `onEvent` call added its own subscription, and a separate listener
+     ended the place at each `turn.completed`.
+   - The owner gets its turn id from `turn.started` (`:914`) or from the
+     result of `sendTurn` (`:958`).
+   - A `turn.completed` ends the owner only when it names the turn of the
+     owner, names no turn, or the owner has no id yet (`:916-918`). Then
+     `finish` runs on a microtask (`:893-897`). `finish` does nothing when
+     the thread has a new owner.
+   - A newer `sendTurn` on the thread ends the earlier owner at once
+     (`:932-934`). The code comment: "an end the wrapper missed must never
+     hold it, and the driver refuses a real overlap".
+   - A wait for memory that stops throws `TurnNotStartedError` with the
+     turn id of the owner, or a new id when the owner has none (`:937`).
+   - `memory.limited()` is read inside the `try` (`:953`), so a failed
+     admission of a turn also reaches `finish` (`:965`).
+   - `interruptTurn` aborts the wait only for the turn of the owner, an
+     unknown id, or no id (`:969-972`).
+   - Tests: `server/engine-memory-turn-ownership.test.ts:38`, `:68`, `:86`,
+     `:105`.
+   - The commit text: a completion with no turn id could leave the thread
+     refused for good. Problems: 1 and 7.
+   - Sections: 3.11 (the turn gate), 9 (a driver that never emits
+     `turn.completed`).
+2. **A boxed spawn carries the shared sign-in folders** (`cd3cb098f4`,
+   v0.1.193). `boxedSpawn` gives the box `homed.signInFolders` next to
+   `home` and `shared` (`server/procs.ts:348`). The commit text says that
+   the box binds these folders at their own path, so all bots of a team
+   share one sign-in of an engine whose tokens rotate (Kimi). The box side
+   (`server/bot-box/`) is not in this group and was not read. No line of
+   `procs.ts` moved. Sections: 3.1 (no statement changes). Problem: 4.
+
+**Lines that moved.**
+
+| File | Cite in this file | At `eb9059671` |
+|---|---|---|
+| `server/engine-memory.ts` (980 lines) | "stopped while waiting for memory" `:918`; `engineAdmission` `:923` | `:937`; `:951` |
+
+The other files of train Z1 change no statement of this file.
+
 ## 2. Files read completely
 
 Kill the process tree, and Windows (subagent 1):
@@ -260,7 +318,7 @@ The process budget and memory (subagent 2):
 - `server/idle-and-cap.test.ts` (216)
 - `server/bot-memory-cap.ts` (460), `server/host/bot-memory-cap-host.ts` (35)
 - `server/perf/process-health.ts` (181), its test (162)
-- `server/engine-memory.ts` (954)
+- `server/engine-memory.ts` (954; 980 at `eb9059671`, where only `:440-480` and `:878-980` were read again)
 
 The Stop path (subagent 3):
 
@@ -736,7 +794,10 @@ each gate, in this order:
    limit is the lower of the plan limit and the server limit. The server
    limit is the lower of memory / 700 MB and the pids limit / 60 tasks
    (`process-room.ts:43-45`). A turn over the limit waits in a queue with
-   **no time limit**. It ends only on abort. The person gets a notice at once
+   **no time limit**. It ends only on abort. At `eb9059671` a newer turn
+   on the same thread also ends the place of the earlier turn in the
+   memory wrapper (`server/engine-memory.ts:932-934`) (changed in
+   v0.1.193). The person gets a notice at once
    and each 10 minutes (`engine-memory.ts:40`, `:547-558`). The queue puts
    the work of the person first, and bot work that waited 5 minutes
    (`:836-845`). The gate is on only for a Cloud host, a container with a
@@ -1156,6 +1217,9 @@ feature:
   before the child exits.
 - Whether a driver that never emits `turn.completed` and never throws holds a
   place in the turn gate for ever (`engine-memory.ts:538`, `:883`, `:940`).
+  Partly answered at `eb9059671`: the memory wrapper now ends that place at
+  the next `sendTurn` on the same thread (`server/engine-memory.ts:932-934`,
+  `52e796a492`). A thread that gets no next turn still holds it. Not run.
 - That "A stuck engine stops in minutes, not 15" (v0.1.132) is the 5-minute
   `DEFAULT_NO_SIGNS_STOP_MS` of ACP (`quiet-status.ts:325`). It is likely,
   but the release text is not in the clone.

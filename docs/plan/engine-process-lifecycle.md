@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/engine-process-lifecycle.md`](../research/features/engine-process-lifecycle.md)
 (batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 for the range
-`fa1a92378..54a74441f`, the tag v0.1.190). The steps, the pull requests and the
+`fa1a92378..54a74441f`, the tag v0.1.190, and on 2026-12-03 for the range
+`b73c43d5e..eb9059671`, the tag v0.1.193). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -254,3 +255,55 @@ of its table.
     (v0.1.81, v0.1.180, and this change in v0.1.190).
   - Source: research section "Changes up to `54a74441f`", item 3, and
     section 3.11.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`, the tag v0.1.193. The lead gives these proposals their
+P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the order
+of its table.
+
+- **P1332 (plan, steps 9 and 11, `bot-core`, with P54, P70 and P1211). A
+  place in the turn gate is a typed permit of one turn.** The admission
+  gives a `TurnPermit { thread, turn_id }`. The permit ends when it is
+  dropped, when `turn.completed` of that `TurnId` comes, when the runtime
+  ends the turn, or at a time limit. A `turn.completed` always has a
+  `TurnId` (D20), so no event with no id can end or keep a permit.
+  - Follows the reference in its behaviour: one owner for each thread, a
+    newer turn on the thread ends the earlier place, and a stale id does
+    not stop the wait of the current turn
+    (`server/engine-memory.ts:887-897`, `:912-920`, `:932-934`, `:969-972`;
+    tests `server/engine-memory-turn-ownership.test.ts:38`, `:68`, `:86`,
+    `:105`; train Z1 `52e796a492`).
+  - **Problem in the reference:** before v0.1.193, "a completion with no
+    turn id left the thread refused for good" (the commit text). The fix
+    keeps one owner for each thread, but a driver that never emits
+    `turn.completed` still holds the place until the next turn on the same
+    thread (`:932-934`). A thread that gets no next turn holds it longer.
+    Inferred, not run. The place is a map entry that `finish` must delete
+    on each path (`:893-897`, `:965`). The release problems: 1 "A turn or a
+    wait that does not end" and 7 "'Busy' and races between bots"
+    (v0.1.180, v0.1.193).
+  - Importance: high where the gate is on: a Cloud host, a container with
+    a limit, or a set `OMB_TURNS_MAX_RUNNING` (the wrapper acts only when
+    `memory.enabled`, `server/engine-memory.ts:884`). Low for the desktop
+    app, where it is off.
+
+## New facts from the update to `eb9059671` (v0.1.193)
+
+- **P70:** the memory wrapper of the reference keeps one owner for each
+  thread (`server/engine-memory.ts:887-888`). See P1332. The cited
+  "stopped while waiting for memory" is at `:937`, and `engineAdmission`
+  is at `:951`.
+- **P69 and P95:** a boxed spawn of the reference now gives the box the
+  shared sign-in folders of the engine home (`server/procs.ts:348`, commit
+  `cd3cb098f4`). The bind itself is in `server/bot-box/`, which this group
+  did not read.
+- **P73:** a question card can now be declinable. The person declines an
+  MCP elicitation form, and its tool call ends at once in place of a wait
+  to its time limit (`packages/phone-protocol/src/runtime-events.ts:155-157`,
+  `server/request-card.ts:24`, commit `fae1b3d895`). This is one more way
+  to end a question wait. It does not give a question of Claude or Codex a
+  time limit.

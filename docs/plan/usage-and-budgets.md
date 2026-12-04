@@ -2,7 +2,8 @@
 
 The proposals from the research file
 [`../research/features/usage-and-budgets.md`](../research/features/usage-and-budgets.md)
-(batch 7, reference commit `96ff84455`). The steps, the pull requests and the
+(batch 7, reference commit `96ff84455`; updated to `54a74441f`, the tag
+v0.1.190, and to `eb9059671`, the tag v0.1.193). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -248,3 +249,56 @@ The main session gives the P-numbers.
   - Source: `server/side-jobs.ts:174-206`;
     `server/usage-attribution.ts:18-46`; `server/usage-ledger.ts:301-340`
     (all at `54a74441f`); commit `e3df8bf5c`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the commits of batch 19 that change the booking, from
+`b73c43d5e` to `eb9059671` (2026-12-03, the tag v0.1.193). The range from
+`54a74441f` to `b73c43d5e` is not read for this file. Each line is at
+`eb9059671`. The WA labels run once across the plan files of this update, so this
+file starts at P1323.
+
+- **P1323 (plan, step 5 and the ACP adapter, later, `bot-engine`). A driver
+  whose engine gives no usage in its answer reads it from the engine's
+  own record, through a typed hook, with a fixed wait.** The driver part
+  is in [`acp-engine-details.md`](acp-engine-details.md). The adapter gets
+  the tokens of one turn from the engine's log and puts them on
+  `turn.completed` (P378), not on a later update. The result is a type
+  with three cases: `Counted(TurnUsage)`, `NotReported` and
+  `Unreadable { why }`. A field that one step leaves out is `None` for that
+  step only, and the turn sums the steps that have it, with a mark that the
+  sum is partial. The wait for the end record has a limit that the driver
+  states as a capability, and the turn settles when the limit ends.
+  - Follows the reference: Kimi Code gives only a `stopReason` in its
+    answer, so the driver reads the appended bytes of its session log, with
+    no link and a size limit, and sums the steps of the main agent's turn
+    and of its subagents (`server/drivers/acp/kimi-usage.ts:1-6`, `:17`,
+    `:35-39`, `:64-86`, `:164-178`; commit `7dc7efbdba`). A turn that a
+    Stop settled books nothing from the log (`server/drivers/acp/core.ts:1321`;
+    commit `18dc199a03`).
+  - **Problem in the reference:** one step with no `inputCacheRead` makes
+    the cached input of the whole turn unknown (`kimi-usage.ts:128`). The
+    check waits up to 40 times 50 ms for `turn.ended` before the settle,
+    so a turn can end up to 2 s later (`:32`, `:155-163`). The driver sends
+    the tokens as `thread.token-usage.updated`, and no ACP `turn.completed` has
+    `usage` (`core.ts:502`, `:1060`, `:1369`), so the ledger depends on
+    the order of the events (`core.ts:1320`: "a later context-only
+    usage_update would zero them"). Read from the code, not run. The
+    release problem: "Usage and cost numbers corrected" (each Kimi turn was
+    booked as 0 tokens before v0.1.193).
+
+### New facts for existing proposals (v0.1.193)
+
+- **P378. New facts (v0.1.193):** the ACP driver of the reference still
+  gives no `usage` on `turn.completed` (`server/drivers/acp/core.ts:502`,
+  `:1060`, `:1369`). The Kimi tokens come as the last
+  `thread.token-usage.updated` before the settle (`:1321`). This answers
+  the open question of section 9 of the research file. It supports P378:
+  the usage of a turn belongs on the event that ends it.
+- **P379. New facts (v0.1.193):** the Kimi hook is a driver hook
+  (`server/drivers/acp/driver-hooks.ts:49`, set in
+  `server/drivers/acp/kimi.ts:634`), not a check by engine name. This is
+  the form that P379 asks for.
+- No proposal of this file becomes wrong or not needed in this range. The
+  ledger, caps and price files have no change in the commits that this
+  update read.

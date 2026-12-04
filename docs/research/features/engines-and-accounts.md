@@ -30,6 +30,11 @@ signs them in and out, with one or more accounts for each engine.
   `54a74441f`. No commit up to `54a74441f` is left unread for this
   feature. Six readers read the commits of the range, and the lead checked
   the key claims against the code.
+- Updated on 2026-12-03 to commit `eb9059671` (2026-12-03, the tag
+  v0.1.193). The section "Changes up to `eb9059671` (v0.1.193)" lists the
+  changes of this feature that batch 19 gave to this group. Its lines are
+  at `eb9059671`. The range from `54a74441f` to `b73c43d5e` is not read for
+  this file.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -244,7 +249,7 @@ this file did not describe the part before, so no statement changed.
 | An older Claude CLI starts a new session when the bot's instructions change (see [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) section 3.9) | `5638d70a4`, `642968816`, `af534cdca` | tag | `server/drivers/claude.ts:930-950` | new fact |
 | A Codex conversation near the instruction limit of the provider moves to a new session (see [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) section 3.9) | `b683e4116`, `5b740a190` | tag | `server/drivers/codex-instructions.ts:39`, `:104-108` | new fact |
 | A compacted Gemini or Antigravity tool schema keeps an `items` type on each array. A tuple, an unknown or a cyclic item becomes `{type: "string"}`. The walk has a limit of 8 hops and 4,096 visits. Update (v0.1.190): each Gemini-profile schema gets `items`, also one that fits, after a clean of annotations, `x-*` keys and local `$ref`s. The session share path gives `items` too (`server/tool-schema-profile.ts:276-286`, `:342-357`; `server/tool-list-budget.ts:154-161`; commits `6d28d7a72`, `8ad9b18ed`, `dcb1fdc11`) | `08fc34c51`, `b66e84ee3` | tag | `server/tool-schema-profile.ts:240-292`; `server/tool-list-budget.ts:102-114` | new fact |
-| Antigravity honours `usageMeter: false`: the plan usage does not read its quota | `95cf3d4c7` | tag | `server/plan-usage.ts:163`; `server/engine-limits.ts:107-108` | new fact |
+| Antigravity honours `usageMeter: false`: the plan usage does not read its quota. Update (v0.1.193): commit `3d08bc5a9c` removes the Antigravity usage read, so this rule is gone. `noUsage` is now for a Claude entry with `usageMeter: false` or `requireApiKey: true` only (`server/plan-usage.ts:159`, commit `04f2f824b5`) | `95cf3d4c7` | tag | `server/plan-usage.ts:163`; `server/engine-limits.ts:107-108` | new fact |
 | A provider's short throttle that Grok reports is a rate limit, not the usage limit of the plan | `c7b2af0bb` (#7635) | tag | `server/drivers/acp/grok-signals.ts:39`, `:44-47` | new fact |
 | An added OpenAI-compatible server takes the workspace model and provider only at the workspace server's address | `4a62e5856` | tag | `server/credential-env.ts:70-74`; `server/config.ts:1186-1187`; `server/drivers/openai-compat.ts:167-170` | new fact |
 | An OpenCode usage limit holds only the models of the provider that hit it | `645566fe8`, `2624b5105` (#4878) | after | `server/drivers/acp/opencode-go.ts:782-806`; `server/limit-resets.ts:163-173` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
@@ -333,7 +338,7 @@ model lists.
 | The "More servers" part of the OpenAI-compatible key row has one more line under its subtitle: "Bots on this engine have no terminal and no files of their own. To keep them while using a gateway, add it as a Claude or Codex custom endpoint instead." The line shows always, also with no added server. `f834ec389` said "no terminal or workspace files", and `4224ae1f1` replaced the retired term "workspace files" on the same day. The net diff has only the second text | `f834ec389`, `4224ae1f1` | after v0.1.187 | `src/components/OpenAiCompatServers.tsx:139`; `src/locales/en.json:7731`; mount `src/components/keys/KeysPage.tsx:34`; test `src/components/OpenAiCompatServers.test.ts:61-65` | 5.6 (new fact), 3.15 (the docs page keeps the old words, see the text below) |
 | OpenCode keeps the Go models that a partial model list dropped, while a Go login is on file. OpenCode 2's shared background service can answer before its catalog refetch reaches the Go provider. When the new list has no `opencode-go/` model, the login (`OPENCODE_AUTH_CONTENT` or `auth.json`) has an `opencode-go` entry with a key or a token, and the last good list had Go models, the driver adds those models to the new list. It marks the merged copy "unconfirmed", so that the next start reads the list again. `b86489f07` marked the partial list, not the copy that it returns, and `e4a8ebbca` corrected this | `b86489f07`, `e4a8ebbca` | after v0.1.187 | `server/drivers/acp/opencode-go.ts:241-257`, `:259-276`, `:318-319`, `:472-483`; `server/startup-model-catalog.ts:84-89`, `:124`; test `server/drivers/acp/opencode-go.test.ts:820-847` | new fact (see [`acp-engine-details.md`](acp-engine-details.md), and the text below) |
 | The engine config files that hold a provider key are written with mode 0600, and an existing file gets `chmod 0600` after the write: the Factory `settings.json` of Droid (a custom model with its `apiKey`), the Hermes `config.yaml` (a provider entry with its key) and the OpenCode `opencode.json` (a provider entry with its `apiKey`). Before, each write used the default mode | `9d238a0a2` | after v0.1.187 | `server/drivers/acp/droid.ts:46-53`, `:84`, `:97`; `server/drivers/acp/hermes.ts:86-93`; `server/drivers/acp/opencode-go.ts:456-461` | 3.14 (new fact, see the text below) |
-| When a fresh usage read shows that a Codex limit ended before the reset that its refusal named, the conversations that moved to their backup for that same reset (within 60 s) go back to Codex at their next turn. Before, the clock removed the hold, but the failover record still waited for the old reset time. The server connects the two only for an engine whose driver kind is `codex`. Every usage meter except the Antigravity one holds its engine, so another meter engine, such as OpenCode, keeps the old wait (`server/limit-resets.ts:25-26`, `:174`) | `58a080607` | after v0.1.187 | `server/limit-resets.ts:95`, `:272-277`; `server/limit-failover.ts:74`, `:143-154`; `server/index.ts:8633` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
+| When a fresh usage read shows that a Codex limit ended before the reset that its refusal named, the conversations that moved to their backup for that same reset (within 60 s) go back to Codex at their next turn. Before, the clock removed the hold, but the failover record still waited for the old reset time. The server connects the two only for an engine whose driver kind is `codex`. Every usage meter except the Antigravity one holds its engine, so another meter engine, such as OpenCode, keeps the old wait (`server/limit-resets.ts:25-26`, `:174`). Update (v0.1.193): commit `3d08bc5a9c` removes the Antigravity meter and the rule of `:25-26`, so each reported meter holds its engine. The release is at `:268-273` and the OpenCode line at `:170`. The Codex check is at `server/index.ts:8633` | `58a080607` | after v0.1.187 | `server/limit-resets.ts:95`, `:272-277`; `server/limit-failover.ts:74`, `:143-154`; `server/index.ts:8633` | new fact (see [`recovery-and-pausing.md`](recovery-and-pausing.md)) |
 
 **The Muse Code launch** (`83d9c9c67`).
 
@@ -1236,6 +1241,130 @@ Other cites of `server/index.ts`, `server/config.ts`,
 `54a74441f` through the commits of other groups. They were not mapped
 again.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the commits of `b73c43d5e..eb9059671` that batch 19
+gave to this group. The range from `54a74441f` to `b73c43d5e` is not read
+for this file. Each line number in this section is at `eb9059671`, the
+tag v0.1.193 (2026-12-03). "New fact" means that this file did not
+describe the part before. Other groups own the rest of the range. The
+section gives their commits only where a file of this feature changes.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A save of a provider setting no longer drops `authMode` from the built-in ChatGPT plan entry. Before, the entry ran as a second copy of the first Codex login. Section 5: "Sign-in to an engine, and engine CLIs that change" and "Usage and cost numbers corrected" (one login under two names) | `63ef2d9997`, `9244311672`, `96309a78a4` | v0.1.193 | `server/config.ts:997-999`, `:1118`; `server/instance-fleets.ts:94-107` | 3.9 |
+| A one-time move at start. When the plan holds no sign-in of its own, its bots go to the first Codex entry. The default model and the Automatic recovery backup go with them. The move does not change the backup lists of the bots. Section 5: the same two themes | `9244311672`, `8b985987ad` | v0.1.193 | `server/chatgpt-plan-migration.ts:1-78`; `server/index.ts:495`, `:2749`; `server/drivers/chatgpt-plan-auth.ts:346-349`; `server/store.ts:1653-1683` | 3.9 (new fact) |
+| A plan with no usage reading names the ChatGPT Usage page. Section 5: none | `63ef2d9997`, `8e77a75b76` | v0.1.193 | `server/engine-limits.ts:40`, `:111` | 3.9 |
+| The usage read of Antigravity, its quota meter, the email lookup and the native sign-in reader are deleted. The runtime's own quota errors still hold the engine (commit message). Section 5: "A feature added, then removed or reversed". Judgment call: the nearest other row is "A secret or an access right in the wrong place", because the server used the stored sign-in with Google's own client name | `3d08bc5a9c` | v0.1.193 | `server/plan-usage.ts:14`, `:136`, `:159`; `server/limit-resets.ts:22`, `:268-273`; `server/engine-limits.ts:38`; `server/drivers/antigravity.ts:302-310` (no `account` in the snapshot) | 3.13, 4.3, 6.3, the tables of v0.1.186 and `fa1a92378` |
+| `fae1b3d895` added a "stale" usage row for a native Antigravity sign-in. `3d08bc5a9c` deleted it. The net change is none. Section 6: one more change reversed inside a range | `fae1b3d895`, `3d08bc5a9c` | v0.1.193 | none at the tag | none |
+| An Antigravity account at its usage limit never hands its turn to another sign-in of Antigravity, also with a key. Section 6: the row "A bot at a usage limit" | `49d6fdcafa` | v0.1.193 | `shared/limit-backup.ts:3`; `server/limit-failover.ts:16`, `:27` | 8 |
+| Another sign-in of the same subscription can continue the work at a usage limit when either side bills each use. A side bills each use with `access: "api"` or a pay-per-use key. Before, only the target side counted. Section 6: the row "A bot at a usage limit" | `fd1cc25148` | v0.1.193 | `server/limit-failover.ts:14`, `:23-34`; `server/host/limit-takeover.ts:187`; `server/host/peer-limit-resend.ts:121`; `server/index.ts:8419` | 8 |
+| The spend limit of an Anthropic API key (HTTP 400 "You have reached your specified API usage limits") is a usage limit. So a backup continues the work. Section 5: "Sign-in to an engine, and engine CLIs that change" (one more match on words) | `a224fc748b` | v0.1.193 | `server/drivers/retry.ts:51-54`, `:70` | new fact |
+| A Claude entry with `requireApiKey: true` has no plan usage reading, so the windows of the subscription do not hold it. Section 5: "Usage and cost numbers corrected" | `04f2f824b5` (#8164) | v0.1.193 | `server/plan-usage.ts:73`, `:159` | the table of v0.1.186 |
+| New Claude bots start on `claude-sonnet-5-5`. Section 5: none | `1a2f7e31b5` | v0.1.193 | `server/model-manifest/model-manifest.json:3`, `:6` | 3.16 |
+| On a Team Cloud, the Kimi sign-in folders of each audience are links to the team's folders. Before, each audience kept a copy, and a rotated Kimi token stopped the other copies after a few minutes. Section 5: "Sign-in to an engine, and engine CLIs that change" (fixed), and "A secret or an access right in the wrong place" (a box of any engine binds the folders) | `cd3cb098f4` | v0.1.193 | `server/engine-homes/layout.ts:50-53`, `:64-68`, `:93-97`, `:125-142`; `server/engine-homes/sign-ins.ts:48-63`, `:106-135`; `server/engine-homes/engine-homes.ts:102-108`; `server/bot-box/plan.ts:87-89`, `:326-328`; `server/procs.ts:348` | 3.8 |
+| When the bot box hardens the server reads, the Codex account read and the model catalog read name OpenAI's provider (`-c model_provider="openai"`). So a provider that a bot wrote into `~/.codex/config.toml` does not run. Section 5: "A secret or an access right in the wrong place" and "The person's own engine config reaches the bots" (fixed for these reads) | `3ef5c5b61e` (#7762) | v0.1.193 | `server/drivers/codex-identity.ts:18-30`, `:43`; `server/drivers/codex-catalog.ts:125`; `server/bot-box/box.ts:446` | 3.8 |
+| Each refusal of the request gate has an error key with its English text, for the translated UI. The text does not change. Section 5: none | `04f2f824b5` | v0.1.193 | `server/request-auth.ts:32-33`, `:170`, `:705-706`; `server/user-errors.ts:7-22`; `server/index.ts:12499` | none (line moves only) |
+| `modelProviderPreset` maps the provider id of a model catalog to an icon preset, so a gateway model shows its vendor's mark. Section 5: none | `04f2f824b5` | v0.1.193 | `shared/provider-icon.ts:34-46` | 4.5 (new fact) |
+| The Classic runtime (`agy_acp_server` 1.4.3) is retired. The app never installs or starts it. No path, `agy`, `agy_acp_server` and `antigravity` all take the CLI that the app installed, else "The Google Antigravity CLI is not installed yet. Install it here.". The `cli-first.json` marker, the pinned download with its zip extract, the fallback to the pinned runtime when the CLI install fails, and the pinned runtime on `PATH` are deleted. An install asks only Google's CLI channel, one install for each runtime folder. The updater has one channel, `native`. It moves a computer that has only the Classic runtime to the CLI, as an update from the Classic version. The move to the CLI does not read, convert or delete the Classic folder or the Classic sign-in file `acp_token.json`. So a Classic account signs in with Google again. A sign-out still deletes that file (`server/drivers/antigravity-acp.ts:220-228`). `OMB_ANTIGRAVITY_NATIVE_CLI=1` now only lets the updater make a first install on a computer that has no runtime. Section 6: one more reversal, judgment call: the chain is the pinned runtime, the opt-in, the switch card, then the retirement. Section 5: "Sign-in to an engine, and engine CLIs that change" (repeated: accounts sign in once more, as in v0.1.182) | `ac1c8436d6` | v0.1.193 | `server/drivers/antigravity-runtime.ts:8-11`, `:208-228`, `:255-279`, `:281-298`, `:305-319`, `:321-349`, `:360-372`, `:374-376`; `server/drivers/antigravity-cli-install.ts:25-27`; `server/engine-updates-host.ts:32-76`; `server/drivers/antigravity.ts:183`, `:448`; `server/cli-probe.ts:12-16` | 2, 3.4, 3.13, 4.3, 5.3, 5.5, 6.3, 6.5 |
+| A runtime that reports a version below 1.5.1 is refused with "Antigravity <version> serves only editors on Google's allowlist. Install Google's Antigravity CLI 1.5.1 or later here, then sign in with Google again.". The check runs at two points: when the path resolves (`servedHere`), and after `initialize` on the `agentInfo.version` of the answer. A version with no `x.y.z` passes. A custom path to a program with a `localharness_external` sibling still resolves with `version: null`, so the pinned form can still run from a custom path when its `initialize` reports 1.5.1 or later, or no version. Section 5: "Sign-in to an engine, and engine CLIs that change" (repeated, judgment call: a vendor change forces one more version rule, as in v0.1.101. The code comment says that releases before 1.5.1 keep models for editors on Google's allowlist) | `ac1c8436d6` | v0.1.193 | `server/drivers/antigravity-runtime.ts:189-198`, `:230-253`, `:265`, `:272`; `server/drivers/antigravity-acp.ts:541`; `server/drivers/antigravity.ts:271-274` | 3.13 (new fact) |
+| The turn handshake of each ACP driver and the Antigravity client send one fixed `clientInfo`, the app's own client name (`ACP_CLIENT_INFO`). Other paths (the memory one-shot, the model discovery, the browser sign-in) send other names of the app itself, and no path sends the name of another editor. Before, an Antigravity runtime below 1.5.1, or with no known version, got the name of an editor on Google's allowlist (`zed`). The `clientInfo` hook of the driver contract is deleted. The CLI's self-update switch `AGY_CLI_DISABLE_AUTO_UPDATE` is now `"true"`: the code comment says that the CLI's troubleshooting docs name `"true"`, and that with `"1"` its interactive mode still updates itself. Section 6: the editor-name hook was added, then removed (judgment call). Section 5: "Sign-in to an engine, and engine CLIs that change" (a vendor flag value, fixed) | `f17564b6d2` | v0.1.193 | `server/drivers/acp/driver-hooks.ts:11-12`; `server/drivers/acp/core.ts:1084`; `server/drivers/antigravity-acp.ts:300-302`, `:538`; `server/drivers/acp/background-text.ts:209`; `server/drivers/acp/custom-model-catalog.ts:223`; `server/drivers/acp/browser-auth.ts:190` | 3.13 (new fact for the client name) |
+| Gemini CLI: the server no longer parses `~/.gemini/oauth_creds.json`. It only checks that the file exists. A session sends `gemini-api-key` only when `GEMINI_API_KEY` is set, `vertex-ai` only when `GOOGLE_API_KEY` is set, `oauth-personal` only when the stored file exists, and no method when there is none of these. Before, the session sent the first of `gemini-api-key`, `oauth-personal`, `vertex-ai` that the CLI offered, with or without a key. `ab2fba1369` fixes the first fix (`4c8aa6709a`) in the same release: with no key and no stored sign-in, `4c8aa6709a` still sent `oauth-personal`, which can start the CLI's browser sign-in in a turn. Section 5: "A secret or an access right in the wrong place" (fixed: the server does not open the CLI's tokens) and "Sign-in to an engine, and engine CLIs that change" (fixed: a turn does not start a sign-in) | `4c8aa6709a`, `ab2fba1369` | v0.1.193 | `server/drivers/acp/gemini.ts:14-28`, `:65`, `:68`; `server/drivers/acp/core.ts:229`, `:1099` | new fact |
+| The pinned sign-in check opens no file: `access(R_OK)` replaces the read of `acp_token.json`. Section 5: "A secret or an access right in the wrong place" (a small fix) | `ab2fba1369` | v0.1.193 | `server/drivers/antigravity-acp.ts:333-345`, `:337` | 3.13, 4.3 |
+
+**The ChatGPT plan entry.** Five commits in two days fix one save that
+dropped a field. The first fix (`63ef2d9997`) merged the plan defaults
+into each saved `chatgpt` entry. `96309a78a4` then kept the Company and
+direct API modes, which the first fix wrote over. `9244311672` and
+`8b985987ad` add the one-time move of the bots. No read failed, so this is
+not "A file written over after a failed read". Judgment call: the nearest
+row of section 5 is that one, because a save wrote an entry from a
+partial view. It is also a fix of a fix in the same release. The move
+writes `bots.json` first (`server/chatgpt-plan-migration.ts:52`), then the
+config (`:63`). A crash between the two runs the check again at the next
+start, and the bots are then on `codex` already. This is inferred from
+the code.
+
+**Antigravity limits.** Antigravity has no usage meter now. Each reported
+meter holds its engine, so the release of a hold after a fresh read
+(`server/limit-resets.ts:268-273`) applies to each of them. The failover
+record still follows that release only for Codex
+(`server/index.ts:8633`). A quota error of the runtime still holds the
+engine. `49d6fdcafa` adds a rule by driver name:
+`ACCOUNT_ONLY_DRIVERS` (`server/limit-failover.ts:16`), next to the list
+of subscription drivers (`shared/limit-backup.ts:3`).
+
+**Kimi tokens.** See [`usage-and-budgets.md`](usage-and-budgets.md),
+section "Changes up to `eb9059671` (v0.1.193)". The hook is per driver
+(`server/drivers/acp/driver-hooks.ts:49`, `server/drivers/acp/kimi.ts:634`).
+
+**The Antigravity runtime.** The pinned form is not dead code. The
+sign-in flow of the pinned runtime (`server/drivers/antigravity-auth.ts`)
+is still at the tag. The profile still names `acp_token.json`
+(`server/drivers/antigravity-acp.ts:327`). A custom path with a harness
+sibling still starts that form
+(`server/drivers/antigravity-opt-in.test.ts:115-130`). The app only stops
+installing and choosing it. The version check is the only gate for such
+a path, and a runtime that reports no version passes it
+(`server/drivers/antigravity-runtime.ts:235-238`). The tests show that
+the Classic folder and its sign-in file stay on disk
+(`server/drivers/antigravity-opt-in.test.ts:103-113`;
+`server/antigravity-first-install.test.ts:151-163`). The move to the CLI
+does not read, convert or delete them. A sign-out still deletes both
+sign-in files (`server/drivers/antigravity-acp.ts:220-228`).
+
+Cited lines that move by `eb9059671`. The code of each row is the same at
+the new line, unless the row says otherwise:
+
+| Cite in this file | Line at `eb9059671` |
+|---|---|
+| `server/request-auth.ts:42-60`, `:43-61` (section 9, the table of `54a74441f`) | `:46-64` (`SERVICE_ALLOW`) |
+| `server/request-auth.ts:357-358` (table of `54a74441f`) | `:360-361` |
+| `server/request-auth.ts:552-559` (`requiredScope`, table of `54a74441f`) | `:564-571` |
+| `server/index.ts:8637` (table of `54a74441f`) | `:8633` |
+| `server/limit-resets.ts:272-277`, `:272` (table of `fa1a92378`) | `:268-273`, `:268` (no check of the meter now) |
+| `server/limit-resets.ts:174` (table of `fa1a92378`) | `:170` |
+| `server/limit-resets.ts:25-26` (table of `fa1a92378`) | deleted |
+| `server/limit-failover.ts:143-154` (table of `fa1a92378`) | `:146-157` |
+| `server/plan-usage.ts:163` (table of v0.1.186) | `:159`. The code changes: the Antigravity part is gone, and `requireApiKey` is added |
+| `server/engine-limits.ts:107-108` (table of v0.1.186) | deleted (the Antigravity part) |
+| `shared/provider-icon.ts:39-78`, `:80-81` (table of `54a74441f`) | `:53-92`, `:94-95` |
+| `server/drivers/codex-identity.ts:1-2` (3.8) | `:1-2` |
+| `server/drivers/codex-identity.ts:8`, `:11-15` (3.8) | `:9`, `:12-16` |
+| `server/drivers/codex-identity.ts:17-89` (3.8) | `:32-104` |
+| `server/drivers/codex-identity.ts:23-24`, `:26-32`, `:37-52`, `:53-74`, `:59` (3.8) | `:38-39`, `:41-47`, `:52-67`, `:68-89`, `:74` |
+| `server/drivers/codex-identity.ts:75-79`, `:75-87`, `:80-83` (3.8, 4.2) | `:90-94`, `:90-102`, `:95-98` |
+| `server/drivers/chatgpt-plan-auth.ts:346` up to `:442` (3.9, 4.2, the cites at `140172d88` only) | each line moves by +4: `:350` up to `:446`. The lines up to `:345` do not move. The new cite `:346-349` in "The lost sign-in mode" is at `eb9059671` |
+| `server/engine-homes/engine-homes.ts:90-104` (3.8) | `:90-109` |
+| `server/engine-homes/engine-homes.ts:109-127` (3.8) | `:114-132` |
+| `server/engine-homes/layout.ts:56-68` (3.8) | `:60-75` |
+| `server/engine-homes/layout.ts:70-71` (3.8) | `:77-78` |
+| `server/engine-homes/layout.ts:90-124` (3.8) | `:104-143` |
+| `server/engine-homes/layout.ts:94-95`, `:96`, `:98-110` (3.8) | `:108-109`, `:110`, `:112-124` (inferred from the shift) |
+| `server/engine-homes/layout.ts:111-122` (3.8) | `:125-142` (the loop now also builds the sign-in folders) |
+| `server/engine-homes/sign-ins.ts:1-3` (3.8) | `:1-5` |
+| `server/engine-homes/sign-ins.ts:9-10`, `:16-19`, `:21-27`, `:29-40` (3.8) | `:11-12`, `:18-21`, `:23-29`, `:31-42` |
+| `server/engine-homes/sign-ins.ts:52-79` (3.8) | `:65-92` |
+| `server/engine-homes/sign-ins.ts:56-59`, `:60-64`, `:65-72`, `:74-76`, `:77-78` (3.8) | `:69-72`, `:73-77`, `:78-85`, `:87-89`, `:90-91` (inferred from the shift) |
+| `server/engine-homes/sign-ins.ts:81-85` (3.8) | `:94-98` |
+| `server/bot-box/plan.ts:205` (table of `54a74441f`, P502) | `:210` |
+| `server/bot-box/plan.ts:261-271` (P502) | `:266-276` (inferred from the shift) |
+| `server/bot-box/plan.ts:309-315` (P502) | `:314-320` |
+| `server/drivers/retry.ts` (at `b73c43d5e`) | each line after `:54` moves by +1 |
+| `server/drivers/antigravity-runtime.ts:202-217` (`nativeCliVersion`, 3.13, 4.3) | `:172-187` |
+| `server/drivers/antigravity-runtime.ts:94-100` (`AntigravityRuntime`, 4.3) | `:70-76` |
+| `server/drivers/antigravity-runtime.ts:1-12`, `:272-326` (3.13) | `:1-11`, `:255-279`. The code changes (`ac1c8436d6`) |
+| `server/drivers/antigravity-runtime.ts:262-269` (`cli-first.json`, 4.3) | deleted |
+| `server/drivers/antigravity-cli-install.ts:27-33` (the opt-in, 3.13) | `:25-27`. The meaning changes (`ac1c8436d6`) |
+| `server/drivers/antigravity-cli-install.ts:39`, `:35-39` (3.13, 4.3) | `:33`, `:29-33` |
+| `server/drivers/antigravity-acp.ts:331-343` (3.13, 4.3) | `:333-345`. The read is now `access` (`ab2fba1369`) |
+| `server/drivers/antigravity-acp.ts:297-314` (3.13) | `:298-312` |
+
+The lines of `server/engine-homes/layout.ts:12`, `:13-15`, `:18-31`,
+`:33-41` and `:48-49` do not move. The other cites of `server/index.ts`
+and `server/config.ts` can move through the commits of other groups. They
+are not mapped again.
+
 ## 2. Files read completely
 
 Each group lists the files that its reader read completely, then the files that it read in ranges, with the ranges. The lists are copied from the reports of the readers.
@@ -1445,42 +1574,42 @@ Also grepped, not read as files: `src/locales/en.json` lines 6337-6392 (only the
 
 | File | Lines | How |
 |---|---|---|
-| server/drivers/antigravity-account.ts | 82 | complete |
-| server/drivers/antigravity-account.test.ts | 65 | complete |
+| server/drivers/antigravity-account.ts | 82 | complete. Update (v0.1.193): deleted by `3d08bc5a9c` |
+| server/drivers/antigravity-account.test.ts | 65 | complete. Update (v0.1.193): deleted by `3d08bc5a9c` |
 | server/drivers/antigravity-auth.ts | 196 | complete |
 | server/drivers/antigravity-native-login.ts | 295 | complete |
 | server/drivers/antigravity-native-login.test.ts | 252 | complete |
-| server/drivers/antigravity-native-sign-in.ts | 47 | complete |
-| server/drivers/antigravity-native-sign-in.test.ts | 97 | complete |
+| server/drivers/antigravity-native-sign-in.ts | 47 | complete. Update (v0.1.193): deleted by `3d08bc5a9c` |
+| server/drivers/antigravity-native-sign-in.test.ts | 97 | complete. Update (v0.1.193): deleted by `3d08bc5a9c` |
 | server/drivers/antigravity-native-signin.test.ts | 438 | complete |
 | server/drivers/antigravity-native-status.ts | 188 | complete |
 | server/drivers/antigravity-native-status.test.ts | 200 | complete |
 | server/drivers/antigravity-sign-in.test.ts | 477 | complete |
-| server/drivers/antigravity-cli-login.test.ts | 130 | complete |
-| server/drivers/antigravity-opt-in.test.ts | 183 | complete |
+| server/drivers/antigravity-cli-login.test.ts | 130 | complete. Update (v0.1.193): `3d08bc5a9c` deletes 8 lines, and its cites are not mapped |
+| server/drivers/antigravity-opt-in.test.ts | 183 | complete. Update (v0.1.193): 131 lines at `eb9059671` after `ac1c8436d6`; lines 74-131 read again |
 | server/antigravity-account-api.test.ts | 148 | complete |
 | server/antigravity-auth-blip.e2e.test.ts | 128 | complete |
-| server/antigravity-first-install.test.ts | 175 | complete |
+| server/antigravity-first-install.test.ts | 175 | complete. Update (v0.1.193): 176 lines at `eb9059671` after `ac1c8436d6`; the test names and lines 151-163 read again |
 | server/cli-probe-antigravity.test.ts | 21 | complete |
 | server/routes/antigravity-accounts.ts | 38 | complete |
 | server/routes/instances-antigravity-native.test.ts | 304 | complete |
 | server/testing/fake-antigravity-signin.ts | 39 | complete |
-| server/drivers/antigravity-cli-install.ts | 289 | complete |
+| server/drivers/antigravity-cli-install.ts | 289 | complete. Update (v0.1.193): 277 lines at `eb9059671`; the diff of `ac1c8436d6` and lines 20-35 read |
 | apps/docs/content/docs/providers/antigravity.mdx | 59 | complete |
 | server/sign-in-resume-antigravity.e2e.test.ts | 90 | complete |
 | server/testing/antigravity-native-fixture.ts | 94 | complete |
 | server/testing/fake-antigravity-cli.ts | 173 | complete |
-| server/plan-usage-antigravity-native.test.ts | 94 | complete |
-| src/components/AntigravitySwitchCli.tsx | 58 | complete |
+| server/plan-usage-antigravity-native.test.ts | 94 | complete. Update (v0.1.193): deleted by `3d08bc5a9c` |
+| src/components/AntigravitySwitchCli.tsx | 58 | complete. Update (v0.1.193): deleted by `ac1c8436d6` (file list of the commit) |
 | src/components/EnginesSettings.antigravity.dom.test.ts | 423 | complete |
 | src/components/EnginesSettings.antigravity-switch.dom.test.ts | 168 | complete |
 | src/components/EngineSetup.antigravity.test.ts | 174 | complete |
 | docs/verification/engines-ui.md | 117 | complete |
-| server/engine-updates-host.ts | 99 | complete |
+| server/engine-updates-host.ts | 99 | complete. Update (v0.1.193): 94 lines at `eb9059671`; the diff of `ac1c8436d6` and lines 25-80 read |
 | server/admin-audit-plan.ts | 43 | complete |
 | server/drivers/antigravity.ts | 504 | ranges 110-504 |
-| server/drivers/antigravity-acp.ts | 889 | ranges 54-463, 580-746, 795-889 |
-| server/drivers/antigravity-runtime.ts | 604 | ranges 1-20, 55-114, 185-380, 500-604 |
+| server/drivers/antigravity-acp.ts | 889 | ranges 54-463, 580-746, 795-889. Update (v0.1.193): 877 lines at `eb9059671`; the diffs of `ac1c8436d6`, `f17564b6d2`, `ab2fba1369` and lines 205-240, 290-350, 530-545 read |
+| server/drivers/antigravity-runtime.ts | 604 | ranges 1-20, 55-114, 185-380, 500-604. Update (v0.1.193): 376 lines at `eb9059671`; the diff of `ac1c8436d6` and lines 1-14, 60-75, 150-376 read |
 | server/index.ts | 15253 | ranges 189, 616-617, 626-627, 804, 11700-11701, 12170-12189 |
 | src/components/EnginesSettings.tsx | 621 | ranges 338-437, 536-575 |
 | server/cloud-home-start.ts | 549 (554 at `54a74441f`) | range 25-59 |
@@ -1644,6 +1773,33 @@ The readers of the other parts of the section read
 `server/tool-count-limit.ts` (140), `server/doctor/checks/secret-modes.ts`
 (50) and `server/lan-address.ts` (66) completely. They read the other cited
 files in ranges.
+
+### Group `A-accounts-limits` (v0.1.193)
+
+Read completely at `eb9059671`: `server/chatgpt-plan-migration.ts` (78),
+`server/engine-homes/sign-ins.ts` (135), `server/drivers/acp/kimi-usage.ts`
+(186), `server/drivers/codex-identity.ts` (104), and the diffs of the
+commits of the section "Changes up to `eb9059671` (v0.1.193)".
+
+Read in ranges at `eb9059671`:
+
+- `server/index.ts` (15152): 464, 495, 657, 2749, 8419, 8633, 12499,
+  14675.
+- `server/engine-limits.ts`: 36-41, 108-113. `server/instance-fleets.ts`:
+  89-107. `server/config.ts`: 213, 876-884, 996-1000, 1118.
+  `server/store.ts`: 1650-1716. `server/drivers/chatgpt-plan-auth.ts`:
+  338-372.
+- `server/limit-failover.ts`: 10-35, 146-157. `server/limit-resets.ts`:
+  12-63, 170-179, 252-278. `shared/limit-backup.ts`: 1-4.
+  `server/drivers/retry.ts`: 50-56, 68-71.
+- `server/plan-usage.ts`: 14, 70-74, 136-160, 295.
+  `server/drivers/antigravity.ts`: 129-152, 224-275, 300-317.
+- `server/engine-homes/layout.ts`: 45-143.
+  `server/engine-homes/engine-homes.ts`: 88-132. `server/bot-box/plan.ts`:
+  79-92, 205-216, 262-332, 380-392.
+- `server/request-auth.ts`: 43-64, 357-361, 560-571.
+  `shared/provider-icon.ts`: 31-53, 91-101.
+  `server/model-manifest/model-manifest.json`: 1-8.
 
 ## 3. How it works
 
@@ -1964,7 +2120,7 @@ A "live check" sends one small real message through the engine (`server/engine-c
 The "Test" button for a CLI path in Settings runs `<cli> --version` (`server/cli-probe.ts:1`).
 
 1. The client POSTs `/api/cli-test` with `{cli, driver}`, at most 4 KiB. An empty CLI or a CLI with a newline gives 400 (`server/routes/instances.ts:424-436`).
-2. For the Antigravity driver with a native or pinned alias, no process starts. The answer comes from `resolveAntigravityRuntime` (`server/cli-probe.ts:12-18`). This is a check by driver name.
+2. For the Antigravity driver with a native or pinned alias, no process starts. The answer comes from `resolveAntigravityRuntime` (`server/cli-probe.ts:12-18`). This is a check by driver name. Update (v0.1.193): the pinned alias `agy_acp_server` now resolves to the installed CLI too (`server/cli-probe.ts:12-16`; `server/drivers/antigravity-runtime.ts:255-279`, commit `ac1c8436d6`).
 3. Else it runs `execCli(cli, ["--version"], {timeout: 10_000, killSignal: "SIGKILL", maxBuffer: 64 KiB, env})` (`server/cli-probe.ts:24-33`). It uses SIGKILL because a child that traps TERM would hold the HTTP socket (`server/cli-probe.ts:29`).
 4. The environment is the server environment with `PATH = augmentedPath()`, minus the workspace credential keys and minus each key of `PROVIDER_CREDENTIAL_ENV` (`server/cli-probe.ts:61-66`).
 5. Errors (`server/cli-probe.ts:35-48`):
@@ -2508,8 +2664,8 @@ Edge case: a corrupt `auth.json` that Codex cannot read counts as signed out, be
 **The email** (`codexAccountEmail`, `server/drivers/codex-identity.ts:17-89`). Codex itself resolves the active account, also from the keyring. A direct read of `auth.json` can show the email of an old file, so the server asks the CLI (`server/drivers/codex-identity.ts:1-2`).
 
 1. It gives null when the working folder (`HOME`, `USERPROFILE` or the OS home) is not absolute, or there is no Codex home (`server/drivers/codex-identity.ts:23-24`). `codexHome(env)` is `CODEX_HOME` when absolute, else `<user home>/.codex`. A relative `CODEX_HOME` gives null (`server/drivers/codex-identity.ts:11-15`).
-2. It starts `<cli> app-server`. A spawn error gives null (`server/drivers/codex-identity.ts:26-32`). It reads stderr and never keeps or logs it (`server/drivers/codex-identity.ts:59`).
-3. It sends `initialize` with `clientInfo: { name: "openmausbot", version: "1" }`, then `initialized` and `account/read` with `refreshToken: false` (`server/drivers/codex-identity.ts:75-79`, `server/drivers/codex-identity.ts:87`).
+2. It starts `<cli> app-server`. Update (v0.1.193): when the bot box hardens the server reads, it starts `<cli> app-server -c model_provider="openai"`, so a provider that a bot wrote into `~/.codex/config.toml` is not active (`server/drivers/codex-identity.ts:18-30`, `:43`; `server/bot-box/box.ts:446`; commit `3ef5c5b61e`). The model catalog read does the same (`server/drivers/codex-catalog.ts:125`). A spawn error gives null (`server/drivers/codex-identity.ts:26-32`). It reads stderr and never keeps or logs it (`server/drivers/codex-identity.ts:59`).
+3. It sends `initialize` with `clientInfo` with the product name and version `"1"`, then `initialized` and `account/read` with `refreshToken: false` (`server/drivers/codex-identity.ts:75-79`, `server/drivers/codex-identity.ts:87`).
 4. It takes the email only when `account.type === "chatgpt"`, at most 254 characters, the shape of an address, no control or format characters (`server/drivers/codex-identity.ts:80-83`).
 5. A parse error, an error reply, output over 16,384 bytes, a close or the 3 s timeout gives null (`server/drivers/codex-identity.ts:8`, `server/drivers/codex-identity.ts:53-74`).
 6. `finish` stops the process tree with `killCliTree(child, 1000)`. If that fails, it sends SIGKILL to the process group on POSIX, or calls `child.kill("SIGKILL")` on Windows. If the process still runs, it drops the email (`server/drivers/codex-identity.ts:37-52`).
@@ -2644,6 +2800,39 @@ Other variables that move with `HOME`: `HERMES_HOME`, `OPENCODE_HOME`, `XDG_STAT
 
 A Linux test shows why the write is in place: Claude Code 2.1.294 renames a temp file over its credentials. On a bind mount the rename is refused (EBUSY), so the CLI writes in place, and the refreshed token lands in the team's file (`server/engine-homes/box.linux.test.ts:62-66`).
 
+**Update (v0.1.193): sign-in folders** (commit `cd3cb098f4`). An engine
+that renames each refresh into a folder of its own gets no copies. Its
+entry in `ENGINE_FOLDERS` names the folders in `folders`
+(`server/engine-homes/layout.ts:50-53`). Only Kimi has them: `credentials`
+and `oauth`, because kimi-code 2.5.2 renames a refresh into place and its
+refresh lock must be one for every audience (`:64-68`).
+
+1. `homedSpawn` gives `signInFolders`. A shared file under such a folder
+   goes into the folder's `files`, not into `shared`
+   (`server/engine-homes/layout.ts:125-142`).
+2. `forSpawn` calls `linkSignInFolder` for each folder. A folder that
+   the system does not link keeps file copies, as before
+   (`server/engine-homes/engine-homes.ts:102-108`).
+3. `linkSignInFolder` returns `absent` when the team has no folder of the
+   engine, and `same` when the link is there. Else it takes back each
+   settled newer copy into the team's file, deletes the audience folder,
+   and links it to the team's folder (a junction on Windows)
+   (`server/engine-homes/sign-ins.ts:106-135`).
+4. A copy that holds a revoked Kimi sign-in (both tokens empty) is never
+   taken back (`server/engine-homes/sign-ins.ts:48-63`).
+5. The bot box binds each linked folder read-write at its own path, so the
+   link reaches it (`server/bot-box/plan.ts:87-89`, `:326-328`;
+   `server/procs.ts:348`).
+
+A copy younger than `SETTLED_MS` (2 s, `sign-ins.ts:12`) is not taken
+back, and `:127` then deletes it. This is inferred from the code.
+
+The `drivers` field of an entry is used only on the path of the server's
+`HOME` (`server/bot-box/sign-in-masks.ts:37`). On a Team Cloud the box
+binds the shared files of every engine, before and after this commit
+(`server/bot-box/plan.ts:322-325`). Now it also binds the Kimi folders for
+a box of any engine. This is inferred from the code, not tested.
+
 #### The migration (`server/engine-homes/migrate.ts`)
 
 This is the one migration of engine homes. At the first start of a Team Cloud, it moves the session files that the engines kept in the server's `HOME` into the home of their conversation (`server/engine-homes/migrate.ts:1-4`).
@@ -2689,6 +2878,43 @@ When a member leaves, `POST /api/cloud/team/member-left` deletes the engine home
 | Refresh margin | A token with more than 60 s left is used as is | `server/drivers/chatgpt-plan-auth.ts:361` |
 | Revocation | At most 2 attempts, 250 ms between | `server/drivers/chatgpt-plan-auth.ts:414-442` |
 
+#### The lost sign-in mode (Update, v0.1.193)
+
+Before v0.1.193, a save of any provider setting wrote the built-in
+`chatgpt` entry without `authMode`. The entry then ran as a second copy of
+the first Codex login (`server/chatgpt-plan-migration.ts:1-7`). Commits
+`63ef2d9997`, `9244311672`, `96309a78a4`, `8b985987ad` and `8e77a75b76`
+change this:
+
+1. A save keeps the default config of an unsaved built-in `chatgpt`
+   (`server/config.ts:997-999`).
+2. `chatgptPlanLostSignIn` is true for the saved `chatgpt` entry when its
+   driver is `codex` and it has no `authMode`, no `managed`, no `endpoint` and no `CODEX_HOME`
+   (`server/instance-fleets.ts:94-97`). `withChatGptPlanDefaults` merges
+   the default plan config only then, or when `authMode` is set. An entry
+   with Company billing or a direct API keeps its fields (`:100-107`;
+   `server/config.ts:1118`).
+3. At start, off hosted models, `restoreChatGptPlanSignIn` runs once
+   (`server/index.ts:2749`). When the first Codex entry has the same login
+   and the plan holds no sign-in of its own, it moves the bots, the default
+   model and the Automatic recovery backup from `chatgpt` to `codex`
+   (`server/chatgpt-plan-migration.ts:51-55`). A plan sign-in counts when
+   the controller has a record with the direct scope, or Codex's
+   `auth.json` exists in the plan home (`:35-38`;
+   `server/drivers/chatgpt-plan-auth.ts:346-349`).
+4. It writes `authMode` into the saved entry, which marks the move as done.
+   It lists a hidden first Codex entry again when bots moved to it
+   (`server/chatgpt-plan-migration.ts:56-60`). A failed save is logged
+   (`:62-67`).
+5. `store.renameInstances` moves the selection, the resume cursors and the
+   task fields of each bot (`server/store.ts:1653-1683`). It does not move
+   the backup list `bot.fallback`. So a backup that names `chatgpt` stays,
+   and now needs the plan's own sign-in. This is inferred, and no test
+   names it.
+6. The usage row of a plan with no reading says that OpenAI does not give
+   the remaining plan usage to apps. It names the ChatGPT Usage page
+   (`server/engine-limits.ts:40`, `:111`).
+
 #### Add an account
 
 1. The owner sends `POST /api/instances/chatgpt-accounts` with `{ displayName }` (`server/routes/instances.ts:171-188`).
@@ -2696,7 +2922,7 @@ When a member leaves, `POST /api/cloud/team/member-left` deletes the engine home
 3. The id is `chatgpt-<uuid>`. The entry is `{ driver: "codex", displayName, config: { authMode: "chatgpt-plan", cli? } }`. `cli` comes from the `chatgpt` or `codex` entry, "never another account's environment".
 4. The reply is 201 with `{ instanceId, instances }`. The saved entry is exactly `{ authMode: "chatgpt-plan", cli }`, with no `environment` (`server/chatgpt-plan-api.test.ts:98-113`).
 
-The built-in plan account is `chatgpt: { driver: "codex", config: { authMode: "chatgpt-plan", cli } }` (`server/chatgpt-plan-api.test.ts:59`). The account folder is `<DATA_DIR>/providers/chatgpt-plan/<sha256 hex of the instance id>` (`server/drivers/codex-account-home.ts:13-16`). The file `credentials.json` does not exist before a sign-in finishes (`server/chatgpt-plan-api.test.ts:128-130`).
+The built-in plan account is `chatgpt: { driver: "codex", config: { authMode: "chatgpt-plan", cli } }` (`server/chatgpt-plan-api.test.ts:59`). Update (v0.1.193): see "The lost sign-in mode" below. The account folder is `<DATA_DIR>/providers/chatgpt-plan/<sha256 hex of the instance id>` (`server/drivers/codex-account-home.ts:13-16`). The file `credentials.json` does not exist before a sign-in finishes (`server/chatgpt-plan-api.test.ts:128-130`).
 
 #### Sign in (`server/drivers/chatgpt-plan-auth.ts:239-336`)
 
@@ -3200,10 +3426,10 @@ Antigravity is Google's coding engine. The reference project lists it as "Google
 1. Start from the base environment. This is `process.env`, plus the instance `environment`, plus a longer `PATH` (`server/drivers/antigravity.ts:365`).
 2. Remove the Google keys and project variables, without case: `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT`, and more (`server/drivers/antigravity-acp.ts:76-98`, `286-289`). Then remove the workspace credentials (`server/drivers/antigravity-acp.ts:290`).
 3. Set `GEMINI_HOME = <profile>` and `AGY_ACP_FORCE_FILE_STORAGE=1` (`server/drivers/antigravity-acp.ts:291-296`).
-4. For the native CLI, set `AGY_CLI_DISABLE_AUTO_UPDATE=1`, a fixed `SSH_CONNECTION`, and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`. For the pinned runtime, set `ANTIGRAVITY_HARNESS_PATH` (`server/drivers/antigravity-acp.ts:297-314`).
+4. For the native CLI, set `AGY_CLI_DISABLE_AUTO_UPDATE=1`, a fixed `SSH_CONNECTION`, and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`. For the pinned runtime, set `ANTIGRAVITY_HARNESS_PATH` (`server/drivers/antigravity-acp.ts:297-314`). Update (v0.1.193): the value is now `AGY_CLI_DISABLE_AUTO_UPDATE="true"`. The code comment says that the CLI's troubleshooting docs name `"true"`, and that with `"1"` its interactive mode still updates itself (`server/drivers/antigravity-acp.ts:300-302`, commit `f17564b6d2`).
 5. Set `BROWSER` to a helper of the app that prints the link on standard error (`server/drivers/antigravity-acp.ts:279-285`).
 
-The vendor fact behind step 4: the native CLI keeps one sign-in for each computer in the OS keyring, whatever `--gemini-dir` says. Versions 1.5.14 and 1.5.15 use a file when they think they run over SSH. Version 1.5.16 ignores `SSH_CONNECTION` and needs `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` (`server/drivers/antigravity-acp.ts:301-306`, `server/drivers/antigravity-native-sign-in.ts:12-15`). With both variables, each account has its own sign-in file, and the keyring and a terminal sign-in are never touched. This answers problem f for this engine.
+The vendor fact behind step 4: the native CLI keeps one sign-in for each computer in the OS keyring, whatever `--gemini-dir` says. Versions 1.5.14 and 1.5.15 use a file when they think they run over SSH. Version 1.5.16 ignores `SSH_CONNECTION` and needs `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` (`server/drivers/antigravity-acp.ts:301-306`, `server/drivers/antigravity-native-sign-in.ts:12-15`, a file that `3d08bc5a9c` deletes in v0.1.193). With both variables, each account has its own sign-in file, and the keyring and a terminal sign-in are never touched. This answers problem f for this engine.
 
 #### The two forms
 
@@ -3212,13 +3438,17 @@ The vendor fact behind step 4: the native CLI keeps one sign-in for each compute
 | Pinned runtime ("Classic") | `agy_acp_server` with `localharness_external` beside it | ACP `authenticate`, the person pastes the loopback redirect address (`callback-url`) | 5 min | `server/drivers/antigravity-auth.ts:25`, `71-178` |
 | Native CLI | `antigravity` 1.5 or later, no harness | `acp --login`, the person pastes a code (`pasted-code`) | 10 min | `server/drivers/antigravity-native-login.ts:17`, `131-275` |
 
+Update (v0.1.193): the app no longer installs or chooses the pinned form (commit `ac1c8436d6`). It runs only from a custom path to a program with a `localharness_external` sibling (`server/drivers/antigravity-runtime.ts:189-198`). The native CLI must be 1.5.1 or later, and so must any runtime that reports a version (`:230-253`).
+
 The CLI path of the account picks the form (`server/drivers/antigravity-runtime.ts:1-12`, `272-326`):
 
 1. A custom path: the first candidate that is a runtime. Else "The custom Antigravity ACP executable or its localharness_external sibling is missing. ...".
 2. `antigravity`: the active installed CLI, else "The Google Antigravity CLI is not installed yet. Install it here.".
 3. No path, or `agy`: the active CLI when the opt-in is on or the CLI came first (`cli-first.json`). Else the installed pinned release, then the active CLI, then a pinned runtime on `PATH`.
 
-The opt-in is `OMB_ANTIGRAVITY_NATIVE_CLI=1`. Only the exact value "1" counts. The server reads it one time at start (`server/drivers/antigravity-cli-install.ts:27-33`). The driver reports `authenticationMethod: "callback-url"` for both forms. The native start answer adds `kind: "pasted-code"` (`server/drivers/antigravity.ts:461`).
+Update (v0.1.193): item 3 is wrong now (commit `ac1c8436d6`). No path, `agy`, `agy_acp_server` and `antigravity` all take the active CLI that the app installed, else "The Google Antigravity CLI is not installed yet. Install it here." (`server/drivers/antigravity-runtime.ts:255-279`). The `cli-first.json` marker, the installed pinned release as a choice, and the pinned runtime on `PATH` are deleted. A custom path (item 1) still runs that program, also a pinned runtime with its harness sibling (`:189-198`). Each runtime that a path resolves to, and each `initialize` answer, is refused when it reports a version below 1.5.1 (`:230-253`; `server/drivers/antigravity-acp.ts:541`; `server/drivers/antigravity.ts:271-274`). The app never installs or starts the Classic runtime 1.4.3 itself (`server/drivers/antigravity-runtime.ts:8-11`). Each ACP `initialize` sends the app's own client name, also to a runtime below 1.5.1 (`server/drivers/acp/driver-hooks.ts:11-12`, commit `f17564b6d2`).
+
+The opt-in is `OMB_ANTIGRAVITY_NATIVE_CLI=1`. Only the exact value "1" counts. The server reads it one time at start (`server/drivers/antigravity-cli-install.ts:27-33`). Update (v0.1.193): the opt-in now only lets the engine updater install the CLI on a computer with no Antigravity runtime, also when no account there uses Antigravity (`server/drivers/antigravity-cli-install.ts:25-27`; `server/engine-updates-host.ts:46-49`). The driver reports `authenticationMethod: "callback-url"` for both forms. The native start answer adds `kind: "pasted-code"` (`server/drivers/antigravity.ts:461`).
 
 `startAuthentication` (`server/drivers/antigravity.ts:462-471`):
 
@@ -3231,6 +3461,8 @@ The opt-in is `OMB_ANTIGRAVITY_NATIVE_CLI=1`. Only the exact value "1" counts. T
 A start and a sign-out never overlap (`alone`, `server/drivers/antigravity.ts:394-401`).
 
 #### Sign-in of the pinned runtime
+
+Update (v0.1.193): this flow is still in the code (`server/drivers/antigravity-auth.ts`), but only a pinned runtime on a custom path reaches it. The app never chooses a Classic runtime that it installed itself (`server/drivers/antigravity-runtime.ts:255-279`). The flow sends `initialize` through `AntigravityAcpClient` (`server/drivers/antigravity-auth.ts:82`, `:95`), which refuses a runtime that reports a version below 1.5.1 (`server/drivers/antigravity-acp.ts:541`). Inferred, not run: a Classic runtime 1.4.3 on a custom path is refused there when it reports its version (see section 9). Classic accounts sign in with Google again, on the CLI (commit `ac1c8436d6`).
 
 Limits:
 
@@ -3321,7 +3553,7 @@ The 10 min timer ends a flow that was not submitted as `expired` and kills the t
 
 Pinned runtime (`server/drivers/antigravity-acp.ts:331-343`):
 
-1. The token file is a file of 1 byte to 1 MiB and can be read. The content is not parsed.
+1. The token file is a file of 1 byte to 1 MiB and can be read. The content is not parsed. Update (v0.1.193): the server does not open the file now. It checks read access with `access(R_OK)` (`server/drivers/antigravity-acp.ts:337`, commit `ab2fba1369`).
 2. Its stamp (`mtimeMs:size:ino`) is not the stamp recorded at the last refusal.
 3. Any error, including a read error, is "signed out".
 
@@ -3362,7 +3594,7 @@ An auth blip is a moment when Google cannot confirm a sign-in. The rule is: "a s
 4. The failed process gets no prompt and stops within 15 s (`server/antigravity-auth-blip.e2e.test.ts:106-110`).
 5. The next turn runs on a new process on Antigravity (`server/antigravity-auth-blip.e2e.test.ts:111-116`).
 
-One brief failure does count against the account. For a custom native path, a `--version` probe that fails or passes its 5 s limit is cached as "not native" by `size:mtime` (`server/drivers/antigravity-runtime.ts:202-217`). Then `resolveAntigravityRuntime` throws until the file changes, and `isAuthenticated` returns false before the turn (`server/drivers/antigravity.ts:285-295`). This is a case of problem a.
+One brief failure does count against the account. For a custom native path, a `--version` probe that fails or passes its 5 s limit is cached as "not native" by `size:mtime` (`server/drivers/antigravity-runtime.ts:202-217`, at `eb9059671` `:172-187`). Then `resolveAntigravityRuntime` throws until the file changes, and `isAuthenticated` returns false before the turn (`server/drivers/antigravity.ts:285-295`). This is a case of problem a.
 
 #### Sign-out confirmed
 
@@ -3405,6 +3637,8 @@ Removal of an added account (`server/routes/instances.ts:565-604`): the original
 
 #### The email lookup
 
+Update (v0.1.193): commit `3d08bc5a9c` deletes `server/drivers/antigravity-account.ts`. The Antigravity snapshot has no `account` now, so no email shows. The text below is the state at `140172d88`.
+
 `antigravityAccount(tokenPath)` finds the email of the Google account for display. It never decides "signed in" (`server/drivers/antigravity-account.ts:10-33`).
 
 1. `stat` the token file. Not a file, or more than 1 MiB: no email.
@@ -3424,6 +3658,8 @@ The lookup has one 3 s limit for both requests (`server/drivers/antigravity-acco
 The token file's own `token_uri` is ignored. The access token stays in memory. "Identity lookup failure must not mark a working engine as signed out." (`server/drivers/antigravity-account.ts:79`).
 
 #### The switch from pinned to native
+
+Update (v0.1.193): commit `ac1c8436d6` deletes the switch card (`src/components/AntigravitySwitchCli.tsx`) and its strings, by the commit message and its file list. The UI is not read. There is nothing to switch now: every account whose path names no program of its own runs the CLI, and the engine updater moves a computer that has only the Classic runtime to the CLI (`server/drivers/antigravity-runtime.ts:329-349`; `server/engine-updates-host.ts:51-55`). The text below is the state before v0.1.193.
 
 1. The app offers the switch only for an `antigravityAgent` account that is available, not on the CLI already, and with a CLI path that is empty, `agy` or `agy_acp_server` (`src/components/AntigravitySwitchCli.tsx:11-14`). A custom path gets no offer.
 2. The app sends `PATCH /api/instances/<id>` with `{cli: "antigravity"}`, then `POST /api/instances/<id>/install` (`src/components/AntigravitySwitchCli.tsx:25-42`).
@@ -3624,7 +3860,7 @@ On hosted models, the server replaces the saved default with `hostedModels.selec
 3. With no saved choice, `available` is the set of instances that are enabled, confirmed available, not refused and that have a default model. `ready` is the subset that is ready to run (`server/default-model-selection.ts:86-87`).
 4. On an enrolled desktop (some instance belongs to a Company), the best personal ready instance wins first, "so billing stays the person's choice" (`server/default-model-selection.ts:60-61`, `server/default-model-selection.ts:88-91`).
 5. Else the best ready instance wins. If none is ready, the best available instance wins (`server/default-model-selection.ts:92`).
-6. The model of the instance is `models.default` if it is not blank, else the first option id (`server/default-model-selection.ts:56-58`).
+6. The model of the instance is `models.default` if it is not blank, else the first option id (`server/default-model-selection.ts:56-58`). Update (v0.1.193): the Claude default of the model manifest is `claude-sonnet-5-5` (`server/model-manifest/model-manifest.json:6`, commit `1a2f7e31b5`). A bot that picked a model keeps it.
 
 Terms used here:
 
@@ -4210,10 +4446,10 @@ The sign-in methods that an instance reports: `device-code`, `browser` (the engi
 | `SignInWait` | `botId`, `threadId`, `messageId`, `selection` (instance id and model), `trigger?`, `failedAt` | `server/host/sign-in-resume.ts:25-32` |
 | `SignedOutNotice` | `instanceId`, `threadId`, `messageId`, `at` | `server/host/sign-in-resume.ts:34` |
 | `AntigravityProfile` | `directory`, `tokenPath`, `environment`, `tempDirectory?` | `server/drivers/antigravity-acp.ts:69-74` |
-| `AntigravityRuntime` | `executablePath`, `harnessPath` (null for the native CLI), `source` (`managed`, `override` or `path`), `version` | `server/drivers/antigravity-runtime.ts:94-100` |
+| `AntigravityRuntime` | `executablePath`, `harnessPath` (null for the native CLI), `source` (`managed`, `override` or `path`), `version` | `server/drivers/antigravity-runtime.ts:94-100`. Update (v0.1.193): `:70-76`. A runtime with a harness now comes only from a custom path, with `version: null` (`:194`) |
 | `NativeSignIn` | `"in" \| "out"` | `server/drivers/antigravity-native-status.ts:20` |
-| `Identity` | `{email, method: "login"} \| undefined` | `server/drivers/antigravity-account.ts:4` |
-| `AntigravityStoredSignIn` | `{client_id, client_secret, refresh_token}`, the pinned token file | `server/drivers/antigravity-account.ts:35` |
+| `Identity` | `{email, method: "login"} \| undefined` | `server/drivers/antigravity-account.ts:4` Update (v0.1.193): the file is deleted by `3d08bc5a9c` |
+| `AntigravityStoredSignIn` | `{client_id, client_secret, refresh_token}`, the pinned token file | `server/drivers/antigravity-account.ts:35` Update (v0.1.193): the file is deleted by `3d08bc5a9c` |
 
 #### Files on disk
 
@@ -4222,12 +4458,12 @@ The sign-in methods that an instance reports: `device-code`, `browser` (the engi
 | `<dataDir>/sign-in-resume.json` = `{waiting: SignInWait[], notices: SignedOutNotice[]}` | `0o600`, atomic write | sign-in resume, after each change (`server/host/sign-in-resume.ts:110-117`) | ENOENT is silent. Other errors are logged, the lists stay empty, and the next save writes over the file (`server/host/sign-in-resume.ts:89-108`) |
 | Engine homes: `$CODEX_HOME` or `~/.codex`, `$GROK_HOME` or `~/.grok` (`auth.json`), `$KIMI_CODE_HOME` or `~/.kimi-code` (`credentials/kimi-code*.json`), `$CURSOR_CONFIG_DIR` or `~/.cursor`, `$VIBE_HOME` or `~/.vibe` | set by each CLI | the engine CLI during the login (`server/drivers/acp/core.ts:374-375`) | Grok: not ENOENT gives `unknown` (sign-out refuses). Kimi: any error is "signed out" (`server/drivers/acp/grok.ts:46-55`, `server/drivers/acp/kimi.ts:43-63`) |
 | Antigravity profile folder `<DATA_DIR>/providers/antigravity/<sha256(instanceId)>/` with `antigravity-acp/` and `omb-skills/` | `0o700` | the server, before each launch (`server/drivers/antigravity-acp.ts:196-198`, `262-272`) | not applicable |
-| `<profile>/antigravity-acp/acp_token.json` (pinned) | `0o600` in the fakes | the pinned runtime (`server/testing/fake-antigravity-signin.ts:15-28`) | any error is "signed out". The content is not parsed (`server/drivers/antigravity-acp.ts:331-343`) |
+| `<profile>/antigravity-acp/acp_token.json` (pinned) | `0o600` in the fakes | the pinned runtime (`server/testing/fake-antigravity-signin.ts:15-28`) | any error is "signed out". The content is not parsed (`server/drivers/antigravity-acp.ts:331-343`). Update (v0.1.193): the file is not opened, only checked with `access(R_OK)` (`:337`, `ab2fba1369`). A Classic account's file stays on disk, unchanged, after the move to the CLI (`server/antigravity-first-install.test.ts:151-163`) |
 | `<profile>/antigravity-acp/antigravity-oauth-token` (native), `{"token":{"access_token","expiry",...},"auth_method":"consumer"}` | `0o600` in the fake | the native CLI (`server/drivers/antigravity-cli-install.ts:35-39`) | the email lookup and the usage reader give nothing. "Signed in" is asked of the CLI, not read from the file |
 | `<profile>/antigravity-acp/settings.json` = `{"auth":{"type":"oauth-personal"}}` | `0o600`, atomic | the server, on each launch (`server/drivers/antigravity-acp.ts:273-277`) | not read |
 | `<data>/tools/antigravity-acp/<platform>-<arch>/versions/<id>/` with `.install-complete.json` | folder `0o555`, executable `0o555`, record `0o444` | the CLI installer (`server/drivers/antigravity-cli-install.ts:123-128`) | a record that does not match makes the release invalid, and the folder is removed (`server/drivers/antigravity-cli-install.ts:94-113`) |
 | `active.json` `{releaseId}` | `0o600`, atomic | the CLI installer (`server/drivers/antigravity-cli-install.ts:158-160`) | not in the reports |
-| `cli-first.json` | `0o600`, atomic | the installer, on a computer with no runtime before (`server/drivers/antigravity-runtime.ts:262-269`) | not in the reports |
+| `cli-first.json` | `0o600`, atomic | the installer, on a computer with no runtime before (`server/drivers/antigravity-runtime.ts:262-269`) | not in the reports. Update (v0.1.193): deleted by `ac1c8436d6`. Nothing writes or reads the marker now |
 
 A sign-out of a pinned account deletes both token files and keeps the profile folder (`server/drivers/antigravity-acp.ts:224-227`). Removal of an added account deletes the whole profile folder, best effort (`server/drivers/antigravity-acp.ts:200-207`).
 
@@ -4250,8 +4486,8 @@ A restart loses all of these.
 | Refusal note: the token file stamp at the last refusal | pinned Antigravity | `server/drivers/antigravity-acp.ts:236-249` |
 | Pinned flow `{id, completed, pending {redirectUri, state}, expiresAt, callbackSent}` and the `ended` status | `AntigravityAuthController` | `server/drivers/antigravity-auth.ts:46-64` |
 | Native flow `{id, child, state, expiresAt, submitted, exited, settled, timer}` | `AntigravityCliLogin` | `server/drivers/antigravity-native-login.ts:85-96` |
-| Email cache `Map<tokenPath, {fingerprint, expires, result}>`, at most 128 entries | `antigravityAccount` | `server/drivers/antigravity-account.ts:5`, `26` |
-| `--version` result of a custom native CLI, keyed by `size:mtime`, at most 32 entries | `nativeCliVersion` | `server/drivers/antigravity-runtime.ts:202-217` |
+| Email cache `Map<tokenPath, {fingerprint, expires, result}>`, at most 128 entries | `antigravityAccount` | `server/drivers/antigravity-account.ts:5`, `26` Update (v0.1.193): the file is deleted by `3d08bc5a9c` |
+| `--version` result of a custom native CLI, keyed by `size:mtime`, at most 32 entries | `nativeCliVersion` | `server/drivers/antigravity-runtime.ts:202-217` (at `eb9059671` `:172-187`) |
 | A passed browser helper check | the pinned Antigravity form, for the process | `server/drivers/antigravity-acp.ts:124-152` |
 
 The Antigravity refusal note is in memory only. After a restart, a pinned account whose token Google refused reads "signed in" again until the next refusal (`server/drivers/antigravity-acp.ts:236-249`).
@@ -4691,7 +4927,7 @@ States of both forms (`src/components/EngineSetup.antigravity.test.ts:78-94`):
 | failed | the server's fixed reason |
 | succeeded | the models refresh and the field closes |
 
-The card says "has its own Google account" on both forms, never "keeps one sign-in" (`src/components/EngineSetup.antigravity.test.ts:121-131`). The install button reads "Install Google Antigravity CLI" for no path, `agy` and `antigravity`, and "Install Classic runtime" for `agy_acp_server` (`src/components/EngineSetup.antigravity.test.ts:133-147`).
+The card says "has its own Google account" on both forms, never "keeps one sign-in" (`src/components/EngineSetup.antigravity.test.ts:121-131`). The install button reads "Install Google Antigravity CLI" for no path, `agy` and `antigravity`, and "Install Classic runtime" for `agy_acp_server` (`src/components/EngineSetup.antigravity.test.ts:133-147`). Update (v0.1.193): the server now installs the CLI for `agy_acp_server` too (`server/drivers/antigravity.ts:448`, commit `ac1c8436d6`). The commit changes `EngineSetup.tsx` and this test. The UI is not read, so the label at the tag is not checked.
 
 #### The Antigravity accounts card
 
@@ -4734,7 +4970,7 @@ The button shows a spinner while it runs. Remove is disabled while bots use the 
 
 #### The switch to the native CLI
 
-`AntigravitySwitchCli` (`src/components/AntigravitySwitchCli.tsx:44-56`):
+`AntigravitySwitchCli` (`src/components/AntigravitySwitchCli.tsx:44-56`). Update (v0.1.193): `ac1c8436d6` deletes this card and its strings (commit message and file list; the UI is not read):
 
 - A box with the note "Google's Antigravity CLI replaces the Classic runtime. After you switch, you sign in with Google once more." (`src/locales/en.json:3856`).
 - A full-width button "Switch to Google Antigravity CLI" (`src/locales/en.json:3855`).
@@ -5083,7 +5319,7 @@ The managed set-up (Google sign-in, `src/components/EngineSetup.tsx:292-537`):
 - With `kind === "pasted-code"`: the hint "Sign in on the page Google opens. Then paste the code it shows, or the full address of the page you end on, here." (`src/locales/en.json:3845`), the label "Sign-in code or page address" (`src/locales/en.json:3846`), and "Send code" (`src/locales/en.json:3848`).
 - Otherwise: "I finished signing in" and a redirect box. Its summary is "Signing in from another computer?" (`src/locales/en.json:3838`) or, on a Cloud, "Google's page didn't load? Paste its address here" (`src/locales/en.json:3840`). The hint is "After Google redirects to a page that cannot load, paste that page's complete URL here." (`src/locales/en.json:3839`). The placeholder is `http://127.0.0.1:…/?code=…`. The button is "Send redirect" (`src/locales/en.json:3844`).
 - Cancel shows only when the caller gives `onDone`. A failed cancel keeps the flow and shows the error.
-- Install mode: "Install Google Antigravity CLI" (`src/locales/en.json:3859`) or "Install Classic runtime" (`src/locales/en.json:3860`). It reads "Downloading and verifying…" (`src/locales/en.json:3831`) while busy or while `snapshot.installing === true`.
+- Install mode: "Install Google Antigravity CLI" (`src/locales/en.json:3859`) or "Install Classic runtime" (`src/locales/en.json:3860`) (changed in v0.1.193: the server installs only the CLI, see 5.3; the UI is not read). It reads "Downloading and verifying…" (`src/locales/en.json:3831`) while busy or while `snapshot.installing === true`.
 
 #### 5.5.4 `DeviceSignIn`
 
@@ -5431,21 +5667,21 @@ All engine processes in these tests are local fakes in a temporary HOME. Most te
 
 | Test file | What behaviour it guarantees |
 |---|---|
-| `server/drivers/antigravity-account.test.ts` | Two calls at one time share one lookup with 2 fetches, the first with `redirect: "error"`, and the token file does not change (17-31). A changed file gives a new lookup (33-45). Bad shapes and a file over 1 MiB make no fetch (47-52). Offline, 401, no token and a bad email give no email, and a second call makes no request (54-65) |
+| `server/drivers/antigravity-account.test.ts` | Two calls at one time share one lookup with 2 fetches, the first with `redirect: "error"`, and the token file does not change (17-31). A changed file gives a new lookup (33-45). Bad shapes and a file over 1 MiB make no fetch (47-52). Offline, 401, no token and a bad email give no email, and a second call makes no request (54-65) Update (v0.1.193): the file is deleted by `3d08bc5a9c` |
 | `server/drivers/antigravity-native-login.test.ts` | The link is found by its shape, and bad links are refused (38-64). Pasted input rules (70-97). Exact arguments (100-104). Success with a code and with an address (118-138). A refused code gives a fixed line and never shows the code (140-151). A second paste is refused (153-162). `confirm()` when the CLI stays up (164-184). No link in time (186-192). Expiry (194-202). Cancel kills the process, and a kill that fails blocks a new start (204-230). Cancel during start (232-240). A second start cancels the first (242-251) |
 | `server/drivers/antigravity-native-status.test.ts` | "out" on `Authentication required`, "in" after `--login`, and never `authenticate` (33-40). A crash, a hung `session/new` or a silent `initialize` throws, never "out" (42-55). Sign-out is confirmed (59-99). The cache keeps "out" 30 s exactly and "in" until `forget` (103-184). The refusal pattern (186-200) |
 | `server/drivers/antigravity-native-signin.test.ts` | Skipped on Windows (70). The full loop of start, complete, turn and sign-out (71-102). A terminal sign-in is read (104-117). One CLI process for each turn (132-141). A crash is not read as signed out (177-192). Sign-out keeps other accounts, never touches the keyring, and fails when it cannot confirm (212-361). A `-32000` "Authentication service unavailable" is not a sign-out (350-360). `ProviderAuthSessions.signOut` during a sign-in ends the login first (410-423) |
-| `server/drivers/antigravity-native-sign-in.test.ts` | The access token only with more than 60 s left (23-35). The profile file is read whatever `HOME` or `SSH_CONNECTION` say (50-57). The usage request never contains the token, the refresh token or the email (79-96) |
+| `server/drivers/antigravity-native-sign-in.test.ts` | The access token only with more than 60 s left (23-35). The profile file is read whatever `HOME` or `SSH_CONNECTION` say (50-57). The usage request never contains the token, the refresh token or the email (79-96) Update (v0.1.193): the file is deleted by `3d08bc5a9c` |
 | `server/drivers/antigravity-sign-in.test.ts` | Pinned form. A sign-in request during a turn ends `auth_required`, and a new token file reads signed in again (92-121). A -32603 or -32000 network failure keeps the account signed in (138-158). The words that count as a sign-in request (180-216). Pinned sign-out (229-256). Controller states, the pasted redirect, a second redirect, a wrong state, a failed delivery (293-365). Fixed failure lines (367-376). Expiry after 5 min (378-392). Only the browser that started a flow may read it (394-405). Browser helper check (425-467) |
-| `server/drivers/antigravity-cli-login.test.ts` | The native profile environment: no auto-update, a fixed `SSH_CONNECTION`, file token storage (71-81). The pinned runtime keeps the server's `SSH_CONNECTION` (82-91). "No browser is available here" with -32603 is a sign-in request (101-104). The real `acp --login` launch writes the token file (107-129) |
-| `server/drivers/antigravity-opt-in.test.ts` | The opt-in counts only for the value "1" (76-83). With the pinned runtime present, no path and `agy` stay on it (85-97). An account set to `antigravity` runs the CLI (99-106). The pinned profile reads only `acp_token.json` (116-131). New install and opt-in rules (135-182) |
+| `server/drivers/antigravity-cli-login.test.ts` | The native profile environment: no auto-update (Update (v0.1.193): the value is `"true"`, `f17564b6d2`), a fixed `SSH_CONNECTION`, file token storage (71-81). The pinned runtime keeps the server's `SSH_CONNECTION` (82-91). "No browser is available here" with -32603 is a sign-in request (101-104). The real `acp --login` launch writes the token file (107-129) Update (v0.1.193): `3d08bc5a9c` deletes 8 lines, and the cites are not mapped |
+| `server/drivers/antigravity-opt-in.test.ts` | The opt-in counts only for the value "1" (76-83). With the pinned runtime present, no path and `agy` stay on it (85-97). An account set to `antigravity` runs the CLI (99-106). The pinned profile reads only `acp_token.json` (116-131). New install and opt-in rules (135-182). Update (v0.1.193), at `eb9059671`: reversed by `ac1c8436d6`. The opt-in counts only for "1" (74-81). With only the Classic runtime, every path (none, `agy`, `agy_acp_server`, `antigravity`) asks for the CLI, and the updater offers the move from the Classic version (83-92). An install asks only the CLI channel (94-101). Once the CLI is here, every path runs it and the Classic files stay (103-113). A pinned profile with a harness still uses `acp_token.json` (115-130) |
 | `server/antigravity-account-api.test.ts` | The add route: validation, 415, 403 for a `client` session, and no change to `config.json` (66-78). Two adds, no copied environment or secret, no token for the new account, and both accounts survive a restart (80-114). Rename (116-130). The original cannot be removed. Removal deletes the profile folder (132-148) |
 | `server/antigravity-auth-blip.e2e.test.ts` | A -32603 network failure on `authenticate` is not a sign-out, sends no notice, does not use the backup engine, and the next turn runs on a new process (93-116) |
 | `server/routes/instances-antigravity-native.test.ts` | The sign-in routes (99-131). A check asks the CLI again (133-143). 40 list reads start no new CLI for a signed-in account (145-168). Removal deletes the profile without `logout` (178-188). Accounts never share the keyring (190-230). Sign-out during a sign-in cancels it (232-241). The settings lock gives 409 and keeps earlier removals (244-303) |
-| `server/antigravity-first-install.test.ts` | The first install only when opted in or in use, never on a Classic computer, and one install at a time (90-175) |
-| `server/plan-usage-antigravity-native.test.ts` | Which paths are native, decided from files alone, and the usage follows the runtime right after a switch (43-93) |
+| `server/antigravity-first-install.test.ts` | The first install only when opted in or in use, never on a Classic computer, and one install at a time (90-175). Update (v0.1.193): "never on a Classic computer" is reversed by `ac1c8436d6`. The updater installs the CLI there as an update from the Classic version, and leaves the Classic sign-in file unchanged (151-163) |
+| `server/plan-usage-antigravity-native.test.ts` | Which paths are native, decided from files alone, and the usage follows the runtime right after a switch (43-93) Update (v0.1.193): the file is deleted by `3d08bc5a9c` |
 | `src/components/EnginesSettings.antigravity.dom.test.ts` | One card with a row for each account (105-120). Add and sign in (122-144). Two waiting sign-ins (146-154). Cancel rules (156-210, 291-312). Rename disabled while signing in (212-221). Send redirect (223-231, 314-339). Focus (233-289). An unknown status offers "Sign in" (382-389) |
-| `src/components/EnginesSettings.antigravity-switch.dom.test.ts` | No runtime selector (62-77). When the switch is offered (79-100). Switch, and no way back (102-117). A failed install puts the old path back (119-130). A disabled button while the server installs (140-148) |
+| `src/components/EnginesSettings.antigravity-switch.dom.test.ts` | No runtime selector (62-77). When the switch is offered (79-100). Switch, and no way back (102-117). A failed install puts the old path back (119-130). A disabled button while the server installs (140-148). Update (v0.1.193): `ac1c8436d6` deletes the switch card and changes this test (73 lines, by the file list of the commit). The UI is not read |
 | `src/components/EngineSetup.antigravity.test.ts` | Pinned form paste field and "I finished signing in" (57-68). "Open Google sign-in again" makes no new start (70-76). Expired, failed and succeeded states (78-94). Cloud hint (96-111). Install wording (133-147). Native code field and "Send code" (150-173) |
 
 ### 6.4 Tests for providers, keys, the gateway, the default model and the UI mode
@@ -5734,7 +5970,7 @@ The problems of section 5 that the reference project has here:
 | A turn or a wait that does not end | Partly: each flow has 30 s to give a code and 15 minutes of life. See point 4 | `server/drivers/device-auth.ts:137-141` |
 | A file written over after a failed read | The accounts file is safe: `config.json` refuses a save after a failed read and keeps 10 dated copies. The sign-in resume file is not (point 7) | `server/config.ts:884-990`, `server/config-backup.ts:41-79` |
 | The person's own engine config reaches the bots | Yes for Codex (point 5). Claude takes only the auth keys of the account's `settings.json` | `server/drivers/claude.ts:139-181` |
-| A feature added, then removed or reversed | Yes. The UI mode changed four times (v0.1.94, v0.1.151, v0.1.152, v0.1.182). The Antigravity driver was replaced two times. A backup engine never takes over at a usage limit with another sign-in of the same subscription | `src/lib/simple-only.ts`, `apps/docs/content/docs/providers/antigravity.mdx:20-24`, `src/lib/engine-rail.ts:57-67` |
+| A feature added, then removed or reversed | Yes. The UI mode changed four times (v0.1.94, v0.1.151, v0.1.152, v0.1.182). The Antigravity driver was replaced two times. A backup engine never takes over at a usage limit with another sign-in of the same subscription. Update (v0.1.193): it can now when either side bills each use (an API access or a pay-per-use key). Antigravity is the exception (`server/limit-failover.ts:16`, `:23-34`; commits `fd1cc25148`, `49d6fdcafa`). Commit `3d08bc5a9c` removes the Antigravity usage meter | `src/lib/simple-only.ts`, `apps/docs/content/docs/providers/antigravity.mdx:20-24`, `src/lib/engine-rail.ts:57-67` |
 | Process control on Windows | Yes. A sign-in process is stopped as a group on POSIX, but only the child on Windows. The records of engine processes are off on Windows | `server/drivers/device-auth.ts:373-386`, `server/engine-records.ts:148` |
 | Usage and cost numbers corrected | Only where an account changes them: a key of the parent is removed so that a subscription login is not billed as an API key | `server/drivers/claude.ts:133-135`, `server/drivers/codex.ts:228-229` |
 
@@ -5808,3 +6044,33 @@ The problems of section 5 that the reference project has here:
   - The test files `server/limit-failover.test.ts` and
     `server/limit-resets.test.ts` of `58a080607` were not read. The group
     of `recovery-and-pausing.md` owns them.
+- The update to `eb9059671` (v0.1.193):
+  - The range from `54a74441f` to `b73c43d5e` is not read for this file.
+  - The backend diffs of `ac1c8436d6`, `f17564b6d2`, `ab2fba1369` and
+    `4c8aa6709a` are read completely (`server/` only). At `eb9059671`,
+    `server/drivers/antigravity-runtime.ts` was read in the ranges 1-14,
+    60-75 and 150-376, `antigravity-acp.ts` in 205-240, 290-350 and
+    530-545, `server/engine-updates-host.ts` in 25-80,
+    `server/drivers/acp/gemini.ts` in 1-40, and the tests
+    `antigravity-opt-in.test.ts:74-131` and
+    `antigravity-first-install.test.ts:151-163`. The UI and locale parts
+    of `ac1c8436d6` (the switch card, `EngineSetup.tsx`,
+    `EngineAccounts.tsx`) and `apps/docs/` are not read.
+  - The other cites of `server/drivers/antigravity.ts` and
+    `server/drivers/antigravity-acp.ts` in section 3.13 also move through
+    `3d08bc5a9c` and these commits. They are not mapped, except the rows
+    in the table of `eb9059671`.
+  - That a Classic runtime 1.4.3 on a custom path reports a version in
+    its `initialize` answer is inferred from the message, which removes
+    the prefix `agy_acp_server_` (`server/drivers/antigravity-runtime.ts:241`).
+    It is not run. A pinned runtime that reports no version still runs.
+  - The Gemini CLI changes are not run against a live CLI. The file
+    itself says that its auth ids follow the published contract and are
+    not tested live (`server/drivers/acp/gemini.ts:4-5`).
+  - The UI parts of `63ef2d9997` and `3d08bc5a9c` are not read.
+  - The backup list that the ChatGPT plan move keeps, the Kimi folders in
+    a box of another engine, and the deleted young copy are read from the
+    code, not run.
+  - The cites of `server/drivers/retry.ts` in the section of v0.1.187 are
+    at `238f2c67e`. Commit `09800c87cd`, before `b73c43d5e`, also changed
+    the file, so they are not mapped.

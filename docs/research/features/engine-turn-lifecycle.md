@@ -563,6 +563,96 @@ file cites, but they change no statement of this file:
 - `4fbe7f544`, `778262b8f`, `1f9de187b`: only lines of `request-auth.ts` and
   `routes/instances.ts` moved (see the table).
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the range `b73c43d5e..eb9059671` (batch 19). The tag
+v0.1.193 is commit `eb9059671`. Each line number in this section is at
+`eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read for
+this file. But `git diff 54a74441f b73c43d5e` is empty for
+`server/turn-context.ts`, `server/delta-context.ts` and
+`server/drivers/retry.ts`, so the lines at `54a74441f` are the base of this
+section. `server/index.ts` was read as a diff, and at `:6923-6945` and
+`:7712-7740`. The problem numbers are the rows of section 5 of
+[`../changelog.md`](../changelog.md), counted 1 to 17 in the order of its
+table.
+
+1. **A turn that a teammate result wakes is a continuation** (train Z1,
+   `52e796a492`, v0.1.193). Commit subjects: "treat teammate results as
+   continuations when replaying context" and "restore teammate context
+   after an engine switch".
+   - `beginTurn` gives `continuation: opts?.coordination?.resumed` to
+     `buildTurnContext` (`server/index.ts:7719`), to the replay form of the
+     recovery text and to `buildRecoveryText` (`:7729`, `:7730`), and to
+     `withUnseenMessages` (`:7734`).
+   - `TurnContextInput` has `continuation?` (`server/turn-context.ts:18`).
+     `CONTINUATION_HEADER` is "[Current continuation:]" (`:50`), next to
+     `USER_MESSAGE_HEADER` "[Now reply to the user's latest message:]"
+     (`:49`).
+   - `buildRecoveryText` ends with the continuation header when
+     `continuation` is set (`:63`).
+   - In `buildTurnContext`, `continuing` is now `postFold` (`:82`). An
+     inline replay ends with the continuation header when `continuation`
+     or `postFold` is set (`:92`). The first line of the replay and the
+     text after the header do not change (`:83`, `:88`).
+   - `withUnseenMessages(block, text, continuation = false)` ends the
+     unseen messages with "[End of those messages. Current continuation
+     follows.]" when `continuation` is set (`server/delta-context.ts:129-133`,
+     `:131`).
+   - So a rebuilt, replayed or delta turn that a teammate result woke is no
+     longer framed as a reply to the person. The headers are constants, and
+     the history comes from the store.
+   - Sections: 3.9 (point 1). Problem: none (a judgment call), inferred
+     from the commit subjects.
+2. **The request line of a coordinated turn is replayed as a delivered
+   teammate message** (train Z1). In `directContext`
+   (`server/index.ts:6923-6939`) a `roomRequest` line in the phase
+   "request" now has the role `user` (`:6928`), always goes through
+   `peerReplayText` (`:6933`; the name falls back to "unknown teammate"),
+   and is always kept (`:6936`). `peerReplayText` (`:6941-6944`) wraps it
+   in `peerLineText(name, note + "\n" + text, "delivered")` (`:6943`). That
+   form has a "delivered earlier" note and a JSON-encoded body
+   (`server/peer-provenance.ts:179-183`). So the text of a teammate in a
+   rebuilt context stays marked as data from a teammate. Sections: 3.9
+   (point 2). Problem: none (a judgment call), inferred from the commit
+   subjects.
+3. **The phone MCP server is the same on each turn** (train Z1). The
+   server mounts it whenever the bot could use the owner's phones
+   (`server/host/phones.ts:138-145`), and its `tools/list` is the same on a
+   turn of the owner and on a turn of a teammate
+   (`server/phones/rpc.ts:24`, `:40-41`; `server/phones/host.ts:83-89`,
+   `:126-129`). Each call is still checked for its own turn. The commit
+   text: a mount that changed between a turn of the person and a teammate
+   report changed the Claude launch contract. Then the driver started the
+   engine again with `--resume` and wrote the whole conversation into the
+   prompt cache again. Sections: 3.5 (the key of a warm Claude process,
+   `claude-spawn-contract.ts:4-35`). The driver did not change. Problem:
+   13.
+4. **An API key at its spend limit is a usage limit** (`a224fc748b`,
+   v0.1.193). `USAGE_LIMIT` also matches "reached your (specified)? (API)?
+   usage limits" (`server/drivers/retry.ts:55`, doc comment `:52-54`). Its
+   `quota` row (`:70`) comes before the `400` row (`:75`), so Anthropic's
+   HTTP 400 for a spend limit is `quota`, not `invalid_request`. The lines
+   after `retry.ts:54` moved 1 down: `classifyError` is `:201-228`, the
+   negative-code rule is `:208`, and `mayResendTurn` is `:233-237`.
+   Sections: 3.1 (point 10), 4.5. Problem: 4 (a provider text).
+   [`recovery-and-pausing.md`](recovery-and-pausing.md) has the take-over.
+5. **The "outcome unknown" line of a shell time-out** (`c08ab31bbb`).
+   `server/shell-timeout-hint.ts` leaves the line out only for a simple
+   `find /` with at most `-name` or `-iname` (`:6`, `:18`, `:21`). Before,
+   any scan of the whole disk left it out. This file cites the file only
+   in section 2. No statement changes.
+
+**Lines that moved.**
+
+| File | Cite at `54a74441f` | At `eb9059671` |
+|---|---|---|
+| `server/turn-context.ts` (99 lines) | `:39-42`, `:74-75`, `:84` (`238f2c67e`) | `:41-44`, `:83`, `:92` (the header code changed) |
+| | `:61-81`, `:67-91` (the whole of the two functions) | `:52-67`, `:73-99` |
+| `server/drivers/retry.ts` | `:200-227`, `:207`, `:232-236`, `:110-118` | `:201-228`, `:208`, `:233-237`, `:111-119` |
+
+The writer checked the other files of train Z1. They change no statement of
+this file.
+
 ## 2. Files read completely
 
 All paths are in the reference project at `42f86aefd`. "Ranges" means that
@@ -657,7 +747,7 @@ only those line ranges were read.
 | `server/drivers/agents-mcp-env.ts` and its test | 13, 13 |
 | `server/harness-mcp-token.ts`, `server/harness-mcp-proxy.ts` and its test | 4, 59, 219 |
 | `server/harness-mcp-request.ts` | 112 |
-| `server/turn-context.ts` and its test | 81, 228. At `238f2c67e`: 91 (read again completely) |
+| `server/turn-context.ts` and its test | 81, 228. At `238f2c67e`: 91 (read again completely). At `eb9059671`: 99 (read again completely) |
 | `server/drivers/session-idle.ts` and its test | 281, 438 |
 | `server/routes/own-mcp-http.ts`, `server/routes/own-mcp-http-path.ts` | 128, 5 |
 | `server/drivers/pi-mcp-servers.ts` | 49. At `238f2c67e`: 52 (read again completely) |
@@ -758,7 +848,11 @@ message that arrives during a turn into that turn before its next model call
    names the changed fields of the key and never their values
    (`server/drivers/claude-spawn-contract.ts:4-35`). Then it spawns the CLI
    and writes the prompt on stdin, "never argv (ARG_MAX); stdin stays open
-   for steers and the next turn" (`claude.ts:1725`).
+   for steers and the next turn" (`claude.ts:1725`). At `eb9059671` the
+   phone MCP server no longer changes this key between a turn of the person
+   and a teammate report, so that case no longer starts a new process
+   (`server/host/phones.ts:138-145`, train Z1 `52e796a492`) (changed in
+   v0.1.193).
 8. **The stream.** `handleLine` reads each frame (`:1323-1553`):
    - `system/init` marks `sawInit`, records the session id and emits
      `session.started` (`:1343-1378`).
@@ -1526,6 +1620,12 @@ This section has what the engine does with a steer.
      with a fixed line that tells the engine to continue the pending work
      (`turn-context.ts:41-42`, `:74-75` at `238f2c67e`, commit `1eeba78a5`)
      (changed in v0.1.187).
+   - At `eb9059671` a turn that a teammate result woke is a continuation
+     too. A rebuilt or replayed text then ends with "[Current
+     continuation:]", not "[Now reply to the user's latest message:]"
+     (`server/turn-context.ts:63`, `:92`; `server/index.ts:7719`,
+     `:7729-7734`; `server/delta-context.ts:131`; train Z1 `52e796a492`)
+     (changed in v0.1.193).
    - It sends `sessionReset: !resume`.
    - It sends a `resumeCursor` only on a resume.
    - It sends a `recoveryText` only with a cursor (`server/index.ts:7735-7746`,
@@ -2379,3 +2479,11 @@ the steer back as unread (P590) and close the session.
     by test title and a sample, not one by one.
   - The `asd-ste100` skill was not in the skill list of the writer. The
     writer applied its rules by hand.
+- The update to `eb9059671` (v0.1.193):
+  - What sets `coordination.resumed` in `server/index.ts`. Only the lines
+    that pass it (`:7719-7734`) were read. So the exact kinds of turn that
+    count as a continuation are inferred from the commit subjects.
+  - Whether a model answers in another way after "[Current continuation:]".
+    No test of the range checks the reply.
+  - Whether the phone mount was the only part of the Claude launch key that
+    changed between a person turn and a teammate report.

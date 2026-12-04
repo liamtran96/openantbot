@@ -16,6 +16,9 @@ v0.1.190). The section "Changes up to `54a74441f` (v0.1.190)" lists the
 changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
 `54a74441f`. The commits from `ad27f0716` to `fa1a92378` are not read yet
 for this file. They belong to the catch-up batch. Batch 16 did not update
+this file. The section "Changes up to `eb9059671` (v0.1.193)" reads four
+files of the commits from `b73c43d5e` to `eb9059671`, with lines at
+`eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read for
 this file. All other parts are at `ad27f0716`.
 
 Scope:
@@ -279,6 +282,34 @@ the new line:
 
 `server/runtime/store.ts:116-149` (3.1, row 8) did not move.
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads only these files of the commits from `b73c43d5e` (the
+tag v0.1.192) to `eb9059671` (the tag v0.1.193): `server/delta-context.ts`
+and `server/drivers/claude-elicitation.ts` of `fae1b3d895`,
+`server/drivers/claude-background.ts` of `3ef5c5b61e`, and
+`server/engine-updates-host.ts` of `ac1c8436d6`. The commits from
+`54a74441f` to `b73c43d5e` are not read for this file. They belong to the
+catch-up batch. They do not change `delta-context.ts`
+(`git log 54a74441f..b73c43d5e`). Each commit is first in v0.1.193. Each
+line number in this section is at `eb9059671`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The text that a provider reads for a message, `contextText`, now removes the hidden citation payloads of a quoted message. Before, a quote reached the server with a hidden base64 block before its readable text, and the replay sent that block to the model. The stored message keeps the block for the window (the commit text). The same pull request changed other paths that turn stored text into context (recall passages, the quoted excerpt of a reply). They are not read here. No problem of `changelog.md` section 5. It saves prompt space in each replay | `fae1b3d895` | v0.1.193 | `server/delta-context.ts:23-32` (the import at `:3`) | None in place. A new fact for 3.7: the text of each replayed message |
+| Line moves only: `delta-context.ts` has 352 lines (347 at `ad27f0716`). `HandedState`, the shape of `handedMessages`, is `:40-51` (cited `:37-48`) | `fae1b3d895` | v0.1.193 | `server/delta-context.ts:40-51` | 2.1, 4.2 |
+
+These read files change no statement of this file:
+
+- `claude-elicitation.ts` (`fae1b3d895`): an MCP elicitation form with
+  flat fields now opens a question card. See
+  [`question-cards.md`](question-cards.md).
+- `claude-background.ts` (`3ef5c5b61e`): a background Claude call is
+  always isolated where the bot box is on (`claude-background.ts:32-40`).
+  See [`bot-box.md`](bot-box.md).
+- `engine-updates-host.ts` (`ac1c8436d6`): the Antigravity updater has one
+  channel. See [`engines-and-accounts.md`](engines-and-accounts.md).
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its group of files completely,
@@ -315,7 +346,7 @@ activity state and the inspector. Group 7 read the UI.
 | `server/context-budget.ts` | 34 (40 at `54a74441f`) |
 | `server/host/conversation-compaction.ts` | 146 |
 | `server/host/resume-check.ts` | 54 (69 at `54a74441f`) |
-| `server/delta-context.ts` | 347 |
+| `server/delta-context.ts` | 347 (352 at `eb9059671`) |
 | `server/replay-settings.ts` | 18 |
 | `server/replay-settings.test.ts` | 53 |
 | `server/drivers/chat-size-limit.ts` | 148 (161 at `54a74441f`) |
@@ -1015,7 +1046,7 @@ These fields decide the next turn. They are on `TaskRecord`
 | `lastInstanceId` | the engine that took the last dispatched turn | `markTaskDispatched` (`server/store.ts:1789-1794`) |
 | `rewound` | the engine session holds a branch that is not the active path | ten places, 4.3 |
 | `appliedCompactionId`, `contextFloor` | the summary record that the engine session holds | `server/index.ts:8373` |
-| `handedMessages` | for an engine that resumes strictly: which messages its session holds | `server/delta-context.ts:37-48` |
+| `handedMessages` | for an engine that resumes strictly: which messages its session holds | `server/delta-context.ts:37-48` (`:40-51` at `eb9059671`) |
 | `lastContextModel`, `usage.context` | the last measured context | `server/host/conversation-compaction.ts:95` |
 | `activity`, `busy`, `turnStartedAt` | in memory only. A save never writes them | `server/registry-store.ts:73-76` |
 

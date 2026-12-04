@@ -372,3 +372,79 @@ section is at `54a74441f`. The source is the section "Changes up to
 - **P994 (plan, steps 5 and 8).** P994 of
   [`harness-upgrades.md`](harness-upgrades.md) is the same proposal. It
   has one number in both files.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `eb9059671`. The source is the section "Changes up to
+`eb9059671` (v0.1.193)" of
+[`../research/features/chat-streaming.md`](../research/features/chat-streaming.md).
+
+- **P1336 (plan, step 5, with P1022). A context window carries its
+  source.** The window of a model is a type with two fields: the number
+  of tokens and where it came from (a refusal, the server's own report
+  such as llama.cpp `/props`, the catalog of the connection, a table of
+  known model names, or the default). The compaction and the usage event
+  take this type. When the source is the default, the driver writes one
+  debug log line with the model and the connection, and the settings show
+  "window not known" next to the model.
+  - **Problem in the reference:** the window is a plain number, and
+    `contextWindowFor` falls back to 128,000 tokens with no mark
+    (`server/context-budget.ts:5`, `:8-14`). Before `1083d7fdf` and
+    `cda9510d9`, a bot whose model name was not in the list of a
+    single-model llama.cpp server got that default, and the compaction ran
+    at the wrong size (commit message). Nothing showed that the number was
+    a guess. No theme of `changelog.md` section 5 fits. This is a judgment
+    call.
+  - Why: a wrong window is silent. It shows only as a refusal for size or
+    as a compaction that comes too early. A source on the value lets a
+    test and a person see a guess.
+  - Source: `server/drivers/openai-compat.ts:377-402`;
+    `server/drivers/openai-chat.ts:675-678`; tests in
+    `server/drivers/openai-context-window.test.ts`.
+  - Changes: PR 5.4 (the usage event), the window field of the catalog in
+    step 5.
+
+## New facts from the update to `eb9059671` (v0.1.193)
+
+Each line in this section is at `eb9059671`.
+
+- **P776.** The reference now knows that some OpenRouter models are
+  text-only (`004bcf8d4`). An OpenRouter listing whose
+  `architecture.input_modalities` has no `"image"` puts the model in a
+  text-only set (`server/drivers/openrouter-free.ts:57-64`,
+  `server/drivers/openai-compat.ts:376`). `imageInput` is now
+  `fact(model)?.vision ?? !textOnly.has(model)` (`openai-compat.ts:443`,
+  cited above as `:408`). For such a model the driver sends a note in
+  place of an attached image, and drops a tool screenshot with a note
+  (`server/drivers/openai-chat.ts:443-446`, `:793-796`). Before, each
+  such turn failed with "HTTP 404: No endpoints found that support image
+  input". So the problem line of P776 is partly wrong now. It still holds in these cases:
+  - for each gateway and remote server that is not OpenRouter.
+  - for an OpenRouter row with no `input_modalities` field
+    (`server/drivers/openai-compat-openrouter-images.test.ts:21`, `:38`).
+  - before the first model list arrives, and when the list fails
+    (`openai-compat.ts:347`, `:375-376`).
+  - for a connection with a fixed model list (`openai-compat.ts:259`).
+  - for a refusal of an image: the driver still does not learn from it,
+    and `openRouterFailure` has no plain sentence for the 404
+    (`openrouter-free.ts:106-118`).
+  So P776 is still needed. Our port can also take the input kinds from a
+  listing that gives them, as the reference now does for OpenRouter. That
+  fact goes in the catalog of the connection, behind a capability, not a
+  URL test.
+- **P1022.** A second source of the window. For a bot whose model name is
+  not in the list of a llama.cpp server that serves one model, the window
+  now comes from that server's `/props` `n_ctx`
+  (`server/drivers/openai-compat.ts:378-401`, `1083d7fdf`, `cda9510d9`).
+  Only a window that `/props` confirmed is copied. The line of the usage
+  event is now `openai-chat.ts:675-678`. The cite
+  `openai-compat.ts:458` (`onThisNetwork`) is now `:466`. P1336 builds on
+  this.
+- **P14.** For an idle limit over 300 s the reference uses a second HTTP
+  client, `undici` (`server/drivers/openai-chat.ts:243`,
+  `server/drivers/openai-chat-fetch.ts:3-9`). In v0.1.193 the import of
+  that client broke in the split server bundle and was fixed
+  (`52e796a49`, new test `server/drivers/openai-chat-fetch-bundle.test.ts`).
+  Our port has one HTTP client with three timeouts, so no second path
+  exists that only long limits take.

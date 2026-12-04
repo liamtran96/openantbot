@@ -6,7 +6,10 @@ then one adapter). The reference project was at commit `ed8cb7278`. The
 section "Changes up to `fa1a92378` (after v0.1.187)" reads the commits
 from `238f2c67e` (v0.1.187) to `fa1a92378`, with lines at `fa1a92378`. The
 section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
-`fa1a92378` to `54a74441f`, with lines at `54a74441f`. All paths
+`fa1a92378` to `54a74441f`, with lines at `54a74441f`. The section
+"Changes up to `eb9059671` (v0.1.193)" reads the commits from
+`b73c43d5e` to `eb9059671`, with lines at `eb9059671`. The commits from
+`54a74441f` to `b73c43d5e` are not read for this file. All paths
 are in the reference project unless a line says "ours". Nobody opened its
 `enterprise/` directory. Process start and stop (the kill of a process tree,
 SIGTERM) is in the feature engine-process-lifecycle. This file records only
@@ -45,7 +48,9 @@ Terms used in this file:
   `createAcpDriver(support)` makes a driver from one adapter.
 - **Adapter, `AcpSupport`**: the object that one engine file gives to the
   core (`core.ts:95-276`). It has about 70 optional fields. `AcpDriverHooks`
-  (`driver-hooks.ts:9-51`) is a smaller set of 13 hooks inside it.
+  (`driver-hooks.ts:9-51`) is a smaller set of 13 hooks inside it. At
+  `eb9059671` it has 17 hooks (`driver-hooks.ts:14-73`) (changed in
+  v0.1.193).
 - **Host**: one engine process and the threads that use it
   (`host.ts:126-388`). With `shareProcess`, one host serves up to 6 threads.
 - **Session**: the conversation inside the engine. Its id is the **resume
@@ -387,6 +392,143 @@ the others, #17 the updater.
      `:3492-3494` (cited `:3299-3301`). The browser sign-in texts are
      `:6454-6462` (cited `:6259-6267`).
 
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193). Each commit below is first in v0.1.193
+(`git tag --contains`). The dates are commit dates. Lines are at
+`eb9059671`. The mark "(changed in v0.1.193)" shows a statement that this
+section changed in place. The problem numbers are those of the section
+"Changes up to `54a74441f`".
+
+The 48 commits from `54a74441f` to `b73c43d5e` are not read for this file.
+They belong to the catch-up batch. They change none of `core.ts`,
+`driver-hooks.ts`, `turn-state.ts`, `kimi.ts`, `gemini.ts`,
+`antigravity.ts`, `credential-env.ts` and `chat-notices.ts`
+(`git log 54a74441f..b73c43d5e`).
+
+1. **A retry of the core keeps the thread while it prepares.** Commit
+   `52e796a492` (2026-12-03, a train of pull requests: "Keep ACP
+   automatic retries cancellable during preparation").
+   - Before, three retries removed the turn from the `active` map, then
+     called `sendTurn` again: a contract retry after `LiveSwitchRefused`,
+     the retry under the tool limit and the retry after a stale model
+     list. During the awaits of the new `sendTurn` (the model read,
+     background work, the sign-in check, admission), no owner was in the
+     map. A Stop found nothing to stop. Only the stale-model retry had its
+     own stop (the removed code at `54a74441f`, `core.ts:1333-1344`).
+   - Now one helper, `retryTurn`, makes an `AcpRetryPreparation`
+     (`core.ts:1053-1064`). The new file
+     `server/drivers/acp/retry-preparation.ts` (52 lines) holds it:
+     - it puts itself in `active` for the thread (`:20-24`);
+     - `check()` throws "turn stopped" when another owner has the thread
+       (`:26-28`);
+     - `take(next)` gives the thread to the real turn (`:30-33`);
+     - `stop` and `interrupt` end it as `cancelled`, and `fail` ends it as
+       `rpc_error` or as a given stop reason (`:35-47`).
+   - `sendTurn(turn, retry?)` calls `requireAvailable()` after each await
+     (`core.ts:844-850`, `:877`, `:905`, `:918`, `:965`). The busy check
+     accepts the retry's own owner (`:858`, `:966`). A retry that finds the
+     engine signed out ends as `auth_required` with `setup` and `unsent`
+     (`:879`). A retry whose command cannot be found ends as
+     `setup_required` (`:906`).
+   - The three retries call `retryTurn` (`core.ts:1266`, `:1340`,
+     `:1342-1344`).
+   - `interruptTurn(threadId, turnId)` interrupts only the turn with that
+     id, or any turn when no id comes (`core.ts:1493`).
+   - `stopAll` and `dispose` copy the list of turns before they stop them.
+     `dispose` now stops the turns before it closes the sign-in helpers
+     (`core.ts:1505-1506`, `:1519-1521`).
+   - Sections it changes: 2 (the checks of the main session, point 14),
+     3.7 (item 6), 3.11 (the stop, item 3), 3.12 (item 2), 8 (point 11).
+   - Problems: it fixes one case of #1 (a Stop that does not stop) and one
+     of #7.
+2. **A turn that ends with nothing said can end as "signed out".** Commit
+   `cd3cb098f4` (2026-12-02).
+   - The new hook `signInLost?(env)` (`driver-hooks.ts:59`): "the failure
+     its stored sign-in now shows (refused or gone), which ends the turn
+     signed out instead of empty".
+   - The core passes it to `endTurn` (`core.ts:500`). When the turn ended
+     with no item and the hook gives a failure, the result is `ok: false`,
+     `stopReason: "auth_required"` and the error with `setup: true`.
+     Else it is `empty_turn` as before (`turn-state.ts:166`, `:180-182`).
+   - `describeAccountError` may return nothing (`core.ts:248`).
+   - Only Kimi sets the hook. See
+     [`acp-engine-details.md`](acp-engine-details.md), the section
+     "Changes up to `eb9059671`", item 1.
+   - Sections it changes: 1 (the hook count), 3.8 (item 8).
+   - Problem: it fixes one case of #4.
+3. **An adapter can give the tokens of a prompt.** Commits `7dc7efbdba`
+   and `18dc199a03` (2026-12-03).
+   - The new hook `promptTokens?(env, sessionId)` (`driver-hooks.ts:49`).
+     The core calls it before `session/prompt` (`core.ts:1286`). After the
+     reply, it emits `thread.token-usage.updated` with the result, before
+     the turn settles. When a `usage_update` came, the context number of
+     the result is dropped (`core.ts:1320-1321`).
+   - A turn that a Stop settled books nothing (`core.ts:1321`,
+     `18dc199a03`).
+   - Only Kimi sets the hook.
+   - Section it changes: 3.8 (item 6).
+   - Problem: it fixes one case of #13.
+4. **One `clientInfo` for each ACP engine.** Commit `f17564b6d2`
+   (2026-12-02). The hook `clientInfo` is removed. `initialize` sends the
+   constant `ACP_CLIENT_INFO`, the app's own name and `version: "0.0.0"`
+   (`driver-hooks.ts:12`, `core.ts:1084`). Before, Antigravity gave the
+   name of another editor to an old runtime. Section it changes: 3.5
+   (item 2). Problems: #6 and #4.
+5. **Gemini asks for a sign-in method only when it has one.** Commits
+   `4c8aa6709a` and `ab2fba1369` (2026-12-02).
+   - Before, `pickAuthMethod` took the first offered method of the list
+     `gemini-api-key`, `oauth-personal`, `vertex-ai`, with or without a
+     key. The sign-in check parsed the token file of the CLI.
+   - Now the method is `gemini-api-key` with `GEMINI_API_KEY`,
+     `vertex-ai` with `GOOGLE_API_KEY`, `oauth-personal` only when
+     `~/.gemini/oauth_creds.json` exists, else null
+     (`gemini.ts:24-27`, `:65`). The file is only looked for, never opened
+     (`gemini.ts:14-20`).
+   - Section it changes: 3.14 (the Gemini rows).
+   - Problems: it fixes one case of #5 and one of #4.
+6. **Antigravity checks a minimum version.** Commit `ac1c8436d6`
+   (2026-12-02). The adapter refuses a runtime whose `initialize` reports
+   a version older than 1.5.1 (`server/drivers/antigravity-acp.ts:541`,
+   `antigravity.ts:271-272`, `antigravity-runtime.ts:232-248`). The core
+   still checks no minimum version. Sections it changes: 3.13 (item 3)
+   and the row #4 of section 8.
+7. **The other key strips compare names without case. The core does
+   not.** Commit `52e796a492`.
+   - `stripWorkspaceCredentialEnv` now compares names without case, and
+     the new `stripProviderCredentialEnv` does the same
+     (`server/credential-env.ts:58-68`).
+   - The env of the ACP core does not call them. It still deletes each key
+     of `PROVIDER_CREDENTIAL_ENV` and `WORKSPACE_CREDENTIAL_ENV` by its
+     exact name (`core.ts:341-343`). Only `stripControlPlaneEnv`
+     compares without case there (`core.ts:344`,
+     `credential-env.ts:50-55`). So on Windows a key with other letter
+     case, for example `Gemini_Api_Key`, can reach an ACP engine. Not
+     tested in a run.
+   - Section it changes: 3.3 (item 3).
+   - Problems: #5 and #3. It is still open in the core.
+8. **The line map for the parts that the range changed.** The section
+   "Changes up to `54a74441f`" and the marks "at `54a74441f`" cite these
+   lines. The facts do not change.
+
+   | File | At `54a74441f` | At `eb9059671` |
+   |---|---|---|
+   | `core.ts` | `:587`, `:592`, `:603-604`, `:684`, `:665-668`, `:672-675`, `:753`, `:767`, `:771`, `:892`, `:953-954`, `:964-966`, `:1023`; 1538 lines | `:582`, `:587`, `:598-599`, `:679`, `:660-663`, `:667-670`, `:748`, `:762`, `:766`, `:889`, `:951-952`, `:962-964`, `:1021`; 1533 lines |
+   | `turn-state.ts` | `:46-49`, `:50-51`, `:98`, `endTurn` `:164-179`; 179 lines | `:47-50`, `:51-52`, `:99`, `endTurn` `:165-186`; 186 lines |
+   | `antigravity.ts` | `:202-204`, `:205-206`, `:223`, `:261`, `:283-284`, `:345` | `:197-199`, `:200-201`, `:218`, `:256`, `:280-281`, `:340` |
+   | `kimi.ts` | `:597-598` | `:627-628` |
+   | `chat-notices.ts` | `:94` (the notice of item 1 of "Changes up to `fa1a92378`") | `:96` |
+
+   The rule for other `core.ts` lines at `54a74441f`: 67 to 373 move by
+   +1, 381 to 847 by -5, 921 to 1050 by -2, 1074 to 1254 by +11, 1280 to
+   1332 by +7 and 1351 to 1510 by -6. So `:711` of item 7 above is `:706`.
+   The rule for `turn-state.ts`: lines 6 to 163 move by +1, 165 to 175 by
+   +2 and 177 to 179 by +7. So `AcpTurn` is `:22-58`, `AcpSession` is
+   `:60-94`. The lines `:148` to `:163` of item 7 above move by +1, `:165`
+   to `:175` by +2, and `:177` is `:184`. Line 176 changed (the new
+   branch of item 2).
+
 ## 2. Files read completely
 
 Nine subagents read the files, one for each group. The usage limit stopped
@@ -524,7 +666,9 @@ two corrections below.
 13. The watchdog limits are 20 min, 2 h and 30 min (`index.ts:4922-4924`),
     and the comment about the 6 s hold is at `index.ts:4968`.
 14. `interruptTurn` takes only the thread id (`core.ts:1534`). A steer with
-    pictures is refused (`core.ts:1535-1536`).
+    pictures is refused (`core.ts:1535-1536`). At `eb9059671`
+    `interruptTurn` takes the turn id too, and interrupts only that turn
+    (`core.ts:1493`) (changed in v0.1.193).
 15. Qwen catches a parse error, keeps `{}` and writes the file
     (`qwen.ts:109-114`, `:146`). OpenCode writes `opencode.json` with no
     mode (`opencode-go.ts:416`).
@@ -634,6 +778,10 @@ Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. The fake CLI got 5
 3. `stripControlPlaneEnv` deletes `OMB_LICENSE_KEY`,
    `OMB_INSTALLATION_CREDENTIAL` and each `OMB_CLOUD_*` key. It compares
    names without case, because Windows does (`credential-env.ts:46-55`).
+   The delete of item 2 compares exact names. At `eb9059671` this is still
+   so (`core.ts:341-343`), but `stripWorkspaceCredentialEnv`, which other
+   spawns use, now compares without case (`credential-env.ts:58-62`)
+   (changed in v0.1.193).
 4. The adapter's `transformEnv` runs (`core.ts:352`). Examples: the xAI CLI
    deletes `XAI_API_KEY`, because a leaked key moves the subscription of the
    person to pay-as-you-go billing (`grok.ts:624-627`). Kimi deletes its
@@ -704,6 +852,9 @@ the person. Section 8 lists what each adapter does about it.
    of 300 s (`core.ts:1073-1090`). The parameters:
    - `protocolVersion: 1`.
    - `clientInfo` (a default name and `version: "0.0.0"`, or the hook).
+     At `eb9059671` the hook is removed. Each engine gets the constant
+     `ACP_CLIENT_INFO` (`driver-hooks.ts:12`, `core.ts:1084`) (changed in
+     v0.1.193).
    - `clientCapabilities: {fs: {readTextFile, writeTextFile}, terminal:
      false}`, where `fs` is true only with `clientFileSystem`.
    - `_meta` from `initializeMeta` and `clientCapabilitiesMeta`.
@@ -784,7 +935,9 @@ the person. Section 8 lists what each adapter does about it.
    - a variant that drifted throws "changed variant before the prompt".
 6. `LiveSwitchRefused` from an adapter, on a session that was used before,
    closes it and runs `sendTurn` one time more with the same turn id
-   (`core.ts:1261-1267`).
+   (`core.ts:1261-1267`). At `eb9059671` the retry holds the thread
+   while it prepares, so a Stop reaches it (`core.ts:1053-1064`, `:1266`;
+   `retry-preparation.ts`) (changed in v0.1.193).
 7. `config-options.ts` finds the model option by `id == configId` or
    category `model`, and the variant option by the ids `effort`,
    `reasoning_effort`, `thought_level`, `thinking` or those categories
@@ -828,7 +981,9 @@ the person. Section 8 lists what each adapter does about it.
    wake of background work (`core.ts:711`).
 6. After the reply: a stderr failure throws, the steers are awaited, the
    receipt is written, the usage is emitted (`prompt-usage.ts:8-21`), and
-   `promptOutcome` runs (`core.ts:1320-1353`).
+   `promptOutcome` runs (`core.ts:1320-1353`). At `eb9059671` the tokens
+   of the hook `promptTokens` are emitted too, unless a Stop settled the
+   turn (`core.ts:1286`, `:1321`) (changed in v0.1.193).
 7. The stop reason: `end_turn` settles `ok`, `cancelled` settles
    `"cancelled"`, any other reason gives `acpStopFailure` and settles
    `false` (`core.ts:1354-1363`).
@@ -839,7 +994,10 @@ the person. Section 8 lists what each adapter does about it.
      tool ran in the turn. The text still shows. This comes after the two
      outcomes above and before `empty_turn` (`turn-state.ts:167-175` at
      `fa1a92378`) (changed after v0.1.187).
-   - `empty_turn` when nothing came.
+   - `empty_turn` when nothing came. At `eb9059671`, when the hook
+     `signInLost` gives a failure, the turn ends as `auth_required` with
+     `setup: true` instead (`turn-state.ts:180-182`, `core.ts:500`)
+     (changed in v0.1.193).
    - `ended_after_tools` when reasoning came after the last tool and no
      reply came.
 9. An adapter with `promptCompletion` (the xAI CLI) can end the prompt with
@@ -954,7 +1112,9 @@ The watchdog of the host is the outer limit (`index.ts:4925-4927` at
      their turns and settles them as `exit_before_result`
      (`core.ts:438-447`).
    - Then `killCliTree`. If that fails, the turn settles as `"stop_failed"`.
-3. `interruptTurn` takes only the thread id (`core.ts:1534`).
+3. `interruptTurn` takes only the thread id (`core.ts:1534`). At
+   `eb9059671` it takes the turn id too (`core.ts:1493`) (changed in
+   v0.1.193).
 
 **Steer** (`steer.ts`). ACP has no steer method. Three strategies exist:
 
@@ -992,7 +1152,9 @@ The watchdog of the host is the outer limit (`index.ts:4925-4927` at
    - a model that the saved list offered but the engine refused: one retry
      after the real read.
    - a refusal at the tool limit: one retry with fewer tools
-     (`retryUnderToolLimit`, `core.ts:1384-1388`).
+     (`retryUnderToolLimit`, `core.ts:1384-1388`). At `eb9059671` the
+     model retry and this retry hold the thread while they prepare
+     (`core.ts:1340`, `:1342-1344`) (changed in v0.1.193).
    - `classifyError` of the adapter. A sign-in, subscription or credit error
      gives `auth_required` with `setup: true`.
    - startup recovery (below).
@@ -1034,7 +1196,11 @@ The watchdog of the host is the outer limit (`index.ts:4925-4927` at
    this CLI" (`core.ts:1459`). This finds an install command that a person
    pasted as the path.
 3. `versionAtLeast` exists (`version-probe.ts:20-31`) but the core does not
-   call it. No minimum version is checked at a turn. The updater checks a
+   call it. No minimum version is checked at a turn. At `eb9059671` the
+   Antigravity adapter checks one: it refuses a runtime older than 1.5.1
+   after `initialize` (`antigravity-acp.ts:541`,
+   `antigravity-runtime.ts:232-248`). The core still checks none (changed
+   in v0.1.193). The updater checks a
    new copy with an ACP `initialize` before it uses it
    (`server/engine-updates.ts:208-214`, `server/engine-versions.ts:25-41`).
 4. Then `isAuthenticated` runs, and `apiKeyAccount` says `method:
@@ -1051,10 +1217,10 @@ Six ways exist, by adapter:
 | Way | Adapters | How |
 |---|---|---|
 | none | custom, Hermes, Qwen, OMP | `isAuthenticated` is true. The person signs in from a terminal |
-| a key in the env or a file | DeepSeek, Droid, Command Code, Kiro, Devin, Gemini | read the files of the CLI or the env. Each adapter knows the storage of its CLI |
+| a key in the env or a file | DeepSeek, Droid, Command Code, Kiro, Devin, Gemini | read the files of the CLI or the env. Each adapter knows the storage of its CLI. At `eb9059671` Gemini only looks for its file and never opens it (`gemini.ts:14-20`) (changed in v0.1.193) |
 | device code, run by the server | Cursor, the xAI CLI, Kimi | `login` of the CLI, read the link and the code from stdout. Code life 15 min |
 | ACP `authenticate` with a browser | Mistral Vibe | the engine opens the browser. The request waits up to 15 min (`browser-auth.ts`) |
-| ACP `authenticate` with a method | the xAI CLI (`cached_token`), Kiro (AWS), OMP (`agent`), Gemini | `pickAuthMethod` |
+| ACP `authenticate` with a method | the xAI CLI (`cached_token`), Kiro (AWS), OMP (`agent`), Gemini | `pickAuthMethod`. At `eb9059671` Gemini sends a key method only when its key is set, `oauth-personal` only when the file of the CLI exists, else no method (`gemini.ts:24-27`) (changed in v0.1.193) |
 | a probe session | Copilot | an empty `session/new` with no prompt, cached 5 min when signed in and 60 s when not (`copilot.ts:25-31`) |
 
 Failure messages never show the output of the CLI. The tests plant
@@ -1438,7 +1604,8 @@ section 5.
     folder, a bot runs in the home folder of the person
     (`core.ts:880`). This goes into `docs/threat-model.md`.
 11. **The stop uses the turn id.** Reason: P53 at `core.ts:1534`. The line
-    moved, the behaviour did not.
+    moved, the behaviour did not. At `eb9059671` the reference does this
+    (`core.ts:1493`, `52e796a492`). We follow it (changed in v0.1.193).
 12. **Clean tool payloads in the log for each engine.** Reason: problem "A
     secret in the wrong place". Only Antigravity sets
     `sanitizeToolPayload` (`antigravity.ts:223` at `54a74441f`). The other engines log the
@@ -1457,7 +1624,7 @@ section 5.
 | Problem | Here | Evidence |
 |---|---|---|
 | A turn or a wait that does not end | yes | No hard limit on the prompt. The idle limit starts again with no end while busy (`host.ts:288`). An invalid env value turns it off (`quiet-status.ts:21-22`). Admission, the model read and `isAuthenticated` have no limit (`core.ts:858`, `:886`, `:970`). Fixes: the quiet watch with sleep detection, the 5 min "no signs" stop, the 2 min usage limit stop, `loadReplayQuietMs`, the 2 s prompt completion |
-| Sign-in to an engine, and engine CLIs that change | yes | Each adapter reads the private storage of its CLI. Comments name many exact CLI versions. No minimum version at a turn (`version-probe.ts:20-31` not called). Fixes: `cliVersion` finds a wrong program, a temporary sign-in failure is not "signed out" (`grok-signals.ts:55-59`), the updater checks `initialize` before a switch |
+| Sign-in to an engine, and engine CLIs that change | yes | Each adapter reads the private storage of its CLI. Comments name many exact CLI versions. No minimum version at a turn (`version-probe.ts:20-31` not called). At `eb9059671` the Antigravity adapter refuses a runtime older than 1.5.1, and Kimi finds a lost sign-in by its token file (changed in v0.1.193). Fixes: `cliVersion` finds a wrong program, a temporary sign-in failure is not "signed out" (`grok-signals.ts:55-59`), the updater checks `initialize` before a switch |
 | "Busy" and races between bots | yes | A cancel timeout kills the turns of other threads on the process (`core.ts:438-447`). Awaits between the busy checks (`core.ts:868`, `:973`). OpenCode caches by CLI path. Fixes: the folder rule (`host.ts:145-148`), routing by session id, a hold of 6 s after a stop (`index.ts:4968`) |
 | The person's own engine config reaches the bots | yes | The deny-list env and the HOME of the person (`core.ts:339-354`, `engine-homes.ts:1-3`). Cline copies the saved key of the person (`cline.ts:129`). OpenCode reads the global config of the person (`opencode-go.ts:543-584`) |
 | A secret or an access right in the wrong place | yes | Plain keys of a local model server in the config of the person, no mode (`opencode-go.ts:416`, `droid.ts:88`, `grok.ts:250`, `kimi.ts:455`, `hermes.ts:84`). At `fa1a92378` only Kimi and the xAI CLI (`9d238a0a2`) (changed after v0.1.187). Full tool payloads in the native log. Fixes: the stderr tail masks, the env hash in the contract key, failure messages never show CLI output. At `54a74441f`, a screenshot of the app's own computer or browser tool no longer goes into the chat reply, for an engine that names the call `mcp__<server>__<tool>` (`tool-items.ts:26`) (changed in v0.1.190) |

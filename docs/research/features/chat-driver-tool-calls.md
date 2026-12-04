@@ -28,6 +28,10 @@ v0.1.192). The section "Changes up to `b73c43d5e` (v0.1.192)" lists the
 changes from `54a74441f` to `b73c43d5e`, with lines at `b73c43d5e`. A mark
 "(changed in v0.1.192)" in an older section points to it.
 
+Updated on 2026-12-03 to commit `eb9059671` (the tag v0.1.193). The
+section "Changes up to `eb9059671` (v0.1.193)" lists the changes from
+`b73c43d5e` to `eb9059671`, with lines at `eb9059671`.
+
 Two files are complete and are not repeated here:
 [`driver-contract.md`](driver-contract.md) (the request with no tools, the
 stream parser, the retry rules, redaction) and
@@ -349,6 +353,47 @@ Only the citations at `54a74441f` are in this table.
 | `server/drivers/openai-chat.ts:554-557` (plan, P1022) | `:553-556` |
 | `server/drivers/openai-chat.ts:767-768`, `:773` (plan, the question card) | `:766-767`, `:772` |
 
+## Changes up to `eb9059671` (v0.1.193)
+
+One reader read the commits `cda9510d9`, `1083d7fdf` and `004bcf8d4` in
+full, and these files of two release trains: `chat-announcement.ts`,
+`chat-mcp-tools.ts`, `openai-chat-fetch.ts`, `local-inject.ts`,
+`mcp-gate.ts` and `mcp-trim.ts` of `52e796a49`, and `mcp-tool-schema.ts`,
+`provider-tool-allow.ts`, `tool-list-budget.ts` and
+`tool-schema-profile.ts` of `fae1b3d89`. Each commit is in the tag
+v0.1.193 and in no earlier tag. Each line number in this section is at
+`eb9059671` (2026-12-03). `server/drivers/openai-chat.ts` does not change
+in the range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A Chinese reply that waits for the person is not an announcement, but the check first replaces quoted text with `…`. So "The old hint was 'waiting for your confirmation'. I now check the project log." (in Chinese) is an announcement again. The wait check `CHINESE_WAIT` matches "after confirm / authorise / approve / agree", "wait for you" and "you need to confirm first" (`确认后`, `等你`, `需要你先授权`, and the traditional forms). This file did not describe that check before. Section 5: none. It is the fourth repair of this detector since v0.1.186 | `52e796a49` | v0.1.193 | `server/drivers/chat-announcement.ts:3-4`, `:37`; tests `server/drivers/openai-chat-announcement.test.ts:32`, `:48` | 3.10 |
+| Each MCP server child of the chat driver now starts without the workspace keys and without the provider keys of the host. Before, the driver took out only the control-plane keys (`OMB_LICENSE_KEY`, `OMB_INSTALLATION_CREDENTIAL` and each `OMB_CLOUD_` key). The entry's own environment is still applied last. Section 5: "A secret or an access right in the wrong place" (v0.1.19, v0.1.92, v0.1.101, v0.1.181) | `52e796a49` | v0.1.193 | `server/drivers/chat-mcp-tools.ts:148-153`, used at `:178`; `server/credential-env.ts:5-45`, `:47-68`, `:85-` | 3.2 |
+| An OpenRouter model whose listing has input kinds without `image` gets no tool screenshot. The driver drops the images of the tool result and adds a note to its text. Details are in [`chat-streaming.md`](chat-streaming.md) | `004bcf8d4` | v0.1.193 | `server/drivers/openai-chat.ts:793-796`, `server/drivers/openai-compat.ts:443`, `server/drivers/openrouter-free.ts:57-64` | 3.8 (item 4) |
+| When the tool list is over its budget, `fitToolList` cuts the schema of the protected tools last (the option `keep`). The protected tools now include `request_credential` and the three `COMPOSIO_*` entry tools. This acts only under a profile with a list budget (`gemini`, 56 KB). The chat driver gets the `moonshot` profile for a Moonshot host or an OpenRouter `moonshotai/` model, and that profile has no list budget. So the chat driver does not change | `fae1b3d89` | v0.1.193 | `server/mcp-tool-schema.ts:108-138`, `:116-118`; `server/tool-list-budget.ts:44-47`; `server/tool-schema-profile.ts:25`, `:30`, `:52-58`, `:355-388`; caller `chat-mcp-tools.ts:574-578`, `:663` | 3.3 |
+
+**The environment of an MCP child (`52e796a49`).** `chatMcpEnvironment`
+copies the environment of the host, sets `PATH`, then calls
+`stripWorkspaceCredentialEnv` and `stripProviderCredentialEnv`
+(`chat-mcp-tools.ts:148-153`). The first takes out each name of
+`WORKSPACE_CREDENTIAL_ENV` and the control-plane keys
+(`credential-env.ts:58-62`). The second takes out each name of
+`PROVIDER_CREDENTIAL_ENV` (`credential-env.ts:65-68`, `:85-`). Names
+compare without case. The rule is still a deny-list: a key that is in
+neither list reaches the child.
+
+**Cited lines that move by `eb9059671`**
+
+Only `chat-announcement.ts` and `chat-mcp-tools.ts` are in this table.
+The code at each new line is the same.
+
+| Cite | Line at `eb9059671` |
+|---|---|
+| `chat-announcement.ts:5-17` (section "Changes up to `fa1a92378`") | `:6-18` |
+| `chat-announcement.ts:8`, `:9`, `:10`, `:11`, `:13`, `:14`, `:15` (the same section) | `:9`, `:10`, `:11`, `:12`, `:14`, `:15`, `:16` |
+| `chat-announcement.ts:28` (section "Changes up to `e1cc6a290`", the curly apostrophe) | `:33` |
+| `mcp.ts:332-342`, `:354` at `54a74441f` (section "Changes up to `54a74441f`") | `:334-344`, `:356` |
+
 ## 2. Files read completely
 
 Five subagents read these files, each line. The key findings were then
@@ -357,7 +402,7 @@ checked against the code by a second read of `chat.ts:544-633` and
 
 **The turn loop:** `server/drivers/openai-chat.ts` (999, 957 at
 `54a74441f`), `openai-chat-protocol.ts` (188, 230 at `54a74441f`), `openai-chat-refusals.ts` (119),
-`chat-announcement.ts` (42), `chat-repeat-guard.ts` (71),
+`chat-announcement.ts` (42, 47 at `eb9059671`), `chat-repeat-guard.ts` (71),
 `chat-text-tool-calls.ts` (164), `tool-failure.ts` (28), `tool-progress.ts`
 (150), `agents-tool-limit.ts` (4), `chat-size-limit.ts` (148, 161 at `54a74441f`),
 `runtime-notice-error.ts` (15), all in `server/drivers/`. Also
@@ -365,13 +410,14 @@ checked against the code by a second read of `chat.ts:544-633` and
 `packages/phone-protocol/src/runtime-events.ts` (213).
 
 **The tools:** `server/drivers/chat-mcp-tools.ts` (950, 991 at
-`54a74441f`), `turn-mcp.ts` (129),
+`54a74441f`, 1000 at `eb9059671`), `turn-mcp.ts` (129),
 `chat-images.ts` (79), `chat-host-computer.ts` (128), `own-mcp-http.ts` (81),
-`openai-compat.ts` (456, 486 at `54a74441f`), `openai-responses.ts` (282), `grok.ts` (64),
+`openai-compat.ts` (456, 486 at `54a74441f`, 494 at `eb9059671`), `openai-responses.ts` (282), `grok.ts` (64),
 `minimax.ts` (168), `cerebras.ts` (106). Also `server/mcp-failure.ts` (78),
 `shared/tool-budget.ts` (19), `server/tool-budgets.ts` (20),
 `server/mcp-directory.ts` (565), `server/tool-count-limit.ts` (138),
-`server/mcp-schema-validator.ts` (185), `server/mcp-tool-schema.ts` (191),
+`server/mcp-schema-validator.ts` (185), `server/mcp-tool-schema.ts` (191,
+196 at `eb9059671`, lines 100-145 read),
 `server/computer-tool-list.ts` (27), `server/tool-groups.ts` (14),
 `server/mcp-result-budget.ts` (32) and
 `packages/phone-protocol/src/ask-question.ts` (400).
@@ -385,7 +431,7 @@ checked against the code by a second read of `chat.ts:544-633` and
 
 **The tests:** `server/drivers/openai-chat-tools.test.ts` (1688),
 `server/openai-tools.e2e.test.ts` (291), `openai-chat-protocol.test.ts`
-(252), `openai-chat-announcement.test.ts` (86), `chat-repeat-guard.test.ts`
+(252), `openai-chat-announcement.test.ts` (86, 103 at `eb9059671`), `chat-repeat-guard.test.ts`
 (71), `chat-text-tool-calls.test.ts` (105), `tool-failure.test.ts` (29),
 `tool-progress.test.ts` (128), `chat-mcp-tools.test.ts` (1671),
 `turn-mcp.test.ts` (125), `chat-images.test.ts` (50),
@@ -1591,3 +1637,24 @@ Things to keep as they are, because they are correct and tested:
   test does so.
 - The source change of `d92aa550c` in `server/drivers/chat-mcp-tools.ts`.
   Only its test was read.
+
+**Not verified in the update to v0.1.193:**
+
+- `fae1b3d89` also changes `server/drivers/chat-mcp-tools.ts`. Another
+  group owns that part, and nobody here read its diff. Its commit message
+  and a search of the file show that a call to a tool with
+  `annotations.readOnlyHint: true` that runs out of time keeps its server
+  open for the turn (`chat-mcp-tools.ts:76`, `:321`, `:905`, `:926`). A
+  required server still ends the turn. This changes item 5 of 3.8 ("that
+  server is stopped for the remainder of the turn") for read-only tools.
+  Not checked by a full read or a test.
+- The other files that this feature cites and that other commits of the
+  range change were not read: `server/delta-context.ts`,
+  `server/turn-context.ts`, `server/store.ts`, `server/mcp-health.ts`,
+  `server/host/mcp-servers-host.ts`, `server/computer-tool-list.ts`,
+  `server/request-card.ts`, `packages/phone-protocol/src/ask-question.ts`,
+  `packages/phone-protocol/src/runtime-events.ts`,
+  `server/routes/bot-messages.ts` and `server/index.ts`. Their cites are
+  not checked at `eb9059671`.
+- Which keys still reach an MCP child. Nobody compared the two deny-lists
+  with the keys that the host sets.

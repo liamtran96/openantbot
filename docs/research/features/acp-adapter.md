@@ -8,7 +8,9 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
 
 - **Reference commit:** `ad27f0716` (2026-11-24). The section "Changes up
   to `54a74441f` (v0.1.190)" reads the commits from `fa1a92378` to
-  `54a74441f`, with lines at `54a74441f`.
+  `54a74441f`, with lines at `54a74441f`. The section "Changes up to
+  `eb9059671` (v0.1.193)" reads the commits from `b73c43d5e` to
+  `eb9059671`, with lines at `eb9059671`.
 - **Method:** a workflow of five subagents (A to E), one for each group of
   files. Each subagent read its files completely and gave a file and a line
   for each fact. The lead checked 26 key claims against the code. All 26
@@ -239,6 +241,50 @@ that fail by chance.
      the range changed: `:586-591` (cited `:593-599`), `:586`, `:605-611`
      (cited `:594, 613-619`), and the question between turns,
      `:518-525` (cited `:527-531`).
+
+## Changes up to `eb9059671` (v0.1.193)
+
+This section reads the commits from `b73c43d5e` (the tag v0.1.192) to
+`eb9059671` (the tag v0.1.193). Each commit below is first in v0.1.193.
+Lines are at `eb9059671`. The commits from `54a74441f` to `b73c43d5e`
+are not read for this file. They belong to the catch-up batch. They change
+none of the files of this section (`git log 54a74441f..b73c43d5e`). The
+mark "(changed in v0.1.193)" shows a statement that this section changed
+in place.
+
+The files of the Cursor adapter have no diff in the range: `cursor.ts`,
+`cursor-release.ts`, `docs/cursor.md`, `device-auth.ts`,
+`shared/device-sign-in.ts`, `provider-auth-sessions.ts`, `env-path.ts`,
+`host.ts`, `engine-updates.ts` and `engine-versions.ts`. The changes come
+from the core and from `driver-hooks.ts`.
+
+1. **A retry of the core keeps the thread while it prepares.** Commit
+   `52e796a492` (2026-12-03). The retry under the tool limit, the contract
+   retry and the stale-model retry now put an owner in the `active` map
+   until the new turn takes the thread. A Stop during the preparation
+   ends the turn as `cancelled` (`core.ts:1053-1064`;
+   `server/drivers/acp/retry-preparation.ts:20-47`). `interruptTurn` now
+   takes the turn id (`core.ts:1493`). The details are in
+   [`acp-core.md`](acp-core.md), "Changes up to `eb9059671`", item 1.
+   Cursor uses the tool-limit retry, as each ACP engine does. Problems:
+   #1 and #7.
+2. **The hooks.** `AcpDriverHooks` has 17 hooks (`driver-hooks.ts:14-73`).
+   `clientInfo` is removed (`f17564b6d2`). `promptTokens` (`:49`) and
+   `signInLost` (`:59`) are new (`7dc7efbdba`, `cd3cb098f4`). Cursor sets
+   none of the three. Each engine now sends the same `clientInfo`, the
+   constant `ACP_CLIENT_INFO` (`driver-hooks.ts:12`, `core.ts:1084`).
+   Cursor did not set the old hook, so its `initialize` does not change.
+3. **Lines that moved.**
+   - `antigravity.ts`: `skipsAuthenticate` is `:258` (cited `:263` at
+     `54a74441f`, `:251` in section 9.2). The hooks of section 3.12 item
+     6 are `:258-281` (cited `:263-284`).
+   - `driver-hooks.ts`: the range added 10 lines before line 50 of
+     `54a74441f`. The `driver-hooks.ts` lines of this file are at
+     `ad27f0716` and are not mapped here.
+   - `core.ts` has 1533 lines (1538 at `54a74441f`). The permission and
+     question lines that the section "Changes up to `54a74441f`" gives
+     moved by -5: `:581-586` (cited `:586-591`), `:581`, `:600-606`
+     (cited `:586`, `:605-611`) and `:513-520` (cited `:518-525`).
 
 ## 2. Files read completely
 
@@ -935,7 +981,8 @@ Antigravity CLI) and `fbdd6d96f` (GitHub access for the git of bots).
      roster loads the session again (`session-system.ts:11`,
      `prompt-split.ts:145-150`).
 2. **New hooks.** `AcpDriverHooks` has 15 hooks, not 13
-   (`driver-hooks.ts:9-59`):
+   (`driver-hooks.ts:9-59`). At `eb9059671` it has 17 hooks
+   (`driver-hooks.ts:14-73`) (changed in v0.1.193):
    - `skipsAuthenticate(instanceId)` (`:23-26`): the core never sends
      `authenticate`, and a refused session counts as a sign-in request. The
      reason: the engine "answers by opening a browser nobody sees". The

@@ -3,8 +3,9 @@
 The proposals from the research file
 [`../research/features/recovery-and-pausing.md`](../research/features/recovery-and-pausing.md)
 (batch 8, reference commit `83d18e3af`; updated on 2026-11-28 to commit
-`e1cc6a290`, after the tag v0.1.186, and on 2026-12-01 to commit
-`54a74441f`, the tag v0.1.190). The steps, the pull requests and the
+`e1cc6a290`, after the tag v0.1.186, on 2026-12-01 to commit
+`54a74441f`, the tag v0.1.190, and on 2026-12-03 to commit `eb9059671`,
+the tag v0.1.193). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -689,3 +690,97 @@ section is at `54a74441f`.
     `server/resume-recovery.ts:48-61`, commit `9a8edf9b2`). The rebuild runs
     only when `may_replay` of P461 is true (`codex.ts:1283`). It does not
     change P461.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The research file has the changes in its section "Changes up to
+`eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`, the tag v0.1.193. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the order
+of its table.
+
+- **P1330 (plan, new step "Recovery and pausing" of P469, `bot-core` and
+  `bot-engine`, with P457 and P470). How an engine instance bills is a
+  typed fact, not a list of driver names.** The account side is in
+  P1330 of [`engines-and-accounts.md`](engines-and-accounts.md).
+  - Ours: each engine instance has `Billing::Subscription`,
+    `Billing::PayPerUse` or `Billing::AccountOnly`. The adapter gives the
+    kinds that it can have as a capability. The instance config chooses one
+    of them. The rule of P457 reads only this value: another sign-in to the
+    same subscription can take a limit only when the limited engine or the
+    backup is `PayPerUse`, and never when the backup is `AccountOnly`.
+  - Follows the reference in the rule: a pay-per-use key on either side is
+    allowed, and two subscription sign-ins are not
+    (`server/limit-failover.ts:20-28`, `:27`; commit `fd1cc25148`). The
+    callers give the config of the limited engine (`server/index.ts:8419`,
+    `server/host/limit-takeover.ts:187`,
+    `server/host/peer-limit-resend.ts:121`).
+  - **Problem in the reference:** the rule reads three lists by name: the
+    subscription drivers (`shared/limit-backup.ts:2`), the account-only
+    drivers (`server/limit-failover.ts:16`) and the environment keys that
+    bill each use (`:14`). Antigravity was missing from the first list, so
+    "a second Google account set as a backup took over" at a usage limit
+    (commit `49d6fdcafa`, fixed in v0.1.193). That is the account rotation
+    that the reference says "breaks its terms and can get the accounts
+    closed". A new engine can repeat this. The release problem: section 6
+    row "A bot at a usage limit" (v0.1.166, v0.1.193). `AGENTS.md`: engine
+    behaviour is gated by capability flags, never by a driver's name.
+  - Importance: medium. It guards the accounts of the person.
+- **P1331 (plan, step 9 and the new step of P469, `bot-engine::acp` and
+  `bot-core`, with P453, P461 and P462). A sign-in that is lost at the
+  end of a turn is a typed reason, and the sign-in resume reads "nothing
+  ran".** The `Driver` part is in
+  [`driver-contract.md`](driver-contract.md), and the adapter part in
+  [`acp-engine-details.md`](acp-engine-details.md).
+  - Ours: the ACP adapter maps an empty turn whose stored sign-in is lost
+    to `Outcome::Failed(NeedsSignIn)`. The adapter finds that state with
+    an async check that has a time limit. The sign-in resume of P462 keeps
+    such a turn when `nothing_ran` of P461 is true, not only when the
+    prompt was not sent.
+  - Follows the reference in the first part: an `end_turn` with no item
+    asks the driver hook `signInLost`, and a lost sign-in ends the turn
+    `auth_required` with `setup: true`, not `empty_turn`
+    (`server/drivers/acp/turn-state.ts:178-182`;
+    `server/drivers/acp/driver-hooks.ts:57-59`;
+    `server/drivers/acp/kimi.ts:613`; commit `cd3cb098f4`).
+  - **Problem in the reference:** the sign-in resume needs `unsent`, and
+    the core sets `unsent` only when the prompt was not sent
+    (`server/drivers/acp/core.ts:502`). This path always comes after the
+    prompt was sent. So the person signs in again, and the turn that
+    produced nothing is not sent again; the person must write it again.
+    Inferred from the code, not run. The Kimi check reads its credential
+    folder with synchronous calls at the end of the turn (`kimi.ts:613`).
+    The release problems: 4 "Sign-in to an engine, and engine CLIs that
+    change" (v0.1.178 "a brief sign-in hiccup", v0.1.193 kimi-code rotates
+    its tokens) and 2 "The same work done or delivered two times, or lost"
+    (v0.1.108, v0.1.178).
+  - The risk of the change: the engine saw the prompt. `nothing_ran` reads
+    the stored rows of the turn, so a resend repeats no stored step. A step
+    that the engine did and did not report is not in the rows. The author
+    decides.
+  - Options:
+    - a. Follow the reference: no resume for this path.
+    - b. Resume it when `nothing_ran` is true.
+  - Importance: medium.
+
+## New facts from the update to `eb9059671` (v0.1.193)
+
+- **P453 and P470:** Anthropic's spend limit of an API key is now a usage
+  limit. `USAGE_LIMIT` matches "reached your specified API usage limits"
+  before the `400` row (`server/drivers/retry.ts:55`, `:70`, `:75`; commit
+  `a224fc748b`). The answer is HTTP 400, so only the words tell it from a
+  bad request. This is one more text for the flag "how the engine marks a
+  usage limit" of P470.
+- **P457:** the rule changed in two ways (see P1330): a key on either side
+  is allowed (`fd1cc25148`), and an Antigravity backup never takes a limit
+  from another Antigravity sign-in (`49d6fdcafa`). The cited
+  `server/limit-failover.ts:18-31` is `:20-28` at `eb9059671`, and
+  `server/host/limit-takeover.ts:183-184` is `:186-187`.
+- **P461:** the memory wrapper of the registry now throws
+  `TurnNotStartedError` with the turn id of its owner when it knows it
+  (`server/engine-memory.ts:937`, train Z1 `52e796a492`). The take-over
+  rule did not change.
+- **P456:** the cap of 500 moves is at `server/limit-failover.ts:122`.
+- **For the lead:** `c08ab31bbb` adds `server/host/continue-after-limit.ts`
+  and changes `server/routes/limit-resets.ts`. This group did not read
+  them. Section 3.7 of the research file and P468 can change.
