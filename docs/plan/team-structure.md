@@ -715,3 +715,198 @@ reference. P1238 and P1239 are better than the reference and come first.
 - **P274.** Its cites of `server/request-auth.ts` at
   `96ff84455` are at `b73c43d5e`: `:111` → `:118`, `:112` → `:119`,
   `:745-749` → `:770-774`.
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the server part of the range `b73c43d5e..eb9059671` (the
+tag v0.1.193) for departments. The research file has the section "Changes
+up to `eb9059671` (v0.1.193)". Each line of the reference here is at
+`eb9059671`. P1272 to P1276 are better than the reference and come
+first. P1277 and P1278 follow the reference with changes.
+[`sidebar-and-departments.md`](sidebar-and-departments.md) has P1279
+and P1280.
+
+- **P1272 (decision, step 14, changes P276). A department's people list
+  is not ported while P351 keeps one person. When it comes, it changes
+  reach only through one audience function, with a preview.** Our core has
+  one function `audience_of(bot)` in `bot-core`, and reach, the cover rule
+  of P822, inherited apps and the skills library all call it. A change of
+  a people list is one typed command that writes the row and its event in
+  one transaction (`AGENTS.md`). Before it applies, the person sees the
+  pairs of bots that the change opens or closes.
+  - **Problem in the reference:** on a Team Cloud, `audienceOf` adds the
+    people of a department to each bot of it that is not open to everyone
+    (`server/department-access.ts:108-116`). Reach compares `audienceOf`
+    (`server/peer-roster.ts:134-138`, `:142-144`). So a Lead who adds one
+    person to a list changes which bots reach each other, and nothing tells
+    the Lead. The comment over `canReach` still says "Departments are
+    folders, not walls" (`server/peer-roster.ts:140-141`). The release
+    problem: "A feature added, then removed or reversed" (section 6:
+    departments, v0.1.125, then "Departments are folders now, not walls",
+    v0.1.128; now in part reversed in v0.1.193).
+  - Why: better than the reference. A list of people is a sharing list.
+    A change to reach that nobody sees is a change of the work of each
+    bot.
+  - Options:
+    - (a) As above.
+    - (b) Follow the reference: the people list widens the audience, and
+      reach follows with no preview.
+    - (c) The people list gives access to bots but is not part of the
+      audience that reach compares. This keeps "folders, not walls", but
+      a bot can then hand words to a bot that other people see.
+  - Source: `server/department-access.ts:1-9`, `:28-30`, `:44-69`,
+    `:108-116`; `server/peer-roster.ts:93-97`, `:134-152`;
+    `server/inherited-apps.ts:25`; `server/host/skills-library.ts:137-149`.
+- **P1273 (decision, step 14, with P286). A room shows only to a person
+  who sees each bot in it.** A room across departments has a floor like
+  each other room: the narrowest audience of its bots. No room has "no
+  floor".
+  - **Problem in the reference:** a room marked `crossDepartment` shows
+    when the viewer sees some bot in it, not each one
+    (`server/bot-visibility.ts:288`). A cross room whose bots have mixed
+    audiences gets no floor (`server/default-groups.ts:228-231`), and no
+    floor shows to each viewer (`server/bot-visibility.ts:64-81`). A room
+    thread shows when its room does, unless the thread has its own audience
+    (`server/bot-visibility.ts:306-313`). So a person can read the words
+    of a bot that is not shared with them. Read from the code, not run.
+    The release problem: "A secret or an access right in the wrong place"
+    (v0.1.19, v0.1.113).
+  - Why: better than the reference. Our rule "a room is no wider than its
+    bots" stays one rule, with no flag that changes it.
+  - Source: `server/bot-visibility.ts:282-292`; `server/default-groups.ts:194-235`;
+    `server/index.ts:1184-1196`, `:3550`.
+- **P1274 (decision, step 14). Only the person names a Lead, and text
+  that a Lead types goes into a prompt as marked reference data.** A Lead
+  may change the people of the department, but not the `lead` mark. The
+  brief, the names and roles and the soul default go into the prompt in a
+  fenced block that says it is data from a person, with a size limit.
+  - **Problem in the reference:** the `lead` mark is a field of the list
+    that a Lead sends, so a Lead can make another person a Lead
+    (`server/routes/sidebar-sections.ts:18-31`, `:105-116`). A Lead writes
+    the brief, the people's names and roles and the soul default. The
+    brief and the directory go into the system prompt of each turn as
+    typed (`server/section-context.ts:389-401`, `:412-417`, `:459-463`;
+    `server/index.ts:8134`). The release problem: "A secret or an access
+    right in the wrong place" (v0.1.113: "Web pages no longer get owner
+    access"). The fence of the prompt text is a judgment call.
+  - Why: better than the reference. A right that its holder can give on
+    is a right of the whole group.
+  - Source: `server/department-access.ts:121-130`;
+    `server/routes/team-context.ts:14-16`, `:83`;
+    `server/section-context.ts:305-321`, `:389-463`.
+- **P1275 (decision, step 14, with P822). Coordination between
+  departments keeps the person check.** When two linked departments
+  coordinate, a hand-off still needs a person behind the turn, as in the
+  same department. Mode "chiefs" needs a Chief on both sides.
+  - **Problem in the reference:** in personal reach, `crossDepartment`
+    makes `listed` true without the check `personBehind`
+    (`server/host/personal-reach.ts:56`), and it skips the other checks at
+    `:74`, `:80` and `:100`. Mode "chiefs" needs only one side to be a
+    Chief (`packages/phone-protocol/src/departments.ts:181-193`). So any bot
+    can hand work to a Chief of another audience. The release problem:
+    "A secret or an access right in the wrong place" (v0.1.19, v0.1.113).
+    "Both sides" is a judgment call.
+  - Why: better than the reference. Coordination opens a path between two
+    audiences. It does not need to remove the person check.
+  - Source: `server/host/personal-reach.ts:24`, `:41-42`, `:56`, `:74-100`;
+    `packages/phone-protocol/src/departments.ts:54-57`, `:159-193`;
+    `server/routes/sidebar-sections.ts:133-141`.
+- **P1276 (plan, step 14, with P278). A default room is one transaction,
+  and "across departments" is computed, not stored.** The room, its
+  members, its floor and its kind are written in one transaction. Whether a
+  room is across departments comes from its bots at each read.
+  - **Problem in the reference:** a default room is made and then its
+    floor is set in a second write (`server/default-groups.ts:90-103`). A
+    crash between them leaves a room with no floor. `crossDepartment` is
+    stored when the room is made (`server/index.ts:3550`;
+    `server/default-groups.ts:223`), and nothing clears it when
+    coordination goes off. The release problem: "State lost at a restart
+    or a crash" (v0.1.24, v0.1.165).
+  - Why: better than the reference. A flag that only one moment sets is
+    wrong after the next change.
+  - Source: `server/default-groups.ts:59-107`, `:194-235`;
+    `server/store.ts:780-807`.
+- **P1277 (plan, step 14, follows the reference with one change).
+  Department defaults for a new bot, used by each create path.** Follow the
+  reference of v0.1.193 (`6a6b2e588c`): a department can hold a default
+  model, approval mode, MCP servers and soul. A field of the request still
+  wins. Our change: the same function gives the defaults to a bot that the
+  person makes, that the Chief's `create_bot` makes and that a team set-up
+  makes. A default can never give more than P272 allows: an approval mode
+  above the Chief's is cut to the Chief's.
+  - **Problem in the reference:** only `POST /api/bots` reads the defaults
+    (`server/routes/bots-create.ts:150-151`; wired only at
+    `server/index.ts:11941`). A team member may not send `section` at
+    creation, and gets `useDefaults: false` (`server/routes/bots-create.ts:139-144`;
+    `server/request-auth.ts:610-616`; `server/new-bot-defaults.ts:144`).
+    So the defaults that a Lead sets apply only to a bot that an admin
+    makes. The release problem: none for the create paths, a judgment
+    call.
+  - **Problem in the reference (access):** a Lead is a team member with a
+    client session, and `mayManage` lets the Lead write all four fields
+    (`server/request-auth.ts:515`; `server/routes/sidebar-sections.ts:117-131`).
+    So a Lead can choose the approval mode "auto", MCP servers and soul
+    text that a later bot of an admin gets (`server/routes/bots-create.ts:150-151`).
+    A field that the admin's request sends still wins
+    (`server/department-defaults.ts:4-6`), so a Lead's default reaches the
+    bot only when the request leaves that field out. The department schema
+    allows "ask" and "auto" (`server/section-context.ts:69`). Which
+    approval level "auto" gives a bot, and whether the window shows the
+    admin the defaults first, is not verified.
+    That is "A secret or an access right in the wrong place" of
+    `changelog.md` section 5 (v0.1.19, v0.1.113). Our change: only the
+    person sets the approval mode and the MCP servers of a department
+    default. A Lead can set the model and the soul text, and the soul
+    text gets the fence of P1274.
+  - Why: follows the reference for the fields. Defaults that only one of
+    three paths reads give two kinds of new bot in one department.
+  - Source: `server/department-defaults.ts:7-23`;
+    `server/section-context.ts:63-72`, `:341-365`;
+    `server/routes/sidebar-sections.ts:117-132`.
+- **P1278 (plan, step 14, follows the reference). A department directory
+  in the prompt.** Follow the reference: the prompt of a bot names the
+  people of its department and the other departments that it reaches, with
+  their bots. In our port the text is built from stored rows, never from
+  model output (`AGENTS.md`), and uses the fence of P1274.
+  - Why: follows the reference. A bot that knows the other departments
+    hands work to the right one.
+  - Source: `server/section-context.ts:404-463`; `server/index.ts:8130-8134`.
+
+## New facts at `eb9059671` for proposals that exist
+
+- **P276.** Reach is still one check and authority another, but the
+  audience that reach compares is now `audienceOf`
+  (`server/peer-roster.ts:134-138`, `:142-144`). See P1272.
+- **P822 and P950.** `setupChangeCovered` now compares `audienceOf`
+  (`server/peer-roster.ts:93-97`). So on a Team Cloud a Lead's change to a
+  people list can also turn a direct change of setup into a card.
+- **P272.** A department default can give a new bot the approval mode
+  "auto" and MCP servers (`server/section-context.ts:63-72`;
+  `server/department-defaults.ts:13-16`), but only when an admin makes the
+  bot. A Lead can write these defaults (`server/request-auth.ts:515`).
+  `create_bot` does not read the defaults. See P1277.
+- **P278.** A rename or a delete of a department now also changes
+  `section-contexts.json`: the people, the defaults and the links move
+  with the name (`server/section-context.ts:199-245`). That is one more
+  file that a rename changes apart from the bots and rooms. The rename
+  also renames the department's default room when it has the department's
+  name (`server/store.ts:678`). With P278 the room points to the
+  department id, and no rename is needed.
+- **P825.** The order route needs the admin scope: it is not in
+  `CLIENT_ALLOW` (`server/request-auth.ts:512-516`, `:564-571`). Its lines
+  are `server/routes/sidebar-sections.ts:145-156` and
+  `server/section-context.ts:190-197`.
+- **P288.** The row of `changelog.md` section 6 about departments now
+  needs one more step: on a Team Cloud a department's people list narrows
+  and widens reach again (v0.1.193, `81bd2fee98`).
+
+## Corrections at `eb9059671`
+
+- **P276** cites `server/peer-roster.ts:124-128`. At `b73c43d5e` and at
+  `eb9059671` that text is at `:142-144`, and the file has 500 lines.
+- **P825** cites `server/routes/sidebar-sections.ts:45-59` and
+  `server/section-context.ts:27-28`, `:113-124`. At `eb9059671` they are
+  `server/routes/sidebar-sections.ts:145-156` and
+  `server/section-context.ts:34-48` (the file shape) and `:190-197`.
+- **P272** cites `server/inherited-apps.ts:18-31`. The audience check is
+  at `:25` and now compares `audienceOf`.

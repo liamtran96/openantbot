@@ -438,3 +438,40 @@ session gives the P-numbers.
 - **Cites that moved.** `server/index.ts:11363` (`botFree`) → `:11353`.
   `activeGroupTurnForBot` is at `:4433`, on `groupTurnsForBot`
   (`:4422-4431`).
+
+## New proposals from the update to `eb9059671` (v0.1.193)
+
+The update read the owned commits of `b73c43d5e..eb9059671` (2026-12-03,
+the tag v0.1.193). No file of the board changed. The research file has the
+section "Changes up to `eb9059671` (v0.1.193)". Each line of the reference
+here is at `eb9059671`.
+
+No new proposal. The changes come from the access rules of departments
+and rooms. Their proposals are P1287 to P1289 of
+[`bot-coordination.md`](bot-coordination.md).
+
+## New facts from v0.1.193 for proposals that exist
+
+- **P484 (do we build a board).** The write check of the board reads the
+  level of the person for each member bot (`server/routes/board.ts:55-60`).
+  Since v0.1.193 that level also counts the department: "chat" for each
+  person on its people list, "edit" for a Lead
+  (`server/bot-visibility.ts:249`, `server/department-access.ts:64-69`).
+  The people of a department also see its department group and its items
+  (`server/bot-visibility.ts:291`). If we build a board (option c), its
+  check calls the same access function as the rooms.
+- **P809 (one way to give out work in a room).** The new department
+  directory of each turn says "use coordinate_bots", also in a turn with
+  no agents tools (`server/section-context.ts:451`, `server/index.ts:8134`).
+  So one more prompt names a tool that the turn can lack.
+- **P1163 (an active item counts as one running thread).** No change of
+  the rule. Cites that moved: `server/index.ts:4151-4153` → `:4148-4150`,
+  `:4422-4433` → `:4419-4430`, `:11353` (`botFree`) → `:11348`, and
+  `server/store.ts:1625` → `:1620`.
+- **A room of linked departments.** The dispatcher gives an item to any
+  free member of the room (`server/board/dispatcher.ts:136-138`). In a room
+  that the inter-department policy allows, an item of one department can
+  run on a bot of the other. The floor of the room still limits who reads
+  the thread (`server/host/visibility-host.ts:145-151`). P1288 of
+  `bot-coordination.md` decides if such rooms stay after the policy is
+  off.
