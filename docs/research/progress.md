@@ -1373,14 +1373,19 @@ subagents each.
 | 4 | `update-routines-193` | `automations`, `notifications`, `question-cards`, `goals`, `work-digests` | 18: routines, automation reports, Today, person waits, check-backs | 3M to 5M; it used about 1.4M | P1244 to P1255 | #216 |
 | 5 | `update-apps-mcp-memory-193` | `connected-apps`, `custom-mcp-servers`, `memory`, `chat-widgets-and-proposals`, `agent-tools`, `bot-settings-ui`, `app-settings`, `hosted-app-connections`, `skills`, `bot-attachments`, `approval-cards`, `approval-levels` | 15: the own Composio project, MCP (the recheck wait, OAuth, Entra ID), the draft block, the library files, the memory note, the phone photo, Y2 | 10M to 15M input, with cache reads | P1294 to P1318 | #219 |
 
-Wave 2, not started: four new rows of the group "no".
+Wave 2: four new rows of the group "no". The author approved all four plans
+(2026-12-04), and allowed `research-bot-api` to read the two `scripts/`
+files of the MCP server. Each worktree is removed. Its branch stays.
 
-| # | Worktree | New research file | Rows | Commits |
-|---|---|---|---|---|
-| 6 | `research-bot-api` | `bot-api`, `mcp-server` | `bot-api.md`, `mcp-server.md` | - |
-| 7 | `research-guarded-requests` | `guarded-requests` | `verification/guarded-messages.md`, `verification/external-runtime.md`, loopback trust (`verification/shared-workspace-trust.md`). It writes only its new file, and lists facts for `security-model` and `headless-server` | - |
-| 8 | `research-decision-model` | `decision-model` | `decision-model.md` | `0f18213df8` (OpenAI Decisions with no `stream`) |
-| 9 | `research-image-generation` | `image-generation` | `image-generation.md` | - |
+| # | Worktree | New research file | Rows | Commits | Estimate | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|---|
+| 6 | `research-bot-api` | `bot-api` (857 lines), `mcp-server` (693 lines) | `bot-api.md`, `mcp-server.md` | - | 0.9M to 1.5M | 5 of 5 match | P1371 to P1383, P1384 to P1394 | #225 |
+| 7 | `research-guarded-requests` | `guarded-requests` (942 lines) | `verification/guarded-messages.md`, `verification/external-runtime.md`, loopback trust (`verification/shared-workspace-trust.md`). It wrote only its new file. Its facts for `security-model` and `headless-server` are in its plan file | - | 0.7M to 1.0M | 5 of 5 match | P1346 to P1352 | #223 |
+| 8 | `research-decision-model` | `decision-model` (1,304 lines) | `decision-model.md` | `0f18213df8` (OpenAI Decisions with no `stream`) | 0.8M to 1.2M | 4 of 4 match | P1353 to P1370 | #224 |
+| 9 | `research-image-generation` | `image-generation` (931 lines) | `image-generation.md` | - | 0.5M to 0.75M | 4 of 4 match | P1337 to P1345 | #222 |
+
+The weekly limit showed 68% left at the start of wave 2. The next free
+number is P1395.
 
 - This record adds the rows of v0.1.192 and v0.1.193 to `changelog.md`.
   Batch 18 did not add the row of v0.1.192. A script compared each new
