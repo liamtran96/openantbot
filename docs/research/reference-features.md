@@ -134,6 +134,14 @@ wide first, and its base parts came late.
     files got P992 to P1234. Two new verification records got rows ("Rows
     added on 2026-12-02"). The catch-up of the 33 older research files
     still waits for the author.
+19. Batch 18 of [`progress.md`](progress.md), on 2026-12-02 at `b73c43d5e`
+    (the tag v0.1.192), brought 18 research files up to that tag. Their
+    plan files got P1235 to P1243.
+20. Batch 19 of [`progress.md`](progress.md), on 2026-12-03 at `eb9059671`
+    (the tag v0.1.193), brings the research files of 80 backend commits up
+    to that tag in five worktrees. A second wave analyzes four open rows
+    of the group "no": the bot API and the MCP server, guarded requests,
+    the decision model and image generation.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 
@@ -329,7 +337,7 @@ says a different state.
 | A custom domain for remote access | `server-settings.md` | 53 | no | not planned | open |
 | Visibility of a bot: everyone, admins or named people | `shared-workspace-governance.md` | 51 | no | not planned | open |
 | The admin activity log | `shared-workspace-governance.md` | 51 | no | not planned | open |
-| Loopback trust: an owner or a service; the routes that a service can call | `shared-workspace-trust.md` | 6, 51 | no | not planned | open |
+| Loopback trust: an owner or a service; the routes that a service can call | `shared-workspace-trust.md` | 6, 51 | no | not planned | done: [`guarded-requests.md`](features/guarded-requests.md) |
 | Tailscale: discovery, "Your other computers", serve, keep this computer awake | `tailscale.md` | 53 | no | not planned | open |
 | Take control of the computer of a bot, and give it back | `take-control.md` | 54 | no | not planned | open |
 | The talk shortcut | `talk-shortcut.md` | 35 | no | not planned | open |
@@ -377,16 +385,16 @@ a feature is marked. Each row has all the features of one page.
 | `usage-caps.md` | Usage caps; `stops`; the `usage_limits` bot tool; a warning at 80% and a notice when reached; rows for skipped runs; the settings; a licensed monthly spend limit | 21 | later | `bot-core` | done: [`usage-and-budgets.md`](features/usage-and-budgets.md) |
 | `analytics.md` | Usage analytics with a switch; redaction; a list of permitted values; a daily snapshot; the event catalog; start-up stage events | 39 | no | not planned | open |
 | `announcements.md` | Announcement cards from a remote feed; the card schema, actions and audience; the Announcements page; release notes; a kill switch | 39 | no | not planned | open |
-| `bot-api.md` | The bot API: an HTTP API for one bot (off by default), keys, the request contract, a confined sandbox, an "acts as me" key, a call log | 33 | no | not planned | open |
+| `bot-api.md` | The bot API: an HTTP API for one bot (off by default), keys, the request contract, a confined sandbox, an "acts as me" key, a call log | 33 | no | not planned | done: [`bot-api.md`](features/bot-api.md) |
 | `browser-packaging.md` | The bundled browser engine; switches; the choice of real Chrome; the browser identity; signed-in sites; My Chrome; the egress gate with a SOCKS5 proxy and an allow list; "open sites on this server"; idle close and a sweep of leftover processes; video recording (CLI only); the AppArmor policy on Linux | 31 | no | not planned | open |
 | `ci.md` | CI: the choice of areas, lanes, one gate, test shards, runner limits, a browser benchmark, the release proof, a retry list for unstable tests | 41 | no | not planned | open |
 | `computer-use-integration.md` | The driver that controls the desktop of this computer; a one-time consent; the tools of the driver; saved steps; a proxy to a remote or cloud computer; read-only screen lending on Windows | 32 | no | not planned | open |
-| `decision-model.md` | The decision model: a small model that decides; its providers and key order; automatic routing in a room; fail-open; a log; inbox triage and extraction; the bot calls `decide` and `extract`; a live eval | 58 | no | not planned | open |
+| `decision-model.md` | The decision model: a small model that decides; its providers and key order; automatic routing in a room; fail-open; a log; inbox triage and extraction; the bot calls `decide` and `extract`; a live eval | 58 | no | not planned | done: [`decision-model.md`](features/decision-model.md) |
 | `desktop-library.md` | The organization library on the desktop: sync, download, an encrypted state file, clean-up at sign-out, install reports | 52 | no | not planned | open |
 | `files.md` | The Files page on the Cloud; copies of lent folders; "add a folder" and the share dialog; stop sharing; reads while the computer is away; writes that wait while away; pause and resume in the menu bar; a clone of a GitHub repository; download of the work of bots | 30, 36 | no | not planned | open |
 | `headless-cli.md` | The CLI: login, logout, servers; server targeting; connect and pair; access tokens; JSON output and exit codes; `doctor`; status, bots, channels, models; delete, pause and resume a bot; stop; threads; computers; messages and send; run and wait; interrupt a tree; export; events; engines; team apply and export; new bot, new channel, set model, edit; `mcp`; a CI recipe | 33 | no | not planned | done: [`headless-server.md`](features/headless-server.md) (batch 15) |
-| `image-generation.md` | The `generate_image` tool; its settings; a limit for each reply and a daily cap; only a person can ask; `edit_image` with markup; providers and backup rules; a custom gateway | 59 | no | not planned | open |
-| `mcp-server.md` | The project as an MCP server over stdio, for other tools: run modes, a paired token for tools that change state, port discovery, the tools, caps | 33 | no | not planned | open |
+| `image-generation.md` | The `generate_image` tool; its settings; a limit for each reply and a daily cap; only a person can ask; `edit_image` with markup; providers and backup rules; a custom gateway | 59 | no | not planned | done: [`image-generation.md`](features/image-generation.md) |
+| `mcp-server.md` | The project as an MCP server over stdio, for other tools: run modes, a paired token for tools that change state, port discovery, the tools, caps | 33 | no | not planned | done: [`mcp-server.md`](features/mcp-server.md) |
 | `meeting-notes.md` | A meeting notes bot: it joins a meeting, shows a live card with "Leave meeting"; a "join my meetings" routine; a chain of speech-to-text services; limits | 35 | no | not planned | open |
 | `releasing.md` | The release workflows; the CI proof gate; a record of the data format; promote to stable; the server update routine; a rule for updater migration | 41 | no | not planned | open |
 | `sentinel.md` | A scanner command that finds problems in the logs, with a privacy-preserving issues file; detectors; install as a service | 60 | no | not planned | open |
@@ -446,9 +454,9 @@ describes a check of it. Each row has all the features of one record.
 | `desktop-library.md` | The channel for the organization library on the desktop | 52 | no | not planned | open |
 | `desktop-viewer.md` | A remote desktop viewer with keyboard and clipboard panels | 54 | no | not planned | open |
 | `enterprise-license.md` | How the enterprise layer loads and how its license expires (the code is in `enterprise/`, which we do not read) | none | no | not planned | open |
-| `external-runtime.md` | External runtimes: an outside engine has a standing right to one thread | 33 | no | not planned | open |
+| `external-runtime.md` | External runtimes: an outside engine has a standing right to one thread | 33 | no | not planned | done: [`guarded-requests.md`](features/guarded-requests.md) |
 | `fleet.md` | The fleet CLI for many workspaces on one server | 36 | no | not planned | open |
-| `guarded-messages.md` | A guarded API for external messages; follow and stop one request; a policy for full access in a shared workspace | 6, 33 | no | not planned | open |
+| `guarded-messages.md` | A guarded API for external messages; follow and stop one request; a policy for full access in a shared workspace | 6, 33 | no | not planned | done: [`guarded-requests.md`](features/guarded-requests.md) |
 | `headless-cli.md` | The CLI, checked | 33 | no | not planned | done: [`headless-server.md`](features/headless-server.md) (batch 15) |
 | `hetzner-launch-2026-09-07.md` | Self-hosting on a rented server, checked from install to a real chat | 36 | no | not planned | open |
 | `hosted-slack-management.md`, `hosted-workspaces.md` | The Slack link of a hosted workspace; sign-in and revocation of a hosted workspace | 51, 56 | no | not planned | open |

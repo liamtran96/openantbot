@@ -1328,3 +1328,128 @@ the files by the steps of the plan.
   - Reader 2 of row 1 lists 13 citations that do not fit their declared
     commit, for example `docs/plan/security-model.md:149`.
 - The worktrees are removed and the branches are kept.
+
+## Batch 19, started 2026-12-03
+
+The author said "start analyze remaining features". The main session
+offered three kinds of work: the update to v0.1.193, new rows of the group
+"no" with backend core, and the catch-up of the 33 older research files.
+The author chose the update and the new rows. The estimate of all nine
+worktrees was 21M to 31M tokens, so the main session offered cheaper plans.
+The author chose "Updates first, rows later": wave 1 is the five update
+worktrees, and wave 2 is the four new rows. The author approved the five
+plans of wave 1 together. The status line showed 81% of the weekly limit
+left at the start.
+
+The reference is at commit `eb9059671`, the tag v0.1.193 (2026-12-03). It
+is 123 commits (not merges) after `b73c43d5e`, where batch 18 stopped. No
+commit of the range changes `enterprise/`. 80 commits change backend files
+(`server/`, `cloudflare/composio-broker/`, `relay/`, `shared/`, no tests and
+no catalog goldens): about 6,800 changed lines. The commits after the tag
+are not read. Each prompt names the range `b73c43d5e..eb9059671` and tells
+the agent not to read older commits, so that the catch-up stays separate.
+`server/data-format-released.json` changes only its version: `writes` and
+`reads` stay at 2.
+
+The main session mapped the changed files of each commit to the research
+files that cite them. It left out `server/index.ts`, the test helpers and
+the files that more than six research files cite. It gave each commit to
+the worktree with most of its research files, and corrected some by hand.
+Each worktree also has an "also read" list: the files of commits that
+other worktrees own and that its research files cite. Each research file
+is in one worktree only. Four "train" commits merge many contributor fixes
+(`52e796a492` Z1, `c08ab31bbb` Y1, `fae1b3d895` Y2, `04f2f824b5` Y3). Each
+worktree reads only the files of a train that its research files cite, and
+the owner of a train reads its other backend files too. The agents number
+their proposals WA1 to WE*n*. The main session gives the P-numbers from
+P1244. All agents run on Opus 5.5 (`--model claude-opus-5-5`), with four
+subagents each.
+
+| # | Worktree | Research and plan files | Owned commits | Estimate of the agent | Proposals | Pull request |
+|---|---|---|---|---|---|---|
+| 1 | `update-engines-193` | `engines-and-accounts`, `acp-engine-details`, `acp-adapter`, `acp-core`, `recovery-and-pausing`, `harness-upgrades`, `tool-selection`, `chat-streaming`, `chat-driver-tool-calls`, `engine-turn-lifecycle`, `engine-process-lifecycle`, `driver-contract`, `usage-and-budgets` | 22: Antigravity, Gemini, Kimi, the ChatGPT plan, limits, retry, OpenRouter, llama.cpp, Sonnet 5.5, Z1, Y3 | 15M to 25M input, with cache reads; it used about 1M | P1319 to P1336 | #220 |
+| 2 | `update-box-and-server-193` | `bot-box`, `headless-server`, `security-model`, `store-and-data-format`, `assignment-runtime`, `chat-turns`, `threads`, `queue-and-steer`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `environments-and-flags`, `workspace-backup`, `context` | 5: the sandbox on by default (`3ef5c5b61e`), Y1, the stored thread key order, `send` and `wait`, the version | 4M to 6M | P1256 to P1271 | #217 |
+| 3 | `update-team-193` | `team-structure`, `sidebar-and-departments`, `chat-and-teams-site`, `mentions`, `remote-bots`, `helper-bot`, `team-board`, `bot-coordination` | 7: the people of each department (`a2a929da57`), the people list is the access (`81bd2fee98`), team mode (`6a6b2e588c`), four mention and review fixes | 10M to 17M input, with cache reads | P1272 to P1293 | #218 |
+| 4 | `update-routines-193` | `automations`, `notifications`, `question-cards`, `goals`, `work-digests` | 18: routines, automation reports, Today, person waits, check-backs | 3M to 5M; it used about 1.4M | P1244 to P1255 | #216 |
+| 5 | `update-apps-mcp-memory-193` | `connected-apps`, `custom-mcp-servers`, `memory`, `chat-widgets-and-proposals`, `agent-tools`, `bot-settings-ui`, `app-settings`, `hosted-app-connections`, `skills`, `bot-attachments`, `approval-cards`, `approval-levels` | 15: the own Composio project, MCP (the recheck wait, OAuth, Entra ID), the draft block, the library files, the memory note, the phone photo, Y2 | 10M to 15M input, with cache reads | P1294 to P1318 | #219 |
+
+Wave 2: four new rows of the group "no". The author approved all four plans
+(2026-12-04), and allowed `research-bot-api` to read the two `scripts/`
+files of the MCP server. Each worktree is removed. Its branch stays.
+
+| # | Worktree | New research file | Rows | Commits | Estimate | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|---|
+| 6 | `research-bot-api` | `bot-api` (857 lines), `mcp-server` (693 lines) | `bot-api.md`, `mcp-server.md` | - | 0.9M to 1.5M | 5 of 5 match | P1371 to P1383, P1384 to P1394 | #225 |
+| 7 | `research-guarded-requests` | `guarded-requests` (942 lines) | `verification/guarded-messages.md`, `verification/external-runtime.md`, loopback trust (`verification/shared-workspace-trust.md`). It wrote only its new file. Its facts for `security-model` and `headless-server` are in its plan file | - | 0.7M to 1.0M | 5 of 5 match | P1346 to P1352 | #223 |
+| 8 | `research-decision-model` | `decision-model` (1,304 lines) | `decision-model.md` | `0f18213df8` (OpenAI Decisions with no `stream`) | 0.8M to 1.2M | 4 of 4 match | P1353 to P1370 | #224 |
+| 9 | `research-image-generation` | `image-generation` (931 lines) | `image-generation.md` | - | 0.5M to 0.75M | 4 of 4 match | P1337 to P1345 | #222 |
+
+The weekly limit showed 68% left at the start of wave 2. The next free
+number is P1395.
+
+- This record adds the rows of v0.1.192 and v0.1.193 to `changelog.md`.
+  Batch 18 did not add the row of v0.1.192. A script compared each new
+  quote with the release text.
+- Commits with a backend file and no reader, and why:
+  - Calls and voice (`58c75a080b`, `2ed0b45a67`, `de1e3822eb`): voice is
+    "not planned".
+  - The Cua Driver 0.63.3 (`4c16d70054`): computer use is "not planned".
+  - The Browsing chip of the Team map (`eb14e78278`, `bf803466e7`,
+    `5f8a8fa8fe`): the bot browser is "not planned".
+  - Skill Burger (`e5a5bee2b0`): saved steps are "not planned".
+  - The catalog goldens (`09d4651b8b`, `38e3c083fa`), the rebuild of
+    `app-host.html` (`14045d66fe`) and a test fix (`6ccb8a9922`).
+- Commits with no backend file (43), one line each:
+  - The performance of the UI: `081eba5dd8`, `b55e1caf9d`, `c299e59d6a`,
+    `b210c07d0e`.
+  - The chat window: the file-type icons (`0951e7db58`, `b3b13bc4a5`), the
+    Cite card (`21f572b1ed`, `8a5b5267ec`, `b054ded459`), code blocks
+    (`85400c8eb8`, `92f0679f84`), the reply quote (`a9818b348e`), the
+    message menu (`eeccab24bb`), the mascot bubble (`60ca5bc3d2`).
+  - The browser panel: `214c33af43`, `2ae0f3a012`, `8265778def`,
+    `e53894f662`, and the tests `0f279e3d12`, `ac4fe73673`, `c06d429680`.
+  - The Team map Browsing chip: `5d46adcfcd`, `dcbcd29862`, `e33e7f2343`,
+    `e41d8881ff`.
+  - The Simple threads menu: `7aa2ccf4be`, and the tests `57ed407ae6`,
+    `7202905a4a`.
+  - Lending in the tray: `8136c8cbe4`, `8292cc6860`, and its strings
+    `6230415954`.
+  - The Cloud offer popup (`d79804b0dd`), the voice settings
+    (`b230550b24`), the licence key of the Server plan (`682a4aa060`).
+  - Tests, CI and documents: `5f32eded93`, `886095aa4f`, `9c3899015c`,
+    `c002f10b39`, `e155063fe3`, `e76e23ddec`, `9d98f990fa`, `d6816f352a`,
+    `86272e07a0`.
+- Row 4 numbered WD1 to WD17. Four subjects were in more than one plan
+  file, and each got one P-number: P1244 (the "posted" mark of a run),
+  P1246 (the refusal of an event for unfinished runs), P1247 (a routine
+  question waits on the person) and P1250 (what waits on the person). The
+  main session checked six claims of row 4 at `eb9059671`, and all agree
+  with the code. One of them: the room-post limit calls `keepReply` and
+  refuses with 429 (`server/index.ts:13722-13723`).
+- Row 2 numbered WB1 to WB60 with gaps, and WB44 and WB46 only pointed
+  to WB21 and WB23 in other plan files. So P1260 and P1262 are each in two
+  plan files. The main session checked four claims of row 2 at
+  `eb9059671`, and all agree with the code. One of them: a task create
+  with a known send id returns the existing task
+  (`server/routes/tasks.ts:212-218`).
+- The main session checked five claims of row 3 at `eb9059671`, and all
+  agree with the code. One of them: `appsFromCreator` compares the owner
+  and the audience of both bots (`server/inherited-apps.ts:24-25`).
+- The main session checked four claims of row 5 at `eb9059671`, and all
+  agree with the code. One of them: a turn waits at most 20 s for the
+  recheck of a server left out for timeouts (`server/mcp-health.ts:24`,
+  `:141-152`). Two readers of row 5 opened `src/lib/citations.ts`, which
+  is outside the backend rule.
+- The main session checked four claims of row 1 at `eb9059671`, and all
+  agree with the code. One of them: an Antigravity runtime below 1.5.1 is
+  refused (`server/drivers/antigravity-acp.ts:541`). The watcher saw row 1
+  as idle while a background subagent of its agent still wrote a file. It
+  now also counts a background subagent as busy.
+- The worktrees of wave 1 are removed and the branches are kept. The
+  status line showed 68% of the weekly limit left at the end of wave 1.
+- Still open from batch 18: the facts for `bot-box`, `bot-coordination`,
+  `automations`, `avatars`, `desktop-shell` and `assignment-runtime` in
+  the range `54a74441f..b73c43d5e`, the same-day reversals for
+  `changelog.md` section 6, and the 13 citations that do not fit their
+  commit. The catch-up of the 33 older research files still waits for the
+  author.
