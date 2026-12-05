@@ -15,6 +15,12 @@ file is correct at `54a74441f` for the changes that the section "Changes up
 to `54a74441f` (v0.1.190)" names. That section gives its line numbers at
 `54a74441f`. The other parts stay at the commit that their section names.
 
+**Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The
+section "Changes up to `26a102f16` (v0.1.195)" covers only the range
+`eb9059671..26a102f16`. It gives its line numbers at `26a102f16`. The range
+`54a74441f..eb9059671` is still not read for this feature. It belongs to
+the catch-up batch.
+
 Borders with the files that are done. This file adds only what they do not
 have:
 
@@ -234,6 +240,129 @@ The other commits of the range do not change this feature.
 `src/lib/bot-creation-draft.ts` changed one line for routines (`:96-97`,
 `4184d865e`), and its avatar lines did not move.
 `src/components/bot-settings/IdentitySection.tsx` has no net change.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the range `eb9059671..26a102f16` (batch 20, worktree
+`update-images-195`). The commit `26a102f16` is the tag of the release
+v0.1.195. Each line number in this section is at `26a102f16`. The lead
+checked the key claims against the code. The range
+`54a74441f..eb9059671` is not read for this feature.
+
+No commit of the range changes the avatar code itself: the address rule,
+the upload, the framing, the editor or the load of the store. The commit
+`a4f3367465` (v0.1.194, "Train IMG") changes the image provider layer that
+the AI avatar uses. [`image-generation.md`](image-generation.md) records
+that layer in full (sections 3.4, 3.5, 3.17 and 3.18). The changes that
+reach an avatar:
+
+1. **Keys of other features pay for avatars.** A provider now takes the
+   key that the person saved for images, else the key of its connection
+   (`server/media-connections.ts:17-23`, `:35-37`):
+   - OpenAI: `imageGen.key`, else the chat key `openai.key`.
+   - Gemini: `imageGen.geminiKey`, else the voice key `tts.geminiKey`.
+   - OpenRouter `openrouter.key`, xAI `xai.key`, ModelGo `modelgo.key`.
+   So an avatar can now be made with the OpenAI chat key, the Gemini voice
+   key or the ModelGo chat key. The commit says that nothing is migrated.
+2. **Automatic.** With no base in Settings (`imageGen.primary` and
+   `imageGen.provider` empty), the base is the first provider with a key in
+   the order openai, gemini, openrouter, xai, modelgo
+   (`server/image-generation.ts:276`, `:324`). The patch now takes
+   `primary: null` and `provider: null` to clear the base
+   (`server/image-generation-config.ts:31-41`).
+3. **The avatar does not use the media router.** `generateAvatarImage`
+   still calls `generateImage` with `draft: true` and a timeout of 120 s
+   (`server/avatar-image.ts:12`, `:77-86`). Only the tool route uses the
+   router.
+4. **ModelGo is a seventh provider** (`shared/image-generation.ts:2`). Its
+   default model is `gpt-image-2` (`:15`). The API of each model comes
+   from ModelGo's public catalog. A body over 10 MiB is refused before it
+   is sent (`server/image-generation.ts:86-88`, `:200-262`). The test of
+   Settings has a new verdict, `protocol_missing`
+   (`shared/image-generation.ts:22-23`,
+   `server/routes/image-settings.ts:59-70`).
+5. **Gemini image models go to the native API.** A `gemini-*` model now
+   uses Google's `generateContent` with the key in the header
+   `x-goog-api-key` (`server/image-generation.ts:187`, `:227-228`, `:408`).
+   The two new Gemini choices are `gemini-3.1-flash-image` and
+   `gemini-3-pro-image` (`shared/image-generation.ts:42-43`).
+6. **The backup rule is wider.** The backup now also runs after a 404, or
+   after a 400 or 422 that names a missing model, or after a refusal that
+   ModelGo documents. A body about safety or policy never moves to the
+   backup, also with 401 to 429 (`server/image-generation.ts:280-292`).
+7. **The error texts.** "Add an OpenAI image API key first" is now "Add an
+   OpenAI API key first" (`server/image-generation.ts:161`). ModelGo has
+   "Add a ModelGo API key first" (`:202`).
+8. **The status.** `avatarImageStatus` adds `auto` (no base in Settings)
+   and `connections`, one boolean for each connection
+   (`server/avatar-image.ts:33`, `:43`). It sends no key.
+9. **Key-shaped model IDs.** `storedImageKeys`, the keys that a model ID
+   must not equal, now also has `tts.geminiKey`, `openai.key` and
+   `modelgo.key` (`server/image-generation-config.ts:49-55`).
+10. **The environment.** The three image key variables still win over the
+    file. The code moved to `imageGenWithEnv`
+    (`server/image-generation-config.ts:83-89`), which `loadConfig` calls
+    (`server/config.ts:718`). The strip from a child process now removes
+    each letter case of the name (`server/credential-env.ts:33-35`, `:59`,
+    `:69-75`).
+11. **Avatars still do not count in the daily cap** of 50 images
+    (`server/image-daily-cap.ts:3`). The cap now also counts the pictures
+    that an engine makes itself.
+12. **The store.** The registry is `bots.json` only at `26a102f16`
+    (`server/store.ts:4`, `:269`). The commit `947bc286c6` added a SQLite
+    registry store, off by default. The commits `c986ae827f` and
+    `f1c7c14a8f` removed it about 86 minutes later, before the tag
+    v0.1.194. Their reasons: "commits were not synced to disk, a rewritten
+    bots.json replaced newer rows on the next start, turning it off lost
+    everything since, other readers of bots.json saw stale data, and
+    backups copied private threads raw." The same commit kept a rollback of
+    one thread only after a failed save (`server/registry-save.ts:18-40`,
+    `server/store.ts:629-630`). The load still deletes a bad `avatarUrl` or
+    `avatarCrop` and saves `bots.json` with no action of the person
+    (`server/store.ts:368-376`, `:526`).
+
+The release note of v0.1.194 has one line that reaches avatars: "Bots make
+images, edit them, and make short video clips and voiceovers with any API
+key you've connected (OpenAI, Gemini, OpenRouter, xAI or ModelGo)". The
+note of v0.1.195 has none.
+
+Claims of this file that the range makes wrong:
+
+- Section 3.5, the error table, row 1: the text is now "Add an OpenAI API
+  key first" (point 7).
+- Section 3.5, the backup rule ("a 400 stays on the base"): see point 6.
+- Section 4.3: the provider list has 7 entries, with ModelGo (point 4).
+- Section 4.3: "The xAI and OpenRouter image keys are not here." Now the
+  OpenAI, Gemini and ModelGo images can also use a key outside `imageGen`
+  (point 1).
+- Section 4.4, point 5: "The bot tool can only name a provider, and only
+  the base or the backup". Now the tool route ignores the name when the
+  person chose a base, and in Automatic the name only filters the router
+  (`server/routes/image-tools.ts:156-178`).
+
+Current lines of citations that were already stale at `eb9059671` (the
+code did not move in this range, or moved only by lines above it):
+
+| Cited in this file | At `26a102f16` |
+|---|---|
+| `server/routes/bot-patch.ts:199-201` | `:206-207` ("avatarUrl must reference an existing stored image") |
+| `server/routes/bots-create.ts:163-165`, `:242` | `:169-170`, `:248` |
+| `server/request-auth.ts:313-440` (`CLIENT_ALLOW`) | `:339-585` |
+| `server/request-auth.ts:540-547` (admin for other routes) | `:587-593` |
+| `server/request-auth.ts:550-558` (the avatar fields) | `:597-611` |
+| `server/bot-visibility.ts:322-337` (the avatar file rule) | `:361-376` |
+| `server/store.ts:376-383`, `:376-390`, `:534` | `:368-395`, save at `:526` |
+| `server/config.ts:750-753` (the image key variables) | `:718` and `server/image-generation-config.ts:83-89` |
+| `server/config.ts:793-795` (`syncCredentialEnv`) | `:759-761` |
+| `server/config.ts:990` (the atomic write) | `:953-954` |
+| `server/credential-env.ts:31-33`, `:57-60` | `:33-35`, `:59`, `:69-75` |
+| `server/package-import.ts:317-348`, `:506-518` | no move (`:315-321`, `:347`, `:506-518`) |
+
+Problems of section 5 in this range: "A secret or an access right in the
+wrong place", as an access right (point 1, came in v0.1.194). The plan
+proposal P1512 of [`image-generation.md`](../../plan/image-generation.md)
+covers it for avatars too. "A feature added, then removed or reversed":
+the SQLite registry (point 12), inside one release cycle.
 
 ## 2. Files read completely
 
@@ -1020,6 +1149,13 @@ step in `docs/plan/README.md`.
 | `src/lib/bot-creation-draft.ts`, `create-configured-bot.ts` | Draft avatar, upload before create | `crates/bot-desktop/ui`, with one create command in `bot-core` |
 | `src/components/ImageGenerationSettings.tsx` | Provider settings page | `crates/bot-desktop/ui` (later, with part 59) |
 
+Update to `26a102f16`: P720 and P721 assume that only the xAI and
+OpenRouter keys are shared with engines. Since v0.1.194 the OpenAI and
+ModelGo chat keys and the Gemini voice key also pay for avatars
+(`server/media-connections.ts:17-23`). The `ImageProvider` trait of P720
+needs a resolver of keys (the image key, else the connection key) and the
+typed error of P1509 in the image plan.
+
 ## 8. Where we can be better
 
 1. **Store an attachment id, not an address.** The reference keeps an
@@ -1088,6 +1224,12 @@ step in `docs/plan/README.md`.
     in-memory store, a test proves the 409, the crop rule and the file
     delete. This follows `AGENTS.md` ("Test the runtime with a fake
     driver"). Judgment call.
+
+Update to `26a102f16`: a key that the person saved for chat or voices now
+pays for avatars with no question (section "Changes up to `26a102f16`",
+point 1). Better: plan P1512 of
+[`image-generation.md`](../../plan/image-generation.md), option (b). It is
+a judgment call: the reference chose one key for each provider on purpose.
 
 ### The problems of changelog.md section 5 in this feature
 
@@ -1162,3 +1304,7 @@ Not verified in the update to `54a74441f`:
   that the check now refuses as a URL. `customImageUrl` gives `""` for such
   a URL (`server/image-generation.ts:153-160`). How `ready` then reads was
   not traced.
+- Update to `26a102f16`: whether the avatar card in the window now names
+  the connection key that pays. The window was not read. The commit
+  `1e6e057382` says "the avatar line says avatars need a key or a
+  Higgsfield sign-in".

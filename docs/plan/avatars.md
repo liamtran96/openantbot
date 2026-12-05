@@ -16,6 +16,11 @@ the reference project.
 - **State:** all open. Decide P710 first: it gives the step. Decide P720
   with P301, P302 and P304 of [`bot-attachments.md`](bot-attachments.md),
   because an avatar is a file of the same store.
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** Only
+  the range `eb9059671..26a102f16`. No new proposal for avatars: P1512 of
+  [`image-generation.md`](image-generation.md) covers the new problem. New
+  facts for P716, P720 and P721 are in the section "Update to `26a102f16`
+  (v0.1.195)", at the end of this file.
 - **Updated on 2026-12-01 to reference commit `54a74441f`** (v0.1.190).
   New proposals: P1126 and P1127, at the end of this file. P721 and P928
   have line changes.
@@ -672,3 +677,63 @@ numbers are at `54a74441f`.
 - A secret or an access right in the wrong place: P1126 (the image key can
   reach a metadata address through a DNS name).
 - Follows the reference: P1127.
+
+## Update to `26a102f16` (v0.1.195)
+
+The research of this update is the section "Changes up to `26a102f16`
+(v0.1.195)" of [`avatars.md`](../research/features/avatars.md). Line
+numbers are at `26a102f16`. No proposal of this file is overtaken.
+
+New proposals: none for avatars only. One proposal of the image plan
+covers avatars too:
+
+- P1512 of [`image-generation.md`](image-generation.md): a chat or voice key
+  pays for images, clips and avatars only after the person allows it.
+  Since v0.1.194 the OpenAI and ModelGo chat keys and the Gemini voice key
+  pay for avatars with no question (`server/media-connections.ts:17-23`).
+  Step: the avatar step of P710 and the step of P1337.
+
+New facts for open proposals:
+
+- **P720** (avatars use the attachment store and the image providers):
+  still holds. The trait needs two more parts: a resolver of keys (the
+  image key, else the connection key, `server/media-connections.ts:35-37`)
+  and the typed error of P1509 of the image plan. The avatar does not use
+  the media router (`server/avatar-image.ts:77-86`).
+- **P721** (the image keys in engine processes): two of its facts are
+  wrong now.
+  - "The xAI and OpenRouter image keys are the engine keys" is now true
+    also for the OpenAI chat key, the ModelGo chat key and the Gemini voice
+    key (`server/media-connections.ts:17-23`).
+  - "It can name only the base or the backup provider" is wrong. The tool
+    route ignores the name when the person chose a base, and in Automatic
+    the name only filters the router (`server/routes/image-tools.ts:156-178`).
+  - Its option (b), separate image keys for xAI and OpenRouter, now goes
+    against the design of the reference (one key for each provider).
+  - The strip of image keys from a child process now removes each letter
+    case of the name (`server/credential-env.ts:59`, `:69-75`).
+- **P716** (the load deletes avatar fields): still needed. The load still
+  deletes a bad `avatarUrl` or `avatarCrop` and saves `bots.json`
+  (`server/store.ts:368-376`, `:526`). Its citations `:376-383` and `:534`
+  were already stale at `eb9059671`.
+- **P714** (a failed import deletes its pictures): still needed. The
+  rollback still leaves the pictures (`server/package-import.ts:506-518`).
+- **P711, P712, P713, P715**: no change. The address rule and the client
+  rules did not change (`server/routes/bot-patch.ts:206-207`,
+  `server/request-auth.ts:597-611`).
+- **P928** (a theme hook for the state of a bot picture): still needed.
+  The theme guide still does not name `data-bot-state`
+  (`shared/theme.ts:136`). The window line may now be
+  `src/components/Avatar.tsx:292` (found with grep, the window was not
+  read).
+
+## The problems of the reference in the update to `26a102f16`
+
+- "A secret or an access right in the wrong place", as an access right:
+  keys of other features pay for avatars (P1512 of the image plan). It came
+  in v0.1.194.
+- "A feature added, then removed or reversed": a SQLite registry store was
+  added and removed inside one release cycle (`947bc286c6`, `c986ae827f`,
+  `f1c7c14a8f`). No release had it. Its reasons for the removal are a
+  checklist for our store of step 8, not an avatar proposal. The facts are
+  in the avatars research, point 12.
