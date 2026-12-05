@@ -1,5 +1,8 @@
 # Plan: Bot to bot across servers
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+covers only the range `eb9059671..26a102f16`.
+
 The proposals from the research file
 [`../research/features/remote-bots.md`](../research/features/remote-bots.md)
 (batch 12, reference commit `42f86aefd`). The steps, the pull requests and
@@ -333,14 +336,20 @@ then they have no step, and the main session adds them to the list
 "Gaps that have no step" of `docs/plan/README.md`. The numbers P957 and P958 are temporary. The main
 session gives the P-numbers.
 
+The lines of `server/bot-link/link.ts` in P957 and P958 are at
+`26a102f16`. Commit `1c68b23155` (v0.1.195) moved part of `link.ts` into
+`link-peers.ts` and `link-files.ts`, with no change of behaviour. The map
+of the old and new lines is in the research file, section "Changes up to
+`26a102f16` (v0.1.195)".
+
 ### P957. One store write for the acknowledgments of one received batch (gap, then step 8 pattern)
 
 - **Follows the reference.** The reference saves a run of "done" frames
   with one write, before the next frame of another type is taken, and
   before `receive` returns (`server/bot-link/ack-batch.ts:8-30`,
-  `server/bot-link/link.ts:964`). At `238f2c67e` it wrote and synced the
+  `server/bot-link/link.ts:746`). At `238f2c67e` it wrote and synced the
   whole `bot-link.json` for each acknowledgment (`ack-batch.ts:1-2`).
-- **Reason:** one exchange can carry 500 frames (`link.ts:973`). One fsync
+- **Reason:** one exchange can carry 500 frames (`server/bot-link/link-peers.ts:156-157`). One fsync
   for each frame makes a large batch slow (`server/atomic.ts:64`).
 - **Options:**
   - (a) Our bot link, when it has a step, sets the acknowledgments of one
@@ -367,18 +376,18 @@ session gives the P-numbers.
   answers the exchange (`server/routes/bot-link.ts:211`, `:219`), and the
   computer moves its `ack` forward (`server/bot-link/dial.ts:227-228`). So
   the requester drops its "done", and the working side has `ackedAt` only
-  in memory (`link.ts:578`). Nothing tries the write again. Only the next
+  in memory (`link.ts:400`). Nothing tries the write again. Only the next
   save of another change writes it
   (`server/bot-link/link-ack-persistence.test.ts:147-163`, `:178-195`). A
-  restart before that sends each of those results again (`link.ts:916`)
-  with its returned files (`link.ts:447`, `:449-461`). The requester does
-  not give the result to the bot two times (`link.ts:550-557`), so the cost
+  restart before that sends each of those results again (`link.ts:699`)
+  with its returned files (`link.ts:269`, `:271-283`). The requester does
+  not give the result to the bot two times (`link.ts:372-379`), so the cost
   is the frames and the files that cross again. Also, a disk that fails
   each time makes a batch of N acknowledgments write the whole state N
   times in one synchronous loop (`ack-batch.ts:15-17`).
 - **Section 5 theme:** none. A judgment call: the author can keep the
   reference. Nothing is lost, and no bot sees a result two times, because
-  a result that comes again settles nothing (`link.ts:557`). The cost is
+  a result that comes again settles nothing (`link.ts:379`). The cost is
   only frames and files that cross again, and the loop of writes on a
   failed disk. The nearest theme, for context only, is "The same work done
   or delivered two times, or lost" ("send each teammate result once",
@@ -400,12 +409,12 @@ session gives the P-numbers.
       (`server/bot-link/dial.ts:228`), so the Cloud sends the batch again.
     - The other side then sends the whole batch again, not only its "done"
       frames. A second arrival is safe for each frame type: `hello` saves
-      only a change (`link.ts:546`), a second `handoff` starts nothing
-      (`link.ts:476-480`), `result` and `done` do nothing the second time
-      (`link.ts:557`, `:578`), and `bye` finds no peer (`link.ts:540`).
+      only a change (`link.ts:368`), a second `handoff` starts nothing
+      (`link.ts:298-302`), `result` and `done` do nothing the second time
+      (`link.ts:379`, `:400`), and `bye` finds no peer (`link.ts:362`).
       `cancel` on work that is not done calls `cancelDirect` again
-      (`link.ts:586`). The reference already sends a `cancel` again at each
-      new session (`link.ts:915`), but the effect of a second
+      (`link.ts:407`). The reference already sends a `cancel` again at each
+      new session (`link.ts:698`), but the effect of a second
       `cancelDirect` was not read.
   - (b) Follow the reference: log, answer, and let a later save write it.
 - **Change to `docs/plan/README.md`:** none now. Add P958 to "Gaps that have
@@ -523,3 +532,71 @@ names another commit. P1291 and P1292 are in
   such a turn were not read for this update.
 - **P1165 (the title of a confined turn).** No change. The lines are now
   `server/index.ts:7379-7389`, with `confined` at `:7386`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+From the section "Changes up to `26a102f16` (v0.1.195)" of the research
+file. The range `eb9059671..26a102f16` changes no file of the sending
+side. It changes the Bot API of the receiving side (`a4f3367465`,
+v0.1.194). Each line of the reference here is at `26a102f16`. The number
+
+
+### P1453. The files of a remote reply are not lost with no word (later, with P669)
+
+- **Problem in the reference:** since v0.1.194 a Bot API reply can carry
+  `attachments`, and a GET gives their bytes
+  (`server/bot-api-host.ts:134-139`, `:152-155`, `:358-378`). The sending
+  side keeps only `reply` and `thread` of an answer
+  (`server/remote-teammates.ts:309-315`). So the files that the remote bot
+  made are dropped, and the sender bot is not told. A reply that has only
+  a file gives `reply: ""`, and the hand-off completes as a success with an
+  empty reply (`server/host/remote-teammate-handoff.ts:221-223`). The
+  release problem: "The same work done or delivered two times, or lost"
+  (section 5 of `changelog.md`), as in v0.1.178 "a hand-off whose file went
+  missing is still delivered". The release v0.1.194 adds the files to the
+  Bot API but not to the remote teammate.
+- **Ours:** the answer type of the remote call has the list of files. The
+  result that resumes the sender says how many files the remote bot
+  attached and that they did not cross. A reply that is empty and has
+  files is not an empty success.
+- **Options:**
+  - (a) Keep the list and say in the result that N files did not cross.
+    Recommended: it is small, and it needs no download on the sending side.
+  - (b) Also fetch each file with the GET of `message_id` and
+    `attachment_index` into our attachment store, with a size limit, and
+    give the files to the sender as a local hand-off gives them.
+  - (c) Follow the reference: drop the files.
+- **Source:** `server/bot-api-host.ts:134-139`, `:152-155`, `:358-378`;
+  `shared/bot-api.ts:23`, `:26`; `server/remote-teammates.ts:228`,
+  `:309-315`; commit `a4f3367465`.
+
+### Notes from v0.1.195 for proposals that exist
+
+- **P673 (a failed remote turn is a failure).** Not overtaken.
+  `threadState` still gives a reply with no outcome
+  (`server/bot-api-host.ts:192-197`, with `latestApiReply` at `:186-190`
+  and `finishedReply` at `:152-155`). The test of `{reply: ""}` after a
+  refused retry is now `server/bot-api-host.test.ts:773-786`. P1453 adds a
+  second case of an empty reply: a reply with only a file.
+- **P669 (the remote teammate).** A GET on a thread that a key opened as
+  the owner now gives 403 when the key no longer acts as the owner
+  (`server/bot-api-host.ts:357`). A read with `refused` is not tried again
+  (`server/host/remote-teammate-handoff.ts:236-237`), so the hand-off
+  fails with "<name>'s server refused the call" (`:182`). This follows the
+  rule of the reference that such a key acts as nobody. No proposal.
+- **P669 (the receiving side).** The Bot API takes a body of 7,121,580
+  bytes, for an image (`server/bot-api-host.ts:386`), and reads it before
+  the rate limit (`:399-402`). The receiving side is not planned, so this
+  is a fact only.
+- **P674 (a request id on each send).** No change. The POST still has no
+  request id (`server/remote-teammates.ts:228`).
+- **P670 (a deadline that `progress()` does not renew).** No change. The
+  lines moved: `progress()` is at `server/runtime/runtime.ts:657`, the root
+  stall stays at `:360-365`.
+- **P675 (the remote key in the secret store).** No change. The backup
+  rule for `remote-teammates.json` stays at
+  `server/workspace-backup-policy.ts:55`.
+- **P1165 (the title of a confined turn).** No change. The lines are now
+  `server/index.ts:7372-7381`, with `confined` at `:7379`.
+- **P957 and P958 (the bot link).** No change of behaviour. The lines of
+  `link.ts` are corrected above.

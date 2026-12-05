@@ -5,6 +5,10 @@ across servers: an admin saves a teammate on another server (address and Bot
 API key), and local bots give it work with `coordinate_bots`". Group:
 later. Crates: `bot-core`, `bot-engine`.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+read only the range `eb9059671..26a102f16`. It covers only the changes of
+that range (section "Changes up to `26a102f16` (v0.1.195)").
+
 The reference project is at commit `42f86aefd` (2026-11-27, after the tag
 v0.1.184). All paths in this file are paths of the reference project, unless
 a path starts with `crates/` or `docs/` of this repository.
@@ -334,6 +338,164 @@ Other files:
   allow list is at `:323`, and `requiredScope` at `:564-570`.
 
 The other commits of the range change no fact of this file.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+Each line number in this section is at `26a102f16` (2026-12-05, the tag
+v0.1.195), unless it names another commit. This update read the range
+`eb9059671..26a102f16` (the tags v0.1.193 to v0.1.195). It did not read
+older commits.
+
+No file of the sending side changed. `server/remote-teammates.ts`,
+`server/host/remote-teammate-handoff.ts` and
+`server/routes/remote-teammates.ts` have no diff in the range. The
+receiving side changed: the Bot API takes an image and gives back the files
+of a reply (release v0.1.194: "Bot API: send an image with a message, and
+download the files a reply attached").
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A Bot API call can carry one image: `image` with `mime` (`image/jpeg` or `image/png`) and `base64`, at most 5 MiB of bytes. The server checks the bytes against the type, stores them as an upload and adds an image tag after the framed words of the caller | `a4f3367465` | v0.1.194 | `server/bot-api-host.ts:34`, `:38-47`, `:150`, `:220-224`, `:253` | 3.8, 4.4 |
+| The body limit of a Bot API POST is now 7,121,580 bytes (about 6.8 MiB), not 256 KiB. Other hooks keep 256 KiB. The server reads the body before it checks the rate limit | `a4f3367465` | v0.1.194 | `server/bot-api-host.ts:386`, `:399-402`; `server/webhook-ingress.ts:9`, `:32`, `:37`, `:44` | 3.8 (step 1.5) |
+| A 200 answer can carry `attachments`: at most 8 images or files that the bot added to its reply. A GET with `message_id` and `attachment_index` gives the bytes of one of them, only for the latest API reply, and only when the thread is not busy and has no card | `a4f3367465` | v0.1.194 | `server/bot-api-host.ts:134-139`, `:152-155`, `:358-378`; `shared/bot-api.ts:23`, `:26` | 3.8, 4.4 |
+| A GET on a thread that a key opened as the owner gives 403 when the key no longer acts as the owner. Before, only a POST into that thread was refused | `a4f3367465` | v0.1.194 | `server/bot-api-host.ts:109`, `:209`, `:357` | 3.6, 3.8 |
+| A retry in the app takes the image of a caller's line only from the attachment record of that line, never from its text | `a4f3367465` | v0.1.194 | `server/bot-api-host.ts:141-147`, `:290-291` | 3.8 (the fence only) |
+| The bot link splits `link.ts` into `link-peers.ts` (the peers, their record on disk, the outbox) and `link-files.ts` (the file spool and its retries). The commit says "No behaviour change". This is the bot link, not the remote teammate | `1c68b23155` | v0.1.195 | `server/bot-link/link.ts` (762 lines), `server/bot-link/link-peers.ts` (164), `server/bot-link/link-files.ts` (133) | none of 3 to 8 (line numbers of the bot-link rows only) |
+| The in-place proxy of a place keeps its sessions, live streams and file names for each place key: `cloud`, or `s` and the 8-hex peer key of an own server. Only My Cloud is accepted. A request that names another key gets 404 `place_unsupported` and is never forwarded. A remote teammate (`remote-<id>`) is not a place | `799411de9d` | v0.1.195 | `shared/place-ids.ts:11-14`, `:19`, `:22`, `:40`; `server/places/place-proxy.ts:24-26`, `:95-110`, `:433`, `:444-453`; `server/bot-link/protocol.ts:10` | none |
+| A backup also leaves out the key of the hosted connector of the other bot product. `remote-teammates.json` is still left out, and `remote-teammate-work.json` is still in the backup | `6a8becb46a` | v0.1.194 | `server/workspace-backup-policy.ts:55`, `:56-58`; test `server/workspace-backup-policy.test.ts:103-104` | 4.1, 4.2 (line numbers only) |
+
+**What the new Bot API means for a remote teammate.**
+
+1. The sending side still sends only `{message, thread?, wait}`
+   (`server/remote-teammates.ts:228`). It sends no image.
+2. The sending side keeps only `reply` and `thread` of a 200 answer
+   (`parseAnswer`, `server/remote-teammates.ts:309-315`). So the files of
+   a remote reply are dropped, and the sender bot is not told. A reply that
+   has only a file gives `reply: ""`, and the hand-off completes as a
+   success with an empty reply (`remote-teammate-handoff.ts:221-223`).
+3. A 403 maps to `refused` (`server/remote-teammates.ts:304-306`). A read
+   with `refused` is not tried again (`remote-teammate-handoff.ts:236-237`).
+   So when the owner turns "Acts as me" off while a remote hand-off that
+   opened as the owner runs, the next read fails the node with "<name>'s
+   server refused the call" and the text of the other server
+   (`remote-teammate-handoff.ts:182`). Before `a4f3367465` the read got the
+   reply. No test of the reference checks the GET 403. The test of the
+   POST 403 is `server/bot-api-host.test.ts:658-660`.
+4. `threadState` still gives a reply with no outcome
+   (`server/bot-api-host.ts:192-197`). So a failed remote turn can still
+   look like an empty reply (section 3.6, P673).
+
+**The map of the bot link split.** The rows "Changes up to `fa1a92378`"
+cite `link.ts` at `fa1a92378`. The same lines were at the same numbers at
+`eb9059671` (checked by content). At `26a102f16` they are:
+
+| What | `fa1a92378` | `26a102f16` |
+|---|---|---|
+| `KEEP_ACKED_MS` (7 days) | `link.ts:43` | `link-peers.ts:15` |
+| `KEEP_RESULTS_MS` (30 days) | `link.ts:45` | `link-peers.ts:17` |
+| `pending`, in memory | `link.ts:191` | `link.ts:145` |
+| `save` (the whole state) | `link.ts:206` | `link-peers.ts:49` |
+| `linkOf`, the outbox in memory | `link.ts:207` | `link-peers.ts:51` |
+| `send` | `link.ts:223-228` | `link.ts:162-167` |
+| `returned` | `link.ts:447` | `link.ts:269` |
+| `dispatchResult` up to its retry | `link.ts:449-461` | `link.ts:271-283` |
+| `accept`, a second hand-off starts nothing | `link.ts:476-480` | `link.ts:298-302` |
+| `take` | `link.ts:539` | `link.ts:361` |
+| the peer check of `take` | `link.ts:540` | `link.ts:362` |
+| `hello` saves only a change | `link.ts:546` | `link.ts:368` |
+| `result` with no waiting entry | `link.ts:550-557` | `link.ts:372-379` |
+| `done` sets `ackedAt` | `link.ts:576-579` | `link.ts:398-401` |
+| `cancel` calls `cancelDirect` | `link.ts:586` | `link.ts:407` |
+| the keep rule of `prune` | `link.ts:598` | `link-peers.ts:110` |
+| the outbox is emptied at a session | `link.ts:912` | `link.ts:695` |
+| a `cancel` is sent again | `link.ts:915` | `link.ts:698` |
+| results with no `ackedAt` are sent again | `link.ts:916` | `link.ts:699` |
+| `receive` | `link.ts:964` | `link.ts:746` |
+| the bytes of one exchange, at most 500 frames | `link.ts:973` | `link-peers.ts:156-157` |
+
+`link.ts` re-exports `SPOOL_KEEP_MS`, `SPOOL_MAX_BYTES` and `FileTransfer`
+(`link.ts:47`). The moved code reads the link's state through an accessor
+(`link.ts:134-138`). This update found no change of behaviour.
+
+**Lines that moved.** `server/index.ts` has 15151 lines (15152 at
+`eb9059671`).
+
+| What | `eb9059671` | `26a102f16` |
+|---|---|---|
+| Import of the webhook ingress | 484 | 485 |
+| Import of `createRemoteTeammateRoutes` | 647 | 648 |
+| `outsideLineage` | 2748 | 2749 |
+| `remoteHandoff` is made | 3833 | 3831 |
+| `host: remoteHandoff.host(` | 3855 | 3853 |
+| The title gate `threadTitleGate` | 7379 | 7372 |
+| `botApiThread` in the title gate (`confined`) | 7386 | 7379 |
+| `ownOnly` of the title | 7388 | 7381 |
+| The department directory in the coordination text | 8134 | 8127 |
+| `apiFenced` | 8214 | 8207 |
+| `coordinationPrompt && !apiFenced` | 8238 | 8231 |
+| `botApi` and `canConfine` | 9325 | 9318 |
+| `listenWebhookIngress` | 9339 | 9332 |
+| `reportName` | 9406 | 9399 |
+| "withheld" | 9407 | 9400 |
+| `botApiRetry` | 11899 | 11897 |
+| `remoteHandoff.agents()` | 12986 | 12985 |
+| `EXTERNAL` | 13442 | 13442 |
+| `linkSourceProblem` | 13443 | 13443 |
+| `endTurn` | 13582 | 13581 |
+| `rootId` | 13585 | 13584 |
+| `handoffContext` | 13586 | 13585 |
+
+Other files:
+
+- `server/bot-api-host.ts` has 493 lines. `threadState` is at `:192-197`
+  (busy at `:195`), with `latestApiReply` at `:186-190`. The thread check
+  of a POST is at `:207`, the new thread at Ask at `:235`, the start of
+  the turn at `:253`, the 202 for a card at `:275` and the 200 at `:277`.
+  The checks of the door: off `:331-332`, wrong key `:336-337`, plan
+  `:341-342`, GET `:353-382`, rate limit `:399-402`, 50 pending
+  `:404-408`. `CANNOT_CONFINE` is at `:108`, `COULD_NOT_ANSWER` at
+  `:105`, and `retry` at `:283`.
+- `server/bot-api-host.test.ts` has 787 lines. The card test is at
+  `:341-363`, the `working` test and the 409 at `:364-382`, and the
+  refused retry that gives `{reply: ""}` at `:773-786`.
+- `server/bot-api.e2e.test.ts`: the test that a confined turn has no
+  `coordinate_bots` moves by 2 (its check `:206` → `:208`).
+  `server/bot-api.test.ts`: the test of the `<attached-file` tag moves by
+  1 (`:182` → `:183`), and the prompt tests after it by 4 (`:206` →
+  `:210`).
+- `server/request-auth.ts` has 830 lines. The client allow list is at
+  `:339`, and `requiredScope` at `:587-594`. No route of this feature is
+  in the new client rules.
+- `shared/settings-places.ts` has 125 lines. The place of the remote
+  teammates is at `:65`. It still has no `only` field. The new place
+  "Office network" has one (`:39`).
+- `server/workspace-backup-policy.ts`: the rule for
+  `remote-teammates.json` stays at `:55`. The mailbox rule is at `:60`.
+  The test lines `:102-103` → `:103-104`.
+- `server/runtime/runtime.ts`: `progress()` `:659` → `:657`, "turns never
+  overlap" `:404` → `:407`, `cancel` `:713` → `:711`, `stopRequester`
+  `:722-737` → `:720-735`, the stop texts `:793`, `:805` → `:791`, `:803`.
+  The root stall stays at `:360-365`. `server/runtime/types.ts` and
+  `TURN_STALL_MS` (`server/runtime-coordinator.ts:42`) do not move.
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/bot-api-host.ts` | `:226-242` | `:293-309` |
+| `server/bot-api-host.ts` | `:15` | `:18` |
+| `server/bot-api-host.ts` | `:171` | `:213` |
+| `server/bot-api-host.ts` | `:286-292` | `:353-382` |
+| `server/bot-api-host.ts` | `:153` | `:195` |
+| `server/bot-api-host.ts` | `:146-155` | `:192-197` |
+| `server/bot-api-host.ts` | `:263-318` | `:330-408` |
+| `server/bot-api-host.ts` | `:31-36` | `:38-47` |
+
 
 ## 2. Files read completely
 
@@ -761,7 +923,10 @@ reach the Bot API (changed in v0.1.190).
       another AI for this bot." (`:97`). `canConfine` reads the capability
       `guestTurns === "confined"` of the driver (`server/index.ts:9353`).
    5. For a POST: not JSON gives 415, bad JSON gives 400, a body over 256 KB
-      gives 413 (`server/webhook-ingress.ts:9`).
+      gives 413 (`server/webhook-ingress.ts:9`). At `26a102f16` (v0.1.194)
+      the Bot API passes its own limit, 7,121,580 bytes, because a call
+      can carry an image (`server/bot-api-host.ts:386`). The body is read
+      before the rate limit of step 6 (`:399-402`).
    6. More than 10 calls in 60 s **for the bot**: 429 "Too many calls: this
       key takes 10 a minute" (`bot-api.ts:15-16`, `:191-199`). The window
       is in memory.
@@ -886,7 +1051,8 @@ file that has the mode from the start (`server/remote-teammates.ts:150`,
 
 ### 4.4 The wire contract
 
-Request (`server/bot-api-host.ts:31-36`):
+Request (`server/bot-api-host.ts:31-36`; at `26a102f16` `:38-47`, with an
+optional `image` that the sending side never sends):
 
 | Field | Rule |
 |---|---|
@@ -898,7 +1064,7 @@ Answers:
 
 | Status | Body | Problem on the sending side |
 |---|---|---|
-| 200 | `{reply, thread}` | none |
+| 200 | `{reply, thread}`, and at `26a102f16` also `attachments?` (`shared/bot-api.ts:23`). The sending side drops `attachments` (`server/remote-teammates.ts:309-315`) | none |
 | 202 | `{thread, status: "working" \| "needs_approval"}` | none |
 | 400, 413, 415 | `{error}` | `bad_request` |
 | 401 | `{error}` | `wrong_key` |
@@ -1115,12 +1281,24 @@ Each point has a reason. A point that answers a problem of section 5 of
     conversations (`routes/remote-teammates.ts`, `en.json:11178`). We add an
     edit of the key. No release problem: a judgment call.
 
+11. **The files of a remote reply are not lost with no word.** Problem in
+    the reference: since v0.1.194 the Bot API returns the files of a reply
+    (`server/bot-api-host.ts:152-155`), but the sending side keeps only
+    `reply` and `thread` (`server/remote-teammates.ts:309-315`). The files
+    are dropped, and the sender bot is not told. A reply with only a file
+    completes as a success with an empty reply
+    (`remote-teammate-handoff.ts:221-223`). We keep the list of files in
+    the result and say how many did not cross, or fetch them. Reason: the
+    problem "The same work done or delivered two times, or lost" (v0.1.178
+    "a hand-off whose file went missing is still delivered"). See P1453 of
+    the plan file.
+
 The problems of section 5 that the reference has here:
 
 | Problem | In this feature |
 |---|---|
 | A turn or a wait that does not end | Yes. The sending side has no deadline of its own (point 1). An approval on the other server also has no end there |
-| The same work done two times, or lost | Yes. A failed send is lost (point 2). A result after an approval is lost (point 3). A damaged work file sends again (point 4). A failed remote turn can look like an empty reply (point 7) |
+| The same work done two times, or lost | Yes. A failed send is lost (point 2). A result after an approval is lost (point 3). A damaged work file sends again (point 4). A failed remote turn can look like an empty reply (point 7). Since v0.1.194 the files of a remote reply are dropped (point 11) |
 | A secret or an access right in the wrong place | Partly. The key is plain text with mode 0600 (point 5). Every bot can use it (point 6). The reference does well here too: no redirect, the DNS check, the key out of answers and backups |
 | State lost at a restart | Partly. The markers survive. The rework counts do not (point 8) |
 | "Busy" and races between bots | No. The runtime holds a second hand-off in the same thread (`server/runtime/runtime.ts:389-403`). The other server answers 409 and 429, and the sending side tries again |
@@ -1149,7 +1327,8 @@ The problems of section 5 that the reference has here:
 - No test of the reference project was run.
 - After v0.1.187: what a requester does with a result that comes again
   after the requester itself restarted. Its waiting entries are in memory
-  (`server/bot-link/link.ts:191`), and how the runtime asks again after a
+  (`server/bot-link/link.ts:191` at `fa1a92378`, `:145` at `26a102f16`),
+  and how the runtime asks again after a
   restart was not read.
 - After v0.1.187: whether the returned files of a result that crosses
   again are still on the working side. `deps.files.carried` was not read.
@@ -1159,3 +1338,12 @@ The problems of section 5 that the reference has here:
   server bundle before `52e796a492`. The bundle was not built or run.
 - v0.1.193: the commits from `54a74441f` to `b73c43d5e` were not read for
   this file.
+- v0.1.195: no test of the reference checks the new 403 of a GET on a
+  thread that a key opened as the owner (`server/bot-api-host.ts:357`).
+  That a remote hand-off then fails comes from reading
+  (`remote-teammate-handoff.ts:236-237`).
+- v0.1.195: what the other server does with a 7 MB body from a key that is
+  past its rate limit. The body is read first (`server/bot-api-host.ts:386`,
+  `:399-402`). The cost of that read was not measured.
+- v0.1.195: that the bot link split changes no behaviour. The diff of
+  `1c68b23155` was read in full, but no test of the reference was run.

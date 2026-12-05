@@ -40,6 +40,10 @@ commit `54a74441f`, the tag v0.1.190 (2026-12-01).
 (v0.1.193)" and each statement marked "(changed in v0.1.193)" are at
 commit `eb9059671`, the tag v0.1.193 (2026-12-03).
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section
+"Changes up to `26a102f16` (v0.1.195)" and each statement marked
+"(changed in v0.1.194)" or "(changed in v0.1.195)" are at `26a102f16`.
+
 ## 1. In short
 
 The special terms, one time each:
@@ -179,7 +183,7 @@ lines are at `e1cc6a290`. "In the tag" means that
 | A direct hand-off leaves one quiet line in the main chat of the bot that receives it, with the new message field `askedBy` | `f14966e7f`, `ec2f6b117`, `9894cccea` | In the tag | `server/host/handed-line.ts:52-83`; `packages/phone-protocol/src/wire.ts:588`; `server/index.ts:3857`, `:13597` | 3.10, 4.2, 5.5 |
 | A handed-on question is read from the full reply, and the bot's "own question" card is not made while handed-on work runs in the thread | `8e2e3223c`, `d184bc6f9`, `830c25f10` (merge `91a83e654`) | After the tag | `server/runtime-coordinator.ts:97-103`, `:724`; `server/host/ask-cards.ts:185-193`, `:387` | 3.17 |
 | A typed stop acts only when each mention in it is the bot itself, `@everyone` or `@all` | `fe4231c4b`, `6870120fa` (merge `03c2936e1`) | In the tag | `server/room-holds.ts:95-113`; callers `server/host/person-stop.ts:71`, `server/host/team-slack-host.ts:298`, `server/routes/stop-line.ts:18`, `server/host/ask-cards.ts:344` | none (see below) |
-| A hand-off can wake a sleeping Cloud, and the receipt says that it is waking up | `3f60e683a` | In the tag | `server/bot-link/link.ts:210`, `:367-371`, `:728` | none (the link between places is out of scope) |
+| A hand-off can wake a sleeping Cloud, and the receipt says that it is waking up | `3f60e683a` | In the tag | `server/bot-link/link.ts:210`, `:367-371`, `:728` (split in v0.1.195, `1c68b23155`: now `server/bot-link/link-peers.ts:38`, `server/bot-link/link.ts:189-193`, `:523`) | none (the link between places is out of scope) |
 | A room thread can be closed. A new line opens it again. A bot closes its own thread at the end of its turn | `ddf029569` | In the tag | `server/room-thread-close.ts:10-42`; `server/routes/channels.ts:269-300` | 3.2 |
 
 ### The Chief's retry
@@ -746,6 +750,192 @@ tags of people, `server/team-messages.ts:257-258`, for `mentions.md`),
 (`server/routes/channels.ts:296-312`, `server/team-mentions.ts:110-124`) and
 the defaults of a department for new bots (`server/department-defaults.ts:7-23`)
 are for other files.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+One reader read the backend part of the commits `351b0d1471`,
+`c781add36b`, `7f492baf24` and `97d335bfb6` in full, with their tests.
+It read only the range change of the other cited files. Each line in this
+section is at `26a102f16`, the tag v0.1.195. `git tag --contains` gives
+v0.1.194 for the first three and v0.1.195 for the last. This file was
+last updated at `eb9059671`. The department rule itself ("All bots",
+"Only through Chiefs", "Not at all") is in
+[`team-structure.md`](team-structure.md) "Changes up to `26a102f16`".
+This section gives what changes a hand-off.
+
+1. **Work across the department bridge carries nothing of the sender's
+   people (`351b0d1471`, v0.1.194).** The invariant is in the header of
+   `server/host/personal-reach.ts:8-10`: "work that crosses only by that
+   bridge carries nothing of the sender's people. It opens in a thread
+   private to nobody and acts for nobody, so no person's own connections,
+   vault or lent computer reach it, and it takes neither the sender's
+   approval level nor its folder." A hand-off is "bridged" when the bridge
+   allows it and the plain reach does not:
+   `bridgeOnly = crossDepartment && !canReach` (`:49`). Where it is
+   enforced:
+   1. The route computes `bridged` for each target
+      (`server/index.ts:13504`).
+   2. The folder: `inMyFolderCwd` gives `{ ownFolder: true }` and no
+      folder of the sender (`server/bot-cwd.ts:57-62`). The receipt says
+      "it works in its own folder" (`server/index.ts:13558`).
+   3. The opener: on a Team Cloud the thread opens for nobody
+      (`server/host/personal-reach.ts:110-111`). `checkHandOn` refuses any
+      other opener (`:118`).
+   4. A private chat: a bridged hand-off from a thread private to a person
+      is refused before and at the send (`:84-85`, `:117`), with the words
+      of `privateAcross` (`:61`).
+   5. The placed work: `carries` lets bridged work run only in a thread
+      that is private to nobody (`:91-92`).
+   6. The acting person: `handOn` records no person for the new work
+      (`server/host/acting-person.ts:156-158`; `server/index.ts:13534`).
+   7. The lent computer: `lends` is false (`server/index.ts:13506`).
+   8. The level: `chiefAbove` stops at any bridged hop between the Chief
+      and the target (`server/host/delegated-level.ts:36-40`). A new
+      thread starts at the receiving bot's own level
+      (`server/host/spawn-level.ts:40`). Both are wired at
+      `server/index.ts:3048` and `:3844`.
+
+   The tests: `server/host/personal-reach.test.ts:88` (`describe`
+   "the department bridge", with `:103`, `:109`, `:119`, `:126`),
+   `server/host/acting-person.test.ts:128`,
+   `server/host/delegated-level.test.ts:106`,
+   `server/host/spawn-level.test.ts:100`, `server/bot-cwd.test.ts:111`
+   and `server/handoff-in-my-folder.e2e.test.ts:66`.
+
+   Paths that the invariant does not cover (read from the code):
+   - Off a Team Cloud `deps.nobody` is not set, so the opener stays the
+     usual one (`server/host/personal-reach.ts:111`); the test says so
+     ("off a Team Cloud"). The folder, the level, the acting person and
+     the lent computer hold everywhere.
+   - In a room the route skips `checkHandOn` (`server/index.ts:13504`,
+     `if (!room)`). Only `carries` holds there.
+   - The files of the call still go to the target
+     (`server/index.ts:13535`).
+   - The result still comes back into the sender's thread, which the
+     sender's people read.
+   - `bridgeOnly` is computed again at each place from the live audiences
+     and the live department file. No field of the hand-off row records
+     it.
+   - The other callers of `coordinator.enqueue` are the links between
+     places and remote teammates (`server/bot-link/link.ts:340`, `:511`;
+     `server/host/bot-link-rooms.ts:227`;
+     `server/host/remote-teammate-handoff.ts:151`). They are not the
+     bridge between departments of one server, and they do not call
+     `bridgeOnly`.
+2. **The department rule refuses a direct hand-off (`c781add36b`,
+   v0.1.194).** `resolveTeammate` treats a walled bot as one that it cannot
+   reach (`server/peer-roster.ts:278`), and the route answers 403 with the
+   text (`server/index.ts:13459-13460`). The text names the Chief to ask,
+   from the stored bots (`server/department-wall.ts:55-73`). The second
+   check is `reachProblem` at send, start and report
+   (`server/host/room-access.ts:34-43`). The bridge now must also pass the
+   rule: `crossDepartment` is `canCoordinateAcrossDepartments && allowsByDepartment`
+   (`server/index.ts:3686`).
+3. **The team's own rules (`7f492baf24`, v0.1.194).** On a Team Cloud,
+   blocks and `only` and `never` lists refuse a hand-off before any other
+   check, in a room too (`server/host/room-access.ts:37-38`;
+   `server/peer-roster.ts:181-183`). An `also` exception lets a bot past
+   the department rule, but never across the bridge
+   (`server/department-wall.ts:47-51`).
+4. **A refused hand-off shows a row with its reason (`f14e7def1e`,
+   `7f492baf24`, v0.1.194).** When `coordinate_bots` answers 400 or more,
+   each named bot that the sender cannot reach gets a row "Couldn't reach
+   ..." in the sender's conversation (`server/host/refused-handoffs.ts:40`,
+   `:57-60`; `server/index.ts:2767`). The row carries
+   `handoffRefused.reason`: absent for two audiences, "department" or
+   "rules" (`server/host/handoff-sent.ts:49-55`;
+   `packages/phone-protocol/src/wire.ts`, `handoffRefused`). A routine run
+   that was refused ends with the words `server.runs.handoffWalled` when a
+   rule refused it (`server/host/refused-handoffs.ts:50-51`). The reason
+   is computed again when the row is written (`server/peer-roster.ts:187-190`),
+   not taken from the refusal.
+5. **The link between places is split (`1c68b23155`, v0.1.195).**
+   `server/bot-link/link.ts` lost its peers and its files to
+   `server/bot-link/link-peers.ts` and `server/bot-link/link-files.ts`.
+   The lines of the wake of a sleeping Cloud are now
+   `server/bot-link/link-peers.ts:38` (the set `waking`),
+   `server/bot-link/link.ts:189-193` (`offlineNote`, `wakingNote`) and
+   `server/bot-link/link.ts:523` (the receipt line).
+6. **A Chief of Staff reaches the bots of its own department across
+   audiences (`f14e7def1e`, v0.1.194).** When coordination is on, a Chief
+   of Staff and a bot of its own department may reach each other, also
+   when different people share them. Two other bots of one department
+   that different people share stay apart
+   (`packages/phone-protocol/src/departments.ts:190-192`, `:200-201`).
+   The reader of the team-mode commits found this fact. The lead checked
+   it at `26a102f16`.
+
+**The rule of `AGENTS.md` on the opening text of a delegated turn.** The
+new texts of this range (the refusals and the prompt line of the
+department rule) are built from stored bot names and department names
+(`server/department-wall.ts:18`, `:34-37`, `:55-73`, `:82-89`). They go
+back to the sender's turn or into its system prompt. No new path takes
+model output into the opening text of a delegated turn. The old path
+stays: the `message` of `coordinate_bots` is model output and opens the
+target's turn (3.9, 3.13).
+
+**Lines that moved.** The section "Changes up to `eb9059671`" gives lines
+at `eb9059671`. The same text at `26a102f16`:
+
+| What | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| The bridge in personal reach | `server/host/personal-reach.ts:55-56`, `:74`, `:79-80`, `:100` | `:65-66`, `:86`, `:91-92` (changed: `bridgeOnly`), `:119` |
+| `reachProblem` | `server/host/room-access.ts:33-35` | `:34-43` (changed: the team's rules and the department rule) |
+| `roomTalks` | `server/host/room-access.ts:92-98`, `:69` | `:97-103`, `:74` |
+| `audienceOf` | `server/department-access.ts:107-116` | `:115-124` |
+| Reach | `server/peer-roster.ts:134-144`, `:152` | `:134-156`, `:166` (changed) |
+| The department directory | `server/section-context.ts:404-463` (`:409`, `:451`, `:456`) | `:411-472` (`:417`, `:459`, `:464`) |
+| The people cache | `server/section-context.ts:278-292` | `:283-297` |
+| The coordination route and hook | `server/routes/sidebar-sections.ts:133-141`, `:77` | `:135-143`, `:79` |
+| The bridge policy | `packages/phone-protocol/src/departments.ts:181-193` | `:193-207` |
+| Default groups | `server/default-groups.ts:149`, `:168`, `:202-204`, `:223` | gone (changed: "Everyone" clears the mark), gone, `:203-205`, `:224` |
+| Mentions | `server/team-mentions.ts:26-52`, `:55-79`, `:110-124` | `:31-57`, `:60-84`, `:115-129` |
+| Rooms routes | `server/routes/groups.ts:62-116`; `server/routes/channels.ts:281`, `:296-312` | `:64-118`; `:292`, `:307-325` |
+| `server/index.ts` | `:954`, `:1183-1196`, `:3550`, `:3688`, `:3748`, `:3858`, `:4498`, `:4549`, `:8122`, `:8134`, `:9407`, `:10672-10673`, `:11900`, `:13600` | `:955`, `:1184-1197`, `:3548`, `:3686` (changed), `:3746`, `:3856`, `:4496`, `:4547`, `:8115`, `:8127` (changed), `:9400`, `:10665-10666` (changed: the line also records whom it reached, `noteReach`), `:11898`, `:13599` |
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/drivers/agents-call.ts` | `:347-348` | `:312-313` |
+| `server/drivers/agents-call.ts` | `:216-327` | `:181-292` |
+| `server/drivers/agents-call.ts` | `:292-303` | `:257-268` |
+| `server/drivers/agents-call.ts` | `:444-447` | `:409-412` |
+| `server/drivers/agents-catalog.ts` | `:186` | `:189` |
+| `server/drivers/agents-catalog.ts` | `:115-117` | `:118-120` |
+| `server/drivers/agents-catalog.ts` | `:186-187` | `:189-190` |
+| `server/drivers/agents-catalog.ts` | `:193` | `:196` |
+| `server/drivers/agents-catalog.ts` | `:170-452` | `:173-455` |
+| `server/drivers/agents-catalog.ts` | `:180-198` | `:183-201` |
+| `server/drivers/agents-catalog.ts` | `:188` | `:191` |
+| `server/turn-images.ts` | `:184-186` | `:191-193` |
+| `server/routes/sidebar-sections.ts` | `:133-141` | `:135-143` |
+| `server/routes/sidebar-sections.ts` | `:77` | `:79` |
+| `server/section-context.ts` | `:456` | `:464` |
+| `server/section-context.ts` | `:278-292` | `:283-297` |
+| `server/section-context.ts` | `:404-463` | `:411-472` |
+| `server/section-context.ts` | `:409` | `:417` |
+| `server/section-context.ts` | `:368-386` | `:373-393` |
+| `server/drivers/openai-chat.ts` | `:899` | `:935` |
+| `server/drivers/openai-chat.ts` | `:207-210` | `:211-214` |
+| `server/drivers/openai-chat.ts` | `:624-630` | `:637-643` |
+| `server/drivers/openai-chat.ts` | `:783-786` | `:815-818` |
+| `server/drivers/openai-chat.ts` | `:903` | `:939` |
+| `server/drivers/openai-chat.ts` | `:968-973` | `:1004-1009` |
+| `server/drivers/agents-bridge.ts` | `:68-70` | `:69-71` |
+| `server/drivers/agents-proxy.test.ts` | `:2529-2541` | `:2544-2556` |
+| `server/drivers/claude.ts` | `:1434` | `:1258` |
+| `server/drivers/claude.ts` | `:1586-1613` | `:1416-1444` |
+| `server/drivers/codex.ts` | `:705-720` | `:703-718` |
+
+The text of these cited lines changed in this range. Nobody checked
+them again at `26a102f16` (see "Not verified"): `server/drivers/claude.ts:397-402`, `server/drivers/claude.ts:1796-1815`.
+
 
 ## 2. Files read completely
 
@@ -2371,7 +2561,7 @@ or a known problem of the reference.
 | The same work delivered two times, or lost | Mostly fixed: dedup of identical calls, one report for each child, the result row check, one rerun. Still open: a peer steer has no key, an openai-chat aside is lost on failure, a round is dropped while a speaker stops, a crash after a steer leaves no row, queued room lines are at most once. **Repaired in v0.1.186:** "A Chief that retries its own failed request is woken with the result." Before, the retry was a turn in the teammate's thread, and the result never came back to the Chief. Now it is a new request from the Chief's turn | `server/runtime-coordinator.ts:280-283`, `server/index.ts:3907`, `:10758-10769`, `server/drivers/openai-chat.ts:903`; at `e1cc6a290`: `server/host/chief-notices.ts:147-161` |
 | "Busy" and races between bots | Fixed for crossed hand-offs (two bots) and the member lock. Open: four busy sources, no check of a three-bot cycle beyond the ancestor rule, the 1641 rule changed two times. Since `c47a9d772` (after the tag v0.1.186) the ancestor rule refuses only a reply of `resume`. Since v0.1.187 the crossed check refuses only when the waiting request is held in the conversation that asks now, or when the new request goes to the thread that the waiting request came from. A bot can ask back a bot that waits on it from another of its conversations (`server/runtime-coordinator.ts:779-791` at `238f2c67e`, changed in v0.1.187). **Repaired in v0.1.186:** "Retrying a busy teammate's thread now waits in that thread's queue instead of failing." Before, the route answered 409 and the Chief reported the hand-off as failed. Now an idle thread whose bot is busy elsewhere waits in the steer queue. **Changed in v0.1.190:** one bot runs room turns in several room threads at once, up to its thread limit, with an activity for each room thread. A busy chat of the bot still holds every room turn, a chat turn is still refused while a room turn runs, and the team board still reads the bot-level `busy` (`server/index.ts:4151-4153`, `:7485-7486`, `:11353` at `54a74441f`) | `server/runtime-coordinator.ts:137-143`, `server/room-member-lock.ts`, `server/index.ts:3713-3721`; at `e1cc6a290`: `server/host/chief-notices.ts:167-173` |
 | A turn or a wait that does not end | The room timeout went through three fixes (v0.1.135, v0.1.136, v0.1.178). A wait on the person still holds the room clock. `away` work has no clock. A busy member is waited for 30 minutes. After v0.1.187 (`b239a0fc6`, `a5e917ba1`): a speaker entry that a turn left behind held the room busy for ever, and each queued room message waited. A sweep can now remove it after 10 s and wakes both queues. An entry that a live-turn record or the bot-level slot still holds stays (changed after v0.1.187) | `server/room-turn-timeout.ts:149-165`, `server/coordinator.ts:170`; at `fa1a92378`: `server/host/room-speaker.ts:10`, `:30-31`, `server/index.ts:7020`, `:15009` |
-| A secret or an access right in the wrong place | The Chief's level stays on the thread. The status row can carry result words. The UI trusts a text note. The engine cap is by name. **New in v0.1.193:** the inter-department bridge lets work and its result cross two audiences, and only a prompt line limits what crosses. A mixed room keeps its mark after the policy is off (section "Changes up to `eb9059671`") | `server/host/delegated-level.ts:64`, `server/host/handoff-status.ts:50-53`, `src/lib/peer-message.ts:26-39` |
+| A secret or an access right in the wrong place | **Changed in v0.1.194:** work across the bridge now carries nothing of the sender's people: no opener on a Team Cloud, no acting person, no lent computer, no level, no folder, and no send from a private chat (`server/host/personal-reach.ts:8-10`, `:49`, at `26a102f16`). The result still comes back to the sender's thread, and the files of the call still cross. The Chief's level stays on the thread. The status row can carry result words. The UI trusts a text note. The engine cap is by name. **New in v0.1.193:** the inter-department bridge lets work and its result cross two audiences, and only a prompt line limits what crosses. A mixed room keeps its mark after the policy is off (section "Changes up to `eb9059671`") | `server/host/delegated-level.ts:64`, `server/host/handoff-status.ts:50-53`, `src/lib/peer-message.ts:26-39` |
 | State lost at a restart or a crash | The stop memory, refused routine hand-offs, room levels, the post budget and the question chips are in memory | section 4.5 |
 | Tests that fail by chance | Comments admit races. Some tests sleep 2 to 11 s to prove nothing happens | `server/long-running-chief.e2e.test.ts:275` |
 | The approval model changed | The Chief's level first reached one hop, now each hop | [`approval-levels.md`](approval-levels.md) 8 |
@@ -2383,6 +2573,19 @@ the typed stop of a bot's own chat, and no caller in a room was found
 (section "Changes up to `e1cc6a290`"). No theme of section 5 names it.
 
 ## 9. Not verified
+
+- The update of 2026-12-05 (`26a102f16`):
+  - No test was run. The bridge facts come from the code and the six
+    tests named in "Changes up to `26a102f16`".
+  - Whether the board dispatcher, goal runs or routines make a hand-off
+    through a path other than `coordinateHere`. Only the callers of
+    `coordinator.enqueue` were checked.
+  - What `teamHost.privateTo` gives off a Team Cloud, so whether the
+    usual opener of a bridged hand-off there is a person.
+  - Whether `questionRouting.answerForPerson` can run for a bridged pair.
+    It needs `canManage`, which needs reach (`server/peer-roster.ts:80`).
+  - Whether a rule change refuses the report of a hand-off that runs.
+    `reachProblem` runs at the report, and no test covers a change.
 
 - The update of 2026-12-03 (`eb9059671`):
   - That no other check of the audience stops the result of a bridged

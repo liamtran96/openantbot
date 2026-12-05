@@ -12,6 +12,9 @@ the reference project.
 - **Steps:** 8, 12, 13 and 14, three new steps (P353, P355, P360), and the
   gaps of team mode (P351) and rooms (P361).
 - **State:** all open.
+- **Update of 2026-12-05:** Updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. No new proposal for this file. The new facts below
+  are at `26a102f16`.
 - **The main finding:** most features of the docs page are a second view of
   state that already exists: a reaction is a reply, an inbox line is a card
   or a message, a usage chip is a sum of turn rows, a map edge is an open
@@ -267,3 +270,20 @@ gap.
 - The page `apps/docs/content/docs/features/chat-and-teams.mdx` changed in
   `c08ab31bbb` (another worktree owns it). The mdx lines of the research
   file are not checked at `eb9059671`.
+
+## New facts at `26a102f16` for proposals that exist
+
+- **P351.** v0.1.194 adds more that only a Team Cloud has: the team's
+  coordination rules from the admin portal
+  (`server/cloud-team-policy.ts:40`; `server/team-coordination-rules.ts:20-27`),
+  the roster with the model list (`server/team-coordination-rules.ts:5-10`,
+  v0.1.195), and the reach note under a tagged room line
+  (`server/host/team-messages.ts:267-268`, `:367-372`). P351 keeps one
+  person, so none of these is ported.
+- **P1285 and P1286.** A tagged room line now records whom it reached and
+  who cannot see the thread (`reach: {people, bots, unseen}`,
+  `server/host/team-messages.ts:298-321`). The list of what waits is held
+  in memory, at most 200 lines (`:267-268`), and is lost at a restart.
+- Working folders (section 3.13 of the research file): `in_my_folder`
+  does not cross the department bridge (`server/bot-cwd.ts:57-62`). See
+  P1446 of [`bot-coordination.md`](bot-coordination.md).

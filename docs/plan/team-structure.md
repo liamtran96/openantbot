@@ -11,6 +11,9 @@ the reference project.
 
 - **Steps:** 14, decisions, and a gap for rooms (P286).
 - **State:** all open.
+- **Update of 2026-12-05:** Updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The new proposals are P1442 to P1445. Their lines are at
+  `26a102f16`. 
 - **The main finding:** reach is wide and authority is narrow. Any bot
   reaches any visible bot with the same audience, but a Chief changes only
   the bots of its department, of its managed departments or of its person
@@ -910,3 +913,125 @@ and P1280.
   `server/section-context.ts:34-48` (the file shape) and `:190-197`.
 - **P272** cites `server/inherited-apps.ts:18-31`. The audience check is
   at `:25` and now compares `audienceOf`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the commits `c781add36b`, `7f492baf24` and `97d335bfb6`
+(and `351b0d1471` for
+[`bot-coordination.md`](bot-coordination.md)). The research file has the
+section "Changes up to `26a102f16` (v0.1.195)". Each line of the reference
+here is at `26a102f16`. P1442 to P1444 are better than the reference. P1445
+follows the reference for a later step.
+
+- **P1442 (plan, step 14, `bot-core`, follows the reference with one
+  change). The department rule is an argument of the reach check, and it
+  cannot be missing.** Follow the reference for the rule: three values,
+  "open", "chiefs" and "closed", and one pure function of the two bots,
+  the rule and the bots of the team (`shared/department-reach.ts:73`,
+  `:78-89`). The same pairs are never walled (`:80-85`). Our change: the
+  rule is a field of the value that `can_reach` takes. There is no global
+  that a test or a start order can leave empty.
+  - **Problem in the reference:** the rule is a module variable
+    (`server/peer-roster.ts:147-148`) that the server sets at start
+    (`server/department-wall.ts:101-111`; `server/index.ts:3686`). While it
+    is not set, `canReach` allows each pair (`server/peer-roster.ts:155`,
+    `?? true`). So a check that runs before the start line, or a path that
+    another server process wires, has no wall. The tests must reset it by
+    hand (`server/department-wall.test.ts`, `afterEach`). The release
+    problem: none. This is a judgment call, near "A secret or an access
+    right in the wrong place".
+  - Why: a reach check with no rule fails open. A missing argument is a
+    compile error.
+- **P1443 (decision, step 14, with P1275). One field says how departments
+  reach each other.** One enum `DepartmentReach` holds both choices: the
+  rule between departments and the bridge between two audiences. The
+  person sets it in one place. A change is one typed command that writes
+  the row and its event in one transaction (`AGENTS.md`).
+  - **Problem in the reference:** one record has two fields that both say
+    "chiefs". `mode` "all" or "chiefs" is the bridge between two
+    audiences (v0.1.193). `reach` "open", "chiefs" or "closed" is the new
+    rule (v0.1.194) (`server/routes/sidebar-sections.ts:34-38`). A body
+    without `reach` keeps the stored rule (`:138`). A Team Cloud with no
+    rule gets one at start, by a guess from the departments that exist
+    (`server/department-wall.ts:95-98`). The release problem: "A feature
+    added, then removed or reversed" (section 6, "Departments": walls in
+    v0.1.125, folders in v0.1.128, people in v0.1.193, walls through the
+    Chiefs in v0.1.194).
+  - Why: better than the reference. Two fields with one word give two
+    meanings that the person must know apart.
+  - Options:
+    - (a) As above.
+    - (b) Follow the reference: two fields.
+- **P1444 (decision, the step of rooms, with P1288). A room does not open
+  the department rule. A room joins only bots that the rule lets meet.**
+  When a room is made or a member is added, each pair of members passes
+  the rule, or the person confirms the room with a card. A hand-off in the
+  room uses the same check as outside it.
+  - **Problem in the reference:** the department rule is skipped when the
+    sender is a member of the room of the hand-off
+    (`server/host/room-access.ts:39-40`). The comment says "a room people
+    put them both in" (`:32`), but a Chief can make a room too, with each
+    bot that it reaches (`server/index.ts:13990-13991`). Under "chiefs" a
+    Chief reaches the Chief of another department. So a Chief can put its
+    specialist and that Chief in one room, and the specialist then hands
+    work across with no Chief between. The release problem: none. This is
+    a judgment call. Read from the code, not run.
+  - Why: one rule for reach, with no exception that a bot can make.
+  - Options:
+    - (a) As above.
+    - (b) Follow the reference: a room that a person makes opens the
+      rule; we refuse only rooms that a bot makes.
+- **P1445 (choice, later step, follows the reference). Rules from outside
+  only restrict, and a rule that widens needs a fresh confirmation.** Our
+  product has no admin portal (P351 keeps one person). If a team policy
+  comes later, follow the reference: blocks and `only` and `never` lists
+  hold everywhere, rooms included (`shared/department-reach.ts:57-66`;
+  `server/host/room-access.ts:37-38`). The team runs the stricter rule
+  (`shared/department-reach.ts:50-51`). An `also` exception lapses when
+  the policy was not confirmed in the last 15 minutes
+  (`server/team-coordination-rules.ts:20-27`;
+  `server/cloud-team-policy.ts:34`, `:193`). A roster goes out only on
+  request, with names and no addresses (`server/cloud-team-policy.ts:129-136`;
+  `server/department-wall.ts:116-124`).
+  - Why: follows the reference. It is the safe shape for a policy that
+    comes from another server.
+
+## New facts at `26a102f16` for proposals that exist
+
+- **P1272.** The comment "Departments are folders, not walls" over
+  `canReach` is gone. `canReach` now asks the department rule after the
+  audience (`server/peer-roster.ts:153-156`). The "Problem in the
+  reference" of P1272 quotes the old comment; at `26a102f16` the reversal
+  goes one step further (P1443).
+- **P1275.** `listed` still skips the person check for the bridge
+  (`server/host/personal-reach.ts:66`), and the mode "chiefs" of the bridge
+  still needs one Chief only. The bridge now also must pass the department
+  rule (`server/index.ts:3686`, `allowsByDepartment`). Work across the
+  bridge now carries nothing of the sender's people
+  ([`bot-coordination.md`](bot-coordination.md) P1446).
+- **P1276.** The room "Everyone" now clears `crossDepartment`
+  (`server/default-groups.ts:157`). A room across departments still sets it
+  when it is made (`:224`), and nothing clears it later.
+- **P1277.** A department default now holds up to 100 MCP servers, the
+  limit of a bot (`server/mcp-registry.ts:117`, commit `b13a408317`,
+  v0.1.195).
+- **P1278.** The directory now ends with one line about the department
+  rule (`server/department-wall.ts:82-89`; `server/section-context.ts:469`).
+  The line names the Chief from the stored bots (`:34-37`). It follows
+  P1278: stored data, never model output.
+- **P288.** The row of section 6 about departments gets one more step:
+  walls through the Chiefs (v0.1.194, `c781add36b`).
+
+## Corrections at `26a102f16`
+
+Lines of the v0.1.193 proposals that moved: `server/section-context.ts:34-48`
+→ `:38-52`, `:63-72` → `:68-77`, `:389-463` → `:396-472`;
+`server/department-access.ts:108-116` → `:116-124`, `:121-130` → `:129-138`;
+`server/peer-roster.ts:142-144` → `:154-156`; `server/host/personal-reach.ts:56`
+→ `:66`, `:74-100` → `:86-119`; `server/routes/sidebar-sections.ts:105-116`
+→ `:107-118`, `:117-132` → `:119-134`, `:133-141` → `:135-143`;
+`server/request-auth.ts:512-516` → `:535-539`, `:610-616` → `:633-639`;
+`packages/phone-protocol/src/departments.ts:54-57` → `:63-66`, `:181-193`
+→ `:193-207`; `server/index.ts:3550` → `:3548`, `:8134` → `:8127`,
+`:11941` → `:11939`. The full table is in the research file, "Lines that
+moved".

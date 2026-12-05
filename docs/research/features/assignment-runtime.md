@@ -31,6 +31,14 @@ citation with "at `eb9059671`", are at `eb9059671`. A statement that this
 update corrected has the note "(changed in v0.1.193)". The commits from
 `54a74441f` to `b73c43d5e` were not read for this file.
 
+**Update of 2026-12-05.** Updated on 2026-12-05 to commit `26a102f16`,
+the tag v0.1.195. This file is correct for the changes in the section
+"Changes up to `26a102f16` (v0.1.195)" at that commit. The update covers
+only the range `eb9059671..26a102f16`. The citations in that section, and
+each citation with "at `26a102f16`", are at `26a102f16`. A statement that
+this update corrected has the note "(changed in v0.1.194)" or "(changed in
+v0.1.195)".
+
 Rows of [`../reference-features.md`](../reference-features.md), group 3:
 `runtime-contract.md`; "Limits of the runtime: depth 4, 24 requests for each
 root, a 24-hour queue"; "Recovery after a restart: a cut turn of a teammate
@@ -542,6 +550,107 @@ Checked, with no fact of this file changed: `81bd2fee98` (the audience of
 a skill in `server/host/skills-library.ts`) and `52e796a492` (the owner of
 the memory admission in `server/engine-memory.ts`).
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16`, backend only. The
+lines in this section are at `26a102f16` (the tag v0.1.195, 2026-12-04).
+The owned commit here is `6315200f50`. The range diff of
+`server/runtime/runtime.ts`, `server/runtime/store.ts` and
+`server/runtime/capabilities.ts` was read. Each change is first in the tag
+v0.1.194, except item 5, which is in v0.1.195.
+
+1. **Work parked on a person ends with its thread** (`6315200f50`).
+   - The coordinator has a new call, `releaseParkedIn(threadId, reason)`
+     (`server/coordinator.ts:231`). It reads the open rows whose assignee
+     thread is that thread, and it ends each row that waits on a question
+     or a card for the person (`server/runtime-coordinator.ts:449-452`).
+     `asksPerson` is the test: the status `needs_input` and a question or
+     a card (`:830-832`). Each row ends through `releaseParked`, so the
+     runtime cancels it as `stopped` with the reason (`:444-447`).
+   - `activeDirect(threadId, besidesQuestions)` can now leave out work that
+     waits on the person (`server/coordinator.ts:237`;
+     `server/runtime-coordinator.ts:558-561`). `close_thread` uses it to
+     find "other work" (`server/routes/internal-threads.ts:200`).
+   - The host calls `releaseParkedIn` when a thread is archived, from a
+     store listener and from a sweep at boot
+     (`server/host/archived-waits.ts:23-41`; `server/index.ts:9374`), and
+     when `close_thread` finds no other work
+     (`server/routes/internal-threads.ts:201`). The reason is the constant
+     "The thread it waited in was archived or closed"
+     (`server/host/archived-waits.ts:5`). The details are in
+     [`threads.md`](threads.md), section "Changes up to `26a102f16`".
+   - The runtime itself has no new code for this. The archive is a host
+     fact, and the runtime learns of it only through the cancel.
+   - The commit message gives the problem: a teammate's question kept a
+     hand-off thread waiting on the person for up to 72 hours, also after
+     the archive. The release note of v0.1.194 says: "Archiving or closing
+     a thread ends a teammate's question still waiting in it, so the work
+     that asked stops waiting on you."
+
+2. **The start reads less history** (`5ffaf742b3`, the part "Avoid
+   loading assignment history during restart recovery"). The release note
+   of v0.1.194 says: "Servers with a long history of bot hand-offs start
+   faster."
+   - The start now reads the ids of the ended rows that are not reported
+     with one SQL query (`server/runtime/runtime.ts:160`;
+     `server/runtime/store.ts:250-251`, `:340-342`). Before, it read and
+     parsed every row (`this.store.all()`). The query uses the index on
+     `status` (`server/runtime/store.ts:134`). It still reads the JSON of
+     each ended row to test `reportedAt`, because no column or index holds
+     it.
+   - The rerun check of a cut turn ("work from another request in this
+     conversation since this start") is now one query with `LIMIT 1`
+     (`server/runtime/runtime.ts:403`; `server/runtime/store.ts:252-253`,
+     `:343-345`). It uses the index `(assignee_thread_id, created_at)`
+     (`server/runtime/store.ts:138`). The old method `newerWorkIn` is gone.
+   - The third full read of P168 stays: `all({ openSince })` reads the open
+     rows since a time in `answeredElsewhere`, which looks for the same
+     request asked by another requester (`server/runtime-coordinator.ts:760-765`).
+   - A test checks that a reopen and a rerun dispatch do not copy the
+     reported history (`server/runtime/runtime.test.ts`, "does not clone
+     reported assignment history during reopen or rerun dispatch").
+
+3. **Engines that can resume.** One row for the SDK coding engine replaces
+   two rows of ACP engines in the table of engines that can resume a cut
+   turn. The table has 21 rows with `resume: true`
+   (`server/runtime/capabilities.ts:18-38`; commits `b9f47c2692`,
+   `08555d2757`). The rule of the restart does not change.
+
+4. **A refused hand-off shows in the conversation** (`f14e7def1e`, Team
+   Cloud). When `coordinate_bots` refuses a teammate, the host writes a row
+   with the name of that bot and writes nothing to the runtime
+   (`server/host/refused-handoffs.ts:57-61`;
+   `server/host/handoff-sent.ts:49-56`). The details are in
+   [`mentions.md`](mentions.md).
+
+5. **The link file is split** (`1c68b23155`, v0.1.195). The peers and the
+   spool of files of `server/bot-link/link.ts` moved to
+   `server/bot-link/link-peers.ts` and `server/bot-link/link-files.ts`. The
+   citations of `link.ts` in sections 2.5 and 3.13 are corrected in place
+   with "at `26a102f16`".
+
+6. **The text of a delegated turn.** No change here builds the text of a
+   turn. The reason of a released question is a constant, and the refused
+   row holds stored names only.
+
+7. **Lines that moved** (from `eb9059671`): `server/runtime/runtime.ts:637-638`
+   → `:635-636`; `server/runtime-coordinator.ts:713-719` → `:718-724`,
+   `:732` → `:737`; `server/config.ts:213` → `:214`;
+   `server/routes/jobs.ts:154-157` → `:172-175`.
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/drivers/agents-call.ts` | `:81` | `:82` |
+| `server/drivers/agents-call.ts` | `:103` | `:104` |
+
+
 ## 2. Files read completely
 
 Seven subagents read the reference project at `eee23ebbe`. Each one read
@@ -629,6 +738,9 @@ the reference project.
   `server/provenance-label.ts`: 1-39. `server/host-fault.ts`: 10-22, 67-74.
 - `packages/phone-protocol/src/approval-mode.ts`: 1-48.
 - `server/bot-link/link.ts`: 1-15, 382-398, 412-421, 438-452, 514-528.
+  At `26a102f16` these ranges are `link.ts:1-15`, `:204-220`, `:234-243`,
+  `:260-274` and `:336-350`, after the split of `1c68b23155` into
+  `link-peers.ts` and `link-files.ts` (changed in v0.1.195).
 - `server/routines.ts`: 755-800. `server/person-replies.ts`: 105-138.
 - The git history of the paths in 2.1 and 2.2, and the release note of
   v0.1.180 (`gh release view v0.1.180`).
@@ -1142,7 +1254,7 @@ Four separate things carry this name or do this work:
 | v0.1.149 "all its CPU re-checking the queue" | Not the tick loop. It was the memory queue of engines, which read all open rows for each waiter (`e14bffd02`). The fix reads one thread with `runningIn` (`server/runtime-coordinator.ts:362-365`) |
 | v0.1.153 "closes after three" | Section 3.7, item 9. Commit `7dd032b8d` |
 | v0.1.165 "a crash restarts cleanly and interrupted turns run again" | The paced reruns and the superseded rerun (section 3.5, step 8). Commit `d4108c8b0` |
-| v0.1.178 "a hand-off whose file went missing is still delivered" | Not the runtime. It is the link between two places of the person. A **result** is delivered without its files, with a note (`server/bot-link/link.ts:417-421`). An **outgoing hand-off** whose files are gone fails after 3 tries and is not delivered (`:387-396`). On one server, a missing stored file gives the line "no longer kept; ask @X to send it again" and the turn runs (`server/host/handoff-files.ts:299-302`) |
+| v0.1.178 "a hand-off whose file went missing is still delivered" | Not the runtime. It is the link between two places of the person. A **result** is delivered without its files, with a note (`server/bot-link/link.ts:417-421`; at `26a102f16` `server/bot-link/link.ts:282`). An **outgoing hand-off** whose files are gone fails after 3 tries and is not delivered (`:387-396`; at `26a102f16` `server/bot-link/link.ts:244-258`, with `FILE_TRIES` at `server/bot-link/link-files.ts:16`) (changed in v0.1.195). On one server, a missing stored file gives the line "no longer kept; ask @X to send it again" and the turn runs (`server/host/handoff-files.ts:299-302`) |
 | Section 7 row "The runtime scans all ended work" | Fixed two times: the partial index (v0.1.109, `66ddff8a7`, from 12.7 s to 190 ms for a broadcast at 15,012 rows) and reads by thread (v0.1.165, `c6f93f124`). Three full reads stay: section 8, item A3 |
 | v0.1.179 and v0.1.180 | v0.1.179 has no release. The note of v0.1.180 names "See and stop each hand-off", "One-off hand-off threads tidy themselves up", "A send to a busy standing thread runs beside the busy turn" and "After a restart caused by running out of memory, the task that was using the browser is not started again by itself". Each one was merged before `eee23ebbe`. The diff from `eee23ebbe` to `5478065c4` changes no runtime file |
 
@@ -1658,11 +1770,28 @@ P-numbers.
   (`envelope.ts:125-143`). Two inputs are raw: `handoffPath` (`:281`) and
   the brief, which is defused but not quoted (`:140`).
 
+- **P168 (an index for each read of the runtime), at `26a102f16`.** Two of
+  the three full reads are now SQL queries: the start reads only the ids of
+  the ended rows that are not reported (`server/runtime/runtime.ts:160`),
+  and the rerun check is one indexed query (`:403`;
+  `server/runtime/store.ts:252-253`). The first query still reads the JSON
+  of each ended row, because `reportedAt` has no column
+  (`server/runtime/store.ts:250-251`). The third read stays
+  (`server/runtime-coordinator.ts:765`). This follows P168 in part. The
+  release note of v0.1.194 names the effect: "Servers with a long history
+  of bot hand-offs start faster" (changed in v0.1.194).
+- **The end of a question with its thread (P1448 of
+  [`../../plan/threads.md`](../../plan/threads.md)).** The runtime gets the
+  archive only as a cancel from the host
+  (`server/runtime-coordinator.ts:449-452`). The host finds the archive
+  with a store listener and a sweep at boot
+  (`server/host/archived-waits.ts:29-41`) (changed in v0.1.194).
+
 ### 8.3 The problems of changelog section 5 that the reference has here
 
 | Problem | Here | Lines |
 |---|---|---|
-| A turn or a wait that does not end | A parked root has no limit. The host turn has no time limit. A shared answer polls each second until the first request ends | `types.ts:366-368`, `index.ts:3974-3998`, `runtime-coordinator.ts:730-742` |
+| A turn or a wait that does not end | A parked root has no limit. Since v0.1.194 an archive or a `close_thread` ends a question parked in its thread (`server/runtime-coordinator.ts:449-452` at `26a102f16`); a root parked in a thread that stays open still has no limit. The host turn has no time limit. A shared answer polls each second until the first request ends | `types.ts:366-368`, `index.ts:3974-3998`, `runtime-coordinator.ts:730-742` |
 | The same work done two times, or lost | A second report after a crash. A lost wake of a question after a crash. A rerun can repeat work that had no outward label. **Repaired in v0.1.186:** "a result the store couldn't save is kept and retried." A result whose store write threw was lost before. Now it is kept in memory and retried on the next 5 ticks. It is still lost at a crash or after the fifth failure | `runtime.ts:795-799`, `:568-572`, `tree.ts:153`; at `e1cc6a290`: `runtime.ts:58-59`, `:90-91`, `:540-564` |
 | "Busy" and races | A pace that stays "busy" (A4). The coordinator reads all open rows on each call of about 18 methods, also for each host event. Since v0.1.186, a settlement that the store refused five times leaves a `running` row with no handle, and the pace stays "busy" until the tree stall (4 h) | `runtime-coordinator.ts:703-705`, `:608-616`; at `e1cc6a290`: `runtime.ts:289`, `:557-561` |
 | State lost at a restart | The person's stop, `heldFor`, the chips, the dispatch claims | section 4.4 |
@@ -1678,6 +1807,10 @@ thread (`server/runtime/runtime.ts:389-403`). The full record is
 [`remote-bots.md`](remote-bots.md).
 
 ## 9. Not verified
+
+Not verified in the update to `26a102f16` (v0.1.195): the time of the
+start on a large `runtime.db` before and after `5ffaf742b3`. No reader ran
+it. The commit test only checks that the reported history is not copied.
 
 - Whether `runtime.open()` runs before the engines are read, through
   `drainQueuedSends()` (`server/index.ts:15130`). New fact at `e1cc6a290`:

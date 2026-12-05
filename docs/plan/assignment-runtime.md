@@ -29,6 +29,11 @@ this file. All paths below are in the reference project.
   reference at `eb9059671` (the tag v0.1.193). The new proposals are P1264
   to P1267, and their lines are at `eb9059671`. The commits from
   `54a74441f` to `b73c43d5e` were not read for this file.
+- **Update of 2026-12-05:** updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The update covers only the range
+  `eb9059671..26a102f16`. It has no new proposal of its own. New facts
+  for P168 and a link to P1448 of [`threads.md`](threads.md) are at the
+  end of this file.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -573,3 +578,44 @@ research file has the facts in its section "Changes up to `eb9059671`
   after `:12` moves by 1, so P1146's `:495-505`, `:501`, `:535-543` and
   `:313` are `:496-506`, `:502`, `:536-544` and `:314`.
 - No statement of this plan file is wrong because of the range.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+The update read `eb9059671..26a102f16`, backend only. The research file
+has the section "Changes up to `26a102f16` (v0.1.195)". Each line of the
+reference here is at `26a102f16`. No new proposal: the one change of
+behaviour (the end of a parked question with its thread) is P1448 of
+[`threads.md`](threads.md).
+
+- **P168 (an index for each read of the runtime).** The reference fixed two
+  of the three full reads in v0.1.194 (`5ffaf742b3`; the release note:
+  "Servers with a long history of bot hand-offs start faster").
+  - The start reads only the ids of the ended rows that are not reported,
+    with one query (`server/runtime/runtime.ts:160`;
+    `server/runtime/store.ts:250-251`). The query uses the index on
+    `status` (`:134`), but it still reads the JSON of each ended row,
+    because `reportedAt` has no column.
+  - The rerun check is one query with `LIMIT 1` on the index
+    `(assignee_thread_id, created_at)` (`server/runtime/runtime.ts:403`;
+    `server/runtime/store.ts:138`, `:252-253`).
+  - The third read stays: `all({ openSince })` in `answeredElsewhere`,
+    which looks for the same request asked by another requester
+    (`server/runtime-coordinator.ts:760-765`).
+  - So P168 now follows the reference for two reads. For the first read it
+    adds a `reported_at` column with an index, and for the third read an
+    index.
+- **P1448 of [`threads.md`](threads.md) (the archive ends a parked
+  question).** In the reference the runtime learns of the archive only as
+  a cancel from the host (`server/runtime-coordinator.ts:449-452`,
+  `:830-832`). `activeDirect` can now leave out work that waits on the
+  person (`:558-561`). P1448 makes the archive a command of `bot-core`, so
+  the end of the question and its event are in the transaction of the
+  archive.
+- **The engines that can resume.** One row of the SDK coding engine
+  replaces two rows of ACP engines (`server/runtime/capabilities.ts:18-38`).
+  The restart rule does not change.
+- **Cites that moved.** `server/bot-link/link.ts` was split in v0.1.195
+  (`1c68b23155`). The ranges of section 2.5 of the research file are now
+  `link.ts:1-15`, `:204-220`, `:234-243`, `:260-274` and `:336-350`.
+  `server/runtime/runtime.ts:637-638` → `:635-636`;
+  `server/runtime-coordinator.ts:713-719` → `:718-724`, `:732` → `:737`.

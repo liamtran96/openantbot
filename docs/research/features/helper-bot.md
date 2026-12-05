@@ -7,8 +7,13 @@ bot whose own engine cannot write them. The record also has every other
 model call that runs outside a turn, and the "helper models" of the
 `decide` and `extract` tools.
 
-- Reference: three commits of the reference project. Each path below is
+- Reference: several commits of the reference project. Each path below is
   relative to its clone.
+  - `26a102f16` (2026-12-04): the changes of the section "Changes up to
+    `26a102f16` (v0.1.195)" and each statement marked "(changed in
+    v0.1.194)" or "(changed in v0.1.195)". Updated on 2026-12-05 to commit
+    `26a102f16`, the tag v0.1.195. That update covers only the range
+    `eb9059671..26a102f16`.
   - `54a74441f` (2026-12-01): the changes of the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that a change corrects.
     This commit is the tag v0.1.190, a tagged release. The section gives
@@ -604,6 +609,158 @@ The other commits of the range change no fact of this file.
 `server/replies.ts` and `shared/app-frame/helper.ts` (commit
 `fae1b3d895`) were checked: they change the excerpt of a reply and the
 selection in a room, and no statement of this file.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16`, backend only
+(`MEMORY.md`, 2026-12-02). Each line number in this section is at
+`26a102f16` (the tag v0.1.195, 2026-12-04). This file has no owned commit
+in the range. The reader read the range diff of `server/side-jobs.ts`,
+`server/warm-summary.ts`, `server/host/warm-summary-host.ts`,
+`server/agents-turn.ts` and `server/activity.ts`, and the change to the
+Claude one-shot call that this file cites. Items 1, 2 and 4 are first in
+the tag v0.1.194, and item 3 in v0.1.195. In item 5 the tool flags are in
+v0.1.194 and the activity labels in v0.1.195.
+
+1. **A new side job: "side-question"** (`88c94a39eb`, `5ad6223a86`). It is
+   the `/btw` question beside a chat. It runs on the chat's own engine and
+   is never added to the chat: the one-off text call, or, on an engine
+   with no such call (Codex, the ACP engines), the background call with no
+   MCP servers in an empty folder (`server/side-jobs.ts:43-46`). It never
+   waits in the queue of background calls, as compaction and titles
+   (`:119`). It does not go to the helper model. A side conversation can
+   become a fork ([`threads.md`](threads.md)).
+2. **A summary with nothing to do is "skipped", not "failed"**
+   (`8c372723c1`). The warm summary gets the outcome `nothingToDo` when the
+   conversation does not need a summary yet, and the log says "skipped"
+   (`server/warm-summary.ts:46`, `:155`;
+   `server/host/warm-summary-host.ts:208`).
+3. **The Claude one-shot call runs on the Claude Agent SDK**
+   (`963b643762`, v0.1.195; another group reads that commit). The call
+   `generateReview` is the `generateText` and the `reviewPermission` of a
+   Claude instance (`server/drivers/claude.ts:1644-1683`, `:1762-1763`).
+   - It no longer starts `claude -p` with flags. It calls `runClaudeOnce`
+     with SDK options (`server/drivers/claude.ts:1653-1658`). The options
+     come from `backgroundCallOptions`
+     (`server/drivers/claude-background.ts:13-28`): the model, the settings
+     `alwaysThinkingEnabled: false` and `disableAllHooks: true` (`:7`), the
+     preset system prompt, no tools, no saved session, and for an isolated
+     call `strictMcpConfig` and the setting source `project`. Each option
+     is set only where the installed CLI accepts its flag.
+   - The rule of isolation does not change: `backgroundIsolated` still
+     gives `!inheritsUserConfig || boxOn`
+     (`server/drivers/claude-background.ts:36-38`), and the caller still
+     passes `botBox.hardensServerReads()` (`server/drivers/claude.ts:1655`).
+   - The call still runs in an empty temporary folder that it removes at
+     the end (`server/drivers/claude.ts:1649-1650`, `:1680-1682`). The
+     limits stay 60 s and 1,000,000 bytes out
+     (`server/drivers/claude-background.ts:3`; `server/drivers/claude.ts:1656`).
+   - The model rule does not change: the named model, else a company
+     model, else an endpoint model, else `claude-haiku-5-5`
+     (`server/drivers/claude.ts:1647`). The output limit is still
+     `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (`:1648`).
+   - `spawnBackgroundCall` and `backgroundCallArgs` are gone.
+4. **The helper bot and the room "Everyone"** (`f14e7def1e`, Team Cloud).
+   "Everyone" now seats only bots whose audience is "everyone", and it
+   still leaves out the helper bot (`server/default-groups.ts:16-17`,
+   `:145-148`). Department coordination still never reaches a default bot
+   (`packages/phone-protocol/src/departments.ts:199`).
+5. **Smaller changes.** Two new tool flags of a turn: `OMB_SPEECH` and
+   `OMB_VIDEO_GENERATION` (`server/agents-turn.ts:53`, `:58`, commit
+   `a4f3367465`). The activity labels name `update_plan`,
+   `generate_video` and `generate_speech` (`server/activity.ts:44`,
+   `:105-106`, commit `6d3cc08439`).
+6. **Citations of the Claude one-shot call at `26a102f16`.** These
+   citations of this file moved:
+
+   | Cited in this file | At `26a102f16` | What |
+   |---|---|---|
+   | `server/drivers/claude.ts:1774` | `:1643` | the prompt on the input |
+   | `server/drivers/claude.ts:1782` | `:1647` | the model |
+   | `server/drivers/claude.ts:1783` | `:1648` | the output limit |
+   | `server/drivers/claude.ts:1784` | `:1655` | `hardensServerReads()` |
+   | `server/drivers/claude.ts:1811-1814` | `:1656` | the time limit and the output limit |
+   | `server/drivers/claude.ts:1939-1940` | `:1762-1763` | `generateText`, `reviewPermission` |
+   | `server/drivers/claude-background.ts:8` | `:3` | 60 s |
+   | `server/drivers/claude-background.ts:10-12` | `:5-7` | the thinking setting |
+   | `server/drivers/claude-background.ts:23-28`, `:24` | `:19-27`, `:24` | the options of an isolated call, no saved session |
+   | `server/drivers/claude-background.ts:32-40`, `:33-36` | `:30-38`, `:31-34` | `backgroundIsolated` and its comment |
+
+7. **Other lines that moved** (from `eb9059671`).
+   - `server/side-jobs.ts`: each line after line 42 is 2 lower.
+   - `server/department-access.ts:86-92` → `:94-100`, `:108-116` →
+     `:116-124`. `packages/phone-protocol/src/departments.ts:187` → `:199`.
+   - `server/host/personal-reach.ts:41-42` → `:46-47`, `:56` → `:66`,
+     `:65-74` → `:75-86`, `:73-83` → `:84-95`, `:97-100` → `:113-119`,
+     `:105-109` → `:124-128`. `server/team-mentions.ts:92` → `:97`.
+   - `server/section-context.ts:404-462` → `:411-471`, `:437` → `:445`,
+     `:451` → `:459`, `:454-457` → `:462-465`. `server/index.ts:8238` →
+     `:8231`.
+   - `server/memory-upkeep.ts:398-402` → `:401-405`, `:453` → `:456`,
+     `:454` → `:457`, `:469` → `:472`, `:227-249` → `:230-252`.
+   - `server/bot-box/box.ts:446` → `:448`. `shared/settings-places.ts:56`
+     → `:58`.
+   - Cites marked "at `eb9059671`" in other sections: `server/index.ts:1259`
+     → `:1260`, `:1262` → `:1263`, `:5068` → `:5064`;
+     `server/memory-upkeep.ts:221-243` → `:224-246`, `:446-464` →
+     `:449-467`.
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/records-block.ts` | `:86-87` | `:87-88` |
+| `server/drivers/agents-catalog.ts` | `:913` | `:920` |
+| `server/drivers/agents-catalog.ts` | `:880-887` | `:889-896` |
+| `server/decider/accounts.ts` | `:76-79` | `:77-80` |
+| `server/decider/accounts.ts` | `:21-25` | `:22-26` |
+| `server/drivers/claude.ts` | `:1782` | `:1647` |
+| `server/drivers/claude.ts` | `:1939` | `:1762` |
+| `server/drivers/claude.ts` | `:1939-1940` | `:1762-1763` |
+| `server/drivers/claude.ts` | `:1940` | `:1763` |
+| `server/drivers/claude.ts` | `:1776` | `:1645` |
+| `server/drivers/openai-chat.ts` | `:933-946` | `:969-982` |
+| `server/drivers/openai-chat.ts` | `:981-988` | `:1017-1024` |
+| `server/drivers/openai-chat.ts` | `:981` | `:1017` |
+| `server/drivers/openai-chat.ts` | `:984` | `:1020` |
+| `server/drivers/openai-chat.ts` | `:934` | `:970` |
+| `server/drivers/openai-chat.ts` | `:257-272` | `:262-277` |
+| `server/drivers/openai-chat.ts` | `:933` | `:969` |
+| `server/drivers/openai-chat.ts` | `:315-330` | `:320-335` |
+| `server/drivers/openai-chat.ts` | `:279-292` | `:284-297` |
+| `server/drivers/openai-chat.ts` | `:273` | `:278` |
+| `server/drivers/openai-chat.ts` | `:940` | `:976` |
+| `server/drivers/openai-chat.ts` | `:936` | `:972` |
+| `server/drivers/openai-chat.ts` | `:985` | `:1021` |
+| `server/section-context.ts` | `:404-462` | `:411-471` |
+| `server/drivers/claude-background.ts` | `:32-40` | `:30-38` |
+| `server/drivers/claude-background.ts` | `:8` | `:3` |
+| `server/drivers/claude-background.ts` | `:1826-1839` | `:1812-1825` |
+| `server/drivers/agents-catalog-profile.ts` | `:48-63` | `:52-68` |
+| `server/drivers/agents-catalog-profile.ts` | `:63` | `:68` |
+| `server/new-bot-defaults.ts` | `:56-57` | `:57-58` |
+| `server/new-bot-defaults.ts` | `:140-156` | `:141-157` |
+| `server/drivers/codex.ts` | `:1423-1424` | `:1420-1421` |
+| `server/drivers/codex.ts` | `:1484` | `:1481` |
+| `server/drivers/codex.ts` | `:314` | `:313` |
+| `server/drivers/codex.ts` | `:302-314` | `:301-313` |
+| `server/drivers/codex.ts` | `:1426-1442` | `:1423-1439` |
+| `server/drivers/codex.ts` | `:1422` | `:1419` |
+| `server/drivers/acp/core.ts` | `:1484` | `:1482` |
+| `server/drivers/acp/core.ts` | `:1432-1443` | `:1430-1441` |
+| `server/usage-ledger.ts` | `:309-334` | `:315-340` |
+| `server/usage-ledger.ts` | `:12-20` | `:14-22` |
+| `server/usage-ledger.ts` | `:101-103` | `:105-107` |
+| `server/usage-ledger.ts` | `:309-310` | `:315-316` |
+
+The text of these cited lines changed in this range. Nobody checked
+them again at `26a102f16` (see "Not verified"): `server/records-block.ts:47-48`, `server/drivers/claude.ts:1783`, `server/drivers/claude.ts:1784`, `server/drivers/claude.ts:1832-1839`, `server/drivers/claude.ts:1798-1806`, `server/drivers/claude.ts:1774`, `server/drivers/claude.ts:1811-1814`, `server/drivers/claude-background.ts:25-28`, `server/drivers/claude-background.ts:24`, `server/drivers/claude-background.ts:10-12`, `server/drivers/claude-background.ts:12`, `server/drivers/agents-tool-groups.ts:27-36`.
+
 
 ## 2. Files read completely
 
@@ -1588,7 +1745,11 @@ Isolation of the one-shot calls:
 2. Claude: the prompt on stdin, "approval summaries can hold secrets"
    (`server/drivers/claude.ts:1774`). On Claude CLI 2.1.303 only the
    setting `alwaysThinkingEnabled: false` stops Haiku from thinking
-   (`server/drivers/claude-background.ts:10-12`). At `eb9059671`
+   (`server/drivers/claude-background.ts:10-12`). (Changed in v0.1.195: the
+   call runs through the Claude Agent SDK with the same settings and
+   isolation, `server/drivers/claude-background.ts:5-38` and
+   `server/drivers/claude.ts:1643-1683` at `26a102f16`; see the section
+   "Changes up to `26a102f16`", item 3.) At `eb9059671`
    (v0.1.193): no built-in tools, and no saved session. An isolated call
    also adds `--strict-mcp-config` and `--setting-sources project`
    (`:23-28`). The call is isolated unless `OMB_CLAUDE_INHERIT_USER_CONFIG`
@@ -2177,6 +2338,16 @@ The proposals are in order of importance.
 | The same work done or delivered two times, or lost | Create, mark and ledger in three writes. Two skill-burger calls for each request with no dedupe (`server/skill-burger/routes.ts:160-163`). One failed email fails the whole triage batch, which runs again (`server/host/inbox-triage.ts:6-7`) | T3 |
 
 ## 9. Not verified
+
+Not verified in the update to `26a102f16` (v0.1.195):
+
+- How `runClaudeOnce` starts the Claude Code process, and how the abort
+  stops it. That code is in `server/drivers/claude-sdk.ts`, which another
+  group reads (commit `963b643762`).
+- Which callers start the side job "side-question". Only its type and its
+  queue rule were read (`server/side-jobs.ts:43-46`, `:119`).
+
+Not verified before:
 
 - No test shows the stop between the two saves of `createDefaultBot`
   (T3). The two synchronous writes were read

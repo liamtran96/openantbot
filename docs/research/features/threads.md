@@ -41,6 +41,11 @@ section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
 place at `b73c43d5e` of each line of `server/index.ts` that the section
 "Changes up to `54a74441f`" cites.
 
+**Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The
+update covers only the range `eb9059671..26a102f16`. The section "Changes
+up to `26a102f16` (v0.1.195)" and each statement marked "(changed in
+v0.1.194)" or "(changed in v0.1.195)" are at that commit.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md`, `docs/comparison.md` or `docs/desktop-window.md` is
 ours, and so is `AGENTS.md`. Every other path is in the reference project,
@@ -183,7 +188,7 @@ tag `70eb44c1a`, in no release yet.
 | A switch to a thread that the server no longer has (404) shows "That thread is no longer available", not the raw error | `186505629` | v0.1.182 | `src/state/store.tsx:2742`, `:2774` | 3.3 |
 | `list_threads` reads the hand-off state only for the threads of the page, in one pass. The states and their order do not change | `3f6b5a681` | v0.1.185 | `server/routes/internal-threads.ts:77-80`; `server/runtime-coordinator.ts:267-287` | 3.19 |
 | An Inbox row finds the newest message of its conversation without a load of the thread. The person sees no change | `07490c70c`, `ac54faf2d` | v0.1.185 | `server/thread-history.ts:37-39`; `server/host/place-inbox.ts:198` | none |
-| A direct hand-off to a bot in another thread leaves one quiet line "{bot} asked me: {title}" in the bot's main thread. The line opens the hand-off thread. New hand-offs from the same bot, with no line from the person between them, fold into it with a count. It marks nothing unread, sends no notification and is not model context. There is no line on a Team Cloud, or when the main thread that the person chose is archived | `f14966e7f`, `ec2f6b117`, `9894cccea` | v0.1.182 | `server/host/handed-line.ts:1-13`, `:52-83`; `server/index.ts:3860`, `:13590`; `server/bot-link/link.ts:523-528`; `packages/phone-protocol/src/wire.ts:588` | 3.7, 4.1 |
+| A direct hand-off to a bot in another thread leaves one quiet line "{bot} asked me: {title}" in the bot's main thread. The line opens the hand-off thread. New hand-offs from the same bot, with no line from the person between them, fold into it with a count. It marks nothing unread, sends no notification and is not model context. There is no line on a Team Cloud, or when the main thread that the person chose is archived | `f14966e7f`, `ec2f6b117`, `9894cccea` | v0.1.182 | `server/host/handed-line.ts:1-13`, `:52-83`; `server/index.ts:3860`, `:13590`; `server/bot-link/link.ts:523-528` (at `26a102f16`: `server/bot-link/link.ts:345-350`, after the split of `1c68b23155`); `packages/phone-protocol/src/wire.ts:588` | 3.7, 4.1 |
 | With Thread tabs on, the strip shows for every bot, also for a bot with one thread or none, so "+" is always there. An open thread with no row yet gets a "New thread" tab | `bedefaed4` | v0.1.182 | `src/components/HeaderThreadTabs.tsx:22-26`; `src/components/thread-tabs.ts:70-80` | 5.4 |
 | A tab is each thread that is still open, whoever opened it: not a routine run, not a burst thread, not archived, snoozed or closed. The main thread, the pinned threads and the open thread are tabs too. The Simple pill and Ctrl+Tab use the same set | `ec270fc6b` | v0.1.182 | `src/components/thread-tabs.ts:25-29` | 5.4 |
 | The tab labels change at once with the language | `f6be3c93d` | v0.1.182 | `src/components/HeaderThreadTabs.tsx:58` | none |
@@ -714,6 +719,150 @@ v0.1.193)" in its section.
    | `server/routes/tasks.ts:221-222`, `:234`, `:270` | `:229-230`, `:242`, `:278` | the model of a new thread, the bulk delete, the select answer |
    | `server/routes/tasks.ts:440-442`, `:447`, `:454` | `:448-450`, `:455`, `:462` | the Regenerate of a title. The lines after the create handler are 8 lower |
    | `server/task-record.ts:39-57`, `:51` | `:45-58`, `:53` | `buildTask`, the model of a new thread |
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16`, backend only
+(`MEMORY.md`, 2026-12-02). All line numbers in this section are at
+`26a102f16` (the tag v0.1.195, 2026-12-04). One reader read the owned
+commits `6315200f50`, `9991432796` and `f14e7def1e` in full, and the
+range diff of the other cited files. Each change below is first in the tag
+v0.1.194, except item 7 and the label of `update_plan` in item 6, which
+are in v0.1.195. A statement that this range
+changes has the mark "(changed in v0.1.194)" in its section.
+
+1. **Archive or close ends a question parked in the thread**
+   (`6315200f50`). The release note of v0.1.194 says: "Archiving or
+   closing a thread ends a teammate's question still waiting in it, so the
+   work that asked stops waiting on you."
+   1. The problem it fixes, from the commit message: a teammate's question
+      parked in a hand-off thread kept that thread waiting on the person
+      for up to 72 hours, also after the thread was archived. And
+      `close_thread` refused to close it.
+   2. A new helper reads whether a thread is archived: a bot's thread, or
+      a room's thread (`server/host/archived-waits.ts:15-20`). For each
+      archived thread it calls `releaseParkedIn` with the constant reason
+      "The thread it waited in was archived or closed" (`:5`, `:23-26`).
+   3. `releaseParkedIn` ends each open assignment in the thread that waits
+      on a question or a card for the person (`server/runtime-coordinator.ts:449-452`,
+      `:830-832`). It uses `releaseParked`, so the work ends as `stopped`
+      and its requester hears the reason (`:444-447`). A turn that waits
+      only on teammates keeps its thread open.
+   4. The trigger is a store listener (`server/host/archived-waits.ts:29-34`).
+      A change of a bot's thread checks that thread. A change of any room
+      sweeps every waiting assignment. The store sends a room change from
+      17 places, also for the read state of a thread and for a new thread (`server/store.ts:942`, `:954`).
+   5. At boot, the first tick of the hand-off loop sweeps the archived
+      threads once, and then starts the listener
+      (`server/host/archived-waits.ts:38-41`; `server/index.ts:9356-9375`).
+      The commit message gives the reason for the late start: a store
+      change at start opened the coordinator before its restart reconcile.
+   6. `close_thread` now first checks for other work: a busy thread, a
+      queued send, or a direct hand-off that does not wait on a question
+      (`server/routes/internal-threads.ts:200`;
+      `server/runtime-coordinator.ts:558-561`). With no other work it ends
+      the parked question (`internal-threads.ts:201`). Then the 409 "is
+      waiting on the person's answer" comes only if a wait is still there
+      (`:202-204`). With other work the question stays, and the close gives
+      409.
+   7. So a bot can now end a question that the person did not answer, with
+      `close_thread`. Before, the close gave 409 and the question stayed.
+
+2. **A room thread can be renamed while a bot works in it**
+   (`9991432796`). The route no longer gives 409 "this task is running —
+   stop it first" for a rename (`server/routes/channels.ts:331`). The
+   automatic titles of a turn skip a title that a person chose. The test
+   expects 200 and `titleMode: "manual"` (`server/index.test.ts:7710-7713`).
+   The release note of v0.1.194 says: "a room thread you rename keeps its
+   name on its feed card, even while a bot answers there". The feed card is
+   UI and is not read.
+
+3. **The owner of a room thread, and the close** (`f14e7def1e`, Team Cloud
+   only).
+   1. Only a person who can see a room thread may own it. A new route
+      lists those people: `GET /api/groups/:id/tasks/:thread/owners`, with
+      names and addresses only (`server/routes/channels.ts:249-254`;
+      `server/host/team-messages.ts:330-333`). The client list allows it
+      (`server/request-auth.ts:464`). The owner change refuses a person who
+      cannot see the thread with 400 (`server/routes/channels.ts:318-319`).
+   2. After a change of the owner or of the closed state, the route calls
+      `threadChanged` (`server/routes/channels.ts:341-344`). It sends one
+      inbox line to the new owner, one to the old owner, and on a close one
+      to the starter and one to the owner. It never sends a line to the
+      person who made the change (`server/host/team-messages.ts:335-364`).
+   3. A bot's close of a room thread takes effect at the end of its turn.
+      Then a listener sends the same lines (`server/room-thread-close.ts:16-20`,
+      `:28-35`; `server/index.ts:2765`). The listener is one function in
+      a module variable.
+   4. A close by a person also settles a board piece for that person
+      (`server/index.ts:12041`; [`team-board.md`](team-board.md)).
+
+4. **The main thread is "Main" until a person names it** (`758a9e8988`).
+   The wire gives the main thread the title `MAIN_THREAD_TITLE` when its
+   title is automatic, also an old title from the first message
+   (`server/main-thread.ts:76-79`; `server/index.ts:2866`, `:2880`,
+   `:3453`). The stored title does not change.
+
+5. **A fork can take a side conversation** (`88c94a39eb`). The fork route
+   takes an optional side id. The side turns become the newest messages of
+   the fork. If a write fails, the route deletes the fork, so a retry
+   starts clean (`server/routes/tasks.ts:185-199`). The side question is
+   the `/btw` feature, and its call is the side job "side-question"
+   ([`helper-bot.md`](helper-bot.md)).
+
+6. **Smaller changes.**
+   - The latest bot line of each thread breaks a tie of time by row id
+     (`server/message-db.ts:907`, `:910`, commit `c2145a5773`).
+   - A queued send answers with its queue time `at`
+     (`server/steer-queue.ts:165`, `:292`; `server/direct-send.ts:31`;
+     `server/routes/channels.ts:524`, `:566`; commit `8c372723c1`).
+   - The activity label "Updated its task list" also names the tool
+     `update_plan` (`server/activity.ts:44`, commit `6d3cc08439`,
+     v0.1.195).
+   - A thread that goes back onto its bot's model takes the bot's own
+     level on that engine (`botLevelOnItsEngine`). Before, it took Ask.
+     Ask stays only when the bot has no level for that engine
+     (`server/store.ts:2069`, commit `36b4e3337b`, v0.1.194). The reader
+     of the engine files found this fact. The lead checked it.
+
+7. **The link file is split** (`1c68b23155`, v0.1.195). The peers and the
+   files of `server/bot-link/link.ts` moved to `link-peers.ts` and
+   `link-files.ts`. The hand-off line call that the table of section
+   "Changes up to `238f2c67e`" cites is now at
+   `server/bot-link/link.ts:345-350`.
+
+8. **The text of a delegated turn.** No change here builds the text of a
+   turn for another bot. The reason of a released question is a constant
+   (`server/host/archived-waits.ts:5`).
+
+9. **Lines that moved** (from `eb9059671`).
+
+   | Cite at `eb9059671` | Line at `26a102f16` | What |
+   |---|---|---|
+   | `server/routes/tasks.ts:212-213`, `:214-218`, `:232-236` | `:227-228`, `:229-233`, `:247-251` | the create with a send id |
+   | `server/routes/tasks.ts:95-106`, `:229-230`, `:242`, `:278` | `:97-108`, `:244-245`, `:257`, `:293` | the delete refusal, the model of a new thread, the bulk delete, the select answer |
+   | `server/routes/tasks.ts:448-450`, `:455`, `:462` | `:463-465`, `:470`, `:477` | the Regenerate of a title |
+   | `server/routes/channels.ts:200-211` | `:204-215` | the room create with a send id |
+   | `server/index.ts:3935`, `:4105`, `:4147-4150`, `:4467` | `:3933`, `:4103`, `:4145-4148`, `:4465` | the close of a hand-off, the end of a room operation, `roomTurnBlocked`, a delete |
+   | `server/index.ts:6334`, `:6355`, `:6633` | `:6332`, `:6353`, `:6626` | the title attempt |
+   | `server/index.ts:7379-7390`, `:7481-7482`, `:7519-7529`, `:8388`, `:8461`, `:8678` | `:7372-7383`, `:7474-7475`, `:7512-7522`, `:8381`, `:8454`, `:8671` | |
+   | `server/index.ts:10695-10702`, `:11348` | `:10688-10695`, `:11343` | the title of a room thread, the team board |
+   | `server/routines.ts:555-556` | `:554-555` | |
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/drivers/agents-catalog.ts` | `:846` | `:855` |
+| `server/drivers/agents-catalog.ts` | `:251-258` | `:254-261` |
+| `server/drivers/agents-call.ts` | `:436` | `:401` |
+| `server/routines.ts` | `:555-556` | `:554-555` |
+
 
 ## 2. Files read completely
 
@@ -1617,7 +1766,11 @@ Edge cases:
    - not the owner, not the opener, and not a Chief that may tidy: 403.
    - the caller's own thread: 400 "you cannot close the thread you are
      speaking in — finish your turn instead".
-   - the thread waits on the person's answer: 409.
+   - the thread waits on the person's answer: 409. (Changed in v0.1.194:
+     with no other work in the thread, the close first ends a question or
+     a card that waits there, so this 409 comes only for a wait that is
+     still there, `server/routes/internal-threads.ts:200-204` at
+     `26a102f16`.)
    - the thread is busy, queued or handed off: 409 "#T is still running —
      wait for it to finish (list_threads), or the person can stop it from the
      app".
@@ -1796,6 +1949,7 @@ behind marker files (`store-and-data-format.md` section 3.6).
 | GET, POST | `/api/internal/folders`, `/api/internal/folders/move` | `chat_folders` (changed in v0.1.187) |
 | GET | `/api/groups/:id/threads/summary` | the room feed: the first line, the count of replies, the time of the last reply and the last 5 speakers of each room thread. A DM gives 404 (changed in v0.1.181; `server/routes/channels.ts:205` at `238f2c67e`) |
 | POST | `/api/groups/:id/read`, with `threadIds` | marks up to 500 room threads read in one request (changed in v0.1.182, `a84b7aaac`; `server/routes/channels.ts:124`, `:343-346` at `238f2c67e`) |
+| GET | `/api/groups/:id/tasks/:tid/owners` | the people who can see a room thread, the only ones who may own it, with names and addresses only (changed in v0.1.194, Team Cloud; `server/routes/channels.ts:249-254` at `26a102f16`) |
 
 The thread list has no server paging. Every write answers with the whole bot,
 all its thread records and 50 messages (`server/index.ts:3450-3453`).
@@ -2154,6 +2308,23 @@ Where the documents of the reference disagree with its code:
     (`src/components/SidebarThreadRow.tsx:165`), and Simple mode has other
     numbers. Reason: less code to keep in step.
 
+**The update to `26a102f16` (v0.1.195)**
+
+21. **The archive of a thread ends its parked questions in the same
+    transaction.** The reference ends them from a store listener that
+    sweeps every waiting assignment on each room change, and from a sweep
+    at boot for the threads archived before v0.1.194
+    (`server/host/archived-waits.ts:29-41`; `server/index.ts:9374`). Before
+    v0.1.194 an archived thread kept its question for up to 72 hours. We
+    can write the archive, the end of each parked question and their events
+    in one transaction of the store. Then no sweep is necessary. This is
+    P1448 of [`../../plan/threads.md`](../../plan/threads.md).
+22. **A bot's `close_thread` does not end a question of the person.** Since
+    v0.1.194 the close ends a question that the person did not answer
+    (`server/routes/internal-threads.ts:200-201`). We can keep the 409 for a
+    bot, and let only the person, the archive or the limit of the wait end
+    the question. This is P1449, a judgment call.
+
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
 | Problem | What the reference does here | Our answer |
@@ -2165,10 +2336,23 @@ Where the documents of the reference disagree with its code:
 | State lost at a restart | busy loads idle, the queue survives, a running direct turn is dropped with no notice, `requestPending` is never read at start. In v0.1.190 a pending automatic title is only in memory (`server/host/thread-titles.ts:17-23` at `54a74441f`). The due close of a hand-off thread is saved on the thread (`packages/phone-protocol/src/task-provenance.ts:13-15`) (changed in v0.1.190) | point 3, and a restart rule for chat threads in step 8 |
 | A turn or a wait that does not end | the v0.1.151 fix frees a thread that nothing holds. A turn parked on a person and the memory gate have no deadline. After v0.1.187 a sweep frees a room thread that a gone turn held (`server/host/room-speaker.ts:27-38` at `fa1a92378`) (changed after v0.1.187). In v0.1.190 a one-shot hand-off thread of failed or stopped work closes (`server/host/finished-work.ts:233-247`). A follow-up title attempt has no time limit, and while it is pending no other title starts (`server/host/thread-titles.ts:63-64` at `54a74441f`) (changed in v0.1.190) | the slot is freed by the same step that writes the turn end (P27, P37) |
 | The same work done or delivered two times, or lost | a dispatching queue row never runs again. A queued message whose start throws is dropped | point 8 |
+| A turn or a wait that does not end (v0.1.194) | a question parked in an archived hand-off thread kept the thread waiting for up to 72 hours. Since v0.1.194 an archive or a `close_thread` ends it, through a store listener and a boot sweep (`server/host/archived-waits.ts:23-41` at `26a102f16`) | points 21 and 22 |
 
 ## 9. Not verified
 
 Checked by the lead against the code: the claims of section 2.3.
+
+Not verified in the update to `26a102f16` (v0.1.195):
+
+- What happens to the question card and to the inbox line of the person
+  when an archive ends the question. `releaseParked` cancels the
+  assignment (`server/runtime-coordinator.ts:444-447`). No code that
+  closes the card was traced.
+- That the inbox answer that posts in a room thread starts no bot turn.
+  The code calls only `store.appendMessage` (`server/host/person-inbox.ts:396`).
+  No listener that starts a turn was found, but not all were read.
+- The cost of the sweep of each room change with many waiting
+  assignments. No test measures it.
 
 Not verified:
 

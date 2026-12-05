@@ -1,5 +1,9 @@
 # Plan: Bot contact cards
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+covers only the range `eb9059671..26a102f16`. The file was last updated at
+`54a74441f`, and the commits from `54a74441f` to `eb9059671` are not read.
+
 The proposals from the research file
 [`../research/features/bot-contact-cards.md`](../research/features/bot-contact-cards.md)
 (batch 7, reference commit `96ff84455`). The steps, the pull requests and the
@@ -168,3 +172,65 @@ session gives the P-numbers.
   `:129-140`. The proposal does not change.
 - **P244 (OAuth).** The client ID is now optional in the reference. See
   P1167.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+From the section "Changes up to `26a102f16` (v0.1.195)" of the research
+file. Each line of the reference here is at `26a102f16`.
+
+- **P1454 (plan, step 10 and step 16, better than the reference, extends
+  P341). An engine that sends no approval request gets no person's MCP
+  server below Full access.**
+  - Problem in the reference: the SDK coding engine (v0.1.194) is built on
+    the ACP driver, so it mounts the person's own MCP servers, the contact
+    cards with them (`server/drivers/grok-build/driver.ts:195-196`,
+    `server/drivers/acp/capabilities.ts:8`,
+    `server/drivers/turn-mcp.ts:43-55`). But "the SDK raises no approval
+    requests" (`server/drivers/grok-build/driver.ts:62-63`, `:203`). The
+    reference turns off only the control of the local computer for this
+    reason (`:204`). So at Ask a Vapi call, a Telnyx text or a number
+    purchase goes out with no "Approval needed" card, and it never reaches
+    `autoVerdict` or the outbound guard (`server/auto-approve.ts:119`). The
+    server mounts the person's servers for each engine with the capability
+    `customMcp`, with no condition on the level (`server/index.ts:7766-7768`). The
+    release problem: "The approval model changed" (section 6 of
+    `changelog.md`). The release v0.1.194 says that this engine has no
+    approval cards. The rule of v0.1.176, a saved approval is "never
+    remembered for anything that sends, posts or moves money", does not
+    help when no request is made.
+  - Ours: a driver capability says if the engine sends approval requests
+    (`AGENTS.md`: engine behaviour is gated by capability flags). Below Full
+    access, a turn on an engine without it does not mount the person's MCP
+    servers, and the bot is told why. P341 then has one send rule for each
+    engine that can ask.
+  - Options: (a) no person's MCP server below Full access on such an
+    engine (this proposal); (b) mount only the tools that the outbound rule
+    does not flag; (c) follow the reference and trust the reviewer of the
+    engine.
+  - Source: `server/drivers/grok-build/driver.ts:62-66`, `:195-196`,
+    `:203-204`; `server/drivers/acp/capabilities.ts:8`;
+    `server/drivers/turn-mcp.ts:43-55`; commits `b9f47c2692`, `08555d2757`.
+
+## New facts from v0.1.195 for proposals that exist
+
+- **P341 (one send rule on every path).** Not overtaken. The Claude engine
+  now runs on the Agent SDK (`963b643762`). At Full access it still runs in
+  `bypassPermissions` (`server/drivers/claude.ts:676-680`, `:858-859`),
+  so no request is made. Below Full access the request comes from the SDK
+  callback `canUseTool` (`:1014`, `server/drivers/claude-asks.ts:117`), not
+  from `--permission-prompt-tool`. The citations `claude.ts:953-957` and
+  `:1094` are at `96ff84455`. P1454 adds the SDK coding engine.
+- **P344 (a new hosted card reaches no bot).** Not overtaken, and wider. A
+  bot can now use every server of the install, up to 100, not 20
+  (`server/mcp-registry.ts:117`, `:120-122`; `server/routes/bot-patch.ts:400-402`).
+  On a Team Cloud, a new sign-in card becomes the person's own at its first
+  sign-in, but a key card stays the team's, because its key is a header
+  value (`server/host/team-connections-host.ts:109-112`, `:516-519`). So a
+  Vapi or Telnyx key still reaches each bot of the team with no list.
+- **P1167 (the OAuth block).** No change of behaviour. The lines moved at
+  `26a102f16`: the OAuth block with only scopes is at
+  `server/mcp-registry.ts:273-278` (20 lines up, after the limit of 20 for
+  each bot was removed), and the metadata fields `client_id` and
+  `token_endpoint_auth_method` are at `server/mcp-oauth.ts:589`, `:591`.
+- **P343 (test a key before the save).** No change. The probe now removes
+  each provider key in all letter cases (`server/mcp-probe.ts:65`).
