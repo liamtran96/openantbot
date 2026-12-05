@@ -2,7 +2,10 @@
 
 The proposals from the research file
 [`../research/features/tool-selection.md`](../research/features/tool-selection.md)
-(batch 8, reference commit `83d18e3af`). The steps, the pull requests and the
+(batch 8, reference commit `83d18e3af`). Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195. Only what the range `eb9059671..26a102f16`
+changes was updated, with the new proposal P1491 and new facts at the end.
+The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -266,3 +269,55 @@ Each line number below is at `eb9059671`.
   fact, not a scope fact. The plan of
   [`custom-mcp-servers.md`](custom-mcp-servers.md) owns the keys. No
   proposal here changes.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the section "Changes up to `26a102f16` (v0.1.195)".
+Each line of the reference here is at `26a102f16`. The P-numbers are one
+sequence with [`custom-mcp-servers.md`](custom-mcp-servers.md) and
+[`agent-tools.md`](agent-tools.md). The main session gives the P-numbers.
+
+- **P1491 (plan, step 12 and the new step after 16, `bot-engine`, with
+  P448). The tool search keeps the scope, as in the reference.** When a
+  turn reaches tools through a search, the runtime judges the scope in this
+  order:
+  1. A call to the search tools is judged by the tool that it names, with
+     its own arguments, before the search answers.
+  2. The search catalog holds only the tools that the scope allows.
+  3. A tool found by the search runs through the same call path as a
+     listed tool, with its approval card.
+  - Why: follows the reference. The gate checks the scope first
+    (`server/mcp-gate.ts:347-361`), then answers its own search
+    (`:369-379`), and builds the catalog after the scope filter
+    (`:454-462`, `:463-468`). Pi filters each server's tools by the scope
+    before the menu (`server/drivers/pi-mcp-extension.ts:768`), and a
+    searched call runs the same `run` step with the scope check and the
+    card (`:728-731`).
+  - Source: the section "Changes up to `26a102f16`", change 4.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+Each line number below is at `26a102f16`. No proposal of this file is now
+wrong or not needed.
+
+- **P237 (in [`custom-mcp-servers.md`](custom-mcp-servers.md)).** The
+  support table drops `grokAgent` and `cursorAgent` and adds the SDK
+  coding engine as `grokBuild: "mcp"` (`shared/tool-scope-support.ts:5`).
+  It has 30 entries now, and it is still keyed by driver kind. The new
+  engine came with an edit of this table, the same pattern that P237
+  avoids.
+- **P451.** The third example of P451 is gone: the engine of
+  `server/drivers/acp/grok.ts` is deleted (`08555d2757`). P451 still holds
+  for Claude Code and Codex. The SDK coding engine loads none of the
+  person's or the project's settings under a scope, "so only the selected
+  servers are there" (`server/drivers/grok-build/driver.ts:68-74`). That
+  is a fourth case of the same rule.
+- **P449.** No change. A scope still turns the bridge off. The tool search
+  of the chat driver, Pi and Codex covers MCP servers, not the agents
+  bridge.
+- **P1177.** The lines move: the app-only filter of the gate is
+  `server/mcp-gate.ts:444-453`, its scope filter `:454-462`, and
+  `server/drivers/chat-mcp-tools.ts:356` is `:368`.
+- **The native narrowing on ACP.** No ACP engine implements
+  `toolScopeSessionParams` now (`server/drivers/acp/core.ts:100`,
+  `:852-854`). A native scope on an ACP engine is always refused.

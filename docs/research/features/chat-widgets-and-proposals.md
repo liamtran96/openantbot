@@ -27,6 +27,10 @@ step 10. The widget tool and its card fit a new step after step 12.
   (`eb9059671` is the tag of v0.1.193). Only the section "Changes up to
   `eb9059671` (v0.1.193)" is at that commit: the draft block. The ranges
   `96ff84455..fa1a92378` and `54a74441f..b73c43d5e` are still not read.
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** Only
+  the section "Changes up to `26a102f16` (v0.1.195)" is at that commit:
+  Send on the Gmail draft card. Only what the range `eb9059671..26a102f16`
+  changes was updated.
 - **Method:** five subagents read five groups of files. The groups are the
   widget spec and server path, the widget tests and documents, the widget
   UI, the widget UI tests, and the proposals and answerers. Each subagent read its files
@@ -270,6 +274,95 @@ this section. Each citation outside this section stays at its own commit.
      has its own answer rule, one more place outside one shared rule
      (repeats; see P395). The redaction of both the bot's text and the
      person's text is a good part.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers only the commits of the range `eb9059671..26a102f16`
+that change this feature. `eb9059671` is the tag v0.1.193, and `26a102f16`
+is the tag v0.1.195. Each line number in this section is at `26a102f16`.
+One reader read the backend part of the owned commit `350dddf58d`
+completely: `server/email-draft-card.ts`, `server/host/email-draft-host.ts`,
+`server/connected-reads.ts`, `server/user-errors.ts` and
+`packages/phone-protocol/src/email-draft.ts`. Its UI part (starred models
+first, the Send button) was not read.
+
+Only what this range changes was updated. The ranges `96ff84455..fa1a92378`
+and `54a74441f..b73c43d5e` are still not read for this file.
+
+The release note of v0.1.194 says: "Send a Gmail draft from its card.
+Before sending, it checks that Gmail still holds what the card shows."
+
+1. **The Gmail draft card has Send** (`350dddf58d`, v0.1.194).
+   1. The card data now says that the person can press Send
+      (`packages/phone-protocol/src/email-draft.ts:1-2`). A card with an
+      HTML body offers no Send (`:13-15`). `sentAt` is set when the Send of
+      the card or the bot's own send succeeds (`:22-23`).
+   2. The route `POST /api/email-draft` takes a second action. The strict
+      body is `{ threadId, messageId, action: "send", draftId, base }`
+      (`server/email-draft-card.ts:259-260`). `base` is the draft as the
+      card showed it. The header comment names the body without `draftId`
+      and `base` (`:4-5`), so the comment and the schema disagree.
+   3. Who may press: the same three checks as Save. The caller sees the
+      conversation, the conversation is not a room, and the caller has the
+      level `chat` or `edit` on the bot (`:326-327`; `server/index.ts:11886`).
+      Else 404.
+   4. One press for each card at a time. The guard is a `Map` in memory
+      (`:312`). A second press during a Send gets 409 "This draft is being
+      sent or saved right now." (`:332`; `server/user-errors.ts:53`).
+   5. The check before the send. It runs under the draft guard, so no call
+      of the bot changes the draft at the same time (`:336`):
+      1. The card is read again. A card that is gone gives 404 (`:337-338`).
+      2. A card that has `sentAt`, as the person saw it or now, gives 409
+         "already sent" (`:339`).
+      3. An HTML body gives 409 "htmlUnsendable": the card cannot compare
+         it with the copy of Gmail (`:342`; `user-errors.ts:67`).
+      4. A `draftId` that is not the id of the card now gives 409
+         "sendChanged" (`:343`).
+      5. The connection check runs with the read and the send. It checks
+         the Rules and the app permissions of the bot. A refusal gives 403
+         with its own text for a send: "Connect your own Gmail in Apps to
+         send this draft." or "<name> may not send Gmail drafts."
+         (`:347-348`; `server/host/email-draft-host.ts:30`, `:34`, `:47`;
+         `user-errors.ts:56`, `:59`).
+      6. The server reads the draft from Gmail (`GMAIL_GET_DRAFT`). No body
+         gives 502 "sendUnreadable" (`:362-363`).
+      7. `draftUnchanged` compares `to`, `cc`, `bcc`, the subject and the
+         plain body line by line with `base` (`:251-254`). A difference
+         shows the version of Gmail on the card and gives 409 "This draft
+         changed in Gmail since the card showed it, so nothing was sent."
+         (`:364-368`; `user-errors.ts:63`).
+   6. The send: `GMAIL_SEND_DRAFT` with only `user_id`, `draft_id` and the
+      account (`sendCall`, `:263-267`; `:369`). So Gmail sends the draft
+      that it holds, which the check just compared. Before each call,
+      `stillHere` checks the three rules of item 3 again (`:350-354`).
+   7. What fails:
+      - Gmail refuses (the answer has `successful: false`):
+        `toolData` now throws `ToolAnswerError`
+        (`server/connected-reads.ts:104`, `:145`, `:150`). The route gives
+        502 "Gmail refused: <detail>" (`:374-376`).
+      - Any other error after the send went out gives 502 "Gmail did not
+        answer the send, so it may have gone out. Check Gmail before trying
+        again." (`:373`; `user-errors.ts:66`). The card keeps no mark of
+        this. The press guard ends with the request (`:384-386`).
+   8. On success the card gets `sentAt` and shows what was sent (`:380`).
+      The bot's own send does the same (`:171`).
+   9. The Send writes no decision row and no record of who pressed it. The
+      card has only `sentAt` (`:380`).
+   10. Problems of `changelog.md` section 5:
+       - "The same work done or delivered two times, or lost": handled in
+         part. The route compares what the person saw, not a newer draft
+         (`:328-329`), and it says when a send may have gone out. But the
+         state "may have gone out" is not stored, and the guard is in memory
+         (`:312`). A second press after a "sendUnknown" runs the whole check
+         again. Whether Gmail then refuses (a sent draft is gone) was not
+         verified.
+       - "A secret or an access right in the wrong place": one more route
+         with its own copy of the answer rule (see P395).
+
+**Line moves.** The citations of the section "Changes up to `54a74441f`"
+for the route are now: `server/email-draft-card.ts:311-312` is `:326-327`,
+and `:328-329` is `:351-352`. `server/request-auth.ts` changes in the range.
+Its line `:380-381` was not checked again.
 
 ## 2. Files read completely
 
@@ -1220,6 +1313,14 @@ Where the reference breaks our rules in `AGENTS.md`:
      `docs/verification/proposal-cards.md:9-13`,
      `docs/superpowers/specs/2026-10-13-chat-widgets-design.md:30`).
 
+From the update to `26a102f16` (v0.1.195):
+
+- **A send whose result is unknown is a stored state.** The Send of the
+  Gmail draft card says "it may have gone out", but it stores nothing, and
+  its press guard is a map in memory (`server/email-draft-card.ts:312`,
+  `:373`, `:384-386`). The card then offers Send again. Our card stores
+  "may have gone out" and who pressed Send. See P1506 of the plan.
+
 ### The problems of `changelog.md` section 5 that the reference has here
 
 | Problem | Here | Source |
@@ -1263,3 +1364,12 @@ card supersedes an older one (section 3.8).
   person's saved version of a draft block. The reference says that "the
   bot's next turn" reads it (`server/draft-block.ts:1-2`). The context
   builders were not read for this.
+
+From the update to `26a102f16` (v0.1.195):
+
+- Whether Gmail refuses a second `GMAIL_SEND_DRAFT` for a draft that it
+  already sent, and whether `GMAIL_GET_DRAFT` fails for it.
+- The UI of Send (`src/`) was not read: whether the window disables Send
+  after a "sendUnknown" answer.
+- `server/request-auth.ts` changes in the range. Its allow line for
+  `POST /api/email-draft` was not checked again.

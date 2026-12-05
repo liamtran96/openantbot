@@ -16,7 +16,7 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** six commits.
+- **Reference commit:** seven commits.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187, and the tag of
     the release v0.1.187 (changed after v0.1.187)): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
@@ -40,6 +40,12 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
     release v0.1.193): the section "Changes up to `eb9059671` (v0.1.193)"
     and each statement marked "(changed in v0.1.193)". The section also
     gives the lines that moved in this range.
+  - `26a102f16` (2026-12-05, the tag of the release v0.1.195): the section
+    "Changes up to `26a102f16` (v0.1.195)" and each statement marked
+    "(changed in v0.1.195)", "(changed in v0.1.194)" or "(new in
+    v0.1.194)". The section covers v0.1.194 and v0.1.195. Updated on 2026-12-05 to commit `26a102f16`,
+    the tag v0.1.195. The section also gives the lines that moved in this
+    range.
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. Nine subagents read nine groups of
@@ -816,6 +822,288 @@ lines), the reader read only the test names.
    column "Old" here. `server/index.ts:7769-7771` and `:8229`, and
    `server/config.ts` at `b73c43d5e`, do not move.
 
+## Changes up to `26a102f16` (v0.1.195)
+
+From `eb9059671` (the tag v0.1.193) to `26a102f16` (2026-12-05, the tag
+v0.1.195), four commits change this feature. Each line number in this
+section is at `26a102f16`, unless it has another commit as a prefix.
+`git tag --contains` gives v0.1.194 for `cb9919184` and v0.1.195 for the
+other three. The reader read the whole backend diff of each commit. Of the
+tests, the reader read only the names. The tests were not run.
+`server/composio.ts`, `server/composio-session.ts`,
+`server/composio-project.ts`, `server/composio-user-choice.ts`,
+`server/composio-users.ts` and `server/inherited-apps.ts` do not change in
+this range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| On a Team Cloud, an app that the team does not hold, and whose scope nobody recorded, becomes `person` when a card asks for it in a turn for a person | `5f6c54751` | v0.1.195 | `server/host/team-connections-host.ts:406-415`; `server/index.ts:11437` | 3.12 (point 2) |
+| On a Team Cloud, Settings → Apps connects an admin's own app, unless an admin chose the team or the team already holds the app. The status, Connect and Disconnect routes then act on that person's own installation | `5f6c54751` | v0.1.195 | `server/routes/settings-own-apps.ts:1-62`; `server/host/team-connections-host.ts:289-298`; `server/index.ts:14648`, `:14653`, `:14656`, `:14658` | 3.12 (point 2), 3.13, 4.5 |
+| The scopes file records an admin's choice of `team`. A removed MCP server is forgotten, so it is new when it comes back | `5f6c54751` | v0.1.195 | `server/team-connections.ts:42-46`, `:85-119` | 3.12 (point 2), 4.2 |
+| Role tiers from the admin portal hold a member to the apps of the tier: at a card, at the member's own Connect and at each relay call | `5e49a49dc` | v0.1.195 | `server/team-tiers.ts:1-35`; `server/cloud-team-policy.ts:50-60`; `server/host/team-connections-host.ts:176-187`, `:369-378`, `:419-422` | 3.12 (point 2), 3.13 |
+| A tier also limits the engines and models of a turn, and holds the routines that a member wrote | `b3ffebb60` | v0.1.195 | `server/team-tiers.ts:37-49`; `server/host/team-connections-host.ts:179`, `:279-283`; `server/index.ts:7493-7494` | 3.12 (point 2) |
+| The Email app gets a tool that moves messages to another folder, or to the trash, junk or archive folder | `cb9919184` | v0.1.194 | `server/email/tools.ts:41-44`, `:68-71`; `server/email/client.ts:384-420`; `server/email/host.ts:140-146` | 3.8 (point 5), 3.9 |
+
+1. **A new connection is each person's own** (`5f6c54751`, "Team Cloud: a
+   new connection is each person's own, Settings → Apps included",
+   #8601). The release note says: "On a Team Cloud, an app or MCP server
+   nobody has connected for the team yet becomes the person's own the
+   first time it's connected."
+   - **The scopes file.** `team-connection-scopes.json` gets a third key,
+     `team: {apps, mcp}`, for the apps and servers that an admin chose to
+     be the team's (`server/team-connections.ts:42-46`). An older file
+     reads as before, with an empty `team` key.
+     1. `recorded(kind, id)` is true for a `person` entry and for an
+        admin's `team` choice (`:85-87`).
+     2. `claimNew(kind, id)` writes `person` only when nothing is
+        recorded. A failed write only logs and gives false (`:93-102`).
+     3. `forget(kind, id)` removes both marks (`:104-106`).
+     4. Each write goes through `writeFileAtomic` with mode `0600`
+        (`:107-119`).
+   - **A card for an app.** `cardRefusal`
+     (`server/host/team-connections-host.ts:406-415`) runs before
+     `connectRefusal`. The server awaits it before it makes a connection
+     card (`server/index.ts:11437`). It does these steps:
+     1. It runs only on a team, only when a person can connect an app of
+        their own (`ownAppsPossible`, `:108`), and only for a turn that
+        acts for a person (`:407`).
+     2. It takes the asked apps whose scope nobody recorded (`:408`).
+     3. It reads the apps that the team's installation holds and the
+        catalog (`:409-412`). When either read fails, it changes nothing.
+     4. Each app that the catalog lists and the team does not hold becomes
+        `person` (`:413`). The bot then gets the plain line "Connect your
+        X here" instead of a team card. The comment says: "the names come
+        from a bot, so only an app the catalog lists is ever recorded"
+        (`:405`).
+   - **MCP servers.** `personalServer` is a remote server with no
+     `runsOn` that sends no credential of the team (`:111-112`).
+     - A server added with an OAuth config, or with exactly one header,
+       becomes `person` (`serverAdded`, `:517-519`). The add routes call
+       it (`server/host/mcp-config.ts:153`, `:176`).
+     - Any other personal server becomes `person` when a test first finds
+       that it needs a sign-in. `McpOAuthManager` calls the listener only
+       when it held nothing for that server (`server/mcp-oauth.ts:314`,
+       `:329`; `server/host/team-connections-host.ts:118-121`).
+     - At start, on a team, the servers that exist stay the team's
+       (`keepExistingServers`, `:116-117`;
+       `server/team-connections.ts:65-76`). This runs once: after it, the
+       file has a `team` key.
+     - A removed server is forgotten (`server/host/team-connections-host.ts:522-525`).
+       Before, a removed `person` server became `team` again.
+   - **Settings → Apps** (`server/routes/settings-own-apps.ts`, new, 62
+     lines). The comment says: "An app the team hasn't connected is the
+     admin's own, like any member's, unless an admin chose the team for
+     it" (`:1-3`). The `/api/connectors*` routes need the admin scope
+     (section 3.13), so this path is for owners and admins.
+     1. `authorize` (`:25-31`) asks `settingsScope`
+        (`server/host/team-connections-host.ts:289-298`). The answer is
+        `team` (a recorded `team` choice, an app the team holds, or no
+        team), `person` (it claims the app), or null when the team's apps
+        cannot be read. Null gives 503: "Couldn't read which apps the team
+        has connected. Try again in a minute."
+        (`server/routes/settings-own-apps.ts:29`). The comment says that
+        "either guess would hand one person's account to everyone or hide
+        the team's" (`server/host/team-connections-host.ts:286-288`).
+     2. For `person`, `connectOwnApp` starts the person's own sign-in
+        (`server/routes/team-connections.ts:51-66`). The member page
+        shares this function (`:142`).
+     3. `status` (`server/routes/settings-own-apps.ts:36-48`) puts the
+        person's own state in place of the team's for each `person` app,
+        with `own: true`, and adds `ownApps: true`. The listing route uses
+        it too (`server/routes/connectors-listing.ts:50`).
+     4. `remove` (`server/routes/settings-own-apps.ts:51-60`) removes the
+        person's own connection of a `person` app. It removes the whole
+        app, also when the route names one account
+        (`server/index.ts:14656`, `:14658`, derived).
+   - **The scopes route** takes the canonical slug of an app
+     (`server/routes/team-connections.ts:83`). It writes when the scope
+     differs or is not recorded. It logs an admin action only when the
+     scope differs (`:93`).
+   - **The posting service** on a team becomes `team` when it is first
+     added and nothing is recorded (`server/postiz/service.ts:82`).
+     [`hosted-app-connections.md`](hosted-app-connections.md) has it.
+   - **A damaged scopes file** (derived from the code, not run).
+     1. The constructor gives empty data for any read or parse error, and
+        `listsTeamChoices` stays false (`server/team-connections.ts:54-62`).
+     2. At start on a team, `keepExistingServers` sees no `team` key and
+        saves the whole file at once (`:65-76`).
+     3. So each `person` app and server becomes the team's. The servers
+        that exist get a `team` choice, and `claimNew` never makes them
+        `person` again (`:94`).
+     Before this commit, only an admin's change wrote the file. Now each
+     start of a Team Cloud can write it.
+   - Problems of section 5:
+     - "A secret or an access right in the wrong place": fixed in part.
+       The first admin's Connect no longer gives every bot that admin's
+       account.
+     - "A file written over after a failed read" (v0.1.103, v0.1.107,
+       v0.1.151, v0.1.190, v0.1.193): repeated for
+       `team-connection-scopes.json`.
+   - Section 6 of `changelog.md`: the default scope changes. Before, `team`
+     was the default. Now an app or server that nobody connected becomes
+     `person` at its first connection.
+2. **Role tiers hold a member to their apps** (`5e49a49dc`, "Team Cloud:
+   role tiers from the admin portal hold a member to their tier's apps").
+   - **The data.** The admin portal sends `limits.tiers`:
+     `{list: [{id, name, apps}], people: {email: tierId}, default?}`
+     (`server/cloud-team-policy.ts:50-57`, `:73`). The limits are 20
+     tiers, 200 apps for each tier and 5,000 people. A Cloud names
+     `"tiers"` in `TEAM_POLICY_SUPPORTS`, so the portal sends tiers only to
+     a Cloud that enforces them (`:60`).
+   - **Where it comes from.** The policy client applies the rules through
+     `options.tiers` (`:198`) into `setTeamTiers` (`:341`). The last good
+     document is kept in `<data>/team-policy.json` (`:31`, `:206`) and is
+     applied again at start (`:309-310`). A kept copy that cannot be read
+     gives no rules until the portal answers (`:211-221`). A stop clears
+     the tiers (`:357`). The tiers are in memory only, keyed by the person
+     key of each email (`server/team-tiers.ts:14-22`).
+   - **Which tier a member has** (`teamTierFor`, `:25-30`):
+     1. No tier for a turn that acts for nobody, and none for an owner or
+        an admin. The role comes from the roster
+        (`server/host/team-connections-host.ts:174-175`).
+     2. Else the tier that names the person, else the default tier.
+     3. A tier id that the list does not define gives `NO_APPS`: no app
+        (`server/team-tiers.ts:12`, `:29`).
+   - **Where a refusal comes** (all text has the team name in place of
+     `<team>`):
+     1. A relay call: `callRefusal` (`server/host/team-connections-host.ts:369-378`),
+        called from the relay (`server/index.ts:14199`). A tier with an app
+        list refuses `COMPOSIO_PROXY_EXECUTE` with "Your role at <team>
+        allows only some apps, so bots can't run code against them.
+        Nothing was run. Ask an admin if you need it." (`:374`). Any other
+        call to an app outside the tier gets "<App> isn't available to
+        your role at <team>. Ask an admin if you need it. Nothing was run."
+        (`:187`, `:376`).
+     2. A connection card: `connectRefusal` gives the same line before
+        its other checks (`:419-422`).
+     3. The member's own Connect: `connectOwnApp` answers 403 with the
+        line and `code: "managed_policy"`
+        (`server/routes/team-connections.ts:52-53`). The tier refusal has
+        no code of its own.
+     4. The member's own app list shows only the apps of the tier (`:109`).
+3. **Role tiers limit engines and models** (`b3ffebb60`, "Team Cloud: role
+   tiers also limit AI engines and models, and hold a member's routines").
+   - A tier can have `engines` (driver kinds) and `models`
+     (`server/cloud-team-policy.ts:53-54`; `server/team-tiers.ts:9`).
+     `tierAllowsModel` (`:44-49`) refuses an engine that the list leaves
+     out. A model entry allows that model and each name that starts with
+     the entry and one of `-`, `/`, `:` or `.` (`:38-41`). With a model
+     list, a turn with no model is refused (`:48`).
+   - **Whose tier.** `tierPerson` takes the named person, else the person
+     that the turn acts for, else the person whose conversation it is
+     (`server/host/team-connections-host.ts:179`). That person is a
+     member of the audience, else the writer of the routine run
+     (`server/index.ts:828-833`, wired at `:1374`). So the app tiers now
+     hold a routine that a member wrote.
+   - **The refusal at turn start.** `beginTurn` throws status 409 with
+     `code: "managed_policy"` (`server/index.ts:7493-7494`). The text:
+     "<engine name> (<model>) isn't available to your role at <team>. Ask
+     an admin, or choose another model for this bot."
+     (`server/host/team-connections-host.ts:279-283`). The team document
+     names two gaps: "a group chat's turn and a turn that carries several
+     people's words aren't held to a model tier at its start"
+     (`docs/team-cloud.md` at `26a102f16`).
+   - The release note of v0.1.195 says: "Team Clouds are ready for role
+     tiers ... Once tiers can be set in the team's admin portal". So the
+     portal may not send tiers yet.
+4. **The Email app moves messages** (`cb9919184`, "feat(email): let a bot
+   move messages between folders").
+   - **The tool** `EMAIL_MOVE_MESSAGES`
+     (`packages/phone-protocol/src/email.ts:12`). Its arguments
+     (`server/email/tools.ts:41-44`):
+     - `uids`: 1 to 50 unique integers, required;
+     - `to`: a folder path from `EMAIL_LIST_MAILBOXES`, 1 to 200
+       characters;
+     - `role`: `trash`, `junk` or `archive`;
+     - `account` and `mailbox` (default `INBOX`), as for the other tools.
+     The call needs exactly one of `to` or `role` (`:68-71`, and again
+     `server/email/client.ts:395`). Its annotations are `readOnlyHint:
+     false`, `destructiveHint: true`, `openWorldHint: true`.
+   - **The move** (`moveMessages`, `server/email/client.ts:394-420`):
+     1. It lists the folders. A `role` picks the folder with that RFC 6154
+        SPECIAL-USE flag (`:37-39`, `:398-401`). A `to` must be a listed
+        path (`:403`).
+     2. It refuses a server that has neither MOVE (RFC 6851) nor UIDPLUS
+        (RFC 4315), and that is not an IMAP4rev2 session (`:384-387`,
+        `:404-406`). The comment says that the fallback of ImapFlow 2.10
+        "would end with a plain EXPUNGE that removes every message flagged
+        \Deleted in the mailbox, not only the ones moved" (`:391-393`).
+     3. It moves only the uids that the mailbox has, and answers `{to,
+        moved, not_found}` (`:408-419`).
+   - **Which providers.** Only the built-in IMAP mailbox. Any IMAP server
+     with MOVE, UIDPLUS or IMAP4rev2 works. A Composio mail app has no
+     such tool.
+   - **The host** (`server/email/host.ts:140-146`). When a message moved,
+     the conversation gets an activity row "Moved {count} message(s) in
+     {address} to {mailbox}" (`server.email.moved`, `:144`, `:220-226`;
+     the English text is in `src/locales/en.json:11183`). The grant check
+     and the decision row are the same as for each Email tool
+     (`:192-195`). A read-only grant refuses a move, because a move is not
+     a read action (`packages/phone-protocol/src/connector-scopes.ts:105`,
+     derived). The read-only path of the person's other place refuses it
+     too (`server/email/host.ts:178`). `isEmailRead` is the list of the
+     four reads, as since v0.1.190 (`server/email/tools.ts:54`). So a move
+     does not mark the conversation as outside work
+     (`server/email/host.ts:201`).
+   - **The confirmation.** The tool has no card of its own. The release
+     note says: "after asking you, as they do before sending". The code:
+     1. The Claude driver allows only the four reads with no ask. "A send
+        or move asks as any tool of a person's own server does"
+        (`server/drivers/claude.ts:777`).
+     2. `isOutboundTool` is false for `mcp__email__EMAIL_MOVE_MESSAGES`.
+        Its words are `EMAIL`, `MOVE`, `MESSAGES`, and no word is a send
+        verb (`packages/phone-protocol/src/outbound.ts:116-128`).
+     3. So `autoVerdict` approves a move at Full access with no ask
+        (`server/auto-approve.ts:117`). Below Full access, a saved "Always
+        allow" approves it (`:121`). Else the generic approval card asks,
+        with no held note: the note "This sends something on your behalf,
+        so it asks you first." is only for the outbound guard
+        (`:143`, `:158`).
+     So a move asks less than a send. A send meets the outbound guard
+     below Full access, and a move does not.
+   - The tool-group size of `email` is 2200 tokens at `26a102f16`
+     (`packages/phone-protocol/src/tool-groups.ts:13`). This commit set it
+     to 1600. The reader did not read the later change.
+   - Problems of section 5: "The approval model changed" (section 6 of
+     `changelog.md`). The release note promises an ask, and the code asks
+     only below Full access with no saved grant.
+5. **Corrections of older lines.** Sections 3.12 (point 2), 3.13, 4.2 and
+   4.5 get a note "(changed in v0.1.195)". Sections 3.8 (point 5) and 3.9
+   get a note "(changed in v0.1.194)". Section 7
+   gets the new files in the row of the Team Cloud and of the Email app.
+   Section 8 gets points 24 to 26, and the problem table gets the new
+   files.
+6. **Lines that moved.** The column "At `eb9059671`" of the table of the
+   section before is the column "Old" here. At `26a102f16`:
+
+   | File | Old | At `26a102f16` |
+   |---|---|---|
+   | `server/index.ts` | `:1404`, `:1479`, `:1576-1604`, `:1651-1667`, `:1669-1672`, `:1899-1900`, `:2770`, `:2928` | `:1405`, `:1480`, `:1577-1605`, `:1652-1668`, `:1670-1673`, `:1900-1901`, `:2771`, `:2926` |
+   | `server/index.ts` | `:7769-7771`, `:8229`, `:9630-9643`, `:9651`, `:9991-10017`, `:9999`, `:10925-10931`, `:11311-11321`, `:11545-11548` | `:7762-7764`, `:8222`, `:9623-9636`, `:9644`, `:9984-10010`, `:9992`, `:10918-10924`, `:11306-11316`, `:11540-11543` |
+   | `server/index.ts` | `:12005` (the user routes), `:12712-12719`, `:12944`, the relay `:14107-14277`, `:14216-14220`, the Apps routes `:14626-14650`, the card routes `:14661-14720`, `:15018` | `:12003`, `:12710-12717`, `:12943`, `:14106-14276`, `:14215-14219`, `:14625-14649`, `:14660-14719`, `:15017` |
+   | `server/routes/config.ts` | `:446-461`, `:447-458`, `:450-451`, `:452-453`, `:453-457`, `:454`, `:623-644`, `:130-137`, `:161-162` | `:449-464`, `:450-461`, `:453-454`, `:455-456`, `:456-460`, `:457`, `:626-648`, `:132-139`, `:164-165` |
+   | `server/request-auth.ts` | `:322`, `:322-323`, `:432-435`, `:564-571`, `:611-616` | `:338`, `:338-339`, `:454-457`, `:587-594`, `:634-639` |
+   | `server/department-access.ts` | `:108-116` | `:116-124` |
+   | `server/email/host.ts` (at `54a74441f`, the same at `eb9059671`) | `:55-73`, `:107-113`, `:171`, `:184`, `:187`, `:191-192`, `:194`, `:210` | `:55-73`, `:107-113`, `:178`, `:191`, `:194`, `:198-199`, `:201`, `:218`. `:212-217` is `:220-228` and changed |
+   | `server/email/client.ts` (at `54a74441f`) | `:416-417`, `:424-426`, `:439`, `:449`, `:470-473`, `:477-500`, `:484`, `:487-496` | `:461-462`, `:469-471`, `:484`, `:494`, `:515-518`, `:522-545`, `:529`, `:532-541` |
+   | `server/email/tools.ts` (at `54a74441f`) | `:19-20`, `:37-40`, `:50`, `:60-63` | `:19-20`, `:37-40`, `:54`, `:64-67` |
+   | `cloudflare/composio-broker/src/index.ts` | a line from 22 to 832, from 837 to 879, from 889 | 2, 6 and 9 higher |
+   | `server/config.ts` | a line from 11 to 337, from 338 to 433, from 434 to 714, from 719 (not a changed line) | 1, 2, 3 and 0 higher |
+   | `server/drivers/claude.ts` | `:988` (the Email reads, at `54a74441f`), `:960` (the bridge before the person's servers, at `238f2c67e`, the same at `eb9059671`) | `:777`, `:749`. The file lost 160 lines in this range. The reader found these two lines by their text and did not map the citations at `96ff84455` |
+
+   `server/bot-visibility.ts:122-129` does not move. `server/store.ts`,
+   `server/system-prompt.ts`, `server/tool-schema-profile.ts`,
+   `server/contracts.ts`, `server/image-daily-cap.ts` and
+   `server/routes/jobs.ts` change in this range for other features (a task
+   in the bot save, a skill rule, short tool descriptions, engine status
+   fields, a full check of the image cap, a shared wait for a job). None of
+   these changes touches connected apps. The other citations of
+   this file in `server/index.ts`, `server/config.ts` and the broker are at
+   older commits, and the reader did not map them one by one.
+   `cloudflare/composio-broker/src/index.ts` also gets the hosted MCP link
+   routes (`32c943227`, `3a1718652`). [`mcp-server.md`](mcp-server.md)
+   owns them.
+
 ## 2. Files read completely
 
 Line counts are at `96ff84455`.
@@ -1586,6 +1874,10 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    exist and do not name `email` (`54a74441f:server/email/host.ts:55-73`).
    It has two write tools: `EMAIL_SEND_MESSAGE` and `EMAIL_SAVE_DRAFT`. A
    draft goes by IMAP into the Drafts folder and needs no outgoing server.
+   Since v0.1.194 a third write tool, `EMAIL_MOVE_MESSAGES`, moves 1 to 50
+   messages to another folder, or to the trash, junk or archive folder
+   (`26a102f16:server/email/tools.ts:41-44`) (changed in v0.1.194). The
+   section "Changes up to `26a102f16` (v0.1.195)" has the details.
    Both tools attach the bot's own files by path, by the source rule of
    `attach_file`, at most 10 files and 25 MiB together
    (`54a74441f:server/email/client.ts:416-417`, `:470-500`,
@@ -1720,7 +2012,12 @@ v0.1.190, that send can carry the bot's own files, and no card or row lists
 them. The new `EMAIL_SAVE_DRAFT` asks in the same way. It is not an outbound
 tool, so below Full access a saved "Always allow" approves it
 (`54a74441f:packages/phone-protocol/src/outbound.ts:126`,
-`54a74441f:server/auto-approve.ts:121`) (changed in v0.1.190).
+`54a74441f:server/auto-approve.ts:121`) (changed in v0.1.190). The move
+tool `EMAIL_MOVE_MESSAGES` of v0.1.194 asks in the same way. It is not an
+outbound tool either, so it runs with no ask at Full access, and a saved
+"Always allow" approves it below Full access
+(`26a102f16:server/drivers/claude.ts:777`,
+`26a102f16:server/auto-approve.ts:117`, `:121`) (changed in v0.1.194).
 
 ### 3.10 Grants: how a person sets them
 
@@ -1862,6 +2159,11 @@ tool, so below Full access a saved "Always allow" approves it
      (`server/routes/team-connections.ts:11`, `:73-133`).
    - registration is single-flight for each person, so two clicks do not
      make two installations (`server/team-connections.ts:276-293`).
+   - since v0.1.195 an app or MCP server that nobody connected for the team
+     becomes `person` at its first connection, and Settings → Apps connects
+     an admin's own app. Role tiers from the admin portal limit the apps,
+     engines and models of a member. The section "Changes up to
+     `26a102f16` (v0.1.195)" has the details (changed in v0.1.195).
 3. **Erase an installation:** `DELETE {broker}/v1/installation`, up to 40
    calls of 120 s. 202 means "call again". 200 or 401 means erased. Any other
    error keeps the token so that the call can run again
@@ -1872,7 +2174,10 @@ tool, so below Full access a saved "Always allow" approves it
 - `/api/connectors*` needs the admin scope. A path that no client rule names
   needs admin by default (`server/request-auth.ts:312-313`, `:533-540`).
 - A member (client scope) may reach only the card routes `status`, `resume`,
-  `dismiss` and `authorize` (`:412-415`). The authorize route then refuses an
+  `dismiss` and `authorize` (`:412-415`). Since v0.1.195, on a Team Cloud,
+  the admin routes act on the admin's own installation for a `person` app
+  (`26a102f16:server/routes/settings-own-apps.ts:20`) (changed in
+  v0.1.195). The authorize route then refuses an
   app to a member (section 3.6).
 - A member who can edit a bot may change `composio`, `connectorTools` and
   `connectorScopes` (`server/request-auth.ts:580-585`).
@@ -1916,7 +2221,7 @@ again: `dropRetiredApps` (today only `highlevel`), `grantScopedApps` and
 | `<data>/composio-auth-configs.json` | `{version: 1, projects: {<sha256 of key>: {<toolkit>: "ac_…"}}}` (`server/composio-project.ts:224-230`) | `0600`, folder `0700` |
 | `<data>/composio-users.json` (new in v0.1.193) | `{version: 1, projects: {<sha256 fingerprint>: {previous?, excluded: {<user>: {<toolkit>: {accounts, keep}}}, sessions: {<id>: <signature>}}}}` (`eb9059671:server/composio-user-choice.ts:23-33`) | `0600`, folder `0700`. A failed read gives `{}`, and the next write writes over the file (`:36-52`) |
 | `<data>/connector-catalog.json` | `{version: 1, key: <sha256 of backend>, at, cards, pagination}` (`server/composio-catalog.ts:83-105`) | `0600` |
-| `<data>/team-connection-scopes.json` | `{v: 1, apps: {slug: "person"}, mcp: {name: "person"}}` (`server/team-connections.ts:35-39`) | backed up, no secret |
+| `<data>/team-connection-scopes.json` | `{v: 1, apps: {slug: "person"}, mcp: {name: "person"}}` (`server/team-connections.ts:35-39`). Since v0.1.195 also `team: {apps: {slug: "team"}, mcp: {name: "team"}}` for an admin's choice (`26a102f16:server/team-connections.ts:42-46`) (changed in v0.1.195) | backed up, no secret. A failed read gives empty data, and the first start on a team writes the file again (`26a102f16:server/team-connections.ts:54-76`) |
 | `<data>/people-connections/apps.json` | `{v: 1, brokerUrl, people: {<person>: {email, installationId, token}}}` (`:81-85`) | `0600`, folder `0700`, no backup |
 | `<data>/people-connections/project-apps.json` | `{v: 1, keyMark, people: {<person>: {email, userId, sessionId?, again?}}, removals}`. `keyMark` is 16 hex of a SHA-256 of the key (`:93-100`, `:117`) | no secret |
 | Client `localStorage` `omb-connected-apps` | `{at, services}` with only `connected`, `pending`, `status` and `accounts[{id, alias, status}]` (`src/lib/connected-apps-cache.ts:1-81`) | for the view only |
@@ -1983,6 +2288,7 @@ default `https://backend.composio.dev/api/v3.1`), `OMB_COMPOSIO_TOOLKITS_API`,
 | `POST /api/internal/connectors/request`, `/find` | card request, search | `:14326-14329` |
 | `POST /api/cloud-connections/connected-apps` `{share, apps?}` or `{apiKey, userId, apps?}` | adopt on the own Cloud | `server/routes/cloud-connections.ts:76-108` |
 | `PUT /api/team/connection-scopes` | team or person scope | `server/routes/team-connections.ts:52-71` |
+| `GET /api/connectors`, `GET /api/connectors/connected`, `POST /api/connectors/{slug}/authorize`, the two `DELETE` routes, on a Team Cloud (changed in v0.1.195) | the admin's own state, Connect and Disconnect for a `person` app; a 503 when the team's apps cannot be read | `26a102f16:server/routes/settings-own-apps.ts:25-60`; `26a102f16:server/index.ts:14648-14658` |
 | `GET/POST/DELETE /api/team/my-connections/apps/…` | a member's own apps | `:79-133` |
 
 Broker routes that the local server calls: `POST /v1/installations`,
@@ -2193,8 +2499,8 @@ person's own key, and no broker of ours. The plan of the custom servers is in
 | The secret store | `electron/main.mjs:385-433`, `electron/secure-credentials.mjs` | `bot-core` (P232), `bot-desktop` for the keychain | P232 already asks for a typed error and an encrypted store |
 | The connector card | `server/host/connector-cards.ts`, `src/components/ConnectorCard.tsx` | `bot-core` (the stored card), `bot-desktop` | Not built |
 | The Apps page and the Access page | `src/components/PluginsPanel.tsx`, `AccessSection.tsx`, `AppGrantPrompt.tsx` | `bot-desktop` | Not built |
-| The managed broker, Cloud sharing, Team Cloud | `cloudflare/composio-broker/`, `server/composio-share.ts`, `server/team-connections.ts` | none | Out of scope (D10, D12) |
-| The Email app (IMAP and SMTP) | `server/email/` | none | Not in the plan. Since v0.1.190 it also saves drafts over IMAP and attaches the bot's own files (`54a74441f:server/email/client.ts:470-500`, `54a74441f:server/index.ts:12949`) |
+| The managed broker, Cloud sharing, Team Cloud | `cloudflare/composio-broker/`, `server/composio-share.ts`, `server/team-connections.ts`, and since v0.1.195 `server/routes/settings-own-apps.ts` and `server/team-tiers.ts` | none | Out of scope (D10, D12) |
+| The Email app (IMAP and SMTP) | `server/email/` | none | Not in the plan. Since v0.1.190 it also saves drafts over IMAP and attaches the bot's own files (`54a74441f:server/email/client.ts:470-500`, `54a74441f:server/index.ts:12949`). Since v0.1.194 it also moves messages between folders (`26a102f16:server/email/client.ts:394-420`) |
 
 ## 8. Where we can be better
 
@@ -2382,6 +2688,30 @@ reference has here come after the list.
     `eb9059671:server/routes/config.ts:453-457`) (new in v0.1.193).
     - Why: the person sees each change that our app makes outside this
       computer.
+24. **A start step never writes a file that it could not read.** On a
+    Team Cloud, a scopes file that cannot be read gives empty data. The
+    first start then writes the whole file, so each `person` app and
+    server becomes the team's (`26a102f16:server/team-connections.ts:54-76`;
+    `26a102f16:server/host/team-connections-host.ts:116-117`, derived)
+    (new in v0.1.195).
+    - Why: a one-time migration that runs after a failed read makes the
+      loss lasting. Our store runs a migration only after a load that
+      worked.
+25. **A move of mail asks as a send asks.** The move tool of the Email
+    app is not an outbound tool. At Full access it runs with no ask, and
+    below Full access a saved "Always allow" approves it
+    (`26a102f16:packages/phone-protocol/src/outbound.ts:116-128`;
+    `26a102f16:server/auto-approve.ts:117`, `:121`). The release note says
+    "after asking you, as they do before sending" (new in v0.1.194).
+    - Why: a move to the trash is how the tool deletes mail. The person
+      expects the ask that the release note promises.
+26. **Each refusal of a role limit has its own typed code.** The tier
+    refusal of an app and of a model uses `code: "managed_policy"`, the
+    code of the admin's managed policy
+    (`26a102f16:server/routes/team-connections.ts:52-53`;
+    `26a102f16:server/index.ts:7493-7494`) (new in v0.1.195).
+    - Why: `AGENTS.md` asks for typed refusals. The window can then name
+      the rule and the person to ask.
 
 **Problems of `changelog.md` section 5 in this feature:**
 
@@ -2390,9 +2720,9 @@ reference has here come after the list.
 | A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit. Since v0.1.190 (`d265ee46c`), an Email app send or draft can carry up to 10 of the bot's own files, by the source rule of `attach_file`. At Full access no card names them, and no row names them (`54a74441f:server/index.ts:12949`, `54a74441f:server/email/host.ts:187`). In the range to v0.1.192, a change for speed made the broker list the accounts of the former user while an adopt moved the installation. The fix came on the same day, and no tag has the fault (`b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`, commits `09cc1bf48`, `b3c00671d`) | 2, 3, 4, 13, 20, 21 |
 | The same work done two times, or lost | v0.1.54 is fixed for one label (`shared/connector-account-link.ts:29`). Open: pending accounts with other labels stay. Reconnect deletes first. Handled in v0.1.190: a draft replace saves the new draft first and reports a failed delete, so the bot does not save it again (`54a74441f:server/email/client.ts:495-497`) | 5, 6, 16 |
 | State lost at a restart | The Session and the user ids are saved (`server/composio-session.ts:240`). The Cloud token is saved before use (`server/cloud-connected-apps.ts:176-177`). The v0.1.141 note "keep their saved keys when they restart" is probably about command MCP servers (section 9). Open: held sends | 9 |
-| A file written over after a failed read | v0.1.151 is fixed for `credentials.bin` (`electron/secure-credentials.mjs:42-61`) and `config.json` (`server/config.ts:883-885`). Open: four other files. v0.1.193 adds a fifth: `composio-users.json` (`eb9059671:server/composio-user-choice.ts:36-52`) | 7, 22 |
+| A file written over after a failed read | Repeated in v0.1.195 for `team-connection-scopes.json`: the first start on a team writes over a file that it could not read (`26a102f16:server/team-connections.ts:54-76`, point 24). v0.1.151 is fixed for `credentials.bin` (`electron/secure-credentials.mjs:42-61`) and `config.json` (`server/config.ts:883-885`). Open: four other files. v0.1.193 adds a fifth: `composio-users.json` (`eb9059671:server/composio-user-choice.ts:36-52`) | 7, 22 |
 | One slow or stuck part blocks the others | v0.1.177 is fixed: 1 s `initialize`, 3 s list, four meta tools (`server/connector-proxy.ts:38-42`). 5 s wait for the slugs (`server/composio.ts:603`). Open: a room turn fails when the apps setup throws | 10 |
-| The approval model changed | No card at Full access (v0.1.111), then 25 a day (v0.1.141), then no cap (v0.1.144). Now: no card and no cap at Full access with no rule. "Ask every time" holds at every level on the Composio path (`server/outbound-hold.ts:31-37`). Open: the Email app path, which since v0.1.190 also carries files. A draft is not an outbound tool, so a saved "Always allow" approves it (`54a74441f:packages/phone-protocol/src/outbound.ts:126`) | 8 |
+| The approval model changed | Since v0.1.194 the Email move tool asks only below Full access with no saved grant, and the release note promises an ask (point 25). No card at Full access (v0.1.111), then 25 a day (v0.1.141), then no cap (v0.1.144). Now: no card and no cap at Full access with no rule. "Ask every time" holds at every level on the Composio path (`server/outbound-hold.ts:31-37`). Open: the Email app path, which since v0.1.190 also carries files. A draft is not an outbound tool, so a saved "Always allow" approves it (`54a74441f:packages/phone-protocol/src/outbound.ts:126`) | 8 |
 | The size of the tool list of one turn | The bridge reads its own share of the budget (`server/drivers/turn-mcp.ts:65-79`). The grants filter trims the list. The "three small tools" are the tool directory (`agent-tools.md:70`). In v0.1.190 the estimate of the Email group grows from 1300 to 1900 tokens for each request, for the draft tool (`54a74441f:packages/phone-protocol/src/tool-groups.ts:13`, commit `b32b52cb5`) | none new |
 | Memory and the number of processes | Since v0.1.192 the last good tool lists have a limit: 128 backends and 16 pages each (`b73c43d5e:server/connector-tools-list.ts:37-38`). Before, the map had no limit | none new |
 | A feature added, then removed or reversed | The two-key Connect flow became one project key (v0.1.22, commit `81a9e5432`), then the managed broker became the default. Grants by five verb classes were planned and superseded (`docs/superpowers/plans/2026-08-31-04-connector-scopes.md:3-9`). A read and write level was built later. A warning dialog for the first grant was removed, and its strings stay (`en.json:6898-6901`) . In the range to v0.1.192, two changes were reversed on the same day: the order of the broker reads (`09cc1bf48`, `b3c00671d`) and the page that the last good list drops (`fed50f025`, `71e14fadd`) | 1 |
@@ -2516,3 +2846,30 @@ reference has here come after the list.
   - What happens when a key save adopts a user and `prepareProjectSession`
     then fails. The 400 answer and the writes that stay are derived from
     the order of the code.
+- From the update to v0.1.195:
+  - The tests of the four commits were not run. Only their names were
+    read.
+  - The loss of the `person` entries after a damaged scopes file is
+    derived from the code (`26a102f16:server/team-connections.ts:54-76`).
+  - Whether the admin portal sends `limits.tiers` at `26a102f16`. The
+    release note of v0.1.195 says "Once tiers can be set in the team's
+    admin portal". The portal code is not in this repository.
+  - Whether `serviceSlugFor` maps each Composio meta tool
+    (`COMPOSIO_MULTI_EXECUTE_TOOL`, `COMPOSIO_SEARCH_TOOLS`) to an app that
+    a tier can allow. `callRefusal` refuses by name only
+    `COMPOSIO_PROXY_EXECUTE` (`26a102f16:server/host/team-connections-host.ts:374`).
+  - Whether a role tier holds the built-in Email app. The tier checks are
+    in the relay and the card paths, and the Email host has its own
+    path (`26a102f16:server/email/host.ts:177-195`).
+  - Whether a bot can have an empty model. `ModelSelection.model` is a
+    required string (`26a102f16:packages/phone-protocol/src/wire.ts:60`).
+    With a model list, `tierAllowsModel` refuses an empty model.
+  - That a read-only grant refuses `EMAIL_MOVE_MESSAGES`. This is derived
+    from `connectorAccessDecision`
+    (`26a102f16:packages/phone-protocol/src/connector-scopes.ts:105`).
+    `isReadOnlyAction` was not read.
+  - The text of the activity row of a move is in `src/locales/en.json`,
+    outside the backend rule. The server sends only the key
+    `server.email.moved`.
+  - Which engines other than Claude ask for an Email move. Only the
+    Claude driver line was read (`26a102f16:server/drivers/claude.ts:777`).

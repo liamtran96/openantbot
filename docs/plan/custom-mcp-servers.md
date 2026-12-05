@@ -14,7 +14,10 @@ proposal that a change affects has a line "Update (`54a74441f`)", and the
 new proposals are P1046 to P1052. Updated on 2026-12-03 to the reference
 commit `eb9059671` (the tag v0.1.193; the range `54a74441f..b73c43d5e` is
 not read): the new proposals are P1298 to P1305, and the new facts are in the
-section of that update. The line numbers of a
+section of that update. Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195. Only what the range `eb9059671..26a102f16`
+changes was updated. The new proposals are P1488 to P1490, and the new facts
+are in the section of that update. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -945,3 +948,94 @@ gives the P-numbers. The proposals P1306 to P1308 are in
 item 4, section 3.7 item 5, the `oauth` row of section 4, section 3.10
 item 5 and the row of change 13 (see its section "Changes up to
 `eb9059671`"). No proposal of this file is now wrong.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the reference from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195). The research file has the section "Changes
+up to `26a102f16` (v0.1.195)", and each change number below is a change of
+that section. Each line of the reference here is at `26a102f16`. The main
+session gives the P-numbers. The P-numbers are one sequence with
+[`tool-selection.md`](tool-selection.md) and [`agent-tools.md`](agent-tools.md).
+
+- **P1488 (plan, step 16, with P237). One count of the servers of a turn,
+  with a typed refusal.** The limit of 100 servers is one constant in
+  `bot-protocol`. Each save and each bot selection reads it, as in the
+  reference. The runtime counts the servers of a turn from all sources
+  (the registry, the team connections and the lent mounts) before any
+  server starts. Above the limit, it gives a typed refusal that names the
+  servers it leaves out, and the turn starts with the rest.
+  - **Problem in the reference:** the chat driver throws an untyped
+    `Error` when the configured servers of a turn are more than 100
+    (`server/drivers/chat-mcp-tools.ts:556`), so the whole turn fails. The
+    registry limit counts only `config.json`
+    (`server/mcp-registry.ts:120-121`). The team connections and the lent
+    mounts also join a turn, so a turn can pass 100 (derived, not run).
+    The other engines have no count. A judgment call: no release names
+    this problem. The nearest is "The size of the tool list of one turn"
+    (section 5 of `changelog.md`: v0.1.101, v0.1.111, v0.1.182, v0.1.195).
+  - Why: a person who adds a team server does not lose the whole turn.
+  - Options:
+    - (a) Follow the reference: one constant, and the chat driver throws.
+    - (b) This proposal: one count in the runtime, and a typed refusal.
+- **P1489 (decision, steps 5 and 16, with P237). No per-server config on
+  the command line of an engine.** The driver contract has a capability
+  flag: the engine reads its MCP servers from a config channel (a session
+  config, a file of mode 0600 or a pipe). A driver with the flag never
+  puts a server on the command line, with or without a tool selection. A
+  driver without the flag gets a file.
+  - **Problem in the reference:** Codex put each server of a bot on the
+    command line, and about 40 web servers passed the Windows limit, so
+    Codex did not start (`server/drivers/codex-mcp-mount.ts:11-14`, the
+    message of `b13a408317`). The fix covers only a turn with no tool
+    selection. A turn with a tool selection still puts each server on the
+    command line (`server/drivers/codex.ts:502`), so the same failure can
+    come again (derived, not run). The release problem is "Process control
+    on Windows" (section 5 of `changelog.md`: v0.1.57, v0.1.83, v0.1.109,
+    v0.1.129, v0.1.140, and the fix in v0.1.195).
+  - Why: one rule for each engine, and no limit of the operating system
+    on the number of servers.
+  - Options:
+    - (a) Follow the reference: config keys for a turn with no selection,
+      and arguments for a turn with one.
+    - (b) This proposal: a config channel for each turn.
+- **P1490 (plan, step 16, with P1050). A slow start does not hold a start
+  slot.** We follow the reference: at most 8 servers start at one time,
+  and the servers that the turn waits for start first. A start that is
+  still running after the normal start budget (8 s) gives its slot to the
+  next server and goes on in the background, up to its own budget.
+  - **Problem in the reference:** the chat driver starts 8 configured
+    servers at a time (`server/drivers/chat-mcp-tools.ts:88`, `:742-744`,
+    `:773-775`). A package runner gets 120 s to start
+    (`server/mcp-start-time.ts:4-8`). So 8 slow package runners hold each
+    slot, and each other server waits behind them (derived, not run). The
+    release problem is "One slow or stuck part blocks all the others"
+    (section 5 of `changelog.md`: v0.1.114, v0.1.136). A judgment call:
+    no release names this case yet.
+  - Why: a fast server is not late because of a slow one.
+  - Options:
+    - (a) Follow the reference: a slot stays taken until its start ends.
+    - (b) This proposal: a slot is free after the normal start budget.
+
+**New facts for proposals that exist (`26a102f16`):**
+
+- **P237.** The support table drops `grokAgent` and `cursorAgent` and adds
+  the SDK coding engine as `mcp` (`shared/tool-scope-support.ts:4-9`). It
+  is still keyed by driver kind.
+- **P763.** The record files in `<data>/tool-list-records/` now also plan
+  which servers of a Codex turn search from the start
+  (`server/drivers/codex-tool-search.ts:22-37`). A search of `server/` at
+  `26a102f16` still finds no code that removes them. The problem of P763
+  now also changes the tool list of a turn.
+- **P1050.** The start budgets do not change. The chat driver now starts
+  at most 8 configured servers at a time (change 45). P1490 adds this to
+  the one table.
+- **P887.** The chat driver still lists the built-ins first. Its tool menu
+  now ranks the person's servers by recent use, then by size, smallest
+  first (`server/mcp-tool-menu.ts:59-62`). The mount order decides only
+  between two servers of the same rank and size.
+
+**Corrections of our documents.** The research file corrects section 1,
+section 3.1 item 3, section 3.4 (the chat driver row), section 3.6 item 1,
+section 4.2 and the test row of section 6. No proposal of this file is
+now wrong or not needed.

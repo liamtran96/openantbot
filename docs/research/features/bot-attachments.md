@@ -51,6 +51,12 @@ to `b73c43d5e` (v0.1.192)" names. That section gives its line numbers at
 `b73c43d5e`, and it lists the lines that moved. One reader read the commits
 of the range that change the attachment store.
 
+**Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The file
+was last updated at `b73c43d5e`, before `eb9059671`. Only what the range
+`eb9059671..26a102f16` changes was updated, in the section "Changes up to
+`26a102f16` (v0.1.195)". That section gives its line numbers at
+`26a102f16`. The range `b73c43d5e..eb9059671` is not read for this file.
+
 In names from the reference project, `<product>` replaces the product name:
 the partial file prefix `.<product>-upload-` and the response headers
 `x-<product>-kept-original`, `x-<product>-media` and `x-<product>-folder`.
@@ -512,6 +518,111 @@ and `server/routes/team-owners.ts:45-60`, `:95-125` at `b73c43d5e`. A grep
 for the callers of the four attachment readers in `server/`.
 
 Older text that this range changed is marked "(changed in v0.1.192)".
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the range `eb9059671..26a102f16`. `eb9059671` is the
+tag v0.1.193, and `26a102f16` is the tag v0.1.195. Each line number in this
+section is at `26a102f16`. One reader read the changes of `a4f3367465`
+(train IMG) and `1e6e057382` to `server/bot-api-host.ts`,
+`shared/bot-api.ts`, `server/turn-images.ts`, `server/image-daily-cap.ts`,
+`server/contracts.ts` and `server/routes/image-tools.ts`.
+
+Only what this range changes was updated. The range `b73c43d5e..eb9059671`
+is not read for this file. `server/attachments.ts`,
+`server/message-file.ts` and `server/routes/threads.ts` have no diff in
+the range.
+
+The release note of v0.1.194 says: "**Bot API:** send an image with a
+message, and download the files a reply attached." [`bot-api.md`](bot-api.md)
+owns the Bot API. This section has only the part of the attachment store.
+
+1. **A Bot API caller can send one image with a message**
+   (`a4f3367465`, v0.1.194).
+   - The body has an optional `image: { mime, base64 }`. The type is
+     `image/jpeg` or `image/png`, and the decoded size is at most 5 MB
+     (`server/bot-api-host.ts:34`, `:40-43`). The body limit grows to fit
+     it (`:386`).
+   - The server decodes the bytes and refuses an empty image, a large image
+     and bytes whose real type is not the declared type, with 400 "Invalid
+     image" (`sniffRaster`, `:220-224`).
+   - It saves the image in the attachment store with `saveImageUpload`
+     (`:225`; `server/attachments.ts:739`). Then it checks again that the
+     thread is not busy and that the bot may start (`:227-229`), because the
+     save waits.
+   - The message of the caller has the image as an attachment record, and
+     its text ends with a tag `<attached-image path="<store path>" />`
+     (`imageTag`, `:150`; `:241`). The same tag goes at the end of the turn
+     text (`:253`).
+   - If the call fails before the message is stored, the file is deleted
+     (`finally`, `:244-246`). If the turn does not start and the thread was
+     new, the thread and the file are deleted (`:260`).
+   - The text of the caller still has its tags defused
+     (`withoutAttachmentTags`, `:213`). So only the server makes the tag.
+   - Retry in the app reads the image from the attachment record of the
+     line, never from its text, and only from the store folder
+     (`callerImage`, `:143-148`; `:288-299`). The comment says: "Security:
+     the image comes from the line's attachment record, never from its
+     text, which holds the caller's words."
+   - Changelog section 5: "A secret or an access right in the wrong place":
+     handled. The caller cannot name a stored file.
+2. **A Bot API caller can download the files of a reply**
+   (`a4f3367465`, v0.1.194).
+   - A finished reply now has `attachments`, at most 8:
+     `{ message, index, kind: "image" | "file", mime, name? }`
+     (`shared/bot-api.ts:23`, `:26`; `replyAttachments`,
+     `server/bot-api-host.ts:134-139`). An image that a tool made
+     (`fromTool`) is left out.
+   - `GET` with `message_id` and `attachment_index` gives the file
+     (`:358-379`). It answers 404 unless the file is in the latest reply to
+     the caller, the thread is not busy and no card waits (`:362-366`). A
+     thread opened as the owner needs a key that still acts as the owner
+     (`:357`).
+   - The file is opened only inside the attachment store, with a limit of
+     500 MB (`openMessageFile`, `:369`; `server/message-file.ts:19`). It
+     is streamed, not read whole (`pipeline`, `:372`), as
+     `application/octet-stream` with `nosniff` and `no-store` (`:371`).
+   - Changelog section 5: "Memory and the number of processes": this route
+     streams. `GET /api/attachments/<name>` still reads the whole file
+     (section "Changes up to `b73c43d5e`", item 1).
+3. **A bot can read an image attached in its own conversation**
+   (`a4f3367465`, v0.1.194).
+   - `conversationImage` gives the stored image at a path only when the
+     conversation names it (`server/turn-images.ts:120-126`). It uses
+     `ownedImage` with its checks of the store folder, the link and the size
+     (`:85-115`). The server passes `threadsReferencing(name).includes(threadId)`
+     (`server/index.ts:2764`; `server/message-db.ts:685-688`).
+   - The image tools use it for an edit or a reference outside the folders
+     of the bot (`server/routes/image-tools.ts:65`, `:69-93`, `:78-81`).
+     The video tools use it too (`server/routes/video-tools.ts:237`).
+   - `readEditImage` now reads only the file that it opened inside its
+     folder, so a link swapped in after the check cannot give another file
+     (`readContained`, `image-tools.ts:89-90`).
+   - Changelog section 5: "A secret or an access right in the wrong place":
+     the read is limited to the store and to the conversation. The store is
+     shared by every conversation, and the comment says so
+     (`turn-images.ts:118-119`).
+4. **The image tool of an engine is turned off when the day is full**
+   (`1e6e057382`, v0.1.194).
+   - `ImageDailyCap` has `full()` (`server/image-daily-cap.ts:23`, `:45`).
+     The turn input has `noEngineImages` (`server/contracts.ts:141-143`).
+     A turn that no person started, a bot with Images off, or a full day
+     sets it (`server/engine-images.ts:74`).
+   - [`image-generation.md`](image-generation.md) owns this. It is here
+     because the pictures of an engine become attachments.
+
+**Corrections of older lines.** The row of `c6e6a5b1a` in the section
+"Changes up to `fa1a92378`" quotes the comment "a caller can upload
+nothing". This is no longer true: a caller can send one image (item 1). The
+rule that a tag of the caller never names a stored file stays.
+
+**Line moves.** `server/bot-api-host.ts:171` of the section "Changes up to
+`fa1a92378`" is now `:213`. `server/message-db.ts` `threadsReferencing` is
+at `:685-688`. `server/turn-images.ts` adds 7 lines after line 119. The
+citations `:66-83` and `:85-113` keep their numbers, and `:184-186` is now
+`:191-193`. In `server/drivers/agents-call.ts` (found by their text at
+`26a102f16`): `vm_exec` `:224-228` is `:189-193`, `:229-237` is
+`:194-203`, `attach_file` `:239-243` is `:204-208`, and `:245` is `:210`.
 
 ## 2. Files read completely
 
@@ -1881,6 +1992,19 @@ files of messages and drafts, an unused upload is served by its name,
 `GET /api/attachments` reads the whole file, parked files and noted deletes
 are in memory, and the compare of the store folder is case-sensitive.
 
+From the update to `26a102f16` (v0.1.195):
+
+- **One read path also for the Bot API.** The reference now has a second
+  download route for files of a reply. It streams, while
+  `GET /api/attachments/<name>` reads the whole file
+  (`server/bot-api-host.ts:369-372`; `server/routes/threads.ts:511-513` at
+  `b73c43d5e`). Two routes with two read rules is the problem of P306.
+  Our one read path of P306 also serves the Bot API.
+- **An outside image is an attachment that the server made.** The
+  reference keeps the image of a Bot API caller as an attachment record and
+  never reads a tag from the caller's words (`bot-api-host.ts:143-148`,
+  `:213`, `:241`). This follows the rule of P932, so we take it.
+
 ## 9. Not verified
 
 - How `placeInInbox` copies, and the exact sanitizing of inbox names
@@ -1995,3 +2119,16 @@ Not verified in the update to `54a74441f`:
   `server/host/handoff-files.ts` were read at `96ff84455` or
   `e1cc6a290`. Only the lines that this section names were checked at
   `54a74441f`.
+
+From the update to `26a102f16` (v0.1.195):
+
+- The range `b73c43d5e..eb9059671` was not read for this file.
+- Whether the start-up sweep removes an image of a Bot API caller that a
+  crash left with no message (between `server/bot-api-host.ts:225` and
+  `:241`).
+- How a picture that an engine made under the person's sign-in becomes an
+  attachment (`server/drivers/acp/grok-media.ts`, `toolMedia` of the ACP
+  core). [`image-generation.md`](image-generation.md) owns it, and this
+  update did not read it.
+- The video tools (`server/routes/video-tools.ts`) were read only at the
+  call of `conversationImage`.

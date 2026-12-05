@@ -16,6 +16,10 @@ order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+- Updated on 2026-12-05 to commit `26a102f16`, the tag
+  v0.1.195. Only what the range `eb9059671..26a102f16` changes was updated.
+  The section "New proposals from the update to `26a102f16` (v0.1.195)"
+  has P1503 and P1504.
 - **Steps:** 10, 12, 14.
 - **State:** all open.
 - **The main finding:** the reference has five levels (`ask`, `edits`,
@@ -391,3 +395,94 @@ P1305 are in [`custom-mcp-servers.md`](custom-mcp-servers.md), and P1306 is in
 **Corrections of our documents.** The research file corrects section 3.4
 rule 5 and section 3.11 point 4 (see its section "Changes up to
 `eb9059671`").
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)", changes 9 to 12. Each line of the reference here
+is at `26a102f16`. The main session gives the P-numbers.
+
+- **P1503 (step 10, `bot-core`, the level rule, with P114). A thread that
+  goes back to the model of its bot never gets a wider level than its own.**
+  When the own level of the thread does not exist on the engine of the bot,
+  the thread takes the widest level that the engine has and that is within
+  its own level (`Ord` of P114). With no such level, it takes Ask. The
+  thread keeps its own grants. A wider level needs a person.
+  - **Problem in the reference:** since v0.1.194 the thread takes the
+    level of the bot, with no compare of the two levels
+    (`packages/phone-protocol/src/approval-mode.ts:119-126`;
+    `server/store.ts:2069`; commit `36b4e3337b`). `levelWithin` exists
+    (`approval-mode.ts:10-11`) but is not called. So a thread at Edits on
+    Claude, whose bot is at Full on Codex, comes back at Full. The path
+    `healThreadModel` does this with no person, when the model of the thread
+    is not available (`server/index.ts:2678-2687`). The thread also takes
+    the `alwaysAllow` of the bot (`approval-mode.ts:125`). Derived, not
+    run: the test covers only Custom to Full
+    (`server/thread-model.test.ts`). The release problem: "The approval
+    model changed" (section 5 of `../research/changelog.md`; v0.1.109
+    "Bots start with Full access, on every engine", and v0.1.194 for this
+    change).
+  - Options:
+    - (a) Follow the reference: the level of the bot, where its engine has
+      it.
+    - (b) This proposal: the narrower supported level, else Ask.
+  - Done when: a test moves a thread at Edits back to a bot at Full on an
+    engine with no Edits, and the thread is at Ask.
+- **P1504 (steps 3 and 10, `bot-engine`, with P113 and P961). A driver
+  states if it raises approval requests. An engine that raises none does
+  not offer Ask.** The capability is a field of the driver, not a list of
+  names. On such an engine the picker offers only the levels that the
+  engine can keep. Ask on it is a typed refusal that says why. Local
+  computer control reads the same capability.
+  - **Problem in the reference:** the SDK coding engine raises no approval
+    requests (`server/drivers/grok-build/driver.ts:62-66`, `:203-204`;
+    commit `b9f47c2692`, v0.1.194). Ask and Auto start the same bridge,
+    with the reviewer of the SDK on (`driver.ts:64-65`;
+    `server/drivers/acp/core.ts:857-859`). On Windows, Ask also has no
+    sandbox (`driver.ts:65`). But `supportsApprovalMode` still offers Ask
+    (`approval-mode.ts:22-26`). So a person who picks Ask gets no card, and
+    the safety floor sees no request (derived, not run). The reference knows
+    the gap: it turns off local computer control because "nothing could ask
+    the person" (`driver.ts:203-204`; `server/contracts.ts:302-303`). The
+    only list that names the engine is the list of reviewers
+    (`approval-mode.ts:45`). The release problem: "The approval model
+    changed" (section 5 of `../research/changelog.md`; v0.1.55, v0.1.74,
+    and v0.1.194 for this engine).
+  - Options:
+    1. Follow the reference: Ask on such an engine means "the reviewer of
+       the engine decides".
+    2. This proposal: the capability, and no Ask on such an engine.
+    3. The capability, and Ask stays, with a line on the picker that says
+       that the engine decides alone.
+  - Done when: a fake driver without the capability refuses a turn at Ask
+    with a typed refusal.
+
+## New facts at `26a102f16` for proposals that exist
+
+- **P115.** The fail-closed points of Claude are now in
+  `server/drivers/claude-asks.ts`: a late ask (`:51`), the 15-minute deny
+  (`:46`, `:62`), the withdrawn call (`:61`) and the drain (`:69-91`). The
+  proxy `server/permission-proxy.ts` and its test are deleted, so the source
+  line of P115 names files that are gone. The case "the broker dies" no
+  longer exists. The proposal stays.
+- **P119.** The Claude mode is still an option of the query when it starts
+  (`server/drivers/claude.ts:676-680`, `:855-859`). Whether a changed mode
+  starts a new process at `26a102f16` was not verified.
+- **P113.** The removed driver kinds left the name lists
+  (`approval-mode.ts:24`, `:45`), and the SDK coding engine joined the list
+  of reviewers. P1504 adds one more capability to P113.
+- **P1307.** It still holds. The line `server/index.ts:6434-6435` is now
+  `:6427`. The card of a Claude form is at
+  `server/drivers/claude-elicitation.ts:72-91` (`requiresExplicitApproval`
+  at `:81`), and its answer path at `:98-112` still does not check who
+  answered.
+- **P120.** The release note of v0.1.195 says that Claude's questions now
+  reach the person at Full (`claude.ts:814-815`). This is point 2 of P120
+  for Claude.
+- **The department bridge.** No level crosses a hop that only the
+  department bridge allowed (`server/host/delegated-level.ts:36-46`;
+  `server/host/spawn-level.ts:40`). This is a new rule for the delegated
+  level of step 14. No proposal of this file is wrong after it.
+
+**Corrections of our documents.** The research file corrects sections 3.1,
+3.3, 3.6, 3.8 and 3.16 (see its section "Changes up to `26a102f16`").

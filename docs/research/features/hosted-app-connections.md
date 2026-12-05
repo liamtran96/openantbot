@@ -10,7 +10,13 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - `26a102f16` (2026-12-05, the tag v0.1.195): the section "Changes up to
+    `26a102f16` (v0.1.195)" and each statement marked "(changed in
+    v0.1.195)". Updated on 2026-12-05 to commit `26a102f16`, the tag
+    v0.1.195. Only what the range from `eb9059671` to `26a102f16` changes
+    was updated. The range from `54a74441f` to `b73c43d5e` is still not
+    read for this file.
   - `eb9059671` (2026-12-03, the release merge #8451 and the tag v0.1.193):
     the section "Changes up to `eb9059671` (v0.1.193)" and each statement
     marked "(changed in v0.1.193)". The range from `54a74441f` to
@@ -455,6 +461,76 @@ tag --contains` gives v0.1.193 for each commit.
    `server/provider-tool-allow.ts:12-21` does not move. Most of these
    lines moved before `b73c43d5e`. The reader did not map the other
    citations of this file.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section has only the range from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (2026-12-05, the tag v0.1.195). Each line number in this
+section is at `26a102f16`, unless it has another commit as a prefix.
+`git tag --contains` gives v0.1.195 for `5f6c54751`. One commit changes
+this feature: `5f6c54751` ("Team Cloud: a new connection is each person's
+own, Settings → Apps included", #8601).
+[`connected-apps.md`](connected-apps.md) has the whole commit in its
+section "Changes up to `26a102f16` (v0.1.195)".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| On a Team Cloud, the posting service becomes the team's when it is first added and no scope is recorded | `5f6c54751` | v0.1.195 | `server/postiz/service.ts:82` | none (point 1) |
+| On a Team Cloud, a remote MCP server that sends no credential of the team becomes each person's own at its first sign-in need. This can apply to the hosted app and to Composio Connect | `5f6c54751` | v0.1.195 | `server/host/team-connections-host.ts:111-121`, `:517-519`; `server/mcp-oauth.ts:322-332` | none (point 2) |
+| A removed MCP server is forgotten. When it comes back, it is new | `5f6c54751` | v0.1.195 | `server/host/team-connections-host.ts:522-525`; `server/team-connections.ts:104-106` | none (point 1) |
+
+1. **The posting service on a team.** When the save adds the `postiz`
+   server and nothing is recorded for it, the server sets its scope to
+   `team` (`server/postiz/service.ts:82`). So the organisation key of the
+   posting service stays one connection for all, as before. The save
+   writes the server first and the scope after it (`:81-82`). A remove
+   calls `forgetServer`, which drops the scope
+   (`server/host/team-connections-host.ts:522-525`). A new add then sets
+   `team` again.
+2. **The hosted app on a team** (derived from the code, not run).
+   - The card adds the server with no header and no OAuth config
+     (section 3.5). So `serverAdded` does not claim it: that needs an OAuth
+     config or exactly one header
+     (`server/host/team-connections-host.ts:517-519`).
+   - The server is "personal": remote, with no `runsOn`, and it sends no
+     credential of the team (`:111-112`). It becomes `person` when
+     `requireSignIn` runs for it and the manager holds nothing for it
+     (`server/mcp-oauth.ts:322-332`;
+     `server/host/team-connections-host.ts:118-121`). The comment says: "A
+     probe that sent no credentials found that the server wants a sign-in
+     this entry doesn't hold" (`server/mcp-oauth.ts:322-323`).
+   - The card starts the sign-in at once after the add (section 3.5,
+     step 4). The reader did not check whether a probe calls
+     `requireSignIn` before that sign-in writes its entry. When the entry
+     comes first, the server stays the team's.
+   - Problems of section 5: "A secret or an access right in the wrong
+     place" is fixed in part. An admin's own sign-in to a new hosted app
+     no longer reaches each bot of the team, when the probe comes first.
+3. **Other changes of the range.** `server/credential-env.ts` adds one
+   key of a new chat engine to the list of workspace keys and deletes
+   each spelling of a name (`:8`, `:70-75`). `server/routes/config.ts`
+   and `server/config.ts` add that engine's key and a video setting. No
+   line of the posting service or of the hosted app changes there.
+4. **Lines that moved.**
+
+   | File | Old | At `26a102f16` |
+   |---|---|---|
+   | `server/postiz/service.ts` (at `96ff84455`, the same at `eb9059671`) | `:2-3`, `:32`, `:119-128`, `:149-163`, `:149-181`, `:167-181` | `:2-3`, `:32`, `:120-129`, `:150-164`, `:150-182`, `:168-182` |
+   | `server/index.ts` (at `eb9059671`) | `:6421`, `:6442-6447`, `:6448-6452`, `:11625` | `:6414`, `:6435-6440`, `:6441-6445`, `:11620` |
+   | `server/routes/config.ts` (at `eb9059671`) | `:450-451` | `:453-454` |
+   | `server/credential-env.ts` (at `eb9059671`) | a line from 8 to 58 | 1 higher |
+   | `server/user-errors.ts` (at `eb9059671`) | a line from 55 to 153, from 154 to 242 | 13 and 15 higher |
+
+   `server/provider-tool-allow.ts`, `server/auto-approve.ts` and
+   `packages/phone-protocol/src/outbound.ts` do not change in this range.
+   The other citations of this file are at older commits, and the reader
+   did not map them.
+5. **The broker serves a second job.** From v0.1.194 the same Worker,
+   `cloudflare/composio-broker/src/index.ts`, also serves the hosted MCP
+   link for outside agents. It sends `GET /` to the product's MCP page
+   (`:835`), serves the link routes (`:840-842`) and runs an hourly sweep
+   (`:892`). [`mcp-server.md`](mcp-server.md) section 3.8 describes it.
+   The app connection routes of this file do not change.
 
 ## 2. Files read completely
 
@@ -1433,6 +1509,14 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
     `54a74441f`). Reason: "A secret or an access right in the wrong place".
     Items 1 and 2 and the one approval function of changelog section 7
     cover it.
+16. **Whose connection a new server is does not depend on timing.** On a
+    Team Cloud, a hosted app becomes each person's own only when a probe
+    finds that it needs a sign-in before any sign-in entry exists
+    (`26a102f16:server/mcp-oauth.ts:322-332`;
+    `26a102f16:server/host/team-connections-host.ts:118-121`). The card
+    starts its sign-in at once after the add (section 3.5) (new in
+    v0.1.195). Reason: "A secret or an access right in the wrong place".
+    The scope is a field that the add itself sets.
 
 **Problems of changelog section 5 that the reference has here:**
 
@@ -1536,3 +1620,11 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
     writes the summary "Run mcp_…".
   - `server/index.ts` was read only at `eb9059671` lines 6421-6453 and
     11625.
+- From the update to v0.1.195:
+  - Whether a probe calls `requireSignIn` for the hosted app before the
+    card's sign-in writes an entry. So whether the hosted app becomes
+    `person` on a Team Cloud is not known
+    (`26a102f16:server/mcp-oauth.ts:322-332`).
+  - The tests of `5f6c54751` were not run. Only the names of
+    `server/postiz/service.test.ts` and
+    `server/host/team-connections-host.test.ts` were read.

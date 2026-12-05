@@ -5,7 +5,7 @@ deny lists of a bot for native tools and MCP tools, the selector syntax, the
 sub-names of the agent tools, the MCP gate, the "Tool selection" card of the
 Access settings, and the table of engine support.
 
-- Reference project: the local clone, three commits.
+- Reference project: the local clone, four commits.
   - `83d18e3af`: all parts, unless the text names another commit.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that has the mark "(changed
@@ -16,6 +16,10 @@ Access settings, and the table of engine support.
     to `eb9059671` (v0.1.193)". A line number in that section is at
     `eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read
     for this file.
+  - `26a102f16` (2026-12-05, the tag v0.1.195): the section "Changes up
+    to `26a102f16` (v0.1.195)". Updated on 2026-12-05 to commit
+    `26a102f16`, the tag v0.1.195. Only what the range
+    `eb9059671..26a102f16` changes was updated.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -36,7 +40,7 @@ keep a tool away from a bot.
 The terms:
 
 - **Native tool**: a tool that the engine itself has, for example `read` in
-  Pi or `read_file` in Grok CLI.
+  Pi or `read_file` in the retired coding CLI.
 - **MCP tool**: a tool that an MCP server gives. MCP (Model Context
   Protocol) is the JSON-RPC protocol between an engine and a tool server.
 - **Selector**: one line that names tools. `native:read` names one native
@@ -100,7 +104,7 @@ This file adds:
 2. the phone batch rule, the mount test `canUseMcpServer` and the widen
    test `toolScopeWidens` in full (section 3.1).
 3. how each engine applies the scope: Claude Code, Codex, the ACP core,
-   Grok CLI, Pi and the chat driver (section 3.6).
+   the retired coding CLI, Pi and the chat driver (section 3.6).
 4. the gate details: the call target, the directory mode and the remote
    proxy (section 3.7).
 5. which checks read the live scope during a turn, and which use the copy
@@ -132,7 +136,7 @@ The core files of this feature have no diff in this range:
 `server/drivers/turn-mcp.ts`, `server/mcp-directory.ts`,
 `server/mcp-remote-proxy.ts`, `server/engine-prestart.ts`,
 `server/chat-apps-mcp.ts`, `src/lib/bot-duplicate.ts`,
-`server/routes/bots-create.ts`, the team file and team apply, Grok and the
+`server/routes/bots-create.ts`, the team file and team apply, the retired coding CLI and the
 permission proxy. The save route and the store change only in other
 fields. `toolScope` is still not a field that a Team Cloud editor can send
 (`server/request-auth.ts:602-604`).
@@ -231,6 +235,88 @@ same.
 Line counts at `eb9059671`: `server/mcp-gate.ts` 446 (428 at `83d18e3af`,
 441 at `54a74441f`), `server/provider-tool-allow.ts` 84,
 `server/drivers/chat-mcp-tools.ts` 1000.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the range `eb9059671..26a102f16`. `eb9059671` is the
+tag v0.1.193, and `26a102f16` is the tag v0.1.195. Each line number in this
+section is at `26a102f16`. This update read the owned commits `b13a408317`
+and `dfd5e0fe70` whole (backend files), the diff of
+`shared/tool-scope-support.ts` in `08555d2757`, and the diff of each cited
+file that the range changes. The scope rules (`tool-scope.ts`, the call
+check of the gate and the filter of the list) do not change in what they
+decide.
+
+The release note of v0.1.194 says that the two retired engines are now
+one SDK coding engine, and that this engine has no approval cards of the
+reference.
+Release note of v0.1.195 (section "MCP"): "Tool search on every engine
+except Antigravity and other ACP engines".
+
+1. **The support table loses two engines and gets one** (`08555d2757`).
+   - `grokAgent` (`native-and-mcp`, the retired ACP coding CLI of
+     `server/drivers/acp/grok.ts`) and `cursorAgent` (`mcp`) are gone. The
+     SDK coding engine is new, as `grokBuild: "mcp"`
+     (`shared/tool-scope-support.ts:5`).
+   - The table now has 30 entries: 10 `native-and-mcp` and 20 `mcp`
+     (`:4-9`).
+   - So an engine that runs code and reads native tools no longer accepts
+     a native narrowing. A scope that narrows native tools on the SDK
+     coding engine gets "native tool selection is not supported by this
+     engine" (`:16-21`).
+   - Problem of section 5: "A feature added, then removed or reversed".
+     The inline profile of the retired CLI (section 3.6) is gone with it.
+2. **No ACP engine can narrow native tools now** (`08555d2757`). The ACP
+   core keeps the hook `toolScopeSessionParams` (`server/drivers/acp/core.ts:100`)
+   and its refusal (`:852-854`). A search of `server/` at `26a102f16`
+   finds no engine that implements the hook. Before, only the retired CLI
+   had it.
+3. **The SDK coding engine and a tool selection** (`08555d2757` and the
+   commits of v0.1.194). With a tool selection, the engine loads none of
+   the person's or the project's settings of its SDK, "so only the
+   selected servers are there" (`server/drivers/grok-build/driver.ts:68-74`).
+   It gets the servers of the turn in the ACP form, so each server is
+   behind a gate with the scope (`server/drivers/grok-build/agent-host.ts:76-84`;
+   section 3.6, "ACP core"). The SDK raises no approval requests
+   (`server/drivers/grok-build/driver.ts:62-63`).
+4. **The tool search keeps the scope** (`dfd5e0fe70`). The commit adds a
+   search to the gate of a command server, and one search for Pi.
+   - The gate: the call check of the scope comes first
+     (`server/mcp-gate.ts:347-361`). Then the gate answers its own
+     search (`:369-379`). It builds the search catalog from the list after
+     the scope filter (`:454-462`, then `:463-468`). So the catalog holds
+     only allowed tools.
+   - Pi: the extension filters each server's tools by the scope before
+     the menu (`server/drivers/pi-mcp-extension.ts:768`). A call through
+     the search runs the same `run` step, with the scope check and the
+     approval card (`:728-731`). The names of the search tools pass the
+     active-tool filter (`:636`, `:846`).
+   - The chat driver: no change to the scope checks. A scope still turns
+     off the merge of two servers at the same address
+     (`server/drivers/chat-mcp-tools.ts:543`).
+   - [`agent-tools.md`](agent-tools.md) owns the tool menu.
+5. **The selection of one bot holds up to 100 servers** (`b13a408317`).
+   A bot update refuses more than 100 names (`server/routes/bot-patch.ts:400-401`).
+   The tool scope has its own limits, which do not change.
+
+Cited lines that move by `26a102f16`. The code at each new line is the
+same.
+
+| Cite at `eb9059671` | Line at `26a102f16` |
+|---|---|
+| `server/mcp-gate.ts:322-336` (the call check) | `:347-361` |
+| `server/mcp-gate.ts:395-404` (the app-only filter) | `:444-453` |
+| `server/mcp-gate.ts:405-413` (the scope filter of the list) | `:454-462` |
+| `server/mcp-gate.ts:414-416` (the schema fit) | `:470-472` |
+| `server/mcp-gate.ts:422-427` (the tool limit and the share) | `:478-483` |
+| `server/drivers/chat-mcp-tools.ts:356` | `:368` |
+| `server/index.ts:6441-6447` | `:6434-6440` |
+| `server/department-access.ts:108-116` | `:116-124` |
+
+Line counts at `26a102f16`: `server/mcp-gate.ts` 502,
+`server/drivers/chat-mcp-tools.ts` 931, `shared/tool-scope-support.ts` 24.
+The file `server/drivers/acp/grok.ts` is deleted, so each cite of it in
+this file is a cite of a file that no longer exists.
 
 ## 2. Files read completely
 
@@ -566,6 +652,9 @@ The support table (`shared/tool-scope-support.ts:4-9`) has 31 entries:
   `customAcp`, `antigravityAgent`, `museCode`.
 - A test checks that the keys are the same as the built-in drivers
   (`server/drivers/tool-scope-coverage.test.ts:6`).
+- (changed in v0.1.195) At `26a102f16` the table has 30 entries: 10
+  `native-and-mcp` (no `grokAgent`) and 20 `mcp` (no `cursorAgent`, and
+  the SDK coding engine as `grokBuild`) (`shared/tool-scope-support.ts:4-9`).
 
 The table of the user document has fewer engines
 (`docs/tool-selection.md:99-103`). It does not have OMP, Mistral Vibe,
@@ -608,7 +697,7 @@ Cline, Copilot and others.
    exists. If one does: "Codex has an MCP server outside the selected
    configuration. ... No prompt was sent." (`:1214-1229`).
 5. The scope matches the server name before a rename. A custom `notes`
-   can be mounted as `notes_openmausbot` (`:497-505`).
+   can be mounted as `notes_<product>` (`:497-505`).
 6. The scope is in the spawn contract, so a changed scope starts a new
    process (`:546-547`).
 
@@ -617,7 +706,7 @@ Cline, Copilot and others.
 1. `sendTurn` parses the scope and throws on a bad one (`:862-864`).
 2. A scope that narrows native tools needs the hook
    `toolScopeSessionParams`. Without it: "native tool selection is not
-   supported by this engine" (`:865-867`). Only Grok has the hook
+   supported by this engine" (`:865-867`). Only the retired coding CLI had the hook
    (`grok.ts:563-570`). The capability object has no flag for this
    (`acp/capabilities.ts:4-22`).
 3. The MCP servers come from `turn-mcp.ts`: it drops each server that
@@ -628,7 +717,7 @@ Cline, Copilot and others.
 5. The permission path of ACP has no scope check (`core.ts:564-700`). So
    the gate is the only MCP check on this path (inference).
 
-**Grok CLI** (`native-and-mcp`, `server/drivers/acp/grok.ts`):
+**The retired coding CLI** (`native-and-mcp`, `server/drivers/acp/grok.ts`, removed in v0.1.194):
 
 1. A scope that narrows native tools becomes an inline agent profile in
    `_meta.agentProfile` (`:563-570`).
@@ -637,9 +726,9 @@ Cline, Copilot and others.
    `:341-366`).
 3. Only version 1.0.41 is accepted (`:345-348`). MCP tools need
    `native:search_tool` and `native:use_tool` (`:349-351`).
-4. Grok does not accept an empty list. For an empty selection the profile
+4. The CLI does not accept an empty list. For an empty selection the profile
    lists `read_file` and puts it in `disallowedTools` (`:362-364`).
-5. The driver joins the scope with the person's own Grok profile. It
+5. The driver joins the scope with the person's own profile of that CLI. It
    refuses what it cannot read safely (`:287-339`).
 6. Before the prompt, it asks `_x.ai/mcp/list` for up to 10 seconds. It
    refuses the turn when a server is outside the selection, when a listed
@@ -776,7 +865,7 @@ ends:
 1. the scope in the input of the engine, and so each gate of the turn
    (`index.ts:7500`, `:10165`). The gate gets the scope in its environment
    at its start.
-2. the native profile of Grok, the extension config of Pi and the server
+2. the native profile of the retired coding CLI, the extension config of Pi and the server
    list of the chat driver (section 3.6).
 3. the MCP mounts of the turn and the cloud computer
    (`index.ts:7783-7785`, `:7812`, `:7834`, `:9670`, `:9809`).
@@ -808,8 +897,8 @@ of Claude Code, Codex and the ACP core (section 3.6).
 | Selectors in one list | 256 (allow and deny each) | `tool-scope.ts:19`, `:57` |
 | Characters in one selector | 1,024 | `tool-scope.ts:20`, `:29` |
 | Server name | `^[a-z][a-z0-9_-]{0,31}$` | `tool-scope.ts:15` |
-| Grok CLI version | 1.0.41 only | `grok.ts:345-348` |
-| Grok MCP catalog wait | 10 s | `grok.ts:581` |
+| Version of the retired coding CLI | 1.0.41 only | `grok.ts:345-348` |
+| MCP catalog wait of the retired coding CLI | 10 s | `grok.ts:581` |
 | Chat tool limit | 128, after the filter | `shared/tool-budget.ts:2` |
 | Directory mode | past 40 tools or 100,000 characters | `mcp-directory.ts:18-21` |
 
@@ -906,10 +995,10 @@ change of bot makes a new card (`:750`).
    - the syntax line: "Use original names: native:NAME or mcp:SERVER:NAME.
      native:* and mcp:SERVER:* include all tools in that group. Exclude
      wins." (`en.json:7412`).
-   - for Grok CLI only: the version note and the need for
+   - for the retired coding CLI only: the version note and the need for
      `native:search_tool` and `native:use_tool` (`en.json:7413`).
 5. The Allow placeholder depends on the engine (`:50-52`): Pi
-   `native:read`, `native:edit`, `native:write`. Grok
+   `native:read`, `native:edit`, `native:write`. The retired coding CLI
    `native:read_file`, `native:search_replace`, `native:write`. An `mcp`
    engine `native:*`, `mcp:mail:read_notes`.
 6. Alerts: the engine warning (`en.json:7414-7415`, "This selection will
@@ -955,19 +1044,19 @@ The Save button has its own classes, not `.ui-button` (`DESIGN.md:290`,
 | `server/mcp-gate-config.test.ts` (207) | `allow: []` is valid. The scope reaches the gate and the directory proxy |
 | `server/tool-scope.e2e.test.ts` (190) | Save, clear, 400 for bad values, 403 for a client session, 400 on the profile route. New-bot defaults. The scope is on disk before a failed greeting. A bad stored scope blocks a direct turn, a room and a goal, and starts no engine |
 | `server/drivers/tool-scope-coverage.test.ts` (18) | Each built-in driver has a row. `{allow: "all"}` is invalid. Only `native-and-mcp` engines accept `{allow: []}` |
-| `server/drivers/acp/tool-scope.test.ts` (168) | The Grok profile and its join with the person's profile. Refusals of what Grok cannot read. The gate and the token for an ACP server. Gemini refuses a native scope, also at Full access |
+| `server/drivers/acp/tool-scope.test.ts` (168) | The profile of the retired coding CLI and its join with the person's profile. Refusals of what that CLI cannot read. The gate and the token for an ACP server. Gemini refuses a native scope, also at Full access |
 | `codex.test.ts`, `claude.test.ts` (ranges) | `{allow: []}` refused. Servers of `config.toml` turned off. A server outside the selection stops the turn. The rename of a server |
 | `pi-mcp-extension.test.ts`, `chat-mcp-tools.test.ts`, `openai-chat.test.ts` (ranges) | The three layers of Pi, no tools on a failure. The filter before the 128 limit. An excluded call returns `{ok: false}` |
 | `server/store.test.ts`, `bot-patch.test.ts` (ranges) | Widen after the save. Narrow at once. A narrowing during a turn is accepted |
 | `src/components/bot-settings/AccessSection.test.ts` (457) | The status lines. The alert for a bad value. The engine warning. The note while busy |
 | `scripts/testing/tool-selection-ui.e2e.test.ts` (151) | A full flow in the real window: save, a wildcard in a name refused, an empty Allow list saved with the engine warning, clear, a 409 shown and a retry, a late error not shown on another bot, a copy keeps the scope, the busy note |
-| `scripts/verify-tool-scope.ts`, `verify-local-tool-selection.ts`, `verify-pi-tool-scope.ts` | Manual checks with the real Grok 1.0.41 and Pi CLIs and a local model. The readers did not run them |
+| `scripts/verify-tool-scope.ts`, `verify-local-tool-selection.ts`, `verify-pi-tool-scope.ts` | Manual checks with the real retired coding CLI 1.0.41 and the Pi CLI and a local model. The readers did not run them |
 
 The verification document lists the checks that were done: Pi 0.99.1 and
-Grok 1.0.41, Codex 0.156.1 and 0.159.2, and a local model (Qwen3.5-2B,
-8,192 context) on Pi and Grok. A drafting scope gave Pi 3 schemas
-(2,297 bytes) and Grok 3 schemas (3,516 bytes), against 25 schemas
-(44,415 bytes) for Grok with no scope
+the retired coding CLI 1.0.41, Codex 0.156.1 and 0.159.2, and a local
+model (Qwen3.5-2B, 8,192 context) on Pi and that CLI. A drafting scope
+gave Pi 3 schemas (2,297 bytes) and that CLI 3 schemas (3,516 bytes),
+against 25 schemas (44,415 bytes) for that CLI with no scope
 (`docs/verification/tool-selection.md:54`, `:71-80`, `:99-117`). The other
 engines, a packaged desktop and real accounts were not checked (`:196-201`).
 
@@ -1000,6 +1089,12 @@ Our rules that already differ from the reference:
 - **One transaction for each state change** (`AGENTS.md`). The import and
   the team file make a bot first and set its scope after
   (`team-backup.ts:184-198`, `team-apply.ts:223-229`).
+
+**From the update to v0.1.195.** The support table of the reference is
+still keyed by the driver kind (`shared/tool-scope-support.ts:4-9`). The
+retired engines left the table in one commit (`08555d2757`). Our support
+level is a capability of the driver (P237), so a new engine brings its
+level with it, and no table of names changes.
 
 ## 8. Where we can be better
 
@@ -1065,8 +1160,19 @@ Our rules that already differ from the reference:
 |---|---|
 | The size of the tool list of one turn | Good: the scope filter runs before the schema fit and the count cap (`mcp-gate.ts:393-412`, `chat-mcp-tools.ts:777-779`). Bad: any scope turns off the bridge, so the agents part of the list gets larger (point 5). The card has no count. The selection limits selectors, not tools |
 | A secret or an access right in the wrong place | A loopback caller with no `Origin` header can widen while all bots are idle (`bot-patch.ts:625-663`, P243). The team apply window and the member copy (points 2 and 7). Withheld names are visible (point 6). Vault keys of excluded servers are prepared (`mcp-servers-host.ts:207-212`). An app-only tool is judged by its server only (`chat-apps-mcp.ts:306`). Good: secrets go in a 0600 file or the environment, never in argv (`claude.ts:1073-1078`, `pi.ts:401-413`, `mcp-gate-config.ts:166`), and Codex hides the gate records from the shell (`codex.ts:528-533`) |
-| The tool connection of an engine (section 6) | Six ways to apply one scope: a gate and a strict config (Claude Code), a gate and a check of `config/read` (Codex), a gate for ACP, an inline profile and `_x.ai/mcp/list` (Grok), a three-layer extension and a receipt (Pi), and an in-process filter (chat driver). Each engine that loads its own servers needs a special refusal. Our single connector of D12 makes the gate the one MCP path |
-| One slow or stuck part blocks the others | Codex launch slots are shared by all bots (`codex.ts:418-432`). Grok waits up to 10 s, for one turn only. In directory mode, one catalog read of up to 120 s holds each call on that server (`mcp-remote-proxy.ts:157`, `:262-279`). Background probes of app servers run one at a time, up to 45 s each (`chat-apps-mcp.ts:28`, `:384-418`). A duplicate id ends the gate of one server. The card save has no time limit |
+| The tool connection of an engine (section 6) | Six ways to apply one scope: a gate and a strict config (Claude Code), a gate and a check of `config/read` (Codex), a gate for ACP, an inline profile and `_x.ai/mcp/list` (the retired coding CLI), a three-layer extension and a receipt (Pi), and an in-process filter (chat driver). Each engine that loads its own servers needs a special refusal. Our single connector of D12 makes the gate the one MCP path |
+| One slow or stuck part blocks the others | Codex launch slots are shared by all bots (`codex.ts:418-432`). The retired coding CLI waited up to 10 s, for one turn only. In directory mode, one catalog read of up to 120 s holds each call on that server (`mcp-remote-proxy.ts:157`, `:262-279`). Background probes of app servers run one at a time, up to 45 s each (`chat-apps-mcp.ts:28`, `:384-418`). A duplicate id ends the gate of one server. The card save has no time limit |
+
+**From the update to v0.1.195.**
+
+- No ACP engine now narrows native tools (change 2 of the section "Changes
+  up to `26a102f16`"). The hook `toolScopeSessionParams` and its refusal
+  stay in the core with no engine that uses them
+  (`server/drivers/acp/core.ts:100`, `:852-854`). We add such a hook only
+  with an engine that needs it.
+- The tool search keeps the scope on each path that this update read
+  (change 4). Our runtime can keep that order: the scope check first, then
+  the search catalog from the allowed tools only.
 
 ## 9. Not verified
 
@@ -1091,7 +1197,7 @@ Our rules that already differ from the reference:
 - The draft transport of `NewBotDialog` for the card's save.
 - Whether the gate records of Codex, which are in one shared environment,
   can be read by another gate (`mcp-gate.ts:22`, inference).
-- Whether an inherited Grok `name_override` can rename a tool to an
+- Whether an inherited `name_override` of the retired coding CLI can rename a tool to an
   allowed name (`grok.ts:354`).
 - The manual verify scripts were not run.
 - `docs/verification/engines.md` lines 1-49 and 76-175, and the
@@ -1112,7 +1218,7 @@ Our rules that already differ from the reference:
    `ToolSelectionCard.tsx:1-100`, read in full.
 9. Any scope turns off the bridge and the prestart:
    `agents-bridge-switch.ts:301-304`, `engine-prestart.ts:82`.
-10. Claude Code, Codex, Pi, Grok and `turn-mcp`: the lines of section 2,
+10. Claude Code, Codex, Pi, the retired coding CLI and `turn-mcp`: the lines of section 2,
     row "Lead".
 11. The member copy, the editor fields, the team apply window, the import
     order and the live check of app cards: `bot-duplicate.ts:13-26`,
@@ -1130,3 +1236,15 @@ Our rules that already differ from the reference:
   `server/index.ts`. Their cites are not checked at `eb9059671`.
 - The tests of the key of a generic ACP ask. Nobody here read
   `server/provider-tool-allow.test.ts` at `eb9059671`.
+
+**Not verified in the update to v0.1.195:**
+
+- How the SDK coding engine applies the scope inside its SDK. This update
+  read only `server/drivers/grok-build/driver.ts:60-85` and
+  `server/drivers/grok-build/agent-host.ts:60-160`.
+- The cited lines of the earlier sections in `server/drivers/claude.ts`,
+  `server/drivers/codex.ts`, `server/drivers/acp/core.ts`, `server/store.ts`
+  and `server/request-auth.ts` were not mapped to `26a102f16`. The range
+  changes each of them.
+- No test was run. The scope order of the new search paths comes from the
+  code only.
