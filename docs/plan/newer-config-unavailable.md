@@ -8,6 +8,8 @@ becomes a decision, a pull request or a choice, and its text leaves this
 file.
 
 - **Steps:** 4, 6.
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the section "Update to `26a102f16` (v0.1.195)" adds P1562 and new facts for P22, with lines at `26a102f16`.
+
 - **State:** open. No proposal is decided.
 
 ## Proposals
@@ -146,3 +148,37 @@ file.
   it cannot drop an unknown key from the file (`:1-2`). An unknown
   top-level key is dropped from what it applies
   (`server/config.ts:272`, `:374`). P22 keeps such a key as raw JSON.
+
+## Update to `26a102f16` (v0.1.195)
+
+The facts are in the research file, section "Changes up to `26a102f16`
+(v0.1.195)". Each line number here is at `26a102f16`.
+
+### Proposals
+
+- **P1562 (step 6, refines P22). A privacy setting that cannot be read
+  means "send nothing".**
+  - **Problem in the reference:** the new section `privacy` is strict
+    (`server/config.ts:366`), and its defaults send data: an absent
+    `usageData` or `dailyCheckin` means on (`shared/privacy.ts:28`,
+    `:62-63`). A later release that adds one key under `privacy` makes
+    v0.1.195 ignore the whole file and use the defaults
+    (`server/config.ts:675`). So a person who goes back to v0.1.195 after
+    an update sends usage data and the daily check-in again, with no
+    word. This is the problem of P22 (one unknown key in a strict section
+    ignores all settings), and here it also breaks a privacy choice. It
+    came in v0.1.195. No release of section 5 names the privacy part, so
+    that part is a judgment call.
+  - Proposal: P22 keeps the unknown key. In addition, when the privacy
+    part of the settings fails to parse, each privacy switch is in force
+    as off (send nothing), and the window says why. The type has no
+    default that sends.
+
+### New facts for open proposals
+
+- **P22.** Two more hazards of the same kind: the enum `videoGen.provider`
+  (`server/video-generation-config.ts:8`, v0.1.194), where a new provider
+  of a later release makes the whole file ignored, and the non-strict
+  `live` schema, which drops the new key `live.freeTalk` in v0.1.193
+  (`server/live-config.ts:31`). The second is more evidence for the point
+  of `:113-118` of this file.

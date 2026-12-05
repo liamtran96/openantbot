@@ -1,5 +1,7 @@
 # App settings: the `app_settings` bot tool
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change an entry, a rule, a route or a cited line of this feature. Its line numbers are at `26a102f16`.
+
 Feature row `app-settings.md` of [`../reference-features.md`](../reference-features.md),
 group 3, parts 13 and 61 of [`../README.md`](../README.md). Step 12 of
 [`../../plan/README.md`](../../plan/README.md). Crates: `bot-engine` (the
@@ -118,6 +120,74 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This update read the commits from `eb9059671` (v0.1.193) to `26a102f16`
+(the tag v0.1.195, 2026-12-05) that change `server/app-settings/`,
+`server/direct-apply.ts`, the tool proxy, the settings places or a cited
+line. Each line number in this section is at `26a102f16`.
+
+1. **"Usage analytics" becomes a privacy choice that only the person turns
+   on** (`430f49b319`, v0.1.195).
+   - `general.analytics` is now a window preference with the label "Share
+     usage data and fetch website icons". It was a plain flag before
+     (`server/app-settings/registry-window.ts:46-49`).
+   - A bot can turn it off. The card says "Stop sharing usage data:
+     @devs feedback and website icons turn off too".
+   - A bot that asks to turn it on gets the `personOnly` refusal. This is
+     the reverse of a way in (`:15-18`): there a bot may turn on but not
+     off.
+   - No entry names `privacy.offTheGrid` or `privacy.dailyCheckin` (a
+     search of `server/app-settings/` at the tag finds no `privacy`). So a
+     bot cannot turn on Off the grid or turn off the daily check-in, even
+     when the person asks.
+   - The new places `page:privacy`, `analytics`, `off-the-grid` and
+     `daily-checkin` are in all modes (`shared/settings-places.ts:37`,
+     `:106-108`). So `app_settings` can point the person to them.
+2. **A new key for the secure card.** `minimaxApiKey` maps to the config
+   section `minimax` (`server/app-settings/registry.ts:125`,
+   `server/config.ts:289`, `03369a9ec0`, v0.1.194). A hosted-models
+   server refuses a `minimax` patch with 403 (`server/routes/config.ts:167`).
+3. **A bot's own learned skill write applies at once in every turn**
+   (`c9de4d9379`, v0.1.194). `ownSkillWriteApplies` returns `"level"` when
+   the turn's rule says that the owner must confirm, unless the skill is
+   imported (`server/direct-apply.ts:23-27`, called at
+   `server/index.ts:13383`).
+   - So on a Cloud home, a guest's turn or a turn that a webhook started can
+     change the bot's own learned skill with no owner card. Before, every
+     change from such a turn waited for the owner (`:1-6`).
+   - The skill then reaches the owner's later turns. The file comment
+     names the exception (`:4-5`).
+   - `UNDO_STALE` moves to `:16`.
+4. **No change to the tool itself.** The proxy branch of `app_settings`
+   does not change. It moves to `server/drivers/agents-call.ts:828-832`
+   because other code left the file. `CORE_TOOLS` adds `generate_video`
+   and `generate_speech` on the line of `app_settings`
+   (`server/drivers/agents-tool-groups.ts:36`).
+5. **More places.** `videos` (Advanced, `shared/settings-places.ts:61`),
+   `office-network` (`:39`), `mausbot-mcp` (desktop only, `:78`), two child
+   places of `notifications` (`:102-104`) and the words "text size" for
+   `tool-calls` (`:112`).
+6. **Problems of section 5:** "A secret or an access right in the wrong
+   place" for item 3. Plan P1560.
+7. **Lines that moved.** From `eb9059671` to `26a102f16`:
+
+   | Cite at `eb9059671` | Line at `26a102f16` |
+   |---|---|
+   | `shared/settings-places.ts:56`, `:81`, `:92`, `:104`, `:109` | `:58`, `:85`, `:96`, `:112`, `:117` |
+   | `server/routes/config.ts:130-137`, `:161-162`, `:233`, `:692-693` | `:132-139`, `:164-165`, `:236`, `:696-697` |
+   | `server/index.ts:12685-12746`, `:12688-12691`, `:12732-12741` (internal gate) | `:12683-12744`, `:12686-12689`, `:12730-12739` |
+   | `server/index.ts:12192`, `:12142`, `:12139-12145` | `:12190`, `:12140`, `:12137-12143` |
+   | `server/index.ts:9258-9307` (`undoAppliedChange`), `:9277-9324` | `:9251-9300`, `:9270-9317` |
+   | `server/index.ts:9281`, `:9296`, `:9297`, `:9299`, `:9304` | `:9274`, `:9289`, `:9290`, `:9292`, `:9297` |
+   | `server/index.ts:14061-14063` | `:14060-14062` |
+   | `server/config.ts:213` | `:214` |
+   | `server/drivers/agents-call.ts:967-971` (the `app_settings` branch) | `:828-832` |
+   | `server/direct-apply.ts:15` (`UNDO_STALE`), `:1-5` | `:16`, `:1-6` |
+
+   `server/app-settings/registry-config.ts`, `registry-bots.ts`, `host.ts`
+   and `routes/app-settings.ts` do not change in this range.
 
 ## Changes up to `eb9059671` (v0.1.193)
 
@@ -1456,6 +1526,12 @@ core runs in the desktop process and that we have no HTTP server.
 | A feature added, then removed or reversed | Yes (changed in v0.1.190). The refusal of four window preferences in Simple mode came in v0.1.186 and left in v0.1.190. Now a bot saves them, and the card says "(shows in Advanced mode)" | `registry-window.ts:10-33` at `54a74441f` |
 | Memory and the number of processes | Yes (changed in v0.1.190). A bot can set `desktops.browserIdleTimeout` to 0. On a desktop that keeps each used bot browser open until the app quits | `registry-config.ts:146-151` at `54a74441f`, `src/locales/en.json:11817` |
 
+- At `26a102f16` (v0.1.195): a bot's own learned skill write from a turn
+  that the owner did not drive applies with no card
+  (`server/direct-apply.ts:23-27`). P1560 in the plan.
+- At `26a102f16`: a bot can turn usage data off but cannot turn on Off the
+  grid or turn off the check-in (`registry-window.ts:46-49`). P1559.
+
 ## 9. Not verified
 
 - How `cardAnswerRefusal` decides who may tap Undo (`index.ts:12181`,
@@ -1521,3 +1597,7 @@ core runs in the desktop process and that we have no HTTP server.
   only in Advanced mode (`src/components/settings/pages/AppPages.tsx:179`),
   and the order has no row. This is read from the code. The window was not
   run.
+
+- At `26a102f16`: whether the window also writes `privacy.usageData` to
+  `config.json` when a bot turns off `general.analytics`. The server side
+  only sends the window event (UI, not read).

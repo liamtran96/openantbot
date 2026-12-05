@@ -1,5 +1,7 @@
 # Plan: Localization
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the update to v0.1.195" adds P1561 and new facts for P1228, with lines at `26a102f16`.
+
 The proposals from the research file
 [`../research/features/localization.md`](../research/features/localization.md)
 (batch 14, reference commit `e1cc6a290`). The steps, the pull requests and
@@ -855,3 +857,39 @@ now give the lines at `54a74441f` for `server/index.ts`, `server/config.ts`,
   `f0a4513cb` (`src/locales/zh-tw.json:11039`). Only `zh` shows the English
   line.
 - No older proposal of this file is wrong or not needed after the update.
+
+## Proposals from the update to v0.1.195
+
+The facts are in the research file, section "Changes up to `26a102f16`
+(v0.1.195)". Each line number here is at `26a102f16`.
+
+### P1561. One key for one sentence that the server says in two places (part 1 of P738)
+
+- Kind: a choice. Better than the reference, as a judgment call. No theme
+  of section 5 of [`../research/changelog.md`](../research/changelog.md)
+  names it. It is a case of the row "State in many places" of section 7.
+- **Problem in the reference:** the same English sentence is in two key
+  tables: `chat.notice.engineOwnSignIn` in `server/chat-notices.ts` and
+  `serverError.engine.ownSignIn` in `server/user-errors.ts`, and also the
+  `...Shared` pair (`680813cc4b`, v0.1.194). On the same day `7e4292ccca`
+  changed the shared text, and had to change it in both tables. Each
+  language pack has two keys to translate for one sentence, and nothing
+  checks that the two stay equal.
+- Proposal: the catalog of `bot-core` has one key for each sentence. A
+  notice and an error refer to the same key. A test fails when two keys of
+  the English catalog have the same text, except keys on an allow list.
+
+### New facts for the older proposals
+
+- **P1228** (one table of languages builds each list): two more languages
+  in v0.1.194 repeat the case. Persian (`82d8301596`) and Indonesian
+  (`44a070fd18`) each went by hand into the server lines
+  (`server/server-line-packs.ts:6`, `:9`, `:24`), the announcement
+  languages (`shared/announcements.ts:54`), the announcement schema, the
+  saved-step word tables (`server/saved-steps/screen-words.ts:55-84`,
+  `:103-112`) and the activity-log words. Train fixes of `44a070fd18` add
+  the schema and the bundle cap after the first commit.
+- **P1228**: the word normalizer has rules for one script (Persian yeh,
+  kaf and the zero-width non-joiner,
+  `server/saved-steps/screen-words.ts:117-121`). A table of languages can
+  carry the normalizer rules of each language too.

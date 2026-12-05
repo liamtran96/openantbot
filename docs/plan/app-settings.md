@@ -1,5 +1,7 @@
 # Plan: App settings
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "New proposals from the update to `26a102f16` (v0.1.195)" adds P1559 and P1560, with lines at `26a102f16`.
+
 The proposals from the research file
 [`../research/features/app-settings.md`](../research/features/app-settings.md)
 (batch 7, reference commit `96ff84455`). The steps, the pull requests and the
@@ -442,3 +444,52 @@ at `eb9059671`.
   `b73c43d5e`. It is `:104` now.
 - `server/routes/config.ts:208` (at `238f2c67e`) is `:233`.
 - `server/routes/config.ts:677-678` (at `b73c43d5e`) is `:692-693`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The facts are in the research file, section "Changes up to `26a102f16`
+(v0.1.195)". Each line number here is at `26a102f16`.
+
+- **P1559 (decision, step 12, with P290, only if we add privacy switches,
+  P1557 of `environments-and-flags.md`). A bot can move each privacy switch
+  only to the private side.**
+  - The reference lets a bot turn off "Share usage data and fetch website
+    icons", and refuses to turn it on with `personOnly`
+    (`server/app-settings/registry-window.ts:46-49`). We follow that.
+  - **Problem in the reference:** it has no entry for Off the grid or the
+    daily check-in (no `privacy` in `server/app-settings/` at the tag). A
+    person who tells a bot "stop sending anything" gets usage data off,
+    but the daily check-in still goes. Judgment call: no release names
+    this. It came in v0.1.195.
+  - Proposal: one entry for each privacy switch. A bot may turn on Off the
+    grid and turn off the check-in. The reverse is owner-only, with the
+    `personOnly` text. The tier of P293 holds the rule.
+- **P1560 (decision, step 12 and the skills step). A change from a turn that
+  the owner did not drive waits for the owner, a bot's own skill
+  included.**
+  - **Problem in the reference:** since `c9de4d9379` (v0.1.194), a bot's
+    own learned skill write applies at once even in a Cloud home turn that
+    its owner did not drive, such as a guest's turn or a turn that a
+    webhook started (`server/direct-apply.ts:23-27`,
+    `server/index.ts:13383`). Every other change from such a turn waits
+    for the owner (`server/direct-apply.ts:1-6`). The skill then reaches
+    the owner's later turns. So text from a guest or a webhook can become
+    standing instructions for the owner's bot. The release problem: "A
+    secret or an access right in the wrong place" (for example "Web pages
+    no longer get owner access", v0.1.113).
+  - Options:
+    - a. Follow the reference: an own learned skill write applies in every
+      turn, with an Undo note.
+    - b. A turn that the owner did not drive stages the skill write. The
+      owner applies it from a card, as for the other changes of that turn.
+  - Recommended: b. The Undo note of a cannot stop text that the owner
+    never sees from reaching the next turn.
+
+### New facts at `26a102f16` for proposals that exist
+
+- **P290** (some settings are owner-only): the secure card has a new key,
+  `minimaxApiKey` (`server/app-settings/registry.ts:125`).
+- **P901** (a bot sets only values that Settings can show): the new places
+  `page:privacy`, `analytics`, `off-the-grid`, `daily-checkin`, `videos`,
+  `office-network` and `mausbot-mcp` (`shared/settings-places.ts:37-108`).
+  Only `analytics` has an entry.

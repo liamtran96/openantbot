@@ -6,8 +6,13 @@ the data folder). It is for steps 6 and 8 of
 [`../../plan/README.md`](../../plan/README.md): settings and the data folder,
 and the SQLite store with the event log of a thread.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+
 The reference project is the local clone next to this repository, at commit
-`ed8cb7278`. The section "Changes up to `eb9059671` (v0.1.193)" reads the
+`ed8cb7278`. The section "Changes up to `26a102f16` (v0.1.195)" reads the
+commits from `eb9059671` to `26a102f16` (the tag v0.1.195), with lines at
+`26a102f16`. A mark "(changed in v0.1.195)" points to it. The section
+"Changes up to `eb9059671` (v0.1.193)" reads the
 commits from `b73c43d5e` to `eb9059671` (the tag v0.1.193), with lines at
 `eb9059671`. A mark "(changed in v0.1.193)" or "(new in v0.1.193)" points
 to it. The section "Changes up to `b73c43d5e` (v0.1.192)" reads the
@@ -385,6 +390,148 @@ file.
 | `server/index.ts:15132` (`closeMessageDb` at stop) | `:15135` |
 | `server/store.ts:2244-2248` (`needsSeed`, `seedIfEmpty`) | `:2239-2246` |
 | `server/store.ts:420` (the grant recovery) | `:420` |
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the backend commits from `eb9059671` to `26a102f16`
+(2026-12-05, the tag v0.1.195) that touch the store, the data format and
+the release record. Each line number in this section is at `26a102f16`,
+unless a line names another commit. The commits `96d23c7fb9` and
+`fdc03aea58` make the versions 0.1.194 and 0.1.195.
+
+1. **The data format did not change.** The released record is
+   `{ "version": "0.1.195", "writes": 2, "reads": 2 }`
+   (`server/data-format-released.json:1-5`). Both version commits change
+   only `version`. `server/data-format.ts` has no diff in the range.
+   `CONTRIBUTING.md` changes one row of its table of folders (the drivers),
+   not its format rules.
+2. **A SQLite registry store was added and dropped on the same day**
+   (2026-12-03). It never shipped: it is not at the tag, and no release
+   note names it.
+   - `947bc286c6` added `server/registry-sqlite.ts` (875 lines). It kept
+     each bot, room and thread as one row of JSON text in `registry.db`,
+     with the tables `meta`, `bots`, `bot_threads`, `groups` and
+     `group_threads` (`60b2dfbb04:server/registry-sqlite.ts:175-208`).
+   - The pragmas were WAL, `synchronous = NORMAL`, `busy_timeout = 5000`,
+     a 64 MiB journal limit and a 16 MiB cache (`:172`). The file had mode
+     0600 (`:33-40`, `:168-169`).
+   - It was on only with `OMB_REGISTRY_STORAGE=sqlite`. The default stayed
+     the JSON registry (`:24-31`).
+   - It imported `bots.json` at the first start. It imported it again when
+     the signature of `bots.json` changed after its last import
+     (`:308-312`, `:362-384`).
+   - Its header gives the aim: one change writes "one ~400 B row instead
+     of serializing, joining, writing, and fsyncing a multi-megabyte
+     bots.json whole" (`:1-4`).
+   - `8e8f7944a5` fixed two lint warnings in it. `60b2dfbb04` typed room
+     threads as room records, because "pnpm typecheck failed".
+   - `c986ae827f` deleted the file and its test. Its message gives the
+     reason: "It was off by default and not safe to turn on: commits were
+     not synced to disk, a rewritten bots.json replaced newer rows on the
+     next start, turning it off lost everything since, other readers of
+     bots.json saw stale data, and backups copied private threads raw. The
+     faster digest and one-thread rollback stay."
+   - `f1c7c14a8f` puts back `new JsonRegistry()`
+     (`server/store.ts:269`). A search of `server/` at the tag finds no
+     `registry.db` and no `OMB_REGISTRY_STORAGE`.
+   - The lines of the dropped file are at `60b2dfbb04`, because the file
+     is not at the tag.
+3. **What stays from `947bc286c6`: a faster safety digest.**
+   - `botSafetyDigest` now writes a string, a boolean, a number or an array
+     of strings with a length prefix instead of `JSON.stringify`. Other
+     objects, and array items that are not strings, still use
+     `JSON.stringify` (`server/bot-safety-digest.ts:17-32`).
+   - A thread with none of the seven thread fields is skipped
+     (`:45-54`). The seven names are written out by hand in the code
+     (`:47-53`, `:56-62`). They repeat the list `THREAD_SAFETY_FIELDS`
+     (`:13-15`).
+   - The digest keeps the security rule of `:1-4`: a save that writes
+     only some bots compares the digest of each other bot, and writes again
+     each bot whose digest moved. `server/bots-text.ts:43` calls it.
+   - Inferred, not tested: a field added to `THREAD_SAFETY_FIELDS` and not
+     to the hand-written checks is left out of the digest. A change of that
+     field in place is then not saved until its bot is named.
+4. **What stays from `947bc286c6`: a rollback of one thread.**
+   - `commitRegistryChange` takes an optional `touchedTask`. Then the
+     rollback copies the record fields and that one task, not every task of
+     the bot (`server/registry-save.ts:15-46`, the branch at `:32-38`).
+   - Nine calls in `Store` pass the task (`server/store.ts:629-630`,
+     `:1839`, `:1850`, `:1856`, `:1863`, `:2015`, `:2153`, `:2175`,
+     `:2184`, `:2200`).
+   - The rule that the change edits only the record fields and that task is
+     a comment (`server/registry-save.ts:15-17`). No check enforces it.
+   - `commitBotChange` now also passes the thread id to `saveBotThread`
+     (`server/store.ts:630`, `:637`). `JsonRegistry.upsertThread` ignores it
+     (`_threadId`, `server/registry-store.ts:146`). So nothing changes on
+     disk.
+5. **A lookup of a thread by its id uses an index** (`26a102f16a`, the tag
+   commit). `taskByThread` calls `taskIn` (`server/store.ts:1972`).
+   - `server/thread-lookup.ts` (new, 38 lines) keeps a map from thread id to
+     position for each tasks array, in a `WeakMap` (`:6-14`). A hit is
+     checked against the array. A miss scans the array, as before
+     (`:18-30`).
+   - `busyThreads` counts the busy threads in one pass (`:34-38`). The
+     capacity check uses it (`server/index.ts:2192`).
+   - The commit message gives the cause: a bot that routines or webhooks
+     drive "opens a thread for every run, and none are removed, so a bot can
+     hold 10,000+ threads". The old check took "about 250 ms per check at
+     10,000 threads" and "pegged the main thread".
+   - The release note of v0.1.195: "Clouds with many routine or webhook
+     runs no longer freeze."
+   - So the registry has no limit on the threads of one bot, and each run
+     adds one to `bots.json` (from the commit message, not measured).
+   - The keyed create of v0.1.193 still scans all threads of the bot
+     (`server/routes/tasks.ts:228`) or of the room
+     (`server/routes/channels.ts:205`).
+6. **The restart of `runtime.db` reads less** (`5ffaf742b3`, a train
+   commit not given to this file; its part "Avoid loading assignment
+   history during restart recovery").
+   - Two new reads of the store: `unreportedTerminalIds()`, a `SELECT` of
+     ended rows whose JSON has no `reportedAt`
+     (`server/runtime/store.ts:99`, `:250-251`, `:340-342`), and
+     `hasOtherRootInThreadSince()`, which uses the index
+     `assignments_assignee_thread` (`:100`, `:252-253`, `:343-345`, index
+     `:138`).
+   - The restart takes the report-due rows from the first read
+     (`server/runtime/runtime.ts:160`). Before, it read every row. The
+     rerun check of a cut turn uses the second read (`:403-406`). Before,
+     it read all rows of that one thread.
+   - The restart rule of section 3.10 does not change, only how it reads.
+   - `reportedAt` is only in the JSON of the row. So the first read still
+     reads the JSON of each ended row: no column or index has it (inferred
+     from the schema, `:132-143`).
+   - The release note of v0.1.194: "Servers with a long history of bot
+     hand-offs start faster."
+7. **`messages.db`: one more stable order** (`c2145a5773`). The query of
+   the latest bot replies orders a tie on `at` by `rowid DESC`
+   (`server/message-db.ts:902-910`). The notification log has the same rule
+   (`:305`, `:323`). The schema does not change.
+8. **`server/index.ts` is 15,151 lines** (15,152 at `eb9059671`), the
+   number of its ratchet (`scripts/testing/file-size-ratchet.test.ts:19`).
+   `server/store.ts` is still 2,246 lines, and `server/message-db.ts` 992.
+9. Section 5 of `changelog.md`:
+   - Point 2 is a case of "A feature added, then removed or reversed", on
+     one day, before a release.
+   - Points 5 and 6 fix two cases of "One slow or stuck part blocks all the
+     others" (v0.1.194, v0.1.195). The cause of both is history that grows
+     with no limit, read with a scan.
+
+Lines of section "Changes up to `eb9059671` (v0.1.193)" that moved in this
+range (found by the hunks of `git diff`, and the text checked at the tag):
+
+| Cite at `eb9059671` | Line at `26a102f16` |
+|---|---|
+| `server/routes/tasks.ts:212-218` (a known key answers 200) | `:227-233` |
+| `server/routes/tasks.ts:219-225` (the check of the folder) | `:234-240` |
+| `server/routes/channels.ts:200-207` (the same for a room) | `:204-211` |
+| `server/index.ts:2732` (`new Store(`) | `:2733` |
+| `server/index.ts:2811` (the seed) | `:2812` |
+| `server/index.ts:11877` (the backup flush) | `:11875` |
+| `server/index.ts:15135` (`closeMessageDb` at stop) | `:15134` |
+
+The other lines of that section do not move: `server/store.ts`,
+`server/message-db.ts` up to line 906, `server/runtime/store.ts` up to line
+98, `server/task-record.ts` and `server/send-idempotency.ts`.
 
 ## 2. Files read completely
 
@@ -1231,6 +1378,7 @@ modules below are the ones that step 6 plans, and "no module yet" for step 8.
 | `server/data-format.ts`, `CONTRIBUTING.md:112-218` | no module | nothing | **Not in our plan.** P23 is an optional number in the settings file, not a folder marker |
 | `server/doctor/` | no module | nothing | Not in our plan |
 | `server/store.ts`, `server/registry-store.ts` (JSON registry) | `bot-core`, step 8, no module yet | SQLite from the first store (D14) | D14 says SQLite from the first store, with no JSON stage. Step 8 names threads and messages. The plan does not say where the bot records go |
+| The SQLite registry of `947bc286c6`, dropped in `c986ae827f` (changed in v0.1.195) | `bot-core`, step 8 | One SQLite store, with no second store beside a JSON file | The reference tried rows in SQLite beside `bots.json`, with an import when the file changed, and dropped it for five reasons (section "Changes up to `26a102f16`", point 2). Our step 8 has no JSON file to import, so four of the five reasons cannot happen. The fifth, a backup that copies private threads, is P1533 |
 | `server/message-db.ts` | `bot-core`, step 8, no module yet | threads and messages in SQLite with `rusqlite` | The reference has no `user_version`. Since v0.1.190 it sets `busy_timeout = 5000` (`server/message-db.ts:51`) (changed in v0.1.190) |
 | `events/<threadId>.ndjson` (`server/harness/bus.ts`) | `bot-core`, step 8 | the event log of each thread | See `event-bus-fold.md`. The plan does not say if the log is a file or a table |
 | `server/runtime/store.ts` (`runtime.db`) | `bot-core`, step 13 | assignments, events and inbox in SQLite (D8, `docs/comparison.md:60-63`) | Not step 8. Its transaction rule is in `AGENTS.md` from the start |
@@ -1313,6 +1461,17 @@ Each point has a reason of one of these kinds:
     kill. On Windows, its desktop application stops its server with a kill
     (`server/save-batch.ts:75-84`). Reason: less code, and no loss
     window.
+13. **One store back-end, and no switch to a second one** (changed in
+    v0.1.195). The reference put a SQLite registry behind an environment
+    switch, beside `bots.json`, and dropped it on the same day
+    (`c986ae827f`). Reason: a known problem of the reference. Two stores of
+    one record disagree, and turning one off loses the changes since. See
+    P1532 in the plan.
+14. **An index for each lookup that grows with history** (changed in
+    v0.1.195). The reference found by a scan a thread by its id, a thread by
+    its creation key, and the unreported ended work. Two releases fixed two
+    of them (v0.1.194, v0.1.195). Reason: a known problem of the reference
+    ("One slow or stuck part blocks all the others"). See P1536.
 
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
@@ -1321,6 +1480,7 @@ Each point has a reason of one of these kinds:
 | State lost at a restart or a crash | `runtime.db` decides from stored rows (section 3.10). WAL with `NORMAL` can lose the last commits at a power loss. Deferred saves lose up to 1 s. A deleted `messages.db` becomes empty. A failed rename of the legacy folder starts an empty folder (`server/config.ts:686-689`) | Points 5, 7, 12. The row of `changelog.md` section 7 must cite `runtime.ts:125-155` and say if we take the fifth branch |
 | The same work done or delivered two times, or lost | Message upsert on `(thread_id, id)`. Command receipts in one transaction. Enqueue dedupe (`server/runtime/runtime.ts:236-239`). A rerun can repeat an outward action that the port does not see. A report is at least once, a poll at most once. Parked and woken are two transactions | Points 8, 9, 10 |
 | A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22) | Points 3, 4 |
+| One slow or stuck part blocks all the others (changed in v0.1.195) | A thread lookup scanned the whole list of a bot with 10,000+ threads, at each routine tick and webhook call (fixed in `26a102f16a`). The restart read every row of `runtime.db` (fixed in `5ffaf742b3`). The keyed create still scans (`server/routes/tasks.ts:228`) | Point 14, P1536 |
 | Tests that fail by chance | The runtime has a fake Clock with `now` and `monotonic`. The store tests use fake timers. Candidates: `setImmediate` waits, inode checks, real-server starts | The `Clock` trait of `changelog.md` section 7. A test of our store opens an in-memory database |
 
 ## 9. Not verified
@@ -1360,3 +1520,20 @@ Each point has a reason of one of these kinds:
   writes the record again. For `runtime.db` the plain `zod` object
   suggests that it drops the field (inferred, not run). Also whether a
   retry after a delete of the thread makes a new thread (inferred).
+- For the update to v0.1.195: `server/registry-sqlite.ts` was read in
+  ranges at `60b2dfbb04` (1-40, 51-115, 165-215, 300-390), and its test was
+  not read. Whether a test covers the hand-written fields of the digest
+  (`server/bot-safety-digest.ts:47-62`) was not searched. The cost of
+  `unreportedTerminalIds()` on a large `runtime.db` was not measured. The
+  growth of `bots.json` with routine threads comes from a commit message,
+  not from a run.
+- The citations of the older sections (lines at `ed8cb7278`, `54a74441f` and
+  `b73c43d5e`) were not mapped to `26a102f16`. In this range only these
+  cited files move: `server/index.ts` (151 hunks, shifts from -8 to +2), `server/config.ts`
+  (+1 to +3 lines up to line 714), `server/runtime/store.ts` (+2 after line
+  98, +6 after 247, +12 after 333), `server/runtime/runtime.ts` (+3 after
+  403, -2 after 442), `server/runtime-coordinator.ts` (+5 after 448, +10
+  after 822), `server/steer-queue.ts` (+1 after 121) and
+  `server/registry-save.ts` (+2 after 15, +9 after 29). A cite of an older
+  commit moves by the same amount only if it was still correct at
+  `eb9059671`.

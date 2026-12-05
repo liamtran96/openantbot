@@ -25,6 +25,10 @@ read at two commits:
 - Updated on 2026-12-03 to commit `eb9059671` (2026-12-03, the tag
   v0.1.193): the section "Changes up to `eb9059671` (v0.1.193)", with
   lines at `eb9059671`.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the
+  section "Changes up to `26a102f16` (v0.1.195)". Only the range
+  `eb9059671..26a102f16` was read. The lines of the section "Changes up to
+  `eb9059671`" are now at `26a102f16`.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -371,7 +375,7 @@ The clone has no tag v0.1.191. Each line number in this section is at
 
 This section reads the backend commits from `b73c43d5e` to `eb9059671`
 (2026-12-03, the tag v0.1.193) that change a file that this file cites.
-Each line number in this section is at `eb9059671`. The commits are
+Each line number in this section is at `eb9059671` (moved to `26a102f16` in batch 20). The commits are
 `c08ab31bbb` (train Y1), `3ef5c5b61e` (the bots' sandbox on a server of
 your own), and for one file each `8b985987ad` and `ac1c8436d6`.
 `178c9c6475` (the version number) and `62f65afba0` (the key order of a
@@ -407,16 +411,16 @@ new thread) change nothing here. No file mode and no atomic write changed.
    (`server/data/routes.ts:23-26`, `:185`, `:194`). The commit text says
    that before, "the top-level handler answered as a 500 carrying the
    exception text". The top-level handler still sends `e.message` in the
-   body of each error that no route catches (`server/index.ts:14929-14934`).
+   body of each error that no route catches (`server/index.ts:14928-14933`).
    So item 7 of the list "Text from an agent that reaches disk, a log or
    a client with no redaction" in section 3.8 stays true.
 4. **Two more fields in `webhooks.json`, `routines.json` and
    `app-triggers.json`** (`c08ab31bbb`, `server/app-triggers.ts:229`).
    `preferredThreadId` and `lastReportedThreadId` are thread ids, not
    secrets
-   (`server/webhooks.ts:557-563`, `server/routines.ts:88`, `:551-559`).
+   (`server/webhooks.ts:557-563`, `server/routines.ts:88`, `:550-558`).
    They go through the same writers as before: `routines.json` through
-   `OwnedFile` with mode `0o600` (`server/routines.ts:360`). The webhook
+   `OwnedFile` with mode `0o600` (`server/routines.ts:359`). The webhook
    seal key did not change: `sealKey` still makes a new key when
    `webhook-key` cannot be read, and writes it over the same path
    (`server/webhooks.ts:426-437`, the empty `catch` at `:431`, the write
@@ -424,7 +428,7 @@ new thread) change nothing here. No file mode and no atomic write changed.
    true at v0.1.193.
 5. **The seccomp filter file of the bot box moved** (`3ef5c5b61e`). The
    write is the same: `writeFileAtomic(file, seccompBytes(), { mode:
-   0o600 })` (`server/bot-box/box.ts:267`), called at `:394`. The
+   0o600 })` (`server/bot-box/box.ts:269`), called at `:396`. The
    sandbox changes are in [`bot-box.md`](bot-box.md).
 6. **The ChatGPT plan credentials** (`8b985987ad`). The new `signedIn`
    reads the saved sign-in and never writes. An unreadable store counts as
@@ -458,6 +462,102 @@ Not verified in this range:
 - `server/drivers/antigravity-cli-install.ts`: how the CLI install uses
   the rename retry.
 - Whether the release note of v0.1.193 names item 1.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This update reads the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195) that add a private file, change a file mode
+or change where redaction runs. Each line number here is at `26a102f16`.
+No commit of the range changes `server/atomic.ts` or `server/redact.ts`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A new store `network-connectors.json`, at 0600 | `1cd841ae0e` | v0.1.195 | `server/network-connectors.ts:24`, `:72-77`, `:89-90` | 3.2, 3.5 |
+| A new store `tool-usage.json`, at 0600 | `dfd5e0fe70` | v0.1.195 | `server/tool-usage.ts:30`, `:56-74` | 3.2 |
+| The sign-in file of the SDK coding engine: a staged file at 0600, `chmod`, `rename`; its folder at 0700 | `b9f47c2692` (owned by another group) | v0.1.194 | `server/drivers/grok-build/bridge.ts:56-60`; `server/drivers/grok-build/credentials.ts:32`, `:35` | 3.5 |
+| The retired CLI engine and its two writers of `config.toml` are deleted | `08555d2757` | v0.1.194 | `server/drivers/acp/grok.ts` (deleted) | 3.5 |
+| Claude on the Agent SDK: the permission socket and its `chmod` after `listen` are gone. The hook token, `settings.json` and the MCP config stay at 0600 | `963b643762`, `8b015a5728` | v0.1.195 | `server/drivers/claude.ts:828`, `:929`, `:933` | 3.5 |
+| The undated memory lines that a write returns are redacted | `63512f1dd4` | v0.1.194 | `server/workspace.ts:426` | 3.8 |
+
+### New stores
+
+- **`network-connectors.json`** (`server/network-connectors.ts:24`). The
+  store writes the whole file with `writeFileAtomic` at mode 0600 (`:77`).
+  It keeps only SHA-256 hashes of the one-time codes and of the secrets of
+  the connectors (`:46`, `:83-92`, `:104-113`). A read error or a schema
+  error gives an empty list, with no log (`:72-74`). The next `create`
+  writes the file again from that empty list (`:89-90`). So a damaged file
+  is written over, and the old connectors are lost. `renew` and `remove`
+  find nothing in the empty list and write nothing (`:96-97`, `:122-124`).
+- **`tool-usage.json`** (`server/tool-usage.ts:30`). It keeps which MCP
+  servers and tools each bot calls. It is written with `writeFileAtomic` at
+  0600 (`:71`). A read error gives an empty map (`:56-68`). A write error
+  is a warning (`:72-74`). The next flush writes over a damaged file. The
+  data is small and can be learned again.
+- **The sign-in of the SDK coding engine.** The login writes
+  `pending.json` to a staged file with mode 0600, sets 0600 again with
+  `chmod`, and renames it (`server/drivers/grok-build/bridge.ts:56-60`).
+  The folder is made at 0700, and `chmod` 0700 runs again where the OS is
+  not Windows (`server/drivers/grok-build/credentials.ts:32`, `:35`). The
+  comment says that the key is never in the HOME of the engine, "so the bot
+  box never sees it" (`:1-3`).
+- **The temp `mcp.json` of Pi** keeps mode 0600 with its new `menu` field
+  (`server/drivers/pi.ts:413`).
+
+### Writers that are gone
+
+- The two writers of the retired CLI engine's `config.toml`
+  (`server/drivers/acp/grok.ts:250`, `:404-408` at `eb9059671`): the file
+  is deleted.
+- The permission socket of Claude, with mode 0600 set after `listen`:
+  removed with the permission proxy (`963b643762`) and `brokerSocketPath`
+  (`8b015a5728`). The Claude driver still writes the hook token at 0600
+  (`server/drivers/claude.ts:828`) and `settings.json` and the MCP config
+  at 0600 (`:929`, `:933`).
+
+### Redaction
+
+`updateMemory` now returns the undated lines that stay when a write moves
+dated entries. `63512f1dd4` passes the text through `redactSecretsInText`
+before it picks those lines (`server/workspace.ts:426`). So a key that a
+bot wrote in its memory does not come back in the answer of the tool.
+
+### Problems of `changelog.md` section 5
+
+- "A file written over after a failed read": `network-connectors.json`
+  (`server/network-connectors.ts:72-74`, `:89-90`). Here the loss is also
+  a security loss: with an empty list, a listed name goes out on the public
+  path of the box gate (see [`guarded-requests.md`](guarded-requests.md)).
+  `tool-usage.json` has the same pattern, with data of low value.
+- No commit of the range reverses a change of section 6 for files.
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16`, for the cites of this file outside the
+section "Changes up to `eb9059671`". The map starts from the line at
+`eb9059671`. A cite written at an older commit (most of this file is at
+`3aec210`) can already point elsewhere at `eb9059671`.
+
+- `server/bot-box/box.ts`: `:239` is `:241`.
+- `server/config.ts`: `:692` is `:695`.
+- `server/drivers/acp/core.ts`: `:826` is `:824`, `:827` is `:825`.
+- `server/drivers/antigravity-runtime.ts`: `:32-50` is `:34-53`.
+- `server/drivers/claude.ts`: `:1549` is `:1378`.
+- `server/drivers/codex.ts`: `:997` is `:996`.
+- `server/drivers/openai-chat.ts`: `:467` is `:473`, `:526-541` is `:532-547`, `:643-657` is `:664-678`.
+- `server/index.ts`: `:728-730` is `:729-731`, `:731` is `:732`, `:1359` is `:1360`, `:5431` is `:5428`, `:6313` is `:6311`, `:6352` is `:6350`, `:6412` is `:6405`.
+- `server/registry-save.ts`: `:5-25` is `:5-27`.
+- `server/routines.ts`: `:357` is `:356`.
+- `server/runtime/runtime.ts`: `:639` is `:637`.
+- `server/runtime/store.ts`: `:231` is `:233`, `:236-240` is `:238-242`.
+- `server/sessions.ts`: `:297` is `:326`.
+- `server/skills.ts`: `:998` is `:997`.
+- `server/tailscale.ts`: `:161` is `:226`.
+- `server/team-connections.ts`: `:158-159` is `:212-213`, `:166` is `:220`, `:346` is `:400`.
+- `server/usage-ledger.ts`: `:147` is `:153`.
+- Removed at the tag: `server/drivers/acp/grok.ts:250`, `:404-408`. Not
+  mapped: `server/skills.ts:44`, `server/drivers/claude.ts:1172`. By text:
+  `server/config.ts:680-683` starts at `:683` at the tag.
 
 ## 2. Files read completely
 
@@ -763,7 +863,8 @@ config that holds an API key, with no mode:
 `config.toml` (`server/drivers/acp/grok.ts:250`, key at `:246`) and a
 `config.yaml` (`server/drivers/acp/hermes.ts:84`). The same `config.toml`
 is written in another function with `0o600` "from its first byte"
-(`server/drivers/acp/grok.ts:404-408`).
+(`server/drivers/acp/grok.ts:404-408`). Both `grok.ts` writers are removed
+at `26a102f16`: the file is deleted (`08555d2757`, v0.1.194).
 
 **Temporary and download files** mostly use `0o600` and the flag `"wx"`
 (for example `server/browser-relay.ts:187`, `server/workspace-backup-http.ts:248`).
@@ -1338,3 +1439,6 @@ files). No code writes a file, sets a mode or redacts.
   stated in the reference.
 - No test of the reference was run. Each statement about a test comes from
   its source.
+- At `26a102f16`: the whole of `server/drivers/grok-build/`. Only its file
+  writes were read, for this file.
+

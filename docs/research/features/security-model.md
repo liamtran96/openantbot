@@ -8,8 +8,17 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at six commits:
+Read at seven commits:
 
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the
+  section "Changes up to `26a102f16` (v0.1.195)" lists the changes, with
+  lines at `26a102f16`. One reader read the backend diffs of the share,
+  own-home, Tailscale and server-setup commits, and the change of the
+  cited files of the other commits of the range `eb9059671..26a102f16`.
+  It did not read older commits. Three blocks at the end of that section
+  come from the other readers of this update: the Rust relay binary; the
+  secret scrubs, MCP broker tokens, research access and office network;
+  and the device kind at pairing and the user hooks of Claude.
 - Updated on 2026-12-03 to commit `eb9059671` (2026-12-03, the tag
   v0.1.193): the section "Changes up to `eb9059671` (v0.1.193)" lists the
   changes, with lines at `eb9059671`. One reader read the backend diff of
@@ -756,6 +765,310 @@ release note of v0.1.193, so no release text is quoted here.
 | `server/index.ts:15019` (the dispatcher) | `:15018` |
 | `server/routes/internal-mcp.ts:166-167` (the refusal of a `vault:` value) | `:167-168` |
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the backend commits from `eb9059671` (the tag v0.1.193)
+to `26a102f16` (2026-12-05, the tag v0.1.195) that change a trust rule or
+a file that this file cites. Each line number in this section is at
+`26a102f16`. The release v0.1.194 has `40d92c8e76`, `680813cc4b` and the
+trains W1 and W3. The release v0.1.195 has the share commits, `5f7eee71ea`
+and `963b643762`. The secret scrubs, the MCP broker tokens and the Rust
+relay of this range are in other blocks of this update.
+
+1. **Share this computer with a one-time link** (`884335fc17`,
+   `d9b7054e54`, `666c8540cc`, `b058989368`).
+   1. `GET /api/share/addresses` lists where another device can reach
+      this server: the tailnet origin, and `http://<address>:<port>` for
+      each address on the home network (`server/routes/share-computer.ts:52-64`).
+      The home addresses are listed only off a Cloud, a hosted workspace
+      and a team (`server/index.ts:12001`).
+   2. `POST /api/share/link {address, audience, scope}` makes a one-time
+      pairing code and returns `<origin>/pair#code=<code>` (`:84-114`).
+      A managed policy that keeps remote access off refuses with 403
+      (`:85-86`). A session that ended gets 401 (`:88-90`).
+   3. Both routes need `ownerOrAdmin` (`:119`): owner-trust loopback, or
+      a session with `admin` (`server/request-auth.ts:83-85`).
+   4. The address must be one that the server listed, a typed `https`
+      origin, or `http` on a private network. It is never a loopback
+      address. It has no user, password, path, query or fragment
+      (`linkOrigin`, `server/routes/share-computer.ts:68-82`).
+   5. **Own or guest** (`666c8540cc`). Only the body value `own` makes an
+      own link; each other value makes a guest link (`:96`). An own link
+      gets `admin` and `client`, or `client` with `scope: "chat"`. A
+      guest link always gets `client` only (`:97`). The comment: "only a
+      link for the person's own computer may open an admin session;
+      someone else's chats and approves" (`:95`).
+   6. The rule is in the route only. `openPairing` takes any scopes with
+      any audience (`server/sessions.ts:400`, `:418`). The stored
+      `audience` uses `.catch(undefined)`, so a value that does not parse
+      reads as no audience (`:101`).
+   7. The `/api/share/*` routes are not in `CLIENT_ALLOW`. So a guest
+      session cannot make a link.
+2. **The listener on the home network** (`server/lan-share.ts`, new).
+   1. A link for a home address stores `homeAddress` on the pairing, and
+      then on its session (`server/routes/share-computer.ts:100`,
+      `server/sessions.ts:418`, `:568`). `homeAddresses()` gives the
+      addresses of the open links and of the sessions that can still sign
+      in (`server/sessions.ts:437-440`).
+   2. The server opens one listener on each such address that this
+      computer still has. It reads the addresses again every 15 s
+      (`server/lan-share.ts:11`, `:91-118`, `:126-131`). On another
+      network it answers nothing there (`:115`).
+   3. Both ends of each connection must be private
+      (`privateConnection`, `:75-80`). The `Host` header must name the
+      listener's own `address:port`, else 421 (`:52-60`, `:113`).
+   4. A request on this listener comes from a network peer. So it is
+      never loopback trust, and it needs a session
+      (`server/request-auth.ts:206-209`, `:220-223`, `:774-775`).
+   5. With `OMB_LAN=1`, the main listener already holds `0.0.0.0`. Then
+      this listener opens nothing (`server/lan-share.ts:92-97`).
+   6. A managed policy that refuses remote access closes it
+      (`server/index.ts:776`).
+   7. Only a request "from this computer" may make a home link: loopback,
+      not `service` trust, and not a phone that the companion forwards
+      (`server/routes/share-computer.ts:48-50`). Else 403 `lan-off`
+      (`:94`).
+   8. The listener stays open while a session made with a home link can
+      still sign in. So one guest session keeps it open for the life of
+      that session.
+3. **A bot's shell on a self-hosted server can make an admin link.** This
+   holds when three conditions are true:
+   - the loopback trust is `owner`, the default of a server with no
+     hosted setup and no `OMB_LOOPBACK_TRUST` (`server/request-auth.ts:126`);
+     `serve` also gives no owner token then (`server/cli.ts:718-719`);
+   - the server has no desktop token, so a POST needs no proof of the
+     desktop app (`server/request-auth.ts:790-792` applies only with the
+     token);
+   - the bot's shell can reach `127.0.0.1:<port>`. A boxed bot reaches
+     no server route except `/api/internal/*` (`docs/bot-box.md:286`). So
+     this needs the box off: a server on macOS, or a box that is off.
+
+   Then the shell passes `ownerOrAdmin` and `fromThisComputer`. It can
+   make an `own` link with `admin` for the tailnet origin or a typed
+   `https` origin, and it can open the home-network listener. The comment
+   "only this computer's own app opens a door on its home network"
+   (`server/routes/share-computer.ts:48`) holds on the desktop only.
+
+   The admin link is not a new door. Under `owner` trust, a loopback
+   caller has the scopes `admin` and `client`
+   (`server/request-auth.ts:40`), and `POST /api/auth/pairing` already
+   makes a pairing code with a link (`server/index.ts:12560-12592`). The
+   new parts of this range are two: a local process can open a listener
+   on the home network, and a comment says that only the app can do it.
+   This is the known loopback risk (section 3.2, P99). On the desktop,
+   `GET /api/share/addresses` needs no token, so a local process with no
+   `Origin` can read the tailnet origin and the home addresses.
+4. **Paired again** (`884335fc17`). A pairing with `cookie: true` now
+   revokes the earlier session whose cookie the browser sent, for each
+   kind of pairing. Before, only a browser sign-in did it. The new session
+   gets `pairedAgainAt` (`server/index.ts:12434-12435`,
+   `server/sessions.ts:444-449`). So an owner who opens a guest link in
+   their own browser loses the admin session of that browser.
+5. **A guest and a server of one person's own** (`666c8540cc`, then
+   `354574410f`).
+   1. `hasGuests()` is true while a session with `audience: "guest"` can
+      still sign in (`server/sessions.ts:431-434`). An open guest link
+      does not count.
+   2. First (`666c8540cc`) a guest made the server "shared", so the owner
+      stopped being the own-home owner. Then (`354574410f`) a separate
+      fact `guests` came (`server/index.ts:859`,
+      `server/own-home.ts:17-19`).
+   3. At the tag, the owner stays the owner (`server/own-home.ts:30-34`).
+      But `takesMove` and `here` are false while a guest can sign in
+      (`:51-52`). These two gate the moves into this server and the use of
+      a lent computer (`server/index.ts:698`).
+   4. The comment gives the reason: a guest's turns "must never reach a
+      computer lent to this server" (`server/own-home.ts:17-18`).
+6. **Terminal sign-in only for a person at this computer** (`5f7eee71ea`).
+   1. A loopback auth gets the new mark `desktopViewer` when the request
+      has no companion header and either carries the desktop owner token,
+      or comes from a local browser on a development server that trusts
+      local browsers (`server/request-auth.ts:26-28`, `:811-819`). A
+      bot's shell has neither.
+   2. The Claude sign-in by Terminal is offered only to a
+      `desktopViewer` that is not `service` trust and not a phone. It is
+      never offered on a Cloud home, a Team Cloud or with
+      `OMB_CLAUDE_SIGN_IN=in-app` (`server/claude-sign-in-viewer.ts:15-18`).
+      A proxied request or a phone always gets the two in-app steps
+      (`:21-23`).
+   3. `GET` and `POST /api/instances/<id>/auth/terminal` answer 403
+      unless the way is `terminal` (`server/routes/instances.ts:381-390`,
+      `:450-461`).
+7. **New routes for a client session** (rows of `CLIENT_ALLOW`, v0.1.194).
+   A guest of item 1 has only the `client` scope, so these rows are what a
+   guest can call too:
+   - a Team Cloud member's own Claude sign-in, "anywhere else it is not
+     found" (`server/request-auth.ts:352-354`, `680813cc4b`);
+   - the `/btw` side question (`:402-404`, `88c94a39eb`);
+   - the library of one bot (`:383-384`, `26f673797c`);
+   - the owners of a room thread, "names only" (`:464`, `f14e7def1e`).
+8. **The Claude permission socket is gone** (`963b643762`).
+   1. `server/permission-proxy.ts` (263 lines) and its test (445 lines)
+      are deleted. `brokerSocketPath` is deleted from `server/procs.ts`.
+      It made a named pipe in the global namespace on Windows.
+   2. The Claude driver now runs the Claude Agent SDK. Each ask comes
+      through the SDK callback `canUseTool`, in the server process
+      (`server/drivers/claude.ts:1014`,
+      `server/drivers/claude-asks.ts:117-128`). The question tool
+      `ask_user` is an SDK MCP server in the same process
+      (`server/drivers/claude-asks.ts:140-161`).
+   3. So a process of the same user can no longer send an ask that shows
+      as a card. A grep of `server/` finds no permission socket. The box
+      still has its credential, egress and harness sockets
+      (`server/bot-box/box.ts:391-400`).
+   4. The rules of an ask (`server/drivers/claude-asks.ts:40-91`): an ask
+      with no active turn gets a system reply and no card (`:51`). A
+      permission ask is denied after 15 minutes, with source `timeout`
+      (`:46`, `:62`). A question has no time limit. Only an answer with
+      source `user` fills the answers of a question (`:111-112`).
+   5. An ask id that is taken now gets a new UUID (`:52`). Before, the
+      broker denied a second ask with the same id (section 3.9).
+   6. An "Always" allow hands the CLI's own suggested rules back. The
+      comment: "so Claude, not [the reference project], remembers the allow"
+      (`server/drivers/claude-asks.ts:122-124`).
+   7. At Full, a Claude turn still runs with `bypassPermissions`
+      (`server/drivers/claude.ts:676-678`).
+9. **Tailscale** (`40d92c8e76`, v0.1.194).
+   1. With `OMB_TAILNET_CUSTOM_DOMAIN=1` or `true`, the tailnet listener
+      accepts a node name that does not end in `.ts.net`
+      (`server/tailnet-listener.ts:47-49`, `:64-72`). The `Host` list then
+      takes that name (`:191`). The addresses must still be in the range
+      of Tailscale (`:55-59`).
+   2. The route out through a lent computer prefers the computer named by
+      id, then the computer of the session that typed the line, then the
+      newest (`server/device-links.ts:90-107`). The filter by person stays
+      (`:99`). The typing session of a turn is kept in memory, at most
+      2,000 entries (`server/sending-sessions.ts:31-42`).
+   3. A computer record now matches by its environment ids before its
+      name (`server/lent-computers.ts:76-84`). So two computers with one
+      name do not share one record.
+10. **Section 5 of `changelog.md`.** "A secret or an access right in the
+    wrong place" (v0.1.19 to v0.1.193): item 8 closes it for the Claude
+    asks. Item 5 closes it for a guest and a lent computer. Items 3 and
+    1.6 leave two gaps: a self-hosted bot's shell can open the listener
+    on the home network, and the guest rule is in one route. Section 6: the Claude driver is
+    replaced again ("One engine driver"). No commit of the range reverses
+    a trust rule of this file.
+11. **Lines that moved.** `server/request-auth.ts` has 830 lines (798 at
+    `eb9059671`). `server/index.ts` has 15,151 lines.
+
+| Cite at `eb9059671` | Line at `26a102f16` |
+|---|---|
+| `server/index.ts:1441-1447`, `:1441-1452` (section 3.3) | `:1442-1448`, `:1442-1453` |
+| `server/index.ts:1576-1604`, comment `:1575` (section 3.5) | `:1577-1605`, comment `:1576` |
+| `server/index.ts:1485`, `:1589` (the replay capability) | `:1486`, `:1590` |
+| `server/index.ts:11536` (`botSandbox`) | `:11531` |
+| `server/index.ts:12386-12387` (the Boat sign-in callback) | `:12384-12385` |
+| `server/index.ts:12265` | `:12263` |
+| `server/index.ts:15018` (the listen callback) | `:15017` |
+| `server/bot-box/box.ts:233-243`, `:369-372`, `:429-433`, `:446`, `:450`, `:452-462`, `:506-516`, `:509` | `:235-245`, `:371-374`, `:431-435`, `:448`, `:452`, `:454-464`, `:508-518`, `:511` |
+| `server/routes/instances.ts:153-155`, `:157` | `:166-168`, `:170` |
+| `server/drivers/claude-background.ts:31-39` | `:30-38` (`backgroundIsolated`; the file has 38 lines) |
+| `server/drivers/claude.ts:1784`, `:141-142` | `:1655`, `:136-137` |
+| `server/routes/config.ts:130-137`, `:161-162` (plan, P99) | `:132-139`, `:164-165` |
+
+### The Rust relay binary
+
+These facts come from the read of `6b6bc5ba67`, `e81a414a77` and
+`a01de7b35c`. The whole relay is in `headless-server.md`, section
+"Changes up to `26a102f16` (v0.1.195): the Rust relay binary".
+
+- **The Rust relay trusts nothing but its keys.** A host proves itself with an Ed25519 token from the control plane
+  (`relay/rust/src/token.rs:96-180`): at most 12 hours of life (`:7`, `:160-162`), one or two keys for rotation
+  (`:52-77`), the signature checked before any claim (`:134-140`). A renewal must carry the same host id
+  (`relay/rust/src/hosts.rs:399-405`, `token.rs:166-170`).
+- **A phone proves admission without the host's secret on the relay.** The phone sends a 32-byte secret; the relay keeps
+  only its SHA-256 and compares it with the set the host sent, in constant time over all 32 slots, also when the host is
+  absent (`relay/rust/src/hosts.rs:114-131`, `:556`, `relay/rust/src/wire.rs:130-152`). A new admission set closes each
+  session that is no longer admitted (`hosts.rs:429-452`).
+- **The relay never reads a session.** After the splice only binary frames pass, and a text frame closes the session
+  (`relay/rust/src/splice.rs:512-521`). The payload is end-to-end between the phone and the host (test vectors
+  `relay/test/vectors/e2e-v1.json`).
+- **Browsers.** An upgrade with an `Origin` header is refused unless it is the only one, the path is `/v1/phone` and the
+  origin is in `RELAY_PHONE_ORIGINS` (exact `https://` origins, at most 8) (`relay/rust/src/server.rs:619-632`,
+  `relay/rust/src/config.rs:121-149`).
+- **Proxy trust.** Only a peer at `127.0.0.1` (or `::ffff:127.0.0.1`) may set the client address with
+  `X-Forwarded-For`; the last entry counts; a bad entry refuses the upgrade (`relay/rust/src/limits.rs:4-27`,
+  `server.rs:645-650`).
+- **Metrics.** `/metrics` is off with no token; the bearer is compared in constant time over the SHA-256 of both sides
+  (`relay/rust/src/metrics.rs:356-363`); the token has at least 32 characters (`config.rs:163-170`).
+- **Logs carry no identity.** A host id is logged only as 8 hex characters of its SHA-256; no IP address, no token
+  (`relay/rust/src/log.rs:6-52`).
+- **The places proxy refuses an own server for now** (799411de9d). `ACCEPTED` holds only the Cloud place
+  (`server/places/place-proxy.ts:26`); the comment: "an own server's key is refused until this server can tell that
+  server is the person's own; whatever names one is answered here and never forwarded" (`:24-25`). Sessions are kept
+  per place (`:251`).
+- **A dropped store would have leaked private threads.** The commit that drops the SQLite registry says "backups copied
+  private threads raw" (c986ae827f message). It never shipped (no release note, not at the tag).
+
+### Secret scrubs, MCP broker tokens, research access and the office network
+
+Each line number is at `26a102f16`. Item 8 above has the Claude asks
+(`963b643762`).
+
+- **Letter case of secret names.** The engine children, probes, setup
+  and MCP probes strip provider keys in every letter case
+  (`server/credential-env.ts:69-75`; callers `server/cli-probe.ts:73`,
+  `server/cli-setup.ts:45`, `server/drivers/acp/core.ts:342`,
+  `server/drivers/claude.ts:130`, `server/drivers/codex.ts:228`,
+  `server/drivers/muse-code.ts:281`, `server/drivers/pi.ts:293`,
+  `server/mcp-probe.ts:65`; `29c1044b86`, v0.1.194). Exact-name deletes
+  stay: `server/drivers/claude.ts:115-119`, `:124`;
+  `server/drivers/codex.ts:230-232`;
+  `server/drivers/grok-build/driver.ts:147`, `:210`.
+- **A key on no strip list.** `GROK_BUILD_API_KEY` is read by the SDK
+  coding engine (`server/drivers/grok-build/credentials.ts:9`) and is on
+  no strip list (`server/credential-env.ts:95-113`). The box passes it by
+  the prefix `GROK_` (`server/bot-box/env.ts:48-51`, `:73`).
+- **Old MCP grants.** A save of `mcpServers` revokes each broker token
+  that carried a changed or removed server; a token that a conversation
+  stops using is revoked (`server/bot-box/broker-mcp.ts:26-39`;
+  `511f982d56`, `d45191b754`, v0.1.194). The own MCP keys of a Team Cloud
+  member (`people-connections/`, `server/team-connections.ts:7-8`) fire
+  no revoke.
+- **Research access.** Each request of a research call checks the key
+  and the switch of the bot again (`server/routes/x-research.ts:138-148`;
+  `8a134cf650`, v0.1.194).
+- **Office network.** On a Team Cloud the box gate sends a site that an
+  admin listed to a network connector, before any name lookup, and never
+  to the internet while the connector is away
+  (`server/bot-box/egress-gate.ts:5-7`, `:101-117`, `:140-152`;
+  `server/network-connectors.ts:4-9`, `:213-221`). Every bot of the team
+  reaches every listed site (`:9`). The connector routes run before the
+  sign-in gate, with a one-time code and a hashed secret
+  (`server/routes/network-connectors.ts:60-90`; `server/index.ts:12407`).
+  Admin routes need owner or admin (`server/routes/network-connectors.ts:97`).
+- **Personal Claude sign-ins on a Team Cloud.** A Claude subscription
+  sign-in stays in its person's engine home and is never bound into
+  another person's box (`server/engine-homes/layout.ts:49-51`, `:66`;
+  `680813cc4b`).
+- Not verified: the approval behaviour of the SDK coding engine
+  (`server/drivers/grok-build/`). Only its key and file code were read.
+
+### Device kind at pairing, and the user hooks of Claude
+
+- **Device kind** (`44a070fd18`, v0.1.194). A session record has an
+  optional `deviceKind`: `phone`, `laptop` or `desktop`
+  (`server/sessions.ts:95`). An unknown value reads as none
+  (`.catch(undefined)`), so the sessions file still loads and no device is
+  signed out. The value is for display only: the icon and the group in the
+  device list (`server/sessions.ts:93-95`).
+  - The exchange gets the kind from the `platform` of the companion, the
+    user agent or the label (`server/sessions.ts:548-559`,
+    `shared/session-device.ts:53-77`).
+  - `pairingWireFromRequest` reads only the source, the user agent and a
+    known platform (`server/request-auth.ts:287-297`,
+    `shared/session-device.ts:20-24`).
+  - `GET /api/auth/sessions` returns `deviceKind`
+    (`server/sessions.ts:124`, `:220`).
+- **The user hooks of Claude** (`5ffaf742b3`, v0.1.194).
+  `OMB_CLAUDE_USER_HOOKS` counts only when it is exactly `1` in the
+  environment of the server process, never in the saved environment of an
+  engine. Then the person's own Claude Code hooks reach a turn whose
+  setting sources are project only. A guest with no shell never gets them,
+  and the setting sources stay project (`server/drivers/claude.ts:839-845`,
+  `server/drivers/claude-hooks.ts:38`).
+
 ## 2. Files read completely
 
 The subagent of each group read each of these files from the first line to
@@ -886,6 +1199,25 @@ whole backend diff of `3ef5c5b61e`. Completely: `shared/bot-sandbox.ts`
 hunk headers of `git diff -U0 b73c43d5e eb9059671`.
 `server/routes/internal-mcp.ts` the diff of `81bd2fee98`, and 165-169.
 `docs/bot-box.md` 53-87, 211-226.
+
+**Read for the update to `26a102f16`.** All lines at `26a102f16`. The
+whole backend diff of `40d92c8e76`, `884335fc17`, `d9b7054e54`,
+`666c8540cc`, `354574410f` and `b058989368`. The change of
+`server/request-auth.ts` in `680813cc4b`, `5f7eee71ea`, `f14e7def1e`,
+`26f673797c` and `88c94a39eb`. The change of `server/routes/instances.ts`
+in `680813cc4b`, `5f7eee71ea` and `5cbdc1c515`. The deletion of
+`server/permission-proxy.ts` in `963b643762`. Completely:
+`server/lan-share.ts` (150), `server/routes/share-computer.ts` (124),
+`server/own-home.ts` (54), `server/claude-sign-in-viewer.ts` (23),
+`server/drivers/claude-asks.ts` (161), `server/sending-sessions.ts` (42).
+Ranges: `server/request-auth.ts` 80-130, 205-225, 690-830;
+`server/sessions.ts` 90-165, 395-450, 555-570; `server/device-links.ts`
+15-180; `server/tailnet-listener.ts` 1-75, 185-195;
+`server/routes/instances.ts` 160-175, 365-465; `server/index.ts` 776,
+859, 12001, 12415-12440, 15017, 15103; `server/drivers/claude.ts`
+670-700, 1005-1020; `docs/bot-box.md` 15-45, 280-297. The file
+`server/harness-capabilities.ts` has 61 lines at the tag (one more line,
+`speech: true`).
 
 ## 3. How it works
 
@@ -1314,6 +1646,11 @@ person's own engine config reaches the bots".
 
 **A permission request (Claude engine).**
 
+Changed in v0.1.195: the socket and `server/permission-proxy.ts` are gone.
+The asks come through the SDK callback `canUseTool` in the server process.
+Item 8 of the section "Changes up to `26a102f16`" has the new flow. The
+steps below are the flow up to v0.1.194.
+
 1. The Claude CLI calls the MCP tool of `server/permission-proxy.ts`. The
    proxy sends `{t: "ask", id, tool, input}` on a local socket
    (`permission-proxy.ts:212`, `:224`).
@@ -1464,6 +1801,7 @@ Other changes to security rules, found in the git history:
 | Data | Where | Form | Evidence |
 |---|---|---|---|
 | Sessions | `<data>/sessions.json` | `{version: 1, sessions: [...]}`. Each session has `id`, `tokenHash` (64 hex), `label`, `scopes`, `createdAt`, `lastSeenAt`, `expiresAt`, and some optional fields | `server/sessions.ts:64-94` |
+| Session fields of "share this computer" (new in v0.1.195) | `<data>/sessions.json` | `homeAddress` (at most 64 characters), `audience` (`own` or `guest`), `pairedAgainAt` | `server/sessions.ts:97-103` (at `26a102f16`) |
 | Open pairings, stream tickets, lockout counters | memory | lost at a restart | `server/sessions.ts:240-244` |
 | Terminal sign-in requests | memory | `{id, code, verifierHash, state, expiresAt, ...}` | `server/routes/cli-login.ts:70` |
 | Terminal session | Keychain `openmausbot-cli`, or `~/.config/openmausbot/sessions/<name>` (`0600`) | the token | `server/headless/saved-servers.ts:35`, `:153-163` |
@@ -1599,7 +1937,8 @@ then deleted." A card can offer "Use a saved one" with names only
 | `server/approval-mode.test.ts` | The default is Full. A hosted default is Ask. A bad value fails to Ask. |
 | `server/full-access-default.e2e.test.ts` | New bots are Full on Claude, Codex and Droid, and the engine flags. |
 | `server/full-access-workflows.e2e.test.ts` | Product changes apply with no card at Full and as receipts with Undo at Ask. A new Full task without the policy gets 403. |
-| `server/permission-proxy.test.ts` | With no broker, each ask fails closed. A timeout is never the answer of the person. |
+| `server/permission-proxy.test.ts` (deleted in v0.1.195, with the proxy) | With no broker, each ask fails closed. A timeout is never the answer of the person. |
+| `server/share-computer.test.ts` (new in v0.1.195) | The guest link gets the `client` scope only. A home link opens the listener only on the address that it names. Not opened beyond the diff. |
 | `src/components/VaultSettings.test.ts`, `SecretRequestCard.test.ts` | A typed value is not in the page after a save. Analytics never get a key or a part of it. |
 | `src/components/CliLoginCard.dom.test.ts` | The card is above every other layer, and Allow works with Settings open. |
 
@@ -1625,7 +1964,8 @@ feature: `bot-core/src/settings.rs` with the `Secret` type (PR 6.5) and
 | `server/credential-env.ts`, `drivers/*` environment | Copy the environment, remove names | P40 and the changelog §7 proposal: start from an allow list | `bot-engine` step 9, process start |
 | Bot shell as a same-user process | Reads the data folder, the Vault key, the socket | The threat model must name it | `docs/threat-model.md`, step 9 |
 | `server/auto-approve.ts`, `safety-floor*.ts` | The verdict and the floor | Changelog §7 proposal: one pure function | `bot-core` step 10 |
-| `server/permission-proxy.ts`, broker in `drivers/claude.ts` | A socket with no caller check | Step 10 | `bot-engine` step 10 |
+| `server/permission-proxy.ts`, broker in `drivers/claude.ts` (until v0.1.194) | A socket with no caller check. At `26a102f16` the asks come through the SDK callback in the server process (`server/drivers/claude-asks.ts:117-128`) | Step 10 | `bot-engine` step 10 |
+| `server/routes/share-computer.ts`, `server/lan-share.ts` (v0.1.195) | A one-time link for a guest or for the person's own device, and a listener on the home network | Not ported. No remote access in the plan | none |
 | Per-turn capability (`server/index.ts:1574-1784`) | A token for each turn and thread | `docs/comparison.md:108` names a token for each turn | `bot-engine` step 12 |
 
 Our files now: `crates/bot-core/src/lib.rs`, `crates/bot-cli/src/main.rs`.
@@ -1640,7 +1980,9 @@ Each point has a reason.
    socket (`:1297`). Each process of the same user can send asks. Give the
    engine side a token for each turn, or use the stdio pipe of the child. A
    forged ask then cannot reach the person. Reason: a known problem that we
-   do not copy.
+   do not copy. Changed in v0.1.195: the reference now does this for
+   Claude. The asks come through the SDK callback in the server process
+   (item 8 of the section "Changes up to `26a102f16`").
 2. **A safety floor that a no-ask mode cannot skip.** The floor of the
    reference is off by default, does nothing on Windows, and never sees
    Claude or Codex at Full (`server/safety-floor-gate.ts:3-4`, `:14-39`).
@@ -1806,3 +2148,21 @@ the code at `ed8cb7278`:
   not checked at `eb9059671`.
 - At `eb9059671`: how a turn shows a refused spawn (`EBOXREQUIRED`) to the
   person.
+- At `26a102f16`: whether an "Always" allow of a Claude ask that sends,
+  posts or moves money is filtered before it reaches the CLI's own rules
+  (`server/drivers/claude-asks.ts:122-124`). The check is in
+  `server/index.ts`, which this update did not read for it.
+- At `26a102f16`: the Host list of the tailnet listener with a custom
+  domain. `tailnetHosts` is in `electron/tailnet.mjs`, which is out of
+  the backend scope.
+- At `26a102f16`: `server/share-computer.test.ts` was read only in the
+  diffs of the four share commits. No test was run.
+- At `26a102f16`: what a guest can see on a server that is not a Team
+  Cloud. A `client` session there is a `member` viewer
+  (`server/host/visibility-host.ts:27-31`). What `visibleTo` lets such a
+  viewer see (all bots and all approval cards, or fewer) was not read.
+- The earlier sections name `server/index.ts:15019` "the dispatcher"
+  (this file) and "the owner token" (the plan). At `eb9059671` the mapped
+  line `:15018` is the listen callback, and at `26a102f16` it is `:15017`.
+  The label of the earlier sections does not match that line, and this
+  update did not find the line that the label means.

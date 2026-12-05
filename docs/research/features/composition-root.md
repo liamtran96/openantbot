@@ -6,7 +6,14 @@ modules and the route modules: how `server/index.ts` is split". Part 5 of
 [`../README.md`](../README.md). Step 7 of [`../../plan/README.md`](../../plan/README.md)
 (crates `bot-cli` and `bot-desktop`).
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This
+update reads only the commits from `eb9059671` to `26a102f16`, and changes
+only what they change. The commits from `b73c43d5e` to `eb9059671` (the tag
+v0.1.193) are not read for this file.
+
 We read the reference project on 2026-11-24, at commit `ed8cb7278`. The
+section "Changes up to `26a102f16` (v0.1.195)" reads the commits from
+`eb9059671` to `26a102f16`, with lines at `26a102f16`. The
 section "Changes up to `b73c43d5e` (v0.1.192)" reads the commits from
 `54a74441f` to `b73c43d5e` (the tag v0.1.192), with lines at `b73c43d5e`.
 A mark "(changed in v0.1.192)" points to it. The
@@ -320,6 +327,96 @@ this section is at `b73c43d5e`.
 | `server/index.ts:10932-10937`, `:5938`, `:8677`, `:12949` | `:10928-10933`, `:5934`, `:8673`, `:12945` |
 | `server/index.ts:5605-5607`, `:7679`, `:5064` | `:5601-5603`, `:7675`, `:5060` |
 | `server/index.ts:506`, `:774`, `:1346-1348` | same lines |
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the backend commits from `eb9059671` to `26a102f16`
+(2026-12-05, the tag v0.1.195) that change the root, the registry or the
+module rules. Each line number in this section is at `26a102f16`. The
+commits from `b73c43d5e` to `eb9059671` are not read for this file.
+
+1. **`server/index.ts` is 15,151 lines.** It was 15,152 at `eb9059671`.
+   The ratchet allows 15,151 (`scripts/testing/file-size-ratchet.test.ts:19`).
+   - `b5d1968ae3` ("server/index.ts: keep it at its line ratchet") only
+     puts two import lines on one line (`server/index.ts:234`).
+   - Other lines hold several statements: four imports at `:648`, and
+     `26a102f16a` adds its import at the end of `:335`. The message of
+     `6315200f50` says "server/index.ts keeps main's line count".
+   - So the ratchet counts lines, and the code moves lines together to stay
+     under it. The section "Changes up to `54a74441f` (v0.1.190)" has three
+     such commits at that tag.
+2. **The order of shutdown did not change.** The anchors moved by one line:
+
+   | Anchor | At `eb9059671` | At `26a102f16` |
+   |---|---|---|
+   | `utilityParentPort?.seal()`, first call after `listen` | `:15018` | `:15017` |
+   | `createGracefulShutdown({` | `:15076` | `:15075` |
+   | `bus.flushWithin(1_000)` | `:15141` | `:15140` |
+   | The SIGINT and SIGTERM handlers | `:15151` | `:15150` |
+
+3. **The registry builds each engine with one more layer**
+   (`680813cc4b`). The order of the wrappers at the tag is
+   `withLocalContext(withUnaskedStops(withOwnSignIns(withEngineHomes(withBotMemoryCap(withEngineMemory(withTurnScope(driver.create(...))))))))`
+   (`server/harness/registry.ts:260`). `withOwnSignIns` takes the entry and
+   the config (`:9`).
+4. **A config that names a removed engine still loads** (`08555d2757`).
+   - `RETIRED_DRIVERS` maps `grokAgent` and `cursorAgent` to a name and a
+     reason (`server/harness/registry.ts:140-143`).
+   - The registry keeps such an entry as an unavailable instance with that
+     name and reason (`:248`, `:251`). Before, the reason was `unknown
+     driver "..." — kept as configured, unavailable here`, and that text is
+     still the fallback.
+   - `MANIFEST_REBUILT_DRIVERS` is now `claudeAgent` and `kimiAgent`
+     (`:137`, used at `:209`). Both sets are keyed by the name of a driver.
+   - The release note of v0.1.194 says that the setups of the two removed
+     engines do not move over, that their bots ask the person to choose an
+     engine, and that "your old conversations stay readable".
+5. **A host module imports a route module.** `server/host/grok-handoff.ts:20`
+   imports `createJobReader` and `holdJob` from `server/routes/jobs.ts`
+   (used at `:91`, `:147`).
+   - The two functions came in `463f7fe1fe` and `6a8becb46a`, left in
+     `32c9432277` and came back in `3a1718652b`. At the tag both are there
+     (`server/routes/jobs.ts:35`, `:73`), and the route uses them (`:108`,
+     `:165`).
+   - `server/host/README.md` forbids only an import of `server/index.ts`
+     (`:11`). No rule names the direction from a host module to a route
+     module.
+6. **The store chose its back-end itself, for one day.** `947bc286c6` made
+   the field `registry` of `Store` call `createRegistryStore()`, which read
+   `OMB_REGISTRY_STORAGE` from the environment
+   (`60b2dfbb04:server/registry-sqlite.ts:24-31`). The root did not pass
+   it. `c986ae827f` and `f1c7c14a8f` took it out again:
+   `new JsonRegistry()` (`server/store.ts:269`). The store file has the
+   details.
+7. **`server/routes/image-tools.ts`: the bare `Map` in deps stays**
+   (section 3.3). The factory makes `inFlight`
+   (`server/routes/image-tools.ts:274`). The deps of the turn function
+   type it `Map<string, number>` (`:117`), and the function changes it
+   (`:149`, `:189`, `:223-224`). The file grew from 202 to 302 lines with
+   the media cards (`a4f3367465`).
+8. **The places proxy keeps one session for each place** (`799411de9d`):
+   a `Map` from place to session (`server/places/place-proxy.ts:251`). Its
+   receiver of the private port moved from `:454` to `:471`
+   (`listenPlacePort(desktopParent)`).
+9. **A second Rust root in the reference: the relay binary**
+   (`6b6bc5ba67`). `relay/rust/src/main.rs` reads the settings, starts the
+   server, waits for a signal and drains (`:19-38`). `load_config` takes a
+   function that reads one variable (`relay/rust/src/config.rs:151-153`), so
+   a test gives the settings with no real environment. The relay is in
+   [`headless-server.md`](headless-server.md) (section "Changes up to
+   `26a102f16`", in the report of this update until that file takes it).
+
+### From other groups of this update
+
+- **The wiring of "share this computer"** in `server/index.ts`:
+  `createLanShare` at `:776`; `createShareComputerRoutes` in the long
+  `ROUTES.push` line at `:12001`; `lanShare.start()` in the listen
+  callback at `:15017`; `lanShare.close()` in the stop jobs at `:15103`.
+  A merge of main into the feature branch (`15f2ada787`) lost this wiring.
+  `b058989368` put it back on the same day.
+- **A server file imports a desktop module** (`868c74cf8c`).
+  `server/drivers/phone-proxy.ts` and `server/routes/phone-screen.ts`
+  import `electron/android-transport.mjs`.
 
 ## 2. Files read completely
 
@@ -1369,6 +1466,15 @@ or a known problem of the reference.
     one process (D10), the secret stays in memory. Step 9 starts engine
     processes. The row "The person's own engine config reaches the bots" of
     `changelog.md` section 7 covers their environment.
+13. **A saved engine that this version does not have stays as an
+    unavailable instance with a reason** (changed in v0.1.195). The
+    reference does this with a table of retired drivers
+    (`server/harness/registry.ts:140-143`, `:248-251`). Reason: a known
+    problem ("A feature added, then removed or reversed": two engines left in
+    v0.1.194). See P1537.
+14. **A host module does not import a route module** (changed in
+    v0.1.195). Reason: less coupling. The reference has the first such import
+    (`server/host/grok-handoff.ts:20`). See P1538. This is a judgment call.
 
 **Problems of `changelog.md` section 5 that the reference has here:**
 
@@ -1434,3 +1540,17 @@ or a known problem of the reference.
   the child launch. `update-when-quiet.node-test.mjs` and
   `data-dir-lease-windows.node-test.mjs` were not read.
 - 53 host files and 10 route files with no factory were counted, not read.
+- For the update to v0.1.195: `server/host/grok-handoff.ts` was read only at
+  its import and two call lines. `server/engine-homes/own-claude.ts`
+  (`withOwnSignIns`) was not read. The commits from `b73c43d5e` to
+  `eb9059671` were not read for this file.
+- The citations of the older sections (lines at `ed8cb7278`, `54a74441f` and
+  `b73c43d5e`) were not mapped to `26a102f16`. In this range these cited
+  files move: `server/index.ts` (151 hunks, shifts from -8 to +2), `server/harness/registry.ts` (+1 after line 8, +7 after line 136),
+  `server/runtime-coordinator.ts` (+5 after 448, +10 after 822),
+  `server/runtime/runtime.ts` (+3 after 403, -2 after 442),
+  `server/routes/image-tools.ts` (rewritten; the three cited lines are
+  mapped in point 7 of the new section), `scripts/testing/file-size-ratchet.test.ts`
+  (line 19 is the cap; the other numbers change at each release) and
+  `server/places/place-proxy.ts` (point 8). A cite of an older commit moves
+  by the same amount only if it was still correct at `eb9059671`.

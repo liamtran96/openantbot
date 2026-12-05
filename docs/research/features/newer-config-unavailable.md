@@ -17,6 +17,8 @@ Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
 v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with lines
 at `b73c43d5e`.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the section "Changes up to `26a102f16` (v0.1.195)", with lines at `26a102f16`. Only the commits from `eb9059671` to `26a102f16` are read for it. The commits from `b73c43d5e` to `eb9059671` are not read for this file, and its older citations are not mapped.
+
 This file adds to [`driver-contract.md`](driver-contract.md). It does
 not repeat that file. It closes two open points of that file: the six wrappers
 around each instance, and the lines of `config.ts` that were not read.
@@ -259,6 +261,49 @@ section is at `b73c43d5e`.
 
 `server/config.ts` has no line move in the range, so no citation of this
 file moves. Lines 40, 364, 389 and 870 changed in place.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This update read the backend commits from `eb9059671` (v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-05) that add or change a section of
+`config.json`. Each line number in this section is at `26a102f16`.
+
+1. **A new strict section, `privacy`** (`430f49b319`, `e70ac38a43`, both in
+   v0.1.195). It holds `offTheGrid`, `usageData` and `dailyCheckin`, and it
+   ends with `.strict()` (`server/config.ts:366`).
+   - So the rule of 3.1 applies: a later release that adds one key under
+     `privacy` makes v0.1.195 ignore the whole file and use the defaults
+     (`server/config.ts:675`, "config: ignoring ... and using defaults").
+   - The defaults of this section send data. An absent `usageData` or
+     `dailyCheckin` means on, and an absent `offTheGrid` means off
+     (`shared/privacy.ts:28`, `:62-63`). So an older copy that ignores the
+     file sends usage data and the daily check-in, although the person
+     chose off. Only an environment override still holds them off
+     (`shared/privacy.ts:44-58`).
+   - Both commits are in the same release, so no release shipped
+     `privacy` without `offTheGrid`.
+   - A release before v0.1.195 drops the whole top-level key `privacy`
+     (a plain `z.object`, table of 3.1). It has no server switch for usage
+     data, so nothing changes there.
+2. **Two more sections.**
+   - `minimax: { key }` (`server/config.ts:289`, `03369a9ec0`, v0.1.194).
+     It is not strict.
+   - `videoGen` (`server/config.ts:339`, `a4f3367465`, v0.1.194). Its
+     `provider` is a `z.enum` (`server/video-generation-config.ts:8`). So a
+     new video provider of a later release makes v0.1.194 or v0.1.195
+     ignore the whole file, as for a new value of `access` (table of 3.1).
+3. **One more key in the live settings: `live.freeTalk`** (`b589990a92`,
+   v0.1.194, `server/live-config.ts:31`). `liveConfigSchema` is still not
+   strict, so v0.1.193 drops this key at load. Absent means a Gemini call
+   reads the bot's replies aloud word for word
+   (`server/live-settings.ts:78`).
+4. **The default instances.** `instanceConfigs` also treats a configured
+   `grokBuild` instance as a reason not to add the default instances
+   (`08555d2757`, v0.1.194). The SDK coding engine replaces two ACP
+   engines, and v0.1.194 did not move their old setups.
+5. **No change** to the load of 3.1, the registry build of 3.2, the save of
+   3.6 or the export of 3.7. The export blanks `minimax.key`
+   (`server/routes/config.ts:639`).
 
 ## 2. Files read completely
 
@@ -858,6 +903,11 @@ Where we differ, or where the plan is silent:
     no marker. Each break in its rule is silent. This is a proposal, not a
     fact of the reference.
 
+- At `26a102f16` (v0.1.195): the new strict section `privacy` has defaults
+  that send data. An ignored file turns sending back on
+  (`server/config.ts:366`, `:675`, `shared/privacy.ts:62-63`). P1562 in the
+  plan.
+
 ## 9. Not verified
 
 - I ran no code and no test. All statements about tests come from the test
@@ -890,3 +940,9 @@ Where we differ, or where the plan is silent:
   possible.
 - Where the chat gets the `engine` value for a failed-turn row, and when the
   server sets `tool.setup`.
+
+- At `26a102f16`: the citations of this file from before `eb9059671` are
+  not mapped. Only the section "Changes up to `26a102f16`" is at the tag.
+- At `26a102f16`: whether `.extend` of the strict stored schema keeps
+  `privacy` strict in zod 4 was not run. The section itself has its own
+  `.strict()` (`server/config.ts:366`).
