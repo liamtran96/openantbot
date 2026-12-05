@@ -380,7 +380,7 @@ test and `shared/grok-import.ts`. P633 cites `server/grok-link.ts`, because
 `server/grok-move-tunnel.ts` is gone. The section "Proposals of the update
 to v0.1.190" keeps its lines at `54a74441f`.
 
-- **P1459 (choice, with P633). The move takes the export by paste or file
+- **P1570 (choice, with P633). The move takes the export by paste or file
   only. We add no public address and no hosted relay.**
   - **Problem in the reference:** the live link changed three times in
     two releases. Up to v0.1.193 it was a quick tunnel with a life of one
@@ -407,7 +407,7 @@ to v0.1.190" keeps its lines at `54a74441f`.
     for each bot.
   - Source: research file, section "Changes up to `26a102f16`", items 1, 2
     and 8.
-- **P1460 (plan, only if we add a link one day, `bot-core` and
+- **P1571 (plan, only if we add a link one day, `bot-core` and
   `bot-desktop`). A link has a lifetime and a scope that the person sees.
   It cannot start turns.**
   - **Problem in the reference:** the address is a bearer key with no
@@ -428,7 +428,7 @@ to v0.1.190" keeps its lines at `54a74441f`.
     can only add data cannot act for the person.
   - Source: research file, section "Changes up to `26a102f16`", "Security
     facts of the hosted link".
-- **P1461 (plan, with D17, for any hand-off from outside). A hand-off from
+- **P1572 (plan, with D17, for any hand-off from outside). A hand-off from
   outside has an id that the caller makes, so a retry is a no-op.**
   - **Problem in the reference:** after 40 s with no answer, the caller
     reads: "If this was hand_off_task, the task may have started: check in
@@ -446,7 +446,7 @@ to v0.1.190" keeps its lines at `54a74441f`.
   - Why: section 7 of `changelog.md` gives D17 as our answer to work done
     two times. An outside caller retries more often than a local one.
   - Source: research file, section "Changes up to `26a102f16`", item 4.
-- **P1462 (plan, if we port the move, `bot-core` module `import`). The merge
+- **P1573 (plan, if we port the move, `bot-core` module `import`). The merge
   of the parts of one bot never drops text without a report.**
   - **Problem in the reference:** in one reply the longer text wins and the
     merge reports a conflict. Across files the newest copy wins with no
@@ -463,7 +463,7 @@ to v0.1.190" keeps its lines at `54a74441f`.
     line in the result.
   - Source: research file, section "Changes up to `26a102f16`", items 5
     and 6.
-- **P1463 (follows `AGENTS.md` and P232, if we port the import of pages and
+- **P1574 (follows `AGENTS.md` and P232, if we port the import of pages and
   files, `bot-core`). The import makes no folder before it checks the real
   path of its parent.**
   - **Problem in the reference:** `writeInside` calls
@@ -487,7 +487,7 @@ to v0.1.190" keeps its lines at `54a74441f`.
 - **P633** (the move is a separate choice): since v0.1.194 the move has a
   hand-off of tasks to the main bot, and a link that stays on. The source
   of P633 now cites `server/grok-link.ts:1-7`, because
-  `server/grok-move-tunnel.ts` is gone. P1459 asks the choice for the link.
+  `server/grok-move-tunnel.ts` is gone. P1570 asks the choice for the link.
   The `NOTICE` credit of P633 still applies to `shared/grok-import.ts`.
 - **P635** (where the import lives): the import of MCP servers now adds up
   to 100 servers in all. The limit of 20 shared servers is gone

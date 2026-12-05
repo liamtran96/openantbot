@@ -550,7 +550,7 @@ v0.1.195)". It covers only the range `eb9059671..26a102f16`. Each line of
 the reference here is at `26a102f16` (2026-12-05, the tag v0.1.195). The XF
 numbers are for this file. The main session gives the P-numbers.
 
-### P1459. A thread that goes back to the bot model never gets a higher level with no click
+### P1575. A thread that goes back to the bot model never gets a higher level with no click
 
 - Target: `docs/plan/README.md` step 11 (threads), with step 10 for the
   levels.
@@ -591,7 +591,7 @@ numbers are for this file. The main session gives the P-numbers.
 | Proposal | New fact | Reference lines |
 |---|---|---|
 | P681 | Stays right. A pick in a thread still uses `switchTaskModel` and the confirm step for Ask. The refusals start at `checkedTaskModelSwitch`. The HTTP route still has no `try` around the switch. The desktop channel call moved | `server/index.ts:2616`, `:3384-3385`; `server/routes/tasks.ts:439-442` |
-| P680 and P1088 | Other paths move a thread back to the bot model with no click and set its level on the server. See P1459. The guest refusal moved | `server/routes/thread-models.ts:48`; `server/routes/tasks.ts:311-313` |
+| P680 and P1088 | Other paths move a thread back to the bot model with no click and set its level on the server. See P1575. The guest refusal moved | `server/routes/thread-models.ts:48`; `server/routes/tasks.ts:311-313` |
 | P1089 | The start of a new thread moved. The rule did not change in this range | `server/routes/tasks.ts:244-247`; `server/host/own-threads.ts:74-80` |
 | P1318 | The cited lines moved. The route did not change in this range. The task `cwd` is at `:4035`, the Library route at `:11915` and the published-apps route at `:12122` | `server/index.ts:4035`, `:11915`, `:12122` |
 | P445 (`tool-selection.md`) | `memberBotCreateViolation` moved to `:653-657`. Its body did not change | `server/request-auth.ts:653-657` |

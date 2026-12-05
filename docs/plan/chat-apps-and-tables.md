@@ -679,7 +679,7 @@ v0.1.195)" of
 It covers only the range `eb9059671..26a102f16`. Line numbers here are at
 `26a102f16`.
 
-### P1459 (plan, the new step of P644, `bot-core`, with P920). A page sent again is found by a key that the card stores.
+### P1576 (plan, the new step of P644, `bot-core`, with P920). A page sent again is found by a key that the card stores.
 
 - **What:** when a tool or a move shows a page again, the core finds the
   card of that page by a key in the stored page record. The key is the

@@ -1926,7 +1926,7 @@ the reference would go.
 | Store the page, versions, sweep | `server/chat-apps.ts`, `server/app-docs.ts` | `bot-core`, a module `apps` beside the store of step 8 | after 12 |
 | Build the document: CSP, srcdoc, domain filter | `shared/app-frame/csp.ts`, `document.ts` | `bot-core::apps::document` (pure functions in Rust) | after 12 |
 | Frame helper script | `shared/app-frame/helper.ts` (since v0.1.194 also a base style of zero specificity, `:40-41` at `26a102f16`) | a static script in `bot-core` that the document builder puts in, or in `bot-desktop/ui` | after 12 |
-| A card made by a move from another product (new in v0.1.194) | `server/grok-assets.ts` (at `26a102f16`) | `bot-core::apps`, if the author takes the move. P1459 of the plan file | after 12 |
+| A card made by a move from another product (new in v0.1.194) | `server/grok-assets.ts` (at `26a102f16`) | `bot-core::apps`, if the author takes the move. P1576 of the plan file | after 12 |
 | Bridge, frame host, pool, engagement | `shared/app-frame/bridge.ts`, `src/components/app/app-frame-host.ts`, `app-pool.ts` | `bot-desktop/ui/src/features/chat/apps/` (TypeScript) | after 12 |
 | The app row UI | `src/components/app/AppMessage.tsx`, `AppChrome.tsx`, `AppFrame.tsx` | `bot-desktop/ui/src/features/chat/apps/` | after 12 |
 | The routes `/app`, `/rpc`, `/context` | `server/routes/chat-apps.ts` | Tauri commands in `bot-desktop/src`, which call `bot-core` | after 12 |

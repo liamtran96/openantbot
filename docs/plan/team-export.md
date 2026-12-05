@@ -18,7 +18,7 @@ or a choice, and its text leaves this file. A path that starts with
   P1157. The main session gives it its P-number.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
   section "New proposals from the update to `26a102f16` (v0.1.195)" reads
-  only the commits from `eb9059671` to `26a102f16`. The new proposal is P1459.
+  only the commits from `eb9059671` to `26a102f16`. The new proposal is P1577.
 - **State:** all open. Decide P827 (the export contract as a type) and P826
   (one import rule) first.
 - **The main finding:** the reference keeps the export contract in comments
@@ -241,7 +241,7 @@ script. The skill arrives off.
 The update read the commits from `eb9059671` to `26a102f16` (the tag
 v0.1.195, 2026-12-04). The research file has the facts in its section
 "Changes up to `26a102f16` (v0.1.195)". Each line number in this section
-is at `26a102f16`. The proposal has a temporary label (P1459). The main
+is at `26a102f16`. The proposal has a temporary label (P1577). The main
 session gives the P-number. No earlier proposal of this file is wrong or
 not needed after the update, so none is marked "Overtaken by v0.1.195".
 
@@ -250,7 +250,7 @@ of the skill template route at `26a102f16` (`server/routes/bot-skills.ts:53-56`)
 The "Note (v0.1.190)" lines and the section "New proposals from the update
 to `54a74441f`" keep their lines at `54a74441f`.
 
-### P1459 (plan, with P829 and P826, `bot-core` module `import`). Every part of one import is in one transaction, and a cut part is reported
+### P1577 (plan, with P829 and P826, `bot-core` module `import`). Every part of one import is in one transaction, and a cut part is reported
 
 - **Problem in the reference:** the move imports a package, and then a
   separate request writes the pages and files of the bot into its folder
@@ -265,9 +265,9 @@ to `54a74441f`" keep their lines at `54a74441f`.
   writes all of them in one transaction, or it writes none. When a part
   does not fit a limit, the import refuses it by name and says so in its
   result. It never cuts a part in silence.
-- Why: P829 already makes the package import one transaction. P1459 says
+- Why: P829 already makes the package import one transaction. P1577 says
   that the parts that come with a bot belong to the same transaction.
-  [`onboarding.md`](onboarding.md) P1462 asks the same for the merge of the
+  [`onboarding.md`](onboarding.md) P1573 asks the same for the merge of the
   parts of one export. The main session can give both one P-number.
 
 ### New facts for older proposals

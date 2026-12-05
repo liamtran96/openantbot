@@ -2141,19 +2141,19 @@ reference or is better than it.
 
 ### The update to v0.1.195
 
-The plan file has the proposals P1459 to P1463 for the facts of the section
+The plan file has the proposals P1570 to P1574 for the facts of the section
 "Changes up to `26a102f16` (v0.1.195)". In short:
 
-- P1459: the move takes the export by paste or file only. We add no public
+- P1570: the move takes the export by paste or file only. We add no public
   address and no hosted relay (D10). This also avoids the reversal of
   `32c9432277` and `3a1718652b`.
-- P1460: if a link ever comes, it has a lifetime and a scope that the person
+- P1571: if a link ever comes, it has a lifetime and a scope that the person
   sees. It cannot start turns.
-- P1461: a hand-off from outside has an id that the caller makes, so a retry
+- P1572: a hand-off from outside has an id that the caller makes, so a retry
   is a no-op.
-- P1462: the merge of parts never drops text without a report, also across
+- P1573: the merge of parts never drops text without a report, also across
   files.
-- P1463: the import makes no folder before it checks the real path of the
+- P1574: the import makes no folder before it checks the real path of the
   parent folder.
 
 ### Problems of changelog section 5 in the reference here
