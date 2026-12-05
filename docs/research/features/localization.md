@@ -522,6 +522,20 @@ is at `26a102f16`. The locale packs, `src/` and `electron/` are not read.
      `serverError.browser.signedInSitesNewBrowser`
      (`server/user-errors.ts:167-168`). The route returns
      `refusalBody`, so the window shows them in the person's language.
+   - The refusals of the request gate become user-error keys
+     (`17eb01a658`, `788b599d2a`, `d41cd08f9c`, in v0.1.194). Before, each
+     refusal was a fixed English string. Now each one is a key such as
+     `serverError.auth.crossOrigin` or `serverError.auth.lacksScope`, with
+     the same English text (`server/user-errors.ts:7-22`,
+     `server/request-auth.ts:749`, `:751`). `userError` returns the
+     English text in `error`, and adds `errorKey` and the redacted
+     `errorParams` (`server/user-errors.ts:293-296`). So an older client
+     still reads `error`, and a new client shows the key in the person's
+     language. The status codes do not change. The connector authorize
+     route and the bot creation route use `serverError.auth.lacksScope`
+     with the scope `admin` (`17eb01a658`). These three commits came
+     through a merge, so a path-limited `git log` with no `--full-history`
+     does not show them. The batch map of commits missed them at first.
    - New user errors for the Gmail draft card (7 keys), side questions
      (6 keys) and the Claude sign-in of each person (2 keys). New chat
      notices for the same sign-in (2 keys) and for a quiet ACP connection
