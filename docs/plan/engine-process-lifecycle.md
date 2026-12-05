@@ -5,7 +5,14 @@ The proposals from the research file
 (batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 for the range
 `fa1a92378..54a74441f`, the tag v0.1.190, and on 2026-12-03 for the range
 `b73c43d5e..eb9059671`, the tag v0.1.193). The steps, the pull requests and the
-order are in [`README.md`](README.md). The author decides each proposal.
+order are in [`README.md`](README.md).
+
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+covers only `eb9059671..26a102f16`. The Claude driver of the reference now
+asks its CLI to interrupt and kills the tree only after 10 s, and its
+permission socket is gone. The sections "New proposals from the update to
+`26a102f16` (v0.1.195)" and "New facts from the update to `26a102f16`
+(v0.1.195)" list what this changes here. The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
@@ -153,6 +160,11 @@ this file.
     the id of each ask. A second ask with an id that is already waiting gets
     a deny that no person gave (`server/drivers/claude.ts:442`, `:458-466`).
     The release problem: "Busy" and races between bots (v0.1.76).
+    Overtaken by v0.1.195: the broker is gone, and a repeated id now gets a
+    new UUID, not a deny (`server/drivers/claude-asks.ts:52`, commit
+    `963b643762`). What is left: the id still comes from the engine when it
+    is valid and free. The proposal stays as our design, with no problem
+    of the reference behind it.
   - Why: a repeated id from the engine cannot replace a waiting request. An
     engine that gets no answer waits.
   - Source: `server/drivers/codex.ts:671`, `:806`,
@@ -183,7 +195,11 @@ this file.
   less a list, and its fake Claude engine reads many environment variables
   (`server/drivers/acp/core.ts:339-350`, `server/testing/fake-claude-cli.ts:2-102`).
 - **P95** (the threat model) takes four items from this research:
-  1. a request socket with mode 0600 that fails closed,
+  1. a request socket with mode 0600 that fails closed (Overtaken by
+     v0.1.195: the reference has no request socket now. Its Claude asks go
+     through callbacks inside the server process,
+     `server/drivers/claude-asks.ts:117-160`, commit `963b643762`. The
+     item stays for an engine that needs a socket),
   2. the MCP config as a 0600 file that the turn end deletes,
   3. the Windows command line limit of 30,000 characters,
   4. a sweep that never finds a process by name
@@ -307,3 +323,97 @@ of its table.
   `server/request-card.ts:24`, commit `fae1b3d895`). This is one more way
   to end a question wait. It does not give a question of Claude or Codex a
   time limit.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`, the tag v0.1.195. The lead gives these proposals their
+P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the order
+of its table.
+
+- **P1409 (plan, steps 9 and 10, `bot-engine` and `bot-core`). Work that
+  runs after a Stop is shown as such.** After a Stop, the driver still
+  emits each tool call and result that the engine sends before it ends the
+  turn. The runtime marks them "after Stop" and files them with the
+  stopped turn. It does not drop them.
+  - Kind: better than the reference.
+  - **Problem in the reference:** after a Stop, the Claude driver drops
+    each message of the CLI and keeps only the ids of its tool calls
+    (`server/drivers/claude.ts:1157-1161`). The result of such a call
+    emits nothing (`:1282`). Inferred: a tool call that the CLI started
+    before it read the interrupt can still run to its end, for up to 10 s
+    (`:296`), and change files that the person does not see in the chat.
+    The release problem: 2 "The same work done two times, or lost"
+    (v0.1.150, and this change in v0.1.195: "nothing it sends after you
+    press Stop is shown").
+  - Why: a person who sees nothing after Stop takes it that nothing ran.
+    The transcript must show each tool call that ran, also a late one. Our
+    events already carry the `TurnId` (D20), so a late event can go to the
+    stopped turn with no new state.
+  - Source: research section "Changes up to `26a102f16`", item 3.
+  - Importance: medium. It matters for a tool that writes.
+  - Changes: the "done when" of the step that adds Stop: a fake engine
+    that sends a tool call after the interrupt shows it as "after Stop".
+- **P1413 (plan, step 4, `bot-engine`). A table of retired engines.** The
+  registry keeps a list of the driver kinds that an earlier version had
+  and this version removed. Each entry has the kind, a display name and a
+  reason that names the engine that took its place. A saved config entry
+  of a retired kind loads as "unavailable" with that name and reason. It
+  stays in the settings, and the window shows the reason on the bot.
+  - Follows the reference: a table of retired drivers gives a name and a
+    reason for each kind that "this version no longer has"
+    (`server/harness/registry.ts:139-143`). A saved instance of a kind
+    with no driver becomes an unavailable "shadow" entry. It takes the
+    name and the reason from that table, or else the text "unknown driver
+    ... kept as configured, unavailable here" (`:242-251`). The table came
+    with the removal of two ACP engines in commit `08555d2757` (v0.1.194).
+    The release problem: 6 "A feature added, then removed or reversed".
+    A bot of a removed engine shows a clear reason and the next step, not
+    a crash and not a silent loss of its config.
+  - Why: step 4 already makes an unknown driver "unavailable". The table
+    adds the reason and the replacement for a kind that we removed on
+    purpose, so the person knows what to do.
+  - Importance: low. It matters at the first removal of a driver.
+  - Changes: step 4, the registry, and a test that loads an entry of a
+    retired kind and reads its reason.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+- **P65:** the Claude driver now gives the next turn a wait with a limit
+  for a stopped turn: up to 10 s plus 15 s, then up to 15 s for a close
+  (`waitForSettle`, `server/drivers/claude.ts:673`, `:1586-1590`). A stop
+  that it cannot confirm still releases the turn with the warning "Claude
+  could not be confirmed stopped; its helper processes may still be
+  running." (`:1125-1126`, `:1413-1417`). A Claude start-up now has a
+  limit of 5 minutes (`:293`, `:1039-1049`). The Stop route still waits
+  for the driver with no limit. The problem of P65 holds for the other
+  drivers.
+- **P67:** Claude now has a graceful step: `query.interrupt()` of the SDK,
+  then `closeSession` and `killCliTree` after 10 s or when the interrupt
+  call fails (`server/drivers/claude.ts:1559-1584`, `:296`). This removes
+  the sentence "Claude gets SIGTERM at once" from the problem of P67. The
+  ladders still differ: Codex about 1.5 s, Claude 10 s, ACP 5 s. The
+  proposal holds.
+- **P70:** each engine now counts the same 60 tasks against `pids.max`.
+  The extra count for the retired native engine is gone
+  (`server/process-room.ts:12`, `server/engine-memory.ts:889`, commit
+  `cf593b08db`). The cite `server/process-room.ts:228` is now `:219`, and
+  `:226-233` is `:217-224`.
+- **P72:** the Claude asks of the reference now take the tool call id of
+  the CLI when it matches `/^[\w-]{1,128}$/` and no open ask has it. Else
+  they get a new UUID. A repeated id no longer gets a deny
+  (`server/drivers/claude-asks.ts:37`, `:52`). An ask after a Stop gets the
+  system reply at once (`server/drivers/claude.ts:961`,
+  `claude-asks.ts:51`). This is closer to the proposal. The id still comes
+  from the engine when it is valid. P72 is marked "Overtaken by v0.1.195"
+  above.
+- **P73:** the reference keeps its rules: a Claude permission has 15
+  minutes, and a question has no limit (`server/drivers/claude-asks.ts:46`,
+  `:62`). An abort signal from the SDK now withdraws an open ask
+  (`:57-64`). The problem of P73 holds.
+- **P95:** the settings and the MCP config of Claude are 0600 files in one
+  private folder, and the turn end deletes the folder
+  (`server/drivers/claude.ts:924-934`, `:1108-1110`). Item 2 holds. Item 1
+  is marked "Overtaken by v0.1.195" above.

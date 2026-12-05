@@ -14,6 +14,12 @@ file.
   section "Changes up to `54a74441f` (v0.1.190)". The commits from
   `ad27f0716` to `fa1a92378` are not read yet for this feature. They
   belong to the catch-up batch.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This
+  update covers only `eb9059671..26a102f16`. The reference tried a SQLite
+  registry and returned to `bots.json`, and a `/btw` side question can
+  now become a fork. The section "New proposals from the update to
+  `26a102f16` (v0.1.195)" has three proposals, P1410 to P1412. No earlier
+  proposal is overtaken.
 
 The older proposals of this feature are in section 8 of the research file and are not in a plan file yet. Item 13 there (a window-sized rebuild) is now "follow": the reference builds it for engines that replay natively (`server/host/resume-check.ts:41-44`).
 
@@ -110,3 +116,90 @@ temporary and shares one sequence with
     (`server/delta-context.ts:23-32`; `fae1b3d895`). Judgment call: no
     problem of `changelog.md` section 5. The gain is prompt space.
   - Importance: low.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The P-numbers share one sequence with
+[`engine-process-lifecycle.md`](engine-process-lifecycle.md). Each line in
+this section is at `26a102f16` (the tag v0.1.195). The source is the
+section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/harness-upgrades.md`](../research/features/harness-upgrades.md).
+The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1.
+
+- **P1410 (plan, step 8, `bot-core`, with P38 and P81). A fork and the
+  messages that it starts with are one transaction.** When a fork takes
+  turns that are not in the store yet (in the reference, the turns of a
+  side conversation), the new thread, its rows and its leaf are written in
+  one transaction with the event of the fork. A failure leaves no thread.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a fork from a side conversation calls
+    `forkTask`, then one `appendMessage` for each side turn. If an append
+    throws, the route deletes the new thread
+    (`server/routes/tasks.ts:185-198`). These are separate writes. Inferred:
+    a crash between them leaves a fork with a part of the side turns, and
+    the side conversation is lost, because it lives in memory only
+    (`server/side-conversations.ts:38`). The release problem: 8 "State
+    lost at a restart or a crash" (v0.1.194, the `/btw` side questions).
+  - Why: our store writes the row and its event in one transaction
+    (`AGENTS.md`). One transaction for the fork needs no clean-up code.
+  - Importance: low. A side fork is rare, and the crash window is short.
+  - Changes: step 8, the fork method of the store.
+- **P1411 (plan, step 8, `bot-core`, with P1230 of
+  [`store-and-data-format.md`](store-and-data-format.md)). A store test for
+  each risk that made the reference drop its SQLite registry.** Before a
+  store format changes, a test shows each of these: a commit is on disk
+  when the call returns, a stale export never replaces newer rows at the
+  next start, a switch back to the old format keeps every row, another
+  reader never sees stale data, and a backup does not copy private threads
+  in plain form.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the reference added a SQLite registry
+    for `bots.json` in `947bc286c6` and dropped it in `c986ae827f`, both in
+    v0.1.194. The commit text lists the five risks: "commits were not
+    synced to disk, a rewritten bots.json replaced newer rows on the next
+    start, turning it off lost everything since, other readers of
+    bots.json saw stale data, and backups copied private threads raw". The
+    store makes a `JsonRegistry` again (`server/store.ts:269`). The release
+    problem: 6 "A feature added then reversed" (v0.1.194).
+  - Why: these five checks are cheap with an in-memory store and a fake
+    clock. They catch a format change that is not safe before a release.
+  - Importance: medium. It overlaps with P1230, which may hold these tests.
+    The author decides where they go.
+  - Changes: step 8, the tests of the store.
+- **P1412 (choice, later, the Claude adapter, `bot-engine`, with P601 of
+  [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md)). The CLI update
+  notice comes from a list of version floors and the settings of the
+  bots.** The driver keeps one list of pairs: a version floor and the
+  effect that a CLI below it loses. Each effect has a condition on the
+  settings of a bot, for example "tool search is on". The notice names
+  each effect that the installed CLI lacks and that at least one bot of
+  this engine would use, with the settings of that bot's own folder. The
+  notice names those bots. One test checks each floor.
+  - Kind: better than the reference. A judgment call: it answers the
+    problem only in part.
+  - **Problem in the reference:** the notice reads the tool search
+    setting of the home folder only. The engine check passes `homedir()`
+    as the folder (`server/drivers/claude.ts:1632`). A turn reads the
+    setting of its own folder (`claude.ts:757`, with `turn.cwd`), from the
+    local settings, the project settings, the person's own settings and
+    then the environment (`server/drivers/claude-tool-search.ts:105-119`).
+    Inferred: a person who turns tool search off for the folder of one
+    bot still sees "Update Claude Code for smaller turns". One function
+    maps the version and this one flag to one of two notices, and the
+    first range that matches wins
+    (`server/drivers/claude-cli-version.ts:45-72`). Commit `5d0fc31c64`
+    adds the floor 2.1.285 and the notice for Claude Code 2.1.267 to
+    2.1.284. Commit `688e846e1d` adds the tool search check. Both are in
+    v0.1.194. The release problems: 4 "Sign-in to an engine, and engine
+    CLIs that change" (the reference adds one hand-made floor for each
+    CLI behaviour, `claude-cli-version.ts:8-20`, `:28`, `:33`), and 11
+    "The size of the tool list of one turn" (a CLI below 2.1.285 sends
+    each tool whole, `:31-33`).
+  - Why: a snapshot belongs to one engine instance, but the settings that
+    decide an effect belong to each bot folder. A notice that reads the
+    folders of the bots gives no false alarm, and a new floor is one new
+    pair, not one more branch.
+  - Importance: low. A false notice costs only one needless update.
+  - Changes: the version module of the Claude adapter, and the engine
+    status of the window.

@@ -15,7 +15,10 @@ file.
   reference does now. Updated on 2026-12-01 to `54a74441f` (the tag
   v0.1.190) for the changes of the section "Changes up to `54a74441f`
   (v0.1.190)". A line "Update (v0.1.190)" or "New facts (v0.1.190)" is
-  at `54a74441f`.
+  at `54a74441f`. Updated on 2026-12-03 to `eb9059671` (the tag
+  v0.1.193): see the sections of that update. Updated on 2026-12-05 to
+  commit `26a102f16`, the tag v0.1.195: the last two sections have the new
+  proposals and the new facts of the local model changes of v0.1.194.
 
 ## Proposals
 
@@ -448,3 +451,145 @@ Each line in this section is at `eb9059671`.
   (`52e796a49`, new test `server/drivers/openai-chat-fetch-bundle.test.ts`).
   Our port has one HTTP client with three timeouts, so no second path
   exists that only long limits take.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `26a102f16` (the tag v0.1.195). The source is the section
+"Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/chat-streaming.md`](../research/features/chat-streaming.md).
+
+- **P1420 (plan, step 5, with P14 and P133). A wait slot for each local
+  endpoint, with a limit and an event.** A request to a model server on
+  this computer or network first takes a slot of that endpoint. The
+  number of slots is a capability of the endpoint in the catalog of the
+  connection: 1 for a llama.cpp server with one shared KV cache, more for
+  a server that queues requests itself. The wait is our `Wait` type, with
+  a limit and a reason (`changelog.md` section 7, row "A wait that does
+  not end"). While a request waits, the driver emits a status event
+  "waiting for the local server", and the window shows it. A Stop leaves
+  the line at once. The idle timer of the request starts after the wait,
+  as in the reference.
+  - Kind: better than the reference.
+  - **Problem in the reference:** one long turn on a local server holds
+    every other model request to the same origin: the turns of all bots,
+    threads and engine instances of the process, and the text jobs
+    (titles, summaries). The wait has no limit of its own and sends no
+    event, so the window shows a turn that does nothing
+    (`server/drivers/local-server-queue.ts:4`, `:20-30`,
+    `server/drivers/openai-chat.ts:219-230`, `:976`). The line came in
+    v0.1.194 (`cef239717f`) and fixed the other side of the problem: two
+    requests at one time could fill the shared cache of llama.cpp b12110,
+    and the server then stopped both
+    (`server/drivers/chat-context-room.ts:57-59`). The capacity is one
+    for every local server, also for Ollama and LM Studio. Themes of
+    `changelog.md` section 5: "One slow or stuck part blocks all the
+    others" (v0.1.114, v0.1.136, v0.1.153, v0.1.177, v0.1.178,
+    v0.1.184), and "A turn or a wait that does not end" (6 of 6 periods).
+  - Option, a judgment call: a turn of the person goes before a text job
+    in the line. The reference serves first in, first out
+    (`local-server-queue.ts:28`, `:36`). No release problem names this.
+  - Why: the person sees why the turn waits, and a stuck request ahead
+    cannot hold the line for ever.
+  - Changes: PR 5.4 (the driver), the endpoint fields of the catalog in
+    step 5, and the wait of P14.
+- **P1421 (plan, step 5, with P33 and P772). The context room of a local
+  model.** Follows the reference. A local model keeps room for the reply
+  in its window:
+  - The reply room is the larger of 8,192 tokens and 15 % of the window,
+    at most a quarter of the window and at most 32,768 tokens
+    (`server/drivers/chat-context-room.ts:42-46`).
+  - Before each request, the driver estimates the prompt. The estimate
+    starts from the token count that the server gave for the request
+    before, when the new request only adds messages at the end
+    (`chat-context-room.ts:71-75`, `:95-101`). The density only makes the
+    estimate larger (`:99`). A digit counts one token (`:15-27`).
+  - Over the budget, the driver shrinks the prompt to 70 % of the budget,
+    in at most 6 rounds (`:10-13`, `:103-107`). The order drops the tool
+    output that the model has not read yet last
+    (`server/drivers/chat-size-limit.ts:136-148`).
+  - With no known window, nothing is trimmed (`chat-context-room.ts:104-105`).
+  - With tools (P33), a reply cut at the length limit runs no tool call.
+    It gets one recovery between two tool rounds: half of the budget, a
+    note to write in smaller parts, and `turn.retrying` with the reason
+    `context_full`. A second cut fails the turn with a plain message
+    (`server/drivers/openai-chat.ts:606-607`, `:706-716`, `:771`,
+    `chat-context-room.ts:48-55`, `:113-116`). The note has no product
+    name (P50 of [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md)).
+    The reference note has it (`chat-context-room.ts:48`).
+  - Sub-option, a judgment call: also send the reply room as the output
+    limit of each request (`max_tokens`). **Problem in the reference:**
+    the room is only a shorter prompt. The only output limit in a request
+    is the one of a text job (`server/drivers/openai-chat.ts:245`), so
+    the model can still write past the room, and a second cut fails the
+    turn (`:709`). No theme of `changelog.md` section 5 names this. The
+    author can keep the reference.
+  - Why: the reference added this in v0.1.194: "Local models finish long
+    and parallel jobs. Long jobs leave room for the reply, a reply cut
+    off by a full context is retried once". Before, a local model with
+    tools failed at the first cut, and a full window failed the request.
+    The code retries one time for each tool round, not one time for each
+    turn (`openai-chat.ts:771`).
+  - Tests of the reference to port as cases:
+    `server/drivers/openai-chat-local-context.test.ts:142-147` (the room),
+    `:149` (the digits), `:167-181` (the unread output stays whole),
+    `:214-225` and `:227-234` (one recovery, then the plain message).
+  - Changes: PR 5.4 for the room, P33 for the cut tool call, and the
+    window of P1336.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+Each line in this section is at `26a102f16`.
+
+- **P5.** A local model with tools no longer fails at the first cut. The
+  order "item, then error" stays for it: `answer.end()` sends the item of
+  the shown text (`server/drivers/openai-chat.ts:706`) before the check of
+  the cut (`:708`). Then a retry with `context_full` follows, or at the
+  second cut the error of `cutOffMessage` (`:709`). So the four cases of
+  P5 are still four cases. Only the error text of the local case changed.
+  Option a covers it: the driver decides "recover or fail" before it
+  sends the item.
+- **P772.** "A local model with tools is not continued" stays true
+  (`server/drivers/openai-chat-protocol.ts:26-30`). The turn no longer
+  just fails: P1421 has the recovery. The continuation of a hosted model
+  did not change.
+- **P16.** The reference has four retry counters now: `attempt`,
+  `resends`, `busyRetries` for each round, and `cutOffs` for the turn
+  (`server/drivers/openai-chat.ts:534`, `:585-587`). `context_full`
+  always says attempt 1 (`:714`). `overloaded` counts its own retries
+  (`:657-658`). The proposal of one counter has one more reason.
+- **P13 and P773.** One more error is found by its words: a full shared
+  cache of a local server matches the words of llama.cpp b12110
+  (`server/drivers/chat-context-room.ts:57-62`). In our enum it is a kind
+  such as `ServerOutOfRoom`, which the HTTP adapter sets. The turn record
+  now has `context_full` in its list of reasons, but still not
+  `stream_cut` (`server/perf/turn-record.ts:26`). So the problem line of
+  P773 still holds.
+- **P14.** For a local model, each request first waits for its slot at
+  the local server, and the idle timer starts only after that wait
+  (`server/drivers/openai-chat.ts:219-230`). That wait has no limit
+  (`server/drivers/local-server-queue.ts:20-30`). P1420 gives it one. The
+  line of the idle timer is now `openai-chat.ts:222-227`.
+- **P1336.** The window decides more now. With no known window, the
+  context room trims nothing (`server/drivers/chat-context-room.ts:104-105`).
+  The tool menu takes 10 % of the window as its share, and 128,000 tokens
+  when the window is not known (`server/mcp-tool-menu.ts:9-11`, `:36-39`).
+  The driver gives the menu `windowOf(model) ?? modelContextWindow(model)`
+  (`server/drivers/openai-chat.ts:181`, `:563`). So a guessed window now
+  also decides whether the prompt is trimmed and how many tools are
+  listed. A window with its source shows these guesses.
+- **P1022.** Two more parts keep the start of a request the same:
+  - The order of the servers that the bot used is read one time for each
+    conversation and then kept, because "a tool list that changes
+    mid-conversation makes the model read the whole prompt again"
+    (`server/tool-usage.ts:129-139`, used at
+    `server/drivers/openai-chat.ts:563`).
+  - The trim of the context room goes to 70 % of the budget, so the next
+    rounds add to a stable start (`server/drivers/chat-context-room.ts:10-11`).
+- **Lines that moved.** `server/drivers/openai-chat.ts` grew by 36 lines.
+  The cites of the sections of the update to `eb9059671` move:
+  - `openai-chat.ts:675-678` (P1336, P1022) is now `:697-700`.
+  - `openai-chat.ts:443-446` and `:793-796` (P776) are now `:449-452` and
+    `:825-828`.
+  - `openai-chat.ts:243` (P14) is now `:248`.
+  - `openai-chat.ts:554-557` at `54a74441f` (P1022) is now `:560-563`.

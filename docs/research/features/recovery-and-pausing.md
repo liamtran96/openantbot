@@ -27,6 +27,18 @@ The record of three parts of the reference project:
   changes of this feature from `fa1a92378` to `54a74441f`. Its lines are at
   `54a74441f`. The commits from `e1cc6a290` to `238f2c67e` are still not
   read (the catch-up batch).
+- Updated on 2026-12-03 to commit `eb9059671`, the tag v0.1.193. The
+  section "Changes up to `eb9059671` (v0.1.193)" has the changes of the
+  range `b73c43d5e..eb9059671`.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "Changes up to `26a102f16` (v0.1.195)" lists the changes of the
+  range `eb9059671..26a102f16`. On a Team Cloud, a Claude subscription
+  account is now each person's own, and its limits and sign-outs make no
+  hold. The Claude engine runs on the Claude Agent SDK, with a graceful
+  Stop and a start-up limit. Two ACP engines are gone, and a routine
+  counts a failure as "signed out" only from the engine's own sign-in
+  signal. This update covers only what this range changes. The older
+  ranges that are not read wait for the catch-up batch.
 - Rows of [`reference-features.md`](../reference-features.md), group "later":
   - "Backup models for each bot (up to 5); a backup engine for all bots;
     take-over when a usage limit is reached; recovery from a refused sign-in"
@@ -472,6 +484,103 @@ worktree owns this train. Section 3.7 and P468 can change:
 - Not read: `server/host/continue-after-limit.ts`, which uses the flag.
   So when the flag starts the automation is not verified.
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The range
+holds two releases: v0.1.194 and v0.1.195 (`26a102f16`). The column "Tag"
+gives the first release of each commit
+(`git tag --contains <commit> | sort -V | head -1`). Each line number in
+this section is at `26a102f16`, unless the text says "at `eb9059671`".
+Four readers read the commits. The writer checked each fact of this
+section against the code at `26a102f16`. The problem names are the rows of
+section 5 of [`../changelog.md`](../changelog.md).
+
+These files have no diff in this range: `server/limit-failover.ts`,
+`server/host/limit-takeover.ts`, `server/host/peer-limit-resend.ts`,
+`server/limit-notices.ts`, `server/quota-switch.ts`,
+`server/automatic-recovery.ts`, `server/host/bot-holds.ts`,
+`server/routes/bot-holds.ts`, `server/incidents.ts`,
+`server/host/chief-notices.ts`, `server/host/sign-in-resume.ts`,
+`server/drivers/retry.ts`, `server/drivers/claude-auth-recovery.ts`,
+`server/turn-outcome.ts`, `server/resume-recovery.ts`,
+`server/drivers/acp/turn-state.ts`, `server/drivers/acp/kimi.ts` and
+`server/routes/limit-resets.ts`. So the code of the holds, the moves, the
+pause, the incidents and the sign-in resume is the same. The callers of
+that code changed.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| On a Team Cloud, a Claude account that signs in with a subscription is each person's own. For such an account the server makes no hold of any kind. The limit clock gets no engine for the events of the turn. The take-over gets no selection, so it makes no model hold, no credits hold, no "worked" mark and no sign-out hold. The prompt gets no near-limit note. `heldAtStart` is not called, so flow A never runs. A new refusal at the start records no hold. Flow B still runs: the backups are weighed, and the move is noted for the conversation. Problem: "One slow or stuck part blocks all the others" (in v0.1.194 one person's limit held Claude for the whole Team Cloud, from the commit text). Section 6 row "A bot at a usage limit" | `91420a8c69` | v0.1.195 | `server/engine-homes/own-claude.ts:59-63` (`runsOnOwnSubscription`); `server/index.ts:6298`, `:6300`, `:8277`, `:8280`, `:8360`; `server/host/limit-takeover.ts:328`; flow B `server/index.ts:8404-8418`, `:8436` | 3.2, 3.3, 3.6 |
+| A turn on such an account is refused before it starts when the conversation is not one person's own (a shared chat, a group chat), or when that person has no sign-in. The refusal is a `TurnAuthenticationRefusedError` with `known = true`. A sign-out that the engine meets inside a turn becomes the same known refusal, so it "never holds the account for everyone". Problem: "A secret or an access right in the wrong place" (one person's sign-in served every member before v0.1.194) | `680813cc4b`; the shared text `7e4292ccca` | v0.1.194; v0.1.195 | `server/engine-homes/own-claude.ts:70-75`, `:141-146`, `:164-171`; texts `server/user-errors.ts:258-259` | 3.3, 3.8 |
+| Until the team's sign-in from before is moved into one person's home, no turn runs on the account and nobody reads as signed in. A failed move is tried again at most once a minute (`upgradeRetryMs`, 60 s by default). The refusal is the usual sign-in text. Problem: none by name. This is a judgment call | `7e4292ccca` | v0.1.195 | `server/engine-homes/own-claude.ts:96-107`, `:130-132`, `:141-145`, `:187-200` | 3.10 (a stop that is not a pause), 4.3 |
+| The Claude engine runs on the Claude Agent SDK. A CLI that does not answer `initialize` in 5 minutes is closed and stopped. The comment says that "its close settles or retries the turn". Problem: "A turn or a wait that does not end" | `963b643762` | v0.1.195 | `server/drivers/claude.ts:292-293` (`CLAUDE_START_MS`), `:1039-1049` | 3.3 (Claude), 3.9 |
+| Stop of a Claude turn is graceful. The driver sends `query.interrupt()` and keeps the process. The `result` of the CLI settles the turn as `interrupted`. A CLI that does not end the turn in 10 s is closed and stopped. A turn whose message did not go out settles at once. After Stop, the driver shows no assistant text, no stream event and no result of a hidden tool call. The pause calls the same stop. Problem: "A turn or a wait that does not end" (the stop has a limit). New open risk, inferred: for up to 10 s the CLI can still run a tool that it may run, and the person does not see it | `963b643762`, `8b015a5728` | v0.1.195 | `server/drivers/claude.ts:295-296` (`INTERRUPT_SETTLE_MS`), `:1559-1584`, `:1157-1161`, `:1282`, `interruptTurn` `:1725` | 3.10 |
+| Account settings of Claude. An inherited `ANTHROPIC_API_KEY` is now removed in any letter case. On a Team Cloud the driver removes each `CLAUDE_CODE_OAUTH_*` key from the environment and from the account's `settings.json`. The private settings file is now `settings.json` in a folder `omb-claude-*`, given to the SDK option `settings`. Problem: "A secret or an access right in the wrong place" (v0.1.194: "a provider key written in lower case ... is kept away from engine tools") | `29c1044b86`; `963b643762` | v0.1.194; v0.1.195 | `server/drivers/claude.ts:129-130`; `:122-124`, `:155-165`; `:926-928`, `:1011` | 3.9 |
+| A routine run or a teammate thread counts a failure as "signed out" only from the engine's own signal: the stop reason `auth_required`, the sign-out words of `hostFaultOf`, or the Codex sign-in refusal. A 401, a 403 or "forbidden" from a tool, a broker or a region block is no sign-out. Before v0.1.194 the reason `auth` of `classifyError` also gave "signed out" (`server/routine-recovery.ts:118` at `eb9059671`). Problem: "Sign-in to an engine, and engine CLIs that change" (v0.1.177, v0.1.178, and again v0.1.194) | `8c372723c1` (train W1) | v0.1.194 | `server/routine-recovery.ts:119-120`; `server/host-fault.ts:58`; `server/drivers/codex-errors.ts:108-121` | 3.11 (item 7) |
+| The "needs setup" mark of a conversation also clears when the conversation follows the bot's default model, and that default is now the engine that answered. Problem: none by name | `6a9b18bb4f` | v0.1.194 | `server/host/setup-recovered.ts:5-6`, `:35`, `:41` | 3.8 |
+| Two ACP engines are gone: the old CLI engine (the steering engine) (`server/drivers/acp/grok.ts`, with `grok-signals.ts`) and the Cursor engine (`server/drivers/acp/cursor.ts`). One SDK coding engine replaces them, and it shows no approval cards (v0.1.194 note). A saved instance of a removed engine stays listed as unavailable, with a reason that names the new engine. Problem: "A feature added, then removed or reversed" | `08555d2757`; the new engine `b9f47c2692` | v0.1.194 | `server/harness/registry.ts:139-143`, `:244-252`; `server/drivers/grok-build/driver.ts` | 2, 3.6 (item 2), 3.9 (picture input), 3.11 (item 7) |
+| The lists by driver name changed with the engines. `REPORTED_DRIVERS` is now Claude, Codex and OpenCode. At `eb9059671` it also held the id of the old CLI engine (`server/limit-resets.ts:22` at `eb9059671`). `SUBSCRIPTION_DRIVERS` has the SDK coding engine in place of the old one. A usage read of the SDK coding engine came in `08555d2757` and left in `1851bae26a`, both in v0.1.194. `PRODUCT_NAMES` still names the SDK coding engine, which has no meter now. Problem: "A feature added, then removed or reversed". `AGENTS.md`: engine behaviour by capability flags, never by name | `08555d2757`, `1851bae26a` | v0.1.194 | `server/limit-resets.ts:22`, `:63`; `shared/limit-backup.ts:2`; `server/plan-usage.ts:14`, `:131` | 3.6 (item 2), 8 (item 14) |
+| The SDK coding engine maps an SDK `RateLimitError` to the account error `quota_or_region_restriction`. An account error never gets the startup recovery of flow B. When the message has limit words, and these include "rate limit", "429" and "too many requests", the ACP core gives the `runtime.error` the usage limit `{ limit: "engine" }`. The turn settles `rpc_error`. Inferred: a short throttle of this engine holds the whole engine and starts the take-over. The rule of v0.1.186 that a short throttle is a rate limit left with the old CLI engine. Problem: "Sign-in to an engine, and engine CLIs that change" | `b9f47c2692` | v0.1.194 | `server/drivers/grok-build/driver.ts:154-160`; `server/drivers/grok-build/agent-host.ts:37-48`; `server/drivers/acp/core.ts:83-89`, `:1346-1351`, `:1376`, `:1388`; `server/drivers/acp/quiet-status.ts:328`; `server/drivers/acp/session-model-controls.ts:71-74` | 3.11 (item 7), 8 (item 14) |
+
+**What a person's own Claude limit does now** (`91420a8c69`). Read from
+the code. No test of the take-over was read.
+
+1. The turn that meets the limit fails in that person's own chat. Nothing
+   else is held (`server/index.ts:8360`).
+2. The next turn of that person goes to Claude again, because nothing holds
+   it at the start (`:8280`).
+3. When Claude refuses that turn before the start, flow B weighs the
+   backups of the bot and moves the turn to the first allowed backup
+   (`:8404-8418`). The move is noted for that conversation with
+   `limitTakeover.carriedOn` (`:8436`; `server/host/limit-takeover.ts:340-343`).
+4. So the effect of a limit is now for each conversation, not for each
+   person and not for each instance. Inferred: a CLI starts and is refused
+   on each such turn before the backup takes it.
+5. Accounts of the team (an API key, an endpoint, Bedrock, any other
+   engine) keep the holds of each instance and each model, for all people.
+   So item 4 of 3.6 "One turn that works on the engine, by any bot, ends the
+   hold" is true only for these accounts.
+
+**Pause and the new Claude Stop** (`963b643762`, `8b015a5728`). The pause
+stops each busy thread "as Stop does" (3.10). For a Claude bot,
+`interruptTurn` returns the result of `stop()`, which does not wait for the
+end of the turn (`server/drivers/claude.ts:1725`, `:1561-1584`). So the
+pause route does not wait for a Claude turn. The turn ends by its `result`
+or by the stop of the process after 10 s. The next turn of that thread
+waits up to about 40 s for that end (`waitForSettle`, `:1586-1590`, called
+at `:673`). Inferred from the code: no test of the pause with the SDK was
+read.
+
+**Older cites, for the catch-up.** These cites of this file are pinned to
+an older commit, so the text keeps them. The same code is at these lines
+at `26a102f16`:
+
+| Cite (older commit) | At `26a102f16` |
+|---|---|
+| `server/index.ts:8297`, `:8298`, `:8299` (3.2, `startupRecovery`, `heldAtStart`, the throw) | `:8279`, `:8280`, `:8281` |
+| `server/index.ts:8378` (3.3, the hold of a new refusal) | `:8360` |
+| `server/contracts.ts:160-161` (3.2, `startupRecovery`) | `:165-166` |
+| `server/drivers/acp/core.ts:1362-1380` (3.3, the proof "not started") | `:1350-1378` (`links.size` at `:1358`, "Never replay an accepted prompt" at `:1378`) |
+| `server/routine-recovery.ts:100-139`, `:82`, `:121` (3.11 item 7) | `:101-127`, `:83`, `:123` |
+| `claude.ts:1548` (3.8, `unsent`) | `server/drivers/claude.ts:1342` |
+
+**Cited lines that move.** These cites of the section "Changes up to
+`eb9059671` (v0.1.193)" are at `eb9059671`. Each new line was checked by
+its text at `26a102f16`.
+
+| Cite at `eb9059671` | At `26a102f16` |
+|---|---|
+| `server/index.ts:8419` (`limitBackupAllowed` in flow B) | `:8412` |
+| `server/drivers/acp/core.ts:500`, `:502` | `:498`, `:500` |
+| `server/drivers/claude.ts:1308`, `:1485` (readers of `USAGE_LIMIT`) | `:1132`, `:1314` |
+| `server/claude-keepwarm.ts:115` | The path is `server/drivers/claude-keepwarm.ts`. The line is `:103` |
+| `server/claude-warm-summary.ts:44` | The path is `server/drivers/claude-warm-summary.ts`. The line stays `:44` |
+| `server/config.ts:213` (`continueAfterLimit`) | `:214` |
+
+The other cites of that section did not move: `server/engine-memory.ts`
+(`:887-967`), `server/chat-notices.ts:94`, `server/runtime/store.ts:58`
+and `shared/limit-backup.ts:2` (its list changed, see the table).
+
 ## 2. Files read completely
 
 Line counts are from `wc -l` at `83d18e3af`. "Ranges" means that the reader
@@ -615,7 +724,14 @@ Read in ranges:
 - `server/drivers/claude-transcript-images.ts`: 1-3, 22 (the lead).
 - `server/drivers/acp/core.ts` (1541): 130, 514, 870-910, 985-1010,
   1095-1205, 1277, 1340-1405.
-- `server/drivers/acp/grok.ts` (656): 250-262, 509.
+- `server/drivers/acp/grok.ts` (656): 250-262, 509. (changed in v0.1.194)
+  Commit `08555d2757` deletes this file. The update to `26a102f16` read
+  `server/drivers/grok-build/driver.ts:150-165` and
+  `server/drivers/grok-build/agent-host.ts:37-48` in its place.
+- At `26a102f16`: `server/engine-homes/own-claude.ts` (all),
+  `server/routine-recovery.ts:80-130`, `server/host/setup-recovered.ts`
+  (all), and the cited lines of `server/drivers/claude.ts` and
+  `server/index.ts`.
 - `server/drivers/acp/opencode-go.ts` (855): 536-620, 705-745.
 - `server/drivers/acp/acp.test.ts` (3777): test titles, 2680-2697,
   3195-3231.
@@ -771,6 +887,11 @@ the engine no longer offers, so an engine update does not refuse the switch.
    `TurnUsageLimitRefusedError(..., resetsAt, scope, known=true)`
    (`index.ts:8299`). The catch of flow B handles it. So no prompt goes to
    an engine that is known to be limited.
+   (changed in v0.1.195) On a Team Cloud, a Claude account that signs in
+   with a subscription is each person's own, and the server skips
+   `heldAtStart` for it (`server/index.ts:8280` at `26a102f16`, commit
+   `91420a8c69`). So flow A never runs for such an account. See "Changes up
+   to `26a102f16` (v0.1.195)".
 6. The engine list that the take-over reads is "as last read: no probe, so a
    turn never waits on one" (`limit-takeover.ts:54-55`).
 
@@ -834,6 +955,14 @@ What the catch does:
    - an engine limit goes to the limit clock (`limitClock.noteLimit`).
    - a model or credits limit goes to `limitTakeover.holdModel`.
    - a sign-in refusal goes to `noteSignedOut`.
+
+   (changed in v0.1.195) No hold is recorded when the turn ran on a
+   person's own Claude subscription on a Team Cloud
+   (`server/index.ts:8360` at `26a102f16`, commit `91420a8c69`). The
+   refusals of such an account are `known` (`server/engine-homes/own-claude.ts:72-74`,
+   `:164-171`, commit `680813cc4b`, v0.1.194), so they record no
+   sign-out hold either. The backup choice of item 3 still runs for them
+   (`server/index.ts:8404-8418`).
 
    A claim that is not current becomes a quiet cancel (`:8379`, `:8398-8409`).
 3. The backup list (`:8425-8427`):
@@ -1031,6 +1160,13 @@ The engine hold (`server/limit-resets.ts`, class `LimitResetClock`):
    - 2 minutes after a known reset.
    - with backoff after failures, up to 60 minutes (`limit-poll.ts:9-44`).
 
+   (changed in v0.1.194) The list `REPORTED_DRIVERS` is now Claude, Codex
+   and OpenCode (`server/limit-resets.ts:22` at `26a102f16`). The old CLI
+   engine (the steering engine) left the list with its engine (commit
+   `08555d2757`). The SDK coding engine that replaced it got a usage read
+   in the same commit and lost it in `1851bae26a`, both in v0.1.194
+   (`server/plan-usage.ts:14`, `:131`).
+
    A usage read after the hold ends the hold when every window has room
    (`holdGone`, `:59-65`). The reason is in the code: while the engine is
    held, every new turn goes to another engine, so no turn on this engine
@@ -1039,6 +1175,10 @@ The engine hold (`server/limit-resets.ts`, class `LimitResetClock`):
    window (`:46`). Antigravity's Gemini meter is shown only and never holds
    the engine (`:25-26`).
 4. One turn that works on the engine, by any bot, ends the hold (`:211`).
+   (changed in v0.1.195) The events of a turn on a person's own Claude
+   subscription on a Team Cloud never reach the clock
+   (`server/index.ts:6298` at `26a102f16`). So this rule holds only for
+   the accounts of the team.
 5. "Try again now" ends the hold at once. A new refusal holds again
    (`release`, `:281-288`).
    - At `e1cc6a290` a new reader `holdScope(engine, model)` tells the
@@ -1188,6 +1328,14 @@ Sign-in resume (`server/host/sign-in-resume.ts`):
    for that engine (`:225-253`, `:285-295`). The pass first calls
    `takeover.signedIn`, "so the turn it sends again is not held at its start"
    (`:258-259`).
+   - A sign-in with Terminal (commit `5f7eee71ea`) is not a sign-in in
+     the app. The page polls `GET /api/instances/:id/auth/terminal`, which
+     reads only `claude auth status`. When it says signed in, the route
+     forgets the cached auth and all snapshots (`server/routes/instances.ts:381-389`
+     at `26a102f16`). It does not call `appSignedIn` (`sign-in-resume.ts:292-295`).
+     Inferred: the pass starts only when a later status read reports the
+     sign-in to `registry.onSignedIn` (`sign-in-resume.ts:289`) (changed in
+     v0.1.195).
 4. The pass acts only on rows from before the sign-in (`:165-167`). It reads
    the status again. If the engine still does not say "signed in", the pass
    tries again after 15 s, then doubles the delay up to 5 minutes. After 5
@@ -1218,7 +1366,11 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
    conversation on that engine whose mark is older than the start of that
    turn (`:27-43`).
 3. The mark is not cleared by these turns:
-   - a turn on another engine.
+   - a turn on another engine. (changed in v0.1.194) One exception: the
+     dead conversation follows the bot's default model, and that default
+     is now the engine that answered. Its next turn goes there, so the mark
+     clears (`server/host/setup-recovered.ts:5-6`, `:35`, `:41` at
+     `26a102f16`, commit `6a9b18bb4f`).
    - a turn answered by saved steps.
    - a turn that the person stopped.
 4. The marks are in memory (`:18-20`).
@@ -1234,6 +1386,10 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
    (`_meta.grokShell === true`) at version 1.0.x with patch 25 or later
    (`acp/grok.ts:254-260`). Version 1.0.25 says `image: false` but accepts
    image blocks (`provider-recovery.md:17-22`).
+   (changed in v0.1.194) That engine and its file are gone (commit
+   `08555d2757`). At `26a102f16` no driver sets the hook
+   `acceptsUnadvertisedImages`. Only the ACP core declares it and reads it
+   (`server/drivers/acp/core.ts:132`, `:1113`).
 3. A turn with images on a runtime that does not accept them fails with "...
    does not advertise ACP image input. Update the <name> CLI or send the
    message without an image." (`core.ts:1111-1114`). The check runs again
@@ -1254,14 +1410,29 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
    never reports a login the turn would strip" (`claude.ts:110-137`). An
    inherited `ANTHROPIC_API_KEY` is removed unless the instance sets it,
    because it would move a subscription to pay-as-you-go (`:134-135`).
+   (changed in v0.1.194) The key is removed in any letter case, through
+   `stripCredentialEnv` (`server/drivers/claude.ts:129-130` at
+   `26a102f16`, commit `29c1044b86`). (changed in v0.1.195) On a Team
+   Cloud the driver also removes each `CLAUDE_CODE_OAUTH_*` key, so that a
+   token in the environment never runs every member on one person's plan
+   (`:122-124`, commit `963b643762`).
 2. From the account's `settings.json`, the driver takes only the account keys
    and `apiKeyHelper`. It takes no hooks, permissions, MCP servers or
    instructions. If the instance sets any account key, the file is not read:
    explicit credentials win "as a pair" (`claude.ts:158-181`).
+   (changed in v0.1.195) On a Team Cloud the driver does not take the
+   `CLAUDE_CODE_OAUTH_*` keys from this file (`server/drivers/claude.ts:164-165`
+   at `26a102f16`).
 3. The driver writes its own `auth-settings.json` (mode 0600) and passes it
    with `--settings` (`:1081-1108`, `:1247-1249`). A hash of the account
    settings is in the key that decides if a process can be used again. So a
    new key starts a new process (`:1123-1127`).
+   (changed in v0.1.195) The engine runs on the Claude Agent SDK. The file
+   is now `settings.json` in a private folder `omb-claude-*`, and the SDK
+   option `settings` names it (`server/drivers/claude.ts:926-928`,
+   `:1011` at `26a102f16`, commit `963b643762`).
+   [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) has the SDK
+   start.
 4. The bot's own settings file is read only by its real path, with
    `O_NOFOLLOW | O_NONBLOCK` and a limit of 1 MiB (`claude-bot-settings.ts:9`,
    `:26-54`). The driver keeps only the fields that it checked, because
@@ -1389,6 +1560,23 @@ What the stop does (`index.ts:11919`, `host/person-stop.ts:52-64`):
    with the other members.
 3. The stops run one after the other, each with `await`, and with no time
    limit in this code.
+4. (changed in v0.1.195) For a Claude bot the stop no longer closes the
+   CLI at once. The driver sends `query.interrupt()`, keeps the process,
+   and closes it only when the turn does not end in 10 s
+   (`INTERRUPT_SETTLE_MS`, `server/drivers/claude.ts:295-296`,
+   `:1559-1584` at `26a102f16`, commit `963b643762`). `interruptTurn`
+   does not wait for that end (`:1725`). After Stop, the driver shows no
+   assistant text and no result of a tool call that it hid (`:1157-1161`,
+   `:1282`, commit `8b015a5728`). Inferred: during those 10 s a paused
+   Claude bot can still run a tool, and the person does not see it.
+
+(changed in v0.1.195) A Team Cloud has one more state that refuses every
+turn of an account: a Claude subscription account whose team sign-in from
+before is not moved yet. No turn runs on it, and nobody reads as signed
+in. A failed move is tried again at most once a minute
+(`server/engine-homes/own-claude.ts:96-107`, `:141-145`, commit
+`7e4292ccca`). This is not a pause. It has no mark and no notice of its
+own: the turn gets the usual sign-in text (`:72-74`).
 
 What a held bot refuses:
 
@@ -1514,7 +1702,27 @@ Where an incident comes from:
      `classifyRoutineFailure` gives `retry` / `rate_limited`
      (`routine-recovery.ts:121`), so a routine run or a teammate thread
      gets one automatic retry. Before, it was `owner` / `usage_limit` with
-     no retry.
+     no retry. (changed in v0.1.194) That engine and `grok-signals.ts` are
+     gone (commit `08555d2757`). The SDK coding engine that replaced it
+     maps an SDK `RateLimitError` to an account error, and the ACP core
+     gives a message with "rate limit", "429" or "too many requests" the
+     usage limit `{ limit: "engine" }`
+     (`server/drivers/grok-build/driver.ts:157`;
+     `server/drivers/acp/core.ts:1376`;
+     `server/drivers/acp/quiet-status.ts:328`, all at `26a102f16`).
+     Inferred: a short throttle of the new engine is a usage limit again.
+   - (changed in v0.1.194) "Signed out" comes only from the engine's own
+     signal: the stop reason `auth_required`, the sign-out words of
+     `hostFaultOf`, or the Codex sign-in refusal
+     (`server/routine-recovery.ts:119-120`, `server/host-fault.ts:58`,
+     `server/drivers/codex-errors.ts:108-121` at `26a102f16`, commit
+     `8c372723c1`). A 401, a 403 or "forbidden" from a tool, a broker or a
+     region block is no sign-out. Before, the reason `auth` of
+     `classifyError` also gave "signed out", with one retry only when a
+     backup was ready (`server/routine-recovery.ts:118`, `:251` at
+     `eb9059671`). Inferred from the last rule of
+     `classifyRoutineFailure`: such a failure is now
+     `final`, because its reason is not `unknown` (`:126`).
    - A cut stream of an OpenAI-compatible provider is the transient reason
      `stream_cut` (`server/drivers/retry.ts:17`, `:48`, commit
      `a91ee14e1`), so the retry has the cause `provider`, not `unknown`. The retry line starts with
@@ -1771,6 +1979,14 @@ mode 0o600.
 - The room selections and resends (`room-limit-takeover.ts:19-20`).
 - `directRequestOwners` (`index.ts:1880-1885`).
 - The "needs setup" marks (`setup-recovered.ts:18-20`).
+- (changed in v0.1.195) The state of a Team Cloud account that runs on each
+  person's own Claude subscription: the time of the last failed move of the
+  team sign-in, and the cached sign-in status of each person, kept for 60 s
+  (`server/engine-homes/own-claude.ts:68`, `:96-107`, `:129-138` at
+  `26a102f16`). After a restart, the move is tried again at the first turn.
+- (changed in v0.1.195) The settle timer of a Claude Stop and the flag
+  that hides output after Stop (`server/drivers/claude.ts:1559-1590` at
+  `26a102f16`).
 
 ## 5. The UI
 
@@ -2017,6 +2233,7 @@ Our code today:
 | Sign-in resume | `host/sign-in-resume.ts` | `bot-core` | The waits in the store (item 12) |
 | Engine recovery | `acp/core.ts`, `acp/rpc-error.ts`, `retry.ts`, `engine-errors.ts`, `claude.ts` | `bot-engine`, the ACP driver of step 9 | Follow the reference, with capability flags (items 14 and 16) |
 | The UI | `BackupAis.tsx`, `AutomaticRecoverySettings.tsx`, `SidebarBotMenu.tsx`, `EngineUsage.tsx` | `bot-desktop` | Not planned. Follow the reference and `DESIGN.md` |
+| Limits of a person's own account (at `26a102f16`) | A Team Cloud Claude account on each person's own subscription keeps no hold, no limit clock and no backup at the start. Each turn starts Claude again, and Claude refuses it (`server/index.ts:6298`, `:8280`, `:8360`, commit `91420a8c69`) | not planned | A hold keyed by the account and its owner (item 17) |
 
 The places in our structure:
 
@@ -2135,6 +2352,27 @@ and change only what the reason names.
     - redaction of the log lines of skipped backups.
     - the typed `BackupSkip` reasons.
     These answer problems of the reference that the reference itself fixed.
+17. **Key a hold by the account and by the person who owns it.** In
+    v0.1.194 one person's Claude limit held Claude for the whole team.
+    v0.1.195 repairs this by keeping no hold at all for a Team Cloud Claude
+    account that runs on each person's own subscription
+    (`server/index.ts:6298`, `:8280`, `:8360` at `26a102f16`, commit
+    `91420a8c69`).
+    - Reason: with no hold, each later turn of that person starts Claude,
+      meets the limit and fails again, and a chosen backup never takes the
+      turn at the start. A hold keyed by (account, owner) holds only the
+      person at the limit and keeps flow A. Inferred from the cited lines.
+      The readers found no test of a second turn after the limit.
+18. **Give a typed refusal when the team sign-in cannot move.** When the
+    move of the old team sign-in fails, every turn of the account gets the
+    usual "sign in with your own account" text
+    (`server/engine-homes/own-claude.ts:141-145`, `:72-74` at `26a102f16`,
+    commit `7e4292ccca`).
+    - Reason: the person signs in again and nothing changes, because the
+      account itself is not ready. A refusal such as
+      `NotStarted { reason: AccountNotReady }` tells the admin, not the
+      person. This is a judgment call: the reference tries the move again
+      once a minute, so the state can end by itself.
 
 The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
 
@@ -2148,6 +2386,10 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
 | A bot at a usage limit (section 6), at `e1cc6a290` | Repaired in v0.1.186: the bot settings refuse a backup AI that could never take over, so a chosen backup is no longer skipped with no notice at the limit (`248379166`). Repaired after the tag: an OpenCode limit holds only the provider that hit it, so a backup on the same instance can take over (`645566fe8`). Still open: the installation backup has no such check | `bot-patch.ts:259-279`, `limit-resets.ts:163-173` (at `e1cc6a290`) |
 | The same work done two times, or lost, at `e1cc6a290` | Repaired in v0.1.186: an image refusal by a text-only model no longer makes every later message fail, and it gets no automatic retry that meets the same image (`e60bfef8a`). Repaired after the tag: the same for an Antigravity media part that cannot be decoded (`f44b41d31`). New open risk, inferred: a queued Chief retry may not check "finished since reported" again when it starts (`579b341aa`) | `acp/core.ts:1353`, `routine-recovery.ts:82`, `antigravity-turn-outcome.ts:192`, `chief-notices.ts:166-172` (at `e1cc6a290`) |
 | A turn or a wait that does not end, at `e1cc6a290` | Repaired in v0.1.186: a Chief's retry of its own request wakes the Chief, so the Chief no longer waits for a result that never comes back to it (`1254fb66c`) | `chief-notices.ts:153-161` (at `e1cc6a290`) |
+| One slow or stuck part blocks the others, at `26a102f16` | Repaired in v0.1.195: one person's own Claude limit no longer holds Claude for the whole team (`91420a8c69`). The repair keeps no hold for such an account, so each turn of that person meets the limit again (item 17) | `server/index.ts:8280`, `:8360` (at `26a102f16`) |
+| Sign-in to an engine, at `26a102f16` | Changed in v0.1.194: a routine is "signed out" only on the engine's own sign-in signal, not on any 401 or 403 (`8c372723c1`). The SDK coding engine maps a throttle to an account error, so a short throttle is a usage limit again (`b9f47c2692`, inferred) | `server/routine-recovery.ts:119-120`, `server/drivers/grok-build/driver.ts:157`, `server/drivers/acp/core.ts:1376` (at `26a102f16`) |
+| A turn or a wait that does not end, at `26a102f16` | Repaired in v0.1.195: a Claude CLI that does not start in 5 minutes is closed, and a Claude Stop closes the CLI after 10 s at most (`963b643762`). Open: `interruptTurn` does not wait for that end, so the stop loop of a pause still does not know when Claude stopped | `server/drivers/claude.ts:292-296`, `:1039-1049`, `:1559-1590`, `:1725` (at `26a102f16`) |
+| New open risk at `26a102f16` | Inferred: after Stop, a Claude turn can still run a tool for up to 10 s, and the driver hides its output (`8b015a5728`). A paused bot can act with no line in the window | `server/drivers/claude.ts:1157-1161`, `:1282` (at `26a102f16`) |
 | Busy and races between bots | Yes. No await between release and retry. A Stop during setup interrupts again. Ended turn ids are kept. A busy Chief gets the report in a queue. Open: a turn that passed the pause check but is not yet busy is not in the stop loop | `index.ts:8438`, `turn-dispatch-guard.ts:11-167`, `admission.ts:155-161`, `index.ts:7443`, `:11919` |
 
 ## 9. Not verified
@@ -2262,3 +2504,21 @@ The problems of [`changelog.md`](../changelog.md) section 5 in this feature:
     3.7 can be out of date.
   - The cited lines of `server/index.ts` other than `:8419` were not mapped
     to `eb9059671`.
+- The update to `26a102f16` (v0.1.195):
+  - Commit `b3ffebb60b` (role tiers that "hold a member's routines") was
+    not read. It can add a new kind of pause.
+  - The change to `away()` in `8c372723c1` ("My Cloud routines no longer
+    pause as signed out while an AI's status check is still running") was
+    not read.
+  - Whether a Terminal sign-in of a person starts the sign-in resume pass
+    for a Team Cloud Claude account on own subscriptions
+    (`server/routes/instances.ts:380-390`).
+  - What `weighBackups` does with a sign-out of scope `account` on such an
+    account, where no hold is kept.
+  - Whether the 5-minute close of a Claude CLI that did not start gives
+    `TurnNotStartedError`, so that flow B can use a backup.
+  - The path from a throttle of the SDK coding engine to the limit clock was
+    not traced past `server/drivers/acp/core.ts:1376`.
+  - No test covers a pause of a bot on the SDK coding engine.
+  - Whether the host offers a steer again after a Claude Stop hid its
+    output.

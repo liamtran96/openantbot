@@ -27,6 +27,14 @@ The other line numbers stay at `ed8cb7278`. The commits from `ed8cb7278` to
 `fa1a92378` are not read for this file yet. They belong to the catch-up
 batch.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+covers only `eb9059671..26a102f16`. The Claude driver now runs the CLI
+through the official Claude Agent SDK: Stop asks the CLI to interrupt and
+waits 10 s before it kills the tree, and the permission broker and its
+socket are gone. Two engines are retired. The section "Changes up to
+`26a102f16` (v0.1.195)" lists the changes. The statements that they make
+wrong end with "(changed in v0.1.195)".
+
 Other research files already cover parts of this feature. This file does not
 repeat them:
 
@@ -86,7 +94,9 @@ This feature is about four things:
    processes goes, on Linux, macOS and Windows.
 4. **Late requests.** An engine can ask for permission after its turn ended.
    The reference answers such a request at once and never shows a card. A
-   second request with the same identifier is refused.
+   second request with the same identifier is refused. At `26a102f16`,
+   Claude gives the second request a new identifier instead
+   (`server/drivers/claude-asks.ts:52`) (changed in v0.1.195).
 
 Two more parts protect the machine. A restart sweep stops what a crashed
 server left running. Gates limit how many engine processes run at once.
@@ -109,8 +119,11 @@ Special terms, explained one time:
   one thread, so the next turn starts faster.
 - **Permission broker**: a small socket server inside the Claude driver. A
   helper process that the engine starts sends permission requests to it.
+  At `26a102f16` the broker is gone: the asks of Claude come through
+  callbacks of the SDK inside the server process (changed in v0.1.195).
 - **Ask**: one permission request or question from the engine. Its **ask id**
-  is the identifier that the helper puts on it.
+  is the identifier that the helper puts on it. At `26a102f16` it is the
+  tool call id of the CLI, or a new UUID (changed in v0.1.195).
 - **pids.max**: the limit on processes and threads of a Linux container.
   **EAGAIN** is the error when a new process cannot start because of a limit
   like this.
@@ -292,6 +305,182 @@ the section above.
 | `server/engine-memory.ts` (980 lines) | "stopped while waiting for memory" `:918`; `engineAdmission` `:923` | `:937`; `:951` |
 
 The other files of train Z1 change no statement of this file.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The tag
+v0.1.194 is commit `3e72ebf792`. The tag v0.1.195 is commit `26a102f16`.
+Each line number in this section is at `26a102f16`. The problem numbers
+are the rows of section 5 of [`../changelog.md`](../changelog.md), counted
+1 to 17 as in the section "Changes up to `54a74441f` (v0.1.190)".
+
+The main change: the Claude driver now runs the CLI through the official
+Claude Agent SDK (`963b643762`, v0.1.195). Stop now asks the CLI to
+interrupt and keeps the process. The permission broker, its socket and
+the helper `permission-proxy.ts` are gone. Asks now go through callbacks
+inside the server process.
+
+1. **The SDK starts the installed CLI** (`963b643762`, v0.1.195). The SDK
+   gets the path of the installed CLI (`pathToClaudeCodeExecutable`) and a
+   spawn function, so the bot box, the engine home and the process group
+   of `spawnCli` still apply (`server/drivers/claude-sdk.ts:1-5`,
+   `claudeSpawner` `:56-74`, `server/drivers/claude.ts:1017-1023`).
+   - The SDK module loads on first use. A failed load is not cached, so the
+     next call tries again (`claude-sdk.ts:24-37`).
+   - One query, so one CLI process, stays for each thread (`claude.ts:1-2`).
+     The prompt goes on the input stream of the query, never on argv
+     (`:1546-1547`). The input stays open for steers and the next turn.
+   - If the SDK starts no process, the driver throws "claude: the Claude
+     Agent SDK did not start the CLI" (`:1032-1037`).
+   - New start-up limit: a CLI that does not finish its start-up in
+     5 minutes (`CLAUDE_START_MS`, `:293`) is closed and stopped. Its close
+     then settles or retries the turn (`:1039-1049`).
+   - The first write of a turn waits until the CLI has started
+     (`writeNow`, `:626-634`). The driver emits `turn.started` before it
+     (`:1544`). A write that fails gives `stdin_write_failed` only if the
+     process is still alive (`:1549-1554`).
+   - If the message loop of the query throws, the driver closes and stops
+     a live process, "its messages could not be read" (`:1385-1395`).
+   - Sections: 3.1, 3.7, 3.8. Problems: 1 and 4.
+2. **Stop first asks the CLI to interrupt** (`963b643762`, v0.1.195). The
+   release text: "Stop pauses Claude Code instead of closing it, and nothing
+   it sends after you press Stop is shown. If it doesn't stop within 10
+   seconds, it's closed as before." `interrupt` (`claude.ts:1559-1584`)
+   does these steps:
+   1. It cancels a waiting retry and sets `stopRequested`.
+   2. It finishes the open asks (`asks.pause()`) and closes the open MCP
+      elicitations.
+   3. If the message of the turn did not go out yet, it settles the turn
+      `interrupted` and keeps the process (`:1571`).
+   4. If the process exited, closes, or holds a result for a queued steer,
+      it closes the session and calls `killCliTree` at once (`:1572-1578`).
+   5. Else it sends `query.interrupt()` and starts a timer of 10 s
+      (`INTERRUPT_SETTLE_MS`, `:296`). At the timer, or if the interrupt
+      call fails, it closes the session and stops the tree (`:1579-1581`).
+      When the start-up fails or passes its limit, the CLI is stopped
+      too (`:1583`).
+   - The `result` that comes after a Stop settles the turn `interrupted`
+     and books its cost (`:1308-1312`).
+   - The next turn on the thread waits for the stopped turn to end
+     (`waitForSettle`, `:673`, `:1586-1590`). The wait is at most 10 s plus
+     15 s, then at most 15 s more for a process that closes.
+   - A steer after a Stop is refused (`:1594`).
+   - The release with the warning "Claude could not be confirmed stopped;
+     its helper processes may still be running." stays (`:1125-1126`,
+     `:1413-1417`).
+   - Sections: 3.5 (the Claude row), 4.1. Problems: 1 and 2.
+3. **Nothing that the CLI sends after a Stop is shown** (`8b015a5728`,
+   v0.1.195). After `stopRequested`, the driver drops each `assistant` and
+   `stream_event` message, and keeps the ids of their tool calls
+   (`claude.ts:1146`, `:1157-1161`). The result of such a tool call emits
+   no `item.completed` (`:1282`). The code comment: "nothing the CLI says
+   before it reads the interrupt is shown, as a stopped process said
+   nothing more". Inferred: a tool call that the CLI started before it
+   read the interrupt can still run to its end, and the person does not
+   see it. Section: 3.5. Problem: 2.
+4. **The broker and its socket are gone** (`963b643762`, `8b015a5728`,
+   v0.1.195). These files are deleted: `server/permission-proxy.ts`,
+   `server/permission-proxy.test.ts` and
+   `server/bot-box/ask-socket.linux.test.ts`. `brokerSocketPath` is deleted
+   from `server/procs.ts` (it was at `:736-743` at `eb9059671`). The new
+   file `server/drivers/claude-asks.ts` (161 lines) keeps the open asks of
+   one process in memory:
+   - A permission comes from the SDK callback `canUseTool`, which the
+     driver always passes (`claude.ts:1014`, `claude-asks.ts:117-127`). A
+     question comes from an MCP server that runs inside the server process
+     (`claudeAskServer`, `claude-asks.ts:140-160`, `claude.ts:1013`).
+   - A late ask: when the set is closed, or `isActive` is false, the ask
+     gets the system reply at once (`claude-asks.ts:51`). `isActive` is
+     false when no turn runs or when a Stop was asked (`claude.ts:961`).
+   - A repeated id: the ask takes the tool call id of the CLI when it
+     matches `/^[\w-]{1,128}$/` and no open ask has it. Else it gets a new
+     UUID (`claude-asks.ts:37`, `:52`). So a repeated id is no longer
+     denied. The question tool passes no id, so it always gets a UUID
+     (`:153`).
+   - An abort signal from the SDK withdraws an open ask with the system
+     reply (`:57-64`).
+   - Time limits: a permission has 15 minutes (`:46`, `:62`). A question
+     has no limit (`:62`).
+   - An answer of the wrong kind returns `false` (`:74-80`). `pause()` and
+     `close()` answer each open ask as ended (`:84-91`).
+   - The release text: "Claude's questions now reach you in Full access
+     too." The comment at `claude.ts:814`: "Questions (ask_user) work in
+     every mode; Full access skips approvals, not questions".
+   - Sections: 3.9, 4.2, 4.3, 7, 8. Problems: 2 and 5.
+5. **Close and dispose** (`963b643762`, v0.1.195). `closeSession` closes
+   the asks, the elicitations and the tools, ends the input of the query,
+   and calls `killCliTree` after 5 s (`claude.ts:591-606`). `finalizeClose`
+   calls `killCliTree(child, 0)` and then closes the query (`:1410-1420`).
+   The dispose order changed: it closes each session first, then stops
+   the running turns, then calls `stopEngineTrees` (`:1764-1773`). At
+   `eb9059671` it stopped the turns first. The 0600 files `settings.json`
+   and `mcp.json` are in one private folder `<tmp>/omb-claude-*`
+   (`:924-934`). `removePrivateTempDir` deletes the whole folder at the
+   turn end (`:1108-1110`), so both files go. Sections: 3.4, 3.7, 8.
+   Problem: 5.
+6. **One-off Claude calls** (`963b643762`, v0.1.195). `runClaudeOnce`
+   (`claude-sdk.ts:128-219`) runs one query for a background call. Its
+   timer and its abort signal kill the tree (`:159-168`). After the query,
+   it waits up to 3 s for the close, then calls `killCliTree` (`:214-217`).
+   The background options are SDK options now
+   (`server/drivers/claude-background.ts:13-28`). Section: 3.4. Problem: 1.
+7. **Two engines retired** (`08555d2757`, `cf593b08db`, v0.1.194). The
+   release text says the two engines become one SDK engine with no
+   approval cards, and the old setups are not moved to it.
+   - `server/process-room.ts` loses the extra task count of the retired
+     native engine (a constant of 16 runtime threads, and `engineTasks`).
+     Each engine now counts `ENGINE_TASKS` = 60 (`process-room.ts:12`,
+     `server/engine-memory.ts:889`).
+   - `ENGINE_PROCESS_KINDS` drops the two retired kinds and adds the SDK
+     coding engine (`engine-memory.ts:57-58`).
+   - `server/env-path.ts` drops the folders of the two retired installers
+     from the search path.
+   - Sections: 3.11, 4.1. Problem: 12.
+8. **ACP read-write roots** (`8c372723c1`, v0.1.194). An ACP engine now
+   starts with the read-write roots of its launch (`rw: launch.rw`,
+   `server/drivers/acp/core.ts:528`). The process contract includes them,
+   so a change of the roots starts a new process (`:923-925`). Section:
+   3.4. Problem: 5.
+9. **Credential strip in every letter case** (`29c1044b86`, v0.1.194).
+   `stripCredentialEnv` drops each letter case of a credential name
+   (`server/credential-env.ts:72-75`). ACP calls it for the engine
+   environment (`acp/core.ts:342`). Claude strips `ANTHROPIC_API_KEY`
+   with it (`claude.ts:130`). Section: 7 (the environment row). Problem: 5.
+10. **Codex: a bot's MCP servers in the thread config** (`b13a408317`,
+    v0.1.195). The comment: "Windows caps a command line at 32,767
+    characters, about 40 proxied URL servers, so a bot's own servers go in
+    the thread's config" (`server/drivers/codex-mcp-mount.ts:12-14`). The
+    release text: "Codex on Windows starts with many MCP servers". The
+    30,000-character check of `procs.ts` stays. Section: 3.1. Problem: 3.
+
+**Lines that moved.** `server/process-room.ts` has no diff from
+`ed8cb7278` to `eb9059671`, and `server/env-path.ts` has only a change in
+place in that range. So their cites in this file move with the diff
+`eb9059671..26a102f16`.
+
+| File | Cite in this file | At `26a102f16` |
+|---|---|---|
+| `server/process-room.ts` (224 lines) | `:13-27`, `:29`, `:32` | `:12-18`, `:20`, `:23` |
+| | `:43-45`, `:43`, `:65`, `:101` | `:34-36`, `:34`, `:56`, `:92` |
+| | `:107-111`, `:134-150`, `:153-167`, `:162` | `:98-102`, `:125-141`, `:144-158`, `:153` |
+| | `:175`, `:226-233`, `:228` | `:166`, `:217-224`, `:219` |
+| `server/env-path.ts` | `:240-243` | `:236-239` |
+| `server/drivers/acp/quiet-status.ts` | `DEFAULT_NO_SIGNS_STOP_MS` `:325` (at `ed8cb7278`) | `:332` (`:330` at `eb9059671`) |
+
+The cites of `server/procs.ts` stay at `ed8cb7278`. The range deletes
+only `brokerSocketPath`, after line 735. The cites of
+`server/drivers/claude.ts` before this section stay at their old commits.
+The statements that the range makes wrong give the new lines here and end
+with "(changed in v0.1.195)".
+
+The writer checked these commits too. They touch a file that this file
+cites, but they change no statement of this file: `d860cd7ece` (driver
+file sizes), `5ffaf742b3` (the hooks of the person reach a Claude turn
+when `OMB_CLAUDE_USER_HOOKS=1`), `b9f47c2692` (the SDK coding engine on
+the ACP core), `688e846e1d` (the update notice of the Claude CLI),
+`6d3cc08439` (the plan checklist of a tool call in chat), `cb9919184f` (a bot moves mail),
+`48ded2b7d6` (Antigravity hints), `2e921f6962` (ACP quiet status text),
+`1e6e057382` (engine images), and `430f49b319` (privacy settings).
 
 ## 2. Files read completely
 
@@ -500,7 +689,10 @@ waits for it (`acp/core.ts:387-397`, `:421-423`, `:1058-1064`, commit
 `be32e53f6`) (changed in v0.1.190). Claude Stop and Codex call
 `killCliTree` directly. `docs/comparison.md:85` (ours) says "Stop: close
 stdin, then terminate the group, then kill". That is true only for these
-callers.
+callers. At `26a102f16`, Claude calls `stopEngineTree` when its spawn
+settings change and at dispose (`server/drivers/claude.ts:912`, `:1772`).
+Its one-off calls kill the tree with `killCliTree` (`claude-sdk.ts:159-168`,
+`:214-217`) (changed in v0.1.195).
 
 ### 3.5 Stop, from the button to the process
 
@@ -534,7 +726,8 @@ the outcome of each driver.
    | Driver | Graceful step | Then | Time before the kill |
    |---|---|---|---|
    | Codex | `turn/interrupt` (`codex.ts:653-656`) | Polls 15 ms for the end, then always `killCliTree(child)` (`:657-664`) | 750 ms for the request, up to 750 ms of polls, then 5 s after SIGTERM, then 1 s |
-   | Claude | None | `closeSession` ends stdin, and `stopSession` calls `killCliTree` at once (`claude.ts:1776-1783`, `:835-841`) | 5 s after SIGTERM, then 1 s |
+   | Claude (until v0.1.194) | None | `closeSession` ends stdin, and `stopSession` calls `killCliTree` at once (`claude.ts:1776-1783`, `:835-841`) | 5 s after SIGTERM, then 1 s |
+   | Claude (changed in v0.1.195) | `query.interrupt()` of the SDK (`claude.ts:1581`) | After 10 s, or when the interrupt call fails, `closeSession` and `stopSession` (`killCliTree`) (`:1572-1579`) | 10 s for the interrupt, then 5 s after SIGTERM, then 1 s |
    | ACP | `session/cancel` (`acp/core.ts:1042-1055`) | After 5 s, `endUncancelled` closes the session (`stopEngineTree(child, 5000, 5000)`, `:430`). If the process still has other sessions and the close is not confirmed, it fails their turns and calls `killCliTree(host.child)` (`:434-451`) | 5 s for the cancel. Then 5 s of end-of-input grace, 5 s after SIGTERM and 1 s. Or the default 5 s after SIGTERM and 1 s for a shared process |
    | pi | `abort` (`pi.ts:563-568`) | The turn end kills the tree (`pi.ts:525-541`) | 5 s after SIGTERM, then 1 s |
 
@@ -569,7 +762,7 @@ Error paths:
   keeps the ownership of the thread while the stop is uncertain (test
   `codex.test.ts:3854`). Claude emits "Claude could not be confirmed stopped;
   its helper processes may still be running." one time and releases the turn
-  (`claude.ts:1645-1650`). pi emits a `runtime.error` and sends no
+  (`claude.ts:1645-1650`, at `26a102f16` `:1125-1126` and `:1413-1417`). pi emits a `runtime.error` and sends no
   `turn.completed` (`pi.ts:528-546`).
 - **A system stop** (watchdog, limits) goes through `turnStops`, not
   `personStops`, so it is not shown as the stop of the person
@@ -622,6 +815,12 @@ Order of events at a normal Claude turn end (`claude.ts:1537`, then
 6. `turn.completed` is emitted (`:1363`).
 7. The idle timer starts if the process is alive (`:1364`).
 
+At `26a102f16` the order is the same, but `asks.pause()` takes the place of
+`broker.pause()`, and the turn end removes the private folder with the
+settings and the MCP config (`claude.ts:1107-1110`). The input of the query
+takes the place of stdin, and an idle close still kills the tree 5 s after
+the end of input (`:603-605`) (changed in v0.1.195).
+
 The drivers write no rows. They keep memory maps and emit events. The server
 writes the rows (not traced here, see section 9).
 
@@ -654,6 +853,10 @@ no longer describes the code:
      `answered` (`:1487`).
   5. else emit "claude exited N before result" with the last 300 characters
      of stderr, and settle `exit_before_result` (`:1754-1760`).
+  At `26a102f16`, `finalizeClose` is at `claude.ts:1410-1528`. It also
+  closes the query after the kill, and a failed kill closes the asks
+  (`:1413-1418`). A relaunch emits `turn.started` again (`:1544`) (changed
+  in v0.1.195).
 - **Codex** (`codex.ts:1139-1166`): an exit by a signal (out of memory,
   SIGKILL) is final. A relaunch happens only before `turn/start` was
   accepted (`:1159-1162`).
@@ -661,6 +864,11 @@ no longer describes the code:
   prompt that the engine accepted is never sent again (`:1422`).
 
 ### 3.9 The permission broker: one ask, a late ask, a repeated id
+
+This subsection describes the broker up to v0.1.194. At `26a102f16` the
+broker, `permission-proxy.ts` and the socket are gone. The asks of Claude
+go through `server/drivers/claude-asks.ts` inside the server process.
+Item 4 of the section "Changes up to `26a102f16` (v0.1.195)" gives the new rules (changed in v0.1.195).
 
 The broker is `createPermissionBroker` (`claude.ts:441-593`). Only the Claude
 driver has it. Codex and ACP get requests on their own JSON-RPC stream.
@@ -873,10 +1081,10 @@ set.
 
 | Problem | What the code does | Where |
 |---|---|---|
-| Process control on Windows | `taskkill /T /F` with a fallback that counts the exit of the root. `.cmd` shims resolved without a shell. A command-line limit of 30,000. Pipe names with the server pid and random suffixes. No tree capture, no pid reuse check, no sweep | `procs.ts:670-705`, `env-path.ts:240-243`, `procs.ts:37-57`, `claude.ts:423-438` |
+| Process control on Windows | `taskkill /T /F` with a fallback that counts the exit of the root. `.cmd` shims resolved without a shell. A command-line limit of 30,000. Pipe names with the server pid and random suffixes (no pipe at `26a102f16`, changed in v0.1.195). No tree capture, no pid reuse check, no sweep. Codex puts a bot's MCP servers in the thread config, under the 32,767 cap (v0.1.195) | `procs.ts:670-705`, `env-path.ts:240-243`, `procs.ts:37-57`, `claude.ts:423-438`, `codex-mcp-mount.ts:12-14` |
 | Memory and the number of processes | Five gates and a watchdog (3.11). The three lines of `changelog.md` §7 are still correct | `codex-process.ts:11`, `bot-thread-limits.ts:5-18`, `process-room.ts:13-45` |
-| A turn or a wait that does not end | The turn gate and the Codex slot wait with no limit. A question ask has no limit. The Stop route awaits `interruptTurn` with no limit. A stop that is not confirmed: Codex retries for 60 s, pi sends no `turn.completed` | `engine-memory.ts:533-567`, `codex-process.ts:35-54`, `claude.ts:511`, `index.ts:2243`, `pi.ts:528-546` |
-| The same work done two times, or lost | An ask is finished once. A repeated id is denied. A late ask is answered, never dropped. A turn is not sent again after an answer. The `turnId` fence keeps a second Stop off the next turn | `claude.ts:500`, `:489-497`, `:475-488`, `:1673-1674`, `person-stops.ts:53-55` |
+| A turn or a wait that does not end | The turn gate and the Codex slot wait with no limit. A question ask has no limit (also at `26a102f16`, `claude-asks.ts:62`). The Stop route awaits `interruptTurn` with no limit. A stop that is not confirmed: Codex retries for 60 s, pi sends no `turn.completed`. At `26a102f16`, a Claude start-up has a limit of 5 minutes (`claude.ts:293`) | `engine-memory.ts:533-567`, `codex-process.ts:35-54`, `claude.ts:511`, `index.ts:2243`, `pi.ts:528-546` |
+| The same work done two times, or lost | An ask is finished once. A repeated id is denied (at `26a102f16` it gets a new UUID, `claude-asks.ts:52`, changed in v0.1.195). A late ask is answered, never dropped. A turn is not sent again after an answer. The `turnId` fence keeps a second Stop off the next turn. At `26a102f16`, nothing that Claude sends after a Stop is shown (`claude.ts:1157-1161`) | `claude.ts:500`, `:489-497`, `:475-488`, `:1673-1674`, `person-stops.ts:53-55` |
 
 Items of the release notes that this code does not have: "EPERM unlink"
 (v0.1.57, the Antigravity installer) and the data folder lease after a
@@ -899,8 +1107,12 @@ them (section 9).
 | Codex `turn/interrupt` grace | 750 ms (twice) | `codex.ts:653-660` |
 | Codex retries of an unconfirmed kill | 12 × 5,000 ms | `codex-process.ts:80-87` |
 | ACP time before a forced end | 5,000 ms | `acp/core.ts:1047-1050` |
-| Claude close: stdin end, then kill | 5,000 ms | `claude.ts:878` |
-| Permission ask time-out | 15 min | `claude.ts:448` |
+| Claude close: stdin end, then kill | 5,000 ms | `claude.ts:878` (`:605` at `26a102f16`) |
+| Permission ask time-out | 15 min | `claude.ts:448` (`claude-asks.ts:46` at `26a102f16`) |
+| Claude wait for an interrupt before the kill (from v0.1.195) | 10,000 ms | `claude.ts:296` |
+| Claude start-up limit (from v0.1.195) | 5 min | `claude.ts:293` |
+| Next Claude turn waits for a stopped turn (from v0.1.195) | up to 10 s + 15 s, then up to 15 s for a close | `claude.ts:1586-1590` |
+| Claude one-off call: wait for the close before the kill (from v0.1.195) | 3,000 ms | `claude-sdk.ts:214-217` |
 | Restart sweep: SIGTERM wait, SIGKILL wait | 1,500 ms, 1,000 ms | `engine-records.ts:216-226` (`:211-221` at `54a74441f`) |
 | ACP retire of a `restartOnMcpChange` driver (at `54a74441f`): end-of-input grace, SIGTERM grace | 0 ms, 5,000 ms | `acp/core.ts:391` |
 | Windows command-line limit | 30,000 characters | `procs.ts:37` |
@@ -911,6 +1123,10 @@ them (section 9).
 | Threads for each bot | 3 to 16, Starter 1 | `bot-thread-limits.ts:5-30` |
 
 ### 4.2 The broker wire format (one JSON object for each line)
+
+This format is history: the broker is gone at `26a102f16`. The asks of
+Claude now stay in the server process and have no wire format of their
+own (changed in v0.1.195).
 
 ```json
 {"t": "ask", "id": "<uuid from the helper>", "kind": "question", "tool": "ask_user", "input": {}}
@@ -932,7 +1148,11 @@ them (section 9).
   (`:240`).
 - `<data>/engine-runs/<tag>/clean`: an empty file (`:277`).
 - `<data>/perm-<tag>.sock`: the socket, mode 0600, deleted at close
-  (`claude.ts:529-542`, `:587-589`).
+  (`claude.ts:529-542`, `:587-589`). Gone at `26a102f16` (changed in
+  v0.1.195).
+- `<tmp>/omb-claude-*/settings.json` and `mcp.json`: mode 0600, the folder
+  deleted at the turn end (`claude.ts:924-934`, `:1108-1110`, from
+  v0.1.195).
 - Everything else is in memory: the tracked trees (`linuxTrees`), the cached
   stop promises (`stopping`), the broker map `pending`, the process budget,
   the turn gate queue and the Codex slots.
@@ -1066,8 +1286,8 @@ exist yet, and the plan asks for it before step 9.
 | Graceful stop | `stopEngineTree` in `engine-stop.ts:11-21` for some callers. Each driver chooses in `interruptTurn` | D22: `interrupt` is mandatory and not a flag. No time limit and no outcome type yet |
 | Windows | `taskkill /T /F` (`procs.ts:670-705`) | P41: a test that starts and stops a fake engine with a tree on Windows |
 | Restart sweep | `engine-records.ts`, POSIX only | Not planned |
-| Permission broker | Unix socket or named pipe for the Claude CLI (`claude.ts:441-593`) | Step 10. Our first engine with requests is ACP (step 9), which sends them on JSON-RPC. No socket |
-| Late ask, repeated id | Answered at once, denied (`claude.ts:475-497`) | Not planned |
+| Permission broker | Unix socket or named pipe for the Claude CLI (`claude.ts:441-593`). At `26a102f16`, SDK callbacks inside the server process (`claude-asks.ts:117-160`) (changed in v0.1.195) | Step 10. Our first engine with requests is ACP (step 9), which sends them on JSON-RPC. No socket |
+| Late ask, repeated id | Answered at once, denied (`claude.ts:475-497`). At `26a102f16`: answered at once, a new UUID (`claude-asks.ts:51-52`) (changed in v0.1.195) | Not planned |
 | Process gates | Five gates (3.11) | `changelog.md` §7: a proposal for one gate. `plan/README.md:377` says "None. It comes with step 9" |
 | Environment of the engine | All of `process.env` less a list (`acp/core.ts:333-346`) | P61: an allow-list |
 | Fake engine | Many environment variables (`fake-claude-cli.ts:2-102`) | P63: one typed script file |
@@ -1114,21 +1334,27 @@ So for our first target, these limits of the reference apply:
    Reason: a known problem of the reference (three Windows bugs in one
    function).
 5. **Our side makes the request id.** The Claude broker trusts the id of the
-   helper and needs a guard for a repeated id (`claude.ts:489-497`). Codex
+   helper and needs a guard for a repeated id (`claude.ts:489-497`). At
+   `26a102f16` it takes the tool call id of the CLI, and a new UUID when
+   that id is odd or taken (`claude-asks.ts:52`) (changed in v0.1.195). Codex
    and ACP already make the id on the server (`codex.ts:806`,
    `acp/core.ts:619`). Our runtime gives each request its own id (D17) and
    keeps the JSON-RPC id of the engine only to send the answer. A repeated id
    from the engine then cannot replace a waiting request. Reason: a wrong
    state that the compiler refuses.
 6. **A late request always gets a typed answer.** Follow the reference: never
-   drop a request, because the engine then hangs (`claude.ts:476`). A request
+   drop a request, because the engine then hangs (`claude.ts:476`). At
+   `26a102f16` a request after a Stop is refused too
+   (`claude.ts:961`) (changed in v0.1.195). A request
    after the turn end gets a refusal at once, and opens no card
    (`claude.ts:475-488`, `acp/core.ts:524-531`). In Rust, the driver answers
    from an enum `RequestRefusal { TurnEnded, DuplicateId, TimedOut }`.
    Reason: follows the reference, and the `AGENTS.md` rule on typed refusals.
 7. **One rule for the time of a request.** A Claude permission has 15 minutes,
    a Claude or Codex question has no limit, and an ACP question has 15 minutes
-   (`claude.ts:511`, `codex.ts:838`, `acp/core.ts:672-675`). We use one
+   (`claude.ts:511`, `codex.ts:838`, `acp/core.ts:672-675`). At
+   `26a102f16` the Claude rules are the same (`claude-asks.ts:46`, `:62`).
+   We use one
    limit for each kind, in one place. Reason: a known problem of the
    reference (a wait with no end, and three rules for one thing).
 8. **Each wait for room has a limit and a reason.** The turn gate and the
@@ -1184,13 +1410,17 @@ feature:
 - **"Busy" and races between bots**: a chat marked busy with nothing
   running (v0.1.151, fixed by `idle-threads.ts`). The broker socket path
   takes the bot id too (`claude.ts:414-421`, "scope broker socket by bot id",
-  v0.1.76).
+  v0.1.76). The socket is gone at `26a102f16` (changed in v0.1.195).
 - **State lost at a restart or a crash**: engines left running after a crash
   (point 10). The reference handles it on POSIX only.
 - **A secret or an access right in the wrong place**: the MCP config "carries
   credentials and argv is readable via `ps`" and is deleted at the turn end
   (`claude.ts:842-849`, `:1351`). The socket has mode 0600 and the broker
-  refuses a path it cannot protect (`claude.ts:528-542`). Follow both.
+  refuses a path it cannot protect (`claude.ts:528-542`). Follow both. At
+  `26a102f16` the settings and the MCP config are 0600 files in one
+  private folder, deleted at the turn end, and only their path is on argv
+  (`claude.ts:924-934`, `:1012`, `:1108-1110`). There is no socket (changed
+  in v0.1.195).
 - **One slow or stuck part blocks the others**: a Stop on a shared ACP
   process that times out ends the turns of the other threads too
   (`acp/core.ts:434-451`).
@@ -1212,7 +1442,8 @@ feature:
 - The `.cmd` shim code of `server/env-path.ts` beyond the lines that a search
   found.
 - How the bot sandbox limits the socket to its own bot (`claude.ts:1297`,
-  `box: { rw: [socketPath] }`).
+  `box: { rw: [socketPath] }`). Overtaken at `26a102f16`: there is no
+  socket (changed in v0.1.195).
 - Whether every error path of the Codex start gives the start slot back
   before the child exits.
 - Whether a driver that never emits `turn.completed` and never throws holds a
@@ -1221,7 +1452,8 @@ feature:
   the next `sendTurn` on the same thread (`server/engine-memory.ts:932-934`,
   `52e796a492`). A thread that gets no next turn still holds it. Not run.
 - That "A stuck engine stops in minutes, not 15" (v0.1.132) is the 5-minute
-  `DEFAULT_NO_SIGNS_STOP_MS` of ACP (`quiet-status.ts:325`). It is likely,
+  `DEFAULT_NO_SIGNS_STOP_MS` of ACP (`quiet-status.ts:325`, `:332` at
+  `26a102f16`). It is likely,
   but the release text is not in the clone.
 - What makes a bot browser use fewer processes (v0.1.176), and the code for
   "about 3 GB to 1.6 GB" (v0.1.118).
@@ -1244,3 +1476,18 @@ feature:
     range. Only `:1676`, `:4150-4153`, `:4422` and `:8599` were checked.
   - The `asd-ste100` skill was not in the skill list of the writer. The
     writer applied its rules by hand.
+- The update to `26a102f16` (2026-12-05):
+  - That a tool call which the CLI started before it read the interrupt
+    still runs after a Stop is inferred from `claude.ts:1157-1161` and
+    `:1282`. Nobody ran it.
+  - What the Claude Agent SDK does inside `query.interrupt()`, and whether
+    the CLI always sends a `result` after it. The SDK is a dependency, not
+    code of the reference.
+  - Whether the in-process MCP server of the question tool keeps working
+    when the CLI runs inside the bot box. Only the options at
+    `claude.ts:1013-1023` were read.
+  - The folder of the SDK coding engine under `server/drivers/` was not
+    read for its process life. Only its kind in `engine-memory.ts:57-58` was
+    checked.
+  - The bot box changes in the range (`server/bot-box/box.ts`,
+    `broker-mcp.ts`, `egress-gate.ts`) were not read.
