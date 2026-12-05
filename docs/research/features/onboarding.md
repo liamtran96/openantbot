@@ -14,6 +14,12 @@ these parts:
   includes the release v0.1.184. Each path below is relative to its clone.
   The section "Changes up to `fa1a92378` (after v0.1.187)" reads only the
   commits from `238f2c67e` to `fa1a92378`.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "Changes up to `26a102f16` (v0.1.195)" reads only the commits
+  from `eb9059671` to `26a102f16`. This file was last updated before
+  `eb9059671`, so the update changes only what that range changes. The
+  commits from `42f86aefd` to `238f2c67e` and from `54a74441f` to
+  `eb9059671` are not read yet.
 - Rows of [`reference-features.md`](../reference-features.md):
   - Four rows of `onboarding.md` (parts 19, 25, 36 and 44 of
     [`README.md`](../README.md)):
@@ -116,14 +122,14 @@ The main findings:
 7. Much of the onboarding history is still in the code: the feature reel is
    gone, but its field `reelSeen` stays. A "one release" legacy gate is still
    active. Two of the four first-chat spotlights can never show
-   (`server/config.ts:217`, `src/lib/onboarding.ts:65`,
+   (`server/config.ts:218`, `src/lib/onboarding.ts:65`,
    `src/components/onboarding/FirstConversationTour.tsx:25`).
 
 Terms, each explained one time:
 
 - **Onboarding record:** the object `onboarding` in the workspace's
   `config.json`. It has `completedAt`, `version`, `reelSeen`, `hintsSeen` and
-  `firstTurnAt` (`server/config.ts:214-220`).
+  `firstTurnAt` (`server/config.ts:215-221`).
 - **Hint:** a string id in `onboarding.hintsSeen`. A hint marks a one-time
   thing as seen or done, for example `met-chief-v1` or `tour.composer`.
 - **Welcome gate:** the rule that decides if the welcome shows
@@ -176,7 +182,7 @@ cite the gate at `42f86aefd`: `:203-210`, `:204-210`, `:205-210` and
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
-| None. The pairing block that the phone step of the wizard prints now checks the link against the rule of the phone app. The wizard's routes give an HTTPS address, or `http://<MagicDNS name>:<port>` when `tailscale serve` cannot front the server. The phone app accepts both, so the wizard prints the same text as before. [`headless-server.md`](headless-server.md) has the change | `7479711c3` | after v0.1.187 | `server/cli.ts:335-347`, `:746-751`; `server/cli-pairing.ts:52`; `server/tailscale.ts:123-135`; `electron/tailnet.mjs:88-91`; `packages/phone-protocol/src/pairing-code.ts:123`, `:126` | none |
+| None. The pairing block that the phone step of the wizard prints now checks the link against the rule of the phone app. The wizard's routes give an HTTPS address, or `http://<MagicDNS name>:<port>` when `tailscale serve` cannot front the server. The phone app accepts both, so the wizard prints the same text as before. [`headless-server.md`](headless-server.md) has the change | `7479711c3` | after v0.1.187 | `server/cli.ts:335-347`, `:746-751`; `server/cli-pairing.ts:52`; `server/tailscale.ts:169-181`; `electron/tailnet.mjs:88-91`; `packages/phone-protocol/src/pairing-code.ts:123`, `:126` | none |
 
 The rule accepts a plain `http:` name only when it ends in `.ts.net`
 (`packages/phone-protocol/src/pairing-code.ts:126`). That each MagicDNS
@@ -306,6 +312,248 @@ ranges. It mapped each moved citation by the text of its first line. The
 writer of this section checked items 1 to 5 and the moved lines of
 `server/config.ts`, `server/index.ts`, `src/App.tsx`, `en.json` and
 `server/mcp-registry.ts` against the code at `54a74441f`.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-04). Each line number in this
+section is at `26a102f16`. The reader of group `C-move-connector` read the
+owned commits in full and the "also read" files only for their commits.
+
+Most owned commits are on one branch of the move (author dates 2026-11-16
+to 2026-12-03). A merge on main (`71d780439e`, pull request #6845) and a
+squash (`6a8becb46a`, pull request #8494) brought them in on 2026-12-03.
+`git tag --contains` gives v0.1.194 as the first tag for each of them. The
+release note of v0.1.194 names two of the changes: "Hand tasks to {app}
+from any AI agent", with "one permanent link", and "Moving from <other
+product> brings pages, files and a handover note".
+
+At `eb9059671` the move still had the one-hour tunnel and two tools, as
+section 3.16 says. The range replaces the tunnel and adds four tools.
+
+1. **The link is on the connected-apps service, and it stays**
+   (`bf3e7ad8c5`, `92cc5af53a`, `b504369f58`, v0.1.194).
+   - The other product calls an address on the connected-apps service
+     (`cloudflare/composio-broker`). The desktop server holds one outbound
+     socket to that service and answers each relayed call. Nothing listens
+     on the computer (`server/grok-link.ts:1-7`).
+   - The desktop makes a secret of 32 random bytes and writes it to
+     `<data>/grok-connector-key` with mode 0600 (`server/grok-link.ts:33`,
+     `:262-263`). Only the server of the desktop app gets a key file
+     (`server/routes/setup-import.ts:53`).
+   - The address carries `base64url(SHA-256("grok-link:" + secret))`
+     (`shared/grok-link.ts:14-18`). So the address cannot attach in place
+     of the desktop (`:8`).
+   - At a start, a kept secret turns the link on again at the same address
+     (`server/grok-link.ts:250-251`). The move tools tell the caller that
+     the link "stays on until the person turns it off, and its address
+     never changes" (`server/grok-move-mcp.ts:344`).
+   - The person turns the link off with `DELETE`. The server deletes the
+     key file first, then tells the service (`server/grok-link.ts:284-298`).
+     The comment says that nothing can attach to the old address again,
+     even when the call to the service fails (`:293`).
+   - A second copy of the app with the same secret takes the link. The
+     service closes the older socket with code 4001, and that copy shows
+     `elsewhere` and does not connect again by itself
+     (`shared/grok-link.ts:33`, `server/grok-link.ts:40-41`, `:196-199`).
+   - The desktop sends a ping each 30 s and closes a socket with no pong in
+     10 s. It connects again after a wait that grows to 60 s
+     (`server/grok-link.ts:35-37`, `:202`, `:213-221`).
+   - The key file is never in a workspace backup
+     (`server/workspace-backup-policy.ts:58`).
+   - `server/grok-move-tunnel.ts` is gone. The quick tunnel, its
+     `cloudflared` child and its one-hour life are gone with it.
+2. **The service holds the address and relays each call** (the broker
+   files of `bf3e7ad8c5`, restored by `3a1718652b`).
+   - `POST /mcp/move/<key>` is public. The key is the only credential. The
+     body must be JSON and at most 4 MB plus 64 KB. Each link gets 60 calls
+     a minute (`cloudflare/composio-broker/src/grok-link.ts:26-40`,
+     `cloudflare/composio-broker/wrangler.jsonc:26`).
+   - An address with no row answers 404 and makes no object (`:33`).
+   - `GET /v1/grok-link` with the header `x-omb-link-secret` attaches the
+     socket. A new link counts against the registration limit, and the
+     service refuses it while registration is closed (`:44-71`).
+   - The service answers `initialize`, `ping` and `tools/list` from a
+     manifest that the desktop sends at each attach. The manifest has no
+     personal data (`server/grok-link.ts:210`,
+     `server/grok-move-mcp.ts:415-423`,
+     `cloudflare/composio-broker/README.md:196-199`).
+   - A `tools/call` goes to the desktop. With no receipt in 5 s, the
+     service closes the socket. With no answer in 40 s, the caller gets the
+     `late` text. A link runs at most 8 calls at once
+     (`cloudflare/composio-broker/src/grok-link-relay.ts:26`, `:107-131`).
+   - Each link address starts with the shipped address of the service.
+     The README says that this address "can never change once released",
+     and that its DNS needs a step before a desktop release
+     (`cloudflare/composio-broker/README.md:217-227`).
+   - The hourly run deletes the links that no desktop attached for 30
+     days, 20 an hour (`cloudflare/composio-broker/src/grok-link.ts:13-15`,
+     `:75-80`). A desktop that comes back gets the same address.
+   - The error log writes `/mcp/move/[key]` in place of the key, and the
+     invocation logs are off (`cloudflare/composio-broker/src/grok-link.ts:19`,
+     `cloudflare/composio-broker/wrangler.jsonc:37`). Traces sample 5% of
+     requests and "may still record request URLs"
+     (`cloudflare/composio-broker/README.md:213-215`).
+3. **Pages and files** (`ea6a3fee34`, v0.1.194).
+   - Two new tools, `send_page` and `send_file`
+     (`server/grok-move-mcp.ts:168`, `:182`). A page and its source have 1
+     MB each, and a file has 3 MB. The link holds at most 1,000 pages and
+     files and 64 MB (`:26-29`).
+   - A page must have `export default` and must compile. A page with a key
+     shape is refused (`:292-296`).
+   - A file path goes through `skillFilePathProblem`. The caller sends
+     exactly one of `text` and `base64`, and a text with a key shape is
+     refused (`:316-333`).
+   - A page with the same title, or a file with the same path, for the same
+     bot replaces the earlier one (`:57-58`, `:79-82`).
+   - The state of the link lists each asset with its kind, bot, name and
+     size, never its content (`server/grok-link.ts:150-158`).
+   - `POST /api/setup-import/grok/assets` writes them under
+     `<bot workspace>/from-grok/`, with the same loopback gate as the
+     history (`server/routes/setup-import.ts:88-106`,
+     `server/grok-assets.ts:14`, `:33-56`). The pages get cards in a task
+     "Pages from <other product>" (`server/grok-assets.ts:13`).
+   - `writeInside` makes the folders before it checks the real path of the
+     folder (`server/grok-assets.ts:25-31`). See "Security facts" below.
+4. **The hand-off of a task** (`463f7fe1fe`, `eb18ee816e`, v0.1.194).
+   - `hand_off_task` opens a conversation on the main bot. The bot does the
+     task or hands it to a teammate (`server/host/grok-handoff.ts:1-2`,
+     `:69-72`, `:118-139`).
+   - The turn is an outside event, never the person. The server marks the
+     conversation as outside work before the turn starts. The turn starts
+     as a webhook turn, unattended (`server/host/grok-handoff.ts:3-8`,
+     `:126-127`).
+   - The task is at most 8,000 characters and its context 16,000. A link
+     hands off at most 30 tasks an hour (`server/grok-move-mcp.ts:100-103`,
+     `:360-365`).
+   - `task_status` reads only the tasks that the same link handed off. It
+     waits at most 25 s for a change (`server/grok-move-mcp.ts:396-403`).
+   - `move_status` gives the caller the names and one-line jobs of up to 30
+     bots (`server/grok-move-mcp.ts:106`, `:338-346`).
+   - Since `eb18ee816e`, the caller can name its app in `from`, cleaned to
+     one line of 60 characters (`server/grok-move-mcp.ts:108`, `:356`). The
+     name goes into the title and the untrusted data, never into the note
+     that the bot trusts (`server/host/grok-handoff.ts:24`, `:59`, `:66`).
+   - The server keeps the handed tasks in memory, at most 200
+     (`server/host/grok-handoff.ts:30`, `:92`, `:136-137`). A restart loses
+     them, so `task_status` then answers "No task with that task_id"
+     (`server/grok-move-mcp.ts:402`).
+   - The `late` text says: "If this was hand_off_task, the task may have
+     started: check in {app} before handing it off again"
+     (`server/grok-move-mcp.ts:421`). The tool has no key that makes a
+     second call a no-op.
+5. **A handover note for each bot** (`d5b6b04439`, `67d8405958`,
+   v0.1.194).
+   - The export prompt asks each bot for a `handover` field, "so your next
+     home knows where things stand" (`shared/grok-import.ts:41`, `:62`).
+   - The note opens `MEMORY.md` as a section "Where things stand" between
+     two HTML comments. A note of more than 100 lines or 12,000 bytes keeps
+     its start there, and the whole note goes to
+     `memory/grok-bot-handover.md` (`shared/grok-import.ts:430-449`).
+   - A second move replaces the section in place (`:452-460`).
+   - When the whole `MEMORY.md` is too large, the seed keeps only the
+     handover section. The memories and the facts of the bot are then not
+     in the seed (`shared/grok-import.ts:559-565`).
+6. **The export prompt and the merge of parts** (`ecae100e54`,
+   v0.1.194).
+   - The prompt says: "Never write a file larger than 3.5 MB". A bot splits
+     a larger document into parts with the same bot name
+     (`shared/grok-import.ts:63`).
+   - `mergeGrokBots` merges the parts of one bot. In one reply, the longer
+     text wins and the merge reports a conflict. Across files, the newest
+     copy wins and the merge reports nothing
+     (`shared/grok-import.ts:264-303`).
+   - `parseGrokExportWithConflicts` returns the bots and the conflicts
+     (`:305-318`).
+7. **A page sent again keeps its card on Windows** (`8e8a96ea8e`,
+   v0.1.194). The server compares the page folder in the native form of
+   `realpathSync`, because of the short names of Windows
+   (`server/grok-assets.ts:68-69`).
+8. **The hosted link was removed, then restored, in 12 minutes**
+   (`32c9432277`, `3a1718652b`, 2026-12-03).
+   - `32c9432277` removed 2,463 lines in 28 backend files: the hosted link,
+     the service routes, the hand-off and the Settings row. It brought the
+     one-hour tunnel back. Its message says this "needs no infra".
+   - `3a1718652b` brought all of it back. Its message says that "the pull
+     request that carried them reads as merged with none of its code on
+     main".
+   - `git diff 32c9432277^ 3a1718652b` of the backend folders is empty.
+     The two `--stat` lists are mirrors: 515 lines added and 2,463 deleted,
+     then the reverse. So the code at `26a102f16` is the code before the
+     removal.
+   - The squash `6a8becb46a` on main holds the return and `eb18ee816e`.
+     For the move files it is the same as `eb18ee816e`.
+9. **Changes of other files that this file cites.**
+   - The import adds MCP servers up to 100 in all. The limit of 20 shared
+     servers is gone (`b13a408317`, v0.1.195, `server/mcp-registry.ts:117`,
+     `:125-127`, `server/setup-import.ts:710`).
+   - The scrub of the wizard deletes each letter case of a provider key
+     name, for example `openai_api_key` (`29c1044b86`, v0.1.194,
+     `server/credential-env.ts:72-75`, `server/cli-setup.ts:45`).
+   - `OMB_MINIMAX_API_KEY` is a workspace key (`03369a9ec0`, v0.1.194,
+     `server/credential-env.ts:8`).
+   - `serve --tailscale` takes a free HTTPS port from a fixed list when 443
+     is taken, and fails as `other-server` when no port is free. A new
+     failure, `needs-approval`, names a machine that waits for approval
+     (`40d92c8e76`, v0.1.194, `server/cli.ts:747`,
+     `server/tailscale.ts:60`, `:134`, `:208-217`).
+   - Settings search has a row for the connector on the AI page, on the
+     desktop only (`shared/settings-places.ts:78`). The row of the move is
+     the same (`:79`). The row of other computers names the switch "Let my
+     other computers connect" (`:49`, `5b4ddefcad`, v0.1.195).
+10. **Commits that change no fact of this file.**
+    - `cc43541866`: text only. It said that the address changes at a
+      restart, and `b504369f58` replaced that text.
+    - `ab9f78365d`: comments and a document outside the backend.
+    - The relay part of `8e8a96ea8e`: a lint fix in
+      `relay/rust/src/metrics.rs`, not about the move.
+
+**Security facts of the hosted link.** These are invariants or open risks
+for a port.
+
+- Invariant: whoever has the address can call the six tools, and nothing
+  else. The address cannot attach as the desktop, because it holds a
+  one-way hash of the secret (`shared/grok-link.ts:6-18`).
+- Invariant: the secret leaves the desktop only as the header that attaches
+  the socket. The service object never sees it
+  (`cloudflare/composio-broker/src/grok-link.ts:69`).
+- Invariant: a caller can add exports, pages and files, and can never read
+  them back (`server/grok-move-mcp.ts:3-6`).
+- Invariant: a hand-off is information only. It approves nothing and hands
+  no approval level down (`server/host/grok-handoff.ts:3-8`).
+- Open risk: the address has no lifetime. It lives until the person turns
+  it off, or 30 days after the last attach. Before v0.1.194 a link lived
+  one hour.
+- Open risk: any holder of the address can start an unattended turn of the
+  main bot, 30 an hour, and can read the names and jobs of up to 30 bots.
+- Open risk: traces at 5% can record the address
+  (`cloudflare/composio-broker/README.md:215`).
+- Open risk: a retry after the `late` answer can hand off one task two
+  times (`server/grok-move-mcp.ts:421`).
+- Open risk: the caller names its own app in `from`, and the title shows
+  that name to the person (`server/host/grok-handoff.ts:66`).
+- Open risk: `mkdirSync(..., {recursive: true})` runs before the
+  containment check. A link that the bot put in its folder can make
+  folders outside it. Only the file write is refused
+  (`server/grok-assets.ts:25-31`). This is inferred from code, and no test
+  covers it.
+
+**The problems of `changelog.md` section 5.**
+
+| Problem | In this range | Item |
+|---|---|---|
+| A feature added, then removed or reversed | The one-hour tunnel was replaced by a hosted link. The hosted link and the hand-off were removed and restored 12 minutes later. The text "the address changes at a restart" lived for one commit | 1, 8, 10 |
+| The same work done or delivered two times, or lost | A retry after `late` can hand off a task two times. Across export files the newest copy wins with no report. A large `MEMORY.md` drops the memories from the seed | 4, 5, 6 |
+| A secret or an access right in the wrong place | The address is a bearer key with no lifetime, and it can start turns. Traces can record it | 1, 2, security facts |
+| State lost at a restart or a crash | The address stays at a restart, but the arrivals and the handed tasks are in memory. A caller that got "Arrived" sees no sign of the loss | 1, 4 |
+
+**The older sections.** Sections 3, 4, 6, 7, 8 and 9 now give the line at
+`26a102f16` for each citation whose file this range changed, when the lines
+did not move before the range. The citations of `server/index.ts`,
+`server/store.ts`, `server/routes/config.ts`, `server/credential-env.ts`
+(section 3.12) and two short citations of `shared/settings-places.ts`
+moved before this range too. They are listed in section 9. The tables of
+section 2 stay a record of the read at `42f86aefd`.
 
 ## 2. Files read completely
 
@@ -730,7 +978,7 @@ Error paths of the end:
   tested: the tests mock analytics (`WelcomeFlow.test.ts:17`).
 - **A corrupt `config.json`.** The server reads it as the defaults, so the
   welcome is due again. A save is refused for a file it cannot read
-  (`server/config.ts:662-678`, `:847-848`). So the end of that welcome fails
+  (`server/config.ts:665-681`, `:847-848`). So the end of that welcome fails
   with no message.
 
 ### 3.4 How the server saves the onboarding record
@@ -872,13 +1120,13 @@ Error paths of the end:
    export → Bring things in → From your AI apps
    (`src/components/HelperSetup.tsx:78`, `DataPages.tsx:27-32`).
 2. Who can call it. `GET` and `POST /api/setup-import` answer only when all
-   three are true (`server/routes/setup-import.ts:87`):
+   three are true (`server/routes/setup-import.ts:110`):
    - `local`: the server is the desktop app's own server, not a Cloud home
      and not a hosted workspace (`server/index.ts:12203`).
    - The caller is the loopback owner.
    - The caller does not have service trust.
    The reason: on `openmausbot serve`, "any local process, a bot's shell among
-   them, is the owner's loopback" (`server/routes/setup-import.ts:12-14`).
+   them, is the owner's loopback" (`server/routes/setup-import.ts:15-17`).
    Else the answer is 403. A `POST` must have the type `application/json`,
    which a web page cannot send to another origin (`:61`, `:90-92`).
 3. The fixed list of paths (`server/setup-import.ts:102-141`). The doc
@@ -976,14 +1224,16 @@ Error paths of the end:
 5. The save (`:700-731`):
    - It runs only when no MCP change is in progress. Else each server is
      skipped as `busy` (`:702-705`).
-   - It adds only as many servers as the shared list has room for. The rest
-     are `limit` (`:710-711`, `server/mcp-registry.ts:140-144`).
+   - It adds only as many servers as the whole install has room for, 100
+     in all. The rest are `limit` (`:710-711`, `server/mcp-registry.ts:117`,
+     `:125-127`). Before v0.1.195 a shared list of 20 also limited it
+     (changed in v0.1.195, `b13a408317`).
    - One save writes the whole map, **each new server with
      `enabled: false`** (`:715`). The map goes into `config.json`, mode 0600,
      with a backup (`server/index.ts:11645-11648`, `server/config.ts:953-954`).
    - The new servers have no `bot` field, so they are shared. When the person
      switches one on, every bot gets it with the person's literal values
-     (`server/mcp-registry.ts:140-144`).
+     (`server/mcp-registry.ts:104-106`).
 6. The answers of the import carry names and counts only. The MCP list shows
    `envKeys` and `headerKeys` only, but it shows `url` and `args` in full
    (`server/mcp-registry.ts:509-541`). So a token in a URL query or in an
@@ -1112,7 +1362,7 @@ Error paths of the end:
      The server's default is 10 minutes
      ([`security-model.md`](security-model.md), commit `d818c28aa`). Since
      `82e5a4ea3` the text says "expires after 10 minutes"
-     (`server/cli-phone-setup.ts:130`, `server/sessions.ts:25`). The text is
+     (`server/cli-phone-setup.ts:130`, `server/sessions.ts:26`). The text is
      still a literal (changed up to v0.1.190).
 
 ### 3.14 The Cloud welcome, as the desktop shows it
@@ -1207,24 +1457,24 @@ Error paths of the end:
 
 1. Three ways in (`GrokMoveDialog.tsx:106-153`):
    - The person copies a fixed message (`GROK_EXPORT_PROMPT`,
-     `shared/grok-import.ts:27-63`) into the chat of each bot in the other
+     `shared/grok-import.ts:27-65`) into the chat of each bot in the other
      product. The bot writes a JSON document `grok-bot-export`, version 1.
      The person pastes the reply, or drops the file.
    - On the desktop app, the dialog finds `grok-bot-export*` files in
      `~/Downloads`. It reads at most 20 files and 16 MiB, real files only
      (`server/grok-local.ts:132-146`).
-   - On the desktop app with `cloudflared`, "Get the link" makes a live link
-     (3.16 step 5).
-2. The parser (`shared/grok-import.ts:285-296`) is pure, and the window and
+   - On the desktop app, "Get the link" turns on a live link (3.16 step 5).
+     Since v0.1.194 it needs no `cloudflared` (changed in v0.1.194).
+2. The parser (`shared/grok-import.ts:305-324`) is pure, and the window and
    the server share it. It reads JSON inside chat text, in fences, in
    several parts, and with curly quotes or trailing commas. The limit is
    4 MiB of text.
 3. **A key that looks like a credential, at any depth, refuses the whole
-   document** and names up to 5 key paths (`:115-131`, `:289-290`). Inside an
+   document** and names up to 5 key paths (`:122-138`, `:311-312`). Inside an
    app, the slots `headers`, `env` and `environment` are skipped, and their
    values are never read. Each string goes through `redactSecretsInText`
-   (`:249-254`).
-4. The plan of one bot (`:449-572`) becomes an ordinary package document:
+   (`:257-262`).
+4. The plan of one bot (`:510-638`) becomes an ordinary package document:
    - No publisher, no approval. Each routine is paused
      (`enabledAfterInstall: false`).
    - At most 30 skills, 50 routines and 20 connections.
@@ -1233,24 +1483,33 @@ Error paths of the end:
    - An app address is kept only when it is HTTPS. Query keys with secret
      names and parts of the path that look like keys are removed, or the
      address is refused. **Header names are kept, values never**
-     (`:300-318`, `:381-397`, `server/grok-move.test.ts:87-89`).
+     (`:328-346`, `:409-425`, `server/grok-move.test.ts:87-89`).
    - After the import, the window switches on each skill that the scan did
      not flag (`src/lib/grok-move.ts:160-163`). The module header still says
      "skills off" (`shared/grok-import.ts:3`).
-5. The live link (`server/grok-move-tunnel.ts`, `server/grok-move-mcp.ts`):
-   - A second listener on `127.0.0.1:0` serves only the move's MCP. A
-     Cloudflare quick tunnel points to it. The main API is never in the
-     tunnel (`grok-move-tunnel.ts:1-6`).
-   - The path is `/mcp/move/<32 random bytes>`, compared in constant time.
-     The link lives one hour (`:22-26`, `:62-89`).
-   - `cloudflared` gets its own temporary `config.yml`, so the person's own
-     cloudflared config is never read (`:141-142`).
-   - The MCP has two tools, `move_status` and `send_export`. A caller can add
-     exports and read a count, never read an export back. At most 100
-     documents and 16 MiB (`grok-move-mcp.ts:2-12`).
-   - All arrivals stay in memory. The end of the link, a new link or a
-     restart loses them (`grok-move-tunnel.ts:4-6`, `:184`, `:188-193`).
-   - The dialog ends the link when it closes (`GrokMoveDialog.tsx:189-198`).
+5. The live link (`server/grok-link.ts`, `server/grok-move-mcp.ts`)
+   (changed in v0.1.194, section "Changes up to `26a102f16`", items 1 to 4):
+   - The address is on the connected-apps service. The desktop holds one
+     outbound socket to it, and nothing listens on the computer. The main
+     API is never on the socket (`server/grok-link.ts:1-7`).
+   - The path is `/mcp/move/<key>`. The key is a one-way hash of a secret
+     of 32 random bytes, and the secret stays in `<data>/grok-connector-key`
+     (`shared/grok-link.ts:14-21`, `server/grok-link.ts:262-263`).
+   - The link stays on until the person turns it off, also across a
+     restart. The service deletes a link with no attach for 30 days
+     (`server/grok-link.ts:250-251`,
+     `cloudflare/composio-broker/src/grok-link.ts:13`).
+   - The MCP has six tools: `move_status`, `send_export`, `send_page`,
+     `send_file`, `hand_off_task` and `task_status`. A caller can add
+     exports, pages and files and read counts, never read them back. At
+     most 100 documents and 16 MiB, and 1,000 pages and files and 64 MB
+     (`server/grok-move-mcp.ts:1-8`, `:21-29`).
+   - All arrivals stay in memory. Turning the link off or a restart loses
+     them, but the address stays the same across a restart
+     (`server/grok-link.ts:243`, `:250-251`, `:284-288`).
+   - Up to v0.1.193 the window ended the link when the dialog closed
+     (`GrokMoveDialog.tsx:189-198` at `42f86aefd`). The window code of
+     v0.1.194 is not read.
 6. The import (`src/lib/grok-move.ts:149-172`): the package import, then one
    `PATCH` for each skill, then the chat history. There is no rollback when a
    later request fails.
@@ -1296,7 +1555,7 @@ Error paths of the end:
 
 ### The onboarding record
 
-The object `onboarding` in `<data>/config.json` (`server/config.ts:214-220`,
+The object `onboarding` in `<data>/config.json` (`server/config.ts:215-221`,
 `:367`, `:389`). All fields are optional, and the schema is strict.
 
 | Field | Type and limit | Written by | Read by |
@@ -1354,7 +1613,10 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
   as a fallback.
 - The Cloud welcome's `aside`, `seen`, `requested` and `finishing`
   (`src/lib/cloud-welcome.ts:7-22`).
-- The move's link key, inbox and arrivals (`server/grok-move-tunnel.ts:4-6`).
+- The move's inbox, arrivals and handed tasks (`server/grok-link.ts:243`,
+  `server/host/grok-handoff.ts:92`). The link secret is on disk in
+  `<data>/grok-connector-key`, mode 0600, never in a backup
+  (`server/grok-link.ts:5-6`, `:263`) (changed in v0.1.194).
 
 ### Files of the import, the wizard and the first hour
 
@@ -1365,7 +1627,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 | `<data>/skill-state/<botId>/imported-skills.json` | the choices of one bot: `{off: [], on: {name: filesSha256}}` | 0600 | `server/imported-skills.ts:30`, `:53-57` |
 | `<data>/config.json` → `mcpServers` | imported MCP servers, with literal `env` and `headers` | 0600 | `server/index.ts:11645-11648` |
 | `<data>/config.json` → `instances`, `defaultModelSelection` | the wizard's connection and model. API keys in clear text | 0600 | `server/cli-setup.ts:178`, `:302`, `:322` |
-| `<data>/config.json` → `cliStartup` | `{access: "local"\|"tunnel"\|"tailscale"\|"public-url", publicUrl?, phone?: "ios"\|"android"}` | 0600 | `server/config.ts:282-287` |
+| `<data>/config.json` → `cliStartup` | `{access: "local"\|"tunnel"\|"tailscale"\|"public-url", publicUrl?, phone?: "ios"\|"android"}` | 0600 | `server/config.ts:283-288` |
 | `<data>/config.json.bak.<stamp>` | a copy before each save, old keys included | 0600 | `server/config-backup.ts:88-103` |
 | `<data>/tunnel-account.json` | the account of the managed phone route, clear text | 0600 in a 0700 folder | `server/tunnel.ts:61-78` |
 | `<data>/logs/server-<ms>-<pid>.log` | the log of a guided start | 0600, opened with `wx` | `server/cli.ts:739-745` |
@@ -1376,7 +1638,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 - `SetupDetection {skills: [{name, source}], tools: [{name, source}]}`:
   "Names only" (`shared/setup-import.ts:7-11`).
 - `SetupImportRequest {skills?: boolean, tools?: boolean}`, strict, at most
-  4,096 bytes (`shared/setup-import.ts:13-16`, `server/routes/setup-import.ts:32`,
+  4,096 bytes (`shared/setup-import.ts:13-16`, `server/routes/setup-import.ts:39`,
   `:93`).
 - `SetupImportResult`: names and counts, `review`, `filesLeftOut`, and the
   skips. A skill skip is `conflict` or `failed`. A tool skip is `limit`,
@@ -1388,7 +1650,7 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 
 | Limit | Value | Source |
 |---|---|---|
-| Hints in the record | 100, each 1 to 60 characters | `server/config.ts:218` |
+| Hints in the record | 100, each 1 to 60 characters | `server/config.ts:219` |
 | A welcome or tour save | 10 s | `WelcomeFlow.tsx:99`, `GuidedTour.tsx:106` |
 | The welcome test call | 120 s | `welcome-ai.ts:48` |
 | The session call of the gate | 10 s | `WelcomeGate.tsx:17-35` |
@@ -1398,14 +1660,18 @@ not change the mode (`src/lib/interface-mode.ts:34-38`).
 | Import: folders in each skill root | 500 | `server/setup-import.ts:158` |
 | Import: a file, a skill, all skills | 512 KiB, then 4 MiB and 200 files, then 48 MiB | `server/setup-import.ts:313-319` |
 | Import: link hops | 16 | `server/setup-import.ts:177` |
-| Import: shared MCP servers | 20 shared, 100 in all | `server/mcp-registry.ts:114-116` |
+| Import: MCP servers | 100 in all, and no limit of 20 shared since v0.1.195 (changed in v0.1.195) | `server/mcp-registry.ts:117` |
 | Wizard: model list, test message | 8 s, 30 s | `server/cli-api-setup.ts:46-54` |
 | Wizard: models on one page | 20 | `server/cli-setup.ts:107-122` |
 | Cloud welcome: save retry | 1 retry after 1,500 ms | `src/lib/cloud-welcome.ts:97` |
 | First hour: unasked offer, tick, look retry | 90 s, 15 s, 2 tries 60 s apart | `server/host/first-hour.ts:35`, `:41-51` |
 | Move: export text | 4 MiB | `shared/grok-import.ts:21` |
-| Move: skills, routines, connections | 30, 50, 20 | `shared/grok-import.test.ts:219-232` |
-| Move: link | 1 hour, 100 documents, 16 MiB | `server/grok-move-tunnel.ts:22`, `server/grok-move-mcp.ts:11-12` |
+| Move: skills, routines, connections | 30, 50, 20 | `shared/grok-import.test.ts:237-250` |
+| Move: link | no lifetime (30 days with no attach), 100 documents, 16 MiB (changed in v0.1.194) | `cloudflare/composio-broker/src/grok-link.ts:13`, `server/grok-move-mcp.ts:21-22` |
+| Move: pages and files | 1 MB a page, 3 MB a file, 1,000 items, 64 MB | `server/grok-move-mcp.ts:26-29` |
+| Move: calls of one link | 60 a minute, 8 at once, 30 hand-offs an hour, 40 s for an answer | `cloudflare/composio-broker/wrangler.jsonc:26`, `shared/grok-link.ts:31`, `server/grok-move-mcp.ts:102`, `cloudflare/composio-broker/src/grok-link-relay.ts:26` |
+| Move: hand-off text | 8,000 characters, context 16,000, `from` 60 | `server/grok-move-mcp.ts:100-101`, `:108` |
+| Move: handover note in `MEMORY.md` | 100 lines or 12,000 bytes | `shared/grok-import.ts:432-433` |
 | Move: Downloads files | 20 files, 16 MiB | `server/grok-local.ts:22-23` |
 
 ## 5. The UI
@@ -1557,7 +1823,7 @@ What the tests of the reference guarantee:
   - A FIFO does not block (`:406-429`).
   - Flagged skills come in off (`:483-507`).
   - **The test asserts that literal MCP secrets are saved**
-    (`:603-605`, `server/routes/setup-import.test.ts:182-184`).
+    (`:603-605`, `server/routes/setup-import.test.ts:198-200`).
 - **The import end to end** (`server/setup-import.e2e.test.ts`): 403 from a
   server that is not the desktop app. The skills are on for each bot. The
   per-turn links. The MCP server shows `envKeys` only.
@@ -1601,7 +1867,7 @@ says what a first run must give:
 
 | Part of the reference | Reference files | Ours: crate and module | State |
 |---|---|---|---|
-| The onboarding record | `server/config.ts:214-220`, `src/lib/onboarding.ts:4-96` | `bot-core`, a typed field of the settings (`settings.rs`, step 6.2) | Not planned |
+| The onboarding record | `server/config.ts:215-221`, `src/lib/onboarding.ts:4-96` | `bot-core`, a typed field of the settings (`settings.rs`, step 6.2) | Not planned |
 | The welcome gate | `src/lib/onboarding.ts:55-67`, `WelcomeGate.tsx` | `bot-core` (a pure function of the settings) and `bot-desktop` (`ui/src/features/onboarding/`) | Not planned |
 | The two screens | `WelcomeFlow.tsx`, `MeetScreen.tsx`, `ChiefIntro.tsx` | `bot-desktop`, `ui/src/features/onboarding/` | Not planned |
 | The test call of an engine | `welcome-ai.ts`, `server/engine-check.ts` | `bot-engine`, one short turn through the `Driver` trait (step 5 or 9) | Not planned |
@@ -1627,7 +1893,7 @@ Points where the reference and our rules differ:
   only. It writes into our data folder. So it fits D10, but it is the first
   part of our system that reads outside the data folder on purpose (T10).
 - The gate of the reference's import (`local`, loopback owner, not service
-  trust, `server/routes/setup-import.ts:87`) is there because a bot's shell
+  trust, `server/routes/setup-import.ts:110`) is there because a bot's shell
   is also a loopback caller. We have no listener, because the core runs in
   the process of the desktop app (D10). So the gate has no equivalent now.
   The rule applies when we add a listener that a local process can call.
@@ -1636,6 +1902,12 @@ Points where the reference and our rules differ:
 - Decision D10 has no Cloud and no remote access. So the Cloud welcome, the
   first hour, the phone step and the move's tunnel have no place in our
   plan.
+- Since v0.1.194 the move's link is a public address on a service of the
+  reference, and it can start turns of the main bot (section "Changes up
+  to `26a102f16`", items 1 to 4). We have no hosted service and no public
+  address (D10). A port of the move needs neither: a person can paste or
+  drop the export, as section 3.16 step 1 says. The hand-off to the main
+  bot is a separate feature, not a part of the first run.
 - P513 proposes one UI mode. The reference keeps two step lists for the
   tour, and it shows the replay only in one mode (section 3.5).
 - `AGENTS.md`: "Do not use the names … in identifiers, product text or
@@ -1693,7 +1965,7 @@ reference or is better than it.
     build never deletes the hints of a newer build.
   - **Problem in the reference:** the reel was removed (commit
     `19ab6384f`), but `reelSeen` stays in the schema and the status, with
-    no writer (`server/config.ts:217`, `server/index.ts:11601`). The
+    no writer (`server/config.ts:218`, `server/index.ts:11601`). The
     "one release" legacy gate is still active (`src/lib/onboarding.ts:65`).
     Two of the four spotlights are always "seen", so their code and texts
     are dead (`FirstConversationTour.tsx:25`). Each save replaces the whole
@@ -1701,7 +1973,7 @@ reference or is better than it.
     inferred, not tested). No release of the changelog names these. This is
     a judgment call. The reason is a wrong state that the compiler refuses.
   - Why: better than the reference.
-  - Source: `server/config.ts:214-220`, `:855-864`,
+  - Source: `server/config.ts:215-221`, `:855-864`,
     `src/lib/onboarding.ts:86-96`, `src/components/onboarding/beats/shared.tsx:5-51`.
 - **T4 (decision, T1, `bot-engine` and `bot-desktop`). A test turn that does
   not answer is "not checked", never "working".**
@@ -1813,7 +2085,7 @@ reference or is better than it.
     the home folder as a constructor argument. The tests give it a fake file
     system, like the reference's `SetupFs` (`server/setup-import.ts:22-37`).
   - Option b, a module of the shell (`bot-desktop`). Only the desktop app
-    can call it, which is the reference's rule (`server/routes/setup-import.ts:12-14`).
+    can call it, which is the reference's rule (`server/routes/setup-import.ts:15-17`).
     The core gets only the skills and servers to store.
   - The reason for the question: `AGENTS.md` says the runtime in `bot-core`
     "does no I/O beyond its own store". The import reads the person's home
@@ -1825,9 +2097,9 @@ reference or is better than it.
 - **P232** (the store of tokens and server secrets): the import copies
   literal `env` and `headers` values of MCP servers into `config.json`, and
   a test asserts it (`server/setup-import.test.ts:603-605`,
-  `server/routes/setup-import.test.ts:182-184`). The move from the other
+  `server/routes/setup-import.test.ts:198-200`). The move from the other
   product, in the same product, keeps header names only, with empty values
-  (`shared/grok-import.ts:300-318`, `server/grok-move.test.ts:87-89`). So
+  (`shared/grok-import.ts:328-346`, `server/grok-move.test.ts:87-89`). So
   the reference has two rules for one kind of secret. Our import follows
   P232: a secret value goes to the secret store, or it comes in empty with
   its name.
@@ -1863,23 +2135,57 @@ reference or is better than it.
   "expires after five minutes". The server's default is 10 minutes since
   commit `d818c28aa` ([`security-model.md`](security-model.md)). Since
   `82e5a4ea3` the text says "expires after 10 minutes"
-  (`server/cli-phone-setup.ts:130`, `server/sessions.ts:25`), so the
+  (`server/cli-phone-setup.ts:130`, `server/sessions.ts:26`), so the
   mismatch is gone. The text is still a literal, so one constant should
   still give both (changed up to v0.1.190).
+
+### The update to v0.1.195
+
+The plan file has the proposals P1459 to P1463 for the facts of the section
+"Changes up to `26a102f16` (v0.1.195)". In short:
+
+- P1459: the move takes the export by paste or file only. We add no public
+  address and no hosted relay (D10). This also avoids the reversal of
+  `32c9432277` and `3a1718652b`.
+- P1460: if a link ever comes, it has a lifetime and a scope that the person
+  sees. It cannot start turns.
+- P1461: a hand-off from outside has an id that the caller makes, so a retry
+  is a no-op.
+- P1462: the merge of parts never drops text without a report, also across
+  files.
+- P1463: the import makes no folder before it checks the real path of the
+  parent folder.
 
 ### Problems of changelog section 5 in the reference here
 
 | Problem | Here | Where |
 |---|---|---|
-| A feature added, then removed or reversed | yes | The six-beat welcome with a reel became two screens (commits `19ab6384f`, `57d6f72ae`). The tour moved from "after the welcome" to the settings only (commit `08e67c1d8`). Simple became the only mode, then Advanced came back (`src/lib/simple-only.ts:1-2`, `src/lib/new-look.ts:35-57`). Leftovers: `reelSeen`, `beats/shared.tsx:5-51`, the legacy gate, the unused text "The first-run walkthrough: model providers, permissions, phone, and your first bot." (`en.json:3885`), and a stale plan document. The Cloud welcome lost "Copy this computer by hand" (`CloudWelcome.test.ts:158-164`). A Cursor sign-in was removed, and its file is deleted at each start (`server/grok-local.ts:152-159`). No Today page is in the onboarding code (searched) |
-| A secret or an access right in the wrong place | yes | Import: literal MCP secrets in `config.json` (3.10), and `SKILL.md` not checked (3.9). Wizard: API keys in clear text, and in the backups (3.12). The server child gets the terminal's whole environment (3.13). Handled well: the move refuses keys and keeps header names only. The tunnel key stays in memory. Moves of a bot need a real click |
-| The person's own engine config reaches the bots | yes | The import makes shared MCP servers with the person's values. When one is on, every bot gets it (`server/mcp-registry.ts:140-144`). Unflagged skills are on for every bot. The Claude Code switches are next to the import (`ClaudeCodeSwitches.tsx`). The wizard's login lands in the person's own `~/.codex` or `~/.claude` (`server/cli-setup.ts:43`, `:242`) |
+| A feature added, then removed or reversed | yes | v0.1.194: the one-hour tunnel became a hosted link, and on 2026-12-03 the hosted link and the hand-off were removed (`32c9432277`) and restored 12 minutes later (`3a1718652b`). The six-beat welcome with a reel became two screens (commits `19ab6384f`, `57d6f72ae`). The tour moved from "after the welcome" to the settings only (commit `08e67c1d8`). Simple became the only mode, then Advanced came back (`src/lib/simple-only.ts:1-2`, `src/lib/new-look.ts:35-57`). Leftovers: `reelSeen`, `beats/shared.tsx:5-51`, the legacy gate, the unused text "The first-run walkthrough: model providers, permissions, phone, and your first bot." (`en.json:3885`), and a stale plan document. The Cloud welcome lost "Copy this computer by hand" (`CloudWelcome.test.ts:158-164`). A Cursor sign-in was removed, and its file is deleted at each start (`server/grok-local.ts:152-159`). No Today page is in the onboarding code (searched) |
+| A secret or an access right in the wrong place | yes | Import: literal MCP secrets in `config.json` (3.10), and `SKILL.md` not checked (3.9). Wizard: API keys in clear text, and in the backups (3.12). The server child gets the terminal's whole environment (3.13). Handled well: the move refuses keys and keeps header names only. Moves of a bot need a real click. Since v0.1.194 the link secret is on disk (0600, never in a backup), and the public address is a bearer key with no lifetime that can start turns of the main bot (section "Changes up to `26a102f16`") |
+| The person's own engine config reaches the bots | yes | The import makes shared MCP servers with the person's values. When one is on, every bot gets it (`server/mcp-registry.ts:104-106`). Unflagged skills are on for every bot. The Claude Code switches are next to the import (`ClaudeCodeSwitches.tsx`). The wizard's login lands in the person's own `~/.codex` or `~/.claude` (`server/cli-setup.ts:43`, `:242`) |
 | Sign-in to an engine | yes | A test call that fails counts as working (T4). The wizard checks a sign-in again after the login command, which is good (`server/cli-setup.ts:191-194`). Gemini's personal sign-in stopped, so the wizard takes a key only: "Google stopped serving Gemini CLI to consumer sign-ins on 2026-06-18" (`server/cli-setup.ts:142-147`) |
-| State lost at a restart or a crash | yes, by the code. No release names onboarding | The end of the welcome is not saved when the save fails (3.3). The tour does not resume after a restart (3.6). A spotlight can show again after a failed save (3.7). The move's arrivals are only in memory (3.16). Inferred from code: a first look during a restart stalls the first hour (3.15). T2 and T9 answer the first two, as judgment calls |
+| State lost at a restart or a crash | yes, by the code. No release names onboarding | The end of the welcome is not saved when the save fails (3.3). The tour does not resume after a restart (3.6). A spotlight can show again after a failed save (3.7). The move's arrivals are only in memory (3.16). Since v0.1.194 the address stays across a restart, but the arrivals and the handed tasks do not, and the caller sees no sign of it. Inferred from code: a first look during a restart stalls the first hour (3.15). T2 and T9 answer the first two, as judgment calls |
 | A file written over after a failed read | no, for the failed read itself | `saveConfig` refuses a file that it cannot read (`server/config.ts:847-848`). The wizard refuses one before any question (`server/cli-setup.ts:67-75`). Next to it is a lost write: the import saves its in-memory map over the stored one, so a hand edit made in the meantime is lost ([`custom-mcp-servers.md`](custom-mcp-servers.md) section 3.11, item 7, `server/setup-import.ts:708`, `:715`) |
+| The same work done or delivered two times, or lost | yes, since v0.1.194 | A retry after the `late` answer can hand off one task two times (`server/grok-move-mcp.ts:421`). Across export files the newest copy wins with no report (`shared/grok-import.ts:264-273`). A large `MEMORY.md` keeps only the handover section in the seed (`shared/grok-import.ts:559-565`) |
 | One slow or stuck part blocks the others | partly | The import detection has a 2 s time box, so it never holds the intro (`src/lib/setup-import.ts:24-52`). A FIFO in place of a file does not hang (`server/setup-import.ts:65`) |
 
 ## 9. Not verified
+
+- After v0.1.195: the window side of the connector (the Settings row, the
+  dialog, the import of pages and files) was not read. The backend rule of
+  the batch leaves `src/` out.
+- After v0.1.195: whether the hosted address of the connected-apps service
+  reaches the service. The broker README says that its DNS needs a step
+  before a release (`cloudflare/composio-broker/README.md:217-227`).
+- After v0.1.195: that a link made by the bot inside `from-grok/` can make
+  folders outside it (`server/grok-assets.ts:25-31`). This is inferred
+  from code. No test covers it.
+- After v0.1.195: the citations that moved before this range, and that
+  this update did not correct: `server/index.ts` (sections 3.4, 3.8, 3.10,
+  3.14, 4, 8), `server/store.ts:2244`, `server/routes/config.ts:147`,
+  `:750-751`, `server/credential-env.ts:58-61` and its short citations in
+  section 3.12, and `shared/settings-places.ts` `:73`, `:79` (section 3.5).
+  They belong to the catch-up batch.
 
 - After v0.1.190: that `modelgoOfferable` refuses a branded build. Only the
   message of `1f3eaef82` says so. `src/lib/modelgo-offer.ts` was not read.
@@ -1891,7 +2197,7 @@ reference or is better than it.
 - After v0.1.190: the moved lines of `server/index.ts`, `en.json` and the
   other large files were checked on the first line of each citation only.
 - Whether the list of hints can reach 100 in real use. Then each save of the
-  record would fail the schema (`server/config.ts:218`). No code that
+  record would fail the schema (`server/config.ts:219`). No code that
   removes old hints was found.
 - These cases are inferred from code, and no test covers them:
   - two windows that drop a hint

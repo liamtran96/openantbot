@@ -16,6 +16,9 @@ or a choice, and its text leaves this file. A path that starts with
   to `54a74441f` (v0.1.190)". A proposal that the changes touch has a
   "Note (v0.1.190)" line, with lines at `54a74441f`. The new proposal is
   P1157. The main session gives it its P-number.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "New proposals from the update to `26a102f16` (v0.1.195)" reads
+  only the commits from `eb9059671` to `26a102f16`. The new proposal is P1459.
 - **State:** all open. Decide P827 (the export contract as a type) and P826
   (one import rule) first.
 - **The main finding:** the reference keeps the export contract in comments
@@ -34,7 +37,7 @@ This extends P429 from skills to all items and to the level.
 
 - **Problem in the reference:** an imported bot runs at Full access, and
   four paths turn items on at once: the skill template route with
-  `enabled: true` (`server/routes/bot-skills.ts:44-47`), the CLI team file
+  `enabled: true` (`server/routes/bot-skills.ts:53-56`), the CLI team file
   (`server/headless/team-file.ts:229`), and skills from this computer with
   no scan warning (`server/imported-skills.ts:351-354`). Duplicate takes the
   settings of the New-bot template, which can be on
@@ -232,6 +235,54 @@ script. The skill arrives off.
   `server/routes/bot-skills.test.ts:176-187`). The release problem: "A
   secret or an access right in the wrong place". This follows the
   reference.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the commits from `eb9059671` to `26a102f16` (the tag
+v0.1.195, 2026-12-04). The research file has the facts in its section
+"Changes up to `26a102f16` (v0.1.195)". Each line number in this section
+is at `26a102f16`. The proposal has a temporary label (P1459). The main
+session gives the P-number. No earlier proposal of this file is wrong or
+not needed after the update, so none is marked "Overtaken by v0.1.195".
+
+The update moved some lines that this file cites. P826 now gives the line
+of the skill template route at `26a102f16` (`server/routes/bot-skills.ts:53-56`).
+The "Note (v0.1.190)" lines and the section "New proposals from the update
+to `54a74441f`" keep their lines at `54a74441f`.
+
+### P1459 (plan, with P829 and P826, `bot-core` module `import`). Every part of one import is in one transaction, and a cut part is reported
+
+- **Problem in the reference:** the move imports a package, and then a
+  separate request writes the pages and files of the bot into its folder
+  (`server/routes/setup-import.ts:88-106`). The rollback of the package
+  import does not cover that write (`server/package-import.ts:506-518`).
+  When the whole `MEMORY.md` passes 256 KB, the seed keeps only the
+  handover section, and the memories of the bot are not in the package
+  (`shared/grok-import.ts:561-564`). The release problem: "The same work
+  done or delivered two times, or lost" (6 of 6), new in v0.1.194
+  (`ea6a3fee34`, `d5b6b04439`).
+- What: an import that brings a bot with its pages, files and memory
+  writes all of them in one transaction, or it writes none. When a part
+  does not fit a limit, the import refuses it by name and says so in its
+  result. It never cuts a part in silence.
+- Why: P829 already makes the package import one transaction. P1459 says
+  that the parts that come with a bot belong to the same transaction.
+  [`onboarding.md`](onboarding.md) P1462 asks the same for the merge of the
+  parts of one export. The main session can give both one P-number.
+
+### New facts for older proposals
+
+- **P826** (one import rule): since v0.1.195 a package adds MCP servers up
+  to 100 in all. The limit of 20 shared servers is gone
+  (`server/package-import.ts:265-266`, `server/mcp-registry.ts:117`,
+  `:125-127`, `b13a408317`). The connections still arrive off.
+- **P828** (a backup holds no access fields): the key of the link of the
+  move, `grok-connector-key`, is in the list of files that never leave the
+  computer (`server/workspace-backup-policy.ts:58`). `32c9432277` took it
+  out of the list, and `3a1718652b` put it back 12 minutes later. So the
+  rule depends on a regex that each new secret file must join by hand.
+  A typed list of secret files, with a test that each secret file is in
+  it, supports P828.
 
 ## Corrections to earlier files (not proposals)
 

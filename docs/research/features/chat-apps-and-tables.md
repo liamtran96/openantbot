@@ -39,6 +39,15 @@ steps that fit.
   its line numbers at `b73c43d5e`, and it lists the cited lines that moved.
   An older line that the range changed has a mark "(changed in v0.1.192,
   ...)".
+- **Updated on 2026-12-05 to commit `26a102f16`** (the tag of the release
+  v0.1.195). This file is correct at `26a102f16` for the changes that the
+  section "Changes up to `26a102f16` (v0.1.194, v0.1.195)" names. That
+  section gives its line numbers at `26a102f16`. The update read only the
+  range `eb9059671..26a102f16`. The span `b73c43d5e..eb9059671` is not read
+  for this file. An older line that the range changed has a mark "(changed
+  in v0.1.194, ...)" or "(changed in v0.1.195, ...)".
+
+  Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -584,6 +593,173 @@ store and in the message database. One reader read them.
    - `server/request-auth.ts` got one line of comment at `:523-524`. Its
      cited lines (`:74-78`, `:410-420`, `:428-429`) did not move.
 
+## Changes up to `26a102f16` (v0.1.194, v0.1.195)
+
+This section covers the range `eb9059671..26a102f16`. It ends at the tag
+of the release v0.1.195 (2026-12-05). The release v0.1.194 (2026-12-04) is
+in the range too. Each line number in this section is at `26a102f16`. One
+reader read the two commits of this feature completely. It also read the
+change of other commits to each backend file that this file cites.
+
+The span `b73c43d5e..eb9059671` is not read for this file. Some line moves
+below come from that span, and the section says so where it knows.
+
+No source file of the core of the feature changed in the range. A
+`git diff --stat` of `server/chat-apps.ts`, `server/chat-apps-mcp.ts`,
+`server/mcp-app-*.ts`, `server/routes/chat-apps.ts`,
+`server/routes/bot-page-rpc.ts`, `server/page-files.ts`,
+`server/app-docs.ts`, `server/pages/`, `server/drivers/agents-app-tools.ts`,
+`server/drivers/agents-pages-tools.ts`, `server/tool-summary.ts` and
+`packages/phone-protocol/src/app.ts` is empty. The changes are in the frame
+helper, the JSX page, a new caller of the page card, and the MCP proxies.
+
+### The changes
+
+1. **A page sent again on Windows gets no second card** (`8e8a96ea8e`,
+   2026-12-04). The release note of v0.1.194 says: "Moving a Bot again no
+   longer adds a copy".
+   1. The move from the other bot product brings its pages
+      (`ea6a3fee34`, `server/grok-assets.ts`, new in the range, 74 lines).
+      It writes each page as a folder page in the bot's own folder
+      (`:60-66`). Then it shows the folder with `show_html`, `path` and
+      `live: true` in one thread of the bot (`:50`, `:72`).
+   2. Before it makes a card, it looks for a card of the same folder. It
+      reads each app row of the thread and compares the stored folder of
+      its document with the page folder (`:69-71`).
+   3. The card stores its folder from the async `realpath`
+      (`server/pages/bundle.ts:88`). That form expands the 8.3 short names
+      of Windows. The JS `realpathSync` does not. So the compare failed on
+      Windows, and a page sent again got a second card.
+   4. The fix uses `realpathSync.native` for the compare (`:69`). The
+      comment says: "The card stores its folder as the async (native)
+      realpath, which expands Windows 8.3 short names; the JS realpathSync
+      does not, so compare in the same native form or a re-sent page gets
+      a second card." (`:67-68`).
+   5. The commit message says that `setup-import.test.ts` failed on each
+      Windows shard of CI since #6845.
+   6. A write goes only where its folder still resolves inside the bot's
+      own folder (`:23-31`). The check uses `realpathSync` on both sides,
+      so it compares one form with the same form.
+   7. Problems of section 5: "The same work done or delivered two times,
+      or lost", "Process control on Windows" and "Tests that fail by
+      chance, and a red main branch".
+   8. The same commit fixes a clippy lint in the relay
+      (`relay/rust/src/metrics.rs:382-388`). It is not a fact of this file.
+2. **A folder page whose React file is beside its `index.html`**
+   (`9968086e66`, 2026-11-19, merged in the range).
+   1. `jsxFolderPageHtml` makes the shell of such a page
+      (`shared/app-frame/jsx-page.ts:282-288`). The shell fetches the file
+      from the page's own folder and runs it in the frame. So a live folder
+      page draws again when the file changes.
+   2. When the fetch fails, the page shows "This page's file, <file>,
+      couldn't be read." (`:284`).
+   3. Its only caller at `26a102f16` is the move of pages
+      (`server/grok-assets.ts:63`).
+3. **Each bot page gets a base style** (`df39452596`, `0a740115c9`). The
+   release note of v0.1.194 says: "bot pages look crisper by default".
+   1. The theme style of the helper adds two rules with zero specificity
+      (`shared/app-frame/helper.ts:40-41`). `:where(html)` smooths the font.
+      `:where(body)` sets the sans font, a line height of 1.385 and the text
+      colour. Any rule of the page wins over them (comment `:1-2`).
+   2. The body rule of the JSX page keeps only `line-height:inherit` and
+      the background (`shared/app-frame/jsx-page.ts:246`). The font and the
+      colour now come from the helper.
+4. **MCP tool search on every engine** (`dfd5e0fe70`). The release note of
+   v0.1.195 says: "Tool search on every engine except Antigravity and other
+   ACP engines". The rule for app-only tools stays on each path:
+   1. The gate can now serve its own tool search for a command server
+      (`OMB_GATE_SEARCH`, `server/mcp-gate.ts:51-53`). It drops app-only
+      tools from the list (`:443-452`) before it builds the search catalog
+      (`:463-468`). It refuses a call to an app-only tool before the search
+      code runs, also through `call_tool` (`:362-364`, before `:369`).
+   2. The remote proxy reads its catalog through `upstream("tools/list")`
+      (`server/mcp-remote-proxy.ts:225-231`). That call already drops
+      app-only tools (`:210-218`). A call to an app-only tool gets the
+      refusal (`:209`).
+   3. The chat runtime lists only tools that the model may see
+      (`server/drivers/chat-mcp-tools.ts:368`). A call through its search
+      runs the real tool (`:922-923`). The observer then gets the real
+      tool name (`:840`).
+   4. This is read from the code, and it was not run.
+5. **More MCP servers for one bot** (`b13a408317`). The release note of
+   v0.1.195 says: "A bot can use up to 100 MCP servers, up from 20 per
+   bot."
+   1. The per-bot limit of 20 is gone. The only limit is 100 servers in
+      all (`server/mcp-registry.ts:117`).
+   2. The chat runtime starts at most 8 configured servers at a time,
+      first those that the turn waits for (`CONFIGURED_STARTS_AT_ONCE`,
+      `server/drivers/chat-mcp-tools.ts:88`, `:742-744`).
+   3. The app connections still have their own limit of 6
+      (`server/mcp-app-connections.ts:16`, not changed in the range). So
+      more servers can have apps than the pool keeps open.
+6. **The settings index has a generated copy for the server.**
+   1. `shared/settings-places.ts` (125 lines) is written by a script from
+      the index of Settings and the English text (`:1`). A bot reads it to
+      name a place in Settings.
+   2. The range adds or renames these places: the AI keys (with MiniMax),
+      the MCP link of the reference, Privacy, Off the grid, the daily
+      check-in, the office network, Notifications, video and the chat text
+      size.
+   3. `6201bc8d27` ("Fix main") added a place that the index did not have.
+      A test refused a line that named it.
+   4. The search of 3.13 reads `src/components/settings/settings-index.ts`,
+      which this update did not read.
+7. **Line moves.**
+   - `shared/app-frame/helper.ts` has one more line at the top and two at
+     `:40-41`. `window.<app>` (`:4`) is `:5`, and `:19` is `:20`. The
+     selection and heading lines `:44-51` are `:47-54`. The room checks
+     `:305-306` and `:314-315` are `:308-309` and `:317-318`.
+   - `server/drivers/chat-mcp-tools.ts` has 1,000 lines. The observer
+     import `:20` is `:19`. The `initialize` cancel rule (`:287-294` at
+     `238f2c67e`) is `:306-313`, with the comment at `:307`. The tool list
+     with the observer (`:299-321` at `42f86aefd`) is `:346-368`. The
+     observer map is `:512`, and `new AppObserver` is `:549`. The
+     `returned` call is `:840`.
+   - `server/mcp-http.ts`: `sameRemoteServerKey` is new at `:77-83`. The
+     abort listener for a method that is not `initialize` (`:264`) is
+     `:272`. The request body `:262-266` is `:270-274`. The check of an
+     SSE endpoint on another origin (`:387-391` at `54a74441f`) is
+     `:395-399`. `REMOTE_MCP_STARTUP_MS` stays at `:41`.
+   - `server/mcp-registry.ts`: `apps?: false` stays at `:30-31` and
+     `:69-70`. `appsFor` (`:426-429` at `238f2c67e`, `:440-442` at
+     `eb9059671`) is `:420-422`.
+   - `server/request-auth.ts`: the rule of the app routes for a `client`
+     session (`:428-429` at `238f2c67e`) is `:459-460`. `ownerOrAdmin`
+     (`:74-78` at `238f2c67e`) is `:81-85`. Part of each move comes from
+     the span that is not read.
+   - `server/drivers/codex.ts`: the app approval form (`:732`) is `:730`,
+     and its text (`:847`) is `:845`.
+   - `server/index.ts`: the published pages (`:11918` at `b73c43d5e`) are
+     at `:11915`. The file routes of the chat apps (`:12410` at
+     `b73c43d5e`) are at `:12407`. That line now runs the routes of the
+     office network first.
+   - `server/message-db.ts`: the pragmas are at `:53`, `appDocRefs` at
+     `:674` and `liveAppRows` at `:680`. These moves come from the span
+     `b73c43d5e..eb9059671`, which is not read. The range itself changes
+     only a sort order at `:907` and `:910`.
+
+Problems of section 5 of the range: "The same work done or delivered two
+times, or lost", "Process control on Windows" and "Tests that fail by
+chance, and a red main branch" (item 1).
+
+### Commits that change a cited file, but not this feature
+
+- `26f673797c` (owned): the Library route on a side branch. Main already
+  had it, and the net change is none. It belongs to
+  [`bot-settings-ui.md`](bot-settings-ui.md).
+- `6315200f50`: the notice of the tool limit waits for a call to a tool
+  that the limit left out (`server/drivers/chat-mcp-tools.ts`).
+- `6d3cc08439`, `d860cd7ece`, `29c1044b86`: other changes to
+  `server/drivers/codex.ts`. `b13a408317` moves the own MCP servers of a
+  Codex bot to the thread config. The app approval path does not change.
+- `511f982d56`, `1cd841ae0e`, `0f1f051311`: the broker and the office
+  network in `server/bot-box/box.ts`.
+- `c2145a5773`: a stable sort in `server/message-db.ts`.
+- `f14e7def1e` and `a4f3367465` build `shared/app-frame/app-host.html`
+  again. Both commits also change `packages/phone-protocol/src/wire.ts`,
+  an input of that bundle. So they are not clearly a rebuild with no
+  source change (section 9).
+
 ## 2. Files read completely
 
 All paths are in the reference project. "spec" is
@@ -1076,7 +1252,11 @@ The verifier opened the cited lines of each key claim. Its result:
    `uiExtension: "refused"` (`mcp-app-observer.ts:79-84`,
    `mcp-app-connections.ts:123-140`). The proxy removes the app-only tools
    from `tools/list` and refuses a model call to one with -32602 "This tool
-   belongs to an app view." (`mcp-app-observer.ts:10, 74-77`).
+   belongs to an app view." (`mcp-app-observer.ts:10, 74-77`). (changed in
+   v0.1.195, `dfd5e0fe70`: the gate and the remote proxy can serve a tool
+   search. Both build the search from the list with no app-only tools, and
+   both still refuse a call to one. See the section "Changes up to
+   `26a102f16`", item 4.)
 5. **The observer** sees a result of a tool whose definition has a `ui://`
    page (`_meta.ui.resourceUri`, or the old flat key `_meta["ui/resourceUri"]`,
    at most 2,048 characters) (`mcp-app-observer.ts:54-59`). It builds a
@@ -1304,6 +1484,11 @@ These are on the same row. This file records only how they touch it:
   item 2.)
 - **Open page:** when the person types while a page is open in the large
   view, the prompt names that page and its version (`server/open-page.ts:22-30`).
+- **Pages from the other bot product** (changed in v0.1.194, `ea6a3fee34`,
+  `8e8a96ea8e`): a move writes each page as a live folder page and shows
+  it with `show_html`. It makes no second card for a folder that already
+  has one (`server/grok-assets.ts:60-73` at `26a102f16`). See the section
+  "Changes up to `26a102f16`", items 1 and 2.
 
 ### 3.12 Tool details in the chat (open part of `chat-polish.md`)
 
@@ -1740,7 +1925,8 @@ the reference would go.
 | The `show_html` tool | `server/drivers/agents-app-tools.ts`, `agents-call-cards.ts` | `bot-engine`, our tools MCP server | 12 |
 | Store the page, versions, sweep | `server/chat-apps.ts`, `server/app-docs.ts` | `bot-core`, a module `apps` beside the store of step 8 | after 12 |
 | Build the document: CSP, srcdoc, domain filter | `shared/app-frame/csp.ts`, `document.ts` | `bot-core::apps::document` (pure functions in Rust) | after 12 |
-| Frame helper script | `shared/app-frame/helper.ts` | a static script in `bot-core` that the document builder puts in, or in `bot-desktop/ui` | after 12 |
+| Frame helper script | `shared/app-frame/helper.ts` (since v0.1.194 also a base style of zero specificity, `:40-41` at `26a102f16`) | a static script in `bot-core` that the document builder puts in, or in `bot-desktop/ui` | after 12 |
+| A card made by a move from another product (new in v0.1.194) | `server/grok-assets.ts` (at `26a102f16`) | `bot-core::apps`, if the author takes the move. P1459 of the plan file | after 12 |
 | Bridge, frame host, pool, engagement | `shared/app-frame/bridge.ts`, `src/components/app/app-frame-host.ts`, `app-pool.ts` | `bot-desktop/ui/src/features/chat/apps/` (TypeScript) | after 12 |
 | The app row UI | `src/components/app/AppMessage.tsx`, `AppChrome.tsx`, `AppFrame.tsx` | `bot-desktop/ui/src/features/chat/apps/` | after 12 |
 | The routes `/app`, `/rpc`, `/context` | `server/routes/chat-apps.ts` | Tauri commands in `bot-desktop/src`, which call `bot-core` | after 12 |
@@ -1882,6 +2068,13 @@ Each point has a reason. The author decides each one in
     - formula escaping in CSV.
     - the empty sandbox of the HTML file preview.
     - the redaction before the cut in tool previews.
+14. **Know a page sent again by a key from stored data.** Since v0.1.194
+    the reference finds the card of a moved page by comparing two forms of
+    a folder path (`server/grok-assets.ts:67-70`,
+    `server/pages/bundle.ts:88` at `26a102f16`). The two forms differed on
+    Windows, and a page sent again got a second card. Reason: a key that
+    the move stores with the card does not depend on how the OS writes a
+    path.
 
 ### The problems of `changelog.md` section 5 that the reference has here
 
@@ -1921,6 +2114,16 @@ What v0.1.190 adds to this table (the section "Changes up to
   with only a new hash (`shared/app-frame/app-host.html:1`), and the new
   browser test of Point waits up to 30 s.
 
+What v0.1.194 and v0.1.195 add to this table (the section "Changes up to
+`26a102f16`" has the detail):
+
+- The same work done or delivered two times: a page sent again by a move
+  got a second card on Windows (`server/grok-assets.ts:67-70`).
+- Process control on Windows: the cause was the two forms of a real path
+  (8.3 short names).
+- Tests that fail by chance, and a red main branch: `setup-import.test.ts`
+  failed on each Windows shard of CI until `8e8a96ea8e`.
+
 "Web pages no longer get owner access" (v0.1.113): the release text is not
 in the clone. The commit `a5f9183bc` ("Harden local access", 2026-10-15) is
 in v0.1.113 and in no earlier tag. Its message says that browser pages no
@@ -1930,6 +2133,18 @@ that request: its `connect-src` allows only the CDNs or the declared hosts,
 and `http` hosts only for a loopback MCP server (`csp.ts:18, 93-96, 132`).
 
 ## 9. Not verified
+
+- The update to `26a102f16`: how the CSP of a frame lets the shell of
+  `jsxFolderPageHtml` fetch the React file of its folder
+  (`shared/app-frame/jsx-page.ts:282-288`). The CSP code did not change in
+  the range.
+- The update to `26a102f16`: if the two builds of `app-host.html` in
+  `f14e7def1e` and `a4f3367465` come from the change of
+  `packages/phone-protocol/src/wire.ts` or only from the build machine.
+- The update to `26a102f16`: the span `b73c43d5e..eb9059671`. Its commits
+  are not read for this file.
+- The update to `26a102f16`: the tool search paths of item 4 were read
+  from the code, not run.
 
 - If a gate above `routes/chat-apps.ts` checks that a `client` session can
   see the conversation before `context` and MCP `rpc`. `request-auth.ts`

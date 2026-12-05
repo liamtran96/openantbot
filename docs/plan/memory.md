@@ -12,7 +12,11 @@ where a line says "ours". All other paths are in the reference project.
 - **Steps:** 15, and D8.
 - **State:** all open. P923 and P924 come from the update to `fa1a92378`
   (after v0.1.187) and wait for their P-numbers. P1170 and P1171 come from the
-  update to `54a74441f` (v0.1.190) and wait for their P-numbers.
+  update to `54a74441f` (v0.1.190) and wait for their P-numbers. P1459 to
+  P1464 come from the update to `26a102f16` (v0.1.195) and wait for their
+  P-numbers.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  update read only the range `eb9059671..26a102f16`.
 - **The main finding:** memory is plain Markdown files with dated entries,
   a load budget and an Undo for each change. The typed entries and the
   memory proposals of the plans of 2026-08-31 were never built for the
@@ -386,3 +390,141 @@ session gives the P-numbers. Each proposal names the step that it changes.
 - **P213.** No change. The memory parts of the range add no switch.
 - The RAM gate (`server/engine-memory.ts`, `52e796a492`) changed in this
   range. It is not this feature (research file, section 1).
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update to `26a102f16` (the tag v0.1.195, 2026-12-05) gives these
+proposals. The research file has the facts in its section "Changes up to
+`26a102f16` (v0.1.195)". That section covers only the range
+`eb9059671..26a102f16`. Each line of the reference here is at `26a102f16`.
+The proposals of this update have the numbers P1459 to P1464. The main session
+gives the P-numbers. Each proposal names the step that it changes. No
+proposal of this file is overtaken by v0.1.195.
+
+- **P1459 (plan, step 15, with P211). The result of a memory write is built
+  from the redacted text, the moved lines too.** The memory module builds
+  each line of the `memory_update` result (the entry, the moved lines and
+  the undated lines) from the text that it saves, after the redaction. A
+  test writes a dated entry with a key in it by hand, makes the file full,
+  and checks that the result has no key.
+  - **Problem in the reference:** a key that a person wrote by hand into a
+    dated entry of `MEMORY.md` comes back to the model in the tool result
+    when the entry moves to the archive. `updateMemory` returns the moved
+    lines from the raw file (`server/workspace.ts:417`, `:427`), and the
+    result shows the first line of each
+    (`server/drivers/memory-search-text.ts:66`). `63512f1dd4` (v0.1.194)
+    redacted only the undated lines of the same result
+    (`server/workspace.ts:426`). The release problem: "A secret or an
+    access right in the wrong place" (section 5, v0.1.154 "masked only
+    once the message is saved", v0.1.193).
+- **P1460 (choice, step 15, with P214). An undated line in `MEMORY.md`.**
+  - The reference: the size rule moves only dated entries, so an undated
+    line never moves and the newest dated fact can go first
+    (`server/workspace.ts:430-452`). Since v0.1.194 the result of a write
+    that moved entries lists up to 5 undated lines, from the redacted text,
+    with the advice "remove it and append it again (that dates it), or just
+    remove it" (`server/workspace.ts:426-427`;
+    `server/drivers/memory-search-text.ts:53-71`). When the undated lines
+    alone fill the budget, nothing moves and the list is empty
+    (`server/workspace.ts:441`). The bot then gets only a general text
+    (`server/drivers/memory-search-text.ts:47-48`).
+  - Options:
+    - a. Follow the reference: list the undated lines when a write moves
+      entries, with the same advice.
+    - b. As a, and also list them when the budget is full and nothing
+      moves. This answers the case where the list helps most.
+    - c. The entry type gives an undated line the date of the journal row
+      that first saw it, so the size rule can move it like the rest. No
+      advice of two writes is needed, and no fact gets a false new date.
+  - Options b and c are a judgment call: no release problem of section 5
+    names the undated lines. Test for each option: a full file of undated
+    lines and one new entry.
+- **P1461 (plan, step 15, new facts for P206). A forget writes all its
+  journal rows before it changes any file.** A forget can change several
+  files: `MEMORY.md`, topic files, the archive and About me. It follows the
+  order of P206 for all of them: first a "pending" row for each file, then
+  the atomic write of each file, then each row as "done". When a row cannot
+  be written, no file changes, and the bot gets a typed refusal. No path
+  removes first and puts back after a failed receipt. Team memory stays out
+  of scope (D10). This is for our own memory.
+  - **Problem in the reference:** a team-memory forget saves the removal
+    to disk (`server/team-memory.ts:290`) before it appends the card that
+    holds the only Undo (`server/team-memory-requests.ts:118-133`). A crash
+    between the two leaves the entry removed with no card and no Undo. A
+    failed card starts a put-back, and a failed put-back is only a log line
+    with the entry id (`:134-143`). The person and the bot get no message,
+    and no decision row is written (`:144`). The save path has no put-back
+    at all (`:69-92`). `0a7198ef65` and `33a5ec71cc` (v0.1.194) added the
+    put-back and its log after the forget came in `d8b0e70322` (v0.1.194).
+    The release problem: "State lost at a restart or a crash" (section 5,
+    v0.1.24, v0.1.165) and "The same work done or delivered two times, or
+    lost" (v0.1.186 "a result the store couldn't save is kept and
+    retried").
+  - Test with the in-memory store: a forget that matches lines in two
+    files, with the second row insert made to fail. Neither file changes.
+- **P1462 (plan, step 15, with P212). Capture and the dream leave a task rule
+  out of memory.** Our capture prompt and our dream prompt say that a
+  lasting rule for one kind of task goes into that task's skill, never into
+  memory. The routing text and the remember rule of the prompt say the
+  same, and fall back to a topic file when the bot cannot write skills.
+  `memory::upkeep` takes the texts of the skills that hold the person's
+  rules as a constructor argument, and drops a preference that one of them
+  holds. Each dropped item writes one line to the run record of upkeep.
+  - Follows the reference for the rules and the filter
+    (`server/memory-capture.ts:101`, `:253-259`;
+    `server/memory-dream.ts:130`; `server/memory-upkeep.ts:78`, `:488`,
+    `:811`; `server/workspace.ts:572-576`, `:588`). The filter needs 7 in
+    10 words of the quote, and 3 or more, in one skill.
+  - Better than the reference, a judgment call: the reference drops the
+    item with no log line, so a general preference that shares words with
+    a skill is lost with no sign. No release problem names it.
+  - Depends on the skills feature (P428). Until a bot can write skills,
+    the fallback to a topic file is the only path.
+  - Tests with the fake driver: a recap rule is not captured, a language
+    preference is captured, and a dropped item has a line in the run
+    record.
+- **P1463 (plan, step 15, the prompt builder). The reply habits of
+  v0.1.195.** Our reply habits text has the two new rules: a learned
+  skill's format for a task wins over "Stop when done", and "Ask only when
+  a missing decision of theirs would materially change the result".
+  - Follows the reference (`server/reply-habits.ts:6-7`, commits
+    `c9de4d9379` in v0.1.194 and `6d3cc08439` in v0.1.195). The first rule
+    needs the skill index of P428. Without it, the rule has no effect.
+  - The commit message of `c9de4d9379` says that the reply habits grew by
+    137 bytes and the memory rules by 290 bytes on purpose. Our prompt test
+    pins the bytes of each part, as the reference does for the reply habits
+    and the memory rules (`server/turn-prompt-budget.test.ts:48`, `:53`).
+- **P1464 (plan, step 15, with P213). The brief of recent work carries the
+  ids of each line.** Each line of the brief ends with the thread id and
+  the message id from the store, and the intro says to pass them to
+  `session_search`. The cut of a line keeps whole graphemes.
+  - Follows the reference (`server/recent-work.ts:9`, `:55-65`,
+    `:106-110`, `:117`, commit `c2145a5773`). The ids come from stored data,
+    as `AGENTS.md` asks for text that opens a turn.
+  - In Rust the cut uses a grapheme crate. Check its license first.
+  - Test: a line with an emoji at the cut, and a line whose ids open the
+    right message with `session_search`.
+
+## New facts at `26a102f16` for proposals that exist
+
+- **P206.** P1461 applies the order of P206 to a forget that changes several
+  files. The team-memory forget of the reference shows
+  what goes wrong without it (research file, section "Changes up to
+  `26a102f16`", item 5).
+- **P211.** P1459 adds the result of a write to the places that are built
+  from redacted text.
+- **P212.** P1462 adds a filter after the evidence check: a preference that a
+  skill with the person's rules holds is dropped.
+- **P213.** The brief of recent work now carries ids (P1464). It still does
+  not check the memory switch.
+- **P214.** P1460 asks how the entry type treats an undated line.
+- **P1309.** The cites at `eb9059671` moved: `server/memory-capture.ts:121`
+  is now `:122`, `:132-133` is `:133-134`, `:192-195` is `:193-196`,
+  `:203-204` is `:204-205`, and `server/workspace.ts:554` is `:555`. The
+  facts did not change.
+- **P1310.** `server/index.ts:1163` is now `:1164`. `server/recall.ts` and
+  `server/host/cloud-team-host.ts:113-116` did not move.
+- **P1311.** The test `server/workspace.test.ts:520-526` is now `:530-536`.
+  `server/workspace.ts:294`, `:379-386` did not move.
+- **P1312.** `server/memory-capture.ts:103-104` is now `:104-105`, and
+  `:120` is `:121`. The capture prompt has one more rule (P1462).
