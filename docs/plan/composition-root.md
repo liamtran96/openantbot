@@ -5,7 +5,9 @@ The proposals from the research file
 (batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 with the
 commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
 2026-12-03 with the commits from `54a74441f` to `b73c43d5e`, the tag
-v0.1.192. The commits from
+v0.1.192; updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195,
+with the commits from `eb9059671` only. The commits from `b73c43d5e` to
+`eb9059671` are not read for this file. The commits from
 `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
@@ -235,3 +237,58 @@ v0.1.192). This update has no new proposal for this file.
   `createGracefulShutdown(` is at `:15077`, `bus.flushWithin(1_000)` at
   `:15142` and the signal handlers at `:15152`.
 - **The size of `server/index.ts`:** 15,153 lines at `b73c43d5e`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The source is the section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/composition-root.md`](../research/features/composition-root.md).
+Each line of the reference here is at `26a102f16`. The new proposals are P1537 and P1538.
+
+- **P1537 (step 4). A saved engine that this version does not have stays as an
+  unavailable instance with a reason.** The registry keeps the entry of the
+  settings as it is. It lists the instance as unavailable, with a reason
+  from a table of retired driver ids in `bot-engine`, and with the generic
+  reason for an id that it never knew. It never deletes the entry. A test
+  loads settings with a retired id and an unknown id.
+  - Kind: follows the reference.
+  - Source: `server/harness/registry.ts:140-143`, `:244-251`.
+  - Why: v0.1.194 removed two engines, and the release note says that "your
+    old conversations stay readable". Section 6 of `changelog.md` shows that
+    engines are replaced often ("One engine driver": replaced in v0.1.14 and
+    v0.1.51). The table is data keyed by an id, not engine behaviour, so the
+    rule of `AGENTS.md` on capability flags still holds.
+- **P1538 (with P26, judgment call). A feature module never imports a route
+  module.** Shared logic, such as the read of a job and its long poll, goes
+  into a module of `bot-core` that both the command layer and the feature
+  use.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `server/host/grok-handoff.ts:20` imports
+    `createJobReader` and `holdJob` from `server/routes/jobs.ts`. The two
+    functions were added, removed and added again in this range
+    (`463f7fe1fe`, `32c9432277`, `3a1718652b`), and each time the host module
+    had to follow the route file. The module rules forbid only an import of
+    `server/index.ts` (`server/host/README.md:11`). No release problem names
+    this, so it is a judgment call. The nearest theme is "A feature added,
+    then removed or reversed".
+  - Why: with Tauri commands (D10) we have no route layer, so the rule costs
+    nothing. It keeps the command layer a thin edge.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P26:** `server/index.ts` is 15,151 lines, and the cap of the ratchet is
+  the same number (`scripts/testing/file-size-ratchet.test.ts:19`).
+  `b5d1968ae3` only puts two imports on one line to stay under it
+  (`server/index.ts:234`). This is one more case for a root with no logic,
+  not for a line ratchet of our own (the conclusion at `54a74441f` stays).
+- **P26:** for one day the store chose its own back-end from an environment
+  variable inside a field of `Store`, not from the root
+  (`60b2dfbb04:server/registry-sqlite.ts:24-31`). It is gone at the tag
+  (`server/store.ts:269`). Our root passes each back-end as a constructor
+  argument.
+- **P87:** the order of shutdown did not change. The anchors moved:
+  `createGracefulShutdown(` is at `:15075`, `bus.flushWithin(1_000)` at
+  `:15140` and the signal handlers at `:15150`.
+- **P88:** the registry wraps each new engine in seven layers in one
+  expression (`server/harness/registry.ts:260`). `680813cc4b` adds
+  `withOwnSignIns`. The order of the layers is a fact of that one line, and
+  no test of the order was found (not searched in the tests).

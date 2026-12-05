@@ -1,5 +1,7 @@
 # Plan: The workspace backup
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "New proposals from the update to `26a102f16` (v0.1.195)" adds P1563 and new facts for P871, with lines at `26a102f16`.
+
 The proposals from the research file
 [`../research/features/workspace-backup.md`](../research/features/workspace-backup.md)
 (batch 15, reference commit `238f2c67e`, the version commit of v0.1.187;
@@ -353,6 +355,36 @@ tag v0.1.193). Each line of the reference here is at `eb9059671`. The
   agree on these names. With P883 and P871, one predicate on the file
   kind gives the answer for the export, the archive check and the
   install.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The facts are in the research file, section "Changes up to `26a102f16`
+(v0.1.195)". Each line number here is at `26a102f16`.
+
+### P1563 (backup step, with P871). An identity of this install stays on this install
+
+- **Problem in the reference:** the backup leaves out `environment-id`
+  (`server/workspace-backup.ts:36`), but it carries `daily-checkin.json`,
+  the random id of the daily check-in (`server/daily-checkin.ts:17`,
+  v0.1.195). The code keeps that id apart from the environment id
+  (`server/daily-checkin.ts:1-5`). After a restore on a second computer,
+  two installs send one id, and a check-in of the source that day stops
+  the one of the destination. Judgment call: no release names this. It
+  is near "State in many places": the list of per-install files is a
+  separate copy in each module.
+- Proposal: a file kind "this install only" in the allowlist of P871. The
+  check-in id, the environment id and the lease are of that kind, and the
+  export leaves the kind out. A test lists each data file and its kind.
+
+### New facts at `26a102f16` for proposals that exist
+
+- **P871:** the denylist grows again. `grok-connector-key`, the key of the
+  hosted MCP link, is the 16th credential rule
+  (`server/workspace-backup-policy.ts:56-58`). It was added, removed and
+  added back by three commits of v0.1.194 (`92cc5af53a`, `32c9432277`,
+  `3a1718652b`). Three new data files go into a backup by default:
+  `daily-checkin.json`, `devs-reports.json` and the skills library's
+  `restored-archive-slots.json`.
 
 ## Corrections to our documents
 

@@ -39,6 +39,12 @@ self-check.
   and the cited files of `cd3cb098f4`, `52e796a492` and three Antigravity
   commits. The commits from `54a74441f` to `b73c43d5e` are not read for
   this file.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "Changes up to `26a102f16` (v0.1.195)" lists the changes of the
+  range `eb9059671..26a102f16`. Only that range was read. The line numbers
+  of the section "Changes up to `eb9059671`" are now at `26a102f16` (moved
+  by a script). The other cites keep their commit; the new section lists
+  the ones that moved in this range.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -548,7 +554,7 @@ Not verified:
 
 This update reads the commits from `b73c43d5e` (the tag v0.1.192) to
 `eb9059671` (2026-12-03, the tag v0.1.193) that change this feature. Each
-line number in this section is at `eb9059671`. This file stops at
+line number in this section is at `eb9059671` (moved to `26a102f16` in batch 20). This file stops at
 `54a74441f`, and the commits from `54a74441f` to `b73c43d5e` are not read
 for it. So the line maps of this section cover only `b73c43d5e` to
 `eb9059671`. An older cite can also have moved in the unread range. The
@@ -559,8 +565,8 @@ Commits that change the box:
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
-| The self-hosted server image tries the box by default. `OMB_BOT_BOX=required` refuses each bot spawn that the box would wrap when the box cannot start, or when its self-check fails a check that must pass. The admin of a self-hosted server sees the state in `GET /api/config`. The server's own engine reads leave out a config that a bot planted in HOME | `3ef5c5b61e` (#7762) | v0.1.193 | `server/bot-box/detect.ts:36-55`, `:83-88`; `server/bot-box/box.ts:218-243`, `:299-323`, `:347-383`, `:429-462`, `:506-516`; `server/bot-box/boot.ts:19-27`, `:49-57`; `shared/bot-sandbox.ts:1-45`; `server/routes/instances.ts:157`; `server/index.ts:11536`; `server/drivers/claude-background.ts:31-39`; `server/drivers/codex-identity.ts:18-30` | 1, 3.1, 3.2, 3.9, 3.11, 3.15, 4, 5, 7, 8 |
-| On a Team Cloud, each audience box gets the team's Kimi `credentials` and `oauth` folders, read-write, at their place in the server's HOME | `cd3cb098f4` | v0.1.193 | `server/engine-homes/layout.ts:50-53`, `:65-68`, `:93-99`, `:125-143`; `server/bot-box/plan.ts:83-89`, `:326-328`; `server/procs.ts:348` | 3.3, 3.9 |
+| The self-hosted server image tries the box by default. `OMB_BOT_BOX=required` refuses each bot spawn that the box would wrap when the box cannot start, or when its self-check fails a check that must pass. The admin of a self-hosted server sees the state in `GET /api/config`. The server's own engine reads leave out a config that a bot planted in HOME | `3ef5c5b61e` (#7762) | v0.1.193 | `server/bot-box/detect.ts:36-55`, `:83-88`; `server/bot-box/box.ts:220-245`, `:301-325`, `:349-385`, `:431-464`, `:508-518`; `server/bot-box/boot.ts:19-27`, `:49-57`; `shared/bot-sandbox.ts:1-45`; `server/routes/instances.ts:170`; `server/index.ts:11531`; `server/drivers/claude-background.ts:29-37`; `server/drivers/codex-identity.ts:18-30` | 1, 3.1, 3.2, 3.9, 3.11, 3.15, 4, 5, 7, 8 |
+| On a Team Cloud, each audience box gets the team's Kimi `credentials` and `oauth` folders, read-write, at their place in the server's HOME | `cd3cb098f4` | v0.1.193 | `server/engine-homes/layout.ts:54-57`, `:70-73`, `:100-106`, `:132-150`; `server/bot-box/plan.ts:83-89`, `:326-328`; `server/procs.ts:348` | 3.3, 3.9 |
 | The MCP settings test of the broker takes `fetch` and `Agent` from the default export of `undici` | `52e796a492` | v0.1.193 | `server/bot-box/broker-probe.ts:32` | none |
 
 `178c9c6475` sets the version to 0.1.193 (`package.json:4`). The data
@@ -597,9 +603,9 @@ with no `engine`. The relay forward moves from `:643-644` to `:644-645`.
   `deploy/box/compose.box.yaml` (`docs/bot-box.md:62-67`). This update did
   not read the installer.
 
-`BotBox.start` (`server/bot-box/box.ts:347-375`) now keeps two marks:
+`BotBox.start` (`server/bot-box/box.ts:349-377`) now keeps two marks:
 `required` (the value is `required`) and `shown` (`required`, or the
-server image) (`:352-353`). Then:
+server image) (`:354-355`). Then:
 
 1. The box is off: `start` writes the log line and returns.
    With `required` the line says "REQUIRED but it could not start" and
@@ -692,13 +698,13 @@ cannot start (`:53`).
 
 - `GET /api/config` gets `botSandbox` with `state` (`on`, `off`,
   `refusing`), `reason`, `required`, `checks` (with `warned`) and
-  `podman` (`server/index.ts:11536`, `shared/bot-sandbox.ts:9-28`). The
+  `podman` (`server/index.ts:11531`, `shared/bot-sandbox.ts:9-28`). The
   field is there only when the server image or `required` shows it
   (`box.ts:452-462`, `shared/bot-sandbox.ts:43-45`). The desktop app, a
   Cloud and a server from source send nothing new (test
   `server/bot-box/box.test.ts:330`). This update did not read the window.
 - `GET /api/health/engines` answers `{ engines: 0, sandbox: "refusing" }`
-  while the box refuses (`server/routes/instances.ts:157`). The comment
+  while the box refuses (`server/routes/instances.ts:170`). The comment
   says that an update that leads there is rolled back by
   `deploy/update.sh` (`:153-155`). It is a service route, so a loopback
   caller with no session can read it (security-model section 3.4).
@@ -717,8 +723,8 @@ the box is on or refuses (`box.ts:446`). Then:
    `spawnCli` with no `box` and the default owner.
 2. A background Claude call is isolated, whatever
    `OMB_CLAUDE_INHERIT_USER_CONFIG` says
-   (`server/drivers/claude-background.ts:31-39`,
-   `server/drivers/claude.ts:1784`). The comment says that a call that
+   (`server/drivers/claude-background.ts:29-37`,
+   `server/drivers/claude.ts:1650-1655`). The comment says that a call that
    loads `~/.claude/settings.json` runs its `apiKeyHelper` and hooks,
    "seen with Claude Code 2.1.321". Isolated adds `--strict-mcp-config`
    and `--setting-sources project` (`claude-background.ts:25-28`). A Claude
@@ -729,27 +735,27 @@ the box is on or refuses (`box.ts:446`). Then:
    (`server/bot-box/plan.ts:268`). So the Codex reads of a Cloud home can
    load a provider that a Codex bot wrote. This is an inference: this
    update did not verify which `CODEX_HOME` the account read of a Cloud
-   home uses (`codex-identity.ts:12-16`, `server/drivers/codex.ts:1407`).
+   home uses (`codex-identity.ts:12-16`, `server/drivers/codex.ts:1404`).
 
-The tests `server/drivers/planted-home-config.test.ts:19`, `:25` check the
+The tests `server/drivers/planted-home-config.test.ts:20`, `:26` check the
 arguments. With `OMB_REAL_ENGINE_CHECKS=1`, `:66`, `:77` and `:88` run the
 real CLIs against a planted HOME, never the real one (`:4`).
 
 ### The Kimi folders of a Team Cloud (`cd3cb098f4`)
 
 1. `EngineFolder` gets `folders`: the folders of shared files that the
-   engine replaces by a rename (`server/engine-homes/layout.ts:50-53`).
+   engine replaces by a rename (`server/engine-homes/layout.ts:54-57`).
    The comment says that a copy "would keep a refresh token the team's has
    since spent", and that "a box can rename into a bound folder but not
    over a bound file".
 2. Kimi gets `folders: ["credentials", "oauth"]`. The comment says that
    kimi-code 2.5.2 renames a refresh into place and throws when it cannot,
    and that its refresh lock must be one for every audience
-   (`layout.ts:65-68`).
+   (`layout.ts:70-73`).
 3. `homedSpawn` returns `signInFolders`. A shared file in such a folder
-   goes to the folder's `files` list (`layout.ts:125-143`). The loop reads
+   goes to the folder's `files` list (`layout.ts:132-150`). The loop reads
    every engine of `ENGINE_FOLDERS`, not only the engine of the spawn
-   (`:126`).
+   (`:133`).
 4. The plan binds each folder read-write at its source path, when its
    target is under the audience home (`server/bot-box/plan.ts:326-328`).
    `boxedSpawn` passes it (`server/procs.ts:348`).
@@ -803,6 +809,208 @@ From `b73c43d5e` to `eb9059671` (hunk headers of `git diff -U0`):
 - `server/drivers/claude.ts`, `server/procs.ts` and `server/index.ts:725`
   (`startBotBoxAtBoot`, `:724` at `b73c43d5e`): `claude.ts` and
   `procs.ts` have no line move in this range.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This update reads the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195) that change the box or the parts around it.
+Each line number in this section is at `26a102f16`. The release note of
+v0.1.194 says: "on Cloud homes, a bot's old access to an MCP server stops
+as soon as you change or remove it", and "a provider key written in lower
+case (such as `openai_api_key`) is kept away from engine tools like its
+upper-case spelling". The note of v0.1.195 says: "Bots can reach sites
+inside your office network", and "Claude's questions now reach you in Full
+access too".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A token of the MCP broker that a conversation stops using is revoked, not only forgotten. A save that changes or removes an MCP server revokes the tokens that carried it | `511f982d56`, `d45191b754` | v0.1.194 | `server/bot-box/broker-mcp.ts:22-39`, `:69-79`, `:90-97`; `server/bot-box/box.ts:67`, `:420` | 3.8 |
+| The engine drivers strip the provider keys in every letter case | `29c1044b86` | v0.1.194 | `server/credential-env.ts:59-75` | 3.4 |
+| Four names join the `OMB_` allow list of the box | `a4f3367465`, `dfd5e0fe70` | v0.1.194, v0.1.195 | `server/bot-box/env.ts:30-31`, `:38` | 3.4 |
+| The egress gate sends a site that an admin listed to the network connector of the team | `1cd841ae0e`, `0f1f051311` | v0.1.195 | `server/bot-box/egress-gate.ts:5-7`, `:27`, `:51-56`, `:101-117`, `:140-152`; `server/bot-box/box.ts:22`, `:393`; `server/network-route.ts:1-11` | 3.5 |
+| Claude runs on the Agent SDK. The permission socket and the permission proxy are gone | `963b643762`, `8b015a5728` | v0.1.195 | `server/drivers/claude.ts:1007-1024`; `server/procs.ts` (no `brokerSocketPath`) | 3.7, 3.16, 4, 6 |
+| On a Team Cloud a Claude subscription sign-in stays in the home of its person | `680813cc4b` | v0.1.194 | `server/engine-homes/layout.ts:49-51`, `:66`, `:146` | 3.9 |
+| The retired CLI engine of the SDK coding engine's vendor reads no home; every box still masks its folder | `cf593b08db`, `08555d2757` | v0.1.194 | `server/engine-homes/layout.ts:68-69`; `server/process-room.ts:12` | 3.9, 3.13 |
+| The own MCP servers of a Codex bot go in the config of the thread, not on the command line | `b13a408317` | v0.1.195 | `server/drivers/codex-mcp-mount.ts:12-21`, `:41-43`, `:53-62` | 3.4 |
+
+### Stale MCP broker tokens
+
+Section 3.8 says that the token of a conversation slides with each turn.
+`broker.touchThread(threadId)` extends each thread-bound token of the
+conversation (`server/bot-box/broker-mcp.ts:59`,
+`server/bot-box/broker.ts:238-240`). Before this range, a token that the
+conversation stopped using was only removed from the memory map. The next
+turn still slid it, so the old headers stayed usable through the broker.
+
+Now each entry of the map keeps its broker (`broker-mcp.ts:22-24`).
+`revokeRemembered` revokes the token at the broker and removes the entry
+(`:26-32`). It runs:
+
+1. When no URL server is left for the conversation (`:70`).
+2. When a new token is made, because the servers changed or the lookup
+   failed (`:73-76`).
+3. When the map passes 10,000 entries (`:21`, `:78`).
+4. When a save of the config changes or removes a server that a token
+   carries (`onConfigSaved`, `:34-39`). The compare is
+   `isDeepStrictEqual` of the stored entry.
+
+A server that failed when the engine started gets a new token on the next
+turn. `d45191b754` changed how: the turn that reported the failure still
+uses the token for its other servers. So the retry only sets the
+fingerprint to `""` (`:90-97`). The next turn cannot match it, and it
+revokes the token and makes a new one.
+
+Two gaps stay:
+
+- Only `cfg.mcpServers` fires a revoke. On a Team Cloud the own MCP keys
+  and sign-ins of a member are in `people-connections/`
+  (`server/team-connections.ts:7-8`, `:216-221`). A change there revokes
+  nothing until the next turn of that conversation.
+- A token marked stale stays valid until the next turn, or until the
+  thread TTL of 24 h (`server/bot-box/broker.ts:19`).
+
+### The egress gate and the network connector
+
+`openBoxEgressGate` takes a new option, `upstream` (`egress-gate.ts:27`).
+The box gives it `networkRoute` (`box.ts:22`, `:393`). `networkRoute`
+reads a router that only a Team Cloud sets (`server/network-route.ts:8-11`).
+`0f1f051311` moved this seam into its own file, so that the box bundle
+does not load the WebSocket package (`network-route.ts:1-2`).
+
+For each request, the gate asks the router first, before it resolves a
+name (`egress-gate.ts:101`, `:140`). A site that an admin listed goes to
+its connector, and the public-address check does not run for it. When the
+site is not reached, the gate answers 403, 502 or 503 (`:51-56`). For
+`CONNECT` the line goes in the header `X-Omb-Network` (`:146`). The
+connector path does not call `refuse`, so the refusal count and
+`onRefusal` do not see it (`:77-80`). The connector itself is in
+[`guarded-requests.md`](guarded-requests.md), section "Changes up to
+`26a102f16`".
+
+### The permission socket is gone
+
+Section 3.7 says that the permission socket of the question and approval
+tool is `<data folder>/perm-<tag>.sock`, bound read-write into the box,
+with mode 0600 set after `listen`. At `26a102f16` this is no longer true:
+
+- The Claude driver runs one long-lived Agent SDK `query()` for each
+  thread. The SDK starts the installed CLI through `claudeSpawner`, with
+  the box options of the driver (`server/drivers/claude.ts:1015-1022`).
+- A permission ask goes through `canUseTool` (`:1014`), over the control
+  protocol of the CLI process. The question tool is an MCP server inside
+  the server process (`:1013`).
+- `963b643762` deletes `server/permission-proxy.ts`. `8b015a5728` deletes
+  `brokerSocketPath` from `server/procs.ts`. The test
+  `server/bot-box/ask-socket.linux.test.ts` is deleted.
+- The box spawn of Claude binds only the folder of the hook token,
+  read-only (`claude.ts:1020`). The token file is written at 0600 (`:828`).
+
+So the open risk "a short time with the default mode" of the socket is
+gone. The rows "Permission socket" of sections 4 and 6, and the answers of
+section 3.16 to `security-model.md` and `engine-process-lifecycle.md`, are
+true only up to `eb9059671`.
+
+### The environment
+
+- The drivers now strip the provider keys in every letter case, with one
+  helper (`server/credential-env.ts:69-75`). The workspace strip was
+  already without case at `eb9059671`. The box allow list still compares
+  with case (`server/bot-box/env.ts:69-73`). So the difference of section
+  3.4 stays, from the other side.
+- Four names join the `OMB_` list: `OMB_SPEECH`, `OMB_VIDEO_GENERATION`
+  (`env.ts:30-31`), `OMB_GATE_SEARCH`, `OMB_GATE_RECORD` (`:38`).
+- A Codex bot's own MCP servers go as `mcp_servers.*` keys in the config
+  of `thread/start` and `thread/resume` (`codex-mcp-mount.ts:12-21`). The
+  reason: Windows refuses a command line of more than 32,767 characters,
+  about 40 URL servers. `env_vars` still holds names only (`:41`), but the
+  literal env table now goes to the thread config, not to argv (`:43`).
+  `customServerEnvBox` is now `:53-62`.
+
+### Sign-ins on a Team Cloud
+
+`EngineFolder` gets `personal` (`server/engine-homes/layout.ts:49-51`): a
+personal plan's sign-in is "never the team's file, copied to another home
+or bound into another person's box". Claude `.credentials.json` is
+personal (`:66`). `homedSpawn` puts it in `personal`, not in `shared`
+(`:146`). The folder of the retired CLI engine has `drivers: []`. No engine
+reads it, and every box still masks it (`:68-69`).
+
+### Problems of `changelog.md` section 5
+
+- "A secret or an access right in the wrong place": three fixes. Old MCP
+  tokens are revoked (v0.1.194). Keys in a lower-case spelling no longer
+  reach the engine children (v0.1.194). The permission socket that each
+  process of the box could reach is gone (v0.1.195). New: every bot of a
+  Team Cloud reaches every site of its network connectors.
+- "The approval model changed": the driver passes `canUseTool` in the
+  options of every turn, whatever the approval mode
+  (`server/drivers/claude.ts:1014`). Not verified: that the SDK calls it
+  when the mode is `bypassPermissions`. The release note of v0.1.195 says
+  "Claude's questions now reach you in Full access too".
+- No commit of the range reverses a change of section 6 for the box.
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16` (hunk headers of `git diff -U0`), for the
+cites of this file outside the section "Changes up to `eb9059671`". The map
+starts from the line as it is at `eb9059671`. A cite that was written at
+an older commit can point to another line already at `eb9059671`. Then
+this map is not a correction. Example: `server/drivers/claude.ts:1230`
+was the read-write bind of the permission socket; at `eb9059671` that
+line is a `catch`, and the bind does not exist at `26a102f16`.
+
+- `server/bot-box/box.ts`: `:172` is `:174`, `:232-241` is `:234-243`.
+- `server/bot-box/broker-mcp.ts`: `:49` is `:66`.
+- `server/bot-box/egress-gate.ts`: `:19-23` is `:24-30`, `:33` is `:40`, `:90` is `:122`.
+- `server/bot-box/plan.test.ts`: `:68-81` is `:71-84`, `:87-92` is `:90-95`.
+- `server/config.ts`: `:426-427` is `:428-429`, `:454-455` is `:457-458`.
+- `server/credential-env.ts`: `:5-43` is `:5-44`.
+- `server/drivers/chat-mcp-tools.ts`: `:172` is `:184`.
+- `server/drivers/claude-background.ts`: `:31-39` is `:29-37`.
+- `server/drivers/claude.ts`: `:734` is `:546`, `:1230` is `:1027`.
+- `server/drivers/codex.ts`: `:1407` is `:1404`.
+- `server/engine-homes/engine-homes.ts`: `:92` is `:96`.
+- `server/engine-homes/layout.ts`: `:44-50` is `:45-54`, `:65-68` is `:70-73`.
+- `server/index.ts`: `:721` is `:722`, `:723` is `:724`, `:725` is `:726`, `:5817-5820` is `:5814-5817`, `:7896-7898` is `:7889-7891`, `:7897` is `:7890`, `:7989` is `:7982`, `:11536` is `:11531`, `:12930` is `:12929`.
+- `server/process-room.ts`: `:13-45` is `:12-36`, `:213-219` is `:204-210`.
+- `server/routes/instances.ts`: `:157` is `:170`.
+- Not mapped: `server/drivers/claude.ts:1229` (the turn spawn; now
+  `claudeSpawner`, `:1015-1022`), `server/engine-homes/box.linux.test.ts:62-66`
+  (the text is gone). The short cites `claude.ts:328-335`, `:340-346`,
+  `:441-453` and `procs.ts:738-743` name the permission socket, which is
+  removed at the tag.
+
+### From other groups of this update
+
+Each line number is at `26a102f16`.
+
+- **Telemetry names in the box.** The allow list adds
+  `QWEN_TELEMETRY_ENABLED` and `QWEN_USAGE_STATISTICS_ENABLED`
+  (`server/bot-box/env.ts:17-18`). The Gemini and Kimi opt-outs pass by
+  the prefixes `GEMINI_` and `KIMI_` (`:50-51`). Two Claude names were
+  added and removed on the same day (`430f49b319`, `9f911a590d`).
+- **Read-write paths for ACP.** An ACP launch can name read-write box
+  paths, `rw` beside `ro` (`server/drivers/acp/core.ts:528`, `:1439`).
+  `rw` is part of the key of the process contract, so a change starts a
+  new process (`8c372723c1`).
+- **The Antigravity profile box.** `antigravity-acp` is read-write and
+  `antigravity-acp/omb-skills` is read-only. The reason: on Linux, a
+  nested mount does not stop a rename of its parent
+  (`server/drivers/antigravity-profile-paths.ts:10-14`). The user is
+  `server/drivers/antigravity-acp.ts:383`.
+- **The user hooks of Claude.** `OMB_CLAUDE_USER_HOOKS` counts only when
+  it is exactly `1` in the environment of the server process
+  (`server/drivers/claude.ts:839-845`, `server/drivers/claude-hooks.ts:38`).
+  `security-model.md` has the details.
+- **Lent computers** (`40d92c8e76`, v0.1.194).
+  - The route out through a lent computer prefers `computerId`, then the
+    typing session, then the newest (`server/device-links.ts:90-107`).
+  - The server keeps the typing session of each turn in memory, at most
+    2,000 (`server/sending-sessions.ts:31-42`).
+  - A new turn on another lending computer closes the open Chrome door
+    (`server/host/browser.ts:318-322`).
+  - A computer record matches by its environment ids before its name, and
+    keeps at most 8 ids (`server/lent-computers.ts:76-91`).
 
 ## 2. Files read completely
 
@@ -1992,7 +2200,7 @@ The limits that apply to a boxed bot are outside the box:
 | Filter | `<data folder>/box/seccomp.bpf` | `0600` (`box.ts:231-236`). At `fa1a92378` a new file with `0600` is renamed over the old one, so an old looser mode does not stay (`box.ts:239`, at `fa1a92378`) (changed after v0.1.187) |
 | Self-check fixture | `<data folder>/box/check-<8 hex>/` | `0700`, deleted after the run |
 | Uploads for a box | `<data folder>/box-uploads/<bot>/<thread>/` | Folder `0700`, files are hard links of `0600` uploads |
-| Permission socket | `<data folder>/perm-<tag>.sock`, or `/tmp/omb-perm-<16 hex>.sock` | `0600` after `listen` |
+| Permission socket | `<data folder>/perm-<tag>.sock`, or `/tmp/omb-perm-<16 hex>.sock` | `0600` after `listen`. Removed in v0.1.195 (`963b643762`, `8b015a5728`) |
 | In the box | `/run/omb/egress.sock`, `harness.sock`, `broker.sock`, `relay.sock`; host name `omb-box` | |
 | Team files in the box | `/team-files`, with `templates` read-only | |
 
@@ -2472,6 +2680,18 @@ ordered by importance.
 - **Process control on Windows.** The box does nothing there (section
   3.14).
 
+### Proposals at `26a102f16`
+
+The plan file has two more proposals and new facts (section "New proposals
+from the update to `26a102f16`" of [`../../plan/bot-box.md`](../../plan/bot-box.md)):
+
+- **P1547.** Each store that holds a credential sends one change event, and
+  the broker revokes each grant that carried it. The reference revokes on
+  a save of `config.json` only (`server/bot-box/broker-mcp.ts:34-39`).
+- **P1548.** Follow the reference: an ask of the engine comes over the
+  engine's own control channel, not over a socket that the box can reach
+  (`server/drivers/claude.ts:1014`).
+
 ## 9. Not verified
 
 - What `bwrap` does when it gets `--seccomp 3` but descriptor 3 is not
@@ -2540,3 +2760,9 @@ ordered by importance.
 - At `eb9059671`: whether `engineHomes.forSpawn` returns a home only on a
   Team Cloud (`server/engine-homes/engine-homes.ts:92`). This file takes
   it from section 3.9.
+- At `26a102f16`: how `settleOwnSignIns` copies or removes a personal
+  sign-in (`server/engine-homes/own-sign-ins.ts` was not read).
+- At `26a102f16`: whether codex-cli 0.172.0 writes the config of a thread,
+  with the literal env of an MCP server, into its own session files.
+- At `26a102f16`: that no other driver still binds a socket of its own for
+  asks into the box. Only the Claude driver was read.

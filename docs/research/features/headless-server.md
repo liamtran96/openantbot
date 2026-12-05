@@ -8,6 +8,11 @@ script. It also records what the
 plan of the reference promised and did not build: a shared supervisor, a
 host adapter, a machine roster and `GET /api/machine`.
 
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "Changes up to `26a102f16` (v0.1.195)" lists the changes, with
+  lines at `26a102f16`. This update reads only the backend commits of the
+  range `eb9059671..26a102f16` that change this feature. It does not read
+  older commits.
 - Reference: the reference project at commit `238f2c67e` (2026-11-29, the
   version commit of v0.1.187, with no release yet). Each path below is
   relative to its clone. The section "Changes up to `fa1a92378` (after
@@ -637,6 +642,254 @@ The version commit `178c9c647` changes no cited fact.
 | `server/headless/run.ts:165-223` (`run`), `:182-190`, `:208-210` (the `idle` reason), `:225-243` (`wait`). These are cites of an older commit, not of `b73c43d5e` | `:165-227`, `:183-191`, `:212-214`, `:229-247` |
 | `server/routes/jobs.ts:13`, `:146` | `:14`, `:147` |
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the backend commits from `eb9059671` (the tag v0.1.193)
+to `26a102f16` (2026-12-05, the tag v0.1.195) that change the server with
+no desktop. Each line number in this section is at `26a102f16`. The
+release v0.1.194 has `40d92c8e76`. The release v0.1.195 has the others.
+[`security-model.md`](security-model.md) has the trust rules of the same
+commits.
+
+1. **`serve --tailscale` uses another HTTPS port when 443 is taken**
+   (`40d92c8e76`).
+   1. `serve` gives the list `DEFAULT_HTTPS_SERVE_PORTS` to
+      `tailscaleServe` (`server/cli.ts:747`). The release note gives the
+      list: 443, then 8443, then 10000.
+   2. `tailscaleServe` reads `tailscale serve status --json`. It takes
+      the first port of the list that is free (`server/tailscale.ts:208-217`).
+   3. When no port is free, the failure is `other-server`
+      (`server/tailscale.ts:215`). That is the same code as "another
+      server already fronts this name". So the text names the wrong cause.
+   4. The banner prints the real origin, with its port
+      (`server/cli.ts:752`). Before, it always printed
+      `https://<name>`.
+   5. A machine that waits for the approval of the tailnet admin gets
+      its own failure, `needs-approval` (`server/tailscale.ts:60`,
+      `:74-75`, `:134`). Before, it was `not-running`.
+   6. `tailscaleNetwork()` reads the tailnet, its peers and the profiles
+      of `tailscale switch --list` (`server/tailscale.ts:144-155`). No
+      server route calls it at the tag. The Devices window of the desktop
+      uses the peers (electron, not read).
+2. **A custom MagicDNS name (Headscale)** (`40d92c8e76`). With
+   `OMB_TAILNET_CUSTOM_DOMAIN=1` or `true`, the tailnet share accepts a
+   node name that does not end in `.ts.net`
+   (`server/tailnet-listener.ts:47-49`, `:64-72`). The addresses must
+   still be in the range of Tailscale (`:55-59`). The default is off.
+3. **A server set up from the desktop app over ssh** (`71894e855a`,
+   `e2372c018d`).
+   1. The desktop app now installs a server on a machine of the ssh
+      config of the person. The install code is in
+      `electron/server-install.mjs`, which this file does not read. The
+      wire types are in `shared/server-setup.ts`.
+   2. The types give five steps: `connect`, `check`, `install`, `start`,
+      `pair` (`shared/server-setup.ts:6`). The defaults are the folder
+      `.openmausbot-server` and the port 8799 (`:4`).
+   3. A note `linger` says that on Linux the server runs only while
+      someone is signed in there (`:10-11`). A failure has a code, for
+      example `ssh-auth`, `machine-musl`, `download` or `tunnel`. Its
+      text is the machine's own words "with codes and tokens taken out"
+      (`:31-33`).
+   4. The service unit of such a server sets
+      `OMB_INSTALLED_BY=desktop-ssh`. The server then reports the install
+      kind `desktop-ssh` (`server/update-check.ts:16-18`, `:64`).
+      `updateCommand` has no case for it, so the window shows no command
+      (`:41-50`). The desktop app updates it from its row.
+   5. The release note: "Set up your own server from the app, with no
+      terminal. ... [The app] checks the machine, installs the server, keeps
+      it running and pairs with it. You can update or uninstall it from its
+      row."
+4. **Share this computer with a one-time link** (`884335fc17`,
+   `d9b7054e54`, `666c8540cc`, `354574410f`, `b058989368`).
+   1. Two new routes make a pairing link for this server:
+      `GET /api/share/addresses` and `POST /api/share/link`
+      (`server/routes/share-computer.ts:116-124`). Only the owner or an
+      admin may call them (`:119`).
+   2. A link is "own" (admin and client) or "guest" (client only)
+      (`:95-97`). A guest can chat and approve. A guest never owns the
+      server.
+   3. A link for a home address opens a second listener on that address
+      while the link or its device lives (`server/lan-share.ts:1-3`,
+      `:91-118`). The listener follows the addresses every 15 s (`:11`,
+      `:128`). With `OMB_LAN=1` it opens nothing (`:92-97`).
+   4. While a guest session can sign in, a server of one person's own does
+      not take a move of bots and does not use a lent computer
+      (`server/own-home.ts:51-52`). Its owner stays the owner (`:30-34`).
+   5. [`security-model.md`](security-model.md) has the full rules.
+5. **A send to a busy room tells where to wait from** (W1 `8c372723c1`,
+   v0.1.194). A room send that waits in the queue now returns
+   `at: queued.queuedAt` (`server/routes/channels.ts:524`, `:566`). So
+   `send` prints `--since` for it too (test
+   `server/headless/send.test.ts:76-78`). `send` itself did not change
+   (`server/headless/commands.ts:146`, `:151`). This narrows P1259 of
+   [`../../plan/headless-server.md`](../../plan/headless-server.md).
+6. **Release problems of section 5 of `changelog.md`.**
+   - "The same work done or delivered two times, or lost" (v0.1.74,
+     v0.1.193): item 5 closes one more case of a wait that reports
+     `idle`.
+   - "A secret or an access right in the wrong place" (v0.1.19 to
+     v0.1.193): items 2 and 4 open new doors to the server. The trust
+     rules are in `security-model.md`.
+   - No commit of this range reverses a change of section 6 in this
+     feature. Inside the range, the share feature changed its own names
+     three times on one day (`reach` to `homeAddress`, `computer|browser`
+     to `own|guest`, `shared` to `guests`). No such value was released.
+7. **Lines that moved.** `server/index.ts` has 15,151 lines (15,152 at
+   `eb9059671`). `server/request-auth.ts` has 830 lines (798). Commits of
+   other groups moved these lines. The table gives the new places of the
+   cites of the section "Changes up to `eb9059671`".
+
+| Cite at `eb9059671` | Line at `26a102f16` |
+|---|---|
+| `server/index.ts:671`, `:760-771`, `:775` | `:672`, `:761-772`, `:776` (the line now also builds the LAN share) |
+| `server/index.ts:4614-4627`, `:4644-4646`, `:4647-4651`, `:4657-4677` | `:4612-4625`, `:4642-4644`, `:4645-4649`, `:4655-4675` |
+| `server/index.ts:7105-7140`, `:7585`, `:7704`, `:8152-8154` | `:7098-7133`, `:7578`, `:7697`, `:8145-8147` |
+| `server/index.ts:8717`, `:9331`, `:11882`, `:11903` | `:8710`, `:9324`, `:11880`, `:11901` |
+| `server/index.ts:14397-14420`, `:14411`, `:14412-14418`, `:14844` | `:14396-14419`, `:14410`, `:14411-14417`, `:14843` |
+| `server/index.ts:15017`, `:15018`, `:15138`, `:15151`, `:15152` | `:15016`, `:15017` (the line now also starts the LAN share), `:15137`, `:15150`, `:15151` |
+| `server/request-auth.ts:91-122`, `:122` (the owner default) | `:95-126`, `:126` |
+| `server/request-auth.ts:239`, `:665-666`, `:772-773` | `:243`, `:688-689`, `:795-796` |
+| `server/routes/tasks.ts:212-213`, `:214-218`, `:219-225`, `:232-236` | `:227-228`, `:229-233`, `:234-240`, `:247-251` |
+| `server/routes/channels.ts:200-211` | `:204-215` |
+| `server/routes/jobs.ts:14`, `:147` (the `unref` of the recheck), `:154-157` | `:14`, `:99`, `:172-175`. The file has 182 lines |
+
+## Changes up to `26a102f16` (v0.1.195): the Rust relay binary
+
+This section reads the commits from `eb9059671` to `26a102f16` (2026-12-05, the tag v0.1.195) that add the Rust relay:
+`6b6bc5ba67` (the binary), `e81a414a77` (the health check in each image), `a01de7b35c` (CI and the image) and the
+clippy part of `8e8a96ea8e`. Each line in this section is at `26a102f16`. No release note of v0.1.194 or v0.1.195
+names the relay. The relay links a phone to a host that it cannot reach directly. It is not the server with no
+desktop, but it is the one server part of the reference that is written in Rust.
+
+1. **What it is.** A second implementation of the phone relay, beside the TypeScript one in `relay/src/`. The crate is
+   version 0.1.0, edition 2024, not published, one binary (`relay/rust/Cargo.toml:1-9`). The release build uses
+   thin LTO, one codegen unit, stripped symbols and `panic = "abort"` (`:28-32`). It has nine modules: config, hosts,
+   limits, log, metrics, server, splice, token and wire (`relay/rust/src/lib.rs:1-9`), about 4,000 lines with tests.
+   The TypeScript relay has about 1,460 lines in 13 files.
+2. **The crates.** Direct dependencies (`relay/rust/Cargo.toml:11-26`): `base64` 0.22, `bytes` 1, `ed25519-dalek` 2
+   (no default features, `fast`), `futures-util` 0.3, `httparse` 1, `libc` 0.2, `rand` 0.9, `serde` 1, `serde_json` 1,
+   `sha1` 0.10, `sha2` 0.10, `subtle` 2, `tokio` 1, `tokio-tungstenite` 0.26 and `url` 2. `Cargo.lock` has 100 packages.
+   - The licenses in the local Cargo cache are all permissive: MIT, Apache-2.0, "MIT OR Apache-2.0", "Unlicense OR
+     MIT", Unicode-3.0, and expressions with "Apache-2.0 WITH LLVM-exception". Our `deny.toml` allows each of them, or
+     one choice of each expression.
+   - One crate offers LGPL only as one choice of three: `r-efi` 5.3.0, "MIT OR Apache-2.0 OR LGPL-2.1-or-later", a
+     crate for UEFI targets. No crate forces a copyleft license. No crate is MPL-2.0.
+   - 26 crates are not in the local cache, so their licenses are not verified (see "Not verified").
+   - `Cargo.lock` pins `url` 2.5.9, the version that corrects RUSTSEC-2026-0592. The relay calls `Url::origin()`
+     only on the operator's `RELAY_PHONE_ORIGINS` (`relay/rust/src/config.rs:122-136`).
+3. **Start and stop.** The binary with `--healthcheck` sends `GET /healthz` to `127.0.0.1:$RELAY_PORT` (default 8080) and
+   exits 0 or 1 (`relay/rust/src/main.rs:7-17`, `relay/rust/src/server.rs:842-861`). Otherwise the binary reads its
+   settings from the environment, starts, waits for SIGTERM or SIGINT and drains (`main.rs:19-49`).
+4. **Settings** (`relay/rust/src/config.rs`). `RELAY_NODE` must be `relay1` to `relay99` (`:88-98`, `:155-158`).
+   `RELAY_TOKEN_KEYS` is required (`:159-162`). `RELAY_METRICS_TOKEN` is optional and has at least 32 characters
+   (`:163-170`). `RELAY_PORT` defaults to 8080 (`:171-176`). `RELAY_PHONE_ORIGINS` has at most 8 exact `https://`
+   origins (`:138-149`). `RELAY_HOST` defaults to `127.0.0.1` (`:179`). An error text never repeats the value that it
+   read (test `:234`). The limits are constants in the code, not settings (`:43-75`, `:187`).
+5. **The wire** (`relay/rust/src/wire.rs`).
+   - Every path needs the WebSocket subprotocol `omb-relay.v1` (`:8`).
+   - Close codes: 4400 malformed, 4401 token, 4404 not found, 4408 no data socket, 4409 replaced, 4429 limited,
+     4503 unavailable (`:11-19`). The codes 1000, 1001, 4000, 4001 and 4002 pass from one end of a session to the
+     other (`:22-24`).
+   - base64url is strict: no padding, the text must encode back to itself, and the length is exact (`:27-47`).
+   - The messages: the phone hello `{"t":"phone","v":1,"hid","adm"}` with a 16-byte host id and a 32-byte admission
+     secret (`:82-100`); `{"t":"auth","v":1,"token"}` (`:102-108`); the data claim `{"t":"data","v":1,"sid","token"}`
+     (`:116-128`); `{"t":"admit","set":[...]}`, the SHA-256 of each admitted secret, at most 32 (`:130-152`). `v` must
+     be the number 1 (`:68-73`).
+6. **Routes** (`relay/rust/src/server.rs:270-277`): `/v1/host` (the control socket of a host), `/v1/host/data` (a data
+   socket of a host) and `/v1/phone`. Plain HTTP: `/healthz` answers 200 `{"ok":true,"node"}`, and 503 while it drains
+   (`:664-677`); `/metrics` needs the bearer token, else 401, and answers 404 when no token is set (`:678-729`).
+7. **The host token** (`relay/rust/src/token.rs`). The form is `b64u(payload).b64u(signature)`, an Ed25519 signature
+   over the ASCII of the first part (`:96-102`), at most 2,048 characters (`:8`). The payload needs `v` 1, a `kid` from
+   `k0` to `k999` (`:44-50`), a 16-byte `hid`, an `iid` of 1 to 64 characters, and `iat` and `exp` as positive safe
+   integers (`:79-94`). `exp` must be after `iat` and at most 12 hours later (`:7`, `:160-162`). The signature is
+   checked before the claims (`:134-140`). `RELAY_TOKEN_KEYS` holds one or two public keys, so that a key can be
+   rotated (`:9`, `:52-77`). The test vectors are shared with the TypeScript relay
+   (`relay/test/vectors/e2e-v1.json`, test `token.rs:187-216`).
+8. **The limits** (`relay/rust/src/config.rs:43-75`), the same values as the TypeScript relay
+   (`relay/src/config.ts:48-76`):
+
+   | Limit | Value |
+   |---|---|
+   | First message: deadline, size | 5 s, 4 KiB |
+   | Largest message and frame | 70,000 bytes |
+   | Admission set: deadline after `hello`, size | 5 s, 32 |
+   | A data socket after `open` | 10 s |
+   | Control messages after auth | a burst of 20, then 2 each second |
+   | Ping, pong | each 20 s, 10 s to answer |
+   | Each IP address | 60 new sockets each minute, 256 open |
+   | Each host | 16 sessions, 50 GB each UTC day |
+   | All sockets | 30,000, then "retry in 5 s" |
+   | Backpressure | pause above 1 MiB queued, resume below 256 KiB, close after 60 s with no progress |
+   | Heavy session | above 50 Mbit/s for 30 min, then held to 20 Mbit/s |
+   | Drain | hosts reconnect at once and try for 15 s; phones retry in 1 s; the process ends within 5 s |
+   | Close handshake | 2 s |
+
+9. **The client address** (`relay/rust/src/limits.rs:4-62`). Only a peer at `127.0.0.1` or `::ffff:127.0.0.1` is a
+   trusted proxy. Then the last `X-Forwarded-For` entry is the client. A last entry that is not an IP address refuses
+   the upgrade with 400 (`server.rs:645-650`). IPv6 clients count by their /64.
+10. **The order of the checks at an upgrade** (`server.rs:612-661`, `:786-817`): the path (404); the `Origin` header
+    (only one, only on `/v1/phone`, only an allowed origin, else 403); the subprotocol (400); the client address (400);
+    `Sec-WebSocket-Key` (400); then 101; then the drain (4503), the socket limit (4503) and the limits of the IP address
+    (4429). The TypeScript relay has the same order (`relay/src/server.ts:121-163`).
+11. **The HTTP part is written by hand** on `httparse` (`server.rs:531-610`, `:763-770`). Headers are at most 16 KiB
+    and 64 (`:29`, `:542-545`). Each read waits at most 10 s (`:547`). The TypeScript relay sets `headersTimeout` 5 s,
+    `requestTimeout` 10 s, `keepAliveTimeout` 5 s and a connection limit (`relay/src/server.ts:111-119`). The Rust
+    loop has only the 10 s for each read, and it keeps a plain HTTP keep-alive connection with no count
+    (`server.rs:741-751`; `sockets_open` counts only upgraded sockets, `:794`). In the shipped deployment Caddy is in
+    front, with `read_header 10s` and `idle 2m` (`relay/deploy/Caddyfile`), and the relay listens on `127.0.0.1`
+    (`relay/deploy/compose.yaml`).
+12. **A host** (`relay/rust/src/hosts.rs:228-492`). The first message is `auth`, within 5 s. A new control socket for
+    the same host id closes the old one with 4409 and clears its admission set (`:275-294`). The relay sends
+    `{"t":"hello","v":1,"node","sessionsMax"}` (`:296-302`). The host must send `admit` within 5 s (`:337-341`). When
+    the token expires, the socket closes with 4401 (`:342-346`). A later `auth` with the same host id renews it
+    (`:399-428`). A new admission set closes each session whose secret is not in it, with 4404 (`:429-452`).
+13. **A phone** (`relay/rust/src/hosts.rs:526-700`). The relay keeps only the SHA-256 of the admission secret (`:556`).
+    The membership check takes the same time for all 32 slots, also when the host is not there (`:114-131`). Not
+    admitted, or the host is offline: 4404. 16 sessions or the daily budget used: 4429 (`:571-614`). The relay makes a
+    random 16-byte session id (`:557-559`) and sends `{"t":"open","sid"}` on the control socket (`:611-612`). With no
+    data socket within 10 s: 4408 (`:627-631`). Then `{"t":"ready"}` goes to the phone (`:687`), and the two sockets
+    are spliced.
+14. **The splice** (`relay/rust/src/splice.rs`). Only binary frames pass. A text frame closes both sockets with 4400
+    (`:512-521`). The relay never reads the payload. Each direction has its own queue with the backpressure of the
+    table (`:461-510`). A heavy session is measured over 30 slots (`:16-60`, `:196-217`). When a host uses its daily
+    budget, each session of that host closes with 4429 (`:180-194`).
+15. **The drain** (`server.rs:389-467`). Accept stops. Each host gets `{"t":"restarting","reconnectInMs":0,
+    "tryForMs":15000}` and then 1001. Each session and each idle socket gets 4503 with `{"retryInMs":1000}`. The
+    process waits at most 5 s for the sockets to close.
+16. **Logs and metrics.** One JSON line for each event on stdout: start, session, host, throttle, budget, drain and
+    stop (`relay/rust/src/log.rs:6-35`). A host id is logged only as the first 8 hex characters of its SHA-256
+    (`:45-52`). Ten counters, three peaks for each UTC day, and the delay of the scheduler, sampled each 100 ms
+    (`relay/rust/src/metrics.rs:13-24`, `:97-126`, `:228-236`).
+17. **Code facts for a Rust port.**
+    - Three `unsafe` blocks read the memory and CPU of the process through `libc` (`metrics.rs:366`, `:386`, `:394`).
+      Our workspace forbids `unsafe`.
+    - About 32 calls of `.lock().unwrap()` on `std::sync::Mutex` outside the tests, and two `expect` calls on the
+      signal handlers (`main.rs:43-44`). With `panic = "abort"`, any panic stops the whole relay and every session
+      on it.
+18. **The images and CI.**
+    - `relay/Dockerfile.rust` builds with `cargo build --release --locked` and runs on distroless `cc-debian12:nonroot`
+      as user 65532. Its health check runs the binary with `--healthcheck` each 15 s (`relay/Dockerfile.rust:1-15`).
+    - `e81a414a77` moves the health check from the compose file into each image, because "the compose file checked
+      health with Node, which the Rust image does not have". The Node image now has the same check
+      (`relay/Dockerfile:18`). A node can run either image (`relay/deploy/compose.yaml:27`).
+    - `pnpm lint:rust` runs `cargo fmt --check` and clippy with `-D warnings`. `pnpm test:rust` runs the Rust tests,
+      then the TypeScript black-box tests against the binary (`relay/package.json:20-23`). The same test files run
+      against both relays (`relay/test/helpers.ts:188-192`).
+    - `.github/workflows/relay-image.yml` runs the image read-only, with no capabilities and a limit of 256
+      processes, checks the health check and a clean `docker stop`, and publishes an image for several CPU types.
+    - The source changes of `a01de7b35c` and `8e8a96ea8e` are format and clippy only.
+19. **What we can adapt.** Our plan has no phone relay: the relay is in the group "no", and decision D8 leaves the
+    phone relay out. If a later step brings a relay, `relay/rust/` is the base to adapt, because it is in Rust and
+    Apache-2.0. A file of ours that ports it needs a line in the "Adapted components" section of `NOTICE`
+    (`AGENTS.md`). The proposals are P1539 to P1542 in `docs/plan/headless-server.md` (block of group A).
+
+Not verified for this section: the licenses of base64 0.22.1, curve25519-dalek 4.1.3, curve25519-dalek-derive 0.1.1,
+data-encoding 2.11.1, ed25519 2.2.3, ed25519-dalek 2.2.0, errno 0.3.15, fiat-crypto 0.2.9, form_urlencoded 1.2.3,
+http 1.6.0, pin-project-lite 0.2.19, ppv-lite86 0.2.21, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.9.5, sha1 0.10.7,
+signal-hook-registry 1.4.8, signature 2.2.0, subtle 2.6.1, tokio-macros 2.7.2, tokio-tungstenite 0.26.2,
+tungstenite 0.26.2, url 2.5.9, utf-8 0.7.6, zerocopy 0.8.66 and zerocopy-derive 0.8.66 (not in the local Cargo cache).
+The slow-client case of point 11 was not run. `metrics.rs:260-355` (the text of the metrics page) was read only in part.
+
 ## 2. Files read completely
 
 Eight subagents read these files. Each one wrote its report to
@@ -823,6 +1076,32 @@ backend files of `c08ab31bb`, and the diff of `server/routes/jobs.ts` of
   `server/routes/jobs.ts` 1-20, 147, 150-160.
 - `server/index.ts` (15,152) and `server/request-auth.ts` (798): the
   anchors of the table "Lines that moved" of that section.
+
+### The update to `26a102f16` (v0.1.195)
+
+One reader read the whole backend diff of `40d92c8e76`, `884335fc17`,
+`d9b7054e54`, `666c8540cc`, `71894e855a`, `354574410f`, `5b4ddefcad`,
+`e2372c018d` and `b058989368`. It read the cited files of the trains
+`8c372723c1` (W1) and `5ffaf742b3` (W3). It read the change of the cited
+files of other commits: `server/request-auth.ts`, `server/peer-roster.ts`,
+`server/start-failure-text.ts`, `server/routes/bot-patch.ts` and
+`server/routes/bots-create.ts`. Read completely at `26a102f16`:
+`server/lan-share.ts` (150), `server/routes/share-computer.ts` (124),
+`server/own-home.ts` (54), `shared/server-setup.ts` (52). Read in ranges at
+`26a102f16`: `server/tailscale.ts` 1-230, `server/tailnet-listener.ts`
+1-75 and 185-195, `server/cli.ts` 712-752, `server/update-check.ts` 1-70,
+`server/routes/channels.ts` 520-570, `server/headless/commands.ts`
+140-155, and the anchors of the table "Lines that moved".
+
+The Rust relay binary (`6b6bc5ba67`, `e81a414a77`, `a01de7b35c`), read
+completely at `26a102f16`: `relay/rust/src/lib.rs`, `main.rs`, `wire.rs`,
+`token.rs`, `config.rs`, `limits.rs`, `log.rs`, `server.rs`, `hosts.rs`,
+`splice.rs`, `relay/rust/Cargo.toml`, `relay/Dockerfile.rust`,
+`relay/Dockerfile`, `relay/package.json`, `relay/deploy/compose.yaml`,
+`relay/deploy/Caddyfile`. Read in part: `relay/rust/src/metrics.rs`
+(`:1-260`, `:356-400`), `relay/src/config.ts` (`:1-123`),
+`relay/src/server.ts` (`:100-175`), `.github/workflows/relay-image.yml`.
+`relay/rust/Cargo.lock` was read as a list of packages.
 
 ## 3. How it works
 
@@ -1810,6 +2089,8 @@ two meanings each:**
 | `OPENMAUSBOT_MCP_TIMEOUT_MS` | client | the request limit, 1 to 120 s, 30 s by default |
 | `XDG_CONFIG_HOME`, `APPDATA` | client | where `servers.json` goes |
 | `OMB_SERVER_UPDATE_DIR` | server | the request folder of the update button. Default `/run/omb-update` |
+| `OMB_TAILNET_CUSTOM_DOMAIN` | server | `1` or `true`: the tailnet share accepts a node name that does not end in `.ts.net` (Headscale). Off by default (`server/tailnet-listener.ts:64-72` at `26a102f16`) |
+| `OMB_INSTALLED_BY` | server | `desktop-ssh`: the desktop app set up this server over ssh, so the update button shows no command (`server/update-check.ts:64` at `26a102f16`) |
 
 ### 4.3 Files on disk
 
@@ -2453,3 +2734,21 @@ From the update to `54a74441f`:
     ranges of the table "Files read in ranges" are at `238f2c67e`.
 37. How the phone app treats an extra origin of `OMB_COMPANION_EXTRA_URL`.
     Its code is not in the clone.
+
+From the update to `26a102f16`:
+
+38. The install over ssh (`electron/server-install.mjs`), the unit that
+    sets `OMB_INSTALLED_BY`, and the uninstall. They are in `electron/`,
+    which this update does not read.
+39. The Host list of the tailnet listener with a custom domain. It is
+    made by `tailnetHosts` in `electron/tailnet.mjs`, which this update
+    does not read.
+40. Whether the MCP tool of a room send passes the field `at` of a queued
+    send to the CLI. The test of the CLI uses a fake tool
+    (`server/headless/send.test.ts:76-78`), and `scripts/mcp-server.ts`
+    was not read.
+
+- The licenses of 26 crates of `relay/rust/Cargo.lock` are not verified,
+  because they are not in the local Cargo cache. The list is at the end of
+  the section "Changes up to `26a102f16` (v0.1.195): the Rust relay
+  binary". The slow-client case of the Rust relay was not run.

@@ -3,8 +3,10 @@
 The proposals from the research file
 [`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md)
 (batch 2, reference commit 3aec210; updated on 2026-12-02 with the commits
-from `fa1a92378` to `54a74441f`, the tag v0.1.190, and the commits from
-3aec210 to `fa1a92378` are not read). The steps, the pull requests and the order are in
+from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on 2026-12-05 to
+commit `26a102f16`, the tag v0.1.195, with the commits from `eb9059671`
+only. The commits from 3aec210 to `fa1a92378` and from `54a74441f` to
+`eb9059671` are not read). The steps, the pull requests and the order are in
 [`README.md`](README.md). The author decides each proposal. Then it
 becomes a decision, a pull request or a choice, and its text leaves this
 file.
@@ -107,3 +109,16 @@ such path now. Each change of the range is a new fact below.
   If a browser path comes later, one check of the session before each
   frame, for each transport, closes this gap. No release problem names it,
   so it is a judgment call for that later step.
+
+## The update to `26a102f16` (v0.1.195)
+
+The source is the section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md).
+Each line of the reference here is at `26a102f16`. The update gives no new
+proposal: the bus, the fold and the stream did not change.
+
+- **P29:** the stored reply got one more optional field, `media`
+  (`packages/phone-protocol/src/wire.ts:595`). With P29 a new card is one
+  more variant of the `serde` enum, checked by the compiler on both sides.
+- **P28:** no change. The replay and the reload paths of the reference are
+  the same.

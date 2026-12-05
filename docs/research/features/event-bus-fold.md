@@ -7,7 +7,14 @@ Rows of `reference-features.md`: `README.md` ("the event bus and the event strea
 "streaming replies") and `chat-ui.md` ("streaming replies"). Parts 1, 2, 6
 and 22 of [`../README.md`](../README.md).
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This
+update reads only the commits from `eb9059671` to `26a102f16`, and changes
+only what they change. The commits from `54a74441f` to `eb9059671` are not
+read for this file.
+
 We read the reference project on 2026-11-23, at commit 3aec210. The
+section "Changes up to `26a102f16` (v0.1.195)" reads the commits from
+`eb9059671` to `26a102f16`, with lines at `26a102f16`. The
 section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
 `fa1a92378` to `54a74441f` (the tag v0.1.190), with lines at `54a74441f`. A
 line with the mark "(changed in v0.1.190)", "(new in v0.1.190)",
@@ -174,6 +181,35 @@ no net change), `af71d3169` (point 7), `426649097` (point 8).
 `133797902` adds a speed of voice playback and changes no line of this
 file. `RoomTextMessage.tsx:87` (section 5.1) was `:88` at `fa1a92378`
 already.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the commits from `eb9059671` to `26a102f16` (2026-12-05,
+the tag v0.1.195) for the files of this feature. Each line is at
+`26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for
+this file.
+
+1. **The bus and the stream did not change.** `server/harness/bus.ts`,
+   `server/thread-events.ts`, `server/sse-fanout.ts`, `server/text-items.ts`
+   and `server/routes/status.ts` have no diff in the range. The fold and the
+   order of delivery are as before.
+2. **Two label tables of the activity log grew** (`server/activity.ts`):
+   `update_plan` reads "Updated its task list" (`6d3cc08439`), and the team
+   actions `generate_video` and `generate_speech` have keys (`a4f3367465`).
+   Only labels change.
+3. **The stored reply has one more optional field.**
+   `WireMessage.media` holds a media card for a made image, clip or voice
+   (`packages/phone-protocol/src/wire.ts:595`, `a4f3367465`). A new
+   constant `MAIN_THREAD_TITLE` is at `:41-42`. Each line after `:40` moved
+   down by 2 in this file, so the frames that section 4.2 cites at
+   `:953-1000` are at `:955-1002`, if that cite was correct at
+   `eb9059671`.
+4. **The long poll of a job moved into two functions and back**
+   (`server/routes/jobs.ts`, `463f7fe1fe`, `32c9432277`, `3a1718652b`).
+   `holdJob` waits for a store change, with a settle of 150 ms and a recheck
+   each 2 s (`:15-16`, `:73-103`). At the tag a host module uses it too
+   (`server/host/grok-handoff.ts:147`). It listens with `store.onChange`,
+   not with the bus.
 
 ## 2. Files read completely
 
@@ -1243,3 +1279,11 @@ Step 7 does not need these parts:
   in this file comes from the tests.
 - `src/components/InspectorPanel.tsx` and `server/activity.ts`, which read
   the log. We did not read them.
+- For the update to v0.1.195: only the diff of `server/activity.ts` was
+  read, not the whole file. The citations of the older sections (lines at
+  3aec210 and `54a74441f`) were not mapped to `26a102f16`. In this range
+  these cited files move: `server/index.ts` (151 hunks, shifts from -8 to
+  +2), `packages/phone-protocol/src/wire.ts` (+2 after line 40),
+  `server/sessions.ts` and `server/drivers/openai-chat.ts` (other features
+  change them). A cite of an older commit moves by the same amount only if
+  it was still correct at `eb9059671`.

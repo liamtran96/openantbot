@@ -1,5 +1,7 @@
 # Plan: Feature flags and local environments
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the changes up to `26a102f16` (v0.1.195)" adds P1556 to P1558 and new facts for P552, P556 and P1080, with lines at `26a102f16`.
+
 The proposals from the research file
 [`../research/features/environments-and-flags.md`](../research/features/environments-and-flags.md)
 (batch 10, reference commit `fcce0b6de`). The steps, the pull requests and the
@@ -399,3 +401,86 @@ From `b73c43d5e` to `eb9059671`:
 
 - `server/index.ts:11591` (P1082) is now `:11590`.
 - `server/index.ts:2812-2827` (P1080) is now `:2813-2828`.
+
+## Proposals from the changes up to `26a102f16` (v0.1.195)
+
+The facts are in the research file, section "Changes up to `26a102f16`
+(v0.1.195)". Each line number here is at `26a102f16`.
+
+- **P1556 (plan, the skills step of P428, with P552). The list of restored
+  skill copies refuses a write after a failed read, and a damaged list
+  stops the rollback.**
+  - **Problem in the reference:** a damaged or unreadable
+    `restored-archive-slots.json` reads as an empty list, with no log
+    (`server/skills-library-migration.ts:255-264`). So at the next start
+    the rollback puts back each skill that the person deleted after an
+    earlier rollback. Then the write keeps only the current bot
+    (`:266-276`), and the records of all other bots are lost. A failed
+    write is only a log line (`:273-275`). The release problem: "A file
+    written over after a failed read" (v0.1.103, v0.1.107, v0.1.151,
+    v0.1.190). It came in v0.1.194 (`5a1ce0d900`).
+  - Options:
+    - a. Follow the reference.
+    - b. A failed read of the list gives a typed error. The rollback then
+      puts nothing back for any bot and tells the person once. A write
+      needs a value that only a good read makes (the rule of `README.md`
+      for this problem).
+    - c. As b, and the list is rows in the store, written in the same
+      transaction as the restored manifest entry.
+  - Recommended: b, or c when the skills step keeps its state in the store.
+- **P1557 (plan, step 6, only if we send usage data or a check-in). Follow
+  the reference: privacy switches with one function for the value in
+  force.**
+  - The reference keeps `privacy.offTheGrid`, `usageData` and
+    `dailyCheckin` in the config, and one function gives the value in force
+    with the reason (`shared/privacy.ts:60-74`). An environment variable
+    can only turn a switch to the private side (`:44-58`). Off the grid
+    keeps the other choices, so they come back when it is off.
+  - In `bot-core`: one `Privacy` struct with the three fields and a typed
+    `forced_by`. The parser of P556 reads the variables.
+  - Differences: none, except that P556 refuses an unknown word at start.
+    The reference ignores it with no log (`shared/privacy.ts:39-40`).
+- **P1558 (plan, step 3 or step 9). The telemetry opt-outs of an engine are
+  a capability of its driver.**
+  - **Problem in the reference:** one fixed list of variable names, keyed by
+    CLI name in a comment, is set on every ACP engine process
+    (`server/privacy.ts:27-45`, `server/drivers/acp/core.ts:345`). On
+    2026-12-04 `430f49b319` also set Claude Code's `DISABLE_TELEMETRY`, and
+    `9f911a590d` removed it on the same day, because it also turned off
+    the feature flags that Claude Code's MCP features need
+    (`server/privacy.ts:30-32`). The release problems: "Sign-in to an
+    engine, and engine CLIs that change" and "A feature added, then
+    removed or reversed". Both came in v0.1.195 before the tag.
+  - Proposal: each driver states the variables that stop only its
+    telemetry, with the CLI version that documents them, and a test per
+    driver. The host sets them when usage data is off. This follows our
+    rule "Engine behaviour is gated by capability flags on the driver"
+    (`AGENTS.md`).
+
+### New facts at `26a102f16` for proposals that exist
+
+- **P556** (one parser for environment overrides): v0.1.195 adds three
+  more styles. `OMB_TELEMETRY` and `OMB_DAILY_CHECKIN` take only off words,
+  `OMB_OFF_THE_GRID` takes only on words, and `DO_NOT_TRACK` counts any
+  value that is not empty and not an off word (`shared/privacy.ts:37-58`).
+  `OMB_CLAUDE_USER_HOOKS` counts only as exactly `1`
+  (`server/drivers/claude.ts:842`). An unknown value is still ignored with
+  no log.
+- **P1080** (a flag change applies its start effects at once): the start
+  effect now goes both ways. While the library is off, each start puts
+  back the archived copies (`server/index.ts:2826`). So after a switch-off
+  in Settings, the copies stay archived until the next start. The sweep
+  at start is now at `server/index.ts:2814-2826`.
+- **P552** (the opt-out file refuses a save after a failed read): the
+  reader and writer move to `server/skill-library.ts:331-361`. A rename of
+  a library skill now refuses on a damaged opt-out file
+  (`server/skill-library.ts:603`), but a switch-off still writes over it.
+  P1556 is the same problem in a new file.
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16`:
+
+- `server/index.ts:11590` (P1082) is now `:11585`.
+- `server/index.ts:2813-2828` (P1080) is now `:2814-2826`.
+- `server/skill-library.ts:323-353` (P552) is now `:331-361`.

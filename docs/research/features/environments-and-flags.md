@@ -1,5 +1,7 @@
 # Feature flags and local environments
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the backend commits from `eb9059671` to `26a102f16` that change a switch, an override or a cited line. Its line numbers are at `26a102f16`.
+
 The record of how the reference project stores and applies its feature
 switches, and how its desktop application keeps more than one data folder on
 one computer and switches between them.
@@ -178,6 +180,136 @@ What this file adds to the finished research:
 - `docs/comparison.md:251` cites `server/config.ts:219-248` for the flags.
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the commits from `eb9059671` (v0.1.193) to `26a102f16`
+(the tag v0.1.195, 2026-12-05). Each line number in this section is at
+`26a102f16`. The UI of the new settings is not read.
+
+1. **New privacy switches outside `features`** (`430f49b319`,
+   `9f911a590d`, `e70ac38a43`, all in v0.1.195).
+   - The config has a new strict section `privacy` with three optional
+     booleans: `offTheGrid`, `usageData` and `dailyCheckin`
+     (`server/config.ts:366`, type `shared/privacy.ts:28-33`).
+   - An absent `usageData` or `dailyCheckin` means on. An absent
+     `offTheGrid` means off (`shared/privacy.ts:28`, `:62-63`).
+   - One function gives the value in force (`privacyStatus`,
+     `shared/privacy.ts:60-74`). Off the grid holds both other switches
+     off, but keeps their own choices (`usageDataChoice`,
+     `dailyCheckinChoice`). So they come back when Off the grid is off.
+   - The server reads `cfg` at each use (`server/privacy.ts:9-13`). So a
+     save applies to the next report, engine start or check-in, with no
+     restart.
+   - `GET /api/config` sends `privacy` (`server/index.ts:11538`).
+2. **Four new environment overrides, in three parse styles.**
+
+   | Variable | Accepted values | Effect | Site |
+   |---|---|---|---|
+   | `OMB_TELEMETRY` | trimmed, lower case: `0`, `false`, `off`, `no` | usage data off | `shared/privacy.ts:37-39`, `:45` |
+   | `DO_NOT_TRACK` | any value that is not empty and not an off value | usage data off, check-in not changed | `shared/privacy.ts:41-42`, `:46`, `:50` |
+   | `OMB_DAILY_CHECKIN` | the off values of `OMB_TELEMETRY` | check-in off | `shared/privacy.ts:52` |
+   | `OMB_OFF_THE_GRID` | trimmed, lower case: `1`, `true`, `on`, `yes` | Off the grid on | `shared/privacy.ts:38`, `:40`, `:57` |
+
+   - An override can only turn a switch to the private side. No value of
+     these variables turns sending on.
+   - Any other value is ignored, with no log line.
+   - The status names the variable that holds a switch (`usageDataForcedBy`,
+     `dailyCheckinForcedBy`, `offTheGridForcedBy`), so the window can say
+     why the switch is locked.
+   - One more variable is read once: with `OMB_USAGE_DATA_OPTED_OUT=1` from
+     the desktop and no stored `privacy.usageData`, the server saves
+     `usageData: false` (`server/privacy.ts:20-22`, `server/index.ts:788`).
+     A failed save is only a warning.
+3. **Engine telemetry follows usage data, for some engines.** While usage
+   data is off, an ACP engine process gets `GEMINI_TELEMETRY_ENABLED=false`,
+   `QWEN_TELEMETRY_ENABLED=false`, `QWEN_USAGE_STATISTICS_ENABLED=false` and
+   `KIMI_DISABLE_TELEMETRY=1` (`server/privacy.ts:34-45`,
+   `server/drivers/acp/core.ts:345`).
+   - A reversal on the same day: `430f49b319` also set Claude Code's
+     `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING`. `9f911a590d` removed
+     them, because `DISABLE_TELEMETRY` also turns off Claude Code's feature
+     flags, which MCP features need (`server/privacy.ts:30-32`). Section 5:
+     "A feature added, then removed or reversed".
+   - The person's own `gh` gets `GH_TELEMETRY=false`
+     (`server/github/gh-cli.ts:117`).
+4. **The daily check-in** (`430f49b319`). One anonymous event a day, at
+   the first `GET /api/config` of that day (`server/routes/config.ts:158`,
+   `server/index.ts:12171`).
+   - It keeps its own random id in `<data>/daily-checkin.json`, mode `0600`
+     (`server/daily-checkin.ts:17`, `:53`, `:65`). With the switch off,
+     the file is deleted (`:58-61`).
+   - A server that the desktop runs, a source checkout, `CI`, `VITEST`,
+     `NODE_ENV=test` and `OMB_SMOKE_TEST=1` never check in
+     (`server/daily-checkin.ts:28-31`).
+5. **@devs follows usage data.** With the switch off, a new @devs line
+   gets a line that names the switch, a bot's `report_bug` gets 409, and
+   the reports that wait are dropped, not kept for later
+   (`server/host/devs-reports.ts:253-266`, `:449`, `:478`, `:503`).
+6. **The skills library: a rollback at each start while the flag is off**
+   (`4fd355efc7` and the fixes `57e3b10af7`, `9f9f66496e`, `dc396a9e19`,
+   `5a1ce0d900`, all in v0.1.194).
+   - While `features.skillsLibrary` is off, each start puts back the
+     archived private copy of each skill
+     (`server/index.ts:2826`, `server/skills-library-migration.ts:450-457`).
+   - It puts back only a copy whose hashes match, and only for a bot that
+     still wants it (`server/skills-library-migration.ts:298-306`,
+     `:353-356`). At start it puts back archived copies only (`:346`,
+     `:432`).
+   - The slots that it put back are listed in
+     `<library>/restored-archive-slots.json`, so a skill that the person
+     deleted later stays deleted (`:253-296`).
+   - A damaged or unreadable list reads as empty, with no log
+     (`:255-264`). Then the next start puts back every archived copy of
+     every bot again. The next write keeps only the current bot
+     (`:266-276`), so the records of the other bots are lost. A failed
+     write is only a log line (`:273-275`). Section 5: "A file written
+     over after a failed read".
+   - So the flag now has a start effect in both directions: turning it on
+     migrates at the next start, and turning it off puts copies back at the
+     next start.
+   - The opt-out file of 3.7 does not change. Its lines move by 8
+     (`server/skill-library.ts:316-319`, `:333-361`). A rename of a library
+     skill now rewrites the opt-out files, and it refuses on a damaged one
+     ("invalid library opt-outs", `server/skill-library.ts:576-603`).
+7. **More switches outside `features`.**
+   - `OMB_CLAUDE_USER_HOOKS` counts only when it is exactly `1`, in the
+     server process. It lets the person's own Claude Code hooks reach a
+     turn whose setting sources are project only
+     (`server/drivers/claude.ts:839-845`, v0.1.194). This is the style of
+     `OMB_LOOP_GUARD`.
+   - `PH_ANDROID_SERIAL` now also admits the one paired Wi-Fi phone whose
+     serial it names exactly (`868c74cf8c`,
+     `server/drivers/phone-proxy.ts`, `server/routes/phone-screen.ts`).
+   - New key variables: `OMB_MINIMAX_API_KEY` (`server/config.ts:683`,
+     `:740`). The three image key variables move into `imageGenWithEnv`
+     (`a4f3367465`).
+8. **Settings places.** The new page `page:privacy` and the places
+   `analytics`, `off-the-grid` and `daily-checkin` are in all modes
+   (`shared/settings-places.ts:37`, `:106-108`). "analytics" and "privacy"
+   leave the words of `page:general` (`:35`).
+9. **Lines that moved.** From `eb9059671` to `26a102f16`:
+
+   | Cite at `eb9059671` | Line at `26a102f16` |
+   |---|---|
+   | `server/config.ts:184-213`, `:213`, `:389`, `:563-615` | `:185-214`, `:214`, `:391`, `:566-618` |
+   | `server/index.ts:657`, `:11585`, `:2813-2828` | `:658`, `:11580`, `:2814-2826` |
+   | `server/routes/config.ts:130-137`, `:161-162`, `:692-693` | `:132-139`, `:164-165`, `:696-697` |
+   | `shared/settings-places.ts:56`, `:92`, `:109` | `:58`, `:96`, `:117` |
+   | `server/drivers/claude-background.ts:31-39`, `:33-36` | `:30-38`, `:31-34` |
+   | `server/drivers/claude.ts:141-142`, `:1784` | `:136-137`, `:1655` (the background call, now through the SDK options) |
+   | `server/drivers/acp/session-reports.ts:78-83` | `:79-84` |
+   | `server/skill-library.ts:306-311`, `:323-341`, `:343-353`, `:358` | `:314-319`, `:331-349`, `:351-361`, `:366` |
+
+### From other groups of this update
+
+- **`OMB_CLAUDE_SIGN_IN=in-app`** (`5f7eee71ea`, v0.1.195). With this
+  value, the Claude sign-in always shows the two steps in the app and
+  never offers the terminal (`server/claude-sign-in-viewer.ts:14`, `:16`).
+  Without it, the terminal way is only for a loopback request with the
+  mark `desktopViewer`, no companion device and not `service` trust, off a
+  Cloud and a Team Cloud (`:16-17`; the mark is set at
+  `server/request-auth.ts:811-819`).
 
 ## Changes up to `eb9059671` (v0.1.193)
 
@@ -2120,6 +2252,12 @@ step 6). D10 puts the core in the desktop process.
 | Environment identifier | `<data>/environment-id`, hard-link publish (`server/environment.ts:29-84`) | `bot-core` `data_dir.rs` | We follow the reference |
 | Settings UI | `FeaturesPage.tsx`, `AppSettingsRows.tsx`, `ConnectedWorkspacesSettings.tsx` | `bot-desktop` UI, settings panel (step 1, later steps) | Typed errors in the UI (P557) |
 
+- At `26a102f16` (v0.1.195): we have no privacy switches and no daily
+  check-in. Our plan sends no usage data. If we add a report or a
+  check-in, P1557 follows the reference. The reference's engine opt-outs
+  are one fixed list in the ACP driver; our rule is a capability of each
+  driver (P1558).
+
 ## 8. Where we can be better
 
 Each point has a reason. A point that answers a problem of section 5 of
@@ -2336,6 +2474,12 @@ The numbers P545 to P558 are the proposals of this file.
 | A feature added, then removed or reversed | Yes | Five flags removed, one retired, the room feed switch removed one release after it came (section 3.9). The "never say workspace" rule reversed, a second local mechanism, a dialog added and removed the next day, a startup screen that became an automatic fallback, spec items not built (section 3.19). In v0.1.190: title rows on the Features page added and removed in the same range, and Auto effort on for each person, then off by default (`10e9fe26a`, `7344b99cd`; `server/decider/index.ts:77-81` at `54a74441f`) |
 | The person's own engine config reaches the bots | Partly | Off by default and switched by the person: `claudeUserMcp`, `claudeUserSkills` (`server/config.ts:649-651`, `server/turn-settings.ts:8-10`). `OMB_CLAUDE_INHERIT_USER_CONFIG=1` adds the whole Claude setup and cannot be switched off from the file (`server/drivers/claude.ts:139-156`). Every environment's server gets all of the desktop's `process.env` (`electron/main.mjs:1113`). The default Claude account uses the person's `~/.claude`, which is outside the data folder (`engines-and-accounts.md:1177`). So the claim "API keys are isolated per environment" (`docs/plans/local-environments.md:29-31`) is true only for named accounts and saved keys |
 
+- At `26a102f16` (v0.1.195): the list of restored skill slots is read as
+  empty when it is damaged, and the next write drops the other bots
+  (`server/skills-library-migration.ts:255-276`). P1556 in the plan.
+- At `26a102f16`: the engine telemetry names were added and removed on one
+  day (`430f49b319`, `9f911a590d`). P1558 in the plan.
+
 ## 9. Not verified
 
 - How `claudeUserMcp` and `claudeUserSkills` act at a turn, apart from the
@@ -2393,3 +2537,11 @@ The numbers P545 to P558 are the proposals of this file.
 - At `eb9059671`: the cites of `server/routes/config.ts` in section 3.4
   other than `:146-149`. The file moved, and only the lines in the table
   of the section "Changes up to `eb9059671`" were mapped.
+
+- At `26a102f16`: whether a pooled ACP process starts again when the
+  usage-data switch changes. The opt-outs are set at each spawn
+  (`server/drivers/acp/core.ts:345`).
+- At `26a102f16`: whether the window saves `privacy.usageData` when a bot
+  turns off `general.analytics` with `app_settings` (UI, not read).
+- At `26a102f16`: the left columns of the older tables "Lines that moved"
+  are at older commits. They are not mapped to `26a102f16`.

@@ -5,8 +5,8 @@ The proposals from the research file
 (batch 4, reference commit `ed8cb7278`; updated on 2026-12-02 with the
 commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
 2026-12-03 with the commits from `54a74441f` to `b73c43d5e`, the tag
-v0.1.192, and from `b73c43d5e` to `eb9059671`, the tag v0.1.193. The
-commits from
+v0.1.192, and from `b73c43d5e` to `eb9059671`, the tag v0.1.193; updated
+on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The commits from
 `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
@@ -322,6 +322,128 @@ tag v0.1.193). Each line of the reference here is at `eb9059671`. The
   connection and to one transaction cannot keep a value of a write that
   rolled back.
 
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The source is the section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/store-and-data-format.md`](../research/features/store-and-data-format.md).
+It covers the commits from `eb9059671` to `26a102f16` (2026-12-05, the tag
+v0.1.195). Each line of the reference here is at `26a102f16`, except the
+lines of the dropped file `server/registry-sqlite.ts`, which are at
+`60b2dfbb04` because the file is not at the tag. The new proposals are P1532
+to P1536.
+
+- **P1532 (step 8, with D14). One store back-end, and no switch to a second
+  one.** Each kind of record has one store in `bot-core`. A new storage
+  form comes as a migration with the two-release rule of P74, never as a
+  second store that a setting turns on beside the first.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `947bc286c6` put a SQLite registry behind
+    `OMB_REGISTRY_STORAGE=sqlite`, beside `bots.json`, and imported the file
+    again when it changed (`60b2dfbb04:server/registry-sqlite.ts:24-31`,
+    `:308-312`). The same day `c986ae827f` dropped it: "a rewritten
+    bots.json replaced newer rows on the next start, turning it off lost
+    everything since, other readers of bots.json saw stale data". The
+    JSON registry is back (`server/store.ts:269`). The release problem: "A
+    feature added, then removed or reversed" (section 6). It never reached
+    a release, so this is a judgment call that confirms D14.
+  - Why: two stores of one record disagree, and each switch between them
+    loses the changes of the other.
+- **P1533 (step 8, with the backup of `workspace-backup.md`). A backup reads
+  the store through the store.** A backup never copies a database file as
+  it is. It reads the rows through `bot-core`, with the same filter of
+  private threads and secrets as each other export, or it uses the SQLite
+  backup API and then removes the private rows from the copy. A test puts a
+  private thread in the store and checks that the backup does not have it.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the dropped SQLite registry was not safe
+    because "backups copied private threads raw" (`c986ae827f` message;
+    `60b2dfbb04:server/registry-sqlite.ts:1-4`). The backup filtered the
+    JSON file, and the new file went past the filter. The release problem:
+    "A secret or an access right in the wrong place" (v0.1.193: "a full
+    workspace backup no longer carries the mailbox passwords or the key
+    that opens them").
+  - Why: each new table is then in the backup with the filter, with no
+    change to the backup.
+- **P1534 (step 8). An access change is saved by the call that makes it.**
+  Each change of an approval level, a grant, a tool scope, a folder or the
+  audience of a bot or a thread commits its row in that call (P82). So the
+  store needs no digest to find a change that a later save did not name. A
+  test changes each access field and reads it from a new connection.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a save of `bots.json` writes only the bots
+    that it names, so a digest of the access fields of every other bot finds
+    a change made in place (`server/bot-safety-digest.ts:1-4`,
+    `server/bots-text.ts:43`). The faster digest of v0.1.195 writes the
+    seven thread fields out by hand (`server/bot-safety-digest.ts:47-62`),
+    apart from the list `THREAD_SAFETY_FIELDS` (`:13-15`). A field added to
+    the list and not to the code is left out, and a revocation of it is not
+    saved until its bot is named (inferred, not tested). The release
+    problem: "A secret or an access right in the wrong place" (v0.1.178
+    "Automations stay within the accounts each bot may use.", v0.1.181).
+    The failure was not seen, so this is a risk.
+  - Why: no second list to keep in step with the type.
+- **P1535 (step 8, judgment call). Memory changes only from the committed
+  row.** The store writes the row in a transaction, then puts the written
+  value in its cache. A failed write leaves the cache as it was. There is
+  no rollback of objects in memory.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the reference changes the objects in
+    memory first, then saves, and on a failed save restores a copy
+    (`server/registry-save.ts:18-27`). Since v0.1.195 the copy can be of one
+    thread only (`:29-38`), and the rule that the change touches only that
+    thread is a comment (`:15-17`). A change that also edits a second
+    thread would keep that edit in memory after a failed save, and the next
+    save would write it. No call at the tag was seen to do this
+    (`mirrorActiveTask` changes only bot fields, `server/store.ts:2116-2121`),
+    so this is a risk for a later call (inferred). No release problem names this, so it is a judgment call.
+    The nearest theme is "State lost at a restart or a crash".
+- **P1536 (steps 8 and 13). An index for each lookup that grows with
+  history.** Step 8: a unique index on `(bot_id, creation_key)` answers the
+  keyed create of P1260, and the primary key answers a thread by its id.
+  Step 13: `reported_at` is a column, with a partial index on the ended rows
+  where it is `NULL`. A test runs `EXPLAIN QUERY PLAN` for each of these
+  reads and checks that it uses an index and has no `SCAN` of the table. A
+  test of the time would fail by chance (P17).
+  - Kind: better than the reference.
+  - **Problem in the reference:** a bot that routines or webhooks drive
+    keeps a thread for each run, with no limit (`26a102f16a` message). The
+    capacity check found each thread with a scan, "about 250 ms per check at
+    10,000 threads", and froze the server (fixed with an index,
+    `server/thread-lookup.ts:6-38`). The restart read every row of
+    `runtime.db` (fixed with two new reads, `server/runtime/store.ts:250-253`).
+    The keyed create still scans (`server/routes/tasks.ts:228`,
+    `server/routes/channels.ts:205`), and `reportedAt` is only in the JSON
+    (`server/runtime/store.ts:250-251`). The release problem: "One slow or
+    stuck part blocks all the others" (v0.1.194 "Servers with a long history
+    of bot hand-offs start faster.", v0.1.195 "Clouds with many routine or
+    webhook runs no longer freeze."). The row "The runtime scans all ended
+    work" of `changelog.md` section 7 gives the same answer for step 13.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P74:** the data format did not change up to v0.1.195. The released
+  record is `{ "version": "0.1.195", "writes": 2, "reads": 2 }`
+  (`server/data-format-released.json:1-5`, commit `fdc03aea58`).
+- **P75:** there is still no `user_version` in the reference. The dropped
+  SQLite registry had none either (`60b2dfbb04:server/registry-sqlite.ts:172-208`).
+- **P78:** the dropped registry used `synchronous = NORMAL`
+  (`60b2dfbb04:server/registry-sqlite.ts:172`), and its drop names "commits
+  were not synced to disk" as the first reason (`c986ae827f`). The JSON
+  registry that it replaced syncs `bots.json` to disk at each write (the
+  header of the dropped file says "fsyncing ... bots.json",
+  `60b2dfbb04:server/registry-sqlite.ts:1-4`). So P78 keeps `FULL`
+  for each commit whose result goes out at once.
+- **P76, P77:** the drop names "a rewritten bots.json replaced newer rows on
+  the next start" (`c986ae827f`). A second copy of a record is one more
+  way for an old file to win. Our step 8 has no JSON file of records, so
+  this case cannot happen (P1532).
+- **P83:** the restart of the reference reads only the rows that it needs
+  since `5ffaf742b3` (`server/runtime/runtime.ts:160`, `:403-406`). The two
+  transactions of P83 did not change.
+- **P1260:** the keyed create of the reference still finds the key with a
+  scan of all threads (`server/routes/tasks.ts:228`). P1536 adds the unique
+  index that P1260 already names.
+
 ## Corrections to our documents
 
 - Lines of the reference moved in the range: `server/message-db.ts:51`
@@ -329,3 +451,5 @@ tag v0.1.193). Each line of the reference here is at `eb9059671`. The
   `server/index.ts:2810` (P76, P77) is `:2811`. `server/store.ts:2244-2248`
   is `:2239-2246`.
 - No statement of this plan file is wrong because of the range.
+- Lines that moved from `eb9059671` to `26a102f16` (the research file has
+  the table): `server/index.ts:2811` (P76, P77) is `:2812`.

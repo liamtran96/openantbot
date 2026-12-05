@@ -14,6 +14,10 @@ the reference project.
   which has no step: P576 option b adds one after step 16.
 - **State:** all open. Decide P576 first. It refines D10, and it tells if
   P581 and P583 to P588 have a step at all.
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** New
+  proposals P1547 and P1548, new facts and the lines that moved are in the
+  part "New proposals from the update to `26a102f16` (v0.1.195)" at the
+  end. The lines of the parts at `eb9059671` are now at `26a102f16`.
 - **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
   commit of v0.1.187. When this update ran, it had no tag and no release,
   and the newest release was v0.1.186, tag `70eb44c1a`. It is now the tag
@@ -590,7 +594,7 @@ for the labels P1181 and P1193.
 
 The research file has the changes in its section "Changes up to
 `eb9059671` (v0.1.193)". Each line number in this part is at `eb9059671`
-(2026-12-03, the tag v0.1.193). The clone has no release note of v0.1.193,
+(2026-12-03, the tag v0.1.193) (moved to `26a102f16` in batch 20). The clone has no release note of v0.1.193,
 so no release text is quoted.
 
 - **P1256 (the box step of P576 b, refines P581). A required box holds each
@@ -605,7 +609,7 @@ so no release text is quoted.
     before the check has run are not held back" (`docs/bot-box.md:77`). So
     a turn in that time runs in a box that may not hold. When the check
     then fails, the server sends `SIGKILL` to each box that runs
-    (`server/bot-box/box.ts:513-515`, `:299-323`), and the turn stops in
+    (`server/bot-box/box.ts:515-517`, `:301-325`), and the turn stops in
     the middle of its work. The near theme of `changelog.md` section 5 is
     "A secret or an access right in the wrong place" (v0.1.92, v0.1.101,
     v0.1.181). No release names this case, so it is a judgment call.
@@ -628,7 +632,7 @@ so no release text is quoted.
     (`server/drivers/codex-identity.ts:18-24`). These reads run outside the
     box (`codex-identity.ts:43`, `server/drivers/codex-catalog.ts:125`).
     The fix names OpenAI's provider only on a self-hosted box
-    (`codex-identity.ts:28-30`, `server/bot-box/box.ts:446`). On a Cloud
+    (`codex-identity.ts:28-30`, `server/bot-box/box.ts:448`). On a Cloud
     home the reads stay as they were (test
     `server/bot-box/box.test.ts:357-368`), and each box with no home of
     its own has the server's HOME read-write
@@ -653,7 +657,7 @@ so no release text is quoted.
   - Kind: better than the reference.
   - **Problem in the reference:** `homedSpawn` reads every engine of
     `ENGINE_FOLDERS`, not only the engine of the spawn
-    (`server/engine-homes/layout.ts:126-143`), and the plan binds each
+    (`server/engine-homes/layout.ts:133-150`), and the plan binds each
     result read-write (`server/bot-box/plan.ts:323-328`). Since
     `cd3cb098f4` this includes the team's Kimi `credentials` and `oauth`
     folders (`layout.ts:65-68`). So a bot of any engine on a Team Cloud
@@ -677,11 +681,11 @@ so no release text is quoted.
   reference now does a part of P581. With `OMB_BOT_BOX=required`, a box
   that cannot start, a failed check that must pass, or a check with no
   answer refuses each spawn with `BoxRequiredError`, code `EBOXREQUIRED`
-  (`server/bot-box/box.ts:233-243`, `:429-433`, `:506-516`). A
+  (`server/bot-box/box.ts:235-245`, `:431-435`, `:508-518`). A
   self-hosted admin sees `botSandbox` in `GET /api/config`
-  (`server/index.ts:11536`, `shared/bot-sandbox.ts:18-28`).
+  (`server/index.ts:11531`, `shared/bot-sandbox.ts:18-28`).
   `/api/health/engines` counts no engine while the box refuses, so the
-  updater rolls back (`server/routes/instances.ts:153-157`). Still open in
+  updater rolls back (`server/routes/instances.ts:166-170`). Still open in
   the reference:
   - The server image with no `required` runs turns after a failed check
     (`box.ts:509`).
@@ -717,23 +721,23 @@ so no release text is quoted.
     neither (`server/bot-box/box-probe.ts:54-75`).
 - **P576 (what our desktop does about the box).** The reference still has
   no box on the desktop. `sandboxStatus()` is `null` there, so the window
-  shows nothing new (`server/bot-box/box.ts:452-455`, test
+  shows nothing new (`server/bot-box/box.ts:454-457`, test
   `server/bot-box/box.test.ts:330`). The self-hosted server image now
   tries the box by default, except under Podman
   (`server/bot-box/detect.ts:86-87`). This supports option a for the
   desktop and option b for a later server.
 - **P577 and P504 (sign-in files of an engine).** `EngineFolder` gets
   `folders`, for engines that replace a sign-in by a rename
-  (`server/engine-homes/layout.ts:50-53`, `:65-68`). P1258 is the proposal.
+  (`server/engine-homes/layout.ts:54-57`, `:70-73`). P1258 is the proposal.
 - **P1193 (a turn that cannot isolate the home of its engine).** The
   reference uses the same rule on a Team Cloud: it links the folder of a
   sign-in that the engine rotates, because a copy would split the refresh
-  token (`server/engine-homes/layout.ts:50-53`).
+  token (`server/engine-homes/layout.ts:54-57`).
 - **The row "The person's own engine config reaches the bots".** On a
   self-hosted box, a background Claude call ignores
   `OMB_CLAUDE_INHERIT_USER_CONFIG` and is always isolated
-  (`server/drivers/claude-background.ts:31-39`,
-  `server/drivers/claude.ts:1784`). A Claude turn still follows the
+  (`server/drivers/claude-background.ts:29-37`,
+  `server/drivers/claude.ts:1650-1655`). A Claude turn still follows the
   switch.
 
 ## Corrections at `eb9059671` (v0.1.193) for this file
@@ -745,3 +749,103 @@ so no release text is quoted.
 - P576 says that the reference has no box on a Linux desktop
   (`server/bot-box/detect.ts:66-67`). That is still true. At `eb9059671`
   the lines are `detect.ts:86-88`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line number in this part is at `26a102f16`
+(the tag v0.1.195). The release note of v0.1.194 says: "on Cloud homes, a
+bot's old access to an MCP server stops as soon as you change or remove
+it".
+
+- **P1547 (the broker step, with P579 and P480). Each store that holds a
+  credential sends one change event, and the broker revokes each grant
+  that carried it.** The config store and the store of each person's own
+  connections send the same typed event: which server changed, and its new
+  version. The broker revokes every grant of that server at once. A grant
+  that a turn marks stale ends at a deadline, not at the next turn.
+  - Kind: better than the reference.
+  - **Problem in the reference:** v0.1.194 revokes old MCP tokens, but only
+    a save of `config.json` fires it (`onConfigSaved`,
+    `server/bot-box/broker-mcp.ts:34-39`). On a Team Cloud the own MCP
+    keys and sign-ins of a member are in `people-connections/`
+    (`server/team-connections.ts:7-8`, `:216-221`), and a change there
+    revokes nothing. The old token stays valid until the next turn of
+    that conversation, or for 24 h (`server/bot-box/broker.ts:19`). A
+    token marked stale by a reconnect also lives until the next turn
+    (`broker-mcp.ts:95`). Release problem: "A secret or an access right in
+    the wrong place" (`changelog.md` section 5; this case was fixed in
+    part in v0.1.194: "a bot's old access to an MCP server stops as soon
+    as you change or remove it").
+  - Options:
+    - a. Follow the reference: revoke on a save of the config, on a new
+      token and on the next turn.
+    - b. One change event from each credential store, and a deadline for a
+      stale grant. (Recommended.)
+  - Our design for b: the stores of step 6 send `CredentialChanged {
+    server, version }` on a channel. The broker keeps, for each grant, the
+    versions it was made from, and revokes on a mismatch. A test changes a
+    person's key and expects the next lookup of the old token to fail.
+- **P1548 (step 9, with P586). Follow the reference: an ask of the engine
+  comes over the engine's own control channel, not over a socket that the
+  box can reach.** For Claude, the Agent SDK sends each permission ask to
+  `canUseTool`, and the question tool is an MCP server inside the server
+  process (`server/drivers/claude.ts:1013-1014`). The box binds only the
+  folder of the hook token, read-only (`:1020`).
+  - Kind: follow the reference. It came in v0.1.195 (`963b643762`); the
+    permission socket and `server/permission-proxy.ts` are deleted.
+  - Our design: `bot-engine` reads the asks of an engine from its stdio
+    protocol and gives them to `bot-core` as typed requests. No engine
+    gets a socket path for asks.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P586 (a socket is made in a private folder before it is bound).** The
+  permission socket part is overtaken by v0.1.195: the socket does not
+  exist at `26a102f16` (`963b643762`, `8b015a5728`). The relay part stays:
+  any process in the box can still take a relay connection
+  (`server/bot-box/relay.ts:24-29`, `:46`; not changed in the range).
+- **P61 and P508 (the allow list of environment variables).** The drivers
+  now strip the provider keys in every letter case with one helper
+  (`server/credential-env.ts:69-75`, `29c1044b86`). The box list still
+  compares with case (`server/bot-box/env.ts:69-73`). The proposal of one
+  function for both stays. Four more `OMB_` names are on the list
+  (`env.ts:30-31`, `:38`).
+- **P585 (the gate knows which box asks).** The new connector path of the
+  gate does not count or report a refusal (`server/bot-box/egress-gate.ts:77-80`,
+  `:101-117`, `:140-152`). P1546 of `guarded-requests.md` adds it.
+- **P577 and P504 (sign-in files of an engine).** `EngineFolder.personal`
+  keeps a Claude subscription sign-in in its person's home only, "never
+  the team's file, copied to another home or bound into another person's
+  box" (`server/engine-homes/layout.ts:49-51`, `:66`).
+- **P582 (checks and lists start through the path of a turn).** The server
+  now also runs an Antigravity CLI that it finds on PATH, to read its
+  version, with `outsideBoxOptions`
+  (`server/drivers/antigravity-runtime.ts:189`). It takes only a compiled
+  program outside an app bundle (`server/drivers/antigravity-found-cli.ts:17-33`).
+  Not verified: how `outsideBoxOptions` (`server/procs.ts:394`) refuses a
+  program that a bot wrote.
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16`, for the cites of this file outside the
+parts at `eb9059671` (which are corrected in place). The map starts from
+the line at `eb9059671`. A cite written at an older commit can already
+point elsewhere at `eb9059671`.
+
+- `server/bot-box/box.ts`: `:31` is `:32`, `:160-162` is `:162-164`, `:172` is `:174`, `:184` is `:186`, `:194-196` is `:196-198`, `:206` is `:208`, `:239` is `:241`, `:287-292` is `:289-294`, `:293` is `:295`, `:329-330` is `:331-332`.
+- `server/bot-box/broker-mcp.ts`: `:40` is `:57`, `:42` is `:59`.
+- `server/bot-box/egress-gate.ts`: `:23` is `:30`, `:28-34` is `:35-41`, `:59-62` is `:73-76`, `:63-66` is `:77-80`, `:63-69` is `:77-83`, `:93-101` is `:125-133`.
+- `server/bot-box/env.ts`: `:46-51` is `:48-53`, `:53-55` is `:55-57`, `:67-71` is `:69-73`, `:68` is `:70`.
+- `server/bot-box/plan.test.ts`: `:46-66` is `:49-69`, `:68-76` is `:71-79`.
+- `server/bot-box/sign-in-masks.test.ts`: `:193-212` is `:193-213`.
+- `server/credential-env.ts`: `:49-54` is `:50-55`.
+- `server/drivers/acp/core.ts`: `:332-345` is `:332-343`.
+- `server/drivers/claude.ts`: `:138-142` is `:133-137`, `:1064` is `:838`.
+- `server/drivers/codex-mcp-mount.ts`: `:44-53` is `:53-62`.
+- `server/engine-homes/layout.ts`: `:57-68` is `:61-73`, `:59-66` is `:63-71`.
+- `server/index.ts`: `:7897` is `:7890`, `:8018` is `:8011`, `:12930` is `:12929`.
+- Removed at the tag: `server/drivers/claude.ts:441-446` (P586, the chmod
+  of the permission socket). Not mapped:
+  `server/engine-homes/box.linux.test.ts:62-66`.
+

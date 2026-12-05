@@ -11,6 +11,12 @@ path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
 the reference project.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Each
+`path:line` is now at `26a102f16`. New proposals P1543 to P1546 are at the
+end of "Proposals". No proposal of this file is overtaken: the range does
+not change the guarded send, the fence, the external runtime or loopback
+trust.
+
 - **Steps:** the rows are in the group "no". P1346 adds a rule to D10 and
   to P99. P1347, P1349 and P1352 are notes for step 13. P1348 goes to step
   2 or 14, and P1351 to step 10. P1350 applies only if the feature comes.
@@ -20,8 +26,8 @@ the reference project.
   loopback caller with all the rights of the Slack worker. It can post into
   a Full-access thread and stop requests. The reference names this as an
   open risk, and its planned fix is not built
-  (`server/request-auth.ts:39-45`). The owner of a request is only in
-  memory, so a stop fails after a restart (`server/index.ts:1880-1886`).
+  (`server/request-auth.ts:43-49`). The owner of a request is only in
+  memory, so a stop fails after a restart (`server/index.ts:1881-1887`).
 
 ## Proposals
 
@@ -31,13 +37,13 @@ the reference project.
   loopback caller. It can do all that the Slack worker does: post into any
   bot's thread through the guarded route (also an existing Full-access
   thread), open a new Full-access thread while the shared Full-access policy
-  is on, stop a request and decline a card (`server/request-auth.ts:39-45`,
+  is on, stop a request and decline a card (`server/request-auth.ts:43-49`,
   `docs/verification/shared-workspace-trust.md:105-109`). A Full thread opens
-  for any loopback caller, `owner` or `service` (`server/routes/tasks.ts:203-206`).
+  for any loopback caller, `owner` or `service` (`server/routes/tasks.ts:218-221`).
   The gate gives a `service` caller only the `client` scope, but it does not
   check the scope of a loopback caller, so the caller reaches the guarded
-  routes that need `admin` for a session (`server/request-auth.ts:783-786`,
-  `:564-571`, `:735-738`). The fix that the reference planned, "a relay token
+  routes that need `admin` for a session (`server/request-auth.ts:806-809`,
+  `:587-594`, `:758-761`). The fix that the reference planned, "a relay token
   only the Slack worker holds", is not built at `eb9059671`. Release problem:
   "A secret or an access right in the wrong place" (all six periods of
   `changelog.md` section 5). Example: "Web pages no longer get owner access"
@@ -56,11 +62,11 @@ the reference project.
 ### P1347. The owner of a request is stored, so a stop works after a restart
 
 - **Problem in the reference:** the owner record of a request is in memory
-  only (`server/index.ts:1880-1886`). After a restart, a request that waited
+  only (`server/index.ts:1881-1887`). After a restart, a request that waited
   reads `untracked`, with a new execution id
   (`server/full-access-workflows.e2e.test.ts:288-291`). The stop route then
   refuses with 409 `guarded_request_untracked`
-  (`server/index.ts:14614-14617`). The work still goes on: the teammate runs
+  (`server/index.ts:14613-14616`). The work still goes on: the teammate runs
   again one time, and the Chief resumes one time
   (`server/full-access-workflows.e2e.test.ts:284-287`). So the outside caller
   cannot stop work that still runs. Release problem: "State lost at a restart
@@ -80,7 +86,7 @@ the reference project.
 - **Problem in the reference:** `onBehalfOf` books the turn to any email or
   name that the caller gives (`server/routes/bot-messages.ts:289-291`). The
   stored line gets that person's name as its sender (`:380-381`). Only a Team
-  Cloud checks the named person (`server/index.ts:11899`), and it checks only
+  Cloud checks the named person (`server/index.ts:11897`), and it checks only
   that the person can chat with the bot (`server/host/bot-access-gate.ts:103-108`).
   The document of the reference says that the sender does not change
   (`docs/verification/guarded-messages.md:18-20`). Release problem: "A secret
@@ -112,9 +118,9 @@ the reference project.
     steers (`server/admission.ts:133-139`, test
     `server/admission-golden.test.ts:96-108`).
   - A retry with the same `sendId` returns the first receipt
-    (`server/index.ts:7111-7123`).
+    (`server/index.ts:7104-7116`).
   - A paused or held bot is refused inside `beginTurn`
-    (`server/index.ts:7445`).
+    (`server/index.ts:7438`).
 - **Release problem that it answers:** "The same work done or delivered two
   times, or lost".
 - **Step:** 13. The guarded surface is one more case of the pure admission
@@ -140,7 +146,7 @@ the reference project.
   compares it in constant time (`server/external-runtime.ts:9-14`, `:42`). It
   reads the file again for each check, so a change revokes at once
   (`:69-73`). Two entries with the same token give no grant (`:52-54`).
-  Backups leave out the file (`server/workspace-backup-policy.ts:71-72`).
+  Backups leave out the file (`server/workspace-backup-policy.ts:72-73`).
 - **Step:** no step. The feature is not planned. This applies only if it
   comes.
 - **Options:**
@@ -177,10 +183,10 @@ the reference project.
   the guarded send (`server/routes/bot-messages.ts:375`). A person's own send
   waits only for a room turn on its own thread (`server/admission.ts:90-94`).
   The guarded caller gives no thread to `botAtThreadCapacity`, so the main
-  chat gets no exception from the thread limit (`server/index.ts:2189-2192`).
-  The comment at `:2190` says "The person's main chat is never at capacity".
+  chat gets no exception from the thread limit (`server/index.ts:2190-2193`).
+  The comment at `:2191` says "The person's main chat is never at capacity".
   The caller must retry, and `guarded_busy` is not a retryable block for the
-  server (`server/turn-dispatch-guard.test.ts:20-28`). Release problem: "Busy"
+  server (`server/turn-dispatch-guard.test.ts:21-29`). Release problem: "Busy"
   and races between bots. v0.1.180 made a message to the main conversation
   "never wait behind the bot's other threads", and the guarded path does not
   get that rule. Earlier examples: v0.1.21, v0.1.81 and v0.1.149.
@@ -196,45 +202,129 @@ the reference project.
   - b. Follow the reference: refuse when anything of the bot is busy.
     (The safer choice if the author wants the strict contract.)
 
+### P1543. A long outside call checks its access before each request, and stops the request in flight when access goes
+
+The research section "Changes up to `26a102f16`" has the facts.
+
+- **Kind:** follow the reference for the check before each request. The
+  stop of the request in flight is better than the reference. It is a
+  judgment call.
+- **Problem in the reference:** the check runs between requests only
+  (`server/research.ts:216-217`, `server/x-research.ts:417`). A request
+  that started with the old key runs to its end, or to its timeout of
+  60 s (`server/research.ts:13`, `:224`). So a key that the person removed
+  can still send one more paid request, and its answer still reaches the
+  bot. Release problem: "A secret or an access right in the wrong place"
+  (`changelog.md` section 5). v0.1.194 fixed the part between requests:
+  "research stops right away if it's turned off or its key changes
+  mid-request". No release names the request in flight.
+- **Step:** step 13 (a tool of a turn that calls an outside service), with
+  P98 (the capability of each turn).
+- **Options:**
+  - a. Follow the reference: check the key and the switch before each
+    request, retry and page.
+  - b. Also join the request to a cancel signal. A key change or a switch
+    change cancels the signal, and the answer is dropped with a typed
+    refusal. (Recommended.)
+- **Our design for b:** the key store sends a change event with a version
+  number. The client holds a `CancellationToken` for its call. A test with
+  a fake HTTP server changes the key during a slow answer and expects the
+  refusal `AccessChanged`.
+
+### P1544. A store of routes to a private network that cannot read its file refuses each listed name, and never writes over the file
+
+- **Kind:** better than the reference.
+- **Problem in the reference:** a damaged or unreadable
+  `network-connectors.json` gives an empty list, with no log
+  (`server/network-connectors.ts:72-74`). Then `route` finds no connector
+  (`:213-221`), and the gate sends the name on its normal public path
+  (`server/bot-box/egress-gate.ts:101`, `:118-134`). The comment of the
+  reference says this must not happen: "a name that is internal there
+  could be someone else's on the internet" (`server/network-connectors.ts:6-7`).
+  The next `create` writes the file with only the new connector (`:89-90`),
+  so the old list is lost. Release problem: "A file written over after a
+  failed read" (v0.1.103, v0.1.107), and "A secret or an access right in
+  the wrong place".
+- **Step:** no step (the network connector is not planned). It goes with
+  P1180 of `file-modes-atomic-writes-redaction.md`, which says the same for
+  every store.
+- **Options:**
+  - a. Follow the reference.
+  - b. A store that cannot read its file is in a `Broken` state. In that
+    state the gate refuses each name that is not a public address it can
+    resolve and check, and each write is refused with a typed error.
+    (Recommended.)
+
+### P1545. A site of the team's network is given to the bots that need it, not to every bot
+
+- **Kind:** better than the reference. A judgment call.
+- **Problem in the reference:** "every bot of the team can reach every
+  listed site (the box's gate knows no bot)"
+  (`server/network-connectors.ts:9`). One gate socket serves all boxes
+  (P585 of `bot-box.md`). So a bot of one department can call the internal
+  sites of another. Release problem: "A secret or an access right in the
+  wrong place". No release names this case, so it is a judgment call.
+- **Step:** no step. It needs P585 (the gate knows which box asks) first.
+- **Options:**
+  - a. Follow the reference: every bot reaches every listed site.
+  - b. Each connector lists the departments or bots that may use it. The
+    gate checks the bot of the box before it opens the link.
+
+### P1546. Each route to the team's network and each refusal writes one audit event
+
+- **Kind:** better than the reference. A judgment call.
+- **Problem in the reference:** the connector path of the gate does not
+  call `refuse`, so neither the refusal count nor `onRefusal` sees it
+  (`server/bot-box/egress-gate.ts:77-80`, `:101-117`, `:140-152`). The
+  enrolment and the link routes log nothing in the backend
+  (`server/routes/network-connectors.ts:61-90`). An admin cannot see which
+  bot reached which internal site. Release problem: none names it. It
+  goes with P585 of `bot-box.md`.
+- **Step:** no step.
+- **Options:**
+  - a. Follow the reference.
+  - b. One event for each enrolment, link, route and refusal, with the bot,
+    the site and the connector, in the store of step 8.
+
 ## Facts for other research files
 
-The worktree did not change these files. Each fact is at `eb9059671`.
+The worktree did not change these files. Each fact is at `eb9059671` (moved to `26a102f16` in batch 20).
 
 ### Facts and corrections for `security-model.md`
 
 `security-model.md` cites older commits, so most items are line moves at
 `eb9059671`. The content is the same unless the item says otherwise.
 
-1. `:818` and `:1619`: `loopbackTrust` is now `server/request-auth.ts:100-123`
-   (it cites `:88-111`). `resolveLoopbackTrust` is `:85-98`.
-2. `:828-831`: an empty or white-space `OMB_LOOPBACK_TRUST` counts as not set.
+1. `:818` and `:1619`: `loopbackTrust` is now `server/request-auth.ts:104-127`
+   (it cites `:92-115`). `resolveLoopbackTrust` is `:89-102`.
+2. `:860-863`: an empty or white-space `OMB_LOOPBACK_TRUST` counts as not set.
    The check is `raw !== undefined && requested !== ""`
-   (`server/request-auth.ts:118`). Test `server/request-auth.test.ts:842-860`.
+   (`server/request-auth.ts:122`). Test `server/request-auth.test.ts:842-860`.
    Point 4 says "not empty", but point 5 says only "Not set".
-3. `:928`: `SERVICE_ALLOW` is now `server/request-auth.ts:46-64`, still 17 rules.
-4. `:952`, `:1582`, `:1595` and `:1620`: the open-risk comment is now
-   `server/request-auth.ts:39-45` (it cites `:33-39`).
-5. `:958`: the guarded level check is now
+3. `:928`: `SERVICE_ALLOW` is now `server/request-auth.ts:50-68`, still 17 rules.
+4. `:984`, `:1614`, `:1627` and `:1652`: the open-risk comment is now
+   `server/request-auth.ts:43-49` (it cites `:37-43`).
+5. `:990`: the guarded level check is now
    `server/routes/bot-messages.ts:359-383` (it cites `:315-338`). The level
    check itself is `:362-366`.
-6. `:1208`: the Full-task rule is now `server/routes/tasks.ts:200-207`. New:
-   `:207` refuses with 409 "the bot's approval mode is still being confirmed"
+6. `:1208`: the Full-task rule is now `server/routes/tasks.ts:215-222`. New:
+   `:222` refuses with 409 "the bot's approval mode is still being confirmed"
    while `bot.approvalGrant` is pending.
-7. `:1211`: `sharedWorkspaceFullAccessConfigured` is now
+7. `:1226`: `sharedWorkspaceFullAccessConfigured` is now
    `server/enterprise.ts:129-132` (it cites `:101-105`). The flags are
-   `server/index.ts:752-753` (it cites `:747-748`). New: the function also
+   `server/index.ts:753-754` (it cites `:748-749`). New: the function also
    needs `hostedWorkspaceConfiguration(env)?.portalMembership === true`
    (`server/enterprise.ts:131`), and the server reads it one time at start
-   (`server/index.ts:752`).
-8. `:1313`: `cardAnswerRefusal` is now `server/index.ts:1052-1066` (it cites
-   `:1046-1061`).
-9. `:1668` (open question): answered. The guarded send compares the level of
+   (`server/index.ts:753`).
+8. `:1314`: `cardAnswerRefusal` is now `server/index.ts:1053-1067` (it cites
+   `:1047-1062`).
+9. `:1669` (open question): answered. The guarded send compares the level of
    the **thread**. It reads `store.projectBotForTask(botId, threadId)`
-   (`server/index.ts:7143`), which applies `threadApproval`
+   (`server/index.ts:7136`), which applies `threadApproval`
    (`server/store.ts:1980-1997`). The task's `approvalMode` wins. The bot's
    level applies only when the task has no `approvalMode` and no
    `autoApprove` (`packages/phone-protocol/src/approval-mode.ts:56-62`).
-10. New: the start-up log lines (`server/index.ts:14949-14952`):
+10. New: the start-up log lines (`server/index.ts:14948-14951`):
     - `local requests: service trust (<reason>); without a session, loopback
       may use only health, the Slack worker's guarded routes and bot
       capability routes`
@@ -243,50 +333,50 @@ The worktree did not change these files. Each fact is at `eb9059671`.
 11. New: the actor kinds. A `service` caller is recorded as `{ kind: "worker" }`,
     an `owner` caller as `{ kind: "loopback" }`, and a session as
     `{ kind: "session", sessionId, label, email?, userId? }`. A `userId` that
-    starts with `portal:` is left out (`server/index.ts:1092-1101`).
+    starts with `portal:` is left out (`server/index.ts:1093-1102`).
     `card.answeredBy` uses the same kinds. A session answerer has `name` and
-    `person` (`:1103-1107`, `:1128-1129`). The verification document gives
+    `person` (`:1104-1108`, `:1129-1130`). The verification document gives
     `{ kind: "session", name }` with no `person`.
 12. New: the text that a `service` caller gets for an answer that is not a
     decline: "A local service can only decline this request. Approve or
-    answer it in OpenMausBot while signed in." (`server/index.ts:1055`).
+    answer it in [the reference project] while signed in." (`server/index.ts:1056`).
 13. New: the gate does not check the scope of a loopback caller. A `service`
     caller gets the `client` scope after `serviceAllowed`
-    (`server/request-auth.ts:783-786`), so it reaches the guarded routes,
-    which need `admin` for a session (`:564-571`, `:735-738`).
+    (`server/request-auth.ts:806-809`), so it reaches the guarded routes,
+    which need `admin` for a session (`:587-594`, `:758-761`).
 14. New: the token of an external runtime is a third kind of bearer on
     `/api/internal/*`. The server tries it only after the per-turn tokens
-    (`server/index.ts:1749-1761`, `:1626-1641`). It reaches three routes only
-    (`:1619-1622`, `:12696-12698`). It does not follow the generation and
-    orphan rule. It is active while the file check passes (`:1763-1768`).
-    `revokeAllInternalCapabilities` does not touch it (`:1724-1732`).
+    (`server/index.ts:1750-1762`, `:1627-1642`). It reaches three routes only
+    (`:1620-1623`, `:12694-12696`). It does not follow the generation and
+    orphan rule. It is active while the file check passes (`:1764-1769`).
+    `revokeAllInternalCapabilities` does not touch it (`:1725-1733`).
 15. New: `GET /api/health` always has `capabilities: { guardedMessages: 1,
     guardedRequests: 1, guardedFullAccess: 1, guardedOnBehalfOf: 1 }`, and
     `sharedWorkspaceFullAccess: 1` only when the policy is on
     (`server/routes/status.ts:61-63`).
 16. New: `fromSource` is `import.meta.url.endsWith(".ts")`
-    (`server/index.ts:757`).
+    (`server/index.ts:758`).
 17. New: the stop and follow routes of a request set
     `cache-control: private, no-store`. They do not run the pinned-thread
     check or the Cloud thread check of the send route
-    (`server/index.ts:14600-14624`).
-18. New: `relayRefusal` exists only on a Team Cloud (`server/index.ts:11899`).
+    (`server/index.ts:14599-14623`).
+18. New: `relayRefusal` exists only on a Team Cloud (`server/index.ts:11897`).
     It checks only the chat level of the named person
     (`server/host/bot-access-gate.ts:103-108`).
 19. New: whether a Bot API key may act as the owner depends on
     `sharedWorkspaceFullAccessEnabled()` (an admin session) or on a server of
     one owner (an `owner` loopback caller, not on a Cloud home)
-    (`server/index.ts:2748`, `:9325`).
+    (`server/index.ts:2749`, `:9318`).
 20. New, grep only (the files were not read): other `service` trust gates are
-    in `server/routes/setup-import.ts:53-87`, `server/routes/secret-cards.ts:27`,
+    in `server/routes/setup-import.ts:64-110`, `server/routes/secret-cards.ts:27`,
     `server/host/place-inbox.ts:65`, `server/github/git-credential.ts:55`,
-    `server/live-access.ts:26`, `:43`, `server/department-access.ts:127`,
-    `server/boat-sign-in-host.ts:59`, `server/places/place-proxy.ts:258` and
+    `server/live-access.ts:26`, `:43`, `server/department-access.ts:135`,
+    `server/boat-sign-in-host.ts:59`, `server/places/place-proxy.ts:267` and
     `server/headless/commands.ts:52`.
 21. Correction for its list of service routes, if it copies the verification
     document: `docs/verification/shared-workspace-trust.md:16-21` leaves out
     `GET /api/health/engines`, `GET /api/seats` and
-    `POST /api/testing/internal-capability` (`server/request-auth.ts:46-64`).
+    `POST /api/testing/internal-capability` (`server/request-auth.ts:50-68`).
 
 ### Facts and corrections for `headless-server.md`
 
@@ -308,20 +398,20 @@ The worktree did not change these files. Each fact is at `eb9059671`.
    (`server/cli.ts:718`). That `serve` on a Cloud home then sends no CLI
    secret is an inference, with no test.
 5. The startup log line under `service` trust names "the Slack worker's
-   guarded routes" (`server/index.ts:14949-14951`).
+   guarded routes" (`server/index.ts:14948-14950`).
 
 ### Facts and corrections for other research files
 
 1. `file-modes-atomic-writes-redaction.md:606-607`: the external runtime check
    refuses only group and other bits (`(stat.mode & 0o077) !== 0`), so mode
    400 also passes (`server/external-runtime.ts:23`). The comment
-   `server/index.ts:1616` says "mode 600". On Windows there is no mode check
+   `server/index.ts:1617` says "mode 600". On Windows there is no mode check
    (`server/external-runtime.ts:20`, `:23`).
 2. `approval-levels.md:1309`: the guarded checks are now
    `server/routes/bot-messages.ts:359-383` (it cites `:316-335`). Also: the
    expected level is `ask` when not given, Ask also needs no `autoApprove`
    and an empty `alwaysAllow` (`:362-366`), and a retry returns the first
-   receipt before the checks (`server/index.ts:7111-7123`).
+   receipt before the checks (`server/index.ts:7104-7116`).
 3. `chat-widgets-and-proposals.md:505`: "guarded sends cannot answer a widget"
    is now `server/routes/bot-messages.ts:226` (it cites `:207`). The JSON
    object check is now `:222-224` (it cites `:203-205`, line 503).
@@ -329,20 +419,20 @@ The worktree did not change these files. Each fact is at `eb9059671`.
    `server/routes/bot-messages.ts:367-369` (it cites `:323-325`).
 5. `agent-tools.md` (lines 1258, 1449, 1655-1656, 2010) and `remote-bots.md:417`
    mention external runtimes. New facts for them: the three allowed routes
-   (`server/index.ts:1619-1622`), the `wait_ms` limit of 240000 with a 500 ms
-   loop and a check of the capability each time (`:13608-13634`), and each
-   `coordinate_bots` call as a new root with `reply: "poll"` (`:13484-13491`).
+   (`server/index.ts:1620-1623`), the `wait_ms` limit of 240000 with a 500 ms
+   loop and a check of the capability each time (`:13607-13633`), and each
+   `coordinate_bots` call as a new root with `reply: "poll"` (`:13483-13490`).
 6. `workspace-backup.md:953` lists `external-runtimes.json`. The backup
    pattern also covers its temporary copies
-   (`server/workspace-backup-policy.ts:71-72`, grep only).
+   (`server/workspace-backup-policy.ts:72-73`, grep only).
 7. `assignment-runtime.md:1110` (origin and requester): the external runtime
    requester is `{ kind: "external_runtime", runId:
    "external-runtime:<botId>:<threadId>", botId, threadId }`, and its origin is
    `{ kind: "outside", source: "external_runtime", ref: threadId }`
-   (`server/index.ts:6827-6833`, `:1623-1625`). A `poll` root completes on a
+   (`server/index.ts:6820-6826`, `:1624-1626`). A `poll` root completes on a
    tick with no turn (`server/runtime/runtime.ts:372-380`).
-8. `reference-features.md` (bookkeeping, not a fact): rows `:332`, `:449` and
-   `:451` can change to "done: [`guarded-requests.md`](features/guarded-requests.md)".
+8. `reference-features.md` (bookkeeping, not a fact): rows `:332`, `:447` and
+   `:449` can change to "done: [`guarded-requests.md`](features/guarded-requests.md)".
 9. `changelog.md` section 6 (for the author to decide): none. This batch found
    no reversal in this feature. The three parts came in v0.1.85 and v0.1.86
    (2026-09-20 to 2026-09-23), from the first tags that contain the commits

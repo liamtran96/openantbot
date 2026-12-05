@@ -1,5 +1,7 @@
 # Localization
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
+
 The reference project at commit `e1cc6a290` (2026-11-28). v0.1.186 is its
 latest release. This record covers one row of
 [`reference-features.md`](../reference-features.md): "Localization: locale
@@ -20,7 +22,7 @@ claims against the code (section 2.3).
 - [`look-and-design.md`](look-and-design.md) 3.14 and 5.6 have right-to-left
   text and bidi. This file does not repeat them. It adds only that
   `show()` sets `<html dir="rtl">` for `ar`, `fa`, `he` and `ur`, and that
-  no pack of these languages exists (3.2).
+  no pack of these languages exists (3.2). (Changed in v0.1.194: a Persian pack, `fa`, ships; see "Changes up to `26a102f16`".)
 - [`look-and-design.md`](look-and-design.md) section 6 lists four vocabulary
   tests in one line. This file adds what each of the 15 locale tests
   enforces, which ones read all packs, and that none of them is a ratchet
@@ -477,6 +479,61 @@ commit, except the bodies of the packs, which a script compared by key.
 `server/server-lines.ts` and the word tables in ranges. The writer of this
 section checked the counts table, items 1, 2, 5, 7, 9, 11 and 12 and each
 moved line against the code at `54a74441f`.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This update read the backend commits from `eb9059671` (v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-05) that change a server line, a
+pack list, a word table or a key table. Each line number in this section
+is at `26a102f16`. The locale packs, `src/` and `electron/` are not read.
+
+1. **Two new languages: Persian and Indonesian** (v0.1.194).
+   - Persian (`fa`) came in the train `82d8301596`. It is the first
+     right-to-left pack. Indonesian (`id`) came in the train `44a070fd18`.
+   - The server lines now load 18 packs: de, es, fa, fr, hi, id, it, ja,
+     ko, pl, pt-br, ru, th, tr, uk, vi, zh, zh-tw
+     (`server/server-line-packs.ts:6`, `:9`, `:24`).
+   - `ANNOUNCEMENT_LOCALES` has 19 values with `en`
+     (`shared/announcements.ts:54`).
+   - The saved-step word tables have 17 languages in each list. Persian
+     final actions and secret fields are at
+     `server/saved-steps/screen-words.ts:81-84`, `:111-112`. Indonesian
+     ones are at `:55-65`, `:103-105`. Indonesian verbs are stems
+     (`kirim*`, `bayar*`), because a button adds -kan, -i or -lah. Review
+     in the same train added "selesaikan pembelian", "belilah" and booking
+     buttons, which a whole word did not match.
+   - The word normalizer now maps the Arabic yeh and kaf to the Persian
+     forms, and a zero-width non-joiner to a space
+     (`server/saved-steps/screen-words.ts:117-121`).
+   - Again, each list took the new language by hand, in the same train or
+     in a train fix ("Indonesian is an announcement card language in the
+     schema", `44a070fd18`). The commit message says that the server line
+     bundle was 1.01 MB with Indonesian, and that its cap goes to 1.1 MB.
+     That cap is not in a backend file.
+2. **New server lines and keys.**
+   - @devs with usage data off: `server.reports.off` and
+     `server.reports.offTheGrid`, each with a link to the Privacy page
+     (`server/host/devs-report-words.ts:21-22`). The link is
+     `<product>://settings/<page>` (`shared/settings-link.ts`).
+   - A refused teammate: `server.teammates.refused`
+     (`server/host/handoff-sent.ts`, `refusedRow`).
+   - The signed-in sites refusals become user-error keys
+     `serverError.browser.signedInSitesMyChrome` and
+     `serverError.browser.signedInSitesNewBrowser`
+     (`server/user-errors.ts:167-168`). The route returns
+     `refusalBody`, so the window shows them in the person's language.
+   - New user errors for the Gmail draft card (7 keys), side questions
+     (6 keys) and the Claude sign-in of each person (2 keys). New chat
+     notices for the same sign-in (2 keys) and for a quiet ACP connection
+     (2 keys) (`server/chat-notices.ts`, `server/user-errors.ts`).
+   - The two sign-in texts are the same English in both tables:
+     `chat.notice.engineOwnSignIn` and `serverError.engine.ownSignIn`, and
+     their `...Shared` pair. `7e4292ccca` changed the shared text on the
+     same day, in both tables. Plan P1561.
+3. **No change** to how a server line is looked up, to the English
+   fallback or to the per-person language store.
+4. **Problems of section 5:** "A feature added, then removed or
+   reversed" for the shared sign-in text (changed on the day it came).
 
 ## 2. Files read completely
 
@@ -1656,3 +1713,9 @@ for the language of the request text (`server/thread-title.ts:51`, commit
 - After v0.1.187: the quality of the Italian, other than the slips that
   "Changes up to `fa1a92378`" lists. The values of `zh`, `zh-tw` and
   `pt-br` were compared by key only.
+
+- At `26a102f16`: the citations of this file from before `eb9059671` are
+  not mapped to `26a102f16`. Only the lines of the section "Changes up to
+  `26a102f16`" are at the tag.
+- At `26a102f16`: the 1.1 MB cap of the server line bundle, and the
+  Indonesian and Persian packs themselves (not backend).
