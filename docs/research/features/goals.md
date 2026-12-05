@@ -37,6 +37,12 @@ and the decision types) and `bot-desktop` (the card and the composer).
   `54a74441f..b73c43d5e` (v0.1.192) had no worktree for this file, and
   this update did not read it. No goal file changed in
   `b73c43d5e..eb9059671`.
+- **Update of 2026-12-05:** updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. Only the changes of `eb9059671..26a102f16` are read.
+  No goal file changed in this range (`git diff --stat eb9059671 26a102f16
+  -- 'server/*goal*' 'server/**/*goal*' 'shared/*goal*'` shows one test
+  line). The section "Changes up to `26a102f16` (v0.1.195)" has the line
+  moves of the citations at `eb9059671` and two facts of the border.
 - **Method:** eight readers read eight groups of files, each completely or
   in recorded ranges. The lead then read the key code again (section 2.9).
 - **Names:** "the reference project" is the other project. Paths are
@@ -531,6 +537,34 @@ Checked, with no change of a goal fact:
 - `6087245787`, `3f0562e09e`, `3d311f3d8b`, `832e0d2ceb` and `fc2b726eba`
   change `server/index.ts` for routine reports, room posts and Needs you.
   No hunk has goal code.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers `eb9059671` (the tag v0.1.193) to `26a102f16` (the tag
+v0.1.195, published on 2026-12-04). Each line number in this section is at
+`26a102f16`. The release notes of v0.1.194 and v0.1.195 have no item about
+goals.
+
+1. **No change to the goal loop, the card or the `/goal` command.** The
+   only goal file that changed is a test. The answer of a room message that
+   waits in the queue now has `at`
+   (`server/group-goal-run.e2e.test.ts:1093`, train `8c372723c1`).
+2. **Two facts of the border.**
+   - The new speech and clip tools refuse a turn that a person did not
+     start, and their text names "a room goal's coordinator"
+     (`server/routes/speech-tools.ts:24`, `server/routes/video-tools.ts:27`,
+     train `a4f3367465`). So a goal step makes no speech and no clip.
+   - The room line that tags only people now also records who it reached
+     (`teamMessages.noteReach(threadId, message.id, [])`,
+     `server/index.ts:10666`). It still returns before a bot replies, and
+     only in chat mode. A goal is not affected.
+3. **Line moves of the section "Changes up to `eb9059671`".** That section
+   keeps its lines at `eb9059671`. In `server/index.ts`, at `26a102f16`:
+   `:7613` is `:7606`, `:10659-10661` is `:10652-10654`, `:10501` is
+   `:10494`, `:10467` is `:10460`, `:3768` is `:3766`, `:3782` is `:3780`,
+   `:8765` is `:8758`, `:2761` is `:2762`, `:8579` is `:8572`, `:4107` is
+   `:4105`, `:3618` is `:3616`, `:7720` is `:7713`, `:7719` is `:7712`,
+   `:7729-7730` is `:7722-7723`, and `:10672-10673` is `:10665-10666`.
 
 ## 2. Files read completely
 

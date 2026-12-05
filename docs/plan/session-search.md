@@ -13,6 +13,10 @@ the reference project.
   new step for the search of past conversations. That step goes to `bot-core` (the scan, the worker, the CJK text and
   the index) and `bot-desktop` (one command).
 - **State:** all open.
+- **Update of 2026-12-05:** updated to commit `26a102f16`, the tag v0.1.195.
+  Only the changes of `eb9059671..26a102f16` are read. The research file has
+  the section "Changes up to `26a102f16` (v0.1.195)". The new proposal is
+  P1475. 
 - **The main finding:** the reference has two search engines over one
   message table. The person gets a substring `LIKE` scan in one worker
   thread, newest first, with no rank (`server/message-search-query.ts:39-44`).
@@ -143,6 +147,35 @@ the reference project.
       (`f0c8f71bc`). Now it centres the message in its own scroll area
       (`src/lib/focus-message.ts:130` at `54a74441f`). Done when: a jump to
       a hit leaves the window frame in place.
+
+- **P1475 (plan, step 8, with P527). A thread is found by its key, and the
+  busy threads of a bot are counted with one indexed query.** The store
+  keeps threads in a SQLite table (step 8). `bot-core` finds a thread by
+  its primary key. It counts the busy threads of a bot with one query on a
+  partial index of the threads that are busy or claimed. No check of the
+  turn path reads every thread of a bot. The thread of a routine run that
+  ended is not in that index.
+  - **Problem in the reference:** the thread-capacity check read every
+    thread of the bot, and for each thread it scanned the whole list again
+    (`server/index.ts:2190-2193`, `:2181-2183` at `26a102f16`, and the
+    commit message of `26a102f16a`). A bot that routines or webhooks drive
+    opens one thread for each run, so it can hold more than 10,000
+    threads. Each routine tick and each webhook call held the main thread
+    for about 250 ms, and a Cloud stopped responding, also after a restart
+    (release note of v0.1.195). The fix keeps a map for hits, but the count
+    still reads every thread once, and a miss still scans the list
+    (`server/thread-lookup.ts:23-27`, `:34-38`). The release problem: "One
+    slow or stuck part blocks the others" (v0.1.114, v0.1.136, v0.1.177,
+    v0.1.178), again in v0.1.195. The same range has two more fixes of a
+    scan of all records: the rollback copy of every thread
+    (`server/registry-save.ts:29-44`, v0.1.194) and the start read of every
+    assignment (`server/runtime/runtime.ts:160`, v0.1.194).
+  - The row "The runtime scans all ended work" of section 7 of
+    `changelog.md` already gives our answer for the runtime. P1475 gives the
+    same answer for the threads of a bot.
+  - Done when: a test with 10,000 ended threads and one busy thread shows
+    that the capacity check reads only the index (the query plan), and a
+    lookup of an unknown thread id is one key lookup.
 
 ## Notes of the update to v0.1.190
 

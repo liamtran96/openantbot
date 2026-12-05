@@ -16,6 +16,10 @@ the reference project.
   v0.1.187) and waits for its P-number.
 - **Update of 2026-12-03:** the research file has the section "Changes up
   to `eb9059671` (v0.1.193)". The new proposal is P1254.
+- **Update of 2026-12-05:** updated to commit `26a102f16`, the tag
+  v0.1.195. Only the changes of `eb9059671..26a102f16` are read. The
+  research file has the section "Changes up to `26a102f16` (v0.1.195)".
+  The new proposal is P1476. 
 - **The main finding:** a digest is a short record of what a turn did: its
   tools, its files and its memory changes. The reference builds it after
   the turn ends, from four maps in memory, and removes the maps first. A
@@ -172,3 +176,62 @@ file cites. The research file has the facts in its section "Changes up to
   - The reference: `server/shell-timeout-hint.ts:5-6`, `:10-12`,
     `:17-25`. Tests: `server/shell-timeout-hint.test.ts:55-85`. The warning
     came in commit `e9b81c01e5`, which this update did not read.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read `eb9059671..26a102f16` for the files that the research
+file cites. The research file has the facts in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`.
+
+- **P1476 (choice, no step yet). If we add a check of access fields, it
+  reads one list.** We do not build a "safety digest": each change of
+  access writes its row and its event in one transaction (`AGENTS.md`). If
+  a later step adds a check that compares the access fields of a bot or a
+  thread, the check reads the fields from one constant. A test fails when
+  a field of the type is not in the constant.
+  - **Problem in the reference:** `botSafetyDigest` skips a thread when
+    seven fields that it names by hand are all `undefined`, and then
+    writes each of them by name (`server/bot-safety-digest.ts:47-54`,
+    `:56-62`). The list `THREAD_SAFETY_FIELDS` (`:13-15`) is a separate
+    copy. A field added only to the list never reaches the digest. The
+    digest is how a narrowed write of `bots.json` finds a change of access
+    that no save named (`server/bots-text.ts:4-6`, `:43-44`). So a revoke
+    made in place of only that field stays out of the file until the next
+    whole write, and a crash in between brings the old access back. The release problem: "A secret or an access
+    right in the wrong place" (v0.1.113, v0.1.178, v0.1.181, v0.1.192).
+    This is a judgment call: the fault came in `947bc286c6` (v0.1.194) as a
+    risk, and no release had the fault yet. The author can keep the
+    reference.
+
+## New facts for existing proposals (v0.1.195)
+
+- **P523 (a hook token that the shell cannot read).** v0.1.195 runs the
+  Claude engine on the Claude Agent SDK (`963b643762`). The token path,
+  the write and the read-only mount do not change: the token file
+  (`server/drivers/claude.ts:302-307`), the write (`:825-828`), the two
+  variables (`:829-830`), the mount (`:1020`) and the allow list
+  (`server/bot-box/env.ts:34`). The comment "refreshed every turn" is now at
+  `claude.ts:821-822`. The section "Notes" above cites `:1083-1084`.
+- **P523 and the person's own hooks.** Since v0.1.194,
+  `OMB_CLAUDE_USER_HOOKS=1` in the environment of the server adds the hooks
+  of `~/.claude/settings.json` to a Claude turn
+  (`server/drivers/claude-hooks.ts:35-54`, `server/drivers/claude.ts:839-845`).
+  It is off by default, and a guest turn never gets it. We have no Claude
+  adapter yet, so no proposal. When a step adds one, the row "The person's
+  own engine config reaches the bots" of section 7 of `changelog.md`
+  applies to it.
+- **P925 (delete the temp pack files).** v0.1.194 adds two calls of the
+  sweep: at `takeOver` (`server/checkpoints.ts:394-395`), and one time for
+  a folder whose checkpoints are off for the session, `STALE_PACK_TEMP_MS`
+  + 60 s later (`:133`, `:147-149`). P925 cites `:114-117`, `:744-758`,
+  `:768`, `:819` at `fa1a92378`. At `26a102f16` the constant is at
+  `:129-133`, the sweep starts at `:767`, and its calls are at `:789` and
+  `:840`. The test is at
+  `server/checkpoints.test.ts:528-549`, and the range adds 27 lines of tests
+  to that file (not read).
+- **The list of what a checkpoint never copies (section 4.5 of the research
+  file).** v0.1.194 adds disk and VM images, app packages and installers
+  (`server/checkpoints.ts:101-116`). We do not plan checkpoints, so no
+  step changes.
+

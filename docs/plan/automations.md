@@ -4,7 +4,9 @@ The proposals from the research file
 [`../research/features/automations.md`](../research/features/automations.md)
 (batch 6, reference commit `eee23ebbe`, with the changes up to `e1cc6a290`
 after the release v0.1.186: P174 and P177 are corrected, P748 to P754 are
-new, and P805 is the other option of P751). The steps, the pull requests and the
+new, and P805 is the other option of P751). Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195: only the changes of `eb9059671..26a102f16`
+are read, and P1471 to P1474 are new. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. All paths below are in the reference project.
@@ -1020,3 +1022,128 @@ before `b73c43d5e`, so these proposals do not cover v0.1.191 and v0.1.192.
   `:139-144`. v0.1.193 removes Antigravity from the usage meters
   (`server/limit-resets.ts:21`, commit `3d08bc5a9c`). This does not change
   the reset time of a `limit_reset` routine.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the section "Changes up to `26a102f16` (v0.1.195)".
+Each line number below is at `26a102f16`, the tag v0.1.195 (released on
+2026-12-04). All the automation changes of this range came in v0.1.194. The
+numbers are P1471 to P1474. The main session gives the P-numbers.
+
+- **P1471 (step 15). A right that a routine holds for its owner is a column
+  of the routine row with the person who gave it, and a change by any other
+  actor clears it in the same transaction.**
+  - What the reference does (commits `a5ca849be1`, `bbf4a57d2d`,
+    `280a64720d`, `6f0a991450`): on a server that only its owner uses, a bot
+    routine with `useLentComputer` may use the computer that the owner lends
+    to the server (`server/routines.ts:62`). Only the owner's session turns
+    it on, and only the owner's session may change such a routine. Anyone
+    may turn it off, pause it or resume it (`server/routine-lending.ts:75-82`,
+    `server/index.ts:14331-14334`). The proof that the owner wrote the
+    routine is a SHA-256 fingerprint in a second file,
+    `phones.routineAuthors` (`server/cloud-lending.ts:169-175`,
+    `server/index.ts:896`). The release note says: "this is off by default
+    and only you can turn it on."
+  - **Problem in the reference:** the opt-in and the record of the author
+    are in two stores with two different checks. The opt-in needs a session
+    of the owner (`server/routine-lending.ts:77`). The record of a POST or a
+    PATCH needs only `ownerOrAdmin` (`server/index.ts:14342`, `:14372`,
+    `server/host/phones.ts:171-172`), and a loopback caller with no session
+    passes it (`server/request-auth.ts:83-85`). The commit message of
+    `6f0a991450` says that such a caller "can be a bot's shell". So that
+    caller can write the prompt of a routine with no opt-in, and the record
+    says that the owner wrote it. A later `{ useLentComputer: true }` of the
+    owner keeps the record (`server/index.ts:14360`), and the run lends with
+    those words. The owner sees the prompt in the editor. This comes from a
+    read of the code. No test covers it. One commit added this right on
+    2026-11-30, and three more corrected it by 2026-12-03. They closed six
+    gaps and made two unreachable cases explicit. The
+    theme is "A secret or an access right in the wrong place" of
+    `changelog.md` section 5 (v0.1.113 "Web pages no longer get owner
+    access", v0.1.178 "Automations stay within the accounts each bot may
+    use", v0.1.192 "account checks always follow the signed-in user").
+  - In our port the routine row has `granted_by: Option<PersonId>` and
+    `granted_revision: u64` for each right that a routine holds for its
+    owner. One function in the host maps a request to its actor. The update
+    of the routine clears each right in the same transaction when the actor
+    is not `granted_by`, unless the change is only "on" or "off". Lending is
+    not planned (`../research/reference-features.md`, the rows "My Chrome"
+    and "Lending"), so no step has this right now. The rule is ready for the
+    first such right, for example a routine that may send at Full access.
+  - Test: the fake driver and the in-memory store. A request with no person
+    changes the prompt of a routine. The owner then turns the right on with
+    no other change. The run must not get the right until the owner saves
+    the prompt again.
+- **P1472 (step 15, with P1471). A run copies the right of its routine when
+  it is queued, and the proof at the turn checks the run against the routine
+  as it is now.** Follows the reference
+  (`server/routine-run-definition.ts:43`, `:69-79`,
+  `server/routine-lending.ts:31-49`):
+  1. The copy is set when the run is queued, only for a bot routine that is
+     on and has the right. An uncheck clears the copy of each queued run in
+     the same transaction, and the cards of those runs change
+     (`server/routines.ts:666`, `:674`).
+  2. A routine that a chat card made never has the right, and a card never
+     changes it (`server/routines.ts:587`, `:628`).
+  3. At the turn, each condition fails closed: the current generation of the
+     request, the run of this conversation in `running` or `waiting`, a bot
+     run that is not an event run, no continued conversation, no `limit_reset`
+     schedule, no card routine, no package routine, and the prompt and the
+     bot of the run equal to those of the routine
+     (`server/routine-lending.ts:33-47`).
+
+  In our port the runtime row of the run has the copy, and the proof is one
+  pure function of the run row and the routine row. `AGENTS.md` asks that
+  text that opens a delegated turn is built from stored data, and this check
+  makes sure that the stored text is the owner's.
+- **P1473 (step 15). Each check of the routine input returns a typed
+  refusal.**
+  - What the reference does (commit `5f9aa04f70`): the refusal "A
+    limit-reset routine already continues its conversation" is now a
+    `RoutineScheduleError` with status 400 (`server/routine-input.ts:91`,
+    `server/routine-schedules.ts:107-109`).
+  - **Problem in the reference:** the other checks of `sanitizeInput` still
+    throw a plain `Error` (`server/routine-input.ts:55-90`, `:99`). The catch
+    of `handleRequest` gives 500 for an error with no `status`
+    (`server/index.ts:14929`). So "Give the routine a name" is a server
+    error, not a refusal of the input. The text still reaches the person
+    (`:14933`). This comes from a read of the code. No test checks those
+    statuses.
+  - Judgment call: no theme of `changelog.md` section 5 has this problem.
+    `AGENTS.md` asks the runtime to return typed refusals. The author can
+    keep the reference.
+  - In our port `validate_routine` returns
+    `Result<RoutineDraft, RoutineRefusal>`, with one variant for each check.
+    The host maps each variant to its status.
+- **P1474 (step 15). "Keep one conversation per routine" follows the
+  reference, with its exclusions in one validated type.** Follows the
+  reference (commits `5f9aa04f70`, `ba49ed41c2`):
+  1. With the setting on, each run continues the conversation of the run
+     before. With it off, each run gets a new conversation. When it is on
+     again, the next run continues the last conversation
+     (`server/routine-same-conversation.e2e.test.ts`).
+  2. An update with no value keeps the setting, and `false` clears it
+     (`packages/phone-protocol/src/routines.ts:294-295`).
+  3. It is refused for a room goal, with the lent computer and with a
+     `limit_reset` schedule (`server/routine-input.ts:84`, `:85`, `:91`).
+
+  In our port the routine has
+  `conversation: RunConversation { Fresh, Continue }`. The schedule type
+  `LimitReset` and the room-goal target take no `Continue`, so the check is
+  in the type, with the refusal of P1473 for the input.
+
+### New facts for existing proposals, from v0.1.194
+
+- **P500 (`engines-and-accounts.md`, `DriverError` has a `SignedOut`
+  variant).** v0.1.194 shows the same problem in routines.
+  `classifyRoutineFailure` took any reason `auth` (a 401, a 403,
+  "forbidden") as a sign-out. Now it needs the host fault `signed_out`, or
+  the sign-in words of Codex (`server/routine-recovery.ts:120`, commit
+  `8c372723c1`). It still reads the words of Codex in the failure text. With
+  P500 the routine reads the typed variant only.
+- **P1248 and P1244.** Their citations at `eb9059671` moved. At
+  `26a102f16`: `server/index.ts:13655` is `:13654`, `:13708` is `:13707`,
+  `:13806` is `:13805`, `:13723` is `:13722`, `:13726` is `:13725`,
+  `:13734` is `:13733`, `:13756` is `:13755`, `:13761` is `:13760`,
+  `:8678` is `:8671`, and `server/routines.ts:553-558` is `:552-557`. The
+  behaviour did not change.

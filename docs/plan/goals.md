@@ -31,6 +31,11 @@ the reference project.
   to `eb9059671` (v0.1.193)". No goal file changed in
   `b73c43d5e..eb9059671`. The new proposal is P1255. The range `54a74441f..b73c43d5e` (v0.1.192) was not read
   for this file.
+- **Update of 2026-12-05:** updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. Only the changes of `eb9059671..26a102f16` are read. No
+  goal file changed, so no proposal is new or overtaken. The section "New
+  facts for the proposals, from the update to `26a102f16`" has the moved
+  lines.
 - **The main finding:** a goal is a loop. A lead bot writes the next step
   in a text envelope, and a worker bot does the step. The loop goes on
   until the lead says "completed" or a limit stops it. All loop state is in
@@ -439,3 +444,18 @@ up to `eb9059671` (v0.1.193)". Each line of the reference here is at
 - **P541:** the repair rule for a crash between the two writes is now at
   `server/index.ts:8765`. `finishGoalRun` is at
   `server/routines.ts:1348-1379`. The code did not change.
+
+## New facts for the proposals, from the update to `26a102f16`
+
+The goal code did not change in `eb9059671..26a102f16`. Only these citations
+of the section above moved. At `26a102f16`:
+
+- **P1139:** `server/host/team-messages.ts:272` is `:301`,
+  `server/team-mentions.ts:50` is `:55`, and the goal lead
+  `server/index.ts:10659-10661` is `:10652-10654`.
+  `shared/department-mention.ts` and `server/store.ts:217-239` did not move.
+- **P821:** `server/index.ts:7720` is `:7713`, and `:7719` is `:7712`.
+  `server/turn-context.ts:82-83` did not move.
+- **P538:** `server/index.ts:10501` is `:10494`.
+- **P541:** `server/index.ts:8765` is `:8758`. `finishGoalRun` stays at
+  `server/routines.ts:1348-1379`.

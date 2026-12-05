@@ -27,7 +27,12 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** five commits.
+- **Reference commit:** six commits.
+  - `26a102f16` (2026-12-05, the tag v0.1.195): updated on 2026-12-05 to
+    commit `26a102f16`, the tag v0.1.195. The section "Changes up to
+    `26a102f16` (v0.1.195)" and each statement marked "(changed in
+    v0.1.195)" or "(changed in v0.1.194)". Only the changes of
+    `eb9059671..26a102f16` are read for this file.
   - `eb9059671` (2026-12-03, the tag v0.1.193): the section "Changes up to
     `eb9059671` (v0.1.193)" and each statement marked "(changed in
     v0.1.193)". The readers read only the commits of batch 19 for this file,
@@ -155,6 +160,92 @@ Five facts that change our design:
    crash can lose it (`server/registry-save.ts:48-64`).
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+One reader read the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-05) on the backend files that this
+file cites. Each line number in this section is at `26a102f16`. v0.1.194
+(2026-12-04) and v0.1.195 are the two tags of the range. No commit of the
+range changes the makers or the feed of section 3: `server/notify.ts`,
+`server/routes/notifications.ts`, `server/automation-reports.ts`,
+`server/host/person-waits.ts`, `server/host/lending-lifts.ts`,
+`server/host/brief.ts`, `server/today.ts`, `server/done-notice.ts`,
+`server/wait-host.ts` and `server/phone-push.ts` have no change. The gap
+from `54a74441f` to `b73c43d5e` stays open.
+
+1. **Settings says if this app can notify, with Send a test**
+   (`d74d9cd5d8`, first in v0.1.195). The release note says: "Settings
+   shows whether this app can really notify you, with one button for the
+   next step: Allow notifications, Open System Settings, or Send a test.
+   <helper>'s intro offers a quiet Turn on notifications chip while
+   notifications are off."
+   - The status, the test and the chip are in the desktop app and the
+     window, which this batch does not read (`MEMORY.md`, 2026-12-02).
+   - The only backend change is the search words of the settings places
+     (`shared/settings-places.ts:102-104`). The place "Notifications" gets
+     the words "test notification" and "allow notifications". Two new
+     places, "Scheduled report notifications" and "Notification feed",
+     take the words "scheduled", "routine report", "feed", "bell" and
+     "notification history".
+   - No server route sends a test notification. From the commit message,
+     the test is a banner of the desktop app, and a test "never turns the
+     finished-notices switch on".
+2. **The main thread shows as "Main" in the thread list, not in a
+   notification** (`758a9e8988`, first in v0.1.194). The server now sends
+   the title "Main" for the main thread of a bot until a person names it
+   (`server/main-thread.ts:67-79`,
+   `packages/phone-protocol/src/wire.ts:41-42`). This changes only the
+   tasks of `wireBot`, `wireTrustedApprovalBot` and `publicBot`
+   (`server/index.ts:2864-2866`, `:2878-2880`, `:3453`).
+   - The title of a notification does not use the title of the thread. It
+     is a line with the name of the bot (`server/notify.ts:64-73`). So no
+     notification changes.
+   - [`threads.md`](threads.md) has the thread titles.
+3. **A change of the unread flag copies only its own thread for the
+   rollback** (`947bc286c6`, first in v0.1.194). `patchTask` passes the task
+   to `commitBotChange` (`server/store.ts:2015`, `:629-631`). A failed save
+   still puts memory back and throws, but it copies the fields of the bot
+   and that one task, not every task (`server/registry-save.ts:18-44`).
+   The steps of "How the flag is saved" in section 3.7 do not change.
+4. **The draft card of Gmail gets a Send button** (`350dddf58d`, first in
+   v0.1.194). The card is still stored with `appendMessage` or
+   `patchMessage` (`server/email-draft-card.ts:121-126`). The file still
+   has no `notify` call and sets no unread mark.
+
+Where the cited code is at `26a102f16`. The left column is the line at
+`eb9059671`, or at the commit that the citation names. The right column is
+checked at `26a102f16`.
+
+| Cited as | At `26a102f16` |
+|---|---|
+| `server/index.ts:2762` (the place inbox `waiting`) | `:2763` |
+| `server/index.ts:4906-4911` (the central `notify()`, `QUIET_TURN_NEWS` `:4906`) | `:4902-4907` (`:4902`) |
+| `server/index.ts:5545-5546` (the report maker, `routine: isScheduledRun(run)`) | `:5542-5543` |
+| `server/index.ts:5549` (`webhooks` to the brief) | `:5546` |
+| `server/index.ts:6738` (the unread mark), `:6739-6741` (the `done` gate), `:6740` | `:6731`, `:6732-6734`, `:6733` |
+| `server/index.ts:7613`, `:8800` (a wake with no owner line) | `:7606`, `:8793` |
+| `server/index.ts:7933`, `:8490` (the failure notices are redacted, cited at an older commit) | `:7911`, `:8466` |
+| `server/index.ts:12001` (`webhooks` to the Today route) | `:11999` |
+| `server/index.ts:13655`, `:13708`, `:13723`, `:13726`, `:13734`, `:13756`, `:13761`, `:13806` (the marks "posted" and "kept") | `:13654`, `:13707`, `:13722`, `:13725`, `:13733`, `:13755`, `:13760`, `:13805` |
+| `server/bot-api-host.ts:183` (a Bot API line with `via: "api"`) | `:241`. A Bot API message can now carry an image (`a4f3367465`) |
+| `server/routines.ts:560-562` (the run record and `report.state`) | `:559-561` |
+| `server/registry-save.ts:16-25` (the rollback) | `:18-27` |
+| `server/registry-save.ts:48-64` (the saves that can wait), `:53`, `:56-57` | `:57-73`, `:62`, `:65-66` |
+| `server/routes/tasks.ts:256-257` (a switch with `seen=0`) | `:286-287` |
+| `server/email-draft-card.ts:120-125` | `:121-126` |
+
+These do not move in this range: `server/message-db.ts` (only
+`:902-910` changed), `server/store.ts`, `server/chat-notices.ts:61`,
+`server/routes/bot-patch.ts:746-748`, `server/runtime-coordinator.ts:44-45`,
+`server/drivers/agents-tool-groups.ts:36` (the two helper tools stay in
+`CORE_TOOLS`) and the cited lines of the tests. The other lines of
+`server/index.ts` that this file cites at older commits are not mapped
+(section 9). The range also changed `server/request-auth.ts`,
+`server/routes/channels.ts`, `server/drivers/agents-catalog.ts` and
+`server/runtime/runtime.ts`, but their cited lines were cited at older
+commits and do not hold the cited code at `26a102f16` after a plain
+shift. They are not mapped (section 9).
 
 ## Changes up to `eb9059671` (v0.1.193)
 
@@ -2045,3 +2136,16 @@ Where the documents of the reference disagree with its code:
 - After v0.1.190: whether the phone app of the reference always sends
   `mutedBots`, `kinds` and `botChannels` at each registration. The phone
   app is not in this repository.
+- (changed in v0.1.195) The status row, the test banner and the chip of
+  `d74d9cd5d8` are in the desktop app and the window. This batch did not
+  read them. The commit message says that a test "never turns the
+  finished-notices switch on".
+- (changed in v0.1.194) "Archiving or closing a thread ends a teammate's
+  question still waiting in it" (release note of v0.1.194,
+  `server/runtime-coordinator.ts:449-452`). Whether this ends a `question`
+  notification or the "Needs you" state of section 3.5 was not checked.
+- The cited lines of `server/request-auth.ts`, `server/routes/channels.ts`,
+  `server/drivers/agents-catalog.ts` and `server/runtime/runtime.ts` at
+  older commits. The range changed these files, and a plain shift does not
+  give the cited code. They are not mapped to `26a102f16`.
+
