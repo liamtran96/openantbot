@@ -142,6 +142,10 @@ wide first, and its base parts came late.
     to that tag in five worktrees. A second wave analyzes four open rows
     of the group "no": the bot API and the MCP server, guarded requests,
     the decision model and image generation.
+21. Batch 20 of [`progress.md`](progress.md), on 2026-12-05 at `26a102f16`
+    (the tag v0.1.195), brings the research files of 174 backend commits
+    of v0.1.194 and v0.1.195 up to that tag in eight worktrees. Their plan
+    files got P1395 to P1563.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 
