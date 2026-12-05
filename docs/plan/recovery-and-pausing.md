@@ -4,8 +4,9 @@ The proposals from the research file
 [`../research/features/recovery-and-pausing.md`](../research/features/recovery-and-pausing.md)
 (batch 8, reference commit `83d18e3af`; updated on 2026-11-28 to commit
 `e1cc6a290`, after the tag v0.1.186, on 2026-12-01 to commit
-`54a74441f`, the tag v0.1.190, and on 2026-12-03 to commit `eb9059671`,
-the tag v0.1.193). The steps, the pull requests and the
+`54a74441f`, the tag v0.1.190, on 2026-12-03 to commit `eb9059671`,
+the tag v0.1.193, and on 2026-12-05 to commit `26a102f16`, the tag
+v0.1.195). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -14,7 +15,7 @@ the reference project.
 
 - **Steps:** 3, 9, 13 and 15, and a new step "Recovery and pausing" after
   the cap step of P381 and the notifications step of P314 (P469).
-- **State:** all open.
+- **State:** all open. The update to `26a102f16` adds P1417 and P1418.
 - **The main finding:** the reference gives a turn to a backup model only
   when it can prove that the first engine did no work. The driver throws
   `TurnNotStartedError` only after its process stopped, and `nothingRan`
@@ -784,3 +785,104 @@ of its table.
 - **For the lead:** `c08ab31bbb` adds `server/host/continue-after-limit.ts`
   and changes `server/routes/limit-resets.ts`. This group did not read
   them. Section 3.7 of the research file and P468 can change.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`, the tag v0.1.195. The problem numbers count the rows of
+section 5 of [`../research/changelog.md`](../research/changelog.md) from 1,
+in the order of its table. The P-numbers of this update continue from
+[`usage-and-budgets.md`](usage-and-budgets.md).
+
+- **P1417 (plan, new step "Recovery and pausing" of P469, `bot-core`, with
+  P456 and P790). A hold is keyed by the account and by the person who
+  owns the sign-in.**
+  - **Problem in the reference:** in v0.1.194 one person's own Claude limit
+    held Claude for the whole team. The v0.1.195 repair keeps no hold at
+    all for a Team Cloud Claude account on each person's own subscription:
+    no limit clock (`server/index.ts:6298`), no backup at the start
+    (`:8280`) and no hold after a refusal (`:8360`; commit `91420a8c69`).
+    Inferred from the cited lines: each later turn of the person at the
+    limit starts Claude, meets the limit and only then tries a backup. The
+    release problems: 16 "One slow or stuck part blocks all the others"
+    (v0.1.194, v0.1.195) and section 6 row "A bot at a usage limit"
+    (v0.1.166, v0.1.195).
+  - Ours: the key of a hold is `(engine_instance, owner)`. `owner` is
+    `Shared` for a sign-in that serves the whole team, and `Person(id)` for
+    a sign-in of one person. A turn reads only the hold of the sign-in that
+    would run it. So flow A (a known hold sends the turn to the backup at
+    the start) works for one person, and the other people of the team keep
+    the engine.
+  - Importance: medium. It matters as soon as one engine instance serves
+    the sign-ins of several people.
+- **P1418 (plan, step 3 and the new step of P469, `bot-engine` and
+  `bot-core`, with P453). An account that is not ready is a typed refusal
+  of its own.**
+  - **Problem in the reference:** when the move of the old team Claude
+    sign-in fails, every turn of the account gets the usual "sign in with
+    your own account" text, and the move is tried again at most once a
+    minute (`server/engine-homes/own-claude.ts:96-107`, `:141-145`,
+    `:72-74`; commit `7e4292ccca`). The person signs in, and nothing
+    changes. This is a judgment call: the state can end by itself at the
+    next try, and no release line names it.
+  - Ours: `NotStarted { reason: AccountNotReady { retry_at } }`. The
+    runtime tells an admin, not the person who wrote, and the window does
+    not ask that person to sign in.
+  - Importance: low.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+- **P465:** a Claude Stop is now graceful. The driver sends
+  `query.interrupt()` and closes the process only when the turn does not
+  end in 10 s (`server/drivers/claude.ts:295-296`, `:1559-1584`; commit
+  `963b643762`). `interruptTurn` does not wait for that end (`:1725`), so
+  the stop loop of a pause still does not know when Claude stopped. New
+  risk: after Stop, the driver hides assistant text and hidden tool results
+  (`:1157-1161`, `:1282`; commit `8b015a5728`). Inferred: a paused Claude
+  bot can run a tool for up to 10 s with no line in the window. This
+  supports P465: the limit and the report belong in the runtime.
+- **P467:** the old CLI engine (the steering engine) is gone (commit
+  `08555d2757`). The image hook `acceptsUnadvertisedImages` is still in
+  the ACP core (`server/drivers/acp/core.ts:132`, `:1113`), but no driver
+  sets it now. The cited `server/drivers/acp/grok.ts:254-260` is deleted.
+  The exception of P467 for a runtime that says "no" but accepts images
+  has no case in the reference now.
+- **P791:** the source of the throttle words of P791,
+  `server/drivers/acp/grok-signals.ts`, is deleted (commit `08555d2757`).
+  The SDK coding engine maps an SDK `RateLimitError` to an account error
+  (`server/drivers/grok-build/driver.ts:154-160`), and the ACP core gives
+  such an error with "rate limit", "429" or "too many requests" the usage
+  limit `{ limit: "engine" }` (`server/drivers/acp/core.ts:1376`;
+  `server/drivers/acp/quiet-status.ts:328`). Inferred: a short throttle of
+  that engine is a usage limit again. `server/drivers/retry.ts` still
+  tells the two kinds apart for other engines. This supports P791.
+- **P791 and P453:** a routine is "signed out" only on the engine's own
+  sign-in signal, not on a 401, a 403 or "forbidden" from a tool or a
+  broker (`server/routine-recovery.ts:119-120`; commit `8c372723c1`,
+  v0.1.194). A typed cause from the driver, as P453 asks, makes this rule
+  a match and not a text check.
+- **P470 and P1330:** the lists by name changed. `REPORTED_DRIVERS` is now
+  claude, codex and opencode (`server/limit-resets.ts:22`).
+  `SUBSCRIPTION_DRIVERS` adds the SDK coding engine
+  (`shared/limit-backup.ts:2`). The plan usage read of the old CLI engine
+  is gone (`server/plan-usage.ts:14`, `:131`). The SDK coding engine got a
+  usage read in `08555d2757`, and `1851bae26a` removed it in the same
+  release (from the commit subjects). Each change edits a list by name.
+  This supports P470 and P1330. The cited `server/index.ts:8419` of P1330
+  is `:8412`.
+- **P1005:** the Cursor engine is gone (commit `08555d2757`), with
+  `server/drivers/acp/cursor.test.ts`. No code in `server/` now makes the
+  text "Stream ended without turnEnded". Only the regular expression of
+  the window stays (`src/components/FailedTurnFix.tsx:27`). P1005 still
+  holds for other ACP engines: the type comes from the turn state, not
+  from a text.
+- **P1331:** the cited `server/drivers/acp/core.ts:502` is `:500`.
+- **P464 and P467:** they cite `server/drivers/acp/grok.ts:254-260`. That
+  file is deleted in v0.1.194. The cites stay as history.
+- **For the lead (no proposal):** a bot no longer shows "unavailable,
+  needs setup" once its new default engine answers (`server/host/setup-recovered.ts:35`,
+  `:41`). From the release note of v0.1.194: "a bot stops showing
+  unavailable — needs setup once its new default AI answers".
+- No proposal of this file becomes wrong or not needed in this range. None
+  is overtaken by v0.1.195.

@@ -32,6 +32,16 @@ Updated on 2026-12-03 to commit `eb9059671` (the tag v0.1.193). The
 section "Changes up to `eb9059671` (v0.1.193)" lists the changes from
 `b73c43d5e` to `eb9059671`, with lines at `eb9059671`.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+section "Changes up to `26a102f16` (v0.1.195)" lists the changes from
+`eb9059671` to `26a102f16`, with lines at `26a102f16`. The tool list now
+comes from one tool menu that lists what fits and puts every other tool
+behind the tool search (v0.1.195). A turn can mount 100 configured MCP
+servers, 8 of them start at one time (v0.1.195), and a local model with
+tools gets one recovery from a cut reply (v0.1.194). A mark "(changed in
+v0.1.194)" or "(changed in v0.1.195)" in an older section points to that
+section.
+
 Two files are complete and are not repeated here:
 [`driver-contract.md`](driver-contract.md) (the request with no tools, the
 stream parser, the retry rules, redaction) and
@@ -362,24 +372,31 @@ full, and these files of two release trains: `chat-announcement.ts`,
 `provider-tool-allow.ts`, `tool-list-budget.ts` and
 `tool-schema-profile.ts` of `fae1b3d89`. Each commit is in the tag
 v0.1.193 and in no earlier tag. Each line number in this section is at
-`eb9059671` (2026-12-03). `server/drivers/openai-chat.ts` does not change
-in the range.
+`eb9059671` (2026-12-03), except the lines of `chat-mcp-tools.ts`,
+`credential-env.ts`, `tool-schema-profile.ts` and `openai-chat.ts`. The
+update to v0.1.195 moved those to their lines at `26a102f16`, and the
+table "Cited lines that move by `26a102f16`" in the next section gives
+the old lines. `server/drivers/openai-chat.ts` does not change in the
+range `b73c43d5e..eb9059671`.
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
 | A Chinese reply that waits for the person is not an announcement, but the check first replaces quoted text with `…`. So "The old hint was 'waiting for your confirmation'. I now check the project log." (in Chinese) is an announcement again. The wait check `CHINESE_WAIT` matches "after confirm / authorise / approve / agree", "wait for you" and "you need to confirm first" (`确认后`, `等你`, `需要你先授权`, and the traditional forms). This file did not describe that check before. Section 5: none. It is the fourth repair of this detector since v0.1.186 | `52e796a49` | v0.1.193 | `server/drivers/chat-announcement.ts:3-4`, `:37`; tests `server/drivers/openai-chat-announcement.test.ts:32`, `:48` | 3.10 |
-| Each MCP server child of the chat driver now starts without the workspace keys and without the provider keys of the host. Before, the driver took out only the control-plane keys (`OMB_LICENSE_KEY`, `OMB_INSTALLATION_CREDENTIAL` and each `OMB_CLOUD_` key). The entry's own environment is still applied last. Section 5: "A secret or an access right in the wrong place" (v0.1.19, v0.1.92, v0.1.101, v0.1.181) | `52e796a49` | v0.1.193 | `server/drivers/chat-mcp-tools.ts:148-153`, used at `:178`; `server/credential-env.ts:5-45`, `:47-68`, `:85-` | 3.2 |
-| An OpenRouter model whose listing has input kinds without `image` gets no tool screenshot. The driver drops the images of the tool result and adds a note to its text. Details are in [`chat-streaming.md`](chat-streaming.md) | `004bcf8d4` | v0.1.193 | `server/drivers/openai-chat.ts:793-796`, `server/drivers/openai-compat.ts:443`, `server/drivers/openrouter-free.ts:57-64` | 3.8 (item 4) |
-| When the tool list is over its budget, `fitToolList` cuts the schema of the protected tools last (the option `keep`). The protected tools now include `request_credential` and the three `COMPOSIO_*` entry tools. This acts only under a profile with a list budget (`gemini`, 56 KB). The chat driver gets the `moonshot` profile for a Moonshot host or an OpenRouter `moonshotai/` model, and that profile has no list budget. So the chat driver does not change | `fae1b3d89` | v0.1.193 | `server/mcp-tool-schema.ts:108-138`, `:116-118`; `server/tool-list-budget.ts:44-47`; `server/tool-schema-profile.ts:25`, `:30`, `:52-58`, `:355-388`; caller `chat-mcp-tools.ts:574-578`, `:663` | 3.3 |
+| Each MCP server child of the chat driver now starts without the workspace keys and without the provider keys of the host. Before, the driver took out only the control-plane keys (`OMB_LICENSE_KEY`, `OMB_INSTALLATION_CREDENTIAL` and each `OMB_CLOUD_` key). The entry's own environment is still applied last. Section 5: "A secret or an access right in the wrong place" (v0.1.19, v0.1.92, v0.1.101, v0.1.181) | `52e796a49` | v0.1.193 | `server/drivers/chat-mcp-tools.ts:160-165`, used at `:190`; `server/credential-env.ts:5-45`, `:48-68`, `:92-` | 3.2 |
+| An OpenRouter model whose listing has input kinds without `image` gets no tool screenshot. The driver drops the images of the tool result and adds a note to its text. Details are in [`chat-streaming.md`](chat-streaming.md) | `004bcf8d4` | v0.1.193 | `server/drivers/openai-chat.ts:825-828`, `server/drivers/openai-compat.ts:443`, `server/drivers/openrouter-free.ts:57-64` | 3.8 (item 4) |
+| When the tool list is over its budget, `fitToolList` cuts the schema of the protected tools last (the option `keep`). The protected tools now include `request_credential` and the three `COMPOSIO_*` entry tools. This acts only under a profile with a list budget (`gemini`, 56 KB). The chat driver gets the `moonshot` profile for a Moonshot host or an OpenRouter `moonshotai/` model, and that profile has no list budget. So the chat driver does not change | `fae1b3d89` | v0.1.193 | `server/mcp-tool-schema.ts:108-138`, `:116-118`; `server/tool-list-budget.ts:44-47`; `server/tool-schema-profile.ts:27`, `:32`, `:54-60`, `:357-390`; caller `chat-mcp-tools.ts:502-506`, `:591` | 3.3 |
 
 **The environment of an MCP child (`52e796a49`).** `chatMcpEnvironment`
 copies the environment of the host, sets `PATH`, then calls
 `stripWorkspaceCredentialEnv` and `stripProviderCredentialEnv`
-(`chat-mcp-tools.ts:148-153`). The first takes out each name of
+(`chat-mcp-tools.ts:160-165`). The first takes out each name of
 `WORKSPACE_CREDENTIAL_ENV` and the control-plane keys
-(`credential-env.ts:58-62`). The second takes out each name of
-`PROVIDER_CREDENTIAL_ENV` (`credential-env.ts:65-68`, `:85-`). Names
-compare without case. The rule is still a deny-list: a key that is in
+(`credential-env.ts:59-62`). The second takes out each name of
+`PROVIDER_CREDENTIAL_ENV` (`credential-env.ts:65-67`, `:92-`). Names
+compare without case. (changed in v0.1.194) Both now call the shared
+`stripCredentialEnv`, with the same rule of names without case
+(`credential-env.ts:72-75`), and the workspace list has one more key,
+`OMB_MINIMAX_API_KEY` (`credential-env.ts:8`, `03369a9ec0`). The rule is still a deny-list: a key that is in
 neither list reaches the child.
 
 **Cited lines that move by `eb9059671`**
@@ -393,6 +410,124 @@ The code at each new line is the same.
 | `chat-announcement.ts:8`, `:9`, `:10`, `:11`, `:13`, `:14`, `:15` (the same section) | `:9`, `:10`, `:11`, `:12`, `:14`, `:15`, `:16` |
 | `chat-announcement.ts:28` (section "Changes up to `e1cc6a290`", the curly apostrophe) | `:33` |
 | `mcp.ts:332-342`, `:354` at `54a74441f` (section "Changes up to `54a74441f`") | `:334-344`, `:356` |
+
+## Changes up to `26a102f16` (v0.1.195)
+
+One reader read the commits from `eb9059671` (v0.1.193) to `26a102f16`
+(2026-12-04, the tag v0.1.195) that change the chat tool loop, and the
+changes of the range to `chat-mcp-tools.ts`, `mcp-gate-config.ts`,
+`mcp-gate.ts`, `mcp-remote-proxy.ts`, `mcp-http.ts`, `tool-list-budget.ts`
+and `tool-schema-profile.ts`. The writer checked each fact below against
+the code at `26a102f16`. Each commit of the table is first in the tag that
+the table names (`git tag --contains`). Each line number in this section
+is at `26a102f16`. New short names: `menu.ts` is `server/mcp-tool-menu.ts`
+(new, 71 lines), `notices.ts` is `server/drivers/chat-mcp-notices.ts`
+(new, 66 lines), `room.ts` is `server/drivers/chat-context-room.ts`. The
+stream side of the local model changes is in
+[`chat-streaming.md`](chat-streaming.md), "Changes up to `26a102f16`".
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| One tool menu decides the tool list. Core servers come first, as far as the count allows. Then the servers that the bot used, most used first, then the smallest, each one whole or not at all, while they fit the count and a share of the window. Every tool that is not listed goes behind the tool search, also the rest of a built-in server over its share. Before, `directServers` listed the smallest configured servers whole, and the tools of a built-in server past its share were not offered at all. The title of the commit: "tool search on every engine, so no tool is ever cut off". Section 5: "The size of the tool list of one turn" (v0.1.101, v0.1.111, v0.1.120, v0.1.141, v0.1.182, v0.1.184), fixed again | `dfd5e0fe70` | v0.1.195 | `menu.ts:1-3`, `:9-11`, `:35-39`, `:45-71`; `mcp.ts:103`, `:631-660`; `chat.ts:563`; `server/tool-usage.ts:129-139`. Test `server/mcp-tool-menu.test.ts:10-13` | 3.3, 3.11 |
+| The limit of servers in a turn is 100 configured servers (`MAX_MCP_SERVERS_TOTAL`). The built-in servers do not count. Configured servers start 8 at a time, the servers that the turn waits for first. The built-in servers start at once. Before, a turn had at most 32 servers in all, the built-in servers too. The release note: "A bot can use up to 100 MCP servers, up from 20 per bot". The 20 was the limit of the bot settings tool, not of the chat driver. Section 5: "Memory and the number of processes" (one turn can now start up to 100 server processes, inferred, not measured) | `b13a408317` | v0.1.195 | `mcp.ts:88`, `:556`, `:742-744`, `:773-775`; `server/mcp-registry.ts:117`; `server/start-slots.ts:1-17`; `server/drivers/agents-catalog.ts:417` | 3.2 (items 2 and 7) |
+| The tool-limit lines ("listed N of M tools up front", "reached through the tool search") no longer go out as `runtime.notice` at the start of each turn. They go out once in a turn, when a call fails because its tool is not in the list. A refit after a refusal of the provider counts as shown. Section 5: none | `6315200f50` | v0.1.194 | `chat.ts:566`, `:632`, `:844-847`; `mcp.ts:53`, `:809`, `:907-913`; `notices.ts:7-11`, `:22-31`, `:60-66` | 3.3, 3.9 |
+| A local model with tools whose reply ends with `length` runs no call of that reply. It gets one recovery between two tool rounds, then the turn fails. A full shared cache of a local server gets at most 2 retries in a round. Details in [`chat-streaming.md`](chat-streaming.md). Section 5: "The same work done or delivered two times, or lost" (half of a call never runs) | `cef239717f` | v0.1.194 | `chat.ts:313`, `:403`, `:534`, `:587`, `:606-607`, `:656`, `:708-716`, `:771`; `room.ts:48-55` | 3.5, 3.6, 3.11, 3.12 |
+| A trim of a local prompt shortens the tool output that the model has not read yet last (`newestLast`). The resend after a refusal for size keeps the old order | `367bcff4ab` | v0.1.194 | `server/drivers/chat-size-limit.ts:106-115`, `:136-148`; `room.ts:86`; `chat.ts:646` | 3.12 |
+| `skill_manage` joins the protected tools of the list budget. Under a profile with a list budget, two last steps came: a short description for the media tools, then no top-level `additionalProperties: true`. The chat driver passes no engine name, so it gets the `moonshot` profile or none (`server/tool-schema-profile.ts:54-60`). Neither has a list budget, so the chat driver does not change | `c9de4d9379`, `a4f3367465` | v0.1.194 | `server/tool-list-budget.ts:44-47`; `server/tool-schema-profile.ts:27`, `:32`, `:392-399`, `:439-458` | 3.3 |
+| The menu of a remote MCP server and of a command server behind the gate can search from the start (`always`) and keep its whole tool list in a file for the next menu (`record`). A selection that cannot be read still fails closed. The chat driver gives the search setting only to a remote server | `dfd5e0fe70` | v0.1.195 | `server/mcp-gate-config.ts:126-128`, `:196-198`, `:227-231`; `server/mcp-gate.ts:41-53`, `:302-320`; `server/mcp-remote-proxy.ts:94-107`; `mcp.ts:550` | 3.1 |
+
+**The tool menu (`dfd5e0fe70`).** The flow of `layout` for one turn
+(`mcp.ts:634-692`):
+
+1. The count room is the tool limit of the provider minus the places of
+   the runtime's own tools (`ask_user`) and of the stand-in of the host
+   computer (`mcp.ts:644`, `RUNTIME_TOOLS = 1` at `:138`). A provider with
+   no limit gives no count room.
+2. Each server gets a core rank: the agents server 0, a server that the
+   turn must have 1, and the core built-in servers `computer`, `browser`,
+   `composio` and the own-apps server 2 (`mcp.ts:103`, `:631`). Other
+   servers have no rank.
+3. `planToolMenu` gets each server with the size of each tool in
+   characters, the count room, the window and the bot's server rank
+   (`mcp.ts:642-644`). The driver gives the window as
+   `windowOf(model) ?? modelContextWindow(model)` and the rank as
+   `conversationServerRank(botId, threadId)` (`chat.ts:563`).
+4. When all tools fit the count room, and the tools of the servers with
+   no core rank fit the share of the window, every tool is listed
+   (`menu.ts:50`).
+5. Else the 3 search tools take their places first. The core servers
+   follow in rank order, as far as the count allows. A core server past
+   the count is listed in part (`menu.ts:52-58`).
+6. Then the other servers: the servers that the bot used, most used
+   first, then the smallest, each one whole or not at all, while they fit
+   the count and the share (`menu.ts:59-69`).
+7. The share is 10 % of the window, at 4 characters for each token, at
+   most 100,000 characters. A window that is not known counts as 128,000
+   tokens (`menu.ts:8-11`, `:36-39`, `server/mcp-directory.ts:21`). The
+   comment: "Claude Code's own automatic tool search starts where MCP
+   tools pass a tenth of the context window" (`menu.ts:8`). The test
+   gives 8,000 tokens → 3,200 characters and 128,000 tokens → 51,200
+   characters (`server/mcp-tool-menu.test.ts:10-13`).
+8. The tools that are not listed go behind the search: the rest of a
+   built-in server (`mcp.ts:651-654`) and each configured server that is
+   not listed whole (`mcp.ts:660-661`). The model reaches them with the
+   three directory tools (`mcp.ts:668-690`).
+9. The rank of a conversation is read on its first turn and then kept, at
+   most for a fixed number of conversations. The comment: "a tool list
+   that changes mid-conversation makes the model read the whole prompt
+   again, so a conversation keeps its order and a new one takes the
+   latest" (`server/tool-usage.ts:129-139`).
+
+So a provider with no count limit (Venice, MiniMax) can now get the tool
+search too, when the tools pass the share of the window. Inferred from
+the code: `planToolMenu` uses the share also when `limit` is null
+(`menu.ts:46-50`).
+
+**The servers of one turn (`b13a408317`).**
+
+1. More than `MAX_MCP_SERVERS_TOTAL` (100) configured servers fail the
+   turn with "MCP server count exceeds the 100-server limit" (`mcp.ts:556`,
+   `server/mcp-registry.ts:117`). Before, the test was `servers.length >
+   32` for all servers (`chat-mcp-tools.ts:628` at `eb9059671`).
+2. The built-in servers start at once. Configured servers go through
+   `startSlots(8)`. The servers that the turn waits for take their slots
+   first, then the others (`mcp.ts:742-744`, `:773-775`).
+3. A slot that ends gives its place straight to the next start that waits
+   (`server/start-slots.ts:1-17`).
+4. Two remote servers with the same address and the same headers are
+   still one server. The test moved to `sameRemoteServerKey` with no
+   change (`server/mcp-http.ts:77-83`, used at `mcp.ts:543`).
+
+**The tool-limit notices (`6315200f50`).**
+
+1. Before the first request, `chatToolNotices` gives only the merged and
+   the skipped servers (`notices.ts:60-66`). The driver keeps
+   `limitNoticeShown = false` for the turn (`chat.ts:566`).
+2. When a tool call fails and its tool is not in the list (an
+   `UnlistedToolError`, `mcp.ts:53`, `:809`, or a name that is not in the
+   definitions), the driver sends the lines of `toolLimitNotices` one
+   time (`chat.ts:844-847`).
+3. A refit after a refusal of the provider sends its lines at once, and
+   then counts as shown (`chat.ts:631-632`).
+4. A server that joins late gives only the notice of a newly skipped
+   server (`mcp.ts:907-913`).
+
+**Cited lines that move by `26a102f16`**
+
+The code at each new line is the same, unless the row says otherwise.
+
+| Cite in this file | Line at `26a102f16` |
+|---|---|
+| `server/drivers/chat-mcp-tools.ts:148-153`, `:178` at `eb9059671` (section "Changes up to `eb9059671`", now moved there) | `:160-165`, `:190` |
+| `chat-mcp-tools.ts:574-578`, `:663` at `eb9059671` (the same) | `:502-506`, `:591` |
+| `server/credential-env.ts:47-68`, `:58-62`, `:65-68`, `:85-` at `eb9059671` (the same) | `:48-68`, `:59-62`, `:65-67`, `:92-` |
+| `server/tool-schema-profile.ts:25`, `:30`, `:52-58`, `:355-388` at `eb9059671` (the same) | `:27`, `:32`, `:54-60`, `:357-390` |
+| `server/drivers/openai-chat.ts:793-796` at `eb9059671` (the same) | `:825-828` |
+| `mcp.ts:334-344`, `:356` at `eb9059671` (the app-only filter, section "Changes up to `eb9059671`") | `:348-356`, `:368` |
+| `server/drivers/chat-size-limit.ts:128-132`, `:139-140` at `54a74441f` (sections 3.12 and "Changes up to `54a74441f`") | `:130-134`, `:143-144` |
+| `chat.ts:554-557` at `54a74441f` (a local model waits for every server) | `:560-563` |
+| `server/tool-list-budget.ts:44-47` | the same. The list now has `skill_manage` (`:45`) |
+| `mcp.ts:678`, `:692-693` at `e1cc6a290` (`directServers` and the stand-in, section 3.3) | removed. The count room is now `mcp.ts:644`. `directServers` is gone |
 
 ## 2. Files read completely
 
@@ -502,7 +637,10 @@ starts and the request has no `tools` field (`chat.ts:287`).
    turns.
 2. Each server is one child process. All start at the same time, and the
    results are used in configuration order, so that tool names stay stable
-   (`mcp.ts:767-768`).
+   (`mcp.ts:767-768`). (changed in v0.1.195) The built-in servers start
+   at once. Configured servers start 8 at a time, the servers that the turn
+   waits for first (`chat-mcp-tools.ts:88`, `:742-744`, `:773-775` at
+   `26a102f16`). See "Changes up to `26a102f16` (v0.1.195)".
 3. The driver sends `initialize` (protocol `2024-11-05`), then
    `notifications/initialized`, then `tools/list` with pages
    (`mcp.ts:299-327`).
@@ -532,7 +670,10 @@ starts and the request has no `tools` field (`chat.ts:287`).
 7. Limits: 32 servers, 2,000 tools for one server, 100 pages, a 64 KB schema
    for one tool, a 1 MB catalog, a 2 MiB line (32 MiB for a server that
    sends screenshots), 10,000 response lines for one server in a turn
-   (`mcp.ts:115-126`, `:591`).
+   (`mcp.ts:115-126`, `:591`). (changed in v0.1.195) The limit of 32
+   servers in all is gone. A turn now has at most 100 configured servers,
+   and the built-in servers do not count (`chat-mcp-tools.ts:556`,
+   `server/mcp-registry.ts:117` at `26a102f16`).
 
 ### 3.3 The tool list that the model sees
 
@@ -555,6 +696,13 @@ starts and the request has no `tools` field (`chat.ts:287`).
      `mcp_describe_tool` and `mcp_call_tool`, and the servers that do not
      fit are reached through them (`mcp.ts:668-726`,
      `server/mcp-directory.ts`).
+  (changed in v0.1.195) `planToolMenu` now makes this layout
+  (`server/mcp-tool-menu.ts:45-71` at `26a102f16`). A built-in server over
+  its share is listed in part, and the rest of its tools go behind the
+  search. Before, those tools were not offered. A configured server is now
+  also searched when the listed tools would pass 10 % of the context
+  window, also for a provider with no count limit. The servers that the
+  bot used come first. See "Changes up to `26a102f16` (v0.1.195)".
   4. When a provider refuses a request and names a lower limit, the driver
      reads the number from the refusal, lists the tools again and sends the
      request one more time (`server/tool-count-limit.ts:58-90`,
@@ -564,6 +712,13 @@ starts and the request has no `tools` field (`chat.ts:287`).
   a server that fitted exactly went behind the directory tools. Now
   `directServers` runs before the stand-in goes into the list
   (`mcp.ts:678`, `:692-693`, test `chat-host-computer.test.ts:149-157`).
+  (changed in v0.1.195) `directServers` is gone. The count room is now
+  `limit - RUNTIME_TOOLS - (standIn ? 1 : 0)`, taken out one time before
+  `planToolMenu` (`chat-mcp-tools.ts:644` at `26a102f16`).
+- (changed in v0.1.194) The lines of the tool limit ("listed N of M tools
+  up front", "reached through the tool search") go out only when the model
+  calls a tool that is not in the list, one time in a turn
+  (`openai-chat.ts:566`, `:844-847` at `26a102f16`).
 - **The tool budget:** the last layout of each bot is kept in memory and
   served by `GET /api/bots/:id/tool-budget`
   (`server/tool-budgets.ts:3-12`, `server/routes/mcp-servers.ts:85-89`).
@@ -613,6 +768,12 @@ local model (`chat.ts:641`, `chat-text-tool-calls.ts`). It becomes a normal
 call with the same checks and the same approval. For a hosted model, such
 text stays text and nothing runs.
 
+(changed in v0.1.194) A local model reply with tools that ends with
+`length` runs no call, neither from the stream nor from the text
+(`openai-chat.ts:313`, `:403` at `26a102f16`). The text that the hold-back
+already showed stays. The held tail is not shown
+(`openai-chat.ts:606-607`, `:616`).
+
 ### 3.6 The loop of one turn
 
 1. `sendTurn` refuses if there is no key or a turn already runs on the
@@ -655,6 +816,15 @@ text stays text and nothing runs.
    6. Go to step 3.
 
 The loop has no limit on the number of rounds (`chat.ts:623`). See 3.11.
+At `26a102f16` the round loop is at `openai-chat.ts:572`.
+
+(changed in v0.1.194) **A local model reply cut by a full context.** The
+first cut between two tool rounds shrinks the prompt to 50 % of its room,
+adds a note for the model and emits `turn.retrying` with `reason:
+"context_full"`. The round then runs again. A second cut before the next
+tool round fails the turn. Its message says that the reply reached the
+output limit, or that the context window was full (`openai-chat.ts:534`, `:708-716`, `:771`,
+`server/drivers/chat-context-room.ts:48-55` at `26a102f16`).
 
 ### 3.7 One tool call
 
@@ -886,6 +1056,12 @@ A denial or a pending tool failure has priority: no nudge then.
 | Arguments of one reply | 256,000 characters | `proto.ts:15` | The turn fails, no call runs |
 | Tool name | 64 characters | `proto.ts:181` | The turn fails |
 | Tools for one request | 128 | `shared/tool-budget.ts:2` | The directory tools are used |
+| (changed in v0.1.195) Listed tools beyond the core servers | 10 % of the context window, 4 characters a token, at most 100,000 characters | `server/mcp-tool-menu.ts:9-11`, `:36-39` (at `26a102f16`) | The rest goes behind the tool search |
+| (changed in v0.1.195) Configured MCP servers in a turn | 100, built-in servers not counted (was 32 servers in all) | `server/mcp-registry.ts:117`, `chat-mcp-tools.ts:556` (at `26a102f16`) | The turn fails |
+| (changed in v0.1.195) Configured servers that start at one time | 8 | `chat-mcp-tools.ts:88` (at `26a102f16`) | The next start waits |
+| (changed in v0.1.194) Recoveries from a reply cut by a full context, local model | 1 between two tool rounds | `openai-chat.ts:534`, `:709`, `:771` (at `26a102f16`) | The turn fails |
+| (changed in v0.1.194) Retries of a full shared cache of a local server | 2 in a round | `openai-chat.ts:587`, `:656` (at `26a102f16`) | The error goes on |
+| (changed in v0.1.194) Trim rounds that make room for the reply, local model | 6 | `server/drivers/chat-context-room.ts:13` (at `26a102f16`) | The prompt goes as it is |
 | One tool call | 10 minutes | `mcp.ts:114` | `ok: false`, that server stops for the turn |
 | Wait for a permission | 15 minutes | `approval.ts:68` | The same as a deny |
 | Wait for a question | none | `approval.ts:75-96` | |
@@ -953,7 +1129,18 @@ a call is the tool name plus the arguments with sorted keys.
   sends again (`chat-size-limit.ts`). Update (v0.1.190): when it drops an
   earlier assistant tool call, it drops the tool results of that call
   with it. It never drops a tool result alone
-  (`server/drivers/chat-size-limit.ts:128-132`, `:139-140`).
+  (`server/drivers/chat-size-limit.ts:128-132`, `:139-140`). At
+  `26a102f16` these lines are `:130-134`, `:143-144`. (changed in
+  v0.1.194) The trim that makes room for the reply of a local model
+  shortens the tool output that the model has not read yet last
+  (`newestLast`, `chat-size-limit.ts:106-115`, `:136-148` at
+  `26a102f16`). The resend after a refusal for size keeps the old order
+  (`openai-chat.ts:646`).
+- (changed in v0.1.194) **A local server out of room.** When a llama.cpp
+  server says that its shared cache is full, and the prompt fits the
+  window, the driver waits and sends again, at most 2 times in a round
+  (`openai-chat.ts:656-661`, `chat-context-room.ts:57-62`, `:108-111` at
+  `26a102f16`).
 
 ### 3.13 Interrupt
 
@@ -1062,6 +1249,9 @@ left out):
   "choices": ["main", "dev"] }
 
 { "type": "turn.retrying", "attempt": 1, "delayMs": 0, "reason": "tool_use_failed" }
+
+// (changed in v0.1.194) a local model reply cut by a full context
+{ "type": "turn.retrying", "attempt": 1, "delayMs": 0, "reason": "context_full" }
 
 { "type": "turn.completed", "ok": false, "stopReason": "tool_error", "cost": null,
   "usage": { "input": 2400, "output": 90 }, "denials": ["files_read_file"] }
@@ -1658,3 +1848,19 @@ Things to keep as they are, because they are correct and tested:
   not checked at `eb9059671`.
 - Which keys still reach an MCP child. Nobody compared the two deny-lists
   with the keys that the host sets.
+
+**Not verified in the update to `26a102f16` (v0.1.195):**
+
+- Whether a recovered cut reply shows as two answer items. The code ends
+  the answer before the cut branch (`openai-chat.ts:706`, `:708-716`).
+  No test counts the items. Inferred.
+- How much memory and how many processes a turn with 100 configured
+  servers uses. Nobody measured it.
+- The tool menu of the other engines: the Codex tool search
+  (`server/drivers/codex.ts:447`) and the Pi menu
+  (`pi-mcp-extension.ts:772`) were read only by search lines.
+- The gate side of `always` and `record` (`server/mcp-gate.ts:302-320`)
+  was read only in the lines cited. The file that `record` writes was not
+  followed.
+- `server/tool-usage.ts`: only `conversationServerRank` (`:129-139`) was
+  read. How `recentServers` counts a use was not read.

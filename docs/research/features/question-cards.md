@@ -14,6 +14,15 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
   "Changes up to `eb9059671` (v0.1.193)" and each statement marked
   "(changed in v0.1.193)" have lines at `eb9059671`. The update read only
   the commits from `b73c43d5e` (v0.1.192) to `eb9059671`.
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The
+  Claude driver now asks in its own process through the Claude Agent SDK,
+  and its questions reach the person at Full access too. Two ACP engines
+  with their own ask tools are gone, a parked question ends when its
+  thread is archived or closed, and bots ask fewer questions. The section
+  "Changes up to `26a102f16` (v0.1.194, v0.1.195)" and each statement
+  marked "(changed in v0.1.194)" or "(changed in v0.1.195)" have lines at
+  `26a102f16`. The update read only the commits from `eb9059671` to
+  `26a102f16`.
 - **Method:** six subagents read six groups of files (protocol and data,
   host routing, drivers, server wiring, UI, documents). Each one read its
   files completely or in recorded ranges. A seventh subagent checked about
@@ -37,7 +46,9 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
     The ACP `interaction_` question still has a 15-minute timer
     (`server/drivers/acp/core.ts:673-676`). The fix of v0.1.126 did not
     change that file.
-  - the eight engine mechanisms and their answer shapes (section 3.2)
+  - the eight engine mechanisms and their answer shapes (section 3.2).
+    Since v0.1.194 two of them are gone: the Cursor ask and the ask of the
+    steering engine (changed in v0.1.194).
   - each way a question card closes, and the exact 72-hour formula
   - what happens at a restart, and the late answer with its guards
   - three drivers that report the wrong outcome (Pi, Codex async, Codex
@@ -64,7 +75,9 @@ The special terms:
 - **Ask tool:** the tool of an engine that asks the person. It is
   `ask_user` (an MCP tool, or a function tool on the chat API), or the
   engine's own tool. Examples: `AskUserQuestion` of the Claude CLI,
-  `requestUserInput` of Codex, `cursor/ask_question` of Cursor.
+  `requestUserInput` of Codex, `cursor/ask_question` of Cursor. The Cursor
+  driver is gone since v0.1.194 (`08555d2757`), so `cursor/ask_question`
+  has no reader at `26a102f16` (changed in v0.1.194).
 - **Live question:** a question that a running turn waits on. The engine
   holds the tool call open until the answer comes.
 - **NEEDS INPUT:** a second way to ask. A bot that does work for another bot
@@ -204,7 +217,8 @@ The new term of this section:
       `person-waits` sends no notification for it. A line that the person
       writes in that thread refreshes it again (`:134`), and the wait ends.
    5. At start, `boot` reads `threadsWithCardsSince(now - 7 days)`
-      (`:160-166`, wired at `server/index.ts:4905`). That query now also
+      (`:160-166`, wired at `server/index.ts:4905`, `:4901` at
+      `26a102f16`). That query now also
       reads the routine questions, through the new partial index
       `messages_routine_asks` (`server/message-db.ts:27-28`, `:77`,
       `:556-566`). So a routine question waits on the person again after a
@@ -260,7 +274,8 @@ The new term of this section:
    1. `TodaySources` has a new optional field `webhooks` with
       `listAttempts()` (`server/today.ts:55-56`). A run record can have a
       `webhookId` (`:44`). The server passes `webhooks` to both callers of
-      the Today report (`server/index.ts:5549`, `:12001`).
+      the Today report (`server/index.ts:5549`, `:12001`; `:5546`, `:11999`
+      at `26a102f16`).
    2. `needsYou` now keeps the `requestId` of the question card of each
       thread (`server/today.ts:273`, `:293`).
    3. It takes the attempts with status 429 whose reason text matches
@@ -289,8 +304,8 @@ The new term of this section:
    `declinable` on `request.opened`
    (`packages/phone-protocol/src/runtime-events.ts:155-157`). A search finds
    only two places that set it: the MCP elicitation forms of the Claude
-   driver and of Codex (`server/drivers/claude-elicitation.ts:88`,
-   `server/drivers/mcp-elicitation-form.ts:207`). So an MCP server that asks
+   driver and of Codex (`server/drivers/claude-elicitation.ts:88`, `:80`
+   at `26a102f16`, `server/drivers/mcp-elicitation-form.ts:207`). So an MCP server that asks
    for a few fields is a new source of question cards. This reader did not
    read those two files. Another worktree owns the commit. Commit
    `fae1b3d895` (v0.1.193). Sections: 3.2, 4.1, 4.2. Before, the driver
@@ -337,6 +352,120 @@ Read for this section: `server/host/person-waits.ts` (191, completely),
 225-285), `server/index.ts` (lines 4905, 5549, 12001), and the diffs of
 the commits named above.
 
+## Changes up to `26a102f16` (v0.1.194, v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The tag
+v0.1.195 is commit `26a102f16`. Each line number in this section is at
+`26a102f16`. `git tag --contains` gave the release of each commit. The
+problem numbers are the rows of section 5 of
+[`../changelog.md`](../changelog.md), counted 1 to 17 in the order of its
+table.
+
+1. **Claude asks in its own process** (`963b643762`, `8b015a5728`,
+   v0.1.195). The Claude driver runs the CLI through the Claude Agent SDK.
+   The permission broker socket and `server/permission-proxy.ts` are gone.
+   [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md) has the driver
+   side.
+   - `ask_user` is a tool of an SDK MCP server `ogb` in the driver process,
+     made with `createSdkMcpServer` and `alwaysLoad: true`. A tool scope
+     that excludes it gives a server with no tools
+     (`server/drivers/claude-asks.ts:25-26`, `:140-161`, `:160`).
+   - Its schema: `question`, optional `choices` (a string or
+     `{label, description}`), optional `multiSelect` (`:143-146`).
+   - With no ask set, the tool answers "<product> could not show this
+     question to the person. Ask in your reply instead: end it with the
+     exact question and stop there until they answer." (`:149-150`). An
+     empty answer becomes "No answer was given — use your best judgment."
+     (`:154`).
+   - `AskUserQuestion` comes through the SDK's `canUseTool`
+     (`claude-asks.ts:117-120`, `server/drivers/claude.ts:1014`). The answer
+     goes in the tool's own `answers` field, keyed by question text. Only
+     the person's own answer fills it (`claude-asks.ts:101-114`, `:111-113`).
+     A call with no question text is denied and shows no card (`:103-108`).
+   - The id of an ask is Claude's own `toolUseID` when it matches
+     `/^[\w-]{1,128}$/` and no open ask has it. Else it is a random UUID
+     (`:37`, `:52`). Before, the broker denied a duplicate id and kept the
+     first ask (`claude.ts:489-497` at `ad27f0716`).
+   - A question has no timer. A permission ask has a default of 15 min, and
+     then gets a deny with a note (`claude-asks.ts:28-29`, `:46`, `:62`).
+   - The abort signal of the tool call withdraws the ask with the system
+     reply (`:57`, `:61`, `:64`).
+   - `answer` refuses a kind that does not match: a question takes only
+     `answer`, a permission never takes `answer` (`:74-80`, `:77`).
+   - At the end of a turn, `pause` answers each open ask with the system
+     reply. `close` does that and refuses new asks (`:85-91`). The texts
+     are the same as before (`:31-35`).
+   - After Stop, a new ask gets the system reply at once, because
+     `isActive` is false (`claude.ts:960-961`, `claude-asks.ts:51`).
+   - Sections: 3.2, 4.1, 9. Problem: 9.
+2. **Claude's questions reach the person at Full access**
+   (`963b643762`, v0.1.195). Release note, in our words: Claude's questions
+   now reach you in Full access too. `canUseTool` is installed in every
+   mode, and the driver comment says "Questions (ask_user) work in every
+   mode; Full access skips approvals, not questions"
+   (`claude.ts:814-815`, `:1014`). The launch key now has
+   `questions: allowsQuestions` (`:882`). Sections: 3.2, 9. Problem: 9.
+3. **Two ACP engines with their own ask tools are gone** (`08555d2757`,
+   v0.1.194). `server/drivers/acp/cursor.ts` (with `cursor/ask_question`)
+   and `server/drivers/acp/grok.ts` (with `_x.ai/ask_user_question`) were
+   removed. The SDK coding engine that replaced them is in
+   `server/drivers/grok-build/`. "The SDK raises no approval requests"
+   (`server/drivers/grok-build/driver.ts:63`), and its support object has
+   no `askTool`. The ACP capability takes `askTool` from that object
+   (`server/drivers/acp/capabilities.ts:19`). Sections: 1, 3.2. Problem: 6
+   (a feature added then reversed), inferred.
+4. **A parked question ends with its thread** (`6315200f50`, v0.1.194).
+   Release note, in our words: archiving or closing a thread ends a
+   teammate's question that still waits in it.
+   - `WAIT_THREAD_ENDED_REASON` is "The thread it waited in was archived or
+     closed" (`server/host/archived-waits.ts:5`).
+   - An archive write of a bot thread or a room thread calls
+     `releaseParkedIn` for that thread. At start, the server sweeps every
+     archived thread once, then watches (`archived-waits.ts:15-41`,
+     `:36-41`, wired at `server/index.ts:9374`).
+   - `releaseParkedIn` cancels each node in the thread that asks the
+     person, as `stopped` (`server/runtime-coordinator.ts:444-452`). A node
+     asks the person when it is in `needs_input` with a question or cards
+     (`:830-832`).
+   - The `close_thread` tool releases the question only when no other work
+     runs in the thread. A thread that still awaits an answer still gets
+     409 (`server/routes/internal-threads.ts:200-203`).
+   - Sections: 3.7, 3.8. Problem: 1.
+5. **Bots ask fewer questions** (`6d3cc08439`, v0.1.195). The reply habit
+   of each bot now says: "Look before you ask … fill gaps with sensible
+   defaults named in a few words. Ask only when a missing decision of
+   theirs would materially change the result, plainly, with the reason,
+   and do the parts that do not depend on it now"
+   (`server/reply-habits.ts:7`). Before, it said: "If something you cannot
+   default is missing, ask for exactly one thing … Never ask for several
+   details at once" (`reply-habits.ts:7` at `eb9059671`). The prompt of a
+   widget still says "ask only what you cannot find or sensibly default,
+   one thing at a time" (`server/system-prompt.ts:324`). Sections: 3.1, 8.
+   Problem: none (a judgment call).
+6. **The ACP `interaction_` question moved.** Its 15-minute timer is now
+   `server/drivers/acp/core.ts:661`, and the `interaction_` test is `:579`.
+   Section 3.2 and section 3.7 cite `core.ts:594` and `:673-676` at
+   `ad27f0716`. Problem: 1.
+7. **Pi `ask_user` moved.** The tool is now
+   `server/drivers/pi-mcp-extension.ts:562-610`, with the schema at
+   `:570-578`, the `multiSelect` refusal at `:582-585` and the loop at
+   `:591-602`.
+
+**Lines that moved.** Only the cites that the section "Changes up to
+`eb9059671`" pins at `eb9059671` move.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/drivers/claude-elicitation.ts` | `:88` | `:80` |
+| `server/index.ts` | `:4905`, `:5549`, `:12001` | `:4901`, `:5546`, `:11999` |
+
+These did not change in the range at the cited lines:
+`server/routines.ts:843-847`, `server/chat-notices.ts:61`,
+`server/drivers/mcp-elicitation-form.ts:207`,
+`server/host/person-waits.ts`, `server/today.ts`,
+`server/request-card.ts` and `server/message-db.ts` (the cited lines are
+566 or less, and its changes are at `:904-910`).
+
 ## 2. Files read completely
 
 Paths are relative to the reference clone. The number is the line count.
@@ -370,7 +499,7 @@ Paths are relative to the reference clone. The number is the line count.
 - `server/drivers/codex-questions.ts` (58)
 - `server/drivers/acp/question-requests.ts` (64)
 - `server/drivers/chat-tool-approval.ts` (122)
-- `server/permission-proxy.ts` (263)
+- `server/permission-proxy.ts` (263). Removed in v0.1.195 (`963b643762`). At `26a102f16` the update read `server/drivers/claude-asks.ts` (161) completely instead.
 - `server/drivers/acp/capabilities.ts` (23)
 
 **Server wiring and end-to-end tests**
@@ -419,8 +548,8 @@ Paths are relative to the reference clone. The number is the line count.
 | `server/drivers/claude.ts` | 2016 | 330-600, 845-875, 1080-1110, 1190-1295, 1330-1360, 1630-1685, 1725-1770, 1940-1980 |
 | `server/drivers/codex.ts` | 1585 | 660-680, 690-860, 1000-1020, 1528-1570 |
 | `server/drivers/acp/core.ts` | 1559 | 88-100, 315-330, 380-390, 495-720, 820-832, 1350-1390, 1500-1535 |
-| `server/drivers/acp/cursor.ts` | 565 | 395-475 |
-| `server/drivers/acp/grok.ts` | 652 | 276-286, 410-510 (a file path only) |
+| `server/drivers/acp/cursor.ts` (removed in v0.1.194) | 565 | 395-475 |
+| `server/drivers/acp/grok.ts` (removed in v0.1.194) | 652 | 276-286, 410-510 (a file path only) |
 | `server/drivers/pi.ts` | 990 | 340-405, 470-500, 590-680, 940-972 |
 | `server/drivers/pi-mcp-extension.ts` | 761 | 20-40, 515-580, 655-672 |
 | `server/drivers/openai-chat.ts` | 1000 | 540-580, 612-636, 715-725, 800-845, 885-900, 950-972 |
@@ -520,12 +649,14 @@ reply shape of its engine.
 | Engine | Native mechanism | Timer on a question | Turn end with the question open | Answer to the engine | `askTool` flag |
 |---|---|---|---|---|---|
 | Claude CLI | MCP tool `mcp__ogb__ask_user` (`permission-proxy.ts:167-187`) | none (`claude.ts:511`) | answers "<product>: the turn is ending — wrap up." as `answer`/`system` (`claude.ts:348-352`, `:564-569`) | MCP tool text (`permission-proxy.ts:227-240`) | `{kind:"mcp", server:"ogb", name:"ask_user"}` (`claude.ts:1959`) |
+| Claude CLI since v0.1.195 | `ask_user` of the in-process SDK MCP server `ogb` (`claude-asks.ts:140-161` at `26a102f16`) | none (`claude-asks.ts:62`) | the same text as `answer`/`system`, at `pause` (`claude-asks.ts:31-35`, `:85-87`) | MCP tool text (`:153-158`) | the same (`claude.ts:1721` at `26a102f16`) (changed in v0.1.195) |
 | Claude CLI | `AskUserQuestion` through `--permission-prompt-tool mcp__ogb__approve` (`permission-proxy.ts:209-211`) | none | the same, and `answers:{}` because the source is not `user` (`:146-150`) | `allow` with `updatedInput.answers` (`:130-151`) | the same |
+| Claude CLI since v0.1.195 | `AskUserQuestion` through the SDK's `canUseTool`, in every mode (`claude-asks.ts:117-120`, `claude.ts:1014` at `26a102f16`) | none | the same, and `answers:{}` unless the person answered (`claude-asks.ts:111-113`) | `allow` with `updatedInput.answers` (`:101-114`) | the same (changed in v0.1.195) |
 | Codex | `item/tool/requestUserInput` (`codex.ts:734`, `:753-766`) | none (`codex.ts:838`) | deny/system, reply `{answers:{}}` (`codex.ts:671`, `codex-questions.ts:53`) | `{answers:{<id>:{answers:[text]}}}` (`codex-questions.ts:50-58`) | **none** (`codex.ts:1531-1547`) |
 | Codex | `request_user_input_async` in an agent message (`codex.ts:1014`) | none | deny/system (`codex-questions.ts:31-33`) | `turn/steer` into the running turn (`:35`) | none |
-| Cursor (ACP) | `cursor/ask_question` (`cursor.ts:399-443`) | none | `cancelled` (`core.ts:508`) | option ids, or `skipped` with the person's own words (`cursor.ts:402-443`) | `"AskQuestion"` (`capabilities.ts:19`) |
-| `acp/grok.ts` (ACP) | `_x.ai/ask_user_question` (`grok.ts:415-450`) | none | `cancelled` | labels keyed by question text, plus "Other" (`grok.ts:418-450`) | `"ask_user_question"` |
-| Any ACP agent | `session/request_permission` with a `toolCallId` that starts with `interaction_` (`core.ts:594`) | **15 minutes** (`core.ts:673-676`) | `cancelled` (`core.ts:508`, `:637-638`) | one `selected` option id. Free text sends `cancelled` and stops the turn (`core.ts:649-662`) | none of its own |
+| Cursor (ACP), removed in v0.1.194 (`08555d2757`) | `cursor/ask_question` (`cursor.ts:399-443`) | none | `cancelled` (`core.ts:508`) | option ids, or `skipped` with the person's own words (`cursor.ts:402-443`) | `"AskQuestion"` (`capabilities.ts:19`) |
+| `acp/grok.ts` (ACP), removed in v0.1.194 (`08555d2757`) | `_x.ai/ask_user_question` (`grok.ts:415-450`) | none | `cancelled` | labels keyed by question text, plus "Other" (`grok.ts:418-450`) | `"ask_user_question"` |
+| Any ACP agent | `session/request_permission` with a `toolCallId` that starts with `interaction_` (`core.ts:594`; `:579` at `26a102f16`) | **15 minutes** (`core.ts:673-676`; `:661` at `26a102f16`) | `cancelled` (`core.ts:508`, `:637-638`) | one `selected` option id. Free text sends `cancelled` and stops the turn (`core.ts:649-662`) | none of its own |
 | Pi | `extension_ui_request` `select` or `input` (`pi.ts:603-660`) | none (the timer is for `confirm` only, `pi.ts:639-648`) | `pending.clear()`, no `request.resolved` (`pi.ts:483-485`) | `extension_ui_response` with the original option (`pi.ts:621-638`) | `{kind:"native", name:"ask_user"}` (`pi.ts:951`) |
 | Chat API | function tool `ask_user` (`openai-chat.ts:811-831`) | none (`chat-tool-approval.ts:75-96`) | deny/system (`openai-chat.ts:893`, `chat-tool-approval.ts:117-120`) | tool result `{ok:true, text}` (`openai-chat.ts:829`) | set when tools are on (`openai-chat.ts:957`) |
 | Muse Code | `userInput/requested` notification (`muse-code.ts:497-504`) | none | deny/system (`muse-code.ts:383-386`) | `userInput/answer` (`muse-code.ts:708-720`) | **none** (`muse-code.ts:646-661`) |
@@ -547,10 +678,18 @@ Details that matter for the port:
   first ask (`:489-497`). `broker.answer` accepts only `answer` for a
   question (`:574`). If the broker socket closes, each waiting question gets
   a note that tells the bot to ask in its reply instead
-  (`permission-proxy.ts:31-37`, `:74-82`).
+  (`permission-proxy.ts:31-37`, `:74-82`). Since v0.1.195 there is no
+  broker and no socket. The asks live in the driver process. A duplicate
+  id gets a new random id and both asks stay. `answer` still accepts only
+  `answer` for a question. With no ask set, `ask_user` tells the bot to ask
+  in its reply (`claude-asks.ts:52`, `:77`, `:149-150` at `26a102f16`)
+  (changed in v0.1.195).
 - **Claude at Full.** The driver does not pass `--permission-prompt-tool`,
   but the `ogb` server stays, so `ask_user` still works (`claude.ts:1091`,
-  `:1094-1098`).
+  `:1094-1098`). Since v0.1.195 `canUseTool` is installed in every mode,
+  so `AskUserQuestion` also reaches the person at Full. "Full access skips
+  approvals, not questions" (`claude.ts:814-815`, `:1014` at `26a102f16`)
+  (changed in v0.1.195).
 - **Pi** asks each question as a separate card, one after the other
   (`pi-mcp-extension.ts:553-566`). Its own schema has no `multiSelect`
   (`:533-547`). At `54a74441f` the loop is at `:581-592` and the schema at
@@ -753,7 +892,8 @@ ways it closes:
 | Handed-on work stops | `unavailable`, `dismissed`, `stopped: true` | `ask-cards.ts:287` |
 | Handed-on work ends another way | `unavailable`, `dismissed` | `ask-cards.ts:287` |
 | Handed-on work expires (72 h) | `expired: true` only | `ask-cards.ts:286`, `index.ts:3877` |
-| Only on the ACP `interaction_` path: 15 minutes | the engine gets `cancelled`, the turn stops. The card stays open for a late answer | `core.ts:673-676`, `index.ts:6598` |
+| Only on the ACP `interaction_` path: 15 minutes | the engine gets `cancelled`, the turn stops. The card stays open for a late answer | `core.ts:673-676`, `index.ts:6598` (`core.ts:661` at `26a102f16`) |
+| Since v0.1.194: the thread of a parked question is archived or closed | the node is cancelled as `stopped` with the reason "The thread it waited in was archived or closed". `close_thread` does this only when no other work runs in the thread (changed in v0.1.194) | `archived-waits.ts:5`, `:15-41`; `runtime-coordinator.ts:444-452`; `routes/internal-threads.ts:200-201` at `26a102f16` |
 
 Notes:
 
@@ -811,7 +951,8 @@ Notes:
    (`store.ts:1056-1058`, `:1134-1152`). Assignments are in `runtime.db`
    (`runtime-coordinator.ts:176`).
 2. Lost: `askMessageByRequest` (`index.ts:4723`), every driver's map of
-   open asks (`claude.ts:449-452`, `codex.ts:579`, `acp/core.ts:996`,
+   open asks (`claude.ts:449-452`; `claude-asks.ts:47` at `26a102f16`,
+   `codex.ts:579`, `acp/core.ts:996`,
    `pi.ts:383`, `chat-tool-approval.ts:36`, `muse-code.ts:501`), the
    waiting-chip maps (`ask-cards.ts:90`, `:115`), `UnansweredApprovals`
    (`waiting-on-person.ts:47`) and `cloudCardAnswersInFlight`
@@ -889,6 +1030,9 @@ and 2-4 options, and these leave room for an engine that allows more.
 
 - Claude MCP `ask_user`: `question` (required), `choices` ("Optional 2-5
   suggested answers"), `multiSelect` (`permission-proxy.ts:167-187`).
+  Since v0.1.195 the same three fields are a zod schema of the SDK tool,
+  and `choices` also takes `{label, description}` rows
+  (`claude-asks.ts:143-146` at `26a102f16`) (changed in v0.1.195).
 - Chat API `ask_user` (`ASK_USER_TOOL_DEFINITION`, `ask-question.ts:183-226`):
   `questions` 1 to 6, each with `question`, `header`, `multiSelect`,
   `options` (at most 12, `{label, description}`). No `custom`.
@@ -1113,6 +1257,8 @@ later.
 | The question data and limits | `packages/phone-protocol/src/ask-question.ts` | `bot-protocol`, a new `request` module | 10 |
 | `request.opened` / `request.resolved` | `runtime-events.ts:129-180` | `bot-protocol`, `event.rs` (decision D20) | 10 |
 | The answer text and its read-back | `ask-question.ts:228-400` | `bot-protocol` (pure, no I/O) | 10 |
+| The end of a parked question when its thread ends (since v0.1.194) | `server/host/archived-waits.ts:5-41`, `runtime-coordinator.ts:444-452` at `26a102f16` | `bot-core`, the runtime (a typed cancel in one transaction) | 10, see P1405 |
+| In-process asks of one driver (since v0.1.195) | `server/drivers/claude-asks.ts:39-91` at `26a102f16` | `bot-engine`, each driver | 9 and 10, see P1407 |
 | The driver answer path | `contracts.ts:308-313`, `claude.ts`, `permission-proxy.ts`, `acp/core.ts`, `acp/question-requests.ts`, `codex-questions.ts`, `chat-tool-approval.ts` | `bot-engine`, the `Driver` trait (decision D22) and each driver | 10 |
 | The card row, its settle rule, the late answer | `index.ts:6433-6612`, `:4737-4813`, `person-replies.ts`, `card-dismissal.ts` | `bot-core`, the store and the turn runtime | 10 |
 | The card in the window | `QuestionCard.tsx`, `AskCard.tsx`, `src/lib/card-answer.ts` | `bot-desktop`, `crates/bot-desktop/ui` (TypeScript) | 10 |
@@ -1146,7 +1292,8 @@ Where the reference breaks our rules in `AGENTS.md`:
 2. **A question answer has no `allow` and no `deny`.** In the reference,
    Codex sync does not check the behaviour, and `allow` on a question sends
    empty answers and settles the card as "allow" (`codex.ts:1558-1564`).
-   Claude refuses it at `claude.ts:574`. One type
+   Claude refuses it at `claude.ts:574` (since v0.1.195 at
+   `claude-asks.ts:77` at `26a102f16`). One type
    `QuestionAnswer::Answered(text) | Closed` removes the case for all
    drivers.
    - Why: a wrong state that the compiler refuses.
@@ -1202,13 +1349,28 @@ Where the reference breaks our rules in `AGENTS.md`:
     still talk of a question timeout. The comment of the test is at `:545`
     at `54a74441f`, with the same words.
     - Why: the same problem as P121.
+12. **New in the update to `26a102f16`.** The plan file
+    [`../../plan/question-cards.md`](../../plan/question-cards.md) has them
+    in full as P1405 to P1408. All line numbers here are at `26a102f16`.
+    - P1405: a parked question ends when its thread ends (follows the
+      reference, `server/host/archived-waits.ts:5`, `:15-41`). Problem 1.
+    - P1406: one ask rule in each prompt. Problem in the reference: the
+      reply habit says "Ask only when a missing decision of theirs would
+      materially change the result" (`server/reply-habits.ts:7`), but the
+      widget prompt still says "one thing at a time"
+      (`server/system-prompt.ts:324`). A judgment call.
+    - P1407: the ask id comes from our side, never from the engine. Problem
+      in the reference: the ask id is Claude's own `toolUseID` when it is
+      valid and free (`server/drivers/claude-asks.ts:52`). A judgment call.
+    - P1408: a question reaches the person at every approval level (follows
+      the reference, `server/drivers/claude.ts:814-815`). Problem 9.
 
 ### The problems of `changelog.md` that the reference has here
 
 | Problem (section 5 or 6 of `changelog.md`) | In this feature |
 |---|---|
-| A turn or a wait that does not end (v0.1.153, "closes after three, instead of waiting forever") | Fixed for handed-on work only (commit `7dd032b8d`, `runtime.ts:859-878`). A root question has no limit. The close can come later than 72 hours after a late reminder. Points 4 and 8 |
-| The approval model (section 6, v0.1.126, "Question and approval cards no longer expire") | Commit `b82764109` removed the question timers in five drivers and missed `acp/core.ts:673-676`. Point 4 |
+| A turn or a wait that does not end (v0.1.153, "closes after three, instead of waiting forever") | Fixed for handed-on work only (commit `7dd032b8d`, `runtime.ts:859-878`). A root question has no limit. The close can come later than 72 hours after a late reminder. Points 4 and 8. At `26a102f16`: a parked question also ends when its thread is archived or closed (`server/host/archived-waits.ts:5`, `:15-41`, `6315200f50`) (changed in v0.1.194) |
+| The approval model (section 6, v0.1.126, "Question and approval cards no longer expire") | Commit `b82764109` removed the question timers in five drivers and missed `acp/core.ts:673-676`. Point 4. At `26a102f16` the ACP timer is still there (`acp/core.ts:661`). The Claude asks are in process, a question still has no timer, and a permission ask has 15 min (`claude-asks.ts:46`, `:62`). Claude's questions reach the person at Full too (`claude.ts:814-815`) (changed in v0.1.195) |
 | The same work done or delivered two times, or lost | Guards: each driver deletes the ask before it replies, the server settles only an unanswered card (`index.ts:6593`), a fixed `sendId` for a late answer (`person-replies.ts:123`), a store patch before memory (`store.ts:1236-1250`). Gaps: Pi and Codex async report a wrong outcome (point 3). Muse deletes the ask before the command (`muse-code.ts:691`). If the command fails after the engine got it, the late path can send the answer two times (plausible, not traced). A late answer to an expired card goes through (point 7) |
 | State lost at a restart or a crash | The card and the assignment are stored. The request map, the driver maps and the waiting chips are in memory (section 3.9). A live ask cannot be answered after a restart. Its answer becomes a new message. A "Waiting on your answer" chip can stay unsettled (plausible, not tested). Point 5 |
 
@@ -1251,7 +1413,20 @@ Where the reference breaks our rules in `AGENTS.md`:
 - Waiting chips left unsettled after a restart (`ask-cards.ts:90`, `:115`,
   not tested).
 - What the Claude CLI does with `AskUserQuestion` at Full, when no
-  `--permission-prompt-tool` is passed.
+  `--permission-prompt-tool` is passed. Since v0.1.195 the code sends it
+  through `canUseTool` in every mode (`claude.ts:814-815`, `:1014` at
+  `26a102f16`). Nobody ran a real CLI at Full to confirm that the CLI
+  calls `canUseTool` for it in that mode.
+- (v0.1.195) Whether a bot asks less with the new reply habit
+  (`server/reply-habits.ts:7`). No test of the range checks a model reply.
+  The widget prompt still says "one thing at a time"
+  (`server/system-prompt.ts:324`), and nobody checked which text wins when
+  both reach one turn.
+- (v0.1.195) The SDK coding engine in `server/drivers/grok-build/`: only
+  its approval comment and its support object were read. Its bridge may
+  ask in another way. Not read.
+- (v0.1.194) The UI of a question that ends with its thread: what the card
+  shows after `releaseParkedIn`. Only the server side was read.
 - `ApprovalCard`, `PendingApproval`, `AskingLine` and `ExpandableText` were
   not read. They belong to other features.
 - `team-cloud.md:951` says the reminder is said in words in the Inbox. The

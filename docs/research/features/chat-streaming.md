@@ -30,6 +30,14 @@ feature from `b73c43d5e` (v0.1.192) to `eb9059671`. Its lines are at
 `eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read for
 this file.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+section "Changes up to `26a102f16` (v0.1.195)" lists the changes of this
+feature from `eb9059671` to `26a102f16`. Its lines are at `26a102f16`. In
+v0.1.194 a local model got four changes: room for the reply, one
+recovery from a reply that the window cut, a retry when the shared cache
+of the server is full, and one request at a time to each local server. A
+mark "(changed in v0.1.194)" in an older section points to that section.
+
 This file adds to three earlier files and does not repeat them:
 
 - [`driver-contract.md`](driver-contract.md) section 4 has a short
@@ -453,16 +461,19 @@ One reader read the commits from `b73c43d5e` (v0.1.192) to `eb9059671`
 (2026-12-03, the tag v0.1.193) that its group owns, and the files of the
 trains `52e796a492` and `fae1b3d895` that this feature cites. Each commit
 below is in the tag v0.1.193 and in no earlier tag (`git tag --contains`).
-Each line number in this section is at `eb9059671`. The commits from
+Each line number in this section is at `eb9059671`, except the lines of
+`chat.ts`. The update to v0.1.195 moved those to their lines at
+`26a102f16`, and the table "Cited lines that move by `26a102f16`" in the
+next section gives the old lines. The commits from
 `54a74441f` to `b73c43d5e` are not read for this file. The short names are
 those of the table at the top. `free.ts` is
 `server/drivers/openrouter-free.ts`.
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
-| OpenRouter models whose listing gives their input kinds without `image` are text-only. A turn to such a model sends no image: an attached image becomes a note, and a tool screenshot is dropped with a note. Before, each such turn with browser or computer tools failed with "HTTP 404: No endpoints found that support image input" (commit message). Section 5: none names it. It answers a part of P776 of the plan | `004bcf8d4` | v0.1.193 | `free.ts:57-64`, `compat.ts:264`, `:376`, `:443`; `chat.ts:432-446`, `:793-796`. Test `server/drivers/openai-compat-openrouter-images.test.ts:10-54` | 3.9 |
-| A bot whose model name is not in the list of a llama.cpp server that serves one model gets the window that `/props` gave for that one model. A failed `/props` gives no window. Before, the window was the default 128,000 tokens, so the compaction used the wrong size (commit message). Section 5: none | `1083d7fdf`, `cda9510d9` | v0.1.193 | `compat.ts:377-402`; `server/context-budget.ts:5`, `:8-14`; `chat.ts:675-678`. Tests in `server/drivers/openai-context-window.test.ts` | 3.9, 4 |
-| `fetchPastLimit` takes `Agent` and `fetch` from the default export of `undici`. The named import failed in the split server bundle (commit line "Fix Undici Agent loading in the split server bundle"). Section 5: none | `52e796a49` | v0.1.193 | `server/drivers/openai-chat-fetch.ts:9`, caller `chat.ts:243`. Test `server/drivers/openai-chat-fetch-bundle.test.ts` | 3.2 |
+| OpenRouter models whose listing gives their input kinds without `image` are text-only. A turn to such a model sends no image: an attached image becomes a note, and a tool screenshot is dropped with a note. Before, each such turn with browser or computer tools failed with "HTTP 404: No endpoints found that support image input" (commit message). Section 5: none names it. It answers a part of P776 of the plan | `004bcf8d4` | v0.1.193 | `free.ts:57-64`, `compat.ts:264`, `:376`, `:443`; `chat.ts:438-452`, `:825-828`. Test `server/drivers/openai-compat-openrouter-images.test.ts:10-54` | 3.9 |
+| A bot whose model name is not in the list of a llama.cpp server that serves one model gets the window that `/props` gave for that one model. A failed `/props` gives no window. Before, the window was the default 128,000 tokens, so the compaction used the wrong size (commit message). Section 5: none | `1083d7fdf`, `cda9510d9` | v0.1.193 | `compat.ts:377-402`; `server/context-budget.ts:5`, `:8-14`; `chat.ts:697-700`. Tests in `server/drivers/openai-context-window.test.ts` | 3.9, 4 |
+| `fetchPastLimit` takes `Agent` and `fetch` from the default export of `undici`. The named import failed in the split server bundle (commit line "Fix Undici Agent loading in the split server bundle"). Section 5: none | `52e796a49` | v0.1.193 | `server/drivers/openai-chat-fetch.ts:9`, caller `chat.ts:248`. Test `server/drivers/openai-chat-fetch-bundle.test.ts` | 3.2 |
 
 **Text-only OpenRouter models (`004bcf8d4`).** The flow:
 
@@ -476,11 +487,11 @@ those of the table at the top. `free.ts` is
 3. `imageInput(model)` is `fact(model)?.vision ?? !textOnly.has(model)`
    (`compat.ts:443`). The facts of an Ollama server still decide first.
 4. `seesImages` reads `imageInput`, and its default is `true`
-   (`chat.ts:432-433`). For a text-only model, the user message gets
-   `TEXT_ONLY_ATTACHMENT_NOTE` in place of the image (`chat.ts:443-446`,
+   (`chat.ts:438-439`). For a text-only model, the user message gets
+   `TEXT_ONLY_ATTACHMENT_NOTE` in place of the image (`chat.ts:449-452`,
    `server/drivers/openai-chat-prompts.ts:9`). The images of a tool result
    are dropped, and the result text gets `TEXT_ONLY_SCREENSHOT_NOTE`
-   (`chat.ts:793-796`, `openai-chat-prompts.ts:11`).
+   (`chat.ts:825-828`, `openai-chat-prompts.ts:11`).
 
 Limits, from the code:
 
@@ -517,11 +528,11 @@ Limits, from the code:
    the catalog, then a window known for the model name, then 128,000
    (`server/context-budget.ts:5`, `:8-14`). The chat driver sends the
    catalog window as `contextWindow` in `thread.token-usage.updated` when
-   it has no window from a refusal (`chat.ts:675-678`).
+   it has no window from a refusal (`chat.ts:697-700`).
 
 **The HTTP client past 300 s (`52e796a49`).** The driver uses
 `fetchPastLimit` only when the idle limit of the connection is more than
-300,000 ms (`chat.ts:243`, `server/drivers/openai-chat-fetch.ts:5`). This
+300,000 ms (`chat.ts:248`, `server/drivers/openai-chat-fetch.ts:5`). This
 is so for Meta (600 s) and for a `replyWaitMinutes` of 6 or more. The fix
 reads `(await import("undici")).default` (`openai-chat-fetch.ts:9`). A new
 test builds an esbuild bundle with split chunks and fetches through it.
@@ -540,6 +551,236 @@ same:
 | `compat.ts:469` at `54a74441f` (`retryScale`) | `:477` |
 | `compat.ts:49-52` at `54a74441f` (`preserve_thinking`) | the same |
 | `openrouter-free.ts:118-152` (the wrapper, section 3.9) | `free.ts:130-162` |
+
+## Changes up to `26a102f16` (v0.1.195)
+
+One reader read the commits from `eb9059671` (v0.1.193) to `26a102f16`
+(2026-12-04, the tag v0.1.195) that change the chat driver. The writer
+checked each fact below against the code at `26a102f16`. Each commit of
+the table is first in the tag that the table names (`git tag --contains`).
+Each line number in this section is at `26a102f16`. New short names:
+`room.ts` is `server/drivers/chat-context-room.ts` (new, 118 lines),
+`queue.ts` is `server/drivers/local-server-queue.ts` (new, 40 lines),
+`size.ts` is `server/drivers/chat-size-limit.ts` and `holdback.ts` is
+`server/drivers/chat-text-tool-calls.ts`. The tool menu of `dfd5e0fe70`
+and the server limit of `b13a408317` are in
+[`chat-driver-tool-calls.md`](chat-driver-tool-calls.md). This section
+names them only where they touch the stream. `openai-compat.ts`,
+`openai-chat-protocol.ts` and `retry.ts` do not change in the range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A local model keeps room for the reply. Before each request, the driver estimates the prompt in tokens. When the estimate is more than the window minus the reply room, the driver shrinks the prompt to 70 % of that budget. A model with no known window is not trimmed. Section 5: none directly | `cef239717f`, `367bcff4ab` | v0.1.194 | `room.ts:11`, `:44-46`, `:78`, `:103-107`; `chat.ts:553`, `:589-590`. Tests `server/drivers/openai-chat-local-context.test.ts:142-147`, `:155`, `:183` | 3.7, 3.8 |
+| A local model with tools whose reply ends with `finish_reason: "length"` gets one recovery between two tool rounds. No call of the cut reply runs. The prompt shrinks to half of the budget, a user note asks for smaller parts, and `turn.retrying { reason: "context_full" }` goes out. A second cut fails the turn with a plain message about the full window. Before v0.1.194 such a turn failed at the first cut with "provider did not finish the response (length)". Section 5: "A turn or a wait that does not end" (the recovery has a limit) and "The same work done or delivered two times, or lost" (half of a call never runs) | `cef239717f` | v0.1.194 | `chat.ts:313`, `:403`, `:606-607`, `:616`, `:706-716`, `:771`; `room.ts:12`, `:48-55`, `:113-116`; `holdback.ts:159-161`; `server/perf/turn-record.ts:26`. Tests `openai-chat-local-context.test.ts:214-225`, `:227-234` | 3.7 (items 9.1 and 9.8), 3.13, 4 |
+| A local server whose shared KV cache is full gets the same request again: at most 2 retries in a round, with a backoff, only before answer text, and only when the prompt fits the whole window. Only the model call goes again. No finished tool runs again. The check reads the words of llama.cpp b12110. Section 5: "Sign-in to an engine, and engine CLIs that change" (a match of the words of one server build) | `cef239717f` | v0.1.194 | `room.ts:57-62`, `:108-111`; `chat.ts:587`, `:655-662`; `retry.ts:6`, `:9`. Test `openai-chat-local-context.test.ts:238` | 3.8 |
+| One model request at a time goes to each local server, by URL origin, first in first out, for all bots, threads and engine instances of the process. A text job (a title, a summary) waits in the same line. The idle timer starts only after the wait. Section 5: "One slow or stuck part blocks all the others" (worse for a shared local server, and fixed for the full shared cache that stopped all requests) and "A turn or a wait that does not end" (the wait has no limit of its own) | `cef239717f`, `367bcff4ab` | v0.1.194 | `queue.ts:1-4`, `:10-12`, `:15-40`; `chat.ts:219-230`, `:410`, `:976`. Tests `openai-chat-local-context.test.ts:260`, `:274`, `:296` | 3.6 |
+| `smallerResend` takes the option `newestLast`. With it, the long tool output of the newest round, which the model has not read yet, is shortened last. The room uses the option. The resend after a refusal for size does not. The token estimate is never scaled down below the raw count | `367bcff4ab` | v0.1.194 | `size.ts:106-115`, `:136-148`; `room.ts:86`, `:99`; `chat.ts:646`. Test `openai-chat-local-context.test.ts:167-181` | 3.8 (item 3) |
+| The window of a model is one function, `windowOf`: the window from a refusal, else the window of the catalog. The usage event, the room and the tool menu read it. Section 5: none | `cef239717f`, `dfd5e0fe70` | v0.1.194, v0.1.195 | `chat.ts:181`, `:553`, `:563`, `:697` | 4 |
+| ModelGo lists only models whose output is text and nothing else. A 400 with `model_protocol_not_offered` or "does not offer this inbound protocol" becomes a plain sentence: "ModelGo does not offer this model for chat: it makes images, video or speech. ..." The comment says that the answer of the vendor was read live on 2026-12-02. Before, a model that writes text and images was in the list, and a turn to it failed with HTTP 400. Section 5: "Sign-in to an engine, and engine CLIs that change" (an answer of a vendor, found by a regular expression) | `a4f3367465` | v0.1.194 | `server/drivers/modelgo.ts:41-44`, `:54-58`, `:97`, `:119` | 3.9 |
+| The tool-limit notices no longer go out at the start of each turn. They go out once in a turn, when the model calls a tool that the limit left out. The release note: "OpenAI-compatible chat models show the tool-limit notice only when the model reaches for a tool the limit left out." Section 5: none | `6315200f50` | v0.1.194 | `chat.ts:566`, `:632`, `:844-847`; `server/drivers/chat-mcp-notices.ts:60-66` | 3.13 |
+
+**Room in a local model's window (`cef239717f`, `367bcff4ab`).** The room
+exists only when `options.localModel` is true. `openai-compat` sets it
+when `servesLocalModel(config)` is true: the connection has `local:
+true`, or its address is on this computer or network (`compat.ts:122-126`,
+`:473`). A hosted service never gets the room. The flow:
+
+1. At the start of a turn, the driver makes one room for the turn. The
+   room reads the window from `windowOf(model)` (`chat.ts:553`).
+2. Before each request, the driver calls `room.fit`. It does not call it
+   during a resend after a refusal for size (`chat.ts:589`).
+3. The reply room is `round(min(max(8192, window × 0.15), window / 4,
+   32768))` (`room.ts:42-46`). In words: the larger of 8,192 tokens and
+   15 % of the window, but at most a quarter of the window and at most
+   32,768 tokens. The test gives 65,536 → 9,830, 32,768 → 8,192, 4,096 →
+   1,024 and 262,144 → 32,768 (`openai-chat-local-context.test.ts:142-147`).
+4. The prompt budget is the window minus the reply room (`room.ts:78`).
+   With no known window, `fit` does nothing (`room.ts:104-105`).
+5. When the estimate is more than the budget, the driver shrinks the
+   prompt in place to 70 % of the budget (`KEPT_AFTER_TRIM`, `room.ts:11`,
+   `:106`). The comment gives the reason for the large margin: "the next
+   rounds of the turn add to a stable prefix instead of trimming again"
+   (`room.ts:10`).
+6. Each shrink round turns the token goal into a share of the bytes, and
+   calls `smallerResend` with `newestLast` (`room.ts:83-86`). At most 6
+   rounds run (`MAX_TRIMS`, `room.ts:13`).
+7. A trim writes the native log line `out` with `trimmed: "reply_room"`,
+   `tokensBefore` and `tokensAfter` (`chat.ts:590`). No event goes to the
+   window.
+
+The estimate of the prompt:
+
+- A Latin word counts one token for each 4 letters. Each letter of another
+  script counts one token. Each digit and each other mark counts one
+  token. One space counts 0 (`room.ts:18-27`). The comment: Qwen's
+  tokenizer "gives every digit its own token", so a quarter of the
+  characters undercounts CSV, figures and OCR text "several times"
+  (`room.ts:15-17`).
+- Each message adds 8 tokens for the chat template (`room.ts:9`). An image
+  part counts 2,048 tokens, never its base64 bytes (`room.ts:7`, `:32`).
+  Tool calls, reasoning text and reasoning details count too
+  (`room.ts:33-35`). The tool list counts as the text of its JSON
+  (`room.ts:74-76`).
+- After each reply, `room.measured` keeps the `prompt_tokens` of the
+  server and the messages that went (`chat.ts:694`, `room.ts:95-101`).
+  When the next request only adds messages at the end (the same message
+  objects and the same tool list), the estimate is the count of the
+  server plus the estimate of the new messages (`room.ts:71-75`).
+- Else the estimate is the raw count times a density,
+  `max(1, promptTokens / guessed)` (`room.ts:76`, `:99`). So the density
+  can only make the estimate larger. In `cef239717f` the lowest density
+  was 0.8. `367bcff4ab` changed it to 1.
+- The room is not sent to the server as `max_tokens`. The only output
+  limit in a request is the `maxOutputTokens` of a text job
+  (`chat.ts:245`). Inferred from the code: the model can still write past
+  the room, and only a shorter prompt keeps the room.
+
+**What the shrink drops first (`367bcff4ab`).** With `newestLast`, the
+steps of `smallerResend` come in this order (`size.ts:136-148`):
+
+1. Remove each image.
+2. Shorten each long tool output of this turn (more than 4,000 bytes,
+   `size.ts:69`) that the model already read, to 1,000 bytes and a note
+   (`size.ts:70`, `:102-103`).
+3. Drop earlier history messages. An assistant tool call goes with its
+   tool results (`size.ts:130-134`, `:143-144`).
+4. Replace the older tool output of this turn with the "omitted" note
+   (`size.ts:145-146`).
+5. Last, shorten the long tool output of the newest round, which the
+   model has not read yet (`size.ts:138`, `:147`).
+
+The system message and the request of the turn are never shrunk
+(`size.ts:135`). Without `newestLast`, step 5 is part of step 2, as before
+(`size.ts:142`). The resend after a refusal for size passes no option
+(`chat.ts:646`). A test reads three files, the last one of 110 rows. It
+checks that the last read stays whole while older history goes
+(`openai-chat-local-context.test.ts:167-181`).
+
+**A cut reply of a local model with tools (`cef239717f`).**
+
+1. When `finish_reason` is `length` on a local model, the completion has
+   no tool calls (`chat.ts:313`, `:403`). The comment says why: "running
+   half of one is worse than saying so" (`chat.ts:605`).
+2. `cutOff` is true when the room exists, the turn has tools and the
+   finish reason is `length` (`chat.ts:606`). The reply text becomes only
+   the text that the hold-back already showed (`holdback.said()`,
+   `chat.ts:607`, `holdback.ts:159-161`). The held tail is not shown
+   (`chat.ts:616`).
+3. The shown text goes out as `item.completed`, because `answer.end()`
+   runs before the check (`chat.ts:706`, `:708`).
+4. At the first cut since the last tool round, the driver:
+   1. appends the shown text as an assistant message (`chat.ts:710`).
+   2. shrinks the prompt to 50 % of the budget (`KEPT_AFTER_CUT_OFF`,
+      `room.ts:12`, `:113-116`). With no known window, it shrinks the
+      prompt to half of its estimate.
+   3. writes the native log line `in` with `cutOff: "length"`
+      (`chat.ts:712`).
+   4. appends the user note `CUT_OFF_NOTE` (`chat.ts:713`).
+   5. emits `turn.retrying { attempt: 1, delayMs: 0, reason:
+      "context_full" }` (`chat.ts:714`). Then the next round starts.
+5. The note, quoted: "[<product>: your last reply was cut off before it
+   finished: the model ran out of room for it. Earlier tool output was
+   shortened to make room. If you were writing your answer, continue
+   exactly where it stopped. If you were calling a tool, nothing ran:
+   call it again, and write any large content in smaller parts, several
+   tool calls that each write one part.]" (`room.ts:48`).
+6. A second cut before the next tool round fails the turn with
+   `cutOffMessage` (`chat.ts:709`). When the input and the output together
+   are less than 90 % of the window, the message says that the reply
+   "reached its output limit". Else it says that the context window "was
+   full", and it ends with "or start a new chat for a fresh context"
+   (`room.ts:50-55`). The test checks the text "context window (32,768
+   tokens) was full" (`openai-chat-local-context.test.ts:227-234`).
+7. The counter `cutOffs` goes back to 0 after each round with tool calls
+   (`chat.ts:534`, `:771`). So the limit is one recovery between two tool
+   rounds, not one for each turn. The release note says "a reply cut off
+   by a full context is retried once".
+8. `context_full` is a new retry code of the turn record
+   (`server/perf/turn-record.ts:26`). `stream_cut` is still not in that
+   list, so the record still writes it as `other`.
+9. A local model without tools still gets the continuation of v0.1.186
+   (`protocol.ts:26-30`). The comment at `protocol.ts:26-27` ("stays a
+   failure") is now true only for the check of the continuation. The cut
+   reply of a local model with tools takes the path above.
+
+**A local server whose shared cache is full (`cef239717f`).**
+
+1. `serverOutOfRoom(error)` matches "context size has been exceeded",
+   "failed to find a memory slot" (also a free or KV slot) and "no free
+   slots available" in the error message (`room.ts:60-62`). The comment:
+   llama.cpp (b12110) "cancels every request in flight" when the requests
+   at one time fill the KV cache that its slots share, "though each fits
+   its own window" (`room.ts:57-59`).
+2. The driver sends the same request again when all of these are true
+   (`chat.ts:656`):
+   - The turn has a room (a local model).
+   - The error matches.
+   - No answer text streamed in this request.
+   - The turn is not stopped.
+   - Fewer than 2 such retries ran in this round (`busyRetries`,
+     `chat.ts:587`).
+   - The estimate fits the whole window (`room.fitsWindow`,
+     `room.ts:108-111`).
+3. It emits `turn.retrying { attempt, delayMs, reason: "overloaded" }`,
+   then waits `computeBackoff(busyRetries)` times `retryScale`, in a wait
+   that a Stop ends (`chat.ts:657-660`). The bases are 1 s and 3 s, with a
+   random spread of 25 % (`retry.ts:9`, `:239-243`).
+4. Only the model call goes again. A finished tool does not run again
+   (comment at `chat.ts:655`, test
+   `openai-chat-local-context.test.ts:238`).
+
+**One request at a time to each local server (`cef239717f`,
+`367bcff4ab`).**
+
+1. For a local model, `completeOn` first calls `localServerTurn(apiUrl,
+   signal)` (`chat.ts:219`). The idle timer and the liveness probe start
+   after the wait (`chat.ts:220-230`). The `finally` of the request frees
+   the slot (`chat.ts:410`).
+2. The key is the URL origin (scheme, host and port), or the raw URL when
+   it does not parse (`queue.ts:10-12`).
+3. One request runs at a time (`AT_ONCE = 1`, `queue.ts:4`). The comment
+   names llama.cpp (b12110, `--kv-unified`) as the reason
+   (`queue.ts:1-3`). The limit is the same for Ollama and LM Studio.
+   `367bcff4ab` removed a sentence that said that those servers "queue a
+   second request themselves".
+4. First in, first out. The release gives the slot straight to the next
+   request that waits (`queue.ts:28`, `:36-37`). With no request waiting,
+   the entry goes at 0 (`queue.ts:38`).
+5. A signal that is already stopped throws at once (`queue.ts:16`). A
+   waiting request that is stopped leaves the line and rejects with the
+   reason of the signal (`queue.ts:24-27`). A second call of the release
+   does nothing (`queue.ts:33-35`).
+6. The map is module state. So all bots, threads and engine instances of
+   the process that use one origin share the line (test
+   `openai-chat-local-context.test.ts:260`). A text job goes through
+   `completeOn` too (`chat.ts:976`), so a title or a summary waits in the
+   same line. Inferred from the code.
+7. The wait has no time limit of its own and sends no event. It ends when
+   the request ahead ends or the turn stops. Each request ahead has its
+   own idle timer, so the wait ends in practice. Inferred.
+8. A request to a provider on the internet does not wait (test
+   `openai-chat-local-context.test.ts:296`).
+
+**Cited lines that move by `26a102f16`**
+
+The code at each new line is the same, unless the row says otherwise.
+The rows at `54a74441f` were mapped by their code, not by an offset.
+
+| Cite in this file | Line at `26a102f16` |
+|---|---|
+| `chat.ts:432-446`, `:432-433`, `:443-446` at `eb9059671` (section "Changes up to `eb9059671`", now moved there) | `:438-452`, `:438-439`, `:449-452` |
+| `chat.ts:793-796` at `eb9059671` (the same) | `:825-828` |
+| `chat.ts:675-678` at `eb9059671` (the same) | `:697-700`. The window lookup is now `windowOf` (`:181`, `:697`) |
+| `chat.ts:243` at `eb9059671` (the same) | `:248` |
+| `chat.ts:178` at `54a74441f` (`refusedWindows`, section "Changes up to `54a74441f`") | `:180` |
+| `chat.ts:633` at `54a74441f` (the window of a refusal is kept) | `:645` |
+| `chat.ts:675`, `:676` at `54a74441f` (the window is forgotten, then sent) | `:696`, `:697-700` |
+| `chat.ts:554-557` at `54a74441f` (a local model waits for every server) | `:560-563` |
+| `size.ts:108-157` at `54a74441f` (`smallerResend`) | `:109-162` |
+| `size.ts:128-132`, `:139-140`, `:139` at `54a74441f` (`dropWithResults`) | `:130-134`, `:143-144`, `:143` |
+| `size.ts:106-107` at `54a74441f` (the comment "the newest round is kept whole") | `:106-108`. The comment now adds the rule of `newestLast` |
+| `server/drivers/chat-size-limit.ts:133` (section 9, the request is never replaced) | `:135` |
+| `size.ts:57`, `:30-34`, `:43-53` at `54a74441f` | the same |
 
 ## 2. Files read completely
 
@@ -562,9 +803,12 @@ time:
   `openai-compat.test.ts:1178-1230`
 
 **The streaming core** (in `server/drivers/`): `openai-chat.ts` (999, 957
-at `54a74441f`), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
+at `54a74441f`, 956 at `eb9059671`, 992 at `26a102f16`, the diff of the
+range read in full), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
 (188, 230 at `54a74441f`),
-`openai-chat-refusals.ts` (119), `chat-text-tool-calls.ts` (164),
+`openai-chat-refusals.ts` (119), `chat-text-tool-calls.ts` (164, the diff
+of the range read), `chat-context-room.ts` (118, new in v0.1.194, all
+read), `local-server-queue.ts` (40, new in v0.1.194, all read),
 `chat-announcement.ts` (42), `runtime-notice-error.ts` (15).
 
 **Retry and errors:** `server/drivers/retry.ts` (258, 271 at `54a74441f`),
@@ -832,6 +1076,13 @@ into pieces across chunks. `ChatToolCalls` joins them (`protocol.ts:79-188`):
      `openai-compat-idle.test.ts:95-113`).
    - The probe stops a server that froze soon, long before the idle limit
      (`:75-93`).
+6. (changed in v0.1.194) For a local model, each request first waits for
+   its turn at the local server: one request at a time for each URL
+   origin, for all bots of the process (`server/drivers/local-server-queue.ts:4`,
+   `:15-40` at `26a102f16`). The idle timer and the liveness probe start
+   only after that wait, and the wait has no limit of its own
+   (`server/drivers/openai-chat.ts:219-230` at `26a102f16`). See "Changes
+   up to `26a102f16` (v0.1.195)".
 
 ### 3.7 From deltas to events
 
@@ -841,6 +1092,10 @@ into pieces across chunks. `ChatToolCalls` joins them (`protocol.ts:79-188`):
    came, reasoning too) and `answerStreamed` (answer text came).
 2. **Text held back for tool calls written as text.** This applies only
    to a local model with tools (`chat-text-tool-calls.ts:139-156`).
+   (changed in v0.1.194) `TextCallHoldback.said()` gives the text that
+   was already shown. A cut reply of a local model with tools keeps only
+   that text (`server/drivers/chat-text-tool-calls.ts:159-161`,
+   `server/drivers/openai-chat.ts:607` at `26a102f16`).
    - `TextCallHoldback` shows nothing while the reply starts with `{` or a
      backtick. Such a reply may be one tool call written as JSON.
    - It holds back a tail that may be the start of `<tool_call>` or
@@ -888,6 +1143,12 @@ into pieces across chunks. `ChatToolCalls` joins them (`protocol.ts:79-188`):
       tools, and the turn used fewer than 8 continuations
       (`protocol.ts:28-31`). The comment for the local model: "a cut reply
       there may be half a call and stays a failure" (`protocol.ts:26-27`).
+      (changed in v0.1.194) The local model with tools is still not
+      continued, but its turn no longer fails at the first cut. It gets
+      one recovery between two tool rounds: a shorter prompt, the note
+      `CUT_OFF_NOTE` and `turn.retrying { reason: "context_full" }`. A
+      second cut fails the turn with a plain message about the full
+      window. See "Changes up to `26a102f16` (v0.1.195)".
    2. The driver does not send `item.completed` yet. The class
       `ContinuedReply` keeps the masked text of each piece
       (`cut.ts:35-45`, `chat.ts:590`, `:736-738`).
@@ -914,6 +1175,12 @@ into pieces across chunks. `ChatToolCalls` joins them (`protocol.ts:79-188`):
       a cut with reasoning text only (from the code, the test at
       `openai-chat.test.ts:1368` checks only the error), and a finish
       reason that is not `stop` or `length`.
+      (changed in v0.1.194) For a local model with tools, the item of the
+      shown text still goes out before the cut is handled
+      (`server/drivers/openai-chat.ts:706`, `:708` at `26a102f16`). Then
+      a retry with `context_full` follows, or, at the second cut, the
+      error of `cutOffMessage` and not "provider did not finish the
+      response (length)".
 
 The bus of the server then joins the deltas of one stream that come
 within 50 ms (`DELTA_MERGE_MS`, `bus.ts:116-126`). It sends a waiting delta
@@ -941,7 +1208,23 @@ cases are tried in this order:
    is an assistant tool call is dropped together with its tool results,
    and a tool result is never dropped alone (`chat-size-limit.ts:128-132`,
    `:139-140`). The driver also keeps the window of a llama.cpp refusal
-   for the model (`chat.ts:633`).
+   for the model (`chat.ts:633`). (changed in v0.1.194) For a local model,
+   the driver also trims the prompt before each request, to keep room
+   for the reply. The trim uses `smallerResend` with the option
+   `newestLast`, so the tool output that the model has not read yet goes
+   last (`server/drivers/openai-chat.ts:589-590`,
+   `server/drivers/chat-size-limit.ts:136-148` at `26a102f16`). The
+   resend after a refusal still uses the old order. See "Changes up to
+   `26a102f16` (v0.1.195)".
+
+   **Local server out of room** (changed in v0.1.194). At `26a102f16` the
+   driver tries one more case after this one. A local server whose shared
+   KV cache is full gets the same request again, at most 2 times in a
+   round, with a backoff, and `turn.retrying { reason: "overloaded" }`.
+   The driver does this only before answer text streams, and only when the
+   prompt fits the window. The check reads
+   the words of llama.cpp b12110 (`server/drivers/openai-chat.ts:655-662`,
+   `server/drivers/chat-context-room.ts:57-62` at `26a102f16`).
 4. **Tool call refused** (Groq `tool_use_failed`, oMLX `invalid_tool_call`
    or `incomplete_tool_call`): if no answer text streamed, `turn.retrying {
    reason: "tool_use_failed", delayMs: 0 }` and send again with no wait.
@@ -1004,6 +1287,9 @@ The numbers (`retry.ts:6-9`, `:225-229`):
   one counter, so together they send at most 3 requests. The other resends
   (too many tools, reasoning replay, request too large, tools parameter) do
   not use this counter. So one turn can send more than 3 requests.
+  (changed in v0.1.194) The retry of a full local cache has its own
+  counter, `busyRetries`, at most 2 in a round
+  (`server/drivers/openai-chat.ts:587`, `:656` at `26a102f16`).
 - Backoff bases 1 s, 3 s, 8 s, with ±25% random spread. Attempt 0 waits
   0.75-1.25 s, attempt 1 waits 2.25-3.75 s. The chat driver never reaches
   the 8 s step, because it stops at attempt 2.
@@ -1211,6 +1497,9 @@ Our plan does not have this API (section 7).
 | Update (v0.1.186): at the limit of 8 continuations | The same, then `runtime.error "The reply was still cut at the output limit after 8 continuations; ..."`, `turn.completed { ok: false }` |
 | Update (v0.1.186): an error or a Stop in a chain of pieces | `content.delta` × n, then `item.completed` with the pieces that finished, then (`runtime.error`), `turn.completed { ok: false }` |
 | Update (v0.1.186): a cut stream after tool rounds | ..., `turn.retrying { reason: "stream_truncated" }` or `"stream_cut"`, (wait), the same request again |
+| (changed in v0.1.194) a local model with tools, the first `finish_reason: "length"` since the last tool round | `content.delta` × n (only the text that the hold-back showed), `thread.token-usage.updated`, `item.completed` with the shown text if it is not blank, `turn.retrying { attempt: 1, delayMs: 0, reason: "context_full" }`, then the next round with the note `CUT_OFF_NOTE` (`server/drivers/openai-chat.ts:706-715` at `26a102f16`) |
+| (changed in v0.1.194) the same, the second cut before a tool round | The same first events, then `runtime.error` with the text of `cutOffMessage`, `turn.completed { ok: false }` (`openai-chat.ts:709` at `26a102f16`) |
+| (changed in v0.1.194) a local server whose shared cache is full, before answer text | ..., `turn.retrying { reason: "overloaded" }`, (wait 1 s or 3 s, with a spread), the same request again (`openai-chat.ts:656-661` at `26a102f16`) |
 
 ### 3.14 The host
 
@@ -1282,6 +1571,19 @@ Update (v0.1.190): the chat driver can now set `contextWindow` of
 `thread.token-usage.updated` to the window that a local server refused a
 request with (llama.cpp `n_ctx`), until a larger request goes through
 (`chat.ts:675-676`).
+
+(changed in v0.1.194) `turn.retrying` has two more reasons from the chat
+driver: `context_full` (a cut reply of a local model with tools, always
+`attempt: 1`) and `overloaded` (a full shared cache of a local server).
+`context_full` is a new value of the list of the turn record
+(`server/perf/turn-record.ts:26` at `26a102f16`). The native log line
+`out` can have `trimmed: "reply_room"` with `tokensBefore` and
+`tokensAfter`, and the line `in` can have `cutOff: "length"`
+(`server/drivers/openai-chat.ts:590`, `:712` at `26a102f16`). The data
+of the room is in memory only, for one turn
+(`server/drivers/chat-context-room.ts:64-70`). The line of each local
+server is in memory only, for the process
+(`server/drivers/local-server-queue.ts:8`).
 
 **A chunk of the stream**, as the tests send it
 (`openai-chat-stream-retry.test.ts:24-25`, `openai-chat.test.ts:841-843`):
@@ -1551,6 +1853,12 @@ answer is empty.
   our plan. The plan has one generic chat service.
 - **The text held back for tool calls written as text.** Not needed until
   tools (step 12).
+- (changed in v0.1.194) **The room in a local model's window, the
+  recovery of a cut reply, the retry of a full local cache and the line
+  for each local server.** Not in our plan. The first chat driver of step
+  5 has no tools, so it has no cut tool call. The room and the line help
+  a local server with any request, so they can come with step 5 or with
+  P33. The plan file has the proposals.
 - **Error codes.** D20 has `setup`, `engine_failed`, `internal`. The
   reference has a free message, three flags and a reason string.
 
@@ -1602,7 +1910,12 @@ answer is empty.
    (`index.ts:6622`). One counter in the driver, and an event that says
    "attempt 2 of 3, wait 1.2 s" with the real numbers. Update (v0.1.186):
    the problem stays. The lines are now `chat.ts:678`, `:695`, `:702`,
-   `:717-718` and `index.ts:6609`.
+   `:717-718` and `index.ts:6609`. (changed in v0.1.194) The problem is
+   larger. A round now has four counters: `attempt`, `resends`,
+   `busyRetries` and, for the turn, `cutOffs`
+   (`server/drivers/openai-chat.ts:534`, `:585-587` at `26a102f16`).
+   `context_full` always says attempt 1 (`:714`), and `overloaded`
+   counts its own retries (`:657-658`).
 5. **All services retry the same way.** In the reference, only the generic
    service and the xAI service retry a 429 or a 5xx (`compat.ts:439`, `grok.ts:55`).
    They opt in through a test environment variable in production code. The
@@ -1618,6 +1931,10 @@ answer is empty.
    because the words of its error match the new pattern
    (`responses.ts:265`, `retry.ts:48`, section 3.10). The point stays for
    us: one error type from each parser, not a match of words.
+   (changed in v0.1.194) One more case reads words: a full shared cache of
+   a local server is found by the words of llama.cpp b12110
+   (`server/drivers/chat-context-room.ts:57-62` at `26a102f16`). A server
+   build with other words gets no retry.
 7. **Fail at the first bad frame.** The reference keeps reading after a
    frame that does not parse, shows the text, and fails only at the end
    (`chat.ts:385`, `protocol.ts:162`). Our parser can return an error at
@@ -1634,6 +1951,12 @@ answer is empty.
    `length`. In each one, `answer.end()` sends the item (`chat.ts:738`)
    before the error (`chat.ts:747`, `:751-752`). The lines `chat.ts:747`
    and `:756-757` of `3aec210` are now `chat.ts:737-738` and `:751-752`.
+   (changed in v0.1.194) A local model with tools no longer fails at the
+   first cut, but the order stays: the item of the shown text goes out
+   (`server/drivers/openai-chat.ts:706` at `26a102f16`), then a retry
+   with `context_full`, or at the second cut the error (`:708-715`).
+   Inferred from the order of the code: a recovered reply shows as two
+   items, the shown part and then the rest.
 9. **Separate limits for the first byte and between pieces.** The
    reference has one idle timer that also covers the wait for the model
    and the headers (`chat.ts:271`). A local model that loads slowly then
@@ -1763,3 +2086,23 @@ answer is empty.
   from the commit line and the new bundle test.
 - The lines of `chat.ts` (`server/drivers/openai-chat.ts`) did not change
   in the range. Its other cites are not checked again.
+
+**Not verified in the update to v0.1.195:**
+
+- That a recovered cut reply shows as two items in the window. No test
+  counts the items (`server/drivers/openai-chat-local-context.test.ts:214-225`
+  checks only the last one).
+- How a real llama.cpp, Ollama or LM Studio server acts with one request
+  at a time. The reference states its llama.cpp facts for build b12110
+  only (`server/drivers/local-server-queue.ts:1-3`,
+  `server/drivers/chat-context-room.ts:57-59`).
+- Whether a path between `localServerTurn` and the `try` of `completeOn`
+  can throw and keep the slot (`server/drivers/openai-chat.ts:219-231`).
+  The lines start a timer and an optional probe. Inferred: a low risk.
+- How often a local model has no known window, so that the room does
+  nothing. Only the code says that `fit` needs a window
+  (`server/drivers/chat-context-room.ts:104-105`).
+- The cites of this file at `3aec210` and `e1cc6a290` in `chat.ts` are
+  not mapped to `26a102f16`. Only the cites at `54a74441f` and
+  `eb9059671` are in the table of the section "Changes up to
+  `26a102f16`".

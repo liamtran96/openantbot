@@ -21,6 +21,13 @@ files of the commits from `b73c43d5e` to `eb9059671`, with lines at
 `eb9059671`. The commits from `54a74441f` to `b73c43d5e` are not read for
 this file. All other parts are at `ad27f0716`.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+covers only `eb9059671..26a102f16`. The store tried a SQLite registry and
+returned to `bots.json`, a `/btw` side question can become a fork, and
+the Claude retry now runs on the Claude Agent SDK. The section "Changes up
+to `26a102f16` (v0.1.195)" lists the changes. The statements that they
+make wrong end with "(changed in v0.1.194)" or "(changed in v0.1.195)".
+
 Scope:
 
 - **In full:** message branches (edit, rewind, the version switcher, Undo),
@@ -310,6 +317,122 @@ These read files change no statement of this file:
 - `engine-updates-host.ts` (`ac1c8436d6`): the Antigravity updater has one
   channel. See [`engines-and-accounts.md`](engines-and-accounts.md).
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20) for the
+files of this feature. The tag v0.1.194 is commit `3e72ebf792`. The tag
+v0.1.195 is commit `26a102f16`. Each line number in this section is at
+`26a102f16`. The problem numbers are the rows of section 5 of
+[`../changelog.md`](../changelog.md), as in section 8.2.
+
+1. **The store tried SQLite for `bots.json`, then returned to JSON**
+   (`947bc286c6`, `c986ae827f`, `f1c7c14a8f`, all v0.1.194). The first
+   commit added a SQLite registry, off by default. The second commit
+   dropped it. Its text: "It was off by default and not safe to turn on:
+   commits were not synced to disk, a rewritten bots.json replaced newer
+   rows on the next start, turning it off lost everything since, other
+   readers of bots.json saw stale data, and backups copied private
+   threads raw. The faster digest and one-thread rollback stay." The store
+   now makes a `JsonRegistry` again (`server/store.ts:269`). So `rewound`,
+   `resumeCursors` and `lastInstanceId` stay in `bots.json`, as sections
+   3.13 and 4.2 say. Problem: 6 (a feature added then reversed).
+2. **A rollback snapshot of one thread** (`947bc286c6`, v0.1.194).
+   `commitRegistryChange` takes an optional `touchedTask`. With it, the
+   snapshot copies the fields of the record and that one task only, not
+   each task of the bot (`server/registry-save.ts:15-38`). The doc
+   comment states the rule: the change must touch only the fields of the
+   record and that task (`:15-17`). Nothing checks the rule.
+   `commitBotChange` passes it (`server/store.ts:629-630`). The behaviour
+   of a failed save does not change: memory is restored, and the error is
+   thrown (`registry-save.ts:22-26`). So item 1 of section 8 holds.
+3. **A needs-setup mark clears on the engine of the next turn**
+   (`6a9b18bb4f`, v0.1.194). A good turn now clears a `dead` mark also
+   when the next engine of the marked conversation is the engine that
+   answered (`server/host/setup-recovered.ts:35`, `:41`). The next engine
+   is the model of the thread, else the default of the bot. Before, only
+   the engine that the thread last used (else its set engine) counted, so
+   a mark stayed when the bot moved to a new default. The release text: "Needs-setup clears
+   once the new default answers". Section: 3.12 (item 5 of the list "How a
+   busy state that is wrong is cleared"). Problem: 7.
+4. **Side questions (`/btw`) and a fork from them** (`88c94a39eb`,
+   `5ad6223a86`, `ceadfa012a`, `bc3309d428`, all v0.1.194). A person asks
+   a question beside a chat, and nothing of it reaches the chat.
+   - The side conversation is kept in memory only: "a restart, an hour
+     untouched or a dismissal ends one" (`server/side-conversations.ts:38`,
+     idle time `:31`, at most 500 `:32`). Only the person who started it
+     may read, continue, fork or drop it (`:6`).
+   - The answer is a tool-free one-off call on the engine of the
+     conversation (`server/routes/side-question.ts:24-25`), with a limit of
+     120 s (`:13`). One answer at a time runs for each side conversation
+     (`:41-42`). A bot that may not run a chat turn may not answer either
+     (`:71`).
+   - Limits: 4,000 characters for a question, 20 exchanges, the last 10
+     text messages of the active path, and 4,000 tokens for an answer
+     (`shared/side-question.ts:26-35`).
+   - The context reads the active path up to an anchor message. An edit
+     that moves the anchor off the active path ends the side conversation
+     (`sideContext`, `shared/side-question.ts:42-54`).
+   - A fork with `side` makes a new thread from the anchor with
+     `forkTask`, then appends each turn of the side conversation with one
+     `appendMessage` call each. If an append throws, the route deletes the
+     new thread. Then it drops the side conversation
+     (`server/routes/tasks.ts:185-198`). These are separate writes, not
+     one transaction. Inferred: a crash between them leaves a fork with a
+     part of the side turns.
+   - Sections: 3.2 (a new way to make a branch of a conversation), 3.5,
+     4.1. Problems: 1 (state lost at a restart: by design here) and 8.
+5. **The Claude retry runs on the SDK** (`963b643762`, v0.1.195). The steps
+   of section 3.10 stay. `finalizeClose` is now at
+   `server/drivers/claude.ts:1410-1528`. The asks of the process take the
+   place of the broker in it. A `result` after a Stop books its cost
+   (`:1308-1312`). A relaunch still emits `turn.started` again with the
+   same turn id (`:1544`). Section: 3.10.
+6. **Row 17 of 3.1, steering** (`963b643762`, v0.1.195). The prompt goes
+   on the input of the query, never on argv, and the input stays open for
+   steers and the next turn (`server/drivers/claude.ts:1546-1547`). A
+   steer during the start-up of the CLI returns "steered" before the
+   write (`:1606-1612`). A steer after a Stop is refused (`:1594`). The
+   fact of row 17 holds: the input does not close after the prompt.
+7. **A retired turn also clears its tool messages** (`5ffaf742b3`,
+   v0.1.194). `RetiredTurnRegistry` takes an `onRetire` callback
+   (`server/turn-dispatch-guard.ts:26-35`). The server passes the
+   `retire` function of its tool turn messages (`server/index.ts:2268`).
+   No statement of 3.6 changes.
+8. **A summary with nothing to do is "skipped"** (`8c372723c1`, v0.1.194).
+   A warm summary that finds nothing to fold returns `nothingToDo`
+   (`server/warm-summary.ts:46`, `server/host/warm-summary-host.ts:208`),
+   and the log says "skipped", not "failed" (`warm-summary.ts:155`).
+   Section: 3.8.
+9. **Background Claude calls use the SDK** (`963b643762`, v0.1.195). The
+   options of a background call are SDK options now
+   (`server/drivers/claude-background.ts:13-28`). `backgroundIsolated` is
+   at `:30-38` (it was at `:32-40` at `eb9059671`).
+
+**Lines that moved.** Each of these files has no diff from the base
+commit of its cite to `eb9059671`, so the cite moves with the diff
+`eb9059671..26a102f16`.
+
+| File | Base of the cite | Cite in this file | At `26a102f16` |
+|---|---|---|---|
+| `server/registry-save.ts` (76, now 85 lines) | `ad27f0716` | `:16-25`, `:59-64`, `:1-71` | `:18-27`, `:68-73`, `:1-80` |
+| `server/runtime/capabilities.ts` (66, now 65 lines) | `ad27f0716` | `:12-15`, `:15`, `:40-53` | `:12-15`, `:15`, `:39-52` |
+| `server/host/setup-recovered.ts` (47, now 50 lines) | `ad27f0716` | `:18`, `:18-43` | `:19`, `:19-46` |
+| `server/turn-dispatch-guard.ts` (178, now 181 lines) | `ad27f0716` | `:109-167` | `:112-170` |
+| `server/contracts.ts` | `54a74441f` | `contextWindow` `:553-554`, `:553` | `:567-568`, `:567` |
+| `server/drivers/claude-background.ts` | `eb9059671` | `:32-40` | `:30-38` |
+
+The cites of `server/drivers/claude.ts`, `server/side-jobs.ts` and
+`server/store.ts` stay at their old commits. These files changed between
+their base and `eb9059671`.
+
+The writer checked these commits too. They touch a file that this file
+cites, but they change no statement of this file: `36b4e3337b` (the
+approval level of a thread back on the model of its bot), `a4f3367465`
+(images), `26a102f16a` (`taskByThread` uses one lookup, so a bot with
+thousands of threads does not stall the server, `server/store.ts:1971-1973`),
+`08555d2757` and `b9f47c2692` (the engine table of `capabilities.ts`),
+and `52c1df3702` (spending in `routes/tasks.ts`).
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its group of files completely,
@@ -528,7 +651,7 @@ record.
 | 14 | Activity state on the server: five states, `busy` derived (v1:434-455) | Partly built. **In full**, 3.12 | `packages/phone-protocol/src/wire.ts:88`, `server/store.ts:124`, `:1611-1636` | Six states. `busy` is stored, not derived. `no-signal` has no setter |
 | 15 | A raw event inspector, with the driver generation of each event (v1:457-469) | Partly built: no generation | `server/routes/status.ts:119-134`, `server/thread-events.ts:8-11`, `:140-234`, `src/components/InspectorPanel.tsx:19`, `:195-211` | v2 moved it up to 1.2 (v2:67-72). `turn.progress` shows live and is not logged (`server/harness/bus.ts:105-108`) |
 | 16 | A driver for local models (Ollama, LM Studio, vLLM), with pruning of old tool results (v1:475-505) | Built, by another design | `server/drivers/openai-compat.ts:94-111`, `:190-193`, `server/drivers/ollama.ts:7-12` | One `openai-compat` driver with a `catalog` kind. The pruning was not found |
-| 17 | Steering in the middle of a turn (v1:507-538) | Built | `server/contracts.ts:329`, `:382`, `server/drivers/claude.ts:1787`, `:1796-1815` | The plan feared that stdin closes after the prompt. It stays open now. See `queue-and-steer.md` |
+| 17 | Steering in the middle of a turn (v1:507-538) | Built | `server/contracts.ts:329`, `:382`, `server/drivers/claude.ts:1787`, `:1796-1815` | The plan feared that stdin closes after the prompt. It stays open now. See `queue-and-steer.md`. At `26a102f16` the prompt goes on the input of the SDK query, which stays open (`claude.ts:1546-1547`) (changed in v0.1.195) |
 | v2 1.4 | A working folder for each bot (v1:611-612, v2:79-87) | Built, and also for each thread | `server/bot-cwd.ts:9-32`, `server/routes/bot-patch.ts:493` | |
 | — | Message branches with a version switcher. v1 says "do not rebuild" (v1:99-105) | Built (commit `aac0cf212`, 2026-08-13). **In full**, 3.2 to 3.5 | `server/store.ts:1109-1120`, `:1199-1234`, `server/routes/bot-messages.ts:527-597` | A tree view was deferred (v1:570-572) |
 
@@ -844,7 +967,9 @@ The edit, the switch and their error paths on the client are in section 5.
 
 ### 3.10 Retry in the Claude driver
 
-`finalizeClose`, `server/drivers/claude.ts:1641-1769`:
+`finalizeClose`, `server/drivers/claude.ts:1641-1769` (`:1410-1528` at
+`26a102f16`, on the Claude Agent SDK. The steps stay. See item 5 of the
+section "Changes up to `26a102f16` (v0.1.195)") (changed in v0.1.195):
 
 1. Stop the process tree. If that fails, warn and stop (`:1644-1650`).
 2. The person pressed Stop: end the turn `interrupted` (`:1653-1654`).
@@ -971,7 +1096,10 @@ How a busy state that is wrong is cleared:
    (`index.ts:4934`, `server/host/idle-threads.ts:26-39`).
 5. A `dead` thread has no time limit. It clears at the next dispatch, after
    a good turn on the same engine, or at a restart
-   (`server/host/setup-recovered.ts:18-43`).
+   (`server/host/setup-recovered.ts:18-43`). At `26a102f16` a good turn
+   also clears it when the next engine of the thread, the default of the
+   bot, is the engine that answered (`setup-recovered.ts:35`, `:41`)
+   (changed in v0.1.194).
 
 ### 3.13 A restart
 
@@ -1479,3 +1607,15 @@ These are good, and step 8 can copy them:
   (`server/host/resume-check.ts:61`). Inferred from the code.
 - `server/index.ts` was read only at line 7689 for this update.
 - The commits from `ad27f0716` to `fa1a92378` (the catch-up batch).
+
+**Not verified in the update to v0.1.195:**
+
+- That a crash between `forkTask` and the appends of a side fork leaves a
+  fork with a part of the side turns (`server/routes/tasks.ts:185-198`).
+  Inferred from the code. Nobody ran it.
+- Whether each `change` that passes `touchedTask` touches only that task.
+  Only `commitBotChange` (`server/store.ts:629-630`) was read, not each
+  caller.
+- The SQLite registry of `947bc286c6` was not read. Its five risks come
+  from the text of `c986ae827f`.
+- The `/btw` UI and `server/routes/fork-request.ts` beyond `:4-9`.

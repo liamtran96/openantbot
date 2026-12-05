@@ -3,8 +3,9 @@
 The proposals from the research file
 [`../research/features/turn-limits.md`](../research/features/turn-limits.md)
 (batch 5, reference commit `ad27f0716`, updated on 2026-12-01 to commit
-`54a74441f`, the tag v0.1.190, and on 2026-12-02 to commit `b73c43d5e`,
-the tag v0.1.192). The steps, the pull requests and the
+`54a74441f`, the tag v0.1.190, on 2026-12-02 to commit `b73c43d5e`,
+the tag v0.1.192, and on 2026-12-05 to commit `26a102f16`, the tag
+v0.1.195, for the range from `eb9059671` only, see the last section). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -192,3 +193,63 @@ proposal for this file.
   `b73c43d5e` the constant 200 is gone, and `:144` is
   `MAX_ANNOUNCEMENT_NUDGES = 3`. Cite `server/config-switches.ts:12-14` for
   the 200.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+Each line in this section is at `26a102f16`. This update reads only the
+range from `eb9059671` (v0.1.193) to `26a102f16`. The range from
+`b73c43d5e` to `eb9059671` waits for the catch-up batch. This update has
+no new proposal for this file and marks no proposal overtaken. The new
+proposals of the same changes are P1420 and P1421 of
+[`chat-streaming.md`](chat-streaming.md) and P1422 of
+[`chat-driver-tool-calls.md`](chat-driver-tool-calls.md).
+
+- **P33 (the chat tool loop).** The reference has new limits in the chat
+  loop. Add them to the `TurnLimits` struct of P33 with these values, or
+  leave them out with a reason:
+  - At most 100 configured MCP servers in a turn, and the built-in
+    servers do not count (`server/mcp-registry.ts:117`,
+    `server/drivers/chat-mcp-tools.ts:556`). The source line of P33
+    `server/drivers/chat-mcp-tools.ts:114` and the limit of 32 servers in
+    the research are out of date.
+  - Configured servers start 8 at a time (`chat-mcp-tools.ts:88`).
+  - One recovery from a reply of a local model cut by a full context,
+    between two tool rounds (`server/drivers/openai-chat.ts:534`, `:709`,
+    `:771`).
+  - 2 retries of a full shared cache of a local server in one round,
+    after 1 s and 3 s (`openai-chat.ts:587`, `:656-661`,
+    `server/drivers/retry.ts:9`).
+  - 6 trim rounds before a request of a local model
+    (`server/drivers/chat-context-room.ts:13`).
+  - The 32 calls in one reply, the 3 nudges and the config field
+    `maxTurnToolCalls` did not change (`openai-chat.ts:147`, `:539`,
+    `:769`).
+- **P133 (a time limit for a whole turn).** One more wait has no time
+  limit. A local model request waits for its turn on the server, one
+  request at a time, and the idle timer starts only after this wait
+  (`openai-chat.ts:219-230`, `server/drivers/local-server-queue.ts:4`).
+  P1420 of [`chat-streaming.md`](chat-streaming.md) proposes a limit and
+  an event for this wait. The source line of P133
+  `server/drivers/openai-chat.ts:623` is now the round loop at `:572`.
+- **P129 (a typed reason).** The reference has two new reasons of
+  `turn.retrying` as strings: `"context_full"` and `"overloaded"`
+  (`openai-chat.ts:657-658`, `:714`). A stop after the second cut is
+  still an English text (`server/drivers/chat-context-room.ts:50-55`). So
+  the reason of a spent limit is still in the text only.
+- **P134 (a capability for the tool deadline).** The Pi deadline is
+  still 960 s. Its line moved again: `server/drivers/pi-mcp-extension.ts:94`
+  (at `54a74441f`) is now `:104`, and the value comes from
+  `server/drivers/agents-tool-limit.ts:4`. The permission wait of the
+  Claude engine moved to `server/drivers/claude-asks.ts:46` (15 minutes).
+  A question of the Claude engine has no timer (`:62`).
+- **P1006 (the tool-count limit is a config field).** The count limit
+  matters less now. The tool menu of the chat driver puts tools behind
+  the tool search also when the listed tools beyond the core servers pass
+  10 % of the context window, and also for a provider with no count limit
+  (`server/mcp-tool-menu.ts:9-11`, `:45-50`). The list of hosts with no
+  limit and the learned limit in memory did not change in the range. The
+  problem of P1006 stays for the count.
+- **Lines that moved in "New facts from the update to `b73c43d5e`".**
+  `server/drivers/openai-chat.ts:533` is now `:539`, `:738` is now `:769`,
+  `:734-738` are now `:765-769`, `:862` is now `:898`, and `:144` is now
+  `:147`.

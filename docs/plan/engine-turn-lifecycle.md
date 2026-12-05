@@ -6,7 +6,8 @@ The proposals from the research file
 2026-11-28 to commit `e1cc6a290`, after the tag v0.1.186, and on
 2026-11-29 to commit `238f2c67e`, the version commit of v0.1.187, and on
 2026-12-02 to commit `54a74441f`, the tag v0.1.190, and on 2026-12-03 to
-commit `eb9059671`, the tag v0.1.193). The steps, the pull
+commit `eb9059671`, the tag v0.1.193, and on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195). The steps, the pull
 requests and the order are in [`README.md`](README.md). The author decides
 each proposal. Then it becomes a decision, a pull request or a choice, and its
 text leaves this file. A path that starts with `crates/`, `docs/plan/`,
@@ -330,7 +331,11 @@ other paths are in the reference project.
     (v0.1.181).
 - **P605 (choice, step 9 if the steering engine is the adapter of step 9,
   else later). The steering engine writes only an engine home that we
-  own.** Write the follow-up setting only into an engine home that we own,
+  own.** **Overtaken by v0.1.195.** Commit `08555d2757` (v0.1.194) removed
+  `server/drivers/acp/grok.ts`. The SDK coding engine that replaced it
+  steers with a second prompt and a `folded` test on the reply, and writes
+  no config file for it (`server/drivers/grok-build/driver.ts:137-141` at
+  `26a102f16`). The text below stays as the record. Write the follow-up setting only into an engine home that we own,
   with the atomic write of step 6. Report the steer capability after the
   driver reads that config. Then a "queue" setting queues the message at
   once.
@@ -886,3 +891,201 @@ of its table.
   `:233-237`. `a224fc748b` adds one more text rule: "reached your
   specified API usage limits" is `quota` (`retry.ts:55`). The verdict still
   comes from words.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.194, v0.1.195)". Each line of the reference here is at
+`26a102f16`, the tag v0.1.195. The lead gives these proposals their
+P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the order
+of its table.
+
+- **P1395 (plan, steps 3 and 9, `bot-engine` and `bot-core`, with P65). A
+  stop asks the engine first and closes it after a fixed time.**
+  `Driver::interrupt` sends the engine's own stop request and returns. The
+  runtime waits for the end of the turn for a fixed time, 10 s by default.
+  When the time ends, the driver closes the process and the turn ends as
+  `Interrupted`. A turn whose prompt did not reach the engine ends at once.
+  - Follows the reference: Stop calls `query.interrupt()`, arms
+    `INTERRUPT_SETTLE_MS = 10_000`, and closes the session when the timer
+    fires (`server/drivers/claude.ts:296`, `:1561-1584`). A turn whose
+    message did not go out settles at once (`:1570-1571`). The next turn
+    waits for that settle, at most 10 s + 15 s (`:1586-1590`).
+  - The release problem: 1, "A turn or a wait that does not end". Before
+    v0.1.195, a Claude stop killed the tree at once (research section 3.1,
+    point 11).
+  - **Problem in the reference:** after a kill that is not confirmed, the
+    driver still waits with no limit for a live root ("A live root keeps the
+    verified-stop wait", `claude.ts:566-571`, `:1410-1417`). Inferred from
+    the code, not tested. The release problem: 1, "A turn or a wait that
+    does not end" (v0.1.85, v0.1.132, v0.1.151). Better than the reference:
+    our runtime ends the turn as `Interrupted` with a typed warning after a
+    second fixed time, as P65 asks. The release note of
+    v0.1.195 says, in our words, that Stop pauses Claude Code and closes it
+    only after 10 seconds.
+  - Importance: high. It decides the stop of each driver of step 9.
+- **P1396 (choice, later, the Claude adapter). Show a tool call that ran
+  after Stop, marked as late.** The driver keeps the late `tool_use` and
+  its result, and sends them as a `late` item after the turn ended. The
+  person then sees each action that happened.
+  - **Problem in the reference:** after Stop, the driver drops `assistant`
+    and `stream_event` messages and records their `tool_use` ids
+    (`claude.ts:1157-1161`). It also skips a later `tool_result` for those
+    ids (`:1282`). A tool call that the CLI started before the interrupt
+    reached it can still run. Then the person does not see an action that
+    changed files or sent a message. Inferred from the code, not tested.
+    The release problem: 2, "The same work done or delivered two times, or
+    lost" (v0.1.150, v0.1.182).
+  - Options:
+    - a. Follow the reference: hide each message after Stop.
+    - b. Hide the text, but show each late tool call and its result as a
+      marked item.
+  - Importance: medium.
+- **P1397 (plan, step 9 and the Codex adapter, `bot-engine`). A long MCP
+  server list never goes on the command line.** A driver passes the MCP
+  servers of a turn in a private file or in the session request, never as
+  one argument for each server. A test builds a launch with 100 servers
+  and checks that the command line stays under the Windows cap of 32,767
+  characters.
+  - Follows the reference: "Windows caps a command line at 32,767
+    characters, about 40 proxied URL servers, so a bot's own servers go in
+    the thread's config" (codex-cli 0.172.0,
+    `server/drivers/codex-mcp-mount.ts:12-15`; `codex.ts:449`, `:536`,
+    commit `b13a408317`). One install holds at most 100 servers
+    (`server/mcp-registry.ts:117`).
+  - The release problem: 3, "Windows process control" (v0.1.195, the
+    release note on Codex on Windows with many MCP servers).
+  - Importance: medium.
+- **P1398 (plan, steps 3 and 9, `bot-engine` and `bot-protocol`, with P64).
+  Questions and approvals are events of the driver stream, with no side
+  channel.** A driver turns an engine's question or approval request into
+  one request event on its own event stream. The answer comes back through
+  one method of the `Driver` trait. No socket, pipe or proxy process carries them.
+  - Follows the reference: since v0.1.195 the Claude driver answers
+    `canUseTool` in its own process, and the question tool `ask_user` is an
+    in-process SDK MCP server (`server/drivers/claude-asks.ts:117-161`,
+    `claude.ts:1013-1014`, commits `963b643762`, `8b015a5728`). The old
+    broker socket and proxy are gone.
+  - The release problem: 9, "the approval model". A side socket also needs
+    its own scope checks and a Windows pipe, which an in-process path does
+    not. Inferred.
+  - Importance: high. It fixes the shape of the request events before
+    step 9.
+- **P1399 (plan, step 9, `bot-engine`). An engine start has a time limit.**
+  The driver waits a fixed time for the engine to report that it started.
+  Then it fails the turn with a typed `StartTimeout` and closes the
+  process. A steer that waits for the start then comes back as unread.
+  - Follows the reference: `CLAUDE_START_MS` is 5 min, and the error is
+    "starting up timed out" (`claude.ts:293`, `:1039-1049`).
+  - The release problem: 1, "A turn or a wait that does not end".
+  - Importance: medium.
+- **P1400 (choice, steps 3 and 5, `bot-protocol`). A plan is a typed event,
+  not a tool step.** `bot-protocol` gets a `plan.updated { steps }` event
+  with a status for each step. A driver maps each engine's plan shape to it.
+  - **Problem in the reference:** one plan has two shapes. Codex sends
+    `turn/plan/updated`, and the driver makes it a fake `item.started` named
+    "update_plan" (`codex.ts:1080`, `server/drivers/codex-tool-surface.ts:18-19`,
+    commit `6d3cc08439`). Claude's plan rides the TodoWrite tool item as
+    `todoChecklist` (`claude.ts:1257`). The client must know both tool
+    names. A judgment call: no row of section 5 names it.
+  - Options:
+    - a. Follow the reference: a plan is a tool item.
+    - b. A typed event in `bot-protocol`.
+  - Importance: low.
+- **P1401 (plan, step 9, `bot-engine::acp`). A prompt note and a quiet hint
+  are adapter fields.** An ACP adapter can give a fixed note that goes with
+  each prompt, and a name for a quiet open connection. The core reads only
+  these fields, never the adapter name.
+  - Follows the reference: `AcpSupport` extends `QuietHints`
+    (`server/drivers/acp/core.ts:97`). The core adds `promptNote`
+    (`:1293`) and reads `quietConnection` (`:1300`). Antigravity tells the
+    model not to hold turns open (`server/drivers/antigravity.ts:71-72`,
+    `:227-228`, commits `48ded2b7d6`, `2e921f6962`).
+  - The release problem: 1, "A turn or a wait that does not end"
+    (v0.1.194). The note is a constant, so the rule of `AGENTS.md` on the
+    text of a turn holds.
+  - Importance: low.
+- **P1402 (plan, the Codex adapter and P247, `bot-core`). A change of the
+  team roster does not start a new engine session.** The runtime keeps the
+  roster apart from the stable instructions. A roster change rides as a
+  note in the next turn. Only a change of the stable part counts as new
+  instructions.
+  - Follows the reference: the Codex receipt keeps `roster` and the
+    launched block apart, and the digest leaves the roster out
+    (`server/drivers/codex-instructions.ts:32-41`, `:166`, `:175`;
+    `codex.ts:1318-1322`, commit `8c372723c1`). The release note of
+    v0.1.194 says, in our words, that Codex bots no longer start a new
+    session after a few team edits.
+  - The release problem: 8, "State lost at a restart or a crash", inferred,
+    and 13, because a new session writes the prompt cache again.
+  - Importance: medium.
+- **P1403 (plan, step 9, `bot-engine`). The env scrub of a child matches each
+  letter case.** The function that removes secret names from a child env
+  compares names in upper case. A test passes `openai_api_key` and checks
+  that it is gone.
+  - Follows the reference: `stripCredentialEnv` compares in upper case,
+    because "a copied Windows environment keeps a variable's own casing"
+    (`server/credential-env.ts:69-75`, commit `29c1044b86`). Claude, Codex
+    and the ACP core call it (`claude.ts:130`, `codex.ts:228`,
+    `acp/core.ts:342`).
+  - The release problems: 5, "A secret or an access right in the wrong
+    place", and 3, "Windows process control" (v0.1.194).
+  - Importance: high. It is a security invariant of each driver.
+- **P1404 (plan, step 9, `bot-engine` and `bot-core`). An engine that cannot
+  ask gets no tool that acts on the person's computer.** A driver with no
+  approval requests sets a capability `asks_approval = false`. The runtime
+  then leaves out each local computer tool for that driver, at every
+  approval level.
+  - Follows the reference: "The SDK raises no approval requests", so the
+    SDK coding engine sets `localComputerMcp = false`
+    (`server/drivers/grok-build/driver.ts:63`, `:203-204`, commit
+    `b9f47c2692`). The gate is a capability flag, not a driver name.
+  - The release problem: 9, "the approval model" (v0.1.194).
+  - Importance: medium.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+- **P605:** overtaken (see its entry). The steering engine and its
+  `config.toml` write are gone since `08555d2757` (v0.1.194).
+- **P65 and P1395:** a Claude Stop now calls `query.interrupt()` first and
+  kills the session only after 10 s (`claude.ts:296`, `:1579`). The gap of
+  P65 stays: after a kill that is not confirmed, a live root keeps the
+  verified-stop wait with no limit (`claude.ts:566-571`, `:1410-1417`).
+- **P1202 and P589:** a Claude steer while the CLI still starts up returns
+  `steered` before the write. "A CLI that never starts fails the turn,
+  which offers them again" (`claude.ts:1606-1611`). The open case: when
+  `writeUser` refuses the write because of a Stop or a new turn
+  (`:618-634`), the steer only removes its uuid. Inferred: the server can
+  then keep a steered message that the CLI never read. A steer after Stop is refused
+  (`:1594`). The echo still only deletes the uuid (`claude.ts:1276-1279`),
+  so the read signal of P589 is still not passed on.
+- **P602:** `sawStreamDelta` is still set only on `text_delta`
+  (`claude.ts:1214`), and `answered` is at `:1248`.
+- **P608:** the grace is `claude.ts:286` and the silence limit is `:290`.
+  The hold logic is `:1358-1376`.
+- **P603:** `OMB_CLAUDE_INHERIT_USER_CONFIG` is at `claude.ts:136-137`. A
+  second switch `OMB_CLAUDE_USER_HOOKS=1` adds only the person's hooks. It
+  is read only from the server's own env, never for a guest
+  (`claude.ts:839-845`, commit `5ffaf742b3`, v0.1.194).
+- **P601:** an unknown CLI version still supports every flag
+  (`server/drivers/claude-cli-version.ts:40-42`). The new floor is
+  `CLAUDE_TOOL_DEFER_FLOOR` 2.1.285, asked only while tool search is on
+  (`:33`, `:45-73`). Commit `5d0fc31c64` adds the floor and its notice,
+  and commit `688e846e1d` adds the tool search check (both v0.1.194). The
+  driver now also depends on
+  the Claude Agent SDK 0.3.321 (`package.json:101`).
+- **P778:** the prompt record is still in memory: `recordedPrompts` at
+  `claude.ts:561`, set at `:1181`, checked at `:735-736`.
+- **P779:** a failed team tool or MCP server still closes the process at
+  `settle` (`claude.ts:1116`). `failedCustomMcp` is at `:1197`.
+- **P606:** the Codex slot is still held during the MCP wait
+  (`codex.ts:547`, released at `:1346` and `:1356`).
+- **P1217:** `codexInSeccompBox` is now at
+  `server/drivers/codex-mcp-mount.ts:54`.
+- **P251:** the keep-warm fork now runs through `runClaudeOnce`. An aborted
+  ping still returns `ok: false` and books nothing
+  (`server/drivers/claude-keepwarm.ts:179`).
+- **P1333 and P860:** the cites of `server/index.ts` at `eb9059671` moved 7
+  lines up: `:7719` is `:7712`, `:7729-7734` is `:7722-7727`, `:6928` is
+  `:6921`, `:6933` is `:6926`, and `:6943` is `:6936`.
