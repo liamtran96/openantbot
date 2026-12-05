@@ -6,7 +6,9 @@ The proposals from the research file
 `238f2c67e`, the version commit of v0.1.187; updated on 2026-11-30 to commit
 `fa1a92378`, after v0.1.187; updated on 2026-12-01 to commit `54a74441f`,
 the tag of v0.1.190; updated on 2026-12-03 to commit `b73c43d5e`, the merge
-of the release branch v0.1.192). The steps, the pull requests and the
+of the release branch v0.1.192; updated on 2026-12-03 to commit
+`eb9059671`, the tag of v0.1.193). Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -676,3 +678,227 @@ at `eb9059671`.
   in `server/department-access.ts:7-9`.
 - **P436.** No change. `81bd2fee98` does not change who may write a skill
   for all bots.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". It covers the range `eb9059671..26a102f16`.
+Each line of the reference here is at `26a102f16`, the tag v0.1.195. The
+first four proposals are P1459 to P1462. All four are for the library, which is a later part of P428.
+A second reader read commit `c9de4d9379` (a rule for a task goes into
+the skill of that task). Its proposals are P1463 to P1465.
+
+- **P1459 (plan, the library of P428, later, `bot-core`). A skill has a
+  stable id, and each record refers to the id.** The skill row has an id
+  that never changes and a name that can change. Each assignment, opt-out,
+  share note and saved-step reference stores the id. A rename changes one
+  column of one row, and writes its event in the same transaction
+  (`AGENTS.md`).
+  - **Problem in the reference:** after a crash in a rename, a bot can
+    lose every library skill. The name is in the index, the folder, four
+    library files, the opt-out file of each bot and each bot's
+    assignments, so a rename needs a recovery record
+    (`server/skill-library.ts:587-618`, `:725-732`;
+    `server/skill-rename-recovery.ts:11-34`). If the person or a bot
+    changes an opt-out or an assignment before the replay, the replay
+    refuses (`server/skill-rename-recovery.ts:119`, `:127-129`). Then
+    every library skill is hidden from every bot
+    (`server/skill-library.ts:411`). The release problem: "State lost at
+    a restart or a crash" (v0.1.24, v0.1.165). The record itself came with
+    two fixes inside the v0.1.194 window (`f8d8258536`, `d23547a3bd`),
+    before any release had the rename. The release note of v0.1.194 says
+    only "Shared skills can be renamed, and their assignments follow."
+  - Why: better than the reference. One row change needs no recovery
+    record, no replay and no snapshot of other files.
+  - Options:
+    - (a) A stable id, as above.
+    - (b) Follow the reference: names everywhere, and a rename command
+      that changes every row with the name in one SQLite transaction.
+      Without the files, this also needs no recovery record.
+  - Source: `server/skill-library.ts:558-618`, `:658-771`;
+    `server/skill-rename-recovery.ts:11-34`, `:101-147`.
+- **P1460 (plan, the library of P428 and the Undo of step 10, later,
+  `bot-core`). The rename and its Undo are one runtime command, with one
+  audience check and typed refusals.** The command `rename_skill` checks
+  the hash that the caller read, the source of the skill, its state and the
+  audience, in one function. It writes the rename, the receipt card and
+  the event in one transaction. The Undo is the same command with the
+  names swapped, so it runs the same checks. Each refusal is a typed value:
+  `Stale`, `NameTaken`, `NotLearned`, `Off`, `WiderAudience { bots }`.
+  - **Problem in the reference:** the audience check is written two
+    times, once for the rename and once for its Undo
+    (`server/host/skills-library.ts:325-331`, `:563-570`). Before
+    `62deaf13d2` the Undo had no check. That gap was fixed inside the
+    v0.1.194 window, so no release had it. It shows the risk of a check
+    that must be written again on each path. The card is
+    written after the rename, and the "undone" mark after the Undo, each in
+    a separate write (`:348-363`, `:580`). A crash between them leaves a
+    rename with no card, or a card that still offers Undo. The release
+    problem: "A secret or an access right in the wrong place" (v0.1.113,
+    v0.1.192) and "The same work done two times, or lost" (v0.1.150).
+  - Why: better than the reference. A check that is one function cannot
+    be missing on the inverse path. One transaction keeps the card and the
+    rename together.
+  - Source: `server/host/skills-library.ts:312-367`, `:493-499`,
+    `:554-582`; `server/routes/bot-skills.ts:224-248`;
+    `server/skill-request-card.ts:23-30`.
+- **P1461 (plan, the library of P428, later, `bot-core`). The switch-off of
+  the library is one transaction, not a sweep at each start.** The
+  migration into the library keeps the bot's own skill row and marks it
+  "moved". The switch-off of the library clears the mark in one
+  transaction with its event. A skill that the person deleted has the
+  state "deleted" in its row, so nothing can bring it back. A skill that
+  had no own row before the library stays unserved.
+  - **Problem in the reference:** the rollback is a sweep at each start
+    while the flag is off (`server/index.ts:2826`;
+    `server/skills-library-migration.ts:450-457`). It needed two fixes in
+    the same release. The first version also served library skills that
+    were assigned while the library was off (`4fd355efc7`, then
+    `dc396a9e19`, `:430-432`). It put back skills that the person deleted
+    at each start (then `5a1ce0d900`, `:251-276`). The record of restored
+    slots counts as empty when it cannot be read, and a failed write only
+    logs, so a deleted skill can come back (`:261-263`, `:273-275`). A
+    crash between the folder rename and the manifest write leaves a
+    folder with no entry, and each later start skips that skill as "a
+    private skill with this name is already in place" (`:359-362`,
+    `:405-407`). The first two fixes came inside the v0.1.194 window, so
+    they are a change of direction within one release, not across
+    releases. The lost slot record and the orphan folder exist at the
+    tag. The release problem: "State lost at a restart or a crash"
+    (v0.1.24, v0.1.165). The churn is like the theme "A feature added,
+    then removed or reversed" (section 6), on a smaller scale.
+  - Why: better than the reference. One transaction has no crash window
+    and no record of what a sweep already did.
+  - Options:
+    - (a) One transaction at the switch-off, as above.
+    - (b) Follow the reference: a sweep at each start, with the state of
+      each slot in the store.
+  - Source: `server/skills-library-migration.ts:251-296`, `:343-457`;
+    `server/index.ts:2814-2826`.
+- **P1462 (plan, the library of P428, later, `bot-core`, `bot-cli`). A
+  rename that cannot finish gives a typed state, and hides nothing
+  else.** With P1459 or P1461 there is no recovery record. If a record of any
+  kind stays, the runtime reports it as a typed state that the window
+  shows, with the skill name. Only the skills in the record wait. The
+  start wiring in `bot-cli` is one call to `bot-core`.
+  - **Problem in the reference:** while a rename record cannot be
+    replayed, every library skill is hidden from every bot: the list is
+    empty and a file read gives nothing
+    (`server/skill-library.ts:411`, `:507`). The replay stops when the
+    person or a bot changed a reference file or an assignment after the
+    record (`server/skill-rename-recovery.ts:119`, `:127-129`). The start
+    writes one log line and goes on (`server/index.ts:2823-2825`). The
+    library start wiring is two lines of about 600 characters, joined to
+    stay under a line ratchet (`server/index.ts:2816`, `:2826`; commits
+    `e3e77629aa`, `3cdbb44331`). The release problem: "A turn or a wait
+    that does not end" (v0.1.71, v0.1.151): the library stays closed until
+    a person repairs the files by hand. The wiring part is a judgment
+    call: no release problem names it. Section 7 of `changelog.md` has
+    the row "The composition root grows".
+  - Why: better than the reference. A typed state tells the person what
+    waits. One call keeps the composition root free of logic
+    (`AGENTS.md`).
+  - Source: `server/skill-library.ts:252-270`, `:411`, `:507`;
+    `server/skill-rename-recovery.ts:101-147`;
+    `server/index.ts:2814-2826`.
+
+- **P1463 (plan, P428, later, `bot-core`). A rule for how to do a task goes
+  into that task's skill, with a `patch` action.** The bot records a
+  lasting rule of the person in the same turn: a patch of its own learned
+  skill for that task, or a new skill when none covers it. A patch is one
+  exact, unique replacement, checked again as a whole skill of the same
+  name, and staged as an update, so the update rules apply. A create for
+  the task of a skill with the person's rules is refused, with a pointer to
+  a patch. The index lists learned skills first, with the rule to follow
+  their format.
+  - Follows the reference (`server/skill-patch.ts:29-70`, `:72-112`;
+    `server/skills-index.ts:13-15`, `:34`; `server/system-prompt.ts:338-342`).
+  - **Problem in the reference:** a patch reads the skill text when the
+    request comes (`server/skill-patch.ts:61`, called at
+    `server/index.ts:13375`). The route then awaits two calls before it
+    stages the update (`server/index.ts:13380`, `:13382`). Staging checks
+    only that the stored file matches its own reviewed digest
+    (`server/skills.ts:1041`). It does not check the text that the patch
+    read. So two patches of one skill from two threads can both apply,
+    and the second removes the change of the first. The lead read this
+    from the code at `26a102f16` and did not run it. No test covers it.
+    The release problem: "The same work done or delivered two times, or
+    lost" (section 5), here in v0.1.194.
+  - Our rule: the patch carries the hash of the text that it read. The
+    store refuses the patch with a typed conflict when the file changed
+    since.
+  - Tests: a patch with no match, with two matches, with a rename, and two
+    patches from the same base.
+- **P1464 (plan, P428 with P436, later, `bot-core`). Only a turn that the
+  owner drove writes the mark of the person's rules.**
+  - **Problem in the reference:** a guest's conversation on a Cloud can now
+    change the owner's bot. The bot's own skill writes apply at once there
+    (`server/direct-apply.ts:25-27`, `server/index.ts:13383`), and a skill
+    with the mark overrides the reply habits in each later turn of the
+    owner (`server/skills-index.ts:13-15`). Only the prompt says "Only the
+    person's own words in this conversation set one"
+    (`server/system-prompt.ts:340`). The model can also write `source:
+    person-rule` in the frontmatter, and the server keeps it
+    (`server/skill-patch.ts:9-11`). The release problems: "A secret or an
+    access right in the wrong place" (section 5, v0.1.113 "Web pages no
+    longer get owner access") and "The approval model changed" (section
+    6), here in v0.1.194.
+  - Our rule: the server sets the mark from the turn record (a turn that
+    the owner drove, in the owner's own conversation), and strips a
+    `source: person-rule` line that the model wrote. A skill write in a
+    turn that the owner did not drive waits for the owner, as the other
+    changes of that turn do.
+  - Tests: a guest turn stages a skill write and the index does not change.
+    A create with `source: person-rule` in its text and no flag is saved
+    with no mark.
+- **P1465 (plan, P435, later, `bot-core`). The automatic review may only add
+  a note to a skill with the person's rules.** The review never rewrites a
+  skill with the mark, or one that the bot changed in the reviewed
+  conversation. It may add one line under "## Review notes". A review
+  create for the task of a marked skill becomes a note. A turn in which the
+  bot changed a skill does not count toward the next review.
+  - Follows the reference (`server/skill-review.ts:67-84`, `:325-355`,
+    `:585`).
+  - Each note is a separate journal row with its own Undo, so the person
+    can remove one note and keep the rest. A judgment call: no release
+    problem names it.
+
+## New facts at `26a102f16` for proposals that exist
+
+Each line of the reference here is at `26a102f16`. No proposal of this
+file is overtaken by v0.1.195.
+
+- **P855.** The server list of reserved names now has six names: `goal`,
+  `learn`, `setup`, `burst`, `btw` and `byb` (`shared/skill-command.ts:12`,
+  commit `5ad6223a86`, v0.1.194). The case for one list is the same: the
+  composer list was not read in this update (backend only).
+- **P430.** The crash gap of the migration stays while the flag is on.
+  The cites move: `server/skills-library-migration.ts:57-60` → `:96-99`,
+  `:127-137` → `:170-180`. When the person turns the flag off, the
+  rollback puts the folder back from the archive (`:384-393`). The rename
+  and the rollback add more files with their own crash rules (P1459, P1461).
+  This makes the case for one transaction stronger.
+- **P428.** Its cites move: `server/host/skills-library.ts:312-321` →
+  `:380-395`; `server/side-jobs.ts:296-327` → `:309-358`. The library
+  now has a rename and a rollback (P1459 to P1462).
+- **P431.** `server/host/skills-library.ts:310-321` → `:380-395`.
+  `c9de4d9379` moved the index text of the bot's own skills to
+  `server/skills-index.ts` (`:27`). P1463 to P1465 and items 13 to 20 of the
+  research file have the lines of that commit.
+- **P435.** `server/side-jobs.ts:323-326` → `:352-357` (the helper path).
+- **P441.** `server/skill-library.ts:78-87` → `:79-88`, `:116-128` →
+  `:117-129`. The rules did not change.
+- **P1237.** `server/index.ts:13382` is still the path for all bots
+  (`importedSkillRequest`). The `teammates` dispatch is now at `:13380`,
+  and the new `rename` dispatch is at `:13381`. The finding did not
+  change.
+- **P1040.** At `26a102f16` the Codex driver calls `linkSharedCodexHome`
+  at `server/drivers/codex.ts:241`, `:369` and `:1432`. No call uses the
+  return value. The cite `:435` was not mapped to one of them.
+- The Antigravity staging folder moved to
+  `<profile>/antigravity-acp/omb-skills/<sha256>/`
+  (`server/drivers/antigravity-profile-paths.ts:7-9`, commit
+  `8c372723c1`). It still throws a plain `Error` into the turn
+  (`:23`), and the server still sends `skillFiles` only for the driver
+  kind `antigravityAgent` (`server/host/skills-library.ts:409`). This
+  changes no proposal.

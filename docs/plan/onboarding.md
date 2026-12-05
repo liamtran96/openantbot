@@ -9,6 +9,9 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
 the reference project.
 
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "Proposals of the update to v0.1.195" reads only the commits from
+  `eb9059671` to `26a102f16`.
 - **Steps:** none yet. The first run needs the chat driver (step 5), the
   settings (step 6) and the event bus to the window (step 7). P626 adds a
   new step after step 7. P627 and P628 change step 6. P632 (the terminal
@@ -79,7 +82,7 @@ the reference project.
     build never deletes the hints of a newer build.
   - **Problem in the reference:**
     - The reel was removed (commit `19ab6384f`), but `reelSeen` stays in
-      the schema and the status, with no writer (`server/config.ts:217`,
+      the schema and the status, with no writer (`server/config.ts:218`,
       `server/index.ts:11601`).
     - The "one release" legacy gate is still active
       (`src/lib/onboarding.ts:65`).
@@ -91,7 +94,7 @@ the reference project.
     - No release of the changelog names these. This is a judgment call. The
       reason is a wrong state that the compiler refuses.
   - Why: better than the reference.
-  - Source: `server/config.ts:214-220`, `:855-864`,
+  - Source: `server/config.ts:215-221`, `:855-864`,
     `src/lib/onboarding.ts:86-96`,
     `src/components/onboarding/beats/shared.tsx:5-51`.
 - **P629 (decision, P626, `bot-engine`, `bot-desktop`). A test turn that does
@@ -191,7 +194,7 @@ the reference project.
   - Why: follows D10. The license line follows `AGENTS.md`.
   - Source: `src/components/cloud-welcome/`, `server/host/first-hour.ts:1-6`,
     `:546-559`, `server/cli-phone-setup.ts:59-112`, `shared/grok-import.ts`,
-    `server/grok-move-tunnel.ts:1-6`.
+    `server/grok-link.ts:1-7` (the tunnel file is gone since v0.1.194).
 - **P634 (plan, P626, `bot-desktop`). The app tour follows the reference,
   and a replay continues at the first step that is not seen.**
   - Follow the reference: start only from the settings. Save each step
@@ -214,7 +217,7 @@ the reference project.
     (`server/setup-import.ts:22-37`).
   - Option b: a module of the shell (`bot-desktop`). Only the desktop app
     can call it, which is the rule of the reference
-    (`server/routes/setup-import.ts:12-14`, `:87`). The core gets only the
+    (`server/routes/setup-import.ts:15-17`, `:110`). The core gets only the
     skills and the servers to store.
   - The reason for the question: `AGENTS.md` says that the runtime in
     `bot-core` "does no I/O beyond its own store". The import reads the home
@@ -230,9 +233,9 @@ Each fact goes to the plan file of its proposal when the author decides it.
   secrets): the import copies the literal `env` and `headers` values of MCP
   servers into `config.json`, and a test asserts it
   (`server/setup-import.test.ts:603-605`,
-  `server/routes/setup-import.test.ts:182-184`). The move from the other
+  `server/routes/setup-import.test.ts:198-200`). The move from the other
   product keeps the header names only, with empty values
-  (`shared/grok-import.ts:300-318`, `server/grok-move.test.ts:87-89`). So
+  (`shared/grok-import.ts:328-346`, `server/grok-move.test.ts:87-89`). So
   the reference has two rules for one kind of secret. Our import follows
   P232: a secret value goes to the secret store, or it comes in empty with
   its name.
@@ -361,3 +364,138 @@ give the lines at `54a74441f` for `server/config.ts`, `server/index.ts`,
   `:299`, `:306`). It does not hide the welcome or the "Move from" popup
   (`:232-233`). D10 has none of these cards, so no proposal follows.
 - No older proposal of this file is wrong or not needed after the update.
+
+## Proposals of the update to v0.1.195
+
+The update read the commits from `eb9059671` to `26a102f16` (the tag
+v0.1.195, 2026-12-04). The research file has the facts in its section
+"Changes up to `26a102f16` (v0.1.195)". Each line number in this section
+is at `26a102f16`. No earlier proposal of this file is wrong
+or not needed after the update, so none is marked "Overtaken by v0.1.195".
+
+The update moved some lines that this file cites. P628, P633 and P635, and
+the facts for P232 in "New facts for open proposals", now give the lines at
+`26a102f16` for `server/config.ts`, `server/routes/setup-import.ts`, its
+test and `shared/grok-import.ts`. P633 cites `server/grok-link.ts`, because
+`server/grok-move-tunnel.ts` is gone. The section "Proposals of the update
+to v0.1.190" keeps its lines at `54a74441f`.
+
+- **P1570 (choice, with P633). The move takes the export by paste or file
+  only. We add no public address and no hosted relay.**
+  - **Problem in the reference:** the live link changed three times in
+    two releases. Up to v0.1.193 it was a quick tunnel with a life of one
+    hour. v0.1.194 replaced it with a link on the connected-apps service
+    that stays on (`server/grok-link.ts:1-7`,
+    `cloudflare/composio-broker/src/grok-link.ts:26-40`). On 2026-12-03
+    `32c9432277` removed the hosted link and the hand-off, and brought the
+    tunnel back. `3a1718652b` restored all of it 12 minutes later, because
+    "the pull request that carried them reads as merged with none of its
+    code on main". The release problem: "A feature added, then removed or
+    reversed" (6 of 6), here in the commits of v0.1.194.
+  - What: if we port the move, the person pastes the reply of each bot, or
+    drops its file (research file, section 3.16 step 1). The import parses
+    it in the process of the desktop app. No other program can call the
+    import.
+  - Options:
+    - (a) Follow the reference: a hosted link and a relay.
+    - (b) Paste or file only (recommended).
+    - (c) A local link that only the desktop window can call.
+  - Why (b): D10 has no hosted service and no remote access. Option (b)
+    needs no address, no secret on disk and no service. The paste path is
+    already in the reference, and it carries the same document.
+  - This is a judgment call. The cost of (b): the person copies one reply
+    for each bot.
+  - Source: research file, section "Changes up to `26a102f16`", items 1, 2
+    and 8.
+- **P1571 (plan, only if we add a link one day, `bot-core` and
+  `bot-desktop`). A link has a lifetime and a scope that the person sees.
+  It cannot start turns.**
+  - **Problem in the reference:** the address is a bearer key with no
+    lifetime. It lives until the person turns it off, or 30 days after the
+    last attach (`shared/grok-link.ts:14-18`,
+    `cloudflare/composio-broker/src/grok-link.ts:13`). Any holder of the
+    address can start an unattended turn of the main bot, 30 an hour
+    (`server/host/grok-handoff.ts:126-127`,
+    `server/grok-move-mcp.ts:102`). It also reads the names and jobs of up
+    to 30 bots (`server/grok-move-mcp.ts:338-346`). Traces at 5% can
+    record the address (`cloudflare/composio-broker/README.md:215`). The
+    release problem: "A secret or an access right in the wrong place" (6
+    of 6), new in v0.1.194. Up to v0.1.193 the link lived one hour.
+  - What: a link ends after a time that the person chooses, at most one
+    day. It can only add exports, pages and files. The window shows the
+    end time and a button to turn it off.
+  - Why: the move needs a link for minutes, not for months. A link that
+    can only add data cannot act for the person.
+  - Source: research file, section "Changes up to `26a102f16`", "Security
+    facts of the hosted link".
+- **P1572 (plan, with D17, for any hand-off from outside). A hand-off from
+  outside has an id that the caller makes, so a retry is a no-op.**
+  - **Problem in the reference:** after 40 s with no answer, the caller
+    reads: "If this was hand_off_task, the task may have started: check in
+    {app} before handing it off again" (`server/grok-move-mcp.ts:421`,
+    `cloudflare/composio-broker/src/grok-link-relay.ts:26`). The tool has
+    no id from the caller, so a retry can start the task two times. The
+    handed tasks are in memory only (`server/host/grok-handoff.ts:92`). A
+    restart loses them, and `task_status` then answers "No task with that
+    task_id" (`server/grok-move-mcp.ts:402`). The release problems: "The
+    same work done or delivered two times, or lost" and "State lost at a
+    restart or a crash" (6 of 6), new in v0.1.194.
+  - What: the tool takes a `request_id` from the caller. The store keeps
+    each id with its task. A second call with the same id returns the
+    first task. The ids and the tasks survive a restart.
+  - Why: section 7 of `changelog.md` gives D17 as our answer to work done
+    two times. An outside caller retries more often than a local one.
+  - Source: research file, section "Changes up to `26a102f16`", item 4.
+- **P1573 (plan, if we port the move, `bot-core` module `import`). The merge
+  of the parts of one bot never drops text without a report.**
+  - **Problem in the reference:** in one reply the longer text wins and the
+    merge reports a conflict. Across files the newest copy wins with no
+    report (`shared/grok-import.ts:264-273`). When the whole `MEMORY.md` is
+    too large, the seed keeps only the handover section, and the memories
+    and facts are not in it (`shared/grok-import.ts:559-565`). The release
+    problem: "The same work done or delivered two times, or lost" (6 of 6),
+    new in v0.1.194 (`ecae100e54`, `d5b6b04439`).
+  - What: the merge keeps both texts of a field that two parts disagree on,
+    or it reports the conflict to the person. This holds in one reply and
+    across files. The handover note never pushes the memories out of the
+    seed. When the seed is too large, the import says what it left out.
+  - Why: the person cannot see what an import dropped. A report costs one
+    line in the result.
+  - Source: research file, section "Changes up to `26a102f16`", items 5
+    and 6.
+- **P1574 (follows `AGENTS.md` and P232, if we port the import of pages and
+  files, `bot-core`). The import makes no folder before it checks the real
+  path of its parent.**
+  - **Problem in the reference:** `writeInside` calls
+    `mkdirSync(dirname(target), { recursive: true })` and only then checks
+    the real path (`server/grok-assets.ts:25-31`). A link that the bot put
+    in its folder can make empty folders outside it. Only the file write is
+    refused. This is inferred from code, and no test covers it. The release
+    problem: "A secret or an access right in the wrong place" (6 of 6). In
+    v0.1.182 a file step "can no longer write through a link out of the
+    conversation's folder". This import came in v0.1.194.
+  - What: the import walks the path one part at a time from the root. It
+    refuses a part that is a link, and it makes each folder only after the
+    check.
+  - Why: a check after the write is not a check. Our store owns the paths,
+    and one function checks them.
+  - Source: research file, section "Changes up to `26a102f16`", item 3 and
+    "Security facts of the hosted link".
+
+### New facts for older proposals
+
+- **P633** (the move is a separate choice): since v0.1.194 the move has a
+  hand-off of tasks to the main bot, and a link that stays on. The source
+  of P633 now cites `server/grok-link.ts:1-7`, because
+  `server/grok-move-tunnel.ts` is gone. P1570 asks the choice for the link.
+  The `NOTICE` credit of P633 still applies to `shared/grok-import.ts`.
+- **P635** (where the import lives): the import of MCP servers now adds up
+  to 100 servers in all. The limit of 20 shared servers is gone
+  (`b13a408317`, v0.1.195, `server/mcp-registry.ts:117`,
+  `server/setup-import.ts:710`).
+- **[P61](driver-contract.md) and [P508](engines-and-accounts.md)** (an
+  allow list for the environment of an engine): since v0.1.194 the scrub
+  of the wizard deletes each letter case of a provider key name
+  (`server/credential-env.ts:72-75`, `server/cli-setup.ts:45`). A copied
+  Windows environment keeps `openai_api_key` in lower case, and the old
+  scrub missed it. An allow list has no such gap.

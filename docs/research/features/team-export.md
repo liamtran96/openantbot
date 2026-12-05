@@ -18,6 +18,16 @@ into another. It covers these parts:
   citation with "at `54a74441f`", are at `54a74441f`. A statement that this
   update corrected has the note "(changed in v0.1.190)". All other
   citations are at `238f2c67e`.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "Changes up to `26a102f16` (v0.1.195)" reads only the commits
+  from `eb9059671` to `26a102f16`. This file was last updated before
+  `eb9059671`, so the update changes only what that range changes. Each
+  citation of `server/skills.ts`, `server/routes/bot-skills.ts`, its test
+  and `server/routes/setup-import.ts` outside the dated sections is at
+  `26a102f16`. The citations of `server/index.ts`, `server/store.ts`,
+  `server/request-auth.ts`, `server/section-context.ts` and
+  `server/routes/bots-create.ts` moved before this range, and section 9
+  lists them.
 - Rows of [`reference-features.md`](../reference-features.md), all in the
   group "no":
   - 164: "Rule: an imported skill, connector, routine or MCP server stays off
@@ -44,7 +54,7 @@ into another. It covers these parts:
   - `server/package-export.ts:161-162`, `:660-667`, `:699-709`.
   - `server/package-import.ts:1`, `:266-276`, `:334-358`, `:432-438`,
     `:506-518`.
-  - `server/skills.ts:538-547`, `server/imported-skills.ts:80-90`,
+  - `server/skills.ts:537-546`, `server/imported-skills.ts:80-90`,
     `:349-355`.
   - `packages/phone-protocol/src/approval-mode.ts:74-80`,
     `shared/package-format.ts:356-360`, `:384-387`.
@@ -221,6 +231,61 @@ prompt now lists up to 100 skills in 32,000 bytes
 (`server/skills.ts:42-43`, commit `5c56058b7`). That is not an import
 rule, and `server/skills.ts:546` did not move. The rules of a package, a
 template, a team backup and the CLI team file have no change in the range.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+The reader of group `C-move-connector` read the commits from `eb9059671`
+(the tag v0.1.193) to `26a102f16` (the tag v0.1.195, 2026-12-04). Each line
+number in this section is at `26a102f16`. The commits from `54a74441f` to
+`eb9059671` are not read yet for this file. The move from the other product
+is in [`onboarding.md`](onboarding.md), section "Changes up to
+`26a102f16`". This section has only the facts of this file.
+
+1. **A package adds MCP servers up to 100 in all** (`b13a408317`,
+   v0.1.195). The package import skips a connection as
+   `too_many_connections` only when the install holds 100 MCP servers
+   (`server/package-import.ts:265-266`, `server/mcp-registry.ts:117`,
+   `:125-127`). Before, a limit of 20 shared servers counted too. The import
+   from other AI tools uses the same room (`server/setup-import.ts:710`).
+   The release note of v0.1.195 says: "A bot can use up to 100 MCP servers,
+   up from 20 per bot."
+2. **The move fills the memory seed of a package.** The plan of one moved
+   bot puts `MEMORY.md` in `seed.memory`, and since v0.1.194 also
+   `memory/grok-bot-handover.md` (`shared/grok-import.ts:559-565`, `:618`,
+   `d5b6b04439`). The format limits of the seed apply: 256 KB a file, 100
+   files, 1 MB in all (`shared/package-format.ts:32`, `:333-349`). So
+   section 3.1 item 4 ("no production caller fills it") is not true for
+   the move at `26a102f16`.
+3. **When the seed is too large, the move drops the memories.** If the
+   whole `MEMORY.md` passes 256 KB, the seed keeps only the handover
+   section (`shared/grok-import.ts:561-564`). The memories and the facts
+   of the bot are then not in the package.
+4. **Pages and files of a moved bot do not go through the package
+   import.** `POST /api/setup-import/grok/assets` writes them into
+   `<bot workspace>/from-grok/` after the package import, in a separate
+   request (`server/routes/setup-import.ts:88-106`). The rollback of the
+   package import (section 3.5, step 8) does not cover them. The route then
+   lets go of every asset of that bot, also the skipped ones, and the
+   answer names the skipped ones (`:102-105`, `server/grok-assets.ts:42-46`).
+5. **The key of the link is never in a backup** (`92cc5af53a`, v0.1.194).
+   `grok-connector-key` and its temporary file are in the list of files
+   that never leave the computer (`server/workspace-backup-policy.ts:58`).
+   `32c9432277` took it out of the list with the hosted link, and
+   `3a1718652b` put it back (onboarding.md, "Changes up to `26a102f16`",
+   item 8).
+6. **Lines that moved.** The lines of `server/skills.ts`,
+   `server/routes/bot-skills.ts`, its test and
+   `server/routes/setup-import.ts` moved in this range. Sections 1 to 9
+   give their new lines, except this section and "Changes up to
+   `54a74441f`". `installSkill` still installs a skill off
+   (`server/skills.ts:545`).
+
+**The problems of `changelog.md` section 5.**
+
+| Problem | In this range | Item |
+|---|---|---|
+| A feature added, then removed or reversed | The backup rule for the key of the link went out with the hosted link and came back 12 minutes later | 5 |
+| The same work done or delivered two times, or lost | A large `MEMORY.md` drops the memories of a moved bot from the seed. Pages and files are written outside the rollback of the import | 3, 4 |
 
 ## 2. Files read completely
 
@@ -426,7 +491,8 @@ The commit diffs of `server/index.ts` for this feature:
    - The package format has a memory field: `seed.memory`, the starter
      notes `MEMORY.md` and `memory/<topic>.md`. Daily logs never travel
      (`shared/package-format.ts:328-349`). At this commit no production
-     caller fills it. Only a test passes `memoryByBot`
+     caller fills it. At `26a102f16` the move fills it (section "Changes up
+     to `26a102f16`", item 2). Only a test passes `memoryByBot`
      (`server/package-export.test.ts:329`), and a template deletes the seed
      (`server/share.ts:268`).
    - The format has an `approval` field ("ask" or "auto") on a bot. Its
@@ -611,7 +677,7 @@ failure."
    (absence would mean allowed) and no approval level: an imported bot
    starts at the defaults." (`:336`).
 6. Skills: `installSkill` with `SKILL.md` and the side files (`:349-358`).
-   `installSkill` always installs a skill off (`server/skills.ts:546`).
+   `installSkill` always installs a skill off (`server/skills.ts:545`).
 7. Starter notes, if any, are written (`:359-363`). The brief, rooms,
    routines and the Chief follow. Each routine has `enabled: false`, and a
    time limit outside 5 to 240 minutes is clamped with the skip
@@ -806,7 +872,7 @@ a 64 KB limit and a check of its magic bytes
    whole package (`shared/skill-files.ts:117-124`).
 5. The GitHub import of a skill follows other rules: it skips a bad file
    and goes on, and it keeps a binary file (test
-   `server/routes/bot-skills.test.ts:108-141`). Since v0.1.190 the import
+   `server/routes/bot-skills.test.ts:109-142`). Since v0.1.190 the import
    of a skill folder from this computer follows the same rules (test
    `:144-187` at `54a74441f`) (changed in v0.1.190).
 6. The scrub of personal data does not touch side files
@@ -823,12 +889,12 @@ enables them after reading" (`2026-08-31-00-control-plane-roadmap.md:51-53`).
 | Path | Skills | Routines | MCP servers | Connected apps | Approval level |
 |---|---|---|---|---|---|
 | Team backup import | none in a backup | off (`server/team-backup.ts:258`) | none in a backup | grants dropped, `composio: false` (`:196-197`) | the default, Full |
-| Package and template import (trust "file") | off (`server/skills.ts:546`) | off (`server/package-import.ts:437`) | off, empty values (`:270-275`) | `composio: false`, no grants (`:336-348`) | the default, Full. The file's value is data only (`:332`) |
-| Skill template route, `enabled: true` | on at once (`server/routes/bot-skills.ts:44-47`; `:54-57` at `54a74441f`) | | | | |
+| Package and template import (trust "file") | off (`server/skills.ts:545`) | off (`server/package-import.ts:437`) | off, empty values (`:270-275`) | `composio: false`, no grants (`:336-348`) | the default, Full. The file's value is data only (`:332`) |
+| Skill template route, `enabled: true` | on at once (`server/routes/bot-skills.ts:53-56`) | | | | |
 | CLI team file (`team apply`) | on unless the file says off (`server/headless/team-file.ts:229`) | none | none | none | set from the file, for all threads (`server/headless/team-apply.ts:74-79`) |
 | Skills from this computer (set-up import) | on for every bot when the scan finds nothing (`server/imported-skills.ts:351-354`) | | off, no bot field (`server/setup-import.ts:602-621`) | | |
-| GitHub import of a skill | off (`server/routes/bot-skills.ts:72-84`; `:103-113` at `54a74441f`) | | | | |
-| Skill folder from this computer (`?from=folder`, since v0.1.190) | off (`server/routes/bot-skills.ts:98` at `54a74441f`, through `server/skills.ts:546`) (changed in v0.1.190) | | | | |
+| GitHub import of a skill | off (`server/routes/bot-skills.ts:102-112`) | | | | |
+| Skill folder from this computer (`?from=folder`, since v0.1.190) | off (`server/routes/bot-skills.ts:98` at `54a74441f`, through `server/skills.ts:545`) (changed in v0.1.190) | | | | |
 | Duplicate | from the New-bot template, not the source (bot-profile.md 3.11) | from the template | | from the template | from the template |
 
 - An imported bot gets the default level. Since commit `593fd1c5a` (first
@@ -836,8 +902,7 @@ enables them after reading" (`2026-08-31-00-control-plane-roadmap.md:51-53`).
   8) that default is Full access. Before, the import comment said "every
   imported bot starts on Ask" (g4 report, the diff of `593fd1c5a`).
 - Where a person turns an item on: a skill with `PATCH
-  /api/bots/:id/skills/:name` `{enabled}` (`server/routes/bot-skills.ts:92-112`;
-  `:121-141` at `54a74441f`).
+  /api/bots/:id/skills/:name` `{enabled}` (`server/routes/bot-skills.ts:120-140`).
   The settings of routines, MCP servers and connected apps are in other
   records ([`automations.md`](automations.md),
   [`custom-mcp-servers.md`](custom-mcp-servers.md),
@@ -1003,7 +1068,7 @@ the admin scope (`server/request-auth.ts:546-556`).
 | `POST /api/teams/import` | admin | 50 MiB (`:179`) |
 | `POST /api/share/export`, `/api/share/<id>/*`, `/api/share/library*` | admin | 1,000,000 bytes, the default (`server/harness/http.ts:38-55`) |
 | `POST /api/share/import` | admin | 2 × (4 MiB + 1 MiB) (`server/routes/share.ts:226`) |
-| `POST /api/setup-import` | admin, and only on the server of the desktop app (`server/index.ts:12224`) | 4,096 bytes (`server/routes/setup-import.ts:80`, `:93`) |
+| `POST /api/setup-import` | admin, and only on the server of the desktop app (`server/index.ts:12224`) | 4,096 bytes (`server/routes/setup-import.ts:95`, `:116`) |
 | `GET /api/threads/:id/export` and the file routes of the CLI export | client | |
 
 Team imports and template imports are written to the admin log as
@@ -1288,6 +1353,12 @@ Corrections for other documents of ours (this file changes none of them):
   section 3.15.
 - [`onboarding.md`](onboarding.md): the three corrections of section 3.18.
 
+After v0.1.195 (section "Changes up to `26a102f16`"): we have no import
+yet, so the facts change nothing that we built. They matter for P826 (one
+import rule for every path) and P829 (an import is one transaction). The
+move writes its pages and files outside the transaction of the package
+import, and its seed can drop memories with no report.
+
 ## 8. Where we can be better
 
 better. The label (P826 to P834) names the proposal of the task report. The
@@ -1382,12 +1453,23 @@ main session gives each one its P-number.
 | Problem | Here | Where |
 |---|---|---|
 | A secret or an access right in the wrong place | Yes | The backup carries grants and the tool scope, and its import sets the Chief role from the file (3.2, 3.3). Imported bots run at Full access (3.14). The team file grants levels with no prompt (3.17). Literal MCP secrets from the set-up import reach every bot when a person turns a server on (3.18). The message text of a backup is not redacted again (3.2) |
-| A feature added, then removed or reversed | Yes | `05948b876` removed three exports and the backup client (v0.1.166). `593fd1c5a` changed imported bots from Ask to Full (v0.1.109). `675fee6a4` then `4127e2990` (v0.1.113). `35291b02c` stopped packing skills that are off (v0.1.186). `9739b9b94` replaced "Share as template" by Publish (v0.1.186) |
-| The same work done or delivered two times, or lost | Yes | A second import makes a second copy (3.3, 3.5). An import is not one transaction (3.3, 3.5). `team apply` can lose a skill between a DELETE and a POST (3.17). Restore all can leave the window wrong (3.16). Duplicate leaves a half bot when its PATCH fails (3.15) |
+| A feature added, then removed or reversed | Yes | On 2026-12-03 `32c9432277` took `grok-connector-key` out of the backup rule with the hosted link, and `3a1718652b` put it back 12 minutes later (section "Changes up to `26a102f16`", item 5). `05948b876` removed three exports and the backup client (v0.1.166). `593fd1c5a` changed imported bots from Ask to Full (v0.1.109). `675fee6a4` then `4127e2990` (v0.1.113). `35291b02c` stopped packing skills that are off (v0.1.186). `9739b9b94` replaced "Share as template" by Publish (v0.1.186) |
+| The same work done or delivered two times, or lost | Yes | Since v0.1.194 a large `MEMORY.md` drops the memories of a moved bot from the seed, and the pages and files of the move are written outside the rollback of the import (section "Changes up to `26a102f16`", items 3 and 4). A second import makes a second copy (3.3, 3.5). An import is not one transaction (3.3, 3.5). `team apply` can lose a skill between a DELETE and a POST (3.17). Restore all can leave the window wrong (3.16). Duplicate leaves a half bot when its PATCH fails (3.15) |
 | A file written over after a failed read | Yes | `templates.json`, `team-library.json`, the skill choices and the index of skills from this computer (8.5, 3.18). `team export` writes over its file (3.17) |
 | The person's own engine config reaches the bots | Yes | The set-up import reads the configs of the person's AI tools (3.18). With "Also use my Claude Code skills", the person's own skill folders reach the engine (`server/imported-skills.ts:510-538`) |
 
 ## 9. Not verified
+
+- After v0.1.195: whether the move filled `seed.memory` already at
+  `238f2c67e`. Section 3.1 item 4 says that no production caller filled
+  it. At `26a102f16` the move fills it (`shared/grok-import.ts:618`).
+- After v0.1.195: the citations that moved before this range, and that
+  this update did not correct: `server/index.ts` (sections 3.4, 3.5, 3.19,
+  3.20, 3.21, 3.22), `server/store.ts:1416-1460`, `:1447-1455`,
+  `server/request-auth.ts:320-556`, `:546-556`,
+  `server/section-context.ts:126-140` and
+  `server/routes/bots-create.ts:135-141`. They belong to the catch-up
+  batch.
 
 - The patterns of `redactSecretsInText` (`shared/redact.ts`). No reader read
   them. So it is not known which key shapes the backup memory and a package

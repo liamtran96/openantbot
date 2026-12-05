@@ -31,7 +31,14 @@ Memory, skills, routines, permissions, usage and access have their own
 files. For each of them this file gives only the dialog part (the UI, the
 states and the save path) and links the file.
 
-- **Reference commit:** three commits.
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+
+- **Reference commit:** four commits.
+  - `26a102f16` (2026-12-05, the tag v0.1.195): the section "Changes up to
+    `26a102f16` (v0.1.194, v0.1.195)" and each statement that is marked
+    "(changed in v0.1.194)" or "(changed in v0.1.195)". That update read
+    only the commits from
+    `eb9059671` to `26a102f16`.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that is marked "(changed in
     v0.1.190)" or "at `54a74441f`". The update read only the commits from
@@ -341,6 +348,168 @@ Files read for this section: `server/bot-folder-files.ts` (49 lines,
 complete), `server/routes/bot-library.ts` (39 lines, complete),
 `shared/bot-library.ts` (27 lines, complete), and `server/index.ts` in
 ranges (`:4037`, `:11914-11917`, `:12124`).
+
+## Changes up to `26a102f16` (v0.1.194, v0.1.195)
+
+This update read the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-05). It ran on 2026-12-05. The
+releases v0.1.194 (2026-12-04) and v0.1.195 came in this range. One reader
+read two commits completely. It also read the change of other commits to
+each backend file that this file cites. Each line number in this section is
+at `26a102f16`. The section gives the net change of the range.
+
+1. **A thread that goes back to the bot model takes the bot level**
+   (`36b4e3337b`, 2026-12-02). The release note of v0.1.194 says: "A
+   conversation that goes back to its bot's model keeps the bot's own
+   approval level instead of dropping to Ask".
+   - `followBotModel` moves a list of threads onto the bot model
+     (`server/store.ts:2061-2080`). A moved thread can need Ask on the bot
+     engine. Before, it then got Ask. Now it gets the bot level on that
+     engine, and Ask only when there is no such level (`:2069`).
+   - `botLevelOnItsEngine` gives that level
+     (`packages/phone-protocol/src/approval-mode.ts:119-126`). It gives
+     no level in these cases:
+     - the bot level is Ask
+     - a change of the bot level waits for approval (a grant for one
+       thread does not count)
+     - the engine does not have the level (`supportsApprovalMode`,
+       `:22-26`).
+   - Three paths call `followBotModel`. None of them asks the person to
+     confirm:
+     - the route `POST /api/bots/:id/threads/follow-model`
+       (`server/routes/thread-models.ts:48`)
+     - the repair of a thread whose own model is not available
+       (`healThreadModel`, `server/index.ts:2678-2686`)
+     - the moves of Cloud credit (`server/cloud-credit-moves.ts:116`,
+       `:138`, `:177`).
+   - A pick in the picker does not use this path. It uses
+     `switchTaskModel` and the confirm step for Ask, as before (3.7).
+   - `switchNeedsAsk` tests the level that the thread uses now. That is
+     its own level, or else the bot level (`server/store.ts:1377-1381`).
+     So a thread can have its own level "Auto-accept edits" on a Claude
+     model while the bot is at Full on Codex. Codex has no edits level
+     (`approval-mode.ts:24`). The thread then goes to Full with no click.
+     Before this commit it went to Ask. This is read from the code, and
+     it was not run. The two tests of the commit check only a level that
+     does not go up (`server/thread-model.test.ts`).
+   - The commit ports an outside pull request (#2955).
+   - Section 5 problem: "The approval model changed".
+2. **The engine change of v0.1.194 and the levels of the picker.** The
+   release removed two ACP engines and added one SDK coding engine. The
+   release says that this engine shows no approval cards of the reference.
+   At Ask and Auto, the engine's own reviewer checks its actions.
+   - The old engine `grokAgent` leaves the list of engines with
+     "Auto-accept edits" (`approval-mode.ts:24`). The new engine
+     `grokBuild` is not in that list. It is in the list of engines with a
+     reviewer of their own (`:41-46`).
+   - So a thread at "Auto-accept edits" that moves to the SDK coding
+     engine needs Ask. The picker asks for the confirm, as 3.7 says.
+   - The release says: "Bots that used them ask you to choose an engine,
+     and your old conversations stay readable." That part is in `src/`,
+     and this update did not read it.
+   - The levels are still a list of driver kinds, not a capability.
+     [`approval-levels.md`](approval-levels.md) records this problem. This
+     file does not repeat it.
+   - Section 5 problems: "Sign-in to an engine, and engine CLIs that
+     change" and "A feature added, then removed or reversed".
+3. **The bot registry: a SQLite store added and dropped on one day.**
+   - `947bc286c6` (2026-12-03 13:44) added `server/registry-sqlite.ts`
+     (875 lines). The store then used `createRegistryStore()`.
+   - `c986ae827f` (15:07) deleted that file and its test.
+   - `f1c7c14a8f` (15:10) put back `new JsonRegistry()`
+     (`server/store.ts:269`).
+   - The three commits are in one pull request (#8491, merge
+     `653a0f2a18`). No commit on the first-parent line of main from
+     `eb9059671` to `26a102f16` has `registry-sqlite.ts`. No release had
+     it.
+   - So `bots.json` stays the store of bots. The facts of a failed read
+     stay true (3.5, section 8). Their lines are now
+     `server/store.ts:289-295`, `:1238` and `:1299`, and the seed is at
+     `:2239-2245`. These moves come from the span that this file has not
+     read. The range itself moves no line of `store.ts`.
+   - One part of `947bc286c6` stays. A failed save restores the record
+     and only the one thread that the change names
+     (`server/registry-save.ts:15-27`, `:29-38`). Nine callers in
+     `store.ts` name a thread, for example the folder of a thread
+     (`:1839`) and `patchTask` (`:2015`). The rule that the change touches
+     only that thread is a doc comment (`registry-save.ts:16-17`). No code
+     checks it.
+   - Section 5 problem: "A feature added, then removed or reversed". Here
+     it stayed inside one pull request.
+4. **More MCP servers for one bot** (`b13a408317`). The release note of
+   v0.1.195 says: "A bot can use up to 100 MCP servers, up from 20 per
+   bot."
+   - The dialog save refuses a list of more than 100 with 400 "Select at
+     most 100 MCP servers." (`server/routes/bot-patch.ts:400-401`).
+   - A create refuses it with 400 "Invalid MCP server selection"
+     (`server/routes/bots-create.ts:175-176`). The New-bot template takes
+     at most 100 (`server/new-bot-defaults.ts:51`).
+   - The limit is `MAX_MCP_SERVERS_TOTAL = 100`
+     (`server/mcp-registry.ts:117`). The per-bot limit of 20 is gone.
+5. **The Library route** (`26f673797c`, 2026-11-19). The commit adds the
+   route of the Library of all conversations, on a side branch. Main
+   already had the same route (`6ef53dd808`, `5abe7d744a`). The range does
+   not change `server/routes/bot-library.ts`, `shared/bot-library.ts` or
+   `server/bot-folder-files.ts`. So item 1 of the section before stays
+   true. Only lines move (item 6).
+6. **Lines that moved in this range.**
+   - `server/index.ts`: the task `cwd` `:4037` is now `:4035`. The
+     Library route `:11917` is `:11915`, and its import is at `:583`.
+     `liveRoots` `:11910` is `:11908`. The published-apps route `:12124`
+     is `:12122`. `checkedTaskModelSwitch` starts at `:2616` (`:2615` at
+     `eb9059671`). The call of the desktop channel is at `:3384-3385`
+     (`:3386-3387` at `eb9059671`).
+   - `server/request-auth.ts`: `memberBotCreateViolation` `:630-634` is
+     now `:653-657`, with the same body. The Library row of
+     `CLIENT_ALLOW` `:365` is `:384`.
+   - `server/routes/tasks.ts` has 15 more lines before the cited lines
+     (the `/btw` fork, `88c94a39eb`). The start of a new thread is at
+     `:244-247`. `ownsBotModel` is at `:310`, and the 403 for
+     `updateBotDefault` is at `:311-313`. The switch with no `try` is at
+     `:439-442`.
+   - `server/new-bot-defaults.ts` has one more import line. `:144` (at
+     `42f86aefd`) is now `:145`.
+   - `server/skills.ts` lost the skills prompt (`skillsSystemPrompt`).
+     `skillsDir` (`:104-105` at `42f86aefd`) is now `:103-104`.
+   - `server/index.ts` at `42f86aefd`: the "File locations" text `:8236`
+     is now `:8216`, and `:10020` is `:9986`. Seven lines of each move
+     come from this range.
+   - These files change only in place, and no cited line moves:
+     `server/store.ts`, `server/host/own-threads.ts`,
+     `server/routes/bot-patch.ts`, `server/routes/bots-create.ts`.
+     `server/workspace.ts` keeps `:138-151` and `:146`.
+
+Section 5 problems of the range: "The approval model changed" (item 1),
+"Sign-in to an engine, and engine CLIs that change" (item 2) and "A
+feature added, then removed or reversed" (items 2 and 3).
+
+These commits change a file that this file cites, but not a fact of this
+file:
+
+- `8e8a96ea8e` (owned): a page from the other bot product, sent again on
+  Windows, no longer gets a second card. It belongs to
+  [`chat-apps-and-tables.md`](chat-apps-and-tables.md).
+- `88c94a39eb`: a `/btw` side question can become a fork
+  (`server/routes/tasks.ts:185-199`).
+- `351b0d1471`: work handed across the department bridge
+  (`server/host/own-threads.ts:14`).
+- `bbf4a57d2d` and `280a64720d`: a routine field added, then removed, in
+  `server/new-bot-defaults.ts`. The net change is none.
+- `680813cc4b`, `5f7eee71ea`, `f14e7def1e`, `44a070fd18`: new rows and
+  fields of `server/request-auth.ts`.
+- `26a102f16a`: `taskByThread` finds a thread fast
+  (`server/store.ts:1971-1973`).
+- `a4f3367465`: `branchMessage` keeps attachments.
+- The Claude engine on the Agent SDK (`963b643762` and others) and the
+  sign-in of each person on a Team Cloud (`680813cc4b`). The picker side
+  of a signed-out engine (3.8) is in `src/`, and it was not read.
+
+Files read for this section: the diffs of `26f673797c` and `8e8a96ea8e`,
+the change of each other commit of the range to a file that this file
+cites, `server/routes/thread-models.ts` (51 lines, complete),
+`server/registry-save.ts` (85 lines, complete) and
+`packages/phone-protocol/src/approval-mode.ts` in ranges (`:22-46`,
+`:111-126`).
 
 ## 2. Files read completely
 
@@ -902,6 +1071,12 @@ in v0.1.190: the notice is gone from the picker. It stays only as
 `src/components/bot-settings/ModelSection.tsx:36` at `54a74441f`. The row
 "Use <bot>'s model" stays, at `ModelPicker.tsx:431-447`.)
 
+(Changed in v0.1.194: three server paths move threads back to the bot
+model with no confirm step. A moved thread that needs Ask now takes the
+bot level on the bot engine, when that engine has it
+(`server/store.ts:2069` at `26a102f16`). The section "Changes up to
+`26a102f16`", item 1, gives the paths and a case where the level goes up.)
+
 ### 3.8 The model picker for a signed-out or an absent engine
 
 1. "Signed out" is `state === "available"` with `authenticated === false`.
@@ -1241,6 +1416,8 @@ Our crates are stubs. The rows give the plan step that will hold each part.
 | Duplicate | `src/state/store.tsx:2497-2517`, `src/lib/bot-duplicate.ts` | P411 of `bot-profile.md`. The member copy: P445 of `tool-selection.md` |
 | Model scope | `src/components/ModelPicker.tsx`, `server/store.ts:2049-2066`, `server/index.ts:2615-2645` (at `54a74441f`: `ModelPicker.tsx:453`, `store.ts:2046-2064`, `index.ts:2618-2648`, and the new field `newThreadModel`) | Step 11 (threads, `bot-core` and `bot-desktop`). P680 and P681 of [`bot-settings-ui.md`](../../plan/bot-settings-ui.md) |
 | Reset to Ask on a switch | `packages/phone-protocol/src/approval-mode.ts:33-39` | Step 10 (approvals) |
+| A thread back on the bot model (new in v0.1.194) | `server/store.ts:2061-2080`, `packages/phone-protocol/src/approval-mode.ts:119-126` (at `26a102f16`) | Step 11 with step 10. P1575 of [`bot-settings-ui.md`](../../plan/bot-settings-ui.md) |
+| The store of bots (at `26a102f16`) | `bots.json` through `JsonRegistry` (`server/store.ts:269`). The SQLite store of `947bc286c6` was dropped on the same day | Our store is SQLite from the start (`store-and-data-format.md`). One transaction for each change (`AGENTS.md`) |
 | Signed-out engine in the picker | `src/components/ModelPicker.tsx:510-895`, `src/lib/engine-rail.ts` | P499 to P502 of [`engines-and-accounts.md`](../../plan/engines-and-accounts.md). The `SignedOut` refusal of `bot-engine` (P500) |
 | App scope switch | `src/lib/bot-app-access.ts` | P258 and P259 of [`connected-apps.md`](../../plan/connected-apps.md), step 16 |
 | `/setup` | `src/components/Composer.tsx:324-344`, `server/setup-mode.ts` | P418 of `bot-profile.md`, after steps 15 and 16 |
@@ -1291,6 +1468,14 @@ Our crates are stubs. The rows give the plan step that will hold each part.
    (`src/components/bot-settings/BotApiCard.tsx:134-139`, `:163`). The
    reason: a judgment call. No release problem names it.
 
+9. **A thread that goes back to the bot model never gets a higher level
+   with no click.** Since v0.1.194 the reference gives such a thread the
+   bot level on the bot engine (`server/store.ts:2069` at `26a102f16`).
+   Three paths do this with no confirm step. A thread with its own
+   "Auto-accept edits" can go to Full this way. The reason: a person who
+   chose a lower level for one thread expects it to stay. This is read
+   from the code, and it was not run.
+
 ### The problems of `changelog.md` section 5 that the reference has here
 
 | Problem | Here | Lines |
@@ -1299,6 +1484,7 @@ Our crates are stubs. The rows give the plan step that will hold each part.
 | A file written over after a failed read | Yes. A failed read of `bots.json` gives no bots, and the seed at start writes over the file. A create has no guard either. A dialog save of an existing bot gets 404 and writes nothing. `bot-api.json` has a guard. P76 already answers this | `server/store.ts:297-303`, `:1251`, `:1312`, `:2250-2252`; `server/bot-api.ts:262` |
 | State lost at a restart | Partly. A bot field shows before it is saved. The reference fixed this for threads (v0.1.115) and rooms (v0.1.120), not for bots. Edits that wait in the queue, the draft of Templates → Add, the scope of the picker, and the UI mode when storage fails. (Changed in v0.1.190: the scope of the picker is gone. `newThreadModel` is saved in the same write as the pick) | `src/state/bot-patch-queue.ts:160`, `:315-333`; `src/lib/bot-creation-draft.ts:19-32`; `src/lib/interface-mode.ts:65-72` |
 | A secret or an access right in the wrong place | Partly. A copy gets no secret, and the Bot API key is a hash outside the bot record. But a team User's copy loses the tool scope (P445), and the app switch fixes a list of apps | `src/lib/bot-duplicate.ts:17`; `server/bot-api.ts:28`; `src/lib/bot-app-access.ts:28-32` |
+| The approval model changed (v0.1.194) | Yes. A thread that goes back to the bot model takes the bot level, not Ask. The level can go up with no click. The SDK coding engine replaced two engines and has no "Auto-accept edits" | `server/store.ts:2069`, `:1377-1381`; `packages/phone-protocol/src/approval-mode.ts:24`, `:119-126` (at `26a102f16`); commit `36b4e3337b` |
 | Sign-in to an engine | Answered in the picker: the signed-out engine stays, with a sign-in card and its local models. A Duplicate keeps a signed-out engine with no check | `src/components/ModelPicker.tsx:510-895`; `src/lib/bot-duplicate.ts:36` |
 
 ## 9. Not verified
@@ -1347,6 +1533,16 @@ Our crates are stubs. The rows give the plan step that will hold each part.
 - The update to `54a74441f`: the locale files other than `en.json`.
 - `BotSettingsDialog.simple.test.ts` beyond the ranges of bot-profile.md,
   and the DOM tests of `Conversations`, `HeavyBotRow` and `Keeps`.
+- The update to `26a102f16`: whether a person can set "Auto-accept edits"
+  on one thread while the bot is at a higher level on another engine. The
+  raise of item 1 needs this state. The route of a thread level was not
+  read.
+- The update to `26a102f16`: the picker side of the engine change of
+  v0.1.194 (bots of the removed engines ask for an engine) and of the
+  Claude sign-in of v0.1.195. Both are in `src/`.
+- The update to `26a102f16`: the callers of `commitBotChange` that name
+  one thread. This update did not check that each change touches only
+  that thread (`server/registry-save.ts:16-17`).
 - These open points of bot-profile.md section 9 are out of scope, and they
   stay open:
   - the launch folder of the Claude CLI, and the isolated home folder
