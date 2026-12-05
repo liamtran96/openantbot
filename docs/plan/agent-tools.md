@@ -3,7 +3,10 @@
 The proposals from the research file
 [`../research/features/agent-tools.md`](../research/features/agent-tools.md)
 (batch 6, reference commit `eee23ebbe`; updated to `238f2c67e`, v0.1.187, to
-`fa1a92378`, to `54a74441f`, v0.1.190, and to `b73c43d5e`, v0.1.192). The steps, the pull requests and the
+`fa1a92378`, to `54a74441f`, v0.1.190, and to `b73c43d5e`, v0.1.192).
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only what
+the range `eb9059671..26a102f16` changes was updated, with the new
+proposals P1492 to P1494 and new facts at the end. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `docs/plan/`, `docs/research/`,
@@ -768,3 +771,114 @@ No older proposal is wrong or not needed after this range.
   `server/drivers/antigravity.ts:219-221` is `:214-216`.
 - **The pages proposals of v0.1.190.** `server/index.ts:11918` is
   `:11917`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the section "Changes up to `26a102f16` (v0.1.195)".
+Each line of the reference here is at `26a102f16`. The P-numbers are one
+sequence with [`custom-mcp-servers.md`](custom-mcp-servers.md) and
+[`tool-selection.md`](tool-selection.md). The main session gives the
+P-numbers.
+
+- **P1492 (decision, step 12, refines P846 and P1029). One tool menu in the
+  runtime for each engine.** We follow the menu of the reference: the core
+  first, then the servers the bot used, then the smallest, and the rest
+  behind one search. The runtime builds the menu for each engine, ACP
+  engines included. A driver capability gives the count limit and the
+  byte budget of the engine. An engine with no search of its own gets our
+  search tools. No engine cuts a tool by prefix.
+  - **Problem in the reference:** ACP engines still cut each server to its
+    share by prefix when a provider limit is known
+    (`server/drivers/turn-mcp.ts:68`, `:71-90`; `server/drivers/acp/core.ts:888`).
+    The bot is not told which tools are gone. The release note admits it:
+    "Tool search on every engine except Antigravity and other ACP engines".
+    The SDK coding engine gets the ACP form, so it has the same cut. The
+    release problem is "The size of the tool list of one turn" (section 5
+    of `changelog.md`: v0.1.101, v0.1.111, v0.1.120, v0.1.141, v0.1.182,
+    v0.1.184, and the partial fix in v0.1.195).
+  - Why: one rule, and a bot that can reach each tool on each engine.
+  - Options:
+    - (a) Follow the reference: the menu on the chat driver, Pi and Codex,
+      and a cut on ACP.
+    - (b) This proposal: the menu on each engine.
+- **P1493 (plan, step 12, with P1492). The order of a conversation is
+  stored with the conversation.** The rank of servers that the first turn
+  of a conversation reads is saved in our store with the conversation. A
+  restart reads it again. The use counts are rows of the bot, and they go
+  with the bot.
+  - **Problem in the reference:** the order is kept in memory for 500
+    conversations (`server/tool-usage.ts:27`, `:33`, `:131-141`). Its own
+    comment says why it must not change: "a tool list that changes
+    mid-conversation makes the model read the whole prompt again"
+    (`:129-130`). After a restart, or past 500 conversations, a running
+    conversation reads a new order, so its list can change (derived, not
+    run). The use counts stay in `<data>/tool-usage.json` after a bot is
+    deleted, up to 1,000 bots (`:18`, `:56`). The release problem is
+    "State lost at a restart or a crash" (section 5 of `changelog.md`:
+    v0.1.24, v0.1.74, v0.1.107). A judgment call: no release names this
+    case.
+  - Options:
+    - (a) Follow the reference: the order in memory.
+    - (b) This proposal: the order in the store.
+- **P1494 (decision, the memory step, with the team memory proposals).
+  A bot forgets without a card only an entry that a bot saved, and never a
+  pinned entry.** The forget of `propose_team_memory` follows the
+  reference: it applies at once with an Undo. Two rules are new:
+  1. An entry that a person saved or pinned needs the owner's answer on a
+     card.
+  2. The action is a tagged type in `bot-protocol`: `save` needs the kind,
+     the name and the detail; `forget` needs the key, or the kind and the
+     name, and an optional reason. The schema that the engine sees says
+     the same.
+  - **Problem in the reference:** `findAccepted` finds any accepted entry
+    of the team by key, or by kind and name
+    (`server/team-memory.ts:309-317`). It does not read the source bot or
+    the `pinned` mark of the entry (`:23-31`, `:35`). The forget applies at
+    each level outside a Cloud turn that the owner did not drive
+    (`server/index.ts:3038-3040`). So one bot can remove a fact that
+    another bot saved or that an admin pinned, and the person sees only
+    an Undo (derived, not run). The commit title says "a bot can forget an
+    entry it saved". Also, the schema requires `kind`, `name` and `detail`
+    (`server/drivers/agents-catalog.ts:731`), but the call path accepts a
+    key alone (`server/drivers/agents-team-memory-tool.ts:24-28`). A
+    judgment call: the nearest release problem is "The approval model
+    changed" (section 6 of `changelog.md`).
+  - Options:
+    - (a) Follow the reference: any accepted entry, with an Undo.
+    - (b) This proposal: a card for an entry of a person or a pinned
+      entry.
+
+## New facts at `26a102f16` for proposals that exist
+
+No older proposal is wrong or not needed after this range.
+
+- **P1029 and P846.** The chat driver, Pi and Codex on a plan no longer
+  cut a tool past the limit: they search it (`server/mcp-tool-menu.ts:1-3`).
+  The native Antigravity CLI and the ACP engines still can lose a tool.
+  `PROTECTED_TOOLS` has 11 names, with `skill_manage`
+  (`server/tool-list-budget.ts:44-47`); `list_bots`, `assignment_status`
+  and `tool_result_read` are still not in it. P1492 extends P1029 to each
+  engine.
+- **P1313.** The short words of the media tools are keyed by the full
+  text, so a tool of another server with the same name is never shortened
+  (`server/drivers/agents-media-short-descriptions.ts:14-20`). The
+  reference does what P1313 proposes in this one place, but
+  `PROTECTED_TOOLS` is still a list of bare names.
+- **P1315, P197 and P848.** Three commits of the range cut words by hand to
+  stay under 56,000 bytes (`ff7d63f23e`, `9e01df713d`, and the text of
+  `b4ea309a70`: 65 bytes, not 188). `generate_video` and `generate_speech`
+  join `CORE_TOOLS` (`server/drivers/agents-tool-groups.ts:36`). The
+  goldens have 36 profiles; `default` is 64,085 bytes and its baseline
+  64,029 (`server/drivers/agents-catalog-wire.test.ts:103`).
+- **P846.** The Gemini fit has two new last steps: the short words of the
+  media tools, then no top-level `additionalProperties: true`
+  (`server/tool-schema-profile.ts:439-461`). Its six steps are at
+  `:425-432`, and the function at `:399-470`.
+- **P1314 and P203.** The read-only timeout rule moves to
+  `server/drivers/chat-mcp-tools.ts:858-861`, its comment to `:866-867`,
+  and `readOnly` to `:604`.
+- **P849 and P851.** `AGENTS_STARTUP_MS` is `:94`, and the push of
+  `composio` and `own_apps` is `server/drivers/chat-mcp-tools.ts:520-521`.
+- **The native Antigravity CLI (P846, P1030).** The check of the agent
+  name is `server/drivers/antigravity-acp.ts:777`. `sessionToolBudget` is
+  `server/drivers/antigravity.ts:221`.

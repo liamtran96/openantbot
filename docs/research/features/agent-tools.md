@@ -48,6 +48,13 @@ release v0.1.193) are in "Changes up to `eb9059671` (v0.1.193)": the tool
 two new rules of the chat driver for a tool limit and a read-only timeout.
 A fact that the range changed has the mark "(changed in v0.1.193)".
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only what
+the range `eb9059671..26a102f16` changes was updated, in "Changes up to
+`26a102f16` (v0.1.195)": the tool menu and the tool search, the use of each
+tool, the forget action of `propose_team_memory`, the Gemini fit and the
+goldens. A fact that the range changed has the mark "(changed in
+v0.1.195)".
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -844,6 +851,200 @@ below has the mark "(changed in v0.1.193)".
   `:11917`, `:12701` → `:12700`, `:12748` → `:12747`, `:12987` →
   `:12986`.
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the range `eb9059671..26a102f16`. `eb9059671` is the
+tag v0.1.193, and `26a102f16` is the tag v0.1.195 (2026-12-05). v0.1.194 is
+between them. This update read the owned commits `dfd5e0fe70`,
+`ff7d63f23e`, `9e01df713d`, `d8b0e70322`, `b4ea309a70`, `4a7f44ee7c`,
+`3e59e2965b` and `b13a408317` whole (backend files), and the diff of each
+cited file that the range changes. Each line here is at `26a102f16`.
+
+Release notes:
+
+- v0.1.194: "Bots can forget a wrong team memory, with Undo (or your OK on
+  a Cloud)."
+- v0.1.194: "OpenAI-compatible chat models show the tool-limit notice only
+  when the model reaches for a tool the limit left out."
+- v0.1.195: "Tool search on every engine except Antigravity and other ACP
+  engines, so a bot with many tools reaches all of them instead of having
+  some cut off."
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| One tool menu for the chat driver, Pi and Codex on a plan: the core first, then the servers the bot used, then the smallest; the rest behind one tool search | `dfd5e0fe70` | v0.1.195 | `server/mcp-tool-menu.ts:1-71`; `server/drivers/chat-mcp-tools.ts:103`, `:631`, `:642-654`; `server/drivers/pi-mcp-extension.ts:32`, `:772-773`, `:807-846`; `server/drivers/pi-mcp-servers.ts:17`, `:23-24`; `server/drivers/codex-tool-search.ts:19-37` | 3.4, 3.9 |
+| The use of each server and tool by each bot is kept in `<data>/tool-usage.json` | `dfd5e0fe70` | v0.1.195 | `server/tool-usage.ts:18-30`, `:83-141`; `server/index.ts:6392`; `server/drivers/codex.ts:978` | 3.9, 4 |
+| The tool-limit notice waits until the model calls a tool that the turn did not list | `6315200f50` | v0.1.194 | `server/drivers/openai-chat.ts:566`, `:632`, `:844-847`; `server/drivers/chat-mcp-notices.ts:7-31` | 3.9 |
+| `propose_team_memory` takes `action: "forget"` | `d8b0e70322`, `b4ea309a70` | v0.1.194 | `server/drivers/agents-catalog.ts:717-733`; `server/drivers/agents-team-memory-tool.ts:1-47`; `server/team-memory-requests.ts:99-138`; `server/team-memory.ts:309-335`; `server/index.ts:13159-13175` | 3.3, 3.5 |
+| Text cut to keep the fullest Gemini list under 56,000 bytes | `ff7d63f23e`, `9e01df713d` | v0.1.194 | `server/drivers/agents-catalog.ts:719`, `:756`, `:776` | 3.3, 3.12 |
+| Two last steps of the Gemini fit: short words for media tools, then no top-level `additionalProperties: true` | `a4f3367465` | v0.1.194 | `server/tool-schema-profile.ts:392-470`, `:439-461`; `server/drivers/agents-media-short-descriptions.ts:1-20` | 3.3 |
+| `skill_manage` joins `PROTECTED_TOOLS` (11 names), the hot tools of the bridge and the Claude deferred list | `c9de4d9379` | v0.1.194 | `server/tool-list-budget.ts:44-47`; `server/drivers/agents-bridge.ts:52`; `server/drivers/agents-claude-defer.ts:9-12` | 3.3, 3.8 |
+| `generate_video` and `generate_speech` join `CORE_TOOLS` | `a4f3367465` | v0.1.194 | `server/drivers/agents-tool-groups.ts:36` | 3.3 |
+| The `mcpServers` field of the bot update of the agents tool takes up to 100 names | `b13a408317` | v0.1.195 | `server/drivers/agents-catalog.ts:417` | 3.3 |
+| The goldens: 36 profiles, `request_credential` lists `minimaxApiKey` | `4a7f44ee7c`, `3e59e2965b`, `050fa0d84b` | v0.1.194, v0.1.195 | `server/drivers/agents-catalog-goldens/profiles.json`, `bridged.profiles.json`; `server/drivers/agents-catalog-wire.test.ts:102-103` | 3.12 |
+
+1. **The tool menu** (`dfd5e0fe70`).
+   - `planToolMenu` lists every tool when the count fits the limit and the
+     tools outside the core fit the context share
+     (`server/mcp-tool-menu.ts:45-50`).
+   - The context share is a tenth of the context window, at 4 characters
+     for each token, and at most 100,000 characters (`:9-10`, `:36-39`).
+     An unknown window counts as 128,000 tokens (`:11`). The comment says
+     that Claude Code starts its own tool search at the same tenth (`:8`).
+   - Else the menu keeps 3 places for `search_tools`, `describe_tool` and
+     `call_tool` (`:7`, `:52`). The core servers come first, by their rank.
+     A core server that does not fit is listed in part (`:55-58`).
+   - Then the other servers come by recent use, then by size, smallest
+     first. Each is listed whole or not at all (`:59-69`). Each tool that
+     is not listed goes behind the search: "Nothing is ever left out"
+     (`:1-3`).
+2. **The tool search on each engine.**
+
+   | Engine | Search | Budget | What is cut or searched first |
+   |---|---|---|---|
+   | Chat driver | our search (`mcp_search_tools` and so on) | 128 tools less `ask_user` and the stand-in, and a tenth of the context (`server/drivers/chat-mcp-tools.ts:642-644`) | Core: agents (rank 0), a required Local VM (1), `computer`, `browser`, `composio`, `own_apps` (2) (`:103`, `:631`). Built-ins past the limit are now searched, not cut (`:650-654`). A required server with 0 tools still stops the turn (`:648-649`) |
+   | Pi | our search, under the server name `mcp` | 128 less 8 own tools of Pi = 120, and a tenth of the context (`server/drivers/pi-mcp-servers.ts:17`, `:23-24`) | Core: agents (0), `computer` (1), `browser`, `composio`, `own_apps` (2). A person's server is never core (`server/drivers/pi-mcp-extension.ts:32`, `:772-773`) |
+   | Codex on a ChatGPT plan or a direct endpoint | our search in the remote proxy, or in a gate for a command server | no count; a tenth of the context, measured from the lists that the servers recorded last time (`server/drivers/codex-tool-search.ts:27-31`) | Core: agents, `computer`, `browser`, `composio`, `own_apps` are never searched (`:19`). A server left out of the menu searches from the start (`always`); a server with no record searches only when it alone is too big (`:1-4`, `:32-36`) |
+   | Codex with its hosted tool search | the hosted `tool_search` of Codex | no change | no change |
+   | Claude Code | its own ToolSearch; the deferred agents tools | no change | `skill_manage` is now deferred too (`server/drivers/agents-claude-defer.ts:9-12`) |
+   | ACP engines (and the SDK coding engine, which gets the ACP form) | none | a limit learned from a refusal, less 32 own tools (`server/drivers/acp/core.ts:888`; `server/tool-count-limit.ts:118-120`) | each server is cut to its share, by prefix (`server/drivers/turn-mcp.ts:68`, `:71-90`) |
+   | Native Antigravity CLI | none | a session budget of 55,000 bytes (`server/tool-list-budget.ts:17`) | the share steps, with 11 protected tools |
+   | Muse Code | none | no count is given (`server/drivers/muse-code.ts:545`) | nothing |
+
+   - The search of one server (more than 40 tools or 100,000 characters)
+     does not change (`server/mcp-directory.ts:19`, `:21`, `:46-54`).
+   - The gate pages a long `tools/list` up to 100 pages to build its
+     catalog (`server/mcp-gate.ts:302`, `:432`). "Once searched, always
+     searched" holds for the gate too (`:303-305`, `:467`).
+3. **The use of each tool** (`server/tool-usage.ts`, 150 lines, new).
+   - The file is `<data>/tool-usage.json`, mode 0600 (`:30`, `:71`). It
+     holds, for at most 1,000 bots, at most 100 servers and 200 tools
+     each, a count and the time of the last call (`:11-20`).
+   - A call counts half after a week, and 0 after 30 days (`:23-26`,
+     `:115-119`). The save waits 2 s after a change (`:21`, `:94`).
+   - A conversation keeps the order that its first turn read, so its tool
+     list does not change in the middle (`:129-141`). That order is in
+     memory only, for 500 conversations (`:27`, `:33`).
+   - The host counts each finished tool step (`server/index.ts:6392`).
+     Codex counts each MCP call, also a call through `call_tool`
+     (`server/drivers/codex.ts:978`).
+4. **The notices** (`6315200f50`, `dfd5e0fe70`). The notices of the chat
+   driver moved to `server/drivers/chat-mcp-notices.ts` (66 lines). The
+   person sees the menu lines only when the model calls a tool that the
+   turn did not list, one time each turn (`server/drivers/openai-chat.ts:566`,
+   `:844-847`). The words are now "... up front this turn; the rest are
+   reached through the tool search." and "To keep the tool list short, the
+   tools of ... are reached through the tool search this turn."
+   (`server/drivers/chat-mcp-notices.ts:10`, `:25`).
+5. **The budgets and the fit.**
+   - The `gemini` profile (Gemini CLI and Antigravity): 2,000 bytes for one
+     tool and 56,000 bytes for the list (`server/tool-schema-profile.ts:32`).
+   - The six steps of the list fit are at `:425-432`. Two steps are new
+     after them (`a4f3367465`):
+     1. A media tool (`generate_video`, `generate_image`, `edit_image`,
+        `generate_speech`) gets its short words, one tool at a time
+        (`:439-448`). The short form is keyed by the full text, so a tool
+        of another server with the same name is never shortened
+        (`server/drivers/agents-media-short-descriptions.ts:14-20`).
+     2. A top-level `additionalProperties: true` is left out, one tool at
+        a time (`server/tool-schema-profile.ts:450-461`).
+   - The text cuts of `ff7d63f23e` and `9e01df713d`: the message says that
+     the fullest list of a Team Cloud fitted to Gemini came to 56,064
+     bytes, over 56,000. The commits shorten the words of `skill_manage`
+     and `propose_team_memory` (`server/drivers/agents-catalog.ts:719`,
+     `:756`, `:776`). The budget does not change.
+   - `PROTECTED_TOOLS` has 11 names, with `skill_manage`
+     (`server/tool-list-budget.ts:44-47`).
+6. **Team memory: forget** (`d8b0e70322`, `b4ea309a70`).
+   - The tool: `propose_team_memory` gets `action` with the values `save`
+     and `forget`, with no words of its own (`server/drivers/agents-catalog.ts:724`).
+     The schema still requires `kind`, `name` and `detail` (`:731`). The
+     message of `b4ea309a70` says that this costs 65 bytes in each
+     profile, not 188.
+   - The arguments: `forget`, `remove` and `delete` all mean forget
+     (`server/drivers/agents-team-memory-tool.ts:7`, `:9-13`). A forget
+     needs the key, or the kind and the name (`:24-28`). The call path
+     accepts a key alone, but the schema asks for all three (derived).
+   - What it can forget: the first accepted entry of the bot's own team
+     with that key, else with that kind and name (`server/team-memory.ts:309-317`).
+     The search does not read the source bot of the entry (`:23-31`) or
+     its `pinned` mark (`:35`). So a bot can forget an entry that another
+     bot saved, or a pinned entry (derived, not run). No match gives 404
+     (`server/team-memory-requests.ts:100-104`).
+   - The reason: `detail`, with secrets masked, on one line, at most 300
+     characters (`:32`, `:114`).
+   - Who approves: the same rule as a save. The forget applies at once at
+     each approval level, with an Undo card. The owner confirms on a card
+     (Forget or Keep) only in a Cloud turn that the owner did not drive,
+     or with no connector thread (`server/index.ts:3038-3040`;
+     `server/team-memory-requests.ts:105-131`). A restricted conversation
+     gets 403, as for a save (`server/index.ts:13173`).
+   - The answer to a card removes the entry only when it did not change
+     since the card; else the card is "unavailable"
+     (`server/team-memory-requests.ts:44-62`).
+   - Undo brings the entry back, unless it changed or another accepted
+     entry took its key or name (`server/team-memory.ts:320-335`).
+   - `memory_update` forget, when nothing matches, now points to
+     `propose_team_memory action=forget` (`server/drivers/agents-call.ts:131`).
+     The team memory block of the prompt names it too
+     (`server/team-memory.ts:368`).
+7. **The goldens.** 36 profiles (new: `default+video` and
+   `skills+shared+voice+x+team+images+hosting+video`).
+
+   | Profile | At `eb9059671` | At `26a102f16` |
+   |---|---|---|
+   | `default` | 58 tools, 63,964 | 58 tools, 64,085 |
+   | `non-chief+room` (smallest) | 42, 49,597 | 42, 49,732 |
+   | `skills+shared+voice+x+team+images+hosting` | 71, 77,531 | 72, 79,208 |
+   | `skills+shared+voice+x+team+images+hosting+video` (fullest) | - | 73, 81,133 |
+   | bridged `default` | 18, 18,345 | 18, 18,440 |
+   | bridged fullest (`+video`) | - | 21, 23,585 |
+
+   The `BUDGET_BASELINE` of `default` is 64,029
+   (`server/drivers/agents-catalog-wire.test.ts:103`).
+8. **The engines of v0.1.194.** The ACP engine of
+   `server/drivers/acp/grok.ts` and the Cursor ACP engine are deleted
+   (`08555d2757`). The SDK coding engine gets the agents server and the
+   other servers in the ACP form (`server/drivers/grok-build/agent-host.ts:76-84`).
+   It raises no approval requests (`server/drivers/grok-build/driver.ts:62-63`).
+9. **Problems of `changelog.md` section 5.**
+   - "The size of the tool list of one turn": the chat driver, Pi and
+     Codex on a plan no longer cut a tool (fixes). ACP engines still cut by
+     prefix (repeats). The text was cut by hand again to fit 56,000 bytes
+     (repeats).
+   - "State lost at a restart or a crash": the order of a conversation is
+     in memory only, so after a restart its tool list can change (new,
+     derived).
+
+**Corrections of older lines.** Each corrected line below has the mark
+"(changed in v0.1.195)".
+
+- Section 3.9 item 5: the built-in servers now go behind the search past
+  the limit.
+- Section 3.9, the table of three ways: the MCP directory now also covers
+  built-ins on the chat driver and Pi.
+
+**Lines that moved.** Each line was found by its text at `26a102f16`, or
+mapped by the diff hunks.
+
+- `server/drivers/chat-mcp-tools.ts` (1,000 → 931): `:76` → `:82`,
+  `:277` → `:289`, `:321` → `:333`, `:663` → `:591`, `:676` → `:604`,
+  `:926-929` → `:858-861`, `:934-935` → `:866-867`. `:720-723` is
+  rewritten; the error of a required server is `:648-649`.
+- `server/tool-schema-profile.ts` (444 → 470): `:355-357` → `:357-359`,
+  `:383-387` → `:385-389`, `:419-426` → `:425-432`, the function
+  `:394-444` → `:399-470`.
+- `server/mcp-gate.ts` (446 → 502): `:415` → `:471`.
+- `server/drivers/agents-catalog.ts`: `:338` → `:341`.
+- `server/drivers/agents-catalog-wire.test.ts`: `:98-133` → `:102-139`.
+- `server/drivers/antigravity-acp.ts`: `:773-784` → `:772-783` (the check
+  of "Antigravity ACP Server" is `:777`).
+- `server/drivers/antigravity.ts`: `:199` → `:204`, `:214-216` →
+  `:219-221`.
+- `server/index.ts`: `:12812-12829` → `:12811-12828`.
+- `server/drivers/agents-call.ts` lost about 160 lines in the range. The
+  cites of this file at `eb9059671` and older were not mapped.
+
 ## 2. Files read completely
 
 Line counts are at `eee23ebbe`. "Ranges" means that only those lines were
@@ -878,7 +1079,7 @@ read.
 | `server/drivers/agents-catalog-goldens/profiles.json` | 1,909 |
 | `server/drivers/agents-catalog-goldens/bridged.profiles.json` | 758 |
 | 25 files `server/drivers/agents-*-tool(s).ts` (from `agents-app-settings-tool.ts`, 27, to `agents-workflow-tool.ts`, 101) | 6 to 101 each |
-| `agents-mausbot-tools.test.ts`, `agents-usage-tool.test.ts`, `agents-wait-tools.test.ts`, `agents-options-card.test.ts` | 27, 58, 138, 86 |
+| `agents-<product>-tools.test.ts`, `agents-usage-tool.test.ts`, `agents-wait-tools.test.ts`, `agents-options-card.test.ts` | 27, 58, 138, 86 |
 
 **The connection (group 3)**
 
@@ -1683,7 +1884,7 @@ The other tools are part of other features. One line each:
 
 **When a turn gets the bridge** (`server/agents-bridge-switch.ts:290-312`):
 
-1. The switch is global: `~/.openmausbot/config.json`
+1. The switch is global: `~/.<product>/config.json`
    `{ "features": { "agentsToolBridge": true } }`, or
    `OMB_AGENTS_TOOL_BRIDGE` as exactly `"1"` or `"0"`. Default: off
    (`:1-4`, `:28-38`).
@@ -1717,7 +1918,7 @@ The other tools are part of other features. One line each:
      by its name".
    - all ACP engines: no, "this engine keeps its own tool permissions". An
      "Allow for this session" for `use_tool` "would cover every hidden
-     tool", and Grok has its own tools with these names
+     tool", and the retired coding CLI had its own tools with these names
      (`agents-tool-bridge.md:91`).
 6. If the decision throws, the turn runs with no bridge and one log line
    names only the kind of error (`:287-289`).
@@ -1829,7 +2030,11 @@ This section adds the parts of the server's own tools.
    fit, the smallest are listed whole and the rest go behind
    `mcp_search_tools`, `mcp_describe_tool` and `mcp_call_tool`. The
    built-in servers never go behind the directory (`chat-mcp-tools.ts:519-537`,
-   `:670-728`). The turn shows a notice.
+   `:670-728`). The turn shows a notice. (changed in v0.1.195) At `26a102f16` the
+   built-ins past the limit also go behind the search, and the core
+   servers come first (`server/drivers/chat-mcp-tools.ts:631`, `:642-654`).
+   The notice waits until the model calls a tool that the turn did not
+   list (`server/drivers/openai-chat.ts:844-847`).
 6. **The directory of one server.** A person's server with more than 40
    tools or more than 100,000 characters of definitions is listed as
    `search_tools`, `describe_tool` and `call_tool` (`mcp-directory.ts:18-54`).
@@ -1848,7 +2053,7 @@ Three different ways to make a list smaller. Do not mix them up:
 | Way | For | When | Lists |
 |---|---|---|---|
 | The tool bridge | the agents server only | the switch, or a local model | the short list plus `find_tool` and `use_tool` |
-| The MCP directory | the person's servers | more than 40 tools or 100,000 characters, or no room under 128 | `search_tools`, `describe_tool`, `call_tool` |
+| The MCP directory | the person's servers (changed in v0.1.195: also built-ins on the chat driver and Pi) | more than 40 tools or 100,000 characters, or no room under 128 (or a tenth of the context) | `search_tools`, `describe_tool`, `call_tool` |
 | Cut by prefix | each server under a limit | a limit is known | the first N tools |
 
 ### 3.10 Large results of the server's own tools
@@ -2397,6 +2602,12 @@ the tools only because the harness is an MCP client for it
 So step 12 can end only with the ACP driver of step 9, or after P33
 option b.
 
+**From the update to v0.1.195.** The reference now has one tool menu
+function (`server/mcp-tool-menu.ts:45-70`), but three engines call it in
+three ways, and ACP engines do not call it. Our runtime can own the menu
+for each engine, with the driver capability that says what the engine
+lists and what it searches.
+
 ## 8. Where we can be better
 
 1. **One identity for a call, as a type.** The reference has the bot and
@@ -2475,6 +2686,19 @@ option b.
 adds the remote teammates for each caller with no filter
 (`server/index.ts:13018`), unlike the linked bots, which
 `linkedRoster.reaches` filters. See [`remote-bots.md`](remote-bots.md).
+
+**From the update to v0.1.195.**
+
+- ACP engines and the SDK coding engine still cut each server by prefix
+  under a learned limit (`server/drivers/turn-mcp.ts:71-90`). One menu for
+  each engine, with our search, avoids a tool that is lost with no word
+  (P1492 of the plan).
+- The order of a conversation is in memory (`server/tool-usage.ts:27`,
+  `:131-141`). A restart can change the tool list of a running
+  conversation and break the prompt cache (P1493).
+- A bot can forget any accepted entry of its team, also a pinned entry or
+  an entry of another bot, with only an Undo outside a Cloud guest turn
+  (`server/team-memory.ts:309-317`; `server/index.ts:3038-3040`) (P1494).
 
 ## 9. Not verified
 
@@ -2591,3 +2815,17 @@ Added by the update to v0.1.187 (`238f2c67e`):
   - The chat-driver citations made at commits older than `b73c43d5e`
     (`:83`, `:117`, `:519-537`, `:555`, `:584-585`, `:604`, `:681`) were
     not found again.
+
+From the update to `26a102f16` (v0.1.195):
+
+- No test was run. These facts come from the code only: a forget of a
+  pinned entry or of an entry of another bot, a key-only forget that a
+  strict engine refuses by the schema, and a changed tool list after a
+  restart.
+- The cites of `server/drivers/agents-call.ts` at `eb9059671` and older
+  were not mapped. The file lost about 160 lines in the range.
+- How the SDK coding engine lists the agents tools inside its SDK, and
+  whether the SDK has its own tool limit.
+- The share of each commit in the growth of the goldens (`default`
+  +121 bytes): only the 65 bytes of the forget action are named in a
+  commit message.

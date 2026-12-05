@@ -3,6 +3,10 @@
 The proposals from the research file
 [`../research/features/bot-api.md`](../research/features/bot-api.md)
 (batch 19, wave 2, reference commit `eb9059671`, the tag v0.1.193).
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+The cited lines of the proposals moved, P1375 is overtaken, and P1486 and P1487 are new.
+The sections "Where the proposals of both features go" and "Facts for other
+research files" stay at `eb9059671`.
 The steps, the pull requests and the order are in [`README.md`](README.md).
 The author decides each proposal. Then it becomes a decision, a pull request
 or a choice, and its text leaves this file. A path that starts with
@@ -16,9 +20,9 @@ or a choice, and its text leaves this file. A path that starts with
 - **State:** all open. Decide P1371 (the scope) first.
 - **The main finding:** the fence of an API thread depends on a mark that a
   separate write adds after the thread is made
-  (`server/bot-api-host.ts:176-183`), and 19 places in `server/index.ts`
+  (`server/bot-api-host.ts:235-241`), and 19 places in `server/index.ts`
   check that mark one by one. A request has no idempotency key, so a resend
-  starts a second turn (`server/bot-api-host.ts:31-36`).
+  starts a second turn (`server/bot-api-host.ts:38-47`).
 
 ## Proposals
 
@@ -27,8 +31,8 @@ or a choice, and its text leaves this file. A path that starts with
 - **Problem in the reference:** the bot API needs a public door that other
   programs reach over the network. The reference serves it on its webhook
   receiver, bound to `127.0.0.1`, with a proxy or a public URL in front
-  (`server/webhook-ingress.ts:209`, `server/index.ts:9339-9342`,
-  `server/bot-api-host.ts:248-335`). Our D10 binds each listener to
+  (`server/webhook-ingress.ts:209`, `server/index.ts:9332-9335`,
+  `server/bot-api-host.ts:315-425`). Our D10 binds each listener to
   `127.0.0.1` and plans no server on a remote machine. Our D14 says "No HTTP
   server in the plan" (`docs/decisions.md:415`). This is a scope decision,
   not a release problem.
@@ -48,9 +52,9 @@ or a choice, and its text leaves this file. A path that starts with
 
 - **Problem in the reference:** a new API thread is three separate writes:
   `createTask`, then `patchTask({botApi: true, outside: true})`, then
-  `appendMessage` (`server/bot-api-host.ts:176-183`, `server/store.ts:2014`,
+  `appendMessage` (`server/bot-api-host.ts:235-241`, `server/store.ts:2014`,
   `:2129`). The predicate `botApiThread` fences a thread only when the task
-  has `botApi` (`server/index.ts:2748`). If the process stops between the
+  has `botApi` (`server/index.ts:2749`). If the process stops between the
   first two writes, the saved thread is at Ask with no `botApi` mark, and the
   fence does not hold for it. This is an inference: no test covers a failed
   save between the writes. Theme: "A secret or an access right in the wrong
@@ -62,20 +66,20 @@ or a choice, and its text leaves this file. A path that starts with
     create, with the first user line, in one transaction. Recommended:
     `AGENTS.md` asks for the row and its event in one transaction.
   - (b) Follow the reference: three writes.
-- **References:** `server/bot-api-host.ts:173-183`, `server/registry-save.ts:46-66`.
+- **References:** `server/bot-api-host.ts:232-241`, `server/registry-save.ts:55-75`.
 
 ### P1373. One scope value for each turn, made one time (step 13, or the step of P1371)
 
 - **Problem in the reference:** 19 places in `server/index.ts` call
   `botApiThread` beside the other fences (`cloudGuestDriven`,
-  `proactive.fence`): the private folder `:1006-1009`, recall `:1138-1152`,
-  `:3697`, `:12991`, the level `:3018-3021`, approvals `:6428-6438`, Chief
-  notices `:6862-6863`, the title `:7386-7388`, the engine check
-  `:7504-7506`, skills `:7702`, the phone `:7759`, custom MCP `:7773`, the
-  folder `:7789-7792`, the team computer `:7797`, `:5929`, the tool fence
-  `:8214`, the prompt parts `:8248`, `:8264`, `:8267`, recall `:8270-8273`,
-  attachments `:8285`, the driver input `:8299`, waits `:10958` and the
-  internal routes `:12699`. A new tool or prompt part must remember each
+  `proactive.fence`): the private folder `:1007-1010`, recall `:1139-1153`,
+  `:3695`, `:12990`, the level `:3016-3019`, approvals `:6421-6431`, Chief
+  notices `:6855-6856`, the title `:7379-7381`, the engine check
+  `:7497-7499`, skills `:7695`, the phone `:7752`, custom MCP `:7766`, the
+  folder `:7782-7785`, the team computer `:7790`, `:5926`, the tool fence
+  `:8207`, the prompt parts `:8241`, `:8257`, `:8260`, recall `:8263-8266`,
+  attachments `:8278`, the driver input `:8292`, waits `:10951` and the
+  internal routes `:12697`. A new tool or prompt part must remember each
   check. Theme: "A secret or an access right in the wrong place".
 - **Step:** step 13 (the runtime owns the work state).
 - **Options:**
@@ -85,12 +89,12 @@ or a choice, and its text leaves this file. A path that starts with
     scope. The allow lists stay allow-only. Recommended: less code, and a
     forgotten check does not compile.
   - (b) Follow the reference: a predicate that each place calls.
-- **References:** `server/bot-api-fence.ts:12-18`, `server/index.ts:2748`.
+- **References:** `server/bot-api-fence.ts:12-18`, `server/index.ts:2749`.
 
 ### P1374. An idempotency key on each POST (the step of P1371)
 
 - **Problem in the reference:** the request has no request id
-  (`server/bot-api-host.ts:31-36`). A caller that loses the answer and sends
+  (`server/bot-api-host.ts:38-47`). A caller that loses the answer and sends
   again starts a second thread and a second turn. The only guard is a wait of
   50 s, under the idle limit of a proxy, so that the thread id comes back
   (`:23-25`). Theme: "The same work done or delivered two times, or lost"
@@ -103,9 +107,16 @@ or a choice, and its text leaves this file. A path that starts with
   - (b) A required `requestId`. Safer, but the reference contract would
     change for each app.
   - (c) Follow the reference.
-- **References:** `server/bot-api-host.ts:31-36`, `:168`.
+- **References:** `server/bot-api-host.ts:38-47`, `:210`.
 
 ### P1375. A GET checks the owner mark as a POST does (the step of P1371)
+
+**Overtaken by v0.1.195.** Commit `a4f3367465` (v0.1.194) adds this check:
+a GET on an owner thread with a key that lost its mark gets 403 with the text
+`NO_LONGER_OWNER` (`server/bot-api-host.ts:357`). This is option (a). If
+P1371 plans the feature, it follows the reference here. No test of
+`server/bot-api-host.test.ts` covers the GET. The text below is the state at
+`eb9059671`.
 
 - **Problem in the reference:** a POST to an owner thread with a key that
   lost its mark gets 403 (`server/bot-api-host.ts:166-167`). A GET does not
@@ -122,13 +133,13 @@ or a choice, and its text leaves this file. A path that starts with
 
 - **Problem in the reference:** the refusal of the "acts as me" mark accepts
   a loopback caller that is not `service` trust, has the `admin` scope and is
-  not on a Cloud (`server/index.ts:9325`). On a headless server with owner
+  not on a Cloud (`server/index.ts:9318`). On a headless server with owner
   trust, each loopback caller gets the `admin` scope
-  (`server/request-auth.ts:121-122`, `:788`). A bot's shell in an unfenced
+  (`server/request-auth.ts:125-126`, `:813-818`). A bot's shell in an unfenced
   turn is such a caller. It could make a new key (the answer has the key,
-  `server/bot-api-host.ts:379`) and mark it as the owner. This is an
+  `server/bot-api-host.ts:469`) and mark it as the owner. This is an
   inference: `mutatingPublicRoute` was not read, and the packaged desktop
-  needs its own token (`server/request-auth.ts:767-769`). Theme: "A secret or
+  needs its own token (`server/request-auth.ts:790-792`). Theme: "A secret or
   an access right in the wrong place" (v0.1.113: "Web pages no longer get
   owner access").
 - **Step:** the step of P1371. D10 already gives the rule.
@@ -136,27 +147,27 @@ or a choice, and its text leaves this file. A path that starts with
   - (a) Only a signed-in owner session sets the mark. Recommended: D10 says
     "A request is never trusted because of its network address alone."
   - (b) Follow the reference.
-- **References:** `server/index.ts:2748`, `:9325`, `server/request-auth.ts:83-123`.
+- **References:** `server/index.ts:2749`, `:9318`, `server/request-auth.ts:87-127`.
 
 ### P1377. A failed turn is a failure on a GET (later)
 
 - **Problem in the reference:** `threadState` has no failure state. A failed
   or refused turn reads as 200 `{reply: ""}` or the text that is there
-  (`server/bot-api-host.ts:146-155`, test `server/bot-api-host.test.ts:631`).
+  (`server/bot-api-host.ts:192-197`, test `server/bot-api-host.test.ts:778`).
   Theme: "A turn or a wait that does not end" (the caller cannot tell that the
   work ended badly).
 - **Step:** this is P673 of `docs/plan/remote-bots.md`. Do not give a new
   number. Add to P673 that it holds for each app, not only for a remote
   teammate.
 - **Options:** as in P673.
-- **References:** `server/bot-api-host.ts:144-155`, `:211-213`.
+- **References:** `server/bot-api-host.ts:184-197`, `:275-277`.
 
 ### P1378. An end for an approval in an API thread (the step of P1371). A judgment call
 
 - **Problem in the reference:** nothing ends the wait of a card in an API
   thread. The caller gets 202 `needs_approval` until a person acts
-  (`docs/bot-api.md:52-54`, `server/bot-api-host.ts:207`, `:211`, test
-  `server/bot-api-host.test.ts:206-227`). Theme: "A turn or a wait that does
+  (`docs/bot-api.md:52-54`, `server/bot-api-host.ts:271`, `:275`, test
+  `server/bot-api-host.test.ts:334-355`). Theme: "A turn or a wait that does
   not end" (v0.1.153: work waiting on you "closes after three"). A judgment
   call: the reference chose to wait for the person.
 - **Step:** the step of P1371.
@@ -183,39 +194,39 @@ or a choice, and its text leaves this file. A path that starts with
 
 - **Problem in the reference:** the 409 for a busy thread is a return value,
   so the door logs it as "accepted" with "Still working" and raises the call
-  count (`server/bot-api-host.ts:168`, `:319-323`, `server/bot-api.ts:219-221`).
+  count (`server/bot-api-host.ts:210`, `:409-413`, `server/bot-api.ts:219-221`).
   The other 409 answers are errors and are not counted (`:170`, `:199-200`).
   Theme: "Usage and cost numbers corrected", in a small form.
 - **Step:** the step of P1371.
 - **Options:**
   - (a) A typed result `Started | Busy | Refused`, and only `Started` counts.
   - (b) Follow the reference.
-- **References:** `server/bot-api-host.ts:157-170`, `:319-330`.
+- **References:** `server/bot-api-host.ts:199-212`, `:409-420`.
 
 ### P1381. The Retry obeys the switch and writes a row (the step of P1371). A judgment call
 
 - **Problem in the reference:** the comment of `retry` says "framed, fenced
-  and counted as the call was" (`server/bot-api-host.ts:216-217`), but the
+  and counted as the call was" (`server/bot-api-host.ts:280-281`), but the
   code writes no row in the call log and does not raise the count. It also
   does not check the switch, the plan, `canConfine`, the rate limit or the
-  cap of 50 (`:219-246`). So a Retry runs after the API is off. The turn is
+  cap of 50 (`:283-313`). So a Retry runs after the API is off. The turn is
   still fenced, so the risk is small. Theme: none.
 - **Step:** the step of P1371.
 - **Options:**
   - (a) The Retry is refused when the API is off, and writes a row.
   - (b) Follow the reference.
-- **References:** `server/bot-api-host.ts:216-246`,
+- **References:** `server/bot-api-host.ts:280-313`,
   `server/routes/bot-messages.ts:591-598`, `:615-617`.
 
 ### P1382. Take the Cloud claim after the key check (no step). A judgment call
 
 - **Problem in the reference:** the door takes the claim (it wakes a Cloud
   and holds off maintenance) before it checks the key
-  (`server/bot-api-host.ts:253-259`, `:268`). Each stranger who reaches the
+  (`server/bot-api-host.ts:320-326`, `:335`). Each stranger who reaches the
   path wakes the Cloud. Theme: none. We plan no Cloud.
 - **Step:** none.
 - **Options:** (a) the claim after the key check; (b) follow the reference.
-- **References:** `server/bot-api-host.ts:248-262`, `server/index.ts:9325`.
+- **References:** `server/bot-api-host.ts:315-329`, `server/index.ts:9318`.
 
 ### P1383. The rest of the bot API follows the reference
 
@@ -224,10 +235,10 @@ If P1371 plans the feature, these parts follow the reference with no change:
 - the key: `bak_` plus 32 random bytes, only the SHA-256 on disk, a compare
   in constant time (`server/bot-api.ts:76-82`, `:182-189`);
 - the order of the checks, with the same answer for a missing bot and an
-  API that is off (`server/bot-api-host.ts:248-318`);
+  API that is off (`server/bot-api-host.ts:315-408`);
 - the allow lists of tools, prompt parts and routes
   (`server/bot-api-fence.ts:12-18`), read live with the owner mark;
-- "a thread keeps what it was opened as" (`server/bot-api-host.ts:160-167`);
+- "a thread keeps what it was opened as" (`server/bot-api-host.ts:202-209`);
 - the prompt with the provenance note and the untrusted block, and the
   defused attachment tags (`server/bot-api.ts:275-297`);
 - no write over a damaged `bot-api.json` (`server/bot-api.ts:97-107`,
@@ -236,6 +247,48 @@ If P1371 plans the feature, these parts follow the reference with no change:
 - one known open risk by design: the memory of the bot is in a confined
   turn, so a key holder can read it through replies (`docs/bot-api.md:78-79`,
   `server/bot-api-fence.ts:13`).
+
+### P1486. Read the large body only after the rate limit (the step of P1371). A judgment call
+
+- **Problem in the reference:** since v0.1.194 the public door reads and
+  parses up to about 6.8 MB on each call with a good key, before the rate
+  limit (`server/bot-api-host.ts:386-391`, `:399`). Before, the limit was
+  256 KB (`server/webhook-ingress.ts:9`). A caller with a copied key can make
+  the server read many large bodies that it then refuses. Theme: "Memory and
+  the number of processes" (v0.1.192: "its caches are now bounded").
+- **Step:** the step of P1371.
+- **Options:**
+  - (a) Check the rate limit and the cap of 50 before the body is read, and
+    read the image as a stream with its limit.
+  - (b) Follow the reference: the key check first, then the read.
+- **References:** `server/bot-api-host.ts:34`, `:40-43`, `:220-246`.
+
+### P1487. Count and log the downloads of reply files (the step of P1371). A judgment call
+
+- **Problem in the reference:** since v0.1.194 a caller can download the
+  files of a reply, up to 500 MB each, with a GET
+  (`server/bot-api-host.ts:358-379`, `server/message-file.ts:19`). A GET is
+  not rate limited, not counted and not logged (`server/bot-api-host.ts:353`).
+  The call log does not show that a key holder took a file. Theme: "A secret
+  or an access right in the wrong place" (v0.1.192, v0.1.194), in a small form. The download is
+  for the newest reply only, and only from the uploads folder, so the risk
+  is small.
+- **Step:** the step of P1371.
+- **Options:**
+  - (a) A download writes a row in the call log and counts against the rate
+    limit.
+  - (b) Follow the reference.
+- **References:** `server/bot-api-host.ts:134-139`, `:358-379`.
+
+### The rest of the image and file change follows the reference
+
+If P1371 plans the feature, these parts of v0.1.194 follow the reference:
+- The image comes only as bytes with a sniffed type. It is saved, and a
+  refusal deletes it again (`server/bot-api-host.ts:220-246`).
+- A Retry takes the image only from the record of the line, inside the
+  uploads folder (`:143-148`, `:290-299`).
+- A download gives only a listed file of the newest reply. The server checks
+  the real path (`:358-369`, `server/message-file.ts:443-480`).
 
 ## Where the proposals of both features go when the author decides
 

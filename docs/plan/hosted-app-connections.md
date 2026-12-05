@@ -3,8 +3,9 @@
 The proposals from the research file
 [`../research/features/hosted-app-connections.md`](../research/features/hosted-app-connections.md)
 (batch 7, reference commit `96ff84455`). Updated to `238f2c67e` (v0.1.187)
-and on 2026-12-01 to `54a74441f` (the tag v0.1.190): the sections at the
-end name the changes. The steps, the pull requests and the
+and on 2026-12-01 to `54a74441f` (the tag v0.1.190). Updated on 2026-12-05
+to commit `26a102f16`, the tag v0.1.195. Only what the range from
+`eb9059671` changes was updated. The sections at the end name the changes. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -311,3 +312,49 @@ update adds no proposal. Each line number below is at `eb9059671`.
   move.
 
 The other citations of this file were not mapped.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the section "Changes up to `26a102f16` (v0.1.195)".
+That update read only the range from `eb9059671` to `26a102f16`. The new
+proposal is P1501. The main session gives the P-number. Each line number
+below is at `26a102f16`. The Team Cloud is out of scope (D10), so P1501 is
+for the day a shared server comes.
+
+- **P1501 (plan, a later step for a shared server, with P1496 of
+  `connected-apps.md`). The add of a server sets whose it is.** Follow the
+  reference for the result: a key that the team saves (the posting
+  service) is the team's, and a server that needs each person's sign-in is
+  each person's own. Better: the add request carries the scope as a field,
+  and the core writes the server and its scope in one transaction. No
+  probe and no order of events decides it.
+  - **Problem in the reference:** the posting service writes the server
+    first and its scope after it (`server/postiz/service.ts:81-82`). A
+    hosted app becomes `person` only when a probe calls `requireSignIn`
+    before any sign-in entry exists (`server/mcp-oauth.ts:322-332`;
+    `server/host/team-connections-host.ts:118-121`). The card starts the
+    sign-in at once after the add, so the order is not fixed (derived,
+    not run). When the sign-in comes first, the server stays the team's,
+    and one person's sign-in reaches each bot. The release problem: "A
+    secret or an access right in the wrong place" (v0.1.193, among
+    others).
+  - Why: better than the reference. `AGENTS.md` asks for the row and its
+    event in one transaction before anything acts on it.
+  - Source: `server/postiz/service.ts:76-86`;
+    `server/host/team-connections-host.ts:111-121`, `:517-525`;
+    `server/team-connections.ts:85-119`.
+
+**New facts for proposals that exist.**
+
+- **P1053.** A removed MCP server is forgotten on a Team Cloud, so a new
+  add of the same name is new (`server/host/team-connections-host.ts:522-525`).
+  The three paths to the person's Composio apps do not change in this
+  range.
+
+**Lines that moved.** At `26a102f16`:
+
+- `server/postiz/service.ts:149-181` and `:167-181` (at `96ff84455`) are
+  `:150-182` and `:168-182`.
+- `server/index.ts:6442-6447` (P892, at `eb9059671`) is `:6435-6440`.
+- `server/auto-approve.ts`, `server/provider-tool-allow.ts` and
+  `packages/phone-protocol/src/outbound.ts` do not change in this range.

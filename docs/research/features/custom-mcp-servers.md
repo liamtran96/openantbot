@@ -29,6 +29,10 @@ at `eb9059671` for the changes that the section "Changes up to `eb9059671`
 (v0.1.193)" names. The other parts were read at `96ff84455`. A line number in a part that did not
 change is a line at `96ff84455`.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only what
+the range `eb9059671..26a102f16` changes was updated, in the section
+"Changes up to `26a102f16` (v0.1.195)".
+
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. For the first read, ten subagents
 read ten groups of files, and the main session checked 25 key claims against
@@ -122,6 +126,7 @@ Each bot gets servers through two **grants**:
 
 1. `mcpServers`: the list of servers that the bot gets. No list means "every
    server that is on, also the ones added later". At most 20 for each bot.
+   (changed in v0.1.195: no limit for each bot, only 100 in all, change 44.)
 2. `toolScope`: allow and deny lists of tool selectors, for example
    `mcp:mail:read_notes` or `mcp:mail:*`. Deny wins.
 
@@ -835,6 +840,215 @@ of the earlier sections to its new number. For example, the rule of the
 return address is `server/mcp-registry.ts:44-61` (`:44-58` at
 `54a74441f`), and `resolveOAuthClient` is `:287-325`.
 
+## Changes up to `26a102f16` (v0.1.195)
+
+The range is `eb9059671..26a102f16`. `eb9059671` is the tag v0.1.193, and
+`26a102f16` is the tag v0.1.195. v0.1.194 is between them. Each line number
+in this section is at `26a102f16`, unless the text names another commit.
+The numbers go on from the list of v0.1.193, so the plan can cite "change
+44". This update read the owned commits `b13a408317`, `1b97973832` and
+`dfd5e0fe70` whole (backend files), and the diff of each cited file that
+the range changes.
+
+Release notes of v0.1.195, section "MCP":
+
+- "A bot can use up to 100 MCP servers, up from 20 per bot. New bot
+  settings, department defaults, team setup plans and imports follow the
+  same limit."
+- "Tool search on every engine except Antigravity and other ACP engines, so
+  a bot with many tools reaches all of them instead of having some cut off."
+- "Codex on Windows starts with many MCP servers. Before, about 40 web
+  servers made Codex fail to start."
+
+44. **One limit: 100 servers in all, and no limit for each bot**
+    (`b13a408317`, `1b97973832`, PR #8574).
+    - `MAX_MCP_SERVERS` (20 for each bot) is gone. The only limit is
+      `MAX_MCP_SERVERS_TOTAL = 100` (`server/mcp-registry.ts:117`). Its doc
+      comment says that "a bot can use every one it may start".
+    - `mcpServerLimitError` counts the keys of the registry and the new
+      entries. Above 100 it gives "You can add at most 100 MCP servers in
+      all." (`:120-121`). It no longer counts the shared servers and the
+      servers of one bot apart.
+    - `mcpSharedServerRoom` is now `mcpServerRoom`: 100 less the count of
+      all servers (`:125-126`). The paste import, the setup import and the
+      package import use it (`server/setup-import.ts:710`, `:738`;
+      `server/package-import.ts:265`).
+    - A pasted block takes at most 100 servers at one time, not 20
+      (`server/mcp-registry.ts:565-566`).
+    - The selection of one bot accepts at most 100 names in each path:
+      - the bot update: 400 "Select at most 100 MCP servers."
+        (`server/routes/bot-patch.ts:400-401`);
+      - a new bot: 400 "Invalid MCP server selection"
+        (`server/routes/bots-create.ts:175`);
+      - a team setup plan (`server/team-setup-requests.ts:33`);
+      - the New bot defaults (`server/new-bot-defaults.ts:51`, 100 before
+        too);
+      - the department defaults (`server/routes/sidebar-sections.ts:48`,
+        `server/section-context.ts:75`, 50 before);
+      - the bot update of the agents tool: `maxItems` is 100
+        (`server/drivers/agents-catalog.ts:417`).
+    - Before this change the reference had five numbers for one limit:
+      20, 32, 50, 100 and 100. Now each check reads the one constant,
+      except the chat driver count of change 45.
+    - Test: a bot update with 101 names gets 400
+      (`server/mcp-selection.e2e.test.ts:117`).
+    - Problem of changelog section 5: none directly.
+45. **The chat driver counts against 100, and starts 8 servers at a time**
+    (`b13a408317`).
+    - The old rule threw when a turn had more than 32 servers, built-ins
+      included. The new rule throws when the configured servers, without
+      the built-ins, are more than 100: "MCP server count exceeds the
+      100-server limit" (`server/drivers/chat-mcp-tools.ts:556`). The throw
+      comes before any server starts, so the turn fails.
+    - Derived, not run: the configured servers of a turn come from the
+      registry and also from team connections and lent mounts (section
+      "Changes up to `238f2c67e`", the mount order). The registry limit
+      does not count those sources. So a turn can pass 100 and fail on
+      the chat driver.
+    - The configured servers start at most 8 at a time
+      (`CONFIGURED_STARTS_AT_ONCE`, `:88`, `:742-744`). The servers that
+      the turn waits for start first, then the others (`:773-775`).
+      Built-ins do not take a slot. The slot pool is
+      `server/start-slots.ts` (17 lines, new): a finished start gives its
+      slot to the next one that waits, in order.
+    - The key of two equal URL servers moved to
+      `sameRemoteServerKey` (`server/mcp-http.ts:78`). The merge rule did
+      not change (`server/drivers/chat-mcp-tools.ts:543`).
+    - Problem of changelog section 5: "One slow or stuck part blocks all
+      the others" can come again. Derived, not run: 8 package runners
+      that each take up to 120 s to start hold all 8 slots, and a ninth
+      server waits behind them.
+46. **Codex puts the servers of a bot into the thread config**
+    (`b13a408317`).
+    - Before, each server was a group of `-c` arguments on the command
+      line of the app-server. The commit message says that one web server
+      took about 700 characters, and that Windows refuses a command line
+      over 30,000. So about 40 web servers stopped Codex at the start.
+    - Now a turn with no tool selection sends the person's servers as
+      dotted `mcp_servers.<name>.<key>` keys in the `config` of
+      `thread/start` and `thread/resume` (`server/drivers/codex.ts:449`,
+      `:502`, `:536`, `:1258`, `:1295`). The code comment says that
+      codex-cli 0.172.0 merges these keys with the command line key by key
+      (`server/drivers/codex-mcp-mount.ts:11-15`).
+    - The built-in mounts and each turn with a tool selection still use
+      `-c` arguments (`server/drivers/codex.ts:502`). Derived, not run: a
+      turn with a tool selection and about 40 web servers can still fail
+      on Windows.
+    - Problem of changelog section 5: it fixes a case of "Process control
+      on Windows".
+47. **The person's servers and the tool search of a turn** (`dfd5e0fe70`,
+    PR #8596). [`agent-tools.md`](agent-tools.md) owns the tool menu. Here
+    are the parts that change the person's servers.
+    - The chat driver lists the core built-ins first. Then it lists the
+      servers that the bot used recently, then the smallest servers. Each
+      server that does not fit goes behind the tool search
+      (`server/mcp-tool-menu.ts:43-70`; `server/drivers/chat-mcp-tools.ts:631`,
+      `:642-644`). The search starts when the tools pass the limit of the
+      provider, or when the tools outside the core pass a tenth of the
+      context window (`server/mcp-tool-menu.ts:36-39`, `:50`).
+    - Pi now does the same in its extension. A person's server is never
+      core (`server/drivers/pi-mcp-extension.ts:772-773`).
+    - Codex on a ChatGPT plan or a direct endpoint has no hosted tool
+      search. Each server outside the core gets our search. A URL server
+      gets it in its remote proxy, as before. A command server now goes
+      behind a gate that serves the search (`OMB_GATE_SEARCH`,
+      `server/mcp-gate-config.ts:198-199`, `:227`; `server/mcp-gate.ts:51-53`).
+      Before, only a URL server on a plan turn had a search.
+    - The gate and the remote proxy write the whole tool list of a server
+      to its record file in `<data>/tool-list-records/`
+      (`server/mcp-gate.ts:465`; `server/mcp-remote-proxy.ts:275`). Codex
+      reads these records at the next turn to plan which servers search
+      from the start (`server/drivers/codex-tool-search.ts:22-37`). A
+      search of `server/` at `26a102f16` still finds no code that removes
+      a record.
+    - Each finished tool step of a person's server counts in
+      `<data>/tool-usage.json` (`server/index.ts:6392`;
+      `server/tool-usage.ts:83-106`). The file holds the server name and
+      the tool name, never arguments.
+    - The bot box lets `OMB_GATE_SEARCH` and `OMB_GATE_RECORD` through
+      (`server/bot-box/env.ts:38`).
+    - ACP engines and Muse Code do not get the tool search. ACP engines
+      still cut each server to its share when a provider limit is known
+      (`server/drivers/turn-mcp.ts:68`, `:71-90`).
+48. **Two ACP engines are retired** (`08555d2757`, v0.1.194). The ACP
+    engine of `server/drivers/acp/grok.ts` and the Cursor ACP engine are
+    deleted. One SDK coding engine replaces them
+    (`server/drivers/grok-build/`). Release note of v0.1.194: "There are no
+    `<product>` approval cards on" that engine.
+    - Change 3 (a 30 s wait for the MCP catalog of one ACP engine) is now
+      history. Its file is gone.
+    - The SDK coding engine reads the servers of a turn in the ACP form and
+      converts them to the record of its SDK
+      (`server/drivers/grok-build/agent-host.ts:76-84`, `:140`, `:152`).
+      With a tool selection, it loads none of the person's own MCP
+      servers from the settings of its SDK (`server/drivers/grok-build/driver.ts:68-74`).
+    - Its tool selection support is `mcp` only
+      (`shared/tool-scope-support.ts:5`).
+
+Small changes:
+
+- `ff7d63f23e`, `9e01df713d` and the goldens commits shorten the words of
+  agents tools to keep the Gemini list under 56,000 bytes. See
+  [`agent-tools.md`](agent-tools.md).
+- `skill_manage` joins `PROTECTED_TOOLS` (`c9de4d9379`;
+  `server/tool-list-budget.ts:44-47`). So a person's server tool named
+  `skill_manage` also stays over the limit for one tool (change 39,
+  derived).
+
+**Corrections of older lines.** This update changed these lines of the
+file, each with the mark "(changed in v0.1.195)":
+
+- Section 1: "At most 20 for each bot" is now wrong (change 44).
+- Section 3.4, the chat driver row: "More than 32 servers throws" is now
+  wrong (change 45).
+- Section 3.6 item 1, section 3.1 item 3 and section 4.2: the limit of
+  one bot (change 44).
+- Section 6, the row of `server/mcp-registry.test.ts`: the limit 20 is
+  gone.
+
+**Lines that moved.** Each line below was found by its text at
+`26a102f16`. The other lines of the section of v0.1.193 were mapped by the
+diff hunks and not each checked by text.
+
+- `server/mcp-registry.ts` (606 → 586): the lines after 116 move by -20.
+  So `:153` → `:133`, `:287-325` → `:267-305` (`resolveOAuthClient` is
+  `:268`), `:313-315` → `:293-295`. `mcpConfiguredRedirectError` is `:47`.
+- `server/mcp-oauth.ts` (901 → 908): the lines after 322 move by +7. So
+  `:513` → `:520`, `:596-657` → `:603-664`, `:614-626` → `:621-633`,
+  `:628` → `:635`, `:674-675` → `:681-682`, `:742` → `:749`, `:830` →
+  `:837`. `resourceField` is still `:188`.
+- `server/mcp-gate.ts` (446 → 502): `:45` → `:46`, `:174` → `:179`, `:191-200` →
+  `:196-205`.
+- `server/tool-schema-profile.ts`: `:355-357` → `:357-359`, `:383-387` →
+  `:385-389`. The `gemini` profile is `:32`.
+- `server/drivers/chat-mcp-tools.ts` (1,000 → 931): `:148-153` →
+  `:160-165` (`chatMcpEnvironment` is `:161`), `:320-321` → `:332-333`,
+  `:676` → `:604`, `:926-929` → `:858-861`, `:930-932` → `:862-864`.
+- `server/credential-env.ts`: `:58-68` → `:59-75`, `:85-106` → `:92-113`.
+- `server/index.ts`: `:7774` → `:7767`, `:9646` → `:9639`.
+
+**From other readers of batch 20.**
+
+- **A moved line.** Section 3.8 cites the POST of `mcp_server` to
+  `/api/internal/mcp-servers` at `server/drivers/agents-call.ts:958-962`.
+  At `26a102f16` it is `:821-825` (found by its text).
+
+- **Whose a server is, on a Team Cloud** (`5f6c54751d`). The add of a
+  remote server that needs a credential from each person marks it as
+  `person`. The test is an OAuth entry or exactly one header
+  (`server/host/team-connections-host.ts:517-519`). A server also becomes
+  `person` at its first sign-in need (`server/mcp-oauth.ts:322-332`). The
+  servers that exist at the first Team Cloud start stay the team's
+  (`team-connections-host.ts:116-117`). A removed server loses each
+  person's key and sign-in (`:522-525`). See
+  [`connected-apps.md`](connected-apps.md) and
+  [`hosted-app-connections.md`](hosted-app-connections.md).
+- **No card on the SDK coding engine.** The SDK raises no approval
+  requests (`server/drivers/grok-build/driver.ts:62-63`). So a call to a
+  tool of a person's own server gets no card on that engine, at any
+  level. The other levels run the SDK's reviewer and sandbox
+  (`:64-66`). See [`approval-cards.md`](approval-cards.md).
+
 ## 2. Files read completely
 
 Each subagent wrote its notes to `.research/<group>.md` (not in git). Line
@@ -1052,6 +1266,7 @@ completely: `server/mcp-start-time.ts` (8), `src/lib/hosted-mcp-apps.ts`
       gets 409 "MCP servers are already being updated." (`:99`, `:119-127`).
    2. 409 when the name is taken.
    3. The limits: 100 in all, 20 for each bot (`server/mcp-registry.ts:110-134`).
+      (changed in v0.1.195: 100 in all only, `server/mcp-registry.ts:117-127`, change 44.)
    4. The organization policy can refuse with 403 `managed_policy`
       (`:135-140`).
    5. Vault items are given to the server (`keys.grant`, `:151`).
@@ -1241,7 +1456,7 @@ can call its tools through the shared app connection (change 17,
 | Codex | `-c mcp_servers.<m>.command/args/env_vars`. Only the env names are in argv. The values are in the env of the app-server. A URL server goes through the remote proxy with one private env record `OMB_REMOTE_MCP_CONFIG_<64 hex>`. That family of variables is kept out of the shell | `server/drivers/codex-mcp-mount.ts:26-33`, `codex.ts:453-463`, `:99`, `:524-535` |
 | ACP engines | `session/new` and `session/load` `mcpServers`, env as name and value pairs. Each URL server first becomes the remote proxy. Copilot and Cline get a 0600 file each, kept for each thread until the instance is disposed. Since v0.1.186 (change 12): after a model refuses an image, each server of the next turns gets `OMB_MCP_TEXT_ONLY=1`, and own servers stay on stdio. Since v0.1.182 (change 13): on Gemini CLI and Antigravity each command server goes behind the gate. After v0.1.186 (change 22): the person's servers mount before the `composio` and `own_apps` bridges, and the bridges come last. Before, the bridges came second, after `agents` (changed in v0.1.187). Muse Code uses the same function | `server/drivers/turn-mcp.ts:21-22`, `:40-50` (`:23-24`, `:42-52` at `e1cc6a290`; `:23-25`, `:40-58` at `238f2c67e`), `:115-125` (`:120-130` at `238f2c67e`), `acp/copilot.ts:246-269`, `acp/cline.ts:193-223` |
 | Pi | A 0600 file in `OMB_MCP_CONFIG`, removed when the turn settles. URL servers go through the proxy in directory form. A command server has 8 s to start. After the tag v0.1.186 (change 6), only the `agents` server gets 20 s, or 30 s on a Cloud. Since v0.1.190 (change 29): the handshake offers the MCP Apps extension, an app-only tool is not given to the model, and each kind of result block reaches the model as text or an image (changed in v0.1.190) | `server/drivers/pi.ts:397-431`, `pi-mcp-servers.ts:37-46` (`:38-49` at `e1cc6a290`), `pi-mcp-extension.ts:107` (`:119` at `54a74441f`); `pi-mcp-extension.ts:245-265`, `:729`, `server/mcp-tool-content.ts:18-51` at `54a74441f` |
-| Chat driver | It is the MCP client itself. More than 32 servers throws. Each URL server goes through the proxy in directory form. After v0.1.186 (change 21): the log line of a server that did not start names the start phase, and the person and the model keep the short reason. Since v0.1.190 (change 26): a person's package-runner server that joins in the background gets 120 s to start, and the turn waits first for the servers that the conversation listed before (changed in v0.1.190) | `server/drivers/chat-mcp-tools.ts:562-567`, `:577-594` (`:604-620` at `238f2c67e`; `:610-626` at `54a74441f`); `:687-692` at `238f2c67e` (`:693-698` at `54a74441f`); `:805-810`, `:826-829` at `54a74441f` |
+| Chat driver | It is the MCP client itself. More than 32 servers throws (changed in v0.1.195: more than 100 configured servers throws, and 8 start at a time, change 45). Each URL server goes through the proxy in directory form. After v0.1.186 (change 21): the log line of a server that did not start names the start phase, and the person and the model keep the short reason. Since v0.1.190 (change 26): a person's package-runner server that joins in the background gets 120 s to start, and the turn waits first for the servers that the conversation listed before (changed in v0.1.190) | `server/drivers/chat-mcp-tools.ts:562-567`, `:577-594` (`:604-620` at `238f2c67e`; `:610-626` at `54a74441f`); `:687-692` at `238f2c67e` (`:693-698` at `54a74441f`); `:805-810`, `:826-829` at `54a74441f` |
 
 Codex details (`server/drivers/codex-mcp-names.ts`, `codex-mcp-startup.ts`):
 
@@ -1363,7 +1578,8 @@ project's own tool families (seam: agent-tools).
 
 1. `PATCH /api/bots/:id {mcpServers}`: absent keeps the list, `null` means
    every server that is on, `[]` means none. More than 20 gives 400 "Select
-   at most 20 MCP servers." (`server/routes/bot-patch.ts:352-374`).
+   at most 20 MCP servers." (`server/routes/bot-patch.ts:352-374`). (changed in
+   v0.1.195: 100, `server/routes/bot-patch.ts:400-401`, change 44.)
 2. The settings card writes an explicit list on the first switch click, "so
    servers added later never silently reach this bot"
    (`src/components/bot-settings/AccessSection.tsx:131-134`). Before that
@@ -1829,7 +2045,8 @@ PATCH cannot write it (`:413`).
 
 ### 4.2 The bot row in `<data>/bots.json`
 
-- `mcpServers?: string[] | null`: at most 20 names
+- `mcpServers?: string[] | null`: at most 20 names (changed in v0.1.195: at
+  most 100, change 44)
   (`server/routes/bot-patch.ts:352-374`).
 - `toolScope?: { allow?: string[]; deny?: string[] }`
   (`packages/phone-protocol/src/tool-scope.ts:4-11`).
@@ -1978,7 +2195,7 @@ range error is "Enter a whole number from 1 to 60."
 
 | Test file | What it guarantees |
 |---|---|
-| `server/mcp-registry.test.ts` | a new server is off, a stored one is on. Listings hold names, never values. `true` keeps a value. Import drops `enabled` and is all or none. Limits 20 and 100 |
+| `server/mcp-registry.test.ts` | a new server is off, a stored one is on. Listings hold names, never values. `true` keeps a value. Import drops `enabled` and is all or none. Limits 20 and 100 (changed in v0.1.195: the limit 20 is gone, and an import takes up to 100) |
 | `server/routes/mcp-servers.test.ts` | the phone listing has only four fields. A personal header value is refused. The broker test path |
 | `server/host/mcp-config.test.ts` | one busy flag, at most 2 tests, policy 403, sign-in kept for the same URL |
 | `server/host/mcp-servers-host.test.ts` | boxed claim, restart env, 405 left out once, Vault keys only in memory, "Always allow" keys with no secret |
@@ -2059,6 +2276,19 @@ Points where our rules already differ:
   (`server/host/mcp-requests.ts:27-37`, `server/host/mcp-sign-in-cards.ts:79-84`).
   Since v0.1.186 the failure text of a sign-in card comes from the stored
   card row too (`server/host/mcp-sign-in-cards.ts:296` at `e1cc6a290`).
+
+- **The limit of servers (v0.1.195).** The reference keeps one constant,
+  100 servers in all, and each check reads it
+  (`server/mcp-registry.ts:117`). Our registry in `bot-core` can keep one
+  constant in `bot-protocol` in the same way. The chat driver of the
+  reference throws an untyped `Error` above the limit
+  (`server/drivers/chat-mcp-tools.ts:556`). Our runtime gives a typed
+  refusal there (`AGENTS.md`).
+- **The launch of a CLI engine (v0.1.195).** The reference moves the
+  servers of a Codex bot out of the command line, because Windows limits
+  its length (`server/drivers/codex-mcp-mount.ts:11-15`). Our driver
+  contract can pass the server list through a config channel for each
+  engine that has one, as a capability flag of the driver.
 
 ## 8. Where we can be better
 
@@ -2178,6 +2408,23 @@ Points where our rules already differ:
 | (none of section 5) | repaired | text-only models: "an image in the conversation no longer makes every later message fail." (v0.1.186, change 12). The fix is learned from one refusal text and kept in memory only. An ungated command server does not strip images (derived, section 3.6) |
 | A file written over after a failed read | yes | `mcp-oauth.json` (item 1). `config.json` refuses invalid JSON, but a schema-invalid file loads as `{}` and the next add keeps only the new server (derived, section 9) |
 | The tool connection of an engine (section 6) | reason found | the exception is Claude Code because its client sends only spec fields (`server/drivers/claude.ts:1065-1068`) |
+
+
+From the update to `26a102f16` (v0.1.195):
+
+- The chat driver fails the whole turn above 100 configured servers, and
+  the registry limit does not count team connections or lent mounts
+  (change 45, derived). One count in the runtime, with a typed refusal
+  that names the servers left out, avoids a turn that fails late.
+- Codex still puts each server of a turn with a tool selection on the
+  command line (change 46). The same Windows limit can come again for
+  such a turn ("Process control on Windows").
+- Eight slow package runners hold all start slots of the chat driver
+  (change 45, derived). This is a new case of "One slow or stuck part
+  blocks all the others".
+- The record files in `<data>/tool-list-records/` now decide which
+  servers of a Codex turn search from the start (change 47). They are
+  still never removed.
 
 ## 9. Not verified
 
@@ -2315,3 +2562,21 @@ From the update to `eb9059671` (v0.1.193):
 - The cited lines of the earlier sections in `server/mcp-registry.ts`,
   `server/mcp-oauth.ts`, `server/mcp-health.ts` and
   `server/drivers/chat-mcp-tools.ts` were not mapped to `eb9059671`.
+
+From the update to `26a102f16` (v0.1.195):
+
+- No test was run. These facts come from the code only: a turn over 100
+  servers through team connections or lent mounts (change 45), the slots
+  that eight slow starts hold (change 45), and a scoped Codex turn with
+  about 40 web servers on Windows (change 46).
+- Whether codex-cli versions before 0.172.0 merge the dotted
+  `mcp_servers.*` keys of the thread config. The source is the code
+  comment of `server/drivers/codex-mcp-mount.ts:11-14`.
+- How the SDK coding engine starts the servers that it gets, and whether
+  its SDK applies its own tool limit. This update read only
+  `server/drivers/grok-build/agent-host.ts:60-160` and
+  `server/drivers/grok-build/driver.ts:60-85`.
+- The cited lines of the earlier sections in `server/drivers/claude.ts`,
+  `server/drivers/codex.ts` and `server/drivers/acp/core.ts` were not
+  mapped to `26a102f16`. v0.1.195 moves Claude bots to the Claude Agent
+  SDK, and that change was not read for this file.

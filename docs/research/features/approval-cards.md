@@ -8,6 +8,10 @@ inspector" of [`../reference-features.md`](../reference-features.md). It is
 for step 10 of [`../../plan/README.md`](../../plan/README.md).
 
 - **Reference commit:** four commits.
+  - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+    section "Changes up to `26a102f16` (v0.1.195)" lists the changes, and
+    each line number in it is at `26a102f16`. Only what the range
+    `eb9059671..26a102f16` changes was updated.
   - Updated on 2026-12-03 to commit `eb9059671` (the tag v0.1.193). The
     section "Changes up to `eb9059671` (v0.1.193)" lists the changes, and
     each line number in it is at `eb9059671`. The range
@@ -552,6 +556,167 @@ from 115 to 535 move back by 2, and the lines after 815 move back by 2
 - Section 3.7, "Always allow, step by step", item 1: the lines are
   `server/index.ts:6441-6447`, and the key can come from the summary
   (change 6).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+The range is `eb9059671..26a102f16`. `eb9059671` is the tag v0.1.193, and
+`26a102f16` is the tag v0.1.195. The tag v0.1.194 is between them. Each line
+number in this section is at `26a102f16`. One reader read the owned commit
+`a0d9d20242` completely, and the approval parts of `963b643762`,
+`08555d2757`, `b9f47c2692`, `c9de4d9379` and the three team memory commits
+`d8b0e70322`, `0a7198ef65` and `33a5ec71cc`. It read
+`server/drivers/claude.ts` and `server/index.ts` in ranges. The numbers go
+on from the list of v0.1.193.
+
+Only what this range changes was updated. The gaps of the section before
+stay: `54a74441f..b73c43d5e` and `ad27f0716..238f2c67e` are not read for
+this file.
+
+The changes:
+
+8. **A Claude card now comes from `canUseTool` of the Claude Agent SDK**
+   (`963b643762`, v0.1.195). The proxy `server/permission-proxy.ts` and its
+   socket broker are deleted. [`approval-levels.md`](approval-levels.md),
+   change 10, has the whole path. For the cards:
+   - The SDK calls `claudeCanUseTool` for each tool call that the CLI does
+     not allow by itself. Each call opens one card
+     (`server/drivers/claude-asks.ts:116-128`). The card id is the tool call
+     id of Claude when it is valid and free (`:49-52`).
+   - "Allow for this session" still hands the rules that the CLI suggested
+     back to the CLI. The server keeps no grant of its own
+     (`claude-asks.ts:121-125`; `server/contracts.ts:332`). The server sets
+     `always` only when the card had `allowSession`
+     (`server/index.ts:4764`). The driver sets `allowSession` on each
+     permission card except for a tool of the host computer
+     (`server/drivers/claude.ts:982`).
+   - The fail-safe of 15 minutes is now in `claude-asks.ts`: the timer is at
+     `:46` and `:62`. The model reads "<app>: nobody answered this
+     permission request in time. Skip this action and finish what you can
+     without it." (`:28-29`). A question has no timer (`:62`).
+   - The drain at the end of a turn is `pause` and `close` (`:69-71`,
+     `:84-91`). A late ask gets an answer at once, with no card (`:51`).
+   - The question tool `ask_user` is still on the server `ogb`, now an SDK
+     MCP server in the same process (`claude-asks.ts:25-26`, `:140-161`).
+   - Other fields of a Claude card: the Bash command, `reads`,
+     `requiresExplicitApproval` for a Bash call with
+     `dangerouslyDisableSandbox`, and `nativeReview`
+     (`claude.ts:979-981`). The scope `local-computer` for a host computer
+     tool (`:983-986`).
+   - Changelog section 5: "Sign-in to an engine, and engine CLIs that
+     change". The card path of Claude changed its transport again.
+9. **Which engines still show approval cards** (from changes 8 and 10, and
+   `approval-levels.md` change 11). At `26a102f16`:
+   - Claude, through `canUseTool`, at each level below Full. At Full the CLI
+     runs `bypassPermissions` and asks nothing, but the question tool stays
+     (`claude.ts:676-680`, `:814-815`).
+   - Codex, through its approval requests (no change in the range).
+   - Each ACP engine that sends `session/request_permission`, through the
+     ACP core (no change to the request path; `acp/core.ts` lines from 342
+     move back by 2).
+   - Pi, through its extension, and the chat API drivers, through
+     `approvalModeNow` (no change in the range).
+   - Cards of the server on each engine: the outbound hold of a send of a
+     connected app (`server/index.ts:14217-14222`), the secret card, and the
+     cards of changes that wait for the owner.
+10. **The SDK coding engine shows no approval card** (`b9f47c2692`,
+    v0.1.194). The SDK raises no approval requests
+    (`server/drivers/grok-build/driver.ts:62-63`, `:203`). The level only
+    sets its reviewer and its sandbox (`approval-levels.md`, change 11). So
+    no card of the engine opens, no "Always allow" applies, and the safety
+    floor reads no request (derived, not run). Two ACP engines that showed
+    cards are removed (`08555d2757`).
+    - Changelog section 5: "The approval model changed".
+11. **A Cloud turn that its owner did not drive can now write the bot's own
+    learned skill** (`c9de4d9379`, v0.1.194).
+    - Before: such a turn (a guest's turn, or one that a webhook started)
+      ran at Ask, and each change that the bot asked for waited for the
+      owner on a card (`server/direct-apply.ts:1-5`, `appliesNow`, `:18-21`).
+    - Now `ownSkillWriteApplies` gives `level` for a create, an update or a
+      patch of the bot's own learned skill, also when `appliesNow` gives
+      null. Only an import keeps the rule of the conversation
+      (`direct-apply.ts:23-27`; the call at `server/index.ts:13383`). The
+      write applies with its Undo note.
+    - The header still says that nothing in such a turn "may reach the
+      owner's turns", and now adds "all but the bot's own learned-skill
+      writes" (`direct-apply.ts:3-5`). A skill is in the prompt index of
+      each conversation of the bot (the subtitle "Adds one line to the prompt
+      index", `server/skill-request-card.ts:30`).
+    - Whether a guest turn has the right `skillAuthoring` was not verified.
+      The route refuses a turn without it (`server/index.ts:13374`).
+    - Changelog section 5: "The approval model changed" (changes of a bot to
+      itself, v0.1.99 and v0.1.115) and "A secret or an access right in the
+      wrong place" (v0.1.113).
+12. **A bot can forget an entry of team memory, with a new card kind**
+    (`d8b0e70322`, `0a7198ef65`, `33a5ec71cc`, v0.1.194).
+    - The card data `teamMemoryRequest` has a new field `forget?: true`
+      (`packages/phone-protocol/src/wire.ts:642`).
+    - `forget` (`server/team-memory-requests.ts:99-147`): with a direct
+      level, it removes the entry first (`:107`). Then it appends the card,
+      which is the only receipt and the only Undo (`:120`). If the append
+      throws, it puts the entry back. A failed put-back is only logged, with
+      the id of the entry (`:134-143`). Then it writes the decision row
+      (`:144-145`).
+    - Without a direct level, the card waits. Allow removes the entry that
+      the card showed, unless it changed since. Else the card closes as
+      `unavailable` (`answerForget`, `:44-61`).
+    - Undo of a forget calls `undoRemove` (`:177`).
+    - Derived, not run: a crash between the removal (`:107`) and the card
+      (`:120`) leaves the entry removed with no receipt and no Undo. The
+      put-back runs only when the append throws.
+    - Changelog section 5: "State lost at a restart or a crash". This is the
+      problem of P142.
+13. **The copy of the rename card is in one place** (`a0d9d20242`, owned).
+    - `skillCardCopy` now takes `from` and makes the title "Rename skill
+      <from> to <name>?" and the subtitle "Assignments, sharing and its files
+      move with it." (`server/skill-request-card.ts:11-33`, `:25-30`).
+    - `appendSkillRequestCard` calls it for each action
+      (`server/index.ts:11077`). The behaviour does not change.
+    - `scrubbedSkillRequest` is now at `server/skill-request-card.ts:100-120`.
+      It still keeps `previous` as it is (`:111-119`). So item 24 of section
+      2.2 still holds.
+
+These parts do not change in the range: `server/auto-approve.ts`,
+`server/request-card.ts`, `server/provider-tool-allow.ts`,
+`server/outbound-hold.ts` and `packages/phone-protocol/src/outbound.ts`.
+In `wire.ts` a new constant at line 41 moves each line after 39 by 2. The
+other hunks change lines in place.
+
+**Corrections of older lines.**
+
+- Section 3.7, the table of the three kinds of "remember this", the row
+  "Allow for this session": the source is now `claude-asks.ts:121-125`.
+  `server/permission-proxy.ts` is deleted.
+- Change 4 of the section of v0.1.190: the name `ask_user` is now at
+  `claude-asks.ts:26`.
+- The fail-safe rows of sections 3.3 and 3.12 for Claude: the timer is now
+  `claude-asks.ts:46`, `:62`, and the drain is `:69-71`.
+- Change 6 of the section of v0.1.193: `server/drivers/acp/core.ts:587` is
+  `:585`, and `server/index.ts:6441-6447` is `:6434-6440`.
+- Item 24 of section 2.2: `scrubbedSkillRequest` is at
+  `server/skill-request-card.ts:100-120` (change 13).
+- Section 3.6 and `direct-apply.ts:1-4`: the rule now has the exception of
+  change 11.
+- Section 3.8, `request_credential` in `server/drivers/agents-call.ts`
+  (found by their text at `26a102f16`): `:601-608` is `:567-574`,
+  `:618-620` is `:584-586`, and `:624-625` is `:590-592`.
+
+**The Email move gets no card of its own** (`cb9919184f`, from the reader
+of [`connected-apps.md`](connected-apps.md)). The new tool
+`EMAIL_MOVE_MESSAGES` is not a read, so the engine asks about it as it asks
+about any tool of a person's own server (`server/email/tools.ts:54`). The outbound rule does not count it as a send, because
+`MOVE` is not in `SEND_VERBS`
+(`packages/phone-protocol/src/outbound.ts:14`, `:116-128`). So:
+
+- At Full access, `autoVerdict` approves it with no ask
+  (`server/auto-approve.ts:117`).
+- Below Full, a saved "Always allow" for the tool approves it (`:121`).
+- The outbound guard does not apply. So a card for it shows no
+  "sends something on your behalf" note (`server/auto-approve.ts:143`,
+  `:158`).
+
+The release note of v0.1.195 says that a bot moves mail "after asking you,
+as they do before sending". The code asks only as it asks about other
+tools. `connected-apps.md` proposal P1497 raises this.
 
 ## 2. Files read completely
 
@@ -1117,7 +1282,7 @@ The change waits for the owner
    (`index.ts:6449-6460`; `:6441-6447` at `eb9059671`). Since v0.1.193 a
    request with the tool `other` gets the key of the MCP tool that its
    summary names (change 6 of the section "Changes up to `eb9059671`"). The key is null for an outbound tool, for the
-   `computer`, `phone` and `openmausbot_phone` servers and for
+   `computer`, `phone` and `<app>_phone` servers and for
    `agents:shared_computer` (`provider-tool-allow.ts:8-10`, `:38-40`).
 2. The composer shows "Always allow" only when the card has an `allowKey`
    and is not a durable card (`PendingApproval.tsx:310-312`).
@@ -1240,7 +1405,7 @@ member (`server/request-auth.ts:393`).
 - `file`: "The person saved X to the file <path>. Read it only inside a
   command … never print, echo, log or copy it anywhere else. It is deleted
   after 24 hours." The file is mode 0600 in a 0700 folder
-  `.openmausbot-secrets` (`secret-vault.ts:111-149`).
+  `.<app>-secrets` (`secret-vault.ts:111-149`).
 - declined: "the user declined to provide X …".
 
 **What closes a secret card:** saved (`provided`, then `resumed`), declined,
@@ -1488,7 +1653,7 @@ can say 'showing 200 of 1,687'".
 | The decision log | `decisions/YYYY-MM.ndjson`, 0600 | yes |
 | The profile history | `<bot folder>/history.ndjson`, 0600 | yes |
 | A secret reference | memory only (`secret-vault.ts:18-19`) | no |
-| A secret file | `<home>/.openmausbot-secrets/<thread>/<card>`, 0600 | yes, for 24 hours |
+| A secret file | `<home>/.<app>-secrets/<thread>/<card>`, 0600 | yes, for 24 hours |
 | The held values for masking | memory | no |
 | The event log, the native log | `events/<thread>.ndjson`, `native/<thread>.ndjson`, 0600 | yes |
 
@@ -1667,6 +1832,15 @@ proposes to add `bot-core`.
 | `SecretRequestCard.tsx` | The secret card | `bot-desktop/ui/src/features/approval/` or `features/secrets/` | 12 |
 | `InspectorPanel.tsx`, `inspector.ts`, `inspector-window.ts`, `thread-events.ts` | The inspector | `bot-desktop/ui/src/features/inspector/` and a Tauri command that reads the event log of step 8 | 8 or later |
 
+At `26a102f16` (v0.1.195):
+
+| Reference | What it does | Ours (crate, module) | Step |
+|---|---|---|---|
+| `drivers/claude-asks.ts:116-128` | Each tool call of Claude that the CLI does not allow opens a card | `bot-engine`, a Claude adapter later. It maps the call to our request type | 9, 10 |
+| `drivers/grok-build/driver.ts:62-66`, `:203-204` | An engine that opens no card | `bot-engine`: a driver capability that says if it raises requests (P1504 of `approval-levels.md`) | 9, 10 |
+| `team-memory-requests.ts:99-147` | Forget a team memory entry, with a card as receipt and Undo | `bot-core`, `change/`: the removal and its receipt in one transaction (P142) | 15 |
+| `direct-apply.ts:23-27` | A skill write of the bot itself in a turn that the owner did not drive | `bot-core`, `change/`: P1505 | 11 to 15 |
+
 ## 8. Where we can be better
 
 ### 8.1 Proposals
@@ -1752,6 +1926,19 @@ files already propose are named with their number and are not repeated.
     question card. **Reason:** our feature page is the contract that a
     person reads.
 
+From the update to `26a102f16` (v0.1.195):
+
+14. **A turn that the owner did not drive changes nothing that the owner's
+    turns read.** The reference now lets such a turn write the bot's own
+    learned skill at once (`direct-apply.ts:23-27`, `index.ts:13383`). A
+    skill reaches each conversation of the bot. **Reason:** the reference
+    states the rule "nothing in it may reach the owner's turns"
+    (`direct-apply.ts:3-4`) and then breaks it. See P1505 of the plan.
+15. **A removal and its receipt are one transaction.** The forget of team
+    memory removes the entry first and appends its card second
+    (`team-memory-requests.ts:107`, `:120`). A crash between them loses the
+    receipt and the Undo. **Reason:** our rule in `AGENTS.md`, and P142.
+
 ### 8.2 The problems of `changelog.md` section 5 in this feature
 
 | Problem | In this feature | Line |
@@ -1803,3 +1990,27 @@ From the update to `eb9059671` (v0.1.193):
   its other hunks.
 - Change 6: the UI that offers "Always allow" for such a card. The window
   files were not read (backend only).
+
+From the update to `26a102f16` (v0.1.195):
+
+- Change 8: `server/drivers/claude-sdk.ts` (250 lines, new) was not read.
+  Whether the SDK calls `canUseTool` for `AskUserQuestion` at
+  `bypassPermissions`.
+- Change 10: what the reviewer of the SDK allows. The release note is the
+  only source for "its own reviewer checks its actions".
+- Change 11: whether a guest turn on a Cloud has the right
+  `skillAuthoring`. If it does not, change 11 applies only to a turn that a
+  webhook started.
+- Change 12: the code of `teamMemory.remove` and `undoRemove`
+  (`server/team-memory.ts`) was not read.
+- Older citations of this file are at `ad27f0716`, `fa1a92378`,
+  `54a74441f` or `eb9059671`. The range changes these cited files:
+  `server/drivers/claude.ts`, `server/drivers/codex.ts`,
+  `server/drivers/acp/core.ts`, `server/index.ts`, `server/store.ts`,
+  `server/contracts.ts`, `server/direct-apply.ts`,
+  `server/skill-request-card.ts`, `server/team-memory-requests.ts`,
+  `server/activity.ts`, `server/user-errors.ts`, `server/system-prompt.ts`,
+  `server/request-auth.ts`, `server/message-db.ts` and
+  `server/testing/fake-acp-cli.ts`. Their line numbers before
+  `eb9059671` were not mapped to `26a102f16`. `server/permission-proxy.ts`
+  is deleted.

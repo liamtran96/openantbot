@@ -2,7 +2,9 @@
 
 The proposals from the research file
 [`../research/features/vault-bitwarden.md`](../research/features/vault-bitwarden.md)
-(batch 11, reference commit `42f86aefd`). The steps, the pull requests and
+(batch 11, reference commit `42f86aefd`). Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195. Only what the range from `eb9059671` changes
+was updated. The steps, the pull requests and
 the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -423,3 +425,43 @@ proposal becomes wrong or not needed.
     `:9674` are now `:7778` and `:9653`.
   - `server/host/mcp-servers-host.ts` and `server/system-prompt.ts`: not
     checked at `54a74441f` (no commit of this update covers them).
+
+## Update to `26a102f16` (v0.1.195)
+
+From the section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/vault-bitwarden.md`](../research/features/vault-bitwarden.md).
+It reads the range from `eb9059671` to `26a102f16` (2026-12-05, the tag
+v0.1.195). No backend file of Bitwarden changes. One commit (`eb04a1f6c`)
+adds a key check for 1Password. The new proposal is P1502. The main session
+gives the P-number. No proposal becomes wrong or not needed. Each line
+number below is at `26a102f16`.
+
+- **P1502 (plan, the provider trait of P573). Each linked manager has a
+  check that keeps nothing, with typed problems.** Follow the reference.
+  The provider trait has a `check(credentials)` call that connects, lists
+  what the credentials reach and keeps nothing. Its refusal is one of a
+  fixed set of problem kinds, so the window words it in the person's
+  language. A shape check (empty, wrong kind, incomplete) runs before any
+  call to the manager. Better: the save runs the same check and refuses
+  credentials that reach nothing.
+  - **Problem in the reference:** the 1Password check route refuses a key
+    that reads no vault (`server/routes/logins.ts:174-175`), but the save
+    route skips `reach` and saves such a key (`:173`, derived, not run).
+    This is a judgment call: no release problem of section 5 names it.
+  - Why: follows the reference for the check and the codes. The save
+    check is better than the reference, because a window that skips the
+    check cannot save a key that reaches nothing.
+  - Source: `server/routes/logins.ts:167-180`; `server/onepassword.ts:199`,
+    `:228-232`, `:312-319`; `shared/logins.ts:73-83`.
+
+**Lines that moved.** At `26a102f16`:
+
+- `server/routes/logins.ts:182` (P568, at `42f86aefd`): not
+  mapped, because the gap from `42f86aefd` to `238f2c67e` is not read.
+  The citations at `fa1a92378` move as the table of the research file
+  says, for example `:177` is `:187` and `:181-182` (P975) is `:191-192`.
+- `server/bot-logins.ts`: a line from 189 at `eb9059671` is 1 higher, for
+  example `:224` is `:225` and `:230` is `:231`. A line up to 188 does not
+  move.
+- `server/cloud-team-admin.ts:34-36` and `:37-40` do not move in this
+  range.

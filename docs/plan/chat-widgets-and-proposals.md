@@ -10,6 +10,9 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 the reference project.
 
 - **Steps:** 10, 11 to 15, and a new step for chat widgets after 12 (P394).
+- Updated on 2026-12-05 to commit `26a102f16`, the tag
+  v0.1.195. Only what the range `eb9059671..26a102f16` changes was updated:
+  Send on the Gmail draft card. New proposal: P1506, at the end of this file.
 - **State:** all open.
 - **The main finding:** a bot shows an interactive card with `show_widget`,
   and a press becomes the next message. The server builds the text of a
@@ -230,3 +233,51 @@ No older proposal is wrong or not needed after this range.
 - **The fence of the press text.** `server/replies.ts` now removes the
   citation markers from provider context (`:3`, `:11`). The widget fence
   is at `:64-97`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The range adds Send to the Gmail draft card. The research is in the section
+"Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
+Each line of the reference here is at `26a102f16`.
+
+- **P1506 (plan, step of P394, with P397). A send from a card is a stored
+  state.** A Send press writes "sending", with who pressed it, before the
+  call goes out. The result writes "sent" or "may have gone out". A card in
+  "sending" or "may have gone out" refuses a new Send with a typed refusal
+  until the person checks. The state and its event go in one transaction.
+  - **Problem in the reference:** the Send of the Gmail draft card answers
+    "Gmail did not answer the send, so it may have gone out. Check Gmail
+    before trying again." (`server/email-draft-card.ts:373`;
+    `server/user-errors.ts:66`; commit `350dddf58d`, v0.1.194). But it
+    stores nothing: only a success writes `sentAt` (`:380`), and the press
+    guard is a map in memory that ends with the request (`:312`,
+    `:384-386`). So the card offers Send again, and a restart forgets a
+    Send in progress. Whether Gmail refuses a second send of the same draft
+    was not verified. The Send also records nobody who pressed it (`:380`).
+    The release problem: "The same work done or delivered two times, or
+    lost" (section 5 of `../research/changelog.md`; v0.1.150 "A Claude turn
+    is never sent twice", v0.1.190 "a steer that may already have landed
+    isn't sent twice"). A judgment call: the reference relies on Gmail here.
+  - Options:
+    - (a) Follow the reference: no stored state, the message tells the
+      person to check.
+    - (b) This proposal: a stored state of the send.
+
+## New facts at `26a102f16` for proposals that exist
+
+No older proposal is wrong or not needed after this range.
+
+- **P395.** The Send route copies the answer rule a third time: the caller
+  sees the conversation, it is not a room, and the caller has `chat` or
+  `edit` on the bot (`server/email-draft-card.ts:326-327`, `:350-354`;
+  `server/index.ts:11886`). This supports one function for every answer.
+- **P397.** The press guard of the Gmail draft card is also a map in memory
+  (`server/email-draft-card.ts:312`). P1506 makes the Send state a stored
+  row.
+- **P405.** The header comment of the route names the Send body without
+  `draftId` and `base` (`server/email-draft-card.ts:4-5`), but the schema
+  requires both (`:259`). One more place where a comment and the code
+  disagree.
+- **P403.** The Send has no secret path of its own. Only the id of the
+  draft goes to Gmail (`server/email-draft-card.ts:263-267`).

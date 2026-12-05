@@ -3,6 +3,8 @@
 The proposals from the research file
 [`../research/features/mcp-server.md`](../research/features/mcp-server.md)
 (batch 19, wave 2, reference commit `eb9059671`, the tag v0.1.193).
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+The cited lines moved, and P1481 to P1485 are new, for the hosted link of v0.1.194.
 The steps, the pull requests and the order are in [`README.md`](README.md).
 The author decides each proposal. Then it becomes a decision, a pull request
 or a choice, and its text leaves this file. A path that starts with
@@ -16,7 +18,7 @@ or a choice, and its text leaves this file. A path that starts with
   both features.
 - **State:** all open. Decide P1384 (the scope) first.
 - **The main finding:** on the packaged desktop, each GET from the loopback
-  address works with no token (`server/request-auth.ts:767-769`), so each
+  address works with no token (`server/request-auth.ts:790-792`), so each
   local process can read each conversation. That differs from our D10
   (P1385). `send_id` is optional, so a retry after a lost answer sends a
   second message (`scripts/mcp-server.ts:841`, `:929`).
@@ -44,16 +46,16 @@ or a choice, and its text leaves this file. A path that starts with
 ### P1385. A token for each tool, also the read tools (the step of P1384, with D10)
 
 - **Problem in the reference:** on the packaged desktop, each GET from
-  loopback works with no token (`server/request-auth.ts:767-769`). So each
+  loopback works with no token (`server/request-auth.ts:790-792`). So each
   local process can read each conversation, search all messages and wait on
   each job. On a headless server with `owner` trust, each local process can
-  run each tool with no token (`:121-122`, `:788`). Theme: "A secret or an
+  run each tool with no token (`:125-126`, `:813-818`). Theme: "A secret or an
   access right in the wrong place" (v0.1.113).
 - **Step:** the step of P1384. D10 already gives the rule.
 - **Options:**
   - (a) Each call needs a paired token. Recommended: D10.
   - (b) Follow the reference: read tools on loopback with no token.
-- **References:** `server/request-auth.ts:670-693`, `:751-789`,
+- **References:** `server/request-auth.ts:693-716`, `:774-821`,
   `docs/mcp-server.md:48-52`.
 
 ### P1386. A narrow scope for the MCP client (the step of P1384)
@@ -61,7 +63,7 @@ or a choice, and its text leaves this file. A path that starts with
 - **Problem in the reference:** one paired session has the scopes of the
   device. `update_bot_profile` and a model change for a whole bot need the
   `admin` scope (`server/routes/bot-patch.ts:129-141`), and the room members
-  too (`server/routes/channels.ts:345-351`). So an MCP client that edits
+  too (`server/routes/channels.ts:358-364`). So an MCP client that edits
   profiles holds full owner power, also on routes that the MCP never calls.
   Theme: "A secret or an access right in the wrong place".
 - **Step:** the step of P1384.
@@ -69,15 +71,15 @@ or a choice, and its text leaves this file. A path that starts with
   - (a) A scope "mcp" that lists only the routes of the 20 tools.
     Recommended: the least power that the tools need.
   - (b) Follow the reference: the scopes of the device.
-- **References:** `server/request-auth.ts:322-323`, `:352-451`,
-  `:564-571`.
+- **References:** `server/request-auth.ts:338-339`, `:371-474`,
+  `:587-594`.
 
 ### P1387. A required `send_id` on each send (the step of P1384)
 
 - **Problem in the reference:** `send_id` is optional in the schema. A
   client that sends again after a lost answer, with no `send_id`, sends a
   second message (`scripts/mcp-server.ts:189-204`, `:841`, `:929`). The server
-  dedupes only when the id is there (`server/index.ts:7103-7131`). Theme:
+  dedupes only when the id is there (`server/index.ts:7096-7124`). Theme:
   "The same work done or delivered two times, or lost" (v0.1.108).
 - **Step:** the step of P1384.
 - **Options:**
@@ -131,13 +133,13 @@ or a choice, and its text leaves this file. A path that starts with
 - **Options:** (a) a minimum gap between two requests; (b) follow the
   reference.
 - **References:** `scripts/mcp-server.ts:755-780`, `server/routes/jobs.ts:14-16`,
-  `:120-150`.
+  `:73-104`, `:163-171`.
 
 ### P1392. A read tool has no side effects (the step of P1384). A judgment call
 
 - **Problem in the reference:** `list_available_models` is a "read" tool, but
   for an admin or a loopback caller each call clears the PATH cache and
-  refreshes the model manifest (`server/routes/instances.ts:140-143`). Theme:
+  refreshes the model manifest (`server/routes/instances.ts:153-156`). Theme:
   none.
 - **Step:** the step of P1384.
 - **Options:** (a) the list route only reads, and a refresh is its own
@@ -171,6 +173,92 @@ If P1384 plans the feature, these parts follow the reference:
 - the deliberate limits: no approvals, no grants, no delete, no credentials,
   no computer control (`docs/mcp-server.md:14-15`);
 - the long poll with a hold under the HTTP time limit, and an end at the
-  deadline (`scripts/mcp-server.ts:755-780`, `server/routes/jobs.ts:120-161`);
-- the durable dedupe of a send by its id (`server/index.ts:7103-7131`), which
+  deadline (`scripts/mcp-server.ts:755-780`, `server/routes/jobs.ts:73-104`,
+  `:163-180`);
+- the durable dedupe of a send by its id (`server/index.ts:7096-7124`), which
   is our D17.
+
+### P1481. A decision: the hosted link for outside agents (with P1384)
+
+- **Problem in the reference:** v0.1.194 adds a second MCP server, the
+  reference MCP. An agent on any computer calls one address on the
+  connected-apps service of the reference project, and the service relays
+  each call to the desktop over one socket (`server/grok-link.ts:1-7`,
+  `cloudflare/composio-broker/src/grok-link.ts:24-71`). On the same day, the
+  link and the hand-off were removed and brought back 12 minutes later
+  (`32c9432277`, `3a1718652b`, both first in v0.1.194). Theme: "A feature
+  added, then removed or reversed" (changelog section 5, examples in section 6). This is also a scope decision: we plan no
+  hosted service (D14).
+- **Step:** none. Decide it with P1384 and P1371.
+- **Options:**
+  - (a) Not planned. Recommended: it needs a public relay that the project
+    runs, and our D14 has no HTTP server.
+  - (b) A later step: a relay and a `bot-core` hand-off, with P1482 to P1485.
+- **References:** `docs/research/features/mcp-server.md` section 3.8,
+  `cloudflare/composio-broker/README.md:177-235`.
+
+### P1482. A handed-off task that a restart does not lose (the step of P1481)
+
+- **Problem in the reference:** the host keeps the handed-off tasks in a map
+  in memory, and the link keeps their ids in a set in memory
+  (`server/host/grok-handoff.ts:92`, `server/grok-move-mcp.ts:145-148`).
+  After a restart the address is the same, but `task_status` refuses each
+  older task (`server/grok-move-mcp.ts:401-402`). The agent cannot read the
+  result of work that ran. Theme: "State lost at a restart or a crash"
+  (v0.1.24, v0.1.165).
+- **Step:** the step of P1481. The store of step 8 and the runtime of step 13
+  give the record.
+- **Options:**
+  - (a) The hand-off is an assignment row with the link that made it.
+    Recommended.
+  - (b) Follow the reference.
+- **References:** `server/host/grok-handoff.ts:118-155`,
+  `server/grok-handoff.e2e.test.ts:169-196`.
+
+### P1483. An idempotency key on `hand_off_task` (the step of P1481)
+
+- **Problem in the reference:** `hand_off_task` has no request id
+  (`server/grok-move-mcp.ts:196-208`). After 40 s with no answer, the agent
+  reads that "the task may have started" (`:421`,
+  `cloudflare/composio-broker/src/grok-link-relay.ts:117`). An agent that
+  calls again starts a second task on the main bot. Theme: "The same work
+  done or delivered two times, or lost" (v0.1.108, v0.1.193).
+- **Step:** the step of P1481.
+- **Options:**
+  - (a) An optional `request_id`. A second call with the same id returns the
+    first task id (decision D17). Recommended.
+  - (b) Follow the reference.
+- **References:** `server/grok-move-mcp.ts:351-376`.
+
+### P1484. A credential that is not in the address (the step of P1481)
+
+- **Problem in the reference:** the key in the address is the only
+  credential of a caller, and it stays the same for the life of the link
+  (`cloudflare/composio-broker/src/grok-link.ts:18`,
+  `server/grok-link.ts:74`). The README says that traces "may still record
+  request URLs" (`cloudflare/composio-broker/README.md:212-215`). To change
+  the key, the person turns the link off and on, and each agent needs the
+  new address. Theme: "A secret or an access right in the wrong place"
+  (v0.1.19: credentials in "process arguments").
+- **Step:** the step of P1481.
+- **Options:**
+  - (a) A bearer token in a header, which the person can change and which
+    keeps the address. Recommended.
+  - (b) Follow the reference: the key in the address. A judgment call: some
+    MCP clients take only an address.
+- **References:** `shared/grok-link.ts:6-22`,
+  `cloudflare/composio-broker/src/index.ts:886`.
+
+### P1485. The bot roster only for a caller that needs it (the step of P1481). A judgment call
+
+- **Problem in the reference:** `move_status` gives each holder of the key
+  the names and jobs of up to 30 bots (`server/grok-move-mcp.ts:338-346`,
+  `server/host/grok-handoff.ts:113-116`). A leaked address tells a stranger
+  who the team is. Theme: "A secret or an access right in the wrong place"
+  (v0.1.193, v0.1.194).
+  The agent uses the names for `to_bot`, so the reference has a reason.
+- **Step:** the step of P1481.
+- **Options:**
+  - (a) Only the names, with no jobs, or a roster that the person turns on.
+  - (b) Follow the reference.
+- **References:** `server/grok-move-mcp.ts:106`, `:196-208`.

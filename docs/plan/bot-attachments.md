@@ -27,6 +27,10 @@ the reference project.
   No new proposal. The reference repaired the part of P306 where a large
   read blocks the server, not the part where each read is whole. See the
   section at the end of this file.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag
+  v0.1.195. Only what the range `eb9059671..26a102f16` changes was updated.
+  The range `b73c43d5e..eb9059671` is not read. No new proposal. P306 and
+  P932 get new facts. See the section at the end of this file.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -667,3 +671,29 @@ Line numbers here are at `b73c43d5e`.
     `server/attachments.ts:776-785`, and the route is at
     `server/routes/threads.ts:511-539`.
 
+## Older proposals that the update to `26a102f16` (v0.1.195) changes
+
+The research of this update is the section "Changes up to `26a102f16`
+(v0.1.195)" of [`bot-attachments.md`](../research/features/bot-attachments.md).
+Line numbers here are at `26a102f16`. This range gives no new proposal.
+
+- **P306 (one read path for files):** a new fact. The Bot API now has its
+  own download of the files of a reply. It opens the file only inside the
+  store, with a limit of 500 MB, and streams it
+  (`server/bot-api-host.ts:358-379`, `:369-372`;
+  `server/message-file.ts:19`). `GET /api/attachments/<name>` still reads
+  the whole file. So the reference has two read rules for the same store.
+  This supports one read path, and P306 stays as it is.
+- **P932 (a caller from outside never names a stored file):** a new fact.
+  A Bot API caller can now send one JPEG or PNG image of at most 5 MB
+  (`server/bot-api-host.ts:34`, `:40-43`, `:220-225`). The server stores
+  it and keeps it as an attachment record of the caller's line (`:241`).
+  The tags in the caller's words are still defused (`:213`). Retry reads
+  the image from the record, never from the text (`:143-148`, `:288-299`).
+  So the rule of P932 holds. Its line "a message from outside has no
+  attachment ids" now needs a change: such a message can carry one
+  attachment that the server stored. Its source line moved:
+  `server/bot-api-host.ts:171` is now `:213`.
+- **P303 (the tool `attach_file`):** no change. The files of a reply that a
+  Bot API caller can download are the attachments of the bot's lines,
+  without images that a tool made (`server/bot-api-host.ts:134-139`).

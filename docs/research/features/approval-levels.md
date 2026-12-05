@@ -11,6 +11,10 @@ step 10 of [`../../plan/README.md`](../../plan/README.md).
   up to `fa1a92378` (after v0.1.187)" and each statement that it corrects
   are at `fa1a92378` (2026-11-30). The commits from `ed8cb7278` to
   `238f2c67e` are not read yet.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  section "Changes up to `26a102f16` (v0.1.195)" lists the changes, and
+  each line number in it is at `26a102f16`. Only what the range
+  `eb9059671..26a102f16` changes was updated.
 - Updated on 2026-12-03 to commit `eb9059671` (the tag v0.1.193). The
   section "Changes up to `eb9059671` (v0.1.193)" lists the changes, and
   each line number in it is at `eb9059671`. The range
@@ -548,6 +552,229 @@ These parts do not change in the range: `server/auto-approve.ts`,
   (change 7).
 - Section 3.11 point 4: `notAsked` can now also answer an MCP elicitation
   form (change 8, derived).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+The range is `eb9059671..26a102f16`. `eb9059671` is the tag v0.1.193, and
+`26a102f16` is the tag v0.1.195. The tag v0.1.194 is between them. Each line
+number in this section is at `26a102f16`. One reader read the owned commit
+`36b4e3337b` completely. It read the approval parts of `963b643762`,
+`08555d2757`, `b9f47c2692` and `351b0d1471`, and `server/drivers/claude.ts`
+and `server/index.ts` in ranges. The numbers go on from the list of
+v0.1.193.
+
+Only what this range changes was updated. The gaps of the section before
+stay: `54a74441f..b73c43d5e` and `ed8cb7278..238f2c67e` are not read for
+this file.
+
+The changes:
+
+9. **A thread back on its bot's model takes the bot's level, not Ask**
+   (`36b4e3337b`, v0.1.194, a port of a contributor fix).
+   - Before: `followBotModel` gave the thread Ask (`ASK_NOW`,
+     `server/store.ts:112`) each time that `switchNeedsAsk` was true.
+   - `switchNeedsAsk` is true when the two models are on different
+     instances, and the level of the thread does not exist on the engine of
+     the bot or is Custom across engines (`server/store.ts:1377-1381`;
+     `modelSwitchNeedsAsk`, `packages/phone-protocol/src/approval-mode.ts:33-39`).
+   - Now: `followBotModel` takes `botLevelOnItsEngine(bot, <driver kind of
+     the bot's model>)`. It falls back to Ask only when that gives null
+     (`server/store.ts:2061-2080`, `:2069`).
+   - `botLevelOnItsEngine` (`approval-mode.ts:115-126`):
+     1. reads the level of the bot with `approvalModeFor`. It leaves out a
+        grant of one thread. A pending grant of the whole bot gives Ask.
+     2. gives null for Ask, and for a level that the engine does not support
+        (`supportsApprovalMode`, `:22-26`).
+     3. else gives the level, `autoApprove` true only for Auto, and a copy of
+        the `alwaysAllow` of the bot (`:125`).
+   - Three paths call `followBotModel`:
+     - `healThreadModel`, when the own model of the thread is not
+       available. It runs with no person. It does nothing while a grant of
+       the bot is pending or the thread is busy (`server/index.ts:2678-2687`).
+     - the route of the thread model, `follow` (`server/index.ts:12135`).
+     - the moves of Cloud credit (`server/cloud-credit-moves.ts:116`,
+       `:138`, `:177`).
+   - Tests (`server/thread-model.test.ts`, the two tests after `:194`):
+     - a thread on Custom on Codex comes back at Full on Claude, with the
+       `alwaysAllow` of the bot;
+     - a pending grant of the bot gives Ask;
+     - Edits on a Codex bot gives Ask.
+   - Derived, not run: the function never compares the two levels.
+     `levelWithin` exists (`approval-mode.ts:10-11`), but no code of this
+     change calls it. So a thread at Edits on Claude, whose bot is at Full on
+     Codex, comes back at Full. On the path of `healThreadModel`, no person
+     sees this. The thread also loses its own grants and takes those of the
+     bot.
+   - Changelog section 5: "The approval model changed". This is one more
+     change of the level rule.
+   - It changes section 3.1 item 5 and section 3.3.
+10. **The Claude driver runs on the Claude Agent SDK, and the permission
+    proxy is removed** (`963b643762`, v0.1.195).
+    - Removed: `server/permission-proxy.ts` (263 lines), its test (445
+      lines), the broker of `claude.ts` and one line of
+      `server/proxy-paths.ts`. So section 3.6 is no longer true.
+    - The new path is `server/drivers/claude-asks.ts` (161 lines, new):
+      1. The driver gives `canUseTool: claudeCanUseTool(asks)` to the SDK
+         query (`server/drivers/claude.ts:1014`). The SDK calls it for each
+         tool call that the CLI does not allow by itself
+         (`claude-asks.ts:116-128`).
+      2. `AskUserQuestion` becomes a question card. The answer goes in the
+         field `answers` of the tool input. Only an answer of the person
+         fills it (`:99-114`).
+      3. Each other call becomes a permission card (`:120`). The card id is
+         the tool call id of Claude when it is valid and free (`:49-52`).
+      4. Allow returns `updatedInput`. With "always", it also returns the
+         rules that the CLI suggested (`options.suggestions`). So the CLI,
+         not the server, keeps the grant (`:121-125`). A deny of the person
+         adds `REFUSED_NEXT_STEP` to the message (`:126`).
+      5. `ask_user` is an SDK MCP server in the same process, with the name
+         `ogb` (`:25-26`, `:140-161`). When the tool selection leaves it
+         out, the server has no tools (`:141`, `:160`).
+    - Fail closed, at the tag:
+      - With no turn, or after `close`, a permission gets deny "the turn
+        ended" and a question gets "wrap up", at once (`:31-35`, `:51`).
+      - With no answer in 15 minutes, the ask gets deny with the source
+        `timeout` (`:46`, `:62`). A question has no timer.
+      - When the SDK withdraws the call (its signal aborts), the system
+        answers (`:61`, `:64`).
+      - At the end of a turn or of the process, `drain` answers each open
+        ask (`:69-71`, `:84-91`).
+      - The broker, its socket and its reconnects are gone. So the case "the
+        broker dies" of section 3.6 no longer exists.
+    - The answer: `respondToRequest` gives the answer to an MCP form first,
+      else it calls `asks.answer` (`claude.ts:1726-1733`). An answer of the
+      wrong kind gives false (`claude-asks.ts:77`), and the adapter returns
+      `unavailable`.
+    - The level map did not change: Full is `bypassPermissions`, Auto is
+      `auto`, Edits is `acceptEdits`, and each other level is `default`
+      (`claude.ts:676-680`). The mode is an option of the query when it
+      starts (`:855-859`). Full also sets `allowDangerouslySkipPermissions`
+      (`:859`). Local computer control at `bypassPermissions` without the
+      level Full throws (`:682-684`).
+    - Questions: `mcp__ogb` is in `allowedTools` at each level. The comment
+      says: "Questions (ask_user) work in every mode; Full access skips
+      approvals, not questions." (`claude.ts:814-815`). The release note of
+      v0.1.195 says: "Claude's questions now reach you in Full access too."
+    - The fields of the card from `onAsk` (`claude.ts:960-1003`): the Bash
+      command for exact grants and for the safety floor, `reads` for a read
+      tool, `requiresExplicitApproval` for a Bash call with
+      `dangerouslyDisableSandbox`, `nativeReview` at Auto, and
+      `allowSession` except for a tool of the host computer.
+    - An MCP form now comes through the `onElicitation` of the SDK
+      (`claude.ts:1005`, `:1016`;
+      `server/drivers/claude-elicitation.ts:28-93`). The card still has
+      `requiresExplicitApproval: true` (`:81`, `:90`). The answer still does
+      not check who answered (`:98-112`). So change 8 and its derived gap
+      still hold.
+    - Changelog section 5: "Sign-in to an engine, and engine CLIs that
+      change". Section 6, "One engine driver": the Claude path is replaced
+      for the third time.
+11. **Two ACP engines are removed, and the SDK coding engine replaces them**
+    (`08555d2757` and `b9f47c2692`, v0.1.194).
+    - `server/drivers/acp/grok.ts` and `server/drivers/acp/cursor.ts` are
+      deleted with their tests (`08555d2757`). Their driver kinds leave the
+      list of Edits, the list of reviewers and the engine table
+      (`approval-mode.ts:24`, `:45`; `server/runtime/capabilities.ts:24`).
+    - The SDK coding engine is in `server/drivers/grok-build/` (six files,
+      new in `b9f47c2692`). A bridge process runs the SDK of the vendor and
+      speaks ACP, so the ACP core drives it
+      (`server/drivers/grok-build/driver.ts:1-2`, `:193`). Its driver kind
+      is in the list of reviewers (`approval-mode.ts:45`), and it has resume
+      (`runtime/capabilities.ts:24`). Its tool selection is `"mcp"` only
+      (`shared/tool-scope-support.ts:5`).
+    - **The SDK raises no approval requests.** The level only sets two flags
+      of the bridge (`grokBuildPolicy`, `driver.ts:62-66`;
+      `grokBuildSpawnArgs`, `:76-84`; `agent-host.ts:16-21`, `:121-133`):
+
+      | Level | Reviewer of the SDK | Sandbox of the shell |
+      |---|---|---|
+      | Ask | on | on, but off on Windows |
+      | Auto | on | on, but off on Windows |
+      | Full | off | off |
+      | Edits, Custom | not offered (`approval-mode.ts:22-26`) | |
+
+    - The ACP core sets `fullAuto` only for an explicit Full
+      (`server/drivers/acp/core.ts:857-859`). So Ask and Auto start the same
+      bridge.
+    - The driver turns off local computer control. The comment says:
+      "Security: the SDK raises no approval requests, so nothing could ask
+      the person before it controls their own computer." (`driver.ts:203-204`).
+      The contract says that `localComputerMcp` is "True only when local MCP
+      calls can reach the human approval channel"
+      (`server/contracts.ts:302-303`).
+    - No other capability flag says that an engine asks nobody.
+      `supportsApprovalMode` still offers Ask on it (`approval-mode.ts:22-26`).
+    - What still asks a person on this engine:
+      - the outbound hold of a send of a connected app. It is in the relay of
+        the server, not in the engine (`server/index.ts:14217-14222`;
+        section 3.15).
+      - A guest turn, a Bot API thread and a fenced turn are refused. An ACP
+        driver has no `guestTurns: "confined"` (`server/index.ts:7497-7500`;
+        `server/drivers/acp/capabilities.ts` has no `guestTurns`).
+    - Derived, not run: each other tool call runs when the reviewer of the
+      SDK allows it, also at Ask. The safety floor reads `request.opened`
+      (section 3.12), so it sees none of these calls. A custom MCP server of
+      the person gets no card. On Windows, Ask has no sandbox. Whether the
+      email server of the reference asks before a send on this engine was
+      not verified.
+    - The release note of v0.1.194 says that this engine has no approval
+      cards of the reference, and that its own reviewer checks its actions
+      at Ask and Auto.
+    - Changelog section 5: "The approval model changed": Ask now means two
+      different things. Also "A feature added, then removed or reversed":
+      two ACP engines are removed.
+12. **A level does not cross the department bridge** (`351b0d1471`,
+    v0.1.194).
+    - `chiefAbove` now takes the target. It stops when the department bridge
+      alone allowed a hop between the Chief and the target
+      (`server/host/delegated-level.ts:36-46`, `:40`; the dependency
+      `bridged`, `:25`).
+    - The spawn rule does the same: work across the bridge starts at the own
+      level of the receiver (`server/host/spawn-level.ts:18`, `:40`).
+    - `server/host/personal-reach.ts:8-10` states the invariant: such work
+      "takes neither the sender's approval level nor its folder".
+      `bridgeOnly` is at `:49`.
+    - Changelog section 5: "A secret or an access right in the wrong place".
+      This closes one path.
+    - It changes section 3.16 item 2 and section 3.3 item 2.
+
+These parts do not change in the range: `server/auto-approve.ts`,
+`server/host/question-routing.ts`, `server/runtime/questions.ts`,
+`server/runtime/level.ts`, `server/provider-tool-allow.ts`,
+`server/drivers/mcp-elicitation-form.ts`, `server/safety-floor-gate.ts`,
+`server/outbound-hold.ts`, `server/request-card.ts`,
+`server/drivers/codex-approval-config.ts`,
+`server/drivers/acp/session-modes.ts`,
+`packages/phone-protocol/src/outbound.ts` and
+`packages/phone-protocol/src/ask-question.ts`. In `approval-mode.ts` the
+range changes the contents of lines 15, 24 and 45, and adds lines 114-126.
+So each older line number of that file stays.
+
+**Corrections of older lines.**
+
+- Section 3.1 item 3: `edits` is for `claudeAgent`, `antigravityAgent`,
+  `qwenAgent`, `geminiAgent` and `hermesAgent` (`approval-mode.ts:24`).
+- Section 3.1 item 4: `hasNativeAutoReview` is true for `codex`,
+  `claudeAgent`, the SDK coding engine, `qwenAgent` and `deepseekAgent`
+  (`approval-mode.ts:45`).
+- Section 3.1 item 5 and section 3.3: a thread back on the model of its bot
+  takes the level of the bot where the engine has it (change 9).
+- Section 3.6: replaced by change 10. The text of 3.6 is the path before
+  v0.1.195.
+- Section 3.8, the table: the rows Cursor and `acp/grok.ts` are gone. The
+  SDK coding engine has the row of change 11. In the Claude row, "the
+  prompt tool" is now `canUseTool`.
+- Section 3.8 fact 6: Claude still keeps the rule of the CLI. The source is
+  now `claude-asks.ts:121-125`.
+- Section 3.16 item 2: no level crosses a hop of the department bridge
+  (change 12).
+- The lines of the section of v0.1.193 at `26a102f16`:
+  `server/index.ts:6434-6435` is `:6427`; `:6441-6447` is `:6434-6440`;
+  `:6452` is `:6445`; `:4768` is `:4764`.
+  `server/drivers/claude-elicitation.ts:56-91` is `:64-92`; `:88-89` is
+  `:89-90`; `:109-131` is `:98-112`; `:115-117` is `:103-105`.
+  `server/drivers/claude.ts:1903-1905` is `:1727-1728`.
+  `server/drivers/codex.ts:742` is `:740`.
 
 ## 2. Files read completely
 
@@ -1783,6 +2010,14 @@ Our crates today: `bot-protocol` has `ids.rs`, `event.rs` (only
 | `ApprovalModeSelector.tsx`, `approval-mode-options.ts` | The picker | `bot-desktop/ui/src/features/approval/` |
 | `QuestionCard.tsx`, `AskCard.tsx`, `ask-question.ts` | Questions | `bot-protocol` (the question type) and `bot-desktop` |
 
+At `26a102f16` (v0.1.195):
+
+| Reference | What it does | Ours (crate, module) |
+|---|---|---|
+| `drivers/claude-asks.ts:40-128` | The open asks of a Claude turn, the 15-minute deny, the drain, and `canUseTool` | `bot-engine`, a Claude adapter later. The time limit is a value that the core gives |
+| `drivers/grok-build/driver.ts:62-84` | A level that only sets the reviewer and the sandbox of an engine that asks nobody | `bot-engine`: a capability "raises requests" on the driver (P1504) |
+| `approval-mode.ts:115-126`, `store.ts:2061-2080` | The level of a thread that goes back to the model of its bot | `bot-core`, the level rule of step 10 (P1503) |
+
 ## 8. Where we can be better
 
 Each point names a problem of the reference, with the line, and a reason.
@@ -1900,6 +2135,21 @@ Each point names a problem of the reference, with the line, and a reason.
 - A saved command is stored only after the engine accepted the request
   (`index.ts:4771-4780`).
 
+From the update to `26a102f16` (v0.1.195):
+
+- **A level is never wider than what the person chose for that thread.**
+  The reference now gives a thread that goes back to the model of its bot
+  the level of the bot, with no compare of the two levels
+  (`approval-mode.ts:119-126`, `store.ts:2069`). A thread at Edits can come
+  back at Full with no person, on the automatic path of `healThreadModel`
+  (`index.ts:2678-2687`). Derived, not run. See P1503 of the plan.
+- **Ask means "a person answers" on each engine.** The SDK coding engine
+  raises no requests, and Ask and Auto start the same bridge
+  (`grok-build/driver.ts:62-66`; `acp/core.ts:857-859`). The reference
+  knows that nothing can ask there, because it turns off local computer
+  control (`driver.ts:203-204`). It still offers Ask
+  (`approval-mode.ts:22-26`). See P1504 of the plan.
+
 ### The problems of `changelog.md` section 5 in this feature
 
 | Problem | In this feature | Where |
@@ -1969,3 +2219,26 @@ From the update to `eb9059671` (v0.1.193):
   (`server/host/question-routing.ts:102-139`, `:180-199` at `ed8cb7278`).
 - Change 7: which ACP engines send the tool `other` with the summary
   `Run mcp_...` (from the commit text and the code comment only).
+
+From the update to `26a102f16` (v0.1.195):
+
+- Change 9: no test runs the case Edits to Full. It is derived from
+  `approval-mode.ts:119-126`.
+- Change 10: whether the SDK calls `canUseTool` for `AskUserQuestion` at
+  `bypassPermissions` (the release note says that questions reach the
+  person at Full). Whether a changed permission mode still starts a new
+  Claude process (section 3.8 fact 1). `server/drivers/claude-sdk.ts` (250
+  lines, new) and `server/testing/fake-claude-cli.ts` were not read.
+- Change 11: whether the email server of the reference asks before a send
+  on the SDK coding engine. What the reviewer of the SDK allows. Whether a
+  Bot API thread "as the owner" is refused on this engine like an outside
+  Bot API thread.
+- Older citations of this file are at `ed8cb7278`, `fa1a92378`,
+  `54a74441f` or `eb9059671`. The range changes these cited files:
+  `server/drivers/claude.ts`, `server/drivers/codex.ts`,
+  `server/drivers/acp/core.ts`, `server/drivers/pi.ts`,
+  `server/contracts.ts`, `server/store.ts`, `server/index.ts`,
+  `server/host/delegated-level.ts`, `server/host/spawn-level.ts` and
+  `server/testing/approval-clock-hooks.mjs`. Their line numbers before
+  `eb9059671` were not mapped to `26a102f16`. `server/permission-proxy.ts`
+  is deleted.

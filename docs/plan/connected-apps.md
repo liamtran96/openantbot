@@ -2,8 +2,10 @@
 
 The proposals from the research file
 [`../research/features/connected-apps.md`](../research/features/connected-apps.md)
-(batch 7, reference commit `96ff84455`). The steps, the pull requests and the
-order are in [`README.md`](README.md). The author decides each proposal.
+(batch 7, reference commit `96ff84455`). Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195. The section "New proposals from the update to
+`26a102f16` (v0.1.195)" names the changes. The steps, the pull requests and
+the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
@@ -655,3 +657,148 @@ section. At `eb9059671`:
   is `:2928`, `:8229` does not move, `:9654` is `:9651`, `:9994-10020` is
   `:9991-10017`, `:10002` is `:9999`, `:10926-10932` is `:10925-10931`,
   `:12945` is `:12944`, and `:14217-14221` is `:14216-14220`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the reference from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195). The research file has the section
+"Changes up to `26a102f16` (v0.1.195)". The new proposals are P1495 to
+P1500. The main session gives the P-numbers. Each line number below is at
+`26a102f16`. The Team Cloud is out of scope (D10, D12), so P1495, P1496 and
+P1499 are for the day a shared server comes, and for our own store rules
+now.
+
+- **P1495 (plan, step 6 and step 8, extends P232 and P1294). A start step
+  runs only after a load that worked.** A migration or a "once at start"
+  write of a stored file or row runs only on a value that a successful load
+  made. A failed load is a typed "unavailable" error, and the start step
+  waits. The "done" mark of a migration is written in the same transaction
+  as its change.
+  - **Problem in the reference:** the scopes file of a Team Cloud gives
+    empty data for any read or parse error
+    (`server/team-connections.ts:54-62`). At each start on a team,
+    `keepExistingServers` then sees no `team` key and saves the whole file
+    at once (`:65-76`, called at
+    `server/host/team-connections-host.ts:116-117`). So each `person` app
+    and server becomes the team's, and one person's account reaches every
+    turn. The servers that exist get a `team` mark, so `claimNew` never
+    makes them `person` again (`server/team-connections.ts:94`, derived,
+    not run). The release problems: "A file written over after a failed
+    read" (v0.1.103, v0.1.107, v0.1.151, v0.1.190, v0.1.193), repeated in
+    v0.1.195 (`5f6c54751`), and "A secret or an access right in the wrong
+    place".
+  - Why: better than the reference. Section 7 of `changelog.md` already
+    says that a save takes a value that only a successful load can make.
+    This proposal adds the start steps to that rule.
+  - Source: `server/team-connections.ts:42-119`;
+    `server/host/team-connections-host.ts:108-121`.
+- **P1496 (choice, a later step for a shared server). A new connection is
+  the person's own.** Follow the reference. On a server that several
+  people share, an app or MCP server that nobody connected for everyone
+  becomes each person's own at its first connection. An admin's choice of
+  "everyone" is a stored fact, and nothing changes it unasked. When the
+  server cannot read which apps everyone has, Connect gives a typed
+  "unavailable" refusal and does not guess.
+  - Why: follows the reference. The commit text says: "the first admin to
+    connect an app (Outlook, say) gave every bot and every person their
+    account" (`5f6c54751`).
+  - Source: `server/host/team-connections-host.ts:289-298`, `:406-415`,
+    `:517-525`; `server/routes/settings-own-apps.ts:25-31`;
+    `server/mcp-oauth.ts:314`, `:329`.
+- **P1497 (plan, with the gap P268, extends P260). A move of mail asks as a
+  send asks.** When the Email app comes, a tool that moves messages
+  follows the reference for its checks: 1 to 50 uids, exactly one of a
+  listed folder or a SPECIAL-USE role, and a refusal of a server with
+  neither MOVE nor UIDPLUS. Better: the decision function of P257 gives a
+  move the class of an outward action. So it asks at each level, also at
+  Full access, unless the bot's own send rule says "allow". A saved
+  "Always allow" for one tool does not approve it.
+  - **Problem in the reference:** `isOutboundTool` is false for
+    `mcp__email__EMAIL_MOVE_MESSAGES`, because no word of the name is a
+    send verb (`packages/phone-protocol/src/outbound.ts:116-128`). So
+    `autoVerdict` approves a move at Full access with no ask, and a saved
+    "Always allow" approves it below Full access
+    (`server/auto-approve.ts:117`, `:121`). The tool text says: "Moving to
+    the trash is how mail is deleted" (`server/email/tools.ts:41`). The
+    release note of v0.1.194 says: "after asking you, as they do before
+    sending". The release problem: "The approval model changed" (section 6
+    of `changelog.md`; v0.1.111, v0.1.144, v0.1.176), repeated in v0.1.194
+    (`cb9919184`).
+  - Why: better than the reference. Bots start with Full access (v0.1.109),
+    so in the reference a move to the trash asks nobody by default.
+  - Source: `server/email/client.ts:384-420`; `server/email/tools.ts:41-44`,
+    `:68-71`; `server/email/host.ts:140-146`; `server/drivers/claude.ts:777`.
+- **P1498 (plan, with the gap P268). A move never ends with a plain
+  EXPUNGE.** Follow the reference. Our IMAP client uses UID MOVE, else
+  UIDPLUS COPY and UID EXPUNGE, and refuses a server with neither. It
+  moves only the uids that the mailbox has, and it answers the moved uids
+  and the uids that it did not find. The conversation gets one activity
+  row for each move that moved a message.
+  - Why: follows the reference. The comment says that the fallback of
+    ImapFlow 2.10 "would end with a plain EXPUNGE that removes every
+    message flagged \Deleted in the mailbox, not only the ones moved"
+    (`server/email/client.ts:391-393`).
+  - Source: `server/email/client.ts:384-420`; `server/email/host.ts:140-146`,
+    `:220-226`.
+- **P1499 (plan, a later step for a shared server). Disconnect removes only
+  what the person chose.** The route that names one account removes that
+  account of the person's own app. It does not remove the whole app.
+  - **Problem in the reference:** on a Team Cloud, the route
+    `DELETE /api/connectors/{slug}/accounts/{id}` calls the same `remove`
+    as the route for the whole app, and `remove` takes no account
+    (`server/index.ts:14656`; `server/routes/settings-own-apps.ts:51-60`).
+    So a person who removes one account of a `person` app loses each
+    account of that app (derived, not run). This is a judgment call: no
+    release problem of section 5 names it. It is near "The same work done
+    or delivered two times, or lost".
+  - Why: better than the reference. The person loses only the account
+    that the person named.
+  - Source: `server/index.ts:14656`, `:14658`;
+    `server/routes/settings-own-apps.ts:51-60`.
+- **P1500 (plan, step 16, extends P257). A role limit is a typed refusal
+  with its own code.** When a team comes, a refusal by a role tier has its
+  own code, the name of the rule and the person to ask. It is not the code
+  of the admin's managed policy.
+  - **Problem in the reference:** the tier refusal of an app answers
+    `code: "managed_policy"` (`server/routes/team-connections.ts:52-53`),
+    and the tier refusal of a model throws with the same code
+    (`server/index.ts:7493-7494`). With a model list, a turn with no model
+    is refused (`server/team-tiers.ts:48`). This is a judgment call: no
+    release problem of section 5 names it.
+  - Why: better than the reference. `AGENTS.md` asks for typed refusals,
+    and the window can name the real rule.
+  - Source: `server/team-tiers.ts:1-49`;
+    `server/host/team-connections-host.ts:176-187`, `:279-283`, `:369-378`,
+    `:419-422`; `server/cloud-team-policy.ts:50-60`, `:198`, `:309-310`.
+
+**New facts for proposals that exist.**
+
+- **P260 and P889.** Since v0.1.194 the Email move tool asks on Claude as
+  the send does (`server/drivers/claude.ts:777`). It is not an outbound
+  tool, so it has the weaker rule of the draft (P1497).
+- **P268.** The Email app has a fourth write tool since v0.1.194:
+  `EMAIL_MOVE_MESSAGES` (`packages/phone-protocol/src/email.ts:12`). The
+  tool-group size of `email` is 2200 tokens
+  (`packages/phone-protocol/src/tool-groups.ts:13`).
+- **P1294.** The failed-read rule also covers
+  `team-connection-scopes.json` (P1495).
+
+**Lines that moved.** At `26a102f16`:
+
+- `server/drivers/claude.ts:988` (P260, P889 and P1054, at `54a74441f`) is
+  `:777`.
+- `server/auto-approve.ts:117`, `:119` and `:121` (at `54a74441f`) do not
+  move.
+- `server/routes/config.ts:453` (P1295, at `eb9059671`) is `:456`.
+  `:452-453` is `:455-456`, `:453-457` is `:456-460`, and `:447-458` is
+  `:450-461`.
+- `server/index.ts` at `eb9059671`: the relay `:14107-14277` is
+  `:14106-14276`, the card routes `:14661-14720` are `:14660-14719`,
+  `:1899-1900` is `:1900-1901`, `:11311-11321` is `:11306-11316`,
+  `:9630-9643` is `:9623-9636`, `:2928` is `:2926`, `:8229` is `:8222`,
+  `:9651` is `:9644`, `:9991-10017` is `:9984-10010`, `:9999` is `:9992`,
+  `:10925-10931` is `:10918-10924`, `:12944` is `:12943`, and
+  `:14216-14220` is `:14215-14219`.
+- `server/composio.ts`, `server/composio-session.ts`,
+  `server/composio-users.ts`, `server/composio-user-choice.ts` and
+  `server/inherited-apps.ts` do not change in this range.
