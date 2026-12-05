@@ -10,7 +10,11 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
   to `54a74441f` (v0.1.190)" reads the commits from `fa1a92378` to
   `54a74441f`, with lines at `54a74441f`. The section "Changes up to
   `eb9059671` (v0.1.193)" reads the commits from `b73c43d5e` to
-  `eb9059671`, with lines at `eb9059671`.
+  `eb9059671`, with lines at `eb9059671`. Updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195): the
+  engine is removed" says that commit `08555d2757` (v0.1.194) deletes this
+  engine. The rest of this file is a record of the reference at
+  `eb9059671`.
 - **Method:** a workflow of five subagents (A to E), one for each group of
   files. Each subagent read its files completely and gave a file and a line
   for each fact. The lead checked 26 key claims against the code. All 26
@@ -23,6 +27,10 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
   `acp-core.md` that are now wrong.
 
 ## 1. In short
+
+(changed in v0.1.194: the engine of this file is removed by commit
+`08555d2757`. This file is a record at `eb9059671`. See "Changes up to
+`26a102f16` (v0.1.195): the engine is removed".)
 
 **Terms.**
 
@@ -285,6 +293,71 @@ from the core and from `driver-hooks.ts`.
      question lines that the section "Changes up to `54a74441f`" gives
      moved by -5: `:581-586` (cited `:586-591`), `:581`, `:600-606`
      (cited `:586`, `:605-611`) and `:513-520` (cited `:518-525`).
+
+## Changes up to `26a102f16` (v0.1.195): the engine is removed
+
+This section reads the range `eb9059671..26a102f16` (batch 20). Lines are
+at `26a102f16`, unless a line says `eb9059671`.
+
+**The Cursor ACP engine is removed.** Commit `08555d2757` (2026-12-03,
+first in v0.1.194) deletes `server/drivers/acp/cursor.ts` (578 lines),
+`cursor-release.ts`, `cursor.test.ts`, `cursor-sign-in.test.ts`,
+`server/testing/fake-cursor-login-cli.ts` and
+`cursor-reply-failure.e2e.test.ts`. The same commit removes the ACP engine
+of `server/drivers/acp/grok.ts`. Commit `b9f47c2692` adds one new engine in
+their place: an ACP driver over a bridge to a proprietary vendor SDK
+(`server/drivers/grok-build/`). The release note of v0.1.194 says that the
+old setups do not move over, and that their bots ask the person to choose
+an engine. The research files call it "the SDK coding engine";
+[`acp-core.md`](acp-core.md) and
+[`engines-and-accounts.md`](engines-and-accounts.md) describe it.
+
+This file stays as a record of the reference at `eb9059671`. Each
+citation of the deleted files is a citation at `eb9059671` only. This is
+the release problem "A feature added, then removed or reversed"
+(changelog section 5). No research file gives the release in which the
+engine came. [`../changelog-check.md`](../changelog-check.md) line 387
+shows it at v0.1.126.
+
+**What happens to a saved instance.** An instance that was saved with the
+kind `cursorAgent` stays in the list as unavailable. Its name and reason
+point to the new engine (`server/harness/registry.ts:139-143`, read at
+`:248`, `:251`). No code moves the model selection of a bot. An instance
+that came only from the default fleet or the product additions has no
+saved row, so it is gone with no reason (`server/config.ts:1100-1110`;
+`server/instance-fleets.ts:27-28`, `:69-70`).
+
+**What is about removed code, and what still lives in the core:**
+
+| Section of this file | At `26a102f16` | What still lives, with its line |
+|---|---|---|
+| Header, section 1 terms, facts 1, 3, 4, 5, 6 | removed code | none |
+| Section 1 fact 2 (the 10 required fields) | still true | `AcpSupport` (`server/drivers/acp/core.ts:96-276`); required `driverKind` `:104`, `displayName` `:105`, `loginNote` `:134`, `authFailure` `:234`, `isAuthenticated` `:236` |
+| Section 1 fact 4 (`-32000` means "signed out") | removed with the engine | the hook `classifyError` (`core.ts:242`, used at `:1154`, `:1346`) |
+| 3.1 registration | the Cursor object is removed | `createAcpDriver` in `core.ts`; hooks `driver-hooks.ts:14-73`; `session-system.ts:9-26` (no change) |
+| 3.2 launch, env, home | the Cursor argv is removed | `childEnv` (`core.ts:333-346`): `stripCredentialEnv` at `:342`, now in each letter case; `withEngineTelemetryChoice` at `:345` |
+| 3.3 Windows launch | generic, still live | `server/env-path.ts`: `whichWin` `:277` (was `:281`), `parsePowerShellFileShim` `:350` (was `:354`), `parseCmdShim` `:377`, `resolveWord` `:442`. Each `env-path.ts` line after line 63 at `eb9059671` is 4 lines lower (`cf593b08db`) |
+| 3.4 version check and pinned release | the Cursor pattern and pin are removed | `cliVersion` (`core.ts:105`, read at `:324`), still set by `mistral-vibe.ts:144` and `omp.ts:45`; `version-probe.ts:4-59` (no change); pinned builds only for OpenCode and Mistral Vibe (`server/standalone-releases.ts:7`) |
+| 3.5 model discovery | the Cursor ids and text list are removed | `discoverAcpModels` (`custom-model-catalog.ts:128`, no change); `resolveModels` (`core.ts:119`, `:351`) |
+| 3.6 model at turn time | the Cursor `configureSession` is removed | the call at `core.ts:1226`; set by Cline, Command Code, Devin, Droid, Hermes, Kimi, Kiro and Mistral Vibe |
+| 3.7 sign-in status | `probeCursorAuth` is removed | `isAuthenticated` read at `core.ts:1419` |
+| 3.8 device sign-in card | `CURSOR_SIGN_IN` is removed | `DeviceAuthController` (`server/drivers/device-auth.ts:94`), made at `core.ts:366`, shown at `:1485`; among the ACP adapters only Kimi sets it. The SDK coding engine uses it too, through its own driver |
+| 3.9 authenticate, errors, backup | `skipAuthenticateWhenAuthenticated` has no user now | the field `core.ts:237`, read at `:1097`; the branch `authFailure: "fail"` at `:1107-1108` |
+| 3.10 question card | no ACP adapter has a question method now | `questionRequests` (`core.ts:98`, read at `:512`, `:556`); `question-requests.ts:6-25` (no change); no test names it |
+| 3.12 changes of the core | history, still true | the `core.ts` lines at `eb9059671` from line 344 are 2 lines lower |
+| 3.13 install on a Cloud | `cursor-release.ts` is removed | `engine-standalone.ts` still serves OpenCode and Mistral Vibe |
+| 4 data (`CURSOR_*` env, `~/.cursor`) | removed from the ACP engines | none |
+| 5 UI, 6 tests | removed | the generic ACP cases now run on a test-only adapter (`server/drivers/acp/acp.test.ts:52-62`, commit `fa2ecbac98`) |
+| 7 table | the rows of `cursor.ts` and `cursor-release.ts` are removed code | the other rows stand |
+| 8 points 1 to 4 | the evidence is removed code | the proposals stand on other engines; see the plan file [`../../plan/acp-core.md`](../../plan/acp-core.md) |
+
+**Hooks with no user.** After the removal, eleven hooks of the core have no
+adapter and no test. `acp-core.md`, "Changes up to `26a102f16`", item 3,
+lists them. Three of them were set by the Cursor ACP engine:
+`questionRequests` (the removed engine of `grok.ts` set it too),
+`skipAuthenticateWhenAuthenticated` and `replyFailure` (checked in
+`cursor.ts` and `grok.ts` at `eb9059671`). The other eight were set only by
+the engine of `grok.ts`.
 
 ## 2. Files read completely
 
@@ -1365,6 +1438,12 @@ of the core. The custom adapter of P102 stays the simpler first adapter.
 | A wait that does not end | In part. A question card has no time limit, by design. `promptOutcome` and `isAuthenticated` are awaited with no limit of the core | `question-requests.ts:23`, `core.ts:887, 1288, 1449` |
 | A secret in the wrong place | No, for this adapter. The sign-in never shows the output of the CLI, and the link has no token | `cursor.ts:323-327`, `device-sign-in.ts:61-68`, `cursor-sign-in.test.ts:192-204` |
 
+Update (v0.1.195): the engine of this file is removed (section "Changes up
+to `26a102f16`"). The points above keep their reasons, but their evidence
+is now code at `eb9059671` only. The plan file
+[`../../plan/acp-core.md`](../../plan/acp-core.md) marks the proposals
+that the removal changes.
+
 ## 9. Not verified
 
 ### 9.1 Facts that no subagent confirmed
@@ -1459,3 +1538,10 @@ the other files there still hold.
 | 834-848 | The groups of `AcpSupport` | The sign-in group lacks `skipsAuthenticate` and `signInRequest`. The session group lacks `sessionSystemPrompt` and `sessionSetupParams` |
 | 1150-1152 | The inside of `spawnCli` is not verified | An unboxed spawn for a bot gets a GitHub credential (`procs.ts:422-424, 443, 453`) |
 | 1165 | The claims of `docs/cursor.md` about the Windows `.ps1` launch are not verified | Verified: `env-path.ts:340-378, 415-419, 451-453` |
+
+### 9.3 The update to `26a102f16` (v0.1.195)
+
+- Whether the window of the reference still matches the words "Stream
+  ended without turnEnded" for another engine (P1222). `src/` was not read.
+- What a turn does for a bot whose instance is a removed kind. The refusal
+  of the turn path was not found.

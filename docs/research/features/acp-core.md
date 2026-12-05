@@ -9,7 +9,10 @@ section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
 `fa1a92378` to `54a74441f`, with lines at `54a74441f`. The section
 "Changes up to `eb9059671` (v0.1.193)" reads the commits from
 `b73c43d5e` to `eb9059671`, with lines at `eb9059671`. The commits from
-`54a74441f` to `b73c43d5e` are not read for this file. All paths
+`54a74441f` to `b73c43d5e` are not read for this file. Updated on 2026-12-05 to
+commit `26a102f16`, the tag v0.1.195. The section "Changes up to
+`26a102f16` (v0.1.195)" reads the range `eb9059671..26a102f16`, with lines
+at `26a102f16`. All paths
 are in the reference project unless a line says "ours". Nobody opened its
 `enterprise/` directory. Process start and stop (the kill of a process tree,
 SIGTERM) is in the feature engine-process-lifecycle. This file records only
@@ -529,6 +532,156 @@ They belong to the catch-up batch. They change none of `core.ts`,
    to `:175` by +2, and `:177` is `:184`. Line 176 changed (the new
    branch of item 2).
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The range
+holds the tags v0.1.194 and v0.1.195. Lines are at `26a102f16`. Four
+readers read the commits of the range, and the lead checked the key claims
+against the code. "The SDK coding engine" is the new engine in
+`server/drivers/grok-build/`. "The xAI CLI" (this file's name for the
+engine of `server/drivers/acp/grok.ts`) and the Cursor ACP engine are
+removed.
+
+1. **Two adapters are removed** (commit `08555d2757`, v0.1.194). The
+   files `server/drivers/acp/grok.ts` (659 lines), `cursor.ts` (578),
+   `cursor-release.ts`, `grok-sign-in.ts`, `grok-signals.ts` and
+   `grok-follow-up.ts` are deleted, with about 3,260 lines of tests and
+   fakes. At `26a102f16` `BUILT_IN_DRIVERS` (`server/drivers/builtIn.ts:33-64`)
+   has 15 drivers from `./acp/*`. `createAcpDriver` is also called by
+   `server/drivers/antigravity.ts` and by the SDK coding engine
+   (`server/drivers/grok-build/driver.ts:124-193`). This is the release
+   problem "A feature added, then removed or reversed" (changelog section
+   5). Each citation of this file to the deleted files is now a citation at
+   `eb9059671` only.
+2. **The SDK coding engine is a new ACP driver** (commit `b9f47c2692`,
+   v0.1.194). It is one `AcpSupport` record. The only change it needs in
+   the core is one argument: `authMeta(env, instanceId?)`
+   (`server/drivers/acp/core.ts:231`, call at `:1447`).
+   - Its engine process is the server's own Node binary that runs a bridge
+     (`driver.ts:142`). The bridge is an ACP agent on stdio, with the
+     methods `initialize`, `authenticate`, `session/new`, `session/load`,
+     `session/set_model`, `session/set_mode`, `session/prompt`,
+     `session/close` and the note `session/cancel`
+     (`server/drivers/grok-build/bridge.ts:80-125`). It never sends
+     `session/request_permission`.
+   - One bridge serves all threads (`shareProcess: true`, `driver.ts:135`),
+     with `coldStartCost: "expensive"` (`:136`). Each ACP session is one
+     SDK agent whose id is the session id, so a later process resumes it by
+     id (`server/drivers/grok-build/agent-host.ts:1-2`, `:138-161`).
+   - A prompt during a run is a steer: `run.steer(text)`. The reply has
+     `_meta.grokBuild.steered`, and the driver reads it as "folded"
+     (`agent-host.ts:188-210`; `driver.ts:137-141`).
+   - The bridge maps the SDK updates to ACP updates, also `updateTodos` to
+     an ACP `plan` and an image result to an image block
+     (`server/drivers/grok-build/acp-updates.ts:8-20`, `:71-116`). Each
+     model call gives `usage_update` (`:118-121`), and the prompt reply
+     carries the tokens (`:163-171`).
+   - The SDK error class becomes `auth`, `rate_limit`, `config`,
+     `not_found`, `network`, `busy` or `other` (`agent-host.ts:36-54`).
+     The driver maps them to typed outcomes (`driver.ts:154-160`).
+   - The bridge and the agent host have no turn or idle limit of their
+     own (`agent-host.ts:237-247`). The bridge stops when its parent is
+     gone; it checks each second, because on Windows the parent id does
+     not change (`bridge.ts:38-45`).
+   - After `create`, the driver sets `localComputerMcp = false`, because
+     the SDK raises no approval requests
+     (`server/drivers/grok-build/driver.ts:203-204`, commit `665de36cc6`).
+     The ACP default is `true` (`server/drivers/acp/capabilities.ts:17`).
+3. **Hooks with no adapter and no test.** After `08555d2757` and
+   `fa2ecbac98`, eleven hooks keep their code paths in the core but no
+   adapter sets them, and no test covers them: `questionRequests`
+   (`core.ts:98`, read at `:512`, `:556`), `toolScopeSessionParams` and
+   `toolScopeCacheKey` (`:100-103`), `acceptsUnadvertisedImages` (`:132`),
+   `oneShotModel` (`:160`), `skipAuthenticateWhenAuthenticated` (`:237`,
+   read at `:1097`), and `replyFailure`, `initializeMeta`, `cancelMeta`,
+   `promptCompletion`, `loadReplayQuietMs`
+   (`server/drivers/acp/driver-hooks.ts:56-69`). Only `oneShotModel` is
+   still named in a test (`background-text.test.ts`).
+   - Because no adapter sets `toolScopeSessionParams`, each ACP engine now
+     refuses a selection that narrows native tools (`core.ts:852-853`).
+   - The generic ACP tests now run on a test-only adapter, `AcmeDriver`
+     (`server/drivers/acp/acp.test.ts:52-62`, commit `fa2ecbac98`).
+4. **The env of an engine.** The core removes the provider and workspace
+   keys in each letter case (`core.ts:342`, `server/credential-env.ts:72-75`,
+   commit `29c1044b86`). A name that the adapter keeps in `credentialEnv`
+   stays only in its exact spelling. Then `transformEnv` runs (`:344`),
+   and the env goes through `withEngineTelemetryChoice` (`core.ts:345`,
+   `server/privacy.ts:34-45`): when usage data is off, each engine gets
+   the vendor's opt-out names (Gemini, Qwen, Kimi). (changed in v0.1.195;
+   line 937 of this file said "exact names".)
+5. **Quiet hints of an adapter** (commits `48ded2b7d6`, `2e921f6962`).
+   `AcpSupport` extends `QuietHints` (`core.ts:97`;
+   `server/drivers/acp/quiet-status.ts:405-410`) with two optional fields:
+   - `promptNote`: a fixed text block at the end of each `session/prompt`
+     (`core.ts:1293`). It is stored data, not model output.
+   - `quietConnection`: `"model"` (the default) or `"unknown"`. With
+     `"unknown"`, the quiet notice says "a connection open, maybe its
+     model, a timer or a background command"
+     (`quiet-status.ts:433-436`, `:453-454`, `:467-475`;
+     `server/chat-notices.ts:119-120`). The stuck message of the core uses
+     the same words (`core.ts:1300`).
+   - Antigravity sets both (`server/drivers/antigravity.ts:71-72`,
+     `:227-228`). Its note tells the model to set no timers in a turn and
+     to stop each background command before it replies. The server does
+     not stop such a timer: a turn that keeps a connection open still ends
+     at the 15-minute guard (`quiet-status.ts:19`).
+6. **`resolveCommand` can return `rw` paths** (commit `8c372723c1`). They
+   go to the bot box (`core.ts:528`, and the one-shot at `:1439`), and
+   they are part of the process contract key (`:925`), so a change of them
+   starts a new process. Antigravity uses it to bind its app-data folder
+   read-write and its skills folder read-only
+   (`server/drivers/antigravity-profile-paths.ts:10-14`).
+7. **Pictures of an engine** (commit `1e6e057382`). `AcpSupport.toolMedia`
+   (`core.ts:204`, used at `:704`) gives the pictures that a finished
+   media tool made. `applyTurnEnv` gets `noEngineImages` (`core.ts:226`,
+   passed at `:891`). A background text turn always sets it
+   (`server/drivers/acp/background-text.ts:44`). The SDK coding engine has
+   neither `applyTurnEnv` nor `toolMedia`, although its SDK has an image
+   tool (`acp-updates.ts:111-114`).
+8. **DeepSeek reads its tokens from the session log of `dsh`**
+   (`server/drivers/acp/deepseek.ts:431`; `deepseek-usage.ts:1-5`, `:193`;
+   commit `5ffaf742b3`). The fake ACP CLI has `FAKE_ACP_MODE=dsh-log`
+   (`server/testing/fake-acp-cli.ts:101-106`).
+9. **The size of `core.ts` is pinned.** A test pins each source file of
+   more than 1,000 lines; a count can only go down
+   (`scripts/testing/file-size-ratchet.test.ts:18-25`). `core.ts` is pinned
+   at 1531 (`:25`) and has 1531 lines. Commit `2e921f6962` moved the two
+   quiet hints to `quiet-status.ts` only for this pin.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `26a102f16` |
+|---|---|---|
+| 79-80, 99, 103, 172, 729, 742-749, 811, 888, 944, 1379-1392, 1542, 1694, 1700-1702, 1795, 1826-1827 | Facts and citations of the xAI CLI (`grok.ts`, `grok-*.ts`) | Removed in `08555d2757`. The citations are at `eb9059671` only |
+| 169, finding 4 | Six adapters write the key into config files, five set no file mode | Five adapters write it (OpenCode, Droid, Kimi, Hermes, Qwen). Of the two that set no mode, only Kimi is left (not checked again) |
+| 691 | `core.ts` has 1573 lines | 1531 lines |
+| 694; 702 | `quiet-watch.ts` 90; `quiet-status.ts` 444 | 94; 476 |
+| 887-889 | 17 adapters, with Cursor and the xAI CLI | 15 adapters in `server/drivers/acp/` |
+| 896 | `builtIn.ts:34-66`, 17 drivers from `./acp/*` | `builtIn.ts:33-64`, 15 from `./acp/*`, and the SDK coding engine from `./grok-build/` |
+| 937 | The delete compares exact names | Each letter case (item 4) |
+| 1179 | Question methods of an adapter (`cursor/ask_question`) | No adapter has one now (item 3) |
+| 1379 | Device code: Cursor, the xAI CLI, Kimi | Only Kimi among the ACP adapters |
+| 1711 | `shareProcess` only for OpenCode and Mistral Vibe | Also the SDK coding engine (item 2) |
+| 332-333 | `coldStartCost: "expensive"` for Antigravity | Also the SDK coding engine |
+
+Cited lines that move by `26a102f16`. The code of each row is the same at
+the new line:
+
+| Cite in this file | Line at `26a102f16` |
+|---|---|
+| `core.ts` lines at `eb9059671`, from line 344 | each line moves by -2 |
+| `core.ts:352` (`transformEnv`) | `:344` |
+| `core.ts:1449` (`authMeta` call) | `:1447` |
+| `quiet-status.ts:21-22` (lines 110, 1718, 1791) | `:23-24` |
+| `quiet-status.ts:17-23` (lines 806, 1226) | `:19-25` |
+| `quiet-status.ts:28-37`; `:325-357` (lines 1228, 1229) | `:30-39`; `:327-359` |
+| `describeQuiet`, `quiet-status.ts:393-427` (line 1583) | `:413-451` |
+| `antigravity-acp.ts:541`; `antigravity.ts:271-272`; `antigravity-runtime.ts:232-248` (lines 496-497, 1359-1360) | `:540`; `:280-281`; `:284-300` |
+| `antigravity.ts` lines at `eb9059671` (lines 273, 317, 333, 837, 976, 1770) | lines 7-52 move by +1, 53-67 by +2, 68-219 by +5, from 220 by +9 (for example `:205-206` to `:210-211`, `:261` to `:270`) |
+| `server/env-path.ts` lines after line 63 at `eb9059671` | each moves by -4 (commit `cf593b08db`) |
+| `pi-mcp-extension.ts:93`; `:100-101`; `:119`; `:629-642` | `:103`; `:110-111`; `:129`; `:640-653` |
+
 ## 2. Files read completely
 
 Nine subagents read the files, one for each group. The usage limit stopped
@@ -733,7 +886,8 @@ The other changes in `core.ts` since `d6660e2d7`:
 
 In that range, no adapter file changed. The 17 adapters are OpenCode,
 Cursor, Gemini, custom, Copilot, Cline, the xAI CLI, Kimi, Hermes, DeepSeek,
-Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. The fake CLI got 5 lines: the knobs
+Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. (changed in
+v0.1.194: Cursor and the xAI CLI are removed; 15 adapters. See "Changes up to `26a102f16`", item 1.) The fake CLI got 5 lines: the knobs
 `FAKE_ACP_PROMPT_STDERR` and `FAKE_ACP_PROMPT_STDERR_THEN=hang`
 (`fake-acp-cli.ts:47`, `:1328-1331`).
 
@@ -741,7 +895,9 @@ Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. The fake CLI got 5
 
 1. `BUILT_IN_DRIVERS` (`builtIn.ts:34-66`) has 17 drivers from `./acp/*` and
    the Antigravity driver, which wraps `createAcpDriver`
-   (`antigravity.ts:261`, `:345` at `54a74441f`).
+   (`antigravity.ts:261`, `:345` at `54a74441f`). (changed in v0.1.194:
+   `builtIn.ts:33-64` has 15 from `./acp/*`, and the SDK coding engine from
+   `./grok-build/` also wraps `createAcpDriver`.)
 2. The registry finds a driver by its `driverKind`. It decodes the config,
    or uses `defaultConfig()` when the entry has no config
    (`registry.ts:194`). It calls `create`. A throw gives a "shadow" entry
@@ -781,7 +937,8 @@ Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. The fake CLI got 5
    The delete of item 2 compares exact names. At `eb9059671` this is still
    so (`core.ts:341-343`), but `stripWorkspaceCredentialEnv`, which other
    spawns use, now compares without case (`credential-env.ts:58-62`)
-   (changed in v0.1.193).
+   (changed in v0.1.193). (changed in v0.1.194: the core deletes the keys
+   in each letter case, `core.ts:342`. See "Changes up to `26a102f16`", item 4.)
 4. The adapter's `transformEnv` runs (`core.ts:352`). Examples: the xAI CLI
    deletes `XAI_API_KEY`, because a leaked key moves the subscription of the
    person to pay-as-you-go billing (`grok.ts:624-627`). Kimi deletes its
@@ -1018,7 +1175,8 @@ this section are at `54a74441f` (changed in v0.1.190).
      existing parent is resolved with `realpath` (`client-path.ts:9-36`).
    - The limit is 8 MiB (`client-file-request.ts:7`).
    - Each error is answered `-32602` with the message.
-3. Question methods of an adapter (for example `cursor/ask_question`) go to
+3. (changed in v0.1.194: no adapter has a question method now. See
+   "Changes up to `26a102f16`", item 3.) Question methods of an adapter (for example `cursor/ask_question`) go to
    `openQuestionRequest` (`core.ts:563-564`). One card holds all the
    questions. A malformed set is refused with `-32602`
    (`question-requests.ts:25-64`).
@@ -1218,7 +1376,7 @@ Six ways exist, by adapter:
 |---|---|---|
 | none | custom, Hermes, Qwen, OMP | `isAuthenticated` is true. The person signs in from a terminal |
 | a key in the env or a file | DeepSeek, Droid, Command Code, Kiro, Devin, Gemini | read the files of the CLI or the env. Each adapter knows the storage of its CLI. At `eb9059671` Gemini only looks for its file and never opens it (`gemini.ts:14-20`) (changed in v0.1.193) |
-| device code, run by the server | Cursor, the xAI CLI, Kimi | `login` of the CLI, read the link and the code from stdout. Code life 15 min |
+| device code, run by the server | Cursor, the xAI CLI, Kimi | `login` of the CLI, read the link and the code from stdout. Code life 15 min (changed in v0.1.194: only Kimi among the ACP adapters) |
 | ACP `authenticate` with a browser | Mistral Vibe | the engine opens the browser. The request waits up to 15 min (`browser-auth.ts`) |
 | ACP `authenticate` with a method | the xAI CLI (`cached_token`), Kiro (AWS), OMP (`agent`), Gemini | `pickAuthMethod`. At `eb9059671` Gemini sends a key method only when its key is set, `oauth-personal` only when the file of the CLI exists, else no method (`gemini.ts:24-27`) (changed in v0.1.193) |
 | a probe session | Copilot | an empty `session/new` with no prompt, cached 5 min when signed in and 60 s when not (`copilot.ts:25-31`) |
@@ -1550,7 +1708,8 @@ section 5.
    stop that the engine does not confirm kills the turns of the other
    threads (`core.ts:438-447`, test `shared-process.test.ts:272-295`). One
    bug of OpenCode made the folder rule necessary (`host.ts:145-148`). The
-   reference project uses `shareProcess` only for OpenCode and Mistral Vibe.
+   reference project uses `shareProcess` only for OpenCode and Mistral Vibe
+   (changed in v0.1.194: and the SDK coding engine, `server/drivers/grok-build/driver.ts:135`).
    It is an option for later, with its own test.
 4. **A hard limit on the prompt, and a limit on the busy extension.**
    Reason: problem "A turn or a wait that does not end". The idle limit
@@ -1618,6 +1777,12 @@ section 5.
     problem "Busy and races between bots". OpenCode keys its catalog cache
     by the CLI path (`opencode-go.ts:55-62`). Two instances with different
     keys share it.
+15. **The changes of v0.1.195.** The plan file has P1430 to P1432: a
+    contract test for each optional hook, and no hook without a user or a
+    test (P1430); the telemetry opt-out names from one table of the core
+    (P1431, follows the reference); the quiet hints as data of the adapter
+    (P1432, follows the reference). Reasons: items 3 to 5 of "Changes up to
+    `26a102f16` (v0.1.195)".
 
 ### The problems of `changelog.md` section 5 in this feature
 
@@ -1634,6 +1799,7 @@ section 5.
 | The size of the tool list of one turn | yes | One retry with fewer tools at a refusal (`core.ts:1384-1388`). OpenCode counts 24 tools of its own (`opencode-go.ts:709`). Kimi caps a schema at 12000 bytes (`acp.test.ts:1553-1582`) |
 | Memory and the number of processes | yes | 6 sessions and 12 in the life of a shared process. A refused start counts as `EAGAIN` (`host.ts:206-210`). Admission for each process and session |
 | Process control on Windows | partly | The fake has an orphan watch with the parent pid pinned (`fake-parent-lifecycle.test.ts:6`). Names compared without case (`credential-env.ts:48-55`). The stop helpers belong to engine-process-lifecycle |
+| A feature added, then removed or reversed | yes (v0.1.195) | Two adapters removed in v0.1.194 (`08555d2757`). Eleven hooks keep their code paths with no adapter and no test (item 3 of "Changes up to `26a102f16`"). The removed adapters were the only users of the question methods and of the native tool scope (`core.ts:98`, `:852-853`) |
 | Tests that fail by chance | yes | Real timers and real sleeps of 450 and 800 ms (`acp.test.ts:2404`, `:2485`) |
 | The approval model changed | yes | Each adapter maps the level in its own way. Five do not confirm it (section 3.15). At `54a74441f`, the card text reads the earlier updates of a call, but each input of a decision reads the request alone. The first version also fed the tool name, and a second commit took it back two hours later (`6e082e4cb`, `a52947e7b`). A request with only an id has no input, so the answer with no card does not see an earlier command (`core.ts:587`, `permission-command.ts:58-61`, `:69-74`) (changed in v0.1.190) |
 | Usage and cost numbers corrected | partly | OpenCode cache reads are added to input unless the total has them (`acp.test.ts:1198-1246`). `turn.completed` has `cost: null` |
@@ -1681,3 +1847,10 @@ section 5.
   - the `acp.test.ts` lines of section 2 and the sizes of section 2 are
     still those of `ed8cb7278`. The `fake-acp-cli.ts` lines other than
     the global slots and the new knob are not mapped to `54a74441f`.
+- The update to `26a102f16` (v0.1.195):
+  - The turn and idle limits that apply to the SDK coding engine. Its
+    bridge has none of its own. The limits of the core were not read again
+    for it.
+  - Whether the SDK of that engine can turn off its own image tool.
+  - Kimi, OpenCode, Droid, Hermes and Qwen lines that this file keeps as
+    the remaining examples were not checked again at `26a102f16`.

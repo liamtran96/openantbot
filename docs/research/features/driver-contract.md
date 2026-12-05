@@ -6,7 +6,9 @@ The reference project was at commit `d6660e2`. The section "Changes up to
 `fa1a92378` (after v0.1.187)" is at commit `fa1a92378` (2026-11-30). The
 section "Changes up to `54a74441f` (v0.1.190)" is at commit `54a74441f`
 (2026-12-01, the tag v0.1.190), and so is each statement marked "changed in
-v0.1.190". All paths are in the reference project. Nobody opened its
+v0.1.190". Updated on 2026-12-05 to commit `26a102f16`, the tag
+v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the
+range `eb9059671..26a102f16`. All paths are in the reference project. Nobody opened its
 `enterprise/` directory.
 
 This file replaces the short note from before batch 1. It keeps sections 1
@@ -379,6 +381,205 @@ table.
 | `server/drivers/acp/core.ts` | `settle` `:558-579` | starts at `:488`; `endTurn` is called at `:500` |
 | `server/drivers/retry.ts` | `:110-117`, `:200-227` (`54a74441f`) | `:111-118`, `:201-228` |
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The range
+holds the tags v0.1.194 and v0.1.195. The tag v0.1.195 is commit
+`26a102f16`. Each line number in this section is at `26a102f16`. Four
+readers read the commits of the range, and the lead checked the key claims
+against the code (section "Checks" below). The mark "(v0.1.195)" in the
+other sections points here.
+
+Names in this section: "the SDK coding engine" is the new engine in
+`server/drivers/grok-build/` (driver kind `grokBuild`). "The removed CLI
+engine" is the old ACP engine `server/drivers/acp/grok.ts` (driver kind
+`grokAgent`). "The Cursor ACP engine" is `server/drivers/acp/cursor.ts`
+(driver kind `cursorAgent`). "The xAI API chat driver" is
+`server/drivers/grok.ts` (driver kind `grok`). It is a chat driver over the
+OpenAI chat contract, and it is still live.
+
+1. **Two engines are removed, and one SDK engine comes in their place.**
+   Commit `08555d2757` deletes the removed CLI engine and the Cursor ACP
+   engine. Commit `b9f47c2692` adds the SDK coding engine. At `26a102f16`
+   `BUILT_IN_DRIVERS` has 30 drivers (`server/drivers/builtIn.ts:33-64`),
+   15 of them from `./acp/*`. The SDK coding engine is at `:35`, from
+   `./grok-build/driver.ts` (`:6`). This is the release problem "A feature
+   added, then removed or reversed" (changelog section 5). An instance that
+   is saved with a removed kind stays listed as unavailable, with a reason
+   that names the new engine (`server/harness/registry.ts:139-143`, read at
+   `:248`, `:251`).
+2. **The SDK coding engine is an ACP driver over a bridge process.** It is
+   one `AcpSupport` record given to `createAcpDriver`
+   (`server/drivers/grok-build/driver.ts:124-193`). Its engine process is
+   the server's own Node binary that runs `bridge` (`driver.ts:142`). The
+   bridge speaks ACP JSON-RPC on stdio and calls the vendor SDK
+   (`server/drivers/grok-build/bridge.ts:1-4`, `:80-135`). One bridge
+   serves all threads (`shareProcess: true`, `driver.ts:135`). The bridge
+   never sends `session/request_permission`: the SDK raises no approval
+   requests (`driver.ts:62-63`).
+3. **How the driver says "no approval channel".** The only capability flag
+   that the SDK coding engine changes is `localComputerMcp`. Its `create`
+   sets it to `false` after the ACP core made the adapter
+   (`server/drivers/grok-build/driver.ts:203-204`, commit `665de36cc6`).
+   The flag's doc says: true only when local MCP calls can reach the human
+   approval channel (`server/contracts.ts:302-303`). So this is the first
+   driver that uses the flag as its doc says. The other ACP drivers set it
+   to `true` with no condition (`server/drivers/acp/capabilities.ts:17`).
+   - The flag is a capability flag, as our `AGENTS.md` rule wants. But it
+     is patched onto the adapter after `create`. It is not a field of the
+     `AcpSupport` record.
+   - The engine's own reviewer is not a flag. It is a list of driver names:
+     `hasNativeAutoReview` now has `grokBuild`
+     (`packages/phone-protocol/src/approval-mode.ts:41-46`, the list at
+     `:45`), read at `server/runtime/capabilities.ts:60`.
+   - The level Ask is offered to each driver
+     (`approval-mode.ts:22-26`). The SDK coding engine runs Ask exactly as
+     Auto: its policy reads only "full access or not"
+     (`server/drivers/grok-build/driver.ts:62-66`). The backend sends no
+     signal that Ask shows no card. Only a document page of the reference
+     says so (`docs/grok-build.md:45`, not backend).
+4. **The Claude driver runs on the official agent SDK** (commit
+   `963b643762`). It uses `@anthropic-ai/claude-agent-sdk` 0.3.321
+   (`package.json:101`).
+   - One long-lived `query()` for each thread, so one CLI process for each
+     thread. Its input is a stream of user messages
+     (`server/drivers/claude-sdk.ts:76-80`). The driver reads its output
+     with `for await` (`server/drivers/claude.ts:1387`).
+   - The SDK starts the CLI through the project's own `spawnCli`
+     (`server/drivers/claude.ts:1018`; `server/drivers/claude-sdk.ts:56-74`).
+     So the bot box and the Windows process control stay.
+   - The CLI flags became SDK options (`server/drivers/claude.ts:852-871`).
+   - The first message waits for the answer to the SDK's `initialize`. A
+     start that takes more than 5 min stops the process (`:293`,
+     `:1040-1049`).
+   - `963b643762` does not build alone. It imports
+     `server/drivers/claude-sign-in.ts`, which the next commit
+     `5f7eee71ea` adds.
+5. **Approvals and questions of Claude.** The socket permission broker and
+   the permission-proxy MCP server are removed (at `eb9059671`
+   `server/drivers/claude.ts:320-498` and `server/permission-proxy.ts`,
+   removed in `963b643762`; `brokerSocketPath` at `eb9059671`
+   `server/procs.ts:736-743`, removed in `8b015a5728`). Each ask goes
+   through the SDK callback `canUseTool` (`server/drivers/claude.ts:1014`;
+   `server/drivers/claude-asks.ts:117-127`). The time limits stay: 15 min
+   and then deny for a permission, no limit for a question
+   (`claude-asks.ts:46`, `:62`). The tool `ask_user` is an in-process SDK
+   MCP server (`claude-asks.ts:25-26`, `:140`). The capability `askTool`
+   keeps its value (`server/drivers/claude.ts:1721`).
+6. **A stop of Claude keeps the process.** It sends an interrupt through
+   the SDK. The turn ends on the CLI's `result` as
+   `ok: false, "interrupted"` (`server/drivers/claude.ts:1308-1312`).
+   - After 10 s (`INTERRUPT_SETTLE_MS`, `:296`) the driver stops the
+     process tree. It also stops it at once on a failed interrupt, on a
+     CLI that never started, and on a held result (`:1561-1584`).
+   - A stop before the prompt was written ends the turn at once and keeps
+     the process (`:1571`).
+   - Output that comes after Stop is dropped (commit `8b015a5728`,
+     `:1146`, `:1157-1162`, `:1282`).
+   - The next turn waits for the stopped turn: a poll every 20 ms with a
+     deadline of 10 s + 15 s (`waitForSettle`, `:1586-1590`).
+   - The stop does not use the turn id (`interrupt(threadId, ...)`,
+     `:1561`, `:1725`).
+7. **When `sendTurn` of Claude returns.** It returns after `turn.started`,
+   before the CLI has started. The prompt write comes later. A failed
+   write ends the turn as `stdin_write_failed`
+   (`server/drivers/claude.ts:1546-1556`). A steer while the CLI starts
+   returns `"steered"` before any write (`:1592-1618`).
+8. **New sign-in calls in the contract** (commits `963b643762` and
+   `5f7eee71ea`): `ProviderInstance.openSignInTerminal?` and
+   `readTerminalSignIn?` (`server/contracts.ts:679`, `:681`);
+   `ProviderAuthenticationStatus.output?` (`:552`);
+   `ProviderSnapshot.account` gets `method: "token"`, `plan` and
+   `signInEndsAt` (`:430`). The Claude driver now has
+   `forgetAuthentication` (`server/drivers/claude.ts:1697`).
+   `engines-and-accounts.md` has the sign-in flow.
+9. **One tool menu for the chat driver, pi and Codex** (commit
+   `dfd5e0fe70`). One planner, `planToolMenu`, decides which tools are in
+   the list and which a bot reaches through a search. It uses the tool
+   limit and a tenth of the context window (`server/mcp-tool-menu.ts:1-9`).
+   Users: the chat driver (`server/drivers/chat-mcp-tools.ts:642`), pi
+   (`server/drivers/pi-mcp-servers.ts:17-26`) and Codex
+   (`codexToolSearch`, `server/drivers/codex.ts:447`). The limit of 32
+   servers is now 100 configured servers
+   (`server/drivers/chat-mcp-tools.ts:556`, `server/mcp-registry.ts:117`).
+   Configured servers start 8 at a time (`:88`). The release note of
+   v0.1.195 says: tool search on each engine except Antigravity and the
+   other ACP engines.
+10. **Credential keys are removed in each letter case** (commit
+    `29c1044b86`). `stripCredentialEnv` (`server/credential-env.ts:72-75`)
+    runs in Claude (`server/drivers/claude.ts:130`), Codex
+    (`server/drivers/codex.ts:228`), pi (`server/drivers/pi.ts:293`) and
+    the ACP core (`server/drivers/acp/core.ts:342`). It is still a
+    deny-list.
+11. **New optional fields of an ACP driver.**
+    - `promptNote` (a fixed text block at the end of each prompt) and
+      `quietConnection` (`"model"` or `"unknown"`: what an open connection
+      of a quiet engine means). They are in `QuietHints`
+      (`server/drivers/acp/quiet-status.ts:405-410`), and `AcpSupport`
+      extends it (`server/drivers/acp/core.ts:97`). Antigravity sets both
+      (`server/drivers/antigravity.ts:227-228`). These are fields of the
+      driver, not a check of its name (commits `48ded2b7d6`,
+      `2e921f6962`).
+    - `resolveCommand` can return `rw` paths. They go to the bot box
+      (`core.ts:528`, `:1439`) and are part of the process contract key
+      (`:925`) (commit `8c372723c1`).
+    - `toolMedia` (`core.ts:204`) and `noEngineImages` in the context of
+      `applyTurnEnv` (`core.ts:226`). The turn input has
+      `noEngineImages?: true`: the engine's own picture tools are off for
+      this turn (`server/contracts.ts:141-143`, commit `1e6e057382`).
+12. **A file-size limit moves code.** The reference has a test that pins
+    the line count of each source file over 1,000 lines. A count can only
+    go down (`scripts/testing/file-size-ratchet.test.ts:18-25`).
+    `server/drivers/acp/core.ts` is pinned at 1531 (`:25`), and it has
+    1531 lines. Commits `2e921f6962` and `d860cd7ece` move or join lines
+    only to stay under the pin. Some cited lines move for this reason, not
+    for a change of behaviour.
+13. **The fake Claude engine** answers the SDK's control requests
+    (`initialize`, `interrupt`, `mcp_set_servers`), and sends `can_use_tool`
+    and `mcp_message` (`server/testing/fake-claude-cli.ts:353`,
+    `:1614-1660`). It has 1733 lines and 108 different `FAKE_CLAUDE_*`
+    names.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `26a102f16` |
+|---|---|---|
+| 726 | 31 built-in drivers in `builtIn.ts:34-66` | 30 drivers in `server/drivers/builtIn.ts:33-64` (item 1) |
+| 730 | `claudeAgent` (stream-json) | `claudeAgent` over the official agent SDK and the CLI's control protocol (item 4) |
+| 1087-1088 | All 18 ACP drivers share `acp/capabilities.ts:4-23` | 15 drivers of `./acp/*`, Antigravity and the SDK coding engine share it |
+| 1092-1094 | Each driver sets `localComputerMcp` to true with no condition; the doc at `contracts.ts:290` | The SDK coding engine sets it to `false` (item 3); the doc is at `server/contracts.ts:302-303` |
+| 1289-1300 | The fake Claude engine speaks stream-json | It speaks the SDK's control protocol (item 13) |
+| the Claude rows of the tables of the busy check, the return of `sendTurn` and the stop (section 3.5) | a stop kills the CLI; `sendTurn` returns after the write | items 6 and 7 |
+
+Cited lines that move by `26a102f16`. The code of each row is the same
+unless the row says "by meaning":
+
+| File | Cite in this file | At `26a102f16` |
+|---|---|---|
+| `server/drivers/claude.ts` | `:1783`, `:1939` | `:1648`, `:1762` |
+| `server/drivers/claude.ts` | busy check `:951`; `:1168`; `:1784` | `:674`; `:899`; `:1543` |
+| `server/drivers/claude.ts` | return `:1787-1791` | `:1546-1556` (by meaning) |
+| `server/drivers/claude.ts` | stop `:1963`; `:1654`; `:1645-1649` | `:1725`; `:1308-1312`; `:1414-1418` (by meaning) |
+| `server/drivers/claude.ts` | `strictResume` `:1955-1957` | `:1717-1719` |
+| `server/drivers/claude.ts` | steer `:1796-1815` (cited at an older commit) | `:1592-1618` (by meaning) |
+| `server/drivers/claude.ts` | the file has 2016 lines | 1794 lines |
+| `server/drivers/openai-chat.ts` | `:518`; `:520`; `:961-966` | `:461`; `:522`; from `:943` |
+| `server/procs.ts` | `:688-704` | `:688-704`; the file has 735 lines (743 before) |
+| `server/turn-dispatch-guard.ts` | `:51`; `:105-170` | `:54`; `:108-173` |
+| `server/testing/fake-claude-cli.ts` | the connection check `:506-540` | `:630` |
+| `server/runtime/capabilities.ts` | `:17-49` (31 rows) | `:17-48` (30 rows; `grokBuild` at `:24`) |
+| `packages/phone-protocol/src/approval-mode.ts` | `:22-45` | `:22-46` |
+| `server/drivers/acp/quiet-status.ts` | `:17-37`, `:325-370` (line 675); `:17-23` (line 806) | `:19-39`, `:327-372`; `:19-25` |
+| `server/drivers/antigravity.ts` | `:202-204` (line 195) | `:207-209` |
+
+Checks. The lead read these claims at `26a102f16`, and each one agrees
+with the code: the 30 drivers of `builtIn.ts:33-64`; the policy of
+`grok-build/driver.ts:62-66`; the patch at `:203-204`; the list of
+`approval-mode.ts:41-46`; `RETIRED_DRIVERS` at `registry.ts:139-143`; the
+stop of `claude.ts:1561-1590`; the merge rule of
+`claude-sign-in.ts:115-126`; the 1531-line pin of `core.ts`.
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key
@@ -523,10 +724,13 @@ diffs), `server/drivers/codex-errors.ts` (14-18, 90-94, 137-170),
    - optional extras: `cacheKeepWarm`, `compactSession`, `prestart`,
      `contextBreakdown` (`:339-363`).
 4. The 31 built-in drivers are in `server/drivers/builtIn.ts:34-66`.
+   (changed in v0.1.194: 30 drivers at `builtIn.ts:33-64`. See "Changes up to `26a102f16`", item 1.)
    - 18 use the ACP core (`createAcpDriver`).
    - 9 use the chat runtime (`createOpenAIChatRuntime`).
    - 4 have their own protocol: `claudeAgent` (stream-json), `codex`
      (app-server JSON-RPC), `piAgent` (RPC) and `museCode` (an SDK).
+     (changed in v0.1.195: `claudeAgent` runs on the official agent SDK. See
+     "Changes up to `26a102f16`", item 4.)
    - The family of each driver comes from a search for the factory name.
      The driver files of the 27 small drivers were not read.
 
@@ -559,7 +763,7 @@ from thread to turn, and refuses a second turn with an untyped error:
 | Driver | Check | Busy state written | Awaits between |
 |---|---|---|---|
 | ACP | `acp/core.ts:922`, again at `:1022` on the new-session path | `:1105` | `:937` (sign-in check), `:961` (command). The await at `:1020` is before the second check |
-| Claude | `claude.ts:951` | `:1168` (warm process) or `:1784` | `:990` (model), `:992-993` (CLI version), `:1162` (tool list), and more on the path to `:1784` |
+| Claude | `claude.ts:951` | `:1168` (warm process) or `:1784` | `:990` (model), `:992-993` (CLI version), `:1162` (tool list), and more on the path to `:1784` (changed in v0.1.195: `:674`, `:1543`) |
 | Codex | `codex.ts:408` | `:420` or `:1169` | not read (see section 9) |
 | pi | `pi.ts:413` | `:589` | none |
 | chat | `openai-chat.ts:518` | not read | not read |
@@ -609,7 +813,7 @@ latent: a second caller without these checks gets it.
 | Driver | Returns when | A failure after that |
 |---|---|---|
 | ACP | after `turn.started`, before the handshake (`acp/core.ts:1475`) | events only |
-| Claude | after the prompt is written to stdin (`claude.ts:1787-1791`) | events only |
+| Claude | after the prompt is written to stdin (`claude.ts:1787-1791`) | events only (changed in v0.1.195: before the CLI starts; a failed write ends the turn, `claude.ts:1546-1556`) |
 | Codex | before the process starts: `void launchAttempt(0)` (`codex.ts:1394-1395`) | events only |
 | pi | after the handshake and the model, before the prompt is accepted (`pi.ts:914`) | events. One path emits `turn.completed` and also throws (`pi.ts:856-862`) |
 | chat | after the turn starts (`openai-chat.ts:520`, from `turn-flow-comparison.md`) | events only |
@@ -660,7 +864,7 @@ id. Proposal P2 (the runtime makes the `TurnId`) closes this.
 | Driver | What it does | Uses `turnId` | Waits for the end | Last event |
 |---|---|---|---|---|
 | ACP | `session/cancel`, then after 5 s closes the session or stops the process tree (`acp/core.ts:1091-1104`, `:427-445`) | no (`:1572`) | no | `ok: true, "cancelled"`, or `ok: false, "stop_failed"` |
-| Claude | closes stdin and stops at once (`claude.ts:1963`) | no | no | `ok: false, "interrupted"` (`:1654`) |
+| Claude | closes stdin and stops at once (`claude.ts:1963`) | no | no | `ok: false, "interrupted"` (`:1654`) (changed in v0.1.195: an interrupt that keeps the process, then a stop after 10 s, `claude.ts:1561-1590`) |
 | Codex | `turn/interrupt`, 750 ms, then stops the tree (`codex.ts:646-666`) | no (`:1551-1553`) | yes | from the settle |
 | pi | `abort`, then stops the tree (`pi.ts:563-568`) | no | yes | `ok: true, "cancelled"` |
 | chat | aborts the HTTP request (`openai-chat.ts:961-966`) | yes | yes | `ok: false, "interrupted"` |
@@ -881,12 +1085,15 @@ Facts about the flags:
 
 - Each driver writes its own block: Claude `claude.ts:1938-1959`, Codex
   `codex.ts:1531-1547`, pi `pi.ts:960-975`, chat `openai-chat.ts:951-959`. All
-  18 ACP drivers share `acp/capabilities.ts:4-23`.
+  18 ACP drivers share `acp/capabilities.ts:4-23`. (changed in v0.1.194: 15
+  drivers of `./acp/*`, Antigravity and the SDK coding engine.)
 - Claude's `strictResume` is a getter that depends on the CLI version
   (`claude.ts:1955-1957`). The value can change between a read and a turn.
 - The doc of `localComputerMcp` says that a full-auto instance "must leave
   this false" (`contracts.ts:290`). Each driver sets it to true with no
   condition (`acp/capabilities.ts:17`, `claude.ts:1958`, `codex.ts:1537`).
+  (changed in v0.1.194: the SDK coding engine sets it to `false`. See
+  "Changes up to `26a102f16`", item 3.)
   Claude and pi refuse host control under full auto inside `sendTurn`
   (`claude.ts:958-961`, `pi.ts:414-419`). A check for Codex was not found.
 - The table of flags by driver is in the group C report. For example,
@@ -1081,7 +1288,8 @@ The UI never sees an adapter. It reads `GET /api/instances`, which gives
   - effort levels are forwarded (`:265-281`).
 - **The fake engine** (`fake-claude-cli.ts`):
   - It acts as the Claude CLI in the stream-json mode and in the one-shot
-    mode.
+    mode. (changed in v0.1.195: it speaks the SDK's control protocol. See
+    "Changes up to `26a102f16`", item 13.)
   - About 100 `FAKE_CLAUDE_*` variables script it. `FAKE_CLAUDE_MODE` has
     17 values, for example `happy`, `hang`, `exit-early`, `usage-limit`,
     `not-logged-in` and `malformed`.
@@ -1152,6 +1360,16 @@ Where we differ, and whether it is better:
 - **`DriverError` that names a capability.** This is better than plain
   text, if it also has a busy refusal and a "not started" refusal. See P54
   and P55.
+- **An engine that raises no requests (v0.1.195).** D22 says each driver
+  answers a request. The SDK coding engine of the reference never raises
+  one (item 2 of "Changes up to `26a102f16`"). It agrees with D22: it
+  answers each request, and there are none. But the reference needs two
+  facts outside its capability record for it: a flag patched after
+  `create`, and a list of driver names (item 3). See P1423 of the plan.
+- **The Claude adapter (v0.1.195).** The reference now reaches Claude
+  through the official agent SDK and the CLI's control protocol (item 4).
+  Our plan for the Claude adapter (steps 9 and later) was written for the
+  stream-json flags. See P1425 of the plan.
 
 ## 8. Where we can be better
 
@@ -1235,6 +1453,12 @@ or a problem of the reference that we do not copy.
     `"indeterminate"` question answer as `"answered"`
     (`codex-questions.ts:35-40`). The host returns 409 and stores no row
     after `"steered"` (`index.ts:7211-7216`). Step 7 or 8, with P34.
+15. **P1423 to P1426 (v0.1.195).** One fact in the driver's record for an
+    engine that decides its own actions (P1423). A stop with a deadline, and
+    the fold drops what a stopped turn says (P1424). The Claude adapter as a
+    client of the CLI's control protocol (P1425). Sign-in methods as one
+    typed set (P1426). Reasons: items 3 to 8 of "Changes up to
+    `26a102f16`". The plan file has each one.
 
 ### The problems of `changelog.md` section 5 in this feature
 
@@ -1247,7 +1471,8 @@ or a problem of the reference that we do not copy.
 | A secret in the wrong place | yes | The deny-list of the environment (`acp/core.ts:333-346`). MCP tokens as JSON in the session key (`:1001`). Raw stderr in `runtime.error` (`claude.ts:1661`, `codex.ts:1156`). A raw `snapshot()` error saved and shown (`registry.ts:473`). The fake engine dumps the environment (`fake-claude-cli.ts:451`) |
 | "Busy" and races | yes | The busy check before awaits (section 3.3). `hasSession` means "a turn runs". The UI and the server read the steer flag of different instances (section 3.7) |
 | The size of the tool list | partly | A limit learned from a refusal, with one retry (`acp/core.ts:947-949`, `:1423-1427`). Claude puts MCP tools behind tool search (`claude.ts:1006-1009`, `:1125-1126`). No capability for a tool limit |
-| A decision by driver name | yes | About 22 places. The main ones: `runtime/capabilities.ts:17-49`, `approval-mode.ts:22-45`, `engine-memory.ts:839` (`SESSION_KINDS` next to the `engineAdmission` flag for the same decision), `index.ts:6998`, `:7774`, `workspace.ts:16-18`, `tool-schema-profile.ts:46` (`kimiAgent`), `room-sessions.ts:12-17`. At `eb9059671` also `ACCOUNT_ONLY_DRIVERS` (`limit-failover.ts:16`) and `SUBSCRIPTION_DRIVERS` (`shared/limit-backup.ts:2`) for Antigravity (changed in v0.1.193) |
+| A decision by driver name | yes | About 22 places. The main ones: `runtime/capabilities.ts:17-49`, `approval-mode.ts:22-45`, `engine-memory.ts:839` (`SESSION_KINDS` next to the `engineAdmission` flag for the same decision), `index.ts:6998`, `:7774`, `workspace.ts:16-18`, `tool-schema-profile.ts:46` (`kimiAgent`), `room-sessions.ts:12-17`. At `eb9059671` also `ACCOUNT_ONLY_DRIVERS` (`limit-failover.ts:16`) and `SUBSCRIPTION_DRIVERS` (`shared/limit-backup.ts:2`) for Antigravity (changed in v0.1.193). At `26a102f16` the engine's own reviewer is a name list with `grokBuild` (`approval-mode.ts:45`), and a personal Claude sign-in is found by `driverKind !== "claudeAgent"` (`server/engine-homes/own-claude.ts:22-23`) (v0.1.195) |
+| A feature added, then removed or reversed | yes (v0.1.195) | Two ACP engines removed and one SDK engine added in one release (`08555d2757`, `b9f47c2692`). The Claude driver changed its transport a third time (`963b643762`). Its stop changed from a kill to an interrupt that keeps the process (`server/drivers/claude.ts:1561-1590`) |
 
 ## 9. Not verified
 
@@ -1306,3 +1531,12 @@ or a problem of the reference that we do not copy.
     form). Only the event field and the card were read.
   - Whether the sign-in check of Kimi at the end of a turn can be slow.
     It reads files with synchronous calls.
+- The update to `26a102f16` (v0.1.195):
+  - What the UI shows at the level Ask for the SDK coding engine. The
+    backend sends no signal (item 3). `src/` was not read.
+  - Whether a Rust library for the CLI control protocol of Claude exists.
+  - Some older citations of `server/drivers/codex.ts` that this file has
+    from `d6660e2` were not mapped one by one.
+  - The rows marked "by meaning" in the table of moved lines: the code at
+    the old line changed, so the new line is the line that does the same
+    work.
