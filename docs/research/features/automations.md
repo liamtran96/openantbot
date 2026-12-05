@@ -11,7 +11,13 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** six commits.
+- **Reference commit:** seven commits.
+  - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195
+    (released on 2026-12-04): the section "Changes up to `26a102f16`
+    (v0.1.195)" and each statement marked "(changed in v0.1.194)". One
+    reader read only the changes of `eb9059671..26a102f16`. All the
+    automation changes of this range are in v0.1.194. v0.1.195 changes no
+    automation file. The gap from `54a74441f` to `b73c43d5e` stays.
   - `eb9059671` (2026-12-03, the tag v0.1.193, released on 2026-12-03): the
     section "Changes up to `eb9059671` (v0.1.193)" and each statement marked
     "Changed in v0.1.193". One reader read the commits from `b73c43d5e`
@@ -143,6 +149,234 @@ What this file adds to earlier research:
 - [`approval-cards.md`](approval-cards.md) (P121) found that a change of a
   routine by a bot applies with no card. This file confirms it at
   `eee23ebbe` and adds the Undo of that change and its limits.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195, published on 2026-12-04). Each line number in
+this section is at `26a102f16`. One reader read the whole backend diff of the
+five owned commits, and the change of this range to each cited file. All the
+changes below came in v0.1.194 (`git merge-base --is-ancestor`). The commits
+from `54a74441f` to `b73c43d5e` are still not read for this file.
+
+The release note of v0.1.194 says: "**Routines:** "Keep one conversation per
+routine" makes every run continue in the same thread. On your own server, a
+routine can be allowed to use the computer you lend it; this is off by
+default and only you can turn it on." It also says: "**My Cloud routines** no
+longer pause as "signed out" while an AI's status check is still running."
+
+The changes:
+
+1. **A routine can use the computer that its owner lends to the owner's own
+   server.** Commits `a5ca849be1`, `bbf4a57d2d`, `280a64720d` and
+   `6f0a991450` (v0.1.194). A "lent computer" is a computer of a person that
+   lends its screen and its programs to a server. Before, a routine turn on a
+   self-hosted server got no lent computer, because no message that the
+   person typed proved that the turn acted for the person. Now the routine
+   that the person saved, with its opt-in, is that proof. The file header
+   says: "The routine that person saved, with the opt-in they checked, is the
+   proof in place of a message they typed." (`server/routine-lending.ts:1-3`).
+   - **The data.** The routine has `useLentComputer?: true`
+     (`server/routines.ts:62`). The run has its own copy (`:113`). The input
+     has `useLentComputer?: boolean` (`:189`). The load keeps only `true`
+     (`server/routine-load.ts:103`, `:135`). The run card shows it
+     (`server/routine-run-card.ts:21`). The wire types have the same fields
+     (`packages/phone-protocol/src/routines.ts:157-158`, `:223-224`,
+     `:284-285`).
+   - **The input.** Only a routine with the target `bot` keeps the opt-in. A
+     room goal belongs to a team (`server/routine-input.ts:60-61`, `:108`).
+     The input refuses the opt-in with "one conversation per routine"
+     (`:85`) and with a `limit_reset` schedule (`:92`, status 400).
+   - **When a run gets its copy.** A run copies the opt-in when it is queued
+     (`server/routine-run-definition.ts:43`). The copy is `true` only when the
+     routine is a bot routine, is on, and has the opt-in (`:69-72`). So a
+     manual run of a routine that is off gets no copy. An edit that unchecks
+     the opt-in, turns the routine off or makes it a card routine or a
+     package routine clears the copy of each queued run, and the cards of
+     those runs change (`server/routine-run-definition.ts:75-79`,
+     `server/routines.ts:666`, `:674`). A routine that a chat card makes
+     never has the opt-in (`:587`). A chat card's update never changes it
+     (`:628`).
+   - **Who may turn it on** (`routineLendRefusal`,
+     `server/routine-lending.ts:75-82`). The host calls it for each POST and
+     PATCH of `/api/routines` (`server/index.ts:14331-14334`):
+     1. The owner is a session with the `admin` scope and the first admin
+        email, on a server that only one person signs in to
+        (`ownServerOwner`, `server/own-home.ts:30-34`). A loopback caller with
+        no session is never the owner here.
+     2. The owner may turn it on only where a routine can use a lent computer
+        now. Else the answer is 409 "A routine can use a lent computer only
+        on your own server, where you are the only person who signs in and a
+        computer is lent to it." (`server/routine-lending.ts:69`, `:77`). The
+        owner may keep it on where lending stopped.
+     3. Anyone else who sends `useLentComputer: true` gets 403 "Only the
+        person who owns this server can let a routine use their lent
+        computer." (`:68`, `:78`).
+     4. Anyone else who changes a routine that has the opt-in gets 403 "Only
+        the person who owns this server can change a routine that may use
+        their lent computer. Turn that off first." (`:70`, `:79-81`). Two
+        bodies are allowed: a body with only `enabled` (pause or resume), and
+        a body that sets `useLentComputer: false`.
+   - **Where it can work.** `routineLending()` is true only off a Cloud, off
+     a Team Cloud and off the desktop app, on a server that only its owner
+     signs in to (`ownHome.takesMove()`), and when a computer can be lent now
+     (`botLending()`, `server/index.ts:698`). `/api/config` gives
+     `routineLending: true` there (`server/index.ts:11553`). The test checks
+     it (`server/self-hosted-lent-pc.e2e.test.ts:132`).
+   - **The proof at the turn** (`routineLentPerson`,
+     `server/routine-lending.ts:31-49`). `sharedComputerPrincipal` tries it
+     last, after a message of the person and a hand-off of the person
+     (`server/index.ts:896`). Then `lentToServer` gives the lent computers of
+     the owner (`server/index.ts:897`). Each step fails closed. The turn gets
+     the key of the owner only when all of these are true:
+     1. The server is a server of one person (`own` is not null), the
+        request of the turn is not stopped, and the turn is the current
+        generation of that request (`server/routine-lending.ts:33-34`).
+     2. The request has `automationRunId`, and that run is in this
+        conversation with the status `running` or `waiting` (`:35-37`).
+     3. The run targets a bot, it is not a webhook run or an event run, its
+        copy of the opt-in is `true`, and it does not continue an earlier
+        conversation (`:40`).
+     4. The routine exists, targets a bot, did not come from a chat card
+        (`sourceThreadId`), and is not a `limit_reset` routine (`:43`).
+     5. The prompt and the bot of the run are the same as those of the
+        routine now (`:46`).
+     6. No installed package brought the routine, and the record of the
+        owner covers the routine as it is now (`:47`). The record is the
+        fingerprint file of `phones.routineAuthors`
+        (`server/index.ts:896`). The fingerprint is a SHA-256 of the prompt,
+        the target, the bot, the room, the attachments, the schedule and
+        `runOn` (`server/cloud-lending.ts:169-175`).
+   - **The gaps that the later commits closed, and two rules made
+     explicit.** This is a security invariant: a lent computer acts only on
+     words that the owner wrote. Items 1 to 6 are gaps. Item 7 was not a gap.
+     1. The run could carry words that the record does not cover. Since
+        `bbf4a57d2d`, the prompt and the bot of the run must equal the
+        routine (`server/routine-lending.ts:46`).
+     2. The first version read the opt-in when the run started. The last
+        occurrence of a `once` schedule turns the routine off, so that run
+        lost the opt-in. Since `bbf4a57d2d`, the run copies it when it is
+        queued (`server/routine-run-definition.ts:43`).
+     3. A queued run lost its copy, and its card did not change. Since
+        `bbf4a57d2d`, the cleared runs are sent again
+        (`server/routines.ts:674`).
+     4. A request from anyone could turn the opt-in on. Since `280a64720d`,
+        only the owner can, and only where it can work
+        (`server/routine-lending.ts:77-78`).
+     5. A run that continues an earlier conversation carries more than the
+        words of the owner. Since `280a64720d`, it never lends (`:40`), and
+        the input refuses both settings together
+        (`server/routine-input.ts:85`).
+     6. On a self-hosted server, a loopback request with no session counts
+        as the owner (`ownerOrAdmin`, `server/request-auth.ts:83-85`). The
+        commit message of `6f0a991450` says that it "can be a bot's shell".
+        It could not turn the opt-in on, but it could change the prompt of a
+        routine that had it, and its edit renewed the record of the owner
+        (`server/host/phones.ts:169-173`, called at `server/index.ts:14372`).
+        Since `6f0a991450`, such an edit gets 403
+        (`server/routine-lending.ts:79-81`).
+     7. A `limit_reset` routine and an event run could not lend in practice.
+        The commit message of `6f0a991450` says: "both were already
+        unreachable; now said outright". Since then, the code says so (`server/routine-input.ts:92`,
+        `server/routine-lending.ts:40`, `:43`).
+   - **The bot's own tools.** Off a Cloud, the routine tool of a bot
+     (`POST /api/internal/trigger-requests`) does not write the record of
+     the owner. Only a Cloud home records a routine there
+     (`cloudOwnersRoutine`, `server/index.ts:969-974`, `:13133`). So a change
+     of the prompt by a bot makes the fingerprint differ, and the run does
+     not lend.
+   - **An open risk, from a read of the code, with no test.** The record off
+     a Cloud is written in four places: the watch routine that the server
+     makes (`server/index.ts:5546`, `server/host/proactive.ts:260`), a POST
+     by `ownerOrAdmin` (`server/index.ts:14342`), a PATCH through
+     `phones.routineEdited` (`:14372`), and the one adoption of old routines
+     (`server/host/phones.ts:158-167`). The POST and the PATCH use
+     `ownerOrAdmin`, which a loopback caller with no session passes. So a
+     loopback caller can make a routine with no opt-in, or change its
+     prompt, and the record says that the owner wrote it
+     (`server/host/phones.ts:171-172`). When the owner later sends only
+     `{ useLentComputer: true }`, the record stays valid
+     (`server/index.ts:14360`), and the run lends with those words. The owner
+     sees the prompt in the editor when the owner ticks the box. The lead
+     session checked the condition: a server can lend to a routine only
+     off the desktop app and off a Cloud (`routineLending`,
+     `server/index.ts:698`). There, loopback trust is "owner" when
+     `OMB_LOOPBACK_TRUST` is not set (`server/request-auth.ts:126`). So the
+     risk is real with the default setting. With
+     `OMB_LOOPBACK_TRUST=service`, `ownerOrAdmin` refuses a loopback caller
+     (`server/request-auth.ts:83-85`), and the risk goes away.
+   - Tests: `server/routine-lending.test.ts:32-115`,
+     `server/routine-lending-run.test.ts:55-157`,
+     `server/self-hosted-lent-pc.e2e.test.ts:123-156`.
+   - Sections: 3.10, 3.18, 4.2, 4.3. Problem of `changelog.md` section 5:
+     "A secret or an access right in the wrong place". One commit added the
+     right on 2026-11-30, and three more corrected it by 2026-12-03. They
+     closed six gaps and made two unreachable cases explicit.
+2. **"Keep one conversation per routine" is in the wire type, and its
+   refusal with a limit reset is a 400.** Commits `5f9aa04f70` and
+   `ba49ed41c2` (v0.1.194). The server had `sameConversation` before this
+   range (section 4.2). `ba49ed41c2` adds it to the wire types of the routine
+   and of the input (`packages/phone-protocol/src/routines.ts:168-169`,
+   `:294-295`) and to the editor. The input comment says: "Omission preserves
+   the setting on updates, and `false` clears it."
+   - The refusal "A limit-reset routine already continues its conversation"
+     now throws `RoutineScheduleError` (`server/routine-input.ts:91`). That
+     error has `status = 400` (`server/routine-schedules.ts:107-109`). Before,
+     it was a plain `Error`, and the catch of `handleRequest` gave 500
+     (`server/index.ts:14929`).
+   - The other checks of `sanitizeInput` still throw a plain `Error`, for
+     example "Give the routine a name" and "Room goals do not keep one
+     conversation" (`server/routine-input.ts:55-90`, `:99`). They still give
+     500 with the text of the error (`server/index.ts:14929`, `:14933`). From
+     a read of the code. No test checks their status.
+   - The exclusions of `sameConversation` at `26a102f16`: a room goal
+     (`server/routine-input.ts:84`), the lent computer (`:85`) and a
+     `limit_reset` schedule (`:91`). A PATCH that sets a `limit_reset`
+     schedule and `sameConversation: false` together is allowed.
+   - The e2e test (`server/routine-same-conversation.e2e.test.ts`): a rename
+     keeps the setting. Two runs use one conversation. With the setting off,
+     each run gets a new conversation. When it is on again, the next run
+     continues the last conversation, not the first one. A `once` routine
+     keeps the setting.
+   - Sections: 3.10, 4.2. Problem of `changelog.md` section 5: none.
+3. **A routine failure says "signed out" only for a real sign-out.** Commit
+   `8c372723c1` (a train, v0.1.194), owned by another group. Only
+   `server/routine-recovery.ts` and one hunk of `server/cloud-credit-moves.ts`
+   were read.
+   - `classifyRoutineFailure` gives the owner cause `signed_out` only for the
+     host fault `signed_out`, or for the sign-in words of Codex
+     (`server/routine-recovery.ts:120`). Before, any reason `auth` counted.
+     The commit message says that "a Codex region block, a tool's 401 or a
+     broker's 403 told the owner to sign in again".
+   - On a Cloud home, `away()` now counts an engine whose sign-in cannot be
+     read yet as an engine that might run (`server/cloud-credit-moves.ts:162-166`).
+     Before, one status check that could not finish paused every routine of
+     the person as signed out.
+   - Sections: 3.9. Problem of `changelog.md` section 5: "Sign-in to an
+     engine, and engine CLIs that change" (v0.1.177: "a brief sign-in hiccup
+     is no longer reported as signed out").
+   - The stall of the server on a bot with thousands of threads
+     (`26a102f16a`, v0.1.195) was on the routine and webhook path. Each run
+     opens a thread, and each scheduler tick and webhook call checks the
+     capacity of the bot (`unattendedDispatchState` and
+     `botAtThreadCapacity`, `server/index.ts:2190-2193`, `:2208-2217`).
+     That check read the whole thread list once for each thread. The facts,
+     the fix (`server/thread-lookup.ts`) and P1475 are in
+     [`session-search.md`](session-search.md), "Changes up to `26a102f16`".
+4. **Line moves of the section "Changes up to `eb9059671`".** That section
+   keeps its lines at `eb9059671`. At `26a102f16` the lines are these:
+   - `server/index.ts`: `:13655` is `:13654`, `:13708` is `:13707`,
+     `:6822-6825` is `:6815-6818`, `:13806` is `:13805`, `:13723` is
+     `:13722`, `:1606` is `:1607`, `:13726` is `:13725`, `:9414` is
+     `:9407`, `:13734` is `:13733`, `:13756` is `:13755`, `:13761` is
+     `:13760`, `:13731-13737` is `:13730-13736`, `:5549` is `:5546`,
+     `:12001` is `:11999`, `:8678` is `:8671`, `:9324` is `:9317`.
+   - `server/routines.ts`: `:225-227` is `:224-226`, `:548-558` is
+     `:547-557`. `server/routine-load.ts:107` is `:108`.
+   - `packages/phone-protocol/src/routines.ts`: `:239` is `:245`, `:200` is
+     `:204`. `server/message-db.test.ts:606` is `:617`.
+   - `server/limit-resets.ts` drops the removed ACP engine from the plan-usage drivers
+     (`:22`). The cited lines did not move.
 
 ## Changes up to `eb9059671` (v0.1.193)
 
@@ -1705,6 +1939,29 @@ that this research file cites. Each line count is at `eb9059671`.
 - docs/proactive-routines.md (partial: 66-76)
 - Tests, only to confirm a behaviour: the test names of server/automation-reports.test.ts, server/routine-checks-engine.test.ts, server/host/routine-checks.test.ts, server/host/person-waits.test.ts, server/today.test.ts, server/message-db.test.ts and server/automation-destinations.test.ts (and its lines 37-59), and the diff of server/routine-results.e2e.test.ts in `c08ab31bbb`.
 - The release note of v0.1.193 (`gh release view v0.1.193`).
+
+### 2.17 Files read for the changes up to `26a102f16` (v0.1.195)
+
+- The whole backend diff of `5f9aa04f70`, `a5ca849be1`, `bbf4a57d2d`,
+  `280a64720d` and `6f0a991450`: `server/routine-lending.ts` (82 lines at
+  `26a102f16`, completely), `server/routine-input.ts`,
+  `server/routine-load.ts`, `server/routine-run-card.ts`,
+  `server/routine-run-definition.ts`, `server/routines.ts`,
+  `server/new-bot-defaults.ts` and the hunks of `server/index.ts`.
+- The tests of these commits, only to confirm a behaviour:
+  `server/routine-lending.test.ts`, `server/routine-lending-run.test.ts`,
+  `server/self-hosted-lent-pc.e2e.test.ts`,
+  `server/routine-same-conversation.e2e.test.ts`.
+- To trace the proof: `server/own-home.ts:30-34`,
+  `server/request-auth.ts:83-85`, `server/host/phones.ts:155-175`,
+  `server/cloud-lending.ts:169-230`, `server/routine-schedules.ts:107-109`,
+  `server/host/proactive.ts:250-262` and `server/index.ts` (lines 698,
+  893-897, 969-1000, 5546, 11553, 13110-13140, 14325-14385, 14927-14934).
+- The diff of the range for `server/routine-recovery.ts`,
+  `packages/phone-protocol/src/routines.ts`, `server/limit-resets.ts`,
+  `server/store.ts`, `server/message-db.ts` and `server/webhook-ingress.ts`,
+  and one hunk of `server/cloud-credit-moves.ts` in `8c372723c1`.
+- The release notes of v0.1.194 and v0.1.195 (`gh release view`).
 
 ## 3. How it works
 
@@ -4543,6 +4800,17 @@ text of the run is the cause, with a capital first letter
    `edit` level gives 403 (`server/index.ts:12546-12550`,
    `server/host/bot-access-gate.ts:32-42`, `:72-74`). At `eb9059671` the lines are `:33-43` and `:73-75`, because one import line was added (`81bd2fee98`). The routine rules did not change.
 
+**A routine on the lent computer (changed in v0.1.194).** On a server that
+only its owner uses, a bot routine with `useLentComputer` may use the
+computer that the owner lends to the server. Only the owner's session turns
+it on, and only the owner's session may change such a routine. Anyone may
+turn it off, pause it or resume it (`server/routine-lending.ts:75-82`,
+`server/index.ts:14331-14334` at `26a102f16`). The turn gets the computer
+only when the run still matches the routine that the owner's record covers
+(`server/routine-lending.ts:31-49`). The section "Changes up to `26a102f16`
+(v0.1.195)" has the full chain, the gaps that the reference closed, and one
+open risk.
+
 **"Automations stay within the accounts each bot may use" (v0.1.178).** This
 change is only for app-event automations. Routines, webhooks, check-backs
 and waits have no filter for each account. The check is at three places:
@@ -4622,7 +4890,8 @@ The wire record is in `packages/phone-protocol/src/routines.ts:144-196`. The ser
 | `timeoutMinutes` | integer 5 to 1,440, optional | the own run limit. None means the default limit (180 or 720 min of work). `null` in an update removes it | `server/routine-attachments.ts:54-60`, `packages/phone-protocol/src/routines.ts:156-158` |
 | `overlap` | `"skip"` \| `"queue"`, optional | stored only if `"queue"` | `server/routine-input.ts:74-76`, `server/routine-load.ts:106` |
 | `continuity` | `true`, optional | each run starts with the report of the previous run. Not for a room goal | `packages/phone-protocol/src/routines.ts:160-161`, `server/routine-input.ts:77-79` |
-| `sameConversation` | `true`, optional | each run continues the conversation of the run before. Not for a room goal or a limit reset | `server/routines.ts:68`, `server/routine-input.ts:80-87` |
+| `sameConversation` | `true`, optional | each run continues the conversation of the run before. Not for a room goal or a limit reset, or with the lent computer (changed in v0.1.194) | `server/routines.ts:68`, `server/routine-input.ts:80-87`; `server/routine-input.ts:85` at `26a102f16` |
+| `useLentComputer` | `true`, optional (changed in v0.1.194) | the routine may use the computer that its owner lends to the owner's own server. Only a bot routine, never with `sameConversation` or a `limit_reset` schedule. Only the owner turns it on | `server/routines.ts:62` at `26a102f16`, `server/routine-input.ts:60-61`, `:85`, `:92`, `server/routine-lending.ts:75-82` |
 | `modelSelection` | `{ instanceId, model, effort \| variant }`, optional | a model override. Not for a room goal or a limit reset. It must keep the bot's permission level | `server/routine-load.ts:82-90`, `server/routine-input.ts:20-48` |
 | `runOnStartup` | `true`, optional | "Also run once each time `<product>` starts." Repeating schedules only | `packages/phone-protocol/src/routines.ts:164-165`, `server/routine-input.ts:110` |
 | `checks` | subset of `calendar`, `mail`, `runs`, optional | plain-code checks before any AI turn. "Nothing new means no AI turn." Repeating bot routines only | `packages/phone-protocol/src/routines.ts:68-71`, `server/routine-load.ts:59-64` |
@@ -4683,6 +4952,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:198-258`. The ser
 | `retryAt` | ms, optional | "A queued run starts no earlier than this." | `server/routines.ts:124-125` |
 | `ownerCause` | `signed_out` \| `credits` \| `usage_limit` \| `setup`, optional | an owner-only failure. It does not count toward spacing | `packages/phone-protocol/src/routines.ts:240-242` |
 | `lendingRefused` | `true`, optional | the lent computer refused the run | `server/routines.ts:146` |
+| `useLentComputer` | `true`, optional (changed in v0.1.194) | the copy of the opt-in of the routine, made when the run is queued. A later uncheck clears it while the run is queued | `server/routines.ts:113`, `server/routine-run-definition.ts:43`, `:69-79` at `26a102f16` |
 | `deferredAt` | ms, optional | first seen busy. The status stays `queued` | `packages/phone-protocol/src/routine-run.ts:16-18` |
 | `deferredNoticeAt` | ms, optional | when the owner was told of the delay | `server/routines.ts:1130-1135` |
 | `roomWaited` | `true`, optional | it waited once because the server had no room to start its engine | `server/routines.ts:117-118` |
@@ -6804,6 +7074,15 @@ has eleven files for this feature: `routines.json`,
 restart rule in the routine manager. Section 8 proposes one
 table for each record, and one transaction for each change.
 
+**The lent computer (changed in v0.1.194).** Our plan has no lent computer:
+lending is "not planned" (`../reference-features.md`, the rows "My Chrome"
+and "Lending"), and decision D10 says: "A server that a person hosts on a
+remote machine is not planned now." (`docs/decisions.md:231-232`). The
+rule of the reference still applies to each right that a routine holds for
+its owner: the run carries a copy, and the copy counts only while the
+routine is still the owner's own text (section 8, point 25, and P1472 of
+the plan).
+
 ## 8. Where we can be better
 
 Each point gives what the reference does, what we can do, and the reason.
@@ -7026,6 +7305,35 @@ each improvement"). Where no point is given, we follow the reference.
     Rust enum in `bot-core` gives one answer to the desktop and to each later
     client.
 
+**Changed in v0.1.194**
+
+25. **The right of a routine is a column with the person who gave it.** The
+    reference keeps the opt-in on the routine, and the proof that the owner
+    wrote the routine in a second file: a SHA-256 fingerprint in
+    `phones.routineAuthors` (`server/cloud-lending.ts:169-175`,
+    `server/index.ts:896`). Two different checks write that file:
+    `routineLendRefusal` needs a session of the owner
+    (`server/routine-lending.ts:75-77`), but the record of a POST or a PATCH
+    needs only `ownerOrAdmin`, which a loopback caller with no session passes
+    (`server/index.ts:14342`, `:14372`, `server/request-auth.ts:83-85`). So a
+    loopback caller can still write the words that a later opt-in of the
+    owner lends (section "Changes up to `26a102f16`", change 1, the open
+    risk). One commit added this right, and three more corrected it by
+    2026-12-03: they closed six gaps. We
+    can store the right on the routine row with `granted_by` and the revision
+    of the routine that the person saw. One function decides who the actor
+    of a request is, and each edit by another actor clears the right in the
+    same transaction. Reason: "A secret or an access right in the wrong
+    place" (`changelog.md` section 5).
+26. **A typed refusal for each check of the routine input.** The reference
+    throws a plain `Error` for most checks of `sanitizeInput`
+    (`server/routine-input.ts:55-90`, `:99`). The catch of `handleRequest`
+    gives 500 for an error with no `status` (`server/index.ts:14929`). In
+    v0.1.194, `5f9aa04f70` made one of them a 400 (`:91`). We can return one
+    enum of refusals from the input check, and the host maps each one to its
+    status. Reason: our rule of typed refusals in `AGENTS.md`. No theme of
+    section 5 has it.
+
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
 | Problem | In the reference here |
@@ -7034,7 +7342,7 @@ each improvement"). Where no point is given, we follow the reference.
 | The same work done two times, or lost | Guarded for occurrences (ledger, one retry, launch id), requests (fingerprint receipts), reports (a check for the line) and webhook runs (7-day receipts). Present: a post to a chat or a room twice after a crash, a lost wait follow-up (repaired in v0.1.190 with 5 tries, `server/waits.ts:424-430`, `:487-514` at `54a74441f`. Still present: the "work did not run" line is lost when its post throws, `:506-511`), a lost check-back at a crash, a second reply draft, a lost reminder, a sender with no delivery header, and the receipts of an undone webhook delete (`server/webhooks.ts:553`). Repaired in v0.1.193: a run that posted its report into a room or another thread also wrote it into the bot's chat. Now a mark in memory keeps the second copy out (`server/automation-reports.ts:134`, `:176-180` at `eb9059671`). The mark does not survive a restart (section "Changes up to `eb9059671`", change 2) |
 | State lost at a restart or a crash | Guarded: status changes save at once, progress at most each 5 s, a cut run stays `running` and is tried one time more. Present: card copies for a busy chat, the backoff of check-backs, the rate limit of webhooks and the unattended marks are in memory only. Since v0.1.193 the marks of runs that posted into a room or another thread are also in memory only (`server/automation-reports.ts:134` at `eb9059671`). If the server stops before it writes a held report, the second copy can post after the restart (section "Changes up to `eb9059671`", change 2). The waits of a moved bot do not come back if the move stops (`server/bot-moves.ts:100-109`) |
 | A turn or a wait that does not end | Guarded: run limits of work time, the busy miss of 60 minutes, the unattended limits, the 168-hour end of a wait. Present: the cases of point 12. In v0.1.193 Today names a webhook automation whose waiting run makes it refuse new events (`server/today.ts:347-357` at `eb9059671`). The waiting run still has no deadline |
-| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`) |
+| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`). In v0.1.194: a routine can use the lent computer of its owner. One commit added this right, and three more closed six gaps of it by 2026-12-03 (`server/routine-lending.ts:31-82` at `26a102f16`). One gap is still open from a read of the code: a loopback caller with no session can write the words that a later opt-in lends (`server/index.ts:14342`, `:14372` at `26a102f16`) |
 | A feature added, then removed or reversed | Present: routines and webhooks became one feature, "automations", in v0.1.115. The merge is in the UI and in the queue of runs only. The server still has a separate `WebhookManager` with its own file (`server/webhooks.ts`), and webhook, wait and app-event runs enter the queue through `routines.enqueueWebhook` (`server/index.ts:8813`, `:9338`). Also present: the automatic switch-off after failures was removed in v0.1.161, and `turnBackOn` undoes it one time. Confirm cards for bot requests became "apply at once with Undo". Results chats for each routine became the main chat. In v0.1.193 this moves part of the way back: a routine with no chosen chat reports into the chat of its last report, and a desktop keeps a chosen "· Results" chat (`server/automation-destinations.ts:74-80` at `eb9059671`, `c08ab31bbb`). Waits changed after their plan: a follow-up can make a wait, and waits wake a sleeping Cloud each 30 minutes (`server/waits.ts:26-27`) |
 | "Busy" and races between bots: repaired in v0.1.186 | The release note says: "a scheduled run waits while an earlier run of the same routine is still working." Before, the next occurrence started while the conversation of a completed run still worked a follow-up, so two turns of one routine worked at the same time. Now the occurrence waits while `turnLive` is true for an earlier run (`server/routines.ts:1123-1125`, `681bc6f50`). Still present: this wait has no deadline (point 12) |
 | A schedule type that a team backup could not keep: repaired in v0.1.186. No theme of section 5 has it | The release note says: team backups "keep cron and limit-reset routines." Before, the backup knew only `once`, `daily` and an `interval` with two fields (`shared/team-backup.ts:69-72` at `eee23ebbe`), and the export checks the whole document and stops at the first error (`shared/team-backup.ts:179-184`). Now the backup has the five types and the full interval (`shared/team-backup.ts:73-86`, `24a632800`). Still present: the backup accepts a `once` time that the request card refuses (`shared/team-backup.ts:76`, `server/routine-request-schemas.ts:78`) |
@@ -7167,6 +7475,23 @@ No reader ran a test. Each statement about a test comes from its source.
   run, or its "Nothing new" state. The card is a `serverCard` bot message in
   the run's own conversation (`server/email-draft-card.ts:124`). Nobody
   traced the report path with it.
+
+**The changes up to `26a102f16`**
+
+- The open risk of the lent computer (a loopback caller with no session
+  writes the record of the owner, `server/index.ts:14342`, `:14372`): from a
+  read of the code. No test covers it, and nobody ran it.
+- How a client shows the 500 of the other checks of `sanitizeInput`. The
+  reader did not read `src/`.
+- The `/api/config` field `routineLending` and the box of the editor: the UI
+  part of `280a64720d` and `6f0a991450` was not read.
+- The three-way conflicts of the merge `684d6b5237` in
+  `server/routine-load.ts` and `server/routine-run-definition.ts`: the
+  reader read the result at `26a102f16`, not the resolution.
+- The wire comment of `RoutineRun.useLentComputer` says "as it stood when
+  the run started" (`packages/phone-protocol/src/routines.ts:223`). The
+  server copies it when the run is queued (`server/routine-run-definition.ts:43`).
+  The comment is old. No behaviour depends on it.
 
 **Files of the border that nobody read**
 

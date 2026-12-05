@@ -16,6 +16,10 @@ file.
 - **Updated on 2026-12-03 for `b73c43d5e..eb9059671`** (v0.1.193). New
   proposals: P1262 and P1263, in the section "New proposals from the update
   to `eb9059671`". P6 and P9 have new facts.
+- **Updated on 2026-12-05 to reference commit `26a102f16`** (v0.1.195).
+  This update read only `eb9059671..26a102f16`. New proposals: P1467 and
+  P1470, in the section "New proposals from the update to `26a102f16`". P9
+  and P38 have new facts. 
 
 ## Proposals
 
@@ -274,6 +278,86 @@ section "Changes up to `eb9059671` (v0.1.193)". Lines are at `eb9059671`
 - The keyed create of a task (`server/routes/tasks.ts:212-218`) belongs
   to [`threads.md`](threads.md), P1260.
 
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the backend commits of the `/btw` side question
+(`88c94a39eb`, `5ad6223a86`, `ceadfa012a`, `bc3309d428`) and the turn
+parts of `5ffaf742b3` and `963b643762`. The research file has the facts in
+its section "Changes up to `26a102f16` (v0.1.195)". Lines are at
+`26a102f16` (2026-12-05, the tag v0.1.195). P1466, P1468 and P1469 are in
+[`queue-and-steer.md`](queue-and-steer.md).
+
+- **P1467 (step 3 with P9, and step 7 with P34). One `admit` function of
+  `bot-core` gives the checks and the typed refusal of a turn and of a
+  side call.**
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:**
+    - The side route asks four checks that the wiring writes again: the
+      hold, the Starter pause, the usage caps and the model policy
+      (`server/index.ts:11886`). `beginTurn` has the same checks in three
+      other places (`server/index.ts:7438`, `:7467`, `:7486`). They agree
+      at `26a102f16`, but a new check must go into both.
+    - The side route answers a refusal as `409 { error: <text> }` with no
+      code (`server/routes/side-question.ts:71-72`). `beginTurn` sets
+      `BOT_HELD_CODE` or `BOT_PAUSED_CODE` (`server/index.ts:7438`). A
+      client cannot tell a hold from a cap in a side answer.
+    - The spend limit of the workspace is not in the list. It is checked
+      only when the call starts (`server/side-jobs.ts:179-180`,
+      `server/index.ts:5056`).
+    - The release problem: no theme of section 5 of `changelog.md`
+      repeats here. The checks came in the same release as the feature
+      (v0.1.194). The nearest is section 6, row "The approval model"
+      (many places that decide one question). This is a judgment call,
+      so the author can keep the reference.
+  - What:
+    1. `admit(request) -> Result<Admitted, Refusal>`, a pure function of
+       `bot-core`. `request` says if it is a turn or a side call.
+    2. `Refusal` is an enum: `Held`, `Paused`, `OverCap { scope }`,
+       `OverSpend`, `ModelNotAllowed`, `ThreadBusy`. A side call skips
+       only `ThreadBusy`.
+    3. The window gets the code (P9).
+  - Test: a table test gives each state to both kinds of request and
+    checks the same refusal, except `ThreadBusy`.
+- **P1470 (step 8 with P38, and step 15 if P1466 comes). The fork of a side
+  conversation writes the task, the rows and their event in one
+  transaction.**
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    - The forks route makes the fork, then appends each side turn with a
+      separate write (`server/routes/tasks.ts:188-193`).
+    - When a write throws, it deletes the fork (`:194-197`). A crash or a
+      kill between two writes does not throw, so a fork with part of the
+      side turns stays. The side conversation is in memory, so the rest is
+      lost. This is an inference.
+    - The release problem: "The same work done or delivered two times, or
+      lost" (v0.1.108: "never append or rerun a queued send twice after a
+      crash"), and "State lost at a restart or a crash" (v0.1.165).
+  - What: one store transaction makes the task, copies the side turns as
+    rows, and writes the event `thread.created`. The side conversation
+    ends only after the commit. The text of each row comes from the store
+    of the side conversation, never from the client, as in the reference
+    (`server/routes/tasks.ts:185-193`).
+  - Why: `AGENTS.md`: "Every state change in the runtime writes the row
+    and its event in one transaction before anything acts on it."
+  - Test: the fake store fails the third row write. No task and no row
+    stay, and the side conversation still exists.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P9 (refusals reach the window with their code):** the new side route
+  loses the code of a hold or a pause (`server/routes/side-question.ts:72`).
+  P1467 asks for one typed refusal.
+- **P38 (the user row and the start of the turn in one transaction):** the
+  fork of a side conversation is a new case of many writes with a
+  compensating delete (`server/routes/tasks.ts:188-198`). P1470.
+- **P2 (the runtime makes the turn identifier):** the retired-turn registry
+  now also forgets the open tool rows of a retired turn
+  (`server/turn-dispatch-guard.ts:23-41`, `server/index.ts:2267-2268`).
+  This is one more part that P2 removes. No change to P2.
+- **P35 (Stop):** a Stop of a Claude turn now interrupts first and stops
+  the process after 10,000 ms (`server/drivers/claude.ts:296`,
+  `:1561-1584`). No change to P35.
+
 ## Corrections of our documents
 
 1. The research file said in section 3.5, step 5, that the server tries a
@@ -283,3 +367,12 @@ section "Changes up to `eb9059671` (v0.1.193)". Lines are at `eb9059671`
    update sections. The range `3aec210..fa1a92378` and the range
    `54a74441f..b73c43d5e` are not read for this file. The main session
    reports these gaps.
+3. The section "Changes up to `eb9059671`" of the research file keeps its
+   lines at `eb9059671`. Point 6 of its section "Changes up to
+   `26a102f16`" gives the lines that moved. The citations of P1262 and
+   P1263 in this file are at `eb9059671`: `server/index.ts:8418-8459` is
+   `:8411-8452`, `:8437` is `:8430`, `:8456` is `:8449`, `:8450-8454` is
+   `:8443-8447`, `:6651` is `:6644`, `:8469` is `:8462`, `:8459` is
+   `:8452`. `server/routes/tasks.ts:212-218` is `:227-233`. In the new
+   facts for P6, `server/runtime-coordinator.ts:714` is `:719` and `:718`
+   is `:723`.

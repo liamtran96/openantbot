@@ -19,6 +19,13 @@ changes that the section "Changes up to `54a74441f` (v0.1.190)" names. The
 commits from `3aec210` to `fa1a92378` are not read yet for this file. They
 belong to the catch-up batch. A line number with no commit is at `3aec210`.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+read only the commits of `eb9059671..26a102f16` (v0.1.193 to v0.1.195).
+The ranges `54a74441f..b73c43d5e` and `b73c43d5e..eb9059671` are not read
+for this file: batch 19 had this file in its worktree, but did not change
+it. The section "Changes up to `26a102f16` (v0.1.195)" has the facts. It
+adds a fourth answer to a message during a turn: the `/btw` side question.
+
 ## 1. In short
 
 A person can type a message while a bot is still working on the previous
@@ -197,6 +204,206 @@ statement of this file:
   11 stays the same.
 - `05f3a389a` changes how the chat API driver builds its requests. The
   asides still go in between rounds (`server/drivers/openai-chat.ts:567-572`).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the backend commits of `eb9059671..26a102f16` that
+change this feature. `26a102f16` is the tag v0.1.195 (2026-12-05). Lines
+are at `26a102f16`. A statement that this range changes has the mark
+"(changed in v0.1.194)" or "(changed in v0.1.195)" in its section.
+
+1. **`/btw` side questions: a fourth answer to a message while a turn
+   runs** (changed in v0.1.194). Commits `88c94a39eb` (it came in by the
+   merge `86771c443c`), `5ad6223a86`, `ceadfa012a` and `bc3309d428`. The
+   release note says: "Type `/btw` and a question in a bot's chat to ask it
+   something on the side, even while it works. It isn't added to the chat,
+   and you can keep it as a fork."
+   1. **The route.** `POST /api/side-question` takes `botId`, `threadId`,
+      `text` and an optional `sideId`, and returns `{ sideId, text }`.
+      `DELETE /api/side-question/<id>` with `botId` and `threadId` ends a
+      side conversation (`server/routes/side-question.ts:31-60`,
+      `shared/side-question.ts:1-4`). A client may call both
+      (`server/request-auth.ts:402-404`). `btw` and its alias `byb` are
+      reserved, so a skill with that name cannot hide them
+      (`shared/skill-command.ts:12`).
+   2. **Who may ask.** The thread must be the bot's main thread or one of
+      its tasks. The person must see the thread and have the level "chat"
+      or "edit". Else the answer is 404 (`server/routes/side-question.ts:61-62`,
+      wiring at `server/index.ts:11886`). A side question is not possible
+      in a room.
+   3. **What the model reads.** The server takes the active path of the
+      thread, keeps the `text` rows that have text, and keeps the last 10,
+      each cut to 2,000 characters (`shared/side-question.ts:29-30`,
+      `:42-54`). The newest of those rows is the anchor. A follow-up reads
+      the same rows up to the anchor. If an edit took the anchor off the
+      path, the side conversation ends (`shared/side-question.ts:44-45`,
+      `server/routes/side-question.ts:69-70`). The prompt says that the
+      bot cannot use tools here and must not continue the work of the main
+      conversation (`shared/side-question.ts:67-84`). The text goes inside
+      tags such as `<recent-conversation>` with no escape.
+   4. **Which call answers.** The call runs on the engine of that
+      conversation, never on a helper (`ownOnly: true`, `server/index.ts:11886`,
+      `server/side-jobs.ts:352`). On Claude and on the chat API engine it
+      is the one-off text call. On Codex and on ACP engines it is the
+      background call, which starts a process with no MCP servers in an
+      empty folder (`server/side-jobs.ts:43-44`, `:111-116`;
+      `server/drivers/codex.ts:1418`; `server/drivers/acp/core.ts:1423`).
+      An engine with neither call gives
+      `serverError.sideQuestion.unavailable` (`server/routes/side-question.ts:73-74`).
+      The job "side-question" never waits for a background slot
+      (`server/side-jobs.ts:119`).
+   5. **Where it is kept.** In memory only, in a map, with the bot, the
+      thread and the person as owner (`server/side-conversations.ts:7-11`,
+      `:38-78`). The person is `session:<key>` or `loopback` (`:34-36`). A
+      side conversation ends after one hour with no use, at a dismissal, at
+      a restart, or when its bot is deleted (`:31`, `:71-76`; the delete
+      hook is at `server/index.ts:11886`). At 500 side conversations the
+      oldest goes (`server/side-conversations.ts:32`, `:63-66`).
+   6. **The main thread never sees it.** No row goes into `messages.db`.
+      `sideConversations` is used in `server/index.ts` only for the route,
+      the delete hook and the fork (`:323`, `:11886`, `:12065`). The Claude
+      one-off call starts a new process in an empty folder, with no session
+      of the thread (`server/drivers/claude.ts:1643-1660`).
+   7. **Keep it as a fork.** `{ side: <id> }` to the forks route of the bot
+      makes a new task at the anchor. Then the server appends each side
+      turn as a `text` row of the new thread, from its own record, not from
+      the client (`server/routes/fork-request.ts:4-9`,
+      `server/routes/tasks.ts:185-198`). A fork is refused while the thread
+      is busy (`server/routes/tasks.ts:184`). The appends are one write
+      each, not one transaction. If one throws, the server deletes the fork
+      (`:192-197`). The fork thread is the only place where a model reads
+      a side answer. `chat-turns.md` has the fork in its section "Changes
+      up to `26a102f16`".
+   8. **The cost bound** (`5ad6223a86`).
+      1. A side conversation holds 20 questions and 20 answers
+         (`shared/side-question.ts:28`, `server/side-conversations.ts:29`).
+         The route refuses a full one before the call, so no answer is paid
+         for and then dropped (`server/routes/side-question.ts:66-67`).
+      2. The input is bounded: 10 rows of 2,000 characters, at most 19
+         earlier pairs with each turn cut to 2,000 characters, and a
+         question of at most 4,000 characters (`shared/side-question.ts:26-33`,
+         `:80`). That is about 100,000 characters at most. This is a
+         calculation from the constants.
+      3. The output is bounded by `maxOutputTokens: 4_000`
+         (`shared/side-question.ts:35`, `server/routes/side-question.ts:83`).
+         Only the Claude one-off call and the chat API engine read this
+         option (`server/drivers/claude.ts:1648`, `:1762`;
+         `server/drivers/openai-chat.ts:245`, `:968-977`). The Codex and
+         ACP background calls do not read it.
+      4. The answer is cut to 20,000 characters after the call
+         (`shared/side-question.ts:31`, `:56-58`). This cut does not limit
+         the cost.
+      5. The call stops when the request closes or after 120 s
+         (`server/routes/side-question.ts:13`, `:76-83`).
+      6. The usage is booked on the bot, with a new thread id
+         `side-question-<uuid>` for each call
+         (`server/side-jobs.ts:181`, `:191-205`).
+   9. **The same checks as a chat turn** (`ceadfa012a`). Before the call
+      the route asks `refusal`: the hold of the bot, the Starter pause, the
+      usage caps with a person waiting, and the model policy of the
+      workspace (`server/routes/side-question.ts:26-27`, `:71-72`;
+      `server/index.ts:11886`). The global spend limit is checked when the
+      call starts (`server/side-jobs.ts:179-180`, `server/index.ts:5056`).
+      A refusal is `409 { error: <text> }` with no code. `chat-turns.md`
+      compares these checks with `beginTurn`.
+   10. **One follow-up at a time** (`bc3309d428`). A follow-up is answered
+       from the turns before it. So while one follow-up of a side
+       conversation is answered, a second one gets
+       `409 serverError.sideQuestion.busy`, "Wait for the answer before you
+       ask again." (`server/routes/side-question.ts:41-42`, `:68`, `:75`,
+       `:90`; `server/user-errors.ts:48`). The lock is only for a request
+       with a `sideId`. A new side question has no lock and no count limit.
+   11. **Errors.** The texts are at `server/user-errors.ts:43-48`: no text
+       yet, no call on this engine, failed, ended, full, busy. A side
+       conversation that ended while its answer was written gives "ended",
+       not "full" (`server/side-conversations.ts:52-62`,
+       `server/routes/side-question.ts:95-97`).
+   12. Problems of section 5 of `changelog.md`:
+       - "Usage and cost numbers corrected": the output cap is not real on
+         Codex and ACP engines (point 8.3).
+       - "Memory and the number of processes": each side question on Codex
+         or an ACP engine starts a process and never waits for a slot. No
+         limit counts new side questions (point 10).
+       - "The same work done or delivered two times, or lost": the fork is
+         many writes. A crash between them leaves half a fork. This is an
+         inference.
+       - "State lost at a restart or a crash": a restart ends each side
+         conversation. The reference does this on purpose ("in memory
+         only").
+   13. Sections that it changes: 1 (a fourth answer), 7 and 8.
+
+2. **How `/btw` compares with steer and queue.** Lines are at `26a102f16`.
+
+   | Question | Steer | Queue | Restart | `/btw` side question |
+   |---|---|---|---|---|
+   | Goes into the transcript | Yes, a user row with `steered: true` | Yes, when its turn starts | Yes, at the front of the queue | No. Only a fork copies it |
+   | The model of the main thread reads it | Yes, in the running turn | Yes, in the next turn | Yes, in the next turn | Never |
+   | Possible while the bot works | Only then | Yes | Only then | Yes. No busy check (`server/routes/side-question.ts:43-98`) |
+   | Checks before it runs | Admission of the 1:1 send | The checks of `beginTurn` when the drain starts it | The checks of `beginTurn` | Hold, Starter pause, usage caps, model policy (`server/index.ts:11886`) |
+   | Tools | The tools of the turn | The tools of the turn | The tools of the turn | None |
+   | Cost bound | The limits of the turn | The limits of the turn | The limits of the turn | 20 pairs, a bounded input, 4,000 output tokens on two engines only |
+   | At the same time | One running turn for each thread | One queue for each thread | One queue for each thread | One follow-up for each side conversation. New side questions have no limit |
+   | Where it is kept | `messages.db` | `chat_followups` table and a memory map | The same as queue | Memory only (`server/side-conversations.ts:38-40`) |
+   | After a restart | The row stays | Restored in order | Restored in order | Gone |
+
+3. **The queued receipt has the time of the queue** (changed in
+   v0.1.194). Commit `8c372723c1`, the train line "fix(cli): preserve
+   queued send wait cursor".
+   - `queueSteeredMessage` and `queueChannelMessage` now return
+     `queuedAt` (`server/steer-queue.ts:120-123`, `:165`;
+     `server/channel-queue.ts:55-57`, `:94`). `queuedSteeredMessage`
+     returns it too (`server/steer-queue.ts:288-292`).
+   - The queued receipt of a send has `at?: number`
+     (`server/direct-send.ts:31`). The server fills it for a 1:1 send
+     (`server/index.ts:7061`, `:7123`, `:7218`) and for a room send
+     (`server/routes/channels.ts:524`, `:566`). A program that waits for
+     the reply of a queued send can start its wait at that time.
+   - Problem of section 5: "The same work done or delivered two times, or
+     lost". A wait that starts late can miss the reply. This is an
+     inference from the train line.
+   - Section that it changes: 4.1.
+
+4. **Claude takes a steer through the Agent SDK** (changed in v0.1.195).
+   Commits `963b643762` and `8b015a5728`. The release note says: "Claude
+   bots now run on Anthropic's official Claude Agent SDK" and "Stop pauses
+   Claude Code instead of closing it". The engines group owns the driver
+   facts. The steer and Stop parts:
+   - `steer` writes one user message into the input of the long query of
+     the thread (`server/drivers/claude.ts:1592-1618`).
+   - New: `steer` gives `refused` after a Stop was asked
+     (`server/drivers/claude.ts:1594`).
+   - New: while the process starts, `steer` gives `steered` before the
+     write ends. The words wait behind the prompt of the turn. A process
+     that never starts fails the turn (`server/drivers/claude.ts:1604-1611`).
+     This is the opposite of the Pi rule of point 3 of the section
+     "Changes up to `54a74441f`".
+   - Stop now calls `query.interrupt()`. The process stops only when the
+     turn does not end in 10,000 ms (`INTERRUPT_SETTLE_MS`,
+     `server/drivers/claude.ts:296`, `:1561-1584`). A Stop before the
+     message went out ends the turn and keeps the process (`:1571`). A
+     held result with a steer still queued stops the process at once
+     (`:1577-1578`).
+   - The grace values of a held result did not change: 2,000 ms and
+     30,000 ms (`server/drivers/claude.ts:286`, `:290`).
+   - Problem of section 5: "Sign-in to an engine, and engine CLIs that
+     change", and section 6, row "One engine driver": the Claude driver is
+     replaced again.
+   - Sections that it changes: 3.9 and 3.12.
+
+5. **A late tool result of a retired turn stays interrupted** (changed in
+   v0.1.194). Commit `5ffaf742b3`. `RetiredTurnRegistry` takes an
+   `onRetire` hook (`server/turn-dispatch-guard.ts:23-41`). The server
+   gives it `toolTurnMessages.retire` (`server/index.ts:2267-2268`), which
+   forgets the open tool rows of that turn
+   (`server/host/tool-turn-messages.ts:36-38`). The release note says:
+   "interrupted tool steps stay marked as interrupted, even if a late
+   result arrives". `chat-turns.md` owns the turn guard.
+
+Other commits of this range change a file that this file cites, but no
+statement of this file: `a4f3367465` (`server/agents-turn.ts`,
+`server/turn-images.ts`), `758a9e8988` (`server/main-thread.ts`),
+`c2145a5773` (`server/message-db.ts:904-910`, a tie order of a query of
+the brief), and the other parts of `8c372723c1` and `5ffaf742b3`.
 
 ## 2. Files read completely
 
@@ -465,6 +672,10 @@ also runs them again as a new turn. See section 8, point 3.
   thread (`server/routes/bot-messages.ts:874`, `server/index.ts:4432-4433`
   at `54a74441f`). See point 4 of the section "Changes up to
   `54a74441f`".
+- (Changed in v0.1.195) A Stop of a Claude turn first interrupts the turn
+  and keeps the process. The process stops after 10,000 ms if the turn
+  does not end (`server/drivers/claude.ts:296`, `:1561-1584` at
+  `26a102f16`). See point 4 of the section "Changes up to `26a102f16`".
 
 ### 3.10 Restart recovery (`index.ts:15095-15149`)
 
@@ -523,7 +734,7 @@ process.
 
 | Driver | What `steer` sends | `steered` when | `refused` when | `indeterminate` when |
 |---|---|---|---|---|
-| Claude CLI (`claude.ts:1849-1868`, checked) | One stream-json line on stdin: `{ type: "user", message, uuid }`. Pictures as image blocks (`steerImages: true`) | The stdin write succeeds | No turn, the turn closes, the write fails, a picture cannot be read | Never |
+| Claude CLI (`claude.ts:1849-1868`, checked. (Changed in v0.1.195) The Agent SDK: `claude.ts:1592-1618` at `26a102f16`) | One stream-json line on stdin: `{ type: "user", message, uuid }`. Pictures as image blocks (`steerImages: true`). (Changed in v0.1.195) One user message into the input of the query | The stdin write succeeds. (Changed in v0.1.195) Also at once while the process starts (`:1604-1611`) | No turn, the turn closes, the write fails, a picture cannot be read. (Changed in v0.1.195) Also after a Stop was asked (`:1594`) | Never |
 | Codex (`codex.ts:705-721`, checked) | JSON-RPC `turn/steer` with `threadId`, `input`, `expectedTurnId`; 10 s timeout | The request resolves | No turn, Stop asked, process gone, any RPC error | Timeout, or the turn settled during the call |
 | Pi (`pi.ts:572-588`, checked. `:537-553` at `54a74441f`) | Frame `{ type: "steer", id, message }`; 20 s timeout for the answer | `success: true` | No turn, a synchronous write error, `success: false`. (Changed in v0.1.190: also before Pi accepts the prompt of the turn, `pi.ts:538`) | Timeout, process exit, async stdin error |
 | Muse Code (`muse-code.ts:727-738`) | SDK command `turn/steer` with `expectedTurnId` | The command resolves | No turn, an `MspError` | Any other error |
@@ -866,6 +1077,17 @@ Where we differ: the plan has no answer for "the person sends while the bot
 works". Steps 3 and 7 need one, because the first turn that streams makes the
 question real.
 
+(Changed in v0.1.194) The reference has a fourth answer, the `/btw` side
+question (point 1 of the section "Changes up to `26a102f16`"). We have
+nothing for it, and no plan step names it:
+
+| Topic | The reference at `26a102f16` | Ours |
+|---|---|---|
+| A question beside a running turn | `POST /api/side-question`, a tool-free call on the engine of the thread, never queued (`server/routes/side-question.ts:40-100`) | Nothing. The composer refuses a send while a turn runs |
+| Where a side conversation is kept | A memory map, gone at a restart (`server/side-conversations.ts:38-78`) | No store for it. Step 8 has threads and messages only |
+| The checks before the call | Four checks, written again in the wiring (`server/index.ts:11886`) | No `admit` function yet (P34) |
+| A one-off text call of a driver | `generateText` or the background call, chosen by which method the driver has (`server/side-jobs.ts:111-116`) | The driver contract of step 3 has `send_turn` and `interrupt` only |
+
 ## 8. Where we can be better
 
 1. **One state type for a queued message, not four strings and a flag.** The
@@ -927,6 +1149,37 @@ question real.
     send at the end of the queue, so the message loses its place. An edit
     route that changes the text of a `Pending` row keeps the place. Reason: a
     known problem of the reference. This is optional, and costs one route.
+
+From the update to `26a102f16` (v0.1.195), for the `/btw` side question.
+These are open points for the plan, not decisions:
+
+11. **One `admit` function for a turn and a side question.** The side route
+    asks four checks that the wiring writes again
+    (`server/index.ts:11886`), and it answers with text and no code
+    (`server/routes/side-question.ts:71-72`). `beginTurn` sets a code for a
+    hold or a pause (`server/index.ts:7438`). One pure function with a
+    typed refusal gives the same checks and the same codes to both.
+    Reason: one place for the rules, and a client that can tell a hold
+    from a cap.
+12. **The output cap is a capability of the driver.** Only two engines read
+    `maxOutputTokens` (point 8.3 of the section "Changes up to
+    `26a102f16`"). A driver flag says if the one-off call can cap its
+    output. The runtime refuses a side question, or uses a smaller input,
+    on a driver that cannot. Reason: a known problem of the reference.
+13. **A limit for side questions that run at the same time.** The lock of
+    the reference covers only follow-ups
+    (`server/routes/side-question.ts:68`, `:75`). A count for each person
+    and bot covers new ones too. Reason: a known problem of the reference.
+14. **The fork copies the side turns in one transaction.** The reference
+    makes the fork, appends each turn, and deletes the fork only when a
+    write throws (`server/routes/tasks.ts:188-198`). One transaction with
+    its event makes a half fork impossible. Reason: our rule in
+    `AGENTS.md`, and a known problem of the reference.
+15. **Follow the reference: the fork text comes from the server's own
+    record.** The client sends only the id of the side conversation
+    (`server/routes/fork-request.ts:9`, `server/routes/tasks.ts:185-193`).
+    This agrees with the `AGENTS.md` rule for the text that opens a
+    delegated turn.
 
 ## 9. Not verified
 
@@ -1019,3 +1272,23 @@ Not verified for the range `fa1a92378..54a74441f`:
   This batch did not move them, except for Pi.
 11. Locale: `composer.followUp.steerHint` is "Interrupt what {name} is
     doing", but a steer does not interrupt. No use of it was found.
+
+Not verified for the range `eb9059671..26a102f16`:
+
+- The ranges `54a74441f..b73c43d5e` and `b73c43d5e..eb9059671` are not
+  read for this file. Lines of this file at `54a74441f` can be wrong at
+  `26a102f16`, except the lines that the section "Changes up to
+  `26a102f16`" names.
+- How the fork thread replays its transcript to the engine in its first
+  turn. The side turns are plain `text` rows (`server/routes/tasks.ts:193`),
+  so a model reads them as earlier turns of that thread. The replay code
+  was not read.
+- What a `steer` that the Claude driver accepted during start-up does when
+  the process starts and the write then fails. The pending id is removed
+  (`server/drivers/claude.ts:1607-1609`), but the server already has
+  `steered`. No test of that case was read.
+- Whether the background calls of Codex and ACP engines respect the abort
+  signal of a side question. The route aborts it
+  (`server/routes/side-question.ts:76-83`). The two driver functions were
+  read only at their start.
+- The UI drawer of `/btw` (`src/`), by the rule of the batch.

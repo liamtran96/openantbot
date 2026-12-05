@@ -10,6 +10,10 @@ the server, and how the window shows the result as a receipt.
   "Changes up to `eb9059671` (v0.1.193)" and each statement marked
   "(changed in v0.1.193)" have lines at `eb9059671`. The commits from
   `fcce0b6de` to `238f2c67e` are still not read for this file.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the
+  section "Changes up to `26a102f16` (v0.1.195)" and each statement marked
+  "(changed in v0.1.195)" or "(changed in v0.1.194)" have lines at
+  `26a102f16`. Only the changes of `eb9059671..26a102f16` are read.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - `digests.md`: "Work summaries (digests and receipts) on each reply;
@@ -284,6 +288,133 @@ Read for this section: `server/shell-timeout-hint.ts` (31, completely),
 `server/message-db.ts` (992, ranges 20-30, 54-100, 258-285, 500-570, and lines
 828-829 by a search), and the diffs of `c08ab31bbb` (this file only) and
 `19fe17442e`.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+One reader read the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-05) on the backend files that this
+file cites. Each line number in this section is at `26a102f16`. v0.1.194
+(2026-12-04) and v0.1.195 (2026-12-05) are the two tags of the range. No
+commit of the range changes `server/digest.ts`, `server/hooks/omb-hook.ts`
+or `server/shell-timeout-hint.ts`. The gap from `fcce0b6de` to `238f2c67e`
+stays open.
+
+1. **The Claude engine runs on the Claude Agent SDK, and the hooks stay the
+   same** (`963b643762`, first in v0.1.195). The release note says: "Claude
+   bots now run on Anthropic's official Claude Agent SDK, using the Claude
+   Code you installed." The commit removes the hand-written stream-json
+   client, the permission broker and the `permission-proxy` MCP server
+   (`server/proxy-paths.ts`). The hook path of section 3.6 does not change
+   its behaviour:
+   1. The token file is
+      `<data>/hook-tokens/<24 hex of sha256(bot \0 thread)>/token`
+      (`server/drivers/claude.ts:302-307`).
+   2. The driver makes the folder with mode `0700`. It writes the file with
+      mode `0600`, only when the value changed, and not for a prestarted
+      spare (`:825-828`).
+   3. It sets `OMB_HOOK_URL` and `OMB_HOOK_TOKEN_FILE` (`:829-830`). The
+      variable stays on the allow list of the sandbox
+      (`server/bot-box/env.ts:34`).
+   4. It puts the hooks into its own settings (`:838`). The settings go
+      into a private `settings.json` with mode `0600` (`:925-929`). The
+      driver gives its path to the SDK as the option `settings` (`:1011`).
+   5. The sandbox mounts the token folder read-only (`:1020`).
+   6. Only the Claude driver declares `hooks: true` (`:1721`). The new SDK
+      coding engine (`server/drivers/grok-build/`, v0.1.194) does not.
+   7. The comment that says the token is "refreshed every turn" is now at
+      `:821-822`. It is still out of date (P523).
+2. **The person's own Claude Code hooks can join a turn**
+   (`5ffaf742b3`, first in v0.1.194). The release note says: "starting the
+   server with `OMB_CLAUDE_USER_HOOKS=1` lets Claude bots run your own
+   Claude Code hooks".
+   1. With `OMB_CLAUDE_USER_HOOKS=1` in the environment of the server
+      process, the driver reads the hooks of `~/.claude/settings.json`. It
+      adds them after the hooks of the helper, event by event
+      (`server/drivers/claude-hooks.ts:35-54`,
+      `server/drivers/claude.ts:839-845`).
+   2. Only a turn with project settings only gets them. A guest turn never
+      gets them. A saved engine environment cannot turn this on, because
+      the driver reads only its own process environment (`claude.ts:839-841`).
+   3. A missing or bad file is ignored (`claude-hooks.ts:41-46`).
+   - Section 5 of `changelog.md`: "The person's own engine config reaches
+     the bots" (v0.1.104, v0.1.170, v0.1.175). Here it is an opt-in, off by
+     default. The hooks of the person are in the same settings as the hooks
+     of the helper, so Claude Code may send them the same tool events
+     (section 9).
+3. **The checkpoint leaves out more files, and cleans up pack temps**
+   (`8c372723c1`, first in v0.1.194). The release note says: "Checkpoints
+   leave installers and disk images out, and clean up leftover files."
+   1. `EXCLUDES` also has disk and VM images, app packages and installers:
+      `*.img`, `*.vhd`, `*.vmdk`, `*.qcow2`, `*.vdi`, `*.apk`, `*.xapk`,
+      `*.aab`, `*.ipa`, `*.exe`, `*.msi`, `*.deb`, `*.rpm`, `*.AppImage`,
+      `*.AppDir`, `*.flatpak` (`server/checkpoints.ts:101-116`).
+   2. A folder whose checkpoints are off for the session gets one sweep of
+      old `tmp_pack_*` files, `STALE_PACK_TEMP_MS` + 60 s later
+      (`:133`, `:147-149`). Before, a folder that was off never swept
+      again.
+   3. `takeOver` also sweeps them (`:394-395`). The sweep itself
+      (`sweepStalePackTemps`, `:767`) does not change. P925 has the sweep.
+   - The digest lists only the files that the checkpoint copies, so these
+     files no longer show in the file list of a digest.
+4. **The bot safety digest is built in another way** (`947bc286c6`, first
+   in v0.1.194).
+   1. `botSafetyDigest` now builds one string with `encodeValue`
+      (`server/bot-safety-digest.ts:18-33`, `:34-66`).
+   2. A fast path skips a thread when its seven access fields are all
+      `undefined` (`:47-54`). Then it writes each field by its name
+      (`:56-62`).
+   3. The fast path and the writes repeat the list `THREAD_SAFETY_FIELDS`
+      (`:13-15`) by hand. A field that a later change adds to the list, and
+      not to the fast path, is never in the digest. Then a narrowed write
+      of `bots.json` misses a change of only that field
+      (`server/bots-text.ts:4-6`, `:43-44`, from a read of the code, P1476).
+   4. The digest runs for every bot at each narrowed write
+      (`server/bots-text.ts:42-44`), so its cost grows with the number of
+      threads. The commit title says "optimize bot safety digest".
+   5. The same commit lets a change of one thread copy only that thread for
+      the rollback (`server/registry-save.ts:15-37`,
+      `server/store.ts:629-631`). Before, each change copied every thread
+      of the bot.
+   - A reversal inside v0.1.194: `947bc286c6` also added a SQLite registry
+     store (`server/registry-sqlite.ts`, 875 lines). `c986ae827f` removed it
+     on the same day, and `f1c7c14a8f` put the store back to the JSON
+     registry only. At `26a102f16` only the new digest and the rollback of
+     one thread stay.
+
+Where the cited code is at `26a102f16`. The left column is the line that
+this file cites, at its own commit. The right column is checked at
+`26a102f16`.
+
+| Cited as | At `26a102f16` |
+|---|---|
+| `server/drivers/claude.ts:1083-1084` (the comment about the token) | `:821-822` |
+| `server/drivers/claude.ts:376-381`, `:1085-1089` (the token file and its write) | `:302-307`, `:825-828` |
+| `server/drivers/claude.ts:1089` (a spare does not write) | `:828` |
+| `server/drivers/claude.ts:1090-1091` (the two variables) | `:829-830` |
+| `server/drivers/claude.ts:1099-1108` (the hooks in the settings file) | `:838`, `:925-929` |
+| `server/drivers/claude.ts:1267` (the read-only mount) | `:1020` |
+| `server/drivers/claude.ts:1932` (`hooks: true`) | `:1721` |
+| `server/drivers/claude-hooks.ts:13-18` (the hook list) | `:17-22` |
+| `server/bot-box/env.ts:31` | `:34` |
+| `server/contracts.ts:198-199`, `:307-308` (the hooks contract) | `:203-204`, `:313` |
+| `server/checkpoints.ts:27-109` (`EXCLUDES`) | `:28-124` |
+| `server/checkpoints.ts:113`, `:114-117` (`STALE_PACK_TEMP_MS`) | `:133`, `:129-133` |
+| `server/checkpoints.ts:744-758`, `:768`, `:819` (the sweep and its calls) | `:767`, `:789`, `:840` |
+| `server/checkpoints.ts:439-476` (`CACHEDIR.TAG`) | from `:464` |
+| `server/workspace-backup-policy.ts:65-66` (`hook-tokens` left out of backups) | `:82`. The citation was already wrong before this range |
+| `server/request-auth.ts:372` (the compact route) | `:412` |
+| `server/mcp-gate.ts:197-221` (`outputSchema`) | `:211-235` |
+| `packages/phone-protocol/src/wire.ts:439-445` (`WireMessage` and `digest`) | the same lines (`:439`, `:445`). They were 2 lines lower at `eb9059671` |
+
+Each row above was read at `26a102f16`. The other lines of
+`server/checkpoints.ts` that this file cites (for example `:131-141`,
+`:160-187`, `:263-276`, `:354-377`, `:882-923`) moved by 16 to 21 lines in
+this range, but they were cited at `fcce0b6de` and are not checked here
+(section 9).
+
+The lines of `server/store.ts`, `server/message-db.ts`, `server/system-prompt.ts`
+and of the cited tests do not move in this range. The lines of
+`server/index.ts` are not mapped (section 9).
 
 ## 2. Files read completely
 
@@ -565,7 +696,9 @@ Set-up of a turn:
 5. It sets `OMB_HOOK_URL` and `OMB_HOOK_TOKEN_FILE` for the CLI
    (`:1090-1091`). The token is never in the arguments or the environment.
 6. It writes the hook list into the private `--settings` file
-   (`:1099-1108`). The list (`server/drivers/claude-hooks.ts:13-18`):
+   (`:1099-1108`). Since v0.1.195 the driver gives the path of that file to the
+   Claude Agent SDK as its option `settings`
+   (`server/drivers/claude.ts:1011` at `26a102f16`, changed in v0.1.195). The list (`server/drivers/claude-hooks.ts:13-18`):
 
    | Event | Matcher | Mode | Claude Code limit |
    |---|---|---|---|
@@ -587,7 +720,9 @@ Set-up of a turn:
    `disableAllHooks` is dropped, and the hooks of the bot run next to ours
    (`server/drivers/claude-bot-settings.test.ts:38-54`, `:91-106`).
 10. On/off of hooks is part of the process key, so a change starts a new
-    CLI process (`claude.ts:1112-1134`).
+    CLI process (`claude.ts:1112-1134`). At `26a102f16` the key is at
+    `server/drivers/claude.ts:872-889`, with `hooks` at `:880` (changed in
+    v0.1.195).
 
 The helper (`server/hooks/omb-hook.ts`):
 
@@ -791,7 +926,9 @@ other limits count UTF-8 bytes.
 `EXCLUDES` (`server/checkpoints.ts:27-109`): version-control folders,
 `.openmausbot-secrets/`, dependency, build and cache folders, logs,
 `*.env*`, `.env`, `.env.*`, `*.pem`, `*.key`, pictures, media, archives,
-databases and model weights. A folder with a valid `CACHEDIR.TAG` is also
+databases and model weights. Since v0.1.194 it also has disk and VM images, app
+packages and installers (`server/checkpoints.ts:101-116` at `26a102f16`,
+changed in v0.1.194). A folder with a valid `CACHEDIR.TAG` is also
 left out (`:439-476`). The checkpoint refuses the filesystem root, the home
 folder, Desktop, Documents and Downloads (`:160-187`). Every other file is
 copied, for example a `credentials.json`.
@@ -1009,6 +1146,24 @@ proposals of this file.
     the bot. A digest field "changed during the turn, maybe not by this
     bot" is honest. This is a judgment call: no release problem.
 
+11. **P1476 (changed in v0.1.194). The access digest reads one list of
+    fields.** Problem in the reference: the bot safety digest checks seven
+    thread fields by hand, next to the list `THREAD_SAFETY_FIELDS`
+    (`server/bot-safety-digest.ts:13-15`, `:47-54`, `:56-62` at
+    `26a102f16`). A field that a later change adds to the list, and not to
+    the fast path, never reaches the digest. The digest is how a narrowed
+    write of `bots.json` finds a change of access that no save named
+    (`server/bots-text.ts:4-6`, `:43-44`). So a revoke made in place of
+    only that field stays out of the file until the next whole write, and
+    a crash in between brings the old access back. The digest is there so that
+    a revoked permission always reaches the disk. This is the problem "a
+    secret or an access right in the wrong place" of changelog.md section 5
+    (releases v0.1.113, v0.1.178, v0.1.181, v0.1.192). It is a judgment
+    call: no release had this fault yet. Proposal: we have no such digest,
+    because each change of access writes its row and its event in one
+    transaction. If we add a check of this kind, it reads the fields from
+    one list, and a test fails when a field of the type is not in it.
+
 Other points that need no proposal:
 
 - The comments that say the token rotates each turn
@@ -1053,3 +1208,19 @@ The problems of section 5 of `changelog.md` that the reference has here:
   `server/person-stop.e2e.test.ts`, `server/today.test.ts`,
   `server/delta-context.test.ts`) were found by search and not read.
 - Whether something removes old rows of `command_receipts`.
+- (changed in v0.1.194) Whether Claude Code sends the same tool events to
+  the hooks of the person that `OMB_CLAUDE_USER_HOOKS=1` adds as to the
+  hooks of the helper. This is a behaviour of Claude Code, not checked.
+- (changed in v0.1.195) How the Claude Agent SDK gives the option
+  `settings` to the CLI. The driver gives a file path
+  (`server/drivers/claude.ts:1011`). The SDK code was not read.
+- (changed in v0.1.194) That no test checks that the fast path of
+  `botSafetyDigest` and `THREAD_SAFETY_FIELDS` name the same fields.
+  `server/bot-safety-digest.test.ts` was not read.
+- The lines of `server/index.ts` that this file cites at `fcce0b6de` and
+  `eb9059671`. They are not mapped to `26a102f16`.
+- The other lines of `server/checkpoints.ts` that this file cites at
+  `fcce0b6de` (for example `:131-141`, `:160-187`, `:263-276`, `:354-377`,
+  `:786-823`, `:882-923`). The range moved them by 16 to 21 lines, and some
+  were already off before it. They are not mapped.
+

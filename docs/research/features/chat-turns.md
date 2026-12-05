@@ -15,6 +15,13 @@ changes that the section "Changes up to `54a74441f` (v0.1.190)" names. The
 commits from `3aec210` to `fa1a92378` are not read yet for this file. They
 belong to the catch-up batch. A line number with no commit is at `3aec210`.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+read only the commits of `eb9059671..26a102f16` (v0.1.193 to v0.1.195).
+The range `54a74441f..b73c43d5e` is still not read for this file. The
+section "Changes up to `26a102f16` (v0.1.195)" has the facts: the `/btw`
+side question beside a chat turn, its checks and its fork, and the lines
+of the v0.1.193 section that moved.
+
 This file adds to these files and does not repeat them:
 
 - [`../turn-flow-comparison.md`](../turn-flow-comparison.md) has the happy
@@ -361,6 +368,110 @@ reports that gap. A statement that this range changes has the mark
    7. Sections that it changes: 3.9, step 1, and 4.1.
 4. **Lengths of files.** Section 2 shows the length at `eb9059671` beside
    the old length of each file that this range changed.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the backend commits of `eb9059671..26a102f16` that
+change a chat turn. `26a102f16` is the tag v0.1.195 (2026-12-05). Lines
+are at `26a102f16`. A statement that this range changes has the mark
+"(changed in v0.1.194)" or "(changed in v0.1.195)" in its section.
+
+1. **A side question is a model call that is not a turn** (changed in
+   v0.1.194). Commits `88c94a39eb` (by the merge `86771c443c`),
+   `5ad6223a86`, `ceadfa012a` and `bc3309d428`. The release note says:
+   "Type `/btw` and a question in a bot's chat to ask it something on the
+   side, even while it works. It isn't added to the chat, and you can keep
+   it as a fork."
+   1. [`queue-and-steer.md`](queue-and-steer.md) has the full facts and a
+      table that compares it with steer and queue (its section "Changes up
+      to `26a102f16`", points 1 and 2). This section has the parts that
+      touch a turn: the checks, the call and the fork.
+   2. A side question does not call `beginTurn`. It makes no user row, no
+      turn id, no busy mark and no event. The answer goes back in the HTTP
+      response only (`server/routes/side-question.ts:79-98`). The side
+      conversation stays in memory (`server/side-conversations.ts:38-78`).
+   3. The call is the one-off text call of the engine of that thread, or
+      on Codex and ACP engines the background call
+      (`server/side-jobs.ts:43-44`, `:111-116`). It has no tools and no
+      session of the thread. The Claude one-off call runs in a new process
+      in an empty folder (`server/drivers/claude.ts:1643-1660`). So the
+      model of the main thread never reads a side question or its answer.
+2. **The checks of a side question, compared with `beginTurn`**
+   (`ceadfa012a`). The commit line says: "A side question runs a model
+   call, so it passes the same gates as a turn on that bot: its hold, a
+   Starter pause, the spending caps with a person waiting, and the
+   workspace's model policy."
+
+   | Check | `beginTurn` (a person's turn) | Side question |
+   |---|---|---|
+   | The hold of the bot | `botHolds.text`, error code `BOT_HELD_CODE` (`server/index.ts:7438`) | `botHolds.text` (`server/index.ts:11886`), no code |
+   | The Starter pause | `starterCaps.pausedText` with the routine flag, code `BOT_PAUSED_CODE` (`server/index.ts:7438`); a direct send gives `false` (`:7142`) | `starterCaps.pausedText` with no flag, which means "not a routine turn" (`server/host/starter-caps.ts:71-74`) |
+   | The spend limit | `assertWithinBudget(cfg, DATA_DIR)` before the engine call (`server/index.ts:7467`) | Only when the call starts: `deps.assertWithinBudget(undefined)` (`server/side-jobs.ts:179-180`, `server/index.ts:5056`). A thrown `spend_cap` gives `409 { code: "spend_cap" }` (`server/routes/side-question.ts:87-88`) |
+   | The usage caps | `usageCapGate.assertTurn(botId, personWaiting(...))` (`server/index.ts:7467`) | `usageCapGate.refusal(botId, true, language)` before the call, and `assertTurn(undefined, true)` at the call |
+   | The model policy | `hostedModels.allows(bot.modelSelection)` (`server/index.ts:7486`) | `hostedModels.allows(selection)` of the thread (`server/index.ts:11886`) |
+   | Busy | One turn for each thread | No check. It runs while the bot works |
+   | The answer to a refusal | An error with a status and a code | `409 { error: <text> }` (`server/routes/side-question.ts:71-72`) |
+
+   - The four checks are written again in the wiring of the route, not
+     shared with `beginTurn`. The values agree at `26a102f16`.
+   - The commit came in the same release as the feature (v0.1.194). So no
+     release had a side question with no checks.
+   - Problem of section 5: none repeats. The nearest is "Usage and cost
+     numbers corrected", because a side question is booked as a cost of
+     the bot (`server/side-jobs.ts:191-205`). This is a judgment call.
+3. **Keep a side conversation as a fork** (changed in v0.1.194).
+   1. `parseForkRequest` takes `{ side: <id> }`, only for a bot thread
+      (`server/routes/fork-request.ts:4-9`).
+   2. The forks route refuses a busy thread (`server/routes/tasks.ts:184`).
+      It finds the side conversation by its owner: bot, thread and person.
+      A side conversation that is gone gives "ended" (`:185-186`).
+   3. The fork starts at the anchor of the side conversation (`:187-188`).
+      Then the server appends each side turn as a `text` row of the new
+      thread (`:192-193`). The text comes from the record of the server.
+      The client cannot write a bot reply into a fork (the commit line:
+      "so a client cannot write made-up bot replies into a fork").
+   4. The appends are separate writes. When one throws, the server
+      deletes the fork, so that a retry starts clean (`:191-197`, the merge
+      `86771c443c`). A crash between two writes leaves a fork with part of
+      the side turns. This is an inference.
+   5. After the copy the side conversation ends (`:198`).
+   6. Problem of section 5: "The same work done or delivered two times, or
+      lost", and our rule "the row and its event in one transaction".
+4. **A late tool result of a retired turn stays interrupted** (changed in
+   v0.1.194, `5ffaf742b3`). `RetiredTurnRegistry` takes an `onRetire`
+   hook (`server/turn-dispatch-guard.ts:23-41`). The server gives it
+   `toolTurnMessages.retire` (`server/index.ts:2267-2268`), which forgets
+   the open tool rows of that turn (`server/host/tool-turn-messages.ts:36-38`).
+   A late result then finds no row to change. The release note says:
+   "interrupted tool steps stay marked as interrupted, even if a late
+   result arrives". Section that it changes: 8, point 1 (the registry of
+   4,096 retired turns).
+5. **Stop of a Claude turn** (changed in v0.1.195, `963b643762`). The Claude
+   driver now runs on the Agent SDK. A Stop interrupts the turn and keeps
+   the process. The process stops when the turn does not end in 10,000 ms
+   (`server/drivers/claude.ts:296`, `:1561-1584`).
+   [`queue-and-steer.md`](queue-and-steer.md) point 4 has the steer part.
+   The engines group owns the driver facts.
+6. **Lines of the section "Changes up to `eb9059671`" that moved.** That
+   section keeps its lines at `eb9059671`. At `26a102f16` they are:
+   - `server/index.ts`: `:8418-8421` is `:8411-8414`, `:8429-8458` is
+     `:8422-8451`, `:8437` is `:8430`, `:8450-8451` is `:8443-8444`,
+     `:8455-8456` is `:8448-8449`, `:8459` is `:8452`, `:11585` is
+     `:11580`, `:6651` is `:6644`, `:8462` is `:8455`, `:8469` is
+     `:8462`, `:5028` is `:5024`, `:4011` is `:4009`.
+   - `server/routes/tasks.ts`: `:212-218` is `:227-233`, `:232-236` is
+     `:247-251`.
+   - The lines of `server/host/continue-after-limit.ts`,
+     `server/send-idempotency.ts`, `server/store.ts:2123-2128`,
+     `server/task-record.ts` and
+     `packages/phone-protocol/src/task-provenance.ts` did not move.
+
+Other commits of this range change a file that this file cites, but no
+statement of this file: `a4f3367465` (`server/agents-turn.ts:52`, `:58`,
+two new flags; `server/turn-images.ts:120-125`, an image of the
+conversation), `8c372723c1` (`server/direct-send.ts:31`, the queued
+receipt has a time, see `queue-and-steer.md` point 3), `758a9e8988`
+(`server/main-thread.ts`) and `c2145a5773` (`server/message-db.ts`).
 
 ## 2. Files read completely
 
@@ -1179,6 +1290,8 @@ Where we differ:
 | The end of a failed start | No `turn.completed`. The server writes the row itself | D20: a typed refusal of `send_turn`, not an event |
 | A send while busy | Steer, queue or restart | The composer is off while a turn runs |
 | The user row and busy | Two writes: SQLite, then memory | `AGENTS.md`: the row and its event in one transaction |
+| (Changed in v0.1.194) A model call that is not a turn | The `/btw` side question: no user row, no turn id, no event, kept in memory. The checks are written again (`server/index.ts:11886`) | Nothing. Every model call is a turn of `bot-core` through `TurnRunner` |
+| (Changed in v0.1.194) A refusal before a side call | `409 { error: <text> }` (`server/routes/side-question.ts:72`) | P9: refusals reach the window with their code |
 
 ## 8. Where we can be better
 
@@ -1259,6 +1372,18 @@ Where we differ:
     the bot's own words (`server/index.ts:13914`). `AGENTS.md` already
     forbids this for delegated turns. Keep the rule when step 14 adds
     several bots.
+12. **(v0.1.195) A side question uses the same `admit` checks as a turn.**
+    The reference writes the four checks again in the wiring of the side
+    route (`server/index.ts:11886`), and the side route loses the codes
+    that `beginTurn` sets (`server/index.ts:7438`,
+    `server/routes/side-question.ts:72`). One function of `bot-core` that
+    returns a typed refusal can serve both. Reason: one place for the
+    rules. The two lists agree at `26a102f16`, so this is a judgment call.
+13. **(v0.1.195) A fork of a side conversation is one transaction.** The
+    reference appends each side turn alone and deletes the fork when a
+    write throws (`server/routes/tasks.ts:188-198`). Our store can write
+    the task, the rows and their event in one transaction. Reason: our rule
+    in `AGENTS.md`.
 
 ## 9. Not verified
 
@@ -1362,3 +1487,15 @@ Not verified for the range `b73c43d5e..eb9059671`:
   does at a restart.
 - The other files of `c08ab31bb` (the coordinator, the runtime and the
   routines) were read only for the facts of other files.
+
+Not verified for the range `eb9059671..26a102f16`:
+
+- The range `54a74441f..b73c43d5e` is still not read for this file.
+- How the first turn of a fork replays the side turns to the engine. They
+  are plain `text` rows (`server/routes/tasks.ts:193`). The replay code was
+  not read.
+- The rest of `server/index.ts` in this range (about 350 changed lines).
+  Only the hunks of the `/btw` commits and the lines of the v0.1.193
+  section were read.
+- The other changes of the Claude driver in v0.1.195. The engines group
+  reads them.
