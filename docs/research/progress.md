@@ -1489,13 +1489,17 @@ P1395.
 | 1 | `update-engines-claude-195` | `engine-turn-lifecycle`, `engine-process-lifecycle`, `harness-upgrades`, `question-cards`, `usage-and-budgets`, `recovery-and-pausing`, `decision-model`, `turn-limits`, `chat-streaming`, `chat-driver-tool-calls` | 14: Claude on the Agent SDK, the Stop that interrupts first, the sign-in and the limit of each person, local models | 13M to 27M | 4 of 4 match | P1395 to P1422 | #226 |
 | 2 | `update-engines-sdk-195` | `engines-and-accounts`, `acp-adapter`, `acp-core`, `acp-engine-details`, `driver-contract` | 16: two ACP engines removed, the SDK coding engine, MiniMax, Antigravity | 1.5M; it used about 1.7M | 4 of 4 match | P1423 to P1441 | #227 |
 | 3 | `update-team-195` | `team-structure`, `sidebar-and-departments`, `chat-and-teams-site`, `mentions`, `bot-coordination`, `team-board`, `threads`, `assignment-runtime`, `helper-bot`, `remote-bots`, `bot-profile`, `bot-contact-cards` | 19: the Chiefs, the department bridge, the rules of the admin portal, the split of `link.ts` | none given | 4 of 4 match | P1442 to P1458 | #228 |
-| 4 | `update-skills-memory-195` | `skills`, `memory`, `onboarding`, `team-export`, `bot-settings-ui`, `chat-apps-and-tables` | 29: the rename and the rollback of the skills library, the rule of a task, the forget of team memory, the move import | 8M to 15M | 4 of 4 match | P1459 to P1465 | #229 |
+| 4 | `update-skills-memory-195` | `skills`, `memory`, `onboarding`, `team-export`, `bot-settings-ui`, `chat-apps-and-tables` | 29: the rename and the rollback of the skills library, the rule of a task, the forget of team memory, the move import | 8M to 15M | 4 of 4 match | P1459 to P1465 (`skills`), P1564 to P1577 (the other five files) | #229 |
 | 5 | `update-turns-routines-195` | `chat-turns`, `queue-and-steer`, `context`, `automations`, `notifications`, `work-digests`, `goals`, `session-search` | 13: `/btw`, routines on the lent computer, the stall fix | 10M to 15M | 4 of 4 match | P1466 to P1480 | #230 |
 | 6 | `update-apps-mcp-195` | `connected-apps`, `hosted-app-connections`, `custom-mcp-servers`, `tool-selection`, `agent-tools`, `mcp-server`, `bot-api`, `bot-attachments`, `chat-widgets-and-proposals`, `approval-cards`, `approval-levels`, `vault-bitwarden`, `github-sign-in` | 31: 100 MCP servers, tool search, the hosted MCP link, connections and role tiers | 12M to 20M | 4 of 4 match | P1481 to P1506 | #231 |
 | 7 | `update-images-195` | `image-generation`, `avatars`, `look-and-design` | 7: images, clips and voiceovers, the base style of bot pages | 2.5M to 4.5M; the readers used about 0.8M | 4 of 4 match | P1507 to P1531 | #232 |
 | 8 | `update-server-195` | `headless-server`, `security-model`, `guarded-requests`, `bot-box`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `environments-and-flags`, `app-settings`, `composition-root`, `store-and-data-format`, `event-bus-fold`, `workspace-backup`, `localization`, `newer-config-unavailable` | 41: the Rust relay binary, the SQLite store reversal, the office network, privacy, the share link, an own server | 4M to 7M | 5 of 5 match | P1532 to P1563 | #233 |
 
-The next free number is P1564.
+The skills-memory agent numbered the proposals of each file from 1. The
+main session first gave them the same P-numbers, then gave the proposals
+of `memory`, `onboarding`, `bot-settings-ui`, `chat-apps-and-tables` and
+`team-export` the numbers P1564 to P1577 (a second commit in #229). The
+next free number is P1578.
 
 - What went wrong, and what to do next time:
   - The computer slept two times. The first time, the network failed and
@@ -1543,10 +1547,13 @@ The next free number is P1564.
 - Commits with a backend file and no reader, and why: the voice and calls
   commit (`b589990a92`, voice is "not planned") and the browser takeover
   on phones (`ca6f01af7f`, the bot browser is "not planned").
-- The agents left facts for files outside their worktrees in the "For
-  other files" parts of their reports. These reports are not in git. The
-  main session keeps a copy outside the repository. They wait for the
-  catch-up of the older research files.
+- The agents left facts of v0.1.194 and v0.1.195 for files outside their
+  worktrees in the "For other files" parts of their reports, for example
+  the "Main" thread name for `threads`, the 15-minute ask timeout for
+  `question-cards`, the daily image cap for `image-generation` and the
+  backup that leaves out the key of the hosted link for
+  `workspace-backup`. They are not applied yet. The 32 reports are in
+  `.research/batch-20/` of the main checkout, which git ignores.
 - Commits with no backend file (162), one group each:
   - Translations and locale hashes (34): `43bbe29000`, `ba74f5960d`, `448908c802`, `e58cc8f120`, `23a0943e05`, `8b5494376f`, `391710feeb`, `b4ec7b5db1`, `3cc1956ca5`, `2a664f5859`, `380b694c6a`, `c92ca8a547`, `a480bdabdb`, `c7a9f33d8c`, `3434b3791a`, `c50b8247ff`, `151fb75b13`, `9668630675`, `60bf3cfaf5`, `408c71d2f2`, `7e30dc7837`, `0e3aa0981a`, `3210a0d040`, `4398b552c7`, `eff939a5a9`, `f45a32ca61`, `e1dc69f6d3`, `eb413c0a1c`, `625c7fb208`, `1558f4dba1`, `76b5382b2a`, `7b885c5934`, `2cc8ebdb4d`, `c379da591d`.
   - Tests, CI and lint (28): `0239cf0154`, `31bd47474e`, `c1282657cc`, `c6f126f0ad`, `325c5c843e`, `97aec2d1ba`, `1ce85884b9`, `912bc1024c`, `f2648af335`, `6c12701656`, `0d06ee694d`, `897684ee79`, `0fffcee188`, `b58e83cf4c`, `2d95c57d17`, `506c5643bc`, `fbf4614a93`, `25b0b8f3ae`, `45e739330f`, `af91af4951`, `5e27129bb8`, `cd2340b682`, `84c5c296e4`, `024e5fe8aa`, `54c5d895cf`, `10341d199a`, `3300798bb3`, `215dc28407`.
