@@ -4,7 +4,8 @@ The proposals from the research file
 [`../research/features/driver-contract.md`](../research/features/driver-contract.md)
 (batch 3, reference commit `d6660e2`; updated to `fa1a92378` on
 2026-11-30, to `54a74441f`, the tag v0.1.190, on 2026-12-02, and to
-`eb9059671`, the tag v0.1.193, on 2026-12-03). The steps, the pull requests and the
+`eb9059671`, the tag v0.1.193, on 2026-12-03). Updated on 2026-12-05 to
+commit `26a102f16`, the tag v0.1.195. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -337,3 +338,135 @@ The research file has the changes in its section "Changes up to
   `fae1b3d895`). The driver side was not read.
 - **P968:** the markup list is at `server/drivers/acp/turn-state.ts:149`,
   and `endTurn` at `:165-186`. The rule did not change.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`, the tag v0.1.195. The main session gives the P-numbers. "The
+SDK coding engine" is the engine in `server/drivers/grok-build/`.
+
+- **P1423 (step 9 or 10: the first step that reads it). An engine that
+  decides its own actions says so in its record, and the runtime reads
+  that one fact.** The engine raises no requests. At each level below
+  Full access its own reviewer or sandbox decides. The runtime reads the
+  fact for two things only: whether host control (the person's own
+  computer) is mounted, and whether the level Ask is offered (P1427 of
+  [`acp-engine-details.md`](acp-engine-details.md)). The fact is set in
+  the driver's record and never patched after `create`. It replaces the
+  list of driver names of the engine's own reviewer.
+  - Problem in the reference: one engine fact is in three places that must
+    agree. The driver patches `localComputerMcp = false` onto the adapter
+    after `create` (`server/drivers/grok-build/driver.ts:203-204`). The
+    engine's own reviewer is a list of driver names
+    (`packages/phone-protocol/src/approval-mode.ts:45`, read at
+    `server/runtime/capabilities.ts:60`). Ask is offered to each driver
+    (`approval-mode.ts:22-26`). The release problem: "The approval model
+    changed" (changelog section 5; v0.1.54, v0.1.55, v0.1.74, v0.1.109,
+    v0.1.177), and the `AGENTS.md` rule "never by a driver's name".
+  - Two forms, for the author:
+    - (a) Follows the reference: the flag `local_computer_mcp` is a field
+      of the record, read by the runtime, as the reference reads
+      `localComputerMcp`. This fits D22, because the reference reads the
+      flag and a step of ours reads it. The reviewer list stays a list.
+    - (b) Better: one fact `decides_own_actions: Option<OwnReviewer>`. This
+      is a capability about approvals, and D22 rejected flags for
+      approvals ("Alternatives"). So form (b) needs D22 reopened in part.
+      D22's rule that each driver streams, takes a stop and answers a
+      request does not change.
+  - Importance: medium. It shapes the record of step 9.
+
+- **P1424 (step 3, the `Driver` trait, with P53, P56 and P6). A stop is an
+  interrupt with a deadline, and the fold drops what a stopped turn
+  says.** A capability `interrupt_keeps_session` says that the engine can
+  end a turn and keep its process. The runtime gives each stop a
+  `Deadline`. After it the driver stops the process, and the turn ends
+  `Interrupted`. The fold in `bot-core` drops each event of a turn after
+  its `Interrupted` outcome (D20: the final event is the last).
+  - Problem in the reference: after the move to the agent SDK, a stop of
+    Claude keeps the CLI for up to 10 s, and the next turn polls each
+    20 ms for up to 25 s (`server/drivers/claude.ts:1561-1590`). The
+    output that came after Stop reached the turn until a later commit
+    added a filter by hand (`8b015a5728`; `:1146`, `:1157-1162`). The
+    release problems: "A turn or a wait that does not end" (v0.1.15,
+    v0.1.85, v0.1.132, v0.1.151), and "A feature added, then removed or
+    reversed" (the stop of Claude changed from a kill to an interrupt in
+    v0.1.195).
+  - Importance: medium. It shapes the trait before step 3 is typed.
+
+- **P1425 (step 9 and later, the Claude adapter). The Claude adapter is a
+  client of the CLI's control protocol behind the `Driver` trait, and its
+  contract test runs on a fake that speaks that protocol.** The control
+  messages that we use (`initialize`, `interrupt`, `can_use_tool`,
+  `mcp_message`, user messages) are one typed enum in the adapter.
+  Approvals and questions come to the runtime as typed requests, never
+  through a socket or a proxy MCP server.
+  - Problem in the reference: the Claude driver changed its whole
+    transport again in v0.1.195. Commit `963b643762` removed 594 lines of
+    `server/drivers/claude.ts`, deleted the permission broker and the
+    permission-proxy MCP server, and rewrote the fake (363 lines added).
+    The section 6 row "One engine driver" has a CLI (v0.1.6), replaced
+    (v0.1.14) and replaced again (v0.1.51); this is one more replacement.
+    The release problems: "A feature added, then removed or reversed" and
+    "Sign-in to an engine, and engine CLIs that change". Whether a Rust
+    library for this protocol exists is not verified; the protocol is the
+    stable part.
+  - Importance: medium. P788 and P1013 of
+    [`engines-and-accounts.md`](engines-and-accounts.md) extend the Claude
+    adapter, so P1425 changes their base.
+
+- **P1426 (step 3, the `Driver` trait, extends P58). The sign-in methods of
+  an engine are one typed set, not optional methods.** For example
+  `fn sign_in_methods(&self) -> &[SignInMethod]` with `PasteCode`,
+  `DeviceCode`, `LocalTerminal` and `ApiKey`, each with its own object. The
+  runtime offers a method by a fact of the request: is the viewer at this
+  computer or not.
+  - Problem in the reference: `ProviderInstance` gets two more optional
+    sign-in methods, `openSignInTerminal` and `readTerminalSignIn`
+    (`server/contracts.ts:679`, `:681`), next to five others. The route
+    chooses the terminal when an optional method is present
+    (`server/routes/instances.ts`, `auth/terminal`). The release problem:
+    "Sign-in to an engine, and engine CLIs that change" (v0.1.153,
+    v0.1.177, v0.1.178, v0.1.193). A judgment call: the problem is that
+    the sign-in flows change often, not that a method was missing.
+  - Importance: low.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+- **P52 (decided, D22):** not changed. The SDK coding engine never raises
+  a request (`server/drivers/grok-build/bridge.ts:80-125` has no
+  `session/request_permission`), so it agrees with D22. See P1423.
+- **P53:** still needed. The stop of Claude is `interrupt(threadId, ...)`
+  and ignores the turn id (`server/drivers/claude.ts:1561`, `:1725`). A
+  stopped turn can now run for up to 10 s after Stop, so a late stop or a
+  late output can reach the next turn. The cited `claude.ts:1963` is
+  `:1725`.
+- **P54:** still needed. Claude checks the busy slot at `:674` and writes
+  it at `:1543`, with awaits between (`await loadClaudeSdk()`, `:952`). The
+  cited `claude.ts:951` is `:674`.
+- **P55:** stronger. `sendTurn` of Claude now returns before the engine
+  took the prompt (`server/drivers/claude.ts:1546-1556`), as Codex does.
+- **P56:** Claude still ends a stop with `ok: false, "interrupted"`
+  (`:1308-1312`). The cited `claude.ts:1654` is `:1308-1312`.
+- **P57:** the getter `strictResume` is at `claude.ts:1717-1719` (was
+  `:1955-1957`). One more row by driver name: `grokBuild: {resume: true}`
+  (`server/runtime/capabilities.ts:24`), and one more name in the
+  reviewer list (`approval-mode.ts:45`). The cited
+  `runtime/capabilities.ts:17-49` is `:17-48`.
+- **P61:** the delete of keys is now in each letter case in Claude, Codex,
+  pi and the ACP core (`server/credential-env.ts:72-75`; commit
+  `29c1044b86`). It is still a deny-list.
+- **P63:** the fake Claude CLI now speaks the SDK's control protocol and
+  has 108 `FAKE_CLAUDE_*` names (`server/testing/fake-claude-cli.ts:353`,
+  `:1614-1660`). The cited `:506-540` is `:630`.
+- **P64:** stronger. Claude returns `"steered"` while the CLI still starts,
+  before any write (`server/drivers/claude.ts:1592-1618`). The cited
+  `claude.ts:1796-1815` is `:1592-1618`.
+- **The hook list:** `promptNote`, `quietConnection`
+  (`server/drivers/acp/quiet-status.ts:405-410`) and `rw` launch paths
+  (`server/drivers/acp/core.ts:174`) are new optional fields of a driver.
+  None is a check of a name.
+- **Cited lines:** the reference moves code between files to keep
+  `core.ts` under its line pin (`scripts/testing/file-size-ratchet.test.ts:18-25`,
+  commit `2e921f6962`). Some cited lines of `core.ts` move for this
+  reason, not for a change of behaviour.

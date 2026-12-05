@@ -4,6 +4,7 @@ The proposals from the research file
 [`../research/features/acp-core.md`](../research/features/acp-core.md)
 (batch 4, reference commit `ed8cb7278`, P968 at `fa1a92378`, and the
 proposals P1197, P1199, P1204, P1216, P1222 and P1223 at `54a74441f`, v0.1.190).
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
 P1222 comes from
 [`../research/features/acp-adapter.md`](../research/features/acp-adapter.md).
 The steps, the pull requests and the
@@ -356,6 +357,8 @@ The adapter has no plan file of its own.
   engine for a stream that stopped before the end of the turn to a typed
   stop reason, with a flag "tools may have run". The window chooses its
   guidance from that type, never from the words of the error.
+  - **Changed by v0.1.194:** the Cursor ACP engine, its only evidence, is
+    removed. The proposal stands. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
   - Kind: better than the reference.
   - **Problem in the reference:** the window finds the Cursor error
     "Stream ended without turnEnded" by a pattern on its words, keeps Retry
@@ -432,6 +435,9 @@ table.
   names without case on each OS.** The deny list (or the allow list of
   P61) of the core matches names in upper case, as the strip of the
   control-plane keys does.
+  - **Overtaken by v0.1.195, in part:** the reference now deletes the
+    keys in each letter case (`server/drivers/acp/core.ts:342`, commit
+    `29c1044b86`). See the section "New proposals from the update to `26a102f16` (v0.1.195)".
   - Kind: better than the reference.
   - **Problem in the reference:** the ACP core deletes the provider and
     workspace keys by their exact name (`core.ts:341-343`). Only the
@@ -465,3 +471,101 @@ that reach Cursor are P1327 and the constant `clientInfo` (P1325 of
   which leaves out the end record (`18dc199a03`;
   `server/testing/fake-acp-cli.ts:108-113`, `:785`). Only the diff of
   `18dc199a03` was read for this file.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research files have the changes in their sections "Changes up to
+`26a102f16` (v0.1.195)" of
+[`../research/features/acp-core.md`](../research/features/acp-core.md) and
+[`../research/features/acp-adapter.md`](../research/features/acp-adapter.md).
+Each line of the reference here is at `26a102f16`, the tag v0.1.195. The
+main session gives the P-numbers. Commit `08555d2757` (v0.1.194) removes
+the Cursor ACP engine and the engine of `server/drivers/acp/grok.ts` ("the
+xAI CLI" in the research file).
+
+- **P1430 (step 9, `bot-engine::acp`, with P63). Each optional capability of
+  an adapter has a contract test on the fake ACP CLI, through a test-only
+  adapter. A capability with no real adapter and no such test is
+  removed.** A unit test lists each optional method and flag of the
+  adapter record, and fails when one has no contract test. So the removal
+  of the last adapter of a capability is a choice: keep the capability
+  with its test, or delete it with its code path.
+  - Problem in the reference: after `08555d2757` and `fa2ecbac98`, eleven
+    hooks of the core keep their code paths with no adapter and no test:
+    `questionRequests` (`server/drivers/acp/core.ts:98`, read at `:512`,
+    `:556`), `toolScopeSessionParams` and `toolScopeCacheKey` (`:100-103`),
+    `acceptsUnadvertisedImages` (`:132`), `oneShotModel` (`:160`),
+    `skipAuthenticateWhenAuthenticated` (`:237`, read at `:1097`), and
+    `replyFailure`, `initializeMeta`, `cancelMeta`, `promptCompletion`,
+    `loadReplayQuietMs` (`server/drivers/acp/driver-hooks.ts:56-69`). Only
+    `oneShotModel` is still named in a test. With no
+    `toolScopeSessionParams`, each ACP engine now refuses native tool
+    narrowing (`core.ts:852-853`). A judgment call: no row of section 5
+    names dead code. The nearest is "A feature added, then removed or
+    reversed" (v0.1.194): the removal took the engines and left their
+    hooks.
+  - Importance: low.
+
+- **P1431 (step 9, with P61 and P508). The telemetry opt-out of the engines
+  follows the app's usage-data switch through the env.** Follows the
+  reference: when usage data is off, each ACP engine's env gets the
+  vendor's opt-out names (`core.ts:345`, `server/privacy.ts:34-45`: Gemini,
+  Qwen, Kimi). In our allow-list env (P61), these are values that the core
+  adds from one table, never values from the person's env.
+  - Kind: follows the reference. Release problem: none. Importance: low.
+
+- **P1432 (step 9, `bot-engine`, with P615 of
+  [`acp-engine-details.md`](acp-engine-details.md)). An adapter states, as
+  data, what an open connection of a quiet engine means, and a fixed note
+  for each prompt.** Follows the reference: `quietConnection: "model" |
+  "unknown"` and `promptNote` are fields of the adapter
+  (`server/drivers/acp/quiet-status.ts:400-410`;
+  `server/drivers/antigravity.ts:227-228`), not a check of its name. In
+  Rust: two fields of the adapter record. The note is a `&'static str` of
+  the adapter, so the text that goes into a turn is stored data, never
+  model output (`AGENTS.md`). The quiet notice takes its words from the
+  field. A test with a fake engine that holds a connection open with no
+  output shows the "connection open" notice and the stop at the idle
+  limit.
+  - Kind: follows the reference. Release problem: "A turn or a wait that
+    does not end" (v0.1.15, v0.1.85, v0.1.132): the note only asks the
+    model, and the 15-minute guard still ends the turn
+    (`quiet-status.ts:19`). Importance: low.
+
+### Proposals that the range changes (v0.1.195)
+
+- **P1328: overtaken by v0.1.195, in part.** The reference fixed the
+  problem in commit `29c1044b86` (v0.1.194): the core deletes the provider
+  and workspace keys in each letter case (`core.ts:342`,
+  `server/credential-env.ts:72-75`), and so do the Settings probe
+  (`server/cli-probe.ts:73`) and Muse Code (`server/drivers/muse-code.ts:281`).
+  So the rule of P1328 now follows the reference. What is left is a
+  judgment call: a name that the adapter keeps in `credentialEnv` passes
+  only in its exact spelling. So a key that the adapter needs, in another
+  case on Windows, is deleted (the safe side). The proposal text stays for
+  the author.
+- **P1222:** its only evidence is the Cursor ACP engine's error words in
+  the window (`src/components/FailedTurnFix.tsx:26-28`). That engine is
+  removed in v0.1.194. Whether the window still matches the words for
+  another engine is not verified (UI not read). The proposal stands,
+  because a typed end of a dropped stream is general. Its reference
+  evidence is now "engine removed in v0.1.194".
+- **P103:** the problem cites `grok.ts:250`, `:40`, `:51` and the note
+  cites `grok.ts:251`: removed code. The problem stays for OpenCode, Droid,
+  Kimi, Hermes and Qwen (not checked again). "Six adapters write the key,
+  five with no file mode" is now five adapters, and of the two with no
+  mode only Kimi is left.
+- **P63:** the fake ACP CLI lost 204 lines of the modes of the removed
+  engines (`fa2ecbac98`), and got the mode `dsh-log`
+  (`server/testing/fake-acp-cli.ts:101-106`, `5ffaf742b3`). The generic
+  cases now run on a test-only adapter (`server/drivers/acp/acp.test.ts:52-62`).
+  This is the model of P63 and P1430.
+- **P6:** the 15-minute idle guard still ends an Antigravity turn that
+  holds a connection for its own timer or background command. The
+  reference only asks the model not to do it
+  (`server/drivers/antigravity.ts:71-72`) and changes the words of the
+  notice (`quiet-status.ts:433-436`).
+- **P1216:** the cited `antigravity.ts:202-204` is `:207-209`.
+- **The note "From `acp-adapter.md`" of the update to `eb9059671`:** "the
+  core changes that reach Cursor" no longer has a subject. The Cursor ACP
+  engine is removed in v0.1.194. See P1430.

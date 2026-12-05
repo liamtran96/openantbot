@@ -6,7 +6,8 @@ The proposals from the research file
 `e1cc6a290`, after the tag v0.1.186, on 2026-11-30 to commit
 `238f2c67e`, the version commit of v0.1.187, on 2026-11-30 to commit
 `fa1a92378`, after v0.1.187, on 2026-12-01 to commit `54a74441f`, the
-tag v0.1.190, and on 2026-12-03 to commit `eb9059671`, the tag v0.1.193). The steps, the pull requests and the
+tag v0.1.190, and on 2026-12-03 to commit `eb9059671`, the tag v0.1.193).
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -287,6 +288,8 @@ The main session gives these proposals their P-numbers.
   that sends `authenticate` (the turn, a one-shot, the model discovery)
   first reads the status of the CLI and sends nothing when the CLI is
   signed in.
+  - **Overtaken by v0.1.195, in its evidence:** the Cursor ACP engine is
+    removed in v0.1.194, and the field has no user now. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
   - **Problem in the reference:** the release v0.1.186 says that Cursor
     "no longer clears its own sign-in when a session starts" (commit
     `73f557e06`). The check is only in the turn handshake
@@ -320,6 +323,8 @@ The main session gives these proposals their P-numbers.
   stored as confirmed: Codex marks it unconfirmed (`:428`). Nobody checked
   if the Cursor fallback is still stored as confirmed after a timeout of
   20 s.
+  - **Overtaken by v0.1.195, in part:** the Cursor half is removed code.
+    The Codex half stands. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
   - **New facts (v0.1.190):** ModelGo and GLM now ask for their list again
     after a failed first read (`server/drivers/modelgo.ts:100-117`;
     `server/drivers/openai-compat.ts:430-434`, commits `98c3dce01`,
@@ -1006,3 +1011,225 @@ each row is the same at the new line, unless the row says otherwise:
 | `server/bot-box/plan.ts:261-271` (P502) | `:266-276` (inferred from the shift) |
 | `server/bot-box/plan.ts:309-315` (P502) | `:314-320` |
 | `server/drivers/retry.ts:195-206`, `:222-226`, `:189-190`, `:197` (at `238f2c67e`) | not mapped: `09800c87cd`, before `b73c43d5e`, changed the file. `a224fc748b` moves each line after `:54` by +1 |
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`, the tag v0.1.195. The main session gives the P-numbers. "The
+SDK coding engine" is the engine in `server/drivers/grok-build/`. Commit
+`08555d2757` (v0.1.194) removes two engines: the ACP engine of
+`server/drivers/acp/grok.ts` ("the removed CLI engine") and the Cursor ACP
+engine.
+
+- **P1433 (step 4, `ProviderSnapshot`). The usage page of an engine is a
+  field of its snapshot (`usage_page: Option<Url>`), not a text chosen by
+  driver name.**
+  - Problem in the reference: `server/engine-limits.ts:109` chooses its
+    text by `instance.driverKind === "grokBuild"`, next to the ChatGPT-plan
+    text, which a snapshot flag chooses (`:113`). Two name lists still
+    name the engine after its usage read was removed:
+    `server/perf/perf-report.ts:21` and
+    `packages/phone-protocol/src/limit-reset.ts:42`. A judgment call: the
+    `AGENTS.md` rule, and "A feature added, then removed or reversed"
+    (v0.1.194: the usage read was added and removed in one release).
+  - Importance: low.
+
+- **P1434 (a decision for the author: the license). We do not ship a vendor
+  SDK that is not open source. We reach such an engine only as an ACP
+  agent that the person installs (the custom adapter).** The reference
+  ships the SDK of the SDK coding engine. Its `NOTICE` says that the SDK
+  is proprietary, used under the vendor's terms, and not covered by the
+  project license (diff of `1851bae26a`). The SDK sends its own telemetry,
+  and the app cannot turn it off (`docs/grok-build.md`, "Telemetry", a
+  document page, not backend). Our `AGENTS.md` and D11 allow MIT,
+  Apache-2.0, BSD and MPL-2.0.
+  - Kind: a constraint for us, not a problem of the reference. Release
+    problem: none.
+  - Importance: high, if a step ever plans this engine.
+
+- **P1435 (the accounts step, with P501 and P1319). A retired engine kind
+  is data with a successor. Each bot on it gets a typed refusal and one
+  offer to move.** The registry keeps a table
+  `RetiredEngine { kind, name, successor_kind }`. The load turns an
+  instance of a retired kind into an unavailable entry that names the
+  successor, also when the instance came from a default list. A turn of a
+  bot whose instance is retired or gone returns a typed refusal
+  `EngineRetired { successor }` (`AGENTS.md`: typed refusals). The app
+  offers one confirmed move of the bot's model selection to the
+  successor. Nothing moves without the person.
+  - Problem in the reference: `server/harness/registry.ts:139-143` maps
+    the two removed kinds to free text. No code moves the model selection
+    of a bot. An instance that came only from `DEFAULT_FLEET` or
+    `PRODUCT_FLEET_ADDITIONS` disappears with no entry and no reason
+    (`server/config.ts:1100-1110`; `server/instance-fleets.ts:27-28`,
+    `:69-70`). The release problems: "A feature added, then removed or
+    reversed" (v0.1.194 removes two engines) and "Sign-in to an engine,
+    and engine CLIs that change".
+  - Importance: medium.
+
+- **P1436 (steps 3 and 9, `bot-engine`). A version probe has three
+  results: a version, "answered with no version", and "could not
+  answer".** Only the first two are kept, by the identity of the file.
+  "Could not answer" is asked again after a short hold, and never reads as
+  "not installed".
+  - Problem in the reference: until `3c0165e0a9` a `--version` probe that
+    failed or passed its 5 s limit was kept as "no CLI" for that file
+    until the file changed (removed code, `server/drivers/antigravity-runtime.ts:179-185`
+    at `eb9059671`). So a slow first start of a large CLI made the account
+    unavailable. The fix (`server/drivers/antigravity-runtime.ts:190-194`)
+    has no hold: a CLI that keeps failing is probed again, up to 5 s for
+    each candidate, at each resolve (status, turn start, Test) (`:71`,
+    `:183-199`, `:223-234`). The release problems: "Sign-in to an engine,
+    and engine CLIs that change" ("a brief sign-in hiccup is no longer
+    reported as signed out", v0.1.177) and "One slow or stuck part blocks
+    all the others" (v0.1.114, v0.1.177). The probe runs before a session,
+    and no turn is retried, so no work of a turn runs two times.
+  - Importance: medium.
+
+- **P1437 (step 6, with P19 and P617). An API engine gets its key only from
+  the app's key store or from its own instance. The engine reads no server
+  env name of the vendor and no config file of a vendor CLI.** A key in
+  the store has an env name of the app only, and reaches only that engine
+  kind, never an instance that names its own address.
+  - Problem in the reference: commit `03369a9ec0` keeps the Settings key
+    under the app-only name `OMB_MINIMAX_API_KEY`, and does not give it to
+    an instance that owns its routing (`server/config.ts:683`, `:1053`,
+    `:1076`; `server/credential-env.ts:8`). But the driver still reads
+    `process.env.MINIMAX_API_KEY` and `~/.mmx/config.json` for each
+    instance (`server/drivers/minimax.ts:118-124`, `:78-92`), and an
+    instance can set its own `url` (`:94-104`, `:124`). So the operator's
+    `MINIMAX_API_KEY`, or the key of the person's mmx-cli, can go to an
+    address that an instance names. Read from the code, not run. The
+    release problems: "A secret or an access right in the wrong place"
+    (v0.1.19, v0.1.101) and "The person's own engine config reaches the
+    bots" (v0.1.104, v0.1.170, v0.1.175).
+  - Importance: medium.
+
+- **P1438 (steps 3 and 9). The engine finds a CLI that the person
+  installed, and checks the file's bytes before it starts it.** Follows
+  the reference: the names `agy` and `antigravity` on PATH, a compiled
+  program (ELF, Mach-O, PE) outside an app bundle, never a program in a
+  folder that bots can write, and no credentials in the env of the probe
+  (`server/drivers/antigravity-found-cli.ts:5-34`;
+  `server/drivers/antigravity-runtime.ts:174-180`, `:223-241`;
+  `server/procs.ts:394-406`). In our plan the names and the minimum
+  version are data of the adapter, not code in the core. The snapshot
+  says whose CLI runs (`ownCli`, `server/contracts.ts:415`).
+  - Kind: follows the reference. Release problem: "Sign-in to an engine,
+    and engine CLIs that change" (v0.1.14 "could never come online").
+    Importance: low.
+
+- **P1439 (the accounts step, with P499). One status read for each engine,
+  shared by its callers, with one rule to merge two sources.** Follows the
+  reference: reads at the same time share one read
+  (`server/drivers/claude.ts:1636-1638`). Better: when two sources do not
+  agree (one says signed in, one says signed out), the result is
+  `Unknown { why: Conflict }`, not "signed in".
+  - Problem in the reference: `readClaudeAccount` returns "signed in" when
+    one of its two sources says so
+    (`server/drivers/claude-sign-in.ts:120-122`), and each read starts a
+    whole CLI for up to 20 s (`:65-117`). The release problem: "Sign-in to
+    an engine, and engine CLIs that change" (v0.1.177, v0.1.178). A
+    judgment call: inferred from the code, not run.
+  - Importance: low.
+
+- **P1440 (the accounts step, with P507 and P1320). "The sign-in of a
+  personal plan" is a fact of the account kind, not of a driver name.**
+  The account data has `sign_in_scope: Personal | Team`. The engine homes
+  and the refusal read it.
+  - Problem in the reference: `claudeSubscriptionAccount` returns false
+    unless `driverKind === "claudeAgent"`
+    (`server/engine-homes/own-claude.ts:22-23`), and the layout ties the
+    `personal` file to a list of drivers
+    (`server/engine-homes/layout.ts:66`). `AGENTS.md`: "Engine behaviour
+    is gated by capability flags on the driver, never by a driver's name".
+    The release problem: "A secret or an access right in the wrong place"
+    (v0.1.178, v0.1.181, v0.1.193). Until `680813cc4b` (v0.1.194), one
+    member's Claude plan could run the turns of other members.
+  - Importance: medium. We have one person (D10), so this matters only if
+    a team mode comes.
+
+- **P1441 (the accounts step, with P503). A pasted code is a type that is
+  moved into the write and cannot be kept.** `PastedCode` has no `Clone`
+  and no `Debug` of its value, and `write_to(stdin)` takes it by value.
+  - Follows the reference in its aim: "the pasted code lives only in this
+    call's frame" (`server/drivers/claude-login-auth.ts:171-178`;
+    `server/provider-auth-sessions.ts`, `complete`), and nothing that the
+    CLI writes after the code is kept.
+  - Problem in the reference: the rule is a code comment ("Not async on
+    purpose") that two layers keep by hand. A later `async` edit breaks it
+    with no error. The release problem: "A secret or an access right in
+    the wrong place" (v0.1.19, v0.1.92, v0.1.154, v0.1.193). A judgment
+    call: no release names this case.
+  - Importance: low.
+
+### Proposals that the range changes (v0.1.195)
+
+- **P784: overtaken by v0.1.195, in its evidence.** The only engine with
+  `skipAuthenticateWhenAuthenticated` was the Cursor ACP engine, removed
+  in v0.1.194. The field is still declared and read
+  (`server/drivers/acp/core.ts:237`, `:1097`) with no user and no test.
+  Keep the flag `authenticate_clears_login` only if one of our engines
+  needs it; else drop it. See P1430 of [`acp-core.md`](acp-core.md).
+- **P786:** the Cursor half (the 20 s discovery, `cursor.ts:368`) is
+  removed code, and its open question is moot. The Codex half
+  (`server/drivers/codex-catalog.ts`) stands.
+- **P499 and the main finding:** the examples `grok-sign-in.ts:19-23`,
+  `:56-61` (fail open) and `cursor.ts:298-311` (fail closed) are removed
+  code. The problem stays with Copilot (fail open) and Kimi, Cline and
+  DeepSeek (fail closed), not checked again. The SDK coding engine reads
+  its credentials in three states (`server/drivers/grok-build/credentials.ts:39-62`,
+  `:96-99`). New fact for P1439: Claude merges two sources with "signed in
+  wins" (`server/drivers/claude-sign-in.ts:120-122`).
+- **P785:** the SDK coding engine follows it: the key only in `authMeta`
+  (`server/drivers/grok-build/driver.ts:164-167`), the native log masks
+  `_meta` (`server/drivers/acp/tool-log.ts:41-44`), and the key names are
+  removed from the env two times (`driver.ts:146-148`;
+  `server/drivers/grok-build/bridge.ts:150-151`).
+- **P502 and P962:** a new fact that follows the reference. The SDK coding
+  engine keeps its key outside the engine home, in one 0700 folder for
+  each instance. It writes `pending.json` and renames it only after the
+  login ended (`credentials.ts:1-3`, `:18-36`; `bridge.ts:49-62`;
+  `driver.ts:108-116`).
+- **P963:** the Cursor example is removed code. The rule stands.
+- **P1321:** two more usage reads are removed. The read of the removed
+  CLI engine goes with it (`08555d2757`). The read of the SDK coding
+  engine (a trade of the saved key for a dashboard token, then a call to
+  an internal endpoint) was added in `08555d2757` and removed in
+  `1851bae26a` by "Owner decision (Dec 4)", in the same release v0.1.194.
+  At `26a102f16` the engine reports "does not report usage limits", with
+  a link to the vendor's page (`server/engine-limits.ts:41`, `:109`). This
+  supports P1321 as written. The cited `antigravity-acp.ts:538` and
+  `antigravity-runtime.ts:230-253` are `:537` and `:282-305`.
+- **P1330 and P507:** the removal of two engines needed edits by hand to
+  15 sets of driver names, and left wrong entries:
+  `shared/engine-images.ts:40` still checks `grokAgent`;
+  `server/perf/perf-report.ts:21` lists `grokBuild` as an engine with
+  limits, but it has no usage read; `server/engine-limits.ts:109` chooses
+  its text by name. More name gates: `server/engine-homes/own-claude.ts:22-23`;
+  the CLI Test of Antigravity (`server/cli-probe.ts:11-27`, now also for an
+  `agy` path); the new install route (`server/routes/instances.ts:376`);
+  the Claude-only checks of `server/routes/instances.ts:519`, `:571`. The cited
+  `shared/limit-backup.ts:3` is `:2`, and the cited
+  `server/harness/registry.ts:136` is `:137`.
+- **P503:** the relay keeps 30 s, 15 min, 60 s and 1.5 s. The Claude relay
+  is now only for a viewer who is not at the computer
+  (`server/claude-sign-in-viewer.ts:15-23`). The cited
+  `server/provider-auth-sessions.ts:51-70`, `:83`, `:133-140`, `:175-177`,
+  `:178-185`, `:237-241` are `:60-79`, `:92`, `:142-149`, `:200-202`,
+  `:203-210`, `:262-266`.
+- **P1320:** answered in part for Claude: a subscription credentials file
+  is `personal` and is never bound into another person's box
+  (`server/engine-homes/layout.ts:66`). The gap for other engines stays.
+  The cited `layout.ts:48-49`, `:64-68` and `sign-ins.ts:48-63`,
+  `:106-135`, `:111-114` are `:52-53`, `:69-73` and `:49-64`, `:107-136`,
+  `:112-115`.
+- **P1013 and P788:** `--autocompact` now goes in the SDK's `extraArgs`
+  (`server/drivers/claude.ts:723`). The problem stays. The cited
+  `claude.ts:183-184`, `:927-928`, `:183-194` are `:179-180`, `:722-723`,
+  `:179-190`. P1425 of [`driver-contract.md`](driver-contract.md) changes
+  the base of the Claude adapter that they extend.
+- **P617:** the MiniMax key from Settings goes to the desktop store and is
+  blank in `config.json` (`server/routes/config.ts:639`), but the engine
+  has three sources of its key. See P1437.

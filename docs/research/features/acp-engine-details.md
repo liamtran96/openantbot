@@ -15,7 +15,11 @@ The rows are in [`../reference-features.md`](../reference-features.md):
 port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 (the ACP driver) and step 4 (the registry and its model lists).
 
-- **Reference commit:** five commits.
+- **Reference commit:** six commits. Updated on 2026-12-05 to commit
+  `26a102f16`, the tag v0.1.195.
+  - `26a102f16` (the tag v0.1.195): the changes of the section "Changes up
+    to `26a102f16` (v0.1.195)", which reads the range
+    `eb9059671..26a102f16`, and its table of moved lines.
   - `eb9059671` (the tag v0.1.193): the changes of the section "Changes up
     to `eb9059671` (v0.1.193)" and each statement that a change corrects.
     Its item 6 gives the lines at `eb9059671` of the cited lines that the
@@ -745,6 +749,138 @@ These commits of the range change no statement of this file:
 - `fae1b3d895` and `3ef5c5b61e`: their read files are not ACP engine
   files. See [`harness-upgrades.md`](harness-upgrades.md).
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The range
+holds the tags v0.1.194 and v0.1.195. Each line number in this section is
+at `26a102f16`. Four readers read the commits of the range, and the lead
+checked the key claims against the code. "The steering engine" (this
+file's name for the engine of `server/drivers/acp/grok.ts`) and the
+Cursor ACP engine are removed. "The SDK coding engine" is the new engine
+in `server/drivers/grok-build/`.
+
+1. **The steering engine and the Cursor ACP engine are removed** (commit
+   `08555d2757`, v0.1.194). Their column of the matrix of section 3.1,
+   subsection 3.9.4, and each citation of `grok.ts`, `grok-*.ts`,
+   `cursor.ts` and `cursor-release.ts` now describe code at `eb9059671`
+   only. The lines of this file that are about removed code: 923, 927,
+   1023-1042, 1053, 1059, 1065, 1067-1068, 1119-1120, 1149-1163, 1285, 1337, 1391,
+   1669-1682, 1809-1810, 1938-1939, 1970, 1987, 2113, 2146, 2256, 2272,
+   2334, 2345, 2380, 2442, 2497-2498. The other columns stand. A saved
+   instance of a removed kind stays listed as unavailable, with a reason
+   that names the new engine (`server/harness/registry.ts:139-143`). This
+   is the release problem "A feature added, then removed or reversed"
+   (changelog section 5).
+2. **The flags and hooks of the SDK coding engine** (commit `b9f47c2692`,
+   `server/drivers/grok-build/driver.ts:124-193`). New entries for the
+   table of section 3.1:
+
+   | Field | The SDK coding engine | Line |
+   |---|---|---|
+   | `shareProcess` | true: one bridge for all threads | `driver.ts:135` |
+   | `coldStartCost` | `"expensive"` | `:136` |
+   | `ownMcpOverHttp` | `"advertised"` | `:134` |
+   | `steer` | a prompt steer with the capability `grokBuild.steer` | `:137-141` |
+   | `askTool` | none | - |
+   | `requireAuthenticationBeforeSpawn`, `authFailure` | true, `"fail"` | `:168-170` |
+   | `images` | true | `:131` |
+   | `install.docsUrl` | the vendor's SDK page | `:133` |
+   | `localComputerMcp` | set to `false` after `create` | `:203-204` |
+
+   - Its approval policy: at Full access the SDK's sandbox and reviewer
+     are off. At each other level the reviewer is on, and the sandbox is on
+     except on Windows (`driver.ts:62-66`; flags `:76-84`; fixed for the
+     process, `server/drivers/grok-build/agent-host.ts:15-22`). Ask and
+     Auto run in the same way. The level Ask is still offered
+     (`packages/phone-protocol/src/approval-mode.ts:22-26`).
+   - The engine's own reviewer is a list of driver names, now with
+     `grokBuild` (`approval-mode.ts:45`).
+   - The settings layers that a turn loads: always `team` and `mdm`;
+     `user` and `plugins` only when the bot takes the person's own MCP
+     setup and has no tool selection; `project` only at Full access with no
+     tool selection (`driver.ts:68-74`).
+   - After the change: `ownMcpOverHttp` is true for OMP and OpenCode, and
+     `"advertised"` for Antigravity and the SDK coding engine.
+     `shareProcess` is true for Mistral Vibe, OpenCode and the SDK coding
+     engine. `effortLevels` is set only by Cline (not checked again).
+3. **Antigravity is told not to hold a turn open** (commits `48ded2b7d6`,
+   `2e921f6962`). It sets `promptNote` and `quietConnection: "unknown"`
+   (`server/drivers/antigravity.ts:71-72`, `:227-228`; the fields are in
+   `QuietHints`, `server/drivers/acp/quiet-status.ts:400-410`). The note
+   asks the model to set no timers, sleeps or schedules in a turn, and to
+   stop each background command before it replies. The quiet notice then
+   says "a connection open", not "waiting on its model"
+   (`server/chat-notices.ts:119-120`). These are fields of the adapter, not
+   a check of its name. The 15-minute guard still ends such a turn.
+4. **Antigravity finds the CLI that the person installed** (commit
+   `5cbdc1c515`). Two thresholds: a found or saved CLI is chosen at 1.5.0
+   or later (`servesAcp`, `server/drivers/antigravity-runtime.ts:201`,
+   `:319`, `:333`), and then refused below 1.5.1 (`servedHere`, `:302-305`;
+   `ANTIGRAVITY_MIN_VERSION`, `:284`). So a CLI at 1.5.0 is chosen and
+   then refused with the Classic-runtime words (`:293`), with no `missing`
+   mark. The updater uses 1.5.1 (`:243-245`). This is read from the code,
+   not run. `engines-and-accounts.md` has the order of the search.
+5. **A version probe that could not answer is asked again** (commit
+   `3c0165e0a9`). A failed or timed-out `--version` probe is not kept
+   (`server/drivers/antigravity-runtime.ts:190-194`). Only a probe that
+   answered is kept, also when it printed no version (`:195-197`). There
+   is no hold: a CLI that keeps failing costs up to 5 s for each candidate
+   at each resolve (`:71`, `:183-199`, `:223-234`). No turn is retried, so
+   no work of a turn runs two times.
+6. **The model list** (commit `5c499fe7cd`). `updatedAt` is now
+   `2026-12-03T05:00:00Z` (`server/model-manifest/model-manifest.json:3`).
+   The schema allows a stamp up to 24 h in the future
+   (`server/model-manifest/schema.ts:33-34`, `:84`, `:89`). The loader
+   keeps the bundled list over an older disk copy
+   (`server/model-manifest/manifest.ts:115-116`), and drops a download
+   older than the current list (`:144-146`). A bundled stamp ahead of the
+   clock beat a list written a minute before, and the wiring test failed.
+   The SDK coding engine adds a manifest entry `grokBuild` with the
+   default `auto` (`schema.ts:12`, `:20`, `:94`).
+7. **The picture tool of an engine is chosen by name** (commit
+   `1e6e057382`). `engineImageTool` checks `driverKind === "codex"` and
+   `driverKind === "grokAgent"` (`shared/engine-images.ts:33-42`). At
+   `26a102f16` the second branch names a removed kind, so it is dead
+   (`server/harness/registry.ts:140-142`). The SDK coding engine has an
+   image tool in its SDK (`server/drivers/grok-build/acp-updates.ts:111-114`),
+   but it is not in `engineImageTool`, and it has no `applyTurnEnv`. So
+   `noEngineImages` (`server/contracts.ts:141-143`) does not turn its tool
+   off. A picture from a turn that no person started is made, and then
+   `engineImages.land` drops it (`server/index.ts:6369`;
+   `server/engine-images.ts:78-84`).
+8. **MiniMax** (commit `03369a9ec0`): its version pin (mmx-cli 1.0.28) is
+   removed from `ENGINE_VERSIONS` and the install no longer offers the
+   CLI (`server/drivers/minimax.ts:110-114`). `engines-and-accounts.md`
+   has the key.
+9. **Usage of the removed engines.** The read of the steering engine's
+   plan usage is removed with it. The SDK coding engine has no usage read
+   at `26a102f16` (`server/plan-usage.ts:14`; `server/engine-limits.ts:38`,
+   `:41`, `:109`). A read for it was added and removed inside v0.1.194
+   (commits `08555d2757`, `1851bae26a`).
+
+Cited lines that move by `26a102f16`. The code of each row is the same at
+the new line:
+
+| Cite in this file | Line at `26a102f16` |
+|---|---|
+| `quiet-status.ts:348` (lines 158, 933, 1556) | `:350` (the usage-limit stop is `:355-360`) |
+| `quiet-status.ts:96-99` (line 229) | `:98-101` |
+| `quiet-status.ts:323-326` (lines 1559, 2298) | `:325-328` |
+| `quiet-status.ts:357` (line 1906); `:325` (line 1950) | `:359`; `:327` |
+| `antigravity.ts:202-205` (lines 417, 428) | `:207-210` |
+| `antigravity-runtime.ts:8-11`; `:218`; `:232`; `:236-238`; `:245-248`; `:281-298` (item 3 of "Changes up to `eb9059671`") | `:8-12`; `:270`; `:284`; `:288-290`; `:297-300`; `:344-363` |
+| `antigravity-acp.ts:541`; `:538`; `:299-302` | `:540`; `:537`; `:298-301` |
+| `antigravity.ts:271-272` | `:280-281` |
+| `server/instance-fleets.ts:69-87` (line 2473) | `:69-88`; the first entry is `grokBuild` (`:70`). `:27-57` (line 1913) stays; the first entry is `grokBuild` (`:28`) |
+| `pi-mcp-extension.ts:93`; `:100-101`; `:119`; `:629-642`; `:85`; `:90-91`; `:107`; `:607-615` | `:103`; `:110-111`; `:129`; `:640-653`; `:103`; `:110-111`; `:117`; `:640-653` |
+| `server/routes/tasks.ts:383-388` | `:398-403` |
+| `server/config.ts:252-258`; `:349-350` | `:253-259`; `:351-352` |
+| `shared/settings-places.ts:54` | `:56` |
+
+The lines of `approval-mode.ts:41-46`, `server/system-prompt.ts:296-309`
+and `server/workspace.ts:16-18` do not move. `workspace.ts:16-18` is still
+a list of driver names.
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -879,6 +1015,9 @@ Each row is one way that ACP engines differ. "F" marks a capability flag
 column is our choice for the port: what becomes a flag of our `Driver`, and
 what becomes data of an adapter. Paths are in `server/drivers/acp/`.
 
+(changed in v0.1.194: the column "Steering engine" is code at `eb9059671`
+only; the engine is removed. See "Changes up to `26a102f16`", items 1 and 2.)
+
 | Difference | OpenCode | DeepSeek | Kimi | Steering engine | Cline | Copilot | Qwen | Custom | Our choice |
 |---|---|---|---|---|---|---|---|---|---|
 | Sign-in check | key, `auth.json` or any model listed (`opencode-go.ts:736-741`) | a key in env, `.credentials.yaml` or `.env` (`deepseek.ts:121-128`) | a token file with tokens (`kimi.ts:25-50`) | `auth.json` exists, then `<steering-cli> models` two times (`grok-sign-in.ts:13-62`) | `CLINE_API_KEY` or a saved OAuth token (`cline.ts:57-60`) | an empty `session/new` probe (`copilot.ts:133-141`) | none (`qwen.ts:231`) | none (`custom.ts:33`) | F: the kind of check (none, file, CLI, probe). D: paths and words |
@@ -911,22 +1050,22 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 |---|---|---|---|
 | `access` | `subscription` (`core.ts:323`) | `custom`: custom, Hermes, Qwen, OMP | `custom.ts:21`, `qwen.ts:211` |
 | `images` | true unless `false`. Native image input only when `true` (`capabilities.ts:13-14`) | true: 8 engines, Cline and Copilot among them | `cline.ts:108`, `copilot.ts:191` |
-| `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` |
+| `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` (changed in v0.1.194: only Cline) |
 | `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode. At `54a74441f` also Mistral Vibe (`mistral-vibe.ts:188`) (changed in v0.1.190) | `capabilities.ts:16` |
 | `resolveModelsOnCreate` | read at create | `false`: custom, Mistral Vibe, OMP, Kiro, Copilot, Devin, DeepSeek, Command Code | `core.ts:351`, `:356-363` |
 | `selectModel` (its presence) | the model goes on argv | 12 engines | `session-model-controls.ts:8-16` |
 | `authFailure` | required | `fail`: Antigravity, the steering engine. `fail-request`: Cline. `continue`: the others | `core.ts:1096-1102` |
 | `requireAuthenticationBeforeSpawn` | false | Antigravity, Cline | `core.ts:876-887` |
-| `skipAuthenticateWhenAuthenticated` | false | Cursor | `core.ts:1086-1103` |
+| `skipAuthenticateWhenAuthenticated` | false | Cursor | `core.ts:1086-1103` (changed in v0.1.194: Cursor is removed; no user) |
 | `sessionScopedApproval` | false | Antigravity, Kiro, Devin, Hermes | `core.ts:306-308` |
 | `resumeMethod` | `load` | `resume`: Antigravity, DeepSeek | `core.ts:1132` |
 | `restartOnMcpChange` | false | Cline, Copilot, Hermes, Command Code, Cursor, Qwen, DeepSeek. At `54a74441f` also Antigravity (`server/drivers/antigravity.ts:204`) (changed in v0.1.190) | `core.ts:422`, `:954` |
 | `mcpServersFromLaunch` | false | Copilot | `core.ts:1133`, `:1176` |
-| `shareProcess` | false | Mistral Vibe, OpenCode | `core.ts:939` |
-| `ownMcpOverHttp` | false | true: Cursor, OMP, OpenCode. `advertised`: Antigravity, the steering engine | `core.ts:209` |
+| `shareProcess` | false | Mistral Vibe, OpenCode | `core.ts:939` (changed in v0.1.194: and the SDK coding engine) |
+| `ownMcpOverHttp` | false | true: Cursor, OMP, OpenCode. `advertised`: Antigravity, the steering engine | `core.ts:209` (changed in v0.1.194: true for OMP and OpenCode; `advertised` for Antigravity and the SDK coding engine) |
 | `engineTools` | 32 | OpenCode 24 | `core.ts:893` |
-| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` |
-| `askTool` | none | the steering engine | `capabilities.ts:19` |
+| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer) |
+| `askTool` | none | the steering engine | `capabilities.ts:19` (changed in v0.1.194: removed with the engine; no ACP user) |
 | `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them | `core.ts:338-343` |
 | `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code. At `eb9059671` also Kimi (`kimi.ts:609`) (changed in v0.1.193) | `core.ts:353` |
 | `limitFacts` (hook) | `{limit: "engine"}` | Antigravity, Cline, OpenCode | `core.ts:1384` |
@@ -1528,6 +1667,9 @@ that differ by engine:
   with 0 tokens (changed in v0.1.193).
 
 #### 3.9.4 The steering engine
+
+(changed in v0.1.194: this engine is removed, commit `08555d2757`. This
+subsection is a record at `eb9059671`. See "Changes up to `26a102f16`", item 1.)
 
 - It runs the vendor CLI on a subscription login, not on an API key
   (`grok.ts:1-2`). It deletes `XAI_API_KEY`, because "A leaked API key
@@ -2254,12 +2396,19 @@ follows the reference says so.
   `credentialEnv`, even one that the person set on the instance on purpose
   (`core.ts:333-343`; `custom.ts:18-34`). A bring-your-own agent often
   needs such a key. Keep the removal of the server's keys.
+- **P1427 to P1429 (v0.1.195).** No level Ask on an engine that checks its own
+  actions (P1427). An engine's own picture tool as a capability with its off
+  switch (P1428). A bundled model list with no `updatedAt` after the build
+  time (P1429). Reasons: items 2, 6 and 7 of "Changes up to `26a102f16`
+  (v0.1.195)". The plan file has each one.
 
 ### 8.2 The problems of `changelog.md` section 5 in this feature
 
 | Problem | What the reference does here | Proposal |
 |---|---|---|
 | Sign-in to an engine, and engine CLIs that change (v0.1.14, v0.1.54, v0.1.101, v0.1.177, v0.1.178, v0.1.182) | Each adapter pins vendor facts to versions in comments: OpenCode 1.18.27 to 2.3.2, the steering engine CLI 1.0.0 to 1.0.89, Kimi 0.29.1 to 2.5.3, Cline 3.0.70 and 3.0.74, Copilot 1.0.103 and 1.0.105, Qwen 0.24, `dsh` 0.2.1 to 0.2.3. Only the steering engine (images, tool scope) and DeepSeek (plugin) check a version at run time. The brief sign-in failure of v0.1.177 and v0.1.178 is handled by fail-open checks (the steering engine, Copilot) and by "a failed model read is not a sign-out" (`custom-model-catalog.ts:72-77`). Kimi, Cline and DeepSeek still fail closed. At `eb9059671` Antigravity also checks a version at run time: it refuses a runtime older than 1.5.1 (`antigravity-runtime.ts:232-248`). Kimi finds a lost sign-in by the words of the error and by its token file (`kimi-expired.ts:8-16`, `kimi.ts:45-65`) (changed in v0.1.193) | P499, P611 (follows the reference), P614, P616, P623 |
+| A feature added, then removed or reversed (v0.1.194) | Two ACP engines removed and one SDK engine added in one release. The picture rule of `1e6e057382` names the removed kind one day after it was written (`shared/engine-images.ts:40`). The usage read of the new engine was added and removed in the same release | P1428, and P1435 of [`../../plan/engines-and-accounts.md`](../../plan/engines-and-accounts.md) |
+| The approval model changed (v0.1.54, v0.1.55, v0.1.74, v0.1.109) | At `26a102f16` the SDK coding engine runs Ask as Auto, and Ask is still offered (`server/drivers/grok-build/driver.ts:62-66`; `approval-mode.ts:22-26`) | P616, P1427 |
 | The size of the tool list (v0.1.101) | One retry with smaller MCP lists, learned from the words of the refusal, in memory. `engineTools` 24 for OpenCode, 32 for the others | P130, P620 |
 | The person's own engine config reaches the bots (v0.1.170) | OpenCode sets `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1`. Its global config, plugins and MCP servers still load. Pi has its own agent folder (v0.1.175) | P103, P504, P618, P619 |
 | Usage and cost numbers corrected (v0.1.170) | At `eb9059671` Kimi reads its tokens from the session log of its CLI (`kimi-usage.ts`). Before, each Kimi turn was booked with 0 tokens (changed in v0.1.193). Not in the other files. The OpenCode Go meter reads percent windows, and puts a rolling window into a 5-hour slot (`server/plan-usage.ts:239-258`) | P378 to P383 |
@@ -2269,6 +2418,15 @@ follows the reference says so.
 | Section 6: a bot at a usage limit (v0.1.166, v0.1.175) | Three adapters narrow the limit to models. The `auth_required` stop is sorted by words | P614 |
 
 ## 9. Not verified
+
+The update to `26a102f16` (v0.1.195):
+
+- What the UI shows at the level Ask for the SDK coding engine. `src/` was
+  not read.
+- Whether a remaining ACP adapter names the offered models on a refused
+  model (P612), or changes effort live (P613).
+- The Antigravity CLI at 1.5.0 (item 4) is read from the code, not run.
+- Whether the SDK of the SDK coding engine can turn off its image tool.
 
 ### 9.1 Facts that no subagent confirmed
 

@@ -4,7 +4,8 @@ The proposals from the research file
 [`../research/features/acp-engine-details.md`](../research/features/acp-engine-details.md)
 (batch 11, reference commit `42f86aefd`; updated on 2026-11-29 to commit
 `238f2c67e`, the version commit of v0.1.187, on 2026-11-30 to commit
-`fa1a92378`, and on 2026-12-02 to commit `54a74441f`, the tag v0.1.190). The steps, the pull requests and the
+`fa1a92378`, and on 2026-12-02 to commit `54a74441f`, the tag v0.1.190).
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -106,6 +107,8 @@ the reference project. A short path such as `core.ts` is in
 - **P612 (plan, step 9, `bot-engine`). The selection channel is one enum,
   and the engine confirms a switch before the prompt.** Follows the
   reference (`session-model-controls.ts:93-120`).
+  - **Overtaken by v0.1.195, in its example:** `grok.ts:156-169` is removed
+    code. The proposal stands. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
   - The enum: `Argv`, `SetModel` (legacy) or
     `ConfigOption { config_id, unset_ids, agent_default }`.
   - A switch that the engine does not confirm fails the turn, and the
@@ -124,6 +127,8 @@ the reference project. A short path such as `core.ts` is in
   Reasoning is one type: `Reasoning::Effort(level)` or
   `Reasoning::Variant(id)`.** Follows the reference in meaning
   (`server/config.ts:252-258`):
+  - **Overtaken by v0.1.195, in its example:** `grok.ts:464-484` is removed
+    code. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
   - effort levels for each model, with a fallback to the levels of the
     engine
   - opaque variants that the session reports
@@ -209,6 +214,8 @@ the reference project. A short path such as `core.ts` is in
     (OpenCode). The fact did not change.
 - **P618 (new facts for P103, step 9). New facts on writes into the engine
   config of the person.**
+  - **Overtaken by v0.1.195, in part:** its note on the lines of `grok.ts`
+    is moot; the file is removed. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
   - **Problem in the reference:** the OpenCode local-model inject reads the
     `opencode.json` of the person with a plain `JSON.parse`. A file with
     comments does not parse. Then the app writes `{ $schema }` and its
@@ -706,3 +713,125 @@ table in section 5 of `docs/research/changelog.md`.
   (`server/credential-env.ts:58-62`), but the ACP core still deletes keys
   by their exact name (`core.ts:341-343`). See P1328 in
   [`acp-core.md`](acp-core.md).
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`, the tag v0.1.195. The main session gives the P-numbers. "The
+steering engine" (the engine of `server/drivers/acp/grok.ts`) and the
+Cursor ACP engine are removed in v0.1.194 (commit `08555d2757`). "The SDK
+coding engine" is the new engine in `server/drivers/grok-build/`.
+
+- **P1427 (steps 9 and 10, with P1423 of
+  [`driver-contract.md`](driver-contract.md) and the plan of the approval
+  levels). An engine that checks its own actions never runs at the level
+  Ask.** The runtime refuses Ask on it with a typed refusal, and the level
+  picker shows why: the engine checks its own actions and shows no cards.
+  A bot that moves to such an engine from Ask goes to the engine's nearest
+  level only when the person chooses it.
+  - Problem in the reference: at Ask the SDK coding engine runs exactly as
+    at Auto. Its policy reads only "full access or not"
+    (`server/drivers/grok-build/driver.ts:62-66`), but
+    `supportsApprovalMode(_, "ask")` is true for each driver
+    (`packages/phone-protocol/src/approval-mode.ts:22-26`). The backend
+    sends no signal that Ask shows no card. Only a document page of the
+    reference says it, and it adds that the never-run list does not cover
+    the SDK's shell (`docs/grok-build.md:45`, `:54-55`). The person who
+    chooses Ask expects a card before an action. The release problem: "The
+    approval model changed" (changelog section 5; v0.1.55, v0.1.74,
+    v0.1.109). Same class as P616.
+  - Importance: medium.
+
+- **P1428 (step 9, a field of the record of P609). An engine's own picture
+  tool is a capability with its off switch.** The record has
+  `own_image_tool: Option<{ tools, turn_off }>`, where `turn_off` is the
+  env or the arguments that turn the tool off. A contract test checks that
+  a driver with the field obeys `no_engine_images` for each turn.
+  - Problem in the reference: the engine with a picture tool is chosen by
+    name (`shared/engine-images.ts:36`, `:40`). At `26a102f16` the branch
+    at `:40` names a removed kind (`server/harness/registry.ts:140-142`).
+    The SDK coding engine has an image tool in its SDK
+    (`server/drivers/grok-build/acp-updates.ts:111-114`), but it is not in
+    that list, and it has no `applyTurnEnv`. So `noEngineImages`
+    (`server/contracts.ts:141-143`) does not turn it off. A picture from a
+    turn that no person started is made under the person's account, and
+    then `engineImages.land` drops it (`server/index.ts:6369`;
+    `server/engine-images.ts:78-84`). The release problems: "A feature
+    added, then removed or reversed" (v0.1.194: the picture rule of
+    `1e6e057382` names an engine that the same release removed), and
+    "Usage and cost numbers corrected" (v0.1.178: background work counts
+    only its own cost). A judgment call for the second one.
+  - Importance: low. Whether the SDK can turn its image tool off is not
+    verified.
+
+- **P1429 (step 4, `bot-protocol`, with P610). The `updatedAt` of a bundled
+  model list is not after the build time.** A check at build refuses a
+  bundled list whose `updatedAt` is later than the build time. The loader
+  orders the bundled, cached and fetched lists by `updatedAt`, and refuses
+  a fetched list that is more than a small tolerance ahead of the clock.
+  - Problem in the reference: the schema allows an `updatedAt` up to 24 h
+    in the future (`server/model-manifest/schema.ts:33-34`, `:84`, `:89`),
+    but the loader keeps the bundled list over an older disk copy
+    (`server/model-manifest/manifest.ts:115-116`). A bundled stamp ahead
+    of the clock beat a list that was written one minute before, and the
+    wiring test failed. Commit `5c499fe7cd` moved the stamp back
+    (`server/model-manifest/model-manifest.json:3`). Such a stamp can also
+    hold installs on the bundled copy for up to a day. The release
+    problem: "Tests that fail by chance, and a red main branch" (v0.1.77,
+    v0.1.99, v0.1.133).
+  - Importance: low.
+
+### Proposals that the range changes (v0.1.195)
+
+- **P609:** stronger. The SDK coding engine is a whole new engine written
+  as one `AcpSupport` record and a bridge process
+  (`server/drivers/grok-build/driver.ts:124-193`). The core changed by one
+  argument (`authMeta(env, instanceId)`, `server/drivers/acp/core.ts:231`).
+  Two of its facts are outside the record: the patch
+  `localComputerMcp = false` (`driver.ts:203-204`) and the reviewer list
+  (`approval-mode.ts:45`). See P1423 of
+  [`driver-contract.md`](driver-contract.md).
+- **P612:** the judgment call keeps its reason, but its example is
+  overtaken by v0.1.195: "only the steering engine names the offered
+  models (`grok.ts:156-169`)" is removed code. No remaining adapter was
+  checked for a refusal that names the offered models (not verified). The
+  rest of P612 stands.
+- **P613:** the example of a live effort option with a restart when the
+  engine refuses it (`grok.ts:464-484`) is removed code (overtaken by
+  v0.1.195 as an example). Whether a remaining engine changes effort live
+  is not verified. Keep the three-value flag only if one of our adapters
+  needs the live value.
+- **P616:** new example of the same class: Ask on the SDK coding engine
+  promises a card that the engine never shows. See P1427.
+- **P618:** the note on the line drift of `grok.ts:250` and `:251` is
+  overtaken by v0.1.195: the file is removed.
+- **P619:** the steering engine (`grok.ts:95-103`) leaves the problem
+  list. Kimi and Qwen stay (not checked again at `26a102f16`).
+- **P622:** new rules by driver name for the SDK coding engine:
+  `server/engine-limits.ts:109`, `server/engine-memory.ts:57`,
+  `shared/limit-backup.ts:2`, `server/suggested-reply/light-model.ts:57`,
+  `server/perf/perf-report.ts:21`, `server/config.ts:1105`, and the
+  picture rule `shared/engine-images.ts:36`, `:40`, `:44`.
+- **P623:** the steering engine (`grok.ts:72-84`) leaves the evidence.
+  Kimi stays (`kimi.ts:84-96`, not checked again).
+- **P962:** the steering engine (`grok.ts:247`, `:251`) leaves the
+  problem. Kimi stays as the one adapter that writes a key with no file
+  mode (not checked again).
+- **P1324:** new facts. The Antigravity adapter has two thresholds now. A
+  found or saved CLI is chosen at 1.5.0 or later (`servesAcp`,
+  `server/drivers/antigravity-runtime.ts:201`, `:319`, `:333`), then
+  refused below 1.5.1 (`servedHere`, `:302-305`; `:284`). So a person's
+  own CLI at 1.5.0 is chosen and then refused with the words of the
+  Classic runtime (`:293`), with no `missing` mark, while the updater uses
+  1.5.1 (`:243-245`; `server/engine-updates-host.ts:53`). Read from the
+  code, not run. This supports P1324: one minimum, in one place. The cited
+  `antigravity-acp.ts:541`, `antigravity.ts:271-272` and
+  `antigravity-runtime.ts:232-248`, `:236-238` are `:540`, `:280-281`,
+  `:284-300`, `:288-290`.
+- **P1325:** the removed engine of `grok.ts` was the one engine that read
+  `initialize._meta.clientType` (`grok-signals.ts:6-9` at `eb9059671`). No
+  adapter sets `initializeMeta` now. The proposal stands.
+- **P615:** the cited `quiet-status.ts:323-326` and `:348` are `:325-328`
+  and `:350`.
+- **P1326:** the cited `antigravity-acp.ts:333-337` is `:332-336`.
