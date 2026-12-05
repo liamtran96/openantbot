@@ -5,7 +5,10 @@ The proposals from the research file
 (batch 8, reference commit `83d18e3af`). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
-this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
+this file. Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195:
+the update read only the backend changes from `eb9059671` to `26a102f16`
+(the section "Proposals from the changes up to `26a102f16` (v0.1.195)").
+A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
 the reference project.
 
@@ -337,6 +340,100 @@ wrong. P415 gets new lines.
   - Why: follows the reference. A soul of 24,000 bytes is hard to edit in
     a small box.
 
+## Proposals from the changes up to `26a102f16` (v0.1.195)
+
+The update read the backend of the reference from `eb9059671` (the tag
+v0.1.193) to `26a102f16` (the tag v0.1.195, 2026-12-05). It did not read
+the commits from `54a74441f` to `eb9059671`. No older proposal is
+overtaken: `server/profile-requests.ts`, `server/bot-cwd.ts:9-54` and
+`server/direct-apply.ts:18-21` keep the behaviour that P407, P409 and P425
+answer. Three older proposals get new facts:
+
+- **P407 and P425, new facts at `26a102f16`:** these lines were there at
+  `eb9059671` too. A new thread takes the `cwd` of the bot
+  (`server/store.ts:1862`). The Claude engine starts in `turn.cwd`
+  (`server/drivers/claude.ts:757`). An isolated turn that is not a guest's
+  adds each MCP server of `<cwd>/.mcp.json`
+  (`server/drivers/claude.ts:800-806`,
+  `server/drivers/claude-project-mcp.ts:6-19`), and reads only the
+  project settings (`:714`, `:865`). So a bot that sets its own `cwd`
+  makes its next Claude thread start the MCP servers of that folder. The
+  step from the thread `cwd` to `turn.cwd` in `server/index.ts` was not
+  read. The `claude.ts` lines that P407 cites (`:970`, `:1047`) are now
+  `:757` and `:856`.
+- **P409, new fact of v0.1.195:** a second rule now decides if a change
+  waits. The bot's own learned-skill writes apply also in a Cloud turn
+  that the owner did not drive (`server/direct-apply.ts:1-5`, `:23-27`;
+  `server/index.ts:13383`). `appliesNow` is now at
+  `server/direct-apply.ts:18-21`. The profile still waits in that turn
+  (`server/index.ts:3039`).
+- **P422, new fact of v0.1.195:** when two engines were removed, the range
+  had to edit two lists of driver names
+  (`packages/phone-protocol/src/approval-mode.ts:24`, `:45`), and
+  `shared/engine-images.ts:40` still tests the removed `<engine>` ACP driver.
+  This is the problem that P422 names: a list of names goes out of date
+  when the engines change.
+
+- **P1455 (plan, the new step group 2, `bot-core`). A bot on a removed
+  engine stays, and asks the person to choose an engine.** Follows the
+  reference.
+  - What the reference does: a table names each removed driver with a
+    display name and a reason that names the replacement
+    (`server/harness/registry.ts:139-143`). An engine instance saved with a
+    removed driver stays as a shadow that is unavailable, with that reason
+    (`:242-252`). The bot keeps its profile and its `modelSelection`. The
+    release note of v0.1.194 says: "Bots that used them ask you to choose
+    an engine, and your old conversations stay readable."
+  - What we do: the same. A stored engine that no driver serves gives a
+    typed "unavailable" state with its reason. The profile and the history
+    of the bot do not change.
+  - Why: follows the reference.
+- **P1456 (plan, the new step group 4 and step 9, `bot-engine`,
+  `bot-core`, with P422). The level in the profile says what the engine
+  does.** A driver capability says if the engine asks a person, and which
+  levels it has. The text of the level in the profile, and the choice of
+  levels, come from that capability, never from a list of driver names.
+  - **Problem in the reference:** on the SDK coding engine a bot with the
+    level Ask is never asked about by a card. Ask and Auto both run with
+    the reviewer of the SDK, and "The SDK raises no approval requests"
+    (`server/drivers/grok-build/driver.ts:62-65`). The profile still shows
+    Ask. The levels of each engine are lists of driver names
+    (`packages/phone-protocol/src/approval-mode.ts:24`, `:45`), and
+    v0.1.194 had to edit them. The release problems: "The approval model
+    changed" (v0.1.99, v0.1.115; v0.1.194 says "There are no `<app>`
+    approval cards on `<engine>`"), and "Sign-in to an engine, and engine
+    CLIs that change" (one engine driver replaced in v0.1.14 and v0.1.51,
+    and two engines removed in v0.1.194).
+  - Why: better than the reference. The person reads the real guard of
+    the bot. A new engine states its own capability, so no list goes out
+    of date.
+  - Source: `server/drivers/grok-build/driver.ts:62-65`, `:203-204`;
+    `packages/phone-protocol/src/approval-mode.ts:22-26`, `:41-46`;
+    `shared/engine-images.ts:40`.
+- **P1457 (plan, the new step group 2, `bot-core`). "Switch them too"
+  keeps the level of the bot.** Follows the reference.
+  - What the reference does: when a thread goes back to the model of the
+    bot and its own level needs a confirm on that engine, it takes the
+    saved level of the bot, its Auto flag and its always-allow list. It
+    takes Ask only when the level of the bot is Ask, when the grant is for
+    one thread only, or when the engine does not have that level
+    (`packages/phone-protocol/src/approval-mode.ts:115-126`,
+    `server/store.ts:2069`). Commit `36b4e3337b`.
+  - What we do: the same, in the one approval function of `bot-core`
+    (`changelog.md` section 7).
+  - Why: follows the reference.
+- **P1458 (plan, the step of recovery, `bot-core`). The "needs setup" mark
+  clears on the new default engine.** Follows the reference.
+  - What the reference does: one failed conversation makes the bot read
+    "unavailable — needs setup" to its teammates. After the person changes
+    the default model, a turn that succeeds on the new default clears each
+    failed conversation that follows the default. A conversation with its
+    own model keeps the mark (`server/host/setup-recovered.ts:1-9`,
+    `:34-44`). Commit `6a9b18bb4f`.
+  - What we do: the same. A change of the default alone does not clear
+    the mark. Only a turn that succeeds clears it.
+  - Why: follows the reference.
+
 ## The problems of the reference
 
 For the table "The problems of the reference, and the proposals" in
@@ -346,6 +443,8 @@ For the table "The problems of the reference, and the proposals" in
 - **State lost at a restart or a crash:** P408, P415.
 - **A file written over after a failed read:** P419.
 - **A feature added, then removed:** P409, P424.
+- **The approval model changed:** P1456.
+- **Sign-in to an engine, and engine CLIs that change:** P1456.
 - **The person's own engine config reaches the bots:** P407.
 
 ## Notes

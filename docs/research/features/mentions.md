@@ -22,6 +22,11 @@ or "(changed in v0.1.193)" are at those commits. The commits
 `96ff84455..238f2c67e` and `54a74441f..b73c43d5e` are not read yet. They
 belong to the catch-up batch.
 
+**Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The
+update covers only the range `eb9059671..26a102f16`, backend only. The
+section "Changes up to `26a102f16` (v0.1.195)" and each statement marked
+"(changed in v0.1.194)" are at that commit.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
 and `NOTICE`. Every other path is in the reference project, relative to its
@@ -290,7 +295,10 @@ Terms of this section:
 1. **A people-only line in a room starts no turn (Team Cloud).** Before,
    a line that tagged only a teammate went to the default responder of the
    room. Now `startGroupTurn` stores the line and returns with no turn and
-   no line that says so (`server/index.ts:10671-10673`).
+   no line that says so (`server/index.ts:10671-10673`). (Changed in
+   v0.1.194: the line now gets a reach note with the people it reached and
+   no bots, `server/index.ts:10666` at `26a102f16`; see the section
+   "Changes up to `26a102f16`", item 1.)
    1. The check runs only for a room that is not a bot-to-bot channel, in
       the mode chat, with no pointed page (`server/index.ts:10672`).
    2. The line is not people-only when any of these is true
@@ -487,6 +495,176 @@ Problems of `changelog.md` section 5 in this range:
    "All Hands", "@All Hands please" in a room is `@all` for the route
    (`server/store.ts:224`) and for the people-only check
    (`server/team-mentions.ts:37-41`). Every bot of the room answers.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers `eb9059671..26a102f16` only, backend only (`MEMORY.md`,
+2026-12-02). Each line number in this section is at `26a102f16` (the tag
+v0.1.195, 2026-12-04). One reader read the commit `f14e7def1e` in full,
+and the range diff of the other cited files. Each change below is first in
+the tag v0.1.194. Most changes run only on a Team Cloud. The window side
+(the reach note under a line, the answer box, the @ picker in three parts)
+is not read.
+
+The release note of v0.1.194 says: "Answering a mention from the Inbox
+posts your answer in that thread. Under a line where you tagged people, a
+quiet note says who it reached and who can't see the thread." And:
+"Everyone means everyone. The team's Everyone group seats only bots the
+whole team can see."
+
+1. **A tagged line says whom it reached (Team Cloud).**
+   1. A person's line that tags a teammate or a department now records
+      whom it reached: the people whose inbox got it, and the tagged
+      people or departments who cannot see the thread
+      (`server/host/team-messages.ts:271-326`).
+   2. A department counts as "cannot see" only when each listed person of
+      it, other than the writer, cannot see the thread (`:308-320`). Before,
+      such a person was left out with no sign.
+   3. The record waits in a map in memory, at most 200 lines, until the
+      room chooses who answers (`:267-268`, `:323-325`). Then `noteReach`
+      adds the field `reach: { people, bots, unseen }` to the line
+      (`:367-372`; `packages/phone-protocol/src/wire.ts:588`). `bots` are
+      the bots that the room woke.
+   4. `startGroupTurn` calls `noteReach` at four places: a people-only line
+      (with no bots), a line with no responder, the responders of a direct
+      round, and the round that the decision model chose
+      (`server/index.ts:10666`, `:10685`, `:10711`, `:10744`).
+   5. The store calls its listeners in the same tick as the write
+      (`server/store.ts:760-765`), and the listener of a person's line is
+      `personWrote` (`server/host/team-messages.ts:402-405`). So three of
+      the four calls write the note in the tick of the line. The call after
+      the decision model waits for that model (`server/index.ts:10735-10744`).
+      A restart during that wait loses the note. In a queued group of lines
+      only the last line gets `noteReach`. Each earlier line of the group
+      gets no note, and its entry stays until 200 newer lines push it out
+      (`server/index.ts:10590-10603`, `:10605`).
+   6. The record is made only in a room, and only for a line of a known
+      teammate (`server/host/team-messages.ts:323`).
+
+2. **A room with no bot passes mentions on (Team Cloud).** The place of a
+   line was the bot that owns the thread. A room that seats no bot has no
+   such bot, so a mention there reached nobody. Now `spotOf` uses the room
+   itself (`server/host/team-messages.ts:259-265`). The room "Everyone"
+   can be such a room (item 4).
+
+3. **An answer from the Inbox posts in the room thread (Team Cloud).**
+   1. A person who answers a mention line in their inbox now also posts
+      the answer as their own line in the room thread where the mention was
+      (`server/host/person-inbox.ts:393-399`). The line quotes the message
+      of the mention when that message is still in the thread. The room is
+      marked unread.
+   2. Only a person's typed answer does this. An answer that a bot or the
+      person's assistant passed on never posts in the room
+      (`server/host/person-inbox.ts:369`, `:393`;
+      `server/host/team-messages.ts:427`).
+   3. The person must be able to post in the thread: see it, and have at
+      least "chat" on each bot of the room that they see
+      (`server/host/team-messages.ts:114-119`;
+      `server/host/person-inbox.ts:226-232`). A line for a bot needs only
+      "see".
+   4. The answer box says where the answer goes: `replyIn` (the thread
+      title), or `replyPrivate` when the person cannot post there and only
+      the sender gets the answer (`server/host/person-inbox.ts:417-422`,
+      `:549`; `packages/phone-protocol/src/inbox.ts:65`, `:67`).
+   5. The room line is written before the delivery to the asker's inbox.
+      If that delivery fails, the route gives 409 and the line stays in the
+      room (`server/host/person-inbox.ts:396`, `:400-404`). The person's
+      own thread shows "not passed" (`server/host/team-messages.ts:428`).
+      The inbox line is still not marked answered. A resend with the same
+      send id returns the first line (`:422-423`), but an answer that the
+      person writes again posts a second line in the room.
+   6. The code writes the line with `store.appendMessage` only. It calls no
+      `startGroupTurn`, so the line starts no bot turn (inferred, section
+      9).
+
+4. **"Everyone" seats only the bots that everyone sees (Team Cloud).**
+   1. `ensureTeamDefaultGroup` now seats only bots whose audience is
+      "everyone". With more than 8 such bots it seats the Chiefs of each
+      department, else the first two (`server/default-groups.ts:111-120`).
+      A room with no such bot is a room for people only, with the default
+      responder `mentions`.
+   2. A security invariant: a room "Everyone" that an older server narrowed
+      (an audience floor, or a room of two departments with no bot that
+      everyone sees) is never widened. The server renames it
+      "<name> (earlier)", takes away its default mark, and opens a new
+      "Everyone" (`server/default-groups.ts:122-126`, `:130-143`).
+   3. A room "Everyone" with no member bot is visible to everyone
+      (`server/bot-visibility.ts:290`).
+   4. When a bot of "Everyone" gets a narrower audience, the server
+      updates "Everyone", and that bot leaves it (`server/index.ts:4482`;
+      `server/default-groups.ts:145-148`). At start the server syncs the
+      default rooms once (`server/index.ts:14953`).
+   5. A line in a room with no member bot does not get the line "no active
+      member" (`server/index.ts:10673`).
+   6. A department's own room now opens only for the owner, an admin or a
+      person on the list of that department, and never for a person who
+      only sees one bot of it (`server/department-access.ts:87-91`;
+      `server/routes/groups.ts:73`).
+
+5. **A line to a teammate in a working board thread (Team Cloud).** A
+   person's line in a thread whose item a bot holds goes to that bot when
+   it names the bot, or when it tags no teammate. A line that tags a
+   teammate and not the bot does not go to the bot
+   (`server/board/wiring.ts:56-59`; `server/team-mentions.ts:12-14`). See
+   [`team-board.md`](team-board.md).
+
+6. **A refused hand-off shows in the conversation (Team Cloud).** When
+   `coordinate_bots` refuses a teammate that the bot may not reach, the
+   conversation gets a row "refused" with the name of that bot
+   (`server/host/refused-handoffs.ts:57-61`;
+   `server/host/handoff-sent.ts:49-56`; `server/index.ts:2767`). Under
+   department coordination a Chief now reaches a bot of its own
+   department (`packages/phone-protocol/src/departments.ts:200-202`).
+
+7. **Smaller changes.**
+   - The transcript search of past mentions takes the answer of its worker
+     when the worker exits, not when it posts. The worker closes
+     `messages.db` after it posts (`server/host/transcript-mentions.ts:33-50`,
+     commit `44a070fd18`).
+   - A queued room line answers with its queue time `at`
+     (`server/channel-queue.ts:94`; `server/routes/channels.ts:524`,
+     `:566`, commit `8c372723c1`).
+
+8. **The text of a delegated turn.** The posted answer is the person's own
+   typed text, and the reach note holds names only. No change here builds
+   the text of a turn for another bot from model output.
+
+9. **Lines that moved** (from `eb9059671`). `server/index.ts` lost 2 lines
+   before line 4000 and 7 before line 10650. `server/team-mentions.ts`
+   gained 5 lines at its top.
+
+   | Cite at `eb9059671` | Line at `26a102f16` |
+   |---|---|
+   | `server/index.ts:10656`, `:10659`, `:10671-10673` | `:10649`, `:10652`, `:10664-10666` |
+   | `server/index.ts:4223-4241`, `:4541-4557`, `:4549` | `:4221-4239`, `:4539-4555`, `:4547` |
+   | `server/index.ts:2762`, `:3688`, `:3914` | `:2763`, `:3686`, `:3912` |
+   | `server/index.ts:7397-7399`, `:8122`, `:8129`, `:8266` | `:7390-7392`, `:8115`, `:8122`, `:8259` |
+   | `server/index.ts:11900`, `:12043` | `:11898`, `:12041` |
+   | `server/index.ts:10848-10851`, `:10861` (in other sections, "at `eb9059671`") | `:10841-10844`, `:10854` |
+   | `server/team-mentions.ts:11-23`, `:26-52`, `:54-79`, `:82-107`, `:110-124` | `:16-28`, `:31-57`, `:59-84`, `:87-112`, `:115-129` |
+   | `server/host/team-messages.ts:67`, `:250`, `:254`, `:255-258` | `:69`, `:274`, `:278`, `:281-284` |
+   | `server/host/team-messages.ts:260-261`, `:269-285`, `:297`, `:305` | `:287-288`, `:298-321`, `:382`, `:390` |
+   | `server/host/team-messages.ts:262-266` (the delivery to a tagged person) | `:289-296`, code changed: it now also records whom it reached |
+   | `server/host/team-messages.ts:271`, `:272` | `:300`, `:301` |
+   | `server/host/team-messages.ts:277-278`, `:282` (the department filter and its delivery) | `:308-312`, `:316`, code changed: it now counts the listed people who cannot see the thread |
+   | `server/routes/channels.ts:278`, `:281`, `:287-311`, `:328` | `:289`, `:292`, `:298-324`, `:339` |
+   | `server/routes/channels.ts:427`, `:455`, `:533-534` | `:440`, `:468`, `:546-547` |
+   | `server/routes/groups.ts:55-56`, `:62-116`, `:131-141` | `:57-58`, `:64-118`, `:133-143` |
+   | `packages/phone-protocol/src/departments.ts:181-193`; `packages/phone-protocol/src/wire.ts:538` | `:193-207`; `:540` |
+   | `server/host/personal-reach.ts:55-56`; `server/peer-roster.ts:202`; `server/routes/sidebar-sections.ts:107` | `:65-66`; `:233`; `:109` |
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/routes/sidebar-sections.ts` | `:107` | `:109` |
+| `server/system-prompt.ts` | `:336-341` | `:336-345` |
+
 
 ## 2. Files read completely
 
@@ -1148,6 +1326,8 @@ All of these come from stored records, not from model output. The hop brief
 | A routed reply | `routedBy {provider, probability}` (two decimals) | the bot reply | `server/index.ts:10783`, `:10802-10803` |
 | The room queue | `[botId, state, position, of, waitingForBotId]` for each waiting member | the room event | `server/room-queue.e2e.test.ts:82-86` |
 | The bot colour | `color`: one of 12 names (green, blue, red, orange, purple, cyan, pink, yellow, teal, coral, silver, chrome) | the bot record | `packages/phone-protocol/src/wire.ts:71-74`, `:284` |
+| Whom a line reached (changed in v0.1.194, Team Cloud) | `reach?: { people: string[]; bots: string[]; unseen: string[] }`, names only | the person's room line | `packages/phone-protocol/src/wire.ts:588` at `26a102f16` |
+| Where an inbox answer goes (changed in v0.1.194, Team Cloud) | `replyIn?: string` (the thread title), `replyPrivate?: true` | the inbox row | `packages/phone-protocol/src/inbox.ts:65`, `:67` at `26a102f16` |
 
 The tag itself is only text. To know which bot a stored line meant, the
 reference reads the text again with today's bots. A rename or a delete
@@ -1510,6 +1690,23 @@ names in prompts fenced and cleaned (`server/peer-roster.ts:407-409`); only a
 palette name becomes CSS (`src/lib/mentions.ts:81-82`); the mirror with the
 same `dir` and `unicode-bidi: plaintext`.
 
+**The update to `26a102f16` (v0.1.195)**
+
+16. **The reach note is stored with the line.** The reference keeps whom a
+    line reached in a map in memory until the room picks its responders
+    (`server/host/team-messages.ts:267-268`, `:323-325`, `:367-372`). A
+    restart during the wait for the decision model loses it, and the
+    earlier lines of a queued group get no note. We
+    can write the parse result and the reach with the line, in one
+    transaction. This is P1451 of [`../../plan/mentions.md`](../../plan/mentions.md).
+17. **An answer from the inbox posts in the room once.** The reference
+    writes the room line before the delivery to the asker. A failed
+    delivery leaves the line in the room, and an answer that the person
+    writes again posts a second line
+    (`server/host/person-inbox.ts:396`, `:400-404`). We can check the
+    delivery first and write both in one transaction, with a send id. This
+    is P1452.
+
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
 | Problem | Does the reference have it here? | Lines |
@@ -1518,8 +1715,24 @@ same `dir` and `unicode-bidi: plaintext`.
 | The same work done two times, or lost | **Yes.** A resend with other picks is taken as the same send. The merge joins picks across lines. Queued lines for a room that is gone are settled with no row. A held bot keeps only 20 lines. The map makes N sends with N ids. No `sendId` on a voice line | `server/send-idempotency.ts:68-70` (`:80-82` at `eb9059671`); `server/index.ts:10861`, `:10848-10851`; `server/room-holds.ts:151-159`; `src/components/MapComposer.tsx:87`; `src/components/GroupCallView.tsx:312` |
 | Who sent a message | **Partly.** The sender comes from the auth, never the body. A program is stamped `via: "api"` and its lines never merge. But a merged turn takes the first sender. On a desktop-managed server a program gets the program text and no stamp. The hop brief puts a bot's words in a node whose requester is the person | `server/routes/channels.ts:419-426`, `:474`; `server/channel-queue.ts:215`; `server/index.ts:10859`, `:9454-9459`; `server/room-roots.e2e.test.ts:559-562` |
 | A secret or an access right in the wrong place | **Access, yes.** The gate does not check picks. The room list shows hidden members, the one-to-one list shows view-only bots. A room with a view-only member hides the box, which helps. A one-to-one turn tells a bot only about bots it can reach. The decision model gets text with secrets removed | `server/host/bot-access-gate.ts:65-87`; `src/components/Composer.tsx:350`, `:353`; `src/components/bot-access/RoomComposer.tsx:6-11`; `server/index.ts:8136-8148`; `server/host/room-routing-input.ts:19` |
+| State lost at a restart (v0.1.194) | **Yes, for the reach note only.** Whom a tagged line reached waits in memory until the room picks its responders. Only the path of the decision model waits across ticks | `server/host/team-messages.ts:267-268`, `:367-372` at `26a102f16` |
+| The same work done two times (v0.1.194) | **Yes.** An inbox answer whose delivery fails stays in the room, and an answer that the person writes again posts a second line (a resend with the same send id is safe) | `server/host/person-inbox.ts:393-404` at `26a102f16` |
 
 ## 9. Not verified
+
+Not verified in the update to `26a102f16` (v0.1.195):
+
+- That the posted inbox answer starts no bot turn. The code calls only
+  `store.appendMessage` (`server/host/person-inbox.ts:396`). No store
+  listener that starts a room turn was found, but not all were read.
+- How the window draws the reach note, and the three parts of the @ picker.
+- What the old room "Everyone (earlier)" shows to its people after the
+  rename. Only the rename and the loss of the default mark were read
+  (`server/default-groups.ts:140`).
+- Other paths of a tagged line that never reach `noteReach`, besides the
+  earlier lines of a queued group. Only the four call sites were read.
+
+Not verified before:
 
 - Whether a model reads the hop brief `Mentioned by … (hop N): …`. It is
   stored on the assignment (`server/runtime-coordinator.ts:380`) and shown

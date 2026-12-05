@@ -12,6 +12,10 @@ the reference project.
 - **Steps:** 2 and 14, the gap of rooms, and later (the team map).
 - **State:** all open. P937 to P945 come from the update to `fa1a92378`
   (after v0.1.187) and wait for their P-numbers.
+- **Update of 2026-12-05:** updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The update covers only the range
+  `eb9059671..26a102f16`, backend only. The new proposals are P1451 and
+  P1452, at the end of this file.
 - **The main finding:** the reference keeps a message as plain text. It does
   not store which bot a tag meant, and it reads the text again each time: on
   the server to choose who answers, and in the window to draw the chips. In
@@ -474,3 +478,88 @@ proposals become a recorded gap.
 - The research file of this feature had its last update at `54a74441f`.
   The commits `54a74441f..b73c43d5e` (v0.1.192) are not read for it. The
   catch-up batch reads them.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read `eb9059671..26a102f16`, backend only. The research file
+has the facts in its section "Changes up to `26a102f16` (v0.1.195)". Each
+line of the reference here is at `26a102f16`. Both changes run only on a
+Team Cloud, so both proposals wait for P351 of
+[`chat-and-teams-site.md`](chat-and-teams-site.md) ("Is team mode in
+scope?"). With one person, they become a recorded gap. The agent numbered
+the proposals P1451 and P1452. The main session gives the P-numbers.
+
+- **P1451 (plan, the step of rooms, with P1281). Whom a line reached is
+  stored with the line, in the same transaction.**
+  - Kind: better than the reference. What the person sees follows the
+    reference of v0.1.194: under a line that tags people or a department, a
+    note names the people it reached, the bots it woke, and the tagged
+    people or departments who cannot see the thread.
+  - **Problem in the reference:** the server keeps whom a line reached in
+    a map in memory, at most 200 lines, until the room picks its responders
+    (`server/host/team-messages.ts:267-268`, `:323-325`). Only then does
+    `noteReach` write the note on the line (`:367-372`;
+    `server/index.ts:10666`, `:10685`, `:10711`, `:10744`). The store
+    calls its listeners in the same tick as the write
+    (`server/store.ts:760-765`), so three of the four calls write the note
+    in the tick of the line. The fourth waits for the decision model of
+    the room (`server/index.ts:10735-10744`). A restart during that wait
+    loses the note. In a queued group of lines, only the last line gets
+    `noteReach`. Each earlier line of the group gets no note, and its entry
+    stays until newer lines push it out (`server/index.ts:10590-10603`,
+    `:10605`). The
+    release problem:
+    "State lost at a restart or a crash" (v0.1.24, v0.1.165, v0.1.180).
+  - What: the one parse of P1281 gives the people and the departments of a
+    line. The store writes the line, the people it reached and the unseen
+    names in one transaction. The room adds the woken bots in the
+    transaction that starts the round.
+  - Source: `server/host/team-messages.ts:259-372`;
+    `packages/phone-protocol/src/wire.ts:588`.
+
+- **P1452 (plan, the step of the person's inbox, P353). An answer from the
+  inbox posts in the room thread once.**
+  - Kind: better than the reference. What the person sees follows the
+    reference of v0.1.194: a person's typed answer to a mention line is
+    also their own line in the room thread, when they may post there. An
+    answer that a bot or an assistant passed on never posts.
+  - **Problem in the reference:** the server writes the room line first,
+    then delivers the answer to the asker's inbox. If that delivery fails,
+    the route gives 409, the room line stays, and the inbox line is not
+    marked answered (`server/host/person-inbox.ts:393-404`). The person's
+    own thread then shows "not passed" (`server/host/team-messages.ts:428`),
+    while the room already has the answer. A resend with the same send id
+    is safe (`:422-423`), but an answer that the person writes again posts
+    a second line in the room. The release problem: "The
+    same work done or delivered two times, or lost" (v0.1.182 "a steered
+    message is no longer sent twice", v0.1.190, v0.1.193).
+  - What:
+    1. Check that the asker has an inbox before any write.
+    2. Write the room line, the inbox delivery and the answered mark in one
+       transaction, with a send id from the client (decision D17).
+    3. Keep the rule of the reference: only the person's typed words post
+       (`server/host/person-inbox.ts:369`, `:393`;
+       `server/host/team-messages.ts:427`).
+  - Source: `server/host/person-inbox.ts:226-232`, `:369-422`;
+    `server/host/team-messages.ts:114-119`, `:420-430`.
+
+### New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P1281 (one parse gives all addressees).** One more reader of a tag: the
+  board decides with `tagsTeammate` whether a person's line in a working
+  thread goes to the holder bot (`server/team-mentions.ts:12-14`;
+  `server/board/wiring.ts:56-59`). It uses the bot names that are not
+  hidden, the same set as the people-only check
+  (`server/index.ts:11343`). The inbox of a person's line now also counts
+  a tagged department whose listed people cannot see the thread
+  (`server/host/team-messages.ts:308-320`). The cites of P1281 moved:
+  `server/team-mentions.ts:11-107` → `:16-112`;
+  `server/host/team-messages.ts:247-315` → `:271-400`.
+- **P351 (is team mode in scope).** The room "Everyone" of a Team Cloud now
+  seats only bots that everyone sees, and an older narrowed "Everyone" is
+  kept as "<name> (earlier)", never widened
+  (`server/default-groups.ts:111-143`). A department's own room opens only
+  for its listed people, the owner and the admins
+  (`server/department-access.ts:87-91`). Both are access fixes of v0.1.194
+  ("Everyone means everyone", "Other departments' groups no longer appear
+  in your sidebar").

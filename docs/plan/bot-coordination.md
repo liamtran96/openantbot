@@ -32,6 +32,9 @@ the reference project.
   reference at `eb9059671` (the tag v0.1.193). The new proposals are
   P1287 to P1290. Their
   lines are at `eb9059671`.
+- **Update of 2026-12-05:** Updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The new proposals are P1446 and P1447. Their lines are at
+  `26a102f16`. 
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -673,3 +676,97 @@ the department tags are for the plan files of other features.
   3.18 said that the same audience decides reach. Since v0.1.193 the
   audience counts the department people, and a policy can bridge two
   audiences. The update corrected both places.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read `351b0d1471`, `c781add36b`, `7f492baf24` and
+`97d335bfb6` in full. The research file has the section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`. The department rule and the team's rules are in
+[`team-structure.md`](team-structure.md) P1442 to P1445.
+
+- **P1446 (decision, step 14, with P1287 and P221). The crossing of a
+  hand-off is a typed field of its row, set once at the send, and each
+  part reads the field.** The runtime stores `crossing: SameAudience |
+  Bridge` on the hand-off row in the same transaction as the row
+  (`AGENTS.md`). A `Bridge` row opens for nobody, acts for nobody, takes
+  no level, no folder and no lent computer, and carries no files of the
+  sender. Its result goes back to the sender as a typed result that the
+  sender's people see only when they see the target (P1287 option c).
+  Follow the reference for each of these limits.
+  - **Problem in the reference:** the bridge came in v0.1.193 with no such
+    limit. Bridged work took the sender's level, folder, acting person
+    and lent computer, until v0.1.194 added the invariant ("Security: work
+    handed to another department carries nothing of the sender's
+    people", `server/host/personal-reach.ts:8-10`). The fix computes
+    `bridgeOnly` again at eight places from the live audiences and the
+    live department file (`server/host/personal-reach.ts:49`, `:85`,
+    `:92`, `:111`, `:117-118`; `server/host/delegated-level.ts:40`;
+    `server/host/spawn-level.ts:40`; `server/index.ts:13504-13506`,
+    `:13534`). A new path must remember to ask. The files of the call are
+    not asked (`server/index.ts:13535`), and off a Team Cloud the opener
+    stays the usual one (`server/host/personal-reach.ts:111`). The release
+    problem: "A secret or an access right in the wrong place" (v0.1.193,
+    fixed in v0.1.194).
+  - Why: better than the reference. One field that the compiler makes
+    each part read cannot be forgotten by a new path.
+  - Options:
+    - (a) As above.
+    - (b) Follow the reference: compute the crossing at each place.
+- **P1447 (plan, step 14, `bot-core`, `bot-protocol`). A refusal is a typed
+  value, made once where the check refuses, and both the bot and the
+  window get that value.** `HandoffRefusal { target, reason: Audience |
+  Department(DepartmentWall) | TeamRule(Never | Only | Blocked), chief:
+  Option<BotId> }`. The bot gets a text rendered from the value. The row
+  in the window stores the same value.
+  - **Problem in the reference:** the check knows a typed reason
+    (`shared/department-reach.ts:57`, `:73`), but the bot gets a plain
+    string with HTTP 403 (`server/index.ts:13459-13460`). The window row
+    and the end of a routine run compute the reason again later
+    (`server/host/handoff-sent.ts:49-55`;
+    `server/host/refused-handoffs.ts:50-51`, `:57-60`;
+    `server/peer-roster.ts:187-190`). A rule change between the two shows
+    a reason that did not refuse. The rows are made for any answer of 400
+    or more, also one that refused for another cause. The release
+    problem: none. This is a judgment call; our rule in `AGENTS.md` asks
+    for typed refusals.
+  - Why: one value gives one truth to the bot and the person.
+
+## New facts for proposals that exist (v0.1.195)
+
+- **P1287.** The outbound side is now enforced at runtime, not only by a
+  prompt line: bridged work opens for nobody on a Team Cloud, acts for
+  nobody, takes no level, no folder and no lent computer, and a private
+  chat cannot send it (`server/host/personal-reach.ts:8-10`, `:84-92`,
+  `:110-118`; `server/host/delegated-level.ts:36-40`;
+  `server/host/spawn-level.ts:40`; `server/bot-cwd.ts:57-62`; commit
+  `351b0d1471`, v0.1.194). The result still comes back into the sender's
+  thread, so option c of P1287 stays better than the reference. See P1446.
+- **P1288.** The hook `coordinationChanged` still has no value in
+  `server/index.ts`. The room "Everyone" now clears `crossDepartment`
+  (`server/default-groups.ts:157`); a room across departments still keeps
+  its mark (`:224`).
+- **P1289.** A change of the department rule or of the team's rules now
+  also changes reach. `reachProblem` runs these at the report too
+  (`server/host/room-access.ts:34-43`), so a running hand-off can fail at
+  its report after a rule change. Not verified by a test.
+- **P224.** Its citation `server/bot-link/link.ts:367-371` (at
+  `e1cc6a290`) is now `server/bot-link/link.ts:189-193`, and the set
+  `waking` is in `server/bot-link/link-peers.ts:38` (split by
+  `1c68b23155`, v0.1.195).
+- **P227.** The department directory now ends with a line about the
+  department rule (`server/section-context.ts:469`;
+  `server/department-wall.ts:82-89`). It is built from stored names.
+
+## Corrections for the research files (v0.1.195)
+
+- Lines of the v0.1.193 proposals that moved: `server/host/personal-reach.ts:55-56`
+  → `:65-66`, `:74` → `:86`, `:79-80` → `:91-92` (changed), `:100` →
+  `:119`; `server/host/room-access.ts:33-35` → `:34-43` (changed), `:69`
+  → `:74`, `:92-98` → `:97-103`; `server/department-access.ts:107-116`
+  → `:115-124`; `server/section-context.ts:278-292` → `:283-297`, `:456`
+  → `:464`; `server/routes/sidebar-sections.ts:77` → `:79`;
+  `server/index.ts:3688` → `:3686`, `:8134` → `:8127`, `:9407` →
+  `:9400`, `:10672-10673` → `:10665-10666`, `:4549` → `:4547`, `:11900`
+  → `:11898`; `server/default-groups.ts:149` and `:168` are gone, `:223`
+  → `:224`.

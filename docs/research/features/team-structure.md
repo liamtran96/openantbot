@@ -31,6 +31,12 @@ they changed has the mark "(changed in v0.1.190)". The changes from
 v0.1.192) are in "Changes up to `b73c43d5e` (v0.1.192)". A fact that they
 changed has the mark "(changed in v0.1.192)".
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The changes
+from `eb9059671` to `26a102f16` are in "Changes up to `26a102f16`
+(v0.1.195)". Each line in that section is at `26a102f16`. A fact that
+they changed has the mark "(changed in v0.1.194)" or "(changed in
+v0.1.195)".
+
 ## 1. In short
 
 The special terms, one time each:
@@ -819,6 +825,206 @@ that kind in the same release: the words of a confined thread no longer
 reach an inbox by a tag (`server/host/team-messages.ts:250`), and the
 owner of a room thread that the caller cannot see is no longer set
 (`server/routes/channels.ts:281`).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+Each line number in this section is at `26a102f16` (the tag v0.1.195),
+unless it names another commit. This file was read before at
+`eb9059671`. One reader read the commits `c781add36b`, `7f492baf24`,
+`351b0d1471` and `97d335bfb6` in full (all backend files and tests). It
+read only the range change of the other cited files. `git tag --contains`
+gives v0.1.194 for the first three commits and v0.1.195 for `97d335bfb6`.
+`server/index.ts` (15000 lines and more) was read in ranges only. The work
+handed across the department bridge is in
+[`bot-coordination.md`](bot-coordination.md) "Changes up to `26a102f16`".
+This section gives only what changes departments, reach and authority.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A department rule decides how bots of two departments reach each other on their own: `"open"` (all bots), `"chiefs"` (only through the Chiefs) or `"closed"` (not at all). It is the field `reach` of the coordination record. An absent field is `"open"` | `c781add36b` | v0.1.194 | `packages/phone-protocol/src/departments.ts` (`DepartmentReach`, `DEPARTMENT_REACHES`); `server/section-context.ts:63`; `server/routes/sidebar-sections.ts:34-35` | 1, 3.1, 4 |
+| The rule is one pure function `departmentWall(from, target, reach, bots)`. It gives `"closed"`, `"through-own-chief"`, `"through-their-chief"`, `"no-chief"` or null | `c781add36b` | v0.1.194 | `shared/department-reach.ts:73`, `:78-90` | 3.1 |
+| These pairs are never walled: a bot outside any department, two bots of one department, the person's own default bot, a Chief that a person owns with that person's bots, and a Chief in charge of the other department | `c781add36b` | v0.1.194 | `shared/department-reach.ts:78-85` | 3.1 |
+| A Chief is "in charge of" a department when nobody owns it and the department is its own or is in `managedSections`. A hidden Chief does not count. A department with no Chief "speaks for itself": each of its bots may reach a Chief | `c781add36b` | v0.1.194 | `shared/department-reach.ts:14-19`, `:21-28`, `:31-34` | 3.1 |
+| `canReach` adds the department rule after the audience check. The roster, the name lookup and the refusals all follow | `c781add36b` | v0.1.194 | `server/peer-roster.ts:154-156`, `:162-172`, `:197`, `:278` | 1, 3.1 |
+| The rule lives in a module variable that the server sets at start. While it is not set, `canReach` allows (`?? true`) | `c781add36b` | v0.1.194 | `server/peer-roster.ts:141-148`, `:155`; `server/department-wall.ts:101-111`; `server/index.ts:3686` | 3.1 |
+| The comment "Departments are folders, not walls" over `canReach` is gone. The doc line now says: "the bots' audiences, then the team's department rule, decide reach; reaching a bot grants no authority over it" | `c781add36b` | v0.1.194 | `server/peer-roster.ts:153` | 1 |
+| A Team Cloud with no rule gets one at start, and the server saves it: `"open"` when the team already has departments, `"chiefs"` when it has none. Off a Team Cloud nothing is saved | `c781add36b` | v0.1.194 | `server/department-wall.ts:95-98`, `:101-111` | 3.13 |
+| `PUT /api/sidebar-sections/coordination` takes `reach`. A body without it keeps the stored rule. The route stays admin only: it is not in `CLIENT_ALLOW` | `c781add36b` | v0.1.194 | `server/routes/sidebar-sections.ts:135-142`, `:138`; `server/request-auth.ts:535-539` | 3.13 |
+| The system prompt of a bot in a department gets one line about the rule, at the end of the department directory | `c781add36b` | v0.1.194 | `server/department-wall.ts:82-89`; `server/section-context.ts:415`, `:469`; `server/index.ts:8127` | 3.14 |
+| The overview of a bot says who it works with while a rule limits it | `c781add36b` | v0.1.194 | `server/department-wall.ts:75-80`; `server/bot-overview.ts`; `server/index.ts:3010` | 3.1 |
+| A Team Cloud reads the team's coordination rules from the signed rules of its admin portal: a floor (`reach` "chiefs" or "closed"), one-way department blocks, and for each bot `only`, `never` and `also` lists | `7f492baf24` | v0.1.194 | `server/cloud-team-policy.ts:40`, `:72`; `shared/department-reach.ts:38-46` | 3.1, 4 |
+| The team runs the stricter of the app's rule and the floor | `7f492baf24` | v0.1.194 | `shared/department-reach.ts:50-51`; `server/department-wall.ts:20-22` | 3.1 |
+| Blocks, `only` and `never` hold everywhere: in one department, in a room, for a Chief and for the person's own default bot. `also` lets a bot past the department rule only, and never past the bridge between two audiences | `7f492baf24` | v0.1.194 | `shared/department-reach.ts:57-66`, `:68-69`; `server/department-wall.ts:24-25`, `:47-51`; `server/host/room-access.ts:37-38` | 3.1 |
+| Kept rules never lapse, because they only restrict. `also` widens, so it holds only while the admin portal confirmed the rules in the last 15 minutes | `7f492baf24` | v0.1.194 | `server/team-coordination-rules.ts:20-27`; `server/cloud-team-policy.ts:4-6`, `:34`, `:193`, `:197` | 3.1 |
+| Each check-in names what this version reads (`supports`). The roster of departments and bots goes only when the portal asks for it (`wants: ["roster"]`): names, department and a Chief mark, no hidden bot, no default bot of a person, nobody's address | `7f492baf24` | v0.1.194 | `server/cloud-team-policy.ts:60`, `:129-136`, `:189`, `:256`; `server/department-wall.ts:116-124`; `server/team-coordination-rules.ts:5-10` | 4 |
+| The meta of the departments carries `ruleFloor`. A person who sees only some departments still sees the rule and the floor | `7f492baf24` | v0.1.194 | `server/section-context.ts:390-391`; `packages/phone-protocol/src/departments.ts` (`filterDepartmentMeta`) | 4 |
+| The roster also names the AI models that the bots can run on: engine (driver kind), model id and label, at most 200. Only on a Team Cloud. The list is read in the background, so the first check-in can have none | `97d335bfb6` | v0.1.195 | `server/team-coordination-rules.ts:5-10`, `:29-35`; `server/cloud-team-policy.ts:61`, `:135`; `server/index.ts:15019` | 4 |
+| The default room "Everyone" seats only bots that everyone sees. A room "Everyone" that an older version narrowed gets the name "... (earlier)", and a new one takes its place. The new room clears `crossDepartment` | `f14e7def1e` (not owned here, range change only) | v0.1.194 | `server/default-groups.ts:111-121`, `:122-126`, `:130`, `:140`, `:157` | 3.4 |
+| A department default holds at most 100 MCP servers (was 50) | `b13a408317` (range change only) | v0.1.195 | `server/mcp-registry.ts:117`; `server/routes/sidebar-sections.ts`, `server/section-context.ts` (`defaultsBodySchema`, `departmentBotDefaultsSchema`) | 3.7 |
+| In `propose_team_setup`, the `mcpServers` list of an update holds at most `MAX_MCP_SERVERS_TOTAL` (100) names. It was 20. The limit of 20 servers for each bot is gone | `b13a408317` (range change only) | v0.1.195 | `server/drivers/agents-catalog.ts:417`; `server/mcp-registry.ts:117` | 3.7 |
+
+**A hand-off to another department, step by step (rule "chiefs").**
+
+1. The bot calls `coordinate_bots`. The route `coordinateHere` resolves
+   each name or id with `resolveTeammate` (`server/index.ts:13459`).
+2. `resolveTeammate` finds the target among the bots that the sender cannot
+   reach (`server/peer-roster.ts:278`). It returns the error of
+   `reachRefusal` (`:162-172`).
+3. `reachRefusal` asks the department rule first (`:164`). The text comes
+   from `refusal` (`server/department-wall.ts:55-73`): "Finder is in
+   Research, and departments on this team reach each other through their
+   Chiefs, so nothing was sent. Hand it to Atlas instead, who is in charge
+   of Engineering, and say what you need from Research."
+4. The route answers 403 with that text (`server/index.ts:13460`). The bot
+   gets it as the tool error.
+5. A second check runs when the work is placed, starts and reports:
+   `reachProblem` (`server/host/room-access.ts:34-43`). The team's own
+   rules come first (`:37-38`). The department rule is skipped only when
+   the sender is a member of the room of the hand-off (`:39-40`).
+6. The window shows a row "Couldn't reach ..." with
+   `handoffRefused.reason` "department" or "rules"
+   (`server/host/handoff-sent.ts:49-55`).
+
+**Where each name of a refusal comes from.** The target name, the two
+department names and the Chief name come from the stored bot records,
+through `peerName` (`server/department-wall.ts:18`, `:34-37`, `:39-42`,
+`:60`). The text of the team's rules uses the bots' own departments, not a
+text of the portal (`:26-33`). The refusal goes back into the turn of the
+sender, not into a delegated turn. So this range adds no path from model
+output to the opening text of a delegated turn. But the refusal tells the
+bot to hand the work to the Chief "and say what you need". That next call
+is an ordinary `coordinate_bots` call, and its `message` (model output)
+opens the Chief's turn, as before this range
+([`bot-coordination.md`](bot-coordination.md) 3.9, 3.13).
+
+**The refusal type.** Inside the server the reason is typed: `DepartmentWall`
+(`shared/department-reach.ts:73`) and `"never" | "only" | "blocked"`
+(`:57`). The bot gets a plain string with HTTP 403. The window gets
+`reason`, which `refusalReason` computes again when the row is written
+(`server/peer-roster.ts:187-190`; `server/host/refused-handoffs.ts:50`).
+
+**Gaps (read from the code, not run).**
+
+- **The rule fails open while it is not set.** `canReach` ends with
+  `departmentWall?.allows(from, target) ?? true`
+  (`server/peer-roster.ts:155`). The server sets the rule at
+  `server/index.ts:3686`. Code that runs before that line, or a test that
+  does not set it, sees no wall.
+- **Two fields say "chiefs".** `coordination.mode` "all" or "chiefs" is
+  the bridge between two audiences (v0.1.193). `coordination.reach` is
+  the new rule. Both are in one record and one route
+  (`server/routes/sidebar-sections.ts:34-38`).
+- **A room opens the rule, also a room that a Chief made.** The comment
+  says "a room people put them both in" (`server/host/room-access.ts:32`),
+  but the code checks only that the sender is a member (`:39-40`). A
+  Chief can make a room with each bot that it reaches
+  (`server/index.ts:13990-13991`). Under "chiefs" a Chief reaches another
+  department's Chief. So a Chief can put its specialist and that Chief in
+  one room, and the specialist then hands work to that Chief directly.
+- **The reason in the row can differ from the refusal.** It is computed
+  again later (see above). A rule change between the two gives a wrong
+  reason.
+- **A rule change tells nobody.** The hook `coordinationChanged` still has
+  no value in `server/index.ts` (no match at `26a102f16`). A hand-off
+  that runs can then fail at its report (step 5 above).
+
+**Relation to `changelog.md`.** Section 6, row "Departments", gets one
+more step: walls (v0.1.125), folders (v0.1.128), people (v0.1.193), and
+now walls again through the Chiefs (v0.1.194). A new Team Cloud starts
+with "chiefs". This is the fourth change of direction for departments.
+
+### Lines that moved
+
+The section "Changes up to `eb9059671`" gives lines at `eb9059671`. These
+are the same text at `26a102f16`. A line with "changed" has new text.
+
+| What | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| The file shape of `section-contexts.json` | `server/section-context.ts:34-48` | `:38-52` |
+| Department defaults schema | `server/section-context.ts:63-72` | `:68-77` |
+| A bad file reads as no departments | `server/section-context.ts:97-151`, `:147-150` | `:102-156`, `:152-155` |
+| The cache of the people | `server/section-context.ts:278-292` | `:283-297` |
+| Defaults read and write | `server/section-context.ts:341-365` | `:346-370` |
+| The brief in the prompt | `server/section-context.ts:389-401` | `:396-408` |
+| The department directory | `server/section-context.ts:404-463` (`:412-417`, `:459-463`) | `:411-472` (`:420-425`, `:467-472`); the rule line at `:469` (changed) |
+| `audienceOf` | `server/department-access.ts:108-116` | `:116-124` |
+| Who manages a department | `server/department-access.ts:121-130` | `:129-138` |
+| `departmentPlusPeople` | `server/department-access.ts:95-105` | `:103-113` |
+| `canReach` | `server/peer-roster.ts:142-144` | `:154-156` (changed: the department rule) |
+| The comment "folders, not walls" | `server/peer-roster.ts:140-141` | gone (changed); see `:153` |
+| `reachRefusal` | `server/peer-roster.ts:152` | `:166` (changed: the rule is asked first at `:164`) |
+| The personal reach of the bridge | `server/host/personal-reach.ts:41-42`, `:56`, `:74`, `:80`, `:100` | `:46-47`, `:66`, `:86`, `:92` (changed), `:119` |
+| The list of the people routes | `server/request-auth.ts:512-516` (`:515`) | `:535-539` (`:538`) |
+| `requiredScope` | `server/request-auth.ts:564-571` | `:587-594` |
+| The editor fields | `server/request-auth.ts:610-616`, `:630-634` | `:633-639`, `:653-657` |
+| `POST /api/groups/default` in `CLIENT_ALLOW` | `server/request-auth.ts:440` | `:462` |
+| The people routes | `server/routes/sidebar-sections.ts:105-116` (`:109`), `:117-132`, `:133-141`, `:174-199` (`:183-185`) | `:107-118` (`:111`), `:119-134`, `:135-143` (changed: `reach`), `:176-201` (`:185-187`) |
+| The people list schema | `server/routes/sidebar-sections.ts:18-31` | `:19-32` |
+| Default groups | `server/default-groups.ts:110-180`, `:194-235`, `:223`, `:228-231` | `:111-181` (changed: "Everyone"), `:195-236`, `:224`, `:229-232` |
+| Room visibility | `server/bot-visibility.ts:306-313`, `:321-326`, `:471` | `:307-314`, `:322-327`, `:472` |
+| Skills library audience | `server/host/skills-library.ts:137-149` | `:140-152` |
+| Tag line of a confined thread | `server/host/team-messages.ts:250` | `:274` |
+| Owner of a room thread | `server/routes/channels.ts:281` | `:292` |
+| Default groups routes | `server/routes/groups.ts:62-110`, `:82` | `:64-112`, `:84` |
+| `useDefaults: false` | `server/new-bot-defaults.ts:144` | `:145` |
+| `server/index.ts` | `:954`, `:1184-1196`, `:3550`, `:3688`, `:8134`, `:11941`, `:12003` | `:955`, `:1185-1197`, `:3548`, `:3686` (changed), `:8127` (changed), `:11939`, `:12001` |
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/section-context.ts` | `:12-26` | `:14-30` |
+| `server/section-context.ts` | `:13-29` | `:15-33` |
+| `server/section-context.ts` | `:34-48` | `:38-52` |
+| `server/section-context.ts` | `:27-28` | `:31-32` |
+| `server/section-context.ts` | `:113-124` | `:118-129` |
+| `server/section-context.ts` | `:63-72` | `:68-77` |
+| `server/section-context.ts` | `:389-401` | `:396-408` |
+| `server/section-context.ts` | `:404-463` | `:411-472` |
+| `server/section-context.ts` | `:341-365` | `:346-370` |
+| `server/section-context.ts` | `:278-292` | `:283-297` |
+| `server/section-context.ts` | `:412-417` | `:420-425` |
+| `server/section-context.ts` | `:459-463` | `:467-472` |
+| `server/section-context.ts` | `:97-151` | `:102-156` |
+| `server/section-context.ts` | `:147-150` | `:152-155` |
+| `server/section-context.ts` | `:121-122` | `:126-127` |
+| `server/section-context.ts` | `:80-83` | `:85-88` |
+| `server/direct-apply.ts` | `:1-5` | `:1-6` |
+| `server/direct-apply.ts` | `:17-20` | `:18-21` |
+| `server/drivers/agents-catalog.ts` | `:120-121` | `:123-124` |
+| `server/drivers/agents-catalog.ts` | `:773` | `:783` |
+| `server/drivers/agents-catalog.ts` | `:906` | `:913` |
+| `server/drivers/agents-catalog.ts` | `:381-383` | `:384-386` |
+| `server/drivers/agents-catalog.ts` | `:350-373` | `:353-376` |
+| `server/drivers/agents-catalog.ts` | `:415-421` | `:418-424` |
+| `server/routes/sidebar-sections.ts` | `:45-59` | `:47-61` |
+| `server/routes/sidebar-sections.ts` | `:105-116` | `:107-118` |
+| `server/routes/sidebar-sections.ts` | `:109` | `:111` |
+| `server/routes/sidebar-sections.ts` | `:174-199` | `:176-201` |
+| `server/routes/sidebar-sections.ts` | `:183-185` | `:185-187` |
+| `server/routes/sidebar-sections.ts` | `:133-141` | `:135-143` |
+| `server/routes/sidebar-sections.ts` | `:117-132` | `:119-134` |
+| `server/routes/sidebar-sections.ts` | `:18-31` | `:19-32` |
+| `server/routes/sidebar-sections.ts` | `:54-97` | `:56-99` |
+| `server/routes/sidebar-sections.ts` | `:42` | `:44` |
+| `server/routes/sidebar-sections.ts` | `:63` | `:65` |
+| `server/routes/sidebar-sections.ts` | `:51-55` | `:53-57` |
+| `server/new-bot-defaults.ts` | `:144` | `:145` |
+| `server/drivers/agents-call.ts` | `:503-509` | `:468-474` |
+| `server/drivers/agents-call.ts` | `:539-543` | `:504-508` |
+| `server/drivers/agents-call.ts` | `:512` | `:477` |
+
+The text of these cited lines changed in this range. Nobody checked
+them again at `26a102f16` (see "Not verified"): `server/direct-apply.ts:1-4`, `server/drivers/agents-catalog.ts:748`, `server/drivers/agents-catalog.ts:384-414`, `server/drivers/agents-call.ts:177-189`.
+
+These citations name more than one range, and the map did not move
+them: `server/section-context.ts:12-26, 76-79`.
+
 
 ## 2. Files read completely
 
@@ -1945,6 +2151,14 @@ Our crates have little of this now: `bot-protocol` has `BotId`, `ThreadId`,
 
 ## 8. Where we can be better
 
+The update to v0.1.195 adds the proposals P1442 to P1445 in
+[`../../plan/team-structure.md`](../../plan/team-structure.md): the
+department rule as an argument that cannot be missing (P1442), one field for
+the reach between departments (P1443), a room that does not open the rule
+(P1444), and the team's rules from a portal (P1445, later, follows the
+reference).
+
+
 1. **Keep reach and authority as two checks.** This follows the reference
    (`server/peer-roster.ts:25-26`). Reason: it is the end state after two
    reversals, and it keeps "may talk" and "may change" apart. At
@@ -2078,6 +2292,21 @@ reference has here:**
   - `chat-and-teams.mdx:55, 75-80`.
 
 ## 9. Not verified
+
+- The update of 2026-12-05 (`26a102f16`):
+  - No test of the reference was run. The facts come from the code and
+    the test sources.
+  - Whether code runs `canReach` before `server/index.ts:3686` sets the
+    department rule. The rule then allows each pair
+    (`server/peer-roster.ts:155`).
+  - Whether a person, not a Chief, is the only maker of most rooms in
+    practice. The Chief's room tool lets a room join a specialist and
+    another department's Chief (`server/index.ts:13990-13991`;
+    `server/host/room-access.ts:39-40`). No test covers it.
+  - What the admin portal does with the roster and the model list. The
+    portal is in another repository.
+  - The window (`src/`): the Coordination dialog and the Team map were
+    not read.
 
 - The race of the `create_bot` counter, the save failure of
   `setChiefOfStaff` and the lost grant of `department-grants.ts` come from

@@ -8,6 +8,12 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the card table in `bot-protocol`, the stored server and
 its key in `bot-core`, and the cards in `crates/bot-desktop/ui` (section 7).
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The file was
+last updated at `54a74441f`. This update read only the range
+`eb9059671..26a102f16`, so it covers only the changes of that range
+(section "Changes up to `26a102f16` (v0.1.195)"). The commits from
+`54a74441f` to `eb9059671` are not read for this file.
+
 Read on 2026-11-26 at commit `96ff84455` of the reference project. The HEAD
 of the local clone was `96ff84455`, so the readers read the files directly.
 All paths are in the reference project unless a line says "ours". The
@@ -148,6 +154,93 @@ off" are the same.
   `:495-503` and `:500`. Those numbers were already stale at `fa1a92378`.
 - `server/key-hint.ts` has 38 lines, `src/components/keys/key-catalog.ts`
   303, `electron/credential-patch.mjs` 98, `server/outbound-hold.ts` 118.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+Each line number in this section is at `26a102f16` (2026-12-05, the tag
+v0.1.195). This update read only `eb9059671..26a102f16`. The UI files of
+the cards (`src/`) are not read (backend only). The approval rules do not
+change: `server/auto-approve.ts`, `server/outbound-hold.ts`,
+`server/provider-tool-allow.ts` and `shared/outbound.ts` have no diff in
+the range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The Claude engine runs on the Agent SDK. At Full access the turn runs in `bypassPermissions`, so no request reaches the server. Below Full access the person's own servers are not pre-allowed, and each call goes through the SDK callback `canUseTool`, which sends `request.opened` to the server. The flag `--permission-prompt-tool mcp__ogb__approve` is gone | `963b643762` | v0.1.195 | `server/drivers/claude.ts:676-680`, `:789-797`, `:858-859`, `:971-990`, `:1014`; `server/drivers/claude-asks.ts:117` | 3.6 (the path of a call; the gap stays) |
+| A new engine, the SDK coding engine, replaces two ACP engines. It is built on the ACP driver, so it gets the person's own MCP servers, and the contact-card servers with them. "The SDK raises no approval requests": below Full access only the SDK's own reviewer runs. Only the control of the local computer is turned off | `b9f47c2692`, `08555d2757` | v0.1.194 | `server/drivers/grok-build/driver.ts:62-66`, `:195-196`, `:203-204`; `server/drivers/acp/capabilities.ts:8`; `server/drivers/turn-mcp.ts:43-55` | 3.6 (a new path with no card) |
+| A bot can use every server of the install, up to 100. The limit of 20 for each bot is gone. So a bot with no list now gets each server that is on, up to 100 | `b13a408317` | v0.1.195 | `server/mcp-registry.ts:117`, `:120-122`, `:125-127`; `server/routes/bot-patch.ts:400-402` | 3.7 |
+| On a Team Cloud, a server that the team has not connected yet becomes the person's own when it is first connected. A sign-in card (AgentMail, AgentPhone) saves no credential value, so it becomes the person's own at its first sign-in. A key card (Vapi, Telnyx) saves the key as a header value, so it stays the team's | `5f6c54751d` | v0.1.195 | `server/host/team-connections-host.ts:9-10`, `:109-112`, `:116-122`, `:516-519`; `server/host/mcp-config.ts:153`, `:176`; `server/mcp-oauth.ts:314-316`, `:329`; `server/mcp-probe.ts:133` | 3.7 |
+| The probe of a server removes each provider key in all letter cases of its name | `29c1044b86` | v0.1.194 | `server/mcp-probe.ts:65` | 3.4 (no change of the result) |
+
+**What this means for a contact-card call.**
+
+1. On the Claude engine, the gap of section 3.6 stays. At Full access no
+   request is made (`server/drivers/claude.ts:678`, `:858-859`). Below
+   Full access the request goes to `autoVerdict` as before
+   (`:971-990`, `:1014`). The bot's rule "Sending on your behalf" is still
+   not read on this path.
+2. On the SDK coding engine, a contact-card tool runs with no card at each
+   level. The server attaches the person's servers for each engine with
+   `customMcp`, with no condition on the level (`server/index.ts:7766-7768`).
+   The person's servers are mounted (`server/drivers/turn-mcp.ts:43-55`,
+   `server/drivers/acp/capabilities.ts:8`), but the engine sends no
+   approval request (`server/drivers/grok-build/driver.ts:62-63`, `:203`).
+   So a call, a text or a number purchase at Ask never reaches
+   `autoVerdict` or the outbound guard. The release note of v0.1.194 says
+   that this engine has no approval cards, and that its own reviewer checks
+   its actions at Ask and Auto. What that reviewer does with an MCP call was
+   not read (section 9).
+3. With up to 100 servers for each bot, a new card still reaches each bot
+   with no list (section 3.7, P344).
+
+**Lines that moved.** `server/drivers/claude.ts` has 1794 lines. The older
+sections cite `claude.ts:953-957` (`bypassPermissions`), `:1094` (the
+prompt tool) and `:1070-1074` (the custom servers) at `96ff84455`. At
+`26a102f16` they are `:676-680` with `:858-859`, `:1014` (`canUseTool`)
+and `:789-797`.
+
+Other files, from `eb9059671` to `26a102f16`:
+
+- `server/mcp-registry.ts` loses 20 lines at `:116-147` (the limit of 20
+  for each bot). Each line after it moves up by 20. The listing
+  `listMcpServers` `:512` → `:492`, and `headerKeys` in it `:522` →
+  `:502`. The OAuth block with only scopes is at `:273-278` (the refusal
+  "Enter the client ID ..." at `:276`).
+- `server/mcp-oauth.ts` gains 7 lines (`:262`, `:313-317`, `:329`). The
+  fields of the sign-in metadata `client_id` and
+  `token_endpoint_auth_method` `:582`, `:584` → `:589`, `:591`.
+- `server/host/mcp-config.ts` gains 1 line at `:153` and 1 at `:176`.
+  `refused` stays at `:135`. The bulk add `persistMcpServers` `:174` →
+  `:175`. Lines after `:176` move down by 2: the Disconnect path
+  `:230` → `:232`.
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/mcp-registry.ts` | `:256-257` | `:236-237` |
+| `server/mcp-registry.ts` | `:290-296` | `:270-276` |
+| `server/mcp-registry.ts` | `:495-503` | `:475-483` |
+| `server/mcp-registry.ts` | `:500` | `:480` |
+| `server/mcp-oauth.ts` | `:582-584` | `:589-591` |
+| `server/host/mcp-config.ts` | `:135-242` | `:135-244` |
+| `server/host/mcp-config.ts` | `:174-197` | `:175-199` |
+| `server/host/mcp-config.ts` | `:143-155` | `:143-156` |
+| `server/host/mcp-config.ts` | `:230-241` | `:232-243` |
+| `server/drivers/claude.ts` | `:948-960` | `:742-749` |
+| `server/drivers/claude.ts` | `:1050-1054` | `:824-828` |
+| `server/drivers/claude.ts` | `:1064-1100` | `:838-896` |
+| `server/drivers/claude.ts` | `:1070-1074` | `:851-852` |
+| `server/drivers/claude.ts` | `:1094` | `:890` |
+
+The text of these cited lines changed in this range. Nobody checked
+them again at `26a102f16` (see "Not verified"): `server/drivers/claude.ts:953-957`.
+
 
 ## 2. Files read completely
 
@@ -522,7 +615,15 @@ engine like any custom server, `server/drivers/claude.ts:1070-1074`):
    the card.
 4. **At Full access, on the Claude driver,** the engine runs in
    `bypassPermissions` (`claude.ts:953-957`) and gets no prompt tool
-   (`:1094`). No request reaches the program. The call goes out.
+   (`:1094`). No request reaches the program. The call goes out. At
+   `26a102f16` (v0.1.195) the driver uses the Agent SDK: `bypassPermissions`
+   is at `claude.ts:676-680`, `:858-859`, and below Full access the SDK
+   callback `canUseTool` (`:1014`) sends the request. The result is the
+   same.
+5. **On the SDK coding engine (v0.1.194),** no approval request is made at
+   any level (`server/drivers/grok-build/driver.ts:62-63`, `:203`). The
+   call goes out with no card. See the section "Changes up to
+   `26a102f16` (v0.1.195)".
 
 **The gap: the bot's rule is not applied.** The rule "Sending on your
 behalf" is `ask` or `allow`. With no rule, it is `allow` at Full access and
@@ -867,13 +968,21 @@ author decides.
 10. **One copy of the addresses.** The scripts and the tests read the
     table. Reason: three copies can drift (`hosted-mcp-apps.ts:53-82`,
     `verify-bot-contact-cards.ts:10`, `verify-whop.ts:10-11`).
+11. **An engine that cannot ask gets no outbound tool below Full access.**
+    A capability of the driver says if the engine sends approval requests.
+    When it does not, the turn below Full access does not mount the
+    person's MCP servers. Reason: the SDK coding engine of the reference
+    mounts them (`server/drivers/turn-mcp.ts:43-55`) but sends no approval
+    request (`server/drivers/grok-build/driver.ts:62-63`, `:203`). So a
+    contact-card call or purchase at Ask goes out with no card. This is
+    "the approval model changed" (v0.1.194). See P1454 of the plan file.
 
 **Problems of `changelog.md` section 5 in this feature:**
 
 | Problem | In this feature | Where |
 |---|---|---|
 | A secret or an access right in the wrong place | Yes | Key in clear text in `config.json` and backups. A refused key stays saved. A new card reaches every bot with no list. No key in an address and no key in a listing: the reference does these two right (items 3, 4, 5) |
-| The approval model changed | Yes | The cards came 18 minutes after the rule change of `84b13621b`. v0.1.176 ("never remembered for anything that sends"): the reference does this here (`server/provider-tool-allow.ts:39`). v0.1.144 (two choices for sends): the engine path ignores this rule, and Full access fails open (items 1, 2) |
+| The approval model changed | Yes. Since v0.1.194 also the SDK coding engine, which sends no approval request for a contact-card tool at any level (item 11) | The cards came 18 minutes after the rule change of `84b13621b`. v0.1.176 ("never remembered for anything that sends"): the reference does this here (`server/provider-tool-allow.ts:39`). v0.1.144 (two choices for sends): the engine path ignores this rule, and Full access fails open (items 1, 2) |
 | A file written over after a failed read | Inherited | Sign-in cards use `mcp-oauth.json`: a corrupt file reads as empty, and the next sign-in deletes the other records (`custom-mcp-servers.md` section 8 item 1, `server/mcp-oauth-store.ts:63-66`, `:107-114`). So a sign-in to AgentMail can delete the Whop or AgentPhone tokens. Key cards use `config.json`: invalid JSON is refused, but a file that fails the schema loads as `{}`, and the next add keeps only the new server. That is derived in `custom-mcp-servers.md` section 8 and not verified (section 9) |
 | Sign-in to an outside service, and services that change | Yes | Fixed addresses with no alias. Tool names decide the approval. A 401 with OAuth metadata reads as "needs sign-in" (items 2, 6, 8, 10) |
 
@@ -906,3 +1015,12 @@ author decides.
   (`server/store.ts:311`, `:534`).
 - `scripts/testing/preview-fixture.ts` was not read.
 - Online checks of the services were not done.
+- v0.1.195: what the own reviewer of the SDK coding engine does with an
+  MCP call of a contact card at Ask or Auto. The SDK is outside the
+  backend, and its reviewer was not read.
+- v0.1.195: who may add a key card on a Team Cloud. A key card stays the
+  team's (`server/host/team-connections-host.ts:109-112`), so a key that
+  one person pastes serves each bot of the team with no list. The scope of
+  the MCP routes on a Team Cloud was not read for this update.
+- v0.1.195: the commits from `54a74441f` to `eb9059671` were not read for
+  this file.

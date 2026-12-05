@@ -12,6 +12,10 @@ the reference project.
 - **Steps:** 12, 13 and the rooms step of P286, which does not exist yet. P814 also changes step 7, and P816 step 6.
 - **State:** all open. P806 to P817 come from the update to `238f2c67e`
   (v0.1.187) and wait for their P-numbers.
+- **Update of 2026-12-05:** updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The update covers only the range
+  `eb9059671..26a102f16`. The new proposal is P1450, at the end of this
+  file.
 - **The main finding:** the board is a second record of work beside the
   runtime. `board.json` holds the claim, and the runtime holds the turn. The
   lease is the turn: a thread that is idle 20 s after the take counts as a
@@ -475,3 +479,68 @@ and rooms. Their proposals are P1287 to P1289 of
   the thread (`server/host/visibility-host.ts:145-151`). P1288 of
   `bot-coordination.md` decides if such rooms stay after the policy is
   off.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the board part of `f14e7def1e` (2026-12-04, first in the
+tag v0.1.194) in full. The research file has the section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`. 
+
+- **P1450 (plan, with P484 c and P489). The `for` of an item is one typed
+  choice, and `board_add` refuses a choice that no bot of the room can
+  take.**
+  - Kind: better than the reference. What a bot sees follows the reference
+    of v0.1.194: `for` can name a bot of the room, a department or a
+    person who can see the room. A person's piece has no bot taker and
+    goes to that person's inbox.
+  - **Problem in the reference:** `board_add` checks a department name
+    against the departments of the team, not against the bots of the room
+    (`server/routes/board-tools.ts:122-123`). The dispatcher then finds no
+    taker (`server/board/dispatcher.ts:139-140`). The item stays `ready`
+    with no message, and the due timer runs the pass again each 15 s for
+    ever (`dispatcher.ts:20`, `:183`; `server/due-timer.ts:89`). The same
+    is true when the last bot of that department leaves the room. The
+    release problem: "A turn or a wait that does not end", for example "no
+    longer leaves the request in your Inbox and waits forever" (v0.1.182)
+    and "closes after three, instead of waiting forever" (v0.1.153).
+  - What:
+    1. One enum in `bot-protocol`: `For::Bot(BotId)`, `For::Department(DepartmentId)`,
+       `For::Person(PersonId)`. The reference keeps three optional fields,
+       and its create keeps the first one that is set
+       (`server/board/host.ts:169-170`). Only `board_add` sets them, and it
+       sets one (`server/routes/board-tools.ts:116-127`), so this is a
+       matter of the type. A department is an id, not a name that is
+       compared with no case difference (`dispatcher.ts:139-140`).
+    2. `board_add` refuses a department that has no bot in the room at the
+       time of the call, with a typed refusal that names the bots of the
+       room.
+    3. When the last possible taker of an item leaves the room, the item
+       goes to the state that waits on a person, with a reason (P489).
+  - Option b: follow the reference, and only add the wait of P489.
+  - Source: `packages/phone-protocol/src/board.ts:50-54`;
+    `server/routes/board-tools.ts:116-127`, `:180`;
+    `server/board/dispatcher.ts:134-141`.
+
+## New facts from v0.1.194 for proposals that exist
+
+- **P489 (each wait of the board has a deadline).** One more wait with no
+  end: a `ready` item for a department with no bot in the room
+  (`server/routes/board-tools.ts:122-123`;
+  `server/board/dispatcher.ts:139-140`, `:183`). A piece for a person has
+  no bot taker and leaves the due timer (`dispatcher.ts:183`). It ends when
+  a person closes its room thread (`server/board/wiring.ts:201-204`), and
+  it has no other limit.
+- **P495 (the opening text comes from stored fields).** The new `for` is
+  model text, but the server resolves it to a stored bot, department or
+  person before it keeps it (`server/routes/board-tools.ts:116-127`). The
+  brief of the turn still holds the model's `brief`, so P495 stays as it
+  is. The line to a person's inbox holds the model's title
+  (`server/board/wiring.ts:185-188`). It is a notice to a person, not the
+  text of a bot's turn.
+- **P1163 (an active item counts as one running thread).** Cites that
+  moved: `server/index.ts:4148-4150` → `:4146-4148`, `:4419-4430` →
+  `:4417-4428`, `:11348` (`botFree`) → `:11343`.
+- **A line to a teammate in a working thread.** A person's line in a
+  thread whose item a bot holds no longer goes to that bot when it tags a
+  teammate and not the bot (`server/board/wiring.ts:56-59`, `:132`).
