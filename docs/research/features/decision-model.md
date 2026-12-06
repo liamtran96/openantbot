@@ -9,8 +9,10 @@ with its
 
 - Row of [`../reference-features.md`](../reference-features.md): the
   document `decision-model.md` (group "no", step "not planned").
-- Reference: commit `eb9059671` (the tag v0.1.193). Each line number below
-  is at this commit. All paths are in the reference project unless a path
+- Reference: commit `eb9059671` (the tag v0.1.193) for the first read.
+  Since the update of 2026-12-05, each line number below is at
+  `26a102f16`, except the counts and ranges of section 2, which record the
+  read at `eb9059671`. All paths are in the reference project unless a path
   starts with `crates/` or `docs/research/`, `docs/plan/` or
   `docs/decisions.md`.
 - Read on 2026-12-04 by four subagents, one for each group of files:
@@ -22,6 +24,13 @@ with its
   locales or styles. Nobody opened the `enterprise/` directory.
 - No key, no person name and no other personal data is in this file. The
   names of the people and bots in the test fixtures are left out.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The range
+  `eb9059671..26a102f16` changes this feature very little: the Gemini key
+  now comes from the Gemini media connection, with the same sources, and
+  the strip of the decider keys from an engine's environment goes through
+  one function for every letter case. The other changes move lines only.
+  The section "Changes up to `26a102f16` (v0.1.195)" lists them, and the
+  cites below were corrected in place.
 
 ## 1. In short
 
@@ -125,7 +134,7 @@ The diff changes three files, with 3 lines added and 5 lines removed:
    - A room answered with its lead, and the inbox triage failed its batch,
      with no message to the person (sections 3.8 and 3.9).
    - The save check accepted the key with no message, because only
-     `rejected` blocks a save (`server/routes/config.ts:556-561`).
+     `rejected` blocks a save (`server/routes/config.ts:559-564`).
    - A bot's `decide` call got 502 with "The decision model's answer could
      not be read. Try again.", because `http_error` has no text of its own
      (`server/routes/helper-tools.ts:45-53`, `:125-128`).
@@ -138,9 +147,77 @@ The diff changes three files, with 3 lines added and 5 lines removed:
 
 The commit changes no other behaviour.
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The tag
+v0.1.195 is commit `26a102f16`. Each line number in this section is at
+`26a102f16`. `git diff --stat eb9059671 26a102f16` shows a change in one
+file of `server/decider/`: `accounts.ts`. These files did not change:
+`server/extractor/`, `server/routes/decider.ts`,
+`server/routes/helper-tools.ts`, `server/drivers/agents-helper-tools.ts`,
+`server/included-services.ts`, `server/decision-log.ts`,
+`server/host/inbox-triage.ts`, `server/host/routine-checks.ts`,
+`server/host/check-plan.ts`, `server/host/app-suggestions.ts`,
+`server/host/room-routing-input.ts`, `server/room-routing-members.ts` and
+`server/provider-key-check.ts`. The new Rust relay under `relay/rust/` has
+no decision code (a search for "decid" finds nothing). The problem numbers
+are the rows of section 5 of [`../changelog.md`](../changelog.md).
+
+1. **The Gemini key comes from the Gemini media connection** (train IMG,
+   `a4f3367465`, v0.1.194). `geminiAccount` now calls
+   `connectionKey(cfg, "gemini")` (`server/decider/accounts.ts:65-69`,
+   import at `:5`). Its doc comment: "The Gemini connection's key:
+   Google's Decisions API takes it." `connectionKey` takes the first saved
+   key of `tts.geminiKey`, then `imageGen.geminiKey`
+   (`server/media-connections.ts:17-27`). The comment there: "Gemini has
+   no chat row, so its key is the one saved for voices or, failing that,
+   the one saved for images" (`:15-16`). So the sources and their order
+   are the same as before. The reference now names this borrowing a
+   "connection", so it is a design choice, not an accident. Sections: 3.2
+   (item 5), 8 (P1358, whose problem still holds). Problem: "A secret or
+   an access right in the wrong place".
+2. **The strip of the decider keys covers every letter case** (`29c1044b86`,
+   v0.1.194). `stripWorkspaceCredentialEnv` calls `stripCredentialEnv`
+   (`server/credential-env.ts:59-62`, `:72-75`). The old loop already
+   compared the names in upper case, so no decider key could pass before.
+   The list gains `OMB_MINIMAX_API_KEY` (`:8`). Section: 3.14. No
+   behaviour of the decider changes.
+3. **The cleaned email text keeps the emoji selector U+FE0F**
+   (`4a147a4b8b`, v0.1.194). `INVISIBLE` now drops U+FE00 to U+FE0E only.
+   The marker checks skip U+FE0F, as they skip the two joiners, so a
+   forged "[end of records]" that U+FE0F splits is still found
+   (`server/records-block.ts:7-10`, `:20-28`). The inbox triage cleans its
+   email text with this file (section 3.9). Section: 8 (P1359). No
+   redaction came with it, so the problem of P1359 holds.
+
+**Lines that moved.** The cites in this file were corrected in place. The
+code at each new line is the same as at `eb9059671`. Most lines were mapped
+through the hunks of `git diff eb9059671 26a102f16`. A line inside a
+changed hunk was found by its content: `accounts.ts:66-69`,
+`index.ts:11999`, `index.ts:12746` and `routes/config.ts:159`.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/decider/accounts.ts` (79, now 80 lines) | `:20-25`, `:27-33`, `:50-56`, `:64-68`, `:75-79` | `:21-26`, `:28-34`, `:51-57`, `:66-69`, `:76-80` |
+| `server/index.ts` (15152, now 15151 lines) | `:788`, `:3550`, `:6312-6316`, `:7531`, `:7533-7535`, `:7675` | `:789`, `:3548`, `:6310-6314`, `:7524`, `:7526-7528`, `:7668` |
+| | `:10555-10798`, `:10585`, `:10595-10636`, `:10670`, `:10713-10717`, `:10744-10750` | `:10548-10791`, `:10578`, `:10588-10629`, `:10663`, `:10706-10710`, `:10737-10743` |
+| | `:11553`, `:12001`, `:12735-12747`, `:12747`, `:14012`, `:14015` | `:11548`, `:11999`, `:12733-12746`, `:12746`, `:14011`, `:14014` |
+| `server/routes/config.ts` (795, now 799 lines) | `:155-158`, `:157`, `:232-236`, `:556-561`, `:623-624`, `:651-654`, `:660-665` | `:157-161`, `:159`, `:235-239`, `:559-564`, `:626-627`, `:655-658`, `:664-669` |
+| `server/config.ts` (1191 lines) | `:711-713` | `:714-716`. `:757-758`, `:764-768` and `:861` did not move |
+| `server/credential-env.ts` (120, now 127 lines) | `:28-31`, `:40`, `:58-62` | `:29-32`, `:41`, `:59-62` |
+| `server/records-block.ts` (95, now 96 lines) | `:58-69` | `:59-70` |
+| `server/routes/image-settings.ts` (86, now 116 lines) | `:62`, `:63-85`, `:76-79` | `:85`, `:86-115`, `:99-102` |
+
+`server/connected-reads.ts` changed in place, and `:272-279` and `:346`
+did not move. At `server/index.ts:12746`, the internal tool routes still
+get no `signal`. Only the page routes get the per-call signal
+`callSignal` (the same line), so the fact of P1357 holds.
+
 ## 2. Files read completely
 
-Line counts are from `wc -l` at `eb9059671`.
+Line counts are from `wc -l` at `eb9059671`. This section is the record of
+that read: its counts and ranges stay at `eb9059671`. A count in brackets
+is at `26a102f16`.
 
 ### Group `core`
 
@@ -150,7 +227,7 @@ Line counts are from `wc -l` at `eb9059671`.
 | `server/decider/types.ts` | 132 |
 | `server/decider/config.ts` | 93 |
 | `server/decider/config-errors.ts` | 13 |
-| `server/decider/accounts.ts` | 79 |
+| `server/decider/accounts.ts` | 79 (80 at `26a102f16`) |
 | `server/decider/log.ts` | 69 |
 | `server/decider/relay.ts` | 93 |
 | `server/decider/jev.ts` | 172 |
@@ -162,7 +239,7 @@ Line counts are from `wc -l` at `eb9059671`.
 | `docs/decision-model.md` | 358 |
 
 Ranges: `server/config.ts` (1191) 325-340, 355-365, 520-540, 690-780,
-840-880, 945-958. `server/routes/config.ts` (795) 150-170, 215-245,
+840-880, 945-958. `server/routes/config.ts` (795, 799 at `26a102f16`) 150-170, 215-245,
 540-575, 620-700. `server/decision-log.ts` 81-100.
 
 ### Group `providers`
@@ -206,12 +283,12 @@ Ranges: `server/provider-key-check.ts` (135) 40-70. The old
 | `server/routes/helper-tools.ts` | 148 |
 | `server/routes/helper-tools.test.ts` | 137 |
 | `server/drivers/agents-helper-tools.ts` | 50 |
-| `server/routes/image-settings.ts` | 86 |
-| `server/routes/image-settings.test.ts` | 142 |
+| `server/routes/image-settings.ts` | 86 (116 at `26a102f16`) |
+| `server/routes/image-settings.test.ts` | 142 (174 at `26a102f16`) |
 
 Ranges: `server/host/proactive.ts` (300) 15-35, 70-95, 150-195, 265-285.
 `server/perf/disk-categories.ts` (324) 80-100. `server/records-block.ts`
-50-80. `server/index.ts` (15152, partial): 321-323, 594, 786-790, 3550,
+50-80. `server/index.ts` (15152, 15151 at `26a102f16`, partial): 321-323, 594, 786-790, 3550,
 4912-4918, 5547-5549, 6305-6320, 7528-7540, 7660-7685, 10540-10800,
 11545-11560, 12001, 12004, 12165-12175, 12243, 12735-12750, 14005-14022.
 Some long lines of `server/index.ts` were printed cut to 400 to 1,500
@@ -252,13 +329,13 @@ files above, at `eb9059671`.
 
 ### 3.1 The server makes one decider and one extractor
 
-1. `server/index.ts:788` makes one decider for the process:
+1. `server/index.ts:789` makes one decider for the process:
    `createDecider({ config: () => cfg, dataDir: DATA_DIR })`. It also
    makes one extractor with no `dataDir`, so the extractor writes no log.
 2. `cfg` is changed in place when the settings reload
-   (`Object.assign(cfg, loadConfig())`, in `server/index.ts:12001`). So
+   (`Object.assign(cfg, loadConfig())`, in `server/index.ts:11999`). So
    each call reads the current settings.
-3. The routes come from `createDeciderRoutes` (`server/index.ts:12001`),
+3. The routes come from `createDeciderRoutes` (`server/index.ts:11999`),
    the save rules from `createConfigRoutes` (`:12171`), and the tools from
    `createInternalToolRoutes` with `helpers: { decider, extractor }`
    (`:12243`). The proactive brief gets `helpers: { decider, extractor }`
@@ -270,16 +347,20 @@ files above, at `eb9059671`.
 
 1. When `decider.provider` is `"custom"`, only the custom gateway decides.
    With no complete gateway (key and safe base URL), nothing decides
-   (`:59`, `server/decider/accounts.ts:50-56`).
+   (`:59`, `server/decider/accounts.ts:51-57`).
 2. Else the first account that exists, in this order (`index.ts:61`):
    1. the person's own Jev key (`decider.key`).
    2. the person's own Workers AI token with its account ID.
    3. the included relay, but not when the own Jev key is itself the
       included token.
    4. OpenRouter: the decider's own key, else the engine's OpenRouter key
-      from Settings › API keys (`accounts.ts:27-33`).
-   5. a Gemini key that the person saved for speech (`tts.geminiKey`),
-      else for images (`imageGen.geminiKey`) (`accounts.ts:64-68`).
+      from Settings › API keys (`accounts.ts:28-34`).
+   5. the key of the Gemini connection: `connectionKey(cfg, "gemini")`
+      (`accounts.ts:66-69`). That is the key that the person saved for
+      speech (`tts.geminiKey`), else for images (`imageGen.geminiKey`)
+      (`server/media-connections.ts:19`, `:25-27`). Before v0.1.194 the
+      decider read the two fields itself. The sources and their order did
+      not change (commit `a4f3367465`) (changed in v0.1.194).
 3. The included relay is skipped for a seam that the relay does not
    accept (`index.ts:62`). `turnEffort` is not a relay seam
    (`relay.ts:17-18`), so turn effort never uses the relay.
@@ -292,7 +373,7 @@ Rules that keep a key in its place:
 
 - The engine's OpenRouter key goes to the decider only when
   `decider.openrouterBaseUrl` is not set or is OpenRouter's own address
-  (`accounts.ts:20-25`). An operator URL gets only a key saved for the
+  (`accounts.ts:21-26`). An operator URL gets only a key saved for the
   decider.
 - The included token goes only to `OMB_CLOUD_DECIDER_URL`. When an "own"
   key is equal to the included token, it still goes only to the relay
@@ -305,7 +386,7 @@ Rules that keep a key in its place:
 ### 3.3 The on switch and the jobs
 
 1. `helpersOn` is the one switch of the decider and the extractor
-   (`server/decider/accounts.ts:75-79`):
+   (`server/decider/accounts.ts:76-80`):
    - off when there is no account or `provider` is `"off"`.
    - the included relay is on unless `enabled === false`.
    - an own key, or a borrowed OpenRouter or Gemini key, is on only when
@@ -547,7 +628,7 @@ The request (`server/decider/room-routing.ts:67-80`):
 7. Else the chosen member (`:100`). Any throw: `fallback` with
    `malformed` (`:101-103`).
 
-The call site in `startGroupTurn` (`server/index.ts:10555-10798`):
+The call site in `startGroupTurn` (`server/index.ts:10548-10791`):
 
 1. In an Auto room in chat mode, a reply to a bot's message goes to that
    bot, with no model call (`:10585`).
@@ -566,7 +647,7 @@ The call site in `startGroupTurn` (`server/index.ts:10555-10798`):
    `:10670`). The send returns 202 before the decision comes
    (`server/decider-rooms.e2e.test.ts:213-226`).
 5. The decision starts at once, before the room's queue, with the turn
-   operation's cancel signal (`server/index.ts:10713-10717`). So the wait
+   operation's cancel signal (`server/index.ts:10706-10710`). So the wait
    for the model overlaps the wait for earlier turns.
 6. The queued job waits for the route. A cancelled operation returns
    (`:10742-10743`). A member route or `__everyone__` replaces the round.
@@ -584,11 +665,11 @@ The call site in `startGroupTurn` (`server/index.ts:10555-10798`):
 Where an Auto room comes from:
 
 - A new room starts as Auto when `deciderReady(cfg, "roomRouting")` is
-  true (`server/index.ts:3550`). The e2e test shows
+  true (`server/index.ts:3548`). The e2e test shows
   `{ kind: "auto", fallbackBotId: <first member> }`
   (`server/decider-included.e2e.test.ts:174-186`).
 - A room that a bot makes is Auto with the bot's chief as fallback when
-  the decider is ready, else lead mode (`server/index.ts:14015`).
+  the decider is ready, else lead mode (`server/index.ts:14014`).
 - A team package export turns an Auto room into lead mode with its
   fallback, so that "every older app can open" it
   (`server/decider/auto-room-compat.test.ts:76-91`). A team backup keeps
@@ -663,8 +744,8 @@ The worst case of one check is 5 rounds of 4 emails, each up to 6 s plus
    `variant`, and the model offers effort levels (`turn-effort.ts:33-36`).
    With one level, it uses that level with no call (`:51-52`).
 3. The call site asks only for a turn that is not automated, not a peer
-   ask, not a quick model and has no effort (`server/index.ts:7533-7535`,
-   `:7675`).
+   ask, not a quick model and has no effort (`server/index.ts:7526-7528`,
+   `:7668`).
 4. The state: the message cut to 8,000 characters, the count of
    attachments, whether the previous turn used tools, and the levels
    (`turn-effort.ts:38-43`). Attachment tags are removed, because they
@@ -674,7 +755,7 @@ The worst case of one check is 5 rounds of 4 emails, each up to 6 s plus
    (`:7-8`, `:55-56`). Any failure gives no effort flag, so "a timeout, an
    error or an uncertain answer never changes the turn" (`:69-80`).
 6. The call site passes no stop signal to `resolveTurnEffort`
-   (`server/index.ts:7675`). A stop during the wait is seen only after the
+   (`server/index.ts:7668`). A stop during the wait is seen only after the
    answer: "turn stopped during effort selection".
 
 ### 3.11 App picks
@@ -707,7 +788,7 @@ The worst case of one check is 5 rounds of 4 emails, each up to 6 s plus
    (`:6`, `:9-12`).
 2. The internal route checks that the turn's capability is still active,
    else 401. The bot id comes from the capability, not from the body
-   (`server/index.ts:12735-12747`, `server/routes/helper-tools.ts:1-2`).
+   (`server/index.ts:12733-12746`, `server/routes/helper-tools.ts:1-2`).
 3. `decide` (`helper-tools.ts:119-133`) checks the questions, then runs
    `relayAccepts("botDecide", ...)` (`server/decider/relay.ts:12-15`):
    - up to 8 questions, 2 to 20 options, 2 to 10 levels.
@@ -757,7 +838,7 @@ The worst case of one check is 5 rounds of 4 emails, each up to 6 s plus
 ### 3.14 Save a key, and the Test button
 
 `deciderSavePatch` (`server/decider/index.ts:136-170`) runs on each save of
-the `decider` settings (`server/routes/config.ts:232-236`):
+the `decider` settings (`server/routes/config.ts:235-239`):
 
 1. It trims the keys (`:134`, `:145`).
 2. A Workers AI token with no account ID is refused with
@@ -776,7 +857,7 @@ the `decider` settings (`server/routes/config.ts:232-236`):
    `Object.assign` and would replace `jobs` whole
    (`server/config.ts:861`).
 
-The key check before the save (`server/routes/config.ts:556-561`):
+The key check before the save (`server/routes/config.ts:559-564`):
 
 1. `deciderPatchKey` picks the key that the save brings, with the model
    and API it will use (`server/decider/index.ts:190-221`).
@@ -789,16 +870,21 @@ Where the keys are kept:
 
 - With the desktop's outside secret store (`?secretStorage=external`), the
   four decider keys are written to `config.json` as `""`. The real values
-  go to `process.env` (`server/routes/config.ts:623-624`, `:651-654`,
-  `:660-665`). Else they go to `config.json` (mode 0600) in plain text
+  go to `process.env` (`server/routes/config.ts:626-627`, `:655-658`,
+  `:664-669`). Else they go to `config.json` (mode 0600) in plain text
   (`server/decider/decider-config.test.ts:71-79`).
 - At start, `OMB_JEV_API_KEY`, `OMB_CUSTOM_DECIDER_KEY`,
   `OMB_OPENROUTER_DECIDER_KEY` and `OMB_WORKERS_AI_TOKEN` override the file
-  (`server/config.ts:711-713`). After a save, `syncCredentialEnv` copies
+  (`server/config.ts:714-716`). After a save, `syncCredentialEnv` copies
   each key to its variable, and `""` deletes it (`:757-758`, `:764-768`).
 - The engines do not get these variables: `stripWorkspaceCredentialEnv`
   removes them with `OMB_CLOUD_DECIDER_TOKEN`
-  (`server/credential-env.ts:28-31`, `:40`, `:58-62`). Tests check this
+  (`server/credential-env.ts:29-32`, `:41`, `:59-62`). Since v0.1.194 the
+  strip goes through `stripCredentialEnv`, which deletes every letter case
+  of each name: "a copied Windows environment keeps a variable's own
+  casing" (`server/credential-env.ts:69-75`, commit `29c1044b86`). The old
+  loop also compared the names in upper case, so the decider keys were
+  already safe (changed in v0.1.194). Tests check this
   (`decider-config.test.ts:31-37`, `server/decider-included.e2e.test.ts:250-270`,
   `server/decider-rooms.e2e.test.ts:288-292`, `:462-466`).
 
@@ -833,14 +919,14 @@ picker list (`server/decider/openrouter-models.ts:113-166`):
    URL that a key could not go to gives the built-in list with no fetch
    (`:140`).
 5. The image settings use the same catalog with `output: "image"`
-   (`server/routes/image-settings.ts:7`, `:62`, `:76-79`).
+   (`server/routes/image-settings.ts:7`, `:85`, `:99-102`).
 
 ## 4. The data
 
 ### 4.1 The `decider` section of `config.json`
 
 The schema is in `server/decider/config.ts:27-69`. The defaults come from
-code, not from the schema (`index.ts:77-81`, `accounts.ts:75-79`). The
+code, not from the schema (`index.ts:77-81`, `accounts.ts:76-80`). The
 section `decisions` is a different thing: the retention of the approvals
 log (`config.ts:25-26`).
 
@@ -917,8 +1003,8 @@ that the server reads that as `too_large` and never retries it (`:6`).
 
 | Data | Place | Written by |
 |---|---|---|
-| `routedBy: { provider, probability }` | The first reply of a routed bot in a room | `server/index.ts:6312-6316` |
-| `defaultResponder: { kind: "auto", fallbackBotId? }` | The room record | `server/index.ts:3550`, `:14015` |
+| `routedBy: { provider, probability }` | The first reply of a routed bot in a room | `server/index.ts:6310-6314` |
+| `defaultResponder: { kind: "auto", fallbackBotId? }` | The room record | `server/index.ts:3548`, `:14014` |
 | `judged` (at most 1,000 email ids) | The routine check entry | `server/host/routine-checks.ts:23`, `:44`, `:323` |
 | `{ version: 1, wanted: [...], pick?: { key, slugs } }` | `<dataDir>/app-suggestions.json` | `server/host/app-suggestions.ts:26-31` |
 | One row for each call | `<dataDir>/decider-log/YYYY-MM.ndjson` | `server/decider/log.ts` |
@@ -945,8 +1031,8 @@ Nobody read the UI (`src/`, `electron/`, locales, styles), as the batch
 rule says. This section lists only what the server sends to the UI.
 
 1. **`GET /api/config`** has `decider: describeDecider(cfg)` and
-   `helpers: describeHelpers(cfg)` (`server/index.ts:11553`). "API keys are
-   never echoed back: booleans only" (`server/routes/config.ts:155-158`).
+   `helpers: describeHelpers(cfg)` (`server/index.ts:11548`). "API keys are
+   never echoed back: booleans only" (`server/routes/config.ts:157-161`).
    - `describeDecider` (`server/decider/index.ts:97-124`): `provider`,
      `chosen?`, `model?` and `api?` (OpenRouter and custom), `baseUrl?`
      (custom), `configured`, `keySource?` (`own` or `shared`),
@@ -957,7 +1043,7 @@ rule says. This section lists only what the server sends to the UI.
      workersAi, openrouter }` as booleans, `sharedKey?`,
      `workersAiAccountId?` and `extraction`.
 2. **A refused save:** 400 with a fixed text and the code
-   `decider_rejected` (`server/routes/config.ts:556-561`), or 400 with
+   `decider_rejected` (`server/routes/config.ts:559-564`), or 400 with
    `accountRequired`, `baseUrlRequired` or `keyRequired`
    (`server/decider/index.ts:155-156`, `:166-168`). The texts are fixed,
    "never the vendor's body" (`:174-188`).
@@ -1056,7 +1142,7 @@ If we build it, this is where each part goes. It agrees with
 | `server/decider/jev.ts`, `workers-ai.ts`, `openrouter.ts`, `custom.ts`, `gemini.ts` | `bot-engine::decider::{jev, workers_ai, openrouter, custom, gemini}` with `reqwest` (`comparison.md:206`) |
 | `server/decider/relay.ts`, `fixtures/relay-seams.json` | Only if we use a hosted relay. We have no hosted Cloud: the product is a desktop application (decision D10) |
 | `server/decider/log.ts` | `bot-core`, in the store, as a table, not NDJSON files |
-| `server/decider/room-routing.ts`, `server/host/room-routing-input.ts`, the call in `server/index.ts:10555-10798` | `bot-core`: the room admits the message and computes the fallback. The decision is an input to that function, not a part of it |
+| `server/decider/room-routing.ts`, `server/host/room-routing-input.ts`, the call in `server/index.ts:10548-10791` | `bot-core`: the room admits the message and computes the fallback. The decision is an input to that function, not a part of it |
 | `server/decider/turn-effort.ts` | `bot-core` turn start, with a driver capability for effort levels |
 | `server/host/inbox-triage.ts`, `server/host/routine-checks.ts` | `bot-core` routines (step 15), if we build the brief |
 | `server/routes/helper-tools.ts`, `server/drivers/agents-helper-tools.ts` | `bot-engine` MCP tools (step 12) |
@@ -1069,7 +1155,7 @@ Points where the reference already fits our rules:
   (`server/decider/index.ts:2-3`). `AGENTS.md` asks for typed refusals.
 - The text that opens the routed turn is the person's message. The model
   only picks who answers, from stored members
-  (`server/index.ts:10744-10750`). `AGENTS.md` says that text that opens a
+  (`server/index.ts:10737-10743`). `AGENTS.md` says that text that opens a
   delegated turn is built from stored data.
 - Behaviour comes from the provider's own fields (`careful`, API kind),
   not from a driver name.
@@ -1128,7 +1214,7 @@ theme is a judgment call, and the author can keep the reference.
      no switch, quota or usage for one bot. The call has no abort signal,
      so it runs to its 20 s limit after the turn ends (`:35`, `:124`). The
      per-call signal of the internal routes goes only to the page routes
-     (`server/index.ts:12747`).
+     (`server/index.ts:12746`).
    - Themes: "A secret or an access right in the wrong place" (no limit
      for one bot, like "Automations stay within the accounts each bot may
      use.", v0.1.178), and "A turn or a wait that does not end" (bounded at
@@ -1137,12 +1223,19 @@ theme is a judgment call, and the author can keep the reference.
      cancellation, and the store books it to the bot.
 5. **P1358. A key decides only when the person saved it for decisions.**
    - Problem in the reference: a Gemini key saved for speech or images
-     decides when no other key exists (`server/decider/accounts.ts:64-68`,
+     decides when no other key exists (`server/decider/accounts.ts:66-69`,
      `server/decider/index.ts:61`). Room text, email and the person's
      message then go to Google. It also keeps decisions on after the last
      own key is cleared (`index.ts:93-95`, `:160-161`). The reference
      document names four providers and leaves out Gemini
      (`docs/decision-model.md:5-10`, `:27-30`).
+   - New fact (changed in v0.1.194): the decider now reads the key of the
+     Gemini media connection through `connectionKey(cfg, "gemini")`
+     (`server/decider/accounts.ts:66-69`). That key is the first saved key
+     of `tts.geminiKey`, then `imageGen.geminiKey`
+     (`server/media-connections.ts:15-27`). The sources did not change, so
+     the problem holds. The person still has no way to keep a speech key
+     out of decisions.
    - Theme: "A secret or an access right in the wrong place" ("each bot
      reaches only its own AI account's sign-in", v0.1.181, streamed text
      masked only "once the message is saved", v0.1.154).
@@ -1152,12 +1245,16 @@ theme is a judgment call, and the author can keep the reference.
    - Problem in the reference: room text is redacted
      (`server/host/room-routing-input.ts:19`), but the email text for the
      helper models is only cleaned (`server/host/inbox-triage.ts:29-32`,
-     `server/records-block.ts:58-69`). The mail read before it only
+     `server/records-block.ts:59-70`). The mail read before it only
      flattens and cuts the preview (`server/connected-reads.ts:279`,
      `:346`), and a grep finds no redaction call in that file. An email
      with a code or a token in its preview goes to the provider as it is.
      The room name and the bot
      fields are not redacted (`room-routing-input.ts:33-35`).
+   - New fact (changed in v0.1.194): the cleaning now keeps the emoji
+     selector U+FE0F, and the marker checks skip it
+     (`server/records-block.ts:7-10`, `:20-28`). This change keeps emoji
+     whole. It adds no redaction, so the problem holds.
    - Theme: "A secret or an access right in the wrong place" ("each bot
      reaches only its own AI account's sign-in", v0.1.181, streamed text
      masked only "once the message is saved", v0.1.154).
@@ -1166,7 +1263,7 @@ theme is a judgment call, and the author can keep the reference.
 7. **P1360. Save a key only when its check says yes, or say that it is not
    checked.**
    - Problem in the reference: only a 401 or 403 refuses the save
-     (`server/routes/config.ts:556-561`). A key whose check times out or
+     (`server/routes/config.ts:559-564`). A key whose check times out or
      gets 429 is saved, and the reference document says "a key the provider
      rejects is not saved" (`docs/decision-model.md:240-241`). The person
      can hold a key that never worked, and each call then falls back with
@@ -1205,7 +1302,7 @@ theme is a judgment call, and the author can keep the reference.
       of connected apps (see the last step).
 11. **P1364. Pass the turn's stop signal to the turn effort call.**
     - Problem in the reference: the call site gives no signal
-      (`server/index.ts:7675`). A stop during the wait of up to 1.5 s is
+      (`server/index.ts:7668`). A stop during the wait of up to 1.5 s is
       seen only after the answer. The function takes a signal
       (`server/decider/turn-effort.ts:55`), and a test proves that it drops
       a late answer (`server/decider/turn-effort.test.ts:56-66`).
@@ -1239,7 +1336,7 @@ Points where we follow the reference:
 
 | Theme | Here? | Evidence |
 |---|---|---|
-| A turn or a wait that does not end | Bounded | Each call has a limit (`server/decider/index.ts:25-28`, `:296-318`). Gaps: no signal for turn effort (`server/index.ts:7675`), the inbox triage and the tools (`server/host/inbox-triage.ts:57`, `server/routes/helper-tools.ts:124`). An email that always fails waits at every check (P1354) |
+| A turn or a wait that does not end | Bounded | Each call has a limit (`server/decider/index.ts:25-28`, `:296-318`). Gaps: no signal for turn effort (`server/index.ts:7668`), the inbox triage and the tools (`server/host/inbox-triage.ts:57`, `server/routes/helper-tools.ts:124`). An email that always fails waits at every check (P1354) |
 | A secret or an access right in the wrong place | Partly | Good: keys only in headers, `redirect: "error"`, the included token removed from the environment, engines lose the keys, error bodies not read, the shared key kept off operator URLs. Gaps: the Gemini key reused (P1358), email not redacted (P1359), no limit for one bot (P1357), the Test route makes a paid call while decisions are off (`server/decider/index.ts:262`) |
 | Usage and cost numbers corrected | Yes | Input tokens only, on success only. No output tokens, nothing booked (P1356, P642) |
 | The same work done or delivered two times, or lost | Yes | No retries, and one route call for each message (`server/decider-included.e2e.test.ts:242`). But the inbox batch is sent again in whole (P1354), held-back picks are lost (P1355), and log rows can be lost (P1362) |
@@ -1254,16 +1351,16 @@ points stay open:
 1. **Auth of the routes.** `POST /api/decider/test`,
    `GET /api/decider/models` and the image settings routes have no auth
    check in their handlers (`server/routes/decider.ts:20-58`,
-   `server/routes/image-settings.ts:63-85`). The gate in front of them in
+   `server/routes/image-settings.ts:86-115`). The gate in front of them in
    `server/index.ts` was not read. `configForAccess`, which filters
    `GET /api/config` for a caller that is not the owner
-   (`server/routes/config.ts:157`), was not read.
+   (`server/routes/config.ts:159`), was not read.
 2. **A queued group send.** What `text` holds when several queued messages
-   go to one routing call (`server/index.ts:10595-10636`), and the value of
+   go to one routing call (`server/index.ts:10588-10629`), and the value of
    `GROUP_CONTEXT_MESSAGES` (`DRAIN_COALESCE_MAX_ITEMS`,
    `server/host/room-transcript.ts:11`).
 3. **A room name that a person makes.** Only the bot path redacts it
-   (`server/index.ts:14012`). The person path was not read.
+   (`server/index.ts:14011`). The person path was not read.
 4. **Workspace backups.** The reference document says that backups leave
    out the decision log (`docs/decision-model.md:183`). No backup code was
    read.
@@ -1279,7 +1376,7 @@ points stay open:
    filled probably both fetch, because the cache is written after the
    `await` (`server/decider/openrouter-models.ts:142-146`). No test.
 8. **The turn start log line.** What `turnStartLogLine` keeps of the
-   person's text (`server/index.ts:7531`).
+   person's text (`server/index.ts:7524`).
 9. **`normalizeGroupDefaultResponder`.** The meaning of its third argument,
    which turns Auto into mentions mode
    (`server/decider/auto-room-compat.test.ts:30`).
@@ -1287,13 +1384,18 @@ points stay open:
     Cloudflare and OpenRouter accept and return. This file records only what
     the code and its stubs expect.
 11. **The UI.** Nobody read it (section 5).
+12. **The new image settings code.** `server/routes/image-settings.ts`
+    grew from 86 to 116 lines in `a4f3367465` (v0.1.194). The update of
+    2026-12-05 checked only the cited lines (`:85`, `:86-115`,
+    `:99-102`). It did not check whether the new lines change how the
+    Gemini key is saved.
 
 Points that the merge closed: a 413 is asked one time only
 (`server/decider/helper-backends.test.ts:205-210`,
 `server/extractor/extractor.test.ts:180-185`). The turn effort threshold
 is 0.8 (`server/decider/turn-effort.ts:8`). Engines do not inherit the
-keys (`server/credential-env.ts:28-31`, `:40`, `:58-62`). The server reads
-`OMB_OPENROUTER_DECIDER_KEY` (`server/config.ts:711-713`). A key cleared in
+keys (`server/credential-env.ts:29-32`, `:41`, `:59-62`). The server reads
+`OMB_OPENROUTER_DECIDER_KEY` (`server/config.ts:714-716`). A key cleared in
 a save also leaves `process.env` (`server/config.ts:764-768`), which is why
 the e2e test at `server/decider-rooms.e2e.test.ts:317` shows the decider
 off after a clear. A Workers AI token alone cannot switch the decider on,

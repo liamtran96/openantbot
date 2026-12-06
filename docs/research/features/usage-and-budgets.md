@@ -14,6 +14,12 @@ it, prices it, stops new work at a spend cap, and shows it in the UI.
     (2026-12-03), the tag v0.1.193. It gives only the commits of batch 19
     that change the booking. The range from `54a74441f` to `b73c43d5e` is
     not read for this file.
+  - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Each
+    ledger row now records whether its turn ran on a subscription or on
+    metered billing, and Spending splits billed spend from plan value. A
+    stopped Claude turn now books its cost. The section "Changes up to
+    `26a102f16` (v0.1.195)" has the details. The older ranges wait for the
+    catch-up batch.
 - Rows of [`reference-features.md`](../reference-features.md): "Token usage
   split into new input, cache write and cache read" and "Spend caps for each
   bot and for the workspace, checked before a turn starts", from the plan
@@ -57,7 +63,9 @@ Terms:
   server multiplied tokens by a price). A row with no price has
   `costUsd: null`, which the reference calls **unpriced**.
 - **Notional cost**: a cost that an engine reports on a subscription sign-in.
-  Nobody pays it per token.
+  Nobody pays it per token. (changed in v0.1.194) The reference now calls it
+  **plan value** (`planCostUsd`), and calls the rest **billed spend**
+  (`billedCostUsd`) (`shared/usage-insights.ts:13-16` at `26a102f16`).
 - **Usage cap**: a limit that the owner sets, in dollars or tokens, for one UTC
   day or one UTC month, for all bots together ("server") or for one bot.
 - **Monthly spend limit** (the "budget"): a second, separate limit in dollars
@@ -327,6 +335,94 @@ at `eb9059671`, the tag v0.1.193 (2026-12-03).
 `:1321`. The ledger, caps and price files have no change in the commits
 of this section.
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the commits of `eb9059671..26a102f16` that change the
+booking, the price or the reading of the ledger. Each line number in this
+section is at `26a102f16`, the tag v0.1.195 (2026-12-05).
+
+1. **Each row records its billing.** `UsageRow` has the new field
+   `billing?: "subscription" | "metered"` (`server/usage-ledger.ts:12`,
+   `:38-39`). `appendUsage` keeps it (`:133-134`). `bookTurnUsage` fills
+   it from the last status read of the engine (`server/index.ts:1350`).
+   - Commits: `fb24da1df6`, `34d2ee2a73` (v0.1.194).
+   - Sections: 3.2 (step 5), 3.5, 4.1.
+   - Problems of `changelog.md` section 5: fixes a part of "Usage and cost
+     numbers corrected". A change of sign-in no longer rewrites the history
+     of a row that has `billing`.
+2. **Spending splits billed spend from plan value.** The insights add
+   `billedCostUsd` and `planCostUsd` to the totals, the buckets and the
+   entries (`server/usage-insights.ts:64-93`, `:152-154`, `:160-166`;
+   `shared/usage-insights.ts:13-16`, `:36-39`, `:54-55`). `isOnPlanRow`
+   decides for each row: the stored `billing` wins, and only a row with no
+   `billing` reads the sign-in of today (`server/usage-ledger.ts:372-384`).
+   The release note of v0.1.194 says: "Spending shows the money you were
+   billed".
+   - Commits: `fb24da1df6`, `34d2ee2a73`.
+   - Sections: 3.5, 3.10.
+3. **The caps still count plan value.** A grep of
+   `server/usage-caps.ts`, `server/spend.ts` and
+   `server/host/usage-cap-gate.ts` for `billing`, `onPlan` and
+   `isOnPlanRow` finds nothing. So a dollar cap counts the notional cost of
+   a subscription turn as spend, and Spending shows the same turn as not
+   billed. Inferred from the grep.
+   - Sections: 3.6.
+4. **A stopped Claude turn books its cost.** The engine now runs on the
+   Claude Agent SDK. A Stop ends the turn with the cost of the `result`, and
+   with no usage (`server/drivers/claude.ts:1308-1311`). The tokens are only
+   those of the calls before Stop (`:1157-1161`, `:1263`). Inferred: the
+   cost and the tokens of the row disagree.
+   - Commits: `963b643762`, `8b015a5728` (v0.1.195).
+   - Sections: 3.1 (item 1).
+   - Problems: a new case of "Usage and cost numbers corrected".
+5. **The DeepSeek SDK engine has its own price rule.** The price uses the
+   base model of `deepseekRateModel` when the driver is `deepseekAgent`
+   (`server/model-prices.ts:4`, `:37-39`). The release note of v0.1.194
+   says: "DeepSeek Harness turns count their tokens in Usage and Spending".
+   - Commits: `5ffaf742b3`.
+   - Sections: 3.5.
+6. **A person's own Claude account on a Team Cloud.** Such an account runs
+   each turn on the person's own subscription
+   (`server/engine-homes/own-claude.ts:59-63`). For it:
+   - the server gives no near-limit note (`server/index.ts:8277`).
+   - the background calls (`generateText`, `reviewPermission`) never run on
+     a person's plan. They need an API key (`own-claude.ts:149-161`).
+   - a sign-in with `CLAUDE_CODE_OAUTH_TOKEN` has the method `token`, and
+     it "reads no plan usage" (`server/drivers/claude-sign-in.ts:43-44`,
+     `:55`).
+   - Commits: `680813cc4b` (v0.1.194), `91420a8c69`, `7e4292ccca`
+     (v0.1.195).
+   - Border: the plan bars are engine quotas, outside this feature. See
+     [`engines-and-accounts.md`](engines-and-accounts.md).
+7. **Border: plan usage reads.** Commit `08555d2757` removes the plan usage
+   read of the old CLI engine (the steering engine)
+   (`server/plan-usage.ts:14`, `:131`). The same commit gives the SDK
+   coding engine a usage read from its account API, and `1851bae26a`
+   removes that read in the same release (from the commit subjects). The
+   API-key check of `noUsage` moves from `:159` to `:153`.
+
+**Older cites, for the catch-up.** These cites of this file are pinned to an
+older commit, so they stay. Their lines at `26a102f16`:
+
+| File | Old lines | At `26a102f16` |
+|---|---|---|
+| `server/usage-ledger.ts` | `UsageRow` 22-54 | 24-58 |
+| `server/usage-ledger.ts` | bar tokens 375 | 394 |
+| `server/usage-ledger.ts` | `appendUsage` 115-151 | 119-147 |
+| `server/usage-ledger.ts` | the write chain 129-140 | 135-146 |
+| `server/usage-ledger.ts` | the range rule 269-283 | 275-289 |
+| `server/usage-ledger.ts` | `groupBy` 56-57 | 60-61 |
+| `server/usage-insights.ts` | the insights 104-158 | 128-192 |
+| `server/usage-insights.ts` | 136 | 171 |
+
+**Cited lines that move.** The cites at `eb9059671` in `server/drivers/acp/core.ts`
+move up by 2 lines: `:502` is `:500`, `:1060` is `:1058`, `:1286` is
+`:1284`, `:1310` is `:1308`, `:1312-1319` is `:1310-1317`, `:1321` is
+`:1319`, and `:1369` is `:1367`. `server/plan-usage.ts:159` is `:153`. The
+Kimi files, `server/usage-caps.ts`, `server/spend.ts`,
+`server/host/usage-cap-gate.ts`, `server/prices.ts`, the recorder and
+`server/usage-attribution.ts` have no change in this range.
+
 ## 2. Files read completely
 
 Paths are relative to the root of the reference project.
@@ -492,6 +588,15 @@ tokens. The drivers make it gross:
      names (plan:38-40). It is still in the code.
    - If one logical turn spans several CLI turns (a steer), the driver adds
      the usage and takes the **latest** cost (`claude.ts:373-393`).
+   - (changed in v0.1.195) A turn that a Stop ended books the cost of the
+     CLI's `result`, but no usage: `settle(false, "interrupted",
+     o.total_cost_usd ?? null)` (`server/drivers/claude.ts:1308-1311` at
+     `26a102f16`, commit `963b643762`). Before, a stopped turn had the cost
+     `null` (`settle(false, "interrupted")` at `eb9059671`). The driver
+     drops the assistant messages that come after Stop (`:1157-1161`), and
+     only those messages send `thread.token-usage.updated` (`:1263`).
+     Inferred: the ledger books the tokens of the calls before Stop and the
+     cost of all calls, so the cost and the tokens of the row disagree.
 2. **Codex.** The app-server reports a running total for its process
    (`codex.ts:574`). The driver keeps a baseline from before the turn and
    books `max(0, total - baseline)` (`:922-926`, `:1047-1062`). "codex's
@@ -550,6 +655,12 @@ Limits and edge cases:
       the append lands, so the next cap check sees it (comment at `:1345`).
    4. Send the spend alert of the monthly limit to admins, if one is due
       (`:1347-1350`).
+   6. (changed in v0.1.194) The row gets `billing`: the value the caller
+      gave, or else the billing of the engine's last status read
+      (`billing: row.billing ?? registry.lastSnapshot(row.instanceId)?.billing`,
+      `server/index.ts:1350` at `26a102f16`, commits `fb24da1df6`,
+      `34d2ee2a73`). When the engine is not live, the read gives no value
+      (`server/harness/registry.ts:433-434`), and the row has no `billing`.
    5. `usageCapGate.booked(botId)` announces a reached cap or the 80 % line.
       It does not stop the running turn (`usage-cap-gate.ts:176-178`).
 6. `appendUsage` (`server/usage-ledger.ts:115-151`) cleans the numbers:
@@ -672,6 +783,22 @@ them (`server/routes/usage.ts:128-138`, `UsageBudget.tsx:196-207`).
 `notBilled` sums the cost of rows whose engine is on a subscription **now**.
 The comment says that the row keeps no record of how its engine was signed in
 when it ran (`server/routes/usage.ts:49-62`).
+
+(changed in v0.1.194) `notBilledShare` now asks `isOnPlanRow` for each row
+(`server/routes/usage.ts:52-62`, `:57` at `26a102f16`). A row with
+`billing: "subscription"` is on a plan, and a row with `"metered"` is not.
+Only a row with no `billing` falls back to the sign-in of today
+(`server/usage-ledger.ts:372-384`). The comment at
+`server/routes/usage.ts:50-51` still says that a row keeps no record. That
+comment is now out of date. The `onPlan` callback reads the last status of
+the engine (`server/index.ts:12124`, `:12241`). Inferred from
+`server/harness/registry.ts:433-434`: an old row with no `billing`, on an
+engine that is not live, counts as billed.
+
+(changed in v0.1.194) The DeepSeek SDK engine gets its price from the base
+model of `deepseekRateModel`, chosen by the driver name `deepseekAgent`, in
+the same way as Codex and Antigravity (`server/model-prices.ts:37-39` at
+`26a102f16`, commit `5ffaf742b3`).
 
 ### 3.6 Usage caps: how they are counted
 
@@ -845,6 +972,11 @@ Edge cases:
    start with `= + - @` safe (`:440-446`).
 2. `GET /api/usage/insights?from&to&tz` (admin) returns the period and the
    period before it, in the time zone of the viewer (`usage-insights.ts:104-158`).
+   (changed in v0.1.194) The totals, each bucket and each entry also have
+   `billedCostUsd` and `planCostUsd` (`server/usage-insights.ts:64-93`,
+   `shared/usage-insights.ts:13-16`, `:36-39`, `:54-55` at `26a102f16`).
+   `summarizeInsights` takes `onPlan`. With no `onPlan`, every row counts as
+   billed (`server/usage-insights.ts:128-135`).
 3. `GET /api/usage/traces` and `/api/usage/traces/:id` filter threads by what
    the viewer may see (`routes/usage.ts:68-88`).
 4. Every read route first waits for `flushUsageLedger` (`:74`, `:84`, `:96`,
@@ -877,6 +1009,7 @@ Edge cases:
 | `promptBytes?` | `{stable, volatile}` | the size of the prompt |
 | `costUsd` | number or `null` | the cost. `null` is unpriced |
 | `costSource?` | `reported` or `estimated` | absent when the cost is `null` |
+| `billing?` | `subscription` or `metered` | (changed in v0.1.194) how the engine was billed when the row was booked (`server/usage-ledger.ts:12`, `:38-39` at `26a102f16`). Absent on old rows and when the engine was not live |
 | `trigger` | object | who started the work (section 3.4) |
 | `section?` | string | the bot's department at booking time |
 | `turnId?`, `startedAt?`, `endedAt?`, `parent?` | trace fields | absent on old rows ("untimed") |
@@ -1115,6 +1248,12 @@ Where we differ from the reference:
 - We differ, as proposals (section 8): separate cache fields, gates by
   capability, one store with a transaction, a unique key for each turn, the
   billing mode stored on the row, and one cap system.
+- (changed in v0.1.194) The reference now stores the billing mode on the
+  row too (`server/usage-ledger.ts:38-39` at `26a102f16`). We still differ
+  in two points. The reference takes the value from the last cached status
+  read of the engine (`server/index.ts:1350`), and has no value when the
+  engine is not live. Its dollar caps still count plan value (section
+  "Changes up to `26a102f16` (v0.1.195)", item 3).
 
 ## 8. Where we can be better
 
@@ -1150,6 +1289,12 @@ Where we differ from the reference:
    `Notional`.
    - Reason: the reference decides "not billed" from today's sign-in
      (`routes/usage.ts:49-62`), so a change of sign-in rewrites history.
+   - Partly repaired in v0.1.194: the row has `billing`, and a stored value
+     wins (`server/usage-ledger.ts:38-39`, `:372-384` at `26a102f16`).
+     Still open: the value comes from a cached status read, and an old row
+     or a row of an engine that is not live has no value, so it still reads
+     the sign-in of today. Our row takes the mode from the driver at the
+     turn end, with `unknown` as a value of its own.
 6. **One cap system.** Day and month caps for the workspace and for each bot,
    in dollars and tokens, with `stops`. No second monthly limit.
    - Reason: less code. The reference has two systems with the same refusal
@@ -1170,6 +1315,19 @@ Where we differ from the reference:
       `durable: false` and ignores errors. With no base, it books the whole
       running total (`claude-cost-history.ts:36-46`). This matters only when we
       add a Claude CLI driver (step 9 or later).
+11. **Count the cost and the tokens of a stopped turn from one source.**
+    At `26a102f16` a stopped Claude turn books the cost of all calls, and
+    the tokens of only the calls before Stop
+    (`server/drivers/claude.ts:1157-1161`, `:1263`, `:1308-1311`).
+    - Reason: "Usage and cost numbers corrected" returns in v0.1.195. Our
+      `turn.completed` carries the usage and the cost of an interrupted turn
+      together, from the same report of the engine.
+12. **Say which caps count plan value.** At `26a102f16` Spending splits
+    billed spend from plan value, but the dollar caps count both
+    (section "Changes up to `26a102f16` (v0.1.195)", item 3).
+    - Reason: the owner sees a lower billed figure than the figure that
+      stops the work. This is a judgment call: a cap on plan value also
+      protects a subscription limit.
 
 Problems of `changelog.md` section 5 that the reference has here:
 
@@ -1178,6 +1336,7 @@ Problems of `changelog.md` section 5 that the reference has here:
 | Usage and cost numbers corrected | three meanings of `input` (4.4). Live and settled Claude figures disagree (`claude.ts:1503`, `:1579`). Running totals need differences (`claude-cost-history.ts:40-46`, `codex.ts:1047-1062`). The fixes in the release history: v0.1.86 (estimates for Codex and OpenRouter), v0.1.87 (new tokens), v0.1.90 (Claude running total), v0.1.92 (ACP cache reads, `acp/prompt-usage.ts:11-19`), v0.1.140 (pi), v0.1.170 (cached input, `openai-chat-cached-input.test.ts`), v0.1.178 (keep-warm, see `harness-upgrades.md`). v0.1.190: thread titles are booked and capped. A room counts a title row as one turn, and side-job rows (titles included) carry no person (section "Changes up to `54a74441f` (v0.1.190)", items 1, 2, 4) |
 | The same work done two times, or lost | lost: a failed append, a stall, a failed dispatch, a server stop, a failed ping (3.3). Two times: no unique key, and the trace adds rows of one turn. Guards that work: the Claude per-call replace, the pi flag, the cap memory key |
 | State lost at a restart | `turnUsage`, the recorder, the Codex thread totals and the attribution map are in memory. Up to 1 s of spans. The cost base can be lost. Caps, the ledger and the notice marks survive |
+| Usage and cost numbers corrected, at `26a102f16` | Repaired in v0.1.194: each row records its billing, and Spending splits billed spend from plan value (`fb24da1df6`, `34d2ee2a73`). DeepSeek SDK turns get a price (`5ffaf742b3`). New in v0.1.195: a stopped Claude turn books its cost with the tokens of only the calls before Stop (`963b643762`, inferred). Open: the dollar caps count plan value |
 | A turn or a wait that does not end | by design, a cap never cuts a turn. Work at a cap ends with a typed refusal, a `missed` row, a `blocked` goal or a hand-off text that says "Do not retry". A trace turn with no end closes after 30 minutes in the trace only |
 
 Each release fix of the theme "Usage and cost numbers corrected"
@@ -1199,6 +1358,9 @@ the code at `96ff84455`:
 | v0.1.142, v0.1.155, v0.1.158, v0.1.160, v0.1.175, v0.1.176 | engine quota windows, plan bars, OpenCode Go limits, "Run when my limit resets", Codex credits | border: engine quotas (`EngineUsage.tsx`), not our caps |
 | v0.1.170 | "Cached input is counted" | `openai-chat-cached-input.test.ts:23-33` |
 | v0.1.178 | keep-warm pings "count only their own cost" | [`harness-upgrades.md`](harness-upgrades.md). The booking is `index.ts:5131-5137` |
+| v0.1.194 | "Spending shows the money you were billed" | `server/usage-ledger.ts:38-39`, `:372-384`, `server/usage-insights.ts:64-93` (at `26a102f16`) |
+| v0.1.194 | "DeepSeek Harness turns count their tokens in Usage and Spending" | `server/model-prices.ts:37-39` (at `26a102f16`). The token side was not traced |
+| v0.1.195 | a stopped Claude turn books its cost | `server/drivers/claude.ts:1308-1311` (at `26a102f16`). No release line names it |
 
 The check of the row "Usage and cost numbers corrected" of
 `changelog.md` section 7:
@@ -1276,3 +1438,15 @@ route books a call that ends well, and a failed one books nothing
   (`spend-cap-api.test.ts:118`).
 - What a turn stopped by a cap looks like in the trace (`TraceTurn.reason`).
 - How engine quota holds behave across a restart (`EngineUsage.tsx`, border).
+- The update to `26a102f16` (v0.1.195):
+  - Where the status read gets `billing` for each engine kind, and whether
+    a Team Cloud Claude account on own subscriptions reports
+    `subscription` (`registry.lastSnapshot`).
+  - Whether `noteCostState` of a stopped Claude turn gives the next turn a
+    right cost base (`server/drivers/claude.ts:1309`).
+  - How the DeepSeek SDK engine reports its tokens. Only the price rule was
+    read.
+  - Whether the UI of Spending uses `billedCostUsd` in each place, and what
+    it shows for a row with no `billing`.
+  - The usage read of the SDK coding engine that `08555d2757` added and
+    `1851bae26a` removed. Only the commit subjects were read.

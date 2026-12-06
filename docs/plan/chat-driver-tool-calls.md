@@ -16,7 +16,10 @@ file.
   2026-12-01 to `54a74441f` (the tag v0.1.190) for the changes of the
   section "Changes up to `54a74441f` (v0.1.190)". A line "Update
   (v0.1.190)" or "New facts (v0.1.190)" is at `54a74441f`. Updated on
-  2026-12-02 to `b73c43d5e` (the tag v0.1.192): see the last section.
+  2026-12-02 to `b73c43d5e` (the tag v0.1.192). Updated to `eb9059671`
+  (the tag v0.1.193). Updated on 2026-12-05 to `26a102f16` (the tag
+  v0.1.195): see the last two sections. P777 is marked "Overtaken by
+  v0.1.195".
 
 ## Proposals
 
@@ -147,6 +150,15 @@ Update (v0.1.186) for these notes:
 The main session gives these their P-numbers.
 
 - **P777 (step 12). The tool budget takes each reserved place out once.**
+  **Overtaken by v0.1.195.** The reference now does what this proposal
+  asks. One pure function, `planToolMenu`, makes the whole layout
+  (`server/mcp-tool-menu.ts:45-71` at `26a102f16`), and the driver takes
+  the reserved places out one time before it calls the function
+  (`server/drivers/chat-mcp-tools.ts:644`). The test of the exact fit
+  still exists (`server/drivers/chat-host-computer.test.ts:149-157`). So
+  the proposal is no longer better than the reference. P1422 below ports
+  the function with its test table, and the exact-fit case goes into that
+  table.
   One function computes the room for configured servers. It takes the
   reserved places (the question tool, a stand-in tool) as a list. A test
   has a server whose tools fit the room exactly, and checks that the
@@ -370,3 +382,95 @@ Each line in this section is at `eb9059671`.
 - **The app-only filter** (above, "New proposals from the update to
   `54a74441f`"). `server/drivers/chat-mcp-tools.ts:334-342`, `:354` at
   `54a74441f` are now `:336-344`, `:356`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The main session gives these proposals their P-numbers. Each line in this
+section is at `26a102f16` (the tag v0.1.195). The source is the section
+"Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md).
+
+- **P1422 (step 12, through gap P33). One pure tool menu with a test
+  table.** Our chat driver decides its tool list with one pure function.
+  The function gets each server with the size of each tool, the count
+  room after the reserved places, the context window of the model and the
+  servers that the bot used. It returns how many tools of each server are
+  listed. Every tool that is not listed goes behind the tool search, so no
+  tool is lost. A table test covers these cases: all tools fit, the share
+  of the window alone turns the search on, a core server is listed in
+  part, the servers that the bot used come first, and a server fits the
+  room exactly (the case of P777).
+  - Kind: follows the reference.
+  - The reference: core servers first, as far as the count allows. Then
+    the servers that the bot used, most used first, then the smallest,
+    each one whole or not at all, while they fit the count and 10 % of the
+    window (`server/mcp-tool-menu.ts:9-11`, `:36-39`, `:45-71`). The order
+    of the servers is kept for each conversation, because a list that
+    changes makes the model read the whole prompt again
+    (`server/tool-usage.ts:129-139`).
+  - Why: before v0.1.195 the tools of a built-in server past its share
+    were not offered at all, and the layout was spread over the mount
+    code. One function with a table test is easy to check and to review.
+    Inferred: a Rust function over plain numbers needs no MCP server in
+    its tests.
+  - Judgment call: the share of 10 % and the 4 characters for each token
+    are the numbers of the reference. The reference takes the 10 % from
+    the point where Claude Code starts its own tool search
+    (`server/mcp-tool-menu.ts:8`). We can keep them or measure our own.
+  - Source: `server/mcp-tool-menu.ts:1-71`, test
+    `server/mcp-tool-menu.test.ts:8-52`, caller
+    `server/drivers/chat-mcp-tools.ts:631-661`.
+  - Changes: P33 (the MCP client of the chat driver), P777, P1006 of
+    [`turn-limits.md`](turn-limits.md), step 12.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+Each line in this section is at `26a102f16`, unless the line says
+otherwise.
+
+- **P33.** The chat tool loop of the reference changed in four places:
+  - The tool menu (`dfd5e0fe70`, v0.1.195): see P1422.
+  - The servers of one turn (`b13a408317`, v0.1.195): at most 100
+    configured servers, and the built-in servers do not count
+    (`server/drivers/chat-mcp-tools.ts:556`, `server/mcp-registry.ts:117`).
+    Before, 32 servers in all. Configured servers start 8 at a time, the
+    servers that the turn waits for first (`chat-mcp-tools.ts:88`,
+    `:742-744`, `:773-775`).
+  - The tool-limit notices (`6315200f50`, v0.1.194): the lines go out
+    only when the model calls a tool that is not in the list, one time in
+    a turn (`server/drivers/openai-chat.ts:566`, `:844-847`).
+  - A local model reply cut by a full context (`cef239717f`, v0.1.194):
+    one recovery between two tool rounds, then the turn fails
+    (`openai-chat.ts:534`, `:708-716`, `:771`). A reply with `length`
+    runs no tool call (`openai-chat.ts:313`, `:403`).
+    [`chat-streaming.md`](chat-streaming.md) (P1421) has the details.
+- **P1017.** The lines of the size trim that drops a tool call with its
+  results (`server/drivers/chat-size-limit.ts:128-132` at `54a74441f`)
+  are now `:130-134`, and `:139-140` are now `:143-144`. A new option
+  `newestLast` shortens the tool output that the model has not read yet
+  last. Only the trim of a local prompt uses it
+  (`chat-size-limit.ts:106-115`, `:136-148`,
+  `server/drivers/chat-context-room.ts:86`).
+- **P1335.** The lines moved: `server/drivers/chat-mcp-tools.ts:148-153`,
+  `:178` are now `:160-165`, `:190`. `server/credential-env.ts:47-68`,
+  `:85-` are now `:48-68`, `:92-`. The deny-list did not change into an
+  allow-list. One more provider key joined it: `OMB_MINIMAX_API_KEY`
+  (`server/credential-env.ts:8`, `03369a9ec0`, v0.1.194), and a new
+  function `stripCredentialEnv` takes the keys out
+  (`credential-env.ts:72-75`). The problem of P1335 stays: a key in
+  neither list still reaches the child.
+- **P50.** The problem stays. The new note that a local model gets after
+  a cut reply has the product name in it
+  (`server/drivers/chat-context-room.ts:48`).
+- **P1025.** The lines of the app-only filter moved again:
+  `server/drivers/chat-mcp-tools.ts:336-344`, `:356` (at `eb9059671`) are
+  now `:348-356`, `:368`.
+- **P1021.** The lines of the question card moved:
+  `server/drivers/openai-chat.ts:766-767`, `:772` (at `b73c43d5e`) are
+  now `:798-799`, `:804`.
+- **P969.** No change in the range.
+- **Lines that moved in "New facts from the update to `b73c43d5e`".**
+  `server/drivers/openai-chat.ts:533` is now `:539`, `:738` is now `:769`,
+  and `:553-556` are now `:560-563`.
+- **The text-only models.** `server/drivers/openai-chat.ts:793-796` (at
+  `eb9059671`) are now `:825-828`.

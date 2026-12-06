@@ -19,6 +19,10 @@ this file.
   to `eb9059671` (v0.1.193)". The new proposals are P1250, P1247 and P1246,
   each shared with `automations.md` or `notifications.md`. New facts for P135 and P138 are in
   their own section at the end.
+- **Update of 2026-12-05:** the research file has the section "Changes up
+  to `26a102f16` (v0.1.194, v0.1.195)", to the tag v0.1.195. The new
+  proposals are P1405 to P1408. New facts for P135, P136, P137 and P138 are
+  in their own section at the end. No proposal is overtaken.
 - **The main finding:** the reference makes a question from the same event
   as an approval. Only `requestType` and `questions[]` are different
   (`server/index.ts:6433-6436`). Only the answer of the person settles a
@@ -266,3 +270,85 @@ reference here is at `eb9059671`.
   (`server/host/person-waits.ts:42`, `:59`), and the card stays open
   (research file, section 3.8, item 7). A choice for a root question must
   say if the listing and the wait end at the same time.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read `eb9059671..26a102f16`. The research file has the facts in
+its section "Changes up to `26a102f16` (v0.1.194, v0.1.195)". Each line of
+the reference here is at `26a102f16`. The lead gives these proposals their
+P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the
+order of its table.
+
+- **P1405 (step 10, with P138). A parked question ends when its thread
+  ends.** When the person archives or closes a thread, the runtime cancels
+  each node in that thread that waits on the person. It writes the cancel
+  and its event in one transaction, with a typed reason `ThreadEnded`. At
+  start, the runtime sweeps the archived threads once. A close by a bot
+  ends the question only when no other work runs in the thread.
+  - Follows the reference: `WAIT_THREAD_ENDED_REASON` "The thread it waited
+    in was archived or closed" (`server/host/archived-waits.ts:5`), the
+    watch and the start sweep (`:15-41`, `:36-41`), `releaseParkedIn`
+    (`server/runtime-coordinator.ts:444-452`), and the `close_thread` rule
+    (`server/routes/internal-threads.ts:200-203`), commit `6315200f50`.
+  - The release problem: 1, "A turn or a wait that does not end"
+    (v0.1.194). Before, a question in an archived thread waited until the
+    72-hour close, or with no limit in a root.
+  - The reason text in the reference is English. Ours is an enum value, and
+    the window picks the words.
+- **P1406 (step 10, the system prompt). One ask rule, in one place.** The
+  rule for when a bot asks is one constant. Each prompt that tells a bot
+  how to ask reads that constant.
+  - **Problem in the reference:** two texts disagree. The reply habit now
+    says "Ask only when a missing decision of theirs would materially
+    change the result, plainly, with the reason, and do the parts that do
+    not depend on it now" (`server/reply-habits.ts:7`, commit
+    `6d3cc08439`, v0.1.195). The widget prompt still says "ask only what
+    you cannot find or sensibly default, one thing at a time"
+    (`server/system-prompt.ts:324`). A judgment call: no row of section 5
+    names it.
+  - Follows the reference in its new rule: ask only when the answer changes
+    the result, and do the other parts now.
+- **P1407 (steps 9 and 10, `bot-engine`, with P135). The ask id comes from
+  our side.** The runtime makes each request id (D17). A driver keeps a map
+  from the engine's own call id to our id. A card, an answer and a log line
+  carry only our id.
+  - **Problem in the reference:** the id of a Claude ask is Claude's own
+    `toolUseID` when it matches `/^[\w-]{1,128}$/` and no open ask has it.
+    Else it is a random UUID (`server/drivers/claude-asks.ts:37`, `:52`).
+    So an id on a card can come from the engine, and its form depends on
+    the engine. A judgment call: no row of section 5 names it.
+  - Options:
+    - a. Follow the reference: use the engine id when it is valid.
+    - b. Our id only, with a map in the driver.
+- **P1408 (steps 9 and 10, with P136). A question reaches the person at
+  every approval level.** An approval level decides only approvals. A
+  question from the engine always opens a card, also at Full access. The
+  one exception stays the one of P120: handed-on work at Full.
+  - Follows the reference: since v0.1.195 `canUseTool` is installed in
+    every mode. "Questions (ask_user) work in every mode; Full access skips
+    approvals, not questions" (`server/drivers/claude.ts:814-815`,
+    `:1014`, commit `963b643762`). The release note of v0.1.195 says, in
+    our words, that Claude's questions now reach the person at Full.
+  - The release problem: 9, "the approval model".
+
+## New facts for proposals that exist (v0.1.195)
+
+- **P136 and P138.** A Claude question still has no timer
+  (`server/drivers/claude-asks.ts:62`). A Claude permission ask has a
+  default of 15 min, and then gets a deny with a note (`:28-29`, `:46`).
+  The ACP 15-minute timer of the `interaction_` question is still there,
+  now at `server/drivers/acp/core.ts:661`, with the `interaction_` test at
+  `:579`. The cites `server/drivers/claude.ts:448`, `:511` of P136 are now
+  `claude-asks.ts:46`, `:62`.
+- **P135.** Since v0.1.195 the Claude `answer` refuses a reply whose kind
+  does not match: a question takes only `answer`, and a permission never
+  takes `answer` (`server/drivers/claude-asks.ts:74-80`, `:77`). The
+  elicitation cite `server/drivers/claude-elicitation.ts:88` of the
+  v0.1.193 facts is now `:80`.
+- **P137.** Two drivers of the cited kind are gone: Cursor and the
+  steering engine (commit `08555d2757`, v0.1.194). The SDK coding engine
+  that replaced them "raises no approval requests"
+  (`server/drivers/grok-build/driver.ts:63`) and has no `askTool`.
+- **P1246.** The cites `server/index.ts:5549`, `:12001` are now `:5546`,
+  `:11999`.

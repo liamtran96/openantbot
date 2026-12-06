@@ -3,7 +3,8 @@
 The proposals from the research file
 [`../research/features/usage-and-budgets.md`](../research/features/usage-and-budgets.md)
 (batch 7, reference commit `96ff84455`; updated to `54a74441f`, the tag
-v0.1.190, and to `eb9059671`, the tag v0.1.193). The steps, the pull requests and the
+v0.1.190, to `eb9059671`, the tag v0.1.193, and on 2026-12-05 to
+`26a102f16`, the tag v0.1.195). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -12,7 +13,8 @@ the reference project.
 
 - **Steps:** 2, 5 and 8, a new step after 15 for caps (P381), and later
   (P383). P1179 (the update to v0.1.190) goes to step 8 with P380.
-- **State:** all open.
+- **State:** all open. The update to `26a102f16` adds P1414 to P1416
+  and P1419.
 - **The main finding:** the reference writes one row to a usage ledger for
   each settled turn, through one function, `bookTurnUsage`. The Usage page,
   the caps and the bot's `usage_limits` tool read this ledger. A failed write
@@ -302,3 +304,124 @@ file starts at P1323.
 - No proposal of this file becomes wrong or not needed in this range. The
   ledger, caps and price files have no change in the commits that this
   update read.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the commits of `eb9059671..26a102f16` (2026-12-05, the tag
+v0.1.195) that change the booking, the price or the reading of the ledger.
+The research file has them in its section "Changes up to `26a102f16`
+(v0.1.195)". Each line of the reference here is at `26a102f16`. The XA
+labels of this update start at P1414.
+
+- **P1414 (later, the cap step of P381, `bot-core`). The owner chooses if a
+  dollar cap counts plan value.**
+  - **Problem in the reference:** since v0.1.194 Spending splits billed
+    spend from plan value (`server/usage-insights.ts:64-93`;
+    `server/usage-ledger.ts:372-384`), but the caps do not read `billing`.
+    A grep of `server/usage-caps.ts`, `server/spend.ts` and
+    `server/host/usage-cap-gate.ts` for `billing`, `onPlan` and
+    `isOnPlanRow` finds nothing. So a cap can stop work at a figure that
+    Spending shows as not billed. The release problem: 13 "Usage and cost
+    numbers corrected" (v0.1.194). This is a judgment call: a cap on plan
+    value also guards a subscription limit.
+  - Ours: a dollar cap has a field `counts: Billed | BilledAndPlan`. The
+    cap check sums the rows whose billing mode of P383 matches. A row with
+    the mode `Unknown` counts as billed, and the cap view says how many such
+    rows it counted.
+  - Options:
+    - a. Follow the reference: every dollar cap counts plan value.
+    - b. The field `counts`, with `BilledAndPlan` as the default.
+    - c. The field `counts`, with `Billed` as the default.
+  - Importance: low. It matters only with a subscription engine and a
+    dollar cap.
+- **P1415 (plan, steps 2 and 5, and the Claude driver later, `bot-protocol`
+  and `bot-engine`, with P378). An interrupted turn carries its usage and
+  its cost together.**
+  - **Problem in the reference:** a stopped Claude turn books the cost of
+    the `result` with no usage (`server/drivers/claude.ts:1308-1311`,
+    commit `963b643762`). The driver drops the assistant messages after
+    Stop (`:1157-1161`), and only those messages send
+    `thread.token-usage.updated` (`:1263`). The ledger then takes the last
+    update (`server/index.ts:6679`, `:6755`). Inferred: the row has the
+    cost of all calls and the tokens of the calls before Stop. Before
+    v0.1.195 the cost was `null`. The release problem: 13 "Usage and cost
+    numbers corrected" (v0.1.90, v0.1.195).
+  - Ours: `TurnCompleted { outcome: Interrupted, usage, cost }` takes the
+    usage and the cost from the same report of the engine. When the engine
+    gives a cost but no tokens, the usage is `None` and the row has a mark
+    that the tokens are partial. The contract test of P60 checks that a
+    stop with a cost never books tokens of fewer calls than the cost covers
+    with no mark.
+  - Importance: low. It changes only the figures of stopped turns.
+- **P1416 (later, the pricing module of P383, `bot-core` and
+  `bot-engine`). The driver gives the price key of a model.**
+  - **Problem in the reference:** the price rule picks the base model by
+    the driver name, now for three drivers: `codex`, `antigravityAgent`
+    and, since v0.1.194, `deepseekAgent` (`server/model-prices.ts:37-39`,
+    commit `5ffaf742b3`). Each new engine with tiers adds a branch. This is
+    a judgment call: no release problem names it. `AGENTS.md`: engine
+    behaviour is gated by capability flags, never by a driver's name.
+  - Ours: the driver states the base model to price, as a method of the
+    adapter or a field of the model list. The pricing module never reads a
+    driver name.
+  - Importance: low.
+- **P1419 (later, waits for P351 of
+  [`chat-and-teams-site.md`](chat-and-teams-site.md), `bot-engine` and
+  `bot-core`, with P1417 and P1418 of
+  [`recovery-and-pausing.md`](recovery-and-pausing.md)). A sign-in of one
+  person serves only the conversations of that person.** The owner of a
+  sign-in is the `Shared | Person(id)` value of P1417. This proposal adds
+  three parts:
+  - A driver capability says that a subscription sign-in of this engine
+    serves one person only. The account code reads that flag, never a
+    driver name.
+  - The runtime refuses a turn when the owner of the conversation is not
+    the owner of the sign-in. The refusal is typed, for example
+    `NotStarted { reason: SignInOfOtherPerson }`. A shared chat with no
+    single owner gets the same refusal, and the window tells an admin to
+    connect a key.
+  - A call outside any conversation (a title, a permission review) never
+    runs on a sign-in of one person. It gets the same typed refusal, and
+    the runtime picks another engine.
+  - P1418 keeps the case of an account that is not ready.
+  - **Problem in the reference:** until v0.1.194 one person's Claude
+    subscription sign-in served every member of a Team Cloud. The old rule
+    said "Engine sign-ins on a Team Cloud are the team's ... it serves
+    every member" (`server/engine-limits.ts:54` at `eb9059671`). Commit
+    `680813cc4b` (v0.1.194) moves the sign-in into each person's home. A
+    decorator wraps the engine and checks each turn
+    (`server/engine-homes/own-claude.ts:89`, the refusal `:141-146`, the
+    turn `:164-172`). A call outside a conversation throws, because it
+    "serves only their own chats" (`:150`, `:160-161`). Each part finds
+    the engine by its name: `own-claude.ts:23`,
+    `server/engine-homes/layout.ts:66` and
+    `server/routes/own-sign-in.ts:60` each name `claudeAgent`. The
+    release problem: 5 "A secret or an access right in the wrong place"
+    (v0.1.194).
+  - Why: `AGENTS.md` gates engine behaviour by capability flags, never by
+    a driver's name. A typed refusal lets the runtime choose the next step
+    for each case.
+  - Importance: low. It matters only when several people share one
+    server. P351 proposes one person only.
+
+### New facts for existing proposals (v0.1.195)
+
+- **P383. New facts (v0.1.194):** the reference now stores the billing
+  mode on the row: `billing?: "subscription" | "metered"`
+  (`server/usage-ledger.ts:12`, `:38-39`; commits `fb24da1df6`,
+  `34d2ee2a73`). A stored value wins over the sign-in of today
+  (`:372-384`). This supports P383. Two parts stay better in P383: the
+  reference takes the value from the last cached status read of the engine
+  (`server/index.ts:1350`), and a row has no value when the engine is not
+  live (`server/harness/registry.ts:433-434`), so that row still reads the
+  sign-in of today. P383 takes the mode from the driver at the turn end
+  and keeps `Unknown` as a value of its own. The cited
+  `server/routes/usage.ts:49-62` is `:50-62`, and its comment at `:50-51`
+  is now out of date.
+- **P378. New facts (v0.1.195):** a stopped Claude turn now books a cost
+  but no usage (`server/drivers/claude.ts:1308-1311`). See P1415.
+- **P378 and P1323. Cited lines that move:** `server/drivers/acp/core.ts`
+  `:502`, `:1060`, `:1321` and `:1369` at `eb9059671` are `:500`,
+  `:1058`, `:1319` and `:1367` at `26a102f16`. `:1320` is `:1318`.
+- No proposal of this file becomes wrong or not needed in this range. None
+  is overtaken by v0.1.195.

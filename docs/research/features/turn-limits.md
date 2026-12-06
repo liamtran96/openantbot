@@ -21,6 +21,14 @@ v0.1.192). The section "Changes up to `b73c43d5e` (v0.1.192)" lists the
 changes from `54a74441f` to `b73c43d5e`, with lines at `b73c43d5e`. A mark
 "(changed in v0.1.192)" in an older section points to it.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
+covers only the range from `eb9059671` (v0.1.193) to `26a102f16`. The
+range from `b73c43d5e` to `eb9059671` is not read for this file and waits
+for the catch-up batch. The section "Changes up to `26a102f16` (v0.1.195)"
+lists the new limits of a local model, the tool menu and the limit of 100
+MCP servers. A mark "(changed in v0.1.194)" or "(changed in v0.1.195)"
+points to it.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
 
@@ -262,6 +270,52 @@ this file cite `ad27f0716` and are not mapped here.
 | `server/index.ts:5028` (section 9) | `:5024` |
 | `server/drivers/openai-chat.ts:623` (section 7, at `54a74441f`) | `:622` |
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers only the range from `eb9059671` (v0.1.193) to
+`26a102f16` (2026-12-04, the tag v0.1.195). The range from `b73c43d5e` to
+`eb9059671` is not read for this file. It waits for the catch-up batch.
+One reader read the commits of the range that change the chat loop, the
+tool list and the waits of the drivers. The writer checked each fact below
+against the code at `26a102f16`. Each commit of the table is first in the
+tag that the table names (`git tag --contains`). Each line number in this
+section is at `26a102f16`. Short names: `chat.ts` is
+`server/drivers/openai-chat.ts`, `mcp.ts` is
+`server/drivers/chat-mcp-tools.ts`, `room.ts` is
+`server/drivers/chat-context-room.ts`. The limits 32 calls and 256,000
+characters in one reply, 3 announcement nudges, 128 tools and the config
+field `maxTurnToolCalls` did not change (`chat.ts:147`, `:539`, `:769`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A local model reply cut by a full context gets one recovery between two tool rounds. The prompt shrinks to 50 % of its room, the model gets a note, and the driver emits `turn.retrying` with `reason: "context_full"`. A second cut before the next tool round fails the turn. Before, a cut reply with tools failed the turn at once. The release note says "a reply cut off by a full context is retried once". The code allows one recovery after each tool round, so a long turn can recover more than one time. Section 5: "A turn or a wait that does not end" | `cef239717f` | v0.1.194 | `chat.ts:534`, `:606-607`, `:708-716`, `:771`; `room.ts:12`, `:48-55`, `:113-116` | 3.3, 3.8, 4 |
+| A full shared cache of a local server (the words of llama.cpp b12110) gets at most 2 retries in one round (one model request with its resends), after 1 s and 3 s, each ±25 %. The driver emits `turn.retrying` with `reason: "overloaded"`. It retries only when the prompt fits the window and no answer text streamed | `cef239717f` | v0.1.194 | `chat.ts:587`, `:656-661`; `server/drivers/retry.ts:6`, `:9`, `:239-243`; `room.ts:57-62`, `:108-111` | 3.3, 4 |
+| Before each request of a local model, the driver trims the prompt so that a part of the window stays for the reply. It runs at most 6 trim rounds, down to 70 % of the budget. With no known window, it does not trim | `cef239717f`, `367bcff4ab` | v0.1.194 | `room.ts:10-13`, `:42-46`, `:78`, `:103-107`; `chat.ts:553`, `:589-590` | 3.3 |
+| Requests of local models to one server go one at a time, in the order they came (`AT_ONCE = 1`, the key is the origin of the URL). The wait has no time limit, sends no event, and starts before the idle timer. A stop of the turn ends the wait | `cef239717f` | v0.1.194 | `server/drivers/local-server-queue.ts:4`, `:10-12`, `:15-40`; `chat.ts:219-230`, `:410` | 3.3 (item 7) |
+| One tool menu decides the tool list of the chat driver. No server is cut: each tool that is not listed goes behind the tool search. The listed tools beyond the core servers may take at most 10 % of the context window (at 4 characters a token, at most 100,000 characters, 128,000 tokens when the window is not known). This share applies also to a provider with no count limit. Section 5: "The size of the tool list of one turn" | `dfd5e0fe70` | v0.1.195 | `server/mcp-tool-menu.ts:9-11`, `:36-39`, `:45-71`; `mcp.ts:631-661`; `chat.ts:563` | 3.7 (items 2-5) |
+| The tool-limit notice goes out only when the model calls a tool that is not in the list, one time in a turn. Before, it went out at the start of each turn | `6315200f50` | v0.1.194 | `chat.ts:566`, `:632`, `:844-847`; `server/drivers/chat-mcp-notices.ts:29-31`, `:60-66` | 3.7 (item 5), 4 |
+| A turn of the chat driver has at most 100 configured MCP servers, and the built-in servers do not count. Configured servers start 8 at a time. Before, the limit was 32 servers in all. The release note says "up from 20 per bot": the 20 was the limit of the bot settings tool | `b13a408317` | v0.1.195 | `mcp.ts:88`, `:556`, `:742-744`; `server/mcp-registry.ts:117`; `server/drivers/agents-catalog.ts:417` | 3.7 (last list) |
+| The waits of the Claude SDK engine moved to `claude-asks.ts`. A permission waits 15 minutes, then a deny. A question has no timer | `963b643762` | v0.1.195 | `server/drivers/claude-asks.ts:46`, `:62` | 3.1 |
+| Codex and Pi now get a tool search or a tool menu. Only the entry points were read | `dfd5e0fe70` | v0.1.195 | `server/drivers/codex.ts:447`; `server/drivers/pi-mcp-extension.ts:10`, `:772` | 3.1 |
+
+**Cited lines that move by `26a102f16`**
+
+The citations at `b73c43d5e` are in this table. The older sections of
+this file cite `ad27f0716` or `54a74441f`, and those cites stay. The last
+three rows only say where the code of three older cites (at `ad27f0716`)
+is now, because 3.1 marks them.
+
+| Cite in this file | Line at `26a102f16` |
+|---|---|
+| `server/drivers/openai-chat.ts:533` (section "Changes up to `b73c43d5e`") | `:539` |
+| `server/drivers/openai-chat.ts:738` (the same) | `:769` |
+| `server/drivers/openai-chat.ts:830-833`, `:851-856`, `:857-867`, `:862` (the same) | `:866-869`, `:887-892`, `:893-903`, `:898` |
+| `server/drivers/openai-chat.ts:144` at `b73c43d5e` (the 3 nudges) | `:147` |
+| `server/drivers/openai-chat.ts:622` (the round loop, at `b73c43d5e`) | `:572` |
+| `pi-mcp-extension.ts:84` (the Pi tool deadline, 960 s) | `:104`, the value from `server/drivers/agents-tool-limit.ts:4` |
+| `pi-mcp-extension.ts:90-91` (the Pi shell limits) | `:110-111` |
+| `claude.ts:448`, `:511` (the Claude permission wait and the question) | moved to `server/drivers/claude-asks.ts:46`, `:62` |
+
 ## 2. Files read completely
 
 | File | Lines |
@@ -364,8 +418,8 @@ this file cite `ad27f0716` and are not mapped here.
 | Shell command | (no shell tool) | Codex default | 1 day maximum (`system-prompt.ts:294`) | engine default | 120 s default, 900 s maximum (`pi-mcp-extension.ts:90-91`) | not verified |
 | Loop guard of the host (3.5) | never acts: no `summary` field | steer and stop | steer and stop | stop only, if steer is not supported | steer and stop | steer (fields not checked) |
 | Chat repeat guard (3.6) | local model only (`openai-chat.ts:599`) | n/a | n/a | n/a | n/a | n/a |
-| Tool list | 128, learned lower (`shared/tool-budget.ts:2`) | none | none: tool search is on | learned from a refusal (`acp/core.ts:898-899`) | none | not verified |
-| Permission wait | not in this file | 15 min, then deny (`codex.ts:838`) | 15 min, then deny (`claude.ts:448`, `:511`) | 15 min, then deny (`acp/core.ts:673-676`) | no timer (`pi-mcp-extension.ts:723-729`) | not verified |
+| Tool list | 128, learned lower (`shared/tool-budget.ts:2`). (changed in v0.1.195) Also at most 10 % of the window beyond the core servers, the rest behind the tool search (`server/mcp-tool-menu.ts:9-11` at `26a102f16`) | none. (changed in v0.1.195) the tool search of the product serves the tools past the core servers when Codex has no `tool_search` of its own (`codex.ts:447` at `26a102f16`), not read in depth | none: tool search is on | learned from a refusal (`acp/core.ts:898-899`) | none. (changed in v0.1.195) a tool menu from `planToolMenu` (`pi-mcp-extension.ts:772` at `26a102f16`), not read in depth | not verified |
+| Permission wait | not in this file | 15 min, then deny (`codex.ts:838`) | 15 min, then deny (`claude.ts:448`, `:511`). (changed in v0.1.195) now `claude-asks.ts:46`, and a question has no timer (`:62`, at `26a102f16`) | 15 min, then deny (`acp/core.ts:673-676`) | no timer (`pi-mcp-extension.ts:723-729`) | not verified |
 
 ### 3.2 A chat turn reaches 200 tool calls
 
@@ -482,7 +536,20 @@ is gone. The commit that removed the step limit names them
    No retry after text streamed or after a call ran.
 7. **Time:** a stream idle timeout that each chunk resets (`:262-271`), and
    3 missed liveness checks for a local server (`:82`, `:239-250`). There is
-   no time limit for the whole turn.
+   no time limit for the whole turn. (changed in v0.1.194) A local model
+   request first waits for its turn on the server, one request at a time.
+   This wait has no time limit and starts before the idle timer
+   (`openai-chat.ts:219-230`, `server/drivers/local-server-queue.ts:4` at
+   `26a102f16`).
+8. (changed in v0.1.194) **One recovery from a cut reply** of a local
+   model, between two tool rounds. A second cut fails the turn
+   (`openai-chat.ts:534`, `:709`, `:771` at `26a102f16`).
+9. (changed in v0.1.194) **2 retries of a full shared cache** in one round
+   of a local model, after 1 s and 3 s (`openai-chat.ts:656-661`,
+   `server/drivers/retry.ts:9` at `26a102f16`).
+10. (changed in v0.1.194) **6 trim rounds** before a request of a local
+    model, so that room stays for the reply
+    (`server/drivers/chat-context-room.ts:13` at `26a102f16`).
 
 **A steer during a tool call.** `steer` puts the text in `asides` and returns
 "steered" (`openai-chat.ts:968-973`). The driver adds it only at the start of
@@ -624,10 +691,18 @@ The comment at `chat-repeat-guard.ts:1` still says "until the round limit".
    `mcp_search_tools`, `mcp_describe_tool` and `mcp_call_tool`
    (`chat-mcp-tools.ts:122`, `:527-537`). A server of the person is never
    cut.
+   (changed in v0.1.195) Items 2-4 are now one function, `planToolMenu`
+   (`server/mcp-tool-menu.ts:45-71` at `26a102f16`). No server is cut,
+   also no built-in server: the tools past its share go behind the tool
+   search. The listed tools beyond the core servers may take at most 10 %
+   of the window. So a provider with no count limit can get the tool
+   search too. The servers that the bot used come first.
 5. The driver sends a `runtime.notice` for each change, for example "To fit
    the model's 128-tool limit, the tools of "notes" are reached through the
    tool search this turn." (`:332-351`, `openai-chat.ts:617`). The turn
-   continues.
+   continues. (changed in v0.1.194) The lines about the tool limit go out
+   only when the model calls a tool that is not in the list, one time in
+   a turn (`openai-chat.ts:844-847` at `26a102f16`).
 6. The provider can refuse the count. Then the driver reads the limit from
    the error text and keeps it in memory (at most 500 entries, lost at a
    restart). It lists the tools again and sends
@@ -652,7 +727,11 @@ tool lists trimmed, so nothing ran. ..." (`server/chat-notices.ts:41`).
 **Other limits of the chat driver's MCP servers** (`chat-mcp-tools.ts:114-126`,
 `:593`):
 
-- 32 servers in a turn, and 2,000 tools for one server.
+- 32 servers in a turn, and 2,000 tools for one server. (changed in
+  v0.1.195) 100 configured servers in a turn, and the built-in servers do
+  not count. Configured servers start 8 at a time
+  (`server/mcp-registry.ts:117`, `chat-mcp-tools.ts:88`, `:556` at
+  `26a102f16`).
 - 100 pages of `tools/list`.
 - 64 KB for one schema, and 1 MB for all definitions.
 - 50 KB of result text.
@@ -678,6 +757,11 @@ tool lists trimmed, so nothing ran. ..." (`server/chat-notices.ts:41`).
 | `605fd9a52` | 2026-11-14 | v0.1.160 | The handoff keeps the active task and the steered text |
 | `f5f8392c2` | 2026-11-16 | v0.1.165 | Stop at 20 for unattended turns |
 | `d6788b49c` | 2026-11-16 | v0.1.166 | "Remove the 64-step cap from chat-engine turns" |
+| `801c1ff7f` | 2026-12-01 | v0.1.191 | The limit of 200 tool calls becomes the config field `maxTurnToolCalls` |
+| `cef239717f` | 2026-12-03 | v0.1.194 | A local model: room for the reply, one recovery from a cut reply between tool rounds, 2 retries of a full shared cache, one request at a time to a server |
+| `6315200f50` | 2026-12-04 | v0.1.194 | The tool-limit notice only when the model calls a tool that is not listed |
+| `dfd5e0fe70` | 2026-12-04 | v0.1.195 | The tool menu: 10 % of the window, nothing cut, the rest searched |
+| `b13a408317` | 2026-12-04 | v0.1.195 | 100 configured MCP servers, 8 start at a time |
 
 `d6788b49c` also removed `stepCap`/`CHAT_STEP_CAP = 64` from
 `server/runtime/capabilities.ts`. It did not change
@@ -693,7 +777,7 @@ steps") or `STEP_CAP_NOTE` (`index.ts:1894`).
 | `cap.exhausted` | `handoffPath` (absolute), `reason: "cap"` | `runtime-events.ts:72-80`. The server refuses an empty path or another reason (`thread-events.ts:181-182`). The bus and the window treat it as an end of the turn (`harness/bus.ts:45-49`, `src/state/turn-status.ts:57-60`) |
 | `turn.completed` | `ok`, `stopReason`: `"error"` (200 calls), `"incomplete_action"` (nudges, repeat guard), `"tool_error"` (corrective rounds), `"rpc_error"` (ACP) | `runtime-events.ts:60-70` |
 | `runtime.error` | `message`, `terminal`, `partial` | `openai-chat.ts:904-909` |
-| `turn.retrying` | `reason: "tool_limit"` | `openai-chat.ts:689` |
+| `turn.retrying` | `reason: "tool_limit"`. (changed in v0.1.194) Also `"context_full"` (a cut reply of a local model) and `"overloaded"` (a full shared cache) | `openai-chat.ts:689`; at `26a102f16` `openai-chat.ts:657-658`, `:714` |
 | `runtime.notice` | the tool-list notices, `chat.notice.unreadMessage` | `openai-chat.ts:617`, `:903` |
 
 **The handoff file** (`turn-continuation.ts:27-80`):
@@ -804,6 +888,7 @@ Our state at this commit (ours):
 | Stream idle timeout | `openai-chat.ts:262-271` | P14 (three timeouts) | Step 5 |
 | Loop guard | Host guard on the bus, plus a chat guard for local models | None | `bot-core`, after step 9 (steer) |
 | Tool list | 128 for chat, learned for ACP | None (P48) | Step 12 |
+| Waits of a local model (changed in v0.1.194) | One request at a time to a server with no time limit, one recovery from a cut reply between tool rounds, 2 retries of a full cache (`openai-chat.ts:219`, `:771`, `:656` at `26a102f16`) | None | The chat driver (P13 and P1420, P1421 of `plan/chat-streaming.md`) |
 | ACP | No step or call limit. 15-minute permission wait. One retry after a tool-count refusal | Step 9 | `bot-engine::acp` |
 
 ## 8. Where we can be better
@@ -857,7 +942,8 @@ Our state at this commit (ours):
 - **(1) A turn or a wait that does not end.** Yes, in part. The limits of 3.3
   end the chat loop. But the loop has no time limit for a turn. It also has
   no end when the person steers again and again. Questions have no timer in Claude
-  and Codex (`claude.ts:511`, `codex.ts:838`), and a room turn holds its
+  and Codex (`claude.ts:511`, `codex.ts:838`. (changed in v0.1.195) For
+  Claude now `claude-asks.ts:62` at `26a102f16`), and a room turn holds its
   clock while a question is open (`room-turn-timeout.ts:118`). The loop
   guard never stops a watched turn by default. Its stop is one attempt. The
   stale "step limit" text (`index.ts:1894`,
@@ -908,3 +994,12 @@ Our state at this commit (ours):
 - The full code of `RoomTurnTimeoutSettings.tsx` and
   `ConversationTurnLimit.tsx` (text keys only).
 - The tests of `unattended-turns.ts`.
+
+**Not verified in the update to `26a102f16` (v0.1.195):**
+
+- The range from `b73c43d5e` to `eb9059671`. It waits for the catch-up
+  batch.
+- The tool search of Codex and the tool menu of Pi: only the entry points
+  (`codex.ts:447`, `pi-mcp-extension.ts:772`) were read.
+- How long a local model request can wait in the server queue in a real
+  run. Nobody measured it.

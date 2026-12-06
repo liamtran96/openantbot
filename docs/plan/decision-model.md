@@ -12,6 +12,13 @@ path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
 the reference project.
 
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The range
+  `eb9059671..26a102f16` changes no proposal here. The Gemini key now comes
+  from the Gemini media connection with the same sources (P1358), and the
+  email cleaning keeps U+FE0F with no redaction (P1359). The line numbers
+  of this file are now at `26a102f16`, also in the section "What commit
+  `0f18213df8` changes". Only the section "Facts for other research
+  files" stays at `eb9059671`.
 - **Steps:** none yet. The row is in the group "no". P1353 decides the
   scope, and P1354 to P1370 wait for it. P1356 adds facts to P642.
   P1366 to P1370 follow the reference.
@@ -46,7 +53,7 @@ the reference project.
   - A room answered with its lead, and the inbox triage failed its batch,
     with no message to the person.
   - The save check kept the key with no message, because only `rejected`
-    blocks a save (`server/routes/config.ts:556-561`).
+    blocks a save (`server/routes/config.ts:559-564`).
   - A bot's `decide` call got 502 with "The decision model's answer could
     not be read. Try again.", because `http_error` has no text of its own
     (`server/routes/helper-tools.ts:45-53`, `:125-128`).
@@ -67,7 +74,7 @@ the reference project.
 - Options:
   - a. Not now. Keep the row "not planned". P1354 to P1370 wait.
   - b. Build room routing only, after the rooms step of P286
-    (`server/decider/room-routing.ts`, `server/index.ts:10555-10798`).
+    (`server/decider/room-routing.ts`, `server/index.ts:10548-10791`).
   - c. Build the whole feature: room routing with the rooms step, inbox
     triage with step 15, the tools with step 12, settings with step 6.
 - Crates if built: the call and the providers in `bot-engine` (module
@@ -144,7 +151,7 @@ the reference project.
   switch, quota or usage for one bot. The call has no abort signal, so it
   runs to its 20 s limit after the turn ends (`:35`, `:124`, `:139`). The
   per-call signal of the internal routes goes only to the page routes
-  (`server/index.ts:12747`).
+  (`server/index.ts:12746`).
 - Release problems: "A secret or an access right in the wrong place"
   ("Automations stay within the accounts each bot may use.", v0.1.178).
   "A turn or a wait that does not end" ("A stuck engine stops in minutes,
@@ -160,12 +167,18 @@ the reference project.
 ### P1358. A key decides only when the person saved it for decisions
 
 - Problem in the reference: a Gemini key saved for speech or images
-  decides when no other key exists (`server/decider/accounts.ts:64-68`,
+  decides when no other key exists (`server/decider/accounts.ts:66-69`,
   `server/decider/index.ts:61`). Room text, email and the person's message
   then go to Google. The same key keeps decisions on after the last own
   key is cleared (`server/decider/index.ts:93-95`, `:160-161`). The
   reference document names four providers and leaves out Gemini
   (`docs/decision-model.md:5-10`, `:27-30`).
+- New fact (changed in v0.1.194): `geminiAccount` now reads
+  `connectionKey(cfg, "gemini")` (`server/decider/accounts.ts:66-69`). The
+  key is the first saved key of `tts.geminiKey`, then `imageGen.geminiKey`
+  (`server/media-connections.ts:15-27`). The sources did not change, so
+  the problem holds. The reference now calls the shared key a
+  "connection", so it is by design.
 - Release problem: "A secret or an access right in the wrong place" ("each
   bot reaches only its own AI account's sign-in", v0.1.181).
 - Step: step 6 (settings and keys), `bot-core`.
@@ -181,13 +194,16 @@ the reference project.
 - Problem in the reference: room text is redacted
   (`server/host/room-routing-input.ts:19`). The email text for the helper
   models is only cleaned (`server/host/inbox-triage.ts:29-32`,
-  `server/records-block.ts:58-69`). The mail read before it only flattens
+  `server/records-block.ts:59-70`). The mail read before it only flattens
   and cuts the preview (`server/connected-reads.ts:279`, `:346`), and that
   file has no redaction call. An email with a code or a token in its
   preview goes to the provider as it is. The room name and the bot fields
   are not redacted (`server/host/room-routing-input.ts:33-35`). The
   `extract` tool sends a file's text with no redaction
   (`server/routes/helper-tools.ts:108-111`).
+- New fact (changed in v0.1.194): the cleaning keeps the emoji selector
+  U+FE0F, and the marker checks skip it (`server/records-block.ts:7-10`,
+  `:20-28`). It adds no redaction, so the problem holds.
 - Release problem: "A secret or an access right in the wrong place"
   (streamed text masked only "once the message is saved", v0.1.154).
 - Step: the step that adds the decider, `bot-engine`, with the one
@@ -202,7 +218,7 @@ the reference project.
 ### P1360. Say when a key was not checked (judgment call)
 
 - Problem in the reference: only a 401 or 403 refuses the save
-  (`server/routes/config.ts:556-561`). A key whose check times out, gets
+  (`server/routes/config.ts:559-564`). A key whose check times out, gets
   429 or another error is saved. The reference document says "a key the
   provider rejects is not saved" (`docs/decision-model.md:240-241`). The
   person can keep a key that never worked, and each call then falls back
@@ -271,7 +287,7 @@ the reference project.
 ### P1364. Pass the turn's stop signal to the turn effort call
 
 - Problem in the reference: the call site gives no signal
-  (`server/index.ts:7675`). A stop during the wait of up to 1.5 s is seen
+  (`server/index.ts:7668`). A stop during the wait of up to 1.5 s is seen
   only after the answer. The function takes a signal
   (`server/decider/turn-effort.ts:55`), and a test proves that it drops a
   late answer (`server/decider/turn-effort.test.ts:56-66`).
@@ -330,7 +346,7 @@ the reference project.
   "they can echo the request" (`server/decider/jev.ts:1-2`, `:152-160`).
   Plain `http` only to loopback (`server/provider-key-check.ts:47-63`).
   The engine's OpenRouter key never goes to an operator URL
-  (`server/decider/accounts.ts:20-25`).
+  (`server/decider/accounts.ts:21-26`).
 - One change, a judgment call: refuse a query and a fragment in each base
   URL, as Workers AI already does (`server/decider/workers-ai.ts:26`).
   `keySafeUrl` does not refuse them now.
@@ -356,7 +372,7 @@ the reference project.
   that is not a member gives the fallback (`:95-103`). The fallback is the
   bot that got the reply, else `fallbackBotId`, else the first member that
   can answer (`server/room-routing-members.ts:17-25`). The send returns
-  before the decision (`server/index.ts:10670`,
+  before the decision (`server/index.ts:10663`,
   `server/decider-rooms.e2e.test.ts:219-226`).
 - Step: the rooms step of P286, `bot-core`. The model only picks who
   answers. The text that opens the turn is the stored message, as
@@ -379,9 +395,9 @@ In order of importance. Do them after the author decides.
      `server/host/routine-checks.ts:323`, `server/decider/log.ts:59-60`).
    - "A secret in the wrong place": P1357, P1358, P1359
      (`server/routes/helper-tools.ts:124`,
-     `server/decider/accounts.ts:64-68`, `server/host/inbox-triage.ts:29-32`).
+     `server/decider/accounts.ts:66-69`, `server/host/inbox-triage.ts:29-32`).
    - "A turn or a wait that does not end": P1354, P1357, P1364
-     (`server/index.ts:7675`).
+     (`server/index.ts:7668`).
    - "A file written over after a failed read": P1363
      (`server/host/app-suggestions.ts:56-65`).
    - "Usage and cost numbers": P642, with the facts of P1356
@@ -395,7 +411,7 @@ In order of importance. Do them after the author decides.
    `server/decider/types.ts:20`, `server/decider/room-routing.ts:95-103`.
 4. `docs/decisions.md`, a new decision if the author takes P1358 b: "A key
    is used only for the uses that the person chose." Reference:
-   `server/decider/accounts.ts:64-68`.
+   `server/decider/accounts.ts:66-69`.
 5. `docs/plan/README.md`, step 12: if we build `decide` and `extract`, they
    go in step 12 with P1357. Reference: `server/routes/helper-tools.ts:28`,
    `:124`, `server/drivers/agents-helper-tools.ts:1-2`.
@@ -404,7 +420,9 @@ In order of importance. Do them after the author decides.
 
 ## Facts for other research files
 
-The worktree did not change these files. Each fact is at `eb9059671`.
+The worktree did not change these files. Each fact is at `eb9059671`. The
+update of 2026-12-05 did not move these lines. The research file gives the
+lines at `26a102f16` in its section "Changes up to `26a102f16` (v0.1.195)".
 
 
 I did not change these files.

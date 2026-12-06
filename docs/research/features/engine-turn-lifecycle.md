@@ -53,6 +53,17 @@ reader subagents read the commits of the range, and the writer read the
 commits that no reader owned. The commits from `238f2c67e` to `fa1a92378`
 are not read for this file (see that section).
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The Claude
+driver now runs the person's Claude Code CLI through the Claude Agent SDK,
+with in-process questions and approvals, and a Stop that pauses the CLI
+before it closes it. The two engines of the steering kind and of the Cursor
+kind became one SDK coding engine, and Codex got a plan step, a thread
+config for custom MCP servers and tool search. The section "Changes up to
+`26a102f16` (v0.1.194, v0.1.195)" lists these changes. The statements that
+they correct give the lines at `26a102f16` and end with "(changed in
+v0.1.194)" or "(changed in v0.1.195)". The other line numbers stay at the
+commit that their section names.
+
 **What this file adds to the done research files:**
 
 - [`queue-and-steer.md`](queue-and-steer.md) §3.12 has the steer of each
@@ -97,7 +108,11 @@ the engine, sends it the turn and reads its events.
 
 - The **Claude driver** runs the Claude Code CLI. It keeps one CLI process
   for each conversation and writes each message on the standard input of
-  that process.
+  that process. Since v0.1.195 the driver reaches that CLI through the
+  Claude Agent SDK: one long-lived `sdk.query()` for each conversation,
+  whose input queue stays open for steers and the next turn
+  (`server/drivers/claude.ts:482-483`, `server/drivers/claude-sdk.ts:77-116`
+  at `26a102f16`) (changed in v0.1.195).
 - The **Codex driver** runs `codex app-server`. That program speaks
   JSON-RPC on its standard input and output.
 - The **ACP driver** runs any engine that speaks the Agent Client Protocol.
@@ -653,6 +668,236 @@ table.
 The writer checked the other files of train Z1. They change no statement of
 this file.
 
+## Changes up to `26a102f16` (v0.1.194, v0.1.195)
+
+This section reads the range `eb9059671..26a102f16` (batch 20). The tag
+v0.1.195 is commit `26a102f16`. Each line number in this section is at
+`26a102f16`. `git tag --contains` gave the release of each commit. Four
+reader subagents read the diffs, and the writer checked the key lines
+against the code. The problem numbers are the rows of section 5 of
+[`../changelog.md`](../changelog.md), counted 1 to 17 in the order of its
+table.
+
+1. **The Claude driver runs on the Claude Agent SDK** (`963b643762`,
+   v0.1.195). The dependency is `@anthropic-ai/claude-agent-sdk` 0.3.321
+   (`package.json:101`).
+   - The driver never installs the binaries that the SDK bundles. It starts
+     the person's own CLI through the SDK's `spawnClaudeCodeProcess` hook
+     (`server/drivers/claude-sdk.ts:1-5`, `:57-74`). A failed load of the
+     SDK is not cached, so the next turn tries again (`:25-37`).
+   - Each thread has one long-lived `sdk.query()`. Its prompt is a
+     `ClaudeInput` queue that stays open for steers and the next turn
+     (`claude-sdk.ts:77-116`, `server/drivers/claude.ts:482-483`).
+   - SDK options replace most CLI flags. `extraArgs` carries only
+     `restricted`, `replay-user-messages`, `autocompact` and `mcp-config`
+     (`claude.ts:697`, `:701`, `:713`, `:723`, `:1011-1012`). The system
+     prompt is `systemPrompt: {type: "preset", preset: "claude_code",
+     append}`, with `snapshot: false` when the CLI renders the prompt fresh
+     (`:869`). So the system prompt file is gone.
+   - The settings and the MCP config are 0600 files in one private folder
+     `omb-claude-*`, named on argv by path (`:924-933`).
+   - The launch key now hashes `keyedLaunchOptions` and adds
+     `questions: allowsQuestions` (`:873-889`, `:1782-1790`).
+   - A `for await` loop reads the messages into `handleMessage`
+     (`:1147`, `:1385-1395`). A failed read ends with "its messages could
+     not be read" (`:1385-1395`).
+   - The driver waits for the SDK's `initializationResult` before it
+     writes. The limit is `CLAUDE_START_MS`, 5 min, and the error is
+     "starting up timed out" (`:293`, `:1039-1049`). `writeUser` waits for
+     that start and refuses a write after Stop or after the turn changed
+     (`:618-634`).
+   - The first write is not awaited. A failed first write settles the turn
+     with `stdin_write_failed` and closes the session (`:1546-1556`).
+   - `dispose` closes the sessions before it stops the active turns
+     (`:1764-1774`).
+   - Sections: 1, 3.1, 3.5, 4.1, 4.3, 4.5. Problem: 4 (an engine CLI that
+     changes), inferred from the commit subject.
+2. **Stop pauses the CLI first** (`963b643762`, v0.1.195). Release note,
+   in our words: Stop pauses Claude Code and does not close it. If it does
+   not stop within 10 seconds, it is closed as before.
+   - `interrupt` sets `stopRequested`, pauses the asks and closes the
+     elicitations (`claude.ts:1561-1569`).
+   - A turn whose message did not go out yet settles as `interrupted` at
+     once, and the process stays (`:1570-1571`).
+   - A held result, a dead child or a closing session stop the process at
+     once (`:1577-1578`).
+   - Else the driver calls `query.interrupt()` and arms
+     `INTERRUPT_SETTLE_MS = 10_000`. When the timer fires, it closes and
+     stops the session (`:296`, `:1579-1581`). A CLI that never started up
+     is stopped at once (`:1583`).
+   - The `result` of a stopped turn books its cost and settles the turn as
+     `interrupted` (`:1308-1312`).
+   - `sendTurn` waits for that settle before its busy check: 10 s plus
+     15 s, then up to 15 s more for a closing session (`:673-674`,
+     `:1586-1590`).
+   - The stop of the process did not change. When the kill of the tree is
+     not confirmed and the root is alive, "A live root keeps the
+     verified-stop wait" (`claude.ts:566-571`). So a root that never closes
+     still keeps the turn open (P65). The new part is the 10 s limit before
+     the kill. Sections: 3.1 (point 11), 8.1. Problem: 1.
+3. **Nothing that the CLI sends after Stop is shown** (`8b015a5728`,
+   v0.1.195). After Stop, `assistant` and `stream_event` messages are
+   dropped, and the ids of their `tool_use` blocks are recorded
+   (`claude.ts:1157-1161`). A later `tool_result` for one of those ids is
+   skipped too (`:1282`). Sections: 3.1 (point 8). Problem: none (a
+   judgment call).
+4. **Questions and approvals are in-process** (`963b643762`,
+   `8b015a5728`, v0.1.195). The permission broker socket and the permission
+   proxy are gone. [`question-cards.md`](question-cards.md) has the card
+   side.
+   - `canUseTool` is installed in every mode (`claude.ts:1014`). The
+     question tool `ask_user` is an SDK MCP server `ogb` in the same process
+     (`:1013`, `server/drivers/claude-asks.ts:25-26`, `:140-161`).
+   - A person or project MCP server named `ogb` is skipped (`claude.ts:794`,
+     `:802`).
+   - The comment says "Questions (ask_user) work in every mode; Full access
+     skips approvals, not questions" (`:814-815`).
+   - At `settle` the asks pause with the system reply
+     (`session.asks?.pause()`, `:1107`). The replies are "<product>: the
+     turn is ending — wrap up." for a question and "<product>: the turn
+     ended" for a permission (`claude-asks.ts:31-35`).
+   - After Stop, a new ask sees `isActive` false (`claude.ts:960-961`).
+   - Sections: 3.6 (point 9), 3.7, 4.3. Problem: 9.
+5. **The keep-warm fork and the warm summary run on the SDK**
+   (`963b643762`, v0.1.195).
+   - `KeepWarmContract` now holds `executable`, `options`, `cwd`,
+     `system`, `mcpServers`, `settings`, `toolScope` and `hookTokenDir`
+     (`server/drivers/claude-keepwarm.ts:32-45`).
+   - The fork is the SDK options `resume`, `forkSession: true` and, for a
+     ping, `persistSession: false` (`:48-59`).
+   - In the fork, `ogb` is listed with no answerer, because the prefix of
+     the turn holds it (`:166-167`). `canUseTool` denies each call with
+     "<product> keep-warm ping: no tools" (`:173`). The deny hook is still
+     written (`:155-157`), and the `OMB_HOOK_*` variables are still removed
+     (`:162`).
+   - The fork runs through `runClaudeOnce`, which stops the tree at the
+     timeout or the abort (`:168-177`, `claude-sdk.ts:133-219`). An
+     aborted ping still returns `ok: false` (`claude-keepwarm.ts:179`). So
+     the gap of P251 stays.
+   - Sections: 3.5, 4.1, 8.1. Problem: 13.
+6. **Prestart reconnects through the SDK** (`963b643762`, v0.1.195). The
+   reconnect is the SDK's `reconnectMcpServer`, answered once the server is
+   connected and listed (Claude Code 2.1.321,
+   `server/drivers/claude-prestart.ts:1-6`). It still waits 3 s for each
+   server (`:10`). An error that matches `/unsupported/i` turns prestart off
+   (`:36-37`). Sections: 3.5. Problem: none.
+7. **Background calls run on `runClaudeOnce`** (`963b643762`, v0.1.195).
+   `generateReview` and the one-shot text calls start a short query of
+   their own (`claude.ts:1644-1690`). `runClaudeOnce` ends at the `result`,
+   then waits 3 s for the process and kills it (`claude-sdk.ts:199-202`,
+   `:214-217`). Sections: 3.10. Problem: none.
+8. **The person's own Claude hooks can reach a bot** (`5ffaf742b3`,
+   v0.1.194). `OMB_CLAUDE_USER_HOOKS=1` adds the person's own hooks to a
+   turn whose settings sources are project only. Only the server's own
+   process env turns it on, never an engine's saved env. A guest never
+   gets it (`claude.ts:839-845`, `server/drivers/claude-hooks.ts:35-54`).
+   Sections: 4.4, 8.1. Problem: 15.
+9. **The update notice asks for 2.1.285 only while tool search is on**
+   (`5d0fc31c64` and `688e846e1d`, both v0.1.194). `5d0fc31c64` adds the
+   floor `CLAUDE_TOOL_DEFER_FLOOR` 2.1.285 and a notice for Claude Code
+   2.1.267 to 2.1.284 (`server/drivers/claude-cli-version.ts:33`,
+   `:45-73`). `688e846e1d` shows that notice only while tool search is on.
+   The driver passes the tool search state (`claude.ts:1632`). An unknown
+   version still counts as supporting every flag
+   (`claude-cli-version.ts:40-42`). Sections: 5 (point 7), 8.1. Problem: 4.
+10. **Secret scrubs drop each letter case of a name** (`29c1044b86`,
+    v0.1.194). `stripCredentialEnv` compares names in upper case, because a
+    copied Windows env keeps the case of each variable
+    (`server/credential-env.ts:69-75`). Claude, Codex and the ACP core call
+    it (`claude.ts:130`, `server/drivers/codex.ts:228`,
+    `server/drivers/acp/core.ts:342`). Sections: 3.10. Problems: 3, 5.
+11. **Team Cloud: a Claude subscription sign-in is each person's own**
+    (`680813cc4b`, `91420a8c69`, `7e4292ccca`, v0.1.194 and v0.1.195). On
+    a Team Cloud the driver strips `CLAUDE_CODE_OAUTH_*`
+    (`claude.ts:109`, `:124`, `:165`). The own sign-in gate refuses a turn
+    or a prestart with no own sign-in, and its text calls throw
+    (`server/engine-homes/own-claude.ts:141-146`, `:150`, `:160-174`).
+    Sections: 3.10. Problem: 5.
+12. **The steering engine and the Cursor engine are retired**
+    (`08555d2757`, `b9f47c2692`, v0.1.194). Release note, in our words: the
+    two engines become one SDK engine, with no approval cards, and old
+    setups do not move over.
+    - `server/drivers/acp/grok.ts` and `server/drivers/acp/cursor.ts` are
+      gone. `server/runtime/capabilities.ts` has one new kind row in place
+      of the two old rows.
+    - The new engine is the SDK coding engine in
+      `server/drivers/grok-build/`. It is an SDK agent in an engine process
+      of its own that speaks ACP, so the ACP runtime drives it
+      (`server/drivers/grok-build/driver.ts:1-2`).
+    - Its steer is the `prompt` kind, with a `folded` test on the reply
+      (`driver.ts:137-141`). Nothing writes a follow-up setting into a
+      config file, so P605 is overtaken.
+    - "The SDK raises no approval requests" (`driver.ts:63`). So the driver
+      sets `localComputerMcp = false` (`:203-204`). Its support object has
+      no `askTool`.
+    - Sections: 3.8, 6, 8.2 (P605), 9. Problem: 6 (a feature added then
+      reversed), inferred.
+13. **Plans show in the chat** (`6d3cc08439`, v0.1.195).
+    - Codex starts the app server with `CODEX_PLAN_TOOL_ARGS`
+      (`codex.ts:436`, `server/drivers/codex-tool-surface.ts:18-19`,
+      codex-cli 0.172.0). A `turn/plan/updated` notification becomes an
+      `item.started` named "update_plan" with the item id `plan-<id>`
+      (`codex.ts:1080`). `planChanges("step")` reads it (`:860`).
+    - Claude's TodoWrite item carries a `todoChecklist` (`claude.ts:1257`).
+    - Sections: 3.10. Problem: none.
+14. **Codex custom MCP servers go in the thread config** (`b13a408317`,
+    v0.1.195). "Windows caps a command line at 32,767 characters, about 40
+    proxied URL servers, so a bot's own servers go in the thread's config".
+    The keys merge with the command line per key (codex-cli 0.172.0,
+    `server/drivers/codex-mcp-mount.ts:12-15`). The driver builds
+    `customMcpConfig` and passes `threadConfig` (`codex.ts:449`, `:502`,
+    `:536`, `:1212`, `:1257-1258`, `:1294-1295`). The same commit sets
+    `MAX_MCP_SERVERS_TOTAL = 100` (`server/mcp-registry.ts:117`). Sections:
+    3.7. Problem: 3.
+15. **Tool search for each Codex server** (`dfd5e0fe70`, v0.1.195). "Codex
+    turns on a ChatGPT plan or a direct endpoint carry no hosted
+    tool_search". So each server outside a core set gets our own search
+    (`server/drivers/codex-tool-search.ts:1-4`, `:19`, `:22`). The core set
+    is `agents`, `computer`, `browser`, `composio` and our own apps
+    (`:19`). The driver calls it at `codex.ts:447`. Sections: 3.7, 8.1.
+    Problem: 11.
+16. **The Codex receipt keeps the roster apart, and a compaction resets
+    it** (`8c372723c1`, v0.1.194). Release note, in our words: Codex bots
+    no longer start a new session after a few team edits.
+    - The receipt has `roster`, `launchedInstructions`, `launchedRoster`
+      and `launchedLength` (`server/drivers/codex-instructions.ts:32-41`).
+    - The roster section is taken out before the digest, so a roster change
+      rides as a note in the turn (`:166`, `codex.ts:1318`, `:1322`). A
+      receipt of the old form with an equal full digest counts as unchanged
+      (`codex-instructions.ts:175`).
+    - A `contextCompaction` item calls `noteCodexCompaction` (`codex.ts:1042`,
+      `codex-instructions.ts:131`). The epochs are in memory, at most 2,000
+      (`:68-79`).
+    - `CODEX_INJECTED_CHAR_LIMIT` is 85,000 (`:60`), and the overflow check
+      is at `:179`.
+    - Sections: 3.10, 4.5. Problem: 8 (inferred).
+17. **ACP prompt notes and quiet hints** (`48ded2b7d6`, `2e921f6962`,
+    v0.1.194). `AcpSupport` extends `QuietHints` (`acp/core.ts:97`). An
+    adapter can add a `promptNote` to each prompt (`:1293`) and name its
+    open connection with `quietConnection` (`:1300`). Antigravity tells the
+    model not to hold turns open (`server/drivers/antigravity.ts:71-72`,
+    `:227-228`). Sections: 3.4. Problem: 1.
+18. **The keep-warm stop reason** (`5ffaf742b3`, v0.1.194). A busy bot
+    whose cache goes cold now ends the window with "the bot stayed busy
+    until the cache went cold" (`server/cache-keepwarm.ts:145`). The window
+    deadline still ends with no reason (`:146`). A failed turn, or a turn
+    below 50,000 tokens, keeps the reason of the last stop (`:166-175`).
+    Sections: 3.5, 5 (point 1). Problem: none.
+
+**Lines that moved.** Only the cites that the section "Changes up to
+`eb9059671`" pins at `eb9059671` move. `server/index.ts` lost 7 lines
+before them.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/index.ts` | `:7719`, `:7729`, `:7730`, `:7734` | `:7712`, `:7722`, `:7723`, `:7727` |
+| | `:6923-6939`, `:6928`, `:6933`, `:6936` | `:6916-6932`, `:6921`, `:6926`, `:6929` |
+| | `:6941-6944`, `:6943` | `:6934-6937`, `:6936` |
+
+The other files of that section did not change in the range:
+`turn-context.ts`, `delta-context.ts`, `retry.ts`, `peer-provenance.ts`,
+`shell-timeout-hint.ts`, `server/phones/*` and `server/host/phones.ts`.
+
 ## 2. Files read completely
 
 All paths are in the reference project at `42f86aefd`. "Ranges" means that
@@ -801,6 +1046,13 @@ keeps stdin open. It takes the next stdin message as a new turn. It folds a
 message that arrives during a turn into that turn before its next model call
 (CLI 2.1.221).
 
+Since v0.1.195 the driver runs the CLI through the Claude Agent SDK
+0.3.321. The SDK still speaks stream-json to the CLI, and the query's input
+stays open for steers and the next turn (`claude.ts:482-483`, `:1546-1547`
+at `26a102f16`). The section "Changes up to `26a102f16`" item 1 has the
+new launch. The steps below give the old lines, and each one says what
+changed (changed in v0.1.195).
+
 1. **Refusals before any process.** These throw a plain `Error`
    (`claude.ts:851-856`, `:869`, `:876-879`, `:900-902`, `:911-913`,
    `:919-921`):
@@ -823,9 +1075,16 @@ message that arrives during a turn into that turn before its next model call
      (`:916-927`).
    - The system prompt goes in a 0600 file, not in argv. The reasons are the
      size limit of Windows and that "the prompt may be sensitive" (`:955`).
+   - Since v0.1.195 these are SDK options. Only `restricted`,
+     `replay-user-messages`, `autocompact` and `mcp-config` stay in
+     `extraArgs`. The system prompt is `systemPrompt.append`, so no prompt
+     file exists (`claude.ts:697-723`, `:869`, `:1011-1012` at `26a102f16`)
+     (changed in v0.1.195).
 4. **The MCP config and the settings.** The driver writes the MCP config and
    a private settings file, each 0600, in a new temp folder (`:1041-1045`,
-   `:1206-1212`). Section 3.7 has the order of the servers.
+   `:1206-1212`). Section 3.7 has the order of the servers. Since v0.1.195
+   both files are in one folder `omb-claude-*` (`claude.ts:924-933` at
+   `26a102f16`) (changed in v0.1.195).
 5. **The launch key.** `argsKey` is JSON of these parts (`:1076-1094`):
    - the arguments without the private file paths.
    - the stable system prompt, the MCP servers, the folder and the model.
@@ -852,7 +1111,11 @@ message that arrives during a turn into that turn before its next model call
    phone MCP server no longer changes this key between a turn of the person
    and a teammate report, so that case no longer starts a new process
    (`server/host/phones.ts:138-145`, train Z1 `52e796a492`) (changed in
-   v0.1.193).
+   v0.1.193). Since v0.1.195 the driver starts a new `sdk.query()` and
+   waits up to 5 min for its `initializationResult` ("starting up timed
+   out"). The prompt goes on the query's input once the CLI has its MCP
+   servers (`claude.ts:293`, `:1039-1049`, `:1546-1556` at `26a102f16`)
+   (changed in v0.1.195).
 8. **The stream.** `handleLine` reads each frame (`:1323-1553`):
    - `system/init` marks `sawInit`, records the session id and emits
      `session.started` (`:1343-1378`).
@@ -865,6 +1128,12 @@ message that arrives during a turn into that turn before its next model call
      (`:1470-1473`).
    - A `result` with `origin.kind = "task-notification"` is ignored
      (`:1475-1476`).
+   - Since v0.1.195 the SDK yields typed messages to `handleMessage`, not
+     lines. The same rules are at `sawStreamDelta` (`claude.ts:1214`),
+     `answered` (`:1248`), `tool_progress` (`:1294`) and the task
+     notification (`:1300`) at `26a102f16`. After Stop, `assistant` and
+     `stream_event` messages are dropped (`:1157-1161`) (changed in
+     v0.1.195).
 9. **The end.** At a `result`, the driver holds the result while a steer
    waits (section 3.8). Else it calls `settle` (`:1266-1299`), which:
    1. answers each open permission ask with the system reply
@@ -876,6 +1145,10 @@ message that arrives during a turn into that turn before its next model call
    4. books the cost as the growth of the CLI running total
       (`:1295-1296`).
    5. emits `turn.completed` and arms the idle timer (`:1297-1298`).
+
+   Since v0.1.195 the asks pause in process (`session.asks?.pause()`), the
+   private folder is removed, and the close rules are the same
+   (`claude.ts:1107-1116` at `26a102f16`) (changed in v0.1.195).
 10. **Retry.** The driver sends a turn again only when it ended before the
     turn, or after a transient nonzero exit with nothing streamed and
     nothing answered. The limit is 2 tries (`server/drivers/retry.ts:6`,
@@ -903,11 +1176,24 @@ message that arrives during a turn into that turn before its next model call
       tree uncertainty" (`server/drivers/claude.test.ts:3319`).
     - A root that never closes keeps the turn open. Inferred from the code,
       not tested.
+    - Since v0.1.195 Stop first calls `query.interrupt()`, and the process
+      stays for the next turn. Only when the turn does not end within
+      `INTERRUPT_SETTLE_MS` (10 s) does the driver close and stop the
+      session. A turn whose message did not go out settles as
+      `interrupted` at once (`claude.ts:296`, `:1561-1584` at `26a102f16`).
+      After the kill, a live root still keeps the verified-stop wait
+      (`claude.ts:566-571`, `:1410-1417` at `26a102f16`) (changed in
+      v0.1.195).
 12. **Elicitation.** An MCP elicitation (CLI 2.1.317) becomes a permission
     card that always needs an explicit answer. A form or a URL request is
     declined at once (`server/drivers/claude-elicitation.ts:52-84`).
     `settle` does not close these cards. Only the close of the session
-    closes them (`claude.ts:779-797`, `:1702`).
+    closes them (`claude.ts:779-797`, `:1702`). Since v0.1.195 the
+    elicitation comes through the SDK's `onElicitation` callback
+    (`claude.ts:1015` at `26a102f16`). A flat form becomes a card that the
+    person can decline (`claude-elicitation.ts:73-83`, `:80` at
+    `26a102f16`), and Stop closes the cards (`claude.ts:1569`) (changed in
+    v0.1.195).
 
 A test fixes the order of the events of one turn: `turn.started`,
 `session.started`, `content.delta`, `item.completed`, `item.started`,
@@ -1076,7 +1362,8 @@ id (`server/drivers/codex.ts:10-11`).
 
 ### 3.4 One ACP turn: the parts this feature adds
 
-`acp-core.md` has the ACP core. This feature adds four facts.
+`acp-core.md` has the ACP core. This feature adds four facts, and a fifth
+since v0.1.194.
 
 1. **The pool key.** `sessionKey = JSON.stringify([mcpServers, toolScope,
    inheritedScopeFingerprint])` (`server/drivers/acp/core.ts:945`). With the
@@ -1094,6 +1381,13 @@ id (`server/drivers/codex.ts:10-11`).
    shows the person no notice (`acp/core.ts:1195`).
 4. **Steer prompts.** After the turn's own `session/prompt` answers, the
    core waits for each open steer (`:1298-1306`, section 3.8).
+5. **A prompt note and a quiet hint.** Since v0.1.194 `AcpSupport` extends
+   `QuietHints`. An adapter can add a fixed `promptNote` to each prompt and
+   name its open connection with `quietConnection`. Antigravity uses both:
+   its note tells the model not to hold turns open
+   (`acp/core.ts:97`, `:1293`, `:1300`; `antigravity.ts:71-72`,
+   `:227-228` at `26a102f16`, commits `48ded2b7d6`, `2e921f6962`) (changed
+   in v0.1.194).
 
 ### 3.5 Warm engines
 
@@ -1155,9 +1449,13 @@ id (`server/drivers/codex.ts:10-11`).
 3. **Reconnect before the take.** The tool lists of `browser`, `computer`,
    `data`, `email` and `device` work only during a turn. So before a turn
    takes a spare, the driver asks the CLI to reconnect those servers, 3 s
-   each (`server/drivers/claude-prestart.ts:1-15`).
+   each (`server/drivers/claude-prestart.ts:1-15`). Since v0.1.195 the
+   request is the SDK's `reconnectMcpServer` (Claude Code 2.1.321,
+   `claude-prestart.ts:1-6`, `:10` at `26a102f16`) (changed in v0.1.195).
 4. **A CLI with no reconnect.** A CLI that answers `unsupported_request`
-   turns prestart off until the server restarts (`:17-22`).
+   turns prestart off until the server restarts (`:17-22`). Since v0.1.195
+   any error that matches `/unsupported/i` does so (`:36-37` at
+   `26a102f16`) (changed in v0.1.195).
 5. **The take.** A turn takes a spare only when the launch key and the
    session are the same. Else the driver closes the spare with no grace
    (`claude.ts:1096-1128`).
@@ -1181,9 +1479,16 @@ id (`server/drivers/codex.ts:10-11`).
 4. **The fork.** A ping is `--resume <s> --fork-session
    --no-session-persistence` with the exact launch contract, so the prefix
    is the same bytes and the provider reads the cache (`claude-keepwarm.ts:43-62`).
+   Since v0.1.195 the fork is the SDK options `resume`, `forkSession: true`
+   and `persistSession: false` (`claude-keepwarm.ts:48-59` at `26a102f16`)
+   (changed in v0.1.195).
 5. **No tools in a fork.** The permission proxy points at a dead socket. A
    `PreToolUse` hook denies every call. The hook variables are removed
-   (`:64-80`, `:184-185`).
+   (`:64-80`, `:184-185`). Before v0.1.195 the dead socket did this. Since
+   v0.1.195, `canUseTool` denies each call with "<product> keep-warm ping:
+   no tools", and the question server `ogb` is listed with no answerer. The
+   hook and the removal stay (`claude-keepwarm.ts:155-157`, `:162`,
+   `:166-173` at `26a102f16`) (changed in v0.1.195).
 6. **Files.** The contract holds the turn's credentials and is kept only in
    memory. The files of the fork are 0600 in a temp folder that is removed
    when the fork ends (`:29-37`, `:169-182`, `:209`).
@@ -1191,7 +1496,10 @@ id (`server/drivers/codex.ts:10-11`).
    (`cache-keepwarm.ts:152-160`). The abort kills the fork and returns
    `ok: false`, so the ping is not booked (`claude-keepwarm.ts:212-215`,
    `cache-keepwarm.ts:122`). The prompt was already on stdin
-   (`claude-keepwarm.ts:237`).
+   (`claude-keepwarm.ts:237`). Since v0.1.195 the fork runs through
+   `runClaudeOnce`, which pushes the prompt and then stops the tree at the
+   abort. The ping still returns `ok: false` (`claude-sdk.ts:192`,
+   `claude-keepwarm.ts:179` at `26a102f16`) (changed in v0.1.195).
 
 **The warm summary (Claude).** `context.md` §3.4 has the schedule.
 
@@ -1253,7 +1561,9 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
 9. **Asks at the end.** At `settle`, each open ask gets the system reply:
    a question gets "<product>: the turn is ending — wrap up." and a
    permission gets a deny with "<product>: the turn ended"
-   (`claude.ts:293-297`, `:1284`).
+   (`claude.ts:293-297`, `:1284`). Since v0.1.195 the asks are in process,
+   with the same texts (`claude-asks.ts:31-35`, `claude.ts:1107` at
+   `26a102f16`) (changed in v0.1.195).
 10. **Per-turn limits.** The server counts the limits of one turn (bots
     made, threads opened, room posts), not the proxy that a warm engine
     keeps (`docs/verification/claude-tool-lifecycle.md:62-65`).
@@ -1266,7 +1576,10 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
    pre-allowed), `agents` (pre-allowed), `phone`, `browser`, `data`,
    `device`, `email` (only its read tools pre-allowed), then `dweb`.
 2. **The person's servers.** They come next. They are not pre-allowed, so
-   each call goes to the approval broker (`:1001-1010`).
+   each call goes to the approval broker (`:1001-1010`). Since v0.1.195 the
+   call goes to `canUseTool` in the driver process, and a person or project
+   server named `ogb` is skipped (`claude.ts:794`, `:802`, `:1014` at
+   `26a102f16`) (changed in v0.1.195).
 3. **The project's `.mcp.json`.** Its servers merge last, only when the turn
    is isolated, and never for a guest (`:1013-1019`). The file is read with
    no size or type check (`server/drivers/claude-project-mcp.ts:9`).
@@ -1289,7 +1602,8 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
    (`claude.ts:1375`). At the end of the turn it closes the process with
    the reason "an MCP server did not connect" (`:1293`), as it already did
    for team tools that did not connect. The next turn starts a new process
-   with `--resume`, and that process connects the server again. Before this
+   with `--resume`, and that process connects the server again. The rule
+   is the same at `26a102f16` (`claude.ts:1116`). Before this
    commit, the warm process stayed, and the tools of that server did not
    come back until a larger change (an app restart, a server edit or a model
    change). Test: `server/drivers/claude.test.ts:3848`.
@@ -1298,7 +1612,13 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
 
 1. **Mounts.** Each mount is `-c mcp_servers.<name>....` with env names only
    in argv, "so credentials never appear in process listings"
-   (`codex-mcp-mount.ts:31-32`).
+   (`codex-mcp-mount.ts:31-32`). Since v0.1.195 a bot's own servers go in
+   the `config` of the thread request, because Windows caps a command line
+   at 32,767 characters, about 40 proxied URL servers
+   (`codex-mcp-mount.ts:12-15`, `codex.ts:449`, `:536` at `26a102f16`).
+   Each server outside the core set gets our own tool search
+   (`codex-tool-search.ts:1-4`, `codex.ts:447` at `26a102f16`) (changed in
+   v0.1.195).
 2. **Name collisions.** A name that `config.toml` already has gets a
    suffix, because "stdio over url is 'invalid configuration' that kills
    the turn" (`server/drivers/codex-mcp-names.ts:1-3`, `:83-88`).
@@ -1459,12 +1779,12 @@ This section has what the engine does with a steer.
 
 | Engine | The wire | "Steered" means | Read signal |
 |---|---|---|---|
-| Claude | One stream-json user line with a new `uuid` on stdin (`claude.ts:1744-1747`) | The write to stdin worked (`:1752`) | Yes, from CLI 2.1.282: an echo `{type:"user", isReplay:true, uuid}` when a model call takes the line in (`:1451-1455`). Nothing else reads it |
+| Claude | One stream-json user line with a new `uuid` on stdin (`claude.ts:1744-1747`). Since v0.1.195, an `SDKUserMessage` with a new `uuid` pushed on the query's input (`claude.ts:1603-1605` at `26a102f16`) (changed in v0.1.195) | The write to stdin worked (`:1752`). Since v0.1.195, also a steer while the CLI still starts up, before any write (`:1608-1611` at `26a102f16`) (changed in v0.1.195) | Yes, from CLI 2.1.282: an echo `{type:"user", isReplay:true, uuid}` when a model call takes the line in (`:1451-1455`). Nothing else reads it |
 | Codex | `turn/steer {threadId, input, expectedTurnId}`, 10 s (`codex.ts:705-721`) | The RPC answered | No |
 | Chat API | Nothing on the wire. The text goes in `asides` (`openai-chat.ts:964-969`) | Parked in memory | No signal to the server. The driver knows when it splices the text in (`:623-629`) |
 | ACP, command (Hermes, custom) | A second `session/prompt` with `/steer <text>` | The agent's answer accepts it | No |
 | ACP, request (OpenCode) | `_session/steering`, 15 s (`acp/core.ts:280`) | The request resolved | No |
-| ACP, prompt (Devin, the steering engine) | A second `session/prompt` with the text (`acp/steer.ts:139-156`) | The prompt was sent | No |
+| ACP, prompt (Devin, the steering engine. Since v0.1.194, Devin and the SDK coding engine) | A second `session/prompt` with the text (`acp/steer.ts:139-156`). The SDK coding engine marks a folded reply with `_meta.<engine>.steered` (`server/drivers/grok-build/driver.ts:137-141` at `26a102f16`) (changed in v0.1.194) | The prompt was sent | No |
 | Pi (added at `54a74441f`) | A `steer` frame with its own id, 20 s (`server/drivers/pi.ts:537-552`) | Pi answered that `session.steer()` took it. Since `54588180f`, a steer before Pi accepted the turn's own prompt is `refused`, because it "would start its own run" (`pi.ts:442`, `:538`, `:872`) (changed in v0.1.190) | No |
 
 **The Claude steer, step by step** (`claude.ts:1734-1753`).
@@ -1480,6 +1800,15 @@ This section has what the engine does with a steer.
 4. **A held result.** If a result is held, the steer gives the grace its
    full time again (`:1751`, commit `2130df92e`).
 5. **The answer.** The steer returns `steered`, never `indeterminate`.
+6. **Since v0.1.195** (`claude.ts:1592-1619` at `26a102f16`): a steer after
+   Stop is refused (`:1594`). While the CLI still starts up, the steer
+   returns `steered` before the write. The words wait in order behind the
+   turn's own message. The comment says that "A CLI that never starts fails
+   the turn, which offers them again" (`:1606-1611`). The open case is
+   another one: `writeUser` refuses the write after Stop or after the turn
+   changed (`:618-634`), and then the steer only removes its uuid. Inferred:
+   the server then keeps a `steered` message that the CLI never read
+   (changed in v0.1.195).
 
 **One logical turn over several native turns (Claude).**
 
@@ -1526,7 +1855,11 @@ This section has what the engine does with a steer.
 4. **One at a time.** The command and request kinds send one steer at a
    time (`acp/steer.ts:66-68`, `:101-134`).
 
-**The steering engine** (`server/drivers/acp/grok.ts:360-414`).
+**The steering engine** (`server/drivers/acp/grok.ts:360-414`). Commit
+`08555d2757` (v0.1.194) removed this driver. The SDK coding engine in
+`server/drivers/grok-build/` replaced it, and that engine writes no
+follow-up setting. The points below describe the code before v0.1.194
+(changed in v0.1.194).
 
 1. **The engine fact.** For its CLI 1.0.89, `[ui] follow_up_behavior =
    "steer"` in its `config.toml` puts a second `session/prompt` into the
@@ -1767,7 +2100,11 @@ This section has what the engine does with a steer.
    the old gateway, but keeps its model list until the models are read
    again (`:188`, `:194`, commit `028b3bcab`) (changed in v0.1.190).
 5. **The turn.**
-   - It strips the inherited account keys (`claude.ts:122-129`).
+   - It strips the inherited account keys (`claude.ts:122-129`). Since
+     v0.1.194 the strip drops each letter case of a key name, and on a Team
+     Cloud it also drops `CLAUDE_CODE_OAUTH_*` (`claude.ts:124`, `:130`,
+     `server/credential-env.ts:69-75` at `26a102f16`) (changed in
+     v0.1.194).
    - It pins the model to the endpoint list (`:233`).
    - It makes the folder before each spawn, because the Cloud box needs it
      (`server/drivers/claude-endpoint-folder.ts:3-20`).
@@ -1801,6 +2138,15 @@ This section has what the engine does with a steer.
 3. **The two writes.** The driver writes the receipt after Codex
    acknowledges. It writes the volatile digest only after `turn/start`
    accepts the input, so a rejected turn sends it again (`codex.ts:1361-1362`).
+   At `26a102f16` that write is `commitVolatile` (`codex.ts:1355`).
+4. **The roster.** Since v0.1.194 the receipt also keeps the roster and the
+   launched block apart (`roster`, `launchedInstructions`,
+   `launchedRoster`, `launchedLength`). The roster section is taken out of
+   the digest, so a team edit rides as a note in the turn, not as a new
+   developer block. A compaction of the thread bumps an epoch in memory
+   (`codex-instructions.ts:32-41`, `:68-79`, `:131`, `:166`, `:175`;
+   `codex.ts:1042`, `:1318-1322` at `26a102f16`, commit `8c372723c1`)
+   (changed in v0.1.194).
 
 **Codex and the browser** (`server/drivers/codex-tool-surface.ts`,
 `docs/verification/codex-browser-routing.md`).
@@ -1813,6 +2159,11 @@ This section has what the engine does with a steer.
    (`codex.ts:493-495`).
 3. **Web search.** Native web search stays as the person's config sets it
    (`codex-tool-surface.ts:14`).
+4. **The plan tool.** Since v0.1.195 the launch adds
+   `CODEX_PLAN_TOOL_ARGS` (codex-cli 0.172.0). A `turn/plan/updated`
+   notification becomes a tool step named "update_plan"
+   (`codex-tool-surface.ts:18-19`, `codex.ts:436`, `:1080` at `26a102f16`,
+   commit `6d3cc08439`) (changed in v0.1.195).
 
 **Codex unsupported calls** (`server/drivers/codex-unsupported-calls.ts`).
 
@@ -1830,7 +2181,11 @@ This section has what the engine does with a steer.
    limits of 60 s and 1 MB (`server/drivers/claude-background.ts:8-42`,
    `claude.ts:1775-1814`). At `54a74441f` a caller can give an output limit,
    and the call then sets `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (`claude.ts:1783`,
-   `:1939`, commit `0897f8978`) (changed in v0.1.190).
+   `:1939`, commit `0897f8978`) (changed in v0.1.190). Since v0.1.195
+   these calls run as a short SDK query of their own through
+   `runClaudeOnce`. It ends at the `result`, waits 3 s for the process and
+   then kills it (`claude.ts:1644-1690`, `claude-sdk.ts:133-219` at
+   `26a102f16`) (changed in v0.1.195).
 2. **Codex.** It uses `codex exec --ephemeral --ignore-user-config` with 16
    features off. Any tool item ends the call before its result is read
    (`server/drivers/codex-background-text.ts:104-125`, `:185-190`).
@@ -1844,7 +2199,8 @@ This section has what the engine does with a steer.
 | `SteerOutcome` | `"steered" \| "refused" \| "indeterminate"` | `server/contracts.ts` (see `queue-and-steer.md` §3.12) |
 | `session.started` | `sessionId` (null for the chat driver), `model`, `rebuilt?`, `mcpFailed?` | `server/contracts.ts:302-304`, `claude.ts:1375-1378`, `openai-chat.ts:608` |
 | `NativeTurnResult` (Claude) | `ok`, `stopReason`, `cost`, `usage?`, `unsent?` | `server/drivers/claude-turn-result.ts:1-32` |
-| `KeepWarmContract` (Claude) | `args`, `env`, `cwd`, `system`, `mcpServers`, `settings`. In memory only | `server/drivers/claude-keepwarm.ts:29-37` |
+| `KeepWarmContract` (Claude) | `args`, `env`, `cwd`, `system`, `mcpServers`, `settings`. In memory only. Since v0.1.195: `executable`, `options` (the SDK options without callbacks), `cwd`, `system`, `mcpServers`, `settings`, `toolScope`, `hookTokenDir` (changed in v0.1.195) | `server/drivers/claude-keepwarm.ts:29-37`; `:32-45` at `26a102f16` |
+| `CodexInstructionReceipt` (since v0.1.194) | `instructions`, `volatile?`, `roster?`, `launchedInstructions?`, `launchedRoster?`, `launchedLength?`, `injected?` (changed in v0.1.194) | `server/drivers/codex-instructions.ts:32-41` at `26a102f16` |
 | `KeptCodex` | connection, contract, `nativeThreadId`, `configDigest`, cwd, identity, provider, model, carried | `server/drivers/codex-warm.ts:238-250` |
 | `HandedState` | `session?`, `config?`, `effort?`, `omitted?`, `through?`, `ids` for each thread and engine | `server/delta-context.ts:37-48` |
 | `ReplayEntry` | `id`, `role`, `text`, `priorSummary?` | `server/context-rebuild.ts:10-15` |
@@ -1873,8 +2229,8 @@ Native replay is not a flag. It is the kind table
 
 | File | Mode | Life |
 |---|---|---|
-| `<tmp>/omb-mcp-XXXX/mcp.json`, `auth-settings.json` (Claude) | 0600 | Removed at `settle` (`claude.ts:1285-1288`) |
-| `<tmp>/omb-system-XXXX/prompt.txt` (Claude) | 0600 | Removed at `settle` |
+| `<tmp>/omb-mcp-XXXX/mcp.json`, `auth-settings.json` (Claude) | 0600 | Removed at `settle` (`claude.ts:1285-1288`). Since v0.1.195: `<tmp>/omb-claude-XXXX/settings.json` and `mcp.json`, removed at `settle` (`claude.ts:924-933`, `:1108-1110` at `26a102f16`) (changed in v0.1.195) |
+| `<tmp>/omb-system-XXXX/prompt.txt` (Claude) | 0600 | Removed at `settle`. Gone since v0.1.195: the system prompt is an SDK option (`claude.ts:869` at `26a102f16`) (changed in v0.1.195) |
 | `<DATA_DIR>/hook-tokens/<sha256(botId\0threadId)[0..24]>/token` | 0600 in a 0700 folder | Written each turn (`claude.ts:321-326`, `:1049-1057`) |
 | `<tmp>/omb-keepwarm-*` (fork files) | 0600 | Removed when the fork ends (`claude-keepwarm.ts:161-209`) |
 | `claude-cost-history.json` | — | 100 sessions, 8 states each. Written with `durable: false`, errors ignored (`claude-cost-history.ts:7-9`, `:35-37`) |
@@ -1891,6 +2247,7 @@ Native replay is not a flag. It is the kind table
 | `cacheKeepWarm: {enabled, windowMinutes 15..1440}` | Keep-warm. Off by default, 180 min | `server/config.ts:264-268`, `:586-587` (`:248-252`, `:550-551` at `54a74441f`) |
 | `cacheKeepWarm: true` in the config of a custom Claude endpoint (at `54a74441f`) | The endpoint may get keep-warm without a subscription. Another field with the same name as the row above (changed in v0.1.190) | `server/claude-endpoints.ts:68-83`, `:159`, `:189-192` |
 | `OMB_CLAUDE_INHERIT_USER_CONFIG=1` | Every Claude bot loads the person's MCP servers, skills, hooks and `CLAUDE.md` | `claude.ts:141-156`, `:916` |
+| `OMB_CLAUDE_USER_HOOKS=1` (since v0.1.194) | The person's own Claude hooks reach a turn whose settings sources are project only. Read only from the server's own process env. Never for a guest (changed in v0.1.194) | `claude.ts:839-845`, `claude-hooks.ts:35-54` at `26a102f16` |
 | `OMB_CLAUDE_AUTOCOMPACT` | A token count, `auto` or `off`. Clamped to 100,000..1,000,000 | `claude.ts:183-194` |
 | `OMB_CODEX_SESSION_KEEP=0` | No warm Codex keep | `codex-warm.ts:261` |
 | `OMB_CODEX_LAUNCH_SLOTS` | The number of Codex launch slots | `codex-process.ts:8-12` |
@@ -1907,16 +2264,20 @@ Native replay is not a flag. It is the kind table
 
 | Limit | Value | Source |
 |---|---|---|
-| Steer grace and silence (Claude) | 2 s, 30 s | `claude.ts:309-315` |
+| Steer grace and silence (Claude) | 2 s, 30 s | `claude.ts:309-315` (`:286`, `:290` at `26a102f16`) |
+| Claude start-up (since v0.1.195) | 5 min for the SDK's `initializationResult` (changed in v0.1.195) | `claude.ts:293`, `:1039-1049` at `26a102f16` |
+| Claude Stop (since v0.1.195) | 10 s after `query.interrupt()`, then a close. `sendTurn` waits 10 s + 15 s for the settle (changed in v0.1.195) | `claude.ts:296`, `:1579`, `:1586-1590` at `26a102f16` |
 | `turn/steer` (Codex) | 10 s | `codex.ts:709` |
 | ACP request steer | 15 s | `acp/core.ts:280` |
 | Codex RPC | 180 s at startup, 60 s after | `codex-process.ts:69-74` |
 | Codex MCP startup wait | 30 s | `codex-mcp-startup.ts:4-5` |
 | Codex early events | 1024 | `codex.ts:928-937` |
 | Codex stop retries | 12 × 5 s | `codex-process.ts:80-87` |
-| Codex instruction blocks | 85,000 characters | `codex-instructions.ts:38-39` |
+| Codex instruction blocks | 85,000 characters | `codex-instructions.ts:38-39` (`:60` at `26a102f16`) |
+| Codex compaction epochs (since v0.1.194) | 2,000 threads in memory (changed in v0.1.194) | `codex-instructions.ts:68-79` at `26a102f16` |
+| MCP servers of one install (since v0.1.195) | 100 (changed in v0.1.195) | `server/mcp-registry.ts:117` at `26a102f16` |
 | Claude retry | 2 tries | `retry.ts:6`, `:222-226` (`:232-236` at `54a74441f`) |
-| Claude session close | 5 s, then a kill | `claude.ts:796` |
+| Claude session close | 5 s, then a kill | `claude.ts:796` (`:604-605` at `26a102f16`, after `input.end()`) |
 | Keep-warm | 50 min ping, 60 min TTL, 50,000 tokens, write ratio 0.1, ping timeout 120 s | `cache-keepwarm.ts:13-20`, `claude-keepwarm.ts:27` |
 | Warm summary | 5 min. Parked forks: 1 h, 200 | `claude-warm-summary.ts:14-18` |
 | Prestart | 2 spares, 30 s or 180 s, 3 s for each reconnect, 32 launches | `session-idle.ts:235-246`, `claude-prestart.ts:15`, `engine-prestart.ts:100` |
@@ -1970,6 +2331,11 @@ Native replay is not a flag. It is the kind table
      (`docs/verification/claude-endpoint.md:20-42`).
 7. **Update card.** Below Claude CLI 2.1.267 the card is "Update Claude Code
    for context controls" (`server/drivers/claude-cli-version.ts:40-58`).
+   Since v0.1.194 the notice asks for 2.1.285 (`CLAUDE_TOOL_DEFER_FLOOR`)
+   only while tool search is on (`claude-cli-version.ts:33`, `:45-73`,
+   `claude.ts:1632` at `26a102f16`). Commit `5d0fc31c64` adds the floor
+   and the notice for 2.1.267 to 2.1.284. Commit `688e846e1d` adds the
+   tool search check (changed in v0.1.194).
 
 ## 6. The tests
 
@@ -2048,7 +2414,11 @@ The v0.1.182 test: `server/host/person-first.test.ts:81`.
 - a chat API steer end to end.
 - the loss after the first tool of a batch.
 - the steering engine with steer on, except in
-  `server/drivers/acp/grok-steer.test.ts:98-190`.
+  `server/drivers/acp/grok-steer.test.ts:98-190`. That test went with the
+  driver in v0.1.194 (`08555d2757`). The SDK coding engine has its own
+  tests in `server/drivers/grok-build/grok-build.test.ts` and
+  `acp-updates.test.ts`, which this update did not read (changed in
+  v0.1.194).
 
 **Keep-warm and MCP.**
 
@@ -2091,6 +2461,9 @@ driver, no runtime and no store yet.
 | Bearer for each thread, record for each turn | `server/index.ts:1644-1790` | `bot-core` (step 12 or 13), `bot-cli` (the HTTP route) | Not built. See P599 |
 | Warm Claude and Codex, keep-warm, prestart | `claude.ts`, `codex-warm.ts`, `cache-keepwarm.ts`, `engine-prestart.ts` | No step. A later Claude or Codex adapter | Not planned |
 | Custom endpoint | `server/claude-endpoints.ts` | No step for Claude. The chat driver of step 5 has an address and a key | The reference keeps the token in `config.json`. Our P19 keeps keys in the keychain |
+| Stop that pauses, then closes (since v0.1.195) | `claude.ts:296`, `:1561-1584` at `26a102f16` | `bot-engine::driver` (`interrupt`), `bot-core` (the turn end) | Not built. Our runtime has a typed turn end, but no fixed stop limit for a driver yet. See P1395 |
+| Questions and approvals in the driver process (since v0.1.195) | `claude-asks.ts:46-127`, `claude.ts:1013-1014` at `26a102f16` | `bot-engine::driver` (a request event), `bot-core` (the card) | Not built. Our drivers send requests as events on the stream, with no side socket. See P1398 |
+| Long MCP lists out of argv (since v0.1.195) | `codex-mcp-mount.ts:12-15` at `26a102f16` | `bot-engine::acp` (step 9), the Codex adapter (later) | Not built. See P1397 |
 
 ## 8. Where we can be better
 
@@ -2098,14 +2471,16 @@ driver, no runtime and no store yet.
 
 | Problem | Releases | State at `42f86aefd` (and at `e1cc6a290` where the cell says so) |
 |---|---|---|
-| A turn or a wait that does not end | v0.1.85, v0.1.132, v0.1.151 | The Claude and Codex drivers have no idle timer after the start. The host stops a quiet turn after 20 min (`TURN_STALL_MS`). Claude sends `tool_progress` every 30 s as proof of life (`claude.ts:1470-1473`). The steer waits have limits: 2 s and 30 s for Claude, 10 s for Codex, 15 s for an ACP request. Codex always completes a stopped turn after 12 retries (`codex.ts:681-685`). Still open: a Claude stop whose root process stays alive waits for that root with no limit (`claude.ts:756`, inferred). The auth-recovery hold has no timer (`claude-auth-recovery.ts:108`). A Codex question has no timer (`codex.ts:838`). The chat turn always ends in its `finally` (`openai-chat.ts:886-924`) |
-| The same work done or delivered two times, or lost | v0.1.150, v0.1.182 | v0.1.150: `answered` stops a resend (`claude.ts:1424`, commit `812c99063`). Still open: only `text_delta` sets `sawStreamDelta` (`:1392`), so a turn that streamed only reasoning can be sent again. v0.1.182: the requeue is dropped after a tool result (`person-first.ts:165-167`, commit `1128b084f`). Still open, inferred: the queue steer route can run steered words again (`bot-messages.ts:431-434`, `:466-468`), and a chat steer can be lost after the first tool of a batch (`openai-chat.ts:623-629`). At `54a74441f`: Pi no longer loses a queued turn to a steer that came before its prompt was accepted (`pi.ts:538`, `54588180f`). A Codex thread that another process holds is rebuilt, and earlier tool results do not carry over (`codex.ts:1280-1290`, `9a8edf9b2`) (changed in v0.1.190) |
+| A turn or a wait that does not end | v0.1.85, v0.1.132, v0.1.151 | The Claude and Codex drivers have no idle timer after the start. The host stops a quiet turn after 20 min (`TURN_STALL_MS`). Claude sends `tool_progress` every 30 s as proof of life (`claude.ts:1470-1473`). The steer waits have limits: 2 s and 30 s for Claude, 10 s for Codex, 15 s for an ACP request. Codex always completes a stopped turn after 12 retries (`codex.ts:681-685`). Still open: a Claude stop whose root process stays alive waits for that root with no limit (`claude.ts:756`, inferred). The auth-recovery hold has no timer (`claude-auth-recovery.ts:108`). A Codex question has no timer (`codex.ts:838`). The chat turn always ends in its `finally` (`openai-chat.ts:886-924`). At `26a102f16`: a Claude Stop calls `query.interrupt()` and kills the session after 10 s when the turn did not end. Still open: after a kill that is not confirmed, a live root keeps the verified-stop wait with no limit (`claude.ts:566-571`). A Claude start-up has a limit of 5 min (`claude.ts:293`, `:296`, `:1561-1584`, `963b643762`). Antigravity gets a prompt note not to hold turns open (`antigravity.ts:71-72`, `48ded2b7d6`) (changed in v0.1.194, v0.1.195) |
+| The same work done or delivered two times, or lost | v0.1.150, v0.1.182 | v0.1.150: `answered` stops a resend (`claude.ts:1424`, commit `812c99063`). Still open: only `text_delta` sets `sawStreamDelta` (`:1392`), so a turn that streamed only reasoning can be sent again. v0.1.182: the requeue is dropped after a tool result (`person-first.ts:165-167`, commit `1128b084f`). Still open, inferred: the queue steer route can run steered words again (`bot-messages.ts:431-434`, `:466-468`), and a chat steer can be lost after the first tool of a batch (`openai-chat.ts:623-629`). At `54a74441f`: Pi no longer loses a queued turn to a steer that came before its prompt was accepted (`pi.ts:538`, `54588180f`). A Codex thread that another process holds is rebuilt, and earlier tool results do not carry over (`codex.ts:1280-1290`, `9a8edf9b2`) (changed in v0.1.190). At `26a102f16`: `sawStreamDelta` is still set only by `text_delta` (`claude.ts:1214`). A Claude steer while the CLI starts up returns `steered` before the write (`claude.ts:1606-1611`). Inferred: if `writeUser` then refuses the write because of a Stop or a new turn (`claude.ts:618-634`), the server keeps a steered message that the CLI never read (changed in v0.1.195) |
 | State lost at a restart or a crash | v0.1.165 | Warm state is not kept, on purpose (`cache-keepwarm.ts:7-8`). The thread record of `Handoffs` is written at the first acting event, so a restart loses only the credits of `turn.completed` (`delta-context.ts:299-308`). A chat teammate reruns one time (`delta-context.e2e.test.ts:650-702`). The learned tool count is in memory only (`tool-count-limit.ts:82-90`) |
-| Sign-in to an engine, and engine CLIs that change | v0.1.101, v0.1.153, v0.1.177, v0.1.178 | v0.1.101: Codex 0.160 shell policy, commit `6ba128a89` (`codex.ts:129-150`). v0.1.153: `claudeOAuthExpired` gives `auth_required` (`claude.ts:1487`, commit `e5a4e223f`). v0.1.177 and v0.1.178: a half-written `auth.json` is not a missing login (`codex-login.ts:70-71`), and the Claude snapshot keeps the last known auth (`claude.ts:1770`). Both drivers hold many facts pinned to a CLI version. Still open: an unknown Claude version counts as supporting every flag (`claude-cli-version.ts:36-38`). At `e1cc6a290`, repaired in v0.1.186: an older Claude CLI that keeps a stale system prompt now gets a new session when the bot's instructions change (`claude.ts:941-950`, commit `5638d70a4`). The rebuild check does not trust an unknown version (`:931`). Still open: the record of the prompt is in memory only (`:747`). At `54a74441f`: three more CLI facts with a version or a text: the Codex 0.167.0 writer lock (`codex-errors.ts:15-17`), the serde text of an older Codex for `thread/inject_items` (`codex-instructions.ts:123`), and Antigravity's MCP bearer that a live process keeps (`antigravity.ts:202-204`) (changed in v0.1.190) |
-| The size of the tool list of one turn | v0.1.182 | Claude uses tool search and deferred tools, and has no open gap (`claude-tool-search.ts`, `agents-claude-defer.ts`). For one ACP CLI, a byte budget came in v0.1.182 (`09a4d73cb`) and v0.1.184 (`b2e662007`). Still open: over the budget there is only a log line (`session-tool-budget.ts:90-92`). The first session guesses the list of a relayed server. A server that is not relayed is not fitted. At `54a74441f`: the Local VM and VPS computer bridges are relayed and sized (`session-tool-budget.ts:24`, `3fa9bc914`). An attempt to name the tools left out was reverted in the same release (`5e834000d`). The gap of P598 stays (changed in v0.1.190) |
-| One slow or stuck part blocks all the others | v0.1.153, v0.1.178 | The v0.1.153 fix is in the chat driver (`chat-mcp-tools.ts:561-566`, commit `84450939f`). Codex counts `failed` as settled and waits at most 30 s. The v0.1.178 fix drops a URL that answers 405 (`server/host/mcp-url-checks.ts:20-24`). Still open: the Codex launch slot is held during the MCP wait (`codex.ts:1351-1363`), so one slow server delays other launches by up to 30 s. A failed server makes the next Codex turn start cold (`:679`). At `e1cc6a290`, repaired after the tag v0.1.186 (`3ce9cc7bf`, issue #4386): a Claude process whose configured MCP server did not connect is closed after the turn, so the next turn connects the server again (`claude.ts:1293`, `:1375`). Before, the tools of that server stayed missing for each later turn of the warm process. At `54a74441f`: in the chat driver, a local model waits for every MCP server before its first request, and other models wait for the servers of the last turn (`openai-chat.ts:557`). So one slow server delays the start of such a turn, up to its start limit. Inferred. A package-runner server that joins later gets 120 s, not 8 s (`chat-mcp-tools.ts:826-829`, `d92aa550c`) (changed in v0.1.190) |
-| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred). At `238f2c67e` the provider docs say that conversations of an older setup stay in the person's ChatGPT or Codex history, that isolation applies only to new sessions, and that the person archives them one at a time, with no bulk cleanup (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`, commit `d6d8785aa`) (changed in v0.1.187). At `54a74441f`: on Windows without Developer Mode, the file link of `auth.json` fails, so each own-login Codex turn runs in the person's own home. Only a log line says so, because `19250eabb` took the chat notice out again (`codex-shared-home.ts:155-159`, `9a8edf9b2`) (changed in v0.1.190) |
-| Usage and cost numbers corrected | v0.1.178 | Fixed by commit `a9d483545`: a fork books only the growth over a stored base (`claude-keepwarm.ts:86-99`, `claude-cost-history.ts:71-92`). Still open: an aborted ping or summary books nothing, although its prompt was sent (`claude-keepwarm.ts:212-215`, `cache-keepwarm.ts:122`). A summary dropped as busy books nothing (`claude-warm-summary.ts:139`). With no matching base, the whole total is booked (`claude-cost-history.ts:44`). At `54a74441f`: the chat driver sends each turn again as it was sent, so a prompt cache can reuse it (`openai-chat-replay.ts:74-112`, `05f3a389a`). A custom Claude endpoint can opt into keep-warm pings with no check of its cache life (`claude-endpoints.ts:68-83`, `d5d7a454f`) (changed in v0.1.190) |
+| Sign-in to an engine, and engine CLIs that change | v0.1.101, v0.1.153, v0.1.177, v0.1.178 | v0.1.101: Codex 0.160 shell policy, commit `6ba128a89` (`codex.ts:129-150`). v0.1.153: `claudeOAuthExpired` gives `auth_required` (`claude.ts:1487`, commit `e5a4e223f`). v0.1.177 and v0.1.178: a half-written `auth.json` is not a missing login (`codex-login.ts:70-71`), and the Claude snapshot keeps the last known auth (`claude.ts:1770`). Both drivers hold many facts pinned to a CLI version. Still open: an unknown Claude version counts as supporting every flag (`claude-cli-version.ts:36-38`). At `e1cc6a290`, repaired in v0.1.186: an older Claude CLI that keeps a stale system prompt now gets a new session when the bot's instructions change (`claude.ts:941-950`, commit `5638d70a4`). The rebuild check does not trust an unknown version (`:931`). Still open: the record of the prompt is in memory only (`:747`). At `54a74441f`: three more CLI facts with a version or a text: the Codex 0.167.0 writer lock (`codex-errors.ts:15-17`), the serde text of an older Codex for `thread/inject_items` (`codex-instructions.ts:123`), and Antigravity's MCP bearer that a live process keeps (`antigravity.ts:202-204`) (changed in v0.1.190). At `26a102f16`: the Claude driver depends on the Claude Agent SDK 0.3.321 and on CLI facts of Claude Code 2.1.321 (`package.json:101`, `claude-prestart.ts:1-6`). The update notice asks for 2.1.285 only while tool search is on (`claude-cli-version.ts:33`, floor and notice `5d0fc31c64`, tool search check `688e846e1d`). An unknown version still supports every flag (`claude-cli-version.ts:40-42`). The prompt record is still in memory only (`claude.ts:561`) (changed in v0.1.194, v0.1.195) |
+| The size of the tool list of one turn | v0.1.182 | Claude uses tool search and deferred tools, and has no open gap (`claude-tool-search.ts`, `agents-claude-defer.ts`). For one ACP CLI, a byte budget came in v0.1.182 (`09a4d73cb`) and v0.1.184 (`b2e662007`). Still open: over the budget there is only a log line (`session-tool-budget.ts:90-92`). The first session guesses the list of a relayed server. A server that is not relayed is not fitted. At `54a74441f`: the Local VM and VPS computer bridges are relayed and sized (`session-tool-budget.ts:24`, `3fa9bc914`). An attempt to name the tools left out was reverted in the same release (`5e834000d`). The gap of P598 stays (changed in v0.1.190). At `26a102f16`: each Codex server outside the core set gets our own tool search, from the lists that its mounts recorded last time (`codex-tool-search.ts:1-4`, `:19`, `dfd5e0fe70`). One install holds at most 100 MCP servers (`mcp-registry.ts:117`, `b13a408317`) (changed in v0.1.195) |
+| One slow or stuck part blocks all the others | v0.1.153, v0.1.178 | The v0.1.153 fix is in the chat driver (`chat-mcp-tools.ts:561-566`, commit `84450939f`). Codex counts `failed` as settled and waits at most 30 s. The v0.1.178 fix drops a URL that answers 405 (`server/host/mcp-url-checks.ts:20-24`). At `26a102f16` the Codex slot is still held during the MCP wait (`codex.ts:547`, released at `:1346`, `:1356`). Still open: the Codex launch slot is held during the MCP wait (`codex.ts:1351-1363`), so one slow server delays other launches by up to 30 s. A failed server makes the next Codex turn start cold (`:679`). At `e1cc6a290`, repaired after the tag v0.1.186 (`3ce9cc7bf`, issue #4386): a Claude process whose configured MCP server did not connect is closed after the turn, so the next turn connects the server again (`claude.ts:1293`, `:1375`). Before, the tools of that server stayed missing for each later turn of the warm process. At `54a74441f`: in the chat driver, a local model waits for every MCP server before its first request, and other models wait for the servers of the last turn (`openai-chat.ts:557`). So one slow server delays the start of such a turn, up to its start limit. Inferred. A package-runner server that joins later gets 120 s, not 8 s (`chat-mcp-tools.ts:826-829`, `d92aa550c`) (changed in v0.1.190) |
+| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred). At `238f2c67e` the provider docs say that conversations of an older setup stay in the person's ChatGPT or Codex history, that isolation applies only to new sessions, and that the person archives them one at a time, with no bulk cleanup (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`, commit `d6d8785aa`) (changed in v0.1.187). At `54a74441f`: on Windows without Developer Mode, the file link of `auth.json` fails, so each own-login Codex turn runs in the person's own home. Only a log line says so, because `19250eabb` took the chat notice out again (`codex-shared-home.ts:155-159`, `9a8edf9b2`) (changed in v0.1.190). At `26a102f16`: the steering engine's driver is gone, so its write of `config.toml` is gone (`08555d2757`). `OMB_CLAUDE_INHERIT_USER_CONFIG` is still there (`claude.ts:136-137`). A new switch `OMB_CLAUDE_USER_HOOKS=1` adds the person's own hooks, only from the server's own env and never for a guest (`claude.ts:839-845`, `5ffaf742b3`) (changed in v0.1.194) |
+| Windows process control (this range) | v0.1.194, v0.1.195 | At `26a102f16`: a bot's own Codex MCP servers go in the thread config, because Windows caps a command line at 32,767 characters, about 40 proxied URL servers (`codex-mcp-mount.ts:12-15`, `b13a408317`). A secret scrub drops each letter case of a name, because a copied Windows env keeps the case of each variable (`credential-env.ts:69-75`, `29c1044b86`) (changed in v0.1.194, v0.1.195) |
+| The approval model (this range) | v0.1.194, v0.1.195 | At `26a102f16`: Claude asks and approvals go through `canUseTool` and an SDK MCP server in the driver process, with no socket (`claude-asks.ts:117-161`, `963b643762`). The SDK coding engine raises no approval requests, so it gets no local computer (`grok-build/driver.ts:63`, `:203-204`, `b9f47c2692`) (changed in v0.1.194, v0.1.195) |
+| Usage and cost numbers corrected | v0.1.178 | Fixed by commit `a9d483545`: a fork books only the growth over a stored base (`claude-keepwarm.ts:86-99`, `claude-cost-history.ts:71-92`). Still open: an aborted ping or summary books nothing, although its prompt was sent (`claude-keepwarm.ts:212-215`, `cache-keepwarm.ts:122`). A summary dropped as busy books nothing (`claude-warm-summary.ts:139`). With no matching base, the whole total is booked (`claude-cost-history.ts:44`). At `54a74441f`: the chat driver sends each turn again as it was sent, so a prompt cache can reuse it (`openai-chat-replay.ts:74-112`, `05f3a389a`). A custom Claude endpoint can opt into keep-warm pings with no check of its cache life (`claude-endpoints.ts:68-83`, `d5d7a454f`) (changed in v0.1.190). At `26a102f16`: an aborted ping still returns `ok: false` and books nothing (`claude-keepwarm.ts:179`). The result of a stopped Claude turn now books its cost (`claude.ts:1308-1312`) (changed in v0.1.195) |
 
 Two repairs of this feature up to `e1cc6a290` fit no row of section 5 of
 `changelog.md`. Each one is a native session that the provider refuses on
@@ -2332,7 +2707,11 @@ secret or an access right in the wrong place" (v0.1.181). Drop each account
 key name and `CLAUDE_CONFIG_DIR` from that `env`.
 
 **P605 (step 9 if the steering engine is the adapter of step 9, else later).
-The steering engine.** A judgment call.
+The steering engine.** A judgment call. **Overtaken by v0.1.195.** Commit
+`08555d2757` (v0.1.194) removed `server/drivers/acp/grok.ts`, so no driver
+writes the follow-up setting. The SDK coding engine that replaced it uses
+the `prompt` steer with a `folded` test, and reads no config file for it
+(`server/drivers/grok-build/driver.ts:137-141` at `26a102f16`).
 - The driver writes the follow-up setting into the engine's `config.toml`
   before each turn (`server/drivers/acp/grok.ts:388-414`, `:636`). With no
   instance home, that file can be the person's own (`:33-35`). Not
@@ -2366,6 +2745,37 @@ Inferred, not tested. Theme: "The same work done or delivered two times, or
 lost" (v0.1.182). When the grace ends with a steer that has no echo, send
 the steer back as unread (P590) and close the session.
 
+**Proposals from the update to `26a102f16`.** The plan file
+[`../../plan/engine-turn-lifecycle.md`](../../plan/engine-turn-lifecycle.md)
+has them in full, as P1395 to P1404:
+
+- P1395: a stop asks the engine first and closes it after a fixed time
+  (follows the reference, `claude.ts:296`, `:1561-1584`). Problem 1.
+- P1396: show a tool call that ran after Stop, marked as late. Problem in the
+  reference: the driver hides each message after Stop, with its tool
+  results (`claude.ts:1157-1161`, `:1282`). Problem 2, inferred.
+- P1397: a long MCP server list never goes on the command line (follows the
+  reference, `codex-mcp-mount.ts:12-15`). Problem 3.
+- P1398: questions and approvals are events of the driver stream, with no
+  side channel (follows the reference, `claude-asks.ts:117-161`).
+  Problem 9.
+- P1399: an engine start has a time limit (follows the reference,
+  `claude.ts:293`). Problem 1.
+- P1400: a plan is a typed event, not a tool step. A judgment call
+  (`codex.ts:1080`, `claude.ts:1257`).
+- P1401: a prompt note and a quiet hint are adapter fields (follows the
+  reference, `acp/core.ts:97`, `:1293`, `:1300`). Problem 1.
+- P1402: a change of the team roster does not start a new engine session
+  (follows the reference, `codex-instructions.ts:166`, `:175`). Problems 8
+  and 13.
+- P1403: the env scrub of a child matches each letter case (follows the
+  reference, `credential-env.ts:69-75`). Problems 3 and 5.
+- P1404: an engine that cannot ask gets no tool that acts on the person's
+  computer (follows the reference, `grok-build/driver.ts:63`, `:203-204`).
+  Problem 9.
+
+All line numbers in this list are at `26a102f16`.
+
 ### 8.3 New facts for existing proposals
 
 - **P34 and P64** (`docs/plan/queue-and-steer.md`,
@@ -2375,13 +2785,19 @@ the steer back as unread (P590) and close the session.
   - the loss after the first tool of a batch.
 - **P65** (`docs/plan/engine-process-lifecycle.md`):
   - a Claude stop with a live root waits for that root with no limit
-    (`claude.ts:756`).
+    (`claude.ts:756`). Since v0.1.195 the driver first calls
+    `query.interrupt()` and kills the session only after 10 s
+    (`claude.ts:296`, `:1579` at `26a102f16`). A live root after a kill
+    that is not confirmed still waits with no limit (`claude.ts:566-571` at
+    `26a102f16`) (changed in v0.1.195).
   - Codex completes the turn after 12 kill retries
     (`codex-process.ts:80-87`).
 - **P251** (`docs/plan/context.md`): an aborted ping or warm summary books
   nothing although its prompt was sent (`claude-keepwarm.ts:212-215`,
   `cache-keepwarm.ts:122`, `warm-summary.ts:183`, `:201`). The unit test
-  hides this (`cache-keepwarm.test.ts:152-153`).
+  hides this (`cache-keepwarm.test.ts:152-153`). At `26a102f16` the fork
+  runs through `runClaudeOnce`, and an aborted ping still returns
+  `ok: false` (`claude-keepwarm.ts:179`).
 - **P254** (`docs/plan/context.md`): the warm summary run still has no time
   limit (`server/warm-summary.ts:143`).
 - **P250** (`docs/plan/context.md`): the tool bridge is still gated by the
@@ -2409,6 +2825,18 @@ the steer back as unread (P590) and close the session.
   (#7853, `63292208c`, `a7adf58a4`), and reverted all of it in the same
   release because its tests failed in CI (`5e834000d`). At `54a74441f`
   the log line of `session-tool-budget.ts:90-92` is still the only signal.
+- **P1202 and P589** (`docs/plan/engine-turn-lifecycle.md`), at
+  `26a102f16`: a Claude steer while the CLI still starts up returns
+  `steered` before the write (`claude.ts:1606-1611`). A steer after Stop is
+  refused (`:1594`). The echo still only deletes the uuid (`:1276-1279`).
+- **P601 and P603** (`docs/plan/engine-turn-lifecycle.md`), at
+  `26a102f16`: an unknown CLI version still supports every flag
+  (`claude-cli-version.ts:40-42`). `OMB_CLAUDE_INHERIT_USER_CONFIG` is at
+  `claude.ts:136-137`, and the new `OMB_CLAUDE_USER_HOOKS=1` is at
+  `:839-845`.
+- **P136 and P138** (`docs/plan/question-cards.md`), at `26a102f16`: a
+  Claude question has no timer (`claude-asks.ts:62`). A Claude permission
+  ask has a default of 15 min (`:46`).
 - **P60 and P63** (`docs/plan/driver-contract.md`, `docs/plan/acp-core.md`):
   - the full protocol of the fake Claude CLI and of the fake Codex app
     server (section 6).
@@ -2427,7 +2855,8 @@ the steer back as unread (P590) and close the session.
   - a Claude steer whose continuation starts after the grace.
   - a Claude stop whose root process never closes.
   - a bot settings `env` that sets an account key.
-  - the steering engine that writes the person's own `config.toml`.
+  - the steering engine that writes the person's own `config.toml`. Its
+    driver is gone since v0.1.194 (`08555d2757`).
 - What a real Codex app server does with `expectedTurnId` for a turn that
   ended. The fake refuses it.
 - How a Codex MCP failure reaches `server/host/mcp-url-checks.ts`.
@@ -2487,3 +2916,25 @@ the steer back as unread (P590) and close the session.
     No test of the range checks the reply.
   - Whether the phone mount was the only part of the Claude launch key that
     changed between a person turn and a teammate report.
+- The update to `26a102f16` (v0.1.195):
+  - Nobody ran the Claude Agent SDK 0.3.321 with a real Claude Code CLI.
+    The stream-json control protocol of the SDK side comes from the fake
+    CLI, which plays Claude Code 2.1.321
+    (`server/testing/fake-claude-cli.ts:353-355`).
+  - Whether a real CLI obeys `query.interrupt()` within 10 s in a long tool
+    call. The close after 10 s covers the case where it does not.
+  - Whether a tool call that the CLI started before the interrupt can still
+    run, with its result hidden (P1396). Inferred from `claude.ts:1157-1161`
+    and `:1282`.
+  - What happens to a Claude steer that returned `steered` during the
+    start-up when `writeUser` later refuses the write because of a Stop or
+    a new turn (`claude.ts:618-634`, `:1606-1611`). Inferred.
+  - A Claude root that stays alive after a kill that is not confirmed
+    still keeps the turn open (`claude.ts:566-571`). Inferred from the
+    code, not tested at `26a102f16`.
+  - The SDK coding engine in `server/drivers/grok-build/`: only its
+    header, its steer, its approval comment and its `localComputerMcp`
+    line were read. Its bridge, its sign-in and its tests were not read.
+  - `server/drivers/acp/quiet-status.ts`: read only at its header.
+  - `server/index.ts` was read only at the moved cites of the section
+    "Changes up to `eb9059671`" and at `:9374`.
