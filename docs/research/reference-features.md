@@ -146,6 +146,10 @@ wide first, and its base parts came late.
     (the tag v0.1.195), brings the research files of 174 backend commits
     of v0.1.194 and v0.1.195 up to that tag in eight worktrees. Their plan
     files got P1395 to P1577.
+22. Batch 21 of [`progress.md`](progress.md), on 2026-12-06 at `2bd09a761d`
+    (the tag v0.1.197), brings the research files of the backend commits
+    of v0.1.196 and v0.1.197 up to that tag in three worktrees. Their plan
+    files got P1578 to P1608.
 
 ## Plans in `docs/superpowers/plans/`, files 1 to 12
 

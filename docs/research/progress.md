@@ -67,6 +67,11 @@ The main session does these steps. Batch 2 used them on 2026-11-23.
    `git log --no-merges --full-history <range> -- <paths>`. Without
    `--full-history`, a path-limited log hides commits that came through a
    merge (batch 20 missed three).
+6. A release tag can be on a release branch and not be an ancestor of the
+   next tag. Then `<old tag>..<new tag>` also lists main-branch copies of
+   commits that the old tag has. Compare the `git patch-id --stable` of
+   the commits of `<new>..<old>` and `<old>..<new>`, and leave out the
+   copies (batch 21 had six).
 
 ### 3. Start one worktree for each feature
 
@@ -1563,4 +1568,81 @@ next free number is P1578.
   - Team mode screens (5): `06eae58b36`, `24e7f2d596`, `f949674fa0`, `d1e73fb29f`, `ef1145d404`.
   - Engines in the app (UI, packaging, box environment) (7): `6f81961128`, `b33f26d6c3`, `065e14c081`, `60dbe69d73`, `2490ddc736`, `31836231ad`, `a50d07a9ac`.
   - The chat window, the bot panel, the rail and other UI (47): `9e4ffbde51`, `9b789e2b22`, `ef27c14206`, `82fcaa0645`, `78acca5f95`, `960606e3b9`, `deaf09028b`, `f3a36d67fe`, `f7c2fa4c20`, `9b36bf4e67`, `9b36eab6c7`, `e61074dabe`, `08d7348a2d`, `259be7df18`, `652ac3c498`, `e8c794ac1b`, `f90c78ff5c`, `8e3ced90f5`, `cf81cbcee1`, `ca4ead9428`, `b561009be1`, `69664f3e17`, `100dffdedc`, `210719bf04`, `ec4d5f41e0`, `b235ed91bf`, `c6163263b8`, `0dc408a860`, `0633c31341`, `42fbbdf1ae`, `8bb2c3f50d`, `47446bbb2e`, `65960e0f1f`, `5b0eafa2d2`, `5a9be3878e`, `01c4cbdc48`, `a7a425775c`, `7297b155fc`, `cd834b072f`, `af01815579`, `f510af95f1`, `ba49ed41c2`, `b9e731376d`, `5fbb7c108a`, `72606b1695`, `dec1058d79`, `47977b7a7b`.
+- The worktrees stay until their pull requests are merged.
+
+## Batch 21, started 2026-12-06
+
+The author asked what is new in the next releases of the reference, then
+said "yes plesaes" to the plan of batch 21 and "approved and go" to the
+three plans of the agents. The reference published v0.1.196 and v0.1.197
+after batch 20. The main session pinned the clone at the tag v0.1.197
+(`2bd09a761d`, 2026-12-05). `scripts/reference.sh` fetches only `main`, so
+the main session first ran `git -C ../OpenMausBot fetch upstream --tags`.
+The status line showed 71% of the weekly limit left at the start and 68%
+at the end. `caffeinate -i` kept the computer awake.
+
+The range is `26a102f16..2bd09a761d`: 44 commits (not merges). No commit
+changes `enterprise/`. `server/data-format-released.json` changes only
+its version: `writes` and `reads` stay at 2.
+
+- **The tag v0.1.195 is not an ancestor of v0.1.197.** It is on a release
+  branch. Six commits of the range are main-branch copies of commits in
+  v0.1.195, with the same patch id: `f9b3325ee9` (the tag commit
+  `26a102f16a`), `a89d999061`, `1ca0a49c70`, `fc4d15f3ee`, `f04486c6e3`
+  and `61c2ebf2ef`. The new work is 38 commits. Next time, compare the
+  patch ids (`git patch-id --stable`) of `<new>..<old>` and `<old>..<new>`
+  before the map. The store agent found this.
+
+The main session mapped the changed backend files of each commit to the
+research files that cite them, and gave each worktree the files that no
+research file cited ("also read"). Each prompt names the range,
+`--full-history`, the path of the `asd-ste100` skill and "wait for
+approval". All agents ran on Opus 5.5, with three subagents each.
+
+| # | Worktree | Research files | Owned commits | Estimate of the agent | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|
+| 1 | `update-engines-197` | `engines-and-accounts`, `acp-adapter`, `acp-core`, `acp-engine-details`, `driver-contract`, `tool-selection`, `agent-tools`, `recovery-and-pausing`, `decision-model`, `usage-and-budgets` | 9: the signed-in CLI engine back next to the SDK engine (a diff against its state before v0.1.194: 14 new lines), Full access for the SDK engine, `versionCommand`, the OpenCode refresh, Devin's effort, the ChatGPT device code, the Chief's `coordinate_bots`, the backup that cannot take over, the npm package | 3M to 5M | 5 of 5 match | P1601 to P1608 | #238 |
+| 2 | `update-store-197` | `store-and-data-format`, `threads`, `session-search`, `workspace-backup`, `automations`, `assignment-runtime`, `image-generation`, `connected-apps` | 10: Threads in SQLite stage (a) and its design document, the restore of a later `registry.db`, the stall on thousands of threads, the freeze on routine lines, the hourly wake, the image model route, the whole hand-off result | 4M to 6M; the readers used about 0.6M | 4 of 4 match | P1578 to P1586 | #239 |
+| 3 | `update-link-server-197` | `remote-bots`, `bot-coordination`, `team-structure`, `headless-server`, `security-model`, `app-settings`, `onboarding` | 11: several bot links in one place, the name from the pairing label, the tailnet listener, the list of places, the SSH setup of an own server | 4M to 7M | 4 of 4 match | P1587 to P1600 | #237 |
+
+The agents numbered their proposals YA, YB and YC. The main session gave
+the P-numbers in the order in which the worktrees finished. The next free
+number is P1609.
+
+- Findings that the author can want to see first:
+  - 0.1.197 does not write `registry.db`. Stage (b) of Threads in SQLite
+    (the dual-write) was planned for 0.1.197 in
+    `docs/design/threads-in-sqlite.md:80` of the reference, and is not in
+    the code.
+  - One bad entry in the record of the bot links drops all the links
+    (`server/bot-link/link-state.ts:67-69`, P1588).
+  - Devin's effort ladder is chosen by the driver name
+    (`server/decider/turn-effort.ts:66`, P1607).
+  - The revived CLI engine writes into the engine's `config.toml` at each
+    turn of a signed-in account (`server/drivers/acp/grok.ts:393-406`).
+- Commits with a backend file and no reader, and why: the memory reads of
+  the lent computer in a worker thread (`5f0a5df70d`, lending is "not
+  planned").
+- A candidate row for section 6 of `changelog.md`, not checked by the main
+  session: the machine key of the SSH setup changed three times on
+  2026-12-04, all in v0.1.196 (`e2453c0b6f`, `0fa3d7d07c`, `553b074059`).
+- The agents left facts for files outside their worktrees in the "For
+  other files" parts of their reports. They are not applied yet. For
+  example: the Full access lines of the SDK engine moved
+  (`grok-build/driver.ts:170-171`) for `approval-levels`, `approval-cards`,
+  `bot-contact-cards`, `bot-profile` and `engine-turn-lifecycle`; the
+  engine pictures file is back for `bot-attachments` and
+  `image-generation`; the npm package ships both SDKs for
+  `headless-server`; the flag `features.allPlaces` for
+  `environments-and-flags`; the pairing label as the name for
+  `bot-profile`. The reports are in `.research/` of each worktree.
+- This record adds the rows of v0.1.196 and v0.1.197 to `changelog.md`,
+  and the row "Threads in a SQLite database" to its section 6. A script
+  compared each new quote with the release text.
+- Commits with no backend file (15), one group each:
+  - The SSH setup of an own server (UI and desktop) (5): `0fa3d7d07c`, `553b074059`, `9141efd4c1`, `02c3721a2d`, `31a2ba8653`. The link agent read their backend and security rules.
+  - Tests and CI (4): `0b70f49488`, `a5f0d2ba21`, `4e724ee4a5`, `775927b4d8`.
+  - UI (2): `b0c9994f74`, `31714c80fa`.
+  - Documents (1): `73be9573ad`.
+  - Release and packaging (3): `f72c0581f2`, `bd4a01be11`, `bd02156557` (read by the engines agent).
 - The worktrees stay until their pull requests are merged.
