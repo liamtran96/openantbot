@@ -9,9 +9,14 @@ plan of the reference promised and did not build: a shared supervisor, a
 host adapter, a machine roster and `GET /api/machine`.
 
 - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
-  section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes, with
-  lines at `68e42e6e61`. This update reads only the commits of the range
-  `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns: the
+  sections "Changes up to `68e42e6e61` (v0.1.198): the thread rows at
+  start and stop" and "Changes up to `68e42e6e61` (v0.1.198): a small
+  Cloud's start" list the changes, with lines at `68e42e6e61`. This update
+  reads only the owned commits of batch 22 in `2bd09a761d..68e42e6e61`.
+  section "Changes up to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold" lists the
+  changes, with lines at `68e42e6e61`. This update reads only the commits
+  of the range `2bd09a761d..68e42e6e61` that worktree
+  `update-link-apps-198` owns: the
   tailnet port of `serve --tailscale`, the speaker labels of a shared
   self-hosted server, the bot link on a server, and the restart hold of
   an update (part 4 of that section).
@@ -1136,7 +1141,142 @@ from 7669 move by +1. `server/environment.ts`: lines from 145 move by +1.
 `server/update-check.ts` does not change. `server/config.ts:214` changes
 in place (the flag `allPlaces`).
 
-## Changes up to `68e42e6e61` (v0.1.198)
+## Changes up to `68e42e6e61` (v0.1.198): the thread rows at start and stop
+
+This part reads only the server wiring of stage (b) of Threads in SQLite
+(`37ad3184ba`, #8810). Lines are at `68e42e6e61`. The rows themselves are
+in [`store-and-data-format.md`](store-and-data-format.md), section
+"Changes up to `68e42e6e61` (v0.1.198): the thread rows".
+
+1. **Start.** The listen callback calls `startThreadRows()` after
+   `launchListening()` (`server/index.ts:15017`). It starts the timer of
+   the remote flag, and it starts the rows 5 s later with an `unref`
+   timer, so the rows never delay the listener or the ready wait of
+   `serve` (`server/registry-dual.ts:257-269`). The comment gives the
+   reason: the start "misses the health probes of a fresh boot"
+   (`:264`). With `OMB_THREAD_ROWS=off` nothing starts
+   (`server/thread-rows-switch.ts:27-28`, `server/registry-dual.ts:252`).
+2. **Stop.** `finish` now calls `closeThreadRows()` after
+   `flushLaterSaves()` and `closeMessageDb()` (`server/index.ts:15133`).
+   The close commits the rows that are owed, then runs a PASSIVE
+   checkpoint, which does not wait for a reader
+   (`server/registry-dual.ts:143-150`,
+   `server/registry-rows.ts:337-353`). A stop with no `finish` (SIGHUP,
+   SIGKILL, exit 1 before `finish`) loses nothing of the rows: the JSON is the truth,
+   and the next start compares the rows with the files
+   (`server/registry-rows.ts:509-513`).
+3. **The maintenance flush of a backup** also closes the rows
+   (`server/index.ts:11874`).
+4. **`doctor --data`** names the check of the thread rows in its help
+   (`server/headless/main.ts:31-34`). The check is the tenth of
+   `defaultChecks` (`server/doctor/run.ts:25`). At the start of the server
+   it does not read the file (`server/doctor/checks/registry-db.ts:41`).
+   With `doctor --data --fix` a damaged `registry.db` is copied to the
+   doctor backup and removed (`:51-56`).
+5. **An outgoing request.** While the rows are on, the server asks for
+   `announcements/thread-rows.json` on the main branch of the reference
+   at a random time in the first minute, then each hour plus or minus 5
+   minutes (`server/thread-rows/flag.ts:19`, `:75-95`).
+   `OMB_DISABLE_ANNOUNCEMENTS` stops it (`server/registry-dual.ts:263`).
+6. **The Cloud health report** has `threadRows` with the mode, its source
+   and counts (`server/cloud-health.ts:371-372`).
+
+## Changes up to `68e42e6e61` (v0.1.198): a small Cloud's start
+
+This part reads `c84d30bc90` (a Cloud's wake reads less and stalls less in
+its first minute) and the supervisor part of `8520873f20`. Lines are at
+`68e42e6e61`. `git tag --contains` was not run: v0.1.198 is the tag of the
+batch. The engine part of `8520873f20` is in
+[`engine-process-lifecycle.md`](engine-process-lifecycle.md), section
+"Changes up to `68e42e6e61`". The message database part is in
+[`store-and-data-format.md`](store-and-data-format.md).
+
+1. **SQLite's check of `messages.db` runs after the server listens**
+   (`c84d30bc90`). The call is
+   `doctorAtStart(DATA_DIR, serverVersion(), { listening: whenListening })`
+   (`server/index.ts:672`).
+   1. The doctor still runs its checks and safe fixes before anything reads
+      the data (`server/doctor/start.ts:101-105`).
+   2. For the check of `messages.db` only, the first look leaves
+      `PRAGMA quick_check` for later when the file and its log are at most
+      256 MiB and the log is at most 64 MiB. The finding until then is ok:
+      "SQLite checks it once the server listens."
+      (`server/doctor/checks/messages-db.ts:15`, `:17`, `:99-104`).
+   3. A log above 64 MiB still gets the check at once, before the server
+      listens, because the fix folds the log back and "a damaged file is
+      never folded back" (`messages-db.ts:59-61`, `:101`).
+   4. 10,000 ms after the server listens (`MESSAGES_DB_CHECK_AFTER_MS`,
+      `start.ts:58`, `:121`), the check runs on a worker thread
+      (`server/doctor/quick-check-thread.ts:16-38`,
+      `server/doctor-quick-check.worker.ts:1-7`). The thread has
+      `execArgv: []` and `unref` (`quick-check-thread.ts:26`, `:32`).
+   5. With no worker file, or a thread that does not start, the check runs
+      on the main thread and logs `[doctor] checking messages.db on the
+      server's own thread: <why>` (`:17-21`, `:28`). An error or an exit of
+      the thread gives "not checked" (`:35-36`).
+   6. A file that another connection holds (SQLite codes 5 and 6) is tried
+      again: 4 tries, 30 s apart (`start.ts:60`, `:84-91`;
+      `messages-db.ts:27-28`, `:43`). Then it is reported as "not checked",
+      never as damaged.
+   7. The version goes into `doctor-state.json`, and the summary line goes
+      into the log, only after this check (`start.ts:109-116`, `finish`
+      `:72-82`). The summary for `/api/health` is set at once, before the
+      check (`:108`). A server that stops before the check records nothing,
+      so the whole doctor runs again at the next start (`:5-6`,
+      `quick-check-thread.ts:31`).
+   8. `scripts/bundle-server.mjs:56-57` adds the worker as an entry point
+      of the bundle.
+   9. The commit text gives one measure: on a 2 GB lab box at half a CPU,
+      the check took 1.8-1.9 s on the main thread before the server
+      listened.
+   10. Tests: `server/doctor/start.test.ts`, "reports a damaged file after
+       listening as it did before, and records the version only then",
+       "tries a file held by another connection again before reporting it",
+       "records nothing for a server that never listens, so the next start
+       runs it again".
+2. **`whenListening` for every server** (`c84d30bc90`). The launch probe
+   now runs work when the server listens, or at once if it listens already,
+   under any server, not only the desktop app
+   (`server/perf/launch-probe.ts:31-34`). `launchListening` runs that list
+   one time (`:24-29`). The listen callback calls it
+   (`server/index.ts:15017`).
+3. **The health report counts start-time stalls apart** (`c84d30bc90`).
+   `speed.loop` gets `boot`: how many of the stalls `n` came while the
+   server was starting. A stall is one delay of the event loop of 1,000 ms
+   or more. The start lasts until 30 s after the server listens
+   (`BOOT_TAIL_MS`, `server/perf/loop-stalls.ts:127`, `:131-136`;
+   `server/perf/perf-host.ts:137`). `n` and `worstMs` do not change. The
+   document example is `"loop": { "n": 2, "boot": 1, "worstMs": 1800 }`,
+   and older homes do not send `boot` (`docs/cloud-pro.md`, diff).
+4. **The Cloud supervisor passes five more settings** (`8520873f20`):
+   `OMB_BROWSER_MAX_RUNNING`, `OMB_IDLE_ENGINES_MAX`,
+   `OMB_BACKGROUND_TEXT_MAX`, `OMB_THREAD_CACHE_MB` and
+   `OMB_BOT_MEMORY_MAX_MB` (`server/cloud-home-start.ts:78-82`). Each is
+   unset by default. A self-hosted `serve` passes its whole environment to
+   the child already (section 3.2, step 6), so this changes only a Cloud
+   home.
+5. **`server/box-memory.ts` grows** (`8520873f20`). It has 44 lines, and
+   the small-box line of 2.5 GiB at `:19-22`. The heap size of the
+   container launcher (section 3.11, step 3) is now `heapSizeArgs` at
+   `:35-44`, with the same rule: 60 % of the cgroup limit, from 128 to
+   4,096 MiB.
+6. **Problems of section 5 of `changelog.md`.**
+   - "One slow or stuck part blocks all the others" (v0.1.114 to
+     v0.1.197): item 1 takes the longest start check off the main thread
+     and after the listener. The other checks still run before it.
+   - "State lost at a restart or a crash" (v0.1.24 to v0.1.180): item 1
+     fails safe. A stop before the late check leaves the version not
+     recorded, and the next start checks again.
+   - "A file written over after a failed read" (v0.1.103 to v0.1.190): not
+     added. A `doctor-state.json` that does not parse means "run again"
+     (`start.ts:38-45`), and the file holds only a cache of the last run.
+7. **Lines that moved.** `server/index.ts:669` (section 3.20) is now
+   `:672`, and the listener `:15075` is now `server.listen` at `:15015`.
+   `server/doctor/start.ts` has 127 lines (78 at `238f2c67e`). Its "one
+   time for each version" `:58-61` is now `:96-100`.
+   `server/doctor/run.ts` has 168 lines (172 at `238f2c67e`).
+   `server/box-memory.ts:30-39` (section 3.11) is now `:35-44`.
+## Changes up to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold
 
 Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
 unless it names another commit. This update read only the commits of the
@@ -1549,7 +1689,27 @@ tests of `electron/server-install-plan.node-test.mjs` and
 `electron/server-install.node-test.mjs`, and the step list of
 `deploy/e2e/ssh-install.mjs`.
 
-### The update to `68e42e6e61` (v0.1.198)
+### The update to `68e42e6e61` (v0.1.198): the thread rows at start and stop
+
+Read completely, at `68e42e6e61`: `server/registry-dual.ts` (300 lines),
+`server/thread-rows-switch.ts` (28), `server/thread-rows/flag.ts` (100),
+`server/doctor/checks/registry-db.ts` (58). Read in part: the hunks of
+`37ad3184ba` in `server/index.ts` (`:240`, `:11874`, `:15017`, `:15133`),
+`server/headless/main.ts:31-34`, `server/doctor/run.ts:22-26`,
+`server/registry-rows.ts` (read completely by the same reader, 703 lines).
+
+### The update to `68e42e6e61` (v0.1.198): a small Cloud's start
+
+Read completely, at `68e42e6e61`: `server/doctor/start.ts` (127),
+`server/doctor/run.ts` (168), `server/doctor/checks/messages-db.ts` (125),
+`server/doctor/quick-check-thread.ts` (38),
+`server/doctor-quick-check.worker.ts` (7), `server/perf/launch-probe.ts`
+(56), `server/box-memory.ts` (44). Read in part:
+`server/perf/loop-stalls.ts:120-241`, `server/cloud-home-start.ts:50-86`,
+`server/index.ts` (the diff of `c84d30bc90`, and `:672`, `:15005-15020`),
+and the diffs of `server/perf/perf-host.ts`, `scripts/bundle-server.mjs`,
+`docs/cloud-pro.md` and `server/doctor/start.test.ts`.
+### The update to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold
 
 Read completely, at `68e42e6e61`: `server/workspace-people.ts` (44
 lines), `server/own-home.ts` (54) and `server/bot-link/far-side.ts` (255).
@@ -2418,10 +2578,17 @@ doctors. Additions:
 1. **The data doctor at start runs before the listener.** `doctorAtStart`
    runs at the top level of `server/index.ts` (`:669`). The listener opens
    at `:15075`. So a slow check delays the first answer of `/api/health`,
-   and the ready wait of `serve` counts that time.
+   and the ready wait of `serve` counts that time. At `68e42e6e61`,
+   SQLite's check of `messages.db` runs on a worker thread 10 s after the
+   listener opens, unless the log is above 64 MiB. The other checks still
+   run before it (`server/index.ts:672`, `server/doctor/start.ts:101-121`)
+   (changed in v0.1.198).
 2. It runs one time for each version (`server/doctor/start.ts:58-61`).
    Damage after the first start of a version waits for the next version or
-   for `doctor --data`.
+   for `doctor --data`. At `68e42e6e61` the version is recorded only after
+   the late check of `messages.db`, so a server that stops before it runs
+   the doctor again at its next start (`start.ts:96-100`, `:109-116`)
+   (changed in v0.1.198).
 3. The checks that block a repair, in order (`server/doctor/run.ts:88-114`):
    1. a blocking problem.
    2. a missing data folder.
@@ -2809,7 +2976,7 @@ CLI skip `win32`. No test starts `serve` on Windows.
 | A turn or a wait that does not end | Yes | `events` connects again for ever (`server/headless/events.ts:89-122`). The stops of the tunnel, Caddy and Tailscale in `stop()` have no limit (`server/cli.ts:789-793`). The container launcher waits for ever (`server/server-launcher.ts:31-44`). `npm install` for the service copy has no limit (`server/service-cli.ts:124-125`). The vendor login of `setup` has no limit (`server/cli-setup.ts:42-58`). A stream of `raw()` has no limit (`server/headless/client.ts:139`). `computers start` has no limit (`server/headless/fleet.ts:313-316`) |
 | Process control on Windows | Yes | No service on Windows (`server/service-cli.ts:63-67`). `serve` stops only the direct child (`server/cli.ts:793-794`). No handler for SIGBREAK or a console close (`server/index.ts:15209`). The sweep of old engines is off on Windows (`server/engine-records.ts:1-10`). `chmod` is skipped for the token files (`server/headless/saved-servers.ts:85`, `:162`). The desktop stops its server with `TerminateProcess`, so no stop job runs (`server/save-batch.ts:91-92`). `doctor --host` has no Windows check (`server/headless/host-doctor.ts:244-247`). The trust test is skipped on Windows |
 | State lost at a restart or a crash | Yes | `serve` starts the server again after a stop, and the SIGKILL loses the deferred saves (section 3.8). A fatal error during a stop skips `finish` (section 3.7). No SIGHUP handler (`server/index.ts:15209`). Pending sign-ins are only in memory (`server/routes/cli-login.ts:70`). The service draft and the token file are not written atomically. A failed session save turns 75 into 1 (`server/index.ts:15187-15192`) |
-| One slow or stuck part blocks all the others | Yes | The start doctor runs before the listener (`server/index.ts:669`, `:15075`). The steps of `stop()` and of the start of `serve` run one after the other. The port probe is one after the other, 2 s each. One busy bot blocks a whole `team apply` (`server/headless/team-apply.ts:335-344`). `export` downloads one file at a time |
+| One slow or stuck part blocks all the others | Yes | The start doctor runs before the listener (`server/index.ts:669`, `:15075`). At `68e42e6e61` its SQLite check of `messages.db` runs on a worker thread after the listener, unless the log is above 64 MiB (`server/doctor/start.ts:101-121`, changed in v0.1.198). The steps of `stop()` and of the start of `serve` run one after the other. The port probe is one after the other, 2 s each. One busy bot blocks a whole `team apply` (`server/headless/team-apply.ts:335-344`). `export` downloads one file at a time |
 | The updater loops, sticks or breaks the window | No, for the server | The update button has a gap of 5 minutes, a 2 hour cap and one queue (`server/server-update.ts:23-29`, `:192`). The service manager restarts with no end, but that is a restart loop, not an update loop (section 3.10) |
 | A secret or an access right in the wrong place | Yes | Changed in v0.1.198: on a headless server, a loopback call can link a place as `kind: "computer"`, and that place's work then runs at the bot's own level (`server/bot-link/far-side.ts:146`, `server/routes/bot-link.ts:38`, P1636 in `docs/plan/remote-bots.md`). A service runs with owner trust (`server/request-auth.ts:119`). The environment id check of the client fails open (`server/headless/client.ts:116-117`). The draft unit is 0644 in the data folder, which a bot can write. A person copies it to `/etc` as root (`server/service-cli.ts:90-92`, inference). Any bot can write the update request (`server/server-update.ts:5-9`). `team apply` sends `acknowledgeLocalAuto` and turns skills on (section 3.19). The child of `serve` gets the whole environment (`server/cli.ts:710`). Export folder names use raw server ids (`server/headless/export.ts:210`, `:247`) |
 | The same work done two times | Yes | `run` and `send` make a new random send id at each call (`server/headless/context.ts:134`). So a CI step that runs again sends again. `run` also opens a new conversation each time (`server/headless/run.ts:173`). Changed in v0.1.193: with `--send-id`, a retry finds the first conversation and the first message (`server/routes/tasks.ts:212-218` at `eb9059671`). With no `--send-id`, the problem stays (`server/headless/context.ts:142` at `eb9059671`) |
@@ -3071,7 +3238,10 @@ id that it keeps.**
 - **P661 (a bounded start):** the data doctor of the reference runs before
   the listener (`server/index.ts:669`, `:15075`), so the ready wait counts
   it. `serve` accepts a ready answer only with the process id of its own
-  child (`server/cli.ts:270-275`).
+  child (`server/cli.ts:270-275`). At `68e42e6e61` the slowest check, SQLite's
+  check of `messages.db`, moves to a worker thread 10 s after the listener
+  (`server/doctor/start.ts:58`, `:121`). The other checks still count in the
+  ready wait (changed in v0.1.198).
 - **P86 (the lease):** when `serve` is killed alone, its child keeps the
   lease and the port, and the next `serve` refuses (section 3.4, step 5).
   The container launcher removes a lease of its own earlier run
@@ -3088,7 +3258,10 @@ id that it keeps.**
   (section 3.3, steps 2 and 4).
 - **P514 (the doctor):** the start doctor runs one time for each version.
   The list of private files misses the `-wal` and `-shm` files of the
-  message database (section 3.20).
+  message database (section 3.20). At `68e42e6e61` the version is written
+  only after the late check of `messages.db`, and a held file is tried 4
+  times, 30 s apart, before "not checked" (`server/doctor/start.ts:60`,
+  `:84-91`, `:109-116`) (changed in v0.1.198).
 - **P66 and P68 (process trees):** `serve` stops only its direct child
   (`server/cli.ts:793-794`). The engines lead their own sessions and live
   on after a SIGKILL of the server (`server/engine-records.ts:1-10`).
@@ -3236,6 +3409,15 @@ From the update to `2bd09a761d`:
 - `electron/ssh-tunnels.mjs` and most of `electron/ssh-client.mjs` were not
   read. They did not change in the range.
 
+From the update to `68e42e6e61` (a small Cloud's start):
+
+- The time that the late check saves before the listener was not measured.
+  The 1.8-1.9 s is from the commit text, on a lab box.
+- When the server's own connection holds `messages.db` so that the read-only
+  check gets code 5 or 6. The commit text says it can. Nobody ran it.
+- Whether a `serve` started with the bundle finds the worker file. Only the
+  three paths of `quick-check-thread.ts:8` and the bundle entry
+  (`scripts/bundle-server.mjs:56-57`) were read.
 From the update to `68e42e6e61`:
 
 - That the listener beside a serve on 8443 binds on a real tailnet. Only

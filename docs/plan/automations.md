@@ -1248,3 +1248,57 @@ prefix YB. The main session gives the P-numbers.
   acts on it" (`AGENTS.md`) already covers this. A done-when test for step
   15: a start pass that marks 5,000 run threads uses one transaction, and a
   failed commit starts no turn.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of batch 22 in `2bd09a761d..68e42e6e61`
+(v0.1.198). The research file has the facts in its section "Changes up to `68e42e6e61` (v0.1.198)". Each
+line of the reference here is at `68e42e6e61` (the tag v0.1.198), unless a
+line names another commit. The agent numbered the proposals with the
+prefix ZA. The main session gives the P-numbers.
+
+- **P1633 (step 15). A look-up gives a borrowed routine, and the window gets
+  a separate view type.** `RoutineStore::get(id)` returns a borrowed
+  `&Routine`. The compiler does not let a caller keep it or change it. The
+  window and the API get a `RoutineView` with no package stamp. A function
+  that sends a routine out takes only a `RoutineView`.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `heldRoutineOf` gives callers the stored
+    object, with the package stamp on it. The only guard is a comment:
+    "Never changed, kept, sent anywhere or handed to code that might"
+    (`server/routine-list.ts:75-81`). The type is `Readonly<Routine>`,
+    which does not stop a copy that a caller keeps. The release problem:
+    "A secret or an access right in the wrong place" of section 5 (for
+    example v0.1.178: "Automations stay within the accounts each bot may
+    use."). No release names this case.
+  - Done when: the code compiles only if each function that sends a
+    routine takes a `RoutineView`. A test checks that a `RoutineView` has
+    no package stamp.
+  - Why: the rule of the comment becomes a rule of the type.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+- **P1579 (a look-up of one routine never computes its health).**
+  `464a8dcacc` does a part of P1579 in the reference:
+  - The list reads the runs one time and groups them by routine
+    (`server/routine-list.ts:44-48`, `server/routines.ts:399`). Before, it
+    read all runs three times for each routine.
+  - `runById` finds one run in one pass (`server/routines.ts:455-462`,
+    `server/routine-list.ts:52-56`).
+  - The look-ups of one routine, `routineById` and `routineWhere`, still
+    compute its health from all runs (`server/routines.ts:401-402`,
+    `:416`). So a loop of look-ups still costs items × runs: the Cloud
+    home start (`server/cloud-home-settle.ts:46-48`, `:80-82`), the library
+    releases (`server/org-library-releases.ts:224-227`) and the move-in
+    (`server/team-move-in.ts:251-253`).
+  - Some checks need only a yes or a no, but get the health of the routine
+    that they find (`server/index.ts:8482`, `:8625`,
+    `server/host/proactive.ts:145`).
+  - The guard against a pick from the whole list is a test that counts a
+    regular expression in 13 named files
+    (`server/routine-list.test.ts:441-470`). Three files with such picks
+    are not in its list: `server/host/meetings-host.ts:128`,
+    `server/routes/limit-resets.ts:78` and
+    `server/routine-run-window.ts:46`.
+  - These facts support point 4 of P1579: no function gives every routine
+    to find one, so the compiler, not a test, stops the pattern.

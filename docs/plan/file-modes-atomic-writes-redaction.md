@@ -339,6 +339,38 @@ parts at `eb9059671` (corrected in place). The map starts from the line at
 - `server/runtime/store.ts`: `:236-240` is `:238-242`.
 - `server/team-connections.ts`: `:346` is `:400`.
 
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of batch 22 in `2bd09a761d..68e42e6e61`
+(v0.1.198). The research file has the facts in its section "Changes up to `68e42e6e61` (v0.1.198)". Each
+line of the reference here is at `68e42e6e61` (the tag v0.1.198), unless a
+line names another commit. The agent numbered the proposals with the
+prefix ZA. The main session gives the P-numbers.
+
+- **P1627 (step 6, `atomic.rs`). A write with an unknown result makes the
+  file equal to memory before the call returns.** When the atomic write of
+  a file that the program owns fails, the store reads the file back. If the
+  file is not equal to memory, the store writes memory again at once. If
+  that write also fails, the store returns a typed error that says "the
+  disk and memory differ", and it refuses each change of that file until a
+  write succeeds. Each error path clears the cache that skips an equal
+  write.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a write of `bots.json` can throw after
+    its rename took effect. `commitRegistryChange` then puts memory back,
+    and the disk keeps the change (`server/registry-save.ts:33-37`). Before
+    v0.1.198 the next save was skipped, and a restart loaded the change
+    that memory had undone (the message of `b2881446e3`). v0.1.198 clears
+    the cache (`server/atomic.ts:136-148`), but the disk stays ahead of
+    memory until the next save. A stop before that save loads the undone
+    change. The release problem: "State lost at a restart or a crash" of
+    section 5 (for example v0.1.165: "a crash restarts cleanly"). This case
+    is from the commit `b2881446e3` of v0.1.198, not from a release note.
+  - Done when: a test injects a fault after the rename, then stops the
+    store before any other save. At the next start the file holds the old
+    text.
+  - Why: the disk never holds a change that the program reported as
+    failed.
 ## Update to `68e42e6e61` (v0.1.198)
 
 The research file has the changes in its section "Changes up to

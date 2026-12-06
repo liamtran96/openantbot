@@ -27,6 +27,13 @@ The other line numbers stay at `ed8cb7278`. The commits from `ed8cb7278` to
 `fa1a92378` are not read for this file yet. They belong to the catch-up
 batch.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. This update
+reads only the owned commits of batch 22 in `2bd09a761d..68e42e6e61`: the
+idle engines, the caches and the start-time checks sized to a small Cloud
+(`8520873f20`), and the data engine of a Cloud's wake (`c84d30bc90`). The
+section "Changes up to `68e42e6e61` (v0.1.198)" has the changes, with lines
+at `68e42e6e61`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 covers only `eb9059671..26a102f16`. The Claude driver now runs the CLI
 through the official Claude Agent SDK: Stop asks the CLI to interrupt and
@@ -482,6 +489,129 @@ the ACP core), `688e846e1d` (the update notice of the Claude CLI),
 `48ded2b7d6` (Antigravity hints), `2e921f6962` (ACP quiet status text),
 `1e6e057382` (engine images), and `430f49b319` (privacy settings).
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads two commits of the range `2bd09a761d..68e42e6e61`
+(batch 22): `8520873f20` (idle engines, caches and start-time checks sized
+to a small Cloud) and `c84d30bc90` (a Cloud's wake). Each line number in
+this section is at `68e42e6e61`. The problem numbers are the rows of
+section 5 of [`../changelog.md`](../changelog.md), counted 1 to 17 as in
+the section "Changes up to `54a74441f` (v0.1.190)".
+
+A **small box** is a server whose memory is 2.5 GiB or less. The commit
+text names the 2 GB Starter Cloud, which has no swap.
+
+1. **One line for a small box, now 2.5 GiB** (`8520873f20`).
+   - The line moved from `server/drivers/session-idle.ts`, where it was
+     `1.5 * 1024 ** 3`, to `server/box-memory.ts:21-22`:
+     `SMALL_BOX_BYTES = 2.5 * 1024 ** 3` and `isSmallBox(bytes)`, true at
+     or below the line. `session-idle.ts` imports it and exports it again
+     (`:17`, `:53`).
+   - The comment (`box-memory.ts:19-20`): such a box "holds one engine
+     working and little else". One warm engine with its MCP servers takes
+     250 to 450 MB, and a browser 300 to 400 MB.
+   - How the memory is measured (`box-memory.ts:12-17`, `:24-28`): the
+     cgroup limit from `process.constrainedMemory()` when it is above 0
+     and below `os.totalmem()`, else `os.totalmem()`. The value is read one
+     time and kept. With no cgroup limit, a desktop computer of 2.5 GiB or
+     less also counts as small (from reading).
+   - The commit text: a 2 GB Starter Cloud was above the old line of
+     1.5 GB, so "up to four idle engines stayed warm with no room limit".
+   - Readers of the line at `68e42e6e61`: `session-idle.ts:48`, `:82`,
+     `:85`, `:92`, `:118`, `:137`, `:253`; `server/data/engine.ts:103`;
+     `server/drivers/claude-sign-in.ts:119`;
+     `server/startup-model-catalog.ts:157`, `:228`;
+     `server/thread-cache.ts:16`. At `2bd09a761d` only `session-idle.ts`
+     read it.
+2. **Idle engines on a small box** (`8520873f20`).
+   - `SMALL_BOX_IDLE_ENGINES` is 1 (`session-idle.ts:109`), not 2. So the
+     idle-engine cap is `OMB_IDLE_ENGINES_MAX` (1 or more), else 1 on a
+     small box, else one for each 2 GiB from 4 to 8 (`:112-120`).
+   - The idle time stays `SMALL_BOX_IDLE_MS`, 150,000 ms (`:54`), with no
+     setting (`:82`). It now applies up to 2.5 GiB.
+   - `idleEnginesAllowed` (`:88-93`): on a small box with less than half
+     of its memory free, one idle engine. `keepWarm` applies it (`:137`)
+     and then the cap (`:143`). So the one idle engine also closes "when
+     room runs short" (commit text).
+   - Engines that start before a message are never on a small box
+     (`prestartAllowed`, `:251-255`). The longer idle time of an expensive
+     engine is never on a small box (`:85`), nor the room beside an idle
+     one (`roomBesideIdle`, `:47-49`). Its comment still says "a box under
+     3 GB" (`:44-46`).
+   - Tests: `server/drivers/session-idle.test.ts`, "keeps an idle engine
+     two and a half minutes on a box of 2.5 GB or less, unless configured",
+     "keeps one idle engine on a 2 GB box with room to spare, and several
+     just above the small line", "is one idle engine per 2 GB between four
+     and eight, one on a small box, or OMB_IDLE_ENGINES_MAX".
+   - Sections: 3.7 (the idle column), 3.11 (the idle-engine cap), 7, 8
+     (point 9). Problem: 12.
+3. **Model lists at start, one at a time on a small box**
+   (`8520873f20`). At start, each engine whose saved model list is older
+   than 6 hours or from another build reads it again, and each such read
+   starts the engine CLI (`server/startup-model-catalog.ts:13-15`,
+   `:224`). The comment says that one read takes 190 to 300 MB for
+   several seconds (`:154-155`).
+   1. A larger box: as before, each refresh starts after the first engine
+      read (`:158`).
+   2. A small box: each refresh waits for the one before it in one queue
+      (`smallBoxQueue`, `:133`, `:160-161`).
+   3. The first refresh also waits for the start-up status read of all
+      engines (`readAtStart`), at most `SMALL_BOX_CATALOG_WAIT_MS`,
+      15,000 ms (`:132`, `:143-149`). The registry holds that read
+      through `holdUntilStartupRead` (`server/harness/registry.ts:376-379`,
+      `server/first-engine-read.ts:16-27`).
+   4. The next refresh starts when this one ends, or after 15 s
+      (`settledOrAfter`, `:136-140`, `:167`). So a slow refresh does not
+      hold the queue for longer than 15 s.
+   5. A turn that needs the list of its own engine calls
+      `startupRefreshNow` (`:184-187`). That refresh then jumps the queue,
+      and it also does not wait for the start gate of points 2 and 3
+      (`Promise.race`, `:163`). Jumps run one at a time in their own
+      chain, with the same 15 s release (`:151-152`, `:168`, `:171-176`).
+   6. Only a refresh with a saved list goes through the queue. With no
+      saved list the refresh starts at once, because the engine would
+      offer no model until it ends (`:227-229`).
+   - The four drivers call it in `sendTurn`: `server/drivers/claude.ts:656`,
+     `server/drivers/codex.ts:346`, `server/drivers/pi.ts:373`, and
+     `server/drivers/acp/core.ts:847` (only when no saved list offers the
+     model of the turn).
+   - Problems: 12 and 16. A turn on a small box can wait up to 15 s behind
+     the jump of another turn (`:168`, `:173-175`, from reading).
+4. **The Claude account read starts no engine on a small box**
+   (`8520873f20`). `readClaudeAccount` takes `small`, by default
+   `isSmallBox(boxMemory().bytes)` (`server/drivers/claude-sign-in.ts:116`).
+   On a small box it skips `readClaudeInitializeAccount`, which starts a
+   whole engine, 200 to 300 MB, "for the plan's name only" (`:117`, `:119`).
+   Only `claude auth status` runs (`:120`). So the plan name of the account
+   is not read on a small box. The caller is `server/drivers/claude.ts:1636`.
+   Test: `server/drivers/claude-account-read.test.ts`, "reads only `auth
+   status` on a small box, starting no engine for the initialize answer".
+   Problems: 4 and 12.
+5. **An Admin can tune the memory limits of one Cloud** (`8520873f20`). The
+   allow-list of the Cloud supervisor now passes `OMB_BROWSER_MAX_RUNNING`,
+   `OMB_IDLE_ENGINES_MAX`, `OMB_BACKGROUND_TEXT_MAX`, `OMB_THREAD_CACHE_MB`
+   and `OMB_BOT_MEMORY_MAX_MB` to the server
+   (`server/cloud-home-start.ts:78-82`). Each is unset by default. The
+   commit text: the browser lever, the size of the browser cgroup and
+   `OMB_TURNS_MAX_RUNNING` stay out. Test: `server/cloud-home.test.ts`.
+6. **The start-up check of `messages.db` runs on its own thread**
+   (`c84d30bc90`). It is not an engine process, but it is the first worker
+   thread of the doctor. [`headless-server.md`](headless-server.md) section
+   "Changes up to `68e42e6e61`" has it.
+
+**Lines that moved** in `server/drivers/session-idle.ts` (280 lines). The
+cites of section 3.11 were at `ed8cb7278`. At `68e42e6e61`, the doc comment
+and the body of `idleEngineCap` are `:112-120`, the list and `keepWarm` are
+`:122-144`, the call from `armIdleClose` is `:189`, the 10-minute default is
+`:51`, and `UNWATCHED_IDLE_MS` (30 s) is `:233-234`. The header lines
+`:15-16` do not move.
+
+The writer checked these commits of the range too. They touch a file that
+this file cites, but they are not part of this update: `5cb1bf1b0d` wraps
+each engine in `withEngineGate` (`server/harness/registry.ts:20`, `:261`),
+and `b376a3cea9` adds the capability `nativeImageInput` (`:732`). Other
+readers own them.
+
 ## 2. Files read completely
 
 Kill the process tree, and Windows (subagent 1):
@@ -539,6 +669,15 @@ The permission broker (subagent 5):
 The main session:
 
 - `server/engine-records.ts` (285)
+
+The update to `68e42e6e61` (v0.1.198), one reader, read completely at
+`68e42e6e61`: `server/box-memory.ts` (44), `server/drivers/session-idle.ts`
+(280), `server/startup-model-catalog.ts` (232),
+`server/first-engine-read.ts` (27). Read as diffs, with the changed lines:
+`server/harness/registry.ts` (`:369-381`), `server/drivers/claude-sign-in.ts`
+(`:112-128`), `server/drivers/claude.ts`, `codex.ts`, `pi.ts` and
+`acp/core.ts` (one line each), `server/cloud-home-start.ts` (`:50-86`), and
+the test diffs of `8520873f20`.
 
 Read in ranges (the large files):
 
@@ -796,7 +935,7 @@ The audit's line numbers are out of date. For example, it cites
 
 | Driver | Process life | Normal turn end | Error or Stop | Idle |
 |---|---|---|---|---|
-| Claude | One for each thread, kept between turns (`claude.ts:1-2`) | No kill. The broker pauses, temp files go, `turn.completed`, the idle timer starts (`:1348-1365`) | Sign-in or update needed, or team tools failed: `closeSession` (`:1359-1360`). Stop: 3.5 | `closeSession`: end stdin, then `killCliTree` after 5 s (`:861-879`). The time is 10 min by default, 30 s for a chat nobody looks at (`session-idle.ts:51-56`, `:229-235`) |
+| Claude | One for each thread, kept between turns (`claude.ts:1-2`) | No kill. The broker pauses, temp files go, `turn.completed`, the idle timer starts (`:1348-1365`) | Sign-in or update needed, or team tools failed: `closeSession` (`:1359-1360`). Stop: 3.5 | `closeSession`: end stdin, then `killCliTree` after 5 s (`:861-879`). The time is 10 min by default, 30 s for a chat nobody looks at (`session-idle.ts:51-56`, `:229-235`). At `68e42e6e61`, 150 s on a box of 2.5 GiB or less (`session-idle.ts:54`, `:82`) (changed in v0.1.198) |
 | Codex | One `app-server` for each conversation. Kept only after a good turn (`codex.ts:679-680`) | Kept: no kill. Not kept: `stop()` without `turn/interrupt`, then `killCliTree`, and `turn.completed` waits for it (`:638-686`) | Same as not kept | `armIdleClose`, then `killCliTree` (`codex-warm.ts:288-297`, `:324-342`). `OMB_CODEX_SESSION_KEEP=0` ends each process with its turn (`:261`) |
 | ACP | One for each conversation, or shared by up to 6 sessions (`acp/core.ts:285`, `:533-537`) | No kill. The idle timer starts (`:500-522`) | Stop: 3.5 | Last session on the process: `stopEngineTree(child, 5000, 5000)` (`:430`). Shared: `session/close`, and the process is recycled 60 s later (`:456-466`). At `54a74441f`, a driver with `restartOnMcpChange`, now with Antigravity, retires the last process with `stopEngineTree(child, 0, 5_000)` (`acp/core.ts:421-423`) (changed in v0.1.190) |
 | pi | One for each turn | End stdin, `killCliTree`, and `turn.completed` only after the kill is confirmed (`pi.ts:525-541`) | Same | None |
@@ -1037,7 +1176,10 @@ One more limit is for engines that wait between turns, not for new turns.
 2. The cap is `OMB_IDLE_ENGINES_MAX` when it is 1 or more. Else it is one for
    each 2 GB of memory, from 4 to 8, and 2 on a computer with 1.5 GB or less
    (`:116-121`). The comment says each idle engine "holds 250 to 450 MB with
-   its MCP servers" (`:114-115`).
+   its MCP servers" (`:114-115`). At `68e42e6e61` the cap is 1 on a box of
+   2.5 GiB or less (`session-idle.ts:109`, `:118`, `server/box-memory.ts:21`),
+   so a 2 GB Starter Cloud now keeps one idle engine, not four (section
+   "Changes up to `68e42e6e61`", item 2) (changed in v0.1.198).
 3. Over the cap, the engines whose conversation nobody looks at close first,
    then the least recently used (`:138`). An engine with a turn or a
    keep-warm hold is never closed (`:134`).
@@ -1298,6 +1440,9 @@ So for our first target, these limits of the reference apply:
 
 - the threads for each bot (`bot-thread-limits.ts:5-30`).
 - the idle-engine cap, 4 to 8 retained engines (`session-idle.ts:113-139`).
+  At `68e42e6e61`, 1 on a computer of 2.5 GiB or less, because the line
+  reads `os.totalmem()` when there is no cgroup limit
+  (`server/box-memory.ts:14-16`, `:21`) (changed in v0.1.198).
 - the Codex start slots (`codex-process.ts:6-12`), which do not matter for
   an ACP engine.
 
@@ -1375,7 +1520,13 @@ So for our first target, these limits of the reference apply:
    instead of growing back in steps (`process-room.ts:101`). When we need a
    server gate, one gate that counts memory and processes replaces the
    reference's three (the proposal of `changelog.md` §7). Reason: follows
-   the reference for the desktop, and less code for the server.
+   the reference for the desktop, and less code for the server. At
+   `68e42e6e61` the reference reads one small-box line, 2.5 GiB, in five
+   modules: the idle engines, the start-time model lists, the Claude account
+   read, the transcript cache and the data engine (section "Changes up to
+   `68e42e6e61`", item 1). Before, the line was 1.5 GiB in
+   `session-idle.ts` only, and a 2 GB Cloud was above it (changed in
+   v0.1.198).
 10. **Keep the restart sweep.** The design of `engine-records.ts` is good: a
     random tag, a record with the start time, and a "clean" mark. It never
     finds a process by name. Follow it in `bot-engine` from step 9, because
@@ -1491,3 +1642,12 @@ feature:
     checked.
   - The bot box changes in the range (`server/bot-box/box.ts`,
     `broker-mcp.ts`, `egress-gate.ts`) were not read.
+- The update to `68e42e6e61` (2026-12-06):
+  - The numbers of the commit text (4 idle engines on a 2 GB Cloud before,
+    the lab times) were not measured. Only the code was read.
+  - That a turn on a small box can wait up to 15 s behind the queue jump of
+    another turn comes from reading `startup-model-catalog.ts:168` and
+    `:171-176`. Nobody ran it.
+  - Whether the plan name of a Claude account shows anywhere when only
+    `auth status` runs. The window code was not read.
+  - The commit `5cb1bf1b0d` (`withEngineGate`) was not read for this file.

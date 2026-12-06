@@ -1,5 +1,7 @@
 # The full backup of the workspace, encrypted, and its restore
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The section "Changes up to `68e42e6e61` (v0.1.198)" reads the owned commits of batch 22 in `2bd09a761d..68e42e6e61`, with lines at `68e42e6e61`. A mark "(changed in v0.1.198)" points to it.
+
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the owned commits of batch 21 in `26a102f16..2bd09a761d`, with lines at `2bd09a761d`. A mark "(changed in v0.1.196)" points to it. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change the backup modules or a file that this file cites, with lines at `26a102f16`.
 
 The feature is two rows of [`../reference-features.md`](../reference-features.md):
@@ -195,6 +197,87 @@ and the backup found the changes of points 1 and 2 in commits of other
 owners (`0897f8978`, `2576853d6`). Points 3 to 6 come from `19f7c6d43`,
 `b9bc3f6b4`, `c639a6fa2`, `f42402d85` and `2576853d6`.
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads the backup part of stage (b) of Threads in SQLite
+(`37ad3184ba`, #8810, first in v0.1.198). Lines are at `68e42e6e61`.
+`server/workspace-backup.ts` still has 1000 lines.
+`server/workspace-backup-policy.ts` has 187 lines. A mark "(changed in
+v0.1.198)" points to this section.
+
+1. **0.1.198 writes `registry.db`, and a backup leaves it out.** This
+   closes the gap of point 2 of the section "Changes up to `2bd09a761d`".
+   The file and its rows are in
+   [`store-and-data-format.md`](store-and-data-format.md), section
+   "Changes up to `68e42e6e61` (v0.1.198): the thread rows".
+   - `EXCLUDED` gets `registry.db`, `registry.db-wal`, `registry.db-shm`,
+     `registry.db-journal`, `registry.generation`,
+     `bots.before-rows.json`, `groups.before-rows.json` and
+     `registry-backups`, on one existing line, so the file stays at 1000
+     lines (`server/workspace-backup.ts:41`).
+   - A new rule `setAsideRegistryCopy(name)` is true for names that start
+     with `bots.json.unaccepted-`, `groups.json.unaccepted-` or
+     `registry.db.damaged-`, in any case
+     (`server/workspace-backup-policy.ts:59-61`). `excluded()` uses it
+     (`server/workspace-backup.ts:108`).
+   - `threadRowsFile(path)` now names all of these by the top part of the
+     path (`server/workspace-backup-policy.ts:48-57`). So an older archive
+     that carries one of them is not refused
+     (`server/workspace-backup.ts:110-114`) and is restored without it
+     (`:729`). The destination's own copies are not kept in place, and go
+     into the safety copy (`preserved`, `:115-119`).
+   - Only `registry.db` and its sidecars exist in stage (b). The other
+     names are for later stages (the commit message).
+   - The test checks that an archive restores when a release leaves
+     `registry.db` out (`server/workspace-backup-thread-rows.test.ts:70`).
+2. **The Cloud backup stage takes a snapshot of `registry.db`.** A new
+   list `CLOUD_STAGE_DATABASES` is `SNAPSHOT_DATABASES` plus
+   `registry.db` as `registry-snapshot.db`
+   (`server/workspace-backup-databases.ts:22-24`). Only the Cloud stage
+   uses it (`server/cloud-backup-stage.ts:62`), so a workspace backup never
+   takes the file. The label of the file in messages is "thread rows"
+   (`server/workspace-backup-databases.ts:20`).
+   - The design plans to stage the JSON pair with the snapshot and to
+     accept the set only when the hashes of both files are in the history
+     of the snapshot. The same line says that "An unflipped folder needs no
+     match" (`docs/design/threads-in-sqlite.md:850` of the reference at
+     `2bd09a761d`). The code does no match, because in stage (b) no folder
+     is flipped and the JSON wins at a restore
+     (`server/cloud-backup-stage.ts:13-14`).
+3. **The maintenance flush closes the rows.** Before a snapshot, the
+   server closes `messages.db` and now also the rows
+   (`server/index.ts:11874`). The close commits what is owed, then runs a
+   PASSIVE checkpoint that does not wait for a reader such as the Cloud
+   stage's snapshot (`server/registry-rows.ts:342-347`). The next save
+   opens the rows again and compares them with the files, because a
+   restore can replace both (`:334-336`).
+4. Section 5 of `changelog.md`, "A secret or an access right in the wrong
+   place": the design says that `registry.db` "can hold private threads
+   inline". 0.1.198 is the first release that writes the file, and its
+   backup leaves the file out (point 1). The Cloud stage copies it, but
+   that copy stays with the Cloud volume backup.
+5. **`room-usage.json`** is a new file in the data folder since
+   `c84d30bc90` (`server/group-thread-usage.ts:103`). It keeps the usage
+   totals of the room threads for each month file of the ledger, as far as
+   the server read them. No name in `EXCLUDED` and no rule of
+   `workspace-backup-policy.ts` leaves it out
+   (`server/workspace-backup.ts:34-66`, the filters at `:108`, `:349` and
+   `:999`, and `server/workspace-backup-policy.ts:54-97`). So a backup
+   carries it. It
+   keeps the inode numbers of the month files of the source computer
+   (`server/group-thread-usage.ts:106`). Not verified: what the first read
+   after a restore does with these inode numbers. The file is a cache, so a
+   restore without it only makes the server read the ledger whole again.
+
+Lines of the section "Changes up to `2bd09a761d`" that moved:
+
+| Cite at `2bd09a761d` | Line at `68e42e6e61` |
+|---|---|
+| `server/workspace-backup-policy.ts:48-52` (`threadRowsFile`) | `:48-57` |
+| `server/workspace-backup-policy.ts:62-64` (`grok-connector-key`) | `:71-73` |
+| `server/workspace-backup-policy.ts:65-66` (the mailbox rule) | `:74-75` |
+| `server/workspace-backup.ts:110-114` (the archive check) | `:110-114` (same) |
+
 ## Changes up to `2bd09a761d` (v0.1.197)
 
 This section reads the owned commits of batch 21 in the range
@@ -235,7 +318,8 @@ This section reads the owned commits of batch 21 in the range
    and the walk skips only excluded names (`:346`). The design says that
    the file "can hold private threads inline", so it may not be carried
    (`docs/design/threads-in-sqlite.md:846`). That exclusion is planned for
-   stage (b), which is not in 0.1.197. No release writes the file yet (see
+   stage (b), which is not in 0.1.197 (v0.1.198 adds stage (b) and the
+   exclusion, changed in v0.1.198). No release before v0.1.198 writes the file (see
    [`store-and-data-format.md`](store-and-data-format.md), section "Changes
    up to `2bd09a761d`", point 2). So this is a gap of the plan, not a leak
    today.
@@ -762,6 +846,11 @@ The gate has no timeout and no queue. Its state is in memory only.
 5. Set the copy to `journal_mode = DELETE`, so it is one file with no WAL
    (`:50-51`).
 
+A workspace backup does not take `registry.db`. Since v0.1.198 only the
+Cloud backup stage takes a snapshot of it, from its own list
+`CLOUD_STAGE_DATABASES` (`server/workspace-backup-databases.ts:22-24`,
+`server/cloud-backup-stage.ts:62` at `68e42e6e61`) (changed in v0.1.198).
+
 The live `-wal` and `-shm` files never go into the archive. A test writes
 to the three databases each 1 ms during an export, and the restored copies
 pass `integrity_check` (`server/workspace-backup-databases.test.ts:70-102`).
@@ -1129,6 +1218,13 @@ groups, with the reason that the code gives:
 - **Short-lived:** `waits.json` ("waits end within a week").
 - **The format marker:** `data-format.json` ("would stop an older server").
 - **The backups themselves:** `.backups`.
+- **The thread rows and their copies** (new in v0.1.198, lines at
+  `68e42e6e61`): `registry.db`, `-wal`, `-shm`, `-journal`,
+  `registry.generation`, `bots.before-rows.json`, `groups.before-rows.json`,
+  `registry-backups` (`server/workspace-backup.ts:41`), and by name prefix
+  `bots.json.unaccepted-`, `groups.json.unaccepted-`, `registry.db.damaged-`
+  (`server/workspace-backup-policy.ts:59-61`). The reason: `bots.json` and
+  `groups.json` hold every thread (`:48-53`) (changed in v0.1.198).
 
 The 14 credential rules at any depth (`server/workspace-backup-policy.ts:43-67`
 at `54a74441f`; 13 at `238f2c67e`; 15 at `eb9059671`, with
@@ -1477,6 +1573,11 @@ New facts for existing proposals:
 - At `26a102f16` (v0.1.195): the check-in id goes with a backup while the
   environment id stays (`server/workspace-backup.ts:34-36`,
   `server/daily-checkin.ts:17`). P1563 in the plan.
+- At `68e42e6e61` (v0.1.198), "A secret or an access right in the wrong
+  place": the first release that writes `registry.db` also leaves it out
+  of the workspace backup (`server/workspace-backup.ts:41`). The rule of
+  v0.1.196 that accepts and drops the file at a restore shipped two
+  releases before (section "Changes up to `68e42e6e61`", point 1).
 
 ## 9. Not verified
 

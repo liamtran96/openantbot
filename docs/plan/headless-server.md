@@ -816,10 +816,38 @@ server do.
 
 ## New proposals from the update to `68e42e6e61` (v0.1.198)
 
+The update read the owned commits of batch 22 in `2bd09a761d..68e42e6e61`
+(v0.1.198). The research file has the facts in its section "Changes up to `68e42e6e61` (v0.1.198): a small Cloud's start". Each
+line of the reference here is at `68e42e6e61` (the tag v0.1.198), unless a
+line names another commit. The agent numbered the proposals with the
+prefix ZA. The main session gives the P-numbers.
+
+- **P1632 (step 7, with P661 and P514). The integrity check of a store runs
+  after the listener, and the version is recorded after the check.** The
+  start runs the integrity check of each SQLite store on a blocking thread
+  after the listener opens. The health answer says "checking" until the
+  check ends. The start records the version only after a clean check, so
+  a stop before the end gives a new check at the next start. A store with
+  a large log gets its check before the start folds the log back.
+  - Kind: follows the reference. The reference runs
+    `PRAGMA quick_check(20)` on `messages.db` in a worker thread 10 s after
+    the listener, when the file and its log are 256 MiB or less and the
+    log is 64 MiB or less (`server/doctor/checks/messages-db.ts:15`, `:17`,
+    `:99-104`, `server/doctor/start.ts:58`, `:101-121`,
+    `server/doctor/quick-check-thread.ts:16-38`). It tries a held file 4
+    times, 30 s apart (`server/doctor/start.ts:60`, `:84-91`). It records
+    the version only after the check (`:106-116`).
+  - Done when: a test stops the server before the check ends, and the next
+    start runs the check again.
+  - Why: a large store does not hold the start, and no start skips the
+    check.
+
+### The bot link and the restart hold (worktree `update-link-apps-198`)
+
 The research file has the facts in its section "Changes up to
-`68e42e6e61` (v0.1.198)". Each line of the reference here is at
-`68e42e6e61` (the tag v0.1.198). This update has one new proposal for
-this file, P1641. The two proposals of the bot link on a server
+`68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold". Each line of the reference
+here is at `68e42e6e61` (the tag v0.1.198). This update has one new
+proposal for this file, P1641. The two proposals of the bot link on a server
 (P1636 and P1640) are in
 [`remote-bots.md`](remote-bots.md), because the bot link is researched
 there.

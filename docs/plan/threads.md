@@ -826,3 +826,44 @@ prefix YB. The main session gives the P-numbers.
   `:2749`). With P189 the flags that this filter needs (a Bot API thread,
   the outside mark, the fence) are columns, and the recall list is one
   query on `bot_id`. P1475 has the rest.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of batch 22 in `2bd09a761d..68e42e6e61`
+(v0.1.198). The research file has the facts in its sections "Changes up to `68e42e6e61` (v0.1.198)" (the thread rows) and "Changes up to `68e42e6e61` (v0.1.198): the transcript cache and the room usage". Each
+line of the reference here is at `68e42e6e61` (the tag v0.1.198), unless a
+line names another commit. The agent numbered the proposals with the
+prefix ZA. The main session gives the P-numbers.
+
+- **P1631 (step 11, with P380 of `usage-and-budgets.md`). The usage totals
+  of a room thread are kept in the store.** The usage row of a turn and the
+  total of its thread are written in one transaction of the store. A read
+  of the total of a room is one indexed read. No second file keeps a
+  position in a ledger, and the start reads no ledger.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the totals of each room thread come from
+    a new read of the JSONL ledger. Since v0.1.198 the read starts from a
+    position saved in a second file, `room-usage.json`
+    (`server/group-thread-usage.ts:86-100`, `:102-128`). Each refresh that
+    finds a change adds the totals of all months again, on the main thread
+    (`:184-192`). A damaged cache file makes the server read each month
+    whole (`:115-123`). The release problem: "One slow or stuck part blocks
+    all the others" of section 5 (for example v0.1.136: "A message you send
+    isn't held up behind a long tool call."). This case is from the commit
+    `c84d30bc90` of v0.1.198, not from a release note.
+  - Done when: a test books turns in two rooms, restarts the store and
+    checks that each total is the sum of its rows.
+  - Why: the total is always equal to the rows, and no cache can be
+    damaged or carried to another computer.
+
+- **P1635 (step 11). The order of threads is a key with gaps.** Each thread
+  row has its owner and an order key. A new thread at the top gets a key
+  below the first key, and a new thread at the end gets a key above the
+  last key. A delete leaves a gap. The store numbers the threads of an
+  owner again only when the order changes in another way.
+  - Kind: follows the reference (`server/registry-rows.ts:86-91`,
+    `:121-125`, `:134-185`).
+  - Done when: a test adds a thread at the top of an owner with 10,000
+    threads and counts one written row.
+  - Why: a new thread of a bot with thousands of threads changes one row,
+    not each row.

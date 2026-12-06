@@ -522,3 +522,90 @@ prefix YB. The main session gives the P-numbers.
 - **P74.** Its sources moved: `server/data-format.ts:13-100`, `:128-137`
   and `scripts/record-data-format.mjs:8-37` are now `:13-106`, `:134-143`
   and `:8-45`.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of batch 22 in `2bd09a761d..68e42e6e61`
+(v0.1.198). The research file has the facts in its sections "Changes up to `68e42e6e61` (v0.1.198): the thread rows" and "Changes up to `68e42e6e61` (v0.1.198): the start reads less of `messages.db`". Each
+line of the reference here is at `68e42e6e61` (the tag v0.1.198), unless a
+line names another commit. The agent numbered the proposals with the
+prefix ZA. The main session gives the P-numbers.
+
+- **P1628 (step 8). A background write that fails waits before it tries
+  again.** A background writer of the store (for example an index that the
+  store can make again) keeps what it owes after a failure. It tries again
+  after a delay that grows to a limit, never in the next turn with no
+  delay. It logs one line for each distinct error.
+  - Kind: better than the reference. The loop is read in the code, and
+    nobody ran it.
+  - **Problem in the reference:** when a row commit fails and the file is
+    not damaged, `failed()` calls `onSettled`
+    (`server/registry-rows.ts:643-653`). `onSettled` marks both files as
+    owed again and queues a new flush with `setImmediate`
+    (`server/registry-dual.ts:65`, `:137-141`). The flush plans the same
+    rows and fails again (`server/registry-rows.ts:297-303`). So a full
+    disk, or a lock that another process holds, starts a new try in each
+    turn of the event loop. With a held lock, each try can block the server
+    for up to 100 ms (`server/registry-db.ts:19`). The same file has the
+    correct pattern for a failed open: 1 minute, then two times as long, up
+    to 6 hours (`server/registry-rows.ts:677-682`). The release problem:
+    "One slow or stuck part blocks all the others" of section 5 (for
+    example v0.1.177: "A stuck Docker no longer slows every check by 10
+    seconds."). This case is new in v0.1.198 and no release names it.
+  - Done when: a test holds the database lock for 2 s and counts the
+    tries. The count is small and does not depend on the speed of the
+    loop.
+  - Why: a failure that lasts costs a few tries for each hour, not one try
+    for each turn of the loop.
+
+- **P1630 (step 8). The names of attachments are rows of an indexed table,
+  written with the message.** The message store writes one row for each
+  attachment name of a message into `attachment_refs (name, thread_id,
+  message_id)`, in the transaction of the message. An index on `name`
+  answers "which threads name this file". A delete of a message or a
+  thread removes its rows in the same transaction. Nothing is built at
+  start.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the threads that name an upload come
+    from a map in memory. Each start builds the map again from each row of
+    `messages.db` (`server/message-db-attachment-names.ts:1-4`, `:13-17`).
+    The comment says that the SQL search before the map held a server for
+    79 s for each refused file (`:2-3`). v0.1.198 builds the map in slices,
+    so the server can answer between them, but a query that comes before
+    the end still builds the rest at once (`:151-153`). The release
+    problem: "One slow or stuck part blocks all the others" of section 5
+    (for example v0.1.184: "One saved key with a stray character can no
+    longer take a Cloud down."). This case is from the commit `c84d30bc90`
+    of v0.1.198, not from a release note.
+  - Done when: a test writes, edits and deletes messages and compares the
+    answer of the index with a full scan. The query plan uses the index.
+  - Why: the answer costs one indexed read, at start and after it.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+- **P1532 and D14 (one store back-end).** Stage (b) of the move of threads
+  to SQLite is in v0.1.198 and is on by default
+  (`server/thread-rows-switch.ts:13`). To keep a second copy of each
+  thread, the reference adds a row store of 703 lines
+  (`server/registry-rows.ts`). It also adds a verifier that runs each
+  30 minutes, rewrites rows from memory and asks for a whole save of
+  `bots.json` when it finds a difference (`server/registry-verify.ts:81`,
+  `:259-284`). It also adds a switch in the environment
+  (`server/thread-rows-switch.ts:17-25`) and a flag that the server
+  downloads each hour from the main branch of the reference
+  (`server/thread-rows/flag.ts:18-19`, `:75-95`). Stage (c) was planned
+  for 0.1.198 and is not in it (`docs/design/threads-in-sqlite.md:80-82`,
+  `server/data-format-released.json`: `writes` and `reads` stay at 2).
+  With threads as rows from the first store, we need none of these parts.
+- **P76 (a failed load never leads to a save).** The rows delete the rows
+  of an owner that is not in the file only when both files were read
+  (`server/registry-rows.ts:531-533`). A damaged `registry.db` is removed
+  and made again from the JSON, because it is only a copy (`:470-480`).
+  The doctor copies the file to its backup before it removes it
+  (`server/doctor/checks/registry-db.ts:51-56`).
+- **P75 and P78.** The planned values of the design are now built:
+  `user_version = 1` (`server/registry-db.ts:14`, `:71`). A file with a
+  higher version is left alone, and the rows stay off for that run
+  (`:50-57`). The lock wait is 100 ms
+  (`server/registry-db.ts:19`), and the close runs a PASSIVE checkpoint
+  (`server/registry-rows.ts:344-346`).

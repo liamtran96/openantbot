@@ -461,3 +461,47 @@ prefix YB. The main session gives the P-numbers.
   `groups.json` through `readRegistryFolder`
   (`server/workspace-backup.ts:261`, `:339`, `:416`, `:419`, `:744`). The
   credential list does not change.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of batch 22 in `2bd09a761d..68e42e6e61`
+(v0.1.198). The research file has the facts in its section "Changes up to `68e42e6e61` (v0.1.198)". Each
+line of the reference here is at `68e42e6e61` (the tag v0.1.198), unless a
+line names another commit. The agent numbered the proposals with the
+prefix ZA. The main session gives the P-numbers.
+
+- **P1629 (step 8, with P1533). Each store file states if a backup carries
+  it.** The module that owns a file in the data folder declares its backup
+  rule: carry it, carry it through a snapshot, or leave it out. The backup
+  reads these rules. A test lists the files that the store can make and
+  fails for a file with no rule.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the backup leaves files out by a list of
+    names that a person keeps by hand. v0.1.198 adds eight names to one
+    line of that list (`server/workspace-backup.ts:41`), and a second rule
+    of name prefixes (`server/workspace-backup-policy.ts:54-61`). The Cloud
+    stage has its own list (`server/workspace-backup-databases.ts:22-24`).
+    A new file that nobody adds to a list goes into the backup. The same
+    release gives an example: the new cache `room-usage.json`
+    (`server/group-thread-usage.ts:103`) is in no list, so a backup carries
+    it, with the inode numbers of the source computer (`:106`). The release
+    problem: "A secret or an access right in the wrong place" of section 5
+    (v0.1.193: "a full workspace backup no longer carries the mailbox
+    passwords or the key that opens them").
+  - Done when: a test adds a new file kind with no rule, and the build of
+    the tests fails.
+  - Why: nobody can add a store file without a backup rule.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+- **P1533 (a backup reads the store through the store).** The workspace
+  backup leaves out `registry.db`, its `-wal`, `-shm` and `-journal`
+  files, `registry.generation`, the copies made before the rows and
+  `registry-backups` (`server/workspace-backup.ts:41`). The reason in the
+  code is that `bots.json` and `groups.json` hold every thread, and the
+  filter of private threads rewrites only those two files
+  (`server/workspace-backup-policy.ts:48-53`). The Cloud stage copies the
+  rows database for its own backup of the volume
+  (`server/workspace-backup-databases.ts:22-24`,
+  `server/cloud-backup-stage.ts:62`). This is the problem that P1533
+  names: a second file of the same records needs its own filter.
