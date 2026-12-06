@@ -20,7 +20,10 @@ are not read yet. Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02,
 the tag v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)",
 with lines at `b73c43d5e`. Updated on 2026-12-03 to commit `eb9059671`
 (2026-12-03, the tag v0.1.193): the section "Changes up to `eb9059671`
-(v0.1.193)", with lines at `eb9059671`.
+(v0.1.193)", with lines at `eb9059671`. Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195: the section "Changes up to `26a102f16`
+(v0.1.195)". Only the range `eb9059671..26a102f16` was read. The lines of
+the section "Changes up to `eb9059671`" are now at `26a102f16`.
 
 ## 1. In short
 
@@ -324,7 +327,7 @@ The clone has no tag v0.1.191. Each line number in this section is at
 
 This section reads the backend commits from `b73c43d5e` to `eb9059671`
 (2026-12-03, the tag v0.1.193) that change a file that this file cites.
-Each line number in this section is at `eb9059671`. The commits are
+Each line number in this section is at `eb9059671` (moved to `26a102f16` in batch 20). The commits are
 `c08ab31bbb` (train Y1), `3ef5c5b61e` (the bots' sandbox on a server of
 your own), and for one file each `9244311672`, `96309a78a4`, `63ef2d9997`
 and `81bd2fee98`. `178c9c6475` (the version number) and `62f65afba0` (the
@@ -355,12 +358,12 @@ key order of a new thread) change nothing here.
    has 107 lines (87 at the first reading).
    - The comment says: "A saved `chatgpt` entry that a settings save wrote
      without the plan sign-in mode, so it has been running on the first
-     Codex account's own login" (`server/instance-fleets.ts:92-93`).
+     Codex account's own login" (`server/instance-fleets.ts:93-94`).
      `chatgptPlanLostSignIn` finds such an entry: no `authMode`, no
-     `managed`, no `endpoint` and no `CODEX_HOME` (`:94-97`).
+     `managed`, no `endpoint` and no `CODEX_HOME` (`:95-98`).
    - `withChatGptPlanDefaults` puts the built-in sign-in mode back for
      such an entry, and keeps an entry that is the person's own setup as
-     it is (`:100-107`).
+     it is (`:101-108`).
    - The commit text of `9244311672` says: "Saving any provider setting
      wrote the built-in ChatGPT plan entry without its sign-in mode, so it
      ran as a second copy of the first Codex account (same login, home and
@@ -374,7 +377,7 @@ key order of a new thread) change nothing here.
      only from what the person saved (`:999-1001`). So a built-in entry
      that the person never saved was written with no `config`, and lost
      the default `authMode` of `DEFAULT_FLEET.chatgpt`
-     (`server/instance-fleets.ts:38`). Now the save takes that default for
+     (`server/instance-fleets.ts:37`). Now the save takes that default for
      the `chatgpt` entry. The comment says: "saved without it, it ran on
      the first Codex login" (`server/config.ts:998-999`). Which commit
      added `:998-999` was not checked.
@@ -387,17 +390,17 @@ key order of a new thread) change nothing here.
    reference itself says what a bot can read when the sandbox is off: "bots
    run beside the server, as its own user, able to read its settings and
    keys" (`shared/bot-sandbox.ts:5-6`). The server logs the same words at
-   start (`server/bot-box/box.ts:380-381`). On such a server
+   start (`server/bot-box/box.ts:382-383`). On such a server
    `config.json` holds the keys in plain text (section 3.1).
    - `GET /api/config` has a new field `botSandbox` with the state, the
      reason and the names of failed checks
-     (`server/index.ts:11536`, `shared/bot-sandbox.ts:18-28`, `:43-45`).
+     (`server/index.ts:11531`, `shared/bot-sandbox.ts:18-28`, `:43-45`).
      It holds no secret. `configForAccess` does not remove it for a
-     client session (`server/index.ts:11609-11623`).
+     client session (`server/index.ts:11604-11618`).
    - The details are in [`bot-box.md`](bot-box.md).
 4. **A new setting that is not a secret** (`c08ab31bbb`).
-   `features.continueAfterLimit` is a flag (`server/config.ts:213`), and
-   the status gives it (`server/index.ts:11585`).
+   `features.continueAfterLimit` is a flag (`server/config.ts:214`), and
+   the status gives it (`server/index.ts:11580`).
 
 Lines that moved. A cite at `3aec210` that no earlier update mapped stays
 as it is, because the gap before `fa1a92378` is not read.
@@ -409,7 +412,7 @@ as it is, because the gap before `fa1a92378` is not read.
 | `server/routes/instances.ts:78-85`, `:135`, `:544-566` (at `54a74441f`) | `:81-88`, `:138`, `:549-571` |
 | `server/routes/internal-mcp.ts:167` (the refusal of a `vault:` value, at `3aec210`) | `:168`, found by its text at `eb9059671` |
 | `server/secret-vault.ts:20`, `:94-109` | same lines. Only `hold` changed |
-| `server/config.ts:44`, `:427`, `:617-641`, `:669-672`, `:701`, `:710`, `:756`, `:952-954` | same lines. No line up to `:995` moved |
+| `server/config.ts:45`, `:429`, `:620-644`, `:672-675`, `:704`, `:713`, `:756`, `:952-954` | same lines. No line up to `:995` moved |
 
 Not verified in this range:
 
@@ -423,6 +426,142 @@ Not verified in this range:
   the rest of the changes of `9244311672` and `63ef2d9997` to
   `server/config.ts`. Only `server/config.ts:991-1004` was read.
 - Whether the release note of v0.1.193 names items 1 and 2.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This update reads the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195) that change how a secret reaches a child
+process, or how long a removed secret still works. Each line number here is
+at `26a102f16`. The release note of v0.1.194 says: "on Windows, a provider
+key written in lower case (such as `openai_api_key`) is kept away from
+engine tools like its upper-case spelling; on Cloud homes, a bot's old
+access to an MCP server stops as soon as you change or remove it; and
+research stops right away if it's turned off or its key changes
+mid-request." It also says: "MiniMax has its own key row in Settings → AI
+→ Providers."
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The strip of each engine child, probe and setup deletes a provider key in every letter case | `29c1044b86` | v0.1.194 | `server/credential-env.ts:59-75`; `server/cli-probe.ts:73`; `server/cli-setup.ts:45`; `server/drivers/acp/core.ts:342`; `server/drivers/claude.ts:130`; `server/drivers/codex.ts:228`; `server/drivers/muse-code.ts:281`; `server/drivers/pi.ts:293`; `server/mcp-probe.ts:65` | 3.6 |
+| A removed or changed MCP server stops working through the broker | `511f982d56`, `d45191b754` | v0.1.194 | `server/bot-box/broker-mcp.ts:26-39`, `:90-97` | 3.5 |
+| A removed or changed research key stops at the next request of a call | `8a134cf650` | v0.1.194 | `server/routes/x-research.ts:124`, `:138-148`; `server/research.ts:216-217` | 3.5, 3.6 |
+| `OMB_MINIMAX_API_KEY` is a workspace credential | `03369a9ec0` | v0.1.194 | `server/credential-env.ts:8`; `server/config.ts:683` | 3.2, 4.4 |
+| The guard that keeps a key out of a model field compares more keys | `a4f3367465` | v0.1.194 | `server/image-generation-config.ts:49-56`, `:83-89`; `server/config.ts:718` | 3.4 |
+
+### One strip for every letter case
+
+Section 3.6, item 6, says that each child process loses the workspace
+variables first. At `eb9059671` the workspace strip and
+`stripProviderCredentialEnv` already compared names without case. But eight
+callers deleted the provider keys by exact name, for example
+`for (const key of PROVIDER_CREDENTIAL_ENV) delete env[key]`.
+
+Now one helper does it (`server/credential-env.ts:69-75`):
+
+1. It puts each secret name in upper case.
+2. It deletes each variable whose name in upper case is a secret name.
+3. A name in the `keep` set passes, but only in its exact spelling (`:75`).
+
+The comment gives the reason: "a copied Windows environment keeps a
+variable's own casing (`openai_api_key`), which an exact-name delete misses
+and the child still reads" (`:69-71`). The ACP driver keeps only the names
+of its own `credentialEnv` (`server/drivers/acp/core.ts:342`). The test is
+`server/credential-env.test.ts:5-15`.
+
+Exact-name deletes stay at the tag:
+
+- The Claude account keys (`CLAUDE_CODE_OAUTH_*`, `*_FILE_DESCRIPTOR`)
+  (`server/drivers/claude.ts:115-119`, `:124`).
+- `OPENMAUSBOT_CHATGPT_TOKEN`, `OPENMAUSBOT_CODEX_API_KEY` and the plan
+  bridge names (`server/drivers/codex.ts:230-232`,
+  `server/drivers/codex-plan-token.ts:7`).
+- The key names of the SDK coding engine (`server/drivers/grok-build/driver.ts:147`,
+  `:210`).
+
+`GROK_BUILD_API_KEY` is on no strip list. The provider list has
+`CURSOR_API_KEY` and `CURSOR_AUTH_TOKEN` only
+(`server/credential-env.ts:95-113`). The SDK coding engine reads
+`GROK_BUILD_API_KEY` (`server/drivers/grok-build/credentials.ts:9`). So a
+`GROK_BUILD_API_KEY` set on the server reaches the other engine children,
+the probes and the MCP servers. The bot box does not stop it either: its
+allow list passes each name that starts with `GROK_`
+(`server/bot-box/env.ts:48-51`, `:73`), and `BOX_ENV_NEVER` does not name
+it (`:58-63`).
+
+### A removed key stops sooner
+
+Section 3.5 says what a save does to a key. Two paths now act on the
+change while work runs:
+
+- **MCP servers behind the broker.** A save that changes or removes a
+  server in `mcpServers` revokes each broker token that carried its
+  headers (`server/bot-box/broker-mcp.ts:34-39`). A token that a
+  conversation stops using is revoked too (`:26-32`). Details are in
+  [`bot-box.md`](bot-box.md), section "Changes up to `26a102f16`". The
+  own MCP keys of a member on a Team Cloud are not in the config, so a
+  change of them revokes nothing at once.
+- **Research.** Each request of a research call checks that the key is the
+  key of the start (`sameCredential`, `server/routes/x-research.ts:124`,
+  `:138-143`). A new key or no key stops the call with 403 and "The
+  research key changed while this request ran, so it stopped before using
+  the old one. Try again." (`server/x-research.ts:52`). Details are in
+  [`guarded-requests.md`](guarded-requests.md).
+
+### Other changes
+
+- MiniMax has its own key: `OMB_MINIMAX_API_KEY` is a workspace credential
+  (`server/credential-env.ts:8`), set from the `minimax` section
+  (`server/config.ts:683`, `:740`). The engine fleet gets a `minimax`
+  instance (`server/instance-fleets.ts:42`, `:78`).
+- The guard that refuses a saved key in a model field of the image
+  settings now compares the speech Gemini key and the keys of the `openai`
+  and `modelgo` connections too (`server/image-generation-config.ts:49-56`).
+  `imageGenWithEnv` lays the three image key variables over the saved
+  settings (`:83-89`, called at `server/config.ts:718`).
+- The SDK coding engine keeps its key in a private folder of the data
+  folder, never in the HOME of the engine
+  (`server/drivers/grok-build/credentials.ts:1-3`).
+
+### Problems of `changelog.md` section 5
+
+- "A secret or an access right in the wrong place": three fixes in
+  v0.1.194 (the letter case, the old MCP tokens, the research key). New in
+  the range: `GROK_BUILD_API_KEY` is on no strip list.
+- No commit of the range reverses a change of section 6 for secrets.
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16`, for the cites of this file outside the
+section "Changes up to `eb9059671`". The map starts from the line at
+`eb9059671`. A cite written at an older commit can already point elsewhere
+at `eb9059671`.
+
+- `server/config.test.ts`: `:927-1509` is `:927-1526`, `:1615` is `:1632`, `:2147-2175` is `:2164-2192`, `:2225-2232` is `:2242-2249`, `:2278` is `:2295`.
+- `server/config.ts`: `:40` is `:41`, `:44` is `:45`, `:333` is `:334`, `:413-414` is `:415-416`, `:427` is `:429`, `:654-673` is `:657-676`, `:654-678` is `:657-681`, `:675-678` is `:678-681`, `:710` is `:713`.
+- `server/credential-env.ts`: `:5-43` is `:5-44`, `:27` is `:28`, `:57-60` is `:59-62`.
+- `server/drivers/agents-catalog.ts`: `:451-453` is `:454-456`.
+- `server/drivers/openai-chat.ts`: `:84-87` is `:87-90`, `:248` is `:253`, `:293` is `:298`, `:467` is `:473`, `:517` is `:523`, `:526` is `:532`, `:933-949` is `:969-985`, `:986-991` is `:1022-1027`.
+- `server/harness/registry.ts`: `:178` is `:185`, `:198-204` is `:205-211`, `:207-219` is `:214-226`.
+- `server/host/browser.ts`: `:562-564` is `:571-573`.
+- `server/index.test.ts`: `:8331` is `:8333`, `:9186` is `:9188`.
+- `server/index.ts`: `:744` is `:745`, `:1225-1230` is `:1226-1231`, `:4677` is `:4675`, `:4679` is `:4677`, `:7495-7497` is `:7488-7490`, `:11522-11607` is `:11517-11602`, `:11550` is `:11545`, `:11554` is `:11549`, `:11578-11663` is `:11573-11658`, `:11602-11605` is `:11597-11600`, `:11606-11607` is `:11601-11602`, `:11608` is `:11603`, `:11623` is `:11618`, `:11624` is `:11619`, `:11666-11680` is `:11661-11675`, `:11672` is `:11667`, `:11830-11896` is `:11828-11894`, `:11839` is `:11837`, `:11842` is `:11840`, `:11855-11895` is `:11853-11893`, `:12249` is `:12247`.
+- `server/live-call-controller.ts`: `:225` is `:229`.
+- `server/live-codex.ts`: `:57-58` is `:61-62`.
+- `server/live-settings.ts`: `:19` is `:20`, `:74` is `:77`, `:100` is `:104`.
+- `server/managed-desktop-cleanup.test.ts`: `:350-378` is `:358-390`, `:350` is `:358`.
+- `server/request-auth.ts`: `:509-516` is `:532-539`.
+- `server/routes/config.ts`: `:135` is `:137`, `:207` is `:210`, `:263` is `:266`, `:295` is `:298`, `:395-503` is `:398-506`, `:402` is `:405`, `:526-530` is `:529-533`, `:537-540` is `:540-543`, `:562` is `:565`, `:564-604` is `:567-607`, `:609` is `:612`, `:611` is `:614`, `:627-628` is `:630-631`, `:635` is `:638`, `:666` is `:670`, `:667-668` is `:671-672`, `:690-691` is `:694-695`, `:704` is `:708`.
+- `server/routes/instances.ts`: `:78-85` is `:88-96`, `:469-594` is `:512-637`, `:544-566` is `:587-609`.
+- Not mapped: `server/mcp-registry.ts:126-127` (the count of servers for
+  each bot is removed, `b13a408317`), `server/config.ts:716-754` (the
+  image key variables now go through `server/config.ts:718` and
+  `server/image-generation-config.ts:83-89`), `server/drivers/claude.ts:764-765`
+  (the driver is rewritten for the Agent SDK).
+
+### From other groups of this update
+
+- `server/config.ts:783-784` re-exports `stripCredentialEnv` from the
+  credential module (`29c1044b86`).
 
 ## 2. Files read completely
 
@@ -1028,6 +1167,12 @@ Each point has a reason.
     come back, because the window cannot read it. A short confirmation costs
     one dialog.
 
+11. **At `26a102f16`: build the environment of a child from an allow
+    list, and test that each engine's key names are known.** The
+    reference strips a list of names, and the list misses
+    `GROK_BUILD_API_KEY` (`server/credential-env.ts:95-113`). See P1549 in
+    the plan file.
+
 ## 9. Not verified
 
 - How `configChangeRows` writes the admin audit rows from the full config
@@ -1052,3 +1197,5 @@ Each point has a reason.
 - The exact text in the window when the server is offline.
 - The text of the `keys.purpose.*` strings.
 - No test was run. All test facts come from reading the test files.
+- At `26a102f16`: whether a `GROK_BUILD_API_KEY` set on a real server
+  reaches another engine. This comes from the strip lists only.

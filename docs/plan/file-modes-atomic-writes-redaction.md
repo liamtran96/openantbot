@@ -9,6 +9,9 @@ file.
 
 - **Steps:** 2, 6, 7.
 - **State:** open. No proposal is decided.
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** No
+  new proposal: the range adds new facts for P1180, P18 and P25, at the
+  end. The lines of the parts at `eb9059671` are now at `26a102f16`.
 
 ## Proposals
 
@@ -247,7 +250,7 @@ rule changed, and this update has no new proposal for this file.
 
 The research file has the changes in its section "Changes up to
 `eb9059671` (v0.1.193)". Each line number below is at `eb9059671`
-(2026-12-03, the tag v0.1.193). No file mode and no atomic write changed.
+(2026-12-03, the tag v0.1.193) (moved to `26a102f16` in batch 20). No file mode and no atomic write changed.
 The changes fix or repeat cases that P24, P25, P1180 and P18 already
 cover, so this update has no new proposal for this file.
 
@@ -270,7 +273,7 @@ cover, so this update has no new proposal for this file.
   - One route no longer sends the text of an exception: a bad table name
     gets fixed words (`server/data/routes.ts:23-26`, `:185`, `:194`). The
     top-level handler still sends `e.message` for each error that no
-    route catches (`server/index.ts:14929-14934`). So an HTTP error body
+    route catches (`server/index.ts:14928-14933`). So an HTTP error body
     is still a boundary with no redaction in the reference. Our Tauri
     commands return a typed error, and option c redacts its text at the
     boundary of the window.
@@ -284,8 +287,8 @@ cover, so this update has no new proposal for this file.
   nothing over the file.
 - **P18** (one private write path): the seccomp filter file of the bot box
   is still written with the helper at `0o600`
-  (`server/bot-box/box.ts:267`, called at `:394`). `routines.json` is
-  still an `OwnedFile` at `0o600` (`server/routines.ts:360`).
+  (`server/bot-box/box.ts:269`, called at `:396`). `routines.json` is
+  still an `OwnedFile` at `0o600` (`server/routines.ts:359`).
 
 ### Lines that moved
 
@@ -296,3 +299,42 @@ cover, so this update has no new proposal for this file.
   `server/message-db.ts:51` is `:53` (moved by commits of other
   worktrees, not read). `server/burst/store.ts` does not move.
 - P18: `server/bot-box/box.ts:239` (in the research file) is `:267`.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+From the section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/file-modes-atomic-writes-redaction.md`](../research/features/file-modes-atomic-writes-redaction.md).
+Each line number here is at `26a102f16`. No proposal is added and none is
+overtaken.
+
+- **P1180** (a store that cannot read its file is in a typed state): one
+  more store of the pattern, and this one is a security case. A damaged
+  `network-connectors.json` gives an empty list with no log
+  (`server/network-connectors.ts:72-74`). The next `create` writes over
+  it (`:89-90`). While the list is empty, a site that an admin listed goes
+  out on the public path of the box gate, which the reference itself says
+  must not happen (`:6-7`). P1544 of `guarded-requests.md` is the proposal
+  for that store. `tool-usage.json` has the same pattern with data of low
+  value (`server/tool-usage.ts:56-74`).
+- **P18** (one private write path): the new stores of the range use the
+  helper at 0600 (`server/network-connectors.ts:77`,
+  `server/tool-usage.ts:71`). The SDK coding engine writes its sign-in
+  file by hand: a staged file at 0600, `chmod`, `rename`
+  (`server/drivers/grok-build/bridge.ts:56-60`). The two writers of
+  `config.toml` that file-modes 3.5 lists without a mode are deleted with
+  the retired CLI engine (`08555d2757`). The permission socket with its
+  `chmod` after `listen` is gone (`963b643762`, `8b015a5728`).
+- **P25** (where the redaction runs): one more place. The undated memory
+  lines that `updateMemory` returns are redacted first
+  (`server/workspace.ts:426`, `63512f1dd4`).
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16`, for the cites of this file outside the
+parts at `eb9059671` (corrected in place). The map starts from the line at
+`eb9059671`.
+
+- `server/bot-box/box.ts`: `:239` is `:241`.
+- `server/drivers/openai-chat.ts`: `:467` is `:473`, `:526` is `:532`.
+- `server/runtime/store.ts`: `:236-240` is `:238-242`.
+- `server/team-connections.ts`: `:346` is `:400`.

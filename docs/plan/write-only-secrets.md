@@ -9,6 +9,10 @@ file.
 
 - **Steps:** 6, 7, 9.
 - **State:** open. No proposal is decided.
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** New
+  proposal P1549 and new facts are in the part "New proposals from the
+  update to `26a102f16` (v0.1.195)" at the end. The lines of the parts at
+  `eb9059671` are now at `26a102f16`.
 
 ## Proposals
 
@@ -247,7 +251,7 @@ From `54a74441f` to `b73c43d5e`, for the citations of this file:
 From the section "Changes up to `eb9059671` (v0.1.193)" of
 [`../research/features/write-only-secrets.md`](../research/features/write-only-secrets.md).
 It reads the backend commits from `b73c43d5e` to `eb9059671` (2026-12-03,
-the tag v0.1.193). Each line number in this section is at `eb9059671`. 
+the tag v0.1.193). Each line number in this section is at `eb9059671` (moved to `26a102f16` in batch 20). 
 
 - **P1271 (step 6, with P21). A save writes only the fields that the
   change names. A built-in engine entry is stored as the changes of the
@@ -260,15 +264,15 @@ the tag v0.1.193). Each line number in this section is at `eb9059671`.
   - **Problem in the reference:** a save of any provider setting wrote the
     built-in ChatGPT plan entry without its sign-in mode. Its bots then ran
     "on the first Codex account's own login"
-    (`server/instance-fleets.ts:92-93`; the commit text of `9244311672`
+    (`server/instance-fleets.ts:93-94`; the commit text of `9244311672`
     says "same login, home and usage, shown under two names"). So a bot
     used the sign-in of another account, and its usage counted there. The
     save writes a copy of each built-in entry ("Materialize defaults",
     `server/config.ts:991-993`), but takes its `config` only from what the
     person saved (`:999-1001`). So the copy lost the default sign-in mode
-    (`server/instance-fleets.ts:38`). The reference now adds that default
+    (`server/instance-fleets.ts:37`). The reference now adds that default
     for the `chatgpt` entry only (`server/config.ts:998-999`), repairs the
-    entry at load (`server/instance-fleets.ts:94-107`) and moves the bots
+    entry at load (`server/instance-fleets.ts:95-108`) and moves the bots
     one time. The release problem: "A secret or an access right in the wrong
     place" (`changelog.md` section 5), which v0.1.181 names as "each bot
     reaches only its own AI account's sign-in, not other engines' or
@@ -292,13 +296,13 @@ the tag v0.1.193). Each line number in this section is at `eb9059671`.
 - **P19** (the API key in the keychain only): the reference now says in
   its own words what a bot can read on a server where the sandbox is off:
   "bots run beside the server, as its own user, able to read its settings
-  and keys" (`shared/bot-sandbox.ts:5-6`, `server/bot-box/box.ts:380-381`;
+  and keys" (`shared/bot-sandbox.ts:5-6`, `server/bot-box/box.ts:382-383`;
   `3ef5c5b61e`). There `config.json` holds the keys in plain text. A key
   in the keychain is not in a file that a bot can read with the file
   tools of its engine.
 - **P21** (a change is an enum): P1271 uses the enum for each field of an
   engine entry. The case of the reference: a save rewrote a field that the
-  change did not name (`server/instance-fleets.ts:92-93`).
+  change did not name (`server/instance-fleets.ts:93-94`).
 - **P1184** (the chat driver masks each known secret value): the reference
   fixed its held-secret list so that a cap never unmasks a live value
   (`server/secret-vault.ts:285-290`; `c08ab31bbb`). Before, the 201st live
@@ -318,3 +322,73 @@ From `b73c43d5e` to `eb9059671`, for the citations of this file:
 - `server/config.ts:617-641` (P32) and `:669-672` do not move.
   `server/config-reload.ts` and `server/config-switches.ts` have no
   change.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+From the section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/write-only-secrets.md`](../research/features/write-only-secrets.md).
+Each line number in this part is at `26a102f16` (the tag v0.1.195).
+
+- **P1549 (step 9, with P1185 and P40). A test checks that each name that
+  an engine reads as a key is a secret name, and the child environment is
+  built from an allow list.** Each driver states the variable names it
+  reads as a credential. A test fails when one of them is not a row of the
+  table of P1185. The environment of a child is built empty and gets only
+  the names the driver states (P40), so a missed name is left out, not
+  passed.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the SDK coding engine reads
+    `GROK_BUILD_API_KEY` (`server/drivers/grok-build/credentials.ts:9`,
+    `server/drivers/grok-build/bridge.ts:14`), but no strip list has it
+    (`server/credential-env.ts:95-113` has `CURSOR_API_KEY` and
+    `CURSOR_AUTH_TOKEN` only). So a `GROK_BUILD_API_KEY` set on the server
+    reaches every other engine child, probe and MCP server. The bot box
+    passes it too, by the prefix `GROK_` (`server/bot-box/env.ts:48-51`,
+    `:73`). The engine itself deletes its names by exact spelling
+    (`server/drivers/grok-build/driver.ts:147`, `:210`), while v0.1.194
+    made the other strips work in every letter case
+    (`server/credential-env.ts:69-75`). Release problem: "A secret or an
+    access right in the wrong place" (`changelog.md` section 5; v0.1.19,
+    v0.1.101, and v0.1.194: "a provider key written in lower case [...] is
+    kept away from engine tools").
+  - Options:
+    - a. Follow the reference: a strip list by hand, and one strip helper
+      that ignores the letter case.
+    - b. The test of the names, and an environment built from an allow
+      list. (Recommended.)
+  - Our design for b: `bot-engine` starts each child with
+    `Command::env_clear()` and adds the names of `EngineSpec::env_names`.
+    On Windows the names compare without case. A unit test walks every
+    `EngineSpec` and checks its credential names against the secret table.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P1185** (one table of secret fields): P1549 is a case that a list by
+  hand missed, so P1185 is no longer only a judgment call. The new MiniMax
+  key went into the lists by hand again (`server/credential-env.ts:8`,
+  `server/config.ts:683`, `:740`; `03369a9ec0`).
+- **P40** (a key only for the child of an engine): the reference still
+  writes keys into the environment of the server and strips them from
+  each child. v0.1.194 had to make the strip ignore the letter case for
+  Windows (`server/credential-env.ts:69-71`). Exact-name deletes stay for
+  the Claude account keys (`server/drivers/claude.ts:115-119`, `:124`) and
+  the Codex plan token (`server/drivers/codex.ts:230-232`).
+- **P21** (a change is an enum): a removed MCP server now revokes its
+  broker tokens at the save (`server/bot-box/broker-mcp.ts:34-39`), and a
+  changed research key stops a running call (`server/routes/x-research.ts:138-143`).
+  Both read the change from a compare of the old and new values. An enum
+  of the change gives the same answer without a compare.
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16`, for the cites of this file outside the
+parts at `eb9059671` (corrected in place). The map starts from the line at
+`eb9059671`.
+
+- `server/config.ts`: `:44` is `:45`, `:617-641` is `:620-644`, `:654-678` is `:657-681`, `:669-672` is `:672-675`, `:710` is `:713`.
+- `server/credential-env.ts`: `:27` is `:28`.
+- `server/drivers/openai-chat.ts`: `:248` is `:253`, `:938` is `:974`.
+- `server/host/browser.ts`: `:562-564` is `:571-573`.
+- `server/index.ts`: `:11620` is `:11615`, `:11624` is `:11619`.
+- `server/live-codex.ts`: `:57-58` is `:61-62`.
+- `server/routes/config.ts`: `:135` is `:137`, `:295` is `:298`, `:635` is `:638`.

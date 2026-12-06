@@ -1,5 +1,7 @@
 # The full backup of the workspace, encrypted, and its restore
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change the backup modules or a file that this file cites, with lines at `26a102f16`.
+
 The feature is two rows of [`../reference-features.md`](../reference-features.md):
 "A full backup of the workspace, encrypted, and its restore"
 (`workspace-backups.md`) and "The workspace export runs in a worker thread"
@@ -190,6 +192,53 @@ No owned commit of the range changes this file. The reader of the store
 and the backup found the changes of points 1 and 2 in commits of other
 owners (`0897f8978`, `2576853d6`). Points 3 to 6 come from `19f7c6d43`,
 `b9bc3f6b4`, `c639a6fa2`, `f42402d85` and `2576853d6`.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-05). Lines are at `26a102f16`.
+`server/workspace-backup.ts` does not change (1000 lines).
+`server/workspace-backup-policy.ts` has 172 lines.
+
+1. **The key of the hosted MCP link never leaves the computer.** The net
+   change of the range is one more name in the credential rule:
+   `grok-connector-key` (`server/workspace-backup-policy.ts:56-58`).
+   - The file is `<data>/grok-connector-key`, mode `0600`. It holds the
+     secret of the hosted link that lets other agents hand tasks to the
+     bots (`server/grok-link.ts:5`, `:33`).
+   - Three commits change the rule. `92cc5af53a` (dated 2026-11-16, merged
+     in this range) adds the name. `32c9432277` (2026-12-03) removes the
+     hosted link and the name. `3a1718652b` (the same day) brings both
+     back. All three are in v0.1.194. Section 5 of `changelog.md`: "A
+     feature added, then removed or reversed".
+   - This is the 16th credential rule. It is again a name added by hand
+     (P871).
+2. **New files that the backup carries.** No list leaves them out
+   (`EXCLUDED`, `server/workspace-backup.ts:34-40`, and
+   `excludedWorkspaceAuthPath`):
+   - `daily-checkin.json`: the random id of the daily check-in and the day
+     of the last one (`server/daily-checkin.ts:17`, v0.1.195). The backup
+     leaves out `environment-id` (`server/workspace-backup.ts:36`), but the
+     check-in id, which the code keeps apart from the environment id
+     (`server/daily-checkin.ts:1-5`), goes with it. So a restore on a
+     second computer gives two installs one check-in id, and a check-in
+     made that day on the source stops the one of the destination.
+   - `devs-reports.json`: the @devs reports that wait to go.
+   - `restored-archive-slots.json` in the skills library: the skill copies
+     that a rollback put back (`server/skills-library-migration.ts:253`).
+3. **The settings that a restore carries do not change.**
+   `PORTABLE_CONFIG_KEYS` is the same nine keys (`:7-10`). The new
+   sections `privacy`, `minimax` and `videoGen` are not carried. So a
+   restore keeps the privacy choice of the destination.
+4. **Cited files that changed.** `server/steer-queue.ts` returns
+   `queuedAt` (one more line after `:121`). `server/runtime/store.ts` has
+   two new reads (`:99-100`, `:250-253`, `:340-345`). The open, the WAL
+   setting and the snapshot of 3.5 do not change.
+5. **Lines that moved.** `server/workspace-backup-policy.ts:58-59` (at
+   `eb9059671`) is now `:59-60`. The other cited lines of the two backup
+   modules do not move. `server/request-auth.ts` has 13 more lines after
+   `:281` (`44a070fd18`): the cites of 3.1 after that line are not mapped,
+   because they are at older commits.
 
 ## Changes up to `eb9059671` (v0.1.193)
 
@@ -1333,6 +1382,10 @@ New facts for existing proposals:
 | Memory and the number of processes | Not found. The archive is streamed, buffers are 1 MiB, one worker for each export. But the disk can hold four copies of the workspace during a restore, with no free-space check | P877, and a free-space check in P875 |
 | A feature added, then removed or reversed | The link rule: refuse all, then follow top-level links, then four fixes in one day | P878 |
 
+- At `26a102f16` (v0.1.195): the check-in id goes with a backup while the
+  environment id stays (`server/workspace-backup.ts:34-36`,
+  `server/daily-checkin.ts:17`). P1563 in the plan.
+
 ## 9. Not verified
 
 - No test of the reference was run. Every claim comes from reading.
@@ -1370,3 +1423,8 @@ New facts for existing proposals:
   the mask list of the diagnostics name `email.json.enc` and `email-key`,
   and whether the restore UI says that an old archive holds them. The
   commits from `54a74441f` to `b73c43d5e` were not read for this file.
+
+- At `26a102f16`: the cites of `server/request-auth.ts` after `:281` are at
+  older commits and are not mapped.
+- At `26a102f16`: whether a restored `devs-reports.json` sends the reports
+  of the source computer from the destination.

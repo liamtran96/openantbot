@@ -9,6 +9,9 @@ or a choice, and its text leaves this file. A path that starts with
 `crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
 `docs/comparison.md` is ours. All other paths are in the reference project.
 
+- **Updated:** Updated on 2026-12-05 to commit `26a102f16`, the tag
+  v0.1.195. The section "New proposals from the update to `26a102f16`
+  (v0.1.195)" has P1555 and the new facts.
 - **Steps:** step 7 for P837 and P838. The rest waits on P836, a decision
   of scope: the plan has no server with no desktop.
 - **State:** all open. Decide P836 first. P837 applies to step 7 whatever
@@ -604,3 +607,111 @@ point at the wrong line. Each new place is at `eb9059671`.
    not change it): the row "The same work done two times, or lost" of the
    table "The problems of the reference, and the proposals" can name
    P1259 with P842.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the facts in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16` (2026-12-05, the tag v0.1.195). The proposal waits for the
+decision of P836, as the other proposals of a server do. The proposals of
+"share this computer" are P1552 to P1554 in
+[`security-model.md`](security-model.md).
+
+- **P1555 (later, with P836). No free HTTPS port is its own failure, with
+  the ports that were tried.**
+  - Kind: better than the reference. A judgment call: no release problem
+    of section 5 fits, so the author can keep the reference.
+  - **Problem in the reference:** `serve --tailscale` tries 443, 8443 and
+    10000 (`server/cli.ts:747`). When none is free, `tailscaleServe`
+    returns `other-server` (`server/tailscale.ts:215`). That code also
+    means "another server already fronts this name" (`:219`). So the
+    person looks for a second server that does not exist, and the text
+    does not say which ports were taken.
+  - What: a failure type of the Tailscale step has one variant for each
+    cause. `NoFreePort { tried: Vec<u16> }` is separate from
+    `OtherServer { origin }`. The text of each variant names its fix.
+  - Why: one cause, one text. The match on the enum shows a missing
+    text at compile time.
+
+## New proposals from the update to `26a102f16` (v0.1.195): the Rust relay
+
+The source is the section "Changes up to `26a102f16` (v0.1.195): the Rust relay binary" of the research file. Each
+line of the reference here is at `26a102f16`. Each proposal waits on a decision that brings a phone relay into the
+plan (D8 leaves it out). P836 does not decide it.
+
+- **P1539 (later, only if a phone relay comes). Adapt the Rust relay of the reference.** A new crate adapts
+  `relay/rust/src/` with the same wire, the same limits and the shared test vectors. The black-box tests of the
+  reference run against our binary too, as `RELAY_BIN` allows (`relay/test/helpers.ts:188-192`).
+  - Kind: follows the reference.
+  - Source: `relay/rust/src/wire.rs:8-152`, `relay/rust/src/config.rs:43-75`, `relay/rust/src/token.rs:96-180`,
+    `relay/package.json:20-23`.
+  - Changes: a new crate and its decision. Each file that ports a file of `relay/rust/src/` gets a line in the
+    "Adapted components" section of `NOTICE`.
+- **P1540 (with P1539). No `unsafe` for the process numbers.** The memory and CPU numbers of `/metrics` come from a safe
+  crate whose license `deny.toml` allows, or the page leaves them out.
+  - Kind: needed by our rules. `AGENTS.md` and the workspace lint forbid `unsafe`.
+  - **Problem in the reference:** the relay reads the memory and CPU of its process with three `unsafe` blocks over
+    `libc` (`relay/rust/src/metrics.rs:366`, `:386`, `:394`). This answers no release problem. It is our rule, and
+    the author can choose to leave out the numbers.
+- **P1541 (with P1539, judgment call). The binary keeps its own limits on plain HTTP.** One deadline for the whole
+  request head, as the TypeScript relay has (5 s), a short idle limit between keep-alive requests, and a count of
+  plain HTTP connections inside the socket limit. A test runs on the paused clock of tokio, sends one byte each 4 s, and expects the close at 5 s.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the Rust relay waits at most 10 s for each read, but it has no limit for the whole
+    head and keeps a keep-alive connection with no count (`relay/rust/src/server.rs:547`, `:741-751`, `:794`). The
+    TypeScript relay has these limits (`relay/src/server.ts:111-119`). A client that sends one byte each 9 s holds a
+    connection and a task for hours (inferred, not run). In the shipped deployment Caddy in front closes such a client
+    (`relay/deploy/Caddyfile`, `read_header 10s`). So this is a judgment call. The nearest release theme is "One
+    slow or stuck part blocks all the others".
+- **P1542 (with P1539). A panic ends one session, not the relay.** The release build keeps the default `panic =
+  "unwind"`. Each session task is a `JoinHandle`, and a panic in it closes that session with 1011 and a log line. No
+  lock can poison: a lock is held only around a map change, and the code returns a typed error instead of `unwrap`.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the release build sets `panic = "abort"` (`relay/rust/Cargo.toml:32`), and the
+    shared state is behind `std::sync::Mutex` with about 32 calls of `.lock().unwrap()` (for example
+    `relay/rust/src/server.rs:132`, `relay/rust/src/hosts.rs:277`, `relay/rust/src/splice.rs:90`). So one panic in
+    one session ends every session on the node, and the phones and hosts all reconnect at once. The release problem:
+    "One slow or stuck part blocks all the others" (v0.1.184: "One saved key with a stray character can no longer take
+    a Cloud down."). The Rust relay is not in a release note, so this is a risk, not a seen failure.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P1259 (each send gives back the server time):** the reference closes
+  one more case. A room send that waits in the queue now returns
+  `at: queued.queuedAt` (`server/routes/channels.ts:524`, `:566`, train
+  W1 `8c372723c1`). So `send` to a busy room prints `--since` too
+  (`server/headless/send.test.ts:76-78`). `send` still reads the optional
+  field `at` (`server/headless/commands.ts:146`, `:151`). So the "Problem
+  in the reference" now holds only for an older server or a tool that
+  drops `at`. The proposal stands: a field that is not optional removes
+  that case.
+- **P836 (the scope of a server with no desktop):** the reference now
+  installs a server from the desktop app over ssh (`shared/server-setup.ts`,
+  `electron/server-install.mjs`). The unit sets
+  `OMB_INSTALLED_BY=desktop-ssh`, and the server then shows no update
+  command (`server/update-check.ts:64`, `:41-50`). If P836 takes a server
+  into the plan, the install from the app is one more way to start it.
+- **P839 (a safe service file):** a server set up over ssh has a note
+  `linger`. On Linux it runs only while someone is signed in there
+  (`shared/server-setup.ts:10-11`). A service file that we write must say
+  the same, or turn on linger with the consent of the person.
+- **P99 of [`security-model.md`](security-model.md):** on a server with
+  the default loopback trust `owner` (`server/request-auth.ts:126`) and
+  the box off, a bot's shell can open the new listener on the home
+  network (`server/routes/share-computer.ts:48-50`, `:94`). It could
+  already make an admin pairing code through `POST /api/auth/pairing`
+  (`server/index.ts:12560-12592`). P1553 has the rule.
+
+## Corrections at `26a102f16`
+
+1. The main finding cites `server/request-auth.ts:117-120` (at
+   `238f2c67e`). "Corrections of our documents" item 2 gives `:120-123`
+   and `:122` at `eb9059671`. At `26a102f16` the owner default is
+   `server/request-auth.ts:124-127`, and the line
+   `return { trust: "owner", reason: "self-hosted default" }` is at
+   `:126`.
+2. The new fact of P842 cites `server/routes/tasks.ts:212-218` (at
+   `eb9059671`). It is now `:227-233`.
+3. The main finding cites `server/index.ts:15209` (at `238f2c67e`), and
+   item 1 of "Corrections of our documents" gives `:15151` at
+   `eb9059671`. At `26a102f16` the signal line is `:15150`.

@@ -7,6 +7,9 @@ order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+- **Updated:** Updated on 2026-12-05 to commit `26a102f16`, the tag
+  v0.1.195. The section "Update to `26a102f16` (v0.1.195)" has the new
+  proposals P1552 to P1554 and the new facts.
 - **Steps:** 6, before 9, 10, 12.
 - **State:** all open. Decide P95 before step 9.
 - **The main finding:** the reference trusts a loopback caller as the owner
@@ -52,6 +55,15 @@ this file.
   - Why: the socket of the reference has mode 0600 but no caller check. On
     Windows it is a named pipe in the global namespace with no access list.
   - Source: `server/drivers/claude.ts:519-577`, `:1297`, `server/procs.ts:729-735`.
+  - **Overtaken by v0.1.195.** Commit `963b643762` deletes
+    `server/permission-proxy.ts` and `brokerSocketPath` (the Windows named
+    pipe). Each Claude ask now comes through the SDK callback `canUseTool`
+    in the server process (`server/drivers/claude.ts:1014`,
+    `server/drivers/claude-asks.ts:117-128` at `26a102f16`). That is
+    option a: the pipe of the child. So the "Problem in the reference"
+    no longer holds at the tag, and the proposal now follows the
+    reference. Keep the rule for each engine that we add: an ask comes
+    only on a channel that proves the turn.
 - **P97 (step 10). A safety floor that a no-ask mode cannot skip.** Option
   a: run each engine with its asks on, and send each request to our verdict
   function (P112). Option b: keep the no-ask modes, and the threat model
@@ -432,3 +444,159 @@ From `b73c43d5e` to `eb9059671`:
 - `server/index.ts:1484` and `:1588` (the replay kind) are now `:1485`
   and `:1589`.
 - `server/index.ts:12387-12388` (P101) is now `:12386-12387`.
+
+## Update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference below is at
+`26a102f16` (2026-12-05, the tag v0.1.195). The proposals of the secret
+scrubs, the MCP broker tokens and the Rust relay of this range are in other
+blocks of this update.
+
+### New proposals
+
+- **P1552 (when a server comes into the plan, with P101). The kind of a
+  pairing link is a type, and a stored kind that does not parse fails
+  closed.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the rule "a guest never holds admin"
+    is in one route only (`server/routes/share-computer.ts:96-97`).
+    `openPairing` takes any scopes with any audience
+    (`server/sessions.ts:400`, `:418`). So a second caller of
+    `openPairing` can make a guest session with `admin`. Also, a stored
+    `audience` that does not parse reads as none (`server/sessions.ts:101`,
+    `.catch(undefined)`). Then `hasGuests()` is false (`:431-434`), and
+    the server of one person's own takes moves and uses a lent computer
+    again while a guest can sign in (`server/own-home.ts:51-52`). One case:
+    an older version reads a `sessions.json` that a newer version wrote
+    with a new value of `audience`. The same day, the values changed from
+    `computer|browser` to `own|guest` (`666c8540cc`), but no release had
+    the old values. So this half is a judgment call. The
+    release problem: "A secret or an access right in the wrong place"
+    (v0.1.113 "Web pages no longer get owner access", v0.1.192 "account
+    checks always follow the signed-in user").
+  - What:
+    1. In `bot-protocol`, a pairing grant is an enum: `Own { scopes }` or
+       `Guest`. `Guest` has no field for scopes. The core gives a guest
+       the client scope only.
+    2. The store keeps the variant as a tagged value. A row whose variant
+       does not parse is refused at load, with a typed error. It never
+       reads as "no guest".
+    3. The check "a guest can sign in" reads the same enum. A test: a
+       damaged guest row stops the moves and the lending, as a guest does.
+  - Why: the compiler refuses a guest with admin, and a damaged row cannot
+    open a door.
+- **P1553 (D10 note, with P99). A link that works from another machine
+  needs a person at this computer, never a loopback address alone.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** on a self-hosted server with the
+    default loopback trust `owner` (`server/request-auth.ts:126`), no
+    desktop token and the box off, a bot's shell passes `ownerOrAdmin`
+    (`:83-85`) and `fromThisComputer`
+    (`server/routes/share-computer.ts:50`). So it can open the listener
+    on the home network (`:94`, `server/lan-share.ts:91-118`). The
+    comment says that only this computer's own app may do it (`:48`).
+    That is true on the desktop only, where a POST needs the desktop token
+    (`server/request-auth.ts:790-792`). The same shell can make an admin
+    link, but that door is older: `POST /api/auth/pairing` already gives
+    owner-trust loopback a pairing code (`server/request-auth.ts:40`,
+    `server/index.ts:12560-12592`). The same release already has the
+    right test for the Terminal sign-in: `desktopViewer` needs the desktop
+    token or a trusted local browser (`server/request-auth.ts:811-819`,
+    `server/claude-sign-in-viewer.ts:15-18`). The release problem: "A
+    secret or an access right in the wrong place" (v0.1.113, v0.1.141).
+  - What:
+    1. A rule in D10: an action that makes a credential for another
+       machine (a pairing code), or opens a listener, needs proof of a
+       person: the window
+       of the app with its own capability, or an admin session. A bot's
+       process never has that proof.
+    2. When a server comes into the plan, the core takes this proof as a
+       type (for example `PersonAtThisComputer`) that only the window
+       adapter can make.
+    3. A test: a request from a bot's process with the loopback address
+       cannot make a link and cannot open a listener.
+  - Why: P99 says that a loopback address gives a bot nothing. This
+    proposal names the actions that reach past this machine: the pairing
+    route that exists, and the new listener on the home network.
+- **P1554 (when a server comes into the plan). A guest link never ends an
+  admin session in silence.**
+  - Kind: better than the reference. A judgment call: no release problem
+    of section 5 fits exactly, so the author can keep the reference.
+  - **Problem in the reference:** a pairing with `cookie: true` revokes
+    any earlier session whose cookie the browser sent, for each kind of
+    pairing (`server/index.ts:12434-12435`, `server/sessions.ts:444-449`).
+    So an owner who opens a guest link in their own browser, to try it,
+    loses the admin session of that browser. The new session is a guest.
+    The record only gets `pairedAgainAt`.
+  - What: when the earlier session has `admin` and the new link is a
+    guest link, the exchange keeps the earlier session and refuses with a
+    typed refusal: "This browser is signed in as the owner. Open the link
+    in another browser." Another kind of pairing again replaces the
+    session, as the reference does.
+  - Why: a test of a link must not take away the owner's access.
+
+- **P1550 (step 9, with P586 of `bot-box.md`). Follow the reference: the
+  asks of an engine come over its own control channel.** The reference
+  moved Claude's asks from a socket in the data folder to the SDK's
+  `canUseTool` (`server/drivers/claude.ts:1013-1014`, `963b643762`). Our
+  engines give asks to `bot-core` as typed requests read from the stdio
+  protocol; no box gets a socket for asks. Kind: follow the reference.
+  Same as P1548 of `bot-box.md`; give both one P-number.
+- **P1551 (step 9). The ask path is the same in every approval level.**
+  The reference now sends Claude's questions in Full access too (release
+  note v0.1.195). The driver adds the question server and `canUseTool`
+  to every turn, whatever the mode (`server/drivers/claude.ts:1013-1014`).
+  Not verified: that the SDK calls `canUseTool` under
+  `bypassPermissions`. Kind: follow the reference. A test runs a question
+  in each level and expects one question card.
+
+### New facts for the proposals that exist
+
+- **P95** (the threat model):
+  - Point 2 ("each process of the same user can send requests on the
+    permission channel") no longer holds for Claude at the tag. The
+    asks come through the SDK callback in the server process
+    (`server/drivers/claude-asks.ts:117-128`). Keep the point for each
+    engine whose asks still come on a socket.
+  - Add: a guest session of "share this computer" keeps a listener open
+    on the home network for the life of that session
+    (`server/sessions.ts:437-440`, `server/lan-share.ts:1-3`). The
+    threat model of a server must name each listener and what keeps it
+    open.
+  - An "Always" allow of a Claude ask now goes into the CLI's own rules,
+    "so Claude, not [the reference project], remembers the allow"
+    (`server/drivers/claude-asks.ts:122-124`). A saved allow then lives
+    outside the store of the app. Not verified: whether the server
+    filters it for an action that sends.
+- **P97** (a floor that a no-ask mode cannot skip): at Full, a Claude turn
+  still runs with `bypassPermissions`
+  (`server/drivers/claude.ts:676-678`). The proposal stands.
+- **P99** (a loopback address alone gives a bot nothing):
+  - P1553 adds the case of a link and a listener.
+  - A link for the home network refuses a phone that the companion
+    forwards (`server/routes/share-computer.ts:48-50`, `:94`,
+    `fromPairedDevice`). This is a test by the companion header, not by
+    the turn. A link for the tailnet has no such test.
+  - The route `GET /api/health/engines` and its answer did not change.
+    Its lines are now `server/routes/instances.ts:166-170`.
+- **P101** (what we do not port): add to the list "share this computer"
+  (`server/routes/share-computer.ts`), the listener on the home network
+  (`server/lan-share.ts`), guests and the own home
+  (`server/own-home.ts`), and the custom MagicDNS name of the tailnet
+  listener (`OMB_TAILNET_CUSTOM_DOMAIN`,
+  `server/tailnet-listener.ts:64-72`).
+
+### Lines that moved
+
+From `eb9059671` to `26a102f16`:
+
+- `server/routes/instances.ts:153-157` (P99) is now `:166-170`.
+- `server/bot-box/box.ts:369-372`, `:429-433`, `:450`, `:506-516`, `:509`
+  (P95) are now `:371-374`, `:431-435`, `:452`, `:508-518`, `:511`.
+- `server/routes/config.ts:130-137`, `:161-162` (P99) are now `:132-139`,
+  `:164-165`.
+- `server/drivers/claude-background.ts:25-39` (P61) is now `:30-38`
+  (`backgroundIsolated`). The file was written again for the SDK.
+- `server/index.ts:15018` (the listen callback) is now `:15017`.
+- `docs/bot-box.md:211-226` did not move.
