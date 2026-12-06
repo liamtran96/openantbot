@@ -1571,6 +1571,16 @@ the new line, unless the row says "by meaning":
 The lines of `server/store.ts:1653-1683` and
 `server/workspace-backup-policy.ts:47-48` do not move.
 
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **The instance list names the way to sign in to Claude.**
+  `GET /api/instances` returns `claudeSignIn`, `terminal` or `in-app`,
+  beside the instances, for a member and for an admin
+  (`server/routes/instances.ts:144`, `:151`, `:157`;
+  `server/claude-sign-in-viewer.ts:15-18`, `:21-23`; `5f7eee71ea`,
+  v0.1.195). A proxied request or a paired device always gets `in-app`.
+
 ## 2. Files read completely
 
 Each group lists the files that its reader read completely, then the files that it read in ranges, with the ranges. The lists are copied from the reports of the readers.

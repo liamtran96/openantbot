@@ -580,6 +580,19 @@ with the code: the 30 drivers of `builtIn.ts:33-64`; the policy of
 stop of `claude.ts:1561-1590`; the merge rule of
 `claude-sign-in.ts:115-126`; the 1531-line pin of `core.ts`.
 
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **Only two drivers read `maxOutputTokens`.** The contract gives
+  `TextGenerationOptions.maxOutputTokens` to every driver, as "Output
+  token budget" (`server/contracts.ts:635-636`). Only the Claude driver
+  (`server/drivers/claude.ts:1648`, as `CLAUDE_CODE_MAX_OUTPUT_TOKENS`) and
+  the chat driver (`server/drivers/openai-chat.ts:241`, `:245`) read it.
+  The Codex driver and the ACP drivers do not read `maxOutputTokens`. This
+  includes the
+  answer limit of a `/btw` side question
+  (`server/routes/side-question.ts:83`; `5ad6223a86`, v0.1.194).
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key

@@ -405,6 +405,15 @@ statement of this file: `a4f3367465` (`server/agents-turn.ts`,
 `c2145a5773` (`server/message-db.ts:904-910`, a tie order of a query of
 the brief), and the other parts of `8c372723c1` and `5ffaf742b3`.
 
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **Files of section 2 that are gone.** Commit `08555d2757` (v0.1.194)
+  removes two ACP engines. It deletes `server/drivers/acp/grok.ts`,
+  `grok-follow-up.ts` with its test, and `grok-steer.test.ts`. Commit
+  `d2f9594dd1` deletes `docs/verification/grok-steering.md`. The shared
+  steer of the other ACP engines stays in `server/drivers/acp/steer.ts`.
+
 ## 2. Files read completely
 
 Five subagents read the files in groups. I checked the key findings against

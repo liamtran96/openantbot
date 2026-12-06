@@ -19,6 +19,10 @@ moved the citations into code that did not change. The lead corrected by
 hand each citation into code that changed. The files of section 2 were read
 at `eb9059671`. The files of this update are in section 2.5.
 
+Updated on 2026-12-06 to commit `26a102f16`, the tag v0.1.195, with facts
+from other worktrees of batch 20. They are in
+section 3.25.
+
 What the range changes, all in v0.1.194 (commit `a4f3367465`, "Train IMG",
 and commit `1e6e057382`). The note of v0.1.195 has no line about images:
 
@@ -1375,6 +1379,16 @@ tool contract, the provider call and the audio length.
    (`server/routes/speech-tools.ts:99-104`).
 5. Voiceovers have no media card, no daily cap and no cost notice. The
    count of each thread is a map in memory (`:129`).
+
+### 3.25 Changes up to `26a102f16` (v0.1.195): facts from other worktrees
+
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **A branch for a removed engine.** `engineImageTool` still gives the
+  picture tools `image_gen` and `image_edit` to the driver kind `grokAgent`
+  (`shared/engine-images.ts:40`). Commit `08555d2757` (v0.1.194) removed
+  that engine, so no instance has this kind, and the branch never runs.
 
 ## 4. The data
 

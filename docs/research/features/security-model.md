@@ -1069,6 +1069,16 @@ Each line number is at `26a102f16`. Item 8 above has the Claude asks
   and the setting sources stay project (`server/drivers/claude.ts:839-845`,
   `server/drivers/claude-hooks.ts:38`).
 
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **All loopback callers share one owner of a side question.** A `/btw`
+  side conversation belongs to `session:<actorKey>` for a session, else
+  to `loopback` (`server/side-conversations.ts:34-36`). A read needs the
+  same bot, thread and owner (`:45`). So a loopback caller that knows the
+  id of a side conversation of another loopback caller passes this check
+  (`88c94a39eb`, v0.1.194). The id is a random UUID (`:67`).
+
 ## 2. Files read completely
 
 The subagent of each group read each of these files from the first line to
