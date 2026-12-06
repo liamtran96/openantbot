@@ -802,3 +802,151 @@ now.
 - `server/composio.ts`, `server/composio-session.ts`,
   `server/composio-users.ts`, `server/composio-user-choice.ts` and
   `server/inherited-apps.ts` do not change in this range.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits `4dd22cbbb6` and `29501fc6a8` of the
+range `2bd09a761d..68e42e6e61` (v0.1.198, published on 2026-12-06). The
+research file has the facts in its section "Changes up to `68e42e6e61`
+(v0.1.198)". Each line of the reference here is at `68e42e6e61` (the tag
+v0.1.198). The proposals have the prefix ZD of worktree
+`update-link-apps-198`. The main session gives the P-numbers.
+
+- **P1646 (with P256 and P1053, step 16). Choose if a
+  personal Composio key is a second kind of key.**
+  - Kind: a choice. Option b follows the reference.
+  - The reference accepts a personal key (`uak_`) since v0.1.198, where
+    v0.1.193 refused it (`server/routes/config.ts:452-479`;
+    `server/composio-users.ts:82-110`). The key opens the person's own
+    Composio For You apps. Every call sends the organization and the
+    project of the key (`server/composio-project.ts:42-71`). The server
+    holds the key back on a shared server and while a guest is signed in
+    (`server/index.ts:12002`; `server/composio-session.ts:59-96`), and
+    never moves it to My Cloud (`server/cloud-connections.ts:229`, `:274`).
+  - Option a: D12 stays. Only a project key (`ak_`) is accepted. A `uak_`
+    key gets a typed refusal that names the project key.
+  - Option b: a second key kind. The type of the key says which headers
+    a call sends. The hold is one rule of the core (see
+    P1638).
+  - Source: `server/composio-users.ts:82-130`;
+    `server/composio-project.ts:24-71`; `server/composio-session.ts:59-96`.
+
+- **P1637 (security, with P256, step 16). A key that a
+  browser sign-in gives stays in the server.** When the sign-in is
+  approved, the server saves the key in its secret store. The page gets
+  only the state "linked" and the last four characters.
+  - Kind: better than the reference.
+  - **Problem in the reference:** on the desktop a loopback GET passes
+    with no desktop owner header (`server/request-auth.ts:693-718`,
+    `:794`). The list of GETs that "Hand out a stored secret to a
+    loopback reader" does not name `/api/connectors/composio-sign-in`
+    (`:701-702`), and that GET gives the personal key to its caller one
+    time (`server/composio-sign-in.ts:72-75`;
+    `server/routes/composio-users.ts:7`, `:64`). So a local program can
+    poll the route while the person signs in and take the key first, and
+    the page then gets nothing (derived, not run). On the desktop the
+    page is the path of a key into the encrypted store
+    (`server/routes/config.ts:647-663`), so a key on the page is partly
+    by design there. The release problem: "A secret or an
+    access right in the wrong place" (v0.1.92, v0.1.101, v0.1.193).
+  - What: the poll writes the key to the store in the same step as the
+    state "linked". No route answer carries a key. A test asks the route
+    as a local program and gets no key.
+  - Source: `server/composio-sign-in.ts:51-76`;
+    `server/routes/composio-users.ts:59-69`;
+    `server/request-auth.ts:693-718`.
+
+- **P1638 (security, step 16). One function gives the
+  personal key to every caller, or a typed "held" refusal.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the hold is checked in some places and
+    not in others. `projectApiKey` gives `null` while the key is held
+    (`server/composio-session.ts:88-96`), and the sign-in route checks
+    the hold (`server/routes/composio-users.ts:61`). The organizations
+    route checks only `shared()` (`:72`), and its functions call
+    Composio with the key directly (`server/composio-users.ts:113-130`).
+    So with a guest signed in, an admin can still list and choose an
+    organization with the key (derived, not run). The release problem:
+    "A secret or an access right in the wrong place" (v0.1.193: an added
+    MCP server "no longer inherits the workspace's provider keys or
+    connected-apps token").
+  - What: a function `personal_key(&self) -> Result<PersonalKey,
+    KeyHeld>` in the Composio module. Every Composio call takes a
+    `PersonalKey` or a project key value, so no call can skip the hold.
+  - Source: `server/composio-session.ts:59-96`;
+    `server/routes/composio-users.ts:59-87`;
+    `server/composio-users.ts:112-130`.
+
+- **P1647 (with P1297, step 16). Choose what Remove does
+  under a personal key.**
+  - Kind: a choice. Option b follows the reference.
+  - The reference deletes the account in the person's For You store when
+    the key is personal (`server/composio-user-choice.ts:18-22`;
+    `server/composio.ts:795-798`, `:847-849`). The person's other
+    Composio programs use that store. Under a project key, Remove on a
+    user that the app did not make only hides the account (v0.1.193). A
+    bot cannot remove in either case (`server/composio-session.ts:184`).
+  - Option a: P1297 for each key kind. Remove only hides an account that
+    our app did not make.
+  - Option b: follow the reference, and the card says "This also removes
+    it from your Composio account". A judgment call: no release problem
+    names it.
+  - Source: `server/composio-user-choice.ts:14-22`;
+    `server/composio.ts:780-850`.
+
+- **P1639 (security, step 6, with the redaction of
+  `changelog.md` section 7 and P297 of [`app-settings.md`](app-settings.md)).
+  The redaction knows the shapes of the Composio keys.** P297 is about
+  field names. This proposal is about the text shapes of two keys.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the redaction lists have no shape for
+    `ak_` or `uak_` (`shared/redact.ts:16-39`;
+    `shared/publish-scrub.ts:41-58`). A personal key opens every
+    organization of the person (`server/composio-users.ts:62-75`). A key
+    that a person pastes in a chat stays in clear text (derived, not
+    run). The release problem: "A secret or an access right in the wrong
+    place" (v0.1.154: streamed text is masked only "once the message is
+    saved"; v0.1.182: in a published template "anything that looks like
+    a key or token stops the publish").
+  - What: the one redaction function of our store masks `ak_` and `uak_`
+    keys and the value of each saved key. A test covers both shapes.
+  - Source: `shared/redact.ts:16-39`; `shared/publish-scrub.ts:41-58`.
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P256.** The refusal of a personal key is gone. The key save now
+  gives typed codes: `composio_key_kind` for a key that is neither `ak_`
+  nor `uak_`, and `composio_personal_key_shared` on a shared server
+  (`server/routes/config.ts:456-463`). A key with a control character
+  gets a 400 that does not echo it (`server/composio-project.ts:24-29`).
+  P1646 decides if a personal key comes in.
+- **P1295.** The reference adopts less. A key save adopts only the one
+  user that holds apps, from a whole listing, and keeps a user that the
+  person chose (`server/composio-users.ts:223-234`;
+  `server/composio-user-choice.ts:32-33`). A refresh of the Apps page
+  never adopts (`server/composio-users.ts:388-396`). The preference for
+  a `<product>_` user is gone. A key save can still adopt with no
+  question, so P1295 stays open.
+- **P1297.** It still follows the reference for a project key. Under a
+  personal key the reference now deletes in Composio
+  (P1647).
+- **P1294.** `composio-users.json` has a new field `chosen`
+  (`server/composio-user-choice.ts:32-33`). Its read still gives `{}`
+  for a file that it cannot parse. The rule of P1294 covers the new
+  field too.
+- **P1495.** `sharedProject` now also counts a second admin or an admin
+  for a whole domain as shared (`server/composio-users.ts:367-371`). The
+  switch checks it again just before the save (`:421`).
+
+**Lines that moved.** At `68e42e6e61`:
+
+- `server/routes/config.ts:456` (P1295, at `26a102f16`) is `:469-470`
+  (the call of `userForSavedKey` and `prepareProjectSession`).
+- `server/composio-users.ts` is rewritten (285 to 431 lines). The cites
+  of P1295 and P1296 at `eb9059671` map to: `userForSavedKey` `:272-290`,
+  `alignAuthConfigs` `:247-268`, `switchUser` `:400-431`, discovery
+  `:167-207`.
+- `server/composio-session.ts:142`, `:147` (at `eb9059671`) are `:179`,
+  `:184`.
+- `server/composio-user-choice.ts:36-45` and `:47-52` (P1294, at
+  `eb9059671`) are `:44-53` and `:55-60`.

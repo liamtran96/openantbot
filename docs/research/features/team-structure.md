@@ -31,6 +31,11 @@ they changed has the mark "(changed in v0.1.190)". The changes from
 v0.1.192) are in "Changes up to `b73c43d5e` (v0.1.192)". A fact that they
 changed has the mark "(changed in v0.1.192)".
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The section
+"Changes up to `68e42e6e61` (v0.1.198)" reads only the commits of the range
+`2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns, with
+lines at `68e42e6e61`.
+
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
 "Changes up to `2bd09a761d` (v0.1.197)" reads only the commits of the range
 `26a102f16..2bd09a761d` that worktree `update-link-server-197` owns, with
@@ -1066,6 +1071,44 @@ team rule, a Chief tool or a department rule.
    to 245 move by +1, lines from 246 by +24 (a commit of another
    worktree). `server/host/outside-lineage.ts`: lines 8 to 148 move by +1,
    lines from 149 by +7.
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198).
+This update read only the commits of the range `2bd09a761d..68e42e6e61`
+that this worktree owns (first tag v0.1.198). No commit of them changes a
+team rule, a Chief tool or a department rule. Three facts touch this file.
+
+1. **A room member of another place takes no turn for a far member's
+   words.** When a member from place A names a member that lives in place
+   B, the member of B takes no turn. The room shows a line under that
+   member: "A bot from another place asked for this, and what one place
+   asks is not passed on to another. Ask this bot yourself."
+   (`server/host/bot-link-rooms.ts`, `memberTurn(…, from)` in the diff of
+   `2bd1249da9`; `server/bot-link/owner-lineage.ts:79-85`). A turn here
+   that a far member's words started runs confined as the work of that
+   place does (`server/bot-link/far-side.ts:196-201`). The key of the
+   place comes from the stand-in's private `home.place`
+   (`server/host/bot-link-host.ts:85`; `server/index.ts:3845`,
+   `farSide: speaker.home?.place ?? ""`). The rows are in
+   [`remote-bots.md`](remote-bots.md), "Changes up to `68e42e6e61`".
+2. **A place's name in a line of the app.** The lines that a confined turn
+   reads now name the far place. The name is cut to letters, digits,
+   spaces and `._'-`, at most 60 characters, before a bot reads it
+   (`server/bot-link/far-side.ts:50-51`). This is a second form of item 18
+   of section 8 ("Names from another place are data"): the reference
+   cleans the name, but it still builds the sentence with the name in it
+   (`:56-63`).
+3. **Speaker labels** (`b560c267e2`). On a server of one's own the chat now
+   names the lines of each person once someone other than the owner has
+   signed in. The owner reacts as `"user"` on each device
+   (`server/workspace-people.ts:14-16`, `:31-35`). This changes no team
+   rule. The details are in [`headless-server.md`](headless-server.md).
+4. **Lines that moved.** The stand-in wrapper `server/host/bot-link-host.ts:73-82`
+   (at `2bd09a761d`) is now `:77-86`. `server/host/linked-roster.ts` and
+   `server/bot-link/both-places.ts` do not change. `server/index.ts`:
+   lines 862 to about 2650 move by -2, and lines from about 7494 move by
+   -1 or -2, for the citations at `2bd09a761d` only.
 
 ## 2. Files read completely
 
@@ -2436,3 +2479,7 @@ reference has here:**
   - The citations of `server/index.ts` at commits older than `54a74441f`
     were not found again.
 - v0.1.197: no new item. The UI of the list of own places was not read.
+- v0.1.198: the room line under a member of a third place was read from
+  the diff of `server/host/bot-link-rooms.ts` and from the test names of
+  `server/bot-link/link-crossing.test.ts:184-217`. The whole file
+  `bot-link-rooms.ts` was not read.

@@ -5,6 +5,11 @@ across servers: an admin saves a teammate on another server (address and Bot
 API key), and local bots give it work with `coordinate_bots`". Group:
 later. Crates: `bot-core`, `bot-engine`.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. This update
+read only the commits of the range `2bd09a761d..68e42e6e61` that worktree
+`update-link-apps-198` owns. It covers only their changes (section
+"Changes up to `68e42e6e61` (v0.1.198)"), with lines at `68e42e6e61`.
+
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. This update
 read only the commits of the range `26a102f16..2bd09a761d` that worktree
 `update-link-server-197` owns. It covers only their changes (section
@@ -111,6 +116,16 @@ What the reference project does, in short:
    `announcements/releases.json:293`) and was hardened in the commits of
    2026-11-22 and 2026-11-23 (for example `96f821d2e`, `b01badcaa`,
    `92b01d117`, `50b5b46a8`).
+9. The bot link (the link between the person's own places, not the remote
+   teammate) decides at v0.1.198 what arriving work may do from the place
+   that sent it. A computer confines the work of each place that has no
+   grant there. A server or a Cloud runs the work of a computer at the
+   bot's own level, and confines the work of a server or a Cloud. Work from
+   one place goes back only to that place. The rules of what may leave and
+   the masks of secrets are behind a flag that is off by default
+   (`server/bot-link/far-side.ts:141-147`, `server/bot-link/link.ts:236-245`,
+   `server/bot-link/owner-lineage.ts:1-10`). See the section "Changes up to
+   `68e42e6e61` (v0.1.198)".
 
 ## Changes up to `fa1a92378` (after v0.1.187)
 
@@ -670,6 +685,174 @@ of another worktree). `server/host/outside-lineage.ts`: lines 8 to 148 move
 by +1, and lines from 149 move by +7. Section 9 gives `link.ts:145` at
 `26a102f16` for `pending`. It is now `:156`.
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. This update read only the commits of the
+range `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns.
+`git tag --contains` gives v0.1.198 as the first tag of each of them.
+
+No file of the remote teammate changed. `server/remote-teammates.ts`,
+`server/host/remote-teammate-handoff.ts` and
+`server/routes/remote-teammates.ts` have no diff in the range. The bot link
+changed: commit `2bd1249da9` (PR #8769, "Bot link: what arriving work may
+do depends on where it came from") replaces the one role of the place with
+a rule for each source, and adds rules for what may leave.
+
+**Two terms.**
+
+- **Self kind:** what this place is, from how its server runs:
+  `"cloud"` on a Cloud home, `"computer"` when the desktop app started the
+  server (`OMB_DESKTOP_PARENT=1`), else `"server"`
+  (`server/index.ts:753`, `:1403`).
+- **Source kind:** what the place that sent the work is, as this place
+  recorded it when the link was made (`server/bot-link/link.ts:722-724`,
+  `server/bot-link/link-peers.ts:57-58`).
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| One rule decides if arriving work runs confined: no known source, confined; on a computer, confined unless that place has a grant; on a server or a Cloud, work from a computer runs at the bot's own level, and work from a server or a Cloud is confined unless that place has a grant | `2bd1249da9` | `server/bot-link/far-side.ts:141-147`; matrix test `server/bot-link/far-side-places.test.ts:27-37` | bot-link rows |
+| `off()` reads the self kind, the source kind and the grant for each place (`:185-189`). The old rule (`!commandsLent && !cloud()`) stays only for a caller with no self kind (`:186`). The server always gives a self kind (`server/index.ts:1403`) | `2bd1249da9` | `far-side.ts:166-191`; `server/index.ts:1403` | bot-link rows |
+| The grant on a computer comes from the desktop over its private parent port: `on` for the person's Clouds, and `places` with a key `s<8 hex>` for each own server. Only a plain `true` counts, and only keys of that form (`:242-250`). The desktop sends a server's key only from that server's own grant (`electron/link-commands-fact.mjs:7-8`, `:30-35`) | `2bd1249da9` | `far-side.ts:179-183`, `:242-250` | bot-link rows |
+| The grant on a server or a Cloud is a new file `bot-link-commands.json`, mode 0600, `{v: 1, places: {<8 hex>: {at}}}`. A file that does not parse reads as no grants (`:21`). A failed write throws and keeps the old grants (`:24-27`, `:39`) | `2bd1249da9` | `server/bot-link/link-grants.ts:14-16`, `:18-44` | 4 (new data) |
+| A grant ends with its link. `linked(peer)` forgets the grant each time a place is paired, or turned on at a new address (`link.ts:775`, `:793`; `server/host/bot-link-host.ts:110`). At start and at each change of the directory, the grants of places that are no longer linked go (`bot-link-host.ts:155`, `:198`) | `2bd1249da9` | test `far-side-places.test.ts:315-322` | bot-link rows |
+| The lines that a confined turn and its sender read name the place and the kind of this place, for example "Running commands on this server is off for work from Office". The name of the far place is cut to letters, digits, spaces and `._'-`, at most 60 characters (`:51`). The old words stay for work from a Cloud on a computer (`:55`) | `2bd1249da9` | `far-side.ts:47-65` | 3.8 (the lines only) |
+| A turn that a far room member's words started gets the root `link-from-<8 hex>-<uuid>`, which names that member's place. With no known place it is `link-here-<uuid>`, and that is confined (`:126`, `:134`, `:210`). A hand-off whose id starts with `from-`, `here-` or `room-` is dropped at accept, so a place cannot make its work look like another place's (`:129`; `link.ts:350-351`) | `2bd1249da9` | `far-side.ts:123-139`; `server/index.ts:3845` (`farSide: speaker.home?.place ?? ""`) | bot-link rows |
+| **Work from one place does not go on to a third place.** With two or more linked places, a hand-off whose root came from place A goes only back to A. This rule is always on (`link.ts:236-245`). It is checked when a bot calls `coordinate_bots` (`link.ts:580`, with `context.notOwners`) and again when each hand-off leaves (`:256-259`). A room member of another place takes no turn for the words of a far member (`server/host/bot-link-rooms.ts:205-208`) | `2bd1249da9` | `server/bot-link/owner-lineage.ts:23` (the text); tests `server/bot-link/link-crossing.test.ts:141-217` | bot-link rows |
+| **What may leave, behind a flag.** With `features.placesWorkTogether` on (off by default, `server/config.ts:214`, `docs/feature-flags.md:62`), a hand-off does not leave when a webhook, a guest, a Bot API key, an outside runtime or a relay started its turn (`owner-lineage.ts:15`, `:57-74`). While someone other than the owner can sign in, nothing leaves (`:51`). Work with no known start (a routine's, a continuation's) leaves as before (`:9-10`) | `2bd1249da9` | `owner-lineage.ts:1-85`; `server/index.ts:1403` (`linkLineage`), `:13584` (`notOwners`) | bot-link rows |
+| **Masks behind the same flag.** With the flag on, the brief, `doneWhen`, a person's quote and each result pass through `redactSecretsInText` before they cross. The text then says that something was masked, and the sending bot is told (`MASKED`, `MASKED_TOLD`, `link.ts:55-56`). The mask is applied before the text is cut to the frame size | `2bd1249da9` | `link.ts:229-235`, `:263-271`, `:584-586`; test `link-crossing.test.ts:219-262` | bot-link rows |
+| `acceptRefusal(bot, peer)` asks the rule for that place: a bot whose engine always has a shell refuses work from a place that may not run commands here, with the line of that place | `2bd1249da9` | `far-side.ts:212`; `link.ts:375` | bot-link rows |
+
+**What the person can turn on now.**
+
+1. On a computer: "Let Clouds run commands on this computer" for every
+   Cloud of the person, and the grant of each own server, both from the
+   desktop (`electron/link-commands-fact.mjs:4-6`).
+2. On a server or a Cloud: no route sets a grant. No code calls `set` on
+   the grant file: `git grep` of `commands.set` in `server/`, `shared/` and
+   `electron/` finds only `electron/places-together.mjs:553`, which is the
+   switch of the Clouds on a computer, not this file. So work from another server or Cloud is
+   always confined there now. The line that the bot reads still says "the
+   person can let … run commands on this server in Settings"
+   (`far-side.ts:57`).
+
+**Problems of section 5 of `changelog.md` in this code.**
+
+1. **"A secret or an access right in the wrong place": P1587 is fixed for a
+   computer.** A desktop now confines the work of every place that asks it,
+   unless that one place has a grant (`far-side.ts:145`). The role of the
+   place no longer decides it. Test: `far-side-places.test.ts:41-63`.
+2. **The source kind is a claim made one time, and `computer` is the widest
+   kind on a server.** On a server or a Cloud, work from a `computer`
+   source runs at the bot's own level (`far-side.ts:146`). The kind comes
+   from two bodies:
+   - the switch `PUT /api/bot-link` with `kind: "computer"` for a dialer
+     link (`server/routes/bot-link.ts:38`, `:191-192`; `link.ts:758`,
+     `:773`).
+   - the pair body for a place that asks. With no `kind`, it is
+     `computer` (`routes/bot-link.ts:47`, `:216`; `link.ts:790-791`;
+     `link-peers.ts:58`). A test keeps this default: "a server or a Cloud
+     runs its work" (`far-side-places.test.ts:302-313`).
+
+   At `2bd09a761d` a headless server that dials any place had
+   `role() === "dialer"`, so `cloud()` was false, and it had no desktop to
+   lend commands, so all far work ran confined
+   (`server/bot-link/far-side.ts:111`, `:115` at `2bd09a761d`). At
+   `68e42e6e61` the same server runs the work of a place that it dials as
+   `kind: "computer"` with no limit. The switch admits each loopback caller
+   whose trust is not `service` (`server/index.ts:3845`, `local`). So a
+   bot's shell on a self-hosted server with the default owner loopback
+   trust can link a place that it chooses as a computer, and that place's
+   hand-offs then run here with the shell and the bot's level. This is
+   wider than the risk of v0.1.197 (only the roster left). No code of the
+   app in `electron/` or `src/` calls the switch with a `kind` or the pair
+   route with a `kind` (`git grep` of `api/bot-link`: only
+   `electron/bot-link-main.mjs`, which pairs a computer with its Cloud).
+   Plan P1636 and P99.
+3. **Two tests of "someone else signs in here".** The gate `single()` of the
+   link and the lineage rule (`server/index.ts:3845`,
+   `single: () => botLink.accepts()` at `:1403`) use
+   `ownHome.takesMove()`, which counts only sessions with the audience
+   `guest` (`server/own-home.ts:51`; `server/sessions.ts:436-439`). The
+   speaker labels of `b560c267e2` count a guest and also any device that
+   may only chat and is not shared to the person's own devices
+   (`server/sessions.ts:464-467`). The reference itself says that such a
+   device "may be anyone's" (`server/own-home.ts:36-37`). So on a
+   self-hosted server, a phone paired to chat only for another person
+   turns the labels on, but the links stay on. With the flag on, the
+   lines of that person cross as the owner's work: the `guest` test of the
+   lineage is `cloudGuestDriven` (`server/index.ts:1403`), which is false
+   on each place that is not a Cloud (`server/host/outside-lineage.ts:83`,
+   `home: Boolean(CLOUD_HOME)` at `server/index.ts:2744`). Plan
+   P1640.
+4. **What is on by default.** Only two rules are always on: the confinement
+   of arriving work, and "back only to the place it came from". The rules
+   of what may leave and the masks need `features.placesWorkTogether`.
+   Off, "a computer linked to My Cloud sends as it always has"
+   (`docs/feature-flags.md:62`). The receiving side fails closed for an
+   unknown source (`far-side.ts:144`). The sending side fails open for an
+   unknown start (`owner-lineage.ts:9-10`).
+5. **A file written over after a failed read.** `bot-link-commands.json`
+   reads as no grants when it does not parse, and the next `set` writes
+   over it (`link-grants.ts:21`, `:25`). This only removes grants, so the
+   damage is that work runs confined. No proposal.
+6. **A turn or a wait that does not end.** Not seen. A hand-off that may
+   not leave ends at once with `{ok: false}` (`link.ts:259`). A room turn
+   that may not go writes a note and returns
+   (`server/host/bot-link-rooms.ts:207-208`).
+7. **The short place key.** A grant is kept by the 8-hex key
+   (`link-grants.ts:15`). Item 10 of the section "Changes up to
+   `2bd09a761d`" holds: two places with the same key would share a grant.
+   The desktop uses the same hash (`electron/bot-link-address.mjs:8`,
+   `server/bot-link/protocol.ts:10`).
+
+**Lines that moved** (from `2bd09a761d` to `68e42e6e61`). Only
+`link.ts`, `far-side.ts`, `bot-link-host.ts` and `server/index.ts` of the
+cited files change. `link-state.ts`, `link-peers.ts`, `link-files.ts`,
+`dial.ts`, `protocol.ts`, `routes/bot-link.ts`, `linked-roster.ts`,
+`own-home.ts` and `multi-link.test.ts` do not change.
+
+| Name | At `2bd09a761d` | At `68e42e6e61` |
+|---|---|---|
+| `link.ts` size | 835 lines | 887 lines |
+| `state` at load | `link.ts:142` | `:158` |
+| transfer of each peer | `link.ts:144-147` | `:160-163` |
+| `pending` | `link.ts:156` | `:172` |
+| `send` | `link.ts:173-178` | `:189-194` |
+| hello with the kind | `link.ts:188` | `:204` |
+| `returned`, `dispatchResult` | `link.ts:280`, `:282-294` | `:318`, `:320-332` |
+| `accept` | `link.ts:309-313` | `:348-353` |
+| `take` and its peer check | `link.ts:372`, `:373` | `:412`, `:413` |
+| the kind of a hello is not kept | `link.ts:379-381` | `:419-421` |
+| `result`, `done`, `cancel` | `link.ts:385-392`, `:411-414`, `:420` | `:425-432`, `:451-454`, `:460` |
+| `dropPeer`, `endDial`, `off` | `link.ts:459-461`, `:465-484`, `:487-491`, `:495-517` | `:499-501`, `:505-524`, `:527-531`, `:535-557` |
+| `role()` | `link.ts:673-675` | `:717-719` |
+| `status` | `link.ts:688-696` | `:738-746` |
+| `turnOn`, the limit of 10 | `link.ts:708-714`, `:713`, `:715` | `:758-764`, `:763`, `:765` |
+| `pair` | `link.ts:735`, `:736` | `:786`, `:787` |
+| `unpair` | `link.ts:747-750` | `:799-802` |
+| outbox emptied, cancel and results sent again | `link.ts:764`, `:767`, `:768` | `:816`, `:819`, `:820` |
+| `receive` | `link.ts:815` | `:867` |
+| `far-side.ts` size | 160 lines | 255 lines |
+| the old reason "work from a computer runs in its own place" | `far-side.ts:75-77` | gone |
+| `off()` | `far-side.ts:111`, `:115` | `:185-189` |
+| `bot-link-host.ts` size; the stand-in wrapper | 200 lines; `:73-82` | 209 lines; `:77-86` |
+| `botLink: 3` in `bot-link-host.ts` | `:197` | `:206` (`accepts`) |
+| `linkLimits` | `server/index.ts:1405` | `:1403` |
+| the host with `single` and `local` | `server/index.ts:3845` | `:3845` |
+| the descriptor | `server/index.ts:12398`, `:12433` | `:12396`, `:12431` |
+
+Other lines of `server/index.ts` that this file cites at `2bd09a761d`:
+lines 862 to about 2650 move by -2, lines from about 2700 to 7482 do not
+move, and lines from about 7494 move by -1 or -2. So 485, 648, 2749, 3831,
+3853 and 7372 to 7381 stay. The others move by -2 (`apiFenced`
+`:8206`, `coordinationPrompt && !apiFenced` `:8230`, `botApi` `:9317`,
+`listenWebhookIngress` `:9331`, `reportName` `:9398`, `botApiRetry`
+`:11896`, `remoteHandoff.agents()` `:12984`, `EXTERNAL` `:13441`,
+`linkSourceProblem` `:13442`, `endTurn` `:13580`, `rootId` `:13583`).
+`handoffContext` is now `:13584` and has the new field `notOwners`.
+`server/index.ts` has 15150 lines.
+
 ## 2. Files read completely
 
 Four readers read these files. The main session checked the key findings
@@ -733,6 +916,21 @@ completely: `server/bot-link/link-state.ts` (90 lines) and
 `protocol.ts` (135), `far-side.ts` (160), `server/routes/bot-link.ts`
 (277), `server/host/linked-roster.ts` (205) and
 `server/host/bot-link-host.ts` (200).
+
+**Read for the update to `68e42e6e61`** (lines at `68e42e6e61`). Read
+completely: `server/bot-link/far-side.ts` (255 lines),
+`server/bot-link/link-grants.ts` (46), `server/bot-link/owner-lineage.ts`
+(85) and `electron/link-commands-fact.mjs` (42). Read the diff of
+`2bd1249da9` for `link.ts`, `server/host/bot-link-host.ts` (209),
+`server/host/bot-link-rooms.ts`, `server/config.ts` and `server/index.ts`.
+Read in part: `server/bot-link/link.ts` (887 lines) at `:1-40`,
+`:140-420`, `:700-830`; `server/routes/bot-link.ts` (277) at `:30-75`,
+`:160-235`; `server/bot-link/link-peers.ts:50-70`; `server/own-home.ts`
+(54) at `:1-54`; `server/sessions.ts` (900) at `:436-467`;
+`server/index.ts` (15150) at `:753`, `:860-866`, `:1403`, `:3845`,
+`:13584`; the test names of `server/bot-link/link-crossing.test.ts` (262)
+and `server/bot-link/far-side-places.test.ts` (333), with
+`far-side-places.test.ts:27-64` and `:300-333` in full.
 
 ## 3. How it works
 
@@ -1273,6 +1471,23 @@ Sources: `remote-teammates.ts:210-215`, `:270-306`, test `:121-186`.
 - The save of the call log waits 1 s (`:22`, `:248-252`). A crash in that
   second loses the newest rows.
 
+### 4.6 `bot-link-commands.json` (the bot link, a server or a Cloud, v0.1.198)
+
+`DATA_DIR/bot-link-commands.json`, mode 0600
+(`server/bot-link/link-grants.ts:14`, `:25`).
+
+- The shape is `{v: 1, places: {<8-hex place key>: {at}}}` (`:16`). A key
+  of another form is dropped as it is read (`:15`, `:21`).
+- A file that does not parse reads as no grants (`:21`). With no grants,
+  the file is removed (`:25`).
+- A grant ends when its place is no longer linked, and when the place is
+  paired again (`server/host/bot-link-host.ts:110`, `:155`, `:198`).
+- On a computer there is no such file. The desktop sends the grants over
+  its private parent port (`server/bot-link/far-side.ts:43-45`,
+  `:242-250`), and the server keeps them in memory only.
+- The flag `features.placesWorkTogether` is in `config.json`
+  (`server/config.ts:214`).
+
 ## 5. The UI
 
 ### 5.1 Sending side: Settings → You and your bots → Teammates on other servers
@@ -1362,6 +1577,20 @@ receipts and the results is in English in the server code. It is not in
 | `bot-api-host.test.ts:206-246` | `needs_approval` and `working` with a later GET. A POST into a busy thread gives 409 |
 | `bot-api.e2e.test.ts:178-216` | A confined turn has no `coordinate_bots` and none of the person's work |
 | `RemoteTeammatesSettings.dom.test.ts` | Add, refusal text, Test texts, Remove with a dialog, load error, "Close" disabled during a save |
+
+At `68e42e6e61` two new tests cover the bot link:
+
+| Test | What it proves |
+|---|---|
+| `server/bot-link/far-side-places.test.ts:27-37` | The rule cell by cell: three receiving kinds, three source kinds and an unknown source, with and without a grant |
+| `:39-63` | Eight real pairs of places: confined by default or not, free once granted, confined again when the grant is taken back |
+| `:82-145` | One place's grant never frees another's work. Only `true` and only a place key count. A place no longer linked is confined |
+| `:147-187` | A forged person origin and the kind in a hello change nothing. A place cannot name its work as another place's |
+| `:302-322` | A pairing with no kind is a computer. A pairing again starts with no grant |
+| `server/bot-link/link-crossing.test.ts:21-46` | With the flag off, everything is sent as before |
+| `:48-139` | With the flag on, the work of a webhook, a guest, a key or an outside runtime stays. A wait that the owner set is the owner's. Nothing leaves while someone else can sign in |
+| `:141-217` | Work from one place goes back only to that place, also from a room |
+| `:219-262` | Secrets are masked before the text is cut, and the sending bot is told |
 
 No test covers these cases:
 
@@ -1484,6 +1713,7 @@ The problems of section 5 that the reference has here:
 | A secret or an access right in the wrong place | Partly. The key is plain text with mode 0600 (point 5). Every bot can use it (point 6). The reference does well here too: no redirect, the DNS check, the key out of answers and backups |
 | State lost at a restart | Partly. The markers survive. The rework counts do not (point 8) |
 | "Busy" and races between bots | No. The runtime holds a second hand-off in the same thread (`server/runtime/runtime.ts:389-403`). The other server answers 409 and 429, and the sending side tries again |
+| A secret or an access right across the bot link (v0.1.198) | Partly. A computer confines each place with no grant (P1587 fixed there). A server or a Cloud runs a `computer` source at the bot's own level, and that kind is a one-time claim with `computer` as the default (`server/bot-link/far-side.ts:146`, `link-peers.ts:58`, P1636). Two different tests of "someone else signs in here" (P1640) |
 | A file written over after a failed read | Yes for `remote-teammate-work.json`: the next save writes over a damaged file (`remote-teammate-handoff.ts:89-100`, point 4). No for `remote-teammates.json`, which refuses each change while it cannot be read (`remote-teammates.ts:193-195`) |
 
 ## 9. Not verified
@@ -1539,3 +1769,19 @@ The problems of section 5 that the reference has here:
   does not check guests there (`server/index.ts:3845`).
 - v0.1.197: `dial.ts` and `link-files.ts` were read as diffs and in the
   cited parts, not completely. No test of the reference was run.
+- v0.1.198: whether any app screen sets the grant file
+  `bot-link-commands.json` on a server or a Cloud. No code in `server/`,
+  `shared/` or `electron/` calls its `set`. `src/` was not searched for it.
+- v0.1.198: whether a person can reach the switch with `kind` from the app.
+  `git grep` of `api/bot-link` in `electron/` and `src/` finds only the
+  pairing of a computer with its Cloud (`electron/bot-link-main.mjs:23`).
+- v0.1.198: whether the terminal sign-in of the CLI makes a
+  session that `hasOtherPeople` counts (`server/sessions.ts:464-467`). If
+  so, the speaker labels turn on for the owner's own script token.
+- v0.1.198: whether a backup carries `bot-link-commands.json` or
+  `bot-link.json`. `server/workspace-backup-policy.ts` names neither, and
+  how it picks files was not read again.
+- v0.1.198: how `bot-link-rooms.ts` writes the stand-in line `relayed`, and
+  which line `lastLine` reads in a room with a far member
+  (`server/index.ts:1403`). Read from the diff only.
+- v0.1.198: no test of the reference was run.

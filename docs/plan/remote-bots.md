@@ -742,3 +742,115 @@ brings the link between places into the plan.
   it chooses. The fix is P99, not a new proposal.
 - **The remote teammate (P669 to P675, P1453).** No change. No file of the
   remote teammate changed in the range.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+From the section "Changes up to `68e42e6e61` (v0.1.198)" of the research
+file. The range `2bd09a761d..68e42e6e61` changes no file of the remote
+teammate. It changes the bot link: what arriving work may do now depends
+on the place that sent it, and work from one place goes back only to that
+place (`2bd1249da9`, first tag v0.1.198). Each line of the reference here
+is at `68e42e6e61`. The proposals of this update are
+P1636 and P1640. The main session gives the
+P-numbers. The bot link is a gap with no step, as P957 and P958 are.
+
+### P1636. The kind that a link recorded never frees the work of a far place (gap, with P1587 and P99)
+
+- **Problem in the reference:** on a server or a Cloud, work from a place
+  of the kind `computer` runs at the bot's own level, with the shell
+  (`server/bot-link/far-side.ts:146`). That kind is what one request body
+  said when the link was made: the switch `PUT /api/bot-link` with
+  `kind: "computer"` (`server/routes/bot-link.ts:38`, `:191-192`;
+  `server/bot-link/link.ts:773`), or the pair body, where no `kind` means
+  `computer` (`routes/bot-link.ts:47`, `:216`; `link.ts:790-791`;
+  `server/bot-link/link-peers.ts:58`; test
+  `server/bot-link/far-side-places.test.ts:302-313`). The switch admits
+  each loopback caller whose trust is not `service` (`server/index.ts:3845`).
+  So on a self-hosted server with the default owner loopback trust, a
+  bot's shell can link a place that it chooses as a computer, and the
+  hand-offs of that place then run on the server with the shell and the
+  bot's level. At `2bd09a761d` the same server ran all far work confined,
+  because a place that dials had `cloud()` false and a headless server
+  lends no commands (`far-side.ts:111`, `:115` at `2bd09a761d`). The
+  release problem: "A secret or an access right in the wrong place"
+  (section 5 of `changelog.md`), as in v0.1.113 "Web pages no longer get
+  owner access" and v0.1.194, where work across the department bridge
+  "carries nothing of the sender's people".
+- **Ours:** the recorded kind of a far place never widens what its work
+  may do. On a server, work from every other place, a computer too, runs
+  confined until the person grants that one place there. The app pairs
+  every place with the owner's own session (`server/routes/bot-link.ts:202`,
+  `:214`), so the pairing cannot prove the kind, and a kind is only a
+  label for the screen. The switch takes no request from a bot's shell
+  (P99).
+- **Options:**
+  - (a) No kind widens the limits: each far place needs its own grant on a
+    server. Recommended.
+  - (b) Keep the exemption for a computer, but only for a link that the
+    person made in the app, never for one that the switch made from a
+    loopback call.
+  - (c) Follow the reference. The reference chose the exemption on
+    purpose: "that computer already holds admin there"
+    (`server/bot-link/far-side.ts:7-8`).
+- **Source:** `server/bot-link/far-side.ts:141-147`;
+  `server/bot-link/link.ts:758`, `:773`, `:790-791`;
+  `server/bot-link/link-peers.ts:57-58`; `server/routes/bot-link.ts:38`,
+  `:47`, `:191-192`, `:216`; `server/index.ts:3845`; commit `2bd1249da9`.
+
+### P1640. One fact for "someone else can sign in here" (gap, with P1587)
+
+- **Problem in the reference:** the link and its sending rules ask
+  `single()`, which is `ownHome.takesMove()` on a self-hosted server
+  (`server/index.ts:3845`, `:1403`; `server/own-home.ts:51`). That counts
+  only sessions with the audience `guest` (`server/sessions.ts:436-439`).
+  The new speaker labels (`b560c267e2`) count a guest and also each device
+  that may only chat and is not shared to the person's own devices
+  (`server/sessions.ts:464-467`). The reference says that such a device
+  "may be anyone's" (`server/own-home.ts:36-37`). So when the owner pairs a
+  phone to chat only for another person, the labels name that person, but
+  the links stay on, and with `features.placesWorkTogether` on, that
+  person's lines leave as the owner's work, because the `guest` test of the
+  lineage is false off a Cloud (`server/host/outside-lineage.ts:83`;
+  `server/index.ts:2744`)
+  (`server/bot-link/owner-lineage.ts:32-34`, `:51`). The release problem:
+  "A secret or an access right in the wrong place" (section 5), as in
+  v0.1.192 "account checks always follow the signed-in user, even when
+  sharing changes mid-request" and v0.1.194 "work handed to another
+  department carries nothing of the sender's people".
+- **Ours:** one function in `bot-core` answers "who else can sign in
+  here", from the session store. The link gate, the sending rules and the
+  labels all call it, and a test checks each kind of session against all
+  three.
+- **Options:**
+  - (a) One function for all three. Recommended.
+  - (b) Follow the reference: each feature counts the people in its own way.
+- **Source:** `server/own-home.ts:36-37`, `:51`;
+  `server/sessions.ts:436-439`, `:464-467`;
+  `server/workspace-people.ts:14-16`; `server/index.ts:860`, `:866`,
+  `:1403`, `:3845`; `server/bot-link/owner-lineage.ts:32-34`.
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P1587 (limit far work by the link).** The reference fixed it for a
+  computer in `2bd1249da9`. A desktop (`OMB_DESKTOP_PARENT=1`) confines the
+  work of each place that has no grant from the person, whatever role the
+  place has (`server/bot-link/far-side.ts:141-147`, `:185-189`;
+  `server/index.ts:753`, `:1403`; test
+  `server/bot-link/far-side-places.test.ts:41-63`). The rule is option (a)
+  of P1587: the kind of this place and the kind and grant of the source
+  place. So P1587 now follows the reference. What stays open is the trust
+  in the recorded kind on a server or a Cloud (P1636).
+- **P99 (in [`security-model.md`](security-model.md)).** The impact grew.
+  At v0.1.197 a link that a bot's shell made sent the roster of this place
+  out. At v0.1.198 a link with `kind: "computer"` also lets the far place
+  run work here at the bot's own level (P1636). The switch rule
+  does not change (`server/index.ts:3845`, `local`).
+- **P957 and P958 (the bot link).** No change of behaviour. The lines move:
+  `receive` is now `server/bot-link/link.ts:867`. The 500-frame exchange
+  stays at `server/bot-link/link-peers.ts:170-171`.
+- **P1588 to P1591.** No change. `link-state.ts`, `link-peers.ts`,
+  `link-files.ts` and `protocol.ts` have no diff in the range. The cited
+  lines of `link.ts` move: `:142` → `:158`, `:715` → `:765`, `:736` →
+  `:787`.
+- **The remote teammate (P669 to P675, P1453).** No change. No file of the
+  remote teammate changed in the range.

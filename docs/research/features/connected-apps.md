@@ -16,7 +16,14 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** eight commits.
+- **Reference commit:** nine commits.
+  - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up to
+    `68e42e6e61` (v0.1.198)" and each statement marked "(changed in
+    v0.1.198)". Updated on 2026-12-06 to commit `68e42e6e61`, the tag
+    v0.1.198. This update read only the commits of the range
+    `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns:
+    `4dd22cbbb6` (Sign in with Composio and the personal key) and
+    `29501fc6a8` (its fix). It read the backend only.
   - `2bd09a761d` (2026-12-05, the tag v0.1.197): the section "Changes up to
     `2bd09a761d` (v0.1.197)" and each statement marked "(changed in
     v0.1.196)". One reader read the owned commit `9105c89f62` of batch 21.
@@ -125,6 +132,14 @@ These terms are used in this file:
   (`ACTIVE`, `INITIATED`, `EXPIRED` and others). One app can have up to 10.
 - **Project key**: the secret key of a Composio project. It starts with
   `ak_`. A person who has one runs in **self-hosted** mode.
+- **Personal key** (new in v0.1.198): a key of one person, not of one
+  project. It starts with `uak_`. It opens the person's **Composio For
+  You** apps, the apps that the person connected in Composio's own tools.
+  It also runs in self-hosted mode, but the server holds it back on a
+  shared server or while a guest is signed in
+  (`68e42e6e61:server/composio-session.ts:59-96`). "Sign in with
+  Composio" gets one from the browser. The section "Changes up to
+  `68e42e6e61` (v0.1.198)" has the details.
 - **Managed broker**: a service on Cloudflare that the reference project
   operates. It holds the project key of the reference project. Each
   installation of the app gets a **broker token** (64 hex characters). An app
@@ -649,8 +664,8 @@ lines), the reader read only the test names.
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
 | With a project key, the server can use the apps that another Composio user of the person's project already holds. A key save picks that user when the rules allow. A new route lists the users and switches between them | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:98-107`, `:136-154`, `:194-209`; `server/routes/composio-users.ts:1-57`; `server/routes/config.ts:447-458` | 3.1 (point 4), 3.2 (points 2 and 4), 4.5 |
-| A personal Composio key (`uak_`) is refused with a text that points to Composio Connect | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:20-27`; `server/routes/config.ts:450-451` | 3.1 (point 4) |
-| "Remove" for an account of a user that the app did not make deletes nothing in Composio. The server leaves the account out of this computer's Session and inventory | `1df9e98ef` | v0.1.193 | `server/composio.ts:776-850`; `server/composio-user-choice.ts:75-119` | 3.3 (point 1), 3.7 (point 12), 4.2 |
+| A personal Composio key (`uak_`) is refused with a text that points to Composio Connect (changed in v0.1.198: accepted) | `1df9e98ef` | v0.1.193 | `server/composio-users.ts:20-27`; `server/routes/config.ts:450-451` | 3.1 (point 4) |
+| "Remove" for an account of a user that the app did not make deletes nothing in Composio. The server leaves the account out of this computer's Session and inventory (changed in v0.1.198: under a personal key, Remove deletes in Composio) | `1df9e98ef` | v0.1.193 | `server/composio.ts:776-850`; `server/composio-user-choice.ts:75-119` | 3.3 (point 1), 3.7 (point 12), 4.2 |
 | A Session for such a user has `enable_connection_removal: false`. Reuse of a Session needs the same account limits | `1df9e98ef` | v0.1.193 | `server/composio-session.ts:132-135`, `:142`, `:147`, `:217`, `:307` | 3.2 (points 1 and 2) |
 | A bot that a Chief makes copies the Chief's app grants when the two audiences are the same set of people. On a Team Cloud, a department's people count in the audience | `81bd2fee9` | v0.1.193 | `server/inherited-apps.ts:24-27`; `server/department-access.ts:108-116`; `server/bot-visibility.ts:122-129` | 3.10 (point 6) |
 
@@ -675,6 +690,7 @@ lines), the reader read only the test names.
         ask.
    - **A key save** (`server/routes/config.ts:447-458`):
      1. A `uak_` key gives 400 with `code: "composio_personal_key"`
+        (changed in v0.1.198: accepted)
         (`:450-451`). The text: "This is a personal Composio key.
         Connected apps here need a project key (it starts with ak_) from
         your Composio project's settings. To use the apps you connected in
@@ -1162,6 +1178,225 @@ Lines of this file that moved:
 
 The lines of `server/connected-reads.ts` before `:433` do not move.
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads the owned commits `4dd22cbbb6` (#8780, "Sign in with
+Composio and use your Composio For You apps") and `29501fc6a8` (#8808, its
+fix of two checks) for the update to v0.1.198. Each line is at `68e42e6e61`, the tag
+v0.1.198. Only the backend was read (`MEMORY.md`, 2026-12-02). The UI
+files of the commit (`src/components/AppTile.tsx`, `PluginsPanel.tsx`,
+`ComposioDashboardBanner.tsx`, `keys/ComposioSignIn.tsx`,
+`keys/ComposioUsers.tsx`, `src/lib/app-catalog.ts`,
+`src/lib/connected-apps.ts`, `src/state/config-status.ts`) get one line:
+the Apps page counts only apps with an active account, folds the
+signed-out apps into one group, and shows "N accounts" on a tile.
+
+**Special terms of this section:**
+
+- **Personal key**: a Composio key that starts with `uak_`. It belongs to
+  one person, not to one project (`server/composio-project.ts:31-33`).
+- **Composio For You**: the store of the apps that a person connected in
+  Composio's own tools. Composio keeps it in a "consumer project" of an
+  organization of the person (`server/composio-users.ts:77-81`).
+- **Sign in with Composio**: a browser sign-in that gives the server a
+  personal key (`server/composio-sign-in.ts:1-5`).
+
+What changes:
+
+1. **A personal key is accepted (reversal of v0.1.193).** Since v0.1.193 a
+   `uak_` key was refused with the code `composio_personal_key`. That
+   refusal is gone. The key save now does these steps
+   (`server/routes/config.ts:452-479`):
+   1. A key with a control character gets a 400. The text does not echo
+      the key (`server/composio-project.ts:24-29`). The comment says that
+      Node 22 `Headers` "quotes a refused value in its error, so a key
+      with a line break would reach logs and replies" (`:24`).
+   2. A key that starts with neither `ak_` nor `uak_` gets a 400 with
+      `code: "composio_key_kind"`. A `ck_` key gets its own text
+      (`server/composio-users.ts:332-336`).
+   3. A personal key on a shared server, or while the key is held (point
+      3), gets a 403 with `code: "composio_personal_key_shared"`
+      (`server/routes/config.ts:461-463`).
+   4. Else `personalKeyPatch` resolves the key (point 2) and makes a
+      Session for the For You user (`server/composio-users.ts:103-110`).
+   5. A project key that replaces a personal key does not keep the For
+      You user (`server/routes/config.ts:466-467`). Its save sets
+      `personal: {}` (`:471`).
+   - Section 6 of `changelog.md`: a new row. The personal key was
+     refused in v0.1.193 (`1df9e98ef`), with a text that sent the person
+     to Composio Connect, and is accepted in v0.1.198.
+2. **How a personal key finds the apps.** `resolvePersonalKey`
+   (`server/composio-users.ts:82-99`) follows Composio's own CLI:
+   1. Read the key's session (`/auth/session/info`, `:84`).
+   2. List the organizations, at most 5 pages (`:35`, `:62-75`).
+   3. Choose the organization: the one in the request, else the one of
+      the key's session, else the only one. With several and no choice,
+      the save keeps the key with an empty user and nothing uses it
+      (`:89-90`, `:105`). `personalKeyStatus` then gives `choose: true`
+      (`server/composio-session.ts:80-85`).
+   4. `POST /org/consumer/project/resolve` with `x-org-id` gives the
+      organization, the project and `consumer_user_id` (`:93-98`). The
+      comment says that Composio "marks the resolve route internal"
+      (`:80`). A user id that `COMPOSIO_USER_ID` refuses gives a 502 and
+      nothing is saved (`:95-96`).
+   5. Each later call with the key sends `x-user-api-key`, `x-org-id` and
+      `x-project-id` (`server/composio-project.ts:42-71`). The scope is in
+      a map in memory (`:40`). `projectApiKey` fills it again from
+      `config.json` (`server/composio-session.ts:88-96`). With no scope,
+      a call gets a 409: "Save your personal Composio key again in
+      Settings" (`server/composio-project.ts:63`).
+   6. A personal key has no auth configs of the person
+      (`server/composio-project.ts:220-222`). A bot's pick of an auth
+      config is refused (`:322-323`).
+   7. A Session of a personal key is used only while it belongs to the
+      For You user (`server/composio-session.ts:342-354`).
+      `prepareProjectSession` refuses a personal key with no user
+      (`:247-250`).
+3. **Where the personal key is held back.** `index.ts` calls
+   `holdPersonalKeyWhile(() => composioProjectShared() ||
+   sessions.hasGuests())` (`server/index.ts:12002`). While the hold is
+   true, `projectApiKey` gives `null` (`server/composio-session.ts:93`).
+   So `connectionMode` falls to `"managed"` or `"unavailable"`
+   (`server/composio.ts:144-148`), and the relay uses the broker. The
+   comment: "every bot falls back as if no key were saved"
+   (`server/composio-session.ts:61-62`).
+   - `sharedProject` is wider than the old `sharedMembership`: it adds
+     a second admin or an admin for a whole domain
+     (`server/composio-users.ts:367-371`; `server/index.ts:860`).
+   - The hold is read at each call. A guest who signs in moves the
+     owner's bots from the personal apps to the broker's apps at once
+     (derived from the code, not run).
+   - A personal key does not move to My Cloud. `answerConnection` refuses
+     it, and `connectionFingerprints` leaves it out
+     (`server/cloud-connections.ts:229`, `:274`).
+4. **Sign in with Composio** (`server/composio-sign-in.ts`, 84 lines,
+   new).
+   1. `start()` makes a PKCE verifier and its S256 challenge, and posts
+      `/cli/create-session` with `scope: "user"` and `source:
+      "<product>"` (`:34-42`).
+   2. The answer is a session id. The page to approve is
+      `<SIGN_IN_PAGE>?cliKey=<id>` (`:46`). `SIGN_IN_PAGE` is
+      `OMB_COMPOSIO_WEB`, else `https://dashboard.composio.dev/` (`:11`).
+   3. `poll()` asks `/cli/get-session` with the header
+      `x-cli-session-secret: <verifier>` at most each 5 s (`:15`,
+      `:59-64`). The wait stops after 10 minutes or at the expiry from
+      Composio, whichever is first (`:13`, `:47`, `:55-58`).
+   4. A 4xx answer ends the sign-in as `refused` (`:66-69`). A 5xx
+      answer keeps it waiting (`:70`).
+   5. When the status is `linked`, the server gives the key one time as
+      `{state: "linked", key}`, and forgets the sign-in (`:72-75`). A key
+      that does not start with `uak_` is refused (`:74`).
+   6. One sign-in at a time for each server process (`:31`). A new
+      `start()` replaces the old one.
+   7. The routes `POST`, `GET` and `DELETE /api/connectors/composio-sign-in`
+      (`server/routes/composio-users.ts:6-8`, `:59-69`) need the admin
+      scope (`server/composio-sign-in.test.ts:131-133`). A shared server
+      or a held key gets a 403 (`:61`).
+   8. The key goes to the page. The page saves it "as a pasted one"
+      (`server/routes/composio-users.ts:7`). On the desktop the page puts
+      a key into the encrypted store before the config save, and the
+      config save writes `apiKey: ""` (`server/routes/config.ts:647-663`).
+   9. `29501fc6a8` lists `OMB_COMPOSIO_WEB` as a name that stays on the
+      server and never goes into a bot's environment
+      (`server/bot-box/env.test.ts:10`).
+5. **The For You organizations.** `GET` and `POST
+   /api/connectors/composio-users/organizations` list the organizations of
+   the saved personal key and choose one (`server/routes/composio-users.ts:70-87`;
+   `server/composio-users.ts:112-130`). This route checks `shared()` only,
+   not the hold of point 3 (`server/routes/composio-users.ts:72`).
+   `personalOrganizations` and `choosePersonalOrganization` call Composio
+   with the key directly, not through `projectApiKey`
+   (`server/composio-users.ts:113-130`). So with a guest present, an
+   admin can still list or choose an organization with the key (derived,
+   not run).
+6. **Remove under a personal key deletes in Composio.** Before, Remove on
+   a user that the app did not make only hid the account on this computer
+   (v0.1.193). Now `onlyHidesHere` is false for a personal key
+   (`server/composio-user-choice.ts:18-22`). So `removeService` and
+   `removeAccount` delete the account in the person's For You store
+   (`server/composio.ts:795-798`, `:847-849`). The comment says that "a
+   removal here is one there too" (`server/composio-user-choice.ts:18-19`).
+   - A bot still cannot remove: the For You user is "foreign", so its
+     Session has `enable_connection_removal: false`
+     (`server/composio-session.ts:184`;
+     `server/composio-user-choice.ts:14-16`).
+7. **A project key adopts a user less often.** `decideUser`
+   (`server/composio-users.ts:223-234`):
+   - keeps the current user when it holds apps or when the person chose
+     it (`:229`). The chosen user is a new field `chosen` in
+     `composio-users.json` (`server/composio-user-choice.ts:32-33`,
+     `:76-82`), set by `switchUser` (`server/composio-users.ts:416`,
+     `:426`).
+   - adopts only the one user that holds apps, from a whole listing
+     (`:231-232`). The earlier preference for a `<product>_` user and
+     for `default` is gone.
+   - A refresh of the Apps page never adopts. It only reads
+     (`rediscoverUser`, `:388-396`; the route
+     `POST /api/connectors/composio-users/refresh`,
+     `server/routes/composio-users.ts:3`, `:88-101`).
+   - A discovery is kept for 3 minutes. A key save or a switch reads
+     again (`server/composio-users.ts:136-137`, `:195-207`). A failed read
+     is not kept (`:205`).
+   - The discovery asks for `account_type: "ALL"`, because Composio
+     "returns PRIVATE accounts only unless `accountType` is "ALL""
+     (`server/composio-project.ts:351-353`, `:373`;
+     `server/composio-users.ts:169`).
+   - `switchTo` runs one switch at a time and checks `shared()` again
+     just before the save (`server/composio-users.ts:380-386`, `:404-431`).
+8. **Other calls send the scope headers.** The relay
+   (`server/composio.ts:289`) and the toolkit list (`:980`) now use
+   `projectHeaders`, so a personal key sends its scope.
+9. **The config status** gives the last four of a personal key, the
+   field `personal: {orgName, held?, choose?}`, and `personalKeysOff:
+   true` while the key is held (`server/index.ts:11540-11541`). `29501fc6a8`
+   corrects the end-to-end test of a Team Cloud for that field
+   (`server/cloud-team.e2e.test.ts`).
+10. **The data.** `config.json` → `composio` has a new field `personal:
+    {orgId?, orgName?, projectId?}` (`server/config.ts:327-328`, `:427`).
+    It holds no secret.
+11. Section 5 of `changelog.md`:
+    - "A secret or an access right in the wrong place" (v0.1.92, v0.1.193
+      and others). The commit guards the personal key on a shared
+      server, with a guest, and for My Cloud (point 3). Open: the key
+      goes to the page (point 4.8). The GET of the sign-in route gives the
+      key, and `mutatingPublicRoute` lets a loopback GET on the desktop
+      through without the desktop owner header
+      (`server/request-auth.ts:693-718`, `:794`). That list names GETs
+      that "Hand out a stored secret to a loopback reader" (`:701-702`),
+      but not this route. So a local program on the desktop can poll the
+      route while the person signs in and take the key first (derived,
+      not run). No shape of `ak_` or `uak_` is in the redaction lists
+      (`shared/redact.ts:16-39`; `shared/publish-scrub.ts:41-58`).
+    - "A feature added, then removed or reversed": the personal key
+      (point 1), and Remove of a user that the app did not make (point 6).
+
+The lead checks these claims:
+
+| Claim | Where |
+|---|---|
+| A personal key is held while the server is shared or has a guest, and then no Composio call uses it | `server/index.ts:12002`; `server/composio-session.ts:88-96` |
+| The sign-in GET gives the key one time | `server/composio-sign-in.ts:72-75`; `server/routes/composio-users.ts:64` |
+| A loopback GET on the desktop passes without the owner header | `server/request-auth.ts:693-718`, `:794` |
+| Remove under a personal key deletes in Composio | `server/composio-user-choice.ts:20-22`; `server/composio.ts:795-798`, `:847-849` |
+| The organizations route does not check the hold | `server/routes/composio-users.ts:72` |
+
+Lines of this file that moved. The old line is at `2bd09a761d`. For the
+Composio files it is the same as at `eb9059671`, because they do not
+change in `eb9059671..2bd09a761d`. A cite at `96ff84455` first takes the
+map of the section "Changes up to `eb9059671` (v0.1.193)".
+
+| File | Old line (at `2bd09a761d`) | Line at `68e42e6e61` |
+|---|---|---|
+| `server/composio-session.ts` | 12 to 14; 15 to 17; 18 to 55; 57; 59 to 209; 211 to the end | 1, 2, 3, 31, 37 and 40 higher. For example `projectApiKey` `:56-59` is `:87-96` (changed), `:195-197` is `:232-234`, `:240` is `:280`, `:284` is `:324`, `:305` is `:345` |
+| `server/composio-project.ts` | 26 to 177; 178 to 277; 278 to 305; 307 to 311; 312 to 324; 325 to the end | 43, 45, 46, 47, 48 and 49 higher. For example `projectFingerprint` `:150` is `:193`, `authConfigPicks` `:232` is `:277`, `listConnectedAccounts` `:307` is `:354`, `deleteConnectedAccount` `:343` is `:392` |
+| `server/composio-user-choice.ts` | 18 to 25; 26 to 67; 68 to the end | 6, 8 and 16 higher |
+| `server/routes/config.ts` | 18 to 88; 90 to 452; 459; 461 to the end | 2, 3, 14 and 15 higher. `:453-454` (the personal key refusal) is gone. `:574-595` (at `96ff84455`) is not mapped |
+| `server/cloud-connections.ts` | 12 to 227; 228 to the end | 1 and 2 higher |
+| `server/composio-users.ts` | the whole file | rewritten (285 to 431 lines). `userForSavedKey` is `:272-290`, `alignAuthConfigs` `:247-268`, `decideUser` `:223-234`, `switchUser` `:400-431`, `discoverUsers` `:198-207` |
+| `server/routes/composio-users.ts` | the whole file | `:1-113`. `GET` and `POST /api/connectors/composio-users` are `:88-111` |
+| `server/composio.ts` | each line | no move. The lines `:289`, `:795`, `:847`, `:980` change in place |
+| `server/host/proactive.ts` (the section "Changes up to `2bd09a761d`", point 2) | 21 to the end | 1 higher: `:98-102` is `:99-103` |
+
 ## 2. Files read completely
 
 Line counts are at `96ff84455`.
@@ -1178,6 +1413,9 @@ Line counts are at `96ff84455`.
 | `server/composio-broker-access.ts` | 90 |
 | `server/composio-files.ts` | 71 |
 | `server/composio-inventory-cache.ts` | 70 (80 at `2bd09a761d`, changed in v0.1.196) |
+| `server/composio-sign-in.ts` (new in v0.1.198, read at `68e42e6e61`) | 84 |
+| `server/composio-users.ts` (read at `68e42e6e61`) | 431 |
+| `server/routes/composio-users.ts` (read at `68e42e6e61`) | 113 |
 | `server/composio-inventory-schema.ts` | 30 |
 | `server/cloud-connected-apps.ts` | 228 |
 | `server/cloud-connections.ts` | 283 |
@@ -1372,7 +1610,9 @@ feature):
    `server/routes/config.ts:405-416`). A blank key clears `apiKey` and
    `sessionId`. The saved key loses the white space around it
    (`238f2c67e:server/config.ts:40`, `:345`) (changed in v0.1.184).
-   Since v0.1.193 the route first refuses a personal `uak_` key. Then,
+   Since v0.1.193 the route first refuses a personal `uak_` key
+   (changed in v0.1.198: a personal key is accepted, see the section
+   "Changes up to `68e42e6e61` (v0.1.198)", point 1). Then,
    except on a shared server, it can choose another Composio user of the
    project before `prepareProjectSession` (`eb9059671:server/routes/config.ts:447-458`)
    (changed in v0.1.193). The section "Changes up to `eb9059671`
@@ -2273,18 +2513,20 @@ again: `dropRetiredApps` (today only `highlevel`), `grantScopedApps` and
 
 | Place | Content | Mode |
 |---|---|---|
-| `config.json` → `composio` | `{apiKey?, userId?, sessionId?}`. On the desktop `apiKey` is `""` (`server/config.ts:344-345`, `server/routes/config.ts:574-595`) | `0600`, backed up before each write. Never saved over an unreadable or invalid file (`server/config.ts:883-885`, `:989-990`) |
+| `config.json` → `composio` | `{apiKey?, userId?, sessionId?}`. On the desktop `apiKey` is `""` (`server/config.ts:344-345`, `server/routes/config.ts:574-595`). Since v0.1.198 also `personal: {orgId?, orgName?, projectId?}` for a personal key, with no secret (`68e42e6e61:server/config.ts:327-328`) (changed in v0.1.198) | `0600`, backed up before each write. Never saved over an unreadable or invalid file (`server/config.ts:883-885`, `:989-990`) |
 | Desktop `credentials.bin` | `composioApiKey`, `composioBrokerToken`, `composioInstallationId`, encrypted with `safeStorage` (`electron/main.mjs:364`, `:385-398`) | OS keychain key. A reset renames it to `.unreadable-<ms>` |
 | `<data>/connected-apps-installation.json` | `{version: 1, brokerUrl, installationId, token}` of a Cloud home (`server/cloud-connected-apps.ts:26-32`) | `0600`, no backup |
 | `<data>/composio-auth-configs.json` | `{version: 1, projects: {<sha256 of key>: {<toolkit>: "ac_…"}}}` (`server/composio-project.ts:224-230`) | `0600`, folder `0700` |
-| `<data>/composio-users.json` (new in v0.1.193) | `{version: 1, projects: {<sha256 fingerprint>: {previous?, excluded: {<user>: {<toolkit>: {accounts, keep}}}, sessions: {<id>: <signature>}}}}` (`eb9059671:server/composio-user-choice.ts:23-33`) | `0600`, folder `0700`. A failed read gives `{}`, and the next write writes over the file (`:36-52`) |
+| `<data>/composio-users.json` (new in v0.1.193) | Since v0.1.198 each project also has `chosen?`, the user that the person picked (`68e42e6e61:server/composio-user-choice.ts:32-33`). `{version: 1, projects: {<sha256 fingerprint>: {previous?, excluded: {<user>: {<toolkit>: {accounts, keep}}}, sessions: {<id>: <signature>}}}}` (`eb9059671:server/composio-user-choice.ts:23-33`) | `0600`, folder `0700`. A failed read gives `{}`, and the next write writes over the file (`:36-52`) |
 | `<data>/connector-catalog.json` | `{version: 1, key: <sha256 of backend>, at, cards, pagination}` (`server/composio-catalog.ts:83-105`) | `0600` |
 | `<data>/team-connection-scopes.json` | `{v: 1, apps: {slug: "person"}, mcp: {name: "person"}}` (`server/team-connections.ts:35-39`). Since v0.1.195 also `team: {apps: {slug: "team"}, mcp: {name: "team"}}` for an admin's choice (`26a102f16:server/team-connections.ts:42-46`) (changed in v0.1.195) | backed up, no secret. A failed read gives empty data, and the first start on a team writes the file again (`26a102f16:server/team-connections.ts:54-76`) |
 | `<data>/people-connections/apps.json` | `{v: 1, brokerUrl, people: {<person>: {email, installationId, token}}}` (`:81-85`) | `0600`, folder `0700`, no backup |
 | `<data>/people-connections/project-apps.json` | `{v: 1, keyMark, people: {<person>: {email, userId, sessionId?, again?}}, removals}`. `keyMark` is 16 hex of a SHA-256 of the key (`:93-100`, `:117`) | no secret |
 | Client `localStorage` `omb-connected-apps` | `{at, services}` with only `connected`, `pending`, `status` and `accounts[{id, alias, status}]` (`src/lib/connected-apps-cache.ts:1-81`) | for the view only |
 
-Environment variables: `COMPOSIO_API_KEY`, `OMB_COMPOSIO_API` (the API base,
+Environment variables: `OMB_COMPOSIO_WEB` (new in v0.1.198: the page of
+Sign in with Composio, default `https://dashboard.composio.dev/`, server
+only, `68e42e6e61:server/composio-sign-in.ts:11`), `COMPOSIO_API_KEY`, `OMB_COMPOSIO_API` (the API base,
 default `https://backend.composio.dev/api/v3.1`), `OMB_COMPOSIO_TOOLKITS_API`,
 `OMB_COMPOSIO_BROKER_URL`, `OMB_COMPOSIO_BROKER_TOKEN`,
 `OMB_COMPOSIO_BROKER`, `OMB_CREDENTIAL_STORE`,
@@ -2338,6 +2580,9 @@ default `https://backend.composio.dev/api/v3.1`), `OMB_COMPOSIO_TOOLKITS_API`,
 | `GET /api/connectors/tools` | tools for the grant picker | `:14738-14749` |
 | `GET /api/connectors/suggestions` | "Also useful" | `server/routes/app-suggestions.ts` |
 | `GET`, `POST /api/connectors/composio-users` `{userId}` (new in v0.1.193) | list the Composio users of the project, switch the user. Admin only, 403 on a shared server | `eb9059671:server/routes/composio-users.ts:1-57`, `eb9059671:server/index.ts:12005` |
+| `POST /api/connectors/composio-users/refresh` (new in v0.1.198) | read the users again, as when the Apps page opens. It never adopts a user | `68e42e6e61:server/routes/composio-users.ts:88-101` |
+| `GET`, `POST /api/connectors/composio-users/organizations` `{orgId}` (new in v0.1.198) | the organizations of the saved personal key, and the choice of one. 403 on a shared server | `68e42e6e61:server/routes/composio-users.ts:70-87` |
+| `POST`, `GET`, `DELETE /api/connectors/composio-sign-in` (new in v0.1.198) | start Sign in with Composio, read its state (the key one time when approved), stop it. Admin only, 403 on a shared server or while the key is held | `68e42e6e61:server/routes/composio-users.ts:59-69` |
 | `POST /api/connectors/{slug}/authorize` `{alias?}` | start a sign-in | `:14763-14767` |
 | `DELETE /api/connectors/{slug}/accounts/{id}` | remove one account | `:14768-14771` |
 | `DELETE /api/connectors/{slug}` | remove the selected account | `:14768-14771` |
@@ -2515,6 +2760,9 @@ Simple mode hides the row (`src/components/bot-panel/AdvancedSettingsRow.tsx:9`)
 | The scope hint only on failed calls | `server/connector-scope-hint.test.ts:17-115` |
 | End to end: a read-only Gmail hides `gmail.send_email`. A HighLevel write is refused. A file is uploaded and a hidden file is refused | `server/connected-app-tools.e2e.test.ts:49-192` |
 | The listing routes and their answers | `server/routes/connectors-listing.test.ts:27-58` |
+| Sign in with Composio: the approval page, one poll each 5 s, a refusal, the stop after 10 minutes, a cancel. The routes are admin only and give 403 on a shared server or with a guest (new in v0.1.198) | `68e42e6e61:server/composio-sign-in.test.ts:59-148` |
+| A personal key: the organization, the project and the user, the refusals, a hold on a shared server with no call to Composio, Remove that deletes in Composio, the relay with the scope headers (new in v0.1.198) | `68e42e6e61:server/composio-personal-key.test.ts:267-462` |
+| The choice of the Composio user: no guess with several users, `default` is not preferred, a refresh never adopts, a switch is never saved after a change of key or of the shared state, a key with a line break is never echoed (changed in v0.1.198) | `68e42e6e61:server/composio-users.test.ts:210-651` |
 | The browser contract of the sign-in: the tab, the blocked tab, reuse of a link, Reconnect, the label | `scripts/verify-connected-apps.ts:105-242` |
 | The card states and the alias input | `src/components/ConnectorCard.test.ts:22-83` |
 | Grant helpers: seeding of other apps, unreadable records, verb classes | `src/lib/connector-grants.test.ts:12-146` |
@@ -2529,6 +2777,10 @@ No test covers:
   "Per-app tools").
 - the loss of other members' tokens after a bad `apps.json`
   (`server/team-connections.ts:161-163`, `:284-286`).
+- a loopback GET of `/api/connectors/composio-sign-in` without the
+  desktop owner header (the test calls the route handler only,
+  `68e42e6e61:server/composio-sign-in.test.ts:117-128`) (v0.1.198).
+- the organizations route while a guest is signed in (v0.1.198).
 
 The verification notes name more tests that were not read:
 `server/index.test.ts -t 'second-account cards|retries abandoned connector OAuth'`,
@@ -2770,12 +3022,35 @@ reference has here come after the list.
     `26a102f16:server/index.ts:7493-7494`) (new in v0.1.195).
     - Why: `AGENTS.md` asks for typed refusals. The window can then name
       the rule and the person to ask.
+27. **A key from a browser sign-in stays in the server** (new in
+    v0.1.198). In the reference the GET of the sign-in route gives the
+    personal key to the caller one time, and the page saves it
+    (`68e42e6e61:server/composio-sign-in.ts:72-75`;
+    `68e42e6e61:server/routes/composio-users.ts:7`, `:64`). A loopback
+    GET on the desktop passes with no desktop owner header
+    (`68e42e6e61:server/request-auth.ts:693-718`, `:794`). The server can
+    save the key itself and give the page only "linked".
+    - Why: the key then never crosses to a page or to a local program.
+      Changelog theme: "A secret or an access right in the wrong place".
+28. **One rule holds a personal key for each route that uses it** (new in
+    v0.1.198). The organizations route checks `shared()` only
+    (`68e42e6e61:server/routes/composio-users.ts:72`), while the sign-in
+    route also checks the hold for a guest (`:61`). One function can give
+    the key, or a typed "held" refusal, to every caller.
+    - Why: a rule in two places drifts.
+29. **Remove names where it deletes** (new in v0.1.198). Under a personal
+    key, Remove deletes in the person's For You store, which the
+    person's other Composio programs also use
+    (`68e42e6e61:server/composio-user-choice.ts:18-22`). The card can say
+    "This also removes it from your Composio account".
+    - Why: the same button hides on a project key and deletes on a
+      personal key.
 
 **Problems of `changelog.md` section 5 in this feature:**
 
 | Problem | In the reference now | Point |
 |---|---|---|
-| A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit. Since v0.1.190 (`d265ee46c`), an Email app send or draft can carry up to 10 of the bot's own files, by the source rule of `attach_file`. At Full access no card names them, and no row names them (`54a74441f:server/index.ts:12949`, `54a74441f:server/email/host.ts:187`). In the range to v0.1.192, a change for speed made the broker list the accounts of the former user while an adopt moved the installation. The fix came on the same day, and no tag has the fault (`b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`, commits `09cc1bf48`, `b3c00671d`) | 2, 3, 4, 13, 20, 21 |
+| A secret or an access right in the wrong place | Solved for the key: the bridge gets a loopback token only (`server/composio.ts:247`). "Connected apps are per bot" (v0.1.76): the switch is checked at mount, on each frame and before dispatch (`server/index.ts:7786`, `:14146-14150`, `:14279-14280`). "Bind MCP sessions to the current acting user" (v0.1.131): solved in the broker (`cloudflare/composio-broker/src/index.ts:315-322`) and on the server (`server/composio.ts:286-295`, `server/host/team-connections-host.ts:300-306`). Open: grants widened by an automatic grant, account limits dropped, a wider `connectorTools` not counted as loosened, an account hint that names accounts outside the limit. Since v0.1.190 (`d265ee46c`), an Email app send or draft can carry up to 10 of the bot's own files, by the source rule of `attach_file`. At Full access no card names them, and no row names them (`54a74441f:server/index.ts:12949`, `54a74441f:server/email/host.ts:187`). In the range to v0.1.192, a change for speed made the broker list the accounts of the former user while an adopt moved the installation. The fix came on the same day, and no tag has the fault (`b73c43d5e:cloudflare/composio-broker/src/index.ts:712-714`, commits `09cc1bf48`, `b3c00671d`) Since v0.1.198 a personal key is held on a shared server and with a guest, and stays off My Cloud. Open: the sign-in GET gives the key to the page and to a loopback reader (point 27), and the organizations route skips the hold (point 28) | 2, 3, 4, 13, 20, 21, 27, 28 |
 | The same work done two times, or lost | v0.1.54 is fixed for one label (`shared/connector-account-link.ts:29`). Open: pending accounts with other labels stay. Reconnect deletes first. Handled in v0.1.190: a draft replace saves the new draft first and reports a failed delete, so the bot does not save it again (`54a74441f:server/email/client.ts:495-497`) | 5, 6, 16 |
 | State lost at a restart | The Session and the user ids are saved (`server/composio-session.ts:240`). The Cloud token is saved before use (`server/cloud-connected-apps.ts:176-177`). The v0.1.141 note "keep their saved keys when they restart" is probably about command MCP servers (section 9). Open: held sends | 9 |
 | A file written over after a failed read | Repeated in v0.1.195 for `team-connection-scopes.json`: the first start on a team writes over a file that it could not read (`26a102f16:server/team-connections.ts:54-76`, point 24). v0.1.151 is fixed for `credentials.bin` (`electron/secure-credentials.mjs:42-61`) and `config.json` (`server/config.ts:883-885`). Open: four other files. v0.1.193 adds a fifth: `composio-users.json` (`eb9059671:server/composio-user-choice.ts:36-52`) | 7, 22 |
@@ -2783,7 +3058,7 @@ reference has here come after the list.
 | The approval model changed | Since v0.1.194 the Email move tool asks only below Full access with no saved grant, and the release note promises an ask (point 25). No card at Full access (v0.1.111), then 25 a day (v0.1.141), then no cap (v0.1.144). Now: no card and no cap at Full access with no rule. "Ask every time" holds at every level on the Composio path (`server/outbound-hold.ts:31-37`). Open: the Email app path, which since v0.1.190 also carries files. A draft is not an outbound tool, so a saved "Always allow" approves it (`54a74441f:packages/phone-protocol/src/outbound.ts:126`) | 8 |
 | The size of the tool list of one turn | The bridge reads its own share of the budget (`server/drivers/turn-mcp.ts:65-79`). The grants filter trims the list. The "three small tools" are the tool directory (`agent-tools.md:70`). In v0.1.190 the estimate of the Email group grows from 1300 to 1900 tokens for each request, for the draft tool (`54a74441f:packages/phone-protocol/src/tool-groups.ts:13`, commit `b32b52cb5`) | none new |
 | Memory and the number of processes | Since v0.1.192 the last good tool lists have a limit: 128 backends and 16 pages each (`b73c43d5e:server/connector-tools-list.ts:37-38`). Before, the map had no limit | none new |
-| A feature added, then removed or reversed | The two-key Connect flow became one project key (v0.1.22, commit `81a9e5432`), then the managed broker became the default. Grants by five verb classes were planned and superseded (`docs/superpowers/plans/2026-08-31-04-connector-scopes.md:3-9`). A read and write level was built later. A warning dialog for the first grant was removed, and its strings stay (`en.json:6898-6901`) . In the range to v0.1.192, two changes were reversed on the same day: the order of the broker reads (`09cc1bf48`, `b3c00671d`) and the page that the last good list drops (`fed50f025`, `71e14fadd`) | 1 |
+| A feature added, then removed or reversed | The two-key Connect flow became one project key (v0.1.22, commit `81a9e5432`), then the managed broker became the default. Grants by five verb classes were planned and superseded (`docs/superpowers/plans/2026-08-31-04-connector-scopes.md:3-9`). A read and write level was built later. A warning dialog for the first grant was removed, and its strings stay (`en.json:6898-6901`) . In the range to v0.1.192, two changes were reversed on the same day: the order of the broker reads (`09cc1bf48`, `b3c00671d`) and the page that the last good list drops (`fed50f025`, `71e14fadd`). In v0.1.198 the personal key, refused in v0.1.193, is accepted, and Remove under it deletes in Composio, where v0.1.193 made Remove only hide | 1 |
 
 ## 9. Not verified
 
@@ -2904,6 +3179,24 @@ reference has here come after the list.
   - What happens when a key save adopts a user and `prepareProjectSession`
     then fails. The 400 answer and the writes that stay are derived from
     the order of the code.
+- From the update to v0.1.198:
+  - The tests of `4dd22cbbb6` and `29501fc6a8` were not run. Only their
+    names and the sign-in route test were read.
+  - That a local program on the desktop can read the key from
+    `GET /api/connectors/composio-sign-in`. This is derived from
+    `68e42e6e61:server/request-auth.ts:693-718`, `:794`. Whether a bot's
+    shell on the desktop can reach the loopback port of the server was
+    not checked. The bot box (`server/bot-box/`) was not read.
+  - Whether any path prints a `uak_` or `ak_` key into a log or a turn.
+    Only the absence of a redaction shape was checked.
+  - The UI files of `4dd22cbbb6` were not read (backend rule). So how
+    the page saves the key that the sign-in gives is known only from the
+    route comment and from `68e42e6e61:server/routes/config.ts:647-663`.
+  - The behaviour of the Composio API (`/cli/create-session`,
+    `/org/consumer/project/resolve`, `account_type: "ALL"`). The
+    Composio documents were not read.
+  - That a guest who signs in moves the owner's bots to the broker in
+    the middle of a turn. Derived from the code.
 - From the update to v0.1.195:
   - The tests of the four commits were not run. Only their names were
     read.

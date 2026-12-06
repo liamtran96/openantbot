@@ -827,3 +827,79 @@ because the owned commit `f655fd89e6` came to this file.
     the main model, the backups and the image route. The trust check uses
     that list. A test fails when a new field of that kind is not in it.
   - Source: `server/routes/bot-patch.ts:691-727`.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commit `b376a3cea9` (#8669) of the range
+`2bd09a761d..68e42e6e61` (v0.1.198, published on 2026-12-06). The
+research file has the facts in its section 3.27, "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference here is at
+`68e42e6e61` (the tag v0.1.198). The proposals have the prefix ZD of
+worktree `update-link-apps-198`. The main session gives the P-numbers.
+
+These proposals are about pictures that a bot reads, not pictures that it
+makes. They belong with the choice of the model of a bot, as P1582 and
+P1583 do.
+
+- **P1642 (with P1582, the author chooses the step). A
+  failed start of the image route never changes the thread's model.**
+  When the engine of the route does not start, the turn runs on the main
+  model when it can take pictures, as a fallback with a typed reason.
+  Else the turn fails with a typed refusal. The thread keeps no model of
+  its own from this.
+  - Kind: better than the reference.
+  - **Problem in the reference:** after a start that fails, the backups
+    come from the bot's main model, not from the image route
+    (`server/index.ts:8408-8409`). A backup is checked for the folder and
+    the tools only, not for the picture flags (`:8426-8428`). When it
+    runs, `switchTaskModel` gives the thread a model of its own with
+    `rewound: true` (`:8432-8434`). A thread's own model wins over the
+    route (`server/image-route.ts:34`). This needs a bot with a backup:
+    its own list, or the backup of Automatic recovery when that is on
+    (`server/automatic-recovery.ts:10-13`). With no backup the turn fails
+    with one row. So for such a bot, one failed start, for example
+    a brief sign-in problem of the image engine, turns the route off for
+    that thread for good (derived, not run). The release problem: "Sign-in
+    to an engine, and engine CLIs that change" (v0.1.178: "a brief
+    sign-in hiccup no longer counts as signed out or hands the chat to
+    the backup engine").
+  - What: the route is a field of one turn, not of the thread. The
+    recovery of a routed turn chooses between the route and the main
+    model only, and writes no thread model.
+  - Source: `server/index.ts:8352-8440`;
+    `server/image-route-turn.ts:13-33`.
+
+- **P1645 (with P1582). A room turn with a picture uses
+  the same route choice as a direct turn.**
+  - Kind: better than the reference. A judgment call: no release problem
+    names it.
+  - **Problem in the reference:** only `beginTurn` reads the route
+    (`server/index.ts:7486`). A room turn starts from `bot.modelSelection`
+    (`:9486`, `:9489`) and reads the pictures of the turn (`:9587-9595`).
+    So the same picture goes to the image model in a direct chat and to
+    the main model in a room. When the main model cannot take pictures,
+    a room turn gets no picture input (derived, not run).
+  - What: one function of the runtime chooses the engine of a turn from
+    the thread, the bot and the pictures, for each kind of turn. A test
+    covers a direct turn and a room turn.
+  - Source: `server/image-route.ts:31-49`; `server/index.ts:9441-9600`.
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P1582.** Point 4 now follows the reference: a turn with a picture
+  checks the route again, falls back to a main model that can take
+  pictures with an activity row, or gives a 409 with `code:
+  "image_route"` (`server/image-route.ts:31-49`;
+  `server/image-route-turn.ts:20-32`; `server/index.ts:7551`). The
+  reason of a fallback is not stored. The gaps of P1582 are now live: a
+  renamed engine leaves the route on an id that does not exist
+  (`server/store.ts:1653-1683`), so each picture turn falls back or is
+  refused (`server/image-route.ts:43`). Points 1 to 3 of P1582 stay
+  open.
+- **P1583.** No change. A new image route is still not a "loosened"
+  trust change (`server/routes/bot-patch.ts:691-727`, the same lines as
+  at `2bd09a761d`).
+
+**Lines that moved.** `server/routes/bot-patch.ts`, `server/team-backup.ts`
+and `packages/phone-protocol/src/wire.ts` do not change in this range.
+`server/store.ts` changes only in place, so `:1653-1700` do not move.

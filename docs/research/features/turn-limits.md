@@ -29,6 +29,17 @@ lists the new limits of a local model, the tool menu and the limit of 100
 MCP servers. A mark "(changed in v0.1.194)" or "(changed in v0.1.195)"
 points to it.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. This
+update read only the commits of the range `2bd09a761d..68e42e6e61` that
+worktree `update-link-apps-198` owns: the restart hold and the engine
+gate of "Update all" (`5cb1bf1b0d`), the loop guard (`7450bcd8f2`), the
+named bot of a room thread (`ff96b03457`) and the waiting step
+(`f8beda2f39`). Only the first two change this file. The range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197) is not read for this
+file: batch 21 gave it no commit. The section "Changes up to `68e42e6e61`
+(v0.1.198)" lists the changes. A mark "(changed in v0.1.198)" points to
+it.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
 
@@ -316,6 +327,81 @@ is now, because 3.1 marks them.
 | `pi-mcp-extension.ts:90-91` (the Pi shell limits) | `:110-111` |
 | `claude.ts:448`, `:511` (the Claude permission wait and the question) | moved to `server/drivers/claude-asks.ts:46`, `:62` |
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section covers only the owned commits of `2bd09a761d..68e42e6e61`
+(2026-12-06, the tag v0.1.198). Each line number in this section is at
+`68e42e6e61`. Each commit of the table is first in v0.1.198. The files of
+the chat loop did not change from `26a102f16` to `68e42e6e61`:
+`server/drivers/openai-chat.ts`, `server/drivers/chat-mcp-tools.ts`,
+`server/drivers/openai-chat-protocol.ts`, `server/turn-continuation.ts`,
+`server/tool-count-limit.ts`, `server/mcp-tool-menu.ts`,
+`server/drivers/local-server-queue.ts`, `server/drivers/chat-context-room.ts`
+and `server/drivers/chat-repeat-guard.ts` have no diff. So each limit of
+sections 3.1 to 3.4 and 3.6 to 3.8 stays as it is.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The repeat chip of the loop guard no longer counts a permission request whose tool is `other` and whose summary is only `Run mcp_<name>`. The comment names one ACP engine: its permission card has a display title with no arguments of the MCP call. Before, each such request had the same key, so five different calls gave the row "Same call repeated 5× … it may be stuck". The tool start of the same call still counts, by its title and its input. The test is a pattern on the text of the summary, not a capability of the driver. Section 5: none directly (see section 8) | `7450bcd8f2` | v0.1.198 | `server/host/loop-guard.ts:120-130`, `:122-123`; test `server/host/loop-guard.test.ts:155-166` | 3.5, 2, 6 |
+| A turn on any driver now passes the **engine gate** of its engine before the engine starts. The gate is shut only while the engine updater switches in a new copy of that engine. A turn waits there with no time limit of its own. The updater shuts the gate only when no start of that engine is in flight, or when the starts in flight settle within 60 s. It opens the gate when the switch ends or fails. A Stop for a turn that waits at the gate stops the turn as soon as it starts. Section 5: "A turn or a wait that does not end" (a new wait) | `5cb1bf1b0d` | v0.1.198 | `server/engine-gate.ts:21`, `:41-51`, `:52-69`, `:79-107`; `server/harness/registry.ts:261`; `server/engine-updates.ts:241-263`, `:286-293`, `:325-332` | 3.3 (item 7) |
+| While an update holds the restart of the server, each new turn is refused with status 409, the code `restarting` and the text "<product> is restarting to update. Send this again in a few minutes." The hold lasts 10 minutes unless its updater renews it. It is not a limit of one turn. The file [`headless-server.md`](headless-server.md) owns it | `5cb1bf1b0d` | v0.1.198 | `server/restart-hold.ts:6`, `:8`, `:79-81`; `server/index.ts:7435`, `:9458-9461` | 3.2 (new fact) |
+
+**The engine gate before a turn (`5cb1bf1b0d`)**
+
+1. `withEngineGate` wraps each instance that the registry makes. Its
+   `sendTurn` and its early start pass `gate.admit(driverKind, …)`
+   (`server/engine-gate.ts:79-107`; `server/harness/registry.ts:261`). The
+   key of the gate is the kind of the driver, so all instances of one
+   engine share one gate (`server/engine-gate.ts:81`).
+2. `admit` waits while the gate is shut, then counts the start until the
+   start settles (`:41-51`). This wait has no time limit and sends no
+   event.
+3. `shut` waits for another switch of the same engine, then shuts the
+   gate. If starts are in flight, it waits for them at most
+   `ENGINE_GATE_DRAIN_MS`, 60 s (`:21`, `:52-61`). Past that time it opens
+   the gate again and returns null, so no turn waits for a switch that
+   cannot start.
+4. The updater calls `shut` only when the engine is not in use, then checks
+   again. It keeps the gate shut until the `finally` of the install
+   (`server/engine-updates.ts:248-256`, `:291-293`, `:330-332`). After
+   `beforeSwitch`, the install only moves files
+   (`server/engine-npm-update.ts:172-175`;
+   `server/engine-standalone.ts:845-876`). So the shut time is the time of
+   those moves. Nobody measured it.
+5. A Stop of a turn that waits at the gate marks the thread. When the turn
+   starts, the wrapper interrupts it at once (`server/engine-gate.ts:86-103`;
+   test `server/engine-gate.test.ts:91`).
+
+**The repeat key of a permission request (`7450bcd8f2`)**
+
+1. `countedCall` returns null for a permission request when
+   `event.tool === "other"` and the summary matches
+   `/^Run mcp_[\w.-]+$/` (`server/host/loop-guard.ts:121-125`).
+2. Each other permission request still counts by its tool and summary
+   (`:124`). A tool start counts by its title and its input (`:126-129`).
+3. The test sends ten requests with the same summary and ten tool starts:
+   with ten different inputs there is no chip, and with one input the chip
+   comes at 5 and 10 (`server/host/loop-guard.test.ts:155-166`).
+4. The steer and the stop of 3.5 did not change. They read only a tool
+   start with a `summary` (`:135-145`).
+
+**Cited lines that move by `68e42e6e61`**
+
+`server/host/loop-guard.ts` did not change from `ad27f0716` to
+`2bd09a761d` (`git diff --stat` is empty). The commit `7450bcd8f2`
+replaced line 121 with five lines. So each line from 122 on moves by 4.
+
+| Cite in this file (at `ad27f0716`) | Line at `68e42e6e61` |
+|---|---|
+| `loop-guard.ts:120-126` (the key of a permission request) | `:120-130` |
+| `loop-guard.ts:131-141` (a shell call with a `summary`) | `:135-145` |
+| `loop-guard.ts:150` (the steer note) | `:154` |
+| `loop-guard.ts:154` (the stop row) | `:158` |
+| `loop-guard.ts:188-200`, `:198` (the stop) | `:192-204`, `:202` |
+| `loop-guard.ts:206-208` (no action while the turn waits) | `:210-212` |
+| `loop-guard.ts:231-237` (the chip) | `:235-241` |
+| `server/index.ts:1894` (`STEP_CAP_NOTE`, at `ad27f0716`) | `:1895` |
+
 ## 2. Files read completely
 
 | File | Lines |
@@ -347,7 +433,7 @@ is now, because 3.1 marks them.
 | `src/lib/room-turn-timeout.test.ts` | 26 |
 | `src/components/McpCallTimeoutSettings.tsx` | 87 |
 | `docs/superpowers/specs/2026-10-06-configurable-mcp-call-timeout-design.md` | 121 |
-| `server/host/loop-guard.ts` | 257 |
+| `server/host/loop-guard.ts` | 257 (261 at `68e42e6e61`) |
 | `server/host/loop-guard.test.ts` | 839 |
 | `server/host/unattended-turns.ts` | 152 (176 at `54a74441f`) |
 | `server/repeat-detector.ts` | 48 |
@@ -358,6 +444,9 @@ is now, because 3.1 marks them.
 | `src/components/ToolActivity.tsx` | 82 |
 | `src/lib/tool-step-label.ts` | 90 |
 | `src/lib/failed-turn.ts` | 51 |
+| `server/engine-gate.ts` (at `68e42e6e61`) | 107 |
+| `server/restart-hold.ts` (at `68e42e6e61`) | 87 |
+| `server/restart-hold.test.ts` (at `68e42e6e61`) | 72 |
 
 **Read in ranges:**
 
@@ -396,6 +485,9 @@ is now, because 3.1 marks them.
 - UI files found by a search of the text keys only:
   `src/components/RoomTurnTimeoutSettings.tsx`,
   `src/components/ConversationTurnLimit.tsx`, `src/locales/en.json`.
+- At `68e42e6e61`: the diffs of `7450bcd8f2` and `5cb1bf1b0d` (server
+  files). `server/engine-gate.test.ts` (182 lines): the test names only. `server/engine-updates.ts` 238-263, 280-335, 386-486.
+  `server/index.ts` 673, 7077, 7393-7435, 9441-9461, 10547-10557.
 - History: `git log -S` for `MAX_CHAT_ROUNDS`, `200 tool calls`,
   `CHAT_TOOL_LIMIT`, `AGENTS_TOOL_TIMEOUT_SECONDS` and `callTimeoutMinutes`.
   `git show` of `e5da2fd3e` and `d6788b49c`. `git log v0.1.135..v0.1.136`.
@@ -540,7 +632,10 @@ is gone. The commit that removed the step limit names them
    request first waits for its turn on the server, one request at a time.
    This wait has no time limit and starts before the idle timer
    (`openai-chat.ts:219-230`, `server/drivers/local-server-queue.ts:4` at
-   `26a102f16`).
+   `26a102f16`). (changed in v0.1.198) A turn on any driver first passes
+   the engine gate. It waits there, with no time limit, while the updater
+   switches in a new copy of that engine (`server/engine-gate.ts:41-51` at
+   `68e42e6e61`).
 8. (changed in v0.1.194) **One recovery from a cut reply** of a local
    model, between two tool rounds. A second cut fails the turn
    (`openai-chat.ts:534`, `:709`, `:771` at `26a102f16`).
@@ -610,7 +705,10 @@ drivers from the bus (`index.ts:7016`). It has three parts.
 1. The guard makes a key from the title and the input of each tool start,
    and from the tool and summary of each permission request
    (`repeat-detector.ts:4-19`, `loop-guard.ts:120-126`). A title with no
-   space and no "/" (for example "Bash") gives no key.
+   space and no "/" (for example "Bash") gives no key. (changed in
+   v0.1.198) A permission request with the tool `other` and the summary
+   `Run mcp_<name>` gives no key, because one ACP engine puts no
+   arguments in that summary (`loop-guard.ts:121-125` at `68e42e6e61`).
 2. It counts the same key in the whole turn, not only one after another. At
    exactly 5, 10 and 20 it adds an activity row with `ok: false`: "Same call
    repeated N× — <tool>: <args, 80 characters> — it may be stuck"
@@ -856,6 +954,8 @@ changes them (`docs/verification/openai-tools.md:72`).
 | `chat-mcp-tools.test.ts:1367` | The setting of the call timeout replaces the default |
 | `codex.test.ts:2070`, `:2176` | The arguments have `tool_timeout_sec=960` and `=560` |
 | `room-turn-timeout.test.ts:375-421` | A running tool keeps a room turn alive. A tool that never ends stops at 60 minutes |
+| `loop-guard.test.ts:155-166` (at `68e42e6e61`, changed in v0.1.198) | Ten MCP permission requests with the summary `Run mcp_…` give no chip. The tool starts give the chip at 5 and 10 only when their input repeats |
+| `engine-gate.test.ts:14-146` (at `68e42e6e61`, changed in v0.1.198; from the test names only) | A start waits while the copy switches. The switch waits for the starts in flight, at most the drain time. Two switches of one engine take turns. A turn stopped at the gate stops when it starts |
 
 Gaps, as far as this research read:
 
@@ -937,6 +1037,17 @@ Our state at this commit (ours):
    This is a choice for the author, because a split changes the order of
    effects.
 
+10. (changed in v0.1.198) **The key of a repeated call comes from the
+    tool start only, or from a request that a capability says carries the
+    arguments.** The reference now drops the permission requests of one
+    ACP engine by a pattern on the display text
+    (`server/host/loop-guard.ts:121-125` at `68e42e6e61`). An engine that
+    titles its card in another way gives the false chip again. Reason:
+    `AGENTS.md` gates engine behaviour by capability flags. P131 of
+    [`../../plan/turn-limits.md`](../../plan/turn-limits.md) can carry the
+    flag. This is a judgment call: no release problem of section 5 names
+    a false repeat chip.
+
 **Problems of `changelog.md` section 5 in this feature:**
 
 - **(1) A turn or a wait that does not end.** Yes, in part. The limits of 3.3
@@ -967,6 +1078,15 @@ Our state at this commit (ours):
   driver is an example: it adds steered text only between rounds
   (`openai-chat.ts:207`, `:626`). One timed-out MCP server stops alone, and
   the other tools still work (`chat-mcp-tools.ts:916-921` at `238f2c67e`).
+- **(4) Sign-in to an engine, and engine CLIs that change** (changed in
+  v0.1.198). The repeat chip read the display text of one ACP engine's
+  permission card as the key of the call, so different calls looked the
+  same. The fix is a pattern on that text
+  (`server/host/loop-guard.ts:121-125` at `68e42e6e61`).
+- **(1) again** (changed in v0.1.198). The engine gate adds one more wait
+  with no time limit of its own before a turn starts. In practice it is
+  short: the updater shuts the gate only for the file moves of a switch
+  (`server/engine-updates.ts:248-256`, `:291-293` at `68e42e6e61`).
 
 ## 9. Not verified
 
@@ -1003,3 +1123,19 @@ Our state at this commit (ours):
   (`codex.ts:447`, `pi-mcp-extension.ts:772`) were read.
 - How long a local model request can wait in the server queue in a real
   run. Nobody measured it.
+
+**Not verified in the update to `68e42e6e61` (v0.1.198):**
+
+- The range `26a102f16..2bd09a761d`. Batch 21 gave it no commit for this
+  file. In that range `server/drivers/acp/core.ts`, `server/drivers/codex.ts`,
+  `server/config.ts` and `packages/phone-protocol/src/wire.ts` changed. A
+  look at the diff of `acp/core.ts` found changes of the version probe, the
+  approvals and the model list, and no change of a limit. The other diffs
+  were not read.
+- How long the engine gate stays shut in a real switch. Only the code was
+  read.
+- What a routine run, a hand-off result or a card continuation does when
+  `beginTurn` refuses it during a restart hold (`server/index.ts:7435` at
+  `68e42e6e61`).
+- Which engines other than the one named in the comment send a permission
+  request with the tool `other` and the summary `Run mcp_<name>`.

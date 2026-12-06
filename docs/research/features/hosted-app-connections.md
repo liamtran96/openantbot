@@ -10,7 +10,16 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-- **Reference commit:** five commits.
+- **Reference commit:** six commits.
+  - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up
+    to `68e42e6e61` (v0.1.198)". Updated on 2026-12-06 to commit
+    `68e42e6e61`, the tag v0.1.198. This update read only the commits of
+    the range `2bd09a761d..68e42e6e61` that worktree
+    `update-link-apps-198` owns. Of them, only `4dd22cbbb6` touches this
+    feature, through the text that sent a personal key to Composio
+    Connect. No file of the posting service or of the hosted app changes
+    in the range. The range `26a102f16..2bd09a761d` was not read for this
+    file (section 9).
   - `26a102f16` (2026-12-05, the tag v0.1.195): the section "Changes up to
     `26a102f16` (v0.1.195)" and each statement marked "(changed in
     v0.1.195)". Updated on 2026-12-05 to commit `26a102f16`, the tag
@@ -430,7 +439,9 @@ tag --contains` gives v0.1.193 for each commit.
      which part of an ACP engine writes that text.
    - Problems of section 5: "The approval model changed" (v0.1.176,
      v0.1.186), repeated: one more parse of the tool name decides a grant.
-2. **Composio Connect in the server text** (`1df9e98ef`). A personal
+2. **Composio Connect in the server text** (`1df9e98ef`) (changed in
+   v0.1.198: the refusal is gone, see the section "Changes up to
+   `68e42e6e61` (v0.1.198)"). A personal
    Composio key (`uak_`) gets a 400 with this text: "This is a personal
    Composio key. Connected apps here need a project key (it starts with
    ak_) from your Composio project's settings. To use the apps you
@@ -531,6 +542,55 @@ section "Changes up to `26a102f16` (v0.1.195)".
    (`:835`), serves the link routes (`:840-842`) and runs an hourly sweep
    (`:892`). [`mcp-server.md`](mcp-server.md) section 3.8 describes it.
    The app connection routes of this file do not change.
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads the owned commit `4dd22cbbb6` ("Sign in with Composio
+and use your Composio For You apps", #8780) for this feature only. Each
+line is at `68e42e6e61`, unless it has another commit as a prefix.
+[`connected-apps.md`](connected-apps.md) has the whole commit in its
+section "Changes up to `68e42e6e61` (v0.1.198)".
+
+1. **The refusal that sent a personal key to Composio Connect is gone.**
+   Since v0.1.193 a personal key (`uak_`) got a 400 with a text that
+   said "sign in with Composio Connect under Apps instead"
+   (`eb9059671:server/composio-users.ts:25-26`, section "Changes up to
+   `eb9059671` (v0.1.193)", point 2). Now the key save accepts a personal
+   key, except on a shared server or while a guest is signed in
+   (`server/routes/config.ts:461-464`). The new text for a wrong key
+   names "Sign in with Composio" under the Composio key in Settings, not
+   Composio Connect (`server/composio-users.ts:328-336`).
+2. **A fourth path to the person's own Composio apps.** The paths are now:
+   1. the Composio Connect card, a hosted app with OAuth (v0.1.190,
+      section "Changes up to `54a74441f` (v0.1.190)");
+   2. a project key with this app's own Composio user;
+   3. a project key with a Composio user that the person made (v0.1.193);
+   4. a personal key, from a paste or from Sign in with Composio
+      (v0.1.198). It goes through the Composio bridge and the relay
+      (`server/composio.ts:285-290`), so the checks of the relay apply
+      to it (`connected-apps.md` section 3.9). P1053 of
+      `docs/plan/hosted-app-connections.md` says that the Composio
+      Connect card does not have the outbound hold of the bridge.
+   - Section 6 of `changelog.md`: the two paths of v0.1.190 became three
+     in v0.1.193 and four in v0.1.198.
+3. **No file of this feature changes.** `git log 2bd09a761d..68e42e6e61`
+   on `server/postiz/`, `server/mcp-oauth.ts`, `server/auto-approve.ts`,
+   `server/provider-tool-allow.ts` and
+   `packages/phone-protocol/src/outbound.ts` gives no commit in this
+   range.
+4. **Lines that moved** in `server/routes/config.ts`, from the diff
+   `2bd09a761d..68e42e6e61` (the same file as at `26a102f16` for these
+   lines):
+
+   | Old (at `26a102f16`) | At `68e42e6e61` |
+   |---|---|
+   | `:453-454` (the refusal of a personal key) | gone. The key save is `:452-479` |
+   | a line from 18 to 88 | 2 higher |
+   | a line from 90 to 452 | 3 higher |
+   | a line from 461 | 15 higher |
+
+   The other citations of this file are at older commits, and the reader
+   did not map them.
 
 ## 2. Files read completely
 
@@ -1628,3 +1688,11 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
   - The tests of `5f6c54751` were not run. Only the names of
     `server/postiz/service.test.ts` and
     `server/host/team-connections-host.test.ts` were read.
+- From the update to v0.1.198:
+  - The range `26a102f16..2bd09a761d` (v0.1.196 and v0.1.197) was not
+    read for this file. Batch 21 gave it no owner. `git log` of that
+    range on `server/postiz/`, `server/mcp-oauth.ts`,
+    `server/auto-approve.ts` and `server/provider-tool-allow.ts` is
+    empty.
+  - Whether the UI still shows the Composio Connect card next to Sign in
+    with Composio. The UI was not read (backend rule).
