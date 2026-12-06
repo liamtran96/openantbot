@@ -8,8 +8,15 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at eight commits:
+Read at nine commits:
 
+- Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198: the
+  section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes, with
+  lines at `68e42e6e61`. Three readers read the two commits of the range
+  `2bd09a761d..68e42e6e61` that worktree `update-vault-198` owns: the mask
+  of the Vault for each bot (`6a5d8a1370`) and sign-ins in an embedded
+  frame (`ac9d63cf90`). Other commits of v0.1.198 that change cited files
+  (for example `37ad3184ba` and `b2881446e3`) belong to other worktrees.
 - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197: the
   section "Changes up to `2bd09a761d` (v0.1.197)" lists the changes, with
   lines at `2bd09a761d`. Three readers read the commits of the range
@@ -1304,6 +1311,86 @@ gives only their line shifts and did not read their hunks:
 `server/drivers/acp/core.ts` (several hunks, from 1418: -17) and
 `server/workspace-backup.ts` (one-line hunks, no shift except 160 to 163:
 +1).
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads two commits of the range from `2bd09a761d` (the tag
+v0.1.197) to `68e42e6e61` (2026-12-06, the tag v0.1.198). Each line number
+in this section is at `68e42e6e61`. The lead checked the key lines again
+in the code. The details are in three other research files. This section
+gives what changes in the security model.
+
+| Change | Commit | File and line | Details in |
+|---|---|---|---|
+| A saved login, a saved secret and a card value are masked only in the text of the bots that may use them | `6a5d8a1370` | `server/vault-store.ts:590-602`, `:639`; `server/secret-vault.ts:109`, `:272-284`; `shared/redact.ts:151-157` | `vault-bitwarden.md`, `write-only-secrets.md` |
+| The transcript, the memory, the run records, the server log and the notification of a failed turn are masked for one bot | `6a5d8a1370` | `server/store.ts:1122`; `server/workspace.ts:201`; `server/index.ts:7910`, `:8168` | `file-modes-atomic-writes-redaction.md` |
+| A login can fill an embedded frame. The top page, the frame and each ancestor must match the login | `ac9d63cf90` | `server/login-fill.ts:477-479`, `:615-634`, `:567-568` | `vault-bitwarden.md` |
+| The hold of page scripts after a frame fill covers the whole tab, then falls back to the URL | `ac9d63cf90` | `server/browser-secret-hold.ts:37-65` | `vault-bitwarden.md` |
+
+1. **The mask is now a rule of access, not a rule for all text.** Before
+   v0.1.198, the server masked each saved value in every text that it
+   stored, logged or gave to a bot. Now the server masks a held value only
+   in the text of the bots that may use it, and of their browser mates
+   (`shared/redact.ts:140-157`, `server/index.ts:2740`). A text with no bot
+   id still masks every value (`shared/redact.ts:153`).
+   - Still masked for every bot: the shapes of keys and tokens
+     (`shared/redact.ts:165-173`), the mailbox passwords
+     (`server/index.ts:735`), the "Sign in with Boat" tokens
+     (`server/boat-sign-in.ts:185`, so the claim of the section "Changes
+     up to `54a74441f`" about these tokens stays true), the GitHub tokens
+     and the provider credentials of the Vault
+     (`server/vault-store.ts:595-599`).
+   - A value of a login that bot A may not use stays as written in a text
+     of bot A. That text goes into the message database
+     (`server/store.ts:1122`), the memory files that go into backups
+     (`server/workspace.ts:200-201`), the server log (`server/index.ts:8168`,
+     `:9789`) and the notification of a failed turn (`server/index.ts:7910`,
+     `:8465`).
+   - A text that one bot writes and another bot reads uses the scope of
+     the writer in two places: the result of a hand-off
+     (`server/index.ts:3922`) and the triggers of another bot
+     (`server/app-trigger-host.ts:189-193`). So a reader that may use a
+     login can get its value as written.
+2. **Where a password can go in a page.** A password now goes into an
+   embedded frame only when the top page, the frame and each ancestor
+   frame pass the origin check of the login (`server/login-fill.ts:477-479`,
+   `:620`). A script into the frame runs only when the real origin of the
+   document equals the listed origin (`:567-568`). The frame must keep its
+   document and its parent (`server/browser/login-frames.ts:53-58`). But a
+   login that is not kept to its exact hosts fills a frame on any host of
+   its registrable site (`shared/logins.ts:176-179`).
+3. **Open risk: a frame that keeps a password.** A frame fill holds page
+   scripts in the whole tab until its clear runs. After 30 failed retries
+   (about 90 s from the fill) the hold falls back to the URL of the top
+   page (`server/browser-secret-hold.ts:43-49`). Then the password can stay
+   in the field of the frame, and page scripts are allowed on another top
+   URL. A script runs in the main document
+   (`server/browser/login-frames.ts:111`), so it can read the field only
+   when the frame has the same origin as the top page. This is derived,
+   not tested.
+4. **Problems of section 5 of `changelog.md`.** The theme "A secret or an
+   access right in the wrong place" (for example v0.1.154 and v0.1.193)
+   comes again: secrets on disk, in the log and in backups. The frame
+   rule is a new guard of the same theme.
+5. **Claims of this file that change.**
+   - Section 4, the row "A secret reference" (`server/secret-vault.ts:20`,
+     `:103-109`): the value is now held for the mask only for the bot of
+     the card, at `:22` and `:96-111` (`saveRef` calls `mintRef`, which
+     holds the value at `:109`).
+   - Section 4, the row "A secret as a file" (`server/secret-vault.ts:111-149`):
+     the same, at `:113-151` (`writeFile` holds the value at `:149`).
+6. **Lines that moved** from `2bd09a761d` to `68e42e6e61`, for the cited
+   files that the two commits change: `server/secret-vault.ts` from line
+   12, +2, from 271, +4, from 273, +5. `server/vault-store.ts` from 14, +1,
+   from 590, +3, from 600, +8, from 604, +9, from 676, +23.
+   `server/host/browser.ts` from 45, +1, from 717, +2. `server/index.ts`
+   from 869, -2, from 2672, 0, from 7489, -1, from 7502, -2. The lines of
+   `server/host/secret-cards.ts`, `server/live-call-controller.ts` and
+   `server/vault/providers.ts` do not move.
+7. **Not verified.** Whether a packaged server writes `console.warn` to a
+   file on disk. Whether the frame script, which has the password in its
+   text, runs in a world that page scripts cannot see
+   (`server/login-fill.ts:39`).
 
 ## 2. Files read completely
 

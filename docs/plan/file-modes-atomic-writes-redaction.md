@@ -338,3 +338,75 @@ parts at `eb9059671` (corrected in place). The map starts from the line at
 - `server/drivers/openai-chat.ts`: `:467` is `:473`, `:526` is `:532`.
 - `server/runtime/store.ts`: `:236-240` is `:238-242`.
 - `server/team-connections.ts`: `:346` is `:400`.
+
+## Update to `68e42e6e61` (v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference below is at
+`68e42e6e61` (the tag v0.1.198). The agent numbered the proposals of this
+update P1620 to P1625. The main session gives the P-numbers. P1621 to P1625 are in
+[`vault-bitwarden.md`](vault-bitwarden.md).
+
+### New proposals
+
+- **P1620 (step 6, with P24 and P25). The log, a notification and a backup
+  mask every saved value. The scope of one bot applies only to the text of
+  that bot.**
+  - Kind: better than the reference. It answers the release problem "A
+    secret or an access right in the wrong place" of section 5 of
+    `changelog.md` (v0.1.154, v0.1.193).
+  - **Problem in the reference:** since v0.1.198 the mask of a held value
+    takes the bot whose text it is, with one optional `botId`
+    (`shared/redact.ts:151-159`). The server also uses that scope for text
+    that is not the text of a bot: two server log lines
+    (`server/index.ts:8168`, `:9789`) and the "turn-failed" notification
+    (`:7910`, `:8465`). Memory files take it too, and they "travel in
+    backups" (`server/workspace.ts:200-201`). So the password of a login
+    that bot A may not use goes as written into the log, to a phone and
+    into a backup when bot A writes it. Before v0.1.198 it was masked. The
+    same theme came in v0.1.154 (streamed text masked only "once the
+    message is saved") and v0.1.193 (a backup that carried the mailbox
+    passwords).
+  - The reason of the reference for the scope stays valid for the text of
+    a bot: "another bot that wrote the same word had it replaced in its
+    reply, digest and tool output" (commit `6a5d8a1370`). So P1620 keeps the
+    scope for the reply, the digest, the tool output and the transcript
+    that the bot replays. A log line, a notification and a backup are not
+    text that a bot reads, so an ordinary word masked there costs little.
+  - What:
+    - Two functions in `bot-core`, with no optional argument:
+      `mask_all(text)` and `mask_for(text, BotId)`. `BotId` is a type, so a
+      caller cannot pass an empty string or forget the bot.
+    - The `tracing` layer, each notification and each backup export use
+      `mask_all`.
+    - `mask_for` builds one set of values for the bot and its browser
+      mates, and scans the text one time. The reference runs each scrubber
+      once for each viewer (`shared/redact.ts:155`). This part is a
+      judgment call.
+  - A memory file that goes into a backup is masked with `mask_all` when
+    the backup is written. The read into the prompt is P211.
+
+### New facts for the proposals that exist
+
+- **P24** (the redaction rules): the shapes of keys and tokens are still
+  masked in every text (`shared/redact.ts:165-173`). Only the held values
+  depend on the bot. The mailbox passwords and the "Sign in with Boat"
+  tokens are still masked for every bot (`server/index.ts:735`,
+  `server/boat-sign-in.ts:185`).
+- **P25** (where the redaction runs): the reference now masks the stored
+  transcript (`server/store.ts:1122`, `:1144`), the tool input and output
+  (`server/index.ts:6391`, `:6408`), the live reply (`:6294`), memory
+  (`server/workspace.ts:201`), digests (`server/digest.ts:87-88`), routine
+  runs (`server/routines.ts:1287`) and saved tool results
+  (`server/tool-results.ts:38`) for one bot. The event log of the bus
+  still masks every value (`server/redact.ts:17`). Option c of P25 (the
+  store, the log and the events) needs to say which scope each boundary
+  uses. P1620 gives an answer.
+
+### Lines that moved
+
+- `shared/redact.ts`: `redactSecretsInText` is now at `:159-175` (was
+  `:147-163`). The held scrubbers are at `:125-157`.
+- `server/message-redaction.ts`: `redactBotAuthored` is now at `:8-149`.
+- `server/store.ts:1133` (the database write of 3.8) is `:1122` and
+  `:1144`.

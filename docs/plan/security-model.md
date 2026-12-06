@@ -707,3 +707,35 @@ of the bot link are P1587 to P1591 in [`remote-bots.md`](remote-bots.md).
   `:149-178` (bind) is now `:170-201`, and `:110-117` (the 421 guard) is
   now `:131-138`.
 - `server/index.ts`: lines 717 to 916 and lines from 7669 move by +1.
+
+## Update to `68e42e6e61` (v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference below is at
+`68e42e6e61`. The agent numbered the proposals of this update P1620 to P1625.
+The main session gives the P-numbers. They are in
+[`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md)
+(P1620) and [`vault-bitwarden.md`](vault-bitwarden.md) (P1621 to P1625).
+
+### New facts for the proposals that exist
+
+- For `docs/threat-model.md` (before step 9): since v0.1.198 a saved
+  secret of the reference is masked only in the text of the bots that may
+  use it (`server/vault-store.ts:639`, `shared/redact.ts:151-157`). A
+  value of a login that a bot may not use can now reach the message
+  database, the log, a notification and a backup as written
+  (`server/store.ts:1122`, `server/index.ts:8168`, `:7910`,
+  `server/workspace.ts:200-201`). P1620 answers it.
+- The frame rule of a login fill is a new guard of the reference: the top
+  page, the frame and each ancestor must match the login, an opaque origin
+  gets nothing, and the frame document must stay bound
+  (`server/login-fill.ts:477-479`, `:567-568`, `:620`,
+  `server/browser/login-frames.ts:53-58`). P1623 and P1624 are for the day the
+  bot browser comes into the plan.
+
+### Lines that moved
+
+- `server/secret-vault.ts`: from line 12, +2. From 271, +4. From 273, +5.
+- `server/vault-store.ts`: from 14, +1. From 590, +3. From 600, +8. From
+  676, +23.
+- `server/index.ts`: from 869, -2. From 7489, -1. From 7502, -2.

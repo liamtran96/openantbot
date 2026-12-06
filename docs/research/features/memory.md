@@ -30,6 +30,15 @@ section "Changes up to `26a102f16` (v0.1.195)" gives only the changes of
 the range `eb9059671..26a102f16`, because this file was last updated at
 `eb9059671`.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
+section "Changes up to `68e42e6e61` (v0.1.198)" gives only what the
+commit `6a5d8a1370` (the mask of the Vault for each bot) changes. Worktree
+`update-vault-198` owns it. The range `26a102f16..2bd09a761d` (v0.1.196 and
+v0.1.197) and the other commits of v0.1.198 are not read for this file.
+The cited files that change only there (for example
+`server/engine-memory.ts`, `server/memory-upkeep.ts` and
+`server/routes/bot-memory.ts`) are not mapped again.
+
 In quoted text from the reference, `<product>` replaces the product name, and
 `<data folder>` replaces the data folder of the reference.
 
@@ -750,6 +759,84 @@ The files of this update have these line counts at `26a102f16`:
 `server/recent-work.ts` 162, `server/reply-habits.ts` 22,
 `server/team-memory.ts` 388, `server/team-memory-requests.ts` 186,
 `server/drivers/agents-team-memory-tool.ts` 47.
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads the commit `6a5d8a1370` ("Vault: mask a login only in
+the text of the bots allowed to use it") of the range from `2bd09a761d`
+(the tag v0.1.197) to `68e42e6e61` (2026-12-06, the tag v0.1.198). Each
+line number in this section is at `68e42e6e61`. The lead checked the key
+lines again in the code. The rule of the mask is in
+`file-modes-atomic-writes-redaction.md`, section "Changes up to
+`68e42e6e61` (v0.1.198)".
+
+| Change | File and line | Sections it changes |
+|---|---|---|
+| Each memory write masks only the held values of the bot of the workspace and its browser mates | `server/workspace.ts:201`, `:355`, `:424`, `:482`, `:501`, `:553`; `server/memory-store.ts:246`; `server/thread-notes.ts:88` | 3 (`updateMemory` steps 3 and 6, the daily log, topics) |
+| The journal masks `before` and `diff` for the bot of the journal | `server/memory-journal.ts:332`, `:350` | the journal |
+| A digest masks the reply and the error for the bot of the turn | `server/digest.ts:87-88` | the digest |
+
+1. **Memory is masked for its own bot on write.** Each write of the server
+   passes the bot id of the workspace to `redactSecretsInText`:
+   `MEMORY.md` (`server/workspace.ts:201`), a new entry of
+   `editMemoryText` (`:355`), the undated lines of the result (`:424`), a
+   line of the daily log (`:482`), a named log file (`:501`), a topic file
+   (`:553`), a document of the memory API (`server/memory-store.ts:246`)
+   and a note of a conversation (`server/thread-notes.ts:88`). A held
+   value that this bot (or a bot that shares its browser) may not use
+   stays as written. A room or member memory layer counts as its base bot
+   (`server/vault-store.ts:638-639`). The commit message: "a value kept to
+   that bot must stay masked in the layer's memory log."
+2. **The read into the prompt does not mask.** `loadMemory`
+   (`server/workspace.ts:159-182`) and `readMemoryFile` (`:186-195`) give
+   the file as it is. So the mask depends on the access of the bot at the
+   time of the write. A value that a bot wrote while it had no access
+   stays as written. When the person later gives that bot the login, the
+   value goes into each prompt of a bot that may now use it. This is
+   derived from the code. No test covers it.
+3. **Backups.** The comment says that memory "travels in backups"
+   (`server/workspace.ts:200`). A backup can now carry the value of a
+   saved login that a bot with no access wrote in its memory.
+4. **The journal.** `before` and `diff` are masked for the bot of the
+   journal (`server/memory-journal.ts:332`, `:350`). A row "contained
+   sensitive text that was hidden, so it cannot be restored exactly"
+   (`:335`) now comes only for the values of this bot. So more rows can be
+   undone.
+5. **The digest.** The first sentence of the reply and the error are
+   masked for the bot of the turn (`server/digest.ts:87-88`, test
+   `server/digest.test.ts`, "masks the digest for its own bot only"). A
+   stopped turn passes `botId: ""` (`server/turn-outcome.ts:80`), which
+   masks every value. Its reply is empty.
+6. **Texts that cross between bots still mask every value:** team memory
+   (`server/team-memory.ts:78`, `:211`), the facts of About me
+   (`server/profile-learned.ts:77`) and the fact check of the dream
+   (`server/memory-fact-checks.ts:10`).
+7. **Problems of section 5 of `changelog.md`.** The theme "A secret or an
+   access right in the wrong place": in v0.1.193 "a full workspace backup
+   no longer carries the mailbox passwords". Now a backup can carry a
+   saved login password in the memory of a bot with no access (item 3).
+8. **Claims of this file that change.**
+   - Section 3, `updateMemory` step 3: "The new text is redacted
+     (`:355`)". Now redacted with the held values of this bot and its
+     browser mates only. Step 6: "Write `MEMORY.md` atomically, redacted"
+     (`:199-204`): the same.
+   - The journal: "`before`: the full earlier text, redacted" and "`diff`:
+     a unified diff, redacted": now redacted for the bot of the journal.
+   - "What this file adds to earlier research": memory "is redacted where
+     every" write path runs. Still true, with the scope of the bot.
+9. **Lines that moved** from `26a102f16` to `68e42e6e61`, for the cited
+   files that the commit changes: `server/workspace.ts` from line 19, -2.
+   `shared/redact.ts` from 141, +11, from 142, +12. `server/index.ts` from
+   717, +1, from 868, -1, from 921 to 2671, -2, from 7489, -1, from 7502,
+   -2, from 7669, -1. The lines of `server/digest.ts`,
+   `server/memory-journal.ts`, `server/memory-store.ts`,
+   `server/thread-notes.ts`, `server/store.ts`, `server/redact.ts` and
+   `server/host/reply-voice-notes.ts` do not move.
+10. **Files read for this update.** The diff of `6a5d8a1370` for each file
+    above, and at `68e42e6e61` the lines named. No file was read
+    completely.
+11. **Not verified.** Whether a Chief or a coordinator reads the digests of
+    other bots (`server/digest.ts:87-88` masks for the bot of the turn).
 
 ## 2. Files read completely
 

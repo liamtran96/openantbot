@@ -7,7 +7,15 @@ with Undo, the record of an approval result, old cards that close, a narrow
 inspector" of [`../reference-features.md`](../reference-features.md). It is
 for step 10 of [`../../plan/README.md`](../../plan/README.md).
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
+    section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes, and
+    each line number in it is at `68e42e6e61`. Only the two commits that
+    worktree `update-vault-198` owns were read (`6a5d8a1370` and
+    `ac9d63cf90`). The range `26a102f16..2bd09a761d` (v0.1.196 and
+    v0.1.197) is not read for this file. The cited files that change only
+    in that range (for example the drivers and `server/request-auth.ts`)
+    are not mapped again.
   - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
     section "Changes up to `26a102f16` (v0.1.195)" lists the changes, and
     each line number in it is at `26a102f16`. Only what the range
@@ -111,7 +119,8 @@ Special terms, each explained one time:
   "configured", a one-use reference, or a path to a private file.
 - **Held value:** a secret that the server knows by its exact value. The
   server masks it as `••••••`. A window cannot do this, because only the
-  server holds the values.
+  server holds the values. Since v0.1.198 the server masks it only in the
+  text of the bots that may use it (section "Changes up to `68e42e6e61`").
 - **Inspector:** a side panel with three tabs: the run log, the runtime
   events and the raw engine messages of one thread.
 - **Vault:** the encrypted store of the reference project for secrets that
@@ -717,6 +726,76 @@ about any tool of a person's own server (`server/email/tools.ts:54`). The outbou
 The release note of v0.1.195 says that a bot moves mail "after asking you,
 as they do before sending". The code asks only as it asks about other
 tools. `connected-apps.md` proposal P1497 raises this.
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads two commits of the range from `2bd09a761d` (the tag
+v0.1.197) to `68e42e6e61` (2026-12-06, the tag v0.1.198). Each line number
+in this section is at `68e42e6e61`. The lead checked the key lines again
+in the code.
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| The fields of a card in a bot message are masked only with the held values of the author bot | `6a5d8a1370` | `server/store.ts:1122`, `:1144`; `server/message-redaction.ts:8-11` | 1 (glossary), the table "Where masking runs" |
+| A secret card value is masked only in the text of the bot of the card | `6a5d8a1370` | `server/secret-vault.ts:109`, `:149`, `:272-284` | the secret card |
+| The hold of page scripts after a fill in an embedded frame covers the whole tab | `ac9d63cf90` | `server/browser-secret-hold.ts:9-10`, `:37-65`; `server/login-fill.ts:800-812` | the table of the security parts |
+
+1. **The mask of a stored card** (`6a5d8a1370`). The store gives
+   `redactBotAuthored` the bot of the message: `from.botId`, else the bot
+   of the thread (`server/store.ts:1122`, `:1144`). A room thread has no
+   owner bot, so a room message with no `from` masks every value. Each
+   card field is cleaned with that bot id
+   (`server/message-redaction.ts:10-11`). So a value of a login that the
+   author bot may not use stays as written in the summary, the held text
+   and the answer of a card (`:48-51`).
+2. **"Always allow" for a command** (`6a5d8a1370`). The store drops
+   `commandAllowlist` when the clean changes the command or the folder
+   (`server/message-redaction.ts:52-55`). The clean now uses the scope of
+   the author bot. So a command that has a value of a login that this bot
+   may not use keeps its "always allow" button (derived from the code).
+   Before, the button was
+   dropped. The rule stays: a card never offers to remember a command
+   that has a value that this bot may use.
+3. **The secret card** (`6a5d8a1370`). The value that a person types on a
+   card is held for the mask only for the bot that asked
+   (`server/secret-vault.ts:109`, `:149`). `write-only-secrets.md` has the
+   details.
+4. **The hold after a fill** (`ac9d63cf90`). The 60 s hold of page scripts
+   stays for a fill in the top document. A fill in an embedded frame holds
+   the whole tab, and the clear runs after 60 s. When the clear fails, it
+   is tried again each 1 s, 30 times at most. Then the hold goes by the URL
+   of the fill only (`server/browser-secret-hold.ts:16-18`, `:37-65`).
+   `vault-bitwarden.md` has the details.
+5. **Claims of this file that change.**
+   - The table "Where masking runs", row "A bot message when it is
+     stored": `server/store.ts:1136` and `server/message-redaction.ts:7-146`
+     are now `server/store.ts:1122` and `server/message-redaction.ts:8-149`,
+     with the held values of the author bot only.
+   - The table of the security parts, row "Saved logins":
+     `server/login-fill.ts` has 969 lines (was 758), and
+     `server/browser-secret-hold.ts` has 75 (was 60). The hold of a frame
+     fill covers the whole tab (item 4).
+6. **Lines that moved** from `26a102f16` to `68e42e6e61`, for the cited
+   files that the two commits change:
+   - `server/message-redaction.ts`: from line 8, +1. From 9, +3.
+   - `shared/redact.ts`: from 141, +11. From 142, +12.
+   - `server/secret-vault.ts`: from 12, +2. From 271, +4. From 273, +5.
+   - `server/vault-store.ts`: from 14, +1. From 590, +3. From 600, +8.
+     From 604, +9. From 676, +23.
+   - `server/browser-secret-hold.ts`: from 9, +2. From 14, +5. From 38,
+     +14. From 46, +15.
+   - `server/index.ts`: from 717, +1. From 868, -1. From 921 to 2671, -2.
+     From 7489, -1. From 7502, -2. From 7669, -1.
+   - The lines of `server/store.ts`, `server/harness/public-reply.ts`,
+     `server/host/secret-cards.ts` and `server/redact.ts` do not move.
+     `server/login-fill.ts` grows by 211 lines.
+7. **Not verified.** Where the command of an accepted "always allow" comes
+   from. The server saves `remembered.candidate` from `pendingCommandRules`
+   (`server/index.ts:4757`, `:4772`) into `command-allowlist.json` with
+   mode 0600 (`server/index.ts:732`, `server/command-allowlist.ts:144-148`).
+   If the button of item 2 can save a command that has the password of a
+   login that the bot may not use, that password goes into this file as
+   written. The gate on `pendingCommandRules` was not read.
 
 ## 2. Files read completely
 
