@@ -465,3 +465,111 @@ number below is at `26a102f16`.
   move.
 - `server/cloud-team-admin.ts:34-36` and `:37-40` do not move in this
   range.
+
+## Update to `68e42e6e61` (v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference below is at
+`68e42e6e61` (the tag v0.1.198). The agent numbered the proposals of this
+update P1620 to P1625. The main session gives the P-numbers. P1620 is in
+[`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md).
+P1623 and P1624 are for the day the bot browser comes into the plan. It is
+"not planned" now.
+
+### New proposals
+
+- **P1621 (with P1620). A text that one bot writes and another bot reads is
+  masked for both bots.**
+  - Kind: better than the reference. The theme is "A secret or an access
+    right in the wrong place" of section 5 of `changelog.md`, but no
+    release names this case. It is a judgment call, so the author can keep
+    the reference.
+  - **Problem in the reference:** the result of a hand-off goes into the
+    thread of the parent bot masked only for the child bot
+    (`server/index.ts:3922`). A managing bot that lists the triggers of
+    another bot gets the run output masked for the target bot
+    (`server/app-trigger-host.ts:189-193`). So when the parent may use a
+    login and the child may not, the parent reads the password of that
+    login as written. The rule of the reference says that a bot sees the
+    values that it may use only as `••••••`.
+  - What: a text that crosses from one bot to another (a hand-off result,
+    a room line, a listing of the records of another bot) is masked with
+    the union of the values of the writer and of the reader.
+- **P1622 (with linked managers). A held value from a linked manager keeps
+  the id of its item, and the mask reads the bots of the item at each
+  scrub.**
+  - Kind: better than the reference. A judgment call: no release problem.
+  - **Problem in the reference:** a held value keeps the bots of the
+    moment when it was held, for the life of the process
+    (`server/vault-store.ts:665-672`). For a saved local login this does
+    no harm: its stored password is also in `secretValuesFor` with the
+    current `bots` (`:596`). But a value read from 1Password or Bitwarden
+    is held only with the bots of the item at the time of the read
+    (`server/bot-logins.ts:146`, `:155`, `:162`). When the person then
+    gives the item to one more bot, that bot sees the value as written
+    until the next read. This is derived from the code.
+  - What: the held value stores the id of the item. The mask reads the
+    current bots of the item, as it does for the saved logins
+    (`server/vault-store.ts:596`).
+- **P1623 (when the bot browser comes into the plan). A secret goes into an
+  embedded frame only on the origin of the top page or on a saved sign-in
+  host.**
+  - Kind: better than the reference. The theme is "A secret or an access
+    right in the wrong place" (v0.1.113, "Web pages no longer get owner
+    access"), but no release names this case. A judgment call.
+  - **Problem in the reference:** a login that is not kept to its exact
+    hosts fills a frame on any host of its registrable site
+    (`server/login-fill.ts:620`, `shared/logins.ts:176-179`). So a frame
+    on another subdomain of the site, for example a subdomain with content
+    of users, can get the password when the top page embeds it.
+  - What: the frame rule needs the origin of the frame to equal the origin
+    of the top page, or a host of `hosts` of the login. Keep the other
+    rules of the reference: each ancestor matches, no opaque origin, the
+    document stays bound (`server/login-fill.ts:567-568`,
+    `server/browser/login-frames.ts:53-58`).
+- **P1624 (when the bot browser comes into the plan). A clear of a frame
+  that cannot run ends with a reload of the frame, not with a hold by
+  URL.**
+  - Kind: better than the reference. A judgment call. The theme is "A
+    secret or an access right in the wrong place", but no release names
+    it. The risk is real only for a frame with the origin of the top page.
+  - **Problem in the reference:** after 30 retries of the clear (about 90
+    s from the fill), the hold of a frame fill goes by the URL of the top
+    page only (`server/browser-secret-hold.ts:43-49`). When the top URL
+    then changes and the frame stays, page scripts are allowed again, and
+    the password can still be in the field of the frame (test
+    `server/browser-secret-hold.test.ts:69-82`).
+  - What: at the limit, the server reloads the frame or closes the tab,
+    and keeps the hold of the whole tab until one of them is done. A hold
+    with a clear also gets an end in time.
+- **P1625 (when `fill_login` comes into the plan). Each outcome of a fill is
+  a typed value.**
+  - Kind: better than the reference. A judgment call: no release problem.
+    Our rule in `AGENTS.md` is that the runtime returns typed refusals.
+  - **Problem in the reference:** each refusal of a fill is free text
+    (`server/login-fill.ts:692-767`,
+    `server/host/fill-login-turn.ts:82-114`). A test or a window must
+    match English words to know what went wrong.
+  - What: an enum (moved, reset, unconfirmed, no control, turn ended,
+    browser busy, and others). The words come from the enum.
+
+### New facts for the proposals that exist
+
+- **P19 and P22** (the secret stores): the mask now reads the `bots` of
+  each saved login and saved secret (`server/vault-store.ts:590-602`,
+  `:639`). The provider credentials stay masked for every bot
+  (`:595-599`). A port of the Vault needs the `bots` field on each held
+  value.
+- **The facts of `fill_login`**: the turn of `fill_login` is recorded for
+  the first time (`server/host/fill-login-turn.ts:45-116`). The bot gets
+  only `ok` and the text (`:108`). The turn claims the browser as a
+  resource (`:87-89`). Our runtime has the same pattern of a resource for
+  each turn.
+
+### Lines that moved
+
+- `server/index.ts:744` (the hold of a linked value) is `:749`.
+- `server/bot-logins.ts:145`, `:154`, `:161` are `:146`, `:155`, `:162`.
+- `server/vault-store.ts:629-639` (`remember`) is `:655-673`.
+  `secretValues()` is now `secretValuesFor(botId?)` at `:590-602`.
+- `server/login-fill.ts:665`, `:679-682` are `:839`, `:855-856`.

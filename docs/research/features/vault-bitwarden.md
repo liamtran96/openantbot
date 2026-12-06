@@ -7,7 +7,16 @@ it has no step of [`../../plan/README.md`](../../plan/README.md) yet. A port
 goes to `bot-core` (the provider trait, the lookup rules and the stored
 credentials) and to a crate that does I/O for the two providers (section 7).
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
+  - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
+    section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes,
+    with lines at `68e42e6e61`. Three readers read the two commits that
+    worktree `update-vault-198` owns: `6a5d8a1370` (the mask for each bot)
+    and `ac9d63cf90` (sign-ins in an embedded frame). The range
+    `26a102f16..2bd09a761d` (v0.1.196 and v0.1.197) is not read for this
+    file. Outside the two owned commits, `server/config.ts`,
+    `server/request-auth.ts` and `server/workspace-backup.ts` change, and
+    their cited lines are not mapped again.
   - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
     section "Changes up to `26a102f16` (v0.1.195)" lists the changes. Only
     what the range from `eb9059671` to `26a102f16` changes was updated.
@@ -417,6 +426,299 @@ details behind How this works."
 
    The citations at `42f86aefd` in sections 2 to 9 were not mapped,
    because the gap from `42f86aefd` to `238f2c67e` is not read.
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads two commits of the range from `2bd09a761d` (the tag
+v0.1.197) to `68e42e6e61` (2026-12-06, the tag v0.1.198). Each line number
+in this section is at `68e42e6e61`. Three readers read the diffs, and the
+lead checked the key lines again in the code. `changelog.md` has no row
+for v0.1.198 yet, so no release text is quoted.
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| A held value carries the bots that may use it. The mask of a text uses only the values of the bot whose text it is | `6a5d8a1370` | `server/vault-store.ts:590-602`, `:639`, `:655-703`; `shared/redact.ts:151-157` | 3.9, the table of section 2.6, section 4 |
+| A linked value (1Password, Bitwarden) is held for the bots of its item | `6a5d8a1370` | `server/index.ts:749`; `server/bot-logins.ts:146`, `:155`, `:162`; `server/vault/providers.ts:42` | 3.9 items 1 and 2 |
+| A filled password, TOTP key and code are held for the bots of the login | `6a5d8a1370` | `server/login-fill.ts:839`, `:855-856` | 3.8 "A login fill" |
+| A login can fill a sign-in form in an embedded frame, step by step | `ac9d63cf90` | `server/login-fill.ts:615-634`, `:551-553`, `:565-569`; `server/browser/login-frames.ts:53-75` | 3.8 |
+| The hold of page scripts covers the whole tab while an embedded frame can keep a secret | `ac9d63cf90` | `server/browser-secret-hold.ts:9-10`, `:37-65` | 3.8 |
+| `fill_login` for one turn (no research file cited this file before) | both | `server/host/fill-login-turn.ts:45-116` | 3.8 |
+
+1. **The mask for each bot** (`6a5d8a1370`). The commit message gives the
+   reason: "A login kept to some bots had its password masked in every
+   bot's text, so another bot that wrote the same word had it replaced in
+   its reply, digest and tool output even though it could not use that
+   login."
+   - **Who may use a value.** The mask reads the same field as the fill
+     access: `bots` on each saved login and saved secret (`"all"` or a list
+     of bot ids). There is no separate table for the mask. The test is
+     `visibleTo(bots, botId)` = `!botId || loginUsableBy({ bots },
+     baseBotId(botId))` (`server/vault-store.ts:639`,
+     `shared/logins.ts:208-211`). `baseBotId` reads a room or member memory
+     layer id as its base bot (`server/audience.ts:76-80`).
+   - **The values of one bot.** `secretValuesFor(botId?)` replaces
+     `secretValues()` (`server/vault-store.ts:590-602`). A login password,
+     a TOTP key and a saved secret go into the list only when `visibleTo`
+     is true (`:596`, `:600`). These values go into the list for every bot:
+     each saved GitHub token, the 1Password token, the Bitwarden client
+     secret and master password, and the Bitwarden Secrets access token
+     (`:595`, `:597-599`). `secretValues()` stays, as `secretValuesFor()`
+     with no bot id (`:604-607`).
+   - **Held values.** `HeldSecrets.filled` is now a map from the value to
+     its bots (`:643`). `remember(value, kind, bots = "all")` (`:655`): a
+     caller that gives no bots holds the value for every bot. A value that
+     is filled again gets the union of the old and the new bots (`widen`,
+     `:640`, `:665-668`). A code keeps its old bots only while the old
+     entry is still live (`:658-661`), so an expired code does not bring
+     back its old bots (test `server/vault-store.test.ts:510-518`). The
+     limits do not change: 4 characters at least, 500 filled values with
+     the oldest out first, a code for 5 minutes (`:614-616`, `:670`).
+   - **The bots of a held value do not follow the login.** A held value
+     keeps the bots of the moment when it was held, for the life of the
+     process (`:665-672`). A later change of `bots` does not change them.
+     Only a new hold adds bots. For a saved local login this does no harm,
+     because its stored password is also in `secretValuesFor` with the
+     current `bots` (`:596`). For a value of a linked manager, and for an
+     e-mailed code, the held copy is the only copy (item 2). So a bot that
+     gets the item later sees that value as written until the next read.
+     This is derived from the code.
+   - **The cache.** There is one list of value forms for each viewer
+     (`botId`, or `""` for no bot id), 32 viewers at most, first in first
+     out (`FORMS_CACHE_LIMIT`, `:617`, `:679-687`). A list is built again
+     when the store version or the version of the filled values changes
+     (`:681`). The store version goes up at each read of the file and each
+     write (`:245`, `:278`), so a change of `bots` applies at the next
+     scrub.
+   - **Browser mates.** Bots that use the same named browser profile mask
+     the values of each other. The reason in the code: "Bots that share a
+     bot's browser read the pages each other filled or typed on"
+     (`shared/redact.ts:142-143`). `scrubHeldSecrets(text, botId)` runs
+     each scrubber once for the bot and once for each mate (`:153-155`).
+     The mates come from `browserMatesOf(store.bots, baseBotId(botId))`
+     (`server/index.ts:2740`). The `guest` profile has no mates
+     (`shared/browser-mates.ts:3-6`).
+   - **What a bot that is not allowed sees.** It sees the value as it is
+     written. The tests state this: `server/vault-store.test.ts:459-479`,
+     `:494-508`, `:520-530`. With no bot id, every value is masked
+     (`shared/redact.ts:153`).
+   - The full list of the places that pass a bot id, and the risks of the
+     new rule, are in `file-modes-atomic-writes-redaction.md`, section
+     "Changes up to `68e42e6e61` (v0.1.198)".
+2. **Linked values** (`6a5d8a1370`). `BotLogins` now gets `(value, bots) =>
+   heldSecrets.remember(value, "password", bots)` (`server/index.ts:749`).
+   Each read of a linked secret holds the value for `use.secret.bots`
+   (`server/bot-logins.ts:146`, `:155`, `:162`). Each fill candidate of a
+   linked login gets the bots of the login (`server/vault/providers.ts:42`)
+   and the id of the bot that fills (`server/bot-logins.ts:112`, `:115`). A
+   code that `bw://x/totp` reads is still held as a "password" for the life
+   of the process (`server/bot-logins.ts:146`).
+3. **A login fill holds its values for the bots of the login**
+   (`6a5d8a1370`). The fill holds the code (`server/login-fill.ts:839`) and
+   the password and the TOTP key (`:855-856`) with `this.login.bots`. A
+   sign-in with no saved login (only an e-mail address) has no `bots`
+   (`:486-487`), so its e-mailed code is held for every bot
+   (`server/vault-store.ts:655`). The text of the outcome is scrubbed for
+   the bot that fills and its browser mates (`server/login-fill.ts:584`).
+4. **A sign-in in an embedded frame** (`ac9d63cf90`). The bot browser is
+   "not planned" for us, so this records only the rules of the Vault. The
+   CDP code in `server/browser/cdp/` was not read.
+   - **When the fill looks in frames.** Only when the top document shows
+     no user name box, no password box, no code box and no CAPTCHA, at
+     step 0 or after the chosen frame went away (`server/login-fill.ts:648`).
+     When the top page shows a visible `iframe` or `frame`, step 0 waits up
+     to 10 s for it (`FRAME_WAIT_MS`, `:104`, `:652`).
+   - **The rule that chooses the frame that gets a secret:**
+     1. The top page must pass the origin check of the login first
+        (`server/login-fill.ts:477-479`). The candidates come from the host
+        of the top page (`:453`). So a page of another site that embeds the
+        login's site gets no fill.
+     2. `findFrame` reads the frames in the order of the driver
+        (`:615-634`). It skips a frame unless its parent is the top
+        (`parentId === null`) or a frame that passed, and unless the URL of
+        the frame passes `loginOriginCheck` (`:620`, `:551-553`). So each
+        ancestor frame must match the login too (test
+        `server/login-fill.test.ts:360-367`).
+     3. The match is `loginMatchesHost`: one of the sign-in hosts of the
+        login, or any host of its registrable site when `exactHost` is
+        false (`shared/logins.ts:176-179`, `:142-145`). The page must be
+        https, or http on a loopback name (`:183-190`). So a frame on any
+        subdomain of the site can get the password (test
+        `server/login-fill.test.ts:155-166`: top `app.example.com`, frame
+        `accounts.example.com`). A vault-provider login has `exactHost`
+        false (section 3.8).
+     4. Each script into a frame runs only when `globalThis.origin` and
+        `location.origin` both equal the origin of the frame URL that was
+        listed (`server/login-fill.ts:567-568`). A sandboxed frame (origin
+        `"null"`) or a document whose origin changed gets nothing (tests
+        `server/login-fill.test.ts:347-358`).
+     5. The frame stays bound only while its document loader, its parent,
+        the origin of the top document and the loader of each ancestor do
+        not change (`server/browser/login-frames.ts:53-58`). When it is not
+        bound, a script gives null and a click fails with "The login frame
+        moved." (`:63-75`).
+     6. Only frames whose owner element is visible and has a size are
+        listed, 32 at most (`server/browser/login-frames.ts:12`, `:15-25`).
+     7. A frame that replaces the chosen frame is checked again from rule 1
+        (`server/login-fill.ts:643-650`, test
+        `server/login-fill.test.ts:213-242`).
+   - **How a secret goes into a frame.** In the top document, the field
+     gets the focus by script and the value goes in as typed text
+     (`server/login-fill.ts:823-830`). In a frame, the value is in the text
+     of the script `WRITE_FRAME_FIELD`, which sets the field and fires
+     `input` and `change` (`:283-294`, `:817-822`). The code comment gives
+     the reason: "Chromium's Input.insertText follows focus without a DOM
+     node ID. Keep embedded secrets bound to the marked field." (`:283`).
+     The first line of the file changed from "in-page scripts carry no
+     secret" to "Values go through private browser input" (`:1`). That the
+     script runs in a world that page scripts cannot see is said only by a
+     doc comment (`:39`). See "Not verified" below.
+   - **The steps.** One run has a budget of 25 s, longer by the wait for an
+     e-mailed code (`:105`, `:893-896`), and 3 submits at most (`:109`).
+     The secrets are read only when a step shows a password or code box
+     (`:852-857`). A step with only a user name reads no secret. New in this
+     commit:
+     - After a submit of the user name, a usable password box on the same
+       document counts as the next step (`passwordReady`, `:331`, `:926`).
+     - Text such as "Loading" or "please wait" is a wait, not an alert
+       (`:127`, `:160`, `:165-166`).
+     - When a field moved or was reset, the run clears what it typed and,
+       one time for each step, finds the fields again for up to 1.5 s
+       (`:718-733`).
+     - A frame submit clicks the marked control, else presses Enter when
+       the field has the focus (`:942-950`). One wait of 8 s follows. A
+       frame with no change gives "unconfirmed" (`:965`).
+   - **The secrets in memory.** One call reads the secrets one time and
+     keeps them for all its steps (`:853`). The call sets them to null and
+     closes the frame connection when it ends (`:679-682`). Nothing is kept
+     between two `fill_login` calls.
+   - **The clear.** For each frame that got a secret, the run runs
+     `CLEAR_SECRETS` (`:588-602`). A frame whose clear did not answer stays
+     in the list, unless the frame is gone (`:592`). A run now clears the
+     frames also after a success (`:604-608`). The failure text says "The
+     password was cleared from the page." only when the clear worked
+     (`:610-613`).
+5. **The hold of page scripts after a frame fill** (`ac9d63cf90`).
+   - The hold of a frame fill has `wholeTab: true` and always a `clear`
+     (`server/login-fill.ts:800-812`). Its URL is the URL of the top page.
+   - A `wholeTab` hold refuses page scripts in its tab at every URL
+     (`server/browser-secret-hold.ts:59-60`). The reason in the code: "An
+     embedded document can survive a change in the tab's displayed URL."
+     (`:9`).
+   - After 60 s the clear runs in the lane of the browser. When it ran, the
+     hold ends (`:42`). When it did not run, a `wholeTab` hold tries again
+     each 1 s, 30 times at most (`:16-18`, `:43`). Then it logs one line and
+     sets `wholeTab` to false (`:44-49`). From then, the hold refuses
+     scripts only on the URL of the fill, and no clear runs again. A hold
+     with a clear has no end in time (`:58`, `:63`).
+   - The commit message gives the reason for the limit: "A whole-tab hold
+     retried its clear every second without limit, reaching into the
+     browser each time while the tab stayed refused."
+   - **Open risk.** When the clear never runs, an embedded frame keeps the
+     password in its field. After about 90 s the hold goes by the top URL
+     only. When the top URL then changes and the frame stays, page scripts
+     are allowed again (test `server/browser-secret-hold.test.ts:69-82`).
+     A script runs in the main document (`server/browser/login-frames.ts:111`).
+     So it can read the field only when the frame has the same origin as
+     the top page. A frame on another subdomain is another origin. This is
+     derived, not tested.
+6. **`fill_login` for one turn** (`server/host/fill-login-turn.ts`, 119
+   lines). Its first line: "fill_login for one turn: filled by the server
+   as one browser action, answered with a status in words, never a value."
+   (`:1`).
+   1. The `email` argument is trimmed and cut to 320 characters (`:78`).
+   2. When the place of the conversation is not the browser, `elsewhere`
+      answers (`:79`, `:47-67`). The security comment: "on a screen the
+      server cannot prove which site a focused box belongs to, so a secret
+      is never typed there" (`:46`). All its answers have `ok: false`:
+      - the browser is off or cannot be used (`:52-57`).
+      - the bot has no saved logins and gave no e-mail address (`:58-61`).
+      - the run cannot move to the browser (`:62-64`).
+      - else the conversation moves to the browser of the bot, and the bot
+        must end the turn and call `fill_login` there (`:65-66`).
+   3. The browser is off: "The built-in browser is off for you here, so
+      fill_login has nothing to fill. Call request_sign_in instead."
+      (`:81-83`).
+   4. No browser engine: "The browser is not available on this computer
+      right now. Call request_sign_in instead." (`:84-85`).
+   5. The turn claims the resource `browser:<session>`. When another
+      conversation has it: "Another conversation is using this browser.
+      Wait until it finishes, then call fill_login again." (`:87-89`).
+   6. The user name is cut to 512 characters (`:90`).
+   7. `withSecretInput` runs `fillLogin` with `botId: bot.id`, and with the
+      candidates and sites of this bot only (`:92-105`).
+   8. A success with a login id marks the login as used (`:106`). A run
+      that wants a mailbox shows a Connect card for Gmail, or adds a line
+      (`:69-73`, `:107`).
+   9. The bot gets only `ok` and `text` (`:108`). The hold, the host, the
+      filled fields and the login id stay on the server.
+   10. Errors: when the person controls the browser, "The person is using
+       this browser right now. Wait for them to hand it back, then call
+       fill_login again." (`:110-111`). Else the message of the error,
+       masked for this bot (`redactSecretsInText(reason, bot.id)`, `:114`).
+   - All refusals of the fill are free text, not typed values
+     (`server/login-fill.ts:692-767`).
+7. **Problems of section 5 of `changelog.md`.** The theme is "A secret or
+   an access right in the wrong place".
+   - The mask now follows the access of each bot, as the accounts did in
+     v0.1.178 and v0.1.181. But a value of a login that a bot may not use
+     is now kept as written in that bot's text, and this text goes to disk
+     and to the logs. Before, every saved value was masked in all text.
+     `file-modes-atomic-writes-redaction.md` has the details.
+   - The frame rule is a guard of this theme. It needs the top page, the
+     frame and each ancestor to match the login, it refuses an opaque
+     origin, and it checks that the document did not change. But it also
+     lets a password go into a frame on any host of the site.
+8. **Claims of this file that change.**
+
+   | Section | Old claim | Now |
+   |---|---|---|
+   | 3.8 "A login fill" | the fill registers the password and the TOTP key as "password", and the code as "code" (`server/login-fill.ts:665`, `:679-682`) | `server/login-fill.ts:839` (code) and `:855-856` (password and TOTP key), each with the bots of the login |
+   | 3.9 item 1 | `hold = (value) => heldSecrets.remember(value, "password")` (`server/index.ts:744`) | `(value, bots) => heldSecrets.remember(value, "password", bots)` (`server/index.ts:749`) |
+   | 3.9 item 2 | `server/bot-logins.ts:145`, `:154`, `:161` | `:146`, `:155`, `:162`, with `use.secret.bots` |
+   | 3.9 item 3 | a "password" goes into a set of at most 500 (`server/vault-store.ts:629-639`) | a map from the value to its bots, 500 at most (`server/vault-store.ts:655-673`) |
+   | 3.9 item 4 | `secretValues()` masks the stored credentials (`:575-585`) | `secretValuesFor(botId?)` (`:590-602`). The stored credentials stay masked for every bot |
+   | Section 2.6 table, "Masking" | `server/vault-store.ts:588-593`, `:630-639` | `:614-616`, `:655-673`, only for the bots that may use the value |
+   | "Changes up to `fa1a92378`": masking reads the store on each scrub (`:655-657`, `:589-590`) | | still true, once for each viewer (the bot and each mate), at `:675-677`, `:592-593` |
+   | Glossary `fill_login`: "types a saved password" | | in an embedded frame, a script sets the password (`server/login-fill.ts:817-822`) |
+
+9. **Lines that moved** from `26a102f16` to `68e42e6e61`, for the cited
+   files that the two commits change:
+   - `server/vault-store.ts`: from line 14, +1. From 590, +3. From 600,
+     +8. From 604, +9. From 608, +10. From 628, +14. From 647, +21. From
+     664, +22. From 676, +23.
+   - `server/bot-logins.ts`: from 68, +1. From 112, +1.
+   - `server/index.ts`: from 717, +1. From 868, -1. From 921 to 2671, -2.
+     From 2672, 0. From 7489, -1. From 7502, -2. From 7669, -1. These
+     moves include the commits of v0.1.196 and v0.1.197.
+   - `server/login-fill.ts` grows from 758 to 969 lines. The table above
+     gives its new cited lines.
+   - `server/host/secret-cards.ts` and `server/vault/providers.ts`: the
+     lines do not move.
+10. **Files read for this update.** Completely, at `68e42e6e61`:
+    `server/login-fill.ts` (969 lines), `server/host/fill-login-turn.ts`
+    (119), `server/browser-secret-hold.ts` (75), `server/redact.ts` (48),
+    `shared/browser-mates.ts` (6). In ranges: `server/vault-store.ts`
+    (704 lines: 11-16, 60-160, 190-290, 585-704),
+    `server/browser/login-frames.ts` (142 lines: only the frame rule,
+    12-125), `shared/logins.ts` (130-215), `shared/redact.ts` (100-180),
+    `server/bot-logins.ts` (the diff), `server/index.ts` (the lines named),
+    `server/login-fill.test.ts` (1-400, 520-543 of 744),
+    `server/browser-secret-hold.test.ts` (41-82 of 114). The diffs of
+    both commits were read completely.
+11. **Not verified.**
+    - That the frame script, which has the password in its text, runs in
+      an isolated world that page scripts cannot see
+      (`server/login-fill.ts:39`, `server/browser/login-frames.ts:66`).
+      `server/browser/cdp/evaluate.ts` was not read.
+    - Whether the CDP layer logs or records the text of a frame script.
+    - Whether `agent_browser_eval` can read the field of a same-origin
+      frame after the hold falls back to the URL.
+    - Whether the `bots` of a linked secret include the grants of the
+      1Password vault and item (`server/vault-store.ts:80-83`).
+    - `gone` is also true when the parent of a frame changed
+      (`server/browser/login-frames.ts:55`). Then `clear` drops the frame
+      from its list with no clear (`server/login-fill.ts:592-594`). Whether
+      the old document can still hold the value was not checked.
 
 ## 2. Files read completely
 
@@ -982,6 +1284,9 @@ fills on any host of its site, because `exactHost` is false
 URI match setting of Bitwarden is not read.
 
 ### 3.9 Masking of a linked value
+
+Changed in v0.1.198: each held value now carries the bots that may use
+it. See the section "Changes up to `68e42e6e61` (v0.1.198)", items 1 to 3.
 
 1. `BotLogins` gets `hold = (value) => heldSecrets.remember(value,
    "password")` (`server/index.ts:744`).

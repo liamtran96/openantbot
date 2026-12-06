@@ -392,3 +392,24 @@ parts at `eb9059671` (corrected in place). The map starts from the line at
 - `server/index.ts`: `:11620` is `:11615`, `:11624` is `:11619`.
 - `server/live-codex.ts`: `:57-58` is `:61-62`.
 - `server/routes/config.ts`: `:135` is `:137`, `:295` is `:298`, `:635` is `:638`.
+
+## Update to `68e42e6e61` (v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference below is at
+`68e42e6e61`. This update has no new proposal here. P1620 is in
+[`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md).
+
+### New facts for the proposals that exist
+
+- **P20 and P1184** (a secret type, one redaction): the value of a secret
+  card is now held for the mask only for the bot of the card
+  (`server/secret-vault.ts:109`, `:149`). `scrub` skips it for another bot
+  (`:274-284`). A room or member memory layer of the bot counts as the
+  bot (`:277`). The one redaction of P20 needs the bot that may use each
+  value, and P1620 says which texts use that scope.
+
+### Lines that moved
+
+- `server/secret-vault.ts`: `:20` is `:22`, `:21` is `:23`, `:107` is
+  `:109`, `:146-147` is `:148-149`, `:285-290` is `:290-295`.
