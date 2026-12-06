@@ -634,6 +634,9 @@ This part reads two commits of batch 22: stage (b) of Threads in SQLite
      (`server/doctor/start.ts:72-82`). Since v0.1.198 this can occur after
      the check of `messages.db` that runs after the listener. A failed
      write is logged, and the doctor runs again at the next start (`:78-80`).
+
+### The mask for each bot (worktree `update-vault-198`)
+
 This section reads one commit of the range from `2bd09a761d` (the tag
 v0.1.197) to `68e42e6e61` (2026-12-06, the tag v0.1.198): `6a5d8a1370`,
 "Vault: mask a login only in the text of the bots allowed to use it".

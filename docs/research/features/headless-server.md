@@ -13,9 +13,10 @@ host adapter, a machine roster and `GET /api/machine`.
   start and stop" and "Changes up to `68e42e6e61` (v0.1.198): a small
   Cloud's start" list the changes, with lines at `68e42e6e61`. This update
   reads only the owned commits of batch 22 in `2bd09a761d..68e42e6e61`.
-  section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes, with
-  lines at `68e42e6e61`. This update reads only the commits of the range
-  `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns: the
+  section "Changes up to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold" lists the
+  changes, with lines at `68e42e6e61`. This update reads only the commits
+  of the range `2bd09a761d..68e42e6e61` that worktree
+  `update-link-apps-198` owns: the
   tailnet port of `serve --tailscale`, the speaker labels of a shared
   self-hosted server, the bot link on a server, and the restart hold of
   an update (part 4 of that section).
@@ -1275,7 +1276,7 @@ batch. The engine part of `8520873f20` is in
    time for each version" `:58-61` is now `:96-100`.
    `server/doctor/run.ts` has 168 lines (172 at `238f2c67e`).
    `server/box-memory.ts:30-39` (section 3.11) is now `:35-44`.
-## Changes up to `68e42e6e61` (v0.1.198)
+## Changes up to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold
 
 Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
 unless it names another commit. This update read only the commits of the
@@ -1708,7 +1709,7 @@ Read completely, at `68e42e6e61`: `server/doctor/start.ts` (127),
 `server/index.ts` (the diff of `c84d30bc90`, and `:672`, `:15005-15020`),
 and the diffs of `server/perf/perf-host.ts`, `scripts/bundle-server.mjs`,
 `docs/cloud-pro.md` and `server/doctor/start.test.ts`.
-### The update to `68e42e6e61` (v0.1.198)
+### The update to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold
 
 Read completely, at `68e42e6e61`: `server/workspace-people.ts` (44
 lines), `server/own-home.ts` (54) and `server/bot-link/far-side.ts` (255).

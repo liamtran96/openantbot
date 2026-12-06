@@ -314,6 +314,9 @@ Lines of this file that moved (from `git diff 2bd09a761d 68e42e6e61`):
 
 `server/routines.ts` has 1,535 lines (1,544 at `2bd09a761d`). Its lines
 before `:311` do not move.
+
+### Script Skill Burgers and long jobs (worktree `update-skills-198`)
+
 This section covers the range `2bd09a761d..68e42e6e61` (batch 22). No
 commit of the range changes a routine, a schedule, a webhook, a
 check-back or a wait, and no statement of this file becomes wrong. The

@@ -841,10 +841,12 @@ prefix ZA. The main session gives the P-numbers.
     start runs the check again.
   - Why: a large store does not hold the start, and no start skips the
     check.
+### The bot link and the restart hold (worktree `update-link-apps-198`)
+
 The research file has the facts in its section "Changes up to
-`68e42e6e61` (v0.1.198)". Each line of the reference here is at
-`68e42e6e61` (the tag v0.1.198). This update has one new proposal for
-this file, P1641. The two proposals of the bot link on a server
+`68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold". Each line of the reference
+here is at `68e42e6e61` (the tag v0.1.198). This update has one new
+proposal for this file, P1641. The two proposals of the bot link on a server
 (P1636 and P1640) are in
 [`remote-bots.md`](remote-bots.md), because the bot link is researched
 there.
