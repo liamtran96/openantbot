@@ -391,3 +391,73 @@ The facts are in the research file, section "Changes up to `26a102f16`
 - P871: its problem text says "14 rules at `:43-67` at `54a74441f`". At
   `eb9059671` there are 15 rules. The claim of P871 stays true.
 - No other statement of this plan file is wrong because of the range.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The update read the owned commits of batch 21 in `26a102f16..2bd09a761d`
+(v0.1.196 and v0.1.197, both published on 2026-12-05). The research file
+has the facts in its section "Changes up to `2bd09a761d` (v0.1.197)". Each
+line of the reference here is at `2bd09a761d` (the tag v0.1.197), unless a
+line names another commit. The agent numbered the proposals with the
+prefix YB. The main session gives the P-numbers.
+
+### P1578 (backup step, with P871, P880 and P883). A restore drops a file by its kind in the manifest, and a backup never carries a database that the store can make again
+
+- Kind: better than the reference.
+- **Problem in the reference:**
+  - A later release plans to keep threads in `registry.db`
+    (`docs/design/threads-in-sqlite.md:66-71`). To restore an archive that
+    holds that file, v0.1.196 adds a hand-written name rule,
+    `threadRowsFile` (`server/workspace-backup-policy.ts:48-52`), and three
+    exceptions: the check of the archive (`server/workspace-backup.ts:112`),
+    `preserved` (`:118`) and the install filter (`:729`). The rule must ship
+    before the release that writes the file. A release before 0.1.196 has no
+    rule (inferred, not run). The release note of v0.1.196: "Restoring a
+    backup from a later version no longer fails on its new data file." No
+    row of section 5 of `changelog.md` names a backup that cannot be
+    restored. The nearest row is "A feature added, then removed or
+    reversed": a SQLite registry in v0.1.194, and again as a plan from
+    v0.1.196 (`changelog.md` section 6).
+  - This is the second name exception after the mailbox files of v0.1.193
+    (`server/workspace-backup.ts:112`, `:729`).
+  - A 0.1.197 backup still carries a raw `registry.db` when the folder has
+    one, because the name is not in `EXCLUDED` (`:34-66`, `:346`). The
+    design says the file can hold private threads, so "none of them may be
+    carried" (`docs/design/threads-in-sqlite.md:846`). The exclusion is
+    planned for a stage that is not in 0.1.197. The release problem: "A
+    secret or an access right in the wrong place".
+- Proposal:
+  1. Each file kind of `DataDir` (P871) also says "truth" or "can be made
+     again". A database or an index that the store can make again from
+     the truth has the second kind.
+  2. The export leaves out every file of the second kind. It writes the
+     truth only.
+  3. The manifest lists each entry with its kind and the data format
+     (P880).
+  4. A restore never installs an entry of the second kind, also under a
+     name that this build does not know. It moves the destination's own
+     files of that kind into the safety copy.
+  5. A restore refuses an archive only by the format number (P880), never
+     for an unknown name. So no release must guess the name of a file of a
+     later release.
+- Done when: a test restores an archive with an unknown name of the kind
+  "can be made again". The restore does not install the file, and the old
+  file is in the safety copy. A test shows that an archive with a format above
+  `reads` gets a typed refusal.
+
+### New facts at `2bd09a761d` for proposals that exist
+
+- **P880:** the reference keeps backups with no format marker on purpose,
+  so that a backup of a later release restores into 0.1.195. Its plan is
+  that each later backup writes the threads inline in the old shape
+  (`docs/design/threads-in-sqlite.md:849`). P880 refuses a newer format
+  instead. The two goals differ: P880 refuses, and the reference must write
+  the old shape for as long as an old release can restore.
+- **P883:** the check of the archive has a second exception,
+  `threadRowsFile` (`server/workspace-backup.ts:112`). The name rules of the
+  policy file moved by six lines: the rule of `grok-connector-key` is now
+  `server/workspace-backup-policy.ts:62-64`, and the mailbox rule `:65-66`.
+- **P871:** the readers of the backup now read `bots.json` and
+  `groups.json` through `readRegistryFolder`
+  (`server/workspace-backup.ts:261`, `:339`, `:416`, `:419`, `:744`). The
+  credential list does not change.

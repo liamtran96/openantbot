@@ -619,3 +619,66 @@ behaviour (the end of a parked question with its thread) is P1448 of
   `link.ts:1-15`, `:204-220`, `:234-243`, `:260-274` and `:336-350`.
   `server/runtime/runtime.ts:637-638` → `:635-636`;
   `server/runtime-coordinator.ts:713-719` → `:718-724`, `:732` → `:737`.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The update read the owned commits of batch 21 in `26a102f16..2bd09a761d`
+(v0.1.196 and v0.1.197, both published on 2026-12-05). The research file
+has the facts in its section "Changes up to `2bd09a761d` (v0.1.197)". Each
+line of the reference here is at `2bd09a761d` (the tag v0.1.197), unless a
+line names another commit. The agent numbered the proposals with the
+prefix YB. The main session gives the P-numbers.
+
+- **P1581 (step 13, with P170 and P200). A stored hand-off result carries its
+  cut mark, and every view reads that one value.**
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    - The runtime cuts a result to 12,000 characters with a plain `slice`
+      and no mark (`server/runtime/tree.ts:67`,
+      `server/runtime/runtime.ts:55`, `:583`, `:616`, `:811-813`).
+    - Three views of one result differ:
+      - `assignment_status` shows up to 12,000 characters with no
+        redaction (`server/drivers/agents-call.ts:103`,
+        `server/index.ts:13596`).
+      - The result row in the thread shows 2,000 redacted characters
+        (`server/index.ts:3922`).
+      - The task hand-off to another app shows 4,000
+        (`server/grok-move-mcp.ts:381`).
+    - The release note of v0.1.196: "A teammate's hand-off result is shown
+      whole when a bot checks on it." That fix removes only the cut at
+      2,000. An earlier pull request (#7853) kept the whole report and
+      marked a cut, and it was reverted (`5e834000d`). The release problem:
+      "A feature added, then removed or reversed", and "The same work done
+      or delivered two times, or lost" (the text past 12,000 is lost with
+      no mark).
+  - What:
+    1. The assignment row has `result`, `result_truncated: bool` and
+       `result_len: u64` (the length before the cut). The runtime writes
+       them with the event of the result, in one transaction.
+    2. The tool text, the row of the thread and the resume text read that
+       one stored value. When the flag is set they show "cut at N of M
+       characters".
+    3. A long result is read in pages from the stored row, by assignment
+       id and offset. No second copy and no cache with a lifetime.
+    4. The text that opens a delegated turn is still built from the stored
+       row (`AGENTS.md`).
+  - Done when: a test stores a result of 20,000 characters and checks
+    that every view shows the same head and the same mark, and that a read
+    by pages gives the stored text.
+  - Source: `server/drivers/agents-call.ts:79-145`;
+    `server/drivers/agents-result.ts:16-31`; `server/runtime/runtime.ts:55`.
+
+## New facts at `2bd09a761d` (v0.1.197) for proposals that exist
+
+- **P170 (redaction).** Since v0.1.196 `assignment_status` sends up to
+  12,000 characters of a stored result to the model with no redaction.
+  Before, it sent 2,000 (`server/drivers/agents-call.ts:103`,
+  `server/index.ts:13596`). The tool cap redacts only an answer over 24,000
+  characters (`server/drivers/agents-result.ts:16-31`). So the text of a
+  result that P170 must redact is six times longer. The release problem:
+  "A secret or an access right in the wrong place".
+- **P200 (large tool results).** The cap of the agents tools almost never
+  fires for a hand-off result, because the stored result is at most 12,000
+  characters and the cap starts at 24,000
+  (`server/drivers/agents-result.ts:16-31`). Under an outside runtime the
+  save of the cap throws on purpose (`server/drivers/agents-call.ts:138-142`).

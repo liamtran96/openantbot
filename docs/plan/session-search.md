@@ -188,3 +188,20 @@ the reference project.
   `54a74441f`, so the plan of that feature needs an update. The search
   index follows these pragmas, because its triggers run in the same write.
   No new proposal here.
+
+## New facts at `2bd09a761d` (v0.1.197) for proposals that exist
+
+The update read the owned commits of batch 21 in `26a102f16..2bd09a761d`.
+No search code changed. Each line here is at `2bd09a761d`.
+
+- **P1475 (a thread by its key).** The same stall came back one release
+  later at the turn start (`5ccd26e9ad`, v0.1.196: "Bots with thousands of
+  conversations no longer freeze the server at each turn."). The cause was
+  a second scan, in the check of the owner of a thread (`26a102f16`
+  `server/thread-bot-index.ts:7-8`). So the rule "no check of the turn path
+  reads every thread of a bot" must also cover "which bot owns this
+  thread". At `2bd09a761d` a lookup that is not remembered, or of a room
+  thread, still scans every thread of every bot
+  (`server/thread-bot-index.ts:40`, `server/thread-lookup.ts:23-26`). The
+  done-when of P1475 already asks that a lookup of an unknown thread id is
+  one key lookup.

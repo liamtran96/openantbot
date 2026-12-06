@@ -1147,3 +1147,104 @@ numbers are P1471 to P1474. The main session gives the P-numbers.
   `:13734` is `:13733`, `:13756` is `:13755`, `:13761` is `:13760`,
   `:8678` is `:8671`, and `server/routines.ts:553-558` is `:552-557`. The
   behaviour did not change.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The update read the owned commits of batch 21 in `26a102f16..2bd09a761d`
+(v0.1.196 and v0.1.197, both published on 2026-12-05). The research file
+has the facts in its section "Changes up to `2bd09a761d` (v0.1.197)". Each
+line of the reference here is at `2bd09a761d` (the tag v0.1.197), unless a
+line names another commit. The agent numbered the proposals with the
+prefix YB. The main session gives the P-numbers.
+
+- **P1579 (step 15). A lookup of one routine never computes its health.
+  Health has its own read, over an index of runs.**
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    - `listRoutines()` computes the health of every routine, and each
+      health reads all the stored runs three times (`server/routines.ts:406`,
+      `:420-427`). A check that ran for each line of a conversation called
+      it to find one routine (`server/host/cloud-lending-turns.ts:235` at
+      `26a102f16`). One read of a conversation cost lines × routines × runs.
+      The release note of v0.1.197: "A Cloud with many routines no longer
+      freezes. A check that ran for every routine line of a conversation
+      ... listed every routine each time, holding the Cloud for minutes,
+      and the freeze came back after a restart." The release problem: "One
+      slow or stuck part blocks all the others" (v0.1.195, v0.1.196,
+      v0.1.197).
+    - The fix adds `routineHeld(id)` (`server/routines.ts:408`). 34 calls
+      outside the tests still use `listRoutines().find(...)` to get one
+      routine (grep of `server` and `shared`), for example
+      `server/index.ts:970`, `:977`, `:999` and
+      `server/host/visibility-host.ts:100`.
+    - The first fix had a cache for one microtask. It was removed 18
+      minutes later, because a routine that changed in the same turn of the
+      event loop could still read as the owner's (`b723d1de79`,
+      `2bd09a761d`). The release problem: "A secret or an access right in
+      the wrong place".
+  - What:
+    1. `RoutineStore::get(id)` reads one routine row and nothing else.
+    2. `RoutineStore::health(ids)` reads the runs through an index on
+       `(routine_id, finished_at)`. It reads only the runs it needs: the
+       failure streak stops at the first success, and the count of the
+       week uses a range of time.
+    3. The list of the UI calls `health` once for the page.
+    4. No function returns every routine to find one. No cache keeps an
+       answer of a security check.
+  - Done when: a test with 100 routines and 50,000 runs shows that `get(id)`
+    reads no run row, and that `health` for one routine reads only the runs
+    of its window (the query plan uses the index).
+  - Source: `server/routines.ts:404-427`;
+    `server/host/cloud-lending-turns.ts:230-241`.
+
+- **P1584 (proactive routines, after step 16, with P180, judgment call). The
+  next check comes from a typed state of the source, and "not known" has an
+  end.**
+  - Kind: better than the reference.
+  - **Problem in the reference:**
+    - Before v0.1.196 every routine with checks asked for a wake one hour
+      after each check, also with nothing to read. So a sleeping Cloud woke
+      about once an hour forever (the message of `9105c89f62`). The release
+      note of v0.1.196: "Clouds with no connected apps wake far less
+      often." The release problem: "A turn or a wait that does not end".
+    - The fix has four states (`server/routine-due.ts:23`, `:31-35`). A
+      state that is not known counts as connected
+      (`server/host/routine-checks.ts:411`). A lookup that fails keeps the
+      old state (`:240`). So while the connected-apps service fails, the
+      home still wakes each hour.
+    - The state is only in memory (`server/host/routine-checks.ts:153`,
+      `server/composio-inventory-cache.ts:19-20`). The release problem:
+      "State lost at a restart or a crash".
+  - What:
+    1. An enum `SourceState`: `Readable`, `NotConnected { checked_at }`,
+       `LocalOnly`, `Nothing`, `Unknown { since, failed_lookups }`. The
+       store keeps it with the check state of the routine.
+    2. The scheduler maps it to the next check: `Readable` 1 hour,
+       `NotConnected` 6 hours, `LocalOnly` only after another routine's run
+       ended, `Nothing` never, `Unknown` 1 hour for at most 3 failed
+       lookups, then 6 hours.
+    3. A pending sign-in counts as `Readable` only for 30 minutes after a
+       start that the store recorded.
+  - Option b: follow the reference. Our product is a desktop app (D10), and
+    a plain check never keeps the desktop awake (`server/routine-due.ts:24`).
+    Then "not known counts as connected" costs only a check, not a wake.
+  - Done when: a test with a lookup that always fails shows the interval
+    grow to 6 hours after 3 tries, and a restart keeps the state.
+  - Source: `server/routine-due.ts:17-47`;
+    `server/host/routine-checks.ts:28-33`, `:236-245`, `:403-415`.
+
+### New facts at `2bd09a761d` for proposals that exist
+
+- **P180 (proactive routines after step 16).** A Cloud home makes the
+  default routine "Keep an eye on my day". Its hourly wake now depends on
+  the apps that the checks may read (`server/routine-due.ts:31-35`,
+  `server/host/routine-checks.ts:406-415`). The product doc
+  `docs/proactive-routines.md` did not change with the code.
+- **The outside marks at start.** `settle` writes all its marks in one
+  batched save. A failed save keeps the marks in memory, and the next start
+  sets them again (`server/host/outside-lineage.ts:149-153`,
+  `server/save-batch.ts:38-49`). Our rule "Every state change in the
+  runtime writes the row and its event in one transaction before anything
+  acts on it" (`AGENTS.md`) already covers this. A done-when test for step
+  15: a start pass that marks 5,000 run threads uses one transaction, and a
+  failed commit starts no turn.

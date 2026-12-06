@@ -755,3 +755,74 @@ session gives the P-numbers.
 - **P1260 (a create with a key):** the key search is now at
   `server/routes/tasks.ts:227-233` and `server/routes/channels.ts:204-215`.
   No index was added.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The update read the owned commits of batch 21 in `26a102f16..2bd09a761d`
+(v0.1.196 and v0.1.197, both published on 2026-12-05). The research file
+has the facts in its section "Changes up to `2bd09a761d` (v0.1.197)". Each
+line of the reference here is at `2bd09a761d` (the tag v0.1.197), unless a
+line names another commit. The agent numbered the proposals with the
+prefix YB. The main session gives the P-numbers.
+
+- **P1580 (plan, step 12, with the tools). A filter that depends on the turn,
+  not on the thread, is made once for each call.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** `list_threads` and the folder list asked,
+    for each thread, whether the turn may use the lent computer. Each ask
+    read the calling conversation again: threads × lines
+    (`server/routes/internal-threads.ts:53`, `:58`, `:142` at `26a102f16`).
+    The release note of v0.1.197: "It now runs once per list and is quick."
+    The fix adds an optional `shownIn()` (`server/routes/internal-threads.ts:37-39`,
+    `:55`, `:146`). The form for one thread, `shown`, stays, and the list
+    still gives it to `queuedReason` (`:90`). The release problem: "One
+    slow or stuck part blocks all the others" (v0.1.195, v0.1.196,
+    v0.1.197).
+  - What: `bot-core` gives `ThreadFilter::for_turn(&TurnContext)`, which
+    reads the turn's conversation once and returns a value. Each tool that
+    lists threads takes `&ThreadFilter`. No function reads the turn context
+    for one thread id.
+  - Done when: a test with 1,000 threads and a conversation of 5,000 lines
+    shows one read of the conversation for each `list_threads` call.
+  - Source: `server/routes/internal-threads.ts:30-95`.
+
+- **P1585 (plan, steps 11 and 15, judgment call). The ended run threads of a
+  routine leave the lists that a turn reads.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a bot that routines or webhooks drive
+    opens a thread for each run. Nothing removes them. So a bot can hold
+    more than 10,000 threads (the message of `f9b3325ee9`). Each path that
+    reads the threads of a bot then grows. Three releases in a row fixed one
+    such path: the capacity check (v0.1.195), the turn start (v0.1.196:
+    "Bots with thousands of conversations no longer freeze the server at
+    each turn.") and the list of threads (v0.1.197). No release sets a
+    limit. The release problem: "One slow or stuck part blocks all the
+    others".
+  - Options:
+    - a. Follow the reference: keep every run thread, and use indexes
+      (P1475, P1536).
+    - b. An ended run thread gets the state `run_archive`. Lists, the
+      recall of a turn and the capacity count skip that state with an
+      index. The newest N run threads of each routine stay visible. The
+      data stays.
+    - c. Delete the run threads older than a set age. The run row and its
+      result stay.
+  - Recommendation: b. It keeps the data, and each list query gets one
+    indexed condition. P909 deletes closed threads by a command. This
+    proposal is for run threads that nobody closes.
+
+### New facts at `2bd09a761d` for proposals that exist
+
+- **P189 (a `threads` table).** The reference now plans the same table:
+  one row for each thread in a new file `registry.db`
+  (`docs/design/threads-in-sqlite.md:66-71`, `:175-204`). It chose a new
+  file over `messages.db`, because `messages.db` runs `synchronous =
+  NORMAL` on a connection that every message write shares
+  (design:159-171). So a delete stays two commits, and a crash between them
+  leaves transcripts with no thread "exactly as today" (design:167-171).
+  P189, one database and one transaction, does not have that gap.
+- **The fence flags.** A turn start passes every thread id of the bot
+  through `botApiThread` (`server/index.ts:1138-1140`, `:1150-1153`,
+  `:2749`). With P189 the flags that this filter needs (a Bot API thread,
+  the outside mark, the fence) are columns, and the recall list is one
+  query on `bot_id`. P1475 has the rest.

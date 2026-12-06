@@ -11,6 +11,9 @@ query becomes SQL, the worker thread, CJK and Unicode text, and the limits.
   (`announcements/releases.json:7`). No release note after v0.1.182 is
   about this feature. The section "Changes up to `54a74441f` (v0.1.190)"
   gives the later changes to `54a74441f`, the tag v0.1.190 (2026-12-01).
+- Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. Only the
+  owned commits of batch 21 in `26a102f16..2bd09a761d` are read: the
+  section "Changes up to `2bd09a761d` (v0.1.197)". No search code changed.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only the
   changes of `eb9059671..26a102f16` are read: the section "Changes up to
   `26a102f16` (v0.1.195)" and each statement marked "(changed in
@@ -116,6 +119,50 @@ Terms:
   "search is busy, try again".
 - **Active path**: the branch of a conversation that the person sees now. A
   message on another branch is "off the active path".
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the owned commits of batch 21 in the range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197, both published on
+2026-12-05). Each line is at `2bd09a761d`. No commit of the range changes
+the search: `server/message-search-worker.ts`,
+`server/message-search-query.ts`, `server/cjk-search.ts`,
+`server/routes/threads.ts` and `server/message-db.ts` have no change. This section adds only the scans of the main thread that
+this file records (P527, point 1 of the section "Changes up to
+`26a102f16`").
+
+1. **A second scan of the same shape, at each turn start** (`5ccd26e9ad`,
+   first in v0.1.196). The release note: "Bots with thousands of
+   conversations no longer freeze the server at each turn." The turn
+   start asks which bot owns each thread of the bot
+   (`server/index.ts:1138-1140`, `:1150-1153`, `:2749`). That lookup checked
+   a remembered answer with a scan of the bot's threads, so a turn start
+   cost n × n. The commit message gives "10-19 s blocks at 11,000
+   threads". Now the check uses `taskIn` (`server/thread-bot-index.ts:11-12`).
+   A lookup that is not remembered still scans the threads of every bot
+   (`:40`, `server/thread-lookup.ts:23-26`). The facts are in
+   [`threads.md`](threads.md), section "Changes up to `2bd09a761d`".
+2. **The rollback of a create, a fork and a delete no longer copies every
+   thread** (`eedc095d87`, first in v0.1.196). Point 1.7 above names
+   `947bc286c6` for one thread. Now every change names its threads, and
+   create, fork and delete copy no task (`server/registry-save.ts:18-57`,
+   `server/store.ts:629-635`). The lines of point 1.7 at `26a102f16`,
+   `server/registry-save.ts:15-37` and `server/store.ts:629-631`, are now
+   `:18-57` and `:629-635`.
+3. **A routine check read every routine for each line of a conversation**
+   (`b723d1de79`, `2bd09a761d`, first in v0.1.197). The facts are in
+   [`automations.md`](automations.md), section "Changes up to
+   `2bd09a761d`".
+4. Section 5 of `changelog.md`, "One slow or stuck part blocks all the
+   others": v0.1.195, v0.1.196 and v0.1.197 each fix a scan on the main
+   thread that grows with the output of automations.
+
+The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| No search file changes in the range | `git diff --stat 26a102f16 2bd09a761d` on the five files | Correct |
+| `owns` checks with `taskIn` | `server/thread-bot-index.ts:11-12` | Correct |
 
 ## Changes up to `26a102f16` (v0.1.195)
 
