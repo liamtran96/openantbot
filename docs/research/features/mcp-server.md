@@ -9,6 +9,14 @@ The reference project is at commit `eb9059671` (the tag v0.1.193). All paths
 in this file are paths of the reference project, unless a path starts with
 `crates/` or `docs/` of this repository.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The update
+read the range `eb9059671..26a102f16` only. It moved each cited line of a
+changed file to its line at `26a102f16`. It added section 3.8, the reference
+MCP: a hosted link that lets an agent outside this computer hand tasks to the
+bots (new in v0.1.194). In quotes from the code, `<product>` stands for the
+name of the reference project, and `<app>` for the product name that the code
+fills in.
+
 This batch reads the backend only (`MEMORY.md`, 2026-12-02). The author
 permitted `scripts/mcp-server.ts` and `scripts/mcp-message-projection.ts`,
 because they are the feature. Nobody read `src/`, `electron/`, the locales or
@@ -16,6 +24,9 @@ the styles. `electron/server-address.mjs` is imported by the MCP server, and
 it was not read (section 9).
 
 The other feature of part 33, the bot API, is in [`bot-api.md`](bot-api.md).
+
+Sections 1 to 3.7 are about the stdio server. Section 3.8 is about the hosted
+link. The two servers share no code, no secret and no tool.
 
 ## What this file adds to earlier research
 
@@ -57,14 +68,14 @@ The special terms, one time each:
 - **Paired session token:** a token `omb_sess_...` that a device gets when
   the person pairs it with a one-time code. The process sends it as
   `Authorization: Bearer` (`docs/mcp-server.md:55-76`,
-  `server/request-auth.ts:714-716`).
+  `server/request-auth.ts:737-739`).
 - **Port discovery:** how the process finds the server. It tries three fixed
   ports on `127.0.0.1` (`scripts/mcp-server.ts:36-38`).
 - **Job:** the state of the work under one conversation, with its hand-offs.
   The server computes it (`server/job-view.ts:6-7`).
 - **Long poll (held request):** the server keeps a request open until the job
   changes or a time ends, so the client does not ask again and again
-  (`server/routes/jobs.ts:120-150`).
+  (`server/routes/jobs.ts:73-104`, `:163-171`).
 - **`send_id`:** an id that the client makes for a send. The server keeps the
   first answer for that id and gives it again for a repeat
   (`server/send-idempotency.ts:6-14`).
@@ -87,6 +98,12 @@ What it is not:
 | Acts as | the person, on each bot and room | an outside caller of one bot, at Ask, confined |
 | Code | `scripts/mcp-server.ts` | `server/bot-api-host.ts` |
 
+v0.1.194 adds a third door: the hosted link of section 3.8. An agent on any
+computer calls one address on the connected-apps service, with the key in
+the address. It can only hand a task to the main bot and read that task
+back, or move bots from the other bot product. The task runs as an outside
+webhook turn (`server/host/grok-handoff.ts:3-8`, `:127`).
+
 The deliberate limits: the server "cannot approve requests, remember
 permission grants, delete data, import teams, change credentials, or control
 computer/VM lifecycle" (`docs/mcp-server.md:14-15`). The `initialize` answer
@@ -106,6 +123,11 @@ says the same to the MCP client (`scripts/mcp-server.ts:1274-1276`).
 | `server/routes/jobs.ts` | 164 | all |
 | `server/job-view.ts` | 180 | all |
 | `server/send-idempotency.ts` | 123 | all |
+
+The tables of this section record the reads at `eb9059671`. At `26a102f16`,
+`server/routes/jobs.ts` has 182 lines, `server/request-auth.ts` 830,
+`server/sessions.ts` 888, `server/routes/tasks.ts` 487,
+`server/routes/channels.ts` 791 and `server/routes/instances.ts` 694.
 
 Partial reads (ranges):
 
@@ -131,13 +153,37 @@ The main session checked these lines again against the code:
 in `:153-472`, `docs/mcp-server.md:122-128`, `server/routes/jobs.ts:12-16` and
 `server/index.ts:7103-7110`.
 
+The update to `26a102f16` read these files at the tag, for section 3.8:
+
+| File | Lines | Read |
+|---|---|---|
+| `shared/grok-link.ts` | 71 | all |
+| `cloudflare/composio-broker/src/grok-link.ts` | 122 | all |
+| `cloudflare/composio-broker/src/grok-link-relay.ts` | 141 | all |
+| `cloudflare/composio-broker/migrations/0006_grok_links.sql` | 9 | all |
+| `cloudflare/composio-broker/README.md` | | 177-235 (the link) |
+| `server/grok-link.ts` | 301 | all |
+| `server/grok-move-mcp.ts` | 466 | all |
+| `server/host/grok-handoff.ts` | 157 | all |
+| `server/routes/setup-import.ts` | | 1-110 |
+| `server/grok-handoff.e2e.test.ts` | | 77-197 (to confirm behaviour) |
+
+It also read the change of the range to `server/routes/jobs.ts`,
+`server/workspace-backup-policy.ts`, `cloudflare/composio-broker/src/index.ts`,
+`cloudflare/composio-broker/wrangler.jsonc`, `server/request-auth.ts`,
+`server/sessions.ts`, `server/routes/channels.ts`,
+`server/routes/instances.ts`, `server/routes/tasks.ts` and
+`scripts/mcp-message-projection.ts`. The other files of section 2 have no
+change in the range, except `server/index.ts`. Its cited lines moved by
+at most 7, and the update moved each one.
+
 ## 3. How it works
 
 ### 3.1 Start and find the server
 
 1. The MCP client starts the process in one of three ways
    (`docs/mcp-server.md:17-106`):
-   - `openmausbot mcp` from the npm package (`server/headless/main.ts:142`,
+   - `<product> mcp` from the npm package (`server/headless/main.ts:142`,
      `:190`).
    - `pnpm --dir <path> mcp` in a source checkout (`package.json:37`).
    - the binary of the installed desktop app with `ELECTRON_RUN_AS_NODE=1`,
@@ -170,11 +216,11 @@ in `:153-472`, `docs/mcp-server.md:122-128`, `server/routes/jobs.ts:12-16` and
    3. Else it tries the configured address, or the ports 8799, 18799 and
       28799 in that order (`:36-38`, `:90-108`).
 5. Each try is `GET /api/health` with a time limit of at most 2 s. Only an
-   answer with `app === "openmausbot"` counts (`:95-101`). With no sign-in,
-   the server answers only `{app: "openmausbot"}`: "a stranger learns only
-   the app name" (`server/index.ts:12491-12494`). A foreign process on 8799
+   answer with `app === "<product>"` counts (`:95-101`). With no sign-in,
+   the server answers only `{app: "<product>"}`: "a stranger learns only
+   the app name" (`server/index.ts:12489-12492`). A foreign process on 8799
    is skipped (test `server/mcp-server.test.ts:727-734`).
-6. All tries fail: "Could not find a running OpenMausBot server. " and the
+6. All tries fail: "Could not find a running <product> server. " and the
    failures (`scripts/mcp-server.ts:107`).
 
 No file in the data folder gives the port. The headless CLI has the same
@@ -188,49 +234,49 @@ log is stderr, and no log line has the headers (`:41-43`). The server
 decides what each call may do:
 
 1. A bearer that starts with `omb_sess_` is a session
-   (`server/request-auth.ts:714-716`). Any other bearer is ignored, and the
+   (`server/request-auth.ts:737-739`). Any other bearer is ignored, and the
    request is judged as a loopback request.
 2. A session made in a browser (`cookieOnly`): 401 "this session belongs to
-   a browser; sign in with a pairing code" (`:728`). A session must have the
-   scope of the route, else 403 (`:735-738`). Each use renews the session
-   (`:740`).
+   a browser; sign in with a pairing code" (`:751`). A session must have the
+   scope of the route, else 403 (`:758-761`). Each use renews the session
+   (`:763`).
 3. A bad or expired session token never falls back to loopback: 401 "this
-   session has expired or was revoked; pair this device again" (`:744-749`).
+   session has expired or was revoked; pair this device again" (`:767-772`).
 4. The packaged desktop: the server holds a desktop token from the Electron
-   parent (`server/index.ts:1441-1452`). A loopback request with no session
+   parent (`server/index.ts:1442-1453`). A loopback request with no session
    may then use only the GET routes. Each "mutating public route" with no
    desktop header gets 403 "forbidden: this change must come from the
-   desktop app or a paired device" (`server/request-auth.ts:670-693`,
-   `:767-769`). So the read tools work with no token, and the tools that
+   desktop app or a paired device" (`server/request-auth.ts:693-716`,
+   `:790-792`). So the read tools work with no token, and the tools that
    POST or PATCH need the token. This is "a paired session for tools that
    create, change, send, switch, interrupt, or run anything"
    (`docs/mcp-server.md:48-50`).
 5. A shared or hosted server with `service` trust: a loopback request with no
-   session may use only `SERVICE_ALLOW` (`server/request-auth.ts:46-64`,
-   `:770-786`). That list has no `/api/threads/:id/job`, no `/api/search`,
+   session may use only `SERVICE_ALLOW` (`server/request-auth.ts:50-68`,
+   `:793-809`). That list has no `/api/threads/:id/job`, no `/api/search`,
    no `/api/instances`, no `POST /api/bots/:id/messages` and no
    `/api/groups/...`. So most tools fail there with no token. The process
    turns that 403 into the text "This is a shared server, so a program on it
    without a paired session token may only check its health. Set
-   OPENMAUSBOT_TOKEN to a paired session (openmausbot connect), ..."
+   OPENMAUSBOT_TOKEN to a paired session (<product> connect), ..."
    (`scripts/mcp-server.ts:76-78`).
 6. A headless self-hosted server with `owner` trust (the default there,
-   `server/request-auth.ts:121-122`): a loopback request with no session gets
-   the scopes `admin` and `client` (`:788`). Each tool works with no token.
+   `server/request-auth.ts:125-126`): a loopback request with no session gets
+   the scopes `admin` and `client` (`:813-818`). Each tool works with no token.
 7. A paired device with only the `client` scope:
    - it may reach each route that the tools use
-     (`server/request-auth.ts:352-451`).
+     (`server/request-auth.ts:371-474`).
    - but `PATCH /api/bots/:id` allows only "look" fields at the level
      "chat". So `update_bot_profile` and a model change for the whole bot
      get 403 "this session may change how a bot looks, not ..."
      (`server/routes/bot-patch.ts:129-141`).
    - and `PATCH /api/groups/:id` with members or a default responder needs
-     the `admin` scope (`server/routes/channels.ts:345-351`).
+     the `admin` scope (`server/routes/channels.ts:358-364`).
 8. Pairing: `POST /api/auth/pair` with `{code, label}` gives
-   `{token, session, environment}` (`server/index.ts:12410-12442`). Sessions
+   `{token, session, environment}` (`server/index.ts:12408-12440`). Sessions
    are 256-bit, and the server keeps only their SHA-256. A pairing code is
    60-bit, used one time, and lasts 10 minutes, or up to a day when asked
-   (`server/sessions.ts:1`, `:145`, `:488`). The person removes a device in
+   (`server/sessions.ts:1`, `:170`, `:557`). The person removes a device in
    Settings → Devices (`docs/mcp-server.md:78-80`).
 
 ### 3.3 The HTTP client
@@ -240,12 +286,12 @@ decides what each call may do:
 2. `fetchJson` joins the time limit and the cancel signal of the call
    (`:69-71`).
 3. A 403 with no token gets a clear text: the shared-server text when the
-   body says "on this shared server", else "OpenMausBot refused this request
+   body says "on this shared server", else "<product> refused this request
    because the installed desktop app requires a paired session token. Set
    OPENMAUSBOT_TOKEN ..." (`:76-80`).
-4. Each other error: "OpenMausBot API error (<status>): <body text>". The
+4. Each other error: "<product> API error (<status>): <body text>". The
    body of the server goes to the MCP client as it is (`:81`).
-5. A 2xx answer that is not JSON: "OpenMausBot API returned a non-JSON
+5. A 2xx answer that is not JSON: "<product> API returned a non-JSON
    response from <url>" (`:83-87`).
 
 ### 3.4 The JSON-RPC transport
@@ -264,8 +310,8 @@ decides what each call may do:
      else -32602 (`:1248-1262`). It answers the same version when it knows
      it (`2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`), else
      `2025-11-25` (`:1263-1266`). The answer has `capabilities: {tools: {}}`,
-     `serverInfo {name: "openmausbot-mcp", version: "1.1.0"}` and the
-     instructions "Use bounded read tools before mutating the OpenMausBot
+     `serverInfo {name: "<product>-mcp", version: "1.1.0"}` and the
+     instructions "Use bounded read tools before mutating the <product>
      team. Approval grants, deletion, and computer lifecycle are
      intentionally unavailable." (`:1267-1277`).
    - `notifications/initialized`: a log line only.
@@ -310,7 +356,7 @@ MCP client only. The process gates no tool on them.
 
 | Tool | Kind | HTTP calls |
 |---|---|---|
-| `get_system_health` | read | `GET /api/health`, must be `app === "openmausbot"`. Answers `{status: "connected", endpoint, app, packaged}` (`:794-803`) |
+| `get_system_health` | read | `GET /api/health`, must be `app === "<product>"`. Answers `{status: "connected", endpoint, app, packaged}` (`:794-803`) |
 | `list_bots` | read | `GET /api/bots?messages=0` (`:805-808`) |
 | `get_bot_messages` | read | the bot list, then `GET /api/threads/:task/messages?limit=` (limit 1 to 200, default 30) (`:810-825`) |
 | `send_bot_message` | agent action | the bot list, then `POST /api/bots/:id/messages {text, threadId, sendId?}` (`:827-844`) |
@@ -333,7 +379,7 @@ MCP client only. The process gates no tool on them.
 
 The rules of the tools:
 
-1. An id must match `^[\w-]+$`, else "is not a valid OpenMausBot ID"
+1. An id must match `^[\w-]+$`, else "is not a valid <product> ID"
    (`:563-567`). A `send_id` must match `^[A-Za-z0-9_-]{16,80}$`, "checked as
    the server checks it" (`:734-740`).
 2. The text limits are in the handlers, not in the schema: a message 100,000
@@ -382,13 +428,13 @@ What the tools remove from the answers (`scripts/mcp-message-projection.ts`,
 - The text is not redacted here (`:73`).
 - A bot loses `cwd`, `resumeCursors`, `alwaysAllow` and the pixels. The
   server already removes `resumeCursors` and the grant details for each
-  client (`server/index.ts:2858-2862`).
+  client (`server/index.ts:2856-2860`).
 - `list_available_models` loses `cli`, `cliCandidates` and `install` (test
   `server/mcp-server.test.ts:522-532`).
 
 Edge case: `list_available_models` is marked "read", but for an admin or a
 loopback caller the route clears the PATH cache and refreshes the model
-manifest on each call (`server/routes/instances.ts:140-143`).
+manifest on each call (`server/routes/instances.ts:153-156`).
 
 ### 3.6 Wait for a conversation
 
@@ -410,13 +456,16 @@ manifest on each call (`server/routes/instances.ts:140-143`).
 3. The server side (`server/routes/jobs.ts`):
    - `JOB_WAIT_MAX_MS` is 25 s, the check runs each 2 s, and a store change
      is read after 150 ms (`:14-16`).
-   - a bad `scope`, `since` or `wait`: 400 (`:100-111`).
+   - a bad `scope`, `since` or `wait`: 400 (`:143-154`).
    - a thread that the reader cannot see: 404 "no such conversation"
-     (`:116-119`).
-   - a client that closes the connection ends the hold (`:141`, `:149`).
+     (`:159-162`).
+   - the hold is the function `holdJob` (`:73-104`). v0.1.194 moved it out of
+     the route, so that the hand-off of section 3.8 uses it too
+     (`server/host/grok-handoff.ts:147`).
+   - a client that closes the connection ends the hold (`:165-168`).
    - after the hold, the server checks again that the session is live and
-     that the reader can see the thread (`:154-161`).
-4. A 404 with no "no such conversation": "This OpenMausBot server cannot
+     that the reader can see the thread (`:172-180`).
+4. A 404 with no "no such conversation": "This <product> server cannot
    report a conversation's job (GET /api/threads/:id/job); update it, then
    wait again." (`scripts/mcp-server.ts:770-773`).
 5. The status (`:1076-1080`):
@@ -450,8 +499,8 @@ Edge cases:
    `:988`). The process keeps no receipts of its own.
 2. A task create: the key is the SHA-256 of the owner, the caller and the
    `send_id`. A second create with that key returns the first task
-   (`server/send-idempotency.ts:16-24`, `server/routes/tasks.ts:212-218`).
-3. A message send (`server/index.ts:7103-7131`):
+   (`server/send-idempotency.ts:16-24`, `server/routes/tasks.ts:227-233`).
+3. A message send (`server/index.ts:7096-7124`):
    - an in-memory sequencer joins two sends with the same key at the same
      time. The same key with another text: 409 "sendId already belongs to
      another message" (`server/send-idempotency.ts:52-82`).
@@ -462,6 +511,8 @@ Edge cases:
      send a new message to try again".
 4. The receipt that the tool gives is `{messageId, at}`, `{queued: true,
    queueId}` or `{steered: true}` (`scripts/mcp-message-projection.ts:6-14`).
+   Since v0.1.194, a queued receipt also has `at` when the server sends it
+   (`:11`, commit `8c372723c1`).
 
 Edge cases:
 
@@ -474,6 +525,323 @@ Edge cases:
   `{threadId}` (`scripts/mcp-server.ts:1173-1176`), so a second interrupt is
   not deduplicated. It could stop a turn that started after the first
   interrupt (an inference).
+
+### 3.8 The reference MCP: a hosted link for outside agents (new in v0.1.194)
+
+The release note of v0.1.194 says that any MCP client, for example Claude
+Code, Codex, Cursor or ChatGPT, gets "one permanent link" to hand work to the
+bots and check on it. In Settings, the row is under AI, "Your agents". This
+file calls that server "the reference MCP". It is not the stdio server of
+sections 3.1 to 3.7.
+
+The commits of this section, all first in v0.1.194:
+
+- The hand-off: `463f7fe1fe`, `c1c5591a5c` (tests only), `eb18ee816e`.
+- The link and its relay: `56f1791f2b`, `5e88c45e53`, `cf682a6d2c`,
+  `e4a781b4dd`, `4d705f04c7`, `6f7241e33b`, `78b19a647a` (README only).
+- The reference MCP for any agent: `6a8becb46a`, `14d744a6a5`,
+  `5aaeed8190` (one settings line).
+- The removal and the return: `32c9432277`, `3a1718652b` (section 3.8.11).
+
+The reader read the files of these commits as they are at `26a102f16`,
+and did not read each diff line by line. So this section describes the end
+state. A behaviour that a commit added and a later commit of the range
+changed again is not recorded.
+
+Before v0.1.194, the same tools served only one job: to move bots from the
+other bot product. At v0.1.193 the address was a Cloudflare quick tunnel to a
+second loopback listener. It ended after one hour, or when the app quit
+(`server/grok-move-tunnel.ts:1-6` at `eb9059671`). That file is gone at
+`26a102f16`.
+
+The special terms, one time each:
+
+- **Connected-apps service:** the Cloudflare Worker of the reference project
+  in `cloudflare/composio-broker/`. It holds the public address of each link.
+  It relays each tool call to the desktop and stores no call and no answer
+  (`cloudflare/composio-broker/README.md:179-183`).
+- **Link secret:** 32 random bytes in base64url, 43 characters. The desktop
+  makes it (`server/grok-link.ts:262`, `shared/grok-link.ts:6-12`).
+- **Link key:** `base64url(SHA-256("grok-link:" + secret))`
+  (`shared/grok-link.ts:14-18`). The public address carries the key, so the
+  address cannot attach as the desktop (`:8-9`).
+- **Key hash:** the SHA-256 of the key. It is the row id in the table and the
+  name of the Durable Object of the link
+  (`cloudflare/composio-broker/src/grok-link.ts:21`, `:31`, `:47`).
+- **Durable Object:** a Cloudflare object with its own storage. Each link has
+  one. It holds the desktop's socket and the calls that wait on it (`:84-122`).
+- **Manifest:** what the service answers with no desktop: the protocol
+  versions, the `initialize` result, the tool list, and two tool results for
+  "the app is not open" and "the app did not answer in time"
+  (`shared/grok-link.ts:44-57`).
+
+#### 3.8.1 The address, and how it stays the same
+
+1. The address is `<service>/mcp/move/<key>` (`shared/grok-link.ts:20-22`,
+   `server/grok-link.ts:242`). It depends only on the secret and the base
+   address of the service.
+2. The desktop keeps the secret in `<data>/grok-connector-key`, mode 0600,
+   while the link is on (`server/grok-link.ts:33`, `:263`). A workspace
+   backup never has this file (`server/workspace-backup-policy.ts:56-58`).
+3. When the server starts, a kept secret turns the link on again at the same
+   address (`server/grok-link.ts:250-251`). Only the desktop's own server
+   keeps the file (`server/routes/setup-import.ts:52-53`).
+4. On the service, an attach with no row makes the row again
+   (`cloudflare/composio-broker/src/grok-link.ts:57-66`). The hourly run
+   deletes a row that no desktop attached to for 30 days, 20 rows each run
+   (`:13-15`, `:75-80`). The same desktop then gets the same row back
+   (`:73-74`).
+5. The base address is the reference project's MCP host. The README says that
+   each link is made from it, "so it can never change once released"
+   (`cloudflare/composio-broker/README.md:217-219`). The desktop takes the
+   base from `electron/managed-composio.mjs`, which this batch did not read.
+6. The person turns the link off: the desktop deletes the key file, closes
+   the socket and sends `DELETE /v1/grok-link`, with a time limit of 8 s
+   (`server/grok-link.ts:38`, `:284-297`). The service deletes the row and
+   clears the object (`cloudflare/composio-broker/src/grok-link.ts:48-52`).
+   A link that is turned on again gets a new address (`server/grok-link.ts:74`).
+7. A `GET` or `HEAD` of the root address sends the visitor with a 302 to the
+   product's `/mcp` page (`cloudflare/composio-broker/src/index.ts:835`).
+
+#### 3.8.2 The routes of the service
+
+The routes come before the sign-in of an installation
+(`cloudflare/composio-broker/src/index.ts:840-842`).
+
+| Route | Credential | What it does | Source |
+|---|---|---|---|
+| `POST /mcp/move/<key>` | the key in the address | an MCP call of the outside agent | `cloudflare/composio-broker/src/grok-link.ts:26-40` |
+| `GET /v1/grok-link`, WebSocket upgrade | the header `x-omb-link-secret` | attaches the desktop | `:44-71` |
+| `DELETE /v1/grok-link` | the header `x-omb-link-secret` | turns the link off, answers 204 | `:48-52` |
+
+A call to the address:
+
+1. A method other than POST: 405. A content type other than JSON: 415
+   (`:27-30`).
+2. The rate limit is 60 calls a minute for each key hash (`LINK_LIMITER` in
+   `wrangler.jsonc`). Over it: 429 with `retry-after: 60` (`:32`).
+3. No row: 404. The service makes no object for an unknown key (`:33`).
+4. The body is counted and not parsed. Over 4 MB + 64 KB: 413 with the
+   JSON-RPC error -32600 (`:34-38`, `shared/grok-link.ts:27`).
+5. The object parses the body. Bad JSON: -32700 with 400. Not one request:
+   -32600 with 400. A notification: 202 with no body
+   (`cloudflare/composio-broker/src/grok-link-relay.ts:62-73`).
+6. No manifest: 503 with `retry-after: 5` (`:75-76`).
+7. `initialize`, `ping` and `tools/list` come from the manifest, also with no
+   desktop. `initialize` gives the asked protocol version when the desktop
+   speaks it, else the first version of the manifest (`:77-83`).
+8. `tools/call` goes to the desktop (`:84`, `:107-131`). Each other method:
+   -32601.
+
+An attach:
+
+1. The secret must have the shape of 43 base64url characters, else 401
+   (`cloudflare/composio-broker/src/grok-link.ts:45-46`).
+2. An existing row gets a new `attached_at` (`:57`).
+3. A new row needs the registration mode "open", else 503 "registration is
+   temporarily closed" (`:59`). A second rate limit counts new links by a
+   hash of the IP address and the user agent, else 429 (`:60-63`).
+4. The service hands the socket to the object. The object never sees the
+   secret (`:69-70`).
+
+#### 3.8.3 The wire between the service and the desktop
+
+The types are in `shared/grok-link.ts:59-70`. Each frame is one JSON text.
+
+- Service to desktop: `{t: "call", id, message}`. The `id` has 1 to 64
+  characters, and `message` is the request of the agent as it came
+  (`:60-61`, `cloudflare/composio-broker/src/grok-link-relay.ts:126`).
+- Desktop to service:
+  - `hello`, with the manifest. The desktop sends it each time the socket
+    opens (`shared/grok-link.ts:65`, `server/grok-link.ts:210`). The object
+    keeps it in its storage (`cloudflare/composio-broker/src/grok-link-relay.ts:43-47`).
+  - `got`, a receipt that the desktop sends at once. It tells a computer
+    that sleeps from a slow tool (`shared/grok-link.ts:66-67`,
+    `server/grok-link.ts:177`).
+  - `answer`, with an HTTP status from 200 to 599 and an optional JSON body
+    (`shared/grok-link.ts:68-69`).
+- The text frames `ping` and `pong` keep the socket alive. The service answers
+  them and the object does not wake (`:34-36`,
+  `cloudflare/composio-broker/src/grok-link.ts:90`).
+- The close codes: 4001 when another desktop attached with the same secret
+  (`shared/grok-link.ts:32-33`), 4002 for an unreadable frame, 4003 for no
+  receipt or a failed send, 4004 when the link is turned off
+  (`cloudflare/composio-broker/src/grok-link-relay.ts:41`, `:116`, `:128`,
+  `:90`).
+
+The hello and the first call: a call and the hello of a new link come on
+different connections, so the call can come first. When a socket is open and
+no manifest is known, the call waits up to 2 s for the hello
+(`cloudflare/composio-broker/src/grok-link-relay.ts:95-105`, `:26`). With no
+manifest after that wait, the answer is 503.
+
+#### 3.8.4 Limits and time limits
+
+| What | Value | What happens | Source |
+|---|---|---|---|
+| Receipt | 5 s | the service closes the socket with 4003, and the call gets the "not open" result | `cloudflare/composio-broker/src/grok-link-relay.ts:26`, `:116`, `:56-59` |
+| Answer | 40 s | the call gets the "did not answer in time" result | `:26`, `:117` |
+| Calls at once, service | 8 | -32000 with 429: "Too many calls at once on this link. Wait a few seconds, then call again." | `:110-111`, `shared/grok-link.ts:31` |
+| Calls at once, desktop | 8 | a tool result that says the app still works on earlier calls | `server/grok-link.ts:178`, `server/grok-move-mcp.ts:426-427` |
+| One frame | 256 KB | the service closes with 4002. The desktop sends -32603 in place of a larger answer | `shared/grok-link.ts:29`, `cloudflare/composio-broker/src/grok-link-relay.ts:38-41`, `server/grok-link.ts:172-176` |
+| Calls a minute | 60 for each link | 429 | `cloudflare/composio-broker/src/grok-link.ts:32` |
+| Ping, pong | 30 s, 10 s | no pong: the desktop closes the socket and dials again | `server/grok-link.ts:35-36`, `:213-222` |
+| Dial again | 1 s, two times longer each try, at most 60 s, times 0.5 to 1 | | `:37`, `:202-205` |
+| WebSocket handshake | 15 s | | `:83` |
+| Wait of a turn-on | 10 s | the route answers with the state "connecting" | `:34`, `:266-274` |
+
+Two desktops with the same secret: the newest socket wins, and the service
+closes the older one with 4001 (`cloudflare/composio-broker/src/grok-link-relay.ts:30-33`).
+The closed desktop shows "elsewhere" and does not dial again until the person
+turns the link on again (`server/grok-link.ts:40-41`, `:197-200`, `:259`).
+
+#### 3.8.5 Who can call, and where it is checked
+
+1. A caller of the address needs only the key in the address. No other
+   token is checked (`cloudflare/composio-broker/src/grok-link.ts:18`,
+   `server/grok-move-mcp.ts:1-2`). The table keeps the hash of the key, never
+   the key or the secret (`cloudflare/composio-broker/migrations/0006_grok_links.sql:1-3`).
+2. Only the desktop that holds the secret can attach and answer
+   (`cloudflare/composio-broker/src/grok-link.ts:44-47`).
+3. On the desktop, the routes that turn the link on, read it and turn it off
+   accept only the owner's own loopback, on the desktop's own server, and not
+   `service` trust. Else 403 (`server/routes/setup-import.ts:68-70`). A POST
+   must be JSON, so that a page in a browser cannot send it (`:72-75`).
+4. The service writes no address to its logs. The error log writes
+   `/mcp/move/[key]` (`cloudflare/composio-broker/src/grok-link.ts:19`,
+   `cloudflare/composio-broker/src/index.ts:886`), and the invocation logs are
+   off in `wrangler.jsonc`. The README says that traces, at 5%, "may still
+   record request URLs" (`cloudflare/composio-broker/README.md:212-215`).
+
+#### 3.8.6 The tools
+
+The desktop serves six tools (`server/grok-move-mcp.ts:152-221`):
+
+| Tool | What it does |
+|---|---|
+| `move_status` | the counts of what arrived, and the names and jobs of up to 30 bots (`:338-346`) |
+| `send_export` | the setup of one bot of the other bot product (`:257-274`) |
+| `send_page` | one page of such a bot (`:283-301`) |
+| `send_file` | one file of such a bot (`:311-336`) |
+| `hand_off_task` | gives a task to the main bot (`:351-376`) |
+| `task_status` | reads a task that this link handed off (`:396-404`) |
+
+The first four tools move bots. A caller can add, but never read back. What
+arrives stays in memory until the person imports it (`:3-6`, `:65-96`). The
+limits: 100 exports or 16 MB, 1,000 pages and files or 64 MB, 1 MB for a page
+and 3 MB for a file (`:21-29`). The answer of the server says `serverInfo`
+version "1.2.0" (`:409`).
+
+#### 3.8.7 A handed-off task
+
+1. The inputs (`server/grok-move-mcp.ts:196-208`, `:351-359`):
+   - `task`, required, at most 8,000 characters;
+   - `context`, at most 16,000 characters;
+   - `to_bot`, the bot that the person named, cut to 100 characters;
+   - `from`, the app that the caller runs in, cleaned and cut to 60
+     characters.
+2. Each link hands off at most 30 tasks in one hour. The count goes up before
+   the task starts, so calls at the same time cannot pass the cap together. A
+   refused start gives the place back (`:102`, `:360-375`).
+3. The host of the hand-off (`server/host/grok-handoff.ts:118-139`):
+   1. It finds the main bot: the default bot, else the Chief of Staff
+      (`:69-72`).
+   2. It makes a conversation with the title "From \<from\>: \<first 8 words\>",
+      at most 80 characters. With no `from`, the title says "an outside
+      agent" (`:65-66`, `:121-122`).
+   3. The task id is `task_` and 12 random bytes in base64url (`:124`).
+   4. It marks the conversation as driven from outside, before the turn
+      starts (`:125-126`).
+   5. It starts the turn as a webhook turn: unattended, with the origin
+      "outside" (`:127`).
+   6. It waits up to 1.5 s for a fast refusal, for example a paused bot. A
+      refused start with no line in the conversation deletes it and refuses
+      (`:31-32`, `:129-135`).
+4. The text that the bot reads (`:48-63`):
+   - a provenance note: from "an outside agent, an app the person
+     connected", a task, "information only", with what to do (`:24-25`);
+   - the block "AUTHENTICATED WEBHOOK TASK" with the defused task, and a line
+     for `to_bot`;
+   - the block "UNTRUSTED WEBHOOK EVENT DATA" with the time, the task id, the
+     line "Sender: \<from\>, as it names itself" and the defused context.
+5. The answer to the caller has the bot name, the title and the task id
+   (`server/grok-move-mcp.ts:370`).
+
+The app name: `from` is "a claim to show, never proof of who called"
+(`server/grok-move-mcp.ts:124`). The schema asks for the app or agent, not a
+persona name (`:202`). It goes into the title and the Sender line, never into
+the note that the bot trusts (`server/host/grok-handoff.ts:7-8`, `:59`,
+`:65-66`). Commit `eb18ee816e` added it.
+
+#### 3.8.8 Read a task back
+
+1. A link reads only the tasks that it handed off. The link keeps their ids
+   in a set. A task of another link and an unknown id get the same refusal
+   (`server/grok-move-mcp.ts:396-404`).
+2. `wait_seconds` is from 0 to 25 (`:103`, `:399`). A task that is in work is
+   held with `holdJob` until it changes or the wait ends
+   (`server/host/grok-handoff.ts:141-150`, `server/routes/jobs.ts:73-104`).
+3. The state comes from the job view of the conversation
+   (`server/host/grok-handoff.ts:95-110`):
+   - `running` gives `working`;
+   - `needs-input` gives `needs_you`, with the question, at most 600
+     characters;
+   - `failed` or `stalled` gives `failed`, with the reason;
+   - else the last receipt of a turn gives `stopped`, `failed` or `done`
+     (`:78-86`).
+4. The result is the newest text line of the bot, cut to 4,000 characters.
+   "On it" names the main bot and each teammate in the job
+   (`server/host/grok-handoff.ts:99-100`, `server/grok-move-mcp.ts:105`,
+   `:378-394`).
+5. The window of the person shows the last 5 hand-offs
+   (`server/host/grok-handoff.ts:29`, `:152-155`).
+
+#### 3.8.9 What fails, and with what text
+
+`<app>` is the product name.
+
+| Case | Text, or the start of it | Source |
+|---|---|---|
+| The desktop is not attached, or did not send a receipt | "\<app\> isn't open on the person's computer, so nothing was done." | `server/grok-move-mcp.ts:420` |
+| No answer in 40 s | "\<app\> didn't answer in time. If this was hand_off_task, the task may have started: check in \<app\> before handing it off again." | `:421` |
+| 8 calls already run on the desktop | "\<app\> is still working on earlier calls from this link." | `:426-427` |
+| The hourly cap | "this link has handed off 30 tasks in the last hour. Try again after \<time\>." | `:362` |
+| No main bot | "this place has no main bot to take it." | `server/host/grok-handoff.ts:120` |
+| The turn did not start | "\<bot\> could not start: \<reason\>" | `:134` |
+| An unknown or foreign task id | "No task with that task_id was handed off through this link." | `server/grok-move-mcp.ts:402` |
+| An unknown tool | -32602 "Unknown tool." | `:463` |
+
+#### 3.8.10 What restarts lose
+
+- The desktop keeps the inbox of moved bots, the set of task ids and the
+  times of the hourly cap in memory only (`server/grok-move-mcp.ts:145-148`).
+- The host keeps the handed-off tasks in a map in memory, at most 200
+  (`server/host/grok-handoff.ts:30`, `:92`, `:136-137`).
+- So after a restart of the server, the address is the same, but
+  `task_status` refuses each task that was handed off before. The
+  conversation stays in the app. The e2e test hands a new task after the
+  restart and does not read an older one
+  (`server/grok-handoff.e2e.test.ts:169-196`).
+- The service keeps only the row and the manifest
+  (`cloudflare/composio-broker/README.md:197-199`, `:206-207`).
+
+#### 3.8.11 Removed and brought back on the same day
+
+1. On 2026-12-03 at 14:42 (+0530), commit `32c9432277` removed the hosted
+   link, the hand-off and the Settings row from the branch. The commit
+   message says the connector "stays the one-hour quick tunnel main has".
+2. At 14:54 the same day, commit `3a1718652b` brought them back "as they
+   were". Its message says that the pull request that carried them "reads as
+   merged with none of its code on main".
+3. Merge `71d780439e` (#6845) and squash `6a8becb46a` (#8494) took both to
+   `main`. Both are in v0.1.194 and v0.1.195. No release had the removed
+   state.
+4. The four files `cloudflare/composio-broker/src/index.ts`,
+   `server/routes/jobs.ts`, `server/routes/setup-import.ts` and
+   `server/workspace-backup-policy.ts` are the same before the removal and
+   after the return (`git diff 32c9432277^ 3a1718652b`).
+5. At `26a102f16`, two changes differ from the return: the root redirect
+   (`14d744a6a5`) and the `from` input with its title (`eb18ee816e`).
 
 ## 4. The data
 
@@ -488,7 +856,7 @@ Edge cases:
   (`server/bot-box/env.test.ts:104-115`).
 - **On the server:** the session registry, written with mode 0600 in a
   folder with mode 0700, with only the SHA-256 of each session
-  (`server/sessions.ts:1`, `:262-264`, `:296-297`).
+  (`server/sessions.ts:1`, `:291-293`, `:325-326`).
 - **In memory of the process:** the found address (`:39`), the open calls by
   id and the abort controllers (`:1198-1199`).
 - **The job view** (`server/job-view.ts:40-56`): `threadId`, `scope`,
@@ -512,6 +880,46 @@ Edge cases:
 | Search hits | 1 to 100, default 40 | `:384`, `server/routes/threads.ts:543-547` |
 | `send_id` | 16 to 80 of `[A-Za-z0-9_-]` | `server/send-idempotency.ts:6-14` |
 
+### 4.1 The data of the hosted link (section 3.8)
+
+- **The table `grok_links`** in the D1 database of the service
+  (`cloudflare/composio-broker/migrations/0006_grok_links.sql:4-9`):
+
+  | Column | Type | What it is |
+  |---|---|---|
+  | `key_hash` | `TEXT PRIMARY KEY` | the SHA-256 of the link key, and the name of the object |
+  | `created_at` | `INTEGER NOT NULL` | when the row was made, in ms |
+  | `attached_at` | `INTEGER NOT NULL` | the last attach of a desktop, in ms |
+
+  An index on `attached_at` serves the hourly run (`:9`). The table has no
+  secret, no key and no installation (`:1-3`).
+- **The storage of each object:** one value, `manifest`, written on each
+  hello and cleared when the link is turned off
+  (`cloudflare/composio-broker/src/grok-link.ts:16`, `:91-95`).
+- **On the desktop:** the file `<data>/grok-connector-key` with the secret,
+  mode 0600, while the link is on (`server/grok-link.ts:33`, `:263`, `:288`).
+  In memory: the inbox, the task ids and the times of the hourly cap of the
+  link (`server/grok-move-mcp.ts:145-148`), and up to 200 handed-off tasks
+  with their thread ids (`server/host/grok-handoff.ts:30`, `:45`, `:92`).
+- **In the conversation:** a normal task of the main bot, marked as driven
+  from outside (`server/host/grok-handoff.ts:122`, `:126`). No new field on
+  the task or the message.
+- **Constants:**
+
+| Name | Value | Source |
+|---|---|---|
+| `GROK_LINK_BODY_MAX` | 4 MB + 64 KB | `shared/grok-link.ts:27` |
+| `GROK_LINK_ANSWER_MAX` | 256 KB, each frame | `:29` |
+| `GROK_LINK_IN_FLIGHT` | 8 calls | `:31` |
+| `LINK_LIMITER` | 60 calls in 60 s, each link | `cloudflare/composio-broker/wrangler.jsonc` |
+| Hello, receipt, answer | 2 s, 5 s, 40 s | `cloudflare/composio-broker/src/grok-link-relay.ts:26` |
+| Idle row | 30 days, 20 rows each hourly run | `cloudflare/composio-broker/src/grok-link.ts:13-15` |
+| `HANDOFF_TASK_MAX`, `HANDOFF_CONTEXT_MAX` | 8,000 and 16,000 characters | `server/grok-move-mcp.ts:100-101` |
+| `HANDOFFS_PER_HOUR` | 30, each link | `:102` |
+| `HANDOFF_WAIT_MAX_SECONDS` | 25 | `:103` |
+| Result, roster, `from` | 4,000 characters, 30 bots, 60 characters | `:105-108` |
+| Kept, shown hand-offs | 200, 5 | `server/host/grok-handoff.ts:29-30` |
+
 ## 5. The UI
 
 The UI of the desktop app was not read (`src/` is out of scope for this
@@ -530,10 +938,18 @@ batch).
 - A room message from a loopback caller with no session and no browser
   origin, on a server that is not the desktop, gets `via: "api"` and a log
   line "room message from <source> through the local API (no session, no
-  browser origin) into "<room>"" (`server/routes/channels.ts:478-484`).
-- **To stderr:** lines `[openmausbot-mcp] ...`: the start, "MCP client
+  browser origin) into "<room>"" (`server/routes/channels.ts:491-497`).
+- **To stderr:** lines `[<product>-mcp] ...`: the start, "MCP client
   initialized session" and each error (`scripts/mcp-server.ts:41-43`,
   `:1281`, `:1341`, `:1363`).
+- **The hosted link (section 3.8):** the route
+  `GET /api/setup-import/grok/connector` gives the desktop window the state
+  of the link: `available`, the address and its reach (`connecting`,
+  `connected` or `elsewhere`), what arrived, the pages and files that wait
+  (never their content), and the last hand-offs
+  (`server/grok-link.ts:43-59`, `:150-158`). The outside agent gets only
+  MCP tool results. Each one is text, and a refusal has `isError: true`
+  (`server/grok-move-mcp.ts:223-225`).
 
 ## 6. The tests
 
@@ -561,18 +977,38 @@ Other users of the file: the headless CLI (`server/headless/client.ts:9-12`),
 tools with `handleToolCall` against a test server (for example
 `server/independent-threads-api.test.ts:25-36`).
 
+The hosted link of section 3.8 has its own tests: `server/grok-link.test.ts`,
+`server/grok-move-mcp.test.ts`, `server/host/grok-handoff.test.ts`,
+`shared/grok-link.test.ts`, the tests of the service in
+`cloudflare/composio-broker/src/` and one e2e test. This update read only
+the e2e test, to confirm behaviour
+(`server/grok-handoff.e2e.test.ts:77-197`):
+
+- one address on the service, the six tools, a hand-off to the main bot, and
+  the result read back (`:77-113`);
+- an export of 4 MB goes through, and a larger request gets 413
+  (`:115-128`);
+- with the server stopped, the tools say that the app is not open, and the
+  handshake still works. After a restart the address is the same and a new
+  hand-off works. After a turn-off the address gives 404 (`:169-196`).
+
+No test that this update read reads a task that was handed off before a
+restart.
+
 ## 7. Ours compared
 
 | Part | Reference | Ours |
 |---|---|---|
 | Plan | Group "no". No step | No step. D14: "No HTTP server in the plan". D10: each listener on `127.0.0.1`, and "A request is never trusted because of its network address alone" |
-| The stdio process | `scripts/mcp-server.ts` (TypeScript, JSON-RPC by hand) | None. It would be a subcommand of `bot-cli`, the only composition root, like `openmausbot mcp` |
+| The stdio process | `scripts/mcp-server.ts` (TypeScript, JSON-RPC by hand) | None. It would be a subcommand of `bot-cli`, the only composition root, like `<product> mcp` |
 | The tool list and the projection | `scripts/mcp-server.ts:153-472`, `scripts/mcp-message-projection.ts` | None. The types of the answers would be in `bot-protocol` |
 | The server API that it calls | `/api/...` on the app port | None. D14 has no HTTP server. If the desktop core runs in the same process (D10), an MCP subcommand needs a local transport to reach it |
 | Sign-in and scopes | `server/request-auth.ts`, `server/sessions.ts` | None. See [`security-model.md`](security-model.md) |
 | The job view and the long poll | `server/job-view.ts`, `server/routes/jobs.ts` | The runtime in `bot-core` (step 13) owns the work state. A job view would read it |
 | Idempotent sends | `server/send-idempotency.ts` | D17: the caller makes each identifier, and a write with the same id is a no-op (`bot-core`, step 8) |
 | Our own MCP server for engines | the `agents` server, another server (`agent-tools.md` section 3.1) | Step 12: "Our own tools for engines, given as an MCP server". Do not mix the two |
+| The hosted link (section 3.8) | a Cloudflare Worker with a D1 table and one Durable Object for each link, and one socket from the desktop (`cloudflare/composio-broker/src/grok-link.ts`, `server/grok-link.ts`) | None. We plan no hosted service, and D14 has no HTTP server. A link needs a public relay that the project runs |
+| A task from an outside agent | a webhook turn of the main bot, marked as outside (`server/host/grok-handoff.ts:118-139`) | None. The runtime in `bot-core` (step 13) would own it. The row "Who sent a message" of changelog section 7 gives the sender and the authority |
 
 Our crates have no code for this feature (`crates/bot-cli/src/main.rs` is a
 skeleton).
@@ -583,10 +1019,10 @@ These points are for a later step, if the author plans the feature.
 
 1. **A token for each tool, also the read tools.**
    - Problem in the reference: on the packaged desktop, each GET from
-     loopback works with no token (`server/request-auth.ts:767-769`). So
+     loopback works with no token (`server/request-auth.ts:790-792`). So
      each local process can read each conversation, search all messages and
      wait on each job. On a headless server with `owner` trust, each local
-     process can run each tool with no token (`:121-122`, `:788`).
+     process can run each tool with no token (`:125-126`, `:813-818`).
    - Theme: "A secret or an access right in the wrong place" (v0.1.113:
      "Web pages no longer get owner access").
    - Reason: our D10 says "A request is never trusted because of its network
@@ -635,7 +1071,7 @@ These points are for a later step, if the author plans the feature.
 8. **A read tool has no side effects.**
    - Problem in the reference: `list_available_models` is a "read" tool, but
      each call clears the PATH cache and refreshes the model manifest
-     (`server/routes/instances.ts:140-143`).
+     (`server/routes/instances.ts:153-156`).
    - Theme: none. A judgment call.
 9. **The tool list in the document comes from the code.**
    - Problem in the reference: the code has 20 tools, the document has 19.
@@ -645,6 +1081,56 @@ These points are for a later step, if the author plans the feature.
      (`scripts/mcp-message-projection.ts:11-12`).
    - Theme: none. Our D19 (one page for each feature) would keep the page
      correct.
+
+Points 10 to 14 are about the hosted link of section 3.8 (v0.1.194).
+
+10. **A handed-off task that a restart does not lose.**
+    - Problem in the reference: the host keeps the handed-off tasks in a map
+      in memory, and the link keeps their ids in a set in memory
+      (`server/host/grok-handoff.ts:92`, `server/grok-move-mcp.ts:145-148`).
+      After a restart the address stays the same, but `task_status` refuses
+      each older task. The agent cannot read the result of work that ran.
+    - Theme: "State lost at a restart or a crash" (v0.1.24: delegations
+      "survive a restart"; v0.1.165).
+    - Reason: our runtime stores each assignment in SQLite (steps 8 and 13).
+11. **An idempotency key on `hand_off_task`.**
+    - Problem in the reference: the tool has no request id
+      (`server/grok-move-mcp.ts:196-208`). After 40 s with no answer, the
+      agent reads that "the task may have started" (`:421`). An agent that
+      calls again starts a second task on the main bot.
+    - Theme: "The same work done or delivered two times, or lost" (v0.1.108,
+      v0.1.193: the same `--send-id` "reuses the conversation").
+    - Reason: our D17. The stdio server already passes a `send_id` (section
+      3.7).
+12. **A credential that is not in the address, and that the person can
+    change.**
+    - Problem in the reference: the key in the address is the only
+      credential, and it stays the same for the life of the link
+      (`cloudflare/composio-broker/src/grok-link.ts:18`,
+      `server/grok-link.ts:74`). The README says that traces "may still
+      record request URLs" (`cloudflare/composio-broker/README.md:212-215`).
+      The only way to change the key is to turn the link off and on, which
+      changes the address in each agent.
+    - Theme: "A secret or an access right in the wrong place" (v0.1.19:
+      credentials in "process arguments").
+    - Reason: a bearer token in a header does not reach a URL log, and a new
+      token can keep the same address.
+13. **The roster only for a caller that needs it.**
+    - Problem in the reference: `move_status` gives each holder of the key
+      the names and jobs of up to 30 bots (`server/grok-move-mcp.ts:338-346`,
+      `server/host/grok-handoff.ts:113-116`). A leaked address tells a
+      stranger who the team is.
+    - Theme: "A secret or an access right in the wrong place". A judgment
+      call: the agent uses the names for `to_bot`.
+14. **One decision before a feature ships.**
+    - Problem in the reference: the hosted link and the hand-off were removed
+      and brought back 12 minutes later on the same day (`32c9432277`,
+      `3a1718652b`, section 3.8.11). The return message says that a pull
+      request "reads as merged with none of its code on main".
+    - Theme: "A feature added, then removed or reversed" (changelog
+      section 6).
+    - Reason: our plan decides the scope of a feature first (P1384). A
+      judgment call: this is about the process, not the code.
 
 Problems of changelog section 5 that the reference has here:
 
@@ -662,7 +1148,20 @@ Problems of changelog section 5 that the reference has here:
 - **A turn or a wait that does not end:** the wait always ends (120 s and one
   HTTP request). Each held request ends at 25 s or when the client leaves.
   An approval card ends the wait at once. A job that stays `running` gives
-  `timed-out`, and the client must ask again.
+  `timed-out`, and the client must ask again. The hosted link: each call ends
+  at 40 s with the "late" result, and `task_status` holds at most 25 s
+  (`cloudflare/composio-broker/src/grok-link-relay.ts:26`,
+  `server/grok-move-mcp.ts:103`).
+- **State lost at a restart or a crash:** point 10.
+- **A feature added, then removed or reversed:** point 14.
+- **The good parts of the hosted link:** the relay has limits: 60 calls a
+  minute for each link, 8 calls at once, a body cap of 4 MB + 64 KB, a frame
+  cap of 256 KB and a limit on new links (section 3.8.4). The table keeps
+  only a hash of the key. The secret leaves the desktop only in the header of an
+  attach or a turn-off. A hand-off is information only, and it runs as an outside
+  webhook turn that asks the person for each approval
+  (`server/host/grok-handoff.ts:3-8`). A turn-off removes the key file first,
+  so the old address cannot come back.
 
 ## 9. Not verified
 
@@ -684,6 +1183,19 @@ Problems of changelog section 5 that the reference has here:
 - The text that the MCP client gets after a time limit.
 - Whether a hand-off to a remote teammate is a node in `job.nodes`.
 - `docs/headless-cli.md` (named by the document, not read).
+- The hosted link: the base address in `electron/managed-composio.mjs` (not
+  read, by the batch rule). Only the README names it.
+- Whether a turn of the main bot that a hand-off started can use the bot's
+  own tools at its level. The prompt says to use "your own tools and
+  permissions" (`server/host/grok-handoff.ts:25`). What `markOutside` and
+  the origin `OUTSIDE` remove was not read.
+- What `clean` removes from `from` and `to_bot`
+  (`server/records-block.ts`, only lines 1-60 read).
+- Whether the Cloudflare rate limits hold across data centres. The README
+  and the code do not say.
+- The line numbers of `server/index.ts` were moved by the hunks of the
+  range. The content was checked again only for `:1442`, `:7096` and
+  `:12489`.
 - `server/mcp-server-app.ts` belongs to another feature. It maps an outside
   MCP server that a bot uses to a curated connected app, by its address or
   its name only (`server/mcp-server-app.ts:1-52`). It does not touch this

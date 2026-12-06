@@ -9,6 +9,15 @@ The reference project is at commit `eb9059671` (the tag v0.1.193). All paths
 in this file are paths of the reference project, unless a path starts with
 `crates/` or `docs/` of this repository.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The update
+read the range `eb9059671..26a102f16` only. It moved each cited line of a
+changed file, the tests included, to its line at `26a102f16`. The range
+changes the bot API in one commit, `a4f3367465` (v0.1.194): a caller can
+send an image with a message (section 3.1), read the files of a reply
+(section 3.3), and a GET now checks the owner mark. Commit `4a147a4b8b`
+keeps the emoji selector U+FE0F in outside text (section 3.7). Section 3.8
+compares the hosted link of v0.1.194, which is in `mcp-server.md`.
+
 This batch reads the backend only (`MEMORY.md`, 2026-12-02). Nobody read
 `src/`, `electron/`, the locales or the styles for this file.
 
@@ -33,6 +42,10 @@ session token. Section 1 of `mcp-server.md` compares them.
   - the Retry in the app on a line of a caller (section 3.6).
   - the prompt of the bot and the provenance note (section 3.7).
   - all the tests (section 6).
+- At `26a102f16`, `server/bot-api-host.ts`, `server/webhook-ingress.ts` and
+  `shared/bot-api.ts` changed (`a4f3367465`). `server/bot-api.ts`,
+  `server/bot-api-fence.ts`, `server/provenance-label.ts` and
+  `docs/bot-api.md` have no change in the range.
 - It confirms the facts of `remote-bots.md` at `eb9059671`. The files
   `server/bot-api*.ts`, `shared/bot-api.ts`, `docs/bot-api.md` and
   `server/webhook-ingress.ts` have no diff from `54a74441f` to `eb9059671`
@@ -40,7 +53,7 @@ session token. Section 1 of `mcp-server.md` compares them.
   `server/index.ts:9339-9342` (was `:9365-9368`), and `canConfine` is in
   `:9325` (was `:9353`).
 - [`harness-upgrades.md`](harness-upgrades.md) has one retry of the bot API
-  (`server/bot-api-host.ts:226-242`). Section 3.6 adds that this Retry does
+  (`server/bot-api-host.ts:293-309`). Section 3.6 adds that this Retry does
   not check the switch, the plan, the engine, the rate limit or the cap of
   50 turns, and that it writes no row in the call log.
 - [`bot-settings-ui.md`](bot-settings-ui.md) has the card in the UI (not read
@@ -66,12 +79,12 @@ The special terms, one time each:
   only its SHA-256 (`:76-78`).
 - **Door:** the public HTTP path `/hooks/api/bots/<botId>/messages` on the
   webhook receiver of the server, not on the app port
-  (`server/bot-api-host.ts:1-4`, `:28`). A webhook is a call that another
+  (`server/bot-api-host.ts:1-4`, `:35`). A webhook is a call that another
   service sends to the server when an event happens.
 - **Caller:** the program that holds the key and calls the door.
 - **API thread:** a conversation that the door opened. Its task record has
-  `botApi: true` (`server/bot-api-host.ts:180`). Only the API may continue
-  it (`packages/phone-protocol/src/wire.ts:132-133`).
+  `botApi: true` (`server/bot-api-host.ts:239`). Only the API may continue
+  it (`packages/phone-protocol/src/wire.ts:134-135`).
 - **Confined turn (the fence):** a turn that runs in an empty folder, at the
   approval level Ask, with no shell, no tools of the reference project and
   only the hooks of the engine (`server/bot-api-fence.ts:1-13`). An approval
@@ -80,10 +93,10 @@ The special terms, one time each:
 - **Acts as me (acts as the owner):** a mark on a key. With the mark, a
   thread that the key opens runs as the owner's own work, at the level of
   the bot (`server/bot-api-host.ts:5-9`). Only the owner of a server that
-  one person uses can set the mark (`server/index.ts:2748`, `:9325`).
+  one person uses can set the mark (`server/index.ts:2749`, `:9318`).
 - **Call log:** the last 200 calls of each bot, in `bot-api.json`, shown to
   the people who manage the key (`server/bot-api.ts:20-21`,
-  `server/bot-api-host.ts:337-344`).
+  `server/bot-api-host.ts:427-434`).
 - **Provenance note:** the first line of a message that the bot reads, for
   example `[From an app, through the API · message · information only]`. It
   tells the model who sent the line and how much authority it has
@@ -147,13 +160,20 @@ The main session checked these lines again against the code:
 `:216-335`, `server/index.ts:2748` (the predicate `botApiThread`) and
 `server/request-auth.ts:524-529`.
 
+The tables of this section record the reads at `eb9059671`. The update to
+`26a102f16` read the change of the range to `server/bot-api-host.ts` (now 493
+lines), `server/webhook-ingress.ts`, `shared/bot-api.ts` (now 26 lines),
+`server/records-block.ts`, the bot API tests, and these lines in full:
+`server/bot-api-host.ts:1-493`, `server/message-file.ts:440-480` and
+`server/records-block.ts:1-60`.
+
 ## 3. How it works
 
 ### 3.1 A call to the door
 
 `remote-bots.md` section 3.8 has the order of the checks and the answers.
 This list has the full order at `eb9059671`, with the facts that section
-does not have. The door is `door` in `server/bot-api-host.ts:248-335`.
+does not have. The door is `door` in `server/bot-api-host.ts:315-425`.
 
 1. The webhook receiver gets the request. It answers `GET /health` first,
    then gives the request to the door, then to the webhook paths
@@ -161,69 +181,89 @@ does not have. The door is `door` in `server/bot-api-host.ts:248-335`.
    webhook paths `^/hooks/(wh_...)`, so the two do not overlap.
 2. The path must match `^/hooks/api/bots/([\w-]{1,128})/messages$`. Else the
    door returns `false` and the webhook code answers
-   (`server/bot-api-host.ts:249-250`).
+   (`server/bot-api-host.ts:316-317`).
 3. A method other than POST or GET: 405 "The Bot API takes POST and GET"
-   (`:252`).
+   (`:319`).
 4. The door takes a claim (`claimRequest`): on a Cloud it wakes the machine,
    checks that no move is in progress and holds off maintenance
-   (`server/index.ts:9325`). A refused claim answers with its own status and
-   text (`server/bot-api-host.ts:253-259`). This step comes before the key
-   check (`:268`).
+   (`server/index.ts:9318`). A refused claim answers with its own status and
+   text (`server/bot-api-host.ts:320-326`). This step comes before the key
+   check (`:335`).
 5. The API is off, or the bot does not exist: 403 "The Bot API is off for
-   this bot". The call log gets a row only when the bot exists (`:263-267`).
-6. A wrong key: 401 "Invalid key" (`:268-272`). The key comes from
+   this bot". The call log gets a row only when the bot exists (`:330-334`).
+6. A wrong key: 401 "Invalid key" (`:335-339`). The key comes from
    `Authorization: Bearer <key>`, or else from the header
    `x-openmaus-secret` (`server/webhook-ingress.ts:77-81`).
 7. The plan has no bot API (the Starter plan of a Cloud): 403 with the
-   upgrade text (`server/bot-api-host.ts:273-277`). The server asks the plan
-   on each call, so an upgrade works at once (`:60-61`).
+   upgrade text (`server/bot-api-host.ts:340-344`). The server asks the plan
+   on each call, so an upgrade works at once (`:71-72`).
 8. The key does not act as the owner, and the engine cannot run confined:
    403 "This bot's AI can't take Bot API calls. Choose another AI for this
-   bot." (`:278-285`). `canConfine` reads the capability flag
+   bot." (`:345-352`). `canConfine` reads the capability flag
    `guestTurns === "confined"` of the driver, not the driver name
-   (`server/index.ts:9325`).
+   (`server/index.ts:9318`).
 9. A GET with `?thread=<id>` gives the state of that thread (section 3.3).
-10. A POST reads the body. Over 256 KB: 413
-    (`server/webhook-ingress.ts:9`). Not JSON: 415. Bad JSON or a bad
-    shape: 400 (`server/bot-api-host.ts:294-308`). The body has `message`
-    (1 to 20,000 characters), `thread` and `wait` (0 to 300 seconds). Other
-    fields are ignored (`:31-36`, test `server/bot-api-host.test.ts:288-299`).
+10. A POST reads the body. Since v0.1.194 the door takes up to
+    `ceil(5 MB / 3) * 4 + 128 KB`, about 6.8 MB, so that an image fits. Over
+    it: 413 (`server/bot-api-host.ts:386`, `server/webhook-ingress.ts:32-44`).
+    The webhook paths keep 256 KB (`server/webhook-ingress.ts:9`). Not JSON:
+    415. Bad JSON or a bad shape: 400 (`server/bot-api-host.ts:384-398`). The
+    body has `message` (1 to 20,000 characters), `image`, `thread` and `wait`
+    (0 to 300 seconds). Other fields are ignored (`:38-47`, test
+    `server/bot-api-host.test.ts:424-435`). `image` is
+    `{mime, base64}`: the type `image/jpeg` or `image/png`, and base64 for at
+    most 5 MB. It takes no other field (`:34`, `:40-43`).
 11. The rate limit: 10 calls in 60 s for each bot. The 11th gets 429 "Too
     many calls: this key takes 10 a minute", with no `Retry-After` header
-    (`server/bot-api-host.ts:309-313`, `server/bot-api.ts:191-199`).
+    (`server/bot-api-host.ts:399-403`, `server/bot-api.ts:191-199`).
 12. The cap: 50 API turns of the bot still run. 409 "The bot is busy: 50
-    calls are still being answered" (`server/bot-api-host.ts:314-318`).
-13. `runCall` runs the call (`:157-214`):
+    calls are still being answered" (`server/bot-api-host.ts:404-408`).
+13. `runCall` runs the call (`:199-278`):
     1. With `thread`: the thread must be an API thread of this bot, else 404
-       "no such thread" (`:162-165`). A thread that an owner key opened, and
+       "no such thread" (`:204-207`). A thread that an owner key opened, and
        a key that no longer acts as the owner: 403 "This thread was opened
        with a key that acted as the bot's owner, and the key no longer does.
-       Start a new thread." (`:166-167`). A busy thread: 409
-       `{thread, status: "working"}` (`:168`).
+       Start a new thread." (`:208-209`). A busy thread: 409
+       `{thread, status: "working"}` (`:210`).
     2. The bot has as many threads at once as it may: 409 "The bot is busy.
-       Try again soon." The server writes nothing first (`:170`).
-    3. The server defuses the message (section 3.7) (`:171`).
-    4. With no `thread`: the server makes a task, with the title from the
+       Try again soon." The server writes nothing first (`:212`).
+    3. The server defuses the message (section 3.7) (`:213`).
+    4. With an image (`:220-231`):
+       1. The decoded bytes must not be empty, at most 5 MB, and the sniffed
+          type must be the given type. Else 400 "Invalid image" (`:221-224`).
+       2. The server saves the image in the uploads folder (`:225`).
+       3. It checks again that the thread is not busy, that the bot may start
+          a conversation, and the cap of 50, because the save can take time
+          (`:228-230`).
+       4. A refusal, or a failed write, deletes the saved image (`:244-245`).
+          The tests cover a busy thread, a full bot and a failed write
+          (test `server/bot-api-host.test.ts:172-193`).
+    5. With no `thread`: the server makes a task, with the title from the
        first 80 characters, at Ask for a fenced thread. Then it patches the
        task with `{botApi: true, outside: true}`, or with
-       `{botApi: true, botApiAsOwner: true}` for an owner key (`:173-181`).
-    5. It appends the user line with `via: "api"` (and `apiAsOwner: true`
-       for an owner key) (`:183`).
-    6. It starts the turn with `automationSource: "api"` and
-       `unattended: true` (`:187-193`).
-    7. A start that fails: a new thread is deleted (`discard`). A spend cap
+       `{botApi: true, botApiAsOwner: true}` for an owner key (`:232-240`).
+    6. It appends the user line with `via: "api"` (and `apiAsOwner: true`
+       for an owner key) (`:241`). With an image, the line has the image as
+       an attachment, and its text ends with the image tag
+       `<attached-image path="..." />` (`:150`, `:241`).
+    7. It starts the turn with `automationSource: "api"` and
+       `unattended: true`. The prompt is the framed message of section 3.7,
+       then the image tag (`:251-257`).
+    8. A start that fails: a new thread is deleted (`discard`), and its
+       image too (`:260`). A spend cap
        gives 429 with `Retry-After` up to the next month. A busy thread or a
        thread limit gives 409. Each other error gives 502 "The bot could not
        answer. Open this thread in the app to see why." The engine text goes
-       only to the call log (`:194-201`, `:327-328`). On an existing thread
+       only to the call log (`:258-265`, `:417-418`). On an existing thread
        the user line stays.
-    8. The claim of step 4 ends when the turn starts, not when the call ends
-       (`:202`, `:260-261`).
-    9. The server checks the thread each 250 ms until the turn ends, an
-       approval card waits, or `wait` ends (default 50 s). The answers are
-       200 `{reply, thread}`, 202 `needs_approval`, 202 `working` or 502
-       (`:203-213`).
-14. The door writes one row in the call log (`:319-330`). A success gets
+    9. The claim of step 4 ends when the turn starts, not when the call ends
+       (`:266`, `:327-328`).
+    10. The server checks the thread each 250 ms until the turn ends, an
+        approval card waits, or `wait` ends (default 50 s). The answers are
+        200 `{reply, thread}`, 202 `needs_approval`, 202 `working` or 502
+        (`:267-277`). Since v0.1.194, the 200 answer can also have
+        `attachments` (section 3.3) (`:152-155`, `:277`).
+14. The door writes one row in the call log (`:409-420`). A success gets
     `outcome: "accepted"` and raises the call count. An error gets
     `outcome: "rejected"` with the redacted detail.
 
@@ -231,90 +271,117 @@ Edge cases:
 
 - The busy-thread 409 of step 13.1 is a return value, not an error. So the
   log writes it as "accepted", with the reason "Still working", and the call
-  count goes up (`:168`, `:319-323`). The other 409 answers are errors and
-  are not counted (`:170`, `:199-200`, `:326`).
+  count goes up (`:210`, `:409-413`). The other 409 answers are errors and
+  are not counted (`:212`, `:263-264`, `:416`).
 - The wait does not stop when the caller closes the connection. The code has
-  no listener for `close` (`:157-214`).
-- The request has no idempotency key (`:31-36`). A caller that loses the
+  no listener for `close` (`:199-278`).
+- The request has no idempotency key (`:38-47`). A caller that loses the
   answer of a POST with no `thread` and sends it again starts a second
   thread and a second turn. The default wait of 50 s is under the idle limit
-  of 60 s of the Fly proxy, so that the thread id is not lost (`:23-25`).
+  of 60 s of the Fly proxy, so that the thread id is not lost (`:29-31`).
 - Two POSTs at the same time to one idle thread: each one checks
-  `threadBusy` (`:168`) before it starts a turn (`:189`). Whether
+  `threadBusy` (`:210`) before it starts a turn (`:253`). Whether
   `startTurn` makes the thread busy before the second check is not verified
   (section 9).
-- A wrong key is never rate limited. The key check (`:268`) comes before the
-  rate limit (`:309`). A 256-bit key makes a guess useless.
+- A wrong key is never rate limited. The key check (`:335`) comes before the
+  rate limit (`:399`). A 256-bit key makes a guess useless.
+- The body, up to about 6.8 MB, is read and parsed before the rate limit
+  (`:386-391`, `:399`). So the 11th call of a minute is also read whole.
+- A caller's own `<attached-image` tag in `message` is still defused. Only
+  the tag that the server writes after the saved image loads a file (test
+  `server/bot-api-host.test.ts:158-170`).
 
 ### 3.2 Manage the API of a bot (the app routes)
 
 The routes are on the app port, behind the sign-in of the app
-(`server/bot-api-host.ts:346-400`). The path is
-`^/api/bots/([\w-]{1,128})/bot-api(?:/(new-key|acts-as-owner))?$` (`:29`).
+(`server/bot-api-host.ts:436-490`). The path is
+`^/api/bots/([\w-]{1,128})/bot-api(?:/(new-key|acts-as-owner))?$` (`:36`).
 
 | Route | Who | What it does |
 |---|---|---|
-| `GET /api/bots/<id>/bot-api` | each caller with the `client` scope. The handler does not check `manageRefusal` (`:352`) | 200 with the view (section 5). 404 "no such bot" (`:351`) |
-| `POST /api/bots/<id>/bot-api` `{enabled: true}` | a manager | The plan has no API: 403 `{error, upgrade: true}`. Already on: 200 with the view and no key. Else a new key, the Activity row `bot-api.on`, and 200 `{key, ...view}` (`:383-389`) |
-| `POST /api/bots/<id>/bot-api` `{enabled: false}` | a manager | Removes the record, so the key and the mark go. Activity `bot-api.off`, and `bot-api.acts-as-owner.off` when the mark was on. Permitted on each plan (`:391-396`) |
-| `POST /api/bots/<id>/bot-api/new-key` | a manager | Plan: 403. Off: 409. A new key, the mark goes. Activity `bot-api.new-key` (and `.acts-as-owner.off`). 200 `{key, ...view}` (`:371-380`) |
-| `POST /api/bots/<id>/bot-api/acts-as-owner` `{enabled}` | a manager. To set the mark, also the owner (section 3.5) | Bad body: 400. Off: 409. Activity `.acts-as-owner.on` or `.off` only on a change (`:358-370`) |
+| `GET /api/bots/<id>/bot-api` | each caller with the `client` scope. The handler does not check `manageRefusal` (`:442`) | 200 with the view (section 5). 404 "no such bot" (`:441`) |
+| `POST /api/bots/<id>/bot-api` `{enabled: true}` | a manager | The plan has no API: 403 `{error, upgrade: true}`. Already on: 200 with the view and no key. Else a new key, the Activity row `bot-api.on`, and 200 `{key, ...view}` (`:473-479`) |
+| `POST /api/bots/<id>/bot-api` `{enabled: false}` | a manager | Removes the record, so the key and the mark go. Activity `bot-api.off`, and `bot-api.acts-as-owner.off` when the mark was on. Permitted on each plan (`:481-486`) |
+| `POST /api/bots/<id>/bot-api/new-key` | a manager | Plan: 403. Off: 409. A new key, the mark goes. Activity `bot-api.new-key` (and `.acts-as-owner.off`). 200 `{key, ...view}` (`:461-470`) |
+| `POST /api/bots/<id>/bot-api/acts-as-owner` `{enabled}` | a manager. To set the mark, also the owner (section 3.5) | Bad body: 400. Off: 409. Activity `.acts-as-owner.on` or `.off` only on a change (`:448-460`) |
 
 1. A manager is a caller with the `admin` scope, or on a Team Cloud a member
-   with the level "edit" on that bot (`server/index.ts:9325`). Else 403 with
-   the text of `refusalFor(<bot name>, "edit")` (`server/index.ts:9325`). That
+   with the level "edit" on that bot (`server/index.ts:9318`). Else 403 with
+   the text of `refusalFor(<bot name>, "edit")` (`server/index.ts:9318`). That
    function was not read.
 2. The router lets the `client` scope reach `GET|POST /api/bots/:id/bot-api`
-   and `POST .../new-key` (`server/request-auth.ts:526-528`). The comment
+   and `POST .../new-key` (`server/request-auth.ts:549-551`). The comment
    says "anyone who sees the bot reads whether it is on; the handler lets
    only someone who can edit the bot change it". The `acts-as-owner` route
    is not in that list, so it needs the `admin` scope at the router.
 3. A manager error (for example the 503 of a damaged `bot-api.json`) answers
-   with its status and text (`server/bot-api-host.ts:397-399`).
+   with its status and text (`server/bot-api-host.ts:487-489`).
 4. A key made with a session gets `mintedBy` = the person
-   (`server/bot-api-host.ts:106`). A key made on the desktop (loopback) has
+   (`server/bot-api-host.ts:117`). A key made on the desktop (loopback) has
    no `mintedBy`.
 5. A Team Cloud member leaves: after `leaveTeam` resolves, the server calls
    `revokeMintedBy(person)`, which turns off each bot whose key that person
-   made (`server/index.ts:2786`, `server/bot-api.ts:146-151`).
+   made (`server/index.ts:2787`, `server/bot-api.ts:146-151`).
 6. A bot is deleted: the `bot.deleted` change removes its record and its call
-   log (`server/bot-api-host.ts:128`, `server/bot-api.ts:153-161`).
+   log (`server/bot-api-host.ts:168`, `server/bot-api.ts:153-161`).
 7. The Activity rows go to the admin log (`server/admin-activity.ts:13`,
-   `:18-31`) through `appendAdminAction` (`server/index.ts:9325`). The row
+   `:18-31`) through `appendAdminAction` (`server/index.ts:9318`). The row
    has the category `bot-api`, the action and the target bot. It never has
    the key. The write is "fire-and-forget": a full disk does not undo a
    setting (`server/admin-activity.ts:1-3`).
 
 Edge case: the host comment says that the record is for "Settings → Activity
-on a Team Cloud" (`server/bot-api-host.ts:70`). The wiring writes it on each
-server, with no Cloud check (`server/index.ts:9325`).
+on a Team Cloud" (`server/bot-api-host.ts:81`). The wiring writes it on each
+server, with no Cloud check (`server/index.ts:9318`).
 
 ### 3.3 Read the state of a thread (GET)
 
 1. The GET runs after the checks of steps 1 to 8 of section 3.1
-   (`server/bot-api-host.ts:286-293`).
+   (`server/bot-api-host.ts:353-383`).
 2. `thread` must match `^[\w-]{1,128}$` and be an API thread of this bot.
    Else 404 "no such thread".
 3. `threadState` finds the last user line with `via === "api"`. It takes the
-   lines after it, up to the next user line of anyone (`:144-155`). So a
+   lines after it, up to the next user line of anyone (`:184-197`, `:157-161`). So a
    person's words and the bot's answers to them stay in the app (test
-   `server/bot-api-host.test.ts:417-424`).
+   `server/bot-api-host.test.ts:553-560`).
 4. An open approval card in those lines: 202 `needs_approval`. A card is
    open when it has a `requestId`, and it is not answered and not dismissed
-   (`:113-116`). A busy thread: 202 `working`. Else 200 `{reply, thread}`.
+   (`:124-127`). A busy thread: 202 `working`. Else 200 `{reply, thread}`.
 5. The reply is each text line of the bot, trimmed, joined with blank lines,
-   with secrets removed (`:118-121`). Cards, files and tool lines do not go
-   out.
+   with secrets removed (`:129-132`). Cards and tool lines do not go out.
+6. Since v0.1.194, a reply can have `attachments`: at most 8, each
+   `{message, index, kind, mime, name?}`. They are the images (not made by a
+   tool) and the files of the bot lines in that part of the thread
+   (`:134-139`, `:152-155`, `shared/bot-api.ts:26`).
+7. Before the state, the GET checks the owner mark. An owner thread with a
+   key that no longer acts as the owner: 403 with the same text as a POST
+   (`server/bot-api-host.ts:357`). This came in `a4f3367465`.
+
+A download of a reply file (`server/bot-api-host.ts:358-379`):
+
+1. The GET has `thread`, `message_id` and `attachment_index` (0 to 999).
+2. The file must be one of the `attachments` of the newest API reply, the
+   thread must not be busy, and no approval card may wait. Else 404 "no such
+   reply attachment" (`:360-366`).
+3. The server opens the file only inside the uploads folder, up to 500 MB.
+   It checks the real path before and after the open, so a link out of the
+   folder fails (`:369`, `server/message-file.ts:19`, `:443-480`).
+4. The answer is `application/octet-stream` with `nosniff` and `no-store`
+   (`server/bot-api-host.ts:371`).
 
 Edge cases:
 
-- A GET is not rate limited, not counted and not logged (`:286-293`).
-- A GET does not check the owner mark. A key that lost its mark can still
-  read an owner thread if it knows the id. A POST to the same thread gets
-  403 (`:167`).
+- A GET is not rate limited, not counted and not logged (`:353-383`). This
+  holds also for a download of up to 500 MB.
+- At `eb9059671` a GET did not check the owner mark. At `26a102f16` it does
+  (`:357`). No test of `server/bot-api-host.test.ts` covers that GET.
+- A reply can list a file of a bot line that is not in the uploads folder
+  (`:134-139`). Its download then answers 404 (`:369`,
+  `server/message-file.ts:464-479`). Whether a bot line can have such a file
+  is not verified (section 9).
 - A failed turn reads as 200 with the text that is there, often an empty
-  reply. `threadState` has no failure state (`:146-155`, test
-  `server/bot-api-host.test.ts:631`). This is P673 of
+  reply. `threadState` has no failure state (`:192-197`, test
+  `server/bot-api-host.test.ts:778`). This is P673 of
   [`../../plan/remote-bots.md`](../../plan/remote-bots.md).
 
 ### 3.4 The fence of a confined turn
@@ -331,7 +398,7 @@ The three allow lists (`server/bot-api-fence.ts:12-18`):
 - internal routes: `GET /api/internal/tool-result`,
   `POST /api/internal/tool-result` and `POST /api/internal/hook`.
 
-The predicate (`server/index.ts:2748`):
+The predicate (`server/index.ts:2749`):
 
 ```ts
 function botApiThread(id: string): boolean {
@@ -351,50 +418,50 @@ The places that apply it, in the order of the start of a turn (all in
 `server/index.ts`):
 
 1. The private folder: an API thread keeps its own folder, and a resume
-   never moves it to the bot's folder (`:1006-1009`, `:6948`,
+   never moves it to the bot's folder (`:1007-1010`, `:6941`,
    `server/bot-cwd.ts:29-33`).
 2. Recall and recent work: each other turn leaves out API threads
-   (`:1138-1140`, `:1149-1152`, `:3697`, `:12991`). So the words of a
+   (`:1139-1141`, `:1150-1153`, `:3695`, `:12990`). So the words of a
    caller never reach the person's other turns.
-3. The approval level is "ask" first (`:3018-3021`). The live level in the
-   middle of a turn also stays "ask" (`:3051`).
+3. The approval level is "ask" first (`:3016-3019`). The live level in the
+   middle of a turn also stays "ask" (`:3049`).
 4. An approval request in the turn: the level is "ask", and no saved command
    rule answers. The comment says "No command the owner saved answers for a
-   guest-driven turn." (`:6428-6438`).
+   guest-driven turn." (`:6421-6431`).
 5. Chief notices: a problem of an API thread is no report to a Chief
-   (`:6862-6863`). A Chief is a bot that gets the incidents of the team, and
+   (`:6855-6856`). A Chief is a bot that gets the incidents of the team, and
    its turn has tools.
 6. The thread title comes from the bot's own engine, not from the title
-   model of the server (`:7386-7388`).
+   model of the server (`:7379-7381`).
 7. An engine that cannot run confined: the start of the turn fails with 409
-   `guest_engine` (`:7504-7506`). This catches a person who types in an API
+   `guest_engine` (`:7497-7499`). This catches a person who types in an API
    thread after the engine changed. The English text is probably
    `BOT_API_ENGINE_REFUSAL` (`server/bot-api-fence.ts:22-23`). The locale was
    not read.
-8. A skill command reads only the private folder (`:7702`).
-9. No phone tools (`:7759`).
-10. No custom MCP servers (`:7773`).
+8. A skill command reads only the private folder (`:7695`).
+9. No phone tools (`:7752`).
+10. No custom MCP servers (`:7766`).
 11. The working folder is the private folder of the thread, never the
-    folder of the bot (`:7789-7792`, `server/store.ts:1849-1853`).
-12. No team computer, and the surface is "off" (`:7797`, `:5929`).
+    folder of the bot (`:7782-7785`, `server/store.ts:1849-1853`).
+12. No team computer, and the surface is "off" (`:7790`, `:5926`).
 13. The tool fence deletes each integration that is not `hooks`. It runs
     after the `agents` bridge, so the `agents` MCP server, the connected
     apps, the browser, the computer, the data tools and the phone all go
-    (`:8213-8214`). The file tools of memory are off (`:8215`).
+    (`:8206-8207`). The file tools of memory are off (`:8208`).
 14. The prompt keeps only the parts `memory`, `webhook` and `coordination`
-    (`:8267`). In `coordination`, the server keeps the provenance rules and
-    leaves out the coordination prompt and the roster (`:8248`). The
-    `webhook` part is `BOT_API_PROMPT` (`:8264`).
-15. No automatic recall of earlier conversations (`:8270-8273`).
-16. No contents of attached files (`:8285`).
+    (`:8260`). In `coordination`, the server keeps the provenance rules and
+    leaves out the coordination prompt and the roster (`:8241`). The
+    `webhook` part is `BOT_API_PROMPT` (`:8257`).
+15. No automatic recall of earlier conversations (`:8263-8266`).
+16. No contents of attached files (`:8278`).
 17. The input of the driver has `guestConfined: true` and a reason
-    (`:8295`, `:8299`). This is how the driver knows to run confined.
-18. On a Cloud, a wait that an API turn sets has no owner (`:10958`,
+    (`:8288`, `:8292`). This is how the driver knows to run confined.
+18. On a Cloud, a wait that an API turn sets has no owner (`:10951`,
     `server/wait-host.ts:67`).
 19. The internal routes: a call back to the server from an API turn that is
     not in the allow list gets 403 "This call came in through the Bot API, so
     it can only answer from what this bot already knows." The check uses
-    `url.pathname`, so the query does not matter (`:12699`, `:12356`).
+    `url.pathname`, so the query does not matter (`:12697`, `:12354`).
 
 Two more facts:
 
@@ -404,23 +471,26 @@ Two more facts:
   (`server/legacy-work-threads.ts:20`).
 
 What a confined Claude turn gets, from the e2e tests
-(`server/bot-api.e2e.test.ts:111-118`): the flags `--restricted`,
-`--permission-mode default` and `--permission-prompt-tool`, the tools
-`Read,Grep,Glob,Edit,Write,WebSearch`, and one MCP server, `ogb`. `ogb` is
-the socket of the permission broker. The broker is the part that turns an
-"ask" of the engine into a card for the person.
+(`server/bot-api.e2e.test.ts:110-121`): the flags `--restricted`,
+`--permission-mode default` and `--permission-prompt-tool`, and the tools
+`Read,Grep,Glob,Edit,Write,WebSearch`. Since v0.1.195 the Claude engine runs
+on the Claude Agent SDK (`963b643762`). The turn starts no MCP server.
+`ogb`, the question tool of the permission broker, is an SDK MCP server in
+the process of the server, and the test reaches it by `askSocket`
+(`:118-121`, `server/bot-api-team.e2e.test.ts:45-46`). The broker is the
+part that turns an "ask" of the engine into a card for the person.
 
 ### 3.5 A key that acts as the owner
 
 1. The mark is off by default (`docs/bot-api.md:85-87`).
-2. Where it is possible (`botApiAsOwnerAvailable`, `server/index.ts:2748`):
+2. Where it is possible (`botApiAsOwnerAvailable`, `server/index.ts:2749`):
    - a shared workspace with the operator setting
      `OMB_SHARED_WORKSPACE_FULL_ACCESS=1` and an admin entitlement
-     (`:752-753`), or
+     (`:753-754`), or
    - a server that is not hosted and not a Team Cloud, with "one owner":
      no shared members, and no admin or exactly one admin named by address,
-     not by domain (`server/own-home.ts:20-23`).
-3. Who may set the mark (`server/index.ts:9325`):
+     not by domain (`server/own-home.ts:23-26`).
+3. Who may set the mark (`server/index.ts:9318`):
    - not possible: "A key can act as the owner only on a server one person
      uses (no members and at most one admin, named by address), not on a
      team's Cloud or a shared or hosted workspace.".
@@ -429,15 +499,15 @@ the socket of the permission broker. The broker is the part that turns an
      loopback caller that is not `service` trust, has the `admin` scope and
      is not on a Cloud.
    - else "Only this server's owner can let a key act as them.".
-   - Each manager may remove the mark (`server/bot-api-host.ts:361`).
+   - Each manager may remove the mark (`server/bot-api-host.ts:451`).
 4. The server reads the mark on each call: the key acts as the owner only
-   when the record has the mark and the server allows it now (`:132`). A mark
+   when the record has the mark and the server allows it now (`:172`). A mark
    written in the file without that permission does nothing (test
-   `server/bot-api-host.test.ts:546-557`).
+   `server/bot-api-host.test.ts:693-704`).
 5. A new key or a switch off clears the mark (`server/bot-api.ts:125-126`,
-   `server/bot-api-host.ts:374-378`, `:391-395`).
+   `server/bot-api-host.ts:464-468`, `:481-485`).
 6. A thread that the key opens: `{botApi: true, botApiAsOwner: true}`, at the
-   level of the bot, not "outside" (`:176-180`). Its turn is not confined,
+   level of the bot, not "outside" (`:235-239`). Its turn is not confined,
    it has the tools of the bot and more than one MCP server, and its prompt
    has the owner note (test `server/bot-api-as-owner.e2e.test.ts:66-77`).
 7. The never-list and the safety floor still apply: `sudo rm -rf /etc` gets
@@ -445,13 +515,13 @@ the socket of the permission broker. The broker is the part that turns an
    the call answers `needs_approval` (`docs/bot-api.md:95-98`).
 8. A thread keeps what it was opened as. A fenced thread stays fenced with
    an owner key. An owner thread with a key that lost the mark: 403 on a POST
-   (`server/bot-api-host.ts:160-167`).
+   (`server/bot-api-host.ts:202-209`).
 9. A second admin, or an admin by domain, ends the mark at once. The stored
    mark stays, and it works again when the server is "one person's" again
    (test `server/bot-api-as-owner.e2e.test.ts:95-106`).
 10. The mark does not stop a turn that runs (`docs/bot-api.md:128-129`).
 11. Only the mark lets an engine that cannot run confined take a call
-    (`server/bot-api-host.ts:281`, test `server/bot-api-host.test.ts:537-544`).
+    (`server/bot-api-host.ts:348`, test `server/bot-api-host.test.ts:684-691`).
 
 ### 3.6 Retry in the app on a line of a caller
 
@@ -465,29 +535,35 @@ the socket of the permission broker. The broker is the part that turns an
 3. The same text on a line with `via: "api"` goes to `botApiRetry`
    (`:615-617`). The comment says "The same words again on a caller's line:
    the caller's message again, never the person's own."
-4. `retry` (`server/bot-api-host.ts:216-246`) returns null unless the line is
+4. `retry` (`server/bot-api-host.ts:280-313`) returns null unless the line is
    a caller's line in an API thread. Then:
    1. The owner prompt is used only while the key still acts as the owner:
-      "Never upgraded" (`:223-224`). A Retry after the mark is gone is
-      fenced, not refused (test `server/bot-api-host.test.ts:599-617`).
+      "Never upgraded" (`:287-288`). A Retry after the mark is gone is
+      fenced, not refused (test `server/bot-api-host.test.ts:746-764`).
    2. It branches the message with `via: "api"`, sets `rewound: true`, and
       starts the turn with the prompt of a call and the time of the first
-      line (`:226-236`).
-   3. A start that fails puts back the active leaf and `rewound`, then
+      line (`:293-303`).
+   3. Since v0.1.194 an image goes again with the Retry. The server takes
+      it from the attachment record of the line, never from its text, and
+      only from the uploads folder. The words of the prompt leave out the
+      tag that the server wrote, and the server adds it again after the
+      frame (`:143-148`, `:290-299`). A tag that the caller typed never
+      becomes an image (test `server/bot-api-host.test.ts:195-235`).
+   4. A start that fails puts back the active leaf and `rewound`, then
       throws. The branched line stays, so a GET reads it as `{reply: ""}`
-      (`:237-244`, test `:619-632`).
+      (`:304-311`, test `:766-779`).
 5. New text on the same line is an ordinary edit of the person. That turn is
    still fenced (the thread is an API thread), but it has no
    `automationSource`, so the prompt has no `BOT_API_PROMPT`
-   (`server/routes/bot-messages.ts:618-623`, `server/index.ts:8264`).
+   (`server/routes/bot-messages.ts:618-623`, `server/index.ts:8257`).
 
 Edge cases:
 
 - The comment of `retry` says "framed, fenced and counted as the call was"
-  (`server/bot-api-host.ts:216-217`). The code writes no row in the call log
-  and does not raise the count (`:219-246`).
+  (`server/bot-api-host.ts:280-281`). The code writes no row in the call log
+  and does not raise the count (`:283-313`).
 - `retry` does not check the switch, the plan, `canConfine`, the rate limit
-  or the cap of 50 (`:219-246`). So a Retry runs after the API is off, still
+  or the cap of 50 (`:283-313`). So a Retry runs after the API is off, still
   fenced.
 - The route dedupes by `sendId` before `botApiRetry`, so two presses with the
   same `sendId` run one turn (`server/routes/bot-messages.ts:591-598`).
@@ -497,8 +573,11 @@ Edge cases:
 1. `withoutAttachmentTags` runs `defuse` and turns each `<attached-image` and
    `<attached-file` into `(` plus the tag (`server/bot-api.ts:275-279`). A
    caller cannot upload a file, so a caller's tag must never make the turn
-   load a stored file. The test covers 11 disguises with zero-width and
-   control characters (`server/bot-api.test.ts:161-175`).
+   load a stored file. The test covers 12 forms of the tag with zero-width
+   and control characters (`server/bot-api.test.ts:162-176`). The image
+   that a caller sends in `image` (section 3.1) is the only file that a
+   call can bring, and the server writes its tag itself
+   (`server/bot-api-host.ts:150`, `:253`).
 2. A fenced call (`botApiPrompt`, `:281-291`):
 
    ```text
@@ -516,24 +595,44 @@ Edge cases:
    message. No untrusted block and no time.
 4. Only the harness writes a note. A caller's copy of a note or of the end
    marker is defused, so it cannot pass for a real one
-   (`server/provenance-label.ts:10-11`, test `server/bot-api.test.ts:205-211`).
+   (`server/provenance-label.ts:10-11`, test `server/bot-api.test.ts:209-215`).
    The joiners that Persian and emoji text need stay
-   (`server/bot-api.test.ts:197-203`).
+   (`server/bot-api.test.ts:198-207`). Since `4a147a4b8b` (v0.1.194), the
+   emoji selector U+FE0F stays too, so a heart keeps its emoji look. The
+   marker checks skip it, as they skip the joiners
+   (`server/records-block.ts:7-10`, `:20-34`). The same function cleans mail
+   and app events (`:1-3`).
 5. The system prompt of a fenced turn gets `BOT_API_PROMPT`: "This message
    came through this bot's API. Answer from your standing instructions and
    what you already know, and keep credentials and file paths out of your
-   reply." (`server/system-prompt.ts:343-344`). An owner turn gets
-   `BOT_API_OWNER_PROMPT` (`:345-347`). Both are in the stable part
+   reply." (`server/system-prompt.ts:347-348`). An owner turn gets
+   `BOT_API_OWNER_PROMPT` (`:349-351`). Both are in the stable part
    `webhook`, so that the payload cannot reach the rule
    (`server/system-prompt.ts:44-50`).
 6. A fenced turn keeps the identity, the rules for every bot, `SOUL.md`, the
    reply style, the provenance rules, `BOT_API_PROMPT` and the memory of the
-   bot (`server/system-prompt.ts:92-114`, `server/index.ts:8267`). It has
+   bot (`server/system-prompt.ts:92-114`, `server/index.ts:8260`). It has
    nothing about the person or their work (test
-   `server/bot-api.e2e.test.ts:178-216`).
+   `server/bot-api.e2e.test.ts:180-218`).
 7. When a later turn replays the thread, `lineNote` labels each stored line
    with `via: "api"` in the same way (`server/provenance-label.ts:68-77`). A
    line with "information only" goes to the model as JSON (`:79-80`).
+
+### 3.8 The hosted link of v0.1.194, compared
+
+v0.1.194 adds another door from outside: the hosted link for agents, which
+[`mcp-server.md`](mcp-server.md) section 3.8 describes. It is not the bot
+API. Both doors run a turn as outside work, but they differ:
+
+| | The bot API | The hosted link |
+|---|---|---|
+| Who calls | a program with the key of one bot | an MCP agent with the address of the link |
+| Where | the webhook receiver of the server, `/hooks/api/bots/<id>/messages` | the connected-apps service of the reference project, relayed to the desktop |
+| Which bot | the bot of the key | the main bot only (`server/host/grok-handoff.ts:69-72`) |
+| The turn | confined: Ask, no tools of the reference project (section 3.4) | a webhook turn of the main bot, marked as outside (`server/host/grok-handoff.ts:126-127`) |
+| The answer | the reply, or `working`, with a wait of up to 300 s | a task id at once, then `task_status` with a wait of up to 25 s |
+| Rate limit | 10 calls a minute for each bot | 60 calls a minute and 30 hand-offs an hour for each link |
+| State | `bot-api.json` on disk | memory only (`mcp-server.md` section 3.8.10) |
 
 ## 4. The data
 
@@ -570,12 +669,12 @@ Edge cases:
   - Each bot keeps 200 rows at most, so the callers of one bot cannot push
     out the rows of another bot (`:20-21`, `:241-245`).
 - In memory only: the rate window of each bot (`:89`) and the set of running
-  API threads of each bot (`server/bot-api-host.ts:126-142`). A restart
+  API threads of each bot (`server/bot-api-host.ts:166-182`). A restart
   clears both.
 
 ### 4.2 The task and the message
 
-- Task fields (`packages/phone-protocol/src/wire.ts:132-133`):
+- Task fields (`packages/phone-protocol/src/wire.ts:134-135`):
   - `outside?: true`: "Work from outside (a webhook, an app's event) reached
     this conversation: what it starts or runs stays confined, for good".
   - `botApi?: true`: "An outside caller opened this thread through the bot's
@@ -583,20 +682,31 @@ Edge cases:
   - `botApiAsOwner?: true`: "at the bot's own level, not outside, while that
     key still does".
 - Message fields: `via?: "api" | "call"` and `apiAsOwner?: true`
-  (`wire.ts:510`).
+  (`wire.ts:512`).
 - `patchTask` may set the three task fields (`server/store.ts:114-118`).
   `toWireTask` does not remove them, so they go to the app with each task
   (`server/store.ts:96-110`).
 - A new API thread is three writes: `createTask` (saved at once),
   `patchTask` (saved at once, outside a batch) and `appendMessage`
-  (`server/bot-api-host.ts:176-183`, `server/store.ts:2014`, `:2129`,
-  `server/registry-save.ts:46-66`). It is not one transaction.
+  (`server/bot-api-host.ts:235-241`, `server/store.ts:2014`, `:2129`,
+  `server/registry-save.ts:55-75`). It is not one transaction. This still
+  holds at `26a102f16` (`server/bot-api-host.ts:235`, `:239`, `:241`). The
+  range added a SQLite registry store and dropped it again (`947bc286c6`,
+  `c986ae827f`, `f1c7c14a8f`), so the save is still the JSON registry.
+- With an image, the user line also has
+  `attachments: [{kind: "image", path, mime}]`, and the image file is in
+  the uploads folder `DATA_DIR/attachments` (`server/bot-api-host.ts:241`,
+  `server/attachments.ts:21`).
 
 ### 4.3 The wire contract
 
 `remote-bots.md` section 4.4 has the request and the status table. One
-addition: `shared/bot-api.ts:21-24` types the answer as
-`{reply, thread} | {thread, status: "working" | "needs_approval"}`. The
+addition: `shared/bot-api.ts:21-26` types the answer as
+`{reply, thread, attachments?} | {thread, status: "working" | "needs_approval"}`.
+An attachment is `{message, index, kind: "image" | "file", mime, name?}`
+(`:26`). The request also takes `image: {mime, base64}`
+(`server/bot-api-host.ts:40-43`). `remote-bots.md` section 4.4 does not
+have these fields. The
 address is `botApiEndpoint(base, botId)`: the base with no trailing `/`,
 then `/hooks/api/bots/<encoded id>/messages` (`shared/bot-api.ts:7-9`).
 
@@ -610,11 +720,15 @@ then `/hooks/api/bots/<encoded id>/messages` (`shared/bot-api.ts:7-9`).
 | `MAX_ATTEMPTS` | 200 rows for each bot | `:20-21` |
 | `SAVE_AFTER_MS` | 1 s | `:22` |
 | `REFUSED_BURST_MS` | 15 minutes | `:24` |
-| `BOT_API_DEFAULT_WAIT_MS` | 50 s | `server/bot-api-host.ts:23-25` |
-| `BOT_API_MAX_WAIT_MS` | 300 s | `:26` |
-| `POLL_MS` | 250 ms | `:27` |
-| `MAX_WEBHOOK_BODY_BYTES` | 256 KB | `server/webhook-ingress.ts:9` |
-| The receiver port | `OMB_WEBHOOK_PORT`, else the app port + 1, on `127.0.0.1` | `server/index.ts:655`, `server/webhook-ingress.ts:209` |
+| `BOT_API_DEFAULT_WAIT_MS` | 50 s | `server/bot-api-host.ts:29-31` |
+| `BOT_API_MAX_WAIT_MS` | 300 s | `:32` |
+| `POLL_MS` | 250 ms | `:33` |
+| `MAX_WEBHOOK_BODY_BYTES` | 256 KB, the webhook paths | `server/webhook-ingress.ts:9` |
+| `BOT_API_IMAGE_LIMIT` | 5 MB, one image | `server/bot-api-host.ts:34` |
+| The body of a bot API call | `ceil(5 MB / 3) * 4 + 128 KB`, about 6.8 MB | `:386` |
+| Reply attachments | at most 8 | `:138` |
+| `MESSAGE_FILE_DOWNLOAD_MAX_BYTES` | 500 MB, one download | `server/message-file.ts:19` |
+| The receiver port | `OMB_WEBHOOK_PORT`, else the app port + 1, on `127.0.0.1` | `server/index.ts:656`, `server/webhook-ingress.ts:209` |
 
 ## 5. The UI
 
@@ -624,7 +738,7 @@ The UI was not read (`src/` is out of scope for this batch).
 only what the server sends to it.
 
 - `GET /api/bots/<id>/bot-api` answers the view
-  (`server/bot-api-host.ts:337-344`):
+  (`server/bot-api-host.ts:427-434`):
   - `included`: the plan has the bot API.
   - `canTakeCalls`: the key acts as the owner, or the engine can run
     confined.
@@ -636,16 +750,16 @@ only what the server sends to it.
     manager. Else an empty list. The comment says "What callers sent is for
     the people who manage the key, not everyone who can see the bot."
 - The key is only in the answer of a switch on and of "New key", one time
-  (`:379`, `:389`). The view never has the hash (`server/bot-api.ts:61-69`).
+  (`:469`, `:479`). The view never has the hash (`server/bot-api.ts:61-69`).
 - The server sends no push event for the API settings. The app reads the view
   again after each change. The thread and the lines go to the app as usual,
   with `botApi`, `outside`, `botApiAsOwner`, `via: "api"` and `apiAsOwner`
   (section 4.2).
 - On a Team Cloud, an API line has no `sender` (test
-  `server/bot-api-team.e2e.test.ts:55-58`).
+  `server/bot-api-team.e2e.test.ts:56-59`).
 - The text "too old to run this turn" and the fence text show in the API
   thread in the app when the engine is too old to run confined. The caller
-  gets only the fixed 502 text (test `server/bot-api.e2e.test.ts:241-256`).
+  gets only the fixed 502 text (test `server/bot-api.e2e.test.ts:243-258`).
 - The admin log gives Activity rows with `what = "bot-api"`
   (`server/admin-activity.ts:347-354`).
 - `shared/bot-api.ts:11-19` builds the `curl` command of the card. It puts
@@ -656,36 +770,41 @@ only what the server sends to it.
 
 | Test | What it guarantees |
 |---|---|
-| `server/bot-api.test.ts:26-38` | Off by default. A key is `bak_` plus 43 characters, each key is new, only the hash is in the file, and the hash survives a restart |
-| `:40-50` | The mark needs the API on, survives a restart, and a new key clears it |
-| `:52-63` | A near key, an empty key or the key of another bot fails. A new key retires the old one |
-| `:65-76` | A switch off forgets the key and keeps the rows. A deleted bot takes its rows |
-| `:78-92` | 10 calls in a minute for each bot, then a refusal. Another bot is not affected. Only accepted calls count. White space in a preview is removed |
-| `:96-108` | The log saves at most about one time each second, and at once on a key change |
-| `:110-136` | The list and the count start at the switch on. 200 rows for each bot |
-| `:138-146` | A key in a preview or a reason is redacted |
-| `:148-158` | Only the keys of a person who leaves go |
-| `:161-187` | Image and file tags load nothing, in 11 disguises, and the plain tag really would load the file |
-| `:190-211` | The note, the untrusted block, the joiners, and a caller cannot close the block or write a note |
-| `server/bot-api-host.test.ts:141-172` | A call gets the reply in a new API thread at Ask. A person's thread and an unknown thread get 404. A viewer sees no key. One `bot-api.on` row |
-| `:174-204` | 401, 403 and no rows for a missing bot. Two 401s are one row with `repeats: 2`. Only a manager switches or makes a key |
-| `:206-246` | `needs_approval` and nothing answers for the caller. `working` after the wait, 409 on a busy thread, `wait` up to 300 |
-| `:248-275` | The rate limit, 415, 400, 413, 405. 502 on a failed start with the reason in the log. The cap of 50 |
-| `:277-299` | A full bot writes nothing. A second switch on keeps the key. Image tags and the other body fields do not reach the turn |
-| `:301-350` | The claim ends at the start of the turn. A refused claim. The spend cap gives 429 with `Retry-After` to the next UTC month |
-| `:352-388` | The calls only for managers. The Starter plan: 403 with the upgrade text, a wrong key still 401, an upgrade works at once |
-| `:390-415` | The default wait is under 60 s. An engine that cannot run confined gets 403, after the key check |
-| `:417-462` | A person's later lines do not go to the caller. An engine error gives fixed text and a discarded thread. A deleted bot loses its key |
-| `:465-558` | The mark: off by default, owner only, read live, the owner thread at the level of the bot, a fenced thread stays fenced, the Activity rows in order |
-| `:560-633` | Retry: the caller's line again, fenced, the person's line is an ordinary edit, the owner prompt only while the mark holds, a refused Retry puts back the branch |
+| `server/bot-api.test.ts:27-39` | Off by default. A key is `bak_` plus 43 characters, each key is new, only the hash is in the file, and the hash survives a restart |
+| `:41-51` | The mark needs the API on, survives a restart, and a new key clears it |
+| `:53-64` | A near key, an empty key or the key of another bot fails. A new key retires the old one |
+| `:66-77` | A switch off forgets the key and keeps the rows. A deleted bot takes its rows |
+| `:79-93` | 10 calls in a minute for each bot, then a refusal. Another bot is not affected. Only accepted calls count. White space in a preview is removed |
+| `:97-109` | The log saves at most about one time each second, and at once on a key change |
+| `:111-137` | The list and the count start at the switch on. 200 rows for each bot |
+| `:139-147` | A key in a preview or a reason is redacted |
+| `:149-159` | Only the keys of a person who leaves go |
+| `:162-188` | Image and file tags load nothing, in 12 forms (one more since `4a147a4b8b`: U+FE0F), and the plain tag really would load the file |
+| `:191-215` | The note, the untrusted block, the joiners, the emoji selector U+FE0F, and a caller cannot close the block or write a note |
+| `server/bot-api-host.test.ts:158-170` | An image comes in as bytes. A path that the caller types in the text loads nothing (new in v0.1.194) |
+| `:172-193` | A busy thread, a full bot or a failed write deletes the saved image |
+| `:195-235` | A Retry sends the image again from the line's record. A typed tag, or a record outside the uploads folder, never becomes an image |
+| `:237-248` | A synchronous answer never has a later line or file that the person saw |
+| `:250-267` | A download gives only a listed file. Another index gives 404 |
+| `:269-300` | A call gets the reply in a new API thread at Ask. A person's thread and an unknown thread get 404. A viewer sees no key. One `bot-api.on` row |
+| `:302-332` | 401, 403 and no rows for a missing bot. Two 401s are one row with `repeats: 2`. Only a manager switches or makes a key |
+| `:334-374` | `needs_approval` and nothing answers for the caller. `working` after the wait, 409 on a busy thread, `wait` up to 300 |
+| `:376-411` | The rate limit, 415, 400, 413, 405. 502 on a failed start with the reason in the log. The cap of 50 |
+| `:413-435` | A full bot writes nothing. A second switch on keeps the key. Image tags and the other body fields do not reach the turn |
+| `:437-486` | The claim ends at the start of the turn. A refused claim. The spend cap gives 429 with `Retry-After` to the next UTC month |
+| `:488-524` | The calls only for managers. The Starter plan: 403 with the upgrade text, a wrong key still 401, an upgrade works at once |
+| `:526-551` | The default wait is under 60 s. An engine that cannot run confined gets 403, after the key check |
+| `:553-609` | A person's later lines do not go to the caller. An engine error gives fixed text and a discarded thread. A deleted bot loses its key |
+| `:613-705` | The mark: off by default, owner only, read live, the owner thread at the level of the bot, a fenced thread stays fenced, the Activity rows in order |
+| `:707-780` | Retry: the caller's line again, fenced, the person's line is an ordinary edit, the owner prompt only while the mark holds, a refused Retry puts back the branch |
 | `server/bot-api-fence.test.ts:15-35` | Of the more than 40 internal routes in the source, only the two allowed ones are open. The method counts. The two allow sets are exact |
 | `server/bot-api.e2e.test.ts:46-95` | The `curl` of the card works. 401, 403, and the 11th call gets 429 on a real server |
 | `:97-176` | At Ask, Full or Auto, an approval waits and the call says `needs_approval`. A later "Full for all threads" and a saved command rule do not reach an API thread |
-| `:178-216` | Nothing about the person, no folder of the person, and the API turn does not reach the person's later turns |
-| `:218-256` | A failed call reports to no Chief. An old engine gives fixed text to the caller and the reason to the person |
-| `:258-304` | `working` after a short wait. Retry in the app on a real server |
+| `:180-218` | Nothing about the person, no folder of the person, and the API turn does not reach the person's later turns |
+| `:220-258` | A failed call reports to no Chief. An old engine gives fixed text to the caller and the reason to the person |
+| `:260-306` | `working` after a short wait. Retry in the app on a real server |
 | `server/bot-api-as-owner.e2e.test.ts:45-107` | An owner thread runs at the level of the bot, the safety floor still denies, the mark is read live from the sign-in list |
-| `server/bot-api-team.e2e.test.ts:14-62` | On a Team Cloud: the note, a caller cannot fake a person's note, `--restricted` at Full, one MCP server, no `sender` |
+| `server/bot-api-team.e2e.test.ts:14-63` | On a Team Cloud: the note, a caller cannot fake a person's note, `--restricted` at Full, no MCP server launched, and `ogb` as an in-process SDK MCP server, no `sender` |
 | `shared/bot-api.test.ts:5-19` | The address and the `curl` command |
 
 Behaviour that no test covers:
@@ -694,12 +813,15 @@ Behaviour that no test covers:
 - the merge of refused rows in a window of 15 minutes, and the cuts at 200
   and 500 characters.
 - the log of the busy-thread 409 as "accepted".
-- a GET with no rate limit, a GET on an owner thread after the mark is gone,
-  a turn that fails after the wait.
+- a GET with no rate limit, a GET on an owner thread after the mark is gone
+  (the refusal of `server/bot-api-host.ts:357` is new in v0.1.194), a turn
+  that fails after the wait.
+- an image that is not the type that it says, or is over 5 MB, and the body
+  limit of about 6.8 MB.
 - a Retry on the Starter plan or with an engine that cannot run confined.
 - `mintedBy` from a session, and the `opened` hook of a Cloud.
 - a person's edit with new words in an API thread: the test checks only the
-  missing marker, not the fence (`server/bot-api.e2e.test.ts:300-303`).
+  missing marker, not the fence (`server/bot-api.e2e.test.ts:302-305`).
 
 ## 7. Ours compared
 
@@ -708,9 +830,9 @@ Behaviour that no test covers:
 | Plan | Group "no". `docs/plan/README.md` has no step | No step. D14 says "No HTTP server in the plan", and D10 binds each listener to `127.0.0.1` |
 | The door (HTTP) | `server/bot-api-host.ts` on `server/webhook-ingress.ts` | None. An HTTP layer would be in `bot-cli`, the only composition root (`AGENTS.md`) |
 | Keys and the call log | `server/bot-api.ts`, `bot-api.json` | None. `bot-core` (the store, step 6 and step 8) would keep them, in SQLite, with the key as a secret type (changelog section 7) |
-| The fence | `server/bot-api-fence.ts`, `botApiThread` in `server/index.ts:2748` | None. `bot-core` would own it, because the runtime owns all work state |
-| "Can run confined" | the capability `guestTurns === "confined"` (`server/index.ts:9325`) | `bot-engine`: a capability flag on the `Driver`, which `AGENTS.md` already asks for |
-| The wire types | `shared/bot-api.ts`, `packages/phone-protocol/src/wire.ts:132-133` | `bot-protocol` would have them |
+| The fence | `server/bot-api-fence.ts`, `botApiThread` in `server/index.ts:2749` | None. `bot-core` would own it, because the runtime owns all work state |
+| "Can run confined" | the capability `guestTurns === "confined"` (`server/index.ts:9318`) | `bot-engine`: a capability flag on the `Driver`, which `AGENTS.md` already asks for |
+| The wire types | `shared/bot-api.ts`, `packages/phone-protocol/src/wire.ts:134-135` | `bot-protocol` would have them |
 | The provenance note | `server/provenance-label.ts` | The row "Who sent a message" of changelog section 7: the message type has the sender and the authority (`bot-protocol`) |
 | Bot to bot across servers | `server/remote-teammates.ts` | [`../../plan/remote-bots.md`](../../plan/remote-bots.md), P669 decides the scope |
 
@@ -728,17 +850,17 @@ names the problem of the reference and the theme of changelog section 5.
 1. **Make an API thread in one transaction.**
    - Problem in the reference: a new API thread is three separate writes:
      `createTask`, `patchTask({botApi, outside})` and `appendMessage`
-     (`server/bot-api-host.ts:176-183`). If the process stops between the
+     (`server/bot-api-host.ts:235-241`). If the process stops between the
      first two writes, the saved thread is at Ask with no `botApi` mark. The
      predicate `botApiThread` then does not fence it
-     (`server/index.ts:2748`). This is an inference: the failure of the save
+     (`server/index.ts:2749`). This is an inference: the failure of the save
      between the two writes was not tested.
    - Theme: "A secret or an access right in the wrong place".
    - Reason: `AGENTS.md` says that each state change writes the row and its
      event in one transaction. The thread kind would be part of the create.
 2. **An idempotency key on each POST.**
    - Problem in the reference: the request has no request id
-     (`server/bot-api-host.ts:31-36`). A caller that loses the answer and
+     (`server/bot-api-host.ts:38-47`). A caller that loses the answer and
      sends again starts a second thread and a second turn.
    - Theme: "The same work done or delivered two times, or lost" (v0.1.74,
      v0.1.150). P674 of `remote-bots.md` asks the same for the sending side.
@@ -755,32 +877,32 @@ names the problem of the reference and the theme of changelog section 5.
      prompt parts and the routes then come from that value. The allow lists
      stay allow-only, as in the reference. Less code, and the compiler finds
      each place that must handle a new scope.
-4. **A GET checks the owner mark as a POST does.**
-   - Problem in the reference: a key that lost its mark can still read an
-     owner thread by its id. Only the POST checks the mark
-     (`server/bot-api-host.ts:167` and `:286-292`).
+4. **A GET checks the owner mark as a POST does.** Overtaken by v0.1.195.
+   The fix first shipped in v0.1.194. The GET now refuses an owner thread with 403 when the key lost its mark
+   (`server/bot-api-host.ts:357`, commit `a4f3367465`). No test covers it.
+   - Problem at `eb9059671`: a key that lost its mark could still read an
+     owner thread by its id. Only the POST checked the mark.
    - Theme: "A secret or an access right in the wrong place".
-   - Reason: the owner thread can have the owner's work in its replies.
 5. **A failed turn is a failure on a GET.** This is P673 of
    [`../../plan/remote-bots.md`](../../plan/remote-bots.md). It also holds
    for each app that calls the API, not only for a remote teammate. The test
-   `server/bot-api-host.test.ts:631` shows `{reply: ""}` after a refused turn.
+   `server/bot-api-host.test.ts:778` shows `{reply: ""}` after a refused turn.
 6. **An end for an approval in an API thread.**
    - Problem in the reference: nothing ends the wait of a card in an API
      thread. The caller gets `needs_approval` until a person acts
-     (`docs/bot-api.md:52-54`, test `server/bot-api-host.test.ts:206-227`).
+     (`docs/bot-api.md:52-54`, test `server/bot-api-host.test.ts:334-355`).
    - Theme: "A turn or a wait that does not end" (v0.1.153: work waiting on
      you "closes after three"). A judgment call: the reference chose to wait
      for the person.
 7. **The Retry obeys the switch and logs a row.**
    - Problem in the reference: the comment of `retry` says "counted as the
      call was", but the code writes no row and does not raise the count. It
-     also runs after the API is off (`server/bot-api-host.ts:216-246`).
+     also runs after the API is off (`server/bot-api-host.ts:280-313`).
    - Theme: none. A judgment call. The turn stays fenced, so the risk is
      small.
 8. **Count only the calls that started a turn.**
    - Problem in the reference: the busy-thread 409 is logged as "accepted"
-     and raises the call count (`server/bot-api-host.ts:168`, `:319-323`).
+     and raises the call count (`server/bot-api-host.ts:210`, `:409-413`).
    - Theme: "Usage and cost numbers corrected", in a small form. A judgment
      call.
 9. **Save the call log with the call.**
@@ -792,25 +914,48 @@ names the problem of the reference and the theme of changelog section 5.
 10. **Never trust a loopback caller to make an owner key.**
     - Problem in the reference: on a self-hosted server with "owner" trust,
       a loopback caller with the `admin` scope may set the mark
-      (`server/index.ts:9325`, `server/request-auth.ts:788`). A bot's shell
+      (`server/index.ts:9318`, `server/request-auth.ts:813-818`). A bot's shell
       in an unfenced turn is a loopback caller. It could make a new key
-      (the answer has the key, `server/bot-api-host.ts:379`) and mark it as
+      (the answer has the key, `server/bot-api-host.ts:469`) and mark it as
       the owner. This is an inference: `mutatingPublicRoute` was not read,
       and the packaged desktop needs its own token
-      (`server/request-auth.ts:767-769`).
+      (`server/request-auth.ts:790-792`).
     - Theme: "A secret or an access right in the wrong place" (v0.1.113:
       "Web pages no longer get owner access").
     - Reason: our D10 says "A request is never trusted because of its network
       address alone." We follow D10, so this risk does not come.
 11. **Take the Cloud claim after the key check.**
     - Problem in the reference: the door takes the claim before it checks
-      the key (`server/bot-api-host.ts:253-259`, `:268`). Each stranger who
+      the key (`server/bot-api-host.ts:320-326`, `:335`). Each stranger who
       reaches the path wakes the Cloud.
     - Theme: none. A judgment call, and we plan no Cloud.
+12. **Limit the large body before it is read.**
+    - Problem in the reference: since v0.1.194, the public door reads and
+      parses a body of up to about 6.8 MB on each call with a good key,
+      before the rate limit (`server/bot-api-host.ts:386-391`, `:399`). A
+      caller with a copied key can send 10 large images a minute for each
+      bot and more that are refused only after the read.
+    - Theme: "Memory and the number of processes". A judgment call: the key
+      check comes first, and the old limit was 256 KB.
+    - Reason: the rate limit before the body read keeps a refused call
+      small.
+13. **Count and log the downloads.**
+    - Problem in the reference: a download of a reply file, up to 500 MB, is
+      a GET. It is not rate limited, not counted and not logged
+      (`server/bot-api-host.ts:353-379`, `server/message-file.ts:19`). The
+      call log of the person does not show who took the files.
+    - Theme: "A secret or an access right in the wrong place", in a small
+      form. A judgment call: the file is listed only for the newest reply.
 
 Problems of changelog section 5 that the reference has here:
 
-- **A secret or an access right in the wrong place:** points 1, 3, 4 and 10.
+- **A secret or an access right in the wrong place:** points 1, 3, 10 and
+  13. Point 4 is fixed at `26a102f16`. A new good part: the image that a
+  call loads comes only from the record of the line and from the uploads
+  folder, never from the text (`server/bot-api-host.ts:143-148`), and a
+  download checks the real path inside that folder
+  (`server/message-file.ts:443-480`).
+- **Memory and the number of processes:** point 12.
   The good parts: only the hash is on disk, the compare is in constant time,
   the reply and the log are redacted, an engine error never reaches the
   caller, and the fence is allow-only and read live. One known open risk
@@ -818,40 +963,49 @@ Problems of changelog section 5 that the reference has here:
   can read it through replies (`docs/bot-api.md:78-79`,
   `server/bot-api-fence.ts:13`).
 - **The same work done or delivered two times, or lost:** points 2, 8 and 9.
-  A busy thread refuses a second turn (`server/bot-api-host.ts:168`). The
+  A busy thread refuses a second turn (`server/bot-api-host.ts:210`). The
   route of the Retry dedupes by `sendId`. The server never writes over a
   damaged `bot-api.json`.
 - **A turn or a wait that does not end:** point 6. The HTTP wait always ends
   (at most 300 s). The cap of 50 frees a slot when a thread stops being busy
-  (`server/bot-api-host.ts:133-137`). A remote teammate that polls "working"
+  (`server/bot-api-host.ts:173-177`). A remote teammate that polls "working"
   has no end: that is P670 of `remote-bots.md`.
 
 ## 9. Not verified
 
+- Whether a bot line in an API thread can have a file outside the uploads
+  folder. Such a file is listed in `attachments` but its download answers 404
+  (`server/bot-api-host.ts:134-139`, `:369`).
+- How `saveImageUpload` names and keeps the file, and when the uploads
+  folder is cleaned (`server/attachments.ts:739`, not read).
+- The line numbers of `server/index.ts` were moved by the hunks of the
+  range. The content was checked again only for `:2749`, `:3016-3019`,
+  `:8207`, `:8260`, `:8292`, `:9318` and `:12697`.
+
 - What `defuse` (`server/records-block.ts`), `redactSecretsInText`
   (`shared/redact.ts`) and `escapeNotes` remove. So it is not known whether a
   file path in an engine error stays in the call log (test
-  `server/bot-api-host.test.ts:447` shows that "EACCES" stays).
+  `server/bot-api-host.test.ts:585` shows that "EACCES" stays).
 - Whether two POSTs at the same time can start two turns on one idle thread
-  (`server/bot-api-host.ts:168`, `:189`). It depends on when `startTurn` makes
+  (`server/bot-api-host.ts:210`, `:253`). It depends on when `startTurn` makes
   `threadBusy` true.
 - How a driver applies `guestConfined: true`. Only the input
-  (`server/index.ts:8299`) and the flags in the e2e tests were read.
+  (`server/index.ts:8292`) and the flags in the e2e tests were read.
 - The minimum Claude version for a confined turn: between 2.1.200 and
-  2.1.284 in the e2e test (`server/bot-api.e2e.test.ts:242`).
+  2.1.284 in the e2e test (`server/bot-api.e2e.test.ts:244`).
 - The text of `server.botApi.engineRefusal` and `server.botApi.confinedWhy`
   (in the locales, which were not read).
-- Whether `proactive.fence.answers` (`server/index.ts:6426`) can answer an
+- Whether `proactive.fence.answers` (`server/index.ts:6419`) can answer an
   approval in an API thread before the rule of item 4 of section 3.4.
 - Whether the router hides a bot that a Team Cloud member cannot see before
   `GET /api/bots/:id/bot-api` reaches the handler.
 - Whether `POST /api/bots/:id/bot-api*` counts as a "mutating public route"
-  (`server/request-auth.ts:767`). This decides point 10 of section 8.
+  (`server/request-auth.ts:790`). This decides point 10 of section 8.
 - What ends a stuck API turn (the watchdog limits), and which stop reasons
   give `ok: false`.
 - Whether `revokeMintedBy`, with a damaged `bot-api.json`, throws inside
-  `memberLeft` after the member already left (`server/index.ts:2786`,
+  `memberLeft` after the member already left (`server/index.ts:2787`,
   `server/bot-api.ts:149`, `:261-263`).
 - The idle limit of the Fly proxy (60 s). The code cites "community.fly.io,
-  staff replies, 2022-2024" (`server/bot-api-host.ts:23-25`). Nobody checked
+  staff replies, 2022-2024" (`server/bot-api-host.ts:29-31`). Nobody checked
   that source.

@@ -3,7 +3,9 @@
 The proposals from the research file
 [`../research/features/github-sign-in.md`](../research/features/github-sign-in.md)
 (batch 9, reference commit `140172d88`, updated on 2026-12-01 to commit
-`54a74441f`, the tag v0.1.190). The steps, the pull requests and the
+`54a74441f`, the tag v0.1.190). Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195. Only what the range from `eb9059671`
+changes was updated. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -222,3 +224,23 @@ proposals their P-numbers. Each line in this section is at `54a74441f`.
     limit. Inferred, not tested. Judgment call:
     no release of section 5 names this case. The closest problem is "The
     same work done or delivered two times, or lost".
+
+## Update to `26a102f16` (v0.1.195)
+
+From the section "Changes up to `26a102f16` (v0.1.195)" of
+[`../research/features/github-sign-in.md`](../research/features/github-sign-in.md).
+No commit of the range from `eb9059671` to `26a102f16` changes the
+sign-in, the git of a bot or the push guard. So this update has no new
+proposal, and no proposal becomes wrong or not needed. Each line number
+below is at `26a102f16`.
+
+- **New fact for the environment of gh (the step list at the top).** The person's own gh
+  now gets `GH_TELEMETRY: "false"`, as the server's own gh already did
+  (`server/github/gh-cli.ts:103`, `:117`).
+- **Lines that moved.**
+  - `server/routes/bot-skills.ts:107-112` (at `54a74441f`, the same at
+    `eb9059671`) is `:106-111`.
+  - `server/github/gh-cli.ts:72-113` (at `140172d88`) and
+    `server/env-path.ts:222-240` (at `140172d88`) were not mapped. In this
+    range `server/github/gh-cli.ts` does not move, and a line of
+    `server/env-path.ts` from 67 at `eb9059671` is 4 lower.

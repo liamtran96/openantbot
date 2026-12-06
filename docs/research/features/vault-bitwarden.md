@@ -7,7 +7,12 @@ it has no step of [`../../plan/README.md`](../../plan/README.md) yet. A port
 goes to `bot-core` (the provider trait, the lookup rules and the stored
 credentials) and to a crate that does I/O for the two providers (section 7).
 
-- **Reference commit:** three commits.
+- **Reference commit:** four commits.
+  - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+    section "Changes up to `26a102f16` (v0.1.195)" lists the changes. Only
+    what the range from `eb9059671` to `26a102f16` changes was updated.
+    The ranges from `54a74441f` to `eb9059671` and from `42f86aefd` to
+    `238f2c67e` are still not read for this file.
   - Updated on 2026-12-02 to commit `54a74441f` (2026-12-01, the tag
     v0.1.190): the section "Changes up to `54a74441f` (v0.1.190)" lists
     the changes. One reader for each group of commits read the diffs
@@ -329,6 +334,89 @@ unread commits of the gap.
   file (sections 2.6, 3.12, 3.14, 4.5, 7 and 8.2) are not checked at
   `54a74441f`.
 - The commits from `42f86aefd` to `238f2c67e` (the catch-up batch).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the range from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (2026-12-05, the tag v0.1.195). Each line number in this
+section is at `26a102f16`, unless it has another commit as a prefix. One
+commit of the range touches the Vault: `eb04a1f6c` ("Calmer steps to
+connect 1Password and Bitwarden", in v0.1.195). The reader read its
+backend part completely. Its UI part (the dialogs of Settings → Vault) was
+not read.
+
+**No backend file of Bitwarden changes in the range.** The net diff from
+`eb9059671` to `26a102f16` has no change in `server/host/bitwarden-vault.ts`,
+`server/host/bitwarden-secrets-api.ts` or `server/vault-store.ts`. For
+Bitwarden, the commit changes only the dialog. The release note says: "Each
+dialog starts with three short promises and two numbered steps, with the
+details behind How this works."
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A new route checks a pasted 1Password key before the save. It lists the vaults that the key reads, keeps nothing and reads no item | `eb04a1f6c` | v0.1.195 | `server/routes/logins.ts:167-180`; `server/onepassword.ts:312-319`; `server/bot-logins.ts:189` | none (1Password, point 1) |
+| Each refusal of a 1Password key has a fixed `code`, so the window words it in the person's language | `eb04a1f6c` | v0.1.195 | `shared/logins.ts:73-83`; `server/onepassword.ts:199`, `:228-232` | none (point 1) |
+
+1. **The 1Password key check** (`eb04a1f6c`). This file covers Bitwarden,
+   but section 7 compares it with 1Password. 1Password now has a check
+   before the save, as the Bitwarden vault provider has (section 3.3).
+   - `POST /api/logins/1password/check` and the save route
+     `POST /api/logins/1password` share one handler
+     (`server/routes/logins.ts:167`).
+   - First a shape check, with no call to 1Password
+     (`onePasswordKeyShape`, `shared/logins.ts:78-83`):
+     1. an empty key gives `empty`;
+     2. a key that does not start with `ops_` gives `wrong-kind`;
+     3. a key with white space, or longer than 8,192 characters, gives
+        `incomplete`.
+     The answer is 400 with the text and the `code`
+     (`server/routes/logins.ts:170-171`).
+   - The check route then calls `reach`. It connects with the key, lists
+     the vault titles, sorts them and keeps nothing
+     (`server/onepassword.ts:312-319`). An empty list gives 400 with
+     `code: "no-vaults"` and the text "1Password accepted this token, but
+     it cannot read any vault. A service account's vaults cannot be
+     changed later: make a new service account in 1Password, give it one
+     vault, and paste its token here." (`:199`;
+     `server/routes/logins.ts:175`). Else the answer is `{vaults}` (`:176`).
+   - Any other failure gives 400 with a code from `onePasswordKeyProblem`
+     (`server/onepassword.ts:228-232`; `server/routes/logins.ts:177-180`).
+     The codes are `empty`, `wrong-kind`, `incomplete`, `refused`,
+     `no-vaults`, `rate-limited`, `cant-connect`, `unavailable` and
+     `unreadable` (`shared/logins.ts:74`).
+   - The save route gets the same shape check and codes. It does not call
+     `reach`, so it still saves a key that reads no vault
+     (`server/routes/logins.ts:173`, derived). The dialog calls the check
+     first (the release note), but the reader did not read the dialog.
+   - Problems of section 5: none. Bitwarden keeps its own check of section
+     3.3.
+2. **Other changes in cited files.** `server/request-auth.ts` adds client
+   rules for other features, and `server/system-prompt.ts` changes lines
+   from 322 to 339. Neither change names the Vault, `logins` or `bw://`.
+   `server/cloud-team-admin.ts` changes only the type of an engine sign-in
+   (`:55`).
+3. **Lines that moved.** The citations of the section "Changes up to
+   `fa1a92378`" in `server/bot-logins.ts` and `server/routes/logins.ts`
+   are the same at `eb9059671`: no commit changes these files from
+   `fa1a92378` to `eb9059671`. At `26a102f16`:
+
+   | File | Old (at `fa1a92378`) | At `26a102f16` |
+   |---|---|---|
+   | `server/bot-logins.ts` | `:128-131`, `:218`, `:223-224`, `:224`, `:225`, `:230`, `:242`, `:245` | `:128-131`, `:219`, `:224-225`, `:225`, `:226`, `:231`, `:243`, `:246` |
+   | `server/routes/logins.ts` | `:58`, `:80`, `:84-85`, `:177`, `:179`, `:181-182`, `:182`, `:230`, `:236-239` | `:61`, `:83`, `:87-88`, `:187`, `:189`, `:191-192`, `:192`, `:240`, `:246-249` |
+
+   In the other files, a line at `eb9059671` moves so:
+   - `shared/logins.ts`: from 73, 12 higher.
+   - `server/onepassword.ts`: from 199 to 225, 2 higher; from 226 to 302,
+     8 higher; from 303, 18 higher.
+   - `server/system-prompt.ts`: from 340, 4 higher. A line from 1 to 321
+     does not move.
+   - `server/request-auth.ts`: from 25 to 282, 4 higher; from 442 to 787,
+     23 higher.
+   - `server/cloud-team-admin.ts` does not move.
+
+   The citations at `42f86aefd` in sections 2 to 9 were not mapped,
+   because the gap from `42f86aefd` to `238f2c67e` is not read.
 
 ## 2. Files read completely
 
@@ -1647,3 +1735,7 @@ license rule of `AGENTS.md`, and it corrects `docs/comparison.md:183`.
   a grep finds no rule that names it, and the default is the admin scope
   (`:539-546`). The regular expressions of the rules were not read one by
   one.
+- From the update to v0.1.195:
+  - The dialogs of `eb04a1f6c` (`src/`) were not read. So whether the
+    window always calls the check route before the save is not known.
+  - The tests of `server/routes/logins.test.ts` were not run.

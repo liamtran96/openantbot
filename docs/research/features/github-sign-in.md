@@ -23,6 +23,12 @@ belong to the catch-up batch. The Vault fix `82cfc6526` is in that unread
 range. It is a leftover of batch 16, read at the tag, and not a change of
 this range.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only what
+the range from `eb9059671` to `26a102f16` changes was updated. The section
+"Changes up to `26a102f16` (v0.1.195)" lists it. The ranges from
+`140172d88` to `fa1a92378` and from `54a74441f` to `eb9059671` are still
+not read for this file.
+
 The reference uses its product name in three wire values: the first value of
 `GithubSignInSource`, the `user-agent` header and the prefix `OMB_` of its
 environment variables. This file writes `<product>` in their place.
@@ -301,6 +307,69 @@ still loses the gh sign-in, and the route hides the cause.
 | 3.10: a 401 reports one time, `:108-111` | `:113-116` |
 | 3.11: `vault-store.ts:450-453` (`forgetPerson`) | `server/vault-store.ts:464-471` (moved before the range) |
 | 4.2: `vault-store.ts:199-201`, `:215`, `:262` (mode and atomic write) | write `:262-278`, atomic `0o600` at `:274-275`, key write `:217` (moved before the range) |
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the net diff from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (2026-12-05, the tag v0.1.195) of the files that this file
+cites. Each line number in this section is at `26a102f16`, unless it has
+another commit as a prefix. No commit of the range changes the sign-in:
+`server/github/sign-in.ts`, `server/routes/github-sign-in.ts`,
+`server/github/git-credential.ts`, `server/bot-box/git-push-guard.ts`,
+`server/share-github.ts` and `server/skill-fetch.ts` have no change. This
+update owns no commit of this feature.
+
+1. **The person's own gh.** `personalGhEnv` now sets `GH_TELEMETRY:
+   "false"`, as `ownGhEnv` already did (`server/github/gh-cli.ts:117`,
+   `:103`). The commit is `430f49b31` ("Privacy: one switch for usage
+   data, @devs and icons; a separate daily check-in", #8563). The
+   environment still drops the workspace keys and each `<product>_`
+   variable (`:118-119`). Section 4.3 gets this fact. Section 5 problems:
+   none.
+2. **Other changes in cited files.** They do not change the sign-in or
+   the git of a bot:
+   - `server/engine-homes/layout.ts`: a personal plan sign-in (a Claude
+     subscription) stays in each person's own engine home on a Team Cloud
+     (`:3-4`, `:49-51`). The sign-in folder of a removed coding engine has
+     no driver now, and each box still masks it (`:68-69`). The list of
+     masked folders of section 9 is now at `:65-80`.
+   - `server/workspace-backup-policy.ts`: a backup leaves out one more key
+     file, the key of a connector for the other bot product (`:56-58`).
+     The GitHub token rule does not change.
+   - `server/bot-box/box.ts` gives the egress gate an upstream route
+     (`:393`) and gives the broker a `revoke` call (`:67`, `:420`).
+     `server/bot-box/egress-gate.ts` grows by 45 lines for that route.
+     This file did not read the egress gate before, and this update did
+     not read it either.
+   - `server/env-path.ts` drops two install folders of removed engines
+     (4 lines). `server/procs.ts` drops `brokerSocketPath` (8 lines).
+   - `server/routes/bot-skills.ts` adds the rename of a library skill
+     (`:229-247`). The import from GitHub does not change.
+   - `server/host/cloud-team-host.ts` gives the engine homes a test for a
+     person's own audience (`:60`).
+3. **Lines that moved.** The citations of the section "Changes up to
+   `54a74441f` (v0.1.190)" in `server/routes/bot-skills.ts` are the same at
+   `eb9059671`: no commit changes the file in between. At `26a102f16`:
+
+   | File | Old (at `54a74441f`) | At `26a102f16` |
+   |---|---|---|
+   | `server/routes/bot-skills.ts` | `:20-28`, `:84-85`, `:84-102`, `:105`, `:107-112` | `:19-27`, `:83-84`, `:83-101`, `:104`, `:106-111` |
+
+   In the other cited files, a line at `eb9059671` moves so:
+   - `server/github/gh-cli.ts`, `server/host/cloud-team-host.ts`: no move.
+   - `server/env-path.ts`: from 33 to 62, 1 lower; from 67, 4 lower.
+   - `server/procs.ts`: from 744, 8 lower.
+   - `server/workspace-backup-policy.ts`: from 58, 1 higher.
+   - `server/engine-homes/layout.ts`: from 4 to 47, 1 higher; from 48 to
+     92, 4 or 5 higher; from 93, 7 higher.
+   - `server/bot-box/box.ts`: from 22 to 65, 1 higher; from 66, 2 higher.
+   - `server/request-auth.ts`: from 25 to 282, 4 higher; from 442 to 787,
+     23 higher.
+   - `server/contracts.ts`: from 141 to 410, 3 higher; from 420 to 538, 11
+     higher; from 539 to 662, 14 higher.
+
+   The citations at `140172d88` in sections 2 to 9 were not mapped, because
+   the gap from `140172d88` to `fa1a92378` is not read.
 
 ## 2. Files read completely
 

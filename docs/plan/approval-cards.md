@@ -23,6 +23,10 @@ this file.
   v0.1.193). The section "New proposals from the update to `eb9059671`
   (v0.1.193)" has the new proposal P1306. The range `54a74441f..b73c43d5e`
   is not read yet.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag
+  v0.1.195. Only what the range `eb9059671..26a102f16` changes was updated.
+  The section "New proposals from the update to `26a102f16` (v0.1.195)" has
+  P1505.
 - **The main finding:** the engine owns the wait, not the server. The open
   request lives in the memory of the driver, and the first answer deletes it
   (`server/drivers/claude.ts:499-500`, `:571-577`). A restart does not close
@@ -318,3 +322,57 @@ gives the P-numbers. P1298 to P1305 are in
 
 **Corrections of our documents.** The research file corrects its change 4
 and section 3.7 (see its section "Changes up to `eb9059671`").
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the changes in its section "Changes up to
+`26a102f16` (v0.1.195)", changes 8 to 13. Each line of the reference here
+is at `26a102f16`. P1503 and P1504 are in
+[`approval-levels.md`](approval-levels.md).
+
+- **P1505 (steps 11 to 15, `bot-core`, `change/`, with P142). A turn that
+  the owner did not drive changes nothing that the owner's turns read.** In
+  such a turn (a guest's turn, a webhook), each change that the bot asks for
+  to itself waits for the owner on a card. This includes a write of its own
+  skill. No kind of change is an exception.
+  - **Problem in the reference:** since v0.1.194 such a turn writes the
+    bot's own learned skill at once, with Undo
+    (`ownSkillWriteApplies`, `server/direct-apply.ts:23-27`; the call at
+    `server/index.ts:13383`; commit `c9de4d9379`). The header of the same
+    file says that nothing in such a turn "may reach the owner's turns",
+    and adds the exception (`direct-apply.ts:3-5`). A skill is in the prompt
+    index of each conversation of the bot
+    (`server/skill-request-card.ts:30`). So words from a guest or a webhook
+    can reach each later turn of the owner. Whether a guest turn has the
+    right `skillAuthoring` was not verified (`server/index.ts:13374`). The
+    release problems: "A secret or an access right in the wrong place"
+    (v0.1.113 "Web pages no longer get owner access") and "The approval
+    model changed" (v0.1.99, v0.1.115, changes of a bot to itself) of
+    section 5 of `../research/changelog.md`.
+  - Options:
+    - (a) Follow the reference: the bot's own skill writes apply.
+    - (b) This proposal: they wait for the owner, as each other change.
+
+## New facts at `26a102f16` for proposals that exist
+
+- **P142.** The forget of team memory removes the entry first and appends
+  its card, the only receipt and Undo, second
+  (`server/team-memory-requests.ts:107`, `:120`). It puts the entry back
+  only when the append throws, and a failed put-back is only logged
+  (`:134-143`). A crash between the two loses the receipt (derived, not
+  run). This is one more case for one transaction.
+- **P1306.** It still holds. The lines moved:
+  `server/drivers/acp/core.ts:587` is `:585`, `:598-599` is `:596-597`, and
+  `server/index.ts:6441-6447` is `:6434-6440`.
+- **P136 (one fail-safe timeout, owned by the core).** The 15-minute timer
+  of Claude is now in `server/drivers/claude-asks.ts:46`, `:62`, and the
+  ACP timer stays in the ACP core (`server/drivers/acp/core.ts:658`). The
+  timer is still in each driver.
+- **P140.** No change. "Allow for this session" of Claude still hands the
+  rules of the CLI back to the CLI (`claude-asks.ts:121-125`).
+- **The SDK coding engine** opens no card (research change 10). P1504 of
+  [`approval-levels.md`](approval-levels.md) covers it.
+
+**Corrections of our documents.** The research file corrects section 3.7,
+change 4 and change 6 of the earlier sections, and item 24 of section 2.2
+(see its section "Changes up to `26a102f16`").
