@@ -1,5 +1,7 @@
 # App settings: the `app_settings` bot tool
 
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the commits `195b34604c` and `f04486c6e3` of the range `26a102f16..2bd09a761d`. Its line numbers are at `2bd09a761d`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change an entry, a rule, a route or a cited line of this feature. Its line numbers are at `26a102f16`.
 
 Feature row `app-settings.md` of [`../reference-features.md`](../reference-features.md),
@@ -120,6 +122,48 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+Each line number in this section is at `2bd09a761d` (the tag v0.1.197).
+This update read the commits `195b34604c` and `f04486c6e3` (first tag
+v0.1.196 for both).
+
+1. **A new flag `features.allPlaces`** (`195b34604c`, PR #8649, "Places:
+   main lists every place that is the person's own (behind a flag)").
+   1. The config schema takes it as an optional boolean: "allPlaces: the
+      desktop app lists every place that is the person's own in one list"
+      (`server/config.ts:214`, in place).
+   2. The patch schema comes from the same schema
+      (`server/config.ts:368`, `:387-388`), so `PUT` and `PATCH
+      /api/config` can set it under the gate of that route
+      (`server/routes/config.ts:161-168`). A paired phone may not
+      (`:163-165`).
+   3. `GET /api/config` reports `allPlaces: cfg.features?.allPlaces ===
+      true` (`server/index.ts:11586`). It is off by default.
+   4. No server code reads it except that line. It has no `app_settings`
+      entry and no place in `shared/settings-places.ts`. So a bot cannot
+      turn it on with `app_settings`.
+   5. The desktop reads it from the `config.json` of this computer only.
+      While it and "together" are on, the desktop asks each own server for
+      its bots one time a minute (`docs/feature-flags.md:62`;
+      `electron/own-places.mjs:26-27`, `:160-168`).
+   6. Plan P1600.
+2. **No net change for the office network** (`f04486c6e3`, "Fix main:
+   Office network is a place in Settings' index"). It adds the place
+   `office-network` (`shared/settings-places.ts:39`). The same change is
+   already in v0.1.195 as `6201bc8d27`, so `git diff 26a102f16
+   2bd09a761d -- shared/settings-places.ts` is empty. Item 5 of the section
+   "Changes up to `26a102f16`" stays true.
+3. **Problems of section 5 of `changelog.md`.** None. The flag adds no
+   route and no data. A stored value that is not a boolean fails the
+   schema, as each other flag does.
+4. **Lines that moved.** `server/config.ts`: only line 214 changes. 
+   `server/index.ts`: lines 717 to 916 and lines from 7669 move by +1, so
+   the cited lines of the internal gate and of `undoAppliedChange` move by
+   +1. `server/drivers/agents-call.ts`: lines 83 to 103 move by -2, lines
+   from 105 by -1, so the `app_settings` branch `:828-832` is now
+   `:827-831`. `server/host/phones.ts` changes lines 41 and 100 in place.
 
 ## Changes up to `26a102f16` (v0.1.195)
 
@@ -717,6 +761,11 @@ of `electron/talk-main.mjs`, `open-at-login.mjs`, `place-look.mjs`,
 (`:9261-9313`, `:12144-12150` at `54a74441f`).
 The spec `:5-12`. From the tests: `host.test.ts:452-456`, `:479-487`,
 `app-settings.e2e.test.ts:141-148`. `shared/settings-places.ts:1-12`.
+
+**The update to `2bd09a761d`:** read completely `shared/settings-places.ts`
+(125 lines). Read in part: `server/config.ts:214`, `:360-388`,
+`server/routes/config.ts:155-175`, `server/index.ts:11586` and
+`docs/feature-flags.md:62`.
 
 ## 3. How it works
 
@@ -1601,3 +1650,5 @@ core runs in the desktop process and that we have no HTTP server.
 - At `26a102f16`: whether the window also writes `privacy.usageData` to
   `config.json` when a bot turns off `general.analytics`. The server side
   only sends the window event (UI, not read).
+- At `2bd09a761d`: how the server loads a `config.json` whose
+  `features.allPlaces` is not a boolean. The load path was not read.

@@ -40,6 +40,11 @@ commit `54a74441f`, the tag v0.1.190 (2026-12-01).
 (v0.1.193)" and each statement marked "(changed in v0.1.193)" are at
 commit `eb9059671`, the tag v0.1.193 (2026-12-03).
 
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
+"Changes up to `2bd09a761d` (v0.1.197)" reads only the bot-link commit
+`9165ea9c54` of the range `26a102f16..2bd09a761d`, with lines at
+`2bd09a761d`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section
 "Changes up to `26a102f16` (v0.1.195)" and each statement marked
 "(changed in v0.1.194)" or "(changed in v0.1.195)" are at `26a102f16`.
@@ -947,6 +952,55 @@ The text of these cited lines changed in this range. Nobody checked
 them again at `26a102f16` (see "Not verified"): `server/drivers/claude.ts:397-402`, `server/drivers/claude.ts:1796-1815`.
 
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+Each line number in this section is at `2bd09a761d` (the tag v0.1.197).
+This update read only the bot-link commit `9165ea9c54` of the range
+`26a102f16..2bd09a761d` (first tag v0.1.196, "Bot link: one place can hold
+several links (server side)"). The rows of the link are in
+[`remote-bots.md`](remote-bots.md), "Changes up to `2bd09a761d`". This
+section gives what changes the work between bots.
+
+1. **The far Chief is the person's Chief only on the side that is asked,
+   and only from a computer.** `personChief()` returns null unless
+   `deps.link.role() === "acceptor"` (`server/host/linked-roster.ts:92`,
+   `:99`). It takes only a far Chief whose row has `kind === "computer"`
+   (`:102`). `role()` gives `dialer` when the place dials any place
+   (`server/bot-link/link.ts:675`). So the claim of section 3 "the Cloud's
+   seeded default Chief yields to the Chief that the linked computer
+   reports" holds only while this place dials no place. A server that
+   computers ask and that also dials its Cloud keeps its own Chief. A far
+   Chief on a linked server never becomes the person's Chief.
+2. **A linked server is "on this computer".** `where()` calls each far
+   place that is not a Cloud "on this computer"
+   (`server/host/linked-roster.ts:106-107`). So a bot reads the bots of a
+   linked server as the bots of a computer.
+3. **Wakes and transfers stay with one link.** Work for one place wakes
+   only the dialer of that place (`server/bot-link/dial.ts:146-148`).
+   The rooms of the link pass the peer to `wanted`
+   (`server/host/bot-link-rooms.ts:239`). Files of a hand-off go only on
+   the transfer of their own link (`server/bot-link/link.ts:144-147`).
+4. **Problems of section 5 of `changelog.md`.** No new problem in the work
+   between bots. The limit of far work is for each place, not for each
+   link (plan P1587 in [`../../plan/remote-bots.md`](../../plan/remote-bots.md)).
+5. **Lines that moved** (from `26a102f16`):
+   - The wake of a sleeping Cloud: `server/bot-link/link-peers.ts:38` is
+     now `:39`, `server/bot-link/link.ts:189-193` is now `:200-204`, and
+     `:523` (the receipt) is now `:555`.
+   - The callers of `coordinator.enqueue`: `server/bot-link/link.ts:340`
+     and `:511` are now `:351` and `:543`.
+   - `server/host/bot-link-rooms.ts:49-60`, `:225`, `:227` and
+     `server/host/linked-roster.ts:25-31`, `:74-80`, `:98-103` do not move.
+     Lines 50, 75 and 239 of `bot-link-rooms.ts` change in place (the kind
+     `server` and the peer for `wanted`).
+   - `server/index.ts`: lines 717 to 916 and lines from 7669 move by +1.
+     This rule is valid only for citations at `26a102f16`. So `:13506`
+     (the lent computer of item 7 of "Changes up to `26a102f16`") is now
+     `:13507`. Its hunk is a commit of another worktree (the memory of a
+     lent computer), and `lends` is still computed on that line.
+   - `server/store.ts:157` changes in place: `home.kind` is now
+     `"computer" | "cloud" | "server"`.
+
 ## 2. Files read completely
 
 Nine groups. The full lists with line counts are in the reports in
@@ -1064,6 +1118,13 @@ The note items for this feature are all in the code at `eee23ebbe`:
 | "Rooms: no 'Chief is absent' notice when a Chief is in the room." | Yes. `server/host/chief-rooms.ts`, `src/components/RoomChiefAbsent.tsx` |
 
 So v0.1.180 changes nothing for this feature.
+
+### 2.5 The update to `2bd09a761d` (v0.1.197)
+
+No file was read completely for this file. Read in part, at `2bd09a761d`:
+the diff of `9165ea9c54`, `server/host/linked-roster.ts:85-112`,
+`server/bot-link/dial.ts:135-150` and `server/bot-link/link.ts:144-147`,
+`:670-676`.
 
 ## 3. How it works
 
@@ -1875,7 +1936,10 @@ the choice between `notAsked` and "the requester decides".
   are not their Chief of Staff: the Chief <where> (id <id>) is their
   Chief". `<where>` is a fixed text. Nothing is written to the store
   (`server/host/linked-roster.ts:98-103`, `server/chief-of-staff.ts:81-84`
-  at `e1cc6a290`).
+  at `e1cc6a290`). Since v0.1.196 this holds only while this place dials
+  no place, and only for a far Chief on a computer
+  (`server/host/linked-roster.ts:92`, `:102` at `2bd09a761d`; see
+  "Changes up to `2bd09a761d`").
 - `chiefLevel(bot)` gives the powers: the Chief, the local helper bot, or the
   helper bot of a Team Cloud owner or admin. A role reader that is not set
   fails closed.
@@ -2700,3 +2764,6 @@ the typed stop of a bot's own chat, and no caller in a room was found
 - Linked members of other places (`server/host/bot-link-rooms.ts`) start a
   root at `level: "full"` (`:225`). Who decides that is out of scope (part
   54).
+- v0.1.197: whether the app links a server that also dials its Cloud, so
+  that its own Chief stays (`server/host/linked-roster.ts:92`). The UI was
+  not read.

@@ -14,6 +14,10 @@ these parts:
   includes the release v0.1.184. Each path below is relative to its clone.
   The section "Changes up to `fa1a92378` (after v0.1.187)" reads only the
   commits from `238f2c67e` to `fa1a92378`.
+- Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The
+  section "Changes up to `2bd09a761d` (v0.1.197)" reads only the commits of
+  the range `26a102f16..2bd09a761d` that worktree `update-link-server-197`
+  owns. None of them changes the backend of onboarding.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
   section "Changes up to `26a102f16` (v0.1.195)" reads only the commits
   from `eb9059671` to `26a102f16`. This file was last updated before
@@ -555,6 +559,28 @@ did not move before the range. The citations of `server/index.ts`,
 moved before this range too. They are listed in section 9. The tables of
 section 2 stay a record of the read at `42f86aefd`.
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This update read only the commits of the range `26a102f16..2bd09a761d`
+that this worktree owns (first tag v0.1.196). None of them changes the
+backend of onboarding.
+
+1. The setup of a server over SSH asks for a confirmation before
+   Uninstall and before "Make ... my home" (`31a2ba8653`). Both are only in
+   the window. The rules of the setup are in
+   [`headless-server.md`](headless-server.md), "Changes up to
+   `2bd09a761d`".
+2. On a self-hosted server the label of a pairing code now becomes the
+   display name of the person that redeems it, unless that session has an
+   email or the `admin` scope (`server/host/person-names.ts:35-44`,
+   `server/index.ts:814`). The details are in
+   [`security-model.md`](security-model.md).
+3. **Lines that moved.** `server/sessions.ts`: lines 170 to 366 move by
+   +4, lines from 369 by +5. `server/index.ts`: lines 717 to 916 and lines
+   from 7669 move by +1. `server/config.ts` changes only line 214 in
+   place. `server/store.ts` and `server/workspace-backup-policy.ts` (lines
+   from 48: +6) change in commits of other worktrees.
+
 ## 2. Files read completely
 
 Each subagent read each file of its list completely. A file that two groups
@@ -800,6 +826,11 @@ The main session read these lines at `42f86aefd`. All agree with the reports.
   scan passed.
 - The reference's `NOTICE:43-48`: the move adapts an MIT-licensed importer
   (`hermes-official-plugins` of Nous Research).
+
+### The update to `2bd09a761d`
+
+No file of onboarding was read. The facts of this update come from the
+reports for `security-model.md` and `headless-server.md`.
 
 ## 3. How it works
 
@@ -2230,3 +2261,4 @@ The plan file has the proposals P1570 to P1574 for the facts of the section
 - The date of a release for each change of the onboarding. The groups used
   commit dates from `git log`, not release notes. The changelog names only
   "Onboarding with live engine checks" in v0.1.1 to v0.1.3.
+- At `2bd09a761d`: no new item.

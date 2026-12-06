@@ -31,6 +31,11 @@ they changed has the mark "(changed in v0.1.190)". The changes from
 v0.1.192) are in "Changes up to `b73c43d5e` (v0.1.192)". A fact that they
 changed has the mark "(changed in v0.1.192)".
 
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
+"Changes up to `2bd09a761d` (v0.1.197)" reads only the commits of the range
+`26a102f16..2bd09a761d` that worktree `update-link-server-197` owns, with
+lines at `2bd09a761d`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The changes
 from `eb9059671` to `26a102f16` are in "Changes up to `26a102f16`
 (v0.1.195)". Each line in that section is at `26a102f16`. A fact that
@@ -1034,6 +1039,34 @@ them: `server/section-context.ts:12-26, 76-79`.
   (`server/bot-visibility.ts:289-290`; `f14e7def1e`, v0.1.194).
 
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+Each line number in this section is at `2bd09a761d` (the tag v0.1.197).
+This update read only the commits of the range `26a102f16..2bd09a761d`
+that this worktree owns (first tag v0.1.196). No commit of them changes a
+team rule, a Chief tool or a department rule.
+
+1. **Stand-ins of a linked place.** The private field `home` of a stand-in
+   bot now has the kind `"computer" | "cloud" | "server"`
+   (`server/store.ts:157`). It is still not sent on the wire. The
+   wrapper is `server/host/bot-link-host.ts:73-82` (it was `:69-78` at
+   `26a102f16`, because 4 lines were added at `:24-27`).
+2. **Where a bot lives.** A bot reads the bots of a linked server as "on
+   this computer" (`server/host/linked-roster.ts:106-107`). A far Chief is
+   the person's Chief only while this place dials no place, and only from
+   a computer (`:92`, `:98-103`). The details are in
+   [`bot-coordination.md`](bot-coordination.md), "Changes up to
+   `2bd09a761d`".
+3. **The list of own places** (`195b34604c`) is a desktop list behind the
+   flag `features.allPlaces`. It changes no team rule. See
+   [`app-settings.md`](app-settings.md).
+4. **Lines that moved.** `server/bot-link/both-places.ts` does not change.
+   `server/index.ts`: lines 717 to 916 and lines from 7669 move by +1, for
+   the citations at `26a102f16` only. `server/routes/bot-patch.ts`: lines 7
+   to 245 move by +1, lines from 246 by +24 (a commit of another
+   worktree). `server/host/outside-lineage.ts`: lines 8 to 148 move by +1,
+   lines from 149 by +7.
+
 ## 2. Files read completely
 
 All paths are in the reference project. The reports of the subagents are
@@ -1248,6 +1281,10 @@ stay at their commits.
 | The runtime allows depth 4. No supervisor field exists | `server/runtime/types.ts:374-378`, `server/runtime-coordinator.ts:180` (`:191` at `238f2c67e`), grep for `maxConcurrentDelegations`, `reviewerBotId` | correct |
 | A lease is dead when it expired or when its bot is not busy | `server/local-vm-lease.ts:17-20` | correct |
 | `ROOM_CAN` turns off messages, model context and server calls | `shared/app-frame/document.ts:52-54` (`:55-57` at `238f2c67e`) | correct |
+
+**Read for the update to `2bd09a761d`.** No file was read completely.
+Read in part: the diff of `9165ea9c54` for `server/store.ts` and
+`server/host/bot-link-host.ts`, and `server/host/linked-roster.ts:85-112`.
 
 ## 3. How it works
 
@@ -2398,3 +2435,4 @@ reference has here:**
     and your bots → Limits", from the commit message) was not read.
   - The citations of `server/index.ts` at commits older than `54a74441f`
     were not found again.
+- v0.1.197: no new item. The UI of the list of own places was not read.

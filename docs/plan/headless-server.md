@@ -9,6 +9,9 @@ or a choice, and its text leaves this file. A path that starts with
 `crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
 `docs/comparison.md` is ours. All other paths are in the reference project.
 
+- **Updated:** Updated on 2026-12-06 to commit `2bd09a761d`, the tag
+  v0.1.197. The section "New proposals from the update to `2bd09a761d`
+  (v0.1.197)" has P1595 to P1599 and the new facts.
 - **Updated:** Updated on 2026-12-05 to commit `26a102f16`, the tag
   v0.1.195. The section "New proposals from the update to `26a102f16`
   (v0.1.195)" has P1555 and the new facts.
@@ -715,3 +718,98 @@ plan (D8 leaves it out). P836 does not decide it.
 3. The main finding cites `server/index.ts:15209` (at `238f2c67e`), and
    item 1 of "Corrections of our documents" gives `:15151` at
    `eb9059671`. At `26a102f16` the signal line is `:15150`.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The research file has the facts in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d` (the tag v0.1.197). The setup over SSH is code of the desktop
+main process, read for its rules only. The agent numbered the proposals of
+this update P1587 to P1600. The main session gives the P-numbers. Each
+proposal waits for the decision of P836, as the other proposals of a
+server do.
+
+- **P1595 (later, with P836). A version on the machine that cannot be read
+  stops the update.**
+  - Kind: better than the reference. A judgment call: section 5 has no
+    theme for a downgrade. The commits `e2453c0b6f` and `553b074059` say
+    "never downgrades" in the git history, not in a release note.
+  - **Problem in the reference:** the version there is read with `sed`
+    from the `package.json` of `current`
+    (`electron/server-install-plan.mjs:258-260`). When it is not a valid
+    version (for example `1.2`), there is no floor
+    (`electron/server-install.mjs:147`), and the version of the app goes
+    over it. A test shows it (`electron/server-install.node-test.mjs:265-275`).
+    So a server that a newer app installed can go back to an older
+    version, and an older server reads a data folder that a newer one
+    wrote.
+  - What: the version there is a type with three cases: none, a version,
+    and not readable. Not readable stops the run with its own failure code
+    and the text that it read.
+- **P1596 (later, with P836). A setup lock that the kernel releases.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the lock is a folder made by `mkdir`,
+    with a staleness rule by pid and start time
+    (`electron/server-install-plan.mjs:192-217`). A live run whose start
+    time cannot be read is taken after 30 minutes (test
+    `electron/server-install-plan.node-test.mjs:298-300`). Between the
+    stale check and the `mv` (`:201-211`), another run can make a new
+    lock, and the `mv` then moves that live lock (from reading only). The
+    release problem: "Busy and races between bots" (section 5), as in
+    v0.1.21 "a renewable lease with an expiry rather than a flag".
+  - What: `flock` on a file in the install folder, held for the whole
+    run. The kernel releases it when the process stops, so there is no
+    rule for staleness.
+- **P1597 (later, with P836). Pin the server package by hash, as Node.js
+  is pinned.**
+  - Kind: better than the reference. A judgment call: no release problem.
+  - **Problem in the reference:** Node.js is pinned by SHA-256
+    (`electron/server-install-plan.mjs:9-17`, `:349-350`), but the server
+    package comes from npm by version only (`:363-377`). When npm does not
+    have the version of the app yet, the install takes the newest version
+    on npm (`:364-366`), which this app was never tested with.
+  - What: the app knows the version and the hash of the package that it
+    installs, checks the hash, and never takes another version.
+- **P1598 (later, with P836). Know a saved server by the id that the server
+  gives, not by a file that a copy keeps.**
+  - Kind: better than the reference. A judgment call: no release problem.
+  - **Problem in the reference:** the row key is a hash of
+    `$ROOT/install-id` and the user (`electron/server-install-plan.mjs:78-86`,
+    `:339-344`). An image of the machine made after the setup copies that
+    file, so two clones have the same key, and the app merges them into
+    one row (`electron/server-install.mjs:100`). From reading only. The key
+    scheme changed three times on 2026-12-04 (`e2453c0b6f`, `0fa3d7d07c`,
+    `553b074059`).
+  - What: after the first pairing, the row is matched by the environment
+    id of the server (`/.well-known/openmausbot/environment`). A server
+    whose install id is the same but whose environment id is new is a new
+    row.
+- **P1599 (later, with P836 and P101). One rule for the desktop and the
+  headless server for a serve on a port other than 443.**
+  - Kind: better than the reference. A judgment call: no release problem.
+  - **Problem in the reference:** the desktop keeps the plain tailnet
+    listener beside a serve on 8443 (`electron/tailnet-share.mjs:197`),
+    but `serve --tailscale` does not (`server/cli.ts:747-755`). The doc
+    comment names `OMB_TAILNET_SERVED` and `OMB_TAILNET_ADDRESSES`
+    (`server/tailnet-listener.ts:66-68`), which no code sets. So the saved
+    `http://<name>:8799` addresses of a headless server stop when its serve
+    lands on 8443.
+  - What: one function in our server decides the listeners for a served
+    share, and the CLI and the desktop both call it.
+
+## New facts at `2bd09a761d` (v0.1.197) for proposals that exist
+
+- **P836** (the scope of a server with no desktop): the setup from the
+  app now has a lock for one run at a time, no downgrade on either side
+  (with the gap of P1595), an install id, a prune that fails closed and a
+  stop with no switch when nobody is there
+  (`electron/server-install-plan.mjs:153-219`, `:332`, `:339-344`,
+  `:361-370`, `:380-381`).
+- **P839** (a safe service file): the setup from the app runs
+  `loginctl enable-linger` and does not ask
+  (`electron/server-install-plan.mjs:509`). This line was there at
+  `26a102f16` too. The citation `shared/server-setup.ts:10-11` is now
+  `:11-13`.
+- **P99** (in [`security-model.md`](security-model.md)): the setup over SSH
+  pairs only through the loopback owner trust of the remote server
+  (`electron/server-install.mjs:118`, `electron/server-install-plan.mjs:428`).
