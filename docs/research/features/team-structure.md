@@ -916,7 +916,7 @@ opens the Chief's turn, as before this range
   (`server/routes/sidebar-sections.ts:34-38`).
 - **A room opens the rule, also a room that a Chief made.** The comment
   says "a room people put them both in" (`server/host/room-access.ts:32`),
-  but the code checks only that the sender is a member (`:39-40`). A
+  but the code checks only that the sender is a member (`:37-38`). A
   Chief can make a room with each bot that it reaches
   (`server/index.ts:13990-13991`). Under "chiefs" a Chief reaches another
   department's Chief. So a Chief can put its specialist and that Chief in
@@ -1024,6 +1024,14 @@ them again at `26a102f16` (see "Not verified"): `server/direct-apply.ts:1-4`, `s
 
 These citations name more than one range, and the map did not move
 them: `server/section-context.ts:12-26, 76-79`.
+
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **"Everyone" with no bot is a room for people.** The room "Everyone"
+  with no bot that everyone sees stays visible, as a room for people
+  alone. Each other room with no bot that the viewer knows stays hidden
+  (`server/bot-visibility.ts:289-290`; `f14e7def1e`, v0.1.194).
 
 
 ## 2. Files read completely
@@ -2302,7 +2310,7 @@ reference has here:**
   - Whether a person, not a Chief, is the only maker of most rooms in
     practice. The Chief's room tool lets a room join a specialist and
     another department's Chief (`server/index.ts:13990-13991`;
-    `server/host/room-access.ts:39-40`). No test covers it.
+    `server/host/room-access.ts:37-38`). No test covers it.
   - What the admin portal does with the roster and the model list. The
     portal is in another repository.
   - The window (`src/`): the Coordination dialog and the Team map were

@@ -17,6 +17,9 @@ bots (new in v0.1.194). In quotes from the code, `<product>` stands for the
 name of the reference project, and `<app>` for the product name that the code
 fills in.
 
+Updated on 2026-12-06 to commit `26a102f16`, the tag v0.1.195, with facts
+from other worktrees of batch 20. They are in section 3.9.
+
 This batch reads the backend only (`MEMORY.md`, 2026-12-02). The author
 permitted `scripts/mcp-server.ts` and `scripts/mcp-message-projection.ts`,
 because they are the feature. Nobody read `src/`, `electron/`, the locales or
@@ -842,6 +845,24 @@ the note that the bot trusts (`server/host/grok-handoff.ts:7-8`, `:59`,
    after the return (`git diff 32c9432277^ 3a1718652b`).
 5. At `26a102f16`, two changes differ from the return: the root redirect
    (`14d744a6a5`) and the `from` input with its title (`eb18ee816e`).
+
+### 3.9 Changes up to `26a102f16` (v0.1.195): facts from other worktrees
+
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **A room that an outside tool makes opens the department rule.**
+  `create_channel` sends `POST /api/groups` with the bots of `member_ids`
+  (`scripts/mcp-server.ts:934-957`). The route refuses only a bot that the
+  caller cannot see or cannot chat with (`server/routes/groups.ts:57-58`;
+  `server/host/bot-access-gate.ts:81`, `:84-85`). It has no check of
+  departments. In a room, the department rule does not refuse a hand-off
+  in that room from a member of the room (`server/host/room-access.ts:32`,
+  `:37-38`; `c781add36b`, v0.1.194). The audiences of the two bots must
+  still allow the hand-off, and the team's own rules still hold (`:35-36`).
+  So an outside agent can put bots of two departments in one room. Then a
+  hand-off in that room between them passes the department rule.
+  [`team-structure.md`](team-structure.md) has the department rule.
 
 ## 4. The data
 

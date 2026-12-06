@@ -864,6 +864,16 @@ This section gives what changes a hand-off.
    (`packages/phone-protocol/src/departments.ts:190-192`, `:200-201`).
    The reader of the team-mode commits found this fact. The lead checked
    it at `26a102f16`.
+7. **A one-way `coordinate_bots` call says when the work waits in a
+   queue (`8c372723c1`, v0.1.194).** Before, the answer to `reply: "none"`
+   was always "Sent one way". Now it reads the delivery outcomes
+   (`server/host/teammate-prompts.ts:33-41`):
+   - No target is queued: "Sent one way".
+   - A target is queued, and the turn of another target started with the
+     work: "Sent one way, and some work is queued".
+   - Else: "Queued one way".
+   Each text ends "Nothing comes back and nothing resumes you; continue
+   your turn."
 
 **The rule of `AGENTS.md` on the opening text of a delegated turn.** The
 new texts of this range (the refusals and the prompt line of the

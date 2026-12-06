@@ -423,6 +423,15 @@ Kimi files, `server/usage-caps.ts`, `server/spend.ts`,
 `server/host/usage-cap-gate.ts`, `server/prices.ts`, the recorder and
 `server/usage-attribution.ts` have no change in this range.
 
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **A side question is a cost of its bot.** Each call of the `/btw` side
+  job gets a new thread id `side-question-<uuid>`, not the id of the chat
+  thread (`server/side-jobs.ts:181`). Its usage is booked for the bot with
+  the trigger `{ kind: "bot" }` (`:191-205`, `:325-350`; `88c94a39eb`,
+  v0.1.194).
+
 ## 2. Files read completely
 
 Paths are relative to the root of the reference project.

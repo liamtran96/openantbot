@@ -863,6 +863,18 @@ correct for that commit.
 | `server/drivers/agents-call.ts` | `:436` | `:401` |
 | `server/routines.ts` | `:555-556` | `:554-555` |
 
+**Facts from other worktrees of batch 20.** Each line in this list is at
+`26a102f16`.
+
+- **"Main" is only on the wire of a bot** (`758a9e8988`, v0.1.194).
+  `withMainThreadTitle` (`server/main-thread.ts:76-79`) runs only in
+  `wireBot`, `wireTrustedApprovalBot` and `publicBot`
+  (`server/index.ts:2866`, `:2880`, `:3453`). Other places still use the
+  stored title of the main thread: the thread chips (`:2098`, `:3926`,
+  `:3976`), the inbox card (`:3707`), `threadTitle` (`:9326`) and the
+  brief of recent work (`server/recent-work.ts:34`). So the list can show
+  "Main" while a chip or the brief shows the generated title.
+
 
 ## 2. Files read completely
 
