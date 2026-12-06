@@ -28,6 +28,15 @@ the Claude retry now runs on the Claude Agent SDK. The section "Changes up
 to `26a102f16` (v0.1.195)" lists the changes. The statements that they
 make wrong end with "(changed in v0.1.194)" or "(changed in v0.1.195)".
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. This
+update read only the commits of the range `2bd09a761d..68e42e6e61` that
+worktree `update-link-apps-198` owns: `b376a3cea9` (a turn with a picture
+goes to the bot's image route) and `339aad71f2` (the model of a My Cloud
+thread from this computer). The section "Changes up to `68e42e6e61`
+(v0.1.198)" lists what they change here. The range `26a102f16..2bd09a761d`
+was not read for this file. The commit the file read is `68e42e6e61` for
+that section only.
+
 Scope:
 
 - **In full:** message branches (edit, rewind, the version switcher, Undo),
@@ -433,6 +442,75 @@ thousands of threads does not stall the server, `server/store.ts:1971-1973`),
 `08555d2757` and `b9f47c2692` (the engine table of `capabilities.ts`),
 and `52c1df3702` (spending in `routes/tasks.ts`).
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads the owned commits of worktree `update-link-apps-198`
+in `2bd09a761d..68e42e6e61` that touch this feature. Each line
+number in this section is at `68e42e6e61`, the tag v0.1.198. The range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197) was not read for this
+file: batch 21 gave it no owner. So the other cites of this file are not
+mapped to `68e42e6e61`. The problem numbers are the rows of section 5 of
+[`../changelog.md`](../changelog.md), as in section 8.2.
+
+1. **A turn with a picture can run on another engine** (`b376a3cea9`).
+   A bot can have an image route, `imageModelSelection`. A direct turn
+   with a picture, in a thread with no model of its own, runs on the
+   route's engine (`server/index.ts:7486-7487`;
+   `server/image-route.ts:31-49`).
+   [`image-generation.md`](image-generation.md) section 3.27 has the
+   rules of the choice. The route is not written to the thread.
+2. **The switch makes a rebuild, both ways** (derived from the code, not
+   run).
+   1. After the dispatch, `markTaskDispatched` stores the engine of this
+      turn as `lastInstanceId` (`server/index.ts:8335-8336`). For a
+      picture turn that is the route's engine.
+   2. The next turn on the other engine is "fresh", because
+      `lastInstanceId` is another instance (`server/turn-context.ts:29`;
+      `server/resume-plan.ts:23`).
+   3. A fresh turn does not resume. On an engine with no native replay,
+      its text is the whole history after
+      the preamble "[You are joining this conversation mid-thread (the
+      user switched this bot over to you). The conversation so far:]"
+      (`server/turn-context.ts:36-37`, `:70-71`, `:84-88`). The person
+      did not switch the bot. The engine still reads that text.
+   4. So a picture turn rebuilds the history on the route's engine, and
+      the next text turn rebuilds it again on the main engine. Each
+      change of the kind of turn sends the whole history again (section
+      3.6, step 6, and the replay budget of 3.7).
+   - Problem 3, "Usage and cost numbers": no release names this. It is
+     real input, not a double count. It costs tokens on each switch.
+3. **A failed start of the route's engine sets a model on the thread,**
+   when the bot has a backup: its own list (`fallback`), or the backup
+   of Automatic recovery when that is on
+   (`server/automatic-recovery.ts:10-13`). The backups come from the bot's
+   main model
+   (`server/index.ts:8408-8409`). A backup that runs calls
+   `switchTaskModel` with `rewound: true` (`:8432-8434`), as section 3.6
+   says for the main model. The thread then has a model of its own, and
+   a thread's own model wins over the route (`server/image-route.ts:34`).
+4. **A room turn does not read the route.** It starts from
+   `bot.modelSelection` (`server/index.ts:9486`, `:9489`).
+5. **The model of a My Cloud thread from this computer** (`339aad71f2`).
+   This computer's page can now read the models of the place and set the
+   thread's model there. The set goes through the existing forward of
+   `PATCH /api/bots/:id/tasks/:tid` to the place
+   (`server/places/place-proxy.ts:12-13`, `:56`). The rebuild after the
+   switch happens on the place, with the rules of section 3.6. No file of
+   this feature changes. The facts are for
+   [`remote-bots.md`](remote-bots.md).
+
+**Lines of the rebuild path at `68e42e6e61`.** `git log
+2bd09a761d..68e42e6e61` on `server/resume-plan.ts`,
+`server/turn-context.ts`, `server/context-rebuild.ts`,
+`server/host/resume-check.ts` and `server/delta-context.ts` is empty.
+
+| Cite in section 3.6 (at `ad27f0716`) | At `68e42e6e61` |
+|---|---|
+| `server/turn-context.ts:18-29` (`engineIsFresh`) | `:21-32` |
+| `server/turn-context.ts:31-39` (the preambles) | `:34-47` |
+| `server/resume-plan.ts:18-37` | `:18-37` |
+| `server/index.ts:8375-8377` (`markTaskDispatched`) | `:8335-8336` |
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its group of files completely,
@@ -519,6 +597,10 @@ activity state and the inspector. Group 7 read the UI.
 | `src/lib/inspector.ts` | 197 |
 | `src/lib/inspector-window.ts` | 72 |
 
+**Read at `68e42e6e61` for the update to v0.1.198:**
+`server/resume-plan.ts` (37 lines, completely), `server/image-route.ts`
+(49, completely), `server/image-route-turn.ts` (33, completely).
+
 ### 2.2 Read in ranges
 
 Each function that this file describes was read whole inside its range.
@@ -553,6 +635,11 @@ Each function that this file describes was read whole inside its range.
 | `src/state/store.tsx` | 3,277 | 85-160, 330-350, 560-575, 620-680, 715-790, 855-880, 1135-1280, 1545-1675, 2185-2260, 2345-2440, 3060-3095 |
 | `src/state/store.test.ts` | 3,455 | 191-217, 1266-1400, 1539-1585, 2204-2240 |
 | `src/components/ChatMoreMenu.tsx` | 289 | 120-185 |
+
+**Read in ranges at `68e42e6e61` for the update to v0.1.198:**
+`server/turn-context.ts` (99) 1-90; `server/index.ts` 7486-7551,
+7676-7700, 8325-8345, 8350-8440, 9441-9490;
+`server/places/place-proxy.ts` (501) 1-20, 50-80.
 
 ### 2.3 Partly read
 
@@ -1619,3 +1706,14 @@ These are good, and step 8 can copy them:
 - The SQLite registry of `947bc286c6` was not read. Its five risks come
   from the text of `c986ae827f`.
 - The `/btw` UI and `server/routes/fork-request.ts` beyond `:4-9`.
+
+**Not verified in the update to v0.1.198:**
+
+- The rebuild on each switch between the image route and the main engine
+  (section "Changes up to `68e42e6e61` (v0.1.198)", point 2). Derived from
+  the code. Nobody ran it.
+- The range `26a102f16..2bd09a761d` (v0.1.196 and v0.1.197). Batch 21 gave
+  this file no owner.
+- Whether the replay of a fresh turn on the route's engine carries the
+  pictures of earlier turns (`extractReplayImages` in
+  `server/turn-images.ts` was not read).

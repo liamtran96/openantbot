@@ -841,3 +841,75 @@ prefix ZA. The main session gives the P-numbers.
     start runs the check again.
   - Why: a large store does not hold the start, and no start skips the
     check.
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference here is at
+`68e42e6e61` (the tag v0.1.198). This update has one new proposal for
+this file, P1641. The two proposals of the bot link on a server
+(P1636 and P1640) are in
+[`remote-bots.md`](remote-bots.md), because the bot link is researched
+there.
+
+### P1641. The restart hold counts all work and stays up until the restart (later, with P836)
+
+- **Problem in the reference:** the hold of an update has three gaps.
+  - The two installs of the desktop take the hold one time and do not
+    renew it (`electron/update-all-run.mjs:360-362`;
+    `electron/update-when-quiet.mjs:106-111`). The hold ends by itself
+    after 10 minutes (`server/restart-hold.ts:6`, `:47-53`). So an install
+    that takes longer lets new chats start, and the restart then cuts
+    them.
+  - The count of work does not name hand-offs or live calls
+    (`server/index.ts:673`), but the power check of a Cloud counts them
+    (`:15010-15011`).
+  - `onRestart` has no listener (`server/restart-hold.ts:34`, `:82-85`),
+    so no other part of the server learns about the restart.
+  - The release problems: "State lost at a restart or a crash" (section
+    5 of `changelog.md`, as in v0.1.165 and v0.1.180) and "The updater
+    loops, sticks or breaks the window" (as in v0.1.27 and v0.1.61, "stop
+    premature restarts"). The hold came in v0.1.198 (`5cb1bf1b0d`).
+- **Ours:**
+  1. The runtime in `bot-core` owns the hold as a state, with its event
+     written in the same transaction. The deadline uses the monotonic
+     clock.
+  2. The count of work is the count of open work in the runtime: turns,
+     hand-offs and calls.
+  3. The updater renews the hold on a timer until its process exits.
+  4. A scheduled start (a routine or a check-back) during the hold waits
+     for the end of the hold. It is not refused. This update did not
+     check what the reference does with such a start.
+  5. The refusal is a typed refusal with the code `restarting`, and the
+     text goes through the language of the thread.
+- **Options:**
+  - (a) As above. Recommended.
+  - (b) Follow the reference, and add only the renewal timer to the two
+    installs.
+- **Source:** `server/restart-hold.ts:6`, `:34`, `:47-70`, `:82-85`;
+  `server/index.ts:673`, `:7435`, `:15010-15011`;
+  `electron/update-all-run.mjs:224`, `:360-362`;
+  `electron/update-when-quiet.mjs:106-111`; commit `5cb1bf1b0d`.
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P1599 (one rule for a serve on a port other than 443).** The reference
+  fixed the problem in `e504dafb80`. `serve --tailscale` now sets
+  `OMB_TAILNET_NAME` and `OMB_TAILNET_SERVED` when its serve lands on 8443
+  or 10000 (`server/cli.ts:751`), and the server then listens on the
+  tailnet interface too (`server/tailnet-listener.ts:55`, `:75`). So the
+  saved `http://<name>:8799` addresses of a headless server answer again.
+  The desktop and the CLI still make the same choice in two places
+  (`electron/tailnet-share.mjs:196-197` and `server/cli.ts:751`). What
+  stays of P1599 is only "one function for both", a judgment call with no
+  release problem. The author can drop it and follow the reference.
+- **P836 (the scope of a server with no desktop).** Two new facts. The
+  owner of a self-hosted server now reacts as one person ("user") on every
+  device, and the chat names the lines of other people as soon as a guest
+  or a device paired to chat only has signed in
+  (`server/workspace-people.ts:14-16`, `:31-44`;
+  `server/sessions.ts:464-467`). A headless server is a `"server"` place of
+  the bot link: it runs the work of the person's computer at the bot's
+  own level, and confines the work of another server or a Cloud
+  (`server/bot-link/far-side.ts:141-147`; `server/index.ts:1403`).
+- **P99 (in [`security-model.md`](security-model.md)).** The switch of the
+  bot link on a headless server can now let a far place run work at the
+  bot's own level, when a loopback caller links it as `kind: "computer"`.
+  See P1636 in [`remote-bots.md`](remote-bots.md).

@@ -1035,3 +1035,30 @@ Lines of the v0.1.193 proposals that moved: `server/section-context.ts:34-48`
 → `:193-207`; `server/index.ts:3550` → `:3548`, `:8134` → `:8127`,
 `:11941` → `:11939`. The full table is in the research file, "Lines that
 moved".
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference here is at
+`68e42e6e61` (the tag v0.1.198). No commit of the range changes a team
+rule, a Chief tool or a department rule, so this update has no new
+proposal for this file. The proposals of the bot link
+(P1636 and P1640) are in
+[`remote-bots.md`](remote-bots.md).
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P287 (own home: names go into prompts as typed data).** The bot link
+  now puts the name of a far place into the lines that a confined turn
+  reads, for example "Running commands on this server is off for work
+  from <name>" (`server/bot-link/far-side.ts:54-65`). The reference cleans
+  the name first: only letters, digits, spaces and `._'-`, at most 60
+  characters (`:50-51`). The name is what the far place said in its hello
+  (`server/bot-link/link.ts:419-421` keeps the name and drops the kind).
+  This is the same pattern that P287 answers, in one more place: the
+  sentence is still built with a name that another place chose. P287 can
+  cover it too.
+- **A room across places.** A member of a third place takes no turn for a
+  far member's words, and the room says why
+  (`server/bot-link/owner-lineage.ts:79-85`). No proposal of this file
+  changes.

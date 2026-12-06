@@ -203,3 +203,48 @@ The problem numbers count the rows of section 5 of
   - Importance: low. A false notice costs only one needless update.
   - Changes: the version module of the Claude adapter, and the engine
     status of the window.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+Each line in this section is at `68e42e6e61` (the tag v0.1.198). The
+source is the section "Changes up to `68e42e6e61` (v0.1.198)" of
+[`../research/features/harness-upgrades.md`](../research/features/harness-upgrades.md).
+That update read only the owned commits `b376a3cea9` and `339aad71f2` of
+worktree `update-link-apps-198`. The proposal has the prefix ZD of
+the worktree. The main session gives the P-number. The
+problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1.
+
+- **P1644 (plan, step 8, `bot-core`, with P1582 of
+  [`image-generation.md`](image-generation.md)). A turn that runs on
+  another engine for one turn does not make the thread "switched".** The
+  store records the engine of each turn. A turn on the main engine after
+  a routed turn resumes the main engine's session and sends only the
+  turns that it did not see. The preamble "the user switched this bot
+  over to you" is only for a real change of the thread's model.
+  - Kind: better than the reference. A judgment call: no release names
+    it.
+  - **Problem in the reference:** `markTaskDispatched` stores the engine
+    of a picture turn as `lastInstanceId` (`server/index.ts:8335-8336`).
+    The next text turn on the main engine is then "fresh"
+    (`server/turn-context.ts:29`; `server/resume-plan.ts:23`). It does not
+    resume, and on an engine with no native replay it sends the whole
+    history after "[You are joining this conversation mid-thread (the
+    user switched this bot over to you). The conversation so far:]"
+    (`server/turn-context.ts:36-37`, `:84-88`). So each change between a
+    picture turn and a text turn sends the whole history again, with a
+    preamble that is not true (derived, not run). The nearest release
+    problem: 13 "Usage and cost numbers corrected". This is real input,
+    not a wrong count.
+  - Why: the reference already keeps a cursor for each engine
+    (`resumeCursors`) and a delta for the engines that resume strictly
+    (`server/resume-plan.ts:25-27`). A routed turn can use the same delta.
+  - Importance: low until we have an image route.
+  - Changes: step 8, the turn record and the resume plan.
+
+### Notes from v0.1.198 for proposals that exist
+
+- No proposal of this file changes. The model of a My Cloud thread that
+  this computer's page sets (`339aad71f2`) goes through the place's own
+  route (`server/places/place-proxy.ts:12-13`, `:56`), so the rebuild
+  rules of section 3.6 apply on the place.

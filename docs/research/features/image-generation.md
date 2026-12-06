@@ -24,6 +24,14 @@ image generation file changes in `26a102f16..2bd09a761d`. Section 3.26
 records the new image input route of a bot (`f655fd89e6`), which is not
 image generation.
 
+**Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198.** This
+update read only the commits of the range `2bd09a761d..68e42e6e61` that
+worktree `update-link-apps-198` owns. One of them changes this file:
+`b376a3cea9`, which sends a turn with a picture to the bot's image route.
+It is not image generation. Section 3.27 records it. No image generation
+file changes in the range. The commit the file read is now `68e42e6e61`
+for section 3.27 only. The other sections keep their commits.
+
 Updated on 2026-12-06 to commit `26a102f16`, the tag v0.1.195, with facts
 from other worktrees of batch 20. They are in
 section 3.25.
@@ -292,6 +300,22 @@ Read in ranges only, to follow a call: `server/engine-images.ts:55-84`,
 `packages/phone-protocol/src/credential-request.ts:1-60`, `:185-272`,
 `packages/phone-protocol/src/media-card.ts` (60 lines, read in full),
 `server/host/secret-cards.ts:550-565`, `server/index.ts:871-878`.
+
+### 2.6 The files of the update to `68e42e6e61`
+
+Read at `68e42e6e61` for section 3.27:
+
+| File | Lines |
+|---|---|
+| `server/image-route.ts` (new) | 49 |
+| `server/image-route-turn.ts` (new) | 33 |
+| `server/image-route.test.ts` (new, test names) | 65 |
+| `server/image-route.e2e.test.ts` (new, test names) | 95 |
+
+Read in ranges: `server/index.ts` 2666-2672, 7120-7135, 7455-7560,
+7676-7700, 7790-7820, 8325-8345, 8350-8440, 9441-9490, 9575-9600;
+`server/harness/registry.ts` 365-440, 720-735;
+`server/automatic-recovery.ts` 10-19; `server/chat-notices.ts` 9-15.
 
 ## 3. How it works
 
@@ -1428,7 +1452,8 @@ a turn with a picture in it. It has nothing to do with `generate_image` or
    - The engine must support the bot's approval level, when the bot exists
      (`:264-266`).
    - A value equal to the main model is stored as absent (`:267`).
-3. **No turn reads it yet.** The only code that reads the field is the
+3. **No turn reads it yet** (changed in v0.1.198: a turn with a picture
+   reads it, section 3.27). The only code that reads the field is the
    route, the retire of an engine, the wire type and the client. The
    commit message: "No turn uses the field yet; the routing change follows
    separately."
@@ -1463,6 +1488,139 @@ Facts for other research files: the rename gap is for
 [`engines-and-accounts.md`](engines-and-accounts.md). The flag
 `nativeImageInput` now also gates a setting of the bot, for
 [`bot-attachments.md`](bot-attachments.md).
+
+### 3.27 Changes up to `68e42e6e61` (v0.1.198): a turn with a picture goes to the image route
+
+This section reads the owned commit `b376a3cea9` (#8669, "route
+image-bearing turns to the bot's image model") for the update to v0.1.198. Each line is
+at `68e42e6e61`, the tag v0.1.198. As in section 3.26, this is about
+pictures that a bot reads, not pictures that it makes. No file of image
+generation changes in `2bd09a761d..68e42e6e61`: `git log` on the seven
+files of section 3.26 is empty. So no statement about `generate_image` or
+`edit_image` becomes wrong.
+
+**A turn now reads `imageModelSelection`** (changed in v0.1.198: section
+3.26, point 3, said "No turn reads it yet").
+
+1. **Where.** `beginTurn` counts the pictures of the turn first
+   (`extractTurnImages`), then calls `chooseImageRoute`
+   (`server/index.ts:7486`). Before, the count came later in the function.
+   The chosen selection then sets the engine, the policy and tier checks,
+   the guest and link checks, the native picture input and the quick
+   route (`:7487-7526`).
+2. **The choice** (`imageRouteChoice`, `server/image-route.ts:31-49`):
+   1. No picture, or the thread has its own model: no route (`:34`). "A
+      thread's own model always wins" (`:31`).
+   2. No route, or a route equal to the main model: no route (`:35-36`).
+   3. The route is tried in this order. The first check that fails gives
+      the reason (`:42-47`):
+      - the engine is missing or unavailable;
+      - the engine lacks the capability flag `images` or
+        `nativeImageInput`;
+      - the model is no longer in the engine's list;
+      - the engine cannot keep the bot's approval level;
+      - the engine cannot keep the bot's project folder and tools
+        (`recoveryCapabilityError`, the rule of a backup engine,
+        `server/image-route-turn.ts:23`).
+   4. When a check fails and the main model can take pictures (it is not
+      unavailable and has both flags), the turn runs on the main model
+      (`:38-40`). Else the turn is refused (`:41`).
+   - The checks use capability flags, not a driver name.
+3. **The result** (`chooseImageRoute`, `server/image-route-turn.ts:13-33`):
+   - A refusal is a 409 with `code: "image_route"` and the text "The image
+     model cannot take this turn (<reason>), and the main model cannot
+     receive images." (`:25`; `server/image-route.ts:41`).
+   - A route to an engine whose account is being changed is a 409 with
+     `code: "settling"` (`server/image-route-turn.ts:27-29`).
+   - A route or a main model that the hosted model list refuses is a 409
+     (`:30-31`). This check was in `beginTurn` before, for the main model
+     only.
+   - A fallback adds one activity row "The image model is unavailable, so
+     this turn used the main model." (`server/index.ts:7551`;
+     `server/chat-notices.ts:12`). The reason of the fallback is not in
+     the row.
+   - The route is not written to the thread. The commit text: "The route
+     is not written back to the conversation."
+4. **The status read** (the second part of the commit). Before the turn,
+   `acceptDirectSend` waits for the start-up probe of the thread's own
+   engine, the main engine and the image engine, when that probe has not
+   run yet (`server/index.ts:7128-7129`;
+   `server/harness/registry.ts:416-423`). The host of the route trusts only a
+   status of this run: `registry.lastSnapshot(id)?.state !==
+   "unavailable"` (`:2670`). `knownSnapshot`, which also gives the status
+   of the last run, is "for reports, never for choosing where a turn
+   runs" (`server/harness/registry.ts:430-433`). An engine with no status
+   yet counts as available (`server/index.ts:2670`).
+5. `describe` of the registry now also gives `nativeImageInput`
+   (`server/harness/registry.ts:731`), so a client can see it.
+6. **What does not read the route** (derived from the code, not run):
+   - A room turn. `runClaimedGroupMemberTurn` starts from
+     `bot.modelSelection` (`server/index.ts:9486`, `:9489`) and reads the
+     pictures of the turn (`:9587-9595`) with no route.
+   - The backup after an engine that did not start. This applies only to
+     a bot with backups: its own list (`fallback`), or the one backup of
+     Automatic recovery when that is on
+     (`server/automatic-recovery.ts:10-13`). With no backup, the turn
+     fails with one row, and the thread keeps no model. The backups come
+     from the bot's main model (`current.modelSelection`), not from the
+     image route (`server/index.ts:8408-8409`). The check of a backup is
+     the folder and tools rule (`:8426-8428`), not the picture flags. A
+     backup that runs switches the thread's own model with `rewound:
+     true` (`:8432-8434`). So after a failed image engine, the thread
+     keeps a model of its own, and later picture turns do not use the
+     route, because "a thread's own model always wins".
+7. **The gaps of section 3.26, point 4, are now live.** The cited lines
+   do not move (`server/store.ts` changes only in place in the range, and
+   `server/routes/bot-patch.ts` and `server/team-backup.ts` do not change).
+   - A renamed engine leaves the route on an id that does not exist
+     (`server/store.ts:1653-1683`). Now each picture turn of that bot
+     falls back with the activity row, or is refused when the main model
+     cannot take pictures (`server/image-route.ts:43`).
+   - A later change of the main model or of the approval level is now
+     checked at each turn (`:46-47`), so a route that no longer passes
+     falls back. It is not cleared.
+8. **The engine changes for each picture turn.** `markTaskDispatched`
+   stores the engine of the route as `lastInstanceId`
+   (`server/index.ts:8335-8336`). The next text turn on the main engine
+   is then "fresh" and replays the history
+   (`server/turn-context.ts:29`). The facts are in
+   [`harness-upgrades.md`](harness-upgrades.md), section "Changes up to
+   `68e42e6e61` (v0.1.198)".
+9. Section 5 of `changelog.md`:
+   - "A turn or a wait that does not end": not on the paths that were
+     read. A failed route falls back, or gives a 409 before the turn
+     starts. A direct send gets the 409. A queued send that gets it adds
+     the row "queued message could not start" and drains the queue
+     (`server/index.ts:7019-7032`). The other callers of `startTurn`
+     (automations, hand-offs) were not checked (section 9).
+   - "Sign-in to an engine, and engine CLIs that change": the route
+     reads the status of this run only, so an image engine that was
+     signed out in the last run is not skipped for good (point 4).
+   - "A secret or an access right in the wrong place": the route keeps
+     the bot's approval level and the hosted model list (points 2 and
+     3). P1583 of the plan is still open: a new route is not a "loosened"
+     trust change.
+
+The lead checks these claims:
+
+| Claim | Where |
+|---|---|
+| A thread's own model wins, and the route is only for a turn with pictures | `server/image-route.ts:34` |
+| A fallback needs a main model with both picture flags, else 409 `image_route` | `server/image-route.ts:38-41`; `server/image-route-turn.ts:25` |
+| Room turns do not read the route | `server/index.ts:9486`, `:9489` |
+| The backup after a failed start comes from the main model and sets a thread model | `server/index.ts:8409`, `:8432-8434` |
+
+Tests (new in v0.1.198): `server/image-route.test.ts:23-65` (the choice:
+route, equal to main, fallback, refuse) and
+`server/image-route.e2e.test.ts:66-95` (a picture turn goes to the image
+model and a text turn to the main model, and the main model takes
+pictures again after the route is cleared). No test covers a room turn,
+the backup after a failed start, or a renamed engine.
+
+Facts for other research files: room turns and the backup path are for
+[`engines-and-accounts.md`](engines-and-accounts.md) and
+[`bot-attachments.md`](bot-attachments.md). The `lastInstanceId` change
+is for [`harness-upgrades.md`](harness-upgrades.md).
 
 ## 4. The data
 
@@ -1716,6 +1874,12 @@ No test covers these:
 - the response size limits and bad base64 in `server/image-generation.ts`
 - the parked images after a restart.
 
+New in v0.1.198 (the image route of a turn, not image generation):
+`68e42e6e61:server/image-route.test.ts:23-65` and
+`68e42e6e61:server/image-route.e2e.test.ts:66-95`. No test covers a room
+turn with a picture, the backup after a failed image engine, or a
+renamed engine (section 3.27).
+
 ## 7. Ours compared
 
 We have no image generation, no clips and no voiceovers. The feature is
@@ -1925,3 +2089,25 @@ The problems of section 5 of `changelog.md` that the reference has here:
   gets no abort signal (`server/routes/speech-tools.ts:141`).
 - The text of the secure card for the Gemini key
   (`server/host/secret-cards.ts:557-560`). The locales were not read.
+
+**Not verified in the update to v0.1.198:**
+
+- The tests of `b376a3cea9` were not run. Only their names were read.
+- That a room turn with a picture ignores the image route. Derived from
+  `68e42e6e61:server/index.ts:9486-9489`. The whole room function was not
+  read.
+- That the backup after a failed image engine sets a model on the thread,
+  so later picture turns skip the route. Derived from
+  `68e42e6e61:server/index.ts:8409-8434`. Nobody ran it.
+- Whether a steered message with a picture during a turn reaches the
+  engine of the route. Only `68e42e6e61:server/index.ts:7148-7151` was
+  seen.
+- What the callers of `startTurn` other than a direct send and a queued
+  send (automations, hand-offs, coordination) do with the 409
+  `image_route`. There are 16 calls of `startTurn` in
+  `68e42e6e61:server/index.ts`.
+- Whether the person's message is kept when the 409 comes before the
+  user row is written (`68e42e6e61:server/index.ts:7486`, before `:7528`).
+- Whether the usage and the spending of a picture turn are booked to the
+  engine of the route. The commit text says "usage attribution". The
+  booking code was not read.

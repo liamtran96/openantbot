@@ -13,6 +13,12 @@ host adapter, a machine roster and `GET /api/machine`.
   start and stop" and "Changes up to `68e42e6e61` (v0.1.198): a small
   Cloud's start" list the changes, with lines at `68e42e6e61`. This update
   reads only the owned commits of batch 22 in `2bd09a761d..68e42e6e61`.
+  section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes, with
+  lines at `68e42e6e61`. This update reads only the commits of the range
+  `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns: the
+  tailnet port of `serve --tailscale`, the speaker labels of a shared
+  self-hosted server, the bot link on a server, and the restart hold of
+  an update (part 4 of that section).
 - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The
   section "Changes up to `2bd09a761d` (v0.1.197)" lists the changes, with
   lines at `2bd09a761d`. This update reads only the commits of the range
@@ -1269,6 +1275,193 @@ batch. The engine part of `8520873f20` is in
    time for each version" `:58-61` is now `:96-100`.
    `server/doctor/run.ts` has 168 lines (172 at `238f2c67e`).
    `server/box-memory.ts:30-39` (section 3.11) is now `:35-44`.
+## Changes up to `68e42e6e61` (v0.1.198)
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. This update read only the commits of the
+range `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns.
+`git tag --contains` gives v0.1.198 as the first tag of each of them.
+
+### 1. `serve --tailscale` keeps its port on the tailnet beside a serve on 8443 (`e504dafb80`)
+
+1. When `tailscale serve` lands on a port other than 443 (8443 or 10000,
+   because something holds 443), `serve --tailscale` now sets
+   `OMB_TAILNET_NAME` and `OMB_TAILNET_SERVED` for the server
+   (`server/cli.ts:751`). The test is `server/cli-lifecycle.test.ts:161-181`,
+   "a serve on another HTTPS port because 443 is taken".
+2. `tailnetShareFromEnv` asks for the interface addresses beside a served
+   origin (`server/tailnet-listener.ts:75`). `readTailnetShare` keeps them
+   only when the served origin has a port of its own (`:55`). So a serve on
+   443 stays HTTPS only, as before. A serve on 8443 also listens on
+   `http://<name>:<port>`, so the addresses saved before still answer. This
+   closes item 2 of part 2 of the section "Changes up to `2bd09a761d`"
+   (plan P1599).
+3. `OMB_TAILNET_ADDRESSES` beside a served origin is still dropped: `:55`
+   takes only `"interface"`. No code of the CLI sets that variable.
+4. The share follows the interface and binds again every 15 s. A failed
+   bind was logged at each pass. Now the same error is logged one time,
+   and again when it changes or comes back after a recovery
+   (`server/tailnet-listener.ts:121-122`, `:202-206`; reset at stop,
+   `:262`). The loop of 15 s does not change. The commit says that most
+   containers and hosts with userspace networking have no interface
+   address, so the extra listener does not bind there.
+5. `docs/self-hosting.md:431-437` says this, and says that the extra
+   listener needs an interface address of the private network.
+
+### 2. Speaker labels on a self-hosted server that several people use (`b560c267e2`)
+
+The commit is a fix of the chat labels. This file records only its
+backend rule, because it changes who counts as "another person" on a
+server of one's own. Read completely: `server/workspace-people.ts` (44
+lines). Read in part: `server/sessions.ts:436-467`,
+`server/index.ts:860-866`, `:12532`, `:12546`. The UI files
+(`src/lib/cloud-guest.ts`, `src/lib/session.ts`, `src/lib/session-reuse.ts`,
+`src/components/RoomTextMessage.tsx`) were read as a diff only, for the
+field `speaker`.
+
+1. **Several people.** `isMultiPersonWorkspace` is true when one of three
+   facts holds (`server/workspace-people.ts:14-16`):
+   - `shared`: a team's Cloud, a hosted workspace or a member on the
+     sign-in list (`sharedMembership()`).
+   - `signIn`: the sign-in list lets more than one address in: a member, a
+     second admin or an `@domain` (`server/admin-activity.ts:280-282`).
+   - `others`: someone other than the owner has signed in: a guest, or a
+     device paired to chat only that is not shared to the owner's own
+     devices (`server/sessions.ts:464-467`). A code or a link that nobody
+     used counts for nobody.
+2. **Whose reaction.** The owner reacts as `"user"` wherever they are, unless
+   the server is a team's (`shared` or `signIn`). Anyone else gets the
+   person key of their session (`server/workspace-people.ts:31-35`). The
+   owner is the Cloud's owner on a Cloud, and on a server of one's own a
+   session with the `admin` scope or the audience `own`
+   (`server/index.ts:863`). Before, every session on a self-hosted server
+   with no sign-in list reacted as `"user"`. The commit says why the key
+   must not change: earlier reactions "read as someone else's and could not
+   be taken back".
+3. **The speaker id.** `GET /api/auth/session` now sends `speaker`, the id
+   on the viewer's own lines, only while several people use the server
+   (`server/index.ts:866`, `:12532`, `:12546`;
+   `packages/phone-protocol/src/responses.ts:175`, `:204`). The person at this computer
+   (loopback) gets `"loopback"` (`server/workspace-people.ts:26`,
+   `:43`). A loopback caller with the trust `service` (a bot's shell) gets
+   none (`:40`).
+4. **A second test of "someone else signs in".** The bot link and the move
+   of a computer into a server of one's own use `ownHome.takesMove()`,
+   which counts only guests (`server/own-home.ts:51`;
+   `server/sessions.ts:436-439`). The labels count a device paired to chat
+   only too. The details and the risk are in
+   [`remote-bots.md`](remote-bots.md), section "Changes up to
+   `68e42e6e61`", item 3 of its problems.
+
+### 3. The bot link on a server of one's own (`2bd1249da9`)
+
+1. A headless server has the self kind `"server"`: it is not a Cloud home
+   and the desktop did not start it (`server/index.ts:753`, `:1403`).
+2. A server runs the work of the person's computer at the bot's own level,
+   and confines the work of another server or a Cloud unless that place has
+   a grant in `bot-link-commands.json` (`server/bot-link/far-side.ts:141-147`;
+   `server/bot-link/link-grants.ts:1-9`). No route writes that file yet.
+3. The kind of a linked place is what the switch body or the pair body
+   said, and a pair with no kind is a computer. The rows and the risk are
+   in [`remote-bots.md`](remote-bots.md).
+
+### 4. The restart hold of an update (`5cb1bf1b0d`)
+
+An update can now hold the restart of a server. While the hold is up, the
+server starts no new turn, so the restart cuts no chat. The engine gate of
+the same commit is in [`turn-limits.md`](turn-limits.md).
+
+1. The hold lasts 10 minutes unless its updater renews it
+   (`RESTART_HOLD_MS`, `server/restart-hold.ts:6`). Two updaters can hold
+   it: `"update-all"` and `"quiet-install"` (`:11`).
+2. `take(by)` (`server/restart-hold.ts:56-70`):
+   1. When the other updater holds it, the answer is `heldBy` (`:58`).
+   2. When the same updater holds it, the hold is renewed for 10 minutes,
+      also while work runs (`:59-62`).
+   3. When work runs, the answer is `busy` with the count (`:63-64`).
+   4. Otherwise the server takes the hold and calls each `onRestart`
+      listener. A listener that fails is only logged (`:65-68`).
+3. A hold past its time ends at the next read, with the log line
+   "Restart hold: <by> did not restart this server in time; new turns
+   start again." (`server/restart-hold.ts:47-53`). `release(by)` lets go
+   only the hold of that updater (`:72-76`).
+4. No production code registers an `onRestart` listener. Only
+   `server/restart-hold.test.ts:59-63` calls it. The doc comment calls it
+   "the one place a decided restart announces itself" (`:34`).
+5. The work that counts is the larger of the live turns and the sum of
+   the bots with an active turn, the working rooms and 1 for routine runs
+   (`server/index.ts:673`). The expression does not name hand-offs or
+   live calls. The power check of a Cloud counts them
+   (`server/index.ts:15010-15011`). This update did not check whether
+   they show in `liveTurnByThread` or `botHasActiveTurn`.
+6. While the hold is up, the server refuses with status 409, the code
+   `restarting` and the English text "<product> is restarting to update.
+   Send this again in a few minutes." (`server/restart-hold.ts:8`,
+   `:79-81`). It refuses:
+   1. a one-to-one send, on the first line of `acceptDirectSend`, before
+      any store write (`server/index.ts:7077`, `:7094-7095`).
+   2. each bot turn (`beginTurn`, `server/index.ts:7435`).
+   3. a member turn of a room round (`server/index.ts:9458-9461`).
+   4. a room line and a new room thread (`server/index.ts:10557`;
+      `server/routes/channels.ts:213-214`). The room line is not stored
+      and not queued (`server/room-restart-hold.e2e.test.ts:36-44`).
+7. Routes (`server/routes/update-check.ts`):
+   1. POST `/api/updates/hold` takes or renews the hold. It answers 200
+      `{held: true, until}` or 409 `{held: false, busy | heldBy}`
+      (`:65-75`). DELETE lets it go. The body is `{by}`, at most 1,024
+      bytes (`:67-68`).
+   2. GET and POST `/api/updates/engines` give the engine rows. POST also
+      starts a forced pass of the engine updater (`:76-81`).
+   3. Only an admin session, or a loopback caller of a desktop-managed
+      server whose trust is not `service`, may call them (`:53-55`, `:66`,
+      `:77`). Both paths are in `mutatingPublicRoute`, so a local program
+      with no desktop owner header gets 403
+      (`server/request-auth.ts:706-709`).
+8. The updaters of the desktop (read only for the hold):
+   1. Update all waits at most 2 hours for the chats of a machine, then
+      fails that machine with "chats" (`electron/update-all-run.mjs:8`,
+      `:294-310`, `:332`). A server that has no hold route updates only
+      after "Update anyway" (`:63`, `:303`, `:331`).
+   2. During a server update, Update all renews the hold at each poll
+      (`electron/update-all-run.mjs:224`) and lets it go after the update
+      (`:334`). It lets go the hold of a failed machine (`:319-322`).
+   3. For the app's own install, Update all takes the hold one time in
+      `chatsDone` and then calls `app.install()`. It does not renew it
+      (`electron/update-all-run.mjs:360-362`). The quiet install also
+      takes the hold one time and does not renew it
+      (`electron/update-when-quiet.mjs:106-111`). So an install that takes
+      more than 10 minutes lets the hold end, and new chats can start
+      before the restart. This is inferred. Nobody measured install times.
+
+### 5. Problems of section 5 of `changelog.md`
+
+1. **A secret or an access right in the wrong place:** the bot link on a
+   server (part 3 and `remote-bots.md`). The speaker labels add no access:
+   `speaker` and `reactor` are made by the server from the session
+   (`server/index.ts:863-866`), not from what the client sends.
+2. **A turn or a wait that does not end:** the restart hold has a
+   deadline of 10 minutes, and Update all waits at most 2 hours for chats
+   (part 4). The risk is the other way: the two installs do not renew the
+   hold, so it can end before the restart (part 4, item 8.3). A refused
+   send is not kept. The person must send it again (part 4, item 6). The
+   tailnet share binds again every 15 s for as long as it runs, but now
+   logs one line (part 1.4).
+4. **State lost at a restart or a crash:** the hold closes the gap
+   between the count of work and the restart
+   (`server/restart-hold.test.ts:24-31`). The count can leave out
+   hand-offs and live calls (part 4, item 5).
+3. **One slow or stuck part blocks the others:** not seen.
+
+### 6. Lines that moved
+
+From `2bd09a761d` to `68e42e6e61`: `server/tailnet-listener.ts` has 267
+lines (260). `:49-63` do not move. `:66-68` is now `:66-69`, `:71` is
+`:72`, `:76` is `:79`. `bind` and its parts `:171-183` are now `:176-188`.
+The error line `:235` is now `:241`. `server/cli.ts` keeps 1052 lines, and
+`:747-755` do not move. `server/sessions.ts` has 900 lines: 7 lines are
+added after `:461`. `server/index.ts`: lines 862 to about 2650 move by -2,
+and lines from about 7494 move by -1 or -2.
+`server/environment.ts:145` does not move.
 
 ## 2. Files read completely
 
@@ -1515,6 +1708,21 @@ Read completely, at `68e42e6e61`: `server/doctor/start.ts` (127),
 `server/index.ts` (the diff of `c84d30bc90`, and `:672`, `:15005-15020`),
 and the diffs of `server/perf/perf-host.ts`, `scripts/bundle-server.mjs`,
 `docs/cloud-pro.md` and `server/doctor/start.test.ts`.
+### The update to `68e42e6e61` (v0.1.198)
+
+Read completely, at `68e42e6e61`: `server/workspace-people.ts` (44
+lines), `server/own-home.ts` (54) and `server/bot-link/far-side.ts` (255).
+Read in part: `server/tailnet-listener.ts` (267) at `:40-82`, `:118-124`,
+`:195-210`, `:258-264` and the diff of `e504dafb80`, `server/cli.ts:735-756`, `server/sessions.ts:436-467`, `server/admin-activity.ts:275-288`,
+`server/index.ts:753`, `:860-866`, `:1403`, `:12532`, `:12546`, and the
+diffs of `e504dafb80`, `b560c267e2` (backend files) and `2bd1249da9`.
+For the restart hold (`5cb1bf1b0d`), the main session read
+`server/restart-hold.ts` (87 lines) completely, and
+`server/routes/update-check.ts:50-82`, `server/index.ts:673`, `:7077`,
+`:7094-7095`, `:7435` and `electron/update-all-run.mjs:294-364`. The
+other lines of part 4 come from the report of the agent of the turns,
+which read `server/restart-hold.test.ts` (72) and
+`server/room-restart-hold.e2e.test.ts` (50) completely.
 
 ## 3. How it works
 
@@ -2509,6 +2717,7 @@ two meanings each:**
 | `OPENMAUSBOT_MCP_TIMEOUT_MS` | client | the request limit, 1 to 120 s, 30 s by default |
 | `XDG_CONFIG_HOME`, `APPDATA` | client | where `servers.json` goes |
 | `OMB_SERVER_UPDATE_DIR` | server | the request folder of the update button. Default `/run/omb-update` |
+| `OMB_TAILNET_NAME`, `OMB_TAILNET_SERVED` | server | set by `serve --tailscale` when its serve lands on a port other than 443: the server then also listens on the tailnet interface (`server/cli.ts:751`, `server/tailnet-listener.ts:70-81` at `68e42e6e61`) |
 | `OMB_TAILNET_CUSTOM_DOMAIN` | server | `1` or `true`: the tailnet share accepts a node name that does not end in `.ts.net` (Headscale). Off by default (`server/tailnet-listener.ts:64-72` at `26a102f16`) |
 | `OMB_INSTALLED_BY` | server | `desktop-ssh`: the desktop app set up this server over ssh, so the update button shows no command (`server/update-check.ts:64` at `26a102f16`) |
 
@@ -2699,6 +2908,10 @@ sees is text in the terminal, and the existing pages of the web app.
 | `server/headless-cli.e2e.test.ts` | the real CLI against a real server and a scripted engine: a Chief and two teammates, export, an exported team applied back with no changes, a rename by `was:`, a stuck teammate stopped by `--timeout 4s --on-timeout stop` with exit 4 (`:46-231`) | Windows, `serve` itself, the service files |
 | `server/doctor/*.test.ts`, `doctor.e2e.test.ts` | each check, the order that blocks a repair, the backup first | a slow database at start |
 | `scripts/server-installer.test.ts`, `scripts/smoke-packaged-server.mjs` | the packaged server starts and answers. The smoke sets service trust by hand (`:296-345`) | a real service manager |
+| `server/cli-lifecycle.test.ts:161-181` (v0.1.198) | a serve that lands on 8443 sets `OMB_TAILNET_NAME` and `OMB_TAILNET_SERVED`, and a serve on 443 sets neither | a real tailnet |
+| `server/tailnet-listener.test.ts:53-57`, `:148-170` (v0.1.198) | a served origin on 8443 keeps the interface listener, and one on 443 does not. A bind failure is logged one time while it lasts | a host with no interface address |
+| `server/workspace-people.test.ts`, `server/self-hosted-speaker-labels.e2e.test.ts` (v0.1.198) | one person alone gets no labels. A phone paired to chat only and two admins named in Settings count as other people. The owner keeps the reaction key `"user"` when someone else pairs | a terminal sign-in (script token) |
+| `server/sessions.test.ts:902-925` (v0.1.198) | `hasOtherPeople`: an open code or link counts for nobody, the owner's admin device counts for nobody, a device paired to chat only and a guest count | the bot link gate, which still counts only guests |
 
 Windows: the trust test is skipped on Windows. The file mode tests of the
 CLI skip `win32`. No test starts `serve` on Windows.
@@ -2764,7 +2977,7 @@ CLI skip `win32`. No test starts `serve` on Windows.
 | State lost at a restart or a crash | Yes | `serve` starts the server again after a stop, and the SIGKILL loses the deferred saves (section 3.8). A fatal error during a stop skips `finish` (section 3.7). No SIGHUP handler (`server/index.ts:15209`). Pending sign-ins are only in memory (`server/routes/cli-login.ts:70`). The service draft and the token file are not written atomically. A failed session save turns 75 into 1 (`server/index.ts:15187-15192`) |
 | One slow or stuck part blocks all the others | Yes | The start doctor runs before the listener (`server/index.ts:669`, `:15075`). At `68e42e6e61` its SQLite check of `messages.db` runs on a worker thread after the listener, unless the log is above 64 MiB (`server/doctor/start.ts:101-121`, changed in v0.1.198). The steps of `stop()` and of the start of `serve` run one after the other. The port probe is one after the other, 2 s each. One busy bot blocks a whole `team apply` (`server/headless/team-apply.ts:335-344`). `export` downloads one file at a time |
 | The updater loops, sticks or breaks the window | No, for the server | The update button has a gap of 5 minutes, a 2 hour cap and one queue (`server/server-update.ts:23-29`, `:192`). The service manager restarts with no end, but that is a restart loop, not an update loop (section 3.10) |
-| A secret or an access right in the wrong place | Yes | A service runs with owner trust (`server/request-auth.ts:119`). The environment id check of the client fails open (`server/headless/client.ts:116-117`). The draft unit is 0644 in the data folder, which a bot can write. A person copies it to `/etc` as root (`server/service-cli.ts:90-92`, inference). Any bot can write the update request (`server/server-update.ts:5-9`). `team apply` sends `acknowledgeLocalAuto` and turns skills on (section 3.19). The child of `serve` gets the whole environment (`server/cli.ts:710`). Export folder names use raw server ids (`server/headless/export.ts:210`, `:247`) |
+| A secret or an access right in the wrong place | Yes | Changed in v0.1.198: on a headless server, a loopback call can link a place as `kind: "computer"`, and that place's work then runs at the bot's own level (`server/bot-link/far-side.ts:146`, `server/routes/bot-link.ts:38`, P1636 in `docs/plan/remote-bots.md`). A service runs with owner trust (`server/request-auth.ts:119`). The environment id check of the client fails open (`server/headless/client.ts:116-117`). The draft unit is 0644 in the data folder, which a bot can write. A person copies it to `/etc` as root (`server/service-cli.ts:90-92`, inference). Any bot can write the update request (`server/server-update.ts:5-9`). `team apply` sends `acknowledgeLocalAuto` and turns skills on (section 3.19). The child of `serve` gets the whole environment (`server/cli.ts:710`). Export folder names use raw server ids (`server/headless/export.ts:210`, `:247`) |
 | The same work done two times | Yes | `run` and `send` make a new random send id at each call (`server/headless/context.ts:134`). So a CI step that runs again sends again. `run` also opens a new conversation each time (`server/headless/run.ts:173`). Changed in v0.1.193: with `--send-id`, a retry finds the first conversation and the first message (`server/routes/tasks.ts:212-218` at `eb9059671`). With no `--send-id`, the problem stays (`server/headless/context.ts:142` at `eb9059671`) |
 | Sign-in to an engine, and engine CLIs that change | Yes (changed in v0.1.190) | The launchd plist had no `~/.local/bin`, so a `claude` from the native installer was not found under the service (upstream issue #4935). `5ff42b7bc` adds it (`server/service-unit.ts:90-91`). The systemd unit still sets no `PATH` (`:48-50`) |
 | A feature added, then removed or reversed | Yes (changed in v0.1.190) | The WebSocket feed for a direct browser changed three times in one range: a fallback to SSE, then the socket only, then the fallback again, then no socket for a loopback page (section "Changes up to `54a74441f`", item 4) |
@@ -3204,3 +3417,21 @@ From the update to `68e42e6e61` (a small Cloud's start):
 - Whether a `serve` started with the bundle finds the worker file. Only the
   three paths of `quick-check-thread.ts:8` and the bundle entry
   (`scripts/bundle-server.mjs:56-57`) were read.
+From the update to `68e42e6e61`:
+
+- That the listener beside a serve on 8443 binds on a real tailnet. Only
+  the tests with a stand-in address show it
+  (`server/tailnet-listener.test.ts`, `server/cli-lifecycle.test.ts`).
+- Whether the session of a terminal sign-in (a script token) counts as
+  another person for the labels (`server/sessions.ts:464-467`). Its
+  audience and scopes were not read.
+- How the UI uses `speaker`. The UI files were read as a diff only.
+- No test of the reference was run.
+- What a routine run, a hand-off result, a card continuation or a
+  check-back does when `beginTurn` refuses it during a restart hold
+  (`server/index.ts:7435`). It can fail, try again or be lost.
+- Whether a live call or a hand-off that waits shows in
+  `liveTurnByThread` or `botHasActiveTurn`, and so counts as work for the
+  hold (`server/index.ts:673`).
+- How long an app install takes, and so whether the hold of an install
+  ends before the restart in practice.
