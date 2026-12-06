@@ -222,7 +222,7 @@ These features were analyzed, but they are not in the tables above.
 | Team packages | A package is one JSON document. A template is a folder whose `bot.md` or `team.md` holds the package as YAML front matter (`shared/package-format.ts:441-482`, `shared/share-folder.ts:1-6`). Routines arrive paused. No credential is in a package. | `yaml`, `zod` | `serde_norway` or `serde_yaml_ng`, `serde` |
 | Headless CLI | Commands that call the running server. One JSON document on stdout, fixed exit codes, no flag that takes a token. | `node:util`, `fetch` | `clap`, `reqwest`, `keyring` |
 | MCP server for outside clients | A stdio server that calls the REST API of the running server | Hand-written, `node:readline` | `rmcp` |
-| Secret given to a bot | A single-use reference with a 1-hour life. The value is masked in each transcript and log. | Hand-written | Hand-written, `secrecy` |
+| Secret given to a bot | A single-use reference with a 1-hour life. The value is masked in the transcripts and events of the bots that may use it, not of other bots (v0.1.198, `server/store.ts:1122`, `server/secret-vault.ts:109`). | Hand-written | Hand-written, `secrecy` |
 | Workspace backup | An uncompressed tar, encrypted with AES-GCM under a scrypt key; a compressed archive is refused; key files and service tokens are never included (`server/workspace-backup.ts:207`, `:547-550`) | `tar`, `node:crypto` | `tar`, `scrypt`, `aes-gcm` |
 | Attachments | Stored by identifier. The extension comes from the claimed type. Content is hashed while it streams. | `node:fs`, `node:crypto` | `tokio::fs`, `sha2` |
 | Large tool results | The result stays on the server, and the model queries it | `jmespath` | `jmespath` |
