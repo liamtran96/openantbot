@@ -849,3 +849,39 @@ point elsewhere at `eb9059671`.
   of the permission socket). Not mapped:
   `server/engine-homes/box.linux.test.ts:62-66`.
 
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The research file has the section "Changes up to `68e42e6e61`
+(v0.1.198)". Each line of the reference here is at `68e42e6e61`. The bot
+box has no step yet (P576), and we have no cloud computer. These proposals
+apply to a computer of a bot that runs a long command for a program of the
+Skill Burger ([`chat-ui.md`](chat-ui.md), P1612). The main session gives the
+P-numbers.
+
+- **P1615 (plan, with P1612 of [`chat-ui.md`](chat-ui.md)). A job gets its
+  inputs from a file, and its folder is removed.** The job folder holds a
+  0600 file with the inputs, and the command reads it. No input goes into
+  the command text. When the outcome is in the store, or after a stated
+  age, the runtime removes the folder.
+  - **Problem in the reference:** the run's args are exported as shell
+    variables in the command text that goes to the vendor
+    (`server/skill-burger/executors.ts:245-248`). So they are in the
+    process list of the computer and in the request to the vendor. The full
+    output stays in `$HOME/.skill-burger-jobs/<dir>/` and nothing removes
+    it (`executors.ts:230`, `:248`). The release problem: "A secret or an
+    access right in the wrong place" (v0.1.19, credentials in "process
+    arguments").
+- **P1616 (plan, with P1612). The list of commands that keep a computer awake
+  is in the store.** The power check asks the store for the running job
+  rows of that computer.
+  - **Problem in the reference:** the list is a `Map` in memory with at
+    most 20 commands for each computer, and a 21st command removes the
+    oldest (`server/boat-command.ts:55-64`). The idle-sleep check reads it
+    (`server/host/cloud-computer-power.ts:104`). After a restart, or past
+    20 commands, the computer does not wait for a job that still runs.
+    Whether the computer then stops the job is not verified. The release
+    problem: "State lost at a restart or a crash" (v0.1.180, a task that
+    used the browser "is not started again by itself").
+  - This is not a repeat of P1065 or P92. They choose which computer a run
+    keeps awake, not where the list is kept.

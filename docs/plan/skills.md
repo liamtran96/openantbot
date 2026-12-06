@@ -902,3 +902,65 @@ file is overtaken by v0.1.195.
   (`:23`), and the server still sends `skillFiles` only for the driver
   kind `antigravityAgent` (`server/host/skills-library.ts:409`). This
   changes no proposal.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The research file has the section "Changes up to `68e42e6e61`
+(v0.1.198)". Each line of the reference here is at `68e42e6e61`. The use
+count is part of the library, which is a later part of P428. The main
+session gives the P-numbers. P1609 of [`chat-ui.md`](chat-ui.md) refines
+P429 for a skill that holds a program.
+
+- **P1617 (plan, the library of P428, later, `bot-core`). A use of a skill
+  is a row of the store.** The row is (turn, bot, skill id), with a unique
+  key. The runtime writes it in the same transaction as the end event of
+  the turn. The count is a query. A skill id, not a name, keys the row
+  (P1459), so a rename keeps the count and a new skill with an old name
+  starts at 0.
+  - **Problem in the reference:** the count is one JSON file. The server
+    reads, changes and writes it after the turn, from a deferred callback.
+    A map in memory stops double counts
+    (`server/host/skill-usage-host.ts:16-31`, `server/skill-usage.ts:47-60`).
+    A damaged file drops each later use with no log
+    (`skill-usage.ts:31`, `:34`, `:51`). A turn with no `turn.completed`
+    counts nothing. Two of the three renames leave the count under the old
+    name (`server/host/skills-library.ts:337`, `:571`). Only
+    `server/routes/bot-skills.ts:250` moves it. The release problems:
+    "The same work done or delivered two times, or lost" (v0.1.186 "a
+    result the store couldn't save is kept and retried") and "State lost
+    at a restart or a crash" (v0.1.24).
+  - Options:
+    - (a) Follow the reference: one JSON file.
+    - (b) This proposal: rows in the store.
+- **P1618 (plan, the library of P428, later, `bot-engine`, `bot-core`). A
+  use comes from a typed fact, not from text in a tool input.** The driver
+  reports "skill X loaded" when it serves the file, or when the skill tool
+  of the engine names the skill in its typed argument. A capability flag
+  says which engines report it. A Skill Burger run counts only for a
+  library skill id, and only when the run reaches its first step.
+  - **Problem in the reference:** the count matches each string of the
+    stored tool input, also a cut preview, against the path
+    `<library>/skills/<name>/skill.md` or a skill name
+    (`server/skill-usage.ts:88-109`, `server/skill-usage.test.ts:45-55`).
+    Any string of a `skill` call that equals a name counts
+    (`skill-usage.ts:96-100`). A run counts before it runs, and for any
+    skill of the bot with that name (`server/skill-burger/runs.ts:130`,
+    `:134`). The release problem: "Usage and cost numbers corrected"
+    (v0.1.90, v0.1.193). A judgment call in part: those releases are about
+    tokens and money, not skill counts.
+
+## New facts at `68e42e6e61` for proposals that exist
+
+- **P1459.** `usage.json` is one more record keyed by the skill name
+  (`server/skill-usage.ts:12-20`). Only the `PATCH` rename moves it
+  (`server/routes/bot-skills.ts:250`). The rename of `skill_manage` and
+  the Undo of a rename do not (`server/host/skills-library.ts:337`,
+  `:571`). A retired name passes its count to a new skill with the same
+  name. This makes the case for a stable id stronger.
+- **P1460.** Its cite `server/routes/bot-skills.ts:224-248` is now
+  `:227-252`.
+- **P1042, P1044.** The cite `server/routes/bot-skills.ts:199-217` is now
+  `:201-219`.
+- **P429.** At `68e42e6e61` a bot's own skill can hold a program that
+  `run_workflow` runs. The rule of P429 then lets a bot write and run a
+  program with no card. P1609 of [`chat-ui.md`](chat-ui.md) is the change.
