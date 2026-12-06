@@ -358,3 +358,31 @@ for the day a shared server comes.
 - `server/index.ts:6442-6447` (P892, at `eb9059671`) is `:6435-6440`.
 - `server/auto-approve.ts`, `server/provider-tool-allow.ts` and
   `packages/phone-protocol/src/outbound.ts` do not change in this range.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The research file has the section "Changes up to `68e42e6e61`
+(v0.1.198)". That update read only the owned commits of worktree
+`update-link-apps-198` in `2bd09a761d..68e42e6e61`. Each line number
+below is at `68e42e6e61`. No commit of the range changes the posting
+service or the hosted app, so this update has no new proposal for this
+file. The proposals about the personal Composio key are
+P1637, P1638, P1639, P1646 and P1647 in
+[`connected-apps.md`](connected-apps.md).
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P1053.** v0.1.198 adds a fourth path to the person's own Composio
+  apps: a personal key (`uak_`), pasted or from Sign in with Composio.
+  The refusal that sent a personal key to Composio Connect is gone
+  (`server/composio-users.ts:328-336`; `server/routes/config.ts:461-464`).
+  The new path goes through the Composio bridge and the relay
+  (`server/composio.ts:285-290`), so it has the checks of the relay. The
+  Composio Connect card still has the problem that P1053 names. The
+  decision of P1053 now covers four paths. P1646 of
+  `connected-apps.md` has the choice of the personal key.
+
+**Lines that moved.** At `68e42e6e61`:
+
+- `server/routes/config.ts:453-454` (at `26a102f16`, the refusal of a
+  personal key) is gone. The key save is `:452-479`.

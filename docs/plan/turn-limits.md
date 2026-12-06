@@ -4,8 +4,10 @@ The proposals from the research file
 [`../research/features/turn-limits.md`](../research/features/turn-limits.md)
 (batch 5, reference commit `ad27f0716`, updated on 2026-12-01 to commit
 `54a74441f`, the tag v0.1.190, on 2026-12-02 to commit `b73c43d5e`,
-the tag v0.1.192, and on 2026-12-05 to commit `26a102f16`, the tag
-v0.1.195, for the range from `eb9059671` only, see the last section). The steps, the pull requests and the
+the tag v0.1.192, on 2026-12-05 to commit `26a102f16`, the tag
+v0.1.195, for the range from `eb9059671` only, and on 2026-12-06 to
+commit `68e42e6e61`, the tag v0.1.198, for the owned commits of
+`2bd09a761d..68e42e6e61` only, see the last section). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -253,3 +255,61 @@ proposals of the same changes are P1420 and P1421 of
   `server/drivers/openai-chat.ts:533` is now `:539`, `:738` is now `:769`,
   `:734-738` are now `:765-769`, `:862` is now `:898`, and `:144` is now
   `:147`.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of `2bd09a761d..68e42e6e61` (the tag
+v0.1.198, 2026-12-06). The research file has the facts in its section
+"Changes up to `68e42e6e61` (v0.1.198)". Each line of the reference here
+is at `68e42e6e61`. The range `26a102f16..2bd09a761d` is not read for
+this file. The proposals have the prefix ZD of worktree
+`update-link-apps-198`. The main session gives the P-numbers.
+
+- **P1648 (plan, the step of P131, with P131). The repeat key
+  of a call never comes from a display text.**
+  - Kind: better than the reference, a judgment call.
+  - **Problem in the reference:** the repeat chip of the loop guard keyed
+    a permission request by its tool and its summary. One ACP engine
+    gives each MCP permission request the tool `other` and the summary
+    `Run mcp_<name>`, with no arguments. So five different calls gave the
+    row "Same call repeated 5× … it may be stuck". The fix drops such a
+    request by a pattern on that text (`server/host/loop-guard.ts:121-125`,
+    commit `7450bcd8f2`). An engine that titles its card in another way
+    gives the false row again. The nearest release problem is "Sign-in to
+    an engine, and engine CLIs that change" (v0.1.54 "recover after
+    upgrading", v0.1.101 "failed on Codex 0.160"): the host depended on
+    the shape of an engine's text. No release text names a
+    false repeat row, so this is a judgment call.
+  - What: the loop guard of P131 counts a call only from the tool start,
+    with the tool name and the arguments. A driver counts a permission
+    request only when its capability says that the request carries the
+    arguments of the call.
+  - Done when: a test with a fake driver sends ten permission requests
+    with one summary and ten different arguments, and the guard gives no
+    row.
+  - Source: `server/host/loop-guard.ts:120-130`;
+    `server/host/loop-guard.test.ts:155-166`.
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P131 (one loop guard, chosen by a capability).** The reference now
+  gates a part of its loop guard by the display text of one engine, not
+  by a capability (`server/host/loop-guard.ts:121-125`). This supports
+  P131. P1648 adds the capability "the permission request
+  carries the arguments". The source lines of P131 moved by 4 from line
+  122 on: `:131-141` is now `:135-145`. `:44`, `:46` and `:61-62` did
+  not move.
+- **P133 (a time limit for a whole turn).** One more wait has no time
+  limit of its own. A turn on any driver passes the engine gate before
+  the engine starts, and waits while the updater switches in a new copy
+  of that engine (`server/engine-gate.ts:41-51`,
+  `server/harness/registry.ts:261`). The updater shuts the gate only for
+  the file moves of the switch, and gives up a shut after 60 s when
+  starts are still in flight (`server/engine-gate.ts:21`, `:52-61`;
+  `server/engine-updates.ts:248-256`). So the wait is short in practice.
+  Nobody measured it.
+- **P129 (a typed reason for a turn that stops at a limit).** The
+  reference has one more refusal of a turn with a code: during a restart
+  hold, a turn gets status 409, the code `restarting` and an English text
+  (`server/restart-hold.ts:8`, `:79-81`; `server/index.ts:7435`). A
+  typed refusal `Restarting { until }` fits next to `LimitReached`.

@@ -16,6 +16,10 @@ the reference project.
   the tag v0.1.195. The update covers only the range
   `eb9059671..26a102f16`, backend only. The new proposals are P1451 and
   P1452, at the end of this file.
+- **Update of 2026-12-06:** updated to commit `68e42e6e61`, the tag
+  v0.1.198, for the owned commits of `2bd09a761d..68e42e6e61` only,
+  backend only. The new proposal is P1643, at the end of this
+  file.
 - **The main finding:** the reference keeps a message as plain text. It does
   not store which bot a tag meant, and it reads the text again each time: on
   the server to choose who answers, and in the window to draw the chips. In
@@ -563,3 +567,77 @@ the proposals P1451 and P1452. The main session gives the P-numbers.
   (`server/department-access.ts:87-91`). Both are access fixes of v0.1.194
   ("Everyone means everyone", "Other departments' groups no longer appear
   in your sidebar").
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of `2bd09a761d..68e42e6e61` (the tag
+v0.1.198, 2026-12-06), backend only. The research file has the facts in
+its section "Changes up to `68e42e6e61` (v0.1.198)". Each line of the
+reference here is at `68e42e6e61`. The proposals have the prefix ZD of
+worktree `update-link-apps-198`. The main session gives the P-numbers.
+
+- **P1643 (gap, the step of rooms, with P326, P334 and P1281).
+  A room thread stores the bot that the person named alone.**
+  - Kind: better than the reference. What the person sees follows the
+    reference of v0.1.198: in a room thread whose responder is Auto, a
+    line with no tag and no quote goes to the bot that the person last
+    named alone. A line that names another bot moves the thread. A line
+    that names two or more bots, or `@everyone`, gives the thread back to
+    Auto. The main thread of a room does not change.
+  - **Problem in the reference:** at each line with no tag, the server
+    reads the thread again from its newest line back, with the members
+    that are routable at that moment and with no picks
+    (`server/index.ts:10577`; `server/room-routing-members.ts:34-41`).
+    1. A line that named only a bot that is now held, hidden or
+       unreachable counts as no name, and the walk goes on to an older
+       line. So after "@B …", "@A …" and "stop @A", the next line with no
+       tag goes to B. The unit test passes a `named` that sees every
+       member, so it does not show this path
+       (`server/room-routing-members.test.ts:28`, `:39`). This is inferred
+       from the code.
+    2. A line where the person picked one of two bots with the same name
+       also counts as no name, because the stored line has no pick
+       (`server/index.ts:10617-10628`).
+    3. In a room thread with no tagged line, each line with no tag reads
+       the whole thread in one synchronous step.
+
+    The release problems: "Busy" and races between bots (v0.1.81 "not
+    whole-bot busy", v0.1.180 "never waits behind the bot's other
+    threads"; v0.1.198 fixes a teammate that took a room thread over), and
+    "One slow or stuck part blocks all the others" (v0.1.196 "Bots with
+    thousands of conversations no longer freeze the server at each turn.",
+    v0.1.197).
+  - What:
+    1. The room thread has a field `addressed_bot: Option<BotId>`.
+    2. The store sets it in the transaction that writes the person's line,
+       from the resolved tags of P326: one bot gives that bot, two or more
+       bots or `@everyone` give `None`, no bot gives no change.
+    3. The round reads the field. When that bot is held or cannot answer,
+       the line goes to Auto, never to an older bot.
+  - Done when: a test sends "@B", "@A", "stop @A" and a line with no tag,
+    and the last line goes to Auto. A test with a picked twin keeps the
+    picked bot.
+  - Source: `server/room-routing-members.ts:27-42`;
+    `server/index.ts:10576-10578`, `:10645`, `:10666`;
+    `server/room-routing-members.test.ts:26-40`.
+
+### Notes from v0.1.198 for proposals that exist
+
+- **P334 (who answers a room line).** The rule has a new step for an Auto
+  room thread: the bot that the person last named alone is the lead, and
+  the decision model does not run (`server/index.ts:10577-10578`,
+  `:10645`). P334 follows the reference, so it takes this step.
+  P1643 proposes where we keep the bot.
+- **P326 (a message keeps its resolved tags).** One more reader reads the
+  text of old lines again: the walk of `lastAddressedBot`, with no picks
+  (`server/index.ts:10577`). With stored tags, it reads one field.
+- **P1281 (one parse gives all addressees).** The walk is a sixth reader
+  of a tag. It reads only the routable members, where the route of the
+  new line reads all members (`server/index.ts:10577`, `:10645`).
+- **P336 (the holds in one transaction).** During a restart hold, the
+  intake applies the holds of a line ("stop @A" holds A, "@A" releases A)
+  and then `startGroupTurn` refuses the line with 409, so the line is not
+  stored (`server/routes/channels.ts:553`, `:572`;
+  `server/index.ts:10557`). The hold change and the line in one
+  transaction, after every refusal check, close this gap. This is
+  inferred from the order of the code. No test covers it.

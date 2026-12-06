@@ -27,6 +27,16 @@ update covers only the range `eb9059671..26a102f16`, backend only. The
 section "Changes up to `26a102f16` (v0.1.195)" and each statement marked
 "(changed in v0.1.194)" are at that commit.
 
+**Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198.** This
+update read only the commits of the range `2bd09a761d..68e42e6e61` that
+worktree `update-link-apps-198` owns, backend only: the named bot of a
+room thread (`ff96b03457`), the restart hold of "Update all"
+(`5cb1bf1b0d`), the loop guard (`7450bcd8f2`) and the waiting step
+(`f8beda2f39`). The range `26a102f16..2bd09a761d` (v0.1.196 and
+v0.1.197) is not read for this file: batch 21 gave it no commit. The
+section "Changes up to `68e42e6e61` (v0.1.198)" and each statement marked
+"(changed in v0.1.198)" are at that commit.
+
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
 and `NOTICE`. Every other path is in the reference project, relative to its
@@ -54,6 +64,10 @@ What this file adds to the earlier research:
   with a lead, `everyone` or `mentions`, a quote does not choose the
   responder. The test of the quote rule uses an Auto room
   (`server/room-quoted-replies.e2e.test.ts:37-44`, `:100-107`).
+  (Changed in v0.1.198.) In an Auto room there is now a second case: in a
+  room thread (not the main thread), a line with no tag and no quote goes
+  to the bot that the person last named alone (`server/index.ts:10577` at
+  `68e42e6e61`; section "Changes up to `68e42e6e61`").
 - [`chat-ui.md`](chat-ui.md) has the composer and the edit of a queued
   message. It says that an edit loses the mentions. This file adds all the
   other mention parts of the composer and the chat.
@@ -68,7 +82,8 @@ picks a bot, and the box gets `@Name ` with a space. The words go to the
 server with the id of the picked bot. In a room (a chat with several bots),
 the server reads the `@Name` tags and the ids, and starts a turn for each bot
 that the line names. A line that names nobody goes to the room's default
-responder. `@everyone` in a room wakes every member. A bot can name another
+responder. (Changed in v0.1.198.) In a room thread whose responder is
+Auto, such a line goes to the bot that the person last named alone. `@everyone` in a room wakes every member. A bot can name another
 bot in its reply, and that bot answers next, for at most three hops. On the
 screen, each `@Name` is drawn as a chip in the colour of its bot.
 
@@ -665,6 +680,131 @@ correct for that commit.
 | `server/routes/sidebar-sections.ts` | `:107` | `:109` |
 | `server/system-prompt.ts` | `:336-341` | `:336-345` |
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section covers only the owned commits of `2bd09a761d..68e42e6e61`,
+backend only (`MEMORY.md`, 2026-12-02). Each line number in this section
+is at `68e42e6e61` (the tag v0.1.198, 2026-12-06). Each change below is
+first in v0.1.198. The parse files did not change from `26a102f16`:
+`shared/room-mentions.ts`, `shared/everyone-mention.ts`,
+`shared/department-mention.ts`, `shared/person-mention.ts`,
+`server/team-mentions.ts`, `server/host/team-messages.ts`,
+`server/room-holds.ts`, `server/same-name-mentions.ts` and
+`server/channel-queue.ts` have no diff. `roomResponders` is still at
+`server/store.ts:217`.
+
+The release note text of v0.1.198 was not read. The commit text of
+`ff96b03457` says: "On Auto, a room thread's follow-ups went to whichever
+bot spoke last, so a teammate the named bot handed work to took the
+thread over."
+
+Terms of this section:
+
+- **Room thread**: a thread of a room other than its main thread (a task
+  of the room). `threadId !== group.threadId` in the code.
+- **Routable member**: a member that is not hidden, not held in the room,
+  not under a global hold, and not in a place that is gone
+  (`server/room-routing-members.ts:3-15`).
+
+1. **The bot that the person named alone keeps an Auto room thread.**
+   1. `lastAddressedBot(history, routableMembers, named)` walks the thread
+      from its newest line back (`server/room-routing-members.ts:27-42`).
+      It skips each line that is not a person's text line (`role "user"`,
+      `kind "text"`, not empty) (`:36`).
+   2. A line that names exactly one bot gives that bot, if it is routable
+      (`:37-38`). A line that names two or more bots gives nothing, and
+      the walk stops (`:39`). With no such line, it gives nothing (`:41`).
+   3. `startGroupTurn` calls it only when all of these are true: the room
+      is not a one-to-one room, the mode is chat, the default responder is
+      `auto`, the line has no reply target, and the thread is a room
+      thread (`server/index.ts:10577`). The history is the thread before
+      the new line is stored (`:10576`).
+   4. `named` is `roomResponders(line, routableMembers, {kind: "mentions"})`
+      with no picks (`:10577`). The stored lines have no picks (section
+      4.1).
+   5. When it gives a bot, that bot is `replyBot`. Then the decision model
+      does not run (`autoCandidate` is false, `:10578`), and
+      `autoRoomDefault` makes that bot the lead (`:10645`;
+      `server/room-routing-members.ts:22-24`). A tag in the new line still
+      wins, because `roomResponders` reads the tags first, and the
+      decision model runs only for a line with no tag (`:10666`).
+   6. Before, such a line went to the decision model when it was ready,
+      else to the fallback bot, else to the first member
+      (`server/room-routing-members.ts:23`).
+   7. The main thread of a room did not change.
+   8. Test: `server/room-routing-members.test.ts:26-40`.
+
+   **Edge cases, inferred from the code. No test covers them.**
+
+   - `named` reads only the routable members. So a line that names only a
+     held, hidden or unreachable bot names nobody for this walk, and the
+     walk goes on to an older line. Example: "@B …", then "@A …", then
+     "stop @A …", then a line with no tag. A is held, so the last line goes
+     to B, not to Auto. The unit test passes a `named` that sees every
+     member (`server/room-routing-members.test.ts:28`), so its last case
+     (`:39`) gives nothing, where the production path goes on walking.
+   - A line where the person picked one of two bots with the same name
+     names nobody for this walk, because the stored line has no pick and
+     `roomResponders` drops an ambiguous name. The walk goes on.
+   - `@everyone`, `@all` or a department with two or more members in the
+     last tagged line gives nothing, so the thread stays Auto.
+   - Each person's line counts: another person on a Team Cloud, and a line
+     of a program that the server stamps `via: "api"`
+     (`server/routes/channels.ts:497-498`; `server/index.ts:10617-10628`).
+   - The walk reads the thread from the end until it finds a tagged line.
+     In a room thread with no tagged line, each line with no tag reads the
+     whole thread in one synchronous step.
+
+   Commit `ff96b03457`. Sections 3.7, 6. Problem of `changelog.md`
+   section 5: "Busy" and races between bots (a teammate took the thread
+   over). The window part (at most six faces in the room header) is not
+   read.
+
+2. **While an update holds the restart, a room line and a new room thread
+   are refused.** See [`headless-server.md`](headless-server.md) for the
+   hold. These are the mention parts:
+   1. `startGroupTurn` throws status 409 with the code `restarting` and the
+      text "<product> is restarting to update. Send this again in a few
+      minutes." (`server/index.ts:10557`; `server/restart-hold.ts:8`,
+      `:79-81`). The line is not stored and not queued (test
+      `server/room-restart-hold.e2e.test.ts:36-39`).
+   2. A new room thread gets the same 409 before it is made
+      (`server/routes/channels.ts:213-214`; test
+      `server/room-restart-hold.e2e.test.ts:42-44`).
+   3. A member turn of a round that starts during the hold returns with
+      the same text as a dispatch error (`server/index.ts:9458-9461`).
+   4. The intake applies the holds of the line before it calls
+      `startGroupTurn` (`server/routes/channels.ts:553`, `:572`). So during
+      the restart hold, "stop @A" holds A, and "@A" releases A, while the
+      line itself gets 409 and is not stored. This is inferred from the
+      order of the code. No test covers it.
+   5. The board reply of the line is not resumed when `startGroupTurn`
+      throws (`server/routes/channels.ts:554`, `:572-573`). The board item
+      stays in the state "needs a person" until the person sends again
+      (`server/board/wiring.ts:192-194`). This is inferred.
+
+   Commit `5cb1bf1b0d`. Section 3.6.
+
+3. **No change for this file:** `7450bcd8f2` (the loop guard, see
+   [`turn-limits.md`](turn-limits.md)) and `f8beda2f39` (the waiting step
+   of the window).
+
+4. **Lines that moved** (from `26a102f16`). Near the cites below,
+   `server/index.ts` moved by one line down in v0.1.196 or v0.1.197, then
+   by two lines up in v0.1.198, so the net move is one line up.
+   `server/routes/channels.ts` gained 4 lines at 61-62 and 213-214 (the
+   restart check).
+
+   | Cite at `26a102f16` | Line at `68e42e6e61` |
+   |---|---|
+   | `server/index.ts:10578` (`replyBot`), `:10579` (`autoCandidate`) | `:10577`, `:10578` |
+   | `server/index.ts:10666`, `:10685`, `:10711`, `:10744` (the four `noteReach` calls) | `:10665`, `:10684`, `:10710`, `:10743` |
+   | `server/index.ts:9376` (`MAX_GROUP_HOPS`) | `:9375` |
+   | `server/index.ts:4221` (`noteHeldSkip`) | `:4221` (no change) |
+   | `server/routes/channels.ts:440`, `:468`, `:546-547` | `:444`, `:472`, `:550-551` |
+   | `server/routes/channels.ts:289`, `:292`, `:298-324`, `:339` (the thread owner) | `:293`, `:296`, `:302-328`, `:343` |
+   | `server/room-routing-members.ts:17-25` (`autoRoomDefault`) | `:17-25` (no change); the file has 42 lines |
+
 
 ## 2. Files read completely
 
@@ -698,7 +838,8 @@ Five readers read the files, one for each group. Each wrote its report to
 | Routing | `server/decider/room-routing.ts`, `.test.ts` | 104, 114 |
 | Routing | `server/host/room-routing-input.ts` | 39 |
 | Routing | `server/room-round-turns.ts`, `.test.ts` | 57, 60 |
-| Routing | `server/room-routing-members.ts`, `.test.ts` | 25, 24 |
+| Routing | `server/room-routing-members.ts`, `.test.ts` | 25, 24 (42, 40 at `68e42e6e61`) |
+| Hold (v0.1.198) | `server/restart-hold.ts`, `.test.ts`, `server/room-restart-hold.e2e.test.ts` (at `68e42e6e61`) | 87, 72, 50 |
 | Routing | `server/room-holds.ts`, `.test.ts` | 168, 140 |
 | Routing | `server/notify.ts` | 114 |
 | Routing | `server/chief-of-staff.ts` | 107 |
@@ -751,6 +892,8 @@ Five readers read the files, one for each group. Each wrote its report to
 | `docs/team-cloud.md` (1,136) | 22-30, 732-748, 913-1075 |
 | `docs/decision-model.md` (358) | 110-140, 275-300 |
 | `docs/plans/2026-09-09-thread-aware-bots.md` (171) | 30-45, 125-140 |
+| `server/index.ts` at `68e42e6e61` (15,150) | 673, 7077, 7393-7435, 9441-9461, 10547-10666 |
+| `server/routes/channels.ts` at `68e42e6e61` | 58-64, 205-216, 470-578 |
 | Single lines or short ranges | `server/admission.ts:20-40`, `server/direct-send.ts:15-30`, `server/message-db.ts:205-225`, `server/server-lines.ts:22-25`, `server/bot-visibility.ts:375-387`, `server/contracts.ts:175-182`, `server/names.ts:1-30`, `server/bot-profile.ts:42-47`, `shared/skill-command.ts:70-82`, `src/lib/mascot.ts:45-80`, `src/lib/default-bot.ts:39-41`, `src/components/composer-simple.ts:60-80`, `packages/phone-protocol/src/bot-access.ts:1-30`, `server/runtime-coordinator.ts:100-102, 380`, the keys of `src/locales/en.json` that the code uses |
 
 ### 2.3 Claims that the lead checked against the code
@@ -993,6 +1136,10 @@ mention parts:
    the text with ids, and its line is not stamped `via: "api"` (`:422-423`
    compared with `:474`).
 5. **Holds** from the text, in chat mode (`:478`, section 3.14).
+   (Changed in v0.1.198.) During a restart hold, the holds of the line
+   are applied, and then `startGroupTurn` refuses the line with 409
+   (`server/routes/channels.ts:553`, `:572`; `server/index.ts:10557` at
+   `68e42e6e61`). See item 2 of the section "Changes up to `68e42e6e61`".
 6. **The board** (a team board feature) can add its own bot id to the picks
    (`:479-480`).
 7. **Queue or start.** The picks go into the queue item, or into
@@ -1013,6 +1160,10 @@ mention parts:
 4. **Auto room and a quote.** In an Auto room, a reply to a bot's message
    makes that bot the lead (`server/index.ts:10616`). In other rooms a
    quote does not choose (correction above).
+   (Changed in v0.1.198.) In an Auto room thread, a line with no tag and
+   no quote makes the bot that the person last named alone the lead. Then
+   the decision model does not run (`server/index.ts:10577-10578`,
+   `:10645` at `68e42e6e61`).
 5. **The default responder** (`server/store.ts:238-247`):
    - `everyone`: every member that is not hidden.
    - `member`: the lead. A hidden lead gives nobody (`server/store.ts:239-241`). The room
@@ -1533,6 +1684,8 @@ changes the answer (`docs/verification/mentions.md:190-191`).
 | Hand-off | A tag in a hand-off turn wakes nobody | `server/room-coordination.e2e.test.ts:210-221` |
 | Tagged answer (changed in v0.1.190) | A consult to a tagged teammate leaves a text row in its name with the person's request id. An untagged teammate keeps the teammate row. No row while the consult runs | `server/tagged-answer.test.ts`; `server/direct-coordination.e2e.test.ts:163-180`; `server/comms.test.ts:479-481`, `:949-954` (at `54a74441f`) |
 | Working notes | A tag in a note that is not the final reply wakes nobody | `server/room-holds.e2e.test.ts:223-243` |
+| The last-named bot (changed in v0.1.198) | In an Auto room thread, the bot named alone keeps the thread. Naming another moves it. Naming two, or nobody yet, gives nothing. A bot that is not routable is not picked | `server/room-routing-members.test.ts:26-40` (at `68e42e6e61`) |
+| The restart hold (changed in v0.1.198) | A room line and a new room thread get 409 while the hold is up, and nothing is stored. Both work after the release | `server/room-restart-hold.e2e.test.ts:28-50` (at `68e42e6e61`) |
 | Holds | Stop near a tag holds. A plain tag releases. `@everyone`, `@all` and "resume". Quotes and code. At most 20 kept lines | `server/room-holds.test.ts:16-100` |
 | Steer | A named line steers only the named speaker | `server/room-steer-addressee.test.ts:17-34` |
 | Composer | A pick sends its id. A pick is forgotten after its send. A failed send gives back the pick. A pick in a one-to-one chat | `src/components/Composer.mentions.test.ts:85-121`; `src/state/send-mentions.test.ts:68-83` |
@@ -1707,6 +1860,19 @@ same `dir` and `unicode-bidi: plaintext`.
     delivery first and write both in one transaction, with a send id. This
     is P1452.
 
+**The update to `68e42e6e61` (v0.1.198)**
+
+18. **The thread keeps its named bot as a stored field.** The reference
+    finds the bot that keeps an Auto room thread by a new read of the
+    whole thread at each line with no tag, with the routable members of
+    that moment and with no picks (`server/index.ts:10577`;
+    `server/room-routing-members.ts:34-41`). So a held bot or a picked
+    twin counts as no name, and an older bot can take the thread back
+    (section "Changes up to `68e42e6e61`", item 1). We can store the bot
+    on the room thread, in the transaction of the person's line, from the
+    resolved tags of P326. This is P1643 of
+    [`../../plan/mentions.md`](../../plan/mentions.md).
+
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
 | Problem | Does the reference have it here? | Lines |
@@ -1717,8 +1883,24 @@ same `dir` and `unicode-bidi: plaintext`.
 | A secret or an access right in the wrong place | **Access, yes.** The gate does not check picks. The room list shows hidden members, the one-to-one list shows view-only bots. A room with a view-only member hides the box, which helps. A one-to-one turn tells a bot only about bots it can reach. The decision model gets text with secrets removed | `server/host/bot-access-gate.ts:65-87`; `src/components/Composer.tsx:350`, `:353`; `src/components/bot-access/RoomComposer.tsx:6-11`; `server/index.ts:8136-8148`; `server/host/room-routing-input.ts:19` |
 | State lost at a restart (v0.1.194) | **Yes, for the reach note only.** Whom a tagged line reached waits in memory until the room picks its responders. Only the path of the decision model waits across ticks | `server/host/team-messages.ts:267-268`, `:367-372` at `26a102f16` |
 | The same work done two times (v0.1.194) | **Yes.** An inbox answer whose delivery fails stays in the room, and an answer that the person writes again posts a second line (a resend with the same send id is safe) | `server/host/person-inbox.ts:393-404` at `26a102f16` |
+| "Busy" and races between bots (v0.1.198) | **Fixed in part.** In an Auto room thread, a teammate that the named bot handed work to no longer takes the thread over. But the walk reads only routable members and no picks, so after a hold of the named bot an older bot can take the thread back | `server/index.ts:10577` and `server/room-routing-members.ts:27-42` at `68e42e6e61` |
+| One slow or stuck part blocks the others (v0.1.198) | **Possible, not measured.** Each line with no tag in an Auto room thread reads the thread back to its last tagged line, in one synchronous step | `server/room-routing-members.ts:34-40` at `68e42e6e61` |
+| A turn or a wait that does not end (v0.1.198) | **No.** During a restart hold a room line is refused at once with a plain text, not kept waiting. The person must send it again | `server/index.ts:10557`; `server/restart-hold.ts:8` at `68e42e6e61` |
 
 ## 9. Not verified
+
+Not verified in the update to `68e42e6e61` (v0.1.198):
+
+- The range `26a102f16..2bd09a761d`. Batch 21 gave it no commit for this
+  file. In that range `server/store.ts` changed in 76 lines and
+  `packages/phone-protocol/src/wire.ts` in 2 lines. `roomResponders` did
+  not move (`server/store.ts:217`). The other changes were not read.
+- The edge cases of item 1 of the section "Changes up to `68e42e6e61`":
+  a held named bot, a picked twin, and the time of the walk in a long
+  thread. Nobody ran them.
+- What the window shows for a room line that gets 409 during a restart
+  hold. No file of `src/` was read.
+- The release note text of v0.1.198.
 
 Not verified in the update to `26a102f16` (v0.1.195):
 
