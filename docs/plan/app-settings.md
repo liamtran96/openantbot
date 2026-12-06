@@ -1,5 +1,7 @@
 # Plan: App settings
 
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "New proposals from the update to `2bd09a761d` (v0.1.197)" adds P1600, with lines at `2bd09a761d`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "New proposals from the update to `26a102f16` (v0.1.195)" adds P1559 and P1560, with lines at `26a102f16`.
 
 The proposals from the research file
@@ -493,3 +495,28 @@ The facts are in the research file, section "Changes up to `26a102f16`
   `page:privacy`, `analytics`, `off-the-grid`, `daily-checkin`, `videos`,
   `office-network` and `mausbot-mcp` (`shared/settings-places.ts:37-108`).
   Only `analytics` has an entry.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+From the section "Changes up to `2bd09a761d` (v0.1.197)" of the research
+file. Each line of the reference here is at `2bd09a761d` (the tag
+v0.1.197). The agent numbered the proposals of this update P1587 to P1600.
+The main session gives the P-numbers.
+
+- **P1600. A switch that only the desktop reads is a setting of the
+  desktop, not of the server.**
+  - Kind: better than the reference. A judgment call: no release problem
+    of section 5 fits, so the author can keep the reference.
+  - **Problem in the reference:** the flag `features.allPlaces` is in the
+    `config.json` of the server and in `GET /api/config`
+    (`server/config.ts:214`, `server/index.ts:11586`), but no server code
+    reads it. The desktop asks each own server for its bots one time a
+    minute while the flag is on (`electron/own-places.mjs:26-27`,
+    `:160-168`). A person or a script can set it with `PATCH /api/config`
+    (`server/routes/config.ts:161-168`) on a server where it does nothing.
+  - What: the desktop keeps the switch in its own settings. The server
+    config has only what the server reads.
+- **P901** (a bot sets only values that Settings can show): no change. The
+  place `office-network` (`shared/settings-places.ts:39`) is the same as
+  at `26a102f16`. `f04486c6e3` is a twin of `6201bc8d27`. `allPlaces` has no
+  place and no `app_settings` entry.

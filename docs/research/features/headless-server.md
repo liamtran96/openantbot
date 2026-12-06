@@ -8,6 +8,12 @@ script. It also records what the
 plan of the reference promised and did not build: a shared supervisor, a
 host adapter, a machine roster and `GET /api/machine`.
 
+- Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The
+  section "Changes up to `2bd09a761d` (v0.1.197)" lists the changes, with
+  lines at `2bd09a761d`. This update reads only the commits of the range
+  `26a102f16..2bd09a761d` that worktree `update-link-server-197` owns. It
+  also reads the rules of the setup over SSH in `electron/`, because the
+  prompt of batch 21 asks for them.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
   section "Changes up to `26a102f16` (v0.1.195)" lists the changes, with
   lines at `26a102f16`. This update reads only the backend commits of the
@@ -890,6 +896,239 @@ signal-hook-registry 1.4.8, signature 2.2.0, subtle 2.6.1, tokio-macros 2.7.2, t
 tungstenite 0.26.2, url 2.5.9, utf-8 0.7.6, zerocopy 0.8.66 and zerocopy-derive 0.8.66 (not in the local Cargo cache).
 The slow-client case of point 11 was not run. `metrics.rs:260-355` (the text of the metrics page) was read only in part.
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+Each line number in this section is at `2bd09a761d` (the tag v0.1.197),
+unless it names another commit. This update read only the commits of the
+range `26a102f16..2bd09a761d` that this worktree owns. `git tag --contains`
+gives v0.1.196 as the first tag of each of them.
+
+The setup over SSH is code of the desktop main process (`electron/`). The
+backend rule of 2026-12-02 in `MEMORY.md` leaves `electron/` out. This
+update reads it because the prompt of batch 21 asks for the backend rules
+and the security rules of this setup. It reads no screen and no locale.
+One reader read `electron/server-install-plan.mjs` (596 lines),
+`electron/server-install.mjs` (227), `shared/server-setup.ts` (54) and
+`electron/ssh-launch.mjs` (203) completely. The lead checked the key rules
+against the code. This closes item 38 of section 9.
+
+### 1. The setup of a server over SSH
+
+Six commits: `e2453c0b6f` (old versions removed, never a downgrade, one
+machine by any name), `0fa3d7d07c` (cloned machines told apart by host
+name), `553b074059` (prune only what is proven unused, an install id, one
+run at a time), `9141efd4c1` (never take the lock of a live run, reuse the
+row after a wipe, never switch with nobody there), `02c3721a2d` (start
+times that do not depend on the locale, npm must answer with a version) and
+`31a2ba8653` (PR #8659, fixes from the live test, and a confirmation).
+
+1. **How a script runs.** The remote login shell gets only the fixed
+   command `sh -s`. Each script goes on stdin
+   (`electron/server-install-plan.mjs:4-5`). The scripts are: connect
+   (`electron/server-install.mjs:138`), preflight
+   (`electron/server-install-plan.mjs:223-265`), install (`:316-396`),
+   start (`:498-540`) and uninstall (`:544-566`). Each value is checked and
+   single-quoted (`:26-53`). The SSH rules are in
+   [`security-model.md`](security-model.md), "Changes up to
+   `2bd09a761d`".
+2. **No downgrade from the desktop side.** When the version on the machine
+   is newer than the app, the app keeps it and repairs it as it is
+   (`electron/server-install.mjs:146-149`). It sends the note and the
+   detail `kept` (`shared/server-setup.ts:10-13`).
+3. **No downgrade on the remote side.** The install script gets `floor`,
+   the version that is there now (`electron/server-install.mjs:147`,
+   `:152`). When npm does not have the version of the app yet (a release
+   that still publishes), the script takes the newest version on npm only
+   if it is at least `floor`. Else it repairs `floor` when that is on disk.
+   Else it stops with `newerMissing`
+   (`electron/server-install-plan.mjs:361-370`). `atleast` runs the same
+   `compareVersions` in the remote Node.js (`:359-360`). The newest version
+   from npm must be strictly `x.y.z` (`isversion`, `:364-365`). A test
+   refuses `0.1`, `1..2` and `0.1.2.3`
+   (`electron/server-install-plan.node-test.mjs:446-452`).
+4. **A downgrade is still possible in two cases.** The version that is
+   there is read with `sed` from the `package.json` of `current`
+   (`electron/server-install-plan.mjs:258-260`). When it fails
+   `validVersion` (for example `1.2`), there is no floor
+   (`electron/server-install.mjs:147`), and the version of the app goes
+   over it. A test shows this: "1.2" gives the floor ""
+   (`electron/server-install.node-test.mjs:265-275`). From reading only:
+   a missing or broken `current` link with a newer `app/<v>` on disk also
+   gives no floor. Plan P1595.
+5. **Pre-releases.** `VERSION` takes `x.y.z-pre` (`:31`).
+   `compareVersions` puts a pre-release before its release (`:59-76`). The
+   shell `isversion` takes only `x.y.z` (`:168`). So a pre-release folder
+   is never pruned, and npm never gives a pre-release.
+6. **Old versions are removed, and the prune fails closed**
+   (`:153-180`). It lists nothing unless `current` is a link to a folder
+   directly in `$ROOT/app` (`inapp`, `:161-167`, `:170`). `previous` must
+   be absent, broken or also in `app` (`:171`). It lists only real folders,
+   not links (`:173`), and only names that are strictly `x.y.z` or
+   `x.y.z.partial` (`:168`, `:174-175`). It keeps `current`, `previous` and
+   the version that it installs (`:176`). A real folder at `current` or
+   `previous` stops the run with `folder` (`:338`). The npm cache is in the
+   install folder (`:355-356`), never `~/.npm`, and the prune deletes it
+   (`:179`).
+7. **Disk and mounts.** The disk check counts old versions and the npm
+   cache as free room (`:239-241`, `:297-301`). An update needs 512 MB and
+   a new install 1024 MB (`:24`, `:301`). A home folder mounted `noexec` is
+   refused at the check (`:242-244`, `:296`). A download stops when it is
+   slower than 50 KB/s for 30 s, or after 15 min, and is tried 3 times
+   (`:143-144`).
+8. **One machine by any name.** The install script writes 16 random bytes
+   as hex to `$ROOT/install-id` one time (`:339-344`). Updates and repairs
+   keep it. An uninstall that keeps the data deletes it (`:563`). The key of
+   a row is `sha256(id + "\n" + user)`, 32 hex characters (`:78-86`). The
+   machine id and the host keys are never read (`:80`). A saved row is
+   found first by the same folder and the same install key under any
+   target, then by the same target (`electron/server-install.mjs:94-103`).
+   So the same target and folder reuses the row after a wipe, whatever the
+   id (`:96-97`, `:100`; test `electron/server-install.node-test.mjs:306-311`).
+   An image of the machine made after the setup copies `install-id`, so
+   two clones share one row (from reading only). Plan P1598.
+9. **Reversed inside one release.** The key of a machine changed three
+   times on 2026-12-04, all in v0.1.196: the machine id and the host key
+   (`e2453c0b6f`), then also the host name (`0fa3d7d07c`), then a random
+   install id (`553b074059`). Nothing of the first two is at the tag. This
+   is a case for section 6 of `changelog.md`, "Reversed inside one
+   release".
+10. **One run at a time: the lock** (`electron/server-install-plan.mjs:182-219`).
+    1. The lock is the folder `$ROOT/.lock`, made by `mkdir`, which is
+       atomic (`:199-200`). It holds `pid`, `start` and `time`. `pid` is
+       written last (`:216`).
+    2. A lock is stale when its pid is dead (`:204`), or when its start
+       time is not the start time of that pid now (`:206-207`).
+    3. With no pid, or with a start time that cannot be read, a lock is
+       stale 30 minutes after the mtime of the folder (`:202`, `:207`,
+       `:209`). So a live run whose start time cannot be read is taken
+       after 30 minutes (test
+       `electron/server-install-plan.node-test.mjs:298-300`). On Linux,
+       `pstart` reads `/proc`, so this needs a system with no `/proc`.
+    4. A stale lock is renamed, then deleted (`:211`). A live lock makes
+       the run try again `ceil(wait/2)` times, 2 s apart (30 s by default),
+       then stop with `busy` (`:212-213`, `:319`).
+    5. The exit trap deletes the lock only if `pid` is still this shell's
+       (`:215`).
+    6. `pstart` reads field 22 of `/proc/<pid>/stat`. With no `/proc` it
+       runs `LC_ALL=C TZ=UTC0 ps -o lstart=` (`:192-197`). The reason in
+       `02c3721a2d`: SSH forwards the `LANG` and `LC_*` of the client, so
+       one process read in two locales gave two start times (test
+       `electron/server-install-plan.node-test.mjs:319-332`).
+    7. From reading only: between the stale check (`:201-210`) and the
+       `mv` (`:211`), another run can delete the stale lock and make its
+       own. Then the `mv` moves that new live lock. Plan P1596.
+    8. Uninstall takes the same lock (`:550`). With the default wait it
+       stops with `busy`, and then the app forgets nothing
+       (`electron/server-install.mjs:194-200`).
+11. **No switch when nobody is there.** A hang-up sets `GONE`
+    (`electron/server-install-plan.mjs:332`). The downloads ignore HUP and
+    finish (`:348`, `:377`). Then `gone` (`:218`) stops the run with exit 3
+    before `current` changes (`:380-381`). The next run does the switch,
+    the start, the health check and the rollback (test
+    `electron/server-install-plan.node-test.mjs:379`). A dropped SSH
+    connection after the first contact is `ssh-dropped`, not a failure of
+    the sign-in (`electron/server-install.mjs:58-83`). The e2e test cuts the
+    session during `npm install` (`deploy/e2e/ssh-install.mjs:162`).
+12. **The package is not pinned.** Node.js is pinned by SHA-256 for each
+    platform (`electron/server-install-plan.mjs:9-17`, `:349-350`). The
+    server package comes from npm by version only (`:363-377`). Plan P1597.
+13. **Pairing.** The app mints a pairing code through the tunnel with no
+    session (`electron/server-install.mjs:118`). This needs the loopback
+    owner trust of the remote server (`server/request-auth.ts:126`). The
+    unit sets `OMB_INSTALLED_BY=desktop-ssh` and no `OMB_LOOPBACK_TRUST`
+    (`electron/server-install-plan.mjs:428`). A server set up again where
+    the app is still signed in gets no new sign-in
+    (`electron/server-install.mjs:116-117`).
+14. **Linger.** On Linux, `startScript` runs `loginctl enable-linger` and
+    does not ask (`electron/server-install-plan.mjs:509`). This line was
+    there at `26a102f16` too.
+15. **Opening an SSH server at launch** (`31a2ba8653`). The window waits
+    up to 15 s for the tunnel (`electron/ssh-launch.mjs:7`, `:180-185`).
+    When the tunnel does not open, the app switches to This computer
+    (`:109-123`) and writes `{id, chose, at}` to
+    `userData/ssh-servers/launch-fallback.json` (`:50-66`). It switches back
+    with no question when the server answers within 10 minutes in the same
+    run and the person did not choose Stay (`:8-9`, `:137-143`). Later, or
+    after a quit, it asks one time (`:144-165`). Before the switch it checks
+    again that the tunnel is up (`:155`).
+16. **What needs a confirmation.** Only Uninstall and "Make ... my home",
+    and only in the window. The IPC `server-install:uninstall` takes
+    `removeData` with only the guard (`electron/server-install.mjs:221-225`).
+    The install, the update, linger and the switch back within 10 minutes
+    need no confirmation.
+17. **The wire types** (`shared/server-setup.ts`). A new detail `kept`
+    (`:10`) and a new note `kept` (`:13`). The note `linger` moves to
+    `:11-13`. The failure type moves to `:33-35`. The defaults stay at `:4`
+    and the steps at `:6`.
+
+### 2. The tailnet listener beside a serve on 8443 (`09d26a85ef`)
+
+1. The desktop app now keeps the plain tailnet listener on 8799 beside a
+   serve on 8443 or 10000. It sends `{name, served, addresses:
+   "interface"}` for a serve on a port other than 443
+   (`electron/tailnet-share.mjs:196-197`). The server keeps `addresses`
+   only beside a served origin with an explicit port
+   (`server/tailnet-listener.ts:55`) and binds the interface addresses
+   (`:174`). The commit says that "saved http://<name>:8799 addresses
+   stopped answering" after the fallback of v0.1.195 to 8443 and 10000.
+2. **The headless CLI does not do this.** On a good serve, `serve
+   --tailscale` sets only `OMB_PUBLIC_URL` (`server/cli.ts:747-755`). No
+   code sets `OMB_TAILNET_SERVED` or `OMB_TAILNET_ADDRESSES`. Only the doc
+   comment names them (`server/tailnet-listener.ts:66-68`). Also
+   `tailnetShareFromEnv` gives an address array (`:71`, `:74`), which
+   `readTailnetShare` drops beside `served` (`:55`). So a headless server
+   served on 8443 has no listener on 8799, before and after this commit.
+   Plan P1599.
+3. A failed bind of the extra listener does not show in the app
+   (`server/tailnet-listener.ts:235`). See
+   [`security-model.md`](security-model.md).
+
+### 3. A server of one's own and the bot link (`9165ea9c54`)
+
+1. The well-known descriptor says `botLink: 3` when the place takes links
+   and is not a Team Cloud (`server/environment.ts:145`;
+   `server/index.ts:12398`, `:12433`).
+2. A self-hosted server that gets a second person (a member, a guest or
+   another admin) ends every link that asks it, at the next pair or
+   exchange (`server/routes/bot-link.ts:94-98`, `:210`, `:226`, `:272`;
+   e2e `server/bot-link-own.e2e.test.ts:30-36`).
+3. The rows of the bot link are in [`remote-bots.md`](remote-bots.md).
+
+### 4. The terminal sign-in names a person (`216b1bfee8`)
+
+On a self-hosted server the label of a terminal sign-in now becomes the
+display name of a new client session
+(`server/routes/cli-login.ts:108-109`, `:155`;
+`server/host/person-names.ts:35-44`; `server/index.ts:814`). The session
+label was already that text, so this adds no power. The details are in
+[`security-model.md`](security-model.md).
+
+### 5. Problems of section 5 of `changelog.md`
+
+1. **An update that downgrades:** fixed on both sides (items 1.2 and
+   1.3). It stays open when the version there cannot be read (item 1.4).
+2. **A secret or an access right in the wrong place:** the setup stores
+   no secret. Pairing needs loopback owner trust, which every local account
+   of the remote machine has (item 1.13).
+3. **Busy and races:** the lock (item 1.10).
+4. **A server that stops on one bad event:** not seen. A bad line from a
+   script is ignored (`parseLine` gives null,
+   `electron/server-install-plan.mjs:569-578`).
+5. **A feature added, then removed or reversed:** the machine key (item
+   1.9).
+
+### 6. Lines that moved
+
+From `26a102f16` to `2bd09a761d`: `shared/server-setup.ts:10-11` is now
+`:11-13`, and `:31-33` is now `:33-35`. `server/tailnet-listener.ts:47-49`,
+`:55-59` and `:64-72` are now `:49-51`, `:59-63` and `:68-76`. The citations
+of this file at `54a74441f` (`:150-160`, `bind`: the wildcard, covered and
+close) are now `:171-183`. `server/sessions.ts`: lines 170 to 366 move by
++4, lines from 369 by +5. `server/index.ts`: lines 717 to 916 and lines
+from 7669 move by +1. `server/environment.ts`: lines from 145 move by +1.
+`server/update-check.ts` does not change. `server/config.ts:214` changes
+in place (the flag `allPlaces`).
+
 ## 2. Files read completely
 
 Eight subagents read these files. Each one wrote its report to
@@ -1102,6 +1341,18 @@ completely at `26a102f16`: `relay/rust/src/lib.rs`, `main.rs`, `wire.rs`,
 (`:1-260`, `:356-400`), `relay/src/config.ts` (`:1-123`),
 `relay/src/server.ts` (`:100-175`), `.github/workflows/relay-image.yml`.
 `relay/rust/Cargo.lock` was read as a list of packages.
+
+### The update to `2bd09a761d` (v0.1.197)
+
+Read completely, at `2bd09a761d`: `electron/server-install-plan.mjs` (596
+lines), `electron/server-install.mjs` (227), `shared/server-setup.ts` (54),
+`electron/ssh-launch.mjs` (203) and `server/tailnet-listener.ts` (260).
+Read in part: `electron/ssh-client.mjs:40-70`,
+`electron/environments.cjs:16-28`, `:369-383`,
+`electron/tailnet-share.mjs:180-205`, `server/cli.ts:730-775`, the named
+tests of `electron/server-install-plan.node-test.mjs` and
+`electron/server-install.node-test.mjs`, and the step list of
+`deploy/e2e/ssh-install.mjs`.
 
 ## 3. How it works
 
@@ -2752,3 +3003,19 @@ From the update to `26a102f16`:
   because they are not in the local Cargo cache. The list is at the end of
   the section "Changes up to `26a102f16` (v0.1.195): the Rust relay
   binary". The slow-client case of the Rust relay was not run.
+
+From the update to `2bd09a761d`:
+
+- Item 38 is closed by the section "Changes up to `2bd09a761d`", part 1.
+- The race between the stale check and the `mv` of the lock
+  (`electron/server-install-plan.mjs:201-211`) comes from reading the code.
+  It was not run.
+- Machines cloned from an image after setup share `install-id`, so their
+  rows merge (`electron/server-install-plan.mjs:339-344`,
+  `electron/server-install.mjs:100`). From reading only. No test covers it.
+- A downgrade when `current` is broken and a newer `app/<v>` is on disk.
+  From reading only.
+- Whether `loginctl enable-linger` works with no root. It depends on the
+  polkit rules of each distribution.
+- `electron/ssh-tunnels.mjs` and most of `electron/ssh-client.mjs` were not
+  read. They did not change in the range.

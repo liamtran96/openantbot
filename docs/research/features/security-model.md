@@ -8,8 +8,14 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at seven commits:
+Read at eight commits:
 
+- Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197: the
+  section "Changes up to `2bd09a761d` (v0.1.197)" lists the changes, with
+  lines at `2bd09a761d`. Three readers read the commits of the range
+  `26a102f16..2bd09a761d` that worktree `update-link-server-197` owns: the
+  bot link and the names of people, the setup over SSH (desktop main
+  process), and the tailnet and places.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the
   section "Changes up to `26a102f16` (v0.1.195)" lists the changes, with
   lines at `26a102f16`. One reader read the backend diffs of the share,
@@ -1079,6 +1085,226 @@ Each line number is at `26a102f16`. Item 8 above has the Claude asks
   id of a side conversation of another loopback caller passes this check
   (`88c94a39eb`, v0.1.194). The id is a random UUID (`:67`).
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+Each line number in this section is at `2bd09a761d` (the tag v0.1.197),
+unless it names another commit. This update read only the commits of the
+range `26a102f16..2bd09a761d` that this worktree owns. `git tag --contains`
+gives v0.1.196 as the first tag of each of them. Three readers read them:
+the bot link and the names of people, the setup over SSH, and the tailnet
+and places. The lead checked the key rows against the code.
+
+The setup over SSH runs in the desktop main process (`electron/`), not in
+the server. This update reads its rules because they decide what a server
+of one's own trusts. It reads no screen.
+
+### The bot link with several links (`9165ea9c54`)
+
+The full rows are in [`remote-bots.md`](remote-bots.md), "Changes up to
+`2bd09a761d`". The security facts:
+
+1. **A new gate: the place is still one person's own.** `single()` is
+   `!sharedMembership() && !HOSTED_WORKSPACE && (CLOUD_PERSONAL ||
+   ownHome.takesMove())` (`server/index.ts:3845`). `takesMove` also needs
+   no guests (`server/own-home.ts:51`). When `single()` is false,
+   `stillOwn()` unpairs every place that asks this one and revokes each
+   session (`server/routes/bot-link.ts:94-98`). The route asks it before a
+   pair (`:210`), before each sync or file request (`:226`) and again after
+   a held exchange (`:272`). An e2e test opens a guest link on a server and
+   then sees 403, then 401 for the link token
+   (`server/bot-link-own.e2e.test.ts:30-38`). On a personal Cloud the gate
+   does not look at guests (`CLOUD_PERSONAL ||`).
+2. **A place acts only on the kind that it recorded.** The kind in a hello
+   is "that place's own claim, so it is neither kept nor acted on"
+   (`server/bot-link/link.ts:379-381`). `kindOf` reads the record of this
+   place (`server/bot-link/link-peers.ts:57-58`).
+3. **Where a link may ask.** A link to an own server or a computer accepts
+   https anywhere. It accepts plain http only to loopback, to a `*.ts.net`
+   name or to 100.64.0.0/10 (`server/bot-link/protocol.ts:123-135`). A
+   Cloud link still needs https, or http to loopback (`:120-122`).
+4. **Files and wakes stay with their link.** A link of its own never uses
+   the file transfer of the first link (`link.ts:146-147`). Work for one
+   place wakes only the dialer of that place
+   (`server/bot-link/dial.ts:147-148`).
+5. **Tokens.** Each dialer link keeps its token in clear text in
+   `bot-link.json` (`server/bot-link/link-state.ts:30`), mode 0600
+   (`link-peers.ts:47`). `GET /api/bot-link` shows no token
+   (`link.ts:688-696`).
+6. **The switch trusts a local caller.** `local(auth)` admits each
+   loopback caller whose trust is not `service` (`server/index.ts:3845`).
+   The check `environmentId === peer.id` compares two fields of the same
+   body (`routes/bot-link.ts:188`). So with the default owner loopback
+   trust of a self-hosted server (`server/request-auth.ts:126`), a bot's
+   shell can turn on a link to a place that it chooses. That place then
+   gets the bot roster in each hello (`link.ts:188`). This is the risk of
+   P99, now with up to 10 links (`link.ts:713`).
+7. **The limits of far work are for each place.** A place that other
+   places only ask runs their work with no limit (`server/index.ts:1405`,
+   `server/bot-link/far-side.ts:75-77`, `:111`). See
+   [`remote-bots.md`](remote-bots.md), item 2 of its problems.
+
+### The name of a person from the label of a pairing code (`216b1bfee8`)
+
+1. `onSessionIssued` listeners now get `IssuedSession`, which is the
+   record and `pairingLabel` (`server/sessions.ts:170-172`). At a code
+   exchange the label is the label of the code, or `""` for a script token
+   (`:569`, `:579`). `issueMoveIn` and `issueAccount` send `""` (`:648`,
+   `:688`). The `label` of the session stays the label of the device
+   (`:552`), so `deviceKind` does not change (test
+   `server/sessions.test.ts:785-797`).
+2. On a self-hosted server a listener calls `seedFromPairing`
+   (`server/index.ts:814`). It does nothing for a session with an email, a
+   session with the `admin` scope, or a session that already has a name
+   (`server/host/person-names.ts:36`). It cleans the label with
+   `cleanDisplayName` and saves it (`:37-40`). A failed write is logged
+   and is not thrown into the exchange (`:39-43`).
+3. `cleanDisplayName` accepts 1 to 60 characters with no `\p{Cc}`
+   character (`person-names.ts:11`, `:16-20`). It does not reject format
+   characters (bidi controls, zero-width characters). The admin pairing
+   route does not remove them (`server/sessions.ts:417`). Only the
+   terminal sign-in removes bidi marks (`server/routes/cli-login.ts:55`).
+   Plan P1592.
+4. **No new power for a terminal requester.** A terminal sign-in takes the
+   label from the program that asks (`cli-login.ts:54-55`, `:108`), and on
+   Allow the code gets that label (`:155`). So a client session gets that
+   name on a self-hosted server. But the session label was already the
+   same text (`:161`), it was already the fallback name
+   (`server/own-home.ts:38-42`), and the session can set any name with
+   `PUT /api/me` (`server/routes/me.ts:35-47`).
+5. A name that a seed saved stays when the session is revoked. Only
+   `PUT /api/me` clears a name (`server/routes/me.ts:43-45`,
+   `person-names.ts:61-65`). A judgment call: no proposal.
+
+`server/host/person-names.ts` (68 lines, read completely) keeps the names
+in `<data>/person-names.json`, `{v: 1, names: {<personKey>: name}}`,
+mode 0600, written atomically (`:46-65`). The key is the hash of the email,
+or the hash of the session id for a device with no email
+(`server/person-key.ts:8-10`), so the file holds no address (test
+`server/host/person-names.test.ts:40-47`).
+
+### The tailnet listener beside a serve on 8443 (`09d26a85ef`)
+
+1. A served share can now carry `addresses: "interface"`
+   (`server/tailnet-listener.ts:13-15`). `readTailnetShare` keeps it only
+   when the served origin has an explicit port, so not on 443 (`:55`). It
+   drops an address array beside `served` (`:55`).
+2. `bind` then opens a listener on each address of the Tailscale
+   interface at the server port, 8799 by default (`:174`). It has the same
+   peer check (`:84-87`, `:156`) and the same 421 `Host` guard
+   (`:131-138`). The 15-second follow timer runs for it too (`:203-209`).
+3. **Trust.** A request to this interface listener comes from a 100.x
+   peer, so `networkPeer` is true (`server/request-auth.ts:217-223`) and
+   `isProxied` makes it remote (`:206-209`). It needs a session. This update
+   did not check the headers that `tailscale serve` adds on its own path.
+4. **A failure that the app does not see.** `state()` gives `error: null`
+   when the config has `served` (`server/tailnet-listener.ts:235`). Now a
+   served config can also want listeners. So a failed bind on 8799 is only
+   logged (`:200`), and the desktop shows no problem, because the origin
+   of the reply is the served origin (`:231`). The server does not stop:
+   `open` puts the error in `failures` (`:187-192`). Plan P1594.
+5. The comment at the top of the file says that with `tailscale serve`
+   "nothing is bound here" (`:1-2`). That is now not true for a serve on
+   8443 or 10000. The headless CLI does not use this path (see
+   [`headless-server.md`](headless-server.md)).
+
+### The list of a person's own places (`195b34604c`)
+
+The desktop lists a server as the person's own only when
+`GET /api/auth/session` answers `own: true` with the same environment id
+(`electron/own-places.mjs:196-207`). The server sets `own: true` when
+`ownHome.owner(auth)` is true (`server/index.ts:12546`), which is
+`ownServerOwner` (`server/own-home.ts:30-34`, `:49`). That rule does not
+read `guests`. So a server where a guest can sign in is still listed as
+the person's own. The list shows only what the admin session already sees,
+so no data of another person reaches a new place. The flag
+`features.allPlaces` is in [`app-settings.md`](app-settings.md).
+
+### The setup of a server over SSH (desktop main process)
+
+Six commits (`e2453c0b6f`, `0fa3d7d07c`, `553b074059`, `9141efd4c1`,
+`02c3721a2d`, `31a2ba8653`). The full rules are in
+[`headless-server.md`](headless-server.md). The security rules:
+
+1. **Pairing uses the loopback owner trust of the remote server.** The app
+   mints a code with a plain `POST /api/auth/pairing` through the tunnel,
+   with no session (`electron/server-install.mjs:118`). A 401 or 403 means
+   `protected` (`:120`). This works because a self-hosted server trusts a
+   loopback caller as the owner by default
+   (`server/request-auth.ts:126`), and the service unit sets no
+   `OMB_LOOPBACK_TRUST` (`electron/server-install-plan.mjs:428`). So on a
+   remote machine with more than one account, each local process that can
+   reach `127.0.0.1:<port>` is the owner. This is the risk of P99. The
+   desktop knows a related fact: "Through an ssh tunnel a request without
+   this window's sign-in can be answered as the server's own loopback"
+   (`electron/own-places.mjs:204-205`).
+2. **Quoting.** A target must match `USER@ALIAS` or an IPv6 address
+   (`electron/server-install-plan.mjs:26-28`, `:39-49`). A folder must
+   match `FOLDER` and have no `.` or `..` part (`:29`, `:51-53`). A version
+   must match `VERSION` (`:31`). Each value is single-quoted (`:35-37`).
+   The login shell gets only `sh -s`, and each script goes on stdin (`:4-5`).
+3. **SSH options** (no change in the range): `BatchMode=yes` and
+   `StrictHostKeyChecking=accept-new`, so the first host key is trusted
+   (`electron/ssh-client.mjs:55-63`). The SSH config file of the app has
+   mode 0600 in a folder with mode 0700 (`:44-49`).
+4. **What is stored.** The install stores no SSH key, password or token.
+   The saved row is `{target, sshPort?, remotePort, localPort, folder,
+   install?}` (`electron/environments.cjs:19-27`). The session cookie of
+   the server is in the default session of the desktop
+   (`electron/server-install.mjs:87-92`). On the remote, `$ROOT` has mode
+   0700 and umask 077 (`electron/server-install-plan.mjs:136`, `:334`).
+5. **Redaction.** The text of a failure is cleaned only of `omb_*` tokens
+   and pairing codes (`:580-585`).
+6. **The server package is not pinned.** Node.js is pinned by SHA-256 for
+   each platform (`:9-17`, `:349-350`). The server package comes from npm
+   by version only (`:363-377`). When npm does not have the version of the
+   app yet, the install takes the newest version on npm (`:364-366`).
+7. **The confirmation before Uninstall is only in the window.** The IPC
+   `server-install:uninstall` checks only the guard and takes
+   `removeData` (`electron/server-install.mjs:221-225`). Plan P1593.
+
+### Lines that moved
+
+From `26a102f16` to `2bd09a761d`:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/sessions.ts:548-559` (device kind) | `:553-564` |
+| `server/sessions.ts:220` | `:224` |
+| `server/sessions.ts:93-95`, `:101`, `:124` | no change |
+| `server/sessions.ts:400`, `:418`, `:431-434`, `:437-440`, `:444-449`, `:568` (share this computer) | `:405`, `:423`, `:436-439`, `:442-445`, `:449-454`, `:573` |
+| `server/tailnet-listener.ts:47-49`, `:55-59`, `:64-72` | `:49-51`, `:59-63`, `:68-76` |
+| `server/index.ts:12429-12432` (section 3.7, the portal text, at an older commit) | `:12373` (found by its text) |
+
+The rule for `server/sessions.ts`: lines 1 to 169 stay, lines 170 to 366
+move by +4, and lines from 369 move by +5. `server/index.ts`: lines 717 to
+916 and lines from 7669 move by +1. `server/tailnet-listener.ts` now has
+260 lines: lines 1 to 9 stay, 11 to 51 move by +2, and lines from 53 move
+by +4. Older citations of this file map as follows (by content):
+
+| Cite (base) | What it is | Line at `2bd09a761d` |
+|---|---|---|
+| `:149-178` (`fa1a92378`) | `bind` | `:170-201` |
+| `:150-152`, `:154-156` | the wildcard test, `covered` | `:172-173`, `:176-177` |
+| `:157-162`, `:165` | close a covered listener, skip it on open | `:178-183`, `:186` |
+| `:173-176` | `allowed` hosts and `error` | `:194-199` |
+| `:93` | `listening()` | `:114` |
+| `:104-113`, `:110-117` | the 421 `Host` guard | `:131-138` |
+| `:130-131`, `:135` | `open` wires the guard, the connection drop | `:151-152`, `:156` |
+| `:62-66` | `tailnetPeerAllowed` | `:84-87` |
+| `:185-189` | `apply()` | `:218-222` |
+| `:205`, `:209`, `:212` | `origin()`, its read of `listening()`, `state()` | `:229-233`, `:232`, `:235` |
+
+Files of other worktrees that this file cites also changed. This update
+gives only their line shifts and did not read their hunks:
+`server/data-format.ts` (lines from 45: +6),
+`server/workspace-backup-policy.ts` (lines from 48: +6),
+`server/engine-homes/layout.ts` (lines from 70: -1),
+`server/drivers/grok-build/driver.ts` (170 to 202: +2, from 205: -1),
+`server/routes/bot-patch.ts` (7 to 245: +1, from 246: +24),
+`server/drivers/acp/core.ts` (several hunks, from 1418: -17) and
+`server/workspace-backup.ts` (one-line hunks, no shift except 160 to 163:
++1).
+
 ## 2. Files read completely
 
 The subagent of each group read each of these files from the first line to
@@ -1228,6 +1454,17 @@ Ranges: `server/request-auth.ts` 80-130, 205-225, 690-830;
 670-700, 1005-1020; `docs/bot-box.md` 15-45, 280-297. The file
 `server/harness-capabilities.ts` has 61 lines at the tag (one more line,
 `speech: true`).
+
+**Read for the update to `2bd09a761d`.** All lines at `2bd09a761d`. Read
+completely: `server/bot-link/link-state.ts` (90), `server/host/person-names.ts`
+(68), `server/tailnet-listener.ts` (260), `server/own-home.ts` (54),
+`electron/server-install-plan.mjs` (596), `electron/server-install.mjs`
+(227) and `shared/server-setup.ts` (54). Read in part:
+`server/routes/bot-link.ts`, `server/bot-link/link.ts`, `protocol.ts`,
+`link-peers.ts`, `far-side.ts`, `server/sessions.ts:405-420`, `:545-582`,
+`server/routes/cli-login.ts`, `server/request-auth.ts:95-127`,
+`:198-226`, `electron/ssh-client.mjs:40-70` and
+`electron/own-places.mjs:1-30`, `:160-215`.
 
 ## 3. How it works
 
@@ -1513,7 +1750,10 @@ computer has no listener of its own. The main listener takes its peers, with
 the LAN rule and with no 421 check (`server/tailnet-listener.ts:149-178`,
 `:110-117`; changed after v0.1.187). The section "Changes up to `fa1a92378`"
 has the flow. A tailnet IPv6 address still binds its own listener
-(`server/tailnet-lan.test.ts:68-79`).
+(`server/tailnet-lan.test.ts:68-79`). Since v0.1.196, a share that `tailscale
+serve` fronts on a port other than 443 also binds these listeners, when the
+desktop asks for it (`server/tailnet-listener.ts:55`, `:174` at `2bd09a761d`;
+see "Changes up to `2bd09a761d`").
 
 ### 3.7 Hosted sign-in fails closed, and the edition seam
 
@@ -2176,3 +2416,14 @@ the code at `ed8cb7278`:
   line `:15018` is the listen callback, and at `26a102f16` it is `:15017`.
   The label of the earlier sections does not match that line, and this
   update did not find the line that the label means.
+- At `2bd09a761d`: whether `tailscale serve` adds a proxy header to what
+  it sends to `127.0.0.1:8799`, so that `isProxied` makes a served
+  request remote (`server/request-auth.ts:206-209`).
+- At `2bd09a761d`: whether the SSH tunnel of the desktop binds only to
+  `127.0.0.1`, so whether another local process of the desktop can use it
+  as a loopback caller of the remote server
+  (`electron/own-places.mjs:204-205`). `electron/ssh-tunnels.mjs` was not
+  read.
+- At `2bd09a761d`: whether other local accounts of a remote machine reach
+  the loopback port of the server in practice. Not run.
+- At `2bd09a761d`: the race of the setup lock. From reading only.

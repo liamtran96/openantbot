@@ -5,6 +5,11 @@ across servers: an admin saves a teammate on another server (address and Bot
 API key), and local bots give it work with `coordinate_bots`". Group:
 later. Crates: `bot-core`, `bot-engine`.
 
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. This update
+read only the commits of the range `26a102f16..2bd09a761d` that worktree
+`update-link-server-197` owns. It covers only their changes (section
+"Changes up to `2bd09a761d` (v0.1.197)"), with lines at `2bd09a761d`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 read only the range `eb9059671..26a102f16`. It covers only the changes of
 that range (section "Changes up to `26a102f16` (v0.1.195)").
@@ -497,6 +502,174 @@ correct for that commit.
 | `server/bot-api-host.ts` | `:31-36` | `:38-47` |
 
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+Each line number in this section is at `2bd09a761d` (the tag v0.1.197),
+unless it names another commit. This update read only the commits of the
+range `26a102f16..2bd09a761d` that this worktree owns. `git tag --contains`
+gives v0.1.196 as the first tag of each of them. One reader read
+`server/bot-link/link-state.ts` (90 lines) and `server/host/person-names.ts`
+(68 lines) completely. It read the diff of `9165ea9c54` and the parts of
+`link.ts`, `link-peers.ts`, `routes/bot-link.ts`, `protocol.ts`, `dial.ts`,
+`link-files.ts`, `far-side.ts` and `linked-roster.ts` that the rows below
+cite. The lead checked the key rows against the code.
+
+No file of the remote teammate changed. `server/remote-teammates.ts`,
+`server/host/remote-teammate-handoff.ts` and
+`server/routes/remote-teammates.ts` have no diff in the range. The bot link
+changed: one place can now hold several links (`9165ea9c54`, PR #8652,
+"Bot link: one place can hold several links (server side)"). So the scope
+line of the section "Changes up to `fa1a92378`", "the link between the
+person's own computer and the person's Cloud", is now too narrow. The bot
+link now also links an own server and a computer.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Each linked place can have a link of its own, with its own side (`dialer` or `acceptor`), address, token, account, `sleeps` and `via: "tunnel"`. Before, one `role` was for the whole place | `9165ea9c54` | v0.1.196 | `server/bot-link/link-state.ts:26-37`; `server/bot-link/link-peers.ts:49` (`roleOf`) | bot-link rows |
+| `bot-link.json` keeps `v: 2`. The first link keeps the old top-level fields. Every other link goes under a new optional `links` record, by place key, with `kind` and `environmentId`. `readState` adds them to `peers` and drops one whose `environmentId` is not its `place.id` or whose key is already in `peers`. `storedState` writes them back. A missing `kind` is stored as `server` for a dialer and `computer` for an acceptor | `9165ea9c54` | v0.1.196 | `link-state.ts:38-56`, `:67-77`, `:79-86`, `:82` | bot-link data |
+| A place kind: `cloud`, `server` or `computer`. A place sends its kind in `hello.place.kind` only to a peer that reads level 3 (`PROTOCOL_LEVEL = 3`). The receiver strips the kind before it stores the place: "the kind a hello carries is that place's own claim, so it is neither kept nor acted on". The kind that counts is the kind that this place recorded when it made the link (`kindOf`) | `9165ea9c54` | v0.1.196 | `server/bot-link/protocol.ts:46-51`, `:56-60`; `server/bot-link/link.ts:188`, `:379-381`; `link-peers.ts:57-58` | bot-link rows |
+| The limits count each side apart: 10 places that this place asks, and 10 places that ask it (`PEERS_MAX`). A Cloud takes 20 places that ask it (`CLOUD_PEERS_MAX`). An 11th dialer link is refused with "This place already links as many places as it can" | `9165ea9c54` | v0.1.196 | `protocol.ts:35-38`; `link.ts:713`, `:735` | bot-link rows |
+| The record limit (`PEER_RECORDS_MAX = 1000`) and the spool limit (2 GiB) now count for each place. Spool folders are named `<8-hex key>-<hash>` or `other-<hash>`. The sweep removes the oldest bytes of a place while that place has more than the limit, "so no place's bytes push out another's". A dropped link removes its own spool | `9165ea9c54` | v0.1.196 | `link-peers.ts:19-20`, `:123-133`; `server/bot-link/link-files.ts:11-14`, `:106-127`, `:129-131`; `link.ts:479` | bot-link rows |
+| `PUT /api/bot-link` (the switch, loopback app only) takes a new body `{on: true, kind: "server" \| "computer", origin, token, name, peer, environmentId, via?}`. The route needs `environmentId === peer.id` and an address that passes `linkOriginAllowed`: https anywhere, plain http only to loopback, a `*.ts.net` name or 100.64.0.0/10. A Cloud link still needs `cloudOriginAllowed` (https, or http to loopback). `{on: false, peer?}` ends one dialer link by key, or all of them | `9165ea9c54` | v0.1.196 | `server/routes/bot-link.ts:38`, `:174-180`, `:184`, `:188-189`; `protocol.ts:118-135` | bot-link rows |
+| `POST /api/bot-link/pair` (owner only) takes an optional `kind: "computer" \| "server"` of the place that asks. It gives 409 when this place already dials that place. `DELETE` unpairs the acceptor links of any place | `9165ea9c54` | v0.1.196 | `routes/bot-link.ts:47`, `:203-207`, `:213`, `:216`; `link.ts:747-750` | bot-link rows |
+| A new gate `single()`: "this place is still one person's own". When it is false, `stillOwn()` unpairs every acceptor link and revokes its session. The route asks it before a pair, before each sync or file request, and again after a held exchange. The wiring is `!sharedMembership() && !HOSTED_WORKSPACE && (CLOUD_PERSONAL \|\| ownHome.takesMove())`. `takesMove` is `oneOwner(known) && !known.guests` | `9165ea9c54` | v0.1.196 | `routes/bot-link.ts:69-71`, `:94-98`, `:210`, `:226`, `:272`; `server/index.ts:3845`; `server/own-home.ts:51`; e2e `server/bot-link-own.e2e.test.ts:7-38` | bot-link rows |
+| The well-known descriptor says `botLink: 3` when `botLink.accepts()` is true and the place is not a Team Cloud | `9165ea9c54` | v0.1.196 | `server/environment.ts:145`; `server/index.ts:12398`, `:12433`; `server/host/bot-link-host.ts:197` | bot-link rows |
+| One dialer for each dialer link. A dialer that is not a Cloud has `sleeps: false`: it never parks on a 503 "asleep". `wanted(person, peer)` wakes only the dialer of that peer ("Security: work for another place never wakes this one"). Only traffic for its own peer ends a held exchange early. File transfer is kept for each peer, and "a link of its own never falls back to the first link's transfer, which would send its files to another place" | `9165ea9c54` | v0.1.196 | `server/bot-link/dial.ts:139-140`, `:146-148`, `:211`, `:310`, `:343-362`; `link.ts:144-147` | bot-link rows |
+| `dropPeer` ends one link and keeps the others. For a dialer link that was not told, it writes the target into `bot-link-ended.json`. `endDial` drops one dialer link, or calls `off` when it is the only link. `off` revokes the session of every peer, not only on an acceptor | `9165ea9c54` | v0.1.196 | `link.ts:459-461`, `:465-484`, `:487-491`, `:495-517` | bot-link rows |
+| `role()` of the place gives `dialer` when the place dials any peer, then `acceptor` when a place asks it, else null: "one that asks any place answers `dialer`, so what limits work from the places it asks (far-side.ts) holds for a place that is also asked" | `9165ea9c54` | v0.1.196 | `link.ts:673-675`; users `server/index.ts:1405`, `server/host/linked-roster.ts:92`, `:109` | bot-link rows |
+| `GET /api/bot-link` adds `links[]`: key, role, kind, environmentId, name, online, bots, seenAt, and for a dialer its address, account, `asleep` and `needsPairing`. It shows no token | `9165ea9c54` | v0.1.196 | `link.ts:688-696`; `routes/bot-link.ts:119-125` | bot-link rows |
+
+**The data of the bot link at `2bd09a761d`** (`server/bot-link/link-state.ts`,
+read completely):
+
+1. `workSchema` (`:7-16`): a hand-off that this place took from another
+   place. It keeps `peer` (its result goes only there), `root`, `from`,
+   `person?`, `at`, `child?` (the assignment here), `done?` and `ackedAt?`.
+2. `peerSchema` (`:17-25`): `place`, `bots`, `sessionId?` ("the one
+   session that may use this computer's link"), `seenAt`, and the new
+   `kind?`.
+3. `ownLink` (`:28-35`) and `linkSchema` (`:37`): the fields of a link of
+   its own, as in the first row of the table.
+4. `stateSchema` (`:38-56`): `v: 2`, the `role` of the first link, `self`,
+   the address, token, account and `sleeps` of the first link, `peers`,
+   `threads`, `work` and the new optional `links`.
+5. `endedSchema` (`:88`): at most 10 entries `{origin, token, at}`. Each
+   one is a link that was turned off while its other side could not be
+   told (`:89-90`).
+6. The record is written with mode 0600 (`link-peers.ts:47`), and so is
+   `bot-link-ended.json` (`link-peers.ts:142`). Each dialer link keeps its
+   token in clear text in that record (`link-state.ts:30`).
+
+**Problems of section 5 of `changelog.md` in this code.**
+
+1. **"A secret or an access right in the wrong place", for one link
+   against another.** The commit guards three paths. A link of its own
+   never uses the transfer of the first link (`link.ts:146-147`). Work for
+   one place wakes only the dialer of that place (`dial.ts:147-148`). The
+   status shows no token (`link.ts:688-696`).
+2. **The limits of far work are kept for each place, not for each link.**
+   `linkLimits.cloud()` is `Boolean(CLOUD_HOME) || botLink.link.role() ===
+   "acceptor"` (`server/index.ts:1405`). A far turn runs limited only
+   while `off()` is true, and `off()` is `!commandsLent && !deps.cloud()`
+   (`server/bot-link/far-side.ts:111`, `:115`). The reason in the code:
+   "work from a computer runs in its own place, so nothing is limited
+   here" (`:75-77`). So a place whose links are all acceptor links
+   runs the work of every place that asks it with no limit. The switch can
+   now dial a place as `kind: "computer"` (`routes/bot-link.ts:38`), and a
+   test links a place as a computer
+   (`server/bot-link/multi-link.test.ts:365-368`). A desktop passes the
+   two gates of the asked side: `owner` (`server/own-home.ts:30-34`) and
+   `single` (`ownHome.takesMove()`, `:51`). So a desktop that only another
+   place asks runs that place's hand-offs with its shell and its approval
+   level, also when "lend commands" is off. The rule `cloud()` was the
+   same at `26a102f16`. This update did not check whether the app offers
+   this path (the UI is out of scope). Plan P1587.
+3. **One bad row turns every link off.** `readState` parses the whole
+   record with one `safeParse` (`link-state.ts:67-69`), and `links` is a
+   part of `stateSchema` (`:55`). One `links` entry that fails `linkSchema`
+   (for example a fourth `kind` from a newer version, or no
+   `environmentId`) makes `load()` return null (`link-peers.ts:44-46`).
+   Then the place starts with `state` null (`link.ts:142`), so every link
+   is off. The next `turnOn` or `pair` makes a new record
+   (`link.ts:715`, `:736`) and `save()` writes it over the old file
+   (`link-peers.ts:47`). So the other links and their tokens are lost.
+   This is the problem "A file written over after a failed read". The
+   check of `environmentId` drops only its own entry (`link-state.ts:73`),
+   which is the correct shape. Plan P1588.
+4. **An older version drops the other links.** The comment says it: "A
+   version that does not know them drops them as it reads and keeps the
+   first link" (`link-state.ts:53-54`). Its next save writes the record
+   without them. It sends no `bye` and writes no entry in
+   `bot-link-ended.json`. The tokens stay valid on the other side until
+   `LINK_EXPIRES_MS` (30 days, `protocol.ts:32`). No test of an older
+   version shows this. Plan P1589.
+5. **The spool limit is for each place.** 30 links (10 dialer and 20
+   acceptor on a Cloud, `protocol.ts:35-38`) can keep up to 60 GiB of
+   bytes that wait (`link-files.ts:14`, `:119-126`). Plan P1590.
+6. **An end that was not told can be forgotten.** `writeEnded` keeps the
+   last 10 entries (`link-peers.ts:142`, `link-state.ts:88`). A place can
+   hold 10 dialer links (`protocol.ts:36`), and older untold ends add to
+   them. So the oldest untold end can drop out, and its place is never
+   told. Plan P1591.
+7. **A server that stops on one bad event.** Not seen. One link no longer
+   ends the held exchange of another (`dial.ts:139-140`).
+8. **Names from untrusted input.** The name in a hello is still
+   `placeSchema` (`trim().min(1).max(120)`, `protocol.ts:53-54`). The
+   roster calls each far place that is not a Cloud "on this computer"
+   (`linked-roster.ts:106-107`). So a bot reads a linked server as a
+   computer.
+9. **The trust of a local caller.** The switch is `local(auth)`:
+   `auth.kind === "loopback" && auth.trust !== "service" && !CLOUD_HOME &&
+   !HOSTED_WORKSPACE` (`server/index.ts:3845`). Its comment says "The app
+   on this computer: the only caller of the switch"
+   (`routes/bot-link.ts:74-75`). The check `environmentId === peer.id`
+   (`:188`) compares two fields of the same body, so it proves nothing
+   against that caller. `via: "tunnel"` is only a label: a test sends
+   `via: "tunnel"` with `http://100.64.0.1:8787`
+   (`multi-link.test.ts:408-410`). So on a self-hosted server with the
+   default owner loopback trust, a bot's shell can turn on a dialer link to
+   a place that it chooses. Each hello then sends the bot roster of this
+   place there (`link.ts:188`). This is the known risk of P99 in
+   [`../../plan/security-model.md`](../../plan/security-model.md). It is
+   not new in kind, but now up to 10 such links can exist beside the
+   person's own (`link.ts:713`).
+10. **A short place key.** `peerKey` is the first 8 hex characters of the
+    SHA-256 of the place id (`protocol.ts:10`), so 32 bits. Two places
+    with the same key make `turnOn` replace a link (`link.ts:708-714`).
+    With 30 links the chance is low. A judgment call: no proposal.
+
+**Lines that moved** (from `26a102f16` to `2bd09a761d`). These are the
+citations of the map of the bot-link split in the section "Changes up to
+`26a102f16`":
+
+| Name | At `26a102f16` | At `2bd09a761d` |
+|---|---|---|
+| `link.ts` size | 762 lines | 835 lines |
+| `link-peers.ts` size | 164 lines | 178 lines |
+| `link-files.ts` size | 133 lines | 147 lines |
+| `pending` | `link.ts:145` | `:156` |
+| `save` (now writes `storedState`) | `link-peers.ts:49` | `:47` |
+| `linkOf` | `link-peers.ts:51` | `:61` |
+| `send` | `link.ts:162-167` | `:173-178` |
+| `returned`, `dispatchResult` | `link.ts:269`, `:271-283` | `:280`, `:282-294` |
+| `accept` | `link.ts:298-302` | `:309-313` |
+| `take` and its peer check | `link.ts:361`, `:362` | `:372`, `:373` |
+| a hello saves only a change | `link.ts:368` | `:381` |
+| `result`, `done`, `cancel` | `link.ts:372-379`, `:398-401`, `:407` | `:385-392`, `:411-414`, `:420` |
+| the keep rule of `prune` | `link-peers.ts:110` | `:120` |
+| outbox emptied, cancel and results sent again | `link.ts:695`, `:698`, `:699` | `:764`, `:767`, `:768` |
+| `receive` | `link.ts:746` | `:815` |
+| the 500-frame exchange | `link-peers.ts:156-157` | `:170-171` |
+| re-export, accessor | `link.ts:47`, `:134-138` | `:49`, `:140-148` |
+| `KEEP_ACKED_MS`, `KEEP_RESULTS_MS` | `link-peers.ts:15`, `:17` | no change |
+
+Other cited files move by fixed amounts. `server/index.ts`: lines 717 to
+916 move by +1, and lines from 7669 move by +1.
+`server/workspace-backup-policy.ts`: lines from 48 move by +6 (a change
+of another worktree). `server/host/outside-lineage.ts`: lines 8 to 148 move
+by +1, and lines from 149 move by +7. Section 9 gives `link.ts:145` at
+`26a102f16` for `pending`. It is now `:156`.
+
 ## 2. Files read completely
 
 Four readers read these files. The main session checked the key findings
@@ -551,6 +724,15 @@ The update to `eb9059671` (v0.1.193) read the diffs of
 `server/remote-teammates.ts` (335 lines) at `:60-75` and `:249-273`, and
 `server/department-access.ts` (130 lines) in full. In other files it read
 only the lines that the new section cites, with `sed` and `grep`.
+
+**Read for the update to `2bd09a761d`** (lines at `2bd09a761d`). Read
+completely: `server/bot-link/link-state.ts` (90 lines) and
+`server/host/person-names.ts` (68 lines). Read in part: the diff of
+`9165ea9c54`, and the cited parts of `server/bot-link/link.ts` (835 lines),
+`link-peers.ts` (178), `link-files.ts` (147), `dial.ts` (362),
+`protocol.ts` (135), `far-side.ts` (160), `server/routes/bot-link.ts`
+(277), `server/host/linked-roster.ts` (205) and
+`server/host/bot-link-host.ts` (200).
 
 ## 3. How it works
 
@@ -1347,3 +1529,13 @@ The problems of section 5 that the reference has here:
   `:399-402`). The cost of that read was not measured.
 - v0.1.195: that the bot link split changes no behaviour. The diff of
   `1c68b23155` was read in full, but no test of the reference was run.
+- v0.1.197: whether the app offers to link a desktop as a place that
+  another place asks. The API and a test allow it
+  (`server/bot-link/multi-link.test.ts:365-368`). The UI was not read.
+- v0.1.197: whether `*.ts.net` names resolve only inside a tailnet.
+  `linkOriginAllowed` trusts each `*.ts.net` host over plain http
+  (`server/bot-link/protocol.ts:132`).
+- v0.1.197: whether a personal Cloud can have guest sessions. `single`
+  does not check guests there (`server/index.ts:3845`).
+- v0.1.197: `dial.ts` and `link-files.ts` were read as diffs and in the
+  cited parts, not completely. No test of the reference was run.

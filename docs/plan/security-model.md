@@ -7,6 +7,9 @@ order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+- **Updated:** Updated on 2026-12-06 to commit `2bd09a761d`, the tag
+  v0.1.197. The section "Update to `2bd09a761d` (v0.1.197)" has P1592 to
+  P1594 and the new facts.
 - **Updated:** Updated on 2026-12-05 to commit `26a102f16`, the tag
   v0.1.195. The section "Update to `26a102f16` (v0.1.195)" has the new
   proposals P1552 to P1554 and the new facts.
@@ -600,3 +603,107 @@ From `eb9059671` to `26a102f16`:
   (`backgroundIsolated`). The file was written again for the SDK.
 - `server/index.ts:15018` (the listen callback) is now `:15017`.
 - `docs/bot-box.md:211-226` did not move.
+
+## Update to `2bd09a761d` (v0.1.197)
+
+The research file has the changes in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference below is at
+`2bd09a761d` (the tag v0.1.197). The agent numbered the proposals of this
+update P1587 to P1600. The main session gives the P-numbers. The proposals
+of the bot link are P1587 to P1591 in [`remote-bots.md`](remote-bots.md).
+
+### New proposals
+
+- **P1592 (when a server comes into the plan). One rule for a display name
+  that also refuses format characters.**
+  - Kind: better than the reference. A judgment call: section 5 has no
+    theme for names, so the author can keep the reference.
+  - **Problem in the reference:** `cleanDisplayName` refuses control
+    characters only (`/\p{Cc}/u`, `server/host/person-names.ts:19`). The
+    terminal sign-in removes bidi marks (`server/routes/cli-login.ts:55`),
+    and the rosters remove format characters, but a display name keeps
+    them. Since v0.1.196 the label of a pairing code becomes the name of
+    the person that redeems it (`person-names.ts:35-44`,
+    `server/index.ts:814`). So a label with a bidi override shows a name
+    in the transcript of a turn that reads in another order.
+  - What: one name type in `bot-protocol` that refuses `Cc` and `Cf`
+    characters, for every source of a name.
+- **P1593 (later, with the desktop). A destructive Uninstall needs a
+  confirmation that the main process checks.**
+  - Kind: better than the reference. A judgment call: no release problem
+    of section 5 fits.
+  - **Problem in the reference:** the IPC `server-install:uninstall` takes
+    `removeData` with only the guard
+    (`electron/server-install.mjs:221-225`). The confirmation of
+    `31a2ba8653` is only in the window. So a page that passes the guard
+    deletes the data of a remote server with no question.
+  - What: the main process shows the question, or takes a one-time token
+    that only a confirmed dialog gives.
+- **P1594 (with P101). A failure of a tailnet listener shows also beside a
+  served origin.**
+  - Kind: better than the reference. A judgment call: no release names it.
+  - **Problem in the reference:** `state()` gives `error: null` when the
+    config has `served` (`server/tailnet-listener.ts:235`). Since v0.1.196
+    a served config can also want listeners (`:55`, `:174`). So a failed
+    bind on 8799 is only logged (`:200`), and the saved `http://<name>:8799`
+    addresses stop with no sign in the app
+    (`electron/tailnet-share.mjs:199-200`).
+  - What: the share state keeps one error for each listener and gives it
+    whatever the origin is.
+
+### New facts for the proposals that exist
+
+- **P99** (a loopback address alone gives a bot nothing) gets three facts:
+  - The switch of the bot link admits each loopback caller whose trust is
+    not `service` (`server/index.ts:3845`). The check
+    `environmentId === peer.id` compares two fields of the same body
+    (`server/routes/bot-link.ts:188`). So a bot's shell on a self-hosted
+    server can link up to 10 places that it chooses
+    (`server/bot-link/link.ts:713`), and each one gets the bot roster
+    (`:188`).
+  - The setup over SSH pairs only through the loopback owner trust of the
+    remote server: a plain `POST /api/auth/pairing` through the tunnel
+    (`electron/server-install.mjs:118`), and a unit with no
+    `OMB_LOOPBACK_TRUST` (`electron/server-install-plan.mjs:428`). So the
+    reference cannot move such a server to `service` trust. When we take
+    P99, our setup over SSH needs another way to pair, for example a
+    one-time secret that the install writes with mode 0600 and the app
+    reads over SSH.
+  - The desktop knows that "Through an ssh tunnel a request without this
+    window's sign-in can be answered as the server's own loopback"
+    (`electron/own-places.mjs:204-205`).
+- **P1553** (a link that works from another machine needs a person at
+  this computer) gets the bot-link switch as one more case of the same
+  door (`server/routes/bot-link.ts:74-75`, `:188`).
+- **P1552** (the kind of a pairing link is a type) gets two facts:
+  - The bot link now ends every place that asks this one when
+    `ownHome.takesMove()` becomes false (`server/index.ts:3845`,
+    `server/routes/bot-link.ts:94-98`). `takesMove` reads `guests`
+    (`server/own-home.ts:51`). So a stored `audience` that reads as none
+    (`server/sessions.ts:101`) also keeps the bot link open while a guest
+    can sign in. On a personal Cloud the gate does not read guests.
+  - The list of own places of the desktop trusts `own: true` from
+    `GET /api/auth/session` (`server/index.ts:12546`), which does not read
+    guests (`server/own-home.ts:30-34`). A server with a guest link is
+    still listed as the person's own. No data of another person reaches a
+    new place.
+- **P101** (what we do not port) gets two facts for the day a server comes
+  into the plan:
+  - A share that `tailscale serve` fronts on a port other than 443 also
+    binds the interface listener on 8799, when the desktop asks for it
+    (`server/tailnet-listener.ts:55`, `:174`;
+    `electron/tailnet-share.mjs:196-197`). The headless CLI does not
+    (`server/cli.ts:747-755`).
+  - A tailnet request on that listener comes from a 100.x peer, so it is
+    remote and needs a session (`server/request-auth.ts:206-209`,
+    `:217-223`).
+
+### Lines that moved
+
+- `server/sessions.ts`: lines 170 to 366 move by +4, lines from 369 by
+  +5. So `:400`, `:418` and `:431-434` (P1552) are now `:405`, `:423` and
+  `:436-439`. `:101` does not move.
+- `server/tailnet-listener.ts:64-72` (P101) is now `:68-76`. The older
+  `:149-178` (bind) is now `:170-201`, and `:110-117` (the 421 guard) is
+  now `:131-138`.
+- `server/index.ts`: lines 717 to 916 and lines from 7669 move by +1.

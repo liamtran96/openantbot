@@ -1,5 +1,9 @@
 # Plan: Bot to bot across servers
 
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
+"New proposals from the update to `2bd09a761d` (v0.1.197)" has P1587 to P1591,
+with lines at `2bd09a761d`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 covers only the range `eb9059671..26a102f16`.
 
@@ -600,3 +604,141 @@ v0.1.194). Each line of the reference here is at `26a102f16`. The number
   `server/index.ts:7372-7381`, with `confined` at `:7379`.
 - **P957 and P958 (the bot link).** No change of behaviour. The lines of
   `link.ts` are corrected above.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+From the section "Changes up to `2bd09a761d` (v0.1.197)" of the research
+file. The range `26a102f16..2bd09a761d` changes no file of the remote
+teammate. It changes the bot link: one place can hold several links
+(`9165ea9c54`, first tag v0.1.196). Each line of the reference here is at
+`2bd09a761d`. The agent numbered the proposals of this update P1587 to
+P1600. The main session gives the P-numbers. The bot link is a gap with no
+step, as P957 and P958 are, so each proposal here waits for the step that
+brings the link between places into the plan.
+
+### P1587. Limit the work from another place by the link that it came over (gap, with P957)
+
+- **Problem in the reference:** the limits of far work are decided one
+  time for the whole place, from `role()` (`server/bot-link/link.ts:675`).
+  `linkLimits.cloud()` is `Boolean(CLOUD_HOME) || role() === "acceptor"`
+  (`server/index.ts:1405`), and a far turn runs limited only while
+  `!commandsLent && !cloud()` (`server/bot-link/far-side.ts:111`, `:115`).
+  So a place that other places only ask runs their hand-offs with no
+  limit: "work from a computer runs in its own place, so nothing is limited
+  here" (`:75-77`). Since v0.1.196 the switch can dial a place as
+  `kind: "computer"` (`server/routes/bot-link.ts:38`), and a test does it
+  (`server/bot-link/multi-link.test.ts:365-368`). A desktop passes the
+  gates of the asked side (`server/own-home.ts:30-34`, `:51`). Then that
+  desktop runs the work of the other place with its shell and its approval
+  level, also when "lend commands" is off. The rule `cloud()` was the same
+  at `26a102f16`, but there it had no supported path. The release problem:
+  "A secret or an access right in the wrong place" (section 5 of
+  `changelog.md`), as in v0.1.113 "Web pages no longer get owner access"
+  and v0.1.194, where work across the department bridge "carries nothing
+  of the sender's people". This update did not check whether the app
+  offers this path.
+- **Ours:** each link records the kind of the far place as this place
+  made the link. A far turn runs limited when the place that runs it is a
+  computer, whatever other links it has, unless the person lent commands
+  to that one link.
+- **Options:**
+  - (a) Limit by the kind of this place and the link, as above.
+    Recommended: the limit then follows the link that carries the work.
+  - (b) Refuse to be asked at all on a computer.
+  - (c) Follow the reference: one role for the place.
+- **Source:** `server/bot-link/link.ts:673-675`; `server/index.ts:1405`;
+  `server/bot-link/far-side.ts:75-77`, `:111`, `:115`;
+  `server/routes/bot-link.ts:38`; commit `9165ea9c54`.
+
+### P1588. One bad link row drops one link, and a record that failed to read is never written over (gap, with P958)
+
+- **Problem in the reference:** `readState` parses the whole record of the
+  link with one `safeParse` (`server/bot-link/link-state.ts:67-69`), and
+  the new `links` record is a part of that schema (`:55`). One bad entry
+  (for example a fourth `kind` from a newer version) makes `load()` return
+  null (`server/bot-link/link-peers.ts:44-46`), so the place starts with
+  every link off (`server/bot-link/link.ts:142`). The next link that the
+  person turns on makes a new record (`link.ts:715`, `:736`), and `save()`
+  writes it over the file (`link-peers.ts:47`). So the other links and
+  their tokens are lost, and the far places are not told. The release
+  problem: "A file written over after a failed read" (section 5), as in
+  v0.1.190 "Saved logins are never written over when their file can't be
+  opened" and v0.1.103 "never overwrite a routines/webhooks file the server
+  could not read". It is also the problem "One slow or stuck part blocks
+  all the others", as in v0.1.184 "One saved key with a stray character can
+  no longer take a Cloud down."
+- **Ours:** the link record reads each link row apart. A bad row is
+  logged and kept aside, and the other links work. A record that does not
+  parse at all is moved aside before a new one is written.
+- **Options:**
+  - (a) Read each row apart, and keep a bad file aside. Recommended.
+  - (b) Refuse to start the link until the person repairs the file.
+  - (c) Follow the reference.
+- **Source:** `server/bot-link/link-state.ts:55`, `:67-69`, `:73`;
+  `server/bot-link/link-peers.ts:44-47`; `server/bot-link/link.ts:142`,
+  `:715`, `:736`.
+
+### P1589. A format gate for the record of several links (gap, with the data format)
+
+- **Problem in the reference:** the record keeps `v: 2` when it adds
+  `links` (`server/bot-link/link-state.ts:39`). The comment says that an
+  older version "drops them as it reads and keeps the first link"
+  (`:53-54`). Its next save writes the record without them
+  (`server/bot-link/link-peers.ts:47`). It sends no goodbye and writes no
+  untold end, so the tokens stay valid on the far places for 30 days
+  (`server/bot-link/protocol.ts:32`). The release problem: "A file written
+  over after a failed read" (section 5), as in v0.1.190. No test of an
+  older version shows it.
+- **Ours:** the record has a version that the data-format gate checks
+  ([`store-and-data-format.md`](store-and-data-format.md)). A version that
+  does not know a field does not write the record.
+- **Options:**
+  - (a) Raise the version and use the gate. Recommended.
+  - (b) Follow the reference.
+- **Source:** `server/bot-link/link-state.ts:39`, `:53-55`;
+  `server/bot-link/link-peers.ts:47`.
+
+### P1590. One disk limit for the files that cross, with a share for each place (gap)
+
+- **Problem in the reference:** the spool limit of 2 GiB now counts for
+  each place (`server/bot-link/link-files.ts:14`, `:119-126`). A Cloud can
+  hold 10 dialer links and 20 acceptor links
+  (`server/bot-link/protocol.ts:35-38`), so up to 60 GiB of bytes that wait
+  can stay on its disk. The release problem: "Memory and the number of
+  processes" (section 5), as in v0.1.192 "its caches are now bounded".
+- **Ours:** one limit for the whole spool, with a fair share for each
+  place, so that one place cannot push out the bytes of another and the
+  total stays bounded.
+- **Options:**
+  - (a) One total limit and a share for each place. Recommended.
+  - (b) Follow the reference: a limit for each place.
+- **Source:** `server/bot-link/link-files.ts:11-14`, `:106-127`;
+  `server/bot-link/protocol.ts:35-38`.
+
+### P1591. An untold end is not forgotten (gap)
+
+- **Problem in the reference:** `writeEnded` keeps the last 10 untold ends
+  (`server/bot-link/link-peers.ts:142`, `server/bot-link/link-state.ts:88`).
+  A place can hold 10 dialer links (`server/bot-link/protocol.ts:36`), and
+  older untold ends add to them. So the oldest untold end can drop out,
+  and that place keeps a valid token for up to 30 days. A judgment call:
+  no release problem of section 5 fits, so the author can keep the
+  reference.
+- **Ours:** the list of untold ends has no count limit. Each entry goes
+  when its place is told or when its token expires.
+- **Source:** `server/bot-link/link-peers.ts:137-143`;
+  `server/bot-link/link-state.ts:88-90`.
+
+### Notes from v0.1.197 for proposals that exist
+
+- **P957 and P958 (the bot link).** No change of behaviour. The lines move:
+  `receive` is now `server/bot-link/link.ts:815`, and the 500-frame
+  exchange is `server/bot-link/link-peers.ts:170-171`.
+- **P99 (in [`security-model.md`](security-model.md)).** The switch of the
+  link admits each loopback caller whose trust is not `service`
+  (`server/index.ts:3845`). The new check `environmentId === peer.id`
+  compares two fields of the same body (`server/routes/bot-link.ts:188`).
+  So a bot's shell on a self-hosted server can link up to 10 places that
+  it chooses. The fix is P99, not a new proposal.
+- **The remote teammate (P669 to P675, P1453).** No change. No file of the
+  remote teammate changed in the range.
