@@ -882,3 +882,35 @@ No older proposal is wrong or not needed after this range.
 - **The native Antigravity CLI (P846, P1030).** The check of the agent
   name is `server/drivers/antigravity-acp.ts:777`. `sessionToolBudget` is
   `server/drivers/antigravity.ts:221`.
+
+## New facts at `2bd09a761d` for proposals that exist
+
+The research file has the change in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d`, the tag v0.1.197. This update makes no new proposal.
+
+- **P1029:** the reference now does a part of P1029. Commit `d127b14d0d`
+  (v0.1.196) makes its fit omit tools itself, largest first, and
+  never a protected one (`server/tool-list-budget.ts:239-257`), past a
+  headroom of 2,000 bytes over the 55,000-byte budget (`:19`, `:24`). So
+  `coordinate_bots` is no longer cut. Two parts of P1029 stay better than
+  the reference:
+  - Problem in the reference: the cut is by size, and `list_bots`,
+    `assignment_status` and `tool_result_read` are not protected
+    (`server/tool-list-budget.ts:51-54`). The turn is not told which tools
+    are gone: the names go to a server log line only (`:260-264`;
+    `server/tool-list-share.ts:58`). The release problem: "The size of the
+    tool list of one turn" (changelog section 5: v0.1.182, v0.1.184,
+    v0.1.195).
+  - Add to P1029, as the reference does: the order of loss is by server
+    class first. Servers with a search entry tool (connected apps) give
+    way before our own servers
+    (`server/drivers/session-tool-budget.ts:90-92`;
+    `server/drivers/own-mcp-session-budget.ts:41-56`). With P1492, a tool
+    that does not fit goes behind the search, not out.
+  - Add to P1029: the capability carries two numbers, where shortening
+    starts and where tools start to be omitted (55,000 and 57,000 in the
+    reference, `server/tool-list-budget.ts:19`, `:24`).
+- **P846:** the gate of the budget is still the agent name "Antigravity
+  ACP Server" (`server/drivers/antigravity-acp.ts:777`, `:782-784`). P846
+  stays as it is.

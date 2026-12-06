@@ -8,7 +8,10 @@ section "Changes up to `54a74441f` (v0.1.190)" is at commit `54a74441f`
 (2026-12-01, the tag v0.1.190), and so is each statement marked "changed in
 v0.1.190". Updated on 2026-12-05 to commit `26a102f16`, the tag
 v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the
-range `eb9059671..26a102f16`. All paths are in the reference project. Nobody opened its
+range `eb9059671..26a102f16`. Updated on 2026-12-06 to commit
+`2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d`
+(v0.1.197)" reads the range `26a102f16..2bd09a761d`, with lines at
+`2bd09a761d`. All paths are in the reference project. Nobody opened its
 `enterprise/` directory.
 
 This file replaces the short note from before batch 1. It keeps sections 1
@@ -592,6 +595,140 @@ stop of `claude.ts:1561-1590`; the merge rule of
   includes the
   answer limit of a `/btw` side question
   (`server/routes/side-question.ts:83`; `5ad6223a86`, v0.1.194).
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that change the driver contract. The range holds the tags
+v0.1.196 and v0.1.197. Each line number in this section is at
+`2bd09a761d`. Three readers read the commits, and the lead checked the key
+claims against the code. "The subscription CLI engine" is the engine that
+the section of v0.1.195 calls "the removed CLI engine" (`grokAgent`).
+
+1. **The subscription CLI engine returns** (commit `9364a21d41`,
+   v0.1.196). `BUILT_IN_DRIVERS` has 31 drivers
+   (`server/drivers/builtIn.ts:34-66`), 16 of them from `./acp/*`.
+   `GrokAgentDriver` comes after `GrokBuildDriver` (`:36-37`, import at
+   `:6`). Its files are the files that `08555d2757` deleted, with no
+   change. To bring one engine back, the commit puts the name `grokAgent`
+   into about 20 lists outside the driver. These lists decide behaviour,
+   not only data:
+   - resume: `server/runtime/capabilities.ts:25`;
+   - the process budget: `server/process-room.ts:17-21`;
+   - the `edits` level and the engine's own reviewer:
+     `packages/phone-protocol/src/approval-mode.ts:24`, `:45`;
+   - the model list rebuild: `server/harness/registry.ts:137`;
+   - the picture tools: `shared/engine-images.ts:40`;
+   - the tool selection kind: `shared/tool-scope-support.ts:5`;
+   - the command allowlist: `server/index.ts:1074`;
+   - the usage backups and the rank: `shared/limit-backup.ts:2`,
+     `shared/ai-ranking.ts:26-28`.
+
+   This is the release problem "A feature added, then removed or reversed"
+   (changelog section 5), and it adds to the row "A decision by driver
+   name" of section 8.
+2. **A third value of `localComputerMcp`** (commit `b1eed9b1cb`,
+   v0.1.196). The flag is now `boolean | "full-access"`. The doc says:
+   "full-access": the engine raises no approval requests, so only a bot at
+   Full access may control this computer (`server/contracts.ts:302-304`).
+   - An ACP adapter asks for it with the support field
+     `localComputerFullAccessOnly` (`server/drivers/acp/core.ts:99`). The
+     ACP capabilities map it to `"full-access"`, else `true`
+     (`server/drivers/acp/capabilities.ts:17`). The SDK coding engine sets
+     the field (`server/drivers/grok-build/driver.ts:170-171`). The patch
+     after `create` of item 3 of the section of v0.1.195 is gone.
+   - One helper, `localComputerAllowed(capability, approvalMode)`, reads
+     the flag with the level of the turn. It is true for `true`, or for
+     `"full-access"` at `"full"` (`server/local-routing.ts:16-19`).
+   - The server calls the helper at each place that mounts or offers this
+     computer: the Auto surface choice (`server/index.ts:5962`), the
+     selectable computers (`:6015`), the turn mount (`:7794`), a room turn
+     (`:9835`) and the capabilities given to the computer routes
+     (`:12212`).
+   - The ACP core checks again in `sendTurn`, before an engine starts. It
+     refuses a mount below Full when `fullAuto` or the field is set
+     (`server/drivers/acp/core.ts:861-863`).
+   - The flag is a capability, not a check of the driver name. This
+     follows our `AGENTS.md` rule.
+   - Three backend readers still compare with `=== true`:
+     - the instance list for the app
+       (`server/harness/registry.ts:728`). It sends `false` for the SDK
+       coding engine at each level. The computer routes of a bot get the
+       value that depends on the level (`server/index.ts:12212`, read at
+       `server/routes/bot-computers.ts:130`). So the wire gives two answers
+       to one question;
+     - the default place of a new bot (`server/index.ts:11935`). The saved
+       place of a new bot on the SDK coding engine is Auto, not This
+       computer. Auto can still choose This computer on a Full access turn
+       (`server/index.ts:5962`);
+     - the recovery check (`shared/recovery-compatibility.ts:12-13`,
+       `:20`). The server passes the raw capabilities
+       (`server/host/limit-takeover.ts:45`; `server/routes/bot-patch.ts:307`).
+       So a main engine with `true` cannot take a `"full-access"` backup,
+       and a `"full-access"` main engine does not ask a backup for the
+       flag. The result is the same as with `false` before.
+
+     Each of the three fails closed: it shows or takes "no".
+3. **`server/local-routing.ts` (33 lines).** This file is the contract of
+   "where a bot works" and "may it control this computer". In this range
+   only `b1eed9b1cb` changes it.
+   - `shouldMountLocalComputer` (`:21-33`): false when the engine cannot
+     control this computer (`:30`). With `requested: "local"`, true on
+     macOS, Windows and Linux (`:3`, `:31`). With nothing requested
+     (Auto), true only on macOS and Windows (`:4`, `:32`). False for
+     `"cloud"` and `"off"`.
+   - `newBotWorksOn` (`:11-14`) gives `"local"` for a new bot only in the
+     desktop app, with an engine that can control this computer, on macOS
+     or Windows. Else it gives `undefined`, which means Auto. The caller
+     passes `desktopApp` only when the server is not a Cloud or a hosted
+     workspace and the desktop computer driver is connected
+     (`server/index.ts:11935`).
+   - `localComputerAllowed` (`:16-19`) is new (item 2).
+4. **Two new hooks and a config field of the ACP support record.**
+   `AcpConfig` has `versionCommand` (custom ACP only,
+   `server/drivers/acp/core.ts:93`). `AcpSupport` has
+   `modelConfigMtimeMs` (`core.ts:127`, with no doc comment) and
+   `localComputerFullAccessOnly` (`core.ts:99`). [`acp-core.md`](acp-core.md)
+   has them.
+5. **The npm package ships the two engine SDKs** (commit `bd02156557`,
+   v0.1.197). Item 4 of the section of v0.1.195 says that the Claude driver
+   loads the Claude Agent SDK at run time. The server loads it by name
+   (`server/drivers/claude-sdk.ts:20`, `:25-37`), and the SDK coding engine
+   loads `@cursor/sdk` by name (`server/drivers/grok-build/bridge.ts:22-28`).
+   The npm package did not list them in its dependencies until this commit
+   (`scripts/build-npm-package.mjs:58-64`). The commit message says:
+   "servers installed from npm could not start Claude or Grok Build bots".
+   A failed load of the Claude SDK is not kept, so the next turn tries
+   again (`claude-sdk.ts:35`).
+   [`engines-and-accounts.md`](engines-and-accounts.md), item 4 of its
+   section of v0.1.197, has the detail.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `2bd09a761d` |
+|---|---|---|
+| 407, 551, 580, 877 | 30 drivers at `builtIn.ts:33-64`, 15 from `./acp/*` | 31 drivers at `server/drivers/builtIn.ts:34-66`, 16 from `./acp/*` (item 1) |
+| 404 (item 1 of the section of v0.1.195) | The removed CLI engine is deleted | It is back in v0.1.196. The Cursor ACP engine stays removed |
+| 423-430 (item 3 of the section of v0.1.195) | The SDK coding engine patches `localComputerMcp = false` after `create` (`driver.ts:203-204`) | It sets `localComputerFullAccessOnly: true` in its record, and the flag is `"full-access"` (item 2) |
+| 554, 1245 | The SDK coding engine sets `localComputerMcp` to `false` | `"full-access"` (item 2). The doc is at `server/contracts.ts:302-304` |
+| 1227 (row "Tool mounts") | `automatic-recovery.ts:28` | The tool list of the recovery check is `shared/recovery-compatibility.ts:12-13` (commit `43859390f0`) |
+| 1624 (row "A decision by driver name") | About 22 places | Also `shared/recovery-compatibility.ts:2-4` (the list "works in files", now read by the server and the window), the lists of item 1, and the Devin effort ladder `server/decider/turn-effort.ts:66` (commit `9dcbc4ac10`) |
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`. A row
+marked "changed" means that the code of the line changed too:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/drivers/builtIn.ts:33-64` | `:34-66` (changed: 31 drivers) |
+| `server/harness/registry.ts:139-143` | `:139-142` (changed: only `cursorAgent`) |
+| `server/drivers/grok-build/driver.ts:124-193` | `:124-195` |
+| `server/drivers/grok-build/driver.ts:203-204` | removed (item 2) |
+| `server/contracts.ts:302-303`; `:635-636`; `:679` | `:302-304` (changed: the third value); `:636-637`; `:680` |
+| `server/drivers/acp/capabilities.ts:17` | `:17` (changed: `"full-access"` or `true`) |
+| `server/runtime/capabilities.ts:60` | `:61` |
+| `server/drivers/acp/core.ts:97`; `:342` | `:98`; `:344` |
+| `scripts/testing/file-size-ratchet.test.ts:18-25` | changed: `core.ts` is pinned at 1514 (`:25`) |
 
 ## 2. Files read completely
 

@@ -12,7 +12,9 @@ section "Changes up to `54a74441f` (v0.1.190)" reads the commits from
 `54a74441f` to `b73c43d5e` are not read for this file. Updated on 2026-12-05 to
 commit `26a102f16`, the tag v0.1.195. The section "Changes up to
 `26a102f16` (v0.1.195)" reads the range `eb9059671..26a102f16`, with lines
-at `26a102f16`. All paths
+at `26a102f16`. Updated on 2026-12-06 to commit `2bd09a761d`, the tag
+v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the
+range `26a102f16..2bd09a761d`, with lines at `2bd09a761d`. All paths
 are in the reference project unless a line says "ours". Nobody opened its
 `enterprise/` directory. Process start and stop (the kill of a process tree,
 SIGTERM) is in the feature engine-process-lifecycle. This file records only
@@ -681,6 +683,120 @@ the new line:
 | `antigravity.ts` lines at `eb9059671` (lines 273, 317, 333, 837, 976, 1770) | lines 7-52 move by +1, 53-67 by +2, 68-219 by +5, from 220 by +9 (for example `:205-206` to `:210-211`, `:261` to `:270`) |
 | `server/env-path.ts` lines after line 63 at `eb9059671` | each moves by -4 (commit `cf593b08db`) |
 | `pi-mcp-extension.ts:93`; `:100-101`; `:119`; `:629-642` | `:103`; `:110-111`; `:129`; `:640-653` |
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that change this feature. The range holds the tags v0.1.196 and
+v0.1.197. Each line number in this section is at `2bd09a761d`. Three
+readers read the commits, and the lead checked the key claims against the
+code. "The xAI CLI" is this file's name for the engine of
+`server/drivers/acp/grok.ts`.
+
+1. **The xAI CLI adapter returns** (commit `9364a21d41`, v0.1.196).
+   Its files are the files that `08555d2757` deleted, with no change:
+   `grok.ts` (667 lines, 14 of them new), `grok-follow-up.ts` (113),
+   `grok-sign-in.ts` (63) and `grok-signals.ts`. A new file,
+   `grok-media.ts` (100), reads its pictures. So each citation of this
+   file to the xAI CLI at `eb9059671` is true again, with the line map of
+   item 1 of the section of v0.1.197 of
+   [`acp-engine-details.md`](acp-engine-details.md). The Cursor adapter
+   stays removed. `BUILT_IN_DRIVERS` has 16 drivers from `./acp/*` again
+   (`server/drivers/builtIn.ts`).
+   - The hooks of item 3 of the section of v0.1.195 get an adapter again.
+     The xAI CLI sets 9 of the 11: `questionRequests` (`grok.ts:508`),
+     `acceptsUnadvertisedImages` (`:515`), `initializeMeta`, `cancelMeta`,
+     `promptCompletion` (`:537-539`), `oneShotModel` (`:561`),
+     `loadReplayQuietMs` (`:566`), `toolScopeSessionParams` (`:569`) and
+     `toolScopeCacheKey` (`:576`). `skipAuthenticateWhenAuthenticated` and
+     `replyFailure` still have no adapter (`git grep` of `server/`).
+   - `toolMedia` gets its first user: `grok.ts:636`, with the reader
+     `grokToolImages` (`server/drivers/acp/grok-media.ts:93-100`). At
+     `26a102f16` no adapter set `toolMedia`, because a merge
+     (`8cb875b29d`) had dropped `grok-media.ts`. Item 7 of the section of
+     v0.1.195 was right about that.
+2. **A new support field: `localComputerFullAccessOnly`** (commit
+   `b1eed9b1cb`, v0.1.196). The field is in `AcpSupport`, with the doc "No
+   approval requests: This computer only on a Full access turn"
+   (`server/drivers/acp/core.ts:99`). The ACP capabilities give
+   `localComputerMcp: "full-access"` when it is set, else `true`
+   (`server/drivers/acp/capabilities.ts:17`). `sendTurn` refuses a turn
+   that mounts this computer (`integrations.localComputer.scope ===
+   "local-computer"`) when the level is not Full and either `fullAuto` or
+   the field is set (`core.ts:861-863`). The error is "local computer
+   control requires interactive provider approvals". No engine process
+   starts. The SDK coding engine sets the field
+   (`server/drivers/grok-build/driver.ts:170-171`). The patch
+   `localComputerMcp = false` after `create` of item 2 of the section of
+   v0.1.195 is gone. It is a field of the record, not a check of a name.
+3. **The custom adapter can set its own version command** (commit
+   `9f2894e7fb`, v0.1.196). `AcpConfig` has a new optional field
+   `versionCommand`, with the doc "Custom ACP only: the complete version
+   probe command, including arguments" (`core.ts:93`).
+   - Only the custom adapter reads it. A blank string, a number or `null`
+     is refused at load with "config.versionCommand must be a nonblank
+     command string." (`server/drivers/acp/custom.ts:44-50`).
+   - The status probe moved out of the core into `probeAcpVersion`
+     (`server/drivers/acp/version-probe.ts:8-47`). The core calls it when
+     the adapter has no own `snapshot` (`core.ts:1399-1400`).
+   - Without `versionCommand`, the probe runs `cli --version`. With it, the
+     probe runs the whole `versionCommand`, with no argument added
+     (`version-probe.ts:16`). The limit stays 8 s. `execCli` uses
+     `execFile`, not a shell, and kills the process tree after the limit
+     (`server/procs.ts:519-560`).
+   - The failure texts name "The executable in `config.versionCommand`"
+     (`version-probe.ts:13`). They never show the CLI output (`:26`).
+   - The reason: `config.cli` holds the whole command with its arguments,
+     for example `mcode.cmd acp`. So the old probe ran `mcode.cmd acp
+     --version`, and some agents do not answer that
+     (`docs/custom-engines.md:94-97`, a document page of the reference).
+   - Nothing checks that `versionCommand` names the program of `cli`. A
+     good answer from one program can show the instance as available while
+     `cli` names a program that is missing. The custom adapter has no
+     sign-in check (`custom.ts:33`), so the instance also shows as signed
+     in. Read from the code, not run.
+   - The probe passes no argument, and the desktop probe cache keeps only a
+     probe with exactly one argument (`server/cli-probe-cache.ts:147`). So
+     the answer is never kept. The probe runs again at each status read.
+4. **A changed model config file reads the model list again at start**
+   (commit `cb418fb010`, v0.1.196). A new optional hook
+   `modelConfigMtimeMs(environment)` (`core.ts:127`, with no doc comment)
+   gives the time of the engine's model config file. The core passes it to
+   the startup model cache with the child environment (`core.ts:363`). A
+   saved list that is still fresh is read again when that file is newer
+   than the saved `checkedAt` (`server/startup-model-catalog.ts:161-162`).
+   Only OpenCode sets the hook. Item 5 of the section of v0.1.197 of
+   [`acp-engine-details.md`](acp-engine-details.md) has the detail.
+5. **The size of `core.ts`.** `core.ts` has 1514 lines, and the pin is
+   1514 (`scripts/testing/file-size-ratchet.test.ts:25`). The version
+   probe left the core.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `2bd09a761d` |
+|---|---|---|
+| 90, 1788 | The custom adapter is 55 lines | 63 lines. It reads two optional config fields, `steer` and `versionCommand` (`custom.ts:44-51`) |
+| 550 (item 1 of the section of v0.1.195) | The files of the xAI CLI are deleted | They are back (item 1). The Cursor files stay deleted |
+| 588-591 (item 2 of the section of v0.1.195) | After `create`, the driver sets `localComputerMcp = false` | `localComputerFullAccessOnly: true` (item 2) |
+| 662, 1006 | 15 adapters | 16 adapters in `server/drivers/acp/` |
+| 1021, 1585 | `AcpConfig {cli, fullAuto, workspace?, steer?}` (`core.ts:89-92`) | `AcpConfig {cli, fullAuto, workspace?, versionCommand?, steer?}` (`core.ts:91-95`) |
+| 1352 | `--version` probe, 8 s, `core.ts:1444` | `--version` probe, or `config.versionCommand` of a custom instance, 8 s (`version-probe.ts:16`) |
+| 1467, 1470 | `snapshot()` runs `cli --version` (`core.ts:1440-1464`); the other-CLI reason (`core.ts:1459`) | `probeAcpVersion` (`version-probe.ts:8-47`); the other-CLI reason at `version-probe.ts:35-38`. `versionAtLeast` is at `version-probe.ts:70-77`, and the core still does not call it |
+| The table of the section of v0.1.195, its rows "79-80" and others | Facts of the xAI CLI are at `eb9059671` only | They are true again (item 1) |
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`. A row
+marked "changed" means that the code of the line changed too:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/drivers/builtIn.ts:33-64` | `:34-66`, with `GrokAgentDriver` again |
+| `server/drivers/grok-build/driver.ts:124-193` | `:124-195` |
+| `server/drivers/grok-build/driver.ts:203-204` | removed (item 2) |
+| `server/drivers/acp/core.ts:231` (`authMeta`) | `:233`. The core lines from `:97` move by +1 to +2 up to the version probe, which left the core |
+| `server/drivers/acp/capabilities.ts:17` | `:17`, changed: `"full-access"` or `true` |
+| `server/testing/fake-acp-cli.ts:101-106` | `:112-117` |
+| `scripts/testing/file-size-ratchet.test.ts:18-25` | changed: `core.ts` is pinned at 1514 (`:25`) |
 
 ## 2. Files read completely
 

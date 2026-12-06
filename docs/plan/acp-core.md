@@ -569,3 +569,42 @@ xAI CLI" in the research file).
 - **The note "From `acp-adapter.md`" of the update to `eb9059671`:** "the
   core changes that reach Cursor" no longer has a subject. The Cursor ACP
   engine is removed in v0.1.194. See P1430.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The research file has the changes in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d`, the tag v0.1.197. The main session gives the P-numbers.
+
+- **P1608 (step 9, extends P102). The custom adapter takes `version_args`,
+  not a second whole command.** The config of a custom ACP instance has an
+  optional `version_args: Vec<String>`, with the default `["--version"]`.
+  The probe runs the program of `cli` with `version_args` in place of the
+  agent arguments. So the probe always checks the program that runs a
+  turn.
+  - Problem in the reference: commit `9f2894e7fb` (v0.1.196) adds
+    `config.versionCommand`, a separate whole command
+    (`server/drivers/acp/version-probe.ts:16`;
+    `server/drivers/acp/custom.ts:44-50`). Nothing checks that it names the
+    program of `cli`. A good answer from one program can show the instance
+    as available while `cli` names a program that is missing. The custom
+    adapter has no sign-in check (`custom.ts:33`), so the instance also
+    shows as signed in, and the first turn fails at spawn. Read from the
+    code, not run. The release problem: "Sign-in to an engine, and engine
+    CLIs that change" (changelog section 5: v0.1.14, one engine "could
+    never come online").
+  - Importance: low.
+
+### Proposals that the range changes (v0.1.197)
+
+- **P1430:** its evidence shrinks. The restored xAI CLI adapter
+  (`9364a21d41`, v0.1.196) sets 9 of the 11 hooks again
+  (`server/drivers/acp/grok.ts:508`, `:515`, `:537-539`, `:561`, `:566`,
+  `:569`, `:576`). Only `skipAuthenticateWhenAuthenticated` and
+  `replyFailure` still have no adapter. The proposal stands: the return
+  shows that a capability can lose its last adapter and get it back two
+  releases later, and a contract test keeps its code path tested in
+  between.
+- **The cited lines of the core:** the version probe left the core for
+  `server/drivers/acp/version-probe.ts:8-47`, and `core.ts` is pinned at
+  1514 lines (`scripts/testing/file-size-ratchet.test.ts:25`).

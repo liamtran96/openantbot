@@ -886,3 +886,44 @@ in the order of its table. The P-numbers of this update continue from
   unavailable — needs setup once its new default AI answers".
 - No proposal of this file becomes wrong or not needed in this range. None
   is overtaken by v0.1.195.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The research file has the changes in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d`, the tag v0.1.197. The main session gives the P-numbers.
+
+- **P1602 (plan, new step "Recovery and pausing" of P469, `bot-core`,
+  extends P789). The server computes the compatibility of each backup and
+  sends it with the bot. The window does not run the rule.** One function
+  in `bot-core` gives `Compatibility { Ok, NoWorkspace,
+  MissingTools(Vec<ToolMount>) }` for a main engine and a backup, from the
+  full capability record. The save of a bot's list, the save of the
+  installation backup, the take-over and the bot's wire record all read
+  that one result. A change of the main model computes it again for each
+  saved entry. The window shows the typed reason, and it names the missing
+  tools.
+  - Problem in the reference: one shared check runs on two different
+    capability sets. The server passes the raw adapter capabilities
+    (`server/routes/bot-patch.ts:307`; `server/host/limit-takeover.ts:45`).
+    The window gets a copied subset from `registry.describe`, with no
+    `customMcp` (`server/harness/registry.ts:715-731`). So the window
+    shows no mark for a backup that lacks the person's MCP servers, while
+    the server refuses it at save and the take-over skips it
+    (`shared/recovery-compatibility.ts:12-13`, `:20`;
+    `server/host/limit-takeover.ts:191-192`). The skip at the limit is
+    silent again for that flag. The installation backup still has no check
+    (no caller in `server/routes/config.ts`). The release problem: section
+    6 of the changelog, row "A bot at a usage limit" (v0.1.166, v0.1.175:
+    with no usable backup the bot "stops at the limit"; v0.1.190; v0.1.193).
+  - Importance: medium.
+
+### Proposals that the range changes (v0.1.197)
+
+- **P789:** the reference now does a part of option b. Commit `43859390f0`
+  (v0.1.196) moves the rule to `shared/recovery-compatibility.ts:1-22`,
+  and the Simple card marks a saved entry that cannot take over. It is a
+  mark of the window only, not a typed state of the server. P1602 gives the
+  server form of option b. The cited `server/automatic-recovery.ts:34-43`
+  is now `:34-38`, and the list of driver names "works in files" is
+  `shared/recovery-compatibility.ts:2-4`.

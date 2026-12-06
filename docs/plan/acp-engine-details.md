@@ -835,3 +835,90 @@ coding engine" is the new engine in `server/drivers/grok-build/`.
 - **P615:** the cited `quiet-status.ts:323-326` and `:348` are `:325-328`
   and `:350`.
 - **P1326:** the cited `antigravity-acp.ts:333-337` is `:332-336`.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The research file has the changes in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d`, the tag v0.1.197. The main session gives the P-numbers. "The
+steering engine" (the engine of `server/drivers/acp/grok.ts`) returns in
+v0.1.196 (commit `9364a21d41`), with the same code as at `eb9059671`. Its
+lines move: old 15-273 by +1, old 274-630 by +5, old 631-636 by +7, old
+637-659 by +8.
+
+- **P1606 (step 9, with P619 and P103). An adapter never writes a file in a
+  home that the person owns.** When an engine mode needs a config file,
+  the adapter writes it only in the engine home that the app owns for the
+  instance. It uses a TOML library that keeps the format of the file (for
+  example `toml_edit`, MIT or Apache-2.0). When the instance uses the
+  person's own home, the mode is off, and the capability says so. P619 is
+  about what an engine reads from the person's files. P1606 is about what an
+  adapter writes into them.
+  - Problem in the reference: the steering engine's driver enables the
+    engine's steer by a write into the engine's `config.toml`. At each
+    turn of a signed-in account, it adds `follow_up_behavior = "steer"`
+    (`server/drivers/acp/grok.ts:394-419`, called at `:643`). It finds the
+    place with a TOML reader written by hand
+    (`server/drivers/acp/grok-follow-up.ts:75-113`).
+    The CLI has no flag or env for it (`grok.ts:374-376`). When `GROK_HOME`
+    is not set, that file is the person's own `~/.grok/config.toml`
+    (`grok.ts:34-36`; `server/env-path.ts:215-217`). So the app changes how
+    the person's own CLI behaves outside the app. The release problem:
+    "The person's own engine config reaches the bots" (changelog section
+    5: v0.1.104, v0.1.170, v0.1.175), here in the other direction.
+  - Importance: medium.
+
+### Proposals that the range changes (v0.1.197)
+
+- **P609:** stronger. The patch `localComputerMcp = false` after `create`
+  (`driver.ts:203-204` at `26a102f16`) is gone. The SDK coding engine now
+  sets `localComputerFullAccessOnly: true` in its record
+  (`server/drivers/grok-build/driver.ts:170-171`). The return of the
+  steering engine needs about 20 lists by name outside the driver (P1423
+  of [`driver-contract.md`](driver-contract.md)).
+- **P611 (new facts):** a model config file can start a read of the list.
+  The hook `modelConfigMtimeMs` (`server/drivers/acp/core.ts:127`) gives
+  the time of one file, and a fresh saved list is read again when that
+  file is newer (`server/startup-model-catalog.ts:161-162`). Follows the
+  reference: the saved `checkedAt` is the time when the read began
+  (`:152-155`). Problem in the reference: OpenCode checks only its global
+  `opencode.json` (`server/drivers/acp/opencode-go.ts:793`), but its own
+  permission reader lists other files that OpenCode reads
+  (`opencode-go.ts:605-627`). An edit there leaves a list up to 6 hours old
+  (`startup-model-catalog.ts:14`). Add to P611: an adapter declares all
+  its config inputs (paths and env names), and the cache keeps a
+  fingerprint of them. No row of changelog section 5 fits this exactly,
+  so it is a judgment call. It also depends on how OpenCode reads its
+  files, which is not verified.
+- **P612:** its example is live again: the steering engine names the
+  models that a sign-in offers (`grok.ts:157-170`). The note of v0.1.195
+  is overtaken.
+- **P613:** its example is live again: the effort option of the steering
+  engine with a restart when the engine refuses it (`grok.ts:469-489`).
+  Devin is a second example of a variant select that holds effort levels
+  (P1607 of [`decision-model.md`](decision-model.md)).
+- **P618:** the lines `grok.ts:250` and `:251` are now `:251` and `:252`.
+- **P619:** the steering engine is back in the problem list
+  (`grok.ts:96-104`). It also writes the person's config (P1606).
+- **P622 (new rules by driver name):** `devinVariantEfforts` checks
+  `driverKind !== "devinAgent"` (`server/decider/turn-effort.ts:66`,
+  commit `9dcbc4ac10`). The list "shares our workspace" moved from
+  `server/workspace.ts:16-18` to `shared/recovery-compatibility.ts:2-4`,
+  and the window reads it too (commit `43859390f0`). The return of the
+  steering engine adds `grokAgent` to the lists of item 1 of the research
+  file of the driver contract, and the picture rule
+  `shared/engine-images.ts:40` is live again.
+- **P623:** the steering engine is back in the evidence (`grok.ts:73-85`).
+- **P962:** the steering engine is back in the problem
+  (`grok.ts:248`, `:252`): it writes an `api_key` into `config.toml` with
+  no file mode, while `ensureGrokSteer` writes the same file at mode 0600
+  (`grok.ts:410-414`).
+- **P1325:** the steering engine sets `initializeMeta` again:
+  `clientType: "extension"` (`server/drivers/acp/grok-signals.ts:6-9`;
+  `grok.ts:537`). The proposal stands.
+- **P1428:** "the branch at `:40` names a removed kind" is overtaken. The
+  branch is live again (`shared/engine-images.ts:40`). The steering engine
+  is now a live example with both the reader and the off switch in its
+  record (`grok.ts:636`, `:642-644`), while the choice of its tool list is
+  still by name. The rest of P1428 stands: the SDK coding engine's image
+  tool is not in the list and has no off switch.

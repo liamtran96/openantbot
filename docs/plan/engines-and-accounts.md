@@ -1233,3 +1233,93 @@ engine.
 - **P617:** the MiniMax key from Settings goes to the desktop store and is
   blank in `config.json` (`server/routes/config.ts:639`), but the engine
   has three sources of its key. See P1437.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The research file has the changes in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d`, the tag v0.1.197. The main session gives the P-numbers.
+
+- **P1603 (the accounts step, with P1435). The sign-in method of an account
+  is stored in its record, and a wrong credential file gives a typed
+  refusal.** The account record gets `sign_in: SignInMethod { Browser,
+  DeviceCode }` when the account is made. It changes only by an action of
+  the person. The engine reads one credential file for each method. When
+  the file of the stored method is missing but the file of the other
+  method is there, the status is a typed `SignInMethodMismatch`, with an
+  offer to sign in again, not "signed out".
+  - Problem in the reference: the method of a ChatGPT plan account is
+    worked out again at each `create`, from the install kind and the
+    presence of `credentials.json` (`server/drivers/codex-account-home.ts:41-44`;
+    `server/drivers/codex.ts:218`). It is not stored. The browser method
+    reads `credentials.json`, and the device method reads Codex's
+    `auth.json`, in one folder (`codex.ts:237`). So one data folder that
+    the desktop app and an npm server both open can make a signed-in
+    account look signed out. Read from the code, not run. The release
+    problems: "Sign-in to an engine, and engine CLIs that change" ("a
+    brief sign-in hiccup is no longer reported as signed out", v0.1.177,
+    and again in v0.1.178), and section 6, row "The ChatGPT plan sign-in"
+    (v0.1.193: the device code went away with the copy of the Codex login,
+    and `c2fe3f84b4` brings it back for servers).
+  - Importance: medium.
+
+- **P1604 (the accounts step, with the headless server). The way to sign in
+  is chosen for each request: the device code for a request that is not
+  from this computer, the browser for a loopback request.** The server
+  offers both methods when the account allows both. It chooses by the
+  request, as it already does for the refusal, not by the install kind.
+  - Problem in the reference: the method is chosen by the install kind
+    (`server/drivers/codex-account-home.ts:43-44`), but the refusal of the
+    browser sign-in is decided for each request: a proxied, non-loopback
+    or paired-device request gets 403 "Continue with ChatGPT on the
+    computer running ..." (`server/routes/instances.ts:434-439`). So a
+    global npm install on the person's own laptop loses the browser
+    sign-in, and a source checkout on a remote server has no sign-in that
+    works from a remote browser (`codex-account-home.ts:43`). The release
+    problem: section 6, row "The ChatGPT plan sign-in" (v0.1.193). This is
+    a judgment call: the reference may keep the install kind on purpose.
+  - Importance: low.
+
+- **P1605 (the release checks, with step 3). A release test installs the
+  published package in a clean container and starts each built-in driver's
+  probe.** The test installs the artifact as a person does (no checkout,
+  no dev dependencies). It runs `doctor`, which starts each driver's
+  probe against a fake engine. A missing run-time part fails the release.
+  - Problem in the reference: the dependencies of the npm package are a
+    list by hand in a build script (`scripts/build-npm-package.mjs:58-64`),
+    and the server loads two engine SDKs by name at run time
+    (`server/drivers/claude-sdk.ts:25-37`;
+    `server/drivers/grok-build/bridge.ts:22-28`). Nothing checked that each
+    name loaded at run time ships. From v0.1.194 to v0.1.196 a server
+    installed from npm "could not start Claude or Grok Build bots" (the
+    message of `bd02156557`, v0.1.197). The release problem: "Sign-in to an
+    engine, and engine CLIs that change" (v0.1.14: one engine "could never
+    come online"). Our engines are Rust crates linked at build time, so the
+    module case cannot happen. The test still matters for the engine CLIs
+    and for any file that a driver needs at run time.
+  - Importance: low.
+
+### Proposals that the range changes (v0.1.197)
+
+- **P1435:** a retired kind can return. Commit `9364a21d41` (v0.1.196)
+  takes `grokAgent` out of `RETIRED_DRIVERS`, which now holds only
+  `cursorAgent` (`server/harness/registry.ts:140-142`; the cited
+  `:139-143` is now `:139-142`). Saved instances of the kind "work again as
+  they were, with their sessions" (`docs/grok-build.md`, a document page
+  of the reference). Add to P1435: the load keeps the row and the sessions
+  of a retired instance unchanged, so that the return of its driver needs
+  no move. The retired table is data that a release can shrink. The
+  release problem stays "A feature added, then removed or reversed"
+  (v0.1.194), now with a return two releases later.
+- **P1436 (new fact):** the desktop probe cache keeps only a probe with
+  exactly one argument, `--version` or `--help`
+  (`server/cli-probe-cache.ts:147`). The `config.versionCommand` of a
+  custom ACP instance passes no argument (`server/drivers/acp/version-probe.ts:16`),
+  so its answer is never kept, and it runs again at each status read, up
+  to 8 s each time. Add to P1436: a probe with its own arguments is kept by
+  the identity of the file and the arguments. The release problem: "One
+  slow or stuck part blocks all the others" (v0.1.114, v0.1.177).
+- **P962:** the engine of `grok.ts` is back, and it writes an `api_key`
+  into `config.toml` with no file mode again
+  (`server/drivers/acp/grok.ts:248`, `:252`). In the same file,
+  `ensureGrokSteer` writes `config.toml` at mode 0600 (`grok.ts:410-414`).

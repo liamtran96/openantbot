@@ -15,8 +15,11 @@ The rows are in [`../reference-features.md`](../reference-features.md):
 port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 (the ACP driver) and step 4 (the registry and its model lists).
 
-- **Reference commit:** six commits. Updated on 2026-12-05 to commit
-  `26a102f16`, the tag v0.1.195.
+- **Reference commit:** seven commits. Updated on 2026-12-06 to commit
+  `2bd09a761d`, the tag v0.1.197.
+  - `2bd09a761d` (the tag v0.1.197): the changes of the section "Changes
+    up to `2bd09a761d` (v0.1.197)", which reads the range
+    `26a102f16..2bd09a761d`, and its table of moved lines.
   - `26a102f16` (the tag v0.1.195): the changes of the section "Changes up
     to `26a102f16` (v0.1.195)", which reads the range
     `eb9059671..26a102f16`, and its table of moved lines.
@@ -760,7 +763,8 @@ Cursor ACP engine are removed. "The SDK coding engine" is the new engine
 in `server/drivers/grok-build/`.
 
 1. **The steering engine and the Cursor ACP engine are removed** (commit
-   `08555d2757`, v0.1.194). Their column of the matrix of section 3.1,
+   `08555d2757`, v0.1.194). (changed in v0.1.196: the steering engine
+   is back. See item 1 of "Changes up to `2bd09a761d`".) Their column of the matrix of section 3.1,
    subsection 3.9.4, and each citation of `grok.ts`, `grok-*.ts`,
    `cursor.ts` and `cursor-release.ts` now describe code at `eb9059671`
    only. The lines of this file that are about removed code: 923, 927,
@@ -841,7 +845,8 @@ in `server/drivers/grok-build/`.
    `1e6e057382`). `engineImageTool` checks `driverKind === "codex"` and
    `driverKind === "grokAgent"` (`shared/engine-images.ts:33-42`). At
    `26a102f16` the second branch names a removed kind, so it is dead
-   (`server/harness/registry.ts:140-142`). The SDK coding engine has an
+   (`server/harness/registry.ts:140-142`). (changed in v0.1.196: the branch is live
+   again, `9364a21d41`. See item 2 of "Changes up to `2bd09a761d`".) The SDK coding engine has an
    image tool in its SDK (`server/drivers/grok-build/acp-updates.ts:111-114`),
    but it is not in `engineImageTool`, and it has no `applyTurnEnv`. So
    `noEngineImages` (`server/contracts.ts:141-143`) does not turn its tool
@@ -880,6 +885,163 @@ the new line:
 The lines of `approval-mode.ts:41-46`, `server/system-prompt.ts:296-309`
 and `server/workspace.ts:16-18` do not move. `workspace.ts:16-18` is still
 a list of driver names.
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that change this feature. The range holds the tags v0.1.196 and
+v0.1.197. Each line number in this section is at `2bd09a761d`. Three
+readers read the commits, and the lead checked the key claims against the
+code. "The steering engine" is this file's name for the engine of
+`server/drivers/acp/grok.ts`. Its product name is now "Grok (SuperGrok)".
+
+1. **The steering engine returns** (commit `9364a21d41`, first in
+   v0.1.196). Commit `08555d2757` (v0.1.194) deleted it. The restored
+   files are the deleted files:
+   - `grok-follow-up.ts`, `grok-sign-in.ts` and `grok-signals.ts` are the
+     same, byte for byte, as at `08555d2757^`.
+   - `grok.ts` at `08555d2757^` is the same as at `eb9059671`. So each
+     fact of this file about the steering engine is true again. Item 1 of
+     the section of v0.1.195 now stands only for the Cursor ACP engine.
+     The lines that it lists for the steering engine describe live code
+     again. For example, the rows of section 3.1 at lines 1215, 1227 and
+     1229-1230, and the steer files at lines 1971-1972.
+   - `grok.ts` has 667 lines (659 at `eb9059671`). The lines move: old
+     1-14 stay, old 15-273 by +1, old 274-630 by +5, old 631-636 by +7,
+     old 637-659 by +8. For example, `effortLevels` is now `grok.ts:519`,
+     `askTool` is `:512`, `ownMcpOverHttp: "advertised"` is `:522`, and
+     the steer `GROK_STEER` is `:377-387`.
+   - The display name is "Grok (SuperGrok)" (`grok.ts:513`, `:523`).
+   - The Cursor ACP engine stays removed. Its retired reason is "Cursor is
+     now part of Grok Build. Set up Grok Build in Settings → AI, then
+     choose it for this bot." (`server/harness/registry.ts:141`).
+
+   This is the release problem "A feature added, then removed or reversed"
+   (changelog section 5): the engine is gone for two releases.
+2. **The picture tools of the steering engine** (new in `grok.ts`, 14
+   lines). Commit `1e6e057382` (v0.1.194) wrote
+   `server/drivers/acp/grok-media.ts`, but a merge (`8cb875b29d`) dropped
+   the file, so no tag before v0.1.196 had it. It is back now:
+   - `toolMedia` (`grok.ts:636`) reads the pictures of a finished
+     `ImageGen` or `ImageEdit` tool call through `grokToolImages`
+     (`server/drivers/acp/grok-media.ts:93-100`). A video gives nothing.
+     Pictures in the content come first. Else the reader reads
+     `rawOutput.path` (`:96-99`). An http link is never fetched.
+   - `readEngineImage` reads a file only when all of these are true
+     (`grok-media.ts:38-61`):
+     - the path is absolute, and the extension is `.jpg`, `.jpeg`, `.png`
+       or `.webp`;
+     - `lstat` says a regular file, not a link;
+     - the real path is in a folder named `images`, inside one of the real
+       roots;
+     - the size is from 1 byte to `IMAGE_MAX_BYTES`.
+
+     The comment says: "a path in a tool's output is the engine's word,
+     not a permission" (`:35-36`). The root is `<GROK_HOME>/sessions`
+     (`grok.ts:636`).
+   - `applyTurnEnv` sets `GROK_IMAGE_GEN`, `GROK_IMAGE_EDIT` and
+     `GROK_VIDEO_GEN` to `"false"` when the turn has `noEngineImages`
+     (`grok.ts:275-277`, `:642-644`). The comment names `grok-build`
+     1.0.45: an env switch outranks `config.toml` and the account's remote
+     defaults.
+   - The picture rule by name of item 7 of the section of v0.1.195 is live
+     again: `driverKind === "grokAgent"` gives the tools `image_gen` and
+     `image_edit` (`shared/engine-images.ts:40`).
+3. **How the steering engine enables its steer** (`grok-follow-up.ts`,
+   113 lines, not changed). The engine reads `[ui] follow_up_behavior`
+   from its `config.toml`. `initialize` does not report it, and
+   `GROK_CONFIG` cannot set it (`grok.ts:374-376`, `grok` 1.0.89). So the
+   driver writes the engine's `config.toml` at each turn of a signed-in
+   account (`ensureGrokSteer`, `grok.ts:394-419`, called at `:643`):
+   1. A small TOML reader (`readGrokFollowUp`,
+      `grok-follow-up.ts:75-113`) looks for the key. It knows `[ui]`
+      tables, dotted keys, an inline `ui = { ... }`, strings and comments.
+   2. A line that the reader cannot place, or a multi-line string, makes
+      the result "unclear" (`:94`, `:96`). Then the driver writes nothing.
+   3. When the key is not there, the driver adds `follow_up_behavior =
+      "steer"` under `[ui]`, or a new `[ui]` table at the end
+      (`grok.ts:404-409`).
+   4. It writes a staged file at mode 0600 with the flag `wx`, then renames
+      it (`grok.ts:410-414`). On an error it removes the staged file, and
+      the engine keeps its default "queue" (`:415-418`). A read error other
+      than ENOENT writes nothing (`:399-402`).
+
+   The steer is on only when the file says `"steer"` (`grok.ts:377-387`).
+   A folded prompt answers `cancelled` with `_meta.completionKind:
+   "removedFromQueue"` (`grok.ts:386`). When `GROK_HOME` is not set, the
+   home is the person's own `~/.grok` (`grok.ts:34-36`;
+   `server/env-path.ts:215-217`). So the driver
+   changes the person's own CLI setting outside the app. This was the
+   same at `eb9059671`.
+4. **The SDK coding engine can control this computer at Full access**
+   (commit `b1eed9b1cb`, v0.1.196). The row `localComputerMcp` of the
+   table of item 2 of the section of v0.1.195 changes:
+
+   | Field | The SDK coding engine | Line |
+   |---|---|---|
+   | `localComputerMcp` | `"full-access"`, from `localComputerFullAccessOnly: true` in the support record. The patch after `create` is gone | `server/drivers/grok-build/driver.ts:170-171`; `server/drivers/acp/capabilities.ts:17` |
+
+   The core refuses a turn that mounts this computer below Full access
+   (`server/drivers/acp/core.ts:861-863`).
+   [`driver-contract.md`](driver-contract.md) has the contract.
+5. **A changed `opencode.json` reads the OpenCode model list again at
+   start** (commit `cb418fb010`). This changes item 1 of section 3.3:
+   - A new hook `modelConfigMtimeMs(environment)`
+     (`server/drivers/acp/core.ts:127`, passed at `:363`) gives the time
+     of the engine's model config file.
+   - Only OpenCode sets it. It gives the `mtimeMs` of the global
+     `opencode.json`, or `undefined` when the file cannot be read
+     (`server/drivers/acp/opencode-go.ts:791-797`).
+   - A saved list that is fresh (the same build, less than 6 hours old) is
+     still used with no engine read, but only when the config time is not
+     after the saved `checkedAt` (`server/startup-model-catalog.ts:161-162`).
+   - The saved `checkedAt` is now the time when the read began. So an edit
+     during a read still counts as newer at the next start (`:152-155`).
+   - Only that one file is checked (`opencode-go.ts:793`). The permission
+     reader of the same adapter lists other files that OpenCode reads:
+     `config.json` and `opencode.jsonc` in the global folder,
+     `OPENCODE_CONFIG`, project files, `~/.opencode` and
+     `OPENCODE_CONFIG_DIR` (`opencode-go.ts:605-627`). An edit of one of
+     them does not start a read. This depends on how OpenCode itself reads
+     its files (not verified against OpenCode).
+   - The app writes `opencode.json` itself when it adds a local model
+     server (`opencode-go.ts:411-414`). That write also starts a read at
+     the next start.
+6. **Devin's variants are its effort ladder for the effort decider**
+   (commit `9dcbc4ac10`). Devin reports the `thought_level` of each model
+   as model variants (row `modelVariants` of section 3.1). The decider now
+   uses the variants whose ids are effort names as the levels, and the turn
+   start puts the chosen effort into the variant
+   (`server/decider/turn-effort.ts:63-81`; `server/index.ts:7669`). The
+   gate is the driver name `devinAgent` (`turn-effort.ts:66`).
+   [`decision-model.md`](decision-model.md) has the detail.
+7. **A custom ACP engine can set its own version command** (commit
+   `9f2894e7fb`). [`acp-core.md`](acp-core.md) has it. The cause is an
+   engine whose `cli` holds its arguments, for example `mcode.cmd acp`
+   (`docs/custom-engines.md:94-97`, a document page of the reference).
+8. **The backup list of driver names moves** (commit `43859390f0`). The
+   list "shares our workspace" of `server/workspace.ts:16-18` is now
+   `shared/recovery-compatibility.ts:2-4`. `server/workspace.ts:16` only
+   re-exports it. The server and the window read the same list.
+   [`recovery-and-pausing.md`](recovery-and-pausing.md) has the change.
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/harness/registry.ts:139-143`; `:140-142` | `:139-142`; `:140-142` holds only `cursorAgent` now |
+| `server/drivers/grok-build/driver.ts:124-193`; `:168-170` | `:124-195`; `:168-169` |
+| `server/drivers/grok-build/driver.ts:203-204` | removed (item 4) |
+| `server/instance-fleets.ts:69-87` | `:70-89`. The default fleet has `grok` again (`:29`, `:72`) |
+| `server/workspace.ts:16-18` | `shared/recovery-compatibility.ts:2-4` (item 8) |
+
+Not verified:
+
+- The file mode that `config.toml` keeps after `ensureGrokSteer` renames
+  its staged copy over it (`grok.ts:410-414`). The rename replaces the
+  file, so the mode is likely 0600.
+- Which other OpenCode config files OpenCode itself reads (item 5). The
+  list comes from the permission reader of the adapter.
 
 ## 2. Files read completely
 

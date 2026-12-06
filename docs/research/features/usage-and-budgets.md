@@ -20,6 +20,10 @@ it, prices it, stops new work at a spend cap, and shows it in the UI.
     stopped Claude turn now books its cost. The section "Changes up to
     `26a102f16` (v0.1.195)" has the details. The older ranges wait for the
     catch-up batch.
+  - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The
+    range `26a102f16..2bd09a761d` changes only two plan usage reads at the
+    border of this feature. The section "Changes up to `2bd09a761d`
+    (v0.1.197)" has them.
 - Rows of [`reference-features.md`](../reference-features.md): "Token usage
   split into new input, cache write and cache read" and "Spend caps for each
   bot and for the workspace, checked before a turn starts", from the plan
@@ -431,6 +435,35 @@ Kimi files, `server/usage-caps.ts`, `server/spend.ts`,
   thread (`server/side-jobs.ts:181`). Its usage is booked for the bot with
   the trigger `{ kind: "bot" }` (`:191-205`, `:325-350`; `88c94a39eb`,
   v0.1.194).
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that touch this feature. Each line number in this section is at
+`2bd09a761d`, the tag v0.1.197. No commit of the range changes the ledger,
+the budgets or Spending. Two facts are at the border of this feature, the
+plan usage reads (item 7 of the section of v0.1.195):
+
+1. **The old CLI engine returns with no usage read** (commit
+   `9364a21d41`, v0.1.196). The engine of `server/drivers/acp/grok.ts`
+   (the steering engine) is back, but its plan usage read is not. It is
+   not in `REPORTING_DRIVERS` (`server/engine-limits.ts:38`) or
+   `REPORTED_DRIVERS` (`server/limit-resets.ts:22`). The commit message
+   says that "nothing reads the CLI's sign-in or calls Grok's usage
+   endpoints". The app shows a signed-in instance as one that does not
+   give its remaining usage (a UI text, not read). The type
+   `EngineLimit.driver` has the value `"grok"` again
+   (`packages/phone-protocol/src/limit-reset.ts:42`).
+2. **A ChatGPT plan account on a server of the person's own reads its
+   limits from its own Codex home** (commit `c2fe3f84b4`, v0.1.196). Such an
+   account now signs in with Codex's device code (see
+   [`engines-and-accounts.md`](engines-and-accounts.md), item 2 of its
+   section of v0.1.197). The plan usage read uses the same rule, now with
+   the instance id, and points `CODEX_HOME` at the account's home
+   (`server/plan-usage.ts:145`, `:150`).
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
+`server/index.ts:8277` is now `:8278`.
 
 ## 2. Files read completely
 

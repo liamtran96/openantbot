@@ -55,6 +55,11 @@ tool, the forget action of `propose_team_memory`, the Gemini fit and the
 goldens. A fact that the range changed has the mark "(changed in
 v0.1.195)".
 
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. Only what
+the range `26a102f16..2bd09a761d` changes was updated, in "Changes up to
+`2bd09a761d` (v0.1.197)": the share fit of the native Antigravity CLI and
+the return of the ACP engine of `grok.ts`.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -1044,6 +1049,120 @@ mapped by the diff hunks.
 - `server/index.ts`: `:12812-12829` → `:12811-12828`.
 - `server/drivers/agents-call.ts` lost about 160 lines in the range. The
   cites of this file at `eb9059671` and older were not mapped.
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section covers the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that change this feature. The range holds the tags v0.1.196 and
+v0.1.197. Each line number in this section is at `2bd09a761d`. One reader
+read the commit, and the lead checked the key claims against the code.
+
+1. **The share fit omits tools itself, never a protected one**
+   (commit `d127b14d0d`, v0.1.196). This is about the session budget of the
+   native Antigravity CLI. The commit message gives the problem: past the
+   budget, each list shrank to its shortest, but the protected tools stayed
+   whole. So they became the largest tools of the session, and the CLI cut
+   them first: "A Chief of Staff on Antigravity with a few apps connected
+   lost coordinate_bots and could not hand work to anyone."
+
+   How `fitToolListToShare` works now (`server/tool-list-budget.ts:239-257`):
+   1. It takes each tool to its shortest description level.
+   2. When the list still does not fit its share, it makes the protected
+      tools smaller still (`:247`).
+   3. It sorts the other tools by size, largest first (`:249`).
+   4. It leaves them out one at a time until the list fits (`:250-255`).
+      It never omits a tool of `PROTECTED_TOOLS`. Protected tools stay
+      even when they alone are over the share (`:236-238`).
+
+   The result `FittedToolList` has a new field `left`: the names of the
+   tools that it omitted (`:233-234`).
+   - **When.** `TOOL_KEEP_HEADROOM = 2_000` (`:20-24`). The budget (55,000
+     bytes, `:19`) is where shortening starts. No list omits a tool
+     until the session is 2,000 bytes over the budget. The comment gives
+     the reason: the lowest drop point measured is 58,700 bytes on the CLI
+     1.5.16, which is 3,700 above the budget. "Sessions that only just pass
+     the budget keep every tool, as the CLI does."
+   - **Which servers yield.** `sessionToolShares` takes two new
+     arguments, `yields` and `keep` (`server/drivers/own-mcp-session-budget.ts:41`).
+     `keep` is budget + 2,000 by default. When no cut fits and some lists
+     yield, the lists that do not yield keep their size at their shortest,
+     and the yielding lists split what is left, by size (`:47-54`). The
+     relayed servers yield: connected apps, the person's own servers, and
+     the Local VM and VPS bridges. One of the reference's own servers
+     behind a tool-selection gate does not yield
+     (`server/drivers/session-tool-budget.ts:77-78`, `:90-92`). The
+     comment says that connected apps keep their search and run tools, so
+     their actions stay reachable.
+   - **The reserve.** A relay with no recorded list gets a part of budget
+     + 2,000, not of the budget (`session-tool-budget.ts:83`). A server that
+     the reference does not relay is still not fitted. It gets 8,000 bytes
+     in reserve (`:22`, `:97`). A larger list there can still make the CLI
+     cut tools.
+   - **What the person sees.** `unfitNote` makes a log line that names the
+     tools omitted, and "still N bytes over with only protected tools
+     left" when the protected tools alone do not fit
+     (`server/tool-list-budget.ts:260-264`). Both share paths use it: the
+     own server (`:275`) and the relay (`server/tool-list-share.ts:58`).
+     The line goes only to the server log. The turn, the model and the
+     person get no notice. The "[Tools left out]" turn line of the fix
+     that v0.1.190 reverted does not return.
+   - **The order is by size.** `PROTECTED_TOOLS` does not change: 11 names
+     (`server/tool-list-budget.ts:51-54`). `list_bots`,
+     `assignment_status` and `tool_result_read` are not in it, so the cut
+     can take them when they are among the largest.
+   - **The gate.** The budget is active only when the `initialize` answer
+     has `agentInfo.name === "Antigravity ACP Server"`
+     (`server/drivers/antigravity-acp.ts:777`, `:782-784`). This commit
+     does not change the gate.
+   - **Tests.** A session that cannot fit at its shortest keeps each tool
+     of the own servers and each protected tool, the relays lose tools,
+     and the CLI drops none (`server/drivers/session-tool-budget.test.ts`).
+     A test with a tool selection checks that `coordinate_bots` stays and
+     the connected apps yield.
+
+   This is the release problem "The size of the tool list of one turn"
+   (changelog section 5: v0.1.182, v0.1.184, v0.1.195). It fixes the case
+   of `coordinate_bots`, but the loss is still silent.
+2. **The ACP engine of `grok.ts` returns** (commit `9364a21d41`,
+   v0.1.196). Item 8 of the section of v0.1.195 says that it is deleted.
+   It is back, with no change. Its tool cut is its curated native profile
+   (`server/drivers/acp/grok.ts:348-372`), the same code as at
+   `eb9059671`. No tool-list code of this file changes for it.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `2bd09a761d` |
+|---|---|---|
+| 171 | No tool is removed | Past budget + 2,000 bytes, a list omits its largest unprotected tools (item 1) |
+| 244 | A list that still does not fit makes one log line | It then omits its largest tools other than the protected ones until it fits, and the log line names them (item 1) |
+| 515, 734 | A list that cannot fit keeps each tool at its shortest, and the CLI omits its largest tools with no error | The fit omits the largest unprotected tools itself, the relayed servers first, so the CLI omits none of the sized servers (item 1) |
+| 916 | Native Antigravity CLI: the share steps, with 11 protected tools | Then the largest unprotected tools are omitted, the relayed servers first (item 1) |
+| 1010 | The ACP engine of `grok.ts` is deleted | It is back (item 2) |
+| 2799 | On the native Antigravity CLI a list over its share still loses its largest tools with no error | The fit chooses: it keeps the protected tools and omits the largest others, with a server log line only (`server/tool-list-budget.ts:239-264`) |
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/tool-list-budget.ts:17` (the budget); `:44-47` (`PROTECTED_TOOLS`) | `:19`; `:51-54` |
+| `server/index.ts:13159-13175`; `:13173` | `:13160-13176`; `:13174` |
+| `server/drivers/acp/core.ts:888` | `:889` |
+| `server/drivers/agents-call.ts:131` | `:130` |
+
+Line counts at `2bd09a761d`: `server/tool-list-budget.ts` 289,
+`server/drivers/session-tool-budget.ts` 110,
+`server/drivers/own-mcp-session-budget.ts` 99, `server/tool-list-share.ts`
+69.
+
+Not verified:
+
+- Whether 57,000 bytes (the budget and the headroom) stays under the drop
+  point of the CLI when a session has a few large tools. The comment gives
+  56,608 bytes for one tool on 1.5.17 and about 56,780 on 1.5.18, plus
+  about 38 bytes for each further tool (`server/tool-list-budget.ts:4-6`).
+- Whether the CLI counts the same bytes as `definitionBytes` (separators
+  and the server prefixes of the tool names).
 
 ## 2. Files read completely
 
