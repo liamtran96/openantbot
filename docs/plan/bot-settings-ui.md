@@ -9,6 +9,10 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours. All other paths are in
 the reference project. This file adds to [`bot-profile.md`](bot-profile.md).
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section
+"New proposals from the update to `26a102f16` (v0.1.195)" has the new
+proposal and facts. It read only the range `eb9059671..26a102f16`.
+
 - **Steps:** P680, P681 and P686 go to step 11. P682 and P683 go to step 6.
   P684 goes to step 16. P685 goes to the accounts step of P501. P687 adds
   new facts to P411, and P688 (the Bot API key) has no step.
@@ -538,6 +542,64 @@ session gives the P-numbers.
 | Proposal | New fact | Reference lines |
 |---|---|---|
 | P445 (`tool-selection.md`) | The cite `server/request-auth.ts:605-609` moved. `memberBotCreateViolation` is now at `:630-634`. The rule did not change in this range | `server/request-auth.ts:630-634` |
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research file has the section "Changes up to `26a102f16` (v0.1.194,
+v0.1.195)". It covers only the range `eb9059671..26a102f16`. Each line of
+the reference here is at `26a102f16` (2026-12-05, the tag v0.1.195). The XF
+numbers are for this file. The main session gives the P-numbers.
+
+### P1575. A thread that goes back to the bot model never gets a higher level with no click
+
+- Target: `docs/plan/README.md` step 11 (threads), with step 10 for the
+  levels.
+- Kind: follows the reference, and better in one point.
+- Follow the reference: a thread that goes back to the bot model can keep
+  a level that the bot engine has. It does not always drop to Ask
+  (`server/store.ts:2069`).
+- **Problem in the reference:** the moved thread takes the bot level, even
+  when that level is higher than its own.
+  - `followBotModel` gives the thread `botLevelOnItsEngine(...)`, else Ask
+    (`server/store.ts:2061-2080`, `:2069`;
+    `packages/phone-protocol/src/approval-mode.ts:119-126`).
+  - The test for the move reads the level that the thread uses now
+    (`server/store.ts:1377-1381`). Codex has no "Auto-accept edits"
+    (`approval-mode.ts:24`). So a thread with its own edits level on
+    Claude goes to Full when the bot is at Full on Codex.
+  - Three paths do this with no confirm step: the route
+    `POST /api/bots/:id/threads/follow-model`
+    (`server/routes/thread-models.ts:48`), the repair of a thread whose
+    model is not available (`server/index.ts:2678-2686`), and the moves of
+    Cloud credit (`server/cloud-credit-moves.ts:116`, `:138`, `:177`).
+  - The tests of the commit check only a level that does not go up
+    (`server/thread-model.test.ts`, `36b4e3337b`).
+  - Read from the code, not run.
+  - The release problem: "The approval model changed", in v0.1.194
+    ("keeps the bot's own approval level instead of dropping to Ask").
+    `changelog.md` section 6 has the row "The approval model".
+- Our version: the moved thread takes the lower of two levels, its own
+  level and the bot level. That level must also exist on the bot engine.
+  Else the thread gets Ask. A raise always needs the person, as in the
+  picker (P681).
+- Why: a person who chose a lower level for one thread expects it to stay
+  lower. A repair that the person did not start must not give more
+  rights.
+
+### New facts at `26a102f16` for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P681 | Stays right. A pick in a thread still uses `switchTaskModel` and the confirm step for Ask. The refusals start at `checkedTaskModelSwitch`. The HTTP route still has no `try` around the switch. The desktop channel call moved | `server/index.ts:2616`, `:3384-3385`; `server/routes/tasks.ts:439-442` |
+| P680 and P1088 | Other paths move a thread back to the bot model with no click and set its level on the server. See P1575. The guest refusal moved | `server/routes/thread-models.ts:48`; `server/routes/tasks.ts:311-313` |
+| P1089 | The start of a new thread moved. The rule did not change in this range | `server/routes/tasks.ts:244-247`; `server/host/own-threads.ts:74-80` |
+| P1318 | The cited lines moved. The route did not change in this range. The task `cwd` is at `:4035`, the Library route at `:11915` and the published-apps route at `:12122` | `server/index.ts:4035`, `:11915`, `:12122` |
+| P445 (`tool-selection.md`) | `memberBotCreateViolation` moved to `:653-657`. Its body did not change | `server/request-auth.ts:653-657` |
+| P76 (`store-and-data-format.md`) | `bots.json` stays the store of bots. A SQLite store came and left inside one pull request on 2026-12-03 (`947bc286c6`, `c986ae827f`, `f1c7c14a8f`). This is "A feature added, then removed or reversed" in one day. Our store is SQLite from the start, so we do not take this step | `server/store.ts:269`, `:289-295` |
+| P682 and P683 | A failed save restores the record and only the one thread that the change names. The rule that the change touches only that thread is a doc comment, and no code checks it. Our store rolls back the transaction, so we do not need this rule | `server/registry-save.ts:15-27`, `:29-38`, `:16-17` |
+
+No proposal of this file is overtaken by v0.1.195. P681 stays right
+because the pick path did not change. P1318 has only line moves.
 
 ## New facts for open proposals
 

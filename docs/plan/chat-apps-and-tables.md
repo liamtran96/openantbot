@@ -10,6 +10,11 @@ this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 the reference project. "spec" is
 `docs/superpowers/specs/2026-10-14-chat-apps-design.md` of the reference.
 
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section
+"New proposals from the update to `26a102f16` (v0.1.195)" at the end has
+the new proposal and facts. It read only the range `eb9059671..26a102f16`.
+The span `b73c43d5e..eb9059671` is not read for this file.
+
 - **Steps:** none yet. P644 decides the scope. With its option a, bot pages
   get a new step after step 12 (or after the step of P394), with P646,
   P647, P648, P649, P654, P655 and P657. P645 goes to step 10. P650, P651,
@@ -665,3 +670,56 @@ changed, and this update has no new proposal.
   because a document id is the hash of its content (`:150`). A sweep
   removes the entry of a removed page (`:191-192`). A port can take this
   cache as the reference has it. It is not a proposal.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research is in the section "Changes up to `26a102f16` (v0.1.194,
+v0.1.195)" of
+[`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
+It covers only the range `eb9059671..26a102f16`. Line numbers here are at
+`26a102f16`.
+
+### P1576 (plan, the new step of P644, `bot-core`, with P920). A page sent again is found by a key that the card stores.
+
+- **What:** when a tool or a move shows a page again, the core finds the
+  card of that page by a key in the stored page record. The key is the
+  source and its own id, for example the id of the page in the product it
+  came from. The core does not compare two paths.
+- **Problem in the reference:** the move of pages from the other bot
+  product finds an earlier card by comparing folder paths
+  (`server/grok-assets.ts:69-70`). The card stores its folder from the
+  async `realpath` (`server/pages/bundle.ts:88`). The compare used the JS
+  `realpathSync`, which keeps the 8.3 short names of Windows. So on
+  Windows a page sent again got a second card, until `8e8a96ea8e`
+  (2026-12-04) changed the compare to `realpathSync.native` (comment
+  `:67-68`). The test `setup-import.test.ts` failed on each Windows shard
+  of CI from #6845 to that fix.
+- **Problems table rows:** "The same work done or delivered two times, or
+  lost", "Process control on Windows" and "Tests that fail by chance, and
+  a red main branch". They came in v0.1.194 (the release note says
+  "Moving a Bot again no longer adds a copy").
+- **Follow the reference:** a write of a moved page goes only where its
+  folder still resolves inside the bot's own folder
+  (`server/grok-assets.ts:23-31`). A moved page is a live folder page
+  (`:72`).
+- **Reason:** a stored key gives one answer on each OS. Two forms of a
+  path can differ by OS, by link and by case.
+- **Why only if the author takes P644 and the move:** we have no page
+  store and no move from another product now.
+
+### New facts for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P652 | The per-bot limit of 20 MCP servers is gone. The only limit is 100 in all. The chat runtime starts at most 8 configured servers at a time. The app connections keep their own limit of 6. So more servers can have apps than the pool keeps open, and the problem of P652 can grow | `server/mcp-registry.ts:117`; `server/drivers/chat-mcp-tools.ts:88`, `:742-744`; `server/mcp-app-connections.ts:16` |
+| P650 and P651 | Tool search now runs on most engines (v0.1.195). The gate and the remote proxy build the search from the list with no app-only tools, and they still refuse a call to one. The chat runtime runs the real tool and reports its real name to the observer. Read from the code, not run | `server/mcp-gate.ts:362-364`, `:443-452`, `:463-468`; `server/mcp-remote-proxy.ts:209-218`, `:225-231`; `server/drivers/chat-mcp-tools.ts:368`, `:840`, `:922-923` |
+| P921 | Lines moved. The `initialize` rule of the chat runtime is at `:306-313`, with its comment at `:307`. The remote client is at `:270-274`, with the abort listener at `:272` | `server/drivers/chat-mcp-tools.ts:306-313`; `server/mcp-http.ts:270-274` |
+| P1105 | Lines moved. The check of an SSE endpoint on another origin is at `:395-399`, with the comment at `:396-397` | `server/mcp-http.ts:395-399` |
+| P647 | The room checks of the helper moved to `:308-309` and `:317-318`. The rule did not change | `shared/app-frame/helper.ts:308-309`, `:317-318` |
+| P33 (from "New facts for open proposals") | Lines moved. The UI extension and the tool list with the observer are at `:346-368`. The import is at `:19`, `new AppObserver` at `:549` and `returned` at `:840` | `server/drivers/chat-mcp-tools.ts:19`, `:346-368`, `:549`, `:840` |
+| P656 | The settings index has a generated copy for the server, `shared/settings-places.ts`. A bot reads it to name a place in Settings. A place missing from the index broke main once in the range (`6201bc8d27`). Our settings search and any bot help must read one index | `shared/settings-places.ts:1` |
+| P1106 | Two commits built `app-host.html` again in the range (`f14e7def1e`, `a4f3367465`). Both also change `packages/phone-protocol/src/wire.ts`, an input of the bundle. So they are not clearly the problem of P1106. The proposal stays as it is | `shared/app-frame/app-host.html:1` |
+| The new step of P644 (the frame helper) | Each bot page now gets a base style with zero specificity: a sans font, a line height of 1.385 and the text colour. A rule of the page always wins. A port can take this as the reference has it. It is not a proposal | `shared/app-frame/helper.ts:40-41`; `shared/app-frame/jsx-page.ts:246` |
+
+No proposal of this file is overtaken by v0.1.195. P921, P1105, P647 and
+P33 have only line moves. P652 and P1106 stay as they are.
