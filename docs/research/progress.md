@@ -1646,3 +1646,81 @@ number is P1609.
   - Documents (1): `73be9573ad`.
   - Release and packaging (3): `f72c0581f2`, `bd4a01be11`, `bd02156557` (read by the engines agent).
 - The worktrees stay until their pull requests are merged.
+
+## Batch 22, started 2026-12-06
+
+After batch 21, the author said "yes and start the next analyzing". The
+reference published v0.1.198 on 2026-12-06. The author chose to merge
+batch 21 (#237 to #240) first, then said "merge them", and "approved go"
+to the four plans of the agents. The main session pinned the clone at the
+tag v0.1.198 (`68e42e6e61`). The status line showed 68% of the weekly
+limit left at the start and 63% at the end.
+
+The range is `2bd09a761d..68e42e6e61`: 48 commits (not merges). The tag
+v0.1.197 is not an ancestor of v0.1.198. Five commits are copies of
+commits in v0.1.197, found with `git patch-id --stable` (step 2.6):
+`84b22a70e8`, `4f8ee4ec0d`, `46b2ffbdcd`, `7ca767b28b`, `3296fa3833`. The
+new work is 43 commits. No commit changes `enterprise/`.
+`server/data-format-released.json` changes only its version: `writes`
+and `reads` stay at 2.
+
+| # | Worktree | Research files | Owned commits | Estimate of the agent | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|
+| 1 | `update-skills-198` | `skills`, `agent-tools`, `automations`, `bot-box`, `chat-ui` | 3: Script Skill Burgers, `vm.job`, the use count of skills | 1.5M to 2.5M | 4 of 4 match | P1609 to P1619 | #242 |
+| 2 | `update-vault-198` | `vault-bitwarden`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `security-model`, `approval-cards`, `memory` | 2: the mask for each bot, sign-ins in an embedded frame (the vault rules only) | 3.5M to 6M; the readers used about 0.5M | 4 of 4 match | P1620 to P1625 | #243 |
+| 3 | `update-store-198` | `store-and-data-format`, `threads`, `workspace-backup`, `file-modes-atomic-writes-redaction`, `automations`, `engine-process-lifecycle`, `headless-server` | 5: Threads in SQLite stage (b), the save after a failed rename, the Cloud wake, the small Cloud, the routine list | 1.4M to 1.9M | 4 of 4 match | P1626 to P1635 | #244 |
+| 4 | `update-link-apps-198` | `remote-bots`, `team-structure`, `connected-apps`, `hosted-app-connections`, `image-generation`, `harness-upgrades`, `mentions`, `turn-limits`, `headless-server` | 12: bot link grants, Composio sign-in, the image route, a My Cloud bot's model, the restart hold of Update all, speaker labels, room routing, the loop guard, the waiting step, the tailnet port | 5M to 9M | 4 of 4 match | P1636 to P1648 | #241 |
+
+The agents numbered their proposals ZA to ZD. The main session gave the
+P-numbers in the order in which the worktrees finished. The next free
+number is P1649.
+
+- What went wrong, and what to do next time:
+  - **Two worktrees owned the same research file** three times:
+    `automations` (skills and store), `file-modes-atomic-writes-redaction`
+    (vault and store) and `headless-server` (store and link-apps). Their
+    pull requests conflicted. The main session merged the other three
+    branches into the store branch, kept both sides of each conflict, and
+    gave each worktree's part its own heading. Next time, give each
+    research file to one worktree only, and send the facts of the other
+    worktrees to it as "For other files".
+  - The watcher said "finished" too early three times: the readers edit
+    files while the lead waits for its workflow, and a terminal that is
+    scrolled up shows old lines. The watcher now also counts "Waiting for
+    N dynamic workflow" as busy. Confirm each finish with the reader
+    reports and the proposal labels before the review.
+  - The link-apps agent committed its own work, which the prompt forbids.
+    Its commit has the P-numbers, but its message still says "ZD1 to
+    ZD13".
+- Findings that the author can want to see first:
+  - A failed row write of Threads in SQLite queues the next flush with
+    `setImmediate` and no delay, so a write that keeps failing loops
+    (`server/registry-rows.ts:643-653`, `server/registry-dual.ts:65`).
+  - A paused Script Skill Burger run expires after 24 hours with no
+    notice, and its seal key is made again when it cannot be read
+    (`server/skill-burger/script/state.ts:16`, `:43-51`).
+  - On a server, work from a place recorded as a computer is not confined
+    (`server/bot-link/far-side.ts:143-147`, P1636).
+  - The redaction lists have `bak_` keys but not the `uak_` keys of
+    Composio (`shared/redact.ts:38`).
+  - Open: whether the password of a login that a bot may not use can
+    reach `command-allowlist.json` (`server/message-redaction.ts:52-55`).
+- Licensing for a later port: psychoscript 0.12.0 (MIT) and acorn (MIT),
+  and the Hermes Agent credit of `server/skill-usage.ts:1-2`.
+- `harness-upgrades`, `mentions` and `turn-limits` were not in batch 21,
+  so they have not read `26a102f16..2bd09a761d` (v0.1.196 and v0.1.197).
+- Commits with a backend file and no reader, and why: moving a bot to a
+  server of your own (`3d5fd40849`, `7acf9dcdef`, moves are "not
+  planned"); the cloud browser runner (`08c295280e`, the Cloud); the bot
+  browser's Windows window and its engine version (`6e6253f2f3`,
+  `64dcf13646`, the bot browser is "not planned"). The Windows fix is an
+  example of "Process control on Windows" in section 5 of
+  `changelog.md`.
+- The agents left facts for files outside their worktrees in the "For
+  other files" parts of their reports. They are not applied yet. The
+  reports are in `.research/batch-22/` of the main checkout.
+- This record adds the row of v0.1.198 to `changelog.md`, updates the row
+  "Threads in a SQLite database" of its section 6 with stage (b), and
+  changes the row "Secret given to a bot" of `docs/comparison.md`. A
+  script compared each new quote with the release text.
+- The worktrees stay until their pull requests are merged.
