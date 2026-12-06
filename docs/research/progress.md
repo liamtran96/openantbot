@@ -63,6 +63,10 @@ The main session does these steps. Batch 2 used them on 2026-11-23.
 4. Check that each starting path in the prompt exists. Batch 2 had two
    wrong paths: the chat documents are in `docs/verification/`, not in
    `docs/`.
+5. For an update, list the commits of the range with
+   `git log --no-merges --full-history <range> -- <paths>`. Without
+   `--full-history`, a path-limited log hides commits that came through a
+   merge (batch 20 missed three).
 
 ### 3. Start one worktree for each feature
 
@@ -1453,3 +1457,110 @@ number is P1395.
   `changelog.md` section 6, and the 13 citations that do not fit their
   commit. The catch-up of the 33 older research files still waits for the
   author.
+
+
+## Batch 20, started 2026-12-05
+
+The author asked to check the new releases for new features, then said
+"update the lasest new change features to mine analyze and update it".
+The reference published v0.1.194 and v0.1.195 after batch 19. The main
+session pinned the clone at the tag v0.1.195 (`26a102f16`, 2026-12-04)
+with `scripts/reference.sh v0.1.195`, and moved the `main` of the fork of
+the author forward to the `main` of the original project. The author chose
+two waves of four worktrees. The status line showed 96% of the weekly
+limit left at the start and 71% at the end.
+
+The range is `eb9059671..26a102f16`: 336 commits (not merges). No commit
+changes `enterprise/`. 174 commits change backend files (`server/`,
+`shared/`, `relay/`, `cloudflare/composio-broker/`, no tests and no
+catalog goldens), about 29,500 changed lines: about four times batch 19.
+`server/data-format-released.json` changes only its version: `writes`
+and `reads` stay at 2.
+
+The main session mapped the changed files of each commit to the research
+files that cite them, as in batch 19, and chose the owner of most
+commits by hand. Each prompt names the range and an "also read" list. All
+agents ran on Opus 5.5, with four subagents each. The agents numbered
+their proposals XA1 to XH*n*. The main session gave the P-numbers from
+P1395.
+
+| # | Worktree | Research and plan files | Owned commits | Estimate of the agent | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|---|
+| 1 | `update-engines-claude-195` | `engine-turn-lifecycle`, `engine-process-lifecycle`, `harness-upgrades`, `question-cards`, `usage-and-budgets`, `recovery-and-pausing`, `decision-model`, `turn-limits`, `chat-streaming`, `chat-driver-tool-calls` | 14: Claude on the Agent SDK, the Stop that interrupts first, the sign-in and the limit of each person, local models | 13M to 27M | 4 of 4 match | P1395 to P1422 | #226 |
+| 2 | `update-engines-sdk-195` | `engines-and-accounts`, `acp-adapter`, `acp-core`, `acp-engine-details`, `driver-contract` | 16: two ACP engines removed, the SDK coding engine, MiniMax, Antigravity | 1.5M; it used about 1.7M | 4 of 4 match | P1423 to P1441 | #227 |
+| 3 | `update-team-195` | `team-structure`, `sidebar-and-departments`, `chat-and-teams-site`, `mentions`, `bot-coordination`, `team-board`, `threads`, `assignment-runtime`, `helper-bot`, `remote-bots`, `bot-profile`, `bot-contact-cards` | 19: the Chiefs, the department bridge, the rules of the admin portal, the split of `link.ts` | none given | 4 of 4 match | P1442 to P1458 | #228 |
+| 4 | `update-skills-memory-195` | `skills`, `memory`, `onboarding`, `team-export`, `bot-settings-ui`, `chat-apps-and-tables` | 29: the rename and the rollback of the skills library, the rule of a task, the forget of team memory, the move import | 8M to 15M | 4 of 4 match | P1459 to P1465 (`skills`), P1564 to P1577 (the other five files) | #229 |
+| 5 | `update-turns-routines-195` | `chat-turns`, `queue-and-steer`, `context`, `automations`, `notifications`, `work-digests`, `goals`, `session-search` | 13: `/btw`, routines on the lent computer, the stall fix | 10M to 15M | 4 of 4 match | P1466 to P1480 | #230 |
+| 6 | `update-apps-mcp-195` | `connected-apps`, `hosted-app-connections`, `custom-mcp-servers`, `tool-selection`, `agent-tools`, `mcp-server`, `bot-api`, `bot-attachments`, `chat-widgets-and-proposals`, `approval-cards`, `approval-levels`, `vault-bitwarden`, `github-sign-in` | 31: 100 MCP servers, tool search, the hosted MCP link, connections and role tiers | 12M to 20M | 4 of 4 match | P1481 to P1506 | #231 |
+| 7 | `update-images-195` | `image-generation`, `avatars`, `look-and-design` | 7: images, clips and voiceovers, the base style of bot pages | 2.5M to 4.5M; the readers used about 0.8M | 4 of 4 match | P1507 to P1531 | #232 |
+| 8 | `update-server-195` | `headless-server`, `security-model`, `guarded-requests`, `bot-box`, `write-only-secrets`, `file-modes-atomic-writes-redaction`, `environments-and-flags`, `app-settings`, `composition-root`, `store-and-data-format`, `event-bus-fold`, `workspace-backup`, `localization`, `newer-config-unavailable` | 41: the Rust relay binary, the SQLite store reversal, the office network, privacy, the share link, an own server | 4M to 7M | 5 of 5 match | P1532 to P1563 | #233 |
+
+The skills-memory agent numbered the proposals of each file from 1. The
+main session first gave them the same P-numbers, then gave the proposals
+of `memory`, `onboarding`, `bot-settings-ui`, `chat-apps-and-tables` and
+`team-export` the numbers P1564 to P1577 (a second commit in #229). The
+next free number is P1578.
+
+- What went wrong, and what to do next time:
+  - The computer slept two times. The first time, the network failed and
+    four workflows ended before a reader finished. The leads restarted
+    the readers from their reports in `.research/`. Keep the computer
+    awake during a batch (`caffeinate -i`).
+  - A restart of a workflow can ask to edit the saved workflow script.
+    That prompt is outside the worktree, and only the author can answer
+    it. The server worktree waited about an hour on it.
+  - The team agent started its workflow before an approval was visible.
+    The prompt of the first wave also left out the path of the
+    `asd-ste100` skill, so four agents applied its rules by hand. The
+    second wave had the path.
+  - A path-limited `git log` simplifies the history of merges and hides
+    commits. The map of this batch missed three backend commits
+    (`17eb01a658`, `788b599d2a`, `d41cd08f9c`: the refusals of the request
+    gate become user-error keys). The main session read them and added
+    them to `localization.md` in #233. Map the commits of a batch with
+    `git log --full-history`.
+  - When the main session gave the P-numbers, a script removed the
+    sentence "The main session gives the P-numbers" and broke some
+    sentences. The main session restored them from the transcripts of the
+    agents and by hand. That sentence is the usual first line of a
+    section of new proposals: do not remove it.
+- Three reversals inside v0.1.194, from the git history, not the release
+  note, are in section 6 of `changelog.md`: the SQLite registry store
+  (`947bc286c6`, dropped by `c986ae827f` and `f1c7c14a8f`), the hosted MCP
+  link and its task hand-off (removed by `32c9432277`, back 12 minutes
+  later by `3a1718652b`), and the usage read of the SDK coding engine
+  (`cf593b08db`, removed by `1851bae26a`).
+- This record adds the rows of v0.1.194 and v0.1.195 to `changelog.md`. A
+  script compared each new quote with the release text.
+- Findings that the author can want to see first:
+  - At Ask, the SDK coding engine runs as at Auto, with no card (P1427).
+  - On a self-hosted server with the default loopback trust, a local
+    caller with no session can write a routine prompt that runs on the
+    lent computer after the owner turns it on (`automations`,
+    `server/request-auth.ts:126`).
+  - The hosted MCP link is a key with no lifetime: anyone with the
+    address can start 30 unattended turns of the main bot an hour
+    (`server/grok-move-mcp.ts:102`).
+  - When images are off for a bot, it can still make paid clips and
+    voiceovers (`server/drivers/agents-tool-groups.ts:36`).
+  - The licences of 26 crates of the Rust relay are not checked yet.
+- Commits with a backend file and no reader, and why: the voice and calls
+  commit (`b589990a92`, voice is "not planned") and the browser takeover
+  on phones (`ca6f01af7f`, the bot browser is "not planned").
+- The agents left facts of v0.1.194 and v0.1.195 for files outside their
+  worktrees in the "For other files" parts of their reports, for example
+  the "Main" thread name for `threads`, the 15-minute ask timeout for
+  `question-cards`, the daily image cap for `image-generation` and the
+  backup that leaves out the key of the hosted link for
+  `workspace-backup`. They are not applied yet. The 32 reports are in
+  `.research/batch-20/` of the main checkout, which git ignores.
+- Commits with no backend file (162), one group each:
+  - Translations and locale hashes (34): `43bbe29000`, `ba74f5960d`, `448908c802`, `e58cc8f120`, `23a0943e05`, `8b5494376f`, `391710feeb`, `b4ec7b5db1`, `3cc1956ca5`, `2a664f5859`, `380b694c6a`, `c92ca8a547`, `a480bdabdb`, `c7a9f33d8c`, `3434b3791a`, `c50b8247ff`, `151fb75b13`, `9668630675`, `60bf3cfaf5`, `408c71d2f2`, `7e30dc7837`, `0e3aa0981a`, `3210a0d040`, `4398b552c7`, `eff939a5a9`, `f45a32ca61`, `e1dc69f6d3`, `eb413c0a1c`, `625c7fb208`, `1558f4dba1`, `76b5382b2a`, `7b885c5934`, `2cc8ebdb4d`, `c379da591d`.
+  - Tests, CI and lint (28): `0239cf0154`, `31bd47474e`, `c1282657cc`, `c6f126f0ad`, `325c5c843e`, `97aec2d1ba`, `1ce85884b9`, `912bc1024c`, `f2648af335`, `6c12701656`, `0d06ee694d`, `897684ee79`, `0fffcee188`, `b58e83cf4c`, `2d95c57d17`, `506c5643bc`, `fbf4614a93`, `25b0b8f3ae`, `45e739330f`, `af91af4951`, `5e27129bb8`, `cd2340b682`, `84c5c296e4`, `024e5fe8aa`, `54c5d895cf`, `10341d199a`, `3300798bb3`, `215dc28407`.
+  - Documents (7): `210b4f5da2`, `2db17bb347`, `d2f9594dd1`, `7e5377d890`, `48dc5c6dfa`, `ae23bc5ed4`, `b1f56049aa`.
+  - The move from the other bot product and its connector (UI and tests) (14): `1a1a550d9e`, `e09fb4bc5f`, `a5263ddbbe`, `aeb31a03e7`, `03d26d68fd`, `4fea801196`, `c82de80c7b`, `eb952c4d8b`, `b82029523a`, `ccaf62fc11`, `fbb68beb6b`, `e354ec6b77`, `814a4efe14`, `ab87981863`.
+  - The setup of an own server, places and devices (UI) (20): `43c0bbd86c`, `43f406954b`, `c491272468`, `96035c39d5`, `e2be633870`, `aa55beb79d`, `14d01fe456`, `3e176b37a7`, `437d6268b8`, `2dbdb7cd45`, `d048268ff2`, `ad3ac6df6c`, `ae1ad9e606`, `5b53d8c435`, `c5ddf3c1de`, `b13ea73dcc`, `932d251ae1`, `899faa92d8`, `779bc9e51a`, `07294644c8`.
+  - Team mode screens (5): `06eae58b36`, `24e7f2d596`, `f949674fa0`, `d1e73fb29f`, `ef1145d404`.
+  - Engines in the app (UI, packaging, box environment) (7): `6f81961128`, `b33f26d6c3`, `065e14c081`, `60dbe69d73`, `2490ddc736`, `31836231ad`, `a50d07a9ac`.
+  - The chat window, the bot panel, the rail and other UI (47): `9e4ffbde51`, `9b789e2b22`, `ef27c14206`, `82fcaa0645`, `78acca5f95`, `960606e3b9`, `deaf09028b`, `f3a36d67fe`, `f7c2fa4c20`, `9b36bf4e67`, `9b36eab6c7`, `e61074dabe`, `08d7348a2d`, `259be7df18`, `652ac3c498`, `e8c794ac1b`, `f90c78ff5c`, `8e3ced90f5`, `cf81cbcee1`, `ca4ead9428`, `b561009be1`, `69664f3e17`, `100dffdedc`, `210719bf04`, `ec4d5f41e0`, `b235ed91bf`, `c6163263b8`, `0dc408a860`, `0633c31341`, `42fbbdf1ae`, `8bb2c3f50d`, `47446bbb2e`, `65960e0f1f`, `5b0eafa2d2`, `5a9be3878e`, `01c4cbdc48`, `a7a425775c`, `7297b155fc`, `cd834b072f`, `af01815579`, `f510af95f1`, `ba49ed41c2`, `b9e731376d`, `5fbb7c108a`, `72606b1695`, `dec1058d79`, `47977b7a7b`.
+- The worktrees stay until their pull requests are merged.
