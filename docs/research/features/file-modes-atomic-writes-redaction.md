@@ -29,6 +29,9 @@ read at two commits:
   section "Changes up to `26a102f16` (v0.1.195)". Only the range
   `eb9059671..26a102f16` was read. The lines of the section "Changes up to
   `eb9059671`" are now at `26a102f16`.
+- Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198: the
+  section "Changes up to `68e42e6e61` (v0.1.198)". Only the owned commits
+  of batch 22 in `2bd09a761d..68e42e6e61` were read.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -559,6 +562,72 @@ section "Changes up to `eb9059671`". The map starts from the line at
   mapped: `server/skills.ts:44`, `server/drivers/claude.ts:1172`. By text:
   `server/config.ts:680-683` starts at `:683` at the tag.
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This part reads two commits of batch 22: stage (b) of Threads in SQLite
+(`37ad3184ba`, #8810) and the registry write after a failed rename
+(`b2881446e3`, #8794). Each line is at `68e42e6e61`. The range
+`26a102f16..2bd09a761d` (v0.1.196, v0.1.197) is not read for this file.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| `OwnedFile.write` forgets its last text when the write throws | `b2881446e3` | v0.1.198 | `server/atomic.ts:136-148` | 3.1, 6 |
+| A new store `registry.db`, at 0600 | `37ad3184ba` | v0.1.198 | `server/registry-db.ts:63-67` | 3.2, 3.4 |
+| `registry.db` is a private file for the doctor | `37ad3184ba` | v0.1.198 | `server/doctor/checks/secret-modes.ts:11` | 3.4 |
+
+1. **`OwnedFile` after a failed write.**
+   - Before: `write` set `last` only after a write that succeeded, and kept
+     the old `last` when the write threw (`server/atomic.ts:136-141` at
+     `2bd09a761d`). `writeFileAtomic` can throw after its rename took
+     effect. Then the caller puts memory back
+     (`server/registry-save.ts:33-37`), and the disk keeps the new text.
+     The next save of memory had the old text, which was equal to `last`,
+     so it was skipped. A restart loaded the change that memory had undone
+     (the commit message).
+   - Now: on a throw, `last` becomes `undefined`, and the error goes on.
+     So the next save writes its text, also when it is the old text
+     (`server/atomic.ts:138-145`). The comment says that "the disk may hold
+     this text or the last" (`:141-142`).
+   - The users of `OwnedFile` are the same: `bots.json` and `groups.json`
+     (`server/registry-store.ts:120-121`) and `routines.json`.
+   - Still open: until the next save of that file, the disk holds a change
+     that memory does not have. `commitRegistryChange` queues no new save
+     (`server/registry-save.ts:33-37`).
+   - A test now covers `OwnedFile` (`server/owned-file.test.ts:21-48`).
+     This corrects the line "No test covers `OwnedFile`" of section 6 for
+     this release.
+2. **`registry.db`**, the thread rows of stage (b), is a new SQLite file
+   in the data folder. It is made with
+   `closeSync(openSync(file, "a", 0o600))`, then `chmodSync(file, 0o600)`
+   repairs the mode of an old file, as `messages.db` does
+   (`server/registry-db.ts:65-67`). No code sets the mode of its `-wal`
+   and `-shm` files. Its rows are the exact texts of the threads in
+   `bots.json` and `groups.json`, so they hold what those files hold, with
+   no other redaction (`server/registry-rows.ts:1-4`). The facts of the
+   rows are in [`store-and-data-format.md`](store-and-data-format.md),
+   section "Changes up to `68e42e6e61` (v0.1.198): the thread rows".
+3. **The doctor check "Private files"** looks at `registry.db` too, after
+   `messages.db` (`server/doctor/checks/secret-modes.ts:11`).
+4. Section 5 of `changelog.md`:
+   - "State lost at a restart or a crash": point 1 fixes a case in which a
+     restart loaded a change that memory had undone. The case stays open
+     when the server stops before the next save.
+   - "A secret or an access right in the wrong place": `registry.db` holds
+     the threads at 0600, and the workspace backup leaves it out (see
+     [`workspace-backup.md`](workspace-backup.md)).
+5. **Two more files of v0.1.198 that use `writeFileAtomic`** (from
+   `c84d30bc90`, read by the reader of a Cloud's start):
+   - `room-usage.json`, the cache of the room usage totals, is written
+     with mode 0600 and `durable: false`. A failed write is ignored
+     (`server/group-thread-usage.ts:125-128`). A file that cannot be read
+     or has a wrong shape gives an empty map, and the next save writes over
+     it (`:115-123`). That is safe, because the file is only a cache of the
+     ledger.
+   - `doctor-state.json` is written with mode 0600 when the doctor ends
+     (`server/doctor/start.ts:72-82`). Since v0.1.198 this can occur after
+     the check of `messages.db` that runs after the listener. A failed
+     write is logged, and the doctor runs again at the next start (`:78-80`).
+
 ## 2. Files read completely
 
 Five subagents read the code, one for each group of files. Their reports
@@ -714,8 +783,12 @@ Two more exports build on it:
 - `OwnedFile` (`:120-142`) is for "a file only this process writes while it
   runs". It remembers the last text that it wrote or loaded, and skips a
   write of the same text without a read of the disk. Three stores use it:
-  `bots.json` and `groups.json` (`server/registry-store.ts:96-97`) and
+  `bots.json` and `groups.json` (`server/registry-store.ts:96-97`, `:120-121` at
+  `68e42e6e61`) and
   `routines.json` (`server/routines.ts:357`), all with `mode: 0o600`.
+  Since v0.1.198 a write that throws makes it forget the last text, so the
+  next write is not skipped (`server/atomic.ts:136-148` at `68e42e6e61`)
+  (changed in v0.1.198).
 
 ### 3.2 The core stores
 
@@ -796,7 +869,10 @@ the Cloud start (`server/cloud-home-start.ts:387`).
   `boat-sign-in.json` (`server/doctor/checks/secret-modes.ts:10-18`). It
   does not look at the cookie jar `omb-cookies.enc` of a browser profile
   (changed in v0.1.190). The doctor runs it with the fix only on the first start
-  of each version (`server/doctor/start.ts:57-62`).
+  of each version (`server/doctor/start.ts:57-62`). At `68e42e6e61` it
+  also looks at `registry.db`, the thread rows
+  (`server/doctor/checks/secret-modes.ts:11`), which gets 0600 at each
+  open (`server/registry-db.ts:65-67`) (changed in v0.1.198).
   1. On Windows it answers "Not checked on Windows." (`:22`).
   2. It finds each file that has a group or other bit (`& 0o077`, `:28`).
   3. With none, it answers "Only the server's user can read them." (`:31`).
@@ -1253,7 +1329,10 @@ The feature has little UI.
 - `renameWithRetry` survives three `EPERM` failures (`:223`), retries
   `EACCES` and `EBUSY` (`:229`), stops after six attempts (`:237`), and does
   not retry `ENOENT`, `EXDEV` or `EISDIR` (`:243`).
-- No test covers `OwnedFile`.
+- No test covers `OwnedFile`. Since v0.1.198 `server/owned-file.test.ts`
+  checks that a write of the same text is skipped, and that after a write
+  that throws even the old text is written (`:21-48` at `68e42e6e61`)
+  (changed in v0.1.198).
 
 `server/host-file-modes.test.ts` tests the bot tool `write_file`, not the
 helper: with umask `022` and `077`, an overwrite keeps the modes `0664`,

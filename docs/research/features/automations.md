@@ -11,7 +11,11 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** seven commits.
+- **Reference commit:** eight commits.
+  - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198: the
+    section "Changes up to `68e42e6e61` (v0.1.198)" and each statement
+    marked "(changed in v0.1.198)". One reader read only the owned commit
+    `464a8dcacc` of batch 22 in `2bd09a761d..68e42e6e61`.
   - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197
     (released on 2026-12-05): the section "Changes up to `2bd09a761d`
     (v0.1.197)" and each statement marked "(changed in v0.1.196)" or
@@ -155,6 +159,157 @@ What this file adds to earlier research:
   routine by a bot applies with no card. This file confirms it at
   `eee23ebbe` and adds the Undo of that change and its limits.
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads the commits of batch 22 in the range
+`2bd09a761d..68e42e6e61` that change this feature. Each line number in
+this section is at `68e42e6e61`, unless a line names another commit.
+
+### The routine list reads the runs once (`464a8dcacc`, #8814)
+
+The commit message: "listRoutines() read every held run three times for
+every routine, and about eighty places call it, many only to pick one
+routine out, some of them once per usage row, run, routine or request." It
+gives the cost: "At 200 routines and 2,000 runs one list goes from
+1,200,000 run visits to about 8,900."
+
+1. **Before.** `listRoutines()` mapped each routine through
+   `routineWithHealth`, and that function got all the stored runs
+   (`2bd09a761d` `server/routines.ts:406`, `:420-427`). It read them three
+   times: the outcomes, the runs of the week, and the start spacing, which
+   reads the outcomes again. Each of the three filters by the routine id
+   itself (`server/routine-outcomes.ts:4-7`,
+   `server/routine-recovery.ts:276-284`, `server/routine-no-start.ts:25-37`).
+   So one list cost about 3 × R × N run visits (R routines, N stored runs,
+   N at most `MAX_RUNS = 2_000`, `server/routines.ts:312`).
+2. **The new file `server/routine-list.ts`** (87 lines). The health code
+   moved to it word for word.
+   - `runsByRoutine(runs)` makes a map from routine id to its runs, in one
+     pass, in the stored order (`server/routine-list.ts:23-30`).
+   - `routineWithHealth(routine, runs, now)` takes all the runs or only the
+     routine's own runs. Both give the same answer, because each reading
+     filters by the routine id (`server/routine-list.ts:32-42`).
+   - `routinesWithHealth(routines, runs, now)` calls `runsByRoutine` once,
+     then gives each routine only its own runs
+     (`server/routine-list.ts:44-48`).
+   - `listRoutines()` now calls `routinesWithHealth`
+     (`server/routines.ts:399`). One list costs about N + 3N run visits,
+     whatever R is. The test allows at most 5N
+     (`server/routine-list.test.ts:287-296`, `:302`).
+3. **One routine or one run by itself.** Nothing is kept between calls (the
+   commit message), so no cache can give an old answer.
+
+   | Method of `RoutineManager` | What it gives | Cost | Where |
+   |---|---|---|---|
+   | `routineById(id)` | a copy with health, as the list gives it | a `find` on the routines, then 3 × N, because the private wrapper passes all the runs | `server/routines.ts:401`, `:416` |
+   | `routineWhere(test)` | the first routine that passes the test, a copy with health. The test sees the stored routine, so it may read only the routine's own fields | the same. No run visit when no routine passes (`server/routine-list.test.ts:304`) | `server/routines.ts:402` |
+   | `routineHeld(id)` | the stored object, no copy, no health, the package stamp still on it. Not new: v0.1.197 added it | a `find` | `server/routines.ts:404` |
+   | `runById(id)` | a copy of the run that `listRuns()` puts first under this id: the latest `scheduledFor`, and of two equal ones the one stored first | one pass, one copy. `listRuns()` filters, sorts and copies all runs (`server/routines.ts:455-460`) | `server/routines.ts:462`, `server/routine-list.ts:52-56` |
+
+   Callers outside the manager use four adapters. Each one uses the method
+   when the manager has it, and else falls back to `listRoutines().find`
+   or `listRuns().find`, for a test stand-in: `routineOf`,
+   `routineWhereOf`, `heldRoutineOf` and `runOf`
+   (`server/routine-list.ts:61-87`). The rule for `heldRoutineOf` is in a
+   comment only: the object is "Never changed, kept, sent anywhere or
+   handed to code that might" (`server/routine-list.ts:75-77`). The type is
+   only `Readonly<Routine>`.
+4. **The callers that moved.**
+
+   | Place | Now uses | Where |
+   |---|---|---|
+   | The request service: `ownedRoutine`, `nextForOperation`, `effectiveDefinition`, `cardCopy`, the undo of an applied card | `routineWhereOf`, `routineOf` | `server/routine-requests.ts:398-400`, `:536`, `:601`, `:657`, `:1076` |
+   | The request service: `requireCloudReadiness` (reads only `botId`) | `heldRoutineOf` | `server/routine-requests.ts:1186` |
+   | The start of a Cloud home: `fingerprinted`, `resultsOpener` and `shape`, "Asked three times for every routine at start" | `routineOf` | `server/cloud-home-settle.ts:46-48`, `:80-82` |
+   | A move to a Cloud: the items of each routine. The runs are listed once and shared out, not once for each routine | `runsByRoutine(listRuns())` | `server/cloud-send-kinds.ts:156-162` |
+   | A move to a Cloud: one routine's record | `routineOf` | `server/cloud-send-kinds.ts:221` |
+   | The access gate of a member request that names a routine or a run | `heldRoutineOf`, `runOf` | `server/host/bot-access-gate.ts:127-128` |
+   | "The one visibility check every member request naming a subject passes through" | `heldRoutineOf`, `runOf` | `server/host/visibility-host.ts:87-107` |
+   | The private usage rows: one look-up for each usage row | `routineHeld` | `server/index.ts:12121`, `server/host/private-records.ts:33-34` |
+   | The lending check: the name of the active run's routine | `heldRoutineOf` | `server/host/cloud-lending-turns.ts:173` |
+   | The brief: is the briefing routine on, and who sorted the mail | `routineWhereOf`, `heldRoutineOf` | `server/host/proactive.ts:145`, `:177` |
+   | A member leaves a team, and the private results chat of a routine | `heldRoutineOf` | `server/host/team-routines.ts:50`, `:89`, `:100`, `:107` |
+   | An organization library release, in the loop over its routines | `routineOf` | `server/org-library-releases.ts:224-227` |
+   | A bot that moves in to a team: a routine held by another bot, and the routines to turn on | `routineWhereOf` | `server/team-move-in.ts:159`, `:251-253` |
+   | `routineOpener` | `routineById` | `server/index.ts:997` |
+   | The status of a run for the refused hand-offs and for the refused lending (both on one line), and the "no terminal" notice | `runById` | `server/index.ts:2767`, `:5536` |
+   | The routine name of a line, the thread model of a run, a trigger request by id | `routineHeld` | `server/index.ts:6938`, `:8664`, `:13088` |
+   | A limit-reset run that continues, and "is a limit-reset routine waiting" | `routineWhere` | `server/index.ts:8482`, `:8625` |
+
+   `server/routes/internal-threads.ts:90` also changed, but not for
+   routines. It now gives `queuedReason` the gate made once for the list
+   (`shown`, `:55`), not `deps.shown` for each row. That completes the gate
+   of v0.1.197 (see "Changes up to `2bd09a761d`", point 1). Test:
+   `server/routine-list.test.ts:405-428`.
+5. **What stays.**
+   - A one-routine look-up still reads all N runs three times
+     (`server/routines.ts:402`, `:416`). The test allows up to 4N
+     (`server/routine-list.test.ts:303`). So a loop that asks for one
+     routine for each item still costs items × N:
+     - the start of a Cloud home asks three times for each routine
+       (`server/cloud-home-settle.ts:80-82`): about 9 × R × N, before 9 ×
+       R² × N.
+     - the loop of a library release (`server/org-library-releases.ts:224-227`).
+     - the loop of the routines to turn on (`server/team-move-in.ts:251-253`).
+   - Four callers use `routineWhere` only for a yes or a no, but a match
+     still works out the health (`server/index.ts:8482`, `:8625`,
+     `server/host/proactive.ts:145`, `server/team-move-in.ts:159`).
+   - `kindRecord` still lists all runs, sorted and copied, for one routine
+     (`finishedRuns`, `server/cloud-send-kinds.ts:86-88`, `:223`).
+   - The private wrapper `routineWithHealth` stays for the results of
+     create, update and run, and for the event of a changed routine
+     (`server/routines.ts:563`, `:591`, `:607`, `:668`, `:949`, `:955`,
+     `:1463`). Each one is one routine and 3 × N.
+   - The same grep that found 34 lines with `listRoutines().find(` at
+     `2bd09a761d` (see "Changes up to `2bd09a761d`", point 1) finds 11 at
+     `68e42e6e61`, without `server/routine-list.ts` and the tests. Two of
+     the 11 are the fallbacks after `routineHeld`
+     (`server/host/cloud-lending-turns.ts:240`, `server/host/phones.ts:100`).
+     The other nine: `server/index.ts:968`, `:975`, `:14356`, `:14358`,
+     `server/host/meetings-host.ts:128`, `server/host/proactive.ts:261`,
+     `server/routes/limit-resets.ts:78`, `server/routine-requests.ts:810`
+     and `server/routine-run-window.ts:46`. One `.some(` stays
+     (`server/index.ts:3602`).
+   - A test reads the server source and counts these picks for 13 files.
+     A count may only go down, and no file may use `listRuns().find(`
+     (`server/routine-list.test.ts:441-470`). `meetings-host.ts`,
+     `routes/limit-resets.ts` and `routine-run-window.ts` are not in its
+     list, so a new pick in a file outside the list passes the test.
+6. **Section 5 of `changelog.md`:**
+   - "A file written over after a failed read": no change. The save still
+     refuses while `routines.json` is unreadable
+     (`server/routines.ts:1493-1495`), and `attachmentPaths()` gives
+     `null` (`:396`).
+   - "State lost at a restart or a crash": no new state. Nothing is kept
+     between calls, and the health is worked out again from the stored
+     runs at each call.
+   - Work that grows with the number of routines or runs: fixed for the
+     whole list (R × N to N). Kept for each one-routine look-up (N), and
+     for the loops of point 5 (items × N).
+   - "One slow or stuck part blocks all the others": less. A list still
+     runs on the one main thread, but it takes about N run visits, not
+     R × N. This continues the v0.1.197 fix of the freeze on routine lines.
+7. **What our routines need.** A look-up of one routine reads one row by
+   its key. Health comes from the runs of that routine only, through an
+   index on the routine id, not from a scan of all runs. A check that only
+   needs a yes or a no reads no runs.
+
+Lines of this file that moved (from `git diff 2bd09a761d 68e42e6e61`):
+
+| Cite | Line at `68e42e6e61` | What |
+|---|---|---|
+| `server/routines.ts:406` (`listRoutines`) | `:399` | |
+| `server/routines.ts:408` (`routineHeld`) | `:404` | |
+| `server/routines.ts:420-427` (`routineWithHealth`) | `server/routine-list.ts:35-42`. The private wrapper is `server/routines.ts:416` | moved |
+| `server/routines.ts:464` (`nextDueAt`) | `:453` | |
+| `server/host/cloud-lending-turns.ts:230-241` (`cloudReportFromOthers`) | `:231-242` | |
+| `server/host/cloud-lending-turns.ts:237-240` | `:238-241` | |
+| `server/index.ts:970`, `:977`, `:999` | `:968`, `:975`, `:997` | |
+| `server/index.ts:983-990`, `:986` (`cloudRoutineRunIsOwners`) | `:981-988`, `:984` | |
+
+`server/routines.ts` has 1,535 lines (1,544 at `2bd09a761d`). Its lines
+before `:311` do not move.
+
 ## Changes up to `2bd09a761d` (v0.1.197)
 
 This section reads the owned commits of batch 21 in the range
@@ -205,7 +360,11 @@ its fixes.
      `shared`), for example `server/index.ts:970`, `:977`, `:999`,
      `server/host/visibility-host.ts:100`, `server/host/team-routines.ts:49`
      and `server/routine-requests.ts:399`. Each one computes the health of
-     every routine. How often each one runs is not verified.
+     every routine. How often each one runs is not verified. (Changed in
+     v0.1.198: `464a8dcacc` moved 23 of the 34 lines to a look-up of one
+     routine, `:999` and the three files named here among them. 11 lines
+     stay, `:970` and `:977` among them, now `:968` and `:975`. See
+     "Changes up to `68e42e6e61`".)
    - What our routines need: a lookup of one routine by id does not compute
      health and does not copy. Health is a separate read. A check for each
      line or each thread never calls a "list everything" function.
@@ -340,6 +499,8 @@ Lines of this file that moved (from `git diff 26a102f16 2bd09a761d`):
 `server/routine-due.ts` has 80 lines (60 at `26a102f16`).
 `server/host/outside-lineage.ts` has 173 lines. The lines of
 `server/routines.ts` and `server/store.ts` do not move in this range.
+In v0.1.198 the lines of `server/routines.ts` after `:311` move (see the
+table of "Changes up to `68e42e6e61`").
 
 ## Changes up to `26a102f16` (v0.1.195)
 
@@ -2154,6 +2315,25 @@ that this research file cites. Each line count is at `eb9059671`.
   and one hunk of `server/cloud-credit-moves.ts` in `8c372723c1`.
 - The release notes of v0.1.194 and v0.1.195 (`gh release view`).
 
+### 2.18 Files read for the routine list of v0.1.198 (`464a8dcacc`)
+
+- Completely, at `68e42e6e61`: `server/routine-list.ts` (87 lines).
+- The whole diff of `464a8dcacc` without its test, and the changed lines
+  at `68e42e6e61` of: `server/routines.ts` (1,535 lines, of which
+  394-462 and the internal callers), `server/routine-requests.ts` (the six changed
+  functions and `:805-825`), `server/cloud-home-settle.ts` (`:40-131`),
+  `server/cloud-send-kinds.ts`, `server/host/bot-access-gate.ts`
+  (`:100-138`), `server/host/cloud-lending-turns.ts` (`:228-245`),
+  `server/host/proactive.ts`, `server/host/team-routines.ts`,
+  `server/host/visibility-host.ts` (`:85-110`),
+  `server/org-library-releases.ts` (`:220-230`),
+  `server/routes/internal-threads.ts`, `server/team-move-in.ts` and the
+  hunks of `server/index.ts`.
+- To check the three readings of the health:
+  `server/routine-outcomes.ts:1-7`, `server/routine-recovery.ts:276-284`,
+  `server/routine-no-start.ts:25-37`, and `server/host/private-records.ts:10-45`.
+- `server/routine-list.test.ts` (471 lines), only to confirm a behaviour.
+
 ## 3. How it works
 
 ### 3.1 The modules, the start and the stop
@@ -3006,6 +3186,7 @@ Defect 2, `routine-holds.json` after a failed read. A corrupt or unreadable file
 
 **Health**
 
+- Changed in v0.1.198: the health code below moved word for word to `routineWithHealth` in `server/routine-list.ts:35-42` (at `68e42e6e61`). The list gives each routine only its own runs, and a look-up of one routine (`routineById`, `routineWhere`) works out the health of that routine only (section "Changes up to `68e42e6e61`"). The values do not change.
 - `failureStreak` on a listed routine is the count of the newest outcomes (failed or completed only) before the latest completed one. It is computed when the routines are listed and is never saved (`server/routines.ts:418-425`, `server/routines.test.ts:271-302`). A cancelled or missed run does not count.
 - `noStartStreak`, `weekRuns` and `warning` are also computed for display only (`server/routines.ts:418-425`). `weekRuns` counts completed, failed and missed runs in the last 7 days and skips counted skip rows (`server/routine-recovery.ts:271-279`).
 - The Cloud home health report reads each routine from the saved rows each time: "failures in a row counted in memory would start again from zero at each restart and hide a routine that fails every day" (`server/routine-health.ts:1-2`). Its entry is `{ routineId, status, at, consecutiveFailures }` only (`server/routine-health.ts:7`). `consecutiveFailures` counts failed and missed runs until the first completed. A cancelled run neither counts nor breaks the count. A counted skip row that is not told is not a failure (`server/routine-health.ts:16-35`).
@@ -7546,6 +7727,13 @@ resume that puts back the earlier state (`b63ecc7cb`). See "Changes up to
 ## 9. Not verified
 
 No reader ran a test. Each statement about a test comes from its source.
+
+**The routine list in v0.1.198 (`464a8dcacc`)**
+
+- The figure "about 8,900" run visits and "about eighty places" come from the commit message. Nobody counted them.
+- How often each of the 11 remaining `listRoutines().find(` lines and each one-routine look-up in a loop runs (section "Changes up to `68e42e6e61`", point 5).
+- Whether `approvalShape` and the author check of the Cloud home start need the health of a routine, or could use `routineHeld` (`server/cloud-home-settle.ts:48`, `:80`).
+- The callers of `heldRoutineOf` that the reader checked use the object only for an access or a visibility answer (`server/host/bot-access-gate.ts:72-83`, `server/host/private-records.ts:33-34`). The other callers of `routineHeld` in `server/index.ts` are not traced.
 
 **The routine manager**
 

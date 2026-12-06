@@ -41,6 +41,13 @@ section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
 place at `b73c43d5e` of each line of `server/index.ts` that the section
 "Changes up to `54a74441f`" cites.
 
+**Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198.** The
+update reads only the owned commits of batch 22 in
+`2bd09a761d..68e42e6e61`. The sections "Changes up to `68e42e6e61` (v0.1.198)"
+(the thread rows) and "Changes up to `68e42e6e61` (v0.1.198): the
+transcript cache and the room usage", and each statement marked "(changed
+in v0.1.198)", are at that commit.
+
 **Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197.** The
 update reads only the owned commits of batch 21 in
 `26a102f16..2bd09a761d`. The section "Changes up to `2bd09a761d`
@@ -990,6 +997,157 @@ and the text checked at `2bd09a761d`):
 | `server/routes/internal-threads.ts:200`, `:201`, `:202-204` (v0.1.195, item 1.6) | `:204`, `:205`, `:206-208` | `close_thread` |
 | `server/thread-bot-index.ts` (46 lines in section 2.1) | 50 lines | |
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This part reads stage (b) of Threads in SQLite (`37ad3184ba`, #8810) and
+the registry write after a failed rename (`b2881446e3`, #8794). Each line
+is at `68e42e6e61`. A mark "(changed in v0.1.198)" in sections 1 to 8
+points to it. The full record of the rows is in
+[`store-and-data-format.md`](store-and-data-format.md), section "Changes
+up to `68e42e6e61` (v0.1.198): the thread rows".
+
+1. **Each thread is also a row in `registry.db`.** After each write of
+   `bots.json` or `groups.json`, the threads whose text changed are written
+   to a table `threads`, one row for each thread, in a later turn of the
+   event loop (`server/registry-dual.ts:171-179`,
+   `server/registry-rows.ts:272-311`). The row holds the thread id, the
+   owner (a bot or a room), the place in the list (`seq`) and the exact
+   text of the thread in the file (`server/registry-db.ts:31-38`). Nothing
+   reads the rows. The thread list, the API and the window still use the
+   JSON and memory (`server/registry-dual.ts:1-5`).
+2. **What the thread list keeps.** The order of the rows is the order of
+   the list: new threads at the start get a lower `seq`, new threads at the
+   end a higher one (`server/registry-rows.ts:86-91`). A thread id that is
+   repeated in one bot has one row, for its first place, as `taskIn`
+   answers (`:90`). A thread id in two bots has one row, of the owner that
+   was written last. The verifier counts it as a duplicate, not as missing
+   (`server/registry-verify.ts:236-238`).
+3. **A thread change writes less text.** A save that names its threads
+   makes again only the text of those threads of the named bot. The other
+   threads keep their text from the last write while they are the same
+   objects (`server/bots-text.ts:73-114`, `:168-177`). The commit message
+   gives a bot with 11,168 threads as the case. The file is still written
+   whole, so the bytes on disk do not get smaller.
+4. **A delete of threads names only the owner's record**
+   (`server/registry-store.ts:229-233`). A new thread that the delete opens
+   is named with `changedInPlace` (`:58-63`). The rows of the deleted
+   threads go in the next row commit (`server/registry-rows.ts:130`).
+5. **A change in place that no save named.** In tests and fixture
+   servers, `OMB_THREAD_ROWS_CHECK=1` checks that a save that names threads
+   named every thread it changed, and `trace` prints the line that set the
+   field (`server/thread-rows/checks.ts:49-69`,
+   `server/thread-rows/trace.ts:1-9`). In production the verifier finds
+   such a change within 30 minutes, writes the rows from memory and queues
+   a whole save of `bots.json` (`server/registry-verify.ts:259-284`). The
+   known open risk stays: a crash before the whole save loses the change
+   (`server/bots-text.ts:8-12`).
+6. **The column `routine_run_id`** is a virtual column from
+   `$.routineRunId` of the record, with a partial index
+   (`server/registry-db.ts:37`, `:40`). Stage (b) does not read it.
+7. Section 5 of `changelog.md`, "One slow or stuck part blocks all the
+   others": a thread change of a bot with thousands of threads no longer
+   makes the text of every thread again (point 3). The start of the rows
+   and each repair run in slices of 5 ms
+   (`server/registry-rows.ts:196-197`). A bot still has no limit of
+   threads.
+8. **The list of threads for a bot's tool reads the visibility gate one
+   time.** `464a8dcacc` (the routine list) makes the route get one gate for
+   the whole list, `deps.shownIn?.() ?? deps.shown`
+   (`server/routes/internal-threads.ts:55`). Each row passes this gate to
+   `queuedReason` (`:90`). Before, each row passed `deps.shown`. A test
+   lists 40 threads and checks that `shownIn` runs one time
+   (`server/routine-list.test.ts:405-428`).
+
+## Changes up to `68e42e6e61` (v0.1.198): the transcript cache and the room usage
+
+This part reads `8520873f20` (the transcript cache on a small box) and the
+room usage part of `c84d30bc90` (a Cloud's wake reads less). Each line is
+at `68e42e6e61`. A mark "(changed in v0.1.198)" in sections 3 to 8 that
+names this part points to it. The other effects of these commits (idle
+engines, the start of the server) are in
+[`engine-process-lifecycle.md`](engine-process-lifecycle.md) and
+[`headless-server.md`](headless-server.md).
+
+1. **The cache of parsed transcripts is smaller on a small box**
+   (`8520873f20`). The cache keeps the parsed messages of a thread in
+   memory, so a read does not go to `messages.db` again.
+   - The cap is 48 MiB (`48 * 1024 * 1024` bytes) on a box of 2.5 GiB or
+     less, else 256 MiB (`server/thread-cache.ts:13-19`). The value of
+     `OMB_THREAD_CACHE_MB` still wins, also counted in MiB (`:17-18`). The
+     cap is computed once when the module loads (`:20`).
+   - The box line is new: `SMALL_BOX_BYTES` is 2.5 GiB
+     (`server/box-memory.ts:19-22`). The box memory is the container limit
+     when one is set, else the machine memory, read once for each process
+     (`:12-17`, `:24-28`).
+   - The cap counts string lengths. The comment says that this is "about
+     half what V8 holds for them" (`server/thread-cache.ts:13-14`). So the
+     real memory is near 96 MiB on a small box and 512 MiB on a larger box.
+     This is from the comment, not measured.
+   - On a Cloud, `OMB_THREAD_CACHE_MB` is now on the list of settings that
+     the supervisor passes to the server. The comment: a limit "the Admin
+     may tune per plan", unset by default (`server/cloud-home-start.ts:78-80`).
+2. **An idle transcript leaves the cache on a timer** (`8520873f20`, on
+   every box). Before, an idle transcript left only when another read came.
+   Now the first entry starts a timer of 60 s with `unref`, and the last
+   entry that leaves stops it (`server/thread-cache.ts:79`, `:98`,
+   `:129-134`). The timer runs the sweep: a transcript that nobody read or
+   wrote for 10 min leaves, except a busy thread (`:11-12`, `:136-145`).
+3. **The other transcripts keep a quarter of the cap** (`8520873f20`, on
+   every box). Past the cap, the least recently used transcripts leave, but
+   never a protected one: the one just read, a busy thread, or one read in
+   the last 5 s (`server/thread-cache.ts:21`, `:118`). The removal now stops
+   when the transcripts that are not protected hold a quarter of the cap or
+   less (`:109-111`, `:122`). The comment gives the case: one very large
+   conversation in a running turn. Before, that case removed every other
+   transcript, and each next read went to `messages.db` again. So the cache
+   can now hold the protected transcripts plus a quarter of the cap, and
+   more than the cap.
+4. **The room usage totals read only what is new** (`c84d30bc90`).
+   `GroupUsageReader` adds the usage rows of the room threads from the
+   ledger files `usage/<YYYY-MM>.jsonl` (`server/group-thread-usage.ts:155-198`).
+   - With no room, nothing is read (`:139-142`, `:156`). The server gives
+     `() => store.groups.length > 0` (`server/index.ts:4040`).
+   - The reads come at start (`server/index.ts:4041`), after each room turn
+     (`:6776-6777`), at each `GET /api/bots`
+     (`server/routes/threads.ts:117`), and at the first `forThread`
+     (`server/group-thread-usage.ts:200-201`).
+   - A month file that only grew is read from where the last read stopped.
+     The reader first checks the 64 bytes before that point. A file that
+     shrank, has another inode, or other bytes there is read whole again
+     (`:58-62`, `:86-100`). A last line with no newline is kept apart and
+     read again with what follows (`:64-72`).
+   - The totals of each month, as far as read, are saved in
+     `room-usage.json` in the data folder (`:102-106`). The save is at once
+     after a month was read whole, else at most each 5 min
+     (`ROOM_USAGE_SAVE_MS`, `:105`, `:144-153`, `:196`). The write is
+     atomic, mode 0600, not durable, and a failed write is ignored
+     (`:125-128`). So a start reads only what was added since the last save.
+   - A missing or damaged `room-usage.json`, or one with a wrong shape,
+     gives no saved state, and every month is read whole (`:115-123`). The
+     next save writes over it. It is a cache of the ledger, so no total is
+     lost.
+   - Still: the reads are synchronous on the main thread. Each refresh that
+     finds a change adds the totals of all months again (`:184-192`).
+   - The commit text: before, every month file was read whole after every
+     turn and every `GET /api/bots`.
+5. Section 5 of `changelog.md`:
+   - "One slow or stuck part blocks all the others": item 4 removes most of
+     the reads of the ledger. Item 3 stops a busy large thread from making
+     each other read go to the database.
+   - "Work that grows with the number of threads or runs": the room totals
+     still grow with the number of months and room threads (item 4).
+   - "A file written over after a failed read": `room-usage.json` is
+     written over after a failed parse (item 4), but it is a cache that the
+     ledger rebuilds.
+   - "State lost at a restart or a crash": at most 5 min of read position
+     is lost, and the next start reads that part again.
+6. **Lines that moved.** `server/thread-cache.ts` has 146 lines (123 in
+   section 2.1). `server/box-memory.ts` has 44 lines (39 in section 2.1):
+   the five new lines are at `:19-23`. So `server/box-memory.ts:14-23`
+   (section 3.14) is now `:12-17` and `:24-28`. `server/group-thread-usage.ts`
+   has 205 lines. `server/bot-thread-limits.ts` does not change, so the
+   limit of parallel threads does not use the new box line.
+
 ## 2. Files read completely
 
 Nine subagents read the files in nine groups. Each one read its files from
@@ -1113,6 +1271,13 @@ completely at `2bd09a761d`: `server/thread-bot-index.ts` (50 lines) and
   88, 555-556, 658, `packages/phone-protocol/src/task-provenance.ts`
   34-46, `server/headless-cli.e2e.test.ts` 40-66, and the anchors of the
   table "Lines that moved".
+- For the update to `68e42e6e61` (v0.1.198), the transcript cache and the
+  room usage, at `68e42e6e61`: read completely `server/thread-cache.ts`
+  (146), `server/group-thread-usage.ts` (205) and `server/box-memory.ts`
+  (44). Read in ranges `server/index.ts` 4038-4052, 6774-6779,
+  `server/routes/threads.ts` 114-119 and `server/cloud-home-start.ts`
+  76-83. The diffs of `8520873f20` and `c84d30bc90` were read for these
+  files.
 
 ### 2.3 Claims that the lead checked against the code
 
@@ -1664,7 +1829,7 @@ Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`
 | Ceiling | 16 | `bot-thread-limits.ts:5` |
 | Default, no memory gate | `min(16, max(3, round(memory / 2 GiB)))` | `:15-18` |
 | Default, memory gate on (a Cloud) | 16, and the gate decides | `:16` |
-| Memory | the container limit when one is set, else the machine memory, read one time for each process | `server/box-memory.ts:14-23` |
+| Memory | the container limit when one is set, else the machine memory, read one time for each process | `server/box-memory.ts:14-23` (changed in v0.1.198: at `68e42e6e61` the lines are `:12-17`, `:24-28`. The limit does not use the new small-box line) |
 | Saved setting | `threads.maxConcurrentPerBot`, integer 1 to 16 | `server/config.ts:270` |
 | Starter plan, person and routine work | 1 | `bot-thread-limits.ts:22` |
 | Starter plan, work that a bot started | 16 | `:28-30` |
@@ -2052,17 +2217,19 @@ behind marker files (`store-and-data-format.md` section 3.6).
 | the index of due hand-off threads (changed in v0.1.190; `server/host/finished-work.ts:141`) | bot id | no: rebuilt from `openedBy.closesAt` at start |
 | the queue map of `steer-queue.ts` | thread id | no: rebuilt from `chat_followups` |
 | `openedThreads` (5 for each turn) | the turn's capability | yes, by design |
-| the regenerate guard, the transcript cache | thread id | yes, harmless |
+| the regenerate guard, the transcript cache (changed in v0.1.198: 48 MiB on a box of 2.5 GiB or less, else 256 MiB, and a 60 s timer. See "Changes up to `68e42e6e61` (v0.1.198): the transcript cache and the room usage", items 1 to 3) | thread id | yes, harmless |
 
 ### 4.4 Files
 
 | File | What |
 |---|---|
 | `bots.json` | all bots and their thread records, one line of JSON, mode 0600 |
+| `registry.db` | since v0.1.198, a copy of each thread of `bots.json` and `groups.json` as one row, written after the JSON, read by nothing yet, mode 0600 (`server/registry-db.ts:11`, `:31-38` at `68e42e6e61`) (changed in v0.1.198) |
 | `messages.db` | transcripts, `thread_state`, `chat_followups` (the queue) |
 | `events/<threadId>.ndjson`, `native/<threadId>.ndjson` | the event logs of a thread |
 | `task-workspaces/<bot>/<thread>/` | the own working folder of a thread |
 | `thread-starters.json` | who a thread is for, at most 50,000 entries |
+| `room-usage.json` | since v0.1.198, the usage totals of the room threads for each month file of the ledger, as far as read. A cache, mode 0600 (`server/group-thread-usage.ts:102-106`, `:125-128` at `68e42e6e61`) (changed in v0.1.198) |
 
 ### 4.5 The HTTP API for threads
 
@@ -2469,7 +2636,7 @@ Where the documents of the reference disagree with its code:
 | "Busy" and races between bots | busy is per thread (`server/index.ts:2179-2181`). No race in one process: the checks and the take are in one tick (`:7406-7663`). Traces remain: the bot-level slot of rooms (`server/store.ts:278-279`), `bot.busy` in three callers, the window's fallback to `bot.busy` (`src/state/store.tsx:372`, `src/components/thread-tabs.ts:36`). In v0.1.190 a room turn is busy for its room thread, and one bot runs several room threads within its limit. A busy one-to-one thread still holds every room turn of the bot, and a room turn still refuses a one-to-one turn (`server/index.ts:4150-4153`, `:7485-7486`; `server/store.ts:1628-1632` at `54a74441f`) (changed in v0.1.190) | points 1 and 2 |
 | One conversation for each bot (reversed) | the selected thread on the server, the bot copies its values (`server/store.ts:2126-2131`), the old-client guard (`server/routes/pinned-client-thread.ts:9-14`), the load makes a thread for a bot with none (`server/store.ts:483-494`) | point 12. We skip the one-conversation stage (D14) |
 | "Busy" as a flag of the bot (reversed) | `legacyActivities` and `bot.busy` stay (`server/store.ts:1601-1636`) | point 2 |
-| Memory and the number of processes | 3 to 16 from memory, 16 and a memory gate on a Cloud, the limit plus one for the main thread, the default frozen by the first save | points 5, 6 and 7 |
+| Memory and the number of processes | 3 to 16 from memory, 16 and a memory gate on a Cloud, the limit plus one for the main thread, the default frozen by the first save. In v0.1.198 the transcript cache holds 48 MiB on a box of 2.5 GiB or less, else 256 MiB (`server/thread-cache.ts:16-19` at `68e42e6e61`) (changed in v0.1.198) | points 5, 6 and 7 |
 | State lost at a restart | busy loads idle, the queue survives, a running direct turn is dropped with no notice, `requestPending` is never read at start. In v0.1.190 a pending automatic title is only in memory (`server/host/thread-titles.ts:17-23` at `54a74441f`). The due close of a hand-off thread is saved on the thread (`packages/phone-protocol/src/task-provenance.ts:13-15`) (changed in v0.1.190) | point 3, and a restart rule for chat threads in step 8 |
 | A turn or a wait that does not end | the v0.1.151 fix frees a thread that nothing holds. A turn parked on a person and the memory gate have no deadline. After v0.1.187 a sweep frees a room thread that a gone turn held (`server/host/room-speaker.ts:27-38` at `fa1a92378`) (changed after v0.1.187). In v0.1.190 a one-shot hand-off thread of failed or stopped work closes (`server/host/finished-work.ts:233-247`). A follow-up title attempt has no time limit, and while it is pending no other title starts (`server/host/thread-titles.ts:63-64` at `54a74441f`) (changed in v0.1.190) | the slot is freed by the same step that writes the turn end (P27, P37) |
 | The same work done or delivered two times, or lost | a dispatching queue row never runs again. A queued message whose start throws is dropped | point 8 |
@@ -2571,3 +2738,19 @@ Not verified in the update to `eb9059671`:
   (`server/routes/tasks.ts:215-216`).
 - The test `server/host/handed-thread-title.test.ts` at `eb9059671` was
   not read. Only the commit message names it.
+
+Not verified in the update to `68e42e6e61` (section "Changes up to
+`68e42e6e61` (v0.1.198): the transcript cache and the room usage"):
+
+- That the cache uses about twice its counted bytes in V8. This is from
+  the comment (`server/thread-cache.ts:13-14`). It was not measured.
+- The tests `server/thread-cache.test.ts` and
+  `server/group-thread-usage.test.ts` at `68e42e6e61` were not read. The
+  facts come from the code.
+- The time that a whole read of the ledger took before this change. The
+  commit text gives no number.
+- A month file that is written again in place with the same inode, a size
+  that is not smaller, and the same 64 bytes before the saved point gives
+  wrong totals. This is a reading of `server/group-thread-usage.ts:88-95`.
+  The ledger only appends (`:59`), so the case was not looked for.
+- Whether a workspace backup copies `room-usage.json`. Not searched.

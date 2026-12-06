@@ -417,3 +417,67 @@ of its table.
   private folder, and the turn end deletes the folder
   (`server/drivers/claude.ts:924-934`, `:1108-1110`). Item 2 holds. Item 1
   is marked "Overtaken by v0.1.195" above.
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The update read the owned commits of batch 22 in `2bd09a761d..68e42e6e61`
+(v0.1.198). The research file has the facts in its section "Changes up to `68e42e6e61` (v0.1.198)". Each
+line of the reference here is at `68e42e6e61` (the tag v0.1.198), unless a
+line names another commit. The agent numbered the proposals with the
+prefix ZA. The main session gives the P-numbers.
+
+- **P1626 (steps 9 and 11, with P70). One box profile sets each memory
+  limit.** The composition root reads the memory of the box one time at
+  start: the cgroup limit when there is one, else the memory of the
+  computer. From it, `bot-core` makes one `BoxProfile`. The profile holds
+  each limit that depends on memory: the number of idle engines, the idle
+  time, the memory and threads of the analytics engine, the size of the
+  transcript cache and the number of model-list reads at start. A setting
+  can change each limit. The status page shows each limit and its source.
+  - Kind: better than the reference.
+  - **Problem in the reference:** five modules now read one small-box line
+    of 2.5 GiB (`server/box-memory.ts:21-22`), but each module keeps its
+    own numbers and its own setting: `server/drivers/session-idle.ts:109-120`
+    (`OMB_IDLE_ENGINES_MAX`), `server/data/engine.ts:100-110`
+    (`OMB_DUCKDB_MEMORY_LIMIT`), `server/thread-cache.ts:16-19`
+    (`OMB_THREAD_CACHE_MB`) and `server/startup-model-catalog.ts:132`. The
+    numbers already drift: the comment at
+    `server/drivers/session-idle.ts:44-46` says "under 3 GB" for a test
+    that uses the 2.5 GiB line (`:48`). At `2bd09a761d` the line was
+    1.5 GiB in `session-idle.ts:54` only, so a 2 GB Starter Cloud kept up
+    to 4 engines idle. The release problem: "Memory and the number of
+    processes" of section 5 (for example v0.1.192: "its caches are now
+    bounded"). This case is from the commits `8520873f20` and `c84d30bc90`
+    of v0.1.198, not from a release note.
+  - Done when: a test makes a profile of 2 GiB and a profile of 16 GiB and
+    checks each limit. A test sets each setting and checks that the status
+    page names the setting as the source.
+  - Why: one table of limits cannot drift, and a person can see why the
+    server keeps one idle engine.
+
+- **P1634 (step 9). The model-list reads at start go through a queue with a
+  limit from the box profile.** On a small box (P1626) the engine host reads
+  the model lists at start one at a time. A turn that needs the list of its
+  engine moves that read to the front. Each wait has a limit, as in the
+  reference.
+  - Kind: follows the reference. On a small box the reference runs the
+    reads one at a time, after the first engine read and then the status
+    read or 15 s (`server/startup-model-catalog.ts:132-187`). A turn skips
+    the queue (`:168`, `:171-176`). A read with no saved list starts at
+    once (`:227-229`).
+  - Done when: a test with a fake driver and three engines checks the
+    order of the reads, the move to the front, and the limit of each wait.
+  - Why: a small box does not start three engines at the same time only
+    to refresh lists.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+- **P70 (a limit on engine processes).** On a small box only one engine
+  may stay idle, its idle time is 150 s, and no engine is started before a
+  turn needs it (`server/drivers/session-idle.ts:54`, `:82`, `:109`,
+  `:118`, `:251-255`). On
+  a larger box the cap is one engine for each 2 GiB, from 4 to 8 (`:119`).
+  On a small box the account read of the CLI engine runs only
+  `auth status` and does not start a whole engine
+  (`server/drivers/claude-sign-in.ts:116-120`). This supports the single
+  gate of P70, with the numbers from P1626.

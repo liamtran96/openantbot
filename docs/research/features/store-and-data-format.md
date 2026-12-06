@@ -6,6 +6,13 @@ the data folder). It is for steps 6 and 8 of
 [`../../plan/README.md`](../../plan/README.md): settings and the data folder,
 and the SQLite store with the event log of a thread.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The update
+reads only the owned commits of batch 22 in `2bd09a761d..68e42e6e61`. Two sections
+have the changes, with lines at `68e42e6e61`: "Changes up to `68e42e6e61`
+(v0.1.198): the thread rows" and "Changes up to `68e42e6e61` (v0.1.198):
+the start reads less of `messages.db`". A mark "(changed in v0.1.198)"
+points to them.
+
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The update
 reads only the owned commits of batch 21 in `26a102f16..2bd09a761d`.
 
@@ -580,7 +587,8 @@ change is still `git diff 26a102f16 2bd09a761d`.
        `server/workspace-backup-thread-rows.test.ts:42-51`).
    - The design says that the file "can hold private threads inline", so
      "none of them may be carried" (`docs/design/threads-in-sqlite.md:846`).
-     That exclusion is planned for stage (b), which is not in 0.1.197. So
+     That exclusion is planned for stage (b), which is not in 0.1.197
+     (v0.1.198 adds stage (b) and the exclusion, changed in v0.1.198). So
      a 0.1.197 backup still carries the file when it exists. No release
      writes it yet, so this is a gap between the plan and the code, not a
      leak today.
@@ -617,7 +625,7 @@ change is still `git diff 26a102f16 2bd09a761d`.
      | (d) the flip | 0.1.200 or later | A flip for each folder, `bots.before-rows.json`, a daily `VACUUM INTO` copy | 3/3 |
 
    - **The plan slipped.** Stage (b) was planned for 0.1.197. 0.1.197 has
-     no stage (b) code (point 2).
+     no stage (b) code (point 2). v0.1.198 has it (changed in v0.1.198).
    - What stage (a) does in the code:
      - `commitBotChange` and `commitGroupChange` take a required
        `ThreadChange` (`server/store.ts:629-635`). A `ThreadChange` is
@@ -790,6 +798,355 @@ The lines of `server/data-format.ts` up to 44 do not move. Every hunk of
 `git diff 26a102f16 2bd09a761d -- server/store.ts` keeps its size, so no
 line of `server/store.ts` moves.
 
+## Changes up to `68e42e6e61` (v0.1.198): the thread rows
+
+This section reads two commits of batch 22 in the range
+`2bd09a761d..68e42e6e61`: stage (b) of Threads in SQLite (`37ad3184ba`,
+#8810) and the registry write after a failed rename (`b2881446e3`,
+#8794). Each line number in this section is at `68e42e6e61`. A mark
+"(changed in v0.1.198)" in sections 1 to 8 points to it.
+
+1. **The data format did not change.** The released record changes only
+   its version to `0.1.198`. `writes` and `reads` stay at 2
+   (`server/data-format-released.json:1-5`). The rows of stage (b) need no
+   new format, because the JSON stays the only truth.
+2. **0.1.198 writes `registry.db`.** This corrects point 2 of the section
+   "Changes up to `2bd09a761d`" for this release. Stage (b), planned for
+   0.1.197, is in 0.1.198 and is on by default.
+   - The file: `<data>/registry.db`, mode 0600, made at the first open
+     (`server/registry-db.ts:11`, `:63-67`). Schema version 1 in
+     `user_version` (`:14`, `:71-83`).
+   - The pragmas: `busy_timeout = 100`, WAL, `synchronous = NORMAL`,
+     `fullfsync`, `checkpoint_fullfsync`, `journal_size_limit` 16 MiB,
+     `wal_autocheckpoint = 0` (`server/registry-db.ts:18-26`).
+   - Table `threads`: `thread_id` (primary key), `owner_kind` (`bot` or
+     `group`), `owner_id`, `seq`, `record` (valid JSON text), and a virtual
+     column `routine_run_id` from `$.routineRunId`. Two indexes: on
+     `(owner_kind, owner_id, seq)`, and a partial index on
+     `routine_run_id` (`server/registry-db.ts:31-40`).
+   - Table `registry_meta (key, value)`. The keys are `identity.bots`,
+     `identity.groups`, `backfill`, `written_by`, `layout` (`"json"`)
+     (`server/registry-rows.ts:295`, `:542-543`), `verify` and
+     `flip_blocked` (`server/registry-verify.ts:289-290`).
+   - Table `tombstones`: made, and not used until stage (c)
+     (`server/registry-db.ts:28-29`, `:42-47`).
+   - One row for each thread of each bot in `bots.json` and of each room
+     in `groups.json`. The `record` is the exact text that the thread has
+     in the file (`server/registry-rows.ts:1-4`, `server/bots-text.ts:1-4`).
+     A thread id that is repeated in one owner has no second row
+     (`server/registry-rows.ts:90`, `:112`).
+   - `seq` keeps the list order. A kept row keeps its seq. New threads at
+     the start count down, new threads at the end count up, a deletion
+     leaves a gap, and any other change of order numbers the owner again
+     (`server/registry-rows.ts:86-91`, `:121-125`).
+   - The identity of a file is a sha256 that is folded from the hash of
+     each owner. The hash of an owner comes from its own text and the
+     sha256 of each thread text (`server/bots-text.ts:116-138`).
+3. **When the rows are written.**
+   1. `writeBots` writes `bots.json` with an atomic rename. If the write
+      throws, it throws again before it tells the rows
+      (`server/registry-store.ts:157-162`). After a write, or after a skip
+      of the same text, it calls `written("bots", texts)` (`:169-170`).
+      `writeGroups` does the same (`:173-179`).
+   2. `DualRegistry.written` keeps the texts, marks the file as owed, and
+      queues one flush with `setImmediate`
+      (`server/registry-dual.ts:171-179`, `:137-141`).
+   3. In the next turn of the event loop, one SQLite transaction holds the
+      rows of every file that this turn wrote. So the four bookkeeping
+      saves of one turn are one commit (`server/registry-dual.ts:103-121`,
+      `docs/design/threads-in-sqlite.md:425-429` of the reference).
+   4. The flush writes only the owners whose text changed, and the new
+      identity of the file. All of it is one `BEGIN IMMEDIATE ... COMMIT`
+      (`server/registry-rows.ts:272-311`, `:362-371`).
+   5. The record of what the rows hold (`held`) moves only after a commit
+      that succeeds (`server/registry-rows.ts:306-308`).
+   - So a row is always written after the JSON rename, in a later turn.
+     Nothing reads the rows in 0.1.198 (`server/registry-dual.ts:1-5`).
+     The JSON stays the truth until the flip of a folder, stage (d), which
+     is not built (`server/registry-db.ts:1-4`).
+4. **The start of the rows.** The listen line of the server calls
+   `startThreadRows()` (`server/index.ts:15017`). The rows start 5 s
+   later, so that they do not meet the health probes of a fresh start
+   (`server/registry-dual.ts:257-269`).
+   1. The first start (no `backfill` marker): `DELETE FROM threads`, then
+      every row. It commits every 200 rows, and the marker and the
+      identities are in the last commit (`server/registry-rows.ts:201`,
+      `:504-544`).
+   2. A later start trusts a file whose stored identity is equal to the
+      identity of the file. It compares the other file owner by owner
+      with the rows and writes the differences (`:509-513`).
+   3. Rows of an owner that is in neither file are deleted only when both
+      files were read without an error (`:531-541`).
+   4. All this work runs in slices of about 5 ms, one slice in each turn
+      (`:196-197`, `:435-468`). The text read at load is split into
+      records and threads a few hundred kilobytes at a time, and is never
+      given to one `JSON.parse` (`server/registry-dual.ts:217-241`). A save
+      during this work waits, and its rows go when the work ends
+      (`server/registry-rows.ts:273-274`, `server/registry-dual.ts:65`,
+      `:122`).
+5. **A crash between the JSON rename and the row commit.** The stored
+   identity is then not equal to the file. At the next start the file is
+   not trusted, and its owners are compared and written again
+   (`server/registry-rows.ts:510`, `:513`). A crash inside the first
+   backfill leaves no marker, so the backfill starts again
+   (`:495-503`). The tests kill a child process at these two points
+   (`server/registry-rows-faults.test.ts:1-4`).
+6. **Failures of the rows never stop a save.**
+   - A commit that fails is rolled back. The file is marked stale,
+     `writeFailures` goes up, and one log line is written for each run of
+     failures (`server/registry-rows.ts:297-304`, `:643-654`).
+   - A damaged file (SQLite codes 11 and 26) is removed and made again
+     from the JSON in a later turn (`server/registry-db.ts:102-108`,
+     `server/registry-rows.ts:470-480`, `:637-648`).
+   - A file that is deleted or replaced under the server: a flush looks at
+     the inode at most once a second, then builds the file again
+     (`server/registry-rows.ts:59-60`, `:617-627`).
+   - An open or a start that fails: the state is `failed`, and it tries
+     again after 1 minute, then after two times as long each time, up to
+     6 hours (`server/registry-rows.ts:663-683`).
+   - A file of a later release (`user_version` above 1): the rows stay off
+     for this run, and the file is not touched
+     (`server/registry-db.ts:50-57`, `server/registry-rows.ts:257`).
+   - Checkpoints: PASSIVE each 30 s when the WAL is above 1 MB and no
+     commit came in the last second, forced at 16 MB, and PASSIVE at close
+     (`server/registry-rows.ts:61-64`, `:411`, `:689-702`, `:342-347`).
+   - The maintenance flush and the stop close the rows
+     (`server/index.ts:11874`, `:15133`). The close commits what is owed,
+     then drops the rest. The next save opens the rows again and compares
+     them with the files, because a restore can replace both
+     (`server/registry-dual.ts:143-150`, `server/registry-rows.ts:273`,
+     `:334-353`).
+7. **The verifier** compares the rows with memory, not with the file.
+   - A pass starts when the rows are ready, then every 30 minutes
+     (`server/registry-dual.ts:63`, `server/registry-verify.ts:81`,
+     `:270-273`). It reads 100 rows at a time in slices of 5 ms, one slice
+     in each turn (`:62`, `:80`, `:134-163`). It waits while a batch of
+     saves is open (`server/save-batch.ts:25-26`,
+     `server/registry-verify.ts:118`).
+   - It skips a thread that a save named and did not write yet, and an
+     owner whose last row write failed (`server/registry-verify.ts:192-198`).
+   - When it finds a difference, it writes one log line, sets the clean
+     streak to 0, writes `flip_blocked = "mismatch"` and its counts in
+     `registry_meta`, and writes each owner that differs again from memory
+     (`server/registry-verify.ts:259-269`, `:286-292`). After the repair of
+     a bot it queues a whole save of `bots.json` (`:282`,
+     `server/registry-dual.ts:61`).
+   - It does not turn the rows off, does not fall back and does not tell
+     the doctor. Its counts go to the Cloud health report
+     (`server/registry-dual.ts:158-163`, `:287-291`,
+     `server/cloud-health.ts:371-372`).
+8. **The switch.** `threadRowsSwitch` decides in this order
+   (`server/thread-rows-switch.ts:17-25`):
+   1. `OMB_THREAD_ROWS=off` or `shadow` in the environment. The value
+      `shadow` wins over a remote `off` (`:19`).
+   2. The remote flag: off for the versions in `rowsOff`, or for all with
+      `"*"` (`server/thread-rows/flag.ts:63-66`).
+   3. The release default, `shadow` (`server/thread-rows-switch.ts:13`).
+   - The Store reads it when it makes its registry
+     (`server/store.ts:269`, `server/registry-dual.ts:248-255`). With
+     `off`, the Store uses the plain `JsonRegistry`, and `registry.db` is
+     never opened (`server/registry-dual.ts:252-254`).
+   - The remote flag is `announcements/thread-rows.json` on the main
+     branch of the reference, with the shape
+     `{ updatedAt, rowsOff, flipHold }` (`server/thread-rows/flag.ts:18-23`).
+     The copy in the release has `rowsOff: []` and `flipHold: false`
+     (`announcements/thread-rows.json:1-5`). Stage (b) does not use
+     `flipHold`.
+   - It is asked for at a random time in the first minute after the
+     listen, then each hour plus or minus 5 minutes
+     (`server/thread-rows/flag.ts:75-95`). Each `GET /api/announcements`
+     also asks, unless the environment says off
+     (`server/routes/announcements.ts:19-21`). The timer runs only while
+     the rows are on and announcements are not disabled
+     (`server/registry-dual.ts:263`).
+   - A new copy that says off for this version stops the rows at once,
+     with no restart. A new copy never turns the rows on
+     (`server/registry-dual.ts:271-280`).
+9. **Other files of the store.**
+   - The doctor has a new check, `registry-db`, after the check of
+     `messages.db` (`server/doctor/run.ts:25`). At server start it does
+     not read the file (`server/doctor/checks/registry-db.ts:41`). With
+     `doctor --data` it runs `PRAGMA quick_check(20)`. The fix of a
+     damaged file copies `registry.db`, `-wal` and `-shm` to the doctor
+     backup and removes the files (`:15-29`, `:43-56`).
+   - `registry.db` is a private file for the mode check
+     (`server/doctor/checks/secret-modes.ts:11`).
+   - The scanner fingerprint adds `registry.db` and its WAL
+     (`server/sentinel/scan.ts:95`). This is the change that the design
+     asked for before stage (c).
+   - A workspace backup leaves out `registry.db` and its copies, and a
+     Cloud backup stage takes a snapshot of it. The facts are in
+     [`workspace-backup.md`](workspace-backup.md).
+   - A narrowed save of `bots.json` now writes again only the named
+     threads of a named bot. `groups.json` is built from one text for each
+     room thread too, and is always whole (`server/bots-text.ts:149-200`,
+     `server/registry-store.ts:173-179`). The facts are in
+     [`threads.md`](threads.md).
+10. **A save that failed just after its rename** (`b2881446e3`).
+    - Before: if `writeFileAtomic` threw after its rename took effect,
+      `commitRegistryChange` put memory back
+      (`server/registry-save.ts:33-37`), but the disk kept the change.
+      `OwnedFile` still had the text from before the failed write, so the
+      next save of memory had the same text and was skipped. A restart
+      then loaded the change that memory had undone (the commit message).
+    - Now: `OwnedFile.write` forgets its last text when the write throws,
+      so the next save writes its text (`server/atomic.ts:136-148`). The
+      test is `server/owned-file.test.ts:21-37`.
+    - Still open: the disk is ahead of memory until the next save of that
+      file. `commitRegistryChange` queues no new save after the rollback
+      (`server/registry-save.ts:33-37`). If the server stops before the
+      next save, the next start loads the undone change.
+    - The rows do not get the failed change, because `written()` is not
+      called after a throw (`server/registry-store.ts:157-162`).
+11. Section 5 of `changelog.md`:
+    - "A file written over after a failed read": the rows keep this rule.
+      They never delete the rows of owners that are absent when a file was
+      not read (`server/registry-rows.ts:531-533`). They write nothing to
+      the JSON, except the whole save of `bots.json` that a verifier
+      repair asks for (`server/registry-verify.ts:282`), which writes
+      memory, as each save does.
+    - "State lost at a restart or a crash": the rows add no loss, because
+      the JSON is still the truth and a crash makes a rebuild (point 5).
+      `b2881446e3` fixes one case in which a restart loaded a change that
+      memory had undone. The case stays open when no save comes before the
+      stop (point 10).
+    - "One slow or stuck part blocks all the others": the rows keep the
+      whole write of `bots.json` (the rows are a copy, not a reader). Each
+      start and repair step runs in slices of 5 ms, and the lock wait is
+      100 ms (points 2 and 4). A possible loop, read in the code and not
+      run: a failed flush that is not a damaged file calls `onSettled`
+      (`server/registry-rows.ts:653`), which marks both files as owed
+      again and queues a new flush (`server/registry-dual.ts:65`,
+      `:137-141`). So a lasting `SQLITE_FULL`, or a lock that another
+      process holds, makes a new try in each turn of the event loop, and
+      each try with a held lock waits up to 100 ms. The tests call
+      `flushRows()` one time for each step, so they do not show it
+      (`server/registry-rows-faults.test.ts:173-196`).
+    - Work that grows with the number of threads: a thread change no
+      longer makes the whole text of the bot again, only the named threads
+      (`server/bots-text.ts:73-114`). The file is still written whole. The
+      end of each verifier pass walks every thread of every owner in one
+      step (`server/registry-verify.ts:215-248`).
+
+Lines of the section "Changes up to `2bd09a761d`" that moved in this range
+(found with `git diff 2bd09a761d 68e42e6e61`):
+
+| Cite at `2bd09a761d` | Line at `68e42e6e61` |
+|---|---|
+| `server/registry-store.ts:109` (`JsonRegistry`) | `:119` |
+| `server/registry-store.ts:137-154` (the write of `bots.json`) | `:152-171` |
+| `server/registry-store.ts:52-68` (the new calls of `RegistryStore`) | `:50-69` |
+| `server/registry-store.ts:188-210` (the map to the old calls) | `:185-237` |
+| `server/cloud-health.ts:369` (`dataFormat`) | `:370` |
+| `server/atomic.ts:132-141` (the skip of the same text, section 3.7) | `:132-148` |
+
+The hunks of `server/workspace-backup.ts` and `server/store.ts` in this
+range keep their size, so their lines do not move.
+
+## Changes up to `68e42e6e61` (v0.1.198): the start reads less of `messages.db`
+
+This part reads `c84d30bc90` (a Cloud's wake reads less and stalls less in
+its first minute) and the data engine part of `8520873f20`. Each line number
+is at `68e42e6e61`. A mark "(changed in v0.1.198)" in section 3.5 or 3.8
+that names this part points to it. No change here touches the data format:
+no new table, no new column, no new file in the data folder of the store.
+
+1. **The doctor checks `messages.db` after the listener** (`c84d30bc90`).
+   [`headless-server.md`](headless-server.md), section "Changes up to
+   `68e42e6e61` (v0.1.198): a small Cloud's start", item 1, has the flow.
+   For the store:
+   - The check is left for later only at a start, on the first look, when
+     the file and its log are at most `START_CHECK_MAX_BYTES` (256 MiB) and
+     the log is at most `LARGE_WAL_BYTES` (64 MiB)
+     (`server/doctor/checks/messages-db.ts:15`, `:17`, `:99-104`). A larger
+     log still gets the check before the fix that folds it back. The reason
+     in the comment: "a damaged file is never folded back" (`:59-61`).
+   - The later check is the same read-only `PRAGMA quick_check(20)` with a
+     5,000 ms busy time (`:30-47`, `:64`). It runs on a worker thread 10 s
+     after the listener (`server/doctor/start.ts:58`, `:121`,
+     `server/doctor/quick-check-thread.ts:16-38`).
+   - The verdict "held by another connection" is new: SQLite codes 5
+     (`SQLITE_BUSY`) and 6 (`SQLITE_LOCKED`) give `busy: true`
+     (`messages-db.ts:23`, `:27-28`, `:43`). The start tries such a file 4
+     times, 30 s apart, then reports "Could not check messages.db"
+     (`start.ts:60`, `:84-91`). Codes 11 and 26 stay "damaged" (`:26`,
+     `:42`).
+   - The finding of the later check takes the place of the first finding
+     in the report, and the counts are made again (`start.ts:112-114`,
+     `server/doctor/run.ts:53-63`, `:152-159`). Then the version is
+     written to `doctor-state.json` (`start.ts:116`, `:72-82`).
+   - The doctor still never rewrites `messages.db`. The finding for a
+     damaged file still tells the person to put back the copy from before
+     the update or a workspace backup (`messages-db.ts:70-72`).
+2. **The live pages after a restart read the app index** (`c84d30bc90`).
+   `liveAppRows` now uses `LIVE_APP_ROWS_SQL`, with
+   `INDEXED BY messages_app` (`server/message-db.ts:679-684`). The comment:
+   without it, `ORDER BY rowid` makes SQLite 3.53 and 3.54 read the whole
+   table backwards. `messages_app` is the partial index
+   `ON messages(at) WHERE kind = 'app'` (`:76`). The rows and their order do
+   not change, and the limit stays 100. The commit text: this read ran 5 s
+   after each start and took 2.8 s cold on a 100 MB file. Test:
+   `server/message-db.test.ts`, "reads the live pages through the app rows'
+   index, in the order a whole-table read gives".
+3. **The name index of attachments is built in slices that yield**
+   (`c84d30bc90`). The index maps a stored upload name (`<uuid>.<ext>`) to
+   the threads whose messages name it. It lives in memory and is built from
+   every row of `messages` (`server/message-db-attachment-names.ts:1-17`,
+   `:28`, `:52-55`).
+   - A slice is now 128 rows, not 512 (`ROWS_PER_PASS`, `:29-31`). The
+     comment: a build that yields between slices "holds the server about
+     100 ms at most on an eighth of a core".
+   - `ready()` starts a build that yields with `setImmediate` after each
+     slice, or joins the build under way. It returns null when the index
+     is built. A failed slice is dropped, and the next query builds as
+     before (`:133-135`, `:155-160`). The store exports it as
+     `attachmentNamesReady` (`server/message-db.ts:687`).
+   - `threadsFor` still finishes a build at once when a query cannot wait
+     (`:128-131`, `:151-154`).
+   - A row written during a build goes through `written`. A slice that
+     reaches it later reads it again (`:13-17`, `:138-141`).
+   - A reopened database clears the maps and starts the build again from
+     rowid 0 (`:100-108`). Before, the build threw "messages.db was
+     reopened during the attachment-name index build".
+   - The one caller of `ready()`: a request of a Team Cloud member for an
+     attachment that the picture of a visible bot does not decide
+     (`server/index.ts:12507`, `server/bot-visibility.ts:361-377`). After the
+     wait, a session that ended gets 401.
+   - The commit text: the old build held the server 2.5-6.9 s at an eighth
+     of a CPU. The longest wait is now 0.1-0.2 s in most runs.
+   - Tests: `server/message-db-attachment-names.test.ts`, the four cases of
+     "the attachment-name index built in slices".
+4. **The data engine (DuckDB of each bot) loads later and uses less on a
+   small box.** DuckDB is not part of the store, but it keeps a database
+   file for each bot in the bot folder.
+   - `c84d30bc90`: a status read no longer loads the binding 5 s after
+     each start. When the binding files are in place, the first statement
+     loads it, and a load that fails then tells the listeners
+     (`server/data/engine.ts:836`, `:851-862`). When the files are not
+     found, one timer of `CONFIRM_INSTALLED_MS` (5,000 ms, `:82`) loads it
+     to confirm. tools/list of the data tools needs no database, so it is
+     answered with no load (`server/data/rpc.ts:15-17`,
+     `server/index.ts:12914`). A turn offers the data tools from the same
+     file check (`server/index.ts:2371`).
+   - `8520873f20`: on a box of 2.5 GiB or less
+     (`server/box-memory.ts:21-22`), each bot's DuckDB gets
+     `memory_limit` 192 MiB (`SMALL_BOX_DUCKDB_MIB`) and at most 2 threads.
+     Else a quarter of the memory, from 256 MiB to 2 GiB, and at most 4
+     threads (`server/data/engine.ts:96-110`). `OMB_DUCKDB_MEMORY_LIMIT`
+     still wins (`:107`). Test: `server/data/engine.test.ts`.
+5. Section 5 of `changelog.md`:
+   - "One slow or stuck part blocks all the others" (v0.1.114 to
+     v0.1.197): items 1, 2 and 4 take three reads off the first seconds of
+     the server. Item 3 keeps a full read of `messages.db` at the first
+     need after each start, now in slices, and a query that cannot wait
+     still reads it all at once (`message-db-attachment-names.ts:151-154`).
+   - "Work that grows with the number of threads or runs": item 2 removes
+     a whole-table read. Item 3 still reads every message row once for
+     each start, because the index is not stored.
+   - "State lost at a restart or a crash": item 1 fails safe. A stop before
+     the later check records no version, so the doctor runs again.
+   - "A file written over after a failed read": not added in the store.
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its files completely, and the
@@ -843,6 +1200,16 @@ lead checked the key claims against the code (section 2.3).
   `server/provider-icon.ts`: 14-22. `server/routes/status.ts`: 50-70.
   `server/cloud-health.ts`: 265-290. `.github/workflows/prepare-release.yml`:
   90-135. `docs/self-hosting.md`: 228-240, 1992-2040. `package.json`: 15-25.
+- The update to `68e42e6e61` (v0.1.198), the start reads less of
+  `messages.db`. Read completely at `68e42e6e61`:
+  `server/doctor/checks/messages-db.ts` (125),
+  `server/doctor/start.ts` (127),
+  `server/doctor/quick-check-thread.ts` (38),
+  `server/message-db-attachment-names.ts` (169). Read in ranges:
+  `server/message-db.ts` 60-90, 670-690; `server/data/engine.ts` 75-112,
+  795-870; `server/doctor/run.ts` 20-65, 150-160; `server/index.ts` 2371,
+  12500-12510, 12914; `server/bot-visibility.ts` 355-395. The diffs of
+  `c84d30bc90` and `8520873f20` were read for these files.
 
 ### 2.3 Claims that the lead checked against the code
 
@@ -1057,6 +1424,11 @@ by itself. None of the four is in the code:
 5. It never throws. An outer `catch` writes `[doctor] did not run: ...`
    (`:74-77`). The doctor never stops the server. Only `data-format.ts` does
    (`server/doctor/start.ts:1-5`).
+6. (changed in v0.1.198) At `68e42e6e61` the function is at `start.ts:93-127`.
+   When the server gives a `listening` hook, the `messages.db` check is
+   left until 10 s after the listener, and the state is written only after
+   it. See "Changes up to `68e42e6e61` (v0.1.198): the start reads less of
+   `messages.db`", item 1.
 
 `runDoctor` (`server/doctor/run.ts:78-163`):
 
@@ -1084,7 +1456,7 @@ The checks that repair stored data:
 | Registry | Puts back a damaged `bots.json` or `groups.json` from the newest whole `.tmp` file of a save that was cut short. With no such copy, it keeps a copy of the damaged file only. A file that this user cannot read is "not checked" | `server/doctor/checks/registry.ts:19-24`, `:72-86`, `server/doctor/files.ts:34-47` |
 | Temporary files | Moves `.tmp` files of dead processes into the backup | `server/doctor/checks/temp-files.ts:15-26` |
 | Engine runs | Moves run folders with no server and no process into the backup | `server/doctor/checks/engine-runs.ts:35-59` |
-| `messages.db` | Runs `PRAGMA quick_check(20)` (only up to 256 MiB at start). Folds a WAL over 64 MiB into the database after a copy. Never rewrites a damaged database | `server/doctor/checks/messages-db.ts:15-17`, `:61-96` |
+| `messages.db` | Runs `PRAGMA quick_check(20)` (only up to 256 MiB at start). Folds a WAL over 64 MiB into the database after a copy. Never rewrites a damaged database. (changed in v0.1.198) At a start with a WAL of 64 MiB or less, the check runs on a worker thread after the listener, and a held file is tried 4 times | `server/doctor/checks/messages-db.ts:15-17`, `:61-96`; at `68e42e6e61`: `:30-47`, `:99-104`, `server/doctor/start.ts:84-91` |
 | Private files | Sets mode 0600 on thirteen files (`server/doctor/checks/secret-modes.ts:10-18`). It was eight files at `ed8cb7278`. `9439adb87` (after v0.1.187) added the three Vault files and `mcp-oauth.json`, and `2576853d6` added `boat-sign-in.json` (changed in v0.1.190) | see `file-modes-atomic-writes-redaction.md` 3.4 |
 | Data format, lease, settings file | Report only | `server/doctor/checks/data-format.ts:12-25`, `settings-file.ts:20-22` |
 
@@ -1161,8 +1533,13 @@ Other failure cases:
 A save of `bots.json` or `groups.json` writes the whole file with
 `writeFileAtomic` and mode 0600. It skips the write when the text is the
 same as the last text written or read (`server/registry-store.ts:96-97`,
-`server/atomic.ts:132-141`). There are three kinds of save
-(`server/registry-store.ts:20-30`, `server/save-batch.ts`):
+`:120-121` at `68e42e6e61`,
+`server/atomic.ts:132-141`). Since v0.1.198 a write that throws makes
+`OwnedFile` forget its last text, so the next save is not skipped
+(`server/atomic.ts:136-148` at `68e42e6e61`). After each write, the
+rows of stage (b) follow in a later turn (section "Changes up to
+`68e42e6e61` (v0.1.198): the thread rows", point 3) (changed in v0.1.198). There are three kinds of
+save (`server/registry-store.ts:20-30`, `server/save-batch.ts`):
 
 1. **Now.** A synchronous write. `commitRegistryChange` keeps a snapshot,
    applies the change, saves, and puts the snapshot back if the save fails.
@@ -1258,6 +1635,12 @@ Writes (lines at `54a74441f`):
   open handle (`server/message-db.ts:36`, `:162-170`). The cache is
   emptied when the handle changes (`:155`, `:983`). A connection that is
   no longer the open handle prepares its own statement (`:165`).
+- (changed in v0.1.198, lines at `68e42e6e61`) The live pages read the app
+  rows through `INDEXED BY messages_app` (`server/message-db.ts:679-684`),
+  and the name index of attachments is built in slices of 128 rows that
+  yield (`server/message-db-attachment-names.ts:31`, `:155-160`). See
+  "Changes up to `68e42e6e61` (v0.1.198): the start reads less of
+  `messages.db`", items 2 and 3.
 
 `docs/verification/persistence-performance.md` measured 50 threads of 1,000
 messages. A search on the main thread blocked it for 70 to 90 ms. The
@@ -1439,6 +1822,7 @@ so they can race a running server.
 | `bots.json`, `groups.json` | JSON arrays | none | many field repairs, section 3.6 |
 | `messages.db` | SQLite, WAL | none (no `user_version`) | `ADD COLUMN`, `IF NOT EXISTS`, full-text rebuild, legacy JSON import |
 | `runtime.db` | SQLite, WAL | `version: 1` inside each row (`server/runtime/store.ts:86`) | `IF NOT EXISTS`, legacy JSON import |
+| `registry.db` (new in v0.1.198) | SQLite, WAL, a copy of the threads of `bots.json` and `groups.json` | `user_version = 1`. A higher one turns the rows off for the run (`server/registry-db.ts:14`, `:72` at `68e42e6e61`) | a damaged file is removed and made again from the JSON (`server/registry-rows.ts:470-480`) |
 | `events/<threadId>.ndjson` | one JSON event on each line | none | see `event-bus-fold.md` |
 | Other JSON stores | `server/command-allowlist.ts`, `server/fleet.ts` and others | `"version": 1`, and a higher one throws or loads empty (`CONTRIBUTING.md:183-188`) | not read |
 
@@ -1513,6 +1897,11 @@ two databases set no `cache_size`.
 | `messages.db` | WAL (`server/message-db.ts:51`) | `NORMAL`, `FULL` for follow-ups and deletes (`:51`, `:230-239`) | 5000 ms (`:51`) | 64 MiB (`:51`) | `MEMORY` (`:51`) | not set | not set |
 | `runtime.db` | WAL (`server/runtime/store.ts:237`) | `NORMAL` (`:238`) | 5000 ms (`:236`) | 64 MiB (`:239`) | `MEMORY` (`:240`) | not set | not set |
 | `bursts.db` | WAL (`server/burst/store.ts:81`) | `NORMAL` (`:82`), new in v0.1.190 | 5000 ms (`:80`) | 64 MiB (`:83`) | `MEMORY` (`:84`) | not read | not read |
+| `registry.db` (new in v0.1.198, lines at `68e42e6e61`) | WAL (`server/registry-db.ts:20`) | `NORMAL`, with `fullfsync` and `checkpoint_fullfsync` (`:21-23`) | 100 ms (`:19`). The design says 5000 ms after the flip | 16 MiB (`:24`) | not set | not set | 1 (`:14`, `:77`) |
+
+`registry.db` also sets `wal_autocheckpoint = 0` (`server/registry-db.ts:25`
+at `68e42e6e61`). A timer of the row writer runs PASSIVE checkpoints
+(`server/registry-rows.ts:689-702`) (changed in v0.1.198).
 
 ### 4.6 The Clock
 
@@ -1757,10 +2146,10 @@ Each point has a reason of one of these kinds:
 
 | Problem | What the reference does here | Our answer |
 |---|---|---|
-| State lost at a restart or a crash | `runtime.db` decides from stored rows (section 3.10). WAL with `NORMAL` can lose the last commits at a power loss. Deferred saves lose up to 1 s. A deleted `messages.db` becomes empty. A failed rename of the legacy folder starts an empty folder (`server/config.ts:686-689`) | Points 5, 7, 12. The row of `changelog.md` section 7 must cite `runtime.ts:125-155` and say if we take the fifth branch |
+| State lost at a restart or a crash | `runtime.db` decides from stored rows (section 3.10). WAL with `NORMAL` can lose the last commits at a power loss. Deferred saves lose up to 1 s. A deleted `messages.db` becomes empty. A failed rename of the legacy folder starts an empty folder (`server/config.ts:686-689`). Since v0.1.198 a save that fails after its rename is written over by the next save, but not when the server stops first (`server/atomic.ts:136-148` at `68e42e6e61`) | Points 5, 7, 12. The row of `changelog.md` section 7 must cite `runtime.ts:125-155` and say if we take the fifth branch |
 | The same work done or delivered two times, or lost | Message upsert on `(thread_id, id)`. Command receipts in one transaction. Enqueue dedupe (`server/runtime/runtime.ts:236-239`). A rerun can repeat an outward action that the port does not see. A report is at least once, a poll at most once. Parked and woken are two transactions | Points 8, 9, 10 |
 | A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22) | Points 3, 4 |
-| One slow or stuck part blocks all the others (changed in v0.1.195) | A thread lookup scanned the whole list of a bot with 10,000+ threads, at each routine tick and webhook call (fixed in `26a102f16a`). The restart read every row of `runtime.db` (fixed in `5ffaf742b3`). The keyed create still scans (`server/routes/tasks.ts:228`) | Point 14, P1536 |
+| One slow or stuck part blocks all the others (changed in v0.1.195) | A thread lookup scanned the whole list of a bot with 10,000+ threads, at each routine tick and webhook call (fixed in `26a102f16a`). The restart read every row of `runtime.db` (fixed in `5ffaf742b3`). The keyed create still scans (`server/routes/tasks.ts:228`). Since v0.1.198 the thread rows run their start and repairs in slices of 5 ms, but a lasting failure of a row commit can make a new try in each turn of the event loop (section "Changes up to `68e42e6e61` (v0.1.198): the thread rows", point 11) | Point 14, P1536 |
 | Tests that fail by chance | The runtime has a fake Clock with `now` and `monotonic`. The store tests use fake timers. Candidates: `setImmediate` waits, inode checks, real-server starts | The `Clock` trait of `changelog.md` section 7. A test of our store opens an in-memory database |
 
 ## 9. Not verified
@@ -1817,3 +2206,20 @@ Each point has a reason of one of these kinds:
   `server/registry-save.ts` (+2 after 15, +9 after 29). A cite of an older
   commit moves by the same amount only if it was still correct at
   `eb9059671`.
+- For the update to v0.1.198: the loop of a failed row commit (section
+  "Changes up to `68e42e6e61` (v0.1.198): the thread rows", point 11) comes from the code, not from a
+  run. Whether some caller of `commitRegistryChange` queues a save in its
+  `onRollback` was not searched. The tests of the rows were read only to
+  confirm behaviour: `server/registry-rows-faults.test.ts`,
+  `server/registry-rows-review.test.ts` (test names and two cases) and
+  `server/owned-file.test.ts`. `server/registry-rows.test.ts`,
+  `server/registry-rows.diff.test.ts`, the `plan()` tests and
+  `scripts/bench-registry.ts` were not read. `server/bots-text.ts` was read
+  in the range 1-200 only.
+- For the update to v0.1.198 (section "Changes up to `68e42e6e61`
+  (v0.1.198): the start reads less of `messages.db`"): the times (2.8 s
+  cold for the live pages, 2.5-6.9 s and 0.1-0.2 s for the name index) come
+  from the commit text, not from a run. That SQLite 3.53 and 3.54 read the
+  whole table without `INDEXED BY` comes from the code comment
+  (`server/message-db.ts:679-680`). The SQLite version of the Node that the
+  reference ships was not checked.
