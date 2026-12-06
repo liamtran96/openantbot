@@ -15,6 +15,12 @@ or a choice, and its text leaves this file. A path that starts with
 - **State:** all open. Decide P1337 (the scope) first. P1338 (a bot never
   changes where a saved key goes) applies to every provider, also when
   P1337 keeps "not planned".
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The
+  range changed this feature much (v0.1.194, "Train IMG"). P1342 and
+  P1344 are overtaken by v0.1.195. New facts for open proposals are in the
+  section "New facts for open proposals". The new proposals P1507 to P1527
+  are at the end of "Proposals". Line numbers in the new parts are at
+  `26a102f16`.
 - **The main finding:** a bot can move the custom image key to a host that
   it chooses (`server/app-settings/registry-config.ts:64`,
   `server/app-settings/registry.ts:153`). A generated image is lost from
@@ -178,6 +184,16 @@ or a choice, and its text leaves this file. A path that starts with
 
 ### P1342. Fix the image flag when a conversation starts
 
+**Overtaken by v0.1.195.** Since v0.1.194 the image flag is `true` for each
+turn, and the route checks the provider at each call
+(`server/index.ts:1805`, `server/routes/image-tools.ts:175-176`). A saved key
+no longer changes the tool list. The same problem now applies only to
+`generate_speech` (its flag `speech` is read for each turn), and voice is
+"not planned". P1519 notes it. The size note of this proposal is now: the
+two image tools add 2,318 bytes
+(`server/drivers/agents-catalog-goldens/profiles.json:1743`), and
+`find_tool` is at `bridged.tools-list.json:687`.
+
 - Kind: a note for step 12, with P48. A judgment call inside a release
   theme.
 - Problem in the reference: a key that the person saves during a
@@ -229,6 +245,13 @@ or a choice, and its text leaves this file. A path that starts with
 
 ### P1344. The same checks for each image of a turn
 
+**Overtaken by v0.1.195.** The reference now does option (a) in its own way
+(v0.1.194, `1e6e057382`). An engine picture passes the person's turn, the
+limit for each reply and the daily cap before it lands
+(`server/engine-images.ts:70-84`, `server/index.ts:6369`). A turn that no
+person started runs the engine with its picture tool off. So this is no
+longer better than the reference. P1516 follows the reference.
+
 - Kind: a judgment call. The cost is on another account.
 - Problem in the reference: images that the Codex engine makes itself go
   around the rule that only a person's turn makes an image, around the
@@ -272,6 +295,394 @@ or a choice, and its text leaves this file. A path that starts with
     (recommended).
   - (b) Keep two lists, and a test that compares them.
 - Step: the step of P1337, with step 12.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research of this update is in
+[`image-generation.md`](../research/features/image-generation.md),
+sections 3.1 to 3.24. Line numbers are at `26a102f16`. Each
+proposal goes to the step of P1337, except where it names another step.
+
+### P1507. The image and clip tools stay listed, and a missing key is a typed refusal
+
+- Kind: follows the reference.
+- What the reference does: since v0.1.194 the image and clip tools are in
+  the tool list with or without a key (`server/index.ts:1805`). A call with
+  no key makes nothing and tells the bot to ask for a key with
+  `request_credential` on a secure card (`server/routes/image-tools.ts:23`,
+  `server/routes/video-tools.ts:25`). The route reads the settings at each
+  call, so the next call after the person saves the key works
+  (`server/routes/image-tools.ts:298`).
+- For us: the tool server of step 12 lists the media tools from host
+  flags that do not change in a conversation. The command of the tool
+  returns a typed refusal `NoKey { credential }`. The text that asks for
+  the key is built from that stored value, not from model output
+  (`AGENTS.md`).
+- Step: step 12 and the step of P1337.
+
+### P1508. "No key" names the key that the chosen base needs
+
+- Kind: better than the reference. A judgment call: no release theme.
+- Problem in the reference: when the person chose a base in Settings that
+  has no key, the refusal still asks for a Gemini or OpenRouter key
+  (`server/routes/image-tools.ts:23`, `:175-176`). A key of another
+  provider does not help, because the Settings choice makes every image
+  (`:156-157`). Example: the base is xAI with no `xai.key`. The bot asks for
+  a Gemini key, the person saves it, and the next call fails the same way.
+  It came in v0.1.194.
+- For us: the refusal of P1507 names the provider of the chosen base and its
+  credential id. In Automatic it names the connections that can make the
+  image.
+
+### P1509. A typed error says if a provider did work, with no search of the body
+
+- Kind: better than the reference. It extends P1341.
+- Problem in the reference: since v0.1.194 the server decides "never
+  started" with regular expressions on the error body
+  (`server/image-generation.ts:282-292`). A 403 or 429 with the word
+  "blocked" or "policy" stays on the base, and a "model missing" 400 in
+  other words does not move on. The router now tries up to 3 models for
+  one image (`server/media-router.ts:145`), so a wrong class can send the
+  same image to more providers. Theme "The same work done or delivered
+  two times, or lost" (6 of 6 periods). It came in v0.1.194.
+- For us: the error of `ImageProvider` is an enum: `NotSent` (no key, no
+  route, refused before the request), `RefusedBeforeWork { reason:
+  NoCredit | RateLimited | ModelMissing | OptionRefused }`,
+  `PromptRefused`, `MayBeBilled`. Each provider client maps its own
+  documented codes. Only `NotSent` and `RefusedBeforeWork` let the backup
+  or the next routed model run. `PromptRefused` never moves on, as in the
+  reference ("a provider's safety decision is never routed around",
+  `server/image-generation.ts:283`).
+
+### P1510. Keep a paid image when the turn ends or the save fails
+
+- Kind: better than the reference. It updates P1339.
+- Problem in the reference: an image that the provider made and the day
+  counted can be lost. When the turn ended, the bytes are dropped and the
+  bot gets 409 (`server/routes/image-tools.ts:196-201`). With `save_as`,
+  `keep` already stored a copy (`:197`). When `placeFile` then fails, the
+  card says "The image could not be saved on this computer.", the answer
+  is 500, and the stored copy is on no card (`:207-219`). Theme "The same
+  work done or delivered two times, or lost" (6 of 6 periods). The paths
+  came in v0.1.194 (`save_as`, media cards).
+- For us: one transaction writes the attachment row with its turn and the
+  count of the day as soon as the bytes are checked. The card row points
+  at it. A failed copy to the bot's folder keeps the row, and the answer
+  tells the bot where the image is.
+
+### P1511. The recovery at start ends each media card that stays "making"
+
+- Kind: better than the reference.
+- Problem in the reference: the route stores a card in the state `making`
+  before the provider call (`server/routes/image-tools.ts:190`,
+  `server/host/media-cards.ts:26-28`). Only `done` or `failed` change it
+  (`packages/phone-protocol/src/media-card.ts:57-59`). No server code ends
+  a card after a crash. A clip job can take 14 minutes
+  (`server/video-generation.ts:12`), so the risk is not small. Themes "A
+  turn or a wait that does not end" and "State lost at a restart or a
+  crash" (6 of 6 periods each). The cards came in v0.1.194. Not verified:
+  the window may show such a card as stopped.
+- For us: the recovery of a turn at start marks each card of that turn as
+  failed. The reason is "The app stopped before the media was ready". The
+  card rows and the turn row change in one transaction. A clip card says that the clip may
+  still be billed.
+- Step: step 8 (the store) and the step of P1337.
+
+### P1512. A chat or voice key pays for images and clips only after the person allows it
+
+- Kind: a choice. Option (a) follows the reference. Option (b) is better
+  than the reference.
+- Problem in the reference: since v0.1.194 the OpenAI chat key, the ModelGo
+  chat key and the Gemini voice key also pay for images, avatars and clips
+  (`server/media-connections.ts:17-23`). The commit says that nothing is
+  migrated. A person who saved a chat key may not expect up to $20 a day
+  of clips on it (`shared/video-generation.ts:8`). The comment above
+  `imageGen` still says "choosing a router never reuses a cloud key"
+  (`server/config.ts:337`). Theme "A secret or an access right in the
+  wrong place" (6 of 6 periods), as an access right. The reference chose
+  one key for each provider on purpose, and the caps limit the cost.
+- Options:
+  - (a) Follow the reference: one key for each provider, with the caps.
+  - (b) A connection key pays for images or clips only after the person
+    turns that on for the connection. A key saved on the secure card of a
+    media tool turns it on. The status says which key pays (recommended).
+- Step: the step of P1337, and the avatar step of P710 (avatars use the
+  same keys).
+
+### P1513. A separate limit for each turn for saved images
+
+- Kind: a choice. The reference wants working files for the video skill.
+- Problem in the reference: an image with `save_as` does not count in the
+  limit for each reply or in the images in progress
+  (`server/routes/image-tools.ts:148-149`, `:189`). One person's message can
+  make up to 50 saved images, the daily cap
+  (`server/image-daily-cap.ts:9`). The nearest theme is "Usage and cost
+  numbers corrected" (5 of 6 periods). It came in v0.1.194.
+- Options:
+  - (a) Follow the reference (recommended if we follow the reference by
+    default).
+  - (b) A separate limit for saved images in each turn, with a default in
+    the settings.
+
+### P1514. The media router as a pure function with dated tables
+
+- Kind: follows the reference.
+- What the reference does: in Automatic, the router lists the models of
+  each connected key. It finds the intent of the prompt: text, likeness or
+  general. It ranks the models by a table of the intent, and the maker's
+  own key comes first (`server/media-router.ts:31-42`, `:62-92`). The tables
+  carry the date of the judgment (`:4`). The route tries at most 3 models,
+  and moves on only after a refusal before any work
+  (`server/media-router.ts:145`, `server/routes/image-tools.ts:126-136`).
+  A Settings choice makes every image (`:156-157`).
+- For us: a pure function in `bot-core` from (models, ask) to a ranked
+  list, with unit tests. The catalog reads are I/O in `bot-desktop` or
+  `bot-cli`. The intent words are English only in the reference
+  (`server/media-router.ts:63-64`). A prompt in another language gets the
+  "general" table. That is a note, not a proposal.
+
+### P1515. Reference images from the bot's folders or from this conversation
+
+- Kind: follows the reference.
+- What the reference does: `generate_image` takes 1 to 4 references
+  (`server/drivers/agents-image-tools.ts:5`). Each one is a file of the
+  bot's folders, or an upload that this thread references
+  (`server/turn-images.ts:122-125`, `server/index.ts:2764`). The bytes come
+  from one handle opened inside the root (`server/routes/image-tools.ts:89-91`).
+  A provider that cannot take references refuses before the request
+  (`server/image-generation.ts:412-413`).
+- For us: the attachment rows of P301 already have their thread. So "this
+  conversation has it" is a query of the store, not a search of the
+  messages.
+
+### P1516. The engine's own pictures pass the same checks
+
+- Kind: follows the reference. It replaces P1344.
+- What the reference does: since v0.1.194 an engine picture lands only for
+  a person's turn, within the limit for each reply and within the daily
+  cap (`server/engine-images.ts:78-84`). A turn that fails the check before
+  it starts runs with the engine's picture tool off (`:72-75`).
+- For us: one function in `bot-core` checks each image of a turn. A driver
+  capability flag says that the engine makes pictures itself (`AGENTS.md`:
+  engine behaviour is gated by capability flags).
+- Step: the step of P1337, and the Codex adapter when it comes.
+
+### P1517. A person can switch the clip tool off for one bot
+
+- Kind: better than the reference.
+- Problem in the reference: `generate_video` and `generate_speech` are in
+  `CORE_TOOLS` (`server/drivers/agents-tool-groups.ts:36`). The `images`
+  group has only the two image tools (`:16`). The clip flag is on for each
+  turn (`server/index.ts:1805`). So a person who switches off images for a
+  bot still leaves it able to spend money on clips. Only a missing key and
+  the dollar cap stop it. Theme "A secret or an access right in the wrong
+  place" (6 of 6 periods), as an access right. It came in v0.1.194.
+- For us: a group `media` with the image and clip tools, or the groups
+  `images` and `clips`, in the tool selection of step 12.
+- Step: step 12, with `tool-selection.md`.
+
+### P1518. A test keeps the fullest tool list of each engine under its budget
+
+- Kind: better than the reference.
+- Problem in the reference: the fullest Team Cloud list must stay under
+  the 56,000 bytes of Gemini. Three commits of this range cut the words of
+  other tools by hand for it: `a4f3367465` (55,988, then 55,991 bytes), `ff7d63f23e`
+  ("came to 56064 bytes, over the 56000 budget") and `9e01df713d`. The fit
+  now also swaps the media descriptions for short ones
+  (`server/tool-schema-profile.ts:439-458`). Theme "The size of the tool
+  list of one turn" (5 of 6 periods: v0.1.101, v0.1.120, v0.1.182,
+  v0.1.184). It came again in v0.1.194.
+- For us: follow the order of the fit (the schemas first, then short
+  descriptions). A test fails when the fullest list of an engine profile
+  is over its budget. So the pull request that adds a tool pays for it.
+- Step: step 12.
+
+### P1519. Decide the scope of clips, and keep voiceovers "not planned"
+
+- Kind: a decision of scope. It adds to P1337.
+- What the reference does: since v0.1.194 the same feature makes paid video
+  clips (`generate_video`, sections 3.21 to 3.23) and voiceover files
+  (`generate_speech`, section 3.24). The clip code is large:
+  `server/video-generation.ts` has 785 lines.
+- Options:
+  - (a) Images only. Clips and voiceovers stay "not planned".
+  - (b) Images first, then clips in a later step with P1520 to P1527
+    (recommended if the author wants bot images).
+  - (c) Images and clips in one step.
+- Voiceovers: voice is "not planned", so `generate_speech` stays out in
+  each option. Note for a later decision: its flag is read for each turn
+  (`server/index.ts:1805`), so a voice that the person sets up during a
+  conversation changes the tool list. The image part of P1342 had this
+  problem.
+- Decide with P1337.
+
+### P1520. One clip has four outcomes, and a clip is never sent two times
+
+- Kind: follows the reference.
+- What the reference does: a clip is `made`, `refused` (no job ran),
+  `failed` (a job ran, no clip) or `may-bill` (nobody knows)
+  (`server/video-generation.ts:209-219`). Only `refused` frees the money.
+  A 5xx, a 408, a 409, no answer, a stop or the deadline of 14 minutes is
+  `may-bill`, and the order is never sent again (`:283-308`, `:758-785`).
+  ModelGo gets an idempotency key and one lookup after `may-bill`
+  (`:645-666`).
+- For us: `enum ClipOutcome { Made, Refused { elsewhere }, Failed, MayBill }`
+  in `bot-core`, and a `ClipProvider` trait with `catalog`, `submit`,
+  `poll` and `download`. The compiler makes each caller handle `MayBill`.
+- Step: the clip step of P1519.
+
+### P1521. The daily dollar cap is a row of the store
+
+- Kind: better than the reference. It extends P1340 to clips.
+- Problem in the reference: a damaged `video-generation-day.json` reads as
+  $0. The next paid clip writes over it, so the $20 cap opens again for
+  the rest of the day (`server/video-daily-cap.ts:27-36`, `:48-50`). A
+  failed write keeps the spend in memory only, and a restart loses it
+  (`:51-53`). Themes "A file written over after a failed read" (2 of 6
+  periods) and "Usage and cost numbers corrected" (5 of 6). It came in
+  v0.1.194. It is the same fault as the image day file of P1340.
+- For us: one row for each local day with the held and the spent dollars,
+  in the store of step 8. A failed read is a typed refusal, and no clip
+  is sent.
+- Step: step 8 and the clip step of P1519.
+
+### P1522. A paid clip needs a quote that the person approved
+
+- Kind: better than the reference. A judgment call: no theme matches
+  exactly. The nearest is "The approval model changed" (6 of 6 periods).
+- Problem in the reference: "quote first, then the person's Go" is only
+  text in the tool and in the skill
+  (`server/drivers/agents-video-tools.ts:22`). The server sends a paid clip
+  with no quote (`server/routes/video-tools.ts:126-161`). The notice before
+  the first paid clip comes as the clip is sent, not before
+  (`server/routes/video-tools.ts:159-161`,
+  `server/host/clip-cost-notice.ts:38-49`). The commit of v0.1.194 records
+  the failure: "a bot asked for no questions rendered four clips and then
+  showed the storyboard."
+- Options:
+  - (a) Follow the reference: the quote and the notice, with the dollar
+    cap.
+  - (b) `quote` stores a quote row with its price and its settings. A paid
+    call must name a quote that a later turn of the person approved, else
+    a typed refusal (recommended).
+  - (c) As (b), but only above a price that the person sets.
+- Step: the clip step of P1519.
+
+### P1523. Count the clips of a turn from the rows of the store
+
+- Kind: better than the reference.
+- Problem in the reference: the clip count and the speech count of a turn
+  are maps in memory (`server/routes/video-tools.ts:225`,
+  `server/routes/speech-tools.ts:129`). After a restart in the middle of a
+  turn, the count starts at 0, so a turn can pass 12 clips. Theme "State
+  lost at a restart or a crash" (6 of 6 periods). It came in v0.1.194.
+- For us: the count is the number of media card rows of the turn in the
+  store. The reference already does this for the images that cards show
+  (`server/host/media-cards.ts:23-24`, `:42`).
+- Step: the clip step of P1519.
+
+### P1524. The media card is a state type in `bot-protocol`
+
+- Kind: follows the reference.
+- What the reference does: a card starts one time as `making` and ends
+  one time as `done` or `failed`. Each other event leaves it as it is
+  (`packages/phone-protocol/src/media-card.ts:52-60`). The card is a
+  stored message, written when the call starts and patched one time
+  (`server/host/media-cards.ts:26-40`).
+- For us: an enum `MediaCard { Making, Done, Failed }` in `bot-protocol`,
+  and a pure function for the change. The runtime writes the card row and
+  its event in one transaction (`AGENTS.md`). This also covers the tool
+  part of P1339.
+
+### P1525. The clip tool takes only what the models can make
+
+- Kind: a choice. No release theme.
+- Problem in the reference: `generate_video` allows `seconds` up to 30
+  (`server/drivers/agents-video-tools.ts:28`, `server/routes/video-tools.ts:36`),
+  but each listed model stops at 15 s (`server/video-generation.ts:446`,
+  `:531`). The plan takes the longest length with no refusal (`:184`). The
+  tool says ".mp4", but the route also takes `.webm`
+  (`server/routes/video-tools.ts:32`). It came in v0.1.194.
+- Options:
+  - (a) Follow the reference: the answer and the quote say the real length.
+  - (b) The tool schema comes from one Rust type. A length that no model
+    makes is a typed refusal, or the quote says the length first.
+
+### P1526. Check the type of a clip from its bytes
+
+- Kind: a choice. No release theme.
+- Problem in the reference: `saveClip` takes `video/webm` or `video/mp4`
+  from the `content-type` header (`server/video-generation.ts:339`). The
+  image path checks the bytes and never trusts the claimed type
+  (`server/generated-image.ts:8-45`). It came in v0.1.194.
+- Options:
+  - (a) Follow the reference.
+  - (b) Check the MP4 `ftyp` box or the WebM EBML header before the file
+    goes into the bot's folder (recommended: it is small).
+
+### P1527. A provider key goes only to its own host, with no redirect
+
+- Kind: follows the reference. It adds to the decision of P720.
+- What the reference does: each keyed clip request goes by HTTPS to the
+  domain of the provider, with no user or password in the URL and
+  `redirect: "manual"` (`server/video-generation.ts:242-271`). A signed
+  link is fetched with no key and `redirect: "error"` (`:352-364`). A
+  provider error has the key replaced with `[key]` and is cut to 300
+  characters (`:274`). A ModelGo key goes only to ModelGo's host
+  (`server/modelgo-media.ts:7-8`).
+- For us: one `reqwest` client for each provider with
+  `redirect::Policy::none()` and a host check. A test sends a redirect and
+  checks that the key does not follow it.
+
+## New facts for open proposals
+
+Each fact is at `26a102f16`.
+
+- **P1337** (the scope): "The tools come only when a provider is ready" is
+  wrong now. The tools are always listed (`server/index.ts:1805`). The
+  scope grew: references, `save_as`, the router, ModelGo, media cards,
+  clips and voiceovers. P1519 adds the scope of clips. The lines of its
+  citations moved: `PROVIDERS` is at `server/image-generation.ts:158-221`,
+  the route checks at `server/routes/image-tools.ts:138-227`, the tool
+  definitions at `server/drivers/agents-image-tools.ts:18-55`.
+- **P1338** (a bot moves the custom key): still true. The rule
+  `server/app-settings/registry-config.ts:64` did not change. The custom
+  URL is now at `server/image-generation.ts:219`.
+- **P1339** (an image as a row of its turn): partly overtaken. A tool image
+  is now a stored card message at once (`server/host/media-cards.ts:26-38`).
+  Engine pictures still park in memory (`server/index.ts:2271`,
+  `:6366-6372`). New loss paths are in P1510. The card part is P1524.
+- **P1340** (the daily count in the store): still true. The image cap file
+  did not change, except `full()` (`server/image-daily-cap.ts:45`). The cap
+  now also counts engine pictures. The same fault is now in the dollar cap
+  of clips (P1521).
+- **P1341** (the error says if the request was sent): still open, but its
+  bullet "What stays as in the reference" is wrong. Since v0.1.194 a 404
+  and a 400 or 422 that names a missing model move to the backup, and a
+  body about safety or policy stops it (`server/image-generation.ts:280-292`).
+  P1509 extends it.
+- **P1343** (the custom retry): still true. The retry is at
+  `server/image-generation.ts:461-471`.
+- **P1345** (one provider enum): still open, and the drift that it
+  predicted came in v0.1.194. `IMAGE_PROVIDERS` and the route have
+  `modelgo` (`shared/image-generation.ts:2`,
+  `server/routes/image-tools.ts:46`), but the tool enum does not
+  (`server/drivers/agents-image-tools.ts:48`). So a bot cannot name ModelGo.
+  The tool text also says "it must be their base or backup", but the route
+  ignores the name when the person chose a base
+  (`server/routes/image-tools.ts:156-157`).
+
+## The problems of `changelog.md` section 5 in this update
+
+- "A secret or an access right in the wrong place": P1512, P1517.
+- "The same work done or delivered two times, or lost": P1509, P1510.
+- "A turn or a wait that does not end" and "State lost at a restart or a
+  crash": P1511, P1523.
+- "The size of the tool list of one turn": P1518.
+- "A file written over after a failed read" and "Usage and cost numbers
+  corrected": P1521, and P1513 as the nearest theme.
+- Judgment calls, with no release problem: P1508, P1522 (nearest "The
+  approval model changed"), P1525, P1526.
 
 ## Facts for other research files
 
@@ -329,3 +740,37 @@ The worktree did not change these files. Each fact is at `eb9059671`.
    failed read" and "The same work done or delivered two times, or lost".
    Section 5 lists release quotes only, so these code examples belong in
    the plan, not in the changelog.
+
+### Facts for other research files from the update to `26a102f16`
+
+The worktree did not change these files. Each fact is at `26a102f16`.
+
+1. `docs/research/features/agent-tools.md`: the catalog filter of the
+   media tools is at `server/drivers/agents-catalog.ts:895` (image and
+   clip) and `:905` (`send_voice_note` and `generate_speech`). The file
+   cites `:863`. The commits `fe48b163f9` and `c618d8066c` change only the
+   words of `skill_manage` about a shared rename. Later commits wrote over
+   both texts (`ff7d63f23e`, `c9de4d9379`, `agents-catalog.ts:747-776`).
+2. `docs/research/features/tool-selection.md`: `generate_video` and
+   `generate_speech` are in `CORE_TOOLS`
+   (`server/drivers/agents-tool-groups.ts:36`). The window always gets the
+   `images` switch (`server/index.ts:11530`). When a list is still over its
+   budget, the media tools take short descriptions
+   (`server/tool-schema-profile.ts:439-458`).
+3. `docs/research/features/write-only-secrets.md`: a media tool asks for
+   `geminiTtsKey`, `openrouterApiKey`, `openaiApiKey`, `xaiApiKey` or
+   `modelgoApiKey`. Each card saves the key at the place that the
+   connection reads (`packages/phone-protocol/src/credential-request.ts:188-227`).
+   The label of `geminiTtsKey` is still "Gemini speech API key" (`:33`).
+4. `docs/research/features/security-model.md`: since v0.1.194 the strip of
+   secrets from a child process removes each letter case of a name
+   (`server/credential-env.ts:59`, `:69-75`, commit `29c1044b86`). Before,
+   an `omb_openai_image_key` spelling in a copied Windows environment
+   probably reached each engine process. Themes "A secret or an access
+   right in the wrong place" and "Process control on Windows".
+5. `docs/research/features/bot-api.md`: since v0.1.194 a Bot API call can
+   send one image of at most 5 MiB, and a reply lists at most 8
+   attachments that the caller can download
+   (`server/bot-api-host.ts:34`, `:134-138`, `:358-380`).
+6. `docs/research/features/avatars.md`: the facts of this update are in
+   the avatars section "Changes up to `26a102f16` (v0.1.195)".

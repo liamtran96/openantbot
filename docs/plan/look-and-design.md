@@ -17,6 +17,9 @@ the reference project.
   P669 and P551.
 - **State:** all open. Decide P689 and P690 first: they are new decisions,
   and each one changes what a later step may build.
+- **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** Only
+  the range `eb9059671..26a102f16`. New proposals: P1528 to P1531, at the end
+  of this file. No proposal is overtaken.
 - **Updated on 2026-12-01 to reference commit `54a74441f`** (v0.1.190).
   New proposals: P1124 and P1125, at the end of this file. P690 has a new
   fact. The lines of `shared/theme.ts` in P689 are at `54a74441f`.
@@ -434,3 +437,82 @@ Line numbers are at `54a74441f`.
 | Memory and the number of processes | The reference fixed it in the window: timers pause while the window is hidden (`src/lib/shared-clock.ts:20-56`) | P1125 |
 | A feature added, then removed or reversed | The Simple mode refusal of a bot layout change is gone (`server/app-settings/registry-window.ts:10-12`) | P690 (new fact) |
 | None (a judgment call) | Two validators of one theme file (`shared/theme.ts:58-73`, `shared/theme-tokens.ts:213-262`) | P1124 |
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The research of this update is the section "Changes up to `26a102f16`
+(v0.1.195)" of [`look-and-design.md`](../research/features/look-and-design.md).
+Line numbers are at `26a102f16`.
+
+### P1528. The base style of a bot page follows the reference (the bot page step)
+
+- Kind: follows the reference.
+- What the reference does: the shell of each bot page has the theme
+  variables and a base with zero specificity. `:where(html)` makes the text
+  antialiased. `:where(body)` sets the sans font, `line-height: 1.385` and
+  the primary text colour (`shared/app-frame/helper.ts:31-41`, v0.1.194). Each
+  rule of the page wins over it (`helper.ts:1-2`).
+- For us: the page shell of the bot page step (P1033 of
+  [`agent-tools.md`](agent-tools.md)) adds the same base. A test checks
+  that a rule of the page wins.
+
+### P1529. A bot page takes the colours of the worn skin (the bot page step)
+
+- Kind: a choice. No release theme.
+- What the reference does: the colours of a bot page are six fixed
+  `light-dark()` pairs (`shared/app-frame/helper.ts:33-37`). They probably
+  do not follow the theme that the person wears. The window code was not
+  read.
+- Options:
+  - (a) Follow the reference (recommended if we follow the reference by
+    default).
+  - (b) The page shell gets the tokens of the skin that the person wears
+    (P693), so a page of a bot looks like the window.
+
+### P1530. One list of window hooks, and a test that compares it with the theme guide (the theme step, with P928 and P1124)
+
+- Kind: better than the reference. A judgment call: no theme of section 5
+  matches.
+- Problem in the reference: the guide that a bot reads to make a theme
+  drifts from the window. In v0.1.194 the window card stopped holding the
+  sidebar, and the guide text needed its own fix (`82d8301596`,
+  `shared/theme.ts:131`). The hook `data-bot-state` is still not in the
+  guide (`shared/theme.ts:136`). A theme of a bot can then paint the wrong
+  area, or miss a hook.
+- For us: one list of hooks in `bot-protocol`, with the text of each one.
+  The window sets only attributes from that list. A test fails when a hook
+  of the window is not in the guide, or the reverse.
+
+### P1531. The chat text size is a window preference for each device (a window step)
+
+- Kind: a choice. A design choice of the reference, not a fault.
+- What the reference does: Settings → Appearance → Chat sets the message
+  text to Small, Medium or Large on this device (note of v0.1.194). The
+  settings place has the words "text size", "font size" and "larger text",
+  so a bot can point the person to it (`shared/settings-places.ts:112`).
+  `WINDOW_PREFS` has no key for it
+  (`packages/phone-protocol/src/app-settings.ts:38-54`), so a bot cannot
+  change it.
+- Options:
+  - (a) Follow the reference (recommended).
+  - (b) A window preference that a bot can change, like the font and the
+    chat width (`server/app-settings/registry.ts:169-170`).
+
+## New facts for open proposals from the update to `26a102f16`
+
+- **P689, P690, P928, P1124**: still needed. The range does not change
+  `shared/theme.ts:58-73`, `:107-118`, `:145-148`,
+  `server/app-settings/registry-window.ts:10-33` or
+  `shared/theme-tokens.ts`. The guide still does not name
+  `data-bot-state` (`shared/theme.ts:136`).
+- **P700** (the banner): the banner GET is client-allowed at
+  `server/request-auth.ts:540-541`. P700 cites `:493-494`, which was stale
+  before the range too.
+- A fact for the pages feature, not this one: a folder page shows "This
+  page's file, <file>, couldn't be read." when its React file cannot be
+  read (`shared/app-frame/jsx-page.ts:282-288`, `9968086e66`).
+
+## The problems of `changelog.md` section 5 in the update to `26a102f16`
+
+- None in the backend of this feature. P1530 is a judgment call. P1529 and
+  P1531 are choices.

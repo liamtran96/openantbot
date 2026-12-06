@@ -12,6 +12,12 @@ file is correct at `54a74441f` for the changes that the section "Changes up
 to `54a74441f` (v0.1.190)" names. That section gives its line numbers at
 `54a74441f`. The other parts stay at the commit that their section names.
 
+**Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The
+section "Changes up to `26a102f16` (v0.1.195)" covers only the range
+`eb9059671..26a102f16`. It gives its line numbers at `26a102f16`. The range
+`54a74441f..eb9059671` is still not read for this feature. It belongs to
+the catch-up batch.
+
 Borders with the files that are done. This file adds only what they do not
 have:
 
@@ -292,6 +298,89 @@ not update the cited lines of
 `src/styles.css`, `src/App.tsx`, `src/components/AppNotices.tsx`,
 `src/components/ComputerPanel.tsx` and `src/state/new-chat.ts`. These files changed in the unread gap too, so a shift from
 `fa1a92378` does not give their line at `54a74441f` (section 9).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers the range `eb9059671..26a102f16` (batch 20, worktree
+`update-images-195`). The commit `26a102f16` is the tag of the release
+v0.1.195. Each line number in this section is at `26a102f16`. One reader
+read the backend files of the owned commits and the change to each file
+that this file cites. The lead checked seven claims against the code, and
+all agree. The window (`src/`) was not read.
+
+1. **A bot page has a base style** (commits `df39452596` and `0a740115c9`,
+   v0.1.194). The note says that "bot pages look crisper by default".
+   - Each page that a bot shows with the bot helper, and each published
+     page, gets `APP_THEME_STYLE` (`shared/app-frame/document.ts:37`,
+     `:52`, `shared/app-frame/jsx-page.ts:300`).
+   - The style sets `color-scheme: light dark`, six fixed `light-dark()`
+     colour variables, `--font-sans` and `--font-mono`
+     (`shared/app-frame/helper.ts:31-39`).
+   - New: a base with zero specificity. `:where(html)` makes the text
+     antialiased. `:where(body)` sets `font-family: var(--font-sans)`,
+     `line-height: 1.385` and `color: var(--color-text-primary)`
+     (`helper.ts:40-41`). Each rule of the page itself wins, because
+     `:where()` has zero specificity (`helper.ts:1-2`).
+   - The shell of a JSX page keeps only `margin: 0`, `line-height:
+     inherit` and the background `var(--color-background-primary, #fff)`
+     (`shared/app-frame/jsx-page.ts:245-246`). The commit `0a740115c9`
+     removed a `font-size: inherit` that did nothing.
+   - The colours of a bot page are fixed pairs. They probably do not follow
+     the theme that the person wears. The window code was not read. No
+     section of this file had bot pages before.
+2. **A folder page** (commit `9968086e66`, v0.1.194): a new
+   `jsxFolderPageHtml` fetches the React file beside its `index.html`. When
+   the fetch fails, the page shows "This page's file, <file>, couldn't be
+   read." (`shared/app-frame/jsx-page.ts:282-288`). Its only caller is the
+   import of pages from the other bot product. It is a fact for the pages
+   feature, not for the look.
+3. **The theme guide moved the window card** (commit `82d8301596`, "Train
+   O2", v0.1.194). The hook `[data-look="window"]` is now "the desktop
+   app's rounded card holding the chat, beside the sidebar (not in the web
+   app)" (`shared/theme.ts:131`). Before, the card held the sidebar and the
+   chat. So a theme that styles this hook now paints only the chat area.
+   The selector did not change, and no cited line of `shared/theme.ts`
+   moved. The guide still names the face hooks at `:136` and still does
+   not name `data-bot-state`.
+4. **The chat text size** (commit `82d8301596`). The note says: "Settings →
+   Appearance → Chat sets message text to Small, Medium or Large on this
+   device." The settings place "tool-calls" has three more search words:
+   "text size", "font size" and "larger text"
+   (`shared/settings-places.ts:112`). `WINDOW_PREFS` has no key for the
+   text size (`packages/phone-protocol/src/app-settings.ts:38-54`). So a bot
+   can point the person to the place, but it cannot change the size with
+   `app_settings`. The window part of the commit (a flat window frame,
+   folder headings, an Archived section) was not read.
+5. **No change to the themes.** No commit of the range changes
+   `server/themes/`, `shared/theme-tokens.ts` or the look history.
+6. **Line moves of files that this file cites** (changes of other
+   worktrees):
+   - `UNDO_STALE` is at `server/direct-apply.ts:16`, not `:15`. The file has
+     39 lines (commit `c9de4d9379`).
+   - The banner GET is client-allowed at `server/request-auth.ts:540-541`.
+     This file cites `:493-494`, which was stale before the range too.
+   - A task PATCH accepts only a `pinnedMessageId` of its thread, else 400
+     "pinnedMessageId must belong to this thread"
+     (`server/routes/tasks.ts:401-404`). This file cites `:370-374`.
+   - `pinnedMessageId` on a bot PATCH is at
+     `server/routes/bot-patch.ts:247-251`. This file cites `:239-244`.
+   - `server/app-settings/registry-window.ts` and
+     `server/app-settings/registry.ts` changed only lines that this file
+     does not cite (`registry-window.ts:46-49`, `registry.ts:125`). The
+     cited lines did not move.
+
+Claims of this file that the range makes wrong or incomplete:
+
+- Section 5.1 names the font and chat width selects of the Chat group.
+  The group now also has the chat text size (point 4).
+- Section 9 says that no rule that was read sets the 15 px chat font size.
+  The person can now change the size. Whether 15 px is still the default
+  is not verified.
+- Section 2 says that `server/direct-apply.ts` has 32 lines. It has 39.
+
+Problems of section 5 in this range: none in the backend of this feature.
+The guide of the window card needed a separate fix after the frame
+changed (point 3). The plan proposal P1530 raises a test for it.
 
 ## 2. Files read completely
 
@@ -1357,6 +1446,10 @@ The reference files and our modules:
   `ui/src/features/rail/`, later.
 - `server/workspace-banner.ts` → `bot-core` attachments, later.
 
+Update to `26a102f16`: we have no bot page yet. When the page step comes,
+its shell can follow the reference: the theme variables and a `:where()`
+base that the page can override (plan P1528).
+
 ## 8. Where we can be better
 
 The proposals are numbered T1, T2, … The main session gives the P numbers.
@@ -1545,6 +1638,19 @@ lacks).**
 | State lost at a restart or a crash | Yes. The three writes of a look change (`store.ts:178-184`). The card Undo (`host.ts:88`). The window preferences on the server (`server/routes/app-settings.ts:29`). The blank New thread chat (`new-chat.ts:5`). The start place after one failed open (`start-place.mjs:25-26`). The remembered panel is global, not per bot | T3, P291, P296, T11 |
 | The updater loops, sticks or breaks the window | No. The blank window of v0.1.137 came from a removed preload function, not from a skin or a theme (`03065106b`) | none |
 
+Update to `26a102f16`:
+
+- **The theme guide drifts from the window.** The window card stopped
+  holding the sidebar in v0.1.194, and the guide that a bot reads to make
+  a theme needed its own fix (`shared/theme.ts:131`). The guide still does
+  not name `data-bot-state` (`:136`). A theme of a bot can then paint the
+  wrong area or miss a hook. Better: one list of hooks, and a test that
+  compares the window and the guide (plan P1530). No theme of section 5
+  matches. A judgment call.
+- **A bot page does not take the colours of the worn theme.** Its colours
+  are fixed pairs (`shared/app-frame/helper.ts:31-39`). A judgment call
+  (plan P1529).
+
 ## 9. Not verified
 
 - The behaviour of our content security policy (`style-src 'self'`) with an
@@ -1596,3 +1702,6 @@ Not verified in the update to `54a74441f`:
 - If a window in Simple mode that a bot switched to circles or a toolbar
   shows anything new. The card says "(shows in Advanced mode)", and the
   render path of Simple mode was not traced for these two settings.
+- Update to `26a102f16`: whether the window replaces the fixed colours of a
+  bot page with the worn theme, how the window stores the chat text size,
+  and whether 15 px is still the default. The window was not read.
