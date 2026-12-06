@@ -32,6 +32,13 @@ read at two commits:
 - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198: the
   section "Changes up to `68e42e6e61` (v0.1.198)". Only the owned commits
   of batch 22 in `2bd09a761d..68e42e6e61` were read.
+  section "Changes up to `68e42e6e61` (v0.1.198)", with lines at
+  `68e42e6e61`. Only the two commits that worktree `update-vault-198`
+  owns were read: `6a5d8a1370` (the mask for each bot) and `ac9d63cf90`
+  (sign-ins in an embedded frame). The range `26a102f16..2bd09a761d`
+  (v0.1.196 and v0.1.197) is not read for this file. The cited files that
+  change only in that range or in other commits of v0.1.198 are not
+  mapped again. The section lists them.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -627,6 +634,183 @@ This part reads two commits of batch 22: stage (b) of Threads in SQLite
      (`server/doctor/start.ts:72-82`). Since v0.1.198 this can occur after
      the check of `messages.db` that runs after the listener. A failed
      write is logged, and the doctor runs again at the next start (`:78-80`).
+This section reads one commit of the range from `2bd09a761d` (the tag
+v0.1.197) to `68e42e6e61` (2026-12-06, the tag v0.1.198): `6a5d8a1370`,
+"Vault: mask a login only in the text of the bots allowed to use it".
+Each line number in this section is at `68e42e6e61`. Two readers read its
+diff (the rule, and the places that call it). The lead checked the key
+lines again in the code.
+
+Other commits of v0.1.198 change cited files of this feature. Other
+worktrees own them, and this file does not record them: `b2881446e3`
+(`server/atomic.ts`), `37ad3184ba` (`server/doctor/checks/secret-modes.ts`,
+`server/registry-store.ts`, `server/workspace-backup.ts`,
+`server/workspace-backup-policy.ts`) and `c84d30bc90`
+(`server/message-db.ts`).
+
+| Change | File and line | Sections it changes |
+|---|---|---|
+| Each redaction function takes the bot whose text it is. A held value that this bot may not use stays as written | `shared/redact.ts:132-180`; `server/message-redaction.ts:8-11` | 3.7 |
+| The stored transcript, the tool input and output, two log lines and the "turn-failed" notification are masked only for one bot | `server/store.ts:1122`, `:1144`; `server/index.ts:6391`, `:6408`, `:7910`, `:8168`, `:8465`, `:9789` | 3.8 |
+| Memory, digests, routine runs, saved tool results and the other writes of the server are masked only for their bot | section 3 below | 3.8 |
+
+1. **The new rule.** The commit message: "Held values now carry the bots
+   they are kept to, and redaction takes the bot whose text it is: values
+   that bot may use are masked, and another bot's text is left as written.
+   With no bot id, every saved value stays masked." The reason was that
+   "another bot that wrote the same word had it replaced in its reply,
+   digest and tool output even though it could not use that login." How a
+   value gets its bots is in `vault-bitwarden.md`, section "Changes up to
+   `68e42e6e61` (v0.1.198)".
+2. **The functions** (corrects section 3.7):
+   - `addHeldSecretScrubber(scrub: (text, botId?) => string)`
+     (`shared/redact.ts:132-138`), `scrubHeldSecrets(text, botId?)`
+     (`:151-157`), `redactSecretsInText(text, botId?)` (`:159-175`) and
+     `redactParams(params, botId?)` (`:178-180`). Each new argument is
+     optional. A caller that gives no bot id masks every held value
+     (`:153`). An empty string counts as no bot id.
+   - Only the held values depend on the bot. The shapes (private key
+     blocks, key prefixes, JWTs, Bearer, Basic, key=value, secret flags,
+     URL user info) are masked in every text (`:165-173`).
+   - With a bot id, the viewers are the bot and its browser mates: the
+     other bots with the same named browser profile (`:140-147`, `:153`,
+     `server/index.ts:2740`, `shared/browser-mates.ts:3-6`). Each scrubber
+     runs once for each viewer (`shared/redact.ts:155`). This applies to
+     each call with a bot id, not only to the text of the browser.
+   - There are four scrubbers (section 3.7 says three, and adds the fourth
+     later):
+     1. The e-mail service (`server/index.ts:735`). It ignores the bot id,
+        so a mailbox password stays masked in every text.
+     2. The Vault (`server/index.ts:737`). It masks only the values that
+        the viewer may use, plus the provider credentials and GitHub
+        tokens for every bot (`server/vault-store.ts:590-602`).
+     3. The secret cards (`server/host/secret-cards.ts:175`). A card value
+        is held only for the bot of the card (`server/secret-vault.ts:109`,
+        `:149`, `:277-280`).
+     4. The "Sign in with Boat" tokens (`server/boat-sign-in.ts:185`). It
+        ignores the bot id.
+   - `redactBotAuthored(message, botId?)` (`server/message-redaction.ts:8-11`)
+     cleans each field with the bot id. Its comment: "`botId` names whose
+     text it is, so a Vault value kept to other bots stays out of it."
+     (`:7`). A message that is not from a bot is still returned as it is
+     (`:9`). A command allowlist of a card is dropped only when the clean
+     for this bot changes the command or the folder (`:52-55`).
+   - `redactSecrets(input)` for objects takes no bot id
+     (`server/redact.ts:17`, `:33`). Each of its callers, for example the
+     event log of the bus, still masks every held value.
+3. **The places that pass a bot id.** Each one masks only the held values
+   of that bot and its mates.
+
+   | Text | Which bot | When | File and line |
+   |---|---|---|---|
+   | A stored bot message, its card fields | `from.botId`, else the bot of the thread | before the database write | `server/store.ts:1122`, `:1144` |
+   | The tool input and output of a stored message | the bot of the thread, else the speaker of the room | before the database write | `server/index.ts:6237`, `:6391`, `:6408` |
+   | The finished reply as the windows get it, the coordinator text, parked files | the same | the live event | `server/index.ts:6287`, `:6294`, `:6338`; `server/harness/public-reply.ts:9-16` |
+   | `MEMORY.md`, an entry, a log line, a named file, a topic | the bot of the workspace | on write | `server/workspace.ts:201`, `:355`, `:424`, `:482`, `:501`, `:553` |
+   | A memory document of the API, the journal `before` and `diff` | the same | on write | `server/memory-store.ts:246`; `server/memory-journal.ts:332`, `:350` |
+   | The digest of a turn | the bot of the turn | on write | `server/digest.ts:87-88` |
+   | The output, error and goal detail of a routine run | `run.botId` | on write | `server/routines.ts:1287`, `:1289`, `:1346`, `:1387`; `server/routine-lines.ts:104-116` |
+   | A saved long tool result | `owner.botId` | on save | `server/tool-results.ts:38` |
+   | The result of a hand-off, in the thread of the parent | the child bot | on write | `server/index.ts:3922` |
+   | The "turn-failed" notification | the bot | when it is sent | `server/index.ts:7910`, `:8465` |
+   | A server log line with a browser error | the bot | when it is logged | `server/index.ts:8168`, `:9789` |
+   | The error of `fill_login` | the bot | in the tool result | `server/host/fill-login-turn.ts:114` |
+
+   Some routine lines still mask every value: `codedLine` gives no bot id
+   (`server/routine-lines.ts:118-121`). It is used for "failedAfterRetry"
+   and "signedOut" (`server/routine-recovery.ts:224`, `:266`). So the same
+   failure is masked in two ways, by the branch. The output of the last
+   run that goes into the next run is masked with no bot id
+   (`server/routine-execution.ts:56`).
+4. **What goes to disk now.** A value of a login that bot A may not use
+   can be in a text that bot A writes. Before this commit, the server
+   masked it before the disk. Now it stays as written in these places:
+   - the transcript in the message database (`server/store.ts:1122`), and
+     a backup of it.
+   - the memory files of bot A, which "travel in backups"
+     (`server/workspace.ts:200-201`).
+   - the routine run records and the digests (`server/routines.ts:1287`,
+     `server/digest.ts:87`).
+   - the server log (`server/index.ts:8168`, `:9789`).
+   - the notification to a phone (`server/index.ts:7910`, `:8465`).
+
+   The comment of the card vault no longer says "logs": it now says
+   "masks it in that bot's transcripts and events"
+   (`server/secret-vault.ts:6`).
+5. **Text that one bot writes and another bot reads.** The mask uses the
+   scope of the writer in two places:
+   - The result of a hand-off goes into the thread of the parent bot,
+     masked for the child (`server/index.ts:3922`). The row has `from` set
+     to the child (`:3917`), so the store masks it for the child too.
+   - A managing bot that lists the triggers of another bot with
+     `for_bot_id` gets the run output masked for the target bot
+     (`server/app-trigger-host.ts:189-193`,
+     `server/trigger-tools.ts:146-182`).
+
+   So when the reader may use a login and the writer may not, the reader
+   gets the value as written. The rule of the commit says that a bot sees
+   the values that it may use only as `••••••`. The writer had the value
+   already, so the writer learns nothing new. The other texts that cross
+   between bots mask every value: team memory (`server/team-memory.ts:78`,
+   `:211`), the input of the room router
+   (`server/host/room-routing-input.ts:19`), a remote hand-off
+   (`server/host/remote-teammate-handoff.ts:174`) and a context rebuild
+   (`server/context-rebuild.ts:71`).
+6. **Problems of section 5 of `changelog.md`.** The theme "A secret or an
+   access right in the wrong place" comes again. Since v0.1.154 the
+   reference masked streamed text "once the message is saved". In v0.1.193
+   "a full workspace backup no longer carries the mailbox passwords". Now
+   a saved login password that a bot with no access wrote is kept on disk,
+   in the log and in backups, as written. A log line and a notification
+   are not text of a bot, but they use the scope of a bot.
+7. **Claims of this file that change.**
+
+   | Section | Old claim | Now |
+   |---|---|---|
+   | 3.7 | `redactSecretsInText(text)` (`shared/redact.ts:147-163`), the held scrubbers at `:150` | `redactSecretsInText(text, botId?)` (`:159-175`), the held scrubbers at `:162` |
+   | 3.7 | the held-secret scrubbers (`shared/redact.ts:125-145`), "The server registers three" (`server/index.ts:728-730`) | `shared/redact.ts:125-157`. Four scrubbers: `server/index.ts:735`, `:737`, `server/host/secret-cards.ts:175`, `server/boat-sign-in.ts:185`. The Vault and the cards mask only for the bots that may use a value |
+   | 3.7 item 2 | the Vault masks each saved password, each filled value and each code (`server/vault-store.ts:558-621`) | for the bots that may use each one (`server/vault-store.ts:590-703`) |
+   | 3.7 item 3 | values that a person gave on a card | only for the bot of the card |
+   | 3.7 | `redactBotAuthored(message)` (`server/message-redaction.ts:7-146`) | `redactBotAuthored(message, botId?)` (`:8-149`). The role test is at `:9` |
+   | 3.8 item 6 | `redactBotAuthored` before the write (`server/store.ts:1133`) | `:1122` and `:1144`, with the bot id of the author |
+   | 3.8 item 7 | the held scrub of the tool input and result (`server/index.ts:6412`, `:6432`) | `:6408` and `:6391`, for `eventBotId` only |
+   | 3.8, memory | `server/workspace.ts:203`, `:347`, `:459`, `:478`, `:530`; `server/memory-store.ts:235` | `server/workspace.ts:201`, `:355`, `:482`, `:501`, `:553`; `server/memory-store.ts:246`, each with the bot of the workspace |
+
+8. **Lines that moved** from `26a102f16` to `68e42e6e61`, for the cited
+   files that `6a5d8a1370` changes:
+   - `shared/redact.ts`: from line 141, +11. From 142, +12.
+   - `server/message-redaction.ts`: from 8, +1. From 9, +3.
+   - `server/secret-vault.ts`: from 12, +2. From 271, +4. From 273, +5.
+   - `server/vault-store.ts`: from 14, +1. From 590, +3. From 600, +8.
+     From 604, +9. From 628, +14. From 647, +21. From 676, +23.
+   - `server/workspace.ts`: from 19, -2.
+   - `server/routines.ts`: from 322, -8. From 409, -4. From 428, -11.
+     From 472, -9. These moves come from other commits.
+   - `server/index.ts`: from 717, +1. From 868, -1. From 921 to 2671, -2.
+     From 2672, 0. From 7489, -1. From 7502, -2. From 7669, -1. These
+     moves include other commits.
+   - The lines do not move in `server/store.ts`, `server/tool-results.ts`,
+     `server/memory-store.ts`, `server/memory-journal.ts`,
+     `server/harness/public-reply.ts`, `server/host/secret-cards.ts` and
+     `server/redact.ts`. The old claims of item 7 that cite other numbers
+     in these files came from older commits.
+9. **Files read for this update.** Completely: `server/redact.ts` (48
+   lines), `server/harness/public-reply.ts` (17), `shared/browser-mates.ts`
+   (6). In ranges: `shared/redact.ts` (100-180 of 180),
+   `server/message-redaction.ts` (1-15 and the diff, of 149),
+   `server/vault-store.ts` (585-704 of 704), `server/secret-vault.ts`
+   (1-60, 95-112, 260-304 of 304), `server/tool-results.ts` (25-71 of 71),
+   and the lines named in the table of item 3. The diff of `6a5d8a1370`
+   was read completely.
+10. **Not verified.**
+    - Whether a packaged server writes `console.warn` to a file on disk.
+    - Whether the result of a hand-off reaches the prompt of the parent
+      from the row of `server/index.ts:3914-3922` or from the record of
+      the child.
+    - Whether the OS notification of a wait uses a masked text
+      (`server/wait-host.ts:148`).
+    - Whether a card value that goes into a shared MCP server can come
+      back in the tool output of another bot, where it is now not masked.
 
 ## 2. Files read completely
 
@@ -1001,6 +1185,9 @@ change it.
 
 ### 3.7 Redaction: the functions
 
+Changed in v0.1.198: the held values are masked only for the bots that
+may use them. See the section "Changes up to `68e42e6e61` (v0.1.198)".
+
 The shared module is `shared/redact.ts`. The server adds `server/redact.ts`
 for objects and `server/message-redaction.ts` for messages.
 
@@ -1128,6 +1315,9 @@ Other code has its own redaction, with other markers:
 | `companion/src/wire.ts:8` | The companion: removes four keys (`resumeCursors`, `sshAlias`, `vpsAlias`, `vpsAliases`) from data for a phone | the member is removed |
 
 ### 3.8 Redaction: where it is applied
+
+Changed in v0.1.198: the held values are masked only for the bots that
+may use them. See the section "Changes up to `68e42e6e61` (v0.1.198)".
 
 The reply of a bot goes from the engine to the disk and to the window on
 these paths:

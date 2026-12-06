@@ -24,6 +24,13 @@ with lines at `b73c43d5e`. Updated on 2026-12-03 to commit `eb9059671`
 `26a102f16`, the tag v0.1.195: the section "Changes up to `26a102f16`
 (v0.1.195)". Only the range `eb9059671..26a102f16` was read. The lines of
 the section "Changes up to `eb9059671`" are now at `26a102f16`.
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198: the
+section "Changes up to `68e42e6e61` (v0.1.198)", with lines at
+`68e42e6e61`. Only the commit `6a5d8a1370` (the mask for each bot), which
+worktree `update-vault-198` owns, changes this feature. The range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197) is not read for this file.
+The cited files that change only in that range (for example the drivers,
+`server/config.ts` and `server/request-auth.ts`) are not mapped again.
 
 ## 1. In short
 
@@ -562,6 +569,86 @@ at `eb9059671`.
 
 - `server/config.ts:783-784` re-exports `stripCredentialEnv` from the
   credential module (`29c1044b86`).
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section reads the commit `6a5d8a1370` ("Vault: mask a login only in
+the text of the bots allowed to use it") of the range from `2bd09a761d`
+(the tag v0.1.197) to `68e42e6e61` (2026-12-06, the tag v0.1.198). Each
+line number in this section is at `68e42e6e61`. The lead checked the key
+lines again in the code. The other commit of this worktree, `ac9d63cf90`,
+does not change the write-only secrets.
+
+| Change | File and line | Sections it changes |
+|---|---|---|
+| The value of a secret card is masked only in the text of the bot of the card | `server/secret-vault.ts:87`, `:109`, `:149`, `:272-284` | 3.9, "Changes up to `eb9059671`" item 1 |
+| A saved secret of the Vault with a list of bots is masked only in the text of those bots | `server/vault-store.ts:600`, `:639` | 3.9 |
+
+1. **A card value has bots** (`6a5d8a1370`). Each held value of the card
+   vault now has `bots` (`server/secret-vault.ts:87`). A reference and a
+   file are held only for `[owner.botId]` (`:109`, `:149`). The holds stay
+   24 hours (`SECRET_FILE_TTL_MS`, `:23`), and a reference lives one hour
+   (`:22`).
+   - `scrub(text, botId?)` skips a value when the viewer may not use it
+     (`:274-284`). The viewer is `baseBotId(botId)` (`:277`), so a room or
+     member memory layer of the bot masks it too. With no bot id, every
+     live value is masked.
+   - `owner.botId` is the id of a real bot. `handOver` builds the owner
+     from the bot id of the route (`server/host/secret-cards.ts:229-235`).
+     `secretMessage` checks that id with `connectorThread` (`:391-396`).
+   - The card vault registers its scrubber with the bot id
+     (`server/host/secret-cards.ts:175`).
+   - The comment of the file changed from "masks it in transcripts,
+     events and logs" to "masks it in that bot's transcripts and events"
+     (`server/secret-vault.ts:6`).
+   - The test: masked for `atlas`, `atlas--room-r1`, `atlas--member-p1`
+     and with no id. Not masked for `other` and `other--room-r1`
+     (`server/secret-vault.test.ts:88-101`).
+   - The rule of v0.1.193 does not change: a full list drops only the
+     expired values (`server/secret-vault.ts:290-295`).
+2. **A saved secret of the Vault** (`6a5d8a1370`). A saved secret has
+   `bots` (`server/vault-store.ts:63`, `:125`). It is masked only for those
+   bots (`:600`, `:639`). The provider credentials stay masked for every
+   bot (`:595-599`).
+3. **What a bot that is not the bot of the card sees.** It sees the value
+   as written, when the value comes into its text by another path. The
+   reader did not find such a path in the code. One case is open: a card
+   value that goes into an MCP server that a second bot also uses. See
+   "Not verified".
+4. **Problems of section 5 of `changelog.md`.** The theme "A secret or an
+   access right in the wrong place". The card value is still never logged
+   by the card code (`server/secret-vault.ts:5-6`). But a text of another
+   bot that holds the value is now kept as written on disk and in the
+   logs. `file-modes-atomic-writes-redaction.md`, section "Changes up to
+   `68e42e6e61` (v0.1.198)", has the list of these places.
+5. **Claims of this file that change.**
+   - "Changes up to `eb9059671`" item 1: "Each value that a card saves is
+     held for redaction for 24 hours (`server/secret-vault.ts:21`, `:107`,
+     `:146-147`)". It is still 24 hours, but only for the bot of the card,
+     at `:23`, `:109`, `:148-149`. The eviction at `:285-290` is now at
+     `:290-295`.
+   - Section 3.9: the reference `secret-ref:<hex>` lives one hour
+     (`server/secret-vault.ts:20`). This is now `:22`.
+6. **Lines that moved** from `26a102f16` to `68e42e6e61`:
+   `server/secret-vault.ts` from line 12, +2, from 271, +4, from 273, +5.
+   `server/vault-store.ts` from 14, +1, from 590, +3, from 600, +8, from
+   604, +9, from 676, +23. The lines of `server/host/secret-cards.ts`,
+   `server/redact.ts` and `server/live-call-controller.ts` do not move.
+   `server/host/browser.ts` from 45, +1, from 717, +2. `server/index.ts`
+   from 717, +1, from 868, -1, from 921 to 2671, -2, from 7489, -1, from
+   7502, -2, from 7669, -1.
+7. **Files read for this update.** In ranges: `server/secret-vault.ts`
+   (1-60, 95-112, 260-304 of 304), `server/vault-store.ts` (60-160,
+   585-704 of 704), `server/host/secret-cards.ts` (175, 229-235, 391-396).
+   The diff of `6a5d8a1370` for these files was read completely.
+8. **Not verified.**
+   - Whether a card value that goes into a shared MCP server can come back
+     in the tool output of a second bot. Since v0.1.198 it is not masked
+     there (`server/secret-vault.ts:109`, `:280`).
+   - Whether another bot that shares the project folder can read a file
+     of the card. The comment says that the folder is in "that bot's own
+     workspace" (`server/secret-vault.ts:3-4`).
+   - Each route that calls `handOver` was not read.
 
 ## 2. Files read completely
 

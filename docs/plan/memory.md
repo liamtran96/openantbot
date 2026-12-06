@@ -528,3 +528,33 @@ proposal of this file is overtaken by v0.1.195.
   `server/workspace.ts:294`, `:379-386` did not move.
 - **P1312.** `server/memory-capture.ts:103-104` is now `:104-105`, and
   `:120` is `:121`. The capture prompt has one more rule (P1567).
+
+## Update to `68e42e6e61` (v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference below is at
+`68e42e6e61`. This update has no new proposal for memory. P1620 (in
+[`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md))
+covers the backup.
+
+### New facts for the proposals that exist
+
+- **P211** (redaction when memory loads) is stronger now:
+  - The reference masks memory only on write, with the access of the bot
+    at that time (`server/workspace.ts:201`, `:355`, `:482`). The read
+    into the prompt does not mask (`loadMemory`, `server/workspace.ts:159-182`,
+    was `:161-184`).
+  - Since v0.1.198, a value of a login that the bot may not use stays as
+    written in its memory. When the person later gives that bot the
+    login, the value goes into each prompt of a bot that may now use it.
+    This is derived from the code.
+  - So a mask on load, with the access of the bot at that moment, also
+    covers a change of access after the write.
+  - Problem in the reference for the backup: memory "travels in backups"
+    (`server/workspace.ts:200`). Release problem: v0.1.193 ("a full
+    workspace backup no longer carries the mailbox passwords"), section 5
+    of `changelog.md`.
+
+### Lines that moved
+
+- `server/workspace.ts`: from line 19, -2. So `:161-184` is `:159-182`.

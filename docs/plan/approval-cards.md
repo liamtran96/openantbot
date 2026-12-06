@@ -376,3 +376,25 @@ is at `26a102f16`. P1503 and P1504 are in
 **Corrections of our documents.** The research file corrects section 3.7,
 change 4 and change 6 of the earlier sections, and item 24 of section 2.2
 (see its section "Changes up to `26a102f16`").
+
+## Update to `68e42e6e61` (v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198)". Each line of the reference below is at
+`68e42e6e61`. This update has no new proposal here. P1620 is in
+[`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md).
+
+### New facts for the proposals that exist
+
+- **P25** (the masking of the live event): the fields of a card in a bot
+  message are now masked only with the held values of the author bot
+  (`server/store.ts:1122`, `server/message-redaction.ts:10-11`). The
+  "always allow" of a command is dropped only when that mask changes the
+  command or the folder (`:52-55`). So a command with the password of a
+  login that the author bot may not use keeps its "always allow" button.
+  This is derived from the code.
+
+### Lines that moved
+
+- `server/message-redaction.ts`: `:7-146` is `:8-149`.
+- `server/browser-secret-hold.ts` grows from 60 to 75 lines.
