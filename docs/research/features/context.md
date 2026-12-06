@@ -4,7 +4,7 @@ The reference project is the local clone next to this repository. All paths
 in this file are relative to its root, unless a path starts with `crates/` or
 `docs/`, which are ours. Nobody opened its `enterprise/` directory.
 
-- **Reference commit:** four commits.
+- **Reference commit:** five commits.
   - `238f2c67e` (2026-11-29): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that has the mark "(changed
     in v0.1.187)". This commit is the version commit of v0.1.187, which has
@@ -23,6 +23,12 @@ in this file are relative to its root, unless a path starts with `crates/` or
     mark "(changed in v0.1.193)". A line number with "at `eb9059671`" is at
     that commit. The commits from `54a74441f` to `b73c43d5e` are not read
     for this file.
+  - `26a102f16` (2026-12-05, the tag v0.1.195): updated on 2026-12-05 to
+    commit `26a102f16`, the tag v0.1.195. Only the changes of
+    `eb9059671..26a102f16` are read: the section "Changes up to
+    `26a102f16` (v0.1.195)" and each statement that has the mark "(changed
+    in v0.1.194)" or "(changed in v0.1.195)". A line number with "at
+    `26a102f16`" is at that commit. The other parts keep their older base.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -471,6 +477,280 @@ These commits touch a file of this feature, but change no fact of it:
 `81bd2fee98` (the audience of a skill), `52e796a492` in
 `server/engine-memory.ts` (the owner of the memory admission of a thread).
 
+## Changes up to `26a102f16` (v0.1.195)
+
+This section reads the backend commits from `eb9059671` (the tag
+v0.1.193) to `26a102f16` (the tag v0.1.195, 2026-12-05) that change a file
+that this feature cites. Each line number in this section is at
+`26a102f16`. "v0.1.194" means that the tag v0.1.194 (`3e72ebf79`,
+2026-12-04) has the commit. "v0.1.195" means that only v0.1.195 has it.
+Only this range is read. The commits from `54a74441f` to `b73c43d5e` are
+still not read for this file.
+
+These core files have no diff in the range:
+`host/conversation-compaction.ts`, `compaction-summary.ts`,
+`context-budget.ts`, `context-rebuild.ts`, `delta-context.ts`,
+`turn-context.ts`, `resume-plan.ts`, `host/resume-check.ts`,
+`resume-recovery.ts`, `fresh-start.ts`, `replay-settings.ts`,
+`room-context.ts`, `host/room-sessions.ts`, `host/room-transcript.ts`,
+`quota-switch.ts`, `limit-failover.ts`, `host/limit-takeover.ts`,
+`host/peer-limit-resend.ts`, `host/sign-in-resume.ts`,
+`model-context-window.ts`, `shared/context-breakdown.ts`,
+`drivers/claude-warm-summary.ts` and `drivers/claude-cost-history.ts`.
+
+1. **Claude Code runs on the Claude Agent SDK** (`963b643762`,
+   v0.1.195). The driver no longer has its own stream-json client.
+   - It uses `@anthropic-ai/claude-agent-sdk` 0.3.321 (`package.json:101`)
+     and the Claude Code that the person installed. Each thread has one
+     long-lived `query()`. Its input is a stream of user messages
+     (`server/drivers/claude.ts:1-2`, the options at `:855-874` and
+     `:1009-1024`, the call at `:1026`). The SDK starts the CLI through
+     the server's own spawn, so the bot box and the engine home stay
+     (`server/drivers/claude-sdk.ts:57-75`).
+   - The system prompt goes in the SDK `initialize` request on stdin, not
+     in a temporary file and not on the command line
+     (`server/drivers/claude.ts:869`; test
+     `server/drivers/claude.test.ts:893-895`). The record of the prompt and
+     the rebuild when the CLI cannot refresh it did not change
+     (`server/drivers/claude.ts:725-737`).
+   - `--autocompact` is still sent only when `--help` lists it. It is now
+     an extra argument of the SDK (`:722-723`). The CLI that refuses it is
+     still remembered (`:1436-1437`).
+   - `strictResume` keeps the same rule (`:1717-1718`).
+     `nativeCompaction` is still true (`:1720`).
+   - A resume that fails before `init` still rebuilds one time
+     (`:1484-1492`).
+   - A new limit: a CLI that does not answer `initialize` in 5 minutes is
+     stopped (`CLAUDE_START_MS`, `:293`, timer at `:1039-1048`). The first
+     message waits for that answer (`writeNow`, `:626-634`).
+   - Keep-warm pings, idle summaries and one-off calls are one-shot SDK
+     queries (`runClaudeOnce`, `server/drivers/claude-sdk.ts:133-221`). A
+     time limit stops the process tree (`:164`).
+   - The context breakdown is the SDK call `getContextUsage` with the
+     detail "summary" (`server/drivers/claude-context-usage.ts:37-43`).
+     There is no stdin control frame and no list of pending reads now.
+   - Sections it changes: 3.4, 3.6 (points 4 to 6), 3.9 (point 8).
+     Problems of section 5: it closes a case of "A turn or a wait that does
+     not end" (a CLI that never starts). It adds a case of "Sign-in to an
+     engine, and engine CLIs that change": the driver now depends on the
+     SDK and on the CLI version together.
+2. **Stop pauses Claude Code** (`963b643762`, `8b015a5728`, v0.1.195).
+   - Stop sends `query.interrupt()` and keeps the process for the next
+     turn. The turn ends as "interrupted" when the CLI sends its result
+     (`server/drivers/claude.ts:1308-1312`). After 10 seconds with no
+     result, the process is stopped as before (`INTERRUPT_SETTLE_MS`,
+     `:296`; `interrupt`, `:1561-1584`). A Stop before the message went out
+     ends the turn with no work by the CLI (`:1571`).
+   - The next turn waits for the stopped turn, at most 10 seconds plus 15
+     seconds (`waitForSettle`, `:1586-1590`).
+   - Nothing that the CLI sends after Stop is shown. The ids of tool calls
+     in that time go into `unshownTools`, and their results are not shown
+     (`:1146`, `:1158-1161`, `:1282`).
+   - After Stop, a permission ask is refused at once
+     (`server/drivers/claude.ts:961`;
+     `server/drivers/claude-asks.ts:31-34`, `:51`). So only a tool that
+     needs no ask (a pre-allowed tool, or any tool in Full access) can run
+     in those 10 seconds. Such a tool is not shown, and the stored
+     conversation has no line for it (inferred, no test). The engine
+     session still holds the call. A rebuilt session or a backup engine
+     does not.
+   - Sections it changes: 3.9 (point 7, credit of a stopped turn), 3.12.
+     Problems of section 5: "The same work done or delivered two times, or
+     lost" (a risk, inferred).
+3. **Codex: the team roster is out of the instruction count, and a
+   compaction resets the count** (`8c372723c1`, v0.1.194). The release
+   says that Codex bots "no longer start a new session after a few team
+   edits".
+   - The fingerprint of the instruction block leaves out the roster text
+     (`keyedInstructions`, `server/drivers/codex-instructions.ts:166`). A
+     change of only the roster goes as a note in the turn, not as a new
+     developer block (`deliverRoster`, `:206-208`;
+     `server/drivers/codex.ts:1322`; `rosterContextNote`,
+     `server/drivers/prompt-split.ts:176-180`). So a roster change no
+     longer adds to the total of 85,000 characters (`:60`, `:176-179`).
+   - After a compaction, the receipt goes back to the instructions and
+     the length of the launch (`noteCodexCompaction`,
+     `server/drivers/codex-instructions.ts:131-149`, `:139`). It runs after
+     Compact now in place (`server/drivers/codex-compact.ts:125`) and when
+     Codex reports its own `contextCompaction` item
+     (`server/drivers/codex.ts:1042`). Before, the count only grew until
+     the rebuild for overflow.
+   - A compaction epoch for each receipt, in memory, at most 2,000
+     (`server/drivers/codex-instructions.ts:68-79`), drops a commit that
+     started before the compaction (`:252`).
+   - A failed write of the receipt after a compaction is only logged
+     (`:146-148`). Then the count stays high, and a later change can start
+     a new session too early (inferred).
+   - Sections it changes: 3.9 (point 8). Problems of section 5: none
+     directly. It removes needless new sessions, which cost a rebuild.
+4. **A local model keeps room for its reply** (`cef239717f`,
+   `367bcff4ab`, v0.1.194). This is only for a chat engine with
+   `localModel` (`server/drivers/openai-chat.ts:553`).
+   - Room for the reply: the larger of 8,192 tokens and 15% of the
+     window, but at most a quarter of the window and at most 32,768
+     (`replyRoom`, `server/drivers/chat-context-room.ts:44-45`).
+   - Before each request that is not a resend, the driver estimates the
+     prompt. When the reply has less than its room, the driver shrinks the
+     request to 70% of the budget (`fit`, `:103-108`, `KEPT_AFTER_TRIM`
+     `:11`; `server/drivers/openai-chat.ts:589-590`).
+   - The estimate starts from the server's own count of the previous
+     request of the turn, when this request only adds messages. Else it
+     counts the text: four Latin letters are one token, each other letter
+     is one, each digit or sign is one. It multiplies by a learned density
+     of at least 1 (`textTokens`, `:18-30`; `createContextRoom`, `:68-80`;
+     `measured`, `:95-101`). An image counts 2,048 tokens (`:7`).
+   - The shrink uses at most 6 rounds of the smaller resend. The output of
+     the newest tool round goes last, because the model did not read it
+     yet (`:13`, `:86`; `newestLast`,
+     `server/drivers/chat-size-limit.ts:106-148`).
+   - A reply that the length limit cut off, on a local model with tools:
+     the driver drops its tool calls (`server/drivers/openai-chat.ts:313`,
+     `:403`). It shrinks the request to 50% of the budget, adds a note
+     that the reply was cut off, and asks one more time (`afterCutOff`,
+     `server/drivers/chat-context-room.ts:113-117`;
+     `server/drivers/openai-chat.ts:708-716`). A second cut-off in the same
+     step fails the turn with a plain message (`cutOffMessage`,
+     `server/drivers/chat-context-room.ts:50-57`). The count goes back to
+     0 after a tool round (`server/drivers/openai-chat.ts:771`).
+   - When llama.cpp cancels a reply because its shared cache is full
+     (`SERVER_OUT_OF_ROOM`, `server/drivers/chat-context-room.ts:60`), the
+     same model call goes again after a backoff. This happens only when no
+     answer text streamed and the prompt fits the window
+     (`server/drivers/openai-chat.ts:656-662`).
+   - Only one request at a time goes to each local server
+     (`server/drivers/local-server-queue.ts:4`, `:15-41`;
+     `server/drivers/openai-chat.ts:219`). The wait has no time limit of
+     its own. Only the abort signal of the turn ends it
+     (`server/drivers/local-server-queue.ts:22-30`). The request that holds
+     the server has its own time limit.
+   - The window is the learned window of a size refusal, else the catalog
+     window (`windowOf`, `server/drivers/openai-chat.ts:181`). The learned
+     window is still only in memory (`:180`, `:645`, `:696`).
+   - Sections it changes: 3.11, 4. Problems of section 5: it closes a case
+     of "One slow or stuck part blocks all the others" (parallel jobs that
+     filled one llama.cpp cache and all failed).
+5. **Keep-warm and the idle summary name their stop**
+   (`5ffaf742b3`, `8c372723c1`, v0.1.194).
+   - A keep-warm window that ends because the bot stayed busy until the
+     cache went cold now records that reason
+     (`server/cache-keepwarm.ts:145`). A failed or empty turn keeps the
+     earlier reason (`:166-175`).
+   - A fold that finds nothing to summarize returns `nothingToDo`
+     (`server/host/warm-summary-host.ts:208`). The scheduler notes it as
+     "skipped", not "failed" (`server/warm-summary.ts:46`, `:155`).
+   - The keep-warm fork is now SDK options: `resume`, `forkSession: true`,
+     and `persistSession: false` unless the fork is kept
+     (`keepWarmOptions`, `server/drivers/claude-keepwarm.ts:49-59`). A
+     hook and the SDK permission callback refuse each tool (`:173`). The
+     limit of a ping is still 120 seconds (`:29`).
+   - Sections it changes: 3.4.
+6. **Two ACP engines are removed, and the SDK coding engine is added**
+   (`08555d2757`, `b9f47c2692`, `1851bae26a`, v0.1.194).
+   - `server/drivers/acp/cursor.ts` and the old ACP engine files
+     `server/drivers/acp/grok*.ts` are deleted. This file did not name
+     them.
+   - The SDK coding engine (`server/drivers/grok-build/`) is a bridge
+     process that speaks ACP to the shared ACP runtime
+     (`server/drivers/grok-build/driver.ts:1-2`, `:193`). So it has the
+     ACP flags: `contextReading: "meter"` and `strictResume: true`, and no
+     `nativeCompaction` (`server/drivers/acp/capabilities.ts:18`, `:21`).
+   - After each model call it reports `used`: the input, the cache reads
+     and the cache writes. It gives no window size
+     (`server/drivers/grok-build/acp-updates.ts:119-120`, `:137`). So its
+     reading is a meter reading. It never starts a fold. A drop below 0.6
+     of the peak marks a compaction
+     (`server/drivers/acp/session-reports.ts:12`, `:29`).
+   - To retire two engines, one commit changed five lists keyed by the
+     driver kind: `ENGINE_PROCESS_KINDS` (`server/engine-memory.ts:57-58`),
+     `REPORTED_DRIVERS` and `PRODUCT_NAMES`
+     (`server/limit-resets.ts:22`, `:63`), the `ENGINES` table
+     (`server/runtime/capabilities.ts:24`) and `SUBSCRIPTION_DRIVERS`
+     (`shared/limit-backup.ts:2`).
+   - Sections it changes: 3.6 (ACP), 8 (point 3). Problems of section 5:
+     "A feature added, then removed or reversed" (section 6 row "One engine
+     driver").
+7. **A `/btw` side question** (`88c94a39eb`, `5ad6223a86`, v0.1.194). The
+   full record belongs to the files of chat turns. For this feature:
+   - The new side job `side-question` runs on the engine of the chat
+     (`server/side-jobs.ts:43-46`). It is never queued (`:119`), and it is
+     booked with the spend check (`:350`). It is not in `ONE_OFF_ONLY`, so
+     an engine with no one-off call uses its background call (`:111`,
+     `:114`).
+   - It reads the last 10 text messages of the path, each cut to 2,000
+     characters. It keeps at most 20 question-and-answer pairs, and an
+     answer has at most 4,000 output tokens
+     (`shared/side-question.ts:28-35`, `:42-54`). It never goes into the
+     chat or into the engine session.
+   - The side conversation is in memory only: 1 hour idle, at most 500
+     (`server/side-conversations.ts:31-32`).
+   - Sections it changes: 3.5, 3.12.
+8. **One person's Claude limit holds nobody else** (`91420a8c69`,
+   v0.1.195). On a Team Cloud, each person can run Claude on their own
+   subscription.
+   - A turn on such an account records no engine hold, no model hold and
+     no signed-out hold. It reads no note that the engine is near its
+     limit, and `heldAtStart` does not run (`runsOnOwnSubscription`,
+     `server/engine-homes/own-claude.ts:61-63`; `server/index.ts:6298`,
+     `:6300`, `:8277`, `:8280`, `:8360`).
+   - Before, the hold of one person stayed on the whole engine instance.
+     So the next turn of each other person was refused, or moved to a
+     backup with the reset time of the first person (commit text).
+   - The fix is a boolean that five places read. A hold is still keyed by
+     the engine instance, not by the account that met the limit.
+   - Sections it changes: 3.10. Problems of section 5: none directly. It
+     belongs to section 6 row "A bot at a usage limit".
+9. **The recent-work brief names its messages** (`c2145a5773`,
+   v0.1.194). The brief is a volatile part of the system prompt (`recent`
+   in `VOLATILE_SECTIONS`, `server/system-prompt.ts:49`;
+   `server/index.ts:8250`). Each line now gives its thread id and message
+   id, so that the bot can read one message in full with `session_search`
+   (`server/recent-work.ts:109`, `:117`). The budget stays 1,400
+   characters, 10 lines and 48 hours (`:4-6`).
+
+Line moves of cited lines that changed only their place:
+
+- `server/index.ts`: each line cited "at `eb9059671`" moved by -7. Path A
+  is at `:8411-8452`, the switch with `rewound: true` at `:8434`, the text
+  "Automatic recovery unavailable:" at `:8452`, the continue after a limit
+  at `:8462`, `turnStopped` at `:6644`, and `opts?.coordination?.resumed`
+  at `:7727`. `engineCompactionOn` is at `:6946`.
+- `server/runtime/capabilities.ts`: `replaysTranscriptNatively` is at
+  `:50-52`, and the chat rows are at `:39-47`.
+- `server/side-jobs.ts`: `ONE_OFF_ONLY` is at `:111`, the spread of the
+  caller's options at `:182-183`, the compaction with no booking at
+  `:336-337`, and the switch `helperModel` at `:352`.
+- `server/drivers/acp/core.ts`: the meter reading is at `:772`,
+  `before-accept` with no check at `:1180`, and the image refusal at
+  `:1345`. `server/drivers/acp/quiet-status.ts`: a bad idle value still
+  gives 0 at `:24`.
+- `server/contracts.ts`: `strictResume` `:308`, `nativeCompaction` `:311`,
+  `contextReading` `:317`, `cacheKeepWarm` `:351`, `compactSession`
+  `:361`, `contextBreakdown` `:379`, the three result types `:384-396`,
+  and `TextGenerationOptions.threadId` `:626`.
+- `server/store.ts`: `TaskRecord` `:82-93`, `TaskWirePrivateKeys` `:95`,
+  the late save of the thread usage `:1830`.
+- `server/config.ts`: the `context` schema `:346-349`, its type `:440`,
+  `cacheKeepWarm` `:249-250`, `:398`, `:553-554`.
+- `server/routes/channels.ts`: the room member route answers 409 at
+  `:727-729`.
+
+These commits touch a file that this feature cites, but change no fact of
+it: `29c1044b86` (the secret scrub drops each letter case),
+`cb9919184f` and `50ff1894f8` (a bot moves mail), `688e846e1d` and
+`5d0fc31c64` (the update notice for Claude Code 2.1.285, which loads rare
+tools on demand), `6d3cc08439` (plans as a checklist), `d860cd7ece` (file
+sizes), `dfd5e0fe70` and `b13a408317` (MCP tool search on each engine, up
+to 100 servers), `48ded2b7d6` and `2e921f6962` (the quiet status of an
+engine whose own timers hold connections), `5cbdc1c515` (the Antigravity
+CLI of the person), `1e6e057382` (engine pictures), `430f49b319` and
+`e70ac38a43` (privacy switches), `f14e7def1e` and `c9de4d9379` (prompt
+text), `0bac0138e6` to `c9de4d9379` in `server/host/skills-library.ts`
+(skill renames), `758a9e8988` (the title "Main"), `947bc286c6` and
+`f1c7c14a8f` (a SQLite registry added, then removed), `26a102f16a` (the
+thread lookup) and the `/btw` and sign-in changes of
+`server/request-auth.ts`, `server/user-errors.ts` and
+`server/routes/tasks.ts`.
+
 ## 2. Files read completely
 
 ### 2.1 The files, by group
@@ -864,6 +1144,28 @@ lines), `server/host/resume-check.ts` (69) and `server/context-budget.ts`
 `server/system-prompt.ts`, `server/store.ts`, `server/index.ts` and the
 composer files.
 
+### 2.7 Files read for the update to v0.1.195
+
+One agent read the diff `eb9059671..26a102f16` of each cited backend file
+that changed. Its report is `.research/g4-context.md` in the worktree. Git
+does not track it.
+
+| File | Changed lines | How |
+|---|---|---|
+| `server/drivers/claude.ts` | 1,062 | the whole diff, and the file at `26a102f16` by search |
+| `server/drivers/claude-keepwarm.ts`, `claude-context-usage.ts`, `claude-cli-version.ts`, `claude-background.ts` | 172, 61, 22, 50 | the whole diff |
+| `server/drivers/claude-sdk.ts` (new), `claude-asks.ts` | 250, 161 | in part, by search |
+| `server/drivers/codex.ts`, `codex-instructions.ts`, `codex-compact.ts` | 67, 166, 2 | the whole diff |
+| `server/drivers/acp/core.ts`, `acp/quiet-status.ts`, `acp/session-reports.ts` | 48, 34, 3 | the whole diff |
+| `server/drivers/grok-build/` (new, no tests) | 1,044 | in part: `driver.ts`, `acp-updates.ts`, `agent-host.ts`, `bridge.ts` by search |
+| `server/drivers/openai-chat.ts`, `chat-context-room.ts` (new), `local-server-queue.ts` (new), `chat-size-limit.ts`, `prompt-split.ts`, `antigravity.ts` | 54, 119, 41, 11, 14, 19 | the whole diff |
+| `server/cache-keepwarm.ts`, `warm-summary.ts`, `host/warm-summary-host.ts` | 9, 4, 2 | the whole diff |
+| `server/engine-memory.ts`, `limit-resets.ts`, `shared/limit-backup.ts`, `runtime/capabilities.ts` | 8, 4, 2, 3 | the whole diff |
+| `server/side-jobs.ts`, `main-thread.ts`, `message-db.ts`, `recent-work.ts`, `shared/side-question.ts`, `server/side-conversations.ts` | 6, 18, 4, 18, 78, 72 | the whole diff |
+| `server/contracts.ts`, `store.ts`, `routes/channels.ts`, `routine-recovery.ts`, `system-prompt.ts` | 23, 32, 23, 4, 12 | the whole diff |
+| `server/config.ts`, `request-auth.ts`, `user-errors.ts`, `routes/tasks.ts`, `host/skills-library.ts` | 48, 36, 17, 23, 106 | the commit list, and a search for context words |
+| `server/index.ts` | about 350 | the hunks of `91420a8c69`, and a search of the diff for context words. The other cited lines by the remap helper |
+
 ## 3. How it works
 
 ### 3.1 Who compacts, and when
@@ -960,7 +1262,10 @@ composer files.
    v0.1.190).
 3. **Claude Code:** the driver runs `/compact` on a fork of the session. The
    thread moves to the `fork-` session (e2e
-   `server/context-compaction.e2e.test.ts:91-121`).
+   `server/context-compaction.e2e.test.ts:91-121`). At `26a102f16` the fork
+   is a one-shot query of the Claude Agent SDK with `resume` and
+   `forkSession: true` (`server/drivers/claude-keepwarm.ts:49-59`) (changed
+   in v0.1.195).
 4. **Codex:** the driver sends `thread/compact/start` in place, on the
    process that the last turn left running
    (`server/drivers/codex-compact.ts:47-153`).
@@ -991,7 +1296,9 @@ These run only on Claude Code. Keep-warm runs only on subscription logins.
    the prompt cache has then expired (`server/warm-summary.ts:24-26`).
 4. The driver forks the session and asks it to summarize. The limit is 5
    minutes, and a timeout kills the process tree
-   (`server/drivers/claude-warm-summary.ts:15`).
+   (`server/drivers/claude-warm-summary.ts:15`). At `26a102f16` the fork is
+   a one-shot SDK query (`runClaudeOnce`, `server/drivers/claude-sdk.ts:133-221`;
+   `server/drivers/claude-keepwarm.ts:49-59`) (changed in v0.1.195).
 5. If a turn started during the summary, the driver returns
    `{ ok: false, busy: true }` with no usage
    (`server/drivers/claude-warm-summary.ts:139`).
@@ -1004,6 +1311,10 @@ These run only on Claude Code. Keep-warm runs only on subscription logins.
    It does not compact a second time (`server/warm-summary.ts:28`, e2e
    `server/warm-summary.e2e.test.ts:105-120`). Stop ends the wait (e2e
    `:141-155`).
+9. At `26a102f16`, a fold that finds nothing to summarize is noted as
+   "skipped", not "failed" (`nothingToDo`,
+   `server/host/warm-summary-host.ts:208`; `server/warm-summary.ts:155`)
+   (changed in v0.1.194).
 
 **Keep-warm:**
 
@@ -1022,6 +1333,15 @@ These run only on Claude Code. Keep-warm runs only on subscription logins.
    stops only at the spend limit (`server/index.ts:5167`, `:5182`).
 7. An engine switch or a speaker switch ends the old window and releases its
    hold (`server/cache-keepwarm.ts:175-182`).
+8. At `26a102f16`, a window that ends because the bot stayed busy until the
+   cache went cold records that reason. A failed or empty turn keeps the
+   earlier reason (`server/cache-keepwarm.ts:145`, `:166-175` at
+   `26a102f16`) (changed in v0.1.194).
+9. At `26a102f16`, the ping is a one-shot SDK query on a fork that is not
+   saved (`persistSession: false`). A hook and the SDK permission callback
+   refuse each tool (`server/drivers/claude-keepwarm.ts:49-59`, `:173` at
+   `26a102f16`). Before, a dead socket of the permission proxy did part of
+   this (changed in v0.1.195).
 
 The design of keep-warm comes from Cache Tax (MIT). The reference credits it
 in its `NOTICE` (line 39) and in the file headers
@@ -1069,7 +1389,13 @@ ping and summary, not 11.452 (`server/drivers/claude-warm-summary.test.ts:131-15
 9. An error in the helper lookup reads as "no helper". The log has one line
    for each change of state (`server/side-jobs.ts:125-130`, `:237-271`).
 10. The helper is never a backup engine for a bot at a usage limit. It is not
-    used when policy refuses the bot's own engine (`server/side-jobs.ts:284`).
+    used when policy refuses the bot's own engine (`server/side-jobs.ts:284`;
+    `:315` at `26a102f16`).
+11. At `26a102f16` a new job, `side-question`, answers a `/btw` question on
+    the engine of the chat. It is never queued, and unlike the compaction
+    job it is booked with the spend check. Its answer never enters the chat
+    or the engine session (`server/side-jobs.ts:43-46`, `:119`, `:350` at
+    `26a102f16`) (changed in v0.1.194).
 
 ### 3.6 The context breakdown
 
@@ -1084,11 +1410,22 @@ ping and summary, not 11.452 (`server/drivers/claude-warm-summary.test.ts:131-15
    `238f2c67e`, `server/fresh-start.ts:37-42`).
 4. Claude Code answers a control request with the detail "summary". This
    makes no token-count call and adds no cost
-   (`server/drivers/claude-context-usage.ts:1-3`, `:64`).
+   (`server/drivers/claude-context-usage.ts:1-3`, `:64`). At `26a102f16`
+   the request is the SDK call `getContextUsage({ detail: "summary" })`
+   (`server/drivers/claude-context-usage.ts:37-43` at `26a102f16`). There
+   is no stdin control frame (changed in v0.1.195).
 5. The reply is used before cost handling, so it never reaches the native
-   log (`server/drivers/claude.ts:1397-1398`).
+   log (`server/drivers/claude.ts:1397-1398`). At `26a102f16` the SDK call
+   never passes the message reader of the driver. A test proves that the
+   read stays out of the native log, also an answer after the caller gave
+   up (`server/drivers/claude.test.ts:1104-1119` at `26a102f16`).
 6. When the engine process exits, each pending read ends with `null`
-   (`server/drivers/claude.ts:852`, `:872`, `:1765`).
+   (`server/drivers/claude.ts:852`, `:872`, `:1765`). At `26a102f16` the
+   driver keeps no list of pending reads. A closed session gives `null`
+   before the call, a refused call gives `null`, and an abort signal gives
+   `null` (`server/drivers/claude-context-usage.ts:38-43` at `26a102f16`).
+   Whether the SDK refuses a pending call when the process exits is not
+   verified (changed in v0.1.195).
 7. The breakdown is never stored. After a restart it is `null` until a turn
    runs, and the UI shows the stored `usage.context`
    (`src/components/ComposerContextMenu.tsx:213`).
@@ -1097,7 +1434,14 @@ ping and summary, not 11.452 (`server/drivers/claude-warm-summary.test.ts:131-15
 `input: 0, output: 0` (`server/drivers/acp/core.ts:786`). The driver infers a
 compaction when a reading falls below 0.6 of the turn's peak
 (`server/drivers/acp/session-reports.ts:10-11`, `:29`). For Hermes, a
-provenance reason "compression" or a higher depth counts (`:42-53`).
+provenance reason "compression" or a higher depth counts (`:42-53`). At
+`26a102f16` the meter line is `server/drivers/acp/core.ts:772`, the ratio
+is `server/drivers/acp/session-reports.ts:12`, and the SDK coding engine
+(`server/drivers/grok-build/`) uses this runtime too. After each model
+call it reports `used` with no window size
+(`server/drivers/grok-build/acp-updates.ts:119-120`, `:137` at
+`26a102f16`). So the window comes from the catalog, and a reading never
+starts a fold (changed in v0.1.194).
 
 ### 3.7 Room context and the room compaction
 
@@ -1229,7 +1573,11 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
    when the engine never accepted the prompt (`before-accept`). An unknown
    case counts as accepted (`server/resume-recovery.ts:6`, `:16-24`).
    - Claude Code: rejected means the CLI exited before `init`
-     (`server/drivers/claude.ts:1718-1740`).
+     (`server/drivers/claude.ts:1718-1740`). At `26a102f16` the rule is the
+     same on the Claude Agent SDK (`server/drivers/claude.ts:1484-1492` at
+     `26a102f16`). A CLI that does not answer `initialize` in 5 minutes is
+     now stopped, and its close settles or retries the turn (`:293`,
+     `:1039-1048` at `26a102f16`) (changed in v0.1.195).
    - Codex: it rebuilds one time, only for a missing or archived thread or a
      provider mismatch (`server/drivers/codex.ts:1281-1293`). At
      `54a74441f` it also rebuilds when another Codex app or process holds
@@ -1252,6 +1600,14 @@ provenance reason "compression" or a higher depth counts (`:42-53`).
      half of the system prompt (`server/system-prompt.ts:49`, `:211-215` at
      `54a74441f`). So a computer that sleeps or wakes no longer changes the
      stable prompt and starts the Claude engine again (changed in v0.1.190).
+   - At `26a102f16`, Codex leaves the team roster out of the fingerprint of
+     its instruction block, and sends a roster change as a note in the
+     turn. So a roster change no longer counts toward the 85,000
+     characters. After a compaction, the count goes back to the length of
+     the launch block (`server/drivers/codex-instructions.ts:131-149`,
+     `:166`, `:206-208` at `26a102f16`; `server/drivers/codex.ts:1042`,
+     `:1322`; `server/drivers/codex-compact.ts:125`). So the rebuild for
+     overflow comes later or not at all (changed in v0.1.194).
 
 ### 3.10 The engine switch with a replay
 
@@ -1376,6 +1732,13 @@ are at `238f2c67e`: commit `a8e42cacf` moved them by 7.
     (`server/host/limit-takeover.ts:309`, `server/index.ts:1656`).
 11. Rooms record no failover row. They try the member's own engine again at
     each turn (`server/host/limit-takeover.ts:345-346`).
+12. At `26a102f16`, on a Team Cloud, a turn on a person's own Claude
+    subscription records no hold and reads no limit note. `heldAtStart`
+    does not run for it (`runsOnOwnSubscription`,
+    `server/engine-homes/own-claude.ts:61-63`; `server/index.ts:6298`,
+    `:6300`, `:8277`, `:8280`, `:8360` at `26a102f16`). Before, the limit of
+    one person held the whole engine instance for all people. The holds are
+    still keyed by the engine instance (changed in v0.1.195).
 
 **The releases of changelog section 6, matched to today's code:**
 
@@ -1397,6 +1760,26 @@ each later turn, and the thread stores that reading
 `server/drivers/openai-chat.ts:633`, `:676-679`, `server/store.ts:1832` at
 `54a74441f`). The driver keeps the learned window only in memory
 (`server/drivers/openai-chat.ts:178` at `54a74441f`) (changed in v0.1.190).
+
+At `26a102f16` a local model also keeps room for its reply before it sends
+(changed in v0.1.194). The full steps are in item 4 of "Changes up to
+`26a102f16` (v0.1.195)":
+
+- The room is the larger of 8,192 tokens and 15% of the window, at most a
+  quarter of the window and at most 32,768
+  (`server/drivers/chat-context-room.ts:44-45` at `26a102f16`).
+- A prompt that leaves less room shrinks to 70% of the budget before the
+  send, with the steps of the smaller resend (`:103-108`;
+  `server/drivers/openai-chat.ts:589-590` at `26a102f16`).
+- A reply that the length limit cut off is asked again one time, with a
+  request at 50% of the budget (`server/drivers/openai-chat.ts:708-716`).
+- A full shared cache of llama.cpp makes the same call go again after a
+  backoff (`:656-662`).
+- One request at a time goes to each local server
+  (`server/drivers/local-server-queue.ts:15-41` at `26a102f16`).
+- The room uses the learned window when there is one
+  (`server/drivers/openai-chat.ts:181` at `26a102f16`). After a restart it
+  uses the catalog window again.
 
 1. A 413, a "too large" body, `context_length_exceeded` or llama.cpp's
    `exceed_context_size_error` counts as a size refusal
@@ -1450,7 +1833,18 @@ In memory only, lost at a restart:
 - the context window that a llama.cpp server gave in a size refusal
   (`server/drivers/openai-chat.ts:178` at `54a74441f`). The stored reading
   keeps it until the next turn. After a restart, that turn reports the
-  catalog window again (inferred from `:676`) (changed in v0.1.190).
+  catalog window again (inferred from `:676`) (changed in v0.1.190). At
+  `26a102f16` the map is at `:180`, and the reply room of a local model
+  also reads it (`:181`, `:553`) (changed in v0.1.194).
+- the compaction epochs of the Codex instruction receipts, at most 2,000
+  (`server/drivers/codex-instructions.ts:68-79` at `26a102f16`). The
+  receipts themselves are files (changed in v0.1.194).
+- the `/btw` side conversations: 1 hour idle, at most 500
+  (`server/side-conversations.ts:31-32` at `26a102f16`) (changed in
+  v0.1.194).
+- the queue of requests to each local server
+  (`server/drivers/local-server-queue.ts:8` at `26a102f16`) (changed in
+  v0.1.194).
 
 What happens next:
 
@@ -1514,6 +1908,13 @@ user), `autoCompact`, `autoCompactAt`.
 - `compactSession` (`:356`) and `contextBreakdown` (`:374`).
 - results `CacheWarmPingResult`, `IdleCompactResult` and `EngineCompactResult`,
   each with the call's own tokens and `costUsd` (`:377-391`).
+- At `26a102f16`: `strictResume` `:308`, `nativeCompaction` `:311`,
+  `contextReading` `:317`, `cacheKeepWarm` `:351`, `compactSession` `:361`,
+  `contextBreakdown` `:379`, the results `:384-396`. The contract of the
+  keep-warm fork in the Claude driver is now SDK options with the CLI path,
+  the tool selection and the hook folder
+  (`server/drivers/claude-keepwarm.ts:32-46` at `26a102f16`) (changed in
+  v0.1.195).
 
 **Settings** (`server/config.ts:377-379`, `:467`): `context { rebuildBytes,
 compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
@@ -1539,6 +1940,11 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
 | Unseen block | 12 messages, 4,000 bytes | `server/delta-context.ts:50-51` (`:54` at `eb9059671`) |
 | ACP compaction | reading < 0.6 of the peak | `server/drivers/acp/session-reports.ts:10-11` |
 | Backup probe | 30 s | `server/quota-switch.ts:124` |
+| Claude start (changed in v0.1.195) | 5 min to answer `initialize` | `server/drivers/claude.ts:293` at `26a102f16` |
+| Claude Stop (changed in v0.1.195) | 10 s for the result, then the process stops | `server/drivers/claude.ts:296` at `26a102f16` |
+| Reply room of a local model (changed in v0.1.194) | max(8,192, 15% of window), at most window/4 and 32,768. Trim to 70% of the budget, 50% after a cut-off, 6 rounds | `server/drivers/chat-context-room.ts:11-13`, `:44-45` at `26a102f16` |
+| Codex receipt epochs (changed in v0.1.194) | 2,000 in memory | `server/drivers/codex-instructions.ts:69` at `26a102f16` |
+| `/btw` context (changed in v0.1.194) | 10 messages of 2,000 characters, 20 pairs, 4,000 output tokens | `shared/side-question.ts:28-35` at `26a102f16` |
 
 ## 5. The UI
 
@@ -1634,6 +2040,8 @@ compactAt, autoCompact, roomCompactAt, roomSessions, replayToolHistory }`,
 | `server/quota-switch.test.ts`, `.e2e.test.ts` | No resend after part ran (`:280-292`), while held (`:459-470`, `:728-849`), a card answer only by "answer" (`:873-886`). The e2e test covers path A only |
 | `server/branching.test.ts` | A → B → A replays each way, and no turn runs twice (`:229-278`) |
 | `server/respond-replay.e2e.test.ts`, `server/chat-replay-kinds.test.ts` | One decision row for a replayed answer (`:117-121`). The chat engine gets the history once (`:37-51`) |
+| `server/drivers/openai-chat-local-context.test.ts` (new in v0.1.194, not read) | The reply room, the cut-off retry, the cache retry and the queue of a local model (from the commit text of `cef239717f`) |
+| `server/drivers/claude.test.ts` at `26a102f16` | A context read stays out of the native log (`:1104-1119`). The system prompt is not on the command line (`:893-895`) |
 
 ## 7. Ours compared
 
@@ -1654,6 +2062,16 @@ no context reading.
 | Delta context | `server/delta-context.ts` | `bot-core`, with the assignment runtime of step 13 |
 | Engine switch, backup engine | `server/index.ts:8432-8470`, `server/quota-switch.ts`, `server/host/limit-takeover.ts` | `bot-core`. A capability flag says "not started", never an error text |
 | Chat size limit | `server/drivers/chat-size-limit.ts` | `bot-engine`, the chat driver of step 5 |
+| Reply room of a local model (v0.1.194) | `server/drivers/chat-context-room.ts`, `server/drivers/local-server-queue.ts` | `bot-engine`, the chat driver of step 5, after the chat size limit |
+| Claude transport (v0.1.195) | The Claude Agent SDK over the installed CLI (`server/drivers/claude-sdk.ts`) | `bot-engine`, the Claude driver. Not planned yet. The context calls stay the same: a fork for compaction, a context read, a resume cursor |
+
+At `26a102f16` our crates are still stubs for this feature (299 lines in
+all, no code for context). The reference moved its Claude driver from its
+own stream-json client to the Claude Agent SDK in v0.1.195. No decision of
+ours names either transport (decision D22 is only about stream, stop and
+answer). The context behaviour that this file records does not depend on
+the transport, except the new limits for the start (5 minutes) and for a
+Stop (10 seconds).
 
 ## 8. Where we can be better
 
@@ -1666,7 +2084,8 @@ no context reading.
 2. **One preamble for each reason.** Path A gives the backup the rewind
    preamble (`server/index.ts:8459-8461`, `server/turn-context.ts:31-32`).
    The model reads "the user rewound this conversation" when no rewind
-   happened. At `eb9059671` the switch is at `server/index.ts:8441`. The
+   happened. At `eb9059671` the switch is at `server/index.ts:8441`
+   (`:8434` at `26a102f16`, not changed). The
    end line of the unseen block also has two texts now, chosen by a
    boolean (`server/delta-context.ts:129-133` at `eb9059671`) (changed in
    v0.1.193). An enum of reasons (switch, rewind, take-over, outside update)
@@ -1684,6 +2103,15 @@ no context reading.
    kind: the replay bounds of a chat engine (`replaysTranscriptNatively`,
    `server/runtime/capabilities.ts:51-53`, used through
    `server/host/resume-check.ts:41` at `54a74441f`) (changed in v0.1.190).
+   At `26a102f16` `engineCompactionOn` is at `server/index.ts:6946` and
+   `replaysTranscriptNatively` at `server/runtime/capabilities.ts:50-52`.
+   In v0.1.194 one commit (`08555d2757`) retired two engines and had to
+   change five lists keyed by the driver kind: `ENGINE_PROCESS_KINDS`
+   (`server/engine-memory.ts:57-58`), `REPORTED_DRIVERS` and
+   `PRODUCT_NAMES` (`server/limit-resets.ts:22`, `:63`), the `ENGINES`
+   table (`server/runtime/capabilities.ts:24`) and `SUBSCRIPTION_DRIVERS`
+   (`shared/limit-backup.ts:2`). A list that nobody changes keeps a dead
+   engine, or misses a new one (changed in v0.1.194).
 4. **A typed refusal for a bad replay budget.** The reference throws
    `Error("invalid context replay budget")` (`server/context-rebuild.ts:195-197`;
    `:218-220` at `54a74441f`).
@@ -1713,7 +2141,11 @@ no context reading.
 9. **A time limit on each wait.** The scheduler puts no limit on `deps.run`
    (`server/warm-summary.ts:143`). `await settled` in path B has none
    (`server/quota-switch.ts:247`, `:255` at `238f2c67e`). A bad `<product>_ACP_PROMPT_IDLE_TIMEOUT_MS`
-   can make the idle limit 0 (`server/drivers/acp/quiet-status.ts:22`). Our
+   can make the idle limit 0 (`server/drivers/acp/quiet-status.ts:22`; `:24`
+   at `26a102f16`). At `26a102f16` a local chat request also waits for the
+   server with no limit of its own (`server/drivers/local-server-queue.ts:22-30`).
+   The request that holds the server has its own time limit, so the wait
+   ends in the end. This is a judgment call (changed in v0.1.194). Our
    wait type cannot exist without a limit and a reason (changelog section 7).
 10. **Close the room keep-warm gap.** The room-session record expires at the
     plain idle time (`server/host/room-sessions.ts:233`), but keep-warm
@@ -1737,6 +2169,27 @@ no context reading.
     `server/host/room-sessions.ts:321`).
 15. **Document the UI.** The docs site has no page for the context button,
     the warning, the chips or Start fresh.
+16. **Keep a record of a tool that ran after Stop** (changed in v0.1.195).
+    At `26a102f16` Stop pauses Claude Code for up to 10 seconds. A tool
+    that needs no ask can still run in that time, and the driver does not
+    show it (`server/drivers/claude.ts:1146`, `:1158-1161`, `:1282`; asks
+    are refused after Stop, `:961`, `server/drivers/claude-asks.ts:51`).
+    The stored conversation then has no line for that tool (inferred). A
+    rebuilt session, a backup engine and the tool history (point 8) do not
+    know that it ran. We store each tool call that the engine reports
+    after Stop as a row marked "after Stop", and the replay carries it.
+17. **Key a usage-limit hold by the account that met the limit** (changed
+    in v0.1.195). Before v0.1.195, one person's Claude limit on a Team
+    Cloud held the engine instance for all people. The fix is a boolean,
+    `runsOnOwnSubscription`, that five places read
+    (`server/engine-homes/own-claude.ts:61-63`; `server/index.ts:6298`,
+    `:6300`, `:8277`, `:8280`, `:8360`). A hold whose key has the account
+    makes the wrong hold impossible, also for an engine that a later
+    release gives one account for each person.
+18. **Persist the learned window** (P1176). At `26a102f16` the reply room
+    of a local model reads the learned window too
+    (`server/drivers/openai-chat.ts:181`, `:553`, `:589`). After a restart
+    both the fold and the reply room use the catalog window again.
 
 **Problems of [`changelog.md`](../changelog.md) section 5 that the reference
 has here:**
@@ -1744,10 +2197,12 @@ has here:**
 | Problem | In this feature |
 |---|---|
 | Usage and cost numbers corrected | Fixed in v0.1.178 for forks (`server/drivers/claude-keepwarm.ts:86-99`). Still open: no base gives the whole total (`claude-cost-history.ts:91`), an engine summary is not booked (`side-jobs.ts:291-292`), a busy summary is not booked (`claude-warm-summary.ts:139`), and the Codex base risk (`codex-compact.ts:79`) |
-| A turn or a wait that does not end | Bounded: summary 20 s, warm summary 5 min, turn wait 3 min, Codex 120 s, breakdown 5 s, probe 30 s. Not bounded: `deps.run` in the scheduler and `await settled` in path B |
+| A turn or a wait that does not end | Bounded: summary 20 s, warm summary 5 min, turn wait 3 min, Codex 120 s, breakdown 5 s, probe 30 s. Not bounded: `deps.run` in the scheduler and `await settled` in path B. At `26a102f16`: the Claude start (5 min) and the Claude Stop (10 s) are bounded now. The wait for a local server has no limit of its own (changed in v0.1.194 and v0.1.195) |
 | State lost at a restart or a crash | Folds and cursors survive. The room trackers, the keep-warm windows, the delta hand-off and the quota sets do not. Three multi-write sequences have no transaction |
-| The same work done two times | Guarded: rebuild only before accept, `nothingRan`, the fold append key. Open: a steered message is offered again, the room keep-warm gap, ACP `before-accept` |
-| A bot at a usage limit and the backup engine | Two paths (A and B), a room path and a bot-to-bot path. See section 3.10. A sign-in hiccup "no longer counts as signed out or hands the chat to the backup engine" (v0.1.178) |
+| The same work done two times | Guarded: rebuild only before accept, `nothingRan`, the fold append key. Open: a steered message is offered again, the room keep-warm gap, ACP `before-accept`. At `26a102f16`: a tool that runs after a Claude Stop has no stored line (inferred, changed in v0.1.195). A local model that the length limit cut off drops its half tool calls, so they do not run (changed in v0.1.194) |
+| A bot at a usage limit and the backup engine | Two paths (A and B), a room path and a bot-to-bot path. See section 3.10. A sign-in hiccup "no longer counts as signed out or hands the chat to the backup engine" (v0.1.178). At `26a102f16`: one person's own Claude limit on a Team Cloud no longer holds the engine for all people (changed in v0.1.195) |
+| A feature added, then removed or reversed | At `26a102f16`: two ACP engines removed and replaced by the SDK coding engine (v0.1.194). The Claude driver moved from its own stream-json client to the Claude Agent SDK (v0.1.195). Section 6 row "One engine driver" |
+| One slow or stuck part blocks all the others | At `26a102f16`: parallel jobs on one llama.cpp server no longer fill its shared cache and fail together. They take turns (changed in v0.1.194) |
 
 **Note of batch 12 (2026-11-27, reference `42f86aefd`).** `server/side-jobs.ts`
 has 331 lines now. This file cites a copy with 315 lines, so some of its
@@ -1802,3 +2257,29 @@ and `quickModel` at `:148`. The full record of the helper model is
   routine when Path B carries the turn on a backup. The changes of
   `server/host/peer-limit-resend.ts` in `fd1cc25148` were not read. The
   commits from `54a74441f` to `b73c43d5e` were not read for this file.
+- For the update to v0.1.193, answered at `26a102f16`: the call is at
+  `server/index.ts:6644`. It makes the routine when the turn failed and
+  no coordinator gave it out. Whether Path B carried the turn is not read
+  there (not traced further).
+- For the update to v0.1.195:
+  - Whether the Claude Agent SDK refuses a pending `getContextUsage` call
+    when the CLI exits. The route still has its own 5-second limit.
+  - Whether a tool that needs no ask really runs after a Claude Stop
+    (section 8, point 16). No test was read for it.
+  - Whether the SDK coding engine compacts its own history, and how its
+    `usage_update` readings move then. Its docs were not read.
+  - How the first turn of a bot whose removed ACP engine is gone rebuilds.
+    The release says that such a bot asks for an engine, and that old
+    conversations stay readable. Probably the engine switch with a replay
+    (section 3.10), not traced.
+  - `server/drivers/openai-chat-local-context.test.ts` was not read.
+    `server/drivers/claude-sdk.ts` and `server/drivers/grok-build/` were
+    read in part. `server/config.ts`, `server/request-auth.ts`,
+    `server/user-errors.ts`, `server/routes/tasks.ts` and
+    `server/host/skills-library.ts` were read by their commit list and a
+    search for context words only.
+  - Only the citations marked "at `eb9059671`" got their line at
+    `26a102f16`, and a few key lines were found again by search. The
+    citations at older commits keep their older lines. Some of them were
+    already wrong at `eb9059671` (for example `server/index.ts:6963` for
+    `engineCompactionOn`, which is at `:6946` at `26a102f16`).

@@ -13,6 +13,11 @@ file.
   New proposals: P1111 to P1113, in the section "Proposals of v0.1.190". P34
   has new facts. The labels P1111 to P1113 are labels of batch 17. The main
   session gives the P-numbers.
+- **Updated on 2026-12-05 to reference commit `26a102f16`** (v0.1.195).
+  This update read only `eb9059671..26a102f16`. New proposals: P1466, P1468
+  and P1469, in the section "Proposals of v0.1.195". P34, P1112 and P1113
+  have new facts. P1467 and P1470 are in [`chat-turns.md`](chat-turns.md). The
+  main session gives the P-numbers.
 
 ## Gaps that have no step
 
@@ -96,3 +101,95 @@ Lines are at `54a74441f`.
     `54a74441f`". Test `server/drivers/pi.test.ts:1524`.
   - Changes: the doc comment of `steer` when a driver gets it (P34 says
     steer comes later).
+
+## Proposals of v0.1.195
+
+Lines are at `26a102f16`. The facts are in the research file, section
+"Changes up to `26a102f16` (v0.1.195)".
+
+- **P1466 (no step). Do we build the `/btw` side question, and if yes, as
+  the reference does?** The reference added it in v0.1.194. A person asks
+  a question beside a chat, also while the bot works. The answer is not
+  added to the chat.
+  - Kind: follows the reference. The author decides the scope first.
+  - What the reference does, and what we copy if we build it:
+    1. A tool-free one-off call on the engine of the thread, never on a
+       helper, and never queued (`server/index.ts:11886`,
+       `server/side-jobs.ts:119`, `:352`).
+    2. It reads the last 10 text rows up to an anchor, each cut to 2,000
+       characters (`shared/side-question.ts:29-30`, `:42-54`).
+    3. The side conversation is not in the transcript. The model of the
+       main thread never reads it (`server/side-conversations.ts:38`).
+    4. 20 pairs at most, refused before the call when full
+       (`server/routes/side-question.ts:66-67`).
+    5. One follow-up at a time (`server/routes/side-question.ts:68`).
+    6. A fork copies the side turns from the record of the server, never
+       from the client (`server/routes/tasks.ts:185-193`).
+  - Where: a `side` module of `bot-core` and a Tauri command in
+    `bot-desktop`. It needs the one-off text call of P1468 in the driver
+    contract (step 3), and P34 for the window.
+  - Choice for the author: keep a side conversation in memory as the
+    reference does (a restart ends it), or store it as rows that are not
+    in the transcript. The reference chose memory on purpose. To store it
+    answers "State lost at a restart or a crash", but it is a judgment
+    call, because the reference loses nothing that the person did not
+    choose to drop.
+
+- **P1468 (step 3, with P1466). The output cap of a one-off call is a
+  capability of the driver.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** A side answer has a cap of 4,000 output
+    tokens (`shared/side-question.ts:35`,
+    `server/routes/side-question.ts:83`). Only the Claude one-off call and
+    the chat API engine read the cap (`server/drivers/claude.ts:1648`,
+    `server/drivers/openai-chat.ts:245`). On Codex and ACP engines the
+    side question runs the background call, which does not read it
+    (`server/side-jobs.ts:111-116`, `server/drivers/codex.ts:1418`,
+    `server/drivers/acp/core.ts:1423`). So the bound that commit
+    `5ad6223a86` names ("an answer is capped at 4,000 output tokens") is
+    not real on those engines. The release problem: "Usage and cost
+    numbers corrected" (v0.1.90, v0.1.178): the cost of a call is larger
+    than the code says.
+  - What: the one-off call of the driver contract takes `max_output_tokens`.
+    A capability flag says if the driver can apply it. The runtime does
+    not start a side call on a driver that cannot, or it says to the
+    person that the answer has no cap. A fake-driver test checks both.
+  - Why: `AGENTS.md` gates engine behaviour by capability flags.
+
+- **P1469 (with P1466). A limit for side calls that run at the same time.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** The lock covers only a follow-up of one
+    side conversation (`server/routes/side-question.ts:41-42`, `:68`,
+    `:75`). A new side question (no `sideId`) has no lock and no count. Each
+    one starts a model call that never waits for a slot
+    (`server/side-jobs.ts:119`). On Codex and ACP engines each call starts
+    a process (`server/side-jobs.ts:43-44`). A client that sends many new
+    side questions starts as many processes. The release problem: "Memory
+    and the number of processes" (v0.1.110, v0.1.165).
+  - What: the runtime counts the side calls of each person and bot. Over
+    the limit (for example 2), it returns a typed refusal `SideBusy`. The
+    limit is a constant with a test.
+  - Why: a cheap rule that stops a cost with no end.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P34 (the person sends while the bot works):** the queued receipt of a
+  send now carries the time of the queue, `at`
+  (`server/direct-send.ts:31`; `server/index.ts:7061`, `:7123`, `:7218`;
+  `server/routes/channels.ts:524`, `:566`). The train line says "preserve
+  queued send wait cursor". Our position column (P1111) can give the
+  receipt the row id and the position, so that a waiter has an exact
+  cursor. The reference also has a fourth answer, the side question
+  (P1466), which P34 does not cover.
+- **P1112 (an uncertain steer that a stop ends):** the Claude driver now
+  answers `steered` while its process starts, before the write ends
+  (`server/drivers/claude.ts:1604-1611`). That `steered` is as uncertain
+  as an `indeterminate` result. If we take P1112, a steer that the driver
+  holds before start-up needs the same visible state.
+- **P1113 (a driver refuses a steer until the engine accepts the
+  prompt):** the Claude driver now does the opposite. It accepts a steer
+  before start-up and holds it in order behind the prompt
+  (`server/drivers/claude.ts:1604-1611`). It refuses a steer after a Stop
+  was asked (`:1594`). So the reference has two rules for one case. P1113
+  stays a judgment call. The rule "refuse" is simpler to test. The rule
+  "hold in order" keeps the words in the running turn.

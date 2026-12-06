@@ -11,6 +11,11 @@ query becomes SQL, the worker thread, CJK and Unicode text, and the limits.
   (`announcements/releases.json:7`). No release note after v0.1.182 is
   about this feature. The section "Changes up to `54a74441f` (v0.1.190)"
   gives the later changes to `54a74441f`, the tag v0.1.190 (2026-12-01).
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only the
+  changes of `eb9059671..26a102f16` are read: the section "Changes up to
+  `26a102f16` (v0.1.195)" and each statement marked "(changed in
+  v0.1.195)" or "(changed in v0.1.194)". The commits from `54a74441f` to
+  `eb9059671` are **not read** for this file.
 - Row of [`reference-features.md`](../reference-features.md): "Search of
   past sessions", from `2026-08-31-06-memory-review-loop.md` (the search
   part) and `docs/verification/persistence-performance.md`. Part 47 of
@@ -111,6 +116,105 @@ Terms:
   "search is busy, try again".
 - **Active path**: the branch of a conversation that the person sees now. A
   message on another branch is "off the active path".
+
+## Changes up to `26a102f16` (v0.1.195)
+
+One reader read the commits from `eb9059671` (the tag v0.1.193) to
+`26a102f16` (the tag v0.1.195, 2026-12-05) on the backend files that this
+file cites, and the four commits of its group. Each line number in this
+section is at `26a102f16`. The commits from `54a74441f` to `eb9059671`
+(v0.1.191 to v0.1.193) are **not read** for this file. So this section
+gives only what the range `eb9059671..26a102f16` changed. No commit of the
+range changes the search engine, the index, the worker or the query
+(`server/message-search-worker.ts`, `server/message-search-query.ts`,
+`server/cjk-search.ts` and `server/routes/threads.ts` have no change).
+
+1. **The server stalled on a bot with thousands of threads**
+   (`26a102f16a`, first in v0.1.195). The release note says: "Clouds with
+   many routine or webhook runs no longer freeze. A bot with thousands of
+   conversations made a check run slower and slower until the Cloud
+   stopped responding, even after a restart; that check is now instant."
+   This is not a search change. It is here because this file records the
+   other scans that stop the main thread (P527).
+   1. A bot that a routine or a webhook drives opens a thread for each
+      run. The commit message says that none of them is removed, so a bot
+      can hold more than 10,000 threads.
+   2. The check is `botAtThreadCapacity` (`server/index.ts:2190-2193`). It
+      counts the busy threads of the bot. Before the fix, it called
+      `threadBusy` for each task of the bot. `threadBusy` calls
+      `store.taskByThread` (`server/index.ts:2181-2183`), and that was a
+      `find` over the whole task list. So one check cost n × n steps. The
+      commit message gives about 250 ms for one check at 10,000 threads.
+   3. The check runs on each routine tick and each webhook call, through
+      `unattendedDispatchState` (`server/index.ts:2208-2217`). It also runs
+      at each turn start (`:7477`), in `canAdmitDirectTurn` (`:2200-2206`),
+      in the queue drains (`:7036`, `:7043`, `:7244`) and in the prestart
+      gate of an engine (`:1659`). The release note says that the Cloud
+      stopped "even after a restart". From a read of the code: the threads
+      stay in the saved bot record, so a restart does not make the list
+      shorter.
+   4. The fix is a new file, `server/thread-lookup.ts` (38 lines). A
+      `WeakMap` keeps, for each task list, a map from the thread id to its
+      position (`:6-14`). `taskIn` gives the same task as `find` (`:18-30`):
+      - A hit is checked against the list. A task that moved makes the map
+        again.
+      - An id that the map does not know is looked for with a full scan, as
+        before. The map is made again only when the scan finds it.
+      - When two tasks have the same id, the first one wins, as with `find`
+        (`:11`).
+   5. `busyThreads` counts the busy or claimed threads in one pass
+      (`server/thread-lookup.ts:34-38`). `Store.taskByThread` now calls
+      `taskIn` (`server/store.ts:1971-1973`). `store.tasks` gives the same
+      array each time (`server/store.ts:1962-1964`), so the map stays valid
+      between calls.
+   6. What stays: the count still reads every thread of the bot, once
+      (O(n)). A miss still scans the whole list. The threads of the runs
+      still stay in the list.
+   7. Two more fixes in the range remove a scan of every record from a hot
+      path:
+      - `947bc286c6` (v0.1.194): a change of one thread no longer copies
+        every thread of the bot for the rollback
+        (`server/registry-save.ts:15-37`, `server/store.ts:629-631`).
+      - `5ffaf742b3` (v0.1.194): at start, the runtime reads only the ended
+        assignments that have no report, with one SQL query, not every
+        assignment (`server/runtime/runtime.ts:160`,
+        `server/runtime/store.ts:250`). The check for newer work in a
+        thread is one SQL query too (`server/runtime/runtime.ts:403-406`,
+        `server/runtime/store.ts:252`).
+   - Section 5 of `changelog.md`: "One slow or stuck part blocks all the
+     others" (v0.1.114, v0.1.136, v0.1.153, v0.1.177, v0.1.178), and now
+     v0.1.195. The row "The runtime scans all ended work" of section 7 is
+     the same mistake in another store.
+2. **The brief of recent work points at `session_search` by its ids**
+   (`c2145a5773`, first in v0.1.194). The brief is a part of the system
+   prompt with the newest reply of the bot in each of its other
+   conversations of the last two days. [`memory.md`](memory.md) has it.
+   1. Each line of the brief now ends with
+      `[thread: <id>, msg: <id>]` (`server/recent-work.ts:117`).
+   2. The intro tells the bot to call `session_search` with these two ids as
+      `thread_id` and `message_id` to read the full message
+      (`server/recent-work.ts:106-110`). This is the read of one message of
+      section 3 (the `session_search` tool, memory.md:773-806).
+   3. Two replies with the same `at` are now in a fixed order: the later
+      write comes first (`ORDER BY m.at DESC, m.rowid DESC`,
+      `server/message-db.ts:902-910`).
+   4. A long line is cut on whole graphemes, with `Intl.Segmenter`
+      (`server/recent-work.ts:9`, `:55-65`). Before, a raw `slice` could
+      split a surrogate pair.
+   - The search itself does not change. The snippet of a search hit still
+     cuts at 60 and 90 code units (section 9).
+
+Where the cited code is at `26a102f16`:
+
+| Cited as | At `26a102f16` |
+|---|---|
+| `server/team-memory.ts:316-331` (at `fa1a92378`, the search of department memory) | `:347-362` (`search`) |
+| `packages/phone-protocol/src/responses.ts:106-130` | `:108-132` |
+| `server/workspace.ts:233`, `:249`, `:260-263` (P527) | the same lines. The range does not change the line count before line 279 |
+| `server/message-db.ts` | only `:902-910` changed (point 2), with no change of line count |
+
+The lines of `server/index.ts` that this file cites at `fcce0b6de` and
+`54a74441f` are not mapped to `26a102f16` (section 9).
 
 ## Changes up to `fa1a92378` (after v0.1.187)
 
@@ -982,6 +1086,21 @@ v0.1.136, v0.1.153, v0.1.177, v0.1.178). Proposal: the FTS queries and the
 memory sync use the same search thread as the scan (P528), with the same
 deadline.
 
+**P1475 (changed in v0.1.195). No hot path reads every thread of a bot.**
+Problem in the reference: the thread-capacity check read every thread of
+the bot, and for each one it scanned the whole list again. A bot that
+routines drive holds thousands of threads, so each routine tick and each
+webhook call held the main thread for about 250 ms at 10,000 threads, and
+a Cloud stopped responding (`server/index.ts:2190-2193`, commit message of
+`26a102f16a`). At `26a102f16` a hit is fast, but the count still reads
+every thread once, and a miss still scans the list
+(`server/thread-lookup.ts:23-27`, `:34-38`). This is the problem "one slow
+or stuck part blocks the others" of changelog.md section 5 (releases
+v0.1.114, v0.1.136, v0.1.177, v0.1.178, and v0.1.195). Proposal: the store
+of step 8 finds a thread by its key, and counts the busy threads of a bot
+with one query on an index of the busy threads. The plan file has the
+details.
+
 **P528. Follow the reference: one search thread with a queue of 8.** This is
 not "better". It warns that our `comparison.md:254` can lose a bound of the
 reference. Problem that we must not add: plain `spawn_blocking` lets many
@@ -1109,3 +1228,12 @@ no search row.
   will use.
 - The parts of `server/workspace.ts` and `server/workspace-backup.ts`
   outside the ranges of section 2.
+- (changed in v0.1.195) That the threads of routine and webhook runs are
+  never removed or archived. Only the commit message of `26a102f16a` says
+  so. The code that archives or deletes a thread was not read.
+- (changed in v0.1.195) The 250 ms for one check at 10,000 threads. Only the
+  commit message gives it. The test `server/thread-lookup.test.ts` was not
+  run.
+- The lines of `server/index.ts` that this file cites at `fcce0b6de` and
+  `54a74441f` (for example `:13313-13343`). They are not mapped to
+  `eb9059671` or `26a102f16`.

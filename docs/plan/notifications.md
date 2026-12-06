@@ -12,6 +12,10 @@ the reference project.
 - **Steps:** 10, 11, 12, 13 and 15, and a new step for notifications after
   step 14 (P314).
 - **State:** all open.
+- **Update of 2026-12-05:** updated to commit `26a102f16`, the tag v0.1.195.
+  Only the changes of `eb9059671..26a102f16` are read. The research file
+  has the section "Changes up to `26a102f16` (v0.1.195)". The range gives
+  no new proposal for this file.
 - **The main finding:** a notification is a short record that a bot made for
   the person: a kind (15 kinds), the bot, the exact thread, a title and a
   body. About 20 makers build one, and the central `notify()` drops a "done"
@@ -506,3 +510,28 @@ proposal, written in each plan file.
   the items.
 - **The row "Automation report" of section 3.5 of the research file.** The
   lines `server/automation-reports.ts:260`, `:338` are now `:284`, `:385`.
+
+## Facts from the update to `26a102f16` (v0.1.195)
+
+The research file has the section "Changes up to `26a102f16` (v0.1.195)".
+No commit of the range changes a maker, the feed or a quiet rule, so no
+proposal changes and none is new.
+
+- **The lines that the proposals above cite at `eb9059671`.** At
+  `26a102f16`: the report maker with `routine: isScheduledRun(run)` is at
+  `server/index.ts:5542-5543` (P315 cites `:5546`), the `webhooks` of the
+  brief at `:5546` (cited `:5549`), the `done` gate at `:6732-6734` (cited
+  `:6739-6741`), and the marks "posted" and "kept" at `:13654` and `:13707`
+  (cited `:13655`, `:13708`). A Bot API line with `via: "api"` is at
+  `server/bot-api-host.ts:241` (cited `:183`). The run record is at
+  `server/routines.ts:559-561` (cited `:560-562`).
+- **P318 and P322 (the saves).** The rollback of a failed save of
+  `bots.json` is at `server/registry-save.ts:18-44` (cited `:16-25`). The
+  saves that can wait are at `:57-73` (cited `:48-64`). Since v0.1.194 a
+  change of one thread copies only that thread for the rollback
+  (`947bc286c6`). The behaviour of P318 and P322 does not change.
+- **The settings search (no proposal).** v0.1.195 adds two settings places
+  for notifications and the words "test notification" and "allow
+  notifications" (`shared/settings-places.ts:102-104`). The status and the
+  test are in the window.
+

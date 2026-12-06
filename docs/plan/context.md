@@ -3,8 +3,10 @@
 The proposals from the research file
 [`../research/features/context.md`](../research/features/context.md)
 (batch 7, reference commit `96ff84455`, updated with the changes up to
-`238f2c67e`, `54a74441f` and, on 2026-12-03, `eb9059671`, the tag
-v0.1.193). The steps, the pull requests and the
+`238f2c67e`, `54a74441f`, on 2026-12-03 `eb9059671` (the tag v0.1.193),
+and on 2026-12-05 `26a102f16` (the tag v0.1.195). Updated on 2026-12-05 to
+commit `26a102f16`, the tag v0.1.195: only the changes of
+`eb9059671..26a102f16` are read). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -350,3 +352,171 @@ tag v0.1.193, 2026-12-03). The changes are in the section "Changes up to
 - P246 and P247: `server/delta-context.ts:37-48`, `:50-52` and `:89-121`
   are `:40-51`, `:54` and `:95-124` at `eb9059671`.
 - No statement of this plan file is wrong because of the range.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read the backend changes from `eb9059671` (the tag v0.1.193)
+to `26a102f16` (the tag v0.1.195, 2026-12-05) of the files that the
+research file cites. The changes are in the section "Changes up to
+`26a102f16` (v0.1.195)" of the research file. Each line number below is
+at `26a102f16`.
+
+Other plan files own some changes of this range: the Claude driver on the
+Claude Agent SDK, its new limits for the start (5 minutes) and for a Stop
+(10 seconds), the removed ACP engines and the SDK coding engine, the
+`/btw` side question and the recent-work brief. They need no proposal
+here, except the parts below that touch the context.
+
+- **P1477 (plan, step 5, `bot-engine`, the chat driver, with P1175 and
+  P1176). A local model keeps room for its reply.** Follows the
+  reference. For a model on this computer or the local network, the chat
+  driver:
+  - keeps room for the reply: the larger of 8,192 tokens and 15% of the
+    window, at most a quarter of the window and at most 32,768 tokens.
+  - estimates the prompt before each send. It starts from the server's
+    own token count of the previous request of the turn, and counts only
+    the new messages. With no count, it counts the text: four Latin
+    letters are one token, each other letter, digit or sign is one, and
+    an image is 2,048. It multiplies by a learned density of at least 1.
+  - shrinks a prompt that leaves less room to 70% of the budget, with the
+    steps of the smaller resend. The output of the newest tool round goes
+    last, because the model did not read it yet. At most 6 rounds.
+  - drops the tool calls of a reply that the length limit cut off, so a
+    half call never runs. It shrinks the prompt to 50% of the budget, adds
+    a note that the reply was cut off, and asks one more time. A second
+    cut-off in the same step fails the turn with a plain message.
+  - asks again after a backoff when llama.cpp cancels a reply because its
+    shared cache is full, but only when no answer text streamed and the
+    prompt fits the window.
+  - sends one request at a time to each local server.
+  - Why: follows the reference. Before v0.1.194, a long job on a small
+    local model filled the window and the reply was cut off. Parallel jobs
+    on one llama.cpp server filled its shared cache, and the server
+    cancelled all of them ("One slow or stuck part blocks all the
+    others"). A judgment call for our port: the wait for the local server
+    uses the wait type of step 3, with a limit and a reason (P254). In the
+    reference that wait has no limit of its own
+    (`server/drivers/local-server-queue.ts:22-30`). The request that holds
+    the server has its own limit, so the wait ends in the end.
+  - Test: with a fake chat server that reports `prompt_tokens`, a turn
+    whose prompt leaves less than the reply room sends a smaller request.
+    A reply with `finish_reason: "length"` and a tool call runs no tool and
+    asks again one time. Two requests to one fake server do not overlap.
+  - Source: `server/drivers/chat-context-room.ts:7-13`, `:18-30`,
+    `:44-45`, `:60`, `:68-117`; `server/drivers/local-server-queue.ts:4`,
+    `:15-41`; `server/drivers/openai-chat.ts:181`, `:219`, `:313`, `:553`,
+    `:589-590`, `:656-662`, `:708-716`, `:771`;
+    `server/drivers/chat-size-limit.ts:106-148`.
+- **P1478 (decision, the new step "Recovery and pausing" of P469,
+  `bot-core`, with P455). A usage-limit hold has the account in its key.**
+  The runtime keys each hold (engine, model or signed out) by the engine
+  instance and the account that met the limit. An engine instance that
+  runs one account for each person gets one hold for each person. A turn
+  reads only the holds of the account that it runs on.
+  - **Problem in the reference:** on a Team Cloud, the limit or the
+    sign-out that one person's own Claude plan met was kept for the whole
+    engine instance. The next turn of each other person was refused, or
+    moved to a backup with the reset time of the first person, and its
+    prompt said that Claude was at its limit (commit `91420a8c69`). The
+    fix in v0.1.195 is a boolean, `runsOnOwnSubscription`, that five
+    places read (`server/engine-homes/own-claude.ts:61-63`;
+    `server/index.ts:6298`, `:6300`, `:8277`, `:8280`, `:8360`). A sixth
+    place that forgets it brings the bug back. The release problem: "One
+    slow or stuck part blocks all the others" ("One person's Claude limit
+    no longer pauses Claude for everyone", v0.1.195), and section 6 row
+    "A bot at a usage limit".
+  - Why: better than the reference. With the account in the key, a hold
+    of one person cannot reach another person, and no place has to check
+    a flag.
+  - Test: with the fake driver, an engine instance with two accounts. The
+    turn of account A meets a limit. The next turn of account B starts on
+    the same engine, with no limit note and no backup.
+- **P1479 (plan, step 9, `bot-engine`, the Claude driver, and the step of
+  P247, with P252). A tool call after Stop is stored.** When the engine
+  reports a tool call after the person pressed Stop, the driver still
+  emits it, with a mark "after Stop". The store keeps the row. The window
+  can hide it, but the replay and the tool history (P252) carry it.
+  - **Problem in the reference:** in v0.1.195, Stop pauses Claude Code for
+    up to 10 seconds, and the driver shows nothing that the CLI sends in
+    that time. It drops the tool calls and their results
+    (`server/drivers/claude.ts:1146`, `:1158-1161`, `:1282`). A
+    permission ask is refused after Stop (`:961`;
+    `server/drivers/claude-asks.ts:51`), but a pre-allowed tool, or any
+    tool in Full access, needs no ask and can run (inferred, no test).
+    Then the stored conversation has no line for it. A rebuilt session or
+    a backup engine does not know that it ran, and can run it again. The
+    release problem: "The same work done or delivered two times, or lost"
+    (v0.1.108, v0.1.150, v0.1.182). The risk is inferred, so this is
+    close to a judgment call.
+  - Why: better than the reference, if the risk is real. Our rule says
+    that the text of a turn comes from stored data, so a tool that ran
+    must be in the store.
+  - Test: with the fake driver, Stop a turn, then let the fake engine
+    report one tool call and its result before the end. The store has a
+    row for the call, marked "after Stop", and a rebuilt session lists it.
+- **P1480 (plan, step 9, `bot-engine`, the Codex driver, new facts for
+  P461 and P778). A roster change is a note, and a compaction resets the
+  instruction count.** Follows the reference. A driver that sends its
+  instructions as a block in the engine thread, with a total limit (Codex,
+  85,000 characters):
+  - leaves the team roster out of the fingerprint of the block, and sends
+    a roster change as a note in the turn.
+  - sets the count back to the length of the launch block after each
+    compaction: Compact now, and a compaction that the engine reports.
+  - Why: follows the reference. Before v0.1.194, each team edit added a
+    full new block, and after a few edits the thread passed the limit and
+    started a new session ("Codex bots no longer start a new session after
+    a few team edits", v0.1.194). A judgment call for our port: the count
+    is in our store, so a failed write after a compaction cannot leave a
+    high count. In the reference that write is only logged
+    (`server/drivers/codex-instructions.ts:146-148`).
+  - Test: with a fake Codex, three roster changes send three notes and no
+    new block. After a compaction, a block change that fits the limit does
+    not start a new session.
+  - Source: `server/drivers/codex-instructions.ts:60`, `:68-79`,
+    `:131-149`, `:166`, `:176-179`, `:206-208`, `:252`;
+    `server/drivers/codex-compact.ts:125`; `server/drivers/codex.ts:1042`,
+    `:1320-1322`; `server/drivers/prompt-split.ts:170-180`.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P250 and P1269 (capabilities, not driver names):** in v0.1.194 one
+  commit (`08555d2757`) retired two ACP engines. It had to change five
+  lists keyed by the driver kind: `ENGINE_PROCESS_KINDS`
+  (`server/engine-memory.ts:57-58`), `REPORTED_DRIVERS` and
+  `PRODUCT_NAMES` (`server/limit-resets.ts:22`, `:63`), the `ENGINES`
+  table (`server/runtime/capabilities.ts:24`) and `SUBSCRIPTION_DRIVERS`
+  (`shared/limit-backup.ts:2`). This is more evidence for both proposals.
+  `engineCompactionOn` is at `server/index.ts:6946`.
+- **P1176 (persist the learned window):** the reply room of P1477 reads the
+  learned window too (`server/drivers/openai-chat.ts:181`, `:553`,
+  `:589`). After a restart the room uses the catalog window, so a small
+  local model gets less room than it needs until the server refuses again.
+  The map is still only in memory (`:180`). The reason for P1176 grows.
+- **P251 (each call books its usage):** the compaction job is still not
+  booked (`server/side-jobs.ts:336-337`). The new `/btw` job,
+  `side-question`, is booked with the spend check (`:350`). So the
+  summary is now the only side job that skips the booking.
+- **P254 (each wait has a limit):** the Claude driver now has a limit for
+  the start (5 minutes, `server/drivers/claude.ts:293`) and for a Stop (10
+  seconds, `:296`). The wait for a local server has none of its own
+  (P1477).
+- **P255 (keep-warm):** the keep-warm fork is now one-shot SDK options
+  (`server/drivers/claude-keepwarm.ts:49-59`). A window that the bot kept
+  busy until the cache went cold now records that reason
+  (`server/cache-keepwarm.ts:145`).
+- **SDK coding engine (P250):** it uses the ACP runtime, so it has the
+  flag `contextReading: "meter"` and no `nativeCompaction`
+  (`server/drivers/acp/capabilities.ts:18`, `:21`). Its readings never
+  start a fold (`server/drivers/grok-build/acp-updates.ts:119-120`,
+  `:137`).
+
+## Corrections at `26a102f16`
+
+- P248: its source `server/index.ts:8441` (at `eb9059671`) is `:8434`. The
+  claim stays true: Path A still switches with `rewound: true`.
+- P1172: `server/runtime/capabilities.ts:51-53` is `:50-52`, and the call
+  `replayInputs` at `server/index.ts:7689` (at `54a74441f`) is `:7678`.
+- P251: `server/side-jobs.ts:291-292` is `:336-337`.
+- No proposal is overtaken by v0.1.195. No statement of this plan file is
+  wrong because of the range.
