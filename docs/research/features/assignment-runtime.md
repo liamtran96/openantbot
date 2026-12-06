@@ -31,6 +31,12 @@ citation with "at `eb9059671`", are at `eb9059671`. A statement that this
 update corrected has the note "(changed in v0.1.193)". The commits from
 `54a74441f` to `b73c43d5e` were not read for this file.
 
+**Update of 2026-12-06.** Updated on 2026-12-06 to commit `2bd09a761d`,
+the tag v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)"
+reads the owned commit of batch 21 in `26a102f16..2bd09a761d`, with lines at
+`2bd09a761d`. A statement that this update corrected has the note
+"(changed in v0.1.196)".
+
 **Update of 2026-12-05.** Updated on 2026-12-05 to commit `26a102f16`,
 the tag v0.1.195. This file is correct for the changes in the section
 "Changes up to `26a102f16` (v0.1.195)" at that commit. The update covers
@@ -650,6 +656,83 @@ correct for that commit.
 | `server/drivers/agents-call.ts` | `:81` | `:82` |
 | `server/drivers/agents-call.ts` | `:103` | `:104` |
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the owned commit of batch 21 in the range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197, both published on
+2026-12-05). Each line is at `2bd09a761d`, unless a line names another
+commit. The runtime does not change: `git log 26a102f16..2bd09a761d --
+server/runtime server/runtime-coordinator.ts server/coordinator.ts` is
+empty.
+
+1. **`assignment_status` shows a hand-off result whole** (`51c49e37a7`,
+   #8720, first in v0.1.196). The release note: "A teammate's hand-off
+   result is shown whole when a bot checks on it."
+   - Before, the tool showed the first 2,000 characters, with
+     `Result (first part): ` when the result was longer
+     (`RESULT_HEAD = 2_000`, `server/drivers/agents-call.ts:82` and `:104`
+     at `51c49e37a7^`). Nothing let the bot read on.
+   - Now it shows `Result: ` and the whole stored result, trimmed
+     (`server/drivers/agents-call.ts:102-103`). The constant is gone.
+   - "Whole" means the stored result, and the runtime still cuts that to
+     12,000 characters with a plain `slice` and no mark
+     (`RESULT_MAX`, `server/runtime/runtime.ts:55`, `:583`, `:616`,
+     `:811-813`; `clip`, `server/runtime/tree.ts:67`). The host also cuts the
+     reply to 12,000 (`server/runtime-coordinator.ts:98`). So the bot still
+     cannot know that a result was cut.
+   - The tool cap of the agents tools acts only on a text over 24,000
+     characters. Then the model gets the first 16,000 and an id for
+     `tool_result_read` (`server/drivers/agents-result.ts:16-31`,
+     `server/drivers/agents-mcp.ts:71`). A stored result is at most 12,000
+     characters, so the cap fires only when the question and the lines of
+     the children make the text longer. The new test uses a fake result of
+     30,000 characters (`server/drivers/agents-proxy.test.ts:1428`), which
+     the runtime cannot store.
+   - Under an outside runtime (`OMB_EXTERNAL_RUNTIME=1`) the save of the
+     tool cap throws on purpose, so an answer over the cap is cut to 16,000
+     with "could not be saved" (`server/drivers/agents-call.ts:59`,
+     `:138-142`, `server/drivers/agents-result.ts:28-29`).
+   - The tool reads `GET /api/internal/assignment-status`
+     (`server/drivers/agents-call.ts:306`). The route returns the stored
+     row, `result: a.result`, with no redaction (`server/index.ts:13596`).
+     The tool cap redacts only on its overflow path
+     (`server/drivers/agents-result.ts:17-18`). So the model now sees up to
+     12,000 characters of a result with no redaction. Before, it saw 2,000.
+2. **Three views of one result now differ.**
+
+   | View | Length | Redacted | Where |
+   |---|---|---|---|
+   | `assignment_status` | up to 12,000 | no | `server/drivers/agents-call.ts:103`, `server/index.ts:13596` |
+   | The result row in the requester's thread | 2,000 | yes | `server/index.ts:3922` |
+   | The task hand-off to another app | 4,000, no mark | not read | `server/grok-move-mcp.ts:105`, `:381` |
+
+3. Section 5 of `changelog.md`: no release names a result that is cut.
+   The nearest rows are judgment calls:
+   - "The same work done or delivered two times, or lost": the text past
+     12,000 characters is lost with no mark.
+   - "A feature added, then removed or reversed": #7853 kept the whole
+     report and was reverted (`5e834000d`, the section "Changes up to
+     `54a74441f`"). `51c49e37a7` removes only the cut at 2,000.
+   - "A secret or an access right in the wrong place": the 12,000
+     characters with no redaction (point 1). This makes A5 of section 8.1
+     and P170 more urgent.
+
+The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| The tool shows `Result: ` and the whole stored result | `server/drivers/agents-call.ts:102-103`, `51c49e37a7^` `:82`, `:104` | Correct |
+| `RESULT_MAX` is 12,000 and `clip` is a plain `slice` | `server/runtime/runtime.ts:55`, `server/runtime/tree.ts:67` | Correct |
+| The row of the thread is redacted and cut to 2,000, and the route returns the stored row | `server/index.ts:3922`, `:13596` | Correct |
+
+Lines of this file that moved:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/drivers/agents-call.ts:82` (`RESULT_HEAD`) | gone |
+| `server/drivers/agents-call.ts:104` (the result line) | `:103` |
+
+The lines of `server/drivers/agents-call.ts` after `:82` move by -1.
 
 ## 2. Files read completely
 
@@ -1491,6 +1574,9 @@ These come from the port calls `park`, `remind` and `report`
 - an expired card "Expired before anyone answered".
 - one result row for each child in the requester's thread. Its text is
   redacted and clipped to 2,000 characters (`server/index.ts:3909-3922`).
+  Since v0.1.196 `assignment_status` shows the same result up to 12,000
+  characters with no redaction, so the two views differ (section "Changes
+  up to `2bd09a761d`") (changed in v0.1.196).
 - the notices "Resuming after a restart" and, in the parent thread, a note
   that a restart cut the teammate (`:3966-3972`).
 

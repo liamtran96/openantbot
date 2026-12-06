@@ -6,10 +6,14 @@ the data folder). It is for steps 6 and 8 of
 [`../../plan/README.md`](../../plan/README.md): settings and the data folder,
 and the SQLite store with the event log of a thread.
 
-Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The update
+reads only the owned commits of batch 21 in `26a102f16..2bd09a761d`.
 
 The reference project is the local clone next to this repository, at commit
-`ed8cb7278`. The section "Changes up to `26a102f16` (v0.1.195)" reads the
+`ed8cb7278`. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the
+owned commits of v0.1.196 and v0.1.197, with lines at `2bd09a761d`. A mark
+"(changed in v0.1.196)" or "(changed in v0.1.197)" points to it. The
+section "Changes up to `26a102f16` (v0.1.195)" reads the
 commits from `eb9059671` to `26a102f16` (the tag v0.1.195), with lines at
 `26a102f16`. A mark "(changed in v0.1.195)" points to it. The section
 "Changes up to `eb9059671` (v0.1.193)" reads the
@@ -533,6 +537,259 @@ The other lines of that section do not move: `server/store.ts`,
 `server/message-db.ts` up to line 906, `server/runtime/store.ts` up to line
 98, `server/task-record.ts` and `server/send-idempotency.ts`.
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the owned commits of batch 21 in the range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197, both published on
+2026-12-05). Each line number in this section is at `2bd09a761d`, unless a
+line names another commit. A mark "(changed in v0.1.196)" or "(changed in
+v0.1.197)" in sections 1 to 8 points to it.
+
+**A note on the range.** `26a102f16` (the tag v0.1.195) is on a release
+branch. It is not an ancestor of `2bd09a761d`. The merge base is
+`7a003176a6`. So `git log 26a102f16..2bd09a761d` also lists the main-branch
+copies of the six release commits of v0.1.195. For example, `f9b3325ee9`
+is the copy of the tag commit `26a102f16a`, which batch 20 recorded. The net
+change is still `git diff 26a102f16 2bd09a761d`.
+
+1. **The data format did not change.** `DATA_FORMAT` is still
+   `{ writes: 2, reads: 2 }` (`server/data-format.ts:13`). The released
+   record is `{ "version": "0.1.197", "writes": 2, "reads": 2 }`
+   (`server/data-format-released.json:1-5`). The version commits
+   `f72c0581f2` (0.1.196) and `bd4a01be11` (0.1.197) change only `version`.
+2. **Does 0.1.197 write `registry.db`? No.** It only meets one in a backup,
+   or in the folder that a restore replaces.
+   - The only hits of `registry.db` in `server/`, `shared/`, `scripts/`,
+     `electron/` and `packages/` are `server/workspace-backup-policy.ts:48-52`
+     and its test `server/workspace-backup-thread-rows.test.ts`. The lead
+     ran the search again at `2bd09a761d`.
+   - No code has `OMB_REGISTRY_STORAGE`, `OMB_THREAD_ROWS`,
+     `registry-sqlite` or `bot_threads`. The files `server/registry-db.ts`
+     and `server/registry-rows.ts` do not exist. `JsonRegistry` is the only
+     `RegistryStore` (`server/registry-store.ts:109`).
+   - What 0.1.197 does with a `registry.db` that it finds:
+     - A backup of a folder that holds one carries it raw. The name is not
+       in `EXCLUDED` (`server/workspace-backup.ts:34-66`), and the walk
+       skips only excluded names (`:346`).
+     - A restore accepts an archive that holds `registry.db`, `-wal`,
+       `-shm` or `-journal` (`:112`, used at `:498`). It installs none of
+       them (`:729`).
+     - The old folder's own copy is not kept in place. It goes into the
+       safety copy of the restore with the rest of the old data
+       (`preserved`, `:118`; test
+       `server/workspace-backup-thread-rows.test.ts:42-51`).
+   - The design says that the file "can hold private threads inline", so
+     "none of them may be carried" (`docs/design/threads-in-sqlite.md:846`).
+     That exclusion is planned for stage (b), which is not in 0.1.197. So
+     a 0.1.197 backup still carries the file when it exists. No release
+     writes it yet, so this is a gap between the plan and the code, not a
+     leak today.
+   - For our store decision (D9): the reference keeps the JSON registry as
+     its only store at v0.1.197. Its SQLite threads are a plan.
+3. **Threads in SQLite, stage (a): every registry change names its
+   threads** (`eedc095d87`, #8728, first in v0.1.196). The design document
+   is `docs/design/threads-in-sqlite.md` (1,037 lines, version 4,
+   2026-12-05).
+   - The plan: move the `tasks` lists of `bots.json` and `groups.json` into
+     a `threads` table of a new file `<data>/registry.db`, one row for each
+     thread, with the record as JSON text. Bot and room records stay in
+     the JSON. The objects in memory do not change (design:66-71).
+   - Until a folder is "flipped", the JSON is the only truth and the rows
+     are a checked copy. The flip happens once for each folder
+     (design:73-75).
+   - The goals (design:88-94):
+     - The cost of a thread change does not grow with the number of
+       threads.
+     - Nothing is lost beyond what is lost today.
+     - Each stage can go back one release.
+     - The off switch is on the server side.
+   - The measured base, at 11,168 threads: `bots.json` is 10,689 KB, and
+     each thread change writes 10.7 MB. A create takes 72.7 ms at the
+     median (design:112-124). These are numbers of the design's own audit.
+     The lead did not measure them.
+   - The four stages (design:77-82, the release table at :784-790):
+
+     | Stage | Planned release | What | `DATA_FORMAT` |
+     |---|---|---|---|
+     | (a) the seam | 0.1.196 | No change of behaviour, nothing new on disk | 2/2 |
+     | (b) dual-write | 0.1.197 | Rows written after `bots.json`, a verifier each 30 min, a switch `OMB_THREAD_ROWS` and later a remote flag | 2/2 |
+     | (c) the reader | 0.1.198 | Load and compare, the code that reads format 3, `RegistryLoadError` | writes 2, reads 3 |
+     | (d) the flip | 0.1.200 or later | A flip for each folder, `bots.before-rows.json`, a daily `VACUUM INTO` copy | 3/3 |
+
+   - **The plan slipped.** Stage (b) was planned for 0.1.197. 0.1.197 has
+     no stage (b) code (point 2).
+   - What stage (a) does in the code:
+     - `commitBotChange` and `commitGroupChange` take a required
+       `ThreadChange` (`server/store.ts:629-635`). A `ThreadChange` is
+       `{ ids, touched, gone? }` (`server/registry-threads.ts:9-18`).
+       Empty `ids` means "only the owner record". Empty `touched` means "no
+       task edited in place" (changed in v0.1.196).
+     - Create and fork name the new thread with `threadAdded`
+       (`server/store.ts:2129`, `:2144` for a bot, `:950`, `:963` for a
+       room). A delete uses `threadsGone` (`:2226`, `:1026`). Their rollback
+       now copies no task (`server/registry-save.ts:40-49`). Before, these
+       calls copied every task of the bot.
+     - A check in test mode, under `VITEST` or `OMB_BOTS_SAVE_CHECK=1`,
+       copies every other task and throws when a change edited a task that
+       it did not name (`server/registry-save.ts:59-75`). Production has no
+       check.
+     - `RegistryStore` gets `upsertThreads`, `deleteThreads`,
+       `changedInPlace` and `close` (`server/registry-store.ts:52-68`).
+       `JsonRegistry` maps them to the old calls (`:188-210`). Nothing calls
+       `close()` yet.
+     - A new reader, `readRegistryFolder(dataDir)`, gives the readers
+       outside the `Store` the text and the records of `bots.json` and
+       `groups.json` (`server/registry-folder.ts:10-48`). It does no check
+       and no repair. Its users are the backup
+       (`server/workspace-backup.ts:261`, `:339`, `:416`, `:419`, `:744`),
+       the team-private filter (`server/workspace-backup-team-private.ts:158`),
+       the chat merge of a Cloud (`server/cloud-chat-merge.ts:166`) and the
+       sentinel (`server/sentinel/sources.ts:35`). From stage (c) it will
+       fill the threads from the rows (`server/registry-folder.ts:3-5`).
+     - A known change in place gets a name: `task.outside = true` in
+       `server/cloud-chat-merge.ts:251` calls `threadChangedInPlace`
+       (`server/store.ts:637`).
+     - A bench (`scripts/bench-registry.ts`) counts bytes, syncs and CPU for
+       each operation. Its gate never uses the wall time (the commit
+       message). A test compares the bytes of `bots.json` and `groups.json`
+       with a recorded file (`server/registry-bytes.test.ts`). The lead did
+       not read these two files.
+   - What still grows with the number of threads after stage (a):
+     - Each thread change still writes the whole `bots.json`
+       (`server/registry-store.ts:137-154`). `BotsText` keeps one text for
+       each bot, so one change writes the bot with all its threads. A text
+       for each task was built and held back to stage (b), because it cost
+       10 to 15 % more CPU with no reader (design:288-298).
+     - `patchTask` reads every thread of the bot for the unread mark
+       (`server/store.ts:2014`). A delete reads them again
+       (`:2227-2232`, `:1027-1029`). `noteThreadActivity` still walks every
+       bot and room (`:546-552`).
+4. **How stage (a) relates to the reversal of v0.1.194.** Batch 20
+   recorded that `947bc286c6` added a SQLite registry store and that
+   `c986ae827f` and `f1c7c14a8f` dropped it on the same day (point 2 of the
+   section "Changes up to `26a102f16`").
+   - The goal is the same: a thread change must not write a file of
+     megabytes (design:90).
+   - The path is new. The dropped store kept bots, rooms and threads as
+     rows, behind a setting. The plan keeps the bot and room records in the
+     JSON, moves only threads, and keeps the JSON as the truth until the
+     flip (design:66-75).
+   - The design answers each reason of the drop (the message of
+     `c986ae827f`), but it does not name the drop. A search of the design
+     for "0.1.194", `947bc`, `c986ae` and `OMB_REGISTRY_STORAGE` finds
+     nothing.
+     - "commits were not synced to disk": `synchronous = FULL` after the
+       flip (design:176-179).
+     - "a rewritten bots.json replaced newer rows": before the flip the JSON
+       always wins and the rows are made again (design:465-469). After the
+       flip a history of file hashes decides (design:567-578).
+     - "turning it off lost everything since": no switch turns rows off in
+       a flipped folder (design:506).
+     - "other readers of bots.json saw stale data": `readRegistryFolder`
+       (design:381-403).
+     - "backups copied private threads raw": `registry.db*` goes into
+       `EXCLUDED`, and a backup always writes the threads inline
+       (design:846, :849). Not built at 0.1.197 (point 2).
+   - The design is also a case of "State lost at a restart or a crash".
+     After the flip, a folder cannot go back to stage (b) or older. "A
+     desktop has no copy" (design:865).
+5. **A restore of a backup with a later release's `registry.db`**
+   (`744cd23460`, #8729, first in v0.1.196). The release note: "Restoring
+   a backup from a later version no longer fails on its new data file." The
+   facts are in point 2 and in
+   [`workspace-backup.md`](workspace-backup.md). The rule must ship before
+   the release that writes the file. A release before 0.1.196 has no rule.
+   It would install a raw `registry.db` from an archive (inferred from the
+   code at `26a102f16`, not run).
+6. **The data format is reported outside the server** (`bcfe0b7768`, first
+   in v0.1.196).
+   - Image labels: a publish step runs
+     `node scripts/record-data-format.mjs --labels`
+     (`.github/workflows/docker.yml:647-650`). It gives two lines,
+     `org.openmausbot.data-format.reads=N` and
+     `org.openmausbot.data-format.writes=N`
+     (`scripts/record-data-format.mjs:17-22`, `:34-36`). They go on the
+     server image (`docker.yml:655`) and the Cloud home image (`:706`). They
+     are image config labels, not a `LABEL` of the Dockerfile, so no layer
+     changes (`docker.yml:648`).
+   - The script reads the numbers from the source with a regular
+     expression (`scripts/record-data-format.mjs:8`, `:11-15`).
+   - The Cloud health report gets
+     `dataFormat: { marker, reads, writes }` (`server/cloud-health.ts:369`).
+     The report stays `v: 1` (`:361`). The commit message says that the
+     Admin "drops keys it does not know, so this ships first".
+   - `marker` comes from the new `folderDataFormat`
+     (`server/data-format.ts:45-49`): 1 when the folder has no marker,
+     `null` when the marker cannot be read. It never throws or logs. It is
+     a third reader of the marker, beside `readDataFormat` (`:57-66`) and
+     `checkDataFormat` (`:69-72`).
+   - The rules of the marker do not change. An older server still stops at
+     start when the marker is newer than its `reads`
+     (`server/data-format.ts:69-79`). The report lets the Admin keep a Cloud
+     off an image that cannot read its data (`docs/cloud-pro.md:1831-1836`).
+     What the Admin does is not in the clone.
+7. **A bot stores an optional image model route** (`f655fd89e6`, first in
+   v0.1.196). It is a new optional field of a bot,
+   `imageModelSelection?: ModelSelection`
+   (`packages/phone-protocol/src/wire.ts:303`), saved in `bots.json` with
+   the bot (`server/store.ts:154`). It changes no format: an optional JSON
+   field needs no new format (`CONTRIBUTING.md:129-135`). The facts are in
+   [`image-generation.md`](image-generation.md).
+8. **The sentinel reads the registry through `readRegistryFolder`**
+   (`eedc095d87`). The sentinel is a separate diagnostic process. It runs
+   each 120 s (`server/service-unit.ts:142`, `:162-164`). It reads the
+   owners of threads from `bots.json` (`server/sentinel/sources.ts:30-51`,
+   `:35`), failed tool calls from `messages.db` (`:60-90`), turns from
+   `events/*.ndjson` (`:106-146`) and queue waits from `runtime.db`
+   (`:185-210`). It opens each database read-only and closes it after one
+   query (`:15-23`). Its fingerprint stats `bots.json` but not
+   `groups.json` (`server/sentinel/scan.ts:95`). The design says that the
+   fingerprint must take in `registry.db` and its WAL before stage (c)
+   (design:390).
+9. Section 5 of `changelog.md`:
+   - "A feature added, then removed or reversed": a SQLite registry comes
+     back as a plan in four stages (points 3 and 4).
+   - "One slow or stuck part blocks all the others": the whole file write
+     of 10.7 MB for each thread change is still there (point 3).
+   - No row of section 5 names a data format that a later release
+     changes. The reference plans its first step from format 2 to 3 over
+     four releases (design:782-797). The step rule refuses 2/2 to 3/3
+     (`dataFormatStepProblem`, `server/data-format.ts:118`). The nearest row
+     is "State lost at a restart or a crash": after the flip a folder cannot
+     go back (point 4).
+   - No row of section 5 names a backup that cannot be restored. Point 5
+     fixes such a case of a later release, with a second name exception
+     beside the mailbox files.
+
+Text for the main session, to paste into section 6 of `changelog.md`:
+
+| What | First | Then |
+|---|---|---|
+| Threads in a SQLite database | A SQLite registry store of bots, rooms and threads behind `OMB_REGISTRY_STORAGE=sqlite` (`947bc286c6`), dropped on the same day (`c986ae827f`, `f1c7c14a8f`), all in v0.1.194, never on by default | A plan in four stages for threads only, with the JSON as the truth until a flip for each folder (`docs/design/threads-in-sqlite.md`). Stage (a), the seam, and a restore that drops a later `registry.db` (`eedc095d87`, `744cd23460`, v0.1.196): "Restoring a backup from a later version no longer fails on its new data file." Stage (b) was planned for 0.1.197 and is not in it. Stages (c) and (d) are planned for 0.1.198 and 0.1.200 or later |
+
+Lines of the section "Changes up to `26a102f16` (v0.1.195)" and of
+sections 3 and 4 that moved in this range (found with `git diff 26a102f16
+2bd09a761d`, and the text checked at `2bd09a761d`):
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/registry-save.ts:15-46` (the save with a rollback) | `:18-57` |
+| `server/registry-save.ts:32-38` (the copy of one task) | `:43-49` |
+| `server/registry-save.ts:16-25` (the "now" save, section 3.7) | `:18-38` |
+| `server/registry-store.ts:146` (`_threadId`) | `:160` |
+| `server/store.ts:629-631` (`commitBotChange`) | `:629-635` |
+| `server/data-format.ts:55-59` (an unreadable marker) | `:61-65` |
+| `server/data-format.ts:63-66` (`checkDataFormat`) | `:69-72` |
+| `server/data-format.ts:80-100` (`stampDataFormat`) | `:86-106` |
+| `server/data-format.ts:128-137` (`dataFormatAtStart`) | `:134-143` |
+| `scripts/record-data-format.mjs:21-26` (the raise from 1 to 2) | `:27-32` |
+| `scripts/record-data-format.mjs:28-37` (the write of the record) | `:34-45` |
+| `server/cloud-health.ts:265-290` | `:266-291` |
+
+The lines of `server/data-format.ts` up to 44 do not move. Every hunk of
+`git diff 26a102f16 2bd09a761d -- server/store.ts` keeps its size, so no
+line of `server/store.ts` moves.
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its files completely, and the
@@ -605,6 +862,21 @@ lead checked the key claims against the code (section 2.3).
 | `report()` calls the runner before it writes `reportedAt` | `server/runtime/runtime.ts:790-803` | Correct |
 | A schema-invalid `config.json` loads as defaults, and a `replaceInstances` save writes the default fleet | `server/config.ts:698-713`, `:884-885`, `:958-961`, `:1135-1137`, `server/index.ts:11799` | Correct |
 | `CONTRIBUTING.md:168` says "all of it format 1" | `CONTRIBUTING.md:168` | Correct. The text is out of date |
+
+For the update to `2bd09a761d` (v0.1.197), the readers read these files
+completely: `docs/design/threads-in-sqlite.md` (1,037 lines),
+`server/registry-threads.ts` (40), `server/registry-folder.ts` (48),
+`server/registry-save.ts` (114), `server/workspace-backup-thread-rows.test.ts`
+(75), `server/data-format.ts` (143), `scripts/record-data-format.mjs` (46),
+`server/data-format-released.json` (5) and `server/sentinel/sources.ts`
+(218). The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| The only code hits of `registry.db` are the backup rule and its test | grep of `server`, `shared`, `scripts`, `electron`, `packages` | Correct |
+| The restore accepts and drops `registry.db*`, and sets the old copy aside | `server/workspace-backup.ts:110-119`, `:729` | Correct |
+| The design plans stage (b) for 0.1.197, and the design does not name the v0.1.194 store | `docs/design/threads-in-sqlite.md:77-82`, `:784-790`, grep | Correct |
+| `folderDataFormat` gives 1, a number or `null`, and the health report sends it with `v: 1` | `server/data-format.ts:45-49`, `server/cloud-health.ts:361`, `:369` | Correct |
 
 ### 2.4 Changes since the commits of the earlier research
 
@@ -741,6 +1013,11 @@ touched (`CONTRIBUTING.md:114-120`).
    when the published tag before it already reads 2 (`:21-26`,
    `.github/workflows/prepare-release.yml:102-114`). The pull request text
    warns when `server/data-format.ts` changed (`prepare-release.yml:125-130`).
+6. Since v0.1.196 the same script also prints the numbers as image labels
+   (`--labels`), and the Cloud health report sends the marker and the
+   numbers (`server/cloud-health.ts:369`, `server/data-format.ts:45-49` at
+   `2bd09a761d`). See point 6 of the section "Changes up to `2bd09a761d`"
+   (changed in v0.1.196).
 
 The first and only format change so far: Vault values up to 64 KiB. The
 limit depends on `DATA_FORMAT.writes >= 2`
@@ -889,7 +1166,10 @@ same as the last text written or read (`server/registry-store.ts:96-97`,
 
 1. **Now.** A synchronous write. `commitRegistryChange` keeps a snapshot,
    applies the change, saves, and puts the snapshot back if the save fails.
-   It throws `RegistrySaveError` (`server/registry-save.ts:16-25`).
+   It throws `RegistrySaveError` (`server/registry-save.ts:16-25`). Since
+   v0.1.196 each call names the threads that it changes, and the snapshot
+   copies only the named tasks (`server/registry-save.ts:18-57`,
+   `server/store.ts:629-635` at `2bd09a761d`) (changed in v0.1.196).
 2. **Pass.** Written once when the batch of a turn ends
    (`server/save-batch.ts:10-24`, `server/index.ts:7423`). A failed batch
    write only writes a log line (`server/save-batch.ts:26-37`). The resume
@@ -1143,7 +1423,7 @@ so they can race a running server.
 | File | Shape | Written by |
 |---|---|---|
 | `data-format.json` | `{ "format": 2, "writtenBy": "0.1.178", "writtenAt": "<ISO time>" }`, with two spaces of indent and a new line (`server/data-format.ts:17-23`, `:92`) | `stampDataFormat`, atomic, **with no mode**, so the umask applies (`:84`, `:92`) |
-| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.193", "writes": 2, "reads": 2 }` at `eb9059671`. It was `0.1.178` at `ed8cb7278`. Each release since then changed only the version (changed in v0.1.193) | `scripts/record-data-format.mjs` |
+| `server/data-format-released.json` (in the source, not in the data folder) | `{ "version": "0.1.197", "writes": 2, "reads": 2 }` at `2bd09a761d` (changed in v0.1.197). It was `0.1.178` at `ed8cb7278`. Each release since then changed only the version | `scripts/record-data-format.mjs` |
 | `doctor-state.json` | `{ version, summary: { at, version, checked, fixed[], problems[] } }` (`server/doctor/start.ts:13-27`) | the doctor, mode 0600 |
 | `doctor-backups/<time>[-n]/manifest.json` | a list of `{ check, action, path, savedAs?, mode? }` (`server/doctor/backup.ts:18`, `:109-113`) | the doctor, folders 0700, files 0600 |
 | `thread-model-copies-cleared`, `asked-at-filled` | presence only (`server/store.ts:178-179`) | the main store, 0600 |

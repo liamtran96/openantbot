@@ -19,6 +19,11 @@ moved the citations into code that did not change. The lead corrected by
 hand each citation into code that changed. The files of section 2 were read
 at `eb9059671`. The files of this update are in section 2.5.
 
+**Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197.** No
+image generation file changes in `26a102f16..2bd09a761d`. Section 3.26
+records the new image input route of a bot (`f655fd89e6`), which is not
+image generation.
+
 Updated on 2026-12-06 to commit `26a102f16`, the tag v0.1.195, with facts
 from other worktrees of batch 20. They are in
 section 3.25.
@@ -1389,6 +1394,75 @@ tool contract, the provider call and the audio length.
   picture tools `image_gen` and `image_edit` to the driver kind `grokAgent`
   (`shared/engine-images.ts:40`). Commit `08555d2757` (v0.1.194) removed
   that engine, so no instance has this kind, and the branch never runs.
+
+### 3.26 Changes up to `2bd09a761d` (v0.1.197): an image input route, not image generation
+
+This section reads the owned commit `f655fd89e6` (#8668, first in v0.1.196)
+of batch 21. Each line is at `2bd09a761d`. No file of image generation
+changes in `26a102f16..2bd09a761d`: `git log` on
+`server/image-generation*.ts`, `server/routes/image-tools.ts`,
+`shared/image-generation.ts`, `server/media-connections.ts`,
+`server/image-daily-cap.ts`, `server/host/media-cards.ts` and
+`server/higgsfield-mcp.ts` is empty. So no statement of this file becomes
+wrong.
+
+**The field is about pictures that a bot reads, not pictures that it
+makes.** A bot gets an optional field `imageModelSelection`. Its comment
+says: "Image-bearing turns use this model; absent follows modelSelection."
+(`packages/phone-protocol/src/wire.ts:303`). It names the engine that reads
+a turn with a picture in it. It has nothing to do with `generate_image` or
+`edit_image`.
+
+1. **Where it is.** The field is saved in `bots.json` with the bot
+   (`server/store.ts:154`). It is absent by default.
+2. **Who checks it.** Only `PATCH /api/bots/:id`
+   (`server/routes/bot-patch.ts:247-268`):
+   - `null` clears it (`:248`).
+   - The engine must exist (`:252-253`).
+   - The engine needs the capability flags `images` and
+     `nativeImageInput`, else "This AI cannot receive images." (`:254-256`).
+     The check uses flags, not a driver name.
+   - The engine must keep the main engine's workspace and tools, with the
+     rule of a backup engine (`:257-263`,
+     `server/automatic-recovery.ts:34-38`).
+   - The engine must support the bot's approval level, when the bot exists
+     (`:264-266`).
+   - A value equal to the main model is stored as absent (`:267`).
+3. **No turn reads it yet.** The only code that reads the field is the
+   route, the retire of an engine, the wire type and the client. The
+   commit message: "No turn uses the field yet; the routing change follows
+   separately."
+4. **Gaps, from a read of the code, not tested:**
+   - A retired engine clears the field (`server/store.ts:1700`). A renamed
+     engine does not move it. `renameInstances` moves `modelSelection` and
+     `newThreadModel`, but not this field (`server/store.ts:1653-1683`).
+     So after a rename it names an id that does not exist.
+   - A later change of the main model (`server/routes/bot-patch.ts:246`)
+     or of the approval level (`:632-639`) does not check the stored route
+     again.
+   - A new `fallback` counts as a "loosened" trust change and a plain local
+     caller cannot add it while a bot works (`:701-702`, `:720-727`). A new
+     image route is not in that list (`:691-718`), but it also moves turns
+     to another engine.
+   - The import of a team backup builds each bot from a fixed list of
+     fields without this field, so the import drops it
+     (`server/team-backup.ts:185-193`).
+5. Section 5 of `changelog.md`: no release names these gaps. The field is
+   not used by a turn yet, so the gaps are latent.
+
+The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| The route checks the engine, the two flags, the backup rule and the approval level | `server/routes/bot-patch.ts:247-268` | Correct |
+| `renameInstances` does not move the field, and `retireInstances` clears it | `server/store.ts:1653-1683`, `:1700` | Correct |
+| A team import builds a bot without the field | `server/team-backup.ts:185-193` | Correct |
+| No image generation file changes in the range | `git log 26a102f16..2bd09a761d` on the seven files | Correct |
+
+Facts for other research files: the rename gap is for
+[`engines-and-accounts.md`](engines-and-accounts.md). The flag
+`nativeImageInput` now also gates a setting of the bot, for
+[`bot-attachments.md`](bot-attachments.md).
 
 ## 4. The data
 

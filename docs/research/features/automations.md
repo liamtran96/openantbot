@@ -12,6 +12,11 @@ step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
 - **Reference commit:** seven commits.
+  - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197
+    (released on 2026-12-05): the section "Changes up to `2bd09a761d`
+    (v0.1.197)" and each statement marked "(changed in v0.1.196)" or
+    "(changed in v0.1.197)". One reader read only the owned commits of
+    batch 21 in `26a102f16..2bd09a761d`.
   - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195
     (released on 2026-12-04): the section "Changes up to `26a102f16`
     (v0.1.195)" and each statement marked "(changed in v0.1.194)". One
@@ -149,6 +154,192 @@ What this file adds to earlier research:
 - [`approval-cards.md`](approval-cards.md) (P121) found that a change of a
   routine by a bot applies with no card. This file confirms it at
   `eee23ebbe` and adds the Undo of that change and its limits.
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the owned commits of batch 21 in the range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197, both published on
+2026-12-05). Each line number in this section is at `2bd09a761d`, unless a
+line names another commit. One reader read the whole diff of each owned
+commit, without the test files. `26a102f16` is on a release branch and is
+not an ancestor of `2bd09a761d`, so the line moves come from
+`git diff 26a102f16 2bd09a761d`. The lending of a Cloud computer is not
+planned. This section records only what our routines and threads need from
+its fixes.
+
+1. **A Cloud with many routine lines froze** (`b723d1de79`, #8805, and
+   `2bd09a761d`, both first in v0.1.197). The release note: "A Cloud with
+   many routines no longer freezes. A check that ran for every routine line
+   of a conversation, and again for every conversation in a list, listed
+   every routine each time, holding the Cloud for minutes, and the freeze
+   came back after a restart. It now runs once per list and is quick."
+   - The check is `cloudReportFromOthers`: does this line hold words from
+     someone other than the owner (`server/host/cloud-lending-turns.ts:230-241`).
+     It runs once for each line of a conversation (`:58`, `:97`, `:137`).
+   - Before, for each line with a routine id, it called
+     `listRoutines().find(...)` (`26a102f16`
+     `server/host/cloud-lending-turns.ts:235`). `listRoutines` maps every
+     routine through `routineWithHealth` (`server/routines.ts:406`). That
+     function copies the routine and reads all the stored runs three times:
+     the outcomes, the runs of the week and the start spacing (`:420-427`).
+   - So one read of a conversation cost lines × routines × runs.
+   - `b723d1de79` added `routineById` and a cache for one microtask.
+     `2bd09a761d` removed both 18 minutes later (the author dates). The
+     reason in its message: a routine that changed or went away in the
+     same turn of the event loop could still read as the owner's. A cache
+     on a security answer must not outlive the data.
+   - Now each line calls `routineHeld(id)`: a `find` on the held routines,
+     with no health and no copy (`server/routines.ts:408`,
+     `server/host/cloud-lending-turns.ts:237-240`). Who wrote the routine
+     rests on its fingerprint, a SHA-256 for each line
+     (`server/cloud-lending.ts:169-175`, `:210`), never on its health. The
+     cost is lines × (routines + one fingerprint).
+   - The same change is in `ownerWrote` (`server/host/phones.ts:99-102`)
+     and `cloudRoutineRunIsOwners` (`server/index.ts:983-990`, the lookup at
+     `:986`).
+   - A list of threads works out the same gate once for each list
+     (`shownIn`, `server/routes/internal-threads.ts:37-39`). The facts are
+     in [`threads.md`](threads.md), section "Changes up to `2bd09a761d`".
+   - Still there: 34 calls outside the tests use
+     `listRoutines().find(...)` to get one routine (grep of `server` and
+     `shared`), for example `server/index.ts:970`, `:977`, `:999`,
+     `server/host/visibility-host.ts:100`, `server/host/team-routines.ts:49`
+     and `server/routine-requests.ts:399`. Each one computes the health of
+     every routine. How often each one runs is not verified.
+   - What our routines need: a lookup of one routine by id does not compute
+     health and does not copy. Health is a separate read. A check for each
+     line or each thread never calls a "list everything" function.
+2. **The start pass of the outside marks is one save** (`5ccd26e9ad`,
+   #8738, first in v0.1.196).
+   - `settle` now runs `settleRuns` inside `batchSaves`
+     (`server/host/outside-lineage.ts:149-153`, `:155-166`). Before, each
+     mark of a run thread saved the whole `bots.json` once. The commit
+     message gives "a 71 s block on the first start" of a bot that webhooks
+     drive.
+   - A failed write of the batch writes a log line and keeps the change in
+     memory for the next save (`server/save-batch.ts:38-49`). Before, the
+     first failed save rolled its mark back and stopped the start (the
+     commit message).
+   - The mark is a security fence: "Once only, and for good: nothing clears
+     it" (`server/host/outside-lineage.ts:55`). After a failed write, the
+     server acts on a fence that is only in memory. `settle` runs at each
+     start, so the next start sets the mark again from the stored runs.
+3. **A sleeping Cloud wakes each hour only when it has mail or a calendar
+   to read** (`9105c89f62`, #8692, first in v0.1.196). The release note:
+   "Clouds with no connected apps wake far less often."
+   - The problem: each Cloud home makes the default routine "Keep an eye on
+     my day". The home woke one hour after each check, also with no mail or
+     calendar connected. The check read nothing and set the next wake one
+     more hour on, so the home woke about once an hour forever (the commit
+     message).
+   - `nextDueAt()` now gives a `sleepReads` function to `nextDueOf`
+     (`server/routines.ts:464`). It has four answers
+     (`server/routine-due.ts:23`):
+
+     | `SleepReads` | Next check wake | Where |
+     |---|---|---|
+     | `connected`: an app that the checks read is connected | 1 hour (`CHECK_WAKE_MS`) | `server/routine-due.ts:17`, `:31-35` |
+     | `unconnected`: apps that the checks may read, none connected at the last look | 6 hours (`UNSEEN_CHECK_WAKE_MS`) | `:20`, `:34` |
+     | `local`: only runs of this home | none, except as in the last row | `:33-34` |
+     | `nothing` | none | `:32` |
+     | any state but `nothing`, with a "runs" check and another routine's run that ended after the last check | 1 hour | `:29-30`, `:33`, `:41` |
+
+   - With no check wake, only the meeting-prep time `wakeAt`, the
+     scheduled runs and their retries wake the home
+     (`server/routine-due.ts:38-47`).
+   - `sleepReads` (`server/host/routine-checks.ts:406-415`):
+     1. It takes `googlecalendar` for a "calendar" check, and `gmail` and
+        `outlook` for a "mail" check, when the bot may read them
+        (`:408-409`). `mayRead` is false when connected apps are not set
+        up, when the bot has connected apps off, or when its scopes refuse
+        the read (`server/host/proactive.ts:126-133`).
+     2. No app to read gives `local` for a "runs" check, else `nothing`
+        (`:410`).
+     3. No lookup yet, or a connection changed since the last lookup,
+        gives `connected` (`:411`). Not known counts as connected, so the
+        home wakes and the next check finds out.
+     4. Else `connected` when an app was connected at the last lookup, or
+        when it was pending within 30 minutes of a connection started on
+        this home (`SIGN_IN_OPEN_MS`, `:32`, `:412-414`). Else
+        `unconnected`.
+   - The state is in memory only: the last lookup (`lookedUp`,
+     `server/host/routine-checks.ts:153`, set at `:239-241`), the counter of
+     connection changes and the start time of a connection
+     (`server/composio-inventory-cache.ts:19-20`, `:49-53`, `:71-75`). After
+     a restart the answer is `connected` until the first check.
+   - Risks found by the reader, not tested:
+     - A lookup that fails keeps the old `lookedUp` (`:240`). When no
+       lookup ever worked, the home wakes each hour for as long as the
+       connected-apps service fails.
+     - A connection made on another device is seen at most 6 hours later.
+     - `runsToRead` reads all runs for each routine with a "runs" check
+       (`server/routine-due.ts:29-30`). It runs on `busyNow`, `report` and
+       `prepareSleep` (`server/cloud-power.ts:186`, `:225`, `:237`), not on
+       each tick.
+   - The product doc `docs/proactive-routines.md` is not in the commit.
+4. Section 5 of `changelog.md`:
+   - "One slow or stuck part blocks all the others": v0.1.195, v0.1.196 and
+     v0.1.197 each fix work on the one main thread that grows with the
+     output of automations (point 1, point 2,
+     [`threads.md`](threads.md)).
+   - "A turn or a wait that does not end": a sleeping Cloud woke each hour
+     forever (point 3). Inside the same pull request, a pending sign-in
+     that counted as connected made an abandoned sign-in wake the home each
+     hour. The third part of the pull request added `SIGN_IN_OPEN_MS`.
+   - "A secret or an access right in the wrong place": the cache on the
+     security check (point 1).
+   - "State lost at a restart or a crash": the wake state is in memory
+     (point 3), and a failed write keeps the outside marks in memory
+     (point 2).
+
+Text for the main session, to paste into `changelog.md`:
+
+- Section 5, the row "One slow or stuck part blocks all the others", new
+  examples: "Bots with thousands of conversations no longer freeze the
+  server at each turn." (v0.1.196); "A check that ran for every routine
+  line of a conversation, and again for every conversation in a list,
+  listed every routine each time, holding the Cloud for minutes" (v0.1.197).
+- Section 5, the pattern of v0.1.195 to v0.1.197 (T = threads of a bot,
+  L = lines of a conversation, R = routines, N = stored runs):
+
+  | Case | Before | After |
+  |---|---|---|
+  | The capacity check on each tick and webhook call | T × T (`server/index.ts:2190-2193` at `8af08bec20`) | T (`server/thread-lookup.ts:34-37`) |
+  | A turn start: which threads it may recall | T × T (`26a102f16` `server/thread-bot-index.ts:7-8`) | T (`server/thread-bot-index.ts:11-12`) |
+  | The first start: the outside marks | one save of `bots.json` for each run thread | one save (`server/host/outside-lineage.ts:149-153`) |
+  | One read of a conversation by the lending check | L × R × N (`26a102f16` `server/host/cloud-lending-turns.ts:235`) | L × (R + one fingerprint) (`server/host/cloud-lending-turns.ts:237-240`) |
+  | `list_threads` and the folder list | T × L, and T × L × R × N before `b723d1de79` | L + T (`server/routes/internal-threads.ts:37-39`) |
+
+- Section 6, the row "Reversed inside one release", a new entry: a cache
+  of routine lookups for one microtask (`b723d1de79`), removed 18 minutes
+  later (`2bd09a761d`), both in v0.1.197.
+
+The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| Each line calls `routineHeld`, a `find` with no health and no copy, and before it called `listRoutines().find` | `server/routines.ts:406-408`, `server/host/cloud-lending-turns.ts:237-240`, `26a102f16` `:235` | Correct |
+| `routineWithHealth` reads the runs three times | `server/routines.ts:420-427` | Correct |
+| The four `SleepReads` values and their wake intervals | `server/routine-due.ts:17-47` | Correct |
+| Not known counts as connected, and a failed lookup keeps the old state | `server/host/routine-checks.ts:236-241`, `:411` | Correct |
+| `settle` runs inside `batchSaves` | `server/host/outside-lineage.ts:149-153` | Correct |
+
+Lines of this file that moved (from `git diff 26a102f16 2bd09a761d`):
+
+| Cite | Line at `2bd09a761d` | What |
+|---|---|---|
+| `server/routine-due.ts:16` (`CHECK_WAKE_MS`) | `:17` | |
+| `server/routine-due.ts:18` (`meetingsDue`) | `:25` | |
+| `server/routine-due.ts:29` (`wakeHoldOf`) | `:49` | |
+| `server/routine-due.ts:36` ("their answer wakes the home") | `:56` | |
+| `server/routine-due.ts:40` (`nextDueOf`) | `:60` | |
+| `server/routines.ts:418-425` (health, at older commits) | `:420-427` | `routineWithHealth` |
+| `server/host/outside-lineage.ts:142-154` (`settle`, at older commits) | `:149-153`, `:155-166` | |
+| `server/index.ts:896-897`, `:11553`, `:13133`, `:14331-14334`, `:14342`, `:14360`, `:14372`, `:14929` (the section "Changes up to `26a102f16`") | `:897-898`, `:11554`, `:13134`, `:14332-14335`, `:14343`, `:14361`, `:14373`, `:14930` | |
+
+`server/routine-due.ts` has 80 lines (60 at `26a102f16`).
+`server/host/outside-lineage.ts` has 173 lines. The lines of
+`server/routines.ts` and `server/store.ts` do not move in this range.
 
 ## Changes up to `26a102f16` (v0.1.195)
 
@@ -2403,7 +2594,7 @@ All parts come from stored data. Only the continuity block holds text that a mod
 3. A hold uses the `"prevent-app-suspension"` blocker: "Keeps the system from idle-sleeping while letting the display turn off." (`electron/routine-wake.mjs:7`). There is no hold on battery or when the setting is off (`electron/routine-wake.mjs:9-14`).
 4. The setting is `<userData>/routine-wake.json`, `{ "keepAwake": bool }`. It is on by default (`electron/routine-wake.mjs:16-25`).
 5. A plain check never keeps the desktop awake. Only a meeting-prep `wakeAt` does (`server/routine-due.ts:17-18`, `server/routine-due.test.ts:47-53`).
-6. Cloud home: `nextDueAt()` and `hasActiveRuns()` feed its sleep check (`server/routines.ts:461-462`). The checks wake it at least each hour (`CHECK_WAKE_MS = 60 * 60_000`, `server/routine-due.ts:16-26`). A run that waits for a person does not keep it awake: "their answer wakes the home" (`server/routine-due.ts:35-37`).
+6. Cloud home: `nextDueAt()` and `hasActiveRuns()` feed its sleep check (`server/routines.ts:461-462`). The checks wake it at least each hour (`CHECK_WAKE_MS = 60 * 60_000`, `server/routine-due.ts:16-26`). Since v0.1.196 that is true only when an app that the checks read is connected, or when a "runs" check has another routine's run to read. With apps that are not connected the wake is each 6 hours, and with nothing to read there is no check wake (`server/routine-due.ts:17-47`, `server/host/routine-checks.ts:406-415` at `2bd09a761d`) (changed in v0.1.196). A run that waits for a person does not keep it awake: "their answer wakes the home" (`server/routine-due.ts:35-37`).
 7. The cloud computer of a run: the run gate waits for it (`server/routine-run-gate.ts:1-3`). The owner of that computer comes from the pin of the conversation that the run continues, else from the kept computer of the run, else from the Works on setting (changed in v0.1.190, `server/routine-computer.ts:38-46`, `server/host/cloud-computer-run-gate.ts:115-120` at `54a74441f`). A plain "did not wake" is tried again at +5, +12 and +20 min after the scheduled time (`WAKE_RETRY_AFTER_MS`, `server/routine-wake-retry.ts:30`). A try is queued only if `at + WAKE_TRY_MS <= until`, so it must start at least 5 min before the next occurrence (`WAKE_TRY_MS`, `:34`, `:66-79`). The last limit is 12 h for a schedule with no next occurrence (`WAKE_RETRY_LAST_MS`, `:37`). The run row stays queued with `retryAt` and `wakeRetryUntil`, so a restart keeps it (`server/routine-wake-retry.ts:1-11`).
 
 ### 3.5 The ledger of occurrences
@@ -4438,7 +4629,7 @@ The post comes before the receipt save (`server/webhooks.ts:746` then `:766`). A
 3. `handedFrom(nodeId)` (`:55-65`) walks parent and root links up to `MAX_HOPS = 32` (`:19`) and collects the source threads.
 4. `carry(from, to)` (`:108-110`) marks `to` when `from` is outside-driven or when outside work must stay in `from`. This is how the lineage follows hand-offs, wakes and scheduled work.
 5. `handsNoLevel(threadId)` (`:113`) is true for outside-driven or guest-driven work. Such work hands no permission level down a hand-off.
-6. `settle(runs, eventChat)` (`:142-154`) runs at every start.
+6. `settle(runs, eventChat)` (`:142-154`) runs at every start. Since v0.1.196 it writes all its marks in one batched save, and a failed save keeps the marks in memory (`server/host/outside-lineage.ts:149-153`, `server/save-batch.ts:38-49` at `2bd09a761d`) (changed in v0.1.196).
    - It marks the thread of each webhook run and its event chat. On a Cloud it always does this. Off a Cloud it skips runs with `eventSource === "wait"`, because the follow-up of a wait runs in the person's own chat (`:146-147`). At `238f2c67e` it skips each run that is not an outside event, so on a Cloud it also skips a wait follow-up with `waitSetBy` (changed in v0.1.187, `:147-159`).
    - Then it marks each active hand-off node whose source chain is outside-driven.
    - So a restart does not lose the lineage.
@@ -4740,7 +4931,7 @@ Validation errors of the engine (`server/routine-checks-engine.test.ts:425-430`)
 - The connected-apps broker (`composio.configured`, `connectedServices`, `relayMcp`), connector scopes and the account inventory are outside this topic (`server/host/proactive.ts:57-61`). `server/connected-reads.ts` reads Calendar, Gmail and Outlook headers through the relay with no turn. "an answer of any other shape is an error, never an empty list" (`:1-4`). A signed-out error matches the `SIGNED_OUT` pattern (`:53-68`, at `238f2c67e` `:56-71`). At `238f2c67e` a mail header and a thread message also have `unread?` (`:44-45`, `:53`).
 - App events from connected apps share the run path of webhooks (`eventSource: "app"`, `server/provenance-label.ts:54`). The reader did not read them.
 - Helper models can sort the inbox with no turn (`server/host/inbox-triage.ts`). One failed decision fails the batch, and the batch waits for the next check (`:3-7`). `EXTRACT_TIMEOUT_MS = 6_000`, `AT_ONCE = 4` (`:17-18`).
-- The Cloud wake: `nextWakeAt()` returns the morning time minus 10 min (`server/host/brief.ts:534-542`, at `238f2c67e` `:565-573`), and `server/index.ts:15120` uses it. The product doc says that only the next on-time job wakes a Cloud (`docs/proactive-routines.md:126-128`). The engine test shows that a Cloud also wakes each hour (`CHECK_WAKE_MS`, `server/routine-checks-engine.test.ts:291-309`).
+- The Cloud wake: `nextWakeAt()` returns the morning time minus 10 min (`server/host/brief.ts:534-542`, at `238f2c67e` `:565-573`), and `server/index.ts:15120` uses it. The product doc says that only the next on-time job wakes a Cloud (`docs/proactive-routines.md:126-128`). The engine test shows that a Cloud also wakes each hour (`CHECK_WAKE_MS`, `server/routine-checks-engine.test.ts:291-309`). Since v0.1.196 the hourly wake needs a connected app to read, else the wake is each 6 hours or none (section "Changes up to `2bd09a761d`", point 3) (changed in v0.1.196).
 
 ### 3.18 Access, the approval level and turns that nobody watches
 
@@ -6399,7 +6590,7 @@ Changed in v0.1.190: at `54a74441f` the page has 139 lines. A new section "Claud
 | Test file | What it guarantees | Notable numbers |
 |---|---|---|
 | `server/due-timer.test.ts` | runs once at start, then only when due. One shared minute interval. A poke never pushes a run back. A poke after sleep runs due work. Still-due work is tried each `retryMs` | 90 min ahead. A 9-hour sleep (`:9-104`) |
-| `server/routine-due.test.ts` | the next due time, the Cloud hourly check wake, the desktop hold only for meeting prep, run-limit due times | a check 20 min ago is due in 40 min. `workedMs = 180 min - 20 s` gives +20 s (`:9-89`) |
+| `server/routine-due.test.ts` | the next due time, the Cloud hourly check wake (since v0.1.196 the tests also cover the four `SleepReads` values, changed in v0.1.196), the desktop hold only for meeting prep, run-limit due times | a check 20 min ago is due in 40 min. `workedMs = 180 min - 20 s` gives +20 s (`:9-89`) |
 | `server/routines.test.ts` ("the scheduler wakes only when work is due") | the real timer | 1 tick in 10 min with nothing due. A start at exactly 30,000 ms (`:4428-4451`) |
 | `server/routines.test.ts` (dispatch) | never early, once per occurrence, order of save and start, a failed start write keeps the thread | 1 ms before does nothing. A second tick starts nothing (`:768-773`, `:239-260`, `:1853-1857`) |
 | `server/routine-run-gate.test.ts` | a held cloud-bot run does not hold up another bot. A reason fails the run before any turn and the routine stays on. A manual run is never held | (`:13-140`) |
@@ -6934,7 +7125,7 @@ New in v0.1.190: `server/webhook-github.test.ts` (234 lines at `54a74441f`).
 | | Nothing found: no run, `checkedAt` set. Items: one run with `checkKey`. | `:205-228` |
 | | A check result that cannot be saved releases the items. The next check makes the run. | `:230-259` |
 | | Overlap gives hold "running". Boot hold 2 min. 13 h asleep gives one check and no missed run. | `:261-289` |
-| | `wakeAt` and the hourly Cloud wake. Trouble keeps `checkedAt` unset. | `:291-321` |
+| | `wakeAt` and the hourly Cloud wake. Trouble keeps `checkedAt` unset. Since v0.1.196 the hourly wake needs an app to read (`server/routine-checks-engine.test.ts`, `server/host/routine-checks.test.ts:290-367` at `2bd09a761d`, changed in v0.1.196). | `:291-321` |
 | | Cap of 24 a day. Backoff with one notice per streak. | `:323-359` |
 | | A busy bot holds a check run 2 h with no notice and no failure. | `:361-374` |
 | | Run now quiet or filled. Changed in v0.1.193: the quiet line names the sources that the checks read, the brief, or a hold by another run (`:376`, `:398`, `:414` at `eb9059671`). Pause releases. Fields persist. Validation texts. | `:376-430` |

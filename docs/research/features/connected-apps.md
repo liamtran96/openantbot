@@ -16,7 +16,10 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** seven commits.
+- **Reference commit:** eight commits.
+  - `2bd09a761d` (2026-12-05, the tag v0.1.197): the section "Changes up to
+    `2bd09a761d` (v0.1.197)" and each statement marked "(changed in
+    v0.1.196)". One reader read the owned commit `9105c89f62` of batch 21.
   - `238f2c67e` (2026-11-29, the version commit of v0.1.187, and the tag of
     the release v0.1.187 (changed after v0.1.187)): the changes of the section "Changes up to
     `238f2c67e` (v0.1.187)" and each statement that a change corrects. One
@@ -1104,6 +1107,61 @@ this range.
    routes (`32c943227`, `3a1718652`). [`mcp-server.md`](mcp-server.md)
    owns them.
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the owned commit `9105c89f62` (#8692, first in v0.1.196)
+of batch 21, for its mail and calendar parts. Each line is at
+`2bd09a761d`. The release note: "Clouds with no connected apps wake far
+less often." The wake of a Cloud home is in
+[`automations.md`](automations.md), section "Changes up to `2bd09a761d`",
+point 3. This section gives only what changes in connected apps.
+
+1. **The inventory cache counts connection changes.**
+   `server/composio-inventory-cache.ts` has 80 lines (70 in section 2.1).
+   - A counter `forgotten` and a time `startedAt` are new
+     (`server/composio-inventory-cache.ts:19-20`). `forgetInventory` adds one
+     to the counter (`:49-53`). `connectionChanges` (`:71`),
+     `connectionStarted` (`:73`) and `connectionStartedAt` (`:75`) read or
+     set them.
+   - Both are in memory. A restart sets them to 0 and null.
+   - The counter is one number for the whole process. A change under
+     another identity (the broker access of a team) also moves it.
+   - `authorizeService` calls `connectionStarted()` when it starts a
+     connection of this install, not one of a team
+     (`server/composio.ts:882`).
+2. **A pending connection is a third answer.** `connected()` now gives
+   `boolean | "pending"` for each read app (`server/connected-reads.ts:433-435`,
+   `:473`). `server/host/proactive.ts:98-102` maps a pending service to
+   `"pending"`. A pending account is `INITIATED`, `INITIALIZING` or
+   `PENDING` (section 3, point 5).
+   - For the wake, a pending app counts as connected for 30 minutes after a
+     connection started on this home (`SIGN_IN_OPEN_MS`,
+     `server/host/routine-checks.ts:32`, `:412-414`). After that, or after a
+     restart, it counts as not connected.
+   - The check itself still reads only the apps that are `true`
+     (`server/host/routine-checks.ts:245`). A pending app is never read.
+3. Section 5 of `changelog.md`: "A turn or a wait that does not end" (the
+   hourly wake with nothing to read) and "State lost at a restart or a
+   crash" (the counter and the start time are in memory). The facts are in
+   [`automations.md`](automations.md).
+
+The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| `authorizeService` calls `connectionStarted()` only without a team access | `server/composio.ts:882` | Correct |
+| `connected()` gives `boolean | "pending"` | `server/connected-reads.ts:433-435`, `:473` | Correct |
+| A pending service maps to `"pending"` | `server/host/proactive.ts:98-102` | Correct |
+
+Lines of this file that moved:
+
+| Cite | Line at `2bd09a761d` |
+|---|---|
+| `server/composio-inventory-cache.ts:1-50` (section 3, point 5) | `:1-53` |
+| `server/connected-reads.ts:466-470`, `:472-473` | `:467-471`, `:473-474` |
+
+The lines of `server/connected-reads.ts` before `:433` do not move.
+
 ## 2. Files read completely
 
 Line counts are at `96ff84455`.
@@ -1119,7 +1177,7 @@ Line counts are at `96ff84455`.
 | `server/composio-share.ts` | 121 |
 | `server/composio-broker-access.ts` | 90 |
 | `server/composio-files.ts` | 71 |
-| `server/composio-inventory-cache.ts` | 70 |
+| `server/composio-inventory-cache.ts` | 70 (80 at `2bd09a761d`, changed in v0.1.196) |
 | `server/composio-inventory-schema.ts` | 30 |
 | `server/cloud-connected-apps.ts` | 228 |
 | `server/cloud-connections.ts` | 283 |

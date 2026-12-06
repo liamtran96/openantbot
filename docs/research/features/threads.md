@@ -41,6 +41,12 @@ section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
 place at `b73c43d5e` of each line of `server/index.ts` that the section
 "Changes up to `54a74441f`" cites.
 
+**Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197.** The
+update reads only the owned commits of batch 21 in
+`26a102f16..2bd09a761d`. The section "Changes up to `2bd09a761d`
+(v0.1.197)" and each statement marked "(changed in v0.1.196)" or "(changed
+in v0.1.197)" are at that commit.
+
 **Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.** The
 update covers only the range `eb9059671..26a102f16`. The section "Changes
 up to `26a102f16` (v0.1.195)" and each statement marked "(changed in
@@ -875,6 +881,114 @@ correct for that commit.
   brief of recent work (`server/recent-work.ts:34`). So the list can show
   "Main" while a chip or the brief shows the generated title.
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the owned commits of batch 21 in the range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197, both published on
+2026-12-05). Each line in this section is at `2bd09a761d`, unless a line
+names another commit. A mark "(changed in v0.1.196)" or "(changed in
+v0.1.197)" in sections 1 to 8 points to it.
+
+**A note on the range.** `26a102f16` is on a release branch and is not an
+ancestor of `2bd09a761d`. `f9b3325ee9` ("Fix the server stalling on bots
+with thousands of threads") is the main-branch copy of the tag commit
+`26a102f16a`, which batch 20 recorded. It brings nothing new. The net change
+is `git diff 26a102f16 2bd09a761d`.
+
+1. **The capacity count no longer calls `threadBusy`** (already at
+   `26a102f16`, the tag commit). `botAtThreadCapacity` counts with
+   `busyThreads(store.tasks(botId), directTurnDispatchClaims, ...)`
+   (`server/index.ts:2190-2193`, `server/thread-lookup.ts:34-37`). The rule
+   is the same as `threadBusy` (`server/index.ts:2181-2183`): busy is read
+   from the first task with the id, or a dispatch claim. The count reads
+   each thread once, with a lookup by id from a map. Before, it was a scan
+   for each thread: threads x threads on each routine tick and each webhook
+   call.
+2. **A turn start no longer stalls on a bot with thousands of threads**
+   (`5ccd26e9ad`, #8738, first in v0.1.196). The release note: "Bots with
+   thousands of conversations no longer freeze the server at each turn."
+   - At each turn start, `recallThreads` and `recentWorkFilter` pass each
+     thread id of the bot through `botApiThread`
+     (`server/index.ts:1138-1140`, `:1150-1153`, `:2749`). `botApiThread`
+     asks `store.botByThread` (`server/store.ts:1241-1242`).
+   - `botByThread` uses a map of remembered answers
+     (`server/thread-bot-index.ts:28-50`). It checked a remembered answer
+     with `tasks.some`, a scan of the bot's threads (`26a102f16`
+     `server/thread-bot-index.ts:7-8`). So each turn start cost threads x
+     threads. The commit message gives "10-19 s blocks at 11,000 threads".
+   - Now `owns` checks with `taskIn`, a lookup by id
+     (`server/thread-bot-index.ts:11-12`).
+   - How the map stays correct: nothing tells it of a change. It forgets
+     everything when the list of bots is replaced or its length changes
+     (`:33-37`). It returns a remembered bot only when that bot is at the
+     same position and still owns the thread (`:39`). It clears itself at
+     50,000 entries (`:19`, `:45`). Two bots with one thread id are a known
+     open risk (`:25-26`).
+   - Still open: a lookup that is not remembered, or of a room thread,
+     checks each bot (`:40`). For each bot that does not hold the id,
+     `taskIn` misses and scans its whole list
+     (`server/thread-lookup.ts:23-26`). So that lookup still costs the sum
+     of the threads of all bots.
+   - The second part of the commit is the start pass of the outside marks.
+     It is in [`automations.md`](automations.md), section "Changes up to
+     `2bd09a761d`".
+3. **Why a bot has thousands of threads.** A bot that routines or webhooks
+   drive opens one thread for each run, and nothing removes them (the
+   message of `f9b3325ee9`). The range sets no limit on the number of
+   threads of a bot. It makes the lookups cheaper.
+4. **`list_threads` works out the gate of the lent computer once for each
+   list** (`2bd09a761d`, first in v0.1.197). The release note: "It now runs
+   once per list and is quick."
+   - Before, the tool asked for each thread whether the turn may use the
+     lent computer, and each ask read the calling conversation again
+     (`26a102f16` `server/routes/internal-threads.ts:53`, `:58`, `:142`).
+     That is threads x lines of the conversation.
+   - Now a pass gets `shownIn()`, which works out the part that does not
+     depend on the thread once (`server/routes/internal-threads.ts:37-39`).
+     `list_threads` (`:55`) and the folder list (`:146`) use it. The host
+     builds it at `server/index.ts:12991`.
+   - The routes for one thread still use `shown` (`:128`, `:171`, `:199`).
+     They read the conversation once, so their cost is the lines of one
+     conversation.
+   - Inside the list, a queued thread of the caller still gives the
+     per-thread `deps.shown` to `queuedReason` (`:90`). The cost of that
+     call was not measured.
+   - The lending itself is not planned. What our threads need: a filter
+     that depends on the turn, not on the thread, is made once for each
+     list.
+5. **Every thread change of the `Store` names its thread** (`eedc095d87`,
+   #8728, first in v0.1.196). `commitBotChange` and `commitGroupChange`
+   take a required `ThreadChange` (`server/store.ts:629-635`). Create and
+   fork name the new thread (`:2129`, `:2144`, `:950`, `:963`). A delete
+   names the threads that go (`:2226`, `:1026`). The plan to move threads
+   into SQLite is in [`store-and-data-format.md`](store-and-data-format.md),
+   section "Changes up to `2bd09a761d`", points 3 and 4. No thread behaviour
+   changes.
+6. Section 5 of `changelog.md`, "One slow or stuck part blocks all the
+   others": a second scan of the same shape came back one release after the
+   fix of v0.1.195 (point 2). The cause is the same: a bot with no limit of
+   threads, and a lookup that scans.
+
+The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| `owns` checks with `taskIn`, and a miss of `taskIn` scans the list | `server/thread-bot-index.ts:11-12`, `server/thread-lookup.ts:18-30` | Correct |
+| The map forgets all on a new list and checks a remembered hit | `server/thread-bot-index.ts:33-45` | Correct |
+| `list_threads` and the folder list use `shownIn` when the host gives it | `server/routes/internal-threads.ts:37-39`, `:55`, `:146` | Correct |
+| `busyThreads` reads each thread once | `server/thread-lookup.ts:34-37` | Correct |
+
+Lines of this file that moved (found with `git diff 26a102f16 2bd09a761d`,
+and the text checked at `2bd09a761d`):
+
+| Cite | Line at `2bd09a761d` | What |
+|---|---|---|
+| `server/index.ts:2188-2191` (in sections 1 and 3.13) | `:2190-2193` | `botAtThreadCapacity`, the same at `26a102f16` |
+| `server/routes/internal-threads.ts:42-91` (3.19) | `:45-95` | `list_threads` |
+| `server/routes/internal-threads.ts:47-55` | `:50-59` | |
+| `server/routes/internal-threads.ts:77-80` | `:81-84` | |
+| `server/routes/internal-threads.ts:200`, `:201`, `:202-204` (v0.1.195, item 1.6) | `:204`, `:205`, `:206-208` | `close_thread` |
+| `server/thread-bot-index.ts` (46 lines in section 2.1) | 50 lines | |
 
 ## 2. Files read completely
 
@@ -883,6 +997,10 @@ the first line to the last, except the ranges in section 2.2. The lead checked
 the key claims against the code (section 2.3).
 
 ### 2.1 Read completely
+
+For the update to `2bd09a761d` (v0.1.197), the reader read these files
+completely at `2bd09a761d`: `server/thread-bot-index.ts` (50 lines) and
+`server/thread-lookup.ts` (38 lines).
 
 | Group | File | Lines |
 |---|---|---|
@@ -1561,8 +1679,11 @@ The capacity check (`botAtThreadCapacity`, `server/index.ts:2188-2191`):
 
 1. A send of the person to the main thread is never at capacity. A burst lane
    is never at capacity.
-2. Else the server counts the bot's threads where `threadBusy` is true, except
-   burst lanes. On Starter, a person's request does not count the threads
+2. Else the server counts the bot's threads that are busy or claimed, except
+   burst lanes. Since the tag commit of v0.1.195 the count uses
+   `busyThreads` with the same rule as `threadBusy`, and reads each thread
+   once (`server/thread-lookup.ts:34-37`, `server/index.ts:2190-2193` at
+   `2bd09a761d`) (changed in v0.1.195). On Starter, a person's request does not count the threads
    that run a hand-off.
 3. The thread is at capacity when the count reaches the child limit (for work
    that a bot started) or the person limit.
@@ -1708,6 +1829,10 @@ What can still stay stuck:
   `server/live-turns.ts:26-28` at `fa1a92378`). This is an inference.
 
 ### 3.19 The tool `list_threads` (checked: `server/routes/internal-threads.ts:42-91`)
+
+Since v0.1.197 the lines are `:45-95`, and the list works out the gate of
+the lent computer once for each call (`shownIn`, `:37-39`, `:55`) (changed
+in v0.1.197).
 
 1. The tool calls `GET /api/internal/threads`. The bot and the thread of the
    caller come from the turn's capability, not from the request.

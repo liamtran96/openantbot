@@ -774,3 +774,56 @@ The worktree did not change these files. Each fact is at `26a102f16`.
    (`server/bot-api-host.ts:34`, `:134-138`, `:358-380`).
 6. `docs/research/features/avatars.md`: the facts of this update are in
    the avatars section "Changes up to `26a102f16` (v0.1.195)".
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The update read the owned commits of batch 21 in `26a102f16..2bd09a761d`
+(v0.1.196 and v0.1.197, both published on 2026-12-05). The research file
+has the facts in its section "Changes up to `2bd09a761d` (v0.1.197)". Each
+line of the reference here is at `2bd09a761d` (the tag v0.1.197), unless a
+line names another commit. The agent numbered the proposals with the
+prefix YB. The main session gives the P-numbers.
+
+These two proposals are about pictures that a bot reads, not pictures that
+it makes. They belong with the choice of the model of a bot. They are here
+because the owned commit `f655fd89e6` came to this file.
+
+- **P1582 (with the model choice of a bot, the author chooses the step). An optional
+  image route is checked when it is set and when a turn uses it.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the route `imageModelSelection` is
+    checked only when the patch body has the field
+    (`server/routes/bot-patch.ts:247-268`). A later change of the main model
+    (`:246`) or of the approval level (`:632-639`) keeps a route that no
+    longer passes. A renamed engine leaves the route on an id that does not
+    exist, because `renameInstances` does not move it
+    (`server/store.ts:1653-1683`), while a retired engine clears it
+    (`:1700`). A team import drops it (`server/team-backup.ts:185-193`). No
+    release names this problem. No turn reads the field yet.
+  - What:
+    1. A typed field `image_model: Option<ModelSelection>`.
+    2. A set needs the driver capabilities "images" and "native image
+       input", the workspace and tools rule of a backup engine, and the
+       bot's approval level.
+    3. A change of the main model, of the approval level or of an engine
+       id that breaks the route clears or moves it in the same
+       transaction, with its event.
+    4. At the turn, the runtime checks the route again. When it fails, the
+       turn runs on the main model and records a typed reason, not an
+       error.
+  - Source: `server/routes/bot-patch.ts:240-270`;
+    `server/store.ts:1653-1700`; `packages/phone-protocol/src/wire.ts:303`.
+
+- **P1583 (security, with the trust rules of the bot settings). Each field
+  that moves a bot's turns to another engine is a widening of trust.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a new `fallback` entry is "loosened"
+    (`server/routes/bot-patch.ts:701-702`), and a plain local caller cannot
+    add it while a bot works (`:720-727`). A new `imageModelSelection` is not
+    in that list (`:691-718`), but it also puts turns on another engine. No
+    release names this problem. The nearest theme is "A secret or an
+    access right in the wrong place".
+  - What: one function lists the fields that choose an engine for a turn:
+    the main model, the backups and the image route. The trust check uses
+    that list. A test fails when a new field of that kind is not in it.
+  - Source: `server/routes/bot-patch.ts:691-727`.

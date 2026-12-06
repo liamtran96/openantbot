@@ -453,3 +453,72 @@ to P1536.
 - No statement of this plan file is wrong because of the range.
 - Lines that moved from `eb9059671` to `26a102f16` (the research file has
   the table): `server/index.ts:2811` (P76, P77) is `:2812`.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The update read the owned commits of batch 21 in `26a102f16..2bd09a761d`
+(v0.1.196 and v0.1.197, both published on 2026-12-05). The research file
+has the facts in its section "Changes up to `2bd09a761d` (v0.1.197)". Each
+line of the reference here is at `2bd09a761d` (the tag v0.1.197), unless a
+line names another commit. The agent numbered the proposals with the
+prefix YB. The main session gives the P-numbers.
+
+- **P1586 (step 6, with P74, small). The built program states its own data
+  format.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the numbers of the format come from a
+    regular expression over the source text
+    (`scripts/record-data-format.mjs:8`, `:11-15`). The release record and,
+    since v0.1.196, the image labels use it
+    (`.github/workflows/docker.yml:647-655`). The health report uses `null`
+    for a marker that cannot be read (`server/data-format.ts:45-49`), and an
+    older home sends no value (`docs/cloud-pro.md:1835`). So one reader has
+    "absent", `null` and a number. No release names this problem.
+  - What: a command of `bot-cli` prints `{ reads, writes }` from the
+    compiled constants and the marker of the folder. The marker is a typed
+    state: none, a number, or "cannot be read". The release record takes
+    the numbers from that command.
+  - Option b: no command. Our product is a desktop app (D10), and only an
+    updater would read it.
+
+## New facts at `2bd09a761d` (v0.1.197) for proposals that exist
+
+- **P1532 and D9 (one store back-end).** The reference tries a SQLite
+  registry again, as a design of 1,037 lines in four stages
+  (`docs/design/threads-in-sqlite.md`). Most of its parts (a history of
+  file hashes, an `undo` record, `registry.generation`, tombstones, buttons
+  for recovery) come from two files that must stay one truth: the JSON
+  records and the rows (design:567-682). Its own list of later work ends
+  with "Bot and room records in `registry.db`", which "Ends the two-file
+  commit" (design:963). At v0.1.197 the reference still writes no
+  `registry.db` (the research file, section "Changes up to `2bd09a761d`",
+  point 2). This supports "SQLite from the first store".
+- **P1535 (memory changes only from the committed row).** Since v0.1.196
+  each change of the `Store` names its threads with a required
+  `ThreadChange` (`server/store.ts:629-635`,
+  `server/registry-threads.ts:9-32`). Only a check in test mode finds a
+  change that edits a thread that it did not name
+  (`server/registry-save.ts:59-75`). The design plans a compare each 60 s in
+  production that writes such a change (design:1033-1037). With P1535 a
+  thread changes only through a call that names it, so no check and no
+  compare are needed. A second case: a failed batched save keeps the
+  outside marks only in memory (`server/save-batch.ts:38-49`,
+  `server/host/outside-lineage.ts:149-153`).
+- **P1536 (an index for each lookup).** The reference measures one thread
+  change at 11,168 threads: 10.7 MB written, 72.7 ms for a create at the
+  median (design:112-124). Its bench gates on bytes, syncs and CPU, never on
+  the wall time (`scripts/bench-registry.ts`, the message of `eedc095d87`).
+  A done-when for P1536: a test with 10,000 threads counts the bytes and
+  the syncs of one change of each kind and checks that they do not grow
+  from 100 threads.
+- **P76 (a failed load never leads to a save).** The design plans a
+  `RegistryLoadError` for stage (c), so that a load error no longer gives
+  "zero bots" (design:686-690). At `2bd09a761d` the catch is still there
+  (`server/store.ts:291-300`).
+- **P75 and P78.** The planned `registry.db` has `user_version = 1`
+  (design:203, :266-271), `synchronous = NORMAL` before the flip and `FULL`
+  after, and `wal_autocheckpoint = 0` with a checkpoint when idle
+  (design:176-183). None of it is built.
+- **P74.** Its sources moved: `server/data-format.ts:13-100`, `:128-137`
+  and `scripts/record-data-format.mjs:8-37` are now `:13-106`, `:134-143`
+  and `:8-45`.

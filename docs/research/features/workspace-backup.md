@@ -1,6 +1,6 @@
 # The full backup of the workspace, encrypted, and its restore
 
-Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change the backup modules or a file that this file cites, with lines at `26a102f16`.
+Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the owned commits of batch 21 in `26a102f16..2bd09a761d`, with lines at `2bd09a761d`. A mark "(changed in v0.1.196)" points to it. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change the backup modules or a file that this file cites, with lines at `26a102f16`.
 
 The feature is two rows of [`../reference-features.md`](../reference-features.md):
 "A full backup of the workspace, encrypted, and its restore"
@@ -83,6 +83,8 @@ These are the main facts:
    hash. The person reads a summary and types `REPLACE`. The server then
    writes only a "pending" marker. The data is replaced at the next start of
    the server, before any store opens. The old data moves to a safety copy.
+   An archive with a `registry.db` of a later release restores without that
+   file (changed in v0.1.196).
 4. **Crash safety of the restore.** A journal records the swap. A crash in
    the middle of the swap puts the old data back at the next start.
 5. **Limits.** 10 GiB of file content, 100,000 entries, a password of at
@@ -192,6 +194,96 @@ No owned commit of the range changes this file. The reader of the store
 and the backup found the changes of points 1 and 2 in commits of other
 owners (`0897f8978`, `2576853d6`). Points 3 to 6 come from `19f7c6d43`,
 `b9bc3f6b4`, `c639a6fa2`, `f42402d85` and `2576853d6`.
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the owned commits of batch 21 in the range
+`26a102f16..2bd09a761d` (v0.1.196 and v0.1.197, both published on
+2026-12-05). Lines are at `2bd09a761d`. `26a102f16` is not an ancestor of
+`2bd09a761d` (it is on a release branch), so the line moves come from
+`git diff 26a102f16 2bd09a761d`.
+`server/workspace-backup.ts` still has 1000 lines, but it changed.
+`server/workspace-backup-policy.ts` has 178 lines.
+
+1. **A backup that carries a later release's `registry.db` restores**
+   (`744cd23460`, #8729, first in v0.1.196). The release note: "Restoring a
+   backup from a later version no longer fails on its new data file."
+   - The reason: a later release plans to keep threads in
+     `<data>/registry.db` and to put that name in `EXCLUDED`
+     (`docs/design/threads-in-sqlite.md:846`). `forbiddenArchivePath`
+     refuses every excluded name, so that later release would refuse an
+     archive that holds the file. The rule must ship before the release
+     that writes the file.
+   - The new rule `threadRowsFile(path)` is true when the top part of the
+     path is `registry.db`, `-wal`, `-shm` or `-journal`, in any case
+     (`server/workspace-backup-policy.ts:48-52`).
+   - The check of the archive does not refuse these names
+     (`server/workspace-backup.ts:110-114`, used at `:352` and `:498`).
+   - The restore installs none of them, also a folder with the name
+     `registry.db` (`:729`).
+   - The destination does not keep its own `registry.db`: `preserved` is
+     false for it (`:116-119`). It goes into the safety copy with the rest
+     of the old data (test `server/workspace-backup-thread-rows.test.ts:42-51`).
+   - `EXCLUDED` is now exported, so a test can add the names that a later
+     release will exclude (`server/workspace-backup.ts:34`, test `:64-73`).
+   - This is the second hand-written exception of the check, after the
+     mailbox files of v0.1.193 (`:112`, `:729`). A release before 0.1.196
+     has no such rule, so it would install a raw `registry.db` from an
+     archive (inferred from the code at `26a102f16`, not run).
+2. **A 0.1.197 backup still carries a `registry.db` when the folder has
+   one.** The name is not in `EXCLUDED` (`server/workspace-backup.ts:34-66`),
+   and the walk skips only excluded names (`:346`). The design says that
+   the file "can hold private threads inline", so it may not be carried
+   (`docs/design/threads-in-sqlite.md:846`). That exclusion is planned for
+   stage (b), which is not in 0.1.197. No release writes the file yet (see
+   [`store-and-data-format.md`](store-and-data-format.md), section "Changes
+   up to `2bd09a761d`", point 2). So this is a gap of the plan, not a leak
+   today.
+3. **The backup reads the registry through `readRegistryFolder`**
+   (`eedc095d87`, #8728, first in v0.1.196). The roster counts, the
+   attachment search and the rewrite of restore paths read `bots.json` and
+   `groups.json` through it (`server/workspace-backup.ts:261`, `:339`,
+   `:416`, `:419`, `:744`). The team-private filter takes
+   `{ starters, registry }` (`server/workspace-backup-team-private.ts:38`,
+   `:158-161`). The guarded read (no link, a regular file, a size limit)
+   does not change. `privateJson` now calls the new `privateText` and then
+   `JSON.parse`, so `readRegistryFolder` can use the same guarded read
+   (`server/workspace-backup.ts:159-166`, `:261`).
+4. **What the design plans for backups** (not built at 0.1.197,
+   `docs/design/threads-in-sqlite.md:843-854`):
+   - Stage (b) adds `registry.db*`, `registry.generation`, the
+     `before-rows` copies and `registry-backups/` to `EXCLUDED`. A restore
+     moves the copies that the server set aside into the safety copy.
+   - A backup always writes `bots.json` and `groups.json` with the threads
+     inline, from memory, so that "every backup restorable into 0.1.195"
+     stays true (design:849). Backups have no format marker on purpose.
+   - The Cloud backup stage gets its own list of databases with
+     `registry.db`, and copies the JSON pair with it, matched by a hash
+     (design:850).
+5. Section 5 of `changelog.md` has no row for a backup that cannot be
+   restored. The reference fixes such a case one release early, with a name
+   rule (point 1). The row "A secret or an access right in the wrong place"
+   fits point 2. The row "A feature added, then removed or reversed" fits
+   the SQLite registry that comes back as a plan.
+
+The lead checked these claims at `2bd09a761d`:
+
+| Claim | Where | Result |
+|---|---|---|
+| `threadRowsFile` matches the four names in any case | `server/workspace-backup-policy.ts:48-52` | Correct |
+| The archive check, `preserved` and the install filter use it | `server/workspace-backup.ts:110-119`, `:729` | Correct |
+| The walk refuses a protected name with the same check | `server/workspace-backup.ts:352` | Correct |
+| The two name rules moved by six lines | `server/workspace-backup-policy.ts:62-66` | Correct |
+
+Lines of the section "Changes up to `26a102f16` (v0.1.195)" that moved:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/workspace-backup-policy.ts:56-58` (`grok-connector-key`) | `:62-64` |
+| `server/workspace-backup-policy.ts:59-60` (the mailbox rule) | `:65-66` |
+
+The other lines of `server/workspace-backup-policy.ts` before line 48 do
+not move. Six lines came in at `:47-52`.
 
 ## Changes up to `26a102f16` (v0.1.195)
 
