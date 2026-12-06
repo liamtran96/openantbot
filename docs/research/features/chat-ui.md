@@ -22,6 +22,16 @@ v0.1.187)" covers only the Skill Burger. The other line numbers stay at
 `ad27f0716` to `fa1a92378` that do not change the Skill Burger are not read
 yet.
 
+**Updated on 2026-12-06 to commit `68e42e6e61`** (the tag of the release
+v0.1.198). Three readers read the commits, and the lead checked nine key
+claims against the code (nine match). The section "Changes up to
+`68e42e6e61` (v0.1.198)" covers only
+the three Skill Burger commits of the range `2bd09a761d..68e42e6e61`:
+the script Skill Burger, `vm.job` and the call that counts a use. Its line
+numbers are at `68e42e6e61`. The Skill Burger changes from `54a74441f` to
+`2bd09a761d` (21 files) are not read for this file. The other line
+numbers keep their commit.
+
 This file adds to three earlier files, which read the reference at `3aec210`:
 
 - [`event-bus-fold.md`](event-bus-fold.md), sections 3.13 to 3.16 and 5. This
@@ -400,6 +410,406 @@ a cited line. Each such line says "(v0.1.190)". The files are these:
   same is true for `src/state/store.tsx` and most of
   `src/components/Composer.tsx`.
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section covers the commits of the range `2bd09a761d..68e42e6e61`
+(batch 22) that change the Skill Burger. All three are in the tag
+v0.1.198. Each line number in this section is at `68e42e6e61`. Two readers
+read the commits and the changed files, and a third read the use count.
+The lead checked nine key claims against the code, and all nine match.
+
+The commits from `54a74441f` to `2bd09a761d` that change the Skill Burger
+are not read for this file. They change 21 files of `server/skill-burger/`
+and `shared/skill-burger/` (for example `9c1c3062ab`, desktop actions as
+typed steps, and `e5a5bee2b0`, connected-app answers as an event stream).
+This section describes only what the three new commits add.
+
+| Commit | Tag | What it does |
+|---|---|---|
+| `8dc33b5f14` | v0.1.198 | Script Skill Burgers, on by default: a skill can hold a short program that `run_workflow` runs by name (#8736) |
+| `9c201caf8e` | v0.1.198 | `vm.job`: a program starts a long command on a cloud computer, and the run waits for it (#8754) |
+| `00fe3defab` | v0.1.198 | The Skills library counts each use. `run_workflow` reports each run that starts (#8711). [`skills.md`](skills.md) has the count |
+
+### 1. What a script Skill Burger is
+
+A script Skill Burger is a second kind of Skill Burger. The first kind is
+still the recorded run, which the card saves as a skill with
+`workflow.json`.
+
+- **The data.** A script Skill Burger is an ordinary skill of the bot. Its
+  file `references/script.md` holds exactly one fenced ```` ```js ```` or
+  ```` ```javascript ```` block (`server/skill-burger/script/skill.ts:9-33`).
+  - The file is at most 32 KiB.
+  - It must be a regular file. `lstat` refuses a symbolic link.
+  - No block, two blocks or an empty block is refused
+    (`script/burger.test.ts:36-48`).
+  - `readScriptSkill` returns the source and its sha256 (`skill.ts:30-32`).
+- **The interpreter.** A program runs in psychoscript 0.12.0, a confined
+  JavaScript interpreter. Its runs can be saved as bytes and resumed in
+  another process (`script/README.md:7-8`). The version is pinned exactly
+  (`package.json:137`). psychoscript is MIT and uses the parser acorn, also
+  MIT. `NOTICE:65-69` credits both.
+- **How a bot saves one.** The bundled skill `script-burgers` teaches it:
+  `skill_manage` with `action: "create"` and the reference
+  `references/script.md` (`skills/script-burgers/SKILL.md:17-20`). Its
+  manifest has `defaultEnabled: true` and trigger terms such as "for each
+  email", "loop over" and "save this as a script"
+  (`skills/script-burgers/manifest.json:2-21`).
+- **How it runs.** `run_workflow` with the skill's name and `args`.
+  The route `/api/internal/skill-burgers/run` first looks for a recorded
+  Skill Burger with `findWorkflowSkill`. A recorded one with the same name
+  wins (`server/skill-burger/runs.ts:124`). Only when there is none does
+  the route ask `deps.scripts(botId, name)` (`runs.ts:127`).
+  - No skill: HTTP 404, "No Skill Burger named ..." (`runs.ts:128`).
+  - A broken program: HTTP 422 with the reason (`runs.ts:129`).
+  - `server/index.ts:11885` wires `scripts`. It reads the file of a skill
+    that is on for the bot (`enabledSkillFile`), with the assigned library
+    skills when the library is on.
+- **The tool text.** The description of `run_workflow` adds: "Also runs a
+  skill whose references/script.md holds a program; see script-burgers."
+  (`server/drivers/agents-workflow-tool.ts:70`). In the goldens, only the
+  bytes and the sha256 of each profile change. No tool is added or removed.
+- **On by default.** There is no new flag. Script Skill Burgers are on
+  when `OMB_SKILL_BURGER` is not `"0"`, the same switch as `run_workflow`
+  (`server/drivers/agents-catalog-profile.ts:58`,
+  `server/drivers/agents-catalog.ts:897`). The route itself does not read
+  the switch (`runs.ts:115-149`).
+
+### 2. What a program may and may not call
+
+The host gives the program these globals, and no others
+(`script/run.ts:224-243`):
+
+| Call | What it does |
+|---|---|
+| `step.shell(id, {command, cwd?, stdin?, where?})` | A command in the bot box, or on the cloud computer with `where: "vm"`. The run's args are the environment of each shell step (`run.ts:226-230`) |
+| `step.app(id, {app, tool, args, account?})` | A connected-app tool (`run.ts:231-234`) |
+| `step.browser(id, {url, where?})` | Only `http` and `https` addresses. Another scheme is a failure (`run.ts:235-238`) |
+| `step.file(id, {path, content})` | A file in the folder of the conversation (`run.ts:239`) |
+| `ask.ai(id, ...)`, `ask.decide(id, ...)` | A question to the bot. The run pauses |
+| `vm.job(id, {command, label?})` | A long command on the cloud computer (item 6) |
+| `args` | The object that `run_workflow` got (`run.ts:336`) |
+
+- The steps run through the same executors as a recorded Skill Burger
+  (`runs.ts:102-108`). The README says that they get the connectors gate,
+  the bot box, the cloud computer route and the folder of the
+  conversation (`script/README.md:23-25`).
+- A bot-computer shell step runs in the bot box directly
+  (`server/skill-burger/executors.ts:121-131`, `:339`). It does not go
+  through the command approval of the engine.
+- `fetch`, `require("fs")`, `process.env`, `eval` and `new Function` all
+  fail, and no executor is called (`script/run.test.ts:146-152`).
+- `Date.now()` works in the program (`run.test.ts:134`). The skill tells
+  the bot not to branch on it, and to pass dates in `args`
+  (`skills/script-burgers/SKILL.md:74-75`). A replay finds a program that
+  takes another path (item 5).
+
+### 3. The limits
+
+| Limit | Value | Where |
+|---|---|---|
+| One step | 60 s by default | `run.ts:18`, `:142` |
+| One run | 15 min of active time, over all resumes. Time saved and waiting on the bot does not count | `run.ts:19-20`, `:223` |
+| Output | 512 KiB | `run.ts:21`, `:223` |
+| A paused run | 4 MiB. Over it, the run ends with `SaveFailed` | `run.ts:22`, `:294-298` |
+| The program | 32 KiB | `skill.ts:9-33` |
+| A paused run on disk | 24 h | `script/state.ts:16` |
+
+- The 60 s is only a default. A step with its own `timeoutMs` replaces it,
+  and nothing caps that value (`run.ts:142`). The run limit can still stop
+  it. Whether psychoscript counts the time of a host call in the 15 minutes
+  is not verified. So a large `timeoutMs` may keep the `run_workflow` call
+  open for more than 15 minutes.
+- Nothing counts the steps of a run. A loop can make any number of steps
+  in the active time.
+- `while (true) {}` ends with `TimeoutExceeded` (`run.test.ts:154-156`).
+- The `run_workflow` HTTP call stays open while the program runs
+  (`runs.ts:131`). When that connection closes, the run is aborted
+  (`runs.ts:117-119`), and the result is `cancelled` (`run.ts:275-308`).
+
+### 4. The stop for the person, and the approval
+
+**There is no stop for the person in a run.** `ask.ai` and `ask.decide`
+go to the bot, not to the person (`script/burger.ts:57-94`).
+
+1. The program pauses on an ask. The tool result has `status:
+   "needs_input"`, `requiresInput` and `resumeToken`, which is the run id.
+2. A decide prompt ends with "Answer with exactly one of: ...". An AI
+   prompt ends with "Resume the run with what you wrote as the response."
+   The input of the ask is redacted and cut to 8,000 characters.
+3. The bot calls `run_workflow` with `resume` and `response` (at most
+   20,000 characters, `runs.ts:47`).
+4. A decide answer must be one of the cases, compared with no case and
+   with quotes removed. A wrong answer is refused with the list of cases,
+   and the run waits again (`burger.ts:174-181`).
+5. One resume answers one ask (`burger.ts:171`). Asks made in parallel
+   with `Promise.all` are saved together and answered one call at a time
+   (`run.test.ts:37-49`).
+
+What the person sees:
+
+- One chat activity row for each step: item id `burger-<run>-<call>`,
+  title `<step> (<kind>)`, and an input marked with the run id
+  (`RUN_STEP_MARK`). The mark stops the card from offering a finished run
+  as a new Skill Burger. Errors are redacted and cut to 400 characters
+  (`burger.ts:13-14`, `:38-48`).
+- The Skill Burger card does not show script runs yet
+  (`script/README.md:30-31`, `:93`).
+
+**The approval of the program. The documents and the code do not agree.**
+
+- The documents say that the person approves the program on a card:
+  - "the approval card shows every reference file in full, bound to its
+    hash", and each later change is approved the same way. Only Full
+    access skips the card (`script/README.md:12-16`).
+  - `skill.ts:1-4` and the bundled skill say the same
+    (`skills/script-burgers/SKILL.md:22-24`).
+- The code applies a bot's own skill write at once, at every level:
+  1. `ownSkillWriteApplies(level, imported)` returns `level ?? (imported ?
+     null : "level")` (`server/direct-apply.ts:25-27`). A create, update or
+     patch of the bot's own skill is never null.
+  2. `skill_manage` computes `direct` with it (`server/index.ts:13382`).
+     When `direct` is set, it applies the write and answers `state:
+     "applied"`, "Skill <name> enabled." (`index.ts:13408-13412`).
+  3. `applyOwnStagedSkill` adds a card that is already applied, with an
+     Undo, and a decision "auto-approved" (`index.ts:11043-11054`). The
+     card carries the reference files (`index.ts:11090`,
+     `server/skill-request-card.ts:45-47`), so the person can read the
+     program there, but only after it can run.
+  4. A card that waits for the person comes only for an import, in a turn
+     that the owner must confirm (`index.ts:3038-3040`,
+     `index.ts:13414-13416`).
+- So a bot can write a program and run it in the same turn, and the
+  person can only undo the skill after.
+- **A turn that the owner did not drive can also write a program.** In a
+  Cloud turn of a guest or of a webhook, `appliesNow` returns null
+  (`index.ts:3039`, `server/direct-apply.ts:18-21`). But
+  `ownSkillWriteApplies(null, false)` still returns `"level"`
+  (`direct-apply.ts:26`). The comment says that changes of such a turn
+  wait for the owner, "all but the bot's own learned-skill writes"
+  (`direct-apply.ts:3-5`). So the program applies at once, and a later
+  turn of the owner can run it, because `run_workflow` finds each skill
+  that is on for the bot (`index.ts:11885`). The only gate is the setting
+  `skillAuthoring`, which is on unless it is `false`
+  (`server/config.ts:566-567`, `index.ts:13381`).
+- The rule came in `c9de4d9379` (2026-12-03, first in v0.1.194), before
+  this commit.
+- At run time, the program is read again with `readFileSync`, and its
+  sha256 is not compared with a hash that the person saw
+  (`skill.ts:30-32`, `runs.ts:127-131`). The skill listing checks the
+  hashes of the skill's files before the lookup finds it
+  (`server/skills.ts:461-489`, `:1259-1263`).
+- A program can do many sends. The person does not see each send.
+
+### 5. Paused runs, and the resume after a restart
+
+**The data.** A paused run is one file,
+`<dataDir>/skill-burger-scripts/<uuid>.run` (`runs.ts:98`,
+`script/state.ts:53`). It holds:
+
+- a 32-byte HMAC-SHA256 seal, then a JSON body (`state.ts:54`).
+- the body fields: `id`, `name`, `botId`, `threadId`, `source` (the
+  program as it ran), `args`, `waiting`, `journal`, `snapshot` (base64)
+  and `createdAt` (`state.ts:22-35`).
+
+The file mode is 0600, the folder mode is 0700, and the write is atomic
+(`state.ts:41`, `:73-77`). The seal key is `seal.key` in the same folder:
+32 random bytes, made on first use (`state.ts:18`, `:38-52`). A
+`seal.key` of another length is replaced by a new key, and then no old
+run opens (`state.ts:44-51`).
+
+**Take once.** `take(id, botId)` (`state.ts:79-96`):
+
+1. The id must be a UUID, the seal must match, the run must be of this
+   bot, and `createdAt` must be less than 24 h old.
+2. It renames the file to `.taken-<ms>`, reads it and deletes it.
+3. A refusal returns null, with no reason. The route answers 404: "it
+   finished, was resumed already, or is more than a day old"
+   (`runs.ts:143`).
+
+Each save removes the `.run` files that are older than 24 h, by the file
+time (`state.ts:61-71`). Nothing tells the bot or the person.
+
+**When the run is saved.** Only when it pauses (`burger.ts:133-134`).
+
+- The save waits until no outward step runs. It tries again each 5 ms
+  (`run.ts:256-272`). So a resume never repeats a step
+  (`run.test.ts:76-89`).
+- A resume takes the run at the route (`runs.ts:141-142`), saves it back
+  at once (`burger.ts:168`), and takes it again before the program goes on
+  (`burger.ts:194`). From that take to the next pause, the run is only in
+  memory.
+
+**Restart and update.**
+
+- A paused run survives a restart. A process that did not save it can
+  resume it (`run.test.ts:51-74`, with `script/resume-child.ts`).
+- A run saved by another psychoscript build gives `SnapshotError`. Then
+  `replayScript` runs the program from the start and answers each step
+  from the journal (`burger.ts:120-123`, `run.ts:341-349`).
+- The journal key is `<step>#<n>` and a hash of what was asked
+  (`run.ts:83`, `:99-104`, `:134`). A program that takes another path, or
+  asks with other input, ends with `ReplayDiverged` before any step runs
+  again (`run.ts:108-122`, `run.test.ts:102-142`).
+- **A run that is not paused is lost.** A new run that stops before its
+  first pause, or a resumed run that stops between the take and the next
+  pause, has no file. Its steps do not run again, but nothing records
+  which steps ran. The activity rows are the only trace.
+- **A step that timed out can run two times.** Its journal entry is a
+  plain failure, "it ran out of time" (`run.ts:148`). The program can
+  catch it and call the step again, and the far side may have done the
+  first call. The start of a job is the one exception: there the text is
+  "the job may have started" (`run.ts:176`).
+
+### 6. `vm.job`: a long command on the cloud computer
+
+Commit `9c201caf8e`. `vm.job(id, {command, label?})` starts a command on
+the cloud computer in the background. The run waits for it outside the
+program (`run.ts:242`, `skills/script-burgers/SKILL.md:46`).
+
+**The start** (`run.ts:164-200`, `executors.ts:270-283`):
+
+1. An empty command is a `TypeError` (`run.ts:168-169`).
+2. The start first sends `true` to `/api/internal/vm-exec` with a 10 s
+   limit. When a VM or VPS desktop answers, the job is refused: "vm.job
+   runs only on a cloud computer ... Use step.shell with where: "vm""
+   (`executors.ts:272-274`).
+3. It sends `exec` with `background: true` through
+   `/api/internal/computer/mcp` and the turn's capability of kind
+   `computer` (`executors.ts:258-259`, `:275`). This is the same door as
+   the bot's own `exec` tool. No new token reaches the program.
+4. The command runs in a wrapper (`executors.ts:245-249`). The wrapper
+   writes the output to `$HOME/.skill-burger-jobs/<dir>/out` and `err`,
+   and the exit code to `exit`. The run's args are exported as shell
+   variables in the command text.
+5. The folder name comes from the run id and the step key
+   (`run.ts:86-88`). A replay gets the same folder.
+6. The journal gets `{processId, dir, startedAt}` before the run can be
+   saved (`run.ts:181`). A start with an unknown result is journaled as a
+   failure, "the job may have started: check before running it again"
+   (`run.ts:175-178`). A replay reuses the journaled job and does not
+   start it again (`run.ts:193-197`, `script/job.test.ts:96-106`).
+7. The start has the step limit of 60 s (`run.ts:196`).
+
+**The wait.** The program pauses on the job. Then `settle` checks the jobs
+for up to 25 s in the same call (`burger.ts:17`, `:127-149`).
+
+- When no job ended, the bot gets a check-back of type `job`: "...still
+  running on the cloud computer (N min so far). Nothing wakes you when it
+  ends. To check again, call run_workflow with resume <id> and no
+  response; each check waits up to 25 s. ... tell the person it's still
+  running and that resume <id> picks it up within a day, then end your
+  turn. Don't run its command again." (`burger.ts:61-76`).
+- For a `job` ask, the tool text does not add "Then call run_workflow with
+  resume ..." (`agents-workflow-tool.ts:37`).
+- With only jobs open, the response text of a resume is not used
+  (`job.test.ts:51-52`). With an ask and a job open, the ask goes first
+  and the jobs are checked with a wait of 0 (`burger.ts:188`).
+- A cancelled check keeps the run, and the job runs on
+  (`burger.ts:189-192`, `job.test.ts:108-135`).
+- The wait on a job is not active time. It does not count in the 15
+  minutes (`script/README.md:52-54`).
+
+**How it reports back.** Only as the tool result of a `run_workflow`
+call of the same bot. Nothing posts a message or starts a turn when the
+job ends. The README lists "Waking the bot when a job ends" under "Not
+yet" (`script/README.md:92`). The tool `check_back` exists
+(`server/drivers/agents-check-back-tool.ts:13-14`), but `vm.job` does not
+use it.
+
+**The status** (`executors.ts:284-296`):
+
+| Answer of `exec_status` | Result |
+|---|---|
+| Not reachable | `unreachable`. The bot gets a note and checks again |
+| `running` | `running` |
+| `finished` with an exit code | `finished` |
+| `finished` with no code, `lost`, an unknown process, or another computer | The server reads the folder with a second `exec` (`executors.ts:262-267`) |
+
+- The folder read gives the saved exit code and the last 4,000 characters
+  of `out` and 2,000 of `err`. With no `exit` file, the result is `lost`,
+  with the text "The cloud computer lost track of the job before it ended
+  ..." (`executors.ts:232-241`).
+- In the program, exit 0 gives `{exitCode: 0, stdout, stderr}`. Another
+  exit code, or `lost`, is a `StepFailed` that the program can catch
+  (`run.ts:92-94`). A second row "job finished" goes to the chat
+  (`run.ts:209-212`).
+
+**The limits of a job.**
+
+- The cloud computer stays awake for a background command for up to 2 h
+  (`server/cloud-computer-background.ts:19`). The README calls this "a
+  job's practical limit" (`script/README.md:63-65`).
+- The list that keeps the computer awake is in memory, with at most 20
+  commands for each computer. A 21st command removes the oldest from the
+  list (`server/boat-command.ts:55-64`). After a server restart, the
+  list is empty.
+- The run expires 24 h after its last save with a new `createdAt`. A check
+  does not extend it (`burger.ts:166-168`). A job that ends after that is
+  never collected.
+- Nothing caps the jobs of one run.
+- A cancelled turn stops the program but not a job that it started
+  (`skills/script-burgers/SKILL.md:77-78`).
+- The output files stay on the cloud computer. Nothing removes them
+  (`executors.ts:230`, `:248`).
+
+**A restart of the server while a job runs.** The process id and the
+folder are in the sealed run file, and the outcome is on the disk of the
+cloud computer. So a paused run loses nothing, and the result is not
+reported two times. The take-once rule and the journal guard it
+(`state.ts:85-95`, `burger.ts:195`). The gap of item 5 stays: a job
+started between a take and the next pause keeps running with no run to
+report to.
+
+`cloud-computer-background.ts` changes only two lines: `OTHER_COMPUTER`
+and `UNKNOWN_PROCESS` are now exported, so that `executors.ts` can match
+the error text (`cloud-computer-background.ts:30-32`). Its behaviour does
+not change. [`bot-box.md`](bot-box.md) has the background commands.
+
+### 7. The use count
+
+`run_workflow` reports each run to the use count of the Skills library
+before the run starts: a script (`runs.ts:130`) and a recorded Skill
+Burger (`runs.ts:134`). A resume does not count. A run that then fails
+counts. `server/index.ts:11885` wires `ran`. The count itself is in
+[`skills.md`](skills.md).
+
+### 8. The problems of `changelog.md` section 5
+
+| Problem | In the new code | Where |
+|---|---|---|
+| A turn or a wait that does not end | Partly. A step's `timeoutMs` has no upper bound. A job end wakes nobody. A paused run expires after 24 h with no notice. The run limit and the end at `SaveFailed` are in | `run.ts:142`; `burger.ts:72`; `state.ts:61-71`; `run.ts:294-298` |
+| The same work done two times, or lost | Two times: a step that timed out can be retried by the program. Lost: a run that is not paused | `run.ts:148`; `burger.ts:133-134`, `:194` |
+| State lost at a restart | A running run is lost. The keep-awake list of a job is lost | `burger.ts:133-134`; `boat-command.ts:55-56` |
+| The approval model | A bot's own program applies with no card at each level, and the documents say that a card shows it. A shell step does not ask the engine | `direct-apply.ts:25-27`; `script/README.md:12-16`; `executors.ts:121-131` |
+| A file written over after a failed read | `seal.key` is replaced by a new random key when it cannot be read or has another length. Then no paused run opens again | `state.ts:43-51` |
+| A secret or an access right in the wrong place | A guest or webhook turn can write a program that the owner's turns can run. The args go to the environment of each shell step, and into the command text of a job. The args, the journal and the snapshot are stored with no redaction. The seal key is in the folder of the runs | `direct-apply.ts:26`; `run.ts:227`; `executors.ts:245-248`; `state.ts:75`; `state.ts:18` |
+
+### Statements of this file that the range makes wrong
+
+| Line (of this file, after this update) | Old text | At `68e42e6e61` |
+|---|---|---|
+| 103-105 | After a run of two or more steps, the card saves the run as a workflow skill | Also a second kind: a skill whose `references/script.md` holds a program (item 1) |
+| 123 | `server/skill-burger/executors.ts:172-210`, `runner.ts:310-312` | `runOnVm` is `executors.ts:165-178`, `finishCloudCommand` `:194-221` (`wait_seconds: 20` at `:216`), the text "the cloud command may still be running" `runner.ts:365` |
+| 1517-1521 | 47 files in `server/skill-burger/` and 14 in `shared/skill-burger/`. A saved burger is `SKILL.md` and `workflow.json` | 66 and 16 files. A script Skill Burger is `SKILL.md` and `references/script.md` |
+
+### Not verified
+
+- psychoscript 0.12.0 inside: `import`, timers, and whether the time of a
+  host call counts in the 15 minutes.
+- The time limit of one tool call on each engine, against a
+  `run_workflow` call that stays open.
+- Whether the connectors gate shows a card at Ask for an app step of a
+  program.
+- Whether the Undo card of a skill shows the text of the program.
+- Whether a backup or a move to the Cloud keeps
+  `skill-burger-scripts/` and `seal.key`, and whether the bot box can read
+  that folder.
+- Whether the cloud computer sleeps and stops a job when the server
+  restarts and the keep-awake list is empty.
+- Whether the vendor can answer "lost" for a process that still runs. Then
+  a program that catches the failure can start a second copy.
+
 ## 2. Files read completely
 
 Line counts at `ad27f0716`.
@@ -538,6 +948,36 @@ Line counts at `ad27f0716`.
 | `server/registry-save.ts` | 45-62 |
 | `server/turn-watchdog.ts` | 265-282 |
 | `src/locales/en.json` | the keys cited in section 5 |
+
+### Batch 22: the update to `68e42e6e61` (v0.1.198)
+
+Line counts at `68e42e6e61`. Two readers read these files completely.
+
+| File | Lines |
+|---|---|
+| `server/skill-burger/script/README.md` | 93 |
+| `server/skill-burger/script/burger.ts` | 202 |
+| `server/skill-burger/script/run.ts` | 349 |
+| `server/skill-burger/script/state.ts` | 108 |
+| `server/skill-burger/script/skill.ts` | 33 |
+| `server/skill-burger/script/resume-child.ts` | 13 |
+| `server/skill-burger/script/fake-executors.ts` | 52 |
+| `server/skill-burger/script/burger.test.ts` | 134 |
+| `server/skill-burger/script/run.test.ts` | 170 |
+| `server/skill-burger/script/job.test.ts` | 191 |
+| `server/skill-burger/runs.ts` | 191 |
+| `server/skill-burger/executors.ts` | 369 |
+| `server/skill-burger/runner.ts` | 552 |
+| `server/cloud-computer-background.ts` | 184 |
+| `skills/script-burgers/SKILL.md` | 78 |
+| `skills/script-burgers/manifest.json` | 22 |
+
+Read in part: `server/index.ts` (388-394, 3038-3040, 11043-11080,
+11885, 13378-13418), `server/direct-apply.ts` (1-40),
+`server/skills.ts` (461-500, 1254-1263), `server/boat-command.ts`
+(50-66), `server/config.ts` (566-567),
+`server/drivers/agents-workflow-tool.ts` (20-42, 70), `NOTICE` (65-69),
+`package.json` (137).
 
 ## 3. How it works
 

@@ -71,6 +71,14 @@ The same section also covers commit `c9de4d9379` (a rule for a task goes
 into the skill of that task), in items 13 to 20. A second reader read
 that commit in full.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The files
+that this file cites do not change from `26a102f16` to `2bd09a761d`, so
+this update reads only the range `2bd09a761d..68e42e6e61`. The section
+"Changes up to `68e42e6e61` (v0.1.198)" lists the net change: the use
+count of a library skill, and the built-in skill `script-burgers` with a
+skill that holds a program. Its line numbers are at `68e42e6e61`. Its
+table "Cited lines that move" gives the new lines of older citations.
+
 The reference project is at commit `83d18e3af`. Seven readers read the files
 in seven groups. The main session checked the key lines against the code. All
 paths are in the reference project. Nobody opened the `enterprise/`
@@ -1284,6 +1292,212 @@ These cited files changed in the range with no change to this feature:
 of `server/drivers/agents-call.ts` and `server/index.ts`. Their lines
 were not checked again.
 
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section covers the commits of the range `2bd09a761d..68e42e6e61`
+(batch 22) that change this feature. The range holds the tag v0.1.198.
+The files that this file cites do not change from `26a102f16` to
+`2bd09a761d`. Each line number in this section is at `68e42e6e61`. Three
+readers read the commits. The lead checked nine key claims against the
+code, and all nine match.
+
+| Commit | Tag | What it does |
+|---|---|---|
+| `00fe3defab` | v0.1.198 | The Skills library counts each use of a skill (#8711) |
+| `8dc33b5f14` | v0.1.198 | A new built-in skill, `script-burgers`, and a skill that holds a program (#8736). [`chat-ui.md`](chat-ui.md) has the program runtime |
+
+### 1. The use count of a library skill
+
+The commit message says that the count covers "Skill calls, SKILL.md reads
+and saved-workflow runs, once per bot per turn". An earlier stage of the
+same pull request also archived unused skills and had pinning, Restore,
+Tidy, Undo and a switch `skillCurator`. The authors removed all of that
+before the merge. Only the count shipped. The file header credits Hermes
+Agent `tools/skill_usage.py` (MIT, Nous Research)
+(`server/skill-usage.ts:1-2`).
+
+**The data.** One file for all bots, `<data>/skills-library/usage.json`
+(`server/skill-usage.ts:24-26`, `server/skill-library.ts:222-224`):
+
+```json
+{ "version": 1, "skills": { "<name>": { "uses": 3, "lastUsedAt": 1764979200000, "lastBotId": "<bot id>" } } }
+```
+
+- `uses` is an integer of 0 or more. `lastUsedAt` is epoch milliseconds.
+  `lastBotId` is at most 200 characters (`skill-usage.ts:12-20`).
+- No tool input, no path and no text of the person goes into the file.
+- The write reads the whole file, changes it and writes it with
+  `writeFileAtomic` (a temporary file, fsync and rename). The file mode is
+  0600 and the folder mode is 0700 (`skill-usage.ts:38-41`,
+  `server/atomic.ts:53-67`). There is no lock. One Node process does the
+  read and the write with no await between them.
+- A missing file is an empty record (`skill-usage.ts:33`).
+- **A damaged file stops the count.** A file that cannot be read or that
+  fails the schema gives an error (`skill-usage.ts:31`, `:34`). Then
+  `recordSkillUses` returns and writes nothing (`skill-usage.ts:51`). So
+  the file is never written over, but each later use is lost, with no log
+  and no repair.
+- Nothing removes a record. A retired skill keeps its record
+  (`server/skill-library.ts:840-874` does not open `usage.json`). A new
+  skill with the same name gets that count.
+
+**What counts as a use** (`skill-usage.ts:88-109`):
+
+1. A tool named `skill`, with no case, whose input holds a string equal to
+   a library name (trimmed, lower case). Any string of the input counts,
+   not only the field of the skill name (`skill-usage.ts:96-100`).
+2. Any tool whose input holds the path
+   `<library>/skills/<name>/skill.md`, with no case and with either slash
+   (`skill-usage.ts:90-91`, `:102-106`). The matcher reads the JSON input
+   string by string, and reads text that is not JSON as it is
+   (`skill-usage.ts:62-77`). A cut preview of the input still matches
+   (`server/skill-usage.test.ts:45-55`).
+3. A path of a staged Antigravity copy, mapped back to its library skill
+   (`skill-usage.ts:92`, `:95`). The map is in memory, has at most 500
+   entries and is lost at a restart
+   (`server/drivers/antigravity-skills.ts:12-23`, `:98`).
+4. A `run_workflow` call (item 2 below).
+
+A read of a bot's private copy of a skill does not count
+(`skill-usage.test.ts:34-43`). Each name must pass `isSkillName`. The code
+does not check that the name is a library skill (`skill-usage.ts:47-49`).
+
+**When the count is written** (`server/host/skill-usage-host.ts:18-51`):
+
+1. The host listens on the event bus. It acts only on `turn.completed`
+   with a `turnId`, and only when the library flag is on (`:18-21`).
+2. It does the work later, with `setImmediate` (`:22`).
+3. It reads the library index (`:32`), and walks the whole active path of
+   the thread. It keeps the activity rows of this turn that have a tool
+   name and are not `tool.setup` (`:38-43`).
+4. It groups the tools by bot. The bot is the sender of the row, or the
+   bot of the thread when the thread is not a room (`:26`, `:40`).
+5. It removes the names that `run_workflow` already counted in this turn,
+   and writes all uses in one call (`:44-47`).
+6. An error goes to `console.warn` and never into the turn (`:49-50`).
+
+The host does not read the field `ok` of `turn.completed`, so a failed
+turn counts too. Nothing records which turns it counted. No engine check
+exists: each engine whose activity rows keep `tool.name` and
+`tool.input` counts.
+
+### 2. `run_workflow` counts a run
+
+`ran()` (`skill-usage-host.ts:54-65`) counts at once and keeps the name in
+a map in memory, `ranInTurn`, with the key thread and bot. A later read of
+the same skill in the same turn, or a second run, does not count again
+(`server/skill-usage-host.test.ts:107-130`). The next `turn.completed` of
+that thread and bot clears the entry (`skill-usage-host.ts:27-31`).
+
+- The route calls it after the lookup and before the run starts: a script
+  (`server/skill-burger/runs.ts:130`) and a recorded Skill Burger
+  (`runs.ts:134`). A run that then fails counts. A resume does not count.
+- The name is the name that the bot asked for. A recorded Skill Burger or
+  a script of the bot's own scope gets a record too, but the list shows
+  only library skills.
+- A routine and a hand-off count for the bot and thread that started them
+  (`skill-usage-host.test.ts:70-77`).
+
+### 3. Where the count shows, and the rename
+
+- `GET /api/skills-library` adds `usage` to each listed skill
+  (`server/routes/bot-skills.ts:179`, `:196`). It answers 404 when the flag
+  is off (`:177`). The wire type is `SkillUsageWire {uses, lastUsedAt?,
+  lastBotId?}` (`shared/skill-usage.ts:4-14`). The handler has no role
+  check of its own. The same route already lists the `assignedBots` of
+  each skill (`bot-skills.ts:193-195`).
+- **Only one of three renames moves the count.** The person's `PATCH`
+  rename calls `renameSkillUsage` after the rename
+  (`bot-skills.ts:250`). A bot's `skill_manage rename`
+  (`server/host/skills-library.ts:337`) and the Undo of a rename
+  (`server/host/skills-library.ts:571`) call `renameLibrarySkill` and not
+  `renameSkillUsage`. Then the renamed skill shows "Not used yet", and the
+  count stays under the old name.
+- `renameSkillUsage` writes over a record that the new name already has.
+  It does not add the two (`skill-usage.ts:117`).
+- The count moves after the rename returns, outside the recovery record of
+  the rename (`bot-skills.ts:241-250`). A crash between the two leaves the
+  count under the old name.
+- The UI (one line): each library skill in Settings shows "Used N times,
+  last <date> by <bot>" or "Not used yet" (`src/components/SkillUsageLine.tsx`).
+- There is no new flag. `features.skillsLibrary` (Off by default) also
+  turns on the count (`docs/feature-flags.md:55`, `:66-70`).
+- Evals (one line): ten new live scenarios install a library skill, send
+  a request and read `usage.json` to see if the bot used the skill.
+
+### 4. A built-in skill that holds a program
+
+- `skills/` has 11 built-in skills at `68e42e6e61` (10 at `2bd09a761d`).
+  The new one is `script-burgers`, with `defaultEnabled: true`
+  (`skills/script-burgers/manifest.json:2-21`). Like each built-in skill,
+  it goes into the prompt when one of its trigger terms is in the text
+  (section 3.9). Its terms include "for each email", "loop over",
+  "automate this" and "save this as a script".
+- The skill teaches the bot to save a program as
+  `references/script.md` of an own skill with `skill_manage` (`SKILL.md:17-20`).
+  `run_workflow` then runs it by the skill's name (`chat-ui.md`, the
+  section of v0.1.198).
+- **A program applies with no card.** A bot's own create, update or patch
+  of a skill applies at once at every level (`server/direct-apply.ts:25-27`,
+  `server/index.ts:13382`, `:13408-13412`). This rule came in
+  `c9de4d9379` (v0.1.194, item 13 of the section of v0.1.195). The new
+  documents say that a card shows the whole program
+  (`server/skill-burger/script/README.md:12-16`,
+  `skills/script-burgers/SKILL.md:22-24`). The code does not wait for the
+  person. The person gets a card that is already applied, with an Undo and
+  the reference files (`index.ts:11043-11054`, `:11090`). A Cloud turn of
+  a guest or a webhook can write a program too (`direct-apply.ts:3-5`,
+  `:26`). [`chat-ui.md`](chat-ui.md) has the details.
+- A `skill_manage import` brings `SKILL.md` and `references/*.md`. So an
+  imported skill can now bring a program that runs.
+
+### 5. The problems of `changelog.md` section 5
+
+| Problem | In the new code | Where |
+|---|---|---|
+| The same work done two times, or lost | Lost: a damaged `usage.json` drops each later use. A turn with no `turn.completed` counts nothing. A stale `ranInTurn` entry can hide a later use. Two of three renames leave the count behind. Two times: a second `turn.completed` for one turn would count again | `skill-usage.ts:31`, `:34`, `:51`; `skill-usage-host.ts:18-31`; `host/skills-library.ts:337`, `:571` |
+| State lost at a restart | `ranInTurn` and the Antigravity map are in memory. The count is on disk | `skill-usage-host.ts:16`; `antigravity-skills.ts:12-23` |
+| Usage numbers corrected | The count matches strings in tool input. A run counts before it runs. A retired name passes its count to a new skill | `skill-usage.ts:96-106`; `runs.ts:130`, `:134` |
+| A file written over after a failed read | Not written over, but the count stops for good | `skill-usage.ts:51` |
+| One slow part blocks the others | Small: each turn walks the whole active path and writes with fsync on the main thread | `skill-usage-host.ts:32`, `:38` |
+| A secret in the wrong place | No. Names, counts, a time and a bot id only | `skill-usage.ts:12-20` |
+| The approval model | A bot's program applies with no card (item 4) | `direct-apply.ts:25-27` |
+| A feature added, then removed | Archiving, pinning, Restore and Tidy, removed in the same pull request before the merge | commit message of `00fe3defab` |
+
+### Statements of this file that the range makes wrong
+
+| Line (of this file, after this update) | Old text | At `68e42e6e61` |
+|---|---|---|
+| 18 | The seven built-in skills (nine at `54a74441f`) | 11, with `script-burgers` (item 4) |
+| 986-989 | The files that hold the old name | `usage.json` holds it too, and only the `PATCH` route moves it (item 3) |
+| 1670 | `agents-workflow-tool.ts`: each skill line is the Skill Burger | The description of `run_workflow` also names script skills (`:70`) |
+| 2282 | A bot import brings `SKILL.md` and `references/*.md` | Still true. Now `references/script.md` is a program that runs (item 4) |
+| 2392-2395 | Each record of the old name moves to the new name | Not `usage.json`, except on the `PATCH` route (item 3) |
+| 2614 (4.1) | No row for the use count | `skills-library/usage.json`: atomic, 0600, folder 0700, never pruned (item 1) |
+| 2699 (4.5) | `features.skillsLibrary` | It also turns on the use count (item 3) |
+
+Cited lines that move by `68e42e6e61` (`server/routes/bot-skills.ts`
+gains three lines before the `PATCH` route and one in it):
+
+| Cite | Line at `68e42e6e61` |
+|---|---|
+| `bot-skills.ts:224-248` (lines 964, 2361, 2391) | `:227-252` |
+| `bot-skills.ts:225`, `:245-246` (line 966) | `:228`, `:248-249` |
+| `bot-skills.ts:245` (line 3049) | `:248` |
+| `bot-skills.ts:199-217`, `:213` (lines 583, 591) | `:201-219`, `:215` |
+| `bot-skills.ts:198` (line 2736) | `:263` |
+| `server/skill-burger/executors.ts:19`, `:32-34`, `:32-33` (line 866, already moved once) | `:20`, `:33-35`, `:33-34` |
+
+### Not verified
+
+- Who may call `GET /api/skills-library`. The handler has no check, and
+  the full read rule of `server/request-auth.ts` was not traced.
+- Whether `turn.completed` can come two times for one turn, and whether
+  each ended or cancelled turn sends it.
+- Which engines keep the raw `tool.input` that the matcher needs, and how
+  long a stored preview is before it is cut.
+- Whether more than one server process can write the same data folder.
+
 ## 2. Files read completely
 
 Line counts at `83d18e3af`. A file read in ranges is marked.
@@ -1503,6 +1717,20 @@ whole; `server/skills.ts` (1379) 40-46, 1280-1292;
 `server/agents-turn.ts` (138) 1-70, 96-138;
 `server/skill-burger/executors.ts` (289) the diff and lines 17-34;
 `server/request-auth.ts` (786) the cited lines, found by search.
+
+### Batch 22: the update to `68e42e6e61` (v0.1.198)
+
+Line counts at `68e42e6e61`. Read completely: `server/skill-usage.ts`
+(130), `shared/skill-usage.ts` (14), `server/host/skill-usage-host.ts`
+(67), `server/skill-usage.test.ts` (74), `server/skill-usage-host.test.ts`
+(131), `skills/script-burgers/SKILL.md` (78) and
+`skills/script-burgers/manifest.json` (22). Read in part:
+`server/routes/bot-skills.ts` (1-43, 170-263), `server/skill-burger/runs.ts`
+(90-140), `server/drivers/antigravity-skills.ts` (12-23, 98),
+`server/index.ts` (394, 5316, 11043-11056, 11885, 13378-13418),
+`server/direct-apply.ts` (1-40), `server/atomic.ts` (53-73),
+`server/skill-library.ts` (215-226, 840-875), `docs/feature-flags.md`
+(46, 55, 66-70).
 
 ## 3. How it works
 
