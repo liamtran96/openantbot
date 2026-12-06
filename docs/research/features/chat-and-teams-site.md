@@ -18,7 +18,9 @@ between the reports.
 **Updated on 2026-12-01 to commit `54a74441f`** (the tag v0.1.190), for
 the range `fa1a92378..54a74441f` only, and **on 2026-12-03 to commit
 `eb9059671`** (the tag v0.1.193), for the range `b73c43d5e..eb9059671`
-only, backend only (section "Changes up to `eb9059671`"). The section "Changes up to
+only, backend only (section "Changes up to `eb9059671`"). Updated on 2026-12-05 to commit
+`26a102f16`, the tag v0.1.195, for the range `eb9059671..26a102f16`
+only, backend only (section "Changes up to `26a102f16`"). The section "Changes up to
 `54a74441f` (v0.1.190)" and each statement marked "(changed in v0.1.190)"
 are at that commit. The range `96ff84455..fa1a92378` (1,036 commits) is
 not read for this file yet. It belongs to the catch-up batch. So every
@@ -297,6 +299,62 @@ Checked, with no change of a fact of this file: `server/host/person-inbox.ts`,
 `server/host/place-inbox.ts`, `server/host/representative.ts`,
 `server/reactions.ts`, `server/usage-ledger.ts` and
 `server/room-member-lock.ts` have no commit in this range.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section covers `eb9059671..26a102f16` only, backend only. All line
+numbers in this section are at `26a102f16`, the tag v0.1.195. The reader
+read `351b0d1471`, `c781add36b`, `7f492baf24` and `97d335bfb6` in full,
+and only the range change of the other cited files (`f14e7def1e`, owned
+by another worktree, for the inbox). The page
+`apps/docs/content/docs/features/chat-and-teams.mdx` and the window
+(`src/`, the Team map links) were not read.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| Working folders: `in_my_folder` never shares the sender's folder with a teammate reached only across the department bridge. The result says "it works in its own folder, since in_my_folder shares yours only with bots shared with the same people" | `351b0d1471` | v0.1.194 | `server/bot-cwd.ts:57-62`; `server/index.ts:13504`, `:13558` | 3.13 |
+| A thread that a bot opens for a teammate across the bridge starts at the teammate's own level, not the sender's | `351b0d1471` | v0.1.194 | `server/host/spawn-level.ts:40`; `server/host/own-threads.ts` (`bridged`); `server/index.ts:3844` | 3.13 |
+| The team map: a bot's overview says "Works with its department; other departments through Atlas." (or "across departments with: ...", or "Works only with its department.") while a department rule limits it | `c781add36b` | v0.1.194 | `server/department-wall.ts:75-80`; `server/bot-overview.ts` (`reachesLines`); `server/index.ts:3010` | 3.8 |
+| A refused hand-off shows a row "Couldn't reach ..." in the sender's conversation, with the reason "department" or "rules" when a rule refused it | `f14e7def1e`, `7f492baf24` | v0.1.194 | `server/host/handoff-sent.ts:49-55`; `server/host/refused-handoffs.ts:40`, `:57-60`; `server/index.ts:2767` | 3.5 |
+| Inbox: an answer typed in the Inbox is marked as typed (`answerFromInbox(..., true)`) | `f14e7def1e` | v0.1.194 | `server/host/team-messages.ts:189-191`, `:427` | 3.5 |
+| Inbox: under a person's room line that tagged a teammate or a department, the line gets `reach: {people, bots, unseen}`: whose inbox it reached, the bots it woke and who cannot see the thread. At most 200 lines wait for the room in memory | `f14e7def1e` | v0.1.194 | `server/host/team-messages.ts:259-265`, `:267-268`, `:367-372` | 3.4, 3.5 |
+| Inbox: a new owner of a room thread, the old owner and the starter of a closed thread get one line each, never the person who did it | `f14e7def1e` | v0.1.194 | `server/host/team-messages.ts:335-365`; `server/routes/channels.ts:79`, `:344` | 3.5 |
+| A person may write in a room thread only when they see it and may chat with each bot of the room that they see | `f14e7def1e` | v0.1.194 | `server/host/team-messages.ts:114-119` | 3.5 |
+
+**Lines that moved.** The section "Changes up to `eb9059671`" gives lines
+at `eb9059671`. The same text at `26a102f16`:
+
+| What | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| Tags in the inbox | `server/host/team-messages.ts:250`, `:254`, `:255-258`, `:260-261`, `:269-285`, `:305` | `:274`, `:278`, `:281-284`, `:287-288`, `:298-321` (changed: the reach note), `:390` |
+| A tag of a person who cannot see the thread | `server/host/team-messages.ts:277-278` | `:308-312` (changed: it now counts the blind ones) |
+| The hourly limit | `server/host/team-messages.ts:42` | `:44` |
+| `answerFromInbox` | `server/host/team-messages.ts:178-180` | `:189-191` (changed: `typed`) |
+| Owner of a room thread | `server/routes/channels.ts:281`, `:287-311` | `:292`, `:298-324` |
+| Rooms list | `server/routes/groups.ts:131-141` | `:133-143` |
+| Mentions | `server/team-mentions.ts:92` | `:97` |
+| `server/index.ts` | `:2762`, `:10671-10673`, `:11900` | `:2763`, `:10664-10666` (changed: `noteReach`), `:11898` |
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/usage-ledger.ts` | `:103-109` | `:107-113` |
+| `server/usage-ledger.ts` | `:140` | `:146` |
+| `server/usage-ledger.ts` | `:103-151` | `:107-157` |
+| `server/usage-ledger.ts` | `:111-113` | `:115-117` |
+| `server/usage-ledger.ts` | `:123` | `:127` |
+| `server/drivers/claude.ts` | `:1499-1510` | `:1328-1339` |
+| `server/drivers/openai-chat.ts` | `:736-744` | `:767-776` |
+| `server/model-prices.ts` | `:43-54` | `:45-56` |
+| `server/drivers/agents-catalog.ts` | `:295-303` | `:298-306` |
+| `server/drivers/agents-call.ts` | `:460-462` | `:425-427` |
+
 
 ## 1. In short
 
@@ -1541,6 +1599,12 @@ and the teammate, and its window of 6 hours counts from the last rework
 [`remote-bots.md`](remote-bots.md).
 
 ## 9. Not verified
+
+- The update of 2026-12-05 (`26a102f16`): the page
+  `chat-and-teams.mdx` and the Team map links (`src/`) were not read. The
+  inbox facts of `f14e7def1e` come from the range diff of
+  `server/host/team-messages.ts` only; the other files of that commit
+  belong to another worktree. No test was run.
 
 - The update of 2026-12-01: no test of the reference was run. The two
   token formatters (item 2 of "Changes up to `54a74441f`") and the write of

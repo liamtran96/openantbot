@@ -4,7 +4,8 @@ The reference project at commit `95f3c9f16` (2026-11-27, after the tag
 v0.1.184). The parts that the range `fa1a92378..54a74441f` changes are
 correct at `54a74441f` (v0.1.190, 2026-12-01). See the section "Changes up
 to `54a74441f` (v0.1.190)". The commits from `95f3c9f16` to `fa1a92378`
-are not read yet. This record covers two rows of
+are not read yet. Updated on 2026-12-05 to commit `26a102f16`, the tag
+v0.1.195: see "Changes up to `26a102f16` (v0.1.195)". This record covers two rows of
 [`reference-features.md`](../reference-features.md):
 
 - "The sidebar: confirmations, mark all as read, notification sounds"
@@ -442,6 +443,101 @@ answers the first item of section 9 (changed in v0.1.193).
   scope guards the second one.
 - The default rooms make a room and then set its floor in a second write
   (`server/default-groups.ts:90-103`).
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This section records the server part of the range
+`eb9059671..26a102f16` for this file. Each line number in this section is
+at `26a102f16` (the tag v0.1.195). The reader read `c781add36b` and
+`7f492baf24` in full (v0.1.194), and only the range change of the other
+cited files. The window (`src/`) was not read. How the department rule
+changes reach is in [`team-structure.md`](team-structure.md) "Changes up
+to `26a102f16`".
+
+### The changes
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The coordination record of `section-contexts.json` has a new optional field `reach`: "open", "chiefs" or "closed". An absent field reads as "open" | `c781add36b` | v0.1.194 | `server/section-context.ts:63`; `packages/phone-protocol/src/departments.ts` (`DepartmentCoordination`, `normalizeDepartmentCoordination`) | 4.1, 4.2 |
+| `PUT /api/sidebar-sections/coordination` takes `reach`. A body without it keeps the stored value. The route is still admin only | `c781add36b` | v0.1.194 | `server/routes/sidebar-sections.ts:34-38`, `:135-142`; `server/request-auth.ts:535-539` | 4.5 |
+| On a Team Cloud with no stored rule, the server writes one at start: "open" when departments exist, "chiefs" when none do | `c781add36b` | v0.1.194 | `server/department-wall.ts:95-98`, `:101-111` | 4.2 |
+| `GET /api/sidebar-sections/meta` and the frame `departmentMeta` carry `ruleFloor`, the floor of the admin portal of a Team Cloud. The filter of the departments that a caller sees keeps `reach` and `ruleFloor` | `7f492baf24` | v0.1.194 | `server/section-context.ts:390-391`; `packages/phone-protocol/src/departments.ts` (`filterDepartmentMeta`) | 4.5 |
+| A department default holds up to 100 MCP servers (was 50) | `b13a408317` | v0.1.195 | `server/mcp-registry.ts:117` | 4.1 |
+| Only the owner, an admin or a person on the department's list may open the department's own group | `f14e7def1e` | v0.1.194 | `server/department-access.ts:87` | 3.1 |
+
+### Commits of the range that change no fact of this file
+
+- `351b0d1471`: the bridge between audiences; its facts are in
+  [`bot-coordination.md`](bot-coordination.md).
+- `97d335bfb6`: the model list of the roster of a Team Cloud; its facts
+  are in [`team-structure.md`](team-structure.md).
+
+### Lines that moved
+
+The section "Changes up to `eb9059671`" gives lines at `eb9059671`. These
+are the same text at `26a102f16`:
+
+| What | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| File shape, `ordered?` | `server/section-context.ts:34-48`, `:41` | `:38-52`, `:45` |
+| Defaults schema | `server/section-context.ts:63-72` | `:68-77` |
+| Members and defaults make departments | `server/section-context.ts:139-144` | `:144-149` |
+| Load, a bad file | `server/section-context.ts:97-151`, `:147-150` | `:102-156`, `:152-155` |
+| The shared order | `server/section-context.ts:190-197` (`:194`, `:195`) | `:195-202` (`:199`, `:200`) |
+| Rename and delete carry people and links | `server/section-context.ts:199-245` | `:204-250` |
+| Meta and its filter | `server/routes/sidebar-sections.ts:80-85`, `:102-104` | `:82-87`, `:104-106` |
+| The people, defaults, bots and coordination routes | `server/routes/sidebar-sections.ts:105-141`, `:174-199` | `:107-143` (changed: `reach`), `:176-201` |
+| Rename of the default room | `server/routes/sidebar-sections.ts:169-171` | `:171-173` |
+| `POST /api/sidebar-sections` with people | `server/routes/sidebar-sections.ts:224-228` | `:226-230` |
+| `GET /api/sidebar-sections` | `server/routes/sidebar-sections.ts:99-101` | `:101-103` |
+| `CLIENT_ALLOW` of the sidebar | `server/request-auth.ts:512-516` (`:515`) | `:535-539` (`:538`) |
+| `requiredScope` | `server/request-auth.ts:564-571` | `:587-594` |
+| Default groups | `server/default-groups.ts:59-235` | `:59-236` (changed: "Everyone") |
+| Default groups routes | `server/routes/groups.ts:62-110` | `:64-112` |
+| A tag that matches a department | `server/host/team-messages.ts:255-258` | `:281-284` |
+| The people-only skip | `server/index.ts:11900` | `:11898` |
+
+`server/section-context.ts` now has 472 lines.
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/section-context.ts` | `:34-48` | `:38-52` |
+| `server/section-context.ts` | `:63-72` | `:68-77` |
+| `server/section-context.ts` | `:139-144` | `:144-149` |
+| `server/section-context.ts` | `:199-245` | `:204-250` |
+| `server/section-context.ts` | `:14` | `:16` |
+| `server/section-context.ts` | `:21-29` | `:24-33` |
+| `server/section-context.ts` | `:41` | `:45` |
+| `server/section-context.ts` | `:53-83` | `:57-88` |
+| `server/section-context.ts` | `:97-151` | `:102-156` |
+| `server/section-context.ts` | `:74-77` | `:79-82` |
+| `server/section-context.ts` | `:147-150` | `:152-155` |
+| `server/section-context.ts` | `:117-124` | `:122-129` |
+| `server/section-context.ts` | `:121` | `:126` |
+| `server/section-context.ts` | `:122` | `:127` |
+| `server/section-context.ts` | `:190-197` | `:195-202` |
+| `server/section-context.ts` | `:194` | `:199` |
+| `server/section-context.ts` | `:195` | `:200` |
+| `server/section-context.ts` | `:53-78` | `:57-83` |
+| `server/section-context.ts` | `:14-29` | `:16-33` |
+| `server/routes/sidebar-sections.ts` | `:169-171` | `:171-173` |
+| `server/routes/sidebar-sections.ts` | `:80-85` | `:82-87` |
+| `server/routes/sidebar-sections.ts` | `:102-104` | `:104-106` |
+| `server/routes/sidebar-sections.ts` | `:105-141` | `:107-143` |
+| `server/routes/sidebar-sections.ts` | `:174-199` | `:176-201` |
+| `server/routes/sidebar-sections.ts` | `:224-228` | `:226-230` |
+| `server/routes/sidebar-sections.ts` | `:42-44` | `:44-46` |
+| `server/routes/sidebar-sections.ts` | `:99-101` | `:101-103` |
+| `server/routes/sidebar-sections.ts` | `:48-57` | `:50-59` |
+| `server/routes/sidebar-sections.ts` | `:63` | `:65` |
+
 
 ## 2. Files read completely
 
@@ -1394,6 +1490,10 @@ confirmations.** These parts follow the reference:
 | "Busy" and races between bots | Yes. The bot order has no queue and an unsafe rollback. No order has a version. The local lists have no listener for other windows. A drag uses the lists of the last render. A rename and a delete are refused while a member is busy | `src/components/bot-sections.ts:36-45`; `src/lib/sidebar-preferences.ts:423-458`; `server/store.ts:666-671`, `:727-729` (lines at v0.1.190) |
 
 ## 9. Not verified
+
+- The update of 2026-12-05 (`26a102f16`): the window of the Coordination
+  dialog and the department headings (`src/`) was not read. No test was
+  run.
 
 - `GET /api/sidebar-sections` returns all departments with no visibility
   filter in the route (`server/routes/sidebar-sections.ts:42-44`). The

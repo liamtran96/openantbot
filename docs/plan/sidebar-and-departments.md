@@ -20,6 +20,10 @@ the reference project.
   go with P701 part 1. P1099 also waits for P690. The older proposals stay
   right. Their line numbers are at `54a74441f` where the range moved
   them.
+- **Update of 2026-12-05:** Updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. No new proposal for this file: the department rule
+  of v0.1.194 has its proposals in [`team-structure.md`](team-structure.md)
+  (P1442 to P1445). The new facts are at `26a102f16`.
 - **The main finding:** one drag of a bot to another department sends two
   writes, and the first one waits 400 ms in memory
   (`src/components/SidebarBotDrag.tsx:84-85`,
@@ -581,3 +585,31 @@ are P1272 to P1278 in [`team-structure.md`](team-structure.md).
 | A feature added, then removed or reversed (v0.1.193: a department's people list changes reach on a Team Cloud) | P707 (new facts), P1272 of `team-structure.md` |
 | State lost at a restart or a crash | P1280 |
 | No release problem: a judgment call | P1279 |
+
+## New facts at `26a102f16` for open proposals
+
+- **P701.** Part 2 now also stores the department rule `reach` in the
+  coordination record (`server/section-context.ts:63`), and the meta
+  carries `ruleFloor` on a Team Cloud (`:390-391`). The coordination route
+  keeps the stored rule when a body leaves it out
+  (`server/routes/sidebar-sections.ts:138`). The department file has 472
+  lines. Its shape is at `:38-52` and the shared order at `:195-202`.
+- **P707.** The reversal goes one step further in v0.1.194: departments
+  are walls again when the rule is "chiefs" or "closed", and a new Team
+  Cloud starts with "chiefs" (`server/department-wall.ts:95-98`). The end
+  state that P707 ports is now this rule. See P1442 and P1443 of
+  `team-structure.md`.
+- **P708.** The new field keeps the names: `reach` in
+  `DepartmentCoordination`, and `ruleFloor` in `DepartmentMetaSnapshot`
+  (`packages/phone-protocol/src/departments.ts`). Option "one name" stays
+  right.
+- Lines of the v0.1.193 notes that moved: `server/routes/sidebar-sections.ts:105-141`
+  → `:107-143`, `:80-85` → `:82-87`; `server/section-context.ts:34-48`
+  → `:38-52`, `:199-245` → `:204-250`; `server/department-access.ts:108-116`
+  → `:116-124`; `server/request-auth.ts:512-516` → `:535-539`.
+
+## The problems of `changelog.md` section 5 in this feature (v0.1.195)
+
+| Problem | Proposals |
+|---|---|
+| A feature added, then removed or reversed (v0.1.194: departments are walls again through the Chiefs) | P707 (new facts), P1443 of `team-structure.md` |

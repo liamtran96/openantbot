@@ -11,6 +11,10 @@ the reference project.
 
 - **Steps:** 8, 11 and 12.
 - **State:** all open.
+- **Update of 2026-12-05:** updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The update covers only the range
+  `eb9059671..26a102f16`. The new proposals are P1448 and P1449, at the end
+  of this file.
 - **The main finding:** the unit of busy is the thread, and what waits for a
   free slot is a message, not a thread. A send that finds no free slot goes
   into the SQLite queue with the reason `capacity`
@@ -670,3 +674,84 @@ at `eb9059671` (2026-12-03, the tag v0.1.193).
 4. P188 cites `server/routes/tasks.ts:241-264` and `:253` (an older
    commit). At `eb9059671` the select handler is at `:257-279`, and the
    switch of the selected thread is at `:268`.
+
+## New proposals from the update to `26a102f16` (v0.1.195)
+
+The update read `eb9059671..26a102f16`, backend only. The research file
+has the facts in its section "Changes up to `26a102f16` (v0.1.195)". Each
+line of the reference here is at `26a102f16` (2026-12-04, the tag
+v0.1.195). The agent numbered the proposals P1448 and P1449. The main
+session gives the P-numbers.
+
+- **P1448 (plan, steps 11 and 13, with P191). The archive of a thread ends
+  the parked questions of that thread in the same transaction.**
+  - Kind: better than the reference. What the person sees follows the
+    reference of v0.1.194: an archive ends a question or a card that waits
+    in the thread, and the work that asked ends as stopped with a reason.
+  - **Problem in the reference:**
+    - Before v0.1.194, a teammate's question parked in a hand-off thread
+      kept that thread waiting on the person for up to 72 hours, also after
+      the archive (the message of `6315200f50`). The release problem: "A
+      turn or a wait that does not end", and the fix is in v0.1.194:
+      "Archiving or closing a thread ends a teammate's question still
+      waiting in it".
+    - The fix is a store listener. Each change of any room sweeps every
+      waiting assignment and reads the archive state of its thread
+      (`server/host/archived-waits.ts:29-34`, `:23-26`). The store sends a
+      room change from 17 places, also for the read state of a thread
+      (`server/store.ts:942`). The release problem: "Busy and races
+      between bots", "the server could use all its CPU re-checking the
+      queue" (v0.1.149).
+    - The sweep at boot is for the threads that were archived before
+      v0.1.194 (the message of `6315200f50`;
+      `server/host/archived-waits.ts:38-41`; `server/index.ts:9374`). The
+      archive and the end of the question are separate writes, so a crash
+      between the two also leaves the question until the next boot. This
+      part is inferred from the code, not from a release note. The release
+      problem: "State lost at a restart or a crash" (v0.1.24, v0.1.165).
+  - What:
+    1. The archive of a thread is a command of `bot-core`. In one
+       transaction it writes the archive time, ends each assignment that
+       waits on a question or a card in that thread, and writes their
+       events. Our rule: "Every state change in the runtime writes the row
+       and its event in one transaction".
+    2. The reason is a typed value, as the constant of the reference
+       (`server/host/archived-waits.ts:5`).
+    3. No listener and no boot sweep.
+  - Source: `server/host/archived-waits.ts:1-41`;
+    `server/runtime-coordinator.ts:444-452`, `:830-832`;
+    `server/index.ts:9372-9375`.
+
+- **P1449 (plan, step 11). A bot's `close_thread` does not end a question
+  that waits on the person.**
+  - Kind: better than the reference, a judgment call. No release names
+    this problem.
+  - **Problem in the reference:** since v0.1.194 `close_thread` ends a
+    question or a card that waits in the thread when no other work runs
+    there (`server/routes/internal-threads.ts:200-201`). Before, the close
+    gave 409 "is waiting on the person's answer" and the question stayed
+    (`:202-204`). So a bot can now end a question that the person did not
+    answer.
+  - What: a bot's close keeps the 409 while a question waits. Only the
+    person (an answer, a dismiss or an archive), or the limit of the wait,
+    ends it. The archive of P1448 covers the case of v0.1.194.
+  - Option b: follow the reference.
+  - Source: `server/routes/internal-threads.ts:180-221`;
+    `server/runtime-coordinator.ts:558-561`.
+
+## New facts at `26a102f16` (v0.1.195) for proposals that exist
+
+- **P1130 (the automatic title):** a person may now rename a room thread
+  while a bot works in it. The route no longer gives 409, and the
+  automatic titles skip a title that a person chose
+  (`server/routes/channels.ts:331`; test `server/index.test.ts:7710-7713`).
+  The six hooks of P1130 in `server/index.ts` are at `:4103`, `:6332`,
+  `:6353`, `:6626`, `:8381` and `:8454`, and the room title at
+  `:10688-10695`.
+- **P188 (the selected thread):** the select handler is at
+  `server/routes/tasks.ts:272-294`. The wire gives the main thread the
+  title "Main" until a person names it, and the stored title does not
+  change (`server/main-thread.ts:76-79`; `server/index.ts:2866`).
+- **P1260 (a create with a key):** the key search is now at
+  `server/routes/tasks.ts:227-233` and `server/routes/channels.ts:204-215`.
+  No index was added.

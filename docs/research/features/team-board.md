@@ -10,7 +10,11 @@ automations), not plan steps. The board has no step of
 13 (the assignment runtime) and step 14 (several bots). A port goes to
 `bot-core` (store, dispatcher) and `bot-engine` (the three tools).
 
-- **Reference commit:** five commits.
+- **Reference commit:** six commits.
+  - `26a102f16` (2026-12-04, the tag v0.1.195): the section "Changes up to
+    `26a102f16` (v0.1.195)" and each statement marked "(changed in
+    v0.1.194)". Updated on 2026-12-05 to commit `26a102f16`, the tag
+    v0.1.195. That update covers only the range `eb9059671..26a102f16`.
   - `eb9059671` (2026-12-03, the tag v0.1.193): the section "Changes up to
     `eb9059671` (v0.1.193)" and each statement marked "(changed in
     v0.1.193)".
@@ -518,7 +522,9 @@ access rules of departments and rooms, which the board routes read.
 
 **The board in a room of linked departments.** The dispatcher gives an
 item to any free member of the room, or to `forBotId`
-(`server/board/dispatcher.ts:136-138`). `forBotId` must be a member of the
+(`server/board/dispatcher.ts:136-138`). (Changed in v0.1.194: an item can
+also be for a department or a person, see the section "Changes up to
+`26a102f16`".) `forBotId` must be a member of the
 room (`server/board/host.ts:101-106`). Thus, in a room that the
 inter-department policy allows, an item of one department can run on a bot
 of the other department. Its result is a reply in the room thread. Only
@@ -538,6 +544,94 @@ state.
 - `server/store.ts:1625` → `:1620`.
 - `server/request-auth.ts`: the board entries of the client list are at
   `:544-548`.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+Each line number in this section is at `26a102f16` (2026-12-04, the tag
+v0.1.195). This update reads only the range `eb9059671..26a102f16`, and
+the backend only (`MEMORY.md`, 2026-12-02). One reader read the owned
+commits in full. Each change below is first in the tag v0.1.194. The
+release note of v0.1.194 says: "a board piece can be meant for a
+department or a person ("Needs Mira")". No board change is in v0.1.195.
+
+The main commit is `f14e7def1e` ("Team mode: fixes from the company
+simulations"). Its board part has three changes: a piece for a department,
+a piece for a person, and a line to a teammate in a working thread.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| An item has two new optional fields: `forPerson` (`{ key, name }`) and `forDepartment` (a department name). The store reads both. The create keeps only one of `forBotId`, `forPerson` and `forDepartment`, in that order, and cuts a name to 200 characters | `f14e7def1e` | v0.1.194 | `packages/phone-protocol/src/board.ts:52`, `:54`; `server/board/store.ts:20-21`; `server/board/host.ts:169-170` | 3.4, 3.5, 4.1 |
+| The dispatcher picks the takers of an item with `takers()`. A `forBotId` item keeps that bot. A `forPerson` item has no taker. A `forDepartment` item keeps the room members whose department is that name, with no case difference. Every other item keeps all members | `f14e7def1e` | v0.1.194 | `server/board/dispatcher.ts:135-141`; `server/board/wiring.ts:93` | 3.6, 3.7 |
+| The next time of the dispatcher leaves out a `ready` item for a person. A `ready` item for a department with no free bot still counts | `f14e7def1e` | v0.1.194 | `server/board/dispatcher.ts:183` | 3.6 |
+| `board_add` reads `for` in this order: one bot of the room (by id or name), else a department of the team, else a teammate who can see the room. A teammate who cannot see the room gives 400 with a reason. Off a Team Cloud a person cannot own a piece | `f14e7def1e` | v0.1.194 | `server/routes/board-tools.ts:116-127`; `server/host/team-messages.ts:476-482`; `server/index.ts:11343` | 3.5, 3.17 |
+| A piece for a person sends one line to that person's inbox: "server.board.yours", with the item title | `f14e7def1e` | v0.1.194 | `server/routes/board-tools.ts:180`; `server/board/wiring.ts:185-188` | 3.5, 3.11 |
+| A piece for a person goes to `done` when a person closes its room thread. The close route calls `teamBoard.closed` with the person who closed it | `f14e7def1e` | v0.1.194 | `server/board/wiring.ts:201-204`; `server/index.ts:12041` | 3.12, 3.13 |
+| `board_list` shows "for {name} (a person)" or "for {department} (a department)". The result of `board_add` says that a person's piece waits on them | `f14e7def1e` | v0.1.194 | `server/routes/board-tools.ts:105-106`, `:188` | 3.12, 3.17 |
+| The tool description of `for` is now "A bot of the room, a department (only its bots take it), or a person (no bot takes it)." The room prompt tells the bot to name another department or a person in `for` | `f14e7def1e` | v0.1.194 | `server/drivers/agents-board-tools.ts:38`; `server/system-prompt.ts:322` | 3.17 |
+| A person's line in a thread whose item a bot holds goes to that bot only when it names the bot, or when it tags no teammate. A line that tags a teammate and not the bot is not given to the bot, and it starts no round | `f14e7def1e` | v0.1.194 | `server/board/wiring.ts:56-59`, `:132`; `server/team-mentions.ts:12-14`; `server/index.ts:11343` | 3.11 |
+
+**A piece for a department with no bot in the room.** `board_add` checks
+the department name against the departments of the team, not against the
+bots of the room (`server/routes/board-tools.ts:122-123`). The dispatcher
+then finds no taker (`server/board/dispatcher.ts:139-140`). The item stays
+`ready` with no message. The item still counts as open
+(`dispatcher.ts:183`), so the due timer runs the pass again each 15 s
+(`dispatcher.ts:20`; `server/due-timer.ts:89`). This is the same kind of
+wait as an item for a bot that left the room (section 8, point 6).
+
+**The text that opens a turn.** The `for` field is model output, but the
+server resolves it to a stored bot, department or person before it keeps
+it. The brief of the turn still holds the model's `brief` (P495). The line
+to the person's inbox holds the model's title. That line is a notice to a
+person, not the text of a bot's turn.
+
+**Other changes of the range that touch the board.**
+
+- The people who may own a room thread are the people who can see it. The
+  owner route refuses a person who cannot see the thread, and a change of
+  owner or a close sends a line to each person that it concerns
+  (`server/routes/channels.ts:249-254`, `:318-319`, `:344`;
+  `server/host/team-messages.ts:330-364`). The facts are in
+  [`threads.md`](threads.md), section "Changes up to `26a102f16`".
+- Under department coordination, a Chief of Staff can now reach a bot of
+  its own department that is shared with other people
+  (`packages/phone-protocol/src/departments.ts:200-202`).
+- Only an owner, an admin or a person on the list of a department opens
+  its own group (`server/department-access.ts:87-91`;
+  `server/routes/groups.ts:73`).
+
+**Lines that moved** (from `eb9059671`):
+
+- `server/board/dispatcher.ts:136-138`: the members and the candidates
+  are now the call `const candidates = takers(item)` and its loop at
+  `:147-148`. The filter is now in `takers()` at `:135-141`.
+  `server/board/host.ts:101-106` → `:103-108`.
+- `server/bot-visibility.ts:291` → `:292`. `server/index.ts:1183-1196` →
+  `:1184-1197`, `:4498` → `:4496`, `:10672-10673` → `:10665-10666`,
+  `:11348` (`botFree`, the board wiring) → `:11343`, `:4148-4150` →
+  `:4146-4148`, `:4419-4430` → `:4417-4428`, `:4167` → `:4165`.
+- `server/routes/channels.ts:537-538` → `:550-551`.
+  `server/team-mentions.ts:19` → `:24`. `server/request-auth.ts:544-548` →
+  `:567-571`, `:515-519` → `:538-542`.
+
+**Lines that moved in the engine and settings files.** The reader of
+the engine files mapped each line of these files that this file cites,
+from `eb9059671` to `26a102f16`. It used `git diff` and checked each
+line that did not change by its text. Use the new line only where the
+citation was at `eb9059671`. A citation at an older commit stays
+correct for that commit.
+
+| File | At `eb9059671` | At `26a102f16` |
+|---|---|---|
+| `server/drivers/agents-catalog.ts` | `:885` | `:894` |
+| `server/drivers/agents-catalog.ts` | `:846` | `:855` |
+| `server/drivers/agents-catalog.ts` | `:864` | `:873` |
+| `server/drivers/agents-catalog-wire.test.ts` | `:299-306` | `:305-312` |
+| `server/drivers/agents-catalog-profile.ts` | `:27` | `:29` |
+
+The text of these cited lines changed in this range. Nobody checked
+them again at `26a102f16` (see "Not verified"): `server/drivers/agents-bridge-wire.test.ts:86-125`.
+
 
 ## 2. Files read completely
 
@@ -894,7 +988,9 @@ items.
 4. The route checks each entry before a thread opens (`:115-143`):
    - a key used two times gives 400.
    - the title and the labels.
-   - `for` must name exactly one bot of the room, by id or name.
+   - `for` must name exactly one bot of the room, by id or name. (Changed
+     in v0.1.194: else a department of the team, else a teammate who can
+     see the room, `server/routes/board-tools.ts:116-127` at `26a102f16`.)
    - each need must be a key of this call or an item of this room.
 5. The keys are put in order of their needs. A loop gives 409 (`:145-151`).
 6. The items are made one at a time (`:152-165`). The first line of each
@@ -953,7 +1049,9 @@ One pass, `tick()` (`dispatcher.ts:154-167`):
    1. Skip the item if its start was refused less than 60 s ago, or if its
       thread works (`:135`).
    2. The candidates are the bots of the room in room order. `forBotId`
-      keeps only that bot (`:136-137`).
+      keeps only that bot (`:136-137`). (Changed in v0.1.194: `takers()`
+      also keeps only the bots of a `forDepartment`, and none for a
+      `forPerson`, `server/board/dispatcher.ts:135-141` at `26a102f16`.)
    3. Skip each candidate that has no model (for 10 minutes), that is not
       free, or that holds an active item anywhere (`:139-146`).
    4. A cap on the bot stops the whole pass (`:141`).
@@ -1420,6 +1518,8 @@ only exports this file again.
 | `needs` | string[] | thread ids of items of the same room, up to 10 |
 | `labels` | map of string to string | up to 12 |
 | `forBotId` | string? | only this bot may take it |
+| `forPerson` | `{ key, name }`? | a person's piece: no bot takes it (changed in v0.1.194, `packages/phone-protocol/src/board.ts:52` at `26a102f16`) |
+| `forDepartment` | string? | only a bot of this department takes it (changed in v0.1.194, `:54` at `26a102f16`) |
 | `holder` | `{ botId, since }`? | set while `working` or `needs_person` |
 | `attempts` | number | "Times a bot took it since it was made or last reopened" |
 | `question` | `{ text, askedAt, person? }`? | while `needs_person`. At `238f2c67e` it also has `name?`: "That person's name when they were asked, for showing whom the item waits on." (`packages/phone-protocol/src/board.ts:22-23`) (changed in v0.1.187) |
@@ -1774,7 +1874,10 @@ point names are the releases of its theme in section 5 of
    reference project:
    - a `ready` item whose `forBotId` bot left the room, or a room with no bot
      (`dispatcher.ts:136-137`). The pass then runs each 15 s for ever
-     (`dispatcher.ts:178`).
+     (`dispatcher.ts:178`). Since v0.1.194 also a `ready` item for a
+     department that has no bot in the room
+     (`server/routes/board-tools.ts:122-123`,
+     `server/board/dispatcher.ts:139-140`, `:183` at `26a102f16`).
    - a `waiting` item whose need failed or was cancelled (`state.ts:185`).
    - a `needs_person` item with no answer (`state.ts:127`, never used).
 
@@ -1876,6 +1979,17 @@ point names are the releases of its theme in section 5 of
     all work with `show_html` (`server/system-prompt.ts:316`). We can show
     each view from the stored rows. This is a judgment call.
 
+**The update to `26a102f16` (v0.1.195)**
+
+18. **`for` is one typed choice, and `board_add` refuses a choice that no
+    bot of the room can take.** The reference accepts a department with no
+    bot in the room (`server/routes/board-tools.ts:122-123`). Such an item
+    waits with no end and no message (`server/board/dispatcher.ts:139-140`,
+    `:183`). We can have one enum (a bot, a department or a person) and
+    refuse a department with no bot in the room at the time of the call.
+    The reason: "A turn or a wait that does not end". This is P1450 of
+    [`../../plan/team-board.md`](../../plan/team-board.md).
+
 ### 8.1 The problems of `changelog.md` section 5 in this code
 
 | Problem | In the reference project here |
@@ -1894,6 +2008,18 @@ point names are the releases of its theme in section 5 of
 ## 9. Not verified
 
 No reader ran a test or a server.
+
+**The update to `26a102f16` (v0.1.195)**
+
+- The window side of a piece for a person ("Needs Mira") is not read.
+- A department that two names match after the case fold: `forWhom` takes
+  the first match (`server/routes/board-tools.ts:122`). No test was read
+  for this.
+- What happens to a piece for a person when that person leaves the team
+  is not read. The item has no taker, so it stays open until a person
+  closes the thread (`server/board/wiring.ts:201-204`).
+- A person who settles a piece for a person through the board route, and
+  not through a close, is not traced.
 
 **The update to `eb9059671` (v0.1.193)**
 

@@ -17,6 +17,10 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
 - **State:** all open. Decide P637 first: it changes the request type of a
   background call, which step 3 makes. Then decide P638, because it says
   if we have a helper bot at all.
+- **Update of 2026-12-05:** updated on 2026-12-05 to commit `26a102f16`,
+  the tag v0.1.195. The update covers only the range
+  `eb9059671..26a102f16`. It has no new proposal. New facts are at the end
+  of this file.
 - **The main finding:** the helper bot and the helper model are two parts
   with no relation in the code (`server/side-jobs.ts` does not read
   `defaultBot`).
@@ -605,3 +609,38 @@ names another commit.
   `server/drivers/claude-background.ts`. It has 52 lines now, with
   `backgroundIsolated` at `:32-40` (commit `3ef5c5b61e`). This goes to
   the record pull request, not to this plan.
+
+## New facts from the update to `26a102f16` (v0.1.195)
+
+The update read the range diff of `eb9059671..26a102f16` for the files
+that this feature cites. No owned commit changes the helper bot or the
+helper model. The research file has the section "Changes up to
+`26a102f16` (v0.1.195)". Each line of the reference here is at
+`26a102f16`. No new proposal.
+
+- **P637 (the request type of a background call).** A new side job,
+  "side-question" (the `/btw` question), runs on the chat's own engine and
+  never waits in the queue (`server/side-jobs.ts:43-46`, `:119`). It does
+  not go to the helper model. The SideJob type has ten values now
+  (`server/side-jobs.ts:46`). Its callers and its deadline were not read.
+- **The Claude one-shot call.** In v0.1.195 it runs through the Claude
+  Agent SDK, not `claude -p` with flags (`server/drivers/claude.ts:1653-1658`;
+  `server/drivers/claude-background.ts:13-28`; commit `963b643762`). The
+  isolation rule, the model rule, the 60 s limit and the empty folder do
+  not change (`server/drivers/claude-background.ts:3`, `:36-38`;
+  `server/drivers/claude.ts:1647`, `:1649-1650`, `:1655-1656`).
+- **A summary with nothing to do** is now logged as "skipped", not
+  "failed" (`server/warm-summary.ts:46`, `:155`;
+  `server/host/warm-summary-host.ts:208`).
+- **P323.** The prompt paragraph of a member's helper bot is at
+  `server/host/personal-reach.ts:124-128`. The department directory line
+  is at `server/index.ts:8127`.
+
+### Corrections to research files that are done (v0.1.195)
+
+- `engine-turn-lifecycle.md` and `turn-limits.md` cite
+  `server/drivers/claude-background.ts`. At `26a102f16` it has 38 lines:
+  `backgroundCallOptions` replaces `backgroundCallArgs` (`:13-28`),
+  `backgroundIsolated` is at `:36-38`, and `spawnBackgroundCall` is gone
+  (commit `963b643762`). This goes to the record pull request, not to
+  this plan.

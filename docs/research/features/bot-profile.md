@@ -19,7 +19,14 @@ No step of [`../../plan/README.md`](../../plan/README.md) has this feature.
 Section 7 proposes a new step after step 16, "The bot profile", in four
 pull-request groups. The main session gives the step its number. The `/setup` part and the presets come after it.
 
-- **Reference commit:** two commits.
+- Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
+  update read only the backend changes from `eb9059671` (the tag v0.1.193)
+  to `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read
+  yet. The section "Changes up to `26a102f16` (v0.1.195)" has the changes.
+- **Reference commit:** three commits.
+  - `26a102f16` (2026-12-05, the tag v0.1.195): the section "Changes up to
+    `26a102f16` (v0.1.195)" and each statement that is marked "at
+    `26a102f16`".
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that is marked "(changed in
     v0.1.190)" or "at `54a74441f`". The update read only the commits from
@@ -222,6 +229,188 @@ change of the range.
 
 Section 5 problems of the range, in short: none fixed or added for the
 profile. Item 1 adds one more control that only Advanced mode shows.
+
+## Changes up to `26a102f16` (v0.1.195)
+
+This update read the backend changes from `eb9059671` (the tag v0.1.193)
+to `26a102f16` (the tag v0.1.195, 2026-12-05). It did not read the commits
+from `54a74441f` to `eb9059671`, or the commits from `83d18e3af` to
+`fa1a92378`. It did not read `src/`. Each line number in this section is at
+`26a102f16`. Release v0.1.194 came on 2026-12-04, and v0.1.195 on
+2026-12-05. `server/profile-requests.ts`, `server/profile-versions.ts`,
+`server/profile-revision.ts`, `server/bot-folder.ts`,
+`server/bot-profile.ts`, `shared/bot-profile.ts` and `server/setup-mode.ts`
+have no change in the range.
+
+1. **Two engines are gone, and a bot on one of them stays** (`08555d2757`).
+   The release note of v0.1.194 says that two engines are now one engine,
+   the SDK coding engine, and: "Bots that used them ask you to choose an
+   engine". (A quoted name of the removed engines or of the new engine is
+   shown here as `<engine>`.)
+   - A table names the two removed ACP drivers (`<engine>` and Cursor),
+     with a display name and a reason: "`<engine>` and Cursor are now one
+     engine, `<engine>`. Set up `<engine>` in Settings → AI, then choose it
+     for this bot." (`server/harness/registry.ts:139-143`).
+   - An engine instance that is saved with a removed driver stays in the
+     list as a shadow. It is unavailable, and it shows that reason
+     (`server/harness/registry.ts:242-252`). The bot record keeps its
+     `modelSelection`. The profile does not change.
+   - The new engine is the SDK coding engine
+     (`server/drivers/grok-build/driver.ts:1-2`). It runs on an SDK that
+     comes with the app.
+2. **The SDK coding engine asks no person** (`b9f47c2692`, `665de36cc6`).
+   The release note says: "There are no `<app>` approval cards on
+   `<engine>`. At Ask and Auto, `<engine>`'s own reviewer checks its
+   actions."
+   - At Full access the engine runs with no sandbox and no reviewer. At
+     each other level it runs with the reviewer of the SDK, and with a
+     file sandbox except on Windows. "The SDK raises no approval requests"
+     (`server/drivers/grok-build/driver.ts:62-65`).
+   - So a bot on this engine that has the level Ask in its profile is
+     never asked about by a card. The level text in the profile does not
+     say this.
+   - The engine never gets the tools of the person's own computer:
+     `localComputerMcp` is set to false (`:203-204`).
+   - Which levels an engine has comes from lists of driver names. The
+     "edits" level is for `claudeAgent`, `antigravityAgent`, `qwenAgent`,
+     `geminiAgent` and `hermesAgent`
+     (`packages/phone-protocol/src/approval-mode.ts:24`). A native
+     reviewer is for `codex`, `claudeAgent`, the SDK coding engine, `qwenAgent` and
+     `deepseekAgent` (`:45`). This range had to edit both lists when the
+     two engines went. `shared/engine-images.ts:40` still tests the
+     driver kind of the removed `<engine>` ACP driver, a branch that can no
+     longer run.
+3. **A thread that goes back to the bot's model keeps the bot's level**
+   (`36b4e3337b`). The release note says: "**A conversation that goes back
+   to its bot's model** keeps the bot's own approval level instead of
+   dropping to Ask".
+   - `botLevelOnItsEngine` gives the saved level of the bot, its Auto flag
+     and its always-allow list. It gives null (Ask) when the level of the
+     bot is Ask, when the grant is only for one thread, or when the engine
+     does not have that level
+     (`packages/phone-protocol/src/approval-mode.ts:115-126`).
+   - "Switch them too" in the Model section uses it. Before, a thread that
+     needed a confirm on the new engine went to Ask
+     (`server/store.ts:2069`).
+4. **The "needs setup" mark clears on the new default** (`6a9b18bb4f`).
+   The release note says: "a bot stops showing "unavailable — needs setup"
+   once its new default AI answers".
+   - One failed conversation makes the whole bot read "unavailable — needs
+     setup" to its teammates (`server/host/setup-recovered.ts:1-3`).
+   - When the person changes the default model of the bot and a turn on
+     the new default engine succeeds, each failed conversation that
+     follows the default clears too (`:34-44`). A conversation that has
+     its own model keeps the mark.
+   - A change of the default model alone does not clear the mark. Only a
+     turn that succeeds clears it.
+5. **A bot can use up to 100 MCP servers** (`b13a408317`). The release note
+   says: "**A bot can use up to 100 MCP servers,** up from 20 per bot."
+   - The limit of 20 for each bot is gone. `MAX_MCP_SERVERS_TOTAL` is 100
+     for the whole install (`server/mcp-registry.ts:117`).
+   - The PATCH of a bot now refuses more than 100 servers, not 20
+     (`server/routes/bot-patch.ts:400-401`). The create route does the
+     same (`server/routes/bots-create.ts:175`).
+   - The New-bot template uses the same constant
+     (`server/new-bot-defaults.ts:51`). Its value was 100 before too, so
+     the template limit does not change.
+6. **A second exception to "a change applies at once"** (`c9de4d9379`).
+   - `server/direct-apply.ts:1-5` now says that a Cloud turn that the owner
+     did not drive waits for the owner, "all but the bot's own
+     learned-skill writes".
+   - `ownSkillWriteApplies` makes a create, update or patch of the bot's
+     own learned skill apply in each conversation. An imported skill keeps
+     the rule of the conversation (`server/direct-apply.ts:23-27`,
+     `server/index.ts:13383`).
+   - The profile is not in this exception. A profile change in a guest or
+     webhook turn still waits for the owner (`server/index.ts:3039`).
+     This is a border fact, for [`skills.md`](skills.md).
+7. **The tool catalog** (the six owned "goldens" commits, and the net
+   change of `server/drivers/agents-catalog-goldens/`).
+   - `propose_profile` has no change. Its schema is at
+     `server/drivers/agents-catalog.ts:666-686`, and its golden is at
+     `server/drivers/agents-catalog-goldens/full.tools-list.json:2347`. A
+     bot that is not a Chief gets it without `for_bot_id` and
+     `browserProfile` (`server/drivers/agents-catalog.ts:850`, `:915-922`).
+     The call goes through `server/drivers/agents-call.ts:646-664`, with
+     no change.
+   - New tools: `generate_video` (`full.tools-list.json:1564`) and
+     `generate_speech` (`:1636`). `skill_manage` gets the actions `patch`
+     and `rename` (`:2523`). `propose_team_memory` gets `action` with
+     `save` and `forget` (`:2449`). These are border features.
+   - A new prompt part tells the bot to save a lasting rule of the person
+     for a kind of task in the skill of that task, in the same turn
+     (`server/system-prompt.ts:338-340`). It says that "Only the person's
+     own words in this conversation set one". It does not change the soul.
+8. **The `cwd` risk, read again at `26a102f16`.** These lines were there
+   at `eb9059671` too, so they are not a change of the range. They answer
+   most of the first item of section 9.
+   - A new thread takes the `cwd` of the bot when it has no resume cursor
+     (`server/store.ts:1862`).
+   - The Claude engine starts in `turn.cwd`, or in the home folder when
+     there is none (`server/drivers/claude.ts:757`).
+   - For an isolated turn that is not a guest's, the engine adds each MCP
+     server of `<cwd>/.mcp.json` to the servers of the turn
+     (`server/drivers/claude.ts:800-806`,
+     `server/drivers/claude-project-mcp.ts:6-19`). An MCP server entry
+     can name a command.
+   - An isolated turn sets `settingSources: ["project"]`
+     (`server/drivers/claude.ts:714`, `:865`). So the engine reads the
+     project settings of that folder.
+   - Thus a bot that sets its own `cwd` with `propose_profile` (section
+     3.7) makes its next Claude thread start the MCP servers of that
+     folder. The step from the thread `cwd` to `turn.cwd` in
+     `server/index.ts` was not read (section 9).
+9. **Lines at `26a102f16`.** The behaviour at these lines has no change.
+   The older sections cite them at `83d18e3af`. Use these lines:
+   - `server/index.ts`: the soul route `:14448-14462`, apply-file
+     `:14464-14487` (the log row of actor `file` at `:14483`),
+     discard-file `:14488-14504`, history `:14519-14535`, rollback
+     `:14537-14564` (`Number.MAX_SAFE_INTEGER` at `:14547`, the log row at
+     `:14558`), the internal profile route `:13185`, `GET
+     /api/bot-defaults` `:14422-14425`, `appliesDirectly` `:3039`,
+     `checkSoulDrift` `:7745` and `:9960`, the flush before a backup
+     `:11872`, the flush at shutdown `:15114`, the `/setup` text only with
+     agents tools `:7697`, the cap of 8 open cards with 429
+     `:10987-10995`.
+   - `server/routes/bot-patch.ts`: the "Known gap" comment `:665-666`, the
+     two saves `:788-794`, the log row as `user` / `api` `:825`.
+   - `server/routes/bots-create.ts`: Custom gives 403 `:161-163`, Auto on
+     this computer `:166-167`, the bot limit `:229-231`, the delete after
+     a failed step `:293`.
+   - `server/new-bot-defaults.ts`: the retired fields `:23-30`, the strict
+     profile `:33-59`, the access fields `:43-51`, the limits `:106-114`,
+     `resolveBotCreationDefaults` `:141-157` (`useDefaults` `:145`, a
+     blank name `:155`).
+   - `server/direct-apply.ts`: `appliesNow` `:18-21`.
+   - `server/bot-overview.ts`: "Profile proposal cards require your
+     approval." `:273`. The "who" text is cut at 240 characters `:90`.
+   - `server/config.ts`: `newBotDefaults` `:281`, the save of the template
+     `:886-892`.
+   - `server/store.ts`: `createBot` `:1248`, `patchBotProfile`
+     `:1504-1521`.
+   - `server/request-auth.ts`: `memberBotPatchViolation` `:643`.
+   - `server/bot-cwd.ts`: `validateBotCwd` `:9-25` and
+     `sharedProjectFolder` `:38-54` do not move. `inMyFolderCwd` changes
+     (`:56-64`), a border fact for
+     [`bot-coordination.md`](bot-coordination.md).
+   - `packages/phone-protocol/src/approval-mode.ts`: the default level
+     Full `:76`.
+
+Section 5 problems of the range:
+
+- "A feature added, then removed or reversed": yes. Two engines are
+  removed in one release, and a bot on one of them must get a new engine by
+  hand (item 1). Section 6 of `changelog.md` has "One engine driver"
+  replaced in v0.1.14 and v0.1.51.
+- "The approval model changed": yes. On the new engine, Ask and Auto run
+  with the reviewer of the SDK and no card (item 2). The level of a thread
+  that goes back to the model of the bot changes from Ask to the level of
+  the bot (item 3).
+- "Sign-in to an engine, and engine CLIs that change": yes. The levels of
+  each engine are lists of driver names, and the range had to edit them
+  (item 2).
+- "A secret or an access right in the wrong place": not fixed. The `cwd`
+  path of item 8 is still open (P407).
 
 ## 2. Files read completely
 
@@ -1085,7 +1274,11 @@ author decides (T1).
   soul PATCH saves in two steps (`server/routes/bot-patch.ts:747-753`).
 - "Engine behaviour is gated by capability flags on the driver, never by a
   driver's name." The panel tests `driverKind === "antigravityAgent"`
-  (`src/components/bot-panel/SettingsPage.tsx:62-63`).
+  (`src/components/bot-panel/SettingsPage.tsx:62-63`). At `26a102f16` the
+  levels of each engine are also lists of driver names
+  (`packages/phone-protocol/src/approval-mode.ts:24`, `:45`), and
+  `shared/engine-images.ts:40` still tests the removed `<engine>`
+  ACP driver.
 - Model output becomes standing instructions. A bot can write its own soul
   with `propose_profile`, and a Chief can write the soul of a teammate with
   `for_bot_id`. The change applies at once, at every level, with only Undo
@@ -1186,6 +1379,25 @@ author decides (T1).
     strict and a lenient parser, two PATCH routes, and a separate soul
     route set. We have one typed patch in `bot-protocol` with an enum of
     fields, and the compiler refuses an unknown field.
+14. **(v0.1.195) The level in the profile says what the engine does.** A
+    driver capability says if the engine asks a person, and which levels
+    it has. The profile text of a level comes from that capability.
+    - Why: on the SDK coding engine, Ask and Auto run with the reviewer of
+      the SDK and no card (`server/drivers/grok-build/driver.ts:62-65`).
+      The profile still shows Ask. The levels of each engine are lists of
+      driver names (`packages/phone-protocol/src/approval-mode.ts:24`,
+      `:45`). The range had to edit them when two engines went, and
+      `shared/engine-images.ts:40` still tests a removed driver.
+15. **(v0.1.195) A bot on a removed engine stays, and asks for an
+    engine.** Follows the reference: the stored engine shows as
+    unavailable, with a reason that names its replacement
+    (`server/harness/registry.ts:139-143`, `:242-252`).
+16. **(v0.1.195) "Switch them too" keeps the level of the bot.** Follows
+    the reference (`packages/phone-protocol/src/approval-mode.ts:115-126`,
+    `server/store.ts:2069`).
+17. **(v0.1.195) The "needs setup" mark clears on the new default
+    engine.** Follows the reference
+    (`server/host/setup-recovered.ts:34-44`).
 
 ### The problems of `changelog.md` section 5 that the reference has here
 
@@ -1253,3 +1465,25 @@ release note does not name the profile, the soul or the history.
 - The update to `54a74441f`: why `91a845e9d` made the catalog goldens
   without the text for the `"owner"` visibility of `publish_page`
   (`full.tools-list.json:719`, `:741-747`).
+- The update to `26a102f16`: the commits from `54a74441f` to `eb9059671`.
+  No update read them for this file.
+- The update to `26a102f16`: the step from the thread `cwd` to `turn.cwd`
+  in `server/index.ts` (near `:7682`). Section "Changes up to
+  `26a102f16`", item 8, is read from the code and was not run. It answers
+  most of the first item of this section, but not that step.
+- The update to `26a102f16`: whether a New-bot template or a create
+  request can name an engine instance of a removed driver. The create
+  route checks the model only with `requireAvailableModel`
+  (`server/routes/bots-create.ts:192-193`, `:220-225`).
+- The update to `26a102f16`: the UI. These cited files changed in the
+  range and were not read: `src/components/bot-settings/useBotOverview.tsx`
+  (the source of P412), `src/state/store.tsx` (the source of P411),
+  `src/components/BotSettingsDialog.tsx`, `src/components/SetupOffer.tsx`,
+  `src/components/bot-panel/DetailsTab.tsx`, `src/components/NewBotName.tsx`,
+  `src/lib/new-bot.ts`, `src/components/SidebarBotMenu.tsx`,
+  `src/components/bot-settings/PermissionsSection.tsx` and
+  `src/components/NewBotDialog.tsx`. The release note of v0.1.194 says
+  that "New bot from a department asks for a name and who can use it". The
+  backend part of that was not found in the create route.
+- The update to `26a102f16`: the `publish_page` golden of the item above
+  is now at `full.tools-list.json:739`, and its `"owner"` value at `:766`.
