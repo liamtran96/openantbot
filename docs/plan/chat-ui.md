@@ -410,3 +410,134 @@ path that starts with `crates/` or `docs/`.
 | Usage and cost numbers corrected | 999,500 tokens showed "1000k" (`src/lib/usage.ts:32-34`, fixed in `cfbd362e4`) | P124 (new fact) |
 | A feature added, then removed or reversed | Quota rings in the chat header lived for one day (`9ec742870`, `556b87855`) | P1120 (option a) |
 | None (a judgment call) | The Tab order does not follow the visual order of the composer buttons (`src/styles.css:4020-4024`) | P1120 |
+
+## New proposals from the update to `68e42e6e61` (v0.1.198)
+
+The research file has the section "Changes up to `68e42e6e61`
+(v0.1.198)". Each line of the reference here is at `68e42e6e61`. The
+Skill Burger has no step of [`README.md`](README.md) yet, so these
+proposals go to the Skill Burger step when it comes. The main session
+gives the P-numbers.
+
+- **P1609 (decision, the Skill Burger step, refines P429 of
+  [`skills.md`](skills.md), `bot-core`). A skill that holds a program waits
+  for the person's card, at every level, and the run checks its hash.**
+  P429 follows the reference: a bot's own skill write applies at once with
+  Undo. A program is different, because a run of it acts. A create or a
+  change of a program makes a card that shows the whole program. The store
+  keeps the hash that the person approved. A run reads the program and its
+  hash in one store read, and refuses a program whose hash is not the
+  approved one, with a typed refusal.
+  - **Problem in the reference:** a bot can write a program and run it in
+    the same turn with no card at any level. Its own skill write applies
+    at once (`server/direct-apply.ts:25-27`, `server/index.ts:13382`,
+    `:13408-13412`). The person gets a card that is already applied, with
+    an Undo and the program, after the program can run
+    (`server/index.ts:11043-11054`, `:11090`). A Cloud turn of a guest or a
+    webhook can write a program too, and a later turn of the owner can run
+    it (`server/direct-apply.ts:3-5`, `:26`; P1464 of
+    [`skills.md`](skills.md) raises the same exemption for the mark of the
+    person's rules). The reference's own documents say
+    that a card shows the whole program
+    (`server/skill-burger/script/README.md:12-16`,
+    `skills/script-burgers/SKILL.md:22-24`). At run time the program's
+    sha256 is computed and not compared with anything
+    (`server/skill-burger/script/skill.ts:30-32`,
+    `server/skill-burger/runs.ts:127-131`). The release problem: "The
+    approval model changed" (section 6 of `changelog.md`: "Changes of a
+    bot to itself stop asking", v0.1.99, v0.1.115), here in v0.1.198, and
+    "A secret or an access right in the wrong place" (section 5, v0.1.113
+    "Web pages no longer get owner access") for the guest turn.
+  - Options:
+    - (a) Follow the reference: the program applies at once with Undo.
+    - (b) This proposal: a card for each program, at every level. Full
+      access can skip it only with a separate setting.
+- **P1610 (plan, the Skill Burger step, `bot-core`). Each outward step of a
+  program writes its intent before it acts.** Before a step acts, the
+  runtime writes a row (run, step key, input hash, `started`) and its event
+  in one transaction. After the step, it writes the outcome. At start, a
+  row with no outcome becomes `unknown`, never `run again`. A run is a row
+  with an owner and a lease, not a file that a take deletes. With the runs
+  in the store, the run needs no seal and no seal key.
+  - The seal key of the reference is also a release problem: when
+    `seal.key` cannot be read or has another length, a new random key is
+    written over it, and no paused run opens again
+    (`server/skill-burger/script/state.ts:43-51`). This is "A file written
+    over after a failed read" (section 5: v0.1.151, v0.1.190). The use
+    count of the same release does it right: it does not write over a file
+    that it cannot read (`server/skill-usage.ts:51`).
+  - **Problem in the reference:** a program's run and its journal are
+    written only when it pauses (`server/skill-burger/script/burger.ts:133-134`).
+    A new run that stops before its first pause, or a resumed run that
+    stops after its take (`burger.ts:194`) and before its next pause, is
+    lost. Nothing records which steps ran, and a job started in that time
+    runs on with no run to report to. The release problems: "The same work
+    done or delivered two times, or lost" (v0.1.74, v0.1.186) and "State
+    lost at a restart or a crash" (v0.1.24, v0.1.165).
+  - Follow the reference for: no save while a step runs
+    (`server/skill-burger/script/run.ts:256-272`), take once, and a replay
+    that stops at a new path before a step runs again (`run.ts:108-122`).
+  - Options:
+    - (a) Follow the reference: save at a pause only.
+    - (b) This proposal: a row before each outward step.
+- **P1611 (plan, the Skill Burger step, with P1610). A step that timed out or
+  was cut is `unknown`, and the program cannot call it again in the same
+  run.** The run stops and gives the bot the step to check.
+  - **Problem in the reference:** a step that timed out is journaled as a
+    plain failure, "it ran out of time" (`run.ts:142-148`). The program can
+    catch it and call the step again, and the first call may have reached
+    the far side. A send can happen two times. The reference does it right
+    for the start of a job only: "the job may have started: check before
+    running it again" (`run.ts:175-178`). The release problem: "The same
+    work done or delivered two times, or lost" (v0.1.190 "a steer that may
+    already have landed isn't sent twice").
+- **P1612 (plan, the Skill Burger step and the scheduler of step 15,
+  `bot-core`). The end of a job wakes the bot.** A job is a row of the
+  runtime (`running`, `finished`, `lost`, a deadline), written with its
+  event. A watcher on the host side checks the running jobs at a capped
+  interval, through a trait, and writes the end. Then the runtime queues a
+  turn for the bot in the run's thread. The text of that turn comes from
+  the stored row, never from the job output (AGENTS.md).
+  - **Problem in the reference:** nothing wakes the bot when a job ends.
+    The bot must call `run_workflow` again, and each call waits up to 25 s
+    (`burger.ts:17`, `:61-76`). The README lists "Waking the bot when a job
+    ends" under "Not yet" (`server/skill-burger/script/README.md:92`). The
+    reference has a `check_back` tool that `vm.job` does not use
+    (`server/drivers/agents-check-back-tool.ts:13-14`). The release
+    problem: "A turn or a wait that does not end" (v0.1.182 "waits
+    forever").
+- **P1613 (plan, the Skill Burger step). Hard caps for the time of a step
+  and the number of outward steps.** A step's time is the smaller of its
+  request and 60 s. A run has a limit of outward steps. Past it, the run
+  ends with a typed refusal that names the limit.
+  - **Problem in the reference:** a step's own `timeoutMs` replaces the
+    60 s with no upper bound (`run.ts:142`), and nothing counts the steps
+    of a run (`run.ts:222-223`). A loop can do many sends from one program.
+    The release problem: "A turn or a wait that does not end" (v0.1.15
+    "hanging until the timeout", v0.1.71).
+  - The number of the step limit is a judgment call. No release names it.
+- **P1614 (plan, the Skill Burger step, `bot-core`). The args, the step
+  outputs and the job outputs of a run pass through the one redaction
+  function before the store write.** A shell step gets as environment only
+  the args that it names.
+  - **Problem in the reference:** each run arg is in the environment of
+    each shell step (`run.ts:227`). The args, the journal and the snapshot
+    go to the run file with no redaction (`server/skill-burger/script/state.ts:75`).
+    The output of a job goes to the program, the run file and the bot with
+    no redaction (`run.ts:93`, `server/drivers/agents-workflow-tool.ts:40`).
+    The release problem: "A secret or an access right in the wrong place"
+    (v0.1.101 secrets "no longer visible to a Codex bot's shell commands",
+    v0.1.154 "masked only once the message is saved").
+- **P1619 (plan, the Skill Burger step, a judgment call). Limits that
+  agree, and an event when a run expires.** A job takes a timeout with a
+  stated default and maximum. Its deadline ends it as `timed_out` and stops
+  it. A run never expires before the deadlines of its jobs. When a paused
+  run expires, the thread gets an event that the person can see.
+  - **Problem in the reference:** a job's practical limit is the 2 h
+    keep-awake (`server/cloud-computer-background.ts:19`). The run's limit
+    is 24 h from its last save (`state.ts:16`, `burger.ts:166-168`). No
+    limit caps the jobs of a run. A paused run is removed with no notice
+    (`state.ts:61-71`), after the bot told the person that "resume ...
+    picks it up within a day" (`burger.ts:72`). A judgment call: the
+    closest release problem is "A turn or a wait that does not end"
+    (v0.1.153, work "closes after three, instead of waiting forever").

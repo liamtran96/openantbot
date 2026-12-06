@@ -11,7 +11,12 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** seven commits.
+- **Reference commit:** eight commits.
+  - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198
+    (a commit of 2026-12-06): the section "Changes up to `68e42e6e61`
+    (v0.1.198)". The range `2bd09a761d..68e42e6e61` changes no statement
+    of this file. Three readers read the owned commits of batch 22, and the
+    section gives three new facts.
   - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197
     (released on 2026-12-05): the section "Changes up to `2bd09a761d`
     (v0.1.197)" and each statement marked "(changed in v0.1.196)" or
@@ -154,6 +159,32 @@ What this file adds to earlier research:
 - [`approval-cards.md`](approval-cards.md) (P121) found that a change of a
   routine by a bot applies with no card. This file confirms it at
   `eee23ebbe` and adds the Undo of that change and its limits.
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section covers the range `2bd09a761d..68e42e6e61` (batch 22). No
+commit of the range changes a routine, a schedule, a webhook, a
+check-back or a wait, and no statement of this file becomes wrong. The
+lead read the three owned commits through three readers. Three new facts
+touch automations. Each line number is at `68e42e6e61`.
+
+1. **A long job does not use the check-back.** A script Skill Burger can
+   start a long command on the cloud computer with `vm.job` (`9c201caf8e`,
+   v0.1.198). Nothing wakes the bot when the job ends. The bot gets a
+   text that tells it to call `run_workflow` again with `resume`, and each
+   call waits up to 25 s (`server/skill-burger/script/burger.ts:17`,
+   `:61-76`). The tool `check_back` ("Come back to this chat later on your
+   own; no one is asked.", `server/drivers/agents-check-back-tool.ts:13-14`)
+   is not used. The README lists "Waking the bot when a job ends" under
+   "Not yet" (`server/skill-burger/script/README.md:92`).
+   [`chat-ui.md`](chat-ui.md) has the details.
+2. **A paused script run waits one day.** A paused run is kept for 24 h
+   and then removed with no notice (`server/skill-burger/script/state.ts:16`,
+   `:61-71`). It is not a wait of this file: no timer resumes it.
+3. **A run of a routine counts a skill use.** A `run_workflow` call in a
+   routine turn or a hand-off counts one use of the skill for the bot and
+   thread that started it (`server/skill-usage-host.test.ts:70-77`).
+   [`skills.md`](skills.md) has the count.
 
 ## Changes up to `2bd09a761d` (v0.1.197)
 

@@ -45,6 +45,11 @@ self-check.
   of the section "Changes up to `eb9059671`" are now at `26a102f16` (moved
   by a script). The other cites keep their commit; the new section lists
   the ones that moved in this range.
+- Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
+  files that this file cites do not change from `26a102f16` to
+  `2bd09a761d`. The section "Changes up to `68e42e6e61` (v0.1.198)" has
+  the only change of the range for this file: `vm.job` runs a long command
+  in the background on the cloud computer. Only that commit was read.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -1011,6 +1016,100 @@ Each line number is at `26a102f16`.
     (`server/host/browser.ts:318-322`).
   - A computer record matches by its environment ids before its name, and
     keeps at most 8 ids (`server/lent-computers.ts:76-91`).
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section covers the commit of the range `2bd09a761d..68e42e6e61`
+(batch 22) that touches the computers of a bot: `9c201caf8e` (v0.1.198),
+`vm.job` of the script Skill Burger. The files that this file cites do not
+change from `26a102f16` to `2bd09a761d`. Each line number in this section
+is at `68e42e6e61`. One reader read the commit and the changed files, and
+the lead checked the key claims against the code. The box itself does not
+change. [`chat-ui.md`](chat-ui.md) has the whole runtime of `vm.job`.
+
+No research file recorded the background command of the cloud computer
+before. This commit uses it, so this section records it.
+
+### 1. A background command on the cloud computer
+
+The tool `exec` with `background: true` calls `startInBackground`, and
+`exec_status` calls `backgroundStatus` (`server/cloud-computer-tools.ts:147-148`).
+
+1. **Start.** `POST /sandboxes/<id>/commands` with `detached: true`
+   (`server/cloud-computer-background.ts:90-94`). An error of 500 or more
+   says "The command may have started" (`:96-98`).
+2. **The process id.** The bot gets `bg-<n>-<tag>`. The tag is the first
+   8 hex characters of the sha256 of the computer id (`:11`, `:51-54`).
+   An id from another computer is refused with `OTHER_COMPUTER` (`:141-142`).
+3. **The answer of the start** says that the end does not resume the turn
+   and does not notify a delegator. The bot must check with
+   `exec_status` in the same turn, or report the work as unfinished with
+   the process id (`:104`).
+4. **A relay that drops `detached`.** The computer runs the command to its
+   end, and the answer is `status: "finished"` with the result (`:71-78`,
+   `:101`).
+5. **Status.** `GET /sandboxes/<id>/commands/<pid>?tailBytes=...`
+   (`:156`). The wait is at most 60 s (`:13`), with a read each 2 s (`:16`).
+   A 404 is `UNKNOWN_PROCESS` (`:164`). The output tails are 4,000
+   characters of stdout and 2,000 of stderr (`:14-15`). The status is
+   `running`, `lost` or `finished` (`:109`).
+6. **Keep awake.** A tracked background command keeps the computer awake
+   for up to 2 h, because the vendor bills while a computer is on (`:18-19`,
+   `:82-88`). The idle-sleep check calls `backgroundCommandRunning`
+   (`server/host/cloud-computer-power.ts:104`).
+   - The tracked list is a `Map` in memory, with at most 20 commands for
+     each computer. A 21st command removes the oldest from the list
+     (`server/boat-command.ts:55-64`).
+   - After a server restart the list is empty. Then the idle sleep does
+     not wait for a command that still runs. Whether the computer then
+     sleeps and stops the command is not verified.
+
+Commit `9c201caf8e` changes only two lines of
+`cloud-computer-background.ts`: `OTHER_COMPUTER` and `UNKNOWN_PROCESS` are
+now exported (`:30-32`).
+
+### 2. What `vm.job` adds on the cloud computer
+
+- **Cloud computer only.** The start first runs `true` through
+  `/api/internal/vm-exec` with a 10 s limit. When a VM or VPS desktop
+  answers, the job is refused (`server/skill-burger/executors.ts:271-274`).
+- **The door.** The job goes through `/api/internal/computer/mcp` with
+  the turn's capability of kind `computer`, the same door as the bot's own
+  `exec` (`executors.ts:258-259`). No token reaches the program or the
+  saved run.
+- **A folder on the computer.** The wrapper writes the output and the exit
+  code to `$HOME/.skill-burger-jobs/<dir>/` (`executors.ts:228-249`). The
+  folder name allows only `[A-Za-z0-9._-]`, at most 120 characters
+  (`:231`, `:239`). When the computer forgets the process, the server
+  reads the folder (`:262-267`). With no `exit` file, the job is `lost`.
+- **The args in the command text.** The run's args are exported as shell
+  variables in the command text that goes to the vendor
+  (`executors.ts:245-248`). So they are in the process list of the
+  computer and in the request to the vendor.
+- **No clean-up.** Nothing removes the folder. The full output stays on
+  the disk of the computer (`executors.ts:230`, `:248`).
+
+### 3. The problems of `changelog.md` section 5
+
+| Problem | In the new code | Where |
+|---|---|---|
+| State lost at a restart | The keep-awake list of a running command is in memory | `server/boat-command.ts:55-56` |
+| A secret or an access right in the wrong place | The args are in the remote command text. The output stays on the disk of the computer with no redaction | `executors.ts:245-248`, `:230` |
+| A turn or a wait that does not end | The end of a job wakes nobody. The bot must check again | `server/skill-burger/script/burger.ts:72` |
+
+Line counts at `68e42e6e61`: `server/cloud-computer-background.ts` 184,
+`server/skill-burger/executors.ts` 369. Read in part:
+`server/boat-command.ts` (50-66), `server/cloud-computer-tools.ts` (33,
+147-148).
+
+Not verified:
+
+- Whether the computer sleeps and stops a job when the keep-awake list is
+  empty after a restart.
+- Whether the vendor can answer "lost" or 404 for a process that still
+  runs.
+- Whether `/api/internal/computer/mcp` applies the approval level of the
+  bot to an `exec` of a job.
 
 ## 2. Files read completely
 

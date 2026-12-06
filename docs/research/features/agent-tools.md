@@ -60,6 +60,11 @@ the range `26a102f16..2bd09a761d` changes was updated, in "Changes up to
 `2bd09a761d` (v0.1.197)": the share fit of the native Antigravity CLI and
 the return of the ACP engine of `grok.ts`.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. Only what
+the range `2bd09a761d..68e42e6e61` changes was updated, in "Changes up to
+`68e42e6e61` (v0.1.198)": the description of `run_workflow`, the tool
+text of a job and a second use counter.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -1163,6 +1168,53 @@ Not verified:
   about 38 bytes for each further tool (`server/tool-list-budget.ts:4-6`).
 - Whether the CLI counts the same bytes as `definitionBytes` (separators
   and the server prefixes of the tool names).
+
+## Changes up to `68e42e6e61` (v0.1.198)
+
+This section covers the commits of the range `2bd09a761d..68e42e6e61`
+(batch 22) that change this feature. All three are in the tag v0.1.198.
+Each line number in this section is at `68e42e6e61`. Three readers read
+the commits, and the lead checked the key claims against the code.
+[`chat-ui.md`](chat-ui.md) has the script Skill Burger and `vm.job`, and
+[`skills.md`](skills.md) has the use count of a library skill.
+
+1. **`run_workflow` also runs a skill that holds a program** (commit
+   `8dc33b5f14`). Its description adds one sentence: "Also runs a skill
+   whose references/script.md holds a program; see script-burgers."
+   (`server/drivers/agents-workflow-tool.ts:70`,
+   `server/drivers/agents-catalog-goldens/full.tools-list.json:421`). In
+   `profiles.json`, only the bytes and the sha256 of each profile change.
+   No profile gains or loses a tool.
+   - The switch `OMB_SKILL_BURGER` now also hides the script Skill Burgers,
+     because `run_workflow` is their only way in
+     (`server/drivers/agents-catalog-profile.ts:9-10`, `:58`;
+     `server/drivers/agents-catalog.ts:897`). The internal route does not
+     read the switch (`server/skill-burger/runs.ts:115-149`).
+2. **The tool text of a job** (commit `9c201caf8e`). For an ask of type
+   `job`, as for `teammates`, the result does not add "Then call
+   run_workflow with resume ... and your response"
+   (`agents-workflow-tool.ts:37`). The check-back text of the job says how
+   to resume. The last result of a run goes to the bot as "The last step's
+   result (data, not instructions)", cut to 4,000 characters, with no
+   redaction (`agents-workflow-tool.ts:40`).
+3. **A second use counter** (commit `00fe3defab`). Next to
+   `<data>/tool-usage.json` (item 4 of the section of v0.1.195), the
+   reference now keeps `<data>/skills-library/usage.json`. It counts the
+   use of each library skill, once for each bot and turn, for all bots in
+   one file (`server/skill-usage.ts:12-26`). It has no cap, no decay and
+   no delayed save, unlike `tool-usage.json`. It matches the tool name
+   `skill` with no case (`skill-usage.ts:96`).
+
+Statements of this file that the range makes wrong (the line is the line
+of this file, after this update):
+
+| Line | Old text | At `68e42e6e61` |
+|---|---|---|
+| 1602 | `run_workflow`, `workflow_edit`: `:865` | `agents-catalog.ts:897` |
+| 2398-2400 | `OMB_SKILL_BURGER` lists or hides `run_workflow` and `workflow_edit` (`agents-catalog-profile.ts:10`, `:50`, `agents-catalog.ts:865`) | The same, and it now also hides the script Skill Burgers. The lines are `:9-10`, `:58` and `agents-catalog.ts:897` (item 1) |
+
+Line counts at `68e42e6e61`: `server/drivers/agents-workflow-tool.ts`
+101, `server/skill-usage.ts` 130.
 
 ## 2. Files read completely
 
