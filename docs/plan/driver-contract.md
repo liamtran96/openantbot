@@ -470,3 +470,66 @@ SDK coding engine" is the engine in `server/drivers/grok-build/`.
   `core.ts` under its line pin (`scripts/testing/file-size-ratchet.test.ts:18-25`,
   commit `2e921f6962`). Some cited lines of `core.ts` move for this
   reason, not for a change of behaviour.
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The research file has the changes in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d`, the tag v0.1.197. The main session gives the P-numbers.
+
+- **P1601 (step 9 or 10, with P1423). "May control this computer" is one
+  enum with one function, and each reader uses that function.** The
+  capability is `LocalComputer { No, WithApprovals, OnlyAtFullAccess }` in
+  the driver's record. One pure function `allowed(capability, level) ->
+  bool` decides it for a turn. The wire type to the app carries the enum,
+  not a bool. Each reader matches all the variants, so the compiler finds
+  each reader when a variant is added. The engine checks the same function
+  again before it mounts.
+  - Follows the reference in its form: the reference has three values and
+    one helper (`server/contracts.ts:302-304`;
+    `server/local-routing.ts:16-19`), and its ACP core checks again before
+    a process starts (`server/drivers/acp/core.ts:861-863`).
+  - Problem in the reference: the flag got a third value in v0.1.196
+    (`b1eed9b1cb`), but three backend readers still compare with `=== true`.
+    The instance list for the app sends `false` for the SDK coding engine
+    at each level (`server/harness/registry.ts:728`). The computer routes
+    of a bot get the value that depends on the level
+    (`server/index.ts:12212`, read at `server/routes/bot-computers.ts:130`).
+    So the wire gives two answers to one question. The saved place of a
+    new bot on that engine is Auto, not This computer
+    (`server/index.ts:11935`), although Auto can choose This computer on a
+    Full access turn (`:5962`). The recovery check reads the flag as "not
+    there" (`shared/recovery-compatibility.ts:20`), with no change in
+    behaviour from v0.1.195. Each reader fails closed, so no access leaks.
+    What the app shows was not read (`src/`). The release
+    problem: "The approval model changed" (changelog section 5, and section
+    6: v0.1.109, v0.1.111, v0.1.177, v0.1.194). A TypeScript union that
+    widens from `boolean` lets `=== true` compile, and a Rust enum does
+    not.
+  - Importance: low. No reader gives wrong access. The cost is two answers
+    on the wire and a code path that a new value can miss.
+
+### Proposals that the range changes (v0.1.197)
+
+- **P1423:** the reference now takes form (a). The fact is a field of the
+  driver record, `localComputerFullAccessOnly`
+  (`server/drivers/grok-build/driver.ts:170-171`), mapped to the
+  capability by the ACP core (`server/drivers/acp/capabilities.ts:17`).
+  There is no patch after `create`. So the first sentence of the problem
+  ("The driver patches `localComputerMcp = false` onto the adapter after
+  `create`, `driver.ts:203-204`") is overtaken by v0.1.196. The other two
+  places stay: the reviewer is a list of driver names
+  (`packages/phone-protocol/src/approval-mode.ts:45`, read at
+  `server/runtime/capabilities.ts:61`), and Ask is offered to each driver
+  (`approval-mode.ts:22-26`). The meaning changed too: the SDK coding
+  engine now controls this computer at Full access. A bot at Full access
+  allows each action, so no card is lost. The Ask gap of P1427 stays.
+- **P1423 and P609 (new evidence):** to bring one engine back, commit
+  `9364a21d41` (v0.1.196) puts the name `grokAgent` into about 20 lists
+  outside the driver: resume, the process budget, the `edits` level, the
+  reviewer, the model list rebuild, the picture tools, the tool selection
+  kind, the command allowlist, the usage backups and the rank (item 1 of
+  the research section). Each of those is a fact that a field of the
+  record can carry. The release problem: "A feature added, then removed or
+  reversed" (changelog section 5: the engine left in v0.1.194 and returned
+  in v0.1.196).

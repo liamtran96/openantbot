@@ -14,7 +14,9 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
   the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195): the
   engine is removed" says that commit `08555d2757` (v0.1.194) deletes this
   engine. The rest of this file is a record of the reference at
-  `eb9059671`.
+  `eb9059671`. Updated on 2026-12-06 to commit `2bd09a761d`, the tag
+  v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" gives the
+  changes of the range `26a102f16..2bd09a761d` that touch this file.
 - **Method:** a workflow of five subagents (A to E), one for each group of
   files. Each subagent read its files completely and gave a file and a line
   for each fact. The lead checked 26 key claims against the code. All 26
@@ -358,6 +360,37 @@ lists them. Three of them were set by the Cursor ACP engine:
 `skipAuthenticateWhenAuthenticated` and `replyFailure` (checked in
 `cursor.ts` and `grok.ts` at `eb9059671`). The other eight were set only by
 the engine of `grok.ts`.
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that touch this file. Lines are at `2bd09a761d`. The Cursor ACP
+engine stays removed, and this file stays a record of the reference at
+`eb9059671`.
+
+- **The other removed engine returns.** Commit `9364a21d41`
+  (v0.1.196) restores the ACP engine of `server/drivers/acp/grok.ts`, with
+  no change to its files. The section of v0.1.195 says that `08555d2757`
+  removed it. That is now history.
+  [`acp-engine-details.md`](acp-engine-details.md) has the change.
+- **The retired reason of a saved Cursor instance changes.** It is now
+  "Cursor is now part of Grok Build. Set up Grok Build in Settings → AI,
+  then choose it for this bot." (`server/harness/registry.ts:141`).
+  `RETIRED_DRIVERS` holds only `cursorAgent` (`:140-142`).
+- **The version check of the core changes** (commit `9f2894e7fb`). The row
+  3.4 of the table of the section of v0.1.195 says
+  `version-probe.ts:4-59` (no change). Now the status probe of the core is
+  `probeAcpVersion` (`server/drivers/acp/version-probe.ts:8-47`), and a
+  custom instance can set `config.versionCommand`. `cliVersion` is still
+  read (`version-probe.ts:35-38`). [`acp-core.md`](acp-core.md) has it.
+- **Hooks with no user.** `questionRequests` has a user again: the
+  restored engine (`grok.ts:508`). `skipAuthenticateWhenAuthenticated` and
+  `replyFailure` still have no adapter (`git grep` of `server/`). Only the
+  Cursor ACP engine set them.
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
+`server/harness/registry.ts:139-143` is now `:139-142`, and
+`server/drivers/acp/core.ts:96-276` (`AcpSupport`) is now `:97-278`.
 
 ## 2. Files read completely
 

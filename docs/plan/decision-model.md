@@ -541,3 +541,35 @@ are facts for our research file only:
   whose check fails for any other reason (`server/routes/config.ts:556-561`).
 - Its fail-open list leaves out `too_large` and `misconfigured`
   (`docs/decision-model.md:151-157`, `server/decider/types.ts:20-39`).
+
+## New proposals from the update to `2bd09a761d` (v0.1.197)
+
+The research file has the change in its section "Changes up to
+`2bd09a761d` (v0.1.197)". Each line of the reference here is at
+`2bd09a761d`, the tag v0.1.197. The main session gives the P-numbers.
+
+- **P1607 (step 4, `bot-protocol`, extends P613 of
+  [`acp-engine-details.md`](acp-engine-details.md)). The model list says
+  which variants are effort levels. The effort decider reads the levels
+  only from that data, never from the driver kind.** Each variant of a
+  model has `kind: VariantKind { Effort(level), Other }`. The adapter sets
+  it from the engine's own select (for an ACP engine, the `thought_level`
+  values), and the default value names its level too. The turn start
+  applies a chosen effort through one function: the effort field when the
+  engine has one, else the variant that the list marks with that level.
+  The decided effort never replaces a variant that the person chose, as in
+  the reference (`server/index.ts:7669`).
+  - Problem in the reference: the effort ladder of Devin is found by the
+    driver name: `devinVariantEfforts` returns nothing unless
+    `instance.driverKind === "devinAgent"` (`server/decider/turn-effort.ts:66`,
+    commit `9dcbc4ac10`). The capability `modelVariants` cannot say that
+    the variants are effort levels. Only exact effort names count (`:68`),
+    so a default variant named after the model (`swe-2-1-medium` in the
+    test) is lost as the middle level. The same pull request first changed
+    the shared rule for each engine and then scoped it back to Devin. The
+    rule this breaks is the section 7 row "Engine CLIs change" of the
+    changelog and our `AGENTS.md` rule (never by a driver's name). Its
+    release row is "Sign-in to an engine, and engine CLIs that change"
+    (changelog section 5: v0.1.54, v0.1.101). The lost middle level is a
+    judgment call.
+  - Importance: low. This feature is "not planned" in our plan.

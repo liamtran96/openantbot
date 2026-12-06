@@ -39,6 +39,11 @@ The record of three parts of the reference project:
   counts a failure as "signed out" only from the engine's own sign-in
   signal. This update covers only what this range changes. The older
   ranges that are not read wait for the catch-up batch.
+- Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The
+  section "Changes up to `2bd09a761d` (v0.1.197)" lists the changes of the
+  range `26a102f16..2bd09a761d`: one shared check for a backup that cannot
+  take over, and the return of the old CLI engine. Its lines are at
+  `2bd09a761d`.
 - Rows of [`reference-features.md`](../reference-features.md), group "later":
   - "Backup models for each bot (up to 5); a backup engine for all bots;
     take-over when a usage limit is reached; recovery from a refused sign-in"
@@ -581,6 +586,110 @@ The other cites of that section did not move: `server/engine-memory.ts`
 (`:887-967`), `server/chat-notices.ts:94`, `server/runtime/store.ts:58`
 and `shared/limit-backup.ts:2` (its list changed, see the table).
 
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that change this feature. The range holds two releases: v0.1.196
+and v0.1.197 (`2bd09a761d`). Each line number in this section is at
+`2bd09a761d`. Two readers read the commits, and the lead checked the key
+claims against the code. The problem names are the rows of sections 5 and
+6 of [`../changelog.md`](../changelog.md).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The rule "can this backup take over" moves to `shared/`, so the server and the window run the same code. The refusal texts of the server do not change. The Simple "Backup AIs" card now marks a saved entry that cannot take over (a UI change, not read). Problem: section 6, "A bot at a usage limit" | `43859390f0` | v0.1.196 | `shared/recovery-compatibility.ts:1-22`; `server/automatic-recovery.ts:34-38`; `server/workspace.ts:16` | 3.1 (item 1 below) |
+| The window gets a subset of the capabilities, with no `customMcp`. So the window cannot see a backup that lacks the person's MCP servers, while the server refuses it at save and the take-over skips it | `43859390f0` | v0.1.196 | `server/harness/registry.ts:715-731`; `shared/recovery-compatibility.ts:12-13`, `:20`; `server/routes/bot-patch.ts:307`; `server/host/limit-takeover.ts:191-192` | 3.1 (item 2 below, new fact) |
+| `localComputerMcp` can be `"full-access"`. The recovery check still asks `=== true` | `b1eed9b1cb` | v0.1.196 | `server/contracts.ts:302-304`; `shared/recovery-compatibility.ts:20`; `server/host/limit-takeover.ts:45` | 3.1 (item 3 below) |
+| The old CLI engine (the steering engine) returns, with `grok-signals.ts` unchanged. `RETIRED_DRIVERS` holds only `cursorAgent`. `SUBSCRIPTION_DRIVERS` holds both the SDK coding engine and the old CLI engine. `REPORTED_DRIVERS` stays Claude, Codex and OpenCode. Problem: "A feature added, then removed or reversed" | `9364a21d41` | v0.1.196 | `server/harness/registry.ts:140-142`; `shared/limit-backup.ts:2`; `server/limit-resets.ts:22`; `server/drivers/acp/grok-signals.ts` | 3.6 (item 2), 3.11 (item 7) |
+
+1. **One shared check** (`43859390f0`). The new file
+   `shared/recovery-compatibility.ts` (22 lines) holds the rule:
+   - `supportsWorkspaceFiles(driverKind)` is false for 9 driver names:
+     `grok`, `openai-compat`, `minimax`, `mistral`, `cerebras`, `groq`,
+     `greenference`, `modelgo`, `meta`. It is true for each other name
+     (`:2-4`). `server/workspace.ts:16` only re-exports it.
+   - `RECOVERY_TOOLS` has 10 flags: `agentsMcp`, `computerMcp`,
+     `composioMcp`, `dataMcp`, `emailMcp`, `deviceMcp`, `browserMcp`,
+     `localComputerMcp`, `customMcp`, `images` (`:12-13`).
+   - `recoveryCapabilityProblem(from, to)` gives `"workspace"` when the two
+     "works in files" values differ, in both directions. Then it gives
+     `"tools"` when a flag is `true` on `from` and not `true` on `to`. Else
+     it gives `null` (`:18-22`).
+
+   The server wrapper `recoveryCapabilityError` keeps its texts: "The
+   backup cannot use the same workspace." and "The backup does not support
+   all of this AI's tools and attachments."
+   (`server/automatic-recovery.ts:34-38`). Its callers do not change: the
+   save of a bot's list (`server/routes/bot-patch.ts:306-309`), the save of
+   an image model (`:258-263`), the limit take-over
+   (`server/host/limit-takeover.ts:191-192`), the quota switch
+   (`server/quota-switch.ts:150-153`), the resend between bots
+   (`server/host/peer-limit-resend.ts:207`) and a route of
+   `server/index.ts:8428`. The commit message: "The backup list showed
+   every saved entry as usable, while the failover path already skipped
+   entries ... instead of waiting for a silent skip at failover."
+
+   When the check runs:
+   - at the save of a bot's list, for a new entry only. An entry saved
+     before stays (`server/routes/bot-patch.ts:293`, `:304-306`). A change
+     of the main model does not check the list again on the server;
+   - at each take-over, which skips such an entry with `why:
+     "missing-capability"` (`server/host/limit-takeover.ts:191-192`);
+   - now also in the Simple card of the window, for each saved entry.
+
+   The installation backup (`PUT /api/config`) still has no such check (no
+   caller in `server/routes/config.ts`).
+2. **The window checks a subset of the capabilities** (new fact). The
+   window gets the capabilities of each engine from `registry.describe`,
+   which copies a fixed set of keys (`server/harness/registry.ts:715-731`).
+   That set has no `customMcp`. So in the window
+   `from.capabilities.customMcp` is never `true`, and the check skips that
+   flag (`shared/recovery-compatibility.ts:20`). The server passes the raw
+   adapter capabilities (`server/routes/bot-patch.ts:307`;
+   `server/host/limit-takeover.ts:45`). Result: the card shows no mark for
+   a backup that lacks the person's MCP servers, but the server refuses it
+   at save and the take-over skips it. The silent skip stays for this one
+   flag, for an entry saved before v0.1.186 or kept after a change of the
+   main model.
+3. **`localComputerMcp` with three values** (`b1eed9b1cb`). The flag can be
+   `"full-access"` (`server/contracts.ts:302-304`). The check asks `===
+   true` (`shared/recovery-compatibility.ts:20`), and the server gives it
+   the raw capabilities (`server/host/limit-takeover.ts:45`). So a main
+   engine with `true` cannot take a `"full-access"` backup (the SDK coding
+   engine), and a `"full-access"` main engine does not ask a backup for
+   the flag. The result is the same as with the old value `false`. The
+   window gets `localComputerMcp === true` from `registry.describe`
+   (`server/harness/registry.ts:728`), so both sides agree.
+
+This is better for the problem of section 6, "A bot at a usage limit"
+(v0.1.166, v0.1.175, v0.1.190): the person now sees most bad entries.
+These gaps stay: the `customMcp` gap of item 2, the installation backup,
+and no check of the list again when the main model changes. The
+"workspace" part is still a list of driver names
+(`shared/recovery-compatibility.ts:2-4`), now read by the server and the
+window. A new API-only driver that is not on the list counts as one that
+works in files.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `2bd09a761d` |
+|---|---|---|
+| 965 | `recoveryCapabilityError`, `automatic-recovery.ts:34-43` | `server/automatic-recovery.ts:34-38`, which calls `recoveryCapabilityProblem` (`shared/recovery-compatibility.ts:18-22`). The tool flags are at `:12-13` |
+| 526 | Two ACP engines are gone | The old CLI engine is back (`9364a21d41`). `RETIRED_DRIVERS` holds only `cursorAgent` (`server/harness/registry.ts:140-142`) |
+| 527 | `SUBSCRIPTION_DRIVERS` has the SDK coding engine in place of the old one | It has both (`shared/limit-backup.ts:2`) |
+| 528 | The rule of v0.1.186 that a short throttle is a rate limit left with the old CLI engine | It is back for the old CLI engine only (`server/drivers/acp/grok-signals.ts`, unchanged since `eb9059671`) |
+| 2500 | Still open: the installation backup has no such check | Still open. A saved entry that cannot take over is now marked in the Simple card, except for `customMcp` (items 1 and 2) |
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/harness/registry.ts:139-143` | `:139-142` (changed: only `cursorAgent`) |
+| `shared/limit-backup.ts:2` | `:2` (changed: `grokAgent` again) |
+| `server/index.ts:8297`; `:8360`; `:8378`; `:8404-8418`; `:8419` | `:8298`; `:8361`; `:8379`; `:8405-8419`; `:8420` |
+| `server/drivers/acp/core.ts:500`; `:1362-1380` | `:501`; `:1363-1381` |
+
 ## 2. Files read completely
 
 Line counts are from `wc -l` at `83d18e3af`. "Ranges" means that the reader
@@ -732,6 +841,11 @@ Read in ranges:
   `server/routine-recovery.ts:80-130`, `server/host/setup-recovered.ts`
   (all), and the cited lines of `server/drivers/claude.ts` and
   `server/index.ts`.
+- At `2bd09a761d` (the update to v0.1.197): `shared/recovery-compatibility.ts`
+  (22, all), `shared/recovery-compatibility.test.ts` (28, all),
+  `server/automatic-recovery.ts` (38, all), the diff of `43859390f0`, and
+  `server/routes/bot-patch.ts:250-315`, `server/host/limit-takeover.ts:175-215`,
+  `server/quota-switch.ts:140-165`, `server/harness/registry.ts:712-732`.
 - `server/drivers/acp/opencode-go.ts` (855): 536-620, 705-745.
 - `server/drivers/acp/acp.test.ts` (3777): test titles, 2680-2697,
   3195-3231.

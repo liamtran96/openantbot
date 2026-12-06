@@ -39,6 +39,10 @@ signs them in and out, with one or more accounts for each engine.
   section "Changes up to `26a102f16` (v0.1.195)" lists the changes of this
   feature in the range `eb9059671..26a102f16`. Its lines are at
   `26a102f16`.
+- Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The
+  section "Changes up to `2bd09a761d` (v0.1.197)" lists the changes of
+  this feature in the range `26a102f16..2bd09a761d`. Its lines are at
+  `2bd09a761d`. The other line numbers stay at their commit.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -1580,6 +1584,165 @@ The lines of `server/store.ts:1653-1683` and
   (`server/routes/instances.ts:144`, `:151`, `:157`;
   `server/claude-sign-in-viewer.ts:15-18`, `:21-23`; `5f7eee71ea`,
   v0.1.195). A proxied request or a paired device always gets `in-app`.
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that change this feature. The range holds the tags v0.1.196 and
+v0.1.197. Each line number in this section is at `2bd09a761d`, the tag
+v0.1.197. Three readers read the commits, and the lead checked the key
+claims against the code. "New fact" means that this file did not describe
+the part before.
+
+Names: "the subscription CLI engine" is the ACP engine of
+`server/drivers/acp/grok.ts` (driver kind `grokAgent`). The section of
+v0.1.195 calls it "the removed CLI engine". "The SDK coding engine" is the
+engine in `server/drivers/grok-build/` (`grokBuild`).
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The subscription CLI engine returns next to the SDK coding engine, with the name "Grok (SuperGrok)". Its sign-in (`grok login --device-auth`), device-code rule, PATH folder and engine home return. Section 5: "A feature added, then removed or reversed" (removed in v0.1.194) | `9364a21d41` | v0.1.196 | `server/drivers/builtIn.ts:6`, `:37`; `server/instance-fleets.ts:29`, `:72`; `shared/device-sign-in.ts:10`, `:45-53`; `server/engine-homes/layout.ts:68`; `server/drivers/acp/grok.ts:513` | 3.1, 3.6, 4.2, 4.3 (item 1 below) |
+| A saved instance of the subscription CLI engine is no longer retired. Only `cursorAgent` stays in `RETIRED_DRIVERS` | `9364a21d41` | v0.1.196 | `server/harness/registry.ts:140-142` | 3.1 "Entries and shadows" |
+| The lists by driver name get `grokAgent` again: resume, the process budget, the `edits` level, the engine's own reviewer, the tool selection kind, the picture tools, the command allowlist, the usage backups and the rank | `9364a21d41` | v0.1.196 | `server/runtime/capabilities.ts:25`; `server/process-room.ts:17-21`; `packages/phone-protocol/src/approval-mode.ts:24`, `:45`; `shared/tool-scope-support.ts:5`; `shared/engine-images.ts:40`; `server/index.ts:1074`; `shared/limit-backup.ts:2`; `shared/ai-ranking.ts:26-28` | 3.1, 3.16 (item 1 below) |
+| The usage read of the subscription CLI engine does not return. Nothing reads its sign-in file or calls a usage endpoint | `9364a21d41` | v0.1.196 | `server/engine-limits.ts:38` (no `grokAgent`) | 3.9 |
+| A ChatGPT plan account on a server of the person's own (npm, npx, Docker, Podman) signs in with Codex's device code, unless its folder already holds a browser sign-in. Section 5: "Sign-in to an engine, and engine CLIs that change" | `c2fe3f84b4` | v0.1.196 | `server/drivers/codex-account-home.ts:35-45`; `server/environment.ts:117-123`; `server/drivers/codex.ts:218`, `:237`, `:241` | 3.6, 3.8 (item 2 below) |
+| The plan usage read of such an account reads its own Codex home | `c2fe3f84b4` | v0.1.196 | `server/plan-usage.ts:145`, `:150` | 3.9 |
+| The status probe of a custom ACP instance can run `config.versionCommand` in place of `cli --version`. The Settings Test does not read it | `9f2894e7fb` | v0.1.196 | `server/drivers/acp/version-probe.ts:16`; `server/drivers/acp/custom.ts:44-50`; `server/cli-probe-cache.ts:147` | "The CLI test" (item 3 below) |
+| The npm package lists the Claude Agent SDK and the SDK of the SDK coding engine in its dependencies. Before, a server installed from npm could not start Claude or SDK coding engine bots | `bd02156557` | v0.1.197 | `scripts/build-npm-package.mjs:52-64`; `server/drivers/claude-sdk.ts:25-37`; `server/drivers/grok-build/bridge.ts:22-28` | new fact (item 4 below) |
+
+1. **The subscription CLI engine returns** (`9364a21d41`, first in
+   v0.1.196). Commit `08555d2757` (v0.1.194) deleted it. The restored
+   files are the deleted files:
+   - `grok-follow-up.ts`, `grok-sign-in.ts` and `grok-signals.ts` are the
+     same, byte for byte, as at `08555d2757^`.
+   - `grok.ts` at `08555d2757^` is the same as at `eb9059671`. So each
+     fact of this file about `grok.ts` that was read at `eb9059671` is true
+     again. The lines move: old 15-273 by +1, old 274-630 by +5, old
+     631-636 by +7, old 637-659 by +8.
+   - Only 14 lines of `grok.ts` are new. The display name is "Grok
+     (SuperGrok)" (`server/drivers/acp/grok.ts:513`, `:523`). The engine's
+     picture tools are read and disabled (item 1 of the v0.1.197 section
+     of [`acp-engine-details.md`](acp-engine-details.md)).
+   - The reason, from a document page of the reference
+     (`docs/grok-build.md`, "Grok (SuperGrok) and saved Cursor engines"):
+     "a SuperGrok subscriber's linked Grok Build account is Free, and Grok
+     Build's backend refuses Free accounts". Saved `grok` instances "work
+     again as they were, with their sessions".
+   - The SDK coding engine stays first where both are ready
+     (`shared/ai-ranking.ts:26-28`).
+   - The sign-in check only stats `auth.json`. Nothing reads its content
+     (`server/drivers/acp/grok-sign-in.ts:1-2`, `:43`). That is better
+     than at `eb9059671`, where the usage read read `GROK_HOME`
+     (`server/plan-usage.ts:809` at `08555d2757^`).
+   - Problem P962 returns: `ensureGrokInjectSlug` writes an `api_key`
+     into `config.toml` with no file mode (`server/drivers/acp/grok.ts:248`,
+     `:252`). In the same file, `ensureGrokSteer` writes `config.toml` at
+     mode 0600 (`grok.ts:410-414`).
+2. **A ChatGPT plan account on a server of the person's own signs in with
+   a device code** (`c2fe3f84b4`). `chatgptAccountSignsInByDevice(config,
+   env, instanceId?)` decides the method in this order
+   (`server/drivers/codex-account-home.ts:35-45`):
+   1. Not `authMode: "chatgpt-plan"`: no device code (`:41`).
+   2. A hosted workspace or a Cloud home: device code (`:42`). This rule
+      does not change.
+   3. The server of the desktop app (`OMB_DESKTOP_PARENT === "1"`) or a
+      source checkout: the browser sign-in (`:43`). `serverInstall` tells
+      the install kind (`server/environment.ts:117-123`).
+   4. Each other server (a global npm install, npx, Docker, Podman): device
+      code, unless the account folder already holds the browser sign-in
+      file `credentials.json` (`codex-account-home.ts:44`). The comment
+      says: "so nobody is signed out" (`:33-34`).
+
+   The Codex driver decides at each `create`, and it does not store the
+   method (`server/drivers/codex.ts:218`). With the device method,
+   `CODEX_HOME` is `<account folder>/codex` (`codex.ts:237`). Codex's own
+   login writes `auth.json` there. The folder has mode 0700, and
+   `auth.json` is never a link (`server/drivers/codex-shared-home.ts:16-17`,
+   `:85`). The server user's own Codex setup (`config.toml`, skills,
+   plugins, MCP sign-ins) is linked into that home (`codex.ts:240-242`).
+   `AGENTS.md` is not (`codex-shared-home.ts:23-24`). Before this commit,
+   such a server used the browser method, and nothing was linked.
+
+   The commit message gives the cause: the change of v0.1.193 "ChatGPT plan
+   has its own sign-in again" left a server with only the browser sign-in.
+   That sign-in cannot finish from a remote browser.
+
+   Two risks, read from the code and not run:
+   - One data folder that the desktop app and an npm server both open can
+     use two methods. The browser method reads `credentials.json`, and the
+     device method reads `auth.json`, in one folder (`codex.ts:237`). So an
+     account can look signed out after a change of the install kind.
+   - A global npm install on the person's own laptop also gets the device
+     code, although a browser on that computer could finish the browser
+     sign-in (`codex-account-home.ts:43-44`).
+3. **The CLI test and `versionCommand`** (`9f2894e7fb`). Only the status
+   probe of the custom ACP adapter reads `config.versionCommand`
+   (`server/drivers/acp/version-probe.ts:16`). The Settings Test of
+   `server/cli-probe.ts` does not read it (`git grep versionCommand` finds
+   no other reader). The probe passes no argument, and the desktop probe
+   cache keeps only a probe with exactly one argument (`--version` or
+   `--help`) (`server/cli-probe-cache.ts:147`). So the answer of a
+   `versionCommand` probe is never kept, and it runs again at each status
+   read. [`acp-core.md`](acp-core.md) has the probe.
+4. **The npm package ships the two engine SDKs** (`bd02156557`, v0.1.197).
+   The build script writes the `package.json` of the npm package. Its
+   `dependencies` hold only the packages that are never bundled
+   (`scripts/build-npm-package.mjs:52-64`): two native addons,
+   `@1password/sdk`, and now `@anthropic-ai/claude-agent-sdk` and
+   `@cursor/sdk`. The server loads the two SDKs by name at run time:
+   `loadClaudeSdk` (`server/drivers/claude-sdk.ts:25-37`) and the bridge
+   of the SDK coding engine (`server/drivers/grok-build/bridge.ts:22-28`).
+   The commit message says: "servers installed from npm could not start
+   Claude or Grok Build bots". The SDK coding engine came in v0.1.194
+   (`b9f47c2692`), and the Claude driver moved to its SDK in v0.1.195
+   (`963b643762`). So the npm package of v0.1.194 to v0.1.196 missed at
+   least one of the two SDKs. This range comes from the dates of the
+   commits, not from a run of the package.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `2bd09a761d` |
+|---|---|---|
+| 1393 (row "Two engines are removed") | The removed CLI engine is gone | It is back in v0.1.196 (`9364a21d41`). The Cursor ACP engine stays removed |
+| 1394 (row "A saved instance of a removed kind") | Both kinds are retired | Only `cursorAgent` (`server/harness/registry.ts:140-142`) |
+| 1531 (row 3288) | "The row of the removed CLI engine: Removed" | The row is true again (`grok login --device-auth`, `GROK_HOME`, sign-out). The row of the SDK coding engine is a second row |
+| 1532 (row 3361-3373) | Rules of `codex`, `kimi` and `grokBuild` | Also `grok` (`shared/device-sign-in.ts:45-53`) |
+| 1535 (row 3902) | The instances `grok` and `cursor` leave the default fleet | `grok` (driver `grokAgent`) is back (`server/instance-fleets.ts:29`, `:72`) |
+| 1536 (row 4649) | `"codex" \| "kimi" \| "grokBuild"` | `"codex" \| "grok" \| "kimi" \| "grokBuild"` (`shared/device-sign-in.ts:10`) |
+| 1537 (row 4665) | No driver reads `GROK_HOME` (`drivers: []`) | `drivers: ["grokAgent"]` (`server/engine-homes/layout.ts:68`) |
+| 1563 | The `limit-backup` set holds `grokBuild` in place of `grokAgent` | It holds both (`shared/limit-backup.ts:2`) |
+| 2779 (section 3.6, row "ChatGPT plan account") | Codex's `auth.json` on a Cloud | Also on a server of the person's own (`server/drivers/codex-account-home.ts:35-45`; item 2) |
+| 2997 ("The four kinds of Codex account", row "ChatGPT plan, device sign-in") | A plan on a Cloud or a hosted workspace | Also a server of the person's own (npm, npx, Docker, Podman) that holds no browser sign-in yet (item 2) |
+| 3428 ("Device sign-in on a Cloud") | Where the browser cannot call back (a Cloud, a hosted workspace) | Also a server of the person's own. The account home is 0700, and `auth.json` is never a link (`server/drivers/codex-shared-home.ts:16-17`, `:85`). The server user's Codex setup is linked in, and `AGENTS.md` is not (item 2) |
+| 4723 ("Files on disk", row `<DATA_DIR>/providers/chatgpt-plan/<sha256(id)>/codex/`) | Codex, for the device sign-in on a Cloud | Also on a server of the person's own (item 2) |
+| The paragraph `chatgptAccountSignsInByDevice(config, env)` (section 3.8) | True only on a hosted workspace or a Cloud home (`codex-account-home.ts:23-27`) | Also on a built server that the desktop app did not start (item 2) |
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`. A row
+marked "changed" means that the code of the line changed too:
+
+| Cite at `26a102f16` | Line at `2bd09a761d` |
+|---|---|
+| `server/harness/registry.ts:139-143` | `:139-142`, and only `cursorAgent` is in it |
+| `server/drivers/grok-build/driver.ts:124-193` | `:124-195` |
+| `server/drivers/builtIn.ts:35` | `:36` |
+| `shared/device-sign-in.ts:9`; `:61`; `:99-114` | `:10` (changed: `grok` is back); `:71`; `:109-124` |
+| `server/contracts.ts:411-413`; `:415-421`; `:520-537`; `:679` | `:412-414`; `:416-422`; `:521-538`; `:680` |
+| `server/instance-fleets.ts:42` | `:43` |
+| `server/engine-memory.ts:57`; `shared/limit-backup.ts:2`; `packages/phone-protocol/src/limit-reset.ts:42` | the same lines, changed: each one names `grokAgent` (or `grok`) again |
+| `server/workspace-backup-policy.ts:47-48` | `:47-54` |
+
+Not verified:
+
+- The file mode of Codex's own `auth.json`. The vendor CLI writes it. Only
+  the folder mode 0700 is checked (`server/drivers/codex-shared-home.ts:85`).
+- The risk of item 2 (an account that looks signed out after a change of
+  the install kind) is read from the code, not run.
+- The error text "Cannot find module" for the npm fault of item 4. It comes
+  from the task of this batch, not from the reference. The commit message
+  of `bd02156557` says only "could not start Claude or Grok Build bots".
+- Which releases of the npm package missed which SDK. Item 4 derives the
+  range from the dates of the commits.
 
 ## 2. Files read completely
 

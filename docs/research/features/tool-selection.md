@@ -5,7 +5,7 @@ deny lists of a bot for native tools and MCP tools, the selector syntax, the
 sub-names of the agent tools, the MCP gate, the "Tool selection" card of the
 Access settings, and the table of engine support.
 
-- Reference project: the local clone, four commits.
+- Reference project: the local clone, five commits.
   - `83d18e3af`: all parts, unless the text names another commit.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that has the mark "(changed
@@ -20,6 +20,10 @@ Access settings, and the table of engine support.
     to `26a102f16` (v0.1.195)". Updated on 2026-12-05 to commit
     `26a102f16`, the tag v0.1.195. Only what the range
     `eb9059671..26a102f16` changes was updated.
+  - `2bd09a761d` (2026-12-06, the tag v0.1.197): the section "Changes up
+    to `2bd09a761d` (v0.1.197)". Updated on 2026-12-06 to commit
+    `2bd09a761d`. Only what the range `26a102f16..2bd09a761d` changes was
+    updated.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -317,6 +321,50 @@ Line counts at `26a102f16`: `server/mcp-gate.ts` 502,
 `server/drivers/chat-mcp-tools.ts` 931, `shared/tool-scope-support.ts` 24.
 The file `server/drivers/acp/grok.ts` is deleted, so each cite of it in
 this file is a cite of a file that no longer exists.
+
+## Changes up to `2bd09a761d` (v0.1.197)
+
+This section reads the commits of the range `26a102f16..2bd09a761d`
+(batch 21) that change this feature. Each line number in this section is at
+`2bd09a761d`, the tag v0.1.197. The lead checked the key claims against
+the code.
+
+1. **The support table gets `grokAgent` again** (commit `9364a21d41`,
+   v0.1.196). The ACP coding CLI of `server/drivers/acp/grok.ts` comes
+   back with `grokAgent: "native-and-mcp"` (`shared/tool-scope-support.ts:5`).
+   The table has 31 entries: 11 `native-and-mcp` and 20 `mcp`. The native
+   narrowing of this engine is its curated profile `grokToolScopeProfile`
+   (`server/drivers/acp/grok.ts:348-372`), the same code as at
+   `eb9059671`. The adapter sets `toolScopeSessionParams` and
+   `toolScopeCacheKey` again (`grok.ts:569`, `:576`). So each cite of
+   `grok.ts` in this file at `eb9059671` describes live code again, with
+   the line map of item 1 of the section of v0.1.197 of
+   [`acp-engine-details.md`](acp-engine-details.md). The UI of the
+   "Tool selection" card names this engine again (one UI change, not read).
+2. **An own server behind a tool-selection gate keeps its place in the
+   tool budget** (commit `d127b14d0d`, v0.1.196). On the native
+   Antigravity CLI, a session over its tool budget makes the relayed
+   servers yield first. A server of the reference that a tool selection
+   puts behind the MCP gate is relayed too, but it does not yield.
+   `gatedOwnList` finds it by the `OMB_GATE_UPSTREAM` of the gate and reads
+   the list of the own server behind it
+   (`server/drivers/session-tool-budget.ts:47-57`, `:77-78`, `:90-92`).
+   The share is sized from the relay's recorded list, else from that list
+   (`:78`). This does not change which tools a scope lets through.
+   [`agent-tools.md`](agent-tools.md) has the whole change of the budget.
+
+Statements of this file that the range makes wrong (the line is the line
+of this file):
+
+| Line | Old text | At `2bd09a761d` |
+|---|---|---|
+| 265, 703 | The table has 30 entries: 10 `native-and-mcp` (no `grokAgent`) and 20 `mcp` | 31 entries: 11 `native-and-mcp` with `grokAgent`, and 20 `mcp` with `grokBuild` and no `cursorAgent` (item 1) |
+| 322-323 | `server/drivers/acp/grok.ts` is deleted | It is back (item 1) |
+
+Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
+`server/drivers/acp/core.ts:100` is now `:101`, and
+`server/routes/bot-patch.ts:400-401` is now `:424-425`.
+`shared/tool-scope-support.ts:5` changed (item 1). The file has 24 lines.
 
 ## 2. Files read completely
 
