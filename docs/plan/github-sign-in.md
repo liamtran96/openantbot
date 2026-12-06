@@ -5,7 +5,9 @@ The proposals from the research file
 (batch 9, reference commit `140172d88`, updated on 2026-12-01 to commit
 `54a74441f`, the tag v0.1.190). Updated on 2026-12-05 to commit
 `26a102f16`, the tag v0.1.195. Only what the range from `eb9059671`
-changes was updated. The steps, the pull requests and the
+changes was updated. Updated on 2026-12-06 to commit `68e42e6e61`, the
+tag v0.1.198, only for the notes of the batches 20 to 22 (section "Update
+to `68e42e6e61` (v0.1.198), batch 23"). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -244,3 +246,38 @@ below is at `26a102f16`.
     `server/env-path.ts:222-240` (at `140172d88`) were not mapped. In this
     range `server/github/gh-cli.ts` does not move, and a line of
     `server/env-path.ts` from 67 at `eb9059671` is 4 lower.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+From the section "Changes up to `68e42e6e61` (v0.1.198), batch 23" of
+[`../research/features/github-sign-in.md`](../research/features/github-sign-in.md).
+No commit of the range from `26a102f16` to `68e42e6e61` changes the
+sign-in, the git of a bot or the push guard. So this update has no new
+proposal, and no proposal becomes wrong or not needed. Each line number
+below is at `68e42e6e61`.
+
+- **New fact for P480.** Since `6a5d8a1370` (v0.1.198) the Vault masks a
+  saved login only in the text of the bots that may use it. The GitHub
+  token does not change rule: each token of each audience is masked in the
+  text of every bot (`server/vault-store.ts:595`), and a token that the
+  sign-in gives out is held for all bots (`server/vault-store.ts:655`,
+  `server/index.ts:12002`). The cap of 500 held values stays
+  (`server/vault-store.ts:616`, `:670`).
+- **Lines that moved.**
+  - P475: `server/vault-store.ts:262-267` is `:263-268`, and `:582-587` is
+    `:583-588`.
+  - P480: `server/vault-store.ts:593` (the cap) is `:616`, and `:635-637`
+    (the removal of the oldest value) is `:670`.
+  - P997: `server/vault-store.ts:262-267` is `:263-268`.
+  - P1003: `server/vault-store.ts:577-579` is `:578-580`, and `:464-469`
+    is `:465-470`.
+  - P1010: `server/routes/bot-skills.ts:106-111` (at `26a102f16`) is
+    `:107-112`.
+  - P471: the composition `server/index.ts:12034` is `:12002`.
+  - P478: the `.cmd` rule of `server/env-path.ts:222-240` (at
+    `140172d88`) is at `:238-241` and `:449`.
+- **Correction of the update to `26a102f16`.** The research file said
+  that `server/env-path.ts` drops two install folders of removed engines.
+  One of those engines came back in v0.1.196 (`9364a21d41`), and its folder
+  is in both lists again (`server/env-path.ts:32`, `:63`). The plan does
+  not depend on this fact.

@@ -1,5 +1,7 @@
 # App settings: the `app_settings` bot tool
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23". Its line numbers are at `68e42e6e61`. `server/app-settings/`, `server/drivers/agents-call.ts`, `server/direct-apply.ts`, `server/routes/app-settings.ts`, `shared/settings-places.ts` and `packages/phone-protocol/src/app-settings.ts` do not change from `2bd09a761d` to `68e42e6e61` (`git diff --stat`).
+
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the commits `195b34604c` and `f04486c6e3` of the range `26a102f16..2bd09a761d`. Its line numbers are at `2bd09a761d`.
 
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change an entry, a rule, a route or a cited line of this feature. Its line numbers are at `26a102f16`.
@@ -122,6 +124,57 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
+for this file. Each fact was checked again at `68e42e6e61` (the tag
+v0.1.198), and each line number in this section is at that commit.
+
+1. **Two more flags with no `app_settings` entry.** `placesWorkTogether`
+   and `moveBetweenPlaces` (both v0.1.198) are in the config schema
+   (`server/config.ts:214`). A search of `server/app-settings/` and
+   `packages/phone-protocol/src/app-settings*.ts` finds neither name, nor
+   `allPlaces`. So a bot cannot change them with `app_settings`. The flags
+   are in [`environments-and-flags.md`](environments-and-flags.md),
+   section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
+2. **The card `other-computers` has a new label** (`5b4ddefcad`, first in
+   v0.1.195). The label is now "Let my other computers connect", not "Your
+   other computers" (`server/app-settings/cards.ts:22`). Its text starts
+   with the same words (`:25`). Its guide now says "Add a device →
+   Computer", not "Add a computer" (`:26`). The commit message: the
+   strings now "name what the Devices page shows". The "No card shown"
+   answer of 3.8 item 3 uses the label (`cards.ts:51-53`), so its text
+   changes too.
+3. **A read of the settings is "the app is open" for the daily
+   check-in.** `GET /api/config` calls `deps.opened?.()` before it answers
+   (`server/routes/config.ts:115-116`, `:159-162`). The server wires
+   `opened` to the daily check-in (`server/index.ts:12170`). The writes of
+   `app_settings` go through `PUT /api/config` (`server/app-settings/registry.ts:395`),
+   which does not call `opened`. The check-in itself is in
+   [`environments-and-flags.md`](environments-and-flags.md), item 4 of the
+   section "Changes up to `26a102f16` (v0.1.195)".
+4. **No window preference for the chat text size.** The place
+   `tool-calls` (Settings → Appearance → Chat) has the words "text size",
+   "font size" and "larger text" (`shared/settings-places.ts:112`). But
+   `WINDOW_PREFS` has no key for the text size
+   (`packages/phone-protocol/src/app-settings.ts:37-66`). So `app_settings`
+   can point the person to the place, but a bot cannot change the size.
+   It can change the font and the chat width (`:40-41`).
+5. **Notes that were already in this file.** The key `minimaxApiKey`
+   (item 2 of the v0.1.195 section) is still at
+   `server/app-settings/registry.ts:125`. `f04486c6e3` is the twin of
+   `6201bc8d27` (item 2 of the v0.1.197 section). `server/host/phones.ts`
+   changes lines 41 and 100 in place (item 4 of the v0.1.197 section).
+   `ownerWrote` now reads one routine with `routineHeld` when the manager
+   has it (`server/host/phones.ts:99-102`). No cited line of
+   `phones.ts` moves.
+6. **Lines that moved.** `docs/feature-flags.md:62` (the row of
+   `allPlaces`, cited at `2bd09a761d` in item 1.5 of the v0.1.197 section)
+   is now `:63`: the row of `placesWorkTogether` is at `:62`.
+   `server/index.ts:11586` (`allPlaces` in `GET /api/config`) is now
+   `:11584`. `server/routes/config.ts:158` (the call for the daily
+   check-in) is now `:161`.
 
 ## Changes up to `2bd09a761d` (v0.1.197)
 

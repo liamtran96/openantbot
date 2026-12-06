@@ -69,7 +69,7 @@ the reference project.
     later, so a crash can lose it. Read-on-open patches the thread in
     `bots.json`, then marks its feed rows in SQLite, with no shared
     transaction.
-  - Source: `server/registry-save.ts:48-64`; `server/store.ts:2008-2028`;
+  - Source: `server/registry-save.ts:48-64` (`:86-102` at `68e42e6e61`); `server/store.ts:2008-2028`;
     `server/routes/bot-settings.ts:190-192`.
 - **P318 (plan, step 13). The quiet rules are in the store.** The "done" hold
   (`owed`), the quiet-turn marks and the internal-turn marks are in the
@@ -480,7 +480,8 @@ proposal, written in each plan file.
   marks of a routine run (`server/automation-reports.ts:134`, P1244) and the
   map `resting` (`server/host/person-waits.ts:54`, P1250).
 - **P319 (a key from each maker).** The lending lift of a check-back uses
-  the key `check-back:<id>` (`server/host/cloud-lending-turns.ts:114`), and
+  the key `check-back:<id>` (`server/host/cloud-lending-turns.ts:114`;
+  `:115` at `68e42e6e61`), and
   an open card with the same key sends no second notification
   (`server/host/lending-lifts.ts:141-148`). This is the form of key that
   P319 proposes.
@@ -494,7 +495,8 @@ proposal, written in each plan file.
 - **The lending lift (no proposal).** We have no lent computer, so the new
   check-back card of `19699b33f6` is a research fact only. It adds one
   source of `approval` notifications on a personal Cloud home
-  (`server/host/cloud-lending-turns.ts:112-117`, `:148`,
+  (`server/host/cloud-lending-turns.ts:112-117`, `:148`; `:113-118`,
+  `:149` at `68e42e6e61`,
   `server/host/lending-lifts.ts:162`).
 
 ## Corrections for our documents (v0.1.193)
@@ -534,4 +536,26 @@ proposal changes and none is new.
   for notifications and the words "test notification" and "allow
   notifications" (`shared/settings-places.ts:102-104`). The status and the
   test are in the window.
+
+## Batch 23: the notes up to `68e42e6e61` (v0.1.198)
+
+The research file has the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23". Each line number here is at `68e42e6e61`. No maker, no feed
+route and no quiet rule changes, so no proposal changes and none is new.
+
+- **P1078** (a wait whose follow-up never started): the lines of
+  `server/wait-host.ts` do not move. Line 145 changes in place: the stored
+  notice masks its parameters for the bot of the wait. The `wait`
+  notification is still sent only for `"fired"` (`:148`).
+- **P1620 of [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md)**
+  (a notification masks every saved value): it is the proposal for the
+  "turn-failed" notification, which v0.1.198 masks for one bot only
+  (`server/index.ts:7910`, `:8465`). Our notifications follow P1620.
+- **P317, P318 and P322 (the saves).** The saves that can wait are at
+  `server/registry-save.ts:86-102` (cited `:48-64` and `:57-73`), and the
+  rollback of a failed save at `:33-37`. The wait is at most
+  `SAVE_LATER_MAX_MS = 1_000` (`server/save-batch.ts:60`). A kill writes
+  none of them (`:89-95`). The behaviour of the proposals does not change.
+- **P319** (a key from each maker): the lending lift of a check-back keeps
+  the key `check-back:<id>` (`server/host/cloud-lending-turns.ts:115`).
 

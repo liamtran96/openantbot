@@ -154,7 +154,8 @@ the reference project.
   driver.**
   - Why: `AGENTS.md` gates engine behaviour on capability flags, never on a
     driver's name. The reference uses a list of driver names
-    (`server/workspace.ts:16-18`).
+    (`server/workspace.ts:16-18` at `26a102f16`; at `68e42e6e61` the list
+    is in `shared/recovery-compatibility.ts:2-4`).
 - **P193 (step 11). Small rules for the thread record.**
   - One unit for the title length: characters. The reference counts UTF-16
     units at the route (`server/index.ts:13856`) and code points in the
@@ -867,3 +868,39 @@ prefix ZA. The main session gives the P-numbers.
     threads and counts one written row.
   - Why: a new thread of a bot with thousands of threads changes one row,
     not each row.
+
+## New proposals from batch 23 at `68e42e6e61` (v0.1.198)
+
+The main session gives the P-numbers. The agent numbered the proposals with
+the prefix ZF. The facts are in the research file, section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`.
+
+- **P1649 (step 11, with the secret masks). The author of a stored bot
+  message is a field of the call, not a lookup by thread.** The runtime
+  gives the bot id of the author to each write of a bot message and of a
+  tool event. The store does not find the bot from the thread id. A write
+  of a bot message with no author is a typed refusal.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the store masks a bot message for the
+    bot that `botByThread` finds when the message names no author
+    (`server/store.ts:1122`, `:1144`). The live events do the same
+    (`server/index.ts:6237`). The mask leaves raw a saved login value that
+    only other bots may use (`shared/redact.ts:149-157`). The lookup has a
+    known open risk: two bots with one thread id give the wrong bot
+    (`server/thread-bot-index.ts:25-26`). Then the mask is for the wrong
+    bot. The release problem: "A secret or an access right in the wrong
+    place" of section 5 (v0.1.198, `6a5d8a1370`: "mask a login only in the
+    text of the bots allowed to use it").
+  - Done when: a test writes a bot message in a thread that two bots
+    claim, and the mask is for the author that the call names.
+  - Why: a security rule does not depend on a lookup with a known open
+    risk.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist, batch 23
+
+- **P192:** the list of nine driver names moved to
+  `shared/recovery-compatibility.ts:2-4` in `43859390f0` (v0.1.196).
+  `server/workspace.ts:16` exports it again. The check of a backup engine
+  that takes over a turn also uses it (`:17-19`). So one capability flag
+  in our driver serves both the folder and the takeover check.

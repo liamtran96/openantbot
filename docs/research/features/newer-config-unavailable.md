@@ -17,6 +17,8 @@ Updated on 2026-12-03 to commit `b73c43d5e` (2026-12-02, the tag
 v0.1.192): the section "Changes up to `b73c43d5e` (v0.1.192)", with lines
 at `b73c43d5e`.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23", with lines at `68e42e6e61`. The commits from `26a102f16` to `68e42e6e61` are not read one by one for this file.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195: the section "Changes up to `26a102f16` (v0.1.195)", with lines at `26a102f16`. Only the commits from `eb9059671` to `26a102f16` are read for it. The commits from `b73c43d5e` to `eb9059671` are not read for this file, and its older citations are not mapped.
 
 This file adds to [`driver-contract.md`](driver-contract.md). It does
@@ -304,6 +306,40 @@ This update read the backend commits from `eb9059671` (v0.1.193) to
 5. **No change** to the load of 3.1, the registry build of 3.2, the save of
    3.6 or the export of 3.7. The export blanks `minimax.key`
    (`server/routes/config.ts:639`).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
+for this file, and checks the sections of `config.json` that the same notes
+name. Each line number in this section is at `68e42e6e61` (the tag
+v0.1.198).
+
+1. **Three new feature keys keep the rule.** `allPlaces` (v0.1.196),
+   `placesWorkTogether` and `moveBetweenPlaces` (v0.1.198) are in the
+   `features` schema, which is not strict: "a stale client's unknown flag
+   must be dropped, not fail the whole config" (`server/config.ts:184`,
+   `:214`). So an older release drops these keys at load, and its save
+   keeps them on disk (step 5 of 3.6).
+2. **A new sub-object in a section that is not strict.** The section
+   `composio` gets `personal: { orgId, orgName, projectId }` for a
+   personal key `uak_` (`server/config.ts:327-328`, `:427`; `4dd22cbbb6`,
+   v0.1.198). `composio` is a plain `z.object`, so a release before
+   v0.1.198 drops `personal` at load and reads `apiKey` alone. A save of
+   that release merges over the raw section, so `personal` stays on disk
+   (step 5 of 3.6). What an older release does with a `uak_` key in
+   `apiKey` is not verified here. See [`connected-apps.md`](connected-apps.md).
+3. **A newer `registry.db` is left alone.** The doctor check of the thread
+   rows (v0.1.198) answers "ok" for a file of a later schema: "Written by
+   a later release (schema N); this release leaves it alone and keeps rows
+   off" (`server/doctor/checks/registry-db.ts:48`). This is the rule of
+   this file for a data file that is not `config.json`. The rows are in
+   [`store-and-data-format.md`](store-and-data-format.md).
+4. **Notes that were already in this file.** `live.freeTalk`
+   (`b589990a92`) is item 3 of the section "Changes up to `26a102f16`
+   (v0.1.195)".
+5. **Not in this file (the desktop app).** The no-downgrade rule of the
+   install of an own server is in `electron/server-install.mjs`, which a
+   batch does not read (`MEMORY.md`, 2026-12-02).
 
 ## 2. Files read completely
 

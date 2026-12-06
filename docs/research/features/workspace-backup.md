@@ -1,5 +1,7 @@
 # The full backup of the workspace, encrypted, and its restore
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch 23. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23" checks the notes that batches 20, 21 and 22 left for this file, with lines at `68e42e6e61`. It has two corrections (sections 3.3 and 4.4) and four other points.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The section "Changes up to `68e42e6e61` (v0.1.198)" reads the owned commits of batch 22 in `2bd09a761d..68e42e6e61`, with lines at `68e42e6e61`. A mark "(changed in v0.1.198)" points to it.
 
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the owned commits of batch 21 in `26a102f16..2bd09a761d`, with lines at `2bd09a761d`. A mark "(changed in v0.1.196)" points to it. The section "Changes up to `26a102f16` (v0.1.195)" reads the commits from `eb9059671` to `26a102f16` that change the backup modules or a file that this file cites, with lines at `26a102f16`.
@@ -277,6 +279,57 @@ Lines of the section "Changes up to `2bd09a761d`" that moved:
 | `server/workspace-backup-policy.ts:62-64` (`grok-connector-key`) | `:71-73` |
 | `server/workspace-backup-policy.ts:65-66` (the mailbox rule) | `:74-75` |
 | `server/workspace-backup.ts:110-114` (the archive check) | `:110-114` (same) |
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes that the readers of batches 20, 21 and 22
+left for this file. Each line is at `68e42e6e61`, unless a line names
+another commit. Only the backend was read.
+
+1. **Correction: no file `perm-<id>.sock` is made now.** Section 3.3 item 1
+   says that the walk skips a `perm-<id>.sock`. The rule is still there
+   (`server/workspace-backup.ts:108`). But `8b015a5728` (first in v0.1.195)
+   removed the unused path of the broker socket. At `68e42e6e61` no file of
+   `server/`, `shared/` or `electron/` makes a name `perm-`. So the rule
+   matches no file of this release. It is a rule that nobody removes when
+   its file goes (P871).
+2. **`GROK_HOME` in the login check is live.** A reader of batch 20 said
+   that the name at `server/workspace-backup.ts:180` was left over from an
+   engine that was removed. At `68e42e6e61` the engine is there: its driver
+   sets `homeEnv: "GROK_HOME"` (`server/drivers/acp/grok.ts:77`, `:33-35`),
+   and the list of engine homes names it for the driver `grokAgent`
+   (`server/engine-homes/layout.ts:68`). The list of section 3.3 stays correct.
+3. **The list of credential rules in section 4.4 is at `54a74441f`.** At
+   `68e42e6e61` the rule also names `grok-connector-key`
+   (`server/workspace-backup-policy.ts:71-73`) and the mailbox store and
+   its key (`:74-75`, `:43-46`). The sections "Changes up to `26a102f16`"
+   and "Changes up to `eb9059671`" record when each one came.
+4. **A restore carries the settings of the places.** A restore takes every
+   key of `features` from the archive, except `sharedComputers`, which
+   stays as the destination has it (`server/workspace-backup-policy.ts:7-10`,
+   `:22`, `:32-39`). The flags of the places are in `features`
+   (`server/config.ts:214`). `placesWorkTogether` came in `2bd1249da9`
+   (v0.1.198). The list of flags says that `placesWorkTogether` is read
+   "from each place's own `config.json`", and that `allPlaces` and
+   `moveBetweenPlaces` are read "from this computer's own `config.json`
+   only" (`docs/feature-flags.md:62-64`). So a restore on a second computer
+   turns these flags on or off as on the source computer. This is the
+   same kind of fact as `daily-checkin.json` in P1563 of the plan.
+5. **The memory in a backup is masked for its own bot only**
+   (`6a5d8a1370`, first in v0.1.198). The server masks each write of a
+   bot's `MEMORY.md` with `redactSecretsInText(text, botId)`. The comment
+   says that memory "travels in backups" (`server/workspace.ts:197-203`).
+   The mask leaves raw a saved login value that only other bots may use
+   (`shared/redact.ts:149-157`). The same rule masks the stored bot
+   messages (`server/message-redaction.ts:6-10`). So a backup can carry,
+   in the memory or the messages of a bot, a login value of another bot
+   in clear text. The archive is encrypted.
+6. **History: the first registry database was dropped for its backups.**
+   `c986ae827f` (in v0.1.194) dropped an earlier SQLite registry store. Its
+   message gives five reasons. One is: "backups copied private threads
+   raw". The design of v0.1.198 leaves `registry.db` out of the backup for
+   the same reason (point 1 of the section "Changes up to `68e42e6e61`
+   (v0.1.198)").
 
 ## Changes up to `2bd09a761d` (v0.1.197)
 
@@ -1621,3 +1674,11 @@ New facts for existing proposals:
   older commits and are not mapped.
 - At `26a102f16`: whether a restored `devs-reports.json` sends the reports
   of the source computer from the destination.
+- Batch 23: whether a restore makes the flags of the places act at once,
+  or only after a restart. The readers of `features` were not read.
+- Batch 23: whether a person can put a login value of one bot into the
+  memory of another bot in real use. The mask rule was read
+  (`shared/redact.ts:149-157`), No test of it was read.
+- Batch 23: what the first read after a restore does with the inode numbers
+  of `room-usage.json`. This stays open from the section "Changes up to
+  `68e42e6e61` (v0.1.198)".

@@ -6,6 +6,11 @@ modules and the route modules: how `server/index.ts` is split". Part 5 of
 [`../README.md`](../README.md). Step 7 of [`../../plan/README.md`](../../plan/README.md)
 (crates `bot-cli` and `bot-desktop`).
 
+Checked on 2026-12-06 at commit `68e42e6e61`, the tag v0.1.198, for the
+notes of batches 20 to 22 (batch 23). The section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23" has the result, with lines at
+`68e42e6e61`. That check does not read the whole range from `26a102f16`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This
 update reads only the commits from `eb9059671` to `26a102f16`, and changes
 only what they change. The commits from `b73c43d5e` to `eb9059671` (the tag
@@ -417,6 +422,101 @@ commits from `b73c43d5e` to `eb9059671` are not read for this file.
 - **A server file imports a desktop module** (`868c74cf8c`).
   `server/drivers/phone-proxy.ts` and `server/routes/phone-screen.ts`
   import `electron/android-transport.mjs`.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20 to 22 for this file against
+`68e42e6e61` (the tag v0.1.198). Each line number in this section is at
+`68e42e6e61`. This update does not read the whole range
+`26a102f16..68e42e6e61`. It reads only the files that the notes and the
+anchors above name.
+
+1. **`server/index.ts` is 15,150 lines.** The cap of the ratchet is the
+   same number (`scripts/testing/file-size-ratchet.test.ts:19`).
+2. **The order of shutdown did not change.** The anchors moved by one
+   line:
+
+   | Anchor | At `26a102f16` | At `68e42e6e61` |
+   |---|---|---|
+   | `utilityParentPort?.seal()`, first call after `listen` | `:15017` | `:15016` |
+   | `createGracefulShutdown({` | `:15075` | `:15074` |
+   | `bus.flushWithin(1_000)` | `:15140` | `:15139` |
+   | The SIGINT and SIGTERM handlers (one `for` line) | `:15150` | `:15149` |
+
+3. **The listen callback runs two more calls** (`c84d30bc90`,
+   `37ad3184ba`, both v0.1.198). After the log line it calls
+   `launchListening()` and then `startThreadRows()`
+   (`server/index.ts:15017`).
+   - `whenListening(work)` runs `work` when the server listens, or at once
+     if it listens already, under any server, not only the desktop app
+     (`server/perf/launch-probe.ts:31-34`). `launchListening` runs the
+     list one time (`:24-29`).
+   - The first caller is the doctor at start:
+     `doctorAtStart(DATA_DIR, serverVersion(), { listening: whenListening })`
+     (`server/index.ts:672`). So a part that the root builds before the
+     listener gets a hook for "after listen" as an argument.
+   - The module imports `electron/launch-probes.mjs` (`:6`) and watches
+     the launch only when `OMB_DESKTOP_PARENT=1` (`:11-13`).
+4. **The stop runs `closeThreadRows()`** after `flushLaterSaves()` and
+   `closeMessageDb()` (`server/index.ts:15133`). The maintenance flush of
+   a backup calls it too (`:11874`).
+5. **The store chooses its registry itself again** (`37ad3184ba`,
+   v0.1.198). Item 6 of the section "Changes up to `26a102f16`" is now
+   wrong: the field is `createRegistry(() => this)`
+   (`server/store.ts:269`), not `new JsonRegistry()`.
+   - `createRegistry` reads a switch: `OMB_THREAD_ROWS=off|shadow` from the
+     environment, else a remote flag that can only turn the rows off, else
+     the release default `shadow` (`server/thread-rows-switch.ts:17-25`,
+     `server/registry-dual.ts:248-255`).
+   - It keeps the newest registry in a module variable `active`
+     (`server/registry-dual.ts:244`). A newer `Store` retires the older
+     one (`:251`).
+   - The root does not pass the registry. It calls `startThreadRows()`
+     and `closeThreadRows()`, which act on that variable (`:258-266`,
+     `:283-285`). The health report reads `threadRowsHealth()` from the
+     same variable (`server/cloud-health.ts:371-372`,
+     `server/registry-dual.ts:288-291`).
+   - So three modules share one state through a module variable, not
+     through the root.
+6. **Item 4 is now partly wrong.** `9364a21d41` (v0.1.196) brought the CLI
+   engine `grokAgent` back. `RETIRED_DRIVERS` now holds only `cursorAgent`
+   (`server/harness/registry.ts:142-144`), and
+   `MANIFEST_REBUILT_DRIVERS` is `claudeAgent`, `grokAgent` and
+   `kimiAgent` (`:139`). The registry uses the table at `:249` and `:252`,
+   with the same fallback text. So a driver id can leave and come back,
+   and the table of retired ids changes with it.
+7. **The registry wraps each engine in eight layers.** `5cb1bf1b0d`
+   (v0.1.198, the restart hold) adds `withEngineGate` between
+   `withEngineMemory` and `withTurnScope` (`server/harness/registry.ts:261`,
+   `server/engine-gate.ts:79`).
+8. **Server files that import desktop modules.** 36 files under `server/`
+   that are not tests import a module from `electron/`, at `26a102f16` and
+   at `68e42e6e61` (a `git grep` of `from "../electron/` and deeper
+   forms). `server/drivers/phone-proxy.ts:2` and
+   `server/routes/phone-screen.ts:1` are two of them. So the item "A
+   server file imports a desktop module" above is one case of a common
+   pattern, not an exception. `server/host/README.md` and
+   `server/routes/README.md` do not name `electron/`.
+9. **`server/request-auth.ts` has 834 lines** (830 at `26a102f16`). The
+   mark `desktopViewer` is at `:26-28`, and it is set at `:815-821`: no
+   companion header, and the desktop owner capability or (with no desktop
+   token and `trustLocalBrowser`) the local browser. Its reader chooses
+   the Claude sign-in way (`server/claude-sign-in-viewer.ts:15-18`). The
+   rows of `CLIENT_ALLOW` from v0.1.194 are at `:353-354`, `:384`,
+   `:403-404` and `:464`. The rules of each route are in
+   [`security-model.md`](security-model.md).
+10. **Lines that moved.**
+    - The wiring of "share this computer": `createLanShare` is now on
+      `server/index.ts:777`, with `createTailnetShare`.
+      `createShareComputerRoutes` is in the line at `:12000`. Both are
+      imported at `:528`. `lanShare.start()` is at `:15016`, and
+      `lanShare.close()` is at `:15102`.
+    - The places proxy: the `Map` of sessions is at
+      `server/places/place-proxy.ts:255` (`:251`). `listenPlacePort` is
+      at `:490`, and its call `listenPlacePort(desktopParent)` is at
+      `:498` (`:471`).
+    - `RETIRED_DRIVERS` `:140-143` is now `:142-144`. The wrapper line
+      `:260` is now `:261`.
 
 ## 2. Files read completely
 
@@ -1554,3 +1654,11 @@ or a known problem of the reference.
   (line 19 is the cap; the other numbers change at each release) and
   `server/places/place-proxy.ts` (point 8). A cite of an older commit moves
   by the same amount only if it was still correct at `eb9059671`.
+- Batch 23: the other commits of `26a102f16..68e42e6e61` were not read
+  for this file. Only the files that the notes and the anchors name were
+  read at `68e42e6e61`.
+- Batch 23: whether a test checks the order of the eight engine layers
+  (`server/harness/registry.ts:261`). The tests were not searched.
+- Batch 23: which of the 36 server files that import from `electron/`
+  load code that runs only under the desktop app. Only the import lines
+  were read.

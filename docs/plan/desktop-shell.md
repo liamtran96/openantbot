@@ -2,7 +2,7 @@
 
 The proposals from the research file
 [`../research/features/desktop-shell.md`](../research/features/desktop-shell.md)
-(batch 12, reference commit `42f86aefd`). The steps, the pull requests and
+(batch 12, reference commit `42f86aefd`). The section "Update to `68e42e6e61` (v0.1.198), batch 23" adds facts at `68e42e6e61`. The steps, the pull requests and
 the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -439,3 +439,29 @@ below is at `54a74441f`. The research file has the section "Changes up to
     uses it, and a lint or a review rule refuses a bare `setInterval` in a
     component.
   - Our window has no poll now. This is a rule for the first poll.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The facts are in the research file, section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23". Each line number here is at `68e42e6e61`. This
+update has no new proposal, and no proposal becomes wrong. It does not map
+the older citations of this plan.
+
+- **P94 (updater rules), `docs/plan/composition-root.md`:** before an
+  update restarts the server, the updater of the shell ("Update all" or
+  the quiet install) takes a restart hold on the server
+  (`server/restart-hold.ts:6`, `:11`, `:56-70`;
+  `server/routes/update-check.ts:65-75`). The server gives the hold only
+  while no work runs, and then refuses each new turn with 409 and the code
+  `restarting` (`server/restart-hold.ts:79-81`). A hold that is not renewed
+  ends after 10 minutes. Under D10 an update of ours restarts the window
+  and the core together, so the same rule fits as one step in the core:
+  "wait until no turn runs, then refuse new turns with a typed refusal
+  until the restart". The other limits of the hold (what the busy count
+  leaves out, and no listener of `onRestart`) are in
+  [`../research/features/headless-server.md`](../research/features/headless-server.md).
+- **Composition (for the author):** the server of the reference imports
+  modules of its shell in 38 files that are not tests, for example
+  `server/drivers/phone-proxy.ts:2` and `server/routes/phone-screen.ts:1`
+  (`electron/android-transport.mjs`, since `868c74cf8c`). Our rule that
+  `bot-cli` is the only composition root already keeps this out.

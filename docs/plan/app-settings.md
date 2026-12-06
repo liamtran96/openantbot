@@ -1,5 +1,7 @@
 # Plan: App settings
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22: the section "Batch 23: the notes up to `68e42e6e61` (v0.1.198)" adds new facts for P290, P901 and P1600, with lines at `68e42e6e61`. It adds no proposal.
+
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "New proposals from the update to `2bd09a761d` (v0.1.197)" adds P1600, with lines at `2bd09a761d`.
 
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "New proposals from the update to `26a102f16` (v0.1.195)" adds P1559 and P1560, with lines at `26a102f16`.
@@ -520,3 +522,28 @@ The main session gives the P-numbers.
   place `office-network` (`shared/settings-places.ts:39`) is the same as
   at `26a102f16`. `f04486c6e3` is a twin of `6201bc8d27`. `allPlaces` has no
   place and no `app_settings` entry.
+
+## Batch 23: the notes up to `68e42e6e61` (v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line number here is at
+`68e42e6e61`. No file of `server/app-settings/` changes from
+`2bd09a761d` to `68e42e6e61`. This update adds no proposal.
+
+- **P290** (some settings are owner-only): the secure card still maps
+  `minimaxApiKey` to the section `minimax`
+  (`server/app-settings/registry.ts:125`).
+- **P901** (a bot sets only values that Settings can show): one more
+  place that a bot can name but not change. The place `tool-calls` has the
+  words "text size" (`shared/settings-places.ts:112`), and
+  `WINDOW_PREFS` has no key for the text size
+  (`packages/phone-protocol/src/app-settings.ts:37-66`).
+- **P1600** (a switch that only the desktop reads): `moveBetweenPlaces`
+  (v0.1.198) is a second flag that no server code reads. Its only reader
+  is the desktop (`electron/place-move-main.mjs:106`), and
+  `GET /api/config` sends it (`server/index.ts:11584`). `allPlaces` is
+  now at `server/index.ts:11584` too (was `:11586` at `2bd09a761d`).
+  `placesWorkTogether` (v0.1.198) is not such a case: the server reads it
+  (`server/index.ts:1403`). Its restore rule is P1651 of
+  [`environments-and-flags.md`](environments-and-flags.md).
+

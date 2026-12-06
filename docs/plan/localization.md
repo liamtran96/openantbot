@@ -1,6 +1,6 @@
 # Plan: Localization
 
-Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the update to v0.1.195" adds P1561 and new facts for P1228, with lines at `26a102f16`.
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of the batches 20 to 22 only (section "Update to `68e42e6e61` (v0.1.198), batch 23"). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the update to v0.1.195" adds P1561 and new facts for P1228, with lines at `26a102f16`.
 
 The proposals from the research file
 [`../research/features/localization.md`](../research/features/localization.md)
@@ -893,3 +893,24 @@ The facts are in the research file, section "Changes up to `26a102f16`
   kaf and the zero-width non-joiner,
   `server/saved-steps/screen-words.ts:117-121`). A table of languages can
   carry the normalizer rules of each language too.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The facts are in the research file, section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23". Each line number here is at `68e42e6e61`. This
+update has no new proposal, and no proposal becomes wrong. The lines that
+this plan cites in `server/chat-notices.ts`, `server/user-errors.ts`,
+`server/server-line-packs.ts` and `shared/announcements.ts` do not move.
+
+- **P736** (the form of server text on the wire): the restart hold of
+  v0.1.198 adds one more fixed English refusal with a code and no key.
+  `RESTARTING_REFUSAL` (`server/restart-hold.ts:8`) goes out with the code
+  `restarting` and status 409 (`server/index.ts:7077`,
+  `server/restart-hold.ts:79-81`, `server/routes/channels.ts:213-214`). So
+  a person who reads another language sees this sentence in English. Our
+  `runtime.error` with a code and a catalog key covers this case.
+- **P738** (one catalog): a new chat notice uses a key with an English copy
+  (`chat.notice.imageRouteFallback`, `server/chat-notices.ts:12`), and a
+  new activity row uses a server line (`server.email.moved`,
+  `server/email/host.ts:144`). The reference still writes server text in
+  the two forms that the main finding names.

@@ -11,6 +11,10 @@ query becomes SQL, the worker thread, CJK and Unicode text, and the limits.
   (`announcements/releases.json:7`). No release note after v0.1.182 is
   about this feature. The section "Changes up to `54a74441f` (v0.1.190)"
   gives the later changes to `54a74441f`, the tag v0.1.190 (2026-12-01).
+- Updated again on 2026-12-06 at commit `68e42e6e61`, the tag v0.1.198, by
+  batch 23. Only the notes of batches 20 to 22 for this file are read: the
+  section "Changes up to `68e42e6e61` (v0.1.198), batch 23". No search code
+  changed.
 - Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. Only the
   owned commits of batch 21 in `26a102f16..2bd09a761d` are read: the
   section "Changes up to `2bd09a761d` (v0.1.197)". No search code changed.
@@ -119,6 +123,56 @@ Terms:
   "search is busy, try again".
 - **Active path**: the branch of a conversation that the person sees now. A
   message on another branch is "off the active path".
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
+for this file in the "For other files" parts of their reports. Each fact was
+read again at `68e42e6e61` (the tag v0.1.198). Each line number in this
+section is at `68e42e6e61`.
+
+1. **The search code did not change.** `server/message-search-worker.ts`,
+   `server/message-search.worker.ts`, `server/message-search-query.ts`,
+   `server/cjk-search.ts` and `server/routes/threads.ts` have no diff from
+   `2bd09a761d` to `68e42e6e61`.
+2. **The lines of `server/workspace.ts` that this file cites moved.** A note
+   of batch 21 gave a move of -2 lines after line 16 (`43859390f0`,
+   v0.1.196, which moved `supportsWorkspaceFiles` to
+   `shared/recovery-compatibility.ts`). The read at `68e42e6e61` corrects
+   two ranges of the note: `syncMemoryIndex` has one more line than at
+   `fcce0b6de` (point 3), so the ranges that end after it move by -1, not
+   -2. Found by their text:
+
+   | Cited as (at `fcce0b6de`) | At `68e42e6e61` | Code |
+   |---|---|---|
+   | `:186` | `:184` | `MEMORY_FILE_MAX_BYTES`, 256 KiB |
+   | `:199-214`, `:207-214` | `:197-212`, `:205-212` | `writeMemoryFile`, then `indexWrittenMemoryFile`, whose error is ignored (`:210-211`) |
+   | `:233` | `:231` | `memoryIndexDates`, the date map in process memory |
+   | `:235-239` | `:233-237` | `searchableMemoryText`, which removes expired entries |
+   | `:241-258` | `:239-257` | `syncMemoryIndex` |
+   | `:249` | `:247` | the skip when the size and the whole-number mtime are the same |
+   | `:260-263` | `:259-262` | `searchMemoryFiles`, which runs the sync first |
+   | `:199-263` | `:197-262` | the memory index part of the table of section 7 |
+
+3. **The date map of the memory index has a limit** (`fed50f0254`, first
+   in v0.1.192). `syncMemoryIndex` keeps the date of at most 512 bots. When
+   a new bot comes and the map is full, the entry that was put in first is dropped (a later search does not move an entry)
+   (`server/workspace.ts:255`). A bot with no entry counts as "the date
+   changed", so its next memory search reads and indexes each of its
+   memory files again (`:241`, `:247-250`). So the full read of section
+   3.7, item 5, comes after a restart and also after 512 other bots
+   searched their memory. This changes section 3.7, item 5, and P527.
+4. **The brief of recent work still points at `session_search`.** The
+   facts of point 2 of the section "Changes up to `26a102f16`" hold at
+   `68e42e6e61`: the intro (`server/recent-work.ts:106-110`, the two ids at
+   `:108-109`), the ids on each line (`:117`) and the cut on whole
+   graphemes (`:9`). `server/recent-work.ts` has no diff from `26a102f16`.
+   In `server/message-db.ts`, `c84d30bc90` (v0.1.198) added 3 lines near
+   `:679`, so the order `m.at DESC, m.rowid DESC` of the latest replies
+   (`:902-910` at `26a102f16`) is now `:905-913`.
+5. Section 5 of `changelog.md`: "Memory and the number of processes" (the
+   map of point 3 is one of the caches that v0.1.192 bounded: "its caches
+   are now bounded").
 
 ## Changes up to `2bd09a761d` (v0.1.197)
 

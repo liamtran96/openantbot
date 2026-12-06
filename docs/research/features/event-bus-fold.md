@@ -7,6 +7,12 @@ Rows of `reference-features.md`: `README.md` ("the event bus and the event strea
 "streaming replies") and `chat-ui.md` ("streaming replies"). Parts 1, 2, 6
 and 22 of [`../README.md`](../README.md).
 
+Updated on 2026-12-06 at commit `68e42e6e61` (v0.1.198) by batch 23, with
+the notes that batches 20 to 22 left for this file: the section "Changes up
+to `68e42e6e61` (v0.1.198), batch 23". Batch 23 did not read the whole
+range `26a102f16..68e42e6e61` for this file. It read only the cited files
+and the commits of the notes.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This
 update reads only the commits from `eb9059671` to `26a102f16`, and changes
 only what they change. The commits from `54a74441f` to `eb9059671` are not
@@ -210,6 +216,82 @@ this file.
    each 2 s (`:15-16`, `:73-103`). At the tag a host module uses it too
    (`server/host/grok-handoff.ts:147`). It listens with `store.onChange`,
    not with the bus.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
+for the fold and the bus in the "For other files" parts of their reports.
+Each fact was read again at `68e42e6e61`, and each line number in this part
+is at `68e42e6e61`. The bus files (`server/harness/bus.ts`,
+`server/thread-events.ts`, `server/sse-fanout.ts`,
+`server/harness/text-items.ts`, `server/routes/event-feed.ts`,
+`server/host/sse-replay.ts`) have no diff from `26a102f16` to `68e42e6e61`.
+The fold in `server/index.ts` now starts at `:6235-6236` (`:6256` at
+3aec210).
+
+1. **The fold finds a tool row by its thread, its turn and its item**
+   (`5ffaf742b3`, v0.1.194; the commit text: "release interrupted tool
+   activity associations").
+   - At 3aec210 the fold kept a map from `<threadId>:<itemId>` to the id of
+     the activity row (`toolMessageByItem`, `index.ts:6404-6405` at
+     3aec210).
+   - Now `createToolTurnMessages()` keeps, for each thread, a map from the
+     turn to its items and their row ids, with the engine instance
+     (`server/host/tool-turn-messages.ts`, 49 lines, `:1-9`). A tool
+     `item.started` adds the row (`start`, `:11-18`;
+     `server/index.ts:6411`). A tool `item.completed` takes the id once and
+     changes that row (`take`, `:28-34`; `server/index.ts:6384-6392`).
+   - The items of a turn are dropped at four points (`end`, `:20-26`):
+     - at `turn.completed` or `session.exited` (`server/index.ts:6250`);
+     - when the digest state of a thread is cleared (`:5383`);
+     - when a turn is retired: `RetiredTurnRegistry` now takes an
+       `onRetire` hook, and the server passes `toolTurnMessages.retire`
+       (`server/index.ts:2266`, `server/turn-dispatch-guard.ts:26-35`,
+       `server/host/tool-turn-messages.ts:36-38`);
+     - when an engine instance is detached (`server/index.ts:11684`,
+       `server/host/tool-turn-messages.ts:40-46`).
+   - So an `item.completed` of a turn that ended or was retired finds no
+     row and changes nothing (`server/index.ts:6386`, from the code, not
+     run). An engine that uses the same item id in two turns no longer
+     changes the row of the older turn.
+2. **The fold masks held values for the bot of the event** (`6a5d8a1370`,
+   v0.1.198).
+   - The bot of an event is the bot of the thread, or else the speaker of
+     the room (`eventBotId`, `server/index.ts:6237`).
+   - The text of a finished reply on the wire is masked for that bot
+     (`publicReplyEvent(event, speaker, eventBotId)`,
+     `server/index.ts:6294`; `server/harness/public-reply.ts:9-16`). So are
+     the visible text of a goal coordinator turn (`server/index.ts:6287`)
+     and the input and output of a tool row (`:6408`, `:6391`).
+   - A held value (a saved login or card value) that is kept for other
+     bots stays in the text of this bot. Bots that share a browser profile
+     mask the values of each other (`shared/redact.ts:140-156`). Without a
+     bot, every held value is masked (`:148-149`).
+   - Deltas still go out as the engine writes them
+     (`server/harness/public-reply.ts:1-3`). The stored reply row is masked
+     by the store with the bot of the message
+     ([`store-and-data-format.md`](store-and-data-format.md), section
+     "Changes up to `68e42e6e61` (v0.1.198), batch 23", point 4).
+3. **Each delivery is one batch of saves.** This answers a line of
+   section 9.
+   - `EventBus.deliver` calls each listener inside `batchSaves`
+     (`server/harness/bus.ts:342-352`). So the whole-file saves that the
+     listeners of one event ask for are written once, when the delivery
+     ends (`server/save-batch.ts:3-5`, `:10-17`).
+   - A batched save that fails writes a log line and keeps the change in
+     memory. The next save of the file writes it (`server/save-batch.ts:47-49`).
+   - Other callers of `batchSaves`: the start of a turn
+     (`server/index.ts:7388`) and the settle of the outside marks of
+     webhook runs (`server/host/outside-lineage.ts:152`, `5ccd26e9ad`,
+     v0.1.196).
+   - `savesOpen()` is new (`server/save-batch.ts:26`, `37ad3184ba`,
+     v0.1.198). The verifier of the thread rows waits while a batch is open
+     (`server/registry-verify.ts:118`).
+4. Section 5 of `changelog.md`:
+   - "A secret or an access right in the wrong place": point 2. The mask
+     of the fold now depends on which bot owns the thread.
+   - "The same work done or delivered two times, or lost": point 1. A late
+     tool event of an old turn can no longer change a row of a newer turn.
 
 ## 2. Files read completely
 
@@ -1255,6 +1337,9 @@ Step 7 does not need these parts:
 - What `LiveSteps.observe` and `announce` change, beyond what the tests
   show.
 - `batchSaves` (`server/save-batch.ts`), which is around each delivery.
+  (batch 23) Read at `68e42e6e61`: see the section "Changes up to
+  `68e42e6e61` (v0.1.198), batch 23", point 3. When the batch around each
+  delivery came first was not searched.
 - The listeners inside other modules: the perf host, cloud health, the
   first hour.
 - That `task.busy` is still true when the listener at `index.ts:7032` runs

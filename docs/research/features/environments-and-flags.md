@@ -1,5 +1,7 @@
 # Feature flags and local environments
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23". Its line numbers are at `68e42e6e61`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the backend commits from `eb9059671` to `26a102f16` that change a switch, an override or a cited line. Its line numbers are at `26a102f16`.
 
 The record of how the reference project stores and applies its feature
@@ -180,6 +182,101 @@ What this file adds to the finished research:
 - `docs/comparison.md:251` cites `server/config.ts:219-248` for the flags.
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
+for this file. Each fact was checked again at `68e42e6e61` (the tag
+v0.1.198), and each line number in this section is at that commit. The
+range `26a102f16..68e42e6e61` was not read commit by commit for this file:
+only the notes and the lines that they name were read.
+
+1. **Three new flags in `features`.** The `extend` part of the schema now
+   has 13 keys (`server/config.ts:214`). The `z.object` part still has 16
+   (`:185-213`). So `features` has 29 keys: 27 booleans,
+   `shareLearnedSkills` (an enum) and `skillReviewSteps` (a whole number).
+   All three new flags are off unless `true`, and none has an environment
+   override.
+
+   | Flag | First tag | Read by | Effect |
+   |---|---|---|---|
+   | `allPlaces` | v0.1.196 (`195b34604c`) | the desktop app only (`electron/own-places.mjs:26`, `:168`) | this computer's page lists every place that is the person's own (`docs/feature-flags.md:63`) |
+   | `placesWorkTogether` | v0.1.198 (`2bd1249da9`) | the server, at each use (`server/index.ts:1403`, `on: () => cfg.features?.placesWorkTogether === true`) | work goes over the bot link to another place of the person only when the owner started it (`server/bot-link/owner-lineage.ts:1-5`, `:29-31`; `docs/feature-flags.md:62`) |
+   | `moveBetweenPlaces` | v0.1.198 (`7acf9dcdef`) | the desktop app only (`electron/place-move-main.mjs:106`) | "Move to" moves one bot to a server that is the person's own. It needs `allPlaces` and "together" too (`docs/feature-flags.md:64`) |
+
+   - The `features` answer of `GET /api/config` names `allPlaces` and
+     `moveBetweenPlaces` (`server/index.ts:11584`). It does not name
+     `placesWorkTogether`: a search of `server/index.ts` finds that name
+     only at `:1403`.
+   - The desktop flags are read "from this computer's own `config.json`
+     only" (`docs/feature-flags.md:63-64`). The desktop app and the window
+     are not read in this batch (`MEMORY.md`, 2026-12-02).
+   - **A restore carries all three.** `features` is a portable key of a
+     workspace backup (`server/workspace-backup-policy.ts:7-10`). At a
+     restore, the whole `features` object of the backup takes the place
+     of the object of the destination. Only `sharedComputers` stays with
+     the destination, because it "opens routes and a desktop connector
+     here" (`:21-22`, `:32-39`). The test shows the rule: a restore of a
+     backup with no `features` onto `{ sharedComputers: true, browser:
+     true }` keeps only `{ sharedComputers: true }`
+     (`server/workspace-backup-policy.test.ts:52`). So a backup that has no
+     `placesWorkTogether` turns that switch off on a place where it was
+     on. Off, "nothing is kept back" (`server/bot-link/owner-lineage.ts:30`):
+     work that a webhook, a Bot API key or a guest started crosses the
+     link again. A backup of another place can also turn it on. Section 5
+     of `changelog.md`: "A secret or an access right in the wrong place".
+     Plan P1651.
+2. **The `skillsLibrary` flag also turns on the use count of skills**
+   (`docs/feature-flags.md:66-70`). With the flag on, each load of a
+   library skill is counted in `<data>/skills-library/usage.json`, one
+   time for each bot in a turn. The host returns at once when the flag is
+   off (`server/host/skill-usage-host.ts:21`, `:55`). There is no separate
+   flag. The file is in
+   [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md).
+3. **Script Skill Burgers add no flag.** They use the flag `skillBurger`
+   of section 4.1. The server turns it into `OMB_SKILL_BURGER` for its tool
+   process (`server/agents-turn.ts:47`), and the tool process lists the
+   workflow tools while the value is not `"0"`
+   (`server/drivers/agents-catalog-profile.ts:58`,
+   `server/drivers/agents-catalog.ts:897`). The bundled skill
+   `script-burgers` is on by default (`skills/script-burgers/manifest.json:6`).
+   So the note of batch 22 ("on whenever `OMB_SKILL_BURGER !== "0"`")
+   is true only for the tool process: an operator cannot set that
+   variable on the server (item 8 of 3.3).
+4. **One more server-only variable: `OMB_COMPOSIO_WEB`.** It sets the
+   address of the Composio sign-in page, with
+   `https://dashboard.composio.dev/` as the default
+   (`server/composio-sign-in.ts:11`). It is in the list of `OMB_` names
+   that never enter a bot box (`server/bot-box/env.test.ts:9-10`). It was
+   added in v0.1.198 (`4dd22cbbb6`).
+5. **The library routes moved** (corrects 3.7, item 6). At
+   `68e42e6e61`:
+   - `DELETE /api/bots/:id/skills/:name` is at
+     `server/routes/bot-skills.ts:143-155`. With the library on, it calls
+     `unassignLibrarySkill`, which writes the opt-out
+     (`server/skill-library.ts:376-390`, `:387`), then saves the bot row
+     (`server/routes/bot-skills.ts:153`). These are still two writes.
+   - `PUT /api/bots/:id/skills-library` is at `:259-272`. It removes the
+     opt-out of each name (`:269`), then saves the assignment (`:270`).
+   - The answer 404 "skills library is not enabled" is at `:177`, `:202`,
+     `:222`, `:228` and `:261`.
+6. **Notes that were already in this file.** `OMB_CLAUDE_USER_HOOKS`
+   (item 7 of the v0.1.195 section, `server/drivers/claude.ts:839-845` at
+   `68e42e6e61` too), `PH_ANDROID_SERIAL` (the same item),
+   `OMB_CLAUDE_SIGN_IN=in-app` and `desktopViewer` ("From other groups of
+   this update", `server/claude-sign-in-viewer.ts:14-17` at
+   `68e42e6e61`) and the daily check-in at the first `GET /api/config`
+   (item 4 of the v0.1.195 section).
+7. **Lines that moved.** From `26a102f16` to `68e42e6e61`, for the cites
+   that the notes name:
+
+   | Cite | Line at `68e42e6e61` |
+   |---|---|
+   | `server/routes/config.ts:158` (the daily check-in) | `:161` |
+   | `server/request-auth.ts:811-819` (the mark `desktopViewer`) | `:821` (the mark), `:28` (the type) |
+   | `server/index.ts:11586` (`allPlaces` in `GET /api/config`, cited at `2bd09a761d`) | `:11584` |
+   | `server/drivers/claude-background.ts:30-38` | `:30-35` (the comment), `:36-38` (`backgroundIsolated`). `backgroundCallOptions` is at `:13-28`. The file did not change after `26a102f16` |
+   | `server/save-batch.ts:79-84` (3.12, cited at an older commit) | `:89-95` (the comment of `flushAtCleanExit`): a kill "runs no handler at all", so the saves that wait are lost |
 
 ## Changes up to `26a102f16` (v0.1.195)
 
@@ -1112,7 +1209,9 @@ The full table of keys is in section 4.1.
    `server/drivers/claude.ts:139-156`, `server/imported-skills.ts:436`).
    At `eb9059671` a self-hosted box also limits it: a background Claude
    call ignores it while the box is on or required
-   (`server/drivers/claude-background.ts:31-39`, changed in v0.1.193).
+   (`server/drivers/claude-background.ts:31-39`, changed in v0.1.193; at
+   `68e42e6e61` the reason is at `:30-35` and `backgroundIsolated` at
+   `:36-38`).
 4. The document lists only the first two
    (`docs/feature-flags.md:97-108`). It says "exactly 1 or 0", which is not
    true for `OMB_CLOUD_COMPUTER_AUTO_REPLACE`.
@@ -1282,9 +1381,14 @@ The full table of keys is in section 4.1.
    - `PUT /api/bots/:id/skills-library` removes the opt-out of each name it
      gets and never adds one. So `[]` brings back every every-bot skill
      (`server/routes/bot-skills.ts:204-205`, test
-     `server/routes/bot-skills.test.ts:317-329`).
+     `server/routes/bot-skills.test.ts:317-329`; at `68e42e6e61` the route
+     is `:259-272`, the removal `:269`).
    - With the library off, the library routes answer 404 "skills library is
-     not enabled" (`server/routes/bot-skills.ts:135`, `:158`, `:178`).
+     not enabled" (`server/routes/bot-skills.ts:135`, `:158`, `:178`; at
+     `68e42e6e61` `:177`, `:202`, `:222`, `:228`, `:261`). At
+     `68e42e6e61` the `DELETE` route writes the opt-out through
+     `unassignLibrarySkill` (`server/skill-library.ts:387`), then saves
+     the bot row (`server/routes/bot-skills.ts:153`).
 
 ### 3.8 How the client learns the flags
 
@@ -1510,7 +1614,8 @@ Limits and edge cases:
   nothing (`electron/main.mjs:1533-1537`).
 - On Windows, the desktop application stops its server with a kill, and a
   kill writes no deferred save. Up to 1 s of deferred changes can be lost
-  (`store-and-data-format.md:459-463`, `server/save-batch.ts:79-84`). A
+  (`store-and-data-format.md:459-463`, `server/save-batch.ts:79-84`; at
+  `68e42e6e61` the comment of `flushAtCleanExit` says it at `:89-95`). A
   switch stops the server in this way (`electron/main.mjs:346`).
 
 ### 3.13 Rollback and revive
@@ -1883,6 +1988,9 @@ changes the key.
 | `suggestedReplies` | boolean | on | `index.ts:11619` | - | Features page |
 | `promotions` (changed in v0.1.190) | boolean | on | no server gate. `index.ts:11595` and `src/lib/feature-flags.ts:105-108` at `54a74441f` | - | Features page |
 | `continueAfterLimit` (changed in v0.1.193) | boolean | off | `host/continue-after-limit.ts:9` at `eb9059671` | - | Settings → AI, Advanced mode only (`shared/settings-places.ts:56`) |
+| `allPlaces` (v0.1.196) | boolean | off | the desktop app only (`electron/own-places.mjs:168`) at `68e42e6e61` | - | not read (UI) |
+| `placesWorkTogether` (v0.1.198) | boolean | off | `index.ts:1403` at `68e42e6e61` | - | not read (UI) |
+| `moveBetweenPlaces` (v0.1.198) | boolean | off | the desktop app only (`electron/place-move-main.mjs:106`) at `68e42e6e61` | - | not read (UI) |
 
 `docs/feature-flags.md` documents 18 of the 25 keys (18 of 24 at
 `238f2c67e`, changed in v0.1.186). It does not list
@@ -1897,7 +2005,7 @@ names `features.promotions`.)
 
 | File | Shape | Written by | On a failed read |
 |---|---|---|---|
-| `<data>/config.json`, key `features` | object, 25 optional keys (24 at `238f2c67e`, changed in v0.1.186; 25 with `promotions` at `54a74441f`, changed in v0.1.190. 26 with `continueAfterLimit` at `eb9059671`, changed in v0.1.193) | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
+| `<data>/config.json`, key `features` | object, 25 optional keys (24 at `238f2c67e`, changed in v0.1.186; 25 with `promotions` at `54a74441f`, changed in v0.1.190. 26 with `continueAfterLimit` at `eb9059671`, changed in v0.1.193; 29 at `68e42e6e61`, with `allPlaces`, `placesWorkTogether` and `moveBetweenPlaces`) | `saveConfig` (`server/config.ts:875-999`): merge onto the raw file, dated copy (10 kept), atomic, `0600` | `loadConfig` uses all defaults (`:699-714`). `saveConfig` refuses with 503 (`:885`) |
 | `<data>/config.json` (rename) | the same | `migrateLegacyFeatureFlags`: atomic, `0600`, no dated copy (`legacy-feature-flags.ts:22`) | returns with no write (`:15-18`, `:24-26`) |
 | `<data>/skill-state/<bot>/library-opt-out.json` | sorted array of skill names | `setLibrarySkillOptOut`: atomic, `0600` (`skill-library.ts:343-353`) | empty set, one warning. The next write replaces the file (`:323-353`) |
 

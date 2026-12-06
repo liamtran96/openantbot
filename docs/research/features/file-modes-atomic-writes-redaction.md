@@ -39,6 +39,10 @@ read at two commits:
   (v0.1.196 and v0.1.197) is not read for this file. The cited files that
   change only in that range or in other commits of v0.1.198 are not
   mapped again. The section lists them.
+- Batch 23 (2026-12-06), at `68e42e6e61`: the section "Changes up to
+  `68e42e6e61` (v0.1.198), batch 23" applies the notes that batches 20, 21
+  and 22 left for this file. It corrects the claim that the writers of
+  the CLI engine's `config.toml` are gone. Its lines are at `68e42e6e61`.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -518,7 +522,9 @@ No commit of the range changes `server/atomic.ts` or `server/redact.ts`.
 
 - The two writers of the retired CLI engine's `config.toml`
   (`server/drivers/acp/grok.ts:250`, `:404-408` at `eb9059671`): the file
-  is deleted.
+  is deleted. (Wrong at `68e42e6e61`: the engine came back in v0.1.196,
+  with both writers, at `:252` and `:413-414`. See the section "Changes up
+  to `68e42e6e61` (v0.1.198), batch 23", item 1.)
 - The permission socket of Claude, with mode 0600 set after `listen`:
   removed with the permission proxy (`963b643762`) and `brokerSocketPath`
   (`8b015a5728`). The Claude driver still writes the hook token at 0600
@@ -814,6 +820,105 @@ worktrees own them, and this file does not record them: `b2881446e3`
       (`server/wait-host.ts:148`).
     - Whether a card value that goes into a shared MCP server can come
       back in the tool output of another bot, where it is now not masked.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
+for this file. Each fact was checked again at `68e42e6e61` (the tag
+v0.1.198), and each line number in this section is at that commit. The
+commits are not read one by one: only the notes and the lines that they
+name.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The CLI engine and its two writers of `config.toml` are back. One writer still has no mode | `9364a21d41` | v0.1.196 | `server/drivers/acp/grok.ts:248`, `:252`, `:410-414` | 3.5, and the v0.1.195 section |
+| Three stores of v0.1.194 at 0600 that the v0.1.195 section does not list | `a4f3367465`, `6a8becb46a` | v0.1.194 | `server/video-daily-cap.ts:50`; `server/host/clip-cost-notice.ts:43`; `server/grok-link.ts:263` | 3.2 |
+| The use count of library skills, at 0600 | `00fe3defab` | v0.1.198 | `server/skill-usage.ts:38-41` | 3.2 |
+| Paused script runs, sealed, at 0600 | `8dc33b5f14` | v0.1.198 | `server/skill-burger/script/state.ts:37-96`; `server/skill-burger/runs.ts:98` | 3.2, 3.8 |
+| The outcome text of a login fill is scrubbed for the filling bot | `6a5d8a1370` | v0.1.198 | `server/login-fill.ts:77`, `:584` | 3.8 |
+
+1. **The writers of `config.toml` are back** (corrects the v0.1.195
+   section, "Writers that are gone", and 3.5). The CLI engine came back
+   in v0.1.196 (`9364a21d41`, "bring back the Grok CLI engine next to Grok
+   Build"). Its file is in the tree again with the same two writers:
+   - `ensureGrokInjectSlug` (`server/drivers/acp/grok.ts:189`) adds a
+     block with `api_key = ...` (`:248`) and writes the whole file with
+     `writeFileSync(path, next)`, with no mode (`:252`).
+   - The steering writer stages the file with mode `0o600` and flag `"wx"`,
+     then renames it (`:413-414`). Its comment says that `config.toml`
+     "can hold `api_key` values (ensureGrokInjectSlug writes them), so the
+     staged copy is private from its first byte" (`:410`).
+   - So the gap of 3.5 is open again: the same file is private from one
+     writer and has the default mode from the other.
+2. **Three stores of v0.1.194 at 0600** that the v0.1.195 section did not
+   list:
+   - `video-generation-day.json`, the spend of the day for videos
+     (`server/video-daily-cap.ts:8`). It is written with `writeFileAtomic`
+     at 0600 (`:50`). A failed write is a warning (`:51-53`). A read error
+     is ignored (`:30-34`), so the spend in memory is used.
+   - `video-clip-notices.json` (`server/host/clip-cost-notice.ts:12`),
+     written with `writeFileAtomic` at 0600 (`:43`).
+   - `grok-connector-key`, the secret of the link that the other bot
+     product uses to move work in (`server/grok-link.ts:33`), written with
+     `writeFileAtomic` at 0600 (`:263`). The comment says that it is
+     "never in a" backup (`:5`).
+3. **The use count of library skills** (v0.1.198). The file is
+   `<data>/skills-library/usage.json`. It is written whole with
+   `writeFileAtomic` at 0600, in a folder made at 0700
+   (`server/skill-usage.ts:24-26`, `:38-41`). A file that cannot be read
+   or fails the schema gives an error (`:28-36`), and the writer then
+   returns with no write (`:50-51`). Only a missing file starts an empty
+   count (`:33`). So this store does not write over a damaged file. It is
+   the pattern that P1180 asks for. The flag is in
+   [`environments-and-flags.md`](environments-and-flags.md).
+4. **Paused script runs of Script Skill Burgers** (v0.1.198).
+   - Folder: `<data>/skill-burger-scripts`
+     (`server/skill-burger/runs.ts:98`), made at 0700
+     (`server/skill-burger/script/state.ts:41`, `:74`).
+   - Each paused run is one file `<id>.run`, written with
+     `writeFileAtomic` at 0600 (`:53`, `:75`). The file is the whole run
+     as JSON, with an HMAC-SHA256 of 32 bytes before it (`:19`, `:54`).
+     The run holds the program, the arguments, the journal and the saved
+     bytes (`:22-35`). No redaction runs on it.
+   - The key of the seal is `seal.key`, 32 random bytes, in the same
+     folder, at 0600 (`:18`, `:49-50`). When it cannot be read or has
+     another length, a new key is made and written over it (`:43-51`).
+     Then no paused run opens again. The plan of
+     [`chat-ui.md`](../../plan/chat-ui.md) has this case.
+   - A resume is taken one time: the file is renamed to
+     `<id>.run.taken-<ms>`, read and deleted (`:85-95`). A run is too old
+     after 24 hours (`:16`), and each save deletes the files that are
+     older by their time of change (`:61-71`).
+   - The error texts and the input that a step gets are masked with
+     `redactSecretsInText`, with no bot id, so every held value is masked
+     (`server/skill-burger/script/burger.ts:45`, `:91`, `:109`, `:132`).
+5. **The key shapes have no Composio key.** The list of key prefixes has
+   the bot API keys `bak_` (`shared/redact.ts:38`), but no shape for the
+   Composio project key `ak_` or the personal key `uak_` (`:16-39`). The
+   key is in `config.json`, section `composio` (`server/config.ts:328`),
+   not in the Vault, so the held values of the Vault do not have it
+   (`server/vault-store.ts:592-602`). P1639 of
+   [`connected-apps.md`](../../plan/connected-apps.md) is the proposal.
+6. **A login fill.** The outcome text is scrubbed for the bot whose turn
+   fills the login: "the outcome text is scrubbed for that bot"
+   (`server/login-fill.ts:77`, `:584`). The error text of the tool is
+   masked with the bot id (`server/host/fill-login-turn.ts:114`, already
+   in item 3 of "The mask for each bot"). A page address in a text has no
+   query and no fragment, "where sign-in pages carry codes and tokens"
+   (`server/login-fill.ts:391-394`). That function is not new: it was at
+   `:339` at `26a102f16`.
+7. **The sentinel.** The cite `server/sentinel/store.ts:127-129` of 4.4
+   does not move: the file does not change after `26a102f16`. Only
+   `server/sentinel/sources.ts` and `scan.ts` change. The scan now stats
+   `registry.db` and `registry.db-wal` beside `bots.json`, but not
+   `groups.json` (`server/sentinel/scan.ts:95`).
+8. **Notes that were already in this file.** `room-usage.json` and
+   `doctor-state.json` (item 5 of the v0.1.198 section). The bot id of the
+   redaction of routine runs (`server/routines.ts:1287`, `:1289`, `:1346`,
+   `:1387`), the scrubbers that ignore the bot id, and
+   `redactSecretsInText` at `:159-175` ("The mask for each bot"). The
+   "turn-failed" notification (`server/index.ts:7910`, `:8465`, the same
+   section). P1627 of the plan (a write with an unknown result).
 
 ## 2. Files read completely
 
@@ -1127,7 +1232,10 @@ config that holds an API key, with no mode:
 `config.yaml` (`server/drivers/acp/hermes.ts:84`). The same `config.toml`
 is written in another function with `0o600` "from its first byte"
 (`server/drivers/acp/grok.ts:404-408`). Both `grok.ts` writers are removed
-at `26a102f16`: the file is deleted (`08555d2757`, v0.1.194).
+at `26a102f16`: the file is deleted (`08555d2757`, v0.1.194). They are back
+at `68e42e6e61` (`9364a21d41`, v0.1.196): the write with no mode at
+`server/drivers/acp/grok.ts:252` (key at `:248`), the private write at
+`:413-414`.
 
 **Temporary and download files** mostly use `0o600` and the flag `"wx"`
 (for example `server/browser-relay.ts:187`, `server/workspace-backup-http.ts:248`).

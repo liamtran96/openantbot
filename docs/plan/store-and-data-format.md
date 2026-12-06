@@ -6,7 +6,9 @@ The proposals from the research file
 commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
 2026-12-03 with the commits from `54a74441f` to `b73c43d5e`, the tag
 v0.1.192, and from `b73c43d5e` to `eb9059671`, the tag v0.1.193; updated
-on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The commits from
+on 2026-12-05 to commit `26a102f16`, the tag v0.1.195; updated on
+2026-12-06 to `2bd09a761d` (v0.1.197) and to `68e42e6e61` (v0.1.198), and
+by batch 23 with the notes of batches 20 to 22. The commits from
 `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
@@ -609,3 +611,44 @@ prefix ZA. The main session gives the P-numbers.
   (`:50-57`). The lock wait is 100 ms
   (`server/registry-db.ts:19`), and the close runs a PASSIVE checkpoint
   (`server/registry-rows.ts:344-346`).
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist, batch 23
+
+Batch 23 applied the notes that batches 20, 21 and 22 left for this
+feature. The research file has them in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`. This update has no new proposal.
+
+- **P1532 (one store back-end): a statement of the problem is out of date.**
+  The text "The JSON registry is back (`server/store.ts:269`)" was true at
+  `26a102f16`. At `68e42e6e61` that line is `createRegistry(() => this)`,
+  which gives the `DualRegistry` of stage (b) unless the switch says `off`
+  (`server/registry-dual.ts:248-255`, `server/thread-rows-switch.ts:20-26`).
+  The section "New facts at `68e42e6e61`" above has the cost of that
+  second copy. The proposal does not change.
+- **P76 (a failed load never leads to a save).** v0.1.198 adds two JSON
+  stores with two different rules for a file that cannot be read:
+  - `skills-library/usage.json` refuses to write
+    (`server/skill-usage.ts:28-36`, `:51`), as `routines.json` does
+    (`server/routines.ts:341`, `:1493-1495`).
+  - `bot-link-commands.json` reads a damaged file as no grants, and the
+    next change writes the file from that empty list
+    (`server/bot-link/link-grants.ts:20-22`, `:34-39`). A lost grant turns
+    a permission off, so the damage is safe, but the grants are lost.
+  - So the reference still decides this rule store by store. P76 makes it
+    one rule of the type: a save takes a value that only a good load makes.
+- **P74 (the format marker).** The two new files take no new format: a new
+  file needs none (`CONTRIBUTING.md:129-135`). `writes` and `reads` stay
+  at 2 (`server/data-format-released.json:1-5`).
+- **P83 (the restart decisions and the delivery rule): lines that moved.**
+  `server/runtime/runtime.ts` has no diff from `26a102f16` to
+  `68e42e6e61`. Found by their text at `68e42e6e61`:
+  - the report-due fill (`:157` at `ed8cb7278`) is `:160`, now one indexed
+    query, `unreportedTerminalIds()` (`server/runtime/store.ts:250-251`);
+  - `report()` (`:790-803` at `ed8cb7278`) is `:841-854`. It still calls
+    `runner.report` (`:846`) before it writes `reportedAt` (`:849-850`);
+  - the `restart_reconciled` writes of a running row are `:135-149`, the
+    `parked` write is `:607`, and the poll that marks items delivered is
+    `:771-776`.
+  The two-transaction claims of P83 were not read again in full (the
+  research file, section 9).

@@ -8,12 +8,16 @@ script. It also records what the
 plan of the reference promised and did not build: a shared supervisor, a
 host adapter, a machine roster and `GET /api/machine`.
 
+- Checked on 2026-12-06 at commit `68e42e6e61`, the tag v0.1.198, for
+  the notes of batches 20 to 22 (batch 23). The section "Changes up to
+  `68e42e6e61` (v0.1.198), batch 23" has the result, with lines at
+  `68e42e6e61`.
 - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
   sections "Changes up to `68e42e6e61` (v0.1.198): the thread rows at
   start and stop" and "Changes up to `68e42e6e61` (v0.1.198): a small
   Cloud's start" list the changes, with lines at `68e42e6e61`. This update
   reads only the owned commits of batch 22 in `2bd09a761d..68e42e6e61`.
-  section "Changes up to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold" lists the
+  The section "Changes up to `68e42e6e61` (v0.1.198): the bot link, the tailnet and the restart hold" lists the
   changes, with lines at `68e42e6e61`. This update reads only the commits
   of the range `2bd09a761d..68e42e6e61` that worktree
   `update-link-apps-198` owns: the
@@ -1464,6 +1468,135 @@ added after `:461`. `server/index.ts`: lines 862 to about 2650 move by -2,
 and lines from about 7494 move by -1 or -2.
 `server/environment.ts:145` does not move.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20 to 22 for this file against
+`68e42e6e61` (the tag v0.1.198). Each line number in this section is at
+`68e42e6e61`. This update does not read the whole range. It reads only
+the files that the notes name.
+
+### 1. The npm package ships the two engine SDKs (`bd02156557`, v0.1.197)
+
+1. The build script writes the `package.json` of the npm package
+   (`scripts/build-npm-package.mjs:42-74`). Its `dependencies` list only
+   the packages that are never bundled (`:52-64`):
+   - Two native addons, `@duckdb/node-api` and `@resvg/resvg-js`.
+   - `@1password/sdk`, which reads its WebAssembly core from beside
+     itself.
+   - Since v0.1.197, the two engine SDKs that the server loads by name at
+     run time: `@anthropic-ai/claude-agent-sdk` (`:60`) and `@cursor/sdk`
+     (`:61`).
+2. The loaders. `loadClaudeSdk` resolves the package in the native module
+   folder of the packaged app, else beside the file, and imports it
+   (`server/drivers/claude-sdk.ts:25-37`). A failed load is not kept, so
+   the next turn tries again (`:35`). The bridge of the SDK coding engine
+   loads `@cursor/sdk` from an anchor file in the native module folder,
+   else beside the file (`server/drivers/grok-build/bridge.ts:22-28`).
+3. From v0.1.194 to v0.1.196 the package listed neither SDK. The commit
+   message says that "servers installed from npm could not start Claude
+   or Grok Build bots" (`bd02156557`, issue #8762). `46b2ffbdcd` is the
+   same patch (the same `git patch-id`) on the branch of v0.1.198.
+4. The script has 170 lines (166 at `26a102f16`). The bin `cli.js` is
+   written at `:40`.
+5. Section 5 problem: "Sign-in to an engine, and engine CLIs that change"
+   (v0.1.14: an engine "could never come online"). A list by hand in a
+   build script missed two names that the server loads at run time. The
+   proposal is P1605 in [`../../plan/engines-and-accounts.md`](../../plan/engines-and-accounts.md).
+
+### 2. The kind of a paired device (`44a070fd18`, v0.1.194)
+
+1. A session record has an optional `deviceKind`: `phone`, `laptop` or
+   `desktop` (`server/sessions.ts:95`). An unknown value reads as none
+   (`.catch(undefined)`), so the sessions file still loads and no device
+   is signed out. The kind is for display only: the icon and the group in
+   the device list (`:93-94`).
+2. The exchange of a pairing sets it (`server/sessions.ts:560-571`) with
+   `inferSessionDeviceKind` (`shared/session-device.ts:40-64`). The order:
+   the `platform` that a companion app sends, then the user agent, then
+   words in the label (`:47-63`, `:19-31`).
+3. `pairingWireFromRequest` keeps only a known platform from the body,
+   with the source and the user agent of the request
+   (`server/request-auth.ts:291-297`; `shared/session-device.ts:9-11`).
+4. `GET /api/auth/sessions` shows the kind
+   (`server/sessions.ts:124`, `:224`).
+5. For a server with no desktop this adds no access. A client can send a
+   false platform and gets only a different icon.
+
+### 3. The side question on a shared server (`88c94a39eb`, v0.1.194)
+
+1. `CLIENT_ALLOW` has `POST /api/side-question` and
+   `DELETE /api/side-question/<id>` (`server/request-auth.ts:402-404`). So
+   a paired device with the client scope can ask a side question.
+2. The owner of a side conversation is `session:<actorKey>` for a session
+   and `loopback` for every other caller
+   (`server/side-conversations.ts:34-36`). A side conversation matches its
+   owner by bot, thread and owner (`:44-45`). So on a self-hosted server
+   the check cannot tell two loopback callers apart (each local account,
+   each script): each one passes the owner check of the side
+   conversations of the others. The side conversations are in memory
+   only and end after one hour untouched (`:31`, `:38`).
+
+### 4. Each queued send gives back its server time (`8c372723c1`, v0.1.194)
+
+1. The receipt of a one-to-one send that waits in the queue has `at`
+   (`server/direct-send.ts:29-31`). The four places that queue it set
+   `at: queued.queuedAt` (`server/index.ts:7061`, `:7123`, `:7147`,
+   `:7218`). A room send does the same (`server/routes/channels.ts:528`,
+   `:570`; `:524` and `:566` at `26a102f16`).
+2. `send` takes `since` from `at` and prints
+   `openmausbot wait --thread <id> --since <at>`
+   (`server/headless/commands.ts:145-151`). The commit text is "fix(cli):
+   preserve queued send wait cursor", and the test expects the `--since`
+   of a queued room send (`8c372723c1`, `server/headless/send.test.ts`).
+3. The queue keeps `queuedAt` in each item (`server/steer-queue.ts:122`,
+   `:148`, `:165`). An item written by an older build reads as 0 (`:88-90`).
+
+### 5. The places proxy takes no own server yet (`799411de9d`, v0.1.195)
+
+1. A place key is `cloud` or `s<8 hex>`. `s` names an own server by the
+   key that the bot link knows it by (`shared/place-ids.ts:10-19`).
+2. The proxy accepts only `cloud` (`server/places/place-proxy.ts:30`). The
+   comment: "an own server's key is refused until this server can tell
+   that server is the person's own; whatever names one is answered here
+   and never forwarded" (`:28-29`).
+3. A request for another key gets 404 `place_unsupported` and is not
+   forwarded (`:459`). A session for such a key is not kept (`:471-472`).
+4. So a desktop cannot yet open a bot of a server with no desktop in
+   place. The person opens that server's own page.
+
+### 6. Notes that this update checked and found in the file
+
+- The Rust relay (section "Changes up to `26a102f16`"): `relay/` has no
+  change from `26a102f16` to `68e42e6e61` (`git diff --stat` is empty), so
+  its lines hold.
+- `botLink: 3` and the end of the links (section "Changes up to
+  `2bd09a761d`", part 3). `server/routes/bot-link.ts` and
+  `server/bot-link-own.e2e.test.ts` do not change. The test starts at
+  `:7`, and its checks of the end of the links are at `:30-36`. The two
+  calls of `environmentDescriptor` moved from `server/index.ts:12398`,
+  `:12433` to `:12396`, `:12431`.
+- The terminal sign-in label (same section, part 4):
+  `server/routes/cli-login.ts:108`, `:155` and `server/index.ts:814` do
+  not move.
+- `serve --tailscale` with no tailnet listener: true at `2bd09a761d`,
+  fixed by `e504dafb80` (v0.1.198, `server/cli.ts:751`). The section
+  "Changes up to `68e42e6e61` (v0.1.198): the bot link, the tailnet and
+  the restart hold", part 1, has the fix.
+- The restart hold: in the same section, part 4.
+- The help of `doctor --data` names the thread rows
+  (`server/headless/main.ts:31-34`): in the section "the thread rows at
+  start and stop", item 4.
+
+### 7. Lines that moved
+
+- `server/save-batch.ts` has 123 lines (120). `37ad3184ba` adds
+  `savesOpen` at `:25-26`, so each line after `:24` moves by +3. In
+  section 3: `:94-95` is now `:97-98`, `:51-57` is `:54-60`, `:87-93` is
+  `:90-96`, `:91-92` is `:94-95`, and `:87-95` is `:90-98`.
+- `server/request-auth.ts` has 834 lines (830 at `26a102f16`).
+- Section 3.1, item 1: `scripts/build-npm-package.mjs:39-66` is now
+  `:39-74`.
+
 ## 2. Files read completely
 
 Eight subagents read these files. Each one wrote its report to
@@ -1730,7 +1863,10 @@ which read `server/restart-hold.test.ts` (72) and
 ### 3.1 The command entry
 
 1. The npm package has one command, `openmausbot`. Its `cli.js` imports
-   `dist-server/openmausbot.js` (`scripts/build-npm-package.mjs:39-66`). The
+   `dist-server/openmausbot.js` (`scripts/build-npm-package.mjs:39-66`;
+   `:39-74` at `68e42e6e61`, where the `dependencies` of the package also
+   list the two engine SDKs, section "Changes up to `68e42e6e61`
+   (v0.1.198), batch 23", part 1). The
    root `package.json` has no `bin` key. Its script `omb` is the
    `pnpm omb` form of a checkout (`package.json:34`,
    `server/cli-invocation.ts:3-10`).
@@ -3436,3 +3572,13 @@ From the update to `68e42e6e61`:
   hold (`server/index.ts:673`).
 - How long an app install takes, and so whether the hold of an install
   ends before the restart in practice.
+- Batch 23: that the npm package of v0.1.194 to v0.1.196 failed to
+  start the two SDK engines. This comes from the message of
+  `bd02156557` and the dates of the commits, not from a run of the
+  package.
+- Batch 23: whether the side question routes ask for the id of the side
+  conversation before they check its owner
+  (`server/routes/side-question.ts` was not read). If they do, a loopback
+  caller must know that id to reach the side conversation of another.
+- Batch 23: what the UI does with `deviceKind`. Only the server files were
+  read.

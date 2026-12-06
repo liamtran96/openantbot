@@ -182,3 +182,24 @@ The facts are in the research file, section "Changes up to `26a102f16`
   `live` schema, which drops the new key `live.freeTalk` in v0.1.193
   (`server/live-config.ts:31`). The second is more evidence for the point
   of `:113-118` of this file.
+
+## Batch 23: the notes up to `68e42e6e61` (v0.1.198)
+
+The facts are in the research file, section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23". Each line number here is at `68e42e6e61`. This
+update adds no proposal.
+
+### New facts for open proposals
+
+- **P22.** v0.1.198 adds data that an older release must keep:
+  - The section `composio` gets `personal` (`server/config.ts:327-328`).
+    The section is not strict, so an older release drops it at load and
+    its save keeps it on disk. An older release then reads a personal key
+    as a project key. Its effect is not verified.
+  - The new feature keys `allPlaces`, `placesWorkTogether` and
+    `moveBetweenPlaces` are in a schema that is not strict
+    (`server/config.ts:184`, `:214`). They follow the rule.
+  - The doctor leaves a `registry.db` of a later schema alone and keeps
+    the rows off (`server/doctor/checks/registry-db.ts:48`). This is the
+    behaviour that P22 asks for, in a data file that is not the settings.
+
