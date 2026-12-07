@@ -798,6 +798,73 @@ marked "changed" means that the code of the line changed too:
 | `server/testing/fake-acp-cli.ts:101-106` | `:112-117` |
 | `scripts/testing/file-size-ratchet.test.ts:18-25` | changed: `core.ts` is pinned at 1514 (`:25`) |
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes that batches 20 to 22 left for this file.
+Each line number is at `68e42e6e61`, the tag v0.1.198. In the range
+`2bd09a761d..68e42e6e61`, `core.ts` changes in two lines only: an import
+(`:15`) and the call of item 1 (`:847`). No core line moves.
+
+1. **A turn can move its engine's start-time model read to the front**
+   (commit `8520873f20`, v0.1.198). The commit sizes start-time work to a
+   small Cloud.
+   - A small box has 2.5 GiB of memory or less
+     (`server/box-memory.ts:21-22`).
+   - On a small box, the start-time model reads of the engines wait in one
+     queue when the engine has a saved list. Each read starts when the read
+     before it ends, or after 15 s
+     (`server/startup-model-catalog.ts:129-132`, `:157-178`).
+   - With no saved list, the read starts at once, because the engine
+     would offer no model until it runs (`:227-229`).
+   - On a bigger box, each read starts after the first engine read
+     (`:158`).
+   - At a turn, the core asks whether the saved list offers the model of
+     this turn (`core.ts:845-846`). When it does not, the core calls
+     `startupRefreshNow` and waits for the read (`core.ts:847`). That call
+     moves the read of this engine in front of the queue
+     (`startup-model-catalog.ts:184-187`).
+   - Reads that move to the front also run one at a time
+     (`:155-156`, `:171-176`).
+   - So a turn whose model is in the saved list does not wait. A turn
+     whose model is not in it waits for the read of its own engine only.
+2. **The step of a `plan` update shows the plan as a checklist** (commit
+   `6d3cc08439`, first in v0.1.195). The row `plan` of section 3.4 does
+   not have this fact.
+   - The step title is one line of the plan. The step input is
+     `planChecklist(update.entries)`, or the raw entries when no entry has
+     text (`server/drivers/acp/session-reports.ts:121-129`, `:128`).
+   - `planChecklist` writes one line for each entry: `- [x]` done,
+     `- [~]` in progress, `- [ ]` to do
+     (`server/drivers/plan-checklist.ts:6`, `:15-23`). The same function
+     serves the plans of the other engine families (`:1-2`).
+   - A line that reads the same as the last one is not shown again
+     (`session-reports.ts:122`, `:126`).
+   - The feature is off unless `features.acpPlanLines` is true
+     (`server/config.ts:213`). `OMB_ACP_PLAN_LINES=1` or `0` overrides the
+     config (`session-reports.ts:79-83`).
+3. **The question method and the device sign-in of the xAI CLI are live
+   again.** The adapter came back in v0.1.196 (item 1 of the section of
+   v0.1.197). It sets `questionRequests` (`server/drivers/acp/grok.ts:508`)
+   and `deviceSignIn` (`grok.ts:534`). Kimi also sets `deviceSignIn`
+   (`kimi.ts:583`). So two marks of v0.1.194 in this file are wrong (see the
+   table).
+4. **The chat notices move by one line.** A new notice
+   `chat.notice.imageRouteFallback` is at `server/chat-notices.ts:12`. The
+   quiet notices of item 5 of the section of v0.1.195 are now
+   `chat-notices.ts:120-121`.
+
+Statements of this file that are wrong at `68e42e6e61` (the line is the
+line of this file):
+
+| Line | Old text | At `68e42e6e61` |
+|---|---|---|
+| 101, 105, 174, 1884, 1886, 1979 | The local model key write of the xAI CLI is at `grok.ts:250` or `:251`. Kimi writes at `kimi.ts:455`, `:456`, `:458` | The write with no mode is `grok.ts:252`. Kimi writes with no mode at `kimi.ts:479` and `:481`. So Kimi and the xAI CLI both still set no mode |
+| 623 | The quiet notices are at `server/chat-notices.ts:119-120` | `:120-121` (item 4) |
+| 767 | The config time check is at `server/startup-model-catalog.ts:161-162` | `:225` |
+| 1315 | The row `plan` gives a made-up tool | Its input is a checklist (item 2) |
+| 1361-1363 | "no adapter has a question method now" | The xAI CLI has one again (`grok.ts:508`, item 3) |
+| 1563 | Device code: "only Kimi among the ACP adapters" | Kimi and the xAI CLI (`kimi.ts:583`, `grok.ts:534`). Cursor stays removed |
+
 ## 2. Files read completely
 
 Nine subagents read the files, one for each group. The usage limit stopped
@@ -1292,7 +1359,8 @@ this section are at `54a74441f` (changed in v0.1.190).
    - The limit is 8 MiB (`client-file-request.ts:7`).
    - Each error is answered `-32602` with the message.
 3. (changed in v0.1.194: no adapter has a question method now. See
-   "Changes up to `26a102f16`", item 3.) Question methods of an adapter (for example `cursor/ask_question`) go to
+   "Changes up to `26a102f16`", item 3. Changed again in v0.1.196: the
+   xAI CLI has one, `grok.ts:508` at `68e42e6e61`.) Question methods of an adapter (for example `cursor/ask_question`) go to
    `openQuestionRequest` (`core.ts:563-564`). One card holds all the
    questions. A malformed set is refused with `-32602`
    (`question-requests.ts:25-64`).
@@ -1492,7 +1560,7 @@ Six ways exist, by adapter:
 |---|---|---|
 | none | custom, Hermes, Qwen, OMP | `isAuthenticated` is true. The person signs in from a terminal |
 | a key in the env or a file | DeepSeek, Droid, Command Code, Kiro, Devin, Gemini | read the files of the CLI or the env. Each adapter knows the storage of its CLI. At `eb9059671` Gemini only looks for its file and never opens it (`gemini.ts:14-20`) (changed in v0.1.193) |
-| device code, run by the server | Cursor, the xAI CLI, Kimi | `login` of the CLI, read the link and the code from stdout. Code life 15 min (changed in v0.1.194: only Kimi among the ACP adapters) |
+| device code, run by the server | Cursor, the xAI CLI, Kimi | `login` of the CLI, read the link and the code from stdout. Code life 15 min (changed in v0.1.194: only Kimi among the ACP adapters. Changed in v0.1.196: Kimi and the xAI CLI) |
 | ACP `authenticate` with a browser | Mistral Vibe | the engine opens the browser. The request waits up to 15 min (`browser-auth.ts`) |
 | ACP `authenticate` with a method | the xAI CLI (`cached_token`), Kiro (AWS), OMP (`agent`), Gemini | `pickAuthMethod`. At `eb9059671` Gemini sends a key method only when its key is set, `oauth-personal` only when the file of the CLI exists, else no method (`gemini.ts:24-27`) (changed in v0.1.193) |
 | a probe session | Copilot | an empty `session/new` with no prompt, cached 5 min when signed in and 60 s when not (`copilot.ts:25-31`) |

@@ -481,7 +481,9 @@ problem is still in the code at `54a74441f`.
   hand-off, or keeps a `truncated` flag and the full length. The text of
   `assignment_status` says "(first part, N of M characters)". The large
   result reader of P200 reads the rest by the assignment id.
-  - **Problem in the reference:** `assignment_status` shows at most the
+  - **Problem in the reference:** (Partly fixed in v0.1.196. At
+    v0.1.198 only the silent cut of the runtime stays. See "Corrections
+    at `68e42e6e61`".) `assignment_status` shows at most the
     first 2,000 characters of a teammate's result, marked "(first part)",
     and gives no way to read on (`server/drivers/agents-call.ts:81`,
     `:103`). The runtime keeps at most 12,000 characters
@@ -914,3 +916,65 @@ The research file has the change in its section "Changes up to
 - **P846:** the gate of the budget is still the agent name "Antigravity
   ACP Server" (`server/drivers/antigravity-acp.ts:777`, `:782-784`). P846
   stays as it is.
+
+## Corrections at `68e42e6e61` (v0.1.198)
+
+Batch 23 checked the notes of batches 20 to 22 for this file against
+`68e42e6e61`, the tag v0.1.198. Each line number below is at that commit.
+The research file has the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23".
+
+- **P1036.** The reference fixed the tool part of the problem in
+  `51c49e37a7` (v0.1.196). `assignment_status` now shows the whole result
+  (`server/drivers/agents-call.ts:102-103`). The agents tool cap pages it
+  with `tool_result_read`, as P200 does for each tool
+  (`server/drivers/agents-mcp.ts:71`). So the sentence "gives no way to
+  read on" of the problem is wrong at v0.1.198. One part stays: the
+  runtime keeps at most 12,000 characters of a result
+  (`server/runtime/runtime.ts:55`, used at `:583` and `:616`). Its `clip`
+  cuts with no mark (`server/runtime/tree.ts:67`). The bot cannot know
+  that a result over 12,000 characters is a part. P1036 now covers only
+  this part: the runtime keeps the whole result, or a `truncated` flag
+  and the full length, and the text says so.
+  - **Problem in the reference (at v0.1.198):** the runtime cuts a
+    hand-off result at 12,000 characters with no mark
+    (`server/runtime/runtime.ts:55`, `:583`, `:616`;
+    `server/runtime/tree.ts:67`). `assignment_status` shows the cut text
+    as the whole result (`server/drivers/agents-call.ts:103`). The
+    release problem is "The same work done or delivered two times, or
+    lost".
+- **P200.** No change of the rule. The reference now uses this reader for
+  `assignment_status` too. Its test pages a result of 30,000 characters
+  (`server/drivers/agents-proxy.test.ts:1429`). A result over 24,000
+  characters gets an id (`server/drivers/agents-result.ts:17`).
+- **The source lines of `catalogTools`.** The function is at
+  `server/drivers/agents-catalog.ts:889`. The image and video filters are
+  at `:895`, the workflow filter at `:897`, and the speech and voice
+  filter at `:905`.
+
+### New proposals of batch 23
+
+- **P1657 (decision, step 12, `bot-engine` and `bot-core`). The control of
+  this computer is a driver capability with a Full access level.** The
+  capability `local_computer` has three values: no, yes, and "only at
+  Full access". An engine that raises no approval requests gets "only at
+  Full access". The runtime mounts the computer tool server only when the
+  capability and the approval level of the turn allow it. The driver
+  refuses a turn that controls the host below Full access.
+  - Why: follows the reference. The capability `localComputerMcp` can be
+    `"full-access"`, because "the engine raises no approval requests"
+    (`server/contracts.ts:302-304`). The host asks `localComputerAllowed`
+    before it mounts the server (`server/local-routing.ts:16-19`;
+    `server/index.ts:7792`). The SDK coding engine sets the ACP flag
+    `localComputerFullAccessOnly` (`server/drivers/grok-build/driver.ts:171`),
+    and the ACP core refuses the turn below Full access
+    (`server/drivers/acp/core.ts:862`). This matches our rule: capability
+    flags, not driver names.
+  - Source: `server/local-routing.ts:16-19`; `server/contracts.ts:302-304`;
+    `server/drivers/acp/capabilities.ts:17`; commit `b1eed9b1cb`
+    (v0.1.196).
+  - Related: P1655 in docs/plan/approval-levels.md, P1601 in
+    docs/plan/driver-contract.md, P1504 in docs/plan/approval-levels.md.
+    P1657 follows the reference, and P1655 makes the capability one enum
+    that each reader matches in full. So merge P1657 into P1655, which
+    repeats P1601.

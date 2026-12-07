@@ -63,7 +63,7 @@ and of [`../research/features/chat-streaming.md`](../research/features/chat-stre
   its message. A kept turn is keyed by the id of its user message. The
   replay finds it by that id, with no text match.
   - **Problem in the reference:** the transcript has no message ids
-    (`server/contracts.ts:171`). So the replay finds a kept record by the
+    (`server/contracts.ts:171`, `:174` at `68e42e6e61`). So the replay finds a kept record by the
     text of the user message, or by a record whose text ends with it, and
     by a SHA-256 hash of the message before it
     (`server/drivers/openai-chat-replay.ts:45-56`). It then checks that the
@@ -248,3 +248,35 @@ problem numbers count the rows of section 5 of
   this computer's page sets (`339aad71f2`) goes through the place's own
   route (`server/places/place-proxy.ts:12-13`, `:56`), so the rebuild
   rules of section 3.6 apply on the place.
+
+### New proposals of batch 23
+
+Each line in this section is at `68e42e6e61`.
+
+- **P1660 (plan, step 8, the store, with item 1 of section 8 of the
+  research). A change of a thread record and its rollback are one typed
+  transaction.**
+  - Kind: better than the reference, a judgment call.
+  - **Problem in the reference:** `commitRegistryChange` copies only the
+    record and the tasks that the caller lists in `touched`, then runs a
+    change that edits memory in place (`server/registry-save.ts:18-28`).
+    A change that edits another task is caught only under Vitest or with
+    `OMB_BOTS_SAVE_CHECK=1` (`:27-32`, `:59`). On a production server
+    such an edit is not rolled back after a failed save. Inferred from
+    the code, not tested. The nearest release problem: 6 "A feature
+    added then reversed" (the SQLite registry of `947bc286c6` was
+    dropped because a rewritten `bots.json` replaced newer rows).
+  - Why: the AGENTS.md rule says each state change writes the row and its
+    event in one transaction before anything acts on it. A SQLite
+    transaction rolls back each row it touched, with no list from the
+    caller.
+  - Importance: medium. A wrong `rewound` or `resumeCursors` after a
+    failed save gives a turn that resumes the wrong session.
+  - Changes: step 8. The store changes a thread only through a
+    transaction that takes the thread ids it may change. A write to
+    another thread is a typed refusal, in each build, not only in tests.
+  - Done when: a test with an in-memory store makes the save of a thread
+    change fail. Every field of every thread is the same as before the
+    change, and a change that writes a thread it did not name is refused.
+  - Source: `server/registry-save.ts:18-38`, `:59`, `:62-75`;
+    `server/registry-store.ts:104`.

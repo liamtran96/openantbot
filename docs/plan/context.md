@@ -520,3 +520,20 @@ here, except the parts below that touch the context.
 - P251: `server/side-jobs.ts:291-292` is `:336-337`.
 - No proposal is overtaken by v0.1.195. No statement of this plan file is
   wrong because of the range.
+
+## Corrections at `68e42e6e61` (v0.1.198)
+
+Batch 23 checked the notes of batches 20 to 22 for this file against
+`68e42e6e61`, the tag v0.1.198. No proposal of this file is wrong at that
+commit.
+
+- The text of "New proposals from the update to `26a102f16`" names "the
+  removed ACP engines". The xAI CLI engine returned in `9364a21d41`
+  (v0.1.196) with all its `server/drivers/acp/grok*.ts` files. Only the
+  Cursor engine stays removed. The returned engine uses the ACP flags
+  `contextReading: "meter"` and `strictResume: true`
+  (`server/drivers/acp/capabilities.ts:18`, `:21`), so the proposals for
+  ACP engines cover it.
+- P251 and the helper model: `server/side-jobs.ts` does not change after
+  `26a102f16`. The helper lookup is `findHelper`
+  (`server/side-jobs.ts:276-299`).

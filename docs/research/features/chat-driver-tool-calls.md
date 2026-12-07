@@ -529,6 +529,85 @@ The code at each new line is the same, unless the row says otherwise.
 | `server/tool-list-budget.ts:44-47` | the same. The list now has `skill_manage` (`:45`) |
 | `mcp.ts:678`, `:692-693` at `e1cc6a290` (`directServers` and the stand-in, section 3.3) | removed. The count room is now `mcp.ts:644`. `directServers` is gone |
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section has the notes that batch 20 left for this file, and the
+cites that moved. `68e42e6e61` is the tag v0.1.198. Each line number in
+this section is at `68e42e6e61`. The tag of each commit is the first tag
+that contains it (`git tag --contains`).
+
+1. **The chat tool loop did not change.** These files have no change from
+   `26a102f16` to `68e42e6e61`: `server/drivers/openai-chat.ts`,
+   `server/drivers/chat-mcp-tools.ts`, `server/drivers/chat-size-limit.ts`,
+   `server/drivers/chat-context-room.ts`, `server/mcp-tool-menu.ts`,
+   `server/mcp-gate-config.ts` and `server/tool-schema-profile.ts`
+   (`git diff --stat`).
+2. **The tool list of the other engines** (a note of batch 20, checked
+   again).
+   1. Three engines use `planToolMenu`: the chat driver
+      (`server/drivers/chat-mcp-tools.ts:642`), the tool search of Codex
+      (`server/drivers/codex-tool-search.ts:31`) and the Pi extension
+      (`server/drivers/pi-mcp-extension.ts:772`).
+   2. The Claude driver marks tools as deferred, so that the Claude CLI
+      keeps them behind its own tool search
+      (`server/drivers/agents-claude-defer.ts:1-7`).
+   3. The native Antigravity CLI gets a list fitted to a share of a byte
+      budget (`server/tool-list-budget.ts:1-11`, `:19`, `:239-258`).
+3. **A list over its byte share leaves out tools** (changed in v0.1.196,
+   `d127b14d0d`, `server/tool-list-budget.ts` only).
+   1. Before, a list at its shortest kept every tool. The protected tools
+      stayed whole, so they became the largest tools. The CLI then left
+      them out first. The commit title says: "a Chief never loses
+      coordinate_bots to the CLI's tool cut".
+   2. Now a list still over its share makes the protected tools smaller,
+      then leaves out its largest other tools until it fits (`:243-256`).
+      A protected tool stays, also when the protected tools alone are
+      over the share (`:236-238`).
+   3. The result names the tools that it left out (`left`, `:233-234`).
+      The server writes one log line, `unfitNote` (`:261-264`, `:275`).
+      The agents server still checks a call against its full list. The
+      comment says: "A share of the session's tool budget fits only what
+      is shown" (`server/drivers/agents-mcp.ts:22`).
+   4. `skill_manage` is still a protected tool. The list is now at
+      `:51-54`.
+   5. `TOOL_KEEP_HEADROOM` (2,000 bytes, `:24`) lets a session pass the
+      budget by that much before a list leaves out a tool (`:21-23`).
+   6. The commit message says: "Only sessions with a tool budget change:
+      the native Antigravity CLI." The chat driver has no list budget (row
+      of `c9de4d9379` in "Changes up to `26a102f16`"), so it does not
+      change.
+4. **ModelGo has a third plain refusal** (a note of another group,
+   checked at `68e42e6e61`). Section 3.12 does not name the hook
+   `plainRefusal`.
+   1. A provider can give the chat driver a `plainRefusal` hook
+      (`server/drivers/openai-chat.ts:98`). When the hook returns a
+      sentence, the turn fails with that sentence (`:258`).
+   2. ModelGo has two refusals for billing: 402 `billing_insufficient`
+      and 403 `first_recharge_required`
+      (`server/drivers/modelgo.ts:48-53`).
+   3. The chat driver of ModelGo adds a third. A 400 with
+      `model_protocol_not_offered` or "does not offer this inbound
+      protocol" gives "ModelGo does not offer this model for chat: it
+      makes images, video or speech. ..." (`:56-58`, `:119`).
+   4. The media code of ModelGo uses only the two billing refusals
+      (`server/modelgo-media.ts:195`).
+
+**Cited lines that move by `68e42e6e61`**
+
+The code at each new line is the same, unless the row says otherwise.
+Sections 3 to 9 cite lines at `3aec210`. A batch 20 note added 3 to the
+`server/contracts.ts` lines. That is wrong for these cites, because they
+are at `3aec210`, not at `26a102f16`.
+
+| Cite in this file | Line at `68e42e6e61` |
+|---|---|
+| `server/contracts.ts:177-214` (section 3.1, item 1, the integrations of a turn) | `:189-226` |
+| `server/contracts.ts:122` (section 3.9, `RequestOutcome`) | `:123` |
+| `server/contracts.ts:320` (section 8, point 4, "the app keeps no grant of its own") | `:333` |
+| `server/mcp-gate-config.ts:135-164`, used at `mcp.ts:585` (section 3.1, item 3, the proxy of a remote server) | `:139-169`, used at `chat-mcp-tools.ts:550` |
+| `server/tool-list-budget.ts:44-47` (sections "Changes up to `eb9059671`" and "Changes up to `26a102f16`") | `:51-54`, `skill_manage` at `:52` |
+| `server/drivers/pi.ts:595-604` (section 9, v0.1.190) | the same |
+
 ## 2. Files read completely
 
 Five subagents read these files, each line. The key findings were then

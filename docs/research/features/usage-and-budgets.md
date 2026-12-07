@@ -465,6 +465,52 @@ plan usage reads (item 7 of the section of v0.1.195):
 Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
 `server/index.ts:8277` is now `:8278`.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies notes from other worktrees of batches 20 to 22. Each
+line number in this section is at `68e42e6e61`. The commits of this
+section were not read in full for this file.
+
+1. **The room usage totals are saved between starts** (`c84d30bc90`,
+   v0.1.198). `server/group-thread-usage.ts` has 205 lines now (92 at
+   `2bd09a761d`). `GroupUsageReader` is at `:130-205`.
+   1. The reader keeps, for each month file of the ledger, the place it
+      read up to and the totals so far. It saves them in
+      `room-usage.json` in the data folder
+      (`server/group-thread-usage.ts:102-103`). The format is version 1
+      (`:106`).
+   2. A start reads on from the saved place. A month file that shrank,
+      has another inode, or has other bytes just before that place is
+      read whole again (`:58-60`, `:87-99`).
+   3. A file that is not whole and well formed counts as no saved state.
+      Then each month is read whole (`:115-123`).
+   4. After a whole read, the file is saved at once. After a read that
+      only went on, it is saved at most each 5 minutes
+      (`:104-105`, `:144-153`, `:196`). The save is not synced
+      (`durable: false`) and has the mode `0o600` (`:127`).
+   5. While the server has no room, the reader reads nothing
+      (`:139-141`, `:156`). The server passes `store.groups.length > 0`
+      (`server/index.ts:4040`).
+   6. The ledger stays the source. `room-usage.json` is a cache of its
+      totals, and a bad cache gives a whole read, not wrong totals.
+2. **The usage cap is checked before a side question** (note of batch
+   20, line corrected). The `/btw` route asks
+   `usageCapGate.refusal(botId, true, language)` before the call
+   (`server/index.ts:11885`). The `true` counts the question as a
+   person's own line for the caps. The thread id of the call is still
+   `side-question-<uuid>` (`server/side-jobs.ts:181`).
+3. **The routine of a usage row is found with `routineHeld`**
+   (`464a8dcacc`, v0.1.198). The private records of the usage view look
+   up one routine by its id, not through the whole routine list
+   (`server/index.ts:12121`; `server/host/private-records.ts:33`). The
+   rule that hides a private routine does not change (`:24-45`).
+
+The lines of item 2 of the section of v0.1.197 are correct at
+`68e42e6e61`: `server/plan-usage.ts:145`, `:150`. The lines of item 1 of
+that section are correct too: `server/engine-limits.ts:38`,
+`server/limit-resets.ts:22`,
+`packages/phone-protocol/src/limit-reset.ts:42`.
+
 ## 2. Files read completely
 
 Paths are relative to the root of the reference project.
@@ -1492,3 +1538,10 @@ route books a call that ends well, and a failed one books nothing
     it shows for a row with no `billing`.
   - The usage read of the SDK coding engine that `08555d2757` added and
     `1851bae26a` removed. Only the commit subjects were read.
+
+**Not verified in batch 23:**
+
+- How long the first read of a large ledger takes with no
+  `room-usage.json`. Nobody measured it.
+- The rest of `c84d30bc90` and `464a8dcacc`. Only the lines that item 1
+  and item 3 of the section of batch 23 cite were read.

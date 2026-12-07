@@ -413,6 +413,64 @@ the brief), and the other parts of `8c372723c1` and `5ffaf742b3`.
   `grok-follow-up.ts` with its test, and `grok-steer.test.ts`. Commit
   `d2f9594dd1` deletes `docs/verification/grok-steering.md`. The shared
   steer of the other ACP engines stays in `server/drivers/acp/steer.ts`.
+  (Changed in v0.1.196: see the section of batch 23, item 1.)
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies notes from other worktrees of batches 20 and 21. Each
+line number in this section is at `68e42e6e61`. The commits of
+`26a102f16..68e42e6e61` were not read in full for this file.
+
+1. **The xAI CLI engine and its steer files are back** (`9364a21d41`,
+   v0.1.196). This makes the list "Files of section 2 that are gone" of
+   the section of v0.1.195 out of date. These files exist again in
+   `server/drivers/acp/`: `grok.ts` (667 lines), `grok-follow-up.ts`
+   (113), `grok-follow-up.test.ts` (60) and `grok-steer.test.ts` (200).
+   New beside them: `grok-sign-in.ts` (63), `grok-signals.ts` (69) and
+   `grok-media.ts` (100). `docs/verification/grok-steering.md` is still
+   gone.
+   - The comment names the CLI version: with
+     `follow_up_behavior = "steer"` in its `config.toml`, version 1.0.89
+     injects a second `session/prompt` into the running turn
+     (`server/drivers/acp/grok.ts:374`). The driver turns this on for a
+     signed-in account, unless the file already sets the key
+     (`:381`, `:393-406`).
+   - The steer itself uses the shared type of `steer.ts`
+     (`server/drivers/acp/grok.ts:19`). The steer rules of section 3 for
+     this engine were not checked again.
+2. **The `queuedAt` of a queued receipt** (item 3 of the section of
+   v0.1.195). The cited lines are correct at `68e42e6e61`:
+   `server/steer-queue.ts:120-123`, `:165`, `:288-292`, `:88-90`;
+   `server/channel-queue.ts:55-57`, `:94`. `steer-queue.ts` and
+   `channel-queue.ts` have no diff in `26a102f16..68e42e6e61`.
+3. **The Claude steer row** (item 4 of the section of v0.1.195, and the
+   row of the table of section 3). The facts hold at `68e42e6e61`. The
+   lines are: `steer` at `server/drivers/claude.ts:1592-1618`, the refusal
+   after a Stop at `:1594`, the early `steered` while the CLI starts at
+   `:1606-1611`. The write is a pushed `SDKUserMessage` (`:629`).
+4. **A room thread can be renamed during a turn** (`9991432796`,
+   v0.1.194). The route that changes a room thread takes a new title while
+   the thread is busy. The comment: "A rename may land mid-turn: the
+   turn's automatic titles skip a title a person chose"
+   (`server/routes/channels.ts:335`). The rename does not go through the
+   queue of the room.
+5. **A side question does not check the restart hold** (a note of
+   another group, checked at `68e42e6e61`). The restart hold came with
+   `5cb1bf1b0d` (v0.1.198).
+   - The refusal of the side route checks the bot holds, the pause of a
+     starter, the usage cap and the hosted models. It has no check of the
+     restart hold (`server/index.ts:11885`, a very long line, inside
+     `createSideQuestionRoutes`).
+   - `beginTurn` calls `restartHold.assertTurns()` first
+     (`server/index.ts:7435`). So a turn is refused during a restart
+     hold, but a side question can still start.
+   - The busy count of the hold counts live turns, bots with an active
+     turn, rooms at work and routine runs. It does not count side
+     questions (`createRestartHold`, `server/index.ts:673`). So a restart
+     does not wait for a side call. Inferred from the code, not run.
+   - This adds one more check to point 11 of section 8 (one `admit`
+     function). The side wiring of section 3 is now at `:11885`, not
+     `:11886`. The hold check of `beginTurn` is at `:7435`, not `:7438`.
 
 ## 2. Files read completely
 
@@ -1301,3 +1359,10 @@ Not verified for the range `eb9059671..26a102f16`:
   (`server/routes/side-question.ts:76-83`). The two driver functions were
   read only at their start.
 - The UI drawer of `/btw` (`src/`), by the rule of the batch.
+
+**Not verified in batch 23:**
+
+- The steer rules of the xAI CLI engine that `9364a21d41` brings back.
+  Only the lines that item 1 of the section of batch 23 cites were read.
+- Whether a room thread rename returned 409 while busy before
+  `9991432796`. The diff of that commit was not read.

@@ -44,6 +44,12 @@ The record of three parts of the reference project:
   range `26a102f16..2bd09a761d`: one shared check for a backup that cannot
   take over, and the return of the old CLI engine. Its lines are at
   `2bd09a761d`.
+- Updated on 2026-12-06 (batch 23) to commit `68e42e6e61`, the tag
+  v0.1.198. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
+  has the facts that other research files sent here. It names the
+  refusal text of a person's own Claude account, corrects the image hook,
+  and adds the engine gate and the pause of script runs. Its lines are at
+  `68e42e6e61`.
 - Rows of [`reference-features.md`](../reference-features.md), group "later":
   - "Backup models for each bot (up to 5); a backup engine for all bots;
     take-over when a usage limit is reached; recovery from a refused sign-in"
@@ -689,6 +695,83 @@ Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
 | `shared/limit-backup.ts:2` | `:2` (changed: `grokAgent` again) |
 | `server/index.ts:8297`; `:8360`; `:8378`; `:8404-8418`; `:8419` | `:8298`; `:8361`; `:8379`; `:8405-8419`; `:8420` |
 | `server/drivers/acp/core.ts:500`; `:1362-1380` | `:501`; `:1363-1381` |
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section has the facts that other research files sent here, checked
+at `68e42e6e61`, the tag v0.1.198. It is not a full read of the range
+`2bd09a761d..68e42e6e61`. Items 1 to 3 add to or correct older text.
+Their commits are in v0.1.194 or v0.1.196.
+
+1. **The sign-in text of a person's own Claude account** (`680813cc4b`,
+   v0.1.194). The last paragraph before "What a held bot refuses" in
+   section 3.10 says that a turn on an account that is not moved yet gets
+   "the usual sign-in text". This item names that text. The account
+   refuses with `ownSignInRefusal`, a `TurnAuthenticationRefusedError`
+   with `known = true` (`server/engine-homes/own-claude.ts:72-74`,
+   `:144-145`, `:170`). The not-moved state uses the same text as a
+   person who did not sign in.
+   - A person who can sign in gets `chat.notice.engineOwnSignIn`: "{name}
+     runs on each person's own Claude subscription here. Sign in with
+     your own Claude account in Settings → AI, or ask an admin to connect
+     a Claude API key." (`server/chat-notices.ts:138`).
+   - In a shared chat or a group chat, no one person's sign-in may serve.
+     There the turn gets `chat.notice.engineOwnSignInShared`: "Team chats
+     can't use a personal Claude plan. Add a Claude API key for the team,
+     or chat with this bot privately." (`:139`).
+   - `startFailureText` maps the error key to the notice
+     (`server/start-failure-text.ts:12-13`, `:16-20`). The failed row of
+     flow B carries it (`server/index.ts:8459`).
+2. **A quiet ACP engine with an open connection** (`48ded2b7d6`,
+   v0.1.194). The driver shows `chat.notice.acpQuietConnectionOpen` when
+   a quiet ACP engine waits on its model, its context is not nearly full,
+   and the state of its connection is `unknown`
+   (`server/drivers/acp/quiet-status.ts:430-436`, `:467-474`). The text
+   says that the engine "still has a connection open"
+   (`server/chat-notices.ts:120`). When `stopAfterMs` is above 0, the text
+   `...Stop` adds that "the turn may stop after {stop} of silence" with
+   no tool or question active (`chat-notices.ts:121`). The source of
+   `stopAfterMs` was not read.
+3. **Correction: the image hook is back** (`9364a21d41`, v0.1.196).
+   Section 3.9, item 2 says that no driver sets
+   `acceptsUnadvertisedImages` at `26a102f16`. At `68e42e6e61` the
+   returned CLI engine sets it again
+   (`server/drivers/acp/grok.ts:257-262`, `:515`). The rule is the same
+   as before v0.1.194: version 1.0.x with patch 25 or later, on the
+   official runtime.
+4. **A Stop while a turn waits for an engine update** (`5cb1bf1b0d`,
+   v0.1.198). A new registry wrapper holds `sendTurn` while an update
+   replaces the program of that engine kind (`server/engine-gate.ts:79-107`).
+   Inferred from section 3.10: the stop of a pause reaches
+   `interruptTurn`. For a turn that still waits, the wrapper records the Stop and interrupts the turn as soon as
+   it starts (`:93`, `:100-102`). Inferred: a paused bot can start an
+   engine process for a moment after the pause. The wait has no limit of
+   its own. [`driver-contract.md`](driver-contract.md) has the gate.
+5. **Paused script runs are another pause** (`8dc33b5f14`, v0.1.198).
+   A script skill run that waits on input saves a sealed file and
+   returns `needs_input` (`server/skill-burger/script/burger.ts:133-134`).
+   That file survives a restart. A resume takes it once, only for the bot
+   that started it, and only within 24 hours (`SCRIPT_RUN_TTL_MS`,
+   `server/skill-burger/script/state.ts:16`, `:79-96`). Each save removes
+   files older than 24 hours (`:61-71`, `:76`). Inferred: a run that is
+   still running has no file, so a restart loses it. This file names that
+   pause only. Whether a person's pause (`bot_held`) refuses a resume was
+   not checked.
+6. **Notes that the file already had.** The own subscription with no
+   hold (commit `91420a8c69`) and the "needs setup" mark that follows the
+   default model (commit `6a9b18bb4f`) are in the table of the section
+   "Changes up to `26a102f16`". The shared check
+   `shared/recovery-compatibility.ts` (commit `43859390f0`) and the
+   return of the throttle rule are in the section "Changes up to
+   `2bd09a761d`".
+
+Cited lines of the section of v0.1.197 that move by `68e42e6e61`:
+
+| Cite at `2bd09a761d` | Line at `68e42e6e61` |
+|---|---|
+| `server/harness/registry.ts:140-142` | `:142-144` |
+| `server/index.ts:8298`; `:8361`; `:8379`; `:8405-8419`; `:8420` | `:8296`; `:8359`; `:8377`; `:8403-8417`; `:8418` |
+| `server/drivers/acp/core.ts:501`; `:1363-1381` | the same |
 
 ## 2. Files read completely
 
@@ -1503,7 +1586,9 @@ The "needs setup" mark (`server/host/setup-recovered.ts`):
    (changed in v0.1.194) That engine and its file are gone (commit
    `08555d2757`). At `26a102f16` no driver sets the hook
    `acceptsUnadvertisedImages`. Only the ACP core declares it and reads it
-   (`server/drivers/acp/core.ts:132`, `:1113`).
+   (`server/drivers/acp/core.ts:132`, `:1113`). (changed in v0.1.196: the
+   engine is back and sets the hook again, `acp/grok.ts:257-262`, `:515`
+   at `68e42e6e61`. See "Changes up to `68e42e6e61`", item 3.)
 3. A turn with images on a runtime that does not accept them fails with "...
    does not advertise ACP image input. Update the <name> CLI or send the
    message without an image." (`core.ts:1111-1114`). The check runs again
@@ -1690,7 +1775,10 @@ before is not moved yet. No turn runs on it, and nobody reads as signed
 in. A failed move is tried again at most once a minute
 (`server/engine-homes/own-claude.ts:96-107`, `:141-145`, commit
 `7e4292ccca`). This is not a pause. It has no mark and no notice of its
-own: the turn gets the usual sign-in text (`:72-74`).
+own: the turn gets the usual sign-in text (`:72-74`). (batch 23: that
+text is `chat.notice.engineOwnSignIn`, or `engineOwnSignInShared` in a
+shared chat, not the generic `engineSignedOut`. See "Changes up to
+`68e42e6e61`", item 1.)
 
 What a held bot refuses:
 

@@ -7,7 +7,9 @@ The proposals from the research file
 `238f2c67e`, the version commit of v0.1.187, on 2026-11-30 to commit
 `fa1a92378`, after v0.1.187, on 2026-12-01 to commit `54a74441f`, the
 tag v0.1.190, and on 2026-12-03 to commit `eb9059671`, the tag v0.1.193).
-Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The steps, the pull requests and the
+Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195, on
+2026-12-06 to commit `2bd09a761d`, the tag v0.1.197, and on 2026-12-06 to
+commit `68e42e6e61`, the tag v0.1.198 (batch 23). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -526,7 +528,8 @@ section is at `fa1a92378`, unless a line gives `238f2c67e`.
   value. The saved file has the field.
   - **Problem in the reference:** the mark is a `WeakSet` of list objects,
     and the save looks the object up by identity
-    (`server/startup-model-catalog.ts:84-89`, `:124`). A copy loses the
+    (`server/startup-model-catalog.ts:85-89`, `:126` at `68e42e6e61`). A
+    copy loses the
     mark. Commit `b86489f07` marked the partial list and returned a copy,
     and `e4a8ebbca` corrected that one place
     (`server/drivers/acp/opencode-go.ts:272-274`). But the OpenCode driver
@@ -535,7 +538,10 @@ section is at `fa1a92378`, unless a line gives `238f2c67e`.
     `server/drivers/local-inject.ts:416`, `:418`), and the ACP core saves
     that object (`server/drivers/acp/model-catalog.ts:38-53`). So the
     merged list is saved as confirmed, and the next start in 6 hours does
-    not read it again (`server/startup-model-catalog.ts:14`, `:155`).
+    not read it again (`server/startup-model-catalog.ts:15`, `:224-225` at
+    `68e42e6e61`). Since v0.1.196 (`cb418fb010`) a model config file newer than
+    the list also starts a new read (`:225`). The problem stays for an
+    engine with no such file change.
     Inferred, not tested: the test runs under vitest, where
     `mergeLocalInject` returns the same object
     (`server/drivers/acp/opencode-go.test.ts:820-847`).
@@ -1115,7 +1121,8 @@ engine.
   `server/drivers/antigravity-runtime.ts:174-180`, `:223-241`;
   `server/procs.ts:394-406`). In our plan the names and the minimum
   version are data of the adapter, not code in the core. The snapshot
-  says whose CLI runs (`ownCli`, `server/contracts.ts:415`).
+  says whose CLI runs (`ownCli`, `server/contracts.ts:416` at
+  `68e42e6e61`).
   - Kind: follows the reference. Release problem: "Sign-in to an engine,
     and engine CLIs that change" (v0.1.14 "could never come online").
     Importance: low.
@@ -1177,7 +1184,11 @@ engine.
   (`server/drivers/codex-catalog.ts`) stands.
 - **P499 and the main finding:** the examples `grok-sign-in.ts:19-23`,
   `:56-61` (fail open) and `cursor.ts:298-311` (fail closed) are removed
-  code. The problem stays with Copilot (fail open) and Kimi, Cline and
+  code. (Corrected in batch 23: `grok-sign-in.ts` is back in
+  v0.1.196, `9364a21d41`. At `68e42e6e61` it fails open again: a probe
+  that times out gives `unknown` (`server/drivers/acp/grok-sign-in.ts:21`),
+  and only `signed-out` counts as signed out (`:56-61`). So the fail-open
+  example holds again. Only the Cursor example is removed code.) The problem stays with Copilot (fail open) and Kimi, Cline and
   DeepSeek (fail closed), not checked again. The SDK coding engine reads
   its credentials in three states (`server/drivers/grok-build/credentials.ts:39-62`,
   `:96-99`). New fact for P1439: Claude merges two sources with "signed in
@@ -1323,3 +1334,43 @@ The research file has the changes in its section "Changes up to
   into `config.toml` with no file mode again
   (`server/drivers/acp/grok.ts:248`, `:252`). In the same file,
   `ensureGrokSteer` writes `config.toml` at mode 0600 (`grok.ts:410-414`).
+
+## New facts from batch 23 (`68e42e6e61`, v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`. Batch 23 adds no new proposal: each note fits a proposal
+that exists.
+
+- **P499:** the subscription CLI engine is back and fails open again
+  (`server/drivers/acp/grok-sign-in.ts:21`, `:27-30`, `:56-61`). Its
+  sign-out probe gives `unknown` for an `auth.json` that it cannot read
+  (`server/drivers/acp/grok.ts:48-56`). See the correction in "Proposals
+  that the range changes (v0.1.195)".
+- **P500:** the routine recovery gives the cause `signed_out` for the
+  host fault, but also when the failure text matches the Codex sign-in
+  words (`server/routine-recovery.ts:120`, `8c372723c1`, v0.1.194). This
+  is one more place that finds "signed out" by the words of a vendor. The
+  problem of P500 holds.
+- **P1319:** `store.renameInstances` moves `modelSelection`,
+  `newThreadModel` and the task selections, but not
+  `imageModelSelection` (`server/store.ts:1667-1668`, `:1671-1672`).
+  `retireInstances` clears `imageModelSelection` (`:1700`) and the backup
+  list (`:1710-1713`). Add `imageModelSelection` to the list of fields
+  that the one rename function moves.
+- **P1435:** the retired table is at `server/harness/registry.ts:141-144`
+  and the shadow at `:243-254`. A turn on an instance that the registry
+  does not have gets an untyped error with status 409 on the direct turn
+  path: "provider instance ... is unavailable — pick another model in
+  settings" (`server/index.ts:7487-7490`). This supports the typed refusal
+  `EngineRetired { successor }` of P1435.
+- **P1330 and P507:** more gates by driver name. Both approval-level lists
+  name `grokAgent` again (`packages/phone-protocol/src/approval-mode.ts:24`,
+  `:45`). The install route serves only `antigravityAgent`
+  (`server/routes/instances.ts:376`).
+- **P503:** the terminal sign-in routes answer 403 when the way to sign in
+  is not `terminal`, and the POST route answers 400 for an instance with
+  no terminal sign-in (`server/routes/instances.ts:386`, `:453-456`). The
+  terminal sign-in sends nothing of the sign-in to the server
+  (`server/contracts.ts:678-682`). This follows the rule of P503 that a
+  sign-in flow has one owner.

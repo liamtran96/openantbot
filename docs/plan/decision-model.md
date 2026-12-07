@@ -287,7 +287,7 @@ the reference project.
 ### P1364. Pass the turn's stop signal to the turn effort call
 
 - Problem in the reference: the call site gives no signal
-  (`server/index.ts:7668`). A stop during the wait of up to 1.5 s is seen
+  (`server/index.ts:7668`, `:7666` at `68e42e6e61`). A stop during the wait of up to 1.5 s is seen
   only after the answer. The function takes a signal
   (`server/decider/turn-effort.ts:55`), and a test proves that it drops a
   late answer (`server/decider/turn-effort.test.ts:56-66`).
@@ -397,7 +397,7 @@ In order of importance. Do them after the author decides.
      (`server/routes/helper-tools.ts:124`,
      `server/decider/accounts.ts:66-69`, `server/host/inbox-triage.ts:29-32`).
    - "A turn or a wait that does not end": P1354, P1357, P1364
-     (`server/index.ts:7668`).
+     (`server/index.ts:7668`, `:7666` at `68e42e6e61`).
    - "A file written over after a failed read": P1363
      (`server/host/app-suggestions.ts:56-65`).
    - "Usage and cost numbers": P642, with the facts of P1356
@@ -462,7 +462,7 @@ Other facts for it:
 ### `docs/research/features/mentions.md` and `bot-coordination.md`
 
 - A reply to a bot's message in an Auto room goes to that bot with no
-  model call (`server/index.ts:10585`).
+  model call (`server/index.ts:10585`, `:10577` at `68e42e6e61`).
 - The fallback comes from `autoRoomDefault`
   (`server/room-routing-members.ts:17-25`).
 - The decision starts before the room's queue, with the turn's cancel
@@ -558,7 +558,7 @@ The research file has the change in its section "Changes up to
   applies a chosen effort through one function: the effort field when the
   engine has one, else the variant that the list marks with that level.
   The decided effort never replaces a variant that the person chose, as in
-  the reference (`server/index.ts:7669`).
+  the reference (`server/index.ts:7669`, `:7667` at `68e42e6e61`).
   - Problem in the reference: the effort ladder of Devin is found by the
     driver name: `devinVariantEfforts` returns nothing unless
     `instance.driverKind === "devinAgent"` (`server/decider/turn-effort.ts:66`,
@@ -573,3 +573,19 @@ The research file has the change in its section "Changes up to
     (changelog section 5: v0.1.54, v0.1.101). The lost middle level is a
     judgment call.
   - Importance: low. This feature is "not planned" in our plan.
+
+## Update of batch 23 (`68e42e6e61`, v0.1.198)
+
+The research file lists the change in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". No file of `server/decider/`
+changes. This update has no new proposal here.
+
+- **P1370** (the fallback to the lead). In an Auto room thread that is
+  not the main thread, the bot that the person last named alone keeps
+  the thread, with no model call (`server/index.ts:10577-10578`;
+  `server/room-routing-members.ts:27-42`; commit `ff96b03457`). So the
+  room decider runs less often. The 0.6 threshold and the fallback do not
+  change.
+- **P1364, P1607.** The turn effort call is at `server/index.ts:7666`,
+  and `effortAsVariant` is at `:7667`. The call still passes no stop
+  signal.

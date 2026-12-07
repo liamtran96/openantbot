@@ -36,6 +36,10 @@ with its
   are the levels of the turn effort. The section "Changes up to
   `2bd09a761d` (v0.1.197)" lists it, and the cites of section 3.10 were
   corrected in place. The other cites stay at `26a102f16`.
+- Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, in
+  batch 23. The room routing keeps the bot that the person named in a
+  thread. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
+  lists it.
 
 ## 1. In short
 
@@ -282,6 +286,34 @@ Not verified:
   variant (`server/drivers/acp/devin.ts` was not read).
 - Whether the variant that `server/index.ts:7669` copies is saved, or only
   lives in the turn start.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes of batches 20, 21 and 22 for this file.
+Each line number in it is at `68e42e6e61`, the tag v0.1.198. In the range
+`2bd09a761d..68e42e6e61`, no file of `server/decider/` changes. Of the
+files that call the decider, only `server/room-routing-members.ts`
+changes (+17 lines).
+
+1. **The bot that the person named keeps its room thread** (commit
+   `ff96b03457`, v0.1.198). In an Auto room in chat mode, in a thread
+   that is not the main thread, a message with no reply goes to the bot
+   that the person last named alone (`server/index.ts:10577`). The new
+   function `lastAddressedBot` reads the messages of the person from the
+   last one back. A message that names one bot gives that bot. A message
+   that names two or more bots gives none
+   (`server/room-routing-members.ts:27-42`). Then the room decider makes
+   no model call, because `autoCandidate` needs no `replyBot`
+   (`index.ts:10578`). The call of `decideRoomResponder` is at
+   `index.ts:10706`. The page `mentions.md` owns the full rule.
+2. Cited lines that move by `68e42e6e61`: the turn effort call
+   `server/index.ts:7668` is now `:7666`, and `effortAsVariant` at
+   `:7669` is now `:7667`. In section 3.8, item 1, the reply to a bot is
+   at `:10577` (`:10585` at `eb9059671`).
+
+The batch 20 notes about the task rules prompt, the lent computer of a
+routine card and the store were not for this file. The lent computer
+fact is in `approval-cards.md`, batch 23, item 4.
 
 ## 2. Files read completely
 

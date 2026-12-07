@@ -43,6 +43,11 @@ signs them in and out, with one or more accounts for each engine.
   section "Changes up to `2bd09a761d` (v0.1.197)" lists the changes of
   this feature in the range `26a102f16..2bd09a761d`. Its lines are at
   `2bd09a761d`. The other line numbers stay at their commit.
+- Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, from
+  the notes of batches 20, 21 and 22. The section "Changes up to
+  `68e42e6e61` (v0.1.198), batch 23" lists them. Its lines are at
+  `68e42e6e61`. This update did not read the whole range
+  `2bd09a761d..68e42e6e61` for this feature.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -1744,6 +1749,237 @@ Not verified:
 - Which releases of the npm package missed which SDK. Item 4 derives the
   range from the dates of the commits.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes that batches 20, 21 and 22 left for this
+file. Each note was checked at `68e42e6e61`, the tag v0.1.198. Each line
+number in this section is at `68e42e6e61`. Names are as in the section of
+v0.1.197: "the subscription CLI engine" is `server/drivers/acp/grok.ts`
+(`grokAgent`), and "the SDK coding engine" is `server/drivers/grok-build/`
+(`grokBuild`).
+
+The tag v0.1.197 (`2bd09a761d`) is not an ancestor of `68e42e6e61`. Each
+commit of `68e42e6e61..2bd09a761d` has a copy with the same patch id in
+`2bd09a761d..68e42e6e61` (for example `c2fe3f84b4` and `7ca767b28b`). So
+the facts of the section of v0.1.197 hold at v0.1.198.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The subscription CLI engine is back, with its sign-in, its rule and its engine home | `9364a21d41` | v0.1.196 | `server/drivers/acp/grok.ts:71-84`; `shared/device-sign-in.ts:45-53`; `server/engine-homes/layout.ts:68` | 3.9, 3.10, 4 |
+| New sign-in calls for a terminal at the computer, and their routes | `963b643762`, `5f7eee71ea` | v0.1.195 | `server/contracts.ts:678-682`; `server/routes/instances.ts:379-390`, `:450-461` | 3.6, 4 |
+| The sign-in status carries the CLI's own lines | `963b643762` | v0.1.195 | `server/contracts.ts:551-553` | 4 |
+| Marks of the snapshot for the person's own Antigravity CLI | `5cbdc1c515` | v0.1.195 | `server/contracts.ts:411-422` | 3.13, 4 |
+| The engine's own picture tools are off for a turn that no person started | `1e6e057382` | v0.1.194 | `server/contracts.ts:141-143`; `server/engine-images.ts:72-74` | 3.2 |
+| The Claude background call runs in an empty temp folder | `963b643762` | v0.1.195 | `server/drivers/claude.ts:1649-1655`; `server/drivers/claude-background.ts:30-38` | 3.6 |
+| The Claude account read starts no engine on a small box | `8520873f20` | v0.1.198 | `server/drivers/claude-sign-in.ts:116-120` | 3.6 |
+| Each instance passes the engine gate | `5cb1bf1b0d` | v0.1.198 | `server/harness/registry.ts:261`; `server/engine-gate.ts:77-107` | 3.1 |
+| A role tier can refuse an engine or a model | `5e49a49dc1`, `b3ffebb60b` | v0.1.195 | `server/team-tiers.ts:37-49`; `server/host/team-connections-host.ts:279-283`; `server/index.ts:7492-7493` | 3.1 |
+| The chat notices of a refused own Claude sign-in | `680813cc4b` | v0.1.194 | `server/chat-notices.ts:138-139`; `server/start-failure-text.ts:12-13` | 3.7 |
+| Update all reads the versions of the Antigravity CLI | `5cb1bf1b0d` | v0.1.198 | `server/drivers/antigravity-runtime.ts:421-429`; `server/engine-updates-host.ts:73` | 3.13 |
+| On a small box, the start-up model refreshes wait and run one at a time. A turn moves its own refresh to the front | `8520873f20` | v0.1.198 | `server/startup-model-catalog.ts:132`, `:154-178`, `:182-187`; `server/first-engine-read.ts:17-27`; `server/harness/registry.ts:376-378` | 3.1 (the start read) |
+
+1. **The subscription CLI engine signs in as before v0.1.194.**
+   - `GROK_DEVICE_SIGN_IN` runs `grok login --device-auth` and
+     `grok logout`, with the home `GROK_HOME` or `~/.grok`. Its comment
+     names `grok` 1.0.25 and 1.0.41 (`server/drivers/acp/grok.ts:71-84`).
+   - The device rule `grok` takes a page on `x.ai` or `grok.com` with no
+     query key other than `user_code` (`shared/device-sign-in.ts:45-53`).
+     `DeviceSignInProvider` is `"codex" | "grok" | "kimi" | "grokBuild"`
+     (`:10`).
+   - The status read fails open again. A missing `auth.json` is signed
+     out. A `grok models` probe that times out gives `unknown`, and only
+     two "not authenticated" answers count as signed out
+     (`server/drivers/acp/grok-sign-in.ts:21`, `:27-30`, `:56-61`).
+   - The sign-out probe gives `unknown` for an `auth.json` that it cannot
+     read, so sign-out refuses (`server/drivers/acp/grok.ts:48-56`).
+   - The Cursor ACP engine stays removed. `RETIRED_DRIVERS` holds only
+     `cursorAgent` (`server/harness/registry.ts:141-144`). The shadow of a
+     retired kind takes its name and reason from that table. An unknown
+     kind gets the reason "unknown driver ... kept as configured,
+     unavailable here" (`:243-254`).
+2. **The terminal sign-in at the computer.**
+   - `ProviderInstance` has two new optional calls.
+     `openSignInTerminal` opens the computer's own terminal with the
+     engine's sign-in command. "Nothing of it reaches this server".
+     `readTerminalSignIn` is the cheapest read of "signed in now"
+     (`server/contracts.ts:678-682`). The Claude driver gives both
+     (`server/drivers/claude-sign-in.ts:187-188`).
+   - `GET /api/instances/<id>/auth/terminal` answers `{signedIn}`. When
+     the answer is true, the server forgets the snapshots
+     (`server/routes/instances.ts:379-390`).
+   - `POST /api/instances/<id>/auth/terminal` opens the terminal. It
+     reads a body of at most 4,096 bytes (`:450-461`).
+   - Both routes answer 403 when the way to sign in is not `terminal`
+     (`:386`, `:453-455`). The POST route answers 400 when the instance
+     has no terminal sign-in (`:456`).
+   - `GET /api/instances/<id>/install` gives the install step of an
+     Antigravity instance, and 404 for any other kind (`:373-378`). This
+     is a check of the driver name.
+3. **The sign-in status has `output`**: the sign-in command's own words,
+   with control characters removed, "never anything the person typed or
+   pasted" (`server/contracts.ts:551-553`).
+4. **The snapshot marks of the Antigravity CLI** (`server/contracts.ts:411-422`):
+   `notEngineCli`, `nativeCli`, `ownCli` (the person's own CLI, not the
+   app's copy), `installing`, `missing` and `oldCli { path, version }`.
+   The driver sets `ownCli` when the runtime comes from PATH
+   (`server/drivers/antigravity.ts:313`).
+5. **`SendTurnInput.noEngineImages`.** The engine's own picture tools are
+   off when no person's message started the turn, or when the daily image
+   cap is reached (`server/contracts.ts:141-143`;
+   `server/engine-images.ts:72-74`). The subscription CLI engine turns its
+   media tools off (`server/drivers/acp/grok.ts:642-644`), and so does
+   Codex (`server/drivers/codex-guest.ts:54`).
+6. **The Claude background call.** It runs in a new empty folder
+   `omb-claude-background-` in the temp folder, "so no project settings
+   or files leak in" (`server/drivers/claude.ts:1649-1650`). It is
+   isolated when `OMB_CLAUDE_INHERIT_USER_CONFIG` is off, or when the bot
+   box is on or required (`backgroundIsolated`,
+   `server/drivers/claude-background.ts:36-38`; call at
+   `server/drivers/claude.ts:1655`). The security comment: a boxed bot
+   can write the server's `~/.claude/settings.json`, and a call that loads
+   it runs its `apiKeyHelper` and hooks (`claude-background.ts:30-35`,
+   seen with Claude Code 2.1.321).
+7. **The Claude account read on a small box.** A small box has 2.5 GiB of
+   memory or less. There, `readClaudeAccount` skips the `initialize` read,
+   which starts a whole engine of 200 to 300 MB "for the plan's name
+   only". Only `claude auth status` runs
+   (`server/drivers/claude-sign-in.ts:116-120`). So the plan name is not
+   known from this read on a small box. A hardened server also runs only
+   `auth status` (`:119`). The caller is `server/drivers/claude.ts:1636`.
+   [`engine-process-lifecycle.md`](engine-process-lifecycle.md) has the
+   other limits of a small box.
+8. **The engine gate.** The registry wraps each live instance in
+   `withEngineGate` (`server/harness/registry.ts:261`). `sendTurn` and
+   `prestart.start` wait while an update switches the copy of that
+   engine. One gate serves each driver kind (`server/engine-gate.ts:75-81`).
+   The wait has no limit of its own (`:43`). A Stop during the wait stops the turn
+   when it starts (`:93`, `:100-103`). The update side is in
+   [`harness-upgrades.md`](harness-upgrades.md).
+9. **A role tier can refuse an engine or a model.** On a Team Cloud, a
+   tier can name the engines (driver kinds) and the models that its
+   people may use. A model entry also allows its dated or sized versions
+   (`server/team-tiers.ts:37-49`). The turn start refuses a turn that the
+   tier does not allow, with status 409 and code `managed_policy`
+   (`server/index.ts:7492-7493`). The text is "{engine} ({model}) isn't
+   available to your role at {team}. Ask an admin, or choose another model
+   for this bot." (`server/host/team-connections-host.ts:279-283`).
+10. **A turn on an instance that is gone.** The start of a direct turn
+    reads the instance with `registry.get(turnSelection.instanceId)`
+    (`server/index.ts:7487`). When there is no instance, it throws
+    "provider instance ... is unavailable — pick another model in
+    settings" with status 409. A "no AI" notice can give its own refusal
+    first (`:7488-7490`). Room turns read the instance at `:9489`. This answers in part an open item of the
+    section of v0.1.195. A retired kind gives a shadow, and
+    `registry.get` returns null for it, so it takes this path (from
+    reading).
+11. **The SDK coding engine and approvals.** The SDK raises no approval
+    requests. Full access runs with no sandbox and no reviewer. Each other
+    level runs with the SDK's reviewer, and with its filesystem sandbox
+    except on Windows (`server/drivers/grok-build/driver.ts:62-66`). The
+    person's own MCP servers, rules and plugins load only when the bot
+    takes the person's own MCP setup and has no tool selection (`:68-74`).
+    The local computer tools are offered only at Full access
+    (`localComputerFullAccessOnly`, `:171`;
+    `server/drivers/acp/capabilities.ts:17`).
+12. **Name lists of approval levels.** Both lists name the subscription
+    CLI engine again: the `edits` level
+    (`packages/phone-protocol/src/approval-mode.ts:24`) and the engines
+    with their own reviewer (`:45`). The second list also names
+    `grokBuild`.
+13. **Routine failures and "signed out".** `classifyRoutineFailure` gives
+    the owner cause `signed_out` for the host fault `signed_out`, or when
+    the failure text matches the Codex sign-in words
+    (`codexSignInRefused`, `CODEX_SIGN_IN_EXPIRED`)
+    (`server/routine-recovery.ts:120`, `8c372723c1`, v0.1.194). So it
+    still reads the words of one vendor.
+14. **The Cloud health report** has `dataFormat { marker, reads, writes }`
+    (`server/cloud-health.ts:370`, `bcfe0b7768`, v0.1.196).
+15. **The notices of a refused own Claude sign-in.** These are for the
+    Claude subscription sign-in of each person on a Team Cloud, not for
+    ACP (item 4 of the section of v0.1.195).
+    - `chat.notice.engineOwnSignIn`: "{name} runs on each person's own
+      Claude subscription here. Sign in with your own Claude account in
+      Settings → AI, or ask an admin to connect a Claude API key."
+    - `chat.notice.engineOwnSignInShared`: "Team chats can't use a
+      personal Claude plan. Add a Claude API key for the team, or chat
+      with this bot privately." (`server/chat-notices.ts:138-139`).
+    - `startFailureText` maps the error keys `serverError.engine.ownSignIn`
+      and `serverError.engine.ownSignInShared` to these notices
+      (`server/start-failure-text.ts:12-13`). `ownSignInRefusal` gives the
+      first key for the person's own chat, else the second
+      (`server/engine-homes/own-claude.ts:72-73`).
+16. **The versions of the Antigravity CLI for Update all.**
+    `antigravityCliVersions` gives `{ current, latest }`. `current` is the
+    CLI that the app installed, else the Classic version. `latest` is the
+    newest release on Google's channel, null until the channel answers.
+    It gives null when the app installed no CLI here. It starts no program
+    (`server/drivers/antigravity-runtime.ts:421-429`). The updater calls it
+    as `versions` (`server/engine-updates-host.ts:73`). The update side is
+    in [`harness-upgrades.md`](harness-upgrades.md).
+17. **The start-up model refreshes on a small box** (`8520873f20`).
+    1. `readAtStart` takes a hold with `holdUntilStartupRead` and releases
+       it when the whole start-up read of the engines ends
+       (`server/harness/registry.ts:376-378`;
+       `server/first-engine-read.ts:17-27`).
+    2. A refresh of a saved model list first waits for the first engine
+       read. On a small box it then also waits for the start-up read, for
+       15 s at most (`SMALL_BOX_CATALOG_WAIT_MS`,
+       `server/startup-model-catalog.ts:132`, `:143-149`).
+    3. Then the refreshes run one at a time. Each one starts when the one
+       before it ends, or after 15 s. Each refresh starts the engine's
+       CLI, 190 to 300 MB for some seconds (`:154-180`).
+    4. A turn on that engine calls `startupRefreshNow`. It starts the
+       refresh of that engine now, if no other such jump runs
+       (`:182-187`). The `sendTurn` of Codex, Claude and Pi waits for it
+       (`server/drivers/codex.ts:346`, `server/drivers/claude.ts:656`,
+       `server/drivers/pi.ts:373`). The ACP core waits for it when the
+       list is not a stand-in (`server/drivers/acp/core.ts:847`).
+    5. Only a saved list gets this queue. With no saved list, the refresh
+       runs at once (`server/startup-model-catalog.ts:227-230`).
+    6. On a larger box, a refresh runs after the first engine read, as
+       before (`:158`).
+
+Statements of this file that the range makes wrong (the line is the line
+before this update):
+
+| Line | It says | At `68e42e6e61` |
+|---|---|---|
+| 3461, 3542, 3546, 3562, 4075, 4822, 4838 | The subscription CLI engine, its rule, its fleet entry or its home are removed | Back in v0.1.196 (item 1). Each line now has a note in place |
+| 4550 (row `account?`) | `method` is `"login"` or `"api-key"` | Also `"token"`, with `plan` and `signInEndsAt` (`server/contracts.ts:428-431`). The row now has a note in place |
+| 1848 (section 2) | `server/drivers/codex-account-home.ts` has 27 lines | 45 lines, and a test of 27 lines. The row now has a note in place |
+
+Cited lines that move by `68e42e6e61`:
+
+| Cite | Line at `68e42e6e61` |
+|---|---|
+| `server/harness/registry.ts:139-142` (section of v0.1.197) | `:141-144` |
+| `server/harness/registry.ts:242-252` (the shadow) | `:243-254` |
+| `server/contracts.ts:416-417` (`account?`) | `:428-431` |
+| `server/contracts.ts:533-536` (status `message`) | `:549-550` |
+| `server/contracts.ts:395-437` (`ProviderSnapshot`) | `:401-451` |
+| `server/harness/registry.ts:371-421` (the start read, section 3.1) | `:383-433`. `readAtStart` itself is `:376-379` |
+| `server/startup-model-catalog.ts:14` (`STARTUP_MODEL_CACHE_FRESH_MS`) | `:15` |
+| `server/startup-model-catalog.ts:84-89`, `:124` (the `unconfirmed` mark and the save) | `:85-89`, `:126` |
+| `server/startup-model-catalog.ts:155` (a fresh saved list is not read again) | `:224-225`. Since `cb418fb010` (v0.1.196) it also needs a model config file that is not newer than the list |
+
+Read in ranges at `68e42e6e61` for this update: `server/index.ts`
+7455-7497 and 9480-9492, `server/engine-gate.ts` (107 lines), `server/store.ts` 1650-1720,
+`server/routes/instances.ts` 370-395 and 445-470, `server/contracts.ts`
+138-145, 408-424, 410-440, 546-557 and 676-684, `server/chat-notices.ts`
+125-145, `server/start-failure-text.ts` (20 lines),
+`server/drivers/antigravity-runtime.ts` 180-200 and 410-435,
+`server/drivers/antigravity-found-cli.ts` 1-40,
+`server/startup-model-catalog.ts` 120-240, `server/first-engine-read.ts`
+(27 lines), `server/harness/registry.ts` 360-440.
+
+Not verified:
+
+- That a retired kind reaches the refusal of item 10 is read from the
+  code, not run.
+- The diffs of the commits of item 9 (`5e49a49dc1`, `b3ffebb60b`) were
+  not read. Only the lines at `68e42e6e61` were read. The commit of
+  item 6 is found by a search for the folder name (`git log -S`).
+
 ## 2. Files read completely
 
 Each group lists the files that its reader read completely, then the files that it read in ranges, with the ranges. The lists are copied from the reports of the readers.
@@ -1769,7 +2005,7 @@ Each group lists the files that its reader read completely, then the files that 
 - server/doctor/checks/engine-runs.ts (62)
 - shared/engine-sign-in.ts (14)
 - src/components/EngineLiveCheck.tsx (55)
-- server/first-engine-read.ts (14)
+- server/first-engine-read.ts (14). Update (v0.1.198): 27 lines at `68e42e6e61`, read completely. See item 17 of the section of v0.1.198
 - server/harness/registry-probe-hold.test.ts (321)
 - server/harness/registry-start-read.test.ts (248)
 - server/harness/registry.test.ts (840)
@@ -1845,7 +2081,7 @@ Read in ranges (10): server/cli.ts 1053 (1-20, 970-990), server/index.ts 15253 (
 | server/drivers/chatgpt-plan-token-bridge.test.ts | 39 |
 | server/drivers/chatgpt-plan-token-command.ts | 16 |
 | server/chatgpt-plan-api.test.ts | 179 |
-| server/drivers/codex-account-home.ts | 27 |
+| server/drivers/codex-account-home.ts | 27 (45 at `68e42e6e61`, with `server/drivers/codex-account-home.test.ts`, 27 lines) |
 | server/drivers/codex-login.ts | 75 |
 | server/drivers/codex-login.test.ts | 41 |
 | server/drivers/codex-identity.ts | 89 |
@@ -3458,7 +3694,7 @@ The class `DeviceAuthController` owns the flow. There is one controller for each
 | Engine | Login command | Home variable, default home | Status command | Sign-out |
 |---|---|---|---|---|
 | Codex | `codex login --device-auth` | `CODEX_HOME`, `~/.codex` | `codex login status` | `logout` (`server/drivers/codex-device-auth.ts:25-43`) |
-| Grok | `grok login --device-auth` | `GROK_HOME`, `~/.grok` | none | `logout` (`server/drivers/acp/grok.ts:69-83`) (removed in v0.1.194, `08555d2757`. The SDK coding engine: `bridge login`, `server/drivers/grok-build/driver.ts:97-122`; its key folder `credentials.ts:18-20`) |
+| Grok | `grok login --device-auth` | `GROK_HOME`, `~/.grok` | none | `logout` (`server/drivers/acp/grok.ts:69-83`) (removed in v0.1.194, `08555d2757`. The SDK coding engine: `bridge login`, `server/drivers/grok-build/driver.ts:97-122`; its key folder `credentials.ts:18-20`) (back in v0.1.196, `9364a21d41`: at `68e42e6e61` the row holds again, `server/drivers/acp/grok.ts:71-84`) |
 | Kimi | `kimi login` | `KIMI_CODE_HOME`, `~/.kimi-code` | none | the server deletes the token files (`server/drivers/acp/kimi.ts:65-72`, `84-96`) |
 | Cursor | `cursor-agent login` with `NO_OPEN_BROWSER=1` | `CURSOR_CONFIG_DIR`, `~/.cursor` | `status --format json` | none (`server/drivers/acp/cursor.ts:329-343`) |
 
@@ -3539,11 +3775,11 @@ The parser is in `shared/device-sign-in.ts`. The server uses it to read the CLI 
 | Provider | Page rule | Code rule | Where |
 |---|---|---|---|
 | codex | exactly `https://auth.openai.com/codex/device` (a trailing slash is allowed) | `^[A-Z0-9]{4,8}-[A-Z0-9]{4,8}$` | `shared/device-sign-in.ts:28-31` |
-| grok | host `x.ai` or `grok.com` or a subdomain, only the query key `user_code` | `^[A-Z0-9]{4,12}(?:-[A-Z0-9]{2,12}){0,3}$` | `shared/device-sign-in.ts:32-40` (removed in v0.1.194) |
+| grok | host `x.ai` or `grok.com` or a subdomain, only the query key `user_code` | `^[A-Z0-9]{4,12}(?:-[A-Z0-9]{2,12}){0,3}$` | `shared/device-sign-in.ts:32-40` (removed in v0.1.194, back in v0.1.196: at `68e42e6e61` the same rule is at `shared/device-sign-in.ts:45-53`) |
 | kimi | host `kimi.com` or `kimi.ai` or a subdomain, the query is reduced to `user_code` | as grok | `shared/device-sign-in.ts:41-56` |
 | cursor | host `cursor.com` or `www.cursor.com`, path `/loginDeepControl`, a fixed list of query keys, each key one time, `challenge` 16 to 128 characters, `uuid` 8 to 64 characters | no code | `shared/device-sign-in.ts:57-71` (removed in v0.1.194) |
 
-The patterns name the CLI versions they were written for: kimi-code 2.4.1, cursor-agent 2026.10.22, grok 1.0.25 and 1.0.41. There is no version check. When a CLI changes its output, no line matches, and the 30 s startup timer fails the flow with "did not provide a sign-in code in time ... update {product}" (`shared/device-sign-in.ts:41-71`, `server/drivers/device-auth.ts:137`). This is a case of problem a. (changed in v0.1.194: the rules of `grok` and `cursor` are removed; the rule `grokBuild` is written against the vendor SDK 1.5.3, `shared/device-sign-in.ts:60-61`.)
+The patterns name the CLI versions they were written for: kimi-code 2.4.1, cursor-agent 2026.10.22, grok 1.0.25 and 1.0.41. There is no version check. When a CLI changes its output, no line matches, and the 30 s startup timer fails the flow with "did not provide a sign-in code in time ... update {product}" (`shared/device-sign-in.ts:41-71`, `server/drivers/device-auth.ts:137`). This is a case of problem a. (changed in v0.1.194: the rules of `grok` and `cursor` are removed; the rule `grokBuild` is written against the vendor SDK 1.5.3, `shared/device-sign-in.ts:60-61`. Back in v0.1.196: at `68e42e6e61` the rule `grok` is there again, and `grok.ts` names `grok` 1.0.25 and 1.0.41, `server/drivers/acp/grok.ts:71`.)
 
 #### How each ACP engine finds "signed in"
 
@@ -3559,7 +3795,7 @@ An ACP engine is an engine that the server drives through the Agent Client Proto
 | DeepSeek | `DEEPSEEK_API_KEY`, else the credentials file, else `.env` | signed out (no key) | `server/drivers/acp/deepseek.ts:121-128` |
 | Codex (start of a sign-in) | `codex login status` | `unknown`, and the start fails with "could not confirm the existing sign-in" | `server/drivers/codex-device-auth.ts:34-41` |
 
-So a brief failure has opposite results. Grok and Copilot "fail open": they keep "signed in", and the turn shows the real error. Cursor, Kimi, Cline and DeepSeek "fail closed": they show "signed out", and the person sees a sign-in request that is not necessary. Codex refuses to start a sign-in. The Grok rule has one more effect: if a new Grok version changes its words, the answer is always `unknown`, and Grok never reports "signed out" again (`server/drivers/acp/grok-sign-in.ts:36-62`). (changed in v0.1.194: the engines of `grok.ts` and `cursor.ts` are removed. Copilot fails open; Kimi, Cline and DeepSeek fail closed, not checked again.)
+So a brief failure has opposite results. Grok and Copilot "fail open": they keep "signed in", and the turn shows the real error. Cursor, Kimi, Cline and DeepSeek "fail closed": they show "signed out", and the person sees a sign-in request that is not necessary. Codex refuses to start a sign-in. The Grok rule has one more effect: if a new Grok version changes its words, the answer is always `unknown`, and Grok never reports "signed out" again (`server/drivers/acp/grok-sign-in.ts:36-62`). (changed in v0.1.194: the engines of `grok.ts` and `cursor.ts` are removed. Copilot fails open; Kimi, Cline and DeepSeek fail closed, not checked again. Back in v0.1.196 for `grok.ts`: at `68e42e6e61` the subscription CLI engine fails open again. A probe that times out gives `unknown`, and only `signed-out` counts as signed out, `server/drivers/acp/grok-sign-in.ts:21`, `:56-61`.)
 
 For sign-out, the state readers of Grok and Kimi give `unknown` on a file error that is not ENOENT, and the sign-out then refuses (`server/drivers/acp/grok.ts:46-55`, `server/drivers/acp/kimi.ts:54-63`).
 
@@ -4072,7 +4308,7 @@ The key check knows 11 key kinds (`server/provider-key-check.ts:4`, `server/prov
 
 DeepSeek and OpenCode keys exist in the config, but they have no test (`src/components/keys/key-catalog.ts:120-126`).
 
-The default fleet has these API instances: `openai`, `claudeApi`, `xaiApi` and `openrouter` (the `API_KEY_FLEET`), and also `openaiCompat`, `mistral`, `cerebras`, `groq`, `greenference`, `modelgo` and `meta` (`server/instance-fleets.ts:9-57`). The `API_KEY_FLEET` entries are applied again on every load, "so the openai/openrouter instances never fall back to the shared key and URL" (`server/config.ts:1146-1152`). (changed in v0.1.194: the default fleet also has `minimax` and `grokBuild`; the instances `grok` (driver `grokAgent`) and `cursor` (driver `cursorAgent`) leave it, `server/instance-fleets.ts:27-57`.)
+The default fleet has these API instances: `openai`, `claudeApi`, `xaiApi` and `openrouter` (the `API_KEY_FLEET`), and also `openaiCompat`, `mistral`, `cerebras`, `groq`, `greenference`, `modelgo` and `meta` (`server/instance-fleets.ts:9-57`). The `API_KEY_FLEET` entries are applied again on every load, "so the openai/openrouter instances never fall back to the shared key and URL" (`server/config.ts:1146-1152`). (changed in v0.1.194: the default fleet also has `minimax` and `grokBuild`; the instances `grok` (driver `grokAgent`) and `cursor` (driver `cursorAgent`) leave it, `server/instance-fleets.ts:27-57`. Back in v0.1.196: at `68e42e6e61` the instance `grok` is in the fleet again, `server/instance-fleets.ts:29`, `:72`.)
 
 #### How a key is saved
 
@@ -4547,7 +4783,7 @@ The server alone must end a flow that nobody finishes. This is a case of problem
 | `reason?` | Text for the person |
 | `authenticated?` | Signed in |
 | `version?` | string or null |
-| `account?` | `{email?, organization?, method?: "login"\|"api-key"}`. Display identity, never credentials (`server/contracts.ts:416-417`). |
+| `account?` | `{email?, organization?, method?: "login"\|"api-key"}`. Display identity, never credentials (`server/contracts.ts:416-417`). (changed in v0.1.195: `method` can also be `"token"`, a `CLAUDE_CODE_OAUTH_TOKEN` in the environment, and the object gains `plan` and `signInEndsAt`. At `68e42e6e61`: `server/contracts.ts:428-431`.) |
 | `busy?` | With unavailable: the check could not finish. "never a reason to show that no AI is connected" (`server/contracts.ts:411-413`). |
 | `unverified?` | With available: the program file is there, but the check did not finish (`server/contracts.ts:414-415`). |
 | `notEngineCli?`, `nativeCli?`, `installing?` | Marks |
@@ -4819,7 +5055,7 @@ The sign-in methods that an instance reports: `device-code`, `browser` (the engi
 | `DeviceSignInState` | `"signed-in" \| "signed-out" \| "other" \| "unknown"`. `other` is a sign-in by another method, never replaced | `server/drivers/device-auth.ts:27-28` |
 | `DeviceSignIn` spec | `provider`, `product`, `account`, `homeEnv`, `homeDir`, `loginArgs`, `env?`, `install`, `failure(output)`, `status?`, `signedIn?`, `signInState?`, `logoutArgs?`, `removeCredentials?` | `server/drivers/device-auth.ts:30-53` |
 | `DeviceAuthOptions` | `cli`, `environment()`, `onAuthenticated?`, `signInRejected?`, `startupTimeoutMs?` (30 000), `lifetimeMs?` (15 min), `terminateTimeoutMs?` (1500) | `server/drivers/device-auth.ts:80-89` |
-| `DeviceSignInProvider` | `"codex" \| "grok" \| "kimi" \| "cursor"` | `shared/device-sign-in.ts:9` (changed in v0.1.194: `"codex" \| "kimi" \| "grokBuild"`) |
+| `DeviceSignInProvider` | `"codex" \| "grok" \| "kimi" \| "cursor"` | `shared/device-sign-in.ts:9` (changed in v0.1.194: `"codex" \| "kimi" \| "grokBuild"`. At `68e42e6e61`: `"codex" \| "grok" \| "kimi" \| "grokBuild"`, `shared/device-sign-in.ts:10`) |
 | `AcpBrowserSignInSpec` | `product`, `args?`, `methodId(authMethods, env)`, `signedIn?`, `serverHint?`, `failure(stage, detail?)`, `removeCredentials?`, `signedInByApiKey?` | `server/drivers/acp/browser-auth.ts:22-41` |
 | `AcpBrowserAuthStage` | `"start" \| "initialize" \| "authenticate" \| "processEnded" \| "expired"` | `server/drivers/acp/browser-auth.ts:19-20` |
 | `SignInWait` | `botId`, `threadId`, `messageId`, `selection` (instance id and model), `trigger?`, `failedAt` | `server/host/sign-in-resume.ts:25-32` |
@@ -4835,7 +5071,7 @@ The sign-in methods that an instance reports: `device-code`, `browser` (the engi
 | File | Mode | Who writes it | Failed read |
 |---|---|---|---|
 | `<dataDir>/sign-in-resume.json` = `{waiting: SignInWait[], notices: SignedOutNotice[]}` | `0o600`, atomic write | sign-in resume, after each change (`server/host/sign-in-resume.ts:110-117`) | ENOENT is silent. Other errors are logged, the lists stay empty, and the next save writes over the file (`server/host/sign-in-resume.ts:89-108`) |
-| Engine homes: `$CODEX_HOME` or `~/.codex`, `$GROK_HOME` or `~/.grok` (`auth.json`), `$KIMI_CODE_HOME` or `~/.kimi-code` (`credentials/kimi-code*.json`), `$CURSOR_CONFIG_DIR` or `~/.cursor`, `$VIBE_HOME` or `~/.vibe` | set by each CLI | the engine CLI during the login (`server/drivers/acp/core.ts:374-375`) | Grok: not ENOENT gives `unknown` (sign-out refuses). Kimi: any error is "signed out" (`server/drivers/acp/grok.ts:46-55`, `server/drivers/acp/kimi.ts:43-63`) (changed in v0.1.194: `~/.grok` is still masked, but no driver reads it, `drivers: []`) |
+| Engine homes: `$CODEX_HOME` or `~/.codex`, `$GROK_HOME` or `~/.grok` (`auth.json`), `$KIMI_CODE_HOME` or `~/.kimi-code` (`credentials/kimi-code*.json`), `$CURSOR_CONFIG_DIR` or `~/.cursor`, `$VIBE_HOME` or `~/.vibe` | set by each CLI | the engine CLI during the login (`server/drivers/acp/core.ts:374-375`) | Grok: not ENOENT gives `unknown` (sign-out refuses). Kimi: any error is "signed out" (`server/drivers/acp/grok.ts:46-55`, `server/drivers/acp/kimi.ts:43-63`) (changed in v0.1.194: `~/.grok` is still masked, but no driver reads it, `drivers: []`. Back in v0.1.196: at `68e42e6e61` the driver `grokAgent` reads it again, `server/engine-homes/layout.ts:68`, and the `ENOENT` rule is at `server/drivers/acp/grok.ts:48-56`) |
 | Antigravity profile folder `<DATA_DIR>/providers/antigravity/<sha256(instanceId)>/` with `antigravity-acp/` and `omb-skills/` | `0o700` | the server, before each launch (`server/drivers/antigravity-acp.ts:196-198`, `262-272`) | not applicable (changed in v0.1.194: `antigravity-acp/omb-skills/`, `server/drivers/antigravity-profile-paths.ts:4-8`) |
 | `<profile>/antigravity-acp/acp_token.json` (pinned) | `0o600` in the fakes | the pinned runtime (`server/testing/fake-antigravity-signin.ts:15-28`) | any error is "signed out". The content is not parsed (`server/drivers/antigravity-acp.ts:331-343`). Update (v0.1.193): the file is not opened, only checked with `access(R_OK)` (`:337`, `ab2fba1369`). A Classic account's file stays on disk, unchanged, after the move to the CLI (`server/antigravity-first-install.test.ts:151-163`) |
 | `<profile>/antigravity-acp/antigravity-oauth-token` (native), `{"token":{"access_token","expiry",...},"auth_method":"consumer"}` | `0o600` in the fake | the native CLI (`server/drivers/antigravity-cli-install.ts:35-39`) | the email lookup and the usage reader give nothing. "Signed in" is asked of the CLI, not read from the file |

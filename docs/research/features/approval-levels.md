@@ -11,6 +11,10 @@ step 10 of [`../../plan/README.md`](../../plan/README.md).
   up to `fa1a92378` (after v0.1.187)" and each statement that it corrects
   are at `fa1a92378` (2026-11-30). The commits from `ed8cb7278` to
   `238f2c67e` are not read yet.
+- Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, in
+  batch 23. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
+  lists the changes, and each line number in it is at `68e42e6e61`. Only
+  the notes of batches 20, 21 and 22 were applied.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
   section "Changes up to `26a102f16` (v0.1.195)" lists the changes, and
   each line number in it is at `26a102f16`. Only what the range
@@ -699,6 +703,8 @@ The changes:
     - The driver turns off local computer control. The comment says:
       "Security: the SDK raises no approval requests, so nothing could ask
       the person before it controls their own computer." (`driver.ts:203-204`).
+      At v0.1.196 this changed: the engine controls the computer at Full
+      access only (batch 23, item 2).
       The contract says that `localComputerMcp` is "True only when local MCP
       calls can reach the human approval channel"
       (`server/contracts.ts:302-303`).
@@ -775,6 +781,92 @@ So each older line number of that file stays.
   `:89-90`; `:109-131` is `:98-112`; `:115-117` is `:103-105`.
   `server/drivers/claude.ts:1903-1905` is `:1727-1728`.
   `server/drivers/codex.ts:742` is `:740`.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes of batches 20, 21 and 22 for this file.
+Each line number in it is at `68e42e6e61`. From `26a102f16` to
+`68e42e6e61`, the range changes only lines 15, 24 and 45 of
+`packages/phone-protocol/src/approval-mode.ts`. The other files of the
+list above and `server/drivers/claude-asks.ts`,
+`server/host/delegated-level.ts` and `server/host/spawn-level.ts` do not
+change.
+
+1. **The xAI CLI engine is back** (commit `9364a21d41`, v0.1.196). The
+   v0.1.194 release removed it. v0.1.196 adds it again with its levels:
+   - The `edits` list has `grokAgent` again (`approval-mode.ts:24`). The
+     list of engines with a native reviewer has it too
+     (`approval-mode.ts:45`). The comment at `approval-mode.ts:15` names
+     its `acceptEdits` mode.
+   - The driver maps the level to one flag, `--permission-mode`
+     (`server/drivers/acp/grok.ts:549-553`). Full gives
+     `bypassPermissions`. Auto gives `auto`, the classifier of the engine.
+     Edits gives `acceptEdits`. Each other level gives `default`.
+   - The driver removes each "allow always" option from a permission
+     request, except the session option `allow-edits-session`
+     (`grok.ts:496-504`). The other options save a grant that lasts
+     after the session, in the CLI versions 1.0.25 and 1.0.41
+     (`grok.ts:490-495`).
+   - The host command allowlist names `grokAgent`
+     (`server/index.ts:1071-1074`).
+   - Both lists still gate behaviour by the name of the driver, not by a
+     capability (P113).
+2. **The SDK coding engine controls the local computer at Full access
+   only** (commit `b1eed9b1cb`, v0.1.196). Before, the driver set
+   `localComputerMcp` to false after it made the adapter.
+   - The capability is now `boolean | "full-access"`. The contract says
+     that "full-access" means local control only at Full access, because
+     nothing can ask the person at a lower level
+     (`server/contracts.ts:302-304`).
+   - The driver sets `localComputerFullAccessOnly: true`, with the old
+     security comment (`server/drivers/grok-build/driver.ts:170-171`). The
+     ACP capabilities change this flag to "full-access"
+     (`server/drivers/acp/capabilities.ts:17`). The patch after `create`
+     is gone (`driver.ts:200-204`).
+   - `localComputerAllowed` gives true for `true`, and for "full-access"
+     only when the level is `full` (`server/local-routing.ts:16-19`). Its
+     tests are at `local-routing.test.ts:6-11`. The host calls it at five
+     places: the turn surface (`index.ts:5962`, `:6015`), the mount of the
+     computer tools (`:7792`), the room claim (`:9833`) and the bot
+     computers (`:12210`).
+   - The ACP core refuses a turn that controls the host when the level is
+     not Full and the engine has the flag. The error text is "local
+     computer control requires interactive provider approvals"
+     (`server/drivers/acp/core.ts:861-864`). Full is set at `:860`.
+   - One reader still compares with `true`. The harness list reports
+     `localComputerMcp: false` for this engine at each level
+     (`server/harness/registry.ts:736`). Derived, not run.
+3. **A confined link turn runs at a lower level.** This was already so at
+   `26a102f16`. Work that arrives from another place over the bot link can
+   run as a limited turn (`server/bot-link/far-side.ts:141-147`). Its level
+   comes from `linkLevel` (`far-side.ts:149-157`):
+   - Ask stays Ask.
+   - SDK Claude runs at Edits. A write outside the working folder asks,
+     and the link refuses it.
+   - Codex runs at Ask, which is workspace-write with the shell off.
+   - Each other engine keeps the level of the bot.
+   - A tool of the connected apps or of Email is answered at the level of
+     the bot (`far-side.ts:159-164`, `:237-240`). The routes of those
+     tools refuse all but reads in such work.
+4. **The shell step of a script skill uses no approval level.** The step
+   does not go through an engine. It runs as the bot, in the bot box when
+   the box is on (`server/skill-burger/executors.ts:120-131`, `:339`).
+   A step with `where: "vm"` runs on the cloud computer instead. This was
+   already so at `26a102f16`.
+
+**Corrections of older lines.**
+
+- The corrections of the section of v0.1.195, items 3.1 item 3 and 3.1
+  item 4, are wrong at `68e42e6e61`. `grokAgent` is in both lists again
+  (item 1). `cursorAgent` stays out.
+- The note of batch 20 that the xAI CLI engine left the lists is wrong at
+  v0.1.198 for that engine.
+- The correction of section 3.8 of the section of v0.1.195: the row
+  `acp/grok.ts` is back, at `grok.ts:549-553`. The table row now says so.
+- Change 11 and section 8: `driver.ts:203-204` is gone. The security
+  comment is at `driver.ts:170-171`. `driver.ts:62-66` (the policy) does
+  not move. The ACP core line `core.ts:857-859` is now `:860`.
+- `server/contracts.ts:302-303` is now `:302-304`.
 
 ## 2. Files read completely
 
@@ -1314,7 +1406,7 @@ own tool calls, which is the chat API driver (`contracts.ts:134-136`, see
 | Qwen (`acp/qwen.ts:201-206`) | no flag. At `fa1a92378`: `--approval-mode default` (`qwen.ts:203-208`) (changed after v0.1.187) | `--approval-mode auto-edit` | `--approval-mode auto` | `--yolo` | not offered |
 | Gemini (`qwen-approvals.test.ts:18-24`) | none | `--approval-mode auto_edit` | none (stays Ask) | `--yolo` | not offered |
 | Cursor (`acp/cursor.ts:495-500`) | none | not offered | `--auto-review` | `--force` | not offered |
-| `acp/grok.ts:543-547` | `--permission-mode default` | `acceptEdits` | `auto` | `bypassPermissions` | not offered |
+| `acp/grok.ts:543-547`. At `68e42e6e61`: `:549-553` (back in v0.1.196) | `--permission-mode default` | `acceptEdits` | `auto` | `bypassPermissions` | not offered |
 | Cline (`acp/cline.ts:116-119`) | `--auto-approve false` at each level. The server answers | | | | |
 | OpenCode (`approval-matrix.test.ts:88-93`) | env `OPENCODE_PERMISSION`, outside folders "ask" | same | same | all "allow" | not offered |
 | Droid (`approval-matrix.test.ts:106-111`) | `session/set_mode normal` | | `normal` | `auto-high` | not offered |
@@ -2146,9 +2238,10 @@ From the update to `26a102f16` (v0.1.195):
 - **Ask means "a person answers" on each engine.** The SDK coding engine
   raises no requests, and Ask and Auto start the same bridge
   (`grok-build/driver.ts:62-66`; `acp/core.ts:857-859`). The reference
-  knows that nothing can ask there, because it turns off local computer
-  control (`driver.ts:203-204`). It still offers Ask
-  (`approval-mode.ts:22-26`). See P1504 of the plan.
+  knows that nothing can ask there. At `68e42e6e61` it lets the engine
+  control the local computer at Full access only
+  (`driver.ts:170-171`; `server/local-routing.ts:16-19`). It still offers
+  Ask (`approval-mode.ts:22-26`). See P1504 of the plan.
 
 ### The problems of `changelog.md` section 5 in this feature
 

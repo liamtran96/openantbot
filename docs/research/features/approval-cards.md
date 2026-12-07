@@ -16,6 +16,9 @@ for step 10 of [`../../plan/README.md`](../../plan/README.md).
     v0.1.197) is not read for this file. The cited files that change only
     in that range (for example the drivers and `server/request-auth.ts`)
     are not mapped again.
+  - Updated on 2026-12-06 again, in batch 23. The section "Changes up to
+    `68e42e6e61` (v0.1.198), batch 23" applies the notes of batches 20,
+    21 and 22. Each line number in it is at `68e42e6e61`.
   - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
     section "Changes up to `26a102f16` (v0.1.195)" lists the changes, and
     each line number in it is at `26a102f16`. Only what the range
@@ -629,7 +632,8 @@ The changes:
      cards of changes that wait for the owner.
 10. **The SDK coding engine shows no approval card** (`b9f47c2692`,
     v0.1.194). The SDK raises no approval requests
-    (`server/drivers/grok-build/driver.ts:62-63`, `:203`). The level only
+    (`server/drivers/grok-build/driver.ts:62-63`, `:203`; `:170-171` at
+    `68e42e6e61`, batch 23). The level only
     sets its reviewer and its sandbox (`approval-levels.md`, change 11). So
     no card of the engine opens, no "Always allow" applies, and the safety
     floor reads no request (derived, not run). Two ACP engines that showed
@@ -796,6 +800,70 @@ in the code.
    If the button of item 2 can save a command that has the password of a
    login that the bot may not use, that password goes into this file as
    written. The gate on `pendingCommandRules` was not read.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes of batches 20, 21 and 22 for this file.
+It does not repeat the vault section above. Each line number in it is at
+`68e42e6e61`.
+
+1. **The SDK coding engine still shows no approval card, and controls
+   the local computer at Full access only** (commit `b1eed9b1cb`,
+   v0.1.196). The driver no longer turns local control off after
+   `create` (`server/drivers/grok-build/driver.ts:200-204`). It sets
+   `localComputerFullAccessOnly: true` with the same security comment
+   (`driver.ts:170-171`). The host gives the computer tools to such an
+   engine only at Full (`server/local-routing.ts:16-19`). See
+   `approval-levels.md`, batch 23, item 2.
+2. **The outside lineage marks all threads with one save** (commit
+   `5ccd26e9ad`, v0.1.196). `server/host/outside-lineage.ts` has 173
+   lines now (161 at `ad27f0716`). At each start, `settle` wraps the marks
+   in one `batchSaves` write of the bots (`outside-lineage.ts:149-153`).
+   A save that fails keeps the marks in memory, so they still hold. The
+   next save of the bots writes them. `settleRuns` marks each thread of
+   an outside event and each thread that an outside-driven thread handed
+   work to (`:155-166`). So the rule of item 11 of the update to
+   `26a102f16` does not change. Only the write count changes.
+3. **The skill card checks what the person saw.** An answer to a skill
+   card must send `reviewedSha256`. If it is not the hash of the skill on
+   the card, the server answers 409 "reviewedSha256 must match the skill
+   shown on the approval card" (`server/index.ts:11194-11199`). If the
+   preview or the references changed after the review, it answers 422
+   (`:11201-11203`). An own learned-skill write that applies directly
+   opens no card, so it has no such check (`:13382`, `:13406-13412`).
+   The direct write answers 201 with `state: "applied"`.
+4. **A routine card never lends the person's computer.** A routine that
+   a chat card makes has no `useLentComputer`
+   (`server/routines.ts:578`). A card that changes a routine keeps the
+   saved value. The comment says "Security: a chat card never changes it"
+   (`routines.ts:619`). The flag is off unless the person saved it on
+   (`routines.ts:62`). This is so since commit `280a64720d` (v0.1.194).
+5. `server/routine-requests.ts` changes in commit `464a8dcacc`
+   (v0.1.198). The reads now use the helpers `routineOf`, `heldRoutineOf`
+   and `routineWhereOf`. No line moves, and the cards do not change.
+6. **The level of a Claude turn picks the `permissionMode` of the SDK**
+   (a note of another group, checked at `68e42e6e61`). Item 9 of the
+   update to `26a102f16` names only Full.
+   - Full gives `bypassPermissions`, Auto gives `auto`, Edits gives
+     `acceptEdits`, and each other level gives `default`. A turn with no
+     level uses the `permissionMode` of the config
+     (`server/drivers/claude.ts:676-680`).
+   - `claudeCanUseTool` makes one card for each tool call that the CLI
+     does not allow by itself (`server/drivers/claude-asks.ts:116-117`).
+     The lines of item 8 of that update do not move.
+
+**Corrections of older lines.**
+
+- Item 10 of the update to `26a102f16`: `driver.ts:62-63` is the comment
+  of the policy, at `:62-66`. `driver.ts:203` is gone. The security
+  comment is at `driver.ts:170-171`.
+- Section 7, the row of `drivers/grok-build/driver.ts`: `:203-204` is
+  now `:170-171`.
+- Item 11 and section 8.1 item 14: the call `server/index.ts:13383` is now
+  `:13382`. `direct-apply.ts:1-5`, `:18-21` and `:23-27` do not move.
+- Section 3.11, the row "Owner approval on a Cloud":
+  `outside-lineage.ts:66-128` is at `ad27f0716` and is not mapped again.
+  `server/index.ts:3037-3039` has `ownerMustConfirm` at `:3039`.
 
 ## 2. Files read completely
 
@@ -1916,7 +1984,7 @@ At `26a102f16` (v0.1.195):
 | Reference | What it does | Ours (crate, module) | Step |
 |---|---|---|---|
 | `drivers/claude-asks.ts:116-128` | Each tool call of Claude that the CLI does not allow opens a card | `bot-engine`, a Claude adapter later. It maps the call to our request type | 9, 10 |
-| `drivers/grok-build/driver.ts:62-66`, `:203-204` | An engine that opens no card | `bot-engine`: a driver capability that says if it raises requests (P1504 of `approval-levels.md`) | 9, 10 |
+| `drivers/grok-build/driver.ts:62-66`, `:170-171` (`:203-204` before v0.1.196) | An engine that opens no card | `bot-engine`: a driver capability that says if it raises requests (P1504 of `approval-levels.md`) | 9, 10 |
 | `team-memory-requests.ts:99-147` | Forget a team memory entry, with a card as receipt and Undo | `bot-core`, `change/`: the removal and its receipt in one transaction (P142) | 15 |
 | `direct-apply.ts:23-27` | A skill write of the bot itself in a turn that the owner did not drive | `bot-core`, `change/`: P1505 | 11 to 15 |
 

@@ -49,7 +49,8 @@ this file.
   limit on model steps or tool calls.
   - Why: follows the reference. The retry runs only for a turn that did
     nothing yet.
-  - Source: `server/drivers/acp/core.ts:898-899`, `:1355`, `:1370-1374`,
+  - Source: `server/drivers/acp/core.ts:898-899`, `:1355`, `:1370-1374`
+    (at `68e42e6e61`: `:886-889`, `:1337`, `:1341-1343`),
     `server/tool-count-limit.ts:102-115`, `server/drivers/turn-mcp.ts:69-81`,
     `server/chat-notices.ts:41`, `server/drivers/acp/opencode-cloud.test.ts:108-139`.
   - New facts (v0.1.190): `server/tool-count-limit.ts:102-115` did not
@@ -100,7 +101,7 @@ this file.
   - Why: the help text of the reference says "Applies to every tool a bot
     uses from your MCP servers", and four drivers ignore the setting.
   - Source: `server/drivers/openai-chat.ts:614`, `server/drivers/codex.ts:488`,
-    `:491`, `server/drivers/pi-mcp-extension.ts:84`, `:262-268`,
+    `:491` (at `68e42e6e61`: `:486`, `:489`), `server/drivers/pi-mcp-extension.ts:84`, `:262-268`,
     `src/locales/en.json:2012`.
   - New facts (v0.1.190): the Pi deadline is still 960 s. Its lines moved:
     `server/drivers/pi-mcp-extension.ts:84` is now `:94`, and `:262-268` is
@@ -313,3 +314,43 @@ this file. The proposals have the prefix ZD of worktree
   hold, a turn gets status 409, the code `restarting` and an English text
   (`server/restart-hold.ts:8`, `:79-81`; `server/index.ts:7435`). A
   typed refusal `Restarting { until }` fits next to `LimitReached`.
+
+### New proposals of batch 23
+
+Each line in this section is at `68e42e6e61`.
+
+- **P1659 (plan, step 9 and the tool list of P130, with P1006). A driver
+  states the byte budget of its tool list, and the runtime cuts the list
+  by a typed priority.**
+  - Kind: better than the reference, a judgment call.
+  - **Problem in the reference:** one engine CLI leaves out the largest
+    tools without a message when the tool definitions of a session pass
+    a size (`server/tool-list-budget.ts:1-6`, CLI issue
+    `google-antigravity/antigravity-cli#1530`). The budget is one constant
+    for that engine, 55,000 bytes, and the driver of that engine picks it
+    (`server/tool-list-budget.ts:19`,
+    `server/drivers/antigravity-acp.ts:783`). The drop points come from
+    three CLI versions (`server/tool-list-budget.ts:4-5`). The tools that
+    must stay are a list of names in the code (`:51-54`). Before
+    `d127b14d0d` (v0.1.196), the CLI cut took those tools first, and a
+    Chief lost `coordinate_bots`. The release problem: "The size of the
+    tool list of one turn".
+  - What: the `Driver` capabilities carry `tool_list_budget_bytes:
+    Option<u32>`. The tool catalog marks each tool with a priority:
+    `Core` (never left out), `Own` or `Relayed`. When the list is over the
+    budget, the runtime shortens descriptions first. Then it leaves out
+    the largest `Relayed` tools, then the largest `Own` tools. It never
+    leaves out a `Core` tool. The turn record lists the tools it left out.
+  - Done when: a test with a fake driver that states a budget of 10,000
+    bytes and a catalog of 40,000 bytes gets a list under 10,000 bytes. The
+    list keeps each `Core` tool, and the turn record names each tool that
+    was left out.
+  - Source: `server/tool-list-budget.ts:19`, `:24`, `:51-54`, `:239-257`;
+    `server/drivers/session-tool-budget.ts:90-95`;
+    `server/drivers/own-mcp-session-budget.ts:90-93`.
+  - Related: P1654 in docs/plan/chat-driver-tool-calls.md, P846 and P1492
+    in docs/plan/agent-tools.md, P763 in docs/plan/custom-mcp-servers.md,
+    P597 in docs/plan/engine-turn-lifecycle.md. P1659 leaves out the
+    largest tools by a priority, but P1654 and P846 keep each tool
+    reachable. So merge P1659 into P1654 as its `Bytes` value, and keep the
+    priority order for the tools that P1654 lists first.

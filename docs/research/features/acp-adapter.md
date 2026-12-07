@@ -392,6 +392,21 @@ Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
 `server/harness/registry.ts:139-143` is now `:139-142`, and
 `server/drivers/acp/core.ts:96-276` (`AcpSupport`) is now `:97-278`.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes that batches 20 to 22 left for this file.
+Lines are at `68e42e6e61`, the tag v0.1.198. The Cursor ACP engine stays
+removed.
+
+- **The device sign-in has two ACP users again.** Row 3.8 of the table of
+  the section of v0.1.195 says that only Kimi sets `deviceSignIn` among
+  the ACP adapters. The restored engine of `grok.ts` sets it too
+  (`server/drivers/acp/grok.ts:534`; Kimi at `kimi.ts:583`). The core
+  makes the controller at `core.ts:367`.
+- **The retired table moves by two lines.** `RETIRED_DRIVERS` is now
+  `server/harness/registry.ts:142-144`, and the Cursor reason is `:143`.
+  The text of the reason does not change.
+
 ## 2. Files read completely
 
 All paths are in the reference project at `ad27f0716`. No file under

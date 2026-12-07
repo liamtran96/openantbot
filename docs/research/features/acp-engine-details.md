@@ -904,8 +904,8 @@ code. "The steering engine" is this file's name for the engine of
      fact of this file about the steering engine is true again. Item 1 of
      the section of v0.1.195 now stands only for the Cursor ACP engine.
      The lines that it lists for the steering engine describe live code
-     again. For example, the rows of section 3.1 at lines 1215, 1227 and
-     1229-1230, and the steer files at lines 1971-1972.
+     again. For example, the rows of section 3.1 at lines 1257, 1269 and
+     1271-1272, and the steer files at lines 2014-2015.
    - `grok.ts` has 667 lines (659 at `eb9059671`). The lines move: old
      1-14 stay, old 15-273 by +1, old 274-630 by +5, old 631-636 by +7,
      old 637-659 by +8. For example, `effortLevels` is now `grok.ts:519`,
@@ -1043,6 +1043,46 @@ Not verified:
 - Which other OpenCode config files OpenCode itself reads (item 5). The
   list comes from the permission reader of the adapter.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes that batches 20 to 22 left for this file.
+Each line number is at `68e42e6e61`, the tag v0.1.198.
+
+1. **Antigravity remembers where each staged skill came from** (commit
+   `00fe3defab`, v0.1.198). The adapter copies a skill file into the
+   skills folder of the engine before a turn. Now it also keeps a map from
+   the staged `SKILL.md` path to the source file
+   (`server/drivers/antigravity-skills.ts:12-23`, called at `:98`).
+   - The map lives in the memory of the process. It holds 500 entries at
+     most (`:12`). A new entry past that limit drops the oldest (`:19-23`).
+   - The skill-use counter reads the map, so a skill that the engine reads
+     from its staged copy counts as a use of the library skill
+     (`server/host/skill-usage-host.ts:3`, `:46`).
+   - Only Antigravity stages skills this way. The map is data of the
+     adapter, not a check of an engine name.
+2. **The start-time model read waits in a queue on a small box** (commit
+   `8520873f20`). A turn whose model is not in the saved list moves the
+   read of its engine to the front. Item 1 of the section of v0.1.198 of
+   [`acp-core.md`](acp-core.md) has the detail. This changes the open risk
+   at line 339 only in its line: the fresh-list check is now
+   `server/startup-model-catalog.ts:224-225`.
+3. **The quiet notices move by one line.** A new notice is at
+   `server/chat-notices.ts:12`. So the quiet notices of item 3 of the
+   section of v0.1.195 are now `chat-notices.ts:120-121`.
+4. **The steering engine is live again in section 3.** Item 1 of the
+   section of v0.1.197 says so. This batch adds the mark "changed in
+   v0.1.196" to the marks of v0.1.194 at the matrix of section 3.1, at its
+   flag rows and at subsection 3.9.4.
+
+Cited lines that move by `68e42e6e61`:
+
+| Cite | Line at `68e42e6e61` |
+|---|---|
+| `server/startup-model-catalog.ts:154-155` (line 339) | `:224-225` |
+| `server/startup-model-catalog.ts:161-162` (item 5 of the section of v0.1.197) | `:225` |
+| `server/chat-notices.ts:119-120` (item 3 of the section of v0.1.195) | `:120-121` |
+| `server/harness/registry.ts:139-142`, `:141` (the retired table and the Cursor reason) | `:141-144`, `:143` |
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -1178,7 +1218,9 @@ column is our choice for the port: what becomes a flag of our `Driver`, and
 what becomes data of an adapter. Paths are in `server/drivers/acp/`.
 
 (changed in v0.1.194: the column "Steering engine" is code at `eb9059671`
-only; the engine is removed. See "Changes up to `26a102f16`", items 1 and 2.)
+only; the engine is removed. See "Changes up to `26a102f16`", items 1 and 2.
+Changed in v0.1.196: the engine is back, and the column is live code again.
+See "Changes up to `2bd09a761d`", item 1.)
 
 | Difference | OpenCode | DeepSeek | Kimi | Steering engine | Cline | Copilot | Qwen | Custom | Our choice |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1212,7 +1254,7 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 |---|---|---|---|
 | `access` | `subscription` (`core.ts:323`) | `custom`: custom, Hermes, Qwen, OMP | `custom.ts:21`, `qwen.ts:211` |
 | `images` | true unless `false`. Native image input only when `true` (`capabilities.ts:13-14`) | true: 8 engines, Cline and Copilot among them | `cline.ts:108`, `copilot.ts:191` |
-| `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` (changed in v0.1.194: only Cline) |
+| `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` (changed in v0.1.194: only Cline. Changed in v0.1.196: the steering engine again, `grok.ts:519`) |
 | `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode. At `54a74441f` also Mistral Vibe (`mistral-vibe.ts:188`) (changed in v0.1.190) | `capabilities.ts:16` |
 | `resolveModelsOnCreate` | read at create | `false`: custom, Mistral Vibe, OMP, Kiro, Copilot, Devin, DeepSeek, Command Code | `core.ts:351`, `:356-363` |
 | `selectModel` (its presence) | the model goes on argv | 12 engines | `session-model-controls.ts:8-16` |
@@ -1226,8 +1268,8 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | `shareProcess` | false | Mistral Vibe, OpenCode | `core.ts:939` (changed in v0.1.194: and the SDK coding engine) |
 | `ownMcpOverHttp` | false | true: Cursor, OMP, OpenCode. `advertised`: Antigravity, the steering engine | `core.ts:209` (changed in v0.1.194: true for OMP and OpenCode; `advertised` for Antigravity and the SDK coding engine) |
 | `engineTools` | 32 | OpenCode 24 | `core.ts:893` |
-| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer) |
-| `askTool` | none | the steering engine | `capabilities.ts:19` (changed in v0.1.194: removed with the engine; no ACP user) |
+| `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer. Changed in v0.1.196: the steering engine is back) |
+| `askTool` | none | the steering engine | `capabilities.ts:19` (changed in v0.1.194: removed with the engine; no ACP user. Changed in v0.1.196: the steering engine again, `grok.ts:512`) |
 | `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them | `core.ts:338-343` |
 | `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code. At `eb9059671` also Kimi (`kimi.ts:609`) (changed in v0.1.193) | `core.ts:353` |
 | `limitFacts` (hook) | `{limit: "engine"}` | Antigravity, Cline, OpenCode | `core.ts:1384` |
@@ -1831,7 +1873,8 @@ that differ by engine:
 #### 3.9.4 The steering engine
 
 (changed in v0.1.194: this engine is removed, commit `08555d2757`. This
-subsection is a record at `eb9059671`. See "Changes up to `26a102f16`", item 1.)
+subsection is a record at `eb9059671`. See "Changes up to `26a102f16`", item 1.
+Changed in v0.1.196: the engine is back, commit `9364a21d41`. See "Changes up to `2bd09a761d`", item 1.)
 
 - It runs the vendor CLI on a subscription login, not on an API key
   (`grok.ts:1-2`). It deletes `XAI_API_KEY`, because "A leaked API key
