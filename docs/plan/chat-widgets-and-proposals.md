@@ -13,6 +13,9 @@ the reference project.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag
   v0.1.195. Only what the range `eb9059671..26a102f16` changes was updated:
   Send on the Gmail draft card. New proposal: P1506, at the end of this file.
+- Updated on 2026-12-07 to `741b0e8684` (after v0.1.198): the cue of
+  `show_widget` and the queued press. New proposal: P1706, at the end of this
+  file.
 - **State:** all open.
 - **The main finding:** a bot shows an interactive card with `show_widget`,
   and a press becomes the next message. The server builds the text of a
@@ -318,3 +321,73 @@ proposal of this file is overtaken.
   `server/index.ts:3037-3039` is `:3038-3039`.
 - The files of the widget path, the proposal cards and the Gmail draft
   card do not change in `26a102f16..68e42e6e61`.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The research is in the section "Changes up to `741b0e8684` (after
+v0.1.198)" of
+[`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
+Each line of the reference here is at `741b0e8684`, the `main` of the
+original project on 2026-12-07. No release contains these commits yet. The
+main session gives the P-numbers.
+
+- **P1706 (plan, step of P394, with P401). A cue that tells the bot to
+  act without a request depends on the place and on the engine.** The
+  core builds the cue lines from what the turn can do. A room turn gets
+  no cue for a card that a person must press, or the cue keeps the room
+  rule of the tool. The heading that names a deferred-tool search goes
+  only to an engine whose driver has that capability.
+  - **Problem in the reference:** each turn gets the line "Call unasked
+    when a request fits (ToolSearch loads by name):" and a cue for
+    `show_widget`: "numbers over time or across items, or options to
+    choose from." (`server/drivers/agents-tool-cues.ts:3`,
+    `server/index.ts:8235`, `:9999`). A room keeps `show_widget`
+    (`server/drivers/agents-catalog.ts:855`), so a room bot gets the cue
+    too. But a press in a room gets 409 `ROOM_VIEW_ONLY`
+    (`server/routes/bot-messages.ts:276`), and the cue line drops the rule
+    of the tool, "In rooms it is view-only: ask in text there."
+    (`server/drivers/agents-widget-tools.ts:6`). No capability gates the
+    heading, which names a search of Claude for every engine. This is read
+    from the code, and nothing was run. A judgment call: no release names
+    this. The nearest theme is "The size of the tool list", because the
+    cue block is in each prompt.
+  - Why: our rule in `AGENTS.md` gates engine behaviour by capability
+    flags. A room bot should not offer a choice that nobody can press.
+  - Options:
+    - (a) Follow the reference: one cue block for each turn with the
+      agents tools.
+    - (b) This proposal: cues by place and by capability.
+
+## New facts at `741b0e8684` for proposals that exist
+
+No older proposal is wrong or not needed after this range.
+
+- **P396 and P397.** Since `81a5674fea` (2026-12-07) a press is always
+  queued as its own turn, never steered into a running turn
+  (`server/routes/bot-messages.ts:426`, `server/admission.ts:105-107`).
+  Before, a steered press kept its widget block only in the steer text,
+  and a replay or a later turn saw only a summary (the commit message).
+  `press.settle` still runs after `acceptDirectSend` and takes the queue
+  id (`bot-messages.ts:424-430`). So the two writes of P396 stay, and the
+  guard of P397 is still a map in memory (`:218`, `:334`). Our press is a
+  queued turn from the first version.
+- **P401.** The tool text of `show_widget` keeps "at most six" and "At
+  most 8 rows". The parser still allows 40 list items
+  (`server/drivers/agents-widget-tools.ts:6`). The prompt now adds a
+  chart example to copy (`server/system-prompt.ts:323-324`). So the model
+  reads one more set of rules that no constant checks.
+- **P405.** The reference changed its rule from "Data and comparisons go
+  in a markdown table, not a widget" to "never a table of the same data"
+  (`server/system-prompt.ts:323-324`). Our docs page of widgets says the
+  rule that our prompt gives.
+- **P395.** No change. The widget path files, the proposal cards and the
+  Gmail draft card do not change in `68e42e6e61..741b0e8684`.
+
+**Lines that moved.**
+
+- `server/index.ts:1051-1065` (`cardAnswerRefusal`, at `68e42e6e61`) is
+  `:1050-1064`. `:1057-1058` is `:1056-1057`. `:3038-3039` is
+  `:3037-3038`.
+- `server/request-auth.ts:405-406` is `:410-411`.
+- `server/routes/bot-messages.ts` at `68e42e6e61`: `:211` is `:218`,
+  `:327` is `:334`, `:398` is `:424`, `:431` is `:457`.

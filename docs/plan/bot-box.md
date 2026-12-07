@@ -22,6 +22,11 @@ the reference project.
   (batch 23).** No new proposal. New facts for P70, P61, P508, P577, P504
   and P1548, and the lines that moved, are in the part "Update to
   `68e42e6e61` (v0.1.198), batch 23" at the end.
+- **Updated on 2026-12-07 to commit `741b0e8684` (after v0.1.198, batch
+  24).** One new proposal, P1697 (the main session gives its P-number). New
+  facts for P868 (its predicted failure came), P582, P583, P584, P585,
+  P1547 and P61, and the lines that moved, are in the part "Update to
+  `741b0e8684` (after v0.1.198)" at the end.
 - **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
   commit of v0.1.187. When this update ran, it had no tag and no release,
   and the newest release was v0.1.186, tag `70eb44c1a`. It is now the tag
@@ -941,3 +946,111 @@ From `26a102f16` to `68e42e6e61`, for the cites in the part "New facts at
   the provider keys).
 - `server/drivers/claude-background.ts:29-37` (the part at `eb9059671`) is
   `:30-38`. It is corrected in place.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`. No
+release has these commits yet.
+
+### New proposal
+
+The main session gives the P-number.
+
+- **P1697 (with P576 b and P1257, and a note for any text that asks a person to
+  run a command as root). A command that the product asks root to run names
+  a program that only root can change.** The text gives the absolute path of
+  a program in a folder that root owns, or a step of the system package
+  manager. It never passes the `PATH` of the user to root.
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:** the hint for the missing libraries of the
+    browser is now `sudo env "PATH=$PATH" <product> browser install
+    --with-deps` (`server/browser/chrome/host-setup.ts:20`, `:102`;
+    `server/cli.ts:596`; `0d72f9bb76`). Its target case is a program
+    installed in `~/.local` for the user that runs the server. The
+    reference itself says that a bot can write the HOME of the server, and
+    that the server must never run a program from `~/.local/bin`
+    (`server/bot-box/program-trust.ts:1-4`). With the box off, the default
+    outside a Cloud (`server/bot-box/detect.ts:86`), each bot runs as that
+    user. So root can run a program that a bot wrote. The bot also reads
+    the hint in the error of its browser tool
+    (`server/browser-tool-shape.ts:201`), and can repeat it to the person.
+    The release problem nearest to it is "A secret or an access right in
+    the wrong place" (v0.1.152 fixed the server's own reads from a HOME
+    that a bot can write, `program-trust.ts`). No release names a root
+    command, so this is a judgment call.
+  - Options:
+    - a. Follow the reference: keep the `PATH` of the user under `sudo`.
+    - b. Name the program by an absolute path that root owns, or give the
+      package step. (Recommended.)
+  - Our design for b: the text of each command that needs root is a
+    constant next to the code that needs it. A test reads each such
+    constant and fails on `PATH=` or on a path under HOME. Our desktop
+    does not install system libraries today, so this applies first to a
+    server (P576 b).
+  - Not verified: the place of `~/.local/bin` in a real login `PATH`.
+
+### New facts for open proposals
+
+- **P868 (a proxy switch is a capability flag).** The failure that P868
+  predicted came. The SDK coding engine runs its vendor SDK over `fetch`,
+  and in a box `session/new` failed with "Network request failed" while the
+  gate passed (commit text of `6e6417413f`). The fix adds a second driver
+  name to the condition (`server/bot-box/box.ts:180`, test
+  `server/bot-box/box.test.ts:70-79`). The proposal stays as it is, with
+  this as release evidence of the pattern. No release note names it yet.
+- **P582 (checks and lists start through the path of a turn).** One more
+  case: when the server process is Electron, the probe of the self-check
+  and the Node bridge started as the desktop app, not as Node. The probe
+  answered nothing, the bridge exited 1, and a required box refused every
+  bot with `checks: 0/0` (commit text of `4ff873bdc5`). The fix sets
+  `ELECTRON_RUN_AS_NODE=1` in two places by hand
+  (`server/bot-box/box.ts:186-187`, `server/bot-box/self-check.ts:146`).
+  The case needs a Linux server that runs on the app's executable
+  (`server/service-unit.ts:151`, `:231`) with the box on.
+- **P583 (the self-check).** The case above shows that the self-check ran
+  only under plain Node in its tests. The fix adds a test that runs
+  `box-check.ts` under the Electron program
+  (`server/bot-box/self-check.linux.test.ts:41-53`). CI still skips the
+  real-box tests (research section 3.11).
+- **P584 (one helper process, and a bridge that does not come up refuses
+  the turn).** The lines moved: the `socat` branch is
+  `server/bot-box/bridge.ts:24-33`, the wait loop `:31`, the Node bridge
+  `:35`. `usesNodeBridge` (`:15-19`) now names the choice. Under Electron
+  the Node bridge exited 1 before the engine started (commit text of
+  `4ff873bdc5`). How a turn showed that exit is not verified.
+- **P61 and P508 (the allow list of environment variables).**
+  `ELECTRON_RUN_AS_NODE` is on the allow list (`server/bot-box/env.ts:12`),
+  and the Node bridge starts the engine with its own environment
+  (`server/bot-box/box-bridge.ts:50`). So under Electron the shell of a bot
+  gets the flag too. Our allow list names the variables of each child, so a
+  flag for a helper does not reach the engine.
+- **P585 and P1546 of `guarded-requests.md` (the gate knows which box
+  asks, and logs).** The connector path of the gate is now
+  `server/bot-box/egress-gate.ts:108-124` and `:147-159`. It still does not
+  call `refuse` (`:84-87`). A `CONNECT` host is now read as a URL reads it
+  before the router sees it (`:58-71`).
+- **P1547 (one change event from each credential store).** The reference
+  now revokes on a reload too: `reloadConfig` calls
+  `revokeChangedMcpGrants` when it applies `mcpServers`
+  (`server/config-reload.ts:138`, `:153`; `server/bot-box/broker-mcp.ts:40-44`;
+  `4632e41b01`). This is one more caller of the same compare, not one
+  event. A change in `people-connections/` still revokes nothing. A change
+  of only `resultBudget` no longer revokes (`broker-mcp.ts:34-38`). The
+  proposal stays.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, for the cites of this file:
+
+- `server/bot-box/box.ts`: lines up to 177 do not move. Lines 179 to 183
+  move by 2. Each line from 184 moves by 4: `:186` is `:190`, `:196-198`
+  is `:200-202`, `:208` is `:212`, `:241` is `:245`, `:289-294` is
+  `:293-298`, `:295` is `:299`, `:331-332` is `:335-336`.
+- `server/bot-box/bridge.ts`: `:22-30` is `:27-35`, `:26` is `:31`.
+- `server/bot-box/egress-gate.ts`: lines up to 62 do not move. `:73-76`
+  is `:80-83`, `:77-80` is `:84-87`, `:77-83` is `:84-90`, `:101` is
+  `:108`, `:101-117` is `:108-124`, `:118-134` is `:125-141`, `:120-126`
+  is `:127-133`, `:125-133` is `:132-140`, `:140-152` is `:147-159`.
+- `server/bot-box/broker-mcp.ts`: `:34-39` is `:46-49`. `:57` is `:67`,
+  `:59` is `:69`, `:95` is `:105`.

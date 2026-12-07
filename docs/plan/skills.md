@@ -1001,3 +1001,142 @@ session gives the P-numbers.
     - (b) This proposal: a typed error, and no write over.
   - Tests: a damaged list, then a switch of one skill, keeps the damaged
     bytes and gives the typed error.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`. The
+commits are `3541e318b8`, `5d3c56774d`, `2d13d4193d`, `482be8c488` and
+`258bb4dfda`. No tag holds them yet.
+
+### New proposals
+
+- **P1689 (plan, the scanner of P434, later part of P428, `bot-protocol`,
+  `bot-core`). A scan warning is a typed code from the start.** The
+  scanner gives an enum: a long encoded run, a download piped into a
+  shell, a hidden control character, and (P434) a secret. The store
+  keeps the enum and the path of the file. Text for the person comes from
+  the desktop. Text for the model comes from one function in `bot-core`.
+  - Why: follows the reference. Its scanner now gives codes
+    (`shared/skill-md.ts:126-134`, `:141-151`), and the card no longer
+    puts English text in a subtitle (`server/skill-request-card.ts:11-31`).
+    We start with the enum, so we have no old sentences to parse. The
+    reference must keep a parser for old English sentences
+    (`shared/skill-md.ts:184-194`), and two warnings are still English
+    when they are made (`server/imported-skills.ts:389`).
+  - Tests: each pattern gives its code. A warning in a side file keeps its
+    path. The model text names each code.
+- **P1690 (plan, P434, later part of P428, `bot-core`). A skill that is on
+  because "the scan found nothing" is scanned again when the scanner
+  changes.** Each stored scan keeps the version of the scanner. When the
+  version is older than the current one, the runtime scans the files
+  again before the next turn that loads the skill. A new warning takes the
+  skill off until the person turns it on, and the person sees one notice.
+  - **Problem in the reference:** a skill from this computer with no
+    warning is on for every bot (`server/imported-skills.ts:351-354`).
+    The warnings come only from the scan when the skill is brought in
+    (`server/setup-import.ts:414`). Commit `5d3c56774d` made the scanner
+    find a cut base64 run (`shared/skill-md.ts:144`), because the move
+    import turned such a skill on. A skill brought in before that commit
+    keeps no warning and stays on. This is derived from the code. The
+    release problem: "The approval model changed" (section 5 of
+    `changelog.md`): here the approval is "no warning", and the meaning
+    of "no warning" changed under a stored approval.
+  - Options: (a) follow the reference: scan one time. (b) This proposal.
+  - Tests: a skill scanned with version 1 and on. The scanner goes to
+    version 2 and finds a pattern. The next turn does not load the skill.
+- **P1691 (plan, P428, later, `bot-core`). A paused run is a row with a
+  state, not a file that a resume takes away.** A paused run is a row in
+  the store with the state `paused`. A resume changes the state to
+  `resuming` and writes its event in one transaction. A check that fails
+  for a passing reason sets the state back to `paused` in one
+  transaction. A revoked skill sets `ended`.
+  - **Problem in the reference:** the resume takes the run first: it
+    renames the file aside and deletes it
+    (`server/skill-burger/script/state.ts:79-96`). Since `2d13d4193d` it
+    checks the skill after that, and on a passing error it saves the run
+    again (`server/skill-burger/runs.ts:145-158`;
+    `server/skill-burger/script/state.ts:73-77`). A crash between the
+    take and the save loses the paused run. This is derived from the code;
+    no test covers it. The release problem: "State lost at a restart or a
+    crash" (section 5 of `changelog.md`).
+  - Why: follows the reference for the check: a revoked skill ends the
+    run, and a broken script keeps it waiting
+    (`server/skill-burger/script/burger.test.ts`, "never resumes a paused
+    run once the bot no longer has the skill"). Better: our rule "one
+    transaction for a row and its event" (`AGENTS.md`) closes the gap.
+  - Tests: a fake store fails after the take. The run is still `paused`.
+- **P1692 (plan, P435, later, `bot-core`). The person can ask for a review
+  of one conversation.** Follow the reference: a built-in command
+  `/refine [focus]` and a menu item. The request goes through the same
+  refusals as a message and the same write path as the automatic review.
+  A resend with the same send id starts no second review. A request while
+  a review runs waits for it. The focus is at most 500 characters and is
+  marked as data in the prompt. The lookups (list, read, search, at most
+  4) and the `patch` answer also follow the reference.
+  - Why: follows the reference (`server/routes/bot-messages.ts:352-370`,
+    `:583-599`; `server/skill-review.ts:46`, `:297`, `:396`, `:405-430`,
+    `:861`; `shared/skill-command.ts:12`). All lookups share one time
+    limit (`server/skill-review.ts:708`), so the review ends.
+  - Our port credits Hermes Agent (MIT, Copyright (c) 2025 Nous Research)
+    for the review cadence and the routine rule, as the headers of
+    `server/review-signals.ts:1-3` and `server/routine-review-gate.ts:1-3`
+    do, in "Adapted components" of `NOTICE`.
+  - Tests: as `server/skill-review-now.test.ts` (12 cases).
+- **P1693 (plan, P435, later, `bot-core`, `bot-protocol`). A review request
+  answers at once, and its result comes as an event.** The route answers
+  202 with the id of the review. The result (applied, nothing, refused,
+  failed) comes as a runtime event and as a line in the chat.
+  - **Problem in the reference:** `POST /api/bots/:id/skill-review`
+    awaits the whole review when it is not queued
+    (`server/routes/bot-messages.ts:598`). The review can take up to 3
+    minutes (`server/skill-review.ts:25`, `:708`). So one HTTP request
+    can stay open for 3 minutes, and a client that gives up sooner gets
+    no result from the route. The release problem: "A turn or a wait that
+    does not end" (section 5 of `changelog.md`). A judgment call in part:
+    this wait does end, after 3 minutes.
+  - Options: (a) follow the reference: the route waits. (b) This
+    proposal.
+  - Tests: the route answers before the fake engine answers. The event
+    comes after.
+- **P1694 (decision, P435, later, `bot-core`). A review of an unattended
+  conversation only proposes.** Follow the reference: a review of a
+  routine conversation makes a card for the person and never applies a
+  change itself. We use the same rule for every conversation that no
+  person watches.
+  - Why: the reference states it as a security invariant: a routine runs
+    with no one watching and can carry outside text
+    (`server/routine-review-gate.ts:23-27`; `server/index.ts:5298`,
+    `:5309`; test `server/routine-review-gate.test.ts:52`). In the
+    reference, other unattended conversations do not count at all
+    (`server/index.ts:5328`). One rule for all of them is simpler.
+  - Tests: a fake routine conversation with a tool that recovered gives a
+    card and no write.
+
+### New facts for the proposals that exist
+
+- **P434.** The scanner is now at `shared/skill-md.ts:141-151`, with the
+  run pattern at `:144`. It still has no pattern for a secret, so the
+  problem of P434 stays.
+- **P435.** At `741b0e8684` the review can read skills, so "no tools for
+  the review model" is now "four lookups that only read" (P1692). A routine
+  conversation can now start a review (P1694). The constants are at
+  `server/skill-review.ts:19`, `:25`, `:26`, `:28`, `:46`.
+- **P428 (the department share, a later part).** The reference now has
+  department grants (`server/department-skills.ts`;
+  `server/skill-library.ts:380`). They are keyed by a stable department
+  key, so a rename keeps them (`server/section-context.ts:175`). A file
+  that cannot be read gives no grants and is not written over
+  (`server/department-skills.ts:52-61`, `:78-79`). Our team is one
+  person (D10), so this changes no step now. When the department share
+  comes, use one function for "has this skill", as `libraryGrantFor`
+  does, and freeze department grants at the start of a conversation as
+  assignments are frozen (the reference does not. Inference from
+  `server/host/skills-library.ts:166`).
+- **P1661.** The new department file follows the rule of P1661: it is not
+  written over after a failed read (`server/department-skills.ts:78-79`).
+  The opt-out list of P1661 still is (`server/skill-library.ts:352-362`,
+  was `:351-361`: the new import at `:16` moves it by +1).
+- **P1460, P1042, P1044.** `server/routes/bot-skills.ts` moved again: the
+  PATCH of the library is at `:233-271`; the library list is at
+  `:178-206`.

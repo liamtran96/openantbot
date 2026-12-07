@@ -34,6 +34,11 @@ step 10. The widget tool and its card fit a new step after step 12.
 - **Batch 23, at `68e42e6e61` (the tag v0.1.198), 2026-12-07:** the
   section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of
   this file. It checks the notes that other batches left for this feature.
+- **Batch 24, at `741b0e8684` (upstream `main`, 2026-12-07, after the tag
+  v0.1.198):** the section "Changes up to `741b0e8684` (after v0.1.198)" at
+  the end of this file: the "Use for" cue of `show_widget` and the new
+  widget rule of the prompt. A line that the range made wrong has a mark
+  "(changed after v0.1.198, ...)".
 - **Method:** five subagents read five groups of files. The groups are the
   widget spec and server path, the widget tests and documents, the widget
   UI, the widget UI tests, and the proposals and answerers. Each subagent read its files
@@ -508,7 +513,12 @@ The main session read these lines again and confirmed each claim:
    filled with its current values, with a confirm button
    (`server/system-prompt.ts:306-307`). The tool text also says "At most 8
    rows", "Never ask for passwords here." and "In rooms it is view-only"
-   (`agents-widget-tools.ts:6`).
+   (`agents-widget-tools.ts:6`). (Changed after v0.1.198, `442707e6ad`:
+   the prompt now tells the bot to call `show_widget` without a request
+   for numbers or options, with a chart or a card of buttons, and "never a
+   table of the same data". The tool text opens with a "Use for" cue and
+   lost "one question per widget". See the section "Changes up to
+   `741b0e8684`", item 1.)
 3. **The input.** `{widget: object, fallback_text?: string, widget_id?:
    string}`, with no other keys (`agents-widget-tools.ts:7-16`). There is
    no separate `update_widget` tool. A call with `widget_id` is an update
@@ -727,7 +737,9 @@ The server (`server/routes/bot-messages.ts:199-374`):
     first is in progress gets 409 "That answer is already on its way."
     (`:297-300`). The map `pressesInFlight` is in memory only (`:191-192`).
 12. `acceptDirectSend` writes the user message and starts or queues the
-    turn (`:355-359`). It runs inside a sequencer keyed by bot, thread and
+    turn (`:355-359`). (Changed after v0.1.198, `81a5674fea`: a press is
+    always queued as its own turn, never steered into a running turn. See
+    the section "Changes up to `741b0e8684`", item 3.) It runs inside a sequencer keyed by bot, thread and
     `sendId`. The same `sendId` with the same text returns the stored
     message, and no second turn starts (`server/index.ts:7112-7133`).
 13. **After** the message is accepted, `press.settle(queueId?)` writes
@@ -1443,3 +1455,117 @@ to `26a102f16` (v0.1.195)" did not have them.
    | The draft routes (`server/index.ts:11886` at `26a102f16`) | `:11885` |
    | `appliesNow` (`server/direct-apply.ts:17-20` at `96ff84455` and `eb9059671`) | `:18-21` (one header line more since `c9de4d9379`) |
    | `appliesDirectly` (`server/index.ts:3037-3039` at `96ff84455`) | `:3038-3039` |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the commits after the tag v0.1.198 (`68e42e6e61`) that
+change this feature. `741b0e8684` is the `main` of the original project on
+2026-12-07. No tag contains these commits yet, so no release note names
+them. Each line in this section is at `741b0e8684`. Only the backend was
+read (`MEMORY.md`, 2026-12-02).
+
+| Change | Commit | Date | File and line |
+|---|---|---|---|
+| `show_widget` opens with a "Use for" cue, and the widget prompt tells the bot to show charts and choices without a request | `442707e6ad` (#8708) | 2026-12-06 | `server/drivers/agents-widget-tools.ts:6`, `server/system-prompt.ts:323-324`, `server/index.ts:8127`, `:8235`, `:9999` |
+| A press is queued as its own turn while the bot is busy | `81a5674fea` (#8934) | 2026-12-07 | `server/routes/bot-messages.ts:426` |
+
+The second commit is not in the list of this group. This section records
+only its one changed line, so that section 3.3 is correct.
+
+1. **The bot shows charts and choice cards without a request**
+   (`442707e6ad`).
+   1. The tool text now opens: "Use for numbers over time or across items,
+      or options to choose from. Shows a widget in this chat: a chart, a
+      question answered with a tap …" (`agents-widget-tools.ts:6`).
+   2. The tool text lost these sentences: "one question per widget", "Ask
+      only what you cannot find or sensibly default", "A yes or no needs
+      none: ask it in your message." and "Data and results go in a
+      markdown table in your message instead." The node list now says only
+      `Chart`, with no fields. A test checks that the text has no
+      "markdown table" (`server/drivers/agents-call-cards.test.ts`, the
+      widget tools block).
+   3. These stay in the tool text: "A pick-one is a Card with a Row of
+      Buttons, at most six", "At most 8 rows", "Never ask for passwords
+      here." and "In rooms it is view-only: ask in text there."
+      (`agents-widget-tools.ts:6`).
+   4. `WIDGET_PROMPT` lost "Data and comparisons go in a markdown table,
+      not a widget." It got this rule: "Numbers over time or across items,
+      or options to choose from: call show_widget unasked, a chart
+      {type:"Card",children:[{type:"Chart",xAxis:"m",series:[{type:"bar",dataKey:"n"}],data:[{m:"Jan",n:120}]}]}
+      or a Card with a Button per option, your pick style:"primary" even if
+      it depends; then one sentence, never a table of the same data. One
+      value stays in words." (`server/system-prompt.ts:323-324`). The
+      "one thing at a time" rule and the form rule stay.
+   5. `WIDGET_PROMPT` goes only into the prompt of a direct turn, with the
+      credentials part (`server/index.ts:8127`).
+   6. The cue block "Call unasked when a request fits" goes into the
+      prompt of a direct turn and of a room member's turn
+      (`server/index.ts:8235`, `:9999`). In a room, the bot keeps
+      `show_widget`: the tools that a room refuses do not include it
+      (`server/drivers/agents-catalog.ts:855`). So a room bot reads the cue
+      line "show_widget: numbers over time or across items, or options to
+      choose from." The cue line does not carry "In rooms it is view-only:
+      ask in text there." A press in a room still gets 409
+      `ROOM_VIEW_ONLY` (`server/routes/bot-messages.ts:276`). A chart in a
+      room needs no press. A choice card in a room cannot be answered.
+      This is read from the code. No test sends a cue in a room.
+   7. The cue block and its limits are in the section "Changes up to
+      `741b0e8684`" of [`chat-apps-and-tables.md`](chat-apps-and-tables.md),
+      item 1.
+   8. Problems of section 5 of `changelog.md`:
+      - "A feature added, then removed or reversed": the rule "data goes
+        in a markdown table, not a widget" is now "never a table of the
+        same data".
+      - "The size of the tool list": the tool list got 297 bytes smaller
+        in each profile (the commit message). The prompt gets the cue
+        block.
+2. **Where this leaves the rule "at most six" and "At most 8 rows".** The
+   parser still allows 40 list items and has no limit of buttons
+   (section 3.10). The tool text keeps its two numbers. Section 8, item 6
+   does not change.
+3. **A press while the bot is busy** (`81a5674fea`).
+   1. The route now passes `followUp: "queue"` for each press
+      (`server/routes/bot-messages.ts:426`). With that value, a busy
+      direct turn queues the message in each case
+      (`server/admission.ts:105-107`).
+   2. The commit message gives the reason. A press that was steered into
+      a running turn kept its widget block in the steer text, but the
+      current message of the turn stayed the earlier one. A replay or a
+      later turn then saw only a short summary of the press.
+   3. The settle rule does not change: `press.settle` still runs after
+      `acceptDirectSend`, and it takes the queue id (`:424-430`). A queued
+      press that the person cancels opens the widget again (`:457`).
+      A client cannot choose `followUp` for a press: that request gets 400
+      (`:252`, a rule older than the commit). The end-to-end test is
+      `server/chat-widgets.e2e.test.ts:158` ("queues a widget press as its
+      own turn while the bot is busy").
+   4. Problems of section 5: "The same work done or delivered two times,
+      or lost" (the press reached the bot only as a summary).
+
+**Lines that moved.** From the citations of the section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23" to `741b0e8684`:
+
+| Cite at `68e42e6e61` | Line at `741b0e8684` |
+|---|---|
+| `server/index.ts:1051-1065` (`cardAnswerRefusal`) | `:1050-1064` |
+| `server/index.ts:1057-1058` (only an admin answers a team memory card) | `:1056-1057` |
+| `server/index.ts:3038-3039` (`appliesDirectly`) | `:3037-3038` |
+| `server/index.ts:13382` (`ownSkillWriteApplies`) | does not move |
+| `server/request-auth.ts:405-406` (the allow line of `POST /api/email-draft`) | `:410-411` |
+| `server/routes/bot-messages.ts` at `68e42e6e61`: `pressesInFlight` `:211`, the room check `:269`, the press guard `:327`, `acceptDirectSend` `:398`, `reopenCancelledPress` `:431` | `:218`, `:276`, `:334`, `:424`, `:457` |
+| `server/index.ts:8154` (`WIDGET_PROMPT`, at `96ff84455`) | `:8127` |
+| `server/system-prompt.ts:306-307` (`WIDGET_PROMPT`, at `96ff84455`) | `:323-324` |
+
+`server/direct-apply.ts`, `server/chat-widgets.ts`,
+`server/email-draft-card.ts`, `server/draft-block.ts`,
+`server/profile-requests.ts`, `server/replies.ts` and
+`packages/phone-protocol/src/widget.ts` do not change in
+`68e42e6e61..741b0e8684`.
+
+**Not verified in the update to `741b0e8684`:**
+
+- What a room bot does with the cue of `show_widget`. Nothing was run, and
+  the evals of the commit (`evals/tool-cues/`) were not read.
+- The e2e test of `81a5674fea` (`server/chat-widgets.e2e.test.ts`) was not
+  read. Only the changed line of the route and `server/admission.ts:96-110`
+  were read.

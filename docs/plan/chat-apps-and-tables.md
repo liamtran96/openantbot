@@ -15,6 +15,10 @@ Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section
 the new proposal and facts. It read only the range `eb9059671..26a102f16`.
 The span `b73c43d5e..eb9059671` is not read for this file.
 
+Updated on 2026-12-07 to `741b0e8684` (after v0.1.198). The section "New
+proposals from the update to `741b0e8684` (after v0.1.198)" at the end has
+P1703 to P1705 and new facts.
+
 - **Steps:** none yet. P644 decides the scope. With its option a, bot pages
   get a new step after step 12 (or after the step of P394), with P646,
   P647, P648, P649, P654, P655 and P657. P645 goes to step 10. P650, P651,
@@ -748,3 +752,117 @@ is `:11914`, and `:12407` (the file routes) is `:12406`.
 `server/chat-apps-mcp.ts:253-255` (P650, at `42f86aefd`) is `:254`. `server/drivers/codex.ts:730` and
 `:845` (the app approval form and its text, at `26a102f16`) do not move.
 `server/request-auth.ts:459-460` and `:81-85` do not move.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The main session gives these proposals their P-numbers. The research is in
+the section "Changes up to `741b0e8684` (after v0.1.198)" of
+[`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
+Line numbers here are at `741b0e8684`, the `main` of the original project
+on 2026-12-07. No release contains these commits yet. P1703 and P1705 apply
+only if the author puts the Data tools or publishing in scope with P644.
+
+### P1703 (plan, the new step of P644, `bot-core`). Each Data result table has one owner in the store.
+
+- **What:** the store records each result table with its owner: a card, or
+  a named result of a query. A name is taken once. A query cannot write a
+  table that a card owns, and a new card cannot take a name that a named
+  result holds. The check and the write are one step. A `CREATE … AS` into
+  the results schema is checked by the same rule. A refusal is typed.
+- **Problem in the reference:** a query could replace the table that a
+  card shows, and the card then showed rows that its SQL did not make.
+  `7eb96f177e` (2026-12-07, after v0.1.198) closed one path only
+  (`server/data/tools.ts:616-619`). Three paths stay open, read from the
+  code and not run:
+  1. The check and the write have an `await` between them (`:617`,
+     `:620`). A card made in that time is not seen.
+  2. A named result `c_7` is allowed before card `c_7` exists. Cards and
+     results share one counter (`server/data/sheet.ts:113-131`), so the
+     first run of the next card writes `omb_results.c_7` over it with
+     `CREATE OR REPLACE` (`server/data/engine.ts:455-470`).
+  3. The `CREATE` path of `data_sql` returns before the check
+     (`tools.ts:605-609`). No guard on a write to `omb_results` was found
+     by search.
+  The release problem: "The same work done or delivered two times, or
+  lost" (section 5 of `../research/changelog.md`, for example v0.1.186 "a
+  result the store couldn't save is kept and retried."). This instance has
+  no release note yet.
+- **Follow the reference for the rest:** an edit writes a new table and
+  drops the old one only after the card points to the new one
+  (`tools.ts:719`, `:751-756`). A table that was not committed is dropped
+  (`:772`).
+- **Options:**
+  - a. Follow the reference: a check of the name before the write.
+  - b. This proposal: an owner for each table, in the store.
+- **Problems table row:** "The same work done two times, or lost".
+
+### P1704 (plan, the new step of P644, `bot-core`). A connection string never goes back in an error.
+
+- **What:** a failed attach or load returns an error with the stripped
+  source, never the statement that holds the connection string. One
+  function builds the text of each Data error from typed fields.
+- **Problem in the reference:** `data_load` puts the whole connection
+  string, password included, in its `ATTACH` statement
+  (`server/data/tools.ts:513`). When a statement fails, the engine puts the
+  statement in the error as `sql` (`server/data/engine.ts:202-210`,
+  `:236-237`). The tool returns the whole error in `structuredContent`
+  (`tools.ts:894-896`). The recorded source is stripped (`:374-387`), the
+  error is not. The same string is already in the input of the call
+  (`:55`), so the bot learns nothing new. But a stored tool output can now
+  hold it. Whether a later step masks it is not verified. The release
+  problem: "A secret or an access right in the wrong place" (section 5,
+  for example v0.1.19, credentials in "process arguments", and v0.1.193,
+  a backup that carried "the mailbox passwords").
+- **Options:**
+  - a. Follow the reference: the error carries the statement.
+  - b. This proposal: the error carries the stripped source only.
+- **Problems table row:** "A secret in the wrong place".
+
+### P1705 (plan, the new step of P644, `bot-core`, with P1103 and P657). The files of a page are repaired once at start, and a staging folder is swept.
+
+- **What:** if publishing is in scope, a page folder is replaced with a
+  staging folder and a backup, as in the reference. At start, one function
+  puts back each backup whose page folder is missing, and removes each
+  staging folder that a crash left. A read never renames a file. A
+  removal deletes the backup too.
+- **Problem in the reference:**
+  1. Until `3c67e759f5` (2026-12-07, after v0.1.198), a crash between the
+     two renames of a save left the page under `<id>.old`. The owner link
+     served nothing until the next save. An unpublish left the backup, and
+     a later save of the same id brought the removed page back
+     (`server/pages/owner-files.test.ts`, the three new tests).
+  2. The fix repairs on each read and each check
+     (`server/pages/owner-files.ts:60`, `:69`, `:82-86`). So a GET of the
+     owner link can rename folders.
+  3. A crash while the staging folder is written leaves
+     `<id>.<12 hex>.tmp` (`:22`). No code removes it. A search of
+     `server/pages/` finds no listing of the folder.
+  The release problem: "State lost at a restart or a crash" (section 5,
+  for example v0.1.165 "a crash restarts cleanly"). This instance has no
+  release note yet.
+- **Follow the reference:** the swap with a backup, the check for
+  `index.html` before the swap, and the delete of the backup on remove
+  (`owner-files.ts:21-51`, `:76-80`).
+- **Options:**
+  - a. Follow the reference: repair on each read.
+  - b. This proposal: repair and sweep once at start.
+- **Problems table row:** "State lost at a restart".
+
+### New facts for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P656 | The reference reversed its rule for data in a reply. The bot was told "Data and comparisons go in a markdown table, not a widget." Now it is told to show numbers as a chart without a request, and "never a table of the same data". So the rich table of a reply now shows less of the bot's own data. P656 follows the window part only, so it does not change | `server/system-prompt.ts:323-324`, `server/drivers/agents-app-tools.ts:5` |
+| P646 | The `show_html` text now opens with a "Use for" cue, and a prompt part repeats the cue on each turn. The cue line names no state, because a room page gets none. The tool list grew 174 bytes with this text | `server/drivers/agents-app-tools.ts:5`, `server/drivers/agents-tool-cues.ts:1-16`, `server/index.ts:8235`, `:9999`, `shared/app-frame/document.ts:57`, `:76` |
+| P401 (in `chat-widgets-and-proposals.md`) | The `show_html` text still says "At most 256 KB" and a folder "up to 5 MB". The cue limit of 640 bytes and the test limit of 600 bytes are two numbers for one block | `server/drivers/agents-app-tools.ts:5`, `server/drivers/agents-tool-cues.ts:1`, `server/drivers/agents-tool-cues.test.ts:36` |
+| P1103 | The owner page files now repair a crash of a save on each read. P1705 moves this to one step at start | `server/pages/owner-files.ts:34`, `:60`, `:69`, `:82-86` |
+| P1102 | An unpublish of a page with no record now calls `has`, and `has` can rename the backup first. The check of the bot is still not there | `server/pages/publisher.ts:266`, `server/pages/owner-files.ts:69` |
+| P657 | `server/app-docs.ts` does not change in `68e42e6e61..741b0e8684`. The fact stays right | `server/app-docs.ts:100-102` |
+| P649 | The rule of `rpc` and `context` for a `client` session moved to one line | `server/request-auth.ts:466` |
+
+**Lines that moved.** `server/message-db.ts:682-684` (`liveAppRows`, at
+`68e42e6e61`) is `:683-685`, and its SQL `:681` is `:682`.
+`server/request-auth.ts:459-460` is `:466`. `server/index.ts:11914` and
+`:12406` do not move.
+
+No proposal of this file is overtaken.

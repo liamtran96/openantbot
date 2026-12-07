@@ -35,6 +35,11 @@ Updated on 2026-12-07 (batch 23) with the notes that batches 20, 21 and 22
 left for this file: the section "Changes up to `68e42e6e61` (v0.1.198),
 batch 23" at the end of this file. It also maps the lines of the section
 "Changes up to `26a102f16`" to `68e42e6e61`.
+Updated on 2026-12-07 (batch 24) to commit `741b0e8684` (the `main` of the
+reference after v0.1.198, with no tag): the section "Changes up to
+`741b0e8684` (after v0.1.198)" at the end of this file. It reads the
+secret-card fix `3da2f0278f` and the backend of the Composio sign-in, and
+maps the cited lines to `741b0e8684`.
 
 ## 1. In short
 
@@ -311,7 +316,10 @@ The clone has no tag v0.1.191. Each line number in this section is at
      `server/config-reload.e2e.test.ts:46`). Whether any message of the
      schema can contain a value of the file is not verified.
    - The reload writes nothing and logs nothing itself
-     (`server/config-reload.ts:1-2`).
+     (`server/config-reload.ts:1-2`). (Changed at `741b0e8684`, see the
+     section "Changes up to `741b0e8684`", item 7: a reload by `SIGHUP`
+     logs one line, with section names or a fixed reason only,
+     `server/config-reload.ts:167-179`, `:197`, `4632e41b01`.)
    - A changed credential is held for a restart when it changes what an
      engine would launch (`:142`). Else it applies in memory at once.
      Which credential sections are of each kind is not verified.
@@ -510,7 +518,11 @@ change while work runs:
   conversation stops using is revoked too (`:26-32`). Details are in
   [`bot-box.md`](bot-box.md), section "Changes up to `26a102f16`". The
   own MCP keys of a member on a Team Cloud are not in the config, so a
-  change of them revokes nothing at once.
+  change of them revokes nothing at once. (Changed at `741b0e8684`, see
+  the section "Changes up to `741b0e8684`", item 7: a reload of
+  `config.json` now revokes as a save does, and a change of `resultBudget`
+  alone revokes nothing. The compare is now
+  `server/bot-box/broker-mcp.ts:34-44`, `4632e41b01`.)
 - **Research.** Each request of a research call checks that the key is the
   key of the start (`sameCredential`, `server/routes/x-research.ts:124`,
   `:138-143`). A new key or no key stops the call with 403 and "The
@@ -921,6 +933,13 @@ second request of the same bot carries the new key
 The server has no file watcher. A change that a person types into
 `config.json` by hand reaches the server only at the next save or restart
 (`docs/comparison.md`, Config row).
+(Changed at `741b0e8684`, see the section "Changes up to `741b0e8684`",
+item 7: the server still has no file watcher. A hand edit also reaches the
+server through the reload of the desktop menu (since v0.1.192, section
+"Changes up to `b73c43d5e`", item 1) and, on a server that is not a Cloud,
+not a hosted workspace and not on Windows, through `SIGHUP`
+(`server/config-reload.ts:190-203`, `server/index.ts:12182`,
+`4632e41b01`).)
 
 ### 3.8 The desktop store
 
@@ -1330,7 +1349,7 @@ the bot of the card (section "Changes up to `68e42e6e61`").
      (`server/routes/config.ts:663`), as before.
    - "Sign in with Composio" saves the key that it gets "as a pasted one"
      (the commit text). Its backend (`server/composio-sign-in.ts`) was not
-     read here.
+     read here. Batch 24 read it: see "Changes up to `741b0e8684`", item 2.
 2. **No text shape for the Composio keys.** The redaction list has no
    shape for `ak_` or `uak_` (`shared/redact.ts:16-38`). A saved key is
    masked as a value, but a key that a person pastes in a chat is not
@@ -1361,3 +1380,178 @@ Not verified:
   client session. The status code of `composio` was not read again.
 - What `personalKeysHeld()` counts (`server/composio-session.ts`, not
   read).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (2026-12-07, the
+`main` of the reference after the tag v0.1.198 = `68e42e6e61`, with no
+tag). Batch 24 reads the commit `3da2f0278f` for this file, and applies
+the notes that batch 23 and the first wave of batch 24 left for it. The
+details of the three commits of the security group are in
+[`security-model.md`](security-model.md), section "Changes up to
+`741b0e8684` (after v0.1.198)".
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| Each verb of a secret card checks the thread and the own person | `3da2f0278f` | `server/routes/secret-cards.ts:116-123` | 3.9, 5.4 |
+| The start of the server keeps the valid parts of a bad `config.json` | `ae6bcd3537` (another group) | `server/config.ts:662`, `server/stored-config.ts:68-144` | 3.6 |
+| A reload of `config.json` revokes the changed MCP grants, and `SIGHUP` starts a reload (pass 2) | `4632e41b01` (another group) | `server/config-reload.ts:153`, `:190-203` | 3.7, "Changes up to `b73c43d5e`", "Changes up to `26a102f16`" |
+
+1. **A secret card answers only to its own person** (`3da2f0278f`). The
+   person of the conversation types a secret into the card. Another
+   member or an admin may not answer it for that person
+   (`server/routes/secret-cards.ts:25-33`). Before the fix, the verbs
+   `provided`, `resume` and `dismiss` checked neither the thread nor the
+   person. Now they give 404 for a thread that the session cannot see and
+   403 for another person (`:121-123`). `save` and `use` had the two
+   checks already (`:60-62`, `:76-78`). The route never echoes or logs a
+   value (`:5`). The fix changes no stored value.
+2. **The backend of "Sign in with Composio"** (`4dd22cbbb6`, v0.1.198).
+   The batch 23 section of this file did not read it. This batch read the
+   poll and the route:
+   - `poll` asks the provider at most every few seconds, with the PKCE
+     secret of the sign-in in a header (`server/composio-sign-in.ts:51-62`).
+   - When the provider says "linked", `poll` gives the personal key one
+     time and forgets the sign-in. The key "then lives only where it is
+     saved" (`:51`, `:73-75`). A key that does not start with `uak_` is
+     refused (`:74`).
+   - `GET /api/connectors/composio-sign-in` returns the result of `poll`
+     (`server/routes/composio-users.ts:7`, `:59-64`). The window then
+     saves the key "as a pasted one" (`:7`). The route refuses a project
+     that several people share (`:61`).
+   - On the packaged desktop, a loopback request needs the header of the
+     window only for a route in `mutatingPublicRoute`
+     (`server/request-auth.ts:803-805`). That list has no row for this GET
+     (`:702-729`). So a local program that polls first after the approval
+     gets the key, and the window gets `none`. This is derived from the
+     code and not tested. P99 of [`../../plan/security-model.md`](../../plan/security-model.md)
+     has the same fact.
+3. **A bad value in `config.json` no longer drops the whole file at
+   start** (`ae6bcd3537`, another group). `loadConfig` now reads the file
+   with `readStoredConfig` (`server/config.ts:662`). When the schema
+   refuses the file, the server removes one bad value at a time and tries
+   again (`server/stored-config.ts:68-113`). Before, it ignored the whole
+   file and used the defaults. Facts for the secrets:
+   - The warning names only the path of each dropped value, never the
+     value and never an unknown key name, "either can quote the file's
+     text" (`:94-103`, `:127`).
+   - A save still works on the raw JSON of the file
+     (`server/config.ts:846-849`, `server/config-backup.ts:43-58`). So a
+     value that the start dropped stays on disk. A file that is not JSON
+     still stops a save (`server/config.ts:848`).
+   - A browser profile with a bad `cdpUrl` is dropped whole, so that a bot
+     does not attach to the person's own Chrome (`server/stored-config.ts:50-51`).
+   - The older warning of two switches still shows up to 80 characters of
+     a bad value (`server/config-switches.ts:35`).
+4. **Notes that this file has already.** The mask of the Vault for each
+   bot (`6a5d8a1370`) is in the section "Changes up to `68e42e6e61`
+   (v0.1.198)". The strip of each letter case and the re-export of
+   `stripCredentialEnv` (`server/config.ts:783-784`, no change) are in the
+   section "Changes up to `26a102f16`".
+5. **Problems of `changelog.md` section 5.** "A secret or an access right
+   in the wrong place": the card fix closes one more route of the card.
+   "A file written over after a failed read": the new start-time recovery
+   does not write the file, and a save keeps the values that the start
+   dropped (item 3). Item 7 closes one more case of the first theme: an old
+   broker token after a reload.
+6. **Corrections in place.** Item 1 of the batch 23 section said that the
+   backend of the Composio sign-in was not read. A note there points to
+   item 2. The complete read (pass 2) adds notes at three more places:
+   item 1 of the section "Changes up to `b73c43d5e`" (the reload logs
+   nothing), the end of section 3.7 (no reload of a hand edit) and "A
+   removed key stops sooner" of the section "Changes up to `26a102f16`"
+   (the MCP grants). Each note points to item 7.
+7. **The reload of `config.json` revokes MCP grants, and `SIGHUP` starts
+   it** (`4632e41b01`, another group). Found in pass 2.
+   - A reload that applies `mcpServers` now revokes the broker tokens of
+     each changed or removed server, as a save does
+     (`server/config-reload.ts:153`). Before, the reload of the desktop
+     menu applied the new `mcpServers` and revoked nothing. So an old
+     token kept the old headers of a server until the conversation
+     stopped using it.
+   - The compare leaves out `resultBudget`
+     (`server/bot-box/broker-mcp.ts:34-38`, `:41-44`). A save uses the
+     same function (`:47-49`).
+   - On a server that is not a Cloud and not a hosted workspace, and not
+     on Windows, `SIGHUP` reloads the file (`server/config-reload.ts:190-203`,
+     `server/index.ts:12182`). The CLI `serve` passes the signal to its
+     child (`server/cli.ts:803`, `:805`).
+   - A reload by the signal logs one line. It has the names of the
+     sections, or a fixed reason, never the text of a schema error. The
+     comment: "Never log raw schema/unreadable error text: validation
+     errors (e.g. header placeholders) can reflect config values"
+     (`server/config-reload.ts:167-179`, `:169`).
+   - The route `POST /api/config/reload` still answers the desktop main
+     process with the schema message (`server/config-reload.ts:132`,
+     `server/routes/config-reload.ts:27`). The reference's own comment
+     now says that such a message can reflect a value of the file. That
+     answers in part the open point of the section "Changes up to
+     `b73c43d5e`", item 1. The reply goes only to the main process of the
+     desktop app.
+
+8. **Notes of the engines worktree of batch 24.**
+   - The tests of the card fix are in
+     `server/routes/secret-cards.test.ts:127-163`. A card that the
+     person cannot see gets 404 and calls nothing (`:156-162`). A card
+     of another person gets 403 (`:150-153`).
+   - The doctor check of file modes now lists the mailbox key and its blob
+     (`acc5b71bd6`). The list also has the key and the two blobs of the
+     Vault and `mcp-oauth.json`, which holds MCP OAuth tokens in plain text
+     (`server/doctor/checks/secret-modes.ts:11-21`). The check reads only
+     the mode of each file, not its content.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, for each file that this file cites and
+that changed. This batch did not read the behaviour of the commits of
+other groups.
+
+| File (lines at `741b0e8684`) | Rule | Commits |
+|---|---|---|
+| `server/bot-box/box.ts` (554) | from 179: +2, from 184: +4 | `6e6417413f`, `4ff873bdc5` |
+| `server/bot-box/broker-mcp.ts` (114) | from 34: +12, from 39: +10 | `4632e41b01` |
+| `server/cli-probe.ts` (96) | from 8: +1, from 10: +5, from 57: +16 | `1257c5152e` |
+| `server/config-reload.e2e.test.ts` (80) | from 54: +26 | `4632e41b01` |
+| `server/config-reload.test.ts` (280) | from 1: +1, from 5: +3 | `4632e41b01` |
+| `server/config-reload.ts` (204) | from 3: +1, from 5: +2, from 136: +3, from 150: +4, from 162: +43 | `4632e41b01` |
+| `server/config.test.ts` (2795) | from 163: +1, from 2444: -1, from 2449: +1, from 2453: +110 | `ae6bcd3537` |
+| `server/config.ts` (1191) | from 33: +1, from 514: -1, from 671: +0 | `ae6bcd3537` |
+| `server/contracts.ts` (735) | from 11: +1, from 408: +4, from 410: +6 | `c432fe4df9`, `1257c5152e` |
+| `server/drivers/acp/core.ts` (1514) | edits in place, no shift | `1257c5152e`, `38138f8d0e` |
+| `server/drivers/agents-catalog.ts` (924) | edits in place, no shift | `442707e6ad` |
+| `server/drivers/claude.ts` (1794) | edits in place, no shift | `3cb7826dba` |
+| `server/drivers/grok-build/driver.ts` (278) | from 15: +1, from 26: +10, from 153: +17, from 155: +22, from 163: +24, from 184: +28, from 227: +35, from 232: +36 | `c432fe4df9` |
+| `server/drivers/openai-chat.ts` (995) | from 133: +3 | `c35180ff2f`, `6e4b15e01c` |
+| `server/drivers/openai-compat.ts` (498) | from 121: +4 | `6e4b15e01c` |
+| `server/drivers/pi.ts` (1000) | edits in place, no shift | `1257c5152e` |
+| `server/harness/registry.ts` (778) | from 737: +3 | `93a473ee5d` |
+| `server/host/browser.test.ts` (931) | from 11: +1, from 173: +4 | `a4962d2749` |
+| `server/host/browser.ts` (998) | from 14: +2, from 165: +12, from 181: +13, from 717: +15, from 720: +34 | `6cd9fd92ae` |
+| `server/index.test.ts` (15368) | from 3: +1, from 261: +0, from 8537: +3 | `c8c97580a9`, `ae6bcd3537` |
+| `server/index.ts` (15150) | from 453: -1, from 5301: -2, from 5311: -1, from 8079: +0 | `3541e318b8`, `2c91b4e170`, `933a6414a6`, `3f823c0fb7`, `2d13d4193d`, `93a473ee5d`, `482be8c488`, `4632e41b01`, `e0c9e88c80`, `cfb53c5be4`, `7b94f66a10`, `7724310fa8`, `a45456b805`, `941cbffb64`, `bb49abefd7`, `442707e6ad`, `6cd9fd92ae` |
+| `server/instance-fleets.ts` (112) | from 44: +1, from 81: +2 | `38138f8d0e` |
+| `server/request-auth.ts` (843) | from 338: +5, from 414: +6, from 579: +9 | `258bb4dfda`, `482be8c488` |
+| `server/routes/instances.ts` (709) | from 114: +15 | `adbf675dcf` |
+
+- `server/config.ts:328` (the Composio section, batch 23) is `:329`.
+  `:783-784` does not move.
+- `server/request-auth.ts:693-720`, `:794-796` (item 2) are `:702-729`,
+  `:803-805`.
+- `server/drivers/grok-build/driver.ts:147`, `:210` (section "Changes up
+  to `26a102f16`") are `:157`, `:238`.
+- `server/drivers/acp/core.ts:344` and `server/instance-fleets.ts:43`
+  (batch 23 section): `core.ts` changes only in place, so `:344` stays.
+  `instance-fleets.ts` moves +1 from 44, so `:43` stays.
+- `server/bot-box/broker-mcp.ts:34-39`, `:26-32` (section "Changes up to
+  `26a102f16`", "A removed key stops sooner") are `:34-44` (the compare)
+  and `:47-49` (the save hook), and `:26-32` stays.
+- `server/config-reload.ts:8-10`, `:28-30`, `:87-98`, `:130`, `:142`
+  (section "Changes up to `b73c43d5e`", item 1, at `b73c43d5e`) are
+  `:10-12`, `:30-32`, `:89-100`, `:132`, `:145` at `741b0e8684`.
+
+### Not verified
+
+- Whether a person sees the warning of a dropped value in the app, or
+  only in the log.
+- The behaviour of the commits of other groups in the table above. Pass
+  2 read only the hunks of the cited lines, and item 7.

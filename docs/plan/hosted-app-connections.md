@@ -405,3 +405,36 @@ new proposal. Each line here is at `68e42e6e61`.
   `server/provider-tool-allow.ts` and
   `packages/phone-protocol/src/outbound.ts` do not change in
   `26a102f16..68e42e6e61`.
+
+## The update to `741b0e8684` (after v0.1.198)
+
+Batch 24 read three commits on `main` after the tag v0.1.198. No commit
+changes a file of this feature. The research file has the section
+"Changes up to `741b0e8684` (after v0.1.198)". This update has no new
+proposal. Each line here is at `741b0e8684`.
+
+**Notes for proposals that exist.**
+
+- A connection of a Composio app now settles a routine question that
+  names the app (`server/host/connect-card-settle.ts:51-84`). The names
+  come from the 24 curated Composio apps only (`server/index.ts:11436`),
+  and the settle skips each MCP sign-in card
+  (`server/host/connect-card-settle.ts:36`). So a new sign-in to the
+  posting service or to a hosted app does not settle a routine question
+  (derived, not run). The quiet-run part of `7b94f66a10` can still settle
+  it when a later run of the same routine ends with nothing new.
+  P1707 of [`connected-apps.md`](connected-apps.md) proposes a stored link
+  from the question to the app and the account. That link can also name
+  an MCP server of this feature.
+- The broker counts a new hosted MCP link by the address of the caller
+  only (`cloudflare/composio-broker/src/grok-link.ts:61`). The note on
+  P256 in `connected-apps.md` has the IPv6 gap.
+
+**Lines that moved.**
+
+- `server/index.ts:14218` (the main finding and P365) does not move.
+  `server/meetings/routes.ts:101` does not move.
+- `server/index.ts:6435-6440` (P892) is `:6434-6439`.
+- `server/chat-apps-mcp.ts:322-336` does not move.
+- In `cloudflare/composio-broker/src/index.ts`, the link routes
+  `:840-842` are `:841-843`.

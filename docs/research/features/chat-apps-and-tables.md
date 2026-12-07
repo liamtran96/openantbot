@@ -53,6 +53,13 @@ steps that fit.
   this file. It checks the notes that other batches left for this feature,
   and it covers the range `26a102f16..68e42e6e61` for the server files of
   the feature.
+- **Batch 24, at `741b0e8684` (upstream `main`, 2026-12-07, after the tag
+  v0.1.198):** the section "Changes up to `741b0e8684` (after v0.1.198)" at
+  the end of this file. It reads five commits: the "Use for" cues of the
+  page and widget tools, the repair of owner page files, and two fixes of
+  the Data tools. It also reads `server/data/tools.ts` completely for the
+  first time. A line that the range made wrong has a mark "(changed after
+  v0.1.198, ...)".
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -276,7 +283,10 @@ writer of this update checked the key facts against the code at `54a74441f`.
       folders 0700 and files 0600 (`server/pages/owner-files.ts:12`). A save
       writes a new staging folder, needs an `index.html`, and then swaps the
       folders with a `.old` backup. The next save repairs a save that
-      stopped between the two renames (`owner-files.ts:21-52`). A read takes
+      stopped between the two renames (`owner-files.ts:21-52`). (Changed
+      after v0.1.198, `3c67e759f5`: a read and a check repair it too, and a
+      removal deletes the backup. See the section "Changes up to
+      `741b0e8684`", item 3.) A read takes
       only a regular file inside the page folder, so no link and no `..`
       (`:55-65`).
    6. An owner publish (`server/pages/publisher.ts:162-203`):
@@ -355,7 +365,8 @@ writer of this update checked the key facts against the code at `54a74441f`.
        value (`:311-317`). A switch gives a new link, so the line "Updated
        at the same link" does not show (`:72-77`). The texts are at
        `src/locales/en.json:8351-8355`. The Published apps list marks an
-       owner page "Only you" (`server/host/published-apps.ts:135`,
+       owner page "Only you" (`server/host/published-apps.ts:135`, now `:137`
+       after `f5983d4a0b`,
        `en.json:7479`).
    - Problems of section 5:
      - "A secret or an access right in the wrong place": it adds an access
@@ -962,6 +973,11 @@ The verifier opened the cited lines of each key claim. Its result:
    - "Call again with its app_id to replace it".
    - "Never put secrets in it".
    - "In rooms everyone sees it, view-only".
+
+   (Changed after v0.1.198, `442707e6ad` and `7d66156ff2`: the text now
+   opens with a "Use for" cue that a prompt part repeats on each turn. The
+   words "plain data in a markdown table" are gone. The rules above stay.
+   See the section "Changes up to `741b0e8684`", items 1 and 2.)
 2. The agents proxy parses the input (`parseShowHtmlInput`). On an error it
    gives the error text to the model as an error result
    (`server/drivers/agents-call-cards.ts:17-20, 36`). Else it posts
@@ -2158,7 +2174,9 @@ and `http` hosts only for a loopback MCP server (`csp.ts:18, 93-96, 132`).
   10 s of the observer. The route code in `chat-widgets.ts` was not read for
   this.
 - The read-only check inside `DataEngine.pageQuery`. Only the test results
-  are known (`bot-page-rpc.test.ts:87-102`).
+  are known (`bot-page-rpc.test.ts:87-102`). (In part answered at
+  `741b0e8684`: the query runs in a read-only transaction. See the section
+  "Changes up to `741b0e8684`", item 4.)
 - The Electron navigation guard (`electron/app-frame-guard.mjs`) and the
   permission handlers. Only the smoke test that uses them was read.
 - The native checks on iOS and Android. Only the comments in
@@ -2291,3 +2309,250 @@ changes. `shared/app-frame/app-host.html` is built again in
    | `server/index.ts:12407` (the file routes of the chat apps) | `:12406` |
    | `server/chat-apps-mcp.ts:253-255` (the row text, at `42f86aefd`) | `:254` |
    | `server/request-auth.ts:459-460`, `:81-85` | do not move |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers five commits after the tag v0.1.198 (`68e42e6e61`).
+`741b0e8684` is the `main` of the original project on 2026-12-07. No tag
+contains these commits yet, so no release note names them. Each line in
+this section is at `741b0e8684`. Only the backend was read (`MEMORY.md`,
+2026-12-02). The evals under `evals/tool-cues/` and the catalog goldens
+were read only as diffs, to learn which tool text changed.
+
+| Change | Commit | Date | File and line |
+|---|---|---|---|
+| Five tools open with a "Use for" cue, and each turn lists the cues | `442707e6ad` (#8708) | 2026-12-06 | `server/drivers/agents-tool-cues.ts:1-16`, `server/index.ts:8235`, `:9999`, `server/system-prompt.ts:323-324` |
+| The cue of `show_html` covers a small tool, game or tracker, and its text explains page state | `7d66156ff2` (#8709) | 2026-12-07 | `server/drivers/agents-app-tools.ts:5` |
+| An owner page that a crash left under its backup name is found again | `3c67e759f5` (#8909) | 2026-12-07 | `server/pages/owner-files.ts:34`, `:60`, `:69`, `:76-86` |
+| `data_sql` cannot take the result table of a saved card | `7eb96f177e` (#8911) | 2026-12-07 | `server/data/tools.ts:616-619` |
+| Two imports at the same time get different attach names | `33902d9563` (#8910) | 2026-12-07 | `server/data/tools.ts:512` |
+
+1. **Tool cues: a bot uses a page, a chart or a choice card without a
+   request** (`442707e6ad`).
+   1. The commit message gives the reason: on Claude most agents tools are
+      deferred, so a bot sees only their names before it chooses.
+   2. Five tool texts now open with one sentence "Use for ...". For this
+      file: `show_html` (`server/drivers/agents-app-tools.ts:5`) and
+      `show_widget` (`server/drivers/agents-widget-tools.ts:6`). The other
+      three are `coordinate_bots`, `start_thread` and `attach_file`
+      (`server/drivers/agents-catalog.ts:185`, `:270`, `:330`).
+   3. `toolCues` takes each listed tool whose text matches
+      `^Use for ([^.\n]{1,160})\.`. It writes one line `<tool>: <use>.`
+      under the heading "Call unasked when a request fits (ToolSearch loads
+      by name):" (`server/drivers/agents-tool-cues.ts:3-4`, `:6-16`).
+   4. The block has a limit in bytes. At the first tool that does not fit,
+      the loop stops, so the tools after it get no cue (`:11-12`). The
+      limit was 512 bytes in this commit. It is 640 at `741b0e8684`
+      (`:1`), from a later commit of another feature (`2c91b4e170`, the
+      cue of `app_settings`). A test wants six cues in less than 600 bytes
+      (`server/drivers/agents-tool-cues.test.ts:30-37`).
+   5. The prompt part `tool-cues` ("When to use tools") is in the prompt
+      of a direct turn (`beginTurn`, `server/index.ts:8235`) and of a room
+      member's turn (`runClaimedGroupMemberTurn`, `:9999`). It is there
+      when the bot has the agents tools. The list comes from
+      `availableTools(catalogProfileFromEnv(...))`, so a tool that is off
+      gets no cue. A test checks that `OMB_TOOLS_OFF=pages` removes the cue
+      of `show_html` (`agents-tool-cues.test.ts:37`).
+   6. No engine capability gates the part. The heading names ToolSearch,
+      the deferred-tool search of Claude, for each engine
+      (`agents-tool-cues.ts:3`, `server/index.ts:8235`). This is read from
+      the code.
+   7. The cue lines come from the static tool texts of the catalog, not
+      from model output.
+2. **The words of the page tool** (`442707e6ad`, `7d66156ff2`).
+   1. The `show_html` text now opens: "Use for a diagram, or a small tool,
+      game or tracker to make: it runs here, not as a zip unless a file is
+      asked for." (`server/drivers/agents-app-tools.ts:5`).
+   2. "Forms and choices go in show_widget, plain data in a markdown table"
+      became "Charts, forms and choices go in show_widget." (`:5`).
+   3. The state part now says: `"state": await <app>.state.get(key) and
+      set(key, value) keep its data, as localStorage throws here; a room's
+      page gets no uses.` (`:5`). This agrees with the code: a room
+      document gets `ROOM_CAN`, which has no data and no state
+      (`shared/app-frame/document.ts:57`, `:76`).
+   4. The cue of `show_html` does not name state, because a room page does
+      not get it. A test checks this (`agents-tool-cues.test.ts:35`).
+   5. Sizes. `442707e6ad` made the tool list 297 bytes smaller in each
+      profile (the default profile went from 64,150 to 63,853 bytes in
+      `server/drivers/agents-catalog-goldens/profiles.json`). `7d66156ff2`
+      added 174 bytes (63,853 to 64,027). The wire budgets of
+      `server/drivers/agents-catalog-wire.test.ts` went down with the first
+      commit.
+3. **The files of an owner page after a crash** (`3c67e759f5`).
+   1. A save writes a staging folder, renames the page folder to
+      `<id>.old`, then renames the staging folder to the page name
+      (`server/pages/owner-files.ts:21-51`).
+   2. Before this commit, a crash between the two renames left the whole
+      page under `<id>.old`. A read and a check said "missing", so the
+      owner link served nothing until the next save. An unpublish removed
+      only the page folder. The `.old` folder stayed, and a later save of
+      the same id brought the removed page back. The tests name both cases
+      (`server/pages/owner-files.test.ts`, "finds a complete page after a
+      restart between the directory renames" and "removes an interrupted
+      replacement's backup instead of reviving it later").
+   3. Now a private `restore` renames `<id>.old` back when the page folder
+      is missing (`:82-86`). `save` (`:34`), `read` (`:60`) and `has`
+      (`:69`) call it first. `remove` deletes `<id>.old`, then the page
+      folder (`:76-80`).
+   4. A read can now write: the owner link calls `read`
+      (`server/pages/owner-links.ts:66`), and an unpublish of a page with
+      no record calls `has` (`server/pages/publisher.ts:266`). A rename
+      that fails inside `read` or `has` gives "missing" (`:59-64`,
+      `:68-73`).
+   5. A crash while the staging folder is written leaves
+      `<id>.<12 hex>.tmp` (`:22`). No code removes such a folder. A search
+      of `server/pages/` finds no listing of the folder. This was so before
+      the commit.
+   6. A new test of the stable link serves the earlier page after a
+      restart in the middle of a replacement
+      (`server/pages/owner-links.test.ts`, "serves the complete prior page
+      after restarting during a directory replacement").
+4. **The Data tools** (`server/data/tools.ts`, 922 lines, read completely
+   for the first time).
+   1. Why this file is here. A bot page with `uses: ["data"]` runs one
+      read-only query on the bot's own database (section 3.10). The page
+      may read the schemas `main` and `omb_results`
+      (`server/data/page-query.ts:24`, found by search), so it can read the
+      result tables of the Data cards. `pageQuery` runs inside `BEGIN
+      TRANSACTION READ ONLY` and rolls back after
+      (`server/data/engine.ts:426-444`). The `data_show` text says that a
+      chart is drawn in the chat and a table gets an "Open in Data" link
+      (`tools.ts:95`).
+   2. Five tools (`tools.ts:50-119`): `data_load`, `data_describe`,
+      `data_sql`, `data_show` and `data_export`. A call is checked against
+      the schema of its tool with Ajv before it runs (`:121-131`).
+   3. **The SQL gate** (`:141-226`). The verb decides, and the verb after a
+      `WITH` list too, so `WITH … DELETE` is not a read (`:149`, `:160-181`).
+      `EXPLAIN` classifies its operand (`:182-190`). `CREATE [OR REPLACE]
+      [TEMP] TABLE|VIEW … AS …` passes only where the caller allows it, and
+      only `data_sql` allows it (`:192-207`, `:604`). A statement with a
+      non-ASCII space is refused, because DuckDB 1.5 reads a failed
+      statement again with those spaces removed (`:150-154`).
+   4. **Limits of an answer.** A cell keeps 2,000 characters. Then the
+      rows lose 10% at a time until the JSON fits the byte limit
+      (`:228-242`). Columns lose samples, then min and max, then all but
+      name and type (`:247-258`).
+   5. **Load** (`:396-458`, `:465-540`):
+      - a Google Sheets address loads through its public CSV export, with
+        a warning that the sheet must be shared by link (`:400-407`).
+      - a `postgres://` or `mysql://` string is attached read-only, and
+        each chosen table is copied. More than 25 tables need a `sheet`
+        name (`:408-412`, `:460`, `:525-527`).
+      - a URL uses `httpfs` or `azure`. A folder gets one glob for each
+        suffix, with a pattern that ignores case (`:413-451`).
+      - the recorded source has no password: `stripCredentials` removes a
+        password in the address, a `password=` key and query keys that
+        look like a token or a signature (`:374-387`).
+      - a "filename" column of the file and the column that a multi-file
+        reader adds can collide. The load then runs again with
+        `source_filename` (`:485-493`).
+      - the attached database is detached in a `finally` block
+        (`:535-537`).
+   6. **Run** (`:601-631`). A read that can be kept becomes a result table
+      `omb_results.q_<n>`, or takes the name that the call gives. The
+      engine writes it with `CREATE OR REPLACE TABLE`
+      (`server/data/engine.ts:455-470`).
+   7. **Show** (`:661-774`). Each sheet keeps a map of the card runs. A
+      new edit of a card stops the edit before it (`:655-689`). An edit
+      writes a new table `<card id>_<uuid>` and drops the old table only
+      after the card points to the new one (`:719`, `:751-756`). A table
+      that was not committed is dropped (`:772`). A failure marks the card
+      `failed` (`:768`).
+   8. **Export** (`:802-886`). The path must be inside the folders that
+      the caller allows, after links are resolved (`:783-793`, `:814-817`).
+      A file that exists gets a new name `-2`, `-3` and so on. A set of
+      paths in progress stops two exports from taking the same name while
+      each one waits (`:795-835`).
+   9. **Errors** (`:888-922`). An error goes back as text with its code
+      and hint, and the whole error object goes in `structuredContent`
+      (`:894-896`).
+5. **`data_sql` cannot take a card's table** (`7eb96f177e`).
+   1. Before, `data_sql` with `name: "c_1"` ran `CREATE OR REPLACE TABLE
+      omb_results.c_1 AS …`. That replaced the table that card `c_1`
+      shows, and the SQL of the card stayed the same. So the card showed
+      rows that its SQL did not make.
+   2. Now a name that is the result table of a card, or the id of a card
+      that runs and has no table yet, gets `invalid_input`: "Result name
+      "<name>" belongs to a saved card." The hint says to choose another
+      name or to update the card with `data_show` (`tools.ts:616-619`).
+      `tableNameFrom` makes the name lower case first, so `C_1` is `c_1`
+      (`:389-394`).
+   3. Gaps that the code still has (read from the code, not run):
+      - The check and the write are two steps with an `await` between them
+        (`:617`, `:620`). A `data_show` that makes card `c_1` in that time
+        is not seen.
+      - The other direction is open. A named result `c_7` is allowed while
+        no card `c_7` exists. A test keeps this on purpose ("keeps an
+        existing unowned named result replaceable",
+        `server/data/card-result-tables.test.ts`). The cards and the
+        results share one counter (`server/data/sheet.ts:113-131`). So the
+        next card can get the id `c_7`, and its first run writes
+        `omb_results.c_7` over the named result.
+      - The `CREATE` path of `data_sql` returns before the new check
+        (`tools.ts:605-609`). A search of `server/data/engine.ts` and
+        `tools.ts` finds no guard on a write to `omb_results`. So
+        `CREATE OR REPLACE TABLE omb_results.c_1 AS …` may still replace a
+        card's table (section "Not verified" below).
+   4. Problem of section 5 of `changelog.md`: "The same work done or
+      delivered two times, or lost".
+6. **Two imports at the same time** (`33902d9563`).
+   1. The attach name was `omb_src_<Date.now() in base 36>`. Two loads in
+      one millisecond got the same name. The second `ATTACH` failed with
+      "already exists", or the `DETACH` of one load removed the source
+      that the other load still read (`server/data/load-attachment-aliases.test.ts`).
+   2. Now the name is `omb_src_<a random UUID with no dashes>`
+      (`tools.ts:512`).
+   3. Problems of section 5: "'Busy' and races between bots" and "The same
+      work done or delivered two times, or lost".
+7. **A connection string in an error.** This is not a change of the range.
+   It came out of the check of item 6.
+   1. The `ATTACH` statement holds the whole connection string, password
+      included (`tools.ts:513`). The recorded source is stripped, the
+      statement is not.
+   2. When a statement fails, the engine puts the statement in the error
+      as `sql` (`server/data/engine.ts:202-210`, `:236-237`). The error goes
+      to the bot in `structuredContent` (`tools.ts:894-896`).
+   3. The same string is already in the input of the call (`source`,
+      `tools.ts:55`). If a later step masks it in the stored tool output
+      is not verified.
+   4. Problem of section 5: "A secret or an access right in the wrong
+      place".
+
+**Problems of section 5 of `changelog.md` in this range.**
+
+| Problem | Here | Where |
+|---|---|---|
+| State lost at a restart or a crash | Fixed: an owner page that a crash left under `.old` opens again. Open: staging folders that a crash leaves stay on disk | `server/pages/owner-files.ts:82-86`, `:22` |
+| A feature added, then removed or reversed | A reversal of a rule for the bot: "data goes in a markdown table" (prompt and tool text) became "never a table of the same data" | `server/system-prompt.ts:323-324`, `server/drivers/agents-app-tools.ts:5` |
+| The same work done or delivered two times, or lost | Fixed in part: a card's table is safe from a named `data_sql`. Open: the other direction, the `CREATE` path, and the gap between check and write | `server/data/tools.ts:605-620` |
+| "Busy" and races between bots | Fixed: two imports in one millisecond | `server/data/tools.ts:512` |
+| A secret or an access right in the wrong place | Open: the failed `ATTACH` statement goes back with its connection string | `server/data/engine.ts:210`, `server/data/tools.ts:894-896` |
+| The size of the tool list | The tool list got 297 bytes smaller, then 174 bytes larger. The prompt gets a cue block of up to 640 bytes | `server/drivers/agents-tool-cues.ts:1` |
+| A turn or a wait that does not end | None in these commits | |
+| The approval model changed | None. A cue tells the bot to show a page or a card without a request, but a page or a card changes nothing by itself | |
+
+**Lines that moved.** From the citations of the section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23" to `741b0e8684`:
+
+| Cite at `68e42e6e61` | Line at `741b0e8684` |
+|---|---|
+| `server/message-db.ts:681` (the SQL of `liveAppRows`) | `:682` |
+| `server/message-db.ts:682-684` (`liveAppRows`) | `:683-685` |
+| `server/request-auth.ts:459-460` (the rule of `rpc` and `context` for a `client` session) | `:466`, one line. It is `:460` at `68e42e6e61` |
+| `server/request-auth.ts:81-85` (`ownerOrAdmin`) | does not move |
+| `server/index.ts:11914`, `:12406` | do not move |
+| `server/host/published-apps.ts:135` (the "Only you" mark of an owner page) | `:137`, after `f5983d4a0b`. That commit lists a Netlify site once when the folders of several bots hold it: the key is `netlify-<siteId>` (`:159`) |
+
+**Not verified in the update to `741b0e8684`:**
+
+- That `CREATE OR REPLACE TABLE omb_results.c_<n> AS …` through `data_sql`
+  replaces a card's table. Only a search for a guard was done.
+- That a later step masks the connection string in the stored output of a
+  failed `data_load`.
+- How each engine reads the cue heading that names ToolSearch. Only Claude
+  defers tools, says the commit message. Nothing was run.
+- `server/data/page-query.ts` was not read beyond line 24, and
+  `server/data/engine.ts` was read only at 125-145, 195-260, 372-480. So the
+  page query check of section 9 is only in part answered: `pageQuery` runs
+  in a read-only transaction (`engine.ts:430-431`).
+- The evals in `evals/tool-cues/` were not read. They are not backend core.

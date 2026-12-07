@@ -10,7 +10,13 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with the stored key in `bot-core` and the cards in
 `bot-desktop` (section 7).
 
-- **Reference commit:** six commits.
+- **Reference commit:** seven commits.
+  - `741b0e8684` (2026-12-07, `main` after the tag v0.1.198, with no
+    release yet): the section "Changes up to `741b0e8684` (after
+    v0.1.198)" at the end of this file. This update read the owned
+    commits `f3d952b8d1`, `f5983d4a0b` and the connect-card part of
+    `7b94f66a10` of batch 24. None changes a file of this feature. It read
+    the backend only.
   - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up
     to `68e42e6e61` (v0.1.198)". Updated on 2026-12-06 to commit
     `68e42e6e61`, the tag v0.1.198. This update read only the commits of
@@ -540,7 +546,8 @@ section "Changes up to `26a102f16` (v0.1.195)".
    `cloudflare/composio-broker/src/index.ts`, also serves the hosted MCP
    link for outside agents. It sends `GET /` to the product's MCP page
    (`:835`), serves the link routes (`:840-842`) and runs an hourly sweep
-   (`:892`). [`mcp-server.md`](mcp-server.md) section 3.8 describes it.
+   (`:892`). (changed after v0.1.198: these lines are 1 higher, see the
+   section "Changes up to `741b0e8684` (after v0.1.198)", point 3) [`mcp-server.md`](mcp-server.md) section 3.8 describes it.
    The app connection routes of this file do not change.
 
 ## Changes up to `68e42e6e61` (v0.1.198)
@@ -1733,3 +1740,64 @@ backend was read (`MEMORY.md`, 2026-12-02).
 4. **Lines that moved.** The outbound hold of the Composio path
    (`server/index.ts:14257` at `96ff84455`) is `:14218`. The second
    caller is still `server/meetings/routes.ts:101`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the owned commits of batch 24 for this feature. Each
+line is at `741b0e8684` (2026-12-07, `main` of the reference project),
+unless it has another commit as a prefix. No release has these commits
+yet. Only the backend was read (`MEMORY.md`, 2026-12-02).
+[`connected-apps.md`](connected-apps.md) has the whole commits in its
+section "Changes up to `741b0e8684` (after v0.1.198)".
+
+1. **No file of this feature changes.** `git log 68e42e6e61..741b0e8684`
+   on `server/postiz/`, `shared/postiz.ts`, `server/mcp-oauth.ts`,
+   `server/mcp-oauth-store.ts`, `server/key-rejections.ts`,
+   `server/auto-approve.ts`, `server/provider-tool-allow.ts`,
+   `packages/phone-protocol/src/outbound.ts`, `server/outbound-hold.ts`,
+   `server/meetings/routes.ts`, `server/chat-apps-mcp.ts`,
+   `server/connector-gate.ts`, `server/mcp-http.ts`,
+   `server/credential-env.ts`, `server/team-connections.ts`,
+   `server/host/team-connections-host.ts` and `server/routes/config.ts`
+   gives no commit.
+2. **A connection does not settle a routine question about these
+   services** (`7b94f66a10`, its connect-card part). Since this commit, a
+   connection of an app settles a routine question that names the app,
+   once each app that it names is connected
+   (`server/host/connect-card-settle.ts:51-84`). Two facts keep the two
+   connections of this file out of that rule:
+   - The names come from the 24 curated Composio apps only
+     (`server/index.ts:11436`; `server/composio.ts:937-1000`). The posting
+     service, the hosted app and Composio Connect are not in that list.
+   - The settle of open cards skips each MCP sign-in card
+     (`server/host/connect-card-settle.ts:36`), and the routine part runs
+     only from the Composio card route and the Composio status read
+     (`server/index.ts:14646`, `:14705`).
+   So a routine question that asks the person to sign in to the posting
+   service again stays under "Needs you" after the sign-in (derived, not
+   run). The quiet-run part of the same commit can still settle it when a
+   later run of the same routine ends with nothing new
+   ([`automations.md`](automations.md)).
+   - Problems of section 5 of `changelog.md`: "A turn or a wait that does
+     not end". The fix of this commit covers the Composio apps, not the
+     custom MCP servers.
+3. **The broker counts sign-ups by address only** (`f3d952b8d1`). The
+   same Worker serves the hosted MCP link (point 5 of the section
+   "Changes up to `26a102f16` (v0.1.195)"). A new link and a new
+   installation now count by the address of the caller only, not by the
+   address and the user agent
+   (`cloudflare/composio-broker/src/grok-link.ts:61`;
+   `cloudflare/composio-broker/src/index.ts:442`). The app connection
+   routes of this file do not change. Lines that moved in
+   `cloudflare/composio-broker/src/index.ts`: the redirect `:835` is
+   `:836`, the link routes `:840-842` are `:841-843`, and the sweep `:892`
+   is `:893`.
+4. **Not this feature.** `f5983d4a0b` changes the list of published sites
+   (`server/host/published-apps.ts`). A published site is not one of the
+   two connections of this file.
+5. **Lines that moved.** `server/index.ts` lines from 8078 do not move
+   from `68e42e6e61` to `741b0e8684`: the outbound hold of the Composio
+   path stays at `:14218`. A line from 452 to 8077 is 1 smaller (2
+   smaller from 5298 to 5309). The second caller of the hold is still
+   `server/meetings/routes.ts:101`. `server/config.ts` gets one line at
+   `:33`, so a line from 33 to 510 is 1 higher.

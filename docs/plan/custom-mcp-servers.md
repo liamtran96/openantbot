@@ -19,7 +19,10 @@ section of that update. Updated on 2026-12-05 to commit
 changes was updated. The new proposals are P1488 to P1490, and the new facts
 are in the section of that update. Updated on 2026-12-07 to commit
 `68e42e6e61`, the tag v0.1.198 (batch 23). The section of that update has
-new facts for P763 and P237, and the lines that moved. The line numbers of a
+new facts for P763 and P237, and the lines that moved. Updated on
+2026-12-07 to commit `741b0e8684` (upstream `main` after the tag v0.1.198,
+no release yet, batch 24). The section of that update has new facts for
+P763, P237 and P238, and no new proposal. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -1089,3 +1092,76 @@ From `26a102f16` to `68e42e6e61`, for the cites of the update to
   not move. Lines from 78 move by +1, and lines from 92 by +4. So
   `:66-106` (P763) is `:66-110`. `:24`, `:38-40` and `:70` do not move.
 
+## Update to `741b0e8684` (after v0.1.198), batch 24
+
+The research file has the changes in its section "Changes up to
+`741b0e8684` (after v0.1.198)" (changes 53 to 55). Each line of the
+reference below is at `741b0e8684`. No release has these commits yet. This
+update makes no new proposal: each change of the range is a new fact for a
+proposal that exists. No proposal of this file is now wrong.
+
+### New facts for the proposals that exist
+
+- **P763** (no tool goes away with no word). After v0.1.198
+  (`eff5af5beb`, change 53) the native Antigravity CLI first moves the
+  person's relayed servers to a tool search, largest first, until the
+  session fits (`server/drivers/session-tool-budget.ts:112-123`). A list
+  leaves out tools only when the session still does not fit (`:124-126`).
+  So the rule of v0.1.196 lasted one day. Each tool stays reachable through
+  `search_tools`, `describe_tool` and `call_tool`, so this part of P763
+  now follows the reference. Two parts stay better than the reference:
+  - the move and each removed tool are told only in the server log
+    (`:122`, `:125`). The bot and the person are not told;
+  - the record files in `<data>/tool-list-records/` now also decide which
+    servers search on this engine (`:92`, `:164-171`). A search of
+    `server/` still finds no code that removes them.
+  The release problem stays "The size of the tool list of one turn".
+- **P237** (selection support is a driver capability). The table gets a
+  third value, `none`, for the new MiniMax Code ACP engine, because that
+  engine "also loads its own mcp.json and .mcp.json servers, which a scope
+  cannot filter" (`shared/tool-scope-support.ts:8-9`; `38138f8d0e`). The
+  ACP turn refuses a saved selection for such an engine
+  (`server/drivers/acp/core.ts:852`). The table is still keyed by the
+  driver kind, so a new engine changed it again. With P237, "loads its own
+  MCP config" is one more capability of the driver.
+- **P238** (the person's own servers do not reach the bots). MiniMax Code is
+  a probable new engine that runs the servers of its own config: its user
+  `mcp.json` and the project's `.mcp.json` (the comment at
+  `shared/tool-scope-support.ts:8`). Its data folder is `$MINIMAX_DATA_DIR`,
+  else `~/.minimax` (`server/drivers/acp/minimax-code.ts:10`, `:35-36`).
+  Whether that is the person's own folder on a bot turn is not verified.
+  P238 can name it with Codex and Hermes. The release problem stays "The
+  person's own engine config reaches the bots" (v0.1.104, v0.1.170,
+  v0.1.175).
+
+Two changes follow the reference and need no proposal:
+
+- A reload of `config.json` revokes the broker tokens of each changed URL
+  server, as a save does, and a change of `resultBudget` alone revokes
+  nothing (`server/config-reload.ts:138`, `:153`;
+  `server/bot-box/broker-mcp.ts:34-49`; `4632e41b01`, change 54). Our bot
+  box seam takes the same rule.
+- A schema-invalid `config.json` keeps its valid values, `mcpServers`
+  included (`server/stored-config.ts:130-144`; `ae6bcd3537`). P232 is about
+  the token store, so it does not change.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, for the cites of this file:
+
+- `server/routes/bot-patch.ts:424-425` is `:425-426`.
+- `server/index.ts:7766` is `:7765`. `:6392` is `:6391`. `:9638` does not
+  move.
+- `shared/tool-scope-support.ts:4-9` is `:4-11`. `:5` does not move.
+- `server/drivers/grok-build/driver.ts:62-74` is `:72-84`.
+- `server/drivers/own-mcp-session-budget.ts:41-59` is `:45-63`.
+- `server/drivers/session-tool-budget.ts` (181 lines): `:24` is `:31`, and
+  `:90-93` is `:104-109`. The file changed after line 75 (change 53), so
+  `:66-110` (P763) is now `:80-141`. `:38-40` and `:70` are `:52-54` and
+  `:84`.
+- `server/mcp-trim.ts:173-174`, `:232-235` (P1302, at `eb9059671`) are
+  `:176-177`, `:235-238`. `:3-6` does not move.
+- `server/drivers/acp/hermes.ts:76-78` (P238, at `96ff84455`) is `:73`.
+- `server/routes/bots-create.ts:179`, `server/drivers/agents-call.ts:820-824`,
+  `server/tool-list-budget.ts:51-54`, `server/drivers/codex.ts` and
+  `server/drivers/chat-mcp-tools.ts` do not move.
