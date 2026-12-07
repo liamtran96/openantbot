@@ -1789,8 +1789,8 @@ The next free number is P1669.
     by its content.
 - Not done:
   - The agents of batch 23 left new "For other files" facts in their
-    reports. They are not applied. The reports are in `.research/` of
-    each worktree. Give them to the owner worktree of the next batch.
+    reports. They are not applied. The reports are in `.research/batch-23/`
+    of the main checkout. Give them to the owner worktree of the next batch.
   - `engine-process-lifecycle` was not checked against
     `26a102f16..2bd09a761d`. `engines-and-accounts` sections 6 and 8 were
     read by search only.
