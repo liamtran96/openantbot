@@ -1,5 +1,7 @@
 # Plan: Feature flags and local environments
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22: the section "Batch 23: the notes up to `68e42e6e61` (v0.1.198)" adds P1651 and new facts for P553, P556 and P1080, with lines at `68e42e6e61`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the changes up to `26a102f16` (v0.1.195)" adds P1556 to P1558 and new facts for P552, P556 and P1080, with lines at `26a102f16`.
 
 The proposals from the research file
@@ -391,6 +393,8 @@ file.
   `OMB_CLAUDE_INHERIT_USER_CONFIG` reach a background Claude call
   (`server/drivers/claude-background.ts:31-39`). A call that loads the
   settings of the person runs their `apiKeyHelper` and hooks (`:33-35`).
+  At `68e42e6e61` the reason is at `:30-35` (the `apiKeyHelper` words at
+  `:32-33`) and the rule `backgroundIsolated` at `:36-38`.
   This is one more case of the release problem that P550 names. With
   P550, the server's own calls never take the person's engine setup, in
   any environment.
@@ -484,3 +488,72 @@ From `eb9059671` to `26a102f16`:
 - `server/index.ts:11590` (P1082) is now `:11585`.
 - `server/index.ts:2813-2828` (P1080) is now `:2814-2826`.
 - `server/skill-library.ts:323-353` (P552) is now `:331-361`.
+
+## Batch 23: the notes up to `68e42e6e61` (v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line number here is at
+`68e42e6e61` (the tag v0.1.198).
+
+### New facts for proposals that exist
+
+- **P553** (one `Features` struct with its defaults): the schema now has
+  29 keys (`server/config.ts:185-214`). The three new ones are `allPlaces`
+  (v0.1.196), `placesWorkTogether` and `moveBetweenPlaces` (v0.1.198),
+  each off unless `true`. Two of them are read only by the desktop app
+  (`electron/own-places.mjs:168`, `electron/place-move-main.mjs:106`), and
+  one by the server at each use (`server/index.ts:1403`). Their defaults
+  are in three more places, so P553 stays needed.
+- **P556** (one parser for environment overrides): no new override for a
+  flag. One more server-only variable, `OMB_COMPOSIO_WEB`, takes any text
+  as the address of a sign-in page (`server/composio-sign-in.ts:11`).
+- **P1080** (a flag change applies its start effects at once): no change.
+  The sweep at start is still at `server/index.ts:2814-2826`.
+- **P1600** of [`app-settings.md`](app-settings.md) (a switch that only the
+  desktop reads): `moveBetweenPlaces` is a second case. Its document says
+  that it needs `allPlaces` too (`docs/feature-flags.md:64`), but the
+  config schema does not check this (`server/config.ts:214`).
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`:
+
+- `server/index.ts:11585` (P1082, the `features` answer) is now `:11584`.
+- `server/skill-library.ts:331-361` (P552) does not move.
+
+### New proposals
+
+The main session gives the P-numbers.
+
+- **P1651 (plan, step 6 and the backup step, with P553). A restore keeps
+  the switches of the destination that decide what may leave it.** Each
+  key of `Features` has a typed mark: portable, or kept by the
+  destination. A restore copies only the portable keys and keeps each
+  other key of the destination as it is, also when the backup has no
+  value for it.
+  - Kind: better than the reference. Judgment call: the case comes from
+    the code, and no release note names it.
+  - **Problem in the reference:** a restore puts the whole `features`
+    object of the backup in place of the object of the destination
+    (`server/workspace-backup-policy.ts:7-10`, `:29`, `:32-39`). Only
+    `sharedComputers` stays, because it "opens routes and a desktop
+    connector here" (`:21-22`). The test shows that a key that the backup
+    does not have is dropped (`server/workspace-backup-policy.test.ts:52`).
+    `placesWorkTogether` (v0.1.198) keeps work that a webhook, a Bot API
+    key or a guest started from going to another place of the person
+    (`server/bot-link/owner-lineage.ts:1-5`). Off, "nothing is kept back"
+    (`:30`). So the restore of a backup that was made before v0.1.198, or
+    with the switch off, turns this guard off with no notice, and that
+    work crosses the link again. The release theme is "A secret or an
+    access right in the wrong place" of section 5 of `changelog.md`
+    (v0.1.154, v0.1.193). The reference itself keeps `sharedComputers` for
+    the same kind of reason, but its list has one name and no rule for a
+    new key.
+  - Options:
+    - a. Follow the reference: one list of names that the restore keeps.
+      Add each guard to it by hand.
+    - b. A typed mark on each key of `Features`, as said above. A test
+      fails when a key has no mark.
+  - Recommended: b. A new key cannot be added without a restore rule.
+  - Why: a restore must never widen what leaves a place.
+

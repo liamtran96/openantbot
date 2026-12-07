@@ -2,7 +2,7 @@
 
 The proposals from the research file
 [`../research/features/session-search.md`](../research/features/session-search.md)
-(batch 10, reference commit `fcce0b6de`). The steps, the pull requests and the
+(batch 10, reference commit `fcce0b6de`; the cites of P527 and P533 are at `68e42e6e61`, batch 23). The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -54,8 +54,8 @@ the reference project.
   search thread, not on the thread that serves the window.**
   - **Problem in the reference:** after a restart, the first memory search
     of each bot reads and indexes every memory file again on the main
-    thread (`server/workspace.ts:233`, `:249`, `:260-263`). Recall runs on
-    the main thread with no time limit (`server/message-db.ts:826`, `:970`).
+    thread (`server/workspace.ts:231`, `:247`, `:259-262` at `68e42e6e61`). Recall runs on
+    the main thread with no time limit (`server/message-db.ts:825`, `:966` at `68e42e6e61`).
     The `LIKE` scan on the main thread held the event loop for 70 to 107 ms
     (`docs/verification/persistence-performance.md:47-74`). The release
     problem: "One slow or stuck part blocks the others" (v0.1.114, v0.1.136,
@@ -115,9 +115,9 @@ the reference project.
 - **P533 (plan, step 15). A content check for the memory index.** Keep a
   hash of the indexed text of each memory file, and compare it in the sync.
   - **Problem in the reference:** an index error after a memory write is
-    ignored (`server/workspace.ts:207-214`). A change with the same size and
+    ignored (`server/workspace.ts:205-212` at `68e42e6e61`). A change with the same size and
     the same whole-number time is not seen until the date changes
-    (`server/workspace.ts:249`). The bot then recalls old memory text.
+    (`server/workspace.ts:247` at `68e42e6e61`). The bot then recalls old memory text.
   - Judgment call: the class is "State lost at a restart", but no release
     names it.
 - **P534 (plan, the search step). Ship the search corrections of the
@@ -205,3 +205,21 @@ No search code changed. Each line here is at `2bd09a761d`.
   (`server/thread-bot-index.ts:40`, `server/thread-lookup.ts:23-26`). The
   done-when of P1475 already asks that a lookup of an unknown thread id is
   one key lookup.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist, batch 23
+
+Batch 23 applies the notes of batches 20 to 22 for this feature. The search
+code did not change from `2bd09a761d` to `68e42e6e61`. Each line here is at
+`68e42e6e61`.
+
+- **P527 (recall and the memory sync on the search thread).** The full
+  read of the memory files comes after a restart and also after 512 other
+  bots searched their memory. The date map keeps at most 512 bots, and a
+  new bot drops the entry that was put in first (`server/workspace.ts:255`,
+  `fed50f0254`, v0.1.192). A bot with no entry reads and indexes each of
+  its memory files again (`:241`, `:247-250`). So the cost that P527 moves
+  off the main thread can come back during a run, not only at a start.
+  With P527 that cost stays on the search thread. The date of the last
+  sync can also go in the index itself, so that no limit on a map drops it.
+- **P533 (a content check for the memory index).** The cites moved by -2
+  lines (`43859390f0`, v0.1.196). The facts did not change.

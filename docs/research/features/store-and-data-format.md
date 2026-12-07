@@ -6,6 +6,11 @@ the data folder). It is for steps 6 and 8 of
 [`../../plan/README.md`](../../plan/README.md): settings and the data folder,
 and the SQLite store with the event log of a thread.
 
+Updated again on 2026-12-06 at commit `68e42e6e61` by batch 23. It applies
+the notes that batches 20, 21 and 22 left for this file, each checked at
+`68e42e6e61`. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
+has them, and a mark "(batch 23)" points to it.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The update
 reads only the owned commits of batch 22 in `2bd09a761d..68e42e6e61`. Two sections
 have the changes, with lines at `68e42e6e61`: "Changes up to `68e42e6e61`
@@ -1147,6 +1152,110 @@ no new table, no new column, no new file in the data folder of the store.
      the later check records no version, so the doctor runs again.
    - "A file written over after a failed read": not added in the store.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
+for this file in the "For other files" parts of their reports. Each fact was
+read again at `68e42e6e61`. Each line number in this part is at
+`68e42e6e61`. A mark "(batch 23)" in sections 3 to 8 points to it.
+
+1. **The restart of `runtime.db` reads with indexes** (`5ffaf742b3`,
+   v0.1.194). Point 6 of the section "Changes up to `26a102f16`" has the
+   change. Section 3.10 still cites the lines of `ed8cb7278`. At
+   `68e42e6e61`:
+   - The report-due set is filled from `unreportedTerminalIds()`
+     (`server/runtime/runtime.ts:160`). The query selects the ended rows
+     whose JSON has no `reportedAt`, in the order of `created_at` and
+     `rowid` (`server/runtime/store.ts:250-251`, `:340-342`).
+   - The "superseded" check of a cut turn asks
+     `hasOtherRootInThreadSince` (`server/runtime/runtime.ts:403`). It is one
+     `SELECT 1 ... LIMIT 1` on `assignee_thread_id` and `created_at`
+     (`server/runtime/store.ts:252-253`, `:343-345`), which the index
+     `assignments_assignee_thread` covers (`:138`).
+   - `report()` still calls `runner.report` before it writes `reportedAt`
+     (`server/runtime/runtime.ts:841-850`). A failed report goes back into
+     the report-due set (`:847`).
+   - `server/runtime/runtime.ts` and `server/runtime/store.ts` have no diff
+     from `26a102f16` to `68e42e6e61`.
+2. **The registry is no longer the JSON registry only.** A note of batch 20
+   said that at `26a102f16` the store uses `JsonRegistry` only. At
+   `68e42e6e61` the `Store` makes its registry with
+   `createRegistry(() => this)` (`server/store.ts:269`). That gives a
+   `DualRegistry` (the rows of stage (b) beside the JSON) unless the switch
+   says `off`, and `JsonRegistry` only then
+   (`server/registry-dual.ts:248-255`, `server/thread-rows-switch.ts:20-26`).
+   The section "Changes up to `68e42e6e61` (v0.1.198): the thread rows",
+   point 8, has the switch.
+3. **The doctor leaves a `registry.db` of a later release alone.** The check
+   gives "ok" with "Written by a later release (schema N); this release
+   leaves it alone and keeps rows off" when the `user_version` of the file is
+   above 1 (`server/doctor/checks/registry-db.ts:48`). This adds to point 9
+   of the section "the thread rows".
+4. **Stored message rows are masked for the bot that wrote them**
+   (`6a5d8a1370`, v0.1.198). `appendMessage` and `insertMessageAfter` give
+   `redactBotAuthored` the bot id of a bot message: its `from.botId`, or
+   else the bot of the thread (`server/store.ts:1122`, `:1144`).
+   - A held value (a saved login or card value) that is kept for other bots
+     stays as it is in the text of this bot. Bots that share a browser
+     profile mask the values of each other (`shared/redact.ts:140-156`).
+   - A message with no bot id (a person's message, or a bot message with no
+     `from` and no bot of the thread) masks every held value
+     (`shared/redact.ts:148-149`).
+   - The patterns of key shapes are not scoped to a bot
+     (`shared/redact.ts:159-175`).
+   - So the text that `messages.db` keeps now depends on the bot of the
+     message. A row written before v0.1.198 keeps its old mask.
+5. **Two new JSON files in the data folder** (v0.1.198). Neither changes
+   the data format: a new file needs no new format (`CONTRIBUTING.md:129-135`).
+   - `bot-link-commands.json` (`2bd1249da9`): the places that the person
+     lets run commands on this server or Cloud. The shape is
+     `{ v: 1, places: { <8 hex key>: { at } } }`, written with
+     `writeFileAtomic` and mode 0600. An empty list removes the file
+     (`server/bot-link/link-grants.ts:14-16`, `:24-27`).
+     - A file that does not parse, or that fails the schema, reads as no
+       grants (`:20-22`). The next change writes the file from that empty
+       list (`:34-39`). So a damaged file loses its grants. A lost grant
+       turns a permission off, not on.
+     - A failed write puts the list in memory back and throws (`:39`).
+   - `skills-library/usage.json` (`00fe3defab`): the use count of each
+     skill of the library, `{ version: 1, skills: { <name>: { uses,
+     lastUsedAt?, lastBotId? } } }` (`server/skill-usage.ts:12-20`). The
+     folder is `<data>/skills-library` (`server/skill-library.ts:222-224`).
+     The file is written whole with `writeFileAtomic`, mode 0600, in a
+     folder with mode 0700 (`server/skill-usage.ts:38-41`).
+     - A missing file is an empty record (`:33`). A file that cannot be
+       read or that fails the schema gives an error (`:28-36`), and
+       `recordSkillUses` then writes nothing (`:51`). So the file is never
+       written over, but no use is counted until a person repairs it.
+6. **The routines store refuses a save while its file is unreadable.**
+   `routines.json` has mode 0600 (`server/routines.ts:351`). When it cannot
+   be read at start, the manager logs one line, keeps a copy aside, and
+   runs no routine (`:357-362`). Each change then fails with status 503
+   "Saved routines could not be read. Repair routines.json before changing
+   them." (`:1493-1495`). The comment: "Saves are refused while unreadable,
+   so an empty state never overwrites the file" (`:341`). The store keeps
+   at most 2,000 runs (`MAX_RUNS`, `:312`).
+7. **A queued room message answers with its stored queue time**
+   (`8c372723c1`, v0.1.194). A room send that waits in the queue answers
+   `at: queued.queuedAt` (`server/routes/channels.ts:528`, `:570`).
+   `queueSteer` returns `{ id, queuedAt }` (`server/steer-queue.ts:120-123`,
+   `:165`). So the time that the client shows is the time that the queue
+   stores and that point 6 of the section "Changes up to `54a74441f`"
+   puts back after a restart.
+8. Section 5 of `changelog.md`:
+   - "A file written over after a failed read": the new stores of
+     v0.1.198 use two rules. `usage.json` and `routines.json` refuse to
+     write. `bot-link-commands.json` writes over a damaged file (point 5).
+   - "A secret or an access right in the wrong place": point 4 masks a
+     held value only for the bots that may use it.
+   - "One slow or stuck part blocks all the others": point 1 is the fix of
+     v0.1.194 ("Servers with a long history of bot hand-offs start
+     faster.").
+
+One note was not applied: the no-downgrade rule of the server install is in
+`electron/server-install.mjs`. A batch does not read `electron/`
+(`MEMORY.md`, 2026-12-02).
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its files completely, and the
@@ -1729,6 +1838,10 @@ works only from stored rows:
       (`:143-148`).
 5. A parent that is not terminal gets `restart = "teammates"` (`:150-155`).
 6. Each terminal row with no `reportedAt` goes into `reportDue` (`:157`).
+   (changed in v0.1.194, batch 23) At `68e42e6e61` one indexed query gives
+   these rows, `unreportedTerminalIds()`, and `open()` no longer reads every
+   row for them (`server/runtime/runtime.ts:160`,
+   `server/runtime/store.ts:250-251`).
 
 The hook of 01bcd69ed is in the host, not in the runtime
 (`server/memory-freeze-restart.ts:40-55`). A cut turn fails with
@@ -1749,7 +1862,8 @@ Where the runtime acts before it writes, or uses more than one transaction:
 
 - `report()` calls `runner.report` before it writes `reportedAt`
   (`:795-799`). A crash between the two gives a second report at the next
-  start (`:157`).
+  start (`:157`). (batch 23) The same order holds at `68e42e6e61`
+  (`server/runtime/runtime.ts:846-850`, the restart fill at `:160`).
 - `needs_input`: the `parked` write and the inbox item are two transactions
   (`:568`, `:572`).
 - In `open()`, the `restart_reconciled` event and the settle are two
@@ -1825,6 +1939,7 @@ so they can race a running server.
 | `registry.db` (new in v0.1.198) | SQLite, WAL, a copy of the threads of `bots.json` and `groups.json` | `user_version = 1`. A higher one turns the rows off for the run (`server/registry-db.ts:14`, `:72` at `68e42e6e61`) | a damaged file is removed and made again from the JSON (`server/registry-rows.ts:470-480`) |
 | `events/<threadId>.ndjson` | one JSON event on each line | none | see `event-bus-fold.md` |
 | Other JSON stores | `server/command-allowlist.ts`, `server/fleet.ts` and others | `"version": 1`, and a higher one throws or loads empty (`CONTRIBUTING.md:183-188`) | not read |
+| `bot-link-commands.json`, `skills-library/usage.json`, `routines.json` (batch 23, lines at `68e42e6e61`) | JSON, mode 0600 | `v: 1` or `version: 1` (`server/bot-link/link-grants.ts:16`, `server/skill-usage.ts:17-20`) | a damaged `bot-link-commands.json` reads as no grants, and the next change writes over it. `usage.json` and `routines.json` refuse to write while they cannot be read (`server/skill-usage.ts:51`, `server/routines.ts:1493-1495`) |
 
 ### 4.3 The schema of `messages.db`
 
@@ -2148,7 +2263,7 @@ Each point has a reason of one of these kinds:
 |---|---|---|
 | State lost at a restart or a crash | `runtime.db` decides from stored rows (section 3.10). WAL with `NORMAL` can lose the last commits at a power loss. Deferred saves lose up to 1 s. A deleted `messages.db` becomes empty. A failed rename of the legacy folder starts an empty folder (`server/config.ts:686-689`). Since v0.1.198 a save that fails after its rename is written over by the next save, but not when the server stops first (`server/atomic.ts:136-148` at `68e42e6e61`) | Points 5, 7, 12. The row of `changelog.md` section 7 must cite `runtime.ts:125-155` and say if we take the fifth branch |
 | The same work done or delivered two times, or lost | Message upsert on `(thread_id, id)`. Command receipts in one transaction. Enqueue dedupe (`server/runtime/runtime.ts:236-239`). A rerun can repeat an outward action that the port does not see. A report is at least once, a poll at most once. Parked and woken are two transactions | Points 8, 9, 10 |
-| A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22) | Points 3, 4 |
+| A file written over after a failed read | The marker refuses (writes 2). `messages.db` is never rewritten. The doctor never deletes. But `bots.json` is written over by the seed, `groups.json` has no guard, a marker is written after a failed load, and a schema-invalid `config.json` loses its instances (P22). (batch 23) Of the new files of v0.1.198, `usage.json` refuses to write, and `bot-link-commands.json` writes over a damaged file (`server/bot-link/link-grants.ts:20-22`, `:34-39` at `68e42e6e61`) | Points 3, 4 |
 | One slow or stuck part blocks all the others (changed in v0.1.195) | A thread lookup scanned the whole list of a bot with 10,000+ threads, at each routine tick and webhook call (fixed in `26a102f16a`). The restart read every row of `runtime.db` (fixed in `5ffaf742b3`). The keyed create still scans (`server/routes/tasks.ts:228`). Since v0.1.198 the thread rows run their start and repairs in slices of 5 ms, but a lasting failure of a row commit can make a new try in each turn of the event loop (section "Changes up to `68e42e6e61` (v0.1.198): the thread rows", point 11) | Point 14, P1536 |
 | Tests that fail by chance | The runtime has a fake Clock with `now` and `monotonic`. The store tests use fake timers. Candidates: `setImmediate` waits, inode checks, real-server starts | The `Clock` trait of `changelog.md` section 7. A test of our store opens an in-memory database |
 
@@ -2223,3 +2338,8 @@ Each point has a reason of one of these kinds:
   whole table without `INDEXED BY` comes from the code comment
   (`server/message-db.ts:679-680`). The SQLite version of the Node that the
   reference ships was not checked.
+- For batch 23: whether a workspace backup carries `bot-link-commands.json`
+  and `skills-library/usage.json` was not checked. That a row written
+  before v0.1.198 keeps its old mask comes from the code of `appendMessage`
+  (the mask runs only at write), not from a run. `redactBotAuthored`
+  (`server/message-redaction.ts`) was not read beyond its call.

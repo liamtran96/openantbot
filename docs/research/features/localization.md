@@ -1,6 +1,6 @@
 # Localization
 
-Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for the notes of the batches 20 to 22 (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", lines at `68e42e6e61`). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
 
 The reference project at commit `e1cc6a290` (2026-11-28). v0.1.186 is its
 latest release. This record covers one row of
@@ -548,6 +548,57 @@ is at `26a102f16`. The locale packs, `src/` and `electron/` are not read.
    fallback or to the per-person language store.
 4. **Problems of section 5:** "A feature added, then removed or
    reversed" for the shared sign-in text (changed on the day it came).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes that the batches 20, 21 and 22 wrote for
+this file. It is not a full read of the range `26a102f16..68e42e6e61`.
+Each line number in this section is at `68e42e6e61`. The locale packs,
+`src/` and `electron/` are not read.
+
+1. **A server line that the section before did not name** (`cb9919184f`,
+   v0.1.194). The activity row of a moved email uses the server line
+   `server.email.moved`, in the language of the conversation
+   (`server/email/host.ts:144`). Its values are `address`, `count` and
+   `mailbox`.
+2. **A new chat notice** (`b376a3cea9`, v0.1.198).
+   `chat.notice.imageRouteFallback` has the English copy "The image model
+   is unavailable, so this turn used the main model."
+   (`server/chat-notices.ts:12`). A turn with an image writes it when it
+   falls back to the main model (`server/index.ts:7551`). It is the only
+   change to `server/chat-notices.ts` in the range.
+3. **The refusal of the restart hold is English only** (`5cb1bf1b0d`,
+   v0.1.198). It is a fixed sentence, not a key:
+   `RESTARTING_REFUSAL` = "<product> is restarting to update. Send this
+   again in a few minutes." (`server/restart-hold.ts:8`). The server sends
+   it with the code `restarting`:
+   - status 409 for a one-to-one send (`server/index.ts:7077`);
+   - a bot turn (`server/restart-hold.ts:79-81`);
+   - a room line and a new room thread
+     (`server/routes/channels.ts:213-214`);
+   - the error of a member turn of a room round
+     (`server/index.ts:9458-9459`).
+
+   The hold route has two more English texts with no key: 403 "Only an
+   admin of this server, signed in, can restart it to update." with the
+   code `admin_only`, and 400 `send { by: "update-all" } or { by:
+   "quiet-install" }` (`server/routes/update-check.ts:66`, `:68`). The
+   hold itself is in [`headless-server.md`](headless-server.md).
+4. **No change** in the range to `server/user-errors.ts`,
+   `server/server-line-packs.ts`, `server/server-lines.ts`,
+   `server/language.ts`, `shared/announcements.ts`,
+   `server/host/person-languages.ts` or the saved-step word tables. So the
+   facts of the section before hold at `68e42e6e61`: 18 server-line packs
+   (`server/server-line-packs.ts:4-24`), 19 announcement languages
+   (`shared/announcements.ts:54`), and the user-error keys of v0.1.194.
+   `serverError.auth.sessionExpired` (`server/user-errors.ts:9`) has a new
+   caller (`server/index.ts:12507`), and no new key.
+5. **The sentinel.** This file cites `server/sentinel/` only as a path
+   (section 9). In the range only `server/sentinel/scan.ts` and
+   `server/sentinel/sources.ts` change. No statement of this file changes.
+6. **Problems of section 5:** the restart refusal adds one more server
+   text that a person sees in English only. It is a case of the problem
+   that plan P736 names. Plan: a new fact for P736.
 
 ## 2. Files read completely
 

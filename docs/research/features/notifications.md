@@ -27,7 +27,11 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** six commits.
+- **Reference commit:** seven commits.
+  - `68e42e6e61` (2026-12-06, the tag v0.1.198): batch 23 applied the notes
+    of batches 21 and 22 in the section "Changes up to `68e42e6e61`
+    (v0.1.198), batch 23". The commits of `26a102f16..68e42e6e61` are not
+    read one by one for this file.
   - `26a102f16` (2026-12-05, the tag v0.1.195): updated on 2026-12-05 to
     commit `26a102f16`, the tag v0.1.195. The section "Changes up to
     `26a102f16` (v0.1.195)" and each statement marked "(changed in
@@ -160,6 +164,52 @@ Five facts that change our design:
    crash can lose it (`server/registry-save.ts:48-64`).
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 applies the notes that the readers of batches 21 and 22 left for
+this file. Each fact was checked again at `68e42e6e61` (the tag v0.1.198),
+and each line number in this section is at that commit. The commits from
+`26a102f16` to `68e42e6e61` are not read one by one for this file. A `git
+diff --stat` shows that `server/notify.ts`, `server/routes/notifications.ts`,
+`server/automation-reports.ts`, `server/host/person-waits.ts`,
+`server/host/lending-lifts.ts`, `server/host/brief.ts`, `server/today.ts`,
+`server/done-notice.ts`, `server/phone-push.ts`, `server/email-draft-card.ts`
+and `server/main-thread.ts` do not change in that range.
+
+1. **The "turn-failed" notification is masked for one bot**
+   (`6a5d8a1370`, v0.1.198). Both makers now call
+   `redactSecretsInText(message, bot.id)` (`server/index.ts:7910`,
+   `:8465`). Before, they called it with no bot id, so every held value
+   was masked. Now a value of a login that this bot may not use stays as
+   written in the text of the notification, and so on a phone. The rule is
+   in [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md),
+   section "The mask for each bot". Plan P1620 of that file.
+2. **The notice of a wait** (`6a5d8a1370`). The parameters of the stored
+   notice text are masked for the bot of the wait
+   (`redactParams(words.params, wait.botId)`, `server/wait-host.ts:145`).
+   The `wait` notification sends `notice.text` (`:148`). This function
+   does not mask that text. Whether the caller masked it first is not
+   verified.
+3. **The Cloud lending check reads one routine** (`b723d1de79` and
+   `2bd09a761d`, v0.1.197; the import of `heldRoutineOf` at `:7` comes
+   with `464a8dcacc`, v0.1.198). `cloudReportFromOthers` now reads the
+   routine with `routineHeld` when the manager has it, not with a whole
+   `listRoutines()` for each line (`server/host/cloud-lending-turns.ts:231-242`).
+   The check-back card of 3.5 does not change.
+4. **Lines that moved.** From `26a102f16` to `68e42e6e61`:
+
+   | Cited as | At `68e42e6e61` |
+   |---|---|
+   | `server/index.ts:7911`, `:8466` (the failure notices) | `:7910`, `:8465` |
+   | `server/host/cloud-lending-turns.ts:112-117`, `:114`, `:115`, `:148`, `:195-198` | `:113-118`, `:115`, `:116`, `:149`, `:196-199` (one import line at `:7`) |
+   | `server/save-batch.ts:45` (the wait of 1,000 ms; already wrong at `26a102f16`) | `SAVE_LATER_MAX_MS = 1_000` at `:60`; the comment on a crash at `:54-58` |
+   | `server/registry-save.ts:18-27` (the rollback) | `commitRegistryChange` at `:24-38`, the rollback at `:33-37` |
+   | `server/registry-save.ts:57-73` (the saves that can wait), `:62`, `:65-66` | `:86-102`, `:91`, `:94-95` |
+
+   `server/message-db.ts` changes only from `:679` (`liveAppRows`), so the
+   cited lines before it do not move. `server/wait-host.ts` changes line
+   145 in place.
 
 ## Changes up to `26a102f16` (v0.1.195)
 
@@ -422,11 +472,11 @@ The changes:
      only when that turn could use the lent computer
      (`server/host/check-backs.ts:38`, `:198`,
      `server/routes/check-backs.ts:49`, `:86`,
-     `server/host/cloud-lending-turns.ts:195-198`).
+     `server/host/cloud-lending-turns.ts:195-198`; `:196-199` at `68e42e6e61`).
    - Its wake has no line of the owner. When the server refuses it only for
      that reason ("unproven"), `liftable` gives a card with the request id
-     `check-back:<id>` (`cloud-lending-turns.ts:112-117`). `raise` posts the
-     card (`:148`) and sends one `approval` notification with the card
+     `check-back:<id>` (`cloud-lending-turns.ts:112-117`; `:113-118` at
+     `68e42e6e61`). `raise` posts the card (`:148`; `:149` at `68e42e6e61`) and sends one `approval` notification with the card
      title as its body (`server/host/lending-lifts.ts:135-164`, `:162`).
    - An open card is used again, with no second notification
      (`lending-lifts.ts:141-148`). "Not now" holds for that check-back
@@ -1298,7 +1348,7 @@ How the flag is saved (`server/store.ts:2008-2028`,
 1. `patchTask` changes the task inside `commitBotChange`. A failed save puts
    memory back and throws (`server/registry-save.ts:16-25`).
 2. A patch of only `unread: true` with `turnEnd` is saved "later", within
-   1,000 ms (`server/save-batch.ts:45`). The comment says that, after a crash,
+   1,000 ms (`server/save-batch.ts:45`; at `68e42e6e61` `:60`). The comment says that, after a crash,
    "a thread that just answered shows as read" (`server/registry-save.ts:53`).
 3. All other read marks, and the person's own unread mark, are saved before
    the call returns (`:56-57`).
@@ -1764,7 +1814,7 @@ The exact `notify` frame is pinned in
 | Computer asks | 50 open | `server/computer-asks.ts:167` |
 | Outbound hold | 9 minutes | `server/outbound-hold.ts:13` |
 | Parked reminder, close | 24 hours, 72 hours | `server/runtime-coordinator.ts:44-45` |
-| Turn-end unread save | within 1,000 ms | `server/save-batch.ts:45` |
+| Turn-end unread save | within 1,000 ms | `server/save-batch.ts:45` (`:60` at `68e42e6e61`) |
 | Stream heartbeat | 15 s | `server/index.ts:4647-4651` |
 | List retry | 1 s to 30 s | `src/state/store.tsx:2902` |
 | Divider linger, fade | 1,200 ms, 480 ms | `src/lib/unread-divider.ts:53-54` |

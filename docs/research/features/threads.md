@@ -41,6 +41,11 @@ section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
 place at `b73c43d5e` of each line of `server/index.ts` that the section
 "Changes up to `54a74441f`" cites.
 
+**Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch
+23.** This update checks the notes that batches 20, 21 and 22 left for this
+file. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23" holds
+the new facts, one correction and the lines that moved, at `68e42e6e61`.
+
 **Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198.** The
 update reads only the owned commits of batch 22 in
 `2bd09a761d..68e42e6e61`. The sections "Changes up to `68e42e6e61` (v0.1.198)"
@@ -1147,6 +1152,73 @@ engines, the start of the server) are in
    (section 3.14) is now `:12-17` and `:24-28`. `server/group-thread-usage.ts`
    has 205 lines. `server/bot-thread-limits.ts` does not change, so the
    limit of parallel threads does not use the new box line.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This part checks the notes that the readers of batches 20, 21 and 22 left
+for this file. Each line is at `68e42e6e61`, unless a line names another
+commit. A note that sections 1 to 8 or the sections "Changes up to ..."
+above already hold is not repeated here. Only the backend was read.
+
+1. **The thread id decides how the text of a bot is masked**
+   (`6a5d8a1370`, first in v0.1.198).
+   - The store masks the text of each bot message before it writes the
+     row. The mask is for one bot: the author of the message, or else the
+     bot that `botByThread` finds for the thread
+     (`server/store.ts:1122`, `:1144`; `server/message-redaction.ts:6-10`).
+   - The live events of a turn take their bot the same way:
+     `store.botByThread(event.threadId)` first, then the speaker of a room
+     thread (`server/index.ts:6237`). The assistant text (`:6287`) and the
+     output of a tool (`:6391`) are masked for that bot.
+   - The rule of the mask: a saved login value that only other bots may
+     use, and not a bot that shares the browser of this bot, stays as it
+     is. With no bot, every held value is masked
+     (`shared/redact.ts:149-157`).
+   - So `botByThread` is now on the path of a security rule, not only of
+     the routing. Its known open risk (two bots with one thread id, see
+     item 2 of the section "Changes up to `2bd09a761d`") can give the
+     wrong bot (`server/thread-bot-index.ts:25-26`). Then the mask is for
+     the wrong bot.
+2. **The lookup of one thread of a bot.** `Store.taskByThread` uses
+   `taskIn` (`server/store.ts:1971-1973`), the lookup by id of
+   `server/thread-lookup.ts:18-30`. That file does not change in
+   `26a102f16..68e42e6e61`. A miss still scans the whole list of the bot.
+3. **Correction: where the list of engines with no folder is.** Section
+   3.10 item 5 and section 8 item 15 cite `server/workspace.ts:16-18`. Since
+   `43859390f0` (first in v0.1.196) the function `supportsWorkspaceFiles`
+   is in `shared/recovery-compatibility.ts:2-4`, and
+   `server/workspace.ts:16` only exports it again. The list still has nine
+   driver names, the same as at `26a102f16`. The check of a backup engine
+   that takes over a turn uses the same function: an engine with a folder
+   cannot take over from an engine without one
+   (`shared/recovery-compatibility.ts:17-19`). So the reference still
+   decides this by the name of a driver.
+4. **Lines that moved**, from `26a102f16` or `2bd09a761d` to
+   `68e42e6e61` (found with `git diff`, and the text checked at
+   `68e42e6e61`). A cite that is not in this table did not move, for
+   example `server/store.ts:2069`, `server/main-thread.ts:76-79` and
+   `server/index.ts:2866`, `:2880`, `:3453`, `:3707`, `:3926`, `:3976`,
+   `:2765`.
+
+   | Cite | Line at `68e42e6e61` | What |
+   |---|---|---|
+   | `server/routes/channels.ts:204-215` | `:206-219` | the room create with a send id (a 409 "restarting" is new at `:213-214`) |
+   | `server/routes/channels.ts:249-254` | `:253-258` | the owners route |
+   | `server/routes/channels.ts:318-319` | `:322-323` | the refusal of an owner who cannot see the thread |
+   | `server/routes/channels.ts:331` | `:335` | the rename while a bot works |
+   | `server/routes/channels.ts:341-344` | `:345-348` | `threadChanged` |
+   | `server/routes/channels.ts:524`, `:566` | `:528`, `:570` | the queue time `at` |
+   | `server/drivers/agents-call.ts:401` | `:400` | the default thread of `close_thread` |
+   | `server/routines.ts:554-555` | `:545-546` | `lastReportedThreadId` |
+   | `server/bot-link/link.ts:345-350` | `:396-401` | the hand-off line call (`2bd1249da9` changed the file) |
+   | `server/index.ts:2098`, `:9326`, `:12041` | `:2096`, `:9325`, `:12040` | a thread chip, `threadTitle`, the route deps of a room thread close |
+   | `server/index.ts:2181-2183`, `:2190-2193` | `:2179-2181`, `:2188-2191` | `threadBusy`, `botAtThreadCapacity` |
+   | `server/index.ts:1138-1140`, `:1150-1153`, `:12991` | `:1136-1138`, `:1148-1151`, `:12989` | `recentWorkFilter`, `recallThreads`, the host of `shownIn` |
+   | `server/store.ts:1241-1242` | `:1242` | `botByThread` |
+   | `server/workspace.ts:16-18` | `shared/recovery-compatibility.ts:2-4` | `supportsWorkspaceFiles` (item 3) |
+
+   `server/routes/internal-threads.ts:204-208` (`close_thread`) is the same
+   at `2bd09a761d` and `68e42e6e61`.
 
 ## 2. Files read completely
 
@@ -2754,3 +2826,12 @@ Not verified in the update to `68e42e6e61` (section "Changes up to
   wrong totals. This is a reading of `server/group-thread-usage.ts:88-95`.
   The ledger only appends (`:59`), so the case was not looked for.
 - Whether a workspace backup copies `room-usage.json`. Not searched.
+  ([`workspace-backup.md`](workspace-backup.md) answers it: a backup
+  carries the file.)
+
+Not verified in the update of batch 23:
+
+- How often two bots hold one thread id in real data. The comment at
+  `server/thread-bot-index.ts:25-26` says that it takes a hand edit.
+- The masks of a room thread with no speaker. With no bot, every held
+  value is masked (`shared/redact.ts:149-157`). The tests were not read.

@@ -6,8 +6,11 @@ shell restarts a crashed server, connects to a saved server and opens a chat
 from a link. It also covers Linux, and what a computer with no desktop
 session cannot do.
 
-- Reference: the reference project, at three commits. Each path below is
+- Reference: the reference project, at four commits. Each path below is
   relative to its clone.
+  - `68e42e6e61` (2026-12-06, the tag v0.1.198): only the section "Changes
+    up to `68e42e6e61` (v0.1.198), batch 23". It checks the notes of the
+    batches 20 to 22 and reads the backend side only.
   - `54a74441f` (2026-12-01, the tag v0.1.190): the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement marked "(changed in
     v0.1.190)".
@@ -473,6 +476,60 @@ only where an item above says so.
   - `src/styles.css`: the rule for software rendering `:1831-1837` is
     `:1839-1845` (one line of that move came before `fa1a92378`). The range `1828-1840` of section 2 is `1836-1848`.
   - `src/components/settings/pages/AppPages.tsx:72` does not move.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes that the batches 20, 21 and 22 wrote for
+this file. It is not a read of the range `54a74441f..68e42e6e61`. It reads
+only the backend side (`server/`, `shared/`). The `electron/` and `src/`
+files that it names were found with `git grep` and not read. Each line
+number in this section is at `68e42e6e61`.
+
+1. **Server code imports modules of the shell.** Since `868c74cf8c`
+   (2026-12-02, first tag v0.1.194), the phone driver and the phone screen
+   route import `isPhoneTransport` from `electron/android-transport.mjs`
+   (`server/drivers/phone-proxy.ts:2`, `server/routes/phone-screen.ts:1`).
+   They use it to keep a paired Wi-Fi phone named by `PH_ANDROID_SERIAL`
+   (`server/drivers/phone-proxy.ts:143`, `server/routes/phone-screen.ts:53`).
+   This is not a new pattern: at `68e42e6e61`, 38 files of `server/` and
+   `shared/` that are not tests import from `electron/`
+   (`git grep -l -E 'from "(\.\./)+electron/'`). Examples:
+   `server/account-signin.ts:4-5`, `server/tunnel.ts:16-32`. So the server
+   of the reference is not separate from its shell at the level of the
+   source tree. Under D10 our core and our shell are crates, and
+   `bot-cli` is the only composition root (`AGENTS.md`).
+2. **The updaters of the shell hold the restart of the server**
+   (`5cb1bf1b0d`, v0.1.198). The details of the hold are in
+   [`headless-server.md`](headless-server.md), section "Changes up to
+   `68e42e6e61` (v0.1.198)", item 4. The facts for the shell:
+   - Two updaters can hold a restart: `"update-all"` and
+     `"quiet-install"` (`server/restart-hold.ts:11`). The shell calls the
+     route from `electron/update-all-run.mjs:12` and
+     `electron/update-when-quiet-main.mjs:51`, `:55` (found by `git grep`,
+     not read).
+   - POST `/api/updates/hold` takes or renews the hold for 10 minutes
+     (`server/restart-hold.ts:6`). It answers 200 `{held: true, until}`, or
+     409 with `busy` (the count of work that runs) or `heldBy` (the other
+     updater) (`server/routes/update-check.ts:58`, `:73-74`). DELETE lets
+     go only the hold of that updater and answers 200 `{held}` (`:69-72`).
+     The body is `{by}`, at most 1,024 bytes, else 400 (`:67-68`).
+   - Who may call it: an admin session, or a loopback caller of a
+     desktop-managed server whose trust is not `service`
+     (`mayUpdateEngines`, `server/routes/update-check.ts:53-55`). Else 403
+     with the code `admin_only` (`:66`). The two update routes are in the
+     list of mutating routes that a local program may not call
+     (`server/request-auth.ts:706-709`).
+   - A hold that its updater does not renew ends by itself after 10
+     minutes, with a log line (`server/restart-hold.ts:47-53`). So a shell
+     that crashes before the restart blocks new turns for at most 10
+     minutes.
+   - The hold is taken only while no work runs. The count is the larger
+     of the live turns and the sum of the bots with an active turn, the
+     working rooms and 1 for routine runs (`server/index.ts:673`).
+   - While the hold is up, the server refuses each new turn with 409 and
+     the code `restarting` (`server/restart-hold.ts:8`, `:79-81`).
+3. **Lines that moved.** This section does not map the older citations of
+   this file to `68e42e6e61`.
 
 ## 2. Files read completely
 

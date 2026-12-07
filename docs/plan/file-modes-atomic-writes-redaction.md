@@ -322,7 +322,9 @@ overtaken.
   file by hand: a staged file at 0600, `chmod`, `rename`
   (`server/drivers/grok-build/bridge.ts:56-60`). The two writers of
   `config.toml` that file-modes 3.5 lists without a mode are deleted with
-  the retired CLI engine (`08555d2757`). The permission socket with its
+  the retired CLI engine (`08555d2757`). (Wrong at `68e42e6e61`: the
+  engine came back in v0.1.196, `9364a21d41`, with both writers. See the
+  batch 23 section below.) The permission socket with its
   `chmod` after `listen` is gone (`963b643762`, `8b015a5728`).
 - **P25** (where the redaction runs): one more place. The undated memory
   lines that `updateMemory` returns are redacted first
@@ -442,3 +444,48 @@ update P1620 to P1625. The main session gives the P-numbers. P1621 to P1625 are 
 - `server/message-redaction.ts`: `redactBotAuthored` is now at `:8-149`.
 - `server/store.ts:1133` (the database write of 3.8) is `:1122` and
   `:1144`.
+
+## Batch 23: the notes up to `68e42e6e61` (v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line number here is at
+`68e42e6e61`. This update adds no proposal: each new case fits a
+proposal that exists.
+
+### New facts for proposals that exist
+
+- **P18** (one private write path): the CLI engine came back in v0.1.196
+  (`9364a21d41`), and with it the write of `config.toml` with an API key
+  and no mode (`server/drivers/acp/grok.ts:248`, `:252`). The other writer
+  of the same file is private from its first byte (`:410-414`). This is
+  the problem of P18 again, in removed code that came back. The release
+  theme is "A feature added, then removed or reversed" of section 6 (the
+  retired engines of v0.1.194). The new stores of v0.1.194 and v0.1.198
+  use the helper at 0600: `video-generation-day.json`
+  (`server/video-daily-cap.ts:50`), `video-clip-notices.json`
+  (`server/host/clip-cost-notice.ts:43`), `grok-connector-key`
+  (`server/grok-link.ts:263`), `skills-library/usage.json`
+  (`server/skill-usage.ts:40`) and the paused script runs
+  (`server/skill-burger/script/state.ts:50`, `:75`).
+- **P1180** (a store that cannot read its file is in a typed state): one
+  store of v0.1.198 does it. `skills-library/usage.json` returns an error
+  for a file that it cannot read, and then writes nothing
+  (`server/skill-usage.ts:28-36`, `:50-51`). One store of the same
+  release does not: the seal key of the paused script runs is made again
+  when it cannot be read (`server/skill-burger/script/state.ts:43-51`),
+  as the webhook key does. The plan of [`chat-ui.md`](chat-ui.md) has
+  that case.
+- **P24** (the redaction rules): still no shape for the Composio keys
+  `ak_` and `uak_` (`shared/redact.ts:16-39`). The key is in `config.json`,
+  not in the Vault (`server/config.ts:328`), so no held value covers it.
+  P1639 of [`connected-apps.md`](connected-apps.md) is the proposal.
+- **P25** (where the redaction runs): two more places. The paused script
+  runs mask their errors and the input of a step with no bot id
+  (`server/skill-burger/script/burger.ts:45`, `:91`, `:109`, `:132`), but
+  the sealed run file holds the arguments and the journal as they are
+  (`server/skill-burger/script/state.ts:75`). The outcome of a login fill
+  is masked for the filling bot (`server/login-fill.ts:77`, `:584`).
+- **P1620** (the log, a notification and a backup mask every value): the
+  "turn-failed" notification is still masked for one bot
+  (`server/index.ts:7910`, `:8465`).
+

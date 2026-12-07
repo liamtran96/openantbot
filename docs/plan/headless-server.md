@@ -9,6 +9,10 @@ or a choice, and its text leaves this file. A path that starts with
 `crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
 `docs/comparison.md` is ours. All other paths are in the reference project.
 
+- **Updated:** Checked on 2026-12-06 at commit `68e42e6e61`, the tag
+  v0.1.198, for the notes of batches 20 to 22 (batch 23). The section
+  "New facts at `68e42e6e61` (v0.1.198), batch 23, for proposals that
+  exist" has the result.
 - **Updated:** Updated on 2026-12-06 to commit `2bd09a761d`, the tag
   v0.1.197. The section "New proposals from the update to `2bd09a761d`
   (v0.1.197)" has P1595 to P1599 and the new facts.
@@ -916,3 +920,33 @@ there.
   bot link on a headless server can now let a far place run work at the
   bot's own level, when a loopback caller links it as `kind: "computer"`.
   See P1636 in [`remote-bots.md`](remote-bots.md).
+
+## New facts at `68e42e6e61` (v0.1.198), batch 23, for proposals that exist
+
+The source is the section "Changes up to `68e42e6e61` (v0.1.198), batch
+23" of
+[`../research/features/headless-server.md`](../research/features/headless-server.md).
+Each line of the reference here is at `68e42e6e61`. This update adds no
+proposal.
+
+- **P1259 (each send gives back the server time).** A one-to-one send
+  that waits in the queue also returns `at`
+  (`server/direct-send.ts:29-31`; set at `server/index.ts:7061`,
+  `:7123`, `:7147`, `:7218`). The room lines moved to
+  `server/routes/channels.ts:528`, `:570`. `send` still reads an optional
+  `at` (`server/headless/commands.ts:146`, `:151`). The proposal stands
+  for the same reason as at `26a102f16`.
+- **P836 (the scope of a server with no desktop).** Three facts:
+  1. The npm package lists the two engine SDKs only since v0.1.197
+     (`scripts/build-npm-package.mjs:58-64`). From v0.1.194 to v0.1.196 a
+     server installed from npm could not start those engines (message of
+     `bd02156557`). If P836 takes a server into the plan, P1605 of
+     [`engines-and-accounts.md`](engines-and-accounts.md) (a release test
+     that installs the published package) covers it. This file adds no
+     copy of P1605.
+  2. A desktop cannot open a bot of an own server in place. The places
+     proxy accepts only the Cloud key (`server/places/place-proxy.ts:28-30`,
+     `:459`).
+  3. Every loopback caller of a self-hosted server is one owner of a side
+     conversation (`server/side-conversations.ts:34-36`). This is one
+     more case of the loopback trust in the main finding above.

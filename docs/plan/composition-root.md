@@ -8,7 +8,9 @@ commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
 v0.1.192; updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195,
 with the commits from `eb9059671` only. The commits from `b73c43d5e` to
 `eb9059671` are not read for this file. The commits from
-`ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
+`ed8cb7278` to `fa1a92378` are not read). Checked on 2026-12-06 at
+commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22
+(batch 23): see "New facts at `68e42e6e61` (v0.1.198), batch 23". The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -292,3 +294,40 @@ Each line of the reference here is at `26a102f16`. The new proposals are P1537 a
   expression (`server/harness/registry.ts:260`). `680813cc4b` adds
   `withOwnSignIns`. The order of the layers is a fact of that one line, and
   no test of the order was found (not searched in the tests).
+
+## New facts at `68e42e6e61` (v0.1.198), batch 23, for proposals that exist
+
+The source is the section "Changes up to `68e42e6e61` (v0.1.198), batch
+23" of
+[`../research/features/composition-root.md`](../research/features/composition-root.md).
+Each line of the reference here is at `68e42e6e61`. This update adds no
+proposal.
+
+- **P26: correction.** The fact above "It is gone at the tag
+  (`server/store.ts:269`)" is wrong at `68e42e6e61`. The store chooses its
+  registry itself again, from `OMB_THREAD_ROWS`, a remote flag and a
+  release default (`server/store.ts:269`,
+  `server/registry-dual.ts:248-255`, `server/thread-rows-switch.ts:17-25`).
+  The root starts and stops that registry through a module variable
+  (`server/index.ts:15017`, `:15133`; `server/registry-dual.ts:244`,
+  `:258-266`, `:283-285`), and the health report reads the same variable
+  (`server/cloud-health.ts:371-372`). This is one more case for our rule:
+  the root passes each back-end as a constructor argument.
+- **P26:** `server/index.ts` is 15,150 lines, and the cap of the ratchet is
+  the same number (`scripts/testing/file-size-ratchet.test.ts:19`).
+- **P87:** the order of shutdown did not change. The anchors moved:
+  `createGracefulShutdown({` is at `:15074`, `closeThreadRows()` is new at
+  `:15133`, `bus.flushWithin(1_000)` is at `:15139` and the signal
+  handlers are at `:15149`.
+- **P88:** the registry now wraps each new engine in eight layers.
+  `5cb1bf1b0d` adds `withEngineGate` (`server/harness/registry.ts:261`).
+- **P89 (build all parts before the first command):** the reference now
+  gives a part a hook for "after listen" as an argument:
+  `doctorAtStart(..., { listening: whenListening })`
+  (`server/index.ts:672`, `server/perf/launch-probe.ts:31-34`). The work
+  waits for the listener, not for a flag that the start sets by hand.
+- **P1537 (a saved engine that this version does not have):** the source
+  moved to `server/harness/registry.ts:142-144`, `:249`, `:252`.
+  `9364a21d41` (v0.1.196) brought `grokAgent` back, so the table now holds
+  only `cursorAgent`. The test of P1537 also loads settings with an id
+  that left and came back, and expects a live instance.

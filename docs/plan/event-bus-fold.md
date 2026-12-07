@@ -5,8 +5,9 @@ The proposals from the research file
 (batch 2, reference commit 3aec210; updated on 2026-12-02 with the commits
 from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on 2026-12-05 to
 commit `26a102f16`, the tag v0.1.195, with the commits from `eb9059671`
-only. The commits from 3aec210 to `fa1a92378` and from `54a74441f` to
-`eb9059671` are not read). The steps, the pull requests and the order are in
+only; and on 2026-12-06 by batch 23 at `68e42e6e61`, with the notes of
+batches 20 to 22 only. The commits from 3aec210 to `fa1a92378` and from
+`54a74441f` to `eb9059671` are not read). The steps, the pull requests and the order are in
 [`README.md`](README.md). The author decides each proposal. Then it
 becomes a decision, a pull request or a choice, and its text leaves this
 file.
@@ -122,3 +123,35 @@ proposal: the bus, the fold and the stream did not change.
   more variant of the `serde` enum, checked by the compiler on both sides.
 - **P28:** no change. The replay and the reload paths of the reference are
   the same.
+
+## The update of batch 23, at `68e42e6e61` (v0.1.198)
+
+The source is the section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
+of
+[`../research/features/event-bus-fold.md`](../research/features/event-bus-fold.md).
+Each line of the reference here is at `68e42e6e61`. The update gives no new
+proposal.
+
+- **P1 (an item identifier, and a unique index in step 8).** Since v0.1.194
+  the reference finds the activity row of a tool by its thread, its turn
+  and its item id, not by the thread and the item id
+  (`server/host/tool-turn-messages.ts:11-34`, `server/index.ts:6384`,
+  `:6411`; `5ffaf742b3`). The text items of a reply already put the turn
+  in the id, because engines use an id such as `m1` again in each turn
+  (`server/harness/text-items.ts`, section 3.4 of the research file). So
+  the unique index of P1 on `(thread_id, item_id)` holds only when the
+  item id is unique in its thread. P1 must say which: the driver or the
+  runner makes an item id that is unique in the thread, or the index is on
+  `(thread_id, turn_id, item_id)`.
+- **P27 (the runner owns the end of a turn).** The reference drops the tool
+  items of a turn at four places: the turn end, the clear of the digest
+  state, a retired turn and a detached engine
+  (`server/index.ts:6250`, `:5383`, `:2266`, `:11684`). With P27 the runner
+  that folds the turn drops them in the one step that ends the turn.
+- **Section 8, point 9 of the research (one place redacts live text).**
+  Since v0.1.198 the fold masks the saved reply, the tool input and the tool
+  output for the bot of the event (`server/index.ts:6237`, `:6294`,
+  `:6391`, `:6408`; `6a5d8a1370`). Deltas are still not masked by the
+  server (`server/harness/public-reply.ts:1-3`). If we take that point,
+  the redaction function in `bot-core` takes the bot of the thread as an
+  argument from the first version.

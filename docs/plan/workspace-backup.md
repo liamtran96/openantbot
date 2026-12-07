@@ -1,5 +1,7 @@
 # Plan: The workspace backup
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch 23. The section "New proposals from batch 23 at `68e42e6e61` (v0.1.198)" adds P1650 and new facts for P871, P1563 and P1629, with lines at `68e42e6e61`. The sections of batches 21 and 22 are at `2bd09a761d` and `68e42e6e61`.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "New proposals from the update to `26a102f16` (v0.1.195)" adds P1563 and new facts for P871, with lines at `26a102f16`.
 
 The proposals from the research file
@@ -316,7 +318,7 @@ change of the range is a new fact for a proposal that exists.
 The source is the section "Changes up to `eb9059671` (v0.1.193)" of
 [`../research/features/workspace-backup.md`](../research/features/workspace-backup.md).
 It covers the commits from `b73c43d5e` to `eb9059671` (2026-12-03, the
-tag v0.1.193). Each line of the reference here is at `eb9059671`. The 
+tag v0.1.193). Each line of the reference here is at `eb9059671`. The main session gives the P-numbers.
 
 - **P1270 (backup step, with P871 and P879). A restore that finds a
   secret in an archive tells the person.** When a restore finds a file of
@@ -505,3 +507,47 @@ prefix ZA. The main session gives the P-numbers.
   (`server/workspace-backup-databases.ts:22-24`,
   `server/cloud-backup-stage.ts:62`). This is the problem that P1533
   names: a second file of the same records needs its own filter.
+
+## New proposals from batch 23 at `68e42e6e61` (v0.1.198)
+
+The main session gives the P-numbers. The agent numbered the proposals with
+the prefix ZF. The facts are in the research file, section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`.
+
+- **P1650 (backup step, with P1563). Each setting states if a restore
+  carries it.** The schema of each setting names its scope: this
+  workspace, or this computer. A restore takes only the settings of the
+  workspace. A test lists each setting and fails for one with no scope.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a restore takes every key of `features`
+    from the archive. Only `sharedComputers` stays as the destination has
+    it, by a list of one name that a person keeps by hand
+    (`server/workspace-backup-policy.ts:7-10`, `:22`, `:32-39`). The list
+    of flags says that `allPlaces` and `moveBetweenPlaces` are read "from
+    this computer's own `config.json` only" (`docs/feature-flags.md:63-64`),
+    but a restore on a second computer copies them from the source. Judgment
+    call: no release names this. It is near "State in many places" of
+    section 5: the scope of a setting is in a document and in a second list
+    in the backup.
+  - Done when: a test restores an archive with a setting of the computer,
+    and the destination keeps its own value.
+  - Why: nobody can add a setting without a rule for the restore.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist, batch 23
+
+- **P871:** a rule of the skip list can stay after its file goes. The walk
+  still skips `perm-<id>.sock` (`server/workspace-backup.ts:108`), but
+  `8b015a5728` (v0.1.195) removed the path of that socket, and no code at
+  `68e42e6e61` makes such a name. The name `GROK_HOME` of the login check
+  (`:180`) is live: the driver of that engine uses it
+  (`server/drivers/acp/grok.ts:77`).
+- **P1563:** the flags of the places in `features` go with a restore
+  (`server/workspace-backup-policy.ts:32-39`, `server/config.ts:214`). P1650
+  proposes the rule for settings.
+- **P1629:** the memory file travels in backups, and the server masks it
+  only for its own bot (`server/workspace.ts:197-203`,
+  `shared/redact.ts:149-157`). So a backup can carry a login value of
+  another bot in clear text inside the memory. The rule of P1629 covers
+  files, not the text inside them. The secret masks of our stored text
+  must mask every held value before a backup reads it.

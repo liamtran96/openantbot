@@ -23,6 +23,10 @@ belong to the catch-up batch. The Vault fix `82cfc6526` is in that unread
 range. It is a leftover of batch 16, read at the tag, and not a change of
 this range.
 
+Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for
+the notes of the batches 20 to 22 and the cited files that change. The
+section "Changes up to `68e42e6e61` (v0.1.198), batch 23" lists it.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. Only what
 the range from `eb9059671` to `26a102f16` changes was updated. The section
 "Changes up to `26a102f16` (v0.1.195)" lists it. The ranges from
@@ -332,7 +336,11 @@ update owns no commit of this feature.
      subscription) stays in each person's own engine home on a Team Cloud
      (`:3-4`, `:49-51`). The sign-in folder of a removed coding engine has
      no driver now, and each box still masks it (`:68-69`). The list of
-     masked folders of section 9 is now at `:65-80`.
+     masked folders of section 9 is now at `:65-80`. Wrong at `68e42e6e61`
+     (v0.1.198): that engine came back in v0.1.196 (`9364a21d41`). Its
+     folder has its driver again (`server/engine-homes/layout.ts:68`), and
+     the list is at `:65-79`. See the section "Changes up to `68e42e6e61`
+     (v0.1.198), batch 23".
    - `server/workspace-backup-policy.ts`: a backup leaves out one more key
      file, the key of a connector for the other bot product (`:56-58`).
      The GitHub token rule does not change.
@@ -342,7 +350,9 @@ update owns no commit of this feature.
      This file did not read the egress gate before, and this update did
      not read it either.
    - `server/env-path.ts` drops two install folders of removed engines
-     (4 lines). `server/procs.ts` drops `brokerSocketPath` (8 lines).
+     (4 lines). Partly wrong at `68e42e6e61`: v0.1.196 (`9364a21d41`) puts
+     the folder of the engine that came back again in both lists
+     (`server/env-path.ts:32`, `:63`). Only the other folder stays out. `server/procs.ts` drops `brokerSocketPath` (8 lines).
    - `server/routes/bot-skills.ts` adds the rename of a library skill
      (`:229-247`). The import from GitHub does not change.
    - `server/host/cloud-team-host.ts` gives the engine homes a test for a
@@ -370,6 +380,68 @@ update owns no commit of this feature.
 
    The citations at `140172d88` in sections 2 to 9 were not mapped, because
    the gap from `140172d88` to `fa1a92378` is not read.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes that the batches 20, 21 and 22 wrote for
+this file, and the cited files that change in the range
+`26a102f16..68e42e6e61`. It is not a full read of the range. Each line
+number in this section is at `68e42e6e61`. No file under `server/github/`,
+`server/routes/github-sign-in.ts` or `server/bot-box/` other than its tests
+changes in the range. So the sign-in, the git of a bot and the push guard
+do not change.
+
+1. **The coding engine that the section before called removed came back**
+   (`9364a21d41`, 2026-12-05, first tag v0.1.196). Item 2 of the section
+   before is wrong for it at `68e42e6e61`:
+   - Its sign-in folder has a driver again:
+     `{ env: "GROK_HOME", home: ".grok", ..., drivers: ["grokAgent"] }`
+     (`server/engine-homes/layout.ts:68`). The comment about a retired
+     engine is gone. Each box still masks the folder. The list of masked
+     folders is at `:65-79`.
+   - `server/env-path.ts` has the install folder of that engine again, in
+     the list for macOS and Linux (`:32`) and in the list for Windows
+     (`:63`). The Cursor folder that v0.1.195 dropped stays out.
+2. **The Vault masks a login only in the text of the bots that may use it**
+   (`6a5d8a1370`, pull request #8718, v0.1.198). The GitHub token does not
+   change rule:
+   - `secretValuesFor(botId?)` (`server/vault-store.ts:590-602`) gives the
+     values that are masked in the text of one bot. It keeps each GitHub
+     token of each audience for every bot (`:595`). Only the saved logins
+     and the secrets are kept to their bots (`visibleTo`, `:596`, `:600`,
+     `:639`).
+   - `HeldSecrets.remember(value, kind, bots = "all")` (`:655`). The
+     sign-in calls it with no `bots` (`remember: (token) =>
+     heldSecrets.remember(token, "password")`, `server/index.ts:12002`), so
+     a token that the sign-in gives out is masked in the text of every bot.
+   - `scrub(text, botId?)` (`:690-703`). Text with no bot id masks every
+     value. The forms of each bot are kept in a cache of 32 entries
+     (`FORMS_CACHE_LIMIT`, `:617`, `:684`).
+   - The cap of section 4.4 does not change: at most 500 held values
+     (`FILLED_LIMIT`, `:616`). A new value removes the oldest (`:670`).
+   - `scrubHeldSecrets(text, botId?)` now takes the bot whose text it is,
+     and also masks the values of the bots that share its browser
+     (`shared/redact.ts:144`, `:151`). The shape patterns of
+     `shared/redact.ts`, before line 129, do not change.
+3. **The backup rule for the GitHub folder does not change.** The file
+   gets 15 lines for the thread rows at `:48-62`, so the GitHub rule is at
+   `server/workspace-backup-policy.ts:82-83`, and the Vault files and their
+   key are at `:71-73`.
+4. **Lines that moved** (the old lines are at `26a102f16`, or at the commit
+   that the citation names):
+
+   | File | Old | At `68e42e6e61` |
+   |---|---|---|
+   | `server/vault-store.ts` | from 14 to 588: `:221-246`, `:262-267`, `:464-469`, `:577-579`, `:582-587` | 1 higher: `:222-247`, `:263-268`, `:465-470`, `:578-580`, `:583-588` |
+   | `server/vault-store.ts` (held values, sections 4.4 and 8) | `:593`, `:635-637` (at `140172d88`) | `:616` (the cap), `:670` (the removal of the oldest) |
+   | `server/routes/bot-skills.ts` | `:106-111` | `:107-112` (one import at `:17`) |
+   | `server/index.ts` (the composition) | `:12034` (at `140172d88`) | `:12002` |
+   | `server/workspace-backup-policy.ts` | `:44`, `:51-52` (at `140172d88`) | `:82-83` (GitHub), `:73` (Vault) |
+   | `server/env-path.ts` | from 32 to 61; from 62 | 1 higher; 2 higher. `resolveCliSpawn` is at `:458`, and the `.cmd` rule at `:238-241`, `:449` |
+   | `server/engine-homes/layout.ts` | from 70 | 1 lower |
+
+5. **Problems of section 5:** "A feature added, then removed or reversed"
+   for the engine that went in v0.1.195 and came back in v0.1.196.
 
 ## 2. Files read completely
 
