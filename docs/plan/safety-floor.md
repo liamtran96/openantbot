@@ -22,6 +22,10 @@ folder.
   prefix or a wrapper (P970, P971). It repaired no "Problem in the reference"
   of this file. A line number at `fa1a92378` says so. The commits from
   `e1cc6a290` to `238f2c67e` are not read yet.
+- **Updated on 2026-12-07 to reference commit `68e42e6e61`** (the tag
+  v0.1.198, batch 23). The floor files have no change, and no proposal
+  changes. The part "Update to `68e42e6e61` (v0.1.198), batch 23" at the end
+  says why.
 - **The main finding:** the safety floor is a fixed list of shell commands
   that the server never allows by itself. It changes only an automatic
   allow, it is off by default, and it does nothing on a Windows server. The
@@ -270,3 +274,21 @@ main session gives the P-numbers.
   `:592` and `:587` is `:597`. `:19-23` did not move.
 - **P388:** not repaired. `drivers/permission-command.ts` has no diff from
   `238f2c67e` to `fa1a92378`.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23". Each line of the reference here is at `68e42e6e61`.
+
+- The floor, the decision log, the automatic allow and the admin activity
+  log have no diff from `fa1a92378` to `68e42e6e61`
+  (`safety-floor.ts`, `safety-floor-gate.ts`, `decision-log.ts`,
+  `drivers/permission-command.ts`, `auto-approve.ts`, `admin-activity.ts`,
+  `admin-audit-plan.ts`, `routes/status.ts`). Each proposal stays open as it
+  is, and the line numbers in these files stay true. The cites of
+  `index.ts` and of other files were not mapped.
+- The bot safety digest is faster (`bot-safety-digest.ts:17-66`,
+  `947bc286c6`), and `bots-text.ts` is now the class `RegistryText`
+  (`37ad3184ba`). Both now have tests. This file has no proposal on the
+  digest, because our store writes each bot row in a transaction. No new
+  proposal.

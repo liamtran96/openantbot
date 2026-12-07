@@ -44,6 +44,12 @@ file. For the update to `54a74441f`, three readers read the commits of the
 range that change a cited file, and the writer checked each new line
 against the code.
 
+Updated on 2026-12-07 to commit `68e42e6e61`, the tag v0.1.198 (batch
+23). The notes of batches 20 to 22 were checked against the code at
+`68e42e6e61`. The section "Changes up to `68e42e6e61` (v0.1.198), batch
+23", at the end of this file, has the result. Change 48 and the cites of
+`server/drivers/acp/grok.ts` are corrected in place.
+
 In quoted text from the reference project, `<product>` replaces the product
 name of the reference project.
 
@@ -975,8 +981,12 @@ Release notes of v0.1.195, section "MCP":
     deleted. One SDK coding engine replaces them
     (`server/drivers/grok-build/`). Release note of v0.1.194: "There are no
     `<product>` approval cards on" that engine.
-    - Change 3 (a 30 s wait for the MCP catalog of one ACP engine) is now
-      history. Its file is gone.
+    - Changed in v0.1.196 (`9364a21d41`): the ACP engine of
+      `server/drivers/acp/grok.ts` is back, next to the SDK coding engine.
+      Its driver kind is `grokAgent` (`server/drivers/acp/grok.ts:507` at
+      `68e42e6e61`). The Cursor ACP engine stays retired. So change 3 (a
+      30 s wait for the MCP catalog of that engine) is true again. See the
+      section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
     - The SDK coding engine reads the servers of a turn in the ACP form and
       converts them to the record of its SDK
       (`server/drivers/grok-build/agent-host.ts:76-84`, `:140`, `:152`).
@@ -1475,7 +1485,8 @@ Codex details (`server/drivers/codex-mcp-names.ts`, `codex-mcp-startup.ts`):
 One ACP engine with a tool selection waits for its selected MCP catalog
 before it sends the prompt. Since v0.1.186 the limit is 30 s
 (`REMOTE_MCP_STARTUP_MS`), not 10 s (`server/drivers/acp/grok.ts:584`,
-`:603`, change 3).
+`:603`, change 3). The engine was retired in v0.1.194 and returned in
+v0.1.196. At `68e42e6e61` the lines are `:589` and `:608`.
 
 **Why one engine is an exception (v0.1.101).** The commit `ddab4356b` says
 that each engine except Claude Code reaches URL servers through the
@@ -2491,13 +2502,18 @@ Not verified in the update to `e1cc6a290`:
   whether backups include `<data>/tool-list-records/`.
 - How often the 2,000-byte fit leaves out a real tool on Gemini CLI or
   Antigravity.
+- Changed in v0.1.196 (`d127b14d0d`): a list that cannot fit its share
+  now removes its largest tools (`server/tool-list-budget.ts:9-11`,
+  `:239-258` at `68e42e6e61`). The claim "no tool is removed" below is
+  history.
 - The fit rules of `server/tool-list-budget.ts` ("no tool is removed",
   "calls are checked against the full schema") come from the commit
   message. At `54a74441f` the code comment says the same
   (`server/tool-list-budget.ts:8-9`). The engine itself can still drop
   tools past its budget.
 - That the ACP engine of `server/drivers/acp/grok.ts` stops a server with
-  its own `startup_timeout_sec` (code comment, `:582-583`).
+  its own `startup_timeout_sec` (code comment, `:582-583`, at `68e42e6e61`
+  `:587-588`).
 - A gap in our changelog: the row v0.1.186 of section 8 of
   `docs/research/changelog.md` does not have the release line "Servers
   that can't sign in apps say why on the Sign in card."
@@ -2580,3 +2596,113 @@ From the update to `26a102f16` (v0.1.195):
   `server/drivers/codex.ts` and `server/drivers/acp/core.ts` were not
   mapped to `26a102f16`. v0.1.195 moves Claude bots to the Claude Agent
   SDK, and that change was not read for this file.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. Batch 23 checked the notes of batches 20,
+21 and 22 that name this file against the code at `68e42e6e61`. Most notes
+were already in this file. It also read the diff `26a102f16..68e42e6e61`
+of each cited file of the section "Changes up to `26a102f16`". The report
+is `.research/security-mcp.md` in the batch-23 worktree.
+
+49. **The signed-in CLI engine is back** (`9364a21d41`, v0.1.196). The
+    ACP engine of `server/drivers/acp/grok.ts` (667 lines) is again next
+    to the SDK coding engine. Its driver kind is `grokAgent` (`:507`). The
+    Cursor ACP engine stays retired. Change 48 is corrected in place.
+    - With a tool selection, the engine checks its MCP catalog before the
+      prompt. The servers that it may have are the built-ins of the turn
+      and the person's servers (`:581-586`). A server outside the
+      selection, a tool outside it, or a selected server that is not
+      ready stops the turn (`:595-605`). The wait is
+      `REMOTE_MCP_STARTUP_MS` (`:589`, `:608`). So change 3 is true again.
+    - The support table has `grokAgent: "native-and-mcp"` again
+      (`shared/tool-scope-support.ts:5`). The SDK coding engine stays
+      `mcp`.
+50. **A tool list can now omit tools** (`d127b14d0d`, v0.1.196). This
+    is for the native Antigravity CLI, the only engine with a session tool
+    budget.
+    - A list that is still over its share at its shortest removes its
+      largest tools, never one of `PROTECTED_TOOLS`, until it fits
+      (`server/tool-list-budget.ts:9-11`, `:239-258`). The protected tools
+      stay, also when they alone are over the share (`:236-238`).
+    - A list removes tools only when the session is more than
+      `TOOL_KEEP_HEADROOM` (2,000 bytes) over the budget
+      (`server/tool-list-budget.ts:21-24`;
+      `server/drivers/own-mcp-session-budget.ts:41-59`).
+    - When the session cannot fit, the relayed servers yield first. These
+      are the connected apps, the person's own servers and the computer
+      bridges (`server/drivers/session-tool-budget.ts:24`). A server of the
+      reference behind a tool-selection gate keeps its place (`:47-57`,
+      `:90-93`).
+    - The names of the tools that a list removes go only to the server
+      log (`server/tool-list-budget.ts:260-264`;
+      `server/tool-list-share.ts:57-58`). The bot and the person are not
+      told.
+    - So the claim "no tool is removed" of section 9 is history (marked in
+      place). Plan P763.
+    - Problem of changelog section 5: "The size of the tool list of one
+      turn" comes again. A person's server is now one of the first to lose
+      tools.
+51. **A card value is held for one bot** (`6a5d8a1370`, v0.1.198). A value
+    that a card saves as a secret reference is held for the mask only for
+    the bot of the card (`server/secret-vault.ts:105-110`). Whether a value
+    that is saved in the config of a shared MCP server then shows unmasked
+    in the tool output of a second bot is not verified (see "Not verified
+    in this update" below).
+52. **Facts from the notes of batch 20 that stay true.**
+    - `AGENTS_MCP_ENV` is still at `server/drivers/agents-mcp-env.ts:6-13`
+      (13 lines). Its list now also names `OMB_SPEECH` and
+      `OMB_VIDEO_GENERATION` (`:8-9`).
+    - The SDK coding engine raises no approval requests
+      (`server/drivers/grok-build/driver.ts:62-66`). With a tool selection
+      it loads none of the person's own MCP servers (`:68-74`).
+    - `scripts/mcp-server.ts`, `server/mcp-registry.ts`,
+      `server/drivers/chat-mcp-tools.ts`, `server/drivers/turn-mcp.ts`,
+      `server/tool-usage.ts`, `server/drivers/codex-mcp-mount.ts`,
+      `server/mcp-tool-menu.ts`, `server/drivers/codex-tool-search.ts` and
+      `server/host/team-connections-host.ts` did not change from
+      `26a102f16` to `68e42e6e61`.
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`. A cite at an older commit needs the
+rules of its own section first.
+
+| File (lines at `68e42e6e61`) | Rule |
+|---|---|
+| `server/tool-list-budget.ts` (289) | from 10: +2, from 19: +7, from 227: +8, from 236: +9, from 241: +15, from 243: +21 |
+| `server/drivers/session-tool-budget.ts` (110) | from 78: +1, from 92: +4 |
+| `server/drivers/acp/core.ts` (1514) | from 93: +1, from 126: +2, from 361: +3, from 365: +1, from 1418: -17 |
+| `server/routes/bot-patch.ts` (863) | from 7: +1, from 246: +24 |
+| `server/routes/bots-create.ts` (327) | from 68: +2, from 129: +4, from 241: +5 |
+| `server/drivers/agents-call.ts` (860) | from 83: -1 |
+| `server/contracts.ts` (729) | from 304: +1 |
+| `server/secret-vault.ts` (304) | from 12: +2, from 271: +4, from 273: +5 |
+| `server/request-auth.ts` (834) | from 706: +4 |
+| `server/env-path.ts` (470) | from 32: +1, from 62: +2 |
+| `server/workspace-backup-policy.ts` (187) | from 48: +15 |
+| `server/tool-list-share.ts`, `server/chat-apps-mcp.ts`, `server/drivers/codex.ts`, `server/drivers/claude.ts`, `server/drivers/pi.ts`, `server/store.ts`, `server/config.ts`, `server/host/secret-cards.ts` | edits in place, no shift |
+
+Cites of "Changes up to `26a102f16`" that move:
+
+| Cite at `26a102f16` | Line at `68e42e6e61` |
+|---|---|
+| `server/routes/bot-patch.ts:400-401` | `:424-425` |
+| `server/routes/bots-create.ts:175` | `:179` |
+| `server/drivers/agents-call.ts:821-825` | `:820-824` |
+| `server/tool-list-budget.ts:44-47` (`PROTECTED_TOOLS`) | `:51-54` |
+| `server/index.ts:7767`, `:9639` | `:7766`, `:9638` (edited: a lent computer primes its memory. The claim stays) |
+| `server/drivers/acp/grok.ts:584`, `:603`, `:582-583` (at `e375e704e`) | `:589`, `:608`, `:587-588` |
+
+`server/index.ts:6392`, `server/drivers/codex.ts:449`, `:502`, `:536`,
+`:1258`, `:1295`, `server/drivers/grok-build/driver.ts:62-74` and
+`shared/tool-scope-support.ts:4-9` do not move.
+
+### Not verified in this update
+
+- Whether a card value that is saved in the config of a shared MCP server
+  shows unmasked in the tool output of a second bot.
+- Whether the native Antigravity CLI drops a tool when the session is
+  within `TOOL_KEEP_HEADROOM`. The figures come from the code comment
+  (`server/tool-list-budget.ts:1-11`, `:21-24`).

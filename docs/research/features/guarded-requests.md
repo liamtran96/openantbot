@@ -12,6 +12,11 @@ range). The section "Changes up to `26a102f16` (v0.1.195)" has the new
 facts. The table "Files read in ranges" of section 2 keeps its ranges at
 `eb9059671`.
 
+Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag v0.1.198,
+with the notes that batches 20 and 22 left for this file. The section
+"Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of this file
+has the new facts and the lines that moved from `26a102f16`.
+
 The rows of [`../reference-features.md`](../reference-features.md) that this
 file covers:
 
@@ -1127,3 +1132,80 @@ Not verified:
 - At `26a102f16`: whether any place logs an enrolment, a link or a refusal
   of a listed site. The connector path of the gate does not call `refuse`
   (`server/bot-box/egress-gate.ts:77-80`, `:101-117`, `:140-152`).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 checked the notes that batches 20 and 22 left for this file
+against the reference at `68e42e6e61` (the tag v0.1.198). Each line number
+in this section is at `68e42e6e61`. The guarded send, the request fence,
+the external runtime and loopback trust do not change in behaviour from
+`26a102f16` to `68e42e6e61`. Two files that this file cites change around
+them.
+
+| Change | Commit | Tag | File and line |
+|---|---|---|---|
+| Two update routes need the desktop token on a loopback call, as the other mutating routes do | `5cb1bf1b0d` | v0.1.198 | `server/request-auth.ts:706-709`, `:794-796` |
+| The access gate of a bot finds one routine or one run by its id, not by a list of all of them | `464a8dcacc` | v0.1.198 | `server/host/bot-access-gate.ts:13`, `:127-128` |
+
+1. **The update routes** (`5cb1bf1b0d`). `mutatingPublicRoute` now also
+   names `/api/updates/engines` and `/api/updates/hold`
+   (`server/request-auth.ts:706-709`). The comments say that the first
+   "Tells how many chats answer and asks npm for engine versions", and
+   that the second "Holds this server's restart for an update". Each is
+   "Update all's, never a local program's" or "the updater's". On a server
+   with a desktop token, a loopback call to these paths with no desktop
+   owner token gets 403 `serverError.auth.desktopOrPaired`
+   (`:794-796`).
+2. **The access gate of a bot** (`464a8dcacc`). The gate finds the
+   routine with `heldRoutineOf` and the run with `runOf`
+   (`server/host/bot-access-gate.ts:127-128`). Before, it listed all
+   routines or all runs for each request. It uses them only to find the
+   target bots of a routine path (`:72-73`, `:83`). `relayedSendRefusal`,
+   the check of the person that a guarded send names on a Team Cloud, does
+   not change. It is now at `:104-109`.
+3. **The notes of batch 20 on the request gate** are in the section "From
+   other groups of this update: the request gate" above. They stay true.
+   Their lines after `server/request-auth.ts:705` move by 4 (table below).
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`, from the hunk headers of
+`git diff -U0 26a102f16 68e42e6e61`. The map starts from the line as it is
+at `26a102f16`. A cite in the plan file moves in the same way.
+
+- `server/request-auth.ts` (834 lines): each line from `:706` moves by +4.
+  `:737` is `:741`, `:758-761` is `:762-765`, `:790-792` is `:794-796`,
+  `:793-816` is `:797-820`, `:806-808` is `:810-812`, `:806-809` is
+  `:810-813`, `:811-819` is `:815-823`, `:823-829` is `:827-833`. The
+  lines up to `:705` (`:26-28`, `:43-68`, `:83-85`, `:104-127`, `:206-209`,
+  `:352-354`, `:383-384`, `:402-404`, `:464`, `:587-594`) do not move.
+- `server/host/bot-access-gate.ts`: each line from `:13` moves by +1.
+  `:103-108` is `:104-109`.
+- `server/index.ts`: `:753` is `:754`, `:756` is `:757`, `:758-760` is
+  `:759-761`, `:761-772` is `:762-773`, `:1053-1067` is `:1051-1065`,
+  `:1093-1102` is `:1091-1100`, `:1104-1108` is `:1102-1106`, `:1617-1642`
+  is `:1615-1640`, `:1620-1623` is `:1618-1621`, `:1624-1626` is
+  `:1622-1624`, `:1750-1762` is `:1748-1760`, `:1764-1769` is
+  `:1762-1767`, `:1881-1887` is `:1879-1885`, `:2190-2193` is
+  `:2188-2191`, `:7551` is `:7549`, `:7556` is `:7554`, `:7580` is
+  `:7578`, `:8127` is `:8126`, `:11897` is `:11896`, `:12719-12729` is
+  `:12718-12728`, `:12968-12986` is `:12967-12985`, `:13489-13490` is
+  `:13488-13489`, `:13586-13635` is `:13585-13634`, `:14599-14623` is
+  `:14598-14622`, `:14613-14616` is `:14612-14615`, `:14928-14933` is
+  `:14927-14932`, `:14948-14951` is `:14947-14950`. `:7077-7087`: its
+  first lines are inside a changed hunk, not mapped.
+- `server/routes/bot-patch.ts`: `:572` is `:596`, `:604` is `:628`.
+- `server/workspace-backup-policy.ts`: `:72-73` is `:87-88`.
+- `docs/self-hosting.md`: `:1744-1753` is `:1747-1756`, `:1759` is
+  `:1762`, `:1766-1770` is `:1769-1773`.
+- Changed in the range and not mapped: `server/store.ts`, `server/cli.ts`
+  and `server/request-auth.test.ts` (not read). In
+  `packages/phone-protocol/src/approval-mode.ts` the engine that came back
+  in v0.1.196 (`9364a21d41`) only joins two lists of driver kinds (the
+  engines with an edits mode and the engines with a native mode). The
+  level compare of a thread (`:56-62`) does not change.
+
+### Not verified
+
+- The other cites of `server/index.ts` that are short (`:NNNN` after
+  another path) are not mapped.

@@ -281,3 +281,40 @@ No older proposal is wrong or not needed after this range.
   disagree.
 - **P403.** The Send has no secret path of its own. Only the id of the
   draft goes to Gmail (`server/email-draft-card.ts:263-267`).
+
+## The catch-up of batch 23 at `68e42e6e61` (v0.1.198)
+
+The research is in the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23" of
+[`../research/features/chat-widgets-and-proposals.md`](../research/features/chat-widgets-and-proposals.md).
+It checks the notes that batch 20 left for this feature. Each line of the
+reference here is at `68e42e6e61`. This update has no new proposal. No
+proposal of this file is overtaken.
+
+### New facts for proposals that exist
+
+- **P404.** The rule "a change applies at once with Undo" now names the
+  skills, the profile, the model, the team setup and the team memory
+  (`server/direct-apply.ts:1-2`). A Confirm card opens in a Cloud home
+  turn that a guest drove, and also in one that a webhook started
+  (`:3-4`; `server/host/outside-lineage.ts:73-79`, `:81-94`). In such a turn the bot's own learned-skill writes still apply
+  at once (`:4-5`, `:23-27`; `server/index.ts:13382`). P1464 of
+  [`skills.md`](skills.md) proposes that such a write waits for the owner
+  too. P404 follows the reference for the profile only, so it does not
+  change.
+- **P395.** The team memory card has a new form since v0.1.194: Forget or
+  Keep, for a removal (`server/team-memory-requests.ts:99-131`, `:155`;
+  `packages/phone-protocol/src/wire.ts:641-642`). The answer rule of cards
+  lets only an admin answer each team memory card
+  (`server/index.ts:1057-1058`). This is one more card kind that the one
+  answer function must know.
+
+**Lines that moved.**
+
+- `server/index.ts:1047-1061` (the main finding, P394, P395, at
+  `96ff84455`) is `:1051-1065`.
+- `server/index.ts:11886` (P395, at `26a102f16`) is `:11885`.
+- `server/direct-apply.ts:17-20` (P404, at `96ff84455`) is `:18-21`, and
+  `server/index.ts:3037-3039` is `:3038-3039`.
+- The files of the widget path, the proposal cards and the Gmail draft
+  card do not change in `26a102f16..68e42e6e61`.

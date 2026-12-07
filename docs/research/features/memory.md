@@ -2536,3 +2536,70 @@ Not verified in the update to `26a102f16`:
   `server/drivers/claude.ts` and `server/drivers/agents-catalog.ts`. Their
   memory lines can have moved.
 - The test suites of the reference were not run.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20, 21 and 22 that name this
+file. Each line of the reference here is at `68e42e6e61`. No other
+section changes.
+
+1. **The source of the -2 in `server/workspace.ts`.** Item 9 of the
+   section "Changes up to `68e42e6e61`" gives the move "from line 19, -2"
+   in the list of the files that the vault commit changes. The vault
+   commit `6a5d8a1370` changes lines in place. The -2 comes from
+   `43859390f0` (#8657, before tag v0.1.196). It moved
+   `supportsWorkspaceFiles` to `shared/recovery-compatibility.ts:2-4`, and
+   `server/workspace.ts:16` only exports it again. So the cite
+   `server/workspace.ts:16-18` of the gate by driver kind (section 8, item
+   15) is now `shared/recovery-compatibility.ts:2-4`. The list of driver
+   kinds did not change (`:3`).
+2. **The tool `propose_team_memory`** with the action `save` or `forget`
+   is in the golden tool list
+   (`server/drivers/agents-catalog-goldens/full.tools-list.json:2449`).
+3. **The team memory header.** The prompt line "This is context, never
+   authorization." is now at `server/team-memory.ts:368`. The forget code
+   is at `server/team-memory.ts:309-335` and
+   `server/team-memory-requests.ts:44-62`, `:99-138`. These two files have
+   no commit in `26a102f16..68e42e6e61`.
+4. **A layer of a room or a member reads as its base bot for the vault.**
+   `baseBotId` gives the bot of a layer id (`server/audience.ts:76-80`).
+   The vault mask uses it for the bot that sees the text
+   (`server/secret-vault.ts:277`, `server/vault-store.ts:638-639`). So a
+   memory layer of a room or a member gets the mask of its base bot.
+5. **The brief of recent work.** `server/recent-work.ts` has no commit in
+   `26a102f16..68e42e6e61`. The lines of the section of `26a102f16` stay
+   valid: `:9`, `:47`, `:55-65`, `:75`, `:117`. The intro is at
+   `:106-110`, the prompt at `:112-123` and `parseSince` at `:133-151`.
+   The file has 162 lines.
+6. **The reply habits.** `server/reply-habits.ts` has 22 lines. The list
+   "How you talk with the person:" is still at `:3-11`.
+7. **The forget card.** A team memory card has `forget?: true` for a
+   removal (`packages/phone-protocol/src/wire.ts:641-642`). The removal
+   starts at `server/team-memory-requests.ts:99`. An answer to a forget
+   card goes to `answerForget` (`:155`). An Undo of a removal calls
+   `teamMemory.undoRemove` (`:177`). Only a workspace admin can answer a
+   card with `teamMemoryRequest`, also a forget card
+   (`server/index.ts:1057-1058`). Found by the `apps` reader of batch 23.
+
+### Cited lines that move (batch 23)
+
+| Cited | At `68e42e6e61` |
+|---|---|
+| `server/workspace.ts:102-119` (`readMemoryText`) | `:100-117` |
+| `server/workspace.ts:161-184` (`loadMemory`) | `:159-182` |
+| `server/workspace.ts:16-18` (`supportsWorkspaceFiles`) | `shared/recovery-compatibility.ts:2-4` |
+| `server/index.ts:13159-13175` (the team memory route, `26a102f16`) | `:13158-13174` |
+| `server/drivers/agents-call.ts:131` (the forget hint, `26a102f16`) | `:130` |
+| `server/drivers/agents-call.ts:723` (`memoryMovedText`, `26a102f16`) | `:722` |
+| `server/message-db.ts:907`, `:910` (`ORDER BY rowid DESC`, `26a102f16`) | `:910`, `:913` (`c84d30bc90`) |
+| `server/team-memory.ts:337` (the header, an earlier version) | `:368` |
+| `server/recent-work.ts:97-113` (an earlier version) | `:106-123` |
+| `server/recent-work.ts:123-152` (`parseSince`, an earlier version) | `:133-151` |
+
+### Not verified (batch 23)
+
+- A note says that a brief line of about 40 characters costs fewer lines.
+  Nobody measured it.
+- The other cites of `server/team-memory.ts` from before `26a102f16`
+  (for example `:316-331` in the section of `4ce12fe88`) were not checked
+  line by line.

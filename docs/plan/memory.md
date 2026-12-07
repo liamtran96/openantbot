@@ -39,7 +39,7 @@ where a line says "ours". All other paths are in the reference project.
   - Why: follows the order of the reference
     (`docs/plans/2026-09-25-memory-layer.md:158-169`) and our size rule.
   - Source: `server/memory-store.ts:46-111`, `:235-277`;
-    `server/workspace.ts:161-184`, `:405-457`, `:598-644`.
+    `server/workspace.ts:159-182` (at `68e42e6e61`), `:405-457`, `:598-644`.
 - **P205 (decision, extends the D8 item "Memory"). What the reference really
   built.** The files: `MEMORY.md` (loaded, 200 lines and 24,000 bytes),
   topic files with a header (not loaded; an index of 40 topics and 2,000
@@ -113,7 +113,8 @@ where a line says "ours". All other paths are in the reference project.
   words.** The prompt builder redacts the memory text that it loads, so a
   secret that an engine wrote with its own file tools never reaches a
   prompt. The words of a forget are kept as a hash or redacted.
-  - Why: `loadMemory` has no redaction (`server/workspace.ts:161-184`), and
+  - Why: `loadMemory` has no redaction (`server/workspace.ts:159-182` at
+    `68e42e6e61`), and
     the forgotten words are kept with no redaction
     (`server/profile-learned.ts:110-117`).
 - **P212 (step 15). Capture writes only items with evidence.** A decision or
@@ -558,3 +559,12 @@ covers the backup.
 ### Lines that moved
 
 - `server/workspace.ts`: from line 19, -2. So `:161-184` is `:159-182`.
+
+### Batch 23
+
+- The -2 in `server/workspace.ts` comes from `43859390f0` (#8657, before
+  tag v0.1.196), not from the vault commit. It moved
+  `supportsWorkspaceFiles` to `shared/recovery-compatibility.ts:2-4`.
+  `server/workspace.ts:102-119` is now `:100-117`. Each line is at
+  `68e42e6e61`. The research file has the section "Changes up to
+  `68e42e6e61` (v0.1.198), batch 23". No proposal changes.

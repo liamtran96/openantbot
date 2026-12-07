@@ -10,6 +10,12 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 
 Read at nine commits:
 
+- Updated on 2026-12-07 at commit `68e42e6e61`, the tag v0.1.198 (batch
+  23): the section "Changes up to `68e42e6e61` (v0.1.198), batch 23", at
+  the end of this file, brings in the notes of batches 20 to 22 that were
+  not in this file, and the corrections. It marks the broker socket as
+  gone (v0.1.195). It corrects the far-work rule of the bot link and the
+  tailnet rule of the headless CLI (v0.1.198).
 - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198: the
   section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes, with
   lines at `68e42e6e61`. Three readers read the two commits of the range
@@ -133,7 +139,9 @@ The special terms, each one time:
 - **Full access.** The highest level. The engine runs in its own no-ask mode,
   and the server approves what is left.
 - **Permission broker.** A local socket. The engine sends its permission
-  requests to the server through it.
+  requests to the server through it. The socket of Claude is gone in
+  v0.1.195 (`8b015a5728`): the asks now come in the server process
+  (`server/drivers/claude-asks.ts`).
 - **Card.** A box in the chat that asks the person to approve, answer or type
   a secret.
 - **Safety floor.** An optional list of shell commands (for example "delete
@@ -1145,7 +1153,9 @@ The full rows are in [`remote-bots.md`](remote-bots.md), "Changes up to
    shell can turn on a link to a place that it chooses. That place then
    gets the bot roster in each hello (`link.ts:188`). This is the risk of
    P99, now with up to 10 links (`link.ts:713`).
-7. **The limits of far work are for each place.** A place that other
+7. **The limits of far work are for each place.** Changed in v0.1.198
+   (`2bd1249da9`): see "Corrections in place", item 2, of "Changes up to `68e42e6e61`
+   (v0.1.198), batch 23". At `2bd09a761d`: a place that other
    places only ask runs their work with no limit (`server/index.ts:1405`,
    `server/bot-link/far-side.ts:75-77`, `:111`). See
    [`remote-bots.md`](remote-bots.md), item 2 of its problems.
@@ -1211,8 +1221,15 @@ or the hash of the session id for a device with no email
    `open` puts the error in `failures` (`:187-192`). Plan P1594.
 5. The comment at the top of the file says that with `tailscale serve`
    "nothing is bound here" (`:1-2`). That is now not true for a serve on
-   8443 or 10000. The headless CLI does not use this path (see
-   [`headless-server.md`](headless-server.md)).
+   8443 or 10000. At `2bd09a761d` the headless CLI did not use this path
+   (see [`headless-server.md`](headless-server.md)). Changed in v0.1.198
+   (`e504dafb80`): the CLI command `serve --tailscale` with a serve on 8443 or
+   10000 sets `OMB_TAILNET_SERVED` (`server/cli.ts:751`). Then
+   `tailnetShareFromEnv` asks for the interface listener too
+   (`server/tailnet-listener.ts:66-68`, `:75`). So the CLI now binds the
+   listener at the server port beside the serve, with the same peer check
+   and `Host` guard. Its failure is still hidden by `error: null`
+   (`:241`), so P1594 now covers the CLI too.
 
 ### The list of a person's own places (`195b34604c`)
 
@@ -2054,7 +2071,12 @@ that a bot change "consent-gates" the start of Full.
 `server/routes/bot-patch.ts:539-540` says that Full "applies from any client
 that can reach this API".
 
-**The broker socket.**
+**The broker socket.** Gone in v0.1.195 (`8b015a5728`). At `68e42e6e61`
+no file of `server/` names `brokerSocketPath` or `permission-proxy`. The
+asks of Claude come in the process, through the callback `canUseTool` of
+the SDK (`server/drivers/claude-asks.ts`). A `perm-*.sock` name is left
+only in the backup filter (`server/workspace-backup.ts:108`) and in a test.
+The four items below are history (at an older commit):
 
 1. On Unix it is `DATA_DIR/perm-<tag>.sock`. On Windows it is a named pipe
    in the global namespace (`server/procs.ts:729-735`).
@@ -2376,8 +2398,8 @@ Each point has a reason.
   - the Vault key is beside the Vault (`server/vault-store.ts:206-217`),
   - a bot shell can use the service routes, with the Full-access gap
     (`server/request-auth.ts:33-39`),
-  - the broker socket accepts any process of the same user
-    (`server/drivers/claude.ts:519-563`),
+  - the broker socket accepted any process of the same user
+    (`server/drivers/claude.ts:519-563`). Gone in v0.1.195 (`8b015a5728`),
   - a phone's key is plain text in `config.json` (`server/routes/config.ts:574-575`),
   - `credentials.bin` may use a fixed key on Linux (`electron/main.mjs:390`),
   - a Full bot can read the saved terminal session (`SECURITY.md:32-34`).
@@ -2417,7 +2439,7 @@ the code at `ed8cb7278`:
 13. The safety floor is off by default and does nothing on Windows
     (`server/safety-floor-gate.ts:14-39`).
 14. The broker socket: mode `0600`, a bind that fails closed, no caller check
-    (`server/drivers/claude.ts:519-563`).
+    (`server/drivers/claude.ts:519-563`). Gone in v0.1.195 (`8b015a5728`).
 15. The removal of the idle rule in `ec5693ceb` (the diff to its first
     parent removes `SESSION_IDLE_MS`).
 16. No confirmation before Full in the UI (`PermissionsSection.tsx:44-59`),
@@ -2452,7 +2474,9 @@ the code at `ed8cb7278`:
   bot.
 - The permission paths of the other engines: ACP, Codex, the chat engines
   and Pi.
-- Whether a bot can reach the broker socket from inside the bot box. The
+- Answered by a removal: the broker socket is gone in v0.1.195
+  (`8b015a5728`). The text that follows is history.
+  Whether a bot can reach the broker socket from inside the bot box. The
   mount is read-write, but nobody ran it. Partly answered at `238f2c67e`: the
   test `server/bot-box/ask-socket.linux.test.ts` (69 lines, already there
   at `ed8cb7278`) runs the permission proxy in a real box on Linux, and it
@@ -2514,3 +2538,200 @@ the code at `ed8cb7278`:
 - At `2bd09a761d`: whether other local accounts of a remote machine reach
   the loopback port of the server in practice. Not run.
 - At `2bd09a761d`: the race of the setup lock. From reading only.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. Batch 23 checked the notes of batches 20,
+21 and 22 that name this file against the code at `68e42e6e61`. Most notes
+were already in this file. This section adds the facts that were not, and
+corrects the claims that changed. The report is
+`.research/security-mcp.md` in the batch-23 worktree.
+
+### Corrections in place
+
+1. **The broker socket is gone.** Commit `8b015a5728` (v0.1.195) removes
+   it. At `68e42e6e61` no file of `server/` names `brokerSocketPath` or
+   `permission-proxy`. A `perm-*.sock` name is left only in the backup
+   filter (`server/workspace-backup.ts:108`) and in a test
+   (`server/bot-box/plan.test.ts:20`). This update marks the old text in
+   five places. They are the glossary, section 3.9 ("The broker socket"),
+   the problem list of section 8, key claim 14 and section 9.
+2. **Far work on a server or a Cloud.** Item 7 of "The bot link with
+   several links" is not true at v0.1.198 (`2bd1249da9`). The one rule is
+   `linkConfines` (`server/bot-link/far-side.ts:142-146`):
+   - A computer confines work from each other place, unless the person
+     gave that place the commands grant (`:3-6`, `:144`).
+   - A server or a Cloud runs work from the person's computer at the bot's
+     own level (`:7-8`, `:145`). Work from another server or Cloud is
+     confined, unless the person named that place in
+     `bot-link-commands.json` on this place (`:8-9`).
+   - Work whose place is not known is confined (`:10`, `:143`).
+   - Confined work gets no shell, no computer use and no write outside its
+     working folder (`:11-13`). A confined turn of the Claude engine runs
+     at `edits`. A confined turn of Codex runs at `ask`. A turn at `ask`
+     stays at `ask` (`:151-156`).
+   - The kind of a place comes from the record of this place
+     (`server/bot-link/link-peers.ts:58`), never from the hand-off
+     (`far-side.ts:15-19`).
+3. **The headless CLI keeps a tailnet listener beside a serve on 8443.**
+   Item 5 of "The tailnet listener beside a serve on 8443" said that the
+   headless CLI does not use this path. Since v0.1.198 (`e504dafb80`) it
+   does (`server/cli.ts:751`; `server/tailnet-listener.ts:66-68`, `:75`).
+   This update corrects item 5 in place.
+
+### New facts
+
+1. **The grant file.** `bot-link-commands.json` is `{v: 1, places}`, mode
+   0600, written atomically (`server/bot-link/link-grants.ts:14-16`,
+   `:25`). Each place starts with no grant. A link and the switch "My
+   places work together" never write it (`:5-7`). A place that links again
+   with another identity starts with no grant (`:6-7`).
+2. **The loopback switch can name a computer (the risk of P99).** The
+   switch body names the kind of the far place as `server` or `computer`
+   (`server/routes/bot-link.ts:38`). The switch still admits each loopback
+   caller whose trust is not `service` (`server/index.ts:3845`, `local`).
+   A place with no recorded kind is a `computer`, unless this place is its
+   dialer (`server/bot-link/link-peers.ts:58`). So on a self-hosted server
+   with the default owner loopback trust, a bot's shell can link a place
+   that it chooses as a `computer`. Work from that place then runs at the
+   bot's own level on this server (`far-side.ts:145`). This is derived from
+   the code and not tested.
+3. **Two rules of "other people".** The gate `single()` counts only guests
+   (`server/own-home.ts:51`, `server/sessions.ts:436-439`).
+   `hasOtherPeople()` also counts a device that is paired only to chat and
+   that is not one of the person's own devices (`server/sessions.ts:464-467`).
+   The second rule decides who speaks in a reaction (`server/index.ts:866`).
+4. **The ended links keep tokens.** `bot-link-ended.json` keeps at most 10
+   ended links with their tokens in clear text, mode 0600
+   (`server/bot-link/link-peers.ts:140-143`). The file is removed when the
+   list is empty (`:141`).
+5. **The personal key of the connected-apps provider can go to a local
+   process** (`4dd22cbbb6`, v0.1.198).
+   - `GET /api/connectors/composio-sign-in` gives the state of the sign-in.
+     When the person approved it, the route gives the personal key one
+     time (`server/routes/composio-users.ts:7`, `:59-64`;
+     `server/composio-sign-in.ts:51-52`, `:70-75`).
+   - On the packaged desktop, a loopback request needs the header of the
+     desktop window only for a route that `mutatingPublicRoute` lists
+     (`server/request-auth.ts:794-796`). Each other GET passes. The list
+     has no entry for this route (`:693-720`).
+   - So while a sign-in waits, a local process that polls first after the
+     approval gets the key. The window then gets the state `none` (`server/composio-sign-in.ts:53`). This is
+     derived from the code and not tested. Plan P99.
+   - The route refuses a shared project (`routes/composio-users.ts:61`).
+     A second admin or an admin for a whole domain makes the project shared
+     (`server/composio-users.ts:367-371`).
+6. **A Team Cloud keeps one person's plan out of the turns of others.**
+   On a Team Cloud the Claude driver deletes each `CLAUDE_CODE_OAUTH_*`
+   variable from the environment of a turn
+   (`server/drivers/claude.ts:122-124`, `:165`).
+7. **The MCP config and the settings of a Claude turn.** The driver writes
+   them to `settings.json` and `mcp.json` in a private folder, mode 0600
+   (`server/drivers/claude.ts:922-933`). It names `mcp.json` on the command
+   line of the engine (`:1012`).
+8. **A Claude question has no time limit.** An ask of kind `question` gets
+   no timer. Other asks are denied after their time limit
+   (`server/drivers/claude-asks.ts:62`).
+9. **The personal bot of a Team Cloud member.** The security invariant is in
+   the code (`server/host/personal-reach.ts:1-10`). The bot reaches past its
+   audience only to the team bots that the person may chat with. It does
+   this only from a chat private to that person, and only for a request of
+   that person. It never widens what the person can do. A bridge across linked
+   departments carries nothing of the sender's people (`:8-10`).
+10. **The "also" rule of a team lapses.** The kept team rules only restrict,
+    so they never lapse. The `also` list widens, so it holds only while the
+    admin portal confirmed the rules recently
+    (`server/team-coordination-rules.ts:20-27`). Recently means 15 minutes
+    (`server/cloud-team-policy.ts:34`, `:193`).
+11. **A routine can borrow a shared computer.** `routineLending` is true
+    only on a self-hosted server that is not a Cloud and not managed by the
+    desktop. The server must also take moves and lend computers
+    (`server/index.ts:698`). The status sends it (`:11552`). The check
+    `routineLendRefusal` can refuse a routine save (`:14332`).
+    `sharedComputerPrincipal` finds the person who lends
+    (`server/index.ts:892-895`).
+12. **Text from outside cannot pass for a marker.** `server/records-block.ts`
+    cleans mail, invites, app events, webhook payloads and app results
+    before a model reads them (`:1-3`). Since v0.1.194 (`4a147a4b8b`) the
+    emoji selector U+FE0F stays in the text (`:7-10`). The marker checks
+    skip it and the two joiners (`:19-34`). So a marker that U+FE0F splits
+    is still defused (`:36-45`, `:60-62`).
+13. **The model list of a bot on another place** (`339aad71f2`, v0.1.198).
+    `GET /api/places/:key/models` works only for the app's own window and
+    only with GET (`server/places/place-proxy.ts:453-463`). The server reads
+    `/api/instances` of that place with the owner token and
+    `redirect: "error"` (`:382-384`). It builds the answer field by field.
+    It gives only engines that are ready, and nothing about the account,
+    the plan or the CLI path (`server/places/place-models.ts:1-11`).
+14. **A session that ends during a wait.** A Team Cloud member's request
+    for an attachment can wait for the name index. When the session ended
+    during the wait, the reply is 401 `serverError.auth.sessionExpired`
+    (`server/index.ts:12507`).
+15. **Routines in the visibility check.** `subjectVisible` finds a routine
+    with `heldRoutineOf` and a run with `runOf`
+    (`server/host/visibility-host.ts:100-107`). The rule did not change.
+16. **An image route is not a loosened setting.** A save that adds a
+    `fallback` engine is "loosened", so an idle check applies to a loopback
+    caller (`server/routes/bot-patch.ts:701-702`, `:720`). A save of
+    `imageModelSelection` is not in that list (`:247-269`). The route checks
+    that the image engine takes images, is compatible and supports the
+    approval level of the bot (`:254-266`). A judgment call: no proposal.
+17. **Two more routes need the desktop window** (`5cb1bf1b0d`, v0.1.198).
+    `mutatingPublicRoute` lists `/api/updates/engines` and
+    `/api/updates/hold` (`server/request-auth.ts:706-709`). So a local
+    program gets 403 for them on the packaged desktop. On a server that is
+    not a hosted workspace, the loopback trust is still `owner` by default
+    (`:126`). `ownerOrAdmin` still passes each loopback caller whose trust
+    is not `service` (`:83-85`). Found by the `automations` and `secrets`
+    readers of batch 23.
+
+### Lines that moved
+
+From `2bd09a761d` to `68e42e6e61`, for each file that this file cites and
+that changed. Item 6 of "Changes up to `68e42e6e61` (v0.1.198)" already
+gives `server/secret-vault.ts`, `server/vault-store.ts`,
+`server/host/browser.ts` and `server/index.ts`.
+
+| File (lines at `68e42e6e61`) | Rule |
+|---|---|
+| `server/sessions.ts` (900) | from 462: +7 |
+| `server/request-auth.ts` (834) | from 706: +4 |
+| `server/tailnet-listener.ts` (267) | from 68: +1, from 73: +3, from 118: +5, from 201: +6, from 256: +7 |
+| `server/bot-link/link.ts` (887) | from 24: +4, from 28: +5, from 29: +7, from 47: +10, from 118: +14, from 129: +16, from 213: +34, from 222: +38, from 312: +40, from 537: +41, from 545: +44, from 678: +50, from 725: +51, from 742: +52 |
+| `server/bot-link/far-side.ts` (255) | rewritten (`2bd1249da9`). Find a line by its text |
+| `server/host/visibility-host.ts` (156) | from 11: +1 |
+| `server/workspace-backup-policy.ts` (187) | from 53: +9 |
+| `server/routes/config.ts` (814) | from 18: +2, from 90: +3, from 459: +14, from 461: +15 |
+| `server/routes/bots-create.ts` (327) | from 68: +2, from 129: +4, from 241: +5 |
+| `server/places/place-proxy.ts` (501) | from 12: +3, from 23: +4, from 369: +25, from 430: +26, from 437: +27 |
+| `server/routes/update-check.ts` (118) | from 4: +2, from 9: +3, from 10: +4, from 18: +23, from 28: +34, from 30: +52, from 56: +54, from 63: +55 |
+| `server/engine-updates.ts` (506) | from 5: +1, from 13: +2, from 42: +4, from 118: +6, from 141: +16, from 144: +21, from 175: +22, from 180: +24, from 217: +25, from 224: +33, from 231: +32, from 253: +33, from 258: +35, from 289: +36, from 294: +38, from 363: +39, from 401: +83, from 403: +85 |
+| `server/doctor/start.ts` (127) | from 6: +1, from 11: +3, from 55: +39, from 63: +41, from 73: +49 |
+| `server/login-fill.ts` (969) | rewritten in part (`ac9d63cf90`): from 3: -1, from 16: +3, from 21: +5, from 34: +17, from 60: +19, from 85: +20, from 86: +22, from 105: +23, from 117: +37, from 123: +38, from 127: +40, from 151: +39, from 244: +52, from 279: +53, from 371: +54, from 444: +55, from 457: +56, from 467: +61, from 482: +63, from 498: +73, from 518: +84, from 522: +85, from 528: +106, from 533: +108, from 535: +119, from 546: +122, from 557: +125, from 563: +127, from 566: +128, from 583: +129, from 592: +141, from 595: +142, from 617: +146, from 619: +147, from 626: +149, from 635: +153, from 647: +168, from 649: +174, from 703: +176, from 729: +186, from 733: +187, from 749: +188, from 758: +186, from 761: +202, from 763: +203 |
+| `server/browser-secret-hold.ts` (75) | from 9: +2, from 14: +5, from 37: -4, from 38: +14, from 46: +15 |
+| `server/browser/login-frames.ts` (142) | new in `ac9d63cf90` |
+| `shared/redact.ts` (180) | from 141: +11, from 142: +12 |
+| `server/cli.ts`, `server/doctor/checks/secret-modes.ts`, `server/drivers/acp/core.ts`, `server/drivers/claude.ts`, `server/drivers/codex.ts`, `server/drivers/pi.ts`, `server/host/secret-cards.ts`, `server/live-call-controller.ts`, `server/move-back.ts`, `server/store.ts`, `server/vault/providers.ts`, `server/workspace-backup.ts`, `server/workspace.ts` | edits in place, no shift |
+
+Cites of "Changes up to `2bd09a761d`" that move:
+
+| Cite at `2bd09a761d` | Line at `68e42e6e61` |
+|---|---|
+| `server/index.ts:1405`, `:12546`, `:12373` | `:1403`, `:12544`, `:12371` |
+| `server/index.ts:3845`, `:814` | no change |
+| `server/sessions.ts:569`, `:579`, `:648`, `:688`, `:552` | `:576`, `:586`, `:655`, `:695`, `:559` |
+| `server/sessions.ts:170-172`, `:417` | no change |
+| `server/bot-link/link.ts:379-381`, `:146-147`, `:688-696`, `:188`, `:713` | `:419-421`, `:162-163`, `:738-746`, `:204`, `:763` |
+| `server/bot-link/far-side.ts:75-77`, `:111` | rewritten. See "Corrections in place", item 2 |
+| `server/tailnet-listener.ts:13-15`, `:55`, `:1-2` | no change |
+| `server/tailnet-listener.ts:84-87`, `:131-138`, `:156`, `:174` | `:87-90`, `:136-143`, `:161`, `:179` |
+| `server/tailnet-listener.ts:187-192`, `:200`, `:203-209`, `:231`, `:235` | `:192-197`, `:205`, `:209-215`, `:237`, `:241` |
+| `server/tailnet-listener.ts:170-201` (`bind`), `:218-222` (`apply()`), `:229-233` (`origin()`) | `:175-207`, `:224-228`, `:235-239` |
+| `server/request-auth.ts:126`, `:206-209`, `:217-223` | no change |
+
+The `server/drivers/claude-background.ts:30-38` row of "Changes up to
+`26a102f16`" stays true. The file did not change after `26a102f16`. The
+two inputs of `backgroundIsolated` (`:36-38`) keep the old claim: a call on
+a self-hosted server whose box is on is always isolated. The driver passes
+`botBox.hardensServerReads()` (`server/drivers/claude.ts:1655`).

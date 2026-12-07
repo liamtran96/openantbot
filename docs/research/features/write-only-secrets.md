@@ -31,6 +31,10 @@ worktree `update-vault-198` owns, changes this feature. The range
 `26a102f16..2bd09a761d` (v0.1.196 and v0.1.197) is not read for this file.
 The cited files that change only in that range (for example the drivers,
 `server/config.ts` and `server/request-auth.ts`) are not mapped again.
+Updated on 2026-12-07 (batch 23) with the notes that batches 20, 21 and 22
+left for this file: the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23" at the end of this file. It also maps the lines of the section
+"Changes up to `26a102f16`" to `68e42e6e61`.
 
 ## 1. In short
 
@@ -1286,3 +1290,74 @@ Each point has a reason.
 - No test was run. All test facts come from reading the test files.
 - At `26a102f16`: whether a `GROK_BUILD_API_KEY` set on a real server
   reaches another engine. This comes from the strip lists only.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 checked the notes that batches 20, 21 and 22 left for this file
+against the reference at `68e42e6e61` (the tag v0.1.198). Each line number
+in this section is at `68e42e6e61`. Most notes were already in this file:
+the letter case of the strip and the re-export at `server/config.ts:783-784`
+(section "Changes up to `26a102f16`"), and the hold of a card value for
+the bot of the card (section "Changes up to `68e42e6e61`").
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The saved Composio key can be a personal key (`uak_`). It is refused on a server that several people share | `4dd22cbbb6` | v0.1.198 | `server/config.ts:328`; `server/routes/config.ts:453-479`, `:663`; `server/composio-project.ts:31-33` | 3.2, 3.5 |
+
+1. **A personal Composio key** (`4dd22cbbb6`, "Sign in with Composio and
+   use your Composio For You apps"). The note of batch 22 says that the
+   personal key is "a new secret kind". That is not exact.
+   `composio.apiKey` was a secret field before (section 3.2). What is new:
+   - The field can hold a project key (`ak_`) or a personal key (`uak_`).
+     `isPersonalKey` tests the prefix `uak_`
+     (`server/composio-project.ts:31-33`).
+   - The stored section gets `personal: { orgId, orgName, projectId }`,
+     the organization and the project that the personal key opens
+     (`server/config.ts:328`). These are not secrets.
+   - A save checks the shape first, then the kind. A key that is neither
+     `ak_` nor `uak_` gets 400 with `code: "composio_key_kind"`
+     (`server/routes/config.ts:456-459`).
+   - A personal key on a server that several people share, or while
+     personal keys are held, gets 403 with `code:
+     "composio_personal_key_shared"` (`:461-463`). The text says: "On a
+     computer several people share, a personal Composio key would give
+     everyone's bots your own apps, so it isn't used here. Save a project
+     key (it starts with ak_) instead."
+     (`server/composio-users.ts:338`).
+   - A key that the person clears also clears `personal`
+     (`server/routes/config.ts:478`).
+   - On the desktop, the key is still a tombstone in `config.json`
+     (`server/routes/config.ts:663`), as before.
+   - "Sign in with Composio" saves the key that it gets "as a pasted one"
+     (the commit text). Its backend (`server/composio-sign-in.ts`) was not
+     read here.
+2. **No text shape for the Composio keys.** The redaction list has no
+   shape for `ak_` or `uak_` (`shared/redact.ts:16-38`). A saved key is
+   masked as a value, but a key that a person pastes in a chat is not
+   found by its shape. P1639 of [`../../plan/connected-apps.md`](../../plan/connected-apps.md)
+   proposes the shapes.
+3. **Lines that moved** in the section "Changes up to `26a102f16`", from
+   `26a102f16` to `68e42e6e61`: `server/drivers/acp/core.ts:342` is
+   `:344`, and `server/instance-fleets.ts:42` is `:43`. The other cites of
+   that section do not move: `server/credential-env.ts`,
+   `server/bot-box/env.ts`, `server/bot-box/broker-mcp.ts`,
+   `server/routes/x-research.ts`, `server/research.ts`,
+   `server/x-research.ts` and `server/image-generation-config.ts` have no
+   diff, `server/config.ts` changes only lines in place, and
+   `server/drivers/grok-build/driver.ts:147`, `:210` and
+   `server/drivers/claude.ts:115-130` stay.
+4. **A note that is outside the backend.** Batch 21 noted that the
+   redaction of the output of the SSH setup of an own server covers only
+   `omb_*` tokens and pairing codes. That code is in `electron/`, so the
+   backend rule leaves it out (`MEMORY.md`, 2026-12-02).
+5. **Problems of `changelog.md` section 5.** "A secret or an access right
+   in the wrong place": the reference refuses a personal key on a shared
+   server, so one person's apps do not go to every bot. A pasted key in a
+   chat is still not masked by its shape.
+
+Not verified:
+
+- Whether `GET /api/config` sends the `personal` fields (`orgName`) to a
+  client session. The status code of `composio` was not read again.
+- What `personalKeysHeld()` counts (`server/composio-session.ts`, not
+  read).

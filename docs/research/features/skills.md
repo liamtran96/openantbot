@@ -3184,3 +3184,71 @@ after step 12, and the review joins step 15.
     `eb9059671` (v0.1.193)" changed in the range and were not read. The
     most important is `server/peer-roster.ts:85-89`, the rule that a Chief
     may manage a bot of its departments, which `81bd2fee98` changed.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20, 21 and 22 that name this
+file. Each line of the reference here is at `68e42e6e61`. No other
+section changes.
+
+1. **The opt-out list of a bot fails open.** `librarySkillOptOuts` reads
+   `skill-state/<botId>/library-opt-out.json`
+   (`server/skill-library.ts:333-349`). A missing file is an empty list
+   (`:341`). A file that cannot be read, or that is not a list of skill
+   names, also counts as an empty list. The server logs it one time for
+   each path (`:321-329`, `:342`, `:348`). So each skill for every bot is
+   on for that bot again. The log says this: "every every-bot skill stays
+   on for that bot until one is switched off again" (`:326`). The switch
+   of one skill reads the same list and writes it back with the one change
+   (`setLibrarySkillOptOut`, `:351-361`). After a failed parse, that write
+   replaces the damaged file with a list of one name. Commit `3256001d2e`
+   (#5454, 2026-11-11, v0.1.154) added this rule. `librarySkillsForBot`
+   uses the list (`:364-367`).
+2. **A failed rename does not show a hidden skill.** The test
+   `server/skill-library.test.ts:520` runs two cases, "index rollback" and
+   "opt-out migration". In each, a bot that opted out of a skill for every
+   bot does not get the skill when a rename fails half way. The test does
+   not run on Windows (`it.skipIf(process.platform === "win32")`).
+3. **The rules of `LEARN_RULES_PROMPT`.** It starts with
+   `TASK_RULES_PROMPT` (`:342`). It also says: "Change your own learned skills whenever the person corrects or
+   extends how their task is done; change an imported, library or shared
+   skill only when the user explicitly asks to revise that exact name.
+   Include source provenance." (`server/system-prompt.ts:342-343`).
+4. **A long command in a program.** The built-in skill `script-burgers`
+   has a row for `vm.job(id, { command, label? })`: a long command on the
+   cloud computer, in the background, for up to about two hours
+   (`skills/script-burgers/SKILL.md:46`, commit `9c201caf8e`). While the
+   job runs, `run_workflow` gives a check-back, not a question. Nothing
+   wakes the bot when the job ends. The bot must not run the command again
+   (`:51-53`). The time that a run waits for a job does not count to the
+   15 minutes of a run. A job continues when the turn is cancelled
+   (`:77-78`). [`chat-ui.md`](chat-ui.md) has the runtime.
+   `server/skill-burger/executors.ts` has 369 lines.
+5. **The golden tool list.** `skill_manage` is at
+   `server/drivers/agents-catalog-goldens/full.tools-list.json:2523`.
+
+### Cited lines that move (batch 23)
+
+| Cited at `26a102f16` | At `68e42e6e61` |
+|---|---|
+| `server/index.ts:13375` (`skillWriteRequest`) | `:13374` |
+| `server/index.ts:13380` (`teammates`) | `:13379` |
+| `server/index.ts:13381` (`rename`) | `:13380` |
+| `server/index.ts:13382` (`importedSkillRequest`) | `:13381` |
+| `server/index.ts:13383` (`ownSkillWriteApplies`) | `:13382` |
+| `server/index.ts:13400` (`editable`) | `:13399` |
+| `server/drivers/agents-call.ts:822` (`callSkillTool`) | `:821` |
+
+The start sweep (`server/index.ts:2816`, `:2826`) does not move.
+`server/host/skills-library.ts`, `server/skill-library.ts`,
+`server/direct-apply.ts`, `server/system-prompt.ts` and
+`shared/skill-command.ts` have no commit in `26a102f16..68e42e6e61`, so
+their cites do not move.
+
+### Not verified (batch 23)
+
+- The suites of the reference were not run, also the test at
+  `server/skill-library.test.ts:520`.
+- The test `server/routes/bot-skills.test.ts:490` covers the read of a
+  damaged or unreadable list of item 1. No test covers the write after a
+  failed parse. It was read from the code.

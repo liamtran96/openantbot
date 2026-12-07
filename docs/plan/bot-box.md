@@ -18,6 +18,10 @@ the reference project.
   proposals P1547 and P1548, new facts and the lines that moved are in the
   part "New proposals from the update to `26a102f16` (v0.1.195)" at the
   end. The lines of the parts at `eb9059671` are now at `26a102f16`.
+- **Updated on 2026-12-07 to commit `68e42e6e61`, the tag v0.1.198
+  (batch 23).** No new proposal. New facts for P70, P61, P508, P577, P504
+  and P1548, and the lines that moved, are in the part "Update to
+  `68e42e6e61` (v0.1.198), batch 23" at the end.
 - **Updated on 2026-11-29 to reference commit `238f2c67e`** (the version
   commit of v0.1.187. When this update ran, it had no tag and no release,
   and the newest release was v0.1.186, tag `70eb44c1a`. It is now the tag
@@ -174,7 +178,9 @@ the reference project.
   secret value to the waiting connection, so another process in the box
   cannot take the callback.
   - Judgment call. For a short time the permission socket has its default
-    mode (`server/drivers/claude.ts:441-446`). The fallback in `/tmp` is the
+    mode (`server/drivers/claude.ts:441-446`). (Not true since v0.1.195:
+    the permission socket is deleted, see "New facts at `26a102f16`". The
+    relay part below stays true at `68e42e6e61`.) The fallback in `/tmp` is the
     worst case. Any process in the box can take a relay connection and get
     the OAuth code (`server/bot-box/relay.ts:24-29`, `:46`).
 - **P587 (later, with the box). The filter checks the x32 bit, has a table
@@ -736,7 +742,8 @@ so no release text is quoted.
 - **The row "The person's own engine config reaches the bots".** On a
   self-hosted box, a background Claude call ignores
   `OMB_CLAUDE_INHERIT_USER_CONFIG` and is always isolated
-  (`server/drivers/claude-background.ts:29-37`,
+  (`server/drivers/claude-background.ts:29-37`, at `68e42e6e61`
+  `:30-38`,
   `server/drivers/claude.ts:1650-1655`). A Claude turn still follows the
   switch.
 
@@ -885,3 +892,52 @@ P-numbers.
     used the browser "is not started again by itself").
   - This is not a repeat of P1065 or P92. They choose which computer a run
     keeps awake, not where the list is kept.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23". Each line of the reference here is at `68e42e6e61`. This update
+adds no proposal. The facts below go to proposals that exist.
+
+### New facts for open proposals
+
+- **P70 (one gate for memory and processes).** The process budget of an
+  engine depends on the driver name again. `engineTasks` gives 60 tasks to
+  each engine, and 60 + 16 + the CPU count to `grokAgent`
+  (`server/process-room.ts:13-21`). The memory estimate calls it for each
+  engine (`server/engine-memory.ts:889`). The engine came back in v0.1.196
+  (`9364a21d41`) after its removal in v0.1.194 (`cf593b08db`). The 16
+  threads are "not measured" (`server/process-room.ts:14-16`). For P70,
+  the count of tasks of an engine is a capability that the driver gives,
+  not a branch on its name. P250 and P1269 of [`context.md`](context.md)
+  cover the rule against lists of driver names. This is new evidence for
+  them, not a new proposal.
+- **P61 and P508 (the allow list of environment variables).**
+  `server/bot-box/env.ts` has no change from `26a102f16` to `68e42e6e61`.
+  The prefix `GROK_` (`env.ts:50`) again serves an engine that the server
+  runs, and also a second engine that uses the same prefix. The check is
+  still by prefix and with case (`env.ts:73`). The proposal of one
+  function for both lists stays.
+- **P577 and P504 (sign-in files of an engine).** The engine that came back
+  has its home in `GROK_HOME`, with the shared files `auth.json` and
+  `config.toml` and no `personal` list
+  (`server/engine-homes/layout.ts:68`). Only Claude has a `personal` list
+  (`layout.ts:66`). So on a Team Cloud, the sign-in of this engine is a
+  team file. P1258 stays as it is.
+- **P1548 (asks come over the control channel of the engine).** Still true
+  at `68e42e6e61`. The Agent SDK gets the asks through `canUseTool` and an
+  MCP server in the server process (`server/drivers/claude.ts:1013-1014`).
+  The box binds only the folder of the hook token, read-only (`:1020`).
+- **P586 (a socket is made in a private folder).** The relay part is still
+  true: `server/bot-box/relay.ts` has no change from `26a102f16` to
+  `68e42e6e61` (`relay.ts:24-29`, `:46`).
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`, for the cites in the part "New facts at
+`26a102f16` (v0.1.195)". The other cites of that part have no change.
+
+- `server/drivers/acp/core.ts`: `:332-343` is `:334-345` (the strip of
+  the provider keys).
+- `server/drivers/claude-background.ts:29-37` (the part at `eb9059671`) is
+  `:30-38`. It is corrected in place.

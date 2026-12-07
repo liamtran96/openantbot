@@ -56,6 +56,10 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
     v0.1.194)". The section covers v0.1.194 and v0.1.195. Updated on 2026-12-05 to commit `26a102f16`,
     the tag v0.1.195. The section also gives the lines that moved in this
     range.
+  - `68e42e6e61`, batch 23 (2026-12-07): the section "Changes up to
+    `68e42e6e61` (v0.1.198), batch 23" at the end of this file. It checks
+    the notes that batches 20, 21 and 22 left for this file, at the tag
+    v0.1.198.
 
 All paths are in the reference project unless a line says "ours". The
 `enterprise/` directory was not opened. Nine subagents read nine groups of
@@ -2191,7 +2195,9 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    refuses a read that names none, so one read pins one account for all its
    pages (`:424-428`, `:472-473`). A mail header also keeps `unread` when the
    app says it (`238f2c67e:server/connected-reads.ts:44-45`, `:263-266`,
-   `:349`) (changed in v0.1.187).
+   `:349`) (changed in v0.1.187). A failed answer of the tool is a typed
+   error since v0.1.194 (changed in v0.1.194: see the section "Changes up
+   to `68e42e6e61` (v0.1.198), batch 23", point 3).
 
 ### 3.9 The relay: the check of each call
 
@@ -3224,3 +3230,139 @@ reference has here come after the list.
     `server.email.moved`.
   - Which engines other than Claude ask for an Email move. Only the
     Claude driver line was read (`26a102f16:server/drivers/claude.ts:777`).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batches 20, 21 and 22 left notes for this file in their reports. Batch 23
+checked each note against the reference at `68e42e6e61`, the tag v0.1.198.
+Each line in this section is at `68e42e6e61`. Only the backend was read
+(`MEMORY.md`, 2026-12-02). Points 1 to 5 are new in this file. Point 6
+lists the notes that this file did not take, and why.
+
+1. **A limited link turn reads the apps and changes nothing.** A bot link
+   can bring work from another place of the person, for example from My
+   Cloud to this computer. While the person does not let that place run
+   commands here, the turn is "limited". One exception: on a server or a
+   Cloud, work from a place of the kind "computer" is not limited
+   (`server/bot-link/far-side.ts:140-146`).
+   - The relay refuses a call of such a turn that changes something
+     (`server/index.ts:14202`). `linkAppWriteRefused` treats each app as
+     "read" and runs the usual scope check on the call
+     (`server/bot-link/far-side.ts:86-89`). The refusal says: "Work from My
+     Cloud can only read from connected apps on this computer while running
+     commands here is off: this action would change something, so it was
+     not done." (`:40`). For a place that is not a Cloud, the text names
+     that place (`:62`).
+   - The turn cannot ask for an app card. The route
+     `POST /api/internal/connectors/request` is on the list of routes that
+     a limited turn may not use (`:80`).
+   - An engine's ask for a tool of the connected apps or of Email is
+     answered at the bot's own level, not at the lower level of the limited
+     turn (`:159-164`, `:237-240`). The comment says that the routes of
+     these apps refuse such work anything but reads.
+   - The rule came in `eea5751fc7` (v0.1.181). In v0.1.198 (`2bd1249da9`,
+     #8769) the limit also applies on a server or a Cloud, and the text
+     names the place.
+   - [`remote-bots.md`](remote-bots.md) and
+     [`approval-levels.md`](approval-levels.md) own the link.
+2. **The Gmail draft card is a second caller of the app checks.** Since
+   v0.1.194 (`350dddf58d`) a person can press Send on the Gmail draft
+   card. The press runs `GMAIL_GET_DRAFT` and `GMAIL_SEND_DRAFT` through
+   the bot's connected apps, not through the relay
+   (`server/host/email-draft-host.ts:1-2`, `:26-58`).
+   [`chat-widgets-and-proposals.md`](chat-widgets-and-proposals.md) has the
+   whole flow.
+   - It runs these checks: the bot's switch and a configured mode
+     (`:29`, `:42`), the managed rules (`:43-44`), the scopes and the tool
+     grants of the bot (`:45-47`). It runs them again just before the call
+     goes out (`:53-56`).
+   - On a Team Cloud where each person connects Gmail, the person who
+     presses uses the person's own Gmail (`:32-34`).
+   - It does not run the role tier check. The relay runs
+     `teamConnections.callRefusal` after the managed rules
+     (`server/index.ts:14198`). The draft card gets only `rules:
+     managedPolicy` (`server/index.ts:11885`). So on a Team Cloud a member
+     can send a draft through an app that the member's tier does not allow
+     (derived from the code, not run).
+   - It writes no decision row. The relay writes one for each allow and
+     deny (section 3.9, item 14).
+   - Section 9 of this file says that no reader read the draft path of
+     v0.1.190 (`778262b8f`). This point covers only the connection of the
+     press.
+3. **A failed answer of the tool is a typed error** (`350dddf58d`,
+   v0.1.194). This changes section 3.8, point 6 (the server reads).
+   - `ToolAnswerError` is exported (`server/connected-reads.ts:104`). It
+     means "the tool itself answered that it failed, as opposed to the
+     relay or Composio failing around it" (`:103`).
+   - `toolData` throws it for `successful: false` at the top level of the
+     answer (`:145`) and inside a multi-execute result (`:150`). Before
+     v0.1.194 the top-level case threw a plain `Error`.
+   - So two rules now also see a top-level failure: the "gone" check of a
+     Gmail message (`:540`) and the account flag of `SourceError`, which
+     says that the named account is the cause (`:544`). An HTTP error of
+     the relay is still a plain `Error`, and the read tries again later.
+   - The "gone" check reads the English text of Gmail's error with
+     regular expressions (`messageGone`, `:108-113`).
+4. **Outside text keeps its joiners and the emoji selector**
+   (`4a147a4b8b`, v0.1.194). The sanitiser of outside text drops
+   characters with no width, but it keeps U+200C, U+200D and U+FE0F,
+   because "Persian, Indic and emoji text need them"
+   (`server/records-block.ts:7-10`). A marker that a joiner splits is
+   found on the text without joiners and cut from the original
+   (`:19-45`).
+   - This applies to the answers of the apps in an unattended routine
+     thread. The relay wraps them with `recordsAnswer`
+     (`server/index.ts:14274`), and `recordsText` cleans each text part
+     (`server/read-and-draft.ts:99-107`) (section 3.9, item 13).
+   - The app events use the same sanitiser (`server/app-events.ts:65`).
+     [`automations.md`](automations.md) owns them.
+5. **The broker shares its sign-up limit with the hosted MCP link.**
+   Section "Changes up to `26a102f16`" says that the broker also serves the
+   hosted MCP link. Two facts for this feature:
+   - A new link uses the same `REGISTRATION_MODE` and the same
+     `REGISTRATION_LIMITER` as a new installation
+     (`cloudflare/composio-broker/src/grok-link.ts:59-62`;
+     `cloudflare/composio-broker/src/index.ts:439-444`). The limit is 30
+     in 60 seconds for one key, and the key is a hash of the IP address
+     and the user agent (`cloudflare/composio-broker/wrangler.jsonc:23`).
+     So new links from one client can delay a new installation from the
+     same client for up to a minute (derived, not run).
+   - The server takes the link address from `OMB_COMPOSIO_BROKER_URL`,
+     the same variable as the managed broker. It needs no broker token.
+     When the managed broker is off, the link is off too
+     (`server/grok-link.ts:92-95`).
+   - [`mcp-server.md`](mcp-server.md) owns the link.
+6. **Notes that this file did not take:**
+   - The check of the MCP server list of a bot against
+     `MAX_MCP_SERVERS_TOTAL` (`server/routes/bot-patch.ts:424-425`,
+     `server/routes/bots-create.ts:179`; the note gave `:400-401` and
+     `:175` at `26a102f16`). The list names the person's own MCP servers,
+     not the connected apps. [`custom-mcp-servers.md`](custom-mcp-servers.md)
+     owns it.
+   - The outbound hold of a send through an app is in the server, so it
+     applies to every engine. Section 3.9, item 11 already says this.
+   - The inventory counter and the "pending" answer of v0.1.196 are in
+     the section "Changes up to `2bd09a761d` (v0.1.197)". The files
+     `server/connected-reads.ts` and `server/composio-inventory-cache.ts`
+     do not change in `2bd09a761d..68e42e6e61`.
+
+Problems of section 5 of `changelog.md`:
+
+- "A secret or an access right in the wrong place": point 2 (a second
+  copy of the app checks, with no tier check and no decision row). Point 1
+  answers this problem for the link.
+- "Sign-in to an engine, and engine CLIs that change": point 3. The
+  answer shape and the error text of an outside service decide how a read
+  fails.
+
+Lines of this file that moved, from the citations of the newest sections
+to `68e42e6e61`:
+
+| Cite | Line at `68e42e6e61` |
+|---|---|
+| The relay route (`server/index.ts:14106-14276` at `26a102f16`) | starts at `:14105` |
+| The scope and tier check, the link check | `:14198`, `:14202` |
+| The outbound hold (section 3.9, item 11) | `:14216-14223` |
+| The checks just before dispatch (section 3.9, item 12) | `:14239-14262` |
+| The records wrap of a confined thread (section 3.9, item 13) | `:14274`; `server/read-and-draft.ts:99-110` |
+| The check of a grant that widens (`server/routes/bot-patch.ts:621-657` at `96ff84455`) | `:689-726` |
