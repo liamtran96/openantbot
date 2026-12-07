@@ -108,7 +108,7 @@ the reference project. A short path such as `core.ts` is in
   and the engine confirms a switch before the prompt.** Follows the
   reference (`session-model-controls.ts:93-120`).
   - **Overtaken by v0.1.195, in its example:** `grok.ts:156-169` is removed
-    code. The proposal stands. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
+    code. The proposal stands. See the section "New proposals from the update to `26a102f16` (v0.1.195)". Overtaken again in v0.1.196: see "Proposals that the range changes (v0.1.197)".
   - The enum: `Argv`, `SetModel` (legacy) or
     `ConfigOption { config_id, unset_ids, agent_default }`.
   - A switch that the engine does not confirm fails the turn, and the
@@ -128,7 +128,7 @@ the reference project. A short path such as `core.ts` is in
   `Reasoning::Variant(id)`.** Follows the reference in meaning
   (`server/config.ts:252-258`):
   - **Overtaken by v0.1.195, in its example:** `grok.ts:464-484` is removed
-    code. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
+    code. See the section "New proposals from the update to `26a102f16` (v0.1.195)". Overtaken again in v0.1.196: see "Proposals that the range changes (v0.1.197)".
   - effort levels for each model, with a fallback to the levels of the
     engine
   - opaque variants that the session reports
@@ -215,7 +215,7 @@ the reference project. A short path such as `core.ts` is in
 - **P618 (new facts for P103, step 9). New facts on writes into the engine
   config of the person.**
   - **Overtaken by v0.1.195, in part:** its note on the lines of `grok.ts`
-    is moot; the file is removed. See the section "New proposals from the update to `26a102f16` (v0.1.195)".
+    is moot; the file is removed. See the section "New proposals from the update to `26a102f16` (v0.1.195)". Overtaken again in v0.1.196: see "Proposals that the range changes (v0.1.197)".
   - **Problem in the reference:** the OpenCode local-model inject reads the
     `opencode.json` of the person with a plain `JSON.parse`. A file with
     comments does not parse. Then the app writes `{ $schema }` and its
@@ -922,3 +922,25 @@ lines move: old 15-273 by +1, old 274-630 by +5, old 631-636 by +7, old
   record (`grok.ts:636`, `:642-644`), while the choice of its tool list is
   still by name. The rest of P1428 stands: the SDK coding engine's image
   tool is not in the list and has no off switch.
+
+## Changes from the update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`, the tag v0.1.198. The range adds no proposal to this file.
+
+### Proposals that the range changes (v0.1.198)
+
+- **P963:** the cited lines of `server/startup-model-catalog.ts` move. The
+  `WeakSet` is `:85-89` (cited `:84-88`), the write of `checkedAt` is
+  `:126` (cited `:124`), and the fresh-list check is `:224-225` (cited
+  `:154-155`). The proposal stands. The file changes only for the queue of
+  a small box (commit `8520873f20`), and that change does not touch the
+  unconfirmed mark.
+- **P611 (new facts of v0.1.197):** the config time check is
+  `startup-model-catalog.ts:225` (cited `:161-162`). The stamp of the read
+  start is `:215-218` (cited `:152-155`). The fresh limit of 6 hours is
+  `:15` (cited `:14`). The facts stand.
+- **P1428 and the retired table:** `RETIRED_DRIVERS` is now
+  `server/harness/registry.ts:142-144` (cited `:140-142`). It holds only
+  `cursorAgent`.

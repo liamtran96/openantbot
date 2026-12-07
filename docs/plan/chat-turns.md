@@ -294,9 +294,18 @@ its section "Changes up to `26a102f16` (v0.1.195)". Lines are at
   - **Problem in the reference:**
     - The side route asks four checks that the wiring writes again: the
       hold, the Starter pause, the usage caps and the model policy
-      (`server/index.ts:11886`). `beginTurn` has the same checks in three
-      other places (`server/index.ts:7438`, `:7467`, `:7486`). They agree
-      at `26a102f16`, but a new check must go into both.
+      (`server/index.ts:11886`, `:11885` at `68e42e6e61`). `beginTurn`
+      has the same checks in three other places (`server/index.ts:7438`,
+      `:7467`, `:7486`). They agree at `26a102f16`, but a new check must
+      go into both.
+    - (New at `68e42e6e61`, v0.1.198) The two lists no longer agree.
+      `beginTurn` now refuses during a restart hold
+      (`server/index.ts:7435`, `5cb1bf1b0d`). The side route has no such
+      check (`server/index.ts:11885`). The model policy of `beginTurn`
+      now reads the model of the turn, after the image route, through
+      `chooseImageRoute` (`server/index.ts:7486`,
+      `server/image-route-turn.ts:30-31`, `b376a3cea9`). This is the
+      drift that the point above predicts.
     - The side route answers a refusal as `409 { error: <text> }` with no
       code (`server/routes/side-question.ts:71-72`). `beginTurn` sets
       `BOT_HELD_CODE` or `BOT_PAUSED_CODE` (`server/index.ts:7438`). A
@@ -313,8 +322,8 @@ its section "Changes up to `26a102f16` (v0.1.195)". Lines are at
     1. `admit(request) -> Result<Admitted, Refusal>`, a pure function of
        `bot-core`. `request` says if it is a turn or a side call.
     2. `Refusal` is an enum: `Held`, `Paused`, `OverCap { scope }`,
-       `OverSpend`, `ModelNotAllowed`, `ThreadBusy`. A side call skips
-       only `ThreadBusy`.
+       `OverSpend`, `ModelNotAllowed`, `ThreadBusy`, `Restarting`. A side
+       call skips only `ThreadBusy`.
     3. The window gets the code (P9).
   - Test: a table test gives each state to both kinds of request and
     checks the same refusal, except `ThreadBusy`.
@@ -376,3 +385,9 @@ its section "Changes up to `26a102f16` (v0.1.195)". Lines are at
    `:8452`. `server/routes/tasks.ts:212-218` is `:227-233`. In the new
    facts for P6, `server/runtime-coordinator.ts:714` is `:719` and `:718`
    is `:723`.
+4. (Batch 23) At `68e42e6e61` (v0.1.198) the `server/index.ts` lines of
+   P1262 and P1263 moved once more: `:8411-8452` at `26a102f16` is
+   `:8410-8451`, `:8430` is `:8429`, `:8449` is `:8448`, `:8443-8447` is
+   `:8442-8446`, `:8452` is `:8451`, `:8462` is `:8461`. `:6644` did not
+   move. In P2, `server/index.ts:2267-2268` is `:2265-2266`. Point 6 of
+   the research section "Changes up to `68e42e6e61`" has the other lines.

@@ -782,6 +782,46 @@ The rows at `54a74441f` were mapped by their code, not by an offset.
 | `server/drivers/chat-size-limit.ts:133` (section 9, the request is never replaced) | `:135` |
 | `size.ts:57`, `:30-34`, `:43-53` at `54a74441f` | the same |
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section has the notes that batch 20 left for this file. `68e42e6e61`
+is the tag v0.1.198. Each line number in this section is at `68e42e6e61`.
+The tag of each commit is the first tag that contains it
+(`git tag --contains`).
+
+1. **The chat driver did not change.** `server/drivers/openai-chat.ts`,
+   `openai-compat.ts`, `chat-size-limit.ts`, `chat-context-room.ts` and
+   `local-server-queue.ts` have no change from `26a102f16` to
+   `68e42e6e61` (`git diff --stat`). The lines of the section "Changes
+   up to `26a102f16`" stay correct for these files.
+2. **The output limit of a text job.** `maxOutputTokens` is a field of
+   the options of a text job (`server/contracts.ts:636-637`). Only two
+   drivers read it:
+   1. The chat driver sends it as `max_completion_tokens` to an OpenAI
+      address, else as `max_tokens` (`server/drivers/openai-chat.ts:245`).
+   2. The Claude driver passes it to its one-off call
+      (`server/drivers/claude.ts:1644`, `:1648`).
+   3. The other drivers do not read it. Two callers set it: the side
+      question (`server/routes/side-question.ts:83`) and the title of a
+      thread, 512 tokens (`server/thread-title-generate.ts:28`).
+   4. The statement of "Changes up to `26a102f16`" stays true: a turn
+      sends no output limit. Only a text job can.
+3. **New texts in `server/chat-notices.ts`, not from the chat driver.**
+   The file has 225 lines (209 at `3aec210`).
+   1. `chat.notice.acpQuietConnectionOpen` and its `Stop` form (`:120-121`)
+      come from the quiet check of the ACP engines
+      (`server/drivers/acp/quiet-status.ts:469-470`, `48ded2b7d6`,
+      v0.1.194).
+   2. `chat.notice.engineOwnSignIn` and its `Shared` form (`:138-139`)
+      are the plain text of a start failure
+      (`server/start-failure-text.ts:12-13`, `680813cc4b`, v0.1.194).
+   3. `chat.notice.imageRouteFallback` (`:12`, `b376a3cea9`, v0.1.198)
+      says that a turn used the main model, because the image model is
+      not available. The server writes it as an activity row in
+      `beginTurn` (`server/index.ts:7551`).
+      [`bot-attachments.md`](bot-attachments.md) owns the image route.
+   4. The chat driver emits none of these texts.
+
 ## 2. Files read completely
 
 Seven subagents read these files, each line. The main session then
@@ -814,7 +854,7 @@ read), `local-server-queue.ts` (40, new in v0.1.194, all read),
 **Retry and errors:** `server/drivers/retry.ts` (258, 271 at `54a74441f`),
 `server/drivers/engine-errors.ts` (234), `server/drivers/chat-size-limit.ts`
 (148, 161 at `54a74441f`), `server/drivers/session-idle.ts` (239), `server/chat-notices.ts`
-(209), `server/key-rejections.ts` (47), `server/turn-continuation.ts` (88),
+(209, 225 at `68e42e6e61`), `server/key-rejections.ts` (47), `server/turn-continuation.ts` (88),
 `server/turn-outcome.ts` (157), `shared/provider-safety.ts` (7),
 `shared/request-too-large.ts` (13).
 

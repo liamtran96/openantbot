@@ -64,6 +64,14 @@ they correct give the lines at `26a102f16` and end with "(changed in
 v0.1.194)" or "(changed in v0.1.195)". The other line numbers stay at the
 commit that their section names.
 
+Updated on 2026-12-06 (batch 23) to commit `68e42e6e61`, the tag v0.1.198.
+This file has no section for v0.1.196 or v0.1.197. So the section "Changes
+up to `68e42e6e61` (v0.1.198), batch 23" covers the range
+`26a102f16..68e42e6e61`, but only for the notes of other files. The main
+correction: the steering engine came back in v0.1.196. The statements that
+this section corrects end with "(changed in v0.1.196)" or "(corrected in
+batch 23)".
+
 **What this file adds to the done research files:**
 
 - [`queue-and-steer.md`](queue-and-steer.md) §3.12 has the steer of each
@@ -829,7 +837,12 @@ table.
       config file, so P605 is overtaken.
     - "The SDK raises no approval requests" (`driver.ts:63`). So the driver
       sets `localComputerMcp = false` (`:203-204`). Its support object has
-      no `askTool`.
+      no `askTool`. (changed in v0.1.196: the engine controls this
+      computer on a Full access turn only. See "Changes up to
+      `68e42e6e61`", item 2.)
+    - (changed in v0.1.196) The steering engine came back with the same
+      code, and its follow-up write came back with it. See "Changes up to
+      `68e42e6e61`", item 1.
     - Sections: 3.8, 6, 8.2 (P605), 9. Problem: 6 (a feature added then
       reversed), inferred.
 13. **Plans show in the chat** (`6d3cc08439`, v0.1.195).
@@ -898,6 +911,97 @@ The other files of that section did not change in the range:
 `turn-context.ts`, `delta-context.ts`, `retry.ts`, `peer-provenance.ts`,
 `shell-timeout-hint.ts`, `server/phones/*` and `server/host/phones.ts`.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This file has no section for v0.1.196 or v0.1.197. So this section reads
+the range `26a102f16..68e42e6e61`, v0.1.196 to v0.1.198, but only for the
+facts that other research files sent here. It is not a full read of the range. All lines are at
+`68e42e6e61`, the tag v0.1.198.
+
+1. **The steering engine is back** (`9364a21d41`, v0.1.196). The driver
+   `server/drivers/acp/grok.ts` returned with the same code. It did not
+   change from `2bd09a761d` to `68e42e6e61`. The SDK coding engine stays
+   next to it.
+   - The prompt steer reads `config.toml` on each turn
+     (`acp/grok.ts:377-385`). Before each turn of a signed-in account, the
+     driver writes `follow_up_behavior = "steer"` into that file
+     (`:393-419`, called at `:643`). So item 12 of the section "Changes up
+     to `26a102f16`" and section 3.8 are wrong on this point. P605 is in
+     force again.
+   - `server/drivers/acp/grok-steer.test.ts` is back.
+   - The image hook `acceptsUnadvertisedImages` is back
+     (`acp/grok.ts:257-262`, `:515`).
+   - Sections: 3.8 (steer table and the steering engine), 6, 8.1, 8.2
+     (P605), 9. Problems: 6
+     (a feature added, then removed or reversed) and 15 (the write can
+     reach the person's own `config.toml`, inferred).
+2. **The SDK coding engine may control this computer at Full access**
+   (`b1eed9b1cb`, v0.1.196). The driver record sets
+   `localComputerFullAccessOnly: true`, with the comment "the SDK raises no
+   approval requests, so nothing could ask the person before it controls
+   their own computer" (`server/drivers/grok-build/driver.ts:170-171`).
+   - The ACP core maps that field to the capability value `"full-access"`
+     (`server/drivers/acp/capabilities.ts:17`). `localComputerAllowed`
+     gives true for that value only at the Full access level
+     (`server/local-routing.ts:16-19`). The ACP core checks the level
+     again before it mounts the tool (`acp/core.ts:862`).
+   - The patch `localComputerMcp = false` after `create` is gone. So the
+     cites `driver.ts:203-204` in this file are wrong at `68e42e6e61`.
+     P1404 changes (see the plan).
+   - Sections: 3.10, 8.1, 8.2 (P1404). Problem: 9.
+3. **The npm package ships the Claude Agent SDK** (`bd02156557`,
+   v0.1.197). The published package now lists
+   `@anthropic-ai/claude-agent-sdk` in its `dependencies`, because the
+   server loads it by name at run time
+   (`scripts/build-npm-package.mjs:54-60`). Item 1 of the section "Changes
+   up to `26a102f16`" says that a failed load of the SDK is not cached.
+   Inferred: before v0.1.197 an install from npm could fail that load on
+   each turn. Sections: 3.1. Problem: none.
+4. **Correction: the background calls of Claude** (`963b643762`,
+   v0.1.195). `server/drivers/claude-background.ts` has 38 lines, not 42.
+   - `backgroundCallOptions` builds the SDK options
+     (`claude-background.ts:13-28`). It always turns off thinking and
+     hooks (`:7`, `:21`). It sets no tools and no saved session only when
+     the installed CLI accepts that flag (`:23-24`). It leaves out the MCP
+     servers and the user settings only when the call is isolated and the
+     CLI accepts the flag (`:25-26`).
+   - Security invariant: on a self-hosted server whose box is on or
+     required, a background call is always isolated, whatever
+     `OMB_CLAUDE_INHERIT_USER_CONFIG` says (`backgroundIsolated`,
+     `:30-38`, from `3ef5c5b61e`, v0.1.193). The comment says that a boxed
+     bot can write `~/.claude/settings.json`, and a call that loads it
+     runs its `apiKeyHelper` and hooks (Claude Code 2.1.321).
+   - The call runs in a new empty folder `omb-claude-background-*`, with a
+     limit of 60 s and 1 MB of output (`server/drivers/claude.ts:1644`,
+     `:1650`, `:1655-1656`; `claude-background.ts:3`).
+   - Sections: 3.10 (background calls), 2. Problems: 5 and 15.
+5. **Which side jobs may start an agent process.** Six side
+   jobs use only the one-off text call `generateText`: compaction, setup
+   suggestions, the representative, the status reply, the skill burger and
+   the thread title. The other jobs fall back to `generateMemoryText`.
+   The comment says that `generateMemoryText` "starts a whole agent
+   process" (`server/side-jobs.ts:109-116`). Codex and the ACP core give
+   `generateMemoryText` (`server/drivers/codex.ts:1418`, `:1477`;
+   `acp/core.ts:1406`, `:1459`). This rule is older than v0.1.194. Sections:
+   3.10. Problem: none.
+6. **A turn starts its own model-list refresh** (`8520873f20`, v0.1.198).
+   At start-up on a small box, the model lists refresh one at a time. A
+   turn does not wait in that queue. Its driver calls `startupRefreshNow`,
+   which moves the refresh of that engine to the front
+   (`server/startup-model-catalog.ts:157`, `:184`;
+   `server/drivers/claude.ts:656`, `codex.ts:346`, `pi.ts:373`,
+   `acp/core.ts:847`). Sections: 3.1. Problem: none.
+7. **The engine gate on each turn** (`5cb1bf1b0d`, v0.1.198). `sendTurn`
+   and an early start wait while an update replaces the program of the
+   same engine kind. A Stop during that wait interrupts the turn as soon
+   as it starts (`server/engine-gate.ts:79-107`).
+   [`driver-contract.md`](driver-contract.md) has the details. Sections:
+   3.1, 3.3. Problems: 1 and 17, inferred.
+8. **The phone cite does not move.** `server/host/phones.ts:138-145`
+   (point 3 of the train Z1 in the section "Changes up to `eb9059671`")
+   is still right at `68e42e6e61`. Commit `84b22a70e8` (v0.1.198) changed
+   only `ownerWrote` in that file (`:99-101`).
+
 ## 2. Files read completely
 
 All paths are in the reference project at `42f86aefd`. "Ranges" means that
@@ -911,7 +1015,7 @@ only those line ranges were read.
 | `server/drivers/claude-turn-result.ts` | 32 |
 | `server/drivers/claude-spawn-contract.ts` | 35 |
 | `server/drivers/claude-hooks.ts` | 19 |
-| `server/drivers/claude-background.ts` | 42 |
+| `server/drivers/claude-background.ts` | 42 (38 since v0.1.195) |
 | `server/drivers/claude-unusable-tools.ts` | 17 |
 | `server/drivers/claude-bot-settings.ts` and its test | 97, 113 |
 | `server/drivers/claude-endpoint-folder.ts` and its test | 20, 33 |
@@ -1784,7 +1888,7 @@ This section has what the engine does with a steer.
 | Chat API | Nothing on the wire. The text goes in `asides` (`openai-chat.ts:964-969`) | Parked in memory | No signal to the server. The driver knows when it splices the text in (`:623-629`) |
 | ACP, command (Hermes, custom) | A second `session/prompt` with `/steer <text>` | The agent's answer accepts it | No |
 | ACP, request (OpenCode) | `_session/steering`, 15 s (`acp/core.ts:280`) | The request resolved | No |
-| ACP, prompt (Devin, the steering engine. Since v0.1.194, Devin and the SDK coding engine) | A second `session/prompt` with the text (`acp/steer.ts:139-156`). The SDK coding engine marks a folded reply with `_meta.<engine>.steered` (`server/drivers/grok-build/driver.ts:137-141` at `26a102f16`) (changed in v0.1.194) | The prompt was sent | No |
+| ACP, prompt (Devin, the steering engine. Since v0.1.194, Devin and the SDK coding engine. Since v0.1.196, the steering engine again, `server/drivers/acp/grok.ts:377-385` at `68e42e6e61`) | A second `session/prompt` with the text (`acp/steer.ts:139-156`). The SDK coding engine marks a folded reply with `_meta.<engine>.steered` (`server/drivers/grok-build/driver.ts:137-141` at `26a102f16`) (changed in v0.1.194) | The prompt was sent | No |
 | Pi (added at `54a74441f`) | A `steer` frame with its own id, 20 s (`server/drivers/pi.ts:537-552`) | Pi answered that `session.steer()` took it. Since `54588180f`, a steer before Pi accepted the turn's own prompt is `refused`, because it "would start its own run" (`pi.ts:442`, `:538`, `:872`) (changed in v0.1.190) | No |
 
 **The Claude steer, step by step** (`claude.ts:1734-1753`).
@@ -1855,11 +1959,14 @@ This section has what the engine does with a steer.
 4. **One at a time.** The command and request kinds send one steer at a
    time (`acp/steer.ts:66-68`, `:101-134`).
 
-**The steering engine** (`server/drivers/acp/grok.ts:360-414`). Commit
-`08555d2757` (v0.1.194) removed this driver. The SDK coding engine in
-`server/drivers/grok-build/` replaced it, and that engine writes no
-follow-up setting. The points below describe the code before v0.1.194
-(changed in v0.1.194).
+**The steering engine** (`server/drivers/acp/grok.ts:365-419` at
+`68e42e6e61`). Commit `08555d2757` (v0.1.194) removed this driver. Commit
+`9364a21d41` (v0.1.196) brought it back with the same code, next to the
+SDK coding engine. The points below describe the code before v0.1.194
+and again from v0.1.196 (changed in v0.1.196). Their line numbers are
+the old ones. At `68e42e6e61` the fact is at `:374-376`, the check at
+`:377-385`, the write at `:393-419` and its call at `:643`. The comment
+on `api_key` is at `:410`, and the engine home at `:34-36`.
 
 1. **The engine fact.** For its CLI 1.0.89, `[ui] follow_up_behavior =
    "steer"` in its `config.toml` puts a second `session/prompt` into the
@@ -2179,7 +2286,8 @@ follow-up setting. The points below describe the code before v0.1.194
 1. **Claude.** One-shot calls have no tools, no MCP and no session file.
    Thinking and hooks are off. They run in an empty temp folder, with
    limits of 60 s and 1 MB (`server/drivers/claude-background.ts:8-42`,
-   `claude.ts:1775-1814`). At `54a74441f` a caller can give an output limit,
+   `claude.ts:1775-1814`). (corrected in batch 23: since v0.1.195 the file
+   has 38 lines. See "Changes up to `68e42e6e61`", item 4.) At `54a74441f` a caller can give an output limit,
    and the call then sets `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (`claude.ts:1783`,
    `:1939`, commit `0897f8978`) (changed in v0.1.190). Since v0.1.195
    these calls run as a short SDK query of their own through
@@ -2415,7 +2523,9 @@ The v0.1.182 test: `server/host/person-first.test.ts:81`.
 - the loss after the first tool of a batch.
 - the steering engine with steer on, except in
   `server/drivers/acp/grok-steer.test.ts:98-190`. That test went with the
-  driver in v0.1.194 (`08555d2757`). The SDK coding engine has its own
+  driver in v0.1.194 (`08555d2757`). It came back with the driver in
+  v0.1.196 (`9364a21d41`). Its lines were not checked again (changed in
+  v0.1.196). The SDK coding engine has its own
   tests in `server/drivers/grok-build/grok-build.test.ts` and
   `acp-updates.test.ts`, which this update did not read (changed in
   v0.1.194).
@@ -2477,9 +2587,9 @@ driver, no runtime and no store yet.
 | Sign-in to an engine, and engine CLIs that change | v0.1.101, v0.1.153, v0.1.177, v0.1.178 | v0.1.101: Codex 0.160 shell policy, commit `6ba128a89` (`codex.ts:129-150`). v0.1.153: `claudeOAuthExpired` gives `auth_required` (`claude.ts:1487`, commit `e5a4e223f`). v0.1.177 and v0.1.178: a half-written `auth.json` is not a missing login (`codex-login.ts:70-71`), and the Claude snapshot keeps the last known auth (`claude.ts:1770`). Both drivers hold many facts pinned to a CLI version. Still open: an unknown Claude version counts as supporting every flag (`claude-cli-version.ts:36-38`). At `e1cc6a290`, repaired in v0.1.186: an older Claude CLI that keeps a stale system prompt now gets a new session when the bot's instructions change (`claude.ts:941-950`, commit `5638d70a4`). The rebuild check does not trust an unknown version (`:931`). Still open: the record of the prompt is in memory only (`:747`). At `54a74441f`: three more CLI facts with a version or a text: the Codex 0.167.0 writer lock (`codex-errors.ts:15-17`), the serde text of an older Codex for `thread/inject_items` (`codex-instructions.ts:123`), and Antigravity's MCP bearer that a live process keeps (`antigravity.ts:202-204`) (changed in v0.1.190). At `26a102f16`: the Claude driver depends on the Claude Agent SDK 0.3.321 and on CLI facts of Claude Code 2.1.321 (`package.json:101`, `claude-prestart.ts:1-6`). The update notice asks for 2.1.285 only while tool search is on (`claude-cli-version.ts:33`, floor and notice `5d0fc31c64`, tool search check `688e846e1d`). An unknown version still supports every flag (`claude-cli-version.ts:40-42`). The prompt record is still in memory only (`claude.ts:561`) (changed in v0.1.194, v0.1.195) |
 | The size of the tool list of one turn | v0.1.182 | Claude uses tool search and deferred tools, and has no open gap (`claude-tool-search.ts`, `agents-claude-defer.ts`). For one ACP CLI, a byte budget came in v0.1.182 (`09a4d73cb`) and v0.1.184 (`b2e662007`). Still open: over the budget there is only a log line (`session-tool-budget.ts:90-92`). The first session guesses the list of a relayed server. A server that is not relayed is not fitted. At `54a74441f`: the Local VM and VPS computer bridges are relayed and sized (`session-tool-budget.ts:24`, `3fa9bc914`). An attempt to name the tools left out was reverted in the same release (`5e834000d`). The gap of P598 stays (changed in v0.1.190). At `26a102f16`: each Codex server outside the core set gets our own tool search, from the lists that its mounts recorded last time (`codex-tool-search.ts:1-4`, `:19`, `dfd5e0fe70`). One install holds at most 100 MCP servers (`mcp-registry.ts:117`, `b13a408317`) (changed in v0.1.195) |
 | One slow or stuck part blocks all the others | v0.1.153, v0.1.178 | The v0.1.153 fix is in the chat driver (`chat-mcp-tools.ts:561-566`, commit `84450939f`). Codex counts `failed` as settled and waits at most 30 s. The v0.1.178 fix drops a URL that answers 405 (`server/host/mcp-url-checks.ts:20-24`). At `26a102f16` the Codex slot is still held during the MCP wait (`codex.ts:547`, released at `:1346`, `:1356`). Still open: the Codex launch slot is held during the MCP wait (`codex.ts:1351-1363`), so one slow server delays other launches by up to 30 s. A failed server makes the next Codex turn start cold (`:679`). At `e1cc6a290`, repaired after the tag v0.1.186 (`3ce9cc7bf`, issue #4386): a Claude process whose configured MCP server did not connect is closed after the turn, so the next turn connects the server again (`claude.ts:1293`, `:1375`). Before, the tools of that server stayed missing for each later turn of the warm process. At `54a74441f`: in the chat driver, a local model waits for every MCP server before its first request, and other models wait for the servers of the last turn (`openai-chat.ts:557`). So one slow server delays the start of such a turn, up to its start limit. Inferred. A package-runner server that joins later gets 120 s, not 8 s (`chat-mcp-tools.ts:826-829`, `d92aa550c`) (changed in v0.1.190) |
-| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred). At `238f2c67e` the provider docs say that conversations of an older setup stay in the person's ChatGPT or Codex history, that isolation applies only to new sessions, and that the person archives them one at a time, with no bulk cleanup (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`, commit `d6d8785aa`) (changed in v0.1.187). At `54a74441f`: on Windows without Developer Mode, the file link of `auth.json` fails, so each own-login Codex turn runs in the person's own home. Only a log line says so, because `19250eabb` took the chat notice out again (`codex-shared-home.ts:155-159`, `9a8edf9b2`) (changed in v0.1.190). At `26a102f16`: the steering engine's driver is gone, so its write of `config.toml` is gone (`08555d2757`). `OMB_CLAUDE_INHERIT_USER_CONFIG` is still there (`claude.ts:136-137`). A new switch `OMB_CLAUDE_USER_HOOKS=1` adds the person's own hooks, only from the server's own env and never for a guest (`claude.ts:839-845`, `5ffaf742b3`) (changed in v0.1.194) |
+| The person's own engine config reaches the bots | v0.1.104, v0.1.175 | v0.1.104: `claudeMdExcludes` (`claude.ts:1064`). v0.1.175: `AGENTS.md` is not linked into the Codex home of the reference project (`codex-shared-home.ts:23-24`). Still open: `OMB_CLAUDE_INHERIT_USER_CONFIG=1` (`claude.ts:141-143`). The tool search setting reads `~/.claude/settings.json` (`claude-tool-search.ts:102-104`). Codex keeps the person's own home, and so reads `AGENTS.md`, in several early returns (`codex-shared-home.ts:148-155`). The steering engine's driver may write the person's own `config.toml` (inferred). At `238f2c67e` the provider docs say that conversations of an older setup stay in the person's ChatGPT or Codex history, that isolation applies only to new sessions, and that the person archives them one at a time, with no bulk cleanup (`apps/docs/content/docs/providers/troubleshooting.mdx:37-46`, commit `d6d8785aa`) (changed in v0.1.187). At `54a74441f`: on Windows without Developer Mode, the file link of `auth.json` fails, so each own-login Codex turn runs in the person's own home. Only a log line says so, because `19250eabb` took the chat notice out again (`codex-shared-home.ts:155-159`, `9a8edf9b2`) (changed in v0.1.190). At `26a102f16`: the steering engine's driver is gone, so its write of `config.toml` is gone (`08555d2757`). At `68e42e6e61` the driver and the write are back (`acp/grok.ts:393-419`, `:643`, `9364a21d41`) (changed in v0.1.196). `OMB_CLAUDE_INHERIT_USER_CONFIG` is still there (`claude.ts:136-137`). A new switch `OMB_CLAUDE_USER_HOOKS=1` adds the person's own hooks, only from the server's own env and never for a guest (`claude.ts:839-845`, `5ffaf742b3`) (changed in v0.1.194) |
 | Windows process control (this range) | v0.1.194, v0.1.195 | At `26a102f16`: a bot's own Codex MCP servers go in the thread config, because Windows caps a command line at 32,767 characters, about 40 proxied URL servers (`codex-mcp-mount.ts:12-15`, `b13a408317`). A secret scrub drops each letter case of a name, because a copied Windows env keeps the case of each variable (`credential-env.ts:69-75`, `29c1044b86`) (changed in v0.1.194, v0.1.195) |
-| The approval model (this range) | v0.1.194, v0.1.195 | At `26a102f16`: Claude asks and approvals go through `canUseTool` and an SDK MCP server in the driver process, with no socket (`claude-asks.ts:117-161`, `963b643762`). The SDK coding engine raises no approval requests, so it gets no local computer (`grok-build/driver.ts:63`, `:203-204`, `b9f47c2692`) (changed in v0.1.194, v0.1.195) |
+| The approval model (this range) | v0.1.194, v0.1.195 | At `26a102f16`: Claude asks and approvals go through `canUseTool` and an SDK MCP server in the driver process, with no socket (`claude-asks.ts:117-161`, `963b643762`). The SDK coding engine raises no approval requests, so it gets no local computer (`grok-build/driver.ts:63`, `:203-204`, `b9f47c2692`) (changed in v0.1.194, v0.1.195). At `68e42e6e61` it gets the local computer on a Full access turn only (`grok-build/driver.ts:170-171`, `acp/capabilities.ts:17`, `server/local-routing.ts:16-19`, `b1eed9b1cb`) (changed in v0.1.196) |
 | Usage and cost numbers corrected | v0.1.178 | Fixed by commit `a9d483545`: a fork books only the growth over a stored base (`claude-keepwarm.ts:86-99`, `claude-cost-history.ts:71-92`). Still open: an aborted ping or summary books nothing, although its prompt was sent (`claude-keepwarm.ts:212-215`, `cache-keepwarm.ts:122`). A summary dropped as busy books nothing (`claude-warm-summary.ts:139`). With no matching base, the whole total is booked (`claude-cost-history.ts:44`). At `54a74441f`: the chat driver sends each turn again as it was sent, so a prompt cache can reuse it (`openai-chat-replay.ts:74-112`, `05f3a389a`). A custom Claude endpoint can opt into keep-warm pings with no check of its cache life (`claude-endpoints.ts:68-83`, `d5d7a454f`) (changed in v0.1.190). At `26a102f16`: an aborted ping still returns `ok: false` and books nothing (`claude-keepwarm.ts:179`). The result of a stopped Claude turn now books its cost (`claude.ts:1308-1312`) (changed in v0.1.195) |
 
 Two repairs of this feature up to `e1cc6a290` fit no row of section 5 of
@@ -2707,7 +2817,10 @@ secret or an access right in the wrong place" (v0.1.181). Drop each account
 key name and `CLAUDE_CONFIG_DIR` from that `env`.
 
 **P605 (step 9 if the steering engine is the adapter of step 9, else later).
-The steering engine.** A judgment call. **Overtaken by v0.1.195.** Commit
+The steering engine.** A judgment call. **In force again since v0.1.196**
+(`9364a21d41`): the driver and its write of the follow-up setting are back
+(`server/drivers/acp/grok.ts:393-419`, `:643` at `68e42e6e61`). The old
+status follows. **Overtaken by v0.1.195.** Commit
 `08555d2757` (v0.1.194) removed `server/drivers/acp/grok.ts`, so no driver
 writes the follow-up setting. The SDK coding engine that replaced it uses
 the `prompt` steer with a `folded` test, and reads no config file for it
@@ -2772,7 +2885,10 @@ has them in full, as P1395 to P1404:
   reference, `credential-env.ts:69-75`). Problems 3 and 5.
 - P1404: an engine that cannot ask gets no tool that acts on the person's
   computer (follows the reference, `grok-build/driver.ts:63`, `:203-204`).
-  Problem 9.
+  Problem 9. (changed in v0.1.196: the reference now lets that engine act
+  on this computer at Full access, `grok-build/driver.ts:170-171`,
+  `server/local-routing.ts:16-19` at `68e42e6e61`. See the plan for the
+  new status.)
 
 All line numbers in this list are at `26a102f16`.
 
@@ -2856,7 +2972,8 @@ All line numbers in this list are at `26a102f16`.
   - a Claude stop whose root process never closes.
   - a bot settings `env` that sets an account key.
   - the steering engine that writes the person's own `config.toml`. Its
-    driver is gone since v0.1.194 (`08555d2757`).
+    driver was gone from v0.1.194 to v0.1.195 (`08555d2757`) and is back
+    since v0.1.196 (`9364a21d41`). So this point is open again.
 - What a real Codex app server does with `expectedTurnId` for a turn that
   ended. The fake refuses it.
 - How a Codex MCP failure reaches `server/host/mcp-url-checks.ts`.
@@ -2934,7 +3051,8 @@ All line numbers in this list are at `26a102f16`.
     code, not tested at `26a102f16`.
   - The SDK coding engine in `server/drivers/grok-build/`: only its
     header, its steer, its approval comment and its `localComputerMcp`
-    line were read. Its bridge, its sign-in and its tests were not read.
+    line were read (at `68e42e6e61`, `localComputerFullAccessOnly` at
+    `driver.ts:170-171`). Its bridge, its sign-in and its tests were not read.
   - `server/drivers/acp/quiet-status.ts`: read only at its header.
   - `server/index.ts` was read only at the moved cites of the section
     "Changes up to `eb9059671`" and at `:9374`.

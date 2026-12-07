@@ -65,6 +65,10 @@ the range `2bd09a761d..68e42e6e61` changes was updated, in "Changes up to
 `68e42e6e61` (v0.1.198)": the description of `run_workflow`, the tool
 text of a job and a second use counter.
 
+Batch 23 (2026-12-06) checked the notes of batches 20 to 22 for this file
+against `68e42e6e61`, in "Changes up to `68e42e6e61` (v0.1.198), batch
+23".
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -521,10 +525,12 @@ code at `54a74441f`. The plan uses them as evidence.
   (`fitToolListToShare`, `:227-239`). Then the CLI leaves out its largest
   tools with no error, and only a server log line says so
   (`server/drivers/session-tool-budget.ts:90-92`). `assignment_status`
-  shows at most the first 2,000 characters of a result, marked "(first
-  part)", and gives no way to read the rest
-  (`server/drivers/agents-call.ts:81`, `:103`). The runtime keeps at most
-  12,000 characters of a result (`server/runtime/runtime.ts:54`).
+  showed at most the first 2,000 characters of a result, marked "(first
+  part)", and gave no way to read the rest
+  (`server/drivers/agents-call.ts:81`, `:103`). Since v0.1.196 it shows
+  the whole result (item 1 of the section of batch 23). The runtime keeps
+  at most 12,000 characters of a result (`server/runtime/runtime.ts:55`
+  at `68e42e6e61`).
 - The port of #4940 (`42287c2cb`, `26fc11f96`) was dropped by
   `658ee0755`: "the tool-name change is bundled into app-host.html, which
   then needs a rebuild". It made a blank optional id mean "not given". At
@@ -1216,6 +1222,93 @@ of this file, after this update):
 Line counts at `68e42e6e61`: `server/drivers/agents-workflow-tool.ts`
 101, `server/skill-usage.ts` 130.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes that batches 20, 21 and 22 left for this
+file. Batch 22 already recorded its three commits in the section above.
+Each line number in this section is at `68e42e6e61`, the tag v0.1.198.
+The lead read each cited line at that commit.
+
+1. **`assignment_status` shows a hand-off result whole** (commit
+   `51c49e37a7`, v0.1.196). The 2,000-character cut and the mark "(first
+   part)" are gone. The tool now writes `Result: <the whole text>`
+   (`server/drivers/agents-call.ts:102-103`).
+   - The agents tool cap pages a long text, as for each other tool. A
+     result over 24,000 characters gets an id for `tool_result_read`
+     (`server/drivers/agents-mcp.ts:71`;
+     `server/drivers/agents-result.ts:17`). A test pages a result of
+     30,000 characters (`server/drivers/agents-proxy.test.ts:1429`).
+   - The runtime still keeps at most 12,000 characters of a result
+     (`RESULT_MAX`, `server/runtime/runtime.ts:55`, used at `:583`,
+     `:616`). Its `clip` cuts with no mark (`server/runtime/tree.ts:67`).
+     So a result longer than 12,000 characters is still cut before the
+     tool reads it, and the bot is not told.
+   - Sections: 3.7, 8. The plan has P1036.
+2. **The profile filters of the media tools** (commit `a4f3367465`,
+   v0.1.194, from batch 20). The table of `catalogTools` in section 3.3
+   had no rows for them. `catalogTools` starts at
+   `server/drivers/agents-catalog.ts:889`.
+   - `generate_video` is listed only when `profile.videoGeneration` is
+     true (`server/drivers/agents-video-tools.ts:6`). The image filter is on the same
+     line (`:895`).
+   - `generate_speech` is listed only when `profile.speech` is true
+     (`server/drivers/agents-speech-tools.ts:5`).
+     `send_voice_note` still needs `profile.voiceNotes` (`:905`).
+   - The workflow filter is at `:897` (the section of batch 22).
+   - The catalog adds the video and speech definitions to the full list
+     (`:534`). `mcpServers` of the bot setup tool has `maxItems:
+     MAX_MCP_SERVERS_TOTAL`, which is 100 (`:417`;
+     `server/mcp-registry.ts:117`).
+   - The token estimate of the Email tool group is 2,200
+     (`packages/phone-protocol/src/tool-groups.ts:12-14`; commit
+     `9b36bf4e67`, v0.1.194, for the email move tool).
+3. **`list_threads` and `chat_folders` read the visibility rule once for
+   each call** (from batch 21). The route has the optional dependency
+   `shownIn` (`server/routes/internal-threads.ts:39`). `list_threads`
+   (`:55`) and the folder list (`:146`) call it once, and then test each
+   thread with the result. The host builds it at `server/index.ts:12989`.
+   The folder route is now `internal-threads.ts:139-182`.
+4. **The text of `fill_login` is masked for the bot** (from batch 22).
+   - A failed fill gives "Could not fill the login: ..." with the reason
+     masked for that bot (`server/host/fill-login-turn.ts:114`).
+   - The outcome text of a fill is masked with the login's bot
+     (`server/login-fill.ts:584`).
+   - A value held for one bot is masked in the text of each bot that
+     shares its browser too (`shared/redact.ts:142-158`).
+5. **The roster names a bot on a linked computer** (from batch 21).
+   - A linked bot reads "on this computer" with the name of that computer
+     when it has one, or "on My Cloud" for the Cloud
+     (`server/host/linked-roster.ts:106-107`).
+   - A far Chief becomes the person's Chief only on the Cloud side. The
+     Cloud must have no Chief of its own, or only its seeded default. The
+     far Chief must come from a row of kind `computer` (`:92`, `:98-103`).
+   - The Chief and peer prompts contain the roster
+     (`server/index.ts:2896-2898`, `:8123`).
+6. **This computer on the SDK coding engine needs Full access** (commit
+   `b1eed9b1cb`, v0.1.196, from batch 21). The capability
+   `localComputerMcp` can be `"full-access"` (`server/contracts.ts:302-304`).
+   The host mounts the `computer` server only when
+   `localComputerAllowed` says yes (`server/local-routing.ts:16-19`;
+   `server/index.ts:7792`). The SDK coding engine sets the ACP flag
+   `localComputerFullAccessOnly` (`server/drivers/grok-build/driver.ts:171`;
+   `server/drivers/acp/capabilities.ts:17`). The reason: the engine raises
+   no approval requests. The gate is a capability, not a driver name.
+
+Statements of this file that this section makes wrong (the line is the
+line of this file, after this update):
+
+| Line | Old text | At `68e42e6e61` |
+|---|---|---|
+| 166 | `server/routes/internal-threads.ts:134-177` | `:139-182` (item 3) |
+| 527-533 | `assignment_status` shows at most the first 2,000 characters | Corrected in place: it shows the whole result (item 1) |
+| 1682-1709 | `catalogTools(profile)` at `agents-catalog.ts:857-886`, with no rows for video and speech | `:889`, with the filters at `:895`, `:897`, `:905`. Two rows added in place (item 2) |
+| 2949 | `assignment_status` shows only the first 2,000 characters | Corrected in place (item 1) |
+
+Line counts at `68e42e6e61`: `server/drivers/agents-call.ts` 860,
+`server/routes/internal-threads.ts` 225, `server/local-routing.ts` 33,
+`server/host/linked-roster.ts` 205,
+`packages/phone-protocol/src/tool-groups.ts` 33.
+
 ## 2. Files read completely
 
 Line counts are at `eee23ebbe`. "Ranges" means that only those lines were
@@ -1604,6 +1697,8 @@ The limits of one turn, kept in the record (`index.ts:1603-1606`,
 | `list_shared_computers`, `shared_computer` | shared computers are on | `:869-871` |
 | `ask_for_computer` | shared computers, a cloud home, and not a team | `:872` |
 | `send_voice_note` | voice notes are on | `:873-875` |
+| (commit `a4f3367465`) (changed in v0.1.194) `generate_video` | video generation is on (`profile.videoGeneration`) | `agents-catalog.ts:895` at `68e42e6e61` |
+| (commit `a4f3367465`) (changed in v0.1.194) `generate_speech` | speech is on (`profile.speech`) | `agents-catalog.ts:905` at `68e42e6e61` |
 | `x_search` | X research is on | `:876-877` |
 | `research_search`, `research_endpoint`, `research_call` | X research and research are on | `:876-877` |
 | 7 Chief tools: `create_bot`, `list_team_setup`, `list_team_library`, `propose_team_setup`, `propose_bot_deletion`, `manage_room`, `retry_thread` | the bot is a Chief | `:814-816`, `:878-880` |
@@ -2851,7 +2946,7 @@ lists and what it searches.
 | (changed in v0.1.190) The size of the tool list of one turn, again | The guidance of `publish_page` for `"owner"` was cut to fit the catalog budget, so the field has no description and the tool text says "a public link" (`server/drivers/agents-pages-tools.ts:19-20`, `:29`). On the native Antigravity CLI a list over its share still loses its largest tools with no error, and the fix that kept the coordination tools was reverted in the range (`server/tool-list-budget.ts:43`, `:227-239`). The bridges of a Local VM or VPS were fitted only in v0.1.190 (`server/drivers/session-tool-budget.ts:24`) | the plan, P1029 to P1032 |
 | (changed in v0.1.190) A file written over after a failed read | The store of published pages reads a file that it cannot parse as empty, and its next save writes over it (`server/pages/store.ts:40-54`). The files of an owner page: the old folder was deleted before the new one was in place, until `19967f1d1`. A save that stops between the two renames is put right only at the next save of that page (`server/pages/owner-files.ts:35`) | the plan, P1034 and P1035 |
 | (changed in v0.1.190) A secret or an access right in the wrong place | A bot can publish over, switch or unpublish another bot's page by its `page_id` (`server/pages/publisher.ts:117`, `:149`, `:352`). Fixed in the range: a turn that ended can no longer change an owner page (`:61-64`) | the plan, P1033 |
-| (changed in v0.1.190) The same work done or delivered two times, or lost | `assignment_status` shows only the first 2,000 characters of a result, with no way to read on (`server/drivers/agents-call.ts:81`, `:103`). Fixed in the range: the cards of a page whose visibility changes are kept (`server/pages/store.ts:72-76`) | the plan, P1036 |
+| (changed in v0.1.190) The same work done or delivered two times, or lost | `assignment_status` showed only the first 2,000 characters of a result, with no way to read on (`server/drivers/agents-call.ts:81`, `:103`). Since v0.1.196 it shows the whole result, but the runtime still cuts a result at 12,000 characters with no mark (`server/runtime/runtime.ts:55`, `server/runtime/tree.ts:67` at `68e42e6e61`). Fixed in the range: the cards of a page whose visibility changes are kept (`server/pages/store.ts:72-76`) | the plan, P1036 |
 
 **Note of batch 12 (2026-11-27, reference `42f86aefd`).** `list_bots`
 adds the remote teammates for each caller with no filter

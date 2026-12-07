@@ -11,7 +11,10 @@ v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the
 range `eb9059671..26a102f16`. Updated on 2026-12-06 to commit
 `2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d`
 (v0.1.197)" reads the range `26a102f16..2bd09a761d`, with lines at
-`2bd09a761d`. All paths are in the reference project. Nobody opened its
+`2bd09a761d`. Updated on 2026-12-06 (batch 23) to commit `68e42e6e61`,
+the tag v0.1.198. The section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23" reads the range `2bd09a761d..68e42e6e61`, with lines at
+`68e42e6e61`. All paths are in the reference project. Nobody opened its
 `enterprise/` directory.
 
 This file replaces the short note from before batch 1. It keeps sections 1
@@ -730,6 +733,100 @@ marked "changed" means that the code of the line changed too:
 | `server/drivers/acp/core.ts:97`; `:342` | `:98`; `:344` |
 | `scripts/testing/file-size-ratchet.test.ts:18-25` | changed: `core.ts` is pinned at 1514 (`:25`) |
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section reads the range `2bd09a761d..68e42e6e61` for the files of
+this feature. It also corrects older text that the earlier sections
+missed. All lines are at `68e42e6e61`. `server/contracts.ts` did not
+change in this range.
+
+1. **The engine gate** (commit `5cb1bf1b0d`, v0.1.198). The registry now
+   puts each instance in eight wrappers. `withEngineGate` is the new one,
+   inside `withEngineMemory` and outside `withTurnScope`
+   (`server/harness/registry.ts:20`, `:261`).
+   - The gate wraps `sendTurn` and `prestart.start`. Each call waits in
+     `admit` while an update of the same engine is in progress
+     (`server/engine-gate.ts:79-107`, `:41-51`).
+   - The gate is keyed by `driverKind`, not by instance. So an update of
+     one engine holds the turns of each instance of that driver (`:81`).
+   - A Stop for a turn that waits at the gate does not cancel the wait.
+     The wrapper records the Stop and interrupts the turn as soon as
+     `sendTurn` returns (`:93`, `:100-102`).
+   - The only caller of `shut` is the engine updater
+     (`server/engine-updates.ts:250`). `shut` waits up to 60 s for the
+     starts already in progress (`ENGINE_GATE_DRAIN_MS`,
+     `engine-gate.ts:21`, `:57-61`). If they do not end, the gate opens
+     again. The updater then tries again until its own wait ends, and
+     then reports "it is still in use" (`engine-updates.ts:248-260`).
+   - `admit` has no time limit of its own (`:43`). The updater opens the
+     gate in a `finally` block after the switch step
+     (`engine-updates.ts:292`, `:331`). Inferred: a turn waits as long as
+     that switch step takes.
+2. **The start-read hold** (commit `8520873f20`, v0.1.198). `readAtStart`
+   now takes a hold for the whole start-up read of engine status, then
+   calls the new private `readEveryEngineAtStart`
+   (`server/harness/registry.ts:376-381`). `server/first-engine-read.ts`
+   keeps the hold (`holdUntilStartupRead`, `:19-23`) and gives a wait for
+   it (`afterStartupRead`, `:25-27`).
+   - On a small box, the start-up refreshes of the model lists run one at
+     a time, after the start-up read. Each waits at most 15 s
+     (`SMALL_BOX_CATALOG_WAIT_MS`, `server/startup-model-catalog.ts:132`,
+     `:157`).
+   - A turn does not wait in that queue. The Claude, Codex, pi and ACP
+     drivers now call `startupRefreshNow(startupModelRefresh)` in
+     `sendTurn`. It moves the refresh of that engine to the front
+     (`startup-model-catalog.ts:184`; `server/drivers/claude.ts:656`,
+     `codex.ts:346`, `pi.ts:373`, `acp/core.ts:847`).
+3. **The client gets `nativeImageInput`** (commit `b376a3cea9`, v0.1.198).
+   `registry.describe()` now copies 14 flags. The new one is
+   `nativeImageInput` (`server/harness/registry.ts:722-736`). Section 4.6
+   is wrong on this point at `68e42e6e61`.
+   - `describe()` copies `localComputerMcp` as `=== true` (`:736`). So an
+     engine with the value `"full-access"`, such as the SDK coding engine,
+     reads as `false` in the instance list. What the UI does with that
+     value was not read.
+4. **Correction of section 3.2.** "Six wrappers" was already wrong at
+   `2bd09a761d`. That commit has seven wrappers, with `withOwnSignIns`
+   between `withEngineHomes` and `withUnaskedStops` (`registry.ts:259` at
+   `2bd09a761d`). At `68e42e6e61` there are eight (item 1).
+5. **Correction: three snapshot fields** (commit `5cbdc1c515`, v0.1.195).
+   The earlier sections did not list these fields of `ProviderSnapshot`.
+   All three serve the Antigravity CLI that a person installed:
+   - `ownCli?: true`: the account runs the person's own Antigravity CLI,
+     not the copy of the app (`server/contracts.ts:416`).
+   - `missing?: true`: with `unavailable`, the only cause is a runtime
+     that is not installed yet (`:420`).
+   - `oldCli?: {path, version}`: with `missing`, the person's own CLI is
+     on the machine but is too old to run (`:422`).
+6. **Notes that the file already had.** The Claude Stop with `interrupt()`
+   and 10 s, the early return of `sendTurn`, the sign-in fields and
+   `noEngineImages` are in items 4 to 13 of the section "Changes up to
+   `26a102f16`". The three values of `localComputerMcp`, the three new
+   adapter fields and the npm package are in items 2 to 5 of the section
+   "Changes up to `2bd09a761d`".
+7. **The readers and callers of `maxOutputTokens`** (a note of another
+   group, checked at `68e42e6e61`). This corrects the lines of the note
+   "Only two drivers read `maxOutputTokens`" of batch 20.
+   - The field is at `server/contracts.ts:636-637` (was `:635-636`).
+   - The chat driver sends `max_completion_tokens` to an OpenAI address
+     and `max_tokens` to each other address
+     (`server/drivers/openai-chat.ts:245`). Its Responses route sends
+     `max_output_tokens` (`:241`).
+   - The Claude driver sets `CLAUDE_CODE_MAX_OUTPUT_TOKENS` for its
+     one-shot call (`server/drivers/claude.ts:1644`, `:1648`).
+   - A grep of `server/` finds no other driver that reads the field.
+   - Two callers set it: the side question
+     (`server/routes/side-question.ts:83`) and the thread title, with 512
+     tokens (`server/thread-title-generate.ts:28`).
+
+**Cited lines that moved.** These cites of section 3 and section 4 move at
+`68e42e6e61`:
+
+| Cite | Line at `68e42e6e61` |
+|---|---|
+| `server/harness/registry.ts:198-204` (the wrappers) | `:261-267` |
+| `server/harness/registry.ts:542-558` (`describe`) | `:722-738` |
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key
@@ -894,6 +991,9 @@ diffs), `server/drivers/codex-errors.ts` (14-18, 90-94, 137-170),
    `withEngineMemory`, `withBotMemoryCap`, `withEngineHomes`,
    `withUnaskedStops`, `withLocalContext` (`:198-204`). Then `shareSnapshot`
    (`:205`) and an optional `decorate` (`:206`).
+   (corrected in batch 23: seven wrappers at `2bd09a761d` and eight at
+   `68e42e6e61`, `registry.ts:261-267`. See "Changes up to `68e42e6e61`",
+   items 1 and 4.)
 5. A throw or a rejection in step 3 or 4 gives a shadow with
    `reason: e.message` (`:207-219`).
 6. Claude, Codex and pi start no engine process at create. For the ACP core
@@ -1337,7 +1437,9 @@ question that the person may decline (an MCP elicitation form)
 It also makes two values from the presence of methods: `approvalReview` and
 `backgroundText`. A shadow gets three false flags (`:524`). The client does
 not get `sessionModelSwitch`, `steerImages`, `guestTurns`, `strictResume`,
-`nativeImageInput` and the other fields.
+`nativeImageInput` and the other fields. (changed in v0.1.198: the client gets
+`nativeImageInput`, and the block is at `registry.ts:722-738`. See "Changes
+up to `68e42e6e61`", item 3.)
 
 ## 5. The UI
 

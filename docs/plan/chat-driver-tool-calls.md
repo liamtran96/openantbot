@@ -474,3 +474,67 @@ otherwise.
   and `:553-556` are now `:560-563`.
 - **The text-only models.** `server/drivers/openai-chat.ts:793-796` (at
   `eb9059671`) are now `:825-828`.
+
+### New proposals of batch 23
+
+Each line in this section is at `68e42e6e61` (the tag v0.1.198). The
+source is the section "Changes up to `68e42e6e61` (v0.1.198), batch 23"
+of
+[`../research/features/chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md).
+
+- **P1654 (step 12 with P1422, and gap P33). One tool menu of `bot-engine`
+  for every engine, and a capability flag that says how an engine shows
+  its tool list.** P1422 makes one pure menu for the chat driver. This
+  proposal uses the same menu for each driver. A driver that cannot show
+  a search gets the rest of the list behind our own directory tools. No
+  driver leaves out a tool with only a log line.
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:**
+    - The reference has three rules for one problem. The chat driver,
+      Codex and Pi use `planToolMenu`
+      (`server/drivers/chat-mcp-tools.ts:642`,
+      `server/drivers/codex-tool-search.ts:31`,
+      `server/drivers/pi-mcp-extension.ts:772`). The Claude driver marks
+      tools as deferred (`server/drivers/agents-claude-defer.ts:1-7`).
+      The Antigravity CLI gets a list fitted to a byte share
+      (`server/tool-list-budget.ts:239-258`).
+    - Since `d127b14d0d` (v0.1.196) the Antigravity list leaves out its
+      largest tools that are not protected (`tool-list-budget.ts:243-256`).
+      The model does not see these tools. Only a server log line names
+      them (`:261-264`, `:275`). A call by name is still checked against
+      the full list of the agents server
+      (`server/drivers/agents-mcp.ts:22`). The title of `dfd5e0fe70`
+      (v0.1.195) says "tool search on every engine, so no tool is ever
+      cut off".
+    - The commit names one case: "a Chief never loses coordinate_bots".
+      The protected tools are a fixed list of names (`:51-54`).
+    - The release problem: section 5 of `changelog.md`, "The size of the
+      tool list of one turn" (v0.1.101, v0.1.111, v0.1.120, v0.1.141,
+      v0.1.182, v0.1.184), fixed again in v0.1.195 and in v0.1.196.
+  - What:
+    1. The driver states a capability flag, for example
+       `tool_list: Count { max } | Bytes { budget } | Deferred | None`.
+    2. The menu of P1422 takes this limit. It returns the tools to list
+       and the tools that go behind the directory tools.
+    3. Each tool that the menu does not list stays reachable through the
+       directory tools.
+  - Why: `AGENTS.md`: "Engine behaviour is gated by capability flags on
+    the driver, never by a driver's name." One menu with a table test
+    covers every engine. Inferred: a fixed list of protected names must
+    change with each new tool, and a menu with a search needs no such
+    list.
+  - Judgment call: a driver that shows every tool eagerly can need a
+    smaller list than its stated budget. The reference measured the drop
+    point of the Antigravity CLI for each version
+    (`server/tool-list-budget.ts:1-11`). Our flag can carry a measured
+    budget.
+  - Source: `server/tool-list-budget.ts:19`, `:24`, `:51-54`, `:233-264`,
+    `server/mcp-tool-menu.ts:45`, and the callers above.
+  - Changes: P1422, P33, step 12.
+  - Related: P1659 in docs/plan/turn-limits.md, P1492 and P846 in
+    docs/plan/agent-tools.md, P763 in docs/plan/custom-mcp-servers.md,
+    P597 in docs/plan/engine-turn-lifecycle.md. P1659 leaves out tools by
+    a priority, but P1654 keeps each unlisted tool behind the directory
+    tools. So merge P1659 into P1654 as its `Bytes` value. P1654 is close to
+    P1492 (one menu for each engine), so the author can decide them as
+    one.

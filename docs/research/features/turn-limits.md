@@ -40,6 +40,10 @@ file: batch 21 gave it no commit. The section "Changes up to `68e42e6e61`
 (v0.1.198)" lists the changes. A mark "(changed in v0.1.198)" points to
 it.
 
+Batch 23 read the range `26a102f16..2bd09a761d` and the rest of
+`2bd09a761d..68e42e6e61` for this file. The section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23" lists what it found.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference.
 
@@ -401,6 +405,82 @@ replaced line 121 with five lines. So each line from 122 on moves by 4.
 | `loop-guard.ts:206-208` (no action while the turn waits) | `:210-212` |
 | `loop-guard.ts:231-237` (the chip) | `:235-241` |
 | `server/index.ts:1894` (`STEP_CAP_NOTE`, at `ad27f0716`) | `:1895` |
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section reads the range `26a102f16..2bd09a761d` (v0.1.196 and
+v0.1.197), which the section above did not read. It also reads the
+commits of `2bd09a761d..68e42e6e61` that batch 22 did not apply. Each line
+number in this section is at `68e42e6e61`. The copies of a commit on a
+release branch are left out. The report
+`.research/limits.md` lists each commit and its result.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The tool list of the Antigravity CLI engine no longer relies on the cut of the CLI. Before, a list over its share kept each tool at its shortest, and the CLI dropped the largest tools first. That cut takes the protected tools first, because they stay whole. Now the product leaves out its own largest tools that are not protected, until the list fits its share. Section 5: answers "The size of the tool list of one turn" | `d127b14d0d` | v0.1.196 | `server/tool-list-budget.ts:1-11`, `:24`, `:51-54`, `:239-257`, `:261-264`; `server/drivers/session-tool-budget.ts:92-93`; `server/drivers/own-mcp-session-budget.ts:90-93` | 3.7 |
+
+**The tool budget of the Antigravity CLI engine (`d127b14d0d`)**
+
+1. The budget is `ANTIGRAVITY_CLI_TOOL_BUDGET`, 55,000 bytes for all MCP
+   tool definitions of one session (`server/tool-list-budget.ts:19`). It
+   was 55,000 at `26a102f16` too. The driver uses it only when the CLI
+   takes HTTP MCP servers (`server/drivers/antigravity-acp.ts:783`).
+2. The header comment gives the reason. Version 1.5.x of the CLI counts
+   the tool definitions of all servers together. Past a size, it leaves
+   out the largest tools without a message
+   (`server/tool-list-budget.ts:1-6`, CLI issue
+   `google-antigravity/antigravity-cli#1530`). On 1.5.16 the drop started
+   between 58,700 and 60,600 bytes (`:4`).
+3. Each server of the session gets a share of the budget. A server first
+   makes its list shorter: the schema is compacted, then the annotations
+   and the descriptions are cut, and the nested fields go last (`:7-9`).
+   A list that is still over its share at its shortest leaves out its own
+   largest tools (`:249-255`).
+4. `PROTECTED_TOOLS` are never left out (`:51-54`). They are
+   `coordinate_bots`, `request_credential`, `start_thread`, `show_html`,
+   `trigger`, `memory_update`, `skill_manage`, `attach_file` and the three
+   tools of the connected apps (search, run and manage connections). A
+   protected tool stays when it alone is over the share (`:236-238`).
+5. New: `TOOL_KEEP_HEADROOM` is 2,000 bytes (`:24`). A session that passes
+   the budget by less than this keeps all its tools, and no log line is
+   written (`server/drivers/own-mcp-session-budget.ts:90-93`;
+   `server/drivers/session-tool-budget.ts:94-95`).
+6. When the shares are computed, a relayed server gives way first. The
+   own servers of the product and a gated own server keep their place
+   (`server/drivers/session-tool-budget.ts:90-93`).
+7. A list that could not fit gives one log line. It names the tools that
+   were left out and the bytes that are still over (`:261-264`).
+
+The comment names the vendor CLI and its version. The rule is fixed in the
+driver of that engine, not in a capability flag of the driver. Section 8
+has no item for it.
+
+**Other commits of the range.** `9364a21d41` (v0.1.196) brings back the
+xAI CLI engine. It adds one row to `server/runtime/capabilities.ts:25`. No
+limit of this file changes. `b1eed9b1cb` adds the value `"full-access"`
+to `localComputerMcp` (`server/contracts.ts:302-304`). `9dcbc4ac10` and
+`5f0a5df70d` change lines of `server/index.ts` that this file does not
+cite. The other commits of both ranges change no limit of this file.
+
+**The sentinel.** `server/sentinel/detectors/turn-stop.ts` and
+`server/sentinel/detectors/cost.ts` have no diff in
+`26a102f16..68e42e6e61`. The stop reasons are still `max_tokens` and
+`max_turns` (`turn-stop.ts:14`). The sentinel now reads the bots through
+`readRegistryFolder` (`server/sentinel/sources.ts:35`).
+
+**Cited lines at `68e42e6e61`.**
+
+| Cite in this file | At `68e42e6e61` |
+|---|---|
+| `acp/core.ts:898-899` (no limit until a refusal) | `server/drivers/acp/core.ts:886-889` |
+| `acp/core.ts:1355`, `:1370-1374` (the retry under a learned limit) | `:1337`, `:1341-1343` |
+| `acp/core.ts:673`, `:673-676` (the ACP permission wait) | `:662` |
+| `codex.ts:488`, `:491` (`tool_timeout_sec`) | `server/drivers/codex.ts:486`, `:489` |
+| `codex.ts:447` (the tool search), `:838` (a question) | `:447`, `:838` (no move) |
+| `contracts.ts:227-228` (`mcpCallTimeoutMs`) | `server/contracts.ts:239-240` |
+| `server/routes/config.ts:677-678` (`null` removes `maxTurnToolCalls`) | `:712` |
+| `docs/self-hosting.md:1790-1793` (no guard on API models) | `:1888-1890` |
+| `server/harness/registry.ts:261` (the engine gate) | `:261` (no move) |
 
 ## 2. Files read completely
 
@@ -1127,11 +1207,8 @@ Our state at this commit (ours):
 **Not verified in the update to `68e42e6e61` (v0.1.198):**
 
 - The range `26a102f16..2bd09a761d`. Batch 21 gave it no commit for this
-  file. In that range `server/drivers/acp/core.ts`, `server/drivers/codex.ts`,
-  `server/config.ts` and `packages/phone-protocol/src/wire.ts` changed. A
-  look at the diff of `acp/core.ts` found changes of the version probe, the
-  approvals and the model list, and no change of a limit. The other diffs
-  were not read.
+  file. Update (batch 23): read. See the section "Changes up to
+  `68e42e6e61` (v0.1.198), batch 23".
 - How long the engine gate stays shut in a real switch. Only the code was
   read.
 - What a routine run, a hand-off result or a card continuation does when
@@ -1139,3 +1216,11 @@ Our state at this commit (ours):
   `68e42e6e61`).
 - Which engines other than the one named in the comment send a permission
   request with the tool `other` and the summary `Run mcp_<name>`.
+
+**Not verified in batch 23:**
+
+- What the Antigravity CLI does with a list under 55,000 bytes on a
+  version after 1.5.18. Only the comment of the reference gives the drop
+  points (`server/tool-list-budget.ts:4-5` at `68e42e6e61`).
+- The limits of the xAI CLI engine that `9364a21d41` brings back. Only its
+  capability row was read (`server/runtime/capabilities.ts:25`).

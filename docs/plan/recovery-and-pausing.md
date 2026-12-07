@@ -927,3 +927,51 @@ The research file has the changes in its section "Changes up to
   server form of option b. The cited `server/automatic-recovery.ts:34-43`
   is now `:34-38`, and the list of driver names "works in files" is
   `shared/recovery-compatibility.ts:2-4`.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`, the tag v0.1.198.
+
+### Proposals that this update changes
+
+- **P467:** the note of v0.1.195 is overtaken by v0.1.196. The returned
+  CLI engine sets `acceptsUnadvertisedImages` again
+  (`server/drivers/acp/grok.ts:257-262`, `:515`, commit `9364a21d41`). So
+  the exception of P467 for a runtime that says "no" but accepts images
+  has a case in the reference again.
+- **P464 and P467:** the cited `server/drivers/acp/grok.ts:254-260` is
+  `:257-262`. The cites are current again, not history.
+- **P791:** the note of v0.1.195 is half overtaken. For the returned CLI
+  engine, a short throttle of a provider is a rate limit again
+  (`server/drivers/acp/grok-signals.ts:37-47`). For the SDK coding
+  engine, the note of v0.1.195 stays. So two engines of one vendor give
+  two classes to one kind of failure. This supports P791.
+- **P1602:** the copied subset of `registry.describe` is at
+  `server/harness/registry.ts:722-738`. It now has `nativeImageInput`
+  (commit `b376a3cea9`), and it still has no `customMcp`. The problem of
+  P1602 did not change.
+- **P1330:** the cited `server/index.ts:8420` (at `2bd09a761d`) is
+  `:8418`.
+
+### New facts for proposals that exist
+
+- **P465:** a Stop can now come while a turn waits at the engine gate of
+  an update (`server/engine-gate.ts:79-107`, commit `5cb1bf1b0d`). The
+  gate does not end the wait. It interrupts the turn as soon as it starts
+  (`:93`, `:100-102`). Inferred: the stop of a pause can start an engine
+  process for a moment. This supports P465 and P1653 of the plan
+  `driver-contract.md`.
+- **P1418:** the text of its problem is exact. While the move is not
+  done, the account refuses with `ownSignInRefusal`
+  (`server/engine-homes/own-claude.ts:144-145`). A person's own chat gets
+  `chat.notice.engineOwnSignIn`, which asks the person to sign in. A
+  shared chat gets `engineOwnSignInShared`, which asks for a team API key
+  (`own-claude.ts:72-74`; `server/chat-notices.ts:138-139`; commit
+  `680813cc4b`, v0.1.194). Neither text says that the account is not
+  ready. This supports P1418.
+
+### New proposals of batch 23
+
+None. The facts of this update fit the proposals above.

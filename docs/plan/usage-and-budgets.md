@@ -425,3 +425,38 @@ labels of this update start at P1414.
   `:1058`, `:1319` and `:1367` at `26a102f16`. `:1320` is `:1318`.
 - No proposal of this file becomes wrong or not needed in this range. None
   is overtaken by v0.1.195.
+
+### New proposals of batch 23
+
+Each line of the reference here is at `68e42e6e61`.
+
+- **P1658 (plan, step 8 with P380, `bot-core`). The totals of a room
+  thread are a query of the ledger table, with no cache file.**
+  - **Problem in the reference:** the totals of a room thread are summed
+    from the month files of the JSONL ledger. Since `c84d30bc90`
+    (v0.1.198) a second file, `room-usage.json`, keeps the place read up
+    to and the totals of each month (`server/group-thread-usage.ts:102-106`).
+    The reader must check the size, the inode and the last 64 bytes of
+    each month file to trust that place (`:58-62`, `:86-100`). The file is
+    saved at most each 5 minutes and not synced (`:105`, `:127`,
+    `:144-153`). So the totals live in three places: the ledger, the
+    cache file and memory. The release problem: 13 "Usage and cost
+    numbers corrected". The fix came for a slow first minute of a Cloud
+    server. Inferred, not measured.
+  - Ours: P380 already stores each turn as a row of `turn_usage`. The
+    totals of a room thread are one `SELECT ... GROUP BY thread_id` with
+    an index on `thread_id`. Nothing is cached in a file, and the store
+    has no second copy of the totals.
+  - Done when: a test with an in-memory store writes 10,000 rows for 50
+    room threads, and the totals of one thread equal the sum of its rows.
+    A restart of the store gives the same totals with no file other than
+    the database.
+  - Source: `server/group-thread-usage.ts:102-128`, `:144-153`,
+    `:155-198`; `server/index.ts:4040`.
+  - Importance: low. It follows from P380, and it only removes a cache.
+
+- **P380. New facts (batch 23):** the side question checks the usage caps
+  of its bot before the call, as a person's own line
+  (`server/index.ts:11885`). Its usage is booked for the bot
+  (`server/side-jobs.ts:181`). The ledger table of P380 books such a row
+  with the trigger `bot`.

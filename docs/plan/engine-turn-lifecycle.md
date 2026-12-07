@@ -331,7 +331,13 @@ other paths are in the reference project.
     (v0.1.181).
 - **P605 (choice, step 9 if the steering engine is the adapter of step 9,
   else later). The steering engine writes only an engine home that we
-  own.** **Overtaken by v0.1.195.** Commit `08555d2757` (v0.1.194) removed
+  own.** **In force again since v0.1.196.** Commit `9364a21d41` brought
+  the driver back with the same code, so the problem below is true again
+  at `68e42e6e61`. The lines at `68e42e6e61`: the write at
+  `server/drivers/acp/grok.ts:393-419`, its call at `:643`, the engine
+  home at `:34-36`, the check at `:377-385`, and the static `queueing` at
+  `server/drivers/acp/capabilities.ts:20`. The old status follows.
+  **Overtaken by v0.1.195.** Commit `08555d2757` (v0.1.194) removed
   `server/drivers/acp/grok.ts`. The SDK coding engine that replaced it
   steers with a second prompt and a `folded` test on the reply, and writes
   no config file for it (`server/drivers/grok-build/driver.ts:137-141` at
@@ -1035,19 +1041,35 @@ of its table.
 - **P1404 (plan, step 9, `bot-engine` and `bot-core`). An engine that cannot
   ask gets no tool that acts on the person's computer.** A driver with no
   approval requests sets a capability `asks_approval = false`. The runtime
-  then leaves out each local computer tool for that driver, at every
-  approval level.
+  then leaves out each local computer tool for that driver at each level
+  below Full access (changed in batch 23, see the last bullet).
   - Follows the reference: "The SDK raises no approval requests", so the
     SDK coding engine sets `localComputerMcp = false`
     (`server/drivers/grok-build/driver.ts:63`, `:203-204`, commit
     `b9f47c2692`). The gate is a capability flag, not a driver name.
   - The release problem: 9, "the approval model" (v0.1.194).
   - Importance: medium.
+  - **Changed by v0.1.196 (batch 23).** The reference no longer leaves
+    the tool out at every level. Commit `b1eed9b1cb` gives that engine
+    the local computer on a Full access turn only. The driver record sets
+    `localComputerFullAccessOnly: true`, "so nothing could ask the person
+    before it controls their own computer"
+    (`server/drivers/grok-build/driver.ts:170-171` at `68e42e6e61`). The
+    ACP core maps it to the value `"full-access"`
+    (`server/drivers/acp/capabilities.ts:17`), and `localComputerAllowed`
+    allows it only at Full access (`server/local-routing.ts:16-19`). A
+    bot at Full access allows each action with no card, so no question is
+    lost. New text of the proposal: a driver with `asks_approval = false`
+    gets `LocalComputer::OnlyAtFullAccess` of P1601 (plan
+    `driver-contract.md`). The runtime leaves out each local computer tool
+    for that driver at each level below Full access. The proposal still
+    follows the reference, now in its new form. Importance: medium.
 
 ## New facts from the update to `26a102f16` (v0.1.195)
 
 - **P605:** overtaken (see its entry). The steering engine and its
-  `config.toml` write are gone since `08555d2757` (v0.1.194).
+  `config.toml` write are gone since `08555d2757` (v0.1.194). (changed in
+  v0.1.196: both are back, so P605 is in force again. See its entry.)
 - **P65 and P1395:** a Claude Stop now calls `query.interrupt()` first and
   kills the session only after 10 s (`claude.ts:296`, `:1579`). The gap of
   P65 stays: after a kill that is not confirmed, a live root keeps the
@@ -1089,3 +1111,24 @@ of its table.
 - **P1333 and P860:** the cites of `server/index.ts` at `eb9059671` moved 7
   lines up: `:7719` is `:7712`, `:7729-7734` is `:7722-7727`, `:6928` is
   `:6921`, `:6933` is `:6926`, and `:6943` is `:6936`.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the
+reference here is at `68e42e6e61`.
+
+- **P605:** in force again since v0.1.196 (`9364a21d41`). Its entry gives
+  the new lines.
+- **P1404:** changed by v0.1.196 (`b1eed9b1cb`). Its entry gives the new
+  text.
+- **P603:** a background call of Claude is always isolated on a
+  self-hosted server whose box is on or required, whatever
+  `OMB_CLAUDE_INHERIT_USER_CONFIG` says
+  (`server/drivers/claude-background.ts:30-38`, from `3ef5c5b61e`,
+  v0.1.193). So the problem of P603 is smaller on a boxed server for
+  these calls. Inferred: a turn still follows the variable. The decision of P603
+  does not change.
+
+No new proposal comes from this update. The engine gate of v0.1.198 has
+its proposal in the plan `driver-contract.md` (P1653).

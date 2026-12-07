@@ -473,6 +473,97 @@ conversation), `8c372723c1` (`server/direct-send.ts:31`, the queued
 receipt has a time, see `queue-and-steer.md` point 3), `758a9e8988`
 (`server/main-thread.ts`) and `c2145a5773` (`server/message-db.ts`).
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section has the notes that batch 20 left for this file, and the
+lines of the section "Changes up to `26a102f16`" that moved. `68e42e6e61`
+is the tag v0.1.198. Each line number in this section is at `68e42e6e61`.
+The tag of each commit is the first tag that contains it
+(`git tag --contains`).
+
+1. **A setup mark clears on the default engine of the bot** (changed in
+   v0.1.194, `6a9b18bb4f`).
+   1. A setup failure sets the task to `dead` and records the time
+      (`server/index.ts:6599`). A turn that succeeds then calls
+      `setupRecovery.succeeded` (`server/index.ts:6646`).
+   2. Before, only a turn on the engine that the dead task last ran on
+      cleared the mark. Now a turn on the engine that its next turn goes
+      to clears it too (`server/host/setup-recovered.ts:35`, `:37-38`,
+      `:41`).
+   3. The next engine is the engine of the task, else the default of the
+      bot (`:35`). So a task that follows the bot default clears when the
+      person moves the default to an engine that works.
+   4. The commit message says: "Conversations set to their own engine keep
+      the mark."
+   5. Section that it changes: 3.6, the row `runtime.error`. Section 2
+      shows the new length of the file.
+2. **The lookup of a task by its thread is an index** (changed in
+   v0.1.195, `26a102f16a`).
+   1. `taskIn` finds the task of a thread through a map from thread id to
+      position, kept for each task list (`server/thread-lookup.ts:6`,
+      `:8-14`, `:18-30`). It returns the same task as a `find` over the
+      list. An out-of-date map costs time, not a different answer
+      (`:16-17`).
+   2. `store.taskByThread` uses it (`server/store.ts:1972`).
+   3. The count of busy threads for the thread limit of a bot is one pass
+      over the list (`server/thread-lookup.ts:34-38`, used at
+      `server/index.ts:2190`). The file comment says that the check "was
+      quadratic" before (`:2-3`).
+   4. The create with a key still reads each task of the owner with
+      `find`: the task of a bot (`server/routes/tasks.ts:228`) and the
+      thread of a room (`server/routes/channels.ts:207`).
+3. **The thread of a room refuses a create during a restart** (changed in
+   v0.1.198, `5cb1bf1b0d`). After the lookup by key and before the store
+   call, the room route answers `409 { code: "restarting" }`
+   (`server/routes/channels.ts:213-214`). A keyed retry of a thread that
+   exists still gets its thread. The create of a bot task has no such
+   check (`server/routes/tasks.ts:227-233`). Section that it changes:
+   3.9, step 1.
+4. **A room thread can get a new title while a bot works on it**
+   (changed in v0.1.194, `9991432796`). The route no longer refuses the
+   rename of a busy room thread. The comment says: "A rename may land
+   mid-turn: the turn's automatic titles skip a title a person chose"
+   (`server/routes/channels.ts:335`). [`threads.md`](threads.md) owns the
+   full facts.
+5. **The checks of `beginTurn`, compared with a side question**
+   (changed in v0.1.198, `5cb1bf1b0d` and `b376a3cea9`). The table of
+   point 2 of "Changes up to `26a102f16`" keeps its lines at
+   `26a102f16`. Two rows changed:
+   1. The restart hold. `beginTurn` now starts with
+      `restartHold.assertTurns()` (`server/index.ts:7435`). The refusal of
+      the side question has no restart check. It checks the hold of the
+      bot, the Starter pause, the usage caps and the model policy only
+      (`server/index.ts:11885`). The busy count of the restart hold counts
+      turns, room work and routine runs, not side questions
+      (`server/index.ts:673`).
+   2. The model policy. `beginTurn` no longer calls
+      `hostedModels.allows(bot.modelSelection)`. It calls
+      `chooseImageRoute` on each turn, also with no image
+      (`server/index.ts:7486`). That function checks the selection of the
+      turn through `host.refusal` (`server/image-route-turn.ts:30-31`).
+      The host gives the same `hostedModels` check
+      (`server/index.ts:2670`). So the check reads the model that the
+      turn uses: the image route, or the selection of the bot.
+   3. `chooseImageRoute` can also refuse with `409 { code: "image_route" }`
+      (`server/image-route-turn.ts:25`) or `409 { code: "settling" }`
+      (`:27-28`). The image route itself belongs to
+      [`bot-attachments.md`](bot-attachments.md).
+6. **Lines of the section "Changes up to `26a102f16`" that moved.** That
+   section keeps its lines at `26a102f16`. At `68e42e6e61` they are:
+   - `server/index.ts`: `:11886` (the side question route) is `:11885`,
+     `:2267-2268` is `:2265-2266`, `:7486` is the call of
+     `chooseImageRoute` (point 5). `:4009`, `:5024`, `:5056`, `:6644`,
+     `:7142`, `:7438` and `:7467` did not move.
+   - In the list of moved lines of that section: `:8411` is `:8410`,
+     `:8414` is `:8413`, `:8422` is `:8421`, `:8430` is `:8429`,
+     `:8443-8444` is `:8442-8443`, `:8448-8449` is `:8447-8448`,
+     `:8451` is `:8450`, `:8452` is `:8451`, `:8455` is `:8454`,
+     `:8462` is `:8461`, `:11580` is `:11579`.
+   - `server/routes/tasks.ts`, `server/routes/side-question.ts`,
+     `server/side-jobs.ts`, `server/side-conversations.ts`,
+     `server/turn-dispatch-guard.ts` and
+     `server/host/tool-turn-messages.ts` did not change.
+
 ## 2. Files read completely
 
 Eight subagents read the files in groups, one subagent for each group. I
@@ -560,7 +651,7 @@ listed in section 9.
 | `server/crash-guard.ts` | 128 |
 | `server/host/idle-threads.ts` | 50 |
 | `server/host/person-waits.ts` | 151 |
-| `server/host/setup-recovered.ts` | 47 |
+| `server/host/setup-recovered.ts` | 47 (50 at `68e42e6e61`) |
 | `server/job-view.ts` | 180 |
 
 ### Group 5: tasks and parallel threads

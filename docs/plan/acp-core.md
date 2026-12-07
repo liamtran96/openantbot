@@ -608,3 +608,49 @@ The research file has the changes in its section "Changes up to
 - **The cited lines of the core:** the version probe left the core for
   `server/drivers/acp/version-probe.ts:8-47`, and `core.ts` is pinned at
   1514 lines (`scripts/testing/file-size-ratchet.test.ts:25`).
+
+## Changes from the update to `68e42e6e61` (v0.1.198), batch 23
+
+The research files have the changes in their sections "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`, the tag v0.1.198.
+
+### Proposals that the range changes (v0.1.198)
+
+- **P103:** the note of v0.1.195 is wrong again. The xAI CLI adapter came
+  back in v0.1.196 (commit `9364a21d41`). It writes the plain key of a
+  local model server into `config.toml` (`server/drivers/acp/grok.ts:248`)
+  with no file mode (`grok.ts:252`, cited `:250` and `:251`). Kimi also
+  writes with no mode (`kimi.ts:479`, `:481`, cited `:455`). So six
+  adapters write the key again, and two of them set no mode: Kimi and the
+  xAI CLI. The problem of P103 stays. The Cursor ACP engine stays removed.
+- **P102, P1222 and the other proposals from `acp-adapter.md`:** no change.
+  The device sign-in has two ACP users again, Kimi and the xAI CLI
+  (`kimi.ts:583`, `grok.ts:534`).
+
+### New proposals of batch 23
+
+- **P1652 (step 9, extends P611). Start-time model reads run under a memory
+  budget, not a timer.** On a small machine the engine layer starts one
+  model read of an engine CLI at a time. The next read starts when the
+  last one ends or fails, with a hard limit of its own on each read. A
+  turn whose model is not in the saved list moves its engine's read to the
+  front, as in the reference.
+  - Kind: better than the reference.
+  - **Problem in the reference:** commit `8520873f20` (v0.1.198) puts the
+    start-time model reads in one queue on a box with 2.5 GiB or less
+    (`server/box-memory.ts:21-22`). The next read starts when the one
+    before it ends, or after 15 s, even when that read still runs
+    (`server/startup-model-catalog.ts:129-132`, `:136-140`, `:167`).
+    The comment says that one read takes 190 to 300 MB for several
+    seconds (`:155`). So a slow CLI can still overlap the next read. Read
+    from the code, not run. The release problem: "One slow or stuck part
+    blocks the others" (changelog section 5).
+  - Why: the 15 s limit makes "one at a time" true only for fast reads. A
+    read that ends with its own deadline gives the same order with no
+    overlap.
+  - Source: `server/startup-model-catalog.ts:129-187`,
+    `server/drivers/acp/core.ts:845-847`, `server/box-memory.ts:18-22`.
+  - Importance: low. Judgment call: our first targets are desktops, not a
+    small Cloud.
+  - Related: P611, P963.

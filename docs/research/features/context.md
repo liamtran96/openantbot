@@ -29,6 +29,9 @@ in this file are relative to its root, unless a path starts with `crates/` or
     `26a102f16` (v0.1.195)" and each statement that has the mark "(changed
     in v0.1.194)" or "(changed in v0.1.195)". A line number with "at
     `26a102f16`" is at that commit. The other parts keep their older base.
+  - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up
+    to `68e42e6e61` (v0.1.198), batch 23". Batch 23 checked the notes of
+    batches 20 to 22 for this file against `68e42e6e61`.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -109,7 +112,8 @@ the old one, for example after a switch to another engine.
 - **Keep-warm:** a small request each 50 minutes that keeps the prompt cache
   of a subscription alive. It is off by default (`server/cache-keepwarm.ts`).
 - **Helper model:** an engine instance that writes a summary for a bot whose
-  own engine cannot make a one-off text call (`server/side-jobs.ts:289-310`).
+  own engine cannot make a one-off text call (`findHelper`,
+  `server/side-jobs.ts:276-299` at `68e42e6e61`).
 - **Context breakdown:** the engine's own count of what fills the window, by
   category (`shared/context-breakdown.ts:3-20`). Only Claude Code gives one.
 - **Meter reading:** a context reading that the UI shows but that never
@@ -647,7 +651,8 @@ These core files have no diff in the range:
 6. **Two ACP engines are removed, and the SDK coding engine is added**
    (`08555d2757`, `b9f47c2692`, `1851bae26a`, v0.1.194).
    - `server/drivers/acp/cursor.ts` and the old ACP engine files
-     `server/drivers/acp/grok*.ts` are deleted. This file did not name
+     `server/drivers/acp/grok*.ts` are deleted (the `grok*.ts` files are
+     back in v0.1.196, item 1 of the section of batch 23). This file did not name
      them.
    - The SDK coding engine (`server/drivers/grok-build/`) is a bridge
      process that speaks ACP to the shared ACP runtime
@@ -750,6 +755,47 @@ text), `0bac0138e6` to `c9de4d9379` in `server/host/skills-library.ts`
 thread lookup) and the `/btw` and sign-in changes of
 `server/request-auth.ts`, `server/user-errors.ts` and
 `server/routes/tasks.ts`.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes that batches 20, 21 and 22 left for this
+file. Each line number in this section is at `68e42e6e61`, the tag
+v0.1.198. The lead read each cited line at that commit. No commit of the
+range `26a102f16..68e42e6e61` changes `server/side-jobs.ts`,
+`server/warm-summary.ts`, `server/host/warm-summary-host.ts`,
+`server/drivers/claude-context-usage.ts` or
+`server/drivers/claude-keepwarm.ts`.
+
+1. **The ACP engine files of the xAI CLI are back** (commit `9364a21d41`,
+   v0.1.196). Item 6 of the section of v0.1.195 says that
+   `server/drivers/acp/grok*.ts` are deleted. At `68e42e6e61` the folder
+   `server/drivers/acp/` has `grok.ts`, `grok-follow-up.ts`,
+   `grok-media.ts`, `grok-sign-in.ts` and `grok-signals.ts`, with their
+   tests. Only `server/drivers/acp/cursor.ts` stays deleted. The engine
+   runs on the ACP core (`driverKind: "grokAgent"`, `grok.ts:507`). So it
+   has the ACP flags `contextReading: "meter"` and `strictResume: true`
+   (`server/drivers/acp/capabilities.ts:18`, `:21`). It has no own
+   compaction flag.
+2. **The thread lookup came in v0.1.196** (commit `f9b3325ee9`). The
+   section of v0.1.195 lists "`26a102f16a` (the thread lookup)" as a
+   commit that changes no fact of this file. That is still true. But the
+   commit `f9b3325ee9` is not in `26a102f16`. It is in the tag v0.1.196.
+   `Store.taskByThread` calls `taskIn` (`server/store.ts:1972`). The
+   thread lookup is a fact of [`threads.md`](threads.md), not of this
+   file.
+3. **The helper model line** (from batch 20). The helper lookup is
+   `findHelper` (`server/side-jobs.ts:276-299`). Line 115 of this file is
+   corrected in place. The other cites of `side-jobs.ts` in the section
+   of v0.1.195 are still right at `68e42e6e61`.
+
+Statements of this file that this section makes wrong (the line is the
+line of this file, after this update):
+
+| Line | Old text | At `68e42e6e61` |
+|---|---|---|
+| 115-116 | `server/side-jobs.ts:289-310` | Corrected in place: `:276-299` (item 3) |
+| 653-655 | `server/drivers/acp/grok*.ts` are deleted | They are back in v0.1.196. Only `cursor.ts` stays deleted (item 1) |
+| 754-755 | `26a102f16a` (the thread lookup) | The commit is `f9b3325ee9`, in v0.1.196. It still changes no fact of this file (item 2) |
 
 ## 2. Files read completely
 

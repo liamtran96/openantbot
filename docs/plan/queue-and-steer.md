@@ -193,3 +193,14 @@ Lines are at `26a102f16`. The facts are in the research file, section
   was asked (`:1594`). So the reference has two rules for one case. P1113
   stays a judgment call. The rule "refuse" is simpler to test. The rule
   "hold in order" keeps the words in the running turn.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+- **P1466 (the `/btw` side question):** the side wiring is now at
+  `server/index.ts:11885` (was `:11886`). Its refusal has no check of the
+  restart hold, but `beginTurn` has one (`server/index.ts:7435`). The busy
+  count of the hold does not count side questions (`server/index.ts:673`).
+  So a side question can start during a restart hold, and the restart
+  does not wait for it. If we build P1466, the side call goes through the
+  same admit check as a turn (point 11 of section 8 of the research file).
+  The research file has the facts in item 5 of the section of batch 23.

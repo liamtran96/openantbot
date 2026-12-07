@@ -533,3 +533,47 @@ The research file has the changes in its section "Changes up to
   record can carry. The release problem: "A feature added, then removed or
   reversed" (changelog section 5: the engine left in v0.1.194 and returned
   in v0.1.196).
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`.
+
+### Lines that moved
+
+- **P1601:** the instance list reads `localComputerMcp` at
+  `server/harness/registry.ts:736`, not `:728`. The computer routes of a
+  bot are at `server/index.ts:12210`, not `:12212`. The saved place of a
+  new bot is at `:11933`, not `:11935`. The Auto line stays at `:5962`.
+  The problem of P1601 did not change.
+- **Section 3.2 of the research file** (the wrapper chain, cited by the
+  proposals that name the registry wrappers): `registry.ts:261-267`, with
+  eight wrappers.
+
+### New proposals of batch 23
+
+- **P1653 (step 9 or 10, `bot-engine` with `bot-core`, with P1601). A turn
+  that waits for an engine update has a time limit and a typed refusal.**
+  When the host replaces the program of an engine, it closes a gate for
+  that engine kind. A turn that comes during the switch waits at the gate
+  for at most a fixed time, for example 2 minutes. Then the runtime
+  refuses it with `EngineUpdating { engine }`, and the turn does not
+  start. A Stop during the wait ends the wait at once and starts nothing.
+  The gate is in memory only, so a restart always finds it open.
+  - Follows the reference in its form: the reference has a gate of this
+    kind since v0.1.198 (`server/engine-gate.ts:41-51`, `:79-107`, commit
+    `5cb1bf1b0d`). Its drain of 60 s already stops an update from
+    waiting forever on turns (`:21`, `:57-61`).
+  - Different from the reference: in the reference, `admit` has no limit
+    of its own (`engine-gate.ts:43`). The updater opens the gate after
+    the switch step in a `finally` block (`server/engine-updates.ts:292`,
+    `:331`). Inferred: the turn waits as long as the switch step takes.
+    The length of that step was not read. The theme in the changelog: "A
+    turn or a wait that does not end".
+  - Problem in the reference: a Stop during the wait does not end the
+    wait. The turn starts and is then interrupted (`engine-gate.ts:93`,
+    `:100-102`). So the engine process starts only to stop. Our version
+    never starts the process.
+  - Importance: low. It is a judgment call. The reference wait is likely
+    short in practice, and nobody measured it.

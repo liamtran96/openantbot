@@ -37,6 +37,11 @@ thread from this computer). The section "Changes up to `68e42e6e61`
 was not read for this file. The commit the file read is `68e42e6e61` for
 that section only.
 
+Batch 23 read the range `26a102f16..2bd09a761d` and the rest of
+`2bd09a761d..68e42e6e61` for this file. The section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23" lists what it found, with a table of
+cited lines at `68e42e6e61`.
+
 Scope:
 
 - **In full:** message branches (edit, rewind, the version switcher, Undo),
@@ -342,7 +347,8 @@ v0.1.195 is commit `26a102f16`. Each line number in this section is at
    rows on the next start, turning it off lost everything since, other
    readers of bots.json saw stale data, and backups copied private
    threads raw. The faster digest and one-thread rollback stay." The store
-   now makes a `JsonRegistry` again (`server/store.ts:269`). So `rewound`,
+   now makes a `JsonRegistry` again (`server/store.ts:269`; changed in
+   v0.1.198: see the section of batch 23, item 3). So `rewound`,
    `resumeCursors` and `lastInstanceId` stay in `bots.json`, as sections
    3.13 and 4.2 say. Problem: 6 (a feature added then reversed).
 2. **A rollback snapshot of one thread** (`947bc286c6`, v0.1.194).
@@ -350,7 +356,8 @@ v0.1.195 is commit `26a102f16`. Each line number in this section is at
    snapshot copies the fields of the record and that one task only, not
    each task of the bot (`server/registry-save.ts:15-38`). The doc
    comment states the rule: the change must touch only the fields of the
-   record and that task (`:15-17`). Nothing checks the rule.
+   record and that task (`:15-17`). Nothing checks the rule (changed in
+   v0.1.196: see the section of batch 23, item 1).
    `commitBotChange` passes it (`server/store.ts:629-630`). The behaviour
    of a failed save does not change: memory is restored, and the error is
    thrown (`registry-save.ts:22-26`). So item 1 of section 8 holds.
@@ -510,6 +517,147 @@ mapped to `68e42e6e61`. The problem numbers are the rows of section 5 of
 | `server/turn-context.ts:31-39` (the preambles) | `:34-47` |
 | `server/resume-plan.ts:18-37` | `:18-37` |
 | `server/index.ts:8375-8377` (`markTaskDispatched`) | `:8335-8336` |
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section reads the range `26a102f16..2bd09a761d` (v0.1.196 and
+v0.1.197), which the section above did not read. It also reads the
+commits of `2bd09a761d..68e42e6e61` that batch 22 did not apply. Each line
+number in this section is at `68e42e6e61`. The copies of a commit on a
+release branch are left out. The report `.research/limits.md` lists each
+commit and its result.
+
+1. **The rollback rule of one thread is checked, in tests only**
+   (`eedc095d87`, v0.1.196). This makes the sentence "Nothing checks the
+   rule" of item 2 of the section of v0.1.195 partly wrong.
+   1. `commitRegistryChange(record, file, action, save, change,
+      onRollback, touched)` copies only the record and the tasks in
+      `touched` (`server/registry-save.ts:18-26`). An empty list suits a
+      change that only adds or removes threads by a new list (`:20-21`).
+   2. Under Vitest, or with `OMB_BOTS_SAVE_CHECK=1` (fixture servers), a
+      change that edits a task not in `touched` throws. A change that
+      edits the thread list in place throws too. Both put memory back
+      first (`:27-32`, `:59`, `:62-75`;
+      `server/registry-store.ts:104`).
+   3. A production server does not run the check (`:59`). There a change
+      that edits a task outside `touched` is not rolled back after a
+      failed save. Inferred from the code, not tested.
+   4. A failed save still restores the record, calls `onRollback` and
+      throws `RegistrySaveError` (`:33-37`). So item 1 of section 8 holds.
+   5. `DEFERRABLE_FIELDS` holds only `lastContextModel` (`:97`). A
+      `rewound` change is not deferred (`:101`).
+2. **The three save modes of the registry** (`registry-store.ts`, read at
+   `68e42e6e61`). The doc comment names them
+   (`server/registry-store.ts:21-31`):
+   - "now": written before the call returns, and synced. A failure
+     throws, so the caller can put memory back.
+   - "pass": written when the running batch ends, at once outside a
+     batch. Its label says a turn's bookkeeping "must survive a crash":
+     an engine session, the engine of the thread, what was handed to it.
+   - "later": written within `SAVE_LATER_MAX_MS`, 1 s
+     (`server/save-batch.ts:60`). Only the fields of `DEFERRABLE_FIELDS`
+     and a thread's usage. Bots only.
+   `save()` sends each mode to its writer (`server/registry-store.ts:196-206`).
+   A save never writes `busy`, `activity` or `turnStartedAt`
+   (`:88-97`).
+3. **Thread rows beside `bots.json`** (`37ad3184ba`, v0.1.198). This makes
+   the sentence "The store now makes a `JsonRegistry` again" of item 1 of
+   the section of v0.1.195 out of date.
+   1. The store now calls `createRegistry(() => this)`
+      (`server/store.ts:269`). With the switch at `shadow`, that is a
+      `DualRegistry`. Else it is a `JsonRegistry`
+      (`server/registry-dual.ts:248-255`).
+   2. The release default is `shadow` (`server/thread-rows-switch.ts:13`).
+      `OMB_THREAD_ROWS=off` or a remote flag turns it off (`:17-27`).
+   3. `bots.json` and `groups.json` stay "the only truth". After each good
+      write, the threads whose text changed are also written to
+      `registry.db`. Nothing reads the rows yet
+      (`server/registry-dual.ts:1-5`). So `rewound`, `resumeCursors` and
+      `lastInstanceId` are still read from `bots.json`.
+   4. The rows start after the server listens
+      (`server/index.ts:15017`). A shutdown closes them
+      (`:11874`, `:15133`).
+   5. `save-batch.ts` gets `savesOpen()` (`server/save-batch.ts:25-26`).
+      Its only reader is the background check of the rows, which waits
+      while a batch is open (`server/registry-verify.ts:118`).
+4. **`save-batch.ts` at `68e42e6e61`.** It did not change in
+   `26a102f16..2bd09a761d`. A new caller settles routine runs in one batch
+   (`server/host/outside-lineage.ts:152`). The rules of section 3 hold:
+   `batchSaves` is at `server/save-batch.ts:10-17`. Outside a batch,
+   `saveSoon` writes at once (`:36-39`). A failed batched save is only
+   logged, and the next save of the file writes the change
+   (`:41-52`).
+5. **An image route is checked when it is set** (`f655fd89e6`, v0.1.196).
+   The bot field `imageModelSelection` is new
+   (`packages/phone-protocol/src/wire.ts:303`). `PATCH /api/bots/:id`
+   refuses an image engine that cannot take pictures natively, one that
+   cannot stand in for the main engine, and one that does not support the
+   approval level of the bot (`server/routes/bot-patch.ts:254-265`). A
+   route equal to the main model is stored as unset (`:267`). A retired
+   engine clears the route (`server/store.ts:1700`).
+6. **The engine gate and the restart hold** (`5cb1bf1b0d`, v0.1.198).
+   [`turn-limits.md`](turn-limits.md) has the details.
+   - A turn on any driver passes the engine gate before its engine starts
+     (`server/engine-gate.ts:41-51`, `:79-107`;
+     `server/harness/registry.ts:261`). The wait is inside `sendTurn`, so
+     it comes after the context of section 3.6 is built.
+   - During a restart hold, `beginTurn` refuses each new turn with status
+     409 and the code `restarting` (`server/index.ts:7435`;
+     `server/restart-hold.ts:79-81`). No rewind or resume state changes.
+7. **Other commits.** `43859390f0` moves the recovery check to a shared
+   file. The refusals of the server are the same. `9364a21d41` brings back
+   the xAI CLI engine with `resume: true`
+   (`server/runtime/capabilities.ts:25`). `b1eed9b1cb` adds
+   `"full-access"` to `localComputerMcp`. `8520873f20` makes the thread
+   cache smaller on a small box and adds a timer for idle transcripts
+   (`server/thread-cache.ts:13-20`; 48 MB instead of 256 MB). `6a5d8a1370` passes the bot to the
+   redaction of bot text (`server/message-redaction.ts:8`). The load of a
+   thread does not change.
+8. **The engine gate and the engine updater** (a note of another group,
+   checked at `68e42e6e61`). This adds the update side to item 6.
+   - The server has one gate for each driver kind
+     (`server/engine-gate.ts:75`, `:81`). The registry puts each instance
+     in it (`server/harness/registry.ts:261`).
+   - `admit` waits while the gate is shut, with no time limit
+     (`server/engine-gate.ts:41-51`).
+   - `shut` waits at most 60 s for the starts in flight
+     (`ENGINE_GATE_DRAIN_MS`, `:21`, `:57-61`). If they do not end, the
+     gate opens again and `shut` returns `null`.
+   - The updater shuts the gate before the switch, when the engine is not
+     in use. It tries again until its own wait ends, then reports "it is
+     still in use" (`server/engine-updates.ts:248-260`).
+   - A `finally` block opens the gate after the switch, also when the
+     switch fails (`server/engine-updates.ts:291-293`, `:330-332`).
+     [`turn-limits.md`](turn-limits.md) has the turn side.
+
+**Cited lines at `68e42e6e61`.** These files did not change in
+`26a102f16..68e42e6e61`, or changed only as the items above say. Some
+cites were already off at `26a102f16`.
+
+| Cite in this file | At `68e42e6e61` |
+|---|---|
+| `server/registry-save.ts:15-38`, `:16-25`, `:22-26` | `:18-38`, `:24-38`, `:33-37` |
+| `server/registry-save.ts:59-64` (the deferred fields) | `:97-101` |
+| `server/registry-store.ts:20-30` (the labels) | `:21-31` |
+| `server/registry-store.ts:73-76` (live state is not saved) | `:88-97` |
+| `server/registry-store.ts:146-156` (the save of one mode) | `:196-206` |
+| `server/save-batch.ts:10-24`, `:21-24`, `:26-36` | `:10-17`, `:36-39`, `:41-52` |
+| `server/host/setup-recovered.ts:18` ("Marks do not outlive the server") | `:19` |
+| `server/host/setup-recovered.ts:18-43`, `:35`, `:41` | `:18-46`, `:35`, `:41` (no move) |
+| `server/drivers/claude-background.ts:13-28`, `:32-40` | `:13-29`, `:30-38` (`backgroundIsolated` at `:36-38`) |
+| `server/runtime/capabilities.ts:15`, `:40-53` | `:15`, `:40-53` (no move) |
+| `server/contracts.ts:532-533`, `:553`, `:553-554` (`contextWindow`) | `:568-569` |
+| `server/drivers/codex.ts:421` (`turn.started` once) | `:420` |
+| `server/drivers/codex.ts:690-692` (the quiet relaunch) | `:688-690` |
+| `server/drivers/codex.ts:893` (`unsupported_input`) | `:891` |
+| `server/drivers/acp/core.ts:1058` (`turn.started` once) | `:1050` |
+| `server/drivers/acp/core.ts:1380-1408` ("Never replay an accepted prompt") | `:1379` |
+| `server/thread-cache.ts:57-66`, `:67` (the load of a thread) | `:64-72`, `:73` |
+| `server/message-redaction.ts:7` | `:8` |
+| `server/store.ts:1136`, `:1158` (redaction on insert) | `:1122`, `:1144` |
+| `server/index.ts:6407`, `:6427` (`scrubHeldSecrets`) | `:6391`, `:6408` |
+| `server/store.ts:1236-1250` (`patchMessage`) | starts at `:1221` |
+| `DESIGN.md:59` (the rule for Undo) | `:74` |
 
 ## 2. Files read completely
 
@@ -1713,7 +1861,19 @@ These are good, and step 8 can copy them:
   (section "Changes up to `68e42e6e61` (v0.1.198)", point 2). Derived from
   the code. Nobody ran it.
 - The range `26a102f16..2bd09a761d` (v0.1.196 and v0.1.197). Batch 21 gave
-  this file no owner.
+  this file no owner. Update (batch 23): read. See the section "Changes up
+  to `68e42e6e61` (v0.1.198), batch 23".
 - Whether the replay of a fresh turn on the route's engine carries the
   pictures of earlier turns (`extractReplayImages` in
   `server/turn-images.ts` was not read).
+
+**Not verified in batch 23:**
+
+- Whether a production server loses a change to a task outside `touched`
+  after a failed save (item 1.3 of the section of batch 23). Derived from
+  the code, not run.
+- What the background check of the thread rows does when it finds a
+  difference (`server/registry-verify.ts` was read only at `:112-122`).
+- `server/drivers/codex.ts:393-417` (the transient retry, table of
+  section 3.11). At `68e42e6e61` the retry condition is at `:1161`. The
+  rest of the old range was not mapped.

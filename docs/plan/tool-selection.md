@@ -117,8 +117,10 @@ the reference project.
   narrowing reaches the running gate.** The gate is a process that the
   engine starts. At each `tools/call`, the gate asks `bot-core` for the
   current scope of the bot over a local socket. When the socket is gone, the
-  gate refuses the call. This is the pattern of the permission proxy of the
-  reference. A widening still waits for the next turn. The card text says
+  gate refuses the call. Up to v0.1.194 the permission proxy of the
+  reference used this pattern. Since v0.1.195 the Claude asks run
+  in-process, so the socket design is ours (inference). A widening still
+  waits for the next turn. The card text says
   exactly which tools stop at once.
   - **Problem in the reference:** When the person removes a tool, a tool
     behind a gate stays usable until the turn ends. Each gate got a copy of
@@ -135,9 +137,13 @@ the reference project.
   - Source: `server/index.ts:5973`, `:7500`, `:8309`, `:10165`;
     `server/contracts.ts:134-138`; `server/mcp-gate-config.ts:217`;
     `server/chat-apps-mcp.ts:305-317`; `server/host/mcp-chat.ts:94`;
-    `src/locales/en.json:6500`; `docs/tool-selection.md:12-14`. The socket
-    pattern: `server/drivers/claude.ts:1063-1068`,
-    `server/permission-proxy.ts:31-37`.
+    `src/locales/en.json:6500`; `docs/tool-selection.md:12-14`. At
+    `68e42e6e61` the gate gets the scope in `OMB_GATE_TOOL_SCOPE`
+    (`server/mcp-gate-config.ts:225`), and the turn reads it once at the
+    start (`toolScopeForTurn`, `server/index.ts:2869`, `:7494`). The old
+    socket pattern (`server/permission-proxy.ts`) is deleted
+    (`963b643762`, v0.1.195). The asks now run in-process
+    (`server/drivers/claude-asks.ts:140-141`).
 - **P448 (plan, step 12, `bot-protocol`, with P194 to P203). Sub-names of
   our own tools, only if a tool takes an action argument.** If step 12 keeps
   one tool for each action, we need no sub-names. When one tool of our MCP
@@ -201,7 +207,9 @@ the reference project.
     Each refusal says "No prompt was sent".
   - Source: `server/drivers/claude.ts:973-979`;
     `server/drivers/codex.ts:443`, `:1214-1229`;
-    `server/drivers/acp/grok.ts:573-602`.
+    `server/drivers/acp/grok.ts:573-602`. At `68e42e6e61`:
+    `server/drivers/claude.ts:716-720`, `server/drivers/acp/grok.ts:579-610`
+    (the list call at `:591`).
 - **P452 (choice, step 16, `bot-engine`). One answer for a withheld tool and
   a missing tool in the directory.** The author chooses between this answer
   and the message of the reference.
@@ -306,7 +314,10 @@ wrong or not needed.
   It has 30 entries now, and it is still keyed by driver kind. The new
   engine came with an edit of this table, the same pattern that P237
   avoids.
-- **P451.** The third example of P451 is gone: the engine of
+- **P451.** (Wrong at v0.1.198: the engine returned in `9364a21d41`,
+  v0.1.196, and the third example is live again at
+  `server/drivers/acp/grok.ts:579-610`. See "Corrections at `68e42e6e61`".)
+  The third example of P451 is gone: the engine of
   `server/drivers/acp/grok.ts` is deleted (`08555d2757`). P451 still holds
   for Claude Code and Codex. The SDK coding engine loads none of the
   person's or the project's settings under a scope, "so only the selected
@@ -318,6 +329,56 @@ wrong or not needed.
 - **P1177.** The lines move: the app-only filter of the gate is
   `server/mcp-gate.ts:444-453`, its scope filter `:454-462`, and
   `server/drivers/chat-mcp-tools.ts:356` is `:368`.
-- **The native narrowing on ACP.** No ACP engine implements
+- **The native narrowing on ACP.** (Wrong at v0.1.198: the xAI CLI
+  engine implements the hook again, `server/drivers/acp/grok.ts:569`.)
+  No ACP engine implements
   `toolScopeSessionParams` now (`server/drivers/acp/core.ts:100`,
   `:852-854`). A native scope on an ACP engine is always refused.
+
+## Corrections at `68e42e6e61` (v0.1.198)
+
+Batch 23 checked the notes of batches 20 to 22 for this file against
+`68e42e6e61`, the tag v0.1.198. Each line number below is at that commit.
+The research file has the section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23".
+
+- **P447.** The rationale named the socket of the permission proxy as a
+  pattern of the reference. That file is deleted (`963b643762`,
+  v0.1.195). The Claude asks now run in-process
+  (`server/drivers/claude-asks.ts:140-141`, mounted at
+  `server/drivers/claude.ts:1013`). P447 still holds: each gate still gets
+  a copy of the scope at the turn start (`server/mcp-gate-config.ts:225`;
+  `server/index.ts:7494`). The socket design is now ours, not a pattern
+  of the reference (inference).
+- **P451.** The third example is live again. The xAI CLI engine returned
+  in `9364a21d41` (v0.1.196). It checks `_x.ai/mcp/list` before the
+  prompt (`server/drivers/acp/grok.ts:579-610`, the call at `:591`). The
+  wait is 30 seconds in all and 10 seconds for each request
+  (`server/mcp-http.ts:41`; `grok.ts:591`). The Claude refusal is at
+  `server/drivers/claude.ts:716-718`. P451 now has four live examples:
+  Claude Code, Codex, the xAI CLI engine and the SDK coding engine.
+- **The native narrowing on ACP.** The xAI CLI engine implements
+  `toolScopeSessionParams` again (`server/drivers/acp/grok.ts:569-575`).
+  So a native scope on that ACP engine is not always refused.
+- **P237.** The support table has 31 entries again, with `grokAgent:
+  "native-and-mcp"` (`shared/tool-scope-support.ts:5`). Batch 21 recorded
+  this in the research file. The return of the engine came with an edit of
+  this table, which is the pattern that P237 avoids.
+
+### New proposals of batch 23
+
+- **P1656 (decision, step 16, `bot-engine`). A question tool that the
+  scope excludes is not listed, and a change of it starts a new
+  session.** When the scope excludes our question tool, the driver
+  lists no question tool. The model never sees a tool that it cannot
+  call. The permission "may ask questions" is part of the key of a warm
+  session, so a change of it closes that session.
+  - Why: follows the reference. Since v0.1.195 the Claude ask server has
+    no tool when the scope does not allow `mcp:ogb:ask_user`
+    (`server/drivers/claude-asks.ts:141`, `:160`). The process key holds
+    `questions: allowsQuestions(turn.toolScope)`
+    (`server/drivers/claude.ts:882`, `:1792-1794`). Before v0.1.195 the
+    tool was refused with a text at the call. A listed tool that always
+    refuses costs a model turn.
+  - Source: `server/drivers/claude-asks.ts:140-161`;
+    `server/drivers/claude.ts:882`, `:912`, `:1013`.

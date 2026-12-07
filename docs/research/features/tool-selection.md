@@ -24,6 +24,9 @@ Access settings, and the table of engine support.
     to `2bd09a761d` (v0.1.197)". Updated on 2026-12-06 to commit
     `2bd09a761d`. Only what the range `26a102f16..2bd09a761d` changes was
     updated.
+  - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up
+    to `68e42e6e61` (v0.1.198), batch 23". Batch 23 checked the notes
+    of batches 20 to 22 for this file against `68e42e6e61`.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -44,7 +47,7 @@ keep a tool away from a bot.
 The terms:
 
 - **Native tool**: a tool that the engine itself has, for example `read` in
-  Pi or `read_file` in the retired coding CLI.
+  Pi or `read_file` in the xAI CLI engine.
 - **MCP tool**: a tool that an MCP server gives. MCP (Model Context
   Protocol) is the JSON-RPC protocol between an engine and a tool server.
 - **Selector**: one line that names tools. `native:read` names one native
@@ -87,7 +90,9 @@ the feature:
   Proposals P237 (support as a capability) and P243 (only the person
   widens) come from it.
 - [`approval-levels.md`](approval-levels.md): tool selection is not an
-  approval level. `OMB_PERMISSION_TOOL_SCOPE` reaches the permission proxy.
+  approval level. Since v0.1.195 the Claude ask tool reads the scope
+  in-process (section "Changes up to `68e42e6e61` (v0.1.198), batch 23",
+  item 1).
 - [`agent-tools.md`](agent-tools.md): the 128-tool limit, the bridge, the
   directory and their switches. It records that any tool selection turns
   the bridge off (`:821-822`) and the gate test of `use_tool` (`:1244`).
@@ -108,7 +113,7 @@ This file adds:
 2. the phone batch rule, the mount test `canUseMcpServer` and the widen
    test `toolScopeWidens` in full (section 3.1).
 3. how each engine applies the scope: Claude Code, Codex, the ACP core,
-   the retired coding CLI, Pi and the chat driver (section 3.6).
+   the xAI CLI engine, Pi and the chat driver (section 3.6).
 4. the gate details: the call target, the directory mode and the remote
    proxy (section 3.7).
 5. which checks read the live scope during a turn, and which use the copy
@@ -140,7 +145,7 @@ The core files of this feature have no diff in this range:
 `server/drivers/turn-mcp.ts`, `server/mcp-directory.ts`,
 `server/mcp-remote-proxy.ts`, `server/engine-prestart.ts`,
 `server/chat-apps-mcp.ts`, `src/lib/bot-duplicate.ts`,
-`server/routes/bots-create.ts`, the team file and team apply, the retired coding CLI and the
+`server/routes/bots-create.ts`, the team file and team apply, the xAI CLI engine and the
 permission proxy. The save route and the store change only in other
 fields. `toolScope` is still not a field that a Team Cloud editor can send
 (`server/request-auth.ts:602-604`).
@@ -365,6 +370,141 @@ Cited lines of the section of v0.1.195 that move by `2bd09a761d`:
 `server/drivers/acp/core.ts:100` is now `:101`, and
 `server/routes/bot-patch.ts:400-401` is now `:424-425`.
 `shared/tool-scope-support.ts:5` changed (item 1). The file has 24 lines.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes that batches 20, 21 and 22 left for this
+file. Each line number in this section is at `68e42e6e61`, the tag
+v0.1.198. The lead read each cited line at that commit. The range
+`2bd09a761d..68e42e6e61` does not change the scope rules, the gate or the
+support table.
+
+1. **The Claude ask tool reads the scope in-process** (commit
+   `963b643762`, v0.1.195). The update to v0.1.195 did not record this
+   change. The Claude driver now runs on the Claude Agent SDK. The file
+   `server/permission-proxy.ts` is deleted, and the variable
+   `OMB_PERMISSION_TOOL_SCOPE` is gone.
+   - The SDK MCP server `ogb` runs inside the server process
+     (`claudeAskServer`, `server/drivers/claude-asks.ts:140-161`). The
+     driver mounts it at each turn with the scope
+     (`server/drivers/claude.ts:1013`).
+   - When the scope does not allow `mcp:ogb:ask_user`, the server has no
+     tool (`claude-asks.ts:141`, `:160`). The model does not see the
+     tool, so no refusal text exists now.
+   - The process key holds `questions: allowsQuestions(turn.toolScope)`
+     (`claude.ts:882`, `:1792-1794`). So a change of this permission gives
+     a new process.
+   - Approvals use the SDK callback `canUseTool`
+     (`claude.ts:1014`). No socket and no broker process exist now.
+   - Sections: 3.6 (Claude Code, point 4), 4, 8 (point 4).
+2. **The Claude cites move** (`963b643762`). The code at each new line does
+   the same thing as before, unless the table says so.
+
+   | Fact | Old cite | At `68e42e6e61` |
+   |---|---|---|
+   | The support check | `claude.ts:902` | `:657` |
+   | The refusal without a strict MCP config | `:973-975` | `:716-718` |
+   | The strict config and the project settings only | `:976-979` | `:719-720`, `:864-865` |
+   | Each server: drop or put behind a gate | `:1054-1057` | `:807-810` |
+   | The allowed tools keep only the servers that remain | `:1059` | `:815`, `:863` |
+   | The engine-level `tools` and `disallowedTools` | `:958`, `:971-972` | `:702`, `:715`, `:861-862` |
+   | A changed key closes the warm process with "spawn contract changed" | `:1115`, `:1134`, `:1162` | `:872-876` (the key), `:912` (the close) |
+   | Secrets in a 0600 file, never in argv | `:1073-1078` | `:929`, `:933` (the settings file and the MCP config file) |
+
+3. **The xAI CLI engine and its catalog check are live code** (commit
+   `9364a21d41`, v0.1.196). Batch 21 recorded that the engine returned
+   (item 1 of the section of v0.1.197). The section 3.6 heading still
+   called it removed, and some lines moved. All its files are back at
+   `68e42e6e61`, with their tests. The Cursor engine is still gone.
+
+   | Fact | Old cite | At `68e42e6e61` |
+   |---|---|---|
+   | The hook `toolScopeSessionParams` | `grok.ts:563-570` | `server/drivers/acp/grok.ts:569-575` |
+   | The cache key of the inherited profile | none | `:576` |
+   | The curated profile | `:341-366` | `:348-372` |
+   | Version 1.0.41 only | `:345-348` | `:352-353` |
+   | MCP tools need `native:search_tool` and `native:use_tool` | `:349-351` | `:355-356` |
+   | The 25 known native names | `:273-285` | `:279-291` |
+   | `injectDefaultTools: false` | in `:341-366` | `:368` |
+   | The catalog check before the prompt | `:573-602` | `:579-610` (the call at `:591`) |
+   | A model change under a native scope | `:604-608` | `:612-616` |
+
+   - The catalog wait is not 10 seconds. Each catalog request has a
+     limit of 10 seconds (`grok.ts:591`). The whole wait has the limit
+     `REMOTE_MCP_STARTUP_MS`, which is 30 seconds
+     (`grok.ts:589`; `server/mcp-http.ts:41`). This came with commit
+     `e375e704e8` (v0.1.186). The text of section 4 was older.
+   - Each refusal still ends with "No prompt was sent." (`grok.ts:593`,
+     `:597`, `:599`, `:604`, `:608`).
+   - So item 2 of the section of v0.1.195 ("No ACP engine can narrow
+     native tools now") is wrong again at v0.1.196. This engine
+     implements the hook.
+4. **The Pi filter lines** (from batch 20). The model-visible check is at
+   `server/drivers/pi-mcp-extension.ts:767`, and the scope filter of the
+   offered tools at `:768`. The call check of the shared `run` step is at
+   `:730`. The file has 854 lines.
+5. **The SDK coding engine gets This computer only at Full access**
+   (commit `b1eed9b1cb`, v0.1.196). This is an engine capability, not
+   tool selection.
+   - The capability `localComputerMcp` can be `"full-access"`: "the engine
+     raises no approval requests, so only a bot at Full access may control
+     this computer" (`server/contracts.ts:302-304`).
+   - The ACP flag `localComputerFullAccessOnly` sets it
+     (`server/drivers/acp/capabilities.ts:17`). The SDK coding engine sets
+     the flag (`server/drivers/grok-build/driver.ts:171`). The ACP core
+     refuses a host-control turn below Full access (`acp/core.ts:862`).
+   - The host asks `localComputerAllowed` before it mounts the computer
+     server (`server/local-routing.ts:16-19`; `server/index.ts:7792`).
+   - A tool selection still decides the `computer` server on its own. The
+     two checks are separate.
+6. **Two other limits that are not the tool selection** (from batch 20).
+   - The token estimate of the Email tool group is 2,200
+     (`packages/phone-protocol/src/tool-groups.ts:12-14`; commit
+     `9b36bf4e67`, v0.1.194). A tool group is a trim, not a permission
+     (`:1-2`).
+   - On a Team Cloud, a role tier with only some apps refuses the code
+     tool `COMPOSIO_PROXY_EXECUTE` by its name, before the app check
+     (`server/host/team-connections-host.ts:369-374`; commits `5e49a49dc1`
+     and `b3ffebb60b`, v0.1.195). The tool scope does not take part.
+7. **The tool menu and the byte fit are trims, not the scope** (a note of
+   another group, checked at `68e42e6e61`).
+   - Three engines use `planToolMenu`: the chat driver
+     (`server/drivers/chat-mcp-tools.ts:642`), the tool search of Codex
+     (`server/drivers/codex-tool-search.ts:31`) and the Pi extension
+     (`server/drivers/pi-mcp-extension.ts:772`).
+   - Since `d127b14d0d` (v0.1.196), a list of the native Antigravity CLI
+     that is still over its byte share leaves out its largest tools that
+     are not protected, until it fits
+     (`server/tool-list-budget.ts:233-258`). The log line is `unfitNote`
+     (`:261-264`). `TOOL_KEEP_HEADROOM` is 2,000 bytes (`:24`).
+   - The protected list is now at `:51-54`, not `:44-47` (item 3 of the
+     section of `eb9059671`).
+   - The agents server still checks a call against its full list
+     (`server/drivers/agents-mcp.ts:22`). So a tool that the fit left out
+     is not refused when the model calls it. The scope check is separate.
+   - [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md), batch 23,
+     items 2 and 3, has the details.
+
+Statements of this file that this section makes wrong (the line is the
+line of this file, after this update):
+
+| Line | Old text | At `68e42e6e61` |
+|---|---|---|
+| 89-92 | `OMB_PERMISSION_TOOL_SCOPE` reaches the permission proxy | Corrected in place (item 1) |
+| 804, 837-841, 1259, 1280 | The cites `claude.ts:973-975`, `:976-979` | `:716-720` (item 2) |
+| 846-851 | The permission proxy `ogb` gets the scope and refuses a call | Corrected in place: the in-process server has no tool (item 1) |
+| 880 | Only the retired coding CLI had the hook | Corrected in place: the xAI CLI engine has it (item 3) |
+| 891 | The retired coding CLI, removed in v0.1.194 | Corrected in place: back in v0.1.196 (item 3) |
+| 904-905 | It waits up to 10 seconds for `_x.ai/mcp/list` | Corrected in place: 30 s in all, 10 s for each request (item 3) |
+| 1072-1073, 1337, and 50, 116, 148, 1040, 1170, 1173, 1219, 1225, 1228, 1336, 1373, 1394 | "The retired coding CLI", its version, and a wait of 10 s | Corrected in place: "the xAI CLI engine", 30 s in all (item 3) |
+| 1124 | `OMB_PERMISSION_TOOL_SCOPE`, `claude.ts:1067` | Corrected in place: gone, the scope is an argument of `claudeAskServer` (item 1) |
+| 1293-1300 | The permission proxy asks the broker over a socket | Corrected in place: no socket now, the socket design is ours (item 1) |
+| 1335 | The 0600 file of `claude.ts:1073-1078` | `claude.ts:929`, `:933` (item 2) |
+
+Line counts at `68e42e6e61`: `server/drivers/claude.ts` 1794,
+`server/drivers/claude-asks.ts` 161, `server/drivers/acp/grok.ts` 667,
+`server/drivers/pi-mcp-extension.ts` 854, `shared/tool-scope-support.ts`
+24, `server/local-routing.ts` 33.
 
 ## 2. Files read completely
 
@@ -721,11 +861,12 @@ Cline, Copilot and others.
    server that `canUseMcpServer` refuses, and puts each other server
    behind a gate with the scope (`:1054-1057`). `--allowedTools` keeps
    only the servers that remain (`:1059`).
-4. The permission proxy `ogb` gets `OMB_PERMISSION_TOOL_SCOPE`
-   (`:1067-1068`). It lists `ask_user` only when the scope allows
-   `mcp:ogb:ask_user`, and it refuses a call to it: "this question tool is
-   excluded by the bot's tool selection." (`server/permission-proxy.ts:13`,
-   `:203`, `:208`).
+4. (changed in v0.1.195) The ask server `ogb` runs in-process and gets the
+   scope as an argument. It lists `ask_user` only when the scope allows
+   `mcp:ogb:ask_user`. Otherwise it has no tool, so the model never sees
+   it (`server/drivers/claude-asks.ts:140-141`, `:160`;
+   `claude.ts:1013` at `68e42e6e61`). Before v0.1.195, the permission
+   proxy got `OMB_PERMISSION_TOOL_SCOPE` and refused a call with a text.
 5. The engine-level settings `tools` and `disallowedTools` of a Claude
    instance are a different feature. They become `--tools` and
    `--disallowedTools` (`claude.ts:958`, `:971-972`).
@@ -754,7 +895,7 @@ Cline, Copilot and others.
 1. `sendTurn` parses the scope and throws on a bad one (`:862-864`).
 2. A scope that narrows native tools needs the hook
    `toolScopeSessionParams`. Without it: "native tool selection is not
-   supported by this engine" (`:865-867`). Only the retired coding CLI had the hook
+   supported by this engine" (`:865-867`). Only the xAI CLI engine has the hook
    (`grok.ts:563-570`). The capability object has no flag for this
    (`acp/capabilities.ts:4-22`).
 3. The MCP servers come from `turn-mcp.ts`: it drops each server that
@@ -765,7 +906,7 @@ Cline, Copilot and others.
 5. The permission path of ACP has no scope check (`core.ts:564-700`). So
    the gate is the only MCP check on this path (inference).
 
-**The retired coding CLI** (`native-and-mcp`, `server/drivers/acp/grok.ts`, removed in v0.1.194):
+**The xAI CLI engine** (`native-and-mcp`, `server/drivers/acp/grok.ts`, removed in v0.1.194, back in v0.1.196; lines at `68e42e6e61` in item 3 of the section of batch 23):
 
 1. A scope that narrows native tools becomes an inline agent profile in
    `_meta.agentProfile` (`:563-570`).
@@ -778,7 +919,8 @@ Cline, Copilot and others.
    lists `read_file` and puts it in `disallowedTools` (`:362-364`).
 5. The driver joins the scope with the person's own profile of that CLI. It
    refuses what it cannot read safely (`:287-339`).
-6. Before the prompt, it asks `_x.ai/mcp/list` for up to 10 seconds. It
+6. Before the prompt, it asks `_x.ai/mcp/list` for up to 30 seconds in
+   all, with 10 seconds for each request (at `68e42e6e61`). It
    refuses the turn when a server is outside the selection, when a listed
    tool is not allowed, or when a selected server is not ready. Each text
    ends with "No prompt was sent." (`:573-602`).
@@ -913,7 +1055,7 @@ ends:
 1. the scope in the input of the engine, and so each gate of the turn
    (`index.ts:7500`, `:10165`). The gate gets the scope in its environment
    at its start.
-2. the native profile of the retired coding CLI, the extension config of Pi and the server
+2. the native profile of the xAI CLI engine, the extension config of Pi and the server
    list of the chat driver (section 3.6).
 3. the MCP mounts of the turn and the cloud computer
    (`index.ts:7783-7785`, `:7812`, `:7834`, `:9670`, `:9809`).
@@ -945,8 +1087,8 @@ of Claude Code, Codex and the ACP core (section 3.6).
 | Selectors in one list | 256 (allow and deny each) | `tool-scope.ts:19`, `:57` |
 | Characters in one selector | 1,024 | `tool-scope.ts:20`, `:29` |
 | Server name | `^[a-z][a-z0-9_-]{0,31}$` | `tool-scope.ts:15` |
-| Version of the retired coding CLI | 1.0.41 only | `grok.ts:345-348` |
-| MCP catalog wait of the retired coding CLI | 10 s | `grok.ts:581` |
+| Version of the xAI CLI engine | 1.0.41 only | `grok.ts:352-353` at `68e42e6e61` |
+| MCP catalog wait of the xAI CLI engine | 30 s in all, 10 s for each request | `grok.ts:589`, `:591`; `server/mcp-http.ts:41` at `68e42e6e61` |
 | Chat tool limit | 128, after the filter | `shared/tool-budget.ts:2` |
 | Directory mode | past 40 tools or 100,000 characters | `mcp-directory.ts:18-21` |
 
@@ -997,7 +1139,7 @@ type ToolIdentity =
 | `OMB_GATE_TOOL_SCOPE` | the scope as JSON | `mcp-gate-config.ts:217` |
 | `OMB_GATE_CONFIG_<sha256>` | the private gate record of Codex | `mcp-gate.ts:22-39`, `codex.ts:451-464` |
 | `OMB_REMOTE_MCP_DIRECTORY` | `{name, toolScope}` | `mcp-remote-proxy.ts:92-104` |
-| `OMB_PERMISSION_TOOL_SCOPE` | the scope, for `ask_user` | `claude.ts:1067` |
+| `OMB_PERMISSION_TOOL_SCOPE` (gone in v0.1.195) | the scope, for `ask_user`. Now an argument of `claudeAskServer` | `claude.ts:1013` at `68e42e6e61` |
 | Pi `mcp.json` | `{mcpServers, toolScope, scopeReadyPath, approvalMode, askUser}`, mode 0600 | `pi.ts:401-413` |
 
 The gate removes each `OMB_GATE_*` key before it starts the server
@@ -1043,10 +1185,10 @@ change of bot makes a new card (`:750`).
    - the syntax line: "Use original names: native:NAME or mcp:SERVER:NAME.
      native:* and mcp:SERVER:* include all tools in that group. Exclude
      wins." (`en.json:7412`).
-   - for the retired coding CLI only: the version note and the need for
+   - for the xAI CLI engine only: the version note and the need for
      `native:search_tool` and `native:use_tool` (`en.json:7413`).
 5. The Allow placeholder depends on the engine (`:50-52`): Pi
-   `native:read`, `native:edit`, `native:write`. The retired coding CLI
+   `native:read`, `native:edit`, `native:write`. The xAI CLI engine
    `native:read_file`, `native:search_replace`, `native:write`. An `mcp`
    engine `native:*`, `mcp:mail:read_notes`.
 6. Alerts: the engine warning (`en.json:7414-7415`, "This selection will
@@ -1092,16 +1234,16 @@ The Save button has its own classes, not `.ui-button` (`DESIGN.md:290`,
 | `server/mcp-gate-config.test.ts` (207) | `allow: []` is valid. The scope reaches the gate and the directory proxy |
 | `server/tool-scope.e2e.test.ts` (190) | Save, clear, 400 for bad values, 403 for a client session, 400 on the profile route. New-bot defaults. The scope is on disk before a failed greeting. A bad stored scope blocks a direct turn, a room and a goal, and starts no engine |
 | `server/drivers/tool-scope-coverage.test.ts` (18) | Each built-in driver has a row. `{allow: "all"}` is invalid. Only `native-and-mcp` engines accept `{allow: []}` |
-| `server/drivers/acp/tool-scope.test.ts` (168) | The profile of the retired coding CLI and its join with the person's profile. Refusals of what that CLI cannot read. The gate and the token for an ACP server. Gemini refuses a native scope, also at Full access |
+| `server/drivers/acp/tool-scope.test.ts` (168) | The profile of the xAI CLI engine and its join with the person's profile. Refusals of what that CLI cannot read. The gate and the token for an ACP server. Gemini refuses a native scope, also at Full access |
 | `codex.test.ts`, `claude.test.ts` (ranges) | `{allow: []}` refused. Servers of `config.toml` turned off. A server outside the selection stops the turn. The rename of a server |
 | `pi-mcp-extension.test.ts`, `chat-mcp-tools.test.ts`, `openai-chat.test.ts` (ranges) | The three layers of Pi, no tools on a failure. The filter before the 128 limit. An excluded call returns `{ok: false}` |
 | `server/store.test.ts`, `bot-patch.test.ts` (ranges) | Widen after the save. Narrow at once. A narrowing during a turn is accepted |
 | `src/components/bot-settings/AccessSection.test.ts` (457) | The status lines. The alert for a bad value. The engine warning. The note while busy |
 | `scripts/testing/tool-selection-ui.e2e.test.ts` (151) | A full flow in the real window: save, a wildcard in a name refused, an empty Allow list saved with the engine warning, clear, a 409 shown and a retry, a late error not shown on another bot, a copy keeps the scope, the busy note |
-| `scripts/verify-tool-scope.ts`, `verify-local-tool-selection.ts`, `verify-pi-tool-scope.ts` | Manual checks with the real retired coding CLI 1.0.41 and the Pi CLI and a local model. The readers did not run them |
+| `scripts/verify-tool-scope.ts`, `verify-local-tool-selection.ts`, `verify-pi-tool-scope.ts` | Manual checks with the real xAI CLI engine 1.0.41 and the Pi CLI and a local model. The readers did not run them |
 
 The verification document lists the checks that were done: Pi 0.99.1 and
-the retired coding CLI 1.0.41, Codex 0.156.1 and 0.159.2, and a local
+the xAI CLI engine 1.0.41, Codex 0.156.1 and 0.159.2, and a local
 model (Qwen3.5-2B, 8,192 context) on Pi and that CLI. A drafting scope
 gave Pi 3 schemas (2,297 bytes) and that CLI 3 schemas (3,516 bytes),
 against 25 schemas (44,415 bytes) for that CLI with no scope
@@ -1169,10 +1311,11 @@ level with it, and no table of names changes.
 4. **A narrowing reaches the running gate.** The gate is a process that
    the engine starts, so it asks `bot-core` for the current scope over a
    local socket at each `tools/call`. It fails closed when the socket is
-   gone. The reference uses this pattern for approvals: the permission
-   proxy asks the broker over a socket (`claude.ts:1063-1068`,
-   `permission-proxy.ts:31-37`). The cost is one local round trip for
-   each call (inference).
+   gone. Up to v0.1.194 the reference used this pattern for approvals:
+   the permission proxy asked the broker over a socket. Since v0.1.195
+   the Claude asks run in-process (`server/drivers/claude-asks.ts:140-141`
+   at `68e42e6e61`), so the socket design is ours (inference). The cost
+   is one local round trip for each call (inference).
    - Reason: in the reference, a tool behind a gate does not stop until
      the turn ends (section 3.8), and the text "may stop sooner" does not
      say which tools stop. The reference already reads the live scope for
@@ -1208,8 +1351,8 @@ level with it, and no table of names changes.
 |---|---|
 | The size of the tool list of one turn | Good: the scope filter runs before the schema fit and the count cap (`mcp-gate.ts:393-412`, `chat-mcp-tools.ts:777-779`). Bad: any scope turns off the bridge, so the agents part of the list gets larger (point 5). The card has no count. The selection limits selectors, not tools |
 | A secret or an access right in the wrong place | A loopback caller with no `Origin` header can widen while all bots are idle (`bot-patch.ts:625-663`, P243). The team apply window and the member copy (points 2 and 7). Withheld names are visible (point 6). Vault keys of excluded servers are prepared (`mcp-servers-host.ts:207-212`). An app-only tool is judged by its server only (`chat-apps-mcp.ts:306`). Good: secrets go in a 0600 file or the environment, never in argv (`claude.ts:1073-1078`, `pi.ts:401-413`, `mcp-gate-config.ts:166`), and Codex hides the gate records from the shell (`codex.ts:528-533`) |
-| The tool connection of an engine (section 6) | Six ways to apply one scope: a gate and a strict config (Claude Code), a gate and a check of `config/read` (Codex), a gate for ACP, an inline profile and `_x.ai/mcp/list` (the retired coding CLI), a three-layer extension and a receipt (Pi), and an in-process filter (chat driver). Each engine that loads its own servers needs a special refusal. Our single connector of D12 makes the gate the one MCP path |
-| One slow or stuck part blocks the others | Codex launch slots are shared by all bots (`codex.ts:418-432`). The retired coding CLI waited up to 10 s, for one turn only. In directory mode, one catalog read of up to 120 s holds each call on that server (`mcp-remote-proxy.ts:157`, `:262-279`). Background probes of app servers run one at a time, up to 45 s each (`chat-apps-mcp.ts:28`, `:384-418`). A duplicate id ends the gate of one server. The card save has no time limit |
+| The tool connection of an engine (section 6) | Six ways to apply one scope: a gate and a strict config (Claude Code), a gate and a check of `config/read` (Codex), a gate for ACP, an inline profile and `_x.ai/mcp/list` (the xAI CLI engine), a three-layer extension and a receipt (Pi), and an in-process filter (chat driver). Each engine that loads its own servers needs a special refusal. Our single connector of D12 makes the gate the one MCP path |
+| One slow or stuck part blocks the others | Codex launch slots are shared by all bots (`codex.ts:418-432`). The xAI CLI engine waits up to 30 s, for one turn only (at `68e42e6e61`). In directory mode, one catalog read of up to 120 s holds each call on that server (`mcp-remote-proxy.ts:157`, `:262-279`). Background probes of app servers run one at a time, up to 45 s each (`chat-apps-mcp.ts:28`, `:384-418`). A duplicate id ends the gate of one server. The card save has no time limit |
 
 **From the update to v0.1.195.**
 
@@ -1245,7 +1388,7 @@ level with it, and no table of names changes.
 - The draft transport of `NewBotDialog` for the card's save.
 - Whether the gate records of Codex, which are in one shared environment,
   can be read by another gate (`mcp-gate.ts:22`, inference).
-- Whether an inherited `name_override` of the retired coding CLI can rename a tool to an
+- Whether an inherited `name_override` of the xAI CLI engine can rename a tool to an
   allowed name (`grok.ts:354`).
 - The manual verify scripts were not run.
 - `docs/verification/engines.md` lines 1-49 and 76-175, and the
@@ -1266,7 +1409,7 @@ level with it, and no table of names changes.
    `ToolSelectionCard.tsx:1-100`, read in full.
 9. Any scope turns off the bridge and the prestart:
    `agents-bridge-switch.ts:301-304`, `engine-prestart.ts:82`.
-10. Claude Code, Codex, Pi, the retired coding CLI and `turn-mcp`: the lines of section 2,
+10. Claude Code, Codex, Pi, the xAI CLI engine and `turn-mcp`: the lines of section 2,
     row "Lead".
 11. The member copy, the editor fields, the team apply window, the import
     order and the live check of app cards: `bot-duplicate.ts:13-26`,

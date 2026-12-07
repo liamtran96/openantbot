@@ -435,15 +435,17 @@ is at `26a102f16`. The main session gives the P-numbers.
   engine can keep. Ask on it is a typed refusal that says why. Local
   computer control reads the same capability.
   - **Problem in the reference:** the SDK coding engine raises no approval
-    requests (`server/drivers/grok-build/driver.ts:62-66`, `:203-204`;
-    commit `b9f47c2692`, v0.1.194). Ask and Auto start the same bridge,
+    requests (`server/drivers/grok-build/driver.ts:62-66`, `:170-171` at
+    `68e42e6e61`; commit `b9f47c2692`, v0.1.194). Ask and Auto start the same bridge,
     with the reviewer of the SDK on (`driver.ts:64-65`;
-    `server/drivers/acp/core.ts:857-859`). On Windows, Ask also has no
+    `server/drivers/acp/core.ts:860` at `68e42e6e61`). On Windows, Ask also has no
     sandbox (`driver.ts:65`). But `supportsApprovalMode` still offers Ask
     (`approval-mode.ts:22-26`). So a person who picks Ask gets no card, and
     the safety floor sees no request (derived, not run). The reference knows
-    the gap: it turns off local computer control because "nothing could ask
-    the person" (`driver.ts:203-204`; `server/contracts.ts:302-303`). The
+    the gap: it lets the engine control the local computer at Full access
+    only, because "nothing could ask the person" (`driver.ts:170-171`;
+    `server/contracts.ts:302-304`; `server/local-routing.ts:16-19`; commit
+    `b1eed9b1cb`, v0.1.196). The
     only list that names the engine is the list of reviewers
     (`approval-mode.ts:45`). The release problem: "The approval model
     changed" (section 5 of `../research/changelog.md`; v0.1.55, v0.1.74,
@@ -486,3 +488,46 @@ is at `26a102f16`. The main session gives the P-numbers.
 
 **Corrections of our documents.** The research file corrects sections 3.1,
 3.3, 3.6, 3.8 and 3.16 (see its section "Changes up to `26a102f16`").
+
+## New facts at `68e42e6e61` (v0.1.198), batch 23
+
+- **P113.** The xAI CLI engine is back (commit `9364a21d41`, v0.1.196).
+  `grokAgent` is again in the `edits` list and in the list of reviewers
+  (`packages/phone-protocol/src/approval-mode.ts:24`, `:45`), and in the
+  host command allowlist (`server/index.ts:1071-1074`). So the fact of
+  `26a102f16` that the removed kinds left the lists is true only for
+  `cursorAgent`. Each list still names drivers, so P113 stays.
+- **P1504.** The capability that P1504 asks for now exists in part. It
+  has the value "full-access" (`server/contracts.ts:302-304`), from
+  `localComputerFullAccessOnly` (`server/drivers/grok-build/driver.ts:170-171`;
+  `server/drivers/acp/capabilities.ts:17`). But it gates only local
+  computer control. Ask is still offered (`approval-mode.ts:22-26`).
+  The ACP core refuses a turn that controls the host below Full
+  (`server/drivers/acp/core.ts:861-864`).
+
+### New proposals of batch 23
+
+- **P1655 (steps 3 and 10, `bot-engine`, with P1504). The local computer
+  capability is an enum, and each reader handles each value.** A reader
+  that wants a yes or no calls one function with the level, as
+  `localComputerAllowed` does.
+  - **Problem in the reference:** the capability became
+    `boolean | "full-access"` (commit `b1eed9b1cb`, v0.1.196). Five host
+    readers use `localComputerAllowed` (`server/local-routing.ts:16-19`;
+    `server/index.ts:5962`, `:6015`, `:7792`, `:9833`, `:12210`). But the
+    harness list still compares with `true`
+    (`server/harness/registry.ts:736`). So it reports no local computer for
+    the SDK coding engine, also at Full (derived, not run). This is a
+    judgment call. No problem of section 5 of
+    `../research/changelog.md` names it.
+  - Options:
+    1. Follow the reference: a boolean field plus a separate flag.
+    2. This proposal: one Rust enum, matched in full, so the compiler
+       finds each reader.
+  - Done when: a test of the engine list shows local control at Full
+    for a fake driver with the "full access only" value.
+  - Related: P1657 in docs/plan/agent-tools.md, P1601 in
+    docs/plan/driver-contract.md, P1504 here. P1657 records the design of
+    the reference as a decision, and P1655 adds the full enum match that
+    finds the reader of the harness list. So merge P1657 into P1655.
+    P1655 repeats P1601, so the author can decide P1655 and P1601 as one.

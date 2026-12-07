@@ -338,7 +338,8 @@ is at `26a102f16`. P1503 and P1504 are in
   - **Problem in the reference:** since v0.1.194 such a turn writes the
     bot's own learned skill at once, with Undo
     (`ownSkillWriteApplies`, `server/direct-apply.ts:23-27`; the call at
-    `server/index.ts:13383`; commit `c9de4d9379`). The header of the same
+    `server/index.ts:13383`, `:13382` at `68e42e6e61`; commit
+    `c9de4d9379`). The header of the same
     file says that nothing in such a turn "may reach the owner's turns",
     and adds the exception (`direct-apply.ts:3-5`). A skill is in the prompt
     index of each conversation of the bot
@@ -398,3 +399,23 @@ The research file has the changes in its section "Changes up to
 
 - `server/message-redaction.ts`: `:7-146` is `:8-149`.
 - `server/browser-secret-hold.ts` grows from 60 to 75 lines.
+
+## Update of batch 23 (`68e42e6e61`)
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line below is at `68e42e6e61`.
+This update has no new proposal here.
+
+### New facts for the proposals that exist
+
+- **P1505.** No change of the rule. The call is at `server/index.ts:13382`.
+  A direct write answers 201 "applied" with no card (`:13406-13412`). A
+  skill card answer still checks `reviewedSha256` (`:11194-11199`).
+- **P1504** (in [`approval-levels.md`](approval-levels.md)). The SDK
+  coding engine still opens no card. Since v0.1.196 it may control the
+  local computer at Full access
+  (`server/drivers/grok-build/driver.ts:170-171`;
+  `server/local-routing.ts:16-19`).
+- **The outside lineage** that decides which turns need the owner card now
+  marks all threads in one save (`server/host/outside-lineage.ts:149-153`;
+  commit `5ccd26e9ad`, v0.1.196). The rule does not change.
