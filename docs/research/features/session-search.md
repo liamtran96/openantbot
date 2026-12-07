@@ -11,6 +11,10 @@ query becomes SQL, the worker thread, CJK and Unicode text, and the limits.
   (`announcements/releases.json:7`). No release note after v0.1.182 is
   about this feature. The section "Changes up to `54a74441f` (v0.1.190)"
   gives the later changes to `54a74441f`, the tag v0.1.190 (2026-12-01).
+- Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
+  v0.1.198) by batch 24. Only `6d20303b69` (an index of the owner of a
+  thread) touches this file: the section "Changes up to `741b0e8684` (after
+  v0.1.198)". No search code changed.
 - Updated again on 2026-12-06 at commit `68e42e6e61`, the tag v0.1.198, by
   batch 23. Only the notes of batches 20 to 22 for this file are read: the
   section "Changes up to `68e42e6e61` (v0.1.198), batch 23". No search code
@@ -123,6 +127,51 @@ Terms:
   "search is busy, try again".
 - **Active path**: the branch of a conversation that the person sees now. A
   message on another branch is "off the active path".
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 reads `68e42e6e61..741b0e8684` (upstream main, 2026-12-07, no
+release yet) for this file. Each line number in this section is at
+`741b0e8684`.
+
+1. **The search code did not change.** `server/message-search-worker.ts`,
+   `server/message-search.worker.ts`, `server/message-search-query.ts`,
+   `server/cjk-search.ts`, `server/routes/threads.ts`, `server/workspace.ts`
+   and `server/recent-work.ts` have no diff in the range. In
+   `server/message-db.ts`, `3f823c0fb7` adds one line at `:221`, so the
+   order `m.at DESC, m.rowid DESC` of the latest replies (`:905-913` at
+   `68e42e6e61`) is now `:906-914`.
+2. **An index of the owner of each thread** (`6d20303b69`, #8850). This
+   changes the facts of P1475.
+   - Before, each message write asked every bot and every room for its
+     thread (`noteThreadActivity`). Now it asks
+     `createThreadOwnerIndex` (`server/store.ts:266`, `:546-553`,
+     `server/thread-lookup.ts:63-136`).
+   - The index is in memory only. A hit is checked: the owner must still be
+     at the same place in the same list, and `taskIn` must still find the
+     thread (`thread-lookup.ts:78-104`).
+   - A miss asks every bot, then every room (`:106-122`). For a bot that
+     does not hold the thread, `taskIn` reads its whole list (`:23-26`). So
+     the first lookup of each thread after a start reads every thread of
+     every owner. A thread that no owner holds is not remembered, so each
+     lookup of it is a full read (`:131`).
+   - A new bots or rooms array, or a new length, clears the whole index
+     (`:71-77`). At 50,000 entries it also clears all (`:54`, `:133`).
+   - The count of busy threads still reads every thread of the bot
+     (`busyThreads`, `:34-38`). `workThread` still reads every thread
+     (`server/store.ts:1975-1978`).
+   - The reference now has two caches of the owner of a thread:
+     `createThreadBotIndex` for bots only, which keeps the first owner
+     (`server/thread-bot-index.ts:27-50`), and `createThreadOwnerIndex`
+     for bots and rooms, which keeps all owners. The first file has a
+     comment "Known open risk" that two bots can hold one thread id
+     (`thread-bot-index.ts:24-25`).
+   - A cached owner that still holds the thread is used as the only owner.
+     So when a second owner gets the same thread id later, `visit` misses
+     it (inference from `thread-lookup.ts:85-95`, no test checks it).
+3. Section 5 of `changelog.md`: "One slow or stuck part blocks all the
+   others". Point 2 is one more fix of this kind (v0.1.195, v0.1.196). A
+   miss is still a full read.
 
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
@@ -269,7 +318,8 @@ range changes the search engine, the index, the worker or the query
       array each time (`server/store.ts:1962-1964`), so the map stays valid
       between calls.
    6. What stays: the count still reads every thread of the bot, once
-      (O(n)). A miss still scans the whole list. The threads of the runs
+      (O(n)). A miss still scans the whole list. At `741b0e8684` this is still
+      true (changed after v0.1.198, point 2). The threads of the runs
       still stay in the list.
    7. Two more fixes in the range remove a scan of every record from a hot
       path:
@@ -1195,7 +1245,10 @@ webhook call held the main thread for about 250 ms at 10,000 threads, and
 a Cloud stopped responding (`server/index.ts:2190-2193`, commit message of
 `26a102f16a`). At `26a102f16` a hit is fast, but the count still reads
 every thread once, and a miss still scans the list
-(`server/thread-lookup.ts:23-27`, `:34-38`). This is the problem "one slow
+(`server/thread-lookup.ts:23-27`, `:34-38`). Since `6d20303b69` a
+message write finds the owner of its thread with an index, but a miss
+still reads every thread of every owner (changed after v0.1.198, point 2).
+This is the problem "one slow
 or stuck part blocks the others" of changelog.md section 5 (releases
 v0.1.114, v0.1.136, v0.1.177, v0.1.178, and v0.1.195). Proposal: the store
 of step 8 finds a thread by its key, and counts the busy threads of a bot
@@ -1338,3 +1391,8 @@ no search row.
 - The lines of `server/index.ts` that this file cites at `fcce0b6de` and
   `54a74441f` (for example `:13313-13343`). They are not mapped to
   `eb9059671` or `26a102f16`.
+- For batch 24: that the owner index misses a second owner that gets the
+  same thread id later is an inference from the code of `visit`
+  (`server/thread-lookup.ts:85-95` at `741b0e8684`). No test checks it,
+  and nobody ran it. The new tests of `server/thread-lookup.test.ts` were
+  read in the diff only.

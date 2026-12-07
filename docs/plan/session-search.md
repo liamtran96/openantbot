@@ -13,6 +13,9 @@ the reference project.
   new step for the search of past conversations. That step goes to `bot-core` (the scan, the worker, the CJK text and
   the index) and `bot-desktop` (one command).
 - **State:** all open.
+- **Update of 2026-12-07:** updated to commit `741b0e8684` (after
+  v0.1.198) by batch 24. Only `6d20303b69` touches this feature: new facts
+  for P1475. No search code changed.
 - **Update of 2026-12-05:** updated to commit `26a102f16`, the tag v0.1.195.
   Only the changes of `eb9059671..26a102f16` are read. The research file has
   the section "Changes up to `26a102f16` (v0.1.195)". The new proposal is
@@ -223,3 +226,29 @@ code did not change from `2bd09a761d` to `68e42e6e61`. Each line here is at
   sync can also go in the index itself, so that no limit on a map drops it.
 - **P533 (a content check for the memory index).** The cites moved by -2
   lines (`43859390f0`, v0.1.196). The facts did not change.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist, batch 24
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line here is at `741b0e8684`. The
+search code did not change. No new proposal.
+
+- **P1475 (a thread by its key).** `6d20303b69` (#8850) removes one more
+  read of every thread from each message write. `noteThreadActivity` now
+  asks an index of the owner of each thread (`server/store.ts:546-553`,
+  `server/thread-lookup.ts:63-136`). The index is in memory only, and it
+  checks each hit against the live list (`thread-lookup.ts:78-104`). What
+  still reads every thread:
+  - A miss, which asks every bot and every room (`:106-122`, `:23-26`), so
+    the first lookup of each thread after a start.
+  - Each lookup of a thread that no owner holds, because it is not
+    remembered (`:131`).
+  - Each lookup after a new bots or rooms array, a new length, or 50,000
+    entries, which clear the whole map (`:71-77`, `:54`, `:133`).
+  - The count of busy threads (`:34-38`) and `workThread`
+    (`server/store.ts:1975-1978`).
+  The reference now also has two owner caches with two rules: one for bots
+  only that keeps the first owner (`server/thread-bot-index.ts:27-50`), and
+  this one for bots and rooms. It is one more fix of the same stall
+  (v0.1.195, v0.1.196). The proposal does not change:
+  a key in the store answers each lookup, and a test checks the query plan.

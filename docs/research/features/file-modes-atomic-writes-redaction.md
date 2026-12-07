@@ -43,6 +43,9 @@ read at two commits:
   `68e42e6e61` (v0.1.198), batch 23" applies the notes that batches 20, 21
   and 22 left for this file. It corrects the claim that the writers of
   the CLI engine's `config.toml` are gone. Its lines are at `68e42e6e61`.
+- Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
+  v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)"
+  reads the commit `acc5b71bd6`. Its lines are at `741b0e8684`.
 - `3aec210054cdbafec0701100796335f0de1a5b8e`: all the other parts. Each
   other line number is at that commit.
 
@@ -821,6 +824,75 @@ worktrees own them, and this file does not record them: `b2881446e3`
     - Whether a card value that goes into a shared MCP server can come
       back in the tool output of another bot, where it is now not masked.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (upstream main on
+2026-12-07, after the tag v0.1.198). Each line number in this section is at
+`741b0e8684`. One commit of the range changes this feature.
+
+| Change | Commit | Where | Section |
+|---|---|---|---|
+| The doctor check "Private files" also looks at the mailbox key `email-key` and its sealed file `email.json.enc` | `acc5b71bd6` (#8953) | `server/doctor/checks/secret-modes.ts:8`, `:15-16` | 3.4 |
+
+1. **The mailbox files are private files for the doctor.**
+   1. `secret-modes.ts` imports `EMAIL_FILE` and `EMAIL_KEY_FILE` from the
+      mailbox store (`:8`) and adds them to `SECRET_FILES` (`:15-16`). The
+      store defines them as `"email.json.enc"` and `"email-key"`
+      (`server/email/store.ts:12-13`).
+   2. The list now has 16 names (`secret-modes.ts:11-21`): `config.json`,
+      `sessions.json`, `bots.json`, `groups.json`, `messages.db`,
+      `registry.db`, `webhooks.json`, `tunnel-account.json`,
+      `browser-engine-key`, `logins-key`, `logins.json.enc`,
+      `member-secrets.json.enc`, `email-key`, `email.json.enc`,
+      `mcp-oauth.json` and `boat-sign-in.json`.
+   3. The steps of the check do not change. At `741b0e8684` Windows answers "Not checked on Windows." (`:31`), `lstatSync` and
+      `isFile()` skip a link (`:36-37`), the loose mask is `& 0o077`
+      (`:37`), the "ok" text is at `:40`, the problem text at `:41-42`,
+      and the fix at `:44-51`.
+   4. Test: `server/doctor/checks/secret-modes.test.ts:28-36` makes the
+      two files `0644` and expects "problem", then "fixed", then `0600`.
+      The test imports the two names from the store (`:6-7`).
+   5. The commit closes the gap that P979 of the plan named for these two
+      files (plan [`file-modes-atomic-writes-redaction.md`](../../plan/file-modes-atomic-writes-redaction.md),
+      P979, "The list still does not have `email-key`, `email.json.enc`").
+2. **What the list still does not have.** `webhook-key`
+   (`server/webhooks.ts:220`, now an exported constant
+   `WEBHOOK_KEY_FILE`), `license.key` (`server/license-source.ts:13`,
+   `LICENSE_FILE`), the cookie jar `omb-cookies.enc` of a browser profile
+   (`server/browser/chrome/cookie-jar.ts:12`) and the OAuth files of each
+   team member under `mcp-oauth/`. The three Vault names are still
+   literal strings (`secret-modes.ts:14`), although the Vault store has
+   constants for them. Only the mailbox names come from their store. So
+   the list is half a list of constants and half a list of literals.
+3. **The mailbox store still writes over its files after a failed read**
+   (section 5 theme "A file written over after a failed read", no change
+   in the range).
+   1. `read()` catches every failure to open the sealed file, warns once
+      ("Email: the saved mailboxes could not be opened; connect them
+      again"), and keeps an empty store in memory
+      (`server/email/store.ts:80-97`).
+   2. The next save calls `key(true)` (`:101`). When `email-key` cannot be
+      read or is not 64 hex characters, `key(true)` makes a new key and
+      writes it over the old file at `0o600` (`:68-78`). Then the save
+      writes the new sealed file over the old one (`:103`).
+   3. So a key file that a person can fix (for example a wrong owner) is
+      lost at the first save after the
+      failed read, with every saved mailbox password. The warning tells
+      the person to connect again, so the reference accepts the loss.
+      The Vault and `skills-library/usage.json` refuse a write in that
+      state (P1180 of the plan).
+4. **No change in the range** for `server/atomic.ts`, `shared/redact.ts`,
+   `server/webhooks.ts` or `server/doctor/start.ts`
+   (`git log 68e42e6e61..741b0e8684`). The batch 22 notes in the batch 23
+   folder (the routine run text, the fill outcome, the scrubbers with a
+   bot id, `OwnedFile` after a failed write) are all in the batch 23
+   section and in the update to `68e42e6e61`. Their lines hold at
+   `741b0e8684`.
+5. **Corrections of older text.** Section 3.4 counts 13 files and then
+   `registry.db`, and gives the steps at `:22` to `:39`. Section 6 cites
+   the test at `:27-35`. Item 1 above gives the list, the steps and the
+   test at `741b0e8684`.
+
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
 Batch 23 applies the notes that the readers of batches 20, 21 and 22 left
@@ -1164,7 +1236,9 @@ the Cloud start (`server/cloud-home-start.ts:387`).
   of each version (`server/doctor/start.ts:57-62`). At `68e42e6e61` it
   also looks at `registry.db`, the thread rows
   (`server/doctor/checks/secret-modes.ts:11`), which gets 0600 at each
-  open (`server/registry-db.ts:65-67`) (changed in v0.1.198).
+  open (`server/registry-db.ts:65-67`) (changed in v0.1.198). At `741b0e8684`
+  it also looks at `email-key` and `email.json.enc`, 16 files in all: see
+  item 1 of the section "Changes up to `741b0e8684` (after v0.1.198)".
   1. On Windows it answers "Not checked on Windows." (`:22`).
   2. It finds each file that has a group or other bit (`& 0o077`, `:28`).
   3. With none, it answers "Only the server's user can read them." (`:31`).
@@ -1676,7 +1750,9 @@ redacted. No test checks the mode of a file on Windows.
 
 `server/doctor/checks/secret-modes.test.ts:27-35`: the doctor makes the
 Vault key, the two sealed Vault files and `mcp-oauth.json` private again
-when they are `0644` (changed after v0.1.187).
+when they are `0644` (changed after v0.1.187). At `741b0e8684` the test is at `:28-36`, and it
+also checks `email-key` and `email.json.enc` (see the section "Changes up
+to `741b0e8684` (after v0.1.198)").
 
 ## 7. Ours compared
 

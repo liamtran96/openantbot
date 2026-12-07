@@ -41,6 +41,11 @@ section "Changes up to `b73c43d5e` (v0.1.192)" and each statement marked
 place at `b73c43d5e` of each line of `server/index.ts` that the section
 "Changes up to `54a74441f`" cites.
 
+**Updated on 2026-12-07 to commit `741b0e8684`** (upstream main after
+v0.1.198, batch 24). The section "Changes up to `741b0e8684` (after
+v0.1.198)" holds the new facts, the batch 23 notes and the lines that moved,
+at that commit.
+
 **Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch
 23.** This update checks the notes that batches 20, 21 and 22 left for this
 file. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23" holds
@@ -1183,6 +1188,8 @@ above already hold is not repeated here. Only the backend was read.
    `taskIn` (`server/store.ts:1971-1973`), the lookup by id of
    `server/thread-lookup.ts:18-30`. That file does not change in
    `26a102f16..68e42e6e61`. A miss still scans the whole list of the bot.
+   After v0.1.198 the file also holds the owner index, and `taskIn` stays
+   at `:18-30` (item 1 of the section "Changes up to `741b0e8684`").
 3. **Correction: where the list of engines with no folder is.** Section
    3.10 item 5 and section 8 item 15 cite `server/workspace.ts:16-18`. Since
    `43859390f0` (first in v0.1.196) the function `supportsWorkspaceFiles`
@@ -1219,6 +1226,166 @@ above already hold is not repeated here. Only the backend was read.
 
    `server/routes/internal-threads.ts:204-208` (`close_thread`) is the same
    at `2bd09a761d` and `68e42e6e61`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This part covers the range `68e42e6e61..741b0e8684` (141 commits, upstream
+main on 2026-12-07, no tag after v0.1.198). It reads the four owned commits
+of batch 24 and checks the notes that batch 23 left for this file. Each line
+is at `741b0e8684`, unless a line names another commit. Only the backend was
+read.
+
+1. **One index finds the owner of a thread for each new message**
+   (`6d20303b69`, #8850).
+   - New: `createThreadOwnerIndex` (`server/thread-lookup.ts:63-136`). The
+     file has 136 lines. It maps a thread id to its owners, bots and rooms
+     together. It holds at most 50,000 entries (`:53`) and clears all of
+     them at that size (`:132`).
+   - The whole map clears when the store replaces the list of bots or of
+     rooms, or when the length of a list changes (`:77-83`).
+   - A hit is checked before use: one owner at `:87-95`, more owners at
+     `:96-110`. A stale entry is deleted (`:111`), and then the code scans
+     all bots and all rooms (`:114-130`). A miss is not kept (`:131`), so
+     each miss scans all lists again.
+   - The store uses it in `noteThreadActivity` (`server/store.ts:546`, the
+     field at `:266`). The callers are the transcript import (`:1088`), the
+     append of a message (`:1134`), the insert after a message (`:1154`),
+     the append of a user message (`:1204`) and the patch of a message
+     (`:1231`).
+   - Before: each new message built an array of all owners and ran
+     `taskIn` on each list. On a list that does not hold the thread,
+     `taskIn` runs a full `find` (`server/thread-lookup.ts:23-27`, the same
+     lines at `68e42e6e61` and `741b0e8684`). `taskIn` itself does not
+     change (`:18-30`).
+   - Other lookups by id now use `taskIn`: the switch of a room thread
+     (`server/store.ts:968-971`), the current task of a bot (`:1966-1969`)
+     and the switch of a bot thread (`:2180-2183`). In
+     `server/group-task-state.ts`, `activeGroupTask` (`:10-12`) and
+     `groupTaskByThread` (`:14-16`) use it too.
+   - The test counts the reads of a list: 50 bots with 200 threads each,
+     and 10,000 lookups read at most 20,000 lists
+     (`server/thread-lookup.test.ts:107-126`).
+   - Open risk (from the code, no test covers it): a cached entry stays
+     valid when a second owner gets the same thread id by a push into an
+     existing list. The index then does not visit the second owner. Before,
+     the store visited every owner.
+   - The store now has two caches of thread owners with different rules.
+     `botByThread` still uses `createThreadBotIndex`
+     (`server/thread-bot-index.ts:20-50`, bots only,
+     `server/store.ts:1242`). The mask of a bot message (`:1122`, `:1144`)
+     and the bot of a live event (`server/index.ts:6236`) still use
+     `botByThread`.
+   - This is the fourth fix of a path whose cost grows with the number of
+     threads: the capacity check (v0.1.195), the turn start (v0.1.196),
+     `list_threads` (v0.1.197) and now, on main after v0.1.198, the write of
+     a message. The reference still has no limit on the number of threads of
+     a bot.
+2. **A room post opens a new thread when the current one is archived**
+   (`a45456b805`, #8650).
+   - New: `roomPostThread` (`server/host/room-post-thread.ts:9-20`, 20
+     lines). It returns `room.threadId` when the poster is confined
+     (`cloudGuestDriven`) or when the current room thread is not archived
+     (`:15`).
+   - Else it calls `createGroupTask(room.id)` (`server/store.ts:946-956`).
+     The new thread becomes the current one. Then it titles the thread from
+     the post (`titleGroupTaskFromFirstMessage`, `:992-1003`). If the
+     create gives null, it returns the old thread (`:17`).
+   - The call is at `server/index.ts:13786`. The unread mark uses the same
+     thread (`:13796`). The archived thread stays archived, and the post
+     goes into the new thread (`server/post-to-room.test.ts:466-487`). The
+     name of that test says that a post in the archived thread is not
+     visible (`:466`).
+   - A confined poster still posts into the archived thread
+     (`server/host/room-post-thread.ts:15`, the branch `confined`).
+   - The check of the outside lineage reads the archived `room.threadId`
+     (`server/index.ts:13730`), also when the post then goes into the new
+     thread.
+   - The create, the title and the append are three separate writes.
+     Inference, no test: if the append fails, the room keeps an empty new
+     thread as its current thread.
+3. **The retention sweep reads the task again before each delete**
+   (`de4de383cc`, #8912).
+   - The fields of a candidate are now getters
+     (`server/start-upkeep.ts:58-67`). `current()` reads the task again by
+     bot id and thread id (`:57`) with `Array.find`, not with `taskIn`. A
+     task that is gone gets `lastActiveAt` Infinity, so it is not eligible
+     (`:62-63`).
+   - `eligible()` is checked three times
+     (`server/task-workspace-retention.ts:64-65`, `:72`, `:76`). At `:76`
+     the sweep stops and keeps the rest of the folder.
+   - The sweep is still off unless `OMB_TASK_WORKSPACE_RETENTION` is set
+     (`server/start-upkeep.ts:14-19`, `:73`). The idle time is 14 days
+     (`:10`). The test is `server/host/workspace-retention-wake.test.ts`
+     (112 lines).
+   - Still open: the sweep does not stop an `rm` that already runs. The new
+     `find` costs about 2N² reads for a bot with N threads (inference, not
+     measured).
+   - Not from this commit: `startUpkeep` has no pause for maintenance or
+     for a move. The other sweeps have one (`server/index.ts:15024`).
+4. **The refusal text of a backup engine now names the project folder**
+   (`a73a522d85`, #8653, #8791). Section 3.10 is about the same function.
+   - `recoveryCapabilityError` (`server/automatic-recovery.ts:34-42`)
+     picks its text for the gap "workspace" by
+     `supportsWorkspaceFiles(to.driverKind)` (`:36-39`).
+   - The function still reads the list of nine driver names
+     (`shared/recovery-compatibility.ts:2-4`). The check works in both
+     directions (`:18-19`). So the driver name now also picks the text that
+     a person reads.
+   - The full texts and the other callers are in the report for the page
+     of the recovery feature (not this file).
+5. **A teammate's standing work thread is archived when its work is done**
+   (`5fba4afc6a`, #8835). It changes `server/host/finished-work.ts` and four
+   lines of `server/store.ts`. It touches section 3.12 item 2. This update
+   did not read it in depth.
+6. **Batch 23 notes, checked at `741b0e8684`.**
+   - `savesOpen()` is at `server/save-batch.ts:26` and `writePending` at
+     `:41`. The registry check waits while a batch of saves is open
+     (`server/registry-verify.ts:118`).
+   - The create of a room thread refuses with 409, code "restarting",
+     after the lookup by send id (`server/routes/channels.ts:213-214`). The
+     create of a bot thread has no such check (`server/routes/tasks.ts` has
+     no "restarting"). A send to a bot refuses with 409 "restarting"
+     (`server/index.ts:7076`, `directSendRefusal`). The hold lasts 10
+     minutes (`server/restart-hold.ts:6`, the text at `:8`).
+   - `botByThread` gives null for a room thread unless a bot holds the
+     same id: the store passes only the bots (`server/store.ts:1242`), and
+     `owns()` reads only `bot.threadId` and `bot.tasks`
+     (`server/thread-bot-index.ts:11-12`). Then a live event takes the room
+     speaker (`server/index.ts:6236`). The mask of a stored bot message
+     with no `from.botId` then has no bot, and so masks every held value
+     (`shared/redact.ts:149-157`, unchanged since `68e42e6e61`). See item 1
+     of the batch 23 section. This answers in part the open point about the masks of a
+     room thread.
+   - The engine lines of batch 20 were checked by content. They are
+     correct. `close_thread` is at `server/drivers/agents-catalog.ts:254`,
+     the default thread at `server/drivers/agents-call.ts:400`, and
+     `lastReportedThreadId` at `server/routines.ts:545-546`.
+   - A note said that `taskIn` came in v0.1.196, not v0.1.195. This is
+     wrong in part. `server/thread-lookup.ts` exists at the tag `26a102f16`
+     (v0.1.195). `f9b3325ee9` is its copy on the main branch, first in the
+     tag v0.1.196. The section "Changes up to `2bd09a761d`" already says
+     so.
+   - Two notes were already in this file: the rename during a turn
+     (`server/routes/channels.ts:335`) and the move of
+     `supportsWorkspaceFiles` (item 3 of the batch 23 section).
+7. **Lines that moved in `server/index.ts`**, from `68e42e6e61` to
+   `741b0e8684` (checked by content). `:1136`, `:9325`, `:12040` and
+   `:12989` did not move.
+
+   | At `68e42e6e61` | At `741b0e8684` | What |
+   |---|---|---|
+   | `:1148-1151` | `:1147-1150` | `recallThreads` |
+   | `:2096` | `:2095` | a thread chip |
+   | `:2179-2181`, `:2188-2191` | `:2178-2180`, `:2187-2190` | `threadBusy`, `botAtThreadCapacity` |
+   | `:2765`, `:2866`, `:2880` | `:2764`, `:2865`, `:2879` | |
+   | `:3453`, `:3707`, `:3926`, `:3976` | `:3452`, `:3706`, `:3925`, `:3975` | |
+   | `:6237` | `:6236` | the bot of a live event |
+   | `:7077` | `:7076` | `directSendRefusal` |
+
+**Not verified in this part.** The UI of the backup engines
+(`BackupAis.tsx`, `engine-rail.ts`) was not read. The open risk of item 1
+(a second owner that the index does not visit) comes from the code, not from
+a test. The empty thread of item 2 and the cost of item 3 are inferences.
 
 ## 2. Files read completely
 
@@ -1803,7 +1970,9 @@ What the main thread changes:
    session and a replay of the transcript (`server/bot-cwd.ts:29-33`). A thread pinned
    to an older bot folder does not move.
 5. Which engines get no folder is decided by a list of nine driver names
-   (`server/workspace.ts:16-18`), not by a capability flag.
+   (`server/workspace.ts:16-18`), not by a capability flag. After v0.1.198
+   the same list also picks the refusal text of a backup engine (item 4 of
+   the section "Changes up to `741b0e8684`").
 
 ### 3.11 Snooze
 
@@ -1871,6 +2040,9 @@ Automatic close and archive of a hand-off thread (`server/host/finished-work.ts`
    `:213-219` at `54a74441f`).
 7. A post_to_thread keeps the thread open for good, and removes a due mark
    (`server/host/finished-work.ts:61-67` at `54a74441f`).
+8. After v0.1.198 the standing work thread of a teammate is archived when
+   its handed work is done (`5fba4afc6a`, item 5 of the section "Changes up
+   to `741b0e8684`", not read in depth).
 
 ### 3.13 The slot: what "busy" means (checked: `server/index.ts:2179-2181`, `server/store.ts:1611-1636`)
 
@@ -2181,7 +2353,7 @@ Only the first is on by default.
 |---|---|---|
 | Log size cap | on, 256 MiB for each file | keeps the newest half of an event log (`server/thread-log-rotation.ts`) |
 | Log retention by days | off | removes the event logs of threads closed or archived longer than N days, once a day (`server/thread-retention.ts`) |
-| Workspace dependency sweep | off (`OMB_TASK_WORKSPACE_RETENTION`) | removes `node_modules` and virtual environments from idle thread folders |
+| Workspace dependency sweep | off (`OMB_TASK_WORKSPACE_RETENTION`) | removes `node_modules` and virtual environments from idle thread folders. After v0.1.198 it reads the task again before each delete (item 3 of the section "Changes up to `741b0e8684`") |
 | Cloud log sweep | off, Cloud only | trims idle logs when the volume is full |
 | Cloud folder clean-up, idle reclaim, orphan sweep | off, Cloud only | removes installs from the folders of deleted or idle threads |
 
@@ -2712,11 +2884,24 @@ Where the documents of the reference disagree with its code:
 | State lost at a restart | busy loads idle, the queue survives, a running direct turn is dropped with no notice, `requestPending` is never read at start. In v0.1.190 a pending automatic title is only in memory (`server/host/thread-titles.ts:17-23` at `54a74441f`). The due close of a hand-off thread is saved on the thread (`packages/phone-protocol/src/task-provenance.ts:13-15`) (changed in v0.1.190) | point 3, and a restart rule for chat threads in step 8 |
 | A turn or a wait that does not end | the v0.1.151 fix frees a thread that nothing holds. A turn parked on a person and the memory gate have no deadline. After v0.1.187 a sweep frees a room thread that a gone turn held (`server/host/room-speaker.ts:27-38` at `fa1a92378`) (changed after v0.1.187). In v0.1.190 a one-shot hand-off thread of failed or stopped work closes (`server/host/finished-work.ts:233-247`). A follow-up title attempt has no time limit, and while it is pending no other title starts (`server/host/thread-titles.ts:63-64` at `54a74441f`) (changed in v0.1.190) | the slot is freed by the same step that writes the turn end (P27, P37) |
 | The same work done or delivered two times, or lost | a dispatching queue row never runs again. A queued message whose start throws is dropped | point 8 |
+| One slow part blocks the others (after v0.1.198) | each new message found the owner of its thread with a full scan of all lists. Since `6d20303b69` a cache finds it (`server/thread-lookup.ts:63-136`). A miss still scans all lists, and the number of threads has no limit (item 1 of the section "Changes up to `741b0e8684`") | point 13 (a threads table keyed by thread id), and P1671 in the plan |
+| The same work done two times, or lost (after v0.1.198) | the folder sweep read a copy of the task that could be old, and deleted from a thread that had woken. Since `de4de383cc` it reads the task again before each delete (`server/start-upkeep.ts:57-67`). A running `rm` does not stop (item 3 of the same section) | point 13, and P1673 in the plan |
 | A turn or a wait that does not end (v0.1.194) | a question parked in an archived hand-off thread kept the thread waiting for up to 72 hours. Since v0.1.194 an archive or a `close_thread` ends it, through a store listener and a boot sweep (`server/host/archived-waits.ts:23-41` at `26a102f16`) | points 21 and 22 |
 
 ## 9. Not verified
 
 Checked by the lead against the code: the claims of section 2.3.
+
+Not verified in the update to `741b0e8684` (after v0.1.198):
+
+- That a second owner of one thread id is missed by the owner index. The
+  code allows it (`server/thread-lookup.ts:87-95`). No test covers it.
+- That a failed append after `roomPostThread` leaves an empty current
+  thread in the room (`server/index.ts:13786`).
+- The real cost of `current()` in the retention sweep
+  (`server/start-upkeep.ts:57`). It was not measured.
+- The commit `5fba4afc6a` (the archive of a standing work thread). It was
+  not read in depth.
 
 Not verified in the update to `26a102f16` (v0.1.195):
 

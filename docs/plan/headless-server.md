@@ -9,6 +9,10 @@ or a choice, and its text leaves this file. A path that starts with
 `crates/`, `docs/plan/`, `docs/research/`, `docs/decisions.md` or
 `docs/comparison.md` is ours. All other paths are in the reference project.
 
+- **Updated:** Updated on 2026-12-07 to commit `741b0e8684` (upstream
+  `main`, after v0.1.198), batch 24. The section "New proposals from the
+  update to `741b0e8684` (after v0.1.198)" has P1674, P1675 and new facts
+  for P837, P1539, P1541 and P1542.
 - **Updated:** Checked on 2026-12-06 at commit `68e42e6e61`, the tag
   v0.1.198, for the notes of batches 20 to 22 (batch 23). The section
   "New facts at `68e42e6e61` (v0.1.198), batch 23, for proposals that
@@ -71,7 +75,8 @@ session, and let a second signal make the stop short.**
 - Kind: better than the reference.
 - **Problem in the reference:** only SIGINT and SIGTERM have a handler
   (`server/index.ts:15209`). When the terminal of `serve` closes, SIGHUP
-  ends the server at once. No stop job runs. The deferred saves of the last
+  ends the server at once. (Changed at `741b0e8684`: SIGHUP now reloads
+  off Windows. See "New facts at `741b0e8684`" and P1674 below.) No stop job runs. The deferred saves of the last
   second are lost (`server/save-batch.ts:87-95`). The engines keep running
   until the next start sweeps them. On Windows that sweep is off
   (`server/engine-records.ts:1-10`). A second signal is ignored
@@ -950,3 +955,85 @@ proposal.
   3. Every loopback caller of a self-hosted server is one owner of a side
      conversation (`server/side-conversations.ts:34-36`). This is one
      more case of the loopback trust in the main finding above.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The source is the section "Changes up to `741b0e8684` (after v0.1.198)"
+of
+[`../research/features/headless-server.md`](../research/features/headless-server.md).
+Each line of the reference here is at `741b0e8684`.
+
+- **P1674 (step 7, with P837). A hangup means "stop" under a terminal and
+  "reload" under a service manager.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** since `4632e41b01`, SIGHUP reloads
+    `config.json` in every place off Windows: the server, `serve` and the
+    container launcher each listen for it (`server/config-reload.ts:202`,
+    `server/cli.ts:805`, `server/server-launcher.ts:50`). A hangup of a
+    terminal sends the same signal. So the default action of the system no
+    longer ends `serve` and its server when its terminal closes. This is
+    an inference, not run. The release theme is "State lost at a restart
+    or a crash" (a server that runs on with no terminal and no owner, or
+    ends with no stop job). For Windows, which has no reload signal, the
+    theme is "Process control on Windows". Also a SIGHUP before the server
+    adds its listener (`server/index.ts:12182`) ends the process with no
+    stop job, and Windows has no reload signal (`:190`).
+  - What:
+    1. `bot-cli` checks at start whether standard input is a terminal.
+       With a terminal, SIGHUP starts the graceful stop of P837. Under a
+       service manager (no terminal), SIGHUP asks for a reload.
+    2. The listener is installed before any other start step, so no
+       signal meets the default action.
+    3. A second way to reload that works on each system: a local command
+       (`bot reload`) over the same channel as the other commands of the
+       CLI. It works on Windows.
+    4. A test sends SIGHUP to a server with and without a terminal and
+       expects a stop or a reload.
+  - Changes: P837 item 1 says "stop on SIGHUP" for every case. P1674
+    keeps that for a terminal only.
+
+- **P1675 (later, only if a phone relay comes, with P1539). The relay
+  guide names only checks that exist, and a test proves it.**
+  - Kind: a judgment call. No release problem matches: the guide is new
+    and not in a release note.
+  - **Problem in the reference:** the cutover guide of `db4cb9d9ba`
+    (`relay/rust/README.md`) tells the operator to check `/readyz` and four
+    metrics with the prefix `omb_relay_`. Neither relay has that route or
+    those names (`relay/rust/src/server.rs:693`, `:725-760`,
+    `relay/rust/src/metrics.rs:304-314`, `relay/src/server.ts:83-89`). The
+    guide also names an image under the account of one person, with a
+    moving tag and no digest. A canary check that follows it fails or
+    checks nothing.
+  - What: each route and metric that a guide names is a constant in the
+    relay crate. A test reads the guide and fails on a name that is not
+    one of the constants. The guide names an image by digest, under the
+    account of the project.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist
+
+- **P837 (stop on every signal).** The reference no longer has "no
+  handler for SIGHUP". Since `4632e41b01`, off Windows, SIGHUP reloads
+  `config.json` and does not stop the server
+  (`server/config-reload.ts:182-204`, `server/index.ts:12182`). The
+  systemd unit sends it on `systemctl reload`
+  (`server/service-unit.ts:52`). The problem text of P837 is still right
+  for SIGQUIT, for a SIGHUP that comes before the listener, and for
+  Windows (no handler for SIGBREAK or the console close,
+  `server/index.ts:15149`). The meaning of SIGHUP is now a design choice:
+  see P1674.
+- **P1541 (limits on plain HTTP).** `c726416471` adds the 5 s limit for
+  the whole request head to the Rust relay
+  (`relay/rust/src/server.rs:33`, `:564`). The problem text of P1541 is
+  now right only for the idle limit between keep-alive requests and the
+  count of plain connections. Those were not checked at `741b0e8684`.
+- **P1542 (a panic ends one session).** The new code adds more
+  `.lock().unwrap()` calls on a standard mutex
+  (`relay/rust/src/server.rs:752`, `relay/rust/src/splice.rs:804`).
+  `panic = "abort"` is unchanged (`relay/rust/Cargo.toml`).
+- **P1539 (adapt the Rust relay).** Two more behaviours to port with the
+  wire: the relay lingers after its close frame so that a peer that still
+  sends gets the code, and it sends the frames in a queue before the close
+  frame (`relay/rust/src/server.rs:195-224`,
+  `relay/rust/src/splice.rs:800-811`). The new black-box tests of
+  `relay/test/blackbox.test.ts` cover both. The direct crates and their
+  licences are in the research section, item 4. Seven are not verified.

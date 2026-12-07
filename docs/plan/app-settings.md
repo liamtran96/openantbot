@@ -547,3 +547,52 @@ The research file has the facts in its section "Changes up to
   (`server/index.ts:1403`). Its restore rule is P1651 of
   [`environments-and-flags.md`](environments-and-flags.md).
 
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line number here is at `741b0e8684`.
+The label P1678 is temporary. The main session gives the P-number.
+
+- **P1678 (plan, step 12 and the accounts step). A refusal that an account
+  is in use names each kind of user, and a busy turn is one of them.** The
+  check that refuses to remove or hide an account returns a typed list of
+  users: the default model, a bot, a backup of a bot, a conversation with
+  its own model, and a turn that runs now. The text for the person and for
+  the bot comes from that list, through one key for each kind. A test
+  holds the account only with a running turn and checks that the text
+  says "a turn that runs now", not "the bots".
+  - Kind: better than the reference.
+  - **Problem in the reference:** `providerInUse` is true for five kinds of
+    user (`server/routes/instances.ts:110-113`), but `inUseRefusal` reads
+    only three of them (`:114-128`). When only a busy turn holds the
+    account (`busyProviderSelections`, `:129-134`), the text says "Choose
+    another account for the bots and default model using this account",
+    and no bot uses it. The Undo button of an `app_settings` card for an
+    engine add calls the same route (`server/app-settings/registry.ts:311-319`,
+    `:410`, `server/index.ts:9288`), so the person can get that text
+    there too. The text is English only, with no
+    `serverError.*` key. The refusal itself is right, and only its reason
+    is wrong. No theme of `changelog.md` section 5 names a wrong reason.
+    So this proposal is a judgment call, and the author can keep the
+    reference.
+  - Why: a refusal is a typed value in our runtime (`AGENTS.md`,
+    "Architecture rules"). The words then cannot disagree with the check.
+  - Changes: the accounts route of `bot-cli`, and the refusal enum of
+    `bot-core`. It adds to P501 of
+    [`engines-and-accounts.md`](engines-and-accounts.md) (an account in
+    use cannot be removed), which has the rule but not the words. P738 of
+    [`localization.md`](localization.md) gives the key.
+
+### New facts at `741b0e8684` for proposals that exist
+
+- **P289** (a bot changes only its own bot settings): on a shared server
+  the refusal now says that no chat works, "a room or a 1:1 chat, not even
+  a bot's own" (`server/app-settings/host.ts:168-172`, `:321-323`,
+  `c678d30066`). Our typed refusal for that case needs the same meaning:
+  "not here and not in another chat".
+- **P294** (one write path with a typed caller): the theme actions now
+  give the reason of the refusal (`host.ts:207-214`, `73f80c29d0`), but
+  they keep the general words for `shared`, `service` and `unknown`
+  (`:211`). So the reference has one more place where the words follow a
+  reason code. Our refusal enum covers it with one variant per reason.

@@ -1,6 +1,6 @@
 # Localization
 
-Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for the notes of the batches 20 to 22 (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", lines at `68e42e6e61`). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)", with the Italian guide `docs/localization-it.md`. Its lines are at `741b0e8684`. Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for the notes of the batches 20 to 22 (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", lines at `68e42e6e61`). Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads only the backend commits from `eb9059671` to `26a102f16`, with lines at `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read for this file, and its older citations are not mapped.
 
 The reference project at commit `e1cc6a290` (2026-11-28). v0.1.186 is its
 latest release. This record covers one row of
@@ -549,6 +549,97 @@ is at `26a102f16`. The locale packs, `src/` and `electron/` are not read.
 4. **Problems of section 5:** "A feature added, then removed or
    reversed" for the shared sign-in text (changed on the day it came).
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (upstream main on
+2026-12-07, after the tag v0.1.198). Each line number in this section is at
+`741b0e8684`. The main change is a style guide and glossary for Italian
+(`80a088049a`, #8758). The locale packs are read only by search.
+
+| Change | Commit | Where |
+|---|---|---|
+| A style guide and glossary for Italian, and a full Italian pack that follows it | `80a088049a` (#8758) | `docs/localization-it.md` (405 lines), `src/locales/it.json`, `docs/localization.md:16` |
+| New terms for Italian drafts: "AI" stays "AI", never "IA" | `80a088049a` | `scripts/generate-locale.mjs:403-409`, test `scripts/generate-locale.test.mjs:156-166` |
+| The word tests now check the Italian pack | `80a088049a` | `src/locales/vocabulary.test.ts:41` (`CHECKED_PACKS = ["pt-br", "it"]`) |
+| The CLI check of an engine sends a reason code next to its English reason | `1257c5152e` (#8664) | `shared/engine-cli-reason.ts`, `server/procs.ts:570-590` |
+| Four new user-error keys | `f412c1eb48` (#8470), `c39e2af3fd` (#8774) | `server/user-errors.ts:82`, `:128-130` |
+| A new English-only refusal text that names conversations | `adbf675dcf` (#8516) | `server/routes/instances.ts:114-128` |
+
+1. **The Italian guide** (`docs/localization-it.md`, read completely).
+   1. Scope (`:10-22`): `it.json`, the shell text `native.*` and the
+      server messages. Messages with an `errorKey` or a `textCode` are
+      translated by the window. Server lines "arrive already localized"
+      and "must not be translated again". Prompts, tool descriptions,
+      logs, CLI errors, the e-mails of the control plane, `apps/docs`,
+      `companion/` and `enterprise/` stay English.
+   2. Voice: the informal "tu". An error starts with "Impossibile" and an
+      infinitive. A list of calques that are not permitted (`:35-51`).
+      Sentence case. The arrow "→" in a path of Settings. Numbers as
+      "1,5" and "8.000". No article before `{name}`, and the words must
+      stay correct when an English `{reason}` fills a placeholder.
+   3. A list of the gender of each noun (`:151-168`). A table of plain
+      words that mirrors `everyday-words.test.ts` (`:170-205`). Names that
+      stay English (`:207-228`).
+   4. A glossary (`:230-332`). "Chief of Staff" stays "Chief of Staff":
+      "Keep consistent across role labels" (`:254`). "AI" is never
+      "IA". The quit item of the app menu is "Esci da {app}", and the quit
+      item of the tray is "Chiudi" and the app name (`:298-299`).
+   5. Plurals: a pair of keys, never "(s)". Or the text says "label:
+      count" (`:334-357`).
+   6. The steps to edit (`:359-405`). `node scripts/generate-locale.mjs it
+      --accept` records the hash of each key of `it.json`, not only of the
+      keys that changed. So the guide says never to run it while a flagged
+      key is still out of date. A native speaker must review each change.
+2. **The role name has three Italian forms now.** The guide says "Chief of
+   Staff" (`docs/localization-it.md:254`). The pack still says
+   "Assistente principale" (`src/locales/it.json:2435`, `:2937`), the
+   name that `f52bfa90b` gave it (item 4 of 3.8). The table of the first
+   hour still says "il tuo capo di gabinetto"
+   (`server/host/first-hour-words.ts:152`, `:156`). The commit
+   `80a088049a` changes 5,556 lines of `it.json` and does not make the
+   role name agree with its own glossary. No test compares a pack value
+   with the glossary.
+3. **The draft terms for Italian changed.** At `68e42e6e61` the Italian
+   list said "Write AI as “IA”, skill as “abilità”". At `741b0e8684` it
+   keeps the product names, "CLI, AI, provider, skill, and fork
+   unchanged ... never “IA”, “abilità”, “fornitore”, or “dirama”",
+   a group-chat room is "chat di gruppo" (never "stanza"), Vault is
+   "Cassaforte", and "avoid em dashes" (`scripts/generate-locale.mjs:403-409`).
+   "Write AI as “IA”" is now only in the list of `pt-br` (`:411-412`).
+   The test checks four of the new terms (`scripts/generate-locale.test.mjs:156-166`).
+4. **The commit records no hash.** `80a088049a` does not change
+   `src/locales/source-hashes.json` (`git show --stat`). Whether the hashes
+   of the changed keys were already right is not verified.
+5. **A reason code next to an English reason** (`1257c5152e`, another
+   owner). `cliVersionReader` returns `reason` (English) and now also
+   `reasonCode: { code, params }` (`server/procs.ts:570-590`). The codes
+   are a list of 13 in `shared/engine-cli-reason.ts:3-17`. The comment
+   there says that the server keeps the English sentence because "routine
+   reports, phones, channels and older apps read it". This is a third
+   form of server text, next to `errorKey` and the server line.
+6. **New keys in `USER_ERROR`.** `serverError.routine.severalBots`
+   (`server/user-errors.ts:82`, `f412c1eb48`) and three keys for a place
+   with a name, `serverError.place.unsupportedAt`, `offlineAt` and
+   `signInAt` (`:128-130`, `c39e2af3fd`). Their packs are not read.
+7. **A new refusal in English only** (`adbf675dcf`). The refusal to remove
+   or hide an account in use now names up to five conversations, with
+   their titles and bot names (`server/routes/instances.ts:114-128`). It
+   has no key and no server line. The facts are in
+   [`app-settings.md`](app-settings.md), item 3 of its section "Changes
+   up to `741b0e8684` (after v0.1.198)".
+8. **Batch 23 notes.** The reader of batch 23 for this file (ui-shell)
+   applied each note of batches 20 to 22 at `68e42e6e61`. The batch 23
+   folder has no new note for this file. `server/user-errors.ts` and
+   `server/host/first-hour-words.ts` are the only cited backend files that
+   this update checks again. Both change in the range: the first in item
+   6, the second in four commits of other owners (`c432fe4df9`,
+   `482be8c488`, `5ecb9efc12`, `a3aaaa548d`, not read). Its Italian
+   greeting still says "capo di gabinetto" at `741b0e8684` (item 2).
+9. **Corrections of older text.** Section 3.6 says that the Italian list
+   asks for "IA": item 3 above corrects it. Section 3.8 item 4 names two
+   forms of the role: item 2 above adds the third. Section 4.6 calls the
+   pt-BR guide the guide of one language: there are two now.
+
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
 This section checks the notes that the batches 20, 21 and 22 wrote for
@@ -1003,7 +1094,9 @@ count a pack as a full read.
    - return each key, in "the register of a professional desktop app".
    - "Keep placeholders such as {name} exactly, including duplicates.", then
      a list of terms. `it` and `pt-br` have their own list (`:402-416`), for
-     example "Write AI as “IA”" and "Put no article before a bot's name". The
+     example "Write AI as “IA”" and "Put no article before a bot's name"
+     (at `741b0e8684` only `pt-br` asks for "IA": see item 3 of the section
+     "Changes up to `741b0e8684` (after v0.1.198)"). The
      other languages get one default line that keeps the product names, CLI
      and AI unchanged (`:401`).
    - "Reply with exactly one JSON object and nothing else".
@@ -1134,7 +1227,9 @@ count a pack as a full read.
    - It is "capo di gabinetto" in the Italian table
      (`first-hour-words.ts:152`, `:156`) and "assistente principale" in the
      Italian pack (`src/locales/it.json:2425`), since `f52bfa90b` changed
-     the pack (changed after v0.1.187).
+     the pack (changed after v0.1.187). At `741b0e8684` the new Italian
+     glossary says "Chief of Staff", a third form: see item 2 of the
+     section "Changes up to `741b0e8684` (after v0.1.198)".
    - `brief-cards.ts` writes a table text and a pack key for the same card
      (`server/host/brief-cards.ts:205`, `:229`). Which one the client shows
      is not verified.
@@ -1362,7 +1457,9 @@ missing from all 15 packs.
 
 ### 4.6 The pt-BR style guide and glossary
 
-`docs/localization-pt-br.md` (362 lines) is the guide of one language:
+`docs/localization-pt-br.md` (362 lines) is the guide of one language.
+At `741b0e8684` Italian has a guide too (`docs/localization-it.md`, item 1
+of the section "Changes up to `741b0e8684` (after v0.1.198)"). The pt-BR guide:
 
 - English decides the meaning. The guide decides the words (`:5-7`). Server
   lines arrive already translated (`:16-19`).

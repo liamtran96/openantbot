@@ -2,7 +2,7 @@
 
 The proposals from the research file
 [`../research/features/desktop-shell.md`](../research/features/desktop-shell.md)
-(batch 12, reference commit `42f86aefd`). The section "Update to `68e42e6e61` (v0.1.198), batch 23" adds facts at `68e42e6e61`. The steps, the pull requests and
+(batch 12, reference commit `42f86aefd`). The section "Update to `68e42e6e61` (v0.1.198), batch 23" adds facts at `68e42e6e61`. The section "Update to `741b0e8684` (after v0.1.198), batch 24" adds facts at `741b0e8684`. The steps, the pull requests and
 the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. A path that starts with `crates/`, `docs/plan/`, `docs/research/`,
@@ -465,3 +465,32 @@ the older citations of this plan.
   `server/drivers/phone-proxy.ts:2` and `server/routes/phone-screen.ts:1`
   (`electron/android-transport.mjs`, since `868c74cf8c`). Our rule that
   `bot-cli` is the only composition root already keeps this out.
+
+## Update to `741b0e8684` (after v0.1.198), batch 24
+
+The facts are in the research file, section "Changes up to `741b0e8684`
+(after v0.1.198)". Each line number here is at `741b0e8684`. This update
+has no new proposal, and no proposal becomes wrong.
+
+- **T9 (one restart policy):** the systemd unit now has
+  `ExecReload=/bin/kill -HUP $MAINPID` (`server/service-unit.ts:52`,
+  `4632e41b01`). So `Restart=always` is at `:53`. The problem of T9 does
+  not change.
+- **P94 (updater rules), the batch 23 note above:** the restart hold does
+  not change (`server/restart-hold.ts`,
+  `server/routes/update-check.ts:53-74`). The update routes in the list of
+  mutating routes are now at `server/request-auth.ts:715-718`, and the
+  count of work at `server/index.ts:672`.
+- **For a later phone relay (no proposal):** the reference now gives the
+  relay origin of its Mac companion a 30 s deadline for the request head
+  and a 300 s deadline for the request body
+  (`companion/src/e2e/origin.ts:52-53`, `:57-92`; `3a4334f7eb`). Before,
+  only its server relay had them. If we add a relay or a companion, each
+  origin that does not listen gets the same deadlines from the first
+  version.
+- **Text that a turn reads (no proposal):** the reference now masks the
+  VNC password in the failure text of a Local VM update, and clips that
+  text to 300 characters (`server/desktop-updates.ts:83-110`;
+  `6655208abd`). The text goes into the note of a turn (`:50-52`, `:225`).
+  The rule of `AGENTS.md` already applies to us: redact keys before text
+  reaches disk. The same rule applies to text that reaches a turn.

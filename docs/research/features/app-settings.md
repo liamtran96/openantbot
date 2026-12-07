@@ -1,5 +1,7 @@
 # App settings: the `app_settings` bot tool
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198): the section "Changes up to `741b0e8684` (after v0.1.198)". It reads the commits `c678d30066`, `73f80c29d0` and `adbf675dcf`. Its line numbers are at `741b0e8684`.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23". Its line numbers are at `68e42e6e61`. `server/app-settings/`, `server/drivers/agents-call.ts`, `server/direct-apply.ts`, `server/routes/app-settings.ts`, `shared/settings-places.ts` and `packages/phone-protocol/src/app-settings.ts` do not change from `2bd09a761d` to `68e42e6e61` (`git diff --stat`).
 
 Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the commits `195b34604c` and `f04486c6e3` of the range `26a102f16..2bd09a761d`. Its line numbers are at `2bd09a761d`.
@@ -124,6 +126,125 @@ is dated 2026-11-12. A rework on 2026-11-13 removed the planned `confirm`
 tier and its Change and Cancel card. The reason in the spec: "on the
 owner's rule of no new asks, cards or confirm steps at Full access"
 (`docs/superpowers/specs/2026-11-12-app-settings-tool-design.md:5-12`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (upstream main on
+2026-12-07, after the tag v0.1.198). Each line number in this section is at
+`741b0e8684`. Three commits of the range change the refusals of this tool
+or of a route that it calls. None of these three commits changes the
+tiers, the write budget or the Undo record. Item 4 lists the commits of
+other owners, which this update does not read.
+
+| Change | Commit | Where |
+|---|---|---|
+| On a shared server, the refusal of `set` and `show_card` says that it covers every chat | `c678d30066` (#8634) | `server/app-settings/host.ts:168-172`, `:240-244`, `:321-323` |
+| A theme refusal in the owner's own chat gives the reason | `73f80c29d0` (#8514) | `server/app-settings/host.ts:207-214`, `:223` |
+| The refusal to remove or hide an account names the conversations that use it | `adbf675dcf` (#8516) | `server/routes/instances.ts:114-128`, `:589-590`, `:683-684` |
+
+1. **The shared-server refusal names every chat** (`c678d30066`).
+   1. `set` now opens its refusal by the reason. For `shared` the first
+      sentence is "Bots can't change settings on this server." For each
+      other reason it stays "Settings change only in the owner's own
+      conversation." Then come "Nothing changed; you may still read
+      settings." and the text of `whyNotOwners` (`host.ts:168-172`).
+   2. `show_card` does the same. For `shared`: "Bots can't show settings
+      cards on this server." For the other reasons: "A settings card shows
+      only in the owner's own conversation, when they asked." Then
+      "Nothing was shown." (`host.ts:240-244`).
+   3. The `shared` text of `whyNotOwners` is now "Several people share
+      this server, so bots never change its settings in any chat on it.
+      Asking again in another chat won't help." For a per-bot setting it
+      is "... never change settings in any chat on it, a room or a 1:1
+      chat, not even a bot's own. Asking again in another chat won't
+      help." (`host.ts:321-323`). The sentence "It is set for each bot on
+      its own ..." stays, in `themselves` (`:318`).
+   4. The commit message says "No behaviour change": only the words
+      change. Tests: `server/app-settings/host.test.ts:154-198`,
+      `server/app-settings/cards.test.ts:127-136`.
+   5. Why it matters: the old words "Settings change only in the owner's
+      own conversation" told the bot that another chat could work. On a
+      shared server no chat works. The new words stop a retry in another
+      chat.
+2. **A theme refusal gives its reason** (`73f80c29d0`).
+   1. `themeRefusal` is new (`host.ts:207-214`). The theme actions use it
+      when no person owns the turn (`:222-223`).
+   2. When `notOwners` gives no reason, or gives `shared`, `service` or
+      `unknown`, the text stays "A theme changes only for the person who
+      asked, in their own conversation. This turn was not started by them
+      here, so nothing changed." (`:211`). The code comment gives the
+      reason: a Team Cloud answers `shared` for every turn, and each
+      person there wears their own theme (`:207-208`).
+   3. For the other reasons (`guest`, `someone-else`, `not-owner`,
+      `memory-changed`, `memory-changed-here`, `unproven`) the text is
+      "A theme changes only for the person who asked, in their own
+      conversation. Nothing changed." and the text of
+      `whyNotOwners(why, placePath("theme"))` (`:212`). The place `theme`
+      is "Settings → Appearance → Theme" (`shared/settings-places.ts:110`).
+   4. The server wires the person of a theme turn at
+      `server/index.ts:12189`: on a Team Cloud it is the requester of the
+      turn, else `"owner"` when `phones.turnOwner(turn)` passes, else
+      `null`. The same line gives `ownerRefusal: phones.turnOwnerRefusal`
+      to `createAppSettings`.
+   5. The reasons come from `TurnOwnerRefusal`
+      (`server/host/phones.ts:28`, `server/host/cloud-lending.ts:64`) and
+      from `turnOwnerRefusal` (`server/host/phones.ts:92-106`). No cited
+      line of `phones.ts` moves in the range.
+   6. Test: `server/themes/tool.test.ts:87-96`.
+3. **The engine Undo can show a new refusal** (`adbf675dcf`).
+   1. The person presses Undo on an applied card. The route calls
+      `appSettings.undo` (`server/index.ts:9288`), and `undo` writes the
+      value from before the change (`server/app-settings/host.ts:292-309`).
+      For an engine add, that value is `{kind:"keep"}`. That write calls
+      `deps.removeEngine` for each engine that is not in the kept list
+      (`server/app-settings/registry.ts:311-319`). `removeEngine` calls
+      `DELETE /api/instances/<id>` (`:410`) and returns its refusal text.
+      `undo` gives that text to the window as a 409 error (`host.ts:301-304`).
+   2. That route refuses while `providerInUse` is true
+      (`server/routes/instances.ts:110-113`, no change). The text now comes
+      from `inUseRefusal` (`:114-128`, used at `:683-684`). The hide route
+      uses it at `:589-590`.
+   3. When no bot, backup or default model uses the account, but one or
+      more conversations have it as their own model, the text names them:
+      "These conversations are set to this account: "title" (bot name),
+      ... and N more. Pick another model in them first, then try removing
+      it again." It names five at most (`:124-127`). Else the old text
+      stays: "Choose another account for the bots and default model using
+      this account before removing it." (`:120-123`).
+   4. **Gap.** `providerInUse` is also true when only a busy turn holds the
+      account (`busyProviderSelections`, `:129-134`). `inUseRefusal` does
+      not read the busy turns. So in that case the text blames "the bots
+      and default model", and the person finds no bot to change. A retry
+      after the turn ends works. Test of the new text:
+      `server/routes/instances.test.ts:564-589`. No test covers the busy
+      case.
+   5. The text is English only, with no `serverError.*` key, and it holds
+      conversation titles. After an Undo, the person who pressed the
+      button reads it, not the bot.
+   6. A bot cannot ask for a removal: `describe` and `write` refuse the
+      change `remove` as person-only (`registry.ts:298`, `:320`).
+4. **Commits of other owners in `server/app-settings/`** (listed, not read
+   for this file): `2c91b4e170` adds the actions `about` and `doctor`
+   (`host.ts:86-87`, `:281-286`, `server/app-settings/self-help.test.ts`).
+   `2d13d4193d` changes `registry-config.ts` (skills given to
+   departments). `8da3d5f4e1` changes `registry-bots.ts` (the mascot
+   look). This update does not read `about` and `doctor`.
+5. **The batch 23 note on a restore** (from the threads reader, checked
+   at `741b0e8684`). A backup restore replaces `features` whole, and only
+   `sharedComputers` stays as the destination had it
+   (`server/workspace-backup-policy.ts:22`, `:32-40`). So `allPlaces` and
+   `moveBetweenPlaces`, which `docs/feature-flags.md:63-64` calls "Read
+   from this computer's own `config.json` only", go to the destination
+   with the backup. `app_settings` has no entry for either flag (item 1 of
+   the batch 23 section). The rule is P1651 of
+   [`../../plan/environments-and-flags.md`](../../plan/environments-and-flags.md).
+6. **Corrections of older text.** Section 2 ("The refusal on a shared
+   server") and section 3.4 item 4 quote the old `shared` text and the old
+   first sentence. Section 3.9 says each theme refusal is the same 403.
+   Items 1 and 2 above give the text at `741b0e8684`. The line numbers
+   `host.ts:163-164`, `:165`, `:205-206`, `:284-298` and `:286-292` of
+   those sections are now `:168-172`, `:171`, `:222-223`, `:317-333` and
+   `:318-323`.
 
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
@@ -691,7 +812,7 @@ What the guard does not cover:
 `bots.name`, `bots.color`, `bots.model`, `bots.tools`, `bots.settings`,
 `bots.picture` and `bots.skills`. For these entries the reason `shared` is
 "Several people share this server, so bots never change settings here, not
-even a bot's own." It adds "It is set for each bot on its own, so they
+even a bot's own." (Changed at `741b0e8684`: see item 1 of the section "Changes up to `741b0e8684` (after v0.1.198)".) It adds "It is set for each bot on its own, so they
 change it on every bot they want it for." Other entries keep "Several
 people share this server, so bots never change its settings." `show_card`
 passes no `perBot` (`:225`).
@@ -940,6 +1061,8 @@ says "you may still read settings" (`host.ts:164`).
      settings here, not even a bot's own." It adds "It is set for each bot
      on its own, so they change it on every bot they want it for."
      (`host.ts:165`, `:286-292` at `238f2c67e`, changed in v0.1.187).
+     At `741b0e8684` the words and the first sentence change: see item 1
+     of the section "Changes up to `741b0e8684` (after v0.1.198)".
    - `service`: the server is set up as a shared or hosted server.
    - `guest`: "A guest writes in this conversation".
    - `someone-else`: asking again here does not work. The person must start
@@ -1188,7 +1311,9 @@ row to the engine is a fixed block of records of the app
 
 `server/themes/tool.ts`. A theme belongs to the person who started the
 turn, not to the bot (`:1-3`, `:25-26`). With no such person, the actions
-are refused with 403 (`host.ts:205-206`).
+are refused with 403 (`host.ts:205-206`). At `741b0e8684` the text of that 403 depends on
+the reason (`host.ts:207-214`): see item 2 of the section "Changes up to
+`741b0e8684` (after v0.1.198)".
 
 1. `theme`: the current theme, the built-in skins, the saved themes and a
    guide to write a theme (`tool.ts:90-103`). No write.

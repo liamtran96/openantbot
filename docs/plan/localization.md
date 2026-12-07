@@ -914,3 +914,39 @@ this plan cites in `server/chat-notices.ts`, `server/user-errors.ts`,
   new activity row uses a server line (`server.email.moved`,
   `server/email/host.ts:144`). The reference still writes server text in
   the two forms that the main finding names.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line number here is at `741b0e8684`.
+This update adds no proposal. The facts go to proposals that exist.
+
+- **P988** (a glossary of role names, with a test): the reference now has
+  a glossary for Italian (`docs/localization-it.md:230-332`). It keeps
+  "Chief of Staff" as "Chief of Staff" (`:254`). The commit that adds it
+  (`80a088049a`) rewrites 5,556 lines of `it.json`, but the pack still
+  says "Assistente principale" (`src/locales/it.json:2435`, `:2937`) and
+  the first-hour table still says "capo di gabinetto"
+  (`server/host/first-hour-words.ts:152`, `:156`). So a written glossary
+  with no test does not stop the drift. This is more evidence for option
+  b of P988: the test reads the glossary.
+- **P742** (the draft tool): the Italian terms changed in the same commit.
+  "AI" now stays "AI", and "IA" is not permitted
+  (`scripts/generate-locale.mjs:403-409`). At `68e42e6e61` the same list
+  asked for "IA". The terms live in the script, and the glossary lives in
+  a document, so the two can disagree again. P988 (b) gives one file for
+  both.
+- **P741** (the hash check): the guide says that `--accept` records the
+  hash of every key of the pack, so a person must not run it while a
+  flagged key is out of date (`docs/localization-it.md:359-405`). The
+  reference relies on a sentence in a document for this. The commit
+  `80a088049a` changes no hash (`src/locales/source-hashes.json` is not in
+  it). Our check must accept only the keys that a person names.
+- **P738** (one catalog): two more cases of the problem that the main
+  finding names. The CLI check of an engine now sends a code next to its
+  English reason, and keeps the English for "routine reports, phones,
+  channels and older apps" (`shared/engine-cli-reason.ts:1-2`,
+  `server/procs.ts:571-590`, `1257c5152e`). The refusal to remove or hide
+  an account in use names conversations in English only, with no key
+  (`server/routes/instances.ts:114-128`, `adbf675dcf`). P1678 of
+  [`app-settings.md`](app-settings.md) gives that refusal a key.

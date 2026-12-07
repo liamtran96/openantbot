@@ -1,5 +1,7 @@
 # Plan: The workspace backup
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "New facts at `741b0e8684` (after v0.1.198) for proposals that exist, batch 24" has new facts for P871, P883, P1563 and P1629. It adds no proposal.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch 23. The section "New proposals from batch 23 at `68e42e6e61` (v0.1.198)" adds P1650 and new facts for P871, P1563 and P1629, with lines at `68e42e6e61`. The sections of batches 21 and 22 are at `2bd09a761d` and `68e42e6e61`.
 
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "New proposals from the update to `26a102f16` (v0.1.195)" adds P1563 and new facts for P871, with lines at `26a102f16`.
@@ -551,3 +553,31 @@ the prefix ZF. The facts are in the research file, section "Changes up to
   another bot in clear text inside the memory. The rule of P1629 covers
   files, not the text inside them. The secret masks of our stored text
   must mask every held value before a backup reads it.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist, batch 24
+
+The facts are in the research file, section "Changes up to `741b0e8684`
+(after v0.1.198)". The backup modules do not change in
+`68e42e6e61..741b0e8684`. This batch adds no proposal.
+
+- **P871 and P1563:** a backup carries `bot-link-commands.json`, the list
+  of other places that may run commands on this place
+  (`server/bot-link/link-grants.ts:1-3`, `:14`). It also carries
+  `bot-link.json` and `bot-link-ended.json`
+  (`server/bot-link/link-peers.ts:11-12`) and
+  `skills-library/usage.json` (`server/skill-usage.ts:24-25`). No rule of
+  `EXCLUDED` (`server/workspace-backup.ts:34-66`) or of
+  `excludedWorkspaceAuthPath` (`server/workspace-backup-policy.ts:63-90`)
+  names them. So a restore on a second computer gives the same places the
+  right to run commands there (inference from the rules, not run). This is
+  a grant of access, the same kind of fact as `daily-checkin.json` in
+  P1563. An allowlist of portable kinds (P871) leaves a grant out until a
+  rule names it.
+- **P1629:** each store file states if a backup carries it. The files
+  above are a test case: the module that owns a grant of this place
+  declares the rule "leave it out".
+- **P883:** the file list of a move now fails when it cannot read a file
+  (`server/cloud-send-files.ts:71-74`, `:79-82`, `3e98032cd6`). Before, the
+  move left the file out with no sign, and the manifest that the desktop
+  checks did not name it (`server/cloud-send-manifest.ts:1-3`). The
+  reference now fails closed here, as P883 asks for the archive check.

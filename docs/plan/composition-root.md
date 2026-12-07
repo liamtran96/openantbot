@@ -10,7 +10,9 @@ with the commits from `eb9059671` only. The commits from `b73c43d5e` to
 `eb9059671` are not read for this file. The commits from
 `ed8cb7278` to `fa1a92378` are not read). Checked on 2026-12-06 at
 commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22
-(batch 23): see "New facts at `68e42e6e61` (v0.1.198), batch 23". The steps, the pull requests
+(batch 23): see "New facts at `68e42e6e61` (v0.1.198), batch 23". Updated on 2026-12-07 to commit
+`741b0e8684` (after v0.1.198), batch 24: see "New proposals from the update
+to `741b0e8684` (after v0.1.198)" (P1676 and a new fact for P87). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
@@ -331,3 +333,42 @@ proposal.
   `9364a21d41` (v0.1.196) brought `grokAgent` back, so the table now holds
   only `cursorAgent`. The test of P1537 also loads settings with an id
   that left and came back, and expects a live instance.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The source is the section "Changes up to `741b0e8684` (after v0.1.198)"
+of
+[`../research/features/composition-root.md`](../research/features/composition-root.md).
+Each line of the reference here is at `741b0e8684`.
+
+- **P1676 (step 7, if an HTTP server comes; P836). Decode a path one time,
+  in the router, and check access on the decoded parts.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** each route decodes its own path segment.
+    Three routes and the trace route did it with no guard, so a bad escape
+    threw into the last catch, which answers 500 with the raw error message
+    (`server/index.ts:14927-14933`; fixed one route at a time in
+    `235ac17c1a` and `bbec754195`). The access check reads the path with
+    its escapes, while the Skill Burger route decodes it and then branches
+    on the decoded text. So `<name>%2Fruns` passed as a client call
+    (`258bb4dfda`, `server/request-auth.ts:339-341`,
+    `server/skill-burger/routes.ts:204-206`). The fix changed the allow
+    rows only. The release theme is "A secret or an access right in the
+    wrong place".
+  - What:
+    1. The router splits the path at `/`, then decodes each part one time.
+       A part that does not decode, or that holds `/` after the decode, gets
+       a typed 404 before any route runs.
+    2. The access rules and the routes both match the list of decoded
+       parts. No route calls a decode function.
+    3. The last catch answers a fixed text and a code. It logs the error
+       with redaction. It never echoes an error message to the caller.
+    4. Tests: a bad escape and an encoded `/` in each kind of path give
+       404 and never reach a handler.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist
+
+- **P87 (one shutdown):** the stop signals did not change
+  (`server/index.ts:15149`). A third signal, SIGHUP, now reloads the
+  settings and does not stop (`server/index.ts:12182`). See P1674 in
+  [`headless-server.md`](headless-server.md).

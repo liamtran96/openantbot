@@ -1,5 +1,7 @@
 # The full backup of the workspace, encrypted, and its restore
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after v0.1.198, batch 24). The section "Changes up to `741b0e8684` (after v0.1.198)" holds the new facts and the batch 23 notes, with lines at that commit. The backup modules do not change in this range.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, batch 23. The section "Changes up to `68e42e6e61` (v0.1.198), batch 23" checks the notes that batches 20, 21 and 22 left for this file, with lines at `68e42e6e61`. It has two corrections (sections 3.3 and 4.4) and four other points.
 
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The section "Changes up to `68e42e6e61` (v0.1.198)" reads the owned commits of batch 22 in `2bd09a761d..68e42e6e61`, with lines at `68e42e6e61`. A mark "(changed in v0.1.198)" points to it.
@@ -55,7 +57,9 @@ What this file adds to the earlier research:
   also used by `server/cloud-chat-merge.ts:13`, `server/cloud-send-kinds.ts:34`,
   `server/cloud-send-files.ts:18` and `server/moved-paths-repair.ts:8`.
   `omittedFromWorkspaceBackup` is used by `server/cloud-send-files.ts:41`
-  and `:73`. The team backup (`server/team-backup.ts`, analyzed in
+  and `:73`. (These lines moved, and since `3e98032cd6` the file list of a
+  move fails when it cannot read a file: items 1 and 2 of the section
+  "Changes up to `741b0e8684`".) The team backup (`server/team-backup.ts`, analyzed in
   `team-export.md`, which another agent writes at the same time) shares no code with this feature: a
   grep of its imports finds none of the backup modules. The two features
   share only the words "backup" and "export".
@@ -279,6 +283,91 @@ Lines of the section "Changes up to `2bd09a761d`" that moved:
 | `server/workspace-backup-policy.ts:62-64` (`grok-connector-key`) | `:71-73` |
 | `server/workspace-backup-policy.ts:65-66` (the mailbox rule) | `:74-75` |
 | `server/workspace-backup.ts:110-114` (the archive check) | `:110-114` (same) |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the range `68e42e6e61..741b0e8684` (141 commits,
+upstream main on 2026-12-07, no tag after v0.1.198). It reads the one owned
+commit of batch 24 that touches this feature and checks the notes that
+batch 23 left for this file. Each line is at `741b0e8684`. Only the backend
+was read.
+
+`server/workspace-backup.ts` and `server/workspace-backup-policy.ts` do not
+change in this range. Of the other backup modules (`server/workspace-backup-*.ts`,
+`shared/workspace-backup.ts`, `server/config-backup.ts`,
+`server/cloud-backup-stage.ts`), none changes. A `git log` of these paths
+in the range gives no commit.
+
+1. **The file list of a move now fails when it cannot read a file**
+   (`3e98032cd6`, #8900). The move of a bot to another place uses the
+   shared code of this feature (`omittedFromWorkspaceBackup`,
+   `validRelative`).
+   - `listBotFiles` (`server/cloud-send-files.ts:67-94`) skips a folder or
+     a file that is gone (`ENOENT`). Any other error of `readdir` or
+     `lstat` now goes to the caller (`:71-74`, `:79-82`).
+   - Before: a folder or a file that the server could not read was left
+     out with no sign, from the file list and from the manifest of the
+     move. The manifest is how the desktop checks that a move carried all
+     files (`server/cloud-send-manifest.ts:1-3`, `:83`).
+   - The route is `server/routes/cloud-send.ts:105`. The test
+     `server/cloud-send-file-inventory.test.ts` (94 lines) expects status
+     500 (`:75`). The 500 comes from the harness of the test, which sends
+     the error message to the client (`:61`). The real server was not
+     checked.
+   - `node_modules` is skipped by name before the `lstat` (`:77`). The
+     other folders that the move leaves out are read with `lstat` first,
+     and an error on them now stops the list (inference from `:78-83`).
+   - This is the theme "the same work done two times, or lost" of
+     `changelog.md` section 5. The fix fails closed, as P883 of the plan
+     asks.
+2. **Lines of the shared code that moved.** Section 1 cites
+   `server/cloud-send-files.ts:18`, `:41` and `:73`. At `741b0e8684`:
+   `omittedFromWorkspaceBackup` is imported at `:17` and `validRelative`
+   at `:18`. `movedFilePath` uses both at `:41-43`, and `walksInto` uses
+   `omittedFromWorkspaceBackup` at `:46`. The other users of
+   `server/workspace-backup-paths.ts` import it at
+   `server/cloud-chat-merge.ts:14`, `server/cloud-send-kinds.ts:36` and
+   `server/moved-paths-repair.ts:8`.
+3. **A backup carries the link grants and the link peers** (a batch 23
+   note, checked here). Neither the list `EXCLUDED`
+   (`server/workspace-backup.ts:34-66`) nor `excludedWorkspaceAuthPath`
+   (`server/workspace-backup-policy.ts:63-90`) names these files:
+   - `bot-link-commands.json`, the list of other places that may run
+     commands on this place, kept "in this place's own data folder"
+     (`server/bot-link/link-grants.ts:1-3`, `:14`).
+   - `bot-link.json` and `bot-link-ended.json`
+     (`server/bot-link/link-peers.ts:11-12`).
+   - `skills-library/usage.json`, the use count of the skills library
+     (`server/skill-usage.ts:24-25`, `server/skill-library.ts:223-224`).
+
+   So by the rules a backup carries them, and a restore puts them on the
+   new computer (inference, the restore was not run). The first file is a
+   grant of rights to run commands. A restore on a second computer then
+   gives the same places the right to run commands there. The effect after
+   a restore is not verified. This is the same kind of fact as
+   `daily-checkin.json` in P1563 of the plan, and a grant of access in the
+   wrong place (theme of `changelog.md` section 5).
+4. **The lines of the credential rules** (batch 23 notes, checked here).
+   Section 4.4 cites `server/workspace-backup-policy.ts:43-67` at
+   `54a74441f`. At `741b0e8684`:
+
+   | What | Line at `741b0e8684` |
+   |---|---|
+   | `excludedWorkspaceAuthPath` | `:63-90` |
+   | the regex of logins, with the connector key of one engine | `:71-73` |
+   | the mailbox store and its key | `:43-46`, `:74-75` |
+   | the GitHub rules | `:82-83` |
+   | `threadRowsFile` (its comment at `:48-53`) | `:54-57` |
+   | `setAsideRegistryCopy` | `:59-61` |
+   | `EXCLUDED` | `server/workspace-backup.ts:34-66` |
+
+   The file does not change after `68e42e6e61`, so the batch 23 section
+   holds at `741b0e8684` too.
+
+**Not verified in this section.** The status code that a real server sends
+when the file list fails, and whether the text of the file system error,
+with its full path, reaches the client. The effect of a restored
+`bot-link-commands.json`.
 
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
@@ -1280,7 +1369,8 @@ groups, with the reason that the code gives:
   `groups.json` hold every thread (`:48-53`) (changed in v0.1.198).
 
 The 14 credential rules at any depth (`server/workspace-backup-policy.ts:43-67`
-at `54a74441f`; 13 at `238f2c67e`; 15 at `eb9059671`, with
+at `54a74441f`, `:63-90` at `741b0e8684`, see item 4 of the section
+"Changes up to `741b0e8684`"; 13 at `238f2c67e`; 15 at `eb9059671`, with
 `email.json.enc` and `email-key` at `:58-59`) (changed in v0.1.193):
 the secret folder `.openmausbot-secrets`, `command-allowlist.json`,
 `mcp-oauth.json`, `boat-sign-in.json` (new in `2576853d6`, `:47-48`,
@@ -1631,9 +1721,20 @@ New facts for existing proposals:
   of the workspace backup (`server/workspace-backup.ts:41`). The rule of
   v0.1.196 that accepts and drops the file at a restore shipped two
   releases before (section "Changes up to `68e42e6e61`", point 1).
+- At `741b0e8684` (after v0.1.198), "A secret or an access right in the
+  wrong place": a backup carries `bot-link-commands.json`, a grant of the
+  right to run commands (`server/bot-link/link-grants.ts:1-3`, `:14`). P871
+  and P1563 in the plan.
+- At `741b0e8684`, "The same work done two times, or lost": the file list
+  of a move now fails when it cannot read a file
+  (`server/cloud-send-files.ts:71-74`, `:79-82`). Before, the move left the
+  file out with no sign. P883 in the plan.
 
 ## 9. Not verified
 
+- In the update to `741b0e8684`: the status code and the error text that
+  a client gets when the file list of a move fails, and the effect of a
+  restored `bot-link-commands.json` on the second computer.
 - No test of the reference was run. Every claim comes from reading.
 - The order-dependent double carry of two followed links (section 3.3), and
   the two gaps of the dated config copies (section 3.12): from reading only.

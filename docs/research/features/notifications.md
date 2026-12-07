@@ -27,7 +27,11 @@ tools) and `bot-desktop` (the banner, the tray, the badge and the divider).
 
 The reference project is the local clone next to this repository.
 
-- **Reference commit:** seven commits.
+- **Reference commit:** eight commits.
+  - `741b0e8684` (2026-12-07, upstream main, after the tag v0.1.198, no
+    release yet): batch 24 read the commits of `68e42e6e61..741b0e8684`
+    that change phone push. The section "Changes up to `741b0e8684`
+    (after v0.1.198)" has them.
   - `68e42e6e61` (2026-12-06, the tag v0.1.198): batch 23 applied the notes
     of batches 21 and 22 in the section "Changes up to `68e42e6e61`
     (v0.1.198), batch 23". The commits of `26a102f16..68e42e6e61` are not
@@ -164,6 +168,116 @@ Five facts that change our design:
    crash can lose it (`server/registry-save.ts:48-64`).
 5. Three rules decide quiet threads, and two of them are in memory only
    (section 3.6).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 reads the commits from `68e42e6e61` (the tag v0.1.198) to
+`741b0e8684` (upstream main, 2026-12-07) that change phone push. No release
+has these commits yet. Each line number in this section is at
+`741b0e8684`. `server/notify.ts`, `server/routes/notifications.ts`,
+`server/done-notice.ts`, `server/wait-host.ts` and the other makers of
+section 3.5 do not change in the range, except the two files of point 4.
+
+1. **A phone that says it is away gets its push, also with its stream
+   open** (`cfb53c5be4`, #8654).
+   - The problem, from the commit message: an iPhone keeps its event stream
+     open for about 25 s after it leaves the screen, and a suspended app
+     can keep it open longer. It reads nothing from it. The server skipped
+     the push for each phone with an open stream and never tried again. So
+     each alert in that time was lost.
+   - The new route is `PUT /api/push/presence` with the body
+     `{"away": boolean}` (`packages/phone-protocol/src/phone-push.ts:14-20`,
+     `server/routes/phone-push.ts:45-68`). The steps of the route:
+     1. The session must be live, else 401 (`:57`).
+     2. The caller must be a phone: a paired session that is not a browser
+        cookie, or a device that the Mac companion vouched for
+        (`phoneKey`, `server/routes/phones.ts:15-18`). Else 403 with "Only a
+        paired phone can register for alerts, and only for itself."
+        (`server/routes/phone-push.ts:12`, `:58-59`).
+     3. Only `PUT` (else 405), only JSON (else 415), a body of at most
+        1,024 bytes with exactly the key `away` (else 400) (`:45`,
+        `:60-64`). The session is checked again after the read of the body
+        (`:63`).
+     4. The server sets `away` on each open stream of that phone
+        (`server/index.ts:12316`) and answers 200 `{away}` (`:66`).
+   - Each stream has the field `away`. A new stream always starts with
+     `away: false` (`server/index.ts:4561`, `:14400`). So an app that starts
+     again cannot stay away by mistake.
+   - Phone push counts a stream as live only when its phone is not away
+     (`server/index.ts:4568`). The offer of a push (`server/phone-push.ts:378`)
+     and each attempt (`:449`) use this rule. The Live Activity
+     updates use it too, through `isLive`
+     (`server/phone-push.ts:256-258`, `server/phone-activity.ts:273`).
+   - The state is in memory, on the stream only. A call while the phone has
+     no open stream changes nothing, and the answer is still 200.
+   - The Mac companion lets the call through
+     (`companion/src/routes.ts:236`).
+   - The document says that the app sends `{"away": true}` before the 25 s
+     of grace, and `{"away": false}` when it comes back. A local
+     notification of the app for the same frame carries the identifier of
+     the push (`docs/phone-push.md:330-345`, `:86-92`).
+   - Test: `server/phone-push.e2e.test.ts` (the case "a phone off screen
+     with its stream still open"). With an open stream the phone gets no
+     push. After `away: true` it gets one. After `away: false` it gets none.
+     A new stream after `away: true` gets none. The route test checks the
+     401, 403, 415, 400 and 405 answers
+     (`server/routes/phone-push.test.ts:112-134`).
+   - Section 5 of `changelog.md`: "The same work done or delivered two
+     times, or lost". An alert is no longer lost in the 25 s of grace.
+2. **A phone with only the `client` scope cannot say that it is away**
+   (from a read of the code, not run, and no test covers it).
+   - The list of routes that a `client` session may call has
+     `/api/push/device` and `/api/push/activity`, but not
+     `/api/push/presence` (`server/request-auth.ts:374-375`). The list is
+     "default deny": each other route needs the `admin` scope
+     (`requiredScope`, `:596-602`). A session with no `admin` scope gets 403
+     (`:770-773`).
+   - A Team Cloud member has only `client` (`server/cloud-team.ts:29`). A
+     pairing for chat only gives only `client` too
+     (`server/routes/share-computer.ts:97`).
+   - So such a phone can register for push, but its call to say "away" is
+     refused. Its open stream still holds back its pushes in the 25 s of
+     grace, as before `cfb53c5be4`.
+   - The end-to-end test pairs its phones with `admin` and `client`
+     (`server/phone-push.e2e.test.ts:85`), so it does not see this.
+   - Section 5 of `changelog.md`: "The same work done or delivered two
+     times, or lost" (the alert of point 1), for these phones only.
+3. **The batch 23 note for this file** (`team/runtime.md`, N18): the lines
+   of `server/host/cloud-lending-turns.ts` move by one at `68e42e6e61`.
+   Batch 23 applied it (the table of its point 4). The file has no diff in
+   this range, so those lines are still correct at `741b0e8684`.
+4. **Commits of other owners that change a file of this feature** (not
+   read in full):
+   - `7b94f66a10` (2026-12-06): "Clear an automation's stale Needs you
+     question once a later run has nothing new or its apps connect". It
+     changes `server/automation-reports.ts` and one line of
+     `server/host/person-waits.ts` (`:134`). The routine question of the
+     section "Changes up to `eb9059671`", point 1, can now end in more
+     cases. [`automations.md`](automations.md) owns it.
+   - `3f823c0fb7` adds one line to `server/message-db.ts` at `:221`. The
+     lines of the feed after it move by one.
+5. **Lines of the feed** (checked by content). The section 3.4 cites
+   `server/message-db.ts` at `96ff84455`. Those lines were already wrong at
+   `68e42e6e61`. At `741b0e8684`:
+
+   | Cited as | At `741b0e8684` |
+   |---|---|
+   | the table `notification_log` (`:96-112`) | starts at `:100` |
+   | `NOTIFICATION_LOG_LIMIT` (`:274`) | `:280` |
+   | `insertNotificationLog` and the cap (`:294-303`) | starts at `:300` |
+   | the failed write is logged (`:305-314`) | `:315-317` |
+   | `recentNotificationLog` (`:316-321`) | `:322` |
+   | `clearNotificationLog` (`:325` at `fa1a92378`) | `:331` |
+   | the index `messages_routine_asks` (`:77`) | `:77` |
+   | the routine asks of `threadsWithCardsSince` (`:558-563`) | the union at `:562` |
+
+Read for this update: the whole diff of `cfb53c5be4` (9 files);
+`server/routes/phone-push.ts` (103 lines) completely;
+`server/phone-push.ts` lines 115-130, 250-262 and 360-470;
+`server/phone-activity.ts` lines 262-285; `server/request-auth.ts` lines
+335-380, 585-625 and 760-785; `server/routes/phones.ts` lines 15-23;
+`server/index.ts` lines 4555-4568, 12316 and 14395-14417 (partial);
+`server/message-db.ts` by search.
 
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
@@ -764,7 +878,10 @@ How a push goes out:
    kinds reach the phone only while it is connected.
 3. The audience is the same as the audience of the live stream
    (`pushReaches`, `server/index.ts:4714-4717`). A phone that has a live
-   stream open gets no push (`live`, `server/index.ts:4587`).
+   stream open gets no push (`live`, `server/index.ts:4587`). (Changed
+   after v0.1.198: a stream counts only when its phone did not say that it
+   is away, `server/index.ts:4568` at `741b0e8684`. See the section
+   "Changes up to `741b0e8684`".)
 4. One push for each phone, kind and conversation in 10 s. A newer push
    replaces an older one that waits (`server/phone-push.ts:51`).
 5. Limits for each phone: 60 pushes an hour. `done` and Live Activity
@@ -2199,3 +2316,10 @@ Where the documents of the reference disagree with its code:
   older commits. The range changed these files, and a plain shift does not
   give the cited code. They are not mapped to `26a102f16`.
 
+- After v0.1.198 (`741b0e8684`): the 403 for a phone with only the
+  `client` scope on `PUT /api/push/presence` comes from a read of
+  `server/request-auth.ts:374-375`, `:596-602` and `:770-773`. Nobody ran
+  it, and no test covers it.
+- After v0.1.198: the 25 s that an iPhone keeps its stream open comes from
+  the commit message of `cfb53c5be4` and `docs/phone-push.md:330-345`. The
+  phone app is not read.

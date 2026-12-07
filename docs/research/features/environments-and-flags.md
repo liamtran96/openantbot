@@ -1,5 +1,7 @@
 # Feature flags and local environments
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after v0.1.198), for batch 24: the section "Changes up to `741b0e8684` (after v0.1.198)" has the SIGHUP reload, the MCP token revoke on reload and the start that keeps the good values of a bad file. Its line numbers are at `741b0e8684`.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22 only: the section "Changes up to `68e42e6e61` (v0.1.198), batch 23". Its line numbers are at `68e42e6e61`.
 
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Changes up to `26a102f16` (v0.1.195)" reads the backend commits from `eb9059671` to `26a102f16` that change a switch, an override or a cited line. Its line numbers are at `26a102f16`.
@@ -182,6 +184,81 @@ What this file adds to the finished research:
 - `docs/comparison.md:251` cites `server/config.ts:219-248` for the flags.
   At `fcce0b6de` the schema is at `server/config.ts:199-229`.
 - All of the local environments is new here.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the backend commits of the range
+`68e42e6e61..741b0e8684` (2026-12-07, upstream `main`) that change how the
+server reads `config.json`. Each line number in this section is at
+`741b0e8684`. `4632e41b01` is read completely. `ae6bcd3537` is read in its
+backend diff and in `server/stored-config.ts`, for this file only.
+
+1. **A hangup signal reloads the file** (`4632e41b01`). On a server that
+   is not a Cloud home and not a hosted workspace, SIGHUP runs the same
+   reload as the desktop menu (`server/index.ts:12182`,
+   `server/config-reload.ts:182-204`). It is off on Windows (`:190`). The
+   steps of the section "Changes up to `b73c43d5e`", item 1, did not
+   change; their lines moved to `server/config-reload.ts:113-155`.
+   - The signal has no access check in the code. The route keeps its check
+     (`desktopMainMover`, `server/move-back.ts:65`).
+   - The server logs one line for each signal
+     (`formatConfigReloadLog`, `server/config-reload.ts:167-180`). A
+     missing, unreadable or invalid file logs fixed words only (`:169-173`).
+     A schema error can show a value of the file, so the log never has it
+     (`:169`). The route still answers a schema error with its message
+     (`:132`). The route is for the main process of the desktop only.
+   - A held feature flag still holds the whole `features` key
+     (`server/config-reload.ts:26`, `:161-165`).
+   - The systemd unit has `ExecReload=/bin/kill -HUP $MAINPID`
+     (`server/service-unit.ts:52`). So `systemctl reload` reloads the
+     settings. [`headless-server.md`](headless-server.md) has the path of
+     the signal.
+2. **A reload revokes MCP tokens** (`4632e41b01`). When `mcpServers` is
+   applied, the reload revokes the broker tokens of each URL MCP server
+   whose entry changed or went away (`server/config-reload.ts:138`,
+   `:153`, `server/bot-box/broker-mcp.ts:41-44`). Before, only a save did
+   this. A change of `resultBudget` alone no longer revokes a token, on a
+   save or a reload (`server/bot-box/broker-mcp.ts:34-38`, `:47-49`).
+3. **Start keeps the good values of a bad file** (`ae6bcd3537`). Before,
+   one bad value made `loadConfig` run on `{}`, all defaults (section 3.2,
+   items 4 and 5). Now `loadConfig` reads through `readStoredConfig`
+   (`server/config.ts:662`, `server/stored-config.ts:130-144`):
+   - A valid file is used as it is (`:133-137`).
+   - Else it removes one bad value at a time, then checks again, until the
+     file passes (`recoverStoredConfig`, `:68-113`). An unknown key is
+     removed. A required field that is missing removes its parent. A bad
+     entry of a list removes that entry only. The number of rounds has a
+     limit: the number of values in the file (`:74-75`).
+   - Security rule: a bad `cdpUrl` of a browser profile removes the whole
+     profile, because "chrome" without a working `cdpUrl` attaches the bot
+     to the person's local Chrome (`:50-51`).
+   - It logs one warning for each new text of the file. The warning names
+     the fields only, never a value or the name of an unknown key
+     (`:94-103`, `:122-128`).
+   - When nothing can be kept (the file is not an object, or a round
+     removes nothing), it throws as before, and `loadConfig` runs on `{}`
+     (`:110-112`, `:143`, `server/config.ts:664-680`).
+   - Bad JSON is not recovered: `parseJson` throws first (`:132`).
+4. **A reload and a start now differ.** The reload checks the text with the
+   strict schema (`parseStoredConfig`, `server/config.ts:511-513`,
+   `server/stored-config.ts:62-66`). A file with one bad value is refused
+   with `schema`, and the running settings stay. A restart with the same
+   file runs with that value removed and all the others kept.
+5. **The save path still writes on a schema-invalid file.** The save
+   refuses only a file that it cannot read or that is not a JSON object
+   (`server/config.ts:846-849`, `server/config-backup.ts:43-59`). It
+   patches the file on disk, so the bad value stays in the file. At the
+   next start item 3 removes it from the running settings, not from the
+   file.
+6. **Notes of batch 23.** One note names this file: a restore carries
+   every key of `features` except `sharedComputers`. It is already in the
+   section "Changes up to `68e42e6e61` (v0.1.198), batch 23", item 1.
+   `server/workspace-backup-policy.ts` does not change in the range, so its
+   lines hold.
+
+This section corrects section 3.2 items 4 and 5, the section "Changes up
+to `b73c43d5e`" item 1, and section 8 P554. Each has a pointer to this
+section.
 
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
@@ -499,7 +576,9 @@ v0.1.192 (2026-12-02), that change how the server reads and applies
 section is at `b73c43d5e`. The menu items of the desktop app in
 `cf7237a2c` are UI and were not read.
 
-1. **Reload of the settings file** (`cf7237a2c`, new). The desktop menu
+1. **Reload of the settings file** (`cf7237a2c`, new; at `741b0e8684` also on
+   SIGHUP and with an MCP token revoke, see "Changes up to `741b0e8684`
+   (after v0.1.198)", items 1 and 2). The desktop menu
    "Reload Settings" calls `POST /api/config/reload`
    (`server/routes/config-reload.ts:9`).
    - Another method gets 405. A caller that is not the app's own main
@@ -545,7 +624,12 @@ section is at `b73c43d5e`. The menu items of the desktop app in
    - Section 5: "A file written over after a failed read" is avoided (the
      reload writes nothing). "A secret or an access right in the wrong
      place" is avoided: the reply has section names only, and the route is
-     for the main process only.
+     for the main process only. (Not quite: a `schema` reply carries the
+     message of the first issue (`server/config-reload.ts:132`,
+     `server/schema.ts:12-17` at `741b0e8684`), and the reference's own
+     comment says that such a message can show a value of the file
+     (`server/config-reload.ts:169`). See "Changes up to `741b0e8684`
+     (after v0.1.198)", item 1.)
 2. **Two server switches outside `features`** (`801c1ff7f`). The new fields
    `teammateSkills` and `maxTurnToolCalls` are top-level keys of
    `config.json`, in their own module with their own defaults
@@ -1165,19 +1249,25 @@ The full table of keys is in section 4.1.
 3. The parse checks the whole file with the stored schema. A failure throws
    (`server/config.ts:543-547`).
 4. On any error other than "no file", `loadConfig` logs one warning and runs
-   on `{}`, all defaults (`server/config.ts:699-714`):
+   on `{}`, all defaults (changed in `ae6bcd3537`: it now keeps the good
+   values of a bad file; see "Changes up to `741b0e8684` (after
+   v0.1.198)", item 3) (`server/config.ts:699-714`):
    `config: ignoring <path> and using defaults: <reason>`. A JSON syntax
    error shows only "invalid JSON", because "JSON.parse errors can quote the
    input" (`server/config.ts:705-707`).
 5. The effect on flags: one bad value in any checked section, for example
    `features.browser: "yes"` or a bad `rooms` value, makes every flag go back
-   to its default. "On unless false" switches turn on. "Off unless true"
+   to its default (until `ae6bcd3537`; now only the bad value goes, item 3 of
+   "Changes up to `741b0e8684` (after v0.1.198)"). "On unless false" switches turn on. "Off unless true"
    switches turn off. The person sees only a console line. Two sections are
    exempt: `mcpServers` (`z.unknown`) and `opencodeGo.providerKeys`
    (`.catch({})`) (`server/config.ts:399-411`).
 6. The server keeps one object `cfg = loadConfig()` for its life
    (`server/index.ts:772`). A hand edit of `config.json` reaches `cfg` only
    at the next save or the next start. The lead found no file watcher.
+   (Later: the desktop reload of `cf7237a2c` and, since `4632e41b01`,
+   SIGHUP off Windows also apply it; see "Changes up to `741b0e8684`
+   (after v0.1.198)", item 1.)
    `acpPlanLines` is the exception: it reads the file again through a cache
    keyed by the file stamp (`server/drivers/acp/session-reports.ts:76`,
    `server/config.ts:759-769`).
@@ -1269,12 +1359,15 @@ The full table of keys is in section 4.1.
 6. The save checks the patch, but not the merged result. A file that is
    valid JSON but fails the schema is accepted as the base of a save. The
    server keeps running on defaults after it (`server/config.ts:885-887`).
+   Since `ae6bcd3537` it runs on the good values of the file, not on
+   defaults ("Changes up to `741b0e8684` (after v0.1.198)", items 3 and 5).
 7. The route updates the live object in place:
    `Object.assign(cfg, loadConfig())` (`server/routes/config.ts:619`,
    `:626`). Most gates read `cfg` at each use, so the change applies at the
    next call with no restart.
 8. Inference, not tested: `Object.assign` cannot delete a key. If the file
-   fails the schema, `loadConfig` returns `{}`, and the old `cfg.features`
+   fails the schema, `loadConfig` returns `{}` (since `ae6bcd3537` only when
+   no good value is left: "Changes up to `741b0e8684`", item 3), and the old `cfg.features`
    stays in memory. The running server then keeps the old switches, and a
    restart uses the defaults.
 9. After the save (`server/routes/config.ts:660-714`):
@@ -2517,7 +2610,9 @@ The numbers P545 to P558 are the proposals of this file.
 10. **P554. A bad flag value refuses with its key, and does not reset all
     flags. New facts for P22 and P77.**
     - Problem in the reference: one wrong value in any checked section makes
-      `loadConfig` use all defaults, with only a console line
+      `loadConfig` use all defaults, with only a console line (fixed in
+      part by `ae6bcd3537`: see "Changes up to `741b0e8684` (after
+      v0.1.198)", item 3)
       (`server/config.ts:543-547`, `:699-714`). "On unless false" features
       turn on. The save then keeps the bad file as its base (`:885-887`).
     - Judgment call. It is near "State lost at a restart or a crash",
@@ -2653,3 +2748,9 @@ The numbers P545 to P558 are the proposals of this file.
   turns off `general.analytics` with `app_settings` (UI, not read).
 - At `26a102f16`: the left columns of the older tables "Lines that moved"
   are at older commits. They are not mapped to `26a102f16`.
+- At `741b0e8684` (batch 24): whether a schema error that the reload route
+  returns (`server/config-reload.ts:132`) can carry a value of the file.
+  The new log code says that it can (`:169`). The route is for the desktop
+  main process only.
+- At `741b0e8684` (batch 24): the tests of `ae6bcd3537`
+  (`server/config.test.ts`, +122 lines) were not read.

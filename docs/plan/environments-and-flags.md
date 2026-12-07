@@ -1,5 +1,7 @@
 # Plan: Feature flags and local environments
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after v0.1.198), batch 24: the section "Batch 24: the changes up to `741b0e8684` (after v0.1.198)" adds P1677 and new facts for P1235 and P554, with lines at `741b0e8684`.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, for the notes of batches 20 to 22: the section "Batch 23: the notes up to `68e42e6e61` (v0.1.198)" adds P1651 and new facts for P553, P556 and P1080, with lines at `68e42e6e61`.
 
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section "Proposals from the changes up to `26a102f16` (v0.1.195)" adds P1556 to P1558 and new facts for P552, P556 and P1080, with lines at `26a102f16`.
@@ -557,3 +559,50 @@ The main session gives the P-numbers.
   - Recommended: b. A new key cannot be added without a restore rule.
   - Why: a restore must never widen what leaves a place.
 
+
+## Batch 24: the changes up to `741b0e8684` (after v0.1.198)
+
+The source is the section "Changes up to `741b0e8684` (after v0.1.198)"
+of
+[`../research/features/environments-and-flags.md`](../research/features/environments-and-flags.md).
+Each line of the reference here is at `741b0e8684`.
+
+- **P1677 (plan, step 6, with P1235 and P554). One reload path with one
+  typed result, and the same parse as start.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** at `741b0e8684` the start and the reload
+    read the same file in two ways. The start removes each bad value and
+    keeps the rest (`ae6bcd3537`, `server/stored-config.ts:68-113`,
+    `:130-144`). The reload checks the strict schema and refuses the whole
+    file (`server/config-reload.ts:129-133`). So a file with one bad value
+    is refused by a reload but runs after a restart, with other settings
+    than the person sees in the file. Also the reload has two triggers with
+    two access rules: the route checks the desktop main process, the
+    signal checks nothing in the code (`server/index.ts:12182`), and the
+    signal is off on Windows (`server/config-reload.ts:190`). The release
+    theme is "State lost at a restart or a crash" (settings that change at
+    a restart).
+  - What:
+    1. One `bot-core` function `parse_settings(text) -> Result<Parsed,
+       SettingsRefusal>` serves the start and the reload. `Parsed` has the
+       settings and the list of removed fields, by name only.
+    2. The reload returns a typed result: `Applied { applied, held,
+       removed }` or a refusal with a code. The desktop and the CLI
+       (P1674) call the same function. No trigger depends on the system.
+    3. P554 decides whether a bad value removes only itself or refuses the
+       file. Start and reload follow the same choice.
+    4. A test loads one file with a bad value through start and through
+       reload, and expects the same settings.
+- **New fact for P1235.** The reference now also reloads on SIGHUP off
+  Windows (`server/config-reload.ts:182-204`), revokes the MCP broker
+  tokens of a changed server on reload (`:153`), and logs each reload in
+  fixed words that never quote the file (`:167-180`). Our port has no
+  server signal while D10 holds. The token revoke is needed if our
+  settings hold MCP headers: a reload must end each grant whose server
+  changed.
+- **New fact for P554.** `ae6bcd3537` is the reference's own answer: a
+  bad value no longer resets all settings at start. Only the bad value
+  goes, and the warning names the field (`server/stored-config.ts:94-103`,
+  `:122-128`). The save still writes on a file that fails the schema, so
+  the bad value stays in the file (`server/config.ts:846-849`,
+  `server/config-backup.ts:43-59`).

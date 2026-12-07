@@ -23,6 +23,10 @@ belong to the catch-up batch. The Vault fix `82cfc6526` is in that unread
 range. It is a leftover of batch 16, read at the tag, and not a change of
 this range.
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main after
+v0.1.198). The section "Changes up to `741b0e8684` (after v0.1.198)" says
+that the sign-in does not change, and maps the cited lines that move.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198, only for
 the notes of the batches 20 to 22 and the cited files that change. The
 section "Changes up to `68e42e6e61` (v0.1.198), batch 23" lists it.
@@ -381,6 +385,41 @@ update owns no commit of this feature.
    The citations at `140172d88` in sections 2 to 9 were not mapped, because
    the gap from `140172d88` to `fa1a92378` is not read.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (upstream main on
+2026-12-07, after the tag v0.1.198). Each line number in this section is at
+`741b0e8684`. No commit of the range changes the GitHub sign-in:
+`server/github/`, `server/routes/github-sign-in.ts`,
+`server/host/github-sign-in-cards.ts`, `shared/github-sign-in.ts`,
+`server/vault-store.ts`, `server/credential-env.ts`,
+`server/workspace-backup-policy.ts` and `shared/redact.ts` have no change
+(`git diff --stat 68e42e6e61 741b0e8684`). The batch 23 folder has no new
+note for this file: the batch 23 reader applied each note of batches 20 to
+22, and the ACP reader of batch 23 says "github-sign-in: no fact from
+this group" (`engines/acp.md:79`).
+
+1. **The sign-in, the token store and the mask do not change.** The
+   composition still gives the sign-in `remember: (token) =>
+   heldSecrets.remember(token, "password")` with no bots
+   (`server/index.ts:12002`, no move). So a token that the sign-in gives
+   out is still masked in the text of every bot.
+2. **Cited files that other commits change.** This update lists them and
+   maps the lines. It does not read them for this feature.
+
+   | File | Commit | What changes | Effect on this file |
+   |---|---|---|---|
+   | `server/request-auth.ts` | `258bb4dfda` (#8956), `482be8c488` (#8782) | A Skill Burger path takes only a real name. One more client route for a skill review | The two client routes of the sign-in move from `:582-584` to `:591-593`. Their rule does not change |
+   | `server/routes/bot-skills.ts` | `2d13d4193d` (#8803), `3541e318b8` (#8511) | Skills for a department. Scan warnings as codes | The import of `githubAudience` is at `:18`. The cited lines `:107-112` of the skill import are now `:110-115`. The token rule does not change |
+   | `server/procs.ts` | `1257c5152e` (#8664) | One more import, and `reasonCode` for the CLI version check | `unboxedGitCredential` is at `:425`. The cited lines `:423-425`, `:444`, `:454` are now `:424-426`, `:445`, `:455` |
+   | `server/env-path.ts` | `1257c5152e` (#8664) | One more install folder in the list for Windows (`:65`) | `resolveCliSpawn` is at `:459`. The `.cmd` rule is at `:239-242` |
+   | `server/bot-box/box.ts`, `bridge.ts`, `self-check.ts` | `6e6417413f` (#8935), `4ff873bdc5` (#8594) | The SDK requests of one engine go through the egress proxy. The self-check runs as Node under Electron | Not read. The bot box still masks the GitHub folder (no change in `server/engine-homes/layout.ts`) |
+   | `server/bot-box/egress-gate.ts` | `e46ad1b918` (#8961) | The office network connector matches IPv4 sites only in canonical form | Not read |
+   | `server/bot-box/broker-mcp.ts` | `4632e41b01` (#8586) | `config.json` is read again on SIGHUP | Not read |
+
+3. **Problems of section 5:** no case is new or fixed for this feature in
+   the range.
+
 ## Changes up to `68e42e6e61` (v0.1.198), batch 23
 
 This section checks the notes that the batches 20, 21 and 22 wrote for
@@ -434,7 +473,7 @@ do not change.
    |---|---|---|
    | `server/vault-store.ts` | from 14 to 588: `:221-246`, `:262-267`, `:464-469`, `:577-579`, `:582-587` | 1 higher: `:222-247`, `:263-268`, `:465-470`, `:578-580`, `:583-588` |
    | `server/vault-store.ts` (held values, sections 4.4 and 8) | `:593`, `:635-637` (at `140172d88`) | `:616` (the cap), `:670` (the removal of the oldest) |
-   | `server/routes/bot-skills.ts` | `:106-111` | `:107-112` (one import at `:17`) |
+   | `server/routes/bot-skills.ts` | `:106-111` | `:107-112` (one import at `:17`). At `741b0e8684`: `:110-115`, see the section "Changes up to `741b0e8684`" |
    | `server/index.ts` (the composition) | `:12034` (at `140172d88`) | `:12002` |
    | `server/workspace-backup-policy.ts` | `:44`, `:51-52` (at `140172d88`) | `:82-83` (GitHub), `:73` (Vault) |
    | `server/env-path.ts` | from 32 to 61; from 62 | 1 higher; 2 higher. `resolveCliSpawn` is at `:458`, and the `.cmd` rule at `:238-241`, `:449` |

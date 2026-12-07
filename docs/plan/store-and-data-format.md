@@ -8,7 +8,8 @@ commits from `fa1a92378` to `54a74441f`, the tag v0.1.190, and on
 v0.1.192, and from `b73c43d5e` to `eb9059671`, the tag v0.1.193; updated
 on 2026-12-05 to commit `26a102f16`, the tag v0.1.195; updated on
 2026-12-06 to `2bd09a761d` (v0.1.197) and to `68e42e6e61` (v0.1.198), and
-by batch 23 with the notes of batches 20 to 22. The commits from
+by batch 23 with the notes of batches 20 to 22, and on 2026-12-07 to
+`741b0e8684` (after v0.1.198) by batch 24. The commits from
 `ed8cb7278` to `fa1a92378` are not read). The steps, the pull requests
 and the order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
@@ -652,3 +653,51 @@ feature. The research file has them in its section "Changes up to
     `:771-776`.
   The two-transaction claims of P83 were not read again in full (the
   research file, section 9).
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist, batch 24
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`. This update has no new proposal for this file. The proposals
+P1669 and P1670 of batch 24 are in
+[`newer-config-unavailable.md`](newer-config-unavailable.md).
+
+- **P74 (the format marker and the two-release rule).** `writes` and
+  `reads` stay at 2 (`server/data-format-released.json:1-5`). The release
+  workflow now checks the new numbers against the last published release,
+  not only the last bump (`.github/workflows/prepare-release.yml:104-111`,
+  `scripts/record-data-format.mjs:44-48`, `:54-73`). The reason: 0.1.188,
+  0.1.189 and 0.1.191 were bumped and never published
+  (`docs/design/threads-in-sqlite.md:1078-1082`). P74 must take this rule:
+  the step of the format counts from the last release that people got. A
+  bump by hand runs no such check (`record-data-format.mjs:45`), and the
+  rule is now in two copies that a test keeps in step
+  (`server/data-format.ts:120-129`, `record-data-format.mjs:26-41`,
+  `scripts/testing/record-data-format.test.ts:56-68`).
+- **P1586 (the program states its own format).** The script still reads
+  `DATA_FORMAT` with a regular expression, now also from the source of the
+  published tag (`prepare-release.yml:105-110`,
+  `record-data-format.mjs:102-105`). A tag with no
+  `server/data-format.ts` falls back to its release record. So the problem
+  of P1586 now has a second reader of the source text.
+- **P77 (a file that cannot be read stops the start).** The text "An
+  invalid `config.json` starts it with the defaults" is now true only for
+  a file that is not JSON or not an object
+  (`server/config.ts:668-679`). A JSON object that fails the schema loses
+  only its bad values (`server/stored-config.ts:130-144`). The boundary of
+  P77 and P22 does not change.
+- **P1536 (an index for each lookup).** `6d20303b69` adds an index from a
+  thread id to its owner for each message write
+  (`server/thread-lookup.ts:63-136`, `server/store.ts:546-553`). It is in
+  memory only and checks each hit. A miss still reads every thread of
+  every owner (`thread-lookup.ts:23-26`, `:106-122`), a thread with no
+  owner is never remembered (`:131`), and the whole map clears at 50,000
+  entries (`:54`, `:133`). The reference now has two owner caches with two
+  rules (`server/thread-bot-index.ts:27-50`). This is more evidence for
+  P1536: a key in the database answers each lookup with no cache to keep
+  right.
+- **P1532 (one store back-end).** The design of Threads in SQLite is at
+  version 5 (`2987e6967c`). It splits the reader stage into (c1) at format
+  2/2 and (c2) at `reads` 3, and makes `user_version` a ladder of 1, 2 and 3
+  (`docs/design/threads-in-sqlite.md:11-16`). The second copy of the
+  threads stays through (c1). The proposal does not change.

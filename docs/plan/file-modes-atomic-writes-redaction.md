@@ -489,3 +489,35 @@ proposal that exists.
   "turn-failed" notification is still masked for one bot
   (`server/index.ts:7910`, `:8465`).
 
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line number here is at `741b0e8684`.
+This update adds no proposal. The facts go to proposals that exist.
+
+- **P979** (a walk, not a list of names): the reference adds `email-key`
+  and `email.json.enc` to the doctor list (`acc5b71bd6`,
+  `server/doctor/checks/secret-modes.ts:15-16`). The list now has 16
+  names (`:11-21`). It still does not have `webhook-key`
+  (`server/webhooks.ts:220`), `license.key`
+  (`server/license-source.ts:13`), the cookie jar `omb-cookies.enc`
+  (`server/browser/chrome/cookie-jar.ts:12`) or the files under
+  `mcp-oauth/`. Each new store still needs a new commit to the list. This
+  is the gap that option b of P979 names. P979 named the two mailbox
+  files as missing at `fa1a92378`, and the list got them only at
+  `741b0e8684`.
+- **P18** (one private write path, file names as constants of one
+  module): the doctor now imports the two mailbox names from their store
+  (`secret-modes.ts:8`), but the three Vault names stay literals (`:14`),
+  and `WEBHOOK_KEY_FILE` is exported (`server/webhooks.ts:220`) but not
+  used by the doctor. The reference moves toward our rule one store at a
+  time.
+- **P1180** (a store that cannot read its file is in a typed state): the
+  mailbox store is one more store that does not. A failed read keeps an
+  empty store (`server/email/store.ts:80-97`). The next save makes a new
+  key over an unreadable `email-key` (`:68-78`) and writes the sealed file
+  over the old one (`:99-105`). No commit of the range changes it. Its
+  warning tells the person to connect the mailboxes again (`:91`), so the
+  loss is by design in the reference. P1180 keeps the old file and
+  returns a typed error.
