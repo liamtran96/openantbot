@@ -272,17 +272,17 @@ The proposals are in order of importance.
 
 - Target: `docs/plan/README.md` step 11.
 - Kind: follows the reference. The note on limits is a judgment call.
-- What the reference does (`server/workspace.ts:138-151`):
+- What the reference does (`server/workspace.ts:136-149` at `68e42e6e61`):
   - The system prompt gets a section "File locations" when the engine
-    works in a folder (`server/index.ts:8236`, `:10020`).
+    works in a folder (`server/index.ts:8215`, `:9985` at `68e42e6e61`).
   - The keys are `currentWorkingFolder`, `sharedBotFolder`,
     `otherThreadFiles` and, only when the bot has a `cwd`,
-    `configuredProjectFolder` (`server/workspace.ts:139-143`).
+    `configuredProjectFolder` (`server/workspace.ts:137-141`).
   - The text says: "These paths do not grant additional access." and "Do
     not move old files, edit another active thread's work, or read another
-    bot's private folders without authorization." (`:146`).
+    bot's private folders without authorization." (`:144`).
   - Chat links and images open only files in `currentWorkingFolder` and
-    `sharedBotFolder` (`:147`).
+    `sharedBotFolder` (`:145`).
 - The text is built from stored data, as `AGENTS.md` requires for the text
   that opens a delegated turn.
 - Judgment call: the limits are only text. The research found no code that
@@ -596,7 +596,7 @@ numbers are for this file. The main session gives the P-numbers.
 | P1318 | The cited lines moved. The route did not change in this range. The task `cwd` is at `:4035`, the Library route at `:11915` and the published-apps route at `:12122` | `server/index.ts:4035`, `:11915`, `:12122` |
 | P445 (`tool-selection.md`) | `memberBotCreateViolation` moved to `:653-657`. Its body did not change | `server/request-auth.ts:653-657` |
 | P76 (`store-and-data-format.md`) | `bots.json` stays the store of bots. A SQLite store came and left inside one pull request on 2026-12-03 (`947bc286c6`, `c986ae827f`, `f1c7c14a8f`). This is "A feature added, then removed or reversed" in one day. Our store is SQLite from the start, so we do not take this step | `server/store.ts:269`, `:289-295` |
-| P682 and P683 | A failed save restores the record and only the one thread that the change names. The rule that the change touches only that thread is a doc comment, and no code checks it. Our store rolls back the transaction, so we do not need this rule | `server/registry-save.ts:15-27`, `:29-38`, `:16-17` |
+| P682 and P683 | A failed save restores the record and only the one thread that the change names. The rule that the change touches only that thread is a doc comment, and no code checks it. Our store rolls back the transaction, so we do not need this rule. **Changed by v0.1.196 (`eedc095d87`):** tests and fixture servers now check the rule and throw. A production server does not check it | `server/registry-save.ts:15-27`, `:29-38`, `:16-17`; at `68e42e6e61`: `:18-25`, `:59-75` |
 
 No proposal of this file is overtaken by v0.1.195. P681 stays right
 because the pick path did not change. P1318 has only line moves.
@@ -629,7 +629,7 @@ proposal. Two small changes are possible:
 2. If the author takes the note of P686: a short entry, or a line in the
    security decision, that the prompt text of file locations is not a
    limit, and only the sandbox limits file access
-   (`server/workspace.ts:146`).
+   (`server/workspace.ts:144` at `68e42e6e61`).
 
 ## Drift in the documents of the reference
 
@@ -642,3 +642,30 @@ For the author only. No change to our files.
 - `docs/verification/bot-continuity.md:32` gives the default scope of
   Advanced only. **Changed by v0.1.190:** this drift is gone. The text now
   agrees with the code (`docs/verification/bot-continuity.md:32-33`).
+
+## New proposals from batch 23 (catch-up to `68e42e6e61`)
+
+### P1665. A second model route of a bot counts as a change of trust
+
+- Target: `docs/plan/README.md` step 6 (settings), with step 10
+  (approvals).
+- Kind: better than the reference. Importance: medium.
+- Problem in the reference: `server/routes/bot-patch.ts:691-718` at
+  `68e42e6e61`. The list of loosened fields holds `fallback`, but not the
+  new image route.
+  - Since v0.1.196 a bot can have an image model route
+    (`server/routes/bot-patch.ts:247-269`, `f655fd89e6`).
+  - The route sends the images of the bot to a second engine. The engine
+    can belong to another provider.
+  - An originless loopback caller may add a fallback engine only while
+    every bot is idle (`:689-690`, `:701-702`). The same caller can set an
+    image route at any time.
+- Follow the reference: the route must take images, fit the recovery
+  rules of the main engine and support the approval level of the bot
+  (`:254-256`, `:259-263`, `:264-266`). A route equal to the main model is
+  not stored (`:267`).
+- Our version: each extra model route of a bot (fallback, image, memory
+  model) goes through one check. A new engine in any route counts as a
+  widening, with the same guard as a fallback.
+- Why: a route to a new provider gives the bot data to that provider. The
+  person must see this as a change of trust, the same for each route.

@@ -32,10 +32,14 @@ update read only the commits of the range `2bd09a761d..68e42e6e61` that
 worktree `update-link-apps-198` owns, backend only: the named bot of a
 room thread (`ff96b03457`), the restart hold of "Update all"
 (`5cb1bf1b0d`), the loop guard (`7450bcd8f2`) and the waiting step
-(`f8beda2f39`). The range `26a102f16..2bd09a761d` (v0.1.196 and
-v0.1.197) is not read for this file: batch 21 gave it no commit. The
-section "Changes up to `68e42e6e61` (v0.1.198)" and each statement marked
-"(changed in v0.1.198)" are at that commit.
+(`f8beda2f39`). The section "Changes up to `68e42e6e61` (v0.1.198)" and
+each statement marked "(changed in v0.1.198)" are at that commit.
+
+**Updated on 2026-12-07 at commit `68e42e6e61` (v0.1.198), batch 23.**
+This update read the other commits of `26a102f16..68e42e6e61` that change
+a cited file, backend only. The section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23" has the result. It also corrects one row of the
+table of moved lines in the section "Changes up to `26a102f16`".
 
 Paths: a path that starts with `crates/`, `docs/plan/`, `docs/research/`,
 `docs/decisions.md` or `docs/comparison.md` is ours, and so are `AGENTS.md`
@@ -678,7 +682,13 @@ correct for that commit.
 | File | At `eb9059671` | At `26a102f16` |
 |---|---|---|
 | `server/routes/sidebar-sections.ts` | `:107` | `:109` |
-| `server/system-prompt.ts` | `:336-341` | `:336-345` |
+| `server/system-prompt.ts` | `:336-341` | `:336-345` (wrong, see below) |
+
+Correction (batch 23): the cite `server/system-prompt.ts:336-341` was at
+`96ff84455`, not at `eb9059671`. `mentionPrompt` is at `:353` at
+`eb9059671` and at `:357` at `26a102f16` and `68e42e6e61`. The file did
+not change from `26a102f16` to `68e42e6e61`. Only its test calls it
+(`server/system-prompt.test.ts:19`, `:125`, `:344-346`).
 
 ## Changes up to `68e42e6e61` (v0.1.198)
 
@@ -804,6 +814,153 @@ Terms of this section:
    | `server/routes/channels.ts:440`, `:468`, `:546-547` | `:444`, `:472`, `:550-551` |
    | `server/routes/channels.ts:289`, `:292`, `:298-324`, `:339` (the thread owner) | `:293`, `:296`, `:302-328`, `:343` |
    | `server/room-routing-members.ts:17-25` (`autoRoomDefault`) | `:17-25` (no change); the file has 42 lines |
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section covers the commits of `26a102f16..2bd09a761d` (v0.1.196 and
+v0.1.197) and `2bd09a761d..68e42e6e61` (v0.1.198) that change a file
+that this file cites. It is backend only (`MEMORY.md`, 2026-12-02). Each
+line number in this section is at `68e42e6e61`, unless a commit is
+named.
+
+What the update left out:
+
+- `f9b3325ee9` and `fc4d15f3ee` are copies of `26a102f16a` and
+  `43bbe29000` (same patch id). An earlier tag has them.
+- `5cb1bf1b0d`, `ff96b03457` and `f8beda2f39` are in the section
+  "Changes up to `68e42e6e61` (v0.1.198)". `84b22a70e8` is a copy.
+- These commits change only the window or the locale files:
+  `43859390f0`, `31a2ba8653`, `553b074059`, `e2453c0b6f`, `68e42e6e61`,
+  `53ef772f5a`, `339aad71f2`, `29501fc6a8`, `46467d4799`, `ccd80cfe6c`.
+
+The update used `git log -L` on each range of `server/index.ts` that
+this file cites. Only these commits touched those ranges:
+
+| Range at `68e42e6e61` | What it holds | Commits |
+|---|---|---|
+| `:10547-10880` | `startGroupTurn` and the drain | `5cb1bf1b0d`, `ff96b03457` only |
+| `:10330-10420` | the hops | none |
+| `:9375-9612` | the member turn | `5cb1bf1b0d`, `2bd1249da9`, `5f0a5df70d` |
+| `:4146-4370` | the claim, the holds, `noteHeldSkip` (`:4221`), the wait | none |
+| `:7390-7392` | `taggedTeammates` | none |
+| `:8110-8310` | the one-to-one prompt (tags `:8258`, `mentionTurn` `:8302`) | `2bd1249da9`, `6a5d8a1370`, `5f0a5df70d`, `b1eed9b1cb`, none in the tag code |
+| `:13705-13810` | `post_to_room` | none |
+| `:3905-3925` | the tagged answer | `6a5d8a1370` |
+
+1. **Each bot's secrets are masked by the bot that wrote the text**
+   (`6a5d8a1370`, first in v0.1.198).
+   - `redactSecretsInText(text, botId?)` now takes a bot id
+     (`shared/redact.ts:159`). With no bot id, it masks every held value.
+     With a bot id, it masks only the values of that bot and of the bots
+     that share its browser (`scrubHeldSecrets`, `:150-157`).
+   - The teammate row redacts the answer with the teammate's id:
+     `redactSecretsInText(child.result.trim(), child.botId)`, then cuts it
+     to 2,000 characters (`server/index.ts:3922`).
+   - The tagged answer row still redacts with no bot id
+     (`server/tagged-answer.ts:19`). So it masks the held values of every
+     bot. The file did not change.
+   - `store.appendMessage` redacts each bot line again with the id of the
+     bot that wrote it (`server/store.ts:1122`,
+     `server/message-redaction.ts:8-10`). It cleans `text` and the tool
+     name and summary, but not `tool.output`. So the output of the
+     teammate row is redacted only at `server/index.ts:3922`.
+   - `emit` still calls the listeners in the same tick
+     (`server/store.ts:760-767`). The base claim of P1451 still holds.
+   - The release note of v0.1.198 says: "Vault masks a login only in the
+     text of the bots allowed to use it" (see
+     [`../changelog.md`](../changelog.md)).
+   - The host writes one row for each answer: the tagged answer row or
+     the teammate row, never both (`server/index.ts:3908`, `:3911-3914`).
+     The two rows now use two rules. A tagged consult masks the values of
+     every bot. Each other hand-off masks only the values of the teammate
+     and its browser mates. So the same answer text is masked in two ways,
+     by the way it came back. The far answer of
+     a linked member also masks every value
+     (`server/host/bot-link-rooms.ts:293`). This is a new fact for P1137
+     of [`../../plan/mentions.md`](../../plan/mentions.md).
+
+2. **A far member's answer starts the turns of the bots that it names**
+   (`2bd1249da9`, first in v0.1.198). A far member is a bot of another
+   place of the person, linked into the room.
+   - `followRoomMentions` (`server/host/bot-link-rooms.ts:371-388`) reads
+     the tags of the far answer with
+     `roomResponders(text, members, { kind: "mentions" })`. The wiring is
+     at `server/index.ts:3845`.
+   - `begin` now takes the speaker. The host stores the speaker's place on
+     the operation as `farSide` (`server/index.ts:3845`).
+   - The member turn passes that place to
+     `memberTurn(group, threadId, member, hop, from?)`
+     (`server/index.ts:9477`, `server/host/bot-link-rooms.ts:205-208`).
+     A linked member of another place than `from` gets
+     `LINK_NOT_PASSED_ON` (`server/bot-link/owner-lineage.ts:23`, room
+     text `:83`). The security comment is at
+     `server/host/bot-link-rooms.ts:202-203`.
+   - `deps.stays(threadId)`, the check of the owner lineage, can also
+     refuse the turn (`server/host/bot-link-rooms.ts:90-92`, `:207`). In
+     both cases the room gets the
+     line `server.rooms.linkedNotSent`: "{bot}'s turn could not be passed
+     to {place}. Mention {bot} again to try once more."
+     (`src/locales/en.json:426`).
+   - A far answer is followed only while `hop < (deps.maxHops ?? 3)`
+     (`server/host/bot-link-rooms.ts:301-302`). The far answer is redacted
+     with no bot id (`:293`).
+   - Inferred from the code, and true before v0.1.196 (`a07712348f`,
+     2026-11-16): the `spoken` set of the follower holds only the speaker
+     (`:377`). So the repeat rule of the local hops
+     (`server/index.ts:10347-10352`) does not skip a bot that spoke
+     earlier in the thread. The local hop writes a line for each tag of
+     a bot outside the room (`server/index.ts:10333-10346`). The follower
+     writes no such line.
+
+3. **No effect on mentions.**
+   - `server/bot-access-gate.ts` gained one import line. `accessRefusal`
+     is at `:67-91`. Its body check (`:79-88`) reads the member ids, the
+     routine targets and the thread ids, but not `mentions`. The fact of
+     P329 still holds.
+   - `server/contracts.ts`: `mentionTurn` is at `:185`.
+   - `packages/phone-protocol/src/wire.ts` changed only near line 303
+     (`imageModelSelection`), with no line shift.
+   - `server/store.ts`: the rest of its diff adds registry threads. It
+     has no effect on mentions. `roomResponders` is still at `:217`.
+   - `server/bot-visibility.ts` changed only the attachment and avatar
+     code (`:361-385`). The cite `:290` still holds.
+   - `server/message-db.ts` changed only the live app rows and the
+     attachment index.
+   - `9165ea9c54` (v0.1.196) adds the place kind "server" and a `peer`
+     argument to `wanted`. `b560c267e2` changes speaker labels and the
+     reactor. `216b1bfee8` takes the person's name from the pairing
+     label.
+   - The other backend commits do not touch a cited range:
+     `2bd09a761d`, `9364a21d41`, `f655fd89e6`, `9dcbc4ac10`, `5f0a5df70d`,
+     `eedc095d87`, `b1eed9b1cb`, `195b34604c`, `37ad3184ba`, `464a8dcacc`,
+     `b376a3cea9`, `7acf9dcdef`, `00fe3defab`, `c84d30bc90`, `4dd22cbbb6`,
+     `3d5fd40849`, `8dc33b5f14`.
+   - These cited files did not change from `26a102f16`:
+     `server/tagged-answer.ts`, `shared/room-mentions.ts`,
+     `shared/everyone-mention.ts`, `shared/department-mention.ts`,
+     `shared/person-mention.ts`, `server/room-holds.ts`,
+     `server/system-prompt.ts`, `server/routes/sidebar-sections.ts`,
+     `server/transcript-mentions.ts`, `server/host/person-inbox.ts`,
+     `server/default-groups.ts`, `server/department-access.ts`,
+     `server/send-idempotency.ts`, `server/runtime-coordinator.ts`,
+     `server/room-member-lock.ts` and `server/team-mentions.ts`.
+
+4. **Lines of `server/index.ts` that moved** from `26a102f16`. Lines 1-715
+   and 2671-7485 did not move (for example `:3686`, `:3912`, `:4221`,
+   `:4539-4555`, `:7390`). Lines 716-2670 moved by one or two lines.
+   Lines 7486-7667 moved up by one or two. From line 7668 on, each line
+   moved up by one: `:8115` → `:8114`, `:8259` → `:8258`, `:10590` →
+   `:10589`, `:10735` → `:10734`, `:11343` → `:11342`, `:12041` →
+   `:12040`, `:14953` → `:14952`.
+
+5. **Notes of batch 20 for this file.**
+   - `server/routes/sidebar-sections.ts:107` → `:109`: correct, and still
+     `:109` at `68e42e6e61`. It was already in the table above.
+   - `server/system-prompt.ts:336-341` → `:336-345`: wrong. See the
+     correction under the table of the section "Changes up to
+     `26a102f16`".
+   - `server/transcript-mentions.ts:35-52`: the right lines are `:33-50`
+     (the function `ask`). This file already has `:33-50`.
 
 
 ## 2. Files read completely
@@ -1889,12 +2046,26 @@ same `dir` and `unicode-bidi: plaintext`.
 
 ## 9. Not verified
 
+Not verified in batch 23 (at `68e42e6e61`, v0.1.198):
+
+- That the follower of a far answer runs a bot that spoke earlier in the
+  thread, and writes no line for a tag of a bot outside the room. This
+  is read from `server/host/bot-link-rooms.ts:371-388`. No test was read
+  and nothing was run.
+- Whether a shared name gets a line in the local hop or in the follower.
+  `unreachedMentionLines` (`server/index.ts:10333`) was not read.
+- Whether `roomResponders` with `{ kind: "mentions" }` takes
+  `@everyone` in a far answer. `server/store.ts:217-248` was not read
+  again for this case.
+- The window side of the line `server.rooms.linkedNotSent`. No file of
+  `src/` was read.
+- The commits that only `git log -L` and a keyword search cleared. Their
+  diffs were not read line by line outside the cited ranges.
+
 Not verified in the update to `68e42e6e61` (v0.1.198):
 
-- The range `26a102f16..2bd09a761d`. Batch 21 gave it no commit for this
-  file. In that range `server/store.ts` changed in 76 lines and
-  `packages/phone-protocol/src/wire.ts` in 2 lines. `roomResponders` did
-  not move (`server/store.ts:217`). The other changes were not read.
+- (Closed in batch 23.) The range `26a102f16..2bd09a761d`. See the
+  section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
 - The edge cases of item 1 of the section "Changes up to `68e42e6e61`":
   a held named bot, a picked twin, and the time of the walk in a long
   thread. Nobody ran them.
@@ -1923,9 +2094,9 @@ Not verified before:
   seems to skip it with no line (`server/index.ts:9503-9510`, `:4214-4215`).
 - Whether anything sends again a line that "was not dispatched" while a
   speaker cleared (`server/index.ts:10760-10769`).
-- `followRoomMentions` for bots in another place of the person
-  (`server/host/bot-link-rooms.ts:362`). Only its wiring was read
-  (`server/index.ts:3844`).
+- (Closed in batch 23.) `followRoomMentions` for bots in another place
+  of the person. See item 2 of the section "Changes up to `68e42e6e61`
+  (v0.1.198), batch 23".
 - Whether follow-up rows left at "dispatching" by a crash come back after a
   restart. The two queue files restore only `pending` rows.
 - How the tool layer maps `mention_ids` to `mentionIds`, and whether it

@@ -5,6 +5,9 @@ The proposals from the research file
 (batch 19, wave 2, reference commit `eb9059671`, the tag v0.1.193).
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
 The cited lines of the proposals moved, P1375 is overtaken, and P1486 and P1487 are new.
+Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag v0.1.198.
+The range does not change the bot API. Only the cited lines of the
+proposals moved. No proposal is new or overtaken.
 The sections "Where the proposals of both features go" and "Facts for other
 research files" stay at `eb9059671`.
 The steps, the pull requests and the order are in [`README.md`](README.md).
@@ -31,7 +34,7 @@ or a choice, and its text leaves this file. A path that starts with
 - **Problem in the reference:** the bot API needs a public door that other
   programs reach over the network. The reference serves it on its webhook
   receiver, bound to `127.0.0.1`, with a proxy or a public URL in front
-  (`server/webhook-ingress.ts:209`, `server/index.ts:9332-9335`,
+  (`server/webhook-ingress.ts:209`, `server/index.ts:9331-9334`,
   `server/bot-api-host.ts:315-425`). Our D10 binds each listener to
   `127.0.0.1` and plans no server on a remote machine. Our D14 says "No HTTP
   server in the plan" (`docs/decisions.md:415`). This is a scope decision,
@@ -66,7 +69,7 @@ or a choice, and its text leaves this file. A path that starts with
     create, with the first user line, in one transaction. Recommended:
     `AGENTS.md` asks for the row and its event in one transaction.
   - (b) Follow the reference: three writes.
-- **References:** `server/bot-api-host.ts:232-241`, `server/registry-save.ts:55-75`.
+- **References:** `server/bot-api-host.ts:232-241`, `server/registry-save.ts:84-104`.
 
 ### P1373. One scope value for each turn, made one time (step 13, or the step of P1371)
 
@@ -133,13 +136,13 @@ P1371 plans the feature, it follows the reference here. No test of
 
 - **Problem in the reference:** the refusal of the "acts as me" mark accepts
   a loopback caller that is not `service` trust, has the `admin` scope and is
-  not on a Cloud (`server/index.ts:9318`). On a headless server with owner
+  not on a Cloud (`server/index.ts:9317`). On a headless server with owner
   trust, each loopback caller gets the `admin` scope
-  (`server/request-auth.ts:125-126`, `:813-818`). A bot's shell in an unfenced
+  (`server/request-auth.ts:125-126`, `:817-822`). A bot's shell in an unfenced
   turn is such a caller. It could make a new key (the answer has the key,
   `server/bot-api-host.ts:469`) and mark it as the owner. This is an
   inference: `mutatingPublicRoute` was not read, and the packaged desktop
-  needs its own token (`server/request-auth.ts:790-792`). Theme: "A secret or
+  needs its own token (`server/request-auth.ts:794-796`). Theme: "A secret or
   an access right in the wrong place" (v0.1.113: "Web pages no longer get
   owner access").
 - **Step:** the step of P1371. D10 already gives the rule.
@@ -226,7 +229,7 @@ P1371 plans the feature, it follows the reference here. No test of
   path wakes the Cloud. Theme: none. We plan no Cloud.
 - **Step:** none.
 - **Options:** (a) the claim after the key check; (b) follow the reference.
-- **References:** `server/bot-api-host.ts:315-329`, `server/index.ts:9318`.
+- **References:** `server/bot-api-host.ts:315-329`, `server/index.ts:9317`.
 
 ### P1383. The rest of the bot API follows the reference
 

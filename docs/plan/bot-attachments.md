@@ -31,6 +31,10 @@ the reference project.
   v0.1.195. Only what the range `eb9059671..26a102f16` changes was updated.
   The range `b73c43d5e..eb9059671` is not read. No new proposal. P306 and
   P932 get new facts. See the section at the end of this file.
+- Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag
+  v0.1.198. Only the range `26a102f16..68e42e6e61` was read. P930 gets new
+  source lines. No new proposal. Notes for the image proposals of
+  `image-generation.md` are at the end of this file.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -509,7 +513,9 @@ The main session gives these proposals their P-numbers. Line numbers are at
   `Capabilities` struct comes with the first step that reads a flag. P929
   makes step 5 that step.
   - **Problem in the reference:** `supportsWorkspaceFiles` is a list of 9
-    driver names (`server/workspace.ts:16-18`). A new API-only driver that
+    driver names (`server/workspace.ts:16-18`; at `68e42e6e61` it is
+    `shared/recovery-compatibility.ts:2-4`, and `server/workspace.ts:16`
+    exports it again). A new API-only driver that
     is not on the list counts as a driver that opens files. Its bot then
     gets the bare tag again, the problem of `c6e6a5b1a`. `AGENTS.md`
     forbids engine behaviour that a driver name gates. The release problem:
@@ -517,6 +523,14 @@ The main session gives these proposals their P-numbers. Line numbers are at
     same problem for the ACP engines.
   - Source: `server/workspace.ts:16-18`; `server/index.ts:7168`, `:7784`,
     `:8295`, `:9972`.
+  - Note (batch 23): since `43859390f0` (v0.1.196) the list is shared by
+    the server and the window. A backup already used it at `26a102f16`
+    (`server/automatic-recovery.ts:2`, `:35`). Now it also decides the
+    backup list of the window (`43859390f0`) and the image model
+    (`server/image-route-turn.ts:23`, `server/routes/bot-patch.ts:259-263`,
+    `f655fd89e6`). The list still has the same 9 names, so the problem
+    stays and now touches three choices. The `server/index.ts` lines of this source were not
+    checked again at `68e42e6e61`.
 - **P931 (plan, step 8, with P301). Each read of a file fills its buffer.**
   Follow the reference of after v0.1.187 (`587c4beb6`). A read of the
   metadata of a zip loops until the buffer is full or the file ends. An
@@ -697,3 +711,29 @@ Line numbers here are at `26a102f16`. This range gives no new proposal.
 - **P303 (the tool `attach_file`):** no change. The files of a reply that a
   Bot API caller can download are the attachments of the bot's lines,
   without images that a tool made (`server/bot-api-host.ts:134-139`).
+
+## Notes from batch 23 (catch-up to `68e42e6e61`)
+
+The research of this update is the section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23" of
+[`bot-attachments.md`](../research/features/bot-attachments.md). Line
+numbers are at `68e42e6e61`. This update gives no new proposal. The image
+model and the pictures of the steering CLI engine already have proposals
+in [`image-generation.md`](image-generation.md). Each note below is for
+one of them.
+
+- **P1582 and P1642 (a typed cause for the image route).** A new fact: the
+  refusal of the route is a 409 with the code `image_route`
+  (`server/image-route-turn.ts:25`), but the check that failed is only in
+  English text (`server/image-route.ts:41`, `:43-47`). The host refusal
+  after the choice is a 409 with no code (`image-route-turn.ts:30-31`).
+  The typed reason of P1582 point 4 and the typed refusal of P1642 must
+  also cover the refusal, not only the fallback.
+- **P1645 (a room turn uses the same route).** Same subject. The room
+  turn starts from `bot.modelSelection` or a room takeover
+  (`server/index.ts:9486`, `:9489`).
+- **P1664 (a picture that an engine names).** Same subject. Each
+  picture becomes an `assistant_image` item with the alt text "Generated
+  image" (`server/drivers/acp/tool-items.ts:32`). The server saves it in
+  the attachment store with `saveImage` (`server/index.ts:6366-6371`).
+  So the attachment store of P301 receives these pictures too.

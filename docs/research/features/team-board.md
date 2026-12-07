@@ -34,6 +34,11 @@ automations), not plan steps. The board has no step of
     `05384419c` (2026-11-24) and `07e6de9c6` (2026-11-25). Both are in the
     tags v0.1.181 and v0.1.182. Neither release note has a line about the
     board.
+  - Batch 23 (2026-12-07) read no new range. It applied the notes of
+    batches 20, 21 and 22 for this file, each checked at `68e42e6e61` (the
+    tag v0.1.198). It is the section "Changes up to `68e42e6e61`
+    (v0.1.198), batch 23". A line that it corrected in an older section
+    has the mark "(corrected in batch 23)".
 - **Method:** six readers read six groups of files completely or in recorded
   ranges. Two verifiers tried to refute the key claims against the code. The
   server verifier confirmed 43 of 46 claims. The tools and UI verifier
@@ -625,13 +630,53 @@ correct for that commit.
 |---|---|---|
 | `server/drivers/agents-catalog.ts` | `:885` | `:894` |
 | `server/drivers/agents-catalog.ts` | `:846` | `:855` |
-| `server/drivers/agents-catalog.ts` | `:864` | `:873` |
-| `server/drivers/agents-catalog-wire.test.ts` | `:299-306` | `:305-312` |
-| `server/drivers/agents-catalog-profile.ts` | `:27` | `:29` |
+| `server/drivers/agents-catalog.ts` | `:864` (at `140172d88`) | `:894` (corrected in batch 23: it said `:873`, a comment) |
+| `server/drivers/agents-catalog-wire.test.ts` | `:299-306` (at `238f2c67e`) | `:309-316` (corrected in batch 23: it said `:305-312`) |
+| `server/drivers/agents-catalog-profile.ts` | `:27` (at `238f2c67e`) | `:31` (corrected in batch 23: `:29` is the comment of `message_person`) |
 
-The text of these cited lines changed in this range. Nobody checked
-them again at `26a102f16` (see "Not verified"): `server/drivers/agents-bridge-wire.test.ts:86-125`.
+The text of these cited lines changed in this range: `server/drivers/agents-bridge-wire.test.ts:86-125`. Batch 23 checked it (section "Changes up to `68e42e6e61` (v0.1.198), batch 23").
 
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. Batch 23 read no new range for this file.
+It applied the notes of batches 20, 21 and 22 that name this file, and it
+checked each one against the code at `68e42e6e61`. The board files
+(`server/board/`, `server/routes/board.ts`, `server/routes/board-tools.ts`,
+`server/drivers/agents-board-tools.ts` and
+`packages/phone-protocol/src/board.ts`) have no diff from `26a102f16` to
+`68e42e6e61`. So the lines of the section "Changes up to `26a102f16`"
+for these files hold.
+
+1. **The notes of `f14e7def1e` are in this file.** The piece for a
+   department or a person, `board_add` `for`, the tool text of `for`
+   (`server/drivers/agents-board-tools.ts:38`), the line to a teammate in
+   a working thread, the same-department Chief and the department group
+   are in the section "Changes up to `26a102f16`". Batch 23 found no other
+   fact for the board.
+2. **Three rows of the map of the engine files were wrong.** The map read
+   each cite as a cite at `eb9059671`, but these cites are older. Batch 23
+   corrected the rows in the section "Changes up to `26a102f16`":
+   - The filter that lists the board tools only when `profile.board` is
+     true is `server/drivers/agents-catalog.ts:894` (`:864` at
+     `140172d88`, `:885` at `238f2c67e`). Line `:873` is a comment.
+   - The test that keeps the fullest Team Cloud list under the list
+     budget of Gemini is `server/drivers/agents-catalog-wire.test.ts:309-316`
+     (`:299-306` at `238f2c67e`, `:303-310` at `eb9059671`).
+   - The comment "A Team Cloud with its board on ... Absent means off" is
+     `server/drivers/agents-catalog-profile.ts:31` (`:27` at `238f2c67e`).
+     The profile reads `OMB_TEAM_BOARD` at `:70` (`:62` at `140172d88`).
+3. **The budget test of the bridged lists** (the cite that nobody checked
+   at `26a102f16`). The table `BUDGET_BASELINE` keeps one byte count for
+   each profile (`server/drivers/agents-bridge-wire.test.ts:91-132`). The
+   test fails when a list grows or shrinks by more than 2%
+   (`:407-415`). At `54a74441f` the table was in `:86-125` and the test
+   started at `:399`. The band of 2% does not
+   change, so point 14 of section 8 and plan P1164 hold.
+4. **Rooms refuse `burst`.** `ROOM_REFUSED_TOOL_NAMES` is
+   `server/drivers/agents-catalog.ts:855` (`:846` at `238f2c67e` and at
+   `eb9059671`). The map of `26a102f16` gave this line correctly.
 
 ## 2. Files read completely
 
@@ -2008,6 +2053,12 @@ point names are the releases of its theme in section 5 of
 ## 9. Not verified
 
 No reader ran a test or a server.
+
+**Batch 23 (`68e42e6e61`)**
+
+- The lines of `server/drivers/agents-catalog-goldens/profiles.json` that
+  section 6 and plan P1164 cite were not mapped. The file has 2,358 lines
+  at `68e42e6e61` (2,099 at `54a74441f`).
 
 **The update to `26a102f16` (v0.1.195)**
 

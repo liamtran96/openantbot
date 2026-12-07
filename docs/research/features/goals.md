@@ -337,7 +337,8 @@ gives the net change.
       goals of a thread with 2,400 other rows and never reads the
       transcript (`server/routes/threads-page-leaf.test.ts:172-206`).
    5. The route of a bot that lives in the person's Cloud goes to that
-      place, as `/messages` does (`server/places/place-proxy.ts:68`).
+      place, as `/messages` does (`server/places/place-proxy.ts:68`; `:74`
+      at `68e42e6e61`).
 
    Commit: `05540c4eb`. Sections: 4.1, 5.2. Problem of section 5: "A secret
    or an access right in the wrong place" is not added: the route checks
@@ -472,7 +473,8 @@ This file has no update to v0.1.192 (`b73c43d5e`). This reader did not read
    continuation, but it gives `requestMessageId: request.id`, the id of the
    person's goal line (`server/host/one-on-one-goals.ts:119-127`). So a
    goal step never takes a check-back's wake, and the gate never judges it
-   as one (`server/host/cloud-lending-turns.ts:76-79`). Section 3.8, item
+   as one (`server/host/cloud-lending-turns.ts:76-79`; `:77-80` at
+   `68e42e6e61`). Section 3.8, item
    4, does not name `requestMessageId`. It is there at `eb9059671`.
 3. **The department tag that chooses a goal lead.** Commit `6a6b2e588c`
    adds `mentionedDepartmentNames` before `departmentMentions` in
@@ -565,6 +567,32 @@ goals.
    `:8765` is `:8758`, `:2761` is `:2762`, `:8579` is `:8572`, `:4107` is
    `:4105`, `:3618` is `:3616`, `:7720` is `:7713`, `:7719` is `:7712`,
    `:7729-7730` is `:7722-7723`, and `:10672-10673` is `:10665-10666`.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20 and 21 that name this file.
+Each line is at `68e42e6e61` (the tag v0.1.198). No goal file changed in
+`26a102f16..68e42e6e61`: `server/group-goal-run.ts`,
+`server/host/goal-turns.ts`, `server/host/one-on-one-goals.ts` and
+`server/host/goal-cards.ts`. So no behaviour of a goal is new. Only cites
+moved:
+
+| Cite | Line at `68e42e6e61` |
+|---|---|
+| `server/host/cloud-lending-turns.ts:76-79` (at `eb9059671`, the check-back wake) | `:77-80` |
+| `server/host/cloud-lending-turns.ts:74-80` (the table of section 2) | `:75-81` (the file has 253 lines) |
+| `server/places/place-proxy.ts:68` (at `54a74441f`, the goals route) | `:74` |
+| `server/index.ts:10652-10654` (at `26a102f16`, the goal lead) | `:10651-10653` |
+| `server/index.ts:7713`, `:7712` (at `26a102f16`) | `:7712`, `:7711` |
+| `server/index.ts:10494` (at `26a102f16`, the in-step retry) | `:10493` |
+| `server/index.ts:8758` (at `26a102f16`, the repair rule) | `:8757` |
+| `server/routines.ts:1348-1379` (`finishGoalRun`) | `:1339-1370` |
+
+- The batch 21 note said that the lines of `cloud-lending-turns.ts` do not
+  move. That is true at `2bd09a761d`. Commit `4f8ee4ec0d` (v0.1.198) then
+  adds one import at `:7`, so each line after it moves by +1.
+- `roomResponders` (`server/store.ts:217-239`) and the goal code of
+  `server/routines.ts` did not change. Other code in both files changed.
 
 ## 2. Files read completely
 

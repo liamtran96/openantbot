@@ -355,6 +355,51 @@ correct for that commit.
 | `server/drivers/agents-catalog.ts` | `:295-303` | `:298-306` |
 | `server/drivers/agents-call.ts` | `:460-462` | `:425-427` |
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the sections before against `68e42e6e61`.
+
+1. **Who reacts, and who speaks** (`b560c267e2`, #8693, v0.1.198). Item 4
+   of 3.1 (reactions) says that `reactorFor` gives `"user"` on a workspace
+   of one person and a person key on a shared workspace. The rule at
+   `68e42e6e61` is different:
+   - `reactorFor` calls `workspaceReactor` (`server/index.ts:865`). The
+     request becomes one of three kinds: the person at this computer, a
+     service loopback, or a session (`:863`;
+     `server/workspace-people.ts:20-23`).
+   - The person at this computer and a service loopback react as
+     `"user"`. The owner's session also reacts as `"user"`, from any
+     device (`server/workspace-people.ts:31-32`).
+   - On a team server each session is its own person. A team server is
+     one with shared membership or more than one sign-in address
+     (`server/index.ts:864`). There the owner's session keys apart by its
+     person key, the same as each other session (`server/workspace-people.ts:28-35`).
+   - `speakerViewer` gives the sender id of the viewer's own lines. It
+     gives `null` for a service loopback, and `null` where nobody else
+     uses the server (`server/workspace-people.ts:37-44`). The person at
+     this computer is `"loopback"` (`:26`).
+   - `GET /api/auth/session` now carries `speaker`, and `reactor` when it
+     is not `"user"` (`server/index.ts:12532`, `:12546`;
+     `packages/phone-protocol/src/responses.ts:175`, `:204`).
+   - So an owner who reacts on the desktop and on the phone counts as one
+     person on a server of one person.
+2. **Lines that moved.**
+   - `server/drivers/agents-call.ts`: `:425-427` is now `:424-426`.
+     `server/drivers/claude.ts:1328-1339` does not move.
+   - `server/routes/channels.ts`: `:79` is now `:81`, `:292` is `:296`,
+     `:298-324` is `:302-328`, and `:344` is `:348`.
+   - `server/index.ts`: `:10664-10666` is now `:10663-10665`, and
+     `:11898` is `:11897`. `:2763` does not move.
+   - These files have no change in the range:
+     `server/host/team-messages.ts`, `server/usage-ledger.ts`,
+     `server/model-prices.ts`, `server/drivers/openai-chat.ts`,
+     `server/drivers/agents-catalog.ts`, `server/reactions.ts`,
+     `server/routes/groups.ts`.
+
+Files read for this section: `server/workspace-people.ts` `:20-44`,
+`server/index.ts` `:863-866` and `:12530-12547`, and the diff of each cited
+file from `26a102f16` to `68e42e6e61`.
+
 
 ## 1. In short
 
@@ -549,6 +594,8 @@ Each subagent also read the docs page,
    (`server/routes/reactions.ts:11-12`, `:27`). `reactorFor` gives `"user"`
    on a workspace of one person, and a hashed person key `p_…` on a shared
    workspace (`server/index.ts:855-861`, `server/person-key.ts:5-10`).
+   (Changed in v0.1.198: the owner reacts as `"user"` from any device,
+   except on a team server. See "Changes up to `68e42e6e61`", item 1.)
 5. `react` finds the message, else 404 (`server/reactions.ts:116-117`). It
    computes the next emoji from the person's previous one and `on`
    (`:118-120`). No change: the answer is "none" and nothing is written

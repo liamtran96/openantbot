@@ -4,6 +4,11 @@ Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 covers only the range `eb9059671..26a102f16`. The file was last updated at
 `54a74441f`, and the commits from `54a74441f` to `eb9059671` are not read.
 
+Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag v0.1.198.
+The SDK coding engine may now control this computer on a Full access turn
+(`b1eed9b1cb`, v0.1.196). P1454 is corrected and still stands. The lines
+that moved are corrected in place. No new proposal.
+
 The proposals from the research file
 [`../research/features/bot-contact-cards.md`](../research/features/bot-contact-cards.md)
 (batch 7, reference commit `96ff84455`). The steps, the pull requests and the
@@ -183,16 +188,24 @@ file. Each line of the reference here is at `26a102f16`.
   server below Full access.**
   - Problem in the reference: the SDK coding engine (v0.1.194) is built on
     the ACP driver, so it mounts the person's own MCP servers, the contact
-    cards with them (`server/drivers/grok-build/driver.ts:195-196`,
+    cards with them (`server/drivers/grok-build/driver.ts:195-196`, now
+    `:197-198`,
     `server/drivers/acp/capabilities.ts:8`,
     `server/drivers/turn-mcp.ts:43-55`). But "the SDK raises no approval
     requests" (`server/drivers/grok-build/driver.ts:62-63`, `:203`). The
     reference turns off only the control of the local computer for this
-    reason (`:204`). So at Ask a Vapi call, a Telnyx text or a number
+    reason (`:204`). Since v0.1.196 (`b1eed9b1cb`) that control is off
+    only below Full access: the driver sets `localComputerFullAccessOnly:
+    true` with the same security comment (`grok-build/driver.ts:170-171` at
+    `68e42e6e61`), and `localComputerAllowed` allows a `"full-access"`
+    engine only on a Full access turn (`server/local-routing.ts:16-19`).
+    The person's MCP servers stay mounted at each level
+    (`server/drivers/acp/capabilities.ts:8`). So at Ask a Vapi call, a Telnyx text or a number
     purchase goes out with no "Approval needed" card, and it never reaches
     `autoVerdict` or the outbound guard (`server/auto-approve.ts:119`). The
     server mounts the person's servers for each engine with the capability
-    `customMcp`, with no condition on the level (`server/index.ts:7766-7768`). The
+    `customMcp`, with no condition on the level (`server/index.ts:7766-7768`,
+    `:7765-7767` at `68e42e6e61`). The
     release problem: "The approval model changed" (section 6 of
     `changelog.md`). The release v0.1.194 says that this engine has no
     approval cards. The rule of v0.1.176, a saved approval is "never
@@ -208,8 +221,17 @@ file. Each line of the reference here is at `26a102f16`.
     does not flag; (c) follow the reference and trust the reviewer of the
     engine.
   - Source: `server/drivers/grok-build/driver.ts:62-66`, `:195-196`,
-    `:203-204`; `server/drivers/acp/capabilities.ts:8`;
-    `server/drivers/turn-mcp.ts:43-55`; commits `b9f47c2692`, `08555d2757`.
+    `:203-204` at `26a102f16`; at `68e42e6e61` `:62-66`, `:197-198`,
+    `:170-171`; `server/drivers/acp/capabilities.ts:8`, `:17`;
+    `server/local-routing.ts:16-19`; `server/drivers/turn-mcp.ts:43-55`;
+    commits `b9f47c2692`, `08555d2757`, `b1eed9b1cb`.
+  - Note (batch 23): the reference now applies the same idea as this
+    proposal to the control of this computer. A capability value
+    (`"full-access"`) says that the engine raises no approval requests, and
+    the server allows the risky surface only at Full access
+    (`server/contracts.ts:302-304`). It does not apply the idea to the
+    person's MCP servers. So the proposal stands, and option (a) can follow
+    the shape of `localComputerFullAccessOnly`.
 
 ## New facts from v0.1.195 for proposals that exist
 
@@ -222,7 +244,8 @@ file. Each line of the reference here is at `26a102f16`.
   `:1094` are at `96ff84455`. P1454 adds the SDK coding engine.
 - **P344 (a new hosted card reaches no bot).** Not overtaken, and wider. A
   bot can now use every server of the install, up to 100, not 20
-  (`server/mcp-registry.ts:117`, `:120-122`; `server/routes/bot-patch.ts:400-402`).
+  (`server/mcp-registry.ts:117`, `:120-122`; `server/routes/bot-patch.ts:400-402`,
+  `:424-426` at `68e42e6e61`).
   On a Team Cloud, a new sign-in card becomes the person's own at its first
   sign-in, but a key card stays the team's, because its key is a header
   value (`server/host/team-connections-host.ts:109-112`, `:516-519`). So a

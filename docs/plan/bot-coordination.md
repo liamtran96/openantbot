@@ -35,6 +35,9 @@ the reference project.
 - **Update of 2026-12-05:** Updated on 2026-12-05 to commit `26a102f16`,
   the tag v0.1.195. The new proposals are P1446 and P1447. Their lines are at
   `26a102f16`. 
+- **Update of 2026-12-07 (batch 23):** checked against `68e42e6e61`, the
+  tag v0.1.198. The new proposals are P1666 and P1667. The
+  main session gives them their P-numbers.
 - **The main finding:** one tool, `coordinate_bots`, gives all work. The
   sender ends its turn, and the runtime wakes it one time with all the
   results. The reference got there after three designs, and it still has
@@ -770,3 +773,96 @@ The update read `351b0d1471`, `c781add36b`, `7f492baf24` and
   `:9400`, `:10672-10673` → `:10665-10666`, `:4549` → `:4547`, `:11900`
   → `:11898`; `server/default-groups.ts:149` and `:168` are gone, `:223`
   → `:224`.
+
+## New proposals from batch 23 (catch-up to `68e42e6e61`)
+
+Batch 23 read the notes of batches 20 to 22 for this file. The research
+file has the section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
+Each line of the reference here is at `68e42e6e61`. The agent numbered the
+proposals with the prefix ZH-runtime. The main session gives the P-numbers.
+
+- **P1666 (decision, step 14 and the step of the link, with P1446
+  and P1447). Where a hand-off came from is a typed field of its row, and a
+  refusal at the link is a typed value.** The hand-off row stores
+  `origin: Here | FromPlace(PlaceId)` and the source that started the work
+  (`Person`, `Webhook`, `ApiKey`, `Guest`, `OutsideRuntime`, `Relay`). The
+  runtime writes them with the row, in one transaction. The link check
+  reads the two fields and returns
+  `LinkRefusal { NotOwners, OthersSignIn, NotPassedOn }`. The bot text and
+  the room text are rendered from that value.
+  - Follow the reference in the rules (`2bd1249da9`, v0.1.198):
+    - Work that came in from one place goes back only to that place
+      (`server/bot-link/link.ts:236-245`).
+    - With the flag `features.placesWorkTogether` on, work that a webhook,
+      a Bot API key, an outside runtime, a guest or a relay started stays
+      in its place (`server/bot-link/owner-lineage.ts:15-16`, `:55-74`).
+    - Each hand-off is checked again as it leaves (`link.ts:256-259`).
+    - The brief is masked before it crosses, and the sender is told
+      (`link.ts:229-235`, `:586`).
+  - **Problem in the reference:**
+    - The origin of a hand-off is worked out from the prefix of its root id
+      and from the record of the link (`cameFrom`, `link.ts:237`;
+      `farRoot`, `server/bot-link/far-side.ts:132`).
+    - So the far side must drop a hand-off whose id only looks like a root
+      of this place, with a regular expression on the id
+      (`FAR_ROOT_ID`, `far-side.ts:129`; `link.ts:350-351`).
+    - The refusal is an English string. The room finds its own text with a
+      map whose keys are those strings (`owner-lineage.ts:80-85`). A change
+      of one word in a refusal makes the room show the bot text.
+    - The release problem: "A secret or an access right in the wrong
+      place". The fix is in the tag. This is a judgment call, because the
+      weak point is the free text and the id prefix, not a known fault.
+  - Why: our rule in `AGENTS.md` asks for typed refusals, and a field set
+    at the write cannot be forged by an id.
+  - Options:
+    - a. Follow the reference: prefixes of the id and text refusals.
+    - b. The typed fields and the typed refusal above.
+- **P1667 (the step of rooms, with P229). On Auto, the bot that the
+  person last named alone is stored on the room thread.** Follow the
+  reference in the rule (`ff96b03457`, v0.1.198): in a room thread on
+  Auto, a line with no reply target goes to the bot that the person last
+  named alone. A line that names two or more bots does not change it
+  (`server/room-routing-members.ts:27-42`; `server/index.ts:10577`). Our
+  version: the room thread has the field `addressed_bot`. The store writes
+  it with the person's line that names one bot, in the same transaction.
+  The router reads the field.
+  - **Problem in the reference:** the host reads the whole thread and
+    walks it back, and it parses the mentions of each line of the person
+    until a line names a bot (`server/index.ts:10577`,
+    `room-routing-members.ts:34-40`). In a long thread where the person
+    names nobody, each line of the person reads all the history. The same
+    tag has fixes for a server that stalls on bots with thousands of
+    threads or lines (`5ccd26e9ad`, `4f8ee4ec0d`). The release problem:
+    none by name. This is a judgment call. The cost is derived from the
+    code and not measured.
+  - Options:
+    - a. Follow the reference: the walk back at each line.
+    - b. The stored field above.
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+- **P1287 and P1446 (bridged work).** The mask of a hand-off result now
+  uses the scope of the child bot (`server/index.ts:3922`, `6a5d8a1370`).
+  The result still comes back into the sender's thread. So option c of
+  P1287 stays better than the reference.
+- **P820 (pictures of a hand-off).** The capability `nativeImageInput`
+  also gates a setting of the bot: an image route is refused with "This AI
+  cannot receive images." when its engine does not take images
+  (`server/routes/bot-patch.ts:254-256`, `f655fd89e6`, v0.1.197). The two
+  turn paths read the capability at `server/index.ts:7500` and `:9578`.
+  The gate is a capability, never a name, as P820 asks.
+- **P224 (each wait has a limit).** The wake note of a sleeping Cloud is
+  now at `server/bot-link/link.ts:216-220`, and its receipt at `:599`. The
+  set `waking` is still at `server/bot-link/link-peers.ts:39`.
+- **P946 and P947, P182 (the room side).** `server/host/bot-link-rooms.ts`
+  now refuses a room turn of a far member when the line came from another
+  place or from someone who is not the owner (`:205-208`). The busy sources
+  did not change.
+
+## Corrections for the research files (v0.1.198)
+
+- `server/bot-link/link.ts` and `server/host/bot-link-rooms.ts` moved again
+  after `2bd09a761d`. The research file has a table of the moved lines in
+  its batch 23 section, and a note in place at the claim "do not move".
+- `server/host/outside-lineage.ts`: `:118` → `:119`, `:19-154` →
+  `:20-166`, `:23-24` → `:24-25`, `:75` → `:76`, `:150` → `:157`.

@@ -5,6 +5,11 @@ across servers: an admin saves a teammate on another server (address and Bot
 API key), and local bots give it work with `coordinate_bots`". Group:
 later. Crates: `bot-core`, `bot-engine`.
 
+Batch 23 (2026-12-07) read no new range. It applied the notes of batches
+20, 21 and 22 for this file, each checked at `68e42e6e61`, in the section
+"Changes up to `68e42e6e61` (v0.1.198), batch 23". A line that it
+corrected in an older section has the mark "(corrected in batch 23)".
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. This update
 read only the commits of the range `2bd09a761d..68e42e6e61` that worktree
 `update-link-apps-198` owns. It covers only their changes (section
@@ -137,7 +142,9 @@ v0.1.187".
 
 Two of the rows are not about the remote teammate. They are about the bot
 link: the link between the person's own computer and the person's Cloud
-(`server/bot-link/`). This file says that the bot link is not in this
+(`server/bot-link/`). (Corrected in batch 23: since v0.1.196 the bot link
+also links an own server and a computer, and one place can hold several
+links. See "Changes up to `2bd09a761d`".) This file says that the bot link is not in this
 feature (see "What this file adds to earlier research"). No research file
 of ours covers the bot link. The rows of `own-home.md` for it in
 [`reference-features.md`](../reference-features.md) are "not planned". The
@@ -551,7 +558,7 @@ link now also links an own server and a computer.
 | The well-known descriptor says `botLink: 3` when `botLink.accepts()` is true and the place is not a Team Cloud | `9165ea9c54` | v0.1.196 | `server/environment.ts:145`; `server/index.ts:12398`, `:12433`; `server/host/bot-link-host.ts:197` | bot-link rows |
 | One dialer for each dialer link. A dialer that is not a Cloud has `sleeps: false`: it never parks on a 503 "asleep". `wanted(person, peer)` wakes only the dialer of that peer ("Security: work for another place never wakes this one"). Only traffic for its own peer ends a held exchange early. File transfer is kept for each peer, and "a link of its own never falls back to the first link's transfer, which would send its files to another place" | `9165ea9c54` | v0.1.196 | `server/bot-link/dial.ts:139-140`, `:146-148`, `:211`, `:310`, `:343-362`; `link.ts:144-147` | bot-link rows |
 | `dropPeer` ends one link and keeps the others. For a dialer link that was not told, it writes the target into `bot-link-ended.json`. `endDial` drops one dialer link, or calls `off` when it is the only link. `off` revokes the session of every peer, not only on an acceptor | `9165ea9c54` | v0.1.196 | `link.ts:459-461`, `:465-484`, `:487-491`, `:495-517` | bot-link rows |
-| `role()` of the place gives `dialer` when the place dials any peer, then `acceptor` when a place asks it, else null: "one that asks any place answers `dialer`, so what limits work from the places it asks (far-side.ts) holds for a place that is also asked" | `9165ea9c54` | v0.1.196 | `link.ts:673-675`; users `server/index.ts:1405`, `server/host/linked-roster.ts:92`, `:109` | bot-link rows |
+| `role()` of the place gives `dialer` when the place dials any peer, then `acceptor` when a place asks it, else null: "one that asks any place answers `dialer`, so what limits work from the places it asks (far-side.ts) holds for a place that is also asked" | `9165ea9c54` | v0.1.196 | `link.ts:673-675` at `2bd09a761d`, `:719` at `68e42e6e61`; users `server/index.ts:1405`, `server/host/linked-roster.ts:92`, `:109` | bot-link rows |
 | `GET /api/bot-link` adds `links[]`: key, role, kind, environmentId, name, online, bots, seenAt, and for a dialer its address, account, `asleep` and `needsPairing`. It shows no token | `9165ea9c54` | v0.1.196 | `link.ts:688-696`; `routes/bot-link.ts:119-125` | bot-link rows |
 
 **The data of the bot link at `2bd09a761d`** (`server/bot-link/link-state.ts`,
@@ -631,7 +638,7 @@ read completely):
 8. **Names from untrusted input.** The name in a hello is still
    `placeSchema` (`trim().min(1).max(120)`, `protocol.ts:53-54`). The
    roster calls each far place that is not a Cloud "on this computer"
-   (`linked-roster.ts:106-107`). So a bot reads a linked server as a
+   (`linked-roster.ts:106-107`, `:105-106` at `68e42e6e61`). So a bot reads a linked server as a
    computer.
 9. **The trust of a local caller.** The switch is `local(auth)`:
    `auth.kind === "loopback" && auth.trust !== "service" && !CLOUD_HOME &&
@@ -852,6 +859,42 @@ move, and lines from about 7494 move by -1 or -2. So 485, 648, 2749, 3831,
 `linkSourceProblem` `:13442`, `endTurn` `:13580`, `rootId` `:13583`).
 `handoffContext` is now `:13584` and has the new field `notOwners`.
 `server/index.ts` has 15150 lines.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. Batch 23 read no new range for this file.
+It applied the notes of batches 20, 21 and 22 that name this file, and it
+checked each one against the code at `68e42e6e61`. Most notes were
+already in this file. The facts below are the rest. The files of the
+remote teammate and `server/bot-api-host.ts` have no diff from `26a102f16`
+to `68e42e6e61`.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The page of this computer can read the models of a My Cloud bot: `GET /api/places/:key/models`. Only the app's own window gets an answer, and only a GET. The proxy reads `${origin}/api/instances` on the place with the owner session, `redirect: "error"` and a time limit. It keeps the background header when the page sends it | `339aad71f2` | v0.1.198 | `shared/place-ids.ts:35-41`; `server/places/place-proxy.ts:270-272` (`ownWindow`), `:375-391`, `:453`, `:457`, `:463` | none (the place proxy, not the remote teammate) |
+| The answer is built again field by field. It keeps only engines that are ready there (`state: "available"`, not `authenticated: false`), no engine with a `policy`, and no model with `orgBlocked` or `needsCliUpdate`. At most 100 engines, 2,000 models and 50 variants. A custom icon must be a PNG, JPEG or WebP data URL of at most 200,000 characters. The comment says that "this page gets none of" the account, the plan, the CLI path or what to install | `339aad71f2` | v0.1.198 | `server/places/place-models.ts:1-5`, `:9-11`, `:38-42`, `:45-58`, `:60-81`, `:83-85` | none |
+| The page sets the model of a conversation through the forward of `PATCH /api/bots/:id/tasks/:tid` that exists. No other setting of the bot goes through. The e2e test checks that the answer has no token and no address of the place | `339aad71f2` | v0.1.198 | `server/places/place-proxy.ts:12-13`, `:56`; tests `server/places/place-proxy.e2e.test.ts:109-123`, `server/places/place-proxy.test.ts` (five new cases) | none |
+| Only My Cloud is accepted, as at `26a102f16`. The set `ACCEPTED` is now `server/places/place-proxy.ts:30` (`:24-26` at `26a102f16`) | `339aad71f2` | v0.1.198 | `server/places/place-proxy.ts:30`, `:459` | none (line only) |
+| At each start, `settle` marks the threads that outside work ran in. It now writes all marks in one batched save of the bots. A failed save keeps the marks in memory, and the next save of the bots writes them. Before, a failed save threw out of the start | `5ccd26e9ad` | v0.1.196 | `server/host/outside-lineage.ts:149-153`; `server/save-batch.ts:41-52` | none (the lineage that refuses outside work, section 3.4) |
+
+**Lent computers are not in this feature.** A note of batch 20 gave the
+route of a lent computer to this file (`40d92c8e76`, v0.1.194). A lent
+computer is the person's computer that a Cloud uses for its internet or
+its Chrome. It is not a remote teammate and not the bot link. The facts
+are for [`bot-box.md`](bot-box.md). Two lines moved: the open Chrome door
+closes at `server/host/browser.ts:323` (`:318-322` at `26a102f16`), and
+the typing session of a turn is noted at `server/index.ts:7581`.
+
+**A server can now receive a moved bot (`3d5fd40849`, v0.1.198).** The
+create route asks `arrivalRefusal` for a bot that arrives by a move, and
+refuses it with a 409 (`server/routes/bots-create.ts:131-132`). Moves are
+not planned, so this file records only the fact.
+
+**Lines of the text that a refused outside turn reads.** Section 3.4
+cites `server/host/outside-lineage.ts:12` for the text
+`OUTSIDE_STAYS_HERE`. At `68e42e6e61` the comment is `:12` and the text is
+`:13`.
 
 ## 2. Files read completely
 
@@ -1718,6 +1761,9 @@ The problems of section 5 that the reference has here:
 
 ## 9. Not verified
 
+- Batch 23 (`68e42e6e61`): the model button of the page (`src/`) for a
+  My Cloud bot was not read (backend only). The five new cases of
+  `server/places/place-proxy.test.ts` were read by their names only.
 - `allowedServerOrigin` (`electron/server-address.mjs`) and `addressClass`
   (`electron/egress-addresses.mjs`) were not read. Their rules come from
   comments and tests.
@@ -1739,7 +1785,8 @@ The problems of section 5 that the reference has here:
 - No test of the reference project was run.
 - After v0.1.187: what a requester does with a result that comes again
   after the requester itself restarted. Its waiting entries are in memory
-  (`server/bot-link/link.ts:191` at `fa1a92378`, `:145` at `26a102f16`),
+  (`server/bot-link/link.ts:191` at `fa1a92378`, `:145` at `26a102f16`,
+  `:156` at `2bd09a761d`, `:172` at `68e42e6e61`),
   and how the runtime asks again after a
   restart was not read.
 - After v0.1.187: whether the returned files of a result that crosses

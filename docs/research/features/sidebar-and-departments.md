@@ -538,6 +538,48 @@ correct for that commit.
 | `server/routes/sidebar-sections.ts` | `:48-57` | `:50-59` |
 | `server/routes/sidebar-sections.ts` | `:63` | `:65` |
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the section before against `68e42e6e61`. These files
+have no change from `26a102f16` to `68e42e6e61`:
+`server/section-context.ts`, `server/routes/sidebar-sections.ts`,
+`server/default-groups.ts`, `server/department-access.ts`,
+`server/routes/groups.ts` and `server/host/team-messages.ts`. So their
+lines in the tables above stay correct at `68e42e6e61`.
+
+1. **The rules of "Everyone" and of a department group.** The section
+   before says only "changed: Everyone" and gives one line of the access
+   rule. These are the rules at `68e42e6e61`:
+   - "Everyone" seats only the bots with the audience "everyone"
+     (`server/default-groups.ts:109-112`). The reason in the doc comment:
+     one restricted bot would narrow the room for each person.
+   - Past 8 such bots, it seats the Chiefs of each department. A
+     department with no Chief gives its first two bots (`:113-119`).
+   - With no such bot, "Everyone" is a room for people alone
+     (`server/bot-visibility.ts:289-290`).
+   - `narrowedEarlier` finds a group that an older server narrowed. That
+     is a group with an audience floor other than "everyone", or a cross
+     group with no bot that everyone sees (`server/default-groups.ts:122-126`).
+   - Security invariant: such a group is never widened. The server gives
+     it the name "<name> (earlier)", takes away its `defaultKind`, and
+     makes a new "Everyone" (`:131-143`). Its threads were written for the
+     narrower audience.
+   - `mayOpenDepartmentGroup` lets in the owner, an admin and a team
+     person on the department's list. A person who only sees a bot of the
+     department may not open its group. A service loopback may not open it
+     (`server/department-access.ts:85-91`).
+   - A refused caller gets 404 "No such department"
+     (`server/routes/groups.ts:73-74`). The server uses this check only on
+     a Team Cloud (`server/index.ts:12020`).
+2. **Lines that moved.** The people-only skip `server/index.ts:11898` is
+   now `:11897`. This is the only cited line of this file that moves in
+   the range.
+
+Files read for this section: `server/default-groups.ts` `:109-143`,
+`server/department-access.ts` `:85-91`, `server/routes/groups.ts`
+`:70-76`, `server/bot-visibility.ts` `:286-291`, and `server/index.ts`
+`:11897`, `:12020`, all at `68e42e6e61`.
+
 
 ## 2. Files read completely
 

@@ -23,6 +23,11 @@ this file.
   to `26a102f16` (v0.1.194, v0.1.195)", to the tag v0.1.195. The new
   proposals are P1405 to P1408. New facts for P135, P136, P137 and P138 are
   in their own section at the end. No proposal is overtaken.
+- **Update of 2026-12-07 (batch 23):** the research file has the section
+  "Changes up to `68e42e6e61` (v0.1.198), batch 23". The ask of the
+  steering CLI engine came back in v0.1.196 (`9364a21d41`), so the P137
+  fact of v0.1.195 is corrected. The lines that moved are corrected in
+  place. No new proposal, and no proposal is overtaken.
 - **The main finding:** the reference makes a question from the same event
   as an approval. Only `requestType` and `questions[]` are different
   (`server/index.ts:6433-6436`). Only the answer of the person settles a
@@ -290,7 +295,8 @@ order of its table.
     in was archived or closed" (`server/host/archived-waits.ts:5`), the
     watch and the start sweep (`:15-41`, `:36-41`), `releaseParkedIn`
     (`server/runtime-coordinator.ts:444-452`), and the `close_thread` rule
-    (`server/routes/internal-threads.ts:200-203`), commit `6315200f50`.
+    (`server/routes/internal-threads.ts:204-208` at `68e42e6e61`), commit
+    `6315200f50`.
   - The release problem: 1, "A turn or a wait that does not end"
     (v0.1.194). Before, a question in an archived thread waited until the
     72-hour close, or with no limit in a root.
@@ -338,17 +344,20 @@ order of its table.
   (`server/drivers/claude-asks.ts:62`). A Claude permission ask has a
   default of 15 min, and then gets a deny with a note (`:28-29`, `:46`).
   The ACP 15-minute timer of the `interaction_` question is still there,
-  now at `server/drivers/acp/core.ts:661`, with the `interaction_` test at
-  `:579`. The cites `server/drivers/claude.ts:448`, `:511` of P136 are now
+  now at `server/drivers/acp/core.ts:662`, with the `interaction_` test at
+  `:580` (lines at `68e42e6e61`). The cites `server/drivers/claude.ts:448`, `:511` of P136 are now
   `claude-asks.ts:46`, `:62`.
 - **P135.** Since v0.1.195 the Claude `answer` refuses a reply whose kind
   does not match: a question takes only `answer`, and a permission never
   takes `answer` (`server/drivers/claude-asks.ts:74-80`, `:77`). The
   elicitation cite `server/drivers/claude-elicitation.ts:88` of the
   v0.1.193 facts is now `:80`.
-- **P137.** Two drivers of the cited kind are gone: Cursor and the
-  steering engine (commit `08555d2757`, v0.1.194). The SDK coding engine
-  that replaced them "raises no approval requests"
+- **P137.** The Cursor driver is gone (commit `08555d2757`, v0.1.194).
+  The steering engine was removed in the same commit and came back in
+  v0.1.196 (`9364a21d41`). At `68e42e6e61` its ask builds the answer from
+  the person's picks only, keyed by question text, and returns `null` when
+  no question has an answer (`server/drivers/acp/grok.ts:438-452`,
+  `:451`). The SDK coding engine "raises no approval requests"
   (`server/drivers/grok-build/driver.ts:63`) and has no `askTool`.
 - **P1246.** The cites `server/index.ts:5549`, `:12001` are now `:5546`,
-  `:11999`.
+  `:11998` at `68e42e6e61`.

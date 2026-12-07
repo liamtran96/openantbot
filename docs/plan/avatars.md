@@ -422,11 +422,11 @@ Decide P710 first.
   - The environment of each engine process does not get the three
     image-only variables `OMB_OPENAI_IMAGE_KEY`, `OMB_CUSTOM_IMAGE_KEY` and
     `OMB_GEMINI_IMAGE_KEY`: "spawned engine CLIs must never inherit them"
-    (`server/credential-env.ts:4`, `:31-33`, `:57-60`).
+    (`server/credential-env.ts:4`, `:33-35`, `:59`, `:69-75`).
   - The xAI and OpenRouter image keys are the engine keys `xai.key` and
     `openrouter.key` (`server/image-generation.ts:98`, `:113`). They reach
-    the Grok and OpenRouter engines on purpose (`server/config.ts:1116`,
-    `:1121`). The UI says so: "This is the same Grok (xAI) key as under
+    the Grok and OpenRouter engines on purpose (`server/config.ts:1081`,
+    `:1086`). The UI says so: "This is the same Grok (xAI) key as under
     API keys" (`src/locales/en.json:10871-10872`).
   - The window gets booleans. An admin also gets `last4` of a key of 12 or
     more characters. A client session gets no `last4`
@@ -439,9 +439,10 @@ Decide P710 first.
     body is never returned (`server/image-generation.ts:312-317`).
 - **Problem in the reference (where the keys are kept):** the keys are
   plain text in `config.json` and in each config backup
-  (`server/config.ts:990`; `server/config-backup.ts:103`). Three sources
+  (`server/config.ts:953-954`; `server/config-backup.ts:103`). Three sources
   can hold them: the file, the environment and the desktop store
-  (`server/config.ts:715`, `:750-753`, `:793-795`). The release problem:
+  (`server/config.ts:718`, `server/image-generation-config.ts:83-89`,
+  `server/config.ts:759-761`). The release problem:
   "A secret or an access right in the wrong place" ("Cloud secrets over a
   pipe, not the environment", v0.1.92; "each bot reaches only its own AI
   account's sign-in", v0.1.181).
@@ -463,7 +464,7 @@ Decide P710 first.
   > image-only key. The xAI and OpenRouter keys are the keys of those
   > engines, so those two engines get them, as in the reference. An error
   > from a provider names only the provider, the HTTP status and the
-  > model, never its body. The reference: `server/credential-env.ts:4-60`,
+  > model, never its body. The reference: `server/credential-env.ts:4-75`,
   > `server/image-generation.ts:98`, `:113`, `:312-317`,
   > `server/routes/image-tools.ts:97-104`.
 

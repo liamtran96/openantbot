@@ -372,7 +372,10 @@ answer. Three older proposals get new facts:
   (`packages/phone-protocol/src/approval-mode.ts:24`, `:45`), and
   `shared/engine-images.ts:40` still tests the removed `<engine>` ACP driver.
   This is the problem that P422 names: a list of names goes out of date
-  when the engines change.
+  when the engines change. Correction for `68e42e6e61`: `9364a21d41`
+  (v0.1.196) brought that driver back. Both lists name it again, and the
+  branch at `shared/engine-images.ts:40` runs again. So the lists changed
+  by name twice in two releases, which makes P422 stronger.
 
 - **P1455 (plan, the new step group 2, `bot-core`). A bot on a removed
   engine stays, and asks the person to choose an engine.** Follows the
@@ -399,15 +402,22 @@ answer. Three older proposals get new facts:
     (`server/drivers/grok-build/driver.ts:62-65`). The profile still shows
     Ask. The levels of each engine are lists of driver names
     (`packages/phone-protocol/src/approval-mode.ts:24`, `:45`), and
-    v0.1.194 had to edit them. The release problems: "The approval model
+    v0.1.194 had to edit them. v0.1.196 had to edit them again when the
+    CLI engine came back (`9364a21d41`). The release problems: "The approval model
     changed" (v0.1.99, v0.1.115; v0.1.194 says "There are no `<app>`
     approval cards on `<engine>`"), and "Sign-in to an engine, and engine
     CLIs that change" (one engine driver replaced in v0.1.14 and v0.1.51,
     and two engines removed in v0.1.194).
+  - New fact of `68e42e6e61`: the level now also decides if the bot on
+    this engine may control the person's own computer. The driver states
+    `localComputerFullAccessOnly: true` (`driver.ts:170-171`, `b1eed9b1cb`,
+    v0.1.196), and only a turn at Full access may control this computer
+    (`server/local-routing.ts:16-19`). This is a capability flag, the shape
+    that P1456 asks for. The profile text of the level should say it too.
   - Why: better than the reference. The person reads the real guard of
     the bot. A new engine states its own capability, so no list goes out
     of date.
-  - Source: `server/drivers/grok-build/driver.ts:62-65`, `:203-204`;
+  - Source: `server/drivers/grok-build/driver.ts:62-65`, `:170-171`;
     `packages/phone-protocol/src/approval-mode.ts:22-26`, `:41-46`;
     `shared/engine-images.ts:40`.
 - **P1457 (plan, the new step group 2, `bot-core`). "Switch them too"

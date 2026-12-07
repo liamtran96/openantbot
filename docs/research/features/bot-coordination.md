@@ -838,7 +838,7 @@ This section gives what changes a hand-off.
    (`server/index.ts:3686`).
 3. **The team's own rules (`7f492baf24`, v0.1.194).** On a Team Cloud,
    blocks and `only` and `never` lists refuse a hand-off before any other
-   check, in a room too (`server/host/room-access.ts:37-38`;
+   check, in a room too (`server/host/room-access.ts:35-36` at `68e42e6e61`;
    `server/peer-roster.ts:181-183`). An `also` exception lets a bot past
    the department rule, but never across the bridge
    (`server/department-wall.ts:47-51`).
@@ -991,6 +991,8 @@ section gives what changes the work between bots.
      and `:511` are now `:351` and `:543`.
    - `server/host/bot-link-rooms.ts:49-60`, `:225`, `:227` and
      `server/host/linked-roster.ts:25-31`, `:74-80`, `:98-103` do not move.
+     (At `68e42e6e61` the `bot-link-rooms.ts` lines moved again. See
+     "Changes up to `68e42e6e61`", the table of moved lines.)
      Lines 50, 75 and 239 of `bot-link-rooms.ts` change in place (the kind
      `server` and the peer for `wanted`).
    - `server/index.ts`: lines 717 to 916 and lines from 7669 move by +1.
@@ -1000,6 +1002,106 @@ section gives what changes the work between bots.
      lent computer), and `lends` is still computed on that line.
    - `server/store.ts:157` changes in place: `home.kind` is now
      `"computer" | "cloud" | "server"`.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20 to 22 that name this file. Each
+line is at `68e42e6e61` (the tag v0.1.198), unless a line names another
+commit. The runtime and the coordinator did not change in
+`26a102f16..68e42e6e61` (see [`assignment-runtime.md`](assignment-runtime.md),
+"Changes up to `68e42e6e61`").
+
+1. **Work from one place goes back only to that place** (`2bd1249da9`,
+   #8769, first in v0.1.198). The new file
+   `server/bot-link/owner-lineage.ts` (85 lines) decides what may cross a
+   link. Most of it acts only when the flag `features.placesWorkTogether`
+   is on, and the flag is off by default (`owner-lineage.ts:30-31`, `:56`;
+   `server/index.ts:1403`; `server/config.ts:214`).
+   - **Who started the work.** With the flag on, work that a webhook, a
+     Bot API key, an outside runtime, a guest or a relay started stays in
+     its place (`owner-lineage.ts:15-16`, `:55-74`). A follow-up of a wait
+     that the person's own turn set still counts as the person's work
+     (`:45-48`, `:73`). The source is the origin that the runtime recorded,
+     never the words of a turn (`:7-10`).
+   - **Another sign-in.** With the flag on, while someone other than the
+     owner can sign in to this place, no work leaves it (`:51`, `:59`).
+   - **No pass to a third place.** Work that came in from one place goes
+     only back to that place (`staysHere`, `server/bot-link/link.ts:236-245`).
+     This check does not read the flag. It returns null while the place
+     has fewer than two links (`:242`). The origin comes from the prefix of
+     the root id and the record of the hand-off (`cameFrom`, `:237`;
+     `server/bot-link/far-side.ts:124-133`).
+   - **Where it is checked.** `coordinate_bots` refuses with
+     `context.notOwners ?? staysHere(...)` (`link.ts:580`), and the host
+     sets `notOwners` for each turn (`server/index.ts:13584`). Each
+     hand-off is checked again as it leaves, whoever queued it
+     (`link.ts:256-259`). A room turn of a far member is checked in
+     `memberTurn` (`server/host/bot-link-rooms.ts:205-208`).
+   - **Masked briefs.** With the flag on, the brief and `done_when` are
+     masked before they cross (`crossing`, `link.ts:229-235`). When the
+     mask changed a word, the receipt tells the sender with `MASKED_TOLD`
+     (`:56`, `:586`).
+   - **Ids that look like roots of this place.** The far side drops a
+     hand-off whose id starts with `from-`, `here-` or `room-`
+     (`link.ts:350-351`; `FAR_ROOT_ID`, `far-side.ts:129`).
+   - The refusals are English strings. A room shows its own text, which a
+     map finds by the refusal string itself (`owner-lineage.ts:18-23`,
+     `:80-85`).
+2. **The result row of a hand-off masks under the child's scope**
+   (`6a5d8a1370`, v0.1.198; `server/index.ts:3922`). The details are in
+   [`assignment-runtime.md`](assignment-runtime.md), "Changes up to
+   `68e42e6e61`", item 1.
+3. **The bot of an event.** The host takes the bot of the thread first,
+   then the room speaker (`eventBotId`, `server/index.ts:6237`). That bot
+   decides the mask of the reply text, the tool output and the tool input
+   (`:6287`, `:6391`, `:6408`; commit `6a5d8a1370`). A stored bot message
+   is masked under its author (`server/store.ts:1122`, `:1144`).
+4. **On Auto, the bot that the person named keeps the room thread**
+   (`ff96b03457`, #8737, first in v0.1.198). `lastAddressedBot` walks the
+   thread back over the text lines of the person. It skips a line that
+   names no bot. It stops at the first line that names a bot. When that
+   line names one bot, that bot takes the reply. When it names two or
+   more, the room rule applies (`server/room-routing-members.ts:34-40`).
+   So the walk reads the whole thread only when no line of the person
+   names a bot. The host uses it only
+   on Auto, in chat mode, in a thread that is not the main thread, and for
+   a line with no reply target (`server/index.ts:10577`). Before, the reply
+   went to the bot that spoke last, which can be a teammate that the named
+   bot handed work to. The faces in the room header are UI only.
+5. **`settle()` of the outside lineage writes one batched save**
+   (`5ccd26e9ad`, v0.1.196). At each start `settle` runs inside
+   `batchSaves` (`server/host/outside-lineage.ts:149-153`), and the old
+   body is `settleRuns` (`:155-166`). A failed save leaves the marks in
+   memory and does not stop the start. The next save of the bots writes
+   them (`server/save-batch.ts:40-51`). The file has 173 lines.
+6. **The folder of a bridged hand-off.** `inMyFolderCwd` is at
+   `server/bot-cwd.ts:56-64` (the doc comment and the body). The file did
+   not change. The cite `:57-62` above is the body only.
+7. **The park of a thread's question.** The archive of a thread ends a
+   parked question in it (`releaseParkedIn`,
+   `server/runtime-coordinator.ts:449-452`). The facts are in
+   [`assignment-runtime.md`](assignment-runtime.md), "Changes up to
+   `26a102f16`", item 1.
+8. **Problems of section 5 of `changelog.md`.** Item 1 is "A secret or an
+   access right in the wrong place". The fix is in the tag, but most of it
+   is off by default. Item 4 has no release problem by name.
+
+Lines of the section "Changes up to `2bd09a761d`" that moved:
+
+| Cite at `2bd09a761d` | Line at `68e42e6e61` |
+|---|---|
+| `server/bot-link/link.ts:200-204` (the wake note) | `:216-220` |
+| `server/bot-link/link.ts:555` (the receipt) | `:599` |
+| `server/bot-link/link.ts:351`, `:543` (`coordinator.enqueue`) | `:391`, `:587` |
+| `server/bot-link/link.ts:675` (`role()`) | `:719` |
+| `server/bot-link/link.ts:144-147` (the transfer of a link) | `:160-163` |
+| `server/host/bot-link-rooms.ts:49-60` | `:50-61` |
+| `server/host/bot-link-rooms.ts:225`, `:227`, `:239` | `:233`, `:235`, `:247` |
+| `server/bot-link/link-peers.ts:39` | did not move |
+| `server/host/linked-roster.ts` | did not change |
+
+The lines of `server/index.ts` at `2bd09a761d` move by -2 from `:857` to
+`:2668` and from `:7483` on. Lines `:2669` to `:7482` do not move.
 
 ## 2. Files read completely
 
@@ -1223,7 +1325,10 @@ is the bearer, not a field of the body. The answer is the JSON of
    3. explicit @mentions. A picked id breaks a tie between two bots with the
       same name. A typed name that two members share is refused.
    4. a quoted reply (`replyToId`) to a bot's message goes to that bot.
-   5. `defaultResponder`.
+   5. `defaultResponder`. (Changed in v0.1.198: on Auto, in a room thread
+      that is not the main thread, a line with no reply target goes to the
+      bot that the person last named alone. See "Changes up to
+      `68e42e6e61`", item 4.)
 8. **Skip held members** with one note. With no responder left, the room
    posts "No active room members can respond — restore an archived bot or add
    an active member." (`server/index.ts:10706-10722`).
@@ -1994,7 +2099,8 @@ the choice between `notAsked` and "the requester decides".
    nearest bot with Chief powers.
 2. Stop with no level when there is no Chief, the sender or the Chief is the
    target, or the work started outside (`handsNoLevel`,
-   `server/host/outside-lineage.ts:118` at `238f2c67e`, changed in v0.1.187).
+   `server/host/outside-lineage.ts:118` at `238f2c67e`, changed in v0.1.187;
+   `:119` at `68e42e6e61`).
 3. Take the level of the Chief's conversation. Custom counts as Auto. Try
    Full, Auto, Edits, from the highest that is not above the Chief's. Skip
    each that is not above the recipient's own. Take the first that the
@@ -2048,7 +2154,8 @@ the choice between `notAsked` and "the requester decides".
    text (`server/peer-provenance.ts:12-58`, `server/index.ts:874-884`). The
    person behind a hand-off is written one time in `handed-people.json`
    (mode 0600, 30 days, 20,000 entries) (`server/host/acting-person.ts:18-81`).
-7. **Outside lineage** (`server/host/outside-lineage.ts:19-154`): work that
+7. **Outside lineage** (`server/host/outside-lineage.ts:19-154`; `:20-166`
+   at `68e42e6e61`): work that
    started outside marks its threads `outside` for good. Such work can reach
    only marked threads and passes no level. At start, `settle()` marks the
    threads again. Since `41d5e8626`, `outsideEvent(run)` decides what an
@@ -2057,7 +2164,10 @@ the choice between `notAsked` and "the requester decides".
    person's own turn has that record, so its follow-up does not mark its
    conversation `outside`, and its hand-offs can pass a level again
    (`server/host/outside-lineage.ts:23-24`, `:75`, `:150` at `238f2c67e`,
-   changed in v0.1.187). A wait with no record stays an outside event.
+   changed in v0.1.187; `:24-25`, `:76`, `:157` at `68e42e6e61`). A wait
+   with no record stays an outside event. Since v0.1.197 `settle()` writes
+   all its marks in one batched save (see "Changes up to `68e42e6e61`",
+   item 5).
 8. **Reach checks.** `roomHandoffProblem` runs 9 checks in order: the bot or
    room is gone, a private parent, setup, membership, a lane member left,
    the source membership, the same room in another thread ("Same-room work
