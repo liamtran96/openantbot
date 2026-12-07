@@ -1724,3 +1724,74 @@ number is P1649.
   changes the row "Secret given to a bot" of `docs/comparison.md`. A
   script compared each new quote with the release text.
 - The worktrees stay until their pull requests are merged.
+
+## Batch 23, started 2026-12-06
+
+The author asked if we updated all the backend changes of the newest
+release. The newest release was still v0.1.198, and batch 22 read it. Three
+gaps were open. First, `harness-upgrades`, `mentions` and `turn-limits` did
+not read v0.1.196 and v0.1.197. Second, nobody applied the "For other files" notes
+of batches 20, 21 and 22 (about 2,200 lines for about 60 research files).
+The author said "yes please" to a catch-up batch, and chose all four
+worktrees. The reference stays at the tag v0.1.198 (`68e42e6e61`).
+
+The commit `8a08cc1cba` (keep-warm) came after the tag. The author chose
+to wait for v0.1.199 for it.
+
+Each research file had one owner worktree, and each agent checked each
+old note again at `68e42e6e61` before it changed a file. A note is not
+pasted: some batch 20 notes said that the Grok CLI engine is gone, but
+v0.1.196 brought it back (`9364a21d41`).
+
+| # | Worktree | Research files | Estimate of the agent | Checks | Proposals | Pull request |
+|---|---|---|---|---|---|---|
+| 1 | `catchup-engines` | 21: engines, ACP, the driver contract, tool selection, approvals, the turn lifecycle, recovery, usage, context, chat, queue and steer, `turn-limits`, `harness-upgrades` | 3.5M to 6M | 4 of 4 match | P1652 to P1660 | #247 |
+| 2 | `catchup-store` | 16: the store, threads, backup, the headless server, file modes, flags, the composition root, settings, search, the event bus and 6 more | 5M to 9M (cheaper plan), used 0.83M | 4 of 4 match | P1649 to P1651 | #246 |
+| 3 | `catchup-security` | 15: security, the bot box, secrets, the vault, memory, skills, automations, MCP, apps and 6 more | 8M to 15M | 4 of 4 match | P1661, P1662 | #248 |
+| 4 | `catchup-team` | 23: team, coordination, the helper bot, the bot API, images, `mentions` and the backend parts of the UI pages | 8M to 14M | 4 of 4 match | P1663 to P1668 | #249 |
+
+The four totals were 25M to 44M, two to three times batch 22. The agents
+used much less: the store agent used 0.83M of its estimate. The status
+line showed 62% of the weekly limit left at the start and 47% at the end.
+The next free number is P1669.
+
+- What went wrong, and what to do next time:
+  - **Two worktrees at a time.** The main session approved all four. Then
+    the author said "just start 2 of them and then start 2 remaining".
+    Security and team stopped after about one minute and 1.5M tokens, and
+    started again from the beginning after engines and store. Ask the
+    author how many worktrees run at the same time before the approval.
+  - **The computer slept.** The `limits` reader of engines failed after
+    about 2 hours with `ENOTFOUND`, and the lead stopped with it. It ran
+    again from its report the next morning. Keep the computer awake
+    (`caffeinate -i -t <seconds>`) for the whole batch.
+  - **The watcher.** It read a finished workflow panel as busy for the
+    whole night, and it read an open workflow panel as idle once. It now
+    reads the whole screen, counts "to stop workflow" and "agents · " as
+    busy, and stops at "API Error".
+  - **The store agent read some of our files in parts.** It offered a
+    second pass (0.6M to 1M). The author chose to open the pull request
+    first. #246 names the files.
+- Findings that the author can want to see first:
+  - P1650 and P1651 are about the same problem: a restore copies the
+    switches of the backup over the switches of the destination, except
+    `sharedComputers` (`server/workspace-backup-policy.ts:21-39`). The
+    author can merge them.
+  - A list of skill opt-outs that cannot be read counts as empty, so the
+    next switch writes over it (`server/skill-library.ts:323-348`,
+    P1661).
+  - The security readers found two leaks in the code, and nobody ran
+    them. One is the personal key of the connected-apps provider that a local program
+    can take. The other is a place that the loopback switch names as a
+    computer.
+  - The batch 20 engine line map (`batch-20/team/D-engines-catalog.md`)
+    used the wrong base commit. A file that used it must check each line
+    by its content.
+- Not done:
+  - The agents of batch 23 left new "For other files" facts in their
+    reports. They are not applied. The reports are in `.research/batch-23/`
+    of the main checkout. Give them to the owner worktree of the next batch.
+  - `engine-process-lifecycle` was not checked against
+    `26a102f16..2bd09a761d`. `engines-and-accounts` sections 6 and 8 were
+    read by search only.
+- The worktrees stay until their pull requests are merged.
