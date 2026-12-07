@@ -91,7 +91,7 @@ Special terms, each explained one time:
 - **Engine hook.** A command that Claude Code runs at fixed events of its
   own, for example after each tool call. The reference project registers a
   small helper program as that command. The helper sends the event to the
-  server (`server/drivers/claude-hooks.ts:1-19`,
+  server (`server/drivers/claude-hooks.ts:1-19`; `:5-23` at `68e42e6e61`,
   `server/hooks/omb-hook.ts:1-83`).
 - **Full result.** The complete output of one tool call. Without hooks, the
   server sees only a preview that the driver cut. With hooks, the server
@@ -416,6 +416,35 @@ The lines of `server/store.ts`, `server/message-db.ts`, `server/system-prompt.ts
 and of the cited tests do not move in this range. The lines of
 `server/index.ts` are not mapped (section 9).
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20 to 22 that name this file. Each
+line is at `68e42e6e61` (the tag v0.1.198). `server/drivers/claude-hooks.ts`
+(54 lines) and `server/drivers/openai-chat.ts` did not change in
+`26a102f16..68e42e6e61`.
+
+1. **The digest masks the reply and the error under the bot's scope**
+   (`6a5d8a1370`, #8718, first in v0.1.198). `buildTurnDigest` now calls
+   `redactSecretsInText(input.reply, input.botId)` and the same for the
+   error (`server/digest.ts:87-88`). With a bot id, only the held values of
+   that bot and of the bots that share its browser are masked. Before, every
+   held value was masked (`shared/redact.ts:149-157`). The pattern masks do
+   not change. The lines of `server/digest.ts` do not move, so
+   `:120-122` and `:138`, `:147-151` still hold.
+2. **Cites of the hooks file corrected in place.** At `26a102f16` the file
+   has 54 lines, and four lines at its top moved each cite of the function
+   by +4 (`claude-hooks.ts:1-3` are the imports). The function is `:5-23`,
+   the comment on `args` is `:8-13`, the comment on the background hook is
+   `:14-16`, the hook list is `:17-22`, and `PostToolUse` is `:18`. The
+   person's own hooks are `:35-54`. Each old cite of the file has a note in
+   place.
+3. **The cite of the chat API driver.** The tool rows get an `itemId` at
+   `server/drivers/openai-chat.ts:852` and `:856`. The cite `:816`, `:877`
+   in section 8 is at `fcce0b6de`, and it has a note in place.
+4. **No problem of section 5 of `changelog.md` is new.** Item 1 narrows a
+   mask. It is the theme "A secret or an access right in the wrong place"
+   only if a reply holds a value that is held for another bot.
+
 ## 2. Files read completely
 
 Line counts are the lengths of the files. "Ranges" means that only those
@@ -459,7 +488,7 @@ lines were read.
 | `server/hooks.e2e.test.ts` | 250 |
 | `server/proxy-paths.ts` | 31 |
 | `server/bot-box/env.ts` | 94 |
-| `server/drivers/claude-hooks.ts` | 19 |
+| `server/drivers/claude-hooks.ts` | 19 (54 at `26a102f16` and at `68e42e6e61`) |
 | `server/drivers/claude-bot-settings.test.ts` | 113 |
 | `server/drivers/claude.ts` | ranges 300-400, 1060-1140, 1260-1270, 1920-1945 of 1989 |
 | `server/drivers/codex.ts` | ranges 67, 560-568, 1172-1200, 1340-1346, 1525-1583 of 1583 |
@@ -698,7 +727,8 @@ Set-up of a turn:
 6. It writes the hook list into the private `--settings` file
    (`:1099-1108`). Since v0.1.195 the driver gives the path of that file to the
    Claude Agent SDK as its option `settings`
-   (`server/drivers/claude.ts:1011` at `26a102f16`, changed in v0.1.195). The list (`server/drivers/claude-hooks.ts:13-18`):
+   (`server/drivers/claude.ts:1011` at `26a102f16`, changed in v0.1.195). The list (`server/drivers/claude-hooks.ts:13-18`;
+   `:17-22` at `68e42e6e61`):
 
    | Event | Matcher | Mode | Claude Code limit |
    |---|---|---|---|
@@ -710,9 +740,10 @@ Set-up of a turn:
    `PostToolUse` runs in the background because Claude Code holds a tool
    result until each waiting hook exits, and each hook is a new process.
    Version 2.1.308 kills a background hook at its limit, so it gets 60 s
-   (`claude-hooks.ts:10-12`).
+   (`claude-hooks.ts:10-12`; `:14-16` at `68e42e6e61`).
 7. On POSIX the command is one shell line with single quotes. On Windows it
-   uses `args`, which needs Claude Code 2.1.139 (`claude-hooks.ts:4-9`).
+   uses `args`, which needs Claude Code 2.1.139 (`claude-hooks.ts:4-9`;
+   `:8-13` at `68e42e6e61`).
 8. The token folder is mounted read-only into the sandbox of the bot
    (`claude.ts:1267`). `OMB_HOOK_TOKEN_FILE` is on the allow list of the
    sandbox environment (`server/bot-box/env.ts:31`).
@@ -820,8 +851,8 @@ The late-result window (`server/host/late-tool-results.ts`):
 | Item of the plan | State | Evidence |
 |---|---|---|
 | 0.1 A work digest for each turn | Built, changed | `server/digest.ts`, `server/index.ts:5432-5505`. Coverage is `full`/`preview`/`none`, not `chips`. Files come from one diff with a 3 s limit, not a second snapshot. The digest also has `error`, `toolCalls`, `toolsDropped` and `memoryDropped` |
-| 0.2 `PostToolUse`: redact, write, dedupe | Built | `claude-hooks.ts:14`, `index.ts:5413-5427` |
-| 0.2 `PreToolUse` filters for noisy commands | Not built | No `PreToolUse` in `claude-hooks.ts:13-18` |
+| 0.2 `PostToolUse`: redact, write, dedupe | Built | `claude-hooks.ts:14` (`:18` at `68e42e6e61`), `index.ts:5413-5427` |
+| 0.2 `PreToolUse` filters for noisy commands | Not built | No `PreToolUse` in `claude-hooks.ts:13-18` (`:17-22` at `68e42e6e61`) |
 | 0.2 `PreCompact` guidance | Partly | A chip only (`index.ts:5396-5401`). The plan found that `PreCompact` cannot add context (plan `:380-385`) |
 | 0.2 `SessionStart` re-send of digests | Built | `index.ts:5402-5410` |
 | 0.2 `Stop` hook | Not built | `digests.md:37`. The comment in `scripts/bundle-server.mjs:53-54` still names `Stop`. It is out of date |
@@ -1091,7 +1122,8 @@ proposals of this file.
 5. **P519. Full-result evidence is a capability of the driver.** Problem in
    the reference: only the Claude hook sets `fullResult`
    (`server/index.ts:5425-5426`). The chat API driver gives each tool row an
-   `itemId` (`server/drivers/openai-chat.ts:816`, `:877`), so its turns are
+   `itemId` (`server/drivers/openai-chat.ts:816`, `:877`; `:852`, `:856` at
+   `68e42e6e61`), so its turns are
    always `preview`, and the digest says "from tool previews"
    (`server/digest.ts:120-122`). The server ran those tools itself. Whether
    it keeps each whole result is not verified. A capability flag

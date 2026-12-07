@@ -270,7 +270,10 @@ have no change in the range.
      never asked about by a card. The level text in the profile does not
      say this.
    - The engine never gets the tools of the person's own computer:
-     `localComputerMcp` is set to false (`:203-204`).
+     `localComputerMcp` is set to false (`:203-204`). Correction for
+     `68e42e6e61`: since `b1eed9b1cb` (v0.1.196) a bot at Full access on
+     this engine may control this computer. At each other level it may not
+     (see "Changes up to `68e42e6e61`", point 3).
    - Which levels an engine has comes from lists of driver names. The
      "edits" level is for `claudeAgent`, `antigravityAgent`, `qwenAgent`,
      `geminiAgent` and `hermesAgent`
@@ -279,7 +282,9 @@ have no change in the range.
      `deepseekAgent` (`:45`). This range had to edit both lists when the
      two engines went. `shared/engine-images.ts:40` still tests the
      driver kind of the removed `<engine>` ACP driver, a branch that can no
-     longer run.
+     longer run. Correction for `68e42e6e61`: `9364a21d41` (v0.1.196)
+     brought that driver back, so the branch runs again, and both lists
+     name it again (see "Changes up to `68e42e6e61`", point 4).
 3. **A thread that goes back to the bot's model keeps the bot's level**
    (`36b4e3337b`). The release note says: "**A conversation that goes back
    to its bot's model** keeps the bot's own approval level instead of
@@ -411,6 +416,97 @@ Section 5 problems of the range:
   (item 2).
 - "A secret or an access right in the wrong place": not fixed. The `cwd`
   path of item 8 is still open (P407).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This update applies the notes of batches 20 to 22 that name this file. It
+read only the lines below. Each line number is at `68e42e6e61` (the tag
+v0.1.198). The profile files of the section above did not change in this
+range.
+
+1. **The setup-recovered mark** (`setup-recovered.ts`, item 4 above and
+   point 17 of section 8) did not change. `server/host/setup-recovered.ts`
+   is still 50 lines, and the check is still at `:34-44`.
+2. **The name of a person who paired a device** (`216b1bfee8`, #8694,
+   first in v0.1.196). This is a person's display name, not a bot
+   profile. It is here only because a reader of the profile can meet it.
+   - On a self-hosted server, when a session opens from a pairing code,
+     the label that the admin gave the code becomes the person's display
+     name (`server/index.ts:814`).
+   - `seedFromPairing` does nothing for a session with an email address,
+     for an admin, or for a person who already chose a name
+     (`server/host/person-names.ts:35-44`). It cleans the label with
+     `cleanDisplayName`. A failed save only writes a warning.
+   - A script token gives an empty label, so it seeds nothing
+     (`server/sessions.ts:586`, `:655`).
+3. **The SDK coding engine and this computer** (`b1eed9b1cb`, #8726,
+   first in v0.1.196). This replaces the last fact of item 2 above.
+   - The driver now sets `localComputerFullAccessOnly: true`, with the
+     comment "the SDK raises no approval requests, so nothing could ask
+     the person before it controls their own computer"
+     (`server/drivers/grok-build/driver.ts:170-171`).
+   - The flag becomes the capability `localComputerMcp: "full-access"`
+     (`server/drivers/acp/capabilities.ts:17`). The contract says: "the
+     engine raises no approval requests, so only a bot at Full access may
+     control this computer" (`server/contracts.ts:302-304`).
+   - `localComputerAllowed` lets the engine control this computer only
+     when the level of the turn is Full access
+     (`server/local-routing.ts:16-19`). The ACP core refuses a turn that
+     controls this computer at any other level, with "local computer
+     control requires interactive provider approvals"
+     (`server/drivers/acp/core.ts:862-864`).
+   - So the approval level in the profile now decides whether the bot may
+     use the person's own computer on this engine. The level text in the
+     profile does not say this.
+4. **The level lists name the CLI engine again** (`9364a21d41`, #8746,
+   first in v0.1.196). The ACP driver `<engine>Agent` is back.
+   - The "edits" level is for `claudeAgent`, `<engine>Agent`,
+     `antigravityAgent`, `qwenAgent`, `geminiAgent` and `hermesAgent`
+     (`packages/phone-protocol/src/approval-mode.ts:24`).
+   - A native reviewer is for `codex`, `claudeAgent`, `<engine>Agent`, the
+     SDK coding engine, `qwenAgent` and `deepseekAgent` (`:45`).
+   - `shared/engine-images.ts:40` tests that driver kind again, and the
+     branch runs. The research of image generation, section 3.28, has the
+     picture path of this engine.
+   - So in two releases the lists lost and got back one name. A bot on the
+     returned engine gets its levels back only because a person edited a
+     list of names.
+5. **A shared browser widens the mask of held secrets** (`6a5d8a1370`,
+   #8718). The field `browserProfile` of a bot profile now changes which
+   held secrets are masked in the bot's text.
+   - `browserMatesOf` gives the other bots with the same named browser
+     profile. A guest browser has no mates (`shared/browser-mates.ts:1-6`).
+   - The server wires it at start (`server/index.ts:2740`).
+     `scrubHeldSecrets` masks a value held for the bot or for any of its
+     mates (`shared/redact.ts:142-157`). The comment: "Bots that share a
+     bot's browser read the pages each other filled or typed on".
+   - So a change of `browserProfile` in the profile changes what the bot
+     can read in its own text. The profile route checks the change with
+     `checkBrowserProfileChange` (`server/routes/bot-patch.ts:476-481`).
+     The research of the vault has the full mask rule.
+
+Problems of `changelog.md` section 5 in this range:
+
+- "Engine behaviour is gated by capability flags on the driver, never by a
+  driver's name": still open. The engine came back, and the two level
+  lists had to change by name again (point 4). The control of this
+  computer is now a capability flag (point 3), which is the right shape.
+- "A secret or an access right in the wrong place": fixed for this
+  computer on the SDK coding engine. The access now follows the level of
+  the turn (point 3).
+- "A feature added, then removed or reversed": yes. The CLI engine was
+  removed in v0.1.194 and came back in v0.1.196 (point 4).
+
+**The image route is not a loosened field (lead check, batch 23).** Since
+`f655fd89e6` (v0.1.196) a bot can have an image model route. The route
+checks it for images, backups and the approval level
+(`server/routes/bot-patch.ts:247-269`). The list of loosened fields is
+`:691-718`, and the guard for an originless loopback caller is
+`:719-727`. The list holds `fallback`, but not `imageModelSelection`. The
+cites `:625-663` and `:625-626` of section 3 are older lines of the same
+list and guard. P1665 of
+[`../../plan/bot-settings-ui.md`](../../plan/bot-settings-ui.md) raises
+this gap.
 
 ## 2. Files read completely
 
@@ -1278,7 +1374,8 @@ author decides (T1).
   levels of each engine are also lists of driver names
   (`packages/phone-protocol/src/approval-mode.ts:24`, `:45`), and
   `shared/engine-images.ts:40` still tests the removed `<engine>`
-  ACP driver.
+  ACP driver. At `68e42e6e61` that driver is back (`9364a21d41`), and
+  v0.1.196 had to edit both lists again.
 - Model output becomes standing instructions. A bot can write its own soul
   with `propose_profile`, and a Chief can write the soul of a teammate with
   `for_bot_id`. The change applies at once, at every level, with only Undo
@@ -1387,7 +1484,8 @@ author decides (T1).
       The profile still shows Ask. The levels of each engine are lists of
       driver names (`packages/phone-protocol/src/approval-mode.ts:24`,
       `:45`). The range had to edit them when two engines went, and
-      `shared/engine-images.ts:40` still tests a removed driver.
+      `shared/engine-images.ts:40` still tests a removed driver. At
+      `68e42e6e61` that driver is back, and the lists changed again.
 15. **(v0.1.195) A bot on a removed engine stays, and asks for an
     engine.** Follows the reference: the stored engine shows as
     unavailable, with a reason that names its replacement

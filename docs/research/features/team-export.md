@@ -28,6 +28,10 @@ into another. It covers these parts:
   `server/request-auth.ts`, `server/section-context.ts` and
   `server/routes/bots-create.ts` moved before this range, and section 9
   lists them.
+- Batch 23 (2026-12-07) read no new range. It applied the one note of
+  batches 20, 21 and 22 for this file, checked at `68e42e6e61` (the tag
+  v0.1.198), in the section "Changes up to `68e42e6e61` (v0.1.198), batch
+  23".
 - Rows of [`reference-features.md`](../reference-features.md), all in the
   group "no":
   - 164: "Rule: an imported skill, connector, routine or MCP server stays off
@@ -286,6 +290,33 @@ is in [`onboarding.md`](onboarding.md), section "Changes up to
 |---|---|---|
 | A feature added, then removed or reversed | The backup rule for the key of the link went out with the hosted link and came back 12 minutes later | 5 |
 | The same work done or delivered two times, or lost | A large `MEMORY.md` drops the memories of a moved bot from the seed. Pages and files are written outside the rollback of the import | 3, 4 |
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198).
+Batch 23 read no new range for this file. It applied the one note of
+batches 20, 21 and 22 that names this file, and it checked it against the
+code at `68e42e6e61`. The commits from `26a102f16` to `68e42e6e61` are not
+read for this file, except the two files below.
+
+1. **The move to the Cloud lists the runs of the routines once**
+   (`464a8dcacc`, v0.1.198). `server/cloud-send-kinds.ts` has 444 lines
+   (441 when section 2 read it). `moveItems` lists all runs at the first
+   routine that goes, groups them by routine with `runsByRoutine`, and
+   keeps the finished runs of each routine that are not from a webhook
+   (`:152`, `:157`, `:161`). The test of a finished run is `:85`. Before,
+   it listed all runs again for each routine. `kindRecord` finds the
+   routine with `routineOf` (`:221`), and it still lists all runs for that
+   one routine (`finishedRuns`, `:86-88`, `:223`). The rules of what a
+   move carries do not change. Problems of section 5: "One slow or stuck
+   part blocks all the others" is the nearest theme (a Cloud with many
+   routines).
+2. **Lines that moved.** The key of the link is in the list of files that
+   never leave the computer at `server/workspace-backup-policy.ts:73`
+   (`:58` at `26a102f16`, item 5 of the section "Changes up to
+   `26a102f16`"). Two commits of another feature added the rules of the
+   thread rows above it (`744cd23460`, v0.1.196, and `37ad3184ba`,
+   v0.1.198). `server/skills.ts:545` still installs a skill off.
 
 ## 2. Files read completely
 

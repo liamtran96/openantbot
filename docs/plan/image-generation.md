@@ -903,3 +903,68 @@ P1583 do.
 **Lines that moved.** `server/routes/bot-patch.ts`, `server/team-backup.ts`
 and `packages/phone-protocol/src/wire.ts` do not change in this range.
 `server/store.ts` changes only in place, so `:1653-1700` do not move.
+
+## New proposals from batch 23 (catch-up to `68e42e6e61`)
+
+The catch-up of batch 23 applied the notes of batches 20 to 22 that name
+this plan. The research file has the facts in its section 3.28. Each line
+of the reference here is at `68e42e6e61` (the tag v0.1.198). The
+proposals have the prefix ZH of group `images`. The main session gives
+the P-numbers.
+
+- **P1664 (with P1516, the step of the first adapter whose engine
+  makes pictures). A driver reads a picture that its engine names only
+  from a folder that the driver owns.** When an engine reports a picture
+  as a file path, the driver reads the file only when it is a regular
+  file of a picture type, inside a folder that the driver names, and of 1
+  byte to the image limit. The driver opens the file with no link
+  following and checks the open file, not the path. The bytes then go to
+  the one check of P1516 and to the check of the type from the bytes.
+  - Kind: better than the reference.
+  - What the reference does: the CLI engine came back in v0.1.196
+    (`9364a21d41`). Its picture tools save a JPEG under its session folder
+    and report the path (`server/drivers/acp/grok-media.ts:1-7`).
+    `readEngineImage` reads the path only when it is absolute, has a
+    picture extension, is a regular file and not a link, has a real
+    parent folder named `images` inside a real root, and is 1 byte to
+    `IMAGE_MAX_BYTES` (`grok-media.ts:38-61`). The comment says: "a path
+    in a tool's output is the engine's word, not a permission"
+    (`:33-36`). An http link is never fetched (`:72-89`). The picture
+    then goes through `engineImages.land` (`server/index.ts:6369`).
+  - **Problem in the reference:** the checks use the path, and then the
+    file is opened again by its real path with `openSync(real, "r")`
+    (`server/drivers/acp/grok-media.ts:42-50`). That open follows a link.
+    The engine owns its session folder, so it can put a link in place of
+    the file after the check. The server then reads a file outside the
+    folder, up to the image limit (derived, not run). No test covers this
+    swap (`server/drivers/acp/grok-media.test.ts:61`).
+  - The path checks do not apply to the images that the tool content
+    carries (`grok-media.ts:80-81`, `:96-97`). These images get only the
+    checks after the read (`server/index.ts:6366-6371`). So this proposal
+    covers the file read only.
+  - What: a function in `bot-engine` takes the reported path and the
+    folders of the driver. It opens the file once with `O_NOFOLLOW`, then
+    checks the open file: a regular file, its size, and its real path
+    inside a folder of the driver. It returns a typed refusal, never an
+    untyped error. The driver states with a capability flag that its
+    engine makes pictures (`AGENTS.md`: engine behaviour is gated by
+    capability flags). A test puts a link in place of the file and gets a
+    refusal.
+  - Why: a path from an engine is model output. Our rule is that model
+    output is never a permission. The release problem: "A secret or an
+    access right in the wrong place" (v0.1.182, each bot reaches only its
+    own sign-in).
+  - Source: `server/drivers/acp/grok-media.ts:20-61`, `:91-100`;
+    `server/drivers/acp/tool-items.ts:16-34`; `server/index.ts:6369`.
+
+### Notes from batch 23 for proposals that exist
+
+- **P1516.** A second engine now makes pictures itself. The CLI engine
+  reads them through the hook `toolMedia` (`server/drivers/acp/core.ts:206`,
+  `server/drivers/acp/grok.ts:636`), and they pass the same checks
+  (`server/index.ts:6369`). Its off switch for a turn sets three engine
+  variables, and also turns off its video tool
+  (`server/drivers/acp/grok.ts:277`, `:642-644`). The turn field is
+  `noEngineImages` (`server/contracts.ts:141-143`). The ACP core passes it
+  to each adapter (`server/drivers/acp/core.ts:228`, `:892`). So the
+  capability flag of P1516 must name the off switch too.

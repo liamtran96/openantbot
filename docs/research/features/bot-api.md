@@ -9,6 +9,10 @@ The reference project is at commit `eb9059671` (the tag v0.1.193). All paths
 in this file are paths of the reference project, unless a path starts with
 `crates/` or `docs/` of this repository.
 
+Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag v0.1.198.
+The range `26a102f16..68e42e6e61` does not change the bot API. See the
+section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The update
 read the range `eb9059671..26a102f16` only. It moved each cited line of a
 changed file, the tests included, to its line at `26a102f16`. The range
@@ -111,6 +115,54 @@ So everything is allow-only. The turn and each later turn in that thread get
 a fixed small set of tools, prompt parts and routes, and the thread stays at
 Ask (`server/bot-api-fence.ts:1-11`). The "acts as me" mark is the only way
 to lift the fence, and the server checks it again on each call.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section reads the range `26a102f16..68e42e6e61` (batch 23). The
+range does not change the bot API. These files have no diff in the range:
+`server/bot-api.ts`, `server/bot-api-host.ts`, `server/bot-api-fence.ts`,
+`shared/bot-api.ts`, `server/webhook-ingress.ts`,
+`server/provenance-label.ts`, `server/records-block.ts`,
+`server/message-file.ts` and `docs/bot-api.md`. Each line that this file
+cites in them is still correct at `68e42e6e61`.
+
+**Lines that moved.** Other cited files changed in the range. A cite at
+`26a102f16` that follows the name of its file maps as follows. A cite of
+this kind that is not in the table keeps its number.
+
+| File | At `26a102f16` | At `68e42e6e61` |
+|---|---|---|
+| `server/index.ts` | `:8257`, `:8260`, `:8292` | `:8256`, `:8259`, `:8291` |
+| `server/index.ts` | `:9318` | `:9317` |
+| `server/index.ts` | `:9339-9342` | `:9338-9341` |
+| `server/request-auth.ts` | `:790-792` | `:794-796` |
+| `server/request-auth.ts` | `:813-818` | `:817-822` |
+| `server/registry-save.ts` | `:55-75` | `:84-104` |
+
+The bare cites of `server/index.ts` in the list of section 3.4 (the places
+that apply the fence) move as follows. The cites `:3016-3019`, `:3049`,
+`:3695`, `:5926`, `:6421-6431`, `:6855-6856`, `:6941` and `:7379-7381`
+keep their numbers.
+
+| At `26a102f16` | At `68e42e6e61` |
+|---|---|
+| `:1007-1010`, `:1139-1141`, `:1150-1153` | `:1005-1008`, `:1137-1139`, `:1148-1151` |
+| `:7497-7499`, `:7695`, `:7752`, `:7766` | `:7496-7498`, `:7694`, `:7751`, `:7765` |
+| `:7782-7785`, `:7790` | `:7781-7784`, `:7789` |
+| `:8206-8207`, `:8208`, `:8241` | `:8205-8206`, `:8207`, `:8240` |
+| `:8263-8266`, `:8278`, `:8288` | `:8262-8265`, `:8277`, `:8287` |
+| `:9325`, `:9353` | `:9324`, `:9352` |
+| `:10951`, `:12354`, `:12697` | `:10950`, `:12353`, `:12696` |
+| `:12990` | `:12989` (the line changed, and it still leaves out API threads with `!botApiThread(id)`) |
+
+`server/index.ts` has 158 lines added and 159 removed in the range. A bare
+cite of `server/index.ts` outside section 3.4 and outside these tables was
+not mapped.
+
+`server/store.ts:2129` keeps its number, but its text changed: the save of
+a new thread now passes `threadAdded(task)` to `commitBotChange`. Nobody
+read what this changes for the three writes of a new API thread (section
+9).
 
 ## 2. Files read completely
 
@@ -1009,3 +1061,6 @@ Problems of changelog section 5 that the reference has here:
 - The idle limit of the Fly proxy (60 s). The code cites "community.fly.io,
   staff replies, 2022-2024" (`server/bot-api-host.ts:29-31`). Nobody checked
   that source.
+- (batch 23) What `threadAdded(task)` in the save of a new thread
+  (`server/store.ts:2129` at `68e42e6e61`) changes for the three writes of
+  a new API thread (section 4.2, `server/bot-api-host.ts:235-241`).

@@ -4,6 +4,10 @@ Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
 "New proposals from the update to `2bd09a761d` (v0.1.197)" has P1587 to P1591,
 with lines at `2bd09a761d`.
 
+Batch 23 (2026-12-07): the notes of batches 20, 21 and 22 were applied.
+The section "Corrections at `68e42e6e61` (batch 23)" is at the end. No new
+proposal.
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 covers only the range `eb9059671..26a102f16`.
 
@@ -619,7 +623,7 @@ brings the link between places into the plan.
 ### P1587. Limit the work from another place by the link that it came over (gap, with P957)
 
 - **Problem in the reference:** the limits of far work are decided one
-  time for the whole place, from `role()` (`server/bot-link/link.ts:675`).
+  time for the whole place, from `role()` (`server/bot-link/link.ts:675` at `2bd09a761d`, `:719` at `68e42e6e61`).
   `linkLimits.cloud()` is `Boolean(CLOUD_HOME) || role() === "acceptor"`
   (`server/index.ts:1405`), and a far turn runs limited only while
   `!commandsLent && !cloud()` (`server/bot-link/far-side.ts:111`, `:115`).
@@ -854,3 +858,24 @@ P-numbers. The bot link is a gap with no step, as P957 and P958 are.
   `:787`.
 - **The remote teammate (P669 to P675, P1453).** No change. No file of the
   remote teammate changed in the range.
+
+## Corrections at `68e42e6e61` (batch 23)
+
+Batch 23 applied the notes of batches 20, 21 and 22 for this file. Each
+line below is at `68e42e6e61` (the tag v0.1.198), checked by its text. No
+proposal changes, and there is no new proposal.
+
+- **P676.** The text that refuses outside work, `OUTSIDE_STAYS_HERE`, is
+  now `server/host/outside-lineage.ts:13` (the cite `:12` is its
+  comment). The rule does not change.
+- **P957 and P958.** Their cites of `server/bot-link/link.ts` are at
+  `26a102f16`. At `68e42e6e61` they are: `:269` → `:318`, `:271-283` →
+  `:320-332`, `:298-302` → `:347-353` (two lines of the refused far root came in), `:362` → `:413`, `:368` → `:421`,
+  `:372-379` → `:425-432`, `:379` → `:432`, `:400` → `:453`, `:407` →
+  `:460`, `:698` → `:819`, `:699` → `:820`. Each line was checked by its
+  text. The behaviour does not change.
+- **The place proxy.** `339aad71f2` (v0.1.198) adds a read of the models
+  of a My Cloud bot through the proxy, for the app's own window only
+  (`server/places/place-proxy.ts:453-463`; `server/places/place-models.ts:45-85`).
+  The answer is an allow list of fields. No proposal of this file covers
+  the place proxy, and it is not the remote teammate.

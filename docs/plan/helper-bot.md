@@ -21,6 +21,10 @@ and `OMB_<HELPER>` is the reference setting with that name in it.
   the tag v0.1.195. The update covers only the range
   `eb9059671..26a102f16`. It has no new proposal. New facts are at the end
   of this file.
+- **Check of 2026-12-07 (batch 23):** the notes of batch 20 were checked
+  at commit `68e42e6e61`, the tag v0.1.198. There is no new proposal. The
+  lines that moved are in the section "Lines at `68e42e6e61` (batch 23)"
+  at the end of this file.
 - **The main finding:** the helper bot and the helper model are two parts
   with no relation in the code (`server/side-jobs.ts` does not read
   `defaultBot`).
@@ -644,3 +648,28 @@ helper model. The research file has the section "Changes up to
   `backgroundIsolated` is at `:36-38`, and `spawnBackgroundCall` is gone
   (commit `963b643762`). This goes to the record pull request, not to
   this plan.
+
+## Lines at `68e42e6e61` (batch 23)
+
+The research file has the checks in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". The cites of this plan stay correct
+for the commit where they were made. At `68e42e6e61` they are here.
+
+| Cite in this plan | At `68e42e6e61` | Used by |
+|---|---|---|
+| `server/drivers/openai-chat.ts:981-988`, `:933-946` (the text call) | `:968-984` | P637 |
+| `server/drivers/openai-chat.ts:257-272` (the idle timer) | `:220-235` | P637 |
+| `server/drivers/openai-chat.ts:315-330` (books before the body error) | `:281-296` | P251 (new facts) |
+| `server/drivers/openai-chat.ts:985` (one user message) | `:977` | P251 (new facts) |
+| `server/drivers/claude.ts:1832-1839` (books before `is_error`) | `:1662-1677` | P251 (new facts) |
+| `server/drivers/claude.ts:1782` (the model) | `:1647` | P636 |
+| `server/drivers/claude.ts:1774-1784` | `:1643-1655` | P1291 |
+| `server/drivers/codex.ts:1423-1424` ("Never generateText") | `:1416-1417` | P209 (new facts) |
+| `server/drivers/agents-catalog-profile.ts:48-63` | `:54-71` | P323 (new facts) |
+| `server/drivers/claude-background.ts:12`, `:14-40` | `:7`, `:13-38` | P1291 |
+| `server/index.ts:8127` (the department directory line, at `26a102f16`) | `:8126` | P323 |
+
+The other files of the section "New facts from the update to
+`26a102f16`" did not change: `server/side-jobs.ts`,
+`server/warm-summary.ts`, `server/host/warm-summary-host.ts`,
+`server/host/personal-reach.ts` and `server/bot-box/box.ts`.

@@ -19,6 +19,9 @@ or a choice, and its text leaves this file. A path that starts with
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
   section "New proposals from the update to `26a102f16` (v0.1.195)" reads
   only the commits from `eb9059671` to `26a102f16`. The new proposal is P1577.
+- Batch 23 (2026-12-07): the one note of batches 20, 21 and 22 was
+  applied. The section "Corrections at `68e42e6e61` (batch 23)" is at the
+  end. No new proposal.
 - **State:** all open. Decide P827 (the export contract as a type) and P826
   (one import rule) first.
 - **The main finding:** the reference keeps the export contract in comments
@@ -300,3 +303,20 @@ to `54a74441f`" keep their lines at `54a74441f`.
 - `docs/research/changelog.md` section 8 has "team import only adds" at
   v0.1.25. The commit found here (`a6c2b7a31`) is first in v0.1.55. Check
   which is correct.
+
+## Corrections at `68e42e6e61` (batch 23)
+
+Batch 23 applied the one note of batches 20, 21 and 22 for this file. Each
+line below is at `68e42e6e61` (the tag v0.1.198). No proposal changes, and
+there is no new proposal.
+
+- **P828 (the fact about the key of the link).** The regex of the files
+  that never leave the computer is now
+  `server/workspace-backup-policy.ts:73` (`:58` at `26a102f16`). It still
+  names `grok-connector-key`. A second hand-made list came above it for
+  the thread rows of SQLite (`threadRowsFile`, `setAsideRegistryCopy`;
+  `744cd23460`, v0.1.196, and `37ad3184ba`, v0.1.198). This supports P828
+  again: each new file that must not leave joins a regex by hand.
+- **The move to the Cloud** lists the runs of the routines once
+  (`server/cloud-send-kinds.ts:157`, `:161`; `464a8dcacc`, v0.1.198). No
+  proposal of this file depends on it.

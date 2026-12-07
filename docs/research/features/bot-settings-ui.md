@@ -401,7 +401,9 @@ at `26a102f16`. The section gives the net change of the range.
    - The old engine `grokAgent` leaves the list of engines with
      "Auto-accept edits" (`approval-mode.ts:24`). The new engine
      `grokBuild` is not in that list. It is in the list of engines with a
-     reviewer of their own (`:41-46`).
+     reviewer of their own (`:41-46`). (Changed in v0.1.196: the old
+     engine is back in the list. See "Changes up to `68e42e6e61`", item
+     1.)
    - So a thread at "Auto-accept edits" that moves to the SDK coding
      engine needs Ask. The picker asks for the confirm, as 3.7 says.
    - The release says: "Bots that used them ask you to choose an engine,
@@ -433,7 +435,8 @@ at `26a102f16`. The section gives the net change of the range.
      `store.ts` name a thread, for example the folder of a thread
      (`:1839`) and `patchTask` (`:2015`). The rule that the change touches
      only that thread is a doc comment (`registry-save.ts:16-17`). No code
-     checks it.
+     checks it. (Changed in v0.1.196: tests and fixture servers check it.
+     See "Changes up to `68e42e6e61`", item 2.)
    - Section 5 problem: "A feature added, then removed or reversed". Here
      it stayed inside one pull request.
 4. **More MCP servers for one bot** (`b13a408317`). The release note of
@@ -477,7 +480,8 @@ at `26a102f16`. The section gives the net change of the range.
    - These files change only in place, and no cited line moves:
      `server/store.ts`, `server/host/own-threads.ts`,
      `server/routes/bot-patch.ts`, `server/routes/bots-create.ts`.
-     `server/workspace.ts` keeps `:138-151` and `:146`.
+     `server/workspace.ts` keeps `:138-151` and `:146`. (At `68e42e6e61`
+     these lines move. See "Changes up to `68e42e6e61`", item 4.)
 
 Section 5 problems of the range: "The approval model changed" (item 1),
 "Sign-in to an engine, and engine CLIs that change" (item 2) and "A
@@ -510,6 +514,96 @@ cites, `server/routes/thread-models.ts` (51 lines, complete),
 `server/registry-save.ts` (85 lines, complete) and
 `packages/phone-protocol/src/approval-mode.ts` in ranges (`:22-46`,
 `:111-126`).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the facts above against `68e42e6e61`. The commits come
+from `26a102f16` to `68e42e6e61`.
+
+1. **The CLI engine is back next to the SDK coding engine** (`9364a21d41`,
+   v0.1.196). Item 2 of the section before is wrong at `68e42e6e61`.
+   - `grokAgent` is again in the list of engines with "Auto-accept edits"
+     (`packages/phone-protocol/src/approval-mode.ts:24`).
+   - It is also in the list of engines with a reviewer of their own, next
+     to `grokBuild` (`:45`).
+   - `grokBuild` is still not in the list of "Auto-accept edits". So a
+     thread at that level that moves to the SDK coding engine still needs
+     Ask.
+   - `botLevelOnItsEngine` is still at `:115-126`.
+   - Section 5 problem: "A feature added, then removed or reversed". The
+     CLI engine left in v0.1.194 and came back in v0.1.196.
+2. **A change of the registry names its threads** (`eedc095d87`,
+   v0.1.196). Item 3 of the section before says that no code checks the
+   rule. That is now true only in production.
+   - `commitRegistryChange` takes an optional list `touched` of the
+     threads that the change edits (`server/registry-save.ts:24-25`). The
+     doc comment is at `:18-23`.
+   - A failed save restores only the record fields and the named threads
+     (`:40-57`).
+   - In tests (`VITEST`) and in fixture servers
+     (`OMB_BOTS_SAVE_CHECK=1`), `checksNaming` turns on a check (`:59`;
+     `server/registry-store.ts:104`).
+   - The check `untouched` copies each thread that is not named
+     (`server/registry-save.ts:62-75`). After the change, it restores an
+     edited thread and throws. It also throws when the change edits the
+     thread list in place. The caller then rolls back (`:29-32`).
+   - A production server does not run the check. A caller that edits a
+     thread it does not name loses that edit at a failed save.
+3. **An image model route for a bot** (`f655fd89e6`, v0.1.196). The
+   dialog save takes `imageModelSelection`
+   (`server/routes/bot-patch.ts:247-269`).
+   - `null` clears the route (`:248`).
+   - The engine must have the capabilities `images` and
+     `nativeImageInput`. Otherwise the answer is 400 "This AI cannot
+     receive images." (`:254-256`).
+   - The route must fit the recovery rules of the main engine (`:259-263`).
+   - The engine must support the approval level of the bot. Otherwise the
+     answer is 400 "This image AI does not support this bot's approval
+     level." (`:264-266`).
+   - A route that is the same as the main model is not stored (`:267`).
+   - The list of loosened fields does not hold the image route
+     (`:691-718`). It holds `fallback` (`:701-702`). So the guard for an
+     originless loopback caller does not cover the image route (`:689-690`, `:719-727`).
+4. **Lines that moved in this range.**
+   - `server/workspace.ts` (`43859390f0`): `workspaceLocationsPrompt`
+     `:138-151` is now `:136-149`. `configuredProjectFolder` is at `:141`.
+     The text "These paths do not grant additional access." is at `:144`.
+     The chat links line is at `:145`. The `attach_file` line is at `:147`.
+     The cites of 3.10 and of section 7 are at `42f86aefd`.
+   - `server/index.ts`: the "File locations" text `:8216` is now `:8215`,
+     and `:9986` is `:9985`. The Library route `:11915` is `:11914`.
+     `liveRoots` `:11908` is `:11907`. The published-apps route `:12122`
+     is `:12121`. `checkedTaskModelSwitch` `:2616` is `:2614`. The task
+     `cwd` `:4035` and the desktop channel `:3384-3385` do not move.
+   - `server/routes/bot-patch.ts`: the limit of 100 MCP servers
+     `:400-401` is now `:424-425`.
+   - `server/routes/bots-create.ts`: "Invalid MCP server selection" is
+     now at `:179-180`.
+   - `server/request-auth.ts`: the cited lines do not move. Four lines
+     come after `:705` only.
+   - These files have no change in the range:
+     `server/routes/tasks.ts`, `server/routes/thread-models.ts`,
+     `server/host/own-threads.ts`, `server/new-bot-defaults.ts`,
+     `server/mcp-registry.ts`, `server/routes/bot-library.ts`,
+     `shared/bot-library.ts`, `server/bot-folder-files.ts`.
+   - `server/store.ts` changes only in place. No cited line moves.
+
+These commits change a file that this file cites, but not a fact of this
+file:
+
+- `3d5fd40849`: a server of the owner can hold and receive one bot
+  (`server/routes/bots-create.ts`). It belongs to
+  [`remote-bots.md`](remote-bots.md).
+- `f8d9a1a2b8`: new bots start with the Matte finish. It belongs to
+  [`mascot.md`](mascot.md).
+- `6a5d8a1370`: the vault masks a login only in the text of the bots that
+  may use it (`server/routes/bot-patch.ts`).
+
+Files read for this section: `server/registry-save.ts` (complete at
+`68e42e6e61`), `server/routes/bot-patch.ts` `:245-275`, `:424-425` and
+`:688-706`, `packages/phone-protocol/src/approval-mode.ts` `:20-48`,
+`server/workspace.ts` `:136-149`, and the commit list of the range for each
+cited file.
 
 ## 2. Files read completely
 

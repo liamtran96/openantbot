@@ -624,6 +624,122 @@ citations `:66-83` and `:85-113` keep their numbers, and `:184-186` is now
 `26a102f16`): `vm_exec` `:224-228` is `:189-193`, `:229-237` is
 `:194-203`, `attach_file` `:239-243` is `:204-208`, and `:245` is `:210`.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section reads the range `26a102f16..68e42e6e61` (batch 23). Each line
+number in this section is at `68e42e6e61`. `git tag --contains` gave the
+release of each commit. `server/attachments.ts`, `server/message-file.ts`,
+`server/turn-images.ts`, `server/bot-api-host.ts` and
+`server/routes/threads.ts` have no diff in the range.
+
+1. **A bot can have an image model** (`f655fd89e6`, v0.1.196, and
+   `b376a3cea9`, v0.1.198). A turn that carries images can go to another
+   model than the bot's main model.
+   - `PATCH /api/bots/:id` takes `imageModelSelection`. `null` removes it
+     (`server/routes/bot-patch.ts:247-248`).
+   - The save refuses an engine that is not there, with 400 (`:253`). It
+     refuses an engine that does not take images (`images` and
+     `nativeImageInput`), with 400 "This AI cannot receive images."
+     (`:254-256`).
+   - The save also refuses an image engine that cannot carry on a turn of
+     the main engine (`recoveryCapabilityError`, `:259-263`), and one that
+     does not support the bot's approval level (`:264-266`). A selection
+     that is the same as the main model is stored as no image model
+     (`:267`).
+   - A direct turn calls `chooseImageRoute` with the number of images in
+     its text (`server/index.ts:7486`).
+   - `imageRouteChoice` does nothing when the turn has no image, when the
+     thread has its own model, or when the image model is the main model
+     (`server/image-route.ts:34-36`).
+   - The route must have an engine that is on, take images, still offer the
+     model, support the approval level and keep the project folder and the
+     tools (`:43-47`). Else the turn falls back to the main model when the
+     main model takes images, or it is refused (`:38-41`).
+   - A refusal is a 409 with the code `image_route`
+     (`server/image-route-turn.ts:25`). After the choice, two more
+     refusals can come: a 409 `settling` while the account of the route
+     changes (`:27-28`), and a 409 with no code from the host check
+     (`:30-31`). The reason is English text, for
+     example "The image model cannot take this turn (its engine is
+     unavailable), and the main model cannot receive images."
+     (`image-route.ts:41`, `:43`).
+   - A fallback writes an activity row `chat.notice.imageRouteFallback` in
+     the thread (`server/index.ts:7551`).
+   - A room turn does not read `imageModelSelection`. It uses
+     `bot.modelSelection`, or the model of a room takeover
+     (`server/index.ts:9486`, `:9489`).
+   - A failed start reads its backups from the bot's main model, not from
+     the image model (`server/index.ts:8409`). A takeover writes a thread
+     model (`store.switchTaskModel`, `:8432-8434`).
+   - The store removes an image model whose engine is retired
+     (`server/store.ts:1700`).
+2. **The pictures of the steering CLI engine become attachments again**
+   (`9364a21d41`, v0.1.196). This resolves the item of section 9 about
+   `server/drivers/acp/grok-media.ts`. The file has 100 lines.
+   - The ACP support object has `toolMedia`: "Images (base64) a finished
+     call of the engine's own media tool made, which its update names but
+     does not carry as an image block" (`server/drivers/acp/core.ts:206`).
+     The ACP core calls it when a tool ends (`core.ts:705`).
+   - The steering engine reads only the `sessions` folder of its home
+     (`server/drivers/acp/grok.ts:636`). The engine gets the image tools
+     `image_gen` and `image_edit` (`shared/engine-images.ts:40`).
+   - `grokToolImages` reads only an update whose `rawOutput.type` is
+     `ImageGen` or `ImageEdit`. A video gives nothing (`grok-media.ts:93-100`).
+   - `readEngineImage` reads a file only when the path is absolute, the
+     extension is `.jpg`, `.jpeg`, `.png` or `.webp`, and the path is a
+     regular file and not a link (`:38-46`).
+   - The real parent folder must be named `images` and be inside a real
+     root (`:47`). The size must be 1 to `IMAGE_MAX_BYTES` (`:52`). The
+     comment says: "a path in a tool's output is the engine's word, not a
+     permission" (`:35-36`).
+   - A link to anything other than a local file, for example an http URL,
+     is never fetched (`:72-73`, `:82-86`).
+   - The checks above apply only to a file read. `grokToolImages` first
+     takes the images that the tool content carries (`:96-97`): an `image`
+     block or the `blob` of a `resource` with an image MIME type
+     (`:80-81`). These images get no folder, link or size check. So the
+     doc comment "read only from an `images` folder" (`:90-91`) is not
+     true for them. Only a `resource_link` or `rawOutput.path` goes
+     through `readEngineImage` (`:82-85`, `:98`).
+   - Each image becomes an `assistant_image` item with the alt text
+     "Generated image" (`server/drivers/acp/tool-items.ts:32`). The server
+     decodes it and saves it in the attachment store with `saveImage`
+     (`server/index.ts:6366-6371`).
+3. **A member waits for the name index before an attachment answer**
+   (`c84d30bc90`, v0.1.198). On a request for an attachment, a viewer
+   that does not see everything waits for `attachmentNamesReady()`. The
+   wait is skipped for the picture of a bot that the viewer sees
+   (`server/index.ts:12507`; `server/bot-visibility.ts:362-365`).
+   - `avatarShown` gives true for the picture of a visible bot, false when
+     only hidden bots use the picture, and null when no bot uses it
+     (`bot-visibility.ts:367-377`).
+   - If the session ended during the wait, the answer is 401
+     `serverError.auth.sessionExpired` (`server/index.ts:12507`).
+   - `attachmentNamesReady` builds the index of stored upload names and
+     gives null once the index is built (`server/message-db.ts:687`).
+4. **The list of engines that do not keep the project folder moved**
+   (`43859390f0`, v0.1.196). `supportsWorkspaceFiles` is now
+   `shared/recovery-compatibility.ts:2-4`, with the same 9 driver names.
+   `server/workspace.ts:16` exports it again. The doc says: "a backup
+   without it must not take over a turn that works in files" (`:1`).
+   `recoveryCapabilityProblem` uses it (`:17-21`), and the image route
+   uses it through `recoveryCapabilityError` (`server/automatic-recovery.ts:34-37`).
+   The backup check is not new: at `26a102f16`,
+   `server/automatic-recovery.ts:2` and `:35` already called
+   `supportsWorkspaceFiles`. New uses are the backup list of the window
+   (`43859390f0`) and the image model (`server/image-route-turn.ts:23`,
+   `f655fd89e6`).
+
+**Lines that moved.** In `server/drivers/agents-call.ts`, one line went
+away at `:82` (the limit of an assignment result). So the cites of the
+section "Changes up to `26a102f16`" move up by 1: `vm_exec` `:189-193`
+is `:188-192`, `:194-203` is `:193-202`, `attach_file` `:204-208` is
+`:203-207`, and `:210` is `:209`.
+In `server/message-db.ts`, `threadsReferencing` `:685-688` is now
+`:688-691`. `server/routes/image-tools.ts`, `server/image-daily-cap.ts`,
+`server/engine-images.ts` and `server/contracts.ts:141-143` keep their
+numbers.
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -2129,6 +2245,17 @@ From the update to `26a102f16` (v0.1.195):
 - How a picture that an engine made under the person's sign-in becomes an
   attachment (`server/drivers/acp/grok-media.ts`, `toolMedia` of the ACP
   core). [`image-generation.md`](image-generation.md) owns it, and this
-  update did not read it.
+  update did not read it. Resolved in batch 23: see item 2 of the section
+  "Changes up to `68e42e6e61`".
+
+From the update to `68e42e6e61` (v0.1.198), batch 23:
+
+- What a room turn does with images when the main model does not take
+  images. The room turn does not read the image model
+  (`server/index.ts:9486`, `:9489`). The rest of the room path was not
+  read.
+- Whether the start-up sweep or any other code removes a picture of the
+  steering engine that `readEngineImage` read but the server failed to
+  save. Only `server/index.ts:6366-6380` was read.
 - The video tools (`server/routes/video-tools.ts`) were read only at the
   call of `conversationImage`.

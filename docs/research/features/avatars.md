@@ -364,6 +364,34 @@ proposal P1512 of [`image-generation.md`](../../plan/image-generation.md)
 covers it for avatars too. "A feature added, then removed or reversed":
 the SQLite registry (point 12), inside one release cycle.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+One note of batches 20 to 22 names this file. It is about the image keys
+in the environment. Its facts are already in point 2, points 9 and 10 and
+the line map above. The image key files did not change in this range:
+`server/image-generation-config.ts` (89 lines), `server/credential-env.ts`
+(127 lines), `server/avatar-image.ts`, `server/image-generation.ts` and
+`server/routes/image-tools.ts`. `server/config.ts` changed by 8 lines, all
+above line 430.
+
+No avatar behaviour changed. Some cited lines moved:
+
+| Cited in this file | At `68e42e6e61` |
+|---|---|
+| `server/config.ts:1116`, `:1121` (the engine keys) | `:1081`, `:1086` |
+| `server/routes/bot-patch.ts:206-207` | `:207-208` (one import line above it) |
+| `server/routes/bots-create.ts:169-170`, `:248` | `:173-174`, `:253` |
+| `server/bot-visibility.ts:361-376` (the avatar file rule) | `:367-377` (`avatarShown`), used at `:361-365` and in `attachment` |
+
+The avatar file rule kept its effect. Commit `c84d30bc90` (#8752) moved
+the loop over the bots into `avatarShown` (`server/bot-visibility.ts:366-377`).
+It returns true for the picture of a visible bot, false for the picture of
+hidden bots only, and null for no bot's picture. A new method
+`attachmentShownWithoutThreads` (`:361-365`) answers yes for the picture
+of a visible bot before the server asks which conversations name the
+file. The reason is speed on a Cloud's wake ("a Cloud's wake reads less
+and stalls less in its first minute").
+
 ## 2. Files read completely
 
 All paths are in the reference project. No reader opened a file in its

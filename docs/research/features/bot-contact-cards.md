@@ -167,7 +167,7 @@ the range.
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
 | The Claude engine runs on the Agent SDK. At Full access the turn runs in `bypassPermissions`, so no request reaches the server. Below Full access the person's own servers are not pre-allowed, and each call goes through the SDK callback `canUseTool`, which sends `request.opened` to the server. The flag `--permission-prompt-tool mcp__ogb__approve` is gone | `963b643762` | v0.1.195 | `server/drivers/claude.ts:676-680`, `:789-797`, `:858-859`, `:971-990`, `:1014`; `server/drivers/claude-asks.ts:117` | 3.6 (the path of a call; the gap stays) |
-| A new engine, the SDK coding engine, replaces two ACP engines. It is built on the ACP driver, so it gets the person's own MCP servers, and the contact-card servers with them. "The SDK raises no approval requests": below Full access only the SDK's own reviewer runs. Only the control of the local computer is turned off | `b9f47c2692`, `08555d2757` | v0.1.194 | `server/drivers/grok-build/driver.ts:62-66`, `:195-196`, `:203-204`; `server/drivers/acp/capabilities.ts:8`; `server/drivers/turn-mcp.ts:43-55` | 3.6 (a new path with no card) |
+| A new engine, the SDK coding engine, replaces two ACP engines. It is built on the ACP driver, so it gets the person's own MCP servers, and the contact-card servers with them. "The SDK raises no approval requests": below Full access only the SDK's own reviewer runs. Only the control of the local computer is turned off. Since v0.1.196 (`b1eed9b1cb`) it is turned off only below Full access, and the steering engine came back (`9364a21d41`): see batch 23 | `b9f47c2692`, `08555d2757` | v0.1.194 | `server/drivers/grok-build/driver.ts:62-66`, `:195-196`, `:203-204`; `server/drivers/acp/capabilities.ts:8`; `server/drivers/turn-mcp.ts:43-55` | 3.6 (a new path with no card) |
 | A bot can use every server of the install, up to 100. The limit of 20 for each bot is gone. So a bot with no list now gets each server that is on, up to 100 | `b13a408317` | v0.1.195 | `server/mcp-registry.ts:117`, `:120-122`, `:125-127`; `server/routes/bot-patch.ts:400-402` | 3.7 |
 | On a Team Cloud, a server that the team has not connected yet becomes the person's own when it is first connected. A sign-in card (AgentMail, AgentPhone) saves no credential value, so it becomes the person's own at its first sign-in. A key card (Vapi, Telnyx) saves the key as a header value, so it stays the team's | `5f6c54751d` | v0.1.195 | `server/host/team-connections-host.ts:9-10`, `:109-112`, `:116-122`, `:516-519`; `server/host/mcp-config.ts:153`, `:176`; `server/mcp-oauth.ts:314-316`, `:329`; `server/mcp-probe.ts:133` | 3.7 |
 | The probe of a server removes each provider key in all letter cases of its name | `29c1044b86` | v0.1.194 | `server/mcp-probe.ts:65` | 3.4 (no change of the result) |
@@ -181,7 +181,8 @@ the range.
    not read on this path.
 2. On the SDK coding engine, a contact-card tool runs with no card at each
    level. The server attaches the person's servers for each engine with
-   `customMcp`, with no condition on the level (`server/index.ts:7766-7768`).
+   `customMcp`, with no condition on the level (`server/index.ts:7766-7768`;
+   `:7765-7767` at `68e42e6e61`).
    The person's servers are mounted (`server/drivers/turn-mcp.ts:43-55`,
    `server/drivers/acp/capabilities.ts:8`), but the engine sends no
    approval request (`server/drivers/grok-build/driver.ts:62-63`, `:203`).
@@ -241,6 +242,60 @@ correct for that commit.
 The text of these cited lines changed in this range. Nobody checked
 them again at `26a102f16` (see "Not verified"): `server/drivers/claude.ts:953-957`.
 
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section reads the range `26a102f16..68e42e6e61` (batch 23). Each line
+number in this section is at `68e42e6e61`. The approval rules do not
+change: `server/auto-approve.ts`, `server/outbound-hold.ts`,
+`shared/outbound.ts`, `server/drivers/turn-mcp.ts`,
+`server/mcp-registry.ts`, `server/host/mcp-config.ts`,
+`server/mcp-oauth.ts`, `server/mcp-probe.ts` and
+`server/host/team-connections-host.ts` have no diff in the range.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The SDK coding engine may control this computer on a Full access turn. Below Full access it still may not. The driver no longer sets `localComputerMcp = false`. It sets `localComputerFullAccessOnly: true`, and the ACP capability becomes `"full-access"` | `b1eed9b1cb` | v0.1.196 | `server/drivers/grok-build/driver.ts:170-171`; `server/drivers/acp/capabilities.ts:17`; `server/local-routing.ts:16-19`; `server/drivers/acp/core.ts:99`, `:862-864`; `server/contracts.ts:302-304` | the row of the SDK coding engine in "Changes up to `26a102f16`" |
+
+**What this means for a contact-card call.** Item 2 of the section
+"Changes up to `26a102f16`" still holds. The engine still sends no
+approval request: the doc of `grokBuildPolicy` still says "The SDK raises
+no approval requests" (`grok-build/driver.ts:63`). The change is only for
+the control of this computer:
+
+1. The security comment and the flag moved from the `create` function to
+   the support object (`grok-build/driver.ts:170-171`). The comment is the
+   same: "the SDK raises no approval requests, so nothing could ask the
+   person before it controls their own computer".
+2. The capability doc says that with `"full-access"` the engine raises no
+   approval requests, so only a bot at Full access may control this
+   computer (`server/contracts.ts:302-304`).
+3. `localComputerAllowed` gives true when the capability is `true`, or
+   when it is `"full-access"` and the turn is at Full access
+   (`server/local-routing.ts:16-19`). The server uses it before it mounts
+   this computer (`server/index.ts:7792`, `:9833`).
+4. The ACP runtime refuses a turn that controls this computer when the
+   engine has `localComputerFullAccessOnly` and the turn is not at Full
+   access: "local computer control requires interactive provider
+   approvals" (`server/drivers/acp/core.ts:862-864`).
+5. The person's own MCP servers are still mounted at each level
+   (`server/drivers/acp/capabilities.ts:8`, `customMcp: true`;
+   `server/index.ts:7765-7767`). So a contact-card call below Full access
+   still goes out with no card.
+
+**Lines that moved.**
+
+| File | At `26a102f16` | At `68e42e6e61` |
+|---|---|---|
+| `server/drivers/grok-build/driver.ts` | `:62-66` | `:62-66` (no change) |
+| `server/drivers/grok-build/driver.ts` | `:195-196` | `:197-198` |
+| `server/drivers/grok-build/driver.ts` | `:203-204` (removed) | `:170-171` (the new flag) |
+| `server/index.ts` | `:7766-7768` | `:7765-7767` |
+| `server/routes/bot-patch.ts` | `:400-402` | `:424-426` (24 lines were added at `:247-270`, the image model) |
+
+In `server/drivers/claude.ts`, two lines changed in place, and no cited
+line moved. Full access still runs with `bypassPermissions`
+(`claude.ts:676-680`).
 
 ## 2. Files read completely
 
@@ -623,7 +678,9 @@ engine like any custom server, `server/drivers/claude.ts:1070-1074`):
 5. **On the SDK coding engine (v0.1.194),** no approval request is made at
    any level (`server/drivers/grok-build/driver.ts:62-63`, `:203`). The
    call goes out with no card. See the section "Changes up to
-   `26a102f16` (v0.1.195)".
+   `26a102f16` (v0.1.195)". Since v0.1.196 the engine may also control
+   this computer on a Full access turn. See the section "Changes up to
+   `68e42e6e61` (v0.1.198), batch 23".
 
 **The gap: the bot's rule is not applied.** The rule "Sending on your
 behalf" is `ask` or `allow`. With no rule, it is `allow` at Full access and
@@ -973,8 +1030,9 @@ author decides.
     When it does not, the turn below Full access does not mount the
     person's MCP servers. Reason: the SDK coding engine of the reference
     mounts them (`server/drivers/turn-mcp.ts:43-55`) but sends no approval
-    request (`server/drivers/grok-build/driver.ts:62-63`, `:203`). So a
-    contact-card call or purchase at Ask goes out with no card. This is
+    request (`server/drivers/grok-build/driver.ts:62-63`, `:203`; the flag
+    is at `:170-171` at `68e42e6e61`). So a contact-card call or purchase
+    at Ask goes out with no card. This is
     "the approval model changed" (v0.1.194). See P1454 of the plan file.
 
 **Problems of `changelog.md` section 5 in this feature:**

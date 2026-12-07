@@ -14,6 +14,9 @@ model call that runs outside a turn, and the "helper models" of the
     v0.1.194)" or "(changed in v0.1.195)". Updated on 2026-12-05 to commit
     `26a102f16`, the tag v0.1.195. That update covers only the range
     `eb9059671..26a102f16`.
+  - `68e42e6e61` (2026-12-06, v0.1.198): only the section "Changes up
+    to `68e42e6e61` (v0.1.198), batch 23". It checks the notes of batch
+    20 and the moved lines. It is not a full update.
   - `54a74441f` (2026-12-01): the changes of the section "Changes up to
     `54a74441f` (v0.1.190)" and each statement that a change corrects.
     This commit is the tag v0.1.190, a tagged release. The section gives
@@ -760,6 +763,86 @@ correct for that commit.
 
 The text of these cited lines changed in this range. Nobody checked
 them again at `26a102f16` (see "Not verified"): `server/records-block.ts:47-48`, `server/drivers/claude.ts:1783`, `server/drivers/claude.ts:1784`, `server/drivers/claude.ts:1832-1839`, `server/drivers/claude.ts:1798-1806`, `server/drivers/claude.ts:1774`, `server/drivers/claude.ts:1811-1814`, `server/drivers/claude-background.ts:25-28`, `server/drivers/claude-background.ts:24`, `server/drivers/claude-background.ts:10-12`, `server/drivers/claude-background.ts:12`, `server/drivers/agents-tool-groups.ts:27-36`.
+
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section does not update the file to v0.1.198. It checks the notes
+of batch 20 for this file, at `68e42e6e61` (v0.1.198). It is backend
+only. Each line number in this section is at `68e42e6e61`.
+
+From `26a102f16` to `68e42e6e61`, these cited files changed:
+`server/drivers/acp/core.ts` (24 lines fewer), `server/drivers/claude.ts`
+and `server/drivers/codex.ts` (the line count did not change). The other
+cited engine and settings files did not change.
+
+1. **Corrections to the table "Lines that moved in the engine and
+   settings files"** of the section "Changes up to `26a102f16`". Many
+   cites in that table were at an older commit than `eb9059671`. The
+   table mapped them as if they were at `eb9059671`. Use this table
+   instead.
+
+   | Cite (commit of the cite) | Table says | At `68e42e6e61` | Result |
+   |---|---|---|---|
+   | `server/records-block.ts:86-87` (`238f2c67e`), `:47-48` (`42f86aefd`) | `:87-88` | `:87-88` (the comment is `:86`) | correct |
+   | `server/drivers/agents-catalog.ts:913` (`238f2c67e`) | `:920` | `:923` (`:916` at `eb9059671`) | wrong |
+   | `server/drivers/agents-catalog.ts:880-887` (`42f86aefd`) | `:889-896` | `:915-923` | wrong |
+   | `server/decider/accounts.ts:76-79`, `:21-25` | `:77-80`, `:22-26` | same | correct |
+   | `server/drivers/openai-chat.ts:981-988`, `:981` (`42f86aefd`), and `:933-946`, `:933` (`54a74441f`) | `:1017-1024`, `:969-982` | `:968-984`, `:968` (`generateText`) | wrong |
+   | `server/drivers/openai-chat.ts:984` (`42f86aefd`), and `:936` (`54a74441f`) | `:1020`, `:972` | `:971` (`checkModel`) | wrong |
+   | `server/drivers/openai-chat.ts:934`, `:940` (`54a74441f`) | `:970`, `:976` | `:969`, `:975` | wrong |
+   | `server/drivers/openai-chat.ts:985` (`42f86aefd`, one user message) | `:1021` | `:977` | wrong |
+   | `server/drivers/openai-chat.ts:257-272` (`42f86aefd`, the idle timer) | `:262-277` | `:220-235` (the abort is `:225`) | wrong |
+   | `server/drivers/openai-chat.ts:315-330` (`42f86aefd`), and `:279-292` (`54a74441f`) | `:320-335`, `:284-297` | `:281-296` (`tokenUsage` `:283`, `bodyError` `:295-296`) | wrong |
+   | `server/drivers/openai-chat.ts:273` (`54a74441f`, the Responses route books) | `:278` | `:277` | wrong |
+   | `server/section-context.ts:404-462` | `:411-471` | same | correct |
+   | `server/drivers/agents-catalog-profile.ts:48-63`, `:63` (`42f86aefd`) | `:52-68`, `:68` | `:54-71`, `:71` (the switch that reads the environment flag) | wrong |
+   | `server/new-bot-defaults.ts:56-57`, `:140-156` | `:57-58`, `:141-157` | same | correct |
+   | `server/drivers/codex.ts:302-314`, `:314` | `:301-313`, `:313` | same (`smallModelsUsable`) | correct |
+   | `server/drivers/codex.ts:1422` (`openaiUnreachable`) | `:1419` | `:1415` | wrong |
+   | `server/drivers/codex.ts:1423-1424` (the comment "Never generateText") | `:1420-1421` | `:1416-1417` | wrong |
+   | `server/drivers/codex.ts:1426-1442` | `:1423-1439` | `:1419-1435` (`generateMemoryText` starts at `:1418`) | wrong |
+   | `server/drivers/codex.ts:1484` (the registration) | `:1481` | `:1477` | wrong |
+   | `server/drivers/acp/core.ts:1484` (`42f86aefd`, the registration) | `:1482` | `:1459` (`:1476` at `26a102f16`) | wrong |
+   | `server/drivers/acp/core.ts:1432-1443` | `:1430-1441` | `:1407-1420` (`generateMemoryText` starts at `:1406`, and `:1423-1437` at `26a102f16`) | wrong |
+   | `server/usage-ledger.ts:309-334`, `:12-20`, `:101-103`, `:309-310` | `:315-340`, `:14-22`, `:105-107`, `:315-316` | same | correct |
+   | `server/drivers/claude-background.ts:1826-1839` | `:1812-1825` | this is a cite of `claude.ts`, see item 2 | wrong path |
+
+   "Wrong" means that the value of the table was wrong at `26a102f16`
+   too. The lines of `server/drivers/codex.ts` are the same at
+   `26a102f16` and `68e42e6e61`. The cite "each row adds one turn"
+   (`server/usage-ledger.ts:366` at `42f86aefd`) is `:371` at that
+   commit and `:390` at `68e42e6e61`.
+
+2. **The Claude one-shot call at `68e42e6e61`.** This closes the list
+   "Nobody checked them again at `26a102f16`" at the end of the section
+   "Changes up to `26a102f16`". Item 6 of that section has the right
+   values at `26a102f16`, and they did not move.
+   - `generateReview` is `server/drivers/claude.ts:1644-1683`. The model
+     is `:1647`, the output limit `:1648`, `hardensServerReads()`
+     `:1655`, and the time limit and the 1 MB output limit `:1656`.
+     `generateText` and `reviewPermission` are `:1762-1763`.
+   - Claude still books usage before it checks `is_error`. `onUsage` is
+     `:1662-1676`, and the `is_error` check is `:1677`. The cite
+     `server/drivers/claude.ts:1832-1839` (`42f86aefd`) maps to these
+     lines. A call with no result, or an aborted call, throws first and
+     books nothing (`:1659-1661`).
+   - The old abort and timer code (`server/drivers/claude.ts:1798-1806`
+     at `eb9059671`) is now in `runClaudeOnce`
+     (`server/drivers/claude-sdk.ts:133-219`). The timer and the abort
+     signal call `stop`, which aborts the SDK query and kills the process
+     tree (`:159-168`). At the end, a process that did not exit gets 3 s,
+     then its tree is killed (`:214-217`). `runClaudeOnce` never throws.
+     It returns an `error` text (`:218`).
+   - `server/drivers/claude-background.ts` (38 lines): the thinking
+     setting is `:5-7` (`disableAllHooks: true` is `:7`), the options are
+     `:13-28`, no saved session is `:24`, and `backgroundIsolated` is
+     `:30-38`.
+
+3. **The core tools.** `server/drivers/agents-tool-groups.ts:27-36` did
+   not move. `CORE_TOOLS` starts at `:28`. `"decide"` is on `:33` and
+   `"extract"` is on `:34`. So every bot keeps both tools, whatever its
+   tool groups.
 
 
 ## 2. Files read completely
@@ -2341,9 +2424,9 @@ The proposals are in order of importance.
 
 Not verified in the update to `26a102f16` (v0.1.195):
 
-- How `runClaudeOnce` starts the Claude Code process, and how the abort
-  stops it. That code is in `server/drivers/claude-sdk.ts`, which another
-  group reads (commit `963b643762`).
+- (Closed in batch 23.) How the abort stops `runClaudeOnce`. See item 2
+  of the section "Changes up to `68e42e6e61` (v0.1.198), batch 23". How
+  the SDK starts the process (`claudeSpawner`) was not read.
 - Which callers start the side job "side-question". Only its type and its
   queue rule were read (`server/side-jobs.ts:43-46`, `:119`).
 

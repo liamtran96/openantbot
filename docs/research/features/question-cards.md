@@ -47,8 +47,8 @@ buttons or a reply field; on a Team Cloud, a copy goes to the Inbox" of
     (`server/drivers/acp/core.ts:673-676`). The fix of v0.1.126 did not
     change that file.
   - the eight engine mechanisms and their answer shapes (section 3.2).
-    Since v0.1.194 two of them are gone: the Cursor ask and the ask of the
-    steering engine (changed in v0.1.194).
+    The Cursor ask is gone since v0.1.194. The ask of the steering engine
+    was removed in v0.1.194 and came back in v0.1.196 (`9364a21d41`).
   - each way a question card closes, and the exact 72-hour formula
   - what happens at a restart, and the late answer with its guards
   - three drivers that report the wrong outcome (Pi, Codex async, Codex
@@ -413,7 +413,8 @@ table.
    (`server/drivers/grok-build/driver.ts:63`), and its support object has
    no `askTool`. The ACP capability takes `askTool` from that object
    (`server/drivers/acp/capabilities.ts:19`). Sections: 1, 3.2. Problem: 6
-   (a feature added then reversed), inferred.
+   (a feature added then reversed), inferred. The steering engine and its
+   ask came back in v0.1.196: see the section "Changes up to `68e42e6e61`".
 4. **A parked question ends with its thread** (`6315200f50`, v0.1.194).
    Release note, in our words: archiving or closing a thread ends a
    teammate's question that still waits in it.
@@ -465,6 +466,73 @@ These did not change in the range at the cited lines:
 `server/host/person-waits.ts`, `server/today.ts`,
 `server/request-card.ts` and `server/message-db.ts` (the cited lines are
 566 or less, and its changes are at `:904-910`).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section reads the range `26a102f16..68e42e6e61` (batch 23). Each line
+number in this section is at `68e42e6e61`. `git tag --contains` gave the
+release of each commit.
+
+1. **The ask of the steering CLI engine is back** (`9364a21d41`,
+   v0.1.196). Item 3 of the section "Changes up to `26a102f16`" was true at
+   v0.1.195. In v0.1.196 the driver `server/drivers/acp/grok.ts` came back
+   (667 lines). The Cursor driver did not come back.
+   - `GROK_SUPPORT` reads two methods: `_x.ai/ask_user_question` and
+     `x.ai/ask_user_question` (`grok.ts:507-510`). The comment says that
+     the Rust SDK of ACP adds the `_` prefix on the wire (`:421-423`).
+   - `askTool` is `"ask_user_question"` (`:512`). The ACP capability makes
+     it `{kind: "native", name}` (`server/drivers/acp/capabilities.ts:19`).
+   - More than `MAX_QUESTIONS` questions, or a repeated question text,
+     refuses the request whole (`grok.ts:429`, `:435`). The comment says:
+     "answering only the first ones would read the rest as accepted"
+     (`:428`).
+   - The index of a question is its card id, so each answer maps back to
+     the exact question text (`:430-434`). The answer is
+     `{outcome: "accepted", answers}`, keyed by question text, with one
+     label for each pick (`:438-452`).
+   - The person's own words go as the label "Other", with the text in
+     `annotations[text].notes` (`:448-449`). The maps have a null
+     prototype, so a question text such as `__proto__` is a real key
+     (`:440-442`).
+   - A request that the parse refuses, or an answer with no answer in it,
+     gives `null` (`:435`, `:451`). A turn end sends `{outcome:
+     "cancelled"}` (`:425`).
+   - Sections: header, 3.2 (the table row is corrected). Problem: 6 (a
+     feature removed and then restored), inferred.
+2. **The ACP `interaction_` question moved again.** The `interaction_` test
+   is now `server/drivers/acp/core.ts:580`, and the 15-minute timer is
+   `:662` (`15 * 60_000`). Item 6 of the section "Changes up to
+   `26a102f16`" has `:579` and `:661`.
+3. **The doc of `askTool` and of `respondToRequest` moved.** The doc of
+   `askTool` and the field are `server/contracts.ts:321-322`. The doc of
+   `respondToRequest` ("Never throws for a vanished ask ...") is `:326`,
+   and the method is `:327`. Section 3.2 cites `contracts.ts:308-313` at
+   `ad27f0716`.
+4. **`close_thread` moved.** The check for other work is
+   `server/routes/internal-threads.ts:204`. `releaseParkedIn` runs at
+   `:205` when no other work runs. The 409 for a thread that awaits an
+   answer is `:206-208`. Item 4 of the section "Changes up to `26a102f16`"
+   cites `:200-203`.
+
+**No change in the range.** These files have no diff in
+`26a102f16..68e42e6e61`: `server/drivers/claude-asks.ts`,
+`server/drivers/claude-sdk.ts`, `server/host/archived-waits.ts`,
+`server/runtime-coordinator.ts`, `server/host/person-waits.ts` and
+`server/reply-habits.ts`. In `server/drivers/claude.ts`, two lines
+changed in place, and no cited line moved. Full access still runs with
+`bypassPermissions` (`claude.ts:676-680`).
+
+**Lines that moved.** Only cites at `26a102f16` map as follows.
+
+| File | At `26a102f16` | At `68e42e6e61` |
+|---|---|---|
+| `server/index.ts` | `:4901`, `:5546` | `:4901`, `:5546` (no change) |
+| `server/index.ts` | `:9374` (the archived-waits wiring) | `:9373` |
+| `server/index.ts` | `:11999` | `:11998` |
+| `server/routines.ts` | `:843-847` | `:834-838` |
+| `server/chat-notices.ts` | `:61` | `:62` |
+
+`server/drivers/pi-mcp-extension.ts:562-610` keeps its numbers.
 
 ## 2. Files read completely
 
@@ -549,7 +617,7 @@ Paths are relative to the reference clone. The number is the line count.
 | `server/drivers/codex.ts` | 1585 | 660-680, 690-860, 1000-1020, 1528-1570 |
 | `server/drivers/acp/core.ts` | 1559 | 88-100, 315-330, 380-390, 495-720, 820-832, 1350-1390, 1500-1535 |
 | `server/drivers/acp/cursor.ts` (removed in v0.1.194) | 565 | 395-475 |
-| `server/drivers/acp/grok.ts` (removed in v0.1.194) | 652 | 276-286, 410-510 (a file path only) |
+| `server/drivers/acp/grok.ts` (removed in v0.1.194, back in v0.1.196, `9364a21d41`, 667 lines at `68e42e6e61`) | 652 | 276-286, 410-510 (a file path only). At `68e42e6e61`: 415-456, 500-525, 636 |
 | `server/drivers/pi.ts` | 990 | 340-405, 470-500, 590-680, 940-972 |
 | `server/drivers/pi-mcp-extension.ts` | 761 | 20-40, 515-580, 655-672 |
 | `server/drivers/openai-chat.ts` | 1000 | 540-580, 612-636, 715-725, 800-845, 885-900, 950-972 |
@@ -655,7 +723,7 @@ reply shape of its engine.
 | Codex | `item/tool/requestUserInput` (`codex.ts:734`, `:753-766`) | none (`codex.ts:838`) | deny/system, reply `{answers:{}}` (`codex.ts:671`, `codex-questions.ts:53`) | `{answers:{<id>:{answers:[text]}}}` (`codex-questions.ts:50-58`) | **none** (`codex.ts:1531-1547`) |
 | Codex | `request_user_input_async` in an agent message (`codex.ts:1014`) | none | deny/system (`codex-questions.ts:31-33`) | `turn/steer` into the running turn (`:35`) | none |
 | Cursor (ACP), removed in v0.1.194 (`08555d2757`) | `cursor/ask_question` (`cursor.ts:399-443`) | none | `cancelled` (`core.ts:508`) | option ids, or `skipped` with the person's own words (`cursor.ts:402-443`) | `"AskQuestion"` (`capabilities.ts:19`) |
-| `acp/grok.ts` (ACP), removed in v0.1.194 (`08555d2757`) | `_x.ai/ask_user_question` (`grok.ts:415-450`) | none | `cancelled` | labels keyed by question text, plus "Other" (`grok.ts:418-450`) | `"ask_user_question"` |
+| `acp/grok.ts` (ACP), removed in v0.1.194 (`08555d2757`), back in v0.1.196 (`9364a21d41`) | `_x.ai/ask_user_question` and `x.ai/ask_user_question` (`grok.ts:507-510` at `68e42e6e61`) | none | `cancelled` (`grok.ts:425`) | labels keyed by question text, plus "Other" with the person's words in `annotations` (`grok.ts:438-452`) | `"ask_user_question"` (`grok.ts:512`) |
 | Any ACP agent | `session/request_permission` with a `toolCallId` that starts with `interaction_` (`core.ts:594`; `:579` at `26a102f16`) | **15 minutes** (`core.ts:673-676`; `:661` at `26a102f16`) | `cancelled` (`core.ts:508`, `:637-638`) | one `selected` option id. Free text sends `cancelled` and stops the turn (`core.ts:649-662`) | none of its own |
 | Pi | `extension_ui_request` `select` or `input` (`pi.ts:603-660`) | none (the timer is for `confirm` only, `pi.ts:639-648`) | `pending.clear()`, no `request.resolved` (`pi.ts:483-485`) | `extension_ui_response` with the original option (`pi.ts:621-638`) | `{kind:"native", name:"ask_user"}` (`pi.ts:951`) |
 | Chat API | function tool `ask_user` (`openai-chat.ts:811-831`) | none (`chat-tool-approval.ts:75-96`) | deny/system (`openai-chat.ts:893`, `chat-tool-approval.ts:117-120`) | tool result `{ok:true, text}` (`openai-chat.ts:829`) | set when tools are on (`openai-chat.ts:957`) |
@@ -1416,7 +1484,10 @@ Where the reference breaks our rules in `AGENTS.md`:
   `--permission-prompt-tool` is passed. Since v0.1.195 the code sends it
   through `canUseTool` in every mode (`claude.ts:814-815`, `:1014` at
   `26a102f16`). Nobody ran a real CLI at Full to confirm that the CLI
-  calls `canUseTool` for it in that mode.
+  calls `canUseTool` for it in that mode. The SDK wrapper says that this is
+  on purpose: "a turn installs it in every mode on purpose (questions work
+  in Full access too)" (`server/drivers/claude-sdk.ts:221-222` at
+  `68e42e6e61`). This is the intent, not a run.
 - (v0.1.195) Whether a bot asks less with the new reply habit
   (`server/reply-habits.ts:7`). No test of the range checks a model reply.
   The widget prompt still says "one thing at a time"
@@ -1425,6 +1496,9 @@ Where the reference breaks our rules in `AGENTS.md`:
 - (v0.1.195) The SDK coding engine in `server/drivers/grok-build/`: only
   its approval comment and its support object were read. Its bridge may
   ask in another way. Not read.
+- (v0.1.196) Whether the steering CLI engine at v0.1.198 sends its ask on
+  `_x.ai/ask_user_question` or on `x.ai/ask_user_question`. The driver
+  reads both (`grok.ts:507-510` at `68e42e6e61`). Nobody ran the CLI.
 - (v0.1.194) The UI of a question that ends with its thread: what the card
   shows after `releaseParkedIn`. Only the server side was read.
 - `ApprovalCard`, `PendingApproval`, `AskingLine` and `ExpandableText` were

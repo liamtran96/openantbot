@@ -382,6 +382,25 @@ Problems of section 5 in this range: none in the backend of this feature.
 The guide of the window card needed a separate fix after the frame
 changed (point 3). The plan proposal P1530 raises a test for it.
 
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the section before against `68e42e6e61`.
+
+- `pinnedMessageId` on a bot PATCH is now at
+  `server/routes/bot-patch.ts:271-275`. The image model route came before
+  it (`:247-269`, `f655fd89e6`, v0.1.196). The 400 "pinnedMessageId must
+  be a message id" is at `:275`.
+- These files have no change in the range: `server/routes/tasks.ts`,
+  `server/request-auth.ts` at the cited lines, `shared/theme.ts`,
+  `shared/settings-places.ts`, `server/direct-apply.ts`, `server/themes/`,
+  `server/app-settings/` and
+  `packages/phone-protocol/src/app-settings.ts`.
+- In `shared/app-frame/` only `app-host.html` changes (3 lines). This file
+  cites no line of it. The other cited files of `shared/app-frame/` do not
+  change.
+- The UI of the range (`src/styles.css` and others) was not read, by the
+  rule of `MEMORY.md` (2026-12-02).
+
 ## 2. Files read completely
 
 The paths are in the reference project. The count is the number of lines.

@@ -287,3 +287,27 @@ gap.
 - Working folders (section 3.13 of the research file): `in_my_folder`
   does not cross the department bridge (`server/bot-cwd.ts:57-62`). See
   P1446 of [`bot-coordination.md`](bot-coordination.md).
+
+## New proposals from batch 23 (catch-up to `68e42e6e61`)
+
+### P1668. One rule names the person of a reaction and of a line
+
+- Target: P355 (reactions), new step after 11.
+- Kind: follows the reference. Importance: low.
+- What the reference does at `68e42e6e61` (`b560c267e2`, v0.1.198):
+  - One function names the person of a reaction, `workspaceReactor`
+    (`server/workspace-people.ts:28-35`). A second function names the
+    sender of the viewer's own lines, `speakerViewer` (`:37-44`). The
+    second one calls the first.
+  - The owner reacts as one person from each device, except on a team
+    server (`:31`; `server/index.ts:864-865`).
+  - The session answer carries `speaker` and `reactor`, so the window does
+    not compute them (`server/index.ts:12532`, `:12546`).
+- Our version: the key of the table of P355 is a person id from the core,
+  not a device or a session. With one person (P351), each device of that
+  person writes the same key. The window gets the id from the core and
+  never builds it.
+- Why: before v0.1.198 the reference chose the key by the kind of
+  workspace, not by the person (`server/index.ts:855-861` at `96ff84455`).
+  A key that changes with the device can give one person two reactions on
+  one message. This research did not run that case.

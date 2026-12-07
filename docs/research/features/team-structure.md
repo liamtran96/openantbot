@@ -31,6 +31,11 @@ they changed has the mark "(changed in v0.1.190)". The changes from
 v0.1.192) are in "Changes up to `b73c43d5e` (v0.1.192)". A fact that they
 changed has the mark "(changed in v0.1.192)".
 
+Batch 23 (2026-12-07) read no new range. It applied the notes of batches
+20, 21 and 22 for this file, each checked at `68e42e6e61`. Its facts are in
+"Changes up to `68e42e6e61` (v0.1.198), batch 23". A line that it corrected
+in an older section has the mark "(corrected in batch 23)".
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The section
 "Changes up to `68e42e6e61` (v0.1.198)" reads only the commits of the range
 `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns, with
@@ -864,7 +869,7 @@ This section gives only what changes departments, reach and authority.
 | The overview of a bot says who it works with while a rule limits it | `c781add36b` | v0.1.194 | `server/department-wall.ts:75-80`; `server/bot-overview.ts`; `server/index.ts:3010` | 3.1 |
 | A Team Cloud reads the team's coordination rules from the signed rules of its admin portal: a floor (`reach` "chiefs" or "closed"), one-way department blocks, and for each bot `only`, `never` and `also` lists | `7f492baf24` | v0.1.194 | `server/cloud-team-policy.ts:40`, `:72`; `shared/department-reach.ts:38-46` | 3.1, 4 |
 | The team runs the stricter of the app's rule and the floor | `7f492baf24` | v0.1.194 | `shared/department-reach.ts:50-51`; `server/department-wall.ts:20-22` | 3.1 |
-| Blocks, `only` and `never` hold everywhere: in one department, in a room, for a Chief and for the person's own default bot. `also` lets a bot past the department rule only, and never past the bridge between two audiences | `7f492baf24` | v0.1.194 | `shared/department-reach.ts:57-66`, `:68-69`; `server/department-wall.ts:24-25`, `:47-51`; `server/host/room-access.ts:37-38` | 3.1 |
+| Blocks, `only` and `never` hold everywhere: in one department, in a room, for a Chief and for the person's own default bot. `also` lets a bot past the department rule only, and never past the bridge between two audiences | `7f492baf24` | v0.1.194 | `shared/department-reach.ts:57-66`, `:68-69`; `server/department-wall.ts:24-25`, `:47-51`; `server/host/room-access.ts:35-36` (corrected in batch 23: it said `:37-38`) | 3.1 |
 | Kept rules never lapse, because they only restrict. `also` widens, so it holds only while the admin portal confirmed the rules in the last 15 minutes | `7f492baf24` | v0.1.194 | `server/team-coordination-rules.ts:20-27`; `server/cloud-team-policy.ts:4-6`, `:34`, `:193`, `:197` | 3.1 |
 | Each check-in names what this version reads (`supports`). The roster of departments and bots goes only when the portal asks for it (`wants: ["roster"]`): names, department and a Chief mark, no hidden bot, no default bot of a person, nobody's address | `7f492baf24` | v0.1.194 | `server/cloud-team-policy.ts:60`, `:129-136`, `:189`, `:256`; `server/department-wall.ts:116-124`; `server/team-coordination-rules.ts:5-10` | 4 |
 | The meta of the departments carries `ruleFloor`. A person who sees only some departments still sees the rule and the floor | `7f492baf24` | v0.1.194 | `server/section-context.ts:390-391`; `packages/phone-protocol/src/departments.ts` (`filterDepartmentMeta`) | 4 |
@@ -888,9 +893,11 @@ This section gives only what changes departments, reach and authority.
 4. The route answers 403 with that text (`server/index.ts:13460`). The bot
    gets it as the tool error.
 5. A second check runs when the work is placed, starts and reports:
-   `reachProblem` (`server/host/room-access.ts:34-43`). The team's own
-   rules come first (`:37-38`). The department rule is skipped only when
-   the sender is a member of the room of the hand-off (`:39-40`).
+   `reachProblem` (`server/host/room-access.ts:34-42`). The team's own
+   rules come first (`:35-36`). The department rule is skipped only when
+   the sender is a member of the room of the hand-off (`:37-38`).
+   (Corrected in batch 23. These lines said `:34-43`, `:37-38` and
+   `:39-40`. The file has no diff from `26a102f16` to `68e42e6e61`.)
 6. The window shows a row "Couldn't reach ..." with
    `handoffRefused.reason` "department" or "rules"
    (`server/host/handoff-sent.ts:49-55`).
@@ -1025,12 +1032,11 @@ correct for that commit.
 | `server/routes/sidebar-sections.ts` | `:63` | `:65` |
 | `server/routes/sidebar-sections.ts` | `:51-55` | `:53-57` |
 | `server/new-bot-defaults.ts` | `:144` | `:145` |
-| `server/drivers/agents-call.ts` | `:503-509` | `:468-474` |
+| `server/drivers/agents-call.ts` | `:503-509` | `:469-475` (corrected in batch 23) |
 | `server/drivers/agents-call.ts` | `:539-543` | `:504-508` |
-| `server/drivers/agents-call.ts` | `:512` | `:477` |
+| `server/drivers/agents-call.ts` | `:512` | `:478` (corrected in batch 23) |
 
-The text of these cited lines changed in this range. Nobody checked
-them again at `26a102f16` (see "Not verified"): `server/direct-apply.ts:1-4`, `server/drivers/agents-catalog.ts:748`, `server/drivers/agents-catalog.ts:384-414`, `server/drivers/agents-call.ts:177-189`.
+The text of these cited lines changed in this range: `server/direct-apply.ts:1-4`, `server/drivers/agents-catalog.ts:748`, `server/drivers/agents-catalog.ts:384-414`, `server/drivers/agents-call.ts:177-189`. Batch 23 checked them at `68e42e6e61` (section "Changes up to `68e42e6e61` (v0.1.198), batch 23").
 
 These citations name more than one range, and the map did not move
 them: `server/section-context.ts:12-26, 76-79`.
@@ -1109,6 +1115,112 @@ team rule, a Chief tool or a department rule. Three facts touch this file.
    `server/bot-link/both-places.ts` do not change. `server/index.ts`:
    lines 862 to about 2650 move by -2, and lines from about 7494 move by
    -1 or -2, for the citations at `2bd09a761d` only.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. Batch 23 read no new range. It applied the
+notes that the readers of batches 20, 21 and 22 left for this file, and it
+checked each one against the code at `68e42e6e61`. Some notes were
+already in this file. The facts below are the rest.
+
+1. **A Chief reaches the bots of its own department across two audiences**
+   (`f14e7def1e`, v0.1.194). While department coordination is on, a Chief
+   and a bot of its own department may reach each other, also when the
+   two bots are shared with different people. Two other bots of one
+   department that are shared with different people stay apart
+   (`packages/phone-protocol/src/departments.ts:190-207`, the clause at
+   `:201`). This is the bridge of v0.1.193, so it passes the personal
+   reach with no person check: `crossDepartment` is
+   `canCoordinateAcrossDepartments(...) && allowsByDepartment(...)`
+   (`server/index.ts:3686`), and `listed` is
+   `(reaches(...) && personBehind(...)) || crossDepartment(...)`
+   (`server/host/personal-reach.ts:65-66`). The details of the hand-off
+   are in [`bot-coordination.md`](bot-coordination.md), "Changes up to
+   `26a102f16`", item 6. Plan P1275 has the new fact.
+2. **Two named refusals.** `departmentWallRefusal` gives the text of the
+   department rule (`server/peer-roster.ts:176-178`). `teamRuleRefusal`
+   gives the text of the team's own rules (`:181-183`). Both give null for
+   the bot itself and for a hidden bot. `refusalReason` uses the two
+   (`:187-190`). The room check calls them in this order: the team's rules
+   first (`server/host/room-access.ts:35-36`), then the department rule,
+   which a member of the room skips (`:37-38`).
+3. **A refused hand-off shows a row.** `refusedRow` builds the row
+   "Couldn't reach ..." with `handoffRefused` (`server/host/handoff-sent.ts:49-56`).
+   `settled` writes one row for each named bot that the sender cannot
+   reach, after a `coordinate_bots` call that failed
+   (`server/host/refused-handoffs.ts:56-61`; `server/index.ts:2767`,
+   `:13651`). The row is not written when the personal reach lists the
+   pair (`server/index.ts:2767`, `showRefused`).
+4. **A one-way hand-off says if it is queued** (`8c372723c1`, v0.1.194).
+   `coordinateResultMessage` gives "Sent one way", "Sent one way, and some
+   work is queued" or "Queued one way" from the delivery outcomes
+   (`server/host/teammate-prompts.ts:33-41`). The details are in
+   [`bot-coordination.md`](bot-coordination.md), "Changes up to
+   `26a102f16`".
+5. **Who opens a department's own group** (`f14e7def1e`, v0.1.194). Only
+   the owner, an admin or a person on the people list of that department
+   (`server/department-access.ts:85-91`). Somebody who only sees a bot of
+   the department gets 404 "No such department"
+   (`server/routes/groups.ts:73-74`).
+6. **The default room "Everyone" with no bot.** It stays visible as a
+   room for people alone (`server/bot-visibility.ts:289-290`). The section
+   "Changes up to `26a102f16`" has the rest of the change to "Everyone".
+7. **The access gate reads one routine or one run** (`464a8dcacc`,
+   v0.1.198). The gate of a member request gets the routine with
+   `heldRoutineOf` and the run with `runOf`, not a scan of all routines
+   and runs (`server/host/bot-access-gate.ts:127-128`). It uses them only
+   for the target bots (`:72-73`, `:83`). There is no change of behaviour.
+   One import line moves the file by one line after `:12`.
+   `setupCardRefusal` is now `:97-101` and `cardRefusal` is `:131-136`
+   (`:95-99` and `:129-134` at `fa1a92378`, in the section "Changes up to
+   `fa1a92378`").
+8. **A team move-in finds one routine** (`464a8dcacc`, v0.1.198).
+   `server/team-move-in.ts` has 281 lines (280 when section 2 read it). A
+   routine that another bot holds, and a routine to turn on, are found
+   with `routineWhereOf` (`:159`, `:253`). There is no change of behaviour.
+9. **The start marks of outside work are saved in one write**
+   (`5ccd26e9ad`, v0.1.196). `settle` marks each thread that outside work
+   ran in, at each start. It now writes all marks in one batched save of
+   the bots (`server/host/outside-lineage.ts:149-153`). A failed save keeps
+   the marks in memory, and the next save of the bots writes them
+   (`server/save-batch.ts:41-52`, the catch at `:47-50`). Before, a failed save threw out of the
+   start.
+10. **The cites that nobody checked at `26a102f16`.**
+    - The comment of `server/direct-apply.ts` is now `:1-6`. It still names
+      one exception to "applies at once", a Cloud home turn that its owner
+      did not drive (`:3`). It now adds "all but the bot's own learned-skill
+      writes" (`:4-5`). So the gap "A stale comment" of the section
+      "Changes up to `fa1a92378`" still holds.
+    - The action list of `skill_manage` is
+      `server/drivers/agents-catalog.ts:754`. It now has `patch` and
+      `rename` beside `teammates`. A bot with no Chief level does not see
+      `teammates` (`:912-913`).
+    - `propose_team_setup` is `server/drivers/agents-catalog.ts:393-423`.
+      The limit of its `mcpServers` list is `:417`.
+    - The text "Applied the requested team setup ... No additional
+      confirmation is needed" is built in
+      `server/drivers/agents-proposal-result.ts:19`, and the proxy calls it
+      at `server/drivers/agents-call.ts:475` (`c9de4d9379`, v0.1.194).
+11. **Lines that moved in the engine files.** Two rows of the map in the
+    section "Changes up to `26a102f16`" were one line off, and batch 23
+    corrected them there. `server/drivers/agents-call.ts` lost one line at
+    `:82` after `26a102f16`, so each line below it moves by -1.
+
+| What | At `26a102f16` | At `68e42e6e61` |
+|---|---|---|
+| The call of `propose_team_setup` with `{fromBotId, fromThreadId, plan}` | `agents-call.ts:469-475` | `:468-474` |
+| "One review card is visible" | `agents-call.ts:478` | `:477` |
+| "Created @X in ... Assign work with coordinate_bots." | `agents-call.ts:504-509` | `:503-508` |
+| The filter that hides `teammates` | `agents-catalog.ts:912` | `:912` (no change) |
+
+`server/drivers/agents-catalog.ts`, `server/section-context.ts`,
+`server/routes/sidebar-sections.ts`, `server/new-bot-defaults.ts`,
+`server/direct-apply.ts`, `server/peer-roster.ts`,
+`server/department-access.ts`, `server/default-groups.ts` and
+`server/host/room-access.ts` have no diff from `26a102f16` to
+`68e42e6e61`. So their lines in the section "Changes up to `26a102f16`"
+hold at `68e42e6e61`.
 
 ## 2. Files read completely
 
@@ -1486,7 +1598,8 @@ Read in part: the diff of `9165ea9c54` for `server/store.ts` and
 
 1. **Trigger:** the Chief's engine calls `propose_team_setup` with
    `{reason, newTeams, operations}`
-   (`server/drivers/agents-catalog.ts:384-414`).
+   (`server/drivers/agents-catalog.ts:384-414` at an older commit,
+   `:393-423` at `68e42e6e61`).
 2. The tool proxy sends `POST /api/internal/team-setup-requests` with
    `{fromBotId, fromThreadId, plan}` (`server/drivers/agents-call.ts:503-509`).
 3. **The turn token** must match the bot and the thread, else 403. A turn
@@ -1529,6 +1642,10 @@ Read in part: the diff of `9165ea9c54` for `server/store.ts` and
     "auto-approved" (`server/index.ts:13293-13295`). The answer is 201.
 11. The proxy tells the model "Applied the requested team setup. ... No
     additional confirmation is needed." (`server/drivers/agents-call.ts:177-189`).
+    At `68e42e6e61` the proxy builds this text in
+    `server/drivers/agents-proposal-result.ts:19` and calls it at
+    `server/drivers/agents-call.ts:475` (since `c9de4d9379`, v0.1.194)
+    (corrected in batch 23).
 
 **Errors:**
 
@@ -2381,6 +2498,11 @@ reference has here:**
 
 ## 9. Not verified
 
+- Batch 23 (`68e42e6e61`): that a Chief's routine or event turn hands work
+  to a bot of its own department that other people see, with no person
+  check, comes from reading `server/host/personal-reach.ts:65-66` and
+  `packages/phone-protocol/src/departments.ts:201`. No test was run, and
+  the tests of the reference were not searched for this pair.
 - The update of 2026-12-05 (`26a102f16`):
   - No test of the reference was run. The facts come from the code and
     the test sources.

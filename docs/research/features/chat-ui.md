@@ -2120,7 +2120,9 @@ From `ChatView.tsx` with `phone = useMediaQuery(PHONE_LAYOUT)` (`:759`):
 - Whether the itemId of a Claude `turn.progress` equals the itemId of its
   `item.started`. If not, the step words never merge for Claude.
 - `batchSaves` (`server/save-batch.ts`): whether the activity row is on disk
-  before the step frame goes out.
+  before the step frame goes out. (At `68e42e6e61` a new caller is
+  `settle` in `server/host/outside-lineage.ts:152`. It writes the bots one
+  time for all marked threads at start. This does not answer the question.)
 - `TextItems.stamp`, the fake engine CLIs, `samplePosix` and `sampleWindows`.
 - How a `bot` change of the store becomes the `tasks[].usage` of the window.
 - How the Claude adapter maps the token fields of the fake CLI to `input: 12,

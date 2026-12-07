@@ -1414,10 +1414,12 @@ tool contract, the provider call and the audio length.
 **Facts from other worktrees of batch 20.** Each line in this list is at
 `26a102f16`.
 
-- **A branch for a removed engine.** `engineImageTool` still gives the
-  picture tools `image_gen` and `image_edit` to the driver kind `grokAgent`
+- **A branch for an engine that came back.** `engineImageTool` gives the
+  picture tools `image_gen` and `image_edit` to the driver kind `<engine>Agent`
   (`shared/engine-images.ts:40`). Commit `08555d2757` (v0.1.194) removed
-  that engine, so no instance has this kind, and the branch never runs.
+  that engine, so at `26a102f16` the branch never ran. Correction for
+  `68e42e6e61`: commit `9364a21d41` (v0.1.196) brought the engine back, so
+  the branch runs again (section 3.28).
 
 ### 3.26 Changes up to `2bd09a761d` (v0.1.197): an image input route, not image generation
 
@@ -1621,6 +1623,99 @@ Facts for other research files: room turns and the backup path are for
 [`engines-and-accounts.md`](engines-and-accounts.md) and
 [`bot-attachments.md`](bot-attachments.md). The `lastInstanceId` change
 is for [`harness-upgrades.md`](harness-upgrades.md).
+
+### 3.28 Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section applies the notes of batches 20 to 22 that name this file.
+Each line is at `68e42e6e61`. The image files of sections 3.1 to 3.24
+did not change since `26a102f16`: `server/image-generation.ts`,
+`shared/image-generation.ts`, `server/image-generation-config.ts`,
+`server/media-connections.ts`, `server/image-daily-cap.ts`,
+`server/routes/image-tools.ts`, `server/engine-images.ts` and
+`shared/engine-images.ts`.
+
+**1. A second engine makes pictures itself.** Commit `9364a21d41` (#8746,
+first in v0.1.196) brought back the subscription CLI engine (driver kind
+`<engine>Agent`, `server/drivers/acp/grok.ts`). Its own tools `image_gen` and
+`image_edit` make pictures under the person's engine plan. So the branch
+for `<engine>Agent` in `shared/engine-images.ts:40` runs again (point 1 of
+section 3.25 is corrected).
+
+1. The engine saves a JPEG under its session folder and ends the tool
+   call with a `rawOutput` of type `ImageGen` or `ImageEdit` and a `path`.
+   It sends no image block (comment of the engine CLI 1.0.45,
+   `server/drivers/acp/grok-media.ts:1-7`).
+2. The ACP adapter contract has a hook `toolMedia`: "Images (base64) a
+   finished call of the engine's own media tool made"
+   (`server/drivers/acp/core.ts:206`). The engine sets it to
+   `<engine>ToolImages` with one root, the `sessions` folder of the engine's home
+   (`server/drivers/acp/grok.ts:636`).
+3. `<engine>ToolImages` acts only when `rawOutput.type` is `ImageGen` or
+   `ImageEdit`. It returns nothing for a video tool or any other tool
+   (`grok-media.ts:91-100`). It takes the images in the content first,
+   then the file at `rawOutput.path`.
+4. `contentImages` takes an image block, an embedded resource with an
+   image MIME type, or a `resource_link` to a local file. It never fetches
+   an http link (`grok-media.ts:72-89`).
+5. `readEngineImage` reads a file only when all of these are true
+   (`grok-media.ts:38-61`):
+   - the path is absolute and ends in `.jpg`, `.jpeg`, `.png` or `.webp`;
+   - `lstat` says the path is a regular file, not a link;
+   - its real path has a parent folder named `images`;
+   - its real path is inside the real path of a root (`:20-31`);
+   - the open file is a regular file of 1 byte to `IMAGE_MAX_BYTES`.
+
+   The comment says: "a path in a tool's output is the engine's word, not
+   a permission" (`:33-36`). The file is opened by its real path with
+   `openSync(real, "r")` (`:50`). The open follows a link, so a link put
+   in place after `realpathSync` is not refused.
+6. `acpToolEndEvents` turns each image into an `assistant_image` event
+   with the alt text "Generated image" and no `fromTool`. A failed tool
+   call gives no image (`server/drivers/acp/tool-items.ts:16-34`, called
+   at `core.ts:705`).
+7. The server sends each event without `fromTool` to
+   `engineImages.land` (`server/index.ts:6369`). So a picture of this
+   engine has the checks of point 6 of section 3.11: a person's turn, the
+   limit for each reply and a place in the daily cap. Then
+   `decodeGeneratedImage` checks the bytes (point 7 of section 3.11).
+
+**2. The off switch for the engine's own picture tools.** The turn field
+`noEngineImages` is on the driver contract (`server/contracts.ts:141-143`):
+"The engine's own picture tools are off for this turn: no person's message
+started it, or today's image cap is reached." `engineImages.turn` sets it
+(`server/engine-images.ts:72-74`). Three drivers read it:
+
+| Driver | Where | The switch |
+|---|---|---|
+| Codex | `server/drivers/codex-guest.ts:48`, `:54` | `-c features.image_generation=false` |
+| ACP core, to each adapter | `server/drivers/acp/core.ts:228`, `:892` | `applyTurnEnv(env, { noEngineImages })` |
+| The CLI engine | `server/drivers/acp/grok.ts:277`, `:642-644` | `<ENGINE>_IMAGE_GEN`, `_IMAGE_EDIT`, `_VIDEO_GEN` set to `"false"` |
+
+A background text call of an ACP engine always sets `noEngineImages`
+(`server/drivers/acp/background-text.ts:44`). The comment of the switch
+says that an environment switch "outranks config.toml and the account's
+remote defaults" in the engine CLI 1.0.45 (`server/drivers/acp/grok.ts:275-276`). The switch also
+turns off the engine's video tool, but the server never reads an engine
+video (point 1.3).
+
+**3. Tests.** `server/drivers/acp/grok-media.test.ts` (169 lines, test
+names read) covers: the path in the typed result, no read from the
+working folder or from a folder other than `images`, no read through a
+link, of another type, empty or too large, nothing for a video, the image
+block shapes, nothing for another tool, one image only once, and the
+switch at turn start (`:46-158`). No test swaps the file for a link
+between the check and the open.
+
+**4. Notes checked with no change to this file.** The env image keys
+(section 3.14 point 4, table 4.6), the daily cap (section 3.12), the
+activity keys (section 5, item 6), the ModelGo route of the settings
+(section 3.13) and the image input route `f655fd89e6` (section 3.26) are
+already in this file. Their lines hold at `68e42e6e61`.
+
+Problems of `changelog.md` section 5 in this range: "A secret or an
+access right in the wrong place". The engine names a file path, and the
+server must read only its own folder (point 1.5). The reference guards the
+path well, with one gap at the open.
 
 ## 4. The data
 

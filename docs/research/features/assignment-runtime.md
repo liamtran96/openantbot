@@ -620,7 +620,9 @@ v0.1.194, except item 5, which is in v0.1.195.
    two rows of ACP engines in the table of engines that can resume a cut
    turn. The table has 21 rows with `resume: true`
    (`server/runtime/capabilities.ts:18-38`; commits `b9f47c2692`,
-   `08555d2757`). The rule of the restart does not change.
+   `08555d2757`). The rule of the restart does not change. (At
+   `68e42e6e61` the table is `:18-39`: v0.1.197 adds one more row, see
+   "Changes up to `68e42e6e61`".)
 
 4. **A refused hand-off shows in the conversation** (`f14e7def1e`, Team
    Cloud). When `coordinate_bots` refuses a teammate, the host writes a row
@@ -661,9 +663,9 @@ correct for that commit.
 This section reads the owned commit of batch 21 in the range
 `26a102f16..2bd09a761d` (v0.1.196 and v0.1.197, both published on
 2026-12-05). Each line is at `2bd09a761d`, unless a line names another
-commit. The runtime does not change: `git log 26a102f16..2bd09a761d --
-server/runtime server/runtime-coordinator.ts server/coordinator.ts` is
-empty.
+commit. The runtime does not change. (Corrected in batch 23: that `git
+log` is not empty. It lists `9364a21d41`, which adds one engine row to
+`server/runtime/capabilities.ts`. See "Changes up to `68e42e6e61`", item 3.)
 
 1. **`assignment_status` shows a hand-off result whole** (`51c49e37a7`,
    #8720, first in v0.1.196). The release note: "A teammate's hand-off
@@ -733,6 +735,63 @@ Lines of this file that moved:
 | `server/drivers/agents-call.ts:104` (the result line) | `:103` |
 
 The lines of `server/drivers/agents-call.ts` after `:82` move by -1.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+This section checks the notes of batches 20 to 22 that name this file. Each
+line is at `68e42e6e61` (the tag v0.1.198). `server/runtime/runtime.ts`,
+`server/runtime/store.ts`, `server/runtime-coordinator.ts` and
+`server/coordinator.ts` did not change in `26a102f16..68e42e6e61`. So each
+cite of those files at `26a102f16` still holds.
+
+1. **The result row masks held values under the child's scope**
+   (`6a5d8a1370`, #8718, first in v0.1.198). The row in the requester's
+   thread calls `redactSecretsInText(child.result.trim(), child.botId)`
+   (`server/index.ts:3922`). Before, the call had no bot id.
+   - With a bot id, `scrubHeldSecrets` masks only the held values of that
+     bot and of the bots that share its browser. With no bot id, it masks
+     every held value (`shared/redact.ts:149-157`). A held value is a saved
+     website password, which has no shape that a pattern can find.
+   - So the row now masks fewer held values than before. The pattern masks
+     (keys, tokens, JWTs) still apply to all text (`shared/redact.ts:159-171`).
+   - The three views of one result now have three rules:
+
+     | View | Mask | Where |
+     |---|---|---|
+     | `assignment_status` | none | `server/index.ts:13594`, `server/drivers/agents-call.ts:103` |
+     | The result row in the requester's thread | patterns, and the held values of the child's scope | `server/index.ts:3922` |
+     | The tool cap, on its overflow path only | patterns, and every held value | `server/drivers/agents-result.ts:18` |
+
+2. **Two reads of the start use an index now.** This was "Changes up to
+   `26a102f16`" item 2. The lines hold at `68e42e6e61`:
+   `server/runtime/runtime.ts:160`, `:403`;
+   `server/runtime/store.ts:250-253`. Section 3.9 item 6 and section 8.1
+   A3 have a note in place.
+3. **One more engine row that can resume** (`9364a21d41`, v0.1.196). The
+   table of engines that can resume a cut turn gets one more CLI engine row
+   with `resume: true` (`server/runtime/capabilities.ts:25`). The table is
+   now `:18-39`. The restart rule does not change.
+4. **The design of threads in SQLite plans more tables.** The reference
+   moves threads from JSON into SQLite (`37ad3184ba`, stage b). Its design
+   lists two follow-ups: "Routine runs as a table" and "Webhook attempts as
+   a table" (`docs/design/threads-in-sqlite.md:980-981`). The routine run
+   id gets a partial index (`:194`, `:197`, `:220`). These are plans only.
+   The runtime store keeps its own table `assignments`
+   (`server/runtime/store.ts:250-253`).
+5. **The park of a thread's question ends with the thread.** This was
+   "Changes up to `26a102f16`" item 1. `releaseParkedIn` is still at
+   `server/runtime-coordinator.ts:449-452`.
+
+Lines of this file that moved (from `2bd09a761d`):
+
+| Cite at `2bd09a761d` | Line at `68e42e6e61` |
+|---|---|
+| `server/index.ts:13596` (the route returns the stored row) | `:13594` |
+| `server/index.ts:3922` (the result row) | `:3922` (changed in place) |
+| `server/drivers/agents-call.ts:102-103` | did not move |
+
+The lines of `server/index.ts` at `2bd09a761d` move by -2 from `:857` to
+`:2668` and from `:7483` on. Lines `:2669` to `:7482` do not move.
 
 ## 2. Files read completely
 
@@ -1226,6 +1285,9 @@ Some traffic from a requester to a child does not go through the runtime
    lists the cut teammates (`tree.ts:150-162`).
 6. Each ended row with no `reportedAt` goes into `reportDue`. This line
    reads **all** rows, ended rows too (`runtime.ts:161` at `e1cc6a290`).
+   (Changed in v0.1.194: the start reads only the ids of the ended rows with
+   no `reportedAt`, with one query: `runtime.ts:160`, `store.ts:250-251` at
+   `68e42e6e61`.)
 
 The rerun turn opens with a note: "… First check what that turn already did
 (files, commits, messages, anything sent or started) and verify anything
@@ -1770,9 +1832,14 @@ P-numbers.
   that remain become reads through an index:
   - `open()` reads all rows to find unreported results
     (`runtime.ts:161` at `e1cc6a290`). Use a partial index on rows where `reportedAt` is
-    null.
+    null. (Changed in v0.1.194: one query reads the ids only, but it still
+    reads the JSON of each ended row, because `reportedAt` has no column:
+    `runtime.ts:160`, `store.ts:250-251` at `68e42e6e61`.)
   - `newerWorkIn` reads all rows of a thread, ended rows too (`:440-442` at `e1cc6a290`).
-    Use the index of the thread with `created_at >= boot`.
+    Use the index of the thread with `created_at >= boot`. (Fixed in
+    v0.1.194: `newerWorkIn` is gone. One query with `LIMIT 1` uses the index
+    on `(assignee_thread_id, created_at)`: `runtime.ts:403`,
+    `store.ts:252-253` at `68e42e6e61`.)
   - `answeredElsewhere` reads all rows open since a time
     (`runtime-coordinator.ts:750` at `238f2c67e` (changed in v0.1.187: the line moved)), a full scan.
   - Why: changelog section 5, the scans of ended work. The reference fixed

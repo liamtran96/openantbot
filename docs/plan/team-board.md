@@ -16,6 +16,9 @@ the reference project.
   the tag v0.1.195. The update covers only the range
   `eb9059671..26a102f16`. The new proposal is P1450, at the end of this
   file.
+- **Batch 23 (2026-12-07):** the notes of batches 20, 21 and 22 were
+  applied. The section "Corrections at `68e42e6e61` (batch 23)" is at the
+  end. No new proposal.
 - **The main finding:** the board is a second record of work beside the
   runtime. `board.json` holds the claim, and the runtime holds the turn. The
   lease is the turn: a thread that is idle 20 s after the take counts as a
@@ -544,3 +547,21 @@ tag v0.1.194) in full. The research file has the section "Changes up to
 - **A line to a teammate in a working thread.** A person's line in a
   thread whose item a bot holds no longer goes to that bot when it tags a
   teammate and not the bot (`server/board/wiring.ts:56-59`, `:132`).
+
+## Corrections at `68e42e6e61` (batch 23)
+
+Batch 23 applied the notes of batches 20, 21 and 22 for this file. Each
+line below is at `68e42e6e61` (the tag v0.1.198), checked by its text. The
+board files have no diff from `26a102f16` to `68e42e6e61`. No proposal
+changes, and there is no new proposal.
+
+- **P809.** Rooms refuse `burst` at `server/drivers/agents-catalog.ts:855`
+  (`:846` at `238f2c67e`).
+- **P817.** The test of the fullest Team Cloud list under the list budget
+  of Gemini is `server/drivers/agents-catalog-wire.test.ts:309-316`
+  (`:299-306` at `238f2c67e`).
+- **P1164.** The byte count of each profile is the table
+  `BUDGET_BASELINE` (`server/drivers/agents-bridge-wire.test.ts:91-132`),
+  and the test with the band of 2% is `:407-415`. At `54a74441f` the
+  plan cited the table as `:84-125`, and the test was `:399`. The problem holds: the test keeps one total
+  for each profile.

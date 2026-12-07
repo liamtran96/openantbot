@@ -20,6 +20,9 @@ the reference project.
   v0.1.195. Only the changes of `eb9059671..26a102f16` are read. The
   research file has the section "Changes up to `26a102f16` (v0.1.195)".
   The new proposal is P1476. 
+- **Update of 2026-12-07 (batch 23):** checked against `68e42e6e61`, the
+  tag v0.1.198. No new proposal. The new facts are at the end of this
+  file.
 - **The main finding:** a digest is a short record of what a turn did: its
   tools, its files and its memory changes. The reference builds it after
   the turn ends, from four maps in memory, and removes the maps first. A
@@ -69,7 +72,8 @@ the reference project.
   the engine.
   - **Problem in the reference:** only the Claude hook sets `fullResult`
     (`server/index.ts:5425-5426`). The chat API driver gives its tool rows
-    an `itemId` (`server/drivers/openai-chat.ts:816`, `:877`), so its turns
+    an `itemId` (`server/drivers/openai-chat.ts:816`, `:877`; `:852`,
+    `:856` at `68e42e6e61`), so its turns
     are always "from tool previews" (`server/digest.ts:120-122`).
   - Judgment call: no release names this.
 - **P520 (plan, with a Claude adapter). Keep no full-output file that
@@ -235,3 +239,18 @@ file cites. The research file has the facts in its section "Changes up to
   (`server/checkpoints.ts:101-116`). We do not plan checkpoints, so no
   step changes.
 
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+Batch 23 read the notes of batches 20 to 22 for this file. The research
+file has the section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
+
+- **P522 (no reply sentence in the digest line).** The digest now masks
+  its reply sentence and its error under the scope of the bot
+  (`server/digest.ts:87-88`, commit `6a5d8a1370`). Before, every held
+  value was masked. The sentence still goes into each context window, so
+  P522 stands.
+- **P519 (full results as a capability).** `server/drivers/openai-chat.ts`
+  did not change after `26a102f16`. Its tool rows get the `itemId` at
+  `:852` and `:856`.
+- **P523 (the person's own hooks).** `server/drivers/claude-hooks.ts` did
+  not change after `26a102f16`. The cite `:35-54` holds.

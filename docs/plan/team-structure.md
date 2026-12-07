@@ -14,6 +14,10 @@ the reference project.
 - **Update of 2026-12-05:** Updated on 2026-12-05 to commit `26a102f16`,
   the tag v0.1.195. The new proposals are P1442 to P1445. Their lines are at
   `26a102f16`. 
+- **Batch 23 (2026-12-07):** the notes of batches 20, 21 and 22 were
+  applied. The sections "Corrections at `68e42e6e61` (batch 23)" and "New
+  facts at `68e42e6e61` for proposals that exist (batch 23)" are at the
+  end. No new proposal.
 - **The main finding:** reach is wide and authority is narrow. Any bot
   reaches any visible bot with the same audience, but a Chief changes only
   the bots of its department, of its managed departments or of its person
@@ -969,7 +973,8 @@ follows the reference for a later step.
   room uses the same check as outside it.
   - **Problem in the reference:** the department rule is skipped when the
     sender is a member of the room of the hand-off
-    (`server/host/room-access.ts:39-40`). The comment says "a room people
+    (`server/host/room-access.ts:37-38`) (corrected in batch 23: it said
+    `:39-40`). The comment says "a room people
     put them both in" (`:32`), but a Chief can make a room too, with each
     bot that it reaches (`server/index.ts:13990-13991`). Under "chiefs" a
     Chief reaches the Chief of another department. So a Chief can put its
@@ -986,7 +991,8 @@ follows the reference for a later step.
   product has no admin portal (P351 keeps one person). If a team policy
   comes later, follow the reference: blocks and `only` and `never` lists
   hold everywhere, rooms included (`shared/department-reach.ts:57-66`;
-  `server/host/room-access.ts:37-38`). The team runs the stricter rule
+  `server/host/room-access.ts:35-36`) (corrected in batch 23: it said
+  `:37-38`). The team runs the stricter rule
   (`shared/department-reach.ts:50-51`). An `also` exception lapses when
   the policy was not confirmed in the last 15 minutes
   (`server/team-coordination-rules.ts:20-27`;
@@ -1062,3 +1068,46 @@ proposal for this file. The proposals of the bot link
   far member's words, and the room says why
   (`server/bot-link/owner-lineage.ts:79-85`). No proposal of this file
   changes.
+
+## Corrections at `68e42e6e61` (batch 23)
+
+Batch 23 applied the notes of batches 20, 21 and 22 for this file. Each
+line below is at `68e42e6e61` (the tag v0.1.198), checked by its text.
+
+- **P273 and the follow-up of a wait.** `server/host/outside-lineage.ts:76-77`
+  (at `96ff84455`) and `:81-82` (at `238f2c67e`) are now `:82-83`: the
+  guest check `cloudGuestDriven` returns false off a Cloud.
+  `outsideEvent` (`:23-24` at `238f2c67e`) is now `:24-25`, and
+  `handsNoLevel` (`:118`) is now `:119`. The rule does not change.
+- **P951.** `setupCardRefusal` (`server/host/bot-access-gate.ts:95-99` at
+  `fa1a92378`) is now `:97-101`, and `cardRefusal` (`:129-134`) is now
+  `:131-136`. The check still reads only the edit level on the bot of the
+  card line. One import line came in `464a8dcacc` (v0.1.198), and an
+  earlier one in `81bd2fee98` (v0.1.193).
+- **P952 (the stale comment).** The comment of
+  `server/direct-apply.ts:1-4` is now `:1-6`. It still names only the
+  Cloud home turn that its owner did not drive (`:3`). It adds that the
+  bot's own learned-skill writes apply in that turn too (`:4-5`). So the
+  claim of the note holds.
+- **P1444.** The department rule is skipped for a member of the room at
+  `server/host/room-access.ts:37-38`, not `:39-40`. **P1445.** The team's
+  own rules hold in a room at `:35-36`, not `:37-38`. The file has no
+  diff from `26a102f16` to `68e42e6e61`, so the old lines were wrong at
+  `26a102f16` too.
+
+## New facts at `68e42e6e61` for proposals that exist (batch 23)
+
+- **P1275 (coordination keeps the person check).** The problem is wider
+  since `f14e7def1e` (v0.1.194). While coordination is on, a Chief and a
+  bot of its own department that is shared with other people may reach
+  each other (`packages/phone-protocol/src/departments.ts:201`). That pair
+  then also skips the person check: `crossDepartment` is
+  `canCoordinateAcrossDepartments(...) && allowsByDepartment(...)`
+  (`server/index.ts:3686`), and `listed` is
+  `(reaches(...) && personBehind(...)) || crossDepartment(...)`
+  (`server/host/personal-reach.ts:65-66`). So a routine or an event in
+  a Chief's turn can hand work to a bot of its department that other
+  people see. This is read from the code, not run. P1275 covers this
+  pair too. Its source lines move:
+  `packages/phone-protocol/src/departments.ts:181-193` is `:193-207`, and
+  `server/host/personal-reach.ts:56` is `:66`.

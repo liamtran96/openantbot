@@ -36,6 +36,10 @@ the reference project.
   goal file changed, so no proposal is new or overtaken. The section "New
   facts for the proposals, from the update to `26a102f16`" has the moved
   lines.
+- **Update of 2026-12-07 (batch 23):** checked against `68e42e6e61`, the
+  tag v0.1.198. No goal file changed, so no proposal is new or overtaken.
+  The section "New facts for the proposals, from the update to
+  `68e42e6e61`" has the moved lines.
 - **The main finding:** a goal is a loop. A lead bot writes the next step
   in a text envelope, and a worker bot does the step. The loop goes on
   until the lead says "completed" or a limit stops it. All loop state is in
@@ -448,7 +452,11 @@ up to `eb9059671` (v0.1.193)". Each line of the reference here is at
 ## New facts for the proposals, from the update to `26a102f16`
 
 The goal code did not change in `eb9059671..26a102f16`. Only these citations
-of the section above moved. At `26a102f16`:
+of the section above moved. (Correction, batch 23: `f14e7def1e`, v0.1.194,
+changed `server/team-mentions.ts` in this range. It adds the import of
+`teammateMentions` and the function `tagsTeammate` (`:11-14` at
+`68e42e6e61`), so the cite `:50` moved to `:55`. Whether the goal path
+uses `tagsTeammate` was not checked.) At `26a102f16`:
 
 - **P1139:** `server/host/team-messages.ts:272` is `:301`,
   `server/team-mentions.ts:50` is `:55`, and the goal lead
@@ -459,3 +467,20 @@ of the section above moved. At `26a102f16`:
 - **P538:** `server/index.ts:10501` is `:10494`.
 - **P541:** `server/index.ts:8765` is `:8758`. `finishGoalRun` stays at
   `server/routines.ts:1348-1379`.
+
+## New facts for the proposals, from the update to `68e42e6e61`
+
+Batch 23 read the notes of batches 20 and 21 for this file. The goal code
+did not change in `26a102f16..68e42e6e61`. Only these citations moved. At
+`68e42e6e61`:
+
+- **P1139:** the goal lead `server/index.ts:10652-10654` (at `26a102f16`)
+  is `:10651-10653`. `server/host/team-messages.ts:301`,
+  `server/team-mentions.ts:55` and `server/store.ts:217-239` did not move.
+- **P821:** `server/index.ts:7713` is `:7712`, and `:7712` is `:7711`.
+- **P538:** `server/index.ts:10494` is `:10493`.
+- **P541:** `server/index.ts:8758` is `:8757`. `finishGoalRun` is at
+  `server/routines.ts:1339-1370`.
+- **P1255:** `server/routines.ts:1161-1167` (at `eb9059671`) is
+  `:1152-1158`, and `:1349-1354` is `:1340-1345`. The code of these lines
+  did not change.

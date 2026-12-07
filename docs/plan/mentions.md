@@ -20,6 +20,10 @@ the reference project.
   v0.1.198, for the owned commits of `2bd09a761d..68e42e6e61` only,
   backend only. The new proposal is P1643, at the end of this
   file.
+- **Update of 2026-12-07 (batch 23):** at commit `68e42e6e61`, the tag
+  v0.1.198, for the other commits of `26a102f16..68e42e6e61` that change
+  a cited file, backend only. The new proposal is P1663, at the
+  end of this file.
 - **The main finding:** the reference keeps a message as plain text. It does
   not store which bot a tag meant, and it reads the text again each time: on
   the server to choose who answers, and in the window to draw the chips. In
@@ -641,3 +645,81 @@ worktree `update-link-apps-198`. The main session gives the P-numbers.
   `server/index.ts:10557`). The hold change and the line in one
   transaction, after every refusal check, close this gap. This is
   inferred from the order of the code. No test covers it.
+
+## New proposals from batch 23 (catch-up to `68e42e6e61`)
+
+The update read the commits of `26a102f16..68e42e6e61` that change a
+cited file and that no earlier update read, backend only. The research
+file has the facts in its section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`. The main session gives the P-numbers.
+
+- **P1663 (plan, the step of rooms, with P1281 and P1451). One
+  follow rule for every answer in a room, from a local or a far member.**
+  - Kind: better than the reference. What the person sees follows the
+    reference of v0.1.198: when the answer of a member of another place
+    names bots of the room, those bots take their turns, up to the hop
+    limit. A linked member of a third place takes no turn for it, and the
+    room says why.
+  - **Problem in the reference:** the far answer has its own follower
+    (`server/host/bot-link-rooms.ts:371-388`). Its `spoken` set holds
+    only the speaker (`:377`), so it does not apply the repeat rule of
+    the local hops (`server/index.ts:10347-10352`). The local hop writes
+    a line for each tag of a bot outside the room
+    (`server/index.ts:10333-10346`). The follower writes none. So one tag
+    gives different turns and lines when a far member writes it. This is inferred from
+    the code. No test was read. The release problem: none. This is a
+    judgment call.
+  - What:
+    1. One function takes the answer, its speaker, the hop and the room.
+       It returns the next turns and the lines for the names that it
+       cannot use.
+    2. The local hop and the far answer both call it. The only
+       difference is the place check of the far side (the rule of
+       `LINK_NOT_PASSED_ON`, `server/bot-link/owner-lineage.ts:23`).
+  - Done when: a test runs one answer from a local member and the same
+    answer from a far member, and both start the same turns and write
+    the same lines.
+  - Source: `server/host/bot-link-rooms.ts:202-208`, `:293-302`,
+    `:371-388`; `server/index.ts:3845`, `:9477`, `:10333-10352`.
+
+### Notes from batch 23 for proposals that exist
+
+- **P1137 (a tagged teammate's answer shows under its own name).** In
+  v0.1.198 the teammate row masks only the secrets of the teammate and
+  the bots that share its browser (`server/index.ts:3922`,
+  `shared/redact.ts:150-159`). The tagged answer row still masks every
+  held value (`server/tagged-answer.ts:19`).
+  - **Problem in the reference:** the release note says "Vault masks a
+    login only in the text of the bots allowed to use it" (v0.1.198).
+    The tagged answer row does not follow it. The host writes only one
+    of the two rows for an answer (`server/index.ts:3911-3914`). So the
+    same answer text is masked in two ways, by the way it came back. The release problem: none.
+    This is a judgment call.
+  - Ours: one redaction rule for the answer text of both rows, with the
+    one length limit that P1137 already asks for.
+  - The lines of P1137 at `68e42e6e61`: the teammate row is
+    `server/index.ts:3905-3925`, and the cut to 2,000 characters is
+    `:3922`. `taggedTeammates` is `:3912`. `server/tagged-answer.ts`
+    did not change.
+
+### Lines at `68e42e6e61` (batch 23)
+
+The section "New proposals from the update to `26a102f16` (v0.1.195)"
+cites `server/index.ts` at `26a102f16`. At `68e42e6e61` each of these
+lines is one line up. The cites stay correct for `26a102f16`.
+
+| Cite at `26a102f16` | At `68e42e6e61` | Used by |
+|---|---|---|
+| `server/index.ts:10666`, `:10685`, `:10711`, `:10744` (`noteReach`) | `:10665`, `:10684`, `:10710`, `:10743` | P1451 |
+| `server/index.ts:10735-10744` | `:10734-10743` | P1451 |
+| `server/index.ts:10590-10603`, `:10605` | `:10589-10602`, `:10604` | P1451 |
+| `server/index.ts:11343` (the names that are not hidden) | `:11342` | P1281 note |
+| `server/store.ts:760-765` (`emit`) | `:760-767` (the same code) | P1451 |
+
+These files of that section did not change: `server/host/team-messages.ts`,
+`server/host/person-inbox.ts`, `server/team-mentions.ts`,
+`server/board/wiring.ts`, `server/default-groups.ts` and
+`server/department-access.ts`. `packages/phone-protocol/src/wire.ts`
+changed only near line 303, so `:588` holds.
+

@@ -34,6 +34,10 @@ this file. All paths below are in the reference project.
   `eb9059671..26a102f16`. It has no new proposal of its own. New facts
   for P168 and a link to P1448 of [`threads.md`](threads.md) are at the
   end of this file.
+- **Update of 2026-12-07 (batch 23):** checked against `68e42e6e61`, the
+  tag v0.1.198. The runtime, its store and the coordinator did not change
+  in `26a102f16..68e42e6e61`. No new proposal. The new facts and moved
+  lines are at the end of this file.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -682,3 +686,37 @@ prefix YB. The main session gives the P-numbers.
   characters and the cap starts at 24,000
   (`server/drivers/agents-result.ts:16-31`). Under an outside runtime the
   save of the cap throws on purpose (`server/drivers/agents-call.ts:138-142`).
+
+## New facts at `68e42e6e61` (v0.1.198) for proposals that exist
+
+Batch 23 read the notes of batches 20 to 22 for this file. The research
+file has the section "Changes up to `68e42e6e61` (v0.1.198), batch 23".
+Each line of the reference here is at `68e42e6e61`.
+
+- **P170 (redaction) and P1581 (one stored result).** Since v0.1.198 the
+  result row in the requester's thread masks held values only under the
+  scope of the child bot (`server/index.ts:3922`; `shared/redact.ts:149-157`;
+  commit `6a5d8a1370`). Before, it masked every held value. So the three
+  views of one result now have three mask rules: `assignment_status` masks
+  nothing (`server/index.ts:13594`), the thread row masks the child's held
+  values, and the overflow path of the tool cap masks every held value
+  (`server/drivers/agents-result.ts:18`). P1581 stores one value that every
+  view reads, so the mask is applied one time, before the store write, as
+  P170 asks.
+- **P168 (an index for each read).** `server/runtime/runtime.ts` and
+  `server/runtime/store.ts` did not change after `26a102f16`. The facts of
+  "New facts at `26a102f16`" hold at `68e42e6e61`.
+- **P167 (the restart policy).** One more CLI engine row can resume a cut
+  turn (`server/runtime/capabilities.ts:25`, commit `9364a21d41`,
+  v0.1.197). The rule does not change.
+- **Cites that moved.** `server/index.ts:13596` (P1581, P170 at
+  `2bd09a761d`) is `:13594`. `server/index.ts:3922` did not move.
+  `server/runtime/capabilities.ts:18-38` is `:18-39`.
+- **The research file.** Its section "Changes up to `2bd09a761d`" said that
+  the runtime directory did not change in `26a102f16..2bd09a761d`. That
+  was wrong: `9364a21d41` changed `server/runtime/capabilities.ts`. The
+  text is corrected in place.
+- **A plan of the reference.** The design document of threads in SQLite plans tables
+  for routine runs and webhook attempts
+  (`docs/design/threads-in-sqlite.md:980-981`). No code for them exists at
+  `68e42e6e61`, so no proposal of this file changes.
