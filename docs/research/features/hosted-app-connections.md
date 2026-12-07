@@ -1696,3 +1696,40 @@ Apache-2.0, from its official repository (`src/assets/whop/README.md:1-6`).
     empty.
   - Whether the UI still shows the Composio Connect card next to Sign in
     with Composio. The UI was not read (backend rule).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 checked the notes that batches 20 and 22 left for this file. Each
+line in this section is at `68e42e6e61`, the tag v0.1.198. Only the
+backend was read (`MEMORY.md`, 2026-12-02).
+
+1. **No note changes a fact of this file.**
+   - The note that the broker also serves the hosted MCP link is already
+     in point 5 of the section "Changes up to `26a102f16` (v0.1.195)". Its
+     lines do not move after `26a102f16`
+     (`cloudflare/composio-broker/src/index.ts:835`, `:840-842`, `:892`).
+     [`connected-apps.md`](connected-apps.md) has the shared sign-up limit
+     of the broker (its section "Changes up to `68e42e6e61` (v0.1.198),
+     batch 23", point 5).
+   - The note on `ToolAnswerError` (`server/connected-reads.ts:104`,
+     `:145`, `:150`) is for the server reads of the Composio apps. The
+     posting service and the hosted app do not use `connected-reads.ts`.
+     [`connected-apps.md`](connected-apps.md) has it.
+2. **The range `26a102f16..2bd09a761d` changes no file of this feature.**
+   Section 9 says that no reader read this range for this file. `git log`
+   of the range on `server/postiz/`, `server/mcp-oauth.ts`,
+   `server/mcp-oauth-store.ts`, `server/auto-approve.ts`,
+   `server/provider-tool-allow.ts`,
+   `packages/phone-protocol/src/outbound.ts`,
+   `server/host/team-connections-host.ts`, `server/team-connections.ts`
+   and `server/chat-apps-mcp.ts` gives no commit.
+3. **The app view.** In `2bd09a761d..68e42e6e61` only `6a5d8a1370`
+   changes `server/chat-apps-mcp.ts`: the masks of the row text, the done
+   note and the server errors now take the bot
+   ([`chat-apps-and-tables.md`](chat-apps-and-tables.md), section
+   "Changes up to `68e42e6e61` (v0.1.198), batch 23"). The rule of the app
+   view does not change. It is at `server/chat-apps-mcp.ts:322-336`
+   (`:324-330` at `96ff84455`).
+4. **Lines that moved.** The outbound hold of the Composio path
+   (`server/index.ts:14257` at `96ff84455`) is `:14218`. The second
+   caller is still `server/meetings/routes.ts:101`.

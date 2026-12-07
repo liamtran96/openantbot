@@ -6,7 +6,9 @@ The proposals from the research file
 after the release v0.1.186: P174 and P177 are corrected, P748 to P754 are
 new, and P805 is the other option of P751). Updated on 2026-12-05 to commit
 `26a102f16`, the tag v0.1.195: only the changes of `eb9059671..26a102f16`
-are read, and P1471 to P1474 are new. The steps, the pull requests and the
+are read, and P1471 to P1474 are new. Batch 23 checked the notes of
+batches 20 to 22 at `68e42e6e61` (v0.1.198): the last section has the new
+facts and the lines that moved. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. All paths below are in the reference project.
@@ -1302,3 +1304,63 @@ prefix ZA. The main session gives the P-numbers.
     `server/routine-run-window.ts:46`.
   - These facts support point 4 of P1579: no function gives every routine
     to find one, so the compiler, not a test, stops the pattern.
+
+## New facts at `68e42e6e61` (v0.1.198) from the notes of batches 20 to 22
+
+Batch 23 checked the notes that batches 20, 21 and 22 left for this file.
+The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`. No note makes a proposal of this file wrong, and batch 23
+makes no new proposal.
+
+- **P174 (the records of automations go in the SQLite store).** The
+  reference now names the same move as later work. Its design document of
+  Threads in SQLite keeps `routines.json` and `webhooks.json` out of its
+  stages (`docs/design/threads-in-sqlite.md:102`), and lists "Routine runs
+  as a table" and "Webhook attempts as a table" as follow-ups (`:980-981`).
+  Its audit gives "`routines.json` is 8.4 MB at its 2,000-run cap; a save
+  is 19 ms p50, every 5 s while a run is active." (`:129`). The 5 s window
+  is in the code (`RUN_PROGRESS_WINDOW_MS`,
+  `server/routine-progress-save.ts:9`), and each save "rewrites every
+  routine and up to 2,000 runs" (`:1-3`). The audit numbers are not
+  measured here.
+- **P174 and P1579 (an index of runs).** The SQLite rows of threads in
+  v0.1.198 have a virtual column `routine_run_id` with a partial index
+  (`server/registry-db.ts:37`, `:40`). Our `threads` table can have the
+  same column, so a run finds its conversation by key.
+- **P1471 (a right that a routine holds for its owner).** The problem in
+  the reference is still there at `68e42e6e61`. `ownerOrAdmin` still lets a
+  loopback caller with no session pass (`server/request-auth.ts:83-85`).
+  Loopback trust is still `owner` by default on a server that is not a
+  hosted workspace (`:126`). The record of the owner is written at the POST
+  (`server/index.ts:14341`) and renewed at the PATCH (`:14371`). The files
+  of the lending rule did not change after `26a102f16` (`git diff --stat`
+  of `server/routine-lending.ts`, `server/routine-input.ts`,
+  `server/routine-run-definition.ts`, `server/own-home.ts`,
+  `server/cloud-lending.ts`).
+- **P500 (from the notes of v0.1.194).** The note of batch 20 says that a
+  routine is "signed out" only on "the engine's own sign-in words". The
+  code reads the host fault `signed_out`, or the words of Codex only
+  (`server/routine-recovery.ts:120`). The text of P500 above is correct.
+
+Lines of this file that moved, at `68e42e6e61` (each checked by the text of
+the line):
+
+- P1244 and P1248 (cited at `eb9059671`, moved at `26a102f16`):
+  `server/index.ts:13654` is `:13653`, `:13707` is `:13706`, `:13805` is
+  `:13804`, `:13722` is `:13721`, `:13725` is `:13724`, `:13733` is
+  `:13732`, `:13755` is `:13754`, `:13760` is `:13759`, `:8671` is
+  `:8670`, and `server/routines.ts:552-557` is `:543-548`.
+- P1471 to P1474 (cited at `26a102f16`): `server/routines.ts:587` is
+  `:578`, `:628` is `:619`, `:666` is `:657`, `:674` is `:665`. `:62` does
+  not move. `server/index.ts:896` is `:895`, `:14331-14334` is
+  `:14330-14333`, `:14342` is `:14341`, `:14360` is `:14359`, `:14372` is
+  `:14371`, `:14929` is `:14928`, `:14933` is `:14932`.
+  `server/routine-lending.ts`, `server/routine-input.ts`,
+  `server/routine-run-definition.ts`, `server/routine-schedules.ts`,
+  `server/cloud-lending.ts` and `packages/phone-protocol/src/routines.ts`
+  did not change, so their lines stay.
+- P1579 and P1584 (cited at `2bd09a761d`): the lines of
+  `server/routines.ts` moved in v0.1.198 (the section "New facts at
+  `68e42e6e61`" above). `server/routine-due.ts` and
+  `server/host/routine-checks.ts` did not change, so their lines stay.

@@ -2044,3 +2044,21 @@ license rule of `AGENTS.md`, and it corrects `docs/comparison.md:183`.
   - The dialogs of `eb04a1f6c` (`src/`) were not read. So whether the
     window always calls the check route before the save is not known.
   - The tests of `server/routes/logins.test.ts` were not run.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+The `secrets` reader of batch 23 found that the notes of batches 20 to 22
+for this file are already in it (see the section "Changes up to
+`68e42e6e61` (v0.1.198)"). The `automations` reader found one new fact.
+
+1. **The error line of a routine run gets one of two masks.** `fittedLine`
+   masks the line for the bot of the run (`server/routine-lines.ts:104-105`,
+   called with `run.botId` at `server/routine-recovery.ts:224`). A held
+   value that is kept to other bots, and not to a bot that shares the
+   browser of this bot, stays in the line (`shared/redact.ts:149-150`).
+   `codedLine` passes no bot id, so it masks every held value
+   (`server/routine-lines.ts:118-121`). It makes the lines
+   `failedAfterRetry` (`server/routine-recovery.ts:224`) and `signedOut`
+   (`:266`). So one failure can show a held value in the first line of a run
+   and hide it in the line after a retry. How often the two texts differ
+   for a person was not checked.

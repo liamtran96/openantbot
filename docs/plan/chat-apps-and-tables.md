@@ -723,3 +723,28 @@ It covers only the range `eb9059671..26a102f16`. Line numbers here are at
 
 No proposal of this file is overtaken by v0.1.195. P921, P1105, P647 and
 P33 have only line moves. P652 and P1106 stay as they are.
+
+## The catch-up of batch 23 at `68e42e6e61` (v0.1.198)
+
+The research is in the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23" of
+[`../research/features/chat-apps-and-tables.md`](../research/features/chat-apps-and-tables.md).
+It checks the notes that other batches left for this feature, and the
+range `26a102f16..68e42e6e61` for the server files of the feature. Line
+numbers here are at `68e42e6e61`. This update has no new proposal. No
+proposal of this file is overtaken.
+
+### New facts for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P650 | Since v0.1.198 the masks of the row text, the done note and the server errors of an MCP app take the bot's id. They mask only the values held for that bot and the bots that share its browser. A value of another bot's login stays in the row text, and a link that holds one stays on the done note. The stored `toolResult` is still not masked, so the problem of P650 does not change. Our redaction of step 6 decides the scope of a mask once, for every text of a row | `server/chat-apps-mcp.ts:116-120`, `:220-225`, `:254`, `:286-291`; `shared/redact.ts:149-162` |
+| P1103 (the page records in the store) | The live page rows that a server watches again after a restart are read through a partial index of the app rows (`INDEXED BY messages_app`), because SQLite 3.53 and 3.54 read the whole table with `ORDER BY rowid` and no hint (v0.1.198). Our store gives the live page rows an index from the first version, and a test checks the query plan | `server/message-db.ts:76`, `:679-684` |
+| P657 | `server/app-docs.ts` does not change in `26a102f16..68e42e6e61`. The fact stays right | `server/app-docs.ts:100-102` |
+
+**Lines that moved.** `server/message-db.ts:680` (`liveAppRows`, at
+`26a102f16`) is `:682-684`. `server/index.ts:11915` (the published pages)
+is `:11914`, and `:12407` (the file routes) is `:12406`.
+`server/chat-apps-mcp.ts:253-255` (P650, at `42f86aefd`) is `:254`. `server/drivers/codex.ts:730` and
+`:845` (the app approval form and its text, at `26a102f16`) do not move.
+`server/request-auth.ts:459-460` and `:81-85` do not move.

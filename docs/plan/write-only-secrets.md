@@ -13,6 +13,10 @@ file.
   proposal P1549 and new facts are in the part "New proposals from the
   update to `26a102f16` (v0.1.195)" at the end. The lines of the parts at
   `eb9059671` are now at `26a102f16`.
+- **Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag
+  v0.1.198,** with the notes of batches 20, 21 and 22. No new proposal.
+  New facts and the lines that moved are in the part "Update to
+  `68e42e6e61` (v0.1.198), batch 23" at the end.
 
 ## Proposals
 
@@ -413,3 +417,40 @@ The research file has the changes in its section "Changes up to
 
 - `server/secret-vault.ts`: `:20` is `:22`, `:21` is `:23`, `:107` is
   `:109`, `:146-147` is `:148-149`, `:285-290` is `:290-295`.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23". Each line of the reference here is at `68e42e6e61`. This update
+has no new proposal.
+
+### New facts for the proposals that exist
+
+- **P20 and P1184** (a secret type, one redaction): since v0.1.198 the
+  saved Composio key can be a personal key (`uak_`) as well as a project
+  key (`ak_`) (`server/config.ts:328`, `server/composio-project.ts:31-33`,
+  `4dd22cbbb6`). The redaction list still has no shape for either
+  (`shared/redact.ts:16-38`). P1639 of [`connected-apps.md`](connected-apps.md)
+  proposes the two shapes. The one redaction of P20 is where they go.
+- **P1185** (one table of secret fields): `composio.personal` (`orgId`,
+  `orgName`, `projectId`) is a new field next to a secret, and it is not a
+  secret (`server/config.ts:328`). The table of P1185 must say for each
+  field of a secret section whether it is a secret.
+- **P1549** (each name that a child gets is checked): the prefix `GROK_` of
+  the box allow list (`server/bot-box/env.ts:50`) serves two engines again
+  since v0.1.196 (`9364a21d41`): the SDK engine reads `GROK_BUILD_API_KEY`
+  and the CLI engine that came back reads `GROK_HOME`
+  (`server/drivers/acp/grok.ts:33-35`). `GROK_BUILD_API_KEY` is still on
+  no strip list (`server/credential-env.ts:95-113` has no diff). The
+  proposal holds.
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`, for the cites of the part "New proposals
+from the update to `26a102f16` (v0.1.195)":
+
+- `server/drivers/acp/core.ts`: `:342` is `:344`.
+- `server/instance-fleets.ts`: `:42` is `:43`.
+- No other cite of that part moves: `server/credential-env.ts`,
+  `server/bot-box/env.ts`, `server/bot-box/broker-mcp.ts` and
+  `server/routes/x-research.ts` have no diff in the range.

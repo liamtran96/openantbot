@@ -50,6 +50,15 @@ self-check.
   `2bd09a761d`. The section "Changes up to `68e42e6e61` (v0.1.198)" has
   the only change of the range for this file: `vm.job` runs a long command
   in the background on the cloud computer. Only that commit was read.
+  Correction (batch 23): the first sentence is not true. From `26a102f16`
+  to `2bd09a761d` the cited files `server/engine-homes/layout.ts`,
+  `server/process-room.ts` and `server/cloud-health.ts` change. The
+  section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of
+  this file has the facts.
+- Updated on 2026-12-07 (batch 23) with the notes that batches 20, 21 and
+  22 left for this file. Each fact is at `68e42e6e61`. The section
+  "Changes up to `68e42e6e61` (v0.1.198), batch 23" is at the end of this
+  file.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -728,7 +737,7 @@ the box is on or refuses (`box.ts:446`). Then:
    `spawnCli` with no `box` and the default owner.
 2. A background Claude call is isolated, whatever
    `OMB_CLAUDE_INHERIT_USER_CONFIG` says
-   (`server/drivers/claude-background.ts:29-37`,
+   (`server/drivers/claude-background.ts:30-38`,
    `server/drivers/claude.ts:1650-1655`). The comment says that a call that
    loads `~/.claude/settings.json` runs its `apiKeyHelper` and hooks,
    "seen with Claude Code 2.1.321". Isolated adds `--strict-mcp-config`
@@ -835,7 +844,7 @@ access too".
 | The egress gate sends a site that an admin listed to the network connector of the team | `1cd841ae0e`, `0f1f051311` | v0.1.195 | `server/bot-box/egress-gate.ts:5-7`, `:27`, `:51-56`, `:101-117`, `:140-152`; `server/bot-box/box.ts:22`, `:393`; `server/network-route.ts:1-11` | 3.5 |
 | Claude runs on the Agent SDK. The permission socket and the permission proxy are gone | `963b643762`, `8b015a5728` | v0.1.195 | `server/drivers/claude.ts:1007-1024`; `server/procs.ts` (no `brokerSocketPath`) | 3.7, 3.16, 4, 6 |
 | On a Team Cloud a Claude subscription sign-in stays in the home of its person | `680813cc4b` | v0.1.194 | `server/engine-homes/layout.ts:49-51`, `:66`, `:146` | 3.9 |
-| The retired CLI engine of the SDK coding engine's vendor reads no home; every box still masks its folder | `cf593b08db`, `08555d2757` | v0.1.194 | `server/engine-homes/layout.ts:68-69`; `server/process-room.ts:12` | 3.9, 3.13 |
+| The retired CLI engine of the SDK coding engine's vendor reads no home; every box still masks its folder. Not true at `68e42e6e61`: the engine is back (`9364a21d41`, v0.1.196), see the batch 23 section | `cf593b08db`, `08555d2757` | v0.1.194 | `server/engine-homes/layout.ts:68-69`; `server/process-room.ts:12` | 3.9, 3.13 |
 | The own MCP servers of a Codex bot go in the config of the thread, not on the command line | `b13a408317` | v0.1.195 | `server/drivers/codex-mcp-mount.ts:12-21`, `:41-43`, `:53-62` | 3.4 |
 
 ### Stale MCP broker tokens
@@ -938,7 +947,9 @@ personal plan's sign-in is "never the team's file, copied to another home
 or bound into another person's box". Claude `.credentials.json` is
 personal (`:66`). `homedSpawn` puts it in `personal`, not in `shared`
 (`:146`). The folder of the retired CLI engine has `drivers: []`. No engine
-reads it, and every box still masks it (`:68-69`).
+reads it, and every box still masks it (`:68-69`). Changed in v0.1.196:
+the engine is back, and the folder has `drivers: ["grokAgent"]` again
+(`server/engine-homes/layout.ts:68` at `68e42e6e61`, `9364a21d41`).
 
 ### Problems of `changelog.md` section 5
 
@@ -971,7 +982,8 @@ line is a `catch`, and the bind does not exist at `26a102f16`.
 - `server/config.ts`: `:426-427` is `:428-429`, `:454-455` is `:457-458`.
 - `server/credential-env.ts`: `:5-43` is `:5-44`.
 - `server/drivers/chat-mcp-tools.ts`: `:172` is `:184`.
-- `server/drivers/claude-background.ts`: `:31-39` is `:29-37`.
+- `server/drivers/claude-background.ts`: `:31-39` is `:30-38` (the doc
+  comment `:30-35` and `backgroundIsolated` `:36-38`; corrected in batch 23).
 - `server/drivers/claude.ts`: `:734` is `:546`, `:1230` is `:1027`.
 - `server/drivers/codex.ts`: `:1407` is `:1404`.
 - `server/engine-homes/engine-homes.ts`: `:92` is `:96`.
@@ -1022,7 +1034,8 @@ Each line number is at `26a102f16`.
 This section covers the commit of the range `2bd09a761d..68e42e6e61`
 (batch 22) that touches the computers of a bot: `9c201caf8e` (v0.1.198),
 `vm.job` of the script Skill Burger. The files that this file cites do not
-change from `26a102f16` to `2bd09a761d`. Each line number in this section
+change from `26a102f16` to `2bd09a761d` (not true: see the batch 23
+section at the end of this file). Each line number in this section
 is at `68e42e6e61`. One reader read the commit and the changed files, and
 the lead checked the key claims against the code. The box itself does not
 change. [`chat-ui.md`](chat-ui.md) has the whole runtime of `vm.job`.
@@ -1775,6 +1788,10 @@ box, for the OAuth callback of one engine's sign-in.
 The gate and relay sockets get no `chmod`. Only the `0700` folder protects
 them (`box.ts:288`, `relay.ts:37`).
 
+Removed in v0.1.195 (`963b643762`, `8b015a5728`): this paragraph is true
+only up to `eb9059671`. See "The permission socket is gone" in the section
+"Changes up to `26a102f16`".
+
 The permission socket (the "ask" socket of the question and approval tool)
 is not one of the bridges. It is `<data folder>/perm-<tag>.sock`
 (`procs.ts:738-743`, `claude.ts:328-335`), or a fallback in `/tmp`
@@ -2140,11 +2157,11 @@ The limits that apply to a boxed bot are outside the box:
 |---|---|---|
 | Engine memory gate | `server/engine-memory.ts:1-4`, `:871-872` | Turns wait for memory |
 | Turns at once | `server/process-room.ts:213-219` | `OMB_TURNS_MAX_RUNNING`: a number, `auto` or `off` |
-| Process budget | `server/process-room.ts:13-45` | 60 tasks for each engine, 40 for each extra session, 170 for each browser, 40 for the server. A refused spawn holds new starts for 30 s. A limit learned from `EAGAIN` stays 30 min |
+| Process budget | `server/process-room.ts:13-45` (at `68e42e6e61`: `:10-45`, with `engineTasks` at `:20-21`) | 60 tasks for each engine, 40 for each extra session, 170 for each browser, 40 for the server. A refused spawn holds new starts for 30 s. A limit learned from `EAGAIN` stays 30 min |
 | Threads of one bot | `server/bot-thread-limits.ts:5-24` | At most 16. Without the gate: memory / 2 GiB, from 3 to 16 |
 | Memory of one bot | `server/bot-memory-cap.ts:1-11`, `:66-76` | A watchdog that reads `/proc` every 5 s. By default it only writes a log line. A number in `OMB_BOT_MEMORY_MAX_MB` makes it stop engines, and only under memory pressure |
 | Codex start slots | `server/drivers/codex-process.ts:6-12` | `OMB_CODEX_LAUNCH_SLOTS`, or at least 2, or one for each CPU |
-| DuckDB | `server/data/engine.ts:95-105` | Memory, temp size and 1 to 4 threads |
+| DuckDB | `server/data/engine.ts:95-105` | Memory, temp size and 1 to 4 threads. At `68e42e6e61` (v0.1.198): 192 MiB and at most 2 threads on a box of 2.5 GiB or less (`server/data/engine.ts:96-110`) |
 | Node heap of the server | `server/box-memory.ts:35-39` | 60% of a cgroup limit, from 128 to 4096 MB |
 | Tool cache disk | `server/cache-sweep/limits.ts:10-11` | The smaller of 10 GiB and 15% of the volume, Cloud only |
 | OOM order | `server/oom-score.ts:8`, `:20-21` | Bot spawns are stopped first by the kernel |
@@ -2239,13 +2256,17 @@ The limits that apply to a boxed bot are outside the box:
 ### 3.16 What this file adds to the files that are done
 
 - [`security-model.md`](security-model.md) (line 1002) asks if a bot can
-  reach the permission socket from inside the box. Yes. The Claude driver
+  reach the permission socket from inside the box. Yes, up to `eb9059671`.
+  At `26a102f16` the socket does not exist, so the question has no object
+  (`server/drivers/claude.ts:1020` binds only the hook-token folder,
+  read-only). The Claude driver
   binds it read-write (`claude.ts:1230`), and a real-box test sends a
   question through it and gets the answer (`ask-socket.linux.test.ts:50-60`).
   Without it, the helper returns "could not show this question to the
   person" (`:61-64`).
 - [`engine-process-lifecycle.md`](engine-process-lifecycle.md) (line 1010)
-  asks how the box limits the socket to its own bot. The socket is
+  asks how the box limits the socket to its own bot. (This answer is true
+  only up to `eb9059671`. The socket is removed in v0.1.195.) The socket is
   `<data folder>/perm-<tag>.sock`, with a tag from the bot and the thread
   (`claude.ts:328-335`, `procs.ts:738-743`). The data folder is under a
   `tmpfs` in each box (`plan.ts:260-262`). Only the spawn that names the
@@ -2448,9 +2469,9 @@ and the plan skip on Windows. All `*.linux.test.ts` files skip where
 | `seccomp.test.ts:17-26`, `:28-44` (at `fa1a92378`) | The x32 number of five denied calls, and of call 0, is stopped. The packed program has the `jge` guard (changed after v0.1.187) |
 | `self-check.linux.test.ts:26-52` | All checks pass in a real box. Each mutation fails its checks (but see the `share-net` row, section 3.11) |
 | `bridge.test.ts`, `relay.test.ts` | The bridge script, the Node bridge, the relay limits |
-| `ask-socket.linux.test.ts:50-64` | A question reaches the person from a real box through the permission socket |
+| `ask-socket.linux.test.ts:50-64` | A question reaches the person from a real box through the permission socket. Deleted in v0.1.195 (`963b643762`) |
 | `box-attachments.test.ts`, `box-attachments.linux.test.ts` | Uploads are linked into a read-only folder of one conversation |
-| `claude-box.test.ts:73-236` | A Claude turn with a fake `bwrap`: the permission socket, the hook token, a missing bind source |
+| `claude-box.test.ts:73-236` | A Claude turn with a fake `bwrap`: the permission socket, the hook token, a missing bind source. The socket part is gone since v0.1.195; the changed test is not read |
 | `antigravity-box.linux.test.ts:37-53` | The relay brings an OAuth callback into a real box |
 | `engine-homes/box.linux.test.ts:53-72` | A Team Cloud audience sees its own home and the team sign-in, never another person's transcripts |
 | `team-box-scope.test.ts:28-159` | The audience rule through the real spawn path |
@@ -2627,7 +2648,8 @@ ordered by importance.
   secret value to the waiting connection, so another process in the box
   cannot take the callback.
   - Kind: a judgment call. The permission socket has its default mode for a
-    short time (`claude.ts:441-446`), worst for the fallback in `/tmp`. Any
+    short time (`claude.ts:441-446`), worst for the fallback in `/tmp`.
+    (The socket is removed in v0.1.195. The relay part stays.) Any
     process in the box can take a relay connection and get the OAuth code
     (`relay.ts:24-29`, `:46`).
   - At `fa1a92378` the reference fixed the same pattern for the filter
@@ -2865,3 +2887,140 @@ from the update to `26a102f16`" of [`../../plan/bot-box.md`](../../plan/bot-box.
   with the literal env of an MCP server, into its own session files.
 - At `26a102f16`: that no other driver still binds a socket of its own for
   asks into the box. Only the Claude driver was read.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batches 20, 21 and 22 left notes for this file in the reports of other
+worktrees. Batch 23 checked each note against the reference at
+`68e42e6e61` (the tag v0.1.198). Each line number in this section is at
+`68e42e6e61`. Most notes were already in the sections "Changes up to
+`26a102f16`" and "Changes up to `68e42e6e61`". This section has the facts
+that were not there, and the notes that the reference made wrong after
+they were written.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The signed-in CLI engine of the SDK coding engine's vendor is back. Its home folder has a driver again | `9364a21d41` | v0.1.196 | `server/engine-homes/layout.ts:68`; `server/drivers/acp/grok.ts:33-35` | "Changes up to `26a102f16`" (its table and "Sign-ins on a Team Cloud"), 3.9 |
+| The process budget of that engine is larger than the budget of other engines again | `9364a21d41` | v0.1.196 | `server/process-room.ts:14-21`; `server/engine-memory.ts:57`, `:889` | 3.13 |
+| The Cloud health report has the data format and the counts of the thread rows | `bcfe0b7768`, `37ad3184ba` | v0.1.196, v0.1.198 | `server/cloud-health.ts:370`, `:372` | 3.11 |
+| DuckDB uses less memory and fewer threads on a small box, and a status read loads no binding when its files are there | `8520873f20`, `c84d30bc90` | v0.1.198 | `server/data/engine.ts:96-110`, `:851-862`; `server/box-memory.ts:21-22` | 3.13 |
+
+### 1. The engine that came back
+
+- In v0.1.194 the reference removed the signed-in CLI engine of the
+  vendor of the SDK coding engine (`cf593b08db`, `08555d2757`). The
+  section "Changes up to `26a102f16`" records that its folder `GROK_HOME`
+  had `drivers: []`, and that no engine read it.
+- In v0.1.196 the engine came back next to the SDK engine (`9364a21d41`;
+  the commit brings back the CLI engine of that vendor). The folder has
+  `drivers: ["grokAgent"]` again (`server/engine-homes/layout.ts:68`). The
+  driver reads `GROK_HOME`, else `~/.grok` (`server/drivers/acp/grok.ts:33-35`).
+- So the note of batch 20 that `server/bot-box/plan.ts:210` "still names"
+  `GROK_HOME` as a leftover is wrong at `68e42e6e61`. `PATH_ENV_NAMES`
+  names it (`server/bot-box/plan.ts:210`), and an engine reads it again.
+- The folder keeps `shared: ["auth.json", "config.toml"]` and has no
+  `personal` list (`server/engine-homes/layout.ts:68`). Only the Claude
+  folder has `personal` (`:66`). Whether the sign-in of this engine on a
+  Team Cloud is the team's file or each person's own was not checked.
+
+### 2. The process budget of one engine
+
+- At `26a102f16` each engine counted 60 tasks against `pids.max`. At
+  `68e42e6e61` `engineTasks(driverKind)` gives 60 for each engine, and for
+  `grokAgent` 60 plus 16 plus one for each CPU
+  (`server/process-room.ts:14-21`). The comment gives the reason: the
+  engine is "a native binary whose async runtime pre-warms a blocking pool
+  of 16 threads" and runs "a worker thread per CPU", and the count is "not
+  measured" (`:14-16`).
+- The memory gate of each engine uses it:
+  `const tasks = engineTasks(instance.driverKind)`
+  (`server/engine-memory.ts:889`). `grokAgent` is in
+  `ENGINE_PROCESS_KINDS` again (`:57`).
+- The choice is made by the name of the driver (`driverKind ===
+  "grokAgent"`, `server/process-room.ts:21`), not by a value that the
+  driver gives.
+- Lines of section 3.13 at `68e42e6e61`: `ENGINE_TASKS` `:13`, the
+  constants of the budget `:10-45`, `OMB_TURNS_MAX_RUNNING` `:213-219`, the
+  gate host `:226-234`.
+
+### 3. The environment
+
+- `GROK_BUILD_API_KEY` passes the box allow list by the prefix `GROK_`
+  (`server/bot-box/env.ts:50`, checked at `:73`), and `BOX_ENV_NEVER` does
+  not name it (`:58-62`). [`write-only-secrets.md`](write-only-secrets.md),
+  section "Changes up to `26a102f16`", has the strip lists. Since
+  v0.1.196 the prefix also serves the engine that came back.
+- `server/bot-box/env.ts` has no diff from `26a102f16` to `68e42e6e61`. The
+  cites of section "Changes up to `26a102f16`" stay correct. The allow
+  list still compares with letter case (`:68-74`).
+
+### 4. The Cloud health report
+
+The health report of a Cloud has two new fields:
+
+- `dataFormat: { marker, reads, writes }`: the data format of the folder
+  and the formats that this version reads and writes
+  (`server/cloud-health.ts:370`, `bcfe0b7768`, v0.1.196).
+- `threadRows`: counts of the thread rows that stage (b) of Threads in
+  SQLite writes beside the JSON (`:372`, `37ad3184ba`, v0.1.198). The
+  comment says "counts only".
+
+The box summary of section 3.11 is at `server/cloud-health.ts:295-300`, and
+the memory read of section 3.13 is at `:238-245`.
+
+### 5. DuckDB on a small box
+
+- A small box has 2.5 GiB of memory or less (`SMALL_BOX_BYTES`,
+  `server/box-memory.ts:21-22`).
+- On a small box each DuckDB instance gets 192 MiB
+  (`SMALL_BOX_DUCKDB_MIB`, `server/data/engine.ts:100`) and at most 2
+  threads (`:110`). The comment: "Each bot that uses data has an instance
+  of its own" (`:96-99`). Elsewhere it is still a quarter of the memory,
+  from 256 MiB to 2 GiB, and 1 to 4 threads (`:104-105`, `:110`).
+- `installed()` gives the answer of the file look without a load of the
+  binding when the files are there. When they are not there, a load
+  confirms the answer after 5 s (`:851-862`).
+
+### 6. Lent computers and routines
+
+- A routine run is the third way that `sharedComputerPrincipal` finds the
+  person whose computer a turn may use (`server/index.ts:892-896`, the
+  routine branch at `:895`).
+- `routineLending()` says whether routines may use a lent computer
+  (`server/index.ts:698`). `GET /api/config` sends `routineLending: true`
+  when it is on (`:11552`).
+- The lines of the section "Changes up to `26a102f16`", item "Lent
+  computers", stay correct, except `server/host/browser.ts:318-322`, which
+  is now `:319-323` (`ac9d63cf90` adds an import line at `:45`).
+
+### 7. Corrections of this file
+
+- The permission socket: the text of sections 3.7 and 3.16, the rows of
+  section 6 and the reason of P586 in section 8 described it as it was up
+  to `eb9059671`. Batch 23 marked each place. The socket is gone since
+  v0.1.195 (section "Changes up to `26a102f16`").
+- `server/drivers/claude-background.ts:29-37` is `:30-38`: the doc comment
+  `:30-35` and `backgroundIsolated` `:36-38`. `backgroundCallOptions` is
+  `:13-28`.
+- Section "Changes up to `26a102f16`", "From other groups":
+  `server/drivers/acp/core.ts:528` is `:529`, and `:1439` is `:1422`. The
+  process key that holds `rw` is `:926`.
+
+### 8. Problems of `changelog.md` section 5 and section 6
+
+- "A feature added, then removed or reversed" (section 6, row "One engine
+  driver"): the special process count of one engine was removed with the
+  engine in v0.1.194 and came back with it in v0.1.196. The count is keyed
+  on the driver name in one place (`server/process-room.ts:21`).
+- "Memory and the number of processes": the small-box limits of DuckDB
+  (v0.1.198, "A smaller Cloud wakes faster and uses less memory").
+
+### 9. Not verified
+
+- Whether the sign-in file of the engine that came back is personal on a
+  Team Cloud (`server/engine-homes/layout.ts:68` has no `personal` list).
+- Whether the box masks `~/.grok/auth.json` for a bot of another engine
+  account at `68e42e6e61`. `server/bot-box/sign-in-masks.ts` was not read
+  again.
+- `server/drivers/acp/grok.ts` (667 lines at `9364a21d41`) was read only
+  for `GROK_HOME`.

@@ -17,7 +17,9 @@ not read): the new proposals are P1298 to P1305, and the new facts are in the
 section of that update. Updated on 2026-12-05 to commit
 `26a102f16`, the tag v0.1.195. Only what the range `eb9059671..26a102f16`
 changes was updated. The new proposals are P1488 to P1490, and the new facts
-are in the section of that update. The line numbers of a
+are in the section of that update. Updated on 2026-12-07 to commit
+`68e42e6e61`, the tag v0.1.198 (batch 23). The section of that update has
+new facts for P763 and P237, and the lines that moved. The line numbers of a
 Source are at `96ff84455`, and the line at `e1cc6a290` follows in brackets
 where it moved. The `server/mcp-health.ts` lines are the same at
 `e1cc6a290` and `238f2c67e`. The steps, the pull requests and the order are in
@@ -1021,7 +1023,9 @@ session gives the P-numbers. The P-numbers are one sequence with
 
 - **P237.** The support table drops `grokAgent` and `cursorAgent` and adds
   the SDK coding engine as `mcp` (`shared/tool-scope-support.ts:4-9`). It
-  is still keyed by driver kind.
+  is still keyed by driver kind. Changed in v0.1.196 (`9364a21d41`):
+  `grokAgent` is back as `native-and-mcp` (`shared/tool-scope-support.ts:5`
+  at `68e42e6e61`). `cursorAgent` is still absent.
 - **P763.** The record files in `<data>/tool-list-records/` now also plan
   which servers of a Codex turn search from the start
   (`server/drivers/codex-tool-search.ts:22-37`). A search of `server/` at
@@ -1039,3 +1043,49 @@ session gives the P-numbers. The P-numbers are one sequence with
 section 3.1 item 3, section 3.4 (the chat driver row), section 3.6 item 1,
 section 4.2 and the test row of section 6. No proposal of this file is
 now wrong or not needed.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference below is
+at `68e42e6e61`. This update makes no new proposal. The two changes of the
+range are new facts for P763 and P237.
+
+### New facts for the proposals that exist
+
+- **P763** (no tool goes away with no word). Since v0.1.196
+  (`d127b14d0d`) the reference removes tools on purpose. A list that
+  is still over its share at its shortest removes its largest tools,
+  never a protected one (`server/tool-list-budget.ts:239-258`). When the
+  session cannot fit, a relayed server of the person yields first. A
+  server of the reference keeps its size (`server/drivers/session-tool-budget.ts:90-93`;
+  `server/drivers/own-mcp-session-budget.ts:41-59`). The names of the
+  tools that a list removes go only to the server log
+  (`server/tool-list-budget.ts:260-264`, `server/tool-list-share.ts:57-58`).
+  The bot and the person hear nothing. So the problem of P763 is now a
+  rule of the reference, and it hits the person's own servers first. The
+  release problem stays "The size of the tool list of one turn".
+- **P237** (the support table). `grokAgent` is back as `native-and-mcp`
+  (`shared/tool-scope-support.ts:5`). The ACP engine of
+  `server/drivers/acp/grok.ts` again waits up to `REMOTE_MCP_STARTUP_MS`
+  for its selected catalog (`:589`, `:608`). The table is still keyed by
+  driver kind, so the return of one engine changed the table again.
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`, for the cites of the update to
+`26a102f16`:
+
+- `server/routes/bot-patch.ts:400-401` is `:424-425`.
+- `server/routes/bots-create.ts:175` is `:179`.
+- `server/drivers/agents-call.ts:821-825` is `:820-824`.
+- `server/tool-list-budget.ts:44-47` (`PROTECTED_TOOLS`) is `:51-54`.
+- `server/index.ts:7767` and `:9639` are `:7766` and `:9638`. The lines
+  were edited (a lent computer primes its memory), and the claims stay.
+- `server/drivers/codex.ts`, `server/index.ts:6392`,
+  `server/drivers/grok-build/driver.ts:62-74` and
+  `shared/tool-scope-support.ts:4-9` do not move.
+- `server/drivers/session-tool-budget.ts` (110 lines): lines up to 77 do
+  not move. Lines from 78 move by +1, and lines from 92 by +4. So
+  `:66-106` (P763) is `:66-110`. `:24`, `:38-40` and `:70` do not move.
+

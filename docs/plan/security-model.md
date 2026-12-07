@@ -7,6 +7,9 @@ order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+- **Updated:** Updated on 2026-12-07 to commit `68e42e6e61`, the tag
+  v0.1.198 (batch 23). The section "Update to `68e42e6e61` (v0.1.198),
+  batch 23" has the new facts. It makes no new proposal.
 - **Updated:** Updated on 2026-12-06 to commit `2bd09a761d`, the tag
   v0.1.197. The section "Update to `2bd09a761d` (v0.1.197)" has P1592 to
   P1594 and the new facts.
@@ -692,8 +695,11 @@ of the bot link are P1587 to P1591 in [`remote-bots.md`](remote-bots.md).
   - A share that `tailscale serve` fronts on a port other than 443 also
     binds the interface listener on 8799, when the desktop asks for it
     (`server/tailnet-listener.ts:55`, `:174`;
-    `electron/tailnet-share.mjs:196-197`). The headless CLI does not
-    (`server/cli.ts:747-755`).
+    `electron/tailnet-share.mjs:196-197`). At `2bd09a761d` the headless
+    CLI did not (`server/cli.ts:747-755`). Changed in v0.1.198
+    (`e504dafb80`): the CLI sets `OMB_TAILNET_SERVED` for a serve on 8443
+    or 10000 (`server/cli.ts:751` at `68e42e6e61`), so it binds the
+    listener too.
   - A tailnet request on that listener comes from a 100.x peer, so it is
     remote and needs a session (`server/request-auth.ts:206-209`,
     `:217-223`).
@@ -739,3 +745,69 @@ The main session gives the P-numbers. They are in
 - `server/vault-store.ts`: from 14, +1. From 590, +3. From 600, +8. From
   676, +23.
 - `server/index.ts`: from 869, -2. From 7489, -1. From 7502, -2.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference below is
+at `68e42e6e61`.
+
+### New facts for the proposals that exist
+
+- **P99** (a loopback address alone gives a bot nothing):
+  - Since v0.1.198 (`2bd1249da9`) a server or a Cloud runs work from the
+    person's computer at the bot's own level. Work from another server is
+    confined unless the person granted it
+    (`server/bot-link/far-side.ts:142-146`). The loopback switch names the
+    kind of the far place as `server` or `computer`
+    (`server/routes/bot-link.ts:38`). The switch still admits each
+    loopback caller that is not `service` (`server/index.ts:3845`). So a
+    bot's shell on a self-hosted server can link a place as a `computer`.
+    Work from that place then runs at the bot's own level. Derived, not
+    tested.
+  - Since v0.1.198 (`4dd22cbbb6`), `GET /api/connectors/composio-sign-in`
+    gives the personal key of the connected-apps provider one time, after
+    the person approves the sign-in (`server/routes/composio-users.ts:7`,
+    `:59-64`; `server/composio-sign-in.ts:51-52`, `:73-75`). On the
+    packaged desktop a loopback request needs the header of the window
+    only for a route in `mutatingPublicRoute`
+    (`server/request-auth.ts:794-796`). This route is not in that list
+    (`:693-720`). So a local process, also a bot's shell, that polls first
+    gets the key. The window then gets `none`
+    (`server/composio-sign-in.ts:53`). Derived, not tested. The release
+    problem of section 5 is "A secret or an access right in the wrong
+    place". P99 and P1385 (`docs/plan/mcp-server.md`) already close this
+    path: no loopback request gets an answer without a token, whatever
+    its method. So this update makes no new proposal.
+- **P96** (a permission channel that checks the caller): already
+  overtaken by v0.1.195. At `68e42e6e61` no file of `server/` names
+  `brokerSocketPath` or `permission-proxy`. A `perm-*.sock` name is left
+  only in the backup filter (`server/workspace-backup.ts:108`).
+- **P1594** (a failure of a tailnet listener shows also beside a served
+  origin): since v0.1.198 (`e504dafb80`) the headless CLI also binds the
+  listener beside a serve on 8443 or 10000 (`server/cli.ts:751`). The
+  state still gives `error: null` for a served config
+  (`server/tailnet-listener.ts:241`). So the problem now also hides a
+  failure of the CLI.
+- **P1552** (the pairing kind of a guest): `single()` counts only guests
+  (`server/own-home.ts:51`, `server/sessions.ts:436-439`).
+  `hasOtherPeople()` also counts a device that is paired only to chat
+  (`server/sessions.ts:464-467`). The two rules of "other people" differ.
+
+### Lines that moved
+
+From `2bd09a761d` to `68e42e6e61`:
+
+- `server/tailnet-listener.ts` (267 lines): from 68, +1. From 73, +3.
+  From 118, +5. From 201, +6. From 256, +7. So `:235` (P1594) is now
+  `:241`, `:174` is `:179`, `:200` is `:205`, and `:68-76` (P101) is
+  `:70-81` (`tailnetShareFromEnv`, with its doc comment from `:66`).
+  `:55` does not move.
+- `server/sessions.ts`: from 462, +7. `:436-439` (P1552) does not move.
+- `server/index.ts`: from 869, -2. From 7489, -1. From 7502, -2. So
+  `:12546` (P1552) is now `:12544`. `:3845` and `:814` do not move.
+- `server/request-auth.ts`: from 706, +4. The cites of P99 before line 706
+  do not move.
+- `server/bot-link/far-side.ts` is rewritten (`2bd1249da9`). Find a line
+  by its text.
+

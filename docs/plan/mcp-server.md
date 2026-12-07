@@ -5,6 +5,9 @@ The proposals from the research file
 (batch 19, wave 2, reference commit `eb9059671`, the tag v0.1.193).
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
 The cited lines moved, and P1481 to P1485 are new, for the hosted link of v0.1.194.
+Updated on 2026-12-07 to commit `68e42e6e61`, the tag v0.1.198 (batch 23).
+The MCP server and the hosted link did not change. The section "Update to
+`68e42e6e61` (v0.1.198), batch 23" at the end gives the lines that moved.
 The steps, the pull requests and the order are in [`README.md`](README.md).
 The author decides each proposal. Then it becomes a decision, a pull request
 or a choice, and its text leaves this file. A path that starts with
@@ -262,3 +265,36 @@ If P1384 plans the feature, these parts follow the reference:
   - (a) Only the names, with no jobs, or a roster that the person turns on.
   - (b) Follow the reference.
 - **References:** `server/grok-move-mcp.ts:106`, `:196-208`.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the changes in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". `scripts/mcp-server.ts`, the
+projection and the hosted link did not change. No proposal is now wrong,
+and this update makes no new proposal.
+
+### New facts for the proposals that exist
+
+- **P1385** (a token for each tool): on the packaged desktop the list of
+  loopback routes that need the window grows by two, `/api/updates/engines`
+  and `/api/updates/hold` (`server/request-auth.ts:706-709`). Each other
+  GET from loopback still works with no token (`:794-796`).
+- **P1387** (a required `send_id` on each send): since v0.1.198 a new room
+  conversation gets 409 `restarting` while an update holds the restart
+  (`server/routes/channels.ts:213-214`). A retry with the same `send_id`
+  that finds the task still gets it (`:206-211`). So a client that always
+  sends `send_id` can retry after the restart with no second task.
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`:
+
+- `server/request-auth.ts:790-792` is `:794-796`. `:693-716` is
+  `:693-720`. `:774-821` is `:778-825`. `:338-339` and `:371-474` do not
+  move.
+- `server/headless/main.ts:142`, `:190` are `:143`, `:191`.
+- `server/routes/bot-patch.ts:129-141` is `:130-142`.
+- `server/routes/channels.ts:358-364` is `:362-368`.
+- `server/index.ts:7096-7124` and `server/bot-box/env.test.ts:104-115` do
+  not move.
+

@@ -31,6 +31,9 @@ step 10. The widget tool and its card fit a new step after step 12.
   the section "Changes up to `26a102f16` (v0.1.195)" is at that commit:
   Send on the Gmail draft card. Only what the range `eb9059671..26a102f16`
   changes was updated.
+- **Batch 23, at `68e42e6e61` (the tag v0.1.198), 2026-12-07:** the
+  section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of
+  this file. It checks the notes that other batches left for this feature.
 - **Method:** five subagents read five groups of files. The groups are the
   widget spec and server path, the widget tests and documents, the widget
   UI, the widget UI tests, and the proposals and answerers. Each subagent read its files
@@ -97,7 +100,7 @@ The special terms:
 - **Proposal card:** a card for a change that a bot asks to make to a
   profile: its own, or, for a Chief, the profile of a teammate. At this
   commit the change applies at once, and the card shows Undo. The card asks "Confirm" only on a thread that a Cloud guest drives
-  (`server/profile-requests.ts:339-366`, `server/direct-apply.ts:17-20`).
+  (`server/profile-requests.ts:339-366`, `server/direct-apply.ts:17-20`) (changed in v0.1.194: see the section "Changes up to `68e42e6e61` (v0.1.198), batch 23", point 1).
 - **Credential request card:** the secret card of `request_credential`
   (see [`approval-cards.md`](approval-cards.md) section 3.8).
 - **Answerer:** the person, the local process or the worker that answers a
@@ -954,7 +957,7 @@ next message itself (`src/state/card-answer-recovery.test.ts:133-143`).
    (`server/index.ts:9083-9088`), which calls `appliesNow` with
    `ownerMustConfirm` true only on a thread that a Cloud guest drives or a
    thread that is not the bot's own (`server/index.ts:3037-3039`,
-   `server/direct-apply.ts:17-20`). The approval level does not matter.
+   `server/direct-apply.ts:17-20`) (changed in v0.1.194: see the section "Changes up to `68e42e6e61` (v0.1.198), batch 23", point 1). The approval level does not matter.
    `appliesDirectly` does not look at the target bot, so a Chief's change
    to a teammate also applies at once. A
    thread that is not the bot's own is refused before that with 403
@@ -1329,7 +1332,7 @@ From the update to `26a102f16` (v0.1.195):
 | The same work done two times, or lost | `show_widget` has no idempotency key. A plain choice card can be answered twice. The double-press guard is in memory | `chat-widgets.ts:149-155`, `server/index.ts:14702-14709`, `bot-messages.ts:191-192` |
 | State lost at a restart | A crash between the message and the settle leaves a live widget. The window's edits are lost (by design) | `bot-messages.ts:355-361`, `WidgetMessage.tsx:85-93` |
 | A feature added, then removed or reversed | "No widgets in rooms" became "view-only in rooms". Profile proposals moved from Confirm with expiry to auto-apply with Undo (commit `761102925`) | `chat-widgets.test.ts:96-105`, `profile-card-lifecycle.e2e.test.ts:42-43` |
-| The approval model changed | A profile change applies at every level: a bot's change to itself, and a Chief's change to a teammate | `server/direct-apply.ts:17-20` |
+| The approval model changed | A profile change applies at every level: a bot's change to itself, and a Chief's change to a teammate. Since v0.1.194 the bot's own learned-skill writes apply also in a Cloud turn that the owner did not drive (section "Changes up to `68e42e6e61` (v0.1.198), batch 23", point 1) | `server/direct-apply.ts:17-20`; `68e42e6e61:server/direct-apply.ts:23-27` |
 
 The credential request has none of these problems in the files of this
 batch. A value never goes through a widget or the transcript, and a newer
@@ -1373,3 +1376,70 @@ From the update to `26a102f16` (v0.1.195):
   after a "sendUnknown" answer.
 - `server/request-auth.ts` changes in the range. Its allow line for
   `POST /api/email-draft` was not checked again.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 checked the notes that batch 20 left for this feature. Each line
+in this section is at `68e42e6e61`, the tag v0.1.198. Only the backend was
+read (`MEMORY.md`, 2026-12-02). In `26a102f16..68e42e6e61` no file of the
+widget path, the proposal cards or the Gmail draft card changes
+(`server/chat-widgets.ts`, `server/routes/bot-messages.ts`,
+`server/email-draft-card.ts`, `server/host/email-draft-host.ts`,
+`server/draft-block.ts`, `server/profile-requests.ts`,
+`server/direct-apply.ts`, `server/replies.ts`,
+`server/team-memory-requests.ts`, `packages/phone-protocol/src/widget.ts`).
+The facts below came in v0.1.194 and v0.1.195, and the section "Changes up
+to `26a102f16` (v0.1.195)" did not have them.
+
+1. **The rule "applies at once" covers more than the profile, and it has
+   one more exception** (`c9de4d9379`, v0.1.194). This changes the term
+   "Proposal card" of section 1 and step 4 of section 3.8.
+   - The header of `server/direct-apply.ts` now names the changes that
+     apply at once at every level, with an Undo notice: the bot's own or a
+     teammate's skills, the profile, the model, the team setup and the
+     team memory (`:1-2`).
+   - The owner confirms on a card only in "a Cloud home turn its owner did
+     not drive (a guest's, or one a webhook started)" (`:3-4`).
+     `appliesDirectly` gives this case with `cloudGuestDriven`
+     (`server/index.ts:3038-3039`). That function is false off a Cloud
+     home. On a Team Cloud it is true for a thread that a webhook or an app
+     event drove. On another Cloud home it is true for a thread that came
+     from outside, and for a guest's thread
+     (`server/host/outside-lineage.ts:73-79`, `:81-94`). So a turn that a
+     webhook started waits for the owner too, not only a guest's turn.
+   - The exception: "all but the bot's own learned-skill writes" (`:4-5`).
+     `ownSkillWriteApplies` applies a create, an update or a patch of the
+     bot's own learned skill also in such a turn. An import keeps the rule
+     of the conversation (`:23-27`; called at `server/index.ts:13382`).
+   - [`skills.md`](skills.md) has the skill side (its item 17 of the
+     section "Changes up to `26a102f16`"). The proposal P1464 of
+     `docs/plan/skills.md` is about this exception.
+   - Problems of section 5 of `changelog.md`: "The approval model changed"
+     and "A secret or an access right in the wrong place".
+2. **The team memory card can ask to forget** (`d8b0e70322`, v0.1.194).
+   - The card data `teamMemoryRequest` has a new field `forget?: true`
+     for a removal (`packages/phone-protocol/src/wire.ts:641-642`).
+   - A bot asks to forget an entry with the reason
+     (`server/team-memory-requests.ts:99-131`). When the change does not
+     apply at once, the card has the options "Forget" and "Keep"
+     (`:125-127`). An answer to a forget card goes to `answerForget`
+     (`:155`). Undo of a removal puts the entry back if it did not change
+     since (`teamMemory.undoRemove`, `:177`).
+   - Who answers: the answer rule of cards (section 3.6, point 2) refuses
+     each person who is not an admin for a card with `teamMemoryRequest`,
+     so a forget card too: "Only a workspace admin can review shared team
+     memory." (`server/index.ts:1057-1058`).
+   - [`memory.md`](memory.md) owns team memory.
+3. **A check that section 9 names.** The allow line of
+   `POST /api/email-draft` for a `client` session is
+   `server/request-auth.ts:405-406`, at `26a102f16` and at `68e42e6e61`.
+   Its comment says: "Save or send a draft card in a conversation the
+   caller reads and may write in".
+4. **Lines that moved.** From `26a102f16` to `68e42e6e61`:
+
+   | Cite | Line at `68e42e6e61` |
+   |---|---|
+   | `cardAnswerRefusal` (`server/index.ts:1047-1061` at `96ff84455`, `:1053` at `26a102f16`) | `:1051-1065` |
+   | The draft routes (`server/index.ts:11886` at `26a102f16`) | `:11885` |
+   | `appliesNow` (`server/direct-apply.ts:17-20` at `96ff84455` and `eb9059671`) | `:18-21` (one header line more since `c9de4d9379`) |
+   | `appliesDirectly` (`server/index.ts:3037-3039` at `96ff84455`) | `:3038-3039` |

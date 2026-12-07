@@ -17,6 +17,13 @@ end of "Proposals". No proposal of this file is overtaken: the range does
 not change the guarded send, the fence, the external runtime or loopback
 trust.
 
+Updated on 2026-12-07 (batch 23) to commit `68e42e6e61`, the tag v0.1.198.
+No proposal is overtaken and none is new. The cites of
+`server/request-auth.ts` after `:705` and of
+`server/host/bot-access-gate.ts` after `:12` are corrected in place to
+`68e42e6e61`. The section "Update to `68e42e6e61` (v0.1.198), batch 23"
+at the end has the other lines that moved.
+
 - **Steps:** the rows are in the group "no". P1346 adds a rule to D10 and
   to P99. P1347, P1349 and P1352 are notes for step 13. P1348 goes to step
   2 or 14, and P1351 to step 10. P1350 applies only if the feature comes.
@@ -42,8 +49,8 @@ trust.
   for any loopback caller, `owner` or `service` (`server/routes/tasks.ts:218-221`).
   The gate gives a `service` caller only the `client` scope, but it does not
   check the scope of a loopback caller, so the caller reaches the guarded
-  routes that need `admin` for a session (`server/request-auth.ts:806-809`,
-  `:587-594`, `:758-761`). The fix that the reference planned, "a relay token
+  routes that need `admin` for a session (`server/request-auth.ts:810-813`,
+  `:587-594`, `:762-765`, at `68e42e6e61`). The fix that the reference planned, "a relay token
   only the Slack worker holds", is not built at `eb9059671`. Release problem:
   "A secret or an access right in the wrong place" (all six periods of
   `changelog.md` section 5). Example: "Web pages no longer get owner access"
@@ -87,7 +94,8 @@ trust.
   name that the caller gives (`server/routes/bot-messages.ts:289-291`). The
   stored line gets that person's name as its sender (`:380-381`). Only a Team
   Cloud checks the named person (`server/index.ts:11897`), and it checks only
-  that the person can chat with the bot (`server/host/bot-access-gate.ts:103-108`).
+  that the person can chat with the bot (`server/host/bot-access-gate.ts:104-109`
+  at `68e42e6e61`).
   The document of the reference says that the sender does not change
   (`docs/verification/guarded-messages.md:18-20`). Release problem: "A secret
   or an access right in the wrong place". The nearest example is "Automations
@@ -342,8 +350,9 @@ The worktree did not change these files. Each fact is at `eb9059671` (moved to `
     answer it in [the reference project] while signed in." (`server/index.ts:1056`).
 13. New: the gate does not check the scope of a loopback caller. A `service`
     caller gets the `client` scope after `serviceAllowed`
-    (`server/request-auth.ts:806-809`), so it reaches the guarded routes,
-    which need `admin` for a session (`:587-594`, `:758-761`).
+    (`server/request-auth.ts:810-813` at `68e42e6e61`), so it reaches the
+    guarded routes, which need `admin` for a session (`:587-594`,
+    `:762-765`).
 14. New: the token of an external runtime is a third kind of bearer on
     `/api/internal/*`. The server tries it only after the per-turn tokens
     (`server/index.ts:1750-1762`, `:1627-1642`). It reaches three routes only
@@ -362,7 +371,7 @@ The worktree did not change these files. Each fact is at `eb9059671` (moved to `
     (`server/index.ts:14599-14623`).
 18. New: `relayRefusal` exists only on a Team Cloud (`server/index.ts:11897`).
     It checks only the chat level of the named person
-    (`server/host/bot-access-gate.ts:103-108`).
+    (`server/host/bot-access-gate.ts:104-109` at `68e42e6e61`).
 19. New: whether a Bot API key may act as the owner depends on
     `sharedWorkspaceFullAccessEnabled()` (an admin session) or on a server of
     one owner (an `owner` loopback caller, not on a Cloud home)
@@ -437,3 +446,43 @@ The worktree did not change these files. Each fact is at `eb9059671` (moved to `
    no reversal in this feature. The three parts came in v0.1.85 and v0.1.86
    (2026-09-20 to 2026-09-23), from the first tags that contain the commits
    `ed1c15d970`, `6610408391`, `8e2d697180` and `c20e0991cd`.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23". Each line of the reference here is at `68e42e6e61`. No
+proposal changes. The behaviour of the guarded send, the fence, the
+external runtime and loopback trust is the same.
+
+### New facts for the proposals that exist
+
+- **P1346** (no route trusts a caller for its address): v0.1.198 adds two
+  more paths that a loopback caller with no desktop token may not change
+  on a server with a desktop token: `/api/updates/engines` and
+  `/api/updates/hold` (`server/request-auth.ts:706-709`, check
+  `:794-796`). The reference still adds such paths one by one to
+  `mutatingPublicRoute`. The proposal holds.
+- **P1348** (a named person on a relay is checked): `relayedSendRefusal`
+  does not change (`server/host/bot-access-gate.ts:104-109`). The gate now
+  finds a routine or a run by its id (`:127-128`, `464a8dcacc`).
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`, for the cites of this file that are not
+corrected in place above:
+
+- `server/index.ts`: `:753-754` is `:754-755`, `:758` is `:759`,
+  `:1053-1067` is `:1051-1065`, `:1056` is `:1054`, `:1093-1102` is
+  `:1091-1100`, `:1617` is `:1615`, `:1620-1623` is `:1618-1621`,
+  `:1750-1762` is `:1748-1760`, `:1881-1887` is `:1879-1885`,
+  `:2190-2193` is `:2188-2191`, `:11897` is `:11896`, `:14599-14623` is
+  `:14598-14622`, `:14613-14616` is `:14612-14615`, `:14948-14951` is
+  `:14947-14950`, `:14948-14950` is `:14947-14949`. The short cites
+  (`:NNNN` after another `server/index.ts` cite) move by the same steps,
+  as `vault-bitwarden.md` records them: +1 from `:717`, -1 from `:868`, -2
+  from `:921` to `:2671`, 0 from `:2672`, -1 from `:7489`, -2 from
+  `:7502`, -1 from `:7669` (from the hunk headers).
+- `server/routes/bot-patch.ts`: `:572` is `:596`, `:604` is `:628`.
+- `server/workspace-backup-policy.ts`: `:72-73` is `:87-88`.
+- `docs/self-hosting.md`: `:1744-1753` is `:1747-1756`, `:1766-1770` is
+  `:1769-1773`.

@@ -20,6 +20,12 @@ fills in.
 Updated on 2026-12-06 to commit `26a102f16`, the tag v0.1.195, with facts
 from other worktrees of batch 20. They are in section 3.9.
 
+Updated on 2026-12-07 to commit `68e42e6e61`, the tag v0.1.198 (batch 23).
+The MCP server and the hosted link did not change in the range
+`26a102f16..68e42e6e61`. The section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23", at the end of this file, gives two new facts of the
+server routes and the lines that moved.
+
 This batch reads the backend only (`MEMORY.md`, 2026-12-02). The author
 permitted `scripts/mcp-server.ts` and `scripts/mcp-message-projection.ts`,
 because they are the feature. Nobody read `src/`, `electron/`, the locales or
@@ -1224,3 +1230,88 @@ Problems of changelog section 5 that the reference has here:
   [`custom-mcp-servers.md`](custom-mcp-servers.md) or
   [`connected-apps.md`](connected-apps.md) (see the last step of the batch
   report).
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Each line number in this section is at `68e42e6e61` (the tag v0.1.198),
+unless it names another commit. Batch 23 checked the notes of batches 20,
+21 and 22 that name this file against the code at `68e42e6e61`. The notes
+of batch 20 (the queued receipt `at` and the room of `create_channel`) are
+already in sections 3.7 and 3.9. Batches 21 and 22 have no note for this
+file. The report is `.research/security-mcp.md` in the batch-23 worktree.
+
+### What did not change
+
+These files are the same at `26a102f16` and at `68e42e6e61` (an empty
+`git diff`, and `git cat-file -e` finds each path):
+
+- `scripts/mcp-server.ts` (1,396 lines) and
+  `scripts/mcp-message-projection.ts` (86 lines).
+- The hosted link: `server/grok-link.ts` (301), `server/grok-move-mcp.ts`
+  (466), `server/host/grok-handoff.ts` (157) and the folder
+  `cloudflare/composio-broker`.
+- `server/routes/groups.ts` and `server/host/room-access.ts`. So the fact
+  of section 3.9 stays true.
+
+### New facts of the server routes
+
+1. **A new conversation waits while an update restarts the server**
+   (`5cb1bf1b0d`, v0.1.198). Before an update restarts the server, the
+   updater takes a hold. The hold refuses each new turn until the restart,
+   for at most 10 minutes unless the updater asks again
+   (`server/restart-hold.ts:1-6`). During the hold:
+   - `create_task` for a room (`scripts/mcp-server.ts:983-988`, `:730`)
+     gets 409 with the code `restarting`
+     (`server/routes/channels.ts:213-214`). A retry with the same
+     `send_id` that finds an existing task still gets that task
+     (`:206-211`).
+   - A send to a bot gets the same 409 (`server/index.ts:7077`).
+   - The MCP server gives the status and the text of the error to the
+     tool caller (`scripts/mcp-server.ts:81`). The text says "Send this
+     again in a few minutes" (`server/restart-hold.ts:8`).
+2. **Two more routes need the desktop window on the packaged desktop.**
+   `mutatingPublicRoute` now lists `/api/updates/engines` and
+   `/api/updates/hold` (`server/request-auth.ts:706-709`). So a local
+   program, also this MCP server, gets 403 for them on the packaged
+   desktop (`:794-796`). The MCP server does not call them.
+3. The access gate of a bot now finds a routine with `heldRoutineOf` and a
+   run with `runOf` (`server/host/bot-access-gate.ts:127-128`). The rule
+   of section 3.9 did not change. One import line moves each later line by
+   +1.
+4. **The address of the hosted link.** The server reads the address of the
+   connected-apps service from `OMB_COMPOSIO_BROKER_URL`, with no broker
+   token. A managed service that is off gives "" and turns the link off
+   (`server/grok-link.ts:92-95`). On the service, new links and new
+   installations use the same `REGISTRATION_MODE` and
+   `REGISTRATION_LIMITER` (`cloudflare/composio-broker/src/grok-link.ts:59-62`,
+   `cloudflare/composio-broker/src/index.ts:439-444`,
+   `cloudflare/composio-broker/wrangler.jsonc:23`). Thus new links from one
+   client can delay a new installation from the same client. This last
+   point comes from the code only. Found by the `apps` reader of batch 23.
+
+### Lines that moved
+
+From `26a102f16` to `68e42e6e61`:
+
+| Cite at `26a102f16` | Line at `68e42e6e61` |
+|---|---|
+| `server/request-auth.ts:790-792` | `:794-796` |
+| `server/request-auth.ts:693-716` (`mutatingPublicRoute`) | `:693-720` |
+| `server/request-auth.ts:737-739`, `:774-821` | `:741-743`, `:778-825` |
+| `server/request-auth.ts:50-68`, `:125-126`, `:338-339`, `:371-474` | no change |
+| `server/sessions.ts:170`, `:291-293`, `:325-326`, `:557` | `:174`, `:295-297`, `:329-330`, `:569` |
+| `server/sessions.ts:1` | no change |
+| `server/routes/channels.ts:358-364`, `:491-497` | `:362-368`, `:495-501` |
+| `server/routes/bot-patch.ts:129-141`, `:132` | `:130-142`, `:133` |
+| `server/host/bot-access-gate.ts:81`, `:84-85` | `:82`, `:85-86` |
+| `server/headless/main.ts:142`, `:190` | `:143`, `:191` |
+| `server/workspace-backup-policy.ts:56-58` | `:71-73` |
+| `server/index.ts:12489-12492`, `:12408-12440`, `:1442-1453` | `:12488-12491`, `:12407-12439`, `:1440-1451` |
+| `server/index.ts:7096-7124`, `:7103-7110`, `:2856-2860` | no change |
+| `server/bot-box/env.test.ts:104-115` | no change |
+
+### Not verified in this update
+
+- How a tool caller of the MCP server handles a 409 `restarting`. The
+  server code gives no retry for it.
+

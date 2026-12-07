@@ -26,6 +26,13 @@ they make wrong has the mark "(changed after v0.1.187)". A line number at
 `fa1a92378` says so. The commits from `e1cc6a290` to `238f2c67e` are not
 read yet.
 
+**Updated on 2026-12-07 to commit `68e42e6e61`** (the tag v0.1.198, batch
+23). The floor files have no change from `fa1a92378` to `68e42e6e61`. The
+bot safety digest and `bots-text.ts` changed, and they now have tests. The
+section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end has
+the facts. The statements that they make wrong have the mark "(changed by
+v0.1.198)".
+
 This file adds to [`approval-levels.md`](approval-levels.md) (sections 3.12
 and 3.13) and [`approval-cards.md`](approval-cards.md). It does not repeat
 them. The approval levels and the cards are out of scope.
@@ -271,8 +278,8 @@ the thread level route (`request-auth.ts:380`, `admin-audit-plan.ts:29-30`,
 | | `packages/phone-protocol/src/activity.ts` | 40 |
 | D. Audit and documents | `admin-audit-plan.ts` | 43 |
 | | `admin-activity.ts`, `.test.ts`, `.e2e.test.ts` | 447, 271, 285 |
-| | `bot-safety-digest.ts` | 30 |
-| | `bots-text.ts` | 58 |
+| | `bot-safety-digest.ts` | 30 (changed by v0.1.198: 66) |
+| | `bots-text.ts` | 58 (changed by v0.1.198: 379) |
 | | `tool-permission-audit.e2e.test.ts` | 22 |
 | | `docs/superpowers/plans/2026-08-31-00-control-plane-roadmap.md` | 117 |
 | | `docs/verification/shared-workspace-governance.md` | 196 |
@@ -797,18 +804,20 @@ string that makes sure a permission change reaches the disk
 (`bot-safety-digest.ts:1-4`):
 
 1. `BotsText` keeps one serialized string for each bot of `bots.json`. A save
-   that names some bots serializes only those (`bots-text.ts:1-3`).
+   that names some bots serializes only those (`bots-text.ts:1-3`). (changed
+   by v0.1.198: now `bots-text.ts:1-4`, for each thread and each owner.)
 2. Before each save, `build` computes the digest of each bot: its approval
    level, grants, tools, apps, folders and who may reach it
    (`bot-safety-digest.ts:7-15`). A bot whose digest moved is serialized again,
-   also when no save named it (`bots-text.ts:39-45`).
+   also when no save named it (`bots-text.ts:39-45`). (changed by v0.1.198:
+   `BotsText` is now the class `RegistryText`, see the section at the end.)
 3. `commit` stores the texts and digests after the file is on disk
-   (`bots-text.ts:49-55`). When the write fails, `commit` does not run, so the
+   (`bots-text.ts:49-55`; changed by v0.1.198: now `:220-226`). When the write fails, `commit` does not run, so the
    next save serializes the same bots again.
 4. The comment names a known open risk. Take a change made in place to a bot
    that no save named. A crash before the next full write loses it. A
    permission change is the exception, because step 2 finds it
-   (`bots-text.ts:4-6`).
+   (`bots-text.ts:4-6`; changed by v0.1.198: now `:8-12`).
 
 ### 3.8 The file-edit check of one ACP engine
 
@@ -1047,8 +1056,10 @@ card (`:183-216`). `app-settings/host.test.ts` pins one row for each set
 - `tool-permission-audit.e2e.test.ts`: a change of three scope fields writes
   one row, and a title change writes none (`:5-22`).
 
-**No test file imports** `admin-audit-plan.ts`, `bot-safety-digest.ts`,
-`bots-text.ts` or `team-memory-requests.ts` (a search of `*.test.ts` in
+(changed by v0.1.198: `bot-safety-digest.test.ts` and `bots-text.test.ts`
+exist now, see the section at the end.) **No test file imports**
+`admin-audit-plan.ts`, `bot-safety-digest.ts`, `bots-text.ts` or
+`team-memory-requests.ts` (a search of `*.test.ts` in
 `server/` and `src/`). The digest is tested only through the store tests
 (`registry-store-narrow.test.ts`, not read). `host/proactive.test.ts` exists
 and was not read. No test covers the receipt route on a team Cloud.
@@ -1203,3 +1214,61 @@ Not verified in the update to `e1cc6a290`:
   changed by 389 lines in the range. Only the approval path was mapped:
   `:4782-4791` is now `:4795-4804`, `:6515-6525` is now `:6520-6530`, and
   `:6552-6563` is now `:6557-6568`.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+The main session read the diff from `fa1a92378` to `68e42e6e61` for the
+files of this feature. Each line number here is at `68e42e6e61`.
+
+### The floor and the decision log have no change
+
+These files have no diff from `fa1a92378` to `68e42e6e61`:
+`safety-floor.ts`, `safety-floor-gate.ts`, `decision-log.ts`,
+`drivers/permission-command.ts`, `auto-approve.ts`, `admin-activity.ts`,
+`admin-audit-plan.ts` and `routes/status.ts`. Sections 3.1 to 3.6 stay
+true for these files. Their line numbers are the same as at `fa1a92378`.
+
+### The bot safety digest (section 3.7)
+
+- The list of safety fields has no change (`bot-safety-digest.ts:7-15`).
+  `encodeValue` and `botSafetyDigest` are rewritten for speed
+  (`bot-safety-digest.ts:17-66`, `947bc286c6`, v0.1.194). The file has 66
+  lines, not 30.
+- `bots-text.ts` has 379 lines, not 58. It is now the class
+  `RegistryText`, for `bots.json` and `groups.json`. It keeps one string
+  for each thread and one for each owner (`37ad3184ba`, "Threads in
+  SQLite, stage (b)", v0.1.198). The store makes it with the digest:
+  `new RegistryText(BOT_PERSISTENCE, botSafetyDigest)`
+  (`registry-store.ts:122`).
+- `build` computes the digest of each owner and compares it with the last
+  one. An owner whose digest moved is serialized whole, also when no save
+  named it (`bots-text.ts:209-213`). `commit` stores the texts and the
+  digests (`bots-text.ts:220-226`). The steps 2 and 3 of section 3.7 are
+  still true; only their lines moved.
+- The known open risk is still in the comment, and it now also covers a
+  thread. A change made in place that no save named is lost by a crash
+  before the next full write. A change of what a bot may do is the
+  exception (`bots-text.ts:8-12`). New: in tests and fixture servers, each
+  narrowed text is compared with the full serialization
+  (`bots-text.ts:9-10`).
+
+### The tests (section 6)
+
+The sentence "No test file imports `bot-safety-digest.ts`, `bots-text.ts`"
+is wrong at `68e42e6e61`. `server/bot-safety-digest.test.ts` (218 lines,
+`e61074dabe`, v0.1.194) and `server/bots-text.test.ts` (137 lines,
+`37ad3184ba`) exist. Nobody read their cases.
+
+### For our design
+
+Section 7 stays true: our store writes each bot row in a transaction, so
+we need no digest to make a permission change reach the disk. No new
+proposal.
+
+### Not verified in this update
+
+- The cases of `bot-safety-digest.test.ts` and `bots-text.test.ts`.
+- The commits from `e1cc6a290` to `238f2c67e` are still not read.
+- The other cited files of this page (for example `index.ts`,
+  `activity.ts`, `read-and-draft.ts`, `connector-gate.ts`) were not mapped
+  to `68e42e6e61`.

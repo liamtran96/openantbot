@@ -606,7 +606,7 @@ beside P823.
     `off` or `ask`, but a bot can still put a new skill, on, onto each bot
     of the person, at once. The route sends only the action `teammates`
     to the host that reads the setting. The path for all bots runs next
-    and does not read it (`server/index.ts:13382`;
+    and does not read it (`server/index.ts:13381` at `68e42e6e61`;
     `server/host/skills-for-all-bots-host.ts:185-194`). The refusal of
     `off` says "Changing other bots' skills is turned off on this server"
     (`server/config-switches.ts:17`). The release problem: "The approval
@@ -620,7 +620,7 @@ beside P823.
     - (b) Follow the reference: the setting gates only the switch of
       teammates' skills, and P436 decides who may write skills for all
       bots.
-  - Source: `server/index.ts:13382`;
+  - Source: `server/index.ts:13381` (at `68e42e6e61`);
     `server/host/skills-for-all-bots-host.ts:65-71`, `:185-194`;
     `server/config-switches.ts:8-17`;
     `server/app-settings/registry-config.ts:106`.
@@ -645,7 +645,8 @@ beside P823.
   (`server/host/skills-for-all-bots-host.ts:193-194`).
 - **P936 (the file name rule of `74120337c`).** Its cites of
   `server/skill-burger/executors.ts` move by +2 (`9c1c3062a`):
-  `:30-32` → `:32-34`, `:30-31` → `:32-33`.
+  `:30-32` → `:32-34`, `:30-31` → `:32-33`. At `68e42e6e61` they move by
+  +1 more (`9c201caf8e`): `:33-35`, `:33-34`.
 - **P854.** `server/agents-turn.ts:98-135` →
   `:101-138`.
 - The cap of 512 bots on the log of omitted index skills
@@ -815,8 +816,8 @@ the skill of that task). Its proposals are P1463 to P1465.
     `server/skills-index.ts:13-15`, `:34`; `server/system-prompt.ts:338-342`).
   - **Problem in the reference:** a patch reads the skill text when the
     request comes (`server/skill-patch.ts:61`, called at
-    `server/index.ts:13375`). The route then awaits two calls before it
-    stages the update (`server/index.ts:13380`, `:13382`). Staging checks
+    `server/index.ts:13374`). The route then awaits two calls before it
+    stages the update (`server/index.ts:13379`, `:13381`). Staging checks
     only that the stored file matches its own reviewed digest
     (`server/skills.ts:1041`). It does not check the text that the patch
     read. So two patches of one skill from two threads can both apply,
@@ -833,7 +834,7 @@ the skill of that task). Its proposals are P1463 to P1465.
   owner drove writes the mark of the person's rules.**
   - **Problem in the reference:** a guest's conversation on a Cloud can now
     change the owner's bot. The bot's own skill writes apply at once there
-    (`server/direct-apply.ts:25-27`, `server/index.ts:13383`), and a skill
+    (`server/direct-apply.ts:25-27`, `server/index.ts:13382`), and a skill
     with the mark overrides the reply habits in each later turn of the
     owner (`server/skills-index.ts:13-15`). Only the prompt says "Only the
     person's own words in this conversation set one"
@@ -888,9 +889,9 @@ file is overtaken by v0.1.195.
 - **P435.** `server/side-jobs.ts:323-326` → `:352-357` (the helper path).
 - **P441.** `server/skill-library.ts:78-87` → `:79-88`, `:116-128` →
   `:117-129`. The rules did not change.
-- **P1237.** `server/index.ts:13382` is still the path for all bots
-  (`importedSkillRequest`). The `teammates` dispatch is now at `:13380`,
-  and the new `rename` dispatch is at `:13381`. The finding did not
+- **P1237.** `server/index.ts:13381` is still the path for all bots
+  (`importedSkillRequest`). The `teammates` dispatch is now at `:13379`,
+  and the new `rename` dispatch is at `:13380` (lines at `68e42e6e61`). The finding did not
   change.
 - **P1040.** At `26a102f16` the Codex driver calls `linkSharedCodexHome`
   at `server/drivers/codex.ts:241`, `:369` and `:1432`. No call uses the
@@ -964,3 +965,39 @@ P429 for a skill that holds a program.
 - **P429.** At `68e42e6e61` a bot's own skill can hold a program that
   `run_workflow` runs. The rule of P429 then lets a bot write and run a
   program with no card. P1609 of [`chat-ui.md`](chat-ui.md) is the change.
+
+## Update to `68e42e6e61` (v0.1.198), batch 23
+
+The research file has the section "Changes up to `68e42e6e61`
+(v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61`. This update corrected the `server/index.ts` lines of P1463,
+P1464 and P1237 (-1) and the `executors.ts` lines of P936. The main
+session gives the P-numbers.
+
+- **P1661 (plan, the library of P428, later, `bot-core`). A list of
+  opt-outs that cannot be read stops the switch, and is not written
+  over.** A failed read of the list of a bot gives a typed error. The
+  bot keeps its skills for every bot for that turn, and the person sees
+  one notice. A switch of one skill for that bot refuses with the same
+  typed error until the person repairs or resets the list. The runtime
+  writes a new list only from a list that it read.
+  - **Problem in the reference:** a list that cannot be parsed counts as
+    empty, with one log line (`server/skill-library.ts:342`, `:348`).
+    The next switch of one skill reads that empty list, adds one name,
+    and writes it over the damaged file (`:351-361`). So the earlier
+    opt-outs of the bot are lost, and each skill for every bot is on
+    again. The log says so (`:326`). The test
+    `server/routes/bot-skills.test.ts:490` covers only the read of a
+    damaged or unreadable list. No test covers the switch after it. The
+    release problem: "A file written over after a failed read" (section 5
+    of `changelog.md`: v0.1.103, v0.1.151, v0.1.190). A judgment call in
+    part: those releases are about routines, keys and logins, not this
+    list. The reference chose the overwrite on purpose in `3256001d2e`
+    (v0.1.154, "a damaged skill switch file never stops a bot"). The
+    trade-off: option (b) blocks the switch of a skill until the person
+    repairs the list, which that commit removed.
+  - Options:
+    - (a) Follow the reference: an empty list, then a write over.
+    - (b) This proposal: a typed error, and no write over.
+  - Tests: a damaged list, then a switch of one skill, keeps the damaged
+    bytes and gives the typed error.

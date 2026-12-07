@@ -48,6 +48,11 @@ steps that fit.
   in v0.1.194, ...)" or "(changed in v0.1.195, ...)".
 
   Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195.
+- **Batch 23, at `68e42e6e61` (the tag v0.1.198), 2026-12-07:** the
+  section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of
+  this file. It checks the notes that other batches left for this feature,
+  and it covers the range `26a102f16..68e42e6e61` for the server files of
+  the feature.
 - **Method:** six subagents on Opus 5.5 read six groups of files:
   1. the spec and the wire types.
   2. the server side of bot pages.
@@ -2223,3 +2228,66 @@ Not verified in the update to `54a74441f`:
 - `shared/app-frame/point.ts` was read in the ranges 1-140, 249-342 and
   370-487. `PageTools.tsx`, `AppMessage.tsx` and `server/pages/store.ts`
   were read in ranges.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batch 23 checked the notes that batches 20 and 22 left for this feature.
+Each line in this section is at `68e42e6e61`, the tag v0.1.198. Only the
+backend was read (`MEMORY.md`, 2026-12-02).
+
+A `git diff --stat 26a102f16 68e42e6e61` of the server files of this
+feature (`server/chat-apps.ts`, `server/chat-apps-mcp.ts`,
+`server/mcp-app-*.ts`, `server/routes/chat-apps.ts`,
+`server/routes/bot-page-rpc.ts`, `server/page-files.ts`,
+`server/app-docs.ts`, `server/pages/`, `server/tool-summary.ts`,
+`server/mcp-http.ts`, `server/mcp-registry.ts`,
+`server/drivers/chat-mcp-tools.ts`, `server/mcp-gate.ts`,
+`server/mcp-remote-proxy.ts`, `server/message-db.ts`,
+`packages/phone-protocol/src/app.ts` and `shared/app-frame/`) shows three
+changes. `shared/app-frame/app-host.html` is built again in
+`26a102f16..2bd09a761d` (only the hash, 3 lines). The other two are below.
+
+1. **The masks of an MCP app row take the bot** (`6a5d8a1370`, #8718,
+   v0.1.198: "Vault: mask a login only in the text of the bots allowed to
+   use it").
+   - Three texts of an MCP app now get the bot's id for the mask:
+     - the done note and its link, with the id of the bot of the request
+       (`server/chat-apps-mcp.ts:116-120`, called at `:343`);
+     - the fallback text of the row, with the id of the bot of the tool
+       call (`:254`);
+     - the error text of the app's server, with the bot's id (`:286-291`,
+       called at `:370` and `:402`).
+   - `redactSecretsInText(text, botId)` first masks the held values. With
+     a bot id it masks only the values held for that bot and for the bots
+     that share its browser. With no bot id it masks every held value
+     (`shared/redact.ts:149-157`, `:159-162`).
+   - So a value of another bot's login stays as it is in these texts. A
+     link that holds such a value is now kept on the done note. Before, the
+     mask of every held value dropped it (`:119`).
+   - The stored `toolResult` is still not masked (`:220-225`). Section 8,
+     item 6 stays as it is.
+   - [`write-only-secrets.md`](write-only-secrets.md) and
+     [`vault-bitwarden.md`](vault-bitwarden.md) own the masks.
+2. **The live pages after a restart read an index** (`c84d30bc90`,
+   #8752, v0.1.198). `liveAppRows` gives the live rows that a server
+   watches again after a restart (section 3.11, "Live folder page"). Its SQL now says
+   `INDEXED BY messages_app` (`server/message-db.ts:679-684`). The
+   comment says that, with no hint, `ORDER BY rowid` makes SQLite 3.53 and
+   3.54 "read the whole table backwards instead of the app rows' index"
+   (`:679-680`). The index covers only the app rows
+   (`messages_app ON messages(at) WHERE kind = 'app'`, `:76`). The rows,
+   the order and the limit of 100 do not change.
+   [`store-and-data-format.md`](store-and-data-format.md) has the other
+   changes of that commit.
+   - Problem of section 5 of `changelog.md`: "One slow or stuck part
+     blocks all the others" (v0.1.198: "A smaller Cloud wakes faster").
+3. **Lines that moved.** From the citations of the section "Changes up to
+   `26a102f16`" to `68e42e6e61`:
+
+   | Cite at `26a102f16` | Line at `68e42e6e61` |
+   |---|---|
+   | `server/message-db.ts:680` (`liveAppRows`) | `:682-684`, with its SQL at `:681` |
+   | `server/index.ts:11915` (the published pages) | `:11914` |
+   | `server/index.ts:12407` (the file routes of the chat apps) | `:12406` |
+   | `server/chat-apps-mcp.ts:253-255` (the row text, at `42f86aefd`) | `:254` |
+   | `server/request-auth.ts:459-460`, `:81-85` | do not move |

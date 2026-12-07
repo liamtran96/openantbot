@@ -12,6 +12,10 @@ step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
 - **Reference commit:** eight commits.
+  - Batch 23 (2026-12-07), at commit `68e42e6e61`, the tag v0.1.198: the
+    section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of
+    this file. It checks the notes of batches 20, 21 and 22 for this file,
+    and gives the cites that moved.
   - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198: the
     section "Changes up to `68e42e6e61` (v0.1.198)" and each statement
     marked "(changed in v0.1.198)". One reader read only the owned commit
@@ -7906,3 +7910,120 @@ No reader ran a test. Each statement about a test comes from its source.
 **Files of the border that nobody read**
 
 The cloud variants (`server/cloud-routine-level.ts`, `server/cloud-team-routines.e2e.test.ts`, `server/cloud-send-routine-merge.e2e.test.ts`), the waits of a person (`server/host/person-waits.ts`, `server/waiting-on-person.ts`, `shared/person-wait.ts`; for v0.1.193 the reader read only the routine-question part of `server/host/person-waits.ts`, lines 28-70 and 120-140 at `eb9059671`), the computer wait (`server/computer-wait.ts`), the room chat wait, the usage ledger (`server/usage-ledger.ts`), app automations (`src/lib/app-automations.ts`), the company backup schedule (`electron/company-backup-schedule.mjs`) and the phone member routine (`server/phones-member-routine.e2e.test.ts`). They belong to other parts.
+
+## Changes up to `68e42e6e61` (v0.1.198), batch 23
+
+Batches 20, 21 and 22 left notes for this file in their reports. Batch 23
+checked each note against the reference at `68e42e6e61`, the tag
+v0.1.198. Most of the notes were already in this file. This section has the
+facts that were not, and the cites that moved. Each line number in this
+section is at `68e42e6e61`, unless a line names another commit.
+
+1. **The open risk of the lent computer is still there.** The section
+   "Changes up to `26a102f16`" (point 1) gives the risk: a loopback caller
+   with no session writes the record of the owner. From `26a102f16` to
+   `68e42e6e61`, `git diff --stat` shows no change in
+   `server/routine-lending.ts`, `server/routine-input.ts`,
+   `server/routine-run-definition.ts`, `server/own-home.ts`,
+   `server/cloud-lending.ts` and `packages/phone-protocol/src/routines.ts`.
+   - `ownerOrAdmin` still lets a loopback caller pass unless its trust is
+     `service` (`server/request-auth.ts:83-85`).
+   - A server with no `OMB_LOOPBACK_TRUST` and no hosted workspace still
+     gives loopback the trust `owner` (`server/request-auth.ts:126`).
+   - The four new lines of `server/request-auth.ts` (`:706-709`) are for the
+     update routes, not for routines.
+   - The POST records the routine as the owner's (`server/index.ts:14341`).
+     The PATCH renews the record through `phones.routineEdited`
+     (`server/index.ts:14371`). `server/host/phones.ts` changed only `:41`
+     and `:100`, and the lines keep their places.
+   - This is from a read of the code. No test covers it.
+2. **"Signed out" still needs the words of Codex.** The batch 20 note says
+   "the engine's own sign-in words". The code reads the host fault
+   `signed_out`, or the sign-in words of Codex only
+   (`codexSignInRefused`, `CODEX_SIGN_IN_EXPIRED`,
+   `server/routine-recovery.ts:120`). The comment above it says "Only the
+   engine's own sign-in words or stop reason" (`:119`). The signed-in CLI
+   engine came back in v0.1.196, but this line does not name its words.
+3. **The error line of a failed run is masked for the bot of the run**
+   (`6a5d8a1370`, first in v0.1.198).
+   - `fittedLine` takes a bot id and gives it to `redactSecretsInText`
+     (`server/routine-lines.ts:104-105`). `recoverRun` gives `run.botId`
+     (`server/routine-recovery.ts:224`, `:266`).
+   - With a bot id, a held value that is kept to other bots, and not to a
+     bot that shares its browser, stays in the text. With no bot id, the
+     mask hides every held value (`shared/redact.ts:149-150`).
+   - `codedLine` gives no bot id (`server/routine-lines.ts:118-121`). The
+     lines "failedAfterRetry" and "signedOut" use it
+     (`server/routine-recovery.ts:224`, `:266`). So these two lines hide
+     every held value. The other error lines can keep a value that is kept
+     to other bots.
+   - [`vault-bitwarden.md`](vault-bitwarden.md) and
+     [`file-modes-atomic-writes-redaction.md`](file-modes-atomic-writes-redaction.md)
+     own the mask itself.
+4. **The SQLite rows of threads have a column for the run**
+   (`37ad3184ba`, Threads in SQLite stage (b), first in v0.1.198). The
+   `threads` table has
+   `routine_run_id TEXT GENERATED ALWAYS AS (json_extract(record, '$.routineRunId')) VIRTUAL`
+   (`server/registry-db.ts:37`) and a partial index on it
+   (`threads_routine_run ... WHERE routine_run_id IS NOT NULL`, `:40`). At
+   `68e42e6e61` no other server code reads the column (`git grep` of
+   `server` and `shared`). A run conversation is a row like any other
+   thread.
+5. **The files of automations stay JSON files, and the reference names
+   them as later work.**
+   - The design document of Threads in SQLite puts `routines.json` and
+     `webhooks.json` out of its stages (a) to (d)
+     (`docs/design/threads-in-sqlite.md:102`). It lists "Routine runs as a
+     table" and "Webhook attempts as a table" as follow-ups (`:980-981`).
+   - It gives numbers from a storage audit of the reference: "`routines.json`
+     is 8.4 MB at its 2,000-run cap; a save is 19 ms p50, every 5 s while a
+     run is active." and "`webhooks.json` is 2.4 MB; a save is 6 ms p50 on
+     every delivery." (`:129-130`). Nobody measured them here.
+   - The code has the 5 s window: `RUN_PROGRESS_WINDOW_MS = 5_000`
+     (`server/routine-progress-save.ts:9`). The header says that each save
+     "rewrites every routine and up to 2,000 runs", and that a crash loses
+     at most the last window of progress (`:1-5`).
+   - The section 5 theme is "One slow or stuck part blocks all the others".
+     The cost of each save grows with the number of stored runs.
+
+Cites of this file that moved, at `68e42e6e61`. Each row was checked by the
+text of the line.
+
+| Cite in this file (commit of the cite) | Line at `68e42e6e61` | Where it is cited |
+|---|---|---|
+| `server/drivers/agents-tool-groups.ts:27-36` (`CORE_TOOLS`) | `:27` comment, `:28-37` set, `check_back` `:35` | 3.13 |
+| `server/drivers/agents-call.ts:260` (the dispatch of `check_back`) | `:224` | 3.13 |
+| `server/routines.ts:587`, `:628`, `:666`, `:674` (`26a102f16`) | `:578`, `:619`, `:657`, `:665` | "Changes up to `26a102f16`", point 1 |
+| `server/routines.ts:547-557` (`26a102f16`) | `:538-548` | "Changes up to `26a102f16`", point 4 |
+| `server/routines.ts:461-462` (`nextDueAt`, `hasActiveRuns`) | `:453`, `:452` | 3.4 |
+| `server/routines.ts:418-425` (health) | `server/routine-list.ts:35-42`. The private wrapper is `server/routines.ts:416` | 3.2, 3.9, 4.2 |
+| `server/routine-due.ts:29-33` (`wakeHoldOf`) | `:49-53` | 3.4 |
+| `server/routine-due.ts:17-18` (the desktop hold for meeting prep only) | `:24-25` | 3.4 |
+| `server/routine-due.ts:35-37` ("their answer wakes the home") | `:55-57` | 3.4 |
+| `server/routine-due.ts:48-60` (`schedulerDueOf`, at `eee23ebbe`) | `:68-80` | 3.4 |
+| `server/routine-due.test.ts` (89 lines) | 133 lines. The wake tests are `:53-84`. The desktop hold "is held only for a meeting prep, never for the hourly check" is `:92` | 2.2 |
+| `server/host/outside-lineage.ts:142-154` (`settle`), 161 lines | `settle` `:149-153`, `settleRuns` `:155-166`, 173 lines | 2.9, 3.15, 3.16 |
+| `server/save-batch.ts:38-49` (`2bd09a761d`) | `:41-52`. `37ad3184ba` added `savesOpen` at `:25-26` | "Changes up to `2bd09a761d`", point 2 |
+| `server/index.ts:897-898` (`2bd09a761d`) | `:895-896` | "Changes up to `26a102f16`", point 1 |
+| `server/index.ts:969-974` (`26a102f16`) | `:967-972` | "Changes up to `26a102f16`", point 1 |
+| `server/index.ts:11554`, `:13134` (`2bd09a761d`) | `:11552`, `:13132` | "Changes up to `26a102f16`", point 1 |
+| `server/index.ts:14332-14335`, `:14343`, `:14361`, `:14373` (`2bd09a761d`) | `:14330-14333`, `:14341`, `:14359`, `:14371` | "Changes up to `26a102f16`", point 1 |
+| `server/index.ts:14930`, `:14934` (`2bd09a761d`) | `:14928`, `:14932` | "Changes up to `26a102f16`", point 2 |
+| `server/index.ts:2190-2193`, `:2208-2217` (`26a102f16`) | `:2188-2191`, `:2206-2215` | "Changes up to `26a102f16`", point 3 |
+| `server/index.ts:13654`, `:13707`, `:13805`, `:13722`, `:13725`, `:13733`, `:13755`, `:13760` (`26a102f16`) | `:13653`, `:13706`, `:13804`, `:13721`, `:13724`, `:13732`, `:13754`, `:13759` | "Changes up to `26a102f16`", point 4 |
+| `server/index.ts:13730-13736`, `:1607`, `:9407`, `:8671`, `:9317` (`26a102f16`) | `:13729-13735`, `:1605`, `:9406`, `:8670`, `:9316` | "Changes up to `26a102f16`", point 4 |
+| `server/index.ts:11999` (`26a102f16`) | `:11998`. The text of the line changed after its start | "Changes up to `26a102f16`", point 4 |
+
+These cites did not move: `server/index.ts:698`, `:5546`, `:6815-6818`,
+`server/routines.ts:62`, `:113`, `:189`, `:224-226`,
+`server/routine-recovery.ts:119-120`, `server/request-auth.ts:83-85`,
+`:126`, `server/drivers/agents-check-back-tool.ts:4`, `:13-14`, and all of
+`server/routine-due.ts` since `2bd09a761d`.
+
+Not verified in this section:
+
+- The audit numbers of the design document (8.4 MB, 2.4 MB, 19 ms, 6 ms).
+- How often a person sees an error line that `codedLine` masked for every
+  bot.
+- Whether a sign-out of the signed-in CLI engine reaches a routine as the
+  host fault `signed_out` (`hostFaultOf` was not read).

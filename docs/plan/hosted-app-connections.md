@@ -386,3 +386,22 @@ P1637, P1638, P1639, P1646 and P1647 in
 
 - `server/routes/config.ts:453-454` (at `26a102f16`, the refusal of a
   personal key) is gone. The key save is `:452-479`.
+
+## The catch-up of batch 23 at `68e42e6e61` (v0.1.198)
+
+Batch 23 checked the notes that batches 20 and 22 left for this feature.
+The research file has the section "Changes up to `68e42e6e61` (v0.1.198),
+batch 23". No note changes a proposal of this file, and this update has no
+new proposal. Each line here is at `68e42e6e61`.
+
+**Lines that moved.**
+
+- `server/index.ts:14257` (the main finding and P365, at `96ff84455`) is
+  `:14218`. `server/meetings/routes.ts:101` does not move.
+- The rule of the app view (`server/chat-apps-mcp.ts:324-330` at
+  `96ff84455`) is `:322-336`.
+- `server/index.ts:6435-6440` (P892, at `26a102f16`) does not move.
+- `server/postiz/`, `server/mcp-oauth.ts`, `server/auto-approve.ts`,
+  `server/provider-tool-allow.ts` and
+  `packages/phone-protocol/src/outbound.ts` do not change in
+  `26a102f16..68e42e6e61`.

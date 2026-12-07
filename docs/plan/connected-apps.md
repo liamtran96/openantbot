@@ -950,3 +950,87 @@ v0.1.198). The proposals have the prefix ZD of worktree
   `:184`.
 - `server/composio-user-choice.ts:36-45` and `:47-52` (P1294, at
   `eb9059671`) are `:44-53` and `:55-60`.
+
+## The catch-up of batch 23 at `68e42e6e61` (v0.1.198)
+
+Batch 23 checked the notes that batches 20, 21 and 22 left for this
+feature. The research file has the facts in its section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23". Each line of the reference here is at
+`68e42e6e61` (the tag v0.1.198). The main session gives the P-numbers.
+
+- **P1662 (plan, step 16, extends P257 and P1500). Each caller of an app
+  goes through the one connector check.** The function of P257 is the
+  only way to call a connected app: the relay, the gate of a bot page and
+  a card that a person presses (for example Send on a Gmail draft). It
+  runs every rule, the role rule of P1500 when a team comes included, and
+  it writes the decision row. A caller cannot pick a part of the rules.
+  - Kind: better than the reference. The Team Cloud is out of scope (D10,
+    D12), so the role rule is for the day a shared server comes. The one
+    function is for step 16 now.
+  - **Problem in the reference:** the Send of the Gmail draft card
+    (v0.1.194) calls the apps outside the relay, with its own copy of the
+    checks: the switch, the managed rules, the scopes and the tool grants
+    (`server/host/email-draft-host.ts:40-47`). The copy has no role tier
+    check, which the relay runs (`server/index.ts:14198`), because the card
+    gets only `rules: managedPolicy` (`server/index.ts:11885`). So on a
+    Team Cloud a member can send through an app that the member's tier
+    does not allow (derived, not run). The copy also writes no decision
+    row. The release problem: "A secret or an access right in the wrong
+    place" (v0.1.128 "data_sql read-only gate bypasses closed", v0.1.178),
+    here in v0.1.194 and v0.1.195 (the tiers came in `5e49a49dc1`).
+  - What: one function in `bot-core` takes the caller kind (turn, page,
+    card press), the bot, the calls and the person. Each caller gets a
+    typed allow or refusal from it. A test calls each caller kind with a
+    call that one rule refuses, and checks the refusal and the decision
+    row.
+  - Source: `server/host/email-draft-host.ts:26-58`;
+    `server/index.ts:11885`, `:14198-14223`, `:14239-14262`.
+
+### Notes from batch 23 for proposals that exist
+
+- **P257.** Two more checks are in the relay. A limited link turn may only
+  read the apps (`server/index.ts:14202`;
+  `server/bot-link/far-side.ts:86-89`, since v0.1.181). The Gmail draft
+  card is a third caller with its own copy of the checks (P1662). The
+  checks just before dispatch run again for the switch, the rules, the
+  scopes, the grants and the send rule, but not for the tier and the link
+  limit (`server/index.ts:14239-14262`).
+- **P1500.** The tier check is missing on the path of the Gmail draft
+  card (P1662).
+- **P260.** The outbound hold of the relay holds a send of an app on
+  every engine, also on an engine that raises no approval request, because
+  the check is in the server (`server/index.ts:14216-14223`).
+- **P256.** The broker of the reference also serves a hosted MCP link,
+  and both share one sign-up limit and one sign-up switch
+  (`cloudflare/composio-broker/src/index.ts:439-444`;
+  `cloudflare/composio-broker/src/grok-link.ts:59-62`). We run no broker
+  (D12), so this changes no option of P256.
+
+**Lines that moved.** At `68e42e6e61`:
+
+- The relay (`server/index.ts:14144-14314` at `96ff84455`,
+  `:14106-14276` at `26a102f16`) starts at `:14105`. The checks of P257
+  when the call arrives are `:14198-14223`. The checks just before
+  dispatch (`:14268-14275` at `96ff84455`) are `:14239-14262`.
+- `server/routes/bot-patch.ts:621-657` and `:627-654` (P259, at
+  `96ff84455`) are in `:689-726`.
+- `server/index.ts` at `26a102f16` (found by the text of each line):
+  `:14656` and `:14658` (P1499) are `:14655` and `:14657`. `:7493-7494`
+  (P1500) is `:7492-7493`. The map of the section "New proposals from the
+  update to `26a102f16`": `:14106-14276` is `:14105-14275`,
+  `:14660-14719` is `:14659-14718`, `:1900-1901` is `:1898-1899`,
+  `:11306-11316` is `:11305-11315`, `:9623-9636` is `:9622-9635`, `:2926`
+  stays, `:8222` is `:8221`, `:9644` is `:9643`, `:9984-10010` is
+  `:9983-10009`, `:9992` is `:9991`, `:10918-10924` is `:10917-10923`,
+  `:12943` is `:12942`, and `:14215-14219` is `:14214-14218`.
+- `server/connected-reads.ts`, `server/composio-inventory-cache.ts`,
+  `server/read-and-draft.ts` and `server/records-block.ts` do not change in
+  `2bd09a761d..68e42e6e61`.
+- The other files that the section "New proposals from the update to
+  `26a102f16`" cites do not change in `26a102f16..68e42e6e61`:
+  `server/team-connections.ts`, `server/host/team-connections-host.ts`,
+  `server/routes/settings-own-apps.ts`, `server/routes/team-connections.ts`,
+  `server/mcp-oauth.ts`, `server/email/`, `server/auto-approve.ts`,
+  `server/team-tiers.ts`, `server/cloud-team-policy.ts`, and
+  `packages/phone-protocol/src/outbound.ts`, `email.ts` and
+  `tool-groups.ts`. `server/drivers/claude.ts:777` does not move.
