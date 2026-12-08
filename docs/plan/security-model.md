@@ -7,6 +7,9 @@ order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+- **Updated:** Updated on 2026-12-07 to commit `741b0e8684` (after
+  v0.1.198, no tag), batch 24. The section "Update to `741b0e8684` (after
+  v0.1.198)" has the new proposals P1700 and P1701 and the new facts.
 - **Updated:** Updated on 2026-12-07 to commit `68e42e6e61`, the tag
   v0.1.198 (batch 23). The section "Update to `68e42e6e61` (v0.1.198),
   batch 23" has the new facts. It makes no new proposal.
@@ -327,7 +330,9 @@ proposal of its own: P1181 is in the bot-box plan.
 - **P19, P22 and P95** (secret files): the doctor list of private files of
   the reference has 13 names (`server/doctor/checks/secret-modes.ts:10-18`).
   It is still a list of names, and each new token file must be added to it
-  by hand. An unreadable `boat-sign-in.json` reads as "no connection", and
+  by hand. (Changed at `741b0e8684`, see "Update to `741b0e8684`": the list
+  has 16 names at `server/doctor/checks/secret-modes.ts:11-21`. The
+  mailbox key and its blob came by hand in `acc5b71bd6`.) An unreadable `boat-sign-in.json` reads as "no connection", and
   the next sign-in writes over it (`server/boat-sign-in-store.ts:88-100`,
   `server/boat-sign-in.ts:198-210`).
 
@@ -383,7 +388,10 @@ file.
   `9c1c3062a` of another worktree). Whether it keeps the rule "only for the
   active generation" is not verified.
 - **The reload of the settings file** is for the desktop main process only
-  (`server/routes/config-reload.ts:24`, `server/move-back.ts:65-68`).
+  (`server/routes/config-reload.ts:24`, `server/move-back.ts:65-68`). (Changed at `741b0e8684`, see "Update to `741b0e8684`": the route
+  stays for the main process only, and `SIGHUP` now also reloads the file
+  on a server that is not a Cloud, not a hosted workspace and not on
+  Windows, `server/config-reload.ts:190-203`, `server/index.ts:12182`.)
 
 ### Lines that moved
 
@@ -689,7 +697,11 @@ of the bot link are P1587 to P1591 in [`remote-bots.md`](remote-bots.md).
     `GET /api/auth/session` (`server/index.ts:12546`), which does not read
     guests (`server/own-home.ts:30-34`). A server with a guest link is
     still listed as the person's own. No data of another person reaches a
-    new place.
+    new place. (Changed at `741b0e8684`, see "Update to `741b0e8684`": the
+    places proxy now forwards the key of an own server while the desktop
+    has given a session for it, `server/places/place-proxy.ts:19-22`,
+    `:489-491`, `c39e2af3fd`. So that list now also decides where the
+    proxy sends requests of the app's own window.)
 - **P101** (what we do not port) gets two facts for the day a server comes
   into the plan:
   - A share that `tailscale serve` fronts on a port other than 443 also
@@ -811,3 +823,133 @@ From `2bd09a761d` to `68e42e6e61`:
 - `server/bot-link/far-side.ts` is rewritten (`2bd1249da9`). Find a line
   by its text.
 
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference below is at
+`741b0e8684` (2026-12-07, the `main` of the reference after the tag
+v0.1.198, with no tag). The main session gives the P-numbers. The agent
+numbered the new proposals P1700 and P1701. P1702 is in
+[`write-only-secrets.md`](write-only-secrets.md).
+
+### New proposals
+
+- **P1700 (step 6, before the first code that writes a file of the data
+  folder). One function says if a path is inside a folder, and it
+  compares path parts, not text.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the rule "inside a folder" is copied in
+    many files, and the copies differ. Until `3ecad1cabe` (2026-12-07)
+    Sentinel took a child named `..notes` as outside its folder. So it
+    could write its issues into the data folder that it must only read
+    (`server/sentinel/paths.ts:56`). The fix changed one copy. At
+    `741b0e8684`, 29 lines in 26 files of `server/` still use the old test
+    `startsWith("..")`. In three of them "outside" is the branch that
+    allows the work (direction only, not tested): a turn folder in
+    `<data folder>/..x` passes as a project folder
+    (`server/bot-cwd.ts:49-53`), and two cleanups of engine sessions skip
+    a check for such a root
+    (`server/host/engine-session-sweep.ts:294-296`,
+    `server/host/delete-leftovers.ts:309`). The release problem: "A secret
+    or an access right in the wrong place", for example a saved file step
+    "can no longer write through a link out of the conversation's folder"
+    (v0.1.182).
+  - What: one function in `bot-core`, for example
+    `fn is_inside(child: &Path, root: &Path) -> bool`. It first gives each
+    path the real form of its deepest existing part, as
+    `resolveThroughLinks` does (`server/sentinel/paths.ts:22-35`). Then it
+    uses `Path::starts_with`, which compares whole parts. `Path` does not
+    remove `..` by itself, so the real form comes first. Each module calls
+    this function. No module compares the text of two paths.
+  - Test: one table for every platform, with the cases of the reference
+    (`server/sentinel/paths.test.ts:23-33`): `..notes` inside, `..`
+    outside, `../other/x` outside, the folder itself inside, and the
+    Windows forms.
+  - Options:
+    - a. Follow the reference: each module has its own test.
+    - b. This proposal: one function and one test table.
+- **P1701 (when a server comes into the plan, with P101). The scope of a
+  route comes from the same match that chooses its handler.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** the gate checks the scope on the path
+    with its percent escapes (`server/request-auth.ts:740`, `:771`). The
+    Skill Burger handler decodes the name and then chooses a branch by the
+    decoded end (`server/skill-burger/routes.ts:204`, `:246`). Until
+    `258bb4dfda` (2026-12-07) a client row with `[^/]+` let
+    `<name>%2Fruns` pass as `client`, while the plain `/runs` path needs
+    `admin`. The fix narrows the two rows to the shape of a skill name
+    (`server/request-auth.ts:338-341`). The gate and the handler still
+    read the path in two ways. The release problem: "A secret or an access
+    right in the wrong place", for example "account checks always follow
+    the signed-in user, even when sharing changes mid-request" (v0.1.192).
+  - What: each route of our server is one row with its method, its typed
+    path parts, its scope and its handler. The router decodes the path
+    one time. The gate reads the scope of the row that the router chose.
+    A path that no row matches gets 404 before any handler.
+  - Options:
+    - a. Follow the reference: a list of allowed paths beside the
+      handlers, default deny.
+    - b. This proposal: the scope is a field of the route.
+
+### New facts for the proposals that exist
+
+- **P99** (a loopback address alone gives a bot nothing): the cites of
+  the batch 23 facts move. The window check of the packaged desktop is
+  now `server/request-auth.ts:803-805`, and `mutatingPublicRoute` is
+  `:702-729`. It still has no entry for
+  `GET /api/connectors/composio-sign-in`. The loopback switch of the bot
+  link is `server/index.ts:3844`. The facts stay true.
+- **P95** (what `docs/threat-model.md` must cover): add the secret card.
+  Only the person of the conversation may answer it, also not an admin
+  (`server/routes/secret-cards.ts:25-33`). Until `3da2f0278f` the
+  `provided`, `resume` and `dismiss` verbs did not check this
+  (`:116-123`). P1702 of [`write-only-secrets.md`](write-only-secrets.md)
+  proposes one check for each card.
+- **P101** (what we do not port): two facts for the server, when it comes
+  into the plan. A `client` phone cannot reach `PUT /api/push/presence`,
+  because no row allows it (`server/request-auth.ts:370-375`,
+  `:596-603`). The department bridge passes `listed` with no check of a
+  person, and carries nothing of the sender's people
+  (`server/host/personal-reach.ts:6-10`, `:65-66`;
+  `packages/phone-protocol/src/departments.ts:193-207`).
+- **P101** gets one more fact from the complete read (pass 2): the places
+  proxy of the reference no longer refuses an own server (`c39e2af3fd`,
+  "behind a flag"). It forwards a request of the app's own window to an
+  own server while the desktop main process has given a session for that
+  key over the private port. A key with no session gets 404
+  (`server/places/place-proxy.ts:19-22`, `:294-296`, `:489-491`,
+  `:501-503`). A 401 from that server drops the session
+  (`:286-292`). The server trusts the desktop list of own places for this
+  (`:20`). When a server comes into the plan, the rule "which place is
+  the person's own" needs a proof from that place, not a list of the
+  window.
+- **P99** gets one more fact from pass 2: `SIGHUP` now reloads
+  `config.json` on a server that is not a Cloud and not a hosted workspace
+  (`server/config-reload.ts:190-203`, `server/index.ts:12182`,
+  `4632e41b01`). A process that can send the signal runs as the same user
+  and can already write the file, so this adds no door. A reload now also
+  revokes the broker tokens of each changed MCP server
+  (`server/config-reload.ts:153`). Before, only a save did.
+- **P19, P22 and P95** (secret files): the doctor list of private files
+  has 16 names. The mailbox key `email-key` and its blob
+  `email.json.enc` came by hand in `acc5b71bd6`
+  (`server/doctor/checks/secret-modes.ts:11-21`). The key stays beside
+  the blob. This is one more case for the keychain of P19.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`:
+
+- `server/request-auth.ts`: from 338, +5. From 414, +6. From 579, +9. So
+  `:706-709` is `:715-718`, `:794-796` is `:803-805`, and `:693-720` is
+  `:702-729`. The cites before line 338 do not move (`:33-58`, `:83-85`,
+  `:126`).
+- `server/index.ts`: from 453, -1. From 5301, -2. From 5311, -1. From
+  8079, 0. So `:3845` is `:3844`. `:12507` and `:12544` do not move.
+- `server/routes/bot-patch.ts`: from 48, +1. From 654, +22.
+- From pass 2: `server/doctor/checks/secret-modes.ts` from 8, +1, from
+  14, +3. So `:10-18` (P19, P22 and P95, at `54a74441f`) is now
+  `:11-21`. `server/places/place-proxy.ts` has many hunks
+  (`c39e2af3fd`): see the research file, section "Changes up to
+  `741b0e8684`", part 7. `server/drivers/claude-asks.ts` changes in
+  place, so `:117-128` and `:122-124` stay.

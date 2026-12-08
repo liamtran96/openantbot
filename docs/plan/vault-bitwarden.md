@@ -2,7 +2,9 @@
 
 The proposals from the research file
 [`../research/features/vault-bitwarden.md`](../research/features/vault-bitwarden.md)
-(batch 11, reference commit `42f86aefd`). Updated on 2026-12-05 to commit
+(batch 11, reference commit `42f86aefd`). Updated on 2026-12-07 (batch 24)
+to commit `741b0e8684`, after v0.1.198 with no tag: the part "Update to
+`741b0e8684` (after v0.1.198)" at the end. Updated on 2026-12-05 to commit
 `26a102f16`, the tag v0.1.195. Only what the range from `eb9059671` changes
 was updated. The steps, the pull requests and
 the order are in [`README.md`](README.md). The author decides each proposal.
@@ -573,3 +575,33 @@ P1623 and P1624 are for the day the bot browser comes into the plan. It is
 - `server/vault-store.ts:629-639` (`remember`) is `:655-673`.
   `secretValues()` is now `secretValuesFor(botId?)` at `:590-602`.
 - `server/login-fill.ts:665`, `:679-682` are `:839`, `:855-856`.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`. No commit
+of the range changes the Vault code or the two providers. This update has
+no new proposal here.
+
+### New facts
+
+- **The secret card** (no proposal of this file): a Vault pick on a
+  secret card checks the thread and the person of the conversation
+  (`server/routes/secret-cards.ts:60-62`). Since `3da2f0278f` the verbs
+  `provided`, `resume` and `dismiss` of that card do the same (`:121-123`).
+  P1702 of [`write-only-secrets.md`](write-only-secrets.md) proposes one
+  check before each verb.
+
+### Lines that moved
+
+- `server/index.ts:749` (the hold of a linked value) is `:748`.
+- `server/index.ts:3922` (the result of a hand-off, in the new proposals
+  of the update to `68e42e6e61`) is `:3921`.
+- `server/index.ts`: the two waits for `fresh()` of P561 (`:7784` and
+  `:9674` at `42f86aefd`, `:7778` and `:9653` at `54a74441f`) are `:7765`
+  and `:9638`. `:14935-14940` of P975 (at `54a74441f`) is `:14928-14933`.
+- `server/system-prompt.ts`: `:18-28` does not move. `:173` and `:237`
+  (at `42f86aefd`) are `:176` and `:246`. They moved before `68e42e6e61`.
+  The range changes only the widget text of this file.
+- `server/vault-store.ts`, `server/bot-logins.ts`, `server/login-fill.ts`
+  and `server/host/secret-cards.ts` have no diff in the range.

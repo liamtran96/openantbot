@@ -169,7 +169,9 @@ The main findings of this file:
 6. **The scanner does not look for secrets.** A person's GitHub import is not
    redacted, and the scanner has no pattern for a key
    (`shared/skill-md.ts:128-142`, `server/skill-folder.ts:136-153`). Section
-   3.6.
+   3.6. (Changed after v0.1.198: the scanner is now at
+   `shared/skill-md.ts:141-151` and still has no pattern for a key. See
+   "Changes up to `741b0e8684`", items 1 and 2.)
 7. **The store is careful about integrity.** The state of each skill (on or
    off, hashes) is outside the bot's folder, every read checks a hash, and
    folders are published with one rename (`server/skills.ts:179-186`,
@@ -2192,7 +2194,10 @@ Copyright (c) 2025 Nous Research) (`:1-5`). The reference `NOTICE` credits it
    the tool steps of the bot (`server/skill-review.ts:57-65`,
    `server/index.ts:5317-5330`). It does not count internal, unattended,
    routine or Cloud non-owner turns. In a room it counts only the bot's own
-   steps. A counter stops at 1,000.
+   steps. A counter stops at 1,000. (Changed after v0.1.198: a routine
+   turn now counts when a tool failed two times and then worked, at most
+   one review a day for each routine. See "Changes up to `741b0e8684`",
+   item 6.)
 3. **Reset.** Any skill change in the thread sets the counter to 0
    (`server/skill-review.ts:533-540`).
 4. **When.** After each turn, it waits 1.5 s, and tries again up to 5 times
@@ -2208,7 +2213,9 @@ Copyright (c) 2025 Nous Research) (`:1-5`). The reference `NOTICE` credits it
    (`server/side-jobs.ts:296-327`). Each call checks the spend limit and books
    its usage.
 7. **The prompt** (`server/skill-review.ts:82-248`): the review model gets no
-   tools. It gets the last 40 entries of the conversation in full and a digest
+   tools. (Changed after v0.1.198: it can now ask for up to 4 skill
+   lookups, and a person can start a review with a focus. See "Changes up
+   to `741b0e8684`", item 5.) It gets the last 40 entries of the conversation in full and a digest
    of older ones, at most 40,000 characters. It also gets the skill index and
    the full text of learned skills (12,000 characters each, 30,000 in total).
    The prompt says
@@ -2220,10 +2227,14 @@ Copyright (c) 2025 Nous Research) (`:1-5`). The reference `NOTICE` credits it
 8. **The answer.** JSON with at most 3 whole `SKILL.md` files. An update must
    target a learned skill whose full text the prompt showed, keep the name and
    change the body. A create needs a free name. No delete, no rename
-   (`:274-305`). Timeout 3 minutes (`:17`).
+   (`:274-305`). Timeout 3 minutes (`:17`). (Changed after v0.1.198: the
+   answer can also be a `patch`. See "Changes up to `741b0e8684`",
+   item 5.)
 9. **Apply.** Only if `appliesDirectly` gives a reason. If not, the review
    fails with "this conversation cannot apply skill changes without review"
    (`server/index.ts:5298-5299`). So the review never makes a waiting card.
+   (Changed after v0.1.198: in the conversation of a routine, the review
+   now makes a waiting card. See "Changes up to `741b0e8684`", item 6.)
    Before each update, it checks that the skill did not change since the read
    (`server/skill-review.ts:445-447`).
 10. **Busy.** A result that comes while the person's next turn runs waits in
@@ -2295,7 +2306,9 @@ still install (`server/routes/bot-skills.ts:77-84`).
 
 **The scanner** (`scanSkillText`, `shared/skill-md.ts:125-142`)
 
-1. Three patterns only:
+1. Three patterns only (changed after v0.1.198: the first pattern also
+   finds a run that is cut across lines, and the scanner gives codes, not
+   sentences. See "Changes up to `741b0e8684`", items 1 and 2):
    - a base64-like run of 120 or more characters
    - `curl` or `wget` piped into a shell on one line
    - zero-width or bidi control characters.
@@ -2306,7 +2319,9 @@ still install (`server/routes/bot-skills.ts:77-84`).
    (`server/skills.ts:751`, `:774`), on a pasted library import and on the
    new-bot preview.
 4. The warnings go into the manifest entry (`server/skills.ts:865`) and onto
-   the card. Turning the skill on checks only the hash, not the warnings
+   the card. (Changed after v0.1.198: new entries keep codes, and the
+   subtitle of the card no longer shows them. See "Changes up to
+   `741b0e8684`", item 1.) Turning the skill on checks only the hash, not the warnings
    (`server/skills.ts:569-579`).
 5. It has no pattern for a key, a token or a password. A precise detector
    exists (`holdsCredential`, `shared/redact.ts:96-98`), but the import path
@@ -2349,7 +2364,9 @@ These are a separate feature. Two facts matter here:
    index, so a crash reads as "changed after review" (`:550`, `:568`, `:587`).
 7. A bot gets a library skill when it is assigned to the bot, or when the skill
    has `everyBot` and the bot did not opt out
-   (`server/skill-library.ts:356-359`). A private skill of the same name
+   (`server/skill-library.ts:356-359`). (Changed after v0.1.198: one
+   function, `libraryGrantFor`, decides this, and a department grant also
+   counts. See "Changes up to `741b0e8684`", item 3.) A private skill of the same name
    always wins, also when it no longer verifies
    (`server/host/skills-library.ts:115-118`).
 8. A new library skill is off. The switch `enabled` of a library skill is one
@@ -2359,7 +2376,9 @@ These are a separate feature. Two facts matter here:
    `everyBot` has no review check (`server/skill-library.ts:385-400`). At
    `26a102f16` it also takes `rename` with `sha256`, and exactly one of
    the three (`server/routes/bot-skills.ts:224-248`) (changed in
-   v0.1.194).
+   v0.1.194). (Changed after v0.1.198: it takes exactly one of four
+   fields, with `departments` added. See "Changes up to `741b0e8684`",
+   item 3.)
 
 **The migration to the library** (`server/skills-library-migration.ts`)
 
@@ -2638,7 +2657,9 @@ Facts of note:
 | `skill-switch/<requestId>.sha256` | The full-text hash that a switch card binds to | 0600 | `server/host/skill-switch-host.ts:50-54` |
 | `teammate-skills/<requestId>.json` | At `238f2c67e`: the Chief and the digest of each teammate skill change, kept until Undo or Deny (changed in v0.1.187) | Atomic, 0600, folder 0700 | `server/host/teammate-skills-host.ts:37-59` |
 | `skill-state/<botId>/imported-skills-removed.json` | At `238f2c67e`: `{ removed: [names] }`, skills from this computer removed from this bot (changed in v0.1.187) | Atomic, 0600, folder 0700 | `server/imported-skills.ts:31-32`, `:93-104` |
-| `skill-review.json` | Review counters, at most 500 | Atomic, 0600 | `server/skill-review.ts:390-401` |
+| `skill-review.json` | Review counters, at most 500 (changed after v0.1.198: a counter also keeps the signal and the focus of a request, see "Changes up to `741b0e8684`", item 5) | Atomic, 0600 | `server/skill-review.ts:390-401` |
+| `skills-library/department-skills.json` | After v0.1.198: the library skills of each department, by department key (see "Changes up to `741b0e8684`", item 3) | Atomic, 0600, folder 0700 | `server/department-skills.ts:8`, `:97-98` at `741b0e8684` |
+| `skill-review-routines.json` | After v0.1.198: the day of the last review of each routine (see "Changes up to `741b0e8684`", item 6) | Atomic, 0600, folder 0700 | `server/routine-review-gate.ts:39-49`, `server/index.ts:5276` at `741b0e8684` |
 | `claude-user-skills/.claude/skills` | A link to `~/.claude/skills` (opt-in) | A link, removed when off | `server/turn-settings.ts:15-39`, `:98-124` |
 | `skills/<id>/` (user) | User copies of the built-in format | Read each turn | `server/index.ts:1396` |
 
@@ -2731,7 +2752,7 @@ There is no setting for the Codex skills of the person.
 | Open learned-skill cards in one thread | 8, none at Full access | `server/index.ts:11035-11042` |
 | Gist | 240 characters | `server/skills.ts:46` |
 | GitHub import | 128 API requests, 1,000 downloads, 64 MiB, 120 s, 30 skills. At `54a74441f`: 320 API requests, 100 skills, 100 children of a folder (changed in v0.1.190) | `server/skill-fetch.ts:14`, `:305`; at `54a74441f` `:15`, `:311-313` |
-| Review | 3 changes, 3 minutes, 40,000 characters of transcript | `server/skill-review.ts:16-25` |
+| Review | 3 changes, 3 minutes, 40,000 characters of transcript. After v0.1.198: also 4 lookups, so 5 model calls at most, all in the same 3 minutes, and a focus of 500 characters (see "Changes up to `741b0e8684`", item 5) | `server/skill-review.ts:16-25`. At `741b0e8684`: `:19`, `:25`, `:33`, `:46` |
 | Written command | 16,000 characters | `shared/written-skill.ts:7` |
 | Library assignment list | 200 names | `server/routes/bot-skills.ts:198` |
 | Skills in one exported package | 20 | `server/skill-export.ts:15-30` |
@@ -3203,7 +3224,9 @@ section changes.
    (`setLibrarySkillOptOut`, `:351-361`). After a failed parse, that write
    replaces the damaged file with a list of one name. Commit `3256001d2e`
    (#5454, 2026-11-11, v0.1.154) added this rule. `librarySkillsForBot`
-   uses the list (`:364-367`).
+   uses the list (`:364-367`). (Changed after v0.1.198:
+   `librarySkillsForBot` is at `:397` and reads the list through
+   `libraryGrantFor`, `:380`. See "Changes up to `741b0e8684`", item 3.)
 2. **A failed rename does not show a hidden skill.** The test
    `server/skill-library.test.ts:520` runs two cases, "index rollback" and
    "opt-out migration". In each, a bot that opted out of a skill for every
@@ -3252,3 +3275,300 @@ their cites do not move.
 - The test `server/routes/bot-skills.test.ts:490` covers the read of a
   damaged or unreadable list of item 1. No test covers the write after a
   failed parse. It was read from the code.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the commits after the tag v0.1.198 (`68e42e6e61`) up
+to `741b0e8684` (2026-12-07) that change this feature. No tag holds them
+yet. Each line of the reference here is at `741b0e8684`. For each commit
+we read the server part of the diff, then the changed functions with
+their callers and tests. We did not read `src/`.
+
+| Commit | What it does |
+|---|---|
+| `3541e318b8` (#8511) | The scanner gives codes, not English sentences (server part only) |
+| `5d3c56774d` (#8547) | The scanner finds a base64 run that is cut across lines |
+| `2d13d4193d` (#8803) | A library skill can go to a department, also to bots added later |
+| `482be8c488` (#8782) | "Review this now", `/refine`, lookups in the review, reviews of routines |
+| `258bb4dfda` (#8956) | The client scope of a Skill Burger uses the real name shape |
+
+### 1. The scan warnings are codes
+
+1. `scanSkillText` now gives codes: `base64-blob`, `curl-pipe-sh` and
+   `invisible-unicode` (`shared/skill-md.ts:126-134`, `:141-151`). A
+   warning of a file in a folder is `path:code` (`:154-160`). The parse
+   splits at the last colon (`:167-176`). The file has 207 lines.
+2. Only `describeSkillScanWarnings` makes English text, for the model
+   (`shared/skill-md.ts:178-182`, `:197-207`). The model sees it under
+   "Scan warnings" (`server/agents-skill-tools.ts:99`).
+3. A stored warning can be a code or an old English sentence. The parse
+   keeps an old sentence as it is (`shared/skill-md.ts:184-194`). Two
+   warnings are still English when they are made: the warning of a
+   changed skill from this computer (`server/imported-skills.ts:389`), and
+   the line about more warnings in the files of a folder. So the manifest
+   holds a mix of codes and sentences.
+4. The subtitle of a skill card no longer holds the warnings
+   (`server/skill-request-card.ts:11-31`). The warnings stay in the field
+   `skillRequest.warnings` (`packages/phone-protocol/src/skill-request.ts:59`).
+5. The callers of the scanner: `server/skill-folder.ts:55-56`,
+   `server/skills.ts:750`, `:773`, `server/routes/bot-skills.ts:220`,
+   `server/index.ts:14440` (the new-bot preview) and
+   `server/package-format.ts:947`.
+6. Tests: `shared/skill-md.scan.test.ts`, `server/skill-folder.test.ts:95-96`,
+   `server/setup-import.test.ts:498-499`, `server/package-format.test.ts:260`.
+
+### 2. A base64 run cut across lines
+
+1. The first pattern now has two forms (`shared/skill-md.ts:144`): a run
+   of 120 or more characters on one line, or a line of 60 or more
+   characters followed by more lines of the same alphabet. The regex has
+   no `m` flag, so `$` is the end of the text.
+2. The commit message gives the cause. The move import from the other bot
+   product turns a skill on when the scan finds nothing. So a run that was
+   cut into short lines went past the review.
+3. A skill from this computer with no warning is on for every bot
+   (`server/imported-skills.ts:351-354`). The warnings come from the scan
+   when the skill is brought in (`server/setup-import.ts:414`). Inference:
+   a skill brought in before this commit keeps no warning, because
+   nothing scans it again.
+4. The tests (`server/skills.test.ts:241-245`) check a cut run, plain
+   prose, and a 64-character digest followed by a sentence. Inference: a
+   line of 64 hex characters followed by a line of one word gives a false
+   warning. No test covers this.
+5. The scanner still has no pattern for a key, a token or a password.
+
+### 3. A library skill for a department
+
+1. **The file.** `<data>/skills-library/department-skills.json` maps the
+   key of each department to a list of skill names
+   (`server/department-skills.ts:8`). The key is the memory key of the
+   department, not its name (`server/section-context.ts:175`,
+   `departmentKeys`). So a renamed department keeps its skills. A deleted
+   department loses its key, and a new department with the same name does
+   not get the old grants.
+2. **The read fails closed.** A missing file is an empty list
+   (`server/department-skills.ts:26-33`). A file that cannot be read, that
+   is not JSON, or that has a bad skill name gives no grants. The server
+   logs it one time for each folder (`:52-61`). The parse checks each own
+   key, also `__proto__`, and copies it into a record with no prototype
+   (`:10-20`).
+3. **The write.** `setSkillDepartments` refuses when the file cannot be
+   read, so it does not write over a damaged file (`:78-79`). It refuses
+   an unknown department (`:84-85`). It gives a key to each department
+   that has none (`:86`). That write goes to the departments file before
+   the skills file is written. Then it writes the file atomically, mode
+   0600, folder 0700 (`:97-98`).
+4. **One rule for "has this skill".** `libraryGrantFor` decides it
+   (`server/skill-library.ts:380`). The order is: an assignment first,
+   then an opt-out of the bot (it stops the rest), then `everyBot`, then
+   the department of the bot. `librarySkillsForBot` (`:397`) and `listBotSkillsWithOrigin`
+   (`server/skills.ts:1274-1287`) give the reason as `via`.
+5. **The routes.** `PATCH /api/skills-library/:name` takes exactly one of
+   `enabled`, `everyBot`, `departments` or `rename`
+   (`server/routes/bot-skills.ts:238`, `:242-245`). `departments` is at
+   most 200 names of 60 characters. An unknown skill gives 404. An error
+   gives 422 (`:247-252`). The list of the library reads the department
+   file one time and shows the departments of each skill (`:183-192`). A
+   new route, `DELETE /api/bots/:id/skills-library/:name`, takes a skill
+   from one bot (`:287-296`). For a skill from `everyBot` or a department,
+   it writes an opt-out for that bot (`server/skill-library.ts:411`).
+6. **The live bot.** The host reads the stored bot record, because the
+   department of a bot can change while a turn holds an older record
+   (`server/host/skills-library.ts:100`). The rename check of a wider
+   audience counts department grants (`:335`, `:575`).
+7. **The setting.** The settings entry `skills.library` takes
+   `departments` (`server/app-settings/registry-config.ts:40-44`,
+   `:219-222`). The wire type has `departments?`
+   (`packages/phone-protocol/src/wire.ts:937`).
+8. **Who can call it.** No path of the library is in the client list.
+   The list says "Default deny: a new route is admin-only until listed
+   here" (`server/request-auth.ts:343`). So only an admin can give a skill
+   to a department.
+9. **The rename.** A rename moves the name in the department file too, and
+   the recovery record knows the file (`server/skill-library.ts:636`,
+   `:650`; `server/skill-rename-recovery.ts:12`).
+10. **Inference: grants are not frozen.** The skills of a conversation
+    keep the assignments of its start (`server/host/skills-library.ts:166`,
+    `conversationAssignedSkills`). Department grants do not go through
+    that function. So a department change can change the skill index of
+    a conversation that runs. No test covers this.
+11. **An opt-out stays.** An opt-out is per bot
+    (`skill-state/<botId>/library-opt-out.json`). It stays when the bot
+    leaves the department. Read from `libraryGrantFor` (`:380`). No test
+    covers a bot that changes department.
+12. The API test: `server/skills-library-api.test.ts`, "gives a
+    department's skill to its bots and validates the department list".
+    The file test: `server/department-skills.test.ts`.
+
+### 4. A paused script run checks the skill again
+
+1. On resume, the server looks up the skill again, with the same lookup
+   as a new run (`server/skill-burger/runs.ts:145-158`). If the bot no
+   longer has the skill, the run ends with 404. If the script is broken,
+   or the lookup throws, the server saves the run again and answers 422
+   ("The run still waits").
+2. `readScriptSkill` now tells a missing file from a failed read
+   (`server/skill-burger/script/skill.ts:30-33`). Only `ENOENT` or
+   `ENOTDIR` means "no script". Before, any error of `lstat` meant "no
+   script".
+3. The lookup now gets the whole bot record
+   (`server/index.ts:11885`), so a department grant counts.
+4. The run is taken before the check (`server/skill-burger/script/state.ts:79-96`)
+   and saved again on 422 (`:73-77`). Inference: a crash between the two
+   loses the paused run.
+5. Tests: `server/skill-burger/script/burger.test.ts`, "never resumes a
+   paused run once the bot no longer has the skill" and "keeps a paused
+   run waiting".
+
+### 5. Review this now, `/refine`, and lookups
+
+1. **Two new ways in.** A person can ask for a review of one conversation:
+   `POST /api/bots/:id/skill-review` (`server/routes/bot-messages.ts:583-599`)
+   or a message `/refine [focus]` (`:352-370`). `refine` is now a built-in
+   command (`shared/skill-command.ts:12`). The route is in the client list
+   (`server/request-auth.ts:419`). Both check the same refusals as a
+   message: the Cloud guest and thread checks and `directSendRefusal`
+   (`:277`, `:310`, `:588-591`).
+2. **The focus.** At most 500 characters (`server/review-signals.ts:10`,
+   `server/routes/bot-messages.ts:592`). The prompt says: "prioritize it
+   over the general instructions above, and the DATA rule still holds"
+   (`server/skill-review.ts:297`).
+3. **No second review.** A resent `/refine` with the same `sendId` gets the
+   saved line (`server/routes/bot-messages.ts:354-355`). A request while a
+   review runs answers `queued` and runs after it (`server/skill-review.ts:861`).
+   An asked review does not wait for the step count (`:579`) and does not
+   need the daily claim of a routine (`:762`).
+4. **The lookups.** The review can ask for `list_skills`, `read_skill` or
+   `search_skills` up to 4 times (`:46`, `:405`, `:430`). Any other tool
+   is denied. `read_skill` gives at most 20,000 characters. A write to a
+   learned skill that the review did not read is refused, and the review
+   is asked again (`:416`). The whole loop shares one 3-minute signal
+   (`:708`), so it ends.
+5. **The patch.** The answer can be a `patch`: one `old_string` that
+   occurs one time, inside the text the review saw (`:396`). It becomes an
+   update with the hash of the read text.
+6. **The result in the chat.** The server writes a line: started,
+   nothing, queued or failed (`server/index.ts:11893`). These lines are
+   server text, not model text.
+7. **The HTTP route waits.** When the review is not queued, the route
+   awaits the review. Inference from `:598`: the request can stay open up
+   to 3 minutes.
+8. **Added and taken out in the same pull request.** A pass that archived
+   unused skills, and triggers on words such as "no", "stop" or
+   "remember", were added and then removed before the merge (commit
+   message). `server/skill-curator.ts` does not exist before the commit.
+   No release had them.
+9. **A dead option.** `signalsOnly` (`server/skill-review.ts:462`, `:580`)
+   is used only by tests. The server does not set it.
+10. Tests: `server/skill-review-now.test.ts` (12 cases),
+    `server/skill-review.test.ts:101-418` (12 new cases),
+    `server/routes/bot-messages.test.ts:185-260` (7 cases),
+    `server/review-signals.test.ts:10`, and
+    `server/skill-review-keep.test.ts` (now with a signal).
+
+### 6. A review of a routine only proposes
+
+1. Before, a routine turn never counted. Now it counts when a tool failed
+   two times and then worked (`server/review-signals.ts:14-24`,
+   `server/index.ts:5326-5329`), and when the gate of the routine is open.
+2. The gate allows one review a day for each routine
+   (`server/routine-review-gate.ts:29-65`). The day is saved before the
+   review starts. If the save fails, no review starts (`:54-64`). The
+   gate refuses the review's own runs (`:20-21`, `:51-53`).
+3. **The approval model changed.** In a routine conversation, the review
+   only proposes. The comment marks it as a security invariant: a routine
+   runs with no one watching and can carry outside text
+   (`server/routine-review-gate.ts:23-27`). The proposal becomes a skill
+   card and a decision row "card-shown" (`server/index.ts:5298`, `:5309`).
+   Test: `server/routine-review-gate.test.ts:52`.
+4. An asked review runs even when the routine's day is spent
+   (`server/skill-review-now.test.ts:165`).
+
+### 7. The client scope of a Skill Burger
+
+The security research owns the fix in `server/request-auth.ts`. For this
+feature: the allow rows now use the shape of a skill name,
+`[a-z0-9]+(?:-[a-z0-9]+)*` (`server/request-auth.ts:338-341`, `:585-587`),
+the same rule as `shared/skill-md.ts:7`. Before, `[^/]+` let
+`<name>%2Fruns` pass as a client path. The handler decodes the name and
+then branches on the end of it (`server/skill-burger/routes.ts:204-206`).
+So the allow list is the guard for the encoded form.
+
+### 8. A defect in the docs of the reference
+
+`docs/feature-flags.md` has the paragraph about the use count of
+`skillsLibrary` two times (`:66-70` and `:72-76`). Commit `482be8c488`
+added the copy. The cites `:55` and `:66-70` in section 1 of "Changes up
+to `68e42e6e61`" are still correct.
+
+### 9. A folder whose name starts with two dots
+
+Commit `3ecad1cabe` corrects `isInside` in `server/sentinel/paths.ts:53-57`
+(see `security-model.md`, part 1 of its section for `741b0e8684`). Two
+checks of the native skills use that function:
+
+1. A skill folder that leads into the data folder is left out
+   (`server/native-skills.ts:69-71`). Before the fix, a target such as
+   `<data folder>/..notes` was "outside", so its skill was read.
+2. A turn folder inside the data folder gets no project skills
+   (`server/native-skills.ts:108-109`). Before the fix, a turn folder
+   under `<data folder>/..notes` got them.
+
+### The problems of `changelog.md` section 5
+
+| Problem | Where |
+|---|---|
+| An access right in the wrong place | Fixed: the encoded Skill Burger path (item 7). Wider: a department grant reaches bots added later (item 3) |
+| A file written over after a failed read | Avoided: the department file and the rename (item 3) |
+| A turn or a wait that does not end | Fixed: a paused run of a revoked skill ends (item 4). The review loop has one limit (item 5) |
+| The same work done two times or lost | Avoided: `sendId`, the queue and the daily claim (items 5, 6). Inference: a crash can lose a paused run (item 4) |
+| The approval model changed | A routine review only proposes (item 6) |
+| A feature added, then removed | The archive pass and the word triggers, inside one pull request (item 5) |
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| Batch 23, engines: a paused script run is a sealed file | Applied: `server/skill-burger/script/state.ts:1-6`, `:16`, `:79-96` are unchanged. Item 4 adds the save at `:73-77` |
+| Batch 23, engines and team: `TASK_RULES_PROMPT`, `LEARN_RULES_PROMPT` | Already here. Unchanged at `server/system-prompt.ts:338`, `:342` |
+| Batch 23, team: `bot-skills.ts` moved | Applied in the table below |
+| Batch 23, security: `ownSkillWriteApplies` at `server/index.ts:13382` | Already applied. Unchanged at `741b0e8684` |
+| Batch 24, store: `POST /skill-review` in the client list | Applied: item 5, `server/request-auth.ts:419` |
+| Batch 24, store: the copied paragraph in `docs/feature-flags.md` | Applied: item 8 |
+| Batch 24, store: `registry-config.ts` takes departments | Applied with the correct path: `server/app-settings/registry-config.ts:40-44` (item 3) |
+| Batch 24, store: the Skill Burger scope | Applied: item 7 |
+
+### Cited lines that move
+
+| Cited at `68e42e6e61` | At `741b0e8684` |
+|---|---|
+| `server/routes/bot-skills.ts:21` | `:24` |
+| `server/routes/bot-skills.ts:34-49` | `:37-52` |
+| `server/routes/bot-skills.ts:82-101` | `:85-104` |
+| `server/routes/bot-skills.ts:107-112` | `:110-115` |
+| `server/routes/bot-skills.ts:179`, `:196`, `:198` | `:182`, `:202`, `:204` |
+| `server/routes/bot-skills.ts:245` | `:259` |
+| `server/skill-review.ts` constants `:16-25` | `:17-26` (the limits of the transcript are at `:32-33`) |
+| `server/skill-review.ts` counters file `:390-401` (an older cite, not at `68e42e6e61`) | `:541-570` |
+| `server/skill-review.ts` update hash check `:445-447` (an older cite, not at `68e42e6e61`) | `:651` |
+| `server/skill-library.ts` `librarySkillsForBot` `:364-367` | `:397-408` |
+| `server/skill-library.ts:321-361` (the opt-out list, batch 23 section) | +1, for example `:334-350`, `:352-362` |
+| `shared/skill-md.ts:125-142` (scanner) | `:141-151` |
+
+`server/index.ts:13382` does not move. Older cites of
+`server/skill-review.ts` (`:57-65`, `:82-248`, `:274-305`) were checked at
+older commits. At `741b0e8684` `turnToolSteps` is at `:90`,
+`skillReviewPrompt` at `:219` and `parseSkillReview` at `:334`.
+
+### Not verified (after v0.1.198)
+
+- The suites of the reference were not run.
+- The commit message of `2d13d4193d` says that switching off a department
+  skill in Bot Settings opts that bot out. We found no server line for
+  it. It can be in `src/`, which we did not read.
+- The false warning for a hex line followed by a one-word line (item 2).
+- That department grants change the index of a running conversation
+  (item 3.10).
+- The red mark and the card UI of `/refine` (in `src/`).
+- `server/index.ts` was read only in ranges: `:127`, `:1057-1058`,
+  `:5276-5329`, `:11885`, `:11893`, `:13382`, `:14440`.

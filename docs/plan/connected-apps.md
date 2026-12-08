@@ -1034,3 +1034,91 @@ feature. The research file has the facts in its section "Changes up to
   `server/team-tiers.ts`, `server/cloud-team-policy.ts`, and
   `packages/phone-protocol/src/outbound.ts`, `email.ts` and
   `tool-groups.ts`. `server/drivers/claude.ts:777` does not move.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The update read three owned commits of batch 24: `f3d952b8d1` (the
+sign-up limit of the broker), `7b94f66a10` (its connect-card part) and
+`f5983d4a0b` (the list of published sites, not a connected app). The
+research file has the facts in its section "Changes up to `741b0e8684`
+(after v0.1.198)". Each line of the reference here is at `741b0e8684`
+(2026-12-07, `main`). No release has these commits yet. The proposals have
+the prefix WX of batch 24. The main session gives the P-numbers.
+
+- **P1707 (plan, step 15 with the routines, and step 16). A routine
+  question that waits for an app keeps a stored link to that app and
+  account.** When a routine run asks the person to connect an app, the
+  core stores the app, the account (or "any account") and the question in
+  one row. A connection settles only the questions whose link it
+  completes: the same app and, when the link names one, the same account.
+  The link can also name a custom MCP server, so one rule covers the
+  connected apps and the person's own servers. A question with no link is
+  never settled by a connection.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the server finds the app of a question
+    from its words. Each routine question of the last week that names one
+    of 24 curated apps as a whole word loses its "Needs you" mark when that
+    app reads as connected, also a question about another subject
+    (`server/host/connect-card-settle.ts:47-48`, `:55-61`, `:68-76`;
+    `server/composio.ts:937-1000`). The check is for each app, not for
+    each account: an app is connected when any of its accounts is active
+    (`server/composio.ts:767`; `server/index.ts:11436`). So a question
+    about an expired second account settles while the first account is
+    active. A question about any other app, a custom MCP server or a
+    hosted app is never settled by a connection. Each read of
+    `GET /api/connectors?services=…` runs the settle again, with one more
+    status read (`server/index.ts:14646`;
+    `connect-card-settle.ts:98-104`). All derived from the code, not run.
+    The release problem: "A turn or a wait that does not end" (a question
+    stayed under "Needs you" after its apps connected. The commit fixes
+    that in part), and "The same work done or delivered two times, or
+    lost" (a question about another subject can lose its mark). The commit
+    is after v0.1.198, so no release note names it yet.
+  - What: the stored card of P262 and the routine question share one
+    "waits for" link type in `bot-core`. A connection event of the core
+    settles the rows whose link it completes, in the same transaction as
+    the event (`AGENTS.md`). A test: a question about a Slack channel stays
+    open when Slack connects, and a question about the "work" account of
+    Gmail stays open when only the "home" account is active.
+  - Source: `server/host/connect-card-settle.ts:26-106`;
+    `server/index.ts:11436`, `:14646`, `:14705`;
+    `server/message-db.ts:28`, `:559-567`; `shared/today.ts:66`;
+    `server/host/connect-card-settle.test.ts:79-145`.
+
+### Notes from batch 24 for proposals that exist
+
+- **P262.** A connected card already settles each older open card of the
+  same app and account in the last week, and resumes the turns that waited
+  on them (`server/host/connect-card-settle.ts:26-45`). MCP sign-in cards
+  are skipped (`:36`). The Apps page read of the statuses does the same
+  (`server/index.ts:14646`). Follow the reference for this. P1707 adds the
+  routine questions.
+- **P256.** The broker of the reference now counts new installations and
+  new hosted links by the address of the caller only, not by the address
+  and the user agent (`cloudflare/composio-broker/src/index.ts:439-445`;
+  `cloudflare/composio-broker/src/grok-link.ts:59-64`; commit
+  `f3d952b8d1`). The relay of the reference counts an IPv6 client by its
+  /64 (`relay/src/limits.ts:20-26`), and the broker does not, so a caller
+  can still change its address inside one /64 (derived, not run). We run
+  no broker (D12), so this changes no option of P256. A limit of ours by
+  address, if one comes, can take the /64 rule of the relay.
+- **P1639.** The Composio key is not one of the values that the Vault
+  masks in a bot's text (`server/vault-store.ts:592-602`), and the
+  redaction lists have the shape `bak_` only (`shared/redact.ts:38`).
+  P1639 stays needed.
+- **P1637.** The sign-in GET is still not on the list of GETs that need
+  the desktop owner header (`server/request-auth.ts:702-727`, checked at
+  `:803`). P1637 stays needed.
+
+**Lines that moved.** At `741b0e8684`:
+
+- `server/request-auth.ts:693-718` and `:794` (P1637, at `68e42e6e61`)
+  are `:702-727` and `:803`. `:701-702` is `:711`.
+- `cloudflare/composio-broker/src/index.ts:439-444` and
+  `cloudflare/composio-broker/src/grok-link.ts:59-62` (P256, at
+  `68e42e6e61`) are `:439-445` and `:59-64`.
+- `server/index.ts` at `68e42e6e61`: a line from 452 to 8077 is 1
+  smaller (2 smaller from 5298 to 5309), so `:7492-7493` (P1500) is
+  `:7491-7492`. A line from 8078 does not move: the relay, `:11885`
+  (P1662) and `:12002` (P1646) stay.
+- `server/composio.ts` and `server/composio-*.ts` do not move.

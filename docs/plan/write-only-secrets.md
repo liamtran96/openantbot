@@ -17,6 +17,9 @@ file.
   v0.1.198,** with the notes of batches 20, 21 and 22. No new proposal.
   New facts and the lines that moved are in the part "Update to
   `68e42e6e61` (v0.1.198), batch 23" at the end.
+- **Updated on 2026-12-07 (batch 24) to commit `741b0e8684`** (after
+  v0.1.198, no tag). New proposal P1702, new facts and the lines that moved
+  are in the part "Update to `741b0e8684` (after v0.1.198)" at the end.
 
 ## Proposals
 
@@ -237,7 +240,10 @@ the tag v0.1.192). Each line number in this section is at `b73c43d5e`.
   `:87-98`). The tests check that no key is in a reply
   (`server/routes/config-reload.test.ts:55`). The start-up load already
   said only "invalid JSON" (`server/config.ts:669-672`). This matches our
-  rule "never log or persist secrets".
+  rule "never log or persist secrets". (Changed at `741b0e8684`, see the
+  section "Update to `741b0e8684`": the reply of the reload still has the
+  schema message, and the reference now says that this message can show a
+  value of the file.)
 - **Hot reload of a credential:** the reload holds a changed credential
   for a restart when it changes what an engine would launch
   (`server/config-reload.ts:142`). Else it applies in memory at once.
@@ -381,7 +387,9 @@ Each line number in this part is at `26a102f16` (the tag v0.1.195).
   broker tokens at the save (`server/bot-box/broker-mcp.ts:34-39`), and a
   changed research key stops a running call (`server/routes/x-research.ts:138-143`).
   Both read the change from a compare of the old and new values. An enum
-  of the change gives the same answer without a compare.
+  of the change gives the same answer without a compare. (Changed at
+  `741b0e8684`, see the section "Update to `741b0e8684`": a reload also
+  revokes, and the compare ignores `resultBudget`.)
 
 ### Lines that moved
 
@@ -454,3 +462,120 @@ from the update to `26a102f16` (v0.1.195)":
 - No other cite of that part moves: `server/credential-env.ts`,
   `server/bot-box/env.ts`, `server/bot-box/broker-mcp.ts` and
   `server/routes/x-research.ts` have no diff in the range.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`
+(2026-12-07, the `main` of the reference after the tag v0.1.198, with no
+tag). The main session gives the P-numbers. The agent numbered the new
+proposal P1702. P1700 and P1701 are in
+[`security-model.md`](security-model.md).
+
+### New proposals
+
+- **P1702 (when secret cards come into the plan). One check of the
+  answering person runs before each verb of a card.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** each verb of a secret card calls the
+    checks of the thread and of the person by itself. Until `3da2f0278f`
+    (2026-12-07) the verbs `provided`, `resume` and `dismiss` called
+    neither. So on a Team Cloud a member who saw a shared conversation
+    could dismiss the pending card of another person, or resume the bot
+    of that person (`server/routes/secret-cards.ts:116-123`). The phone
+    verb `provide` still checks the person only for a custom secret, and
+    never checks the thread (`:102-105`). It is an admin route, and this
+    batch did not check if a shared server can reach it. The release
+    problem: "A secret or an access right in the wrong place",
+    for example "account checks always follow the signed-in user, even
+    when sharing changes mid-request" (v0.1.192).
+  - What: the router of a card first finds the card and checks the
+    thread and the answering person, one time. Only then does it choose
+    the verb. A verb handler takes a value that only that check makes,
+    for example `AnsweringPerson`, so the compiler refuses a verb with no
+    check. A refusal is a typed value (`AGENTS.md`: typed refusals).
+  - Test: each verb, for another member, for an admin who is not the
+    person, and for a thread that the session cannot see, as
+    `server/routes/secret-cards.test.ts:127-163` does for three verbs.
+  - Options:
+    - a. Follow the reference: each verb calls the checks.
+    - b. This proposal: one check before the verb.
+
+### New facts for the proposals that exist
+
+- **P1236** (a log line about a bad setting value names the field, not
+  the value): since `ae6bcd3537` (after v0.1.198) the start of the server
+  drops one bad value of `config.json` at a time and keeps the rest. Its
+  warning names only the path of each dropped value, "No message and no
+  unknown key name: either can quote the file's text"
+  (`server/stored-config.ts:94-103`, `:127`). That is option b of P1236.
+  The older warning of two switches still shows up to 80 characters of
+  the value (`server/config-switches.ts:35`). So the reference now has
+  both rules.
+- **P1271** (a save writes only the fields that the patch names): a save
+  still merges the patch into the raw JSON of the file and refuses a file
+  that is not JSON (`server/config.ts:846-849`,
+  `server/config-backup.ts:43-58`). So a value that the new start-time
+  recovery dropped stays on disk. The rule "no write after a failed read"
+  holds.
+- **P20 and P1184** (a secret type, one redaction): the personal key of
+  "Sign in with Composio" leaves the server one time, in the answer of
+  `GET /api/connectors/composio-sign-in`, and the window saves it
+  (`server/composio-sign-in.ts:51`, `:73-75`;
+  `server/routes/composio-users.ts:7`). On the packaged desktop, a local
+  program can read that answer first (`server/request-auth.ts:702-729`,
+  `:803-805`). Derived, not tested. With P20 the key would stay in the
+  server, and the window would get only `configured`. The reference gives
+  the key to the window one time.
+- **P20, P1184 and P1236** (a secret type, one redaction, no value in a
+  log): since `4632e41b01` (after v0.1.198) `SIGHUP` reloads `config.json`
+  on a server that is not a Cloud and not a hosted workspace, and not on
+  Windows (`server/config-reload.ts:190-203`, `server/index.ts:12182`).
+  The reload logs one line with the names of the sections or a fixed
+  reason (`server/config-reload.ts:167-179`). The comment of the reference
+  says: "Never log raw schema/unreadable error text: validation errors
+  (e.g. header placeholders) can reflect config values" (`:169`). That is
+  the rule of P1236. But the route `POST /api/config/reload` still sends
+  the schema message to the main process of the desktop app
+  (`server/config-reload.ts:132`, `server/routes/config-reload.ts:27`).
+  So the fact of the update to `b73c43d5e` ("never quotes the file") is
+  true for broken JSON only. With P20 and P1236 our reload names the path
+  of the bad field and the kind of the value, in the log and in the
+  reply.
+- **P21** (a change is an enum): a reload of `mcpServers` now revokes the
+  broker tokens of each changed or removed URL server, as a save does
+  (`server/config-reload.ts:153`, `server/bot-box/broker-mcp.ts:41-44`,
+  `:47-49`). The compare leaves out `resultBudget` (`:34-38`). So the
+  reference must keep a list of fields that do not change a grant. With
+  the enum of P21 each changed field is named, and the rule "this field
+  changes a grant" is a property of the field.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`:
+
+- `server/config.ts`: from 33, +1. From 514, -1. From 671, 0. So `:328`
+  (P1185, P20 batch 23) is `:329`. `:783-784` does not move.
+- `server/request-auth.ts`: from 338, +5. From 414, +6. From 579, +9.
+- `server/drivers/acp/core.ts`: edits in place. `:344` stays.
+- `server/instance-fleets.ts`: from 44, +1. From 81, +2. `:43` stays.
+  `:96-97` (P1271, P21 at `eb9059671`, there `:93-94`) is `:98-99`.
+- `server/config-reload.ts`: from 3, +1. From 5, +2. From 136, +3. From
+  150, +4. So the cites at `b73c43d5e` `:28-30`, `:87-98` and `:142`
+  (P1236, P20, P1184) are `:30-32`, `:89-100` and `:145`.
+- `server/bot-box/broker-mcp.ts`: the save hook of `:34-39` (P21) is now
+  `:47-49`, and its compare is `:41-44` (`4632e41b01`).
+- `server/drivers/openai-chat.ts`: from 133, +3. So `:253` is `:256`,
+  `:968` is `:971`, `:980` is `:983` and `:982` is `:985`.
+- `server/host/browser.ts`: from 181, +13. So `:562-564` of P20 (at
+  `54a74441f`) is `:594-596`. The part "Lines that moved" of the update
+  to `26a102f16` gives `:571-573`, but at `26a102f16` the function is at
+  `:580-582`.
+- `server/bot-box/box.ts`: from 184, +4. So `:382-383` (P19) is
+  `:386-387`.
+- `server/drivers/grok-build/driver.ts`: `:147` (P1549) is `:157`, and
+  `:210` is `:238`. Both still delete the names by exact spelling.
+- No other cite of the batch 23 part moves: `server/credential-env.ts`,
+  `server/bot-box/env.ts`, `server/composio-project.ts`,
+  `shared/redact.ts` and `server/routes/config.ts` have no diff in the
+  range.

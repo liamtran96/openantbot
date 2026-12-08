@@ -26,6 +26,13 @@ The MCP server and the hosted link did not change in the range
 (v0.1.198), batch 23", at the end of this file, gives two new facts of the
 server routes and the lines that moved.
 
+Updated on 2026-12-07 to commit `741b0e8684` (batch 24). This commit is on
+the upstream `main` after the tag v0.1.198, and no release has it yet. The
+stdio server and the desktop side of the hosted link did not change. The
+connected-apps service now limits new links by the caller's address only.
+The section "Changes up to `741b0e8684` (after v0.1.198)", at the end of
+this file, has the facts and the lines that moved.
+
 This batch reads the backend only (`MEMORY.md`, 2026-12-02). The author
 permitted `scripts/mcp-server.ts` and `scripts/mcp-message-projection.ts`,
 because they are the feature. Nobody read `src/`, `electron/`, the locales or
@@ -650,6 +657,9 @@ An attach:
 3. A new row needs the registration mode "open", else 503 "registration is
    temporarily closed" (`:59`). A second rate limit counts new links by a
    hash of the IP address and the user agent, else 429 (`:60-63`).
+   (Changed after v0.1.198: the hash is of the IP address only, `:60-64`
+   at `741b0e8684`. See the section "Changes up to `741b0e8684` (after
+   v0.1.198)".)
 4. The service hands the socket to the object. The object never sees the
    secret (`:69-70`).
 
@@ -1288,6 +1298,10 @@ These files are the same at `26a102f16` and at `68e42e6e61` (an empty
    `cloudflare/composio-broker/wrangler.jsonc:23`). Thus new links from one
    client can delay a new installation from the same client. This last
    point comes from the code only. Found by the `apps` reader of batch 23.
+   (Changed after v0.1.198: both limits count by the IP address only, not
+   the IP address and the user agent. So each caller behind one address
+   shares the bucket. See the section "Changes up to `741b0e8684` (after
+   v0.1.198)".)
 
 ### Lines that moved
 
@@ -1315,3 +1329,108 @@ From `26a102f16` to `68e42e6e61`:
 - How a tool caller of the MCP server handles a 409 `restarting`. The
   server code gives no retry for it.
 
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684`, unless it names
+another commit. This commit is on the upstream `main` after the tag
+v0.1.198 (`68e42e6e61`). No release has the range yet. Batch 24 gave no
+commit of the range to this file. This update listed each commit that
+changes a cited path (`git log --full-history`), read the diff of the one
+commit that changes this feature, and checked each cited line of a changed
+file by its content. The report is `.research/mcp.md` in the batch-24
+worktree.
+
+### What did not change
+
+These files have an empty `git diff 68e42e6e61 741b0e8684`:
+
+- the stdio server: `scripts/mcp-server.ts`,
+  `scripts/mcp-message-projection.ts`, `server/stdio-lines.ts`,
+  `server/mcp-server.test.ts` and `docs/mcp-server.md`;
+- the routes that the tools call, and their rules: `server/routes/jobs.ts`,
+  `server/job-view.ts`, `server/send-idempotency.ts`,
+  `server/routes/tasks.ts`, `server/routes/threads.ts`,
+  `server/routes/channels.ts`, `server/routes/groups.ts`,
+  `server/host/room-access.ts`, `server/host/bot-access-gate.ts`,
+  `server/sessions.ts` and `server/restart-hold.ts`;
+- the desktop side of the hosted link: `server/grok-link.ts`,
+  `server/grok-move-mcp.ts`, `server/host/grok-handoff.ts`,
+  `shared/grok-link.ts`, `server/routes/setup-import.ts` and
+  `server/workspace-backup-policy.ts`;
+- the relay of the service: `cloudflare/composio-broker/src/grok-link-relay.ts`,
+  `migrations/0006_grok_links.sql`, `README.md` and `wrangler.jsonc`.
+
+### New facts
+
+1. **New links are limited by the caller's address only**
+   (`f3d952b8d1`). The service limits new links and new installations
+   with the same limiter, `REGISTRATION_LIMITER`, 30 in 60 s
+   (`cloudflare/composio-broker/wrangler.jsonc:23`).
+   - Before, the key was the hash of `cf-connecting-ip` and the
+     `user-agent`. The commit says that the caller writes its own user
+     agent, so a new one for each request made a new bucket, and "the
+     limit never bound".
+   - Now the key is the hash of `cf-connecting-ip` only
+     (`cloudflare/composio-broker/src/grok-link.ts:60-64`,
+     `cloudflare/composio-broker/src/index.ts:441-444`). The code comment
+     says: "a caller writes its own User-Agent, so a rotating one would
+     mint a fresh bucket per request."
+   - Derived from the code, not run: each caller behind one address (an
+     office network, a shared NAT) now shares one bucket of 30 new links
+     and new installations a minute. The batch 23 fact 4 above is marked
+     in place.
+   - Problem of changelog section 5: it fixes a case of "A secret or an
+     access right in the wrong place". A new installation writes a row and
+     makes a bearer token (the commit message).
+   - Section 3.8.2 attach item 3 is marked in place.
+2. **The receipt of a queued room send.** Section 3.7 item 4 cites the
+   projection. The server sends `at: queued.queuedAt` for a queued room
+   send at `server/routes/channels.ts:528` and `:570` (a note of batch
+   23). The tool `create_channel` is defined at `scripts/mcp-server.ts:283`
+   and handled at `:934`. In `server/host/room-access.ts` the department
+   rule (`departmentWallRefusal`) is at `:38`, as section 3.9 says
+   (`:37-38`).
+3. **Two new rules for a paired device, not used by the tools.** The list
+   of `CLIENT_ALLOW` adds `POST /api/bots/:id/skill-review`
+   (`server/request-auth.ts:419`; `482be8c488`), and the rows of one
+   Skill Burger now accept only a real name (`:338-341`, `:586-587`;
+   `258bb4dfda`). The stdio server calls neither route. These lines move
+   the later lines of the file.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, found by their text:
+
+| Cite at `68e42e6e61` | Line at `741b0e8684` |
+|---|---|
+| `server/request-auth.ts:338-339`, `:371-474` | `:343-344`, `:376-480` (from 338: +5, from 414: +6, from 579: +9) |
+| `server/request-auth.ts:587-594` | `:596-603` |
+| `server/request-auth.ts:693-720` (`mutatingPublicRoute`), `:706-709` | `:702-729`, `:715-718` |
+| `server/request-auth.ts:741-743`, `:751`, `:758-761`, `:763`, `:767-772` | `:750-752`, `:760`, `:767-770`, `:772`, `:776-781` |
+| `server/request-auth.ts:778-825`, `:793-809`, `:794-796`, `:813-818` | `:787-834`, `:802-818`, `:803-805`, `:822-827` |
+| `server/request-auth.ts:50-68`, `:125-126` | no change |
+| `server/routes/bot-patch.ts:130-142`, `:133` | `:131-143`, `:134` |
+| `server/index.ts:1440-1451`, `:2856-2860`, `:7077`, `:7096-7124`, `:7103-7110` | `:1439-1450`, `:2855-2859`, `:7076`, `:7095-7123`, `:7102-7109` (from 453 to 8077: -1) |
+| `server/index.ts:12407-12439`, `:12488-12491` | no change |
+| `server/routes/instances.ts:153-156` (at `eb9059671`) | `:167-170` (the PATH rescan and the manifest refresh, still true) |
+| `server/routes/bot-messages.ts:261-266` (at `eb9059671`) | `:251` ("mentions must be a list of up to 20 bot ids") |
+| `cloudflare/composio-broker/src/grok-link.ts:60-63`, `:69-70`, `:73-74`, `:75-80`, `:84-122`, `:90`, `:91-95` | `:60-64`, `:70-71`, `:74-75`, `:76-81`, `:85-123`, `:91`, `:92-96` (from 60: +1) |
+| `cloudflare/composio-broker/src/grok-link.ts:13-57`, `:59` | no change |
+| `cloudflare/composio-broker/src/index.ts:439-444`, `:835`, `:840-842`, `:886` | `:439-445`, `:836`, `:841-843`, `:887` (from 441: +1) |
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| batch 23 `security/apps.md:95`: the address of the service and the shared limiter | already in the file (batch 23 fact 4). Corrected in place: the key is the IP address only (`f3d952b8d1`) |
+| batch 23 `team/bot-api-cards.md:142-144`: a queued room send returns `at` | applied (new fact 2, `server/routes/channels.ts:528`, `:570`) |
+| batch 23 `team/bot-api-cards.md:146-149`: `create_channel` and the department rule | already in the file (section 3.9). The lines are checked (new fact 2) |
+| batch 24 `store/C-server.md:163`: "mcp-server / bot-box", `revokeChangedMcpGrants` ignores `resultBudget` | refused here. `server/bot-box/broker-mcp.ts` serves the person's URL servers in the bot box, not this stdio server. Applied in [`custom-mcp-servers.md`](custom-mcp-servers.md), change 54 |
+
+### Not verified in this update
+
+- Whether the Cloudflare rate limit by the address holds across data
+  centres. The code and the README do not say.
+- How many callers share one address in practice, so whether the shared
+  bucket delays a real installation.

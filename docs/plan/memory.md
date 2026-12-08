@@ -568,3 +568,57 @@ covers the backup.
   `server/workspace.ts:102-119` is now `:100-117`. Each line is at
   `68e42e6e61`. The research file has the section "Changes up to
   `68e42e6e61` (v0.1.198), batch 23". No proposal changes.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`. The
+commits are `609d0572b8` and `3c4f348ba8`. No tag holds them yet. The
+WX numbers go on from `docs/plan/skills.md` (P1689 to P1694).
+
+### New proposals
+
+- **P1695 (plan, P206, step 15, `bot-core`). The journal diff takes out the
+  same lines at the start and at the end before it compares.** The diff of
+  a memory change first takes out the common first lines and the common
+  last lines. Only the middle goes through the line compare and its work
+  limit. Each row also keeps the number of the first changed line, so the
+  window can show the change even when the diff text is cut.
+  - **Problem in the reference:** until `609d0572b8` the work limit came
+    before any trim, so a small change in a file of more than about 2,000
+    lines gave "remove all, add all", and the cut at 8,000 characters hid
+    the change (`server/memory-journal.ts:51`, `:157`). The fix takes out
+    only the common first lines (`:61-70`). Inference from the code: an
+    edit near the start of a long file still gives "remove all, add all".
+    The release problem: none of section 5 of `changelog.md` fits well.
+    The nearest is "The same work done two times or lost": the change is
+    saved, but the person cannot see it in the journal. A judgment call.
+  - Options: (a) follow the reference: trim the start only. (b) This
+    proposal.
+  - Tests: an edit at line 10 of a file of 3,000 lines shows "+" and "-"
+    for that line only. An append at the end shows one "+" line.
+- **P1696 (plan, step 15, `bot-protocol`, `bot-desktop`). The capacity of
+  memory is its own small type.** A `MemoryCapacity` wire type has the
+  lines, the bytes, the two limits, the loaded lines and bytes, and
+  `truncated`. It has no text, no hash and no path. The desktop and a
+  phone read it through its own call, and the full overview stays for the
+  memory page only.
+  - Why: follows the reference. Its new route gives only the counters
+    (`server/routes/bot-memory.ts:145-154`; test
+    `server/memory-routes.test.ts:74-83`). The companion may read it, but
+    not the overview or the files, because they "carry memory contents"
+    (`companion/src/routes.ts:138-139`). A type with no content field
+    makes that rule a fact of the type, not of a list of paths.
+  - Tests: the serialized type has no field with text. A fake store with a
+    long `MEMORY.md` gives `truncated: true`.
+
+### New facts for the proposals that exist
+
+- **P206 and P923.** The read window, the file cap and the rows are
+  unchanged: 8 MiB, 32 MiB and 500 rows (`server/memory-journal.ts:47`,
+  `:49`, `:50`). Undo still looks only in the 500 rows (`:396`).
+- **The index of memory search.** The reference keeps the date of the
+  last full index of each bot in a map of at most 512 bots
+  (`server/workspace.ts:231`, `:255`). A bot that drops out is indexed in
+  full again at its next sync (`:241`). If our runtime keeps that date in
+  the store of step 8, it needs no cap. No proposal changes.

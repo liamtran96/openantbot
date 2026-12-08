@@ -59,6 +59,13 @@ self-check.
   22 left for this file. Each fact is at `68e42e6e61`. The section
   "Changes up to `68e42e6e61` (v0.1.198), batch 23" is at the end of this
   file.
+- Updated on 2026-12-07 (batch 24) to commit `741b0e8684` (the upstream
+  main, after the tag v0.1.198). The section "Changes up to `741b0e8684`
+  (after v0.1.198)" at the end of this file has four commits of the range
+  (the host of a `CONNECT`, the proxy switch of the SDK coding engine, the
+  Node bridge under Electron, the hint for the browser libraries) and the
+  notes of batches 23 and 24 for this file. Each fact there is at
+  `741b0e8684`. Only those commits were read for this file.
 - Row of [`reference-features.md`](../reference-features.md): `bot-box.md`
   (parts 11 and 57 of [`README.md`](../README.md)).
 - For no step yet of [`../../plan/README.md`](../../plan/README.md).
@@ -866,7 +873,9 @@ Now each entry of the map keeps its broker (`broker-mcp.ts:22-24`).
 3. When the map passes 10,000 entries (`:21`, `:78`).
 4. When a save of the config changes or removes a server that a token
    carries (`onConfigSaved`, `:34-39`). The compare is
-   `isDeepStrictEqual` of the stored entry.
+   `isDeepStrictEqual` of the stored entry. At `741b0e8684` the hook is
+   `:47-49`, a reload of `config.json` also revokes, and a change of only
+   `resultBudget` revokes nothing (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 
 A server that failed when the engine started gets a new token on the next
 turn. `d45191b754` changed how: the turn that reported the failure still
@@ -892,7 +901,9 @@ reads a router that only a Team Cloud sets (`server/network-route.ts:8-11`).
 does not load the WebSocket package (`network-route.ts:1-2`).
 
 For each request, the gate asks the router first, before it resolves a
-name (`egress-gate.ts:101`, `:140`). A site that an admin listed goes to
+name (`egress-gate.ts:101`, `:140`). At `741b0e8684` a `CONNECT` host is
+first read as a URL reads it, so the router sees the address that a
+resolver reaches (`egress-gate.ts:58-71`, `:147`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`"). A site that an admin listed goes to
 its connector, and the public-address check does not run for it. When the
 site is not reached, the gate answers 403, 502 or 503 (`:51-56`). For
 `CONNECT` the line goes in the header `X-Omb-Network` (`:146`). The
@@ -1025,7 +1036,8 @@ Each line number is at `26a102f16`.
   - The server keeps the typing session of each turn in memory, at most
     2,000 (`server/sending-sessions.ts:31-42`).
   - A new turn on another lending computer closes the open Chrome door
-    (`server/host/browser.ts:318-322`).
+    (`server/host/browser.ts:318-322`). At `741b0e8684` it is
+    `server/host/browser.ts:328-337` (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
   - A computer record matches by its environment ids before its name, and
     keeps at most 8 ids (`server/lent-computers.ts:76-91`).
 
@@ -1445,7 +1457,8 @@ All engine processes start through `spawnCli` (`server/procs.ts:407-475`).
        `no_proxy` to `127.0.0.1,localhost,::1,[::1]` (`:169-174`). The
        bracketed form is for Node. At `238f2c67e` a spawn whose `engine`
        is `commandCodeAgent` also gets `NODE_USE_ENV_PROXY=1`
-       (`box.ts:172`, at `238f2c67e`) (changed in v0.1.187).
+       (`box.ts:172`, at `238f2c67e`) (changed in v0.1.187). At
+       `741b0e8684` the SDK coding engine gets it too (`box.ts:180`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
    11. Add the bridges and the relay (`:175-177`, section 3.7).
    12. Swap the keys for a broker token (`:178`, `:194-210`, section 3.8).
        The broker mints a token with no grant, rewrites the environment to
@@ -1658,7 +1671,10 @@ An HTTP proxy on `<data folder>/box/egress.sock` (`egress-gate.ts:1-4`,
    box's network gate takes absolute http:// URLs or CONNECT."
    (`:75-80`). TLS must use `CONNECT`.
 2. A `CONNECT` target must be `host:port` or `[v6]:port`, port 1 to 65535.
-   Else 400 (`:40-46`, `:103`).
+   Else 400 (`:40-46`, `:103`). At `741b0e8684` the host must also have no
+   space, `/`, `?`, `#`, `@`, `\` or `%`, and the gate reads it as a URL
+   reads it, so an octal or hex address is checked as the address that a
+   resolver reaches (`egress-gate.ts:58-71`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 3. The gate resolves the name itself with `dns.lookup` on the server
    (`server/browser/egress/gate.ts:75-80`). `localhost` and `*.localhost`
    become loopback. No address: 502 "The name could not be resolved."
@@ -1752,10 +1768,14 @@ bridged to the three host sockets, which the plan binds at
    each connection. It waits for the first bridge only: at most 100 tries of
    0.2 s with 0.01 s between them. Then it starts the engine with `exec`.
    If the bridge never answers, the engine starts anyway, with no error.
+   At `741b0e8684` these lines are `bridge.ts:24-33` (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 2. Without `socat`, or with a relay: one Node process runs `box-bridge.js`
    and stays the parent of the engine (`bridge.ts:30`,
    `box-bridge.ts:44-56`). It opens all bridges. If a port is in use, it
-   exits with 1 before the engine starts. It sends SIGTERM, SIGINT and
+   exits with 1 before the engine starts. When the server process is
+   Electron, the box now sets `ELECTRON_RUN_AS_NODE=1` for this bridge, and
+   the engine inherits it (`box.ts:186-187`, `bridge.ts:15-19`, `:35` at
+   `741b0e8684`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`"). It sends SIGTERM, SIGINT and
    SIGHUP on to the engine. Any death by a signal gives exit 143
    (`box-bridge.ts:53-54`). A bridge has no connection limit and no idle
    time limit (`:31-38`).
@@ -2046,7 +2066,9 @@ are at `fa1a92378` where a point says so (changed after v0.1.187).
 6. Wrap the probe with an environment of bad names, each with the marker:
    a control-plane secret, a workspace credential, an SMTP URL, the CLI's
    session token and an unknown secret. Add a provider key for the broker
-   (`:139-149`).
+   (`:139-149`). At `741b0e8684` the probe also gets
+   `ELECTRON_RUN_AS_NODE=1` (`self-check.ts:146`), so it runs as Node when
+   the server process is Electron (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 7. Spawn the box and wait at most 60 s. A time-out stops `bwrap` with
    `SIGKILL` and gives an error text (`:154-156`).
 8. Read the last line of the output as the results (`:160-163`).
@@ -2514,7 +2536,7 @@ Points where the reference and our rules differ:
   behaviour by capability flags, never by a driver's name (`AGENTS.md`).
   At `238f2c67e` the box adds one more such gate: `NODE_USE_ENV_PROXY` for
   `commandCodeAgent` only (`box.ts:172`, at `238f2c67e`) (changed in
-  v0.1.187).
+  v0.1.187). At `741b0e8684` the gate names two engines (`box.ts:180`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 - The reference keeps the switches of the box in environment variables
   only (`detect.ts:33-38`). Decision D10 says settings come from variables,
   flags or a settings file, so this is allowed. The reference itself
@@ -2991,7 +3013,8 @@ the memory read of section 3.13 is at `:238-245`.
   when it is on (`:11552`).
 - The lines of the section "Changes up to `26a102f16`", item "Lent
   computers", stay correct, except `server/host/browser.ts:318-322`, which
-  is now `:319-323` (`ac9d63cf90` adds an import line at `:45`).
+  is now `:319-323` (`ac9d63cf90` adds an import line at `:45`). At
+  `741b0e8684` it is `:328-337` (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 
 ### 7. Corrections of this file
 
@@ -3024,3 +3047,256 @@ the memory read of section 3.13 is at `:238-245`.
   again.
 - `server/drivers/acp/grok.ts` (667 lines at `9364a21d41`) was read only
   for `GROK_HOME`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This update reads the commits from `68e42e6e61` (the tag v0.1.198) to
+`741b0e8684` (2026-12-07, the upstream main) that change the box or the
+parts around it. No release has these commits yet: for each one,
+`git merge-base --is-ancestor <commit> 68e42e6e61` fails. Each line number
+in this section is at `741b0e8684`. One reader read each diff completely,
+and the changed functions with their callers and their tests. It also
+checked the notes that batches 23 and 24 left for this file.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The box gate reads the host of a `CONNECT` as a URL reads it, as the plain HTTP path already did. An address in another form is routed and checked as the address that a resolver reaches. A host with a space, `/`, `?`, `#`, `@`, `\` or `%` gets 400 | `e46ad1b918` | after v0.1.198 | `server/bot-box/egress-gate.ts:58-71`; test `server/bot-box/egress-gate.test.ts:161-171` | 3.5, "The egress gate and the network connector" |
+| The SDK coding engine also gets `NODE_USE_ENV_PROXY=1` on an isolated network. It is still a gate by a driver name | `6e6417413f` | after v0.1.198 | `server/bot-box/box.ts:178-180`, test `server/bot-box/box.test.ts:70-79` | 3.2, 7; plan P868 |
+| When the server process is Electron, the Node bridge and the probe of the self-check get `ELECTRON_RUN_AS_NODE=1` | `4ff873bdc5` | after v0.1.198 | `server/bot-box/box.ts:186-187`; `server/bot-box/bridge.ts:15-19`, `:24`; `server/bot-box/self-check.ts:146`; tests `box.test.ts:101-118`, `bridge.test.ts:16-25`, `self-check.linux.test.ts:41-53` | 3.7, 3.11 |
+| The hint for the missing libraries of the browser runs `sudo` with the `PATH` of the person | `0d72f9bb76` | after v0.1.198 | `server/browser/chrome/host-setup.ts:18-20`, `:102`; `server/cli.ts:596` | 3.9 (the reverse path) |
+| A reload of `config.json` (the route and the new `SIGHUP`) revokes the MCP tokens of a changed server. A change of `resultBudget` only revokes nothing | `4632e41b01` (owned by another worktree, from an old note) | after v0.1.198 | `server/bot-box/broker-mcp.ts:34-49`; `server/config-reload.ts:138`, `:153` | "Stale MCP broker tokens" |
+
+### 1. The host of a `CONNECT` (`e46ad1b918`)
+
+The commit text names the hole. An admin listed `10.10.10.0/24` for a
+network connector. A bot asked for `10.10.010.5`. The old matcher read the
+octets as decimal, so the host matched the range. Then the connector
+connected the string as it came. glibc reads a leading zero as octal, so
+the connection went to `10.10.8.5`, outside the listed range. The plain
+HTTP path of the gate did not have this hole, because it already took
+`url.hostname` (`egress-gate.ts:101`, `:107`). Only the `CONNECT` path
+passed the host as typed.
+
+`parseConnectTarget` now does these steps (`egress-gate.ts:58-71`):
+
+1. The target must be `host:port` or `[v6]:port` (`:60`).
+2. The port must be 1 to 65535. The host must not have a space, `/`, `?`,
+   `#`, `@`, `\` or `%` (`:63`). Else the answer is 400 (`:146`).
+3. The host goes through `new URL("http://<host>/").hostname`. An IPv6
+   host is bracketed first, and the brackets are removed after (`:67`).
+   The WHATWG URL parser reads `10.1.010.3` as `10.1.8.3` and `0x0a.1.2.3`
+   as `10.1.2.3`, and it drops a trailing dot. A parse that fails gives
+   400 (`:68-69`).
+4. The result goes to the router of the connectors first (`:147`), then to
+   the resolver and the policy (`:160`).
+
+The test sends six forms and expects the router and the resolver to see
+`10.10.8.5`, `10.10.10.5` (three times), `snipeit.corp` and `::1`
+(`egress-gate.test.ts:161-171`). Three bad hosts get 400 and reach
+neither.
+
+The path that does not go through a connector was not open before. It
+resolves the name and checks each address that it got, and it connects
+only to those (`egress-gate.ts:88-94`, `:160-167`). So a private address
+in an octal form was refused there too. The connector side and the site
+rules are in [`guarded-requests.md`](guarded-requests.md), section
+"Changes up to `741b0e8684`".
+
+### 2. The proxy switch of the SDK coding engine (`6e6417413f`)
+
+The box gives each engine `HTTPS_PROXY` and `HTTP_PROXY` on an isolated
+network (`box.ts:176-177`). Node's `fetch` uses them only when
+`NODE_USE_ENV_PROXY=1` is set. The comment says that the switch is needed
+"until" Node 24 (`:178-179`). The commit text says that the bridge of the
+SDK coding engine runs the vendor SDK over `fetch`. In a box, `session/new`
+failed with "Network request failed (session/new)" while the egress checks
+of the gate passed.
+
+- The fix adds a second driver name to the condition
+  (`request.engine === ... || request.engine === ...`, `box.ts:180`).
+  The gate is still by the name of the driver, not by a capability.
+- A shared network gets no switch (test `box.test.ts:70-79`).
+- `NODE_USE_ENV_PROXY` is on the allow list of the box
+  (`server/bot-box/env.ts:9`), so it reaches the engine.
+- This is the failure that P868 of the plan predicted for "a new engine
+  with the same need". The pattern is "it works outside the box and fails
+  inside" (P582).
+
+### 3. The Node bridge and the probe under Electron (`4ff873bdc5`)
+
+`process.execPath` is the path of the Electron program when the server runs
+on the executable of the desktop app. A child that starts with that path
+acts as the desktop app, unless its environment has
+`ELECTRON_RUN_AS_NODE=1`. The box builds the environment of a child from
+its allow list (`box.ts:166-168`), not from the environment of the server.
+So the flag of the server did not reach the bridge or the probe.
+
+The commit text gives the result: the probe "answers nothing", the bridge
+"exits 1", and a box set to `required` refuses every bot with
+`checks: 0/0`. The self-check did not hang. It ended at its limit of 60 s
+with an error (`self-check.ts:161`).
+
+The fix:
+
+1. `usesNodeBridge` says which bridge a box uses: there are bridges or a
+   relay, and there is no `socat` or there is a relay (`bridge.ts:15-19`).
+   `bridgedCommand` asks the same question (`:24`).
+2. `wrap` sets `ELECTRON_RUN_AS_NODE=1` when `process.versions.electron`
+   is set and the box uses the Node bridge (`box.ts:186-187`).
+3. The probe of the self-check gets `AGENTS_NODE_FLAG`
+   (`self-check.ts:146`). That constant is `{ ELECTRON_RUN_AS_NODE: "1" }`
+   (`server/proxy-paths.ts:30`).
+4. `ELECTRON_RUN_AS_NODE` is on the allow list of the box (`env.ts:12`).
+   The Node bridge starts the engine with its own environment
+   (`server/bot-box/box-bridge.ts:50`). So the engine and the shell of the
+   bot also get the flag.
+
+Where this case occurs: the service unit of a server can run the app's
+executable as Node (`server/service-unit.ts:151`, `:190`, `:231`). The box
+is still off by default outside a Cloud home and the server image
+(`detect.ts:86`). So the case needs `OMB_BOT_BOX` on a Linux server that
+runs on the app's executable. This does not change section 1: the desktop
+app still runs its bots with no box.
+
+### 4. The hint for the browser libraries (`0d72f9bb76`)
+
+When Chrome cannot load a library, the error text of the browser tool gives
+a command to install the libraries (`server/browser-tool-shape.ts:201`,
+`server/browser/chrome/host-setup.ts:102`). The command is now
+`sudo env "PATH=$PATH" <product> browser install --with-deps`
+(`host-setup.ts:20`). The CLI prints the same form (`server/cli.ts:596`).
+The commit text gives the reason: when the product is installed for one
+user only (`npm --prefix ~/.local`), `sudo` resets `PATH`, so it does not
+find the program. The new text says to run it "as the user that runs" the
+product, and that it also puts a copy of the browser in the home folder of
+root (`host-setup.ts:102`).
+
+A fact for the reverse path of section 3.9: program trust says that a bot
+can write the HOME of the server, and that the server must never run a
+program from a folder there, such as `~/.local/bin`
+(`server/bot-box/program-trust.ts:1-4`). The server filters its own `PATH`
+for that reason (`serverPath`, `program-trust.ts:38-41`). The new hint
+sends root to the `PATH` of the person's shell instead. In the case that
+the commit names, the program is in `~/.local/bin`. With the box off (the
+default outside a Cloud, `detect.ts:86`), a bot runs as the same user and
+can write that folder. So root can run a program that a bot wrote. Before,
+the `secure_path` of `sudo` found only a system install.
+
+The bot reads the hint in the error of its browser tool, so it can also
+repeat it to the person.
+
+### 5. A reload revokes old MCP tokens (old note, `4632e41b01`)
+
+This commit belongs to another worktree. The fact below changes the
+section "Stale MCP broker tokens".
+
+- The compare of a save moved into `revokeChangedMcpGrants`
+  (`broker-mcp.ts:40-44`). `onConfigSaved` calls it (`:47-49`).
+- `mcpGrantView` removes `resultBudget` from each entry before the compare
+  (`:34-38`). So a change of only `resultBudget` revokes no token. Before,
+  it revoked them.
+- `reloadConfig` calls it when it applies `mcpServers` (`config-reload.ts:138`,
+  `:153`). This covers the reload route and the new `SIGHUP` reload. Before
+  this commit, a reload that changed an MCP server revoked nothing.
+- The two gaps of that section stay: only `cfg.mcpServers` fires a revoke,
+  and a stale token lives to the next turn or 24 h.
+
+### 6. Lent computers (old note of batch 23, team)
+
+The lines of "Lent computers" in the section "Changes up to `26a102f16`"
+are now:
+
+- The route out prefers `computerId`, then the typing session, then the
+  newest link (`server/device-links.ts:89-107`).
+- The typing session of a turn is kept in memory, at most 2,000
+  (`server/sending-sessions.ts:5`, `:30-42`). The server notes it at
+  `server/index.ts:7580`.
+- A new turn from another lending computer closes the open Chrome door
+  (`server/host/browser.ts:328-337`, the drop at `:336`). `6cd9fd92ae`
+  moved it by 13 lines. So the cite `:318-322` and the correction
+  `:319-323` of the batch 23 section are both wrong now.
+- A computer record matches by its environment ids before its name, and
+  keeps at most 8 ids (`server/lent-computers.ts:74-91`, `:87`).
+- `chromeLender` prefers the computer of the typing session
+  (`server/shared-computers.ts:337-342`).
+
+### 7. The Local VM update (old note of batch 24, `6655208abd`)
+
+A Local VM is not a bot box (section "Changes up to `54a74441f`"). This
+fact is about a secret near it. The run command of a Local VM has
+`-e VNC_PW=<password>` (`server/container-computer.ts:805-806`). When an
+update of the desktop fails, the text of the failure goes to a card, to
+the turn note of the bot and to the log (`server/desktop-updates.ts:208`,
+`:225`). Now `failureText` masks the value of `VNC_PW=` first
+(`:90`, `:95-97`), then cuts the text to 300 characters (`:83-84`,
+`:98-110`). Before, the text was the first 300 characters with no mask.
+Whether the password was inside them is not verified.
+
+### 8. Problems of `changelog.md` section 5 and section 6
+
+| Problem | In this range | Where |
+|---|---|---|
+| A secret or an access right in the wrong place | Fixed: a `CONNECT` to an octal or hex address reached an address outside the listed site. Fixed: a reload kept old MCP tokens. Fixed: the VNC password of a Local VM in a failure text. New: root runs a program from the user's `PATH` | `egress-gate.ts:63-67`; `config-reload.ts:153`; `desktop-updates.ts:90`; `host-setup.ts:20` |
+| A turn or a wait that does not end | Not seen. The self-check under Electron ended at its limit | `self-check.ts:161` |
+| The same work done two times, or lost | Not seen in the box | |
+| A file written over after a failed read | Not seen in the box | |
+| The approval model changed | No | |
+| A feature added, then removed or reversed | No reversal. The driver-name gate of the proxy switch grows by one name | `box.ts:180` |
+| Process control on Windows | No change: the box is off there | `detect.ts:88` |
+
+### 9. Corrections of this file
+
+Each place below has a note that points to this section.
+
+- 3.2, step 10: the proxy switch is for two engines (`box.ts:180`).
+- 3.5, step 2: the host of a `CONNECT` is read as a URL reads it.
+- 3.7, item 1 and item 2: `bridge.ts:19-28` is `:24-33`, and `:30` is
+  `:35`. Under Electron the Node bridge gets `ELECTRON_RUN_AS_NODE=1`.
+- 3.11, step 6: the probe gets `ELECTRON_RUN_AS_NODE=1`.
+- Section 7, the driver-name bullet: two names now.
+- "Stale MCP broker tokens", item 4: the save hook is `:47-49`, and a
+  reload also revokes.
+- "Lent computers" and item 6 of the batch 23 section: see item 6 above.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684` (hunk headers of `git diff -U0`):
+
+- `server/bot-box/box.ts` (554 lines): lines up to 177 do not move. `:178`
+  becomes `:178-180`. Lines 179 to 183 move by 2, and each line from 184
+  moves by 4.
+- `server/bot-box/bridge.ts` (41 lines): each line from 17 moves by 5.
+  `:19-28` is `:24-33`, `:22-30` is `:27-35`, `:26` is `:31`, `:30` is
+  `:35`.
+- `server/bot-box/egress-gate.ts` (192 lines): lines up to 62 do not move.
+  `:63` becomes `:63-70`. Each line from 64 moves by 7: `:77-80` is
+  `:84-87`, `:101` is `:108`, `:101-117` is `:108-124`, `:140` is `:147`,
+  `:140-152` is `:147-159`, `:146` is `:153`.
+- `server/bot-box/broker-mcp.ts` (114 lines): lines up to 33 do not move.
+  `:34-39` (the save hook) is `:46-49`. Each line from 39 moves by 10:
+  `:59` is `:69`, `:66` is `:76`, `:69-79` is `:79-89`, `:70` is `:80`,
+  `:73-76` is `:83-86`, `:78` is `:88`, `:90-97` is `:100-107`, `:95` is
+  `:105`.
+- `server/bot-box/self-check.ts` (184 lines): each line from 14 moves by 1,
+  and each line from 145 moves by 2.
+- `server/bot-box/env.ts`, `plan.ts`, `relay.ts` and `detect.ts`: no change.
+- `server/bot-box/plan.ts` did not change in the range. But the cites of
+  section 3.5 items 6 and 10 are at an older commit. At `741b0e8684` (and
+  at `68e42e6e61`) the `tmpfs` over a data folder in HOME is at `:271-276`,
+  the `configured` field is at `:90-93`, and the skip of a data-folder
+  value for a configured server is at `:318`. A configured server keeps
+  only the bot's own folders of the data folder. (Note of the engines
+  worktree of batch 24, checked again.)
+- `server/index.ts` (15,150 lines): each line from 453 to 8077 moves by -1.
+  Lines from 8078 do not move.
+
+### 10. Not verified
+
+- Whether the Node of the Electron version of the reference honours
+  `NODE_USE_ENV_PROXY`. The comment names Node 24 (`box.ts:178`).
+- The place of `~/.local/bin` in a real login `PATH`, and whether a host
+  with the box on ever shows the hint for the libraries.
+- Whether `ELECTRON_RUN_AS_NODE=1` in the shell of a bot changes a program
+  that the bot starts. No test covers it.
+- Which other engines run an SDK over `fetch` in the box and still get no
+  switch. Only the two named engines were read.

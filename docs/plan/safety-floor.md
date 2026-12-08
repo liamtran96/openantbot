@@ -26,6 +26,11 @@ folder.
   v0.1.198, batch 23). The floor files have no change, and no proposal
   changes. The part "Update to `68e42e6e61` (v0.1.198), batch 23" at the end
   says why.
+- **Updated on 2026-12-07 to reference commit `741b0e8684`** (the upstream
+  main after v0.1.198, batch 24). The ten files of the floor, the decision
+  log and the digest have no change, and none from `e1cc6a290` to
+  `238f2c67e`. No proposal changes. The part "Update to `741b0e8684` (after
+  v0.1.198)" at the end says why.
 - **The main finding:** the safety floor is a fixed list of shell commands
   that the server never allows by itself. It changes only an automatic
   allow, it is off by default, and it does nothing on a Windows server. The
@@ -292,3 +297,25 @@ batch 23". Each line of the reference here is at `68e42e6e61`.
   (`37ad3184ba`). Both now have tests. This file has no proposal on the
   digest, because our store writes each bot row in a transaction. No new
   proposal.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`.
+
+- `git diff` is empty from `68e42e6e61` to `741b0e8684`, and from
+  `e1cc6a290` to `238f2c67e`, for `safety-floor.ts`,
+  `safety-floor-gate.ts`, `decision-log.ts`,
+  `drivers/permission-command.ts`, `auto-approve.ts`, `admin-activity.ts`,
+  `admin-audit-plan.ts`, `routes/status.ts`, `bot-safety-digest.ts` and
+  `bots-text.ts`. So the open item "the commits from `e1cc6a290` to
+  `238f2c67e` are not read yet" is closed for these ten files. Each
+  proposal stays open as it is, and the line numbers in these files stay
+  true.
+- The cases of `bot-safety-digest.test.ts` and `bots-text.test.ts` are now
+  in the research file. `bots-text.test.ts:98` tests that a moved safety
+  field writes the whole bot. Our store writes each bot row in a
+  transaction, so we need no digest (research section 7). No new
+  proposal.
+- `index.ts`: each line from 453 to 8077 moves by -1. The cites of other
+  files were not mapped.

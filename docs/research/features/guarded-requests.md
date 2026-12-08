@@ -17,6 +17,14 @@ with the notes that batches 20 and 22 left for this file. The section
 "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of this file
 has the new facts and the lines that moved from `26a102f16`.
 
+Updated on 2026-12-07 (batch 24) to commit `741b0e8684` (the upstream main,
+after the tag v0.1.198). The section "Changes up to `741b0e8684` (after
+v0.1.198)" at the end of this file has the new facts. The commit
+`e46ad1b918` changes the network connector: one form of an address, a
+link that a Cloud does not read, and no redirect for the secret. The
+section also has the effect of three other commits on the guarded send,
+and the lines that moved. Only that range was read.
+
 The rows of [`../reference-features.md`](../reference-features.md) that this
 file covers:
 
@@ -201,10 +209,12 @@ How a bot reaches a site:
 
 1. The gate of the box asks `networkRoute(target)` before it resolves any
    name (`server/bot-box/egress-gate.ts:101`, `:140`;
-   `server/network-route.ts:11`).
+   `server/network-route.ts:11`). At `741b0e8684` the host of a `CONNECT`
+   is first read as a URL reads it (`egress-gate.ts:58-71`, `:147`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 2. A site matches by port and by name, `*.name` or an IPv4 range. A name
    never matches a range: the Cloud does not resolve a name that it routes
-   (`shared/network-sites.ts:34-48`).
+   (`shared/network-sites.ts:34-48`). At `741b0e8684` the match is
+   `:52-66`, and an address matches only in its plain dotted-quad form (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 3. A listed site goes to its connector, enrolled or not
    (`server/network-connectors.ts:213-221`). The gate waits up to 10 s for a
    link that is away (`:31`, `:223-238`).
@@ -1129,6 +1139,7 @@ Not verified:
 - At `26a102f16`: that the connector program itself connects only what its
   own list allows (`shared/network-sites.ts:3-4`). Its code is in
   `scripts/network-connector.mjs`, outside the backend rule of batch 20.
+  Answered at `741b0e8684`: it does (`scripts/network-connector.mjs:53-76`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`").
 - At `26a102f16`: whether any place logs an enrolment, a link or a refusal
   of a listed site. The connector path of the gate does not call `refuse`
   (`server/bot-box/egress-gate.ts:77-80`, `:101-117`, `:140-152`).
@@ -1209,3 +1220,204 @@ at `26a102f16`. A cite in the plan file moves in the same way.
 
 - The other cites of `server/index.ts` that are short (`:NNNN` after
   another path) are not mapped.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This update reads the commits from `68e42e6e61` (the tag v0.1.198) to
+`741b0e8684` (2026-12-07, the upstream main) that change the network
+connector. It also checks the notes that batches 23 and 24 left for this
+file. No release has these commits yet. Each line number in this section
+is at `741b0e8684`. The guarded send, the request fence, the external
+runtime and loopback trust do not change in behaviour. Three commits of
+other worktrees change `server/routes/bot-messages.ts` around the guarded
+send. Their effect on it is in item 4.
+
+| Change | Commit | Tag | File and line |
+|---|---|---|---|
+| An IPv4 address of a site is only the plain dotted quad. A host written as a number in any other form matches nothing, on the Cloud and in the connector. The connector connects the address that it checked, not the string that it got | `e46ad1b918` | after v0.1.198 | `shared/network-sites.ts:5-7`, `:13-15`, `:28-33`, `:43-45`, `:52-66`; `scripts/network-connector.mjs:53-76`; `server/bot-box/egress-gate.ts:58-71` |
+| The connector stops when the Cloud leaves more than about 40 MiB of answers unread, and the link keeps waiting bytes in blocks | `e46ad1b918` | after v0.1.198 | `scripts/network-connector.mjs:23-43`, `:101-106`, `:157-159`; `electron/device-link-protocol.mjs:17-18`, `:70-97`, `:157-159` |
+| The connector follows no redirect with its code or its secret, narrows an old config file to `0600`, and escapes a host from the Cloud in its log | `e46ad1b918` | after v0.1.198 | `scripts/network-connector.mjs:46-47`, `:78-80`, `:128-130`, `:145-147` |
+
+### 1. The form of an address
+
+The commit text gives the hole. A site list had `10.10.10.0/24`. A bot
+asked for `10.10.010.5`. The old matcher read each octet as a decimal
+number, so the host matched the range. The connector then connected the
+string as it came. glibc reads a leading zero as octal, so the connection
+went to `10.10.8.5`. The `CONNECT` path of the box gate passed such a host
+on as typed.
+
+The rules of `shared/network-sites.ts` now:
+
+1. The comment states the rule: an address is only its plain dotted-quad
+   form, and an address that matched is connected as the address that was
+   checked (`:5-7`).
+2. `IPV4` takes four decimal octets with no leading zero (`:13`).
+   `NUMERIC` is any host whose labels are all decimal (zeros allowed) or
+   hex (`:15`). A resolver can read such a host as a number.
+3. `networkHost(raw)` gives the host as it is matched and connected: lower
+   case, one trailing dot removed. It gives `null` for a numeric host that
+   is not the plain form, for IPv6, and for a host with a character that a
+   name cannot have (`:28-33`).
+4. `parseNetworkSite` refuses a site in such a form. A range must have a
+   plain base and a prefix length with no leading zero, from 8 to 32
+   (`:43`). A name must not be numeric after an optional `*.` (`:45`).
+5. `siteMatches` reads the target with `networkHost`. A null host matches
+   nothing. A wildcard never matches an address (`:54-57`).
+
+The tests list the refused forms: `10.10.010.5`, `0x0a.10.10.5`,
+`10.10.10.05`, `0xa0a0a05`, `168430085`, `10.10.2565` and others
+(`shared/network-sites.test.ts:28-50`).
+
+What the connector does (`scripts/network-connector.mjs`):
+
+1. `allowed` reads the host with `networkHost` first. A null host is
+   refused before any name lookup (`:54-55`).
+2. A listed name or address gives the host as matched (`:57`). A name
+   inside a listed range is looked up. Every address that it gives must be
+   in a range on the same port. Then the connector connects to the first
+   address (`:58-61`).
+3. `acceptTarget` connects `to`, the checked value, never the host from the
+   Cloud (`:68`, `:71`). The test checks that a fake connect sees only
+   `10.10.10.5` and `snipeit.corp` (`scripts/network-connector.test.ts:44-59`).
+4. An end-to-end test on Linux listens on `127.0.8.1` and lists
+   `127.0.10.0/24`. Three forms through the gate and straight down the link
+   are refused, and nothing reaches the listener
+   (`server/network-connectors.e2e.test.ts:177-201`).
+
+This answers an item of section 9: the connector connects only what its
+own list allows.
+
+A stored site in an old form: the route of the Cloud reads each stored
+site again with `parseNetworkSite` (`server/network-connectors.ts:216-217`).
+A site that an admin saved before this commit in a form that is now
+refused (for example `10.10.010.0/24`) now parses to `null` and routes
+nothing. The comment of `route` says that a site an admin listed "never
+goes out to the internet" (`:214`). A stale form is not a listed site for
+`route`, so the gate treats a target of that site as a target with no
+connector. The store does not report it. The connector also drops such an
+entry of its own list with no log (`scripts/network-connector.mjs:151`).
+A new save refuses it (`server/network-connectors.ts:53-62`). Whether the
+window of an admin shows such an entry is not verified.
+
+### 2. A Cloud that does not read
+
+The connector and the lent computer share one link protocol
+(`server/network-connectors.ts:2-3`). The commit changes both sides of
+it:
+
+- A data frame with no bytes is dropped (`electron/device-link-protocol.mjs:157-159`).
+- The bytes from the peer wait in blocks of 64 KiB while a stream has 64
+  writes on its socket (`:17-18`, `:90-97`). Before, each frame was a
+  separate write.
+- The connector counts what waits unsent on its WebSocket: the bytes plus
+  512 for each message (`scripts/network-connector.mjs:23-43`). The limit
+  is a window for each of 128 streams plus 8 MiB, 40 MiB in all (`:26`,
+  test `scripts/network-connector.test.ts:151`).
+- Over the limit, the connector closes the link and stops with exit 1. It
+  does not dial again (`:101-106`, `:157-159`). The comment says that the
+  WebSocket of the runtime "cannot drop a connection whose close the Cloud
+  never reads", so each new dial would keep the old link. A service
+  manager must start the program again.
+
+### 3. The code and the secret of the connector
+
+- The enrolment and the check "was my secret refused" use
+  `redirect: "manual"` (`scripts/network-connector.mjs:80`, `:130`). Before,
+  a redirect of the Cloud carried the one-time code or the secret to
+  another address. A 3xx is not a refusal, so the connector keeps trying
+  (test `scripts/network-connector.test.ts:187-200`).
+- After an enrolment, the connector writes the config with mode `0600`,
+  then runs `chmodSync(file, 0o600)` off Windows (`:145-147`). The comment
+  says that `mode` applies only to a new file. So an old config file that
+  everyone could read is narrowed. Between the write and the `chmod`, the
+  new secret is in a file with the old mode for a short time. On Windows
+  the file is not narrowed.
+- The log escapes control and non-ASCII characters of a host from the
+  Cloud and cuts it to 253 characters (`shown`, `:46-47`). Before, a host
+  with a new line could write a false line in the log.
+
+An older fact of the same code, not changed by this commit: a new
+enrolment writes the site list of the Cloud as the `allow` list of the
+connector (`scripts/network-connector.mjs:144`, since `1cd841ae0e`). A
+list that the IT of the team narrowed by hand is replaced. The comment of
+the rules says that "neither side alone widens what is reached"
+(`shared/network-sites.ts:3-4`), but at a new code the side of the Cloud
+sets both lists.
+
+### 4. The guarded send and the new routes of other worktrees
+
+Three commits of other worktrees change `server/routes/bot-messages.ts`
+(`482be8c488` `/refine`, `81a5674fea` a widget press, `3f823c0fb7` a file
+comment). The guarded send keeps its rules:
+
+- A guarded send cannot answer a widget (`:233`), carry what the person
+  pointed at (`:245`) or choose how it meets a running turn (`:251`).
+- `/refine` runs only when the send is not guarded (`:352`).
+- A widget press now goes with `followUp: "queue"` (`:426`). A guarded
+  send cannot be a press, so it still never joins a queue.
+- The empty text check now lets a typed message with a file comment
+  through (`:268`). A guarded send cannot carry one (`:245`), so it still
+  needs text or a reaction.
+
+### 5. Old notes
+
+- Batch 24 (store): the cites of `server/request-auth.ts` move again
+  (list below). Applied.
+- Batch 23 (automations): the owner trust by default on a server that is
+  not a hosted workspace (`server/request-auth.ts:126`). Section 1 of this
+  file already says it, and the line does not move. Not applied: the note
+  is for `security-model.md` and `headless-server.md`.
+
+### 6. Problems of `changelog.md` section 5
+
+| Problem | In this range | Where |
+|---|---|---|
+| A secret or an access right in the wrong place | Fixed: a host in an octal or hex form reached an address outside the list. Fixed: a redirect carried the code or the secret. Fixed in part: an old config file kept a mode that everyone could read. Still open: every bot reaches every listed site. Still open: a new code replaces the narrowed list of the connector | `shared/network-sites.ts:28-33`; `scripts/network-connector.mjs:80`, `:130`, `:144-147` |
+| A turn or a wait that does not end | The connector stops on a Cloud that does not read, and does not dial again | `scripts/network-connector.mjs:157-159` |
+| The same work done two times, or lost | A stored site in an old form routes nothing, with no notice | `server/network-connectors.ts:216-217` |
+| A file written over after a failed read | No change. P1544 stays | `server/network-connectors.ts:72-74` |
+| The approval model changed | No | |
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684` (hunk headers of `git diff -U0`):
+
+- `server/request-auth.ts` (843 lines): lines up to 337 do not move. Each
+  line from 338 moves by 5, from 414 by 6, and from 579 by 9. So
+  `:352-354` is `:357-359`, `:383-384` is `:388-389`, `:402-404` is
+  `:407-409`, `:464` is `:470`, `:587-594` is `:596-603`, `:706-709` is
+  `:715-718`, `:741` is `:750`, `:762-765` is `:771-774`, `:794-796` is
+  `:803-805`, `:797-820` is `:806-829`, `:810-813` is `:819-822`,
+  `:815-823` is `:824-832`, `:827-833` is `:836-842`. `:26-28`, `:43-68`,
+  `:83-85`, `:104-127` and `:206-209` do not move.
+- `server/routes/bot-messages.ts` (963 lines): each line from 47 moves by
+  2, from 69 by 4, from 192 by 7, from 345 by 26, from 494 by 27 and from
+  556 by 45. So `:156-172` is `:160-176`, `:156-417` is `:160-443`,
+  `:218-220` is `:225-227`, `:226-245` is `:233-252`, `:254-257` is
+  `:261-264`, `:289-291` is `:296-298`, `:316` is `:323`, `:325` is
+  `:332`, `:359-383` is `:385-409`, `:365` is `:391`, `:375` is `:401`,
+  `:380-381` is `:406-407`, `:382` is `:408`.
+- `shared/network-sites.ts` (66 lines): `siteMatches` is `:52-66` (its
+  comment is `:50-51`), not `:34-48`.
+- `server/bot-box/egress-gate.ts`: each line from 64 moves by 7.
+  `:77-80` is `:84-87`, `:101` is `:108`, `:101-117` is `:108-124`,
+  `:140` is `:147`, `:140-152` is `:147-159`.
+- `server/index.ts` (15,150 lines): each line from 453 to 8077 moves by
+  -1. Lines from 8078 do not move. So `:754` is `:753`, `:1051-1065` is
+  `:1050-1064`, `:1615-1640` is `:1614-1639`, `:1879-1885` is
+  `:1878-1884`, `:2188-2191` is `:2187-2190`, `:7578` is `:7577`, and
+  `:8126`, `:11896`, `:14598-14622` and `:14947-14950` do not move.
+- `server/network-connectors.ts`, `server/routes/network-connectors.ts`,
+  `server/network-route.ts`, `server/guarded-requests.ts`,
+  `server/external-runtime.ts`, `server/admission.ts`,
+  `server/routes/tasks.ts` and `server/host/bot-access-gate.ts`: no change.
+
+### Not verified
+
+- Whether the window of an admin shows a stored site that no longer
+  parses.
+- Whether the side of the Cloud limits what waits unsent for a connector
+  that does not read. Only the side of the connector was read.
+- How long the new secret stays in an old file with a wide mode before the
+  `chmod` (`scripts/network-connector.mjs:145-147`).

@@ -7,7 +7,12 @@ it has no step of [`../../plan/README.md`](../../plan/README.md) yet. A port
 goes to `bot-core` (the provider trait, the lookup rules and the stored
 credentials) and to a crate that does I/O for the two providers (section 7).
 
-- **Reference commit:** five commits.
+- **Reference commit:** six commits.
+  - Updated on 2026-12-07 (batch 24) to commit `741b0e8684`, the `main`
+    of the reference after v0.1.198, with no tag. The section "Changes
+    up to `741b0e8684` (after v0.1.198)" at the end of this file says
+    that no commit of the range changes the Vault code. It adds the fix
+    of the secret-card verbs (`3da2f0278f`) and maps the cited lines.
   - Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The
     section "Changes up to `68e42e6e61` (v0.1.198)" lists the changes,
     with lines at `68e42e6e61`. Three readers read the two commits that
@@ -2062,3 +2067,57 @@ for this file are already in it (see the section "Changes up to
    (`:266`). So one failure can show a held value in the first line of a run
    and hide it in the line after a retry. How often the two texts differ
    for a person was not checked.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (2026-12-07, the
+`main` of the reference after the tag v0.1.198 = `68e42e6e61`, with no
+tag). Batch 24 found no commit of the range `68e42e6e61..741b0e8684` that
+changes the Vault code, the two Bitwarden providers or the masks. One
+commit changes the card that a Vault pick answers.
+
+1. **The card of "Use a saved one"** (`3da2f0278f`). The pick of a saved
+   secret already checked the thread and the person of the conversation
+   (`server/routes/secret-cards.ts:60-62`). It then resumes the card by
+   itself (`server/host/secret-cards.ts:303`, `:319`). The fix adds the
+   same two checks to the verbs `provided`, `resume` and `dismiss` of the
+   same card (`server/routes/secret-cards.ts:121-123`). So another member
+   can no longer dismiss a card that waits for a Vault pick of its
+   person. Details: [`security-model.md`](security-model.md), section
+   "Changes up to `741b0e8684`", part 2.
+2. **A note that this file has already.** The two masks of the error line
+   of a routine run (batch 23 note of the `automations` reader) are in the
+   batch 23 section. `server/routine-lines.ts`, `server/routine-recovery.ts`
+   and `shared/redact.ts` have no diff in the range, so its lines stay.
+3. **Problems of `changelog.md` section 5.** "A secret or an access right
+   in the wrong place": item 1. No other theme of section 5 is in the
+   range for this feature.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, for each file that this file cites and
+that changed. Other groups own the commits. This batch did not read their
+behaviour.
+
+| File (lines at `741b0e8684`) | Rule | Commits |
+|---|---|---|
+| `scripts/ci-scope.mjs` (714) | from 174: +1, from 212: +2 | `8b86feb987`, `c39e2af3fd` |
+| `scripts/testing/cloud-send-fixture.ts` (657) | from 90: +5, from 430: +6, from 438: +7, from 477: +11, from 600: +15 | `8b86feb987` |
+| `server/config.ts` (1191) | from 33: +1, from 514: -1, from 671: +0 | `ae6bcd3537` |
+| `server/index.ts` (15150) | from 453: -1, from 5301: -2, from 5311: -1, from 8079: +0 | `3541e318b8`, `2c91b4e170`, `933a6414a6`, `3f823c0fb7`, `2d13d4193d`, `93a473ee5d`, `482be8c488`, `4632e41b01`, `e0c9e88c80`, `cfb53c5be4`, `7b94f66a10`, `7724310fa8`, `a45456b805`, `941cbffb64`, `bb49abefd7`, `442707e6ad`, `6cd9fd92ae` |
+| `server/request-auth.ts` (843) | from 338: +5, from 414: +6, from 579: +9 | `258bb4dfda`, `482be8c488` |
+| `server/system-prompt.ts` (362) | edits in place, no shift | `442707e6ad` |
+
+- The cites at `68e42e6e61` of `server/index.ts` move by -1:
+  `:749` is `:748`, `:2740` is `:2739`, `:3922` is `:3921`.
+- `server/vault-store.ts`, `server/secret-vault.ts`,
+  `server/bot-logins.ts`, `server/login-fill.ts`,
+  `server/browser-secret-hold.ts`, `server/browser/login-frames.ts`,
+  `server/vault/providers.ts` and `server/host/secret-cards.ts` have no
+  diff in the range.
+- The complete read of this file (pass 2) found no other statement that
+  the range makes wrong. `server/request-auth.ts` still has no client row
+  that names `/api/logins` or `/api/vault` (a grep at `741b0e8684`).
+  The two script files above change only for the moves of a bot between
+  places (`8b86feb987`, `c39e2af3fd`). The fake `bw` of the fixture
+  (`:156-166` at `42f86aefd`) is now `:162-172`.

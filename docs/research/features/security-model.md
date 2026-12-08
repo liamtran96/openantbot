@@ -8,8 +8,15 @@ access, sign-in to a hosted workspace fails closed. Part 11 of
 [`../../plan/README.md`](../../plan/README.md). This file is the input for
 `docs/threat-model.md`, which the plan requires before step 9.
 
-Read at nine commits:
+Read at ten commits:
 
+- Updated on 2026-12-07 to commit `741b0e8684` (the `main` of the
+  reference after v0.1.198, with no tag), batch 24: the section "Changes
+  up to `741b0e8684` (after v0.1.198)", at the end of this file. It reads
+  three commits: the Sentinel path rule (`3ecad1cabe`), the own-person
+  rule of a secret card (`3da2f0278f`) and the scope of a Skill Burger
+  route (`258bb4dfda`). It describes `server/sentinel/paths.ts` for the
+  first time, and applies the notes of batch 23.
 - Updated on 2026-12-07 at commit `68e42e6e61`, the tag v0.1.198 (batch
   23): the section "Changes up to `68e42e6e61` (v0.1.198), batch 23", at
   the end of this file, brings in the notes of batches 20 to 22 that were
@@ -679,6 +686,12 @@ section is at `b73c43d5e`.
    a loopback caller with the desktop main mark, no service trust and no
    paired device (`server/move-back.ts:65-68`). A reply never quotes the
    file. [`write-only-secrets.md`](write-only-secrets.md) has the details.
+   (Changed at `741b0e8684`, see the section "Changes up to `741b0e8684`",
+   part 4, item 7: the route stays for the desktop main process only. A
+   `SIGHUP` signal now also reloads the file, on each server that is not a
+   Cloud and not a hosted workspace and not on Windows
+   (`server/config-reload.ts:190-203`, `server/index.ts:12182`,
+   `4632e41b01`).)
 4. **`ws` 8.23.0** (`fca6bf9f7`). The server and the relay take `ws` 8.23.0
    for "memory exhaustion via unbounded automatic pong responses
    (GHSA-37g9-w4hg-h9qr)", as the commit message says
@@ -938,7 +951,11 @@ relay of this range are in other blocks of this update.
       still has its credential, egress and harness sockets
       (`server/bot-box/box.ts:391-400`).
    4. The rules of an ask (`server/drivers/claude-asks.ts:40-91`): an ask
-      with no active turn gets a system reply and no card (`:51`). A
+      with no active turn gets a system reply and no card (`:51`).
+      (Changed at `741b0e8684`, see the section "Changes up to
+      `741b0e8684`", part 4, item 8: an ask whose signal is already
+      aborted also gets a system reply and no card, `b31aa2c54f`. The
+      line stays `:51`.) A
       permission ask is denied after 15 minutes, with source `timeout`
       (`:46`, `:62`). A question has no time limit. Only an answer with
       source `user` fills the answers of a question (`:111-112`).
@@ -1019,6 +1036,11 @@ These facts come from the read of `6b6bc5ba67`, `e81a414a77` and
   (`server/places/place-proxy.ts:26`); the comment: "an own server's key is refused until this server can tell that
   server is the person's own; whatever names one is answered here and never forwarded" (`:24-25`). Sessions are kept
   per place (`:251`).
+  (Changed at `741b0e8684`, see the section "Changes up to `741b0e8684`",
+  part 4, item 6: `c39e2af3fd` removes `ACCEPTED`. The proxy now forwards
+  the key of an own server while the desktop main process has given a
+  session for it over the private port. The proxy refuses a key with no
+  session (`server/places/place-proxy.ts:19-22`, `:489-491`, `:501-503`).)
 - **A dropped store would have leaked private threads.** The commit that drops the SQLite registry says "backups copied
   private threads raw" (c986ae827f message). It never shipped (no release note, not at the tag).
 
@@ -1046,7 +1068,12 @@ Each line number is at `26a102f16`. Item 8 above has the Claude asks
   stops using is revoked (`server/bot-box/broker-mcp.ts:26-39`;
   `511f982d56`, `d45191b754`, v0.1.194). The own MCP keys of a Team Cloud
   member (`people-connections/`, `server/team-connections.ts:7-8`) fire
-  no revoke.
+  no revoke. (Changed at `741b0e8684`, see the section "Changes up to
+  `741b0e8684`", part 4, item 7: a change of `resultBudget` alone no
+  longer revokes a token, and a reload of `config.json` revokes as a save
+  does. The compare is now `server/bot-box/broker-mcp.ts:34-44`, the save
+  hook `:47-49` and the reload `server/config-reload.ts:153`,
+  `4632e41b01`.)
 - **Research access.** Each request of a research call checks the key
   and the switch of the bot again (`server/routes/x-research.ts:138-148`;
   `8a134cf650`, v0.1.194).
@@ -1460,7 +1487,7 @@ the last. The line counts come from `wc -l`.
 | | `server/credential-env.ts` | 106 |
 | | `server/session-credentials.e2e.test.ts` | 202 |
 | | `server/host/secret-cards.ts` | 692 |
-| | `server/routes/secret-cards.ts` | 179 |
+| | `server/routes/secret-cards.ts` | 179 (181 at `741b0e8684`) |
 | 5 Full access | `server/auto-approve.ts`, `auto-approve.test.ts` | 165, 221 |
 | | `server/approval-mode.test.ts` | 194 |
 | | `packages/phone-protocol/src/approval-mode.ts` | 112 |
@@ -1653,7 +1680,9 @@ server run from source with owner trust and `OMB_DEV_TRUST_LOCAL_BROWSER=1`
    4. A `restricted` reason (link sessions, a Team Cloud move-in): 403
       (`:692-693`).
    5. A missing scope: 403. A route not in `CLIENT_ALLOW` needs `admin`.
-      This is default deny (`:694-697`, `:310`).
+      This is default deny (`:694-697`, `:310`). The rows match the
+      encoded path, with its percent escapes (see "Changes up to
+      `741b0e8684`", part 3).
    6. Renew the session, except for a stream ticket (`:699`).
 3. **A credential that is not valid** gives 401. It never falls back to
    loopback (`:704-708`).
@@ -2638,7 +2667,9 @@ corrects the claims that changed. The report is
    audience only to the team bots that the person may chat with. It does
    this only from a chat private to that person, and only for a request of
    that person. It never widens what the person can do. A bridge across linked
-   departments carries nothing of the sender's people (`:8-10`).
+   departments carries nothing of the sender's people (`:8-10`). The
+   department bridge is a separate rule with no person check (see
+   "Changes up to `741b0e8684`", part 4, item 3).
 10. **The "also" rule of a team lapses.** The kept team rules only restrict,
     so they never lapse. The `also` list widens, so it holds only while the
     admin portal confirmed the rules recently
@@ -2735,3 +2766,459 @@ The `server/drivers/claude-background.ts:30-38` row of "Changes up to
 two inputs of `backgroundIsolated` (`:36-38`) keep the old claim: a call on
 a self-hosted server whose box is on is always isolated. The driver passes
 `botBox.hardensServerReads()` (`server/drivers/claude.ts:1655`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (2026-12-07, the
+`main` of the reference project after the tag v0.1.198 = `68e42e6e61`).
+That commit has no tag and no release. Batch 24 reads three commits of the
+range `68e42e6e61..741b0e8684` that change the security model. It also
+applies the notes that batch 23 and the first wave of batch 24 left for
+this file. The report is `.research/security.md` in the worktree
+`update-security-b24`.
+
+| Change | Commit | File and line | Part below |
+|---|---|---|---|
+| A child whose name starts with two dots (`..notes`) is inside its folder | `3ecad1cabe` | `server/sentinel/paths.ts:53-57` | 1 |
+| The "own person" rule of a secret card also guards `provided`, `resume` and `dismiss` | `3da2f0278f` | `server/routes/secret-cards.ts:116-123` | 2 |
+| The client rows of a Skill Burger match only a real skill name | `258bb4dfda` | `server/request-auth.ts:338-341`, `:583-587` | 3 |
+| Four changes of other groups that make older statements of this file wrong: the places proxy, the reload of `config.json`, a cancelled Claude ask, the doctor list | `c39e2af3fd`, `4632e41b01`, `b31aa2c54f`, `acc5b71bd6` | `server/places/place-proxy.ts:489-491`, `server/config-reload.ts:153`, `server/drivers/claude-asks.ts:51`, `server/doctor/checks/secret-modes.ts:15-16` | 4 (items 6 to 9) |
+| Facts that the other subgroups of this group found in their own commits | `f412c1eb48`, `0d72f9bb76`, `482be8c488`, `33902d9563` | in part 8 | 8 |
+
+### 1. Sentinel paths, and the rule "inside a folder"
+
+**What Sentinel is.** Sentinel is a command of the reference project that
+scans the data folder and writes "issues" to a folder of its own
+(`server/sentinel/cli.ts:119-125`). It can also run on a schedule as a
+service (`server/service-cli.ts:136-152`). No research file cited
+`server/sentinel/paths.ts` before this batch. This batch read its 57 lines.
+
+1. **Sentinel never writes where it reads.** The comment of the file says
+   so, and it adds that backups never carry these files
+   (`server/sentinel/paths.ts:1`).
+2. **The default folder of the issues** (`defaultSentinelOut`, `:9-19`):
+   - macOS: a folder in `~/Library/Application Support` (`:12`).
+   - Windows: a folder in `%LOCALAPPDATA%`, else in `~/AppData/Local`
+     (`:13`).
+   - Other systems: a folder in `$XDG_STATE_HOME`, else in
+     `~/.local/state` (`:14`). The server uses `XDG_STATE_HOME` only when
+     it is an absolute path (`:11`).
+   - The folder name is fixed (`:7`). The default data folder in the home
+     folder uses that folder directly (`:17`). Each other data folder gets
+     a subfolder `data-<12 hex characters>` from the SHA-256 of its
+     resolved path (`:18`). So two data folders never write into one set
+     of issues (`:15`).
+3. **A link is judged by where it leads** (`resolveThroughLinks`,
+   `:22-35`). The function takes the real path of the deepest part that
+   exists, and adds the missing parts after it. When no part exists, it
+   gives the resolved path (`:30`).
+4. **The refusals of a folder for the issues** (`outRefusal`, `:45-51`):
+   - a folder inside a git repository, because issues name bots and
+     threads (`:44`, `:48`). `enclosingRepo` looks for `.git` in each
+     parent folder (`:37-42`);
+   - a folder inside the data folder, links followed on both sides
+     (`:49`).
+   The CLI and the service installer both call it before a scan or an
+   install (`server/sentinel/cli.ts:119`, `server/service-cli.ts:152`).
+5. **The test "inside"** (`isInside`, `:53-57`). It takes the path from the
+   parent to the child (`:55`). The child is inside when that path is
+   empty, or when it is not `..`, does not start with `..` and a separator,
+   and is not absolute (`:56`).
+
+**The fix** (`3ecad1cabe`, 2026-12-07). Before the fix, `:56` refused each
+relative path that starts with the two characters `..`. So a child named
+`..notes` counted as outside its folder. The commit message names two
+results:
+
+- `outRefusal` did not refuse an issue folder `<data folder>/..notes`. So
+  Sentinel could write its issues into the data folder that the check
+  protects.
+- `cloud-computer-files` refused a real file named `..notes` in the working
+  folder of a bot (`server/cloud-computer-files.ts:70-72`, `:86`). The
+  same function already refuses a path with a `..` part (`:65`).
+
+The other callers of `isInside` also change. This batch read them:
+
+- `server/native-skills.ts:69-71`: a skill folder that leads into
+  `<data folder>/..x` was not left out of the project skills. Now it is.
+- `server/native-skills.ts:108-109`: a turn folder in `<data folder>/..x`
+  got the project skills. Now it gets none.
+- `server/native-skills.ts:122`: the list of skills in a Local VM.
+
+The new tests: `..notes` is inside on Linux and on Windows. `..`,
+`../omb-other/x` and `..\x` are outside (`server/sentinel/paths.test.ts:28-33`).
+
+**The same rule in other files.** Two other copies already had the
+correct rule: `containedBy` (`server/message-file.ts:332-335`) and the
+`isInside` of the saved steps (`server/skill-burger/executors.ts:23-26`).
+A search of `server/` (no tests) finds 29 lines in 26 files that still
+use the old rule `startsWith("..")`. The search leaves out three lines
+that are not this rule (`server/testing/fake-smtp.ts:93`,
+`server/browser/cookies/testing/fixtures.ts:16`,
+`server/doctor/backup.ts:77`). Two kinds of result are possible:
+
+- **Fail closed.** A real child named `..x` is refused. Most sites are
+  this kind when "inside" allows the work.
+- **Fail open.** "Outside" is the branch that allows the work. This batch
+  read three such sites:
+  - `server/bot-cwd.ts:49-53`: the folder of a turn is refused when it is
+    inside the data folder. A folder `<data folder>/..x` passes as a
+    project folder.
+  - `server/host/engine-session-sweep.ts:294-296`: a root of an engine
+    session counts as outside the data folder. So the sweep skips the
+    check `plainlyUnder` for it.
+  - `server/host/delete-leftovers.ts:309`: the same for the removal of
+    ended engine sessions. That root also skips `realFolder`.
+
+  The turn folder of `bot-cwd.ts` is a folder that a person or a bot
+  names. The roots of the two cleanups come from the engine environments
+  of the server (`server/index.ts:11916`), not from a bot. Each fail-open
+  case needs a folder whose name starts with `..` under the data folder.
+  This batch did not check if a bot can make one, so these are facts of
+  direction, not tested leaks. The other
+  26 lines were not read for their direction (section "Not verified" of
+  this part).
+
+### 2. A secret card answers only to its own person
+
+A secret card is the card where a person types a secret for a bot
+(section 3.8). Its rule is stricter than the rule of other cards: "only
+the conversation's own person, never another member or an admin on their
+behalf" (`server/routes/secret-cards.ts:25`).
+
+**The rule** (`codedSecretAnswerRefusal`, `:26-33`):
+
+1. A loopback caller under `service` trust: refused. Other loopback
+   callers: allowed (`:27`).
+2. A personal Cloud: only an admin session (`:29`).
+3. A place that only one person uses: allowed (`:30`).
+4. A conversation that names its person: only that person, also not an
+   admin (`:31`).
+5. A shared conversation with no person: only an admin (`:32`). This text
+   is plain English, with no error key.
+
+**The routes of a card**, at `741b0e8684`:
+
+| Verb | Check of the thread | Own-person rule | Scope |
+|---|---|---|---|
+| `GET .../saved`, `POST .../use` | `:60` | `:61-62` | admin (`:52`) |
+| `POST .../save` | `:76` | `:77-78` | client (`server/request-auth.ts:445`) |
+| `POST .../provide` (a paired phone) | none | only for a custom secret (`:102-105`) | admin |
+| `POST .../provided` | `:121` | `:122-123` | admin |
+| `POST .../resume`, `.../dismiss` | `:121` | `:122-123` | client (`server/request-auth.ts:443`) |
+
+**The fix** (`3da2f0278f`). Before the fix, the branch of `provided`,
+`resume` and `dismiss` checked neither the thread nor the person. So on a
+Team Cloud a member who sees a shared conversation could dismiss the
+pending card of another person, or resume the bot of that person after a
+secret was saved. An admin could also mark the card of another person as
+provided. Now the branch gives 404 for a thread that the session cannot
+see, and 403 for another person, before it reads the state of the phone
+or changes the card (`:121-123`). The new tests cover each of the three
+verbs, for another member and for a hidden thread
+(`server/routes/secret-cards.test.ts:127-163`).
+
+Facts that stay:
+
+- `secretMessage` reads the card before the check of the thread (`:120`).
+  The route gives nothing of it before the check.
+- The three verbs read the body with no check of the content type
+  (`:118`). `save` and `use` take only JSON (`:56`, `:72`).
+- `provide` checks the person only for a custom secret, and never checks
+  the thread (`:102-105`). It is not a client route, and the comment says
+  that only the embedded desktop server can open its envelope (`:84`).
+  This batch did not check if a shared server can reach this branch.
+
+### 3. The scope of a Skill Burger route
+
+1. The gate checks the scope on `url.pathname` (`server/request-auth.ts:740`,
+   `:771`). That path still has its percent escapes. `requiredScope` gives
+   `client` only for a row of `CLIENT_ALLOW`, else `admin` (`:596-603`).
+2. The Skill Burger handler decodes the name part of the path
+   (`server/skill-burger/routes.ts:204`). Then it chooses a branch by the
+   end of the decoded text: `/fix` (`:206`), `/paths` (`:226`) and `/runs`
+   (`:246`).
+3. **The fix** (`258bb4dfda`). Before, the client rows used `[^/]+` for
+   the name. So `GET /api/skill-burgers/<name>%2Fruns` matched the row of
+   one name and got `client`. The plain `/runs` path needs `admin`. Now
+   the rows use the real shape of a skill name, lowercase letters, digits
+   and single hyphens (`server/request-auth.ts:338-341`, `:583-587`), as in
+   `shared/skill-md.ts:7`. A percent escape cannot match that shape, so an
+   encoded name falls to the default `admin`.
+4. **What a client could reach before.** Only the list of runs, which the
+   handler already filters to the bots that the session can see
+   (`server/skill-burger/routes.ts:246-250`). `PATCH`, `DELETE` and `GET`
+   of an encoded name reach `readAt`, which refuses a name that is not a
+   skill name (`server/skill-burger/store.ts:49-50`). `POST <name>%2Fpaths`
+   matched no row before the fix either.
+5. The audit plan of admin changes uses `requiredScope` too
+   (`server/admin-audit-plan.ts:24`). So an encoded `PATCH` or `DELETE` is
+   now audited as an admin change.
+6. At `741b0e8684` no other row of `CLIENT_ALLOW` uses `[^/]+`. The handler
+   still decodes and then chooses a branch.
+
+### 4. Notes of other batches, checked at `741b0e8684`
+
+1. **The bot of a stored message for the mask.** A stored bot message
+   with no author takes its bot from `botByThread`
+   (`server/store.ts:1122`, `:1144`, `:1242`). A room thread belongs to no
+   bot, so the lookup gives nothing (`server/thread-bot-index.ts:11-16`).
+   The mask then has no bot id and masks every held value
+   (`shared/redact.ts:151-157`, `server/message-redaction.ts:8-10`). The
+   live events of a room thread use the room speaker as the bot
+   (`server/index.ts:6236`). The index names a known open risk: two bots
+   with one thread id can give the wrong bot until the list changes
+   (`server/thread-bot-index.ts:25-26`). The memory file is masked for its
+   own bot, and it "travels in backups" (`server/workspace.ts:200-201`).
+2. **The SDK coding engine controls this computer only at Full access.**
+   The driver sets `localComputerFullAccessOnly`, because "the SDK raises
+   no approval requests" (`server/drivers/grok-build/driver.ts:194-195`,
+   `b1eed9b1cb`, v0.1.196). `localComputerAllowed` allows this computer for
+   such an engine only at `full` (`server/local-routing.ts:17-20`). The
+   ACP core refuses the turn in other cases
+   (`server/drivers/acp/core.ts:862-864`). After v0.1.198, `93a473ee5d`
+   also clears a saved "This computer" when the level goes below Full
+   (`server/routes/bot-patch.ts:655-675`, `server/local-routing.ts:22-29`).
+   Another group owns that commit.
+3. **The department bridge is a separate rule from the person rule.** A
+   hand-off past the audience is `listed` when the person of the chat may
+   use the target and asked for it, or when `crossDepartment` is true
+   (`server/host/personal-reach.ts:65-66`). `crossDepartment` needs all
+   of these (`packages/phone-protocol/src/departments.ts:193-207`,
+   `server/index.ts:3685`):
+   - the two bots are different, not hidden and not the default bot
+     (`:198-199`);
+   - an admin turned on department coordination, the two bots are in one
+     department and one of them is the Chief, or the two departments are
+     linked (`:201-202`);
+   - in the mode `chiefs`, one of them is a Chief (`:203-204`);
+   - the department wall allows the pair (`allowsByDepartment`,
+     `server/index.ts:3685`).
+
+   The bridge has no check of a person. Its own invariant is that the
+   work "carries nothing of the sender's people": a thread private to
+   nobody, no connections, vault or lent computer of a person, and not
+   the level or the folder of the sender
+   (`server/host/personal-reach.ts:6-10`). This batch did not find a path
+   where a bridged hand-off reaches the data of a person.
+4. **A side question has one owner for all loopback callers.** The facts
+   of the section "Changes up to `26a102f16`" stay
+   (`server/side-conversations.ts:34-36`, `:45`). The client rows are now
+   `server/request-auth.ts:408-409`.
+5. **A phone in the `client` scope cannot report presence.** The route
+   `PUT /api/push/presence` (`server/routes/phone-push.ts:52-68`,
+   `cfb53c5be4`) has no row in `CLIENT_ALLOW`. The rows of a phone are
+   `:370-375`. So the default deny gives `admin` (`:596-603`). The rule
+   fails closed. This batch did not check which scope a paired phone has.
+
+The complete read of this file (pass 2) found four more changes of the
+range that make an older statement of this file wrong or incomplete.
+Other groups own these commits. Notes at the older statements point here.
+
+6. **The places proxy takes the key of an own server** (`c39e2af3fd`,
+   "behind a flag", 2026-12-07). The set `ACCEPTED` (only the Cloud
+   place) is gone.
+   - The desktop main process gives a session for a place over the
+     private port (`server/places/place-proxy.ts:4`, `:140`).
+     `setSession` now keeps a session for each place key (`:501-503`).
+   - The proxy forwards a request for an own server only while it has a
+     session for that key. A key with no session gets 404
+     `place_unsupported` (`:489-491`). The comment: "this server cannot
+     tell whose a server is; the desktop app can
+     (electron/own-places.mjs)" (`:20`).
+   - The caller rule does not change: only the app's own window
+     (`ownWindow`, `:294-296`).
+   - A 401 from an own server drops its session and ends its streams at
+     once (`spent`, `:286-292`).
+   - So the trust of this path moves to the desktop list of own places.
+     The section "Changes up to `2bd09a761d`" says that this list still
+     names a server where a guest can sign in. This batch did not read
+     `electron/` (backend only), so how the flag gates the list is not
+     verified.
+7. **A reload of `config.json` revokes the changed MCP grants, and a
+   signal can start it** (`4632e41b01`).
+   - `reloadConfig` now revokes the broker tokens of each changed or
+     removed MCP server when it applies `mcpServers`
+     (`server/config-reload.ts:153`). Before, the reload of the desktop
+     menu applied `mcpServers` with no revoke. Only a save revoked.
+   - The compare leaves out `resultBudget`, so a change of that field
+     alone revokes nothing (`server/bot-box/broker-mcp.ts:34-38`,
+     `:41-44`). The save hook uses the same function (`:47-49`).
+   - `SIGHUP` reloads the file on a server that is not a Cloud and not a
+     hosted workspace, and not on Windows
+     (`server/config-reload.ts:190-203`, `server/index.ts:12182`). The
+     CLI `serve` passes a `SIGHUP` to its child (`server/cli.ts:803`, `:805`).
+     The route `POST /api/config/reload` stays for the desktop main
+     process only (`server/routes/config-reload.ts:14`, `:24`).
+   - A process that can send the signal runs as the same user, and that
+     user can already write `config.json`. So the signal adds no new
+     trust border.
+8. **A Claude ask whose turn is already cancelled gets no card**
+   (`b31aa2c54f`). The check of an ask now also reads `signal?.aborted`
+   (`server/drivers/claude-asks.ts:51`). Such an ask gets the system reply.
+9. **The doctor list of private files has the mailbox key and its blob**
+   (`acc5b71bd6`). `email-key` and `email.json.enc` are in `SECRET_FILES`
+   (`server/doctor/checks/secret-modes.ts:15-16`,
+   `server/email/store.ts:12-13`). The comment: "The mailbox store's key
+   unseals every saved mailbox password, and the blob is those
+   passwords" (`secret-modes.ts:14`). The key stays beside the blob, as
+   the Vault key does (section 3.8).
+
+### 5. Problems of `changelog.md` section 5
+
+- **A secret or an access right in the wrong place.** All three commits
+  are this theme. Each one fixes one copy of a rule that the code keeps in
+  more than one place: the "inside" rule (29 old copies), the own-person
+  rule of a card (three routes), and the scope of a path (an encoded path
+  against a decoded handler).
+- No commit writes a file after a failed read, adds a wait, does work two
+  times, changes the approval model, or removes a feature.
+
+### 6. Corrections in place
+
+- Section 3.3, item 2.5: a note says that the scope is checked on the
+  encoded path.
+- Item 9 of "New facts" of the batch 23 section: a note points to part 4,
+  item 3.
+- Section 2 lists `server/routes/secret-cards.ts` with 179 lines. It has
+  181 at `741b0e8684`.
+- Section "Changes up to `b73c43d5e`", item 3 (the reload of the settings
+  file): a note points to part 4, item 7.
+- Section "Changes up to `26a102f16`", item 8.4 (the rules of a Claude
+  ask): a note points to part 4, item 8.
+- Section "Changes up to `26a102f16`", the block of secret scrubs, "Old
+  MCP grants": a note points to part 4, item 7.
+- Section "Changes up to `26a102f16`", the block of the Rust relay, "The
+  places proxy refuses an own server for now": a note points to part 4,
+  item 6.
+
+### 7. Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, for each file that this file cites and
+that changed. Other groups own the commits that are not in the table at
+the top. This batch did not read their behaviour.
+
+| File (lines at `741b0e8684`) | Rule | Commits |
+|---|---|---|
+| `relay/package.json` (30) | from 27: +1 | `db4cb9d9ba` |
+| `relay/rust/src/server.rs` (922) | from 31: +3, from 200: +24, from 538: +27, from 664: +29, from 667: +31, from 713: +50, from 721: +54, from 726: +61 | `c726416471` |
+| `relay/rust/src/splice.rs` (873) | from 124: +2, from 257: +7, from 329: +8, from 340: +9, from 350: +12, from 361: +13, from 371: +14, from 377: +15, from 388: +13, from 397: +6, from 406: +49, from 418: +53, from 420: +56, from 473: +59, from 492: +60, from 519: +61, from 538: +62, from 551: +63, from 559: +64, from 572: +65, from 580: +66, from 585: +67, from 592: +68, from 600: +69, from 606: +70, from 616: +73, from 642: +74, from 650: +75, from 665: +76, from 673: +77, from 723: +89, from 730: +96, from 737: +95, from 738: +96, from 740: +97 | `c726416471` |
+| `server/bot-box/box.test.ts` (555) | from 77: +2, from 97: +21 | `6e6417413f`, `4ff873bdc5` |
+| `server/bot-box/box.ts` (554) | from 179: +2, from 184: +4 | `6e6417413f`, `4ff873bdc5` |
+| `server/bot-box/broker-mcp.ts` (114) | from 34: +12, from 39: +10 | `4632e41b01` |
+| `server/bot-box/egress-gate.ts` (192) | from 64: +7 | `e46ad1b918` |
+| `server/cli-probe.ts` (96) | from 8: +1, from 10: +5, from 57: +16 | `1257c5152e` |
+| `server/cli.ts` (1052) | edits in place, no shift | `4632e41b01`, `0d72f9bb76` |
+| `server/data-format.ts` (145) | from 112: +2 | `1796a926ac` |
+| `server/doctor/checks/secret-modes.test.ts` (43) | from 6: +1 | `acc5b71bd6` |
+| `server/doctor/checks/secret-modes.ts` (53) | from 8: +1, from 14: +3 | `acc5b71bd6` |
+| `server/drivers/acp/core.ts` (1514) | edits in place, no shift | `1257c5152e`, `38138f8d0e` |
+| `server/drivers/claude-asks.ts` (161) | edits in place, no shift | `b31aa2c54f` |
+| `server/drivers/claude.ts` (1794) | edits in place, no shift | `3cb7826dba` |
+| `server/drivers/grok-build/driver.ts` (278) | from 15: +1, from 26: +10, from 153: +17, from 155: +22, from 163: +24, from 184: +28, from 227: +35, from 232: +36 | `c432fe4df9` |
+| `server/drivers/pi.ts` (1000) | edits in place, no shift | `1257c5152e` |
+| `server/host/browser.test.ts` (931) | from 11: +1, from 173: +4 | `a4962d2749` |
+| `server/host/browser.ts` (998) | from 14: +2, from 165: +12, from 181: +13, from 717: +15, from 720: +34 | `6cd9fd92ae` |
+| `server/index.ts` (15150) | from 453: -1, from 5301: -2, from 5311: -1, from 8079: +0 | `3541e318b8`, `2c91b4e170`, `933a6414a6`, `3f823c0fb7`, `2d13d4193d`, `93a473ee5d`, `482be8c488`, `4632e41b01`, `e0c9e88c80`, `cfb53c5be4`, `7b94f66a10`, `7724310fa8`, `a45456b805`, `941cbffb64`, `bb49abefd7`, `442707e6ad`, `6cd9fd92ae` |
+| `server/places/place-proxy.ts` (533) | from 18: +5, from 31: +2, from 86: +11, from 139: +12, from 256: +15, from 269: +24, from 275: +27, from 368: +28, from 386: +29, from 460: +28, from 461: +31, from 475: +32 | `c39e2af3fd` |
+| `server/procs.ts` (738) | from 33: +1, from 570: +2, from 588: +3 | `1257c5152e` |
+| `server/request-auth.test.ts` (1037) | from 104: +13 | `258bb4dfda` |
+| `server/request-auth.ts` (843) | from 338: +5, from 414: +6, from 579: +9 | `258bb4dfda`, `482be8c488` |
+| `server/routes/bot-messages.ts` (963) | from 47: +2, from 69: +4, from 192: +7, from 345: +26, from 494: +27, from 556: +45 | `81a5674fea`, `3f823c0fb7`, `482be8c488` |
+| `server/routes/bot-patch.ts` (885) | from 48: +1, from 654: +22 | `93a473ee5d` |
+| `server/routes/event-feed.ts` (65) | edits in place, no shift | `9432e777e5` |
+| `server/routes/instances.ts` (709) | from 114: +15 | `adbf675dcf` |
+| `server/routes/secret-cards.ts` (181) | from 122: +2 | `3da2f0278f` |
+| `server/routes/update-check.ts` (121) | from 97: +2, from 99: +3 | `2c91b4e170` |
+| `server/store.ts` (2246) | edits in place, no shift | `6d20303b69`, `5fba4afc6a` |
+| `server/user-errors.ts` (323) | from 82: +1, from 127: +4 | `c39e2af3fd`, `f412c1eb48` |
+
+Cites that move. The cites of the batch 23 section come first. The
+rows after them come from the complete read (pass 2):
+
+| Cite (at `68e42e6e61` unless the row says otherwise) | Line at `741b0e8684` |
+|---|---|
+| `server/request-auth.ts:706-709` | `:715-718` |
+| `server/request-auth.ts:693-720`, `:794-796` | `:702-729`, `:803-805` |
+| `server/request-auth.ts:126`, `:83-85` | no change |
+| `server/routes/bot-patch.ts:701-702`, `:720` | `:723-724`, `:742` |
+| `server/routes/bot-patch.ts:247-269`, `:254-266` | `:248-270`, `:255-267` |
+| `server/index.ts:3845`, `:866`, `:892-895`, `:698` | `:3844`, `:865`, `:891-894`, `:697` |
+| `server/index.ts:11552`, `:12507`, `:14332` | no change |
+| `server/drivers/grok-build/driver.ts:147`, `:210` | `:157`, `:238` |
+| `server/composio-sign-in.ts`, `server/routes/composio-users.ts`, `server/host/personal-reach.ts`, `server/side-conversations.ts` | no change |
+| `server/places/place-proxy.ts:453-463`, `:382-384` (batch 23 section, item 13) | `:482-494`, `:410-412` (the `ACCEPTED` check at `68e42e6e61:459` is gone) |
+| `server/index.ts:7910`, `:2740`, `:735`, `:3922` (section "Changes up to `68e42e6e61`") | `:7909`, `:2739`, `:734`, `:3921` |
+| `server/index.ts:1403`, `:1405`, `:814` (batch 23 section, lines moved) | `:1402`, `:1404`, `:813` |
+| `relay/rust/src/server.rs:619-632`, `:645-650` (section "Changes up to `26a102f16`", at `26a102f16` = `68e42e6e61` for this file) | `:646-659`, `:672-677` |
+| `relay/rust/src/splice.rs:512-521` (same section) | `:572-582` |
+| `server/bot-box/broker-mcp.ts:26-39` (same section) | `:26-32` (`revokeRemembered`), `:34-44` (the compare), `:47-49` (the save hook) |
+| `server/drivers/claude-asks.ts:51` (same section, item 8.4) | `:51`, the check now also reads `signal?.aborted` |
+
+### 8. Facts from the other files of this group
+
+The other subgroups of batch 24 found these facts in their own commits.
+Each line was checked again at `741b0e8684`.
+
+1. **A routine for several bots skips the access checks for the added
+   bots** (`f412c1eb48`). A routine body can name more bots in `botIds`
+   (`server/routine-input.ts:118`). The checks of a routine body read
+   only `botId` and `groupId`:
+   - `hiddenRoutineTarget` (`server/host/visibility-host.ts:114-120`),
+   - `teamRoutines.bodyRefusal` (`server/host/team-routines.ts:71-78`),
+   - `standInAmong` (`server/index.ts:14331`),
+   - `targetBots` of the bot access gate
+     (`server/host/bot-access-gate.ts:53-55`, used at `:83`).
+
+   So on a Team Cloud a member can name in `botIds` a bot that is hidden
+   from them, or another person's own bot. No client sends `botIds` at
+   `741b0e8684`, but the route accepts it. This is from a code read only,
+   not from a test. The details and the proposal are in
+   `automations.md` (section for `741b0e8684`, point 2) and in
+   `docs/plan/automations.md` (P1680).
+2. **A hint asks root to run a program from the user's `PATH`**
+   (`0d72f9bb76`). The text is
+   `sudo env "PATH=$PATH" <product> browser install --with-deps`
+   (`server/browser/chrome/host-setup.ts:20`, shown at `:102`, and
+   `server/cli.ts:596`). Root then runs the first program of that name on
+   the user's `PATH`, for example in `~/.local/bin`. The reference itself
+   warns that a bot can leave a program in `~/.local/bin`
+   (`server/bot-box/program-trust.ts:1-4`). Outside a Cloud the bot box is
+   off by default (`server/bot-box/detect.ts:86`), so a bot runs with the
+   rights of the user. A person who follows the hint can give root to such
+   a program. See `bot-box.md` (section for `741b0e8684`) and
+   `docs/plan/bot-box.md` (P1697).
+3. **A client session can start a skill review** (`482be8c488`). The row
+   `POST /api/bots/:id/skill-review` is in the client allow list
+   (`server/request-auth.ts:419`). The route applies the same refusals as
+   a message: a pinned client thread, the Cloud thread rule, the guest
+   rule and the direct-send rule (`server/routes/bot-messages.ts:586-591`).
+   See `skills.md`, item 5 of its section for `741b0e8684`.
+4. **A failed `ATTACH` of the Data tools can return a connection string.**
+   `data_load` attaches a source with its whole connection string in the
+   statement (`server/data/tools.ts:513`). When the statement fails, the
+   failure keeps the statement as `sql` (`server/data/engine.ts:202-210`,
+   `:236`), and the tool result copies the whole error into
+   `structuredContent` (`server/data/tools.ts:894-896`). So a password in
+   the string can go to the model. Not verified: whether a later step
+   masks it. See `chat-apps-and-tables.md` (section for `741b0e8684`) and
+   `docs/plan/chat-apps-and-tables.md` (P1704).
+
+### 9. Not verified
+
+- The direction (fail open or fail closed) of 26 of the 29 sites with
+  the old "inside" rule. For example `server/static-files.ts:83`,
+  `server/own-file-reads.ts:91-94`, `server/share.ts:147-150`,
+  `server/routes/share.ts:308-315` and `server/bot-box/plan.ts:162-165`.
+- Whether a bot or a page can make a folder whose name starts with `..`
+  in the data folder.
+- Whether the branch `provide` of a card can run on a shared server.
+- The behaviour changes of the other commits in the table of part 7.
+  Pass 2 read only the hunks of the cited lines. Part 4, items 6 to 9,
+  has the four that change a statement of this file.
+- How the desktop decides that a server is the person's own, and how the
+  flag gates the places proxy (`electron/own-places.mjs`, not read,
+  backend only).
+- The relay commit `c726416471` changes the close of a socket and the
+  time limit of a request head (`relay/rust/src/server.rs:31-33`,
+  `:562-574`). Pass 2 read only its hunks, not the whole relay.

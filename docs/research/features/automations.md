@@ -11,7 +11,17 @@ webhooks, check-backs and waits" (group 3) of
 step 15 of [`../../plan/README.md`](../../plan/README.md). The port goes to
 `bot-core`, a scheduler module that starts turns through the runtime.
 
-- **Reference commit:** eight commits.
+- **Reference commit:** nine commits.
+  - Batch 24 (2026-12-07), at commit `741b0e8684` (upstream main of
+    2026-12-07, after v0.1.198): the section "Changes up to `741b0e8684`
+    (after v0.1.198)" at the end of this file. It reads six commits: a
+    routine for several bots, the health of each bot, overlapping asks of
+    a run, the end of a computer park, stale Needs you and the model of
+    the brief. It also gives the routine part of `482be8c488`, the skill
+    review of a routine run. A statement that these commits make wrong has
+    a note that points to that section. A cite that was correct at
+    `68e42e6e61` and moved has a note too. Two readers read the whole
+    file. Cites at older commits stay at their commit, as this list says.
   - Batch 23 (2026-12-07), at commit `68e42e6e61`, the tag v0.1.198: the
     section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end of
     this file. It checks the notes of batches 20, 21 and 22 for this file,
@@ -230,7 +240,7 @@ gives the cost: "At 200 routines and 2,000 runs one list goes from
    | The request service: `ownedRoutine`, `nextForOperation`, `effectiveDefinition`, `cardCopy`, the undo of an applied card | `routineWhereOf`, `routineOf` | `server/routine-requests.ts:398-400`, `:536`, `:601`, `:657`, `:1076` |
    | The request service: `requireCloudReadiness` (reads only `botId`) | `heldRoutineOf` | `server/routine-requests.ts:1186` |
    | The start of a Cloud home: `fingerprinted`, `resultsOpener` and `shape`, "Asked three times for every routine at start" | `routineOf` | `server/cloud-home-settle.ts:46-48`, `:80-82` |
-   | A move to a Cloud: the items of each routine. The runs are listed once and shared out, not once for each routine | `runsByRoutine(listRuns())` | `server/cloud-send-kinds.ts:156-162` |
+   | A move to a Cloud: the items of each routine. The runs are listed once and shared out, not once for each routine. After v0.1.198 a routine goes only when all its bots go (see the section "Changes up to `741b0e8684` (after v0.1.198)", point 1) | `runsByRoutine(listRuns())` | `server/cloud-send-kinds.ts:156-162`, and at `741b0e8684` `:157-163` |
    | A move to a Cloud: one routine's record | `routineOf` | `server/cloud-send-kinds.ts:221` |
    | The access gate of a member request that names a routine or a run | `heldRoutineOf`, `runOf` | `server/host/bot-access-gate.ts:127-128` |
    | "The one visibility check every member request naming a subject passes through" | `heldRoutineOf`, `runOf` | `server/host/visibility-host.ts:87-107` |
@@ -1010,7 +1020,10 @@ The changes:
      "A turn or a wait that does not end", in part. The question now shows
      under Needs you, and the 7-day window ends it (v0.1.153: work waiting
      on you "closes after three, instead of waiting forever"). A quiet later
-     run does not settle it.
+     run does not settle it. Changed after v0.1.198: a quiet later run now
+     settles it (`server/automation-reports.ts:247-259`, `:433-436` at
+     `741b0e8684`, `7b94f66a10`). See the section
+     "Changes up to `741b0e8684` (after v0.1.198)", point 6.
 6. **A routine reports into the chat where it last posted.** Commit
    `c08ab31bbb` (v0.1.193), owned by another group. Only the cited files of
    this file were read in the diff. The lines of `server/routines.ts` and
@@ -2735,7 +2748,7 @@ The timer has no fixed period. Its contract: "Runs `run` when `next()` says work
 9. One `commitMutation` over all due routines (`:1045-1074`). For each routine:
    1. A check routine never misses. Queue a check pass (unless one runs), advance past the occurrence and delete `wakeAt` (`:1049-1054`).
    2. `plan = planOccurrence(routine, now, home.cloud === true, passedAt >= nextRunAt)` (`:1055`, section 3.6).
-   3. If `ledger.decided(routine.id, scheduledFor)`, only advance. Make no row (`:1056`). This is the guard against a double run.
+   3. If `ledger.decided(routine.id, scheduledFor)`, only advance. Make no row (`:1056`). This is the guard against a double run. Changed after v0.1.198: steps 3 to 9 run once for each bot of the routine, with the occurrence id of that bot, and the cursor advances once after all bots (`server/routines.ts:1063-1079` at `741b0e8684`, `f412c1eb48`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1.
    4. Find `blocker = blockingRun(runs, routine.id)` (not for run-once routines) and `spaced = runSpacing(routine, runs)` (`:1057`).
    5. `scheduledQueued`: a scheduled run of this routine is already queued (`:1058-1059`).
    6. `capped`: the usage cap says skip, unless the bot is paused (`:1060`).
@@ -2788,7 +2801,7 @@ All parts come from stored data. Only the continuity block holds text that a mod
    3. Else: run, marker = `at:<now>`. A clock set back runs them.
 6. In one `commitMutation` (`server/routines.ts:993-1001`):
    1. If the decision is to run, save the new marker. On a skip the old `at:<t>` marker stays, so the gap counts from the start that last ran the routines (`:995`).
-   2. Make one `triggerSource: "startup"` run per routine, or add to a counted skip row with the cause `routines.server.part.restartedSoon`.
+   2. Make one `triggerSource: "startup"` run per routine, or add to a counted skip row with the cause `routines.server.part.restartedSoon`. Changed after v0.1.198: one startup run for each bot of the routine that has no active run (`freeLaneBots`, `server/routines.ts:993-1005`, `server/routine-lanes.ts:47-48` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1.
 7. If the save fails, restore `startupLaunchId`, discard the results conversations, log "routines: could not queue startup runs" and return `false`. The next `start()` or reload tries again (`server/routines.ts:1002-1009`).
 
 | Constant | Value | Env override | Source |
@@ -2814,7 +2827,7 @@ All parts come from stored data. Only the continuity block holds text that a mod
 
 ### 3.5 The ledger of occurrences
 
-The ledger keeps one record per scheduled occurrence of each routine. The key is the routine id and the scheduled time (`server/routine-ledger.ts:1-6`). Its job: "An occurrence's key is what makes its start happen once: the scheduler asks `decided` before it makes a row for an occurrence and `startedElsewhere` before it starts one, and a start is written and flushed here before its turn begins." (`server/routine-occurrences.ts:1-5`). Section 4.4 gives the line format and the record fields. This section gives the behaviour.
+The ledger keeps one record per scheduled occurrence of each routine. The key is the routine id and the scheduled time (`server/routine-ledger.ts:1-6`). Changed after v0.1.198: for a routine of several bots, a bot other than the first has its own key, `<routineId>:<16 hex of sha256(botId)>`, and the ledger sees each run under that key (`occurrenceRoutineId`, `occurrenceRow`, `server/routine-lanes.ts:32-34`, `:56-58` at `741b0e8684`). The calls of `observe`, `decided` and `startedElsewhere` below get this key. See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1. Its job: "An occurrence's key is what makes its start happen once: the scheduler asks `decided` before it makes a row for an occurrence and `startedElsewhere` before it starts one, and a start is written and flushed here before its turn begins." (`server/routine-occurrences.ts:1-5`). Section 4.4 gives the line format and the record fields. This section gives the behaviour.
 
 **Files**
 
@@ -2983,7 +2996,7 @@ The header of the bounds file says: "Nothing a bot does on its own holds a routi
 
 **Overlap of one routine** (`server/routines.ts:1057-1062`, `server/routine-skips.ts:25-56`)
 
-1. `blockingRun(runs, routineId)` looks at the routine's queued, running and waiting runs. It prefers a waiting run with `waitingSince` (cause `stillWaiting`), then a started run (`stillRunning`), then a queued run (`notStarted`) (`server/routine-skips.ts:25-31`).
+1. `blockingRun(runs, routineId)` looks at the routine's queued, running and waiting runs. Changed after v0.1.198: for a routine of several bots, it looks only at the runs of one bot, so each bot has its own overlap (`server/routines.ts:1064-1065`, `:1127-1129` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1. It prefers a waiting run with `waitingSince` (cause `stillWaiting`), then a started run (`stillRunning`), then a queued run (`notStarted`) (`server/routine-skips.ts:25-31`).
 2. Mode `skip` (the default, stored as no field): a due occurrence with a blocker is skipped (`server/routines.ts:1061`).
 3. Mode `queue`: the occurrence queues only if no scheduled run is already queued. So at most one scheduled run waits (`server/routines.ts:1061`). The user page says: "Skip by default, or keep at most one scheduled run waiting." (`packages/phone-protocol/src/routine-request.ts:60`).
 4. A skip adds to one counted row per cause. The text is "Skipped because the previous run of this routine is still running" for one, and "Skipped 180 scheduled runs because the previous run of this routine is still running" for many (`server/routine-skips.test.ts:22-33`).
@@ -3044,7 +3057,7 @@ A bot that is `missing` at the due time gets no run row and no turn (`server/rou
 
 1. `RunClock` counts `workedMs` and `busyMs` for each run. It keeps the last count time in a `WeakMap`, in memory only, "so the time a process was down is in neither" (`server/routine-bounds.ts:26-38`). One count adds `min(120 s, max(0, now - since))`. The first sight adds 0.
 2. The default limit counts only `workedMs`, and only while the run is `running`. It is 180 min for a bot and 720 min for a room goal. The env vars `OMB_ROUTINE_RUN_LIMIT_HOURS` and `OMB_ROUTINE_GOAL_RUN_LIMIT_HOURS` set whole hours from 1 to 24 (`server/routine-run-limits.ts:1-25`). The comment says: "The default one counts work only, so it never ends a run that waits" (`server/routine-bounds.ts:78`). The text is "Stopped: this run ran longer than the {hours}-hour limit" (`server/routine-lines.ts:25`).
-3. The own limit `timeoutMinutes` (5 to 1,440) counts `activeMs = now - startedAt - waitedMs - (asked ? now - asked.since : 0)` (`server/routine-waits.ts:60-62`). So it counts waits on hand-offs, but not waits on the person's answers. The text is "Stopped after reaching the {minutes}-minute run limit" (`server/routine-lines.ts:24`).
+3. The own limit `timeoutMinutes` (5 to 1,440) counts `activeMs = now - startedAt - waitedMs - (asked ? now - asked.since : 0)` (`server/routine-waits.ts:60-62`, and at `741b0e8684` `:80-82`). So it counts waits on hand-offs, but not waits on the person's answers. Before `ee16de6edc`, a second ask was dropped, so this count could take in the wait on that ask. See the section "Changes up to `741b0e8684` (after v0.1.198)", point 4. The text is "Stopped after reaching the {minutes}-minute run limit" (`server/routine-lines.ts:24`).
 4. `runLimitAt(run, now)` gives the timer its next look. With an own limit: `null` while an ask is open, else `now + max(0, timeout - activeMs)`. With the default limit: `now + min(60 s, remaining)` while running, `null` while waiting (`server/routine-bounds.ts:67-74`).
 5. The tick stops a run over its limit with `stopRun(..., "limit-reached")`. A reply that came back makes it `partial` (`server/routines.ts:1030`, `:1374-1380`). A room goal gets `goalStatus: "limit-reached"` (`server/routines.test.ts:2508-2538`).
 6. Tests: 90 passes of one minute give 90 min. A 9-hour jump adds only 2 min. A clock that goes back adds 0 (`server/routine-bounds.test.ts:25-41`). A room goal that waits in `needs-input` for 40 h is never stopped (`server/routine-bounds.test.ts:99-103`). The default 3-hour limit stops the run and the routine stays on (`server/routine-reliability.test.ts:520-664`).
@@ -3092,7 +3105,7 @@ A bot that is `missing` at the due time gets no run row and no turn (`server/rou
 **A run whose turn is gone** (`server/routine-run-watch.ts`, `server/routine-turn-live.ts`)
 
 1. `TURN_GONE_MS = 5 * 60_000` (`server/routine-run-watch.ts:8`). The header says: "A started run whose turn is gone is not left `running` for ever." (`:1-4`).
-2. The host answers `turnLive(run)`. It is true if the conversation is busy, settling, queued, pending, or parked on a computer (`server/routine-turn-live.ts:4-23`). It is `null` for a room goal or a run with no conversation. Without the `turnLive` option, no run is taken for lost (`server/routines.ts:303-304`). At `e1cc6a290` (in the tag, `681bc6f50`), `turnLive` also holds the next scheduled occurrence of the routine while it is true for an earlier run (`server/routines.ts:1124`). Without the option, that hold is off too.
+2. The host answers `turnLive(run)`. It is true if the conversation is busy, settling, queued, pending, or parked on a computer (`server/routine-turn-live.ts:4-23`). Changed after v0.1.198: a park that a finished coordinator turn left behind now ends (`server/host/computer-park.ts:8-11`, `server/index.ts:3879` at `741b0e8684`, `bb49abefd7`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 5. It is `null` for a room goal or a run with no conversation. Without the `turnLive` option, no run is taken for lost (`server/routines.ts:303-304`). At `e1cc6a290` (in the tag, `681bc6f50`), `turnLive` also holds the next scheduled occurrence of the routine while it is true for an earlier run (`server/routines.ts:1124`). Without the option, that hold is off too.
 3. Each pass adds `min(COUNT_STEP_CAP_MS, now - lookedAt)` to the gone time when the host said no and no event came. An event resets it to 0 (`server/routine-run-watch.ts:28-44`).
 4. At 5 min the tick calls `settleFailure(run, ROUTINE_TURN_GONE, {})`, with `ROUTINE_TURN_GONE = "its turn ended without reporting back"` (`server/routine-occurrences.ts:18`, `server/routines.ts:1027`).
 5. The first loss gives a retry: "Starting again shortly after a failure: its turn ended without reporting back". The second loss gives "Failed after one automatic retry: its turn ended without reporting back". The ledger reason is `turn-gone` with `attempts: 2` (`server/routine-ledger-faults.test.ts:512-557`).
@@ -3102,7 +3115,7 @@ A bot that is `missing` at the due time gets no run row and no turn (`server/rou
 
 A run is "lost" when its saved status is still `running` or `waiting` at load (`server/routines.ts:376`). For each such run, in order:
 
-1. Settle its open ask. The engine lost it, so the ask is dropped, and `waitedMs` is kept (`server/routines.test.ts:680-696`).
+1. Settle its open ask. The engine lost it, so the ask is dropped, and `waitedMs` is kept (`server/routines.test.ts:680-696`). At `741b0e8684` the pending asks are dropped with it (`server/routines.ts:371`, `server/routine-waits.ts:58-77`).
 2. A bot run whose conversation has pending hand-offs keeps waiting with `ROUTINE_HANDOFF_WAIT` = "Waiting for work it handed on to finish" (`server/routines.ts:378-380`, `packages/phone-protocol/src/routines.ts:128`). `restartCut` is not asked (`server/routines.test.ts:1657-1668`).
 3. Else `restartCut(threadId, startedAt)` may return a line for a turn cut by a memory freeze. The run fails with that line and is not started again (`server/routines.ts:381`, `server/routines.test.ts:1638-1655`).
 4. Else `requeueOnce(run, "restarted", ROUTINE_RESTARTED, now, restartRetryAt(now, restarts++, ledger.retryAfterBoot(run)))` (`server/routines.ts:382`).
@@ -3224,7 +3237,7 @@ Defect 2, `routine-holds.json` after a failed read. A corrupt or unreadable file
 - Changed in v0.1.198: the health code below moved word for word to `routineWithHealth` in `server/routine-list.ts:35-42` (at `68e42e6e61`). The list gives each routine only its own runs, and a look-up of one routine (`routineById`, `routineWhere`) works out the health of that routine only (section "Changes up to `68e42e6e61`"). The values do not change.
 - `failureStreak` on a listed routine is the count of the newest outcomes (failed or completed only) before the latest completed one. It is computed when the routines are listed and is never saved (`server/routines.ts:418-425`, `server/routines.test.ts:271-302`). A cancelled or missed run does not count.
 - `noStartStreak`, `weekRuns` and `warning` are also computed for display only (`server/routines.ts:418-425`). `weekRuns` counts completed, failed and missed runs in the last 7 days and skips counted skip rows (`server/routine-recovery.ts:271-279`).
-- The Cloud home health report reads each routine from the saved rows each time: "failures in a row counted in memory would start again from zero at each restart and hide a routine that fails every day" (`server/routine-health.ts:1-2`). Its entry is `{ routineId, status, at, consecutiveFailures }` only (`server/routine-health.ts:7`). `consecutiveFailures` counts failed and missed runs until the first completed. A cancelled run neither counts nor breaks the count. A counted skip row that is not told is not a failure (`server/routine-health.ts:16-35`).
+- The Cloud home health report reads each routine from the saved rows each time: "failures in a row counted in memory would start again from zero at each restart and hide a routine that fails every day" (`server/routine-health.ts:1-2`). Its entry is `{ routineId, status, at, consecutiveFailures }` only (`server/routine-health.ts:7`). `consecutiveFailures` counts failed and missed runs until the first completed. A cancelled run neither counts nor breaks the count. A counted skip row that is not told is not a failure (`server/routine-health.ts:16-35`). Changed after v0.1.198: for a routine of several bots, the count is made for each bot, and the entry gives the largest. `status` and `at` still come from the newest run of any bot (`server/routine-health.ts:26-36` at `741b0e8684`, `81c06e53db`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 3.
 - The two counts differ: `failureStreak` ignores missed runs, `consecutiveFailures` counts them (`server/routines.ts:418-425`, `server/routine-health.ts:28-31`).
 - The client status shows "Needs you" after 2 failures in a row. No client state is "switched off" (`src/lib/automations.ts:268-284`, checked by the lead).
 - Problem runs (`failed`, `missed`) with no `seenAt` show for review. `markSeen` and `markAllSeen` stamp `seenAt` and roll back fully when the save fails (`server/routines.test.ts:3386-3485`). `remove(id)` marks the routine's unseen problem runs seen in the same save (`server/routines.test.ts:3529-3553`).
@@ -3257,6 +3270,8 @@ The Automations page calls the routine manager directly. It does not use the req
 2. `teamRoutines.bodyRefusal` runs. Off a team, `threadRefusal` on `resultsThreadId` gives 403. On a team, another person's own bot gives 404 "no such bot" (`server/host/team-routines.ts:68-78`).
 3. A stand-in conflict gets 409.
 4. `routineModelRefusal` runs.
+
+After v0.1.198 a body can also name `botIds`. The bot checks 1 to 3 read only `body.botId` (check 1 also reads `groupId`), and no check reads `botIds` (`server/index.ts:14330-14333` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 2.
 
 Other behaviour of the HTTP path, seen in end-to-end tests:
 
@@ -3712,7 +3727,7 @@ The approval level of an automation turn is the bot's own level. It is forced to
 
 When the run asks:
 
-1. A `request.opened` event sets `run.asked ??= askOf(...)` and makes the run wait (`server/routines.ts:1272-1274`). `askOf` stores `{requestId?, approval, subject, since}` (`server/routine-waits.ts:11-17`, `:35-43`). An approval is `requestType === "permission"` with no `questions`.
+1. A `request.opened` event sets `run.asked ??= askOf(...)` and makes the run wait (`server/routines.ts:1272-1274`). `askOf` stores `{requestId?, approval, subject, since}` (`server/routine-waits.ts:11-17`, `:35-43`). An approval is `requestType === "permission"` with no `questions`. Changed after v0.1.198: `openAsk` keeps a second ask in `pending` and does not drop it (`server/routine-waits.ts:39-50` at `741b0e8684`, `ee16de6edc`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 4.
 2. The run's `attention` is "Waiting for your approval <subject>" or the question (`waitingFor`, `:46-48`). The subject is:
    - an MCP tool `mcp__server__name`: `to use <name>`,
    - a shell tool: `to run “<summary up to 120>”`,
@@ -3725,14 +3740,14 @@ When the run asks:
    - A card already answered ("allow") or `autoApplied` is not copied (test `server/automation-reports.test.ts:431-446`).
 4. The person answers the copy in the results chat, or reacts with 👍 or 👎. `answeredIn` sends the answer to the run conversation when the copy belongs to the same bot (`server/automation-reports.ts:358-362`). Test: `POST /api/threads/<main>/respond {requestId, behavior: "answer", message: "Work"}` reaches the broker as `{t: "answer", behavior: "answer", message: "Work", source: "user"}` (`server/automation-reports.e2e.test.ts:191-223`).
 5. When the original card settles, the copy gets the settled card and loses `needsYou` (`settleQuestionCopy`, `:179-186`). At the first flush after a start, `reconcileQuestionCopies` settles copies whose original settled while the server was down (`:188-209`).
-6. A `request.resolved` event calls `settleAsk`. It adds the waited time to `run.waitedMs` and deletes `run.asked` (`server/routine-waits.ts:51-57`).
+6. A `request.resolved` event calls `settleAsk`. It adds the waited time to `run.waitedMs` and deletes `run.asked` (`server/routine-waits.ts:51-57`). Changed after v0.1.198: while another ask stays open, the run keeps its wait and its `since` (`server/routine-waits.ts:58-77`, `server/routines.ts:1278-1285` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 4.
 
 How a wait ends:
 
 - An approval that the broker resolves with `source === "timeout"` stops the run with "Stopped: nobody answered the approval <subject>" (`server/routine-waits.ts:56`, `server/routines.ts:1275-1280`). At `e1cc6a290` (in the tag, `65780d818`), the line ends with " (<held reason>)" when the event has a held reason (`server/routine-waits.ts:56`, `server/routine-held-reasons.ts:18-24`). The test ends with status "failed", a notify `{kind: "routine-failed"}`, the line "This run didn't finish: Stopped: nobody answered the approval to use COMPOSIO_SEARCH_TOOLS" and a `deny` to the broker (`server/routine-unattended-approval.e2e.test.ts:70-78`). The broker deadline of 15 minutes comes only from a test header comment (`:1-2`).
 - Changed in v0.1.193: while a webhook run waits on a card, it counts as an unfinished run of its webhook. When the webhook then refuses an event with 429 "unfinished", Today changes the text of the question item to "{name} refuses new events until you answer: {question}" (`server/today.ts:347-357`, `server/chat-notices.ts:61` at `eb9059671`, `6087245787`). The run still has no deadline. See the section "Changes up to `eb9059671`", change 4.
 - A question that times out returns null, and the run goes on (`server/routine-waits.ts:56`).
-- Waiting on the person never counts toward the routine's own limit (`activeMs`, `:60-62`). The default limit counts `workedMs` only while the run is running (`server/routine-bounds.ts:66-83`). The default run limit is `ROUTINE_RUN_LIMIT_MINUTES = 180` (`packages/phone-protocol/src/routines.ts:121`). `OMB_ROUTINE_RUN_LIMIT_HOURS` can change it to 1 to 24 hours (`server/routine-run-limits.ts:18-22`).
+- Waiting on the person never counts toward the routine's own limit (`activeMs`, `:60-62`, and at `741b0e8684` `:80-82`, see the section "Changes up to `741b0e8684` (after v0.1.198)", point 4). The default limit counts `workedMs` only while the run is running (`server/routine-bounds.ts:66-83`). The default run limit is `ROUTINE_RUN_LIMIT_MINUTES = 180` (`packages/phone-protocol/src/routines.ts:121`). `OMB_ROUTINE_RUN_LIMIT_HOURS` can change it to 1 to 24 hours (`server/routine-run-limits.ts:18-22`).
 - A run that waits stops for the next occurrence after 30 minutes (`ROUTINE_DEFERRAL_NOTICE_MS`, `server/routine-execution.ts:135-144`). The old run becomes "cancelled" with `ROUTINE_SUPERSEDED` = "Stopped waiting: the next scheduled run of this routine started instead". Its sign-in card becomes `stopped: true`, and the named line loses `needsYou` (`server/routine-unanswered-wait.e2e.test.ts:86-108`). This works across a restart, because `waitingSince` is saved.
 
 The docs state the rules for a run and the person (`docs/verification/automation-reports.md:43-52`):
@@ -3785,7 +3800,7 @@ The client card (`src/components/RoutineRunCard.tsx`):
 | Event | Mark | Ref |
 |---|---|---|
 | Plain report | results chat stays not unread in this code | `server/automation-reports.test.ts:143-157` |
-| Report that asks (NEEDS INPUT), failure, or a run that needs review | results chat `unread: true` | `server/automation-reports.ts:223-262` |
+| Report that asks (NEEDS INPUT), failure, or a run that needs review. Changed after v0.1.198: a held report of an older run whose question a later quiet run settled does not ask, and does not mark the chat unread (`server/automation-reports.ts:299`, `:313` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 6 | results chat `unread: true` | `server/automation-reports.ts:223-262` |
 | Card copy | results chat `unread: true` | `:212-220` |
 | Recovery line | no change | `server/automation-reports.test.ts:315-338` |
 | Quiet run. Changed in v0.1.193: also a plain reply of a run that posted into a room or another thread and sent no file or widget (`server/automation-reports.ts:176-180` at `eb9059671`) | no change | `:172-182` |
@@ -3801,7 +3816,7 @@ Changed in v0.1.193 (`19fe17442e`, `3e1006ec6d`, at `eb9059671`): a report line 
 3. The question is older than the 7-day window (`:62-70`).
 4. The chat is closed (`:64`).
 
-A quiet run writes no line, so it does not settle the question. See the section "Changes up to `eb9059671`", change 5.
+A quiet run writes no line, so it does not settle the question. See the section "Changes up to `eb9059671`", change 5. Changed after v0.1.198: a quiet run now takes `needsYou` off the older lines of its routine in the same chat, and a connected app can settle a question that names it. See the section "Changes up to `741b0e8684` (after v0.1.198)", point 6.
 
 A person's own held-unread mark (`heldUnread`) stays through a quiet run and ends with a report (`server/automation-reports.test.ts:159-170`). That is behaviour of the store, not of this file.
 
@@ -3999,7 +4014,7 @@ The composition root (`server/index.ts:8813`, at `54a74441f` `:8806`) wires the 
 
 - `dataDir: DATA_DIR`.
 - `alive: directChatOf`. This is true when the bot's connector thread exists and is not a group (`server/index.ts:10989`). If a thread becomes a room or the person deletes it, the record drops with no message.
-- `busy: threadBusy`. This is true when the bot's task on that thread is busy, or a direct turn dispatch claim is held for the thread (`server/index.ts:2179-2181`).
+- `busy: threadBusy`. This is true when the bot's task on that thread is busy, or a direct turn dispatch claim is held for the thread (`server/index.ts:2178-2180` at `741b0e8684`, moved after v0.1.198, see the section "Changes up to `741b0e8684` (after v0.1.198)").
 - `line: writeCheckBackLine(store, ..., threadLanguage(threadId))`.
 - `start: startTurn(botId, prompt, { threadId, cardContinuation: true, origin: record.origin })`. The turn runs in the same thread, with the stored origin (the person who asked), as a "card continuation" turn. The prompt is the turn's text. Since v0.1.190 the start also passes `ownRoot: true`, so the turn begins its own coordinator root and can give work to a teammate with `coordinate_bots` (changed in v0.1.190, `server/index.ts:7629-7634`, `:8806` at `54a74441f`).
 - `paused: error.code in [BOT_HELD_CODE, BOT_PAUSED_CODE]`.
@@ -5030,7 +5045,7 @@ The pure rules are in `server/host/check-plan.ts`:
 
 1. Release stale pending keys. A key is stale when its run is not queued, running or waiting, or when no run exists and 3 h have passed (`:210-213`).
 2. Set the mail cursor on the first check: `entry.mailCursor ??= emailSince({ now: at })` (`:214-215`).
-3. `aiAllowed = !context.hold && (routine.access !== "read-and-draft" || deps.fenced(routine.botId))` (`:217`). A hold or an engine with no fence means that no items go to the model this time.
+3. `aiAllowed = !context.hold && (routine.access !== "read-and-draft" || deps.fenced(routine.botId))` (`:217`). Changed after v0.1.198: the call is `deps.fenced(routine)`, and the fence reads the model that the run will use (`server/host/routine-checks.ts:229` at `741b0e8684`, `933a6414a6`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 7. A hold or an engine with no fence means that no items go to the model this time.
 4. Ask the broker which apps are connected. Open one session per tick (`:224-226`).
 5. An app is readable when it is connected, `mayRead` allows it, it had no trouble this tick, and it is not in its read retry delay. Run now skips the retry delay (`:227-228`).
 6. Calendar (`:233-265`): read events from now minus 1 h to now plus 36 h and merge copies per meeting key. Report today's meetings and clashes. Report each reminder and set `remindedAt` at once, with no model. A prep job becomes an item, and `prepStartedAt` is set. `wakeAt` is the next prep or reminder time.
@@ -5088,7 +5103,7 @@ A queued check run waits for a busy bot. The deferral notice is skipped for a ru
 6. The answers of the reads come back as records of "a connected app (Gmail or Google Calendar)" (`:99-129`).
 7. Every request of the turn is refused with "This work reads and drafts only: `<product>` refused this. Do not try another way." (`:31`). The activity line is "Refused (reads and drafts only): …". The decision log gets "auto-denied" with the rule "read-and-draft". If no one takes the answer, the turn is interrupted (`:143-160`).
 
-The fence works only on an engine whose every tool use reaches the server's answerer. The reference chooses this by driver name: `FENCED_ENGINES = new Set(["claudeAgent"])` (`server/host/proactive.ts:36`, `:133-136`). Our AGENTS.md requires a capability flag on the driver. On an engine with no fence, the checks still do the work with no model, the meeting prep does not happen, and the report says `unfenced` (`server/host/routine-checks.ts:251-260`, `:330-335`).
+The fence works only on an engine whose every tool use reaches the server's answerer. The reference chooses this by driver name: `FENCED_ENGINES = new Set(["claudeAgent"])` (`server/host/proactive.ts:36`, `:133-136`, and at `741b0e8684` `:38`, `:139-143`, with the model of the run, see the section "Changes up to `741b0e8684` (after v0.1.198)", point 7). Our AGENTS.md requires a capability flag on the driver. On an engine with no fence, the checks still do the work with no model, the meeting prep does not happen, and the report says `unfenced` (`server/host/routine-checks.ts:251-260`, `:330-335`).
 
 #### The brief
 
@@ -5154,23 +5169,29 @@ Validation errors of the engine (`server/routine-checks-engine.test.ts:425-430`)
 **The approval level of an automation turn.**
 
 1. The turn uses the level of the bot for that conversation. No code raises
-   it for an automation (`server/index.ts:3015-3024`).
+   it for an automation (`server/index.ts:3015-3024`, at `741b0e8684`
+   `:3014-3023`, moved, see "Changes up to `741b0e8684`").
 2. The level is `ask` for a turn that a Cloud guest drove, a Bot API turn
    and a turn in a fenced proactive run (`server/index.ts:3018`).
 3. The level is read again for each decision (`server/host/live-approval.ts:10-16`).
 4. A comment says "Unattended turns never inherit Auto"
-   (`server/index.ts:5508`). The reader found no code that lowers Auto for
+   (`server/index.ts:5508`, at `741b0e8684` `:5509`, moved, see "Changes up to `741b0e8684`"). The reader found no code that lowers Auto for
    such a turn. Section 9 has this point.
 5. An approval request of a run makes a card and a notification in the
-   source conversation of the routine (`server/index.ts:6570-6576`). If
+   source conversation of the routine (`server/index.ts:6570-6576`, at
+   `741b0e8684` `:6569-6575`, moved, see "Changes up to `741b0e8684`"). If
    nobody answers before the deadline, the run stops with "Stopped: nobody
    answered the approval <subject>" (`server/routine-waits.ts:51-57`,
-   `server/routines.ts:1275-1279`).
+   `server/routines.ts:1275-1279`). Changed after v0.1.198: a run can now
+   have several open asks. The timeout of one approval still stops the run
+   (`server/routine-waits.ts:66`, `server/routines.ts:1278-1283` at
+   `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)".
 
 **The unattended mark.** Only a webhook run, or a turn with an explicit
 `unattended` value, gets the mark (`server/index.ts:7495`).
 
-1. The mark lives in memory for 30 minutes (`server/index.ts:5509-5510`).
+1. The mark lives in memory for 30 minutes (`server/index.ts:5509-5510`, at
+   `741b0e8684` `:5508-5509`, moved, see "Changes up to `741b0e8684`").
 2. It removes the Full-access text "just do it" from the prompt
    (`server/index.ts:8262`).
 3. It goes to the conversation of a teammate that gets the work
@@ -5185,7 +5206,7 @@ Validation errors of the engine (`server/routine-checks-engine.test.ts:425-430`)
 | Model requests | 400 | `OMB_UNATTENDED_TURN_MAX_REQUESTS` |
 | Denied requests | 5 | `OMB_UNATTENDED_TURN_MAX_DENIALS` |
 | The same command fails the same way | 20 times | `OMB_LOOP_GUARD*` |
-| No activity | 20 minutes, then the run stops as `stalled` (`server/index.ts:4915`, `:4946-4948`) | `OMB_TURN_STALL_MS` |
+| No activity | 20 minutes, then the run stops as `stalled` (`server/index.ts:4915`, `:4946-4948`, at `741b0e8684` `:4914`, `:4945-4947`, moved, see "Changes up to `741b0e8684`") | `OMB_TURN_STALL_MS` |
 
 A limit fails the run with `cause: "cap"` (`server/index.ts:6999`). The
 text of the run is the cause, with a capital first letter
@@ -5289,6 +5310,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:144-196`. The ser
 | `prompt` | string, trimmed, max 20,000 | the stored instructions. Required: "Tell the bot what to do" | `server/routine-input.ts:52`, `:55` |
 | `target` | `"bot"` \| `"room-goal"` | default `"bot"`. On load, any other value becomes `"bot"` | `server/routine-input.ts:57-58`, `server/routine-load.ts:34-36` |
 | `botId` | string | the bot that runs it. Required: "Choose a bot" | `server/routine-input.ts:53`, `:56` |
+| `botIds` | string list, optional | added after v0.1.198: every bot that the routine runs for, `botId` first, at most 10. Kept only when it has more than one bot and the target is `bot` | `server/routines.ts:60`, `server/routine-lanes.ts:9`, `:19-23`, `server/routine-load.ts:102` at `741b0e8684`. See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1 |
 | `groupId` | string, optional | the room of a room goal only | `server/routine-load.ts:54-57` |
 | `runOn` | `"maus"` \| `"cloud"` | where the run executes. Default `"maus"` | `packages/phone-protocol/src/routines.ts:45`, `server/routine-input.ts:60-61` |
 | `enabled` | boolean | on or off. Default on (`input.enabled !== false`) | `server/routine-input.ts:101` |
@@ -5325,7 +5347,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:144-196`. The ser
 | `updatedAt` | ms | the definition revision. It always rises: `max(now, updatedAt + 1)`. It is the optimistic revision of the cards. A skip does not change it | `server/routines.ts:649-650`, `server/routines.test.ts:150` |
 
 - Settled disagreement on `runOn`: the scheduler-tests report lists `"box"` as a third value. The stored type is `"maus" | "cloud"` (`packages/phone-protocol/src/routines.ts:45`). `run_on: "box"` is a word of the bot's tool. A test proves the tool refuses it without an account (`server/routine-cron.e2e.test.ts:99-105`). The user page says that a stored `runOn: "cloud"` still means the cloud computer and is not migrated (`docs/routine-schedules.md:107-112`).
-- A run copies the definition when it is made: name, prompt, duration, run limit, attachments, target, `groupId`, `botId`, `runOn`, `access`, `deliver` and `sameConversation` (`server/routine-run-definition.ts:25-41`). Since v0.1.190 it also copies `computer` (changed in v0.1.190, `server/routine-run-definition.ts:27`, `:41` at `54a74441f`). Later edits do not change a queued or running run (`server/routines.test.ts:2771-2836`).
+- A run copies the definition when it is made: name, prompt, duration, run limit, attachments, target, `groupId`, `botId`, `runOn`, `access`, `deliver` and `sameConversation` (`server/routine-run-definition.ts:25-41`). Since v0.1.190 it also copies `computer` (changed in v0.1.190, `server/routine-run-definition.ts:27`, `:41` at `54a74441f`). Later edits do not change a queued or running run (`server/routines.test.ts:2771-2836`). Changed after v0.1.198: a run of a routine of several bots also has `laneId`, the occurrence id of its bot. A run for a bot other than `botId` gets no results chat and no source chat (`server/routines.ts:112`, `:1435`, `server/routine-lanes.ts:51-53` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1.
 
 ### 4.3 The run record
 
@@ -5337,6 +5359,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:198-258`. The ser
 | `routineId` | string | the routine. For a webhook run it is the webhook id | `server/routines.test.ts:2966-2993` |
 | `routineName`, `prompt`, `durationMinutes`, `timeoutMinutes`, `attachments` | copied | the definition at the time the run was made | `server/routine-run-definition.ts:25-41` |
 | `target`, `goalStatus`, `botId`, `groupId`, `runOn` | copied | the target. `goalStatus` is for a room goal only | `server/routine-load.ts:123-145` |
+| `laneId` | string, optional (added after v0.1.198) | the occurrence id of the bot of the run, only in a routine of several bots. It stays when the bots of the routine change. The load keeps it only when it starts with the routine id and is at most 17 characters longer | `server/routines.ts:112`, `server/routine-lanes.ts:51-53`, `server/routine-load.ts:145` at `741b0e8684`. See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1 |
 | `computer` | copied, optional | the kept computer of the routine when the run was made. A run that starts a new conversation pins it there. The load drops an unknown value (changed in v0.1.190) | `packages/phone-protocol/src/routines.ts:230`, `server/routine-load.ts:139`, `server/index.ts:8677` at `54a74441f` |
 | `scheduledFor` | ms | the occurrence time. For a webhook run it is the receive time | `server/routines.ts:785-790` |
 | `status` | `RoutineRunStatus` | see the next table | `packages/phone-protocol/src/routines.ts:93-100` |
@@ -5366,7 +5389,7 @@ The wire record is in `packages/phone-protocol/src/routines.ts:198-258`. The ser
 | `busyMs` | ms, optional | time seen queued behind the bot's other work. Saved while queued, deleted at the start | `server/routines.ts:120-121`, `:1162` |
 | `workedMs` | ms, optional | time spent `running` since its current start. The default limit counts it | `server/routines.ts:132-133` |
 | `waitingSince` | ms, optional | the start of a wait | `server/routines.ts:127-128`, `:1369-1372` |
-| `asked` | object, optional | an open question or approval | `server/routines.ts:130-131` |
+| `asked` | object, optional | an open question or approval. Changed after v0.1.198: it also holds `pending`, the other open asks (`server/routine-waits.ts:17-21` at `741b0e8684`) | `server/routines.ts:130-131` |
 | `waitedMs` | ms, optional | time spent waiting on the person. The run limit does not count it | `server/routines.ts:130-131` |
 | `skipped` | `{ count, firstAt, lastAt, behind, told? }`, optional | on a `missed` row: the occurrences it stands for | `server/routine-skips.ts:9-19` |
 | `wakeRetries`, `wakeRetryUntil` | 1 to 3, ms, optional | the cloud-computer wake tries | `server/routine-wake-retry.ts:20-26`, `:93-94` |
@@ -5412,7 +5435,7 @@ One JSON object per line. Later lines win over earlier lines.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `routineId` | string `/^[\w:-]{1,64}$/` | the routine |
+| `routineId` | string `/^[\w:-]{1,64}$/` | the routine. After v0.1.198, for a bot other than the first of a routine of several bots, the lane id `<routineId>:<16 hex>` (`server/routine-lanes.ts:32-34` at `741b0e8684`) |
 | `dueAt` | ms | the occurrence time, or the first time of a span |
 | `state` | `queued` \| `running` \| `ran` \| `failed` \| `missed` \| `skipped` | `server/routine-ledger.ts:12` |
 | `reason` | one of 14 words, optional | why it did not run, or why it ended |
@@ -5621,8 +5644,8 @@ The event receipts of webhooks are a different ledger in the same file: `webhook
 | `eventSource`, `triggerSource`, `manual` | the trigger of the line: `eventSource ?? triggerSource ?? (manual ? "manual" : "schedule")` | `server/automation-reports.ts:138-141` |
 | `scheduledFor`, `finishedAt` | times | |
 | `seenAt` | set once by "seen" | `server/routines.ts:154`, `:871-880` |
-| `asked` | `RoutineRunAsk {requestId?, approval, subject, since}` | `server/routine-waits.ts:11-17` |
-| `waitedMs` | time spent waiting on the person | `:51-57` |
+| `asked` | `RoutineRunAsk {requestId?, approval, subject, since}`. At `741b0e8684` also `pending?: RoutineAsk[]` | `server/routine-waits.ts:11-17`, and at `741b0e8684` `:10-21` |
+| `waitedMs` | time spent waiting on the person. Changed after v0.1.198: with several open asks, it grows only when the last ask ends. See the section "Changes up to `741b0e8684` (after v0.1.198)", point 4 | `:51-57`, and at `741b0e8684` `:58-77` |
 | `workedMs` | time spent running | `server/routine-bounds.ts:66-83` |
 | `waitingSince` | start of a wait, saved | `server/routine-unanswered-wait.e2e.test.ts:69` |
 | `report` | see above | |
@@ -5641,7 +5664,7 @@ A coded line stores the English text and, beside it, a key and its parameters. "
 | `trigger` | `RoutineRunTrigger` \| "app" \| "wait" | "api" is never seen |
 | `executionThreadId` | string | the hidden run conversation |
 | `scheduledFor` | number | |
-| `needsYou?` | boolean | a question or a copied card that waits |
+| `needsYou?` | boolean | a question or a copied card that waits. Changed after v0.1.198: a later quiet run of the same routine in the same chat removes it from an older text line, and a connected app removes it from a question that names that app (`server/automation-reports.ts:247-259`, `server/host/connect-card-settle.ts:52-86` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 6 |
 | `failed?` | boolean | a failure line |
 | `partial?` | boolean | with `failed`: the reply came back but a step failed or was not allowed |
 | `recovered?` | boolean | the recovery line |
@@ -5677,7 +5700,7 @@ The line is a normal bot `Message` of kind "text" or "options" in the results ch
 
 `routines.json` also holds the flag `frozenResultsCleared`. It makes a one-time migration run once: it clears a destination that versions v0.1.98 to v0.1.107 saved as the oldest thread or an archived chat (`server/routine-results.e2e.test.ts:320-349`).
 
-What is in memory only: the `waiting` map of held lines (card copies included), and the flags `resumed` and `flushing` (`server/automation-reports.ts:128-130`). Changed in v0.1.193: the `marks` map (`runId -> "posted" | "kept"`) is also in memory only. A restart loses it (`server/automation-reports.ts:134` at `eb9059671`, `fc2b726eba`). A card copy that waits on a busy chat is not saved, because `hold` calls `noteReport` only for lines that are not cards (`:285`).
+What is in memory only: the `waiting` map of held lines (card copies included), and the flags `resumed` and `flushing` (`server/automation-reports.ts:128-130`). Changed in v0.1.193: the `marks` map (`runId -> "posted" | "kept"`) is also in memory only. A restart loses it (`server/automation-reports.ts:134` at `eb9059671`, `fc2b726eba`). A card copy that waits on a busy chat is not saved, because `hold` calls `noteReport` only for lines that are not cards (`:285`). Changed after v0.1.198: the `settled` set (the held runs whose question a later quiet run settled) is also in memory only. After a restart the first flush builds it again from the runs whose report is quiet (`server/automation-reports.ts:143`, `:331-334` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 6.
 
 ### 4.7 check-backs.json
 
@@ -6854,10 +6877,25 @@ Changed in v0.1.190: at `54a74441f` the page has 139 lines. A new section "Claud
 | `server/routine-failure-spacing.test.ts` | 1 h after the 3rd failure, 4 h after each later one. Ends on success, edit or owner cause. One notice | a dead tool server for 24 h: 9 turns, not 288 (`:30-209`) |
 | `server/routine-no-start.test.ts` | the no-start spacing and the reversal rules of old switch-offs | exactly 30 days yes, 30 days + 1 ms no (`:10-116`) |
 | `server/routine-holds.test.ts`, `server/host/routine-holds-host.test.ts` | holds pause and resume from now with no skipped runs. The Chief gets one line. A person's choice wins | recheck after 15 min (`:1-158`, `:1-123`) |
-| `server/routine-health.test.ts` | `consecutiveFailures` read from rows, the same after a JSON round trip, no names in the output | keys exactly `at`, `consecutiveFailures`, `routineId`, `status` (`:1-51`) |
+| `server/routine-health.test.ts` | `consecutiveFailures` read from rows, the same after a JSON round trip, no names in the output. Changed after v0.1.198: one case counts each bot of a routine of several bots on its own (`:44-49` at `741b0e8684`, 58 lines). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 3 | keys exactly `at`, `consecutiveFailures`, `routineId`, `status` (`:1-51`) |
 | `server/routine-progress-save.test.ts` | a failed timed save is tried again by `flush()`. A removed folder is never made again | 5,000 ms window (`:19-84`) |
 | `server/routine-file.test.ts` | missing and unreadable are different, the reason never quotes the file, one copy per content, at most 5 | copy mode `0o600` (`:13-59`) |
 | `server/routines.test.ts` (save and load) | a corrupt file is never written, a bad row is written back unchanged, every failed write rolls back and can be tried again | 3 records on disk, 2 listed (`:1285-1386`, `:1744-1779`, `:1960-1994`) |
+
+**Tests added after v0.1.198** (at `741b0e8684`, read for their case names only):
+
+| Test file | What it guarantees |
+|---|---|
+| `server/routines-multi-bot.test.ts` (177 lines, 14 cases) | a routine of several bots: the own bot first and no repeats, one occurrence id for each bot, one run for each bot when due and on Run now, one bot's turn does not skip another bot, the refusals, the delete of a bot, a removed bot's run keeps its lane, a startup run for a free bot (`:41-177`) |
+| `server/routine-concurrent-asks.test.ts` (157 lines, 5 cases) | several open asks of one run: a permission timeout stops the run while a question is open, a replayed ask and an unrelated answer change nothing, the turn end settles all, an answer with an id is matched first (`:84-157`) |
+| `server/routine-run-model.test.ts` (35 lines, 4 cases) | `routineRunModel`: the routine's model, the bot's model when the routine gives way, the model of the continued conversation (`:20-35`) |
+| `server/host/proactive-fence.test.ts` (54 lines, 2 cases) | the brief fence follows the model that the run opens on, else the bot's model (`:43-54`) |
+| `server/automation-reports.test.ts` (8 new cases) | a later quiet run settles the older questions of its routine in the same chat, also held ones and after a restart. A newer question stays |
+| `server/host/connect-card-settle.test.ts` (6 new cases) | a connected app settles a question that names it, only when every named app is connected, and not for a word that only contains the name |
+| `server/host/starter-routine-wake.test.ts`, `server/host/person-waits.test.ts` (1 new case each) | the wake counts each bot. A line that stops asking leaves Needs you |
+| `server/routine-review-gate.test.ts` (80 lines, 5 cases) | the skill review of a routine run: once a day for each routine, across restarts, it only proposes, no review when the day's claim cannot be saved, the review's own runs do not count (`:22-80`) |
+
+See the section "Changes up to `741b0e8684` (after v0.1.198)". No test covers the access checks of `botIds` (point 2 there).
 
 **Gaps in the tests that the reports found**
 
@@ -6950,6 +6988,7 @@ In the tests the readers read, no test uses a person's real data. The end-to-end
   - Files of the last turn, without tool images, also after a restart (`:559-721`).
   - A run never writes into another run's hidden conversation (`:753-760`). `answeredIn` routes only to a run of the same bot (`:762-771`).
   - `speaksFor` and `reportsElsewhere` cases (`:773-800`). With no routine manager loaded, nothing is flushed until it loads (`:802-813`).
+  - Changed after v0.1.198: eight new cases cover a later quiet run that settles the older questions of its routine. See section 6.1, "Tests added after v0.1.198".
 - `server/automation-reports.e2e.test.ts` (490 lines):
   - Three manual runs post only the middle report (`:102-137`).
   - A file link opens from the main chat (`:139-161`).
@@ -7591,7 +7630,11 @@ each improvement"). Where no point is given, we follow the reference.
    `Failed`, `Cancelled` and `Missed`, and keep skipped occurrences as their
    own record. The line of a run (`needsYou`, `failed`, `partial`,
    `recovered`) can be one enum too. Reason: a wrong state that the compiler
-   refuses.
+   refuses. Changed after v0.1.198: a run can wait on several open asks at
+   once. `asked` holds the first ask, its `since` and a `pending` list
+   (`server/routine-waits.ts:17-21` at `741b0e8684`). So the state is
+   `Waiting { since, asks }` with at least one ask. See the section
+   "Changes up to `741b0e8684` (after v0.1.198)", point 4.
 9. **Typed refusals, not a match on English text.** The reference finds a
    no-start failure with a pattern built from an English line
    (`server/routine-no-start.ts:18-22`). A failed save of a check-back throws
@@ -7637,7 +7680,11 @@ each improvement"). Where no point is given, we follow the reference.
       while the conversation of an earlier run of its routine is live, also
       a completed run that works a follow-up. Its busy time does not count
       (`server/routines.ts:1123-1125`, `:1136`;
-      `server/routine-bounds.ts:90-95`);
+      `server/routine-bounds.ts:90-95`). Changed after v0.1.198: the run
+      waits only for the runs of its own bot (`server/routines.ts:1127-1129`
+      at `741b0e8684`), and a stale computer park no longer keeps the
+      earlier turn live. See the section "Changes up to `741b0e8684` (after
+      v0.1.198)", points 1 and 5.
     - a wait whose chat stays busy (`server/waits.ts:380-389`, at
       `54a74441f` `:421-423`, still present in v0.1.190);
     - a check-back for a busy chat or a paused bot
@@ -7662,7 +7709,8 @@ each improvement"). Where no point is given, we follow the reference.
 
 15. **A capability flag for the proactive fence.** The reference chooses
     the fenced engines by name: `FENCED_ENGINES = ["claudeAgent"]`
-    (`server/host/proactive.ts:36`, `:133-136`). Our `AGENTS.md` forbids a gate
+    (`server/host/proactive.ts:36`, `:133-136`, and at `741b0e8684` `:38`,
+    `:139-143`). Our `AGENTS.md` forbids a gate
     on a driver name. A flag such as "each tool use reaches the answerer" is
     the same rule.
 16. **Confinement as a type of the turn.** The reference calls
@@ -7736,7 +7784,12 @@ each improvement"). Where no point is given, we follow the reference.
     throws a plain `Error` for most checks of `sanitizeInput`
     (`server/routine-input.ts:55-90`, `:99`). The catch of `handleRequest`
     gives 500 for an error with no `status` (`server/index.ts:14929`). In
-    v0.1.194, `5f9aa04f70` made one of them a 400 (`:91`). We can return one
+    v0.1.194, `5f9aa04f70` made one of them a 400 (`:91`). At `741b0e8684`
+    these lines are `:72-107`, `:116` and `:108`. The new refusal of
+    several bots (`serverError.routine.severalBots`, `:119`) is also an
+    error with no `status`, so the catch gives it 500 too
+    (`server/index.ts:14928` at `741b0e8684`). See the section "Changes up
+    to `741b0e8684` (after v0.1.198)", point 1. We can return one
     enum of refusals from the input check, and the host maps each one to its
     status. Reason: our rule of typed refusals in `AGENTS.md`. No theme of
     section 5 has it.
@@ -7748,10 +7801,10 @@ each improvement"). Where no point is given, we follow the reference.
 | A file written over after a failed read | Guarded for `routines.json` and `webhooks.json` (`server/routines.ts:1537`, `server/webhooks.ts:390`). Present for `waits.json`, `check-backs.json`, `routine-holds.json`, `routine-checks.json`, `brief.json`, `watch.json` and `webhook-key`. Present across two stores: after a corrupt `bots.json` and the seed, the start-up clean-up deletes the automations of each other bot (point 3) |
 | The same work done two times, or lost | Guarded for occurrences (ledger, one retry, launch id), requests (fingerprint receipts), reports (a check for the line) and webhook runs (7-day receipts). Present: a post to a chat or a room twice after a crash, a lost wait follow-up (repaired in v0.1.190 with 5 tries, `server/waits.ts:424-430`, `:487-514` at `54a74441f`. Still present: the "work did not run" line is lost when its post throws, `:506-511`), a lost check-back at a crash, a second reply draft, a lost reminder, a sender with no delivery header, and the receipts of an undone webhook delete (`server/webhooks.ts:553`). Repaired in v0.1.193: a run that posted its report into a room or another thread also wrote it into the bot's chat. Now a mark in memory keeps the second copy out (`server/automation-reports.ts:134`, `:176-180` at `eb9059671`). The mark does not survive a restart (section "Changes up to `eb9059671`", change 2) |
 | State lost at a restart or a crash | Guarded: status changes save at once, progress at most each 5 s, a cut run stays `running` and is tried one time more. Present: card copies for a busy chat, the backoff of check-backs, the rate limit of webhooks and the unattended marks are in memory only. Since v0.1.193 the marks of runs that posted into a room or another thread are also in memory only (`server/automation-reports.ts:134` at `eb9059671`). If the server stops before it writes a held report, the second copy can post after the restart (section "Changes up to `eb9059671`", change 2). The waits of a moved bot do not come back if the move stops (`server/bot-moves.ts:100-109`) |
-| A turn or a wait that does not end | Guarded: run limits of work time, the busy miss of 60 minutes, the unattended limits, the 168-hour end of a wait. Present: the cases of point 12. In v0.1.193 Today names a webhook automation whose waiting run makes it refuse new events (`server/today.ts:347-357` at `eb9059671`). The waiting run still has no deadline |
-| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`). In v0.1.194: a routine can use the lent computer of its owner. One commit added this right, and three more closed six gaps of it by 2026-12-03 (`server/routine-lending.ts:31-82` at `26a102f16`). One gap is still open from a read of the code: a loopback caller with no session can write the words that a later opt-in lends (`server/index.ts:14342`, `:14372` at `26a102f16`) |
+| A turn or a wait that does not end | Guarded: run limits of work time, the busy miss of 60 minutes, the unattended limits, the 168-hour end of a wait. Present: the cases of point 12. In v0.1.193 Today names a webhook automation whose waiting run makes it refuse new events (`server/today.ts:347-357` at `eb9059671`). The waiting run still has no deadline. After v0.1.198 two waits end in the right way: a second ask of a run no longer ends the wait early, and a computer park no longer holds a routine until a restart (section "Changes up to `741b0e8684` (after v0.1.198)", points 4 and 5) |
+| A secret or an access right in the wrong place | Guarded: the page check reaches only public addresses and checks each redirect, the level of an automation is never raised, files have mode 0600, output is masked. Present: the payload gives instructions (point 11), the fence by driver name (point 15), the secret in the browser (point 17), model text in an opening (point 10), any path for a file wait and any port for a page check (`server/wait-probes.ts:30-37`, `:269-271`). In v0.1.190: the GitHub door keeps the secret out of the URL, and the server unseals its kept copy of the secret at each GitHub call (`server/webhook-address.ts:40`, `server/webhooks.ts:630` at `54a74441f`). In v0.1.194: a routine can use the lent computer of its owner. One commit added this right, and three more closed six gaps of it by 2026-12-03 (`server/routine-lending.ts:31-82` at `26a102f16`). One gap is still open from a read of the code: a loopback caller with no session can write the words that a later opt-in lends (`server/index.ts:14342`, `:14372` at `26a102f16`). After v0.1.198 a new gap: the checks of the person's routine path read only `botId`, not the new `botIds` (section "Changes up to `741b0e8684` (after v0.1.198)", point 2) |
 | A feature added, then removed or reversed | Present: routines and webhooks became one feature, "automations", in v0.1.115. The merge is in the UI and in the queue of runs only. The server still has a separate `WebhookManager` with its own file (`server/webhooks.ts`), and webhook, wait and app-event runs enter the queue through `routines.enqueueWebhook` (`server/index.ts:8813`, `:9338`). Also present: the automatic switch-off after failures was removed in v0.1.161, and `turnBackOn` undoes it one time. Confirm cards for bot requests became "apply at once with Undo". Results chats for each routine became the main chat. In v0.1.193 this moves part of the way back: a routine with no chosen chat reports into the chat of its last report, and a desktop keeps a chosen "· Results" chat (`server/automation-destinations.ts:74-80` at `eb9059671`, `c08ab31bbb`). Waits changed after their plan: a follow-up can make a wait, and waits wake a sleeping Cloud each 30 minutes (`server/waits.ts:26-27`) |
-| "Busy" and races between bots: repaired in v0.1.186 | The release note says: "a scheduled run waits while an earlier run of the same routine is still working." Before, the next occurrence started while the conversation of a completed run still worked a follow-up, so two turns of one routine worked at the same time. Now the occurrence waits while `turnLive` is true for an earlier run (`server/routines.ts:1123-1125`, `681bc6f50`). Still present: this wait has no deadline (point 12) |
+| "Busy" and races between bots: repaired in v0.1.186 | The release note says: "a scheduled run waits while an earlier run of the same routine is still working." Before, the next occurrence started while the conversation of a completed run still worked a follow-up, so two turns of one routine worked at the same time. Now the occurrence waits while `turnLive` is true for an earlier run (`server/routines.ts:1123-1125`, `681bc6f50`). Still present: this wait has no deadline (point 12). Changed after v0.1.198: in a routine of several bots, the occurrence waits only for the runs of its own bot (`server/routines.ts:1127-1129` at `741b0e8684`). See the section "Changes up to `741b0e8684` (after v0.1.198)", point 1 |
 | A schedule type that a team backup could not keep: repaired in v0.1.186. No theme of section 5 has it | The release note says: team backups "keep cron and limit-reset routines." Before, the backup knew only `once`, `daily` and an `interval` with two fields (`shared/team-backup.ts:69-72` at `eee23ebbe`), and the export checks the whole document and stops at the first error (`shared/team-backup.ts:179-184`). Now the backup has the five types and the full interval (`shared/team-backup.ts:73-86`, `24a632800`). Still present: the backup accepts a `once` time that the request card refuses (`shared/team-backup.ts:76`, `server/routine-request-schemas.ts:78`) |
 
 Two later fixes are after the tag, so v0.1.186 does not have them: one write
@@ -8027,3 +8080,294 @@ Not verified in this section:
   bot.
 - Whether a sign-out of the signed-in CLI engine reaches a routine as the
   host fault `signed_out` (`hostFaultOf` was not read).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 read six commits of upstream main after v0.1.198 (`68e42e6e61`),
+up to `741b0e8684` (2026-12-07). Point 9 adds the routine part of one more
+commit, `482be8c488`. No release has these commits yet. Each
+line number in this section is at `741b0e8684`, unless a line names
+another commit. The reader read the backend only, not the UI in `src/`.
+
+1. **A routine can run for several bots** (`f412c1eb48`, "part 1").
+   - A routine has the new optional field `botIds`. It lists every bot
+     that the routine runs for, `botId` first (`server/routines.ts:60`).
+     The limit is 10 bots (`MAX_ROUTINE_BOTS`,
+     `server/routine-lanes.ts:9`). `cleanRoutineBots` removes repeats and
+     keeps no list for one bot (`:19-23`). On load, only a routine with
+     the target `bot` keeps the list (`server/routine-load.ts:102`).
+   - An update that omits `botIds` keeps the bots. `null`, an empty list
+     or a list of `botId` alone removes the others
+     (`server/routines.ts:187`, `:617`, `:657`,
+     `server/routine-lanes.ts:61-66`).
+   - `sanitizeInput` refuses several bots with
+     `serverError.routine.severalBots` in these cases: a target other than
+     `bot`, checks, `deliver`, `sameConversation`, `modelSelection`, a
+     schedule that runs once, or `limit_reset`
+     (`server/routine-input.ts:118-125`).
+   - Create and update check the state of each bot and refuse a kept
+     computer for each bot (`server/routines.ts:570`, `:634`).
+   - Each bot has its own lane. The own bot uses the routine id as its
+     occurrence id. Another bot uses
+     `${routineId}:${sha256(botId).hex.slice(0, 16)}`
+     (`occurrenceRoutineId`, `server/routine-lanes.ts:32-34`). A run of a
+     routine of several bots stores this id as `laneId`
+     (`server/routines.ts:112`, `server/routine-lanes.ts:51-53`). The
+     ledger sees each run under its `laneId` (`occurrenceRow`,
+     `server/routine-lanes.ts:56-58`, `server/routines.ts:385`, `:1520`).
+     On load, a `laneId` must start with the routine id and be at most 17
+     characters longer (`server/routine-load.ts:145`).
+   - The tick makes one row for each bot whose occurrence the ledger has
+     not decided. It finds the blocker, the spacing, the queued run and
+     the usage cap for each bot. It counts `skippedRuns` once for each
+     occurrence, and it advances the cursor once
+     (`server/routines.ts:1063-1079`).
+   - At dispatch, a scheduled run waits only for the runs of its own bot
+     (`mine`, `server/routines.ts:1127-1129`). `startedElsewhere` reads the
+     lane row (`:1147`).
+   - Run now makes one run for each bot (`server/routines.ts:743`, `:758`).
+     The startup runs go to each bot that has no active run
+     (`freeLaneBots`, `server/routines.ts:993-1005`,
+     `server/routine-lanes.ts:47-48`).
+   - A run for a bot other than `botId` gets no results chat and no source
+     chat. The comment says: "another bot it runs for reports in its own
+     chat, not the routine's results or source chat"
+     (`server/routines.ts:1435`). The report line needs a
+     `resultsThreadId` (`destination`,
+     `server/automation-reports.ts:145-149`). So such a run writes no
+     report line in a chat. A reply that is not quiet sends a `done`
+     notification that opens the run's own conversation
+     (`server/automation-reports.ts:430-438`). A quiet reply sends
+     nothing. The run's conversation is marked unread when the run needs
+     a review (`server/index.ts:6729-6730`).
+   - The delete of a bot takes it out of the `botIds` of other routines
+     (`removeForBot`, `server/routines.ts:695-697`,
+     `server/routine-lanes.ts:37-44`).
+   - A move to a Cloud takes a routine only when all its bots go. A move of
+     one bot leaves a routine of several bots behind
+     (`server/cloud-send-kinds.ts:160`). The adopt step refuses with 409
+     until each bot is there (`:331`). The move record has `botIds`
+     (`:42`).
+   - A team backup keeps `botIds` and maps them on import
+     (`server/team-backup.ts:133`, `:259`). The backup schema allows at
+     most 10 bots and refuses an unknown bot (`shared/team-backup.ts`).
+   - The bot tools cannot make a routine of several bots. The schemas of
+     the request service have no `botIds`
+     (`server/routine-request-schemas.ts`, `server/routine-requests.ts`).
+     Only the person's HTTP path can send it.
+2. **The person's path checks only `botId`, not `botIds`.** This is from a
+   read of the code. No test covers it.
+   - `routineBodyRefusal` runs three checks on the body
+     (`server/index.ts:14330-14333`):
+     - `hiddenRoutineTarget` reads `botId` and `groupId` only
+       (`server/host/visibility-host.ts:114-120`).
+     - `teamRoutines.bodyRefusal` reads `botId` only. It refuses another
+       person's own bot (`server/host/team-routines.ts:71-78`).
+     - The stand-in check gets `[body.botId]` only
+       (`server/index.ts:14331`).
+   - The bot access gate finds the bots of a request with `targetBots`. It
+     reads `groupId` or `botId` only (`server/host/bot-access-gate.ts:53-55`,
+     used at `:83`).
+   - `create` checks the state of each bot in `botIds`, not the access of
+     the person (`server/routines.ts:570`).
+   - So on a Team Cloud a member can name in `botIds` a bot that is hidden
+     from them, a bot that they may only view, or the own bot of another
+     person. Each run then starts a turn of that bot with the member's
+     instructions. Off a team, `visible.everything` is true, and the gap
+     does not apply.
+   - Problem of `changelog.md` section 5: "A secret or an access right in
+     the wrong place". The plan file has a proposal (P1680).
+3. **The health and the wake count each bot** (`81c06e53db`).
+   - The Cloud health report counts the failures in a row for each lane
+     (`run.laneId ?? run.routineId`). The entry gives the largest count
+     (`server/routine-health.ts:26-35`). The comment says it "reports the
+     bot with the most failures in a row" (`:16`).
+   - `status` and `at` still come from the newest ended run of any bot
+     (`server/routine-health.ts:36`). So one entry can say `completed`
+     with `consecutiveFailures: 3`. The Cloud health report reads it
+     (`server/index.ts:2786`).
+   - The starter wake counts each bot of a routine and wakes each bot at
+     a save (`server/host/starter-routine-wake.ts:18`, `:39-43`, `:89-91`).
+4. **A run keeps every open ask** (`ee16de6edc`).
+   - Before, `run.asked ??= askOf(...)` kept only the first ask. When the
+     first ask ended, `settleAsk` deleted `asked`, and the run went back to
+     work while the person still had a second question or approval open.
+     The own limit then counted that wait (`activeMs`), and the default
+     limit counted it as work.
+   - Now `RoutineRunAsk` has `since` and `pending`
+     (`server/routine-waits.ts:17-21`). `openAsk` keeps the first ask, adds
+     a new ask to `pending`, and ignores a request id that it has
+     (`:39-50`).
+   - `settleAsk` finds the ask by request id, else the first ask with no
+     id (`:62-64`). When other asks stay, the wait and its `since` stay.
+     `waitedMs` grows only when the last ask ends (`:67-75`).
+   - An approval that times out still stops the run, with the line
+     "Stopped: nobody answered the approval …" (`:66`). This ends all the
+     open asks.
+   - `request.resolved` keeps the run waiting while asks stay. Else the
+     work clock starts again (`server/routines.ts:1278-1285`). A start, an
+     end of a turn or a restart settles all the asks
+     (`server/routines.ts:371`, `:1265`).
+   - `activeMs` is now `server/routine-waits.ts:80-82`.
+   - The `pending` list has no limit of its own, and the load does not
+     check `asked` (`server/routine-load.ts:126-153`).
+   - Test: `server/routine-concurrent-asks.test.ts` (157 lines, 5 cases).
+   - Problem of `changelog.md` section 5: "A turn or a wait that does not
+     end" (here a wait ended too early).
+5. **A computer park ends with its coordinator turn** (`bb49abefd7`).
+   - The new `endParkedRoot` sets a conversation to `idle` when its root
+     was parked and its activity is still `parked.computer`
+     (`server/host/computer-park.ts:8-11`). The coordinator report of a
+     root calls it (`server/index.ts:3879`). Before, the report only
+     removed the seat.
+   - For routines this matters because `turnLive` counts a park
+     (`server/index.ts:8644`, `server/routine-turn-live.ts:21-24`). A
+     scheduled run waits while `turnLive` is true for another run of its
+     routine (`server/routines.ts:1127-1129`). So a park that stayed held
+     every later run of the routine. The commit text says until the app
+     restarted.
+   - The park is set at `server/index.ts:8399` and cleared on an
+     interrupt at `:2229`.
+   - Problem of `changelog.md` section 5: "A turn or a wait that does not
+     end".
+6. **Needs you no longer stays after the question is old** (`7b94f66a10`).
+   - A quiet run now takes `needsYou` off the older report lines of its
+     routine in the same chat (`settleAsks`,
+     `server/automation-reports.ts:247-259`, called on the quiet path at
+     `:433-436`). An older line is one with an earlier `scheduledFor`, or
+     the same time and an earlier start (`ranBefore`, `:130-132`).
+   - Older runs of the routine that still wait for a busy chat lose their
+     question too (`settleOlderHeld`, `:261-266`). Their mark is the
+     `settled` set, in memory only (`:143`). A line then asks only when it
+     has a question and is not in that set (`:299`). After a restart the
+     first flush settles them again from the quiet runs (`:331-334`).
+   - A connected app settles a question that names it
+     (`settleRoutineAppAsks`, `server/host/connect-card-settle.ts:52-86`).
+     It reads the report lines of the last 7 days
+     (`NEEDS_YOU_WINDOW_MS`). It finds the apps by a whole-word match of
+     the app label or slug (`:48`). It settles a line only when every app
+     that the line names is connected. It also settles the held asks
+     (`server/automation-reports.ts:397-407`).
+   - The host gives it the curated apps and the connected apps without
+     the apps of each person (`server/index.ts:11436`,
+     `teamConnections.personApps()`). It runs at a Settings poll and at a
+     card check (`server/index.ts:14646`, `:14705`). The chats come from
+     `threadsWithCardsSince`, which now also finds report questions
+     (`server/message-db.ts:559-567`).
+   - A changed report line, not only a new line, refreshes the person
+     waits (`server/host/person-waits.ts:134`).
+   - The match is by words only. A question that names an app for another
+     reason loses Needs you when that app connects. This is a judgment
+     from the code, not a test.
+   - Problem of `changelog.md` section 5: "A turn or a wait that does not
+     end". It closes the gap of change 5 of "Changes up to `eb9059671`".
+7. **The brief fence reads the model of the run** (`933a6414a6`).
+   - `routineRunModel` gives the model that a run will use. A routine
+     that continues one conversation uses the model of that conversation.
+     Else the routine's own model, unless it gives way to the bot's model
+     (`server/routine-input.ts:47-50`, `:54-66`).
+   - `fenced(routine)` reads `routineModel(routine)`, else the bot's model
+     (`server/host/proactive.ts:75-76`, `:139-143`). The checks call it
+     for `aiAllowed` (`server/host/routine-checks.ts:229`). The host wires
+     it at `server/index.ts:5543`.
+   - The gate is still by driver name: `FENCED_ENGINES = {"claudeAgent"}`
+     (`server/host/proactive.ts:38`).
+   - The fence result decides only if the checks may give items to an AI
+     run (`server/host/routine-checks.ts:272`, `:342`, `:345`, `:369`).
+     The confinement of the turn does not read the engine
+     (`server/read-and-draft.ts:1-11`, `:143-160`).
+   - The check chooses the model before the run. The turn chooses its
+     model at its start. That the two always agree is not verified.
+8. **App events defuse the text of the event** (a note of batch 23,
+   checked at `741b0e8684`). The header and the text of an app event go
+   through `defuse` (`server/app-events.ts:6`, `:65`). `defuse` keeps the
+   characters U+200C, U+200D and U+FE0F (`server/records-block.ts:7-10`,
+   `:60`).
+9. **A routine run can start a skill review, at most once a day for each
+   routine** (`482be8c488`, read for its routine part only).
+   - Before, a turn of a routine run never counted for the skill review
+     (`server/index.ts:5327-5329` at `68e42e6e61`).
+   - Now a turn of a routine run counts when the turn gives a review
+     signal and the gate of its routine is open (`server/index.ts:5326-5329`).
+     The gate is open when the routine had no review on this local day,
+     and the run is not itself a review run
+     (`server/routine-review-gate.ts:20-21`, `:51-53`).
+   - The review takes the day of the routine when it starts (`claim`,
+     `server/index.ts:5281`, `server/routine-review-gate.ts:54-63`). It
+     saves the day first. When the save fails, no review starts and the
+     day stays free. A review that the person asked for takes no day
+     (`server/skill-review.ts:764`).
+   - The key is the routine id, not the lane of a bot. So a routine of
+     several bots gets one review a day for all its bots.
+   - The state file is `<data>/skill-review-routines.json`, with
+     `{"version": 1, "days": {<routineId>: "YYYY-MM-DD"}}`. It is written
+     atomically with mode 0600 (`server/index.ts:5276`,
+     `server/routine-review-gate.ts:39-49`). A save keeps only the days of
+     today. A file that does not read loads as empty, so at worst a
+     routine gets a second review on that day (`:32-38`).
+   - The review only proposes a change, as a card. It never applies one.
+     The comment says: "Security invariant: a routine runs with no one
+     watching and can carry outside text such as mail or invites, so a
+     review of its conversation only proposes a skill change for the owner
+     to confirm and never applies one itself."
+     (`server/routine-review-gate.ts:23-27`). The host turns the level of
+     a routine conversation into `propose` (`server/index.ts:5298`). Only
+     a level that is not `propose` applies an update (`:5300`). With
+     `propose` the host stages the change and writes a skill request card
+     (`:5309`).
+   - The file header says that the rule ports a rule of another project
+     under the MIT license (`server/routine-review-gate.ts:1-3`).
+   - Test: `server/routine-review-gate.test.ts` (80 lines, 5 cases). See
+     section 6.1.
+
+The problems of `changelog.md` section 5 in these commits:
+
+| Problem | Commits |
+|---|---|
+| A secret or an access right in the wrong place | `f412c1eb48`: `botIds` passes the access checks of the person's path (point 2). Guarded: `482be8c488` lets the skill review of a routine run only propose a change (point 9) |
+| A file written over after a failed read | None found. The routine file guard did not change |
+| A turn or a wait that does not end | Repaired: `ee16de6edc` (point 4), `bb49abefd7` (point 5), `7b94f66a10` (point 6) |
+| The same work done two times, or lost | `f412c1eb48`: each bot has its own ledger key, so one occurrence starts once for each bot (point 1). Nothing is lost: a run for another bot reports with a notification, not a line in a chat (point 1) |
+| The approval model changed | No. `ee16de6edc` changes only how a run counts its waits. The engines still ask (`server/routine-waits.ts:1-2`) |
+| A feature added, then removed or reversed | No. `f412c1eb48` is part 1 of a feature: the server accepts `botIds` before any client sends it |
+
+Cites of this file that moved at `741b0e8684`:
+
+Some of these cites moved before `68e42e6e61`, and the batch 23 table
+did not list them. The column "At `68e42e6e61`" shows where each line was
+at the tag.
+
+| Cite in this file | At `68e42e6e61` | At `741b0e8684` | Section |
+|---|---|---|---|
+| `server/routine-waits.ts:60-62` (`activeMs`) | `:60-62` | `:80-82` | 3.7, 3.12 |
+| `server/routine-waits.ts:51-57` (`settleAsk`) | `:51-58` | `:58-77` | 3.12, 4.3, 4.6 |
+| `server/routine-waits.ts:35-43` (`askOf`) | `:35-44` | `openAsk` `:39-50` | 3.12 |
+| `server/host/proactive.ts:36`, `:133-136` | `:37`, `:136-139` | `:38`, `:139-143` | 3.18, 8 |
+| `server/host/routine-checks.ts:217` (`aiAllowed`, at an older commit) | `:229` | `:229` | 3.18 |
+| `server/routines.ts:1123-1125` (`held`, at `e1cc6a290`, `681bc6f50`) | `:1127-1129` | `:1127-1129` | 3.4, 3.7 |
+| `server/routines.ts:1143` (`startedElsewhere`) | `:1147` | `:1147` | 3.4, 3.5 |
+| `server/routines.ts:1272-1274` (`request.opened`) | `:1276-1277` | `:1276-1277` | 3.12 |
+| `server/cloud-send-kinds.ts:156-162` | `:156-162` | `:157-163` | 2 |
+| `server/index.ts:2179-2181` (`threadBusy`) | `:2179-2181` | `:2178-2180` | 3.13 |
+| `server/index.ts:3015-3024` (`approvalModeForTurn`) | `:3015-3024` | `:3014-3023` | 3.18 |
+| `server/index.ts:5508` (the comment "Unattended turns never inherit Auto", at `eee23ebbe`) | `:5510` | `:5509` | 3.18 |
+| `server/index.ts:5509-5510` (the 30-minute mark, at `26a102f16`) | `:5509-5510` | `:5508-5509` | 3.18 |
+| `server/index.ts:6570-6576` (approval card of a run) | `:6570-6576` | `:6569-6575` | 3.18 |
+| `server/index.ts:4915`, `:4946-4948` (stall) | `:4915`, `:4946-4948` | `:4914`, `:4945-4947` | 3.18 |
+| `server/routine-waits.ts:51-57`, `server/routines.ts:1275-1279` (approval timeout) | `:51-58`, `:1276-1285` | `:58-77` (`:66`), `:1278-1283` | 3.18 |
+| `server/routine-input.ts:55-90`, `:99`, `:91` (refusals of `sanitizeInput`) | `:55-90`, `:99`, `:91` | `:72-107`, `:116`, `:108` | 8 |
+
+These cites did not move: `server/routines.ts:62`, `:113`, `:189`. The
+new fields `botIds` and `laneId` sit on the lines before them.
+
+Not verified in this section:
+
+- How the person finds the run of a bot other than `botId` in the UI.
+  The reader read the backend only.
+- Whether the activity `parked.computer` stays across a restart.
+- Whether the model that the fence predicts is always the model that the
+  turn uses.
+- The lane id of a routine id longer than 47 characters. The ledger
+  accepts ids of at most 64 characters (`server/routine-ledger.ts:59`).
+- How a client will send `botIds`. No client sends it at `741b0e8684`
+  from the backend that the reader read.

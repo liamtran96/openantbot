@@ -24,7 +24,7 @@ tag commit `238f2c67e`). The section "Changes up to `fa1a92378` (after
 v0.1.187)" names three commits that change the floor. Each statement that
 they make wrong has the mark "(changed after v0.1.187)". A line number at
 `fa1a92378` says so. The commits from `e1cc6a290` to `238f2c67e` are not
-read yet.
+read yet. (Closed for the ten files of the floor in batch 24: see the section "Changes up to `741b0e8684` (after v0.1.198)")
 
 **Updated on 2026-12-07 to commit `68e42e6e61`** (the tag v0.1.198, batch
 23). The floor files have no change from `fa1a92378` to `68e42e6e61`. The
@@ -32,6 +32,13 @@ bot safety digest and `bots-text.ts` changed, and they now have tests. The
 section "Changes up to `68e42e6e61` (v0.1.198), batch 23" at the end has
 the facts. The statements that they make wrong have the mark "(changed by
 v0.1.198)".
+
+**Updated on 2026-12-07 to commit `741b0e8684`** (the upstream main after
+the tag v0.1.198, batch 24). The ten files of the floor, the decision log
+and the digest have no change from `68e42e6e61` to `741b0e8684`, and none
+from `e1cc6a290` to `238f2c67e`. The section "Changes up to `741b0e8684`
+(after v0.1.198)" at the end has the cases of the two new tests and the
+lines that moved in `index.ts`.
 
 This file adds to [`approval-levels.md`](approval-levels.md) (sections 3.12
 and 3.13) and [`approval-cards.md`](approval-cards.md). It does not repeat
@@ -1257,7 +1264,7 @@ true for these files. Their line numbers are the same as at `fa1a92378`.
 The sentence "No test file imports `bot-safety-digest.ts`, `bots-text.ts`"
 is wrong at `68e42e6e61`. `server/bot-safety-digest.test.ts` (218 lines,
 `e61074dabe`, v0.1.194) and `server/bots-text.test.ts` (137 lines,
-`37ad3184ba`) exist. Nobody read their cases.
+`37ad3184ba`) exist. Nobody read their cases. (batch 24: their cases are in the section "Changes up to `741b0e8684` (after v0.1.198)")
 
 ### For our design
 
@@ -1267,8 +1274,85 @@ proposal.
 
 ### Not verified in this update
 
-- The cases of `bot-safety-digest.test.ts` and `bots-text.test.ts`.
-- The commits from `e1cc6a290` to `238f2c67e` are still not read.
+- The cases of `bot-safety-digest.test.ts` and `bots-text.test.ts`. (batch 24: read in the section "Changes up to `741b0e8684` (after v0.1.198)")
+- The commits from `e1cc6a290` to `238f2c67e` are still not read. (None changes the ten files of the floor, batch 24: see the section "Changes up to `741b0e8684` (after v0.1.198)")
 - The other cited files of this page (for example `index.ts`,
   `activity.ts`, `read-and-draft.ts`, `connector-gate.ts`) were not mapped
   to `68e42e6e61`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This update reads the diff from `68e42e6e61` (the tag v0.1.198) to
+`741b0e8684` (2026-12-07, the upstream main) for the files of this
+feature. No release has these commits yet. Each line number in this
+section is at `741b0e8684`.
+
+### The floor, the decision log and the digest have no change
+
+`git diff 68e42e6e61 741b0e8684` is empty for these ten files:
+`safety-floor.ts`, `safety-floor-gate.ts`, `decision-log.ts`,
+`drivers/permission-command.ts`, `auto-approve.ts`, `admin-activity.ts`,
+`admin-audit-plan.ts`, `routes/status.ts`, `bot-safety-digest.ts` and
+`bots-text.ts`. Sections 3.1 to 3.7 stay true for them, with the same line
+numbers as at `68e42e6e61`.
+
+`git diff e1cc6a290 238f2c67e` is also empty for the same ten files. So
+the commits of that range (93 commits) do not change the floor, the
+decision log or the digest. This closes the open item of the header for
+these ten files only. The other files that this page cites were not
+checked over that range.
+
+### The cases of the two tests
+
+The tests do not change in this range. Their cases at `741b0e8684`:
+
+- `server/bot-safety-digest.test.ts`, `describe("botSafetyDigest")`
+  (`:128`):
+  1. Each listed field moves the digest when it is set or changed, also on
+     a thread with no other safety field (`:129`).
+  2. The digest moves exactly when the reference digest of the test moves,
+     over JSON values chosen to collide (`:143`).
+  3. It never misses a change that the reference digest sees, also for
+     values that JSON cannot hold (`:152`).
+  4. An array of strings is not the same as the strings joined, and nested
+     values are told apart (`:158`).
+  5. Each small string and array of strings over separator characters has
+     a different encoding (`:171`).
+  6. A value never poses as a later field or thread (`:191`).
+- `server/bots-text.test.ts`, `describe("bots.json and groups.json built
+  from one text per thread")` (`:33`):
+  1. A bot is `JSON.stringify` of the stored bot, byte for byte, for each
+     shape (`:35`). A room is what `groups.json` held, byte for byte
+     (`:43`).
+  2. A whole file is the JSON of the list. To read it back gives the same
+     texts and the same identity (`:48`).
+  3. A narrowed text has only the named threads of a named bot, and the
+     identity follows the bytes (`:60`).
+  4. A change in place that no save named is left out of a narrowed text.
+     The check in `registry-store.ts` catches it (`:86`).
+  5. A safety field that moved makes the whole bot serialize, also when no
+     save named it (`:98`).
+  6. With dedupe on, a thread with the same text keeps the old string and
+     its hash (`:107`).
+  7. A scan of a file in slices gives the same texts and identity as a
+     parse of the whole file (`:123`).
+
+Case 5 of `bots-text.test.ts` is the test of the exception that section
+3.7 states: a change of what a bot may do always writes the whole bot.
+
+### Lines that moved
+
+`server/index.ts`: each line from 453 to 8077 moves by -1. Lines from 8078
+do not move (hunk headers of `git diff -U0`). The other cited files of
+this page were not mapped.
+
+### For our design
+
+No change. No new proposal.
+
+### Not verified in this update
+
+- The files of this page outside the ten above, over the range from
+  `e1cc6a290` to `238f2c67e`.
+- What the reference digest of `bot-safety-digest.test.ts` is. Only the
+  names of the cases were read.

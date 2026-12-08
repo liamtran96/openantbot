@@ -8,6 +8,9 @@ The cited lines moved, and P1481 to P1485 are new, for the hosted link of v0.1.1
 Updated on 2026-12-07 to commit `68e42e6e61`, the tag v0.1.198 (batch 23).
 The MCP server and the hosted link did not change. The section "Update to
 `68e42e6e61` (v0.1.198), batch 23" at the end gives the lines that moved.
+Updated on 2026-12-07 to commit `741b0e8684`, after v0.1.198 (batch 24).
+For this feature only the limit of new hosted links changed. The section "Update to
+`741b0e8684` (after v0.1.198), batch 24" at the end gives the facts.
 The steps, the pull requests and the order are in [`README.md`](README.md).
 The author decides each proposal. Then it becomes a decision, a pull request
 or a choice, and its text leaves this file. A path that starts with
@@ -298,3 +301,39 @@ From `26a102f16` to `68e42e6e61`:
 - `server/index.ts:7096-7124` and `server/bot-box/env.test.ts:104-115` do
   not move.
 
+
+## Update to `741b0e8684` (after v0.1.198), batch 24
+
+The research file has the changes in its section "Changes up to
+`741b0e8684` (after v0.1.198)". `scripts/mcp-server.ts`, the projection
+and the desktop side of the hosted link did not change. No proposal is now
+wrong, and this update makes no new proposal.
+
+### New facts for the proposals that exist
+
+- **P1385** (a token for each tool): each GET from loopback still works
+  with no token (`server/request-auth.ts:803-805`). The list of loopback
+  routes that need the window is at `:702-729`, with the two update routes
+  at `:715-718`.
+- **P1386** (a narrow scope for the MCP client): the list of `CLIENT_ALLOW`
+  adds `POST /api/bots/:id/skill-review` (`server/request-auth.ts:419`).
+  The MCP tools do not call it.
+- **P1484** (a credential that is not in the address): the service now
+  limits new links by the caller's address only, not by the address and
+  the user agent (`cloudflare/composio-broker/src/grok-link.ts:60-64`,
+  `cloudflare/composio-broker/src/index.ts:441-444`; `f3d952b8d1`). The
+  key in the address stays the same (`grok-link.ts:18`). The limit does not
+  change the problem of P1484.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`:
+
+- `server/request-auth.ts:794-796` is `:803-805`. `:693-720` is
+  `:702-729`. `:706-709` is `:715-718`. `:778-825` is `:787-834`.
+  `:338-339` is `:343-344`. `:371-474` is `:376-480`.
+- `server/routes/bot-patch.ts:130-142` is `:131-143`.
+- `server/index.ts:7096-7124` is `:7095-7123`.
+- `cloudflare/composio-broker/src/index.ts:886` is `:887`.
+- `server/headless/main.ts`, `server/routes/channels.ts` and
+  `server/grok-link.ts` did not change.

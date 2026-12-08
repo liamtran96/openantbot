@@ -7,8 +7,13 @@ after the release v0.1.186: P174 and P177 are corrected, P748 to P754 are
 new, and P805 is the other option of P751). Updated on 2026-12-05 to commit
 `26a102f16`, the tag v0.1.195: only the changes of `eb9059671..26a102f16`
 are read, and P1471 to P1474 are new. Batch 23 checked the notes of
-batches 20 to 22 at `68e42e6e61` (v0.1.198): the last section has the new
-facts and the lines that moved. The steps, the pull requests and the
+batches 20 to 22 at `68e42e6e61` (v0.1.198): the section "New facts at
+`68e42e6e61` (v0.1.198) from the notes of batches 20 to 22" has the new
+facts and the lines that moved. Batch 24 read six commits after v0.1.198,
+up to `741b0e8684`: the section "New proposals from the update to
+`741b0e8684` (after v0.1.198)" has P1680 to P1688, and the section "New facts
+at `741b0e8684` for proposals that exist" has new facts for P177, P180,
+P748, P752, P1059, P1066, P1247, P1473 and P1474. The steps, the pull requests and the
 order are in [`README.md`](README.md). The author decides each proposal.
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file. All paths below are in the reference project.
@@ -1364,3 +1369,192 @@ the line):
   `server/routines.ts` moved in v0.1.198 (the section "New facts at
   `68e42e6e61`" above). `server/routine-due.ts` and
   `server/host/routine-checks.ts` did not change, so their lines stay.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The update read six commits of upstream main after v0.1.198, up to
+`741b0e8684` (2026-12-07). The research file has the facts in its section
+"Changes up to `741b0e8684` (after v0.1.198)". Each line of the reference
+here is at `741b0e8684`. The agent numbered the proposals with the prefix
+WX. The main session gives the P-numbers.
+
+- **P1680 (step 15, security). Check the access of the person for each bot
+  of a routine.** When a routine runs for several bots, the HTTP path
+  checks visibility, the access level, the own bot of another person and
+  the stand-in for each bot in the list, not only for the first bot.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the checks of the person's path read only
+    `body.botId` (`server/index.ts:14330-14333`,
+    `server/host/visibility-host.ts:114-120`,
+    `server/host/team-routines.ts:71-78`,
+    `server/host/bot-access-gate.ts:53-55`). The new field `botIds`
+    (`f412c1eb48`) passes all of them. On a Team Cloud a member can name a
+    hidden bot, a bot that they may only view, or the own bot of another
+    person, and each run starts a turn of that bot. This comes from a read
+    of the code. No test covers it. The release problem: "A secret or an
+    access right in the wrong place" of `changelog.md` section 5.
+  - In our port one function gives the bots of a routine, and the access
+    check takes that list. A routine type with a non-empty list of bot ids
+    makes a check of `botId` alone impossible to write.
+  - Done when: a test with a member and the in-memory store sends a create
+    with a hidden bot in the list and gets 404, and with a view-only bot
+    gets 403. No routine and no run is stored.
+- **P1681 (step 15). A routine for several bots has one lane for each bot.**
+  Follow the reference in the model: each bot has its own occurrence,
+  overlap, skips and blockers (`server/routines.ts:1063-1079`,
+  `:1127-1129`, `server/routine-lanes.ts:32-34`).
+  - Kind: follow the reference, with one change.
+  - In our port the key of an occurrence is the tuple
+    `(routine_id, bot_id, due_at)` in the store, not a derived string. The
+    reference packs the bot into the routine id with a hash of 16 hex
+    characters, and the ledger accepts at most 64 characters
+    (`server/routine-ledger.ts:59`).
+  - Keep the same refusals for several bots: checks, `deliver`,
+    `sameConversation`, a model choice, a schedule that runs once and
+    `limit_reset` (`server/routine-input.ts:118-125`).
+  - Done when: a test with the fake driver runs one occurrence for three
+    bots and starts three turns. A busy bot skips its own lane only.
+- **P1682 (step 15). The health of a routine comes from one bot.** The
+  status, the time and the failures in a row of a health entry come from
+  the same lane: the lane with the most failures.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `consecutiveFailures` is the largest
+    count over the lanes, but `status` and `at` come from the newest run of
+    any lane (`server/routine-health.ts:26-36`, `81c06e53db`). One entry
+    can say `completed` with 3 failures in a row. The control plane reads
+    this report (`server/index.ts:2786`).
+  - Done when: a test with two lanes, one that fails three times and one
+    that completed last, gives `failed` with the count 3.
+- **P1683 (step 15). Each open ask of a run is a row.** A run waits on the
+  person while one ask row of the run is open. The wait starts at the
+  first open ask and ends at the close of the last one.
+  - Kind: follow the reference (`ee16de6edc`), with a store shape.
+  - The reference now keeps every ask in `asked.pending` and counts the
+    shared wait once (`server/routine-waits.ts:39-50`, `:58-77`). The list
+    has no limit of its own, and the load does not check `asked`
+    (`server/routine-load.ts:126-153`).
+  - Before `ee16de6edc` the reference dropped a second ask, and the run
+    counted the person's wait as work. The release problem: "A turn or a
+    wait that does not end".
+  - Done when: a test opens two asks, answers the first one, and the run
+    still waits. The run limit does not count the time of the second ask.
+- **P1684 (part with the computers, with P748). The park of a conversation on
+  a computer is runtime state with an owner.** The runtime writes the park
+  as a row of the turn. The end of the root turn ends the park in the same
+  transaction.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the park is an activity string of a task
+    that the host sets (`server/index.ts:8399`) and clears in separate
+    places (`server/index.ts:2229`, `:3879`). Before `bb49abefd7`, a
+    coordinator report left the park, and `turnLive` stayed true
+    (`server/index.ts:8644`). So the hold of P748 stopped every later run
+    of the routine until a restart. The release problem: "A turn or a wait
+    that does not end".
+  - Done when: a test ends a parked root turn and the next scheduled
+    occurrence starts at the next tick.
+- **P1685 (step 15, with `connected-apps.md`). A question of a routine names
+  its apps by id.** When a run asks the person to connect an app, the
+  report line stores the app ids. A connect settles the lines whose stored
+  ids are all connected.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `settleRoutineAppAsks` finds the apps by
+    a whole-word match of the app label or slug in the text of the line
+    (`server/host/connect-card-settle.ts:48`, `:52-86`). A question that
+    names an app for another reason loses Needs you when that app
+    connects. This comes from a read of the code. No test covers it.
+  - Done when: a test with a question that names an app but does not ask
+    for it keeps the wait after that app connects.
+- **P1686 (decision, step 15). Where a run for another bot reports.** The
+  author chooses where the result of a run for a bot other than the first
+  bot goes: a report line in the main chat of that bot, or a notification
+  that opens the run's own conversation, as in the reference.
+  - Kind: decision.
+  - The reference gives such a run no results chat and no source chat
+    (`server/routines.ts:1435`). The report line needs a results chat
+    (`server/automation-reports.ts:145-149`). So a reply that is not quiet
+    sends only a `done` notification to the run's own conversation, and a
+    quiet reply sends nothing (`server/automation-reports.ts:430-438`). A
+    question of that run gets no report line under Needs you. The first
+    bot's run writes a line in the routine's chat.
+  - Done when: the decision is in `docs/decisions.md`, and a test checks
+    where each bot's run of one occurrence reports.
+- **P1687 (with P180). The fence flag is read from the model that the turn
+  uses.** The proactive checks ask the runtime for the driver of the run's
+  model. The answer is a capability flag of the driver, read at the start
+  of the turn.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the checks predict the model before the
+    run (`routineRunModel`, `server/routine-input.ts:54-66`,
+    `server/host/proactive.ts:139-143`, `933a6414a6`). The turn chooses its
+    model at its start. The gate is still a set of driver names
+    (`server/host/proactive.ts:38`). `AGENTS.md` forbids a gate by driver
+    name.
+  - Done when: a test with the fake driver turns the flag off and the
+    checks give no item to an AI run.
+- **P1688 (step 15, with `remote-bots.md`). A move of one bot tells the
+  person about a routine of several bots.** The move list shows each
+  routine that stays behind because another of its bots does not move.
+  - Kind: judgment call. The author can keep the reference.
+  - The reference moves a routine only when all its bots go. A move of one
+    bot leaves a routine of several bots behind
+    (`server/cloud-send-kinds.ts:160`). The adopt step refuses with 409
+    until each bot is there (`:331`). Whether the person sees a reason is
+    not verified (the reader did not read the UI).
+  - Done when: a test moves one bot of a routine of two bots and the move
+    result names the routine that stayed.
+
+## New facts at `741b0e8684` for proposals that exist
+
+- **P1247 (a routine's question is a stored wait).** `7b94f66a10`
+  repairs the quiet case of the "Problem in the reference". A quiet run
+  now takes `needsYou` off the older lines of its routine in the same chat
+  (`server/automation-reports.ts:247-259`, `:433-436`). Older runs that
+  wait for a busy chat lose their question too (`:261-266`). Three points
+  stay:
+  - The settle still scans the messages of the chat, not a row
+    (`server/automation-reports.ts:250`).
+  - The mark of the held runs is in memory only (`:143`). The first flush
+    after a start builds it again from the quiet runs (`:331-334`).
+  - A connected app settles a question by a word match (P1685).
+  The proposal stays as a port shape. Its "Problem in the reference" is no
+  longer true for the quiet case.
+- **P180 (proactive routines after step 16).** `933a6414a6` makes the
+  fence read the model of the run, not the bot's model
+  (`server/host/proactive.ts:139-143`, `server/host/routine-checks.ts:229`).
+  The gate is still by driver name (`server/host/proactive.ts:38`). The
+  cites `:36`, `:133-136` are now `:38`, `:139-143`. P1687 adds the time of
+  the check.
+- **P177 (a deadline for each queued or waiting item).** Two waits of the
+  reference now end in the right way: a second ask no longer ends the
+  wait early (`ee16de6edc`), and a park no longer holds the routine
+  (`bb49abefd7`). The waits with no deadline in P177 did not change.
+  The hold of P748 is now `server/routines.ts:1127-1129`.
+- **P748 (hold an occurrence while an earlier run works).** For a routine
+  of several bots, the hold is for each bot: a run waits only for the runs
+  of its own bot (`mine`, `server/routines.ts:1127-1129`). A stale park
+  held the routine until a restart before `bb49abefd7` (P1684).
+- **P752 (the reason why an approval waited).** Since `ee16de6edc` a run
+  can wait on several open asks (`server/routine-waits.ts:17-21`). The
+  reason of each approval is still in the map in memory, keyed by the
+  conversation and the request (`server/routine-held-reasons.ts:3-15`,
+  `:18-23`). The timeout of one approval stops the run with the reason of
+  that approval, and this ends all its open asks
+  (`server/routine-waits.ts:66`, `server/routines.ts:1278-1283`). In our
+  port each ask row has its own `HeldCause`. The cite
+  `server/routine-waits.ts:56` is now `:66`.
+- **P1059 and P1066 (the kept computer).** A routine of several bots
+  checks the kept computer for each of its bots, at a create and at an
+  update that sets a computer, changes the bot or sends `botIds`
+  (`server/routines.ts:570`, `:634`). The check of P1066 still runs only
+  at those times.
+- **P1473 (a typed refusal for each check of the input).** The lines moved:
+  the plain errors are now `server/routine-input.ts:72-107`, `:116`, and
+  the 400 is `:108`. The new refusal of several bots
+  (`serverError.routine.severalBots`, `:119`) is an error with a key and
+  no `status`, so the catch of `handleRequest` gives it 500 too
+  (`server/user-errors.ts:302-305`, `server/index.ts:14928`). The
+  proposal stays needed.
+- **P1474 ("Keep one conversation per routine").** The setting is also
+  refused for a routine of several bots (`server/routine-input.ts:119`).
+  The type of P1474 can take this exclusion too: a routine of several
+  bots takes no `Continue`.

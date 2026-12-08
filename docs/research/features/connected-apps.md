@@ -16,7 +16,15 @@ Step 16 of [`../../plan/README.md`](../../plan/README.md). Crate:
 `bot-engine`, with types in `bot-protocol` and the bot grants in `bot-core`
 (section 7).
 
-- **Reference commit:** nine commits.
+- **Reference commit:** ten commits.
+  - `741b0e8684` (2026-12-07, `main` after the tag v0.1.198, with no
+    release yet): the section "Changes up to `741b0e8684` (after
+    v0.1.198)" at the end of this file, and each statement marked
+    "(changed after v0.1.198)". This update read three owned commits of
+    batch 24: `f3d952b8d1` (the sign-up limit of the broker),
+    `f5983d4a0b` (the list of published sites) and the connect-card part
+    of `7b94f66a10` (a routine question that waits for an app). It read
+    the backend only.
   - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up to
     `68e42e6e61` (v0.1.198)" and each statement marked "(changed in
     v0.1.198)". Updated on 2026-12-06 to commit `68e42e6e61`, the tag
@@ -1484,6 +1492,7 @@ Line counts are at `96ff84455`.
 | `server/routes/team-connections.ts` | 180 |
 | `server/routes/chat-apps.ts` (border: MCP app frames, not connected apps) | 125 |
 | `server/host/connector-cards.ts` | 92 |
+| `server/host/connect-card-settle.ts` (read at `741b0e8684`, changed after v0.1.198) | 106 |
 
 **The UI**
 
@@ -2031,6 +2040,10 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
      fixed: "<product> connection update: the user securely connected
      <labels>. Continue the task that paused for this connection. Do not ask
      them to connect it again." (`:1897-1898`, `:11344-11354`).
+   - A connected status also settles the older open cards of the same app
+     and account in the last week, and, since a commit after v0.1.198, the
+     routine questions that name the app (changed after v0.1.198: see the
+     section "Changes up to `741b0e8684` (after v0.1.198)", point 2).
    - **resume** answers 409 "finish connecting every requested app first"
      until all cards are done (`:14821-14825`).
    - **dismiss** marks the card `dismissed` and releases the wait with "The
@@ -2101,7 +2114,10 @@ The bridge is a stdio MCP server. stdout carries MCP. Logs go to stderr
    no callback from Composio to the server.
 6. **The Apps page** polls `GET /api/connectors?services=<slug>` every 5 s,
    24 times (2 minutes) (`src/lib/connector-poll.ts:4-5`). Only a new, or
-   newly active, account counts as "connected".
+   newly active, account counts as "connected". Each such read on the
+   server also settles older open cards, and since a commit after v0.1.198
+   it can settle routine questions (changed after v0.1.198: see the
+   section "Changes up to `741b0e8684` (after v0.1.198)", point 2).
 7. **Reconnect** on the Apps page deletes the old account first, then
    authorizes under its alias (`src/components/PluginsPanel.tsx:349-352`,
    `scripts/verify-connected-apps.ts:215-230`). If the authorize then fails,
@@ -3094,7 +3110,8 @@ reference has here come after the list.
 - The bodies of `applyManagedBrokerMessage` and `setManagedBrokerAccess`,
   `prepareConnectionAuthConfigs`, `connectorCardText`,
   `maybeResumeConnectors`, `connectCardSettle` and the merge helpers of the
-  Apps page.
+  Apps page. (changed after v0.1.198: `connectCardSettle` is now read, in
+  the section "Changes up to `741b0e8684` (after v0.1.198)", point 2.)
 - `server/testing/fake-catalog-service.ts`, `fake-connected-apps.ts`,
   `server/tool-count-limit.ts` and `server/tool-schema-profile.ts` were not
   read. The values of the tool-count cap and of the schema profiles are not
@@ -3324,7 +3341,9 @@ lists the notes that this file did not take, and why.
      (`cloudflare/composio-broker/src/grok-link.ts:59-62`;
      `cloudflare/composio-broker/src/index.ts:439-444`). The limit is 30
      in 60 seconds for one key, and the key is a hash of the IP address
-     and the user agent (`cloudflare/composio-broker/wrangler.jsonc:23`).
+     and the user agent (`cloudflare/composio-broker/wrangler.jsonc:23`)
+     (changed after v0.1.198: the key is the address only, see the
+     section "Changes up to `741b0e8684` (after v0.1.198)", point 1).
      So new links from one client can delay a new installation from the
      same client for up to a minute (derived, not run).
    - The server takes the link address from `OMB_COMPOSIO_BROKER_URL`,
@@ -3366,3 +3385,228 @@ to `68e42e6e61`:
 | The checks just before dispatch (section 3.9, item 12) | `:14239-14262` |
 | The records wrap of a confined thread (section 3.9, item 13) | `:14274`; `server/read-and-draft.ts:99-110` |
 | The check of a grant that widens (`server/routes/bot-patch.ts:621-657` at `96ff84455`) | `:689-726` |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads three owned commits of batch 24. Each line is at
+`741b0e8684` (2026-12-07, `main` of the reference project), unless it has
+another commit as a prefix. `git tag --contains` gives no tag for the
+three commits, and the tag v0.1.198 (`68e42e6e61`) does not contain them.
+So no release has them yet. Only the backend was read (`MEMORY.md`,
+2026-12-02).
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| The broker counts new installations and new hosted links by the address of the caller only, not by the address and the user agent | `f3d952b8d1` (#8539) | `cloudflare/composio-broker/src/index.ts:439-445`; `cloudflare/composio-broker/src/grok-link.ts:59-64` | the batch 23 section, point 5 |
+| When an app connects, a routine question that names the app stops waiting, once each app that it names is connected | `7b94f66a10` (#8839), its connect-card part | `server/host/connect-card-settle.ts:47-105`; `server/composio.ts:1000`; `server/index.ts:11436` | 3.6 (point 9), 3.7 (point 6), section 9 |
+| The list of published sites shows a site once when the folders of several bots hold it | `f5983d4a0b` (#8619) | `server/host/published-apps.ts` | none (point 3) |
+
+**Special terms of this section:**
+
+- **Routine question:** a line of an automation run that asks the person
+  something. The line has the mark `automation.needsYou`, and its chat
+  shows under "Needs you" while the mark is there.
+  [`automations.md`](automations.md) owns these lines.
+- **Settle:** the server removes the mark `needsYou` from a routine
+  question, or it sets an open connector card to `connected`.
+
+1. **The sign-up limit of the broker counts by address only**
+   (`f3d952b8d1`, "key registration limits on the caller's address, not
+   its User-Agent").
+   - Before: the key of `REGISTRATION_LIMITER` was a hash of the header
+     `cf-connecting-ip` and the user agent. The caller writes its own user
+     agent. So a caller that sent a new user agent with each request got a
+     new bucket each time, and the limit never held. The commit text says
+     that registration "is open, and every accepted request writes an
+     installation row and mints a bearer token that reaches the shared
+     Composio project."
+   - Now the key is the address alone, at the two places that use the
+     limit:
+     1. `POST /v1/installations` (`register`,
+        `cloudflare/composio-broker/src/index.ts:439-455`). The key is at
+        `:442`, and a refusal is 429 "too many registration attempts"
+        (`:443-445`).
+     2. A new hosted MCP link (the branch for a new link,
+        `cloudflare/composio-broker/src/grok-link.ts:58-70`). The key is at
+        `:61`, and a refusal is 429 "too many new links" with
+        `retry-after: 60` (`:62-64`).
+   - The comment at both places: "a caller writes its own User-Agent, so a
+     rotating one would mint a fresh bucket per request"
+     (`cloudflare/composio-broker/src/index.ts:441`, `grok-link.ts:60`).
+     The limit stays 30 in 60 seconds
+     (`cloudflare/composio-broker/wrangler.jsonc:23`).
+   - The new test makes two registrations from one address with two user
+     agents. The first gets 201 and the second gets 429
+     (`cloudflare/composio-broker/src/index.test.ts:18-33`). The test was
+     not run.
+   - A request with no `cf-connecting-ip` counts under the one key
+     `"unknown"`, the same for all such callers (`index.ts:442`).
+   - **The callers of the app do not change** (derived from the code).
+     The desktop, a Cloud home and each member of a Team Cloud register
+     with `ensureManagedComposioCredentials`
+     (`electron/managed-composio.mjs:89-95`;
+     `server/cloud-connected-apps.ts:163`; `server/team-connections.ts:334`).
+     That request sets only `content-type`, no user agent of its own
+     (`electron/managed-composio.mjs:91-93`). So these callers already had
+     one bucket for each address. Each member of one Team Cloud registers
+     from the address of that Cloud, so 30 new members in one minute is
+     the limit for one Cloud, before and after.
+   - **IPv6 is still open** (derived, not run). The relay of the reference
+     counts an IPv6 client by its /64, "because one client is routinely
+     given a whole /64 and could rotate within it"
+     (`relay/src/limits.ts:20-26`). The commit text says that the relay
+     "already takes this line". The broker uses the full address
+     (`cloudflare/composio-broker/src/index.ts:442`). So a caller with an
+     IPv6 /64 can still get a new bucket for each address of its /64.
+   - **When it is live.** No release has the commit. CI deploys the broker
+     after each push to `main` (`cloudflare/composio-broker/README.md:18`).
+     So the hosted broker can have the fix before a release note names it
+     (derived. The deploy log was not read.).
+   - [`mcp-server.md`](mcp-server.md) owns the hosted link. The fact that
+     new links and new installations share one limit (the batch 23
+     section, point 5) stays true: one address now has one bucket for
+     both.
+   - Problems of section 5 of `changelog.md`: "A secret or an access right
+     in the wrong place". Each accepted registration gives a bearer token
+     for the shared Composio project of the reference. The limit now holds
+     for IPv4 callers. For IPv6 it holds only per address (derived).
+2. **A connection settles a routine question that names the app**
+   (`7b94f66a10`, "Clear an automation's stale Needs you question once a
+   later run has nothing new or its apps connect"). This point has only
+   the connect-card part. The quiet-run part, the held questions of a busy
+   chat and the refresh of "Needs you" are in
+   [`automations.md`](automations.md).
+   - **Before.** When an app connected, `settleOpenConnectCards` set each
+     older open connector card of the same app and account of the last
+     week to `connected`, and resumed the turns that waited on them
+     (`server/host/connect-card-settle.ts:26-45`). MCP sign-in cards are
+     skipped (`:36`). A routine question asks in words, with no card, so
+     it stayed under "Needs you" after the person connected the app.
+   - **The two moments** (`createConnectCardSettle`, `:88-106`):
+     1. The card status route finds the app connected. It resumes the
+        turn and calls `card(slug, alias)` (`server/index.ts:14705`).
+     2. A read `GET /api/connectors?services=…` calls `services(status)`
+        (`server/index.ts:14646`). For each app of the answer that is
+        connected, it settles the cards, and then it settles the routine
+        questions once for all those apps (`connect-card-settle.ts:98-104`).
+        The Apps page sends this read every 5 s for 2 minutes after a
+        Connect (section 3.7, point 6). The card part of this moment came
+        on 2026-11-12 (`6c6591f5ae`). Only the routine part is new.
+   - **`settleRoutineAppAsks`** (`connect-card-settle.ts:51-84`) does these
+     steps:
+     1. It builds one pattern for the label and one for the slug of each
+        of the 24 curated apps (`CURATED_APPS`, `server/composio.ts:1000`,
+        from the list at `:937-998`). A pattern is a whole word in any
+        letter case (`connect-card-settle.ts:47-48`, `:55-56`). The test
+        "Check the gmailbox export" does not match Gmail
+        (`server/host/connect-card-settle.test.ts:108-114`).
+     2. It takes each routine question of the last week: a bot text line
+        with `needsYou` true and no `copyOf` (`:49`, `:54`, `:57-61`). The
+        week is `NEEDS_YOU_WINDOW_MS` (`shared/today.ts:66`).
+        `threadsWithCardsSince` finds the threads of these lines too,
+        through the index `messages_routine_asks`
+        (`server/message-db.ts:28`, `:559-567`).
+     3. It also takes the questions that a busy chat holds and has not
+        written yet (`held.asks()`, `connect-card-settle.ts:62-65`;
+        `server/automation-reports.ts:397`).
+     4. It keeps a question only when it names one of the apps that just
+        connected (`connect-card-settle.ts:60`, `:64`).
+     5. It reads the status of each app that a kept question names, in one
+        call (`:67`). The host reads `composio.connectionStatus` and drops
+        each app that is `person` on a Team Cloud
+        (`teamConnections.personApps()`, `server/index.ts:11436`). A
+        person's own connection is not read here.
+     6. It settles each question whose every named app is connected: it
+        removes `needsYou` and keeps the rest of the `automation` record
+        (`connect-card-settle.ts:68-76`). A held question gets
+        `settle(runId)` (`:77-80`; `server/automation-reports.ts:405`). A
+        held question that its chat wrote during the status read is
+        settled where it now is (`connect-card-settle.ts:81-82`).
+   - **It does not block the route.** The call is `void …catch(…)`, and a
+     failure only logs "[connect] could not settle automation questions:"
+     (`:90-92`). The status read has the time limits of section 3.3: 30 s
+     on the broker (`server/composio.ts:184`), 15 s for the Session
+     toolkits (`:740`).
+   - **What follows from the code** (derived, not run):
+     1. **A word, not a link.** The server does not know which app a
+        question waits for. Each routine question of the last week that
+        names a curated app as a whole word is settled when that app reads
+        as connected, also when the question is about something else, for
+        example "Which Slack channel should I post to?". Some labels are
+        ordinary words: "Linear", "Notion", "Sentry" (`server/composio.ts:937-998`).
+     2. **An app, not an account.** An app is connected when any of its
+        accounts is active (`server/composio.ts:767`). A question about a
+        second account that expired is settled while the first account is
+        active.
+     3. **Each read, not only a new connection.** Moment 2 runs at each
+        read that names a connected app. A question that also names an app
+        that is not connected stays open, so each poll of the Apps page
+        reads the status again: up to 24 more reads of Composio in 2
+        minutes.
+     4. **Two settles at once** can patch one question two times. The
+        patch only removes the mark, so the end state is the same.
+     5. **Only 24 apps.** A question that names another app of the
+        catalog, the Email app, a custom MCP server, the posting service
+        or a hosted app (`hosted-app-connections.md`) is not settled by a
+        connection. The quiet-run part of the same commit can still settle
+        it ([`automations.md`](automations.md)).
+     6. **GitHub.** "GitHub" is a curated label. A question about the
+        GitHub CLI sign-in ([`github-sign-in.md`](github-sign-in.md)) is
+        settled when the Composio GitHub app reads as connected.
+   - The tests of the routine part are
+     `server/host/connect-card-settle.test.ts:79-145`, six tests: a
+     question with all apps connected, a question with one app missing,
+     the whole-word rule, a held question, a held question written during
+     the read, and both moments. They were not run.
+   - Problems of section 5 of `changelog.md`:
+     - "A turn or a wait that does not end": a routine question stayed
+       under "Needs you" after its apps connected. Fixed in part (only the
+       24 curated apps, and by word).
+     - "The same work done or delivered two times, or lost": a question
+       about another subject can lose its "Needs you" mark when an app
+       that it names connects (item 1).
+3. **The list of published sites** (`f5983d4a0b`). The commit changes
+   `server/host/published-apps.ts`, the list of the page "Published apps",
+   and its test. A Netlify site whose record is in a folder that several
+   bots use now shows once, under the bot whose own conversation holds the
+   record. A delete forgets the scans of all bots
+   (`server/host/published-apps.ts:129`, `:159`, `:163`, `:226-229`). This
+   is not a connected app. This file does not describe it further.
+4. **Notes of batch 23, checked at `741b0e8684`.**
+   - The tier check of a member refuses `COMPOSIO_PROXY_EXECUTE` by its
+     name before it checks the app of the same call
+     (`server/host/team-connections-host.ts:373-377`). This makes item 1 of
+     "Where a refusal comes" in point 2 of the section "Changes up to
+     `26a102f16` (v0.1.195)" more exact.
+   - The Composio key is not one of the values that the Vault masks in a
+     bot's text. `secretValuesFor` lists the GitHub tokens, the logins, the
+     password managers and the saved secrets only
+     (`server/vault-store.ts:592-602`). The redaction lists have the shape
+     `bak_` only (`shared/redact.ts:38`). P1639 stays needed.
+   - The sign-in route of point 4 of the section "Changes up to
+     `68e42e6e61` (v0.1.198)" is still not on the list of GETs that need
+     the desktop owner header (`server/request-auth.ts:702-727`, checked
+     at `:803`). Point 11 of that section and point 27 of section 8 stay
+     true.
+5. **Not verified for this section.**
+   - That Cloudflare always sets `cf-connecting-ip` for a request to the
+     Worker, and how its rate limit of the kind `simple` counts across its
+     locations. The documents of Cloudflare were not read.
+   - Whether the hosted broker runs `f3d952b8d1` now. The deploy log was
+     not read.
+   - The effects 1 to 6 of point 2 were derived from the code. No test of
+     the reference covers a question about another subject, a second
+     account or a non-curated app.
+   - `server/automation-reports.ts` and `server/host/person-waits.ts` were
+     read only in the diff of `7b94f66a10`.
+6. **Lines of this file that moved** from `68e42e6e61` to `741b0e8684`:
+
+   | File | Old line (at `68e42e6e61`) | Line at `741b0e8684` |
+   |---|---|---|
+   | `server/request-auth.ts` | `mutatingPublicRoute` `:693-718` (also cited as `:693-720`), the list comment `:701-702`, the check `:794` | `:702-727`, `:711`, `:803`. A line from 338 to 413 is 5 higher, from 414 to 576 is 6 higher, and from 579 is 9 higher |
+   | `server/config.ts` | the `personal` field `:327-328`, `:427` | `:328-329`, `:428`. A line from 33 to 510 is 1 higher, a line from 514 to 669 is 1 smaller, and a line from 671 does not move |
+   | `cloudflare/composio-broker/src/index.ts` | `register` `:439-444`; a line after `:441`, for example the link routes `:840-842` and the sweep `:892` | `:439-445`; 1 higher: `:841-843`, `:893` |
+   | `cloudflare/composio-broker/src/grok-link.ts` | the limit `:59-62` | `:59-64` |
+   | `server/index.ts` | a line from 452 to 8077 | 1 smaller, and 2 smaller from 5298 to 5309. For example the managed refusal `:1499` is `:1498`, and the tier refusal `:7493` is `:7492` |
+   | `server/index.ts` | a line from 8078 | does not move. `:11436`, `:11885` and `:12182` change in place |
+   | `server/composio.ts` | each line | does not move. `:1000` is new |

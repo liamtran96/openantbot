@@ -24,6 +24,11 @@ No proposal is overtaken and none is new. The cites of
 `68e42e6e61`. The section "Update to `68e42e6e61` (v0.1.198), batch 23"
 at the end has the other lines that moved.
 
+Updated on 2026-12-07 (batch 24) to commit `741b0e8684`, the upstream main
+after the tag v0.1.198. New proposals P1698 and P1699 and the new facts are
+in the part "Update to `741b0e8684` (after v0.1.198)" at the end. No
+proposal is overtaken.
+
 - **Steps:** the rows are in the group "no". P1346 adds a rule to D10 and
   to P99. P1347, P1349 and P1352 are notes for step 13. P1348 goes to step
   2 or 14, and P1351 to step 10. P1350 applies only if the feature comes.
@@ -486,3 +491,101 @@ corrected in place above:
 - `server/workspace-backup-policy.ts`: `:72-73` is `:87-88`.
 - `docs/self-hosting.md`: `:1744-1753` is `:1747-1756`, `:1766-1770` is
   `:1769-1773`.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the section "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`. No
+release has these commits yet. The guarded send, the fence, the external
+runtime and loopback trust do not change in behaviour.
+
+### New proposals
+
+The main session gives the P-numbers.
+
+- **P1698 (with P1544 and P1545). A new enrolment of a connector does not
+  replace the list of sites that the connector keeps.** The connector
+  keeps its own list. A new code adds the sites of the Cloud only when a
+  person on the machine of the connector accepts them. The connector
+  writes its config to a new file with mode `0600` and renames it over the
+  old file.
+  - Kind: better than the reference. A judgment call.
+  - **Problem in the reference:** the rules say that "neither side alone
+    widens what is reached" (`shared/network-sites.ts:3-4`). But a new
+    enrolment writes the site list of the Cloud as the `allow` list of the
+    connector (`scripts/network-connector.mjs:144`). So a list that the IT
+    of the team narrowed by hand is replaced by the list of the Cloud. The
+    same write gives the file mode `0600` only after the write
+    (`:145-147`), so for a short time the new secret is in an old file with
+    its old mode. On Windows the file is not narrowed. Release problem: "A
+    secret or an access right in the wrong place" (`e46ad1b918` fixed the
+    mode of an old file and the redirect of the secret). No release names
+    the replaced list, so this is a judgment call.
+  - Step: no step (the network connector is not planned).
+  - Options:
+    - a. Follow the reference: a new code sets both lists.
+    - b. Keep the connector's list. Show the new sites and add them only on
+      a local yes. Write the config to a new `0600` file, then rename.
+      (Recommended.)
+  - Not verified: how long the secret stays in the old mode before the
+    `chmod`.
+
+- **P1699 (with P1544). A stored site that no longer parses makes the store
+  `Broken` for that connector, and the admin sees it.** The store reads
+  each stored site when it loads. A site that does not parse is a typed
+  error with its connector, not a site that is silently skipped.
+  - Kind: better than the reference.
+  - **Problem in the reference:** `route` reads each stored site again with
+    the new parser (`server/network-connectors.ts:213-221`). A site that an
+    admin saved before `e46ad1b918` in a form that is now refused, for
+    example `10.10.010.0/24`, gives `null` and routes nothing
+    (`:216-217`). The comment of `route` says that a listed site "never
+    goes out to the internet" (`:214`), but the stale site is no longer
+    listed for `route`, and nothing reports it. The connector drops such an
+    entry of its own list with no log (`scripts/network-connector.mjs:151`).
+    Release problem: "The same work done or delivered two times, or lost"
+    (a stored setting that a new version reads as nothing), and P1544
+    already gives the `Broken` state for a file that does not read.
+  - Step: no step.
+  - Options:
+    - a. Follow the reference: skip the stale site.
+    - b. Report each stale site with its connector, refuse each name of
+      that connector as P1544 b does, and ask the admin to save the site
+      again. (Recommended.)
+  - Not verified: whether the window of an admin shows the stale site.
+
+### New facts for open proposals
+
+- **P1349 (a send from outside never joins a queue).** Three commits of
+  other worktrees change `server/routes/bot-messages.ts`. A guarded send
+  still cannot answer a widget (`:233`), carry what the person pointed at
+  (`:245`) or choose how it meets a running turn (`:251`). A widget press
+  now goes with `followUp: "queue"` (`:426`), but a guarded send cannot be
+  a press. `/refine` runs only when the send is not guarded (`:352`). The
+  proposal holds. The cite `:359-383` is now `:385-409`.
+- **P1544 (a store that cannot read its file).** `server/network-connectors.ts`
+  does not change. The new problem of a stale stored site is P1699.
+- **P1545 (a site for the bots that need it).** No change: the gate still
+  knows no bot (`server/network-connectors.ts:9`).
+- **P1546 (an audit event for each route).** The connector path of the
+  gate still does not call `refuse`. The lines moved by 7: `:77-80` is
+  `:84-87`, `:101-117` is `:108-124`, `:140-152` is `:147-159`
+  (`server/bot-box/egress-gate.ts`). The connector now writes one log line
+  for each open, refusal and failure, with the host escaped
+  (`scripts/network-connector.mjs:46-47`, `:69`, `:73-74`), but on its own
+  machine only.
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, for the cites of this file:
+
+- `server/request-auth.ts`: each line from 338 moves by 5, from 414 by 6,
+  and from 579 by 9. So `:706-709` is `:715-718` and `:794-796` is
+  `:803-805`. `:126` does not move.
+- `server/routes/bot-messages.ts`: each line from 47 moves by 2, from 69 by
+  4, from 192 by 7, from 345 by 26, from 494 by 27 and from 556 by 45.
+- `server/index.ts`: each line from 453 to 8077 moves by -1. Lines from
+  8078 do not move. So `:7104-7116` is `:7103-7115` and `:7438` is `:7437`.
+- `server/bot-box/egress-gate.ts`: each line from 64 moves by 7.
+- `server/network-connectors.ts`, `server/admission.ts` and
+  `server/host/bot-access-gate.ts`: no change.

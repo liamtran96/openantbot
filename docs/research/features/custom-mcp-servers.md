@@ -50,6 +50,12 @@ Updated on 2026-12-07 to commit `68e42e6e61`, the tag v0.1.198 (batch
 23", at the end of this file, has the result. Change 48 and the cites of
 `server/drivers/acp/grok.ts` are corrected in place.
 
+Updated on 2026-12-07 to commit `741b0e8684` (batch 24). This commit is on
+the upstream `main` after the tag v0.1.198 (`68e42e6e61`), and no release has
+it yet. The section "Changes up to `741b0e8684` (after v0.1.198)", at the end
+of this file, has the changes 53 to 55, the old notes and the lines that
+moved. The lines that it makes wrong have a mark in place.
+
 In quoted text from the reference project, `<product>` replaces the product
 name of the reference project.
 
@@ -930,6 +936,10 @@ Release notes of v0.1.195, section "MCP":
       line of the app-server. The commit message says that one web server
       took about 700 characters, and that Windows refuses a command line
       over 30,000. So about 40 web servers stopped Codex at the start.
+      (Corrected in batch 24: the code comment gives the exact Windows
+      limit, 32,767 characters, "about 40 proxied URL servers"
+      (`server/drivers/codex-mcp-mount.ts:12-14` at `741b0e8684`). See the
+      section "Changes up to `741b0e8684` (after v0.1.198)".)
     - Now a turn with no tool selection sends the person's servers as
       dotted `mcp_servers.<name>.<key>` keys in the `config` of
       `thread/start` and `thread/resume` (`server/drivers/codex.ts:449`,
@@ -975,7 +985,10 @@ Release notes of v0.1.195, section "MCP":
       (`server/bot-box/env.ts:38`).
     - ACP engines and Muse Code do not get the tool search. ACP engines
       still cut each server to its share when a provider limit is known
-      (`server/drivers/turn-mcp.ts:68`, `:71-90`).
+      (`server/drivers/turn-mcp.ts:68`, `:71-90`). (Changed after
+      v0.1.198: on the native Antigravity CLI, a session that is over its
+      tool budget moves the person's relayed servers to a tool search, change
+      53 of the section "Changes up to `741b0e8684` (after v0.1.198)".)
 48. **Two ACP engines are retired** (`08555d2757`, v0.1.194). The ACP
     engine of `server/drivers/acp/grok.ts` and the Cursor ACP engine are
     deleted. One SDK coding engine replaces them
@@ -1502,7 +1515,9 @@ Code handshakes to prove that no engine field reaches the remote server.
 **Bot box** (Linux sandbox, seam). URL headers stay in the credential broker.
 The engine sees `http://127.0.0.1:<port>/b/<token>/mcp-<name>` with no
 headers (`server/bot-box/broker-mcp.ts:1-6`, `:34-68`). The env secrets of a
-command server still reach the engine (`broker-mcp.test.ts:34`).
+command server still reach the engine (`broker-mcp.test.ts:34`). (After
+v0.1.198 the rewrite is `:61-95`, and a reload of `config.json` also revokes
+the broker tokens of a changed server. Change 54.)
 
 ### 3.5 The remote proxy
 
@@ -1677,6 +1692,8 @@ Codex disables the servers of its own config (`codex.ts:442-443`).
 Which engine supports which scope is a table keyed by the driver kind
 (`shared/tool-scope-support.ts:4-9`), not a capability flag. A test checks
 that each driver kind has a row (`server/drivers/tool-scope-coverage.test.ts:6`).
+(Changed after v0.1.198: the table is `:4-11` at `741b0e8684`, and it has a
+third value, `none`, for MiniMax Code. Change 55.)
 
 A selected tool still needs approval in a turn. The scope does not
 pre-approve (`scripts/verify-pi-tool-scope.ts:111`). "Always allow" keys for
@@ -2022,6 +2039,10 @@ its own `config.yaml`** (code comment,
 code is the same at `96ff84455`. Since v0.1.182 an "Always allow" on such a
 server is saved, and an edit of the server keeps it (change 16, section
 3.6). Hermes's own code was not read.
+
+After v0.1.198 there is a probable fifth way: MiniMax Code loads the
+servers of its own user `mcp.json` and of the project's `.mcp.json`. The
+reference refuses a tool selection for it (change 55).
 
 ## 4. The data
 
@@ -2417,7 +2438,7 @@ Points where our rules already differ:
 | A secret or an access right in the wrong place | yes | clear-text tokens and values, the URL listing, literal secrets from a bot, the self-grant path, the loopback owner gap (items 2, 3, 4, 14, 15). **New in the range:** a page call runs a tool that the server marks `readOnlyHint: true` with no approval (change 17). A Hermes grant stays after an edit of its server (change 16). Tool lists of each bot stay on disk after the server goes (change 14). **Repaired in v0.1.190:** "legacy SSE servers can't redirect requests to another address" (change 23), and "sign-in uses the scopes you typed" (change 24). **New in v0.1.190:** the return address of a sign-in app accepts any https host (change 25) |
 | The person's own engine config reaches the bots | yes | the Codex home, the Claude switch, the import of clear-text secrets (item 10). Probably also the Hermes home, which the first read missed (section 3.11) |
 | (none of section 5) | repaired | text-only models: "an image in the conversation no longer makes every later message fail." (v0.1.186, change 12). The fix is learned from one refusal text and kept in memory only. An ungated command server does not strip images (derived, section 3.6) |
-| A file written over after a failed read | yes | `mcp-oauth.json` (item 1). `config.json` refuses invalid JSON, but a schema-invalid file loads as `{}` and the next add keeps only the new server (derived, section 9) |
+| A file written over after a failed read | yes | `mcp-oauth.json` (item 1). `config.json` refuses invalid JSON, but a schema-invalid file loads as `{}` and the next add keeps only the new server (derived, section 9). (Changed after v0.1.198: a schema-invalid file keeps its valid values, `mcpServers` included, and loads as `{}` only when that recovery fails. See "Small changes" of the section "Changes up to `741b0e8684` (after v0.1.198)") |
 | The tool connection of an engine (section 6) | reason found | the exception is Claude Code because its client sends only spec fields (`server/drivers/claude.ts:1065-1068`) |
 
 
@@ -2444,7 +2465,12 @@ From the update to `26a102f16` (v0.1.195):
 - The path "a schema-invalid `config.json` loads as `{}`, and the next Add
   replaces the whole `mcpServers` map". It is derived from
   `server/config.ts:543-546`, `:698-713`, `:932-934` and
-  `server/config-backup.ts:50-58`. It was not run.
+  `server/config-backup.ts:50-58`. It was not run. (Changed after
+  v0.1.198, `ae6bcd3537`: the load now removes each invalid value and
+  keeps the rest (`server/stored-config.ts:68-113`, `:130-144`). It gives
+  `{}` only when that fails (`server/config.ts:664-679`). The map
+  `mcpServers` is loose (`server/config.ts:375`), so one bad server entry
+  does not remove it.)
 - Whether a PUT may set `bot` or `apps` on purpose.
 - What `keys.warm` does and whether it can block.
 - Whether a bot can read the temporary `mcp.json` of Claude Code
@@ -2505,7 +2531,9 @@ Not verified in the update to `e1cc6a290`:
 - Changed in v0.1.196 (`d127b14d0d`): a list that cannot fit its share
   now removes its largest tools (`server/tool-list-budget.ts:9-11`,
   `:239-258` at `68e42e6e61`). The claim "no tool is removed" below is
-  history.
+  history. After v0.1.198 (`eff5af5beb`) the person's servers first move
+  to a tool search, and a list leaves out tools only when the session
+  still does not fit (change 53).
 - The fit rules of `server/tool-list-budget.ts` ("no tool is removed",
   "calls are checked against the full schema") come from the commit
   message. At `54a74441f` the code comment says the same
@@ -2634,7 +2662,9 @@ is `.research/security-mcp.md` in the batch-23 worktree.
       are the connected apps, the person's own servers and the computer
       bridges (`server/drivers/session-tool-budget.ts:24`). A server of the
       reference behind a tool-selection gate keeps its place (`:47-57`,
-      `:90-93`).
+      `:90-93`). (Changed after v0.1.198: before a list leaves out tools,
+      the person's servers move to a tool search, largest first. A server
+      that searches lists three tools and does not yield. Change 53.)
     - The names of the tools that a list removes go only to the server
       log (`server/tool-list-budget.ts:260-264`;
       `server/tool-list-share.ts:57-58`). The bot and the person are not
@@ -2706,3 +2736,201 @@ Cites of "Changes up to `26a102f16`" that move:
 - Whether the native Antigravity CLI drops a tool when the session is
   within `TOOL_KEEP_HEADROOM`. The figures come from the code comment
   (`server/tool-list-budget.ts:1-11`, `:21-24`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+The range is `68e42e6e61..741b0e8684` on the upstream `main` (141 commits,
+not merges). No release has these commits yet. Each line number in this
+section is at `741b0e8684`, unless it names another commit. Batch 24 gave
+no commit of the range to this file. This update listed each commit that
+changes a cited path (`git log --full-history`), read the backend diff of
+the five commits that change this feature, and checked each cited line of
+a changed file by its content. It also checked the old notes of batch 23
+and of the first wave of batch 24 that name this file. The report is
+`.research/mcp.md` in the batch-24 worktree.
+
+53. **On the native Antigravity CLI, the person's servers move to a tool
+    search before a list leaves out tools** (`eff5af5beb`). The commit
+    says that a session that did not fit at its shortest kept all tools,
+    so the engine left out the largest tools of any server, also tools of
+    the reference's own `agents` and `data` servers.
+    1. The planner of the session budget first computes the shares as in
+       change 50 (`server/drivers/session-tool-budget.ts:107-109`).
+    2. When the session is still more than `TOOL_KEEP_HEADROOM` over the
+       budget (`:108`, `:112`), it takes each relayed server of the person
+       that can search, largest first (`:113-114`).
+    3. It moves one server at a time to a tool search, and computes the
+       shares again, until the session fits (`:116-121`). A server that
+       searches lists only `search_tools`, `describe_tool` and `call_tool`
+       (`:145-152`). It does not yield its share (`:107`).
+    4. One log line names the servers that moved (`:122`). Only then, when
+       the session still does not fit, each list leaves out its largest
+       tools, as in change 50 (`:124-126`).
+    5. A server can search when all of these are true (`canSearch`,
+       `:156-160`):
+       - its name is not one of the core servers `agents`, `computer`,
+         `browser`, `composio` and `own_apps` (`CORE_SERVERS`, `:29`);
+       - its name matches `^[a-z][a-z0-9_-]{0,31}$` (`:38`);
+       - it has no `--config-env` argument, and it is not a server of the
+         reference behind a tool-selection gate;
+       - it is a gate with `OMB_GATE_UPSTREAM`, or the remote proxy.
+    6. A gate gets `OMB_GATE_SEARCH=always` and `OMB_GATE_RECORD`. The
+       remote proxy gets `OMB_REMOTE_MCP_DIRECTORY` with `always: true`, the
+       record path and the tool selection of its earlier setting
+       (`:164-171`, `:174-181`). The gate keeps its own selection variable,
+       because the planner removes only the search and share variables
+       (`:165`). So the move does not widen a tool selection. Test:
+       `server/drivers/session-tool-budget.test.ts:223-241`.
+    7. Each searching server records its whole list for the next session
+       (`:162-163`). The record files are still never removed (a search of
+       `server/` finds no delete of `tool-list-records`).
+    8. Tests: a 120-tool server moves to the search, and the own servers
+       and the connected apps keep each tool
+       (`server/drivers/session-tool-budget.test.ts:128-148`). A session with
+       a 255-tool server and five browser servers keeps each `agents` tool
+       (`:202-221`).
+    9. The caller is `acpSessionMcpServers`
+       (`server/drivers/own-mcp-http.ts:83-87`). Only an engine with a
+       session tool budget uses it (`server/drivers/antigravity.ts:221`).
+    - It changes the last item of change 47 and an item of change 50
+      (marked in place). `server/drivers/codex-tool-search.ts` now imports
+      `CORE_SERVERS` from the planner, with the same five names
+      (`:14`). Codex does not change.
+    - Problem of changelog section 5: "The size of the tool list of one
+      turn" comes again (v0.1.182, v0.1.184, v0.1.190, v0.1.195, v0.1.196,
+      and now after v0.1.198). The rule of change 50 (v0.1.196) lasted one
+      day before this change of direction.
+    - Still open: the move is told only in the server log (`:122`). The bot
+      sees the three search tools, and the person is not told.
+54. **A reload of `config.json` revokes the broker tokens of a changed
+    server** (`4632e41b01`). This is the bot box path of section 3.4.
+    1. Settings → Reload and, since this commit, a `SIGHUP` read
+       `config.json` again with no write (`server/config-reload.ts:113-155`).
+       The signal is not installed on Windows (`:190`), nor on a Cloud home
+       or a hosted workspace (`server/index.ts:12182`).
+    2. When the reload applies `mcpServers`, it calls
+       `revokeChangedMcpGrants` with the map before and after
+       (`server/config-reload.ts:138`, `:153`).
+    3. `revokeChangedMcpGrants` revokes each remembered broker token of a
+       conversation that uses a server whose entry changed or went
+       (`server/bot-box/broker-mcp.ts:40-44`). A save in Settings uses the
+       same function (`:46-49`).
+    4. Before this commit, a reload did not revoke. Derived from the diff:
+       a hand edit of a server's headers, then Reload, kept the old token
+       usable with the old headers until the token ended. The comment of
+       the module says that a token slides with each turn
+       (`server/bot-box/broker-mcp.ts:3-5`).
+    5. A change of `resultBudget` alone no longer revokes a token, on a save
+       or a reload (`mcpGrantView`, `:34-38`). The broker carries only the
+       address and the headers of a server (`:76`), so this is correct.
+       Test: `server/config-reload.test.ts:256-257`.
+    - Problem of changelog section 5: it fixes a case of "A secret or an
+      access right in the wrong place".
+55. **MiniMax Code: no tool selection, because it loads its own MCP
+    servers** (`38138f8d0e`). The commit adds MiniMax Code as an ACP engine.
+    - The support table gives it `none` (`shared/tool-scope-support.ts:8-9`).
+      The code comment says: "mcode also loads its own mcp.json and
+      .mcp.json servers, which a scope cannot filter."
+    - The ACP turn refuses a saved selection for an engine with `none`,
+      before it sends anything (`server/drivers/acp/core.ts:852`). The
+      commit says that a selection saved before an engine switch reached
+      the engine.
+    - Its data folder is `$MINIMAX_DATA_DIR`, else `~/.minimax` of the
+      user (`server/drivers/acp/minimax-code.ts:10`, `:35-36`). The commit
+      names mcode 0.8.2.
+    - Problem of changelog section 5: "The person's own engine config
+      reaches the bots" comes again (derived: that the user `mcp.json` is
+      the person's own file is not verified). The selection support is
+      still a table keyed by the driver kind (P237).
+    - The driver has no MCP code: `server/drivers/acp/minimax-code.ts`
+      (130 lines) has no line that names MCP. So nothing on our side turns
+      off the servers that the engine loads itself. That the engine reads
+      the two files comes only from the comment at
+      `shared/tool-scope-support.ts:8` (note of the engines worktree of
+      batch 24, checked again).
+
+Small changes:
+
+- `066cf68d62`: the log line of a list fit now names the tools whose schema
+  was cut (`server/tool-schema-profile.ts:463-467`). Names only, no
+  values.
+- `a4962d2749`: the size of the `browser` list in the session budget now
+  counts the new script tool (`server/drivers/own-mcp-session-budget.ts:23-24`,
+  `:27`). `server/mcp-trim.ts` gets one constant for the start of each
+  truncation banner (`:10-11`), with no change of behaviour.
+- `ae6bcd3537`: a schema-invalid `config.json` keeps its valid values.
+  The load removes the invalid values one at a time, and the warning
+  names only the fields (`server/stored-config.ts:68-113`, `:122-128`,
+  `:130-144`). The load gives `{}` only when that fails
+  (`server/config.ts:661`, `:664-679`). Section 8 and section 9 are
+  marked in place.
+- `33d60c78b6`: Hermes writes the provider of a local model only inside
+  the `providers:` section of its `config.yaml`
+  (`server/drivers/acp/hermes.ts:39-61`). Before, it replaced the first
+  line `  <host>:` anywhere in the file. That file also holds the
+  Hermes MCP servers (section 3.11). Derived from the diff, not run: a
+  key with that name under another section was written over. A file that
+  cannot be read still counts as empty before the write (`:76-81`).
+- `acc5b71bd6`: the doctor check of file modes still names
+  `mcp-oauth.json` (only a test text changed).
+- `8b86feb987` (a move of a bot back to this computer): a moved bot keeps
+  only the MCP server names of this computer (`mcpServersHere`). Moves are
+  "not planned". Not read.
+
+### Old notes
+
+| Note | Result |
+|---|---|
+| batch 23 `engines/tools-context.md:98`: Windows caps a command line at 32,767 characters | applied. Change 46 is corrected in place (`server/drivers/codex-mcp-mount.ts:12-14`) |
+| batch 23 `security/apps.md:93`: the limit check of a bot's list | already in the file (the batch 23 section). At `741b0e8684` the line is `server/routes/bot-patch.ts:426`; `server/routes/bots-create.ts:179` and `server/drivers/chat-mcp-tools.ts:556` do not move |
+| batch 24 `store/C-server.md:34`, `:137`, `:163`: the reload and `resultBudget` | applied as change 54 |
+| batch 23 `store/notes-for-other-files.md` (the notes of batches 20 to 22) | already in the file (changes 44, 46, 47, 51) |
+
+### Lines that moved
+
+From `68e42e6e61` to `741b0e8684`, found by their text:
+
+| Cite at `68e42e6e61` or older | Line at `741b0e8684` |
+|---|---|
+| `server/routes/bot-patch.ts:424-425` | `:425-426` (from line 48: +1, from 654: +22) |
+| `server/index.ts:6392`, `:7766` | `:6391`, `:7765` (from line 453 to 8077: -1). `:9638` does not move |
+| `server/drivers/grok-build/driver.ts:62-66`, `:68-74` | `:72-76`, `:78-84` |
+| `server/drivers/grok-build/agent-host.ts:76-84`, `:140`, `:152` | `:77-85`, `:141`, `:153` |
+| `shared/tool-scope-support.ts:4-9`, `:5` | `:4-11`, `:5` |
+| `server/drivers/own-mcp-session-budget.ts:41-59` | `:45-63` |
+| `server/drivers/session-tool-budget.ts:24`, `:47-57`, `:90-93` | `:31`, `:61-71`, `:104-109` (the file is 181 lines. The lines after 75 changed, see change 53) |
+| `server/mcp-trim.ts:173-174`, `:232-235` (at `eb9059671`) | `:176-177`, `:235-238`. `:3-6` does not move |
+| `server/bot-box/broker-mcp.ts:34-68` (at `96ff84455`) | `:61-95` |
+| `server/contracts.ts:234-235` (`mcpCallTimeoutMs`) | `:241` |
+| `server/system-prompt.ts:277-284` (at `96ff84455`) | `:293` |
+| `server/drivers/antigravity-acp.ts:786-797` (at `e1cc6a290`) | the agent name check is `:806` |
+| `server/drivers/acp/hermes.ts:76-78` (at `96ff84455`) | `:73` |
+
+These files did not change in the range: `server/mcp-registry.ts`,
+`server/drivers/chat-mcp-tools.ts`, `server/drivers/turn-mcp.ts`,
+`server/mcp-gate.ts`, `server/mcp-remote-proxy.ts`,
+`server/tool-list-budget.ts`, `server/tool-list-share.ts`,
+`server/secret-vault.ts`, `server/drivers/agents-call.ts`,
+`server/routes/bots-create.ts`, `server/drivers/codex.ts`,
+`server/tool-usage.ts`, `server/host/team-connections-host.ts`,
+`server/drivers/acp/grok.ts` and `server/drivers/codex-mcp-mount.ts`.
+`server/section-context.ts:75`, `server/team-setup-requests.ts:33` and
+`server/drivers/agents-catalog.ts:417` do not move.
+
+### Not verified in this update
+
+- Whether a SIGHUP reload of `mcpServers` also tells the health checks,
+  the app catalog and the Vault grants, as a save does.
+- Whether the next save after a recovered `config.json` writes the
+  dropped values away for good.
+- Whether mcode reads the person's own `~/.minimax/mcp.json` on a bot turn,
+  and how its driver sets the data folder for a bot.
+- How often a real session on the native Antigravity CLI moves a server to
+  the search. No test was run.
+- The other commits that change a cited file were checked only by the
+  content of the cited lines: `c39e2af3fd`, `90d2f0256e`, `2f31579d17`
+  (`electron/main.mjs`, UI), `c432fe4df9`, `1257c5152e`, `3cb7826dba`,
+  `e3b905d9cc`, `c35180ff2f`, `6e4b15e01c`, `442707e6ad`, `f412c1eb48`,
+  `2d13d4193d`, `900da38195`, `6d20303b69`, `5fba4afc6a`, `93a473ee5d`,
+  `adbf675dcf`, `258bb4dfda`, `482be8c488` and the other commits of
+  `server/index.ts` in the range.
