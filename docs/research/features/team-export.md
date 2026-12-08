@@ -32,6 +32,10 @@ into another. It covers these parts:
   batches 20, 21 and 22 for this file, checked at `68e42e6e61` (the tag
   v0.1.198), in the section "Changes up to `68e42e6e61` (v0.1.198), batch
   23".
+- Batch 24 (2026-12-08) updated this file to `741b0e8684` (upstream main,
+  2026-12-07, after v0.1.198). It read the commit `8ca8c84cb8` of the
+  range `68e42e6e61..741b0e8684` and applied two notes, in the section
+  "Changes up to `741b0e8684` (after v0.1.198)".
 - Rows of [`reference-features.md`](../reference-features.md), all in the
   group "no":
   - 164: "Rule: an imported skill, connector, routine or MCP server stays off
@@ -317,6 +321,139 @@ read for this file, except the two files below.
    `26a102f16`"). Two commits of another feature added the rules of the
    thread rows above it (`744cd23460`, v0.1.196, and `37ad3184ba`,
    v0.1.198). `server/skills.ts:545` still installs a skill off.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (upstream main,
+2026-12-07), unless it names another commit. Batch 24 read one commit of
+the range `68e42e6e61..741b0e8684` for this file: `8ca8c84cb8`
+(2026-12-07, "team apply: pre-check effort against the engine offered
+levels, list every refusal before writing", upstream issue #8703). It also
+applied two notes of other readers (items 6 and 7).
+
+1. **`team apply` checks each model and each effort of the file before it
+   writes a bot.** `reconcile` reads `/api/instances` and checks each bot of
+   the file that has a `model` (`server/headless/team-apply.ts:181-195`):
+   1. No engine with that `instanceId`: the refusal `bot "<name>": no
+      engine "<id>" here` (`:187`).
+   2. An engine whose state is not `available`: no check for this bot
+      (`:188`).
+   3. A model that is not the default and not an option of the engine:
+      `bot "<name>": <id> offers no model "<model>"` (`:189-190`).
+   4. An `effort` that the engine does not offer for that model:
+      `bot "<name>": <id>/<model> offers no effort "<effort>"`, then
+      "(try low, medium, high)" with the levels, or "(leave effort out)"
+      when the model offers none (`:191-194`).
+2. **Every refusal in one error.** The checks add each refusal to a list.
+   After the loop, one `HeadlessError` has all of them, one on each line,
+   with exit `EXIT.failed` and the hint "openmausbot models lists the
+   engines and their models" (`:182-183`, `:196`). Before this commit the
+   first bad engine or model stopped the run with its own error, and the
+   effort had no check. The server refused a bad effort only when it wrote
+   that bot, after earlier bots were written (commit message of
+   `8ca8c84cb8`).
+3. **Where the levels come from.** `offeredEffortLevels(instance, model)`
+   takes the levels of the model option first, then the levels of the
+   engine, then the levels of its adapter, else an empty list
+   (`packages/phone-protocol/src/effort-levels.ts:9-16`, re-exported by
+   `shared/wire.ts:3`). The server uses the same function when it saves a
+   bot's model: `effort "<x>" is not offered by this bot's engine`
+   (`server/index.ts:2599-2602`). So the check of the CLI and the check of
+   the server agree.
+4. **The check stops the run before any write.** The verb runs
+   `reconcile` two times: first a plan with `apply: false`
+   (`server/headless/team-apply.ts:368`), then the apply
+   (`:377-383`). The check has no `apply` guard, so it throws in the plan
+   pass, and the apply pass does not start. This also covers `--dry-run`
+   and `--check`, which stop after the plan (`:371-376`). The test runs the
+   file with and without apply. It checks the two-line error and that no
+   write goes to `/api/bots`. It checks that `effort: "high"` passes
+   (`server/headless/team-apply.test.ts:267-278`; the fake engine is
+   `:41-42`).
+5. **Three cases that the check does not cover** (read from the code, no
+   test):
+   1. A bot with an `effort` and no `model`. The loop takes only
+      `file.bots.filter((bot) => bot.model)` (`:184`). But `botPatch` writes
+      an effort alone, with the bot's current engine and model, and
+      `requireAvailableModel: true` (`:64-73`).
+   2. A bot whose model changes and whose file gives no effort. `botPatch`
+      keeps the old effort when the engine stays the same (`:69`), and the
+      new model may not offer it. `desired.effort` is undefined, so the
+      check skips it (`:192`).
+   3. A bot whose engine is not `available` at the plan, for example an
+      engine that this run installs (`:136`, `:188`).
+   In each case the server can still refuse the write of that bot in the
+   apply pass (`server/index.ts:2599-2602`), after earlier bots were
+   written. Then the verb says "(stopped part way: apply the file again to
+   carry on)" (`server/headless/team-apply.ts:380-382`). So item 4 of
+   section 3.17 still holds for these cases.
+6. **A team backup import gives a bot only the main model.** The import
+   makes each bot with `modelSelection: selection`, the model of the
+   importing server, and passes no image model and no backup engines
+   (`server/team-backup.ts:146`, `:186-195`). The backup document has no
+   field for them: `shared/team-backup.ts` names `fallbackBotId` only for
+   the responder of a room (`:160`). (A note of batch 23, checked at
+   `741b0e8684`.)
+7. **The file list of a move fails when a folder cannot be read**
+   (`3e98032cd6`, 2026-12-07, after v0.1.198). `listBotFiles` walks the
+   folders `workspaces/<id>` and `task-workspaces/<id>` of each bot
+   (`server/cloud-send-files.ts:66-94`). Before, a folder or a file that it
+   could not read was skipped with no word, so a move could leave files
+   behind. Now only a missing folder or file is skipped (`ENOENT`). Each
+   other error goes up to the caller (`:71-74`, `:79-82`). The route of the
+   move calls it through `moveFilesRoute` (`server/routes/cloud-send.ts:105`).
+   The test wraps the route and expects 500
+   (`server/cloud-send-file-inventory.test.ts:61`, `:75`). (A note of the
+   batch 24 store worktree, checked at `741b0e8684`.)
+8. **Lines that moved.** `server/headless/team-apply.ts` has 500 lines
+   (493 in section 2). It did not change from `238f2c67e` to `68e42e6e61`,
+   so each of its cites in this file is at `68e42e6e61` too. At
+   `741b0e8684` a cite from `:12` to `:180` moves by +1, and a cite after
+   `:189` moves by +7. The cites of section 3.17 and section 8 move so:
+   `:74-79` → `:75-80`, `:74-90` → `:75-91`, `:85-88` → `:86-89`,
+   `:261-262` → `:268-269`, `:282` → `:289`, `:316-331` → `:323-338`,
+   `:348-382` → `:355-389` (`teamApplyVerb`), `:386-493` → `:393-500`,
+   `:409-414` → `:416-421`, `:416-422` → `:423-429`, `:433-447` →
+   `:440-454`, `:454` → `:461`, `:475` → `:482`, `:484` → `:491`. Line 1
+   ("Not atomic: a refused step stops the run ...") does not move.
+   `server/headless/team-apply.test.ts` has 380 lines (366 in section 2).
+   `server/cloud-send-kinds.ts` has 445 lines (444 at `68e42e6e61`). One
+   import line came at `:28` (`f412c1eb48`, a routine for several bots,
+   another group's commit), so each cite of the batch 23 section after
+   `:27` moves by +1: `:85` → `:86`, `:152` → `:153`, `:157` → `:158`,
+   `:161` → `:162`, `:221` → `:222`. In that commit a routine moves to the
+   Cloud only when each of its bots goes (`server/cloud-send-kinds.ts:160`),
+   and the Cloud adopts it only when each of its bots is there (`:331`).
+9. **A team backup keeps the bots of a routine for several bots**
+   (`f412c1eb48`, another group's commit, read only in these lines). The
+   export keeps `botIds` of a routine only for the bots that the backup
+   has, and only when two or more stay
+   (`server/team-backup.ts:133`). A routine is still left out when its
+   main `botId` is not in the backup (`:108-109`). The document takes at
+   most 10 `botIds` (`shared/team-backup.ts:165`), and the parse refuses a
+   `botIds` entry that names no bot of the file (`:213`). The import maps
+   each one to the new bot id (`server/team-backup.ts:259`). The routine
+   still arrives off by the rule of section 3.14 (not checked again here).
+   `server/team-backup.ts` grows by 1 line after `:132`.
+
+**The problems of `changelog.md` section 5.**
+
+| Problem | In this range | Item |
+|---|---|---|
+| The same work done or delivered two times, or lost | `8ca8c84cb8` removes one partial apply: a bad effort no longer stops the run after some bots were written. Three cases stay (item 5). A re-run is a reconcile, so it does not do the written work again. `3e98032cd6` stops a move that leaves files behind with no word | 2, 5, 7 |
+| A turn or a wait that does not end | No change. `waitIdle` for a busy bot is unchanged (`server/headless/team-apply.ts:243`) | none |
+| State lost at a restart or a crash | No change | none |
+| A feature added, then removed or reversed | No | none |
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- A package does not carry the finish of a mascot. The appearance of a
+  member has `color`, `mascotExpression` and `mascotBody` only
+  (`shared/package-format.ts:234-238`, `:321-326`). The import passes
+  persona fields only (`server/package-import.ts:298-308`). So a bot with
+  the Matte finish (the default of a new bot since `f8d9a1a2b8`) comes
+  back flat after an export and an import. See P1732 in
+  `docs/plan/mascot.md`.
 
 ## 2. Files read completely
 
@@ -1027,6 +1164,10 @@ corrects:
    `server/headless/team-apply.test.ts:109-137`).
 4. It is not atomic: "a refused step stops the run, says what was already
    done, and exits 1; running it again carries on" (`team-apply.ts:1`).
+   At `741b0e8684` a bad engine, model or effort of a bot with a `model`
+   stops the run in the plan pass, before any write, and the error lists
+   every bad bot (changed after v0.1.198, see "Changes up to
+   `741b0e8684`", items 1 to 5).
 5. It deletes bots and rooms only with `--prune` and `prune: true` on the
    team. It never touches an archived bot (`:316-331`).
 6. It grants access rights from the file with no prompt: the approval level
@@ -1331,7 +1472,7 @@ template of yourself that I can share with somebody else" (`:100-102`).
 | `server/share-team-templates.test.ts`, `server/cloud-team-templates.e2e.test.ts` | The Team Cloud library: admin only; replace keeps `.previous`; a key put in a library script is refused at import |
 | `scripts/testing/team-template-ui.e2e.test.ts` | Two imports make "Sales crew" and "Sales crew 2" and change no earlier bot |
 | `server/imported-skills.test.ts` | A skill from this computer with no flag is on for every bot, also a later bot (`:58-75`) |
-| `server/headless/team-apply.test.ts` | The plan writes nothing; a second apply writes nothing; prune needs two opt-ins; keys only when not set |
+| `server/headless/team-apply.test.ts` | The plan writes nothing; a second apply writes nothing; prune needs two opt-ins; keys only when not set. At `741b0e8684` also: every effort that the engine does not offer is listed before any write (`:267-278`; changed after v0.1.198, see "Changes up to `741b0e8684`") |
 | `src/components/TemplateCard.test.ts`, `ImportDialog.test.ts`, `publish-template.dom.test.ts` | Card states; Publish disabled with a key; admin-only items; no chat message on Publish |
 | `src/lib/bot-duplicate.test.ts`, `ArchivedBotsPanel.test.ts` | The restrictions go in the create request; the copy of a team User; Restore and Delete rows |
 
@@ -1491,6 +1632,14 @@ main session gives each one its P-number.
 
 ## 9. Not verified
 
+- Batch 24 (`741b0e8684`): the three cases of item 5 of "Changes up to
+  `741b0e8684`" come from the code. No test runs them. The handler of
+  `PATCH /api/bots/:id` that calls `checkedModelSelection` was not read.
+  The real status of the move route when `listBotFiles` throws: only the
+  test wrapper gives 500 (`server/cloud-send-file-inventory.test.ts:61`).
+  The cites of `server/skills.ts` and `server/routes/bot-skills.ts`, which
+  `2d13d4193d` and `3541e318b8` changed, were not checked again, except
+  `server/skills.ts:545` (a skill still installs off).
 - After v0.1.195: whether the move filled `seed.memory` already at
   `238f2c67e`. Section 3.1 item 4 says that no production caller filled
   it. At `26a102f16` the move fills it (`shared/grok-import.ts:618`).

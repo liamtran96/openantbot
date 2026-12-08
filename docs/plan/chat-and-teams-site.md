@@ -15,6 +15,9 @@ the reference project.
 - **Update of 2026-12-05:** Updated on 2026-12-05 to commit `26a102f16`,
   the tag v0.1.195. No new proposal for this file. The new facts below
   are at `26a102f16`.
+- **Update of 2026-12-08 (batch 24):** the range `68e42e6e61..741b0e8684`
+  changes no behaviour of this feature. One old note gives P1736, in the
+  section "Changes up to `741b0e8684` (after v0.1.198)" at the end.
 - **The main finding:** most features of the docs page are a second view of
   state that already exists: a reaction is a reply, an inbox line is a card
   or a message, a usage chip is a sum of turn rows, a map edge is an open
@@ -311,3 +314,36 @@ gap.
   workspace, not by the person (`server/index.ts:855-861` at `96ff84455`).
   A key that changes with the device can give one person two reactions on
   one message. This research did not run that case.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line of the reference here is at `741b0e8684`. The range changes no
+behaviour of this feature. The lines of P1668 move: `server/index.ts:864-865`
+is now `:863-864` (other commits of the range). `:12532` and `:12546` do
+not move. `server/workspace-people.ts` has no change.
+
+### P1736. A hand-off never shares a folder inside the data folder, whatever its name
+
+- Target: P192 (a thread's folder) and step 14 (`coordinate_bots`).
+- Kind: better than the reference. Importance: low.
+- **Problem in the reference:** `in_my_folder` shares the sender's folder
+  with a teammate when the folder is outside the data folder. The test is
+  on the text of the relative path: `!inside.startsWith("..")`
+  (`server/bot-cwd.ts:49-52`). A folder `<data folder>/..x` gives `..x`,
+  which starts with `..`, so it passes as outside, and the teammate gets a
+  folder inside the bot's private data (`bot-cwd.ts:59-62`). The release
+  problem: "A secret or an access right in the wrong place" (section 5 of
+  `changelog.md`), as in v0.1.182, where a saved file step "can no longer
+  write through a link out of the conversation's folder". The reference
+  has no test with such a name: `server/bot-cwd.test.ts` (141 lines) has no
+  path with `..` in it (`git grep` at `741b0e8684`).
+- Our version: `bot-core` checks the boundary on path components, not on
+  text: after it resolves links, a folder is inside the data folder when
+  the data folder is a prefix of its components (`Path::starts_with`). A
+  test uses the names `..x`, `...` and `.. x`.
+- Options:
+  - (a) Check by components. Recommended.
+  - (b) Follow the reference: check the text of the relative path.
+- Source: `server/bot-cwd.ts:36-62`; old note
+  `batch-24/security/lead.md:83` and `security.md:169`, checked at
+  `741b0e8684`.

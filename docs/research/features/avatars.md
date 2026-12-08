@@ -306,7 +306,8 @@ reach an avatar:
     each letter case of the name (`server/credential-env.ts:33-35`, `:59`,
     `:69-75`).
 11. **Avatars still do not count in the daily cap** of 50 images
-    (`server/image-daily-cap.ts:3`). The cap now also counts the pictures
+    (`server/image-daily-cap.ts:3`). At `741b0e8684` the cap is 100
+    (`:9`), see "Changes up to `741b0e8684`". The cap now also counts the pictures
     that an engine makes itself.
 12. **The store.** The registry is `bots.json` only at `26a102f16`
     (`server/store.ts:4`, `:269`). The commit `947bc286c6` added a SQLite
@@ -391,6 +392,49 @@ hidden bots only, and null for no bot's picture. A new method
 of a visible bot before the server asks which conversations name the
 file. The reason is speed on a Cloud's wake ("a Cloud's wake reads less
 and stalls less in its first minute").
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the range `68e42e6e61..741b0e8684` (2026-12-07,
+upstream `main`). Each line number in this section is at `741b0e8684`.
+The avatar code itself did not change: the address rule, the upload, the
+framing, the generate route and the load of the store. What was checked:
+a log of the 72 backend paths that this file and its plan cite, and the
+cited lines of the files that the range changed.
+
+1. **The daily image cap is now 100, not 50** (`46c0940a3c`, after
+   v0.1.198). `IMAGE_DAILY_CAP` is 100 (`server/image-daily-cap.ts:9`).
+   Avatars that a person makes in Settings are still not counted
+   (`:3`). [`image-generation.md`](image-generation.md) owns the cap.
+2. **A bot can set the mascot look of a bot, but not its picture, through
+   the `bots.settings` entry of its settings tool** (`8da3d5f4e1`). The new
+   fields are `mascotBody`, `mascotFaceColor`, `mascotBodyColor` and
+   `mascotMaterial` (`server/app-settings/registry-bots.ts:60-63`). The
+   picture has its own entry, `bots.picture`
+   (`server/app-settings/registry-pictures.ts:28`), which did not change in
+   the range. [`mascot.md`](mascot.md) and
+   [`bot-settings-ui.md`](bot-settings-ui.md) have the facts.
+3. **A new bot starts with the Matte finish** (`f8d9a1a2b8`, v0.1.198).
+   It changes the mascot, not the picture. A bot with a picture keeps its
+   crop and its picture. [`mascot.md`](mascot.md) has the facts.
+4. **Lines that moved:**
+
+| Cited in this file | At `741b0e8684` |
+|---|---|
+| `server/routes/bot-patch.ts:207-208` | `:208-209` |
+| `server/request-auth.ts:597-611` (the avatar fields) | `:605-613` (`CLIENT_BOT_PATCH_FIELDS` at `:606-609`, `SHARED_LOOK_FIELDS` at `:611-613`) |
+| `server/index.ts:11643-11655` (the status of a client session) | `:11603-11614` (`configForAccess`, `withoutKeyHints` at `:11609`). `configStatus` sends `imageGen` at `:11548` |
+| `server/routes/bots-create.ts:173-174`, `:253` | no move |
+| `server/store.ts:368-376`, `:526` (the load deletes a bad avatar field) | no move |
+| `server/key-hint.ts:34-38` | no move (38 lines) |
+
+The other commits of the range that change a cited file do not change an
+avatar fact. For example, `758b92a859` changes the text "attachments
+storage is full" to point to Settings → Data → Storage
+(`server/attachments.ts`). [`bot-attachments.md`](bot-attachments.md) owns
+it. `shared/team-backup.ts` changed only the routine schema.
+
+Problems of `changelog.md` section 5 in this range: none for avatars.
 
 ## 2. Files read completely
 
@@ -696,7 +740,8 @@ Who may call the route: it is not in `CLIENT_ALLOW`
 (`server/request-auth.ts:313-440`), so `requiredScope` gives "admin"
 (`:540-547`). Only the owner's session can spend the image key on an
 avatar. Avatars do not count in the daily cap of 50 images
-(`docs/image-generation.md:23-26`). The per-reply limit and the "only a
+(`docs/image-generation.md:23-26`). At `741b0e8684` the cap is 100
+(`server/image-daily-cap.ts:9`), see "Changes up to `741b0e8684`". The per-reply limit and the "only a
 person's turn" rule are for the bot tool only
 (`server/routes/image-tools.ts:81-128`).
 

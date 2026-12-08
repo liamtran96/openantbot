@@ -179,7 +179,9 @@ Decide P710 first.
     writes no file and changes no bot
     (`server/routes/image-settings.ts:64-75`).
   - Avatars do not count in the daily limit of 50 images
-    (`docs/image-generation.md:23-26`).
+    (`docs/image-generation.md:23-26`). At `741b0e8684` the limit is 100
+    (`server/image-daily-cap.ts:9`), and avatars still do not count
+    (`:3`). See "Update to `741b0e8684`" below.
 - Options:
   - (a) Follow the reference as it is.
   - (b) Follow it, with P713, P717, P718 and P719 (recommended).
@@ -431,7 +433,8 @@ Decide P710 first.
   - The window gets booleans. An admin also gets `last4` of a key of 12 or
     more characters. A client session gets no `last4`
     (`server/avatar-image.ts:21-41`; `server/key-hint.ts:4-15`, `:33-37`;
-    `server/index.ts:11643-11655`). At `54a74441f`, `withoutKeyHints` is at
+    `server/index.ts:11643-11655`, at `741b0e8684` `:11603-11614`, with
+    `withoutKeyHints` at `:11609`). At `54a74441f`, `withoutKeyHints` is at
     `server/key-hint.ts:34-38` (a key status for Cartesia went in at `:22`).
   - A bot can only name the base or the backup provider. It never sees a
     key (`server/routes/image-tools.ts:97-104`).
@@ -738,3 +741,28 @@ New facts for open proposals:
   `f1c7c14a8f`). No release had it. Its reasons for the removal are a
   checklist for our store of step 8, not an avatar proposal. The facts are
   in the avatars research, point 12.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research of this update is the section "Changes up to `741b0e8684`
+(after v0.1.198)" of [`avatars.md`](../research/features/avatars.md). Line
+numbers are at `741b0e8684`. No proposal of this file is overtaken, and
+there is no new proposal.
+
+New facts for open proposals:
+
+- **P712** (the AI-avatar route): the daily image cap is now 100
+  (`server/image-daily-cap.ts:9`, `46c0940a3c`). Avatars still do not
+  count (`:3`). The route did not change.
+- **P721** (the image keys): the client status line is now
+  `server/index.ts:11603-11614`. `server/key-hint.ts:34-38` did not move.
+  The cites `src/locales/en.json:10871-10872` were not checked (UI, by the
+  rule of `MEMORY.md`, 2026-12-02).
+- **P711** (the address rule): the client look fields are now
+  `server/request-auth.ts:605-613`. The bot route check is at
+  `server/routes/bot-patch.ts:208-209`.
+- A bot can now change the mascot look of bots with the settings tool
+  (`server/app-settings/registry-bots.ts:60-63`). The picture stays on its
+  own entry, `bots.picture` (`server/app-settings/registry-pictures.ts:28`).
+  P1733 of [`bot-settings-ui.md`](bot-settings-ui.md) is about the look
+  entry.

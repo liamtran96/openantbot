@@ -613,3 +613,21 @@ are P1272 to P1278 in [`team-structure.md`](team-structure.md).
 | Problem | Proposals |
 |---|---|
 | A feature added, then removed or reversed (v0.1.194: departments are walls again through the Chiefs) | P707 (new facts), P1443 of `team-structure.md` |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `741b0e8684`. No new proposal.
+
+- **P701.** No change of the department rules. The lines move:
+  `server/section-context.ts` gets 8 lines at `:172-179`
+  (`departmentKeys`), so the shared order `:195-202` → `:203-210`,
+  rename and delete `:204-250` → `:212-258`, and `ruleFloor` `:390-391` →
+  `:398-399`. The shape `:38-52` and `reach` `:63` do not move. The file
+  has 480 lines. `server/request-auth.ts:535-539` → `:541-545`.
+- **P709 (the UI of rows).** The range adds a list of all the person's
+  own places in the sidebar, behind the flag `allPlaces` (Off), with a
+  header for each place and a pill that narrows the list
+  (`docs/feature-flags.md:63`; `2f31579d17`, `c39e2af3fd`). The code is in
+  `src/` and was not read (backend only). Our plan has no other places
+  (see `remote-bots.md`), so P709 does not change.

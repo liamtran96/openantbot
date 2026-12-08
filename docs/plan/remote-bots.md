@@ -4,6 +4,10 @@ Updated on 2026-12-06 to commit `2bd09a761d`, the tag v0.1.197. The section
 "New proposals from the update to `2bd09a761d` (v0.1.197)" has P1587 to P1591,
 with lines at `2bd09a761d`.
 
+Batch 24 (2026-12-08): the range `68e42e6e61..741b0e8684` (after
+v0.1.198) was read for this file. The section "Changes up to `741b0e8684`
+(after v0.1.198)" is at the end. No new proposal.
+
 Batch 23 (2026-12-07): the notes of batches 20, 21 and 22 were applied.
 The section "Corrections at `68e42e6e61` (batch 23)" is at the end. No new
 proposal.
@@ -879,3 +883,27 @@ proposal changes, and there is no new proposal.
   (`server/places/place-proxy.ts:453-463`; `server/places/place-models.ts:45-85`).
   The answer is an allow list of fields. No proposal of this file covers
   the place proxy, and it is not the remote teammate.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+From the section of the same name in the research file. Each line of the
+reference here is at `741b0e8684`. The range changes no file of the remote
+teammate and no file of the bot link. It changes the place proxy: a bot
+on an own server now opens in the window of this computer, behind the
+flag `allPlaces` (`c39e2af3fd`; `server/places/place-proxy.ts:19-22`,
+`:500-510`; `docs/feature-flags.md:63`).
+
+- **No new proposal.** The place proxy is not in this plan, and no
+  proposal of this file covers it (see "Corrections at `68e42e6e61`
+  (batch 23)"). The research file records two open points of it under
+  "Not verified": the sessions are in memory only, so a restart of the
+  server drops them (`place-proxy.ts:267-270`), and the open of the place
+  stream has no limit of its own (`:454`). A proposal waits until a step
+  of ours has a proxy to another place.
+- **P669 to P675, P1453 (the remote teammate).** No change. No file of
+  the remote teammate changed in the range.
+- **P957, P958, P1587 to P1591, P1636, P1640 (the bot link).** No change.
+  No file of `server/bot-link/` changed in the range. The cited lines of
+  `server/index.ts` move by -1 for other reasons: `:1403` → `:1402`,
+  `:3845` → `:3844`, `:860` → `:859`, `:866` → `:865`, `:2744` →
+  `:2743`, `:753` → `:752`. The behaviour does not change.

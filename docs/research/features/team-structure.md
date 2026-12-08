@@ -36,6 +36,11 @@ Batch 23 (2026-12-07) read no new range. It applied the notes of batches
 "Changes up to `68e42e6e61` (v0.1.198), batch 23". A line that it corrected
 in an older section has the mark "(corrected in batch 23)".
 
+Updated on 2026-12-08 to commit `741b0e8684` (upstream main, 2026-12-07,
+after v0.1.198). The section "Changes up to `741b0e8684` (after
+v0.1.198)" reads only the commit `900da38195` of the range
+`68e42e6e61..741b0e8684`, with lines at `741b0e8684`.
+
 Updated on 2026-12-06 to commit `68e42e6e61`, the tag v0.1.198. The section
 "Changes up to `68e42e6e61` (v0.1.198)" reads only the commits of the range
 `2bd09a761d..68e42e6e61` that worktree `update-link-apps-198` owns, with
@@ -1222,6 +1227,123 @@ already in this file. The facts below are the rest.
 `68e42e6e61`. So their lines in the section "Changes up to `26a102f16`"
 hold at `68e42e6e61`.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (upstream main,
+2026-12-07), unless it names another commit. Batch 24 read one commit of
+the range `68e42e6e61..741b0e8684` for this file: `900da38195`
+(2026-12-06, "fix(team-setup): name where a plan is wrong and what that
+level takes"). It changes only the text of a refusal of a bad plan. It
+changes no team rule, no Chief tool and no department rule.
+
+1. **A refusal of a bad plan names where the mistake is.** `prepare`
+   parses the plan with `planSchema.safeParse` and throws a
+   `TeamSetupError` with `planProblem(...)` (status 400) when the parse
+   fails (`server/team-setup-requests.ts:243-245`). `planProblem` takes
+   only the first Zod issue (`:58`). It always puts the path first, for
+   example `operations.0.fields: ` (`:60`). Then it adds the Zod message.
+   Then, for some issue codes, it adds "It takes <keys>." (`:61-63`):
+   - `unrecognized_keys` (a key that the object does not take): the keys
+     of that object.
+   - `invalid_union` (a wrong `action`) and `invalid_type` (a missing
+     object or value): the keys of that object, or else the keys of the
+     object that holds it.
+   - other codes, for example a department name over 60 characters: the
+     path and the message only.
+2. **Which keys each level takes.** `takenKeys(path)` names the keys of
+   four levels (`:46-53`):
+
+   | Level | Text after "It takes" |
+   |---|---|
+   | the plan (empty path) | `reason, newTeams, operations` (from `planSchema.shape`) |
+   | one operation (`operations.N`) | `action, key (create) or botId (update), fields` |
+   | `fields` | `chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers` (from `fieldsSchema.shape`) |
+   | `modelSelection` | `instanceId, model, effort, variant` |
+
+   For any deeper path it gives no list. Before this commit, only
+   `unrecognized_keys` got the path and the list. A wrong `action` gave
+   only "Invalid discriminator value", and a missing `fields` gave only
+   "expected object, received undefined", with no path (commit message of
+   `900da38195`).
+3. **Why: the Chief may see a short schema.** The commit message says
+   that a Chief on Antigravity sees the operations of
+   `propose_team_setup` "collapsed to a bare object" (the Gemini schema
+   budget). The code shows when that can happen. The tool lists of that
+   engine share a byte budget, 55,000 bytes for the Antigravity CLI
+   (`server/tool-list-budget.ts:19`), because the CLI drops the largest
+   tools past about 58,700 bytes (`:1-11`). When the lists of a session
+   pass their share, the server shortens the schemas. Its third step
+   collapses deep fields into typed placeholders
+   (`server/tool-schema-profile.ts:392-399`, the step at `:428`). The
+   server still checks each call against the full schema
+   (`server/tool-list-budget.ts:9`). The collapse is not the normal state:
+   the golden list of that engine shows `propose_team_setup` with all its
+   nested keys, `fields` and `modelSelection` too
+   (`server/drivers/agents-catalog-goldens/antigravity-cli.tools-list.json:695-770`).
+   So only when the lists are shortened, for example with more servers of
+   the person, is the refusal text the only place where the Chief learns
+   the shape. The full schema of `propose_team_setup` is still
+   `server/drivers/agents-catalog.ts:393-423` (no line change in the
+   range).
+4. **How the text reaches the Chief.** The proxy sends the plan to
+   `POST /api/internal/team-setup-requests`
+   (`server/drivers/agents-call.ts:468-474`). The route calls `submit`
+   (`server/index.ts:13245-13258`), and `submit` calls `prepare`
+   (`server/team-setup-requests.ts:305`). `propose` calls `prepare` too
+   (`:302`). `completedProposalResult` puts an `error` string into "The
+   request for the requested team setup did not complete successfully.
+   <error> ... Address the reported blocker rather than repeating the
+   request" (`server/drivers/agents-proposal-result.ts:11`, `:16-17`).
+5. **Tests.** `server/team-setup-requests.test.ts:246-257` checks five
+   cases: a wrong key `kind` in place of `action`, a missing `fields`, a
+   missing `modelSelection.model`, a missing `reason`, and a `section` of
+   61 characters (a path, no list). The older case at `:243-244` stays:
+   `Unrecognized key: "teams". It takes reason, newTeams, operations.`
+6. **The model check of a plan already refuses a bad effort.** The plan
+   checks each `modelSelection` with `validateModel`
+   (`server/team-setup-requests.ts:169`), which is `validateModelProposal`
+   (`server/index.ts:3832-3842`, `:9062`). It calls
+   `checkedModelSelection(selection, undefined, true)` (`:3833`). That
+   function refuses an effort that `offeredEffortLevels` does not list:
+   `effort "<x>" is not offered by this bot's engine`
+   (`server/index.ts:2599-2602`). So a Chief's plan was already safe from
+   the partial apply that `8ca8c84cb8` fixed in `team apply` (see
+   [`team-export.md`](team-export.md), "Changes up to `741b0e8684`").
+7. **The problem types of `changelog.md` section 5.** The change adds no
+   state, so nothing is done two times, lost, or lost at a restart. It
+   removes no earlier feature: it extends the `unrecognized_keys` text.
+   A loop of wrong calls is now shorter, because the Chief learns the
+   shape from the refusal. But one refusal names only the first problem
+   (`:58`), so a plan with three mistakes takes three calls.
+8. **Lines that moved.** `server/team-setup-requests.ts` has 530 lines
+   (519 in section 2.1). From `68e42e6e61` to `741b0e8684` the file grows
+   by 7 lines, all in `:46-64`. So a cite at `68e42e6e61` after `:45`
+   moves by +7. `server/team-setup-requests.test.ts` has 823 lines, +12
+   after `:245`. Commits of other groups in the range move lines of other
+   files that this file cites. None changes a team rule:
+   - `server/section-context.ts`: `departmentKeys` is new at `:172-178`
+     (`2d13d4193d`, a skill for a department). A cite after `:171` moves
+     by +8.
+   - `server/routes/bot-patch.ts`: +1 after `:47`, +21 after `:653`.
+   - `server/request-auth.ts`: +5 after `:337`, +1 after `:413`, +3 at
+     `:577`.
+   - `server/bot-moves.ts`: `back(botId, team)` now refuses a bot whose
+     move went to another place than the one that ended (`:327-333`).
+     It is +1 after `:327`.
+   - `server/drivers/agents-catalog.ts` and `server/store.ts`: no change
+     of line count.
+   Each of these cites in older sections names its own commit, so this
+   section does not change them.
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- A routine for several bots (`botIds`) passes the access checks for its
+  added bots. The checks read only `botId`
+  (`server/host/visibility-host.ts:114-120`,
+  `server/host/team-routines.ts:71-78`, `server/index.ts:14331`). The
+  route accepts `botIds` at `server/routine-input.ts:118`. The security
+  worktree owns this finding (`security-model.md`).
+
 ## 2. Files read completely
 
 All paths are in the reference project. The reports of the subagents are
@@ -1613,7 +1735,10 @@ Read in part: the diff of `9165ea9c54` for `server/store.ts` and
    shows (`server/team-setup-requests.ts:298-312`) (changed after
    v0.1.187).
 6. **`prepare`** (`server/team-setup-requests.ts`):
-   1. It parses the plan with its limits (`:37-44, 237-238`).
+   1. It parses the plan with its limits (`:37-44, 237-238`). At
+      `741b0e8684` the parse is `:243-245`, and a refusal names the path
+      of the mistake and the keys that the level takes (changed after
+      v0.1.198, see "Changes up to `741b0e8684`").
    2. The bot must have the Chief level and must not be hidden (`:133-137`).
    3. It merges the operations for one bot. It joins the `soulAppend`
       texts in order (`:240-248`).
@@ -1650,7 +1775,8 @@ Read in part: the diff of `9165ea9c54` for `server/store.ts` and
 **Errors:**
 
 - `prepare` throws before it makes a card, so no message is added: a bad
-  plan, a department that the Chief is not in charge of, a busy target, an
+  plan (at `741b0e8684` its text names the path and the keys that the
+  level takes, see "Changes up to `741b0e8684`"), a department that the Chief is not in charge of, a busy target, an
   unknown model, a duplicate name
   (`server/team-setup-requests.test.ts:113-122, 227-231, 564-575`).
 - At apply time a `TeamSetupError` gives "cancelled". Another error gives
@@ -2498,6 +2624,12 @@ reference has here:**
 
 ## 9. Not verified
 
+- Batch 24 (`741b0e8684`): that the route turns a `TeamSetupError` of
+  `prepare` into an `error` string that the proxy shows to the Chief. The
+  catch of the route in `server/index.ts` was not found. The text of
+  `planProblem` is checked by `server/team-setup-requests.test.ts:246-257`
+  only, and no test was run. Which other engines than Antigravity get a
+  collapsed `propose_team_setup` schema was not checked.
 - Batch 23 (`68e42e6e61`): that a Chief's routine or event turn hands work
   to a bot of its own department that other people see, with no person
   check, comes from reading `server/host/personal-reach.ts:65-66` and

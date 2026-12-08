@@ -19,6 +19,11 @@ No step of [`../../plan/README.md`](../../plan/README.md) has this feature.
 Section 7 proposes a new step after step 16, "The bot profile", in four
 pull-request groups. The main session gives the step its number. The `/setup` part and the presets come after it.
 
+- Updated on 2026-12-08 to commit `741b0e8684` (upstream `main` of
+  2026-12-07, after the tag v0.1.198, no release yet). No commit of the
+  range `68e42e6e61..741b0e8684` changes a profile file. One commit
+  changes the profile route for the place of a bot (`93a473ee5d`). The
+  section "Changes up to `741b0e8684` (after v0.1.198)" has it.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
   update read only the backend changes from `eb9059671` (the tag v0.1.193)
   to `26a102f16`. The commits from `54a74441f` to `eb9059671` are not read
@@ -444,7 +449,8 @@ range.
    - The driver now sets `localComputerFullAccessOnly: true`, with the
      comment "the SDK raises no approval requests, so nothing could ask
      the person before it controls their own computer"
-     (`server/drivers/grok-build/driver.ts:170-171`).
+     (`server/drivers/grok-build/driver.ts:170-171`; `:194-195` at
+     `741b0e8684`).
    - The flag becomes the capability `localComputerMcp: "full-access"`
      (`server/drivers/acp/capabilities.ts:17`). The contract says: "the
      engine raises no approval requests, so only a bot at Full access may
@@ -457,7 +463,10 @@ range.
      (`server/drivers/acp/core.ts:862-864`).
    - So the approval level in the profile now decides whether the bot may
      use the person's own computer on this engine. The level text in the
-     profile does not say this.
+     profile does not say this. Since `93a473ee5d` (after v0.1.198) the
+     profile route also clears or refuses "This computer" when the level
+     or the engine changes. See "Changes up to `741b0e8684` (after
+     v0.1.198)", item 1.
 4. **The level lists name the CLI engine again** (`9364a21d41`, #8746,
    first in v0.1.196). The ACP driver `<engine>Agent` is back.
    - The "edits" level is for `claudeAgent`, `<engine>Agent`,
@@ -502,11 +511,116 @@ Problems of `changelog.md` section 5 in this range:
 checks it for images, backups and the approval level
 (`server/routes/bot-patch.ts:247-269`). The list of loosened fields is
 `:691-718`, and the guard for an originless loopback caller is
-`:719-727`. The list holds `fallback`, but not `imageModelSelection`. The
+`:719-727`. At `741b0e8684` these are `:248-270`, `:711-740` and
+`:741-749` (see "Changes up to `741b0e8684` (after v0.1.198)", item 3). The list holds `fallback`, but not `imageModelSelection`. The
 cites `:625-663` and `:625-626` of section 3 are older lines of the same
 list and guard. P1665 of
 [`../../plan/bot-settings-ui.md`](../../plan/bot-settings-ui.md) raises
 this gap.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24). It is
+backend only. Each line number in this section is at `741b0e8684`. No
+release has these commits yet.
+
+No commit of the range changes a file of the profile itself:
+`server/profile-versions.ts`, `server/profile-requests.ts`,
+`server/bot-cwd.ts`, `server/host/setup-recovered.ts`,
+`server/host/person-names.ts`, `shared/browser-mates.ts` and
+`shared/redact.ts` have no change. Checked with `git log --full-history
+68e42e6e61..741b0e8684` on each cited file.
+
+1. **The profile route clears or refuses "This computer" for an engine
+   that needs Full access** (`93a473ee5d`, #8792, "Clear sticky This
+   computer when the AI needs Full access"). This follows item 3 of the
+   section "Changes up to `68e42e6e61`".
+   - The problem it fixes, from the commit message: a bot whose "Works on"
+     was This computer, switched to the SDK coding engine or moved off
+     Full access, failed each turn with "this bot's AI can't use this
+     computer" (issue #8702 of the reference).
+   - `PATCH /api/bots/:id` with a new model, `approvalMode` or
+     `autoApprove`, and no `computer` field: when the bot is on This
+     computer and the target engine may not control it at the requested
+     level, the route clears the place (`patch.computer = undefined`)
+     (`server/routes/bot-patch.ts:655-669`). The check is
+     `localComputerAllowed` (`server/local-routing.ts:17-20`).
+   - The same route with `computer: "local"` on such an engine below Full
+     access answers 400 with the user error
+     `serverError.computer.aiUnsupported` (`server/routes/bot-patch.ts:670-675`).
+   - At a turn, `stickyLocalBlockedByApproval` is true for a place from
+     "Works on" on an engine with `localComputerMcp: "full-access"` below
+     Full access (`server/local-routing.ts:22-29`). The direct turn then
+     skips the mount and goes on with no place
+     (`server/index.ts:8013-8016`). A room turn skips it the same way
+     (`server/index.ts:9831`). The comment above the direct turn still
+     says: "An explicit place that cannot be attached fails the turn; it
+     never quietly moves the work elsewhere." (`server/index.ts:8009`). The
+     skip applies only to a place from "Works on" (`placeSource` is
+     `"works-on"`, `server/local-routing.ts:28`). What a turn with another
+     place source does on such an engine was not read.
+   - The registry now passes `"full-access"` to the window as the value
+     of `localComputerMcp`, not `false` (`server/harness/registry.ts:736-739`).
+   - Tests: clear on a switch to the engine at Ask, keep at Full access,
+     clear when the level leaves Full access, and refuse a pick of This
+     computer at Ask (`server/routes/bot-patch.test.ts:851-924`). The tests
+     check the status 200 and the cleared field. The answer body of a
+     cleared place was not read, so whether the person sees that the place
+     changed is not verified.
+   - So two fields of the profile, the level and the place, now depend on
+     each other through the engine capability. A change of one can change
+     the other with no separate request.
+
+2. **A folder whose name starts with two dots** (a note of batch 24).
+   `sharedProjectFolder` (`server/bot-cwd.ts:38-54`) refuses a folder
+   inside the data folder with the test `!inside.startsWith("..")`
+   (`:49-52`). A child folder named, for example, `..x` gives the relative
+   path `..x`, so the test reads it as outside, and the function gives it
+   as a project folder. Commit `3ecad1cabe` fixed the same rule in
+   `server/sentinel/paths.ts` (`isInside`, `:53`) and says that
+   `server/message-file.ts` compares the whole segment. `bot-cwd.ts` did not
+   change. The `cwd` field of the profile goes through `validateBotCwd`
+   (`:9-25`), which accepts any folder that exists. Derived from the code.
+   Nobody ran it.
+
+3. **Lines that moved** (cites of the section "Changes up to
+   `68e42e6e61`"):
+
+   | Cite at `68e42e6e61` | At `741b0e8684` | Why |
+   |---|---|---|
+   | `server/drivers/grok-build/driver.ts:170-171` | `:194-195` | `c432fe4df9` (a plan check of the engine account) adds lines above |
+   | `server/contracts.ts:302-304` | `:303-305` | one import line added |
+   | `server/routes/bot-patch.ts:247-269` (image route) | `:248-270` | one import line added (`93a473ee5d`) |
+   | `server/routes/bot-patch.ts:476-481` (`checkBrowserProfileChange`) | `:477-482` | the same |
+   | `server/routes/bot-patch.ts:691-718` (loosened list), `:719-727` (guard) | `:711-740`, `:741-749` | the same, and 21 new lines at `:655-675` |
+   | `server/index.ts:814` (`seedFromPairing`) | `:813` | other commits |
+   | `server/index.ts:2740` (`browserMatesOf`) | `:2739` | other commits |
+   | `server/drivers/acp/core.ts:862-864` | `:862-864` (the refusal is `:863`) | no move |
+   | `server/local-routing.ts:16-19` | `:17-20` | one import line added (`93a473ee5d`) |
+
+   The other files of item 2 to 5 of that section did not change.
+
+4. **Other commits that change cited files, with no profile change.**
+   `server/system-prompt.ts` (`442707e6ad`, one line at `:324`, the widget
+   prompt), `server/store.ts` (`6d20303b69`, `5fba4afc6a`, in place, no
+   line moves), `server/app-settings/registry-config.ts` (`2d13d4193d`,
+   library skills for departments; the entry `bots.newBotTemplate` is now
+   `:97-102`), `server/request-auth.ts` (`258bb4dfda`, `482be8c488`;
+   `memberBotPatchViolation` is now `:652`, `:643` at `68e42e6e61`),
+   `server/skills.ts`, `server/config.ts`, `server/drivers/claude.ts` and
+   `shared/package-format.ts`. The cites of this file into them are at
+   older commits, and each names its commit.
+
+Problems of `changelog.md` sections 5 to 7 in this range:
+
+- "A feature added, then removed or reversed": partly. `b1eed9b1cb`
+  (v0.1.196) let this engine control this computer only at Full access,
+  and the bots on This computer then failed at each turn. `93a473ee5d`
+  repairs it with a clear at the route and a skip at the turn.
+- "A turn or a wait that does not end": no. The skip at the turn makes the
+  turn run with no place.
+- "The approval model changed": yes. The level of a bot now also changes
+  its place.
 
 ## 2. Files read completely
 

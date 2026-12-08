@@ -9,6 +9,12 @@ model call that runs outside a turn, and the "helper models" of the
 
 - Reference: several commits of the reference project. Each path below is
   relative to its clone.
+  - `741b0e8684` (2026-12-07, upstream `main` after the tag v0.1.198, no
+    release yet): only the section "Changes up to `741b0e8684` (after
+    v0.1.198)". No commit of the range `68e42e6e61..741b0e8684` changes a
+    file of the helper bot or of the helper model. Two commits of other
+    worktrees change what this file says: `2c91b4e170` (every bot can look
+    up this version's docs) and `482be8c488` (the skill review).
   - `26a102f16` (2026-12-04): the changes of the section "Changes up to
     `26a102f16` (v0.1.195)" and each statement marked "(changed in
     v0.1.194)" or "(changed in v0.1.195)". Updated on 2026-12-05 to commit
@@ -845,6 +851,134 @@ cited engine and settings files did not change.
    tool groups.
 
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24). It is
+backend only. Each line number in this section is at `741b0e8684`. No
+release has these commits yet.
+
+No commit of the range changes the files of the helper bot or of the
+helper model: `server/side-jobs.ts`, `server/job-slots.ts`,
+`server/chief-level.ts`, `server/host/proactive-owner.ts`,
+`server/drivers/claude-sdk.ts`, `server/drivers/claude-background.ts`,
+`server/memory-upkeep.ts`, `server/thread-title-generate.ts`,
+`server/compaction-summary.ts`, `server/setup-suggestions.ts`,
+`server/runtime/status-reply.ts`, `server/routes/suggested-reply.ts`,
+`server/host/representative.ts` and `skills/openmausbot-docs/`. The
+persona paragraph of the helper bot did not change: `server/system-prompt.ts`
+changes only `:324`, the widget prompt (`442707e6ad`).
+
+1. **Every bot can look up this version's docs** (`2c91b4e170`, #8781,
+   "Ask a bot how OpenMausBot works and it looks up this version's docs",
+   owned by another worktree). Section 3.5 says that the helper bot "knows
+   the app" from its prompt, and that the docs skill mounts by keyword.
+   Now a tool gives the same knowledge to every bot.
+   - `app_settings` has two new actions, `about` and `doctor`
+     (`server/drivers/agents-app-settings-tool.ts:15`). Its description
+     opens with "Use for how OpenMausBot works, what it can do or where
+     something is: call about with the topic, answer from its page.
+     doctor checks the setup." (`:10`). That first sentence goes into the
+     tool cues of each turn (`server/drivers/agents-tool-cues.ts:4`,
+     `:6-16`). The cue limit grows from 512 to 640 bytes (`:1`).
+   - `app_settings` is a core tool (`server/drivers/agents-tool-groups.ts:36`).
+     So every bot has it, not only the helper bot. The commit message says
+     "No setting: every bot has it."
+   - `about` uses only the table "## Where a question goes" of the docs
+     skill (`server/self-help.ts:4`, `:9-16`;
+     `skills/openmausbot-docs/SKILL.md:53-75`). Security invariant: "the
+     rest of the guide sends a bot to the data folder's files, and
+     config.json there holds saved keys; about never passes that on"
+     (`server/self-help.ts:9-10`).
+   - With a topic, `about` picks one page of the table by whole words
+     (`server/self-help.ts:43-53`). It reads at most 400,000 characters of
+     the page (`server/host/self-help-host.ts:17`, `:105-107`) and passes
+     on at most 6,000 characters, with no links
+     (`server/self-help.ts:7`, `:75-80`, `:92-115`). It adds up to 4
+     Settings entries and 3 places of the app
+     (`server/app-settings/host.ts:22-23`, `:254-257`, `:281-286`). The
+     answer ends: "Answer from this: it is this version's own
+     documentation, so no web page or helper is needed."
+     (`server/self-help.ts:136`).
+   - The build copies each page that the table names into `docs/` beside
+     the bundled server (`scripts/bundle-server.mjs:221-222`,
+     `server/self-help.ts:58-69`). An install with no such folder gets the
+     name of the page only (`:127`).
+   - `doctor` is a read-only check of seven parts: engines, version,
+     linked computers, other places, disk, data folder and settings that
+     disagree (`server/self-doctor.ts:248-250`). A turn that is not the
+     owner's own sees only its bot, its engine and its person's computers.
+     The three checks of the whole server are skipped for it (`:254-260`,
+     `server/host/self-help-host.ts:52-53`, `:111`). An engine's reason
+     loses anything that looks like a key (`server/self-doctor.ts:94-101`).
+     The check list follows Hermes Agent's doctor (MIT, Nous Research,
+     `server/self-doctor.ts:1-3`).
+   - The `doctor` waits for a fresh update lookup
+     (`server/routes/update-check.ts:97-102`). That fetch has an 8 s limit
+     (`server/update-check.ts:138`), so the wait ends.
+   - Effect on this file: the prompt line "You know the app" of the
+     helper bot (section 3.5, item 1) is no longer the only source of app
+     knowledge. Each bot can now answer a "how do I" question from the
+     docs of its own version. The commit does not change the persona
+     paragraph.
+
+2. **The skill review makes more calls** (`482be8c488`, #8782, "Review a
+   conversation for skills now, from the ⋯ menu or /refine", owned by
+   another worktree). The skill review is a side job of the helper model
+   (section 3.13).
+   - The review now runs a loop. The model can ask for `list_skills`,
+     `read_skill` or `search_skills`, at most `MAX_REVIEW_TOOL_CALLS = 4`
+     times (`server/skill-review.ts:46`, `:403-416`, `:430-436`). A write
+     to a skill that the review did not read is refused and asked again
+     (`:722-726`). So one review makes up to 5 calls of
+     `engine.generateText` (`:711-727`).
+   - All calls share one signal with the 3-minute limit, made before the
+     first call (`REVIEW_TIMEOUT_MS`, `:25`, `:708-714`). The engine is the
+     side job `skill-review` (`server/index.ts:5280`), so each call can wait
+     for a slot inside that one limit.
+   - A person can start a review at once: `reviewNow` (`server/skill-review.ts:861-882`),
+     from the menu or `/refine` (`server/index.ts:11893`,
+     `server/routes/bot-messages.ts:352-353`). When the bot is busy, the
+     review is queued (`server/skill-review.ts:874-878`).
+   - A routine run starts at most one review for each routine in a day
+     (`server/routine-review-gate.ts:1-3`). Not read beyond its first 15
+     lines.
+   - Effect on this file: the row `skill-review` of the table of section
+     3.13 now has up to 5 calls in one 3-minute limit. The cost of one
+     review can be up to 5 times the cost that section 3.12 books for one
+     call (derived from the loop, not run).
+
+3. **Lines that moved** (cites of the section "Changes up to
+   `68e42e6e61`"):
+
+   | Cite at `68e42e6e61` | At `741b0e8684` | Why |
+   |---|---|---|
+   | `server/drivers/openai-chat.ts:968-984` (`generateText`), `:971`, `:969`, `:975`, `:977` | `:971-987`, `:974`, `:972`, `:978`, `:980` | 3 lines added at `:133-135` |
+   | `server/drivers/openai-chat.ts:220-235` (idle timer, abort `:225`) | `:223-238` (abort `:228`) | the same |
+   | `server/drivers/openai-chat.ts:281-296` (`tokenUsage` `:283`, body error `:295-296`), `:277` | `:284-299` (`:286`, `:298-299`), `:280` | the same |
+   | `server/section-context.ts:411-471` | `:419-479` | 8 lines added at `:172-179` |
+   | `server/index.ts:5281` (skill review), `:5070` (memory), `:2763` (representative), `:3853` (status reply) | `:5280`, `:5069`, `:2762`, `:3852` | other commits |
+   | `server/drivers/acp/core.ts:1459`, `:1407-1420` | the same | changes in place only |
+   | `server/drivers/claude.ts:1644-1683`, `:1762-1763` | the same | changes in place only (`:180`, `:185`, `:190`) |
+   | `server/drivers/agents-catalog.ts:915-923` | the same | changes in place only |
+
+Problems of `changelog.md` sections 5 to 7 in this range:
+
+- "A turn or a wait that does not end": no new case. The review loop has
+  a fixed number of calls and one limit. The doctor's update lookup has an
+  8 s limit.
+- "A secret or an access right in the wrong place": guarded. `about`
+  never passes on the part of the guide that names the data folder, and
+  `doctor` hides an engine's reason from a turn that is not the owner's.
+- "Usage and cost numbers corrected": a risk. One skill review can now
+  book up to 5 calls (item 2).
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- The suggestion route calls `cleanSuggestion` on the light-model text
+  (`server/routes/suggested-reply.ts:66`). Since `741b0e8684`, that function
+  drops a line that ends with `:` or `：`, so the model's lead-in is never
+  offered as a Tab suggestion (`shared/suggested-reply.ts:76-77`).
+
 ## 2. Files read completely
 
 Each group lists its files with their line counts. "Ranges" means a file
@@ -1372,7 +1506,11 @@ Prompt:
    item 3).
 4. The bundled docs skill `skills/openmausbot-docs/SKILL.md` mounts by
    keyword for any bot, not only the helper bot
-   (`skills/openmausbot-docs/manifest.json:1-30`).
+   (`skills/openmausbot-docs/manifest.json:1-30`). Since `2c91b4e170`
+   (after v0.1.198) every bot also has the tool action
+   `app_settings about`, which answers from the table of this skill and
+   from this version's docs pages. See "Changes up to `741b0e8684` (after
+   v0.1.198)", item 1.
 
 Tools:
 
@@ -1666,7 +1804,7 @@ check the engine kind. It checks the call.
 |---|---|---|---|---|---|---|
 | `compaction` | `server/index.ts:6960`, `server/host/conversation-compaction.ts:129` | 20 s, raced (`server/compaction-summary.ts:65-76`) | Stop and timeout | never | the excerpt summary (`server/compaction-summary.ts:63-64`, `:80`) | own engine: no. Helper: yes |
 | `memory` | `server/index.ts:5068` | 60 s, dream 180 s, raced (`server/memory-upkeep.ts:27-29`, `:221-243`) | local timer | yes | "The capture call did not answer in time." or `NO_TEXT_ENGINE` (`:446-464`; `:454`, `:469` at `eb9059671`) | yes |
-| `skill-review` | `server/index.ts:5281` | 3 min, raced (`server/skill-review.ts:17`, `:476-481`) | stop and timeout | yes | a failure count, a new try after 15 min, stop after 3 (`:18-19`, `:420-433`) | yes |
+| `skill-review` | `server/index.ts:5281` | 3 min, raced (`server/skill-review.ts:17`, `:476-481`). Since `482be8c488` one review makes up to 5 calls in the same 3 min (see "Changes up to `741b0e8684`", item 2) | stop and timeout | yes | a failure count, a new try after 15 min, stop after 3 (`:18-19`, `:420-433`) | yes |
 | `setup-suggestions` | `server/index.ts:5063` | 6 s, the slot wait not counted (`server/setup-suggestions.ts:173`, `:259-264`) | job abort and deadline | yes, interactive | the fixed answers (`:351-352`) | yes, and a check before the job (`:350`) |
 | `representative` | `server/index.ts:2762` | `timeoutMs: 60_000` only | none | never | `null`: the question waits for the person (`server/host/representative.ts:150-151`) | yes |
 | `status-reply` | `server/index.ts:3853` | 8 s (`server/runtime/status-reply.ts:10`) | the run's signal | never | the requester wakes, as without the check (`server/runtime-coordinator.ts:678-685`) | yes |
@@ -1696,7 +1834,10 @@ Details for each caller:
    most 4 within one 60 s deadline (`:30`, `:695-722`).
    [`memory.md`](memory.md) has the steps.
 3. **Skill review.** Its timer also runs during the slot wait. A spend
-   refusal counts as a failure (`server/skill-review.ts:483-485`). One run
+   refusal counts as a failure (`server/skill-review.ts:483-485`). Since
+   `482be8c488` (after v0.1.198) a review can make up to 5 calls, and a
+   person can start one at once (see "Changes up to `741b0e8684` (after
+   v0.1.198)", item 2). One run
    for each bot at a time (`:503-506`). The design is ported from Hermes
    Agent (MIT) (`:1-5`). [`skills.md`](skills.md) has the review.
 4. **Setup suggestions.** Five answer choices for a new bot's first card

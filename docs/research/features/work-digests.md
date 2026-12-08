@@ -14,6 +14,9 @@ the server, and how the window shows the result as a receipt.
   section "Changes up to `26a102f16` (v0.1.195)" and each statement marked
   "(changed in v0.1.195)" or "(changed in v0.1.194)" have lines at
   `26a102f16`. Only the changes of `eb9059671..26a102f16` are read.
+- Updated on 2026-12-08 to commit `741b0e8684` (after v0.1.198): the
+  section "Changes up to `741b0e8684` (after v0.1.198)" has lines at
+  `741b0e8684`.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - `digests.md`: "Work summaries (digests and receipts) on each reply;
@@ -445,6 +448,150 @@ line is at `68e42e6e61` (the tag v0.1.198). `server/drivers/claude-hooks.ts`
    mask. It is the theme "A secret or an access right in the wrong place"
    only if a reply holds a value that is held for another bot.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 read the range `68e42e6e61..741b0e8684` (the main branch of the
+reference on 2026-12-07, after the tag v0.1.198, with no tag and no
+release). Each line in this section is at `741b0e8684`. One commit
+changes the checkpoint: `066e487773` (#8860, "serialize shadow-git
+operations per shared workspace"). It does not change `server/digest.ts`,
+the hooks or the digest schedule.
+
+1. **One heavy git operation at a time for each folder, across bots.**
+   Each bot has its own shadow repository for a folder. Before this
+   commit, the only queue was the queue of one shadow (`serialize`,
+   `server/checkpoints.ts:285-291`). So two bots in one folder ran their
+   git work on that folder at the same time.
+   1. The new file `server/checkpoints-worktree.ts` (168 lines) has
+      `serializeWorktree`. It runs one operation at a time for each
+      folder path (`:39-68`). On Windows the key is the path in lower
+      case (`:26`).
+   2. `snapshot`, `prime`, `diffWorkingTree` and `collectObsolete` now run
+      their git work inside `serializeWorktree`, inside the queue of the
+      shadow (`server/checkpoints.ts:842-851`, `:883-886`, `:956-976`,
+      `:788-808`). The order of the two locks is always the shadow first,
+      then the folder.
+   3. A waiter whose signal stops while it waits does not run. Its slot is
+      freed only after the operation before it ends, so the order of the
+      queue stays (`server/checkpoints-worktree.ts:28-37`, `:54-67`).
+   4. A new test runs two snapshots of two bots on one folder at the same
+      time. Both give a commit hash (`server/checkpoints.test.ts:844-854`).
+      Five more tests cover the queue and the collections (`:767-948`).
+2. **A turn also stops the collection of another bot in the same
+   folder.** `yieldCollection` stops the collection of its own shadow, as
+   before. Now it also stops a running collection of each other shadow of
+   the folder (`server/checkpoints.ts:731-739`,
+   `server/checkpoints-worktree.ts:131-141`). Those collections start
+   again only when no snapshot or diff holds the folder (`takeYielded`,
+   `:155-168`; `resumeYieldedCollections`, `server/checkpoints.ts:741-745`).
+   `snapshot` and `diffWorkingTree` call it in `finally` (`:868-870`,
+   `:981-985`).
+3. **The collection after the diff waits for the folder.**
+   `releaseCollection` (`server/checkpoints.ts:710-729`) now returns at
+   once when the bot is in `quiet()`, when nothing is pending, or when a
+   snapshot or a diff holds the folder (`deferYielded`,
+   `server/checkpoints-worktree.ts:148-153`). In `diffWorkingTree` the
+   call moved from before the diff to `finally`, after the diff
+   (`server/checkpoints.ts:981-985`). So in step 9 of section 3.3 the
+   pending collection now waits until the diff ends. Step 12, the release
+   of the pin by the host, does not change.
+4. **The marker of a collection is in the lock of the folder.** It is
+   written and removed inside `serializeWorktree` (`:788-808`). A
+   collection that is stopped is pending again (`:801-803`, `:810-813`).
+5. **`quiet(botId)`** marks the shadows of the bot, drops their resume
+   marks, stops their collections and waits for their queues
+   (`:899-910`). At shutdown, `stopCollections` drops all resume marks
+   (`:913-916`). The resume marks are in memory only
+   (`server/checkpoints-worktree.ts:70-73`), as `pendingCollections` was
+   before (`server/checkpoints.ts:703-704`).
+6. **The sweep of `tmp_pack_*` files moved.** `STALE_PACK_TEMP_MS` (10
+   minutes) and `sweepStalePackTemps` are now in
+   `server/checkpoints-worktree.ts:5-8` and `:10-24`, with no change of
+   behaviour. `server/checkpoints.ts:19-20` imports them and exports them
+   again. The snapshot calls the sweep inside the lock of the folder
+   (`:843`), the collection at `:782`, `takeOver` at `:387`, and a folder
+   whose checkpoints are off at `:147`.
+7. **A note of batch 23, checked again: a test guards the fast path of the
+   bot safety digest.** `server/bot-safety-digest.test.ts` (218 lines) came
+   in `e61074dabe` (first in v0.1.194) and does not change in this range.
+   Its case "names every listed field" sets and changes each field of
+   `BOT_SAFETY_FIELDS` and of `THREAD_SAFETY_FIELDS`, also on a thread with
+   no other safety field, and expects the digest to move
+   (`server/bot-safety-digest.test.ts:129-141`). So a field added to
+   `THREAD_SAFETY_FIELDS` and not to the fast path
+   (`server/bot-safety-digest.ts:47-54`) fails this test. Section 9 had
+   "no test checks it" as not verified. It is not true.
+
+Problems of section 5 of [`changelog.md`](../changelog.md):
+
+- **One slow or stuck part blocks all the others.** Now a slow git of one
+  bot makes a second bot in the same folder wait before its turn. On
+  Windows a started collection is not stopped. The turn waits for it
+  (`server/checkpoints.ts:774-778`). So on Windows the snapshot of a
+  second bot can wait for the `git gc` of the first bot. Each git call has
+  a limit of 120 s (`:131`, `:270`), so the wait ends. The wait in the
+  queue has no limit of its own, apart from the signal of the caller. This
+  makes P517 stronger (section 8, item 3).
+- **The same work done two times, or lost.** The commit is a fix of this
+  kind: two bots that write the same folder no longer run git there at
+  the same time. The commit message gives no failure. The test name says
+  "without contention errors" (`server/checkpoints.test.ts:844`).
+- **State lost at a restart.** No change. A restart drops the resume
+  marks, the pending collections and the owed count, as before. A later
+  snapshot makes a collection due again (`server/checkpoints.ts:748-772`).
+
+Where the cited lines of `server/checkpoints.ts` are at `741b0e8684`.
+Each row is checked by its content.
+
+| Cited as | At `741b0e8684` |
+|---|---|
+| `:113` (`GIT_TIMEOUT_MS`, at `fcce0b6de`) | `:131` |
+| `:27-109`, `:28-124` (`EXCLUDES`) | `:30-126` |
+| `:101-116` (images and installers, at `26a102f16`) | `:103-118` |
+| `:129-133`, `:133` (`STALE_PACK_TEMP_MS`) | `server/checkpoints-worktree.ts:5-8` |
+| `:131-141` (folder off, failures in a row, at `fcce0b6de`) | `:141-162` |
+| `:147-149` (one sweep for a folder that is off) | `:147` |
+| `:160-187` (the refused folders, at `fcce0b6de`) | `:182-208` |
+| `:263-276` (the queue of one shadow, at `fcce0b6de`) | `:285-291` |
+| `:394-395` (the sweep in `takeOver`) | `:387` |
+| `:439-476` (`CACHEDIR.TAG`) | from `:456` |
+| `:714-741` (the collection, at `fcce0b6de`) | `:703-745` |
+| `:744-758`, `:767` (`sweepStalePackTemps`) | `server/checkpoints-worktree.ts:10-24` |
+| `:768`, `:789` (the sweep of a collection) | `:782` |
+| `:786-823` (`snapshot`, at `fcce0b6de`) | `:830-871` |
+| `:819`, `:840` (the sweep of a snapshot) | `:843` |
+| `:882-923` (`diffWorkingTree`, at `fcce0b6de`) | `:947-986` |
+| `:905` (the diff from the commit before the turn) | `:964` |
+| `server/checkpoints.test.ts:528-549` (the sweep test) | `:528-550` |
+
+Other cited files that the range changed. Each row is checked by its
+content.
+
+| Cited as | At `741b0e8684` |
+|---|---|
+| `server/drivers/openai-chat.ts:852`, `:856` (tool rows with `itemId`) | `:855`, `:859` |
+| `server/contracts.ts:203-204`, `:313` (the hooks contract) | `:204-205`, `:314` |
+| `server/request-auth.ts:412` (the compact route) | `:417` |
+| `server/message-db.ts:505-513` (`workRows`) | `:507-514` |
+| `server/message-db.ts:535-546` (`attentionRows`) | `:536-547` |
+| `server/message-db.ts:261-276` (`withCommandReceipt`) | `:262-277` |
+| `server/message-db.ts:828-829` (search ranks digests last) | `:832-833`. The old cite was already off at `68e42e6e61` |
+
+`server/drivers/claude.ts` changed only at `:180-190`, so the cites of
+section "Changes up to `26a102f16`" hold. `packages/phone-protocol/src/wire.ts`
+changed only after `:930`, and `server/system-prompt.ts` only at `:324`,
+so `wire.ts:439-445` and `system-prompt.ts:296` hold. `server/message-db.ts:23-99`
+holds. The lines of `server/index.ts` and `server/store.ts` that this file
+cites at older commits are still not mapped (section 9).
+
+Read for this section: the backend diff of `066e487773` (completely),
+`server/checkpoints-worktree.ts` (168 lines, completely),
+`server/checkpoints.ts` (986 lines: ranges 1-30, 125-215, 280-300,
+370-390, 700-986), `server/checkpoints.test.ts` (948 lines: ranges
+528-561, 767-948), and the `-U0` hunks of `68e42e6e61..741b0e8684` for
+each other cited path. Not verified: what failed when two bots ran git
+in one folder at the same time. The commit message gives no failure.
+
 ## 2. Files read completely
 
 Line counts are the lengths of the files. "Ranges" means that only those
@@ -585,6 +732,8 @@ set-up and the delete of a bot call it (`:2344`, `:8391`, `:8999`,
 7. At the start of each snapshot, in the queue of the folder, the sweep
    deletes old `tmp_pack_*` files. It never throws (changed after
    v0.1.187, `server/checkpoints.ts:744-758`, `:819` at `fa1a92378`).
+   (At `741b0e8684` the snapshot also waits for the git work of other
+   bots in the same folder, and stops their collections. See "Changes up to `741b0e8684`".)
 
 ### 3.3 The digest of a direct turn (`scheduleTurnDigest`)
 
@@ -1106,7 +1255,9 @@ proposals of this file.
    reference: dispatch waits for `checkpoints.snapshot` with no limit of its
    own (`server/index.ts:8152-8154`). Each git call can take 120 s
    (`server/checkpoints.ts:113`), and all git work of one folder is in one
-   queue (`:263-276`). A slow git delays the start of the next turn. The
+   queue (`:263-276`). (At `741b0e8684` that queue is also shared by all
+   bots of the folder, and on Windows a started collection of another bot
+   is not stopped. See "Changes up to `741b0e8684`".) A slow git delays the start of the next turn. The
    number of git calls in one snapshot is not verified. Changelog problems:
    "One slow or stuck part blocks all the others" (v0.1.114, v0.1.177) and
    "A turn or a wait that does not end" (v0.1.132). Only when we build
@@ -1188,7 +1339,9 @@ proposals of this file.
     (`server/bots-text.ts:4-6`, `:43-44`). So a revoke made in place of
     only that field stays out of the file until the next whole write, and
     a crash in between brings the old access back. The digest is there so that
-    a revoked permission always reaches the disk. This is the problem "a
+    a revoked permission always reaches the disk. (A test of the reference
+    guards this: `server/bot-safety-digest.test.ts:129-141`. See "Changes
+    up to `741b0e8684`", item 7.) This is the problem "a
     secret or an access right in the wrong place" of changelog.md section 5
     (releases v0.1.113, v0.1.178, v0.1.181, v0.1.192). It is a judgment
     call: no release had this fault yet. Proposal: we have no such digest,
@@ -1212,7 +1365,7 @@ The problems of section 5 of `changelog.md` that the reference has here:
 |---|---|---|
 | A turn or a wait that does not end | No. Each wait has a limit: 3 s diff, 4 s helper, 60 s late window. The snapshot before dispatch has only the 120 s limit of each git call | P517 |
 | State lost at a restart or a crash | Yes: the four maps, the late window, the hook capabilities | P515 |
-| One slow or stuck part blocks all the others | Partly: one git queue for each folder, the snapshot wait | P517 (P516 is a judgment call) |
+| One slow or stuck part blocks all the others | Partly: one git queue for each folder, the snapshot wait. At `741b0e8684` the queue of a folder is shared by all its bots (see "Changes up to `741b0e8684`") | P517 (P516 is a judgment call) |
 | A secret or an access right in the wrong place | Partly: the result files, secret file names, the hook token in the sandbox | P520, P521, P523 |
 | Usage and cost numbers corrected | No harm now: the room digest drops cached input, but nothing reads the digest usage | none (P518 is a judgment call) |
 
@@ -1248,11 +1401,14 @@ The problems of section 5 of `changelog.md` that the reference has here:
   (`server/drivers/claude.ts:1011`). The SDK code was not read.
 - (changed in v0.1.194) That no test checks that the fast path of
   `botSafetyDigest` and `THREAD_SAFETY_FIELDS` name the same fields.
-  `server/bot-safety-digest.test.ts` was not read.
+  `server/bot-safety-digest.test.ts` was not read. (Batch 24 read it: a test checks this. See
+  "Changes up to `741b0e8684`", item 7.)
 - The lines of `server/index.ts` that this file cites at `fcce0b6de` and
   `eb9059671`. They are not mapped to `26a102f16`.
 - The other lines of `server/checkpoints.ts` that this file cites at
   `fcce0b6de` (for example `:131-141`, `:160-187`, `:263-276`, `:354-377`,
   `:786-823`, `:882-923`). The range moved them by 16 to 21 lines, and some
-  were already off before it. They are not mapped.
+  were already off before it. They are not mapped. (Batch 24 mapped most of
+  them to `741b0e8684` by content, see "Changes up to `741b0e8684`". `:279-282` and
+  `:354-377` are still not mapped.)
 

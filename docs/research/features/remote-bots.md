@@ -5,6 +5,13 @@ across servers: an admin saves a teammate on another server (address and Bot
 API key), and local bots give it work with `coordinate_bots`". Group:
 later. Crates: `bot-core`, `bot-engine`.
 
+Batch 24 (2026-12-08) read the range `68e42e6e61..741b0e8684` (upstream
+main of 2026-12-07, after the tag v0.1.198) for this file: the backend
+part of `c39e2af3fd`, the place proxy of an own server. It also applied
+the notes of batches 23 and 24 that name this file. See the section
+"Changes up to `741b0e8684` (after v0.1.198)". A line that it corrected
+in an older section has the mark "(corrected in batch 24)".
+
 Batch 23 (2026-12-07) read no new range. It applied the notes of batches
 20, 21 and 22 for this file, each checked at `68e42e6e61`, in the section
 "Changes up to `68e42e6e61` (v0.1.198), batch 23". A line that it
@@ -388,7 +395,7 @@ download the files a reply attached").
 | A GET on a thread that a key opened as the owner gives 403 when the key no longer acts as the owner. Before, only a POST into that thread was refused | `a4f3367465` | v0.1.194 | `server/bot-api-host.ts:109`, `:209`, `:357` | 3.6, 3.8 |
 | A retry in the app takes the image of a caller's line only from the attachment record of that line, never from its text | `a4f3367465` | v0.1.194 | `server/bot-api-host.ts:141-147`, `:290-291` | 3.8 (the fence only) |
 | The bot link splits `link.ts` into `link-peers.ts` (the peers, their record on disk, the outbox) and `link-files.ts` (the file spool and its retries). The commit says "No behaviour change". This is the bot link, not the remote teammate | `1c68b23155` | v0.1.195 | `server/bot-link/link.ts` (762 lines), `server/bot-link/link-peers.ts` (164), `server/bot-link/link-files.ts` (133) | none of 3 to 8 (line numbers of the bot-link rows only) |
-| The in-place proxy of a place keeps its sessions, live streams and file names for each place key: `cloud`, or `s` and the 8-hex peer key of an own server. Only My Cloud is accepted. A request that names another key gets 404 `place_unsupported` and is never forwarded. A remote teammate (`remote-<id>`) is not a place | `799411de9d` | v0.1.195 | `shared/place-ids.ts:11-14`, `:19`, `:22`, `:40`; `server/places/place-proxy.ts:24-26`, `:95-110`, `:433`, `:444-453`; `server/bot-link/protocol.ts:10` | none |
+| The in-place proxy of a place keeps its sessions, live streams and file names for each place key: `cloud`, or `s` and the 8-hex peer key of an own server. Only My Cloud is accepted. A request that names another key gets 404 `place_unsupported` and is never forwarded (corrected in batch 24: since `c39e2af3fd` the key of an own server is forwarded while the desktop gave a session for it; see "Changes up to `741b0e8684` (after v0.1.198)"). A remote teammate (`remote-<id>`) is not a place | `799411de9d` | v0.1.195 | `shared/place-ids.ts:11-14`, `:19`, `:22`, `:40`; `server/places/place-proxy.ts:24-26`, `:95-110`, `:433`, `:444-453`; `server/bot-link/protocol.ts:10` | none |
 | A backup also leaves out the key of the hosted connector of the other bot product. `remote-teammates.json` is still left out, and `remote-teammate-work.json` is still in the backup | `6a8becb46a` | v0.1.194 | `server/workspace-backup-policy.ts:55`, `:56-58`; test `server/workspace-backup-policy.test.ts:103-104` | 4.1, 4.2 (line numbers only) |
 
 **What the new Bot API means for a remote teammate.**
@@ -875,7 +882,7 @@ to `68e42e6e61`.
 | The page of this computer can read the models of a My Cloud bot: `GET /api/places/:key/models`. Only the app's own window gets an answer, and only a GET. The proxy reads `${origin}/api/instances` on the place with the owner session, `redirect: "error"` and a time limit. It keeps the background header when the page sends it | `339aad71f2` | v0.1.198 | `shared/place-ids.ts:35-41`; `server/places/place-proxy.ts:270-272` (`ownWindow`), `:375-391`, `:453`, `:457`, `:463` | none (the place proxy, not the remote teammate) |
 | The answer is built again field by field. It keeps only engines that are ready there (`state: "available"`, not `authenticated: false`), no engine with a `policy`, and no model with `orgBlocked` or `needsCliUpdate`. At most 100 engines, 2,000 models and 50 variants. A custom icon must be a PNG, JPEG or WebP data URL of at most 200,000 characters. The comment says that "this page gets none of" the account, the plan, the CLI path or what to install | `339aad71f2` | v0.1.198 | `server/places/place-models.ts:1-5`, `:9-11`, `:38-42`, `:45-58`, `:60-81`, `:83-85` | none |
 | The page sets the model of a conversation through the forward of `PATCH /api/bots/:id/tasks/:tid` that exists. No other setting of the bot goes through. The e2e test checks that the answer has no token and no address of the place | `339aad71f2` | v0.1.198 | `server/places/place-proxy.ts:12-13`, `:56`; tests `server/places/place-proxy.e2e.test.ts:109-123`, `server/places/place-proxy.test.ts` (five new cases) | none |
-| Only My Cloud is accepted, as at `26a102f16`. The set `ACCEPTED` is now `server/places/place-proxy.ts:30` (`:24-26` at `26a102f16`) | `339aad71f2` | v0.1.198 | `server/places/place-proxy.ts:30`, `:459` | none (line only) |
+| Only My Cloud is accepted, as at `26a102f16`. The set `ACCEPTED` is now `server/places/place-proxy.ts:30` (`:24-26` at `26a102f16`). (Corrected in batch 24: `c39e2af3fd` removes `ACCEPTED`. See "Changes up to `741b0e8684` (after v0.1.198)".) | `339aad71f2` | v0.1.198 | `server/places/place-proxy.ts:30`, `:459` | none (line only) |
 | At each start, `settle` marks the threads that outside work ran in. It now writes all marks in one batched save of the bots. A failed save keeps the marks in memory, and the next save of the bots writes them. Before, a failed save threw out of the start | `5ccd26e9ad` | v0.1.196 | `server/host/outside-lineage.ts:149-153`; `server/save-batch.ts:41-52` | none (the lineage that refuses outside work, section 3.4) |
 
 **Lent computers are not in this feature.** A note of batch 20 gave the
@@ -895,6 +902,118 @@ not planned, so this file records only the fact.
 cites `server/host/outside-lineage.ts:12` for the text
 `OUTSIDE_STAYS_HERE`. At `68e42e6e61` the comment is `:12` and the text is
 `:13`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Each line number in this section is at `741b0e8684` (upstream main,
+2026-12-07, after the tag v0.1.198), unless it names another commit. Batch
+24 read the backend part of one commit for this file: `c39e2af3fd` (PR
+#8774, "Places: a bot on your own server opens in place (behind a flag)").
+It changes `server/places/place-proxy.ts`, `server/user-errors.ts`, one row
+of `docs/feature-flags.md`, and two test files. Its other parts are in
+`electron/` and `src/` (the desktop shell and the UI). They were not read
+(backend only).
+
+No file of the remote teammate changed. `server/remote-teammates.ts`,
+`server/host/remote-teammate-handoff.ts`, `server/routes/remote-teammates.ts`,
+`server/bot-api.ts`, `server/bot-api-host.ts` and `server/bot-link/` have no
+diff in the range. The place proxy is not the remote teammate and not the
+bot link. It is here because the older sections of this file record it.
+
+**Term.** **Place proxy (in place):** a bot of another place of the
+person (My Cloud, or an own server) opens in the window of this computer.
+The page talks only to this computer's server. That server forwards the
+request to the place with an owner session that the desktop app opened
+there (`server/places/place-proxy.ts:1-5`).
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| The proxy now forwards the key of an own server (`s` and 8 hex), not only `cloud`. The set `ACCEPTED` is gone. `setSession` keeps a session for each valid place key and refuses only a value that is not a key | `c39e2af3fd` | `server/places/place-proxy.ts:500-510`; key format `shared/place-ids.ts:11-19` | none (the place proxy) |
+| The security rule moves to the desktop: "this server cannot tell whose a server is; the desktop app can (electron/own-places.mjs)". The key of a server is forwarded only while the desktop main process gave a session for it over the private port | `c39e2af3fd` | `place-proxy.ts:19-22`, `:142-151` (`openmausbot:place-session`), `:519-528` | none |
+| A server key with no session gets 404 `place_unsupported` and is never forwarded. My Cloud with no session still gets 503 `place_closed` | `c39e2af3fd` | `place-proxy.ts:487-492` | none |
+| A session can carry a `name`: what the person calls that server. The parser keeps it only for a place that is not `cloud`, trimmed and cut to 80 characters | `c39e2af3fd` | `place-proxy.ts:87-88`, `:96`, `:149-150`; test `server/places/place-proxy.test.ts:578-582` | none |
+| Three refusals name the server: `unsupportedAt`, `offlineAt` and `signInAt` ("{place} can't be reached right now"). The proxy keeps the last name of each server in a map that outlives the session, so a conversation still on the screen is told about that server, never about My Cloud. The HTTP status and the `code` do not change | `c39e2af3fd` | `place-proxy.ts:90-95`, `:268-270`, `:298-301`, `:506`; `server/user-errors.ts:128-130` | none |
+| A new function `spent`: when an own server answers 401 to the current session, the proxy aborts the live streams of that place and deletes its session and its kept file names at once. The page gets 502 `place_signin` one time, then 404 `place_unsupported` until the desktop opens a new session. My Cloud keeps its session after a 401, as before | `c39e2af3fd` | `place-proxy.ts:284-291`; calls `:395`, `:414`, `:446`, `:459`; tests `place-proxy.test.ts:549-576`, `server/places/place-servers.e2e.test.ts:195-225` | none |
+| `allPlaces` (Off): a bot on an own server can open in this computer's window. The app opens one owner session there ("This computer's window" in that server's Devices), keeps its token in memory only, and signs it out when the place is turned off, when the window is signed out there, when the server stops being the person's alone, or when the app quits | `c39e2af3fd` | `docs/feature-flags.md:63` | none |
+| An end-to-end test runs three real servers with the fake engine and no network. Each session works only on its own server. A server that adds a member stops being the person's own, and its session goes. Another server at a saved address never gets the session | `c39e2af3fd` | `place-servers.e2e.test.ts:1-5`, `:190-192`, `:227-237`, `:239-257` | none |
+
+**A refused session, step by step** (`place-proxy.ts:284-291`,
+`:356-399`):
+
+1. The page asks for a bot of an own server. The proxy forwards it with
+   the session that the desktop gave (`:378-386`).
+2. The server answers 401, because the person removed "This computer's
+   window" in its Devices, or signed out.
+3. `spent` sees a 401 for the session that is still current and for a
+   place that is not `cloud` (`:287`). It aborts each live stream of that
+   place and deletes the session and the file names (`:288-290`).
+4. The page gets 502 `place_signin` with the server's name (`:311-313`).
+5. The next request for that key finds no session and gets 404
+   `place_unsupported` (`:491`). The proxy sends nothing.
+6. The desktop opens a new session when the page asks again. The test does
+   this with `openInPlace(..., { fresh: true })`
+   (`place-servers.e2e.test.ts:203-208`). That code is in `electron/` and
+   was not read.
+
+**Problems of section 5 and 6 of `changelog.md` in this code.**
+
+1. **A feature reversed (section 6).** At `799411de9d` (v0.1.195) the set
+   `ACCEPTED` refused the key of an own server "until this server can tell
+   that server is the person's own". `c39e2af3fd` removes the set and
+   trusts the desktop for that fact (`place-proxy.ts:19-22`). This is the
+   step that the comment of v0.1.195 planned, not a reversal by mistake.
+2. **State lost at a restart.** The sessions and the names are in memory
+   only (`place-proxy.ts:267-270`). After a restart of this computer's
+   server, each server key gets 404 until the desktop sends its session
+   again. The comment says that a session lives "in this process's memory
+   only" on purpose (`:3-4`). The e2e test does not restart this
+   computer's server. See "Not verified".
+3. **A turn or a wait that does not end.** The read before a stream has
+   the limit `REQUEST_MS` (90 s, `:39`, `:443`). The open of the stream
+   `/api/events` on the place has only the abort of the page and of a new
+   session (`:454`). This was so for My Cloud before the commit. Now it is
+   also so for an own server. See "Not verified".
+4. **The same work done two times, or lost.** Not seen. The proxy does
+   not send a request again after a 401. The page decides that.
+5. **A secret or an access right in the wrong place.** The token of a
+   server goes only to the origin of its own session (`:378-386`), and each
+   session is its own server's (`place-servers.e2e.test.ts:190-192`). The
+   name of a server reaches the page only in the text of a refusal, cut to
+   80 characters. The `asleep` refusal has no named form, so an own server
+   that answers 503 with the header `x-omb-cloud-power: asleep` is said as
+   "My Cloud is asleep" (`:90-95`, `:307-309`; `server/user-errors.ts:125`).
+
+**A note of batch 23, applied.** In a limited link turn (work from another
+place that may not run commands here), a connected-app call that changes
+something is refused with the line `appWriteRefusal`
+(`server/index.ts:14202`; `server/bot-link/far-side.ts:87-89`, the line of
+each place at `:62`). Each app counts as read-only for such a turn. The
+route `POST /api/internal/connectors/request` is in the set of routes that
+such a turn may not reach (`far-side.ts:76`, `:80`). The function came in
+`eea5751fc7` (v0.1.181). This is the bot link, not the remote teammate.
+
+**Lines that moved.** `server/places/place-proxy.ts` has 533 lines (501 at
+`68e42e6e61`). The rows of the section "Changes up to
+`68e42e6e61` (v0.1.198), batch 23" move: `ownWindow` `:270-272` →
+`:294-296`, the models read `:375-391` → `:403-421`.
+
+`server/index.ts` still has 15150 lines, but other commits of the range
+move its lines from 453 to about 8077 by -1 (by `git diff -U0`, each
+cited line checked by its text). So the cites of the section "Changes up
+to `68e42e6e61` (v0.1.198)" move: 485 → 484, 648 → 647, 753 → 752,
+860-866 → 859-865, `linkLimits` 1403 → 1402, 2744 → 2743, 2749 → 2748,
+3831 → 3830, the host with `single` and `local` 3845 → 3844, 3853 →
+3852, the title gate 7372-7381 → 7371-7380, and 7581 → 7580. The lines
+from 8078 do not move: `apiFenced` `:8206`, `botApi` `:9317`,
+`handoffContext` `:13584`, the descriptor `:12396`, `:12431`. No other
+cited file of this feature changed in the range.
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- A routine moves to My Cloud only when all its bots move. `botIds` is in
+  `ROUTINE_FIELDS` (`server/cloud-send-kinds.ts:42`). The send list skips a
+  routine while one of its bots stays (`:160`). The receiver refuses a
+  routine with 409 when one of its bots is not there yet (`:331`).
 
 ## 2. Files read completely
 
@@ -974,6 +1093,16 @@ Read in part: `server/bot-link/link.ts` (887 lines) at `:1-40`,
 `:13584`; the test names of `server/bot-link/link-crossing.test.ts` (262)
 and `server/bot-link/far-side-places.test.ts` (333), with
 `far-side-places.test.ts:27-64` and `:300-333` in full.
+
+**Read for the update to `741b0e8684`** (lines at `741b0e8684`). Read
+completely: `server/places/place-proxy.ts` (533 lines) and the diff of
+`c39e2af3fd` for `server/`, `shared/` and `docs/`. Read in part:
+`server/places/place-proxy.test.ts` (685) at `:457-600`;
+`server/places/place-servers.e2e.test.ts` (257) at `:1-60` and
+`:190-257`; `shared/place-ids.ts` (123) at `:1-20`;
+`server/user-errors.ts` at `:125-130` and `:297-300`;
+`server/bot-link/far-side.ts` at `:62`, `:66-90`; `server/index.ts` at
+`:14202`.
 
 ## 3. How it works
 
@@ -1761,6 +1890,23 @@ The problems of section 5 that the reference has here:
 
 ## 9. Not verified
 
+- Batch 24 (`741b0e8684`): the code of the desktop shell that opens and
+  closes the session of an own server (`electron/own-places.mjs`,
+  `electron/place-chat-main.mjs`, `electron/places-together.mjs`) was not
+  read (backend only). That it signs a session out on each of the four
+  events comes from `docs/feature-flags.md:63` and the e2e test only.
+- Batch 24: whether the desktop sends each session again after a restart
+  of this computer's server. The sessions are in memory only
+  (`server/places/place-proxy.ts:267-270`), and no test restarts that
+  server.
+- Batch 24: whether Node's own `fetch` ends the open of the place stream
+  (`place-proxy.ts:454`) after a time of its own. The code gives it no
+  limit. The version of Node and of its HTTP client was not checked.
+- Batch 24: whether an own server can answer 503 with
+  `x-omb-cloud-power: asleep`. If it can, the page reads "My Cloud is
+  asleep" for it (`place-proxy.ts:307-309`).
+- Batch 24: the cases of `server/places/place-proxy.test.ts:457-548` were
+  read by their names and in part.
 - Batch 23 (`68e42e6e61`): the model button of the page (`src/`) for a
   My Cloud bot was not read (backend only). The five new cases of
   `server/places/place-proxy.test.ts` were read by their names only.

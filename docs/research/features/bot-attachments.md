@@ -57,6 +57,12 @@ was last updated at `b73c43d5e`, before `eb9059671`. Only what the range
 `26a102f16` (v0.1.195)". That section gives its line numbers at
 `26a102f16`. The range `b73c43d5e..eb9059671` is not read for this file.
 
+**Updated on 2026-12-08 to commit `741b0e8684`** (upstream main of
+2026-12-07, after the tag v0.1.198). Only the range
+`68e42e6e61..741b0e8684` was read, in the section "Changes up to
+`741b0e8684` (after v0.1.198)". That section gives its line numbers at
+`741b0e8684`.
+
 In names from the reference project, `<product>` replaces the product name:
 the partial file prefix `.<product>-upload-` and the response headers
 `x-<product>-kept-original`, `x-<product>-media` and `x-<product>-folder`.
@@ -318,7 +324,7 @@ reads is one `readSync`, and a short read is "truncated"
 the ZIP readers got the fix (`fillBufferSync`, `server/zip-archive.ts:39-49`
 at `54a74441f`) (changed in v0.1.190, see the section "Changes up to
 `54a74441f`"). The text reader also reads with one `readSync`, and a short read gives a short text
-with no `truncated` flag (`server/attachment-contents.ts:40-45`). A
+with no `truncated` flag (`server/attachment-contents.ts:40-45`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`", item 1). A
 `readSync` on a local file is not known to return short often. The
 verification page of `587c4beb6` says the same: "not a measurement of how
 frequently a particular local or network filesystem returns short reads"
@@ -360,7 +366,7 @@ The changes:
      hold is still refused (`server/zip-short-reads-sync.test.ts:40-61`).
    - The text reader of the contents envelope did not change. It still
      reads with one `readSync`, and a short read gives a short text with no
-     `truncated` flag (`server/attachment-contents.ts:39-45`).
+     `truncated` flag (`server/attachment-contents.ts:39-45`) (changed after v0.1.198: see the section "Changes up to `741b0e8684`", item 1).
    - Commit `cfe0dc167`. Problems of section 5: none of the list. It fixes
      a false "truncated" on a short read, for the ZIP part only.
 2. **A bot can send its own file by email.** The path rule of
@@ -740,6 +746,132 @@ In `server/message-db.ts`, `threadsReferencing` `:685-688` is now
 `server/engine-images.ts` and `server/contracts.ts:141-143` keep their
 numbers.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24).
+`741b0e8684` is upstream main of 2026-12-07, after the tag v0.1.198. Each
+line number in this section is at `741b0e8684`. Only the backend part of
+each commit was read (`MEMORY.md`, 2026-12-02). `server/index.ts` was read
+in ranges.
+
+1. **The text reader of the contents envelope now fills its buffer**
+   (`bb53d681c4`). `textFile` calls `readSync` in a loop until the buffer
+   of `budget.left + 1` bytes is full or a read gives 0 bytes
+   (`server/attachment-contents.ts:39-45`).
+   - Before, one `readSync` call could give fewer bytes. Then the turn got
+     a short text with no `truncated` mark. This was the last open part of
+     the short-read problem (P931). The ZIP readers got the loop in
+     v0.1.190 (`cfe0dc167`).
+   - The budget of one turn stays 64 KiB (`:15`). A text over the budget is
+     cut and marked `truncated` (`:46-50`). A character that the cut splits
+     is left out (`utf8Text` with `stream: partial`, `:27-34`).
+   - A new test makes each read stop after 2 bytes. The whole text, in
+     English and in Chinese and French, reaches the envelope. A long file
+     stops after 64 KiB + 1 bytes and is marked `truncated`
+     (`server/attachment-contents-short-reads.test.ts:40-54`).
+   - Changelog section 5: "The same work done or delivered two times, or
+     lost": a part of a file that did not reach the turn is now repaired.
+2. **The "store full" text names the right place** (`758b92a859`). The
+   507 text takes the place from the index of Settings:
+   `placePath("storage")` (`server/attachments.ts:338`;
+   `server/app-settings/places.ts:21`). The place is "Settings → Data →
+   Storage", which only Advanced mode shows (`shared/settings-places.ts:86`).
+   - The full text: "attachments storage is full (512 MB limit). Clear old
+     attachments in Settings → Data → Storage (shown in Advanced mode; the
+     switch is at the bottom of Settings)." (`server/attachments.test.ts:270`).
+   - The place is in the text only when `clearOffered` is true
+     (`server/attachments.ts:338`). The doc comment of
+     `attachmentStorageUsage` now says "Settings → Data → Storage"
+     (`:239`).
+3. **A bot can attach code and config files** (`ed6b3c9b14`, the backend
+   part). The viewers of Word, spreadsheet, PDF and code files are UI
+   (`src/`) and were not read.
+   - A new file `server/code-files.ts` (27 lines) has the list of code
+     extensions (`CODE_EXTENSIONS`: ts, js, py, go, rs, java, c, cpp, sh,
+     css, yaml, toml, xml, sql and others, `:3-9`) and the list of code
+     that is safe to download under its own name (`SAFE_TO_OPEN`,
+     `:14-18`). The doc comment says: "each is stored and served as plain
+     text, so a browser never runs one" (`:1-2`).
+   - `saveBotAttachment` gives a code file the MIME `text/plain;
+     charset=utf-8` (`server/bot-attachment.ts:33`, `:197-198`). So the
+     store keeps it under a `.txt` name (test
+     `server/bot-attachment.test.ts:150-161`).
+   - The name that the person sees keeps the code extension. If the bot
+     gives a name with no code extension, the server adds the extension of
+     the source file: `name: "customer-loader"` for `route.py` gives
+     `customer-loader.py` (`server/bot-attachment.ts:218`; test `:155-156`).
+   - The 415 text lists "code and config files (ts, tsx, js, jsx, py, go,
+     rs, java, c, cpp, css, sql, sh, yaml, toml and the like)"
+     (`server/bot-attachment.ts:27-31`). `.html`, `.exe`, `.ps1`, `.bat`
+     and `.svg` still give 415 (test `server/bot-attachment.test.ts:157-160`).
+   - The description of the tool `attach_file` did not change. It still
+     lists the types without code files
+     (`server/drivers/agents-catalog.ts:330`). The 415 text and the tool
+     text are two separate lists (see P1727 in the plan).
+   - A download of a code file that the store keeps as `.txt` keeps its own
+     name only for an extension of `SAFE_TO_OPEN`. `.js`, `.py`, `.rb`,
+     `.php` and `.sh` download as `<stem>.txt`, because an installed
+     program can run them on a double click (`server/message-file.ts:690`;
+     `server/code-files.ts:11-13`; test `server/message-file.test.ts:499-507`).
+   - Every caller of `saveBotAttachment` gets the new rule: `attach_file`
+     (`saveTurnFile`, `server/index.ts:10924`), the files of a hand-off
+     (`storeFile`, `server/index.ts:3844`) and the files of a meeting
+     (`server/host/meetings-host.ts:141`). The hand-off tests now use
+     `run.exe` as the type that is refused, because `.sh` is now accepted
+     (`server/host/handoff-files.test.ts:104-108`).
+   - `readBotFile`, which the email tools use, still takes the MIME from
+     `mimeFor(file.name)`, not the code MIME
+     (`server/bot-attachment.ts:185-192`).
+   - A code file that the store keeps as `<uuid>.txt` matches the name rule
+     and the `.txt` reader of the contents envelope
+     (`server/attachment-contents.ts:20`, `:91`). But the envelope reads
+     only a file that an `<attached-file path=...>` tag in the turn text
+     names (`:19`, `:118`). The chat line of `attach_file` has an empty
+     text and the file only in `attachments`
+     (`server/bot-attachment.ts:268-270`). So the line of `attach_file`
+     does not give the envelope. Whether another path (a hand-off line, a
+     message that quotes the file) gives a tag for such a file was not
+     verified.
+   - Changelog section 5: "A secret or an access right in the wrong place":
+     handled. The store never serves a code file as a type that a browser
+     runs, and a script never downloads under a name that runs it.
+4. **Comments on files beside the chat** (`3f823c0fb7`). The backend part
+   is in [`chat-ui.md`](chat-ui.md). For this file: the server reads the
+   comment as text only. It does not open the file that the comment names,
+   and it does not check that the path is an attachment
+   (`server/pointed.ts:60-63`).
+5. **Other changes that touch the cited lines of this file.**
+   - `a73a522d85` (not a commit of this group) changed the texts of
+     `recoveryCapabilityError`. The image model save of item 1 of the batch
+     23 section now refuses with "This AI can't keep a project folder
+     (chat-only model), so a backup that works in files can't take over.",
+     "This backup can't continue work in the same project folder
+     (chat-only model)." or "This backup can't continue work: it lacks this
+     AI's tools or attachments." (`server/automatic-recovery.ts:36-41`).
+     `server/automatic-recovery.ts:2` now imports `supportsWorkspaceFiles`
+     again.
+   - Lines that moved since `68e42e6e61`: `server/routes/bot-patch.ts`
+     `:247-248` is `:248-249`, `:253` is `:254`, `:254-256` is `:255-257`,
+     `:259-263` is `:260-264`, `:264-266` is `:265-267`, `:267` is `:268`.
+     `server/index.ts` `:7486` is `:7485`, `:7551` is `:7550`, `:6366-6371`
+     is `:6365-6370`. `server/contracts.ts:141-143` is `:142-144`.
+     `server/message-db.ts` `threadsReferencing` `:688-691` is `:689-692`,
+     and `attachmentNamesReady` `:687` is `:688`. `server/attachments.ts`
+     moves down by 1 after line 15. `server/index.ts:8409`, `:8432-8434`,
+     `:9486`, `:9489`, `:12507`, `server/store.ts:1700` and
+     `server/drivers/acp/core.ts:206`, `:705` keep their numbers.
+
+Problems of section 5, 6 and 7 of `changelog.md` in this range: item 1
+repairs a lost part of a file. No new wait without an end, no state lost
+at a restart, no work done two times and no reversal was found.
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- `server/host/delete-leftovers.ts:309` (and `plainlyUnder` at `:90-92`)
+  still use the text test `startsWith("..")` for "inside the data folder".
+  A folder named `<data folder>/..x` counts as outside. Commit `3ecad1cabe`
+  did not change this file.
+
 ## 2. Files read completely
 
 ### 2.1 Read completely
@@ -968,9 +1100,9 @@ The error paths (`server/index.ts:13060-13064`):
 | 404 | No file | "No file was found at <path>. Save it under /home/cua/workspace (or your working folder) and pass its exact path." |
 | 409 | The turn ended, the file changed during the open, or the VM is lost | Section 3.1 step 6, or "the linked file changed while it was being opened" |
 | 413 | Too large | "image exceeds 10485760 bytes" or "file exceeds 104857600 bytes" |
-| 415 | Type not supported | "<name> is not a supported attachment type. Supported: ..." |
+| 415 | Type not supported | "<name> is not a supported attachment type. Supported: ..." After v0.1.198 the list has code and config files (see the section "Changes up to `741b0e8684`", item 3) |
 | 429 | 11th file of the turn | Step 4 |
-| 507 | Store full | "attachments storage is full (512 MB limit). Clear old attachments in Settings → General." |
+| 507 | Store full | "attachments storage is full (512 MB limit). Clear old attachments in Settings → General." Changed after v0.1.198: the text names "Settings → Data → Storage" (see the section "Changes up to `741b0e8684`", item 2) |
 
 The edge cases:
 
@@ -1043,7 +1175,9 @@ The checks of `openMessageFile` (`server/message-file.ts:384-453`):
 Then `saveBotAttachment`:
 
 1. The MIME comes from the file name, not from the bytes
-   (`server/bot-attachment.ts:177`; `:192` at `54a74441f`).
+   (`server/bot-attachment.ts:177`; `:192` at `54a74441f`). After v0.1.198 a code or
+   config file gets `text/plain; charset=utf-8` and is stored as `.txt`
+   (see the section "Changes up to `741b0e8684`", item 3).
 2. The display name keeps only the last part of the requested name. `\`
    becomes `/` first: "Directory parts are dropped, never trusted."
    (`:53-58`).
@@ -1932,7 +2066,9 @@ file. It does not read it.
 ### 5.9 Settings
 
 `AttachmentStorageSettings` is on the Data page, not on General as its
-comment and the "store full" error say
+comment and the "store full" error say (the server comment and the error
+are correct after v0.1.198: see the section "Changes up to `741b0e8684`",
+item 2)
 (`src/components/settings/pages/DataPages.tsx:42-47`). It shows "<used> of
 <max> used" and a button "Clear attachments" with a confirm step: "Older
 messages will no longer show the files they had. This can't be undone."
@@ -2077,7 +2213,10 @@ the shell.
     processes.
 12. **One limit table.** The limits are in seven files and the tool text
     has a fixed "10 MB" (`server/drivers/agents-catalog.ts:321`). Reason:
-    one Rust module of constants that the tool text reads.
+    one Rust module of constants that the tool text reads. After v0.1.198 the
+    list of types is also in two places: the tool text and the 415 text
+    differ on code files (see the section "Changes up to `741b0e8684`",
+    item 3, and P1727 of the plan).
 
 The problems of `changelog.md` section 5 that the reference has here:
 
@@ -2215,7 +2354,9 @@ Not verified in the update to `fa1a92378`:
   The synchronous readers do not loop (`server/zip-archive.ts:144`,
   `:147`, `:171`, `:174`, `:178`; `server/attachment-contents.ts:40`).
   At `54a74441f` the ZIP readers loop. The text reader still does not
-  (`server/attachment-contents.ts:40`) (changed in v0.1.190).
+  (`server/attachment-contents.ts:40`) (changed in v0.1.190). After
+  v0.1.198 the text reader loops too (`bb53d681c4`, see the section
+  "Changes up to `741b0e8684`", item 1).
 - What a model does with the envelope. No test runs a model.
 - `server/xmind.ts` was not read. Only its call from `POST /api/files`
   (`server/routes/threads.ts:465-466`) and the e2e test were read.
@@ -2230,7 +2371,9 @@ Not verified in the update to `54a74441f`:
   bot. The rule is the one of `attach_file`, and the caller passes the
   thread of the turn (`server/index.ts:12949`).
 - Why the text reader of the contents envelope did not get the loop of
-  `cfe0dc167` (`server/attachment-contents.ts:40`).
+  `cfe0dc167` (`server/attachment-contents.ts:40`). Resolved after
+  v0.1.198: `bb53d681c4` adds the loop (section "Changes up to
+  `741b0e8684`", item 1).
 - The cited lines of the older sections of `server/bot-attachment.ts` and
   `server/host/handoff-files.ts` were read at `96ff84455` or
   `e1cc6a290`. Only the lines that this section names were checked at
@@ -2259,3 +2402,16 @@ From the update to `68e42e6e61` (v0.1.198), batch 23:
   save. Only `server/index.ts:6366-6380` was read.
 - The video tools (`server/routes/video-tools.ts`) were read only at the
   call of `conversationImage`.
+
+From the update to `741b0e8684` (after v0.1.198), batch 24:
+
+- What the email tools do with a code file. `readBotFile` takes the MIME
+  from `mimeFor` (`server/bot-attachment.ts:188`), and `mimeFor` was not
+  read for code extensions.
+- Whether any path puts an `<attached-file>` tag for a code file that a
+  bot attached into a turn text. If one does, an engine that cannot open
+  files gets its text, because the stored `.txt` name matches the reader
+  (`server/attachment-contents.ts:20`, `:91`).
+- The UI parts of `ed6b3c9b14` and `3f823c0fb7` (the viewers, the guard of
+  Office files, the selection) were not read (`MEMORY.md`, 2026-12-02).
+- `server/index.ts` was read only at the lines that this section names.

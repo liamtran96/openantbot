@@ -35,6 +35,11 @@ the reference project.
   v0.1.198. Only the range `26a102f16..68e42e6e61` was read. P930 gets new
   source lines. No new proposal. Notes for the image proposals of
   `image-generation.md` are at the end of this file.
+- Updated on 2026-12-08 (batch 24) to commit `741b0e8684` (upstream main,
+  after v0.1.198). Only the range `68e42e6e61..741b0e8684` was read. The
+  reference repaired the last part of the problem of P931 (the text
+  reader). New proposal: P1727, at the end of this file. The main session
+  gives its P-number.
 - **The main finding:** a bot sends a file with the tool `attach_file`. The
   server copies the file into one flat private store, `<data>/attachments`,
   and adds the chat line at once, during the turn. The chat never reads the
@@ -555,7 +560,9 @@ The main session gives these proposals their P-numbers. Line numbers are at
     reader still reads with one `readSync`
     (`server/attachment-contents.ts:39-45` at `54a74441f`). So the
     "Problem in the reference" of P931 is now true only for the text
-    reader. The proposal stays as it is.
+    reader. The proposal stays as it is. After v0.1.198 the text reader loops too
+    (`bb53d681c4`): see the section "Changes up to `741b0e8684`" at the
+    end of this file.
 - **P932 (plan, no step: the Bot API has no step, with P688). A caller from
   outside never names a stored file.** Follow the reference. A message
   from the Bot API cannot carry a tag that loads a stored file. Such a tag
@@ -737,3 +744,48 @@ one of them.
   image" (`server/drivers/acp/tool-items.ts:32`). The server saves it in
   the attachment store with `saveImage` (`server/index.ts:6366-6371`).
   So the attachment store of P301 receives these pictures too.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+The research of this update is the section "Changes up to `741b0e8684`
+(after v0.1.198)" of
+[`bot-attachments.md`](../research/features/bot-attachments.md). Line
+numbers are at `741b0e8684`. The main session gives the P-numbers.
+
+- **P931 (each read of a file fills its buffer):** the "Problem in the
+  reference" is now repaired in full. The text reader of the contents
+  envelope reads in a loop until the buffer is full or a read gives 0
+  bytes (`server/attachment-contents.ts:39-45`, `bb53d681c4`). So P931 now
+  only follows the reference. Its "Problem in the reference" line is no
+  longer true at `741b0e8684`.
+- **P303 (the tool `attach_file`):** a new fact. A bot can now attach code
+  and config files. The store keeps them as plain text under a `.txt`
+  name, and the name that the person sees keeps the code extension
+  (`server/bot-attachment.ts:197-198`, `:218`; `server/code-files.ts:3-9`).
+  A script downloads as `.txt` unless no installed program runs its type
+  on a double click (`server/message-file.ts:690`;
+  `server/code-files.ts:14-18`). Follow the reference: our list of types
+  gets the code types, and the store keeps the MIME `text/plain`.
+- **P301 (the attachment store):** a new fact. The 507 text now takes the
+  place of the Clear button from the index of Settings
+  (`server/attachments.ts:338`; `server/app-settings/places.ts:21`). Follow
+  the reference: the text of a refusal names a place from one index, not
+  a fixed string.
+
+### P1727 (plan, step 12, with P303). One list of attachment types for the tool and its refusal
+
+The description of our `attach_file` tool and the text of its 415 refusal
+come from one list of types in `bot-engine`. A test checks that each type
+that the save accepts is in the tool text.
+
+- **Problem in the reference:** the tool text of `attach_file` lists the
+  types as fixed text (`server/drivers/agents-catalog.ts:330`). The 415
+  text uses a second list, `ATTACH_SUPPORTED_TYPES`
+  (`server/bot-attachment.ts:27-31`). `ed6b3c9b14` added code files to the
+  second list only. So the model is not told that it can attach a `.py`
+  or a `.ts` file, and it learns this only from a refusal of another
+  type. The release problem: none. This is a judgment call: the author
+  can keep the reference.
+- Source: `server/drivers/agents-catalog.ts:328-341`;
+  `server/bot-attachment.ts:27-31`, `:203`.
+

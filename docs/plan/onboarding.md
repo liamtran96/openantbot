@@ -12,6 +12,11 @@ the reference project.
 - Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The
   section "Proposals of the update to v0.1.195" reads only the commits from
   `eb9059671` to `26a102f16`.
+- **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`
+  (upstream `main` after the tag v0.1.198), for the range
+  `2bd09a761d..741b0e8684`. No onboarding file changed. No proposal is new
+  or overtaken. The section "New facts at `741b0e8684` (batch 24)" is at
+  the end.
 - **Steps:** none yet. The first run needs the chat driver (step 5), the
   settings (step 6) and the event bus to the window (step 7). P626 adds a
   new step after step 7. P627 and P628 change step 6. P632 (the terminal
@@ -499,3 +504,32 @@ to v0.1.190" keeps its lines at `54a74441f`.
   (`server/credential-env.ts:72-75`, `server/cli-setup.ts:45`). A copied
   Windows environment keeps `openai_api_key` in lower case, and the old
   scrub missed it. An allow list has no such gap.
+
+## New facts at `741b0e8684` (batch 24)
+
+Each line below is at `741b0e8684`. The research file has the facts in its
+section "Changes up to `741b0e8684` (after v0.1.198)".
+
+- **P1571** (a link with a lifetime): the address is still a key with no
+  lifetime. Commit `f3d952b8d1` only changes the limit of new links: it
+  counts by the caller's address, not by the address and the User-Agent
+  (`cloudflare/composio-broker/src/grok-link.ts:60-62`, 30 in 60 s at
+  `cloudflare/composio-broker/wrangler.jsonc:23`). The problem of P1571
+  holds.
+- **P628** (a typed record): commit `ae6bcd3537` drops only the value of
+  `config.json` that fails the schema, and keeps the rest
+  (`server/stored-config.ts:130-144`, `server/config.ts:662`). So more
+  than 100 hints (`server/config.ts:220`) now drops the hint list, not the
+  whole record. The dropped value stays on disk until a save of the
+  `onboarding` section replaces it: a save merges the section into the raw
+  JSON and writes it with no check of the whole file
+  (`server/config.ts:849`, `:855-864`, `:953-954`). P628 still holds: our
+  core takes a typed record and adds one hint at a time, so a list that is
+  too long cannot come from the window. The cite `server/config.ts:218`
+  of P628 is `:219` (`reelSeen`), and `:215-221` is `:216-222`.
+- **P631** (the import from other AI tools): the scan warnings of an
+  imported skill are now codes (`base64-blob`, `curl-pipe-sh`,
+  `invisible-unicode`), and the window gives the words
+  (`shared/skill-md.ts:125-156`, commit `3541e318b8`). An old English
+  warning still reads (`:167-193`). If we port the scan, we keep codes on
+  disk too, so that a stored warning does not depend on a language.

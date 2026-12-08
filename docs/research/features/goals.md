@@ -43,6 +43,11 @@ and the decision types) and `bot-desktop` (the card and the composer).
   -- 'server/*goal*' 'server/**/*goal*' 'shared/*goal*'` shows one test
   line). The section "Changes up to `26a102f16` (v0.1.195)" has the line
   moves of the citations at `eb9059671` and two facts of the border.
+- **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`
+  (upstream `main` after the tag v0.1.198). No goal file changed in
+  `68e42e6e61..741b0e8684`. The section "Changes up to `741b0e8684`
+  (after v0.1.198)" has the border facts of other commits and the line
+  moves.
 - **Method:** eight readers read eight groups of files, each completely or
   in recorded ranges. The lead then read the key code again (section 2.9).
 - **Names:** "the reference project" is the other project. Paths are
@@ -252,7 +257,9 @@ conversation with a summary. The next turn starts a new engine session.
    between two steps of a goal.
 2. `beginTurn` sets `continuingAfterFold` when `contextReset` is true and
    the turn is a card continuation or has no text
-   (`server/index.ts:7737`).
+   (`server/index.ts:7737`). (Changed after v0.1.198: "no text" is now "no
+   text and no file comment". A goal step is not affected. See item 5 of
+   "Changes up to `741b0e8684`".)
 3. A one-on-one goal step calls `startTurn` with the lead prompt as its
    text and `cardContinuation: true` (`server/host/one-on-one-goals.ts:119-127`).
    For a card continuation, the user line of the turn is an unstored
@@ -338,7 +345,9 @@ gives the net change.
       transcript (`server/routes/threads-page-leaf.test.ts:172-206`).
    5. The route of a bot that lives in the person's Cloud goes to that
       place, as `/messages` does (`server/places/place-proxy.ts:68`; `:74`
-      at `68e42e6e61`).
+      at `68e42e6e61`). (Changed after v0.1.198: behind a flag, a bot on
+      a server of the person's own goes the same way, `:76` at
+      `741b0e8684`. See item 4 of "Changes up to `741b0e8684`".)
 
    Commit: `05540c4eb`. Sections: 4.1, 5.2. Problem of section 5: "A secret
    or an access right in the wrong place" is not added: the route checks
@@ -593,6 +602,97 @@ moved:
   adds one import at `:7`, so each line after it moves by +1.
 - `roomResponders` (`server/store.ts:217-239`) and the goal code of
   `server/routines.ts` did not change. Other code in both files changed.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers `68e42e6e61` (the tag v0.1.198) to `741b0e8684`
+(upstream `main`, 2026-12-07). The range has no release. Each line in this
+section is at `741b0e8684`. No goal file changed:
+`server/group-goal-run.ts`, `server/host/goal-turns.ts`,
+`server/host/one-on-one-goals.ts`, `server/host/goal-cards.ts`,
+`server/turn-context.ts`, `server/team-mentions.ts` and
+`server/host/team-messages.ts` have no diff. So the goal loop, the card and
+the `/goal` command did not change. Other worktrees own the commits below.
+This file records only what they change at the border of a goal.
+
+1. **A routine can run for several bots, but a goal routine cannot.**
+   Commit `f412c1eb48` adds `botIds` to a routine
+   (`server/routines.ts:60`) and one "lane" for each bot: one run for each
+   bot at each time (`server/routine-lanes.ts:1-3`, at most 10 bots at
+   `:9`). The input refuses several bots for each target that is not `bot`
+   (`server/routine-input.ts:118-119`). So a `room-goal` routine keeps one
+   bot and one lane. The scheduler now runs its checks for each lane
+   (`server/routines.ts:1064-1079`). For a goal routine, the pause check
+   still does not apply (`:1067`, `:1146`). A backup keeps `botIds` only
+   when the routine has more than one bot (`server/team-backup.ts:133`).
+2. **Two cards that are open at the same time in a goal routine run.**
+   Commit `ee16de6edc` keeps each open request of a routine run in a list
+   (`server/routine-waits.ts:39-49`). The answer to one request no longer
+   ends the wait while another request is still open (`:58-76`,
+   `server/routines.ts:1278-1284`). `handleRuntimeEvent` sends these events
+   to a `room-goal` run too, unless its goal status is `needs-input` or
+   `paused` (`server/routines.ts:1266-1273`). Before this commit, the run
+   clock could count time as work while a second card still waited. The
+   720-minute limit of a goal routine counts only work (section 4.4). So
+   this fix applies to a goal routine run whose thread gets the card
+   events. The routine side is in [`automations.md`](automations.md).
+3. **Stale "Needs you" questions of a routine.** Commit `7b94f66a10` lets
+   a later quiet run settle an older routine question
+   (`server/automation-reports.ts:247-267`). This code runs only for the
+   target `bot` (`:139`, `:419`, `:444`). A goal card is still not one of
+   `CARD_ROWS` (`server/host/person-waits.ts:28`). So item 1 of the
+   section "Changes up to `eb9059671`" is still true: a goal that ends
+   `needs-input` does not show under Needs you (P1255).
+4. **The goals route goes to a server of the person's own too.** Commit
+   `c39e2af3fd` (behind a flag) lets the place proxy forward the same
+   routes for a bot on a server of the person's own
+   (`server/places/place-proxy.ts:19`). The goals route is one of them
+   (`:76`). Before, only a bot in the person's Cloud went there.
+5. **A file comment does not change a goal step.** Commit `3f823c0fb7`
+   adds file comments. `continuingAfterFold` is now true for a turn after
+   a compaction that is a card continuation, or that has no text and no
+   file comment (`server/index.ts:7711`). A goal step is a card
+   continuation, so the section "A goal step after a compaction" is still
+   true. A goal through the bot API still refuses a message that points
+   at a file (`server/routes/bot-messages.ts:281`).
+6. **`/refine` does not reach a goal.** Commit `482be8c488` adds `/refine`
+   to the bot route (`server/routes/bot-messages.ts:352`). The goal branch
+   returns before it (`:279-290`).
+7. **Line moves.** For a line at `68e42e6e61`:
+   - `server/index.ts`: lines 453 to 5297 and 5311 to 8077 move by -1.
+     Lines 5299 to 5309 move by -2. Other lines do not move. So the cites
+     `:7712` and `:7711` of the batch 23 table are `:7711` and `:7710`.
+     `:10651-10653`, `:10493` and `:8757` do not move.
+   - `server/routes/bot-messages.ts`: the goal route `:272-283` is
+     `:279-290`, `card_waiting` `:187` is `:191`, and `rewound: true`
+     `:639` is `:684`.
+   - `server/automation-reports.ts`: `:135` is `:139`, `:370` is `:419`,
+     and `:392` is `:444`.
+   - `server/places/place-proxy.ts:74` is `:76`.
+   - `server/routines.ts`: `finishGoalRun` (`:1339-1370`) and
+     `:1152-1158` do not move. `server/store.ts` has no line move.
+   - `server/team-backup.ts`: the import of a message as text is `:170`,
+     and the import of a routine as off is `:259-260`.
+   - `server/team-backup.test.ts`: the test of the goal history as text
+     is `:95-113` (`:83-101` at `68e42e6e61`). A new test of a routine
+     with several bots is `:81-91`.
+   - `server/message-db.ts`: lines after 220 move by +1. The goal lines
+     `:12`, `:20` and `:217` (`mode`) do not move.
+
+Problems of `changelog.md` section 5: no theme names item 2 exactly.
+Before `ee16de6edc`, the time that a person took to answer a second open
+card counted as work, so a goal routine run could reach its time limit and
+stop while the person was still answering. No goal fact of this range is a
+turn or a wait that does not end, work done two times, state lost at a
+restart, or a reversal.
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- `shared/suggested-reply.ts` now has 80 lines (79 before). `cleanSuggestion`
+  returns `null` when the cleaned line ends with `:` or `：`, because such a
+  line is the model's lead-in to an answer, not a reply of the person
+  (`shared/suggested-reply.ts:76-77`, `741b0e8684`). The cites `:30-34` and
+  `:59` in section 4 keep their numbers.
 
 ## 2. Files read completely
 
@@ -1664,6 +1764,13 @@ No theme of section 5 names this problem. It is the same problem as issue
 envelope (P536).
 
 ## 9. Not verified
+
+- The update of 2026-12-08: no test of the reference was run. Whether the
+  card events of a member turn in a room goal carry the thread of the
+  goal routine run, so that item 2 of "Changes up to `741b0e8684`"
+  reaches it, was not traced. Only `handleRuntimeEvent`
+  (`server/routines.ts:1261-1273`) was read. The diffs of
+  `server/index.ts` were searched for `goal`, not read line by line.
 
 - The update of 2026-12-03: no test of the reference was run. That a goal
   that ends `needs-input` is not under Needs you was traced in the code

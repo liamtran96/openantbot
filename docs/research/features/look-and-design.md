@@ -401,6 +401,90 @@ This section checks the section before against `68e42e6e61`.
 - The UI of the range (`src/styles.css` and others) was not read, by the
   rule of `MEMORY.md` (2026-12-02).
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the range `68e42e6e61..741b0e8684` (2026-12-07,
+upstream `main`). Each line number in this section is at `741b0e8684`.
+What was checked: a log of the 132 backend paths that this file and its
+plan cite, the diff of `server/app-settings/host.ts` and
+`server/drivers/agents-app-settings-tool.ts` in the range, and the cited
+lines of the other changed files. The themes store (`server/themes/`
+without tests), `shared/theme.ts` and `shared/theme-tokens.ts` did not
+change.
+
+1. **A refused theme change now says why** (`73f80c29d0`, after v0.1.198).
+   Before, each refusal said "This turn was not started by them here, so
+   nothing changed." Now `themeRefusal` gives the reason of the owner test,
+   as a refused setting does (`server/app-settings/host.ts:207-214`, used at
+   `:223`):
+   - For the reasons `shared`, `service` and `unknown`, the text keeps the
+     general words. The comment says that on a Team Cloud each person has a
+     theme, and every turn there answers `shared` (`:207-208`).
+   - For the other reasons (for example `someone-else` or `guest`), the text
+     names the reason and the place "Settings → Appearance → Theme"
+     (`:213`, `whyNotOwners` at `:317-333`). A test checks the
+     `someone-else` case (`server/themes/tool.test.ts`, the test "says why
+     the owner's own chat was refused").
+   - The guard did not change: a theme changes only for the person who
+     started the turn (`:222-223`).
+2. **On a shared server, a refused setting says that no chat can change
+   it** (`c678d30066`, after v0.1.198). A `set` refusal now starts with
+   "Bots can't change settings on this server." (`host.ts:169-172`). A
+   `show_card` refusal starts with "Bots can't show settings cards on this
+   server." (`:241-244`). The reason text adds "Asking again in another
+   chat won't help." (`:321-323`). The guard did not change.
+3. **The same tool now has `about` and `doctor`** (`2c91b4e170`, after
+   v0.1.198). The tool description starts with them
+   (`server/drivers/agents-app-settings-tool.ts:10`), and the action list
+   has them (`:15`). The host answers them at `host.ts:281-286`.
+   [`app-settings.md`](app-settings.md) owns these actions. For this file:
+   the `theme` field of `set_theme` is still 120,000 characters at most,
+   now at `agents-app-settings-tool.ts:21`.
+4. **The bot look is a safe setting of the same tool now**
+   (`8da3d5f4e1`). The `bots.settings` entry takes the mascot body, face
+   colour, body colour and material (`server/app-settings/registry-bots.ts:60-63`).
+   It applies at once with a card and Undo, as a theme change does
+   (`host.ts:148-154`). The Undo data is in the same memory map
+   (`host.ts:92`, `:153`). [`bot-settings-ui.md`](bot-settings-ui.md) has
+   the facts.
+5. **`DESIGN.md` changed two motion rules** (UI side, `627ce1e9b1` and
+   `31b1bb2e6e`; the diff of `DESIGN.md` only, the window code was not
+   read):
+   - "300ms ceiling": now only first-run onboarding may run longer. The
+     first words of a streaming reply show in the frame where they arrive.
+     Each block after them fades in over 180 ms, once. Before, the blocks
+     of a streaming reply faded in over 600 ms.
+   - "Panes keep their width while they move": a side panel now takes or
+     gives back its room at once, then slides with transform and opacity
+     only, so the chat wraps again once and not on each frame.
+6. **Lines that moved.** The cites of `server/app-settings/host.ts` in this
+   file are at `95f3c9f16` (299 lines). The file has 333 lines now:
+
+| Cited in this file | At `741b0e8684` |
+|---|---|
+| `host.ts:19` (`WRITE_BUDGET`) | `:19` |
+| `host.ts:88` (the memory map of Undo) | `:92` |
+| `host.ts:100-106` (the write budget) | `:104-110` |
+| `host.ts:144-150` (the card, Undo, "auto-approved") | `:148-154` (`undoable.set` at `:153`) |
+| `host.ts:149` | `:153` |
+| `host.ts:206-207` (the theme refusal) | `:222-223`, text in `themeRefusal` `:207-214` |
+| `host.ts:212-214` (`add_theme_asset` spends a write, no card) | `:228-230` |
+| `host.ts:266-267` (409 "This change can't be undone here.") | `:298` |
+| `host.ts:268-269` (the stale check) | `:299-300` |
+| `server/drivers/agents-app-settings-tool.ts:20` (`theme`, 120,000) | `:21` |
+| `server/routes/bot-patch.ts:271-275` (`pinnedMessageId`) | `:272-276` |
+| `server/request-auth.ts:540-541` (the banner GET) | `:546-547` |
+
+Problems of `changelog.md` section 5 in this range:
+
+- A secret or an access right in the wrong place: no change. T1 still
+  holds. The theme tier is still "safe", and a theme still applies with no
+  approval (`host.ts:148-154`).
+- State lost at a restart or a crash: no change. The card Undo of a theme
+  and of a bot look is still in a memory map (`host.ts:92`, `:298`).
+- The same work two times or lost, a wait that does not end, a feature
+  added then removed: not found in this range.
+
 ## 2. Files read completely
 
 The paths are in the reference project. The count is the number of lines.
@@ -648,6 +732,8 @@ This is the path of `set_theme`.
 2. The host finds the person. A thread that a guest drives, or a turn that
    the person did not start, gets 403: "A theme changes only for the person
    who asked, in their own conversation…" (`server/app-settings/host.ts:206-207`).
+   At `741b0e8684` the refusal also names the reason, except on a shared
+   server (`host.ts:207-214`, `:222-223`, see "Changes up to `741b0e8684`").
    On a server of the person, the person is "owner". On a Team Cloud, it is
    the person who asked (`server/index.ts:12226`).
 3. The theme passes the zod schema of `shared/theme.ts:58-73`, and
@@ -655,11 +741,13 @@ This is the path of `set_theme`.
    `54a74441f`, changed in v0.1.190). A refusal is
    a 400 with a sentence that a bot can act on.
 4. The write spends one of the 10 writes of the turn
-   (`server/app-settings/host.ts:19`, `:100-106`). Over the budget: 429.
+   (`server/app-settings/host.ts:19`, `:100-106`; `:104-110` at
+   `741b0e8684`). Over the budget: 429.
 5. The theme setting has the tier "safe" (`server/themes/tool.ts:77`). So the
    change applies at once, with no approval card. The host posts a card
    with `autoApplied: true` and Undo, keeps the Undo data in a memory map, and
-   logs the decision as "auto-approved" (`server/app-settings/host.ts:144-150`).
+   logs the decision as "auto-approved" (`server/app-settings/host.ts:144-150`;
+   `:148-154` at `741b0e8684`).
 6. The store writes the theme file, then `active.json`, then one history
    entry (`server/themes/store.ts:176-184`). These are three separate atomic
    writes, not one transaction.
@@ -787,7 +875,8 @@ The window check is the guard (`shared/theme.ts:103-106`).
    theme (`tool.ts:72-75`, `host.ts:268-269`). So a later edit in Settings
    that keeps the theme name is undone too, with no stale warning.
 5. The Undo data of the card is in a memory map. After a restart the card
-   gives 409 "This change can't be undone here." (`host.ts:88`, `:266-267`).
+   gives 409 "This change can't be undone here." (`host.ts:88`, `:266-267`;
+   `:92`, `:298` at `741b0e8684`).
    `undo_theme` and "Recent changes" in Settings still work, because they
    read `history.json`.
 6. **Error path, failed read:** `readHistory` returns `[]` on a read, JSON or

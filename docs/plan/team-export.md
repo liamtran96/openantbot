@@ -22,6 +22,9 @@ or a choice, and its text leaves this file. A path that starts with
 - Batch 23 (2026-12-07): the one note of batches 20, 21 and 22 was
   applied. The section "Corrections at `68e42e6e61` (batch 23)" is at the
   end. No new proposal.
+- Batch 24 (2026-12-08): updated to `741b0e8684` (after v0.1.198). One
+  new proposal, P1729, in the section "New proposals from the update to
+  `741b0e8684`" at the end.
 - **State:** all open. Decide P827 (the export contract as a type) and P826
   (one import rule) first.
 - **The main finding:** the reference keeps the export contract in comments
@@ -320,3 +323,49 @@ there is no new proposal.
 - **The move to the Cloud** lists the runs of the routines once
   (`server/cloud-send-kinds.ts:157`, `:161`; `464a8dcacc`, v0.1.198). No
   proposal of this file depends on it.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684` (upstream main, 2026-12-07). One commit of the range changes
+this file: `8ca8c84cb8` (`team apply` checks each model and effort before
+it writes a bot).
+
+- **P1729 (plan, with P831, `bot-cli`, follows the reference with one
+  change). A team file is checked whole, before any write.** Only if we
+  build a CLI team file.
+  - **Problem in the reference:** `team apply` now lists every bad
+    engine, model and effort in the plan pass, before any write
+    (`server/headless/team-apply.ts:181-196`, `:368`). But it checks only
+    the bots that name a `model` (`:184`). A bot with an effort and no
+    model, and a bot whose model changes while `botPatch` keeps its old
+    effort (`:64-73`, `:69`), pass the check. The server refuses such a
+    bot at its write (`server/index.ts:2599-2602`), after earlier bots are
+    written, and the run stops part way (`server/headless/team-apply.ts:380-382`).
+    The same happens for an engine that is not available at the plan
+    (`:188`). The release problem: none yet. The commit came after
+    v0.1.198 (upstream issue #8703), so no release note names it. The
+    nearest theme is "The same work done or delivered two times, or
+    lost". This is a judgment call: a re-run of the file carries on, so
+    the author can keep the reference.
+  - What: follow the reference: one plan pass that writes nothing, one
+    error with every refusal, and the levels of the model first, then of
+    the engine (`packages/phone-protocol/src/effort-levels.ts:9-16`). The
+    one change: the plan pass computes the final model selection of each
+    bot, the same value that the write will send, and checks that value.
+    So the check covers an effort alone and a kept effort too. The engine
+    capability gives the levels (`AGENTS.md`: engine behaviour is gated by
+    capability flags).
+  - Why: the check and the write use one value, so a refusal at the write
+    cannot come from a case that the check did not see.
+  - Options: (a) follow the reference: check only the bots that name a
+    model. (b) check the final selection of each bot.
+  - Source: `server/headless/team-apply.ts:64-73`, `:181-196`, `:355-389`;
+    `server/headless/team-apply.test.ts:267-278`; `server/index.ts:2599-2602`.
+
+### Notes from `741b0e8684` for proposals that exist
+
+- **P831.** Its cites of `server/headless/team-apply.ts` move: `:74-90` is
+  `:75-91`, `:282` is `:289`, `:433-447` is `:440-454`, `:454` is `:461`,
+  `:484` is `:491`. The rule does not change.

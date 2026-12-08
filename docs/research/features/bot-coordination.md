@@ -49,6 +49,10 @@ Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section
 "Changes up to `26a102f16` (v0.1.195)" and each statement marked
 "(changed in v0.1.194)" or "(changed in v0.1.195)" are at `26a102f16`.
 
+Updated on 2026-12-08 to commit `741b0e8684` (after v0.1.198). The
+section "Changes up to `741b0e8684` (after v0.1.198)" has its lines at
+that commit.
+
 ## 1. In short
 
 The special terms, one time each:
@@ -71,7 +75,9 @@ The special terms, one time each:
   `queued`, `injected` or `failed`, with a detail line
   (`server/peer-delivery.ts:7-20`).
 - **Standing work thread:** the one thread on the recipient for each sender
-  conversation, titled "@<sender> · work".
+  conversation, titled "@<sender> · work". (At `741b0e8684` it goes to the
+  archive when its work is done and comes back for the next work. See
+  "Changes up to `741b0e8684`", item 1.)
 - **Lane:** a thread of its own that a room opens on a member for one room
   job, beside the room thread (`server/host/room-jobs.ts:82-90`).
 - **Steer:** text that goes into a turn that runs now, without a new turn.
@@ -505,7 +511,8 @@ recorded. Each commit of the range is first in the tag v0.1.190.
    wait of the bot is there. After the person's Stop it closes one hour
    later (`server/host/finished-work.ts:12`, `:174`, `:185-197`,
    `:233-247`). The standing work thread still closes only on done work
-   (`:239-242`). The full record is in [`threads.md`](threads.md) 3.12.
+   (`:239-242`). (At `741b0e8684` it also goes to the archive and comes
+   back out for the next work. See "Changes up to `741b0e8684`", item 1.) The full record is in [`threads.md`](threads.md) 3.12.
    Commits `72a70d1e1`, `37f28ab40`, `1fc1e3602`, `fcdffba7c`,
    `a503c4846`. Problems of section 5: "A turn or a wait that does not
    end" (such a thread stayed open for good).
@@ -1103,6 +1110,159 @@ Lines of the section "Changes up to `2bd09a761d`" that moved:
 The lines of `server/index.ts` at `2bd09a761d` move by -2 from `:857` to
 `:2668` and from `:7483` on. Lines `:2669` to `:7482` do not move.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 read the range `68e42e6e61..741b0e8684` (the main branch of the
+reference on 2026-12-07, after the tag v0.1.198, with no tag and no
+release). Each line in this section is at `741b0e8684`. The runtime and
+the coordinator do not change (see [`assignment-runtime.md`](assignment-runtime.md),
+"Changes up to `741b0e8684`").
+
+1. **The standing work thread goes to the archive when its work is done**
+   (`5fba4afc6a`, #8835, 2026-12-07). Before, the standing work thread of
+   a teammate closed on done work and stayed in the sidebar, so closed
+   threads between bots piled up. The old comment said "The standing work
+   thread never is archived".
+   1. When the handed work ends `completed`, the thread closes and goes to
+      the archive in the same moment (`finishHandedThread`,
+      `server/host/finished-work.ts:53-62`). The close (`closedBy`) and the
+      archive time (`archivedAt`) are two store calls with the same time
+      (`:60-61`).
+   2. It does not go to the archive when the person pinned it, filed it in
+      a folder, or it is a room lane (`workArchives`, `:38-42`). It waits
+      when it is unread, when its bot asks the person something, or when a
+      wait of its bot is armed there (`archivesOnResult`, `:29-36`).
+   3. A thread that waits gets the due mark `openedBy.closesAt` and joins
+      the index of due threads (`finishWork`, `:185-195`). `look` sends it
+      to the archive once no work is live there and nothing waits on the
+      person. The archive time is the close time, so the thread still
+      counts as archived by its result (`archiveClosedWork`, `:196-203`,
+      `:217`). If the person pins or archives it first, the mark goes.
+   4. A thread with a card that the person has not answered gets no mark
+      and stays in the sidebar, because the close settles "Needs you"
+      (`:185-189`; test "with the real Store and Needs you",
+      `server/host/finished-work.test.ts:587-606`). The next turn in the
+      thread clears the close (`server/index.ts:7629`), so a later done
+      hand-off can close it again.
+   5. A thread is "archived by its result" when the close and the archive
+      have the same time (`archivedOnResult`, `:44-49`). The person's own
+      archive has another time, so it stays archived (test
+      `server/store-work-thread.test.ts:13-23`).
+   6. The next `coordinate_bots` from the same conversation finds the
+      archived thread again: `Store.workThread` now accepts a thread that
+      is archived by its result (`server/store.ts:1975-1977`). The host
+      takes it out of the archive and clears the close when the new work
+      is not a duplicate (`server/index.ts:13535`;
+      `reopenHandedThread`, `finished-work.ts:64-70`). A new message that
+      `opensAgain` accepts does the same (`:114-118`, `:244-250`).
+   7. The due mark is stored on the thread, and the boot fills the index
+      from it (`:255-260`). So a thread that waits for the archive keeps
+      its mark after a restart.
+   8. The end-to-end test now expects `archivedAt` equal to the close time
+      of the first standing thread (`server/direct-coordination.e2e.test.ts:787`).
+2. **The room clock keeps its idle time when the wall clock moves back**
+   (`7be20aa86f`, #8907, 2026-12-07). `discountSleep` compares two
+   readings of `Date.now()` (`server/room-turn-timeout.ts:69-70`,
+   `:173-183`).
+   1. Before, a negative gap passed the check `gapMs <= 15 s` and changed
+      nothing. So after the clock moved back by one hour, the quiet time
+      `at - progressAt` was negative, and the turn could stay quiet for one
+      hour more than its limit.
+   2. Now a negative gap also moves `progressAt`, and during a wait
+      `heldAt`, back by the same gap (`:178-181`). The idle time that the
+      deadline saw before the change still counts.
+   3. Two new tests: a quiet turn and a turn that waits, each with the
+      clock moved back one hour (`server/room-turn-timeout.test.ts:117-151`).
+   4. The file has 248 lines. The cites `:51-52`, `:54-59` and `:149-165`
+      of section 3 hold.
+3. **A room post opens a new thread when the room's current thread is
+   archived** (`a45456b805`, #8650, 2026-12-06, after the tag). A note of
+   another worktree gave this fact, and this file checked it. Before, `post_to_room` wrote into the
+   current room thread even when the person had archived it, so the post
+   was hidden too.
+   1. `roomPostThread` makes a new current thread of the room, with a title
+      from the post, as the person's "New thread" does
+      (`server/host/room-post-thread.ts:9-20`).
+   2. A poster whose work is confined still writes into the current thread,
+      because a new thread does not carry the confinement (`:7`, `:15`).
+      The host passes `cloudGuestDriven(fromThreadId)` as that flag
+      (`server/index.ts:13786`). (The note cited `:13730`. That line is the
+      reach check of the outside lineage.)
+   3. The unread mark goes to the thread that got the post
+      (`server/index.ts:13796`). Tests: `server/host/room-post-thread.test.ts`
+      (30 lines, not read) and `server/post-to-room.test.ts` (31 new lines,
+      not read).
+
+Problems of section 5 of `changelog.md`:
+
+- **A feature added, then removed or reversed.** Item 1 reverses a rule of
+  v0.1.180 and later: the standing work thread was never archived, so that
+  the next work of the opener goes on in it. Now it is archived and comes
+  back out.
+- **A turn or a wait that does not end.** Item 2 is the fourth fix of the
+  room clock, after v0.1.135, v0.1.136 and v0.1.178.
+- **The same work done two times, or lost.** Item 1: `Store.workThread`
+  returns the first match (`server/store.ts:1976-1977`). An archived
+  thread now matches too, so a conversation with several work threads on
+  one teammate (`besideBusy`, `server/host/work-thread.ts:41-46`) can get
+  an archived one first. The host then takes it out of the archive. No
+  work is lost. This is from a read of the code. No test covers it.
+- **State lost at a restart or a crash.** Item 1: the due mark is stored
+  (point 7). The close and the archive are two store calls
+  (`finished-work.ts:60-61`, `:227-228`). A crash between them leaves a
+  closed thread in the sidebar with no mark. Whether the store saves the
+  two calls in one write is not verified.
+
+Lines of this file that moved (from `68e42e6e61`, or from the commit that
+the cite names). Each row is checked by its content.
+
+| Cite | Line at `741b0e8684` |
+|---|---|
+| `server/host/finished-work.ts:12` (`STOP_GRACE_MS`, at `54a74441f`) | `:13` |
+| `server/host/finished-work.ts:174` (the busy test) | `:204` |
+| `server/host/finished-work.ts:185-197` (`look`) | `:206-232` |
+| `server/host/finished-work.ts:233-247`, `:239-242` (`ended`, the standing thread) | `:264-279`, `:270-273` |
+| `server/host/finished-work.ts:91-101` (`SYSTEM_STOP`) | `:102-112` |
+| `server/index.ts:1403` (the flag `placesWorkTogether`) | `:1402` |
+| `server/index.ts:3922` (the result row of a child) | `:3921` |
+| `server/index.ts:6237`, `:6287`, `:6391`, `:6408` (`eventBotId` and the masks) | `:6236`, `:6286`, `:6390`, `:6407` |
+| `server/index.ts:7500`, `:9578` (`nativeImageInput` on the turn paths) | `:7499`, `:9578` |
+| `server/index.ts:10577`, `:13507`, `:13584` | did not move |
+| `server/config.ts:214` (`features`) | `:215` |
+| `server/routes/bot-patch.ts:254-256` (the image route refusal) | `:255-257` |
+| `server/store.ts:157`, `:1122`, `:1144` | did not move |
+
+The lines of `server/index.ts` move by -1 from `:453` to `:5300`, by -2
+from `:5301` to `:5310`, by -1 from `:5311` to `:8078`, and do not move
+from `:8079` on (from the `-U0` hunks of the range). Other files that this file cites change in the
+range (`server/section-context.ts`, `server/steer-queue.ts`,
+`server/request-auth.ts`, `server/routes/bot-messages.ts`,
+`server/sse-fanout.ts`, `server/group-task-state.ts`). Their cites here
+are at older commits, so a shift from `68e42e6e61` does not give the right
+line. They are not mapped (section 9).
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- The files of a hand-off now accept code and config files. `storeFile`
+  calls `saveBotAttachment` (`server/index.ts:3844`), which stores a code
+  file with the MIME `text/plain; charset=utf-8`
+  (`server/bot-attachment.ts:197-198`, `ed6b3c9b14`). The test now uses
+  `run.exe` as the refused type (`server/host/handoff-files.test.ts:104`,
+  `:108`).
+- `in_my_folder` shares the sender's folder through `sharedProjectFolder`
+  (`server/bot-cwd.ts:59-62`). That function still tests "inside the data
+  folder" as text: `!inside.startsWith("..")` (`:49-53`). So a folder named
+  `<data folder>/..x` counts as outside the data folder, and a hand-off
+  shares it with the teammate. Commit `3ecad1cabe` fixed the same test
+  only in `server/sentinel/paths.ts`. See proposal P1736 in
+  `docs/plan/chat-and-teams-site.md`.
+- The description of `coordinate_bots` now starts with "Use for work a
+  teammate owns." (`server/drivers/agents-catalog.ts:185`, `442707e6ad`).
+  The new tool-cue block of the prompt takes the "Use for" line of each
+  tool in turn, and it stops at `TOOL_CUES_MAX_BYTES`, which is 640 at
+  `741b0e8684` (`server/drivers/agents-tool-cues.ts:1`). So a tool can
+  fall outside the block.
+
 ## 2. Files read completely
 
 Nine groups. The full lists with line counts are in the reports in
@@ -1113,7 +1273,7 @@ Nine groups. The full lists with line counts are in the reports in
 | Group | Files |
 |---|---|
 | Documents | `docs/verification/room-coordination.md` (506), `channels.md` (56), `handoff-status.md` (31), `room-pages.md` (53), `question-cards.md` (139), `team-access.md` (47), `docs/specs/aside-injection-seams.md` (62), `docs/plans/2026-09-02-bot-concurrency.md` (64), `docs/superpowers/plans/2026-08-31-07-delegation-task-board.md` (200), `docs/superpowers/plans/2026-09-12-delegation-mailbox.md` (1034), `docs/runtime-contract.md` (144), `docs/team-incidents.md` (63), `docs/agents-tool-bridge.md` (225), `docs/design/issue-1641-design.md` (49), `docs/requirements/issue-1641-requirements.md` (29) |
-| Room core | `server/process-room.ts` (233), `channel-queue.ts` (225), `room-queue.ts` (56), `room-turn-timeout.ts` (247), `room-holds.ts` (168), `room-member-lock.ts` (58), `room-post-budget.ts` (104), `room-round-turns.ts` (57), `room-context.ts` (151), `room-context-settings.ts` (19), `room-reply.ts` (42), `room-pointed.ts` (61), `room-steer-addressee.ts` (19), `room-turn-level.ts` (22), `room-turn-end.ts` (12), `room-routing-members.ts` (25), `room-cwd.ts` (8), `room-folder.ts` (9), `group-exec.ts` (97), `group-thread-usage.ts` (92), `server/routes/channels.ts` (695), `groups.ts` (97), `group-order.ts` (35), `room-holds.ts` (31), `shared/room-mentions.ts` (47), and the 19 unit tests next to them (3,518 lines) |
+| Room core | `server/process-room.ts` (233), `channel-queue.ts` (225), `room-queue.ts` (56), `room-turn-timeout.ts` (247; 248 at `741b0e8684`), `room-holds.ts` (168), `room-member-lock.ts` (58), `room-post-budget.ts` (104), `room-round-turns.ts` (57), `room-context.ts` (151), `room-context-settings.ts` (19), `room-reply.ts` (42), `room-pointed.ts` (61), `room-steer-addressee.ts` (19), `room-turn-level.ts` (22), `room-turn-end.ts` (12), `room-routing-members.ts` (25), `room-cwd.ts` (8), `room-folder.ts` (9), `group-exec.ts` (97), `group-thread-usage.ts` (92), `server/routes/channels.ts` (695), `groups.ts` (97), `group-order.ts` (35), `room-holds.ts` (31), `shared/room-mentions.ts` (47), and the 19 unit tests next to them (3,518 lines) |
 | Host rooms | `server/host/README.md` (42), `room-sessions.ts` (404), `room-access.ts` (114), `room-jobs.ts` (110), `room-reads.ts` (216), `room-transcript.ts` (78), `room-limit-takeover.ts` (52), `room-new-thread.ts` (24), `room-routing-input.ts` (39), `chief-rooms.ts` (63), `queued-reason.ts` (34), `relayed-turn.ts` (35), `bot-link-rooms.ts` (378), `person-stop.ts` (94), `server/delta-context.ts` (347), `server/decider/room-routing.ts` (104), and 9 tests (2,765 lines, of which `room-sessions.test.ts` 1,903) |
 | Hand-offs | `server/coordinator.ts` (282), `runtime-coordinator.ts` (773), `handoff-ticks.ts` (61), `peer-delivery.ts` (85), `group-task-state.ts` (61), `task-record.ts` (57), `assignment-read.ts` (24), `server/host/handoff-status.ts` (196), `handoff-inbox.ts` (228), `handoff-requests.ts` (151), `handoff-sent.ts` (60), `handoff-files.ts` (474), `handoff-browser.ts` (34), `refused-handoffs.ts` (100), `leftover-peer-cards.ts` (18), `peer-limit-resend.ts` (207), `outside-lineage.ts` (161), `run-owner.ts` (162), `loop-guard.ts` (257), `packages/phone-protocol/src/handoff-status.ts` (24), and 17 tests (4,645 lines, of which `runtime-coordinator.test.ts` 2,215) |
 | Roster, Chief, questions | `server/peer-roster.ts` (437), `peer-provenance.ts` (197), `provenance-label.ts` (83), `chief-of-staff.ts` (101), `chief-level.ts` (37), `ask-routing.ts` (59), `system-prompt.ts` (341), `server/host/delegated-level.ts` (93), `question-routing.ts` (202), `ask-cards.ts` (391), `teammate-prompts.ts` (96), `chief-notices.ts` (282), `acting-person.ts` (198), `server/routes/internal-chief-team.ts` (57), and 14 tests (3,035 lines) |
@@ -1487,7 +1647,8 @@ The limit measures time with no progress, not the length of the turn.
 6. **Sleep.** The deadline looks at the clock every 5 seconds. A gap of more
    than 3 looks (15 s) is a sleep or a blocked event loop, and does not
    count as silence (`server/room-turn-timeout.ts:54-59`). This is the fix of
-   v0.1.178 (`e3f3a51a3`, `ccf69785e`). The comment says why: "On macOS
+   v0.1.178 (`e3f3a51a3`, `ccf69785e`). (At `741b0e8684` a clock that moves
+   back no longer adds quiet time. See "Changes up to `741b0e8684`", item 2.) The comment says why: "On macOS
    (Electron 43) Node's timers and monotonic clock keep counting while the
    computer sleeps".
 7. **Fire** (`server/index.ts:10101-10111`): the server stops the provider
@@ -1524,7 +1685,9 @@ The message is "No activity for 20 minutes — the turn was stopped."
    - at most 2 bot posts in 5 minutes with no person line between them.
    Each refusal is a 429 with a text for the model.
 5. The post is a row `role: "bot"` with `from` and `peerPost`. It starts no
-   turn. The poster gets the receipt "Posted in {room}".
+   turn. The poster gets the receipt "Posted in {room}". (At `741b0e8684`
+   a post to a room whose current thread is archived opens a new thread.
+   See "Changes up to `741b0e8684`", item 3.)
 6. Readers see `[From @X (bot) · room post · information only — …]`
    (`server/peer-provenance.ts:80-103`).
 
@@ -1659,7 +1822,9 @@ tell them apart.
    work fails or is stopped, an hour after the person's Stop, and only
    once no bot works there, it is read and nothing waits on the person
    (`server/host/finished-work.ts:12`, `:185-197`, `:233-247` at
-   `54a74441f`) (changed in v0.1.190).
+   `54a74441f`) (changed in v0.1.190). (At `741b0e8684` the standing work
+   thread of item 1 also goes to the archive when its work is done. See
+   "Changes up to `741b0e8684`", item 1.)
 4. **A thread id** that the sender opened: the work queues there.
 5. **A room member in its room.** `useLanes(room, roomThread, jobs, mode)`
    decides (`server/host/room-jobs.ts:70-73`):
@@ -2239,7 +2404,8 @@ the choice between `notAsked` and "the requester decides".
    a turn that could not start, the end of a goal run and the abort of a
    coordinated turn passed no cause, so with no stop under way they were
    remembered for 24 h as the person's stop. Now each has its own cause
-   (`SYSTEM_STOP`, `server/host/finished-work.ts:91-101`; `TURN_CUT`,
+   (`SYSTEM_STOP`, `server/host/finished-work.ts:91-101`, `:102-112` at
+   `741b0e8684`; `TURN_CUT`,
    `server/runtime/types.ts:73`; `server/runtime-coordinator.ts:495-505`
    at `54a74441f`) (changed in v0.1.190).
 4. Deleting a waiting source thread cancels its tree. A running thread
@@ -2599,7 +2765,8 @@ downstream room requests have settled." (`:142`).
 | Steer seam | Each driver: `acp/steer.test.ts`, `openai-chat.test.ts:565-690`, `pi.test.ts:1478-1540`, `codex.test.ts:3729-3830`, `claude.test.ts:3307-3720` (named, not read) | |
 
 Unit tests of note: `server/room-turn-timeout.test.ts` (progress, waits,
-tools, sleep with a hand-made clock), `server/room-sessions.test.ts` (a
+tools, sleep with a hand-made clock, and since `7be20aa86f` a wall clock
+that moves back, see "Changes up to `741b0e8684`"), `server/room-sessions.test.ts` (a
 property test, no line lost or sent twice), `server/peer-provenance.test.ts`
 (15 forged openings × 21 variants, linear time on 100,000 brackets),
 `server/runtime-coordinator.test.ts` (each typed refusal, crossed, shared
@@ -2744,7 +2911,7 @@ or a known problem of the reference.
 | A feature added, then removed or reversed | Yes. Three designs, 17 leftovers (section 3.25). Also the aside queue (`6f38b547e`) and the bot-to-bot dm channels | `server/index.ts:15080`, `server/host/leftover-peer-cards.ts:6` |
 | The same work delivered two times, or lost | Mostly fixed: dedup of identical calls, one report for each child, the result row check, one rerun. Still open: a peer steer has no key, an openai-chat aside is lost on failure, a round is dropped while a speaker stops, a crash after a steer leaves no row, queued room lines are at most once. **Repaired in v0.1.186:** "A Chief that retries its own failed request is woken with the result." Before, the retry was a turn in the teammate's thread, and the result never came back to the Chief. Now it is a new request from the Chief's turn | `server/runtime-coordinator.ts:280-283`, `server/index.ts:3907`, `:10758-10769`, `server/drivers/openai-chat.ts:903`; at `e1cc6a290`: `server/host/chief-notices.ts:147-161` |
 | "Busy" and races between bots | Fixed for crossed hand-offs (two bots) and the member lock. Open: four busy sources, no check of a three-bot cycle beyond the ancestor rule, the 1641 rule changed two times. Since `c47a9d772` (after the tag v0.1.186) the ancestor rule refuses only a reply of `resume`. Since v0.1.187 the crossed check refuses only when the waiting request is held in the conversation that asks now, or when the new request goes to the thread that the waiting request came from. A bot can ask back a bot that waits on it from another of its conversations (`server/runtime-coordinator.ts:779-791` at `238f2c67e`, changed in v0.1.187). **Repaired in v0.1.186:** "Retrying a busy teammate's thread now waits in that thread's queue instead of failing." Before, the route answered 409 and the Chief reported the hand-off as failed. Now an idle thread whose bot is busy elsewhere waits in the steer queue. **Changed in v0.1.190:** one bot runs room turns in several room threads at once, up to its thread limit, with an activity for each room thread. A busy chat of the bot still holds every room turn, a chat turn is still refused while a room turn runs, and the team board still reads the bot-level `busy` (`server/index.ts:4151-4153`, `:7485-7486`, `:11353` at `54a74441f`) | `server/runtime-coordinator.ts:137-143`, `server/room-member-lock.ts`, `server/index.ts:3713-3721`; at `e1cc6a290`: `server/host/chief-notices.ts:167-173` |
-| A turn or a wait that does not end | The room timeout went through three fixes (v0.1.135, v0.1.136, v0.1.178). A wait on the person still holds the room clock. `away` work has no clock. A busy member is waited for 30 minutes. After v0.1.187 (`b239a0fc6`, `a5e917ba1`): a speaker entry that a turn left behind held the room busy for ever, and each queued room message waited. A sweep can now remove it after 10 s and wakes both queues. An entry that a live-turn record or the bot-level slot still holds stays (changed after v0.1.187) | `server/room-turn-timeout.ts:149-165`, `server/coordinator.ts:170`; at `fa1a92378`: `server/host/room-speaker.ts:10`, `:30-31`, `server/index.ts:7020`, `:15009` |
+| A turn or a wait that does not end | The room timeout went through three fixes (v0.1.135, v0.1.136, v0.1.178), and a fourth after v0.1.198 (`7be20aa86f`, see "Changes up to `741b0e8684`"). A wait on the person still holds the room clock. `away` work has no clock. A busy member is waited for 30 minutes. After v0.1.187 (`b239a0fc6`, `a5e917ba1`): a speaker entry that a turn left behind held the room busy for ever, and each queued room message waited. A sweep can now remove it after 10 s and wakes both queues. An entry that a live-turn record or the bot-level slot still holds stays (changed after v0.1.187) | `server/room-turn-timeout.ts:149-165`, `server/coordinator.ts:170`; at `fa1a92378`: `server/host/room-speaker.ts:10`, `:30-31`, `server/index.ts:7020`, `:15009` |
 | A secret or an access right in the wrong place | **Changed in v0.1.194:** work across the bridge now carries nothing of the sender's people: no opener on a Team Cloud, no acting person, no lent computer, no level, no folder, and no send from a private chat (`server/host/personal-reach.ts:8-10`, `:49`, at `26a102f16`). The result still comes back to the sender's thread, and the files of the call still cross. The Chief's level stays on the thread. The status row can carry result words. The UI trusts a text note. The engine cap is by name. **New in v0.1.193:** the inter-department bridge lets work and its result cross two audiences, and only a prompt line limits what crosses. A mixed room keeps its mark after the policy is off (section "Changes up to `eb9059671`") | `server/host/delegated-level.ts:64`, `server/host/handoff-status.ts:50-53`, `src/lib/peer-message.ts:26-39` |
 | State lost at a restart or a crash | The stop memory, refused routine hand-offs, room levels, the post budget and the question chips are in memory | section 4.5 |
 | Tests that fail by chance | Comments admit races. Some tests sleep 2 to 11 s to prove nothing happens | `server/long-running-chief.e2e.test.ts:275` |

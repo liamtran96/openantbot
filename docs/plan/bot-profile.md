@@ -444,6 +444,77 @@ answer. Three older proposals get new facts:
     the mark. Only a turn that succeeds clears it.
   - Why: follows the reference.
 
+## Proposals from the changes up to `741b0e8684` (after v0.1.198)
+
+The update read the backend of the reference from `68e42e6e61` (the tag
+v0.1.198) to `741b0e8684` (upstream `main` of 2026-12-07, batch 24). The
+research file has the facts in its section "Changes up to `741b0e8684`
+(after v0.1.198)". The proposals have the prefix WT-E of this worktree.
+The main session gives the P-numbers.
+
+- **P1735 (plan, the new step group 2, `bot-core`, with P1456). The level
+  and the place of a bot are checked by one rule, and a change that drops
+  the place says so.** One function in `bot-core` takes the engine
+  capability, the level and the place, and gives "allowed" or a typed
+  refusal with the reason. The profile command calls it for each change
+  of the model, the level or the place. When a change of the model or the
+  level makes the place not allowed, the command either refuses with the
+  reason, or applies the change and returns the cleared place in its
+  result and its event, so that the window tells the person. A turn calls
+  the same function, so the rule at a change and the rule at a turn cannot
+  differ.
+  - Kind: better than the reference.
+  - What the reference does: `b1eed9b1cb` (v0.1.196) let the SDK coding
+    engine control this computer only at Full access, with the check at
+    the turn only. `93a473ee5d` (after v0.1.198) added a second check to
+    the profile route: a change of the model or the level clears "This
+    computer" with no error (`server/routes/bot-patch.ts:655-669`), and a
+    pick of This computer below Full access answers 400 (`:670-675`). A
+    third check at the turn skips the mount for a place from "Works on"
+    (`server/local-routing.ts:22-29`, `server/index.ts:8013-8016`,
+    `:9831`).
+  - **Problem in the reference:** between v0.1.196 and `93a473ee5d`, a bot
+    on This computer that a person moved to this engine, or off Full
+    access, failed each turn with "this bot's AI can't use this computer"
+    (commit message of `93a473ee5d`, issue #8702 of the reference). The
+    fix now clears the place with a 200 answer
+    (`server/routes/bot-patch.test.ts:866-878`), and the turn skips the
+    place with no line for the person, against the comment "it never
+    quietly moves the work elsewhere" (`server/index.ts:8009`). Whether
+    the window says that the place changed was not verified. The release
+    problems: "The approval model changed" (section 6, ten changes, the
+    last in v0.1.194) and "A feature added, then removed or reversed".
+  - Options:
+    - (a) Follow the reference: three checks, a clear with no error at
+      the route, and a skip at the turn.
+    - (b) One function for all three places, and a change that drops the
+      place returns it in the result and the event (recommended).
+    - (c) One function, and the command refuses a change of the model or
+      the level that the place does not allow. The person changes the
+      place first.
+  - Why: the person sees each field that a change moves. The rule has one
+    owner, so a new engine capability changes one function.
+  - Source: `server/routes/bot-patch.ts:655-675`;
+    `server/local-routing.ts:17-29`; `server/index.ts:8009-8016`, `:9831`;
+    `server/harness/registry.ts:736-739`;
+    `server/routes/bot-patch.test.ts:851-924`.
+
+### Notes from batch 24 for proposals that exist
+
+- **P1456.** The level now also changes the place of the bot: the profile
+  route clears This computer when the level leaves Full access on an
+  engine with `localComputerMcp: "full-access"`
+  (`server/routes/bot-patch.ts:655-669`, `93a473ee5d`). The driver line is
+  now `server/drivers/grok-build/driver.ts:194-195` (it was `:170-171`).
+  P1735 has the rule.
+- **P407.** The guard `sharedProjectFolder` that P407 names has its own
+  gap: it tests a path inside the data folder with
+  `!inside.startsWith("..")` (`server/bot-cwd.ts:49-52`), so a child
+  folder named `..x` reads as outside. `3ecad1cabe` fixed the same test in
+  `server/sentinel/paths.ts:53` only. Our check "the data folder or a
+  folder in it" compares whole path parts, and a test covers a folder
+  whose name starts with two dots. Derived from the code, not run.
+
 ## The problems of the reference
 
 For the table "The problems of the reference, and the proposals" in
@@ -453,7 +524,7 @@ For the table "The problems of the reference, and the proposals" in
 - **State lost at a restart or a crash:** P408, P415.
 - **A file written over after a failed read:** P419.
 - **A feature added, then removed:** P409, P424.
-- **The approval model changed:** P1456.
+- **The approval model changed:** P1456, P1735.
 - **Sign-in to an engine, and engine CLIs that change:** P1456.
 - **The person's own engine config reaches the bots:** P407.
 

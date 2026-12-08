@@ -38,6 +38,9 @@ this file. All paths below are in the reference project.
   tag v0.1.198. The runtime, its store and the coordinator did not change
   in `26a102f16..68e42e6e61`. No new proposal. The new facts and moved
   lines are at the end of this file.
+- **Update of 2026-12-08 (batch 24):** checked against `741b0e8684`, after
+  v0.1.198. The runtime does not change. One engine row and moved lines
+  are at the end of this file. No new proposal.
 - **The main finding:** the product does not use the defaults of the
   runtime. It sets 64 requests and 96 turns for each root, not 24 and 48
   (`server/runtime-coordinator.ts:48-49`, `:180`;
@@ -708,7 +711,8 @@ Each line of the reference here is at `68e42e6e61`.
   "New facts at `26a102f16`" hold at `68e42e6e61`.
 - **P167 (the restart policy).** One more CLI engine row can resume a cut
   turn (`server/runtime/capabilities.ts:25`, commit `9364a21d41`,
-  v0.1.197). The rule does not change.
+  v0.1.196). The rule does not change. (Batch 24 corrected the version
+  from v0.1.197: `git describe --contains` gives `v0.1.196~3`.)
 - **Cites that moved.** `server/index.ts:13596` (P1581, P170 at
   `2bd09a761d`) is `:13594`. `server/index.ts:3922` did not move.
   `server/runtime/capabilities.ts:18-38` is `:18-39`.
@@ -720,3 +724,23 @@ Each line of the reference here is at `68e42e6e61`.
   for routine runs and webhook attempts
   (`docs/design/threads-in-sqlite.md:980-981`). No code for them exists at
   `68e42e6e61`, so no proposal of this file changes.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist
+
+Batch 24 read `68e42e6e61..741b0e8684`. The research file has the section
+"Changes up to `741b0e8684` (after v0.1.198)". Each line of the reference
+here is at `741b0e8684`.
+
+- **P167 (the restart policy).** One more ACP engine row can resume a cut
+  turn: `minimaxCodeAgent` (`server/runtime/capabilities.ts:37`, commit
+  `38138f8d0e`). The table is `:18-40`, with 23 rows. The rule does not
+  change.
+- **P1146 and P1147 (typed stop causes, the order of a stop).** The causes
+  and the walk over them do not change. Only the lines move:
+  `stoppedByPerson` is `server/host/finished-work.ts:83-100` (with the list
+  of causes that go with a request at `:80-81`), and `SYSTEM_STOP` is
+  `:102-112`. The same file now also archives the standing work thread
+  when its handed work is done (`5fba4afc6a`). That is product state, see
+  [`bot-coordination.md`](bot-coordination.md).
+- **P170 and P1581.** `server/index.ts:3922` is `:3921`. `:13594` does not
+  move.

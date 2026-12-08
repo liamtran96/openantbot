@@ -32,6 +32,13 @@ It is not image generation. Section 3.27 records it. No image generation
 file changes in the range. The commit the file read is now `68e42e6e61`
 for section 3.27 only. The other sections keep their commits.
 
+**Updated on 2026-12-08 to commit `741b0e8684`** (upstream `main` of
+2026-12-07, after the tag v0.1.198, no release yet). One commit of the
+range `68e42e6e61..741b0e8684` changes this feature: `46c0940a3c` raises
+the daily cap from 50 to 100 images. The section "Changes up to
+`741b0e8684` (after v0.1.198)" records it. The other sections keep their
+commits.
+
 Updated on 2026-12-06 to commit `26a102f16`, the tag v0.1.195, with facts
 from other worktrees of batch 20. They are in
 section 3.25.
@@ -121,8 +128,10 @@ Special terms, each one explained one time:
 - **Limit for each reply** (`maxPerTurn`): the most images that one turn
   can make, 1 to 10, default 4 (`shared/image-generation.ts:5`,
   `server/image-generation-config.ts:15`).
-- **Daily cap**: at most 50 images in one local day for all bots of one
-  installation, counted in a file (`server/image-daily-cap.ts:9-10`).
+- **Daily cap**: at most 100 images in one local day for all bots of one
+  installation, counted in a file (`server/image-daily-cap.ts:9-10`). The
+  cap was 50 up to v0.1.198. See "Changes up to `741b0e8684` (after
+  v0.1.198)".
 - **Person's turn** (`personTurn`): a turn that a person's own message
   started, or a room run that a person's request line started and that a
   guest does not drive (`server/index.ts:12745`). Only such a turn can make
@@ -477,8 +486,10 @@ order. The order changed in v0.1.194.
 6. `save_as`: check the path before any request (`:179-180`). Section 3.19.
 7. Read each reference image (`:181-186`). Section 3.19.
 8. The daily cap: `reserve()` false gives 429 "Bots on this computer have
-   made 50 images today, the most allowed in one day, so no image was made.
-   Tell the person it starts again after midnight." (`:27`, `:187`).
+   made <cap> images today, the most allowed in one day, so no image was
+   made. Tell the person it starts again after midnight." (`:27`, `:187`).
+   The text takes the number from the cap, so it says 100 since
+   `46c0940a3c` (see "Changes up to `741b0e8684` (after v0.1.198)").
 9. Count one image in progress for the turn, when there is no `save_as`
    (`:189`).
 10. Open the media card in the state `making` (`:190`). Section 3.20.
@@ -851,9 +862,10 @@ v0.1.194 the engine pictures of section 3.11 use the same cap
    2. Read `<data>/image-generation-day.json` each time. When its day is
       today and its count is larger, take it. Ignore any read or parse
       error (`:36-40`).
-2. `full()`: `madeToday() + held >= 50` (`:45`). New in v0.1.194, for the
-   engine pictures.
-3. `reserve()`: refuse when `madeToday() + held >= 50`. Else hold one place
+2. `full()`: `madeToday() + held >= cap` (`:45`). New in v0.1.194, for the
+   engine pictures. The cap is `IMAGE_DAILY_CAP`, 100 since `46c0940a3c`
+   (50 before; see "Changes up to `741b0e8684` (after v0.1.198)").
+3. `reserve()`: refuse when `madeToday() + held >= cap`. Else hold one place
    (`:46-50`).
 4. `settle(made)` (`:51-60`): free the place. When the image was made,
    count it and write `{"day":"...","count":N}` with `writeFileAtomic`,
@@ -870,8 +882,8 @@ Edge cases:
 - Two server processes on one data folder have no lock between them.
 - Avatars that a person makes in Settings do not count (`:3`).
 - An image with `save_as` counts here, but not in the limit for each reply
-  (section 3.3, step 4). So one person's message can make up to 50 saved
-  images.
+  (section 3.3, step 4). So one person's message can make up to 100 saved
+  images (50 before `46c0940a3c`).
 
 ### 3.13 The Settings routes
 
@@ -1717,6 +1729,85 @@ access right in the wrong place". The engine names a file path, and the
 server must read only its own folder (point 1.5). The reference guards the
 path well, with one gap at the open.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (batch 24). It is
+backend only. Each line number in this section is at `741b0e8684`. No
+release has these commits yet: the version in `package.json` is still
+0.1.198.
+
+**1. The daily cap is 100 images, not 50.** Commit `46c0940a3c` (#8831,
+"Image generation: allow 100 images a day instead of 50").
+
+1. `IMAGE_DAILY_CAP` is `100` (`server/image-daily-cap.ts:9`). Before, it
+   was `50`. The commit changes only this constant, its test and the page
+   of the reference.
+2. The cap stays fixed. No setting changes it. The page says: "bots make
+   at most 100 images a day on one installation, counted on disk so a
+   restart does not reset it, starting again at local midnight. There is
+   no setting for it." (`docs/image-generation.md:32-35`).
+3. The rest of the cap does not change: a hold for each image in work
+   (`server/image-daily-cap.ts:30`, `:46-50`), the count on disk in
+   `image-generation-day.json`, mode `0600` (`:10`, `:56`), the larger of
+   the disk count and the memory count (`:33-42`), and a new day at local
+   midnight (`:12-14`, `:35`). A failed write still only logs (`:57-59`).
+4. The test is now "allows 100 images a day by default"
+   (`server/image-daily-cap.test.ts:11-20`). The other tests use their own
+   small caps (`:22-52`).
+5. The callers do not change. The routes make one cap for the server
+   (`server/routes/image-tools.ts:275`). The engine pictures use the same
+   cap (`server/index.ts:2763`, `createEngineImages({ daily:
+   imageTools.daily, ... })`). The refusal of a tool call takes the
+   number from the cap (`server/routes/image-tools.ts:27`, `:187`). So does
+   the line for a dropped engine picture (`server/engine-images.ts:43`,
+   `:82`).
+6. Effects on this file: the cap of section 1, section 3.3 step 8,
+   section 3.12 items 2 and 3, the last edge case of section 3.12 and the
+   test table of section 6 now say 100. One person's message can now make
+   up to 100 saved images (`save_as` skips the limit for each reply,
+   `server/routes/image-tools.ts:148-149` at `26a102f16`, not moved).
+
+**2. Other files of this feature.** No other commit of the range changes
+an image file. Checked with `git log --full-history
+68e42e6e61..741b0e8684` on `server/*image*`, `server/routes/image*`,
+`server/media*`, `server/engine-images*`, `server/avatar*`,
+`server/routes/video*` and `docs/image-generation.md`.
+
+**3. Lines that moved.** Other commits of the range change some files
+that this file cites. The lines checked here:
+
+- `server/drivers/agents-catalog.ts`: the image and clip filter is still
+  `:895`, and the speech filter `:905`. The range changes only `:185`,
+  `:270` and `:330`, in place.
+- `server/routes/bot-patch.ts`: one import line at `:48` and 21 lines at
+  `:655-675` are new (`93a473ee5d`, a bot on This computer whose engine
+  needs Full access). The image route check of section 3.26 is now
+  `:248-270` (it was `:247-269` at `68e42e6e61`). The text cites it as
+  `:247-268` at `2bd09a761d`.
+
+**4. Problems of `changelog.md` sections 5 to 7.** None new. The commit
+changes a limit. It is not a reversal. The count on disk still holds over
+a restart (`server/image-daily-cap.test.ts:29-35`). The cap is the guard against "a bot left looping"
+that runs "up the image key's bill" (`server/image-daily-cap.ts:1`), so a
+higher cap doubles the most that such a loop can cost in one day.
+
+Read for this section: the diff of `46c0940a3c` (3 files), and at
+`741b0e8684` `server/image-daily-cap.ts` (62 lines) and
+`server/image-daily-cap.test.ts` (52 lines) completely. Read in ranges:
+`server/routes/image-tools.ts:170-215`, `:265-300`;
+`server/engine-images.ts:1-20`, `:43`, `:61-84`; `server/index.ts:2763`;
+`docs/image-generation.md:20-40`.
+
+### Notes from other groups and worktrees (checked at `741b0e8684`)
+
+- The save of an image model refuses with the text of
+  `recoveryCapabilityError` (`server/routes/bot-patch.ts:260-264`). Commit
+  `a73a522d85` changed those texts. The workspace case now has two texts,
+  chosen by whether the target engine keeps workspace files
+  (`server/automatic-recovery.ts:36-40`). The tools case says "This backup
+  can't continue work: it lacks this AI's tools or attachments."
+  (`:41`).
+
 ## 4. The data
 
 ### 4.1 The settings (`imageGen` in `config.json`)
@@ -1931,7 +2022,7 @@ server sends to the window.
 | Test file | What it proves |
 |---|---|
 | `server/routes/image-tools.test.ts` | Base and backup, the GIF, a named provider, a provider not in the slots, not set up, the limit for each reply with parallel calls, a freed place after a 500, the person's-turn refusal, the daily cap after a restart, no turn, bad bodies, no key in an error (`:44-181`). The route: a replaced turn, an expired capability, the person's-turn refusal, another path, a cancelled call (`:183-270`) |
-| `server/image-daily-cap.test.ts` | The cap of 50, places in progress, the file after a restart, midnight, a damaged file reads as 0 (`:11-52`) |
+| `server/image-daily-cap.test.ts` | The cap of 100 (50 before `46c0940a3c`), places in progress, the file after a restart, midnight, a damaged file reads as 0 (`:11-52`) |
 | `server/image-daily-cap-persistence.test.ts` | A missing data folder: the cap holds in memory, the next write saves it, a deleted file does not lower the count, midnight, a larger count from another writer (`:22-75`) |
 | `server/routes/image-settings.test.ts` | The OpenRouter catalog and its fallback, the avatar preview, the key test of each provider, no custom key with no URL (`:36-142`) |
 | `server/image-generation.e2e.test.ts` | A real server: the backup makes the image and it lands on the reply (`:83-113`), no tools with no provider (`:115-121`), a room line of a person (`:133-142`), a room goal is refused (`:144-160`) |

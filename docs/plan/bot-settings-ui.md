@@ -13,6 +13,10 @@ Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. The section
 "New proposals from the update to `26a102f16` (v0.1.195)" has the new
 proposal and facts. It read only the range `eb9059671..26a102f16`.
 
+Updated on 2026-12-08 to commit `741b0e8684` (after v0.1.198, batch 24).
+The section "Changes up to `741b0e8684` (after v0.1.198)" at the end has
+the new proposal P1733 and the new facts.
+
 - **Steps:** P680, P681 and P686 go to step 11. P682 and P683 go to step 6.
   P684 goes to step 16. P685 goes to the accounts step of P501. P687 adds
   new facts to P411, and P688 (the Bot API key) has no step.
@@ -669,3 +673,65 @@ For the author only. No change to our files.
   widening, with the same guard as a fallback.
 - Why: a route to a new provider gives the bot data to that provider. The
   person must see this as a change of trust, the same for each route.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+The research of this update is the section "Changes up to `741b0e8684`
+(after v0.1.198)" of the research file. It reads only the range
+`68e42e6e61..741b0e8684`. Each line of the reference here is at
+`741b0e8684` (2026-12-07, after v0.1.198, no release yet).
+
+### P1733. The settings tool of a bot can change the look of bots, and a group change is one transaction with its Undo
+
+- Target: `docs/plan/README.md` step 12 (our MCP tools), with P292 of
+  [`app-settings.md`](app-settings.md) and the look fields of
+  [`mascot.md`](mascot.md) (P729).
+- Kind: follows the reference, and better in one point. Importance: low.
+- Follow the reference (`8da3d5f4e1`, #8802):
+  - The bot-settings entry of the tool takes the four mascot fields: body,
+    face colour, body colour and finish
+    (`server/app-settings/registry-bots.ts:60-63`). The tool gives the
+    model the allowed values (`:288`).
+  - One call names one bot, a list of up to 200 bots or all bots
+    (`:15-19`).
+  - The write goes through the same checks as a save of the field in the
+    dialog (`server/app-settings/registry.ts:384`, `:398`;
+    `server/bot-profile.ts:76-79`, `:133-144`).
+  - Only a turn of the owner can write (`server/app-settings/host.ts:100-102`).
+    The change applies at once with a card and Undo (`:148-154`). Undo
+    writes back the look of each bot, with the default body for a bot that
+    had none (`registry-bots.ts:292`).
+  - The picture stays a separate entry (`server/app-settings/registry-pictures.ts:28`).
+- **Problem in the reference:** a group change is a loop of separate
+  saves, and its Undo is only in memory.
+  - The tool sends one `PATCH` for each bot and skips a bot whose save is
+    refused (`registry-bots.ts:131-147`). The card and the Undo record come
+    after the loop (`host.ts:148-153`).
+  - The Undo record is in a map in memory (`host.ts:92`). A restart loses
+    it, so a restyle of all bots cannot be undone after a restart.
+  - A crash inside the loop leaves some bots changed, with no card and no
+    Undo. This is read from the code, and it was not run.
+  - The release problem: "State lost at a restart or a crash". P291 of
+    [`app-settings.md`](app-settings.md) already names the Undo in memory
+    for one setting. This adds the group case.
+- Our version: one call of the tool for many bots is one transaction in
+  `bot-core`. It writes the new look of each bot, its event and the Undo
+  record (the old look of each bot) together, before the card shows. A
+  bot that the check refuses is listed on the card, and the others still
+  change in the same transaction.
+- Why: our rule of one transaction for each state change (`AGENTS.md`).
+  A person who restyles the whole team with one sentence must be able to
+  undo it with one tap, also after a restart.
+- Crate: `bot-core` (the store and the Undo row), `bot-cli` (the tool).
+
+### New facts at `741b0e8684` for proposals that exist
+
+| Proposal | New fact | Reference lines |
+|---|---|---|
+| P681 | Stays right. The model switch did not change in the range. `server/store.ts` changes only in place, so its cites at `68e42e6e61` hold. The desktop channel call moved by one line | `server/index.ts:2613` (`checkedTaskModelSwitch`), `:3383-3384`, `:3389` |
+| P1665 | The cited lines moved by one import line and by 21 new lines. The loosened list still holds `fallback`, and still not the image route. The rule did not change | `server/routes/bot-patch.ts:248-270` (image route), `:713-740` (list, `fallback` at `:723-724`), `:741-749` (guard) |
+| P445 (`tool-selection.md`) | `memberBotCreateViolation` moved to `:662-666`. Its body did not change. The client fields are at `:606-609` | `server/request-auth.ts:606-609`, `:662-666` |
+| P682 and P683 | A save of a new model or level can now also clear This computer, when the new engine may not control it at that level. So one field save can change a second field with no request for it. Our save must show the person both changes | `server/routes/bot-patch.ts:655-669`, `:670-675`; `server/local-routing.ts:17-20` |
+| P291 (`app-settings.md`) | The memory map of Undo now also holds the look change of up to all bots in one card. See P1733 | `server/app-settings/host.ts:92`, `:153`; `server/app-settings/registry-bots.ts:15-19`, `:60-63` |
+
+No proposal of this file is overtaken in this range.

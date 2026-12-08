@@ -133,7 +133,8 @@ or a choice, and its text leaves this file. A path that starts with
 - Kind: a note for step 8, and a part of the step of P1337. Better than the
   reference.
 - Problem in the reference: a damaged count file reads as 0 images, and
-  the next image writes over it, so the cap of 50 a day opens
+  the next image writes over it, so the cap of 100 a day (50 up to
+  v0.1.198, see "Notes from batch 24") opens
   (`server/image-daily-cap.ts:34-38`, `:51-53`; test
   `server/image-daily-cap.test.ts:48-52`). A failed write keeps the count
   only in memory, and a restart loses it (`server/image-daily-cap.ts:54-56`;
@@ -146,8 +147,9 @@ or a choice, and its text leaves this file. A path that starts with
   - (b) Keep a file, but a failed read refuses the next image and does not
     write.
   - (c) Keep the reference: the cap opens on a damaged file.
-- What stays as in the reference: 50 images in one local day for the
-  installation (`server/image-daily-cap.ts:9`), images in progress count
+- What stays as in the reference: 100 images in one local day for the
+  installation (`server/image-daily-cap.ts:9` at `741b0e8684`; 50 before
+  `46c0940a3c`, see "Notes from batch 24"), images in progress count
   (`:43-47`), avatars do not count (`:2-3`).
 - Step: step 8, and the step of P1337.
 
@@ -415,8 +417,9 @@ proposal goes to the step of P1337, except where it names another step.
 - Problem in the reference: an image with `save_as` does not count in the
   limit for each reply or in the images in progress
   (`server/routes/image-tools.ts:148-149`, `:189`). One person's message can
-  make up to 50 saved images, the daily cap
-  (`server/image-daily-cap.ts:9`). The nearest theme is "Usage and cost
+  make up to 100 saved images, the daily cap
+  (`server/image-daily-cap.ts:9`; 50 before `46c0940a3c`, see "Notes from
+  batch 24"). The nearest theme is "Usage and cost
   numbers corrected" (5 of 6 periods). It came in v0.1.194.
 - Options:
   - (a) Follow the reference (recommended if we follow the reference by
@@ -968,3 +971,51 @@ the P-numbers.
   `noEngineImages` (`server/contracts.ts:141-143`). The ACP core passes it
   to each adapter (`server/drivers/acp/core.ts:228`, `:892`). So the
   capability flag of P1516 must name the off switch too.
+
+## New proposals from batch 24 (up to `741b0e8684`)
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684` (upstream `main` of 2026-12-07, after the tag v0.1.198).
+The proposals have the prefix WT-E of this worktree. The main session
+gives the P-numbers.
+
+- **P1734 (with P1337 and P1340, the step of P1337). The daily image cap
+  is a setting with the default of the reference.** The cap is a field of
+  the image settings, with the default 100 and a range that the
+  settings check refuses outside of. The count of the day stays as P1340
+  says.
+  - Kind: a judgment call. It answers no problem of `changelog.md`
+    section 5, so the author can keep the reference.
+  - What the reference does: the cap is the constant `IMAGE_DAILY_CAP`
+    (`server/image-daily-cap.ts:9`). Its page says "There is no setting
+    for it." (`docs/image-generation.md:34`). Commit `46c0940a3c` (#8831,
+    after v0.1.198) changed it from 50 to 100.
+  - Problem in the reference: a person cannot change the cap. A person
+    whose bots need more than 100 images in a day waits for a new release.
+    A person who wants a lower bill cannot lower it, and the cap is the
+    guard against "a bot left looping" that runs "up the image key's
+    bill" (`server/image-daily-cap.ts:1`). The change of `46c0940a3c`
+    doubled the most that such a loop can spend in one day, for each
+    installation, with no choice for the person.
+  - Options:
+    - (a) Follow the reference: a constant of 100 (recommended if we
+      follow the reference by default).
+    - (b) A setting `imageGen.dailyCap`, default 100, range 1 to 1,000.
+      The clip tool already has a daily dollar cap that the person sets
+      (`server/routes/video-tools.ts:29`, `:146-147`), so the media tools then
+      have the same kind of control.
+  - Why: the cap protects the person's money. The person, not a release,
+    then decides how much a bot can spend.
+  - Source: `server/image-daily-cap.ts:1-10`, `:26-27`;
+    `server/routes/image-tools.ts:27`, `:187`, `:275`;
+    `docs/image-generation.md:32-35`.
+
+### Notes from batch 24 for proposals that exist
+
+- **P1340 and P1513.** The cap is 100 since `46c0940a3c`
+  (`server/image-daily-cap.ts:9`). The problem text of each now says 100.
+  The problem of P1340 does not change: a damaged count file still reads
+  as no images (`server/image-daily-cap.ts:36-40`, test
+  `server/image-daily-cap.test.ts:48-52`). The problem of P1513 doubles:
+  one person's message can now make up to 100 saved images.

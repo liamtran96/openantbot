@@ -25,11 +25,14 @@ All other paths are in the reference project.
 - **The main finding:** the reference draws its bodies with three
   renderers. On the desktop, the face data of its generator draws only the
   `cursor` body (`src/components/Avatar.tsx:118-135`,
-  `packages/phone-protocol/src/object-bodies.ts:144-156`). The vendored
+  `packages/phone-protocol/src/object-bodies.ts:144-156`). At `741b0e8684`
+  the engine also draws the `cursor` when it has a finish, so the `cursor`
+  has two renderers (see "Changes up to `741b0e8684`" below). The vendored
   engine can draw an ant: it takes up to 16 subpaths
   (`packages/phone-protocol/src/open-bot-avatar/path.ts:19-25`) and puts the
   eyes on a chosen part (`open-bot-avatar/volume.ts:635-642`). The NOTICE of
-  the reference names the wrong version of that engine (`NOTICE:133-137`).
+  the reference names the wrong version of that engine (`NOTICE:133-137`,
+  `NOTICE:139-143` at `741b0e8684`).
 - **Ours today:** `crates/bot-desktop/ui/src/features/bots/BotAvatar.tsx`
   draws the ant head (`features/mascot/ant.ts`) with the engine, as a still
   in the matte finish. The ant has no legs (D23), so P733 has nothing to
@@ -50,12 +53,38 @@ All other paths are in the reference project.
      `{gx, gy, wide, shut, smile}` (`src/components/CarvedAvatar.tsx:20-32`).
 - On the desktop, `Avatar.tsx:118-135` asks `engineBody()` first, and
   `SHAPE_BODIES` has outlines drawn by hand for nine of the ten bodies
-  (`object-bodies.ts:144-156`). The research did not check if the phone
+  (`object-bodies.ts:144-156`). Correction at `741b0e8684`: it has all ten.
+  The `cursor` outline is the shipped one, fitted into 9..91
+  (`object-bodies.ts:145-156`). A flat `cursor` keeps its own renderer. The research did not check if the phone
   applications still use the generator data (the clone has no `ios/` or
   `android/`).
-- `NOTICE:133-137` names Open Bot Avatar 0.3.0. The vendored code is 0.4.0
+- `NOTICE:133-137` (`NOTICE:139-143` at `741b0e8684`) names Open Bot
+  Avatar 0.3.0. The vendored code is 0.4.0
   at commit `323ce6ab8bc6b0bc9603a418ee3d91442e4996fc`
   (`open-bot-avatar/README.md:3-5`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+The facts are in the section with the same name in the research file.
+What they change in this plan:
+
+- The default finish of a new bot in the reference is now Matte
+  (`server/bot-look.ts:21-22`, `server/routes/bots-create.ts:241-245`).
+  Our ant is already drawn as a still in the matte finish, so our default
+  follows the reference.
+- The engine of the reference now draws the `cursor` too, but only with a
+  finish (`packages/phone-protocol/src/object-bodies.ts:145-156`). This
+  supports D24: one engine for the ant, and no second renderer.
+- P729 gets one more fact. A new Matte bot that goes through a package
+  export and import comes back Flat. The package format has no
+  `mascotMaterial` (`shared/package-format.ts:234-238`, `:321-326`), and
+  the package import does not use `NEW_BOT_FINISH`
+  (`server/package-import.ts:299-307`).
+- A bot can now set the look of one bot, a list of bots or all bots through
+  the `bots.settings` entry of its settings tool, with Undo
+  (`server/app-settings/registry-bots.ts:60-63`, `:284-312`). P1733 of
+  [`bot-settings-ui.md`](bot-settings-ui.md) is about it.
+- New proposal: P1732 below.
 
 ## How an ant fits the reference design
 
@@ -218,6 +247,9 @@ research file has the full notes.
     material. The appearance schemas have only `color`,
     `mascotExpression`, `mascotBody` and `avatar`, and the parse strips
     unknown fields (`shared/package-format.ts:6`, `:234-238`, `:321-326`).
+    At `741b0e8684` a new bot starts Matte (`server/routes/bots-create.ts:245`),
+    so a new bot that goes through a package export and import comes back
+    Flat (`server/package-import.ts:299-307`).
   - Share and the team manifest carry only the body (`server/share.ts:93`,
     `server/team-manifest.ts:44`). The team backup and bot links keep all
     the fields (`server/team-backup.ts:118`, `:188`,
@@ -385,6 +417,36 @@ research file has the full notes.
   [`localization.md`](localization.md)).
 - Crate: `bot-desktop/ui` (a pure function of the typed thread state).
 
+### P1732. One function gives the first look of a new bot, and each path that makes a bot uses it (the step of P726)
+
+- Problem in the reference: a bot made by a package import gets no
+  finish, because the import passes persona fields only
+  (`server/package-import.ts:298-308`). The member appearance of the team
+  manifest has an expression and a body, but no finish
+  (`server/team-manifest.ts:43-44`, `:213-225`). So a new bot from
+  `POST /api/bots` is Matte, and
+  a bot from an import of the same team is flat
+  (`server/routes/bots-create.ts:241-245`).
+- Kind: a choice. A judgment call: it answers no release problem of
+  section 5 of `changelog.md` directly. Keep the reference if the author
+  prefers it.
+- What the reference does: only `POST /api/bots` gives a new bot the
+  Matte finish (`server/routes/bots-create.ts:241-245`,
+  `server/bot-look.ts:21-22`). The package import builds the bot from
+  persona fields and gets no finish (`server/package-import.ts:299-307`).
+  The default bot gets its colour only (`server/default-bot.ts:101-105`).
+  So the same team can show new bots with two different first looks.
+- Options:
+  - (a) One function in `bot-core` makes the first look (colour, body,
+    finish) from the stored bots, the request and the New bot defaults.
+    Each path that makes a bot calls it. A moved bot keeps its own look
+    (recommended).
+  - (b) Follow the reference: each path sets the look fields itself.
+- Why (a): a new look field then needs one change, not one change for each
+  create path. With P729 (one `Appearance` type), the compiler shows each
+  path that does not fill the field.
+- Crate: `bot-core` (the bot row of step 8).
+
 ## The problems of the reference in this feature
 
 - A feature added, then removed or reversed: P730 (the face set and the
@@ -393,7 +455,7 @@ research file has the full notes.
   drops, and a save that changes memory first).
 - Tests that fail by chance, and a red main branch: P731 (the real clock
   and random delays), P734 (a test that writes over tracked files).
-- Judgment calls, with no release problem: P728, P732, P733, P735.
+- Judgment calls, with no release problem: P728, P732, P733, P735, P1732.
 - A gap: P726.
 - Also for `docs/comparison.md`: the row "Mascot" of section 11.6 says that
   the generator places the face of each body. On the desktop it now does
