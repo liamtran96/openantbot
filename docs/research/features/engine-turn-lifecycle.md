@@ -939,7 +939,8 @@ facts that other research files sent here. It is not a full read of the range. A
    (`b1eed9b1cb`, v0.1.196). The driver record sets
    `localComputerFullAccessOnly: true`, with the comment "the SDK raises no
    approval requests, so nothing could ask the person before it controls
-   their own computer" (`server/drivers/grok-build/driver.ts:170-171`).
+   their own computer" (`server/drivers/grok-build/driver.ts:170-171`;
+   `:194-195` at `741b0e8684`).
    - The ACP core maps that field to the capability value `"full-access"`
      (`server/drivers/acp/capabilities.ts:17`). `localComputerAllowed`
      gives true for that value only at the Full access level
@@ -1001,6 +1002,105 @@ facts that other research files sent here. It is not a full read of the range. A
    (point 3 of the train Z1 in the section "Changes up to `eb9059671`")
    is still right at `68e42e6e61`. Commit `84b22a70e8` (v0.1.198) changed
    only `ownerWrote` in that file (`:99-101`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684`. It has no tag. It
+reads the commits that change a path that this file cites. It is not a
+full read of each commit. All lines are at `741b0e8684`.
+
+1. **A bad reply from the harness is now an error** (`cc7ee66a61`). The
+   tools of the agents MCP server reach the harness on the loopback
+   routes `/api/internal/*` through `HarnessClient`. Before this commit, a
+   2xx reply with a body that was not a JSON object (empty, broken JSON,
+   `null` or an array) became the body `{}`, and the call succeeded. Now
+   `apiResponse` throws "Harness returned an invalid JSON object (HTTP
+   <status>)." (`server/drivers/agents-client.ts:44-48`). A refusal (not
+   2xx) with such a body still gives `{}`, and `api` throws "HTTP
+   <status>" (`:35`, `:49`).
+   - The throw goes to `tools/call` of the agents server. That answers a
+     tool result with `isError: true` and the text
+     (`server/drivers/agents-mcp.ts:67-75`). The tool receipt records
+     `ok: false` (`:73`).
+   - Before, `attach_file` said "Attached the file (0 bytes)" on such a
+     reply (`server/drivers/agents-call.ts:204-209`).
+   - Only the agents server uses `HarnessClient` (`agents-call.ts:61`).
+   - Inferred, not tested: the harness can do the action and then send a
+     bad body. The tool now reports a plain failure, with no word that
+     the action may have run, so the model can call it again. Proposal
+     P1718 in [`../../plan/engine-turn-lifecycle.md`](../../plan/engine-turn-lifecycle.md).
+   - Sections: 3.6. Problem: 2 (the same work done two times).
+2. **A Claude ask on an aborted signal gets no card** (`b31aa2c54f`). When
+   the SDK sends an ask whose signal is already aborted, the driver
+   answers it at once with the system reply and opens no card
+   (`server/drivers/claude-asks.ts:51`). Sections: 3.6 (item 9). Problem:
+   9.
+3. **Keep-warm** (`8a08cc1cba`, `7724310fa8`, `e0c9e88c80`).
+   - A ping that read 0 and wrote 0 tokens is now a failed request, not a
+     cold cache. The window tries again one time after 60 s. A second such
+     ping ends the window. A warm ping or a real turn resets the count
+     (`server/cache-keepwarm.ts:54`, `:146-153`, `:212`).
+   - The busy check looks only at the thread of the ping and its group
+     turn. A turn in another thread of the same bot no longer delays the
+     ping (`cache-keepwarm.ts:67-72`; `server/index.ts:5166`).
+   - Only a turn of kind `person` (or with no kind) that is not a routine
+     run arms the window. Any other turn on the thread removes the target
+     and cancels the window (`server/index.ts:5200`). A stopped window
+     keeps its reason when no window is live (`cache-keepwarm.ts:223`).
+   - Sections: 3.5 (keep-warm, items 2 and 3). Problems: 13.
+4. **Over the tool budget, the person's servers move to a tool search**
+   (`eff5af5beb`). For the native Antigravity CLI: when the session does
+   not fit the byte budget, the person's own relayed servers are served
+   through a tool search, largest first, until the session fits. Each
+   such server lists only `search_tools`, `describe_tool` and `call_tool`,
+   and records its whole list for the next session. The servers of the
+   reference project and the connected apps (`CORE_SERVERS`) stay listed
+   in full (`server/drivers/session-tool-budget.ts:29`, `:110-122`,
+   `:156`). The server still writes only a log line (`:122`, `:125`).
+   Sections: 3.7 (two budgets, item 2). Problem: 11.
+5. **This computer below Full access** (`93a473ee5d`). For an engine with
+   `localComputerMcp: "full-access"`:
+   - A sticky place "This computer" (from the bot's Works on setting) on a
+     turn below Full access no longer fails the turn. The mount is skipped
+     and the turn falls back to Auto (`server/local-routing.ts:23-29`;
+     `server/index.ts:8013`, `:9831`). An explicit pick of This computer
+     still fails with `aiUnsupported`.
+   - A change of model or approval level clears a sticky `computer:
+     "local"`, and an explicit pick of This computer below Full access
+     gets 400 (`server/routes/bot-patch.ts:655-675`).
+   - The instance list now sends the raw value of the flag
+     (`server/harness/registry.ts:736-739`).
+     [`driver-contract.md`](driver-contract.md) has the details.
+   - Sections: 3.6. Problem: 9.
+6. **A widget press is always queued** (`81a5674fea`). A press while the
+   bot is busy is no longer steered into the running turn. It becomes its
+   own turn, ahead of the queued items of bots and assignments
+   (`server/routes/bot-messages.ts:426`). Sections: 3.8. Problem: 2.
+7. **Lines that moved.** The SDK coding engine sets
+   `localComputerFullAccessOnly: true` at
+   `server/drivers/grok-build/driver.ts:194-195`, not `:170-171`.
+   `acp/capabilities.ts:17` did not move.
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **A widget press acts in a different way on an engine that can
+   steer** (`81a5674fea`, found by the limits reader). A press goes in
+   with `followUp: "queue"` (`server/routes/bot-messages.ts:426`).
+   `admit` sets `chose: "queue"` only when the engine can steer
+   (`server/admission.ts:106-107`), and person first waits only when
+   `chose` is not set (`server/index.ts:7214`). So on an engine that
+   cannot steer, a press can stop the running turn.
+   [`queue-and-steer.md`](queue-and-steer.md) has the details and P1724.
+2. **The compaction thrash guard** (`5ecb9efc12`, found by the
+   tools-context reader). When an automatic fold does not shrink the
+   context, the next automatic folds stop
+   (`server/host/conversation-compaction.ts:118-123`). They start again
+   only after Compact now, Start fresh, or a switch or rewind. A chat
+   engine can then grow to its window. [`context.md`](context.md) has the
+   details and P1726.
 
 ## 2. Files read completely
 
@@ -1578,8 +1678,12 @@ since v0.1.194.
    - A ping goes 50 min after the last request.
    - The window is 180 min by default (15 to 1,440).
    - A busy bot is asked again after 1 min (`cache-keepwarm.ts:13-20`).
+     (changed after v0.1.198: only the thread of the ping and its group
+     turn make it busy. See "Changes up to `741b0e8684`", item 3.)
 3. **The stops.** A cold cache is never pinged. A ping that writes 10% or
    more of what it reads ends the window (`:59-62`, `:86-99`, `:135-137`).
+   (changed after v0.1.198: a ping that read 0 and wrote 0 tokens gets one
+   more try after 60 s. See "Changes up to `741b0e8684`", item 3.)
 4. **The fork.** A ping is `--resume <s> --fork-session
    --no-session-persistence` with the exact launch contract, so the prefix
    is the same bytes and the provider reads the cache (`claude-keepwarm.ts:43-62`).
@@ -1671,6 +1775,10 @@ nothing stops them once this server exits" (`claude.ts:1948-1949`).
 10. **Per-turn limits.** The server counts the limits of one turn (bots
     made, threads opened, room posts), not the proxy that a warm engine
     keeps (`docs/verification/claude-tool-lifecycle.md:62-65`).
+11. **A bad reply from the harness.** After v0.1.198, a 2xx reply on the
+    loopback routes with a body that is not a JSON object is a tool error,
+    not a success (`server/drivers/agents-client.ts:44-48`). See "Changes
+    up to `741b0e8684`", item 1.
 
 ### 3.7 How MCP servers load
 
@@ -1834,7 +1942,9 @@ server keeps 8 s (`pi-mcp-servers.ts:49`;
      (`session-tool-budget.ts:24`, commit `3fa9bc914`) (changed in
      v0.1.190).
    - Over the budget, the reference project writes only a log line
-     (`:90-92`).
+     (`:90-92`). (changed after v0.1.198: first, the person's own relayed
+     servers move to a tool search. See "Changes up to `741b0e8684`",
+     item 4.)
    - The budget applies only when the agent's `initialize` names that CLI
      (`own-mcp-session-budget.test.ts:174-180`).
 3. **The right to call.** A trim hides a definition. It does not remove the

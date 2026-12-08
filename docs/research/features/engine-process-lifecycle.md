@@ -34,11 +34,23 @@ idle engines, the caches and the start-time checks sized to a small Cloud
 section "Changes up to `68e42e6e61` (v0.1.198)" has the changes, with lines
 at `68e42e6e61`.
 
+Updated on 2026-12-07 to commit `741b0e8684` (the `main` of the reference
+after v0.1.198), in batch 24. This update reads the whole range
+`26a102f16..741b0e8684`. Batch 23 did not check this file against
+v0.1.196 and v0.1.197, and batch 22 read only two commits of v0.1.198 for
+it. Two new sections have the facts, with lines at `741b0e8684`:
+"Changes in v0.1.196 to v0.1.198 (gap of batch 23)" and "Changes up to
+`741b0e8684` (after v0.1.198)". The statements that they make wrong end
+with "(changed in v0.1.196)", "(changed in v0.1.198)" or "(changed after
+v0.1.198)".
+
 Updated on 2026-12-05 to commit `26a102f16`, the tag v0.1.195. This update
 covers only `eb9059671..26a102f16`. The Claude driver now runs the CLI
 through the official Claude Agent SDK: Stop asks the CLI to interrupt and
 waits 10 s before it kills the tree, and the permission broker and its
-socket are gone. Two engines are retired. The section "Changes up to
+socket are gone. Two engines are retired. One of them, the signed-in CLI engine
+`grokAgent`, came back in v0.1.196 (`9364a21d41`, section "Changes in
+v0.1.196 to v0.1.198 (gap of batch 23)") (changed in v0.1.196). The section "Changes up to
 `26a102f16` (v0.1.195)" lists the changes. The statements that they make
 wrong end with "(changed in v0.1.195)".
 
@@ -443,6 +455,11 @@ inside the server process.
    - `server/env-path.ts` drops the folders of the two retired installers
      from the search path.
    - Sections: 3.11, 4.1. Problem: 12.
+   - All three bullets are wrong for the signed-in CLI engine (`grokAgent`) at `741b0e8684`.
+     It came back in v0.1.196 with its extra task count, its kind and its
+     installer folder (`9364a21d41`). Item 1 of the section "Changes in
+     v0.1.196 to v0.1.198 (gap of batch 23)" has the lines (changed in
+     v0.1.196).
 8. **ACP read-write roots** (`8c372723c1`, v0.1.194). An ACP engine now
    starts with the read-write roots of its launch (`rw: launch.rw`,
    `server/drivers/acp/core.ts:528`). The process contract includes them,
@@ -550,7 +567,10 @@ text names the 2 GB Starter Cloud, which has no swap.
    than 6 hours or from another build reads it again, and each such read
    starts the engine CLI (`server/startup-model-catalog.ts:13-15`,
    `:224`). The comment says that one read takes 190 to 300 MB for
-   several seconds (`:154-155`).
+   several seconds (`:154-155`). The list is read again also when the
+   model config file of the engine is newer than the saved list (OpenCode
+   only, `cb418fb010`, v0.1.196). Item 2 of the section "Changes in
+   v0.1.196 to v0.1.198 (gap of batch 23)" has it (changed in v0.1.196).
    1. A larger box: as before, each refresh starts after the first engine
       read (`:158`).
    2. A small box: each refresh waits for the one before it in one queue
@@ -610,7 +630,208 @@ The writer checked these commits of the range too. They touch a file that
 this file cites, but they are not part of this update: `5cb1bf1b0d` wraps
 each engine in `withEngineGate` (`server/harness/registry.ts:20`, `:261`),
 and `b376a3cea9` adds the capability `nativeImageInput` (`:732`). Other
-readers own them.
+readers own them. Batch 24 read `5cb1bf1b0d` for this file: item 3 of the
+section "Changes in v0.1.196 to v0.1.198 (gap of batch 23)".
+
+## Changes in v0.1.196 to v0.1.198 (gap of batch 23)
+
+This section reads the range `26a102f16..68e42e6e61` (batch 24). The tags
+v0.1.195 and v0.1.197 are on release branches, so some commits of the
+range are main-branch copies of older commits (`progress.md`, batches 21
+and 22). Each line number in this section is at `741b0e8684`. The problem
+numbers are the rows of section 5 of [`../changelog.md`](../changelog.md),
+counted 1 to 17 as in the section "Changes up to `54a74441f` (v0.1.190)".
+
+`server/procs.ts`, `server/engine-stop.ts`, `server/engine-records.ts`,
+`server/drivers/claude-asks.ts`, `server/drivers/claude-sdk.ts`,
+`server/drivers/codex-warm.ts`, `server/drivers/codex-process.ts`,
+`server/drivers/claude-keepwarm.ts` and `server/drivers/acp/host.ts` did
+not change in this range.
+
+1. **The signed-in CLI engine `grokAgent` is back, with a task count
+   of its own**
+   (`9364a21d41`, v0.1.196). The engine `grokAgent` that v0.1.194 retired
+   is live again next to the SDK coding engine.
+   - `engineTasks(driverKind)` gives `grokAgent` 60 + 16 + the number of
+     CPUs, and each other engine 60 (`server/process-room.ts:14-21`). The
+     comment says the 16 threads are "counted on top of the generic
+     estimate, not measured" (`:14-16`). Test:
+     `server/process-room.test.ts`, "counts [the engine's] runtime threads, a
+     pre-warmed pool of 16 and a worker per CPU, beside every other
+     engine's usual size".
+   - Only the memory wrapper reads it, for the room of a new process
+     (`server/engine-memory.ts:889`). The number of turns that a pids
+     limit allows still divides by a flat 60 (`turnsUnder`,
+     `process-room.ts:45`). Two other checks also use the flat 60: the
+     first-frame watch (`engine-memory.ts:400`) and `shortOfRoom`
+     (`:698`). The wrapper passes its own count to `admit` (`:943-945`). So on a 16-CPU server, one `grokAgent`
+     turn holds 92 tasks in the room check, but the turn limit counts it
+     as 60 (from reading).
+   - The count is chosen by the name of the driver, not by a capability
+     of the driver.
+   - `ENGINE_PROCESS_KINDS` has `grokAgent` again
+     (`engine-memory.ts:57`). The search path has `~/.grok/bin` again, on
+     Linux and macOS and on Windows (`server/env-path.ts:32`, `:63`).
+   - The table of retired drivers keeps only Cursor
+     (`server/harness/registry.ts:142-143`). A saved `grokAgent` instance
+     loads as a live engine again.
+   - `grokAgent` does not use the retire path of item 2 of the v0.1.190 section.
+     At `741b0e8684` seven ACP drivers set `restartOnMcpChange`:
+     Antigravity, Cline, DeepSeek, Qwen, Hermes, Copilot and Command Code
+     (`server/drivers/antigravity.ts:204`,
+     `server/drivers/acp/cline.ts:120` and five more). The retire call is
+     at `server/drivers/acp/core.ts:416`. At `54a74441f` there were eight:
+     the Cursor driver, retired in v0.1.194 (`08555d2757`), was the eighth.
+   - Sections: 3.11 (point 3), 4.1. Problems: 6 (a removal reversed after
+     one release) and 12.
+2. **A newer model config reads the model list again** (`cb418fb010`,
+   v0.1.196). At a later start, a saved model list that is fresh and of
+   this build is used with no read only when the model config file of the
+   engine is not newer than the time of the list
+   (`server/startup-model-catalog.ts:222-226`). Only OpenCode gives that
+   time: the mtime of its `opencode.json`
+   (`server/drivers/acp/opencode-go.ts:791-797`, through
+   `acp/core.ts:363`). The saved list now carries the time when its read
+   began, so an edit during the read still counts as newer at the next
+   start (`startup-model-catalog.ts:118-126`, `:214-218`). Each such read
+   starts the engine CLI (item 3 of the v0.1.198 section). Test:
+   `server/startup-model-catalog.test.ts`, "stamps the saved list with the
+   time its refresh began, so a config edit during the refresh still
+   counts as newer". Problems: 4 and 15 (the config of the person changes
+   what the bots get).
+3. **A turn waits at the gate of its engine while the updater switches the
+   engine copy** (`5cb1bf1b0d`, v0.1.198). The release text: "A coding
+   engine's new copy takes over only while no turn on that engine is
+   starting."
+   - The registry wraps each instance in `withEngineGate`, inside the
+     memory wrapper (`server/harness/registry.ts:261`). The gate
+     (`server/engine-gate.ts`, 107 lines) has one turnstile for each
+     driver kind.
+   - A turn and an early start (`prestart`) pass `admit`
+     (`engine-gate.ts:89-92`, `:104`). While a switch holds the gate shut,
+     `admit` waits with no time limit of its own (`:43`). The switch opens
+     the gate when it is done or failed (`server/engine-updates.ts:291-292`,
+     `:330-331`). The step after the shut is local file work with no time
+     limit: renames of the new copy, and for npm the removal of the staging
+     folder (`server/engine-npm-update.ts:173-178`,
+     `server/engine-standalone.ts:845-877`). So the wait usually lasts
+     seconds (from reading, not measured).
+   - The updater shuts the gate only when no turn runs on any bot and no
+     process runs the engine copy (`engine-updates.ts:224-233`,
+     `:248-260`, `server/index.ts:809`). It tries each 15 s for up to 10
+     minutes (`engine-updates.ts:32-33`). A shut waits up to 60 s for the
+     starts already let in, then opens again and gives up
+     (`ENGINE_GATE_DRAIN_MS`, `engine-gate.ts:21`, `:57-61`).
+   - A Stop of a turn that waits at the gate is recorded and does not end
+     the wait (`:100-102`). The turn starts its engine on the new copy,
+     and then gets the interrupt (`:93`). So a stopped turn still starts
+     a process (from reading).
+   - The memory wrapper admits the turn before the gate
+     (`engine-memory.ts:951-956`). Where the turn gate is on, a turn that
+     waits at the engine gate keeps its place in the turn gate (from
+     reading).
+   - The gate wraps only `sendTurn`, `interruptTurn` and `prestart`
+     (`engine-gate.ts:84-105`). A keep-warm ping and a one-off background
+     call of the same engine do not pass it (from reading).
+   - Tests: `server/engine-gate.test.ts`, "holds a start while the
+     engine's copy switches, and lets it go once the switch is done",
+     "gives up a switch whose starts never settle by the drain deadline,
+     and lets new turns start again", "stops a turn the person stopped
+     while it waited at the gate, as soon as it starts".
+   - Sections: 3.5 (the Stop path), 3.11 (a new wait before the driver).
+     Problems: 1 (a wait with no limit of its own), 16 and 17 (the
+     updater holds the turns).
+
+The commits `9f2894e7fb` (the `versionCommand` probe of a custom ACP
+engine), `b1eed9b1cb` (This computer for the SDK coding engine only at
+Full access) and `61c2ebf2ef` (tests) touch a file that this file cites.
+They change no statement of this file.
+
+**Lines that moved** in `server/process-room.ts` (233 lines). The range
+adds 1 line at `:4` and 8 lines after `ENGINE_TASKS`. The file has its
+`ed8cb7278` numbers again, so the cites at `ed8cb7278` in sections 3, 4
+and 7 are correct at `741b0e8684`. The cites "at `26a102f16`" in the
+v0.1.195 section move like this:
+
+| Cite at `26a102f16` | At `741b0e8684` |
+|---|---|
+| `:12` (`ENGINE_TASKS`), `:12-18` | `:13`, `:13-27` |
+| `:20`, `:23` | `:29`, `:32` |
+| `:34-36`, `:34`, `:56`, `:92` | `:43-45`, `:43`, `:65`, `:101` |
+| `:98-102`, `:125-141`, `:144-158`, `:153` | `:107-111`, `:134-150`, `:153-167`, `:162` |
+| `:166`, `:217-224`, `:219` | `:175`, `:226-233`, `:228` |
+
+The cites of `server/procs.ts` (one line more after `:33`, `1257c5152e`)
+and of `server/drivers/acp/core.ts` stay at the commits that they name.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684` (141 commits, not
+merges, no tag yet). Each line number is at `741b0e8684`.
+`server/procs.ts` changes only its version texts (`1257c5152e`), and
+`server/engine-stop.ts`, `server/engine-records.ts`,
+`server/process-room.ts`, `server/drivers/session-idle.ts`,
+`server/drivers/codex.ts` and `server/drivers/claude-sdk.ts` do not
+change.
+
+1. **One more engine kind with its own processes** (`38138f8d0e`).
+   MiniMax Code (`mcode acp`) is an ACP engine, and
+   `ENGINE_PROCESS_KINDS` has `minimaxCodeAgent`
+   (`server/engine-memory.ts:58`). It counts 60 tasks. Section: 3.11.
+2. **A Claude ask that the SDK already withdrew opens no card**
+   (`b31aa2c54f`). An ask whose abort signal fired before it came gets the
+   system reply at once, as a late ask (`server/drivers/claude-asks.ts:51`).
+   Before, such an ask opened a card. Its abort listener never ran,
+   because the signal had fired already (`:61`, `:64`). So the card
+   waited for the person, the 15-minute limit of a permission, or the end
+   of the turn (from reading). Tests:
+   `server/drivers/claude-asks.test.ts`, "does not open a permission card
+   for an SDK callback whose signal already aborted", "settles an already
+   cancelled native question without opening a card or inventing an
+   answer". Sections: 3.9, 8 (point 6). Problems: 1 and 2.
+3. **Keep-warm pings start more processes beside a busy bot**
+   (`7724310fa8`, `e0c9e88c80`, `8a08cc1cba`). A keep-warm ping of Claude
+   runs a forked CLI with the MCP servers of the bot, in the box of the
+   bot, for up to 120 s (`server/drivers/claude-keepwarm.ts:9-16`, `:29`,
+   `:168-175`). The window of a ping holds the idle engine of its thread
+   (`server/cache-keepwarm.ts:214`, and 3.11 point 3 of the idle cap).
+   - A turn in another thread of the same bot no longer delays a ping
+     (`keepWarmBusy`, `cache-keepwarm.ts:66-72`, `server/index.ts:5166`).
+     So a ping can start its process tree while the bot works in another
+     thread.
+   - A ping that read and wrote no tokens runs once more after 60 s
+     (`cache-keepwarm.ts:146-149`, `:158-164`).
+   - A turn that a person did not start, or a routine run, ends the
+     window of its thread and releases the hold (`server/index.ts:5200`,
+     `cancelThread`, `cache-keepwarm.ts:218-224`).
+   - Sections: 3.11. Problem: 12.
+
+Commits that touch a cited file and change no statement here:
+`1257c5152e` (a reason code beside each English text of a version check,
+and the Devin folder on Windows), `3cb7826dba` (a model name),
+`da5d00b65c` (the Droid model list), `6e4b15e01c` (more than one turn at
+a time for a local model server), `4632e41b01` (SIGHUP reloads
+`config.json` on a headless POSIX server, and no longer ends it: for
+[`headless-server.md`](headless-server.md)).
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the report of the reader of the engines
+gap, and checked each cited line at `741b0e8684`. `server/procs.ts`
+moved since the cites of 3.1 and 3.3 were written.
+
+1. **Spawn options** (3.1 point 3): `windowsHide: true` on Windows and
+   `detached: true` on all other systems are now at
+   `server/procs.ts:435-436`. The run tag is at `:429-430`.
+2. **The Windows tree kill** (3.3): the branch is now
+   `server/procs.ts:681-716`. `taskkill /PID <pid> /T /F` is at `:699`,
+   the timer at `:697`, the success path at `:700-705`, and the fallback
+   to `child.kill()` at `:707-714`.
+3. **The device-code sign-in stops the whole tree on Windows.**
+   `stopChild` calls `killCliTree` first
+   (`server/drivers/device-auth.ts:380-381`). So on Windows the sign-in
+   CLI and its children stop with `taskkill /T`. Only when that fails does
+   the code call `child.kill("SIGKILL")` on the root (`:385`).
 
 ## 2. Files read completely
 
@@ -679,6 +900,23 @@ The update to `68e42e6e61` (v0.1.198), one reader, read completely at
 `acp/core.ts` (one line each), `server/cloud-home-start.ts` (`:50-86`), and
 the test diffs of `8520873f20`.
 
+The update to `741b0e8684` (batch 24), read completely at `741b0e8684`:
+`server/engine-gate.ts` (107), `server/startup-model-catalog.ts` (232),
+`server/drivers/claude-asks.ts` (161). Read completely as diffs, with the
+changed functions and their callers: `9364a21d41` (backend part:
+`process-room.ts`, `engine-memory.ts`, `env-path.ts`, `harness/registry.ts`,
+`runtime/capabilities.ts`, `index.ts`; the restored `acp/grok*.ts` files by
+search only), `cb418fb010`, `5cb1bf1b0d` (`engine-gate.ts`,
+`engine-updates.ts`, `harness/registry.ts`; `index.ts` by its changed
+lines), `38138f8d0e`, `1257c5152e`, `b31aa2c54f`, `7724310fa8`,
+`e0c9e88c80`, `8a08cc1cba`, `4632e41b01`, `9f2894e7fb`. Ranges at
+`741b0e8684`: `server/process-room.ts` 1-45 and 226-233,
+`server/engine-memory.ts` 55-58, 398-401, 535-538, 695-699, 875-975,
+`server/engine-updates.ts` 20-35, 220-335, `server/cache-keepwarm.ts`
+1-20, 60-72, 80-230, `server/drivers/claude-keepwarm.ts` 1-30, 110-180,
+`server/index.ts` 809, 5160-5205, `server/harness/registry.ts` 136-145,
+245-262, `server/drivers/acp/opencode-go.ts` 785-798.
+
 Read in ranges (the large files):
 
 - `server/drivers/claude.ts` (2,016): 1-60, 300-600, 760-1000, 1085-1100,
@@ -719,7 +957,7 @@ Read in ranges (the large files):
    `ENAMETOOLONG` before the start (`procs.ts:37-57`, `:413`). The Windows
    limit is 32,767 (`procs.ts:1-3`).
 3. Options: `windowsHide: true` on Windows. `detached: true` on all other
-   systems, so the engine leads its own session and group (`procs.ts:429-430`).
+   systems, so the engine leads its own session and group (`procs.ts:429-430`; at `741b0e8684` `:435-436`, see "Facts from the other readers of batch 24").
 4. On Linux and macOS, the environment gets `OMB_ENGINE_TAG` with the run tag
    of this server (`procs.ts:423-428`). Windows gets no tag.
 5. On Linux and macOS:
@@ -787,7 +1025,7 @@ The longest time is `timeoutMs` + 1 s. A process that left the group (for
 example with `setsid`) is stopped only if a capture saw it while it was still
 a descendant.
 
-### 3.3 Kill a process tree on Windows (`procs.ts:670-705`)
+### 3.3 Kill a process tree on Windows (`procs.ts:670-705`; at `741b0e8684` `:681-716`, see "Facts from the other readers of batch 24")
 
 1. If the root already exited, return `true` at once (`:670`). The
    descendants are not checked.
@@ -822,10 +1060,12 @@ only if all are gone (`:18-21`).
 Callers: Claude when its spawn settings change or at dispose
 (`claude.ts:1192`, `:2011`), and ACP when a session closes or at dispose
 (`acp/core.ts:398`, `:430`, `:1568`). At `54a74441f`, an ACP driver with
-`restartOnMcpChange` (eight drivers, now with Antigravity) retires the
+`restartOnMcpChange` (eight drivers, now with Antigravity, and seven at
+`741b0e8684`, without Cursor) retires the
 child instead, with `stopEngineTree(child, 0, 5_000)`, and the next turn
 waits for it (`acp/core.ts:387-397`, `:421-423`, `:1058-1064`, commit
-`be32e53f6`) (changed in v0.1.190). Claude Stop and Codex call
+`be32e53f6`) (changed in v0.1.190). The retire call is at `acp/core.ts:416`
+at `741b0e8684`. Claude Stop and Codex call
 `killCliTree` directly. `docs/comparison.md:85` (ours) says "Stop: close
 stdin, then terminate the group, then kill". That is true only for these
 callers. At `26a102f16`, Claude calls `stopEngineTree` when its spawn
@@ -906,6 +1146,11 @@ Error paths:
 - **A system stop** (watchdog, limits) goes through `turnStops`, not
   `personStops`, so it is not shown as the stop of the person
   (`index.ts:7016`, `:7023`).
+- **A Stop of a turn that waits at the engine gate** (from v0.1.198). The
+  gate records the Stop and passes it to the driver, which has no turn yet.
+  The turn waits until the updater ends its switch, starts its engine, and
+  then gets the interrupt (`server/engine-gate.ts:93`, `:100-102`, at
+  `741b0e8684`) (changed in v0.1.198).
 
 ### 3.6 Steer and queue never kill (`docs/specs/steer-sigterm-audit.md`)
 
@@ -1127,7 +1372,11 @@ dies (`engine-records.ts:1-2`).
 ### 3.11 How many engine processes can run
 
 The reference has five separate gates and one watchdog. A turn must pass
-each gate, in this order:
+each gate, in this order. At `68e42e6e61` a sixth wait comes after the
+turn gate and the room check: the gate of the engine copy, which holds a
+turn while the updater switches the copy (`server/engine-gate.ts:43`,
+item 3 of the section "Changes in v0.1.196 to v0.1.198 (gap of batch
+23)") (changed in v0.1.198).
 
 1. **Threads for each bot** (`bot-thread-limits.ts:5-30`). A thread here is a
    conversation, not an OS thread. The limit is 16 where the memory gate is
@@ -1155,7 +1404,11 @@ each gate, in this order:
      from 300 MB to 1,500 MB, and 700 MB before the first measure.
    - Processes: `ProcessBudget.short()` (`process-room.ts:107-111`). One
      engine counts 60 tasks, a browser 170, one more session 40, the server
-     40 (`:13-27`). A margin of 10 % (at least 32) stays free (`:43`).
+     40 (`:13-27`). A margin of 10 % (at least 32) stays free (`:43`). At
+     `741b0e8684` the engine `grokAgent` counts 60 + 16 + the number of CPUs
+     in this check, but the turn limit still counts it as 60
+     (`process-room.ts:14-21`, `:45`, `engine-memory.ts:889`) (changed in
+     v0.1.196).
    - When there is no room, the gate stops the engine that was idle longest,
      or waits. The only task is never held back (`engine-memory.ts:772`).
 4. **Codex start slots** (`codex-process.ts:6-67`). At most `max(2, CPUs)`
@@ -1225,7 +1478,7 @@ set.
 |---|---|---|
 | Process control on Windows | `taskkill /T /F` with a fallback that counts the exit of the root. `.cmd` shims resolved without a shell. A command-line limit of 30,000. Pipe names with the server pid and random suffixes (no pipe at `26a102f16`, changed in v0.1.195). No tree capture, no pid reuse check, no sweep. Codex puts a bot's MCP servers in the thread config, under the 32,767 cap (v0.1.195) | `procs.ts:670-705`, `env-path.ts:240-243`, `procs.ts:37-57`, `claude.ts:423-438`, `codex-mcp-mount.ts:12-14` |
 | Memory and the number of processes | Five gates and a watchdog (3.11). The three lines of `changelog.md` §7 are still correct | `codex-process.ts:11`, `bot-thread-limits.ts:5-18`, `process-room.ts:13-45` |
-| A turn or a wait that does not end | The turn gate and the Codex slot wait with no limit. A question ask has no limit (also at `26a102f16`, `claude-asks.ts:62`). The Stop route awaits `interruptTurn` with no limit. A stop that is not confirmed: Codex retries for 60 s, pi sends no `turn.completed`. At `26a102f16`, a Claude start-up has a limit of 5 minutes (`claude.ts:293`) | `engine-memory.ts:533-567`, `codex-process.ts:35-54`, `claude.ts:511`, `index.ts:2243`, `pi.ts:528-546` |
+| A turn or a wait that does not end | The turn gate and the Codex slot wait with no limit. From v0.1.198, the engine gate waits with no limit while the updater switches a copy, and a Stop does not end that wait (`engine-gate.ts:43`, `:93`, `:100-102`). A question ask has no limit (also at `26a102f16`, `claude-asks.ts:62`). The Stop route awaits `interruptTurn` with no limit. A stop that is not confirmed: Codex retries for 60 s, pi sends no `turn.completed`. At `26a102f16`, a Claude start-up has a limit of 5 minutes (`claude.ts:293`) | `engine-memory.ts:533-567`, `codex-process.ts:35-54`, `claude.ts:511`, `index.ts:2243`, `pi.ts:528-546` |
 | The same work done two times, or lost | An ask is finished once. A repeated id is denied (at `26a102f16` it gets a new UUID, `claude-asks.ts:52`, changed in v0.1.195). A late ask is answered, never dropped. A turn is not sent again after an answer. The `turnId` fence keeps a second Stop off the next turn. At `26a102f16`, nothing that Claude sends after a Stop is shown (`claude.ts:1157-1161`) | `claude.ts:500`, `:489-497`, `:475-488`, `:1673-1674`, `person-stops.ts:53-55` |
 
 Items of the release notes that this code does not have: "EPERM unlink"
@@ -1261,6 +1514,9 @@ them (section 9).
 | Hold after a refused start | 30 s | `process-room.ts:29` |
 | Life of a learned pids limit | 30 min | `process-room.ts:32` |
 | Tasks for one engine, browser, session, server | 60, 170, 40, 40 | `process-room.ts:13-27` |
+| Tasks for one `grokAgent` engine (from v0.1.196) | 60 + 16 + CPUs, in the room check only | `process-room.ts:14-21` (at `741b0e8684`) |
+| Drain of the engine gate before a switch (from v0.1.198) | 60,000 ms | `engine-gate.ts:21` |
+| Updater: wait for a free engine before a switch (from v0.1.198) | each 15 s, up to 10 min | `engine-updates.ts:32-33` |
 | Codex start slots | `max(2, CPUs)` | `codex-process.ts:8-12` |
 | Threads for each bot | 3 to 16, Starter 1 | `bot-thread-limits.ts:5-30` |
 
@@ -1430,7 +1686,7 @@ exist yet, and the plan asks for it before step 9.
 | Restart sweep | `engine-records.ts`, POSIX only | Not planned |
 | Permission broker | Unix socket or named pipe for the Claude CLI (`claude.ts:441-593`). At `26a102f16`, SDK callbacks inside the server process (`claude-asks.ts:117-160`) (changed in v0.1.195) | Step 10. Our first engine with requests is ACP (step 9), which sends them on JSON-RPC. No socket |
 | Late ask, repeated id | Answered at once, denied (`claude.ts:475-497`). At `26a102f16`: answered at once, a new UUID (`claude-asks.ts:51-52`) (changed in v0.1.195) | Not planned |
-| Process gates | Five gates (3.11) | `changelog.md` §7: a proposal for one gate. `plan/README.md:377` says "None. It comes with step 9" |
+| Process gates | Five gates (3.11). From v0.1.198 also the gate of the engine copy (`engine-gate.ts`) | `changelog.md` §7: a proposal for one gate. `plan/README.md:377` says "None. It comes with step 9" |
 | Environment of the engine | All of `process.env` less a list (`acp/core.ts:333-346`) | P61: an allow-list |
 | Fake engine | Many environment variables (`fake-claude-cli.ts:2-102`) | P63: one typed script file |
 
@@ -1642,6 +1898,32 @@ feature:
     checked.
   - The bot box changes in the range (`server/bot-box/box.ts`,
     `broker-mcp.ts`, `egress-gate.ts`) were not read.
+- The update to `741b0e8684` (2026-12-07, batch 24):
+  - The effects of the engine gate are from reading: a stopped turn still
+    starts its engine after the switch, a turn at the gate keeps its place
+    in the turn gate, and a keep-warm ping or a one-off call does not pass
+    the gate (`withEngineGate` spreads `...adapter`,
+    `server/engine-gate.ts:84-105`). Nobody ran them.
+  - That a Claude ask with an aborted signal opened a card that stayed
+    open before `b31aa2c54f` is from reading `claude-asks.ts:51-66`.
+  - The extra 16 threads of the engine `grokAgent` are "not measured" in the
+    reference itself (`server/process-room.ts:14-16`).
+  - The restored files `server/drivers/acp/grok*.ts` (about 1,000 lines)
+    were read only by a search for spawn, kill and stop calls. Only
+    `grok-sign-in.ts:20` starts a program (`execCli` with a time limit).
+  - The UI parts of `9364a21d41` and `5cb1bf1b0d` were not read.
+  - 67 commits of `26a102f16..741b0e8684` change a process path
+    (`server/drivers`, `server/harness`, `server/runtime`,
+    `server/engine-*.ts`, `server/cli-*.ts` and each cited file). Their
+    diffs were scanned for the words of a process life (kill, spawn,
+    SIGTERM, interrupt, retire, idle, tasks). The commits with no hit were
+    not read for this file. Three commits with one or two hits
+    (`464a8dcacc`, `37ad3184ba`, `9165ea9c54`) hit those words outside a
+    process life. The commits that change no such path were not read.
+  - The length of the switch step after the engine gate shuts is from
+    reading, not measured.
+  - What the server-side free of a busy thread (`host/idle-threads.ts`)
+    does to a turn that still waits at the engine gate.
 - The update to `68e42e6e61` (2026-12-06):
   - The numbers of the commit text (4 idle engines on a 2 GB Cloud before,
     the lab times) were not measured. Only the code was read.

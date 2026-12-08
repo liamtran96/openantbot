@@ -19,7 +19,9 @@ file.
   2026-12-02 to `b73c43d5e` (the tag v0.1.192). Updated to `eb9059671`
   (the tag v0.1.193). Updated on 2026-12-05 to `26a102f16` (the tag
   v0.1.195): see the last two sections. P777 is marked "Overtaken by
-  v0.1.195".
+  v0.1.195". Updated on 2026-12-07 to `741b0e8684` (upstream `main`,
+  after v0.1.198): the last section has new facts for P33 and P1017, and
+  P1723.
 
 ## Proposals
 
@@ -538,3 +540,61 @@ of
     tools. So merge P1659 into P1654 as its `Bytes` value. P1654 is close to
     P1492 (one menu for each engine), so the author can decide them as
     one.
+
+## New facts and proposals from the update to `741b0e8684` (after v0.1.198)
+
+Each line in this section is at `741b0e8684` (upstream `main`,
+2026-12-07). The commit `c35180ff2f` is in no tag yet. The source is the
+section "Changes up to `741b0e8684` (after v0.1.198)" of
+[`../research/features/chat-driver-tool-calls.md`](../research/features/chat-driver-tool-calls.md).
+The main session gives the P-numbers.
+
+### New facts for proposals that exist
+
+- **P33.** One more part of the tool loop of the reference: the provider
+  reasoning blocks of a reply go back with the assistant message of the
+  next round (`server/drivers/openai-chat.ts:171-178`). Since
+  `c35180ff2f` the stream reader first joins the fragments of a streamed
+  text or summary block (`server/drivers/openai-chat-protocol.ts:94-116`,
+  `openai-chat.ts:355`). Options a and b of P33 must keep these blocks for
+  each round. P1723 follows the reference for the join.
+- **P1017.** A `ToolRound` must carry the reasoning blocks of its
+  assistant message too. The fixture of the reference refuses the next
+  round when the blocks differ from the blocks of the reply
+  (`server/drivers/openai-chat-tools.test.ts:964-966`).
+
+### New proposals
+
+- **P1723 (plan, step 12, through gap P33). Join streamed reasoning
+  fragments into whole blocks. Never join to an encrypted block or to a
+  block that already has a signature.**
+  - Kind: follows the reference.
+  - The reference (`server/drivers/openai-chat-protocol.ts:94-116`):
+    1. Only the stream reader joins. A reply that comes as one JSON body
+       keeps its blocks (`openai-chat.ts:307-308`).
+    2. A `reasoning.text` or `reasoning.summary` fragment joins the last
+       block when the type is the same, the last block has no
+       signature, and `index`, `id` and `format` do not differ
+       (`:103-106`).
+    3. A field that the new fragment leaves out keeps the value of the
+       block (`:108-110`). A late delta with only a signature joins the
+       open block and closes it.
+    4. An encrypted block never joins.
+  - In our port the block is a type, for example
+    `ReasoningBlock { kind, identity, text, signature, opaque }`, and the
+    join is one pure function. Port the test table of the reference as
+    cases (`server/drivers/openai-chat-protocol.test.ts:210-265`,
+    `server/drivers/openai-chat-tools.test.ts:929-977`).
+  - Why: the reference added this after v0.1.198. Before, the next round
+    sent each fragment as its own block. In the test, a strict provider
+    refuses that request after the tool ran.
+  - Sub-option, a judgment call: count the size limit on the joined
+    blocks, not on the raw fragments. **Problem in the reference:** the
+    limit of 4,000,000 characters counts the JSON of each delta before
+    the join, with the type, format and index that each delta repeats
+    (`openai-chat-protocol.ts:17-19`, `:99-100`). So a long trace can fail
+    the turn with "provider reasoning details exceeded the size limit"
+    while the joined blocks are much smaller. Inferred from the code. No
+    test and no release note shows it. No theme of `changelog.md`
+    section 5 names it, so the author can keep the reference.
+  - Changes: P33, P1017, step 12.

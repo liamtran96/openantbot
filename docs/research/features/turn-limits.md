@@ -306,7 +306,7 @@ field `maxTurnToolCalls` did not change (`chat.ts:147`, `:539`, `:769`).
 | A local model reply cut by a full context gets one recovery between two tool rounds. The prompt shrinks to 50 % of its room, the model gets a note, and the driver emits `turn.retrying` with `reason: "context_full"`. A second cut before the next tool round fails the turn. Before, a cut reply with tools failed the turn at once. The release note says "a reply cut off by a full context is retried once". The code allows one recovery after each tool round, so a long turn can recover more than one time. Section 5: "A turn or a wait that does not end" | `cef239717f` | v0.1.194 | `chat.ts:534`, `:606-607`, `:708-716`, `:771`; `room.ts:12`, `:48-55`, `:113-116` | 3.3, 3.8, 4 |
 | A full shared cache of a local server (the words of llama.cpp b12110) gets at most 2 retries in one round (one model request with its resends), after 1 s and 3 s, each ±25 %. The driver emits `turn.retrying` with `reason: "overloaded"`. It retries only when the prompt fits the window and no answer text streamed | `cef239717f` | v0.1.194 | `chat.ts:587`, `:656-661`; `server/drivers/retry.ts:6`, `:9`, `:239-243`; `room.ts:57-62`, `:108-111` | 3.3, 4 |
 | Before each request of a local model, the driver trims the prompt so that a part of the window stays for the reply. It runs at most 6 trim rounds, down to 70 % of the budget. With no known window, it does not trim | `cef239717f`, `367bcff4ab` | v0.1.194 | `room.ts:10-13`, `:42-46`, `:78`, `:103-107`; `chat.ts:553`, `:589-590` | 3.3 |
-| Requests of local models to one server go one at a time, in the order they came (`AT_ONCE = 1`, the key is the origin of the URL). The wait has no time limit, sends no event, and starts before the idle timer. A stop of the turn ends the wait | `cef239717f` | v0.1.194 | `server/drivers/local-server-queue.ts:4`, `:10-12`, `:15-40`; `chat.ts:219-230`, `:410` | 3.3 (item 7) |
+| Requests of local models to one server go one at a time, in the order they came (`AT_ONCE = 1`, the key is the origin of the URL). The wait has no time limit, sends no event, and starts before the idle timer. A stop of the turn ends the wait | `cef239717f` | v0.1.194 | `server/drivers/local-server-queue.ts:4`, `:10-12`, `:15-40`; `chat.ts:219-230`, `:410` (moved after v0.1.198: see "Changes up to `741b0e8684`", item 1) | 3.3 (item 7) |
 | One tool menu decides the tool list of the chat driver. No server is cut: each tool that is not listed goes behind the tool search. The listed tools beyond the core servers may take at most 10 % of the context window (at 4 characters a token, at most 100,000 characters, 128,000 tokens when the window is not known). This share applies also to a provider with no count limit. Section 5: "The size of the tool list of one turn" | `dfd5e0fe70` | v0.1.195 | `server/mcp-tool-menu.ts:9-11`, `:36-39`, `:45-71`; `mcp.ts:631-661`; `chat.ts:563` | 3.7 (items 2-5) |
 | The tool-limit notice goes out only when the model calls a tool that is not in the list, one time in a turn. Before, it went out at the start of each turn | `6315200f50` | v0.1.194 | `chat.ts:566`, `:632`, `:844-847`; `server/drivers/chat-mcp-notices.ts:29-31`, `:60-66` | 3.7 (item 5), 4 |
 | A turn of the chat driver has at most 100 configured MCP servers, and the built-in servers do not count. Configured servers start 8 at a time. Before, the limit was 32 servers in all. The release note says "up from 20 per bot": the 20 was the limit of the bot settings tool | `b13a408317` | v0.1.195 | `mcp.ts:88`, `:556`, `:742-744`; `server/mcp-registry.ts:117`; `server/drivers/agents-catalog.ts:417` | 3.7 (last list) |
@@ -417,7 +417,7 @@ release branch are left out. The report
 
 | Change | Commit | Tag | File and line | Sections it changes |
 |---|---|---|---|---|
-| The tool list of the Antigravity CLI engine no longer relies on the cut of the CLI. Before, a list over its share kept each tool at its shortest, and the CLI dropped the largest tools first. That cut takes the protected tools first, because they stay whole. Now the product leaves out its own largest tools that are not protected, until the list fits its share. Section 5: answers "The size of the tool list of one turn" | `d127b14d0d` | v0.1.196 | `server/tool-list-budget.ts:1-11`, `:24`, `:51-54`, `:239-257`, `:261-264`; `server/drivers/session-tool-budget.ts:92-93`; `server/drivers/own-mcp-session-budget.ts:90-93` | 3.7 |
+| The tool list of the Antigravity CLI engine no longer relies on the cut of the CLI. Before, a list over its share kept each tool at its shortest, and the CLI dropped the largest tools first. That cut takes the protected tools first, because they stay whole. Now the product leaves out its own largest tools that are not protected, until the list fits its share. Section 5: answers "The size of the tool list of one turn" | `d127b14d0d` | v0.1.196 | `server/tool-list-budget.ts:1-11`, `:24`, `:51-54`, `:239-257`, `:261-264`; `server/drivers/session-tool-budget.ts:92-93` (now `:104-107`: see "Changes up to `741b0e8684`", item 2); `server/drivers/own-mcp-session-budget.ts:90-93` | 3.7 |
 
 **The tool budget of the Antigravity CLI engine (`d127b14d0d`)**
 
@@ -481,6 +481,45 @@ cite. The other commits of both ranges change no limit of this file.
 | `server/routes/config.ts:677-678` (`null` removes `maxTurnToolCalls`) | `:712` |
 | `docs/self-hosting.md:1790-1793` (no guard on API models) | `:1888-1890` |
 | `server/harness/registry.ts:261` (the engine gate) | `:261` (no move) |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Range `68e42e6e61..741b0e8684` (upstream main on 2026-12-07, no tag
+yet). Each line of the reference here is at `741b0e8684`. The limits reader found that none of its
+four commits changes this file. The lead added these facts from the other
+readers of batch 24, and checked each cited line at `741b0e8684`.
+
+1. **The local server queue has a slot count that has no effect yet**
+   (`6e4b15e01c`, found by the chat reader).
+   - The chat driver now calls
+     `localServerTurn(options.apiUrl, signal, options.localConcurrency)`
+     (`server/drivers/openai-chat.ts:222`).
+   - `AT_ONCE = 1` is now at `server/drivers/local-server-queue.ts:7`.
+     The slot test is `running < Math.max(1, atOnce)` (`:25`). The wait
+     is at `:26-36`, and it still has no time limit and no event.
+   - `decodeConfig` drops `localConcurrency`
+     (`server/drivers/openai-compat.ts:180-212`). So each origin still
+     serves one request at a time. See
+     [`driver-contract.md`](driver-contract.md), "Changes up to
+     `741b0e8684`", item 5.
+2. **Antigravity moves the person's relays to a tool search before it
+   cuts tools** (`eff5af5beb`, found by the tools-context reader). Over
+   the budget, the session serves the person's own MCP servers through a
+   tool search, the largest first, until the session fits
+   (`server/drivers/session-tool-budget.ts:110-123`). The old cite
+   `session-tool-budget.ts:92-93` is now `:104-107` (`yields`).
+   [`agent-tools.md`](agent-tools.md), "Changes up to `741b0e8684`",
+   item 2, has the details.
+3. **The browser script tool has its own deadlines** (`a4962d2749`,
+   found by the tools-context reader). A script runs for 45 s by default
+   and 50 s at most, with 5 s of grace
+   (`server/browser/script-tool.ts:20-24`). A wait step runs for 15 s by
+   default (`:32`). [`agent-tools.md`](agent-tools.md), item 4, has the
+   tool.
+4. **A paid-plan refusal holds the engine as signed out** (`c432fe4df9`,
+   found by the engines and turn-lifecycle readers). See
+   [`recovery-and-pausing.md`](recovery-and-pausing.md), "Changes up to
+   `741b0e8684`", item 2.
 
 ## 2. Files read completely
 
@@ -712,7 +751,8 @@ is gone. The commit that removed the step limit names them
    request first waits for its turn on the server, one request at a time.
    This wait has no time limit and starts before the idle timer
    (`openai-chat.ts:219-230`, `server/drivers/local-server-queue.ts:4` at
-   `26a102f16`). (changed in v0.1.198) A turn on any driver first passes
+   `26a102f16`; moved after v0.1.198, see "Changes up to `741b0e8684`",
+   item 1). (changed in v0.1.198) A turn on any driver first passes
    the engine gate. It waits there, with no time limit, while the updater
    switches in a new copy of that engine (`server/engine-gate.ts:41-51` at
    `68e42e6e61`).

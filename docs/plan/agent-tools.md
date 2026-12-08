@@ -978,3 +978,33 @@ batch 23".
     P1657 follows the reference, and P1655 makes the capability one enum
     that each reader matches in full. So merge P1657 into P1655, which
     repeats P1601.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist
+
+Each line of the reference here is at `741b0e8684` (upstream main,
+2026-12-07). The research file has the section "Changes up to
+`741b0e8684` (after v0.1.198)".
+
+- **P1492 (one tool menu for each engine).** The reference moves one more
+  engine part of the way. On the native Antigravity CLI, a session over
+  its budget now moves a relay of the person's own server to a tool
+  search, largest first, until the session fits (commit `eff5af5beb`,
+  `server/drivers/session-tool-budget.ts:110-123`). Connected apps and
+  the reference's own servers never go to a search (`CORE_SERVERS`,
+  `:29`; `canSearch`, `:156-160`). A relay that cannot search still loses
+  its largest tools. ACP engines still cut by prefix. So the problem of
+  P1492 is smaller but still true.
+- **P1492, the notice.** The Gemini fit now names the tools whose schema
+  it trimmed, in a log line only (commit `066cf68d62`,
+  `server/tool-schema-profile.ts:463-467`). The model still gets no
+  notice. Our menu tells the bot.
+- **The size of the agents tool list.** `app_settings` gets the actions
+  `about` and `doctor` (commit `2c91b4e170`). Each golden profile grows by
+  91 bytes; the default profile is 64,118 bytes. The cue cap goes from 512
+  to 640 bytes (`server/drivers/agents-tool-cues.ts:1`). Our byte budget
+  of the agents list must count such growth (a test of the size, as the
+  reference does with its goldens).
+- **The xAI chat API.** The driver gets the computer and browser servers
+  by the capability `computerUse` (`server/drivers/grok.ts:49-50`;
+  `server/drivers/openai-chat.ts:936-937`). This follows our rule: a
+  capability flag, not a driver name.

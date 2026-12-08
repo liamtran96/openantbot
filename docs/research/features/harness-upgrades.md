@@ -659,6 +659,28 @@ cites were already off at `26a102f16`.
 | `server/store.ts:1236-1250` (`patchMessage`) | starts at `:1221` |
 | `DESIGN.md:59` (the rule for Undo) | `:74` |
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Range `68e42e6e61..741b0e8684` (upstream main on 2026-12-07, no tag
+yet). Each line of the reference here is at `741b0e8684`. The limits reader found that none of its
+four commits changes this file. The lead added these facts from the other
+readers of batch 24, and checked each cited line at `741b0e8684`.
+
+1. **A version pin for MiniMax Code** (`38138f8d0e`, found by the acp
+   reader). `minimaxCodeAgent` has the target 0.8.2, the minimum 0.8.2 and
+   the ACP arguments `["acp"]` (`server/engine-versions.ts:32`).
+2. **A busy server delays each engine switch** (found by the process
+   reader; a fact at `741b0e8684`, not a change of the range).
+   - The updater counts an engine as in use when any turn of any bot
+     runs, or when a live process runs one of its copies
+     (`server/engine-updates.ts:224-233`, `server/index.ts:809`).
+   - It waits up to 10 minutes and checks again each 15 seconds
+     (`server/engine-updates.ts:32-33`).
+   - A turn that comes to the shut engine gate waits with no limit of its
+     own (`server/engine-gate.ts:43`).
+     [`engine-process-lifecycle.md`](engine-process-lifecycle.md) has the
+     Stop problem of that wait, and P1717.
+
 ## 2. Files read completely
 
 Seven subagents read the files. Each one read its group of files completely,

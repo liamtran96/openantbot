@@ -19,6 +19,8 @@ file.
   v0.1.193): see the sections of that update. Updated on 2026-12-05 to
   commit `26a102f16`, the tag v0.1.195: the last two sections have the new
   proposals and the new facts of the local model changes of v0.1.194.
+  Updated on 2026-12-07 to `741b0e8684` (upstream `main`, after
+  v0.1.198): the last section has new facts for P1420 and P14, and P1722.
 
 ## Proposals
 
@@ -593,3 +595,75 @@ Each line in this section is at `26a102f16`.
     `:825-828`.
   - `openai-chat.ts:243` (P14) is now `:248`.
   - `openai-chat.ts:554-557` at `54a74441f` (P1022) is now `:560-563`.
+
+## New facts and proposals from the update to `741b0e8684` (after v0.1.198)
+
+Each line in this section is at `741b0e8684` (upstream `main`,
+2026-12-07). The two commits of the range are in no tag yet. The source
+is the section "Changes up to `741b0e8684` (after v0.1.198)" of
+[`../research/features/chat-streaming.md`](../research/features/chat-streaming.md).
+The main session gives the P-numbers.
+
+### New facts for proposals that exist
+
+- **P1420.** The reference took one part of this proposal, and the part
+  does not work yet.
+  - `6e4b15e01c` adds a config field `localConcurrency` to a connection
+    of the generic service: the number of requests that its local server
+    serves at one time (`server/drivers/openai-compat.ts:121-124`). The
+    line for each local server takes it as its slot count
+    (`server/drivers/local-server-queue.ts:20`, `:25`,
+    `server/drivers/openai-chat.ts:222`). The default stays 1
+    (`local-server-queue.ts:7`). This is the "number of slots for each
+    endpoint" of P1420, but it is a field of the config, not a fact of
+    the catalog.
+  - From the code: `decodeConfig` does not copy the field
+    (`openai-compat.ts:180-212`), and the registry makes each instance
+    from the decoded config (`server/harness/registry.ts:257`, `:261-266`).
+    So each local origin still has one slot. P1722 below covers this.
+  - The rest of the problem line of P1420 stays true: the wait has no
+    limit of its own and sends no event (`local-server-queue.ts:26-36`),
+    and a text job waits in the same line.
+  - The cite `server/drivers/local-server-queue.ts:4` of P1420 is now
+    `:7`, and `:20-30` is now `:26-36`. The cite
+    `server/drivers/openai-chat.ts:219-230` is now `:222-233`.
+- **P14.** The idle timer still starts after the wait for a slot. The
+  call is now `server/drivers/openai-chat.ts:222`. The timer is at
+  `:225-230` (`:222-227` at `26a102f16`), and it starts at `:232`.
+
+### New proposals
+
+- **P1722 (plan, step 5, with P1420). The slot count of a local endpoint
+  is one checked value, and a test goes from the saved config to the
+  line.**
+  - Kind: better than the reference.
+  - **Problem in the reference:** a person who sets
+    `localConcurrency: 8` for an oMLX or vLLM server still gets one
+    request at a time. The config type has the field and the runtime
+    reads it (`server/drivers/openai-compat.ts:121-124`, `:477`), but
+    `decodeConfig` builds a new object without it
+    (`openai-compat.ts:180-212`). The new tests call the line directly
+    (`server/drivers/local-server-queue.test.ts:5-42`), so no test sees
+    the drop. Also, two instances with the same origin share one count,
+    and each request compares the count with the value of its own
+    instance (`local-server-queue.ts:11-15`, `:25`). So one instance with
+    a high value can pass the one slot that another instance needs for a
+    llama.cpp server. Theme of `changelog.md` section 5: "One slow or
+    stuck part blocks all the others" (v0.1.114, v0.1.136, v0.1.153,
+    v0.1.177, v0.1.178, v0.1.184): the commit aims at it, and the
+    dropped field leaves it open. The dropped field itself is in no
+    release note. This part is a judgment call.
+  - What:
+    1. The slot count is a field of the endpoint in the catalog of the
+       connection (P1420), an integer from 1 to a fixed maximum. The
+       decode refuses another value with a typed error.
+    2. The line has one count and one value for each origin. Two
+       connections that name one origin with two values are a typed
+       error at load, not a silent mix.
+    3. A test loads a saved config with a slot count of 4, starts five
+       requests against a fake server, and checks that four run and one
+       waits.
+  - Why: a setting that is saved and then dropped looks like a fix to
+    the person and does nothing. Our decode of a config is one typed
+    function, so a test can cover the whole path.
+  - Changes: P1420, PR 5.4, the endpoint fields of the catalog in step 5.

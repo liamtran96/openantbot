@@ -17,6 +17,10 @@ port is `bot-engine`: step 9 of [`../../plan/README.md`](../../plan/README.md)
 
 - **Reference commit:** seven commits. Updated on 2026-12-06 to commit
   `2bd09a761d`, the tag v0.1.197.
+  - `741b0e8684` (upstream main, 2026-12-07, after v0.1.198): the changes
+    of the section "Changes up to `741b0e8684` (after v0.1.198)", which
+    reads four commits of `68e42e6e61..741b0e8684`, and its table of moved
+    lines.
   - `2bd09a761d` (the tag v0.1.197): the changes of the section "Changes
     up to `2bd09a761d` (v0.1.197)", which reads the range
     `26a102f16..2bd09a761d`, and its table of moved lines.
@@ -353,7 +357,8 @@ These commits of the range change no statement of this file:
 
 1. Droid puts a custom model with its `apiKey` into `~/.factory/settings.json`
    (`droid.ts:88-97`). Hermes puts a provider block with its `api_key` into
-   `config.yaml` (`hermes.ts:39-50`, `:85`). OpenCode puts the provider
+   `config.yaml` (`hermes.ts:39-50`, `:85`; `:39-62` at `741b0e8684`, see
+   "Changes up to `741b0e8684`", item 3). OpenCode puts the provider
    `apiKey` into `opencode.json` (`opencode-go.ts:440`).
 2. Each write passes `mode: 0o600`, then calls `chmodSync(path, 0o600)` and
    ignores its error. The comment: "the mode applies only when the write
@@ -369,7 +374,8 @@ These commits of the range change no statement of this file:
    into `config.toml` with no file mode (`kimi.ts:434`, `:456`, `:458`).
    The steering engine also writes `api_key` into its `config.toml` with no file
    mode (`grok.ts:247`, `:251`). Only its staged write sets 0600
-   (`grok.ts:408`).
+   (`grok.ts:408`). (At `741b0e8684`: `grok.ts:248`, `:252`, staged
+   `:413`.)
 
 ## Changes up to `54a74441f` (v0.1.190)
 
@@ -1083,6 +1089,201 @@ Cited lines that move by `68e42e6e61`:
 | `server/chat-notices.ts:119-120` (item 3 of the section of v0.1.195) | `:120-121` |
 | `server/harness/registry.ts:139-142`, `:141` (the retired table and the Cursor reason) | `:141-144`, `:143` |
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads four commits of `68e42e6e61..741b0e8684`:
+`da5d00b65c` (#8630, Droid), `38138f8d0e` (#8638, MiniMax Code),
+`33d60c78b6` (#8826, Hermes) and the `server/drivers/acp/` part of
+`1257c5152e` (#8664, Devin). Each line number is at `741b0e8684` (upstream
+main on 2026-12-07, after the tag v0.1.198). Paths without a folder are in
+`server/drivers/acp/`. The changes of the core are in
+[`acp-core.md`](acp-core.md), section "Changes up to `741b0e8684` (after
+v0.1.198)".
+
+1. **Droid lists the whole model catalog of the installed CLI** (commit
+   `da5d00b65c`).
+   - `builtInModels` runs `droid exec --help` with a limit of 15 s
+     (`droid.ts:121-130`). The help needs no sign-in. The commit message
+     says that CLI 1.27.0 lists 61 models. Before, the list had 10 fixed
+     models.
+   - `parseDroidHelpModels` (`droid-catalog.ts:23-44`) reads the rows
+     `<id>  <name>` under "Available Models:". The row with " (default)"
+     gives the default (`:36-38`, `:43`). The rows under "Model details:"
+     give the effort values of each model that supports reasoning
+     (`:25-30`). The parser joins the two parts by the model name, not by
+     the id (`:39`). The format is the help text of CLI 1.27.0 (`:1-3`).
+   - When the help lists no model (an older CLI), the parser returns
+     `null`, and the adapter uses the 10 fixed models (`droid.ts:127`,
+     `:180-195`).
+   - A failed probe rejects (`droid.ts:126`). `resolveModels` awaits the
+     probe outside its `try` (`:133`, `:135-154`). So a failed probe also
+     drops the custom models of the person's `settings.json` and the local
+     models (`mergeLocalInject`, `:155`). The start-time read then keeps
+     the saved list (`server/startup-model-catalog.ts:206-207`, `:216-218`,
+     `:229`). Read from the code, not run.
+   - The probe cache keeps only a probe with exactly one argument
+     (`server/cli-probe-cache.ts:147`). `["exec", "--help"]` has two, so
+     each model read starts the CLI again.
+   - `modelVariants` is now true (`droid.ts:223-224`). The effort values
+     of the help become the variants of each model. The core sends a
+     picked variant through the effort config option of the session
+     (`core.ts:1254-1259`). When the session offers no such option,
+     `variant()` throws "<engine> does not advertise variant <id> for this
+     model" (`session-model-controls.ts:88-95`). The picker reads the
+     variants from the help, and the check reads them from the session. So
+     a CLI whose help lists efforts but whose session has no effort option
+     fails each turn with a variant. Read from the code, not run.
+   - `configureSession` (`droid.ts:230-240`) sets the mode on each session:
+     `normal`, or `auto-high` at Full access (`:177-178`, `:231-232`). It
+     sets the model through the config option `model` when the session
+     offers it, else through `session/set_model` (`:235-239`).
+     `applySetting` does not read the reply (`:159-173`). The model check of
+     the core then compares the request with itself on the `set_model`
+     path ([`acp-core.md`](acp-core.md), item 2 of the new section).
+   - A turn with no model gets `MODELS.default`, `claude-opus-5`
+     (`droid.ts:233`, `:182`). It does not get the default of the help or
+     of the person's settings.
+   - Test: `droid-catalog.test.ts` (201 lines).
+2. **MiniMax Code is a new built-in ACP engine** (commit `38138f8d0e`,
+   `minimax-code.ts`, 130 lines). It is not the MiniMax chat engine
+   (`server/drivers/minimax.ts`, driver kind `minimax`).
+   - The CLI is `mcode acp`, npm `@minimax-ai/code`, checked against 0.8.2
+     (`minimax-code.ts:1-13`). The version pin is 0.8.2, with the minimum
+     0.8.2 (`server/engine-versions.ts:32`). The install needs Node
+     (`minimax-code.ts:93-102`). The default fleet and the product fleet
+     have the instance `minimaxCode` (`server/instance-fleets.ts:44`, `:82`).
+     The runtime table gives it `resume: true`
+     (`server/runtime/capabilities.ts:37`).
+   - **Sign-in.** `initialize` offers no auth method, so
+     `pickAuthMethod` returns `null` and `authFailure` is `continue`
+     (`:109-111`). The engine counts as signed in when one of these is true
+     (`:62-65`):
+     - `config.yaml` of the data folder has `minimaxModelSource:
+       minimax_api_key` and a nonempty `apiKey` under `minimax_api`. A
+       regular expression reads the text (`:39-49`).
+     - A file named `auth.json`, `auth-state.json` or `credentials.enc` is
+       under `<data dir>/auth`, at most four folders down (`:32-33`,
+       `:51-60`). The check reads names only, so an expired sign-in counts
+       as signed in. Read from the code, not run.
+   - The data folder is `$MINIMAX_DATA_DIR`, else `~/.minimax` (`:35-37`).
+     No engine home entry names it (a grep of `server/engine-homes/`). A key
+     in the environment does not count (`:9`; test
+     `minimax-code.test.ts:87`). The record has no `credentialEnv`, so the
+     core deletes `MINIMAX_API_KEY` (`server/credential-env.ts:92`;
+     `core.ts:341-344`).
+   - **Errors.** The error -32000 with "authentication required" or
+     "mcode login" is `invalid_credentials` (`:73-78`). Another account
+     refusal names the plan and the balance (`:80-83`).
+   - **Models.** The static list has only `agent-default`, which keeps the
+     model that the person chose in the CLI (`:22-24`). The live list
+     comes from the shared discovery session (`:67-71`).
+     `resolveModelsOnCreate` is `false`, because each fleet has this
+     instance (`:105-106`). `selectModel` uses the option `model`
+     (`:107`). `modelVariants` is true (`:108`): the session offers
+     `thinkingEffort` with the category `thought_level` (`:11-13`).
+     `images` is true (`:91`).
+   - **Approval.** The CLI opens each session in the mode `auto` (`:11-12`,
+     `:28`). `configureSession` sets `permissionMode` on each turn:
+     `default` (Ask), or `bypassPermissions` at Full access (`:30-31`,
+     `:115-116`). It throws unless the reply echoes the value in its
+     `configOptions` (`:117-125`). So the levels Auto and Edits also run as
+     Ask (test `minimax-code.test.ts:118-129`), and a reply with no echo
+     stops the turn before the prompt (`:131-137`).
+   - **Tools.** A tool selection is refused for this engine
+     (`shared/tool-scope-support.ts:8-9`; the core check is in
+     [`acp-core.md`](acp-core.md), item 3 of the new section). The reason:
+     the CLI also loads the servers of its own user `mcp.json` and of the
+     workspace `.mcp.json`. The adapter does nothing to turn them off (no
+     `mcp` in `minimax-code.ts`). So off a Team Cloud, a turn with no tool
+     selection gets the MCP servers that the person set up in the CLI, and
+     the tool list of the turn grows by an unknown number. Read from the
+     code, not run. The path of the user `mcp.json` is not in the adapter.
+   - The adapter sets no `restartOnMcpChange` and no `steer`.
+3. **Hermes writes its local provider only inside the section
+   `providers:`** (commit `33d60c78b6`).
+   - Before, `upsertHermesProvider` looked for the host line in the whole
+     `config.yaml`. A key such as `ollama:` under another section was
+     replaced (the new test in `server/drivers/local-inject.test.ts`).
+   - Now it finds the line `providers:` (`hermes.ts:42`). The section ends
+     at the next line that starts with a character that is not a space and
+     not `#` (`:48-49`). The host is looked for only inside the section
+     (`:50-51`). The block replaces the old host block (`:55-59`), or goes
+     in after the header (`:53-54`). A header that ends in `\r` gives a
+     block with `\r` line ends (`:52`).
+   - With no header, a new `providers:` section goes at the end of the file
+     (`:43-45`).
+   - Risk: the header must match `^providers:[ \t\r]*$` (`:42`). A header
+     with a comment after it, or with a value on the same line such as
+     `providers: {}`, does not match. Then the adapter appends a second
+     top-level `providers:` key. Read from the code, not run. What Hermes
+     does with two equal keys is not verified.
+   - The write did not change: mode 0600 and a `chmod`, not atomic
+     (`hermes.ts:85-90`). The caller is `resolveTurnModel` (`:425-429`).
+4. **Devin's Windows install command runs in a new PowerShell** (commit
+   `1257c5152e`). The command is now `powershell -NoProfile
+   -ExecutionPolicy Bypass -Command "irm https://static.devin.ai/cli/setup.ps1 | iex"`
+   (`devin.ts:122`), with a test in `devin.test.ts`. The same commit adds
+   the Windows install folder of Devin to the search path; that part is
+   outside `server/drivers/acp/`.
+5. **The flag rows of section 3.1 at `741b0e8684`** (a grep of
+   `server/drivers/acp/` for each key; the grep can miss a value that is not
+   set as `key: value`):
+   - `images: true`: 8 adapters, MiniMax Code among them.
+   - `modelVariants: true`: 11 adapters (Command Code, Copilot, custom,
+     DeepSeek, Devin, Droid, Kiro, MiniMax Code, Mistral Vibe, OMP,
+     OpenCode), plus Antigravity.
+   - `resolveModelsOnCreate: false`: 9 adapters, MiniMax Code among them.
+   - `selectModel`: 12 adapters, MiniMax Code among them. Droid has none.
+   - `credentialEnv`: 10 adapters. MiniMax Code is not one of them.
+6. **Two more rules that choose by a driver name** (section 3.12):
+   - The core refuses a tool selection when `TOOL_SCOPE_SUPPORT` gives
+     `"none"` for its driver kind (`core.ts:852`).
+   - The list of engines that run the turns of each thread in their own
+     processes names `minimaxCodeAgent` (`server/engine-memory.ts:58`).
+
+Cited lines that move by `741b0e8684` (the line is the line of this file):
+
+| Line | Cite | At `741b0e8684` |
+|---|---|---|
+| 360 | `hermes.ts:39-50`, `:85` | `:39-62`, `:85` (item 3) |
+| 366, 2367 | `hermes.ts:86-93` | `:85-90` |
+| 376-377 | `grok.ts:247`, `:251`; staged write `grok.ts:408` | `:248`, `:252`; `:413` |
+| 802, 2792 | `server/drivers/grok-build/driver.ts:62-66`; flags `:76-84` | `:72-75`; `:86-94` |
+| 811 | `driver.ts:68-74` (settings layers) | `:78-84` |
+| 988 | `driver.ts:170-171` (`localComputerFullAccessOnly`) | `:194-195` |
+| 1303 (check 17) | `grok.ts:251`, `:404-409` | `:252`, `:413` |
+
+The lines of `grok-build/driver.ts` move because of commit `c432fe4df9`
+(#8660), which this section does not read. The policy and the settings
+layers did not change in their text.
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **The full-access flag is part of the MiniMax Code spawn
+   fingerprint** (`38138f8d0e`, found by the approvals reader). The
+   adapter does not set `sessionScopedApproval` (no match in
+   `server/drivers/acp/minimax-code.ts`). So the core puts
+   `turnConfig.fullAuto` into the fingerprint
+   (`server/drivers/acp/core.ts:925`). Inferred: a change between Ask and
+   Full access starts a new session process for this engine.
+
+2. **How Devin signs in** (found by the reader of the engines gap).
+   - Devin counts as signed in when `WINDSURF_API_KEY` has a value, or when
+     a `credentials.toml` file exists (`server/drivers/acp/devin.ts:43-46`,
+     `:137`). The driver does not read the file. A file with an old or
+     bad login still counts as signed in.
+   - With a key, Devin picks an `authenticate` method that the CLI offers
+     (`:48-52`). The key goes in `_meta.api_key` of that request, not in
+     argv, logs or events (`:55-58`). The core sends it at the first turn
+     of a session (`server/drivers/acp/core.ts:1096-1111`). The one-shot
+     path passes the same method and meta (`:1429-1430`).
+   - Model discovery uses the same method and meta (`devin.ts:63-66`).
+   - An `authenticate` failure does not stop the turn
+     (`authFailure: "continue"`, `devin.ts:136`).
+
 ## 2. Files read completely
 
 Paths are in the reference project. Each subagent wrote its notes to
@@ -1253,11 +1454,11 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | Flag | Default | Set by | Lines |
 |---|---|---|---|
 | `access` | `subscription` (`core.ts:323`) | `custom`: custom, Hermes, Qwen, OMP | `custom.ts:21`, `qwen.ts:211` |
-| `images` | true unless `false`. Native image input only when `true` (`capabilities.ts:13-14`) | true: 8 engines, Cline and Copilot among them | `cline.ts:108`, `copilot.ts:191` |
+| `images` | true unless `false`. Native image input only when `true` (`capabilities.ts:13-14`) | true: 8 engines, Cline and Copilot among them. At `741b0e8684` 8 adapters by a grep, MiniMax Code among them (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `cline.ts:108`, `copilot.ts:191` |
 | `effortLevels` | none | Cline, the steering engine | `cline.ts:118`, `grok.ts:514` (changed in v0.1.194: only Cline. Changed in v0.1.196: the steering engine again, `grok.ts:519`) |
-| `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode. At `54a74441f` also Mistral Vibe (`mistral-vibe.ts:188`) (changed in v0.1.190) | `capabilities.ts:16` |
-| `resolveModelsOnCreate` | read at create | `false`: custom, Mistral Vibe, OMP, Kiro, Copilot, Devin, DeepSeek, Command Code | `core.ts:351`, `:356-363` |
-| `selectModel` (its presence) | the model goes on argv | 12 engines | `session-model-controls.ts:8-16` |
+| `modelVariants` | false | custom, Antigravity, OMP, Kiro, Devin, Command Code, DeepSeek, Copilot, OpenCode. At `54a74441f` also Mistral Vibe (`mistral-vibe.ts:188`) (changed in v0.1.190). At `741b0e8684` also Droid and MiniMax Code (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `capabilities.ts:16` |
+| `resolveModelsOnCreate` | read at create | `false`: custom, Mistral Vibe, OMP, Kiro, Copilot, Devin, DeepSeek, Command Code. At `741b0e8684` also MiniMax Code (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `core.ts:351`, `:356-363` |
+| `selectModel` (its presence) | the model goes on argv | 12 engines. At `741b0e8684` 12 adapters by a grep, MiniMax Code among them (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `session-model-controls.ts:8-16` |
 | `authFailure` | required | `fail`: Antigravity, the steering engine. `fail-request`: Cline. `continue`: the others | `core.ts:1096-1102` |
 | `requireAuthenticationBeforeSpawn` | false | Antigravity, Cline | `core.ts:876-887` |
 | `skipAuthenticateWhenAuthenticated` | false | Cursor | `core.ts:1086-1103` (changed in v0.1.194: Cursor is removed; no user) |
@@ -1270,7 +1471,7 @@ line in `server/drivers/` (section 9.1 says why the grep can miss one):
 | `engineTools` | 32 | OpenCode 24 | `core.ts:893` |
 | `steer` | none | custom (when its config asks), Hermes, Devin, OpenCode, the steering engine | `capabilities.ts:20` (changed in v0.1.194: the steering engine is removed; the SDK coding engine has a prompt steer. Changed in v0.1.196: the steering engine is back) |
 | `askTool` | none | the steering engine | `capabilities.ts:19` (changed in v0.1.194: removed with the engine; no ACP user. Changed in v0.1.196: the steering engine again, `grok.ts:512`) |
-| `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them | `core.ts:338-343` |
+| `credentialEnv` | none: every provider key is deleted | 11 engines, DeepSeek, Cline and OpenCode among them. At `741b0e8684` 10 adapters by a grep; MiniMax Code sets none (changed after v0.1.198: see "Changes up to `741b0e8684`", item 5) | `core.ts:338-343` |
 | `classifyError` (hook) | a discovery error is `failed` | Antigravity, Cursor, Devin, OpenCode, Copilot, Command Code. At `eb9059671` also Kimi (`kimi.ts:609`) (changed in v0.1.193) | `core.ts:353` |
 | `limitFacts` (hook) | `{limit: "engine"}` | Antigravity, Cline, OpenCode | `core.ts:1384` |
 | `statusLog` (hook plus data) | none | OpenCode, Qwen | `core.ts:215` |
@@ -2037,6 +2238,8 @@ adds the ones that they do not name.
 | The xAI key in place of the steering engine's CLI | `src/components/EngineSetup.tsx:40-42` |
 | Cline is ready only with an explicit sign-in | `src/components/EngineLibrary.tsx:15-17` |
 | Typed model ids | `src/lib/model-choices.ts:37-39` |
+| A tool selection refused at the turn when the support table gives `"none"` (at `741b0e8684`, commit `38138f8d0e`) (changed after v0.1.198) | `server/drivers/acp/core.ts:852`; `shared/tool-scope-support.ts:8-9` |
+| Engines that run the turns of each thread in their own processes (at `741b0e8684`, now with `minimaxCodeAgent`) | `server/engine-memory.ts:58` |
 | Variants shown as models | `src/lib/model-choices.ts:10-22` |
 | Variant labels | `src/components/model-picker-reasoning.ts:9-17` |
 | Local models offered | `src/components/local-model-probe.ts:23-26` |

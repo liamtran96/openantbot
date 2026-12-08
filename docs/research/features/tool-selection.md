@@ -27,6 +27,9 @@ Access settings, and the table of engine support.
   - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up
     to `68e42e6e61` (v0.1.198), batch 23". Batch 23 checked the notes
     of batches 20 to 22 for this file against `68e42e6e61`.
+  - `741b0e8684` (2026-12-07, upstream main after v0.1.198): the section
+    "Changes up to `741b0e8684` (after v0.1.198)". Only what the range
+    `68e42e6e61..741b0e8684` changes was updated.
 - Group of `reference-features.md`: later. Crates that get the port:
   `bot-protocol`, `bot-engine`, `bot-core`, `bot-desktop`.
 - Method: 10 readers in two workflows. Each reader read its files and wrote
@@ -349,8 +352,10 @@ the code.
 2. **An own server behind a tool-selection gate keeps its place in the
    tool budget** (commit `d127b14d0d`, v0.1.196). On the native
    Antigravity CLI, a session over its tool budget makes the relayed
-   servers yield first. A server of the reference that a tool selection
-   puts behind the MCP gate is relayed too, but it does not yield.
+   servers yield first (changed after v0.1.198: a relay of the person's
+   own server can go to a tool search first, see "Changes up to
+   `741b0e8684` (after v0.1.198)", item 1). A server of the reference
+   that a tool selection puts behind the MCP gate is relayed too, but it does not yield.
    `gatedOwnList` finds it by the `OMB_GATE_UPSTREAM` of the gate and reads
    the list of the own server behind it
    (`server/drivers/session-tool-budget.ts:47-57`, `:77-78`, `:90-92`).
@@ -506,6 +511,86 @@ Line counts at `68e42e6e61`: `server/drivers/claude.ts` 1794,
 `server/drivers/pi-mcp-extension.ts` 854, `shared/tool-scope-support.ts`
 24, `server/local-routing.ts` 33.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the commits of the range `68e42e6e61..741b0e8684`
+(batch 24) that change this feature. The range has no release tag. Each
+line number in this section is at `741b0e8684`. One reader read each diff
+and checked the key lines against the code.
+
+1. **A tool search keeps the scope** (commit `eff5af5beb`). On the native
+   Antigravity CLI, a session over its tool budget can now move a relay of
+   the person's own server to a tool search.
+   [`agent-tools.md`](agent-tools.md), the section of this range, item 2,
+   has the whole change. For the scope:
+   - A remote proxy in a search gets a new `OMB_REMOTE_MCP_DIRECTORY`. It
+     keeps the `toolScope` of the earlier value
+     (`server/drivers/session-tool-budget.ts:169`, `earlierToolScope` at
+     `:173-181`). The proxy accepts only the keys `name`, `toolScope`,
+     `always` and `record`, and parses the scope again
+     (`server/mcp-remote-proxy.ts:94-102`). So the search lists only the
+     allowed tools, as in section 3.7.
+   - A gate in a search gets `OMB_GATE_SEARCH=always`
+     (`session-tool-budget.ts:168`). The gate still checks each call, and
+     a `call_tool` is judged by the tool that it names
+     (`server/mcp-gate.ts:323`, `:358`). The list keeps only the allowed
+     tools (`:461`).
+   - Once a remote proxy has given `call_tool` to the engine, it keeps the
+     search for the session: "Once searched, always searched"
+     (`mcp-remote-proxy.ts:165`).
+   - One of the reference's own servers behind a gate (`gatedOwnList`)
+     never goes to a search (`canSearch`, `session-tool-budget.ts:157`).
+2. **The browser script tool runs steps that the scope does not see**
+   (commit `a4962d2749`). The new tool `agent_browser_script` runs several
+   browser actions in one call. Each step is an ordinary call of the
+   browser router (`server/browser/engines.ts:307-311`).
+   - `allowsTool` has a special rule only for the phone batch
+     (`packages/phone-protocol/src/tool-scope.ts:79-82`). It has no rule
+     for `agent_browser_script`.
+   - No file in `server/browser` reads a tool scope (a search for
+     `toolScope` finds none).
+   - So a scope that allows the script tool and denies, for example,
+     `agent_browser_eval` does not stop an eval step inside a script.
+     This is derived from the code. No test was run.
+   - The gate and the chat driver check only the name of the outer call
+     (`server/mcp-gate.ts:358`; `server/drivers/chat-mcp-tools.ts:755`,
+     `:785`).
+   - The plan has a proposal (P1725 in
+     [`../../plan/tool-selection.md`](../../plan/tool-selection.md)).
+3. **The xAI chat API mounts more servers** (commit `6f0b98ce58`). The
+   driver `grok` is `native-and-mcp` in the support table. It now mounts
+   the `computer` and `browser` servers
+   (`server/drivers/grok.ts:49-50`;
+   `server/drivers/chat-mcp-tools.ts:515-516`). The scope of the chat
+   driver applies to them as to each other server (section 3.6).
+
+Statements of this file that this section makes wrong (the line is the
+line of this file, after this update):
+
+| Line | Old text | At `741b0e8684` |
+|---|---|---|
+| 354-359 | A session over its tool budget makes the relayed servers yield first | Note added in place: a relay of the person's own server can go to a search first (item 1) |
+| 633-638 | Only the phone batch has a rule for the tools that it runs | Note added in place: the browser script tool has no such rule (item 2) |
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **MiniMax Code takes no tool selection** (`38138f8d0e`, found by the
+   acp, approvals and process readers). Its support row is `"none"`,
+   because the CLI also loads its own `mcp.json` and `.mcp.json`, and a
+   scope cannot filter them (`shared/tool-scope-support.ts:8-9`). A scope
+   with `allow` or `deny` on such an engine is refused (`:18-20`). The
+   headless team apply catches that refusal, but its hint says "this
+   engine limits only MCP tools". That hint is wrong for an engine that
+   limits no tools (`server/headless/team-apply.ts:217-220`).
+2. **The Auto place paths check the tool scope first** (`93a473ee5d`,
+   found by the approvals reader). Before an Auto turn picks the VPS, the
+   local VM or the host, it calls
+   `computerToolsRefusal(toolScope, "works-on", bot.name)`
+   (`server/index.ts:8019`, `:8070`, `:8078`).
+
 ## 2. Files read completely
 
 Paths are in the reference project. "Ranges" means the reader read only the
@@ -567,7 +652,9 @@ The code is in `packages/phone-protocol/src/tool-scope.ts`.
 2. The tool `mcp:phone:batch` is allowed only when `batch` and each of the
    seven phone step tools are allowed. The comment: "A phone batch runs
    the step tools, so a selection that refuses any of them refuses the
-   batch" (`:79-82`).
+   batch" (`:79-82`). After v0.1.198, the browser tool
+   `agent_browser_script` also runs other tools as steps, but it has no
+   such rule (see "Changes up to `741b0e8684` (after v0.1.198)", item 2).
 3. A tool of the `agents` server is judged by its sub-names (section 3.2,
    `:83-85`).
 4. Each other tool is allowed when `allow` is absent or one allow entry

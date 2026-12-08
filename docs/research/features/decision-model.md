@@ -315,6 +315,52 @@ The batch 20 notes about the task rules prompt, the lent computer of a
 routine card and the store were not for this file. The lent computer
 fact is in `approval-cards.md`, batch 23, item 4.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section lists the changes of the range `68e42e6e61..741b0e8684` for
+this file. The range has no tag. Each line number in this section is at
+`741b0e8684`. No file of `server/decider/` or `server/extractor/`
+changes. Of the callers of the decider, only
+`server/host/routine-checks.ts` and `server/host/proactive.ts` change, in
+one commit.
+
+1. **The brief judges the fence of a read-and-draft routine by the model
+   that its run works on** (commit `933a6414a6`, #8901). This decides
+   what happens when the helper models cannot sort the mail (section 3.9,
+   the call site, items 3 and 4).
+   - `aiAllowed` is true when the check is not on hold, and the routine
+     is not read-and-draft or its run is "fenced"
+     (`server/host/routine-checks.ts:229`). Before, `fenced` read only the
+     model of the bot.
+   - `fenced(routine)` now takes the model of the next run, else the model
+     of the bot. A run is fenced only when that engine is `claudeAgent`
+     (`server/host/proactive.ts:38`, `:139-143`). The engine is found by
+     its driver name, not by a capability.
+   - The model of the next run comes from `routineRunModel`
+     (`server/routine-input.ts:54-66`). A run that continues the
+     conversation of its trigger keeps the model of that thread. Each
+     other run opens on the own model of the routine, unless the turn
+     start gives way to the model of the bot. The server passes it in at
+     `server/index.ts:5543`.
+   - Result: a Codex bot with a Claude routine now gets the AI run when
+     the triage fails. A Claude bot with a Codex routine no longer gets
+     it. When the helper models are on, its mail waits for the next
+     check (`routine-checks.ts:342-344`). When they are off, the report
+     is marked `unfenced` (`:351-352`).
+   - Tests: `server/host/proactive-fence.test.ts` and
+     `server/routine-run-model.test.ts` (both new).
+   - The check runs before the run starts. The run can open on another
+     model if the bot or the routine changes between the check and the
+     turn (derived, not run).
+
+**Corrections of older lines.**
+
+- Section 3.9, the call site, items 3 and 4: "an AI run is allowed" now
+  means that the model of the next run of the routine is fenced, not the
+  model of the bot (item 1). At `741b0e8684`, `aiAllowed` is at
+  `routine-checks.ts:229`, the triage call at `:330`, the branch "the mail
+  waits" at `:342-344` and the branch of the AI run at `:345-350`.
+
 ## 2. Files read completely
 
 Line counts are from `wc -l` at `eb9059671`. This section is the record of
@@ -826,7 +872,9 @@ The call site, `server/host/routine-checks.ts:300-345`:
    the batch that is not in the top 5 is judged and never shown.
 3. The triage fails and an AI run is allowed (`:218`): the batch goes to
    an AI run, which sorts it as before the feature (`:331-336`). The
-   decisions that worked in that batch are not used.
+   decisions that worked in that batch are not used. At
+   `741b0e8684`, "allowed" reads the model of the next run of the routine
+   (section "Changes up to `741b0e8684` (after v0.1.198)", item 1).
 4. The triage fails and no AI run is allowed: "the mail waits for the next
    check" (`:328-330`). The next check sends the whole batch again.
 

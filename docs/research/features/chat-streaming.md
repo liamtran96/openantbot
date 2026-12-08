@@ -38,6 +38,12 @@ recovery from a reply that the window cut, a retry when the shared cache
 of the server is full, and one request at a time to each local server. A
 mark "(changed in v0.1.194)" in an older section points to that section.
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after
+v0.1.198). The section "Changes up to `741b0e8684` (after v0.1.198)" has
+two commits: the slot count of a local server, and the join of streamed
+reasoning details. A mark "(Changed after v0.1.198)" in an older section
+points to that section.
+
 This file adds to three earlier files and does not repeat them:
 
 - [`driver-contract.md`](driver-contract.md) section 4 has a short
@@ -742,7 +748,10 @@ checks that the last read stays whole while older history goes
    names llama.cpp (b12110, `--kv-unified`) as the reason
    (`queue.ts:1-3`). The limit is the same for Ollama and LM Studio.
    `367bcff4ab` removed a sentence that said that those servers "queue a
-   second request themselves".
+   second request themselves". (Changed after v0.1.198.) `6e4b15e01c`
+   adds a config field `localConcurrency` that raises the slots, but the
+   decode of the config drops it, so one slot stays. See "Changes up to
+   `741b0e8684`".
 4. First in, first out. The release gives the slot straight to the next
    request that waits (`queue.ts:28`, `:36-37`). With no request waiting,
    the entry goes at 0 (`queue.ts:38`).
@@ -822,6 +831,88 @@ The tag of each commit is the first tag that contains it
       [`bot-attachments.md`](bot-attachments.md) owns the image route.
    4. The chat driver emits none of these texts.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 read two commits of `68e42e6e61..741b0e8684` that change the
+chat driver. `741b0e8684` is the upstream `main` of 2026-12-07. No tag
+contains the two commits (`git tag --contains`), so they are in no
+release yet. Each line number in this section is at `741b0e8684`.
+
+The statement of the batch 23 section "The chat driver did not change" is
+true only up to `68e42e6e61`. In this range `6e4b15e01c` adds 3 lines at
+`server/drivers/openai-chat.ts:133-135`, so each cite of that file after
+line 132 at `68e42e6e61` moves down by 3. `c35180ff2f` adds 13 lines to
+`server/drivers/openai-chat-protocol.ts` at `:88-117`, so each cite of
+that file after line 88 moves too. This section changes only the cites
+that it names. It does not renumber the other cites.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| A connection of the generic service gets the config field `localConcurrency`: the number of requests that its local server serves at one time. The runtime option of the same name raises the slots of the line for each local server. The default stays 1. The commit message says that the full shared cache is a llama.cpp behaviour (b12110, `--kv-unified`), and that oMLX and vLLM serve requests in parallel themselves. From the code: the field never reaches the runtime (see below). Section 5: "One slow or stuck part blocks all the others" (the aim of the commit), and "Sign-in to an engine, and engine CLIs that change" (one server build decides the default). This is our reading | `6e4b15e01c` | none yet | `server/drivers/local-server-queue.ts:1-7`, `:20`, `:25`; `server/drivers/openai-chat.ts:133-135`, `:222`; `server/drivers/openai-compat.ts:121-124`, `:477`. Tests `server/drivers/local-server-queue.test.ts:5-42` | 3.6 (item 6), "Changes up to `26a102f16`" (the line for each local server) |
+| The stream reader joins the fragments of streamed reasoning details into whole blocks. The tool loop sends the blocks back to the provider, so [`chat-driver-tool-calls.md`](chat-driver-tool-calls.md) has the details | `c35180ff2f` | none yet | `server/drivers/openai-chat.ts:355`, `server/drivers/openai-chat-protocol.ts:90-117` | none (3.5 stays true) |
+
+**The slots of a local server (`6e4b15e01c`).** The flow in the code:
+
+1. `localServerTurn(url, signal, atOnce)` takes a third argument. Its
+   default is `AT_ONCE`, which is still 1 (`local-server-queue.ts:7`,
+   `:20`).
+2. A request takes a slot when `running < Math.max(1, atOnce)`
+   (`:25`). So 0 or a negative value gives one slot (test
+   `local-server-queue.test.ts:33-42`). Else the request waits in the
+   line, first in, first out, as before (`:26-36`).
+3. The chat runtime passes `options.localConcurrency` to each call
+   (`openai-chat.ts:222`). A text job (a title, a summary) goes through
+   the same call, so it gets the same slots.
+4. The generic service sets the runtime option only for a server that
+   gets local-model handling, and only when the config value is truthy
+   (`openai-compat.ts:477`). The comment of the config field names oMLX
+   (`max_concurrent_requests`) and vLLM (`:121-123`).
+5. The other chat services (Groq, Mistral and the others of section 3.9)
+   do not set the option.
+
+**The field does not reach the runtime.** From the code, not run:
+
+1. `decodeConfig` builds a new config object from the saved entry. It
+   copies `tools`, `managedModels`, `reasoningEfforts`,
+   `replyWaitMinutes`, `local`, `customHeaders`, `url`, `apiKeyEnv`,
+   `catalog`, `key`, `model` and `provider`. It does not copy
+   `localConcurrency` (`openai-compat.ts:180-212`).
+2. The registry makes each instance from the decoded config
+   (`server/harness/registry.ts:257`, `:261-266`), and `create` reads
+   that config (`openai-compat.ts:231-232`).
+3. So `config.localConcurrency` is always `undefined` at
+   `openai-compat.ts:477`, and each local origin keeps one slot.
+4. The new tests call `localServerTurn` directly
+   (`local-server-queue.test.ts:5-42`). No test goes from a saved config
+   to the line.
+5. No route and no window writes the field. Only the files in
+   `server/drivers/` name it (`git grep` at `741b0e8684`).
+
+Two more limits, from the code. They have no effect while the decode
+drops the field:
+
+- The key of the line is still the URL origin, and the map is still
+  module state (`local-server-queue.ts:11-15`). Two instances with one
+  origin and two values share one `running` count. Each request compares
+  that count with the value of its own instance. So an instance with 4
+  can fill four slots of a server that another instance gave 1.
+- Nothing checks the value. A fraction such as 2.5 gives 3 slots
+  (`:25`).
+
+**Streamed reasoning details (`c35180ff2f`).** For this file:
+
+1. The stream reader calls `details.add(delta?.reasoning_details, true)`
+   (`openai-chat.ts:355`). The JSON reader calls it with no flag
+   (`:307-308`), so a reply that came as one JSON body keeps its blocks
+   as they came (test `server/drivers/openai-chat-protocol.test.ts:221-226`).
+2. The size bound did not change. `add` counts the JSON of each delta
+   before it joins the fragments (`openai-chat-protocol.ts:99-100`). So the
+   limit of 4,000,000 characters still counts the type, the format and
+   the index that each delta repeats (`:17-19`). Section 3.5 stays true.
+3. The comment of the class links an upstream issue:
+   `https://github.com/OpenRouterTeam/ai-sdk-provider/issues/519`
+   (`:88-89`).
+
 ## 2. Files read completely
 
 Seven subagents read these files, each line. The main session then
@@ -844,11 +935,14 @@ time:
 
 **The streaming core** (in `server/drivers/`): `openai-chat.ts` (999, 957
 at `54a74441f`, 956 at `eb9059671`, 992 at `26a102f16`, the diff of the
-range read in full), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
-(188, 230 at `54a74441f`),
+range read in full; 995 at `741b0e8684`, the diff of batch 24 and lines
+160-182, 214-240, 296-360 read), `openai-chat-fetch.ts` (24), `openai-chat-protocol.ts`
+(188, 230 at `54a74441f`; 243 at `741b0e8684`, lines 1-30 and 80-120
+read),
 `openai-chat-refusals.ts` (119), `chat-text-tool-calls.ts` (164, the diff
 of the range read), `chat-context-room.ts` (118, new in v0.1.194, all
-read), `local-server-queue.ts` (40, new in v0.1.194, all read),
+read), `local-server-queue.ts` (40, new in v0.1.194, all read; 45 at
+`741b0e8684`, all read),
 `chat-announcement.ts` (42), `runtime-notice-error.ts` (15).
 
 **Retry and errors:** `server/drivers/retry.ts` (258, 271 at `54a74441f`),
@@ -859,7 +953,8 @@ read), `local-server-queue.ts` (40, new in v0.1.194, all read),
 `shared/request-too-large.ts` (13).
 
 **The services** (in `server/drivers/`): `openai-compat.ts` (456, 486 at
-`54a74441f`, 494 at `eb9059671`),
+`54a74441f`, 494 at `eb9059671`; 498 at `741b0e8684`, lines 100-140,
+180-236 and 425-490 read),
 `openai-responses.ts` (282), `ollama.ts` (187), `ollama-context.ts` (142),
 `groq.ts` (103), `cerebras.ts` (106), `mistral.ts` (120), `minimax.ts`
 (168), `modelgo.ts` (123), `meta.ts` (121), `greenference.ts` (124),
@@ -880,7 +975,8 @@ the update to v0.1.193.
 `retry-delay.test.ts` (55), `engine-errors.test.ts` (329),
 `runtime-notice-error.test.ts` (72), `openai-chat.test.ts` (1160),
 `openai-chat-stream-retry.test.ts` (135), `openai-chat-protocol.test.ts`
-(252), `openai-responses.test.ts` (658), `openai-compat.test.ts` (1336),
+(252; 286 at `741b0e8684`, lines 205-265 read), `local-server-queue.test.ts`
+(43, new after v0.1.198, all read), `openai-responses.test.ts` (658), `openai-compat.test.ts` (1336),
 `openai-compat-reasoning.test.ts` (91), `openai-compat-idle.test.ts` (122),
 `openai-compat-reply-wait.test.ts` (28), `openai-context-window.test.ts`
 (96), `ollama.test.ts` (537), `ollama-context.test.ts` (299). Also
@@ -1122,7 +1218,9 @@ into pieces across chunks. `ChatToolCalls` joins them (`protocol.ts:79-188`):
    `:15-40` at `26a102f16`). The idle timer and the liveness probe start
    only after that wait, and the wait has no limit of its own
    (`server/drivers/openai-chat.ts:219-230` at `26a102f16`). See "Changes
-   up to `26a102f16` (v0.1.195)".
+   up to `26a102f16` (v0.1.195)". (Changed after v0.1.198.) The call is
+   now `openai-chat.ts:222`, and it passes a slot count. The count never
+   comes from the saved config. See "Changes up to `741b0e8684`".
 
 ### 3.7 From deltas to events
 
@@ -2146,3 +2244,15 @@ answer is empty.
   not mapped to `26a102f16`. Only the cites at `54a74441f` and
   `eb9059671` are in the table of the section "Changes up to
   `26a102f16`".
+
+**Not verified in the update to `741b0e8684`:**
+
+- That `decodeConfig` drops `localConcurrency`. This is from the code
+  (`server/drivers/openai-compat.ts:180-212`). Nobody ran it, and no test
+  of the reference covers it.
+- How a real oMLX, vLLM or llama.cpp server acts with more than one
+  request at a time. Only the commit message and the comment at
+  `server/drivers/local-server-queue.ts:1-6` say so.
+- The cites of `openai-chat.ts` after line 132 and of
+  `openai-chat-protocol.ts` after line 88 that this section does not name
+  are not mapped to `741b0e8684`.

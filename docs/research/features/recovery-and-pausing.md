@@ -625,7 +625,8 @@ claims against the code. The problem names are the rows of sections 5 and
    The server wrapper `recoveryCapabilityError` keeps its texts: "The
    backup cannot use the same workspace." and "The backup does not support
    all of this AI's tools and attachments."
-   (`server/automatic-recovery.ts:34-38`). Its callers do not change: the
+   (`server/automatic-recovery.ts:34-38`). (changed after v0.1.198: new
+   texts. See "Changes up to `741b0e8684`", item 1.) Its callers do not change: the
    save of a bot's list (`server/routes/bot-patch.ts:306-309`), the save of
    an image model (`:258-263`), the limit take-over
    (`server/host/limit-takeover.ts:191-192`), the quota switch
@@ -665,7 +666,9 @@ claims against the code. The problem names are the rows of sections 5 and
    engine), and a `"full-access"` main engine does not ask a backup for
    the flag. The result is the same as with the old value `false`. The
    window gets `localComputerMcp === true` from `registry.describe`
-   (`server/harness/registry.ts:728`), so both sides agree.
+   (`server/harness/registry.ts:728`), so both sides agree. (changed
+   after v0.1.198: the window gets the raw value, with the same result.
+   See "Changes up to `741b0e8684`", item 3.)
 
 This is better for the problem of section 6, "A bot at a usage limit"
 (v0.1.166, v0.1.175, v0.1.190): the person now sees most bad entries.
@@ -772,6 +775,86 @@ Cited lines of the section of v0.1.197 that move by `68e42e6e61`:
 | `server/harness/registry.ts:140-142` | `:142-144` |
 | `server/index.ts:8298`; `:8361`; `:8379`; `:8405-8419`; `:8420` | `:8296`; `:8359`; `:8377`; `:8403-8417`; `:8418` |
 | `server/drivers/acp/core.ts:501`; `:1363-1381` | the same |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684`. It has no tag. It
+reads the commits that change a path that this file cites. It is not a
+full read of each commit. All lines are at `741b0e8684`.
+
+1. **New refusal texts for a backup** (`a73a522d85`). The rule does not
+   change (`shared/recovery-compatibility.ts:18-22`). Only the texts of
+   `recoveryCapabilityError` change (`server/automatic-recovery.ts:34-42`):
+   - "workspace", when the main AI is a chat-only model and the backup
+     works in files: "This AI can't keep a project folder (chat-only
+     model), so a backup that works in files can't take over." (`:38`);
+   - "workspace", when the backup is the chat-only model: "This backup
+     can't continue work in the same project folder (chat-only model)."
+     (`:39`);
+   - "tools": "This backup can't continue work: it lacks this AI's tools
+     or attachments." (`:41`).
+
+   Before, one text blamed the backup in both directions. The callers do
+   not change. The take-over puts the same text in `detail` of a skipped
+   entry (`server/host/limit-takeover.test.ts:214`). The commit also
+   refuses an incompatible pick in the backup menu of the window (a UI
+   change, not read). The gaps of the section "Changes up to
+   `2bd09a761d`" stay: the window still gets no `customMcp`
+   (`server/harness/registry.ts:722-742`), and `PUT /api/config` still
+   has no such check. Problem: section 6, "A bot at a usage limit".
+2. **A plan refusal of the SDK coding engine is a sign-out** (`c432fe4df9`).
+   The service refuses a free account with `plan_required`,
+   `PRO_USER_ONLY` or `FREE_TIER_UPGRADE_REQUIRED`. The driver maps such
+   a refusal to the account error `inactive_subscription`
+   (`server/drivers/grok-build/driver.ts:171-176`). This check comes
+   before the throttle check, so the throttle row of the section
+   "Changes up to `26a102f16`" (the account error
+   `quota_or_region_restriction`, `:179`) does not change.
+   - The ACP core sets `needsAuth` for `inactive_subscription`
+     (`server/drivers/acp/core.ts:1348`). So the turn gets no startup
+     recovery of flow B, its error has `setup: true`, and it settles
+     `auth_required` (`:1351-1353`, `:1376`, `:1389`).
+   - The error text says that the engine "needs a paid plan. Upgrade this
+     account or sign in with a different one."
+     (`server/drivers/grok-build/plan.ts:12-16`;
+     `server/drivers/acp/failure-words.ts:38`). The notice key is
+     `chat.notice.grokBuildPaidPlan` (`grok-build/driver.ts:186`).
+   - That text has no credit or quota words
+     (`server/drivers/engine-errors.ts:27`; `server/drivers/retry.ts:55`,
+     `:71`). So `signedOutStop` is true, and the take-over holds the
+     engine as signed out (`server/host/limit-takeover.ts:94-96`, `:333`,
+     `:160-165`). Inferred from section 3.6: the next turns of its bots
+     start on a backup. The commit message says the same: "a refused turn
+     is an account error, so the bot's backup AI carries on."
+   - Inferred: the hold ends only at a new sign-in or a turn that works
+     (`:167-170`). A person who buys a plan and does not sign in again
+     keeps the backup until a turn on this engine is tried and works.
+     Not tested.
+   - The status of the engine also says it: `authenticated: false` and
+     `paidPlanRequired` (`grok-build/driver.ts:205-210`). The verdict is
+     kept 5 minutes for each key, keyed by a SHA-256 of the key, not the
+     key (`plan.ts:19`, `:34-36`). A plan refusal of a turn clears all
+     verdicts (`driver.ts:174`). Problem: "Sign-in to an engine, and
+     engine CLIs that change".
+3. **The window gets the raw `localComputerMcp`** (`93a473ee5d`). The
+   instance list now sends `true`, `"full-access"` or `false`
+   (`server/harness/registry.ts:736-739`). The check still asks `=== true`
+   (`shared/recovery-compatibility.ts:20`). So the window and the server
+   still give the same answer. Only the reason of item 3 of the section
+   "Changes up to `2bd09a761d`" is now wrong: the window does not get a
+   value that the registry made `=== true`. The commit also clears a
+   sticky This computer below Full access. See
+   [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md), section
+   "Changes up to `741b0e8684`".
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **MiniMax Code can resume a session** (`38138f8d0e`, found by the
+   acp reader): `minimaxCodeAgent: { resume: true }`
+   (`server/runtime/capabilities.ts:37`).
 
 ## 2. Files read completely
 
@@ -1014,6 +1097,8 @@ The flows of the take-over are in the order of the time of the failure:
      against the main engine (the new selection, else the saved one). It
      answers 400 "The backup cannot use the same workspace." or "The backup
      does not support all of this AI's tools and attachments."
+     (changed after v0.1.198: new texts. See "Changes up to `741b0e8684`",
+     item 1.)
      (`server/routes/bot-patch.ts:259-279`). An entry that was saved before
      this check stays and can be edited, so a list can be repaired without a
      delete first (`:262`, `:275`). With no main selection, or a main engine
@@ -1050,7 +1135,8 @@ the same function also guards the save of a new entry of a bot's own list
 (item 5 above):
 
 - the same workspace-file support, or "The backup cannot use the same
-  workspace.".
+  workspace." (changed after v0.1.198: two texts, one for each
+  direction. See "Changes up to `741b0e8684`", item 1.)
 - each tool flag of the source: `agentsMcp`, `computerMcp`, `composioMcp`,
   `dataMcp`, `emailMcp`, `deviceMcp`, `browserMcp`, `localComputerMcp`,
   `customMcp` and `images`. The USB phone tool is left out on purpose

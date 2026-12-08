@@ -589,3 +589,47 @@ changes. This update has no new proposal here.
 - **P1364, P1607.** The turn effort call is at `server/index.ts:7666`,
   and `effortAsVariant` is at `:7667`. The call still passes no stop
   signal.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the change in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`. No file of `server/decider/` changes. The main session
+gives the P-numbers for P1721.
+
+- **P1354, P1355.** No change of the triage itself. When the triage
+  fails, whether an AI run may sort the batch now reads the model of the
+  next run of the routine (`server/host/routine-checks.ts:229`;
+  `server/host/proactive.ts:139-143`; commit `933a6414a6`).
+
+### New proposals
+
+- **P1721 (step 15, `bot-core` routines, with P113 of
+  [`approval-levels.md`](approval-levels.md)). A read-and-draft run is
+  allowed by a capability of the driver, and the check uses the model
+  that the turn really opens on.** The driver states that it refuses
+  each tool outside the allowlist of a run. The runtime resolves the
+  model of the run once, stores it on the run, checks the capability on
+  that stored model, and starts the turn on it. If the model changes
+  before the turn starts, the run checks again or refuses with a typed
+  reason.
+  - **Problem in the reference:** the fence is a list of driver names
+    with one name, `claudeAgent` (`server/host/proactive.ts:38`). Until
+    commit `933a6414a6` it read the model of the bot, not of the routine,
+    so a Codex bot with a Claude routine was told that sorting needs
+    Claude, and a Claude bot with a Codex routine was treated as fenced.
+    The fix computes the model of the next run before the run starts
+    (`server/routine-input.ts:54-66`; `server/index.ts:5543`), and the
+    turn start computes it again on its own. If the routine, the bot or
+    the continued thread changes between the check and the turn, the two
+    can differ (derived, not run). This breaks our `AGENTS.md` rule
+    (never by a driver's name). The release problem: "The approval model
+    changed" (section 5 of `../research/changelog.md`).
+  - Options:
+    1. Follow the reference: a name list, checked before the run.
+    2. This proposal: a capability, checked on the model that the run
+       stores and uses.
+  - Done when: a test with two fake drivers, one with the capability and
+    one without, shows that a read-and-draft run is allowed only on the
+    first, and that a run whose model changes after the check is refused.
+  - Importance: low. The brief is step 15 and is not built yet.

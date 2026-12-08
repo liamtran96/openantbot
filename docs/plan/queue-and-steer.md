@@ -18,6 +18,10 @@ file.
   and P1469, in the section "Proposals of v0.1.195". P34, P1112 and P1113
   have new facts. P1467 and P1470 are in [`chat-turns.md`](chat-turns.md). The
   main session gives the P-numbers.
+- **Updated on 2026-12-07 to reference commit `741b0e8684`** (upstream
+  `main` after v0.1.198). New proposal: P1724, in the section "Proposals of
+  the update to `741b0e8684`". P34 has new facts. The label P1724 is a
+  label of batch 24. The main session gives the P-number.
 
 ## Gaps that have no step
 
@@ -204,3 +208,47 @@ Lines are at `26a102f16`. The facts are in the research file, section
   does not wait for it. If we build P1466, the side call goes through the
   same admit check as a turn (point 11 of section 8 of the research file).
   The research file has the facts in item 5 of the section of batch 23.
+
+## Proposals of the update to `741b0e8684` (after v0.1.198)
+
+Lines are at `741b0e8684`. The research file has the facts in the section
+"Changes up to `741b0e8684` (after v0.1.198)".
+
+- **P1724 (step 8, with P34). The kind of a queued message is a field, and
+  a press is never steered.**
+  - **Problem in the reference:** a steered press did not become the
+    current message of the turn. The current message stayed the earlier
+    one, so a replay or a later turn kept only the summary line of the
+    press, without the pressed action and its payload (the commit message
+    of `81a5674fea`). The reference repaired the send route only: it
+    gives a press `followUp: "queue"`
+    (`server/routes/bot-messages.ts:426`). The steer route of the queue
+    still takes the whole queue of the thread, with no check for a press
+    (`server/steer-queue.ts:321-327`,
+    `server/routes/bot-messages.ts:461-539`). A queue item has no field
+    that marks a press. So "Steer all" can still steer a queued press. The
+    release problem: "The same work done or delivered two times, or lost".
+  - Our way: the queue row of P34 has a `kind` column (typed message,
+    press, teammate ask, unattended). `admit` takes the kind and returns
+    `Queue` for a press on each surface, also for a manual steer. With
+    point 6 of section 8 of the research file (a steer request names its
+    ids), a steer request that names a press gets a typed refusal. A
+    table test of `admit` covers each kind.
+  - Why: one rule in one pure function, not a flag on one route. The
+    compiler makes each match handle the press kind.
+  - Source: research file section 8, point 16; item 2 of the section
+    "Changes up to `741b0e8684`".
+  - Changes: the PR of step 8 that adds the queue table of P34 (one more
+    column and one more case of `admit`). No new decision. It goes with
+    P394 to P396 of [`chat-widgets-and-proposals.md`](chat-widgets-and-proposals.md)
+    when the press of a card comes.
+
+## New facts at `741b0e8684` (after v0.1.198) for proposals that exist
+
+- **P34 (the person sends while the bot works):** in the reference a
+  chosen queue registers no person-first wait
+  (`server/index.ts:7214`). A press is now a chosen queue on an engine
+  that can steer, so it never stops the running turn. On an engine that
+  cannot steer, the same press can stop the turn after 60 s of one tool
+  call. So one press acts in two ways by a capability of the engine. If
+  P34 adds person first, the rule for a press is the same for each driver.

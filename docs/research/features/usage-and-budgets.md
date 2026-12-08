@@ -24,6 +24,10 @@ it, prices it, stops new work at a spend cap, and shows it in the UI.
     range `26a102f16..2bd09a761d` changes only two plan usage reads at the
     border of this feature. The section "Changes up to `2bd09a761d`
     (v0.1.197)" has them.
+  - Updated on 2026-12-07 to commit `741b0e8684` (upstream `main` after
+    v0.1.198). Three keep-warm commits change which pings run and which
+    pings are booked. The section "Changes up to `741b0e8684` (after
+    v0.1.198)" has them.
 - Rows of [`reference-features.md`](../reference-features.md): "Token usage
   split into new input, cache write and cache read" and "Spend caps for each
   bot and for the workspace, checked before a turn starts", from the plan
@@ -511,6 +515,121 @@ that section are correct too: `server/engine-limits.ts:38`,
 `server/limit-resets.ts:22`,
 `packages/phone-protocol/src/limit-reset.ts:42`.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads three keep-warm commits of the range
+`68e42e6e61..741b0e8684` (upstream `main` on 2026-12-07, no tag yet). Each
+line number in this section is at `741b0e8684`. The rules of a keep-warm
+window (when it arms, when it pings, when it stops) belong to
+[`context.md`](context.md) section 3.4. This section gives only what
+changes the booking, the cost and the caps of a ping. The ledger, the caps
+and the price files have no diff in the range.
+
+1. **A ping that read and wrote nothing is retried one time**
+   (`8a08cc1cba`, #8554).
+   1. A ping result with 0 cache reads and 0 cache writes is now a failed
+      request, not a cold cache. The window asks again after 60 s
+      (`BUSY_RETRY_MS`). A second result of 0 and 0 ends the window with
+      "the cache was already gone" (`server/cache-keepwarm.ts:145-151`,
+      `:158-166`). The retry goes through `retryLater`, which has two
+      other exits. If the cache goes cold in 60 s or less, the window ends
+      with "the bot stayed busy until the cache went cold", a wrong reason
+      for a zero ping (`:161`). If the retry time is at or after the end
+      of the window, the window ends with no reason (`:162`).
+   2. The count of these retries is `zeroPings` (`:53-54`). A warm ping
+      sets it to 0 (`:153`). A new window after a real turn also sets it
+      to 0 (`:207`, `:212`).
+   3. A ping that wrote a tenth of what it read still ends the window at
+      once (`:62-64`, `:151`).
+   4. The commit message says that such a result "almost always means the
+      ping request itself failed". Two threads of one bot lost their
+      windows in the same second, 50 minutes after a warm ping.
+   5. **The booking.** The host books each ping that came back with
+      `ok: true` before it checks the result
+      (`server/cache-keepwarm.ts:131-134`). The Claude driver gives
+      `ok: true` with 0 for each token field that the `result` frame does
+      not have (`server/drivers/claude-keepwarm.ts:72`, `:74-87`, `:106`).
+      So a zero ping writes one ledger row, and its retry writes a second
+      row. Each row has the cost of the difference of the running total,
+      which can be more than 0 (`:85`). Inferred from the code, not run.
+   6. In a room thread, each of these rows counts as one more turn of the
+      room (`server/group-thread-usage.ts:16`).
+   7. Tests: `server/cache-keepwarm.test.ts:99`, `:112`, `:126`.
+   - Problems of `changelog.md` section 5: it repairs a case of "A turn or
+     a wait that does not end" in reverse (a window that ended too early).
+     It keeps a case of 13 "Usage and cost numbers corrected": a failed
+     request is booked as a turn with no cache tokens.
+2. **The busy check of a ping covers only its own thread**
+   (`7724310fa8`, #8560).
+   1. `keepWarmBusy` is true only when the thread of the ping is busy, or
+      when the room of that thread has a busy bot
+      (`server/cache-keepwarm.ts:66-72`; wiring at
+      `server/index.ts:5166`).
+   2. Before, `botHasActiveTurn(botId)` was in the check too. So a turn in
+      any other thread of the same bot made the ping wait, and a long turn
+      ended the window with "the bot stayed busy until the cache went
+      cold" (`server/index.ts:5881-5885`, `server/cache-keepwarm.ts:161`).
+   3. The comment gives the reason: "A warm ping forks its own session".
+   4. So a ping can now run while the same bot works in another thread.
+      The ping books its own row as before (`bookForkUsage`,
+      `server/index.ts:5134-5139`).
+   5. Tests: `server/cache-keepwarm.test.ts:313-336`.
+   - Problems of section 5: 7 "Busy and races between bots" (the busy
+     state of the bot is too wide), and 16 "One slow or stuck part blocks
+     all the others" (a long turn in one thread ended the window of
+     another thread). It can add a case of 12 "Memory and
+     the number of processes": a ping and a turn of one bot run at the same
+     time. Inferred, not measured.
+3. **Only a turn of a person arms a window** (`e0c9e88c80`, #8628).
+   1. At `turn.started`, the host keeps a ping target only when the turn
+      kind of the direct request is `person` or there is no direct request
+      (a room turn), and when no routine run of that thread is `running`
+      or `waiting`. Else it removes the target and cancels the window of
+      that thread (`server/index.ts:5199-5200`). The kinds are in
+      `server/agents-turn.ts:73-85`.
+   2. Before, the check was at `turn.completed`:
+      `routines?.runForThread(threadId)`. That function gives the last
+      run of the thread when no run is active, whatever its state
+      (`server/routines.ts:532-536`). So after one wait follow-up in a
+      personal chat, each later turn of the person in that chat got no
+      window. The new check uses `activeRoutineRunForThread`, which keeps
+      only a run that is `running` or `waiting` (`server/index.ts:6814-6817`).
+   3. A cancel of a thread with no live window now keeps the stop reason
+      and the last ping (`server/cache-keepwarm.ts:218-224`). So the
+      thread record that the server sends still shows why the last window
+      stopped (`server/index.ts:2849-2850`).
+   4. Tests: `server/cache-keepwarm.test.ts:224`, `:240`;
+      `server/cache-keepwarm-waits.e2e.test.ts:8-57`, `:59-107`;
+      `server/cache-keepwarm-stopped.e2e.test.ts:8-59`. The e2e tests use a
+      new test clock that sets the ping delay to 1 s
+      (`server/testing/keepwarm-clock-hooks.mjs`, `OMB_TEST_KEEPWARM_CLOCK`
+      in `scripts/control-omb.ts`).
+   5. Cost: a personal chat that had a wait follow-up gets pings again,
+      and each ping books a row. A card continuation, a hand-off turn and
+      an unattended turn are not `person` (`server/agents-turn.ts:82-83`),
+      so they cancel the window and book no ping. Inferred from the code.
+      No test covers a card continuation.
+   - Problems of section 5: no problem names it. In the old code, one
+     stored run that had ended decided each later turn of the thread.
+4. **The caps of a ping are the caps of the server only.** This is not a
+   change of the range. It corrects the table of section 3.7. The check is
+   `usageCapGate.refusal(undefined, false)` (`server/index.ts:5167`). With
+   no bot id, the gate asks `reachedCap` with no `botId`
+   (`server/host/usage-cap-gate.ts:141-142`). `capStates` then keeps no cap
+   of a bot (`server/usage-caps.ts:246`, `:249`, `:261`). So a reached cap
+   of the bot does not stop the pings of that bot. A reached cap of the
+   server does, whatever `stops` says, because `personWaiting` is false.
+   The text of the end is "the workspace's monthly spend limit is reached"
+   for both the monthly limit and a cap (`server/cache-keepwarm.ts:120`).
+   - Problem of section 5: 13 "Usage and cost numbers corrected". The
+     owner sets a cap on one bot, and the pings of that bot still cost.
+
+**Cited lines that move.** Older cites of `server/cache-keepwarm.ts` in
+this file are at `96ff84455`: `:110` (`overBudget`) is `:120`, and
+`:121-124` (only a ping with `ok: true` is booked) is `:131-134`.
+`bookForkUsage` (`server/index.ts:5131-5137` at `96ff84455`) is
+`:5134-5139`. `server/index.ts:5167` (the check of a ping) did not move.
+
 ## 2. Files read completely
 
 Paths are relative to the root of the reference project.
@@ -636,6 +755,16 @@ That is 87 files, read in full. Ranges only:
   1360-1375. `server/drivers/acp/kimi.ts`: 24, 634.
   `server/drivers/acp/driver-hooks.ts`: 49. `server/plan-usage.ts`: 70-74,
   136-160.
+- The update to `741b0e8684` (after v0.1.198): the diffs of `8a08cc1cba`,
+  `7724310fa8` and `e0c9e88c80` completely. `server/cache-keepwarm.ts`
+  (261) completely, and the two new e2e tests
+  (`server/cache-keepwarm-waits.e2e.test.ts` 107,
+  `server/cache-keepwarm-stopped.e2e.test.ts` 59) completely. In ranges:
+  `server/index.ts` 1879-1884, 2178-2186, 2845-2850, 5125-5215, 5881-5886,
+  6814-6817, 7590-7602; `server/routines.ts` 528-536;
+  `server/agents-turn.ts` 73-85; `server/drivers/claude-keepwarm.ts`
+  66-110; `server/host/usage-cap-gate.ts` 141-152; `server/usage-caps.ts`
+  244-262; `server/group-thread-usage.ts` 12-40.
 
 Excluded on purpose: the Cloud plan usage (`server/plan-usage*`,
 `CloudUsageMeter*`, `PlanUsage*`, `src/lib/usage-meter.ts`,
@@ -791,7 +920,11 @@ compaction) and `:6714`, `:6778` (turn ends). At `54a74441f` these are
    with `cacheKeepWarm: true`, `server/claude-endpoints.ts:68-82`,
    `server/index.ts:5166-5172` at `54a74441f`). Before each ping, `overBudget()` checks the monthly
    limit and the caps (`cache-keepwarm.ts:110`, `index.ts:5167`). Only a ping
-   that succeeds is booked (`cache-keepwarm.ts:121-124`). `bookForkUsage`
+   that succeeds is booked (`cache-keepwarm.ts:121-124`). (Changed after
+   v0.1.198: the caps are the server caps only, and a ping that read and
+   wrote nothing is booked and then retried one time, so it can write two
+   rows. See the section "Changes up to `741b0e8684` (after v0.1.198)",
+   items 1 and 4.) `bookForkUsage`
    books `input = input + cacheRead + cacheWrite` and
    `cachedInput = cacheRead` (`index.ts:5131-5137`). This follows the ledger
    rule that `input` is gross, so the bar tokens of a ping are its fresh input,
@@ -946,7 +1079,7 @@ Caps are checked only **before** work starts. "Nothing is cut off mid-turn"
 | Routine fire (`:8661`, `routines.ts:1060-1070`) | caps, with `personWaiting` false | one `missed` row for each routine, cap and period, with the cause `cap:<routineId>:<capId>:<periodKey>`. A one-time routine moves to the reset time |
 | Hand-off (`:3846`) | caps | text to the asking bot: "Nothing was handed to @name ... Do not retry, and do not hand this to another bot to work around the cap." (`usage-cap-gate.ts:169-175`) |
 | Side jobs (`:5053`; `:5063` at `54a74441f`) | monthly limit, and server caps under `everything`. Changed in v0.1.190: titles are the exception (next rows) | the call is not sent |
-| Keep-warm (`:5167`) | monthly limit and caps | the warm window ends |
+| Keep-warm (`:5167`) | monthly limit and caps (corrected at `741b0e8684`: the server caps only, never the caps of the bot, see item 4 of the section "Changes up to `741b0e8684`") | the warm window ends |
 | Warm summary (`:5182`) | monthly limit only, not the caps | — |
 | Title generation (`:7394-7398`), person replies (`:7243`) | monthly limit only. Changed in v0.1.190 for titles: the monthly limit and each reached cap of the server and of the bot, at the gate and again for each call (`server/index.ts:7387`, `server/side-jobs.ts:178` at `54a74441f`) | — (changed in v0.1.190 for titles: the thread gets no title, and the gate gives the refusal text of the cap, `server/index.ts:7387-7388` at `54a74441f`) |
 
@@ -1545,3 +1678,17 @@ route books a call that ends well, and a failed one books nothing
   `room-usage.json`. Nobody measured it.
 - The rest of `c84d30bc90` and `464a8dcacc`. Only the lines that item 1
   and item 3 of the section of batch 23 cite were read.
+
+**Not verified in the update to `741b0e8684` (after v0.1.198):**
+
+- What a real Claude engine sends in a `result` frame when the ping request
+  fails with no error flag. The commit message says that 0 and 0 "almost
+  always" means a failed request. Only the fake engine of the tests was
+  read.
+- The cost of a zero ping row. It comes from the running total of the
+  session (`server/drivers/claude-keepwarm.ts:85`). Nobody ran it.
+- Whether a card continuation in a personal chat must cancel its window
+  (`server/index.ts:5199-5200`, `server/agents-turn.ts:83`). No test covers
+  it, and the commit message names only check-back continuations.
+- The SDK path of the ping (the part of `server/drivers/claude-keepwarm.ts`
+  after line 110). Only the parser of the result was read.

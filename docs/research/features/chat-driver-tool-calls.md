@@ -42,6 +42,12 @@ tools gets one recovery from a cut reply (v0.1.194). A mark "(changed in
 v0.1.194)" or "(changed in v0.1.195)" in an older section points to that
 section.
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream `main`, after
+v0.1.198). The section "Changes up to `741b0e8684` (after v0.1.198)" has
+one commit: the stream reader joins the fragments of streamed reasoning
+details before the tool loop sends them back. A mark "(Changed after
+v0.1.198)" in an older section points to that section.
+
 Two files are complete and are not repeated here:
 [`driver-contract.md`](driver-contract.md) (the request with no tools, the
 stream parser, the retry rules, redaction) and
@@ -608,6 +614,97 @@ are at `3aec210`, not at `26a102f16`.
 | `server/tool-list-budget.ts:44-47` (sections "Changes up to `eb9059671`" and "Changes up to `26a102f16`") | `:51-54`, `skill_manage` at `:52` |
 | `server/drivers/pi.ts:595-604` (section 9, v0.1.190) | the same |
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Batch 24 read `c35180ff2f` ("fix(openai-chat): reassemble streamed
+reasoning details (#8906)"). `741b0e8684` is the upstream `main` of
+2026-12-07. No tag contains the commit, so it is in no release yet. Each
+line number in this section is at `741b0e8684`. The statement of the
+batch 23 section "The chat tool loop did not change" is true only up to
+`68e42e6e61`. `server/drivers/openai-chat.ts` now has 3 more lines at
+`:133-135` (`6e4b15e01c`, the slots of a local server, in
+[`chat-streaming.md`](chat-streaming.md)). `openai-chat-protocol.ts` has
+13 more lines at `:88-117`. This section changes only the cites that it
+names.
+
+| Change | Commit | Tag | File and line | Sections it changes |
+|---|---|---|---|---|
+| The fragments of streamed reasoning details are joined into whole blocks before they go back to the provider. Before, each delta gave one block, so the next request of a tool round sent each fragment as its own block. A strict provider can refuse that request after the tool ran. The test fixture of the commit refuses it with an HTTP 400. Section 5: "Sign-in to an engine, and engine CLIs that change" (the stream format of a gateway). This is our reading, and the commit names no release problem | `c35180ff2f` | none yet | `server/drivers/openai-chat-protocol.ts:88-117`; `server/drivers/openai-chat.ts:174`, `:307-308`, `:355`. Tests `server/drivers/openai-chat-protocol.test.ts:210-265`, `server/drivers/openai-chat-tools.test.ts:929-977`, `:1031-1033` | 4.2 |
+
+**What a reasoning detail is.** OpenRouter can send the reasoning of a
+model as `reasoning_details`: a list of typed blocks. The types in the
+tests are `reasoning.text` (with `text`), `reasoning.summary` (with
+`summary`) and `reasoning.encrypted` (with opaque `data`). A block can
+also have `id`, `format`, `index` and `signature`. The driver keeps the
+blocks of a reply and puts them on the assistant message
+(`openai-chat.ts:171-178`), so the next request of the turn sends them
+back. A turn that ends well keeps its messages as a kept turn
+(`openai-chat.ts:888`, `server/drivers/openai-chat-replay.ts:93`), so the
+blocks also go to the next turn on the same model.
+
+**The join (`ChatReasoningDetails.add`, `openai-chat-protocol.ts:94-116`).**
+For each block of a delta, the stream reader joins the block to the last
+block when all of these are true (`:104-106`):
+
+1. The call is from the stream reader (`streaming` is true). The stream
+   reader passes `true` (`openai-chat.ts:355`). The JSON reader does not
+   (`:307-308`).
+2. The block is `reasoning.text` or `reasoning.summary`, and the last
+   block has the same type (`:103-104`). An encrypted block is never
+   joined.
+3. The last block has no `signature` (`:104`). So a signature closes a
+   block. A later delta with the same index starts a new block (test
+   `openai-chat-protocol.test.ts:237-243`).
+4. The two text parts are each a string or absent (`:105`).
+5. For each of `index`, `id` and `format`, one side is absent or the two
+   values are equal (`:106`). Two values that differ start a new block
+   (test `:228-235`).
+
+The joined block has the text of the last block and then the new text
+(`:107`). A field that the new delta leaves out keeps its old value. This
+applies to `index`, `id`, `format` and `signature` (`:108-110`). So a late
+delta with only a signature closes the block that it continues (test
+`:245-253`). Else the block goes at the end of the list as before
+(`:113`).
+
+What the tests check:
+
+- 8,000 deltas of "think" give one block with the whole text
+  (`openai-chat-protocol.test.ts:213-219`). Through a real stream and a
+  tool round, the next request sends one block
+  (`openai-chat-tools.test.ts:1031-1033`). Before, it sent 8,000 blocks.
+- A summary in two deltas and then an encrypted block with the same index
+  give two blocks (`openai-chat-tools.test.ts:931`). A signed empty block
+  at index 0 and a block at index 1 whose signature comes last give two
+  signed blocks (`:943`).
+- The fixture of the provider answers HTTP 400 "Reasoning blocks or
+  signatures do not match the previous response." when the blocks of the
+  next request differ from the expected blocks (`:964-966`). This text is
+  from the test, not a quote of a real provider.
+
+Limits, from the code:
+
+- The size bound counts the JSON of each delta before the join
+  (`openai-chat-protocol.ts:99-100`). So the limit of 4,000,000 characters
+  still counts the metadata that each delta repeats (`:17-19`).
+- Two separate unsigned blocks of one type that have no `index`, no `id`
+  and no `format` are joined into one block. Only those fields keep two
+  blocks apart. No test covers this case. Inferred.
+- The room of a local model counts the JSON of the reasoning details of
+  each message (`server/drivers/chat-context-room.ts:35`). A long trace
+  now counts its metadata one time, not one time for each delta.
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **The xAI chat driver turns on `computerUse`** (`6f0b98ce58`, found
+   by the tools-context reader; `server/drivers/grok.ts:49-50`). The chat
+   runtime then gives the computer, local computer and browser servers
+   when tools are on (`server/drivers/openai-chat.ts:936-937`), and
+   `mountChatTools` mounts them (`server/drivers/chat-mcp-tools.ts:515-516`).
+
 ## 2. Files read completely
 
 Five subagents read these files, each line. The key findings were then
@@ -615,7 +712,9 @@ checked against the code by a second read of `chat.ts:544-633` and
 `:750-929`, `approval.ts` (all), and `mcp.ts:70-126` and `:820-893`.
 
 **The turn loop:** `server/drivers/openai-chat.ts` (999, 957 at
-`54a74441f`), `openai-chat-protocol.ts` (188, 230 at `54a74441f`), `openai-chat-refusals.ts` (119),
+`54a74441f`; 995 at `741b0e8684`, lines 160-182 and 296-360 read),
+`openai-chat-protocol.ts` (188, 230 at `54a74441f`; 243 at
+`741b0e8684`, lines 1-30 and 80-120 read), `openai-chat-refusals.ts` (119),
 `chat-announcement.ts` (42, 47 at `eb9059671`), `chat-repeat-guard.ts` (71),
 `chat-text-tool-calls.ts` (164), `tool-failure.ts` (28), `tool-progress.ts`
 (150), `agents-tool-limit.ts` (4), `chat-size-limit.ts` (148, 161 at `54a74441f`),
@@ -643,9 +742,10 @@ checked against the code by a second read of `chat.ts:544-633` and
 `server/request-card.ts` (34), `server/card-dismissal.ts` (18) and
 `docs/approval-levels.md` (428).
 
-**The tests:** `server/drivers/openai-chat-tools.test.ts` (1688),
+**The tests:** `server/drivers/openai-chat-tools.test.ts` (1688; 1822 at
+`741b0e8684`, the diff of `c35180ff2f` and lines 926-1034 read),
 `server/openai-tools.e2e.test.ts` (291), `openai-chat-protocol.test.ts`
-(252), `openai-chat-announcement.test.ts` (86, 103 at `eb9059671`), `chat-repeat-guard.test.ts`
+(252; 286 at `741b0e8684`, lines 205-265 read), `openai-chat-announcement.test.ts` (86, 103 at `eb9059671`), `chat-repeat-guard.test.ts`
 (71), `chat-text-tool-calls.test.ts` (105), `tool-failure.test.ts` (29),
 `tool-progress.test.ts` (128), `chat-mcp-tools.test.ts` (1671),
 `turn-mcp.test.ts` (125), `chat-images.test.ts` (50),
@@ -1377,7 +1477,13 @@ Field notes:
   server refuses bad JSON in the history (`proto.ts:43-58`).
 - Extra fields of a provider go back unchanged: `extra_content` of a call
   (one provider needs its signature), `reasoning_content` and
-  `reasoning_details`.
+  `reasoning_details`. (Changed after v0.1.198.) The stream reader now
+  joins the fragments of a streamed `reasoning.text` or
+  `reasoning.summary` block into one block before they go back. An
+  encrypted block, or a block that already has a signature, is never
+  joined. A late delta with only a signature joins the open block and
+  closes it (`server/drivers/openai-chat-protocol.ts:94-116` at
+  `741b0e8684`). See "Changes up to `741b0e8684`".
 - These messages live only in the memory of the turn. See 4.3. Update
   (v0.1.190): after a turn that ended well, the driver keeps them in
   memory as a kept turn, for at most 256 conversations and 64 MiB of kept
@@ -1943,3 +2049,16 @@ Things to keep as they are, because they are correct and tested:
   followed.
 - `server/tool-usage.ts`: only `conversationServerRank` (`:129-139`) was
   read. How `recentServers` counts a use was not read.
+
+**Not verified in the update to `741b0e8684`:**
+
+- How a real provider answers a request with the reasoning fragments of
+  before the fix. The HTTP 400 of the tests is a fixture
+  (`server/drivers/openai-chat-tools.test.ts:964-966`). The commit message
+  quotes no provider.
+- Which providers stream two separate unsigned blocks with no `index`,
+  `id` or `format`. The join would make them one block. No test covers
+  it.
+- The cites of `openai-chat.ts` after line 132 and of
+  `openai-chat-protocol.ts` after line 88 that the new section does not
+  name are not mapped to `741b0e8684`.

@@ -654,3 +654,89 @@ The research files have the changes in their sections "Changes up to
   - Importance: low. Judgment call: our first targets are desktops, not a
     small Cloud.
   - Related: P611, P963.
+
+## Changes from the update to `741b0e8684` (after v0.1.198)
+
+The research files have the changes in their sections "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684` (upstream main on 2026-12-07). The main session gives the
+P-numbers.
+
+### Proposals that the range changes (after v0.1.198)
+
+- **P103:** two new facts.
+  - Hermes now writes its local provider only inside the section
+    `providers:` (commit `33d60c78b6`,
+    `server/drivers/acp/hermes.ts:39-62`). A line regex finds the header
+    (`:42`). A header with a comment or an inline value does not match, and
+    then the adapter appends a second top-level `providers:` key
+    (`:43-45`). The write is still not atomic (`:85-90`). The problem of
+    P103 stays: the adapter edits a config file of the person.
+  - The new MiniMax Code engine reads its sign-in from the data folder of
+    the person (`$MINIMAX_DATA_DIR`, else `~/.minimax`,
+    `server/drivers/acp/minimax-code.ts:35-37`). The CLI also loads its own
+    user `mcp.json` and the workspace `.mcp.json`
+    (`shared/tool-scope-support.ts:8`). The adapter does not turn them off.
+    So off a Team Cloud, a turn with no tool selection gets the MCP servers
+    of the person. Read from the code, not run. An engine home that the
+    app owns (P103) closes this too.
+- **P1608:** the version probe now returns a reason code next to the
+  English text, but not for a custom `versionCommand`
+  (`server/drivers/acp/version-probe.ts:27-32`, `:28`). The proposal
+  stands: with `version_args`, the custom adapter has no separate command,
+  so it can get the same typed reason as the others. The cited lines move:
+  `version-probe.ts:16` is now `:17`.
+
+### New proposals (after v0.1.198)
+
+- **P1708 (step 9). The model check before the prompt reads the answer of
+  the engine.** When an adapter sets the model of a session, the core
+  counts the model as set only when a reply of the engine names it: the
+  current value of the `model` config option, or the `currentModelId` of a
+  reply. When the engine sends no such reply, the adapter declares this in
+  its record, and the core reports the model as "asked for, not
+  confirmed". The core never writes the request into the confirmed state.
+  - Kind: better than the reference.
+  - **Problem in the reference:** after `session/set_model`, the core writes
+    the `modelId` of the request into `currentModelId`
+    (`server/drivers/acp/core.ts:1231`). Commit `da5d00b65c` makes
+    `confirms` fall back to that value when the adapter has no
+    `selectModel` (`server/drivers/acp/session-model-controls.ts:65-73`).
+    So for Droid on the `set_model` path, the check before the prompt
+    (`core.ts:1280-1281`) compares the request with itself. It confirms only
+    that `set_model` returned no error. Read from the code, not run. The
+    release problem: "Sign-in to an engine, and engine CLIs that change"
+    (changelog section 5): a CLI that accepts `set_model` and keeps another
+    model runs the turn on a model the person did not pick.
+  - Why: the check exists to stop a turn on the wrong model. A check that
+    reads our own request cannot fail.
+  - Source: `core.ts:1231`, `:1233`, `:1280-1281`;
+    `session-model-controls.ts:69-71`; `server/drivers/acp/droid.ts:235-239`.
+  - Importance: medium.
+  - Related: P612 ([`acp-engine-details.md`](acp-engine-details.md)). P612
+    asks that the engine confirms a switch. P1708 says what counts as a
+    confirmation on its `SetModel` channel.
+- **P1710 (step 9). Tool selection support is a capability of the adapter
+  record, and the core checks it at each turn.** Each adapter declares one
+  of three values: native and MCP tools, MCP tools only, or none. The core
+  checks a saved selection against it at each turn and at save. An adapter
+  that does not declare it counts as "none". An engine that loads MCP
+  servers from its own config declares "none" until its adapter turns
+  those servers off.
+  - Kind: better than the reference.
+  - **Problem in the reference:** the support is a table keyed by driver
+    name, apart from the adapter (`shared/tool-scope-support.ts:4-11`).
+    The core turn checks it only when the table gives `"none"` for its
+    `DRIVER_KIND` (`server/drivers/acp/core.ts:852`, commit `38138f8d0e`).
+    So a kind that is not in the table is refused at save
+    (`server/headless/team-apply.ts:217`), but its saved selection is not
+    refused at the turn. At `741b0e8684` each ACP adapter kind is in the table, so
+    this gap has no user now. The main problem is the second table by name. `AGENTS.md` forbids rules by driver name. The
+    release problem: "The size of the tool list of one turn" (changelog
+    section 5): MiniMax Code loads servers that a selection cannot filter.
+  - Why: one record holds all that the core needs to know about an engine.
+    A new adapter cannot forget an entry in a second table.
+  - Source: `shared/tool-scope-support.ts:4-23`; `core.ts:852`;
+    `server/drivers/acp/minimax-code.ts:85-128`.
+  - Importance: medium.
+  - Related: P103.

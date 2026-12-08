@@ -531,3 +531,74 @@ is at `26a102f16`. The main session gives the P-numbers.
     the reference as a decision, and P1655 adds the full enum match that
     finds the reader of the harness list. So merge P1657 into P1655.
     P1655 repeats P1601, so the author can decide P1655 and P1601 as one.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`. The main session gives the P-numbers for P1720.
+
+### New facts for the proposals that exist
+
+- **P1655.** The reference fixed the reader that P1655 names by hand. The
+  engine list now sends "full-access" to the window
+  (`server/harness/registry.ts:736-739`; commit `93a473ee5d`). So the
+  problem "the harness list still compares with `true`" is gone at
+  `741b0e8684`. The same commit adds a second function on the same value,
+  `stickyLocalBlockedByApproval` (`server/local-routing.ts:22-29`), and a
+  check in `PATCH /api/bots/:id` (`server/routes/bot-patch.ts:655-675`).
+  The proposal stays: the reference found the wrong reader late and
+  fixed it with no help from the type. A full enum match finds each
+  reader at compile time.
+- **P1504.** Lines that moved: `server/drivers/grok-build/driver.ts:194-195`
+  (the security comment and the flag), `:72-76` (the policy),
+  `server/contracts.ts:303-305`, `server/local-routing.ts:17-20`. New
+  fact: below Full, a sticky "This computer" on such an engine is
+  skipped, and the turn takes the Auto path of places
+  (`server/index.ts:8013-8016`). Ask is still offered
+  (`packages/phone-protocol/src/approval-mode.ts:22-26`).
+- **P115.** One more fail-closed point of Claude: an ask whose signal is
+  already aborted gets the "ended" answer at once, with no card
+  (`server/drivers/claude-asks.ts:51`; commit `b31aa2c54f`). Before, the
+  abort listener was added too late and never ran (`:64`), so the card
+  waited for the 15-minute timer, or until the end of the turn for a
+  question. The reference now does what P115 asks for this case.
+
+### New proposals
+
+- **P1720 (steps 10 and 14, `bot-core`, with P1655). A place that the
+  level does not allow is a typed state that the person sees, the same on
+  each turn path.** One function of the runtime takes the engine
+  capability, the level of the turn (the own level of the thread when it
+  has one) and the source of the place. It gives one of: use the place,
+  use the Auto path and tell the person why, or refuse with a typed
+  reason. The direct turn, the room turn and the bot settings route call
+  it. When a change of level makes a stored place not allowed, the
+  runtime writes the change and its event in one transaction, and the
+  window shows a line that says so.
+  - **Problem in the reference:** commit `93a473ee5d` adds the rule in
+    three places, and they differ.
+    - The direct turn skips a sticky "This computer" in silence and takes
+      the Auto path (`server/index.ts:8013-8016`).
+    - The room turn calls the same check with no place source
+      (`index.ts:9831`), so a place that the person pinned is skipped too.
+      The room branch has no Auto path, so the turn runs with no computer
+      (derived, not run).
+    - `PATCH /api/bots/:id` clears the stored place with the level of the
+      bot only (`server/routes/bot-patch.ts:655-669`). The turn uses the
+      level of the thread (`approvalModeForTurn`, `index.ts:8013`), so a
+      thread below Full on a bot at Full keeps the place stored and skips
+      it at each turn.
+    - No event and no line tell the person that the place was skipped or
+      cleared.
+    The release problem: "The approval model changed" (section 5 of
+    `../research/changelog.md`). A level now also decides the place.
+  - Options:
+    1. Follow the reference: skip in silence at the turn, clear at the
+       route.
+    2. This proposal: one function, one typed result, a line for the
+       person.
+  - Done when: a test with a fake driver with the "full access only"
+    value runs a direct turn and a room turn below Full with a stored
+    "This computer". Both get the same typed result, and the event log
+    has the line for the person.

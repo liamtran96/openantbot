@@ -26,6 +26,10 @@ for this file: batch 19 had this file in its worktree, but did not change
 it. The section "Changes up to `26a102f16` (v0.1.195)" has the facts. It
 adds a fourth answer to a message during a turn: the `/btw` side question.
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream `main` after
+v0.1.198). A press on a widget card is now always queued, never steered.
+The section "Changes up to `741b0e8684` (after v0.1.198)" has the facts.
+
 ## 1. In short
 
 A person can type a message while a bot is still working on the previous
@@ -472,6 +476,79 @@ line number in this section is at `68e42e6e61`. The commits of
      function). The side wiring of section 3 is now at `:11885`, not
      `:11886`. The hold check of `beginTurn` is at `:7435`, not `:7438`.
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the commit `81a5674fea` (#8934) of the range
+`68e42e6e61..741b0e8684` (upstream `main` on 2026-12-07, no tag yet). Each
+line number in this section is at `741b0e8684`. `server/admission.ts`,
+`server/host/person-first.ts` and `server/channel-queue.ts` have no diff
+in the range.
+
+1. **A press on a widget card is always queued as its own turn.**
+   1. A widget press is a send with `widgetAction` and no typed text. A
+      client still cannot give `followUp` with a press: 400 "only a typed
+      message can choose how it meets the running turn"
+      (`server/routes/bot-messages.ts:252`).
+   2. New: the route itself gives every press `followUp: "queue"`
+      (`server/routes/bot-messages.ts:426`). Before, a press had no
+      `followUp`. On a busy 1:1 thread whose engine can steer, `admit`
+      then chose steer (rule 5 of section 3.2), and the press went into
+      the running turn.
+   3. The commit message gives the fault. The steer prompt had the whole
+      block of the press (`pressed`, `action`, `payload`). But the current
+      message of the turn stayed the earlier one, so a replay or a later
+      turn kept only the summary "[answering ... widget: ...]".
+   4. Now, on an engine that can steer, `admit("direct-busy")` gives
+      `queue` with `chose: "queue"` (`server/admission.ts:106`). On an
+      engine that cannot steer, the press was already queued, and it still
+      gets `queue` with no `chose` (`:107`).
+   5. The press goes in front of teammate asks and unattended work only
+      when it is the person's own message: `first: personsOwn`
+      (`server/index.ts:7213`). `personsOwn` needs `personPresent`
+      (`:7145`), and the route sets `personPresent` only for a paired
+      session or the desktop app (`server/routes/bot-messages.ts:414`). So
+      a press through the loopback of a server with no desktop goes to the
+      end of the queue. Inferred from the code, not run.
+   6. Person first: a chosen queue registers no wait
+      (`server/index.ts:7214`). So on an engine that can steer, a press
+      never stops the running turn. It waits for the end of the turn. On
+      an engine that cannot steer, `chose` is empty, and person first
+      watches the press. It can stop the turn after 60 s of a running tool
+      call (section 3.4). Inferred from the code, not run.
+   7. The answer is `202 { ok, queued: true, queueId, threadId, at }`. The
+      route settles the press with the `queueId`
+      (`server/routes/bot-messages.ts:430`). A delete of the queued press
+      opens the card again (`reopenCancelledPress`, `:457`).
+   8. The test holds a turn, presses a card, checks the answer `queued`
+      with no `steered`, and checks that the next turn has
+      `pressed: "Create routine"`, the payload and "Current message:" with
+      the press (`server/chat-widgets.e2e.test.ts:158-221`).
+   - Problems of `changelog.md` section 5: 2 "The same work done or
+     delivered two times, or lost" (the block of a press was lost to a
+     summary).
+   - Sections that it changes: 3.2, 3.3 (item 1), 3.4.
+2. **A steer of the queue can still take a queued press.** The route
+   `POST /api/bots/:id/queue/:queueId/steer` takes the whole queue of the
+   thread for any queued id (`holdSteeredQueue`,
+   `server/steer-queue.ts:321-327`). It joins all prompts and steers them
+   into the running turn (`server/routes/bot-messages.ts:461-539`). It has
+   no check for a press. So "Steer all", or the second Enter after a new
+   typed message, sends a queued press into the running turn. That is the
+   case that point 1 removed. Inferred from the code, not run. No test
+   covers it.
+   - Problem of section 5: 2 "The same work done or delivered two times,
+     or lost". Section 8, point 16, has the answer.
+3. **Lines that moved.** The queued receipt of a room send is at
+   `server/routes/channels.ts:528` and `:570` (`:524`, `:566` at
+   `26a102f16`). `3f823c0fb7` (#8786, another group) adds `pointedRefs`
+   to a queue item, so the lines of `server/steer-queue.ts` after line 40
+   move by 2 or 3: `queuedAt` of a restored row is `:92`, the return of
+   `queueSteeredMessage` is `:168`, `queuedSteeredMessage` is `:292-296`,
+   and `holdSteeredQueue` is `:321-327`. In `server/index.ts` the side
+   wiring stays at `:11885`. The restart hold and its busy count are at
+   `:672` (`:673` at `68e42e6e61`), and the hold check of `beginTurn` is
+   at `:7434` (`:7435` at `68e42e6e61`).
+
 ## 2. Files read completely
 
 Five subagents read the files in groups. I checked the key findings against
@@ -532,6 +609,12 @@ Documents:
 
 Large files read in ranges are listed in section 9.
 
+The update to `741b0e8684` (after v0.1.198): the diff of `81a5674fea`
+completely. In ranges: `server/routes/bot-messages.ts` 240-260, 405-540;
+`server/admission.ts` 96-112; `server/index.ts` 7140-7220;
+`server/steer-queue.ts` 318-330; `server/chat-widgets.e2e.test.ts`
+158-221.
+
 ## 3. How it works
 
 ### 3.1 The choice in the composer (1:1 chat)
@@ -571,6 +654,11 @@ reads, no adapter calls" (`:1`). For a send to a busy 1:1 thread
    `blockedBy: "images"`.
 5. In all other cases: steer.
 
+(Changed after v0.1.198: a press on a widget card now always comes with
+`followUp: "queue"`, so rule 2 or rule 3 queues it and rule 5 never steers
+it (`server/routes/bot-messages.ts:426`). See item 1 of the section
+"Changes up to `741b0e8684` (after v0.1.198)".)
+
 Other surfaces of the same function: `direct` (idle thread: start, or queue
 with the reason `capacity` or `group-turn`), `room` (queue when the room
 works, never steer), `room-steer` (the manual steer of a queued room
@@ -581,7 +669,10 @@ message), and five that are not this feature (`guarded`, `unattended`,
 
 1. The route checks the body. `followUp` must be `steer`, `queue` or
    `restart`, else 400. Only a typed message can carry it
-   (`routes/bot-messages.ts:215-219`).
+   (`routes/bot-messages.ts:215-219`). (Changed after v0.1.198: the route
+   itself gives a widget press `followUp: "queue"`,
+   `server/routes/bot-messages.ts:426`. See item 1 of the section "Changes
+   up to `741b0e8684`".)
 2. A send with a known `sendId` gets the earlier result again: the stored
    message, or the same `queueId`. A `sendId` of a removed message gets 409
    (`index.ts:7134-7159`).
@@ -634,7 +725,10 @@ tool call returns. `server/host/person-first.ts` watches this:
    `54a74441f`). See point 2 of the section "Changes up to `54a74441f`".)
 
 A queued message that the person chose (`queue`, `restart`) never triggers
-this (`index.ts:7194-7195`).
+this (`index.ts:7194-7195`). (After v0.1.198 a widget press is a chosen
+queue on an engine that can steer, so it never triggers person first
+either, `server/index.ts:7214`. See item 1.6 of the section "Changes up to
+`741b0e8684`".)
 
 ### 3.5 The drain (checked: `steer-queue.ts:179-257`, `:194-272` at `54a74441f`)
 
@@ -1248,6 +1342,25 @@ These are open points for the plan, not decisions:
     This agrees with the `AGENTS.md` rule for the text that opens a
     delegated turn.
 
+From the update to `741b0e8684` (after v0.1.198), for a press on a widget
+card:
+
+16. **A press is never steered, by any path.** The reference now queues a
+    press at the send route (`server/routes/bot-messages.ts:426`). But the
+    steer route of the queue takes the whole queue of the thread and has
+    no check for a press (`server/steer-queue.ts:321-327`,
+    `server/routes/bot-messages.ts:461-539`). A queue item has no field
+    that marks a press (`server/steer-queue.ts` has no `press` or
+    `widget` field). So "Steer all" can still send a press into the
+    running turn. Then the current message of that turn stays the earlier
+    one, which is the fault that the commit names. Inferred from the code,
+    not run. In our runtime
+    the kind of a queued message is a field of the row (a press, a typed
+    message, a teammate ask). `admit` refuses a steer for a press on each
+    path, and a steer request that names its ids (point 6) cannot take a
+    press. Reason: a known problem of the reference (item 2 of the section
+    "Changes up to `741b0e8684`").
+
 ## 9. Not verified
 
 Files read only in ranges:
@@ -1366,3 +1479,20 @@ Not verified for the range `eb9059671..26a102f16`:
   Only the lines that item 1 of the section of batch 23 cites were read.
 - Whether a room thread rename returned 409 while busy before
   `9991432796`. The diff of that commit was not read.
+
+**Not verified in the update to `741b0e8684` (after v0.1.198):**
+
+- That "Steer all" in the UI sends a queued press into the running turn
+  (item 2 of the section "Changes up to `741b0e8684`"). It is inferred
+  from the route and the queue code. The UI was not read, and no test
+  covers it.
+- That a press through the loopback of a server with no desktop goes to
+  the end of the queue (item 1.5). Inferred from `personPresent`
+  (`server/routes/bot-messages.ts:414`), not run.
+- What a steer of a queued press does to its card. The card is settled
+  with the `queueId` at the send (`server/routes/bot-messages.ts:430`).
+  The steer route settles the held queue
+  (`settleHeldSteeredQueue`), but the card code of that path was not read.
+- What text the engine gets when a queued press drains with other queued
+  messages of the same thread. The coalesce rules of section 3.6 were not
+  read again at `741b0e8684`.

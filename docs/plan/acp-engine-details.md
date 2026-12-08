@@ -944,3 +944,80 @@ The research file has the changes in its section "Changes up to
 - **P1428 and the retired table:** `RETIRED_DRIVERS` is now
   `server/harness/registry.ts:142-144` (cited `:140-142`). It holds only
   `cursorAgent`.
+
+## Changes from the update to `741b0e8684` (after v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684` (upstream main on 2026-12-07). The main session gives the
+P-numbers. The new proposals P1708 and P1710 are in
+[`acp-core.md`](acp-core.md), because they change the core.
+
+### New proposals (after v0.1.198)
+
+- **P1709 (step 4). Each source of a model list fails alone, and the probe
+  of a CLI help is kept for its CLI version.** The model list of an engine
+  is a merge of its sources: the CLI's own catalog, the custom models of
+  the engine config, and the local models. A source that fails gives no
+  rows. The other sources still give theirs, and the list records which
+  source failed. The answer of a help probe is kept with the path and the
+  version of the CLI, so a read does not start the CLI again until the CLI
+  changes.
+  - Kind: better than the reference.
+  - **Problem in the reference:** commit `da5d00b65c` reads the Droid
+    catalog from `droid exec --help`, with a limit of 15 s
+    (`server/drivers/acp/droid.ts:121-130`). `resolveModels` awaits that
+    probe outside its `try` (`:133`, `:135-154`). So a failed probe also
+    drops the custom models of the person and the local models (`:155`).
+    The probe cache keeps only a probe with one argument
+    (`server/cli-probe-cache.ts:147`), so each model read starts the CLI
+    again. Read from the code, not run. The release problems: "The same
+    work done two times" and "One slow part blocks the others" (changelog
+    section 5): on a small box the start-time reads wait in one queue
+    (`server/startup-model-catalog.ts:129-132`).
+  - Why: a local model that the person set up must not leave the picker
+    because a help text did not load.
+  - Source: `droid.ts:121-156`; `server/cli-probe-cache.ts:147`;
+    `server/drivers/acp/droid-catalog.ts:23-44`.
+  - Importance: low.
+  - Related: P963, P611.
+- **P1711 (step 9). The picker offers a variant only when the session can
+  take it.** The variants that a model list shows for a model come from
+  the same source that the turn checks: the effort option of the session.
+  When the list comes from another source (a help text, a manifest), the
+  adapter declares the config option that takes the variant, and the
+  engine layer checks that option once after the session opens. A variant
+  that the session cannot take is not shown.
+  - Kind: better than the reference.
+  - **Problem in the reference:** Droid now shows the effort values of
+    the help text as variants (`server/drivers/acp/droid-catalog.ts:25-30`,
+    `:39-40`; `modelVariants`, `droid.ts:223-224`). The turn applies a
+    variant only through an effort option of the session, and throws when
+    the session offers none (`server/drivers/acp/session-model-controls.ts:88-95`;
+    `server/drivers/acp/core.ts:1254-1259`). So a CLI whose help lists
+    efforts but whose session has no effort option fails each turn with a
+    variant. Read from the code, not run. The release problem: "Sign-in to
+    an engine, and engine CLIs that change" (changelog section 5): the help
+    format is that of CLI 1.27.0 (`droid-catalog.ts:1-3`).
+  - Why: a choice in the picker that always fails the turn is worse than
+    no choice.
+  - Importance: low.
+
+### Proposals that the range changes (after v0.1.198)
+
+- **P612:** its example in the reference is weaker now. On the
+  `session/set_model` channel, the core confirms the model from the
+  request, not from the reply (`server/drivers/acp/core.ts:1231`;
+  `server/drivers/acp/session-model-controls.ts:69-71`, commit
+  `da5d00b65c`). P1708 in [`acp-core.md`](acp-core.md) says what a
+  confirmation is on that channel. The proposal stands.
+- **The rows of the matrix (section 3.1):** MiniMax Code is a new ACP
+  engine with `selectModel`, `modelVariants`, `images` and
+  `resolveModelsOnCreate: false`, and with no `credentialEnv`
+  (`server/drivers/acp/minimax-code.ts:85-128`). Droid now sets
+  `modelVariants` (`droid.ts:223-224`). The proposals that turn these
+  flags into data of an adapter stand.
+- **P107 (in [`acp-core.md`](acp-core.md)):** MiniMax Code is a new
+  example in the reference of what P107 asks for. The adapter sets the
+  mode on each turn and stops the turn unless the reply of the engine
+  echoes it (`minimax-code.ts:115-126`).

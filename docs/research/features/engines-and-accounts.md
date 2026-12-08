@@ -48,6 +48,11 @@ signs them in and out, with one or more accounts for each engine.
   `68e42e6e61` (v0.1.198), batch 23" lists them. Its lines are at
   `68e42e6e61`. This update did not read the whole range
   `2bd09a761d..68e42e6e61` for this feature.
+- Updated on 2026-12-07 to commit `741b0e8684` (upstream main, after
+  v0.1.198). The section "Changes up to `741b0e8684` (after v0.1.198)"
+  lists the five owned commits of `68e42e6e61..741b0e8684` and one fact of
+  `c84d30bc90`. It also checks sections 6 and 8 again at `741b0e8684`. Its
+  lines are at `741b0e8684`.
 - Rows of [`reference-features.md`](../reference-features.md), group
   "later":
   - "The list of engines and `doctor`; named accounts; many engines and API
@@ -1562,7 +1567,7 @@ the new line, unless the row says "by meaning":
 | `server/drivers/claude-login-auth.ts` (428 lines) | 506 lines: start `:114-170`, complete `:172-211`, sign-out `:238-318`, status `:320-358`, the login process `:361-363`, close `:398-420` |
 | `server/contracts.ts:411-413`; `:414-415`; `:416-417`; `:428-429` | `:422-424`; `:425-426`; `:427-430`; `:442` |
 | `server/contracts.ts:520-537`; `:667-671` | `:533-556`; `:701` |
-| `server/harness/registry.ts:136` (`MANIFEST_REBUILT_DRIVERS`) | `:137`, now without the removed CLI engine's kind |
+| `server/harness/registry.ts:136` (`MANIFEST_REBUILT_DRIVERS`) | `:137`, now without the removed CLI engine's kind. Update (`741b0e8684`): `grokAgent` is back in the list (`:139`), see the section "Changes up to `741b0e8684` (after v0.1.198)" |
 | `server/engine-limits.ts:111` | `:113`. `:38` now holds `claudeAgent`, `codex`, `opencodeGo` |
 | `server/plan-usage.ts:136` (`DRIVER_OF`); `:159` | `:131`; `:153`. `:14` is `"claude" \| "codex" \| "opencode"` |
 | `shared/limit-backup.ts:3` (lines 1299, 1999) | `:2` (it was `:2` at `eb9059671` too). The set holds `grokBuild` in place of `grokAgent` |
@@ -1979,6 +1984,486 @@ Not verified:
 - The diffs of the commits of item 9 (`5e49a49dc1`, `b3ffebb60b`) were
   not read. Only the lines at `68e42e6e61` were read. The commit of
   item 6 is found by a search for the folder name (`git log -S`).
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section lists the changes of this feature in the range
+`68e42e6e61..741b0e8684` (upstream main on 2026-12-07, after the tag
+v0.1.198). One reader read the backend part of each owned commit
+completely, and then the changed functions with their callers and tests.
+It also checked sections 6 and 8 of this file again at `741b0e8684`
+(batch 23 read them by search only). Each line number in this section is
+at `741b0e8684`. Names are as in the sections before: "the SDK coding
+engine" is `server/drivers/grok-build/` (`grokBuild`), and "the
+subscription CLI engine" is `server/drivers/acp/grok.ts` (`grokAgent`).
+
+| Change | Commit | File and line | Sections it changes |
+|---|---|---|---|
+| The SDK coding engine tells a signed-in account that needs a paid plan, and ends its turn as a refused subscription. Section 5: "Sign-in to an engine, and engine CLIs that change" | `c432fe4df9` | `server/drivers/grok-build/plan.ts:12-16`, `:19`, `:38-66`; `server/drivers/grok-build/account.ts:16-22`, `:37-39`; `server/drivers/grok-build/driver.ts:159-186`, `:197-212`, `:255-270` | 3.2, 3.10, 4.1 |
+| The Antigravity browser sign-in takes a pasted code with the state of the sign-in link. Section 5: "Sign-in to an engine, and engine CLIs that change" | `e3b905d9cc` | `server/drivers/antigravity-acp.ts:616-643` | 3.13 |
+| The Claude model list offers "Claude Sonnet 5.5 (1M)", and only that bare id compacts at 1M. Section 5: "The size of the tool list of one turn" (the context window) | `3cb7826dba` | `server/model-manifest/model-manifest.json:42-53`; `server/drivers/claude.ts:179-190` | 3.16 |
+| The MiniMax API list offers `MiniMax-M4`. The default stays `MiniMax-M3` | `71bd4757c1` | `server/drivers/minimax.ts:14`, `:20`, `:23-30`, `:55-60` | 3.14 |
+| A failed CLI check has a reason code beside its English text. The status file keeps a known code. Section 5: "Sign-in to an engine, and engine CLIs that change" | `1257c5152e` | `shared/engine-cli-reason.ts:1-33`; `server/cli-probe.ts:10-14`, `:54-72`, `:78`; `server/procs.ts:569-592`; `server/harness/engine-status-file.ts:30-44`, `:64-68` | 3.4, 4.1 |
+| The doctor at start runs the SQLite check of `messages.db` after the server listens. Section 5: "One slow or stuck part blocks all the others" | `c84d30bc90` (v0.1.198, another group; found by the check of section 6) | `server/doctor/start.ts:57-58`, `:66-69`, `:84-91`, `:93-126`; `server/index.ts:671` | 3.5 |
+
+1. **The SDK coding engine and a plan that cannot run the app**
+   (`c432fe4df9`).
+   1. The vendor refuses an account with no paid plan with the codes
+      `plan_required`, `PRO_USER_ONLY` or `FREE_TIER_UPGRADE_REQUIRED`.
+      The comment names the SDK version 1.5.3. `refusesPlan` takes the
+      code, or the words "[plan_required]" or "not available for free
+      users" in an error with no code
+      (`server/drivers/grok-build/account.ts:13-22`).
+      `GrokBuildAccountError` gives `planRequired` from them, and
+      `signedOut` for HTTP 401 only (`:32-39`). The account read keeps its
+      10 s limit and refuses a redirect (`:11`, `:58`).
+   2. `PlanVerdicts` holds one verdict for each instance: `paid`,
+      `required` or `rejected`. It keys the verdict by the SHA-256 of the
+      key, not the key (`server/drivers/grok-build/plan.ts:33-35`). A
+      verdict stands 5 minutes (`:19`). An answer that is not one of the
+      three gives `unknown`, and the class does not keep it (`:46-53`).
+      The driver has one `PlanVerdicts` for all instances
+      (`server/drivers/grok-build/driver.ts:27`).
+   3. The model read notes `paid` on success. It notes `required` or
+      `rejected` when the account read refuses
+      (`server/drivers/grok-build/driver.ts:159-170`).
+   4. `snapshot` asks the account read (`plans.check`). For `required` it
+      gives `authenticated: false`, `paidPlanRequired` (the method
+      `login` or `api-key`) and `authenticationUnavailableReason`, the
+      paid-plan sentence. For `rejected` it gives `authenticated: false`.
+      For `unknown` it gives `authenticated: true`
+      (`server/drivers/grok-build/driver.ts:197-212`). The new field is
+      `ProviderSnapshot.paidPlanRequired` (`server/contracts.ts:411`).
+   5. The two sentences are "<product> needs a paid plan. Upgrade this
+      account or sign in with a different one." and, for a key on the
+      server, "<product> needs a paid plan. Upgrade the account that owns
+      CURSOR_API_KEY or use a key from a paid account."
+      (`server/drivers/grok-build/plan.ts:12-16`).
+   6. A sign-in that succeeds for such an account ends as `failed` with
+      the reason `plan_required` and the paid-plan sentence, not as
+      "connected" (`server/drivers/grok-build/driver.ts:255-261`;
+      `shared/sign-in-outcome.ts:24`). Sign-out forgets the verdict of
+      that instance (`driver.ts:265-267`).
+   7. A turn error with a plan code gives the account code
+      `inactive_subscription`. It also calls `plans.forget()` with no
+      instance, so the verdicts of all instances of the kind go
+      (`server/drivers/grok-build/driver.ts:171-176`). The chat notice key
+      is `chat.notice.grokBuildPaidPlan` (`:186`). `describeAccountError`
+      always gives the `login` sentence, also for an account with a key
+      (`:183-185`).
+   8. `isAuthenticated` did not change. It is true when the instance has a
+      key or a sign-in (`server/drivers/grok-build/driver.ts:196`). So a
+      turn on an account with no paid plan can start. Then it stops with
+      the refusal. Read from the code, not run.
+   9. A status read waits for the account read when no verdict is held.
+      `check` does not keep `unknown` (`server/drivers/grok-build/plan.ts:46-50`),
+      `snapshot` calls `check` (`server/drivers/grok-build/driver.ts:202`),
+      and the account read has a 10 s limit
+      (`server/drivers/grok-build/account.ts:11`). So while the vendor API
+      cannot be reached, each fresh status read can wait up to 10 s, and
+      then it gives `authenticated: true` (`driver.ts:211`). Read from the
+      code, not run.
+   10. The ACP core makes `inactive_subscription` a sign-in stop: `setup`
+      true and the stop reason `auth_required`
+      (`server/drivers/acp/core.ts:1347-1349`, `:1373-1376`, `:1389`). The
+      backup engine then records a sign-out, not a refused plan. The
+      facts are in [`recovery-and-pausing.md`](recovery-and-pausing.md)
+      (`server/host/limit-takeover.ts:94-95`, `:333`; `server/quota-switch.ts:81`).
+2. **A pasted code in the Antigravity browser sign-in** (`e3b905d9cc`).
+   This is the sign-in of the pinned runtime (section 3.13, step 10).
+   `antigravityPastedCallbackUrl` runs before the address check:
+   1. A text that starts with `http://` or `https://` goes on as before
+      (`server/drivers/antigravity-acp.ts:626`).
+   2. Else the text must be one or two words, at most 2,048 characters,
+      and the first word (the code) must match `[\w./~+=%-]+` (`:628-632`).
+   3. A code with no state is refused: "A bare sign-in code does not
+      identify this sign-in." (`:633-635`). A state that is not the state
+      of the flow is refused (`:636-638`).
+   4. Else it makes `<redirectUri>?code=<code>&state=<state>` (`:639-642`).
+      `validateAntigravityCallbackUrl` then checks it as before
+      (`:645-668`).
+   5. The caller is `AntigravityAuthController.complete`
+      (`server/drivers/antigravity-auth.ts:164-179`, the call at `:115`).
+      The route `auth/complete` reads a body of at most 8,192 bytes
+      (`server/routes/instances.ts:484-489`). These refusals are plain
+      errors with no status, so the route answers 500 with their text
+      (`:494-499`). The text does not contain the code. Test:
+      `server/drivers/antigravity.test.ts:805-818`.
+3. **Claude Sonnet 5.5 (1M)** (`3cb7826dba`).
+   - The model manifest adds `claude-sonnet-5-5[1m]`, "Claude Sonnet 5.5
+     (1M)", with `contextWindow` 1,000,000, after `claude-sonnet-5-5`
+     (`server/model-manifest/model-manifest.json:48-53`). Its `updatedAt`
+     is 2026-12-06T15:00:00Z (`:3`).
+   - `autoCompactWindow` gives 1M for the bare id `claude-sonnet-5-5[1m]`
+     only. A gateway name of it, such as `claude/claude-sonnet-5-5[1m]`,
+     compacts at 200K. Opus 5.5 (1M) also gets 1M after a slash or a
+     provider dot (`ONE_M_PICK`, `server/drivers/claude.ts:179-190`; test
+     `server/drivers/claude.test.ts:1696-1700`). The caller passes
+     `--autocompact` only to the app's own CLI that has the flag
+     (`claude.ts:722-723`).
+   - The bare `claude-sonnet-5-5` also has `contextWindow` 1,000,000 in
+     the manifest (`model-manifest.json:42-47`), and the catalog option
+     carries it (`server/model-manifest/bundled.ts:19`). But it compacts
+     at 200K. So two sources give two windows for one id. What reads the
+     catalog window was not read.
+4. **MiniMax-M4** (`71bd4757c1`). The MiniMax API list puts `MiniMax-M4`
+   ("MiniMax M4", 1M context, `custom: true`, effort `low` to `max`) first
+   (`server/drivers/minimax.ts:14`, `:23-30`). The default stays
+   `MiniMax-M3` (`:20`). `thinkingParams` sends `reasoning_effort` for M4
+   and M3.1-Flash (`:55-60`). "Off" sends nothing for M4 (`:156`). The
+   facts of item 6 of the section of v0.1.195 stay true: the key comes
+   from the instance environment, then `process.env.MINIMAX_API_KEY`, then
+   `~/.mmx/config.json` (`:128-132`). The default can come from
+   `default_text_model` in that file when it names a listed model, now
+   also M4 (`:134-136`).
+5. **Reason codes of a failed CLI check** (`1257c5152e`).
+   1. `shared/engine-cli-reason.ts` has 13 codes (`:3-17`) and the
+      parameters `cli`, `engineName`, `seconds`, `kilobytes`, `exitCode`
+      and `detail` (`:21-28`). The English `reason` stays on the wire, for
+      routine reports, phones, channels and older apps (`:1-2`).
+   2. `ProviderSnapshot.reasonCode` carries the code
+      (`server/contracts.ts:415`). `cliVersionReader` gives
+      `cli-not-found`, `cli-version-permission`, `cli-version-slow`,
+      `cli-version-empty` or `cli-version-no-report`
+      (`server/procs.ts:580`, `:584`, `:590`).
+   3. The status file keeps a code only when it is in the list, and keeps
+      only the known parameters (`server/harness/engine-status-file.ts:30-44`,
+      `:64-68`; test `server/harness/registry-start-read.test.ts:259-267`).
+      It does not limit the length of `detail`.
+   4. The CLI test (Settings, "Test") gives `messageCode` beside
+      `message` (`server/cli-probe.ts:10-11`). The limits are now named
+      constants: 10 s and 64 KiB (`:13-14`). The English texts changed
+      (`:57`, `:65`, `:69`). `cli-test-exit-error` carries `detail`, the
+      first 200 characters of the CLI's standard error (`:68-70`). A wrong
+      program gives `cli-not-engine` (`:78`). The Antigravity branch is
+      still a check of the driver name (`:17`). It now says which CLI the
+      path runs: "Runs the Google Antigravity CLI installed here." or
+      "Runs the Antigravity CLI at <path>." (`:22-23`).
+   5. Two engine install facts of the same commit: on Windows, `PATH` gets
+      `%LOCALAPPDATA%\devin\cli\bin` (`server/env-path.ts:65`). The ACP
+      side belongs to [`acp-engine-details.md`](acp-engine-details.md):
+      the Devin install command (`server/drivers/acp/devin.ts:122`) and the
+      codes of the ACP version probe
+      (`server/drivers/acp/version-probe.ts:28-32`, `:39`, `:46`, `:70-72`).
+6. **The doctor at start and `messages.db`** (`c84d30bc90`, v0.1.198).
+   The server calls `doctorAtStart(DATA_DIR, version, { listening:
+   whenListening })` (`server/index.ts:671`).
+   1. At start, the `messages-db` check skips the SQLite check when the
+      write-ahead log is too small to need a fold back. The finding is
+      `ok` until then (`server/doctor/checks/messages-db.ts:59-61`,
+      `:101-102`). A large log still gets the full check at start.
+   2. 10 s after the server listens, `doctorAtStart` runs the SQLite check
+      on its own thread (`MESSAGES_DB_CHECK_AFTER_MS`,
+      `server/doctor/start.ts:57-58`, `:121`). A file that another
+      connection holds is tried 4 times, 30 s apart (`:59-60`, `:84-91`).
+   3. The doctor logs the summary line and records the version only after
+      that check (`:106-119`). A server that never listens records
+      nothing, so the next start runs the doctor again
+      (`server/doctor/start.test.ts:117`).
+   4. The doctor has 10 checks now (`server/doctor/start.test.ts:32`). The
+      `secret-modes` check also covers the Vault key and files, the
+      mailbox key and file, and `mcp-oauth.json`
+      (`server/doctor/checks/secret-modes.test.ts:28-36`).
+7. **Old notes of batch 23, checked again.** `MANIFEST_REBUILT_DRIVERS`
+   names `claudeAgent`, `grokAgent` and `kimiAgent` again
+   (`server/harness/registry.ts:139`, `9364a21d41`, v0.1.196). The
+   recovery check names driver kinds that cannot keep a project folder
+   (`supportsWorkspaceFiles`, `shared/recovery-compatibility.ts:1-4`).
+   This is one more check by driver name (section 8, point 6).
+
+### Section 6 checked again at `741b0e8684`
+
+Section 6 cites 103 backend test files. Each was compared from `140172d88`
+to `741b0e8684`. 62 did not change, so their rows hold (not all: a complete read finds rows of unchanged files that are not exact, see the section "Sections 6 and 8 read completely at `741b0e8684`"). 4 are deleted. For
+the 37 that changed, the reader read the diff and the test names with
+their lines. The tests of the window (`src/`) were not read. Rows that
+are now wrong:
+
+| Row (line before this update) | Test file | At `741b0e8684` |
+|---|---|---|
+| 6257 | `server/drivers/acp/cursor-sign-in.test.ts` | Deleted with the Cursor ACP engine (`08555d2757`, v0.1.194) |
+| 6224 | `server/drivers/claude-login-auth.test.ts` | "Already signed in: status only" is reversed. An account that is signed in signs in again, and only a code that the CLI takes counts (`:255-267`). A CLI that stops with no code fails (`:269-273`). New: the CLI's lines up to the code, a refused code, an expired link (`:275-306`). The behaviour is in the section of v0.1.195 |
+| 6240 | `server/cloud-team-engine-homes.e2e.test.ts` | Each private chat runs on that person's own sign-in, and the team chat on nobody's (`:101`). A person's subscription at its limit holds no other chat (`:160`). A refreshed sign-in stays that person's (`:180`). Migration `:191`, a member who leaves `:205`, My Cloud `:213` |
+| 6185 | `server/routes/instances.test.ts` | Ranges moved: probe after a sign-in `:92-122`, phone `:124-158`, own flow `:160-174`, list and `?fresh=1` `:176-197`, health `:199-218` (0 when the box is required and not running, `:214`), check `:220-227`, install `:229-285`, hide `:537-562`, body caps `:620-640`. New: the model IDs of an added server `:287-351`, the reply wait `:353-389`, custom headers `:391-535`, the conversations named on Remove and Hide `:564-589`, the Ollama look-up `:591-618`, the terminal sign-in `:642-732`, a pasted code reaches only the CLI `:734-813`, the install progress `:815-826` |
+| 6196 | `server/doctor/start.test.ts` | 10 checks (`:32`). New: the check of `messages.db` after the server listens (`:61-124`, item 6) |
+| 6202, 6204 | `server/doctor/checks/messages-db.test.ts`, `secret-modes.test.ts` | New: the check off the main thread (`messages-db.test.ts:185-213`). New: more secret files (`secret-modes.test.ts:28-36`). The Windows case is `:39-41` |
+| 6179, 6180, 6183 | `server/cli-probe.test.ts`, `cli-probe-antigravity.test.ts`, `cli-version-probe.test.ts` | Reason codes (`cli-probe.test.ts:38`, `:43-51`, `:71`; `cli-version-probe.test.ts:62`, `:83-84`, `:90`, `:110`). New: a launcher script named `agy` never starts, and the app's copy runs (`cli-probe-antigravity.test.ts:23-38`) |
+| 6290 | `server/drivers/antigravity-sign-in.test.ts` | New: a release older than 1.5.1 is refused before `session/new` (`:275-294`) |
+| 6288 | `server/drivers/antigravity-native-signin.test.ts` | Sign-out names a person's own old `agy` when there is one (`:318-319`) |
+| 6225 | `server/drivers/claude-auth.test.ts` | New: the spend limit of an API key (HTTP 400) is a usage limit (`:141-143`) |
+| 6229, 6254 | `server/drivers/codex-device-auth.test.ts` | The disabled-login text is now "did not allow device code sign-in" (`:292`) |
+| 6222 | `server/drivers/claude-accounts.test.ts` | The "5 CLI calls" check is gone (wrong: the check stays with 6 calls, see the section "Sections 6 and 8 read completely at `741b0e8684`"). New: a gateway model's context window (`:149-161`). New: a Team Cloud drops a subscription token from the environment and from `~/.claude/settings.json` (`:238-260`) |
+| 6230 | `server/drivers/codex-shared-home.test.ts` | New: Windows refuses file links, and the folders are still shared (`:159-171`), the person's home is kept and the turn goes on (`:314-333`) |
+| 6235, 6236, 6237, 6239 | `server/engine-homes/*.test.ts` | A member's home gets no team Claude sign-in (`engine-homes.test.ts:59-61`). The Claude sign-in is `personal`, and the Kimi files are in `signInFolders` (`layout.test.ts:29-45`). New: the sign-in folder (`sign-ins.test.ts:95-162`). The box shows no other person's Claude sign-in, and Kimi writes the team's folder (`box.linux.test.ts:56-90`). Section 3.8 has the behaviour |
+| 6174 | `server/harness/registry-start-read.test.ts` | New: the hold for the whole start read (`:54-67`) and the reason code (`:259-267`) |
+
+The other changed files change only fixtures or texts, and their rows
+hold (not `sign-in-settle`: its row is wrong at `741b0e8684`, see the section "Sections 6 and 8 read completely at `741b0e8684`"): `default-model-selection`, `engine-check`, `device-auth`,
+`engine-hints`, `sign-in-settle` (one new case, `:80-87`),
+`onboarding-model-default`, `config-engine-effect`, `antigravity-opt-in`,
+`antigravity-first-install` and `antigravity-cli-login` (the last three
+have their update of v0.1.193 and did not change after `eb9059671`). The
+headless tests changed for threads, not for engines.
+
+### Section 8 checked again at `741b0e8684`
+
+Each cited file was compared with `140172d88`, and each cited range was
+read at `741b0e8684`.
+
+| Point | At `741b0e8684` |
+|---|---|
+| First table, Cursor row; "the Cursor memory one-shot can still send `cursor_login`" | Closed: the Cursor ACP engine is removed (`08555d2757`, v0.1.194), and no file sends `cursor_login` |
+| First table, sign-in sessions | The refused code on a Cloud is `server/provider-auth-sessions.ts:200-210`. The cut-short flow is `:141-149`, `:134`. The desktop keeps its flow (`:200-202`). Still no sweep timer |
+| First table, member list | `memberInstances` (`server/routes/instances.ts:89-99`) now also gives a member its own sign-in (`ownSignIn`, `authentication`) |
+| 1 | Cursor is removed from the list (`server/drivers/acp/cursor.ts` is deleted). Kimi: `kimiTokenHeld` (`server/drivers/acp/kimi.ts:34-43`): a read or parse error is signed out, and both tokens empty is a refused sign-in. DeepSeek: `:125-129`, a parse error is "no key" (`:87-93`). Claude: `server/drivers/claude-auth-status.ts:5-41`, now with `signInEndsAt` (`:33-35`). The native Antigravity CLI throws on a timeout or a crash (`server/drivers/antigravity-native-status.ts:5-6`, `:82-84`). The other cites did not change |
+| 3 | The account folder: `server/drivers/codex-account-home.ts:17-25`. On a server, a ChatGPT plan account can sign in with Codex's device code, and then its login is `auth.json` in the account's own Codex home (`:30-45`). The box: the data folder becomes an empty folder only when it is inside `HOME` (`server/bot-box/plan.ts:265-276`). `PATH_ENV_NAMES` is `:210`, and the loop that puts engine homes back is `:314-320`. New: for a spawn that a person configured (an MCP server), a path in the data folder is not put back, except the bot's own folders (`:90-93`, `:318`). The browser folders are `:216-220`, `:247`. The bubblewrap arguments are `:416-425` |
+| 4 | The waits: the move `server/index.ts:9323`, the restore `:11860`, the Cloud power `:15012`. (A backup or a restore does not wait: it refuses with 409, see the section "Sections 6 and 8 read completely at `741b0e8684`") |
+| 5 | Not four cases now. `keepChatsOutOfCodexHistory` keeps the person's home also on a Team Cloud, for a home inside the data folder, for a login-store setting in `/etc/codex/` (`server/drivers/codex-shared-home.ts:129`, `:134-139`), and when Windows refuses the file link ("unlinked", `:142-143`, `:155-163`). The function is `:141-169`. The caller is `server/drivers/codex.ts:434` |
+| 6 | (The list is far from complete, see the section "Sections 6 and 8 read completely at `741b0e8684`".) The name checks now: `server/harness/registry.ts:139`, `server/cli-probe.ts:17`, `server/routes/instances.ts:391`, `:586`, `:678-680`, `shared/ai-ranking.ts:21-30` (`grokBuild` and `grokAgent`), and `shared/recovery-compatibility.ts:2-4` |
+| 8 | An instance that names its own key variable no longer takes the workspace key (`server/drivers/openai-compat.ts:233-240`). On the desktop, `operatorEnvKey` does not read the keys of the desktop store (`server/credential-env.ts:77-83`). The risk stays for an instance with the default key variable and its own address on a server |
+| 2, 7, 9, 10 | Hold. Lines: `server/engine-check.ts:14`; `server/drivers/antigravity.ts:113-130`; `server/host/sign-in-resume.ts:89-117`; `server/drivers/acp/mistral-vibe.ts:58-67`; `server/harness/engine-status-file.ts:120-136` |
+| Last table | (Not all hold: the Windows row is wrong, and the Codex strip is `:227-228`, see the section "Sections 6 and 8 read completely at `741b0e8684`".) `server/harness/registry.ts:98`, `:102`, `:119`, `:376`; `server/drivers/device-auth.ts:136-140`, `:383-384`; `server/config.ts:848`, `:953`; `server/drivers/claude.ts:76-130`, `:155-170`; `server/drivers/codex.ts:228`; `server/engine-records.ts:149`; `server/engine-limits.ts:108-109`. `server/limit-failover.ts:14-34` holds |
+
+Statements of this file that the range makes wrong (the line is the line
+before this update). Each line has a note in place:
+
+| Line | It says | At `741b0e8684` |
+|---|---|---|
+| 1565, 2436 | `MANIFEST_REBUILT_DRIVERS` has no `grokAgent` | It has `claudeAgent`, `grokAgent` and `kimiAgent` (`server/harness/registry.ts:139`) |
+| 2741-2748 (the CLI test errors) | The English texts of the table | New texts and codes (item 5) |
+| 2910 (doctor at start, step 8) | A slow `quick_check` delays the start | Only when the log is large. Else the check runs after the server listens (item 6) |
+| 6224, 6240, 6257, 6222, 6235, 6236, 6239 (section 6) | See the table of section 6 above | |
+| 6600 (section 8, row "removed or reversed (v0.1.195)") | Two engines removed, `server/harness/registry.ts:139-143` | One of the two is back since v0.1.196. `RETIRED_DRIVERS` holds only `cursorAgent` (`:142-144`) |
+| 6426, 6430, 6442, 6523 (section 8) | The Cursor row, the open Cursor item, Cursor in point 1, "In four cases" | See the table of section 8 above |
+
+Cited lines that move by `741b0e8684`:
+
+| Cite | Line at `741b0e8684` |
+|---|---|
+| `server/drivers/minimax.ts:78-92`, `:118-124`, `:150` (section of v0.1.195, item 6) | `:87-101`, `:127-136`, `:159` |
+| `server/cli-probe.ts:24-33`, `:35-48`, `:50-54`, `:61-66` (section 3.4) | `:38-47`, `:48-73`, `:75-79`, `:86-91` |
+
+Read for this update at `741b0e8684`. Completely:
+`server/drivers/grok-build/plan.ts` (67), `account.ts` (109), `driver.ts`
+(278); `server/cli-probe.ts` (96); `shared/engine-cli-reason.ts` (33);
+`server/harness/engine-status-file.ts` (154); `server/drivers/minimax.ts`
+(172); `server/provider-auth-sessions.ts` (267);
+`server/drivers/codex-shared-home.ts` (169);
+`server/drivers/codex-account-home.ts` (45);
+`server/drivers/acp/grok-sign-in.ts` (63);
+`server/drivers/claude-auth-status.ts` (49);
+`server/doctor/start.ts` (127); `shared/recovery-compatibility.ts` (22).
+In ranges: `server/drivers/antigravity-acp.ts` 580-680;
+`server/drivers/antigravity-auth.ts` 40-197; `server/routes/instances.ts`
+88-100, 470-500 and a search for driver names;
+`server/drivers/antigravity-native-status.ts` 1-105, 128-188;
+`server/bot-box/plan.ts` 40-110, 236-345, 400-426;
+`server/drivers/openai-compat.ts` 185-260; `server/credential-env.ts`
+50-127; `server/drivers/acp/copilot.ts` 20-35, 110-150;
+`server/drivers/acp/kimi.ts` 20-60; `server/drivers/acp/cline.ts`
+130-145; `server/drivers/acp/deepseek.ts` 80-135;
+`server/drivers/acp/mistral-vibe.ts` 50-70; `server/drivers/claude.ts`
+175-192, 718-726; `server/procs.ts` 560-600;
+`server/drivers/acp/version-probe.ts` 1-75; `server/drivers/acp/core.ts`
+1335-1401; `server/host/limit-takeover.ts` 85-100, 300-364;
+`server/index.ts` 671, 9323, 11855-11866, 15008-15013. Test files: the
+diffs from `140172d88` and the test names, as listed above.
+
+Not verified:
+
+- That a turn of an account with no paid plan starts and then stops
+  (item 1.8). Read from the code, not run.
+- What reads the context window of a catalog option (item 3).
+- The claim of the first table of section 8 that an older Claude CLI
+  starts a new session when the instructions change
+  (`server/drivers/claude.ts:941-950` at `e1cc6a290`). `claude.ts` lost
+  about 200 lines, and the place was not found again.
+- The tests of the window (`src/`) of section 6.
+
+Note: the item of the Claude CLI new session is closed (`server/drivers/claude.ts:732-746`), and the tests of the window are out of scope (UI). See the section "Sections 6 and 8 read completely at `741b0e8684`". The other two items stay open.
+
+### Sections 6 and 8 read completely at `741b0e8684`
+
+The batch-24 check above read sections 6 and 8 from diffs, test names
+and ranges. This check reads each cited backend file completely at
+`741b0e8684`, or reads each cited function whole with its callers in a
+very large file. Seven readers each took one part of the rows. The lead
+read again the lines of rows 6557, 6570, 6574, 6575, 6614 and 6643, and
+of the section-8 rows of the Claude check, the Antigravity snapshot,
+points 4, 5, 8 and 9, the CLI-test environment, `apiKeyHelper` and the
+Windows stop. The other wrong claims rest on the read of one reader. The window tests (`src/`) are out
+of scope (UI). The column "Row" gives the line of this file before
+this update.
+
+**The count of section 6.** A search of the `server/`, `shared/` and
+`scripts/` paths in section 6 gives 97 test files. Section 6 also cites
+6 scripts that are not tests and `docs/verification/onboarding.md`. So
+section 6 cites 104 files. From `140172d88` to `741b0e8684`, 64 did not
+change, 36 changed and 4 are deleted. (The check above counted 103, 62,
+37 and 4.) The readers read all 100 files that exist completely, the
+changed ones too.
+
+#### Section 6: claims that are wrong
+
+| Row | It says | At `741b0e8684` |
+|---|---|---|
+| 6557, and 2195 (the table above) | Each account made 5 CLI calls. The note in place and the table above say that the count check is gone | The count check stays. Each account makes exactly 6 CLI calls, one `auth` and one `--help` (`server/drivers/claude-accounts.test.ts:120-122`). Lines: decoding `:90-102`, isolation `:104-129`, default account `:131-139`, endpoint and Bedrock rules `:141-147`, `:163-214`, snapshot `:216-235` |
+| 6575 | Each person's chat and the team chat run "all signed in with the team's token". A refreshed token reaches the team after 2.5 s | Each private chat runs on that person's own sign-in (`server/cloud-team-engine-homes.e2e.test.ts:101-122`). The team chat does not start: it gives the notice `chat.notice.engineOwnSignInShared`, the engine writes no dump, and the team home has no Claude sign-in (`:124-129`). A refreshed sign-in stays that person's own and reaches no other chat (`:180-189`). Lines: transcripts `:108-115`, cross reads `:132-148`, resume `:150-158`, a person's limit `:160-178`, migration `:191-203`, member-left `:205-211`, My Cloud `:213-227` |
+| 6574 | A refreshed token lands in the team's file through the bind mount | The shell reads no Claude sign-in (`server/engine-homes/box.linux.test.ts:65-68`). It reads the team's Codex `auth.json` (`:64`). A rename of that file in the box is refused, and a write in place reaches the team's file (`:52-53`, `:70-72`). A Kimi refresh renamed in the box writes the team's file and lock (`:75-90`). The leak without an engine home is `:92-95` |
+| 6570 | A member's home gets the team's Claude sign-in | It gets no Claude sign-in, but it gets the team's Codex `auth.json` (`server/engine-homes/engine-homes.test.ts:59-61`). New: `everyHome` (`:41-49`). Lines: `:32-39`, `:51-65`, `:67-102`, `:105-123` |
+| 6614 | When a computer is handed back (98-133) | `server/host/sign-in-settle.test.ts:90-141`. The bot's own computer goes back on every path. The shared computer `computer_team` goes back only on Done or Cancel, when no other request is left (`:117-126`). Not in the row: a later `ok: true` call on the site also clears a card that the person did not answer (`:81-87`), and `answeredElsewhere` settles the cards (`:63-69`) |
+| 6521 | DELETE of `claudeApi` disposes its engine | Only the test name says so. The test asserts that the list no longer has `claudeApi` (`server/engine-status-reads.e2e.test.ts:189-190`) |
+| 6611 | It does not check the file after a later save | No case of `server/host/sign-in-resume.test.ts` asserts this. The delays are asserted as `RECHECK_MS` times 1, 2, 4 and 8 (`:388`). The values are in the source (`server/host/sign-in-resume.ts:18`, `:20`, `:23`) |
+| 6649 | A hint only for keys of 12 or more characters | The test uses only a key of 20 and a key of 9 characters (`server/key-hint.test.ts:5-11`). The limit is in `server/key-hint.ts:6`, `:10` |
+| 6642 | Without the desktop store, `config.json` holds the key | The test reads `config.json` of a test server. It does not name the desktop store (`server/provider-key-flow.test.ts:82-83`) |
+| 6643 | The server's own `ANTHROPIC_API_KEY` never reaches the OpenCode child | True for the server's own key. A key that the person saves under that name does reach the child (`server/opencode-provider-keys.e2e.test.ts:113`, `:127`). The server runs as a Cloud home (`:84`) |
+
+#### Section 6: claims that hold at other lines
+
+| Row | Test file | Old lines → at `741b0e8684` |
+|---|---|---|
+| 6509 | `server/harness/registry-start-read.test.ts` | 53-93 → 68-108, 95-116 → 110-131, 118-155 → 133-170, 157-180 → 172-195, 182-201 → 197-216, 203-210 → 218-225, 212-231 → 227-246, 235-242 → 250-257 (it also drops `warning`), 244-247 → 268-271 |
+| 6514 | `server/cli-probe.test.ts` | 26-32 → 34-41, 34-39 → 53-58, 41-46 → 60-65, 48-52 → 67-72 |
+| 6515 | `server/cli-probe-antigravity.test.ts` | 13-21 → 13-17 and 19-21 |
+| 6518 | `server/cli-version-probe.test.ts` | 87-91 → 87-92, 93-114 → 94-115, 116-136 → 117-122 and 124-137 |
+| 6520 | `server/routes/instances.test.ts` | As in the table above. The range `:176-197` also has a member test (`:186-196`) |
+| 6531 | `server/doctor/start.test.ts` | 20-34 → 22-36, 36-47 → 38-49, 49-56 → 51-58, 60-69 → 126-137, 73-94 → 139-161 |
+| 6537 | `server/doctor/checks/messages-db.test.ts` | Each range + 1 line |
+| 6539 | `server/doctor/checks/secret-modes.test.ts` | 9-25 → 12-27, the Windows case 28-31 → 39-42 |
+| 6545 | `server/headless/login.e2e.test.ts` | 140-142 → 149-151, 146-171 → 155-180 |
+| 6548 | `server/headless-cli.e2e.test.ts` | 57-59 → 76-78 |
+| 6565 | `server/drivers/codex-shared-home.test.ts` | `:50-78`, `:80-105`, `:107-135`, `:137-157`, `:173-187`, `:189-222`, `:224-249`, `:261-342`. The "own login" case calls the function with no login argument (`:180`) |
+| 6573 | `server/engine-homes/migrate.test.ts` | 40-68 → 40-76 |
+| 6559 | `server/drivers/claude-login-auth.test.ts` | The note in place holds. Link and code `:67-86` (a code of 6 or 8 digits, the code of the e-mail, is refused, `:82-85`), happy path `:128-145`, bad code `:147-156`, sign-out `:158-240`, exit 2 `:242-245`, missing CLI `:247-252`, foreign host `:308-312`, cancel `:314-323`, missing program `:325-328` |
+| 6571 | `server/engine-homes/layout.test.ts` | The note in place holds. `:24-49`, `:51-65`, `:67-74`, idempotent `:87-93`, `.held` `:96-102`. New: a Pi agent folder moves with its login (`:76-85`) |
+| 6623 | `server/drivers/antigravity-native-signin.test.ts` | 350-360 → 351-361 |
+| 6625 | `server/drivers/antigravity-sign-in.test.ts` | 293-365 → 298-370, 367-376 → 372-381, 378-392 → 383-397, 394-405 → 399-410, 425-467 → 430-472. The table above gives `:275-294`: it is `:275-295` |
+| 6626 | `server/drivers/antigravity-cli-login.test.ts` | 71-81 → 70-80, 82-91 → 81-90, 101-104 → 93-96, 107-129 → 99-121. The 8 lines that `3d08bc5a9c` deleted are the test of `antigravityCliAccessToken` and its import |
+| 6654 | `docs/verification/onboarding.md` | 58-74 → 51-67 |
+
+The other rows of sections 6.1 to 6.4, and the backend rows of 6.5, hold
+at the same lines.
+
+#### Section 8: claims that are wrong or not complete
+
+| Row | It says | At `741b0e8684` |
+|---|---|---|
+| 6761 | An older Claude CLI starts a new session when the instructions change (`server/drivers/claude.ts:941-950`) | Holds. The check moved to `server/drivers/claude.ts:732-746` with `963b643762` (v0.1.195), which runs the engine on the vendor's Agent SDK. A CLI of 2.1.267 or later gets the SDK option `systemPrompt.snapshot: false` (`:725`, `:869`; `server/drivers/claude-cli-version.ts:12`). For an older CLI, the driver keeps the SHA-256 of the stable prompt of each session (`claude.ts:559-561`, `:1181`). When it differs on a resume, the driver starts a new session from the recovery text (`:736-745`). `strictResume` is true only for a CLI that refreshes the prompt (`:1716-1719`). Test: `server/drivers/claude.test.ts:1556` (the name only) |
+| 6781-6783 (point 1) | The native Antigravity CLI leaves `authenticated` out (`server/drivers/antigravity-native-status.ts:39-43`) | `antigravity-native-status.ts` now throws when the CLI cannot answer (`:5-6`, `:82-84`). The driver snapshot leaves `authenticated` out (`server/drivers/antigravity.ts:311-313`). For a turn, no known answer counts as signed in (`:304`) |
+| 6837-6839 (point 4) | While any sign-in runs, the restore, the move of the data and the maintenance wait up to 15 minutes | Only the move waits (`createMoveWaits`, `server/index.ts:9323`; `server/move-waits.ts:73`), with a ceiling of 30 minutes (`:22`, `:78`). A backup or a restore does not wait. It refuses at once with HTTP 409 "Wait for bot turns, approvals, sign-ins, and computer actions to finish before backing up or restoring." (`server/workspace-backup-maintenance.ts:21`, through `idle` at `server/index.ts:11860`). On a Cloud home, an open sign-in keeps the machine awake (`:15012`). Because `active` ends at the 15-minute expiry, the move waits at most 15 minutes (inferred, not run) |
+| 6858-6865 (point 5) | Four cases | Seven cases (`server/drivers/codex-shared-home.ts:149-169`): no Codex home of the person, a Team Cloud, a home inside the data folder, no `auth.json` (all `:152`); a login store `keyring` or `auto`, or a file in `/etc/codex/` that names a login store (`:129`, `:134-139`); a link that fails, a refused Windows file link too (`:154-158`); a home that cannot be made (`:159-162`). The caller is `server/drivers/codex.ts:434` |
+| 6868-6876 (point 6) | The list of checks by driver name | The cites of the table above hold, but the list is far from complete. A search for checks by driver name outside `server/drivers/` and the tests finds 75 lines in 28 files (a count from the search, not each line read). Examples: `server/routes/instances.ts:534`, `:597`, `:603`, `:618`; `server/limit-failover.ts:16`; `shared/engine-images.ts:36`, `:40`, `:50`; `server/plan-usage.ts:145`, `:153`; `server/index.ts:1071`, `:6962`. The same list of 9 API driver kinds is written in `server/routes/instances.ts:597` and in `shared/recovery-compatibility.ts:3`. The install-progress route answers only for `antigravityAgent` (`server/routes/instances.test.ts:815-826`) |
+| 6885-6899 (point 8) | The workspace key reaches an added server | The note of the table above holds (`server/drivers/openai-compat.ts:233-241`). The URL, the model and the provider of the workspace pass only to an instance at the workspace address (`onWorkspaceServer`, `server/credential-env.ts:86-89`). The key has no such check. So an instance with its own address and the default key variable sends the workspace key to its own address (`openai-compat.ts:238`, `:240`). Read from the code, not run |
+| 6903-6909 (point 9) | The synchronous keychain call runs at each status check | It also runs at each turn start, through `pickAuthMethod` and `isAuthenticated` (`server/drivers/acp/mistral-vibe.ts:201`, `:203`) |
+| 6929 (last table) | The CLI test gets no credentials (`server/cli-probe.ts:61-66`) | `cliProbeEnvironment` starts from all of `process.env` and removes two deny lists (`server/cli-probe.ts:86-91`). So a variable that is in no list reaches the CLI test |
+| 6933 (last table) | Claude takes only the auth keys of the account's `settings.json` | `readClaudeAuthSettings` also takes `apiKeyHelper`, a command that the CLI runs (`server/drivers/claude.ts:171-172`) |
+| 6936 (last table) | A sign-in process is stopped as a group on POSIX, but only the child on Windows | `stopChild` first calls `killCliTree` (`server/drivers/device-auth.ts:380-381`). On Windows that runs `taskkill /PID <pid> /T /F`, which stops the tree (`server/procs.ts:699`). The stop of the child only is a fall-back after a failure (`device-auth.ts:383-385`). `spawnCli` makes a process group on POSIX (`detached: true`, `procs.ts:435-436`). The records are at `server/engine-records.ts:149` |
+| 6937 (last table) | `server/drivers/codex.ts:228-229` | The strip is `:227-228`. It also removes an instance's own `OPENAI_API_KEY`. `CODEX_API_KEY` is in no deny list, but `server/limit-failover.ts:14` counts it as pay-per-use. If the Codex CLI reads it for a turn is not known (inferred, not run) |
+
+#### Section 8: new facts
+
+1. **Point 3.** On a Cloud, a hosted workspace or a server of the
+   person's own, a ChatGPT plan account signs in with Codex's device
+   code. Then its login is `auth.json` in its own `CODEX_HOME`
+   (`server/drivers/codex-account-home.ts:1-6`, `:22-25`, `:30-45`). The
+   box gives that home back read-write by `CODEX_HOME`
+   (`server/bot-box/plan.ts:210`, `:314-320`). So a separate token folder
+   (P502) can guard only the browser sign-in of a desktop. Inferred, not
+   run.
+2. **Point 1.** Copilot gives the last answer, or `true`, when a probe
+   takes more than 3 s (`server/drivers/acp/copilot.ts:31`, `:143`). The
+   sign-out check of Kimi has an `unknown` state (`kimi.ts:78-87`), but
+   its status read and its turn gate have two states (`:67-74`, `:606`).
+   Devin counts a key, or a `credentials.toml` that exists, as signed in
+   (`server/drivers/acp/devin.ts:43-46`, `:137`). So Devin can show an
+   expired login as signed in. Inferred, not run.
+3. **Point 4.** No timer is in `server/provider-auth-sessions.ts`. A
+   flow leaves the map only on success, cancel, revoke, clear or a new
+   start (`:114`, `:194`, `:239`, `:252`, `:259`, `:265`). The test of an
+   abandoned flow is `server/sign-in-trace.test.ts:41-53`, and the
+   desktop case is `:195-217`.
+
+#### Section 8: claims that hold at other lines
+
+| Row | At `741b0e8684` |
+|---|---|
+| 6760 | `server/provider-auth-sessions.ts`: the refused code `:200-210`, only with a trace (Cloud) `:190`; the cut-short flow `:131-149` |
+| 6762 | By meaning. `server/tool-schema-profile.ts:252-256`, `:278-288`, `:290-306`, `:344-355`. `server/tool-list-budget.ts` is now a share of a session budget of 55,000 bytes (`:19`), with `:109-122` and `:166-172` |
+| 6763 | `server/drivers/acp/tool-log.ts:41-44` (same). The member list is `server/routes/instances.ts:89-99`, used at `:166` and `:375` |
+| 6765-6766 | `server/provider-auth-sessions.ts:190`, `:200-202` |
+| 6776-6780 | Copilot, Cline and `server/drivers/acp/grok-sign-in.ts`: same lines. Kimi `kimi.ts:34-43`, `:67-74`, `:606`. DeepSeek `deepseek.ts:125-129`, `:417` |
+| 6782, 6785 | `server/drivers/claude-auth-status.ts:5-41`; `server/drivers/codex-login.ts:22-75` |
+| 6802-6820 | `server/drivers/codex-account-home.ts:17-25`; `server/bot-box/plan.ts:265-276`, `:210`, `:314-320`, `bwrapArgs` `:416-432`, `BROWSER_ROOTS` `:216-220`, `:247`. The sign-in masks come last in the plan (`:385-391`) |
+| 6831 | 15 minutes `server/provider-auth-sessions.ts:92`; `active` `:60-64` |
+| 6857 | `server/drivers/codex-shared-home.ts:14-33`, `:107-115` (same) |
+| 6928-6932 | `server/harness/registry.ts:98`, `:107-116`, `:119`, `:292-303`, `:369-414`; `server/harness/engine-status-file.ts:56-84`, read `:120-136`; `server/drivers/device-auth.ts:136`, `:139-140`; `server/config.ts:842-963` (refusal `:848`, backup `:953`); `server/config-backup.ts:43-79` |
+| 6933 | `claudeEnvironment` `server/drivers/claude.ts:104-132`, the strip `:129-130` |
+| 6934 | `apps/docs/content/docs/providers/antigravity.mdx:22-26` |
+
+Points 2, 7 and 10, and the rows of `server/engine-check.ts:14`,
+`server/drivers/antigravity.ts:113-130`, `server/host/sign-in-resume.ts:89-117`,
+`server/limit-failover.ts:14-34`, `server/engine-limits.ts:109` and
+`server/plan-usage.ts:14` hold at the same lines.
+
+Section 7, item 1, cites `server/routes/instances.ts:319-321`, `:372-379`.
+At `741b0e8684` the browser sign-in check is `:449-455`, and the sign-in
+owner is `:378-379`.
+
+#### Items of "Not verified" that this read closes
+
+- The Claude CLI new-session place (the section-8 check above): closed,
+  see row 6761 of the table of section 8.
+- Section 9: `spawnCli` makes a process group on POSIX
+  (`server/procs.ts:435-436`). The lists of `server/credential-env.ts`
+  are read (127 lines). `server/config-backup.ts` 101-195 is read: the
+  list `:115-139`, the prune `:141-152`, the restore `:162-195`.
+
+New proposals: P1714, P1715 and P1716 in section 8.
+
+Still not verified:
+
+- No test of the reference was run. Each row says what a test asserts.
+- `server/index.ts`, `server/drivers/acp/core.ts`, `server/drivers/claude.ts`,
+  `server/drivers/codex.ts`, `server/config.ts`, `server/plan-usage.ts`
+  and `server/procs.ts` were read in ranges (section 2, group `gap-6-8`).
+- Each of the 75 lines of the search of point 6 was not read.
+- The body of the test `server/drivers/claude.test.ts:1556`.
+- The tests of the window (`src/`): out of scope (UI).
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **MiniMax Code is a new built-in engine** (`38138f8d0e`, found by the
+   acp, approvals and turn-lifecycle readers).
+   - The instance `minimaxCode` of the driver `minimaxCodeAgent` is in
+     both fleets (`server/instance-fleets.ts:44`, `:82`). The driver is in
+     the built-in list (`server/drivers/builtIn.ts:19`, `:48`).
+   - The CLI runs as `mcode acp` (`server/drivers/acp/minimax-code.ts:25`).
+     A person signs in with `mcode login`, or saves a key with
+     `mcode provider set-minimax-key` (`:26-27`).
+   - The engine counts as signed in when its account folder holds
+     `auth.json`, `auth-state.json` or `credentials.enc` (`:33`). That
+     folder is `MINIMAX_DATA_DIR`, or `.minimax` in the person's home
+     (`:35-37`). So the engine reads the person's own CLI sign-in and
+     config.
+   - The version pin is 0.8.2 for the target and the minimum
+     (`server/engine-versions.ts:32`).
+   - The adapter details are in
+     [`acp-engine-details.md`](acp-engine-details.md).
+2. **The xAI chat-API driver gets the computer tools** (`6f0b98ce58`,
+   found by the tools-context reader). `server/drivers/grok.ts:49-50`
+   sets `computerUse: true` and sends pictures only to the models whose
+   name starts with `grok-4`. [`agent-tools.md`](agent-tools.md) has the
+   tools.
+3. **The OpenAI-compatible connection has a field `localConcurrency`**
+   (`6e4b15e01c`, found by the chat reader;
+   `server/drivers/openai-compat.ts:124`). `decodeConfig` does not copy
+   it (`:180-212`), so it has no effect now. The chat reader found no
+   route or window that writes it. See
+   [`driver-contract.md`](driver-contract.md), "Changes up to
+   `741b0e8684`", item 5.
 
 ## 2. Files read completely
 
@@ -2416,6 +2901,127 @@ Read in ranges at `eb9059671`:
   `shared/provider-icon.ts`: 31-53, 91-101.
   `server/model-manifest/model-manifest.json`: 1-8.
 
+### Group `gap-6-8` (batch 24)
+
+Read at `741b0e8684` for the section "Sections 6 and 8 read completely at
+`741b0e8684`". The reads used `git show 741b0e8684:<path>`.
+
+Test files and scripts of section 6, read completely (100 files):
+
+- 6.1 engine list and status: `server/harness/registry.test.ts` (840),
+  `registry-start-read.test.ts` (272), `registry-probe-hold.test.ts`
+  (321), `engine-status-file.test.ts` (44), `probe-hold.test.ts` (69);
+  `server/engine-check.test.ts` (68), `cli-probe.test.ts` (72),
+  `cli-probe-antigravity.test.ts` (38), `cli-probe-cache.test.ts` (207),
+  `cli-probe-env.test.ts` (120), `cli-version-probe.test.ts` (137),
+  `engine-records.test.ts` (224), `routes/instances.test.ts` (826),
+  `engine-status-reads.e2e.test.ts` (191), `engine-status-seed.e2e.test.ts`
+  (69), `host/engine-hints.test.ts` (173).
+- 6.1 doctor and headless: `server/doctor/run.test.ts` (123),
+  `start.test.ts` (162), `doctor.e2e.test.ts` (148);
+  `server/doctor/checks/data-format.test.ts` (50), `engine-runs.test.ts`
+  (44), `folders.test.ts` (39), `lease.test.ts` (65),
+  `messages-db.test.ts` (215), `registry.test.ts` (165),
+  `secret-modes.test.ts` (43), `settings-file.test.ts` (32),
+  `temp-files.test.ts` (41); `server/headless/host-doctor.test.ts` (195),
+  `doctor.test.ts` (93), `engine.test.ts` (150), `login.e2e.test.ts`
+  (181), `args.test.ts` (93), `main.test.ts` (88);
+  `server/headless-cli.e2e.test.ts` (251).
+- 6.2 accounts: `server/claude-accounts.test.ts` (73),
+  `server/drivers/claude-accounts.test.ts` (261),
+  `server/claude-account-api.test.ts` (458),
+  `server/drivers/claude-login-auth.test.ts` (329), `claude-auth.test.ts`
+  (232), `claude-auth-recovery.test.ts` (211), `codex-login.test.ts` (41),
+  `codex-identity.test.ts` (106), `codex-device-auth.test.ts` (357),
+  `codex-shared-home.test.ts` (343), `codex-plan-token.test.ts` (33),
+  `chatgpt-plan-auth.test.ts` (317), `chatgpt-plan-token-bridge.test.ts`
+  (39); `server/chatgpt-plan-api.test.ts` (179);
+  `server/engine-homes/engine-homes.test.ts` (124), `layout.test.ts`
+  (103), `sign-ins.test.ts` (174), `migrate.test.ts` (101),
+  `box.linux.test.ts` (96); `server/cloud-team-engine-homes.e2e.test.ts`
+  (227); `server/account-signin.test.ts` (65), `sign-in-env.test.ts`
+  (36); `scripts/verify-claude-account.ts` (61),
+  `verify-claude-auth-settings.ts` (84), `verify-codex-account.ts` (62),
+  `verify-chatgpt-plan.mjs` (106), `verify-codex-token-refresh.mjs` (69).
+- 6.3 sign-in: `server/drivers/device-auth.test.ts` (125);
+  `server/drivers/acp/grok-device-auth.test.ts` (229),
+  `kimi-device-auth.test.ts` (258), `grok-sign-in.test.ts` (118),
+  `browser-auth.test.ts` (194); `server/grok-sign-in-api.test.ts` (101),
+  `provider-auth-sessions.test.ts` (243), `provider-auth-stale.test.ts`
+  (76), `routes/cli-login.test.ts` (89), `cli-login.e2e.test.ts` (94),
+  `host/sign-in-resume.test.ts` (484), `sign-in-resume.e2e.test.ts`
+  (158), `sign-in-resume-antigravity.e2e.test.ts` (90),
+  `host/sign-in-settle.test.ts` (142);
+  `server/drivers/antigravity-native-login.test.ts` (252),
+  `antigravity-native-status.test.ts` (200),
+  `antigravity-native-signin.test.ts` (439), `antigravity-sign-in.test.ts`
+  (482), `antigravity-cli-login.test.ts` (122), `antigravity-opt-in.test.ts`
+  (131); `server/antigravity-account-api.test.ts` (148),
+  `antigravity-auth-blip.e2e.test.ts` (128),
+  `routes/instances-antigravity-native.test.ts` (304),
+  `antigravity-first-install.test.ts` (176).
+- 6.4 and 6.5: `server/provider-key-check.test.ts` (256),
+  `provider-key-flow.test.ts` (191), `opencode-provider-keys.e2e.test.ts`
+  (162), `default-model-selection.test.ts` (392),
+  `onboarding-model-default.e2e.test.ts` (243),
+  `model-providers-docs.test.ts` (223),
+  `routes/config-engine-effect.test.ts` (160),
+  `model-catalog/presets.test.ts` (114), `key-hint.test.ts` (35),
+  `setup-mode.test.ts` (224); `docs/verification/onboarding.md` (192);
+  `scripts/verify-engines-ui.ts` (172), `verify-engines-ui.test.mjs`
+  (107); `shared/provider-icon.test.ts` (36).
+- Deleted at `741b0e8684` (confirmed): `server/drivers/acp/cursor-sign-in.test.ts`,
+  `server/drivers/antigravity-account.test.ts`,
+  `server/drivers/antigravity-native-sign-in.test.ts`,
+  `server/plan-usage-antigravity-native.test.ts`.
+
+Code of section 8, read completely:
+`server/provider-auth-sessions.ts` (267), `server/sign-in-trace.test.ts`
+(218), `server/workspace-backup-maintenance.ts` (39),
+`server/drivers/acp/grok-sign-in.ts` (63),
+`server/drivers/claude-auth-status.ts` (49),
+`server/drivers/codex-login.ts` (75), `server/harness/probe-hold.ts`
+(94), `server/drivers/acp/copilot.ts` (282), `kimi.ts` (637), `cline.ts`
+(229), `deepseek.ts` (434), `devin.ts` (158), `tool-log.ts` (75),
+`mistral-vibe.ts` (230); `server/drivers/antigravity-native-status.ts`
+(188), `server/drivers/antigravity.ts` (508), `server/engine-check.ts`
+(65), `server/drivers/codex-account-home.ts` (45),
+`server/drivers/chatgpt-plan-auth.ts` (447),
+`server/drivers/codex-shared-home.ts` (169), `server/bot-box/plan.ts`
+(450), `server/bot-box/sign-in-masks.ts` (70),
+`server/tool-schema-profile.ts` (474), `server/tool-list-budget.ts`
+(289), `server/routes/instances.ts` (709), `server/harness/registry.ts`
+(778), `server/harness/engine-status-file.ts` (154), `server/cli-probe.ts`
+(96), `shared/ai-ranking.ts` (67), `shared/recovery-compatibility.ts`
+(22), `shared/device-sign-in.ts` (114), `server/host/sign-in-resume.ts`
+(297), `server/credential-env.ts` (127), `server/drivers/device-auth.ts`
+(394), `server/config-backup.ts` (195), `server/engine-records.ts` (284),
+`server/drivers/claude-cli-version.ts` (74), `server/limit-failover.ts`
+(179), `server/engine-limits.ts` (121), `server/move-waits.ts` (81),
+`server/drivers/openai-compat.ts` (498).
+
+Read in ranges at `741b0e8684`:
+
+- `server/index.ts` (15,150): 1357, 9323, 11840-11880, 15000-15012, and
+  the callers found by search (4619, 11682, 12184, 1071, 6962).
+- `server/drivers/claude.ts` (1,794): 60-200, 418-432, 555-565, 700-760,
+  812-832, 860-875, 1170-1185, 1705-1725.
+- `server/drivers/acp/core.ts` (1,514): 1085-1112, 1415-1440, and a
+  search for `authMeta`, Cursor and `pickAuthMethod`.
+- `server/drivers/codex.ts` (1,570): 205-245 (the environment of the
+  child, with the strip), and the search lines 241, 369, 434, 1432.
+- `server/config.ts` (1,191): 655-1000, which holds `saveConfig` whole.
+  `server/plan-usage.ts` (851): 1-30 and the lines of a search.
+  `server/procs.ts`: 405-440 (`spawnCli`), 560-600 (`cliVersionReader`),
+  612-725 (`killCliTree`).
+- `server/model-providers-docs.test.ts`: 180-223 (also read whole for
+  section 6). `apps/docs/content/docs/providers/model-providers.mdx`:
+  118-126. `apps/docs/content/docs/providers/antigravity.mdx`: 1-40.
+- `server/key-hint.ts`: lines 6 and 10. `server/host/sign-in-resume.ts`
+  was also searched for its constants.
+- A search over `server/` and `shared/` (not `enterprise/`) for checks by
+  driver name, for point 6.
+
 ## 3. How it works
 
 ### 3.1 The engine list
@@ -2433,7 +3039,7 @@ An "engine" is one AI program that the bots use, such as a coding CLI or an API 
 
 #### Load
 
-1. The registry starts the model manifest watch one time. On a change, it calls `refreshModels` for three driver kinds in `MANIFEST_REBUILT_DRIVERS` (`server/harness/registry.ts:137`, `server/harness/registry.ts:198-207`). This is a check by driver name.
+1. The registry starts the model manifest watch one time. On a change, it calls `refreshModels` for three driver kinds in `MANIFEST_REBUILT_DRIVERS` (`server/harness/registry.ts:137`, `server/harness/registry.ts:198-207`). This is a check by driver name. (changed at `741b0e8684`: the list is `claudeAgent`, `grokAgent` and `kimiAgent`, `server/harness/registry.ts:139`, see the section "Changes up to `741b0e8684` (after v0.1.198)")
 2. It creates all entries in parallel with `Promise.all` (`server/harness/registry.ts:212-218`).
 3. `createEntry` first disposes the old entry with the same id (`server/harness/registry.ts:234`).
 4. With no config in the entry, it uses `driver.defaultConfig()`. Else it uses `driver.decodeConfig` (`server/harness/registry.ts:250`).
@@ -2738,7 +3344,7 @@ The "Test" button for a CLI path in Settings runs `<cli> --version` (`server/cli
 2. For the Antigravity driver with a native or pinned alias, no process starts. The answer comes from `resolveAntigravityRuntime` (`server/cli-probe.ts:12-18`). This is a check by driver name. Update (v0.1.193): the pinned alias `agy_acp_server` now resolves to the installed CLI too (`server/cli-probe.ts:12-16`; `server/drivers/antigravity-runtime.ts:255-279`, commit `ac1c8436d6`). (changed in v0.1.195: the branch also covers an `agy` path, and it can run `--version` on the person's own CLI; the answer says which CLI runs, `server/cli-probe.ts:11-27`.)
 3. Else it runs `execCli(cli, ["--version"], {timeout: 10_000, killSignal: "SIGKILL", maxBuffer: 64 KiB, env})` (`server/cli-probe.ts:24-33`). It uses SIGKILL because a child that traps TERM would hold the HTTP socket (`server/cli-probe.ts:29`).
 4. The environment is the server environment with `PATH = augmentedPath()`, minus the workspace credential keys and minus each key of `PROVIDER_CREDENTIAL_ENV` (`server/cli-probe.ts:61-66`).
-5. Errors (`server/cli-probe.ts:35-48`):
+5. Errors (`server/cli-probe.ts:35-48`). (changed at `741b0e8684`: new English texts and a reason code for each case, `server/cli-probe.ts:54-72`, see the section "Changes up to `741b0e8684` (after v0.1.198)", item 5):
 
 | Case | Message |
 |---|---|
@@ -2907,7 +3513,7 @@ Output and exit:
 5. It logs each report line as `[doctor] <line>`, then `[doctor] first start of <version>[ (last: <old>)]: <n> checks, <n> fixed, <n> need a person[; what was changed was copied to <backup> first].` (`server/doctor/start.ts:63-65`).
 6. It writes the state file. A failed write is logged, and the doctor runs again at the next start (`server/doctor/start.ts:68-72`).
 7. Any throw is logged as `[doctor] did not run: <text>` and gives null. The doctor never stops the start (`server/doctor/start.ts:74-77`).
-8. The checks are synchronous, so a slow `quick_check` delays the start. The 256 MiB limit at start bounds it (`server/doctor/checks/messages-db.ts:61`).
+8. The checks are synchronous, so a slow `quick_check` delays the start. The 256 MiB limit at start bounds it (`server/doctor/checks/messages-db.ts:61`). (changed at `741b0e8684`, `c84d30bc90`: only a start with a large log runs the SQLite check at start. Else it runs on its own thread after the server listens, see the section "Changes up to `741b0e8684` (after v0.1.198)", item 6.)
 
 The update scripts also use the data doctor. When a new version fails its health check, `doctor_repaired` runs `openmausbot doctor --data --fix --json`. It counts a repair only when the JSON has `"fixed": [1-9]`. Then the new version starts once more, else the update rolls back (`deploy/update.sh:608-628`, `deploy/update.sh:1002-1011`).
 
@@ -3849,7 +4455,7 @@ The other actions:
 
 Expiry: there is no sweep timer. An expired flow stays in the map until the next start for the same instance replaces it (`server/provider-auth-sessions.ts:156`). The getter `active` is true while a flow is not expired and is busy or not revoked (`server/provider-auth-sessions.ts:30-32`). At `e1cc6a290` there is still no sweep timer. But on a Cloud home the getter calls `settleLate` for each flow past `expiresAt`: on a later tick it asks the engine for the outcome, ignores errors, and records the outcome or `expired` (`server/provider-auth-sessions.ts:51-70`). The map entry stays.
 
-What waits on an active sign-in: while `active` is true, the workspace restore does not run (`server/index.ts:11892`), the data move does not run (`server/index.ts:9350`), and maintenance does not run (`server/index.ts:15115`). A start that never returns stops counting after 15 min. A sign-out that never returns stops counting after 60 s (`server/provider-auth-sessions.test.ts:218-242`). This is a case of problem d.
+What waits on an active sign-in: while `active` is true, the workspace restore does not run (`server/index.ts:11892`), the data move does not run (`server/index.ts:9350`), and maintenance does not run (`server/index.ts:15115`). (At `741b0e8684` only the move waits, up to 30 minutes. A backup or a restore refuses at once with 409. see the section "Sections 6 and 8 read completely at `741b0e8684`".) A start that never returns stops counting after 15 min. A sign-out that never returns stops counting after 60 s (`server/provider-auth-sessions.test.ts:218-242`). This is a case of problem d.
 
 What a restart loses: every session, because the map is in memory only. The engine's login process also stops with the server. The person must start the sign-in again. The app does not keep the flow either (`src/components/DeviceSignIn.tsx` keeps it in React state only). At `e1cc6a290` (commit `46f016125`, v0.1.186), a Cloud home writes each attempt to `<dataDir>/sign-in-trace.json`, with only a SHA-256 key of the instance and the flow id (`server/sign-in-trace.ts:14`, `:57`). At a stop it keeps the open attempts open. At the next start it records each open attempt as `interrupted` (`:126-142`, called at `server/index.ts:15083`). Then the screen's next read hears `interrupted` and shows "This sign-in was interrupted. Start again." with "Try again" (`server/provider-auth-sessions.ts:133-140`; `src/components/DeviceSignIn.tsx:102-106`). The map of sessions is still lost, and a desktop has no trace (`server/index.ts:1356`).
 
@@ -6183,7 +6789,7 @@ The registry tests use fake drivers, fake timers and a temporary status file. (`
 | `server/cli-version-probe.test.ts` | A 30 s limit, and callers with the same PATH share one run (11-23). A different PATH never shares (25-41). An empty answer is tried once more (43-64). The last version is kept through temporary failures (66-77). ENOENT, EACCES, EPERM forget the version (79-85). An unknown failure hides the private output (87-91). A new copy first on PATH gives its own version (93-114). Windows launches the checked copy by its full path (116-136). |
 | `server/engine-records.test.ts` | POSIX only (55, 140). A dead earlier server's engine and its child are stopped and the folder is forgotten (56-65). A live server's run, a reused pid and a run with no `server.json` are left alone (76-95). Another boot is forgotten without a stop (97-104). Children get `OMB_ENGINE_TAG` and a record (106-120). A daemon in its own session survives (140-191). `leftBehind` rules (194-223). |
 | `server/routes/instances.test.ts` | A real HTTP server with a real registry and a fake driver (21-80). Sign-in routes cause a new probe only when something changed (83-109). A paired phone gets 403 for a browser sign-in (114-147). Each phone has its own sign-in owner: 409 on start, 404 on cancel of the computer's flow (150-164). `?fresh=1` reads every engine again (166-175). `/api/health/engines` counts and names none (177-191). `check` goes through `checkInstance` (193-200). `install` with `{useCli}` (202-258). Hiding gives 409 while in use (365-389). Body caps give 413 (421-441). |
-| `server/engine-status-reads.e2e.test.ts` | A slow (9 s) or once-empty `--version` still gives `available` and signed in to three concurrent list reads, with one or two version runs (70-95). At a later start, `--version`, `--help` and `auth` run once each (97-116). A sign-out, a model refresh, a saved key and a Claude update cause a new probe. Else the last read is reused (118-160). Hide and show do not probe (162-184). DELETE of `claudeApi` disposes its engine (186-191). |
+| `server/engine-status-reads.e2e.test.ts` | A slow (9 s) or once-empty `--version` still gives `available` and signed in to three concurrent list reads, with one or two version runs (70-95). At a later start, `--version`, `--help` and `auth` run once each (97-116). A sign-out, a model refresh, a saved key and a Claude update cause a new probe. Else the last read is reused (118-160). Hide and show do not probe (162-184). DELETE of `claudeApi` disposes its engine (186-191). Update (`741b0e8684`, complete read): the test asserts only that `claudeApi` leaves the list, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | `server/engine-status-seed.e2e.test.ts` | A saved seed shows its version and `update` before the probe ends. The probed version shows within 15 s after the probe is released (36-62). |
 | `server/host/engine-hints.test.ts` | Each reason why an engine cannot run gets one line of text for the bots, and every built-in driver gets a non-empty text for every case (10-128). No line about engines is in the bot persona (132-135). A fresh install names every engine in at most 7 groups and under 1,000 bytes (137-172). |
 | `src/App.engine-status.test.ts` | A saved conversation stays while its engine is unavailable (21-45). With no conversation and every engine unavailable, the setup page shows "Check again" (47-63). A `busy` failure of an engine that worked does not show the setup page again. A "CLI not found" answer shows it (65-85). |
@@ -6219,9 +6825,9 @@ All tests use fake CLIs, fake OAuth servers and disposable homes. None uses a re
 | Test file | What behaviour it guarantees |
 |---|---|
 | `server/claude-accounts.test.ts` | Two new accounts get different ids and folders. A new account has no `environment` and keeps the default entry's `cli`. An unknown-driver entry stays. A duplicate folder throws "already configured". A relative folder throws "absolute". The schema refuses an extra `environment` key and a blank name (14-27). The default account has `configDir` "" and its command has no `export CLAUDE_CONFIG_DIR=`. PowerShell doubles a single quote and uses `finally` (29-39). The POSIX command passes exactly `auth login`, keeps quotes and `$(...)` in the folder, and drops `CLAUDE_CODE_OAUTH_TOKEN` (41-47). A reload of one instance disposes only that one (49-72) |
-| `server/drivers/claude-accounts.test.ts` | `configDir` decoding: " ", "~/work", "~", none, "", an explicit path. A number, null, a relative path, "~other/work" and a newline are refused (87-99). Two accounts at the same time are isolated: own models, identity, turn and permission review. Each made 5 CLI calls with its own `CLAUDE_CONFIG_DIR`, the server's `HOME`, and none of the parent's account keys (101-125). The default account gets the inherited `CLAUDE_CONFIG_DIR` and `ANTHROPIC_AUTH_TOKEN`, not `ANTHROPIC_API_KEY` (127-135). Endpoint and Bedrock key rules (137-196). The snapshot publishes only a bounded identity and never tokens (198-217) |
+| `server/drivers/claude-accounts.test.ts` | `configDir` decoding: " ", "~/work", "~", none, "", an explicit path. A number, null, a relative path, "~other/work" and a newline are refused (87-99). Two accounts at the same time are isolated: own models, identity, turn and permission review. Each made 5 CLI calls with its own `CLAUDE_CONFIG_DIR`, the server's `HOME`, and none of the parent's account keys (101-125). The default account gets the inherited `CLAUDE_CONFIG_DIR` and `ANTHROPIC_AUTH_TOKEN`, not `ANTHROPIC_API_KEY` (127-135). Endpoint and Bedrock key rules (137-196). The snapshot publishes only a bounded identity and never tokens (198-217). Update (`741b0e8684`): the "5 CLI calls" check is gone, and a Team Cloud case is new, see the section "Changes up to `741b0e8684` (after v0.1.198)" Update (`741b0e8684`, complete read): each account makes 6 CLI calls, and the count check stays. The note before is wrong, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | `server/claude-account-api.test.ts` | Real server: create gives 201 with `claudeAccount` and the sign-in command. The default folder is `<dataDir>/providers/<id>` (267-275). No token in `GET /api/instances` (276-280). Rename keeps id and folder (281-284). Delete keeps the folder's files. Delete of `claude` or `ghost` gives 400 (286-296). A bad saved folder shows `unavailable` and can be repaired (246-260). An account used by a bot or its history gives 409 on folder change and delete (299-318). A running turn blocks a `cli` change. Siblings change without a stop (320-351). Input gates 415, 400, 409, 404. A client token gets 403 (428-457) |
-| `server/drivers/claude-login-auth.test.ts` | Link check: https and Anthropic hosts only. A partial last line is not accepted. Code check (62-78). Happy path: link, UUID `flowId`, same flow on a second start, `succeeded`, cleared status, CLI calls `auth status --json`, `auth login`, `auth status --json` with the account's `HOME` and `CLAUDE_CONFIG_DIR`, `BROWSER` "true" except on Windows (119-134). A bad code is not sent. A rejected code fails and the process is gone (136-144). Sign-out success, the refusals during a sign-in on the same or another controller, "still reports a sign-in", "could not confirm the sign-out", a hung logout, SIGTERM ignored (POSIX), dispose (149-228). Exit 2 with `loggedIn:false` is not sign-out (230-233). Missing CLI, disposed controller (235-240). Already signed in: status only (243-247). Foreign host link times out (249-253). Cancel (255-264) |
+| `server/drivers/claude-login-auth.test.ts` | Link check: https and Anthropic hosts only. A partial last line is not accepted. Code check (62-78). Happy path: link, UUID `flowId`, same flow on a second start, `succeeded`, cleared status, CLI calls `auth status --json`, `auth login`, `auth status --json` with the account's `HOME` and `CLAUDE_CONFIG_DIR`, `BROWSER` "true" except on Windows (119-134). A bad code is not sent. A rejected code fails and the process is gone (136-144). Sign-out success, the refusals during a sign-in on the same or another controller, "still reports a sign-in", "could not confirm the sign-out", a hung logout, SIGTERM ignored (POSIX), dispose (149-228). Exit 2 with `loggedIn:false` is not sign-out (230-233). Missing CLI, disposed controller (235-240). Already signed in: status only (243-247). Foreign host link times out (249-253). Cancel (255-264). Update (`741b0e8684`): "Already signed in: status only" is reversed, see the section "Changes up to `741b0e8684` (after v0.1.198)" |
 | `server/drivers/claude-auth.test.ts` | `claudeSignedIn` runs `auth status --json` with timeout 8000 (11-20). `loggedIn:false` is signed out (22-28). An error with no output, "not json", "null", "{}" and `{"loggedIn":"yes"}` give unknown (30-40). `claudeAuthFailure` classifies only CLI-marked frames (43-72). `claudeVersionTooOld` (74-87) |
 | `server/drivers/claude-auth-recovery.test.ts` | A synthetic signed-out refusal rejects with `TurnAuthenticationRefusedError` only after the process stop (36-48). No recovery after model activity or with a non-structured frame (65-102). Usage limit refusals (172-210) |
 | `server/drivers/codex-login.test.ts` | A status asked before `forget` does not confirm the login again. A later signed-out check is "missing" (21-27). `keptCodexLogin` keeps the last answer only for a `busy` check (30-40) |
@@ -6232,12 +6838,12 @@ All tests use fake CLIs, fake OAuth servers and disposable homes. None uses a re
 | `server/drivers/chatgpt-plan-auth.test.ts` | Happy path: `dynamic_agent_client`, `urn:uuid:` host id, S256 verifier, listed models only, no token in the snapshot, modes 0o600 and 0o700 (110-131). Refused models per account (132-156). Bad nonce, issuer, audience, `iat`, expiry or signature saves nothing (157-162). Bad state or repeated query key gives 400 before any token call. A callback works once (163-194). Declined callback and used code (195-211). Missing direct scope (212-221). Sign-out keeps the registration and revokes. Two accounts share the host id (222-236). Another subject or client never replaces the record (237-244). Two controllers or processes make one refresh (245-265). A 503 keeps the record. `refresh_token_reused` deletes the tokens (266-274). JWKS down sends no refresh (275-286). A bad successor clears the tokens (287-295). Failed revocation still clears (296-300). Cancel during exchange saves nothing (301-310). Two starts share one flow. A non-loopback test URL is refused (311-316) |
 | `server/chatgpt-plan-api.test.ts` | A signed-out plan snapshot with no token words (40-48, 85-88). Create refuses bad names and `environment`, then saves `{ authMode, cli }` only (89-113). `auth/start` gives a `no-store` reply with the OpenAI authorize URL, S256 and a `127.0.0.1` redirect (116-127). The folder path and its exclusion from backups (128-130). A flow belongs to the admin session that started it (132-148). A proxied start gives 403 (151-162). Rename, delete, `configDir` refused, built-in `chatgpt` not deletable (164-178) |
 | `server/drivers/chatgpt-plan-token-bridge.test.ts` | The helper prints the current token with empty stderr. A later call gets a new token. A wrong secret fails. After `close` the helper fails. A bridge closed during a refresh returns no token (14-38) |
-| `server/engine-homes/engine-homes.test.ts` | Off a Team Cloud nothing changes (30-47). On a Team Cloud a spawn in a conversation gets its audience home (mode with no group or other bits), the team's Claude sign-in, and the `.migrated` marker (49-61). Turns, pings, summaries and compaction run in their conversation's scope (63-98). Only bot spawns get the audience home. After `stop` all spawns keep the server's `HOME` (101-119) |
-| `server/engine-homes/layout.test.ts` | Home keys and distinct homes (14-22). `HOME` moves and sign-ins come from the server's `HOME` (24-39). Folder variables move or go to `.omb-folders` (41-55). Two ChatGPT accounts keep separate Codex homes and sign-ins (57-64). Idempotent (77-83). `audienceHomes` never lists `.held` (86-93) |
+| `server/engine-homes/engine-homes.test.ts` | Off a Team Cloud nothing changes (30-47). On a Team Cloud a spawn in a conversation gets its audience home (mode with no group or other bits), the team's Claude sign-in, and the `.migrated` marker (49-61). Turns, pings, summaries and compaction run in their conversation's scope (63-98). Only bot spawns get the audience home. After `stop` all spawns keep the server's `HOME` (101-119). Update (`741b0e8684`): a member's home gets no team Claude sign-in now (`:59-61`), see the section "Changes up to `741b0e8684` (after v0.1.198)" Update (`741b0e8684`, complete read): the member's home gets the team's Codex `auth.json`, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
+| `server/engine-homes/layout.test.ts` | Home keys and distinct homes (14-22). `HOME` moves and sign-ins come from the server's `HOME` (24-39). Folder variables move or go to `.omb-folders` (41-55). Two ChatGPT accounts keep separate Codex homes and sign-ins (57-64). Idempotent (77-83). `audienceHomes` never lists `.held` (86-93). Update (`741b0e8684`): the Claude sign-in is `personal`, and the Kimi files are a sign-in folder (`:29-45`), see the section "Changes up to `741b0e8684` (after v0.1.198)" |
 | `server/engine-homes/sign-ins.test.ts` | Copies have no group or other bits. No change when nothing changed. A new team sign-in reaches every audience (27-37). A refresh in one audience becomes the team's in place (same inode) (39-61). A young or half copy is never taken back (63-74). A team sign-out removes the copy. A link or folder is replaced by a file (76-92) |
 | `server/engine-homes/migrate.test.ts` | The first start moves 6 entries and holds 3 (40-68). The server's `HOME` keeps its sign-ins and no transcript (69-75). Runs once. An existing file is held, not written over. Old held folders are deleted (78-100) |
-| `server/engine-homes/box.linux.test.ts` | Linux with unprivileged bubblewrap only. A boxed shell cannot read another member's transcripts or the server's `HOME`, and reads the team's Claude sign-in (53-61). A refreshed token lands in the team's file through the bind mount (62-66). Without an engine home the leak exists (69-72) |
-| `server/cloud-team-engine-homes.e2e.test.ts` | Real Team Cloud: each person's chat runs in that person's home, the team chat in `team`, all signed in with the team's token (90-116). Transcripts stay in their home (97-104). No cross-member reads (118-134). Resume from the own home (136-144). A refreshed token reaches the team after 2.5 s (146-154). The migration reruns after the marker is deleted (156-168). `member-left` deletes one home (170-176). "My Cloud" is unchanged (178-192) |
+| `server/engine-homes/box.linux.test.ts` | Linux with unprivileged bubblewrap only. A boxed shell cannot read another member's transcripts or the server's `HOME`, and reads the team's Claude sign-in (53-61). A refreshed token lands in the team's file through the bind mount (62-66). Without an engine home the leak exists (69-72). Update (`741b0e8684`): the shell reads no Claude sign-in of the team or of another person (`:56-73`), see the section "Changes up to `741b0e8684` (after v0.1.198)" Update (`741b0e8684`, complete read): the refresh through the bind mount is now the Codex file, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
+| `server/cloud-team-engine-homes.e2e.test.ts` | Real Team Cloud: each person's chat runs in that person's home, the team chat in `team`, all signed in with the team's token (90-116). Transcripts stay in their home (97-104). No cross-member reads (118-134). Resume from the own home (136-144). A refreshed token reaches the team after 2.5 s (146-154). The migration reruns after the marker is deleted (156-168). `member-left` deletes one home (170-176). "My Cloud" is unchanged (178-192). Update (`741b0e8684`): each private chat runs on its person's own sign-in now, and the team chat on nobody's, see the section "Changes up to `741b0e8684` (after v0.1.198)" Update (`741b0e8684`, complete read): the team chat does not start, and a refreshed sign-in stays the person's own, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | `server/account-signin.test.ts`, `server/sign-in-env.test.ts` | People signing in to the server, not engine accounts: the allow-list parser and domain match, wrong code 401, control-plane sign-out, pinned lists from the environment (`account-signin.test.ts:6-64`, `sign-in-env.test.ts:5-36`) |
 
 Manual checks, not run by the test suite: `scripts/verify-claude-account.ts`, `scripts/verify-claude-auth-settings.ts` (the account's `settings.json` supplies the key, its hooks do not run, 65-77), `scripts/verify-codex-account.ts`, `scripts/verify-chatgpt-plan.mjs` (bearer token, `store: false`, no `tool_search`, 90-99), `scripts/verify-codex-token-refresh.mjs` (the fixed token fails at `token_expired`, the bridge recovers, the tool shell never sees `OMB_CODEX_AUTH_SECRET`, 53-64).
@@ -6254,7 +6860,7 @@ All engine processes in these tests are local fakes in a temporary HOME. Most te
 | `server/drivers/codex-device-auth.test.ts` | Page and code only from whole lines (65-75). Success runs exactly `login status`, `login --device-auth`, `login status` with the instance's own HOME and `CODEX_HOME` (106-118). Sign-out order, refusal during a sign-in and from another controller on the same home, a failed logout without the CLI's words, a logout that lies, a hung logout freed by its limit, a logout that ignores SIGTERM (136-213). A working ChatGPT login is not replaced. A refused login is replaced. An API-key login gives "different sign-in method". An unknown status gives "could not confirm" (234-262). A second start gives the same code without a new process (264-269). Cancel and dispose during the first status check (271-290). Old CLI, disabled device login, 48 000 characters of output, missing CLI, bad page, hung status (292-308). Exit 0 without an account gives "did not confirm" (310-316). 1.5 s lifetime gives `expired` (336-343). Two controllers on one home (345-356) |
 | `server/drivers/acp/grok-device-auth.test.ts` | Prompt parsing, rejected pages and code shapes (20-53). `logoutArgs` is `["logout"]` (57-61). The login runs as `login --device-auth` with `XAI_API_KEY` removed (72, 91-102). A custom `GROK_HOME` gets the sign-in (104-113). A stored login is signed in again, not trusted (115-123). Cancel kills a process that ignores SIGTERM (125-135). Expiry (137-150). Another host is never shown, and the startup timer fails the start (152-162). Fixed failure messages (164-188). A second click gives the same code, and a sibling instance on the same home is refused (190-200). Dispose and sign-out (202-228) |
 | `server/drivers/acp/kimi-device-auth.test.ts` | The parser on kimi-code 2.4.1 output, and a new code after expiry replaces the first (30-55). Extra query keys are dropped (57-60). No `logoutArgs`, but `removeCredentials` and `signInState`. An unreadable credential folder is `unknown` (83-99). The login runs with `MOONSHOT_API_KEY` removed (110, 130-141). A custom `KIMI_CODE_HOME` (143-151). A revoked login with empty tokens is not a sign-in (169-173). The renewed code reaches the status (175-183). Sign-out removes the file without a CLI (249-257) |
-| `server/drivers/acp/cursor-sign-in.test.ts` | The version pattern tells Cursor's build from curl's banner (28-34). A wrong program reads `unavailable` with `notEngineCli` (56-66). The link has no code (102-107). Bad links are refused (113-124). `readCursorStatus` maps exit 0 with the flag, else `unknown` (126-131). `login` runs with `NO_OPEN_BROWSER=1` (159-170). A crash gives a fixed sentence (192-204) |
+| `server/drivers/acp/cursor-sign-in.test.ts` | The version pattern tells Cursor's build from curl's banner (28-34). A wrong program reads `unavailable` with `notEngineCli` (56-66). The link has no code (102-107). Bad links are refused (113-124). `readCursorStatus` maps exit 0 with the flag, else `unknown` (126-131). `login` runs with `NO_OPEN_BROWSER=1` (159-170). A crash gives a fixed sentence (192-204). Update (`741b0e8684`): the file is deleted by `08555d2757` (v0.1.194) |
 | `server/drivers/acp/grok-sign-in.test.ts` | The output table of `grok models` (33-46). Signed out needs two calls (50-66). A hang keeps "signed in" (68-74). No `auth.json` is false with no call (76-80). A new probe only when `auth.json` changes (82-92). A stale answer comes at once and a background probe updates it (94-102). An expired login reads `authenticated: false` (104-117) |
 | `server/drivers/acp/browser-auth.test.ts` | POSIX only (37). Start gives `waiting` with no URL, and `succeeded` once the readiness file exists (38-50). The startup timer covers only the handshake (52-68). Cancel, an exit after `initialize`, no auth methods (70-96). The engine's words never reach the status (98-107). An unknown flow id rejects (109-115). Sign-out refuses with an API key and reports "still reports a sign-in" (117-160). A missing CLI adds the server hint (162-175). `onAuthenticated` runs on success (177-193) |
 | `server/grok-sign-in-api.test.ts` | The HTTP surface on a full server: the instance row (60-69), `auth/start` with `cache-control: no-store` (72-75), `auth/status` (79), `auth/cancel` stops the process and leaves no `auth.json` (81-88), and a poll that reaches `succeeded` with `authenticated: true` (91-100) |
@@ -6273,10 +6879,10 @@ All engine processes in these tests are local fakes in a temporary HOME. Most te
 
 | Test file | What behaviour it guarantees |
 |---|---|
-| `server/host/sign-in-resume.test.ts` | Each waiting message is sent again after a sign-in, and the notice becomes "Claude is signed in again." (84-96). Nothing is sent while the read says signed out (98-112). The message is not sent, but the notice changes, when the conversation is busy, the person wrote again, the bot answered, or the model changed (114-131). Spoken lines, reactions, widget presses, app lines and relayed lines are never sent (133-142, 184-200, 228-237, 391-400). One recheck timer (202-226). Five unanswered reads, then wait for an event (239-258). Only rows from before the sign-in (260-280). A replaced instance stops the pass (282-295). The newer of two messages wins (317-329). Park at capacity, with delays 15 s, 30 s, 60 s, 120 s (331-345, 376-389). Past 24 h the message is forgotten but the notice changes (347-356). A damaged file drops bad rows and does not throw (402-420). It does not check the file after a later save. Host: `appSignedIn` and restart (448-483) |
+| `server/host/sign-in-resume.test.ts` | Each waiting message is sent again after a sign-in, and the notice becomes "Claude is signed in again." (84-96). Nothing is sent while the read says signed out (98-112). The message is not sent, but the notice changes, when the conversation is busy, the person wrote again, the bot answered, or the model changed (114-131). Spoken lines, reactions, widget presses, app lines and relayed lines are never sent (133-142, 184-200, 228-237, 391-400). One recheck timer (202-226). Five unanswered reads, then wait for an event (239-258). Only rows from before the sign-in (260-280). A replaced instance stops the pass (282-295). The newer of two messages wins (317-329). Park at capacity, with delays 15 s, 30 s, 60 s, 120 s (331-345, 376-389). Past 24 h the message is forgotten but the notice changes (347-356). A damaged file drops bad rows and does not throw (402-420). It does not check the file after a later save. Host: `appSignedIn` and restart (448-483) Update (`741b0e8684`, complete read): no case asserts "It does not check the file after a later save", see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | `server/sign-in-resume.e2e.test.ts` | A full server. A signed-out turn fails with two setup rows (88-94). A sign-in in a terminal sends each stuck message exactly once more, and one "signed in again" notice shows (98-112). A thread moved to another model is not sent again (116-137). A message refused between two sign-ins less than 60 s apart is sent after the second (139-157) |
 | `server/sign-in-resume-antigravity.e2e.test.ts` | Skipped on Windows (15). A signed-out native Antigravity account gives "error: Antigravity needs a Google account — choose Sign in with Google in engine setup" and a signed-out notice, with no prompt sent (63-70). `auth/start` and `auth/complete` send the stuck message once and the turn settles (72-80) |
-| `server/host/sign-in-settle.test.ts` | Not an engine sign-in. An answer in the chat resumes handed-on work and hands the browser back (43-51). The person's own parked conversation is released (53-59). `verified` needs an `ok: true` tool call on that site (71-79). When a computer is handed back (98-133) |
+| `server/host/sign-in-settle.test.ts` | Not an engine sign-in. An answer in the chat resumes handed-on work and hands the browser back (43-51). The person's own parked conversation is released (53-59). `verified` needs an `ok: true` tool call on that site (71-79). When a computer is handed back (98-133) Update (`741b0e8684`, complete read): the hand-back cases are `:90-141`, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 
 #### The Antigravity account
 
@@ -6304,14 +6910,14 @@ All engine processes in these tests are local fakes in a temporary HOME. Most te
 | Test file | What behaviour it guarantees |
 |---|---|
 | `server/provider-key-check.test.ts` | No real provider is contacted (`server/provider-key-check.test.ts:39`). Loopback is `localhost`, `127.x`, `::1` and `[::1]`. Look-alike hosts (`127.example.test`, `128.0.0.1`, `127.0.0.999`) are not, and a key is never sent to them over http (`:5-20`). Normalised loopback forms (`127.1`, `2130706433`, `0x7f000001`) and any https work (`:22-36`). The models URL is right per provider and base (`:78-85`). Anthropic sends `x-api-key` and `anthropic-version` and no Authorization. Others send Bearer only (`:87-97`). Model ids come from an array, `data` or `models`. The first 5 valid ids are kept. Non-strings and ids over 120 characters are skipped (`:99-105`). 401 is rejected, 500 is unexpected, a refused connection is unreachable (`:107-111`). A 200 with a body that is not a list is unexpected (`:113-120`). An empty list is ok (`:122-126`). An empty or blank key is rejected with no request (`:128-135`). OpenRouter is always checked at `/key` with redirect manual, and a free key gives `freeTier:true` (`:137-160`). An OpenAI key goes to OpenAI, never OpenRouter (`:162-170`). Groq, ModelGo, Greenference and Meta use their default URLs (`:172-219`). A custom server is never sent to `/key` (`:221-229`). A redirect, HTML, a list or an error from `/key` is unexpected (`:231-241`). A hanging provider gives unreachable after the timeout, and a 302 is not followed (`:243-247`). Plain http to a non-loopback host and a bad URL are refused with no request (`:249-255`). |
-| `server/provider-key-flow.test.ts` | End to end, with a real server process and local fake providers. A key test with no saved key gives 400 (`:41-44`). Look-alike loopback URLs give unexpected (`:45-48`). `PUT /api/config` with `openaiCompat {url, key}` returns `configured:true` and never the key (`:49-54`). A public `/models` gives `check:"models"`, never authenticated (`:14-18`, `:55-56`). An empty, blank or non-string key gives 400 (`:57-62`). After a key change, the next turn of the same bot sends the new key with no restart (`:77-81`). Without the desktop store, `config.json` holds the key in plain text (`:82-83`). A cleared key makes the instance `unavailable` (`:84-87`). No key appears in `/api/bots`, `/api/config`, SSE frames or the server log (`:88-93`). A change of `openaiCompat.url` and key moves model discovery and the next turn to the new server, the new key never goes to the old server, and an instance with its own url and key keeps them (`:104-191`, `:168-185`). |
-| `server/opencode-provider-keys.e2e.test.ts` | The server's own `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` never reach the OpenCode child (`:86-87`, `:109-110`). `PUT /api/config` `opencodeGo.providerKeys` saves keys by env name. The reply and GET show only the sorted names, never the values (`:113-121`). The saved keys reach the OpenCode child as env vars, also for a turn's process, and its model list then has the provider's models (`:122-140`). An empty string removes one key and the child restarts without it (`:144-150`). A reserved name (`OMB_CLOUD_BOAT_TOKEN`) gets 400 with an exact message and `config.json` stays the same byte for byte. `OPENCODE_API_KEY` gets "Save the OpenCode key in the OpenCode API key box instead." (`:153-162`). |
+| `server/provider-key-flow.test.ts` | End to end, with a real server process and local fake providers. A key test with no saved key gives 400 (`:41-44`). Look-alike loopback URLs give unexpected (`:45-48`). `PUT /api/config` with `openaiCompat {url, key}` returns `configured:true` and never the key (`:49-54`). A public `/models` gives `check:"models"`, never authenticated (`:14-18`, `:55-56`). An empty, blank or non-string key gives 400 (`:57-62`). After a key change, the next turn of the same bot sends the new key with no restart (`:77-81`). Without the desktop store, `config.json` holds the key in plain text (`:82-83`). A cleared key makes the instance `unavailable` (`:84-87`). No key appears in `/api/bots`, `/api/config`, SSE frames or the server log (`:88-93`). A change of `openaiCompat.url` and key moves model discovery and the next turn to the new server, the new key never goes to the old server, and an instance with its own url and key keeps them (`:104-191`, `:168-185`). Update (`741b0e8684`, complete read): the test does not name the desktop store, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
+| `server/opencode-provider-keys.e2e.test.ts` | The server's own `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` never reach the OpenCode child (`:86-87`, `:109-110`). `PUT /api/config` `opencodeGo.providerKeys` saves keys by env name. The reply and GET show only the sorted names, never the values (`:113-121`). The saved keys reach the OpenCode child as env vars, also for a turn's process, and its model list then has the provider's models (`:122-140`). An empty string removes one key and the child restarts without it (`:144-150`). A reserved name (`OMB_CLOUD_BOAT_TOKEN`) gets 400 with an exact message and `config.json` stays the same byte for byte. `OPENCODE_API_KEY` gets "Save the OpenCode key in the OpenCode API key box instead." (`:153-162`). Update (`741b0e8684`, complete read): a key that the person saves under `ANTHROPIC_API_KEY` does reach the child, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | `server/default-model-selection.test.ts` | A saved API-key provider is accepted (`:27-31`). A custom endpoint on the Claude driver ranks below the person's own plan, but alone it is chosen. A saved custom endpoint is kept even with `authenticated:false` (`:32-44`). A saved variant needs `modelVariants`. A saved effort is kept when offered, else dropped with the model kept (`:45-91`). A saved default whose provider is missing, unavailable, signed out or disabled, or whose model is gone, gives setup, never another provider (`:100-109`). A fully empty saved default counts as unset. A half-filled one gives setup (`:117-123`). With nothing saved: Claude first, then Codex. Empty catalogs are skipped (`:111-139`). A disabled engine is never chosen (`:141-148`). A ready engine beats a signed-out Claude. With nothing runnable, the first available by rank wins (`:150-159`). The ranking is the same as the welcome screen. OpenCode free is only last or alone (`:162-185`). A saved default beats ranking and tests (`:187-193`). A failed test moves the default to the best that answered. With no answer, ranking decides (`:195-210`). With Company enrolment, a signed-in personal engine beats a Company one, and policy refusals are never picked (`:213-266`). A wiring test runs the real `selectableInstances`, `defaultSelection` and `selectionContext` from `server/index.ts` (`:269-362`). New-bot effort and hidden providers (`:365-391`). |
 | `server/onboarding-model-default.e2e.test.ts` | With a real server and a fake Claude CLI. Connecting a provider fills a blank starter bot and future bot defaults, in memory and in `bots.json`. A thread pinned to another model and a bot created with a chosen model keep theirs. A restart changes no saved choice (`:111-143`). A CLI that appears after start is found at the first send with no settings write (`:145-156`). A signed-out or disabled provider is never set on a blank starter (`:158-168`). A guarded send held during first-run discovery is checked again, and a change meanwhile gives 409 `guarded_permissions` or `guarded_branch` (`:170-212`). A fresh install with a signed-out Claude stays unset until the CLI is signed in (`:214-243`). |
 | `server/model-providers-docs.test.ts` | Pins each workaround of the "Other model providers" docs page to the code (`:1`). Claude bots carry `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_CUSTOM_HEADERS` from `~/.claude/settings.json` (`:59-73`), but not while an Anthropic API key is saved (`:98-102`). A Claude custom endpoint has its own config folder and ignores `~/.claude` (`:104-123`). The app edits `~/.config/opencode/opencode.json`, and a provider written with a comment is lost (`:145-183`). Keys exported on a server reach every engine (`:185-199`). `CLINE_API_KEY` is scoped to Cline and OpenCode (`:201-209`). |
 | `server/routes/config-engine-effect.test.ts` | Quiet fields never make engines read again (`:10-21`). Every other field, including all provider keys, `defaultModelSelection` and `automaticRecovery`, does (`:23-32`). An unknown field, `toString`, or a quiet field with the wrong shape does (`:34-53`). Engine-facing flags do (`:43-47`). Through the real PUT route, a quiet save never calls `registry.forgetSnapshots`, and a save of `groq.url` or `context` calls it once (`:141-159`). The test uses its own data folder (`:57`). |
 | `server/model-catalog/presets.test.ts` | The 13 recommended presets are in the agreed order (`:12-20`). Ids are unique and match `^[a-z0-9-]{1,32}$`. Every `api` is https and normalised (`:22-37`). Every catalog preset is in the bundled snapshot (`:39-46`). 7 presets have Anthropic-compatible endpoints (`:48-61`). Codex is documented only for OpenRouter, Fireworks and OpenAI (`:63-66`). OpenRouter's key is proven at `/key` (`:68-72`). These tests cover data that the running server does not use (see 3.15). |
-| `server/key-hint.test.ts` | A hint is the last 4 characters only for keys of 12 or more characters after trim (`:5-11`). Image keys get hints (`:13-18`). `withoutKeyHints` removes every `last4` at any depth and does not change the input (`:20-34`). |
+| `server/key-hint.test.ts` | A hint is the last 4 characters only for keys of 12 or more characters after trim (`:5-11`). Image keys get hints (`:13-18`). `withoutKeyHints` removes every `last4` at any depth and does not change the input (`:20-34`). Update (`741b0e8684`, complete read): the 12-character limit is in the source, not in the test, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | `server/setup-mode.test.ts` | `/setup` is recognised only at the start of the text, in any case (`:23-37`). A blank profile alone never turns on setup mode (`:50-66`). The prompt rules (`:68-224`). This is the `/setup` chat command, not the UI mode. |
 | `src/lib/interface-mode.test.ts` | With `SIMPLE_ONLY` true, Advanced reads off and cannot be turned on, and the stored value stays (`:36-45`). The shipped value keeps the switch: Advanced can be turned on and stays on after a relaunch (`:47-57`). A fresh install defaults to Simple and stores `"0"` once. An existing install defaults to Advanced. An explicit choice wins. A failed storage write still switches for the session. Unreadable storage gives Simple (`:60-100`). |
 | `src/components/SimpleModePrompt.test.ts` | Exact text and roles (dialog, aria-modal). The title matches the mode it opened in. Focus starts on the title (`:51-70`). The switch changes the app at once, stores `"0"` or `"1"`, keeps the title, sends `toggled` events and never closes the prompt (`:72-89`). It follows another tab (`:91-97`). Done, Close, Escape or a click outside close it for good and set `omb-simple-mode-prompt = "1"`, with one `closed` event (`:99-109`). Tab stays inside, and focus goes back to the opener (`:111-127`). Reduced motion is respected (`:129-133`). |
@@ -6404,7 +7010,7 @@ Where we differ by design, and the decision:
 
 1. We have no HTTP routes (D10). The checks of the routes that protect a
    sign-in from a phone or a remote browser
-   (`server/routes/instances.ts:319-321`, `:372-379`) have no equivalent.
+   (`server/routes/instances.ts:319-321`, `:372-379`; at `741b0e8684` `:449-455`, `:378-379`) have no equivalent.
    The owner of a sign-in flow is the one window of the desktop.
 2. We have one person (D10). The Team Cloud engine homes and the copies of
    the team's sign-in files (`server/engine-homes/sign-ins.ts`) are out of
@@ -6423,14 +7029,14 @@ this feature up to `e1cc6a290`:
 | Problem | What the reference repaired | Commit, tag or after | File and line |
 |---|---|---|---|
 | A turn or a wait that does not end | On a Cloud home, a refused or cut-short sign-in no longer sits on "Waiting…". It says why, and the person can start again at once (v0.1.186) | `46f016125`, `94a1a6d1f`, tag | `server/provider-auth-sessions.ts:133-140`, `:178-185`; `src/components/DeviceSignIn.tsx:102-106` |
-| Sign-in to an engine, and engine CLIs that change | Cursor no longer clears its own sign-in when a session starts (v0.1.186). Devin 3000.15+ refuses `session/new` until `authenticate` carries the key, and the driver now sends it (v0.1.186). An older Claude CLI starts a new session when the instructions change (v0.1.186) | `73f557e06`, `e1f1140f6`, `5638d70a4`, tag | `server/drivers/acp/core.ts:1086-1089`; `server/drivers/acp/devin.ts:48-58`; `server/drivers/claude.ts:941-950` |
+| Sign-in to an engine, and engine CLIs that change | Cursor no longer clears its own sign-in when a session starts (v0.1.186). Devin 3000.15+ refuses `session/new` until `authenticate` carries the key, and the driver now sends it (v0.1.186). An older Claude CLI starts a new session when the instructions change (v0.1.186) | `73f557e06`, `e1f1140f6`, `5638d70a4`, tag | `server/drivers/acp/core.ts:1086-1089`; `server/drivers/acp/devin.ts:48-58`; `server/drivers/claude.ts:941-950`. Update (`741b0e8684`): the Cursor ACP engine is removed (v0.1.194) Update (`741b0e8684`, complete read): the Claude check is now `server/drivers/claude.ts:732-746`, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | The size of the tool list of one turn | A compacted Gemini tool list keeps the item type of each list field, so Gemini does not refuse the request (v0.1.186). Update (v0.1.190): each Gemini-profile tool schema gets the item types, also one that fits, and also on the session share path. The Antigravity and Gemini CLIs no longer drop a tool with an `x-*` key or a local `$ref` (`server/tool-schema-profile.ts:276-286`, `:342-357`; `server/tool-list-budget.ts:154-161`) | `08fc34c51`, `b66e84ee3`, tag | `server/tool-schema-profile.ts:252-292`; `server/tool-list-budget.ts:102-114` |
 | A secret or an access right in the wrong place | The Devin API key is kept out of the native log. A member gets an engine list with no accounts, paths or addresses (after the tag) | `ae38437b7`, tag; `d48ce8033`, after | `server/drivers/acp/tool-log.ts:41-44`; `server/routes/instances.ts:76-83` |
 
 The repairs that stay open: a desktop keeps a refused sign-in open until a
 read or the 15-minute expiry (`server/provider-auth-sessions.ts:175-177`).
 The Cursor memory one-shot can still send `cursor_login`
-(`server/drivers/acp/core.ts:1454`). Section 3.10 and the section "Changes
+(`server/drivers/acp/core.ts:1454`) (closed at `741b0e8684`: the Cursor ACP engine is removed, and no file sends `cursor_login`). Section 3.10 and the section "Changes
 up to `e1cc6a290` (v0.1.186)" have the details.
 
 1. **One sign-in state type with "unknown".** The engines of the reference
@@ -6440,12 +7046,12 @@ up to `e1cc6a290` (v0.1.186)" have the details.
      each failure that is not a sign-in failure as signed in
      (`server/drivers/acp/copilot.ts:25-31`, `:117-146`).
    - Cursor returns false after two failed status commands
-     (`server/drivers/acp/cursor.ts:298-311`). Kimi, Cline and DeepSeek
+     (`server/drivers/acp/cursor.ts:298-311`; the file is deleted in v0.1.194). Kimi, Cline and DeepSeek
      count a read or parse error as signed out (`kimi.ts:43-50`,
      `cline.ts:138-141`, `deepseek.ts:124-128`).
    - Claude and the native Antigravity CLI leave `authenticated` out
      (`server/drivers/claude-auth-status.ts:5-36`,
-     `server/drivers/antigravity-native-status.ts:39-43`).
+     `server/drivers/antigravity-native-status.ts:39-43`) (at `741b0e8684` the native status throws, and the driver leaves `authenticated` out at `server/drivers/antigravity.ts:311-313`, see the section "Sections 6 and 8 read completely at `741b0e8684`").
    - Codex shows an unknown status text as not signed in, but lets a turn
      run (`server/drivers/codex-login.ts:22-74`).
 
@@ -6501,7 +7107,7 @@ up to `e1cc6a290` (v0.1.186)" have the details.
      (`src/components/EngineAccounts.tsx:372-376`).
    - While any sign-in runs, the restore of a workspace, the move of the
      data and the maintenance wait, up to 15 minutes
-     (`server/index.ts:9350`, `:11892`, `:15115`).
+     (`server/index.ts:9350`, `:11892`, `:15115`) (wrong at `741b0e8684`: only the move waits, and a backup or a restore refuses with 409, see the section "Sections 6 and 8 read completely at `741b0e8684`").
    - The Google sign-in poll has no client limit
      (`src/components/EngineSetup.tsx:314-348`).
    - At `e1cc6a290` (commit `46f016125`, v0.1.186) the reference repaired a
@@ -6520,7 +7126,7 @@ up to `e1cc6a290` (v0.1.186)" have the details.
    list.** The Codex shared home links each file of the person's Codex
    home into each server Codex home, except a deny list
    (`server/drivers/codex-shared-home.ts:14-33`, `:107-115`). A new file
-   that a new Codex version writes is linked too. In four cases the turn
+   that a new Codex version writes is linked too. In four cases (more at `741b0e8684`, see the section "Changes up to `741b0e8684` (after v0.1.198)"; seven cases, see the section "Sections 6 and 8 read completely at `741b0e8684`") the turn
    runs in the person's own home and reads the person's `AGENTS.md`:
    - the person's home has no `auth.json`.
    - the login is in the keyring.
@@ -6532,7 +7138,7 @@ up to `e1cc6a290` (v0.1.186)" have the details.
    v0.1.175: "Codex bots no longer load your own `AGENTS.md`."). P504.
 6. **The capability flags of a driver replace the checks by driver name.**
    The readers found checks by name in the server and in the window:
-   - the server: `server/harness/registry.ts:137`,
+   - the server (at `741b0e8684` the list is far from complete, see the section "Sections 6 and 8 read completely at `741b0e8684`"): `server/harness/registry.ts:137`,
      `server/cli-probe.ts:12-18`, `server/routes/instances.ts:447`,
      `:499-501`, `:510`, `shared/ai-ranking.ts:21-30`.
    - the window: `src/components/EngineLibrary.tsx:15-17`,
@@ -6568,7 +7174,7 @@ up to `e1cc6a290` (v0.1.186)" have the details.
 9. **No synchronous process in a status check.** The sign-in check of
    Mistral Vibe runs `security find-generic-password` synchronously, with
    a 2 s limit, so it can stop the event loop for 2 s at each check
-   (`server/drivers/acp/mistral-vibe.ts:52-66`). It also reads one keychain
+   (`server/drivers/acp/mistral-vibe.ts:52-66`; at `741b0e8684` it also runs at each turn start, see the section "Sections 6 and 8 read completely at `741b0e8684`"). It also reads one keychain
    entry that all Vibe instances of the user share. Changelog problem: "One
    slow or stuck part blocks all the others". In Rust, a blocking call in
    an async task has the same effect. P499 adds a rule for it.
@@ -6586,20 +7192,57 @@ up to `e1cc6a290` (v0.1.186)" have the details.
     type that cannot be kept (P1441). The reasons are in the section
     "Changes up to `26a102f16` (v0.1.195)".
 
+12. **P1714. A saved key goes only to the address that it was saved
+    for.** This is a judgment call. The reference documents the
+    behaviour as intended (`apps/docs/content/docs/providers/model-providers.mdx:122-123`,
+    point 8). The URL, the model and the provider
+    of the workspace pass only to an instance at the workspace address
+    (`onWorkspaceServer`, `server/credential-env.ts:86-89`). The key has
+    no such check. An added OpenAI-compatible server with its own address
+    and the default key variable reads the workspace key, and sends it to
+    its own address (`server/drivers/openai-compat.ts:233-241`). Read from
+    the code, not run. Our settings keep each key with the address of
+    its vendor. A driver gets the key only for that address. Another
+    address needs its own key. Changelog problem: "A secret or an access
+    right in the wrong place". With P61.
+13. **P1715. Each state file uses one safe store.** Problem in the
+    reference: only `config.json` refuses a save after a failed read and
+    keeps dated copies (`server/config.ts:848`, `:953`;
+    `server/config-backup.ts:43-79`). The sign-in resume file writes over
+    its old content after a failed read
+    (`server/host/sign-in-resume.ts:89-117`), and the status file does
+    not check its version (`server/harness/engine-status-file.ts:120-136`).
+    We have one store type for each state file of the core. It refuses a
+    save after a failed read, keeps the old file, and checks the version.
+    Changelog problem: "A file written over after a failed read". With
+    P462 and P505.
+14. **P1716. An open sign-in does not block other work without a name and
+    a way out.** Problem in the reference: while any sign-in flow is
+    open, a backup or a restore of the workspace refuses at once with
+    HTTP 409 (`server/workspace-backup-maintenance.ts:21`, through `idle`
+    at `server/index.ts:11860`). The text does not name the engine that
+    holds the flow. A flow that the person left stays `active` until its
+    15-minute expiry, and no timer ends it
+    (`server/provider-auth-sessions.ts:60-64`, `:92`). Our core keeps
+    each sign-in flow with its owner and its expiry. An action that must
+    wait names the open flow and offers to cancel it. A flow whose window
+    is gone ends at once. Changelog problem: "A turn or a wait that does
+    not end". With P503.
+
 The problems of section 5 that the reference project has here:
 
 | Problem | In this feature | Where |
 |---|---|---|
 | Sign-in to an engine, and engine CLIs that change | Yes. Each engine finds "signed in" in its own way, and a brief failure counts as signed in or signed out by engine. The patterns are written for named CLI versions, with no version gate. The registry holds a read that cannot finish | Point 1, `shared/device-sign-in.ts:14-114`, `server/harness/probe-hold.ts:34-73` |
-| A secret or an access right in the wrong place | Mostly answered. The status file keeps display fields only. Named Claude accounts lose the OAuth keys of the parent. The CLI test gets no credentials. The bot box masks the sign-ins of other engines and accounts. But see point 8 | `server/harness/engine-status-file.ts:35-60`, `server/drivers/claude.ts:119-135`, `server/cli-probe.ts:61-66` |
+| A secret or an access right in the wrong place | Mostly answered. The status file keeps display fields only. Named Claude accounts lose the OAuth keys of the parent. The CLI test gets no credentials. The bot box masks the sign-ins of other engines and accounts. But see point 8 | `server/harness/engine-status-file.ts:35-60`, `server/drivers/claude.ts:119-135`, `server/cli-probe.ts:61-66` Update (`741b0e8684`, complete read): the CLI test gets `process.env` minus two deny lists (`server/cli-probe.ts:86-91`), see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | One slow or stuck part blocks all the others | Mostly answered: each read has 60 s, one read is shared, the start read moves on after 5 s. The 60 s limit stops only the wait. See point 9 | `server/harness/registry.ts:96-114`, `:369-402` |
 | A turn or a wait that does not end | Partly: each flow has 30 s to give a code and 15 minutes of life. See point 4 | `server/drivers/device-auth.ts:137-141` |
 | A file written over after a failed read | The accounts file is safe: `config.json` refuses a save after a failed read and keeps 10 dated copies. The sign-in resume file is not (point 7) | `server/config.ts:884-990`, `server/config-backup.ts:41-79` |
-| The person's own engine config reaches the bots | Yes for Codex (point 5). Claude takes only the auth keys of the account's `settings.json` | `server/drivers/claude.ts:139-181` |
+| The person's own engine config reaches the bots | Yes for Codex (point 5). Claude takes only the auth keys of the account's `settings.json` | `server/drivers/claude.ts:139-181` Update (`741b0e8684`, complete read): Claude also takes `apiKeyHelper` (`server/drivers/claude.ts:171-172`), see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 | A feature added, then removed or reversed | Yes. The UI mode changed four times (v0.1.94, v0.1.151, v0.1.152, v0.1.182). The Antigravity driver was replaced two times. A backup engine never takes over at a usage limit with another sign-in of the same subscription. Update (v0.1.193): it can now when either side bills each use (an API access or a pay-per-use key). Antigravity is the exception (`server/limit-failover.ts:16`, `:23-34`; commits `fd1cc25148`, `49d6fdcafa`). Commit `3d08bc5a9c` removes the Antigravity usage meter | `src/lib/simple-only.ts`, `apps/docs/content/docs/providers/antigravity.mdx:20-24`, `src/lib/engine-rail.ts:57-67` |
-| A feature added, then removed or reversed (v0.1.195) | Yes. Two engines removed and one SDK engine added in v0.1.194. The usage read of the new engine was added and removed in the same release. A saved bot keeps a selection of a removed kind | `server/harness/registry.ts:139-143`; `server/plan-usage.ts:14`; `server/engine-limits.ts:109` |
-| Process control on Windows | Yes. A sign-in process is stopped as a group on POSIX, but only the child on Windows. The records of engine processes are off on Windows | `server/drivers/device-auth.ts:373-386`, `server/engine-records.ts:148` |
-| Usage and cost numbers corrected | Only where an account changes them: a key of the parent is removed so that a subscription login is not billed as an API key | `server/drivers/claude.ts:133-135`, `server/drivers/codex.ts:228-229` |
+| A feature added, then removed or reversed (v0.1.195) | Yes. Two engines removed and one SDK engine added in v0.1.194. The usage read of the new engine was added and removed in the same release. A saved bot keeps a selection of a removed kind | `server/harness/registry.ts:139-143` (at `741b0e8684` one engine is back since v0.1.196, and `RETIRED_DRIVERS` is `:142-144`); `server/plan-usage.ts:14`; `server/engine-limits.ts:109` |
+| Process control on Windows | Yes. A sign-in process is stopped as a group on POSIX, but only the child on Windows. The records of engine processes are off on Windows | `server/drivers/device-auth.ts:373-386`, `server/engine-records.ts:148` Update (`741b0e8684`, complete read): wrong. Windows also stops the tree with `taskkill /T` (`server/procs.ts:699`), see the section "Sections 6 and 8 read completely at `741b0e8684`" |
+| Usage and cost numbers corrected | Only where an account changes them: a key of the parent is removed so that a subscription login is not billed as an API key | `server/drivers/claude.ts:133-135`, `server/drivers/codex.ts:228-229` Update (`741b0e8684`): the strip is `server/drivers/codex.ts:227-228`, see the section "Sections 6 and 8 read completely at `741b0e8684`" |
 
 ## 9. Not verified
 
@@ -6615,10 +7258,10 @@ The problems of section 5 that the reference project has here:
   (`server/request-auth.ts:42-60`), and that the settings change only
   through an admin (`server/request-auth.ts:535-542`). The full allow
   lists were not read.
-- `server/procs.ts`: `spawnCli`, `killCliTree`, `cliVersionReader` and
+- (Closed at `741b0e8684` for `spawnCli`: it makes a process group on POSIX, see the section "Sections 6 and 8 read completely at `741b0e8684`".) `server/procs.ts`: `spawnCli`, `killCliTree`, `cliVersionReader` and
   `CLI_VERSION_TIMEOUT_MS`. If `spawnCli` makes a process group, which the
   group kill of `device-auth.ts:373-386` needs.
-- The full lists `PROVIDER_CREDENTIAL_ENV`, `WORKSPACE_CREDENTIAL_ENV` and
+- (Closed at `741b0e8684`: `server/credential-env.ts` is read whole, see the section "Sections 6 and 8 read completely at `741b0e8684`".) The full lists `PROVIDER_CREDENTIAL_ENV`, `WORKSPACE_CREDENTIAL_ENV` and
   `OPENCODE_PROVIDER_ENV` of `server/credential-env.ts`. Only lines 55-78
   were read.
 - The `snapshot()` of each driver outside the account and sign-in ranges.
@@ -6628,7 +7271,7 @@ The problems of section 5 that the reference project has here:
   read.
 - The fake CLIs `fake-kimi-login-cli.ts`, `fake-cursor-login-cli.ts` and
   `fake-acp-cli.ts`.
-- `server/config-backup.ts` lines 101-195 (the listing, the keep rule and
+- (Closed at `741b0e8684`: read whole, see the section "Sections 6 and 8 read completely at `741b0e8684`".) `server/config-backup.ts` lines 101-195 (the listing, the keep rule and
   the restore of the backups).
 - The other callers of `registry.describe` in `server/index.ts` (lines
   2475, 2485, 2772, 3508, 13273, 14526).
