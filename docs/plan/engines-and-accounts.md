@@ -1374,3 +1374,168 @@ that exists.
   terminal sign-in sends nothing of the sign-in to the server
   (`server/contracts.ts:678-682`). This follows the rule of P503 that a
   sign-in flow has one owner.
+
+## New proposals from the update to `741b0e8684` (after v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`. The numbers P1712 to P1716 belong to this update. The main
+session gives the P-numbers.
+
+- **P1712 (the accounts step, with P499 and P500). "No paid plan" is a
+  state of the account, apart from "signed out" and "usage limit".** The
+  sign-in state of P499 gets a fourth value, `PlanRequired { method }`. The
+  `DriverError` of P500 gets a `PlanRequired` variant, which each adapter
+  makes from the vendor's own code. A turn does not start on an account in
+  this state. The backup step records a refused plan as a refused plan.
+  Each verdict belongs to one account. A refusal clears only the verdict
+  of its own account.
+  - Problem in the reference: the SDK coding engine finds an account with
+    no paid plan, but the stop of its turn is a sign-in stop. The plan code
+    becomes `inactive_subscription`
+    (`server/drivers/grok-build/driver.ts:171-176`), and the ACP core
+    makes that `auth_required` (`server/drivers/acp/core.ts:1347-1349`,
+    `:1389`). The backup takeover then counts a sign-out
+    (`server/host/limit-takeover.ts:94-95`, `:333`; `server/quota-switch.ts:81`), and the chat says
+    "{from} is signed out, so {to} took over."
+    (`server/chat-notices.ts:141`). The account is signed in. Also,
+    `isAuthenticated` stays true for that account
+    (`server/drivers/grok-build/driver.ts:196`), so a turn can start and
+    then stop (read from the code, not run). One refusal calls
+    `plans.forget()` with no instance and clears the verdicts of all
+    accounts of the kind (`driver.ts:174`). The release problem: "Sign-in
+    to an engine, and engine CLIs that change" (v0.1.177, v0.1.178: "a
+    brief sign-in hiccup is no longer reported as signed out").
+  - Importance: medium.
+
+- **P1713 (step 9, with P1336). The context window of a model comes from
+  one source: the model list.** The model list (the manifest) gives the
+  window for each id and for each gateway alias of that id. The compaction
+  limit, the context meter and the catalog all read that one value. No
+  driver keeps its own pattern of model ids.
+  - Problem in the reference: the compaction limit of the Claude engine
+    is a regular expression of model ids in code (`ONE_M_PICK`,
+    `server/drivers/claude.ts:190`). The manifest gives `contextWindow`
+    1,000,000 for `claude-sonnet-5-5` and for `claude-sonnet-5-5[1m]`
+    (`server/model-manifest/model-manifest.json:42-53`), and the catalog
+    option carries it (`server/model-manifest/bundled.ts:19`). But the bare
+    `claude-sonnet-5-5` and the gateway name
+    `claude/claude-sonnet-5-5[1m]` compact at 200K (`claude.ts:181-190`;
+    test `server/drivers/claude.test.ts:1696-1700`). So each new 1M model
+    needs a code change. The same class of error came for the gateway name
+    of Opus 5.5 (1M), which compacted near 167K until `c4a3e3165`
+    (v0.1.186). The release problem: none of section 5 names it. This is a
+    judgment call.
+  - Importance: low.
+
+- **P1714 (step 7, with P61). A saved key goes only to the address that
+  it was saved for.** The settings keep each key with the address of its
+  vendor. A driver gets the key only for that address. An added server
+  with another address needs its own key.
+  - The reference does this by design, and its docs say so
+    (`apps/docs/content/docs/providers/model-providers.mdx:122-123`). So
+    this is a judgment call, not a defect. The URL, the model and the provider of the
+    workspace pass only to an instance at the workspace address
+    (`server/credential-env.ts:86-89`). The key has no such check. An
+    added OpenAI-compatible server with its own address and the default
+    key variable sends the workspace key to its own address
+    (`server/drivers/openai-compat.ts:233-241`). Read from the code, not
+    run. The release problem: "A secret or an access right in the wrong
+    place".
+  - Importance: medium.
+
+- **P1715 (step 6, with P462 and P505). Each state file uses one safe
+  store.** One store type serves each state file of the core. It refuses
+  a save after a failed read, keeps the old file, and checks the version.
+  - Problem in the reference: only `config.json` has this
+    (`server/config.ts:848`, `:953`; `server/config-backup.ts:43-79`).
+    The sign-in resume file writes over its old content after a failed
+    read (`server/host/sign-in-resume.ts:89-117`). The status file does
+    not check its version (`server/harness/engine-status-file.ts:120-136`).
+    The release problem: "A file written over after a failed read".
+  - Importance: medium.
+
+- **P1716 (step 9, with P503). An open sign-in does not block other work
+  without a name and a way out.** The core keeps each sign-in flow with
+  its owner and its expiry. An action that must wait names the open flow
+  and offers to cancel it. A flow whose window is gone ends at once.
+  - Problem in the reference: while any sign-in flow is open, a backup or
+    a restore refuses at once with HTTP 409, and the text does not name
+    the engine (`server/workspace-backup-maintenance.ts:21`;
+    `server/index.ts:11860`). A flow that the person left stays `active`
+    until its 15-minute expiry, and no timer ends it
+    (`server/provider-auth-sessions.ts:60-64`, `:92`). The release
+    problem: "A turn or a wait that does not end".
+  - Importance: low.
+
+### New facts for existing proposals (`741b0e8684`)
+
+- **P499:** the Cursor ACP engine is removed (v0.1.194), so its example
+  (`server/drivers/acp/cursor.ts:298-311`) is gone. Kimi now reads a
+  token file with both tokens empty as a refused sign-in, and a read or
+  parse error as signed out (`server/drivers/acp/kimi.ts:32-43`). The
+  DeepSeek cite is now `server/drivers/acp/deepseek.ts:125-129`. The
+  mistral-vibe check is `server/drivers/acp/mistral-vibe.ts:58-67` and is
+  still synchronous with a 2 s limit. The problem of P499 holds.
+  New example: the plan check of the SDK coding engine does not keep an
+  `unknown` answer (`server/drivers/grok-build/plan.ts:46-50`), so while
+  the vendor API cannot be reached each fresh status read waits up to
+  10 s (`server/drivers/grok-build/account.ts:11`) and then gives
+  `authenticated: true` (`server/drivers/grok-build/driver.ts:211`). Read
+  from the code, not run.
+- **P504:** `keepChatsOutOfCodexHistory` keeps the person's own Codex
+  home in more cases than four: a Team Cloud, a home inside the data
+  folder, a login-store setting in `/etc/codex/`, and a file link that
+  Windows refuses ("unlinked") (`server/drivers/codex-shared-home.ts:129`,
+  `:134-139`, `:141-169`). In each case the turn reads the person's
+  `AGENTS.md`. The problem of P504 holds.
+- **P507:** one more name list: `supportsWorkspaceFiles` names the driver
+  kinds that cannot keep a project folder
+  (`shared/recovery-compatibility.ts:2-4`). The CLI test still checks
+  `antigravityAgent` by name (`server/cli-probe.ts:17`).
+  `MANIFEST_REBUILT_DRIVERS` names `grokAgent` again
+  (`server/harness/registry.ts:139`).
+- **P61:** an OpenAI-compatible instance that names its own key variable
+  no longer takes the workspace key (`server/drivers/openai-compat.ts:233-240`).
+  On the desktop, the keys of the desktop store reach only the instances
+  that the workspace routes (`server/credential-env.ts:77-83`). The risk
+  stays for an instance with the default key variable and its own address
+  on a server.
+- **P1436:** a failed version check now has a reason code beside the
+  English text (`shared/engine-cli-reason.ts:3-17`;
+  `server/procs.ts:580`, `:584`, `:590`). This follows the aim of P1436: a
+  typed result. The reference keeps the English text on the wire for
+  older clients (`shared/engine-cli-reason.ts:1-2`). Our wire has the
+  typed value from its first version, so it needs no second field.
+- **P1441:** the Antigravity browser sign-in now takes a pasted code with
+  the state of the sign-in link, and refuses a code with no state
+  (`server/drivers/antigravity-acp.ts:621-643`). The refusals are plain
+  errors with no status, so the route answers 500
+  (`server/routes/instances.ts:494-499`). Add to P1441: a refused paste
+  is a typed refusal with status 400, never a server error.
+- **P505:** the status file still writes `"v":1` and does not check it at
+  read (`server/harness/engine-status-file.ts:120-138`). It now keeps
+  `reasonCode` only when the code is known (`:30-44`).
+- **P502 (from the complete read of section 8):** on a Cloud, a hosted
+  workspace or a server of the person's own, a ChatGPT plan account signs
+  in with Codex's device code. Then its login is `auth.json` in its own
+  `CODEX_HOME` (`server/drivers/codex-account-home.ts:30-45`), and the box
+  gives that home back read-write (`server/bot-box/plan.ts:210`,
+  `:314-320`). So a separate token folder guards only the browser
+  sign-in. For an engine that reads its token from its own home, P502
+  needs another guard. Inferred, not run.
+- **P499 (from the complete read):** the synchronous keychain call of
+  Mistral Vibe also runs at each turn start
+  (`server/drivers/acp/mistral-vibe.ts:201`, `:203`). The native
+  Antigravity CLI counts no known answer as signed in for a turn
+  (`server/drivers/antigravity.ts:304`). Devin counts a
+  `credentials.toml` that exists as signed in
+  (`server/drivers/acp/devin.ts:43-46`, `:137`).
+- **P507 (from the complete read):** a search finds 75 lines in 28 files
+  outside `server/drivers/` that check a driver by name. The same list of
+  9 API driver kinds is in `server/routes/instances.ts:597` and
+  `shared/recovery-compatibility.ts:3`.
+- **P503 (from the complete read):** the move of the data waits for an
+  open sign-in, with a ceiling of 30 minutes (`server/move-waits.ts:22`,
+  `:73`). A backup or a restore does not wait: it refuses with 409
+  (P1716).

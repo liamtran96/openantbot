@@ -1132,3 +1132,31 @@ reference here is at `68e42e6e61`.
 
 No new proposal comes from this update. The engine gate of v0.1.198 has
 its proposal in the plan `driver-contract.md` (P1653).
+
+## Update to `741b0e8684` (after v0.1.198), batch 24
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`. The lead gives these proposals their P-numbers.
+
+- **P1718 (plan, step of the team tools, `bot-core`). A team tool whose
+  action may have run reports an unknown outcome, not a plain failure.**
+  When the host answers a team tool with success but the body cannot be
+  read, the tool result says that the action may have run and that its
+  outcome is unknown. The runtime keeps the request id of the call, so the
+  bot can ask the state before it calls the tool again.
+  - **Problem in the reference:** since `cc7ee66a61` the loopback client
+    throws "Harness returned an invalid JSON object (HTTP <status>)." for a
+    2xx answer with a body that is not a JSON object
+    (`server/drivers/agents-client.ts:44-48`). The agents server turns the
+    throw into a plain tool error (`server/drivers/agents-mcp.ts:67-75`).
+    The status was a success, so the host can have done the action (for
+    example the attach of `server/drivers/agents-call.ts:204-209`).
+    Inferred: the model sees a failure and can call the tool again, so the
+    same work is done two times. Not tested. The release problem: "The
+    same work done two times or lost".
+  - Follows the reference: a 2xx with a bad body is no success. Before
+    `cc7ee66a61` it was `ok: true` with an empty body, and the attach said
+    "Attached the file (0 bytes)".
+  - Importance: low. Our host and runtime are one process, so a bad body
+    is a bug of ours, not of a network.

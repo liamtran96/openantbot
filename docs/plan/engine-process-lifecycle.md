@@ -16,6 +16,13 @@ permission socket is gone. The sections "New proposals from the update to
 Then it becomes a decision, a pull request or a choice, and its text leaves
 this file.
 
+Updated on 2026-12-07 to commit `741b0e8684` (the `main` of the reference
+after v0.1.198), in batch 24. This update reads the whole range
+`26a102f16..741b0e8684`, also v0.1.196 and v0.1.197, which batch 23 did
+not check for this feature. The sections "New proposals from the update to
+`741b0e8684`" and "New facts at `741b0e8684` for proposals that exist"
+list what this changes here.
+
 - **Steps:** 3, 9, 10.
 - **State:** all open. Decide P65, P66 and P67 before step 3 is typed,
   because they change the `interrupt` method of the `Driver` trait.
@@ -400,7 +407,11 @@ of its table.
   The extra count for the retired native engine is gone
   (`server/process-room.ts:12`, `server/engine-memory.ts:889`, commit
   `cf593b08db`). The cite `server/process-room.ts:228` is now `:219`, and
-  `:226-233` is `:217-224`.
+  `:226-233` is `:217-224`. Wrong at `741b0e8684`: the engine came back
+  in v0.1.196 with its count, 60 + 16 + CPUs, chosen by the driver name
+  (`server/process-room.ts:14-21`, `9364a21d41`). The cites `:228` and
+  `:226-233` are correct again. See "New facts at `741b0e8684`" (changed
+  in v0.1.196).
 - **P72:** the Claude asks of the reference now take the tool call id of
   the CLI when it matches `/^[\w-]{1,128}$/` and no open ask has it. Else
   they get a new UUID. A repeated id no longer gets a deny
@@ -481,3 +492,98 @@ prefix ZA. The main session gives the P-numbers.
   `auth status` and does not start a whole engine
   (`server/drivers/claude-sign-in.ts:116-120`). This supports the single
   gate of P70, with the numbers from P1626.
+
+## New proposals from the update to `741b0e8684`
+
+The research file has the facts in its sections "Changes in v0.1.196 to
+v0.1.198 (gap of batch 23)" and "Changes up to `741b0e8684` (after
+v0.1.198)". Each line of the reference here is at `741b0e8684`. The agent
+numbered the proposal with the prefix WE. The main session gives the
+P-numbers. The problem numbers count the rows of section 5 of
+[`../research/changelog.md`](../research/changelog.md) from 1, in the
+order of its table.
+
+- **P1717 (steps 9 and 11, `bot-engine` and `bot-core`, with P65, P70 and
+  P1332). A Stop ends each wait before an engine starts.** Some waits
+  come between the admission of a turn and the start of its engine
+  process: a room gate, a start slot, a hold while an engine copy changes.
+  Each of them is one typed wait with a limit, a reason and the cancel
+  token of the turn. A
+  Stop during such a wait ends the turn at once with `turn.completed` and
+  the outcome `interrupted` (D20), and no engine process starts.
+  - Kind: better than the reference.
+  - **Problem in the reference:** a turn that comes while the updater
+    switches the copy of its engine waits at the engine gate with no time
+    limit of its own (`server/engine-gate.ts:43`). The wait lasts as long
+    as the switch step, which is local file work with no limit
+    (`server/engine-npm-update.ts:173-178`,
+    `server/engine-standalone.ts:845-877`), so it is usually short. Only a
+    turn that comes during the switch waits, because the updater shuts the
+    gate only when no turn runs (`server/engine-updates.ts:226`). A Stop during that wait is only
+    recorded (`:100-102`). The turn still starts its engine on the new
+    copy, and only then gets the interrupt (`:93`). The turn also keeps
+    its place in the turn gate during the wait, because the memory wrapper
+    admits it first (`server/engine-memory.ts:951-956`,
+    `server/harness/registry.ts:261`). From reading, not run. This came
+    in `5cb1bf1b0d` (v0.1.198). The release problems:
+    - 1 "A turn or a wait that does not end" (v0.1.151: a chat "marked
+      busy with nothing running, and Stop couldn't clear it").
+    - 17 "The updater loops, sticks or breaks the window": here the
+      updater holds the turns.
+  - Why: a person who presses Stop expects that nothing more starts. One
+    wait type gives each wait the same limit and the same Stop, also a
+    wait that a later feature adds.
+  - Done when: a test with a fake driver holds the start of a turn, sends
+    a Stop, and checks that the driver starts no process and that the
+    last event is `turn.completed` with `interrupted`. A second test checks that a wait
+    past its limit ends the turn with a typed refusal that names the
+    reason.
+  - Importance: low for the gate of the reference, which is short and
+    rare. Medium for our design: our first target has no engine updater
+    yet, but the room gate of P70 and the start slots are waits of the
+    same kind, and they can be long.
+  - Source: research section "Changes in v0.1.196 to v0.1.198 (gap of
+    batch 23)", item 3, and section 3.5.
+
+## New facts at `741b0e8684` for proposals that exist
+
+- **P70 and P1626.** The signed-in CLI engine `grokAgent` of the reference came back in
+  v0.1.196 (`9364a21d41`) with its own count against `pids.max`: 60 + 16
+  + the number of CPUs, chosen by the driver name
+  (`server/process-room.ts:14-21`). Only the room check of a new process
+  reads it (`server/engine-memory.ts:889`). The turn limit from the pids
+  limit still counts each engine as 60 (`process-room.ts:45`). So two
+  counts of one engine disagree. The comment says the 16 threads are
+  "not measured" (`:14-16`). For P1626: the box profile takes the size of
+  one engine from a capability of the driver, with one value for each
+  check, not from a name. `AGENTS.md` forbids a choice by driver name.
+- **P1413.** The table of retired drivers of the reference lost
+  `grokAgent` again one release after it came in: at `741b0e8684` it
+  holds only Cursor (`server/harness/registry.ts:142-143`, `9364a21d41`,
+  v0.1.196). A saved instance of the engine loads as live again. This is
+  release problem 6, "A feature added, then removed or reversed", and it
+  supports P1413: the entry of a kind leaves the table when the kind
+  comes back, and the saved config is still there. The cite
+  `server/harness/registry.ts:139-143` is `:141-143` now.
+- **P72 and P73.** A Claude ask whose abort signal of the SDK fired before
+  the ask came now gets the system reply at once and opens no card
+  (`server/drivers/claude-asks.ts:51`, `b31aa2c54f`, after v0.1.198).
+  Before, the abort listener never ran for such an ask, so its card
+  waited for the person, the 15-minute limit of a permission or the end
+  of the turn (from reading). For P72: a request that the engine already
+  withdrew is refused at once, as a late request. For P73: the limit of
+  each kind does not help when a withdrawn request is not seen as
+  withdrawn.
+- **P1634.** The start-time model read of the reference runs also when the
+  model config file of the engine is newer than the saved list (OpenCode
+  `opencode.json`, `server/startup-model-catalog.ts:222-226`,
+  `server/drivers/acp/opencode-go.ts:791-797`, `cb418fb010`, v0.1.196).
+  The saved list carries the time when its read began (`:214-218`). Our
+  queue follows this when an engine has a model config file of the
+  person.
+- **P70 (keep-warm).** After v0.1.198, a keep-warm ping of the reference
+  runs a forked Claude CLI with the MCP servers of the bot even while the
+  bot works in another thread (`server/cache-keepwarm.ts:66-72`,
+  `server/drivers/claude-keepwarm.ts:168-175`, `7724310fa8`). The ping
+  does not pass the turn gate or the engine gate (from reading). A count
+  of engine processes must count these forks too.

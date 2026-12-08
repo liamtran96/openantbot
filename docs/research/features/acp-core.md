@@ -14,7 +14,10 @@ commit `26a102f16`, the tag v0.1.195. The section "Changes up to
 `26a102f16` (v0.1.195)" reads the range `eb9059671..26a102f16`, with lines
 at `26a102f16`. Updated on 2026-12-06 to commit `2bd09a761d`, the tag
 v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" reads the
-range `26a102f16..2bd09a761d`, with lines at `2bd09a761d`. All paths
+range `26a102f16..2bd09a761d`, with lines at `2bd09a761d`. Updated on
+2026-12-07 to commit `741b0e8684` (after v0.1.198): the section "Changes
+up to `741b0e8684` (after v0.1.198)" reads the ACP part of
+`68e42e6e61..741b0e8684`, with lines at `741b0e8684`. All paths
 are in the reference project unless a line says "ours". Nobody opened its
 `enterprise/` directory. Process start and stop (the kill of a process tree,
 SIGTERM) is in the feature engine-process-lifecycle. This file records only
@@ -738,7 +741,9 @@ code. "The xAI CLI" is this file's name for the engine of
      command string." (`server/drivers/acp/custom.ts:44-50`).
    - The status probe moved out of the core into `probeAcpVersion`
      (`server/drivers/acp/version-probe.ts:8-47`). The core calls it when
-     the adapter has no own `snapshot` (`core.ts:1399-1400`).
+     the adapter has no own `snapshot` (`core.ts:1399-1400`). (At
+     `741b0e8684`: `:9-52` and `core.ts:1399-1401`, with a reason code. See
+     "Changes up to `741b0e8684`", item 4.)
    - Without `versionCommand`, the probe runs `cli --version`. With it, the
      probe runs the whole `versionCommand`, with no argument added
      (`version-probe.ts:16`). The limit stays 8 s. `execCli` uses
@@ -864,6 +869,100 @@ line of this file):
 | 1315 | The row `plan` gives a made-up tool | Its input is a checklist (item 2) |
 | 1361-1363 | "no adapter has a question method now" | The xAI CLI has one again (`grok.ts:508`, item 3) |
 | 1563 | Device code: "only Kimi among the ACP adapters" | Kimi and the xAI CLI (`kimi.ts:583`, `grok.ts:534`). Cursor stays removed |
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the commits of `68e42e6e61..741b0e8684` that change
+`server/drivers/acp/`: `da5d00b65c` (#8630), `38138f8d0e` (#8638),
+`33d60c78b6` (#8826) and the `server/drivers/acp/` part of `1257c5152e`
+(#8664). Each line number is at `741b0e8684` (upstream main on
+2026-12-07, after the tag v0.1.198). `core.ts` changes in three lines and
+keeps 1514 lines, the size that the ratchet pins
+(`scripts/testing/file-size-ratchet.test.ts:25`). No core line moves. The
+detail of each engine is in [`acp-engine-details.md`](acp-engine-details.md),
+section "Changes up to `741b0e8684` (after v0.1.198)".
+
+1. **One new adapter: 17 adapters.** MiniMax Code
+   (`server/drivers/acp/minimax-code.ts`, 130 lines, commit `38138f8d0e`).
+   A grep of `createAcpDriver(` finds 17 adapter files in
+   `server/drivers/acp/`, plus the Antigravity driver. No adapter file is
+   deleted. The list of built-in drivers names it at
+   `server/drivers/builtIn.ts:19` and `:48`.
+2. **The model check before the prompt accepts the model of
+   `session/set_model`** (commit `da5d00b65c`).
+   - The check runs only when the adapter sets `modelVariants`
+     (`core.ts:1280-1281`). A failed check throws "<engine> changed model
+     before the prompt".
+   - `confirms` (`session-model-controls.ts:65-73`): with a `selectModel`,
+     it reads the config option, as before. With no `selectModel`, it reads
+     the `model` config option, else the legacy `models.currentModelId`
+     (`:69-71`; `config-options.ts:54-80`).
+   - When an adapter sends `session/set_model` from `configureSession`, the
+     core writes the `modelId` of the request into `currentModelId`
+     (`core.ts:1231`). It does not read the reply. So on that path the
+     check compares the request with itself. It confirms only that
+     `session/set_model` returned no error.
+   - When the adapter sends `session/set_config_option`, the core keeps the
+     `configOptions` of the reply (`core.ts:1233`). On that path the check
+     reads the answer of the engine.
+   - At `741b0e8684`, Droid is the only adapter with `modelVariants` and no
+     `selectModel` (a grep of `server/drivers/acp/`). The commit message
+     says that the old check failed each turn of a CLI that answers
+     `set_model` and lists no models.
+3. **A turn refuses a saved tool selection when the engine supports none**
+   (commit `38138f8d0e`).
+   - `TOOL_SCOPE_SUPPORT` gets the new value `"none"` for
+     `minimaxCodeAgent` (`shared/tool-scope-support.ts:8-9`).
+     `assertToolScopeSupported` refuses an `allow` or a `deny` for `"none"`
+     and for a kind that is not in the table (`:18-20`).
+   - The core turn calls it after it parses the scope, before it sends
+     anything to the engine (`core.ts:852`; import at `core.ts:77`).
+   - The core calls it only when the table gives `"none"` for its
+     `DRIVER_KIND`. This is a look-up by driver name, not a capability
+     flag. A kind that is not in the table is refused when a team file is
+     applied (`server/headless/team-apply.ts:217`), but not at the core
+     turn. At `741b0e8684` each of the 17 ACP adapter kinds is in the
+     table, so this gap has no user now.
+   - The reason (`tool-scope-support.ts:8`, and the commit message): the
+     CLI also loads the servers of its own `mcp.json` and of the workspace
+     `.mcp.json`, and a scope cannot filter them.
+4. **The version probe adds a reason code next to the English reason**
+   (commit `1257c5152e`).
+   - `AcpVersionProbe` has `reasonCode?: EngineCliReason`
+     (`version-probe.ts:7`). Each failure sets one (`:27-32`, `:39`,
+     `:46`): `cli-not-installed-recheck`, `cli-not-executable-recheck`,
+     `cli-version-timeout` (with `seconds: 8`), `cli-version-check-failed`,
+     `cli-version-empty-recheck` and `cli-not-engine` (`notThisCliCode`,
+     `:69-72`). The params hold the `cli`, and for `cli-not-engine` also the
+     engine name.
+   - A custom `versionCommand` gets no code. It keeps the English text only
+     (`:27-28`).
+   - The core snapshot copies the code (`core.ts:1401`). An adapter with its
+     own `snapshot` returns before the probe (`core.ts:1399`), so it sends
+     no code.
+   - The English `reason` stays on the wire. The commit message says that
+     routine reports, phones, channels and older apps read it as text. The
+     desktop app translates the code, else it shows the English.
+   - Test: `server/drivers/acp/probe-errors.test.ts` (60 lines) maps each
+     English reason to its code.
+5. **The fake ACP CLI echoes more config ids** (commit `38138f8d0e`).
+   `FAKE_ACP_EXTRA_CONFIG_IDS` names the config ids that the fake accepts in
+   `session/set_config_option`. The fake records each call and answers with
+   the value as `currentValue`. With `FAKE_ACP_EMPTY_MODE_ACK`, it answers
+   `{}` (`server/testing/fake-acp-cli.ts:1390-1398`). The MiniMax Code test
+   uses both (`server/drivers/acp/minimax-code.test.ts:46`, `:132`).
+
+Statements of this file that are wrong at `741b0e8684` (the line is the
+line of this file):
+
+| Line | Old text | At `741b0e8684` |
+|---|---|---|
+| 743-744 | `probeAcpVersion` is `version-probe.ts:8-47`; the core calls it at `core.ts:1399-1400` | `:9-52`; `core.ts:1399-1401`, with the code at `:1401` (item 4) |
+| 749, 789 | The probe command is `version-probe.ts:16` | `:17` |
+| 753 | The label is `:13`; no CLI output at `:26` | `:14`; `:33-34` |
+| 790 | `:8-47`; the other-CLI reason `:35-38`; `versionAtLeast` `:70-77` | `:9-52`; `:42-47`; `:82-87`. The core still does not call `versionAtLeast` |
+| 1172 | 15 adapters after v0.1.194 | 16 at `68e42e6e61` (the xAI CLI is back), 17 at `741b0e8684` (item 1) |
+| 1639, 2076 | `versionAtLeast` is `version-probe.ts:20-31` | `:82-87` |
 
 ## 2. Files read completely
 
@@ -1070,7 +1169,7 @@ The other changes in `core.ts` since `d6660e2d7`:
 In that range, no adapter file changed. The 17 adapters are OpenCode,
 Cursor, Gemini, custom, Copilot, Cline, the xAI CLI, Kimi, Hermes, DeepSeek,
 Qwen, Devin, Droid, Kiro, Mistral Vibe, OMP and Command Code. (changed in
-v0.1.194: Cursor and the xAI CLI are removed; 15 adapters. See "Changes up to `26a102f16`", item 1.) The fake CLI got 5 lines: the knobs
+v0.1.194: Cursor and the xAI CLI are removed; 15 adapters. See "Changes up to `26a102f16`", item 1. Changed after v0.1.198: 17 adapters, see "Changes up to `741b0e8684`", item 1.) The fake CLI got 5 lines: the knobs
 `FAKE_ACP_PROMPT_STDERR` and `FAKE_ACP_PROMPT_STDERR_THEN=hang`
 (`fake-acp-cli.ts:47`, `:1328-1331`).
 
@@ -1537,7 +1636,8 @@ The watchdog of the host is the outer limit (`index.ts:4925-4927` at
 2. With `cliVersion` and an output that does not match, the status is "not
    this CLI" (`core.ts:1459`). This finds an install command that a person
    pasted as the path.
-3. `versionAtLeast` exists (`version-probe.ts:20-31`) but the core does not
+3. `versionAtLeast` exists (`version-probe.ts:20-31`; `:82-87` at
+   `741b0e8684`) but the core does not
    call it. No minimum version is checked at a turn. At `eb9059671` the
    Antigravity adapter checks one: it refuses a runtime older than 1.5.1
    after `initialize` (`antigravity-acp.ts:541`,

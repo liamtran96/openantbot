@@ -17,6 +17,9 @@ group 2. The crate that gets the port is `bot-engine`, step 9 of
   `eb9059671`. Updated on 2026-12-06 to commit `2bd09a761d`, the tag
   v0.1.197. The section "Changes up to `2bd09a761d` (v0.1.197)" gives the
   changes of the range `26a102f16..2bd09a761d` that touch this file.
+  Updated on 2026-12-07 to commit `741b0e8684` (after v0.1.198). The
+  section "Changes up to `741b0e8684` (after v0.1.198)" gives the changes
+  of the range `68e42e6e61..741b0e8684` that touch this file.
 - **Method:** a workflow of five subagents (A to E), one for each group of
   files. Each subagent read its files completely and gave a file and a line
   for each fact. The lead checked 26 key claims against the code. All 26
@@ -383,6 +386,8 @@ engine stays removed, and this file stays a record of the reference at
   `probeAcpVersion` (`server/drivers/acp/version-probe.ts:8-47`), and a
   custom instance can set `config.versionCommand`. `cliVersion` is still
   read (`version-probe.ts:35-38`). [`acp-core.md`](acp-core.md) has it.
+  (At `741b0e8684`: `:9-52` and `:42-47`, with a reason code. See "Changes
+  up to `741b0e8684`".)
 - **Hooks with no user.** `questionRequests` has a user again: the
   restored engine (`grok.ts:508`). `skipAuthenticateWhenAuthenticated` and
   `replyFailure` still have no adapter (`git grep` of `server/`). Only the
@@ -406,6 +411,35 @@ removed.
 - **The retired table moves by two lines.** `RETIRED_DRIVERS` is now
   `server/harness/registry.ts:142-144`, and the Cursor reason is `:143`.
   The text of the reason does not change.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+Lines are at `741b0e8684` (upstream main on 2026-12-07, after the tag
+v0.1.198). The Cursor ACP engine stays removed. None of the four ACP
+commits of this range changes the device sign-in or the retired table. One
+commit changes the version check of the core.
+
+- **The version probe gives a reason code next to the English text**
+  (commit `1257c5152e`). `probeAcpVersion` is now
+  `server/drivers/acp/version-probe.ts:9-52`, and `cliVersion` is read at
+  `:42-47`. Each failure of a built-in engine also returns `reasonCode`,
+  `{ code, params }` (`:27-32`, `:39`, `:46`). The "not this CLI" case has
+  the code `cli-not-engine` with the CLI and the engine name
+  (`notThisCliCode`, `:69-72`). A custom `versionCommand` keeps English
+  only (`:28`). [`acp-core.md`](acp-core.md), item 4 of its section of
+  `741b0e8684`, has the detail.
+- **Section 7 (the row of the version check).** Our typed "not this CLI"
+  reason ([P11](../../plan/newer-config-unavailable.md)) now has a match in
+  the reference: a code that the app translates. The reference keeps the
+  English text on the wire as well, because routine reports, phones,
+  channels and older apps read it (commit message of `1257c5152e`).
+- **The engine count.** The core has 17 adapters again: MiniMax Code is
+  new (`server/drivers/acp/minimax-code.ts`, commit `38138f8d0e`). Cursor
+  is not one of them.
+
+Cited lines of the section of v0.1.197 that move by `741b0e8684`:
+`version-probe.ts:8-47` is now `:9-52`, and `version-probe.ts:35-38` is
+now `:42-47`.
 
 ## 2. Files read completely
 

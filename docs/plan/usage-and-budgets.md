@@ -460,3 +460,26 @@ Each line of the reference here is at `68e42e6e61`.
   (`server/index.ts:11885`). Its usage is booked for the bot
   (`server/side-jobs.ts:181`). The ledger table of P380 books such a row
   with the trigger `bot`.
+
+### New facts at `741b0e8684` (after v0.1.198)
+
+Each line of the reference here is at `741b0e8684`. The research file has
+the facts in the section "Changes up to `741b0e8684` (after v0.1.198)".
+
+- **P378. New facts:** the Claude keep-warm parser gives 0 for each token
+  field that the `result` frame does not have
+  (`server/drivers/claude-keepwarm.ts:72`, `:78-83`). Since `8a08cc1cba`
+  the host reads a result of 0 cache reads and 0 cache writes as a failed
+  request and retries it one time (`server/cache-keepwarm.ts:145-150`). It
+  books the row before that check (`:131-134`), so a failed request can
+  give two rows. With the `Option<u64>` fields of P378, "no report" is
+  `None` and not 0, and the runtime can refuse to book a ping with no
+  usage.
+- **P381. New facts:** a keep-warm ping of the reference checks only the
+  caps of the server and the monthly limit, never the caps of its bot
+  (`server/index.ts:5167`; `server/host/usage-cap-gate.ts:141-142`;
+  `server/usage-caps.ts:246`). The end text says "monthly spend limit" for
+  a cap too (`server/cache-keepwarm.ts:120`). If we port keep-warm
+  ([P255](context.md)), its check goes through the gate of P381 with the
+  bot id, as an unattended job.
+- No proposal of this file becomes wrong or not needed in this range.

@@ -975,3 +975,32 @@ The research file has the facts in its section "Changes up to
 ### New proposals of batch 23
 
 None. The facts of this update fit the proposals above.
+
+## Update to `741b0e8684` (after v0.1.198), batch 24
+
+The research file has the facts in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`. The lead gives these proposals their P-numbers.
+
+- **P1719 (plan, step of the backups, `bot-core`). An account with no plan
+  that permits the engine is its own hold, not a sign-out.** The driver
+  returns a typed account refusal `PlanRequired`. The runtime holds the
+  engine with that reason, sends the next turns to a backup, and ends the
+  hold when the status of the engine says that the plan is present. The
+  notice tells the person to change the plan, not to sign in.
+  - **Problem in the reference:** the SDK coding engine maps a plan
+    refusal to `inactive_subscription` (`server/drivers/grok-build/driver.ts:171-176`).
+    The ACP core settles such a turn `auth_required`
+    (`server/drivers/acp/core.ts:1348`, `:1389`). The take-over then holds
+    the engine as signed out (`server/host/limit-takeover.ts:94-96`,
+    `:333`). That hold ends only at a new sign-in or a turn that works
+    (`:167-170`). Inferred: a person who buys a plan keeps the backup until
+    a turn on this engine is tried. Also, `signedOutStop` tells a sign-out
+    from a plan refusal only by words of the error text (`:95`). Not
+    tested. The release problem: "Sign-in to an engine, and engine CLIs
+    that change".
+  - Follows the reference: the status of the engine shows the plan
+    refusal (`paidPlanRequired`, `grok-build/driver.ts:205-210`), and the
+    backup carries on.
+  - Importance: medium. It applies to each engine whose service sells
+    plans.

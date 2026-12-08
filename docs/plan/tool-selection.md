@@ -382,3 +382,44 @@ The research file has the section "Changes up to `68e42e6e61`
     refuses costs a model turn.
   - Source: `server/drivers/claude-asks.ts:140-161`;
     `server/drivers/claude.ts:882`, `:912`, `:1013`.
+
+## New facts and proposals from the update to `741b0e8684` (after v0.1.198)
+
+Each line of the reference here is at `741b0e8684` (upstream main,
+2026-12-07). The research file has the section "Changes up to
+`741b0e8684` (after v0.1.198)".
+
+- **P1491.** One more case follows the rule. On the native Antigravity
+  CLI, a session over its tool budget can now move a relay of the
+  person's own server to a tool search (commit `eff5af5beb`). The remote
+  proxy keeps the earlier `toolScope` in its new directory value
+  (`server/drivers/session-tool-budget.ts:169`, `:173-181`), and the gate
+  in a search still judges `call_tool` by the tool that it names
+  (`server/mcp-gate.ts:358`).
+
+- **P1725 (decision, step 12 and the new step after 16, `bot-engine`, with
+  P1491). A tool that runs other tools is judged by each tool that it
+  runs.** A tool that runs a list of steps, such as a browser script or a
+  phone batch, is allowed only when the scope allows the outer tool and
+  each step tool that it can call. Each step goes through the same scope
+  check as a direct call, and a step that the scope refuses ends the
+  script with a typed refusal.
+  - **Problem in the reference:** the new browser tool
+    `agent_browser_script` (commit `a4962d2749`) runs each step through
+    the browser router (`server/browser/engines.ts:307-311`). The scope
+    has a rule for the phone batch only
+    (`packages/phone-protocol/src/tool-scope.ts:79-82`), and no file in
+    `server/browser` reads a tool scope. The gate and the chat driver
+    check only the name of the outer call (`server/mcp-gate.ts:358`;
+    `server/drivers/chat-mcp-tools.ts:755`, `:785`). So a scope that
+    allows the script and denies `agent_browser_eval` does not stop an
+    eval step inside a script (derived from the code, not run). The
+    release problem is "The approval model changed" (section 5 of
+    `changelog.md`).
+  - Why: a scope that a tool can step around is not a scope. Two checks
+    (on the list and on each step) cost little, and the rule is the same
+    for each tool that runs other tools.
+  - Options:
+    - (a) Follow the reference: a special rule for each batch tool.
+    - (b) This proposal: one rule for each tool that runs other tools,
+      and a check on each step.

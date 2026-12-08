@@ -32,6 +32,10 @@ in this file are relative to its root, unless a path starts with `crates/` or
   - `68e42e6e61` (2026-12-06, the tag v0.1.198): the section "Changes up
     to `68e42e6e61` (v0.1.198), batch 23". Batch 23 checked the notes of
     batches 20 to 22 for this file against `68e42e6e61`.
+  - `741b0e8684` (2026-12-07, upstream main after v0.1.198): the section
+    "Changes up to `741b0e8684` (after v0.1.198)". Only what the range
+    `68e42e6e61..741b0e8684` changes was updated. One commit of the range
+    changes this feature: `5ecb9efc12`, the thrash guard of the fold.
 
 Row of [`../reference-features.md`](../reference-features.md): "context:
 compaction by the engine or by the server, summaries made while idle, the
@@ -797,6 +801,106 @@ line of this file, after this update):
 | 653-655 | `server/drivers/acp/grok*.ts` are deleted | They are back in v0.1.196. Only `cursor.ts` stays deleted (item 1) |
 | 754-755 | `26a102f16a` (the thread lookup) | The commit is `f9b3325ee9`, in v0.1.196. It still changes no fact of this file (item 2) |
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the commits of the range `68e42e6e61..741b0e8684`
+(batch 24) that change this feature. The range has no release tag. Each
+line number in this section is at `741b0e8684`. One reader read the diff
+and the whole file `server/host/conversation-compaction.ts` (164 lines).
+
+1. **The fold stops when the context comes straight back** (commit
+   `5ecb9efc12`).
+   - **The rule.** `foldThrashing` is true when the reading now is at
+     least 0.9 of the `tokensBefore` of the last fold
+     (`server/host/conversation-compaction.ts:44-46`). The comment: a fold
+     keeps only the last two exchanges, so "a reading back this close to
+     the fold's own `tokensBefore` means the context refills every turn"
+     (`:40-43`).
+   - **Where.** The check comes after `foldDue` says yes. It applies only
+     to an automatic fold, and only when the last fold record has
+     `by: "harness"` (`:118`). Then the server does not fold. It appends
+     one `activity` message with `ok: false` and returns (`:119-123`).
+   - **One note.** The server appends the note only when no `activity`
+     message with the same text is in the conversation since the last
+     Start fresh (`:91`, `:120`). The text is in the language of the
+     conversation (`serverLine`, `:119`). The English text is "Auto-compact
+     ran, but the conversation filled right back up — a file that was read
+     or a tool's output is likely too large for the context window. Start a
+     fresh conversation, or read in smaller chunks."
+     (`src/locales/en.json:260`).
+   - **What still folds.** Compact now (`manual`) skips the check. A
+     record by the person, or a compaction by the engine, has no
+     `by: "harness"`, so the check does not apply after it.
+   - **The tests.** `foldThrashing(200_000, 185_000)` is true and
+     `foldThrashing(200_000, 179_999)` is false
+     (`server/host/conversation-compaction.test.ts`). The e2e test of the
+     native setting now expects one fold and the note, not two folds
+     (`server/context-compaction.e2e.test.ts:230-233`). Its fake reports
+     the same reading on each turn.
+2. **Problems in this change** (derived from the code; no test was run).
+   - **The guard has no end of its own.** The reading only grows after
+     the guard fires, so `foldThrashing` stays true on each later turn. No
+     automatic fold runs again until the person clicks Compact now or
+     starts fresh, or until the reading is gone: `lastContextReading`
+     gives none after an engine switch, a model switch or a rewind
+     (`server/context-budget.ts:22-24`).
+     An engine that compacts itself still compacts. A chat engine with no
+     own compaction grows to its window and then meets the path of
+     section 3.11 (a request that is too large). The note says what to
+     do, but only one time for each conversation.
+   - **Two kinds of number.** When the fold had no reading, its
+     `tokensBefore` is the byte estimate of the folded history ÷ 4
+     (`:157`). That estimate does not count the system prompt and the
+     tool list. A real reading after the fold counts them. So a fold that
+     shrank the history can look like a thrash, and the guard can stop
+     the next folds (inferred).
+
+Statements of this file that this section makes wrong (the line is the
+line of this file, after this update):
+
+| Line | Old text | At `741b0e8684` |
+|---|---|---|
+| 1307-1312 | After a fold, the next fold waits until the context grows 25% | Still true, but a harness fold can now stop the next automatic folds (note added in place, item 1) |
+| 1334-1338 | A fold runs only when the previous fold record is applied | Still true. One more check comes after the budget: the thrash guard (note added in place, item 1) |
+
+Line count at `741b0e8684`: `server/host/conversation-compaction.ts` 164.
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **The keep-warm window rules changed** (`8a08cc1cba`, `7724310fa8`,
+   `e0c9e88c80`, found by the limits reader). The full rules are in
+   [`usage-and-budgets.md`](usage-and-budgets.md), "Changes up to
+   `741b0e8684`", items 1 to 3. In short:
+   - A ping that read and wrote 0 tokens is retried once before the
+     window ends (`server/cache-keepwarm.ts:145-151`).
+   - The busy check looks only at the ping's own thread and its room
+     (`:66-72`, `server/index.ts:5166`).
+   - A window is armed at `turn.started`, and only for a person's turn
+     with no active routine run in the thread
+     (`server/index.ts:5199-5201`).
+2. **The local server queue cites moved** (`6e4b15e01c`, found by the
+   chat reader): `local-server-queue.ts:4` is now `:7` (`AT_ONCE`), `:8`
+   is now `:11` (the map), `:15-41` is now `:20-44`, and `:22-30` is now
+   `:26-36`. In practice each origin still serves one request at a time
+   ([`driver-contract.md`](driver-contract.md), "Changes up to
+   `741b0e8684`", item 5).
+3. **The room estimate counts reasoning details** (found by the chat
+   reader). The room adds the tokens of the JSON of each message's
+   `reasoning_details` (`server/drivers/chat-context-room.ts:35`). Since
+   `c35180ff2f`, the stream reader joins streamed fragments into whole
+   blocks ([`chat-driver-tool-calls.md`](chat-driver-tool-calls.md)).
+4. **Two 1M windows for one model** (`3cb7826dba`, found by the engines
+   reader). The manifest gives 1M to `claude-sonnet-5-5`
+   (`server/model-manifest/model-manifest.json:42-47`). The compaction
+   pattern `ONE_M_PICK` gives 1M only to `claude-sonnet-5-5[1m]` and to
+   Opus 5.5 `[1m]` (`server/drivers/claude.ts:190`). So the bare id
+   compacts at 200K (`DEFAULT_AUTOCOMPACT_TOKENS`, the same line). P1713
+   in [`../../plan/engines-and-accounts.md`](../../plan/engines-and-accounts.md)
+   is about this gap.
+
 ## 2. Files read completely
 
 ### 2.1 The files, by group
@@ -1241,7 +1345,10 @@ does not track it.
    (`server/context-budget.ts:21-24`; `:27-31` at `54a74441f`).
 5. After a fold, the next fold waits until the context grows 25% over the
    size after the fold (`contextFloor`). It still never passes the 0.9 cap
-   (`server/context-budget.ts:27-34`; `:33-40` at `54a74441f`).
+   (`server/context-budget.ts:27-34`; `:33-40` at `54a74441f`). After
+   v0.1.198, a harness fold whose context comes back to 0.9 of its
+   `tokensBefore` stops the next automatic folds (see "Changes up to
+   `741b0e8684` (after v0.1.198)", item 1).
 6. Only a measured token count starts a fold for an engine that compacts. A
    byte estimate does not (test `server/host/conversation-compaction.test.ts:34-37`).
    For other engines the size is the token count, or bytes ÷ 4 when no count
@@ -1265,7 +1372,10 @@ does not track it.
    `compactConversation` (`server/index.ts:7677-7680`).
 2. A fold runs only when the previous fold record is applied
    (`server/host/conversation-compaction.ts:86`). A second click at the same
-   point does nothing (`:87-88`).
+   point does nothing (`:87-88`). After v0.1.198 an automatic fold
+   also stops when the last harness fold did not shrink the context (the
+   thrash guard, `server/host/conversation-compaction.ts:118`; see
+   "Changes up to `741b0e8684` (after v0.1.198)", item 1).
 3. The fold keeps the last 2 exchanges. The incoming request is not in the
    folded part (`server/compaction-summary.ts:6-12`, `server/index.ts:7680`).
 4. The summary text comes from `side-jobs` (section 3.5). The call has 20

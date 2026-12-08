@@ -835,7 +835,9 @@ change.
      (`server/drivers/acp/core.ts:861-864`). Full is set at `:860`.
    - One reader still compares with `true`. The harness list reports
      `localComputerMcp: false` for this engine at each level
-     (`server/harness/registry.ts:736`). Derived, not run.
+     (`server/harness/registry.ts:736`). Derived, not run. At
+     `741b0e8684` this is wrong (section "Changes up to `741b0e8684`
+     (after v0.1.198)", item 1).
 3. **A confined link turn runs at a lower level.** This was already so at
    `26a102f16`. Work that arrives from another place over the bot link can
    run as a limited turn (`server/bot-link/far-side.ts:141-147`). Its level
@@ -867,6 +869,100 @@ change.
   comment is at `driver.ts:170-171`. `driver.ts:62-66` (the policy) does
   not move. The ACP core line `core.ts:857-859` is now `:860`.
 - `server/contracts.ts:302-303` is now `:302-304`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section lists the changes of the range `68e42e6e61..741b0e8684` for
+this file. The range has no tag. Each line number in this section is at
+`741b0e8684`. The worktree read the server part of commit `93a473ee5d`
+completely. A `git log --no-merges --full-history` of the range over the
+cited paths gave the other commits. In the range,
+`packages/phone-protocol/src/approval-mode.ts`,
+`server/host/delegated-level.ts` and `server/host/spawn-level.ts` do not
+change. `server/drivers/claude-asks.ts` changes one line: an ask whose
+signal is already aborted gets no card (`approval-cards.md`, the section
+with the same name, item 1).
+
+1. **Below Full access, a sticky "This computer" is skipped on an engine
+   that may control this computer only at Full** (commit `93a473ee5d`,
+   #8792). The engine with this rule has `localComputerMcp: "full-access"`
+   (`server/contracts.ts:303-305`).
+   - The new function `stickyLocalBlockedByApproval` is true only when
+     the place comes from the "works on" setting of the bot, the
+     capability is "full-access" and the level is not `full`
+     (`server/local-routing.ts:22-29`). The default place source is
+     "works-on".
+   - Turn start: the turn does not mount the host computer. `wants`
+     becomes undefined, so the turn takes the Auto path of places
+     (`server/index.ts:8013-8016`). Before, the mount threw
+     `serverError.computer.aiUnsupported` and the turn failed (derived
+     from the diff, not run).
+   - A place that the person pinned ("pin" or "auto-pin") still goes to
+     `mountHostComputer`, which throws `aiUnsupported` when the engine may
+     not control this computer (`index.ts:5762-5765`). So an explicit
+     place still fails the turn (comment at `index.ts:8009`).
+   - A room turn: the plan place `local` is skipped (`index.ts:9831`).
+     The call passes no place source, so the default "works-on" applies,
+     also to a place that the person pinned. This branch has no Auto
+     path, so the room turn runs with no computer (derived, not run).
+   - The Auto paths now also check the tool selection of the bot:
+     `computerToolsRefusal(toolScope, "works-on", bot.name)` before the
+     VPS (`index.ts:8019`, also not while
+     `computerProviderConfigTransitions.has("vps")`), the local VM
+     (`:8070`) and the host (`:8078`).
+   - `PATCH /api/bots/:id`: when the body changes the model or the level
+     and has no `computer`, a stored `computer: "local"` is cleared if
+     `localComputerAllowed` is false for the new engine and level
+     (`server/routes/bot-patch.ts:655-669`). A body that asks for
+     `computer: "local"` and is not allowed gets 400
+     `serverError.computer.aiUnsupported` (`:670-675`). The route checks
+     only the level of the bot. The own level of a thread is not checked
+     here. Tests: `server/routes/bot-patch.test.ts` (+71 lines) and
+     `server/local-routing.test.ts` (+16 lines).
+   - The engine list now sends `localComputerMcp: "full-access"` to the
+     window. Before, it sent false (`server/harness/registry.ts:736-739`).
+     So the place picker can offer "This computer" at Full only.
+   - `localComputerAllowed` does not change: true for `true`, and for
+     "full-access" only at `full` (`local-routing.ts:17-20`).
+   - Changelog section 5: "The approval model changed". The level now
+     also decides which place a turn uses.
+2. **A new ACP engine sets its mode on each turn** (commit `38138f8d0e`,
+   #8638). The engine runs `mcode acp`. Its `configureSession` sets the
+   option `permissionMode` to `default` at each level except Full, and to
+   `bypassPermissions` at Full
+   (`server/drivers/acp/minimax-code.ts:28-31`, `:115-126`). `fullAuto`
+   is true only at Full (`server/drivers/acp/core.ts:860`). The comment
+   says that the CLI opens on its own `auto` mode, "which must never skip
+   the app's approvals" (`:28`). A reply that does not confirm the mode
+   fails the turn (`:125`). The engine does not set
+   `sessionScopedApproval`, so the failure is not marked
+   `approval-unconfirmed` (`server/drivers/acp/core.ts:1225-1250`). The
+   engine is not in the `edits` list or the list of reviewers
+   (`approval-mode.ts:24`, `:45`). Its tool selection is "none"
+   (`shared/tool-scope-support.ts:8-9`), because the CLI loads its own
+   MCP servers. Section 3.8 has a new row.
+3. **A limited link turn cannot write through the connected apps.** This
+   was already so at `68e42e6e61` (commit `eea5751fc7`, v0.1.181). The
+   relay refuses an app call that changes something with
+   `linkAppWriteRefused` (`server/index.ts:14202`;
+   `server/bot-link/far-side.ts:86-88`). `git log -S` names `eea5751fc7`
+   as the first commit with this function. The route
+   `POST /api/internal/connectors/request` is closed to such work
+   (`far-side.ts:80`). So the level of the bot that `readsOnlyHere`
+   keeps for these tools (`far-side.ts:159-164`) cannot give a write.
+   This adds to batch 23, item 3.
+
+**Corrections of older lines.**
+
+- Batch 23, item 2, the last point ("The harness list reports
+  `localComputerMcp: false` for this engine at each level") is wrong at
+  `741b0e8684`. The list sends "full-access" (item 1).
+- Batch 23, item 2: `server/contracts.ts:302-304` is now `:303-305`, and
+  `server/local-routing.ts:16-19` is now `:17-20`. The security comment of
+  the SDK coding engine, `driver.ts:170-171`, is now `:194-195`, and its
+  policy, `driver.ts:62-66`, is now `:72-76` (commit `c432fe4df9`, which
+  changes no level).
+- Section 8, "Ask means a person answers": the same line moves apply.
 
 ## 2. Files read completely
 
@@ -1413,6 +1509,7 @@ own tool calls, which is the chat API driver (`contracts.ts:134-136`, see
 | Hermes, a custom ACP engine | no flags. Each request is a card | | | | |
 | Kimi (`acp/kimi.ts:589-600` at `fa1a92378`) | `session/set_mode default` on each turn. Each request is a card (changed after v0.1.187) | not offered | as Ask | as Ask, the server allows each request | not offered |
 | Mistral Vibe (`acp/mistral-vibe.ts:206-221` at `fa1a92378`) | `session/set_mode ask` on each turn (changed after v0.1.187) | not offered | as Ask | as Ask. With no `ask` agent, Vibe's own agent | not offered |
+| MiniMax Code (`acp/minimax-code.ts:115-126`, at `741b0e8684`) | `permissionMode default` on each turn | not offered | as Ask | `bypassPermissions` | not offered |
 | Pi (`pi.ts:414`, `:448`) | `approvalMode` in its 0600 `mcp.json`. The extension gates tools | same | same | custom MCP tools not gated | not offered |
 
 More facts:
@@ -2241,7 +2338,10 @@ From the update to `26a102f16` (v0.1.195):
   knows that nothing can ask there. At `68e42e6e61` it lets the engine
   control the local computer at Full access only
   (`driver.ts:170-171`; `server/local-routing.ts:16-19`). It still offers
-  Ask (`approval-mode.ts:22-26`). See P1504 of the plan.
+  Ask (`approval-mode.ts:22-26`). See P1504 of the plan. At `741b0e8684`
+  the lines are `driver.ts:194-195` and `local-routing.ts:17-20`, and a
+  sticky "This computer" below Full is skipped (section "Changes up to
+  `741b0e8684` (after v0.1.198)", item 1).
 
 ### The problems of `changelog.md` section 5 in this feature
 

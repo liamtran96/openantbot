@@ -69,6 +69,13 @@ Batch 23 (2026-12-06) checked the notes of batches 20 to 22 for this file
 against `68e42e6e61`, in "Changes up to `68e42e6e61` (v0.1.198), batch
 23".
 
+Updated on 2026-12-07 to commit `741b0e8684` (upstream main, after
+v0.1.198). Only what the range `68e42e6e61..741b0e8684` changes was
+updated, in "Changes up to `741b0e8684` (after v0.1.198)": the tool search
+of the native Antigravity CLI, the browser script tool, the tools of the
+xAI chat API, `app_settings` about and doctor, and a log line of the
+Gemini fit.
+
 In quoted text from the reference, `<product>` replaces the product name of
 the reference. The reference calls the default helper bot of a person by a
 product name. This file calls it "the helper bot".
@@ -924,7 +931,7 @@ Release notes:
    | Codex with its hosted tool search | the hosted `tool_search` of Codex | no change | no change |
    | Claude Code | its own ToolSearch; the deferred agents tools | no change | `skill_manage` is now deferred too (`server/drivers/agents-claude-defer.ts:9-12`) |
    | ACP engines (and the SDK coding engine, which gets the ACP form) | none | a limit learned from a refusal, less 32 own tools (`server/drivers/acp/core.ts:888`; `server/tool-count-limit.ts:118-120`) | each server is cut to its share, by prefix (`server/drivers/turn-mcp.ts:68`, `:71-90`) |
-   | Native Antigravity CLI | none | a session budget of 55,000 bytes (`server/tool-list-budget.ts:17`) | the share steps, with 11 protected tools |
+   | Native Antigravity CLI | none at `26a102f16`. After v0.1.198, a relay of the person's own server can go to a search (see "Changes up to `741b0e8684` (after v0.1.198)") | a session budget of 55,000 bytes (`server/tool-list-budget.ts:17`) | the share steps, with 11 protected tools |
    | Muse Code | none | no count is given (`server/drivers/muse-code.ts:545`) | nothing |
 
    - The search of one server (more than 40 tools or 100,000 characters)
@@ -1103,7 +1110,9 @@ read the commit, and the lead checked the key claims against the code.
      behind a tool-selection gate does not yield
      (`server/drivers/session-tool-budget.ts:77-78`, `:90-92`). The
      comment says that connected apps keep their search and run tools, so
-     their actions stay reachable.
+     their actions stay reachable. (Changed after v0.1.198: before the
+     relays yield, a relay of the person's own server can go to a tool
+     search. See "Changes up to `741b0e8684` (after v0.1.198)", item 2.)
    - **The reserve.** A relay with no recorded list gets a part of budget
      + 2,000, not of the budget (`session-tool-budget.ts:83`). A server that
      the reference does not relay is still not fitted. It gets 8,000 bytes
@@ -1128,6 +1137,8 @@ read the commit, and the lead checked the key claims against the code.
    - **Tests.** A session that cannot fit at its shortest keeps each tool
      of the own servers and each protected tool, the relays lose tools,
      and the CLI drops none (`server/drivers/session-tool-budget.test.ts`).
+     (Changed after v0.1.198: the test now moves the searchable relays to
+     a search first.)
      A test with a tool selection checks that `coordinate_bots` stays and
      the connected apps yield.
 
@@ -1308,6 +1319,244 @@ Line counts at `68e42e6e61`: `server/drivers/agents-call.ts` 860,
 `server/routes/internal-threads.ts` 225, `server/local-routing.ts` 33,
 `server/host/linked-roster.ts` 205,
 `packages/phone-protocol/src/tool-groups.ts` 33.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section covers the commits of the range `68e42e6e61..741b0e8684`
+(batch 24) that change this feature. The range has no release tag. Each
+line number in this section is at `741b0e8684`. One reader read each diff
+and the changed files, and checked the key lines against the code.
+
+1. **The Gemini list fit names the trimmed schemas** (commit
+   `066cf68d62`). `fitToolListForBudget` already wrote a log line when it
+   made a list smaller. The line now ends with "; trimmed schemas: <names>"
+   when the fit changed the input schema of some tools
+   (`server/tool-schema-profile.ts:463-467`; the function starts at
+   `:399`). This is a log line only. The model and the person get no
+   notice.
+2. **The native Antigravity CLI serves the person's servers through a tool
+   search** (commit `eff5af5beb`). Before this commit, a session over the
+   budget made the relays lose tools (item 1 of "Changes up to
+   `2bd09a761d` (v0.1.197)"). Now the plan first moves relays to a search.
+   - **When.** The session is over budget + `TOOL_KEEP_HEADROOM` (55,000 +
+     2,000 bytes) at its shortest, and no cut fits
+     (`server/drivers/session-tool-budget.ts:108`, `:112`).
+   - **Which relays.** A relay can go to a search when all of these are
+     true (`canSearch`, `:156-160`):
+     - its name is not in `CORE_SERVERS`: `agents`, `computer`, `browser`,
+       `composio`, `own_apps` (`:29`). So connected apps never go to a
+       search. `codex-tool-search.ts` now imports this set from here;
+     - its name matches `^[a-z][a-z0-9_-]{0,31}$` (`:38`);
+     - it has no `--config-env` argument, and it is not one of the
+       reference's own servers behind a gate;
+     - it is a gate with `OMB_GATE_UPSTREAM`, or the remote proxy
+       `mcp-remote-proxy` (`:36-37`).
+   - **The order.** The plan sorts the searchable relays by size, largest
+     first. It moves one relay at a time and measures again, until the
+     session is no longer over (`:113-121`). A relay that is in a search
+     does not yield bytes to the others (`yields`, `:104-107`).
+   - **What the engine sees.** A searched relay lists only the three
+     directory tools `search_tools`, `describe_tool` and `call_tool`
+     (`searchList`, `:146-148`). They fit into the relay's share.
+   - **The record.** The relay still records its whole list, not the three
+     tools, so the next session can size it (`searchedRelay`, `:162-171`).
+     A gate gets `OMB_GATE_SEARCH=always` and `OMB_GATE_RECORD`. A remote
+     proxy gets `OMB_REMOTE_MCP_DIRECTORY` with `always`, `record`, its
+     name and the earlier `toolScope` (`:169`, `:173-181`).
+   - **The first session.** A relay with no record gets a reserve number
+     (`:94-99`). When it goes to a search, `searchList` names no tools. The
+     test runs the plan two times: the first session records the lists,
+     and the second session decides.
+   - **The log.** One line names the servers that moved: "... so X is
+     served through a tool search" (`:122`). The line that says tools are
+     left out comes only when the session is still over (`:124-126`).
+   - **What does not change.** A relay that cannot search still loses its
+     largest tools first. A server that the reference does not relay still
+     gets 8,000 bytes in reserve and no fit (`:26`, `:127`).
+3. **Bots on the xAI chat API get the computer and browser tools**
+   (commit `6f0b98ce58`). The chat-API driver of xAI now sets
+   `computerUse: true`, and `imageInput` is true only for model names that
+   start with `grok-4` (`server/drivers/grok.ts:49-50`).
+   - With `computerUse`, the capabilities `computerMcp`,
+     `localComputerMcp` and `browserMcp` are true unless tools are off
+     (`server/drivers/openai-chat.ts:936-937`).
+   - `mountChatTools` then mounts the `computer` and `browser` servers
+     (`server/drivers/chat-mcp-tools.ts:515-516`). The file tools come
+     through the computer bridge (`withHostFileTools`, `:929-931`).
+   - A model with no image input gets a note that it reads text only
+     (`server/drivers/openai-chat.ts:452`).
+   - The gate is a capability flag on the driver, not the driver name.
+4. **The browser server has a script tool** (commit `a4962d2749`). The new
+   tool `agent_browser_script` runs a short script that makes several
+   browser actions in one call (`server/browser/script-tool.ts`, 657
+   lines).
+   - The browser router adds it to the `tools/list` of both browser
+     engines (`server/browser/engines.ts:343`) and runs it at
+     `:307-311`. `withScriptTool` puts it after the open and snapshot
+     tools, so a cut by count keeps it (`script-tool.ts:290-305`).
+   - Each step is an ordinary call through the router, one at a time.
+     The tool text says "Nothing is retried" (`script-tool.ts:245`). A
+     person who takes over the browser stops the script
+     (`PERSON_TOOK_OVER`, `:40`, `:496`, `:503`). `page.eval(js)` is one of
+     the steps (`:148`, `:200`, `:249`).
+   - Limits: 45,000 ms by default, 50,000 ms at most, with 5,000 ms of
+     grace (`:19-23`). The answer is at most 12,000 bytes (`:25`). The
+     page view at the end is 5,000 bytes, or 2,000 bytes when the script
+     returned a value (`:36-37`).
+   - The answer has the parts "Returned:", "Log:", "Steps:" and "Page
+     now:" (`:610`, `:628`, `:632-634`, `:643`).
+   - **Bytes.** `BROWSER_CATALOG` now includes the script tool
+     (`server/drivers/own-mcp-session-budget.ts:23-24`). So the browser
+     share of the Antigravity session needs about 330 bytes more. A
+     session-budget test now lets a relay lose up to one tool.
+   - The tool is in `SCREEN_TOUCHING_TOOLS`
+     (`shared/tool-surface.ts:9`, `:19`). The prompts of both browser
+     engines tell the bot to use it for "3 or more browser actions"
+     (`SCRIPT_RULE`, `script-tool.ts:236`; `server/browser/prompt.ts:8`;
+     `server/browser-engine.ts:740`).
+   - A tool scope does not see the steps inside a script. See
+     [`tool-selection.md`](tool-selection.md), the section of this range.
+5. **`app_settings` explains the product and checks it** (commit
+   `2c91b4e170`). The tool gets the actions `about` and `doctor`
+   (`server/app-settings/host.ts:228-229`, `:253-255`, `:280-285`;
+   the enum is in `server/drivers/agents-app-settings-tool.ts`). The
+   description now starts "Use for how ... works".
+   - **Bytes.** Each golden profile grows by 91 bytes. The default profile
+     goes from 64,027 to 64,118 bytes, the profile without the Chief and
+     with a room from 49,674 to 49,765, and the fullest from 81,075 to
+     81,166. The test has 36 profiles.
+   - **The cue cap.** `TOOL_CUES_MAX_BYTES` goes from 512 to 640
+     (`server/drivers/agents-tool-cues.ts:1`).
+   - Two other commits of the range change the goldens:
+     `442707e6ad` (the tool cues block, default 64,150 to 63,853) and
+     `7d66156ff2` (to 64,027). Their other changes were not read for this
+     file. (Read later in batch 24: see the subsection "Goldens commits
+     `442707e6ad` and `7d66156ff2`" below.)
+   - What `about` and `doctor` do is a fact of
+     [`app-settings.md`](app-settings.md).
+
+Statements of this file that this section makes wrong (the line is the
+line of this file, after this update):
+
+| Line | Old text | At `741b0e8684` |
+|---|---|---|
+| 934 | Native Antigravity CLI: no search | Corrected in place: the person's relays can go to a search (item 2) |
+| 1107-1115 | The relayed servers yield when no cut fits | Note added in place: a searchable relay goes to a search first (item 2) |
+| 1137-1141 | The relays lose tools and the CLI drops none | Note added in place (item 2) |
+
+Line counts at `741b0e8684`: `server/drivers/session-tool-budget.ts` 181,
+`server/browser/script-tool.ts` 657, `server/tool-schema-profile.ts` 474.
+
+### Goldens commits `442707e6ad` and `7d66156ff2`
+
+A second reader of batch 24 read the two commits (`git show`, not
+`enterprise/`), then the golden files and the two wire tests at
+`741b0e8684`. Each line number is at `741b0e8684`.
+
+1. **What the commits change.** Both commits change tool descriptions
+   only. No tool is added or removed, and each profile keeps its tool
+   count.
+   - `442707e6ad` (2026-12-06) starts five descriptions with a "Use for
+     ..." sentence: `coordinate_bots`, `start_thread`, `attach_file`,
+     `show_widget` and `show_html`. It also removes "plain data in a
+     markdown table" from `show_html` and `show_widget`. The widget prompt
+     now asks for a chart or a pick card in place of a table
+     (`server/system-prompt.test.ts`, in the diff).
+   - `7d66156ff2` (2026-12-07) changes only the first sentence of
+     `show_html`: "Use for a diagram, or a small tool, game or tracker to
+     make: it runs here, not as a zip unless a file is asked for."
+   - The rest of each commit is an eval set (`evals/tool-cues/`) and test
+     texts.
+2. **The cue block.** `toolCues` takes the first sentence of each listed
+   tool that matches `^Use for ([^.\n]{1,160})\.`. It makes one line
+   "<tool>: <use>." for each, in the order of the list, under the heading
+   "Call unasked when a request fits (ToolSearch loads by name):". It
+   stops before the block passes `TOOL_CUES_MAX_BYTES`
+   (`server/drivers/agents-tool-cues.ts:1-16`).
+   - The cap was 512 bytes in `442707e6ad`. It is 640 bytes at
+     `741b0e8684` (`2c91b4e170`, item 5).
+   - At `741b0e8684` six tools have a cue: the five above and
+     `app_settings` (from `2c91b4e170`). The test asks for all six in
+     under 600 bytes, and for no `show_html` line when pages are off
+     (`server/drivers/agents-tool-cues.test.ts:30-38`). A script over
+     `full.tools-list.json` gives 525 bytes for the fullest profile.
+   - The block is the prompt part `tool-cues`, "When to use tools". The
+     two prompt builders add it after "Recall" when the turn has the
+     agents server: `beginTurn` (`server/index.ts:8235`) and
+     `runClaimedGroupMemberTurn` (`:9999`).
+   - The reason in the commit message: on Claude most agents tools are
+     deferred, so the bot sees only their names before it chooses. The
+     cue lines put the use of each tool in the prompt.
+3. **Bytes.** From `profiles.json` and `bridged.profiles.json` at each
+   commit, by script:
+
+   | Profile | `442707e6ad^` | `442707e6ad` | `7d66156ff2` | `741b0e8684` |
+   |---|---|---|---|---|
+   | `default` | 64,150 | 63,853 | 64,027 | 64,118 |
+   | `non-chief+room` | 49,797 | 49,500 | 49,674 | 49,765 |
+   | fullest (`...+hosting+video`) | 81,198 | 80,901 | 81,075 | 81,166 |
+   | `default+tools-off` | 59,521 | 59,205 | 59,205 | 59,296 |
+   | bridged `default` | 18,440 | 18,420 | 18,420 | 18,420 |
+
+   - `442707e6ad` takes 297 bytes from each profile, and 316 from
+     `default+tools-off`. `7d66156ff2` adds 174 bytes. The last 91 bytes
+     come from `2c91b4e170` (item 5).
+   - `7d66156ff2` does not change `default+tools-off`. That profile turns
+     pages off, and `show_html` is a page tool
+     (`server/drivers/agents-catalog-wire.test.ts:334-341`), so its list
+     has no `show_html`.
+   - The bridged lists change only in `442707e6ad`: 20 bytes less in
+     each profile. Only `coordinate_bots` and `attach_file` of the changed
+     tools are in the bridged list. The other three are behind
+     `find_tool`.
+4. **`BUDGET_BASELINE`.** `442707e6ad` lowers the baseline of 6
+   profiles by hand: `voice`, `shared+voice`, `voice+non-chief`,
+   `shared+voice+non-chief`, `default+images` and `default+video`, by
+   1,227 to 1,416 bytes each. The other baselines stay
+   (`server/drivers/agents-catalog-wire.test.ts:102-139`). The baselines
+   of the bridged test did not change
+   (`server/drivers/agents-bridge-wire.test.ts`, its `BUDGET_BASELINE`).
+   - At `741b0e8684` each of the 36 profiles of both tests is within 2%
+     of its baseline (script over the goldens and the two tables).
+   - The fullest profile is at +1.96% (81,166 bytes, baseline 79,609,
+     upper limit 81,201). `default+room+board` is at +1.91%. So about 35
+     more bytes in the fullest profile make the test fail. Read from the
+     numbers, not run.
+5. **The Antigravity golden.** The two commits do not change
+   `antigravity-cli.tools-list.json`. It changes in `a4962d2749` (item 4)
+   and `2c91b4e170`.
+
+Statements of this file that the goldens read makes wrong (the line is
+the line before this update). Each has a note in place:
+
+| Line | It says | At `741b0e8684` |
+|---|---|---|
+| 2592-2593 | The test starts the proxy for 31 (33) profiles | 36 profiles |
+| 2598-2604 | Test lines `:167`, `:89-121`, `:469`, `:81` | `:185`, `:102-139`, `:537`, `:94` |
+| 2606-2611 | Test lines `:247-254`, `:234-243`, `:297-305` | `:267-274`, `:249-265`, `:343-351` |
+| 2615-2616 | Update lines `:1-3`, `:182-188` | `:1-3` holds, the write is `:200-206` |
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **A bad 2xx reply of the loopback harness is now an error**
+   (`cc7ee66a61`, found by the turn-lifecycle reader). A reply with a 2xx
+   status and a body that is not a JSON object now throws "Harness
+   returned an invalid JSON object (HTTP <status>)."
+   (`server/drivers/agents-client.ts:44-48`). The agents MCP server gives
+   that text back as an `isError` tool result
+   (`server/drivers/agents-mcp.ts:67-75`). Before, the client returned
+   `ok` with an empty body, so an attach could say "Attached the file (0
+   bytes)" (`server/drivers/agents-call.ts:204-209`). P1718 in
+   [`../../plan/engine-turn-lifecycle.md`](../../plan/engine-turn-lifecycle.md)
+   covers the repeat call that this error can cause.
+2. **The Auto place paths check the tool scope first** (`93a473ee5d`,
+   found by the approvals reader): `computerToolsRefusal(toolScope,
+   "works-on", bot.name)` at `server/index.ts:8019`, `:8070` and `:8078`.
+   The engine list now sends the raw `localComputerMcp` value: `true`,
+   `"full-access"` or `false` (`server/harness/registry.ts:736-739`).
 
 ## 2. Files read completely
 
@@ -1548,6 +1797,22 @@ stay at their commits. Line counts at `54a74441f`, with the count at
 | `server/request-auth.ts` | 786 (785) | diff, and the cited lines found by search |
 | `server/index.ts` | 15,153 (15,157) | diff of the range, lines 1574-1610, 1795-1807 |
 | the diff of `801c1ff7f` (its teammate skills part) and of `e9ab2c9a7` | | whole |
+
+### Group `gap-goldens` (batch 24)
+
+Read at `741b0e8684` for the subsection "Goldens commits `442707e6ad` and
+`7d66156ff2`".
+
+| File | Lines | How |
+|---|---|---|
+| `server/drivers/agents-catalog-wire.test.ts` | 540 | whole |
+| `server/drivers/agents-bridge-wire.test.ts` | 416 | whole |
+| `server/drivers/agents-tool-cues.ts` and test | 16, 39 | whole |
+| goldens: `profiles.json`, `bridged.profiles.json` | 2,358, 898 | each entry (name, bytes, sha256, tool names) by script, at `442707e6ad^`, `442707e6ad`, `7d66156ff2^`, `7d66156ff2` and `741b0e8684`; the diffs of the two commits |
+| goldens: `full.tools-list.json`, `bridged.tools-list.json` | 2,799, 731 | each tool by script (names, the "Use for" sentences, the compact bytes); the diffs of the two commits |
+| goldens: `antigravity-cli.tools-list.json` | 2,852 | its three server lists by script (58, 23 and 5 tools), and the commits that change it in the range |
+| `server/index.ts` | 15,150 | lines 8235 and 9999, and the enclosing function names, found by search |
+| the diffs of `442707e6ad` and `7d66156ff2` (not `enterprise/`) | | whole for `server/`; the file list only for `evals/` |
 
 ## 3. How it works
 
@@ -2431,30 +2696,30 @@ and when a conversation is deleted (`host/tool-results-sweep.ts`).
 ### 3.12 The golden test of the catalog
 
 1. `agents-catalog-wire.test.ts` starts the real proxy (`node` with the
-   source file) for 31 profiles (33 at `238f2c67e` (commit `07e6de9c6`) (changed in v0.1.187)). It sends `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+   source file) for 31 profiles (33 at `238f2c67e` (commit `07e6de9c6`) (changed in v0.1.187); 36 at `741b0e8684`, see the subsection "Goldens commits `442707e6ad` and `7d66156ff2`"). It sends `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
    on stdin. The env has `OMB_HARNESS_URL=http://127.0.0.1:9` and no
    `OMB_*` value from the developer's shell.
 2. It compares:
    - the `result` of the fullest profile with `full.tools-list.json`,
-     after `JSON.parse`, "so a CRLF checkout cannot fail them" (`:167`).
+     after `JSON.parse`, "so a CRLF checkout cannot fail them" (`:167`; `:185` at `741b0e8684`).
    - for each profile, the names, the bytes and the sha256 with
      `profiles.json`.
    - the size of each profile with `BUDGET_BASELINE`, within 2% in both
-     directions (`:89-121`). A shrink of more than 2% also fails, "so the
-     saving cannot creep back" (`:469`).
-   - the helper bot adds at most 2% (`MAUSBOT_ADDS`, `:81`).
+     directions (`:89-121`; `:102-139` at `741b0e8684`). A shrink of more than 2% also fails, "so the
+     saving cannot creep back" (`:469`; `:537` at `741b0e8684`).
+   - the helper bot adds at most 2% (`MAUSBOT_ADDS`, `:81`; `:94` at `741b0e8684`).
 3. It also checks:
    - two bots of the same role get the same bytes: "Providers cache a
      prompt from its start, tools first: one bot's id in a schema makes
-     every other bot rewrite the whole list." (`:247-254`).
+     every other bot rewrite the whole list." (`:247-254`; `:267-274` at `741b0e8684`).
    - no `$ref`, `$defs`, `definitions`, `oneOf`, `anyOf` or `allOf`.
-   - the old delegation names are absent (`:234-243`).
-   - the old flags of each kind of turn change nothing (`:297-305`).
+   - the old delegation names are absent (`:234-243`; `:249-265` at `741b0e8684`).
+   - the old flags of each kind of turn change nothing (`:297-305`; `:343-351` at `741b0e8684`).
    - the bundle serves the same bytes as the source, and `availableTools`
      in the process equals the bytes on the wire, "so another front end
      mounts the same tools".
 4. To update: run the test with `UPDATE_AGENTS_CATALOG_GOLDENS=1`, read the
-   diff in git, and move `BUDGET_BASELINE` by hand (`:1-3`, `:182-188`,
+   diff in git, and move `BUDGET_BASELINE` by hand (`:1-3`, `:182-188`; the write is `:200-206` at `741b0e8684`,
    `CONTRIBUTING.md:279-283`).
 5. `agents-bridge-wire.test.ts` does the same for the bridged list with
    `bridged.tools-list.json` and `bridged.profiles.json`.

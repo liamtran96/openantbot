@@ -419,3 +419,26 @@ This update has no new proposal here.
 - **The outside lineage** that decides which turns need the owner card now
   marks all threads in one save (`server/host/outside-lineage.ts:149-153`;
   commit `5ccd26e9ad`, v0.1.196). The rule does not change.
+
+## Update to `741b0e8684` (after v0.1.198)
+
+The research file has the changes in its section "Changes up to
+`741b0e8684` (after v0.1.198)". Each line of the reference here is at
+`741b0e8684`. This update has no new proposal here.
+
+### New facts for the proposals that exist
+
+- **P144.** The reference now does what P144 asks. The routes
+  `provided`, `resume` and `dismiss` of a secret card check
+  `threadVisible` (404) and `codedSecretAnswerRefusal` (403) before they
+  read or write the card (`server/routes/secret-cards.ts:116-122`;
+  commit `3da2f0278f`). Tests: `server/routes/secret-cards.test.ts:127-163`.
+  P144 now follows the reference.
+- **P115** (in [`approval-levels.md`](approval-levels.md)). The Claude
+  adapter answers an ask whose signal is already aborted with no card
+  (`server/drivers/claude-asks.ts:51`; commit `b31aa2c54f`). The ACP core
+  and Codex were not checked for the same case.
+- **The routine waits.** A routine run now keeps each open ask, and a
+  timeout of any open approval stops the run (`server/routine-waits.ts:39-71`;
+  `server/routines.ts:1276-1285`; commit `ee16de6edc`). Our routine plan
+  must keep a set of open asks for each run, not one.

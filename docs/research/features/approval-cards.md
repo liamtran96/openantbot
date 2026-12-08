@@ -607,6 +607,8 @@ The changes:
      without it." (`:28-29`). A question has no timer (`:62`).
    - The drain at the end of a turn is `pause` and `close` (`:69-71`,
      `:84-91`). A late ask gets an answer at once, with no card (`:51`).
+     At `741b0e8684` an ask whose signal is already aborted does too
+     (section "Changes up to `741b0e8684` (after v0.1.198)", item 1).
    - The question tool `ask_user` is still on the server `ogb`, now an SDK
      MCP server in the same process (`claude-asks.ts:25-26`, `:140-161`).
    - Other fields of a Claude card: the Bash command, `reads`,
@@ -812,8 +814,10 @@ It does not repeat the vault section above. Each line number in it is at
    v0.1.196). The driver no longer turns local control off after
    `create` (`server/drivers/grok-build/driver.ts:200-204`). It sets
    `localComputerFullAccessOnly: true` with the same security comment
-   (`driver.ts:170-171`). The host gives the computer tools to such an
-   engine only at Full (`server/local-routing.ts:16-19`). See
+   (`driver.ts:170-171`, `:194-195` at `741b0e8684`). The host gives the
+   computer tools to such an engine only at Full
+   (`server/local-routing.ts:16-19`, `:17-20` at `741b0e8684`; section
+   "Changes up to `741b0e8684` (after v0.1.198)", item 5). See
    `approval-levels.md`, batch 23, item 2.
 2. **The outside lineage marks all threads with one save** (commit
    `5ccd26e9ad`, v0.1.196). `server/host/outside-lineage.ts` has 173
@@ -864,6 +868,113 @@ It does not repeat the vault section above. Each line number in it is at
 - Section 3.11, the row "Owner approval on a Cloud":
   `outside-lineage.ts:66-128` is at `ad27f0716` and is not mapped again.
   `server/index.ts:3037-3039` has `ownerMustConfirm` at `:3039`.
+
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section lists the changes of the range `68e42e6e61..741b0e8684` for
+this file. The range has no tag. Each line number in this section is at
+`741b0e8684`. The worktree read two commits completely: `b31aa2c54f`, and
+the server part of `93a473ee5d`. A `git log --no-merges --full-history` of
+the range over the cited paths gave the other commits.
+
+1. **An ask that the SDK cancelled before it arrives opens no card**
+   (commit `b31aa2c54f`, #8916).
+   - Before: `ask` checked only `closed` and `isActive`. An ask with a
+     signal that was already aborted opened a card. The abort listener was
+     added after the abort, so it never ran
+     (`server/drivers/claude-asks.ts:64`). A permission card then waited
+     for the 15-minute timer. A question card has no timer (`:62`), so it
+     stayed open until the drain at the end of the turn.
+   - Now: `ask` also checks `signal?.aborted` (`claude-asks.ts:51`). It
+     answers at once, with source `system` and no card. A permission gets
+     a deny that says that the turn ended. A question gets the answer to
+     wrap up (`systemEndedReply`, `:31-35`).
+   - `answerNativeQuestions` allows a native question with an empty
+     `answers` object when the system answered it (`:101-114`). So the
+     model gets no answer that a person did not give.
+   - Two new tests: `server/drivers/claude-asks.test.ts:61` (a permission)
+     and `:83` (a native question).
+   - The callers do not change: the driver makes the asks at
+     `server/drivers/claude.ts:960-1003`, gives `canUseTool` at `:1014`
+     (`claudeCanUseTool`, `claude-asks.ts:117-127`) and drains with
+     `pause()` at `claude.ts:1107` and `:1568`.
+   - Changelog section 5: "A turn or a wait that does not end".
+   - Only the Claude adapter changed. The ACP core and Codex were not read
+     for this (section 9).
+2. **The secret routes `provided`, `resume` and `dismiss` check the thread
+   and the person** (commit `3da2f0278f`, #8954).
+   - The shared branch of the three routes now calls
+     `deps.threadVisible(auth, threadId)`. A thread that the session
+     cannot see gets 404, the same answer as a card that does not exist.
+     Then `codedSecretAnswerRefusal` gives 403 to a person who may not
+     answer (`server/routes/secret-cards.ts:116-122`). Both checks run
+     before the route reads or writes the card.
+   - The order now is: thread and card (404), the person (403), a phone
+     save in flight (409, `:123-127`), then the checks of each route:
+     `provided` (`:128-141`), `resume` (`:142-157`) and `dismiss`
+     (`:158-164`).
+   - New tests cover the three routes for a member who is not the person
+     of the conversation, and for a conversation that the session cannot
+     see (`server/routes/secret-cards.test.ts:127-163`).
+   - So each route of a secret card has the same guards now. P144 of the
+     plan follows the reference now. Changelog section 5: "A secret or an
+     access right in the wrong place".
+3. **A routine run keeps all its open asks** (commit `ee16de6edc`,
+   #8918).
+   - `openAsk` keeps the first open ask in `run.asked` and each later ask
+     in `run.asked.pending` (`server/routine-waits.ts:39-49`). A second
+     event with the same `requestId` adds nothing (`:48`).
+   - `settleAsk` removes only the ask that got an answer. While another
+     ask is open, the run stays in its wait, and the next ask becomes the
+     current one (`routine-waits.ts:58-71`; `server/routines.ts:1276-1285`).
+   - Before: the run kept one ask only. The first answer sent the clock
+     back to work while a second card was still open. A timeout of the
+     second card did not stop the run.
+   - Test: `server/routine-concurrent-asks.test.ts` (157 lines, new).
+   - Changelog section 5: "A turn or a wait that does not end". Section
+     3.4 of this file says that a routine run that waits fails with
+     "Stopped: nobody answered the approval to use …". This is now true
+     for each open card of the run, not only the first.
+4. **The skill card has no scan warnings in its subtitle** (commit
+   `3541e318b8`, #8511). `skillCardCopy` still takes `warnings`. The
+   subtitle now has only the gist, the line about the prompt index and
+   the note on reference files (`server/skill-request-card.ts:11-32`). The
+   commit gives the warnings to the window in the language of the person.
+   The window files were not read. `scrubbedSkillRequest` stays at
+   `:100`.
+5. **Line moves of the SDK coding engine and the local place.** Commit
+   `c432fe4df9` adds the setting `plan_required` and does not change an
+   approval. The policy is now at
+   `server/drivers/grok-build/driver.ts:72-76`. The security comment and
+   `localComputerFullAccessOnly: true` are now at `:194-195`. Commit
+   `93a473ee5d` moves `localComputerAllowed` to
+   `server/local-routing.ts:17-20` and adds a rule for a sticky place. See
+   [`approval-levels.md`](approval-levels.md), the section with the same
+   name.
+6. **Commits that only move lines of cited files.** No card changes.
+   - `server/drivers/claude.ts` (`3cb7826dba`): `:676-680` and `:814` do
+     not move.
+   - `server/routines.ts` (`f412c1eb48`): `:62`, `:578` and `:619` do not
+     move.
+   - `server/team-setup-requests.ts` (`900da38195`),
+     `server/bot-messages.ts` (`482be8c488`, `81a5674fea`, `3f823c0fb7`),
+     `server/request-auth.ts` (`258bb4dfda`), `server/sse-fanout.ts`
+     (`9432e777e5`) and `packages/phone-protocol/src/wire.ts`
+     (`2d13d4193d`). Their older line numbers in this file were not mapped
+     again.
+
+**Corrections of older lines.**
+
+- Section 2.2, item 21; section 3.8, the table and the sentence after
+  it; section 6, "No test checks"; section 8.1, item 9; section 9, the
+  item on a member of a Team Cloud: these are wrong at `741b0e8684`. The
+  three routes check the thread and the person now (item 2).
+- The update to `26a102f16`, change 8: "A late ask gets an answer at once,
+  with no card (`:51`)" is now also true for an ask whose signal was
+  already aborted (item 1).
+- The batch 23 section, item 1: `driver.ts:170-171` is now `:194-195`,
+  and `server/local-routing.ts:16-19` is now `:17-20`. The update to
+  `26a102f16`, item 10: the policy `driver.ts:62-66` is now `:72-76`.
 
 ## 2. Files read completely
 
@@ -1116,7 +1227,9 @@ with the code.
 21. The `provided`, `resume` and `dismiss` routes of a secret card do not
     call `threadVisible` or the answer refusal (`server/routes/secret-cards.ts:114-163`).
     The `saved` and `use` routes do (`:60-62`). `resume` and `dismiss` are
-    in the client allow list (`server/request-auth.ts:393`).
+    in the client allow list (`server/request-auth.ts:393`). At
+    `741b0e8684` all three routes check both (section "Changes up to
+    `741b0e8684` (after v0.1.198)", item 2).
 22. The inspector route computes `shown` and does not use it
     (`server/routes/status.ts:52`, `:119-134`).
 23. The window masks streamed text by shape only, because the held-value
@@ -1538,7 +1651,9 @@ The tool has three modes (`server/drivers/agents-catalog.ts:452-475`):
 
 The routes `provided`, `resume` and `dismiss` do not check `threadVisible`
 or the answer refusal (`:114-163`). `resume` and `dismiss` are open to a
-member (`server/request-auth.ts:393`).
+member (`server/request-auth.ts:393`). At `741b0e8684` this is wrong: the
+three routes check both, at `:116-122` (section "Changes up to
+`741b0e8684` (after v0.1.198)", item 2).
 
 **What the bot gets back after the answer** (`secret-cards.ts:96-107`,
 `:182-189`):
@@ -1948,7 +2063,9 @@ No test checks:
 - that the live stream or the replay buffer masks a secret.
 - the ACP timeout on a question.
 - the routes `resume` and `dismiss` of a secret card for a member of
-  another thread.
+  another thread. At `741b0e8684`, `server/routes/secret-cards.test.ts:127-163`
+  checks this (section "Changes up to `741b0e8684` (after v0.1.198)",
+  item 2).
 
 ## 7. Ours compared
 
@@ -2046,6 +2163,8 @@ files already propose are named with their number and are not repeated.
    refusal (`routes/secret-cards.ts:114-163`). **Reason:** one guard for each
    card route. Our desktop runs on the person's own computer (D10). D10 also keeps a
    server possible, and a typed guard on each route holds in both cases.
+   At `741b0e8684` the reference does this (section "Changes up to
+   `741b0e8684` (after v0.1.198)", item 2).
 10. **The event to the window goes through the same redaction as the
     store.** The reference masks the stored message and the log, but not
     the live delta, the replay buffer or the inspector's live rows
@@ -2121,7 +2240,9 @@ From the update to `26a102f16` (v0.1.195):
 - The size and the life of the replay buffer of the live stream.
 - Whether a member of a Team Cloud can call the `resume` or `dismiss` route
   for a card in a thread that the member cannot see. The guard is missing in
-  the route, but the member's access to the bot was not traced.
+  the route, but the member's access to the bot was not traced. At
+  `741b0e8684` the route has the guard, so the answer is 404 (section
+  "Changes up to `741b0e8684` (after v0.1.198)", item 2).
 - Where the per-device grant for remote browser control lives
   (`server/browser/control.ts` was not opened).
 - The meaning of `!connectorThread` in the owner-card rule

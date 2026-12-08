@@ -656,7 +656,8 @@ the section of v0.1.195 calls "the removed CLI engine" (`grokAgent`).
    - Three backend readers still compare with `=== true`:
      - the instance list for the app
        (`server/harness/registry.ts:728`). It sends `false` for the SDK
-       coding engine at each level. The computer routes of a bot get the
+       coding engine at each level. (changed after v0.1.198: it sends the
+       raw value. See "Changes up to `741b0e8684`", item 3.) The computer routes of a bot get the
        value that depends on the level (`server/index.ts:12212`, read at
        `server/routes/bot-computers.ts:130`). So the wire gives two answers
        to one question;
@@ -827,6 +828,105 @@ change in this range.
 | `server/harness/registry.ts:198-204` (the wrappers) | `:261-267` |
 | `server/harness/registry.ts:542-558` (`describe`) | `:722-738` |
 
+## Changes up to `741b0e8684` (after v0.1.198)
+
+This section reads the range `68e42e6e61..741b0e8684`. It has no tag. It
+reads the commits that change a path that this file cites. It is not a
+full read of each commit. All lines are at `741b0e8684`.
+
+1. **A new ACP engine: MiniMax Code** (`38138f8d0e`). `BUILT_IN_DRIVERS`
+   has 32 drivers (`server/drivers/builtIn.ts:35-68`). 17 of the imports
+   come from `./acp/*`. The resume row is
+   `minimaxCodeAgent: { resume: true }` (`server/runtime/capabilities.ts:37`).
+   - The driver runs `mcode acp` on the ACP core
+     (`server/drivers/acp/minimax-code.ts:25`, `:130`).
+   - The CLI opens a session in its own mode `auto`. So before each turn
+     the driver sets `permissionMode` to `default` (Ask) or
+     `bypassPermissions` (Full access). It refuses the turn when the reply
+     does not confirm that mode (`:28-31`, `:115-126`).
+   - The engine offers no sign-in methods. The sign-in is in a terminal,
+     and `isAuthenticated` reads the files of the CLI (`:62-65`, `:110-112`).
+   - Only the words of the sign-in refusal make an error
+     `invalid_credentials` (`:72-76`).
+   - Sections: 3.1 (item 4), 3.7. Problem: 4.
+2. **The snapshot has two new fields.**
+   - `reasonCode?: EngineCliReason` is a code that the desktop app
+     translates. The English `reason` stays for the other clients
+     (`server/contracts.ts`, `shared/engine-cli-reason.ts:1-33`,
+     `1257c5152e`). The default snapshot of the ACP core sends it
+     (`server/drivers/acp/core.ts:1401`).
+   - `paidPlanRequired?: "login" | "api-key"` (`c432fe4df9`). The SDK
+     coding engine sets it, with `authenticated: false`, when the account
+     has no paid plan (`server/drivers/grok-build/driver.ts:202-210`).
+     The status file keeps it (`server/harness/engine-status-file.ts`).
+     A sign-in to such an account ends `failed` with the new reason
+     `plan_required` (`grok-build/driver.ts:260`,
+     `shared/sign-in-outcome.ts`). A turn that the plan refuses is the
+     account error `inactive_subscription`
+     (`grok-build/driver.ts:171-176`). The new hook `accountErrorText`
+     gives the notice key `chat.notice.grokBuildPaidPlan` (`:186`).
+     [`recovery-and-pausing.md`](recovery-and-pausing.md) has the effect
+     on the backup.
+   - Sections: 3.9. Problem: 4.
+3. **The instance list sends the raw `localComputerMcp`** (`93a473ee5d`).
+   The list now sends `true`, `"full-access"` or `false`
+   (`server/harness/registry.ts:736-739`). So the "two answers" of item 3
+   in the section "Changes up to `68e42e6e61`" are now one answer for
+   the list. Two readers still compare with `=== true`: the default place
+   of a new bot (`server/index.ts:11933`) and the recovery check
+   (`shared/recovery-compatibility.ts:20`). The commit also clears a
+   sticky This computer below Full access. See
+   [`engine-turn-lifecycle.md`](engine-turn-lifecycle.md), section
+   "Changes up to `741b0e8684`", item 5. Sections: 3.7. Problem: 9.
+4. **The xAI chat driver gets the computer tools** (`6f0b98ce58`). The
+   driver `grok` now sets `computerUse: true` in the chat runtime, and it
+   sends pictures only to the `grok-4` models
+   (`server/drivers/grok.ts:49-50`). Before, its bots got only the agents
+   tools and `ask_user`. Sections: 3.7. Problem: 11.
+5. **Local model servers get a slot count that has no effect yet**
+   (`6e4b15e01c`). The OpenAI-compatible config type has `localConcurrency`
+   (`server/drivers/openai-compat.ts:124`), and `create` passes it to the
+   chat runtime (`:477`). But `decodeConfig` builds a new object and does
+   not copy the field (`:180-212`). The registry creates each instance from
+   the decoded config (`server/harness/registry.ts:257`, `:261-266`). So
+   `:477` always sees `undefined`, and each local origin keeps 1 slot
+   (`server/drivers/local-server-queue.ts:7`, `:20-25`). The new tests call
+   `localServerTurn` directly (`local-server-queue.test.ts:5-42`), so no
+   test covers the dropped field. Inferred: if the decode copied the field,
+   two instances on one origin with different values would share one
+   counter, and each call would check its own value. The lead checked the
+   decode at `741b0e8684`; the chat reader found it. Problem: 16.
+6. **Old notes checked again.** `MANIFEST_REBUILT_DRIVERS` and
+   `RETIRED_DRIVERS` did not move (`registry.ts:139`, `:142`). The field
+   `maxOutputTokens` is at `server/contracts.ts:643`, not `:636-637`. The
+   chat driver reads it at `server/drivers/openai-chat.ts:220`, `:244`,
+   `:248`, not `:245`. The Claude lines `:1644`, `:1648` did not move.
+
+### Facts from the other readers of batch 24
+
+The lead added these facts from the reports of the other readers of
+this batch, and checked each cited line at `741b0e8684`.
+
+1. **Two new snapshot fields** (`c432fe4df9`, `1257c5152e`, found by
+   the engines reader): `ProviderSnapshot.paidPlanRequired`
+   (`"login" | "api-key"`, `server/contracts.ts:411`) and `reasonCode`
+   (`:415`).
+
+2. **When the Claude CLI can refresh the recorded prompt** (`963b643762`,
+   v0.1.195, found by the reader of the engines gap). A resumed session
+   keeps the system prompt that the CLI recorded at launch. A CLI of
+   2.1.267 or later can render it fresh
+   (`server/drivers/claude-cli-version.ts:12`). Then the driver sets the
+   SDK option `systemPrompt.snapshot: false`
+   (`server/drivers/claude.ts:725-726`, `:869`).
+   - An older CLI cannot do this. When the prompt hash of the thread
+     changed, the driver does not resume. It starts a new session and
+     rebuilds the turn from the recovery text (`:733-744`).
+   - The capability `strictResume` is true only for a CLI that refreshes
+     the prompt (`:1716-1719`).
+   - Before v0.1.195 this check was in the CLI-flag driver
+     (`server/drivers/claude.ts:941-950` at `e1cc6a290`).
+
 ## 2. Files read completely
 
 Six subagents read the files, one for each group. I checked the key
@@ -972,6 +1072,7 @@ diffs), `server/drivers/codex-errors.ts` (14-18, 90-94, 137-170),
      `contextBreakdown` (`:339-363`).
 4. The 31 built-in drivers are in `server/drivers/builtIn.ts:34-66`.
    (changed in v0.1.194: 30 drivers at `builtIn.ts:33-64`. See "Changes up to `26a102f16`", item 1.)
+   (changed after v0.1.198: 32 drivers at `builtIn.ts:35-68`. See "Changes up to `741b0e8684`", item 1.)
    - 18 use the ACP core (`createAcpDriver`).
    - 9 use the chat runtime (`createOpenAIChatRuntime`).
    - 4 have their own protocol: `claudeAgent` (stream-json), `codex`

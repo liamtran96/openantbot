@@ -537,3 +537,48 @@ commit.
 - P251 and the helper model: `server/side-jobs.ts` does not change after
   `26a102f16`. The helper lookup is `findHelper`
   (`server/side-jobs.ts:276-299`).
+
+## New facts and proposals from the update to `741b0e8684` (after v0.1.198)
+
+Each line of the reference here is at `741b0e8684` (upstream main,
+2026-12-07). The research file has the section "Changes up to
+`741b0e8684` (after v0.1.198)".
+
+- **P250 and P1269 (capabilities, not driver names).** Two more lists keyed
+  by a driver kind are live at `741b0e8684`. The process budget
+  `engineTasks` adds runtime threads only for `driverKind ===
+  "grokAgent"` (`server/process-room.ts:20-21`). The sign-in folders of
+  the engines name their drivers in `ENGINE_FOLDERS`
+  (`server/engine-homes/layout.ts:68`). This is more evidence for both
+  proposals.
+
+- **P1726 (plan, step of P247, `bot-core`). A fold that did not shrink the
+  context stops the automatic folds for a time, with one unit of
+  measure.** When an automatic fold finds that the context came back to
+  near the size of the last automatic fold, it does not fold. It writes
+  one notice in the conversation. The stop is bounded: the next automatic
+  fold is allowed again after a new user message that grows the context
+  past a stated margin, or when the context reaches the hard limit, where
+  a fold is better than a refusal. The fold stores its size before and
+  after in the same unit as the next reading (tokens from the engine, or
+  the same estimate), with the unit in the record.
+  - **Problem in the reference:** the thrash guard of commit `5ecb9efc12`
+    stops each later automatic fold while the reading is at least 0.9 of
+    the `tokensBefore` of the last harness fold
+    (`server/host/conversation-compaction.ts:44-46`, `:118`). The reading
+    only grows, so the stop has no end until the person clicks Compact
+    now or starts fresh, or an engine switch, a model switch or a rewind
+    removes the reading (`server/context-budget.ts:22-24`). A chat engine with no own compaction then grows
+    to its window. Also, `tokensBefore` is the byte estimate ÷ 4 of the
+    folded history when the fold had no reading (`:157`), but the next
+    reading is a real token count with the system prompt and the tool
+    list. So a fold that shrank the history can look like a thrash
+    (inferred). The notice is written one time for each conversation
+    (`:120`). The release problem is "A turn or a wait that does not
+    end" (section 5 of `changelog.md`).
+  - Why: the reference is right to stop a fold loop, but a stop with no
+    end moves the failure to the window limit. A record with a unit makes
+    the compare correct.
+  - Options:
+    - (a) Follow the reference: stop until the person acts.
+    - (b) This proposal: a bounded stop and a compare in one unit.
